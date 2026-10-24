@@ -7,6 +7,7 @@ import { CATEGORIES, CATEGORY_LABEL, RIGHTS_TYPE_LABEL, SCOPE_LABEL, SCOPES } fr
 import type { BuildLogEntry, CreationDetail } from '@/lib/types';
 import { LifecycleBadge } from './LifecycleBadge';
 import { emptyRights, RightsFields, rightsBody } from './RightsFields';
+import { RevisionDeltas } from './litor/RevisionDeltas';
 import { BuildLogManager } from './studio/BuildLogManager';
 import { GalleryManager } from './studio/GalleryManager';
 import { FaqManager } from './studio/FaqManager';
@@ -162,6 +163,7 @@ export function StudioEditor({ detail, rights, buildLog }: { detail: CreationDet
           <Panel>
             <h2 id="build-log">제작일지</h2>
             <BuildLogManager creationId={c.id} initial={buildLog} disabled={!editable} />
+            <RevisionDeltas creationId={c.id} />
           </Panel>
         </div>
 
@@ -173,7 +175,10 @@ export function StudioEditor({ detail, rights, buildLog }: { detail: CreationDet
           <Panel>
             <div className="lefa-row" style={{ justifyContent: 'space-between' }}>
               <h2 style={{ margin: 0 }}>조립 지원</h2>
-              <ButtonLink as={Link} href={`/studio/${c.id}/issues`} variant="secondary" size="sm">조립 문제함</ButtonLink>
+              <div className="lefa-row" style={{ gap: 'var(--lefa-space-1)' }}>
+                <ButtonLink as={Link} href={`/studio/${c.id}/analytics`} variant="ghost" size="sm">조립 통계</ButtonLink>
+                <ButtonLink as={Link} href={`/studio/${c.id}/issues`} variant="secondary" size="sm">조립 문제함</ButtonLink>
+              </div>
             </div>
             <p className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>
               조립하던 사람이 알린 문제에 답하고, 자주 묻는 질문을 설명서 옆에 보여 줄 수 있어요.

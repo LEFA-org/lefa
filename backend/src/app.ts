@@ -2,6 +2,7 @@ import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { resolveIntegration } from './auth/integration.js';
 import { resolveSession, SESSION_COOKIE } from './auth/session.js';
 import type { Config } from './config.js';
 import { type Actor, Db, GUEST, type Role } from './db.js';
@@ -20,7 +21,9 @@ import { exploreRoutes } from './routes/explore.js';
 import { mediaRoutes } from './routes/media.js';
 import { partRoutes } from './routes/parts.js';
 import { issueRoutes } from './routes/issues.js';
+import { insightRoutes } from './routes/insights.js';
 import { kitRoutes } from './routes/kits.js';
+import { litorRoutes } from './routes/litor.js';
 import { procurementRoutes } from './routes/procurement.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { releaseRoutes } from './routes/releases.js';
@@ -39,8 +42,13 @@ export interface AppContext {
 declare module 'fastify' {
   interface FastifyRequest {
     actor: Actor;
+    /** Set when the request authenticated with a Litor connection token instead of a session. */
+    integration: { connectionId: string; provider: 'litor' } | null;
   }
 }
+
+/** The only endpoints a Litor connection token can reach. */
+const INTEGRATION_ROUTES = /^\/api\/v1\/(assets\/presign|assets\/[0-9a-f-]{36}\/upload|integrations\/litor\/(me|publish-jobs(\/[0-9a-f-]{36})?))$/;
 
 export function parse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
   const r = schema.safeParse(data);
@@ -84,14 +92,26 @@ export async function buildApp(config: Config, overrides: Partial<AppContext> = 
 
   // Raw bodies for signed uploads only; everything else must be JSON (blocks form-based CSRF).
   app.addContentTypeParser(
-    ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/x-ldraw', 'application/x-bricklink-studio', 'application/octet-stream'],
+    ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/x-ldraw', 'application/x-bricklink-studio', 'application/vnd.lefa+json', 'application/octet-stream'],
     { parseAs: 'buffer', bodyLimit: Math.max(...Object.values(config.maxBytes)) + 1 },
     (_req, body, done) => done(null, body),
   );
 
   app.decorateRequest('actor', null as unknown as Actor);
+  app.decorateRequest('integration', null);
 
   app.addHook('onRequest', async (req) => {
+    // Litor (S7): a scoped bearer token from an explicit connection — never a browser session, and only
+    // for the publishing endpoints it was granted.
+    const bearer = /^Bearer\s+(litor_[A-Za-z0-9_-]{20,})$/.exec(req.headers.authorization ?? '');
+    if (bearer) {
+      const conn = await resolveIntegration(ctx.db, bearer[1]!);
+      if (!conn) throw unauthorized('Litor 연결이 끊겼거나 만료됐어요. LEFA 설정에서 다시 연결해 주세요.');
+      if (!INTEGRATION_ROUTES.test(req.url.split('?')[0]!)) throw forbidden('Litor 연결로는 이 기능을 쓸 수 없어요.');
+      req.actor = conn.actor;
+      req.integration = { connectionId: conn.connectionId, provider: 'litor' };
+      return;
+    }
     // Cookie-auth CSRF guard: cross-site browsers always send Origin on mutations.
     if (!SAFE_METHODS.has(req.method)) {
       const origin = req.headers.origin;
@@ -136,6 +156,8 @@ export async function buildApp(config: Config, overrides: Partial<AppContext> = 
       await issueRoutes(api, ctx);
       await commerceRoutes(api, ctx);
       await kitRoutes(api, ctx);
+      await litorRoutes(api, ctx);
+      await insightRoutes(api, ctx);
       await editorialRoutes(api, ctx);
       await assetRoutes(api, ctx);
       await rightsRoutes(api, ctx);

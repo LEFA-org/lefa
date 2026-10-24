@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { DiffSummary } from '@/components/build/ReleaseHistory';
 import { PdfViewer } from '@/components/build/PdfViewer';
+import { StepMode } from '@/components/build/StepMode';
 import { ReviewForm } from '@/components/builds/ReviewForm';
 import { Link } from '@/components/Link';
 import { Loading } from '@/components/Loading';
@@ -42,6 +43,8 @@ function Workspace({ detail }: { detail: BuildSessionDetail }) {
   const [done, setDone] = useState(new Set(detail.progress.done));
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const [panel, setPanel] = useState<'notes' | 'issue' | 'pages' | null>(null);
+  const [view, setView] = useState<'pages' | 'steps'>('pages');
+  const [stepFallback, setStepFallback] = useState<string | null>(null);
   const [status, setStatus] = useState<BuildSession['status']>(session.status);
   const revision = useRef(session.revision);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -116,7 +119,20 @@ function Workspace({ detail }: { detail: BuildSessionDetail }) {
         </Alert>
       )}
 
+      {detail.stepGraph && (
+        <nav className="chips" aria-label="보기 방식">
+          <button type="button" className="chip" aria-current={view === 'pages'} onClick={() => setView('pages')}>설명서 쪽</button>
+          <button type="button" className="chip" aria-current={view === 'steps'} onClick={() => { setStepFallback(null); setView('steps'); }}>3D로 조립하기 · {detail.stepGraph.stepCount}단계</button>
+        </nav>
+      )}
+      {stepFallback && view === 'pages' && <Alert tone="info">3D 단계를 열지 못해 설명서로 돌아왔어요: {stepFallback}</Alert>}
+
       <div className="bm__grid">
+        {view === 'steps' && detail.stepGraph ? (
+          <section className="bm__viewer" aria-label="3D 단계 조립">
+            <StepMode sessionId={session.id} url={detail.stepGraph.url} onFallback={(reason) => { setStepFallback(reason); setView('pages'); }} />
+          </section>
+        ) : (
         <section className="bm__viewer" aria-label={`설명서 ${page} / ${total}쪽`}>
           {access.ok && file?.fileUrl ? (
             file.format === 'pdf'
@@ -142,6 +158,7 @@ function Workspace({ detail }: { detail: BuildSessionDetail }) {
             <Button size="sm" variant={panel === 'pages' ? 'tonal' : 'ghost'} onClick={() => setPanel(panel === 'pages' ? null : 'pages')}>쪽 목록</Button>
           </div>
         </section>
+        )}
 
         <aside className="bm__side">
           <Panel>
@@ -153,9 +170,11 @@ function Workspace({ detail }: { detail: BuildSessionDetail }) {
               {bag && <strong className="bm__bag">이 쪽은 {bag.bagNo}번 봉투{bag.label && ` · ${bag.label}`}</strong>}
               {session.planId && <Link href={`/workshop/plans/${session.planId}`}>부품 구매 계획 보기</Link>}
               <Link href={`/creations/${release.creation.slug}?tab=parts`}>필요한 부품 전체</Link>
-              <p className="lefa-muted" style={{ margin: 0, fontSize: 'var(--lefa-text-xs)' }}>
-                이 작품은 PDF·이미지 설명서로 조립해요. 단계별 3D 조립은 검증된 단계 데이터가 있는 작품에서만 제공돼요.
-              </p>
+              {!detail.stepGraph && (
+                <p className="lefa-muted" style={{ margin: 0, fontSize: 'var(--lefa-text-xs)' }}>
+                  이 작품은 PDF·이미지 설명서로 조립해요. 단계별 3D 조립은 검증된 단계 데이터가 있는 작품에서만 제공돼요.
+                </p>
+              )}
             </div>
           </Panel>
           {panel === 'pages' && <PageGrid total={total} page={page} done={done} bookmarks={new Set(detail.notes.filter((n) => n.kind === 'bookmark').map((n) => n.page))} go={go} />}

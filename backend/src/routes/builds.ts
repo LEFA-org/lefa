@@ -3,16 +3,16 @@ import { z } from 'zod';
 import { type AppContext, isStaff, parse, requireRole, requireUser } from '../app.js';
 import { audit } from '../audit.js';
 import { diffBom, rowsFromCsv, toCsv, validateRows, type BomIssue, type BomRow } from '../builds/bom.js';
+import { attachModel, attachStepGraph } from '../builds/model.js';
 import { mapCheck, READINESS_KINDS, refreshReadiness } from '../builds/readiness.js';
 import type { Actor, Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { extensionOf } from '../files/inspect.js';
-import { LDrawParseError, parseLDraw } from '../ldraw/parse.js';
+import { stepGraphStatus } from './insights.js';
 import { mapRelease } from './releases.js';
 
 const IdParam = z.object({ id: z.uuid() });
 const RowParam = z.object({ id: z.uuid(), rowId: z.uuid() });
-const AttachBody = z.object({ assetId: z.uuid(), kind: z.enum(['instructions', 'model']) });
+const AttachBody = z.object({ assetId: z.uuid(), kind: z.enum(['instructions', 'model', 'step_graph']) });
 const BomRowInput = z.object({
   partId: z.string().trim().min(1).max(64), colorId: z.number().int(), quantity: z.number().int(),
   optional: z.boolean().default(false), notes: z.string().max(300).default(''),
@@ -170,6 +170,7 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
         readiness,
         previousReleaseId: prev?.id ?? null,
         diff: storedDiff ?? null,
+        stepGraph: await stepGraphStatus(tx, id, perm.privileged),
       };
     });
   });
@@ -183,7 +184,7 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
       const asset = (await tx.query("SELECT * FROM assets WHERE id = $1 AND owner_id = $2 AND status = 'ready'", [body.assetId, actor.userId])).rows[0];
-      if (!asset || asset.purpose !== body.kind) throw new HttpError(422, 'invalid_asset', body.kind === 'model' ? '모델 용도로 올린 파일이 아닙니다.' : '설명서 용도로 올린 파일이 아닙니다.');
+      if (!asset || asset.purpose !== body.kind) throw new HttpError(422, 'invalid_asset', body.kind === 'model' ? '모델 용도로 올린 파일이 아닙니다.' : body.kind === 'step_graph' ? '단계 데이터 용도로 올린 파일이 아닙니다.' : '설명서 용도로 올린 파일이 아닙니다.');
       if (body.kind === 'instructions') {
         const { rows } = await tx.query(
           `INSERT INTO instruction_assets (release_id, asset_id, format, page_count, sort_order)
@@ -192,36 +193,15 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
         await audit(tx, { actorId: actor.userId, action: 'release.instructions_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id } });
         return { kind: 'instructions', id: rows[0].id };
       }
-      // Model: parse on the server; failures are recorded, not fatal (viewer falls back to images).
-      const format = extensionOf(asset.original_filename) as 'ldr' | 'mpd' | 'io';
-      let parseState = 'unsupported', parseError: string | null = null, stats = {}, extracted: unknown[] = [], packedKey: string | null = null;
-      if (format !== 'io') {
-        try {
-          const text = (await store.get(asset.storage_key)).toString('utf8');
-          const parsed = parseLDraw(text);
-          parseState = 'parsed';
-          extracted = parsed.bom;
-          stats = { ...parsed.stats, submodels: parsed.submodels.length };
-          if (ldraw) {
-            const packed = await ldraw.pack(text, parsed.mainName, parsed.references);
-            packedKey = `${asset.storage_key}.packed.mpd`;
-            await store.put(packedKey, Buffer.from(packed.text, 'utf8'));
-            stats = { ...stats, packedFiles: packed.files, missingLibraryFiles: packed.missing.slice(0, 50) };
-          }
-        } catch (err) {
-          parseState = 'failed';
-          parseError = err instanceof LDrawParseError ? err.message : '모델을 해석하지 못했습니다.';
-        }
-      } else {
-        parseError = 'BrickLink Studio(.io) 파일은 보관만 하고 자동 분석하지 않습니다. LDraw(.ldr/.mpd)로 내보내 주세요.';
+      if (body.kind === 'step_graph') {
+        const v = await attachStepGraph(ctx, tx, id, asset);
+        await audit(tx, { actorId: actor.userId, action: 'release.step_graph_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, state: v.state } });
+        return { kind: 'step_graph', ...v };
       }
-      await tx.query('DELETE FROM model_assets WHERE release_id = $1', [id]);
-      const { rows } = await tx.query(
-        `INSERT INTO model_assets (release_id, asset_id, format, parse_state, parse_error, stats, extracted_bom, packed_key)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [id, asset.id, format, parseState, parseError, JSON.stringify(stats), JSON.stringify(extracted), packedKey]);
-      await audit(tx, { actorId: actor.userId, action: 'release.model_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, parseState } });
-      return { kind: 'model', id: rows[0].id, parseState, parseError, stats };
+      // Model: parse on the server; failures are recorded, not fatal (viewer falls back to images).
+      const m = await attachModel(ctx, tx, id, asset);
+      await audit(tx, { actorId: actor.userId, action: 'release.model_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, parseState: m.parseState } });
+      return { kind: 'model', id: m.id, parseState: m.parseState, parseError: m.parseError, stats: m.stats };
     });
     return reply.status(201).send(result);
   });
@@ -232,6 +212,11 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
     return db.asActor(actor, async (tx) => {
       const a = await tx.query('DELETE FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id]);
       const b = a.rowCount ? a : await tx.query('DELETE FROM model_assets WHERE id = $1 AND release_id = $2', [rowId, id]);
+      if (!a.rowCount && b.rowCount) {
+        // The step graph was validated against this model; neither outlives it.
+        await tx.query('DELETE FROM step_graph_assets WHERE release_id = $1', [id]);
+        await tx.query('DELETE FROM model_snapshots WHERE release_id = $1', [id]);
+      }
       if (!b.rowCount) throw notFound();
       await audit(tx, { actorId: actor.userId, action: 'release.asset_detached', objectType: 'release', objectId: id, metadata: { rowId } });
       return { ok: true };

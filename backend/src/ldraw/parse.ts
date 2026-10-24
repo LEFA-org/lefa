@@ -21,6 +21,12 @@ export interface ParseResult {
   };
   /** Library files referenced directly by the model (normalised names, e.g. "3001.dat"). */
   references: string[];
+  /**
+   * Building steps of the main model (S7): top-level references per step, and the parts each step adds
+   * with submodels expanded. Empty STEPs are skipped; content after the last STEP is a step of its own.
+   */
+  stepRefs: number[];
+  stepParts: PartUse[][];
 }
 
 export class LDrawParseError extends Error {}
@@ -83,6 +89,8 @@ export function parseLDraw(text: string): ParseResult {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   let sawType1 = false;
+  const stepRefs: number[] = [0];
+  const stepCounts: Array<Map<string, number>> = [new Map()];
 
   // transform: 3x4 matrix as [a,b,c,x, d,e,f,y, g,h,i,z]
   type M = number[];
@@ -105,7 +113,10 @@ export function parseLDraw(text: string): ParseResult {
     for (const raw of lines) {
       const line = raw.trim();
       if (!line) continue;
-      if (depth === 0 && /^0\s+(STEP|ROTSTEP)\b/i.test(line)) steps++;
+      if (depth === 0 && /^0\s+(STEP|ROTSTEP)\b/i.test(line)) {
+        steps++;
+        if (stepRefs[stepRefs.length - 1]! > 0) { stepRefs.push(0); stepCounts.push(new Map()); }
+      }
       if (!line.startsWith('1')) continue;
       const tok = line.split(/\s+/);
       if (tok[0] !== '1' || tok.length < 15) throw new LDrawParseError(`잘못된 참조 줄: ${line.slice(0, 80)}`);
@@ -118,12 +129,15 @@ export function parseLDraw(text: string): ParseResult {
       const local: M = [a!, b!, c!, x!, d!, e!, f!, y!, g!, h!, i!, z!];
       const world = mul(transform, local);
       const sub = normalizeRef(ref);
+      if (depth === 0) stepRefs[stepRefs.length - 1]! += 1;
       if (sections.has(sub)) {
         walk(sub, resolved, world, depth + 1, [...stack, name]);
         continue;
       }
       const key = `${partIdOf(ref)}|${resolved}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
+      const stepMap = stepCounts[stepCounts.length - 1]!;
+      stepMap.set(key, (stepMap.get(key) ?? 0) + 1);
       references.add(sub);
       if (++total > MAX_PARTS) throw new LDrawParseError('부품 수가 처리 한도를 넘었습니다.');
       for (let k = 0; k < 3; k++) {
@@ -153,5 +167,13 @@ export function parseLDraw(text: string): ParseResult {
       extentLdu: total ? [max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!].map((v) => Math.round(v)) as [number, number, number] : null,
     },
     references: [...references].sort(),
+    stepRefs: stepRefs[stepRefs.length - 1] === 0 ? stepRefs.slice(0, -1) : stepRefs,
+    stepParts: (stepRefs[stepRefs.length - 1] === 0 ? stepCounts.slice(0, -1) : stepCounts).map((m) => toUses(m)),
   };
+}
+
+function toUses(m: Map<string, number>): PartUse[] {
+  return [...m.entries()]
+    .map(([k, quantity]) => { const [partId, colorId] = k.split('|'); return { partId: partId!, colorId: Number(colorId), quantity }; })
+    .sort((p, q) => p.partId.localeCompare(q.partId) || p.colorId - q.colorId);
 }
