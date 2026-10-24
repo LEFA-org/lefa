@@ -9,6 +9,7 @@ import { EditorialPage } from './pages/Editorial';
 import { EditorialEditPage } from './pages/EditorialEdit';
 import { FeaturedPage } from './pages/Featured';
 import { LoginPage } from './pages/Login';
+import { PartsDataPage } from './pages/PartsData';
 import { ReleaseDetailPage } from './pages/ReleaseDetail';
 import { ReleasesPage } from './pages/Releases';
 import { RightsPage } from './pages/Rights';
@@ -19,6 +20,7 @@ const NAV = [
   { to: '/releases', label: '릴리즈 검토' },
   { to: '/editorial', label: '매거진' },
   { to: '/featured', label: '추천 큐레이션' },
+  { to: '/parts', label: '부품 데이터' },
   { to: '/audit', label: '감사 로그' },
 ];
 
@@ -57,6 +59,7 @@ export function App() {
             <Route path="/editorial" element={<EditorialPage />} />
             <Route path="/editorial/:id" element={<EditorialEditPage />} />
             <Route path="/featured" element={<FeaturedPage />} />
+            <Route path="/parts" element={<PartsDataPage />} />
             <Route path="/audit" element={<AuditPage />} />
             <Route path="*" element={<Navigate to="/cases" replace />} />
           </Routes>

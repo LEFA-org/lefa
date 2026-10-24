@@ -172,3 +172,91 @@ export interface CaseItem {
   updatedAt: string;
   resolvedAt: string | null;
 }
+
+// ---------------------------------------------------------------- S3 Smart Parts
+export interface Price { status: PriceStatus; amount?: number; currency?: string; knownAmount?: number }
+
+export interface PartIdentifier { namespace: string; code: string; confidence: 'exact' | 'probable' | 'unverified'; source?: string }
+export interface PartSummary { id: string; name: string; category: string; usedIn: number; identifiers: PartIdentifier[] }
+export interface PartDetail {
+  part: { id: string; name: string; category: string; source: string };
+  identifiers: PartIdentifier[];
+  colors: Array<{ colorId: number; name: string | null; rgb: string | null; quantity: number; works: number }>;
+  usedIn: Array<{ id: string; slug: string; title: string; version: string; coverThumbUrl: string | null }>;
+  owned: Array<{ colorId: number; colorName: string | null; colorRgb: string | null; condition: OwnedCondition; allocation: OwnedAllocation; quantity: number }> | null;
+}
+export interface Color { id: number; name: string; rgb: string; isTrans: boolean }
+
+export type OwnedCondition = 'new' | 'used' | 'damaged';
+export type OwnedAllocation = 'free' | 'in_set' | 'lent';
+export interface CollectionSummary { id: string; name: string; visibility: 'private'; lines: number; pieces: number; updatedAt: string }
+export interface CollectionLine {
+  id: string; partId: string; colorId: number; quantity: number; condition: OwnedCondition; allocation: OwnedAllocation; notes: string;
+  partName: string | null; colorName: string | null; colorRgb: string | null; known: { part: boolean; color: boolean };
+}
+export interface CollectionDetail {
+  collection: { id: string; name: string; visibility: string; updatedAt: string };
+  lines: CollectionLine[];
+  summary: { lines: number; pieces: number; unknown: number };
+}
+
+export type Strategy = 'total_cost' | 'fewest_sellers';
+export interface PrepareRequest {
+  owned: 'none' | 'collections'; collectionIds?: string[];
+  conditions: OwnedCondition[]; allocations: OwnedAllocation[];
+  includeOptional: boolean; allowAlternatives: boolean; region: string; strategy: Strategy;
+}
+export interface Allocation { sellerId: string; sellerName: string; qty: number; stale: boolean; unitPrice: Price }
+export interface PrepareLine {
+  partId: string; colorId: number; optional: boolean; known: boolean; required: number; owned: number; needed: number;
+  partName: string | null; colorName: string | null; colorRgb: string | null;
+  viaAlternatives: Array<{ partId: string; colorId: number; qty: number; kind: string; partName: string | null; colorName: string | null }>;
+  allocations: Allocation[];
+}
+export interface QuoteSeller {
+  id: string; name: string; website: string | null; isDemo: boolean; lines: number; qty: number;
+  subtotal: Price; shipping: Price; minOrderMinor: number | null; minOrderMet: boolean | null; stale: boolean;
+}
+export interface QuoteView {
+  strategy: Strategy; unfilledQty: number; unfilledLines: number; splitLines: number; sellerCount: number;
+  warnings: string[]; snapshotAt: string | null; comparable: boolean; parts: Price; shipping: Price; total: Price; sellers: QuoteSeller[];
+}
+export interface Costs { instructions: Price; parts: Price; shipping: Price; total: Price; instructionsLabel: string }
+export interface Preparation {
+  release: { id: string; version: string; status: string; creation: { id: string; slug: string; title: string } };
+  newerRelease: { id: string; version: string } | null;
+  preferences: PrepareRequest & { currency: string };
+  collections: Array<{ id: string; name: string }>;
+  status: 'ready' | 'short' | 'uncertain';
+  totals: { required: number; covered: number; needed: number; coverageRatio: number; unknownLines: number; optionalSkipped: number };
+  lines: PrepareLine[];
+  suggestions: Array<{ fromPartId: string; fromColorId: number; toPartId: string; toColorId: number; kind: string; structural: boolean; notes: string; reason: 'not_allowed' | 'needs_creator_approval' }>;
+  quote: QuoteView;
+  compare: Array<{ strategy: Strategy; sellerCount: number; unfilledQty: number; total: Price; parts: Price; comparable: boolean; warnings: string[] }>;
+  costs: Costs;
+}
+
+export type ChecklistStatus = 'todo' | 'ordered' | 'received' | 'skipped';
+export interface PlanLine {
+  id: string; partId: string; colorId: number; partName: string | null; colorName: string | null; colorRgb: string | null;
+  optional: boolean; known: boolean; required: number; owned: number; alt: number; needed: number; covered: number;
+  quoteState: PriceStatus; alternatives: Array<{ partId: string; colorId: number; qty: number; kind: string }>;
+  allocations: Allocation[];
+  checklist: { status: ChecklistStatus; note: string; updatedAt: string } | null;
+}
+export interface PlanDetail {
+  plan: { id: string; title: string; status: 'active' | 'completed' | 'archived'; strategy: Strategy; region: string; currency: string; preferences: PrepareRequest; snapshotAt: string; createdAt: string; updatedAt: string };
+  release: { id: string; version: string; status: string; creation: { id: string; slug: string; title: string } };
+  newerRelease: { id: string; version: string } | null;
+  summary: { status: Preparation['status']; totals: Preparation['totals']; costs: Costs; quote: QuoteView; collections: Array<{ id: string; name: string }> };
+  lines: PlanLine[];
+}
+export interface PlanSummary {
+  id: string; title: string; status: string; strategy: Strategy; snapshotAt: string; updatedAt: string;
+  readiness: Preparation['status']; toBuy: number; checklist: { items: number; done: number }; total: Price | null;
+  release: { id: string; version: string; status: string; creation: { slug: string; title: string; coverThumbUrl: string | null } } | null;
+}
+export interface PartAlternative {
+  id?: string; fromPartId: string; fromColorId: number; toPartId: string; toColorId: number;
+  kind: 'same_mold' | 'color_variant' | 'different_part'; structural: boolean; creatorApproved: boolean; notes: string;
+}

@@ -4,6 +4,7 @@ import { Alert, Button, Field, Input, Panel, StatusBadge, Tabs, Textarea, Upload
 import { apiFetch, errorText } from '@/lib/client';
 import { fmtBytes } from '@/lib/build';
 import type { BomRow, ReleaseDetail } from '@/lib/types';
+import { AlternativesEditor } from './AlternativesEditor';
 import { BomTable } from './BomTable';
 import { ModelLauncher } from './ModelLauncher';
 import { ModelStats } from './ModelStats';
@@ -259,6 +260,16 @@ export function ReleaseEditor({ initial, creationId }: { initial: ReleaseDetail;
             ) : (
               rel.bom.rows.length ? <BomTable rows={rel.bom.rows} /> : <p className="lefa-muted">부품표가 비어 있어요.</p>
             )}
+          </section>
+        </Panel>
+
+        <Panel>
+          <section className="bld-section" style={{ marginBottom: 0 }} aria-labelledby="ed-alt">
+            <h2 id="ed-alt">대체 부품 (선택)</h2>
+            <p className="lefa-muted" style={{ margin: 0, fontSize: 'var(--lefa-text-sm)' }}>
+              구하기 어려운 부품 대신 써도 되는 부품을 알려 주세요. 이용자가 ‘대체 부품 허용’을 고른 경우에만 부품 준비에 반영돼요.
+            </p>
+            <AlternativesEditor releaseId={id} editable={editable} bom={rel.bom.rows} />
           </section>
         </Panel>
 

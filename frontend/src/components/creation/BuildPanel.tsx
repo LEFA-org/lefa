@@ -15,7 +15,7 @@ export function BuildPanel({ detail }: { detail: CreationDetail }) {
     <div className="lefa-stack" style={{ gap: 'var(--lefa-space-4)' }}>
       <div className="lefa-stack" style={{ gap: 'var(--lefa-space-2)' }}>
         {build.available ? (
-          <ButtonLink as={Link} href={`/creations/${creation.slug}?tab=instructions`} size="lg">이 작품 만들어보기</ButtonLink>
+          <ButtonLink as={Link} href={`/creations/${creation.slug}/prepare`} size="lg">이 작품 만들어보기</ButtonLink>
         ) : (
           <>
             <button type="button" className="lefa-btn lefa-btn--primary lefa-btn--lg" disabled aria-describedby="build-reason">이 작품 만들어보기</button>
@@ -47,7 +47,7 @@ export function BuildPanel({ detail }: { detail: CreationDetail }) {
           <dt>배송</dt><dd><PriceTag price={pricing.shipping} label="배송비" /></dd>
         </dl>
         <p className="lefa-muted" style={{ fontSize: 'var(--lefa-text-xs)', marginTop: 'var(--lefa-space-2)' }}>
-          확인되지 않은 금액은 ‘미확인’으로 표시합니다. 외부 판매처 가격은 구매 시점에 달라질 수 있어요.
+          부품이 하나도 없다고 가정한 대한민국 기준 예상이에요. 확인되지 않은 금액은 ‘미확인’으로 표시하고, 외부 판매처 가격은 구매 시점에 달라질 수 있어요.
         </p>
       </section>
     </div>
