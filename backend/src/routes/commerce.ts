@@ -22,7 +22,7 @@ const Onboarding = z.object({
   agree: z.literal(true),
 });
 const GrantBody = z.object({
-  scopes: z.array(z.enum(['paid_instruction_sales', 'promotion'])).min(1),
+  scopes: z.array(z.enum(['paid_instruction_sales', 'promotion', 'physical_kit_sales'])).min(1),
   territory: z.string().regex(/^(GLOBAL|[A-Z]{2})(,[A-Z]{2})*$/).default('KR'),
   endsAt: z.iso.datetime().nullable().default(null),
   agreementVersion: z.string().min(1).max(20),
@@ -323,7 +323,11 @@ export async function commerceRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ------------------------------------------------------------- orders, refunds (COMR-06)
   const refundEligibility = async (tx: Tx, o: Record<string, any>) => {
-    if (o.state !== 'fulfilled') return { allowed: false, selfService: false, reason: '완료된 결제만 환불을 요청할 수 있어요.' };
+    if (o.state !== 'fulfilled' && !(o.state === 'paid' && o.hold_reason === 'out_of_stock')) return { allowed: false, selfService: false, reason: '완료된 결제만 환불을 요청할 수 있어요.' };
+    if ((await tx.query('SELECT 1 FROM order_lines WHERE order_id = $1 AND kit_sku_id IS NOT NULL', [o.id])).rows[0]) {
+      // Physical goods: always reviewed (return shipment, missing/damaged parts) — never automatic.
+      return { allowed: true, selfService: false, reason: o.hold_reason === 'out_of_stock' ? '재고 부족으로 보내지 못한 주문이라 운영팀이 바로 환불해요.' : '실물 키트는 반품·상태 확인 뒤 운영팀이 처리해요. 누락·파손은 ‘키트 문제 접수’가 더 빨라요.' };
+    }
     // Remedy: if LEFA can no longer distribute what was bought (rights revoked, release taken down), refund right away.
     const stopped = (await db.asService((s) => s.query(
       `SELECT bool_or(NOT creation_has_scope(r.creation_id, 'instructions_distribution') OR r.status = 'removed') AS stopped
@@ -341,8 +345,12 @@ export async function commerceRoutes(app: FastifyInstance, ctx: AppContext) {
     const o = (await tx.query('SELECT * FROM orders WHERE id = $1', [id])).rows[0];
     if (!o) throw notFound();
     const lines = (await tx.query(
-      `SELECT l.*, r.version, c.slug, c.title, s.display_name AS seller_name, s.legal_name, s.business_type, s.business_number, s.mail_order_number
-         FROM order_lines l JOIN creation_releases r ON r.id = l.release_id JOIN creations c ON c.id = r.creation_id JOIN seller_public s ON s.id = l.seller_id
+      `SELECT l.*, r.version, c.slug, c.title, s.display_name AS seller_name, s.legal_name, s.business_type, s.business_number, s.mail_order_number,
+              k.sku_code, k.title AS kit_title, k.contents AS kit_contents, p.display_name AS partner_name, p.legal_name AS partner_legal, p.business_number AS partner_bn,
+              p.seller_of_record, p.support_contact
+         FROM order_lines l JOIN creation_releases r ON r.id = l.release_id JOIN creations c ON c.id = r.creation_id
+         LEFT JOIN seller_public s ON s.id = l.seller_id
+         LEFT JOIN kit_skus k ON k.id = l.kit_sku_id LEFT JOIN kit_partners p ON p.id = k.partner_id
         WHERE l.order_id = $1`, [id])).rows;
     const refunds = (await tx.query('SELECT * FROM refunds WHERE order_id = $1 ORDER BY created_at DESC', [id])).rows;
     return {
@@ -352,7 +360,12 @@ export async function commerceRoutes(app: FastifyInstance, ctx: AppContext) {
       },
       lines: lines.map((l) => ({
         id: l.id, listingId: l.listing_id, releaseId: l.release_id, version: l.version, creation: { slug: l.slug, title: l.title }, price: price(l.price_minor),
-        seller: { displayName: l.seller_name, legalName: l.legal_name, businessType: l.business_type, businessNumber: l.business_number, mailOrderNumber: l.mail_order_number },
+        quantity: l.quantity, shipping: price(l.shipping_minor),
+        kit: l.kit_sku_id ? { skuCode: l.sku_code, title: l.kit_title, contents: l.kit_contents } : null,
+        // Kits: the seller of record is the partner (or LEFA) per contract, with the customer-service contact.
+        seller: l.kit_sku_id
+          ? { displayName: l.seller_of_record === 'lefa' ? 'LEFA' : l.partner_name, businessType: 'business', legalName: l.seller_of_record === 'lefa' ? 'LEFA' : l.partner_legal, businessNumber: l.seller_of_record === 'lefa' ? null : l.partner_bn, mailOrderNumber: null, supportContact: l.support_contact }
+          : { displayName: l.seller_name, legalName: l.legal_name, businessType: l.business_type, businessNumber: l.business_number, mailOrderNumber: l.mail_order_number },
       })),
       refunds: refunds.map((r) => ({ id: r.id, state: r.state, reason: r.reason, amount: price(r.amount_minor), autoApproved: r.auto_approved, decisionNote: r.decision_note, createdAt: r.created_at })),
       refund: await refundEligibility(tx, o),
@@ -381,6 +394,7 @@ export async function commerceRoutes(app: FastifyInstance, ctx: AppContext) {
     return db.asActor(actor, async (tx) => {
       const { rows } = await tx.query("UPDATE orders SET state = 'cancelled' WHERE id = $1 AND buyer_id = $2 AND state IN ('created', 'pending_payment') RETURNING id", [id, actor.userId]);
       if (!rows[0]) throw new HttpError(409, 'not_cancellable', '결제 전 주문만 취소할 수 있어요.');
+      await db.asService((s) => s.query("UPDATE kit_shipments SET state = 'cancelled' WHERE order_id = $1 AND state = 'preparing'", [id]));
       await audit(tx, { actorId: actor.userId, action: 'order.cancelled', objectType: 'order', objectId: id });
       return orderDetail(tx, id, actor);
     });
@@ -611,7 +625,9 @@ export async function commerceRoutes(app: FastifyInstance, ctx: AppContext) {
     const { rows } = await tx.query(
       `WITH prov AS (
          SELECT order_id, sum(CASE WHEN type = 'payment.succeeded' THEN amount WHEN type IN ('refund.succeeded', 'payment.chargeback') THEN -amount ELSE 0 END)::bigint AS provider
-           FROM payment_events WHERE outcome LIKE 'applied%' AND to_char(verified_at AT TIME ZONE 'UTC', 'YYYY-MM') = $1 GROUP BY order_id),
+           FROM payment_events WHERE outcome LIKE 'applied%' AND to_char(verified_at AT TIME ZONE 'UTC', 'YYYY-MM') = $1
+            -- Instruction sales only: kit revenue belongs to the seller of record under the partner contract.
+            AND order_id IN (SELECT order_id FROM order_lines WHERE listing_id IS NOT NULL) GROUP BY order_id),
        led AS (
          SELECT order_id, sum(amount_minor) FILTER (WHERE type IN ('sale', 'refund', 'chargeback'))::bigint AS ledger
            FROM ledger_entries WHERE to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') = $1 GROUP BY order_id)

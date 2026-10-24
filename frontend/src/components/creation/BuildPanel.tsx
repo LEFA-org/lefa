@@ -2,6 +2,7 @@ import { Link } from '@/components/Link';
 import { Badge, ButtonLink, PriceTag } from '@lefa/ui';
 import { fmtMoney } from '@/lib/parts';
 import { ReadinessList } from '@/components/build/ReadinessList';
+import { KitOffers } from './KitOffers';
 import type { CreationDetail } from '@/lib/types';
 import '@/components/build/build.css';
 
@@ -14,6 +15,7 @@ export function BuildPanel({ detail }: { detail: CreationDetail }) {
   const { build, pricing, creation } = detail;
   return (
     <div className="lefa-stack" style={{ gap: 'var(--lefa-space-4)' }}>
+      <KitOffers creationId={creation.id} />
       <div className="lefa-stack" style={{ gap: 'var(--lefa-space-2)' }}>
         {build.available && build.paid && !build.entitled && build.listing ? (
           <>

@@ -45,7 +45,7 @@ export function SalesPanel({ creationId, releases }: { creationId: string; relea
         <span>2. 판매 이용허락 {live.length ? <Badge tone="success">유효</Badge> : <Badge>없음</Badge>}</span>
         {live.map((g) => (
           <div key={g.id} className="lefa-row" style={{ fontSize: 'var(--lefa-text-sm)' }}>
-            <span className="lefa-muted">{g.territory} · {fmtDate(g.beginsAt)}~{g.endsAt ? fmtDate(g.endsAt) : '종료일 없음'} · 조건 {g.agreementVersion}</span>
+            <span className="lefa-muted">{g.scopes.includes('physical_kit_sales') ? '설명서·키트' : '설명서'} · {g.territory} · {fmtDate(g.beginsAt)}~{g.endsAt ? fmtDate(g.endsAt) : '종료일 없음'} · 조건 {g.agreementVersion}</span>
             <Button size="sm" variant="ghost" onClick={() => {
               if (window.confirm('이용허락을 끝낼까요? 판매 중인 설명서가 바로 멈춰요. 이미 산 사람은 계속 볼 수 있어요.')) void run(() => apiFetch(`/license-grants/${g.id}/end`, { body: {} }), '이용허락을 끝냈어요.');
             }}>끝내기</Button>
@@ -86,6 +86,7 @@ export function SalesPanel({ creationId, releases }: { creationId: string; relea
 
 function GrantForm({ creationId, version, onDone, onError }: { creationId: string; version: string; onDone: (t: string) => void; onError: (t: string) => void }) {
   const [agree, setAgree] = useState(false);
+  const [kits, setKits] = useState(false);
   const [endsAt, setEndsAt] = useState('');
   return (
     <div className="lefa-stack" style={{ gap: 'var(--lefa-space-2)', fontSize: 'var(--lefa-text-sm)' }}>
@@ -93,11 +94,12 @@ function GrantForm({ creationId, version, onDone, onError }: { creationId: strin
         이 작품의 설명서 파일을 LEFA가 대한민국에서 유료로 판매(복제·전송)할 수 있도록 허락합니다. 원저작권은 창작자에게 그대로 있고, 언제든 이용허락을 끝낼 수 있어요(이미 판매된 사본은 구매자가 계속 이용). 조건 버전 {version} — 법무 검토 전 초안.
       </p>
       <Field label="이용허락 종료일 (선택)">{(id) => <Input id={id} type="date" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} style={{ maxWidth: 200 }} />}</Field>
+      <label className="lefa-checkbox"><input type="checkbox" checked={kits} onChange={(e) => setKits(e.target.checked)} /><span>제휴 판매사가 이 작품을 <strong>실물 키트</strong>로 만들어 파는 것도 허락해요. (별도 권리 범위 ‘실물 키트’ 승인이 따로 필요해요)</span></label>
       <label className="lefa-checkbox"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>위 내용에 동의해요.</span></label>
       <div>
         <Button size="sm" disabled={!agree} onClick={async () => {
           try {
-            await apiFetch(`/creations/${creationId}/license-grants`, { body: { scopes: ['paid_instruction_sales'], territory: 'KR', endsAt: endsAt ? new Date(`${endsAt}T23:59:59+09:00`).toISOString() : null, agreementVersion: version, agree: true } });
+            await apiFetch(`/creations/${creationId}/license-grants`, { body: { scopes: kits ? ['paid_instruction_sales', 'physical_kit_sales'] : ['paid_instruction_sales'], territory: 'KR', endsAt: endsAt ? new Date(`${endsAt}T23:59:59+09:00`).toISOString() : null, agreementVersion: version, agree: true } });
             onDone('판매 이용허락을 저장했어요.');
           } catch (e) { onError(errorText(e)); }
         }}>이용허락 저장</Button>

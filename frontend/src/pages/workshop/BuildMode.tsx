@@ -85,6 +85,7 @@ function Workspace({ detail }: { detail: BuildSessionDetail }) {
   const file = pages.files.find((f) => page >= f.firstPage && page < f.firstPage + f.pageCount);
   const bookmark = detail.notes.find((n) => n.kind === 'bookmark' && n.page === page);
   const latest = detail.updates[0];
+  const bag = detail.bags.find((b) => page >= b.firstPage && page <= b.lastPage);
 
   return (
     <div className="bm">
@@ -149,6 +150,7 @@ function Workspace({ detail }: { detail: BuildSessionDetail }) {
               <progress max={total || 1} value={done.size} aria-label="완료한 쪽 비율" style={{ width: '100%' }} />
               <span className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>{done.size} / {total}쪽 완료 · 마지막으로 본 쪽은 자동 저장돼요</span>
               {bookmark && <Badge tone="info">이 쪽 북마크</Badge>}
+              {bag && <strong className="bm__bag">이 쪽은 {bag.bagNo}번 봉투{bag.label && ` · ${bag.label}`}</strong>}
               {session.planId && <Link href={`/workshop/plans/${session.planId}`}>부품 구매 계획 보기</Link>}
               <Link href={`/creations/${release.creation.slug}?tab=parts`}>필요한 부품 전체</Link>
               <p className="lefa-muted" style={{ margin: 0, fontSize: 'var(--lefa-text-xs)' }}>

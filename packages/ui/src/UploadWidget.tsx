@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 
 export type AssetPurpose =
   | 'avatar' | 'cover' | 'gallery' | 'build_log' | 'editorial' | 'rights_evidence' | 'attachment'
-  | 'instructions' | 'model' | 'build_evidence' | 'build_review' | 'build_issue';
+  | 'instructions' | 'model' | 'build_evidence' | 'build_review' | 'build_issue' | 'kit_qc' | 'kit_support';
 
 const IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
 const ACCEPT: Record<AssetPurpose, string[]> = {
@@ -15,6 +15,8 @@ const ACCEPT: Record<AssetPurpose, string[]> = {
   build_evidence: IMAGES,
   build_review: IMAGES,
   build_issue: IMAGES,
+  kit_qc: IMAGES,
+  kit_support: IMAGES,
   rights_evidence: [...IMAGES, 'application/pdf'],
   attachment: ['application/pdf'],
   instructions: ['application/pdf', ...IMAGES],

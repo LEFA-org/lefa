@@ -280,6 +280,8 @@ export interface BuildReview {
 export interface PageFile { id: string; format: 'pdf' | 'image'; pageCount: number; firstPage: number; filename: string; byteSize: number; fileUrl: string | null }
 export interface ReleaseUpdate { releaseId: string; version: string; severity: 'minor' | 'important'; reason: string; publishedAt: string | null; diff: ReleaseDiff }
 export interface BuildSessionDetail {
+  /** S6: bag numbers per page range, for buyers of a physical kit of this release. */
+  bags: Array<{ bagNo: number; label: string; firstPage: number; lastPage: number }>;
   session: BuildSession;
   release: { id: string; version: string; status: string; creation: { id: string; slug: string; title: string; ownerHandle: string } };
   access: { ok: boolean; reason: string | null };
@@ -329,7 +331,8 @@ export interface ListingView {
 export type OrderState = 'created' | 'pending_payment' | 'paid' | 'fulfilled' | 'failed' | 'cancelled' | 'refunded' | 'chargeback';
 export interface OrderDetail {
   order: { id: string; state: OrderState; amount: Price; provider: string; holdReason: string | null; createdAt: string; paidAt: string | null };
-  lines: Array<{ id: string; listingId: string; releaseId: string; version: string; creation: { slug: string; title: string }; price: Price; seller: SellerPublic }>;
+  lines: Array<{ id: string; listingId: string | null; releaseId: string; version: string; creation: { slug: string; title: string }; price: Price; quantity: number; shipping: Price;
+    kit: { skuCode: string; title: string; contents: 'full_kit' | 'parts_pack' } | null; seller: SellerPublic & { supportContact?: string } }>;
   refunds: Array<{ id: string; state: 'requested' | 'approved' | 'rejected' | 'completed' | 'failed'; reason: string; amount: Price; autoApproved: boolean; decisionNote: string | null; createdAt: string }>;
   refund: { allowed: boolean; selfService: boolean; reason: string };
 }
@@ -343,4 +346,24 @@ export interface LibraryItem {
 export interface SellerAccount {
   id: string; displayName: string; businessType: 'individual' | 'business'; legalName: string; businessNumber: string | null; mailOrderNumber: string | null;
   settlementRef: string; termsVersion: string; verificationState: 'pending' | 'verified' | 'rejected' | 'suspended'; reviewNote: string | null;
+}
+
+// ---------------------------------------------------------------- S6 Partner Kits
+export interface KitView {
+  id: string; skuCode: string; title: string; status: 'draft' | 'pilot' | 'active' | 'paused' | 'discontinued'; pauseReason: string | null; isDemo: boolean;
+  contents: 'full_kit' | 'parts_pack'; partsOrigin: 'genuine_lego' | 'compatible' | 'mixed'; region: string; ageLabel: string; warnings: string[]; returnPolicy: string;
+  price: Price; shipping: Price; total: Price;
+  safety: { state: string; label: string; ref: string | null; reviewedAt: string | null };
+  partner: { id: string; displayName: string; legalName: string; businessNumber: string | null; sellerOfRecord: 'partner' | 'lefa'; fulfillmentScope: string; supportScope: string; supportContact: string; isDemo: boolean };
+  releaseId: string; creationId: string;
+  bom: { locked: boolean; hash: string | null; diff: { identical: boolean; added: unknown[]; removed: unknown[]; changed: unknown[] } | null; creatorApprovedAt: string | null };
+  bags: Array<{ bagNo: number; label: string; firstPage: number; lastPage: number }>;
+  availability: { available: number; inStock: boolean; pilotLeft: number | null };
+  royaltyBps?: number; pilotLimit?: number | null; sold?: number; blockers?: Array<{ code: string; text: string }>;
+}
+export interface KitOrderInfo {
+  kit: KitView | null;
+  shipments: Array<{ id: string; kind: 'order' | 'replacement'; state: string; carrier: string | null; trackingNo: string | null; shipTo: Record<string, string>; deliveredAt: string | null }>;
+  events: Array<{ state: string; source: string; at: string; carrier?: string; trackingNo?: string }>;
+  cases: Array<{ id: string; issueType: string; parts: Array<{ partId: string; colorId: number; qty: number; bagNo: number | null }>; description: string; state: string; handledBy: string; resolution: string | null; lotNo: string | null; createdAt: string; events: Array<{ id: number; source: string; state: string; comment: string; createdAt: string }> }>;
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from '@/components/Link';
 import { Loading } from '@/components/Loading';
 import { LoginPrompt } from '@/components/LoginPrompt';
+import { KitStudio } from '@/components/studio/KitStudio';
 import { useApi, useRefresh, useSession, useTitle } from '@/lib/api';
 import { apiFetch, errorText } from '@/lib/client';
 import { LISTING_STATUS_LABEL, LISTING_STATUS_TONE, ORDER_STATE_LABEL, SELLER_STATE_LABEL } from '@/lib/commerce';
@@ -79,6 +80,10 @@ export function StudioSales() {
             ))}
           </ul>
         )}
+      </section>
+      <section className="section" aria-labelledby="my-kits">
+        <h2 id="my-kits">실물 키트</h2>
+        <KitStudio />
       </section>
       {d.recent.length > 0 && (
         <section className="section" aria-labelledby="recent-sales">
