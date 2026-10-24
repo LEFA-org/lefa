@@ -3,6 +3,7 @@ import { Badge, ButtonLink, EmptyState, Panel, StatusBadge } from '@lefa/ui';
 import { LoginPrompt } from '@/components/LoginPrompt';
 import { BecomeCreator, LogoutAction, NotificationPrefs, ProfileExtrasForm, ProfileForm } from '@/components/SettingsForms';
 import { Loading } from '@/components/Loading';
+import { LitorConnections } from '@/components/litor/LitorConnections';
 import { useApi, useSession, useTitle } from '@/lib/api';
 import { fmtDate, OBJECT_TYPE_LABEL, REASON_LABEL } from '@/lib/labels';
 import type { CaseItem, CreatorProfile } from '@/lib/types';
@@ -65,6 +66,12 @@ export function Settings() {
               </>
             )}
           </Panel>
+          {isCreator && (
+            <Panel>
+              <h2 id="litor">Litor 연결</h2>
+              <LitorConnections />
+            </Panel>
+          )}
         </div>
         <Panel>
           <h2>내 신고 내역</h2>

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import sharp from 'sharp';
@@ -149,11 +150,12 @@ function instructionsPdf(title: string, build: Build): Buffer {
 }
 
 class Session {
-  constructor(private app: FastifyInstance, public cookie: string) {}
+  /** `cookie` for a browser session; `bearer` for the Litor desktop app (no cookie, no Origin). */
+  constructor(private app: FastifyInstance, public cookie: string, private bearer?: string) {}
   async req(method: string, url: string, body?: unknown, headers: Record<string, string> = {}) {
     const res = await this.app.inject({
       method: method as any, url,
-      headers: { origin: ORIGIN, cookie: this.cookie, ...(body !== undefined && !Buffer.isBuffer(body) && { 'content-type': 'application/json' }), ...headers },
+      headers: { ...(this.bearer ? { authorization: `Bearer ${this.bearer}` } : { origin: ORIGIN, cookie: this.cookie }), ...(body !== undefined && !Buffer.isBuffer(body) && { 'content-type': 'application/json' }), ...headers },
       payload: Buffer.isBuffer(body) ? body : body === undefined ? undefined : JSON.stringify(body),
     });
     if (res.statusCode >= 400) throw new Error(`${method} ${url} → ${res.statusCode} ${res.body}`);
@@ -394,6 +396,44 @@ export async function seed(log: (m: string) => void = console.log) {
     creations: ['harbor-tugboat', 'forest-cabin', 'desert-rover'].map((slug) => ({ creationId: created[slug]!.id, note: '설명서·부품표 제공' })),
   });
   await mod.req('PATCH', `/api/v1/admin/editorial/${art.id}`, { state: 'published' });
+
+  // Litor (S7): alice connects Litor and sends forest-cabin v1.1 with a step graph (one step per layer,
+  // matching the model's STEPs). It arrives as a private draft; she adds the PDF and submits; it's published.
+  const conn = await s.alice.req('POST', '/api/v1/integrations/litor/connect', { deviceLabel: '작업실 맥북 (시드)', grants: ['publish_drafts'], agree: true });
+  const litor = new Session(app, '', conn.token);
+  const cabinDef = CREATIONS.find((c) => c.slug === 'forest-cabin')!;
+  const cabinModel = Buffer.from(makeLdrModel({ name: cabinDef.title.replace(/[^\x20-\x7e]/g, '') || cabinDef.slug, layers: cabinDef.build!.layers }));
+  const cabinHash = createHash('sha256').update(cabinModel).digest('hex');
+  const bomTotals = new Map<string, number>();
+  for (const l of cabinDef.build!.layers) bomTotals.set(`${l.part}|${l.color}`, (bomTotals.get(`${l.part}|${l.color}`) ?? 0) + l.positions.length);
+  const STEP_NAMES = ['바닥 통나무', '두 번째 단', '창틀과 지붕 받침', '굴뚝'];
+  let inst = 0;
+  const stepGraph = {
+    schema_version: '1.0', model_hash: cabinHash,
+    steps: cabinDef.build!.layers.map((_, i) => ({ id: 100 + i, name: STEP_NAMES[i] ?? '', note: i === 0 ? '갈색 2×4 브릭 두 개를 나란히 놓아요.' : '' })),
+    instances: cabinDef.build!.layers.flatMap((l, i) => l.positions.map(() => ({ id: ++inst, part: l.part, color: l.color, step: 100 + i }))),
+  };
+  const jsonFile = (v: unknown) => Buffer.from(JSON.stringify(v));
+  const sendCabin = async (bom: unknown) => litor.req('POST', '/api/v1/integrations/litor/publish-jobs', {
+    schema_version: '1.0', creation_id: created['forest-cabin']!.id, local_project_ref: 'forest-cabinDef.litor', model_hash: cabinHash,
+    changelog: 'Litor에서 단계 데이터를 붙여 3D로 따라 만들 수 있게 했어요.',
+    manifest: {
+      model_asset: await litor.upload(cabinModel, 'forest-cabinDef.ldr', 'application/x-ldraw', 'model'),
+      bom_asset: await litor.upload(jsonFile(bom), 'bom.json', 'application/vnd.lefa+json', 'litor_bom'),
+      step_graph_asset: await litor.upload(jsonFile(stepGraph), 'steps.json', 'application/vnd.lefa+json', 'step_graph'),
+      revision_delta_asset: await litor.upload(jsonFile([
+        { revision: 1, note: '바닥과 벽을 쌓음', stats: { added: 5 } },
+        { revision: 2, note: '굴뚝 위치를 옮기고 색을 바꿈', stats: { added: 1, moved: 1, painted: 1 } },
+      ]), 'history.json', 'application/vnd.lefa+json', 'revision_delta'),
+    },
+  }).catch((e: Error) => ({ failed: e.message }));
+  // A first attempt with a stale BOM is refused (shows up as "받지 못함" in Studio → Litor 초안).
+  await sendCabin([{ part: '3001.dat', color: 70, quantity: 2 }]);
+  const cabinJob = (await sendCabin([...bomTotals].map(([k, quantity]) => ({ part: k.split('|')[0], color: Number(k.split('|')[1]), quantity })))).job;
+  const cabinPdf = await s.alice.upload(instructionsPdf(cabinDef.slug, cabinDef.build!), `${cabinDef.slug}-instructions.pdf`, 'application/pdf', 'instructions');
+  await s.alice.req('POST', `/api/v1/releases/${cabinJob.releaseId}/assets`, { assetId: cabinPdf, kind: 'instructions' });
+  await s.alice.req('POST', `/api/v1/releases/${cabinJob.releaseId}/submit-review`, {});
+  await mod.req('PATCH', `/api/v1/admin/reviews/releases/${cabinJob.releaseId}`, { status: 'published', note: '단계 데이터·설명서 확인 (시드)' });
 
   // Ops queue: one pending rights review + one open copyright report.
   const pending = await s.bob.req('POST', `/api/v1/rights/${created['reading-nook']!.id}`, {

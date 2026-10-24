@@ -6,7 +6,7 @@ export interface Config {
   allowedOrigins: string[];
   cookieSecure: boolean;
   /** Upload size caps in bytes (open decision PRD §12 — conservative defaults). */
-  maxBytes: { image: number; document: number; model: number };
+  maxBytes: { image: number; document: number; model: number; data: number };
   /** Local LDraw parts library (CC BY 4.0); optional. */
   ldrawDir: string | null;
   /**
@@ -31,7 +31,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     storageDir: env.STORAGE_DIR ?? '.storage',
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     cookieSecure: env.COOKIE_SECURE === 'true',
-    maxBytes: { image: 10 * 1024 * 1024, document: 50 * 1024 * 1024, model: 30 * 1024 * 1024 },
+    maxBytes: { image: 10 * 1024 * 1024, document: 50 * 1024 * 1024, model: 30 * 1024 * 1024, data: 10 * 1024 * 1024 },
     ldrawDir: env.LDRAW_DIR || null,
     commerce: {
       // The sandbox must never run in production: commerce is off there until a real provider is wired.

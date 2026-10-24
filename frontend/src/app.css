@@ -206,3 +206,9 @@
 .preview { display: grid; gap: var(--lefa-space-4); grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 768px) { .preview { grid-template-columns: minmax(0, 280px) minmax(0, 1fr); } }
 .linklike { border: 0; background: none; padding: 0; font: inherit; color: var(--lefa-accent); text-decoration: underline; cursor: pointer; }
+
+/* S7 Litor */
+.litor-token { display: block; padding: var(--lefa-space-2); background: var(--lefa-surface); border: 1px solid var(--lefa-border); border-radius: var(--lefa-radius); overflow-wrap: anywhere; user-select: all; font-size: var(--lefa-text-sm); }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--lefa-space-3); margin: 0 0 var(--lefa-space-4); }
+.stat-grid dt { font-size: var(--lefa-text-xs); color: var(--lefa-text-muted); }
+.stat-grid dd { margin: 0; font-weight: 600; }

@@ -152,6 +152,33 @@ export interface ReleaseDetail {
   readiness: ReadinessCheck[];
   previousReleaseId: string | null;
   diff: ReleaseDiff | null;
+  stepGraph: StepGraphStatus | null;
+}
+
+// ---------------------------------------------------------------- S7 ecosystem
+export interface StepIssue { code: string; message: string; step?: number }
+/** Heuristic or Litor-reported warning; `limit` says what it cannot know. */
+export interface StepWarning extends StepIssue { source: 'lefa' | 'litor'; limit: string }
+export interface StepGraphStatus { state: 'valid' | 'invalid'; stepCount: number; schemaVersion: string; warnings: StepWarning[]; errors?: StepIssue[] }
+export interface StepPart { partId: string; colorId: number; quantity: number; partName: string | null; colorName: string | null; colorRgb: string | null }
+export interface GraphStep { index: number; name: string; note: string; refs: number; parts: StepPart[] }
+export interface StepGraph { releaseId: string; stepCount: number; warnings: StepWarning[]; modelUrl: string | null; steps: GraphStep[] }
+export interface LitorConnection { id: string; grants: string[]; deviceLabel: string; tokenHint: string; createdAt: string; expiresAt: string; lastUsedAt: string | null; revokedAt: string | null }
+export interface LitorJob {
+  id: string; status: 'draft_created' | 'failed' | 'discarded'; projectRef: string; schemaVersion: string;
+  errorCode: string | null; errorDetail: { message: string; detail: unknown } | null;
+  creationId: string | null; releaseId: string | null; createdAt: string; updatedAt: string;
+  warnings: Array<Partial<StepWarning> & { code: string; message: string; errors?: StepIssue[] }>;
+  manifest: { renders: number; stepGraph: boolean; revisionDelta: boolean };
+}
+export interface RevisionDelta { id: string; revisions: number; summary: { added?: number; removed?: number; moved?: number; painted?: number; restepped?: number; notes?: string[] }; publishedBuildLogId: string | null; createdAt: string }
+export interface ReleaseAnalytics {
+  releaseId: string; version: string;
+  sessions: number | null; started: number | null; completed: number | null; blocked: number | null;
+  completionRate: number | null; medianMinutes: number | null;
+  stalledAt: Array<{ page: number; sessions: number }>;
+  issuesByPage: Array<{ page: number; category: IssueCategory; count: number }>;
+  reviews: { count: number | null; accuracy?: number; difficulty?: number };
 }
 
 export interface ReleaseDiff {
@@ -291,7 +318,8 @@ export interface BuildSessionDetail {
   issues: Array<{ id: string; page: number; category: IssueCategory; status: IssueStatus; createdAt: string; answered: boolean }>;
   review: BuildReview | null;
   updates: ReleaseUpdate[];
-  stepGraph: null;
+  /** S7: present only with a validated step graph the viewer may see. */
+  stepGraph: { stepCount: number; url: string } | null;
 }
 export interface BuildSessionSummary extends BuildSession {
   reviewed: boolean;

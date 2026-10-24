@@ -8,6 +8,7 @@ import { HttpError, notFound } from '../errors.js';
 import { computeDiff, loadRelease, permissions } from './builds.js';
 import { EMAIL, PHONE } from './community.js';
 import { mediaUrl } from './common.js';
+import { stepGraphStatus } from './insights.js';
 
 const IdParam = z.object({ id: z.uuid() });
 const NoteParam = z.object({ id: z.uuid(), noteId: z.uuid() });
@@ -74,6 +75,14 @@ const RELEASE_GONE: Record<string, string> = {
   paused: '창작자나 운영자가 이 버전의 배포를 잠시 멈췄어요. 진행 기록과 메모는 그대로 남아 있어요.',
   removed: '이 버전은 운영 정책에 따라 내려졌어요. 진행 기록과 메모는 그대로 남아 있어요.',
 };
+
+async function stepGraphFor(tx: Tx, actor: Actor, releaseId: string) {
+  const g = await stepGraphStatus(tx, releaseId, false);
+  if (g?.state !== 'valid') return null;
+  const rel = await loadRelease(tx, releaseId).catch(() => null);
+  if (!rel || !(await permissions(tx, actor, rel)).model) return null;
+  return { stepCount: g.stepCount, url: `/api/v1/releases/${releaseId}/step-graph` };
+}
 
 /** Whether the viewer may open the instruction files of this release right now (rights / status / visibility). */
 async function instructionAccess(tx: Tx, actor: Actor, releaseId: string, status: string) {
@@ -203,8 +212,8 @@ export async function sessionRoutes(app: FastifyInstance, { db }: AppContext) {
           releaseId: u.superseding_release_id, version: u.version, severity: u.severity, reason: u.reason, publishedAt: u.published_at,
           diff: await db.asService((x) => computeDiff(x, s.release_id, u.superseding_release_id)),
         }))),
-        // Step-by-step 3D needs a validated step graph (S7). PDF/image builds never pretend to have one.
-        stepGraph: null,
+        // Step-by-step 3D only with a validated step graph the viewer may see (S7). PDF/image builds never pretend.
+        stepGraph: access.ok ? await stepGraphFor(tx, actor, s.release_id) : null,
       };
     });
   });

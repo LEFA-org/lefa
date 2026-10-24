@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, Button, Field, Input, Panel, StatusBadge, Tabs, Textarea, UploadWidget } from '@lefa/ui';
 import { apiFetch, errorText } from '@/lib/client';
 import { fmtBytes } from '@/lib/build';
-import type { BomRow, ReleaseDetail } from '@/lib/types';
+import type { BomRow, ReleaseDetail, StepGraphStatus } from '@/lib/types';
 import { AlternativesEditor } from './AlternativesEditor';
 import { BomTable } from './BomTable';
 import { ModelLauncher } from './ModelLauncher';
@@ -179,6 +179,7 @@ export function ReleaseEditor({ initial, creationId }: { initial: ReleaseDetail;
                 {editable && <div><Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => apiFetch(`/releases/${id}/assets/${rel.model!.id}`, { method: 'DELETE' }))}>모델 빼기</Button></div>}
               </>
             ) : <p className="lefa-muted" style={{ margin: 0 }}>모델이 없으면 부품표 일치 검사는 ‘미확인’으로 남아요.</p>}
+            {rel.stepGraph && <StepGraphState status={rel.stepGraph} />}
             {editable && (
               <UploadWidget purpose="model" label={rel.model ? '모델 교체' : '모델 파일 선택'}
                 onUploaded={(a) => run(() => apiFetch(`/releases/${id}/assets`, { body: { assetId: a.id, kind: 'model' } }), '모델을 올리고 분석했어요.')} />
@@ -323,3 +324,20 @@ export function ReleaseEditor({ initial, creationId }: { initial: ReleaseDetail;
   );
 }
 
+
+/** Step graph verdict (S7): only a graph that matches this release's model step for step becomes 3D steps. */
+function StepGraphState({ status }: { status: StepGraphStatus }) {
+  return status.state === 'valid' ? (
+    <Alert tone="success">
+      Litor 단계 데이터 확인됨 · {status.stepCount}단계. 공개되면 조립 모드에서 ‘3D로 조립하기’를 쓸 수 있어요.
+      {status.warnings.map((w, i) => <div key={i} style={{ fontSize: 'var(--lefa-text-sm)' }}>⚠ {w.message} <span className="lefa-muted">({w.limit})</span></div>)}
+    </Alert>
+  ) : (
+    <Alert tone="warning">
+      Litor 단계 데이터가 이 모델과 맞지 않아 3D 단계 없이 설명서로만 조립해요. Litor에서 고친 뒤 다시 보내 주세요.
+      <ul style={{ margin: 'var(--lefa-space-1) 0 0', paddingLeft: 'var(--lefa-space-4)' }}>
+        {(status.errors ?? []).slice(0, 6).map((e, i) => <li key={i} style={{ fontSize: 'var(--lefa-text-sm)' }}>{e.message}</li>)}
+      </ul>
+    </Alert>
+  );
+}
