@@ -10,6 +10,7 @@ import { emptyRights, RightsFields, rightsBody } from './RightsFields';
 import { BuildLogManager } from './studio/BuildLogManager';
 import { GalleryManager } from './studio/GalleryManager';
 import { FaqManager } from './studio/FaqManager';
+import { SalesPanel } from './studio/SalesPanel';
 import { ReleasesSection } from './studio/ReleasesSection';
 import { TagInput } from './TagInput';
 
@@ -225,16 +226,8 @@ export function StudioEditor({ detail, rights, buildLog }: { detail: CreationDet
           </Panel>
 
           <Panel>
-            <h2>판매 설정</h2>
-            <p className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>
-              유료 판매는 ‘유료 판매’ 범위가 포함된 권리 정보가 운영 검토에서 승인된 공개 작품만 전환할 수 있어요. (결제 기능은 이후 단계에서 제공됩니다.)
-            </p>
-            <div className="lefa-row">
-              <span>현재: <strong>{c.saleMode === 'paid' ? '유료 판매' : '판매 안 함'}</strong></span>
-              {c.saleMode === 'paid'
-                ? <Button size="sm" variant="secondary" disabled={busy} onClick={() => patch({ saleMode: 'none' }, '판매를 중지했어요.')}>판매 중지</Button>
-                : <Button size="sm" variant="secondary" disabled={busy || !editable} onClick={() => patch({ saleMode: 'paid' }, '유료 판매로 전환했어요.')}>유료 판매로 전환</Button>}
-            </div>
+            <h2>유료 설명서 판매</h2>
+            <SalesPanel creationId={c.id} releases={detail.releases} />
           </Panel>
         </div>
       </div>

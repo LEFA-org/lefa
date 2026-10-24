@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const BASE = process.argv[2] ?? 'http://localhost:3000';
 const WIDTHS = [360, 768, 1440];
 const PAGES = ['/', '/explore', '/explore?sort=featured', '/explore/editorial', '/explore/editorial/first-builds-autumn',
-  '/creations/harbor-tugboat', '/creations/harbor-tugboat?tab=discussion', '/creations/harbor-tugboat?tab=instructions', '/creations/forest-cabin?tab=builds', '/creators/alice', '/search?q=항구',
+  '/creations/harbor-tugboat', '/creations/harbor-tugboat?tab=discussion', '/creations/harbor-tugboat?tab=instructions', '/creations/forest-cabin?tab=builds', '/creations/lighthouse-hill', '/creators/alice', '/search?q=항구',
   '/parts', '/parts?q=brick', '/parts/3001', '/parts/collections', '/creations/harbor-tugboat/prepare', '/litor', '/create', '/workshop/saved', '/legal', '/legal/ugc', '/legal/report', '/login', '/signup'];
 const SHOTS = '.data/screens';
 mkdirSync(SHOTS, { recursive: true });

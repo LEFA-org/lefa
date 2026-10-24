@@ -10,7 +10,9 @@ import { NotFound } from '@/pages/NotFound';
 import { fmtDate } from '@/lib/labels';
 import { PLAN_STATUS_LABEL, READY_LABEL } from '@/lib/parts';
 import { SESSION_STATUS_LABEL } from '@/lib/builds';
-import type { BuildSessionSummary, Creation, PlanSummary } from '@/lib/types';
+import { ORDER_STATE_LABEL } from '@/lib/commerce';
+import type { BuildSessionSummary, Creation, LibraryItem, OrderState, PlanSummary, Price } from '@/lib/types';
+import { StartBuildButton } from '@/components/builds/StartBuildButton';
 
 const TABS = [
   { id: 'saved', label: '저장' },
@@ -18,7 +20,7 @@ const TABS = [
   { id: 'preparing', label: '준비 중' },
   { id: 'building', label: '조립 중' },
   { id: 'done', label: '완성' },
-  { id: 'library', label: '자료함', empty: '자료함이 비어 있어요', body: '받은 설명서와 부품 목록을 보관하는 곳이에요.' },
+  { id: 'library', label: '자료함' },
 ] as const;
 
 export function WorkshopTab() {
@@ -33,9 +35,12 @@ export function WorkshopTab() {
     <>
       <h1>Workshop</h1>
       <LinkTabs label="Workshop" active={tab.id} items={TABS.map((t) => ({ id: t.id, label: t.label, href: `/workshop/${t.id}` }))}>
-        {tab.id === 'saved' ? <Saved /> : tab.id === 'preparing' ? <Preparing /> : tab.id === 'building' ? <Sessions status="open" /> : tab.id === 'done' ? <Sessions status="completed" /> : tab.id === 'my-creations' ? <Mine isCreator={me.roles.includes('creator')} /> : (
-          <EmptyState title={tab.empty} action={<ButtonLink as={Link} href="/explore" variant="secondary">작품 둘러보기</ButtonLink>}>{tab.body}</EmptyState>
-        )}
+        {tab.id === 'saved' && <Saved />}
+        {tab.id === 'my-creations' && <Mine isCreator={me.roles.includes('creator')} />}
+        {tab.id === 'preparing' && <Preparing />}
+        {tab.id === 'building' && <Sessions status="open" />}
+        {tab.id === 'done' && <Sessions status="completed" />}
+        {tab.id === 'library' && <Library />}
       </LinkTabs>
     </>
   );
@@ -127,5 +132,53 @@ function Sessions({ status }: { status: 'open' | 'completed' }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Bought instructions (S5): each entitlement is one release; later versions arrive as free updates when offered. */
+function Library() {
+  const lib = useApi<{ items: LibraryItem[] }>('/me/library');
+  const orders = useApi<{ items: Array<{ id: string; state: OrderState; amount: Price; title: string; createdAt: string }> }>('/me/orders');
+  if (!lib || !orders) return <Loading />;
+  if (!lib.ok) return <EmptyState title="불러오지 못했어요">{lib.error.message}</EmptyState>;
+  return (
+    <div className="lefa-stack">
+      {lib.data.items.length === 0 ? (
+        <EmptyState title="자료함이 비어 있어요" action={<ButtonLink as={Link} href="/explore?buildable=1" variant="secondary">작품 둘러보기</ButtonLink>}>구매한 유료 설명서가 이곳에 모여요. 무료 설명서는 작품 페이지에서 바로 볼 수 있어요.</EmptyState>
+      ) : (
+        <ul className="list">
+          {lib.data.items.map((e) => (
+            <li key={e.id} className="list-item">
+              <div className="lefa-row" style={{ flex: '1 1 280px', flexWrap: 'nowrap' }}>
+                {e.creation.coverThumbUrl && <img src={e.creation.coverThumbUrl} alt="" width={96} height={72} style={{ borderRadius: 'var(--lefa-radius-sm)', objectFit: 'cover' }} />}
+                <div>
+                  <Link href={`/creations/${e.creation.slug}?tab=instructions`}><strong>{e.creation.title}</strong></Link>
+                  <div className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>
+                    v{e.release.version} · {e.source === 'update' ? '무료 업데이트' : '구매'} {fmtDate(e.grantedAt)} · 연 횟수 {e.downloads}
+                    {e.orderId && <> · <Link href={`/orders/${e.orderId}`}>주문</Link></>}
+                  </div>
+                  {e.newer && e.state === 'active' && <div style={{ fontSize: 'var(--lefa-text-sm)' }}>v{e.newer.version}이 나왔어요. 판매 조건에 따라 업데이트로 받거나 새로 구매할 수 있어요.</div>}
+                  {e.state === 'revoked' && <div className="bld-tone--warning" style={{ fontSize: 'var(--lefa-text-sm)' }}>이용 종료: {e.revokeReason}</div>}
+                </div>
+              </div>
+              {e.state === 'active' ? <StartBuildButton releaseId={e.release.id} label="조립 모드로 열기" variant="secondary" size="sm" /> : <Badge>이용 종료</Badge>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {orders.ok && orders.data.items.length > 0 && (
+        <section aria-labelledby="orders-title">
+          <h2 id="orders-title" style={{ fontSize: 'var(--lefa-text-md)' }}>주문 내역</h2>
+          <ul className="list">
+            {orders.data.items.map((o) => (
+              <li key={o.id} className="list-item">
+                <Link href={`/orders/${o.id}`}>{o.title}</Link>
+                <span className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>{o.amount.amount?.toLocaleString('ko-KR')}원 · {ORDER_STATE_LABEL[o.state]} · {fmtDate(o.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }

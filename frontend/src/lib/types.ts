@@ -76,6 +76,10 @@ export interface BuildInfo {
   reason: string | null;
   releaseId: string | null;
   version: string | null;
+  /** S5: paid release (instructions need an entitlement), whether the viewer owns it, and its listing. */
+  paid: boolean;
+  entitled: boolean;
+  listing: { id: string; status: 'active' | 'paused'; price: Price } | null;
   readiness: Array<Pick<ReadinessCheck, 'kind' | 'state' | 'source' | 'reviewed'>>;
 }
 
@@ -304,3 +308,39 @@ export interface BuildIssue {
 }
 export interface IssueEvent { id: number; state: string; comment: string; createdAt: string; actor: { handle: string } | null }
 export interface Faq { id: string; question: string; answer: string }
+
+// ---------------------------------------------------------------- S5 Creator Commerce
+export type ListingStatus = 'draft' | 'review' | 'needs_info' | 'active' | 'paused' | 'rejected' | 'removed';
+export interface Listing {
+  id: string; releaseId: string; creationId: string; sellerId: string; price: Price; territory: string; freeUpdates: boolean;
+  supportNote: string; status: ListingStatus; reviewNote: string | null; pauseReason: string | null; activatedAt: string | null;
+  version?: string; blockers?: Array<{ code: string; text: string }>;
+}
+export interface SellerPublic { displayName: string; businessType: 'individual' | 'business'; legalName: string | null; businessNumber: string | null; mailOrderNumber: string | null }
+export interface ListingView {
+  listing: Listing;
+  release: { id: string; version: string; status: string };
+  creation: { id: string; slug: string; title: string };
+  includes: { files: Array<{ filename: string; format: 'pdf' | 'image'; pages: number }>; partsIncluded: false; bom: { lines: number; pieces: number } };
+  seller: SellerPublic;
+  policy: { refundWindowDays: number; provider: 'sandbox' | 'disabled' };
+  viewer: { owned: boolean; isSeller: boolean };
+}
+export type OrderState = 'created' | 'pending_payment' | 'paid' | 'fulfilled' | 'failed' | 'cancelled' | 'refunded' | 'chargeback';
+export interface OrderDetail {
+  order: { id: string; state: OrderState; amount: Price; provider: string; holdReason: string | null; createdAt: string; paidAt: string | null };
+  lines: Array<{ id: string; listingId: string; releaseId: string; version: string; creation: { slug: string; title: string }; price: Price; seller: SellerPublic }>;
+  refunds: Array<{ id: string; state: 'requested' | 'approved' | 'rejected' | 'completed' | 'failed'; reason: string; amount: Price; autoApproved: boolean; decisionNote: string | null; createdAt: string }>;
+  refund: { allowed: boolean; selfService: boolean; reason: string };
+}
+export interface LibraryItem {
+  id: string; state: 'active' | 'revoked'; source: 'purchase' | 'update' | 'grant'; revokeReason: string | null; grantedAt: string; orderId: string | null;
+  downloads: number; lastDownloadAt: string | null;
+  release: { id: string; version: string; status: string; files: number };
+  creation: { id: string; slug: string; title: string; coverThumbUrl: string | null };
+  newer: { id: string; version: string } | null;
+}
+export interface SellerAccount {
+  id: string; displayName: string; businessType: 'individual' | 'business'; legalName: string; businessNumber: string | null; mailOrderNumber: string | null;
+  settlementRef: string; termsVersion: string; verificationState: 'pending' | 'verified' | 'rejected' | 'suspended'; reviewNote: string | null;
+}

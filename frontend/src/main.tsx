@@ -30,6 +30,10 @@ import { Plan } from './pages/workshop/Plan';
 import { BuildMode } from './pages/workshop/BuildMode';
 import { IssueDetail } from './pages/IssueDetail';
 import { StudioIssues } from './pages/studio/StudioIssues';
+import { StudioSales } from './pages/studio/StudioSales';
+import { Checkout } from './pages/commerce/Checkout';
+import { Order } from './pages/commerce/Order';
+import { SandboxPay } from './pages/commerce/SandboxPay';
 import { Search } from './pages/Search';
 import { Settings } from './pages/Settings';
 import { Signup } from './pages/Signup';
@@ -57,6 +61,7 @@ const router = createBrowserRouter([
       { path: '/litor', element: <Litor /> },
       { path: '/create', element: <Create /> },
       { path: '/studio', element: <Studio /> },
+      { path: '/studio/sales', element: <StudioSales /> },
       { path: '/studio/:id', element: <StudioCreation /> },
       { path: '/studio/:id/releases/:releaseId', element: <StudioRelease /> },
       { path: '/studio/:id/issues', element: <StudioIssues /> },
@@ -64,6 +69,9 @@ const router = createBrowserRouter([
       { path: '/workshop/plans/:id', element: <Plan /> },
       { path: '/workshop/builds/:id', element: <BuildMode /> },
       { path: '/issues/:id', element: <IssueDetail /> },
+      { path: '/checkout/:listingId', element: <Checkout /> },
+      { path: '/pay/sandbox/:orderId', element: <SandboxPay /> },
+      { path: '/orders/:id', element: <Order /> },
       { path: '/workshop/:tab', element: <WorkshopTab /> },
       { path: '/alerts', element: <Alerts /> },
       { path: '/settings', element: <Settings /> },

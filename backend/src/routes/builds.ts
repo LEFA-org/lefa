@@ -43,14 +43,19 @@ export async function loadRelease(tx: Tx, id: string): Promise<Release> {
 export async function permissions(tx: Tx, actor: Actor, rel: Release) {
   const privileged = rel.owner_id === actor.userId || isStaff(actor);
   const scopes = (await tx.query(
-    `SELECT creation_has_scope($1, 'instructions_distribution') AS instructions, creation_has_scope($1, 'model_publish') AS model`,
-    [rel.creation_id])).rows[0];
+    `SELECT creation_has_scope($1, 'instructions_distribution') AS instructions, creation_has_scope($1, 'model_publish') AS model,
+            release_is_paid($2) AS paid, has_entitlement($2) AS entitled`,
+    [rel.creation_id, rel.id])).rows[0];
   const published = rel.status === 'published';
+  // Paid releases (S5) additionally need the viewer's own entitlement; the BOM and gallery stay public.
+  const unlocked = !scopes.paid || scopes.entitled;
   return {
     privileged,
     // Separate scopes (권리 원칙): instructions distribution ≠ model publishing.
-    instructions: privileged || (published && scopes.instructions),
-    model: privileged || (published && scopes.model),
+    instructions: privileged || (published && scopes.instructions && unlocked),
+    model: privileged || (published && scopes.model && unlocked),
+    paid: scopes.paid as boolean,
+    entitled: scopes.entitled as boolean,
     scopes,
   };
 }
@@ -388,8 +393,16 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
     const row = await db.asActor(req.actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       const perm = await permissions(tx, req.actor, rel);
-      if (!perm.instructions) throw deny();
-      return (await tx.query('SELECT asset_id FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id])).rows[0];
+      if (!perm.instructions) throw perm.paid && !perm.entitled ? new HttpError(402, 'purchase_required', '구매한 사람만 볼 수 있는 유료 설명서예요.') : deny();
+      const row = (await tx.query('SELECT asset_id FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id])).rows[0];
+      // Opening a paid file counts as use of digital content (refund policy) — recorded per entitlement.
+      if (row && perm.paid && !perm.privileged) {
+        await tx.query(
+          `INSERT INTO download_events (entitlement_id, instruction_id)
+           SELECT id, $3 FROM entitlements WHERE buyer_id = $1 AND release_id = $2 AND state = 'active' LIMIT 1`,
+          [req.actor.userId, id, rowId]);
+      }
+      return row;
     });
     if (!row) throw notFound();
     const asset = await db.asService(async (tx) => (await tx.query("SELECT * FROM assets WHERE id = $1 AND status = 'ready'", [row.asset_id])).rows[0]);

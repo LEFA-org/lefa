@@ -12,6 +12,7 @@ import { adminRoutes } from './routes/admin.js';
 import { buildRoutes } from './routes/builds.js';
 import { assetRoutes } from './routes/assets.js';
 import { authRoutes } from './routes/auth.js';
+import { commerceRoutes } from './routes/commerce.js';
 import { communityRoutes } from './routes/community.js';
 import { creationRoutes } from './routes/creations.js';
 import { editorialRoutes } from './routes/editorial.js';
@@ -77,7 +78,8 @@ export async function buildApp(config: Config, overrides: Partial<AppContext> = 
   });
 
   await app.register(cookie);
-  await app.register(rateLimit, { global: false });
+  // Per-route limits; keyed by the signed-in user (after onRequest resolves the session), else by IP.
+  await app.register(rateLimit, { global: false, hook: 'preHandler', keyGenerator: (req) => req.actor?.userId ?? req.ip });
 
   // Raw bodies for signed uploads only; everything else must be JSON (blocks form-based CSRF).
   app.addContentTypeParser(
@@ -131,6 +133,7 @@ export async function buildApp(config: Config, overrides: Partial<AppContext> = 
       await procurementRoutes(api, ctx);
       await sessionRoutes(api, ctx);
       await issueRoutes(api, ctx);
+      await commerceRoutes(api, ctx);
       await editorialRoutes(api, ctx);
       await assetRoutes(api, ctx);
       await rightsRoutes(api, ctx);
