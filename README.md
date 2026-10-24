@@ -11,7 +11,7 @@
 ## 구조
 ```
 backend/      Fastify API (/api/v1) + PostgreSQL 마이그레이션(RLS·상태 전이 트리거) + 통합 테스트
-frontend/     Next.js 웹 (Explore / Creation / Create·Studio / Workshop / Legal)
+frontend/     Vite + React SPA 웹 (Explore / Creation / Create·Studio / Workshop / Legal)
 dashboard/    운영 대시보드 (신고 큐 · 권리 검토 · 릴리즈 검토 · 감사 로그)
 packages/ui/  임시 디자인 토큰 + 공용 React 컴포넌트 (디자인 시스템 확정 시 교체)
 docs/s0~s2/   단계별 구현 결정, UAT 체크리스트 (s0: IA·사용성 테스트 계획 포함)
