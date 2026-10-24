@@ -232,6 +232,42 @@ export async function seed(log: (m: string) => void = console.log) {
     buildable++;
   }
 
+  // Smart Parts (S3). Seller data below is fictional test data, flagged is_demo and labelled in the UI.
+  const admin = s.lefa_admin;
+  await admin.req('POST', '/api/v1/admin/part-identifiers/import', {
+    apply: true,
+    csv: 'part_id,namespace,external_code,confidence,source\n' + ['3001', '3003', '3004', '3010']
+      .map((id) => `${id},bricklink,${id},exact,개발 시드 (수기 대조)`).join('\n'),
+  });
+  const combos = new Map<string, { part: string; color: number }>();
+  for (const c of CREATIONS) for (const l of c.build?.layers ?? []) combos.set(`${l.part}|${l.color}`, { part: l.part.replace('.dat', ''), color: l.color });
+  const PRICE: Record<string, number> = { '3001': 180, '3003': 120, '3004': 90, '3010': 150 };
+  const sellerA = await admin.req('POST', '/api/v1/admin/part-sellers', {
+    name: '데모 부품상점 A', country: 'KR', shipsTo: ['KR'], currency: 'KRW', minOrderMinor: 10000,
+    shippingState: 'estimated', shippingMinor: 3000, dataSource: '개발용 가상 데이터 — 실제 판매처 아님', isDemo: true,
+  });
+  await admin.req('POST', '/api/v1/admin/part-offers/import', {
+    sellerId: sellerA.id, apply: true, ttlHours: 24 * 7,
+    // White 1x4 bricks (3010/15) are deliberately missing to show an unpriced line.
+    csv: 'part_id,color_id,condition,unit_price,price_state,stock\n' + [...combos.values()].filter((c) => !(c.part === '3010' && c.color === 15))
+      .map((c) => `${c.part},${c.color},new,${PRICE[c.part]},estimated,200`).join('\n'),
+  });
+  const sellerB = await admin.req('POST', '/api/v1/admin/part-sellers', {
+    name: '데모 브릭마켓 B', country: 'KR', shipsTo: ['KR'], currency: 'KRW', shippingState: 'unknown',
+    dataSource: '개발용 가상 데이터 — 실제 판매처 아님', isDemo: true,
+  });
+  await admin.req('POST', '/api/v1/admin/part-offers/import', {
+    sellerId: sellerB.id, apply: true, ttlHours: 24 * 7,
+    csv: 'part_id,color_id,condition,unit_price,price_state,stock\n' + [...combos.values()].filter((c) => c.part === '3001')
+      .map((c) => `${c.part},${c.color},used,${PRICE[c.part]! - 60},estimated,3`).join('\n'),
+  });
+  const box = await s.newbie.req('POST', '/api/v1/collections', { name: '어릴 때 쓰던 상자' });
+  await s.newbie.req('POST', `/api/v1/collections/${box.id}/import`, {
+    apply: true, csv: 'part_id,color_id,quantity,condition\n3001,0,2,used\n3001,4,1,used\n3003,15,4,used\n3004,0,1,damaged\n',
+  });
+  const tugRelease = (await s.newbie.req('GET', `/api/v1/creations/harbor-tugboat`)).build.releaseId;
+  await s.newbie.req('POST', '/api/v1/procurement-plans', { releaseId: tugRelease, preferences: { owned: 'collections' } });
+
   // Community activity.
   await s.newbie.req('POST', '/api/v1/creators/alice/follow', {});
   await s.newbie.req('POST', '/api/v1/creators/bob/follow', {});

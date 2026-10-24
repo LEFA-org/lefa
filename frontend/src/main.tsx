@@ -24,6 +24,9 @@ import { Litor } from './pages/Litor';
 import { Login } from './pages/Login';
 import { NotFound } from './pages/NotFound';
 import { Parts } from './pages/Parts';
+import { PartDetail } from './pages/parts/PartDetail';
+import { Prepare } from './pages/Prepare';
+import { Plan } from './pages/workshop/Plan';
 import { Search } from './pages/Search';
 import { Settings } from './pages/Settings';
 import { Signup } from './pages/Signup';
@@ -43,15 +46,18 @@ const router = createBrowserRouter([
       { path: '/explore/editorial/:slug', element: <ArticlePage /> },
       { path: '/search', element: <Search /> },
       { path: '/creations/:slug', element: <CreationPage /> },
+      { path: '/creations/:slug/prepare', element: <Prepare /> },
       { path: '/creators/:handle', element: <CreatorPage /> },
       { path: '/parts', element: <Parts /> },
       { path: '/parts/collections', element: <Collections /> },
+      { path: '/parts/:partId', element: <PartDetail /> },
       { path: '/litor', element: <Litor /> },
       { path: '/create', element: <Create /> },
       { path: '/studio', element: <Studio /> },
       { path: '/studio/:id', element: <StudioCreation /> },
       { path: '/studio/:id/releases/:releaseId', element: <StudioRelease /> },
       { path: '/workshop', element: <Navigate to="/workshop/saved" replace /> },
+      { path: '/workshop/plans/:id', element: <Plan /> },
       { path: '/workshop/:tab', element: <WorkshopTab /> },
       { path: '/alerts', element: <Alerts /> },
       { path: '/settings', element: <Settings /> },

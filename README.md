@@ -2,19 +2,20 @@
 
 창작자가 작품을 공개하고, 누구나 마음에 드는 작품을 발견해 부품을 준비하고 실제로 조립·완성할 수 있는 창작 플랫폼.
 
-현재 단계: **S0 Foundation → S1 Community Core → S2 Buildable MOC** (PRD: `LEFA_Stage_PRDs_v1.0/`)
+현재 단계: **S0 Foundation → S1 Community Core → S2 Buildable MOC → S3 Smart Parts** (PRD: `LEFA_Stage_PRDs_v1.0/`)
 
 - S0: IA · 스키마 · 권한(RLS) · 파일 보안 · 신고/감사 기반
 - S1: 갤러리 · 태그/검색 · 좋아요/저장 · 댓글 · 팔로우/알림 · 제작일지 · Magazine Lite · 추천 큐레이션
 - S2: 릴리즈별 설명서(PDF)·모델(LDraw)·BOM · Build Ready 개별 검사 · 3D 뷰어 · CSV · 버전 차이
+- S3: 부품 검색·외부 번호 대응 · 비공개 보유 컬렉션(CSV) · 부족 부품 계산 · 준비 마법사 · 판매처 스냅샷 비교 · 릴리즈 고정 구매 계획·체크리스트
 
 ## 구조
 ```
 backend/      Fastify API (/api/v1) + PostgreSQL 마이그레이션(RLS·상태 전이 트리거) + 통합 테스트
 frontend/     Vite + React SPA 웹 (Explore / Creation / Create·Studio / Workshop / Legal)
-dashboard/    운영 대시보드 (신고 큐 · 권리 검토 · 릴리즈 검토 · 감사 로그)
+dashboard/    운영 대시보드 (신고 큐 · 권리 검토 · 릴리즈 검토 · 부품 데이터 · 감사 로그)
 packages/ui/  임시 디자인 토큰 + 공용 React 컴포넌트 (디자인 시스템 확정 시 교체)
-docs/s0~s2/   단계별 구현 결정, UAT 체크리스트 (s0: IA·사용성 테스트 계획 포함)
+docs/s0~s3/   단계별 구현 결정, UAT 체크리스트 (s0: IA·사용성 테스트 계획 포함)
 docs/policies UGC · 신고 · 저작권 · 게시 중단 · 개인정보 · 에스컬레이션 정책 초안
 scripts/db.sh 프로젝트 로컬 PostgreSQL (.data/pg, :54329)
 ```
@@ -44,6 +45,7 @@ pnpm typecheck
 ## 데모 흐름
 - **S1**: `/explore` → 태그·창작자 검색 → 작품 갤러리 → 저장·좋아요·댓글 → `/creators/alice` 팔로우 → `/alerts`
 - **S2**: `/creations/harbor-tugboat` → '이 작품 만들어보기' → 설명서(PDF) · 3D · 부품표 CSV · Build Ready 항목별 상태
+- **S3**: `/creations/harbor-tugboat` → '이 작품 만들어보기' → 4단계 준비(비회원 가능) → `newbie`로 로그인해 '있어요' → 컬렉션 차감 → 계획 저장 → `/workshop/preparing` 체크리스트 · `/parts` 검색 · `/parts/collections` CSV
 - **창작자**: `/create` 4단계 → `/studio/<id>` 갤러리·제작일지 → 릴리즈 편집기(모델·설명서·BOM·검사·검토 요청)
 - **운영**: 대시보드 신고 큐 · 권리/릴리즈 검토(원자적 발행) · 매거진 · 추천 큐레이션
 

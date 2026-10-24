@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AppContext } from '../app.js';
 import type { Tx } from '../db.js';
+import { refreshAvailability } from '../parts/service.js';
 import { diffBom } from './bom.js';
 
 export const READINESS_KINDS = [
@@ -83,7 +84,7 @@ export async function refreshReadiness(ctx: AppContext, tx: Tx, releaseId: strin
   await upsert('rights_scope', rightsCheck);
   await init('instructions_consistency', { state: 'unknown', notes: 'PDF 설명서는 자동으로 단계 일치를 검사하지 않습니다. 운영 검토 전에는 미확인입니다.' });
   await init('physical_build', { state: 'unverified', notes: '실물 완성 증빙이 아직 없습니다.' });
-  await init('purchase_availability', { state: 'unknown', notes: '구매 가능성은 S3에서 지역·시점 스냅샷으로 제공합니다. 현재 재고를 보장하지 않습니다.' });
+  await refreshAvailability(tx, releaseId);
 }
 
 export function mapCheck(r: Record<string, any>) {

@@ -5,6 +5,8 @@ import { audit } from '../audit.js';
 import type { Tx } from '../db.js';
 import { notFound } from '../errors.js';
 import { CATEGORIES, findCreation, mapCreation, mediaUrl, setTags, slugify } from './common.js';
+import { prepare, PreferencesInput } from '../parts/service.js';
+import { instructionsPrice } from './procurement.js';
 import { buildInfo, mapRelease } from './releases.js';
 
 const Tags = z.array(z.string().trim().min(1).max(40)).max(10);
@@ -68,6 +70,19 @@ async function updateCreation(tx: Tx, actorId: string, id: string, body: z.infer
     },
   });
   return mapCreation((await findCreation(tx, id))!);
+}
+
+/**
+ * Sidebar costs for someone starting from zero parts (KR): instructions, parts and shipping stay
+ * separate, and anything without permitted price data is 미확인 — never ₩0.
+ */
+async function pricing(tx: Tx, build: Awaited<ReturnType<typeof buildInfo>>) {
+  const unknown = { status: 'unknown' as const, currency: 'KRW' };
+  if (!build.available || !build.releaseId) return { instructions: unknown, parts: unknown, shipping: unknown };
+  const instr = await instructionsPrice(tx, build.releaseId);
+  const q = (await prepare(tx, build.releaseId, null, PreferencesInput.parse({}))).quotes.total_cost;
+  const money = (m: { state: string; amount?: number }) => (m.state === 'unknown' ? unknown : { status: m.state, amount: m.amount, currency: 'KRW' });
+  return { instructions: money(instr), parts: money(q.parts), shipping: money(q.shipping) };
 }
 
 export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
@@ -146,6 +161,7 @@ export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
           }))
         : undefined;
 
+      const build = await buildInfo(tx, c.id);
       return {
         creation: mapCreation(c),
         viewer: {
@@ -157,8 +173,8 @@ export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
         editorial,
         releases: privileged ? releases : releases.filter((r) => r.status === 'published'),
         rights,
-        build: await buildInfo(tx, c.id),
-        pricing: { instructions: { status: 'unknown' }, parts: { status: 'unknown' }, shipping: { status: 'unknown' } },
+        build,
+        pricing: await pricing(tx, build),
       };
     });
   });
