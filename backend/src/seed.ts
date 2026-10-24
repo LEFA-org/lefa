@@ -330,6 +330,48 @@ export async function seed(log: (m: string) => void = console.log) {
   const checkout = await s.newbie.req('POST', '/api/v1/checkout/sessions', { listingId: lighthouse.listing.id, acknowledgements: { partsNotIncluded: true, digitalContent: true, terms: true } });
   await s.newbie.req('POST', `/api/v1/payments/sandbox/${checkout.order.id}/simulate`, { outcome: 'succeeded' });
 
+  // S6: a demo partner kit for the tugboat (test data only — no real goods, KC review is not real).
+  const tugDetail = (await s.alice.req('GET', '/api/v1/creations/harbor-tugboat'));
+  const kitRights = await s.alice.req('POST', `/api/v1/rights/${tugDetail.creation.id}`, {
+    rightsType: 'original', declaration: '실물 키트 제작·판매를 허락합니다 (시드).',
+    scope: { photo_display: true, model_publish: true, instructions_distribution: true, paid_sale: false, physical_kit: true },
+  });
+  await s.alice.req('PATCH', `/api/v1/rights/record/${kitRights.id}`, { reviewState: 'submitted' });
+  await mod.req('PATCH', `/api/v1/admin/reviews/rights/${kitRights.id}`, { reviewState: 'approved', note: '실물 키트 범위 확인 (시드)' });
+  await s.alice.req('POST', `/api/v1/creations/${tugDetail.creation.id}/license-grants`, { scopes: ['physical_kit_sales'], territory: 'KR', agreementVersion: LICENSE_VERSION, agree: true });
+  const partner = await admin.req('POST', '/api/v1/admin/kit-partners', {
+    legalName: '데모키트(테스트)', displayName: '데모 키트 파트너', contractRef: 'DEMO-CONTRACT (테스트)', sellerOfRecord: 'partner',
+    fulfillmentScope: 'partner_packs_and_ships', supportScope: 'partner', supportContact: 'support@demo-kit.invalid', isDemo: true,
+  });
+  const tugBom = (await admin.req('GET', `/api/v1/releases/${tugDetail.build.releaseId}/bom`)).rows as Array<{ partId: string; colorId: number; quantity: number }>;
+  const snap = await admin.req('POST', '/api/v1/admin/kit-snapshots', {
+    releaseId: tugDetail.build.releaseId,
+    lines: tugBom.map((r) => ({ partId: r.partId, colorId: r.colorId, qty: r.quantity, bagNo: r.partId === '3001' ? 1 : 2 })),
+    bags: [{ bagNo: 1, label: '선체', firstPage: 1, lastPage: 3 }, { bagNo: 2, label: '조타실', firstPage: 4, lastPage: 5 }],
+  });
+  await admin.req('POST', `/api/v1/admin/kit-snapshots/${snap.id}/lock`, {});
+  const kit = await admin.req('POST', '/api/v1/admin/kit-skus', {
+    skuCode: 'DEMO-TUGBOAT-KIT', snapshotId: snap.id, partnerId: partner.id, title: '항구 예인선 완성 키트 (테스트)', contents: 'full_kit', partsOrigin: 'genuine_lego',
+    priceMinor: 29000, shippingMinor: 3000, ageLabel: '14세 이상', warnings: ['작은 부품이 있어 3세 미만 어린이가 삼킬 위험이 있어요.'],
+    returnPolicy: '미개봉 상품은 받은 날부터 7일 안에 반품할 수 있어요. 누락·파손 부품은 재발송해 드려요.', royaltyBps: 1000, pilotLimit: 20, isDemo: true,
+  });
+  await admin.req('PATCH', `/api/v1/admin/kit-skus/${kit.id}`, { safety: { state: 'kc_certified', ref: 'TEST-ONLY — 실제 인증 아님' } });
+  const lot = await admin.req('POST', `/api/v1/admin/kit-skus/${kit.id}/lots`, { lotNo: 'L-DEMO-01', packedBy: '데모 포장 라인', packedQty: 20 });
+  await admin.req('POST', `/api/v1/admin/kit-lots/${lot.id}/qc`, { sampleSize: 1, counted: [{ bagNo: 1, counted: 5 }, { bagNo: 2, counted: 3 }] });
+  await admin.req('PATCH', `/api/v1/admin/kit-skus/${kit.id}`, { status: 'pilot', note: '시범 판매 (테스트 데이터)' });
+  const kitOrder = await s.bob.req('POST', '/api/v1/kits/DEMO-TUGBOAT-KIT/checkout', {
+    shipTo: { name: '밥', phone: '010-0000-0000', postcode: '00000', address1: '테스트시 테스트로 1', address2: '' },
+    acknowledgements: { contents: true, safety: true, returns: true },
+  });
+  await s.bob.req('POST', `/api/v1/payments/sandbox/${kitOrder.order.id}/simulate`, { outcome: 'succeeded' });
+  const shipment = (await s.bob.req('GET', `/api/v1/orders/${kitOrder.order.id}/kit`)).shipments[0];
+  await admin.req('PATCH', `/api/v1/admin/kit-shipments/${shipment.id}`, { state: 'packed' });
+  await admin.req('PATCH', `/api/v1/admin/kit-shipments/${shipment.id}`, { state: 'shipped', carrier: '테스트택배', trackingNo: 'TEST-0001' });
+  await admin.req('PATCH', `/api/v1/admin/kit-shipments/${shipment.id}`, { state: 'delivered' });
+  await s.bob.req('POST', `/api/v1/orders/${kitOrder.order.id}/kit-support`, {
+    issueType: 'missing_part', parts: [{ partId: '3004', colorId: 0, qty: 1, bagNo: 2 }], description: '2번 봉투에 검정 1x2 브릭이 없어요.',
+  });
+
   // Community activity.
   await s.newbie.req('POST', '/api/v1/creators/alice/follow', {});
   await s.newbie.req('POST', '/api/v1/creators/bob/follow', {});

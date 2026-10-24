@@ -34,6 +34,8 @@ import { StudioSales } from './pages/studio/StudioSales';
 import { Checkout } from './pages/commerce/Checkout';
 import { Order } from './pages/commerce/Order';
 import { SandboxPay } from './pages/commerce/SandboxPay';
+import { Kit } from './pages/kits/Kit';
+import { KitCheckout } from './pages/kits/KitCheckout';
 import { Search } from './pages/Search';
 import { Settings } from './pages/Settings';
 import { Signup } from './pages/Signup';
@@ -70,6 +72,8 @@ const router = createBrowserRouter([
       { path: '/workshop/builds/:id', element: <BuildMode /> },
       { path: '/issues/:id', element: <IssueDetail /> },
       { path: '/checkout/:listingId', element: <Checkout /> },
+      { path: '/kits/:sku', element: <Kit /> },
+      { path: '/kits/:sku/checkout', element: <KitCheckout /> },
       { path: '/pay/sandbox/:orderId', element: <SandboxPay /> },
       { path: '/orders/:id', element: <Order /> },
       { path: '/workshop/:tab', element: <WorkshopTab /> },

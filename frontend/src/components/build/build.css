@@ -70,3 +70,4 @@
 @media (max-width: 767px) {
   .bm__bar { position: sticky; bottom: 0; z-index: 5; background: var(--lefa-surface); padding: var(--lefa-space-2); border-top: 1px solid var(--lefa-border); margin: 0 calc(-1 * var(--lefa-space-2)); }
 }
+.bm__bag { display: inline-block; padding: var(--lefa-space-1) var(--lefa-space-3); border-radius: var(--lefa-radius-sm); background: var(--lefa-surface-2); border-left: 4px solid var(--lefa-accent); }

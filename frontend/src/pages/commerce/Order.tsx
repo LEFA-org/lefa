@@ -10,6 +10,7 @@ import { LEGAL_DRAFT_NOTICE_TEXT, ORDER_STATE_LABEL } from '@/lib/commerce';
 import { fmtDateTime } from '@/lib/labels';
 import type { OrderDetail } from '@/lib/types';
 import { NotFound } from '@/pages/NotFound';
+import { KitOrderSection } from './KitOrderSection';
 import { SellerInfo } from './SellerInfo';
 
 const REFUND_LABEL = { requested: '검토 중', approved: '환불 진행 중', rejected: '반려', completed: '환불 완료', failed: '환불 실패' } as const;
@@ -53,10 +54,16 @@ export function Order() {
           <h2>영수증</h2>
           {lines.map((l) => (
             <div key={l.id} className="lefa-stack" style={{ gap: 'var(--lefa-space-2)' }}>
-              <strong><Link href={`/creations/${l.creation.slug}`}>{l.creation.title}</Link> v{l.version} 설명서</strong>
+              <strong><Link href={`/creations/${l.creation.slug}`}>{l.creation.title}</Link> v{l.version} {l.kit ? `· ${l.kit.title}` : '설명서'}</strong>
               <dl className="price-rows">
-                <dt>설명서</dt><dd><PriceTag price={l.price} label="설명서 가격" /></dd>
-                <dt>부품</dt><dd><Badge>포함 안 됨</Badge></dd>
+                {l.kit ? <>
+                  <dt>키트</dt><dd><PriceTag price={l.price} label="키트 가격" /> × {l.quantity}</dd>
+                  <dt>배송</dt><dd><PriceTag price={l.shipping} label="배송비" /></dd>
+                  <dt>설명서</dt><dd>{l.kit.contents === 'full_kit' ? '포함 (자료함)' : <Badge>포함 안 됨</Badge>}</dd>
+                </> : <>
+                  <dt>설명서</dt><dd><PriceTag price={l.price} label="설명서 가격" /></dd>
+                  <dt>부품</dt><dd><Badge>포함 안 됨</Badge></dd>
+                </>}
                 <dt>결제일</dt><dd>{fmtDateTime(o.paidAt)}</dd>
                 <dt>결제 수단</dt><dd>{o.provider === 'sandbox' ? '테스트 결제 (실제 결제 아님)' : o.provider}</dd>
               </dl>
@@ -93,6 +100,7 @@ export function Order() {
           ) : !open && <p className="lefa-muted" style={{ margin: 0 }}>{refund.reason}</p>}
         </Panel>
       </div>
+      {lines.some((l) => l.kit) && <KitOrderSection orderId={o.id} paid={['paid', 'fulfilled'].includes(o.state)} />}
     </>
   );
 }

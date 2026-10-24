@@ -10,7 +10,7 @@ await app.listen({ port: config.port, host: '127.0.0.1' });
 
 // Hourly: stop listings whose rights or license period ran out (PRD S5 §11). Existing buyers keep access.
 const sweep = setInterval(() => {
-  db.asService((tx) => tx.query('SELECT pause_invalid_listings()'))
+  db.asService(async (tx) => { await tx.query('SELECT pause_invalid_listings()'); await tx.query('SELECT pause_invalid_kits()'); })
     .catch((err) => app.log.error({ err }, 'listing expiry sweep failed'));
 }, 3600_000);
 sweep.unref();

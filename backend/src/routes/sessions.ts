@@ -181,7 +181,14 @@ export async function sessionRoutes(app: FastifyInstance, { db }: AppContext) {
            FROM release_notifications n JOIN creation_releases nr ON nr.id = n.superseding_release_id
           WHERE n.release_id = $1 AND nr.status = 'published' ORDER BY nr.created_at DESC`, [s.release_id])).rows;
       const done = await progressOf(tx, id);
+      // Kit buyers (S6) see which numbered bag each page uses.
+      const bags = (await db.asService((x) => x.query(
+        `SELECT b.bag_no, b.label, b.first_page, b.last_page FROM entitlements e JOIN order_lines ol ON ol.id = e.order_line_id
+           JOIN kit_skus k ON k.id = ol.kit_sku_id JOIN kit_bags b ON b.snapshot_id = k.snapshot_id
+          WHERE e.buyer_id = $1 AND e.release_id = $2 AND e.source = 'kit' AND e.state = 'active' ORDER BY b.bag_no`,
+        [actor.userId, s.release_id]))).rows.map((b) => ({ bagNo: b.bag_no, label: b.label, firstPage: b.first_page, lastPage: b.last_page }));
       return {
+        bags,
         session: mapSession(s),
         release: { id: rel.id, version: rel.version, status: rel.status, creation: { id: rel.creation_id, slug: rel.slug, title: rel.title, ownerHandle: rel.owner_handle } },
         access,
