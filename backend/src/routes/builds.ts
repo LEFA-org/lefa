@@ -29,10 +29,10 @@ const EvidenceBody = z.object({ assetId: z.uuid(), notes: z.string().trim().max(
 const StaffCheck = z.object({ state: z.string().max(20), notes: z.string().trim().min(1).max(2000) });
 const KindParam = z.object({ id: z.uuid(), kind: z.enum(READINESS_KINDS) });
 
-type Release = Record<string, any> & { id: string; creation_id: string; status: string };
+export type Release = Record<string, any> & { id: string; creation_id: string; status: string };
 
 /** Loads a release the actor may see (RLS) plus its creation's owner/slug. */
-async function loadRelease(tx: Tx, id: string): Promise<Release> {
+export async function loadRelease(tx: Tx, id: string): Promise<Release> {
   const r = (await tx.query(
     `SELECT r.*, c.owner_id, c.slug AS creation_slug, c.title AS creation_title, c.lifecycle_status AS creation_lifecycle
        FROM creation_releases r JOIN creations c ON c.id = r.creation_id WHERE r.id = $1`, [id])).rows[0];
@@ -40,7 +40,7 @@ async function loadRelease(tx: Tx, id: string): Promise<Release> {
   return r;
 }
 
-async function permissions(tx: Tx, actor: Actor, rel: Release) {
+export async function permissions(tx: Tx, actor: Actor, rel: Release) {
   const privileged = rel.owner_id === actor.userId || isStaff(actor);
   const scopes = (await tx.query(
     `SELECT creation_has_scope($1, 'instructions_distribution') AS instructions, creation_has_scope($1, 'model_publish') AS model`,

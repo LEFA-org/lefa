@@ -48,3 +48,25 @@
 .bld-csv { width: 100%; min-height: 140px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--lefa-text-xs); }
 .bld-errors { margin: 0; padding-left: var(--lefa-space-4); color: var(--lefa-danger); font-size: var(--lefa-text-sm); }
 .bld-readonly-banner { margin-bottom: var(--lefa-space-4); }
+
+/* S4 Build Mode */
+.bm { display: flex; flex-direction: column; gap: var(--lefa-space-4); }
+.bm__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--lefa-space-2); }
+.bm__head h1 { font-size: clamp(1.25rem, 4vw, 1.75rem); display: flex; flex-wrap: wrap; align-items: center; gap: var(--lefa-space-2); }
+.bm__save { font-size: var(--lefa-text-sm); }
+.bm__grid { display: grid; gap: var(--lefa-space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .bm__grid { grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); align-items: start; } }
+.bm__viewer { display: flex; flex-direction: column; gap: var(--lefa-space-3); min-width: 0; }
+.bm__image { width: 100%; height: auto; border: 1px solid var(--lefa-border); border-radius: var(--lefa-radius); background: var(--lefa-surface-white); }
+.bm__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--lefa-space-2); flex-wrap: wrap; }
+.bm__count { font-variant-numeric: tabular-nums; font-weight: 700; }
+.bm__tools { display: flex; flex-wrap: wrap; gap: var(--lefa-space-1); }
+.bm__side { display: flex; flex-direction: column; gap: var(--lefa-space-3); min-width: 0; }
+.bm__pages { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--lefa-space-1); grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
+.bm__pages button { width: 100%; min-height: 36px; border: 1px solid var(--lefa-border); border-radius: var(--lefa-radius-sm); background: var(--lefa-surface); color: var(--lefa-text); font: inherit; font-size: var(--lefa-text-sm); cursor: pointer; }
+.bm__pages button.is-done { background: var(--lefa-surface-2); color: var(--lefa-success); }
+.bm__pages button[aria-current="page"] { border-color: var(--lefa-accent); outline: 2px solid var(--lefa-accent); }
+/* Mobile: page first, prev/next pinned to the bottom of the screen. */
+@media (max-width: 767px) {
+  .bm__bar { position: sticky; bottom: 0; z-index: 5; background: var(--lefa-surface); padding: var(--lefa-space-2); border-top: 1px solid var(--lefa-border); margin: 0 calc(-1 * var(--lefa-space-2)); }
+}

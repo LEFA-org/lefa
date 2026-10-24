@@ -115,7 +115,8 @@ export interface CreatorProfile {
 }
 
 export interface Notification {
-  id: string; kind: 'new_creation' | 'comment' | 'reply' | 'new_follower'; createdAt: string; readAt: string | null; commentId: string | null;
+  id: string; kind: 'new_creation' | 'comment' | 'reply' | 'new_follower' | 'build_issue' | 'issue_update' | 'release_update' | 'build_review';
+  createdAt: string; readAt: string | null; commentId: string | null; refId: string | null;
   actor: { handle: string; displayName: string } | null;
   creation: { slug: string; title: string } | null;
 }
@@ -260,3 +261,46 @@ export interface PartAlternative {
   id?: string; fromPartId: string; fromColorId: number; toPartId: string; toColorId: number;
   kind: 'same_mold' | 'color_variant' | 'different_part'; structural: boolean; creatorApproved: boolean; notes: string;
 }
+
+// ---------------------------------------------------------------- S4 Build Experience
+export type SessionStatus = 'not_started' | 'in_progress' | 'paused' | 'completed';
+export interface BuildSession {
+  id: string; status: SessionStatus; blocked: boolean; lastPage: number; revision: number; planId: string | null;
+  supersededBy: string | null; startedAt: string; updatedAt: string; completedAt: string | null;
+}
+export interface BuildReview {
+  id: string; accuracy: number; difficulty: number; buildMinutes: number | null; comment: string; visibility: 'public' | 'private';
+  tagCreator: boolean; state: 'visible' | 'held' | 'removed'; createdAt: string; photoUrl: string | null; photoThumbUrl: string | null;
+  version?: string; author?: { handle: string; displayName: string };
+}
+export interface PageFile { id: string; format: 'pdf' | 'image'; pageCount: number; firstPage: number; filename: string; byteSize: number; fileUrl: string | null }
+export interface ReleaseUpdate { releaseId: string; version: string; severity: 'minor' | 'important'; reason: string; publishedAt: string | null; diff: ReleaseDiff }
+export interface BuildSessionDetail {
+  session: BuildSession;
+  release: { id: string; version: string; status: string; creation: { id: string; slug: string; title: string; ownerHandle: string } };
+  access: { ok: boolean; reason: string | null };
+  pages: { total: number; files: PageFile[] };
+  progress: { done: string[]; percent: number };
+  notes: Array<{ id: string; page: number; kind: 'note' | 'bookmark'; content: string; updatedAt: string }>;
+  issues: Array<{ id: string; page: number; category: IssueCategory; status: IssueStatus; createdAt: string; answered: boolean }>;
+  review: BuildReview | null;
+  updates: ReleaseUpdate[];
+  stepGraph: null;
+}
+export interface BuildSessionSummary extends BuildSession {
+  reviewed: boolean;
+  progress: { done: number; total: number; percent: number };
+  release: { id: string; version: string; status: string; hasNewer: boolean };
+  creation: { id: string; slug: string; title: string; coverThumbUrl: string | null };
+}
+export type IssueCategory = 'missing_part' | 'instruction_error' | 'unstable_build' | 'hard_to_read' | 'other';
+export type IssueStatus = 'open' | 'acknowledged' | 'resolved' | 'wont_fix';
+export interface BuildIssue {
+  id: string; category: IssueCategory; description: string; page: number; filePage: number;
+  file: { id: string; filename: string | null }; release: { id: string; version: string }; creation: { id: string; slug: string; title: string };
+  status: IssueStatus; visibility: 'private' | 'public'; blocking: boolean; creatorResponse: string | null;
+  escalatedAt: string | null; hidden: boolean; createdAt: string; updatedAt: string; photoUrl: string | null;
+  reporter: { handle: string } | null; viewerRole: 'reporter' | 'creator' | 'staff' | 'public';
+}
+export interface IssueEvent { id: number; state: string; comment: string; createdAt: string; actor: { handle: string } | null }
+export interface Faq { id: string; question: string; answer: string }

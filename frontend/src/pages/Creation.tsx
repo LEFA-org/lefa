@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Badge, ButtonLink, EmptyState, StatusBadge } from '@lefa/ui';
 import { BuildLogTab } from '@/components/creation/BuildLogTab';
 import { BuildPanel } from '@/components/creation/BuildPanel';
+import { BuildsTab } from '@/components/creation/BuildsTab';
 import { CreationActions } from '@/components/creation/CreationActions';
 import { DiscussionTab } from '@/components/creation/DiscussionTab';
 import { GalleryTab } from '@/components/creation/GalleryTab';
@@ -22,6 +23,7 @@ const TABS = [
   { id: 'log', label: 'Build Log' },
   { id: 'parts', label: 'Parts' },
   { id: 'instructions', label: 'Instructions' },
+  { id: 'builds', label: 'Builds' },
   { id: 'discussion', label: 'Discussion' },
 ] as const;
 
@@ -125,6 +127,7 @@ export function CreationPage() {
           {tab.id === 'log' && <BuildLogTab detail={detail} />}
           {tab.id === 'parts' && <PartsTab detail={detail} />}
           {tab.id === 'instructions' && <InstructionsTab detail={detail} />}
+          {tab.id === 'builds' && <BuildsTab detail={detail} />}
           {tab.id === 'discussion' && <DiscussionTab detail={detail} />}
         </LinkTabs>
       </div>

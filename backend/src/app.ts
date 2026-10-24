@@ -18,7 +18,9 @@ import { editorialRoutes } from './routes/editorial.js';
 import { exploreRoutes } from './routes/explore.js';
 import { mediaRoutes } from './routes/media.js';
 import { partRoutes } from './routes/parts.js';
+import { issueRoutes } from './routes/issues.js';
 import { procurementRoutes } from './routes/procurement.js';
+import { sessionRoutes } from './routes/sessions.js';
 import { releaseRoutes } from './routes/releases.js';
 import { reportRoutes } from './routes/reports.js';
 import { rightsRoutes } from './routes/rights.js';
@@ -127,6 +129,8 @@ export async function buildApp(config: Config, overrides: Partial<AppContext> = 
       await buildRoutes(api, ctx);
       await partRoutes(api, ctx);
       await procurementRoutes(api, ctx);
+      await sessionRoutes(api, ctx);
+      await issueRoutes(api, ctx);
       await editorialRoutes(api, ctx);
       await assetRoutes(api, ctx);
       await rightsRoutes(api, ctx);

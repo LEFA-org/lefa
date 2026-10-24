@@ -1,6 +1,7 @@
 import { Alert, Badge, Button, EmptyState, Panel, Select } from '@lefa/ui';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { StartBuildButton } from '@/components/builds/StartBuildButton';
 import { Link } from '@/components/Link';
 import { Loading } from '@/components/Loading';
 import { LoginPrompt } from '@/components/LoginPrompt';
@@ -54,6 +55,7 @@ export function Plan() {
         </div>
         <div className="lefa-row" style={{ gap: 'var(--lefa-space-2)' }}>
           <Badge tone={plan.status === 'completed' ? 'success' : plan.status === 'active' ? 'info' : 'neutral'}>{PLAN_STATUS_LABEL[plan.status]}</Badge>
+          {release.status === 'published' && <StartBuildButton releaseId={release.id} planId={plan.id} label="조립 시작" size="sm" />}
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => apiFetch(`/procurement-plans/${id}/refresh`, { body: {} }), '지금 컬렉션과 가격 정보로 다시 계산했어요. 체크리스트는 그대로예요.')}>다시 계산</Button>
           <a className="lefa-btn lefa-btn--secondary lefa-btn--sm" href={`/api/v1/procurement-plans/${id}?format=csv`} download>CSV</a>
           {plan.status === 'active'

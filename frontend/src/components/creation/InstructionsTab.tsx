@@ -1,6 +1,8 @@
 import { Link } from '@/components/Link';
 import { Alert, EmptyState } from '@lefa/ui';
 import { ModelLauncher } from '@/components/build/ModelLauncher';
+import { StartBuildButton } from '@/components/builds/StartBuildButton';
+import { BuildHelp } from '@/components/creation/BuildHelp';
 import { ModelStats } from '@/components/build/ModelStats';
 import { PdfViewer } from '@/components/build/PdfViewer';
 import { ReleaseHistory } from '@/components/build/ReleaseHistory';
@@ -39,6 +41,12 @@ export function InstructionsTab({ detail }: { detail: CreationDetail }) {
           </span>
         </div>
         {rel.release.changelog && <p className="lefa-muted" style={{ margin: 0 }}>{rel.release.changelog}</p>}
+        {canDownload && (
+          <div className="lefa-row">
+            <StartBuildButton releaseId={rel.release.id} />
+            <span className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>보던 쪽을 기억하고, 막히면 바로 창작자에게 알릴 수 있어요.</span>
+          </div>
+        )}
         {!canDownload && (
           <Alert tone="warning">설명서 배포 권리가 확인되지 않아 지금은 볼 수 없어요. 권리 검토가 끝나면 다시 열립니다.</Alert>
         )}
@@ -60,6 +68,8 @@ export function InstructionsTab({ detail }: { detail: CreationDetail }) {
           </div>
         )}
       </section>
+
+      <BuildHelp creationId={creation.id} />
 
       <section className="bld-section" aria-labelledby="model-title">
         <h3 id="model-title">3D 모델</h3>

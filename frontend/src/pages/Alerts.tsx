@@ -15,6 +15,10 @@ function describe(n: Notification): { text: React.ReactNode; href: string } {
     case 'comment': return { text: <>{who}님이 {work}에 댓글을 남겼어요.</>, href: `/creations/${n.creation?.slug}?tab=discussion` };
     case 'reply': return { text: <>{who}님이 {work}의 내 댓글에 답글을 남겼어요.</>, href: `/creations/${n.creation?.slug}?tab=discussion` };
     case 'new_follower': return { text: <>{who}님이 나를 팔로우하기 시작했어요.</>, href: n.actor ? `/creators/${n.actor.handle}` : '/alerts' };
+    case 'build_issue': return { text: <>{who}님이 {work} 조립 중 문제를 알렸어요.</>, href: `/issues/${n.refId}` };
+    case 'issue_update': return { text: <>{work}에 알린 문제에 새 소식이 있어요.</>, href: `/issues/${n.refId}` };
+    case 'release_update': return { text: <>조립 중인 {work}의 새 버전이 나왔어요. 지금 버전은 그대로예요.</>, href: `/workshop/builds/${n.refId}` };
+    case 'build_review': return { text: <>{who}님이 {work}를 완성하고 후기를 남겼어요.</>, href: `/creations/${n.creation?.slug}?tab=builds` };
   }
 }
 
