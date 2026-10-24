@@ -1,0 +1,26 @@
+{
+  "name": "lefa",
+  "private": true,
+  "packageManager": "pnpm@11.15.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:start": "bash scripts/db.sh start",
+    "db:stop": "bash scripts/db.sh stop",
+    "db:reset": "bash scripts/db.sh reset",
+    "db:migrate": "pnpm --filter @lefa/backend migrate",
+    "db:seed": "pnpm --filter @lefa/backend seed",
+    "dev:backend": "pnpm --filter @lefa/backend dev",
+    "dev:frontend": "pnpm --filter @lefa/frontend dev",
+    "dev:dashboard": "pnpm --filter @lefa/dashboard dev",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "check:viewports": "node scripts/viewport-check.mjs",
+    "db:setup": "pnpm db:start && pnpm db:migrate && pnpm catalog:import && pnpm db:seed",
+    "catalog:import": "pnpm --filter @lefa/backend catalog:import"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  }
+}

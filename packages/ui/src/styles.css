@@ -1,0 +1,294 @@
+/*
+ * LEFA design tokens + base components.
+ * Source: Figma "mypj_v2" › product › LEFA_UI (COLORS / FONTS / SHADOWS), read 2026-10-17.
+ *   https://www.figma.com/design/GAVSOiJeyCrzYYX8oxLwRz/mypj_v2?node-id=145-7
+ * Primitive names mirror the Figma variables (--lefa-brand-600 …). Components read only the
+ * semantic tokens below (--lefa-bg, --lefa-accent …), so a Figma change is a token-file change.
+ * Hex values were sampled from the Figma canvas in sRGB (exact for flat fills; re-verify via
+ * Figma variables export when the MCP connection is available).
+ */
+
+:root {
+  /* ---------------------------------------------------------------- primitives (Figma: lefa-colors) */
+  --lefa-black-100: #0C0909; --lefa-black-90: #100E0E; --lefa-black-80: #171414; --lefa-black-70: #201E1E;
+  --lefa-black-60: #2C2929;  --lefa-black-50: #3A3737; --lefa-black-40: #484747; --lefa-black-30: #5A5959;
+  --lefa-black-20: #706D6D;  --lefa-black-10: #858484;
+
+  --lefa-white-100: #EDEDED; --lefa-white-90: #E8E8E8; --lefa-white-80: #E1E1E1; --lefa-white-70: #D8D8D8;
+  --lefa-white-60: #CCCCCC;  --lefa-white-50: #BEBEBE; --lefa-white-40: #ADADAD; --lefa-white-30: #9A9A9A;
+  --lefa-white-20: #858585;  --lefa-white-10: #6D6D6D;
+  --lefa-surface-white: #FFFFFF; /* Figma: Surface Color/surface-white */
+
+  --lefa-brand-900: #551D19; --lefa-brand-800: #7B3028; --lefa-brand-700: #9D4038; --lefa-brand-600: #AC4F44;
+  --lefa-brand-500: #BE6558; --lefa-brand-400: #CE857A; --lefa-brand-300: #DEADA5; --lefa-brand-200: #EBCFCA;
+  --lefa-brand-100: #F4E8E6; --lefa-brand-50: #F9F3F2;
+
+  --lefa-green-900: #1A3B29; --lefa-green-800: #265137; --lefa-green-700: #336B45; --lefa-green-600: #3F8456;
+  --lefa-green-500: #529D6B; --lefa-green-400: #76B88A; --lefa-green-300: #9FCFAC; --lefa-green-200: #C4E0CA;
+  --lefa-green-100: #E0EFE3; --lefa-green-50: #F0F7F1;
+
+  --lefa-amber-900: #473114; --lefa-amber-800: #684618; --lefa-amber-700: #90601E; --lefa-amber-600: #B97D22;
+  --lefa-amber-500: #D99A31; --lefa-amber-400: #E9B357; --lefa-amber-300: #F2CA7F; --lefa-amber-200: #F8DEAA;
+  --lefa-amber-100: #FCEFD4; --lefa-amber-50: #FFF8EB;
+
+  --lefa-red-900: #4C1C1B; --lefa-red-800: #712723; --lefa-red-700: #96312E; --lefa-red-600: #BC4039;
+  --lefa-red-500: #D9574D; --lefa-red-400: #E77D70; --lefa-red-300: #F1A397; --lefa-red-200: #F9C7BE;
+  --lefa-red-100: #FDE3DE; --lefa-red-50: #FFF2F0;
+
+  --lefa-blue-900: #1A2C48; --lefa-blue-800: #243F67; --lefa-blue-700: #2D568F; --lefa-blue-600: #386DB6;
+  --lefa-blue-500: #5188DC; --lefa-blue-400: #79A9ED; --lefa-blue-300: #A3C6F5; --lefa-blue-200: #C8DFFA;
+  --lefa-blue-100: #E4EFFC; --lefa-blue-50: #F1F6FD;
+
+  /* Figma: lefa-shadow-default — value not exposed in Dev Mode CSS; estimated, verify. */
+  --lefa-shadow-default: rgb(12 9 9 / 0.1);
+  --lefa-shadow-100: 0 1px 2px 0 var(--lefa-shadow-default);
+  --lefa-shadow-200: 0 2px 4px 0 var(--lefa-shadow-default);
+  --lefa-shadow-300: 0 4px 8px 0 var(--lefa-shadow-default);
+  --lefa-shadow-400: 0 6px 12px 0 var(--lefa-shadow-default);
+  --lefa-shadow-500: 0 8px 16px 0 var(--lefa-shadow-default);
+  --lefa-shadow-600: 0 12px 24px 0 var(--lefa-shadow-default);
+  --lefa-shadow-700: 0 16px 32px 0 var(--lefa-shadow-default);
+  --lefa-shadow-800: 0 24px 48px 0 var(--lefa-shadow-default);
+
+  /* ---------------------------------------------------------------- semantic — light */
+  --lefa-bg: var(--lefa-surface-white);
+  --lefa-surface: var(--lefa-surface-white);
+  --lefa-surface-2: var(--lefa-white-100);
+  --lefa-border: var(--lefa-white-80);
+  --lefa-text: var(--lefa-black-100);
+  --lefa-text-muted: var(--lefa-black-30);      /* 6.9:1 on white */
+  --lefa-accent: var(--lefa-brand-600);          /* 5.3:1 on white, white text 5.3:1 */
+  --lefa-accent-hover: var(--lefa-brand-700);
+  --lefa-accent-soft: var(--lefa-brand-50);
+  --lefa-on-accent: var(--lefa-surface-white);
+  --lefa-focus: var(--lefa-blue-600);
+  --lefa-success: var(--lefa-green-700);
+  --lefa-warning: var(--lefa-amber-700);
+  --lefa-danger: var(--lefa-red-700);
+  --lefa-info: var(--lefa-blue-700);
+  --lefa-overlay: rgb(12 9 9 / 0.55);
+
+  /* ---------------------------------------------------------------- type (Figma: Text Font / Button Font) */
+  --lefa-font: "Wanted Sans Variable", "Wanted Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --lefa-type-h1: 600 48px/58px var(--lefa-font);
+  --lefa-type-h2: 600 40px/48px var(--lefa-font);
+  --lefa-type-h3: 600 32px/38px var(--lefa-font);
+  --lefa-type-h4: 600 28px/34px var(--lefa-font);
+  --lefa-type-h5: 600 24px/28px var(--lefa-font);
+  --lefa-type-s1: 600 18px/28px var(--lefa-font);
+  --lefa-type-s2: 600 16px/24px var(--lefa-font);
+  --lefa-type-b1: 400 16px/24px var(--lefa-font);
+  --lefa-type-b2: 500 16px/24px var(--lefa-font);
+  --lefa-type-b3: 400 14px/20px var(--lefa-font);
+  --lefa-type-b4: 500 14px/20px var(--lefa-font);
+  --lefa-type-c1: 400 12px/16px var(--lefa-font);
+  --lefa-type-c2: 500 12px/16px var(--lefa-font);
+  --lefa-type-c3: 500 10px/14px var(--lefa-font);
+  --lefa-type-label: 500 12px/16px var(--lefa-font);
+  --lefa-type-btn-giant: 600 20px/28px var(--lefa-font);
+  --lefa-type-btn-large: 600 18px/24px var(--lefa-font);
+  --lefa-type-btn-medium: 600 14px/20px var(--lefa-font);
+  --lefa-type-btn-small: 600 12px/16px var(--lefa-font);
+  --lefa-type-btn-tiny: 600 10px/14px var(--lefa-font);
+  /* legacy size aliases used by component CSS */
+  --lefa-text-xs: 12px;
+  --lefa-text-sm: 14px;
+  --lefa-text-md: 16px;
+  --lefa-text-lg: 18px;
+  --lefa-text-xl: 24px;
+  --lefa-text-2xl: 32px;
+  --lefa-leading: 1.5;
+
+  /* ---------------------------------------------------------------- space (Figma: spacing s-*) / shape */
+  --lefa-s-4: 4px; --lefa-s-8: 8px; --lefa-s-12: 12px; --lefa-s-16: 16px;
+  --lefa-s-24: 24px; --lefa-s-32: 32px; --lefa-s-48: 48px;
+  --lefa-space-1: var(--lefa-s-4);
+  --lefa-space-2: var(--lefa-s-8);
+  --lefa-space-3: var(--lefa-s-12);
+  --lefa-space-4: var(--lefa-s-16);
+  --lefa-space-5: var(--lefa-s-24);
+  --lefa-space-6: var(--lefa-s-32);
+  --lefa-space-7: var(--lefa-s-48);
+  --lefa-radius-sm: 6px;
+  --lefa-radius: 8px;      /* Figma elevation cards */
+  --lefa-radius-lg: 16px;
+  --lefa-radius-xl: 32px;  /* Figma section frames (--s-32) */
+  --lefa-shadow: var(--lefa-shadow-300);
+  --lefa-header-h: 56px;
+  --lefa-content-max: 1200px;
+  --lefa-gutter: 16px;
+}
+
+/* Dark: Figma has a single lefa-colors mode today; this mapping derives from the same scales. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lefa-bg: var(--lefa-black-100);
+    --lefa-surface: var(--lefa-black-90);
+    --lefa-surface-2: var(--lefa-black-80);
+    --lefa-border: var(--lefa-black-60);
+    --lefa-text: var(--lefa-white-100);
+    --lefa-text-muted: var(--lefa-white-50);
+    --lefa-accent: var(--lefa-brand-400);
+    --lefa-accent-hover: var(--lefa-brand-300);
+    --lefa-accent-soft: var(--lefa-brand-900);
+    --lefa-on-accent: var(--lefa-black-100);
+    --lefa-focus: var(--lefa-blue-400);
+    --lefa-success: var(--lefa-green-400);
+    --lefa-warning: var(--lefa-amber-400);
+    --lefa-danger: var(--lefa-red-400);
+    --lefa-info: var(--lefa-blue-400);
+    --lefa-shadow-default: rgb(0 0 0 / 0.4);
+  }
+}
+:root[data-theme="dark"] {
+  --lefa-bg: var(--lefa-black-100);
+  --lefa-surface: var(--lefa-black-90);
+  --lefa-surface-2: var(--lefa-black-80);
+  --lefa-border: var(--lefa-black-60);
+  --lefa-text: var(--lefa-white-100);
+  --lefa-text-muted: var(--lefa-white-50);
+  --lefa-accent: var(--lefa-brand-400);
+  --lefa-accent-hover: var(--lefa-brand-300);
+  --lefa-accent-soft: var(--lefa-brand-900);
+  --lefa-on-accent: var(--lefa-black-100);
+  --lefa-focus: var(--lefa-blue-400);
+  --lefa-success: var(--lefa-green-400);
+  --lefa-warning: var(--lefa-amber-400);
+  --lefa-danger: var(--lefa-red-400);
+  --lefa-info: var(--lefa-blue-400);
+  --lefa-shadow-default: rgb(0 0 0 / 0.4);
+}
+
+@media (min-width: 768px) { :root { --lefa-gutter: 24px; } }
+
+/* ------------------------------------------------------------------ base */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--lefa-bg);
+  color: var(--lefa-text);
+  font: var(--lefa-type-b1);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+img { max-width: 100%; display: block; }
+a { color: var(--lefa-accent); }
+a:hover { color: var(--lefa-accent-hover); }
+:focus-visible { outline: 3px solid var(--lefa-focus); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { margin: 0 0 var(--lefa-space-3); }
+h1 { font: var(--lefa-type-h4); }                 /* mobile */
+h2 { font: var(--lefa-type-h5); }
+h3 { font: var(--lefa-type-s1); }
+@media (min-width: 768px) { h1 { font: var(--lefa-type-h3); } }
+p { margin: 0 0 var(--lefa-space-3); }
+.lefa-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lefa-muted { color: var(--lefa-text-muted); }
+.lefa-container { width: 100%; max-width: var(--lefa-content-max); margin: 0 auto; padding: 0 var(--lefa-gutter); }
+.lefa-stack { display: flex; flex-direction: column; gap: var(--lefa-space-4); }
+.lefa-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lefa-space-3); }
+
+/* ------------------------------------------------------------------ button */
+.lefa-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--lefa-space-2);
+  min-height: 40px; padding: 0 var(--lefa-space-4);
+  border-radius: var(--lefa-radius-sm); border: 1px solid transparent;
+  font: var(--lefa-type-btn-medium); text-decoration: none; white-space: nowrap;
+  cursor: pointer; transition: background 0.12s, border-color 0.12s;
+}
+.lefa-btn--primary { background: var(--lefa-accent); color: var(--lefa-on-accent); }
+.lefa-btn--primary:hover { background: var(--lefa-accent-hover); color: var(--lefa-on-accent); }
+.lefa-btn--secondary { background: var(--lefa-surface); color: var(--lefa-text); border-color: var(--lefa-border); }
+.lefa-btn--secondary:hover { background: var(--lefa-surface-2); color: var(--lefa-text); }
+.lefa-btn--ghost { background: transparent; color: var(--lefa-text); }
+.lefa-btn--ghost:hover { background: var(--lefa-surface-2); color: var(--lefa-text); }
+.lefa-btn--tonal { background: var(--lefa-accent-soft); color: var(--lefa-accent); }
+.lefa-btn--tonal:hover { background: color-mix(in srgb, var(--lefa-accent-soft) 82%, var(--lefa-accent)); color: var(--lefa-accent-hover); }
+.lefa-btn--primary:active { background: var(--lefa-brand-800); }
+.lefa-btn--danger { background: var(--lefa-danger); color: #fff; }
+.lefa-btn--sm { min-height: 32px; padding: 0 var(--lefa-space-3); font: var(--lefa-type-btn-small); }
+.lefa-btn--lg { min-height: 48px; padding: 0 var(--lefa-space-5); font: var(--lefa-type-btn-large); }
+.lefa-btn--icon { min-width: 40px; padding: 0; }
+.lefa-btn[disabled], .lefa-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+
+/* ------------------------------------------------------------------ card / grid */
+.lefa-grid { display: grid; gap: var(--lefa-space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.lefa-card {
+  background: var(--lefa-surface); border: 1px solid var(--lefa-border); border-radius: var(--lefa-radius);
+  overflow: hidden; display: flex; flex-direction: column; min-width: 0;
+}
+.lefa-card--link { color: inherit; text-decoration: none; transition: box-shadow 0.15s, transform 0.15s; }
+.lefa-card--link:hover { color: inherit; box-shadow: var(--lefa-shadow); transform: translateY(-1px); }
+.lefa-card__media { aspect-ratio: 4 / 3; background: var(--lefa-surface-2); display: grid; place-items: center; overflow: hidden; }
+.lefa-card__media img { width: 100%; height: 100%; object-fit: cover; }
+.lefa-card__body { padding: var(--lefa-space-3) var(--lefa-space-4) var(--lefa-space-4); display: flex; flex-direction: column; gap: var(--lefa-space-1); }
+.lefa-card__title { font: var(--lefa-type-s2); margin: 0; overflow-wrap: anywhere; }
+.lefa-card__meta { font: var(--lefa-type-b3); color: var(--lefa-text-muted); }
+.lefa-panel { background: var(--lefa-surface); border: 1px solid var(--lefa-border); border-radius: var(--lefa-radius); padding: var(--lefa-space-5); }
+
+/* ------------------------------------------------------------------ badge */
+.lefa-badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  font: var(--lefa-type-c2); border: 1px solid currentColor; white-space: nowrap;
+}
+.lefa-badge--neutral { color: var(--lefa-text-muted); }
+.lefa-badge--success { color: var(--lefa-success); }
+.lefa-badge--warning { color: var(--lefa-warning); }
+.lefa-badge--danger { color: var(--lefa-danger); }
+.lefa-badge--info { color: var(--lefa-info); }
+
+/* ------------------------------------------------------------------ tabs */
+.lefa-tabs__list { display: flex; gap: var(--lefa-space-1); border-bottom: 1px solid var(--lefa-border); overflow-x: auto; scrollbar-width: none; }
+.lefa-tabs__tab {
+  appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: var(--lefa-space-3) var(--lefa-space-3); font: var(--lefa-type-b4);
+  color: var(--lefa-text-muted); cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.lefa-tabs__tab[aria-selected="true"] { color: var(--lefa-text); border-bottom-color: var(--lefa-accent); }
+.lefa-tabs__panel { padding: var(--lefa-space-5) 0; }
+
+/* ------------------------------------------------------------------ modal */
+.lefa-modal { border: 0; padding: 0; border-radius: var(--lefa-radius-lg); background: var(--lefa-surface); color: var(--lefa-text); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
+.lefa-modal::backdrop { background: var(--lefa-overlay); }
+.lefa-modal__head { display: flex; align-items: center; justify-content: space-between; padding: var(--lefa-space-4) var(--lefa-space-5); border-bottom: 1px solid var(--lefa-border); }
+.lefa-modal__head h2 { margin: 0; font-size: var(--lefa-text-lg); }
+.lefa-modal__body { padding: var(--lefa-space-5); overflow: auto; }
+
+/* ------------------------------------------------------------------ form */
+.lefa-field { display: flex; flex-direction: column; gap: var(--lefa-space-1); }
+.lefa-field__label { font: var(--lefa-type-b4); }
+.lefa-field__hint { font-size: var(--lefa-text-xs); color: var(--lefa-text-muted); }
+.lefa-field__error { font-size: var(--lefa-text-xs); color: var(--lefa-danger); }
+.lefa-input, .lefa-select, .lefa-textarea {
+  width: 100%; min-height: 40px; padding: var(--lefa-space-2) var(--lefa-space-3);
+  border: 1px solid var(--lefa-border); border-radius: var(--lefa-radius-sm);
+  background: var(--lefa-surface); color: var(--lefa-text); font: inherit;
+}
+.lefa-textarea { min-height: 120px; resize: vertical; }
+.lefa-checkbox { display: flex; gap: var(--lefa-space-2); align-items: flex-start; font-size: var(--lefa-text-sm); }
+
+/* ------------------------------------------------------------------ alert / empty */
+.lefa-alert { border-radius: var(--lefa-radius-sm); padding: var(--lefa-space-3) var(--lefa-space-4); border: 1px solid currentColor; font-size: var(--lefa-text-sm); }
+.lefa-alert--info { color: var(--lefa-info); }
+.lefa-alert--warning { color: var(--lefa-warning); }
+.lefa-alert--danger { color: var(--lefa-danger); }
+.lefa-alert--success { color: var(--lefa-success); }
+.lefa-alert > * { color: var(--lefa-text); }
+.lefa-empty { text-align: center; padding: var(--lefa-space-7) var(--lefa-space-4); border: 1px dashed var(--lefa-border); border-radius: var(--lefa-radius); color: var(--lefa-text-muted); }
+.lefa-empty__title { color: var(--lefa-text); font-weight: 700; margin-bottom: var(--lefa-space-2); }
+
+/* ------------------------------------------------------------------ price */
+.lefa-price { display: inline-flex; align-items: center; gap: var(--lefa-space-2); }
+.lefa-price__amount--estimated { color: var(--lefa-text-muted); }
+.lefa-price__unknown { color: var(--lefa-text-muted); font-style: italic; }
+
+/* ------------------------------------------------------------------ upload */
+.lefa-upload { border: 1px dashed var(--lefa-border); border-radius: var(--lefa-radius); padding: var(--lefa-space-5); text-align: center; background: var(--lefa-surface); }
+.lefa-upload[data-drag="true"] { border-color: var(--lefa-accent); background: var(--lefa-surface-2); }
+.lefa-upload__status { margin-top: var(--lefa-space-2); font-size: var(--lefa-text-sm); }
+
+/* ------------------------------------------------------------------ table */
+.lefa-table-wrap { overflow-x: auto; }
+.lefa-table { width: 100%; border-collapse: collapse; font-size: var(--lefa-text-sm); }
+.lefa-table th, .lefa-table td { text-align: left; padding: var(--lefa-space-2) var(--lefa-space-3); border-bottom: 1px solid var(--lefa-border); vertical-align: top; }
+.lefa-table th { color: var(--lefa-text-muted); font-weight: 600; white-space: nowrap; }
