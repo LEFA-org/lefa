@@ -1,6 +1,7 @@
 import { Alert, Badge, Button, ButtonLink, EmptyState, Panel } from '@lefa/ui';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { StartBuildButton } from '@/components/builds/StartBuildButton';
 import { Link } from '@/components/Link';
 import { Loading } from '@/components/Loading';
 import { CostRows } from '@/components/parts/CostRows';
@@ -295,6 +296,7 @@ function StepReview({ releaseId, prefs, set, step, next }: { releaseId: string; 
               {me ? <Button onClick={save} disabled={saving}>내 구매 계획으로 저장</Button>
                 : <ButtonLink as={Link} href={`/login?next=${encodeURIComponent(location.pathname)}`}>로그인하고 계획 저장</ButtonLink>}
               <Button variant="secondary" onClick={downloadCsv}>부족 부품 목록 CSV</Button>
+              <StartBuildButton releaseId={releaseId} variant="secondary" label="부품이 있다면 바로 조립하기" />
             </div>
             <p className="lefa-muted" style={{ margin: 0, fontSize: 'var(--lefa-text-xs)' }}>
               저장한 계획은 v{p.release.version}에 고정돼요. 창작자가 새 버전을 내도 바뀌지 않고, 새 버전이 나왔다고 알려 드려요.

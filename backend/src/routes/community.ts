@@ -26,7 +26,7 @@ const BuildLogEdit = z.object({
 });
 const ReadBody = z.object({ ids: z.array(z.uuid()).max(100).optional(), all: z.boolean().optional() });
 const PrefsBody = z.object({
-  follow_uploads: z.boolean().optional(), comments: z.boolean().optional(), follows: z.boolean().optional(),
+  follow_uploads: z.boolean().optional(), comments: z.boolean().optional(), follows: z.boolean().optional(), builds: z.boolean().optional(),
 });
 const SafeUrl = z.string().trim().max(200).refine((u) => {
   try {
@@ -41,8 +41,8 @@ const ProfileExtras = z.object({
 
 // COM-06 spam / personal-data guards (server side; the client only mirrors them).
 const COMMENTS_PER_MINUTE = 5;
-const PHONE = /(?:\+?82[-\s.]?)?0?1[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/;
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+export const PHONE = /(?:\+?82[-\s.]?)?0?1[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/;
+export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 
 function mapComment(r: Record<string, any>, viewerId: string | null, staff: boolean) {
   const visible = r.state === 'visible';
@@ -298,7 +298,7 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
           // Drop notifications whose creation the viewer can no longer see.
           .filter((r) => !r.creation_id || r.creation_slug)
           .map((r) => ({
-            id: r.id, kind: r.kind, createdAt: r.created_at, readAt: r.read_at, commentId: r.comment_id,
+            id: r.id, kind: r.kind, createdAt: r.created_at, readAt: r.read_at, commentId: r.comment_id, refId: r.ref_id,
             actor: r.actor_id ? { handle: r.actor_handle, displayName: r.actor_display_name } : null,
             creation: r.creation_slug ? { slug: r.creation_slug, title: r.creation_title } : null,
           })),

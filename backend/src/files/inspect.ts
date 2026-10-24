@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
  */
 
 export type AssetType = 'image' | 'document' | 'model';
-export const PURPOSES = ['avatar', 'cover', 'gallery', 'build_log', 'editorial', 'rights_evidence', 'attachment', 'instructions', 'model', 'build_evidence'] as const;
+export const PURPOSES = ['avatar', 'cover', 'gallery', 'build_log', 'editorial', 'rights_evidence', 'attachment', 'instructions', 'model', 'build_evidence', 'build_review', 'build_issue'] as const;
 export type AssetPurpose = (typeof PURPOSES)[number];
 
 interface FileKind {
@@ -45,6 +45,8 @@ export const PURPOSE_TYPES: Record<AssetPurpose, AssetType[]> = {
   instructions: ['document', 'image'],
   model: ['model'],
   build_evidence: ['image'],
+  build_review: ['image'],
+  build_issue: ['image'],
 };
 
 export class FileRejected extends Error {

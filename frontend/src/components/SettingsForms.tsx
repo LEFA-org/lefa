@@ -48,11 +48,12 @@ export function LogoutAction() {
   );
 }
 
-const PREF_KEYS = ['follow_uploads', 'comments', 'follows'] as const;
+const PREF_KEYS = ['follow_uploads', 'comments', 'follows', 'builds'] as const;
 const PREF_LABEL: Record<string, string> = {
   follow_uploads: '팔로우한 창작자의 새 작품',
   comments: '내 작품의 댓글 · 내 댓글의 답글',
   follows: '새 팔로워',
+  builds: '조립 문제 신고·답변, 조립 중인 작품의 새 버전, 완성 후기',
 };
 
 /** In-app notification switches (no push by default — COM-07). Saves on toggle. */

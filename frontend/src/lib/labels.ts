@@ -31,7 +31,8 @@ export const REASON_LABEL: Record<string, string> = {
 };
 
 export const OBJECT_TYPE_LABEL: Record<string, string> = {
-  creation: '작품', release: '릴리즈', asset: '파일', profile: '프로필', comment: '댓글', build_log: '제작일지', editorial: '매거진 글', other: '기타',
+  creation: '작품', release: '릴리즈', asset: '파일', profile: '프로필', comment: '댓글', build_log: '제작일지', editorial: '매거진 글',
+  build_issue: '조립 문제 신고', build_review: '완성 후기', other: '기타',
 };
 
 export const BUILD_STATUS_LABEL: Record<string, string> = { wip: '제작 중', completed: '완성', archived: '보관됨' };
@@ -42,6 +43,7 @@ export const NOTIFICATION_PREF_LABEL: Record<string, string> = {
   follow_uploads: '팔로우한 창작자의 새 작품',
   comments: '내 작품의 댓글·내 댓글의 답글',
   follows: '새 팔로워',
+  builds: '조립 문제 신고·답변, 조립 중인 작품의 새 버전, 완성 후기',
 };
 
 export const LEGAL_DOCS: { slug: string; title: string; summary: string }[] = [

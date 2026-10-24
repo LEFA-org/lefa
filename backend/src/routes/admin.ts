@@ -65,6 +65,11 @@ async function applyCaseEffect(tx: Tx, actor: Actor, c: Record<string, any>, sta
       resolved_removed: ['comments', "state = 'removed'", ['visible', 'hidden', 'held']],
       resolved_restored: ['comments', "state = 'visible'", ['held']],
     },
+    build_review: {
+      temporary_action: ['build_reviews', "state = 'held'", ['visible']],
+      resolved_removed: ['build_reviews', "state = 'removed'", ['visible', 'held']],
+      resolved_restored: ['build_reviews', "state = 'visible'", ['held']],
+    },
     asset: {
       temporary_action: ['assets', "visibility = 'private'", ['ready']],
       resolved_removed: ['assets', "visibility = 'private', status = 'rejected', reject_reason = 'moderation_removed'", ['ready', 'pending_upload']],
@@ -77,10 +82,20 @@ async function applyCaseEffect(tx: Tx, actor: Actor, c: Record<string, any>, sta
     }
     return rowCount ? 'deleted' : null;
   }
+  if (c.object_type === 'build_issue' && ['temporary_action', 'resolved_removed', 'resolved_restored'].includes(status)) {
+    const hide = status !== 'resolved_restored';
+    const { rowCount } = await tx.query('UPDATE build_issues SET hidden = $2 WHERE id = $1 AND hidden <> $2', [c.object_id, hide]);
+    if (rowCount) {
+      await tx.query('INSERT INTO build_issue_events (issue_id, actor_id, state, comment) VALUES ($1, $2, $3, $4)',
+        [c.object_id, actor.userId, hide ? 'hidden' : 'unhidden', `신고 ${c.case_number}`]);
+      await audit(tx, { actorId: actor.userId, action: `moderation.${status}`, objectType: 'build_issue', objectId: c.object_id, metadata: { caseId: c.id, caseNumber: c.case_number } });
+    }
+    return rowCount ? `hidden = ${hide}` : null;
+  }
   const e = effects[c.object_type]?.[status];
   if (!e) return null;
   const [table, set, from] = e;
-  const stateCol = table === 'creations' ? 'lifecycle_status' : table === 'comments' ? 'state' : 'status';
+  const stateCol = table === 'creations' ? 'lifecycle_status' : table === 'comments' || table === 'build_reviews' ? 'state' : 'status';
   const { rowCount } = await tx.query(`UPDATE ${table} SET ${set} WHERE id = $1 AND ${stateCol} = ANY($2)`, [c.object_id, from]);
   if (rowCount) {
     await audit(tx, {

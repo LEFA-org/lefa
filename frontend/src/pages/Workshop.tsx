@@ -9,14 +9,15 @@ import { useApi, useSession, useTitle } from '@/lib/api';
 import { NotFound } from '@/pages/NotFound';
 import { fmtDate } from '@/lib/labels';
 import { PLAN_STATUS_LABEL, READY_LABEL } from '@/lib/parts';
-import type { Creation, PlanSummary } from '@/lib/types';
+import { SESSION_STATUS_LABEL } from '@/lib/builds';
+import type { BuildSessionSummary, Creation, PlanSummary } from '@/lib/types';
 
 const TABS = [
   { id: 'saved', label: '저장' },
   { id: 'my-creations', label: '내 작품' },
   { id: 'preparing', label: '준비 중' },
-  { id: 'building', label: '조립 중', empty: '조립 중인 작품이 없어요', body: '설명서를 보며 조립하던 단계부터 이어서 할 수 있게 될 예정이에요.' },
-  { id: 'done', label: '완성', empty: '완성한 작품이 없어요', body: '완성한 작품과 후기가 이곳에 기록됩니다.' },
+  { id: 'building', label: '조립 중' },
+  { id: 'done', label: '완성' },
   { id: 'library', label: '자료함', empty: '자료함이 비어 있어요', body: '받은 설명서와 부품 목록을 보관하는 곳이에요.' },
 ] as const;
 
@@ -32,7 +33,7 @@ export function WorkshopTab() {
     <>
       <h1>Workshop</h1>
       <LinkTabs label="Workshop" active={tab.id} items={TABS.map((t) => ({ id: t.id, label: t.label, href: `/workshop/${t.id}` }))}>
-        {tab.id === 'saved' ? <Saved /> : tab.id === 'preparing' ? <Preparing /> : tab.id === 'my-creations' ? <Mine isCreator={me.roles.includes('creator')} /> : (
+        {tab.id === 'saved' ? <Saved /> : tab.id === 'preparing' ? <Preparing /> : tab.id === 'building' ? <Sessions status="open" /> : tab.id === 'done' ? <Sessions status="completed" /> : tab.id === 'my-creations' ? <Mine isCreator={me.roles.includes('creator')} /> : (
           <EmptyState title={tab.empty} action={<ButtonLink as={Link} href="/explore" variant="secondary">작품 둘러보기</ButtonLink>}>{tab.body}</EmptyState>
         )}
       </LinkTabs>
@@ -87,6 +88,41 @@ function Preparing() {
           <div className="lefa-row" style={{ gap: 'var(--lefa-space-2)' }}>
             <Badge tone={READY_LABEL[p.readiness].tone}>{p.readiness === 'ready' ? '부품 준비 완료' : p.readiness === 'uncertain' ? '확인 필요' : '부족 부품 있음'}</Badge>
             <Badge tone={p.status === 'completed' ? 'success' : 'neutral'}>{PLAN_STATUS_LABEL[p.status]}</Badge>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Build sessions (S4): open ones resume where they stopped; finished ones keep their review. */
+function Sessions({ status }: { status: 'open' | 'completed' }) {
+  const r = useApi<{ items: BuildSessionSummary[] }>(`/build-sessions?status=${status}`);
+  if (!r) return <Loading />;
+  if (!r.ok) return <EmptyState title="불러오지 못했어요">{r.error.message}</EmptyState>;
+  if (!r.data.items.length) {
+    return status === 'open'
+      ? <EmptyState title="조립 중인 작품이 없어요" action={<ButtonLink as={Link} href="/explore?buildable=1" variant="secondary">만들 수 있는 작품 보기</ButtonLink>}>작품의 설명서 탭에서 ‘설명서 보며 조립하기’를 누르면 보던 쪽부터 이어서 할 수 있어요.</EmptyState>
+      : <EmptyState title="완성한 작품이 없어요">조립을 마치고 ‘완성으로 표시’하면 이곳에 후기와 함께 기록돼요.</EmptyState>;
+  }
+  return (
+    <ul className="list">
+      {r.data.items.map((s) => (
+        <li key={s.id} className="list-item">
+          <div className="lefa-row" style={{ flex: '1 1 280px', flexWrap: 'nowrap' }}>
+            {s.creation.coverThumbUrl && <img src={s.creation.coverThumbUrl} alt="" width={96} height={72} style={{ borderRadius: 'var(--lefa-radius-sm)', objectFit: 'cover' }} />}
+            <div>
+              <Link href={`/workshop/builds/${s.id}`}><strong>{s.creation.title}</strong></Link>
+              <div className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>
+                v{s.release.version} · {status === 'open' ? `${s.lastPage}쪽까지 봄 · ${s.progress.percent}% 완료` : `완성 ${fmtDate(s.completedAt)}`} · {fmtDate(s.updatedAt)}
+              </div>
+            </div>
+          </div>
+          <div className="lefa-row" style={{ gap: 'var(--lefa-space-1)' }}>
+            {s.blocked && <Badge tone="warning">막힘</Badge>}
+            {s.release.hasNewer && status === 'open' && <Badge tone="info">새 버전 있음</Badge>}
+            {status === 'completed' && <Badge tone={s.reviewed ? 'success' : 'neutral'}>{s.reviewed ? '후기 남김' : '후기 없음'}</Badge>}
+            {status === 'open' && <Badge>{SESSION_STATUS_LABEL[s.status]}</Badge>}
           </div>
         </li>
       ))}

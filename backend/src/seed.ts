@@ -266,7 +266,33 @@ export async function seed(log: (m: string) => void = console.log) {
     apply: true, csv: 'part_id,color_id,quantity,condition\n3001,0,2,used\n3001,4,1,used\n3003,15,4,used\n3004,0,1,damaged\n',
   });
   const tugRelease = (await s.newbie.req('GET', `/api/v1/creations/harbor-tugboat`)).build.releaseId;
-  await s.newbie.req('POST', '/api/v1/procurement-plans', { releaseId: tugRelease, preferences: { owned: 'collections' } });
+  const plan = await s.newbie.req('POST', '/api/v1/procurement-plans', { releaseId: tugRelease, preferences: { owned: 'collections' } });
+
+  // Build Experience (S4): newbie is mid-build on the tugboat, bob finished the cabin.
+  const build = (await s.newbie.req('POST', '/api/v1/build-sessions', { releaseId: tugRelease, planId: plan.plan.id })).session;
+  await s.newbie.req('PATCH', `/api/v1/build-sessions/${build.id}/progress`, { revision: 0, page: 3, check: ['p1', 'p2'] });
+  await s.newbie.req('POST', `/api/v1/build-sessions/${build.id}/notes`, { page: 2, kind: 'bookmark' });
+  await s.newbie.req('POST', `/api/v1/build-sessions/${build.id}/notes`, { page: 3, content: '검정 2x4 세 개를 먼저 깔고 시작' });
+  const solved = await s.newbie.req('POST', `/api/v1/build-sessions/${build.id}/issues`, {
+    page: 3, category: 'hard_to_read', visibility: 'public', description: '2단계 그림에서 흰 2x2가 어느 칸에 들어가는지 잘 안 보여요.',
+  });
+  await s.alice.req('PATCH', `/api/v1/build-issues/${solved.id}`, { status: 'resolved', response: '왼쪽에서 두 번째 칸이에요. 다음 버전에서 각도를 바꿔 둘게요.' });
+  const stuck = await s.newbie.req('POST', `/api/v1/build-sessions/${build.id}/issues`, {
+    page: 4, category: 'missing_part', blocking: true, description: '부품표에는 1x2 검정이 1개인데 그림에는 2개가 보여요.',
+  });
+  await s.newbie.req('POST', `/api/v1/build-issues/${stuck.id}/escalate`, { note: '조립이 멈춰서 확인 부탁드려요.' });
+  await s.alice.req('PUT', `/api/v1/creations/${created['harbor-tugboat']!.id}/faqs`, { items: [
+    { question: '조타실 지붕이 자꾸 빠져요.', answer: '4단계에서 2x2 흰 브릭을 끝까지 눌러 주세요. 살짝 비틀면 더 단단해져요.' },
+    { question: '미니피겨가 포함되나요?', answer: '설명서와 부품표에는 미니피겨가 들어 있지 않아요. 가진 피겨를 태워 주세요.' },
+  ] });
+  const cabin = (await s.bob.req('GET', '/api/v1/creations/forest-cabin')).build.releaseId;
+  const done = (await s.bob.req('POST', '/api/v1/build-sessions', { releaseId: cabin })).session;
+  await s.bob.req('PATCH', `/api/v1/build-sessions/${done.id}/progress`, { revision: 0, page: 5, check: ['p1', 'p2', 'p3', 'p4', 'p5'] });
+  await s.bob.req('POST', `/api/v1/build-sessions/${done.id}/complete`, {});
+  const shot = await s.bob.upload(await brickImage([70, 2, 15], 1), 'cabin-built.jpg', 'image/jpeg', 'build_review');
+  await s.bob.req('POST', `/api/v1/build-sessions/${done.id}/review`, {
+    accuracy: 5, difficulty: 2, buildMinutes: 40, mediaAssetId: shot, comment: '설명서가 깔끔해서 한 번에 끝냈어요. 굴뚝 부분이 특히 귀여워요.',
+  });
 
   // Community activity.
   await s.newbie.req('POST', '/api/v1/creators/alice/follow', {});

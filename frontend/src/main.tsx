@@ -27,6 +27,9 @@ import { Parts } from './pages/Parts';
 import { PartDetail } from './pages/parts/PartDetail';
 import { Prepare } from './pages/Prepare';
 import { Plan } from './pages/workshop/Plan';
+import { BuildMode } from './pages/workshop/BuildMode';
+import { IssueDetail } from './pages/IssueDetail';
+import { StudioIssues } from './pages/studio/StudioIssues';
 import { Search } from './pages/Search';
 import { Settings } from './pages/Settings';
 import { Signup } from './pages/Signup';
@@ -56,8 +59,11 @@ const router = createBrowserRouter([
       { path: '/studio', element: <Studio /> },
       { path: '/studio/:id', element: <StudioCreation /> },
       { path: '/studio/:id/releases/:releaseId', element: <StudioRelease /> },
+      { path: '/studio/:id/issues', element: <StudioIssues /> },
       { path: '/workshop', element: <Navigate to="/workshop/saved" replace /> },
       { path: '/workshop/plans/:id', element: <Plan /> },
+      { path: '/workshop/builds/:id', element: <BuildMode /> },
+      { path: '/issues/:id', element: <IssueDetail /> },
       { path: '/workshop/:tab', element: <WorkshopTab /> },
       { path: '/alerts', element: <Alerts /> },
       { path: '/settings', element: <Settings /> },

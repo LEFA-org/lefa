@@ -7,11 +7,18 @@ import './build.css';
  * into a canvas — the origin never renders the PDF itself (it is served as an attachment).
  * Pages fit the container width; a page that fails to render reports an error with a download link.
  */
-export function PdfViewer({ url, title, downloadable = true }: { url: string; title: string; downloadable?: boolean }) {
+export function PdfViewer({ url, title, downloadable = true, page: controlledPage, onPageChange }: {
+  url: string; title: string; downloadable?: boolean;
+  /** Controlled mode (Build Mode): the parent owns the page and its own navigation; the bar is hidden. */
+  page?: number; onPageChange?: (page: number) => void;
+}) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [page, setPage] = useState(1);
+  const [ownPage, setOwnPage] = useState(1);
+  const controlled = controlledPage !== undefined;
+  const page = controlled ? controlledPage : ownPage;
+  const setPage = (fn: (n: number) => number) => (controlled ? onPageChange?.(fn(page)) : setOwnPage(fn));
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'page-error'>('loading');
   const [width, setWidth] = useState(0);
 
@@ -30,7 +37,7 @@ export function PdfViewer({ url, title, downloadable = true }: { url: string; ti
         const loaded = await loading.promise;
         if (cancelled) return;
         setDoc(loaded);
-        setPage(1);
+        setOwnPage(1);
         setStatus('ready');
       } catch {
         if (!cancelled) setStatus('error');
@@ -71,14 +78,14 @@ export function PdfViewer({ url, title, downloadable = true }: { url: string; ti
   const total = doc?.numPages ?? 0;
   return (
     <div className="bld-pdf">
-      <div className="bld-pdf__bar">
+      {!controlled && <div className="bld-pdf__bar">
         <div className="lefa-row" style={{ gap: 'var(--lefa-space-2)' }}>
           <button type="button" className="lefa-btn lefa-btn--secondary lefa-btn--sm" onClick={() => setPage((n) => Math.max(1, n - 1))} disabled={!doc || page <= 1} aria-label="이전 페이지">이전</button>
           <span aria-live="polite" style={{ fontSize: 'var(--lefa-text-sm)', fontVariantNumeric: 'tabular-nums' }}>{total ? `${page} / ${total}` : '-'}</span>
           <button type="button" className="lefa-btn lefa-btn--secondary lefa-btn--sm" onClick={() => setPage((n) => Math.min(total, n + 1))} disabled={!doc || page >= total} aria-label="다음 페이지">다음</button>
         </div>
         {downloadable && <a className="lefa-btn lefa-btn--ghost lefa-btn--sm" href={url} download>PDF 내려받기</a>}
-      </div>
+      </div>}
       <div className="bld-pdf__page" ref={wrap}>
         {status === 'loading' && <p className="bld-pdf__status">설명서를 불러오는 중…</p>}
         {(status === 'error' || status === 'page-error') && (
