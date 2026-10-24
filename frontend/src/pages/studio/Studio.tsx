@@ -22,7 +22,7 @@ export function Studio() {
     <>
       <div className="page-head">
         <h1>Studio</h1>
-        {isCreator && <ButtonLink as={Link} href="/create">새 작품 올리기</ButtonLink>}
+        {isCreator && <div className="lefa-row"><ButtonLink as={Link} href="/studio/sales" variant="secondary">판매 관리</ButtonLink><ButtonLink as={Link} href="/create">새 작품 올리기</ButtonLink></div>}
       </div>
       {!isCreator && (
         <div style={{ marginBottom: 'var(--lefa-space-5)' }}>

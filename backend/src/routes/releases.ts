@@ -41,12 +41,21 @@ export async function buildInfo(tx: Tx, creationId: string) {
     [creationId],
   );
   const r = rows[0];
-  if (!r) return { available: false, reason: '아직 공개된 설명서 릴리즈가 없습니다.', releaseId: null, version: null, readiness: [] };
+  if (!r) return { available: false, reason: '아직 공개된 설명서 릴리즈가 없습니다.', releaseId: null, version: null, readiness: [], paid: false, entitled: false, listing: null };
   const readiness = (await tx.query('SELECT kind, state, source, reviewer_id FROM readiness_checks WHERE release_id = $1', [r.id])).rows
     .map((c) => ({ kind: c.kind, state: c.state, source: c.source, reviewed: !!c.reviewer_id }));
-  const base = { releaseId: r.id, version: r.version, readiness };
+  const sale = (await tx.query(
+    `SELECT release_is_paid($1) AS paid, has_entitlement($1) AS entitled,
+            (SELECT json_build_object('id', l.id, 'priceMinor', l.price_minor, 'currency', l.currency, 'status', l.status)
+               FROM listings l WHERE l.release_id = $1 AND l.status IN ('active', 'paused') ORDER BY l.created_at DESC LIMIT 1) AS listing`,
+    [r.id])).rows[0];
+  const base = {
+    releaseId: r.id, version: r.version, readiness, paid: sale.paid as boolean, entitled: sale.entitled as boolean,
+    listing: sale.listing ? { id: sale.listing.id, status: sale.listing.status, price: { status: 'confirmed', amount: Number(sale.listing.priceMinor), currency: sale.listing.currency } } : null,
+  };
   if (!r.has_instructions || !r.has_bom) return { ...base, available: false, reason: '설명서와 부품표를 준비 중입니다.' };
   if (!r.distributable) return { ...base, available: false, reason: '설명서 배포 권리 확인이 끝나지 않았습니다.' };
+  if (sale.paid && !sale.entitled && sale.listing?.status !== 'active') return { ...base, available: false, reason: '유료 설명서 판매가 잠시 중지됐어요.' };
   return { ...base, available: true, reason: null };
 }
 

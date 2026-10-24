@@ -4,6 +4,8 @@ import { isStaff } from './api';
 import { useAuth } from './auth';
 import { AuditPage } from './pages/Audit';
 import { BuildIssuesPage } from './pages/BuildIssues';
+import { PaymentsPage } from './pages/Payments';
+import { SalesReviewPage } from './pages/SalesReview';
 import { CaseDetailPage } from './pages/CaseDetail';
 import { CasesPage } from './pages/Cases';
 import { EditorialPage } from './pages/Editorial';
@@ -20,6 +22,8 @@ const NAV = [
   { to: '/rights', label: '권리 검토' },
   { to: '/releases', label: '릴리즈 검토' },
   { to: '/build-issues', label: '조립 문제' },
+  { to: '/sales', label: '판매 심사' },
+  { to: '/payments', label: '결제·정산' },
   { to: '/editorial', label: '매거진' },
   { to: '/featured', label: '추천 큐레이션' },
   { to: '/parts', label: '부품 데이터' },
@@ -63,6 +67,8 @@ export function App() {
             <Route path="/featured" element={<FeaturedPage />} />
             <Route path="/parts" element={<PartsDataPage />} />
             <Route path="/build-issues" element={<BuildIssuesPage />} />
+            <Route path="/sales" element={<SalesReviewPage />} />
+            <Route path="/payments" element={<PaymentsPage />} />
             <Route path="/audit" element={<AuditPage />} />
             <Route path="*" element={<Navigate to="/cases" replace />} />
           </Routes>

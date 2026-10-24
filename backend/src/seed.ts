@@ -6,6 +6,7 @@ import { hashPassword } from './auth/password.js';
 import { loadConfig } from './config.js';
 import { Db } from './db.js';
 import { makeLdrModel, makePdf, type PdfPage } from './dev/pdf-writer.js';
+import { LICENSE_VERSION, TERMS_VERSION } from './routes/commerce.js';
 
 /**
  * Development seed. Everything after account creation goes through the real HTTP API (in-process),
@@ -30,6 +31,8 @@ interface Build { layers: Array<{ part: string; color: number; positions: Array<
 interface SeedCreation {
   owner: Handle; slug: string; title: string; tagline: string; summary: string; category: string;
   status: 'wip' | 'completed'; tags: string[]; palette: number[]; build?: Build; physical?: boolean;
+  /** S5: sold as paid instructions from v1.0 (price in KRW). */
+  paid?: number;
 }
 
 // Five original, buildable MOCs (S2 UAT) + community-only works.
@@ -81,6 +84,16 @@ const CREATIONS: SeedCreation[] = [
       { part: '3001.dat', color: 70, positions: [[40, 0]] },
       { part: '3003.dat', color: 2, positions: [[20, 0], [60, 0], [100, 0]] },
       { part: '3004.dat', color: 15, positions: [[60, 0]] },
+    ] },
+  },
+  {
+    owner: 'alice', slug: 'lighthouse-hill', title: '등대 언덕', tagline: '불이 들어오는 등대와 작은 선착장', category: 'architecture', status: 'completed', paid: 5000,
+    summary: '언덕 위 등대와 선착장 비네트. 유료 설명서에는 조명 브릭 배치 팁과 대체 부품 안내가 들어 있어요.', tags: ['등대', '바다', '유료 설명서'], palette: [15, 4, 1],
+    build: { layers: [
+      { part: '3001.dat', color: 72, positions: [[0, 0], [80, 0], [160, 0]] },
+      { part: '3003.dat', color: 15, positions: [[60, 0], [100, 0]] },
+      { part: '3003.dat', color: 4, positions: [[80, 0]] },
+      { part: '3004.dat', color: 15, positions: [[80, 0]] },
     ] },
   },
   {
@@ -205,6 +218,15 @@ export async function seed(log: (m: string) => void = console.log) {
   }
   for (const d of DRAFTS) await s[d.owner].req('POST', '/api/v1/creations', { title: d.title, summary: d.summary });
 
+  // S5: alice sells paid instructions (verified seller + license grant); bob's seller account awaits review.
+  const aliceSeller = await s.alice.req('POST', '/api/v1/sellers/onboarding', {
+    displayName: '앨리스 브릭 스튜디오', businessType: 'individual', legalName: '김앨리스', accountLast4: '4821', termsVersion: TERMS_VERSION, agree: true,
+  });
+  await mod.req('PATCH', `/api/v1/admin/sellers/${aliceSeller.seller.id}`, { verificationState: 'verified', note: '본인 확인 (샌드박스 시드)' });
+  await s.bob.req('POST', '/api/v1/sellers/onboarding', {
+    displayName: '밥의 메카 공방', businessType: 'business', legalName: '메카공방', businessNumber: '123-45-67890', accountLast4: '7700', termsVersion: TERMS_VERSION, agree: true,
+  });
+
   // Buildable releases (S2): model + PDF + BOM from model → rights approval → review → publish.
   let buildable = 0;
   for (const c of CREATIONS.filter((x) => x.build)) {
@@ -212,7 +234,7 @@ export async function seed(log: (m: string) => void = console.log) {
     const cid = created[c.slug]!.id;
     const rights = await owner.req('POST', `/api/v1/rights/${cid}`, {
       rightsType: 'original', declaration: '직접 설계한 오리지널 MOC입니다. 외부 IP를 사용하지 않았습니다.',
-      scope: { photo_display: true, model_publish: true, instructions_distribution: true, paid_sale: false, physical_kit: false },
+      scope: { photo_display: true, model_publish: true, instructions_distribution: true, paid_sale: !!c.paid, physical_kit: false },
     });
     await owner.req('PATCH', `/api/v1/rights/record/${rights.id}`, { reviewState: 'submitted' });
     await mod.req('PATCH', `/api/v1/admin/reviews/rights/${rights.id}`, { reviewState: 'approved', note: '오리지널 디자인 확인 (시드)' });
@@ -222,8 +244,17 @@ export async function seed(log: (m: string) => void = console.log) {
     const pdf = await owner.upload(instructionsPdf(c.slug, c.build!), `${c.slug}-instructions.pdf`, 'application/pdf', 'instructions');
     await owner.req('POST', `/api/v1/releases/${rel.id}/assets`, { assetId: pdf, kind: 'instructions' });
     await owner.req('POST', `/api/v1/releases/${rel.id}/bom/import`, { source: 'model', apply: true });
+    // Paid works get their listing before the release goes public, so it is never distributed for free.
+    const listing = c.paid ? await owner.req('POST', '/api/v1/listings', {
+      releaseId: rel.id, priceMinor: c.paid, supportNote: '조립 문제는 ‘막히셨나요?’로 알려 주세요. 3일 안에 답할게요.',
+    }) : null;
+    if (c.paid) await owner.req('POST', `/api/v1/creations/${cid}/license-grants`, { scopes: ['paid_instruction_sales'], territory: 'KR', agreementVersion: LICENSE_VERSION, agree: true });
     await owner.req('POST', `/api/v1/releases/${rel.id}/submit-review`, {});
     await mod.req('PATCH', `/api/v1/admin/reviews/releases/${rel.id}`, { status: 'published', note: '설명서·부품표 확인 (시드)' });
+    if (listing) {
+      await owner.req('POST', `/api/v1/listings/${listing.id}/submit-review`, {});
+      await mod.req('PATCH', `/api/v1/admin/listings/${listing.id}`, { decision: 'approve', note: '오리지널 디자인, 판매 범위 확인 (시드)' });
+    }
     if (c.physical) {
       const photo = await owner.upload(await brickImage(c.palette, 1), 'built.jpg', 'image/jpeg', 'build_evidence');
       await owner.req('POST', `/api/v1/releases/${rel.id}/physical-evidence`, { assetId: photo, notes: '실물 조립 완료 사진' });
@@ -293,6 +324,11 @@ export async function seed(log: (m: string) => void = console.log) {
   await s.bob.req('POST', `/api/v1/build-sessions/${done.id}/review`, {
     accuracy: 5, difficulty: 2, buildMinutes: 40, mediaAssetId: shot, comment: '설명서가 깔끔해서 한 번에 끝냈어요. 굴뚝 부분이 특히 귀여워요.',
   });
+
+  // A sandbox purchase: newbie buys the lighthouse instructions (no real money moves).
+  const lighthouse = (await s.newbie.req('GET', '/api/v1/creations/lighthouse-hill')).build;
+  const checkout = await s.newbie.req('POST', '/api/v1/checkout/sessions', { listingId: lighthouse.listing.id, acknowledgements: { partsNotIncluded: true, digitalContent: true, terms: true } });
+  await s.newbie.req('POST', `/api/v1/payments/sandbox/${checkout.order.id}/simulate`, { outcome: 'succeeded' });
 
   // Community activity.
   await s.newbie.req('POST', '/api/v1/creators/alice/follow', {});

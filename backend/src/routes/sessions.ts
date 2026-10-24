@@ -81,6 +81,7 @@ async function instructionAccess(tx: Tx, actor: Actor, releaseId: string, status
     const rel = await loadRelease(tx, releaseId);
     const perm = await permissions(tx, actor, rel);
     if (perm.instructions) return { ok: true as const, reason: null };
+    if (perm.paid && !perm.entitled) return { ok: false as const, reason: '이 설명서를 볼 수 있는 이용권이 없어요(환불 등으로 종료).' };
     return { ok: false as const, reason: '설명서 배포 권리가 확인되지 않아 지금은 볼 수 없어요.' };
   } catch {
     return { ok: false as const, reason: RELEASE_GONE[status] ?? '이 설명서를 지금은 볼 수 없어요.' };
@@ -110,8 +111,11 @@ export async function sessionRoutes(app: FastifyInstance, { db }: AppContext) {
     const result = await db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, body.releaseId);
       if (rel.status !== 'published') throw new HttpError(422, 'release_not_published', '공개된 버전으로만 조립을 시작할 수 있어요.');
-      if (!(await permissions(tx, actor, rel)).instructions) {
-        throw new HttpError(403, 'distribution_not_permitted', '이 설명서는 배포 권리가 확인되지 않아 조립 모드로 열 수 없어요.');
+      const perm = await permissions(tx, actor, rel);
+      if (!perm.instructions) {
+        throw perm.paid && !perm.entitled
+          ? new HttpError(402, 'purchase_required', '유료 설명서는 구매한 뒤 조립 모드로 열 수 있어요.')
+          : new HttpError(403, 'distribution_not_permitted', '이 설명서는 배포 권리가 확인되지 않아 조립 모드로 열 수 없어요.');
       }
       // Policy: one open session per release — starting again resumes it.
       const open = (await tx.query(

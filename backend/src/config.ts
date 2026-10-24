@@ -9,6 +9,11 @@ export interface Config {
   maxBytes: { image: number; document: number; model: number };
   /** Local LDraw parts library (CC BY 4.0); optional. */
   ldrawDir: string | null;
+  /**
+   * S5 commerce. Fee rates and the PG are open decisions (PRD S5 §12): rates are basis points from env,
+   * and only the sandbox provider exists until a PG contract is signed — it never moves real money.
+   */
+  commerce: { provider: 'sandbox' | 'disabled'; webhookSecret: string; platformFeeBps: number; pgFeeBps: number; refundWindowDays: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -28,5 +33,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cookieSecure: env.COOKIE_SECURE === 'true',
     maxBytes: { image: 10 * 1024 * 1024, document: 50 * 1024 * 1024, model: 30 * 1024 * 1024 },
     ldrawDir: env.LDRAW_DIR || null,
+    commerce: {
+      // The sandbox must never run in production: commerce is off there until a real provider is wired.
+      provider: env.NODE_ENV === 'production' ? 'disabled' : (env.PAYMENT_PROVIDER === 'disabled' ? 'disabled' : 'sandbox'),
+      webhookSecret: env.PG_WEBHOOK_SECRET ?? 'dev-only-pg-webhook-secret',
+      platformFeeBps: Number(env.PLATFORM_FEE_BPS ?? 1500),
+      pgFeeBps: Number(env.PG_FEE_BPS ?? 330),
+      refundWindowDays: Number(env.REFUND_WINDOW_DAYS ?? 7),
+    },
   };
 }

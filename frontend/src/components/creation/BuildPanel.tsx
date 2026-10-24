@@ -1,5 +1,6 @@
 import { Link } from '@/components/Link';
-import { ButtonLink, PriceTag } from '@lefa/ui';
+import { Badge, ButtonLink, PriceTag } from '@lefa/ui';
+import { fmtMoney } from '@/lib/parts';
 import { ReadinessList } from '@/components/build/ReadinessList';
 import type { CreationDetail } from '@/lib/types';
 import '@/components/build/build.css';
@@ -14,8 +15,17 @@ export function BuildPanel({ detail }: { detail: CreationDetail }) {
   return (
     <div className="lefa-stack" style={{ gap: 'var(--lefa-space-4)' }}>
       <div className="lefa-stack" style={{ gap: 'var(--lefa-space-2)' }}>
-        {build.available ? (
-          <ButtonLink as={Link} href={`/creations/${creation.slug}/prepare`} size="lg">이 작품 만들어보기</ButtonLink>
+        {build.available && build.paid && !build.entitled && build.listing ? (
+          <>
+            <ButtonLink as={Link} href={`/checkout/${build.listing.id}`} size="lg">설명서 구매 {fmtMoney(build.listing.price.amount!)}</ButtonLink>
+            <span className="lefa-muted" style={{ fontSize: 'var(--lefa-text-sm)' }}>유료 설명서예요. 부품은 포함되지 않아요.</span>
+            <ButtonLink as={Link} href={`/creations/${creation.slug}/prepare`} variant="secondary" size="sm">부품 먼저 준비해 보기</ButtonLink>
+          </>
+        ) : build.available ? (
+          <>
+            <ButtonLink as={Link} href={`/creations/${creation.slug}/prepare`} size="lg">이 작품 만들어보기</ButtonLink>
+            {build.paid && build.entitled && <span className="lefa-row" style={{ gap: 'var(--lefa-space-1)' }}><Badge tone="success">구매한 설명서</Badge><Link href="/workshop/library">자료함</Link></span>}
+          </>
         ) : (
           <>
             <button type="button" className="lefa-btn lefa-btn--primary lefa-btn--lg" disabled aria-describedby="build-reason">이 작품 만들어보기</button>
