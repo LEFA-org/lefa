@@ -63,6 +63,8 @@ export class AuthController {
   }
 
   @Patch('me/profile')
+
+  @HttpCode(200)
   @Authenticated()
   async updateProfile(@CurrentActor() actor: User, @Body(new ZodPipe(ProfileBody)) body: ProfileInput) {
     await this.auth.updateProfile(actor, body);

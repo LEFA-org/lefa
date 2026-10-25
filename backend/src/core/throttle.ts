@@ -1,6 +1,7 @@
 import { type ExecutionContext, Injectable } from '@nestjs/common';
-import { Throttle, ThrottlerException, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { FastifyRequest } from 'fastify';
+import { HttpError } from '../errors.js';
 
 const THROTTLED = 'lefa:throttled';
 
@@ -20,6 +21,7 @@ export class UserThrottlerGuard extends ThrottlerGuard {
     return r.actor?.userId ?? r.ip;
   }
   protected override async throwThrottlingException(): Promise<void> {
-    throw new ThrottlerException('요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
+    // Our own error type: ThrottlerException's HttpException base may come from another copy of @nestjs/common.
+    throw new HttpError(429, 'rate_limited', '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
   }
 }

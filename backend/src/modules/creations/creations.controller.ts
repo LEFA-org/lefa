@@ -31,6 +31,8 @@ export class CreationsController {
   }
 
   @Patch('creations/:id')
+
+  @HttpCode(200)
   @Authenticated()
   update(@CurrentActor() actor: User, @Param(new ZodPipe(IdParam)) p: IdParams, @Body(new ZodPipe(UpdateBody)) body: UpdateInput) {
     return this.creations.update(actor, p.id, body);

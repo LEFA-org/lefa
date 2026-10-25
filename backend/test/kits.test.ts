@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { App } from '../src/app.js';
 import { sandboxEvent, sign, SIGNATURE_HEADER } from '../src/commerce/provider.js';
-import { LICENSE_VERSION, TERMS_VERSION } from '../src/routes/commerce.js';
+import { LICENSE_VERSION, TERMS_VERSION } from '../src/commerce/versions.js';
 import { approveRights, draftBuildRelease, guest, makeApp, newCreation, png, publish, seedCatalog, signup, sql, upload, type Client } from './helpers.js';
 
 // PRD S6 §10 gates. SAMPLE_LDR BOM: 3001/blue ×1, 3001/red ×2, 3003/yellow ×2; SAMPLE_PDF has 3 pages.

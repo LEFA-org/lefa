@@ -35,4 +35,3 @@ export class ApiExceptionFilter implements ExceptionFilter {
   }
 }
 
-export const sendInternal = (reply: FastifyReply) => reply.status(500).send(INTERNAL);
