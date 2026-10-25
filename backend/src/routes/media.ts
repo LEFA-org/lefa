@@ -22,6 +22,8 @@ const REFERENCES = [
   'SELECT 1 FROM build_log_entries WHERE asset_id = $1',
   'SELECT 1 FROM editorial_articles WHERE hero_asset_id = $1',
   'SELECT 1 FROM public_profiles WHERE avatar_asset_id = $1',
+  'SELECT 1 FROM build_reviews WHERE media_asset_id = $1',
+  'SELECT 1 FROM build_issues WHERE media_asset_id = $1',
 ];
 
 export async function mediaRoutes(app: FastifyInstance, { db, store }: AppContext) {

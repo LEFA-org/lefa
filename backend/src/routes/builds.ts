@@ -3,16 +3,16 @@ import { z } from 'zod';
 import { type AppContext, isStaff, parse, requireRole, requireUser } from '../app.js';
 import { audit } from '../audit.js';
 import { diffBom, rowsFromCsv, toCsv, validateRows, type BomIssue, type BomRow } from '../builds/bom.js';
+import { attachModel, attachStepGraph } from '../builds/model.js';
 import { mapCheck, READINESS_KINDS, refreshReadiness } from '../builds/readiness.js';
 import type { Actor, Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { extensionOf } from '../files/inspect.js';
-import { LDrawParseError, parseLDraw } from '../ldraw/parse.js';
+import { stepGraphStatus } from './insights.js';
 import { mapRelease } from './releases.js';
 
 const IdParam = z.object({ id: z.uuid() });
 const RowParam = z.object({ id: z.uuid(), rowId: z.uuid() });
-const AttachBody = z.object({ assetId: z.uuid(), kind: z.enum(['instructions', 'model']) });
+const AttachBody = z.object({ assetId: z.uuid(), kind: z.enum(['instructions', 'model', 'step_graph']) });
 const BomRowInput = z.object({
   partId: z.string().trim().min(1).max(64), colorId: z.number().int(), quantity: z.number().int(),
   optional: z.boolean().default(false), notes: z.string().max(300).default(''),
@@ -29,10 +29,10 @@ const EvidenceBody = z.object({ assetId: z.uuid(), notes: z.string().trim().max(
 const StaffCheck = z.object({ state: z.string().max(20), notes: z.string().trim().min(1).max(2000) });
 const KindParam = z.object({ id: z.uuid(), kind: z.enum(READINESS_KINDS) });
 
-type Release = Record<string, any> & { id: string; creation_id: string; status: string };
+export type Release = Record<string, any> & { id: string; creation_id: string; status: string };
 
 /** Loads a release the actor may see (RLS) plus its creation's owner/slug. */
-async function loadRelease(tx: Tx, id: string): Promise<Release> {
+export async function loadRelease(tx: Tx, id: string): Promise<Release> {
   const r = (await tx.query(
     `SELECT r.*, c.owner_id, c.slug AS creation_slug, c.title AS creation_title, c.lifecycle_status AS creation_lifecycle
        FROM creation_releases r JOIN creations c ON c.id = r.creation_id WHERE r.id = $1`, [id])).rows[0];
@@ -40,17 +40,22 @@ async function loadRelease(tx: Tx, id: string): Promise<Release> {
   return r;
 }
 
-async function permissions(tx: Tx, actor: Actor, rel: Release) {
+export async function permissions(tx: Tx, actor: Actor, rel: Release) {
   const privileged = rel.owner_id === actor.userId || isStaff(actor);
   const scopes = (await tx.query(
-    `SELECT creation_has_scope($1, 'instructions_distribution') AS instructions, creation_has_scope($1, 'model_publish') AS model`,
-    [rel.creation_id])).rows[0];
+    `SELECT creation_has_scope($1, 'instructions_distribution') AS instructions, creation_has_scope($1, 'model_publish') AS model,
+            release_is_paid($2) AS paid, has_entitlement($2) AS entitled`,
+    [rel.creation_id, rel.id])).rows[0];
   const published = rel.status === 'published';
+  // Paid releases (S5) additionally need the viewer's own entitlement; the BOM and gallery stay public.
+  const unlocked = !scopes.paid || scopes.entitled;
   return {
     privileged,
     // Separate scopes (권리 원칙): instructions distribution ≠ model publishing.
-    instructions: privileged || (published && scopes.instructions),
-    model: privileged || (published && scopes.model),
+    instructions: privileged || (published && scopes.instructions && unlocked),
+    model: privileged || (published && scopes.model && unlocked),
+    paid: scopes.paid as boolean,
+    entitled: scopes.entitled as boolean,
     scopes,
   };
 }
@@ -165,6 +170,7 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
         readiness,
         previousReleaseId: prev?.id ?? null,
         diff: storedDiff ?? null,
+        stepGraph: await stepGraphStatus(tx, id, perm.privileged),
       };
     });
   });
@@ -178,7 +184,7 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
       const asset = (await tx.query("SELECT * FROM assets WHERE id = $1 AND owner_id = $2 AND status = 'ready'", [body.assetId, actor.userId])).rows[0];
-      if (!asset || asset.purpose !== body.kind) throw new HttpError(422, 'invalid_asset', body.kind === 'model' ? '모델 용도로 올린 파일이 아닙니다.' : '설명서 용도로 올린 파일이 아닙니다.');
+      if (!asset || asset.purpose !== body.kind) throw new HttpError(422, 'invalid_asset', body.kind === 'model' ? '모델 용도로 올린 파일이 아닙니다.' : body.kind === 'step_graph' ? '단계 데이터 용도로 올린 파일이 아닙니다.' : '설명서 용도로 올린 파일이 아닙니다.');
       if (body.kind === 'instructions') {
         const { rows } = await tx.query(
           `INSERT INTO instruction_assets (release_id, asset_id, format, page_count, sort_order)
@@ -187,36 +193,15 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
         await audit(tx, { actorId: actor.userId, action: 'release.instructions_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id } });
         return { kind: 'instructions', id: rows[0].id };
       }
-      // Model: parse on the server; failures are recorded, not fatal (viewer falls back to images).
-      const format = extensionOf(asset.original_filename) as 'ldr' | 'mpd' | 'io';
-      let parseState = 'unsupported', parseError: string | null = null, stats = {}, extracted: unknown[] = [], packedKey: string | null = null;
-      if (format !== 'io') {
-        try {
-          const text = (await store.get(asset.storage_key)).toString('utf8');
-          const parsed = parseLDraw(text);
-          parseState = 'parsed';
-          extracted = parsed.bom;
-          stats = { ...parsed.stats, submodels: parsed.submodels.length };
-          if (ldraw) {
-            const packed = await ldraw.pack(text, parsed.mainName, parsed.references);
-            packedKey = `${asset.storage_key}.packed.mpd`;
-            await store.put(packedKey, Buffer.from(packed.text, 'utf8'));
-            stats = { ...stats, packedFiles: packed.files, missingLibraryFiles: packed.missing.slice(0, 50) };
-          }
-        } catch (err) {
-          parseState = 'failed';
-          parseError = err instanceof LDrawParseError ? err.message : '모델을 해석하지 못했습니다.';
-        }
-      } else {
-        parseError = 'BrickLink Studio(.io) 파일은 보관만 하고 자동 분석하지 않습니다. LDraw(.ldr/.mpd)로 내보내 주세요.';
+      if (body.kind === 'step_graph') {
+        const v = await attachStepGraph(ctx, tx, id, asset);
+        await audit(tx, { actorId: actor.userId, action: 'release.step_graph_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, state: v.state } });
+        return { kind: 'step_graph', ...v };
       }
-      await tx.query('DELETE FROM model_assets WHERE release_id = $1', [id]);
-      const { rows } = await tx.query(
-        `INSERT INTO model_assets (release_id, asset_id, format, parse_state, parse_error, stats, extracted_bom, packed_key)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [id, asset.id, format, parseState, parseError, JSON.stringify(stats), JSON.stringify(extracted), packedKey]);
-      await audit(tx, { actorId: actor.userId, action: 'release.model_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, parseState } });
-      return { kind: 'model', id: rows[0].id, parseState, parseError, stats };
+      // Model: parse on the server; failures are recorded, not fatal (viewer falls back to images).
+      const m = await attachModel(ctx, tx, id, asset);
+      await audit(tx, { actorId: actor.userId, action: 'release.model_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, parseState: m.parseState } });
+      return { kind: 'model', id: m.id, parseState: m.parseState, parseError: m.parseError, stats: m.stats };
     });
     return reply.status(201).send(result);
   });
@@ -227,6 +212,11 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
     return db.asActor(actor, async (tx) => {
       const a = await tx.query('DELETE FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id]);
       const b = a.rowCount ? a : await tx.query('DELETE FROM model_assets WHERE id = $1 AND release_id = $2', [rowId, id]);
+      if (!a.rowCount && b.rowCount) {
+        // The step graph was validated against this model; neither outlives it.
+        await tx.query('DELETE FROM step_graph_assets WHERE release_id = $1', [id]);
+        await tx.query('DELETE FROM model_snapshots WHERE release_id = $1', [id]);
+      }
       if (!b.rowCount) throw notFound();
       await audit(tx, { actorId: actor.userId, action: 'release.asset_detached', objectType: 'release', objectId: id, metadata: { rowId } });
       return { ok: true };
@@ -388,8 +378,16 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
     const row = await db.asActor(req.actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       const perm = await permissions(tx, req.actor, rel);
-      if (!perm.instructions) throw deny();
-      return (await tx.query('SELECT asset_id FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id])).rows[0];
+      if (!perm.instructions) throw perm.paid && !perm.entitled ? new HttpError(402, 'purchase_required', '구매한 사람만 볼 수 있는 유료 설명서예요.') : deny();
+      const row = (await tx.query('SELECT asset_id FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id])).rows[0];
+      // Opening a paid file counts as use of digital content (refund policy) — recorded per entitlement.
+      if (row && perm.paid && !perm.privileged) {
+        await tx.query(
+          `INSERT INTO download_events (entitlement_id, instruction_id)
+           SELECT id, $3 FROM entitlements WHERE buyer_id = $1 AND release_id = $2 AND state = 'active' LIMIT 1`,
+          [req.actor.userId, id, rowId]);
+      }
+      return row;
     });
     if (!row) throw notFound();
     const asset = await db.asService(async (tx) => (await tx.query("SELECT * FROM assets WHERE id = $1 AND status = 'ready'", [row.asset_id])).rows[0]);

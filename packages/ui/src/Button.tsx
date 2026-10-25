@@ -8,7 +8,7 @@ export function Button({ variant = 'primary', size = 'md', icon, className, type
   return <button type={type} className={cx('lefa-btn', `lefa-btn--${variant}`, size !== 'md' && `lefa-btn--${size}`, icon && 'lefa-btn--icon', className)} {...rest} />;
 }
 
-/** Link styled as a button. Pass `as` (e.g. Next's Link) to keep client-side routing. */
+/** Link styled as a button. Pass `as` (e.g. a router Link) to keep client-side routing. */
 export function ButtonLink({ variant = 'primary', size = 'md', icon, className, as: As = 'a', ...rest }: Common & AnchorHTMLAttributes<HTMLAnchorElement> & { as?: any; href: string }) {
   return <As className={cx('lefa-btn', `lefa-btn--${variant}`, size !== 'md' && `lefa-btn--${size}`, icon && 'lefa-btn--icon', className)} {...rest} />;
 }
