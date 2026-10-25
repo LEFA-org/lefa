@@ -5,10 +5,11 @@ import { audit } from '../audit.js';
 import { type PageMap, pageMap, stepRef } from '../builds/pages.js';
 import type { Actor, Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { computeDiff, loadRelease, permissions } from './builds.js';
-import { EMAIL, PHONE } from './community.js';
-import { mediaUrl } from './common.js';
-import { stepGraphStatus } from './insights.js';
+import { mediaUrl } from '../shared/common.js';
+import { computeDiff, loadRelease, permissions, type Release, stepGraphStatus } from '../builds/access.js';
+import { mapReview } from '../builds/views.js';
+import { assertNoContact, assertOwnImage } from '../shared/content.js';
+
 
 const IdParam = z.object({ id: z.uuid() });
 const NoteParam = z.object({ id: z.uuid(), noteId: z.uuid() });
@@ -37,18 +38,7 @@ const ReviewBody = z.object({
 });
 const ReviewEdit = z.object({ comment: z.string().trim().max(2000).optional(), visibility: z.enum(['public', 'private']).optional() });
 
-/** Public text never carries phone numbers or e-mail addresses (same guard as comments). */
-export function assertNoContact(text: string) {
-  if (PHONE.test(text) || EMAIL.test(text)) {
-    throw new HttpError(422, 'personal_info', '전화번호나 이메일 같은 연락처는 공개 글에 쓸 수 없어요.');
-  }
-}
 
-export async function assertOwnImage(tx: Tx, assetId: string | null, userId: string, purpose: string) {
-  if (!assetId) return;
-  const ok = (await tx.query("SELECT 1 FROM assets WHERE id = $1 AND owner_id = $2 AND purpose = $3 AND status = 'ready'", [assetId, userId, purpose])).rows[0];
-  if (!ok) throw new HttpError(422, 'invalid_asset', '이 용도로 올린 내 사진이 아닙니다.');
-}
 
 export function mapSession(r: Record<string, any>) {
   return {
@@ -57,11 +47,6 @@ export function mapSession(r: Record<string, any>) {
   };
 }
 
-export const mapReview = (r: Record<string, any>) => ({
-  id: r.id, accuracy: r.accuracy, difficulty: r.difficulty, buildMinutes: r.build_minutes, comment: r.comment,
-  visibility: r.visibility, tagCreator: r.tag_creator, state: r.state, createdAt: r.created_at, updatedAt: r.updated_at,
-  photoUrl: mediaUrl(r.media_asset_id, 'large'), photoThumbUrl: mediaUrl(r.media_asset_id, 'thumb'),
-});
 
 /** Release facts via the service path: a session outlives the release's public visibility. */
 async function releaseMeta(db: AppContext['db'], releaseId: string) {

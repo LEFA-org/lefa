@@ -7,8 +7,9 @@ import { attachModel, attachStepGraph } from '../builds/model.js';
 import { mapCheck, READINESS_KINDS, refreshReadiness } from '../builds/readiness.js';
 import type { Actor, Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { stepGraphStatus } from './insights.js';
-import { mapRelease } from './releases.js';
+import { computeDiff, loadRelease, mapRelease, permissions, stepGraphStatus } from '../builds/access.js';
+
+
 
 const IdParam = z.object({ id: z.uuid() });
 const RowParam = z.object({ id: z.uuid(), rowId: z.uuid() });
@@ -29,36 +30,8 @@ const EvidenceBody = z.object({ assetId: z.uuid(), notes: z.string().trim().max(
 const StaffCheck = z.object({ state: z.string().max(20), notes: z.string().trim().min(1).max(2000) });
 const KindParam = z.object({ id: z.uuid(), kind: z.enum(READINESS_KINDS) });
 
-export type Release = Record<string, any> & { id: string; creation_id: string; status: string };
 
-/** Loads a release the actor may see (RLS) plus its creation's owner/slug. */
-export async function loadRelease(tx: Tx, id: string): Promise<Release> {
-  const r = (await tx.query(
-    `SELECT r.*, c.owner_id, c.slug AS creation_slug, c.title AS creation_title, c.lifecycle_status AS creation_lifecycle
-       FROM creation_releases r JOIN creations c ON c.id = r.creation_id WHERE r.id = $1`, [id])).rows[0];
-  if (!r) throw notFound();
-  return r;
-}
 
-export async function permissions(tx: Tx, actor: Actor, rel: Release) {
-  const privileged = rel.owner_id === actor.userId || isStaff(actor);
-  const scopes = (await tx.query(
-    `SELECT creation_has_scope($1, 'instructions_distribution') AS instructions, creation_has_scope($1, 'model_publish') AS model,
-            release_is_paid($2) AS paid, has_entitlement($2) AS entitled`,
-    [rel.creation_id, rel.id])).rows[0];
-  const published = rel.status === 'published';
-  // Paid releases (S5) additionally need the viewer's own entitlement; the BOM and gallery stay public.
-  const unlocked = !scopes.paid || scopes.entitled;
-  return {
-    privileged,
-    // Separate scopes (권리 원칙): instructions distribution ≠ model publishing.
-    instructions: privileged || (published && scopes.instructions && unlocked),
-    model: privileged || (published && scopes.model && unlocked),
-    paid: scopes.paid as boolean,
-    entitled: scopes.entitled as boolean,
-    scopes,
-  };
-}
 
 async function bomRows(tx: Tx, releaseId: string) {
   const { rows } = await tx.query(
@@ -93,29 +66,6 @@ async function replaceBom(tx: Tx, releaseId: string, rows: BomRow[], source: 'cs
      rows.map((r) => r.optional), rows.map((r) => r.notes), rows.map(() => source)]);
 }
 
-export async function computeDiff(tx: Tx, oldId: string, newId: string) {
-  const content = async (rid: string) => ({
-    bom: (await tx.query('SELECT part_id, color_id, quantity, optional FROM part_requirements WHERE release_id = $1', [rid])).rows
-      .map((r) => ({ partId: r.part_id, colorId: r.color_id, quantity: r.quantity, optional: r.optional })),
-    instructions: (await tx.query(
-      `SELECT a.content_hash, i.page_count, a.original_filename FROM instruction_assets i JOIN assets a ON a.id = i.asset_id
-        WHERE i.release_id = $1 ORDER BY i.sort_order`, [rid])).rows,
-    model: (await tx.query('SELECT a.content_hash FROM model_assets m JOIN assets a ON a.id = m.asset_id WHERE m.release_id = $1', [rid])).rows[0],
-    version: (await tx.query('SELECT version FROM creation_releases WHERE id = $1', [rid])).rows[0]?.version,
-  });
-  const [a, b] = [await content(oldId), await content(newId)];
-  const hashes = (x: typeof a) => x.instructions.map((i: any) => i.content_hash).join(',');
-  return {
-    from: a.version, to: b.version,
-    bom: diffBom(a.bom, b.bom),
-    instructions: {
-      changed: hashes(a) !== hashes(b),
-      pagesBefore: a.instructions.reduce((s: number, i: any) => s + i.page_count, 0),
-      pagesAfter: b.instructions.reduce((s: number, i: any) => s + i.page_count, 0),
-    },
-    model: { changed: (a.model?.content_hash ?? null) !== (b.model?.content_hash ?? null), before: !!a.model, after: !!b.model },
-  };
-}
 
 export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db, store, ldraw } = ctx;

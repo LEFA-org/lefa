@@ -6,7 +6,8 @@ import { applyEvent } from '../commerce/payments.js';
 import { newRef, type ProviderEvent, sandboxEvent, sign, SIGNATURE_HEADER, verify } from '../commerce/provider.js';
 import type { Actor, Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { findCreation, mediaUrl } from './common.js';
+import { findCreation, mediaUrl } from '../shared/common.js';
+import { type Release } from '../builds/access.js';
 
 const IdParam = z.object({ id: z.uuid() });
 const PeriodQuery = z.object({ period: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/) });

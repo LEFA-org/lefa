@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type AppContext, parse } from '../app.js';
 import { badRequest, unauthorized } from '../errors.js';
-import { CARD_COLS, CATEGORIES, CREATION_FROM, decodeCursor, encodeCursor, likeEscape, mapCreation, mediaUrl, tagSlug } from './common.js';
+import { CARD_COLS, CATEGORIES, CREATION_FROM, decodeCursor, encodeCursor, likeEscape, mapCreation, mediaUrl, tagSlug } from '../shared/common.js';
 
 const ExploreQuery = z.object({
   // No opaque "popular" ranking (COM-04): recent, manual curation, or people you follow.

@@ -4,7 +4,8 @@ import { type AppContext, parse, requireUser } from '../app.js';
 import { audit } from '../audit.js';
 import type { Tx } from '../db.js';
 import { notFound } from '../errors.js';
-import { findCreation } from './common.js';
+import { findCreation } from '../shared/common.js';
+import { mapRelease } from '../builds/access.js';
 
 const ReleaseBody = z.object({
   version: z.string().regex(/^[0-9]+\.[0-9]+(\.[0-9]+)?$/, '예: 1.0 또는 1.0.1'),
@@ -20,44 +21,7 @@ const ReleaseUpdate = z.object({
 });
 const IdParam = z.object({ id: z.uuid() });
 
-export function mapRelease(r: Record<string, any>) {
-  return {
-    id: r.id, creationId: r.creation_id, version: r.version, status: r.status, changelog: r.changelog,
-    manifest: r.manifest, createdAt: r.created_at, publishedAt: r.published_at,
-  };
-}
 
-/**
- * "이 작품 만들어보기" availability (S1 §6: only when the S2 build package is complete), always with a
- * reason when unavailable. Readiness states are returned as-is — never collapsed into one badge.
- */
-export async function buildInfo(tx: Tx, creationId: string) {
-  const { rows } = await tx.query(
-    `SELECT r.id, r.version,
-            EXISTS (SELECT 1 FROM instruction_assets i WHERE i.release_id = r.id) AS has_instructions,
-            EXISTS (SELECT 1 FROM part_requirements p WHERE p.release_id = r.id) AS has_bom,
-            creation_has_scope(r.creation_id, 'instructions_distribution') AS distributable
-       FROM creation_releases r WHERE r.creation_id = $1 AND r.status = 'published' ORDER BY r.published_at DESC LIMIT 1`,
-    [creationId],
-  );
-  const r = rows[0];
-  if (!r) return { available: false, reason: '아직 공개된 설명서 릴리즈가 없습니다.', releaseId: null, version: null, readiness: [], paid: false, entitled: false, listing: null };
-  const readiness = (await tx.query('SELECT kind, state, source, reviewer_id FROM readiness_checks WHERE release_id = $1', [r.id])).rows
-    .map((c) => ({ kind: c.kind, state: c.state, source: c.source, reviewed: !!c.reviewer_id }));
-  const sale = (await tx.query(
-    `SELECT release_is_paid($1) AS paid, has_entitlement($1) AS entitled,
-            (SELECT json_build_object('id', l.id, 'priceMinor', l.price_minor, 'currency', l.currency, 'status', l.status)
-               FROM listings l WHERE l.release_id = $1 AND l.status IN ('active', 'paused') ORDER BY l.created_at DESC LIMIT 1) AS listing`,
-    [r.id])).rows[0];
-  const base = {
-    releaseId: r.id, version: r.version, readiness, paid: sale.paid as boolean, entitled: sale.entitled as boolean,
-    listing: sale.listing ? { id: sale.listing.id, status: sale.listing.status, price: { status: 'confirmed', amount: Number(sale.listing.priceMinor), currency: sale.listing.currency } } : null,
-  };
-  if (!r.has_instructions || !r.has_bom) return { ...base, available: false, reason: '설명서와 부품표를 준비 중입니다.' };
-  if (!r.distributable) return { ...base, available: false, reason: '설명서 배포 권리 확인이 끝나지 않았습니다.' };
-  if (sale.paid && !sale.entitled && sale.listing?.status !== 'active') return { ...base, available: false, reason: '유료 설명서 판매가 잠시 중지됐어요.' };
-  return { ...base, available: true, reason: null };
-}
 
 export async function releaseRoutes(app: FastifyInstance, { db }: AppContext) {
   app.get('/creations/:id/releases', async (req) => {

@@ -1,38 +1,20 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, parse, requireUser } from '../app.js';
-import { audit } from '../audit.js';
-import { DUMMY_HASH, hashPassword, verifyPassword } from '../auth/password.js';
-import { createSession, revokeSession, SESSION_COOKIE, SESSION_TTL_DAYS } from '../auth/session.js';
-import { conflict, HttpError, unauthorized } from '../errors.js';
+import { Inject, Injectable } from '@nestjs/common';
+import { audit } from '../../audit.js';
+import { DUMMY_HASH, hashPassword, verifyPassword } from '../../auth/password.js';
+import { createSession, revokeSession } from '../../auth/session.js';
+import type { User } from '../../core/context.js';
+import { Db } from '../../db.js';
+import { conflict, HttpError, unauthorized } from '../../errors.js';
+import type { LoginInput, ProfileInput, SignupInput } from './auth.schemas.js';
 
-const SignupBody = z.object({
-  email: z.email().max(254),
-  password: z.string().min(10, '비밀번호는 10자 이상이어야 합니다.').max(200),
-  displayName: z.string().trim().min(1).max(60),
-  handle: z.string().regex(/^[a-z0-9_]{3,30}$/, '영문 소문자/숫자/밑줄 3~30자'),
-});
-const LoginBody = z.object({ email: z.email(), password: z.string().min(1).max(200) });
-const ProfileBody = z.object({
-  displayName: z.string().trim().min(1).max(60).optional(),
-  bio: z.string().max(500).optional(),
-  avatarAssetId: z.uuid().nullable().optional(),
-});
+export interface ClientInfo { ip?: string; userAgent?: string }
 
-const authLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
+@Injectable()
+export class AuthService {
+  constructor(@Inject(Db) private readonly db: Db) {}
 
-export async function authRoutes(app: FastifyInstance, { db, config }: AppContext) {
-  const setCookie = (reply: import('fastify').FastifyReply, token: string) =>
-    reply.setCookie(SESSION_COOKIE, token, {
-      path: '/',
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: config.cookieSecure,
-      maxAge: SESSION_TTL_DAYS * 86400,
-    });
-
-  async function loadMe(userId: string) {
-    return db.asActor({ userId, roles: [] }, async (tx) => {
+  async me(userId: string) {
+    return this.db.asActor({ userId, roles: [] }, async (tx) => {
       const { rows } = await tx.query(
         `SELECT u.id, u.email, u.display_name, p.handle, p.bio, p.avatar_asset_id,
                 coalesce((SELECT array_agg(role ORDER BY role) FROM user_roles r WHERE r.user_id = u.id), '{}') AS roles
@@ -49,10 +31,9 @@ export async function authRoutes(app: FastifyInstance, { db, config }: AppContex
     });
   }
 
-  app.post('/auth/signup', authLimit, async (req, reply) => {
-    const body = parse(SignupBody, req.body);
+  async signup(body: SignupInput, client: ClientInfo) {
     const passwordHash = await hashPassword(body.password);
-    const userId = await db.asService(async (tx) => {
+    const userId = await this.db.asService(async (tx) => {
       const taken = await tx.query(
         'SELECT (SELECT 1 FROM users WHERE lower(email) = lower($1)) AS email, (SELECT 1 FROM profiles WHERE handle = $2) AS handle',
         [body.email, body.handle],
@@ -70,14 +51,12 @@ export async function authRoutes(app: FastifyInstance, { db, config }: AppContex
       await audit(tx, { actorId: id, action: 'user.signed_up', objectType: 'user', objectId: id });
       return id;
     });
-    const session = await createSession(db, userId, { ip: req.ip, userAgent: req.headers['user-agent'] });
-    setCookie(reply, session.token);
-    return reply.status(201).send(await loadMe(userId));
-  });
+    const session = await createSession(this.db, userId, client);
+    return { userId, token: session.token };
+  }
 
-  app.post('/auth/login', authLimit, async (req, reply) => {
-    const body = parse(LoginBody, req.body);
-    const row = await db.asService(async (tx) => {
+  async login(body: LoginInput, client: ClientInfo) {
+    const row = await this.db.asService(async (tx) => {
       const { rows } = await tx.query<{ id: string; password_hash: string }>(
         `SELECT u.id, c.password_hash FROM users u JOIN user_credentials c ON c.user_id = u.id
           WHERE lower(u.email) = lower($1) AND u.deleted_at IS NULL`,
@@ -87,42 +66,32 @@ export async function authRoutes(app: FastifyInstance, { db, config }: AppContex
     });
     const ok = await verifyPassword(body.password, row?.password_hash ?? DUMMY_HASH);
     if (!row || !ok) {
-      await db.asService((tx) =>
-        audit(tx, { actorId: row?.id ?? null, action: 'auth.login_failed', objectType: 'user', objectId: row?.id, metadata: { ip: req.ip } }),
+      await this.db.asService((tx) =>
+        audit(tx, { actorId: row?.id ?? null, action: 'auth.login_failed', objectType: 'user', objectId: row?.id, metadata: { ip: client.ip } }),
       );
       throw new HttpError(401, 'invalid_credentials', '이메일 또는 비밀번호가 올바르지 않습니다.');
     }
-    const session = await createSession(db, row.id, { ip: req.ip, userAgent: req.headers['user-agent'] });
-    setCookie(reply, session.token);
-    return loadMe(row.id);
-  });
+    const session = await createSession(this.db, row.id, client);
+    return { userId: row.id, token: session.token };
+  }
 
-  app.post('/auth/logout', async (req, reply) => {
-    const token = req.cookies[SESSION_COOKIE];
-    if (token) await revokeSession(db, token);
-    reply.clearCookie(SESSION_COOKIE, { path: '/' });
-    return { ok: true };
-  });
-
-  app.get('/me', async (req) => loadMe(requireUser(req).userId));
+  logout(token: string) {
+    return revokeSession(this.db, token);
+  }
 
   // Creator onboarding is self-serve in S0. Application criteria are an open decision (PRD §12).
-  app.post('/me/creator', async (req) => {
-    const actor = requireUser(req);
-    await db.asService(async (tx) => {
+  async becomeCreator(actor: User) {
+    await this.db.asService(async (tx) => {
       const { rowCount } = await tx.query(
         "INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1, 'creator', $1) ON CONFLICT DO NOTHING",
         [actor.userId],
       );
       if (rowCount) await audit(tx, { actorId: actor.userId, action: 'role.granted', objectType: 'user', objectId: actor.userId, metadata: { role: 'creator', via: 'self_serve' } });
     });
-    return loadMe(actor.userId);
-  });
+  }
 
-  app.patch('/me/profile', async (req) => {
-    const actor = requireUser(req);
-    const body = parse(ProfileBody, req.body);
-    await db.asActor(actor, async (tx) => {
+  async updateProfile(actor: User, body: ProfileInput) {
+    await this.db.asActor(actor, async (tx) => {
       if (body.displayName !== undefined) {
         await tx.query('UPDATE users SET display_name = $2 WHERE id = $1', [actor.userId, body.displayName]);
       }
@@ -143,6 +112,5 @@ export async function authRoutes(app: FastifyInstance, { db, config }: AppContex
       }
       await audit(tx, { actorId: actor.userId, action: 'profile.updated', objectType: 'user', objectId: actor.userId, metadata: { fields: Object.keys(body) } });
     });
-    return loadMe(actor.userId);
-  });
+  }
 }

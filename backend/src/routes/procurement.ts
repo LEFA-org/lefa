@@ -7,7 +7,9 @@ import type { Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
 import type { Money, PriceState, Quote, Strategy } from '../parts/plan.js';
 import { loadAlternatives, mapAlternative, type Preparation, prepare, PreferencesInput } from '../parts/service.js';
-import { catalogNames } from './parts.js';
+import { type Release } from '../builds/access.js';
+import { catalogNames, instructionsPrice } from '../parts/catalog.js';
+
 
 const IdParam = z.object({ id: z.uuid() });
 const LineParam = z.object({ id: z.uuid(), lineId: z.uuid() });
@@ -28,15 +30,6 @@ const price = (m: Money, currency: string) => (m.state === 'unknown' ? { status:
 const combine = (states: PriceState[]): PriceState =>
   states.includes('unknown') ? 'unknown' : states.includes('estimated') ? 'estimated' : 'confirmed';
 
-/** Instructions price for a release: a free distribution is a confirmed ₩0; a paid listing (S5) is its own price. */
-export async function instructionsPrice(tx: Tx, releaseId: string): Promise<Money & { label: string }> {
-  const l = (await tx.query(
-    `SELECT price_minor, has_entitlement($1) AS owned FROM listings WHERE release_id = $1 AND status IN ('active', 'paused') ORDER BY created_at DESC LIMIT 1`,
-    [releaseId])).rows[0];
-  if (l?.owned) return { state: 'confirmed', amount: 0, label: '구매한 설명서' };
-  if (l) return { state: 'confirmed', amount: Number(l.price_minor), label: '유료 설명서 (부품 미포함)' };
-  return { state: 'confirmed', amount: 0, label: '무료 설명서' };
-}
 
 /** Cost rows kept apart (가격 원칙): instructions · parts · shipping, then a total that is only as certain as its parts. */
 function costs(instructions: Money, q: Quote) {

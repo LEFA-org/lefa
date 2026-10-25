@@ -90,3 +90,10 @@ export async function setTags(tx: Tx, creationId: string, names: string[]) {
     );
   }
 }
+
+export function mapMedia(r: Record<string, any>) {
+  return {
+    id: r.id, assetId: r.asset_id, sortOrder: r.sort_order, caption: r.caption, altText: r.alt_text,
+    thumbUrl: mediaUrl(r.asset_id, 'thumb'), url: mediaUrl(r.asset_id, 'large'), originalUrl: mediaUrl(r.asset_id, 'original'),
+  };
+}
