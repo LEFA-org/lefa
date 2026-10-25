@@ -1,39 +1,27 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, parse } from '../app.js';
-import { badRequest, unauthorized } from '../errors.js';
-import { CARD_COLS, CATEGORIES, CREATION_FROM, decodeCursor, encodeCursor, likeEscape, mapCreation, mediaUrl, tagSlug } from '../shared/common.js';
-
-const ExploreQuery = z.object({
-  // No opaque "popular" ranking (COM-04): recent, manual curation, or people you follow.
-  sort: z.enum(['recent', 'featured', 'following']).default('recent'),
-  category: z.enum(CATEGORIES).optional(),
-  tag: z.string().trim().max(40).optional(),
-  q: z.string().trim().max(100).optional(),
-  buildable: z.enum(['1', 'true']).optional(),
-  status: z.enum(['wip', 'completed']).optional(),
-  creator: z.string().trim().max(30).optional(),
-  cursor: z.string().max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(48).default(24),
-});
-const SearchQuery = z.object({ q: z.string().trim().min(1).max(100) });
+import { Inject, Injectable } from '@nestjs/common';
+import { type Actor, Db } from '../../db.js';
+import { badRequest, unauthorized } from '../../errors.js';
+import { CARD_COLS, CREATION_FROM, decodeCursor, encodeCursor, likeEscape, mapCreation, mediaUrl, tagSlug } from '../../shared/common.js';
+import type { ExploreInput } from './explore.schemas.js';
 
 /**
  * Feed/search share one query. Only public + active creations are ever listed: archived,
  * restricted, removed and private works disappear from results the moment their state changes
  * (no separate search index to go stale — S1 §9).
  */
-export async function exploreRoutes(app: FastifyInstance, { db }: AppContext) {
-  const explore = async (req: import('fastify').FastifyRequest) => {
-    const q = parse(ExploreQuery, req.query);
-    if (q.sort === 'following' && !req.actor.userId) throw unauthorized('팔로잉 피드는 로그인 후 볼 수 있어요.');
-    return db.asActor(req.actor, async (tx) => {
+@Injectable()
+export class ExploreService {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
+  async explore(actor: Actor, q: ExploreInput) {
+    if (q.sort === 'following' && !actor.userId) throw unauthorized('팔로잉 피드는 로그인 후 볼 수 있어요.');
+    return this.db.asActor(actor, async (tx) => {
       const params: unknown[] = [q.limit];
       const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
       const where = [`c.visibility = 'public'`, `c.lifecycle_status = 'active'`];
       const sortCol = q.sort === 'featured' ? 'c.featured_at' : 'c.published_at';
       if (q.sort === 'featured') where.push('c.featured_at IS NOT NULL');
-      if (q.sort === 'following') where.push(`c.owner_id IN (SELECT creator_id FROM follows WHERE follower_id = ${p(req.actor.userId)})`);
+      if (q.sort === 'following') where.push(`c.owner_id IN (SELECT creator_id FROM follows WHERE follower_id = ${p(actor.userId)})`);
       if (q.category) where.push(`c.category = ${p(q.category)}`);
       if (q.status) where.push(`c.build_status = ${p(q.status)}`);
       if (q.creator) where.push(`pp.handle = ${p(q.creator)}`);
@@ -63,15 +51,12 @@ export async function exploreRoutes(app: FastifyInstance, { db }: AppContext) {
         nextCursor: rows.length === q.limit && last ? encodeCursor(last.sort_key, last.id) : null,
       };
     });
-  };
-  app.get('/explore', explore);
-  app.get('/creations', explore); // S0 alias
+  }
 
-  app.get('/search', async (req) => {
-    const { q } = parse(SearchQuery, req.query);
+  async search(actor: Actor, q: string) {
     if (!q.replace(/[%_\\]/g, '').trim()) throw badRequest('검색어를 입력해 주세요.');
     const pat = likeEscape(q);
-    return db.asActor(req.actor, async (tx) => {
+    return this.db.asActor(actor, async (tx) => {
       const creations = (await tx.query(
         `SELECT ${CARD_COLS} FROM ${CREATION_FROM}
           WHERE c.visibility = 'public' AND c.lifecycle_status = 'active'
@@ -99,5 +84,5 @@ export async function exploreRoutes(app: FastifyInstance, { db }: AppContext) {
       )).rows.map((r) => ({ slug: r.slug, displayName: r.display_name, count: r.n }));
       return { q, creations, creators, tags };
     });
-  });
+  }
 }
