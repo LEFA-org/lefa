@@ -414,10 +414,10 @@ export async function seed(log: (m: string) => void = console.log) {
   };
   const jsonFile = (v: unknown) => Buffer.from(JSON.stringify(v));
   const sendCabin = async (bom: unknown) => litor.req('POST', '/api/v1/integrations/litor/publish-jobs', {
-    schema_version: '1.0', creation_id: created['forest-cabin']!.id, local_project_ref: 'forest-cabinDef.litor', model_hash: cabinHash,
+    schema_version: '1.0', creation_id: created['forest-cabin']!.id, local_project_ref: 'forest-cabin.litor', model_hash: cabinHash,
     changelog: 'Litor에서 단계 데이터를 붙여 3D로 따라 만들 수 있게 했어요.',
     manifest: {
-      model_asset: await litor.upload(cabinModel, 'forest-cabinDef.ldr', 'application/x-ldraw', 'model'),
+      model_asset: await litor.upload(cabinModel, 'forest-cabin.ldr', 'application/x-ldraw', 'model'),
       bom_asset: await litor.upload(jsonFile(bom), 'bom.json', 'application/vnd.lefa+json', 'litor_bom'),
       step_graph_asset: await litor.upload(jsonFile(stepGraph), 'steps.json', 'application/vnd.lefa+json', 'step_graph'),
       revision_delta_asset: await litor.upload(jsonFile([

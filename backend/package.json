@@ -3,13 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=../.env src/main.ts",
-    "start": "tsx --env-file-if-exists=../.env src/main.ts",
-    "migrate": "tsx --env-file-if-exists=../.env src/migrate.ts",
-    "seed": "tsx --env-file-if-exists=../.env src/seed.ts",
+    "dev": "node --watch --env-file-if-exists=../.env --import tsx/esm src/main.ts",
+    "start": "node --env-file-if-exists=../.env --import tsx/esm src/main.ts",
+    "migrate": "node --env-file-if-exists=../.env --import tsx/esm src/migrate.ts",
+    "seed": "node --env-file-if-exists=../.env --import tsx/esm src/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "catalog:import": "tsx --env-file-if-exists=../.env src/ldraw/catalog.ts"
+    "catalog:import": "node --env-file-if-exists=../.env --import tsx/esm src/ldraw/catalog.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.3",

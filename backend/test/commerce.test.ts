@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { App } from '../src/app.js';
 import { sandboxEvent, sign, SIGNATURE_HEADER, type ProviderEvent } from '../src/commerce/provider.js';
-import { LICENSE_VERSION, TERMS_VERSION } from '../src/routes/commerce.js';
+import { LICENSE_VERSION, TERMS_VERSION } from '../src/commerce/versions.js';
 import { guest, makeApp, newCreation, PDF_CLEAN, publish, seedCatalog, signup, sql, upload, uploadInstructions, type Client } from './helpers.js';
 
 // PRD S5 §11 gates, against the sandbox provider.
