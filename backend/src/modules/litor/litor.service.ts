@@ -1,47 +1,18 @@
 import { createHash } from 'node:crypto';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { type AppContext, parse, requireRole, requireUser } from '../app.js';
-import { audit, auditDetached } from '../audit.js';
-import { INTEGRATION_TTL_DAYS, newIntegrationToken } from '../auth/integration.js';
-import { diffBom } from '../builds/bom.js';
-import { attachModel, attachStepGraph } from '../builds/model.js';
-import { refreshReadiness } from '../builds/readiness.js';
-import type { Tx } from '../db.js';
-import { HttpError, notFound, unauthorized } from '../errors.js';
-import { partIdOf } from '../ldraw/parse.js';
-
-import { findCreation, slugify } from '../shared/common.js';
-import { computeDiff, permissions } from '../builds/access.js';
-
-const IdParam = z.object({ id: z.uuid() });
-const ConnectBody = z.object({ deviceLabel: z.string().trim().max(60).default(''), grants: z.array(z.literal('publish_drafts')).min(1), agree: z.literal(true) });
-const DisconnectBody = z.object({ connectionId: z.uuid() });
-/** Publish contract (PRD S7 §5). Litor never publishes: whatever it asks, LEFA makes a private draft. */
-const PublishBody = z.object({
-  schema_version: z.literal('1.0'),
-  creation_id: z.uuid().nullable().optional(),
-  local_project_ref: z.string().trim().min(1).max(200),
-  model_hash: z.string().regex(/^[0-9a-f]{64}$/),
-  title: z.string().trim().min(1).max(120).optional(),
-  version: z.string().regex(/^[0-9]+\.[0-9]+(\.[0-9]+)?$/).optional(),
-  changelog: z.string().max(5000).optional(),
-  manifest: z.object({
-    model_asset: z.uuid(),
-    render_assets: z.array(z.uuid()).max(10).default([]),
-    bom_asset: z.uuid(),
-    step_graph_asset: z.uuid().nullable().optional(),
-    revision_delta_asset: z.uuid().nullable().optional(),
-    /** Litor ANALYZE output, passed through as labelled warnings — LEFA does not recompute it. */
-    analysis: z.object({
-      tool: z.string().max(60), version: z.string().max(40),
-      warnings: z.array(z.object({ code: z.string().max(60), message: z.string().max(500), step: z.number().int().optional() })).max(100),
-    }).optional(),
-  }),
-  permissions: z.object({ visibility: z.enum(['private']).default('private'), publish_requested: z.boolean().default(false) }).default({ visibility: 'private', publish_requested: false }),
-});
-type PublishBody = z.infer<typeof PublishBody>;
-const BuildLogBody = z.object({ title: z.string().trim().min(1).max(120), body: z.string().max(5000).default('') });
+import { audit, auditDetached } from '../../audit.js';
+import { INTEGRATION_TTL_DAYS, newIntegrationToken } from '../../auth/integration.js';
+import { computeDiff } from '../../builds/access.js';
+import { diffBom } from '../../builds/bom.js';
+import { attachModel, attachStepGraph } from '../../builds/model.js';
+import { refreshReadiness } from '../../builds/readiness.js';
+import { APP_CONTEXT, type AppContext, type User } from '../../core/context.js';
+import type { Actor, Tx } from '../../db.js';
+import { HttpError, notFound } from '../../errors.js';
+import { partIdOf } from '../../ldraw/parse.js';
+import { findCreation, slugify } from '../../shared/common.js';
+import { type BuildLogInput, type ConnectInput, PublishBody, type PublishInput } from './litor.schemas.js';
 
 class PublishRejected extends Error {
   constructor(readonly code: string, message: string, readonly detail: unknown = null) { super(message); }
@@ -53,6 +24,11 @@ const mapJob = (j: Record<string, any>) => ({
   manifest: { renders: j.manifest?.manifest?.render_assets?.length ?? 0, stepGraph: !!j.manifest?.manifest?.step_graph_asset, revisionDelta: !!j.manifest?.manifest?.revision_delta_asset },
 });
 
+const mapConn = (c: Record<string, any>) => ({
+  id: c.id, grants: c.grants, deviceLabel: c.device_label, tokenHint: c.token_hint, createdAt: c.created_at,
+  expiresAt: c.expires_at, lastUsedAt: c.last_used_at ?? null, revokedAt: c.revoked_at ?? null,
+});
+
 const nextVersion = (versions: string[]) => {
   if (!versions.length) return '1.0';
   const [maj, min] = versions.map((v) => v.split('.').map(Number) as [number, number])
@@ -60,20 +36,18 @@ const nextVersion = (versions: string[]) => {
   return `${maj}.${min + 1}`;
 };
 
-export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
-  const { db, store } = ctx;
-  const viaLitor = (req: FastifyRequest) => {
-    if (!req.integration) throw unauthorized('Litor 연결 토큰이 필요해요.');
-    return req.integration;
-  };
+@Injectable()
+export class LitorService {
+  constructor(@Inject(APP_CONTEXT) private readonly ctx: AppContext) {}
+
+  private get db() {
+    return this.ctx.db;
+  }
 
   // ------------------------------------------------------------- connect / disconnect (ECO-01, explicit, revocable)
-  app.post('/integrations/litor/connect', async (req, reply) => {
-    if (req.integration) throw new HttpError(403, 'forbidden', '연결은 LEFA에 로그인한 상태에서만 만들 수 있어요.');
-    const actor = requireRole(req, 'creator');
-    const b = parse(ConnectBody, req.body);
+  async connect(actor: User, b: ConnectInput) {
     const t = newIntegrationToken();
-    const conn = await db.asActor(actor, async (tx) => {
+    const conn = await this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `INSERT INTO integration_connections (user_id, provider, grants, device_label, token_hash, token_hint, expires_at)
          VALUES ($1, 'litor', $2, $3, $4, $5, now() + make_interval(days => $6)) RETURNING id, grants, device_label, token_hint, created_at, expires_at`,
@@ -82,39 +56,75 @@ export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
       return rows[0];
     });
     // The token is shown exactly once; only its hash is kept.
-    return reply.status(201).send({ connection: mapConn(conn), token: t.token });
-  });
+    return { connection: mapConn(conn), token: t.token };
+  }
 
-  app.get('/integrations/litor/connections', async (req) => {
-    const actor = requireUser(req);
-    return db.asActor(actor, async (tx) => ({
+  connections(actor: User) {
+    return this.db.asActor(actor, async (tx) => ({
       items: (await tx.query('SELECT * FROM integration_connections WHERE user_id = $1 ORDER BY created_at DESC', [actor.userId])).rows.map(mapConn),
     }));
-  });
+  }
 
-  app.post('/integrations/litor/disconnect', async (req) => {
-    const actor = requireUser(req);
-    const { connectionId } = parse(DisconnectBody, req.body);
-    return db.asActor(actor, async (tx) => {
+  disconnect(actor: User, connectionId: string) {
+    return this.db.asActor(actor, async (tx) => {
       const { rowCount } = await tx.query('UPDATE integration_connections SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL', [connectionId, actor.userId]);
       if (!rowCount) throw notFound();
       await audit(tx, { actorId: actor.userId, action: 'integration.revoked', objectType: 'integration_connection', objectId: connectionId });
       return { ok: true };
     });
-  });
+  }
 
   /** Litor asks "who am I connected as?" */
-  app.get('/integrations/litor/me', async (req) => {
-    const conn = viaLitor(req);
-    return db.asActor(req.actor, async (tx) => {
-      const me = (await tx.query('SELECT handle FROM profiles WHERE user_id = $1', [req.actor.userId])).rows[0];
-      const c = (await tx.query('SELECT grants, expires_at FROM integration_connections WHERE id = $1', [conn.connectionId])).rows[0];
-      return { handle: me?.handle, connectionId: conn.connectionId, grants: c.grants, expiresAt: c.expires_at };
+  whoAmI(actor: Actor, connectionId: string) {
+    return this.db.asActor(actor, async (tx) => {
+      const me = (await tx.query('SELECT handle FROM profiles WHERE user_id = $1', [actor.userId])).rows[0];
+      const c = (await tx.query('SELECT grants, expires_at FROM integration_connections WHERE id = $1', [connectionId])).rows[0];
+      return { handle: me?.handle, connectionId, grants: c.grants, expiresAt: c.expires_at };
     });
-  });
+  }
 
   // ------------------------------------------------------------- publish jobs (ECO-02, ECO-03)
-  const publish = async (tx: Tx, userId: string, b: PublishBody) => {
+  /**
+   * Validates and applies one publish request. Success is always a private draft (201); any rejection is
+   * recorded as a failed job and answered with 422 — nothing the attempt touched survives.
+   */
+  async submitPublishJob(actor: User, connectionId: string, raw: unknown): Promise<{ status: 201 | 422; body: unknown }> {
+    const { db, ctx } = this;
+    const parsed = PublishBody.safeParse(raw);
+    const fail = async (code: string, message: string, detail: unknown) => {
+      // The failed attempt is recorded on its own; nothing it touched survives (one transaction in publish()).
+      const job = await db.asService(async (tx) => (await tx.query(
+        `INSERT INTO litor_publish_jobs (user_id, connection_id, project_ref, schema_version, manifest, status, error_code, error_detail)
+         VALUES ($1, $2, $3, $4, $5, 'failed', $6, $7) RETURNING *`,
+        [actor.userId, connectionId, String((raw as { local_project_ref?: unknown })?.local_project_ref ?? 'unknown').slice(0, 200),
+         String((raw as { schema_version?: unknown })?.schema_version ?? 'unknown').slice(0, 20), JSON.stringify(raw ?? {}), code, JSON.stringify({ message, detail })])).rows[0]);
+      await auditDetached(db, { actorId: actor.userId, action: 'litor.publish_failed', objectType: 'litor_publish_job', objectId: job.id, metadata: { code } });
+      return { status: 422 as const, body: { job: mapJob(job), error: { code, message, details: detail } } };
+    };
+    if (!parsed.success) return fail('manifest_invalid', 'manifest 형식이 맞지 않아요.', z.flattenError(parsed.error).fieldErrors);
+    const b = parsed.data;
+    try {
+      const result = await db.asActor(actor, (tx) => this.publish(tx, actor.userId, b));
+      await db.asService((tx) => refreshReadiness(ctx, tx, result.releaseId));
+      const job = await db.asActor(actor, async (tx) => {
+        const { rows } = await tx.query(
+          `INSERT INTO litor_publish_jobs (user_id, connection_id, project_ref, schema_version, manifest, status, creation_id, release_id, warnings)
+           VALUES ($1, $2, $3, $4, $5, 'draft_created', $6, $7, $8) RETURNING *`,
+          [actor.userId, connectionId, b.local_project_ref, b.schema_version, JSON.stringify(b), result.creationId, result.releaseId, JSON.stringify(result.warnings)]);
+        await tx.query('UPDATE revision_deltas SET job_id = $2 WHERE creation_id = $1 AND job_id IS NULL', [result.creationId, rows[0].id]);
+        await audit(tx, { actorId: actor.userId, action: 'litor.draft_created', objectType: 'litor_publish_job', objectId: rows[0].id, metadata: { releaseId: result.releaseId, warnings: result.warnings.length } });
+        return rows[0];
+      });
+      return { status: 201, body: { job: mapJob(job), studioUrl: `/studio/${result.creationId}/releases/${result.releaseId}` } };
+    } catch (err) {
+      if (err instanceof PublishRejected) return fail(err.code, err.message, err.detail);
+      if (err instanceof HttpError && err.status < 500) return fail(err.code, err.message, err.details ?? null);
+      throw err;
+    }
+  }
+
+  private async publish(tx: Tx, userId: string, b: PublishInput) {
+    const { ctx } = this;
     const ids = [b.manifest.model_asset, b.manifest.bom_asset, ...b.manifest.render_assets, b.manifest.step_graph_asset, b.manifest.revision_delta_asset].filter(Boolean) as string[];
     const assets = new Map((await tx.query("SELECT * FROM assets WHERE id = ANY($1) AND owner_id = $2 AND status = 'ready'", [ids, userId])).rows.map((a) => [a.id, a]));
     const need = (id: string | null | undefined, purpose: string, label: string) => {
@@ -134,7 +144,7 @@ export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
     // 2. Litor's BOM must equal what the model contains.
     let litorBom: Array<{ partId: string; colorId: number; quantity: number }>;
     try {
-      const raw = JSON.parse((await store.get(bomAsset.storage_key)).toString('utf8'));
+      const raw = JSON.parse((await ctx.store.get(bomAsset.storage_key)).toString('utf8'));
       const rows = Array.isArray(raw) ? raw : raw.parts;
       litorBom = z.array(z.object({ part: z.string().min(1), color: z.number().int(), quantity: z.number().int().positive() })).parse(rows)
         .map((r) => ({ partId: partIdOf(r.part), colorId: r.color, quantity: r.quantity }));
@@ -194,7 +204,7 @@ export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
 
     // 7. Revision history stays private until the creator chooses to publish a build log from it.
     if (delta) {
-      const bytes = await store.get(delta.storage_key);
+      const bytes = await ctx.store.get(delta.storage_key);
       let records: Array<{ revision?: number; note?: string; stats?: Record<string, number> }> = [];
       try { const raw = JSON.parse(bytes.toString('utf8')); records = Array.isArray(raw) ? raw : raw.records ?? []; } catch { /* stored as-is, summarised as empty */ }
       const sum = (k: string) => records.reduce((s, r) => s + (Number(r.stats?.[k]) || 0), 0);
@@ -204,53 +214,14 @@ export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
          JSON.stringify({ added: sum('added'), removed: sum('removed'), moved: sum('moved'), painted: sum('painted'), restepped: sum('restepped'), notes: records.map((r) => r.note).filter(Boolean).slice(0, 20) })]);
     }
     return { creationId: creationId!, releaseId: rel.id as string, warnings };
-  };
+  }
 
-  app.post('/integrations/litor/publish-jobs', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const conn = viaLitor(req);
-    const actor = requireUser(req);
-    const parsed = PublishBody.safeParse(req.body);
-    const fail = async (code: string, message: string, detail: unknown) => {
-      // The failed attempt is recorded on its own; nothing it touched survives (one transaction above).
-      const job = await db.asService(async (tx) => (await tx.query(
-        `INSERT INTO litor_publish_jobs (user_id, connection_id, project_ref, schema_version, manifest, status, error_code, error_detail)
-         VALUES ($1, $2, $3, $4, $5, 'failed', $6, $7) RETURNING *`,
-        [actor.userId, conn.connectionId, String((req.body as { local_project_ref?: unknown })?.local_project_ref ?? 'unknown').slice(0, 200),
-         String((req.body as { schema_version?: unknown })?.schema_version ?? 'unknown').slice(0, 20), JSON.stringify(req.body ?? {}), code, JSON.stringify({ message, detail })])).rows[0]);
-      await auditDetached(db, { actorId: actor.userId, action: 'litor.publish_failed', objectType: 'litor_publish_job', objectId: job.id, metadata: { code } });
-      return reply.status(422).send({ job: mapJob(job), error: { code, message, details: detail } });
-    };
-    if (!parsed.success) return fail('manifest_invalid', 'manifest 형식이 맞지 않아요.', z.flattenError(parsed.error).fieldErrors);
-    const b = parsed.data;
-    try {
-      const result = await db.asActor(actor, (tx) => publish(tx, actor.userId, b));
-      await db.asService((tx) => refreshReadiness(ctx, tx, result.releaseId));
-      const job = await db.asActor(actor, async (tx) => {
-        const { rows } = await tx.query(
-          `INSERT INTO litor_publish_jobs (user_id, connection_id, project_ref, schema_version, manifest, status, creation_id, release_id, warnings)
-           VALUES ($1, $2, $3, $4, $5, 'draft_created', $6, $7, $8) RETURNING *`,
-          [actor.userId, conn.connectionId, b.local_project_ref, b.schema_version, JSON.stringify(b), result.creationId, result.releaseId, JSON.stringify(result.warnings)]);
-        await tx.query('UPDATE revision_deltas SET job_id = $2 WHERE creation_id = $1 AND job_id IS NULL', [result.creationId, rows[0].id]);
-        await audit(tx, { actorId: actor.userId, action: 'litor.draft_created', objectType: 'litor_publish_job', objectId: rows[0].id, metadata: { releaseId: result.releaseId, warnings: result.warnings.length } });
-        return rows[0];
-      });
-      return reply.status(201).send({ job: mapJob(job), studioUrl: `/studio/${result.creationId}/releases/${result.releaseId}` });
-    } catch (err) {
-      if (err instanceof PublishRejected) return fail(err.code, err.message, err.detail);
-      if (err instanceof HttpError && err.status < 500) return fail(err.code, err.message, err.details ?? null);
-      throw err;
-    }
-  });
+  jobs(actor: User) {
+    return this.db.asActor(actor, async (tx) => ({ items: (await tx.query('SELECT * FROM litor_publish_jobs WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100', [actor.userId])).rows.map(mapJob) }));
+  }
 
-  app.get('/integrations/litor/publish-jobs', async (req) => {
-    const actor = requireUser(req);
-    return db.asActor(actor, async (tx) => ({ items: (await tx.query('SELECT * FROM litor_publish_jobs WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100', [actor.userId])).rows.map(mapJob) }));
-  });
-
-  app.get('/integrations/litor/publish-jobs/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  job(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const j = (await tx.query('SELECT * FROM litor_publish_jobs WHERE id = $1', [id])).rows[0];
       if (!j) throw notFound();
       let diff = null;
@@ -258,18 +229,15 @@ export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
         const prev = (await tx.query(
           `SELECT p.id FROM creation_releases p JOIN creation_releases r ON r.creation_id = p.creation_id
             WHERE r.id = $1 AND p.id <> r.id AND p.status IN ('published', 'paused') ORDER BY p.created_at DESC LIMIT 1`, [j.release_id])).rows[0];
-        if (prev) diff = await db.asService((s) => computeDiff(s, prev.id, j.release_id));
+        if (prev) diff = await this.db.asService((s) => computeDiff(s, prev.id, j.release_id));
       }
       return { job: mapJob(j), diff };
     });
-  });
+  }
 
   /** Rollback = throw the draft away. Earlier releases were never touched, so nothing else changes. */
-  app.post('/integrations/litor/publish-jobs/:id/discard', async (req) => {
-    if (req.integration) throw new HttpError(403, 'forbidden', '초안 삭제는 LEFA Studio에서 해 주세요.');
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  discard(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const j = (await tx.query("SELECT * FROM litor_publish_jobs WHERE id = $1 AND status = 'draft_created'", [id])).rows[0];
       if (!j) throw notFound();
       if (j.release_id) {
@@ -280,23 +248,18 @@ export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
       await audit(tx, { actorId: actor.userId, action: 'litor.draft_discarded', objectType: 'litor_publish_job', objectId: id });
       return { job: mapJob(rows[0]) };
     });
-  });
+  }
 
   // ------------------------------------------------------------- revision history → build log (opt-in)
-  app.get('/creations/:id/revision-deltas', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => ({
-      items: (await tx.query('SELECT * FROM revision_deltas WHERE creation_id = $1 ORDER BY created_at DESC', [id])).rows
+  revisionDeltas(actor: User, creationId: string) {
+    return this.db.asActor(actor, async (tx) => ({
+      items: (await tx.query('SELECT * FROM revision_deltas WHERE creation_id = $1 ORDER BY created_at DESC', [creationId])).rows
         .map((r) => ({ id: r.id, revisions: r.revisions, summary: r.summary, publishedBuildLogId: r.published_build_log_id, createdAt: r.created_at })),
     }));
-  });
+  }
 
-  app.post('/revision-deltas/:id/publish', async (req, reply) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const b = parse(BuildLogBody, req.body);
-    const entry = await db.asActor(actor, async (tx) => {
+  async publishHistory(actor: User, id: string, b: BuildLogInput) {
+    const entry = await this.db.asActor(actor, async (tx) => {
       const r = (await tx.query('SELECT * FROM revision_deltas WHERE id = $1', [id])).rows[0];
       if (!r) throw notFound();
       if (r.published_build_log_id) throw new HttpError(409, 'already_published', '이미 제작일지로 올린 기록이에요.');
@@ -308,11 +271,6 @@ export async function litorRoutes(app: FastifyInstance, ctx: AppContext) {
       await audit(tx, { actorId: actor.userId, action: 'litor.history_published', objectType: 'creation', objectId: r.creation_id, metadata: { deltaId: id } });
       return rows[0];
     });
-    return reply.status(201).send({ buildLogId: entry.id });
-  });
+    return { buildLogId: entry.id };
+  }
 }
-
-const mapConn = (c: Record<string, any>) => ({
-  id: c.id, grants: c.grants, deviceLabel: c.device_label, tokenHint: c.token_hint, createdAt: c.created_at,
-  expiresAt: c.expires_at, lastUsedAt: c.last_used_at ?? null, revokedAt: c.revoked_at ?? null,
-});
