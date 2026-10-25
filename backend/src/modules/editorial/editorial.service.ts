@@ -1,30 +1,10 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, parse, requireRole } from '../app.js';
-import { audit } from '../audit.js';
-import type { Tx } from '../db.js';
-import { HttpError, notFound } from '../errors.js';
-import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from '../shared/common.js';
-
-const IdParam = z.object({ id: z.uuid() });
-const ArticleBody = z.object({
-  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80),
-  title: z.string().trim().min(1).max(160),
-  summary: z.string().max(500).default(''),
-  body: z.string().max(30000).default(''),
-  heroAssetId: z.uuid().nullable().default(null),
-  creations: z.array(z.object({ creationId: z.uuid(), note: z.string().max(500).default('') })).max(30).default([]),
-});
-const ArticleUpdate = z.object({
-  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80).optional(),
-  title: z.string().trim().min(1).max(160).optional(),
-  summary: z.string().max(500).optional(),
-  body: z.string().max(30000).optional(),
-  heroAssetId: z.uuid().nullable().optional(),
-  state: z.enum(['draft', 'published', 'archived']).optional(),
-  creations: z.array(z.object({ creationId: z.uuid(), note: z.string().max(500).default('') })).max(30).optional(),
-});
-const FeatureBody = z.object({ featured: z.boolean() });
+import { Inject, Injectable } from '@nestjs/common';
+import { audit } from '../../audit.js';
+import type { User } from '../../core/context.js';
+import { type Actor, Db, type Tx } from '../../db.js';
+import { HttpError, notFound } from '../../errors.js';
+import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from '../../shared/common.js';
+import type { ArticleInput, ArticleUpdateInput } from './editorial.schemas.js';
 
 function mapArticle(r: Record<string, any>) {
   return {
@@ -72,44 +52,42 @@ async function setArticleCreations(tx: Tx, articleId: string, items: Array<{ cre
   }
 }
 
-export async function editorialRoutes(app: FastifyInstance, { db }: AppContext) {
+@Injectable()
+export class EditorialService {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
   // ------------------------------------------------------------- public Magazine Lite
-  app.get('/editorial', async (req) =>
-    db.asActor(req.actor, async (tx) => {
+  published(actor: Actor) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(`${ARTICLE_SELECT} WHERE a.state = 'published' ORDER BY a.published_at DESC LIMIT 50`);
       return { items: rows.map((r) => ({ ...mapArticle(r), body: undefined })) };
-    }));
+    });
+  }
 
-  app.get('/editorial/:slug', async (req) => {
-    const { slug } = req.params as { slug: string };
-    return db.asActor(req.actor, async (tx) => {
+  bySlug(actor: Actor, slug: string) {
+    return this.db.asActor(actor, async (tx) => {
       const a = (await tx.query(`${ARTICLE_SELECT} WHERE a.slug = $1`, [slug])).rows[0];
-      if (!a || (a.state !== 'published' && !req.actor.roles.some((r) => r === 'moderator' || r === 'admin'))) throw notFound();
+      if (!a || (a.state !== 'published' && !actor.roles.some((r) => r === 'moderator' || r === 'admin'))) throw notFound();
       // Creations that became hidden drop out of the article automatically (RLS + active filter).
       return { article: mapArticle(a), creations: (await articleCreations(tx, a.id)).filter((c) => c.lifecycleStatus === 'active') };
     });
-  });
+  }
 
   // ------------------------------------------------------------- staff
-  app.get('/admin/editorial', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    return db.asActor(actor, async (tx) => ({ items: (await tx.query(`${ARTICLE_SELECT} ORDER BY a.updated_at DESC`)).rows.map(mapArticle) }));
-  });
+  all(actor: User) {
+    return this.db.asActor(actor, async (tx) => ({ items: (await tx.query(`${ARTICLE_SELECT} ORDER BY a.updated_at DESC`)).rows.map(mapArticle) }));
+  }
 
-  app.get('/admin/editorial/:id', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  one(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const a = (await tx.query(`${ARTICLE_SELECT} WHERE a.id = $1`, [id])).rows[0];
       if (!a) throw notFound();
       return { article: mapArticle(a), creations: await articleCreations(tx, id) };
     });
-  });
+  }
 
-  app.post('/admin/editorial', async (req, reply) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const body = parse(ArticleBody, req.body);
-    const article = await db.asActor(actor, async (tx) => {
+  create(actor: User, body: ArticleInput) {
+    return this.db.asActor(actor, async (tx) => {
       await assertHero(tx, body.heroAssetId, body.creations.map((c) => c.creationId));
       const { rows } = await tx.query(
         'INSERT INTO editorial_articles (editor_id, slug, title, summary, body, hero_asset_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
@@ -119,14 +97,10 @@ export async function editorialRoutes(app: FastifyInstance, { db }: AppContext) 
       await audit(tx, { actorId: actor.userId, action: 'editorial.created', objectType: 'editorial', objectId: rows[0].id });
       return mapArticle((await tx.query(`${ARTICLE_SELECT} WHERE a.id = $1`, [rows[0].id])).rows[0]);
     });
-    return reply.status(201).send(article);
-  });
+  }
 
-  app.patch('/admin/editorial/:id', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id } = parse(IdParam, req.params);
-    const body = parse(ArticleUpdate, req.body);
-    return db.asActor(actor, async (tx) => {
+  update(actor: User, id: string, body: ArticleUpdateInput) {
+    return this.db.asActor(actor, async (tx) => {
       const before = (await tx.query('SELECT * FROM editorial_articles WHERE id = $1', [id])).rows[0];
       if (!before) throw notFound();
       if (body.creations) await setArticleCreations(tx, id, body.creations);
@@ -141,14 +115,11 @@ export async function editorialRoutes(app: FastifyInstance, { db }: AppContext) 
       await audit(tx, { actorId: actor.userId, action: 'editorial.updated', objectType: 'editorial', objectId: id, metadata: { fields: Object.keys(body), state: body.state } });
       return { article: mapArticle((await tx.query(`${ARTICLE_SELECT} WHERE a.id = $1`, [id])).rows[0]), creations: await articleCreations(tx, id) };
     });
-  });
+  }
 
-  // Manual curation for the "추천" feed.
-  app.patch('/admin/creations/:id/feature', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id } = parse(IdParam, req.params);
-    const { featured } = parse(FeatureBody, req.body);
-    return db.asActor(actor, async (tx) => {
+  /** Manual curation for the "추천" feed. */
+  feature(actor: User, id: string, featured: boolean) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `UPDATE creations SET featured_at = CASE WHEN $2 THEN now() ELSE NULL END
           WHERE id = $1 AND (NOT $2 OR (lifecycle_status = 'active' AND visibility = 'public')) RETURNING featured_at`,
@@ -158,5 +129,5 @@ export async function editorialRoutes(app: FastifyInstance, { db }: AppContext) 
       await audit(tx, { actorId: actor.userId, action: featured ? 'creation.featured' : 'creation.unfeatured', objectType: 'creation', objectId: id });
       return { featuredAt: rows[0].featured_at };
     });
-  });
+  }
 }
