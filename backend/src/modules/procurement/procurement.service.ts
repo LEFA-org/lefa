@@ -1,35 +1,18 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, parse, requireUser } from '../app.js';
-import { audit } from '../audit.js';
-import { csvRow } from '../builds/bom.js';
-import type { Tx } from '../db.js';
-import { HttpError, notFound } from '../errors.js';
-import type { Money, PriceState, Quote, Strategy } from '../parts/plan.js';
-import { loadAlternatives, mapAlternative, type Preparation, prepare, PreferencesInput } from '../parts/service.js';
-import { type Release } from '../builds/access.js';
-import { catalogNames, instructionsPrice } from '../parts/catalog.js';
-
-
-const IdParam = z.object({ id: z.uuid() });
-const LineParam = z.object({ id: z.uuid(), lineId: z.uuid() });
-const FormatQuery = z.object({ format: z.enum(['json', 'csv']).default('json') });
-const PlanBody = z.object({ releaseId: z.uuid(), title: z.string().trim().min(1).max(120).optional(), preferences: PreferencesInput.default(PreferencesInput.parse({})) });
-const PlanPatch = z.object({ title: z.string().trim().min(1).max(120).optional(), status: z.enum(['active', 'completed', 'archived']).optional() });
-const ChecklistPatch = z.object({ manualStatus: z.enum(['todo', 'ordered', 'received', 'skipped']).optional(), note: z.string().max(300).optional() });
-const AlternativeRow = z.object({
-  fromPartId: z.string().trim().toLowerCase().min(1).max(64), fromColorId: z.number().int(),
-  toPartId: z.string().trim().toLowerCase().min(1).max(64), toColorId: z.number().int(),
-  kind: z.enum(['same_mold', 'color_variant', 'different_part']), structural: z.boolean().default(false),
-  creatorApproved: z.boolean().default(false), notes: z.string().max(300).default(''),
-});
-const AlternativesPut = z.object({ rows: z.array(AlternativeRow).max(500) });
+import { Inject, Injectable } from '@nestjs/common';
+import { audit } from '../../audit.js';
+import { csvRow } from '../../builds/bom.js';
+import type { User } from '../../core/context.js';
+import { type Actor, Db, type Tx } from '../../db.js';
+import { HttpError, notFound } from '../../errors.js';
+import { catalogNames, instructionsPrice } from '../../parts/catalog.js';
+import type { Money, PriceState, Quote, Strategy } from '../../parts/plan.js';
+import { loadAlternatives, mapAlternative, type Preparation, prepare, PreferencesInput } from '../../parts/service.js';
+import type { AlternativesInput, ChecklistInput, PlanInput, PlanPatchInput, Preferences } from './procurement.schemas.js';
 
 /** API price shape shared with the UI's PriceTag: `unknown` never carries an amount. */
 const price = (m: Money, currency: string) => (m.state === 'unknown' ? { status: 'unknown' as const, currency } : { status: m.state, amount: m.amount!, currency });
 const combine = (states: PriceState[]): PriceState =>
   states.includes('unknown') ? 'unknown' : states.includes('estimated') ? 'estimated' : 'confirmed';
-
 
 /** Cost rows kept apart (가격 원칙): instructions · parts · shipping, then a total that is only as certain as its parts. */
 function costs(instructions: Money, q: Quote) {
@@ -103,8 +86,8 @@ function shortfallCsv(lines: CsvLine[], checklist?: Map<string, string>) {
   return '﻿' + out.join('\r\n') + '\r\n';
 }
 
-const sendCsv = (reply: FastifyReply, name: string, body: string) =>
-  reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', `attachment; filename="${name}"`).send(body);
+/** A CSV download (file name + body) or a JSON body. */
+export type CsvOr<T> = { csv: { name: string; body: string } } | { json: T };
 
 async function visibleRelease(tx: Tx, id: string) {
   const r = (await tx.query(
@@ -121,22 +104,47 @@ async function newerRelease(tx: Tx, creationId: string, createdAt: Date, id: str
     [creationId, id, createdAt])).rows[0] ?? null;
 }
 
-export async function procurementRoutes(app: FastifyInstance, { db }: AppContext) {
+async function writeLines(tx: Tx, planId: string, p: Presented, keep = new Map<string, { status: string; note: string }>()) {
+  await tx.query('DELETE FROM procurement_plan_lines WHERE plan_id = $1', [planId]);
+  for (const [i, l] of p.lines.entries()) {
+    const covered = l.allocations.reduce((s, a) => s + a.qty, 0);
+    const quoteState = l.needed === 0 ? 'confirmed' : covered < l.needed ? 'unknown' : combine(l.allocations.map((a) => a.unitPrice.status));
+    const { rows } = await tx.query(
+      `INSERT INTO procurement_plan_lines (plan_id, part_id, color_id, optional, known, required_qty, owned_qty, alt_qty, qty_needed, qty_covered,
+                                           quote_state, allocations, alternatives, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+      [planId, l.partId, l.colorId, l.optional, l.known, l.required, l.owned, l.viaAlternatives.reduce((s, a) => s + a.qty, 0), l.needed, covered,
+       quoteState, JSON.stringify(l.allocations.map((a) => ({ sellerId: a.sellerId, qty: a.qty, unitPriceMinor: a.unitPrice.amount, priceState: a.unitPrice.status, stale: a.stale }))),
+       JSON.stringify(l.viaAlternatives.map(({ partId, colorId, qty, kind }) => ({ partId, colorId, qty, kind }))), i]);
+    if (l.needed > 0) {
+      const k = keep.get(`${l.partId}|${l.colorId}|${l.optional}`);
+      await tx.query('INSERT INTO external_purchase_checklist (line_id, plan_id, manual_status, note) VALUES ($1, $2, $3, $4)',
+        [rows[0].id, planId, k?.status ?? 'todo', k?.note ?? '']);
+    }
+  }
+}
+
+const summaryOf = (p: Presented) => ({
+  status: p.status, totals: p.totals, costs: p.costs, quote: { ...p.quote }, compare: p.compare,
+  suggestions: p.suggestions, collections: p.collections,
+});
+
+/** Part alternatives, the prepare preview, and saved procurement plans (PRD S3). */
+@Injectable()
+export class ProcurementService {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
   // ------------------------------------------------------------- alternatives (creator, draft only)
-  app.get('/releases/:id/alternatives', async (req) => {
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(req.actor, async (tx) => {
+  alternatives(actor: Actor, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       await visibleRelease(tx, id);
       const { rows } = await tx.query('SELECT * FROM part_alternatives WHERE release_id = $1 ORDER BY from_part_id, from_color_id', [id]);
       return { items: rows.map(mapAlternative) };
     });
-  });
+  }
 
-  app.put('/releases/:id/alternatives', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const { rows } = parse(AlternativesPut, req.body);
-    return db.asActor(actor, async (tx) => {
+  saveAlternatives(actor: User, id: string, { rows }: AlternativesInput) {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await visibleRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
       // RLS would silently skip rows of a submitted release; say so instead.
@@ -154,54 +162,27 @@ export async function procurementRoutes(app: FastifyInstance, { db }: AppContext
       await audit(tx, { actorId: actor.userId, action: 'release.alternatives_saved', objectType: 'release', objectId: id, metadata: { rows: rows.length } });
       return { items: (await loadAlternatives(tx, id)) };
     });
-  });
+  }
 
   // ------------------------------------------------------------- prepare preview (guests too)
-  app.post('/releases/:id/prepare/preview', async (req, reply) => {
-    const { id } = parse(IdParam, req.params);
-    const { format } = parse(FormatQuery, req.query);
-    const prefs = parse(PreferencesInput, req.body ?? {});
-    return db.asActor(req.actor, async (tx) => {
+  preview(actor: Actor, id: string, prefs: Preferences, format: 'json' | 'csv'): Promise<CsvOr<Record<string, unknown>>> {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await visibleRelease(tx, id);
-      const presented = await presentPreparation(tx, await prepare(tx, id, req.actor.userId, prefs), await instructionsPrice(tx, id));
-      if (format === 'csv') return sendCsv(reply, `shortfall-${rel.creation_slug}-v${rel.version}.csv`, shortfallCsv(presented.lines));
+      const presented = await presentPreparation(tx, await prepare(tx, id, actor.userId, prefs), await instructionsPrice(tx, id));
+      if (format === 'csv') return { csv: { name: `shortfall-${rel.creation_slug}-v${rel.version}.csv`, body: shortfallCsv(presented.lines) } };
       return {
-        release: { id: rel.id, version: rel.version, status: rel.status, creation: { id: rel.creation_id, slug: rel.creation_slug, title: rel.creation_title } },
-        newerRelease: await newerRelease(tx, rel.creation_id, rel.created_at, id),
-        ...presented,
+        json: {
+          release: { id: rel.id, version: rel.version, status: rel.status, creation: { id: rel.creation_id, slug: rel.creation_slug, title: rel.creation_title } },
+          newerRelease: await newerRelease(tx, rel.creation_id, rel.created_at, id),
+          ...presented,
+        },
       };
     });
-  });
+  }
 
   // ------------------------------------------------------------- plans (owner only)
-  const writeLines = async (tx: Tx, planId: string, p: Presented, keep = new Map<string, { status: string; note: string }>()) => {
-    await tx.query('DELETE FROM procurement_plan_lines WHERE plan_id = $1', [planId]);
-    for (const [i, l] of p.lines.entries()) {
-      const covered = l.allocations.reduce((s, a) => s + a.qty, 0);
-      const quoteState = l.needed === 0 ? 'confirmed' : covered < l.needed ? 'unknown' : combine(l.allocations.map((a) => a.unitPrice.status));
-      const { rows } = await tx.query(
-        `INSERT INTO procurement_plan_lines (plan_id, part_id, color_id, optional, known, required_qty, owned_qty, alt_qty, qty_needed, qty_covered,
-                                             quote_state, allocations, alternatives, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
-        [planId, l.partId, l.colorId, l.optional, l.known, l.required, l.owned, l.viaAlternatives.reduce((s, a) => s + a.qty, 0), l.needed, covered,
-         quoteState, JSON.stringify(l.allocations.map((a) => ({ sellerId: a.sellerId, qty: a.qty, unitPriceMinor: a.unitPrice.amount, priceState: a.unitPrice.status, stale: a.stale }))),
-         JSON.stringify(l.viaAlternatives.map(({ partId, colorId, qty, kind }) => ({ partId, colorId, qty, kind }))), i]);
-      if (l.needed > 0) {
-        const k = keep.get(`${l.partId}|${l.colorId}|${l.optional}`);
-        await tx.query('INSERT INTO external_purchase_checklist (line_id, plan_id, manual_status, note) VALUES ($1, $2, $3, $4)',
-          [rows[0].id, planId, k?.status ?? 'todo', k?.note ?? '']);
-      }
-    }
-  };
-  const summaryOf = (p: Presented) => ({
-    status: p.status, totals: p.totals, costs: p.costs, quote: { ...p.quote }, compare: p.compare,
-    suggestions: p.suggestions, collections: p.collections,
-  });
-
-  app.post('/procurement-plans', async (req, reply) => {
-    const actor = requireUser(req);
-    const body = parse(PlanBody, req.body);
-    const planId = await db.asActor(actor, async (tx) => {
+  async createPlan(actor: User, body: PlanInput) {
+    const planId = await this.db.asActor(actor, async (tx) => {
       const rel = await visibleRelease(tx, body.releaseId);
       if (rel.status !== 'published') throw new HttpError(422, 'release_not_published', '공개된 릴리즈로만 구매 계획을 만들 수 있어요.');
       const p = await presentPreparation(tx, await prepare(tx, rel.id, actor.userId, body.preferences), await instructionsPrice(tx, rel.id));
@@ -214,18 +195,17 @@ export async function procurementRoutes(app: FastifyInstance, { db }: AppContext
       await audit(tx, { actorId: actor.userId, action: 'plan.created', objectType: 'procurement_plan', objectId: rows[0].id, metadata: { releaseId: rel.id } });
       return rows[0].id as string;
     });
-    return reply.status(201).send(await db.asActor(actor, (tx) => planDetail(tx, planId)));
-  });
+    return this.db.asActor(actor, (tx) => this.planDetail(tx, planId));
+  }
 
-  app.get('/procurement-plans', async (req) => {
-    const actor = requireUser(req);
-    return db.asActor(actor, async (tx) => {
+  plans(actor: User) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `SELECT p.*, (SELECT count(*)::int FROM external_purchase_checklist x WHERE x.plan_id = p.id) AS items,
                 (SELECT count(*)::int FROM external_purchase_checklist x WHERE x.plan_id = p.id AND x.manual_status IN ('received', 'skipped')) AS done
            FROM procurement_plans p WHERE p.user_id = $1 ORDER BY p.updated_at DESC`, [actor.userId]);
       // Release/creation names via the service path: a plan outlives the release's public visibility.
-      const rels = new Map((await db.asService((s) => s.query(
+      const rels = new Map((await this.db.asService((s) => s.query(
         `SELECT r.id, r.version, r.status, c.slug, c.title, c.cover_asset_id FROM creation_releases r JOIN creations c ON c.id = r.creation_id WHERE r.id = ANY($1)`,
         [rows.map((r) => r.release_id)]))).rows.map((r) => [r.id, r]));
       return {
@@ -240,12 +220,12 @@ export async function procurementRoutes(app: FastifyInstance, { db }: AppContext
         }),
       };
     });
-  });
+  }
 
-  async function planDetail(tx: Tx, id: string) {
+  private async planDetail(tx: Tx, id: string) {
     const p = (await tx.query('SELECT * FROM procurement_plans WHERE id = $1', [id])).rows[0];
     if (!p) throw notFound();
-    const rel = (await db.asService((s) => s.query(
+    const rel = (await this.db.asService((s) => s.query(
       `SELECT r.id, r.version, r.status, r.created_at, r.creation_id, c.slug, c.title FROM creation_releases r JOIN creations c ON c.id = r.creation_id WHERE r.id = $1`,
       [p.release_id]))).rows[0];
     const lines = (await tx.query(
@@ -275,38 +255,30 @@ export async function procurementRoutes(app: FastifyInstance, { db }: AppContext
     };
   }
 
-  app.get('/procurement-plans/:id', async (req, reply) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const { format } = parse(FormatQuery, req.query);
-    return db.asActor(actor, async (tx) => {
-      const d = await planDetail(tx, id);
+  plan(actor: User, id: string, format: 'json' | 'csv'): Promise<CsvOr<Awaited<ReturnType<ProcurementService['planDetail']>>>> {
+    return this.db.asActor(actor, async (tx) => {
+      const d = await this.planDetail(tx, id);
       if (format === 'csv') {
         const checklist = new Map(d.lines.map((l) => [`${l.partId}|${l.colorId}|${l.optional}`, l.checklist?.status ?? '']));
         const lines = d.lines.map((l) => ({ ...l, viaAlternatives: l.alternatives as CsvLine['viaAlternatives'] }));
-        return sendCsv(reply, `plan-${d.release.creation.slug}-v${d.release.version}.csv`, shortfallCsv(lines, checklist));
+        return { csv: { name: `plan-${d.release.creation.slug}-v${d.release.version}.csv`, body: shortfallCsv(lines, checklist) } };
       }
-      return d;
+      return { json: d };
     });
-  });
+  }
 
-  app.patch('/procurement-plans/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(PlanPatch, req.body);
-    return db.asActor(actor, async (tx) => {
+  updatePlan(actor: User, id: string, body: PlanPatchInput) {
+    return this.db.asActor(actor, async (tx) => {
       const { rowCount } = await tx.query('UPDATE procurement_plans SET title = coalesce($2, title), status = coalesce($3, status) WHERE id = $1',
         [id, body.title ?? null, body.status ?? null]);
       if (!rowCount) throw notFound();
-      return planDetail(tx, id);
+      return this.planDetail(tx, id);
     });
-  });
+  }
 
   /** Recalculate against today's collections and snapshots — same release, checklist kept. */
-  app.post('/procurement-plans/:id/refresh', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  refreshPlan(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const plan = (await tx.query('SELECT * FROM procurement_plans WHERE id = $1', [id])).rows[0];
       if (!plan) throw notFound();
       const prefs = PreferencesInput.parse(plan.preferences);
@@ -321,25 +293,20 @@ export async function procurementRoutes(app: FastifyInstance, { db }: AppContext
       await writeLines(tx, id, p, keep);
       await tx.query('UPDATE procurement_plans SET summary = $2, snapshot_at = now() WHERE id = $1', [id, JSON.stringify(summaryOf(p))]);
       await audit(tx, { actorId: actor.userId, action: 'plan.refreshed', objectType: 'procurement_plan', objectId: id });
-      return planDetail(tx, id);
+      return this.planDetail(tx, id);
     });
-  });
+  }
 
-  app.delete('/procurement-plans/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  deletePlan(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const { rowCount } = await tx.query('DELETE FROM procurement_plans WHERE id = $1', [id]);
       if (!rowCount) throw notFound();
       return { ok: true };
     });
-  });
+  }
 
-  app.patch('/procurement-plans/:id/checklist/:lineId', async (req) => {
-    const actor = requireUser(req);
-    const { id, lineId } = parse(LineParam, req.params);
-    const body = parse(ChecklistPatch, req.body);
-    return db.asActor(actor, async (tx) => {
+  updateChecklist(actor: User, id: string, lineId: string, body: ChecklistInput) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `UPDATE external_purchase_checklist SET manual_status = coalesce($3, manual_status), note = coalesce($4, note)
           WHERE line_id = $2 AND plan_id = $1 RETURNING manual_status, note, updated_at`,
@@ -347,5 +314,5 @@ export async function procurementRoutes(app: FastifyInstance, { db }: AppContext
       if (!rows[0]) throw notFound();
       return { status: rows[0].manual_status, note: rows[0].note, updatedAt: rows[0].updated_at };
     });
-  });
+  }
 }

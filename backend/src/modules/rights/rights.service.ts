@@ -1,48 +1,10 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, parse, requireUser } from '../app.js';
-import { audit } from '../audit.js';
-import type { Tx } from '../db.js';
-import { HttpError, notFound } from '../errors.js';
-import { mapRights } from '../shared/cases.js';
-
-// Separate permission scopes (공통 권리 원칙): each use is granted independently.
-export const RightsScope = z
-  .object({
-    photo_display: z.boolean().default(false),
-    model_publish: z.boolean().default(false),
-    instructions_distribution: z.boolean().default(false),
-    paid_sale: z.boolean().default(false),
-    physical_kit: z.boolean().default(false),
-  })
-  .strict();
-
-// No defaults here: on PATCH an omitted field must stay untouched, never reset to a default.
-const RightsShape = {
-  rightsType: z.enum(['original', 'co_creation', 'third_party_ip', 'licensed']),
-  scope: RightsScope,
-  ipHolder: z.string().max(200),
-  territory: z.string().regex(/^(GLOBAL|[A-Z]{2})(,[A-Z]{2})*$/),
-  validUntil: z.iso.date().nullable(),
-  evidenceAssetId: z.uuid().nullable(),
-  declaration: z.string().max(4000),
-};
-const RightsFields = z.object({
-  ...RightsShape,
-  ipHolder: RightsShape.ipHolder.default(''),
-  territory: RightsShape.territory.default('GLOBAL'),
-  validUntil: RightsShape.validUntil.default(null),
-  evidenceAssetId: RightsShape.evidenceAssetId.default(null),
-  declaration: RightsShape.declaration.default(''),
-});
-const RightsUpdate = z.object(RightsShape).partial().extend({
-  // Owner-side transitions only; review outcomes go through /admin/reviews.
-  reviewState: z.enum(['draft', 'submitted']).optional(),
-});
-
-const CreationParam = z.object({ creationId: z.uuid() });
-const IdParam = z.object({ id: z.uuid() });
-
+import { Inject, Injectable } from '@nestjs/common';
+import { audit } from '../../audit.js';
+import type { User } from '../../core/context.js';
+import { Db, type Tx } from '../../db.js';
+import { HttpError, notFound } from '../../errors.js';
+import { mapRights } from '../../shared/cases.js';
+import type { RightsInput, RightsUpdateInput } from './rights.schemas.js';
 
 async function assertEvidence(tx: Tx, assetId: string | null | undefined, userId: string) {
   if (!assetId) return;
@@ -53,21 +15,19 @@ async function assertEvidence(tx: Tx, assetId: string | null | undefined, userId
   if (!rows[0]) throw new HttpError(422, 'invalid_asset', '증빙 파일은 본인이 올린 권리 증빙 파일이어야 합니다.');
 }
 
-export async function rightsRoutes(app: FastifyInstance, { db }: AppContext) {
-  app.get('/rights/:creationId', async (req) => {
-    const actor = requireUser(req);
-    const { creationId } = parse(CreationParam, req.params);
-    return db.asActor(actor, async (tx) => {
+@Injectable()
+export class RightsService {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
+  list(actor: User, creationId: string) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query('SELECT * FROM rights_records WHERE creation_id = $1 ORDER BY created_at DESC', [creationId]);
       return { items: rows.map(mapRights) };
     });
-  });
+  }
 
-  app.post('/rights/:creationId', async (req, reply) => {
-    const actor = requireUser(req);
-    const { creationId } = parse(CreationParam, req.params);
-    const body = parse(RightsFields, req.body);
-    const record = await db.asActor(actor, async (tx) => {
+  create(actor: User, creationId: string, body: RightsInput) {
+    return this.db.asActor(actor, async (tx) => {
       const own = await tx.query('SELECT 1 FROM creations WHERE id = $1 AND owner_id = $2', [creationId, actor.userId]);
       if (!own.rows[0]) throw notFound();
       await assertEvidence(tx, body.evidenceAssetId, actor.userId);
@@ -80,14 +40,10 @@ export async function rightsRoutes(app: FastifyInstance, { db }: AppContext) {
       await audit(tx, { actorId: actor.userId, action: 'rights.created', objectType: 'rights_record', objectId: rows[0].id, metadata: { creationId, rightsType: body.rightsType } });
       return mapRights(rows[0]);
     });
-    return reply.status(201).send(record);
-  });
+  }
 
-  app.patch('/rights/record/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(RightsUpdate, req.body);
-    return db.asActor(actor, async (tx) => {
+  update(actor: User, id: string, body: RightsUpdateInput) {
+    return this.db.asActor(actor, async (tx) => {
       const before = (await tx.query('SELECT * FROM rights_records WHERE id = $1', [id])).rows[0];
       if (!before) throw notFound();
       await assertEvidence(tx, body.evidenceAssetId, actor.userId);
@@ -111,5 +67,5 @@ export async function rightsRoutes(app: FastifyInstance, { db }: AppContext) {
       });
       return mapRights(rows[0]);
     });
-  });
+  }
 }
