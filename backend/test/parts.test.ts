@@ -18,7 +18,11 @@ beforeAll(async () => {
   releaseId = b.releaseId;
   slug = b.creation.slug;
 });
-afterAll(async () => { await app.close(); });
+afterAll(async () => {
+  // Market data is global: leave none behind, so other files see an empty market regardless of order.
+  await sql.query("DELETE FROM part_offers WHERE seller_id IN (SELECT id FROM part_sellers WHERE name = '테스트 판매점')");
+  await app.close();
+});
 
 const preview = (c: Client, body: object = {}) => c.req('POST', `/api/v1/releases/${releaseId}/prepare/preview`, body);
 const collection = async (c: Client, name = '내 부품') => (await c.req('POST', '/api/v1/collections', { name })).json().id as string;
