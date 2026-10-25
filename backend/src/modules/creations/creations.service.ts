@@ -1,47 +1,20 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, isStaff, parse, requireRole, requireUser } from '../app.js';
-import { audit } from '../audit.js';
-import type { Tx } from '../db.js';
-import { notFound } from '../errors.js';
-import { CATEGORIES, findCreation, mapCreation, mapMedia, mediaUrl, setTags, slugify } from '../shared/common.js';
-import { prepare, PreferencesInput } from '../parts/service.js';
-import { buildInfo, mapRelease } from '../builds/access.js';
-import { instructionsPrice } from '../parts/catalog.js';
-
-
-
-const Tags = z.array(z.string().trim().min(1).max(40)).max(10);
-
-const CreateBody = z.object({
-  title: z.string().trim().min(1).max(120),
-  tagline: z.string().trim().max(140).default(''),
-  summary: z.string().max(2000).default(''),
-  category: z.enum(CATEGORIES).default('other'),
-  buildStatus: z.enum(['wip', 'completed']).default('wip'),
-  tags: Tags.default([]),
-  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80).optional(),
-});
-const UpdateBody = z.object({
-  title: z.string().trim().min(1).max(120).optional(),
-  tagline: z.string().trim().max(140).optional(),
-  summary: z.string().max(2000).optional(),
-  category: z.enum(CATEGORIES).optional(),
-  buildStatus: z.enum(['wip', 'completed']).optional(),
-  tags: Tags.optional(),
-  visibility: z.enum(['private', 'unlisted', 'public']).optional(),
-  lifecycleStatus: z.enum(['draft', 'active', 'archived', 'restricted', 'removed']).optional(),
-  saleMode: z.enum(['none', 'paid']).optional(),
-});
-const PublishBody = z.object({ visibility: z.enum(['public', 'unlisted']).default('public') });
-const IdParam = z.object({ id: z.uuid() });
+import { Inject, Injectable } from '@nestjs/common';
+import { audit } from '../../audit.js';
+import { buildInfo, mapRelease } from '../../builds/access.js';
+import { isStaff, type User } from '../../core/context.js';
+import { type Actor, Db, type Tx } from '../../db.js';
+import { notFound } from '../../errors.js';
+import { instructionsPrice } from '../../parts/catalog.js';
+import { prepare, PreferencesInput } from '../../parts/service.js';
+import { findCreation, mapCreation, mapMedia, setTags, slugify } from '../../shared/common.js';
+import type { CreateInput, UpdateInput } from './creations.schemas.js';
 
 const COLUMN: Record<string, string> = {
   title: 'title', tagline: 'tagline', summary: 'summary', category: 'category', buildStatus: 'build_status',
   visibility: 'visibility', lifecycleStatus: 'lifecycle_status', saleMode: 'sale_mode',
 };
 
-async function updateCreation(tx: Tx, actorId: string, id: string, body: z.infer<typeof UpdateBody>) {
+async function updateCreation(tx: Tx, actorId: string, id: string, body: UpdateInput) {
   const current = await findCreation(tx, id);
   if (!current) throw notFound();
   const sets: string[] = [];
@@ -87,10 +60,12 @@ async function pricing(tx: Tx, build: Awaited<ReturnType<typeof buildInfo>>) {
   return { instructions: money(instr), parts: money(q.parts), shipping: money(q.shipping) };
 }
 
-export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
-  app.get('/studio/creations', async (req) => {
-    const actor = requireUser(req);
-    return db.asActor(actor, async (tx) => {
+@Injectable()
+export class CreationsService {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
+  studioList(actor: User) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `SELECT c.*, pp.handle AS owner_handle, pp.display_name AS owner_display_name,
                 (SELECT count(*)::int FROM creation_releases r WHERE r.creation_id = c.id) AS release_count,
@@ -104,12 +79,10 @@ export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
         items: rows.map((r) => ({ ...mapCreation(r), releaseCount: r.release_count, rightsCount: r.rights_count, mediaCount: r.media_count })),
       };
     });
-  });
+  }
 
-  app.post('/creations', async (req, reply) => {
-    const actor = requireRole(req, 'creator');
-    const body = parse(CreateBody, req.body);
-    const created = await db.asActor(actor, async (tx) => {
+  create(actor: User, body: CreateInput) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `INSERT INTO creations (owner_id, slug, title, tagline, summary, category, build_status)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
@@ -120,18 +93,16 @@ export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
       await audit(tx, { actorId: actor.userId, action: 'creation.created', objectType: 'creation', objectId: id });
       return mapCreation((await findCreation(tx, id))!);
     });
-    return reply.status(201).send(created);
-  });
+  }
 
   // Visibility-dependent detail: RLS hides what the viewer may not see → 404 (existence not leaked).
-  app.get('/creations/:idOrSlug', async (req) => {
-    const { idOrSlug } = req.params as { idOrSlug: string };
-    const viewerId = req.actor.userId;
-    return db.asActor(req.actor, async (tx) => {
+  detail(actor: Actor, idOrSlug: string) {
+    const viewerId = actor.userId;
+    return this.db.asActor(actor, async (tx) => {
       const c = await findCreation(tx, idOrSlug);
       if (!c) throw notFound();
       const isOwner = c.owner_id === viewerId;
-      const staff = isStaff(req.actor);
+      const staff = isStaff(actor);
       const privileged = isOwner || staff;
 
       const releases = (await tx.query('SELECT * FROM creation_releases WHERE creation_id = $1 ORDER BY created_at DESC', [c.id]))
@@ -179,31 +150,10 @@ export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
         pricing: await pricing(tx, build),
       };
     });
-  });
+  }
 
-  app.patch('/creations/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(UpdateBody, req.body);
-    return db.asActor(actor, (tx) => updateCreation(tx, actor.userId, id, body));
-  });
-
-  // Lifecycle shortcuts (PRD S1 §8). The guard trigger enforces "publish needs a cover".
-  app.post('/creations/:id/publish', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const { visibility } = parse(PublishBody, req.body ?? {});
-    return db.asActor(actor, (tx) => updateCreation(tx, actor.userId, id, { lifecycleStatus: 'active', visibility }));
-  });
-  app.post('/creations/:id/archive', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, (tx) => updateCreation(tx, actor.userId, id, { lifecycleStatus: 'archived' }));
-  });
-  app.post('/creations/:id/unarchive', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, (tx) => updateCreation(tx, actor.userId, id, { lifecycleStatus: 'active' }));
-  });
+  /** Field updates and the lifecycle shortcuts (PRD S1 §8); the guard trigger enforces "publish needs a cover". */
+  update(actor: User, id: string, body: UpdateInput) {
+    return this.db.asActor(actor, (tx) => updateCreation(tx, actor.userId, id, body));
+  }
 }
-
