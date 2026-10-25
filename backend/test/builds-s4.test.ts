@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { makePdf } from '../src/dev/pdf-writer.js';
 import {
   approveRights, guest, makeApp, newCreation, ORIGIN, png, publish, seedCatalog, signup, sql, upload, uploadInstructions, type Client,
 } from './helpers.js';
 
 // PRD S4 §10 UAT. The release has an 8-page PDF followed by one image page → 9 global pages.
-let app: FastifyInstance;
+let app: App;
 let owner: Client, mod: Client, builder: Client, other: Client;
 let creationId: string, slug: string, v10: string;
 

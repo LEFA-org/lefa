@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { makePdf } from '../src/dev/pdf-writer.js';
 import {
   approveRights, draftBuildRelease, guest, makeApp, newCreation, publish, publishedBuild, SAMPLE_PDF, seedCatalog, signup, sql,
@@ -7,7 +7,7 @@ import {
 } from './helpers.js';
 
 // PRD S2 §9 gates.
-let app: FastifyInstance;
+let app: App;
 let owner: Client, mod: Client, visitor: Client;
 const FULL = { photo_display: true, model_publish: true, instructions_distribution: true, paid_sale: false, physical_kit: false };
 

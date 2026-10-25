@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { guest, makeApp, newCreation, publish, publishedBuild, seedCatalog, signup, sql, type Client } from './helpers.js';
 
 // PRD S3 §8 test cases and §10 gates. SAMPLE_LDR BOM: 3001/blue ×1, 3001/red ×2, 3003/yellow ×2.
-let app: FastifyInstance;
+let app: App;
 let owner: Client, mod: Client, beginner: Client, expert: Client;
 let releaseId: string, slug: string;
 
