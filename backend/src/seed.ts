@@ -6,7 +6,7 @@ import { hashPassword } from './auth/password.js';
 import { loadConfig } from './config.js';
 import { Db } from './db.js';
 import { makeLdrModel, makePdf, type PdfPage } from './dev/pdf-writer.js';
-import { LICENSE_VERSION, TERMS_VERSION } from './routes/commerce.js';
+import { LICENSE_VERSION, TERMS_VERSION } from './commerce/versions.js';
 
 /**
  * Development seed. Everything after account creation goes through the real HTTP API (in-process),

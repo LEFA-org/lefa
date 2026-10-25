@@ -30,7 +30,7 @@ export async function buildApp(config: Config, overrides: Partial<AppContext> = 
   };
   const quiet = process.env.NODE_ENV === 'test' || !!process.env.LEFA_QUIET;
   const adapter = new FastifyAdapter({ logger: quiet ? false : { level: 'info' }, trustProxy: true, bodyLimit: 1024 * 1024 });
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forContext(ctx), adapter, { logger: quiet ? false : ['error', 'warn', 'log'] });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forContext(ctx), adapter, { bodyParser: false, logger: quiet ? false : ['error', 'warn', 'log'] });
 
   const fastify = app.getHttpAdapter().getInstance();
   await app.register(cookie);
