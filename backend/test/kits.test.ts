@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { sandboxEvent, sign, SIGNATURE_HEADER } from '../src/commerce/provider.js';
 import { LICENSE_VERSION, TERMS_VERSION } from '../src/routes/commerce.js';
 import { approveRights, draftBuildRelease, guest, makeApp, newCreation, png, publish, seedCatalog, signup, sql, upload, type Client } from './helpers.js';
 
 // PRD S6 §10 gates. SAMPLE_LDR BOM: 3001/blue ×1, 3001/red ×2, 3003/yellow ×2; SAMPLE_PDF has 3 pages.
-let app: FastifyInstance;
+let app: App;
 let creator: Client, ops: Client, buyer: Client;
 let creationId: string, releaseId: string, partnerId: string, partnerSecret: string, otherPartner: { id: string; secret: string };
 const SHIP_TO = { name: '김구매', phone: '010-1234-5678', postcode: '04524', address1: '서울시 중구 세종대로 110', address2: '1층' };

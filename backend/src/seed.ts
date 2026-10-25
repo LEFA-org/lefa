@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import type { FastifyInstance } from 'fastify';
 import sharp from 'sharp';
-import { buildApp } from './app.js';
+import { type App, buildApp } from './app.js';
 import { hashPassword } from './auth/password.js';
 import { loadConfig } from './config.js';
 import { Db } from './db.js';
@@ -151,7 +150,7 @@ function instructionsPdf(title: string, build: Build): Buffer {
 
 class Session {
   /** `cookie` for a browser session; `bearer` for the Litor desktop app (no cookie, no Origin). */
-  constructor(private app: FastifyInstance, public cookie: string, private bearer?: string) {}
+  constructor(private app: App, public cookie: string, private bearer?: string) {}
   async req(method: string, url: string, body?: unknown, headers: Record<string, string> = {}) {
     const res = await this.app.inject({
       method: method as any, url,
