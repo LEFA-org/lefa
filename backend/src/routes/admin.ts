@@ -5,10 +5,12 @@ import { audit } from '../audit.js';
 import type { Actor, Tx } from '../db.js';
 import { badRequest, notFound } from '../errors.js';
 import { refreshReadiness } from '../builds/readiness.js';
-import { computeDiff } from './builds.js';
-import { mapCreation } from './common.js';
-import { CASE_STATUS_LABEL, camel } from './reports.js';
-import { mapRights } from './rights.js';
+
+import { mapCreation } from '../shared/common.js';
+import { computeDiff } from '../builds/access.js';
+import { camel, CASE_STATUS_LABEL, mapRights } from '../shared/cases.js';
+
+
 
 const QueueQuery = z.object({
   type: z.enum(['rights', 'cases', 'releases']).default('cases'),

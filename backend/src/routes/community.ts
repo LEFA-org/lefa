@@ -4,7 +4,8 @@ import { type AppContext, isStaff, parse, requireUser } from '../app.js';
 import { audit } from '../audit.js';
 import type { Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from './common.js';
+import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from '../shared/common.js';
+import { EMAIL, PHONE } from '../shared/content.js';
 
 const IdParam = z.object({ id: z.uuid() });
 const EntryParam = z.object({ id: z.uuid(), entryId: z.uuid() });
@@ -41,8 +42,6 @@ const ProfileExtras = z.object({
 
 // COM-06 spam / personal-data guards (server side; the client only mirrors them).
 const COMMENTS_PER_MINUTE = 5;
-export const PHONE = /(?:\+?82[-\s.]?)?0?1[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/;
-export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 
 function mapComment(r: Record<string, any>, viewerId: string | null, staff: boolean) {
   const visible = r.state === 'visible';

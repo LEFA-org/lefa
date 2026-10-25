@@ -4,6 +4,7 @@ import { type AppContext, parse, requireUser } from '../app.js';
 import { audit } from '../audit.js';
 import type { Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
+import { mapRights } from '../shared/cases.js';
 
 // Separate permission scopes (공통 권리 원칙): each use is granted independently.
 export const RightsScope = z
@@ -42,14 +43,6 @@ const RightsUpdate = z.object(RightsShape).partial().extend({
 const CreationParam = z.object({ creationId: z.uuid() });
 const IdParam = z.object({ id: z.uuid() });
 
-export function mapRights(r: Record<string, any>) {
-  return {
-    id: r.id, creationId: r.creation_id, rightsType: r.rights_type, scope: r.scope_json, ipHolder: r.ip_holder,
-    territory: r.territory, validUntil: r.valid_until, evidenceAssetId: r.evidence_asset_id,
-    declaration: r.declaration, reviewState: r.review_state, reviewNote: r.review_note,
-    reviewedAt: r.reviewed_at, createdAt: r.created_at, updatedAt: r.updated_at,
-  };
-}
 
 async function assertEvidence(tx: Tx, assetId: string | null | undefined, userId: string) {
   if (!assetId) return;

@@ -3,21 +3,14 @@ import { z } from 'zod';
 import { type AppContext, parse, requireUser } from '../app.js';
 import type { Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { loadRelease, permissions } from './builds.js';
-import { findCreation } from './common.js';
+
+import { findCreation } from '../shared/common.js';
+import { loadRelease, MIN_GROUP, permissions } from '../builds/access.js';
 
 const IdParam = z.object({ id: z.uuid() });
 
-/** Smallest group whose numbers are shown; anything smaller is reported as "<5" (ECO-07). */
-export const MIN_GROUP = 5;
 const suppress = (n: number) => (n >= MIN_GROUP ? n : null);
 
-/** Step graph status for a release as the viewer may see it (null = none uploaded). */
-export async function stepGraphStatus(tx: Tx, releaseId: string, owner: boolean) {
-  const g = (await tx.query('SELECT validation_state, errors, warnings, step_count, schema_version FROM step_graph_assets WHERE release_id = $1', [releaseId])).rows[0];
-  if (!g) return null;
-  return { state: g.validation_state as 'valid' | 'invalid', stepCount: g.step_count, schemaVersion: g.schema_version, warnings: g.warnings, ...(owner && { errors: g.errors }) };
-}
 
 export async function insightRoutes(app: FastifyInstance, { db }: AppContext) {
   // ------------------------------------------------------------- 3D steps (ECO-04, ECO-05)

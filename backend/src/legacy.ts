@@ -5,38 +5,15 @@ import { resolveSession, SESSION_COOKIE } from './auth/session.js';
 import { type AppContext, assertRole, assertUser } from './core/context.js';
 import { GUEST, type Role } from './db.js';
 import { forbidden, unauthorized } from './errors.js';
-import { adminRoutes } from './routes/admin.js';
-import { assetRoutes } from './routes/assets.js';
-import { authRoutes } from './routes/auth.js';
-import { buildRoutes } from './routes/builds.js';
-import { commerceRoutes } from './routes/commerce.js';
-import { communityRoutes } from './routes/community.js';
-import { creationRoutes } from './routes/creations.js';
-import { editorialRoutes } from './routes/editorial.js';
-import { exploreRoutes } from './routes/explore.js';
-import { insightRoutes } from './routes/insights.js';
-import { issueRoutes } from './routes/issues.js';
-import { kitRoutes } from './routes/kits.js';
-import { litorRoutes } from './routes/litor.js';
-import { mediaRoutes } from './routes/media.js';
-import { partRoutes } from './routes/parts.js';
-import { procurementRoutes } from './routes/procurement.js';
-import { releaseRoutes } from './routes/releases.js';
-import { reportRoutes } from './routes/reports.js';
-import { rightsRoutes } from './routes/rights.js';
-import { sessionRoutes } from './routes/sessions.js';
+import { LEGACY_ROUTES } from './modules/index.js';
+
+export type LegacyRoutes = (app: FastifyInstance, ctx: AppContext) => Promise<void>;
 
 export const requireUser = (req: FastifyRequest) => assertUser(req.actor);
 export const requireRole = (req: FastifyRequest, ...roles: Role[]) => assertRole(req.actor, ...roles);
 
 const INTEGRATION_ROUTES = /^\/api\/v1\/(assets\/presign|assets\/[0-9a-f-]{36}\/upload|integrations\/litor\/(me|publish-jobs(\/[0-9a-f-]{36})?))$/;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-
-const LEGACY: Array<(app: FastifyInstance, ctx: AppContext) => Promise<void>> = [
-  authRoutes, exploreRoutes, creationRoutes, mediaRoutes, communityRoutes, releaseRoutes, buildRoutes, partRoutes,
-  procurementRoutes, sessionRoutes, issueRoutes, commerceRoutes, kitRoutes, litorRoutes, insightRoutes, editorialRoutes,
-  assetRoutes, rightsRoutes, reportRoutes, adminRoutes,
-];
 
 export async function registerLegacyRoutes(fastify: FastifyInstance, ctx: AppContext) {
   await fastify.register(async (api) => {
@@ -58,6 +35,6 @@ export async function registerLegacyRoutes(fastify: FastifyInstance, ctx: AppCon
       }
       req.actor = (await resolveSession(ctx.db, req.cookies[SESSION_COOKIE])) ?? GUEST;
     });
-    for (const register of LEGACY) await register(api, ctx);
+    for (const register of LEGACY_ROUTES) await register(api, ctx);
   }, { prefix: '/api/v1' });
 }

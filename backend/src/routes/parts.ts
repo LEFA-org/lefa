@@ -7,7 +7,7 @@ import type { Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
 import { rowsFromCollectionCsv, type CollectionRow } from '../parts/csv.js';
 import { refreshAvailability } from '../parts/service.js';
-import { likeEscape } from './common.js';
+import { likeEscape } from '../shared/common.js';
 
 const PartParam = z.object({ partId: z.string().trim().toLowerCase().min(1).max(64) });
 const IdParam = z.object({ id: z.uuid() });
@@ -62,12 +62,6 @@ export const mapSeller = (s: Record<string, any>) => ({
   dataSource: s.data_source, isDemo: s.is_demo, active: s.active,
 });
 
-/** Catalog names for a set of part / colour ids (unknown ids are simply absent). */
-export async function catalogNames(tx: Tx, partIds: string[], colorIds: number[]) {
-  const parts = new Map<string, string>((await tx.query('SELECT id, name FROM parts WHERE id = ANY($1)', [partIds])).rows.map((r) => [r.id, r.name]));
-  const colors = new Map<number, { name: string; rgb: string }>((await tx.query('SELECT id, name, rgb FROM colors WHERE id = ANY($1)', [colorIds])).rows.map((r) => [r.id, { name: r.name, rgb: r.rgb }]));
-  return { parts, colors };
-}
 
 /** Resolves ids that are not LDraw catalog ids through external mappings (e.g. a BrickLink code). */
 async function resolveIds(tx: Tx, ids: string[]) {

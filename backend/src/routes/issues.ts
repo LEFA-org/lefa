@@ -5,9 +5,12 @@ import { audit } from '../audit.js';
 import { locate, pageMap, stepRef } from '../builds/pages.js';
 import type { Actor, Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { computeDiff, loadRelease } from './builds.js';
-import { findCreation, mediaUrl } from './common.js';
-import { assertNoContact, assertOwnImage, mapReview } from './sessions.js';
+
+import { findCreation, mediaUrl } from '../shared/common.js';
+import { computeDiff, loadRelease, type Release } from '../builds/access.js';
+import { mapReview } from '../builds/views.js';
+import { assertNoContact, assertOwnImage } from '../shared/content.js';
+
 
 const IdParam = z.object({ id: z.uuid() });
 const CATEGORY = z.enum(['missing_part', 'instruction_error', 'unstable_build', 'hard_to_read', 'other']);

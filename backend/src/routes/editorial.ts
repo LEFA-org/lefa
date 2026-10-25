@@ -4,7 +4,7 @@ import { type AppContext, parse, requireRole } from '../app.js';
 import { audit } from '../audit.js';
 import type { Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from './common.js';
+import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from '../shared/common.js';
 
 const IdParam = z.object({ id: z.uuid() });
 const ArticleBody = z.object({

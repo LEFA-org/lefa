@@ -4,10 +4,12 @@ import { type AppContext, isStaff, parse, requireRole, requireUser } from '../ap
 import { audit } from '../audit.js';
 import type { Tx } from '../db.js';
 import { notFound } from '../errors.js';
-import { CATEGORIES, findCreation, mapCreation, mediaUrl, setTags, slugify } from './common.js';
+import { CATEGORIES, findCreation, mapCreation, mapMedia, mediaUrl, setTags, slugify } from '../shared/common.js';
 import { prepare, PreferencesInput } from '../parts/service.js';
-import { instructionsPrice } from './procurement.js';
-import { buildInfo, mapRelease } from './releases.js';
+import { buildInfo, mapRelease } from '../builds/access.js';
+import { instructionsPrice } from '../parts/catalog.js';
+
+
 
 const Tags = z.array(z.string().trim().min(1).max(40)).max(10);
 
@@ -205,9 +207,3 @@ export async function creationRoutes(app: FastifyInstance, { db }: AppContext) {
   });
 }
 
-export function mapMedia(r: Record<string, any>) {
-  return {
-    id: r.id, assetId: r.asset_id, sortOrder: r.sort_order, caption: r.caption, altText: r.alt_text,
-    thumbUrl: mediaUrl(r.asset_id, 'thumb'), url: mediaUrl(r.asset_id, 'large'), originalUrl: mediaUrl(r.asset_id, 'original'),
-  };
-}

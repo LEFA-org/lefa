@@ -10,8 +10,9 @@ import { refreshReadiness } from '../builds/readiness.js';
 import type { Tx } from '../db.js';
 import { HttpError, notFound, unauthorized } from '../errors.js';
 import { partIdOf } from '../ldraw/parse.js';
-import { computeDiff } from './builds.js';
-import { findCreation, slugify } from './common.js';
+
+import { findCreation, slugify } from '../shared/common.js';
+import { computeDiff, permissions } from '../builds/access.js';
 
 const IdParam = z.object({ id: z.uuid() });
 const ConnectBody = z.object({ deviceLabel: z.string().trim().max(60).default(''), grants: z.array(z.literal('publish_drafts')).min(1), agree: z.literal(true) });

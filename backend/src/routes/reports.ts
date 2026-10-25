@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { type AppContext, parse, requireUser } from '../app.js';
 import { audit } from '../audit.js';
 import { badRequest, HttpError, notFound } from '../errors.js';
+import { camel, CASE_STATUS_LABEL } from '../shared/cases.js';
 
 const HIGH_PRIORITY = new Set(['copyright', 'trademark', 'privacy', 'safety']);
 
@@ -24,16 +25,6 @@ const IdParam = z.object({ id: z.uuid() });
 
 const hashCode = (code: string) => createHash('sha256').update(code.toUpperCase()).digest('hex');
 
-/** Public-facing status wording (internal notes are never exposed to reporters). */
-export const CASE_STATUS_LABEL: Record<string, string> = {
-  open: '접수됨',
-  in_review: '검토 중',
-  temporary_action: '임시 조치 중',
-  awaiting_response: '당사자 소명 대기',
-  resolved_restored: '처리 완료 (복원)',
-  resolved_removed: '처리 완료 (삭제)',
-  dismissed: '처리 완료 (조치 없음)',
-};
 
 const OBJECT_TABLE: Record<string, string> = {
   creation: 'creations', release: 'creation_releases', asset: 'assets', profile: 'profiles',
@@ -149,6 +140,3 @@ export async function reportRoutes(app: FastifyInstance, { db }: AppContext) {
   });
 }
 
-export function camel(r: Record<string, any>): Record<string, any> {
-  return Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), v]));
-}

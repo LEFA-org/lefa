@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { type AppContext, parse, requireUser } from '../app.js';
 import { audit } from '../audit.js';
 import { HttpError, notFound } from '../errors.js';
-import { mapMedia } from './creations.js';
+import { mapMedia } from '../shared/common.js';
+
 
 const IdParam = z.object({ id: z.uuid() });
 const MediaParam = z.object({ id: z.uuid(), mediaId: z.uuid() });

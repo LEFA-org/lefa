@@ -7,8 +7,9 @@ import { diffBom } from '../builds/bom.js';
 import { newRef, SIGNATURE_HEADER, verify } from '../commerce/provider.js';
 import type { Tx } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { findCreation } from './common.js';
-import { assertOwnImage } from './sessions.js';
+import { findCreation } from '../shared/common.js';
+import { assertOwnImage } from '../shared/content.js';
+
 
 const IdParam = z.object({ id: z.uuid() });
 const SkuParam = z.object({ sku: z.string().regex(/^[A-Z0-9-]{4,40}$/) });
