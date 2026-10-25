@@ -15,7 +15,7 @@
 
 ## 구조
 ```
-backend/      Fastify API (/api/v1) + PostgreSQL 마이그레이션(RLS·상태 전이 트리거) + 통합 테스트
+backend/      NestJS(Fastify 어댑터) API (/api/v1) + PostgreSQL 마이그레이션(RLS·상태 전이 트리거) + 통합 테스트 — 구조: docs/backend-nestjs.md
 frontend/     Vite + React SPA 웹 (Explore / Creation / Create·Studio / Workshop / Legal)
 dashboard/    운영 대시보드 (신고 큐 · 권리 검토 · 릴리즈 검토 · 부품 데이터 · 조립 문제 · 판매 심사 · 결제·정산 · 키트 운영 · 감사 로그)
 packages/ui/  임시 디자인 토큰 + 공용 React 컴포넌트 (디자인 시스템 확정 시 교체)

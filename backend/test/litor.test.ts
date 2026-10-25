@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { App, InjectResponse } from '../src/app.js';
 import { makeLdrModel } from '../src/dev/pdf-writer.js';
 import { approveRights, guest, makeApp, png, seedCatalog, signup, sql, upload, uploadInstructions, type Client } from './helpers.js';
 
 // PRD S7 §10 gates. Litor sends files with its own bearer token; the payload follows Litor's wire form
 // (parts by designation, ordered steps, revision records).
-let app: FastifyInstance;
+let app: App;
 let creator: Client, mod: Client, visitor: Client;
 let token: string, connectionId: string;
 
@@ -30,7 +30,7 @@ const graph = (over: Partial<{ model_hash: string; steps: unknown[]; instances: 
 });
 
 /** Requests as the Litor desktop app: bearer token, no cookie, no Origin. */
-const litor = (method: string, url: string, body?: unknown, headers: Record<string, string> = {}, bearer = token): Promise<LightMyRequestResponse> =>
+const litor = (method: string, url: string, body?: unknown, headers: Record<string, string> = {}, bearer = token): Promise<InjectResponse> =>
   app.inject({
     method: method as any, url,
     headers: { authorization: `Bearer ${bearer}`, ...(body !== undefined && !Buffer.isBuffer(body) && { 'content-type': 'application/json' }), ...headers },

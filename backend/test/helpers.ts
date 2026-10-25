@@ -1,18 +1,17 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import pg from 'pg';
 import sharp from 'sharp';
 import { crc32, deflateSync } from 'node:zlib';
-import { buildApp } from '../src/app.js';
+import { type App, buildApp, type InjectResponse } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
 process.env.NODE_ENV = 'test';
 const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://lefa_owner@127.0.0.1:54329/lefa_test';
 export const ORIGIN = 'http://localhost:3000';
 
-export async function makeApp(): Promise<FastifyInstance> {
+export async function makeApp(): Promise<App> {
   const config = loadConfig({
     DATABASE_URL: TEST_DB,
     STORAGE_SIGNING_SECRET: 'test-secret',
@@ -33,14 +32,14 @@ export interface Client {
   cookie: string;
   userId: string;
   handle: string;
-  req: (method: string, url: string, body?: unknown, headers?: Record<string, string>) => Promise<LightMyRequestResponse>;
+  req: (method: string, url: string, body?: unknown, headers?: Record<string, string>) => Promise<InjectResponse>;
 }
 
-export function guest(app: FastifyInstance): Client {
+export function guest(app: App): Client {
   return client(app, '', '', '');
 }
 
-function client(app: FastifyInstance, cookie: string, userId: string, handle: string): Client {
+function client(app: App, cookie: string, userId: string, handle: string): Client {
   return {
     cookie, userId, handle,
     req: (method, url, body, headers = {}) =>
@@ -52,7 +51,7 @@ function client(app: FastifyInstance, cookie: string, userId: string, handle: st
   };
 }
 
-export async function signup(app: FastifyInstance, roles: string[] = []): Promise<Client> {
+export async function signup(app: App, roles: string[] = []): Promise<Client> {
   const handle = `u_${uniq()}`.slice(0, 30);
   const res = await app.inject({
     method: 'POST', url: '/api/v1/auth/signup', headers: { origin: ORIGIN, 'content-type': 'application/json' },
@@ -105,7 +104,7 @@ export const PDF_JS = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog /OpenActi
 
 export async function upload(c: Client, file: Buffer, opts: { filename: string; mime: string; purpose: string; visibility?: string }) {
   const pre = await c.req('POST', '/api/v1/assets/presign', { filename: opts.filename, mime: opts.mime, byteSize: file.length, purpose: opts.purpose, visibility: opts.visibility ?? 'private' });
-  if (pre.statusCode !== 201) return { pre, put: null as LightMyRequestResponse | null };
+  if (pre.statusCode !== 201) return { pre, put: null as InjectResponse | null };
   const { upload: u, assetId } = pre.json();
   const put = await c.req('PUT', u.url, file, { 'content-type': opts.mime });
   return { pre, put, assetId: assetId as string };

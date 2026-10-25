@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { guest, makeApp, newCreation, publish, signup, type Client } from './helpers.js';
 
 // UAT: "정책 페이지와 신고 접수/처리 추적이 실제 작동한다." + PRD §9 infringement flow.
-let app: FastifyInstance;
+let app: App;
 let owner: Client, mod: Client, reporter: Client;
 let creation: { id: string; slug: string };
 

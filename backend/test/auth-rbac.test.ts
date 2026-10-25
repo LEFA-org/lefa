@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { guest, makeApp, ORIGIN, signup } from './helpers.js';
 
-let app: FastifyInstance;
+let app: App;
 beforeAll(async () => { app = await makeApp(); });
 afterAll(async () => { await app.close(); });
 

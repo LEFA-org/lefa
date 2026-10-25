@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { guest, makeApp, newCreation, PNG_1PX, publish, signup, sql, upload, type Client } from './helpers.js';
 
 // UAT: "창작자 A의 비공개 Draft URL을 B가 열어도 내용·파일 노출이 없다." (FND-03, FND-05)
-let app: FastifyInstance;
+let app: App;
 let a: Client, b: Client;
 let draft: { id: string; slug: string };
 let fileId: string;

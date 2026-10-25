@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { guest, makeApp, newCreation, publish, publishedBuild, seedCatalog, signup, sql, type Client } from './helpers.js';
 
 // PRD S3 §8 test cases and §10 gates. SAMPLE_LDR BOM: 3001/blue ×1, 3001/red ×2, 3003/yellow ×2.
-let app: FastifyInstance;
+let app: App;
 let owner: Client, mod: Client, beginner: Client, expert: Client;
 let releaseId: string, slug: string;
 
@@ -18,7 +18,11 @@ beforeAll(async () => {
   releaseId = b.releaseId;
   slug = b.creation.slug;
 });
-afterAll(async () => { await app.close(); });
+afterAll(async () => {
+  // Market data is global: leave none behind, so other files see an empty market regardless of order.
+  await sql.query("DELETE FROM part_offers WHERE seller_id IN (SELECT id FROM part_sellers WHERE name = '테스트 판매점')");
+  await app.close();
+});
 
 const preview = (c: Client, body: object = {}) => c.req('POST', `/api/v1/releases/${releaseId}/prepare/preview`, body);
 const collection = async (c: Client, name = '내 부품') => (await c.req('POST', '/api/v1/collections', { name })).json().id as string;
