@@ -7,9 +7,16 @@ PRD는 데이터/URL/API를 "설계 제안"으로 두었다. S0 구현에서 확
 |---|---|---|
 | DB | PostgreSQL 18 (로컬 클러스터 `scripts/db.sh`) | RLS·트리거로 권한/상태 규칙을 DB에서 강제. Supabase로 옮겨도 정책 SQL을 그대로 쓸 수 있음 |
 | API | Fastify 5 + TypeScript + zod + `pg` (ORM 없음) | 정책이 SQL에 있어 쿼리를 그대로 보이게 둠 |
-| Web | Next.js 16 App Router (`frontend/`) | 공개 작품 페이지 SSR/SEO (S1) |
+| Web | Vite + React 19 + React Router 7 SPA (`frontend/`) | 2026-10-24 Next.js 16에서 전환 — 대시보드와 같은 스택. 아래 'Web 전환' 참고 |
 | Ops | Vite + React (`dashboard/`) | 내부 도구, SEO 불필요 |
 | UI | `packages/ui` 토큰 + 컴포넌트 | Figma `mypj_v2 › product › LEFA_UI` 반영(2026-10-17): 색 7스케일×10, Wanted Sans 타이포 스케일, 간격 `s-*`, 그림자 100~800. 컴포넌트는 시맨틱 토큰만 참조 |
+
+## Web 전환 (Next.js → Vite SPA, 2026-10-24)
+- 데이터는 브라우저에서 같은 출처 `/api/v1`로 읽는다(`src/lib/api.ts`의 `useApi`). 개발·preview는 Vite 프록시, 운영은 리버스 프록시가 `/api`를 백엔드로 넘기고 나머지 경로는 `index.html`로 돌려야 한다(SPA fallback).
+- 권한 판단은 그대로 API/RLS에 있다. 화면은 응답만 그린다(404면 같은 '찾을 수 없음' 화면).
+- 변경 후 다시 읽기: `useRefresh()`가 화면에 떠 있는 모든 `useApi` 조회와 세션을 다시 불러온다(기존 `router.refresh()` 대체).
+- 정책 문서(`docs/policies/*.md`)는 빌드 시 번들에 포함된다. 문서를 고치면 다시 빌드해야 반영된다.
+- **알려진 한계**: 서버 렌더링이 없어 공개 작품·창작자 페이지의 검색엔진 색인과 링크 미리보기(OG 태그)가 약해진다. SEO가 필요해지면 공개 페이지만 사전 렌더링하거나 메타 태그를 주입하는 경량 서버를 둔다(열린 결정).
 
 ## 권한 모델
 - 요청마다 트랜잭션을 열고 `SET LOCAL ROLE lefa_app` + `app.user_id`/`app.roles` 설정. `lefa_app`은 NOLOGIN·비소유자 → 모든 테이블 RLS 적용.

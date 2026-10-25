@@ -11,6 +11,8 @@ const csvCell = (v: string | number | boolean) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+export const csvRow = (cells: Array<string | number | boolean>) => cells.map(csvCell).join(',');
+
 export function toCsv(rows: Array<BomRow & { partName?: string | null; colorName?: string | null }>): string {
   const body = rows.map((r) =>
     [r.partId, r.colorId, r.quantity, r.optional ? 'true' : 'false', r.notes, r.partName ?? '', r.colorName ?? ''].map(csvCell).join(','));

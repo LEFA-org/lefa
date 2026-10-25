@@ -9,7 +9,7 @@ const HIGH_PRIORITY = new Set(['copyright', 'trademark', 'privacy', 'safety']);
 
 const ReportBody = z
   .object({
-    objectType: z.enum(['creation', 'release', 'asset', 'profile', 'comment', 'build_log', 'editorial', 'other']),
+    objectType: z.enum(['creation', 'release', 'asset', 'profile', 'comment', 'build_log', 'editorial', 'build_issue', 'build_review', 'other']),
     objectId: z.uuid().optional(),
     objectUrl: z.string().trim().max(500).optional(),
     reason: z.enum(['copyright', 'trademark', 'privacy', 'inappropriate', 'spam', 'safety', 'other']),
@@ -38,6 +38,7 @@ export const CASE_STATUS_LABEL: Record<string, string> = {
 const OBJECT_TABLE: Record<string, string> = {
   creation: 'creations', release: 'creation_releases', asset: 'assets', profile: 'profiles',
   comment: 'comments', build_log: 'build_log_entries', editorial: 'editorial_articles',
+  build_issue: 'build_issues', build_review: 'build_reviews',
 };
 
 export async function reportRoutes(app: FastifyInstance, { db }: AppContext) {
@@ -116,7 +117,8 @@ export async function reportRoutes(app: FastifyInstance, { db }: AppContext) {
         OR (mc.object_type = 'profile' AND mc.object_id = $1)
         OR (mc.object_type = 'comment' AND EXISTS (SELECT 1 FROM comments cm WHERE cm.id = mc.object_id AND cm.author_id = $1))
         OR (mc.object_type = 'build_log' AND EXISTS (SELECT 1 FROM build_log_entries b JOIN creations c ON c.id = b.creation_id
-                                                      WHERE b.id = mc.object_id AND c.owner_id = $1))`;
+                                                      WHERE b.id = mc.object_id AND c.owner_id = $1))
+        OR (mc.object_type = 'build_review' AND EXISTS (SELECT 1 FROM build_reviews v WHERE v.id = mc.object_id AND v.user_id = $1))`;
 
   app.get('/studio/cases', async (req) => {
     const actor = requireUser(req);

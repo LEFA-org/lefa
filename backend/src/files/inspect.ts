@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto';
  * Every check is on the real bytes; client-declared MIME/extension/size are only cross-checked.
  */
 
-export type AssetType = 'image' | 'document' | 'model';
-export const PURPOSES = ['avatar', 'cover', 'gallery', 'build_log', 'editorial', 'rights_evidence', 'attachment', 'instructions', 'model', 'build_evidence'] as const;
+export type AssetType = 'image' | 'document' | 'model' | 'data';
+export const PURPOSES = ['avatar', 'cover', 'gallery', 'build_log', 'editorial', 'rights_evidence', 'attachment', 'instructions', 'model', 'build_evidence', 'build_review', 'build_issue', 'kit_qc', 'kit_support', 'step_graph', 'litor_bom', 'revision_delta'] as const;
 export type AssetPurpose = (typeof PURPOSES)[number];
 
 interface FileKind {
@@ -32,7 +32,15 @@ export const FILE_KINDS: Record<string, FileKind> = {
   'application/x-ldraw': { type: 'model', exts: ['ldr', 'mpd'], matches: (b) => isLDrawText(b) },
   // BrickLink Studio .io is a (password-protected) zip; stored but not parsed (S2 §5).
   'application/x-bricklink-studio': { type: 'model', exts: ['io'], matches: (b) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) },
+  // S7 data files from Litor (step graph, BOM, revision deltas): a JSON object or array, never rendered.
+  'application/vnd.lefa+json': { type: 'data', exts: ['json'], matches: (b) => isJsonDocument(b) },
 };
+
+function isJsonDocument(b: Buffer): boolean {
+  const text = b.toString('utf8').replace(/^\uFEFF/, '').trimStart();
+  if (!text.startsWith('{') && !text.startsWith('[')) return false;
+  try { JSON.parse(text); return true; } catch { return false; }
+}
 
 export const PURPOSE_TYPES: Record<AssetPurpose, AssetType[]> = {
   avatar: ['image'],
@@ -45,6 +53,13 @@ export const PURPOSE_TYPES: Record<AssetPurpose, AssetType[]> = {
   instructions: ['document', 'image'],
   model: ['model'],
   build_evidence: ['image'],
+  build_review: ['image'],
+  build_issue: ['image'],
+  kit_qc: ['image'],
+  kit_support: ['image'],
+  step_graph: ['data'],
+  litor_bom: ['data'],
+  revision_delta: ['data'],
 };
 
 export class FileRejected extends Error {
@@ -114,6 +129,7 @@ export function inspectUpload(
     // Models are data files: never rendered by the origin, parsed only by the server-side LDraw reader.
     case 'application/x-ldraw':
     case 'application/x-bricklink-studio': clean = bytes; break;
+    case 'application/vnd.lefa+json': clean = bytes; break;
     default: throw new FileRejected('mime_not_allowed', '허용되지 않는 형식입니다.');
   }
   return { bytes: clean, sha256: createHash('sha256').update(clean).digest('hex') };

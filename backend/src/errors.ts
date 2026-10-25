@@ -27,12 +27,25 @@ const RULE_MESSAGES: Array<[string, string]> = [
   ['rights record is locked', '검토 중이거나 처리된 권리 기록은 수정할 수 없습니다.'],
   ['closing a case requires a decision note', '사건을 종결하려면 판단 의견을 남겨야 합니다.'],
   ['invalid_transition', '현재 상태에서는 그 상태로 바꿀 수 없습니다.'],
+  ['paid listings need a release', '유료 판매는 아직 무료로 공개하지 않은 릴리즈(초안·검토 중)에만 걸 수 있어요. 새 버전을 만들어 주세요.'],
+  ['listing terms are locked', '검토를 받은 판매 조건(가격·지역)은 바꿀 수 없어요. 판매를 멈추고 새 버전으로 다시 등록해 주세요.'],
+  ['payment state changes only', '결제 상태는 결제대행사 확인으로만 바뀝니다.'],
+  ['kit snapshot differs from the release BOM', '생산 BOM이 공개 릴리즈와 달라 창작자 승인이 먼저 필요해요.'],
+  ['kit snapshot needs bag', '봉투별 설명서 쪽 범위가 필요해요.'],
+  ['kit snapshot', '잠긴 생산 BOM은 바꿀 수 없어요. 새 스냅샷을 만들어 주세요.'],
+  ['a pilot needs an order limit', '시범 판매에는 주문 수 한도가 필요해요.'],
+  ['kit terms are locked', '판매를 시작한 키트의 가격·구성은 바꿀 수 없어요.'],
+  ['shipped needs carrier', '발송 처리에는 택배사와 송장 번호가 필요해요.'],
 ];
 const REQUIREMENT_LABEL: Record<string, string> = {
   instructions: '설명서', bom: '부품표', file_integrity: '파일 무결성 검사 통과',
   'rights:instructions_distribution': '설명서 배포 권리 승인', creation_not_active: '작품 공개 상태',
 };
 const ruleMessage = (msg: string) => {
+  const kit = /^kit requirements missing: (.+)$/.exec(msg);
+  if (kit) return `키트 판매 조건이 부족합니다: ${kit[1]}`;
+  const listing = /^listing requirements missing: (.+)$/.exec(msg);
+  if (listing) return `판매 조건이 부족합니다: ${listing[1]}`;
   const req = /^release requirements missing: (.+)$/.exec(msg);
   if (req) return `릴리즈 조건이 부족합니다: ${req[1]!.split(', ').map((k) => REQUIREMENT_LABEL[k] ?? k).join(', ')}`;
   return RULE_MESSAGES.find(([p]) => msg.startsWith(p))?.[1] ?? msg;
