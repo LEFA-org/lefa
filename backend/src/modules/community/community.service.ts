@@ -1,47 +1,19 @@
-import type { FastifyInstance } from 'fastify';
+import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { type AppContext, isStaff, parse, requireUser } from '../app.js';
-import { audit } from '../audit.js';
-import type { Tx } from '../db.js';
-import { HttpError, notFound } from '../errors.js';
-import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from '../shared/common.js';
-import { EMAIL, PHONE } from '../shared/content.js';
-
-const IdParam = z.object({ id: z.uuid() });
-const EntryParam = z.object({ id: z.uuid(), entryId: z.uuid() });
-const CommentBody = z.object({ body: z.string().trim().min(1).max(2000), parentId: z.uuid().optional() });
-const CommentEdit = z.object({ body: z.string().trim().min(1).max(2000) });
-const SaveBody = z.object({ creationId: z.uuid() });
-const BuildLogBody = z.object({
-  title: z.string().trim().min(1).max(120),
-  body: z.string().max(5000).default(''),
-  assetId: z.uuid().nullable().default(null),
-  releaseId: z.uuid().nullable().default(null),
-  happenedAt: z.iso.date().optional(),
-});
-const BuildLogEdit = z.object({
-  title: z.string().trim().min(1).max(120).optional(),
-  body: z.string().max(5000).optional(),
-  assetId: z.uuid().nullable().optional(),
-  happenedAt: z.iso.date().optional(),
-});
-const ReadBody = z.object({ ids: z.array(z.uuid()).max(100).optional(), all: z.boolean().optional() });
-const PrefsBody = z.object({
-  follow_uploads: z.boolean().optional(), comments: z.boolean().optional(), follows: z.boolean().optional(), builds: z.boolean().optional(),
-});
-const SafeUrl = z.string().trim().max(200).refine((u) => {
-  try {
-    const url = new URL(u);
-    return url.protocol === 'https:' && !url.username && !url.password && url.hostname.includes('.');
-  } catch { return false; }
-}, 'https:// 로 시작하는 올바른 주소만 쓸 수 있어요.');
-const ProfileExtras = z.object({
-  links: z.array(z.object({ label: z.string().trim().min(1).max(40), url: SafeUrl })).max(5).optional(),
-  pinnedCreationId: z.uuid().nullable().optional(),
-});
+import { audit } from '../../audit.js';
+import { isStaff, type User } from '../../core/context.js';
+import { type Actor, Db, type Tx } from '../../db.js';
+import { HttpError, notFound } from '../../errors.js';
+import { CARD_COLS, CREATION_FROM, mapCreation, mediaUrl } from '../../shared/common.js';
+import { EMAIL, PHONE } from '../../shared/content.js';
+import type { BuildLogEditInput, BuildLogInput, CommentInput, PrefsInput, ProfileExtrasInput, ReadInput } from './community.schemas.js';
 
 // COM-06 spam / personal-data guards (server side; the client only mirrors them).
 const COMMENTS_PER_MINUTE = 5;
+
+const COMMENT_SELECT = `
+  SELECT cm.*, pp.handle AS author_handle, pp.display_name AS author_display_name, c.owner_id AS creation_owner
+    FROM comments cm JOIN creations c ON c.id = cm.creation_id JOIN public_profiles pp ON pp.user_id = cm.author_id`;
 
 function mapComment(r: Record<string, any>, viewerId: string | null, staff: boolean) {
   const visible = r.state === 'visible';
@@ -70,31 +42,32 @@ async function creatorByHandleOrId(tx: Tx, key: string) {
   return rows[0] as Record<string, any> | undefined;
 }
 
-export async function communityRoutes(app: FastifyInstance, { db }: AppContext) {
-  // ------------------------------------------------------------- likes / saves (COM-05, idempotent)
-  app.post('/creations/:id/likes', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
-      if (!(await tx.query("SELECT 1 FROM creations WHERE id = $1 AND lifecycle_status = 'active'", [id])).rows[0]) throw notFound();
-      await tx.query('INSERT INTO creation_likes (user_id, creation_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [actor.userId, id]);
-      const { rows } = await tx.query('SELECT count(*)::int AS n FROM creation_likes WHERE creation_id = $1', [id]);
-      return { liked: true, likeCount: rows[0].n };
-    });
-  });
-  app.delete('/creations/:id/likes', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
-      await tx.query('DELETE FROM creation_likes WHERE user_id = $1 AND creation_id = $2', [actor.userId, id]);
-      const { rows } = await tx.query('SELECT count(*)::int AS n FROM creation_likes WHERE creation_id = $1', [id]);
-      return { liked: false, likeCount: rows[0].n };
-    });
-  });
+const assertNoPersonalInfo = (text: string) => {
+  if (PHONE.test(text) || EMAIL.test(text)) {
+    throw new HttpError(422, 'personal_info', '전화번호나 이메일 같은 개인정보는 댓글에 남길 수 없어요.');
+  }
+};
 
-  app.get('/me/saved', async (req) => {
-    const actor = requireUser(req);
-    return db.asActor(actor, async (tx) => {
+@Injectable()
+export class CommunityService {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
+  // ------------------------------------------------------------- likes / saves (COM-05, idempotent)
+  like(actor: User, id: string, on: boolean) {
+    return this.db.asActor(actor, async (tx) => {
+      if (on) {
+        if (!(await tx.query("SELECT 1 FROM creations WHERE id = $1 AND lifecycle_status = 'active'", [id])).rows[0]) throw notFound();
+        await tx.query('INSERT INTO creation_likes (user_id, creation_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [actor.userId, id]);
+      } else {
+        await tx.query('DELETE FROM creation_likes WHERE user_id = $1 AND creation_id = $2', [actor.userId, id]);
+      }
+      const { rows } = await tx.query('SELECT count(*)::int AS n FROM creation_likes WHERE creation_id = $1', [id]);
+      return { liked: on, likeCount: rows[0].n };
+    });
+  }
+
+  saved(actor: User) {
+    return this.db.asActor(actor, async (tx) => {
       // Saved items whose creation became hidden simply drop out (RLS on creations).
       const { rows } = await tx.query(
         `SELECT ${CARD_COLS}, s.created_at AS saved_at FROM saved_creations s JOIN ${CREATION_FROM} ON c.id = s.creation_id
@@ -103,51 +76,39 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
       );
       return { items: rows.map((r) => ({ ...mapCreation(r), savedAt: r.saved_at })) };
     });
-  });
-  app.post('/me/saved', async (req) => {
-    const actor = requireUser(req);
-    const { creationId } = parse(SaveBody, req.body);
-    return db.asActor(actor, async (tx) => {
+  }
+
+  save(actor: User, creationId: string) {
+    return this.db.asActor(actor, async (tx) => {
       if (!(await tx.query("SELECT 1 FROM creations WHERE id = $1 AND lifecycle_status = 'active'", [creationId])).rows[0]) throw notFound();
       await tx.query('INSERT INTO saved_creations (user_id, creation_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [actor.userId, creationId]);
       return { saved: true };
     });
-  });
-  app.delete('/me/saved/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    await db.asActor(actor, (tx) => tx.query('DELETE FROM saved_creations WHERE user_id = $1 AND creation_id = $2', [actor.userId, id]));
+  }
+
+  async unsave(actor: User, creationId: string) {
+    await this.db.asActor(actor, (tx) => tx.query('DELETE FROM saved_creations WHERE user_id = $1 AND creation_id = $2', [actor.userId, creationId]));
     return { saved: false };
-  });
+  }
 
   // ------------------------------------------------------------- comments (COM-06)
-  const COMMENT_SELECT = `
-    SELECT cm.*, pp.handle AS author_handle, pp.display_name AS author_display_name, c.owner_id AS creation_owner
-      FROM comments cm JOIN creations c ON c.id = cm.creation_id JOIN public_profiles pp ON pp.user_id = cm.author_id`;
-
-  app.get('/creations/:id/comments', async (req) => {
-    const { id } = parse(IdParam, req.params);
-    const staff = isStaff(req.actor);
-    return db.asActor(req.actor, async (tx) => {
+  comments(actor: Actor, id: string) {
+    const staff = isStaff(actor);
+    return this.db.asActor(actor, async (tx) => {
       if (!(await tx.query('SELECT 1 FROM creations WHERE id = $1', [id])).rows[0]) throw notFound();
       const { rows } = await tx.query(`${COMMENT_SELECT} WHERE cm.creation_id = $1 ORDER BY cm.created_at`, [id]);
-      const all = rows.map((r) => mapComment(r, req.actor.userId, staff));
+      const all = rows.map((r) => mapComment(r, actor.userId, staff));
       const hasVisibleReply = new Set(all.filter((c) => c.parentId && c.state === 'visible').map((c) => c.parentId));
       // Removed/deleted parents stay only as placeholders when replies hang off them.
       const shown = all.filter((c) => c.body !== null || hasVisibleReply.has(c.id));
       const top = shown.filter((c) => !c.parentId).map((c) => ({ ...c, replies: shown.filter((r) => r.parentId === c.id) }));
       return { items: top, total: all.filter((c) => c.state === 'visible').length };
     });
-  });
+  }
 
-  app.post('/creations/:id/comments', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(CommentBody, req.body);
-    if (PHONE.test(body.body) || EMAIL.test(body.body)) {
-      throw new HttpError(422, 'personal_info', '전화번호나 이메일 같은 개인정보는 댓글에 남길 수 없어요.');
-    }
-    const created = await db.asActor(actor, async (tx) => {
+  comment(actor: User, id: string, body: CommentInput) {
+    assertNoPersonalInfo(body.body);
+    return this.db.asActor(actor, async (tx) => {
       if (!(await tx.query("SELECT 1 FROM creations WHERE id = $1 AND lifecycle_status = 'active'", [id])).rows[0]) throw notFound();
       const recent = (await tx.query(
         `SELECT count(*)::int AS n, bool_or(body = $2 AND created_at > now() - interval '10 minutes') AS dup
@@ -164,27 +125,21 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
       await audit(tx, { actorId: actor.userId, action: 'comment.created', objectType: 'comment', objectId: rows[0].id, metadata: { creationId: id } });
       return mapComment((await tx.query(`${COMMENT_SELECT} WHERE cm.id = $1`, [rows[0].id])).rows[0], actor.userId, isStaff(actor));
     });
-    return reply.status(201).send(created);
-  });
+  }
 
-  app.patch('/comments/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const { body } = parse(CommentEdit, req.body);
-    if (PHONE.test(body) || EMAIL.test(body)) throw new HttpError(422, 'personal_info', '전화번호나 이메일 같은 개인정보는 댓글에 남길 수 없어요.');
-    return db.asActor(actor, async (tx) => {
+  editComment(actor: User, id: string, body: string) {
+    assertNoPersonalInfo(body);
+    return this.db.asActor(actor, async (tx) => {
       const { rowCount } = await tx.query('UPDATE comments SET body = $2 WHERE id = $1 AND author_id = $3', [id, body, actor.userId]);
       if (!rowCount) throw notFound();
       await audit(tx, { actorId: actor.userId, action: 'comment.edited', objectType: 'comment', objectId: id });
       return mapComment((await tx.query(`${COMMENT_SELECT} WHERE cm.id = $1`, [id])).rows[0], actor.userId, isStaff(actor));
     });
-  });
+  }
 
-  // Author → deleted, creation owner → hidden (reversible), staff → removed.
-  app.delete('/comments/:id', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  /** Author → deleted, creation owner → hidden (reversible), staff → removed. */
+  deleteComment(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const c = (await tx.query(`${COMMENT_SELECT} WHERE cm.id = $1`, [id])).rows[0];
       if (!c) throw notFound();
       const next = c.author_id === actor.userId ? 'deleted' : isStaff(actor) ? 'removed' : c.creation_owner === actor.userId ? 'hidden' : null;
@@ -193,23 +148,21 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
       await audit(tx, { actorId: actor.userId, action: `comment.${next}`, objectType: 'comment', objectId: id, metadata: { from: c.state } });
       return { state: next };
     });
-  });
-  app.post('/comments/:id/restore', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  }
+
+  restoreComment(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const { rowCount } = await tx.query("UPDATE comments SET state = 'visible' WHERE id = $1 AND state = 'hidden'", [id]);
       if (!rowCount) throw notFound();
       await audit(tx, { actorId: actor.userId, action: 'comment.restored', objectType: 'comment', objectId: id });
       return { state: 'visible' };
     });
-  });
+  }
 
   // ------------------------------------------------------------- creators + follow (COM-07)
-  app.get('/creators/:handle', async (req) => {
-    const { handle } = req.params as { handle: string };
-    const viewerId = req.actor.userId;
-    return db.asActor(req.actor, async (tx) => {
+  creator(actor: Actor, handle: string) {
+    const viewerId = actor.userId;
+    return this.db.asActor(actor, async (tx) => {
       const p = await creatorByHandleOrId(tx, handle);
       if (!p) throw notFound();
       const isSelf = p.user_id === viewerId;
@@ -245,10 +198,10 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
         buildLogs: logs,
       };
     });
-  });
+  }
 
-  const follow = async (actorId: string, key: string, on: boolean) =>
-    db.asActor({ userId: actorId, roles: [] }, async (tx) => {
+  follow(actorId: string, key: string, on: boolean) {
+    return this.db.asActor({ userId: actorId, roles: [] }, async (tx) => {
       const p = await creatorByHandleOrId(tx, key);
       if (!p) throw notFound();
       if (p.user_id === actorId) throw new HttpError(422, 'self_follow', '자기 자신은 팔로우할 수 없어요.');
@@ -257,13 +210,10 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
       const { rows } = await tx.query('SELECT count(*)::int AS n FROM follows WHERE creator_id = $1', [p.user_id]);
       return { following: on, followers: rows[0].n };
     });
-  app.post('/creators/:id/follow', async (req) => follow(requireUser(req).userId, (req.params as { id: string }).id, true));
-  app.delete('/creators/:id/follow', async (req) => follow(requireUser(req).userId, (req.params as { id: string }).id, false));
+  }
 
-  app.patch('/me/profile/extras', async (req) => {
-    const actor = requireUser(req);
-    const body = parse(ProfileExtras, req.body);
-    return db.asActor(actor, async (tx) => {
+  profileExtras(actor: User, body: ProfileExtrasInput) {
+    return this.db.asActor(actor, async (tx) => {
       if (body.pinnedCreationId) {
         const own = await tx.query("SELECT 1 FROM creations WHERE id = $1 AND owner_id = $2 AND lifecycle_status = 'active'", [body.pinnedCreationId, actor.userId]);
         if (!own.rows[0]) throw new HttpError(422, 'invalid_creation', '공개된 내 작품만 대표로 고정할 수 있어요.');
@@ -278,12 +228,11 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
       const p = (await tx.query('SELECT links, pinned_creation_id FROM profiles WHERE user_id = $1', [actor.userId])).rows[0];
       return { links: p.links, pinnedCreationId: p.pinned_creation_id };
     });
-  });
+  }
 
   // ------------------------------------------------------------- notifications (in-app only)
-  app.get('/me/notifications', async (req) => {
-    const actor = requireUser(req);
-    return db.asActor(actor, async (tx) => {
+  notifications(actor: User) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `SELECT n.*, pp.handle AS actor_handle, pp.display_name AS actor_display_name, c.slug AS creation_slug, c.title AS creation_title
            FROM notifications n
@@ -304,45 +253,40 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
         unread: rows.filter((r) => !r.read_at).length,
       };
     });
-  });
-  app.post('/me/notifications/read', async (req) => {
-    const actor = requireUser(req);
-    const body = parse(ReadBody, req.body);
-    await db.asActor(actor, (tx) => body.all
+  }
+
+  async markRead(actor: User, body: ReadInput) {
+    await this.db.asActor(actor, (tx) => body.all
       ? tx.query('UPDATE notifications SET read_at = now() WHERE user_id = $1 AND read_at IS NULL', [actor.userId])
       : tx.query('UPDATE notifications SET read_at = now() WHERE user_id = $1 AND id = ANY($2) AND read_at IS NULL', [actor.userId, body.ids ?? []]));
     return { ok: true };
-  });
-  app.get('/me/notification-prefs', async (req) => {
-    const actor = requireUser(req);
-    return db.asActor(actor, async (tx) => (await tx.query('SELECT notification_prefs FROM users WHERE id = $1', [actor.userId])).rows[0].notification_prefs);
-  });
-  app.patch('/me/notification-prefs', async (req) => {
-    const actor = requireUser(req);
-    const body = parse(PrefsBody, req.body);
-    return db.asActor(actor, async (tx) => {
+  }
+
+  prefs(actor: User) {
+    return this.db.asActor(actor, async (tx) => (await tx.query('SELECT notification_prefs FROM users WHERE id = $1', [actor.userId])).rows[0].notification_prefs);
+  }
+
+  updatePrefs(actor: User, body: PrefsInput) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         'UPDATE users SET notification_prefs = notification_prefs || $2::jsonb WHERE id = $1 RETURNING notification_prefs',
         [actor.userId, JSON.stringify(body)],
       );
       return rows[0].notification_prefs;
     });
-  });
+  }
 
   // ------------------------------------------------------------- build log (COM-08)
-  app.get('/creations/:id/build-log', async (req) => {
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(req.actor, async (tx) => {
+  buildLog(actor: Actor, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       if (!(await tx.query('SELECT 1 FROM creations WHERE id = $1', [id])).rows[0]) throw notFound();
       const { rows } = await tx.query('SELECT * FROM build_log_entries WHERE creation_id = $1 ORDER BY happened_at DESC, created_at DESC', [id]);
       return { items: rows.map(mapBuildLog) };
     });
-  });
-  app.post('/creations/:id/build-log', async (req, reply) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(BuildLogBody, req.body);
-    const entry = await db.asActor(actor, async (tx) => {
+  }
+
+  addBuildLog(actor: User, id: string, body: BuildLogInput) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows: [w] } = await tx.query('SELECT creation_writable($1) AS ok', [id]);
       if (!w.ok) throw notFound();
       const { rows } = await tx.query(
@@ -353,13 +297,10 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
       await audit(tx, { actorId: actor.userId, action: 'build_log.created', objectType: 'build_log', objectId: rows[0].id, metadata: { creationId: id } });
       return mapBuildLog(rows[0]);
     });
-    return reply.status(201).send(entry);
-  });
-  app.patch('/creations/:id/build-log/:entryId', async (req) => {
-    const actor = requireUser(req);
-    const { id, entryId } = parse(EntryParam, req.params);
-    const body = parse(BuildLogEdit, req.body);
-    return db.asActor(actor, async (tx) => {
+  }
+
+  editBuildLog(actor: User, id: string, entryId: string, body: BuildLogEditInput) {
+    return this.db.asActor(actor, async (tx) => {
       const { rows } = await tx.query(
         `UPDATE build_log_entries SET title = coalesce($3, title), body = coalesce($4, body),
                 asset_id = CASE WHEN $5::boolean THEN $6::uuid ELSE asset_id END,
@@ -371,15 +312,14 @@ export async function communityRoutes(app: FastifyInstance, { db }: AppContext) 
       await audit(tx, { actorId: actor.userId, action: 'build_log.updated', objectType: 'build_log', objectId: entryId });
       return mapBuildLog(rows[0]);
     });
-  });
-  app.delete('/creations/:id/build-log/:entryId', async (req) => {
-    const actor = requireUser(req);
-    const { id, entryId } = parse(EntryParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  }
+
+  deleteBuildLog(actor: User, id: string, entryId: string) {
+    return this.db.asActor(actor, async (tx) => {
       const { rowCount } = await tx.query('DELETE FROM build_log_entries WHERE id = $1 AND creation_id = $2', [entryId, id]);
       if (!rowCount) throw notFound();
       await audit(tx, { actorId: actor.userId, action: 'build_log.deleted', objectType: 'build_log', objectId: entryId });
       return { ok: true };
     });
-  });
+  }
 }
