@@ -1,47 +1,24 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, parse, requireRole } from '../app.js';
-import { audit } from '../audit.js';
-import type { Actor, Tx } from '../db.js';
-import { badRequest, notFound } from '../errors.js';
-import { refreshReadiness } from '../builds/readiness.js';
-
-import { mapCreation } from '../shared/common.js';
-import { computeDiff } from '../builds/access.js';
-import { camel, CASE_STATUS_LABEL, mapRights } from '../shared/cases.js';
-
-
-
-const QueueQuery = z.object({
-  type: z.enum(['rights', 'cases', 'releases']).default('cases'),
-  status: z.string().max(40).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-});
-const RightsReview = z.object({
-  reviewState: z.enum(['approved', 'rejected', 'needs_info', 'revoked']),
-  note: z.string().trim().min(1, '검토 의견을 남겨 주세요.').max(2000),
-});
-const CaseUpdate = z.object({
-  status: z.enum(['in_review', 'temporary_action', 'awaiting_response', 'resolved_restored', 'resolved_removed', 'dismissed']).optional(),
-  note: z.string().trim().max(4000).optional(),
-  escalatedTo: z.enum(['ops_lead', 'legal', 'product']).nullable().optional(),
-});
-const ReleaseReview = z.object({
-  status: z.enum(['draft', 'published', 'paused', 'removed']),
-  note: z.string().trim().min(1).max(2000),
-});
-const IdParam = z.object({ id: z.uuid() });
-const AuditQuery = z.object({
-  objectType: z.string().max(40).optional(),
-  objectId: z.uuid().optional(),
-  actorId: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(100),
-});
+import { Inject, Injectable } from '@nestjs/common';
+import { audit } from '../../audit.js';
+import { computeDiff } from '../../builds/access.js';
+import { refreshReadiness } from '../../builds/readiness.js';
+import { APP_CONTEXT, type AppContext, type User } from '../../core/context.js';
+import type { Actor, Tx } from '../../db.js';
+import { badRequest, notFound } from '../../errors.js';
+import { camel, CASE_STATUS_LABEL, mapRights } from '../../shared/cases.js';
+import { mapCreation } from '../../shared/common.js';
+import type { AuditInput, CaseUpdateInput, QueueInput, ReleaseReviewInput, RightsReviewInput } from './admin.schemas.js';
 
 const OPEN_STATES = {
   rights: ['submitted', 'needs_info'],
   cases: ['open', 'in_review', 'temporary_action', 'awaiting_response'],
   releases: ['in_review'],
+};
+
+const KNOWN_STATES = {
+  rights: ['draft', 'submitted', 'needs_info', 'approved', 'rejected', 'revoked'],
+  cases: ['open', 'in_review', 'temporary_action', 'awaiting_response', 'resolved_restored', 'resolved_removed', 'dismissed'],
+  releases: ['draft', 'in_review', 'published', 'paused', 'removed'],
 };
 
 /**
@@ -108,23 +85,19 @@ async function applyCaseEffect(tx: Tx, actor: Actor, c: Record<string, any>, sta
   return rowCount ? set : null;
 }
 
-export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
-  const { db } = ctx;
-  app.addHook('onRequest', async (req) => {
-    if (req.url.startsWith('/api/v1/admin')) requireRole(req, 'moderator', 'admin');
-  });
+/** Staff review queues, case handling, rights/release decisions and the audit log. */
+@Injectable()
+export class AdminService {
+  constructor(@Inject(APP_CONTEXT) private readonly ctx: AppContext) {}
 
-  app.get('/admin/reviews', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const q = parse(QueueQuery, req.query);
-    const KNOWN = {
-      rights: ['draft', 'submitted', 'needs_info', 'approved', 'rejected', 'revoked'],
-      cases: ['open', 'in_review', 'temporary_action', 'awaiting_response', 'resolved_restored', 'resolved_removed', 'dismissed'],
-      releases: ['draft', 'in_review', 'published', 'paused', 'removed'],
-    };
-    if (q.status && !KNOWN[q.type].includes(q.status)) throw badRequest(`알 수 없는 상태값입니다: ${q.status}`);
+  private get db() {
+    return this.ctx.db;
+  }
+
+  queue(actor: User, q: QueueInput) {
+    if (q.status && !KNOWN_STATES[q.type].includes(q.status)) throw badRequest(`알 수 없는 상태값입니다: ${q.status}`);
     const states = q.status ? [q.status] : OPEN_STATES[q.type];
-    return db.asActor(actor, async (tx) => {
+    return this.db.asActor(actor, async (tx) => {
       if (q.type === 'rights') {
         const { rows } = await tx.query(
           `SELECT r.*, c.title AS creation_title, c.slug AS creation_slug, pp.handle AS owner_handle
@@ -152,12 +125,10 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       );
       return { type: q.type, items: rows.map((r) => ({ ...camel(r), statusLabel: CASE_STATUS_LABEL[r.status] })) };
     });
-  });
+  }
 
-  app.get('/admin/reviews/cases/:id', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  caseDetail(actor: User, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const c = (await tx.query('SELECT * FROM moderation_cases WHERE id = $1', [id])).rows[0];
       if (!c) throw notFound();
       let target: unknown = null;
@@ -183,13 +154,10 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       const { tracking_code_hash: _omit, ...rest } = c;
       return { case: { ...camel(rest), statusLabel: CASE_STATUS_LABEL[c.status] }, target, history };
     });
-  });
+  }
 
-  app.patch('/admin/reviews/cases/:id', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id } = parse(IdParam, req.params);
-    const body = parse(CaseUpdate, req.body);
-    return db.asActor(actor, async (tx) => {
+  updateCase(actor: User, id: string, body: CaseUpdateInput) {
+    return this.db.asActor(actor, async (tx) => {
       const before = (await tx.query('SELECT * FROM moderation_cases WHERE id = $1', [id])).rows[0];
       if (!before) throw notFound();
       const { rows } = await tx.query(
@@ -208,13 +176,10 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       const { tracking_code_hash: _omit, ...rest } = rows[0];
       return { ...camel(rest), statusLabel: CASE_STATUS_LABEL[rows[0].status] };
     });
-  });
+  }
 
-  app.patch('/admin/reviews/rights/:id', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id } = parse(IdParam, req.params);
-    const body = parse(RightsReview, req.body);
-    return db.asActor(actor, async (tx) => {
+  reviewRights(actor: User, id: string, body: RightsReviewInput) {
+    return this.db.asActor(actor, async (tx) => {
       const before = (await tx.query('SELECT review_state FROM rights_records WHERE id = $1', [id])).rows[0];
       if (!before) throw notFound();
       const { rows } = await tx.query(
@@ -227,15 +192,12 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       });
       return mapRights(rows[0]);
     });
-  });
+  }
 
-  app.patch('/admin/reviews/releases/:id', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id } = parse(IdParam, req.params);
-    const body = parse(ReleaseReview, req.body);
+  async reviewRelease(actor: User, id: string, body: ReleaseReviewInput) {
     // Refresh system checks (rights may have been approved since submission) before deciding.
-    if (body.status === 'published') await db.asService((tx) => refreshReadiness(ctx, tx, id));
-    return db.asActor(actor, async (tx) => {
+    if (body.status === 'published') await this.db.asService((tx) => refreshReadiness(this.ctx, tx, id));
+    return this.db.asActor(actor, async (tx) => {
       const before = (await tx.query('SELECT status, creation_id, created_at FROM creation_releases WHERE id = $1', [id])).rows[0];
       if (!before) throw notFound();
       // Atomic publish (S2 §7): requirements are re-checked by trigger inside this same transaction;
@@ -256,12 +218,10 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       });
       return camel(rows[0]);
     });
-  });
+  }
 
-  app.get('/admin/audit', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const q = parse(AuditQuery, req.query);
-    return db.asActor(actor, async (tx) => {
+  auditLog(actor: User, q: AuditInput) {
+    return this.db.asActor(actor, async (tx) => {
       const where: string[] = [];
       const params: unknown[] = [q.limit];
       if (q.objectType) { params.push(q.objectType); where.push(`e.object_type = $${params.length}`); }
@@ -274,5 +234,5 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       );
       return { items: rows.map(camel) };
     });
-  });
+  }
 }
