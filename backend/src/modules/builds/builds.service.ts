@@ -1,37 +1,13 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, isStaff, parse, requireRole, requireUser } from '../app.js';
-import { audit } from '../audit.js';
-import { diffBom, rowsFromCsv, toCsv, validateRows, type BomIssue, type BomRow } from '../builds/bom.js';
-import { attachModel, attachStepGraph } from '../builds/model.js';
-import { mapCheck, READINESS_KINDS, refreshReadiness } from '../builds/readiness.js';
-import type { Actor, Tx } from '../db.js';
-import { HttpError, notFound } from '../errors.js';
-import { computeDiff, loadRelease, mapRelease, permissions, stepGraphStatus } from '../builds/access.js';
-
-
-
-const IdParam = z.object({ id: z.uuid() });
-const RowParam = z.object({ id: z.uuid(), rowId: z.uuid() });
-const AttachBody = z.object({ assetId: z.uuid(), kind: z.enum(['instructions', 'model', 'step_graph']) });
-const BomRowInput = z.object({
-  partId: z.string().trim().min(1).max(64), colorId: z.number().int(), quantity: z.number().int(),
-  optional: z.boolean().default(false), notes: z.string().max(300).default(''),
-});
-const BomPut = z.object({ rows: z.array(BomRowInput).max(5000) });
-const ImportBody = z.object({
-  source: z.enum(['csv', 'model']),
-  csv: z.string().max(1024 * 1024).optional(),
-  apply: z.boolean().default(false),
-});
-const BomQuery = z.object({ format: z.enum(['json', 'csv']).default('json') });
-const DiffQuery = z.object({ against: z.uuid().optional() });
-const EvidenceBody = z.object({ assetId: z.uuid(), notes: z.string().trim().max(2000).default('') });
-const StaffCheck = z.object({ state: z.string().max(20), notes: z.string().trim().min(1).max(2000) });
-const KindParam = z.object({ id: z.uuid(), kind: z.enum(READINESS_KINDS) });
-
-
-
+import { Inject, Injectable } from '@nestjs/common';
+import { audit } from '../../audit.js';
+import { computeDiff, loadRelease, mapRelease, permissions, stepGraphStatus } from '../../builds/access.js';
+import { diffBom, rowsFromCsv, toCsv, validateRows, type BomIssue, type BomRow } from '../../builds/bom.js';
+import { attachModel, attachStepGraph } from '../../builds/model.js';
+import { mapCheck, refreshReadiness } from '../../builds/readiness.js';
+import { APP_CONTEXT, type AppContext, isStaff, type User } from '../../core/context.js';
+import type { Actor, Tx } from '../../db.js';
+import { HttpError, notFound } from '../../errors.js';
+import type { AttachInput, BomPutInput, EvidenceInput, ImportInput, StaffCheckInput } from './builds.schemas.js';
 
 async function bomRows(tx: Tx, releaseId: string) {
   const { rows } = await tx.query(
@@ -66,16 +42,31 @@ async function replaceBom(tx: Tx, releaseId: string, rows: BomRow[], source: 'cs
      rows.map((r) => r.optional), rows.map((r) => r.notes), rows.map(() => source)]);
 }
 
+const readinessOf = (tx: Tx, id: string) =>
+  tx.query('SELECT * FROM readiness_checks WHERE release_id = $1', [id]).then((r) => r.rows.map(mapCheck));
 
-export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
-  const { db, store, ldraw } = ctx;
+const instructionFileUrl = (releaseId: string, rowId: string) => `/api/v1/releases/${releaseId}/instructions/${rowId}/file`;
+
+/** S2 §9: 권리 없는 첨부 차단. */
+const deny = () => new HttpError(403, 'distribution_not_permitted', '이 자료는 배포 권리가 확인되지 않아 내려받을 수 없습니다.');
+
+/** A file to send as-is, with the headers the controller sets. */
+export interface FilePayload { bytes: Buffer; mime: string; filename: string }
+
+@Injectable()
+export class BuildsService {
+  constructor(@Inject(APP_CONTEXT) private readonly ctx: AppContext) {}
+
+  private get db() {
+    return this.ctx.db;
+  }
 
   // ------------------------------------------------------------- release detail
-  app.get('/releases/:id', async (req) => {
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(req.actor, async (tx) => {
+  detail(actor: Actor, id: string) {
+    const db = this.db;
+    return db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
-      const perm = await permissions(tx, req.actor, rel);
+      const perm = await permissions(tx, actor, rel);
       // Child rows come through RLS; file metadata is read on the service path because the files
       // themselves are private assets (visitors never get raw asset access, only the gated endpoints).
       const instrRows = (await tx.query('SELECT * FROM instruction_assets WHERE release_id = $1 ORDER BY sort_order', [id])).rows;
@@ -86,8 +77,8 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       const instructions = instrRows.map((i) => ({ ...i, ...meta.get(i.asset_id), id: i.id })).map((r) => ({
         id: r.id, assetId: r.asset_id, format: r.format, pageCount: r.page_count, sortOrder: r.sort_order,
         filename: r.original_filename, byteSize: Number(r.byte_size),
-        fileUrl: perm.instructions ? `/api/v1/releases/${id}/instructions/${r.id}/file` : null,
-        previewUrl: perm.instructions && r.format === 'image' ? mediaUrlForInstruction(id, r.id) : null,
+        fileUrl: perm.instructions ? instructionFileUrl(id, r.id) : null,
+        previewUrl: perm.instructions && r.format === 'image' ? instructionFileUrl(id, r.id) : null,
       }));
       const m = modelRow ? { ...modelRow, original_filename: meta.get(modelRow.asset_id)?.original_filename } : undefined;
       const bom = await bomRows(tx, id);
@@ -101,7 +92,7 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       return {
         release: mapRelease(rel),
         creation: { id: rel.creation_id, slug: rel.creation_slug, title: rel.creation_title },
-        viewer: { canEdit: rel.owner_id === req.actor.userId && rel.status === 'draft', isStaff: isStaff(req.actor) },
+        viewer: { canEdit: rel.owner_id === actor.userId && rel.status === 'draft', isStaff: isStaff(actor) },
         permissions: { downloadInstructions: perm.instructions, view3d: perm.model && !!m?.packed_key },
         instructions,
         model: m ? {
@@ -123,14 +114,11 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
         stepGraph: await stepGraphStatus(tx, id, perm.privileged),
       };
     });
-  });
+  }
 
   // ------------------------------------------------------------- attach files (draft only; trigger enforces)
-  app.post('/releases/:id/assets', async (req, reply) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(AttachBody, req.body);
-    const result = await db.asActor(actor, async (tx) => {
+  attach(actor: User, id: string, body: AttachInput) {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
       const asset = (await tx.query("SELECT * FROM assets WHERE id = $1 AND owner_id = $2 AND status = 'ready'", [body.assetId, actor.userId])).rows[0];
@@ -144,22 +132,19 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
         return { kind: 'instructions', id: rows[0].id };
       }
       if (body.kind === 'step_graph') {
-        const v = await attachStepGraph(ctx, tx, id, asset);
+        const v = await attachStepGraph(this.ctx, tx, id, asset);
         await audit(tx, { actorId: actor.userId, action: 'release.step_graph_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, state: v.state } });
         return { kind: 'step_graph', ...v };
       }
       // Model: parse on the server; failures are recorded, not fatal (viewer falls back to images).
-      const m = await attachModel(ctx, tx, id, asset);
+      const m = await attachModel(this.ctx, tx, id, asset);
       await audit(tx, { actorId: actor.userId, action: 'release.model_attached', objectType: 'release', objectId: id, metadata: { assetId: asset.id, parseState: m.parseState } });
       return { kind: 'model', id: m.id, parseState: m.parseState, parseError: m.parseError, stats: m.stats };
     });
-    return reply.status(201).send(result);
-  });
+  }
 
-  app.delete('/releases/:id/assets/:rowId', async (req) => {
-    const actor = requireUser(req);
-    const { id, rowId } = parse(RowParam, req.params);
-    return db.asActor(actor, async (tx) => {
+  detach(actor: User, id: string, rowId: string) {
+    return this.db.asActor(actor, async (tx) => {
       const a = await tx.query('DELETE FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id]);
       const b = a.rowCount ? a : await tx.query('DELETE FROM model_assets WHERE id = $1 AND release_id = $2', [rowId, id]);
       if (!a.rowCount && b.rowCount) {
@@ -171,46 +156,34 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       await audit(tx, { actorId: actor.userId, action: 'release.asset_detached', objectType: 'release', objectId: id, metadata: { rowId } });
       return { ok: true };
     });
-  });
+  }
 
   // ------------------------------------------------------------- BOM
-  app.get('/releases/:id/bom', async (req, reply) => {
-    const { id } = parse(IdParam, req.params);
-    const { format } = parse(BomQuery, req.query);
-    return db.asActor(req.actor, async (tx) => {
+  /** JSON rows, or a CSV file (with a UTF-8 BOM for spreadsheet apps) and its download name. */
+  bom(actor: Actor, id: string, format: 'json' | 'csv') {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       const rows = await bomRows(tx, id);
-      if (format === 'csv') {
-        return reply
-          .header('Content-Type', 'text/csv; charset=utf-8')
-          .header('Content-Disposition', `attachment; filename="bom-${rel.creation_slug}-v${rel.version}.csv"`)
-          .send('﻿' + toCsv(rows));
-      }
-      return { releaseId: id, version: rel.version, rows };
+      if (format === 'csv') return { csv: '﻿' + toCsv(rows), filename: `bom-${rel.creation_slug}-v${rel.version}.csv` };
+      return { json: { releaseId: id, version: rel.version, rows } };
     });
-  });
+  }
 
-  app.put('/releases/:id/bom', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(BomPut, req.body);
+  saveBom(actor: User, id: string, body: BomPutInput) {
     const { rows, errors } = validateRows(body.rows.map((r, i) => ({ ...r, line: i + 1 })));
     if (errors.length) throw new HttpError(422, 'bom_invalid', '부품표에 고칠 곳이 있습니다.', { errors });
-    return db.asActor(actor, async (tx) => {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
       await replaceBom(tx, id, rows, 'manual');
       await audit(tx, { actorId: actor.userId, action: 'release.bom_saved', objectType: 'release', objectId: id, metadata: { source: 'manual', lines: rows.length } });
       return { rows: await bomRows(tx, id) };
     });
-  });
+  }
 
   /** Preview first, then apply (S2 §7 "적용 전 미리보기"). */
-  app.post('/releases/:id/bom/import', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(ImportBody, req.body);
-    return db.asActor(actor, async (tx) => {
+  importBom(actor: User, id: string, body: ImportInput) {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
       let parsed: { rows: BomRow[]; errors: BomIssue[] };
@@ -237,76 +210,62 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       await audit(tx, { actorId: actor.userId, action: 'release.bom_saved', objectType: 'release', objectId: id, metadata: { source: body.source, lines: parsed.rows.length } });
       return { ...preview, applied: true };
     });
-  });
+  }
 
   // ------------------------------------------------------------- readiness
-  const readiness = (tx: Tx, id: string) =>
-    tx.query('SELECT * FROM readiness_checks WHERE release_id = $1', [id]).then((r) => r.rows.map(mapCheck));
+  readiness(actor: Actor, id: string) {
+    return this.db.asActor(actor, async (tx) => { await loadRelease(tx, id); return { items: await readinessOf(tx, id) }; });
+  }
 
-  app.get('/releases/:id/readiness', async (req) => {
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(req.actor, async (tx) => { await loadRelease(tx, id); return { items: await readiness(tx, id) }; });
-  });
-
-  app.post('/releases/:id/validate', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    await db.asActor(actor, async (tx) => {
+  async validate(actor: User, id: string) {
+    await this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId && !isStaff(actor)) throw notFound();
     });
     // Synchronous for now (small files); the interface stays the same when moved to a job queue.
-    await db.asService((tx) => refreshReadiness(ctx, tx, id));
-    return db.asActor(actor, async (tx) => ({ items: await readiness(tx, id) }));
-  });
+    await this.db.asService((tx) => refreshReadiness(this.ctx, tx, id));
+    return this.db.asActor(actor, async (tx) => ({ items: await readinessOf(tx, id) }));
+  }
 
-  app.post('/releases/:id/submit-review', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    await db.asActor(actor, async (tx) => {
+  async submitReview(actor: User, id: string) {
+    await this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
     });
-    await db.asService((tx) => refreshReadiness(ctx, tx, id));
-    return db.asActor(actor, async (tx) => {
+    await this.db.asService((tx) => refreshReadiness(this.ctx, tx, id));
+    return this.db.asActor(actor, async (tx) => {
       // Trigger creation_releases_requirements rejects missing instructions / BOM / integrity atomically.
       const { rows } = await tx.query("UPDATE creation_releases SET status = 'in_review' WHERE id = $1 RETURNING *", [id]);
       if (!rows[0]) throw notFound();
       await audit(tx, { actorId: actor.userId, action: 'release.status_changed', objectType: 'release', objectId: id, metadata: { from: 'draft', to: 'in_review' } });
-      return { release: mapRelease(rows[0]), readiness: await readiness(tx, id) };
+      return { release: mapRelease(rows[0]), readiness: await readinessOf(tx, id) };
     });
-  });
+  }
 
-  // Creator self-report of a physical build (kept distinct from staff review).
-  app.post('/releases/:id/physical-evidence', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const body = parse(EvidenceBody, req.body);
-    await db.asActor(actor, async (tx) => {
+  /** Creator self-report of a physical build (kept distinct from staff review). */
+  async physicalEvidence(actor: User, id: string, body: EvidenceInput) {
+    await this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       if (rel.owner_id !== actor.userId) throw notFound();
       const a = await tx.query("SELECT 1 FROM assets WHERE id = $1 AND owner_id = $2 AND purpose = 'build_evidence' AND status = 'ready'", [body.assetId, actor.userId]);
       if (!a.rows[0]) throw new HttpError(422, 'invalid_asset', '실물 완성 사진(증빙 용도)을 먼저 올려 주세요.');
       await audit(tx, { actorId: actor.userId, action: 'release.physical_evidence_submitted', objectType: 'release', objectId: id, metadata: { assetId: body.assetId } });
     });
-    await db.asService((tx) => tx.query(
+    await this.db.asService((tx) => tx.query(
       `INSERT INTO readiness_checks (release_id, kind, state, notes, evidence_asset_id, source, checked_at)
        VALUES ($1, 'physical_build', 'evidenced', $2, $3, 'creator', now())
        ON CONFLICT (release_id, kind) DO UPDATE SET state = 'evidenced', notes = EXCLUDED.notes,
          evidence_asset_id = EXCLUDED.evidence_asset_id, source = 'creator', reviewer_id = NULL, checked_at = now()`,
       [id, body.notes || '창작자가 실물 완성 사진을 제출했습니다 (운영 검토 전).', body.assetId]));
-    return db.asActor(actor, async (tx) => ({ items: await readiness(tx, id) }));
-  });
+    return this.db.asActor(actor, async (tx) => ({ items: await readinessOf(tx, id) }));
+  }
 
-  // Staff verdicts on the human-owned checks.
-  app.patch('/admin/releases/:id/readiness/:kind', async (req) => {
-    const actor = requireRole(req, 'moderator', 'admin');
-    const { id, kind } = parse(KindParam, req.params);
-    const body = parse(StaffCheck, req.body);
+  /** Staff verdicts on the human-owned checks. */
+  staffCheck(actor: User, id: string, kind: string, body: StaffCheckInput) {
     if (!['instructions_consistency', 'physical_build'].includes(kind)) {
       throw new HttpError(422, 'system_check', '이 항목은 시스템 검사로만 갱신됩니다.');
     }
-    return db.asActor(actor, async (tx) => {
+    return this.db.asActor(actor, async (tx) => {
       await loadRelease(tx, id);
       const { rows } = await tx.query(
         `INSERT INTO readiness_checks (release_id, kind, state, notes, source, reviewer_id, checked_at)
@@ -318,16 +277,13 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       await audit(tx, { actorId: actor.userId, action: 'readiness.reviewed', objectType: 'release', objectId: id, metadata: { kind, state: body.state, notes: body.notes } });
       return mapCheck(rows[0]);
     });
-  });
+  }
 
   // ------------------------------------------------------------- gated downloads (S2 §9: 권리 없는 첨부 차단)
-  const deny = () => new HttpError(403, 'distribution_not_permitted', '이 자료는 배포 권리가 확인되지 않아 내려받을 수 없습니다.');
-
-  app.get('/releases/:id/instructions/:rowId/file', async (req, reply: FastifyReply) => {
-    const { id, rowId } = parse(RowParam, req.params);
-    const row = await db.asActor(req.actor, async (tx) => {
+  async instructionFile(actor: Actor, id: string, rowId: string): Promise<FilePayload> {
+    const row = await this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
-      const perm = await permissions(tx, req.actor, rel);
+      const perm = await permissions(tx, actor, rel);
       if (!perm.instructions) throw perm.paid && !perm.entitled ? new HttpError(402, 'purchase_required', '구매한 사람만 볼 수 있는 유료 설명서예요.') : deny();
       const row = (await tx.query('SELECT asset_id FROM instruction_assets WHERE id = $1 AND release_id = $2', [rowId, id])).rows[0];
       // Opening a paid file counts as use of digital content (refund policy) — recorded per entitlement.
@@ -335,47 +291,35 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
         await tx.query(
           `INSERT INTO download_events (entitlement_id, instruction_id)
            SELECT id, $3 FROM entitlements WHERE buyer_id = $1 AND release_id = $2 AND state = 'active' LIMIT 1`,
-          [req.actor.userId, id, rowId]);
+          [actor.userId, id, rowId]);
       }
       return row;
     });
     if (!row) throw notFound();
-    const asset = await db.asService(async (tx) => (await tx.query("SELECT * FROM assets WHERE id = $1 AND status = 'ready'", [row.asset_id])).rows[0]);
+    const asset = await this.db.asService(async (tx) => (await tx.query("SELECT * FROM assets WHERE id = $1 AND status = 'ready'", [row.asset_id])).rows[0]);
     if (!asset) throw notFound();
-    const bytes = await store.get(asset.storage_key);
-    const isPdf = asset.mime === 'application/pdf';
-    return reply
-      .header('Content-Type', asset.mime)
-      .header('Content-Length', bytes.length)
-      // PDFs are delivered as files and rendered by pdf.js in the page, never by the origin.
-      .header('Content-Disposition', `${isPdf ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(asset.original_filename)}`)
-      .header('Content-Security-Policy', "default-src 'none'; sandbox")
-      .header('Cache-Control', 'private, max-age=300')
-      .send(bytes);
-  });
+    return { bytes: await this.ctx.store.get(asset.storage_key), mime: asset.mime, filename: asset.original_filename };
+  }
 
-  app.get('/releases/:id/model/packed', async (req, reply: FastifyReply) => {
-    const { id } = parse(IdParam, req.params);
-    const key = await db.asActor(req.actor, async (tx) => {
+  async packedModel(actor: Actor, id: string): Promise<Buffer> {
+    const key = await this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
-      const perm = await permissions(tx, req.actor, rel);
+      const perm = await permissions(tx, actor, rel);
       if (!perm.model) throw deny();
       return (await tx.query('SELECT packed_key FROM model_assets WHERE release_id = $1', [id])).rows[0]?.packed_key as string | undefined;
     });
     if (!key) throw notFound();
-    return reply.header('Content-Type', 'text/plain; charset=utf-8').header('Cache-Control', 'private, max-age=300').send(await store.get(key));
-  });
+    return this.ctx.store.get(key);
+  }
 
-  app.get('/ldraw/LDConfig.ldr', async (_req, reply) => {
-    if (!ldraw) throw notFound();
-    return reply.header('Content-Type', 'text/plain; charset=utf-8').header('Cache-Control', 'public, max-age=86400').send(await ldraw.readConfig());
-  });
+  async ldrawConfig(): Promise<string> {
+    if (!this.ctx.ldraw) throw notFound();
+    return this.ctx.ldraw.readConfig();
+  }
 
   // ------------------------------------------------------------- diffs (BLD-10)
-  app.get('/releases/:id/diff', async (req) => {
-    const { id } = parse(IdParam, req.params);
-    const { against } = parse(DiffQuery, req.query);
-    return db.asActor(req.actor, async (tx) => {
+  diff(actor: Actor, id: string, against: string | undefined) {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
       const other = against
         ? await loadRelease(tx, against)
@@ -385,9 +329,7 @@ export async function buildRoutes(app: FastifyInstance, ctx: AppContext) {
       if (!other) return { diff: null };
       if (other.creation_id !== rel.creation_id) throw new HttpError(422, 'different_creation', '같은 작품의 릴리즈끼리만 비교할 수 있어요.');
       // Both releases were authorised above; hashes/page counts are read on the service path.
-      return { diff: await db.asService((s) => computeDiff(s, other.id, id)) };
+      return { diff: await this.db.asService((s) => computeDiff(s, other.id, id)) };
     });
-  });
+  }
 }
-
-const mediaUrlForInstruction = (releaseId: string, rowId: string) => `/api/v1/releases/${releaseId}/instructions/${rowId}/file`;

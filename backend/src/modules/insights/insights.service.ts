@@ -1,53 +1,51 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { type AppContext, parse, requireUser } from '../app.js';
-import type { Tx } from '../db.js';
-import { HttpError, notFound } from '../errors.js';
-
-import { findCreation } from '../shared/common.js';
-import { loadRelease, MIN_GROUP, permissions } from '../builds/access.js';
-
-const IdParam = z.object({ id: z.uuid() });
+import { Inject, Injectable } from '@nestjs/common';
+import { loadRelease, MIN_GROUP, permissions } from '../../builds/access.js';
+import type { User } from '../../core/context.js';
+import { type Actor, Db } from '../../db.js';
+import { HttpError, notFound } from '../../errors.js';
+import { findCreation } from '../../shared/common.js';
 
 const suppress = (n: number) => (n >= MIN_GROUP ? n : null);
 
+type NormalizedStep = { index: number; name: string; note: string; camera?: number[]; refs: number; parts: Array<{ partId: string; colorId: number; quantity: number }> };
 
-export async function insightRoutes(app: FastifyInstance, { db }: AppContext) {
+@Injectable()
+export class InsightsService {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
   // ------------------------------------------------------------- 3D steps (ECO-04, ECO-05)
   /** Only for a validated graph and a viewer allowed to see the 3D model (rights, entitlement). */
-  app.get('/releases/:id/step-graph', async (req) => {
-    const { id } = parse(IdParam, req.params);
-    return db.asActor(req.actor, async (tx) => {
+  stepGraph(actor: Actor, id: string) {
+    return this.db.asActor(actor, async (tx) => {
       const rel = await loadRelease(tx, id);
-      const perm = await permissions(tx, req.actor, rel);
+      const perm = await permissions(tx, actor, rel);
       const g = (await tx.query('SELECT * FROM step_graph_assets WHERE release_id = $1', [id])).rows[0];
       if (!g || g.validation_state !== 'valid') throw new HttpError(404, 'no_step_graph', '이 버전에는 확인된 3D 단계 데이터가 없어요. 설명서로 조립해 주세요.');
       if (!perm.model) throw new HttpError(perm.paid && !perm.entitled ? 402 : 403, 'model_not_permitted', '3D 모델을 볼 수 있는 권한이 없어요.');
       const packed = (await tx.query('SELECT packed_key FROM model_assets WHERE release_id = $1', [id])).rows[0]?.packed_key;
+      const steps = g.normalized.steps as NormalizedStep[];
       const names = new Map<string, string>((await tx.query('SELECT id, name FROM parts WHERE id = ANY($1)',
-        [[...new Set((g.normalized.steps as Array<{ parts: Array<{ partId: string }> }>).flatMap((s) => s.parts.map((p) => p.partId)))]])).rows.map((r) => [r.id, r.name]));
+        [[...new Set(steps.flatMap((s) => s.parts.map((p) => p.partId)))]])).rows.map((r) => [r.id, r.name]));
       const colors = new Map<number, { name: string; rgb: string }>((await tx.query('SELECT id, name, rgb FROM colors')).rows.map((r) => [r.id, { name: r.name, rgb: r.rgb }]));
       return {
         releaseId: id, stepCount: g.step_count, warnings: g.warnings,
         modelUrl: packed ? `/api/v1/releases/${id}/model/packed` : null,
-        steps: (g.normalized.steps as Array<{ index: number; name: string; note: string; camera?: number[]; refs: number; parts: Array<{ partId: string; colorId: number; quantity: number }> }>).map((s) => ({
+        steps: steps.map((s) => ({
           ...s, parts: s.parts.map((p) => ({ ...p, partName: names.get(p.partId) ?? null, colorName: colors.get(p.colorId)?.name ?? null, colorRgb: colors.get(p.colorId)?.rgb ?? null })),
         })),
       };
     });
-  });
+  }
 
   // ------------------------------------------------------------- creator analytics (ECO-07)
   /**
    * Aggregates only: no per-user rows, no timestamps of individuals, and every count below MIN_GROUP
    * is withheld. Read on the service path after an ownership check (sessions are private by RLS).
    */
-  app.get('/studio/creations/:id/analytics', async (req) => {
-    const actor = requireUser(req);
-    const { id } = parse(IdParam, req.params);
-    const c = await db.asActor(actor, (tx) => findCreation(tx, id));
+  async analytics(actor: User, id: string) {
+    const c = await this.db.asActor(actor, (tx) => findCreation(tx, id));
     if (!c || c.owner_id !== actor.userId) throw notFound();
-    return db.asService(async (tx) => {
+    return this.db.asService(async (tx) => {
       const rels = (await tx.query("SELECT id, version FROM creation_releases WHERE creation_id = $1 AND status IN ('published', 'paused') ORDER BY created_at", [id])).rows;
       const releases = [];
       for (const r of rels) {
@@ -81,5 +79,5 @@ export async function insightRoutes(app: FastifyInstance, { db }: AppContext) {
       }
       return { creation: { id, title: c.title, slug: c.slug }, minGroup: MIN_GROUP, releases };
     });
-  });
+  }
 }
