@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { guest, jpegWithExif, makeApp, PDF_CLEAN, PDF_JS, png, PNG_1PX, signup, sql, upload, type Client } from './helpers.js';
 
 // FND-04: MIME / real size / extension / signature validation, failure events logged.
-let app: FastifyInstance;
+let app: App;
 let u: Client;
 beforeAll(async () => { app = await makeApp(); u = await signup(app, ['creator']); });
 afterAll(async () => { await app.close(); });

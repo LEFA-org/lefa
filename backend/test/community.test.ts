@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { addImage, guest, makeApp, newCreation, png, publish, signup, sql, upload, type Client } from './helpers.js';
 
 // PRD S1 §11 gates.
-let app: FastifyInstance;
+let app: App;
 let a: Client, b: Client, mod: Client;
 let work: { id: string; slug: string };
 

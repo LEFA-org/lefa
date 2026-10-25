@@ -1,4 +1,4 @@
-import type { AppContext } from '../app.js';
+import type { AppContext } from '../core/context.js';
 import type { Tx } from '../db.js';
 import { extensionOf } from '../files/inspect.js';
 import { LDrawParseError, parseLDraw } from '../ldraw/parse.js';

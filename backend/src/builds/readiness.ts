@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AppContext } from '../app.js';
+import type { AppContext } from '../core/context.js';
 import type { Tx } from '../db.js';
 import { refreshAvailability } from '../parts/service.js';
 import { diffBom } from './bom.js';

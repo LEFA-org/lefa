@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { addImage, approveRights, draftBuildRelease, makeApp, newCreation, publish, seedCatalog, signup, sql, type Client } from './helpers.js';
 
 // FND-06: FK / unique / state transition rules.
-let app: FastifyInstance;
+let app: App;
 let owner: Client, mod: Client;
 beforeAll(async () => {
   app = await makeApp();

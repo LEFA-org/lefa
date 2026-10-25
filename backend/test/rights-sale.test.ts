@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/app.js';
 import { makeApp, newCreation, PDF_CLEAN, publish, signup, sql, upload, type Client } from './helpers.js';
 
 // UAT: "rights_records 없이 paid 판매 상태로 전환할 수 없다."
-let app: FastifyInstance;
+let app: App;
 let owner: Client, mod: Client;
 const FULL = { photo_display: true, model_publish: true, instructions_distribution: true, paid_sale: true, physical_kit: false };
 
