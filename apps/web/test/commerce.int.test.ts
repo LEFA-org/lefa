@@ -41,6 +41,14 @@ describe.skipIf(!url || !existsSync(CAT))('direct sales: quote → order → pro
     expect(qv.totalKrw).toBe(qv.partsKrw! + qv.shippingKrw!);
     // 목록의 집계는 이 견적의 줄을 센다 (상관 서브쿼리가 바깥 테이블을 가리키는지)
     expect((await q.opsQuotes('all')).find((x) => x.id === quoteId)!.kinds).toBe(4);
+    // 구매자에게 견적 알림이 한 번 간다 — 다시 승인하려 해도(실패) 늘지 않는다
+    await expect(s.approveQuote(staff, quoteId, 'again')).rejects.toThrow();
+    const { eq, and } = await import('drizzle-orm');
+    const sent = await db.select().from(t.notifications).where(and(eq(t.notifications.userId, buyer), eq(t.notifications.kind, 'quote_ready')));
+    expect(sent).toHaveLength(1); expect(sent[0]!.data).toMatchObject({ quoteId, listId, listName: 'Test list', totalKrw: qv.totalKrw, excerpt: 'ok' });
+    const { notificationList } = await import('../src/lib/queries/notifications');
+    const item = (await notificationList(buyer)).find((n) => n.kind === 'quote_ready')!;
+    expect(item.href).toBe(`/get-parts/${listId}`); expect(item.actor).toBeNull(); expect(item.text).toContain('Test list');
     // 일부만 공급 → 동의 없이는 주문 불가, 동의하면 주문 1건 (T06: 여러 번 눌러도 하나)
     await expect(s.checkout(buyer, quoteId, { name: 'A', phone: '1', address: 'x' }, false)).rejects.toThrow(/Confirm/);
     const ids = await Promise.all([1, 2, 3].map(() => s.checkout(buyer, quoteId, { name: 'A', phone: '1', address: 'x' }, true)));
@@ -88,6 +96,15 @@ describe.skipIf(!url || !existsSync(CAT))('direct sales: quote → order → pro
     await s.pay(buyer, orderId);
     expect(await s.cancelOrder(buyer, orderId, 'changed mind')).toBe('cancelled');
     const o = (await q.orderView(orderId, null))!; expect(o.state).toBe('cancelled'); expect(o.refundedKrw).toBe(o.totalKrw);
+    // 거절하면 이유와 함께 알림
+    const [l3] = await db.insert(t.wantedLists).values({ ownerId: buyer, name: 'Rejected' }).returning();
+    await db.insert(t.wantedLines).values({ listId: l3!.id, part: '3001', color: 4, qty: 1 });
+    const q3 = await s.requestQuote(buyer, l3!.id, { conditionPref: 'new', allowPartial: false, note: '' });
+    await s.rejectQuote(staff, q3, 'Minimum order is ₩10,000.');
+    await expect(s.rejectQuote(staff, q3, 'again')).rejects.toThrow();
+    const { eq: eq2, and: and2 } = await import('drizzle-orm');
+    const rej = await db.select().from(t.notifications).where(and2(eq2(t.notifications.userId, buyer), eq2(t.notifications.kind, 'quote_rejected')));
+    expect(rej).toHaveLength(1); expect(rej[0]!.data).toMatchObject({ quoteId: q3, listId: l3!.id, excerpt: 'Minimum order is ₩10,000.' });
     // 만료된 견적 (T17)
     const [l2] = await db.insert(t.wantedLists).values({ ownerId: buyer, name: 'Third' }).returning();
     await db.insert(t.wantedLines).values({ listId: l2!.id, part: '3001', color: 4, qty: 1 });
