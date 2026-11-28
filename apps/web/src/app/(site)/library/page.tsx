@@ -7,7 +7,7 @@ import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
 import { requireViewer } from '@/lib/auth';
 import { catalog } from '@/lib/parts/catalog';
-import { LDRAW_TO_BRICKLINK } from '@/lib/parts/colors';
+import { colorChoices } from '@/lib/parts/colors-list';
 import { canBuild, myParts, wantedListsOf } from '@/lib/queries/parts';
 import { savedPosts } from '@/lib/queries/posts';
 import { galleryProjects } from '@/lib/queries/projects';
@@ -51,15 +51,13 @@ async function SavedPosts({ userId }: { userId: string }) {
 
 async function MyParts({ userId }: { userId: string }) {
   const [inv, build, cat] = await Promise.all([myParts(userId), canBuild(userId), catalog()]);
-  const common = new Set(Object.keys(LDRAW_TO_BRICKLINK).map(Number));
-  const colors = Object.entries(cat.colors).map(([code, [name]]) => ({ code: Number(code), name })).filter((c) => c.code !== 16 && c.code !== 24)
-    .sort((a, b) => Number(common.has(b.code)) - Number(common.has(a.code)) || a.name.localeCompare(b.name));
+  const colors = colorChoices(cat);
   return (
     <div className="lf-stack" style={{ gap: 20 }}>
       {inv.checks > 0 && <Alert tone="warning" title={`${plural(inv.checks, 'line needs', 'lines need')} a check`}>We couldn’t match them to one part for sure. Until you confirm them, they don’t count toward “Build this”.</Alert>}
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
         <div className="lf-stack" style={{ gap: 2 }}><h2 className="lf-h2">{plural(inv.pieces, 'piece')} · {plural(inv.kinds, 'kind')}</h2><p className="lf-caption">Parts you own. Build this on any project compares its parts list with these.</p></div>
-        <div className="lf-row" style={{ gap: 8 }}><AddPart colors={colors} /><ImportParts /></div>
+        <div className="lf-row" style={{ gap: 8 }}><LinkButton href="/parts" variant="ghost">Find parts</LinkButton><AddPart colors={colors} /><ImportParts /></div>
       </div>
       <div className="lf-two-col">
         <div style={{ minWidth: 0 }}>{inv.rows.length ? <InventoryTable rows={inv.rows} />

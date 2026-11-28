@@ -24,7 +24,9 @@ export function HeaderSearch() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
+  // 검색 결과 화면에서만 검색어를 채운다 (/parts?q= 같은 다른 화면의 q는 헤더 검색어가 아니다)
+  const fromUrl = () => (pathname === '/search' ? params.get('q') ?? '' : '');
+  const [q, setQ] = useState(fromUrl);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [data, setData] = useState<SearchSuggest>(EMPTY);
@@ -37,7 +39,7 @@ export function HeaderSearch() {
   useEffect(() => { setMounted(true); setRecent(readRecent()); }, []);
 
   // 다른 화면으로 가면 닫는다
-  useEffect(() => { setOpen(false); setQ(params.get('q') ?? ''); }, [pathname, params]);
+  useEffect(() => { setOpen(false); setQ(fromUrl()); }, [pathname, params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 입력이 잠깐 멈추면 추천을 받아 온다. 늦게 온 이전 응답은 버린다
   useEffect(() => {

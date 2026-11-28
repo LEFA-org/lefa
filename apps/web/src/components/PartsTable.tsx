@@ -37,7 +37,7 @@ export function PartsTable({ lines, total, status }: { lines: BomLine[]; total: 
         <tbody>
           {shown.map((l) => { const s = st(l); return (
             <tr key={`${l.designation}:${l.color.code}`}>
-              <td><div style={{ fontWeight: 500 }}>{l.name}</div><div className="lf-caption">{l.designation && `#${l.designation}`}{l.category && ` · ${l.category}`}</div></td>
+              <td><a href={`/parts/${encodeURIComponent(l.designation.toLowerCase())}`} className="lf-partname">{l.name}</a><div className="lf-caption">{l.designation && `#${l.designation}`}{l.category && ` · ${l.category}`}</div></td>
               <td><span className="lf-row" style={{ gap: 8 }}><span className="lf-swatch lf-swatch--sm" style={{ background: l.color.rgb, opacity: l.color.alpha ?? 1 }} />{l.color.name}</span></td>
               <td className="lf-num">{l.count}</td>
               {status && <td>{s && <StatusTag s={s} />}</td>}
