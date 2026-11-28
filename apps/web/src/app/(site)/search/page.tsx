@@ -13,7 +13,7 @@ import { creators } from '@/lib/queries/creators';
 import { trendingTags } from '@/lib/queries/discovery';
 import { searchPosts } from '@/lib/queries/posts';
 import { categories, galleryProjects } from '@/lib/queries/projects';
-import { profileHref } from '@/lib/view';
+import { plural, profileHref } from '@/lib/view';
 import { ChipLink } from '@/components/ChipLink';
 import { EmptyState } from '@/ui';
 
@@ -68,7 +68,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
           <div className="lf-people">{people.map((c) => (
             <div key={c.id} className="lf-row lf-panel" style={{ gap: 12 }}>
               <Link href={profileHref(c)}><CreatorAvatar c={c} size="md" /></Link>
-              <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{c.displayName}</div><div className="lf-caption">@{c.handle} · {c.followers} followers</div></Link>
+              <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{c.displayName}</div><div className="lf-caption">@{c.handle} · {plural(c.followers, 'follower')}</div></Link>
               {vid !== c.id && <FollowButton userId={c.id} following={c.following} />}
             </div>))}</div>
         </section>

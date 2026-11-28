@@ -8,7 +8,7 @@ import type { AnalysisFile, ConnectionsFile, Manifest, PartsFile, PosesFile, Rev
 import type { CameraState, Hit, ModelViewer, ScreenPin } from '@lefa/viewer';
 import { addAnnotation } from '@/app/actions/annotations';
 import { saveSnapshot } from '@/app/studio/actions';
-import type { StagePin, Vec3 } from '@/lib/view';
+import { plural, type StagePin, type Vec3 } from '@/lib/view';
 import { useLoginPrompt } from './LoginPrompt';
 
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };
@@ -190,7 +190,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
           <Tooltip content={fullscreen ? 'Exit full screen' : 'Full screen'}><IconButton variant="secondary" background="var(--lf-glass)" icon={fullscreen ? <Shrink size={16} /> : <Expand size={16} />} aria-label="Full screen" onClick={() => (fullscreen ? document.exitFullscreen() : wrap.current?.requestFullscreen())} /></Tooltip>
         </div>
       )}
-      {pkg && <div className="lf-stage__meta">{pkg.manifest.counts.instances.toLocaleString('en')} parts · {pkg.manifest.counts.unique_parts} unique{balance ? ` · ${BALANCE[balance.grade]}` : ''}</div>}
+      {pkg && <div className="lf-stage__meta">{plural(pkg.manifest.counts.instances, 'part')} · {pkg.manifest.counts.unique_parts} unique{balance ? ` · ${BALANCE[balance.grade]}` : ''}</div>}
       {showDiff && pkg?.diff && (
         <div className="lf-stage__legend" aria-label="Changes since the last version">
           <span><i style={{ background: '#3fb950' }} />{pkg.diff.added.length + pkg.diff.replaced.length} added</span>

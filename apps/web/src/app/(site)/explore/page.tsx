@@ -13,7 +13,7 @@ import { creators } from '@/lib/queries/creators';
 import { trendingTags } from '@/lib/queries/discovery';
 import { feedPosts } from '@/lib/queries/posts';
 import { categories, galleryProjects } from '@/lib/queries/projects';
-import { profileHref } from '@/lib/view';
+import { plural, profileHref } from '@/lib/view';
 import { EmptyState } from '@/ui';
 import { ChipLink } from '@/components/ChipLink';
 
@@ -79,7 +79,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: SP }
               {suggested.map((c) => (
                 <div key={c.id} className="lf-row" style={{ gap: 12 }}>
                   <Link href={profileHref(c)}><CreatorAvatar c={c} size="md" /></Link>
-                  <Link href={profileHref(c)} className="lf-grow"><div style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory, `${c.followers} followers`].filter(Boolean).join(' · ')}</div></Link>
+                  <Link href={profileHref(c)} className="lf-grow"><div style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory, plural(c.followers, 'follower')].filter(Boolean).join(' · ')}</div></Link>
                   <FollowButton userId={c.id} following={c.following} />
                 </div>
               ))}

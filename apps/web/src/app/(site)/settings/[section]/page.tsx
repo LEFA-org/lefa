@@ -1,14 +1,16 @@
+import { ChevronDown } from 'lucide-react';
 import { headers } from 'next/headers';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { apiTokens, profiles } from '@lefa/db';
+import { apiTokens, media, profiles } from '@lefa/db';
 import { revokeToken, logoutOthers } from '@/app/actions/settings';
 import { LinkButton } from '@/components/LinkButton';
 import { PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { requireViewer } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { mediaUrl } from '@/lib/storage';
 import { timeAgo } from '@/lib/view';
 import { FormSection } from '@/ui';
 
@@ -48,7 +50,10 @@ export default async function SettingsPage({ params }: Props) {
 
 async function ProfileSection({ userId }: { userId: string }) {
   const [p] = await db.select().from(profiles).where(eq(profiles.userId, userId));
-  return <FormSection title="Profile" description="How you appear on Lefa."><ProfileForm p={{ displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, links: p!.links }} /></FormSection>;
+  const ids = [p!.avatarMediaId, p!.coverMediaId].filter((x): x is string => !!x);
+  const keys = new Map(ids.length ? (await db.select({ id: media.id, key: media.storageKey }).from(media).where(inArray(media.id, ids))).map((m) => [m.id, mediaUrl(m.key)]) : []);
+  const img = (id: string | null) => (id ? keys.get(id) ?? null : null);
+  return <FormSection title="Profile" description="How you appear on Lefa."><ProfileForm p={{ displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, links: p!.links, avatarUrl: img(p!.avatarMediaId), coverUrl: img(p!.coverMediaId) }} /></FormSection>;
 }
 
 async function Connections({ userId }: { userId: string }) {
@@ -68,8 +73,8 @@ async function Connections({ userId }: { userId: string }) {
             ))}</tbody>
           </table>
         )}
-        <details className="lf-panel">
-          <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 500 }}>API reference</summary>
+        <details className="lf-panel lf-details">
+          <summary>API reference<ChevronDown size={16} aria-hidden /></summary>
           <pre className="lf-code" style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{`Authorization: Bearer <token>
 
 GET  ${origin}/api/litor/v1/projects

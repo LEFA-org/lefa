@@ -14,7 +14,7 @@ import { ShareButton } from '@/components/ShareButton';
 import { FollowButton, LikeButton, SaveButton } from '@/components/SocialButtons';
 import { getViewer } from '@/lib/auth';
 import { threads } from '@/lib/queries/comments';
-import { profileHref, timeAgo } from '@/lib/view';
+import { plural, profileHref, timeAgo } from '@/lib/view';
 import { postById } from '@/lib/queries/posts';
 import { revisionAccess } from '@/lib/queries/revisions';
 import { pinsFor } from '@/lib/pins';
@@ -73,7 +73,7 @@ export default async function PostPage({ params, searchParams }: Props) {
           {p.project && (
             <Link href={`/projects/${p.project.id}`} className="lf-post__project lf-panel" style={{ padding: 12 }}>
               {p.project.cover && <img src={p.project.cover.url} alt="" />}
-              <div className="lf-grow"><div style={{ fontWeight: 500 }}>{p.project.title}</div><div className="lf-caption">{p.project.kind === 'buildable' ? 'Buildable' : 'Showcase'}{p.project.partCount ? ` · ${p.project.partCount.toLocaleString('en')} parts` : ''}</div></div>
+              <div className="lf-grow"><div style={{ fontWeight: 500 }}>{p.project.title}</div><div className="lf-caption">{p.project.kind === 'buildable' ? 'Buildable' : 'Showcase'}{p.project.partCount ? ` · ${plural(p.project.partCount, 'part')}` : ''}</div></div>
               <ChevronRight size={16} className="lf-muted" />
             </Link>
           )}
