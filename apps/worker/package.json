@@ -7,7 +7,8 @@
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
     "typecheck": "tsc --noEmit",
     "seed": "tsx --env-file-if-exists=../../.env src/seed.ts",
-    "e2e:cleanup": "tsx --env-file-if-exists=../../.env src/e2e-cleanup.ts"
+    "e2e:cleanup": "tsx --env-file-if-exists=../../.env src/e2e-cleanup.ts",
+    "catalog": "tsx --env-file-if-exists=../../.env src/catalog.ts"
   },
   "dependencies": {
     "@lefa/db": "workspace:*",

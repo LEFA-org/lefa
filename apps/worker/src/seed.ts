@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
 import { connect } from '@lefa/db';
 import * as s from '@lefa/db/schema';
-import { convertRevision, put, readPackage, repoRoot, storagePath } from '@lefa/pipeline';
+import { convertRevision, put, readPackage, repoRoot, storagePath, writeCatalog } from '@lefa/pipeline';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -63,6 +63,8 @@ export async function seed(url = process.env.DATABASE_URL) {
   const { db, client } = connect(url);
   await client`truncate users, media, projects, posts, comments, notifications, jobs restart identity cascade`;
   await rmStorage();
+  // 부품 카탈로그 (내 부품 · BrickLink 내보내기에 쓴다). LDraw 라이브러리가 없으면 건너뛴다
+  await writeCatalog().then((r) => console.log(`  catalog: ${r.parts} parts, ${r.colors} colours`), (e) => console.log(`  catalog skipped — ${(e as Error).message}`));
   const pw = await hash(DEMO_PASSWORD);
   const ids: Record<string, string> = {};
   for (const c of [...CREATORS, { key: 'alex', name: 'Alex Rivera', bio: 'Learning to build bigger things.', location: '', links: [] }]) {
@@ -164,6 +166,17 @@ export async function seed(url = process.env.DATABASE_URL) {
         await db.insert(s.annotations).values({ commentId: cm!.id, revisionId: sp.revisionId, number: i + 1, anchorKind: 'part', partId: BigInt(pkg.parts.instances[idx]!.id), localPoint: [0, 0, 0], localNormal: [0, 1, 0], camera });
       }
     }
+  }
+  // alex의 내 부품 — Sample Car를 대부분 갖고 있다(몇 가지는 모자라고, BrickLink에서 가져온 한 줄은 확인이 필요하다)
+  const car = sampleProjects.find((p) => p.title === 'Sample Car');
+  if (car) {
+    const [rev] = await db.select().from(s.revisions).where(eq(s.revisions.id, car.revisionId));
+    const pkg = await readPackage(storagePath(rev!.packageKey!));
+    const count = new Map<string, { part: string; color: number; qty: number }>();
+    for (const i of pkg.parts.instances) { const part = pkg.parts.parts[i.part]!.designation.toLowerCase(); const k = `${part}:${i.color}`; const e = count.get(k) ?? { part, color: i.color, qty: 0 }; e.qty++; count.set(k, e); }
+    const rows = [...count.values()].map((e, n) => ({ ...e, qty: n % 5 === 0 ? Math.max(0, e.qty - 2) : n % 7 === 3 ? 0 : e.qty + (n % 3) })).filter((e) => e.qty > 0);
+    await db.insert(s.inventoryItems).values(rows.map((e) => ({ userId: ids.alex!, part: e.part, color: e.color, condition: 'new' as const, qty: e.qty, source: 'manual' })));
+    await db.insert(s.inventoryItems).values({ userId: ids.alex!, part: '3794', color: 72, condition: 'used', qty: 6, source: 'bricklink', sourceRef: '3794', needsCheck: 'BrickLink 3794 matches more than one LDraw part (3794a, 3794b)' });
   }
   // 알림 (alex 기준)
   await db.insert(s.notifications).values([

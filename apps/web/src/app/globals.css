@@ -330,3 +330,32 @@ h1, h2, h3, p { margin: 0; }
 /* 라이트: Ultima 표면이 모두 흰색이라 면 대신 테두리로 나눈다 */
 [data-theme="light"] .lf-panel { border: 1px solid var(--color-border-subtle); }
 [data-theme="light"] .lf-cat { background: var(--color-bg-surface-3); }
+/* ── 부품: Build this · 내 부품 */
+.lf-buildthis { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+.lf-buildthis__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lf-buildthis__stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 10px; background: var(--color-bg-canvas); }
+.lf-buildthis__stats b { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-buildthis__stats span { font-size: 12px; color: var(--color-text-secondary); }
+.lf-buildthis__stats > div[data-tone="warning"] b { color: var(--color-feedback-warning); }
+@media (max-width: 760px) { .lf-buildthis__stats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .lf-buildthis__stats > div { padding: 10px; } .lf-buildthis__stats b { font-size: 16px; } }
+.lf-table tr[data-check] td { background: color-mix(in srgb, var(--color-feedback-warning-bg) 40%, transparent); }
+.lf-file-input { font: inherit; font-size: 14px; color: var(--color-text-secondary); }
+.lf-canbuild { display: flex; flex-direction: column; gap: 6px; }
+.lf-table .lf-nowrap { white-space: nowrap; }
+/* 모바일: 내 부품 표 → 줄마다 카드 */
+@media (max-width: 760px) {
+  .lf-inv thead { display: none; }
+  .lf-inv, .lf-inv tbody { display: block; width: 100%; }
+  .lf-inv tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-inv td { display: block; padding: 0; border: 0; }
+  .lf-inv td:nth-child(1) { grid-column: 1 / -1; }
+  .lf-inv td:nth-child(2) { grid-column: 1; }
+  .lf-inv td:nth-child(3) { grid-column: 2; grid-row: 2 / span 2; }
+  .lf-inv td:nth-child(4) { grid-column: 1; }
+  .lf-inv td:nth-child(5) { grid-column: 1 / -1; }
+  .lf-inv td:nth-child(5) .lf-row { justify-content: flex-start !important; }
+}
+@media (max-width: 760px) {
+  .lf-inv tr[data-check] { background: color-mix(in srgb, var(--color-feedback-warning-bg) 40%, transparent); border-radius: 10px; padding: 12px; }
+  .lf-inv tr[data-check] td { background: none; }
+}
