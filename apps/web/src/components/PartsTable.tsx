@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { SearchInput } from 'ultima-ds';
 import type { BomLine } from '@/lib/queries/project';
+import { plural } from '@/lib/view';
 
 export function PartsTable({ lines, total }: { lines: BomLine[]; total: number }) {
   const [q, setQ] = useState('');
@@ -9,8 +10,8 @@ export function PartsTable({ lines, total }: { lines: BomLine[]; total: number }
   return (
     <div className="lf-stack">
       <div className="lf-row lf-row--between lf-row--wrap">
-        <p className="lf-caption"><b style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>{total.toLocaleString('en')} parts</b> · {lines.length} kinds</p>
-        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a part or colour" aria-label="Find a part" style={{ width: 260 }} />
+        <p className="lf-caption"><b style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>{plural(total, 'part')}</b> · {plural(lines.length, 'kind')}</p>
+        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a part or colour" aria-label="Find a part" className="lf-parts-search" />
       </div>
       <table className="lf-table">
         <thead><tr><th>Part</th><th>Colour</th><th className="lf-num">Qty</th></tr></thead>
