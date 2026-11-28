@@ -31,7 +31,7 @@ export function jpegSize(b: Buffer): { width: number; height: number } {
 }
 
 const CREATORS = [
-  { key: 'mira', name: 'Mira Kang', bio: 'I build animals with their machinery showing, mixing Technic and System parts. Most of my instructions are free.', location: 'Lyon, France', links: ['mirakang.dev'] },
+  { key: 'mira', name: 'Mira Kang', bio: 'I build animals with their machinery showing, mixing Technic and System parts. Most of my instructions are free.', location: 'Lyon, France', links: ['mirakang.dev', 'flickr.com/photos/mirakang', 'rebrickable.com/users/mirakang'] },
   { key: 'theo', name: 'Theo Park', bio: 'Mechs, spiders and trucks — the more joints, the better.', location: 'Busan', links: [] },
   { key: 'jun', name: 'Jun Lee', bio: 'A small Classic Space ship every week, and the hangars to park them in.', location: 'Berlin', links: ['flickr.com/junlee'] },
   { key: 'sana', name: 'Sana Ito', bio: 'Famous buildings and fantasy dioramas. Always experimenting with trees and rocks.', location: 'Kyoto', links: [] },
@@ -91,6 +91,12 @@ export async function seed(url = process.env.DATABASE_URL) {
       status: 'published', kind: p.kind, coverMediaId: mediaIds[p.photo]!, permissions: PERMS(p.kind), publishedAt: published, createdAt: published, updatedAt: published }).returning();
     projectIds[p.title] = pr!.id;
     await db.insert(s.projectMedia).values({ projectId: pr!.id, mediaId: mediaIds[p.photo]!, position: 0 });
+  }
+  // 프로필 머리 사진 · 고정한 프로젝트 (C02) — 창작자마다 첫 프로젝트 사진, 프로젝트가 둘 이상이면 셋까지 고정
+  for (const c of CREATORS) {
+    const mine = PROJECTS.filter((p) => p.owner === c.key);
+    if (!mine.length) continue;
+    await db.update(s.profiles).set({ coverMediaId: mediaIds[mine[0]!.photo]!, featuredProjectIds: mine.length > 1 ? mine.slice(0, 3).map((p) => projectIds[p.title]!) : [] }).where(eq(s.profiles.userId, ids[c.key]!));
   }
   const POSTS: { by: string; kind: 'progress' | 'showcase' | 'general'; project?: string; photo?: number; body: string; hoursAgo: number }[] = [
     { by: 'mira', kind: 'progress', project: 'Steampunk Elephant', photo: 0, hoursAgo: 2, body: 'Six months later, the steampunk elephant is finally done. The legs really move on Technic pins, and you can open the engine room on its back. About 2,400 parts — I put the build steps on the project page.' },

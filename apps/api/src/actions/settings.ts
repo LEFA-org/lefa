@@ -1,9 +1,11 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
-import { apiTokens, profiles, sessions, users } from '@lefa/db';
+import { apiTokens, blocks, comments, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
 import { getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { saveImage } from '@api/lib/media';
+import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
+import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
 import { createToken } from '@api/lib/tokens';
 
 export type SettingsState = { ok?: boolean; error?: string; message?: string; token?: string } | undefined;
@@ -28,6 +30,12 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   if (avatar instanceof File && avatar.size) { const r = await saveImage(v.id, avatar); if (!r.ok) return { error: r.error }; values.avatarMediaId = r.id; }
   const cover = form.get('cover');
   if (cover instanceof File && cover.size) { const r = await saveImage(v.id, cover); if (!r.ok) return { error: r.error }; values.coverMediaId = r.id; }
+  // 고정한 프로젝트: 공개한 내 프로젝트만, 고른 순서대로 3개까지
+  if (form.get('featuredSent')) {
+    const want = [...new Set(form.getAll('featured').map(String))].slice(0, 3);
+    const mine = want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), eq(projects.status, 'published')))).map((r) => r.id) : [];
+    values.featuredProjectIds = want.filter((id) => mine.includes(id));
+  }
   await db.update(profiles).set(values).where(eq(profiles.userId, v.id));
   revalidatePath('/', 'layout');
   return { ok: true, message: 'Profile saved' };
@@ -69,4 +77,60 @@ export async function revokeToken(id: string): Promise<SettingsState> {
   await db.delete(apiTokens).where(and(eq(apiTokens.id, id), eq(apiTokens.userId, v.id)));
   revalidatePath('/settings/connections');
   return { ok: true, message: 'Token revoked' };
+}
+
+// ── 알림 설정 (Settings › Notifications). 스위치 하나 = 한 번 저장
+
+const EVENT_KINDS = new Set<string>(EVENTS.map((e) => e.kind));
+
+export async function setNotificationPref(channel: 'inApp' | 'email' | 'pins', key: string, on: boolean): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  const ok = channel === 'pins' ? key === 'group' || key === 'onlyQuestions' : EVENT_KINDS.has(key) || (channel === 'inApp' && key === PINS_PUBLISHED_ONLY);
+  if (!ok) return { error: 'Unknown setting.' };
+  const [u] = await db.select({ p: users.notificationPrefs }).from(users).where(eq(users.id, v.id));
+  const p: NotificationPrefs = structuredClone(u?.p ?? {});
+  if (channel === 'pins') p.pins = { ...p.pins, [key]: !!on };
+  else p[channel] = { ...p[channel], [key]: !!on };
+  await db.update(users).set({ notificationPrefs: p }).where(eq(users.id, v.id));
+  revalidatePath('/', 'layout');
+  return { ok: true };
+}
+
+// ── 차단 · 신고
+
+/** 차단: 서로 팔로우를 끊는다 */
+export async function blockUser(userId: string): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  if (userId === v.id) return { error: 'You can’t block yourself.' };
+  await db.insert(blocks).values({ blockerId: v.id, blockedId: userId }).onConflictDoNothing();
+  await db.delete(follows).where(or(and(eq(follows.followerId, v.id), eq(follows.followeeId, userId)), and(eq(follows.followerId, userId), eq(follows.followeeId, v.id))));
+  revalidatePath('/', 'layout');
+  return { ok: true, message: 'Blocked' };
+}
+
+export async function unblockUser(userId: string): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  await db.delete(blocks).where(and(eq(blocks.blockerId, v.id), eq(blocks.blockedId, userId)));
+  revalidatePath('/settings/blocked');
+  return { ok: true, message: 'Unblocked' };
+}
+
+
+/** 신고 — 같은 것을 다시 신고하면 사유만 바꾼다 (열린 신고 하나) */
+export async function reportContent(kind: ReportKind, targetId: string, reason: string, note = ''): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in to report.' };
+  if (!REPORT_REASONS.some(([k]) => k === reason)) return { error: 'Choose a reason.' };
+  const table = { post: posts, project: projects, comment: comments, user: users }[kind];
+  if (!table) return { error: 'Unknown item.' };
+  const [t] = await db.select({ id: table.id }).from(table).where(eq(table.id, targetId));
+  if (!t) return { error: 'This item is no longer available.' };
+  const [open] = await db.select({ id: reports.id }).from(reports).where(and(eq(reports.reporterId, v.id), eq(reports.targetKind, kind), eq(reports.targetId, targetId), eq(reports.status, 'open')));
+  if (open) await db.update(reports).set({ reason, note: note.trim().slice(0, 1000) }).where(eq(reports.id, open.id));
+  else await db.insert(reports).values({ reporterId: v.id, targetKind: kind, targetId, reason, note: note.trim().slice(0, 1000) });
+  revalidatePath('/settings/blocked');
+  return { ok: true, message: 'Thanks — we’ll review it.' };
 }

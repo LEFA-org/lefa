@@ -1,11 +1,15 @@
 // 작업 워커: 큐를 비우고, 새 작업 알림(LISTEN lefa_jobs)이나 15초마다 다시 본다
 import { connect } from '@lefa/db';
 import { claim, litorPackBin, runJob } from '@lefa/pipeline';
+import { sendNotificationMail } from './notify-mail';
 
 const { db, client } = connect(process.env.DATABASE_URL);
 let wake: (() => void) | null = null;
 await client.listen('lefa_jobs', () => wake?.());
 console.log(`worker ready — converter ${litorPackBin()}`);
+
+// 알림 메일 (notify-mail.ts) — 1분마다
+const mail = setInterval(() => { sendNotificationMail(db).then((n) => n && console.log(`notification mail — ${n} sent`)).catch((e) => console.error('[mail]', e)); }, 60_000);
 
 let stopping = false;
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { stopping = true; wake?.(); });
@@ -21,4 +25,5 @@ while (!stopping) {
   await new Promise<void>((r) => { wake = r; setTimeout(r, 15_000); });
   wake = null;
 }
+clearInterval(mail);
 await client.end();

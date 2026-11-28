@@ -4,9 +4,9 @@ import { sql } from 'drizzle-orm';
 import type { ProjectPermissions } from '@lefa/db';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { db } from '../db';
-import { storagePath } from '../storage';
+import { mediaUrl, storagePath } from '../storage';
 import type { CreatorRef, MediaRef, RevisionRef } from '../view';
-import { creatorJson, mediaJson, projectVisible, toCreator, toMedia } from './shared';
+import { creatorJson, mediaJson, postVisible, projectVisible, toCreator, toMedia } from './shared';
 
 export type ProjectDetail = {
   id: string; title: string; description: string; category: string; tags: string[]; kind: 'showcase' | 'buildable'; status: string;
@@ -77,4 +77,58 @@ export async function bom(revisionId: string): Promise<{ lines: BomLine[]; total
   let total = 0;
   const steps = [...byStep.entries()].sort((a, b) => a[0] - b[0]).map(([index, m]) => { const added = [...m.values()].sort((a, b) => b.count - a.count); total += added.reduce((n, a) => n + a.count, 0); return { index, added, total }; });
   return { lines: [...lines.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), total: parts.instances.length, steps };
+}
+
+// ── 프로젝트 상세(Figma P02)에 더 필요한 것
+
+/** 모델 크기: manifest의 경계 상자(mm) → "42 × 18 × 30 cm" (길이 × 너비 × 높이, 위쪽이 +y) */
+export async function modelSize(packageKey: string): Promise<string | null> {
+  try {
+    const m = JSON.parse(await readFile(join(storagePath(packageKey), 'manifest.json'), 'utf8')) as { model?: { bounds?: { min: number[]; max: number[] } } };
+    const b = m.model?.bounds; if (!b) return null;
+    const d = [0, 1, 2].map((i) => Math.abs((b.max[i] ?? 0) - (b.min[i] ?? 0)) / 10);
+    const [l, w] = [d[0]!, d[2]!].sort((x, y) => y - x);
+    const cm = (n: number) => (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : String(Math.round(n)));
+    return `${cm(l!)} × ${cm(w!)} × ${cm(d[1]!)} cm`;
+  } catch { return null; }
+}
+
+export type InstructionsFile = { url: string; bytes: number; name: string };
+/** 설명서 PDF (스튜디오에서 올린 것) */
+export async function instructionsFile(projectId: string): Promise<InstructionsFile | null> {
+  const [r] = await db.execute(sql`select m.storage_key, m.bytes from projects pr join media m on m.id = pr.instructions_media_id where pr.id = ${projectId}`) as unknown as { storage_key: string; bytes: number }[];
+  return r ? { url: mediaUrl(r.storage_key), bytes: Number(r.bytes), name: r.storage_key.split('/').pop() ?? 'instructions.pdf' } : null;
+}
+
+/** 3D 모델에 핀으로 단 댓글 수 (프로젝트 3D 탭) */
+export async function projectPinCount(projectId: string): Promise<number> {
+  const [r] = await db.execute(sql`select count(*)::int as n from comments c join annotations a on a.comment_id = c.id
+    where c.target_kind = 'project' and c.target_id = ${projectId} and c.deleted_at is null`) as unknown as { n: number }[];
+  return r?.n ?? 0;
+}
+
+/** 게시물마다 3D 핀 댓글 수 (Build log의 "See 3D comments · N") */
+export async function postPinCounts(postIds: string[]): Promise<Record<string, number>> {
+  if (!postIds.length) return {};
+  const rows = await db.execute(sql`select c.target_id as id, count(*)::int as n from comments c join annotations a on a.comment_id = c.id
+    where c.target_kind = 'post' and c.deleted_at is null and c.target_id in (${sql.join(postIds.map((i) => sql`${i}`), sql`, `)}) group by c.target_id`) as unknown as { id: string; n: number }[];
+  return Object.fromEntries(rows.map((r) => [r.id, r.n]));
+}
+
+export type DiscussionItem = { id: string; body: string; createdAt: string; author: CreatorRef; source: 'post' | 'project'; href: string; pin: number | null };
+/** Overview › Discussion: 이 프로젝트와 연결된 게시물들의 댓글을 한곳에 (최근 것부터) */
+export async function projectDiscussion(viewerId: string | null, projectId: string, limit = 4): Promise<{ total: number; items: DiscussionItem[] }> {
+  const where = sql`c.deleted_at is null and ((c.target_kind = 'project' and c.target_id = ${projectId})
+    or (c.target_kind = 'post' and c.target_id in (select po.id from posts po where po.project_id = ${projectId} and po.visibility <> 'draft' and ${postVisible(viewerId)})))`;
+  const [t] = await db.execute(sql`select count(*)::int as n from comments c where ${where}`) as unknown as { n: number }[];
+  const rows = await db.execute(sql`select c.id, c.body, c.created_at, c.target_kind, c.target_id, ${creatorJson(sql`c.author_id`)} as author, a.number as pin
+    from comments c left join annotations a on a.comment_id = c.id where ${where} and c.parent_id is null order by c.created_at desc limit ${limit}`) as unknown as Row[];
+  return {
+    total: t?.n ?? 0,
+    items: rows.map((r) => {
+      const source = r.target_kind === 'post' ? 'post' as const : 'project' as const; const pin = (r.pin as number | null) ?? null;
+      return { id: r.id as string, body: r.body as string, createdAt: new Date(r.created_at as string).toISOString(), author: toCreator(r.author as Parameters<typeof toCreator>[0]), source, pin,
+        href: source === 'post' ? `/posts/${r.target_id as string}${pin ? `?mode=3d&pin=${pin}` : ''}` : `/projects/${projectId}?tab=3d${pin ? `&pin=${pin}` : ''}` };
+    }),
+  };
 }

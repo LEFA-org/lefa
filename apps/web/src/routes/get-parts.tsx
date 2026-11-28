@@ -1,91 +1,166 @@
+import { Clock } from 'lucide-react';
 import { useLoaderData } from 'react-router';
-import { requestQuote } from '@/actions/commerce';
-import { BackButton } from '@/components/BackButton';
-import { HowItWorks, LineTag, Money, QuoteStateTag, TestModeBanner } from '@/components/commerce/Bits';
+import { requestQuote, withdrawQuote } from '@/actions/commerce';
+import { ago, Colour, Crumbs, HowItWorks, LineTag, MobileLines, Money, QuoteStateTag, TestModeBanner, useMore } from '@/components/commerce/Bits';
+import { CommerceForm } from '@/components/commerce/Form';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
-import { ActionForm } from '@/components/studio/Forms';
+import { ActionButton } from '@/components/studio/ActionButton';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
-import { Alert, Field, Radio, Textarea } from '@/ui';
-import { plural, timeAgo } from '@api/lib/view';
+import { Alert, Checkbox, Field, Radio, Stepper, Textarea } from '@/ui';
+import { plural } from '@api/lib/view';
 import type { load } from '@api/loaders/get-parts';
 
 export const clientLoader = apiClientLoader<typeof load>('get-parts');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Get parts');
 
+type D = Loaded<typeof load>;
+type Quote = NonNullable<D['quote']>;
+const CHECK = { ready: ['ok', 'Ready'], colour: ['blocked', 'Choose a colour'], part: ['blocked', 'Check part number'] } as const;
+const until = (d: Date) => `${d.toLocaleString('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${Math.max(0, Math.round((d.getTime() - Date.now()) / 3600_000))} h left`;
+
 export default function GetParts() {
   const { id, list, quote, open } = useLoaderData<typeof clientLoader>();
-  const canAsk = !quote || ['rejected', 'expired'].includes(quote.status);
+  const canAsk = !quote || ['rejected', 'expired', 'withdrawn'].includes(quote.status);
+  const crumbs: [string, string?][] = list.projectId
+    ? [[list.projectTitle ?? 'Project', `/projects/${list.projectId}`], ['Parts', `/projects/${list.projectId}?tab=parts`], ['Get parts']]
+    : [['Wanted lists', '/library?tab=wanted'], [list.name, `/library/wanted/${id}`], ['Get parts']];
+  const notIn = quote?.status === 'firm' ? quote.lines.filter((l) => l.qtyOffered < l.qtyRequested) : [];
   return (
-    <main className="lf-page">
-      <div className="lf-detail__top"><BackButton fallback={`/library/wanted/${id}`} /></div>
+    <main className="lf-page lf-dc">
+      <Crumbs items={crumbs} />
       <div className="lf-stack" style={{ gap: 6, marginBottom: 20 }}>
         <h1 className="lf-title">Get parts from Lefa</h1>
-        <p className="lf-caption">{list.name} · {plural(open.length, 'kind')} · {plural(open.reduce((s, l) => s + l.qty - l.received, 0), 'piece')}{list.projectId && <> · <Link href={`/projects/${list.projectId}?tab=parts`} style={{ textDecoration: 'underline' }}>{list.projectTitle}</Link></>}</p>
+        <p className="lf-caption">{list.name} · {plural(open.length, 'kind')} · {plural(open.reduce((s, l) => s + l.qty - l.received, 0), 'piece')}</p>
       </div>
       <TestModeBanner />
       <div className="lf-two-col">
         <div className="lf-stack" style={{ gap: 20, minWidth: 0 }}>
-          {quote && !canAsk && <QuoteBlock quote={quote} />}
           {quote?.status === 'rejected' && <Alert tone="danger" title="We couldn’t quote this list">{quote.staffNote}</Alert>}
           {quote?.status === 'expired' && <Alert tone="warning" title="Your quote expired">Prices and stock change, so quotes are valid for a limited time. Ask for a new one below.</Alert>}
-          {canAsk && (
-            <section className="lf-panel lf-stack" style={{ gap: 16 }} aria-label="Request a quote">
-              <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">Check the parts, then ask for a quote</h2><p className="lf-caption">We check stock and prices with our suppliers and send you a fixed price. Nothing is charged until you accept it.</p></div>
-              <table className="lf-table">
-                <thead><tr><th>Part</th><th>Colour</th><th className="lf-num">Qty</th><th>Check</th></tr></thead>
-                <tbody>{open.map((l) => { const ok = l.ok; return (
-                  <tr key={`${l.part}:${l.color}`}><td><a href={`/parts/${encodeURIComponent(l.part)}`} className="lf-partname">{l.name}</a><div className="lf-caption">#{l.part}</div></td>
-                    <td className="lf-nowrap"><span className="lf-row" style={{ gap: 8 }}><span className="lf-swatch lf-swatch--sm" style={{ background: l.rgb }} />{l.colorName}</span></td>
-                    <td className="lf-num">{l.qty - l.received}</td><td><LineTag s={ok ? 'ok' : 'blocked'} /></td></tr>
-                ); })}</tbody>
-              </table>
-              <ActionForm action={requestQuote.bind(null, id)} submit="Request a quote">
-                <Field label="Condition"><div className="lf-row lf-row--wrap" style={{ gap: 16 }}><Radio name="condition" value="new" defaultChecked label="New only" /><Radio name="condition" value="any" label="New or used, whichever is cheaper" /></div></Field>
-                <Field label="If some parts can’t be supplied"><div className="lf-stack" style={{ gap: 8 }}><Radio name="partial" value="yes" defaultChecked label="Show me what you can supply — I’ll decide before paying" /><Radio name="partial" value="no" label="Only quote if every part is available" /></div></Field>
-                <Field label="Note for us" optional><Textarea name="note" rows={2} maxLength={500} placeholder="Anything we should know about colours or condition" /></Field>
-              </ActionForm>
-            </section>
-          )}
+          {quote && !canAsk && (quote.status === 'reviewing' ? <Checking quote={quote} listId={id} /> : <QuoteBlock quote={quote} />)}
+          {canAsk && <Request id={id} open={open} />}
         </div>
-        <aside className="lf-panel lf-stack" style={{ gap: 14 }} aria-label="How buying from Lefa works"><h2 className="lf-h2">How buying from Lefa works</h2><HowItWorks /></aside>
+        <aside className="lf-stack" style={{ gap: 16 }}>
+          {notIn.length > 0 && <NotInQuote listId={id} lines={notIn} />}
+          <section className="lf-panel lf-stack" style={{ gap: 14 }} aria-label="How buying from Lefa works"><h2 className="lf-h2">How buying from Lefa works</h2><HowItWorks /></section>
+        </aside>
       </div>
     </main>
   );
 }
 
-function QuoteBlock({ quote }: { quote: NonNullable<Loaded<typeof load>['quote']> }) {
-  const sold = quote.lines.filter((l) => l.qtyOffered > 0);
+/** DC02 — 부품을 확인하고 견적을 요청 */
+function Request({ id, open }: { id: string; open: D['open'] }) {
+  const [shown, more] = useMore(open, 6);
+  const blocked = open.filter((l) => !l.ok);
+  const hidden = open.length - shown.length;
+  const why = [
+    ...blocked.filter((l) => l.check === 'colour').slice(0, 1).map((l) => `${l.name} has no colour`),
+    blocked.some((l) => l.check === 'part') ? `${blocked.filter((l) => l.check === 'part').length === 1 ? 'one part number isn’t' : `${blocked.filter((l) => l.check === 'part').length} part numbers aren’t`} in the catalog` : null,
+  ].filter(Boolean).join(' and ');
+  return (
+    <section className="lf-panel lf-stack" style={{ gap: 16 }} aria-label="Request a quote">
+      <h2 className="lf-h2">Check your parts</h2>
+      {blocked.length > 0 && <Alert tone="warning" title={`${plural(blocked.length, 'kind')} ${blocked.length === 1 ? 'needs' : 'need'} a check first`}>{why[0]?.toUpperCase()}{why.slice(1)}. Fix them in the <Link href={`/library/wanted/${id}`} style={{ textDecoration: 'underline' }}>Wanted List</Link>, or we’ll leave them out of the quote.</Alert>}
+      <div className="lf-dc-table"><table className="lf-table">
+        <thead><tr><th>Part</th><th>Colour</th><th className="lf-num">Need</th><th>Check</th></tr></thead>
+        <tbody>{shown.map((l) => (
+          <tr key={`${l.part}:${l.color}`}><td><a href={`/parts/${encodeURIComponent(l.part)}`} className="lf-partname">{l.check === 'part' ? 'Unknown part' : l.name}</a><div className="lf-caption">#{l.part} · New</div></td>
+            <td className="lf-nowrap">{l.check === 'colour' ? '—' : <Colour rgb={l.rgb} name={l.colorName} />}</td>
+            <td className="lf-num">{l.qty - l.received}</td><td><LineTag s={CHECK[l.check][0]} label={CHECK[l.check][1]} /></td></tr>
+        ))}</tbody>
+      </table></div>
+      <MobileLines rows={shown.map((l) => ({ key: `${l.part}:${l.color}`, name: l.check === 'part' ? 'Unknown part' : l.name, sub: `#${l.part}${l.check === 'colour' ? '' : ` · ${l.colorName}`} · need ${l.qty - l.received}`, tag: <LineTag s={CHECK[l.check][0]} label={CHECK[l.check][1]} /> }))} />
+      {hidden > 0 && more(blocked.length > shown.filter((l) => !l.ok).length ? 'kinds' : 'kinds, all ready')}
+      <CommerceForm action={requestQuote.bind(null, id)} submit="Request a quote" variant="secondary" className="lf-cm-request" side={<span className="lf-caption">Free, no obligation. We check stock with our suppliers and send a firm price, usually within 1 business day.</span>}>
+        <Field label="Condition"><div className="lf-row lf-row--wrap" style={{ gap: 16 }}><Radio name="condition" value="new" defaultChecked label="New only" /><Radio name="condition" value="any" label="New or used" /></div></Field>
+        <Checkbox name="partial" value="yes" defaultChecked label="If some parts can’t be supplied, quote the rest" />
+        <Field label="Note for Lefa" optional><Textarea name="note" rows={3} maxLength={500} placeholder="Anything we should know?" /></Field>
+      </CommerceForm>
+    </section>
+  );
+}
+
+/** DC03 — 재고를 확인하는 중 */
+function Checking({ quote, listId }: { quote: Quote; listId: string }) {
+  const ask = quote.lines.filter((l) => l.status !== 'blocked'); const out = quote.lines.filter((l) => l.status === 'blocked');
+  const pcs = (ls: Quote['lines']) => ls.reduce((n, l) => n + l.qtyRequested, 0);
   return (
     <section className="lf-panel lf-stack" style={{ gap: 16 }} aria-label="Your quote">
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">Your quote</h2><p className="lf-caption">Requested {timeAgo(quote.createdAt.toISOString())}{quote.expiresAt && quote.status === 'firm' ? ` · valid until ${quote.expiresAt.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}</p></div>
+        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">Your quote</h2><p className="lf-caption">Requested {ago(quote.createdAt)} · {quote.conditionPref === 'any' ? 'new or used' : 'new only'}{quote.allowPartial ? ' · partial OK' : ''}</p></div>
         <QuoteStateTag s={quote.status} />
       </div>
-      {quote.status === 'reviewing' && <Alert tone="info" title="We’re checking stock with our suppliers">You’ll get a fixed price, usually within one business day. Nothing is charged yet.</Alert>}
-      {quote.status === 'firm' && quote.partial && <Alert tone="warning" title={`We can supply ${plural(sold.length, 'kind')} of ${quote.lines.length}`}>The rest isn’t available from our suppliers right now. You can buy what we can supply and get the rest elsewhere.</Alert>}
+      <Stepper aria-label="Quote progress" current={1} steps={[{ label: 'Requested' }, { label: 'Lefa checks stock' }, { label: 'Firm price' }, { label: 'Pay' }]} />
+      <div className="lf-cm-waitbox"><Clock size={18} aria-hidden /><div><b>We’re checking stock with our suppliers</b><p className="lf-caption">You’ll get a notification when the firm price is ready — usually within 1 business day. Nothing is charged until you pay.</p></div></div>
+      <div className="lf-stack" style={{ gap: 8 }}>
+        <div className="lf-sumrow"><span className="lf-caption">Asked for</span><span>{plural(ask.length, 'kind')} · {plural(pcs(ask), 'piece')}</span></div>
+        {out.length > 0 && <div className="lf-sumrow"><span className="lf-caption">Left out (need a check)</span><span>{plural(out.length, 'kind')} · {plural(pcs(out), 'piece')}</span></div>}
+        <div className="lf-sumrow"><span className="lf-caption">Condition</span><span>{quote.conditionPref === 'any' ? 'New or used' : 'New only'}</span></div>
+      </div>
+      <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+        <ActionButton action={withdrawQuote.bind(null, quote.id, listId)} variant="ghost" size="md" confirm="Withdraw this quote request?">Withdraw request</ActionButton>
+        <LinkButton href={`/library/wanted/${listId}`} variant="secondary">Open Wanted List</LinkButton>
+      </div>
+    </section>
+  );
+}
+
+/** DC04 — 확정 견적 (또는 주문한 견적) */
+function QuoteBlock({ quote }: { quote: Quote }) {
+  const sold = quote.lines.filter((l) => l.qtyOffered > 0);
+  const [shown, more] = useMore(quote.lines, 6);
+  const tag = (l: Quote['lines'][number]) => <LineTag s={l.status} label={l.status === 'partial' ? `${l.qtyOffered} of ${l.qtyRequested}` : undefined} />;
+  return (
+    <section className="lf-panel lf-stack" style={{ gap: 16 }} aria-label="Your quote">
+      <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
+        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">Your quote</h2><p className="lf-caption">{quote.expiresAt && quote.status === 'firm' ? `Valid until ${until(quote.expiresAt)}` : `Requested ${ago(quote.createdAt)}`}</p></div>
+        <QuoteStateTag s={quote.status} />
+      </div>
+      {quote.status === 'firm' && quote.partial && <Alert tone="warning" title={`We can supply ${plural(sold.length, 'kind')} of ${quote.lines.length}`}>The rest isn’t available from our suppliers right now. You can buy what we can supply — the rest stays on your Wanted List.</Alert>}
       {quote.staffNote && quote.status === 'firm' && <p className="lf-caption">Note from Lefa: {quote.staffNote}</p>}
-      <table className="lf-table">
-        <thead><tr><th>Part</th><th>Colour</th><th className="lf-num">Asked</th><th className="lf-num">We supply</th>{quote.status !== 'reviewing' && <><th className="lf-num">Price</th><th className="lf-num">Total</th></>}<th>Status</th></tr></thead>
-        <tbody>{quote.lines.map((l) => (
+      <div className="lf-dc-table"><table className="lf-table">
+        <thead><tr><th>Part</th><th>Colour</th><th className="lf-num">Asked</th><th className="lf-num">We supply</th><th className="lf-num">Price</th><th className="lf-num">Total</th><th>Status</th></tr></thead>
+        <tbody>{shown.map((l) => (
           <tr key={l.id}><td><div style={{ fontWeight: 500 }}>{l.name}</div><div className="lf-caption">#{l.part} · {l.condition === 'used' ? 'Used' : 'New'}{l.blockReason ? ` · ${l.blockReason}` : ''}</div></td>
-            <td className="lf-nowrap"><span className="lf-row" style={{ gap: 8 }}><span className="lf-swatch lf-swatch--sm" style={{ background: l.rgb }} />{l.colorName}</span></td>
-            <td className="lf-num">{l.qtyRequested}</td><td className="lf-num">{quote.status === 'reviewing' ? '—' : l.qtyOffered}</td>
-            {quote.status !== 'reviewing' && <><td className="lf-num">{l.sellUnitKrw ? <Money v={l.sellUnitKrw} /> : '—'}</td><td className="lf-num">{l.sellUnitKrw ? <Money v={l.sellUnitKrw * l.qtyOffered} /> : '—'}</td></>}
-            <td><LineTag s={l.status} /></td></tr>
+            <td className="lf-nowrap"><Colour rgb={l.rgb} name={l.colorName} /></td>
+            <td className="lf-num">{l.qtyRequested}</td><td className="lf-num">{l.qtyOffered}</td>
+            <td className="lf-num">{l.sellUnitKrw && l.qtyOffered ? <Money v={l.sellUnitKrw} /> : '—'}</td><td className="lf-num">{l.sellUnitKrw && l.qtyOffered ? <Money v={l.sellUnitKrw * l.qtyOffered} /> : '—'}</td>
+            <td>{tag(l)}</td></tr>
         ))}</tbody>
-      </table>
+      </table></div>
+      <MobileLines rows={shown.map((l) => ({ key: l.id, name: l.name, sub: `#${l.part} · ${l.colorName} · ${l.qtyOffered < l.qtyRequested ? `${l.qtyOffered} of ${l.qtyRequested}` : l.qtyRequested}`, right: l.sellUnitKrw && l.qtyOffered ? <Money v={l.sellUnitKrw * l.qtyOffered} /> : undefined, tag: l.status === 'ok' ? undefined : tag(l) }))} />
+      {more('kinds')}
       {quote.status === 'firm' && quote.totalKrw !== null && (
-        <div className="lf-stack" style={{ gap: 8, maxWidth: 360, marginLeft: 'auto', width: '100%' }}>
-          <div className="lf-sumrow"><span className="lf-caption">Parts</span><Money v={quote.partsKrw!} /></div>
+        <div className="lf-dc-total">
+          <div className="lf-sumrow"><span className="lf-caption">Parts · {plural(sold.length, 'kind')} · {plural(sold.reduce((n, l) => n + l.qtyOffered, 0), 'piece')}</span><Money v={quote.partsKrw!} /></div>
           <div className="lf-sumrow"><span className="lf-caption">Shipping · one box</span>{quote.shippingKrw ? <Money v={quote.shippingKrw} /> : <span>Free</span>}</div>
-          <div className="lf-sumrow lf-sumrow--total"><span>Total</span><Money v={quote.totalKrw} /></div>
-          <LinkButton href={`/checkout/${quote.id}`} variant="primary" full>Continue to checkout</LinkButton>
+          <div className="lf-dc-cta">
+            <div className="lf-sumrow lf-sumrow--total"><span>Total<span className="lf-caption lf-dc-cta__pcs"> · {plural(sold.reduce((n, l) => n + l.qtyOffered, 0), 'piece')}</span></span><Money v={quote.totalKrw} /></div>
+            <LinkButton href={`/checkout/${quote.id}`} variant="primary" size="lg" full>Continue to checkout</LinkButton>
+          </div>
+          <p className="lf-caption">The price is fixed until the quote expires. If a supplier’s price goes up after you pay, Lefa covers it.</p>
         </div>
       )}
       {quote.status === 'converted' && <p className="lf-caption">You ordered this quote. <Link href="/orders" style={{ textDecoration: 'underline' }}>See your orders</Link></p>}
+    </section>
+  );
+}
+
+/** DC04 옆 — 견적에 들어가지 못한 부품은 Wanted List에 남는다 */
+function NotInQuote({ listId, lines }: { listId: string; lines: Quote['lines'] }) {
+  const none = lines.filter((l) => l.status === 'unavailable' || (l.qtyOffered === 0 && l.status !== 'blocked')).length;
+  const check = lines.filter((l) => l.status === 'blocked').length;
+  const part = lines.filter((l) => l.qtyOffered > 0).length;
+  const said = [none && `${plural(none, 'kind')} ${none === 1 ? 'isn’t' : 'aren’t'} available`, part && `${plural(part, 'kind')} ${part === 1 ? 'is' : 'are'} only partly available`, check && `${check} need a check`].filter(Boolean).join(', ');
+  return (
+    <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label="Not in this quote">
+      <h2 className="lf-h2">Not in this quote</h2>
+      <p className="lf-caption">{said[0]?.toUpperCase()}{said.slice(1)}. They stay on your Wanted List — export it for BrickLink or Rebrickable.</p>
+      <a className="ult-button" data-variant="secondary" data-size="md" data-full href={`/api/wanted/${listId}/export?format=bricklink`} download><span className="ult-button__label">Export Wanted List</span></a>
     </section>
   );
 }

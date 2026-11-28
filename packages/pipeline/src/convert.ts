@@ -58,45 +58,97 @@ export async function readPackage(dir: string): Promise<LoadedPackage> {
 
 export const packageKey = (projectId: string, revisionId: string) => `packages/${projectId}/${revisionId}`;
 
+export type ProgressStage = 'submit' | 'parse' | 'convert' | 'map' | 'preview' | 'publish';
+/** 변환 진행을 revisions.progress에 남긴다 (스튜디오가 단계 · 퍼센트로 보여 준다) */
+export async function setProgress(db: Db, revisionId: string, stage: ProgressStage, pct: number): Promise<void> {
+  await db.update(revisions).set({ progress: { stage, pct: Math.max(0, Math.min(100, Math.round(pct))), at: new Date().toISOString() } }).where(eq(revisions.id, revisionId));
+}
+/** 실패 단계(failure.step) → 진행 단계 */
+export const STAGE_OF_STEP: Record<string, ProgressStage> = { read: 'parse', start: 'convert', library: 'parse', parse: 'parse', geometry: 'convert', write: 'convert', convert: 'convert', timeout: 'convert', validate: 'map', internal: 'convert' };
+
 /** 리비전 하나를 변환한다. 실패해도 throw하지 않고 revisions.failure에 남긴다 */
 export async function convertRevision(db: Db, revisionId: string, opts: { makeCurrent?: boolean } = {}): Promise<{ ok: boolean; failure?: ConvertFailure }> {
   const [rev] = await db.select().from(revisions).where(eq(revisions.id, revisionId));
   if (!rev) return { ok: false, failure: { step: 'read', message: 'Version not found' } };
   await db.update(revisions).set({ status: 'converting', failure: null }).where(eq(revisions.id, rev.id));
+  await setProgress(db, rev.id, 'parse', 0);
   const [project] = await db.select().from(projects).where(eq(projects.id, rev.projectId));
   // 바로 앞 (변환된) 리비전 — 차이(revision.json)와 안정 ID 이어 붙이기에 쓴다
   const [prev] = await db.select().from(revisions)
     .where(and(eq(revisions.projectId, rev.projectId), lt(revisions.number, rev.number), eq(revisions.status, 'ready')))
     .orderBy(desc(revisions.number)).limit(1);
   const out = await mkdtemp(join(tmpdir(), 'lefa-pack-'));
+  let ticker: ReturnType<typeof setInterval> | undefined;
   const fail = async (failure: ConvertFailure) => {
-    await db.update(revisions).set({ status: 'failed', failure }).where(eq(revisions.id, rev.id));
+    clearInterval(ticker);
+    const stage = STAGE_OF_STEP[failure.step] ?? 'convert';
+    await db.update(revisions).set({ status: 'failed', failure, progress: { stage, pct: 0, at: new Date().toISOString() } }).where(eq(revisions.id, rev.id));
     await rm(out, { recursive: true, force: true });
     return { ok: false, failure };
   };
   try {
-    if ((await exists(rev.sourceFileKey)) === null) return await fail({ step: 'read', message: 'The uploaded file is missing.' });
+    const size = await exists(rev.sourceFileKey);
+    if (size === null) return await fail({ step: 'read', message: 'The uploaded file is missing.' });
+    await setProgress(db, rev.id, 'convert', 0);
+    // litor-pack은 진행을 알려 주지 않는다 — 파일 크기로 걸릴 시간을 어림해 퍼센트를 올린다 (끝나기 전엔 95%를 넘지 않는다)
+    const started = Date.now(); const est = Math.max(3000, (size / (400 * 1024)) * 1000);
+    ticker = setInterval(() => { void setProgress(db, rev.id, 'convert', 95 * (1 - Math.exp(-(Date.now() - started) / est))).catch(() => {}); }, 1500);
     const r = await runLitorPack(storagePath(rev.sourceFileKey), out, { previous: prev?.packageKey ? storagePath(prev.packageKey) : undefined, name: project?.title });
+    clearInterval(ticker);
     if (!r.ok) return await fail(r.failure);
+    await setProgress(db, rev.id, 'map', 30);
     let pkg: LoadedPackage;
     try { pkg = await readPackage(out); } catch (e) { return await fail({ step: 'validate', message: (e as Error).message.slice(0, 500) }); }
+    await setProgress(db, rev.id, 'preview', 40);
     const key = packageKey(rev.projectId, rev.id);
     await putDir(key, out);
     const m = pkg.manifest;
+    // 변환하는 동안 올린 사람이 취소했으면 (리비전이 지워졌으면) 여기서 멈춘다
+    const [still] = await db.select({ id: revisions.id }).from(revisions).where(eq(revisions.id, rev.id));
+    if (!still) return { ok: false, failure: { step: 'cancelled', message: 'The upload was cancelled.' } };
+    const publish = !!project && (opts.makeCurrent || !project.currentRevisionId);
     await db.update(revisions).set({
       status: 'ready', packageKey: key, modelHash: m.model.source_hash, schemaVersion: m.schema_version, partCount: m.counts.instances,
       capabilities: { view3d: m.capabilities.view_3d, partSelection: m.capabilities.part_selection, poses: m.capabilities.poses }, failure: null,
+      progress: { stage: publish ? 'publish' : 'preview', pct: 100, at: new Date().toISOString() },
     }).where(eq(revisions.id, rev.id));
-    if (project && (opts.makeCurrent || !project.currentRevisionId)) await setCurrentRevision(db, project.id, rev.id);
+    if (publish) await setCurrentRevision(db, project!.id, rev.id);
     return { ok: true };
   } catch (e) {
     return await fail({ step: 'internal', message: (e as Error).message.slice(0, 500) });
   } finally {
+    clearInterval(ticker);
     await rm(out, { recursive: true, force: true });
   }
 }
 
 export const REBASE_TEXT: Record<RebaseReason, string> = { carried: 'Carried over', removed: 'The part was removed', replaced: 'The part was replaced', moved: 'The part moved', recolored: 'The part changed colour', no_stable_id: 'Parts could not be matched' };
+
+export type RebasePreview = { follow: number; review: { commentId: string; number: number; partId: string | null; reason: RebaseReason }[]; ready: boolean };
+
+/** setCurrentRevision을 미리 돌려 본다 (아무것도 바꾸지 않는다): 지금 버전의 프로젝트 주석 중 새 버전으로 따라갈 것 · 확인이 필요한 것 */
+export async function previewRebase(db: Db, projectId: string, revisionId: string): Promise<RebasePreview> {
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  const from = project?.currentRevisionId;
+  if (!project || !from || from === revisionId) return { follow: 0, review: [], ready: true };
+  const open = await db.select({ a: annotations }).from(annotations).innerJoin(comments, eq(comments.id, annotations.commentId))
+    .where(and(eq(annotations.revisionId, from), eq(comments.targetKind, 'project'), eq(comments.targetId, projectId), inArray(annotations.status, ['open', 'needs_review'])));
+  const [to] = await db.select().from(revisions).where(eq(revisions.id, revisionId));
+  if (!to?.packageKey) return { follow: open.length, review: [], ready: false };
+  const diff = await readFile(join(storagePath(to.packageKey), 'revision.json'), 'utf8').then((t) => parsePackageFile('revision', JSON.parse(t)))
+    .catch(() => ({ added: [], removed: [], moved: [], recolored: [], replaced: [] }));
+  const parts = parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(to.packageKey), 'parts.json'), 'utf8')));
+  const present = new Set(parts.instances.map((i) => i.id));
+  const reasons: [string[], RebaseReason][] = [[diff.removed, 'removed'], [diff.replaced, 'replaced'], [diff.moved, 'moved'], [diff.recolored, 'recolored']];
+  let follow = 0; const review: RebasePreview['review'] = [];
+  for (const { a } of open) {
+    const ids = [a.partId, a.otherPartId].filter((x): x is bigint => x !== null).map(String);
+    let reason: RebaseReason | null = ids.length === 0 ? null : ids.some((id) => !present.has(id)) ? 'removed' : null;
+    for (const [list, why] of reasons) if (!reason && ids.some((id) => list.includes(id))) reason = why;
+    if (reason) review.push({ commentId: a.commentId, number: a.number, partId: a.partId === null ? null : String(a.partId), reason }); else follow++;
+  }
+  return { follow, review, ready: true };
+}
 
 /**
  * 프로젝트의 현재 버전을 바꾼다. 프로젝트(3D 모델 탭)에 달린 열린 주석은 새 버전으로 옮긴다:

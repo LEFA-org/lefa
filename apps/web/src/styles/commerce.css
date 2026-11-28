@@ -1,0 +1,114 @@
+/* commerce 화면 (Figma 맞추기) — globals.css 뒤에 붙는다. 색은 Ultima 토큰만 (라이트 · 다크 둘 다) */
+
+/* ── 공통: 경로 · 더 보기 · 표 패널 · 폼 바닥 */
+.lf-cm-crumbs { margin-bottom: 14px; font-size: 13px; }
+.lf-cm-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.lf-cm-crumbs li { display: inline-flex; align-items: center; gap: 2px; color: var(--color-text-secondary); }
+.lf-cm-crumbs li svg { color: var(--color-text-tertiary); }
+.lf-cm-crumbs a { color: var(--color-text-secondary); }
+.lf-cm-crumbs a:hover { color: var(--color-text-primary); }
+.lf-cm-crumbs [aria-current='page'] { color: var(--color-text-primary); font-weight: 500; }
+.lf-cm-more { align-self: flex-start; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; color: var(--color-text-secondary); cursor: pointer; }
+.lf-cm-more:hover { color: var(--color-text-primary); text-decoration: underline; }
+.lf-cm-flush { padding: 0; overflow: hidden; }
+.lf-cm-flush .lf-table th:first-child, .lf-cm-flush .lf-table td:first-child { padding-left: 16px; }
+.lf-cm-flush .lf-table th:last-child, .lf-cm-flush .lf-table td:last-child { padding-right: 16px; }
+.lf-cm-flush .lf-table tr:last-child td { border-bottom: 0; }
+.lf-cm-soft { background: var(--color-bg-surface-2); }
+.lf-cm-tablewrap { overflow-x: auto; }
+.lf-cm-cform__foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.lf-cm-request .lf-cm-cform__foot { flex-direction: row-reverse; justify-content: flex-end; }
+.lf-cm-request .lf-cm-cform__foot .lf-caption { max-width: 420px; }
+.lf-cm-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lf-cm-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.lf-cm-pos { color: var(--color-feedback-success); }
+
+/* 기록: 점 · 제목 · 시간, 아래 한 줄 */
+.lf-cm-hist { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.lf-cm-hist li { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 10px; }
+.lf-cm-hist__dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--color-text-tertiary); }
+.lf-cm-hist li[data-tone='success'] .lf-cm-hist__dot { background: var(--color-feedback-success); }
+.lf-cm-hist li[data-tone='danger'] .lf-cm-hist__dot { background: var(--color-feedback-danger); }
+.lf-cm-hist__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-cm-hist__row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 20px; }
+.lf-cm-hist__row time { flex: none; }
+
+/* 수량 − 숫자 + */
+.lf-cm-qty { display: inline-flex; align-items: center; height: 32px; border: 1px solid var(--color-border-default); border-radius: 8px; background: var(--color-bg-field); overflow: hidden; }
+.lf-cm-qty button { display: grid; place-items: center; width: 30px; height: 100%; border: 0; background: none; color: var(--color-icon-secondary); cursor: pointer; }
+.lf-cm-qty button:hover:not(:disabled) { background: var(--color-state-hover); color: var(--color-icon-primary); }
+.lf-cm-qty button:disabled { opacity: .35; cursor: default; }
+.lf-cm-qty input { width: 44px; height: 100%; border: 0; border-inline: 1px solid var(--color-border-subtle); background: none; color: var(--color-text-primary); font: inherit; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.lf-cm-qty input::-webkit-outer-spin-button, .lf-cm-qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.lf-cm-qty input:focus { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+
+/* ── 구매자 (DC) */
+.lf-dc-steps { margin: 20px 0; }
+.lf-cm-waitbox { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-cm-waitbox svg { flex: none; margin-top: 2px; color: var(--color-icon-secondary); }
+.lf-cm-waitbox b { font-weight: 500; font-size: 14px; }
+.lf-dc-total { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 360px; margin-left: auto; }
+.lf-dc-cta { display: flex; flex-direction: column; gap: 12px; }
+.lf-dc-cta__pcs { display: none; font-weight: 400; }
+.lf-cm-mlines { display: none; margin: 0; padding: 0; list-style: none; }
+.lf-cm-mlines li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-cm-mlines__main { min-width: 0; }
+.lf-cm-mlines__name { font-size: 15px; line-height: 22px; }
+.lf-cm-mlines__side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; font-variant-numeric: tabular-nums; }
+.lf-cm-orderrow { display: flex; flex-direction: column; gap: 8px; }
+.lf-cm-orderrow:hover { background: var(--color-state-hover-raised); }
+.lf-dc-mbar { display: none; }
+
+/* ── 운영 (OPS) */
+.lf-cm-opstabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--color-border-subtle); overflow-x: auto; }
+.lf-cm-opstabs a { position: relative; padding: 10px 12px; font-size: 14px; color: var(--color-text-secondary); white-space: nowrap; }
+.lf-cm-opstabs a:hover { color: var(--color-text-primary); }
+.lf-cm-opstabs a[aria-current='page'] { color: var(--color-text-primary); font-weight: 500; }
+.lf-cm-opstabs a[aria-current='page']::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--color-text-primary); }
+.lf-cm-filterchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-cm-fchip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; border: 1px solid var(--color-border-default); border-radius: 999px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-cm-fchip span { color: var(--color-text-tertiary); }
+.lf-cm-fchip:hover { background: var(--color-state-hover); color: var(--color-text-primary); }
+.lf-cm-fchip[aria-current='page'] { background: var(--color-state-selected); border-color: transparent; color: var(--color-text-primary); }
+.lf-cm-fchip[aria-current='page'] span { color: var(--color-text-secondary); }
+.lf-cm-shortfall { border: 1px solid color-mix(in srgb, var(--color-feedback-warning) 35%, transparent); }
+.lf-cm-warn-icon { color: var(--color-feedback-warning); }
+.lf-cm-shipgrid { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+.lf-cm-po .lf-table td { vertical-align: middle; }
+.lf-cm-supplier__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lf-cm-supplier__chev { color: var(--color-icon-secondary); transition: transform .15s; }
+.lf-cm-supplier__head[aria-expanded='true'] .lf-cm-supplier__chev { transform: rotate(180deg); }
+.lf-cm-import { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+.lf-cm-statcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.lf-cm-stat { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.lf-cm-stat b { font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-cm-stat[data-tone='danger'] b { color: var(--color-feedback-danger); }
+.lf-cm-mismatch { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--color-feedback-danger-bg); color: var(--color-text-primary); font-size: 14px; }
+.lf-cm-mismatch > svg { flex: none; margin-top: 3px; color: var(--color-feedback-danger); }
+.lf-cm-mismatch > div { flex: 1; min-width: 0; }
+.lf-cm-mismatch b { font-weight: 500; }
+.lf-cm-mismatch p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+
+/* ── 좁은 화면 (DCM): 표 대신 목록, 결제 버튼은 아래에 붙는다 */
+@media (max-width: 760px) {
+  /* 단계 표시: 지금 단계 이름만 (나머지는 번호 · 체크) */
+  .lf-dc .ult-step:not([data-state='current']) .ult-step__text { display: none; }
+  .lf-dc .ult-step__line { min-width: 8px; margin: 0 4px; }
+  .lf-dc .lf-dc-table { display: none; }
+  .lf-dc .lf-cm-mlines { display: block; }
+  .lf-dc .lf-dc-total { max-width: none; }
+  .lf-dc .lf-dc-cta { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 5; margin: 0 -20px; padding: 12px 20px; background: var(--color-bg-surface-1); border-top: 1px solid var(--color-border-subtle); }
+  .lf-dc .lf-dc-cta__pcs { display: inline; }
+  .lf-dc-mbar { display: block; position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 5; margin: 16px -16px 0; padding: 12px 16px; background: var(--color-bg-canvas); border-top: 1px solid var(--color-border-subtle); }
+  .lf-dc-mbar .ult-button { width: 100%; }
+  .lf-dc .lf-cm-crumbs { display: none; }
+  .lf-cm-grid2, .lf-cm-grid3, .lf-cm-shipgrid { grid-template-columns: 1fr; }
+  .lf-cm-statcards { grid-template-columns: 1fr; }
+  .lf-cm-import { grid-template-columns: 1fr; }
+  .lf-cm-request .lf-cm-cform__foot { flex-direction: column-reverse; align-items: stretch; }
+}
+
+@media print {
+  .lf-header, .lf-tabbar, .lf-testmode, .lf-cm-crumbs, .lf-dc-mbar, .lf-dc .ult-button, .lf-dc [aria-label='Help'] { display: none !important; }
+}
+.lf-cm-intro .lf-code { padding: 1px 5px; }

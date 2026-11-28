@@ -1,4 +1,4 @@
-import { Bookmark, Boxes, ListChecks } from 'lucide-react';
+import { Bookmark, Boxes, ListChecks, MapPin } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -7,8 +7,9 @@ import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
-import { Alert, EmptyState, Progress } from '@/ui';
-import { plural, timeAgo, type FeedPostData, type ProjectCardData } from '@api/lib/view';
+import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
+import { Alert, Button, Chip, EmptyState, NativeSelect, Progress, Tab, TabList, Tabs } from '@/ui';
+import { plural, timeAgo, type FeedPostData } from '@api/lib/view';
 import type { load } from '@api/loaders/library';
 
 export const clientLoader = apiClientLoader<typeof load>('library');
@@ -19,18 +20,23 @@ type Tab = (typeof TABS)[number][0];
 type Data = Loaded<typeof load>;
 type Parts = Extract<Data, { tab: 'parts' }>;
 type WantedData = Extract<Data, { tab: 'wanted' }>;
+type Saved = Extract<Data, { tab: 'projects' }>;
 
 export default function LibraryPage() {
   const d = useLoaderData<typeof clientLoader>();
+  const router = useRouter();
   const tab = d.tab as Tab;
   const href = (t: Tab) => (t === 'projects' ? '/library' : `/library?tab=${t}`);
   return (
     <main className="lf-page">
-      <h1 className="lf-title" style={{ marginBottom: 16 }}>Library</h1>
-      <nav className="lf-tabnav lf-row lf-scroll-x" aria-label="Library">
-        {TABS.map(([t, l]) => <LinkButton key={t} href={href(t)} variant={tab === t ? 'soft' : 'ghost'} aria-current={tab === t ? 'page' : undefined}>{l}</LinkButton>)}
-      </nav>
-      {d.tab === 'projects' && <SavedProjects projects={d.projects} />}
+      <div className="lf-libhead"><h1 className="lf-title">Library</h1><span className="lf-caption">Things you saved</span></div>
+      <Tabs value={tab} defaultValue="projects" onValueChange={(t) => router.push(href(t as Tab), { scroll: false })} className="lf-libtabs">
+        <TabList aria-label="Library">{TABS.map(([t, l]) => <Tab key={t} value={t} count={d.counts[t] || undefined}>{l}</Tab>)}</TabList>
+      </Tabs>
+      {(tab === 'projects' || tab === 'posts') && (
+        <p className="lf-libhint"><MapPin size={16} aria-hidden /><span><span className="lf-hide-mobile">Looking for a 3D comment? Open it from its notification or a shared link — it takes you to the exact pin.</span><span className="lf-mobile-only">3D comments open from their notification or a shared link.</span></span></p>
+      )}
+      {d.tab === 'projects' && <SavedProjects d={d} />}
       {d.tab === 'posts' && <SavedPosts posts={d.posts} userId={d.userId} />}
       {d.tab === 'parts' && <MyParts inv={d.inv} build={d.build} colors={d.colors} />}
       {d.tab === 'wanted' && <Wanted lists={d.lists} />}
@@ -38,9 +44,38 @@ export default function LibraryPage() {
   );
 }
 
-function SavedProjects({ projects }: { projects: ProjectCardData[] }) {
-  return projects.length ? <div className="lf-grid">{projects.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
-    : <EmptyState icon={<Bookmark size={20} />} title="Nothing saved yet" description="Tap the bookmark on any project to keep it here." actions={<LinkButton href="/explore?view=gallery" variant="primary">Browse the gallery</LinkButton>} />;
+/** 저장한 프로젝트 거르기: 카테고리 · Buildable · 3D + 정렬. 상태는 주소에 */
+function LibraryToolbar({ categories, sort }: { categories: string[]; sort: Saved['sort'] }) {
+  const router = useRouter(); const path = usePathname(); const sp = useSearchParams();
+  const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (!v) n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
+  const has3d = sp.get('3d') === '1'; const buildable = sp.get('buildable') === '1';
+  return (
+    <div className="lf-toolbar__row lf-libtools">
+      <div className="lf-scroll-x">
+        <NativeSelect aria-label="Category" value={sp.get('category') ?? ''} onChange={(e) => set('category', e.target.value)} style={{ width: 170 }}>
+          <option value="">All categories</option>
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        </NativeSelect>
+        <Chip selected={buildable} onClick={() => set('buildable', buildable ? null : '1')}>Buildable</Chip>
+        <Chip selected={has3d} onClick={() => set('3d', has3d ? null : '1')}>3D available</Chip>
+      </div>
+      <NativeSelect aria-label="Sort" value={sort} onChange={(e) => set('sort', e.target.value === 'saved' ? null : e.target.value)} style={{ width: 160 }}>
+        <option value="saved">Recently saved</option><option value="updated">Recently updated</option><option value="title">Title</option>
+      </NativeSelect>
+    </div>
+  );
+}
+
+function SavedProjects({ d }: { d: Saved }) {
+  const router = useRouter();
+  if (!d.counts.projects) return <EmptyState icon={<Bookmark size={20} />} title="Nothing saved yet" description="Tap the bookmark on any project to keep it here." actions={<LinkButton href="/explore?view=gallery" variant="primary">Browse the gallery</LinkButton>} />;
+  return (
+    <div className="lf-stack" style={{ gap: 16 }}>
+      <LibraryToolbar categories={d.categories} sort={d.sort} />
+      {d.projects.length ? <div className="lf-grid">{d.projects.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
+        : <EmptyState icon={<Bookmark size={20} />} title="No saved projects match" description="Remove a filter to see everything you saved." actions={<Button variant="primary" onClick={() => router.replace('/library', { scroll: false })}>Clear filters</Button>} />}
+    </div>
+  );
 }
 
 function SavedPosts({ posts, userId }: { posts: FeedPostData[]; userId: string }) {

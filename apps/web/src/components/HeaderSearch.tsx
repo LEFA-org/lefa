@@ -1,4 +1,4 @@
-import { Box, Clock, Hash, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Box, Clock, CornerDownLeft, Hash, Search, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SearchInput } from 'ultima-ds';
@@ -16,8 +16,11 @@ function writeRecent(list: string[]) {
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* 저장 못 해도 검색은 된다 */ }
 }
 
-type Item = { key: string; href: string; query?: string; icon: ReactNode; label: ReactNode; meta?: string; onRemove?: () => void };
-type Group = { title: string; action?: ReactNode; items: Item[] };
+type Item = { key: string; href: string; query?: string; icon?: ReactNode; label: ReactNode; meta?: string; onRemove?: () => void };
+// chips: 태그처럼 줄바꿈되는 알약으로 보인다 (키보드로는 다른 항목과 똑같이 고른다)
+type Group = { title: string; action?: ReactNode; items: Item[]; chips?: boolean };
+
+const creatorMeta = (c: SearchSuggest['creators'][number]) => [c.topCategory ?? 'Creator', plural(c.followers, 'follower')].join(' · ');
 
 export function HeaderSearch() {
   const router = useRouter();
@@ -66,12 +69,13 @@ export function HeaderSearch() {
   const groups: Group[] = term ? [
     { title: '', items: [{ key: 'go', href: searchHref(term), query: term, icon: <Search size={16} />, label: <>Search for <b>“{term}”</b></> }] },
     { title: 'Projects', items: data.projects.map((p) => ({ key: `p${p.id}`, href: `/projects/${p.id}`, query: term, icon: p.cover ? <img src={p.cover} alt="" className="lf-hsearch__thumb" /> : <span className="lf-hsearch__thumb"><Box size={14} /></span>, label: p.title, meta: [p.owner, p.category].filter(Boolean).join(' · ') })) },
-    { title: 'Creators', items: data.creators.map((c) => ({ key: `c${c.id}`, href: profileHref(c), query: term, icon: <CreatorAvatar c={c} size="sm" />, label: c.displayName, meta: [c.handle && `@${c.handle}`, plural(c.followers, 'follower')].filter(Boolean).join(' · ') })) },
+    { title: 'Creators', items: data.creators.map((c) => ({ key: `c${c.id}`, href: profileHref(c), icon: <CreatorAvatar c={c} size="sm" />, label: c.displayName, meta: creatorMeta(c) })) },
     { title: 'Tags', items: data.tags.map((t) => ({ key: `t${t}`, href: searchHref(t), query: t, icon: <Hash size={16} />, label: t })) },
   ] : [
-    { title: 'Recent', action: recent.length > 0 && <button type="button" className="lf-hsearch__clear" onClick={() => { setRecent([]); writeRecent([]); }}>Clear</button>,
+    { title: 'Recent searches', action: recent.length > 0 && <button type="button" className="lf-hsearch__clear" onClick={() => { setRecent([]); writeRecent([]); }}>Clear all</button>,
       items: recent.map((r) => ({ key: `r${r}`, href: searchHref(r), query: r, icon: <Clock size={16} />, label: r, onRemove: () => removeRecent(r) })) },
-    { title: 'Trending tags', items: data.tags.map((t) => ({ key: `t${t}`, href: searchHref(t), query: t, icon: <Hash size={16} />, label: t })) },
+    { title: 'Popular tags', chips: true, items: data.tags.map((t) => ({ key: `t${t}`, href: searchHref(t), query: t, label: `#${t}` })) },
+    { title: 'Creators', items: data.creators.map((c) => ({ key: `c${c.id}`, href: profileHref(c), icon: <CreatorAvatar c={c} size="sm" />, label: c.displayName, meta: creatorMeta(c) })) },
   ];
   const shown = groups.filter((g) => g.items.length > 0);
   const flat = shown.flatMap((g) => g.items);
@@ -106,7 +110,10 @@ export function HeaderSearch() {
           {shown.map((g) => (
             <div key={g.title || 'top'} role="group" aria-label={g.title || 'Search'}>
               {g.title && <div className="lf-hsearch__head" role="presentation"><span>{g.title}</span>{g.action}</div>}
-              {g.items.map((item) => {
+              {g.chips ? <div className="lf-hsearch__chips">{g.items.map((item) => {
+                const i = ++index;
+                return <div key={item.key} id={optId(i)} role="option" aria-selected={i === active} className="lf-hsearch__chip" onPointerEnter={() => setActive(i)} onClick={() => go(item)}>{item.label}</div>;
+              })}</div> : g.items.map((item) => {
                 const i = ++index;
                 return (
                   <div key={item.key} id={optId(i)} role="option" aria-selected={i === active} className="lf-hsearch__item"
@@ -119,6 +126,11 @@ export function HeaderSearch() {
               })}
             </div>
           ))}
+          <div className="lf-hsearch__foot" aria-hidden>
+            <span><kbd><ArrowUp size={12} /></kbd><kbd><ArrowDown size={12} /></kbd>Navigate</span>
+            <span><kbd><CornerDownLeft size={12} /></kbd>Search</span>
+            <span><kbd>esc</kbd>Close</span>
+          </div>
         </div>
       )}
     </div>

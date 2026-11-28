@@ -1,7 +1,7 @@
 import { getViewer } from '@api/lib/auth';
 import { creators } from '@api/lib/queries/creators';
 import { trendingTags } from '@api/lib/queries/discovery';
-import { feedPosts } from '@api/lib/queries/posts';
+import { feedPostsFiltered, type FeedFilters } from '@api/lib/queries/posts';
 import { categories, galleryProjects } from '@api/lib/queries/projects';
 import type { LoadArgs } from '@api/wire';
 
@@ -17,6 +17,7 @@ export async function load({ sp }: LoadArgs) {
     ]);
     return { view: 'gallery' as const, tab, items, total, cats };
   }
-  const [posts, suggested, cats, tags] = await Promise.all([feedPosts(viewer?.id ?? null, tab), creators(viewer?.id ?? null, 'recommended', undefined, 4), categories(), trendingTags()]);
-  return { view: 'feed' as const, tab, posts, suggested, cats, tags, viewerId: viewer?.id ?? null, signedIn: !!viewer };
+  const filters: FeedFilters = { kind: (['progress', 'showcase', 'general'] as const).find((k) => k === sp.kind), has3d: sp['3d'] === '1', category: sp.category || undefined };
+  const [posts, suggested, cats, tags] = await Promise.all([feedPostsFiltered(viewer?.id ?? null, tab, filters), creators(viewer?.id ?? null, 'recommended', undefined, 4), categories(), trendingTags()]);
+  return { view: 'feed' as const, tab, filters, posts, suggested, cats, tags, viewerId: viewer?.id ?? null, signedIn: !!viewer };
 }

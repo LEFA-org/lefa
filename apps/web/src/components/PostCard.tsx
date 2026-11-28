@@ -1,4 +1,5 @@
-import { Box, ChevronRight, MessageCircle } from 'lucide-react';
+import { Box, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
+import { useState } from 'react';
 import Link from '@/components/Link';
 import { Tag } from '@/ui';
 import { compact, plural, profileHref, timeAgo, type FeedPostData } from '@api/lib/view';
@@ -23,17 +24,10 @@ export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | 
           <span className="lf-caption">{p.author.handle ? `@${p.author.handle} · ` : ''}{timeAgo(p.createdAt)}</span>
           <Tag color="neutral">{KIND_LABEL[p.kind]}</Tag>
         </div>
-        <PostMenu postId={p.id} mine={viewerId === p.author.id} />
+        <PostMenu postId={p.id} mine={viewerId === p.author.id} author={p.author} />
       </div>
       {p.body && <Link href={href} className="lf-post__body">{p.body}</Link>}
-      {first && (
-        <div className="lf-thumb lf-post__media">
-          <Link href={p.media[0] ? href : `${href}?mode=3d`} aria-label="Open post"><img src={first.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></Link>
-          {p.media.length > 1 && <span className="lf-pill" style={{ top: 12, right: 12 }}>1 / {p.media.length}</span>}
-          {p.has3d && <Link href={`${href}?mode=3d`} className="lf-view3d"><span className="lf-pill" style={{ position: 'static', height: 32, padding: '0 12px', fontSize: 14 }}><Box size={16} />View in 3D</span></Link>}
-          {first.credit && <span className="lf-credit">{first.credit}</span>}
-        </div>
-      )}
+      {first && <FeedMedia p={p} first={first} href={href} />}
       {p.project && (
         <Link href={`/projects/${p.project.id}`} className="lf-post__project">
           {p.project.cover && <img src={p.project.cover.url} alt="" />}
@@ -51,5 +45,26 @@ export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | 
       {p.topComment && <p className="lf-post__comment"><b>{p.topComment.author}</b>{p.topComment.body}</p>}
       {p.comments > 1 && <Link href={`${href}#comments`} className="lf-caption">View all {p.comments} comments</Link>}
     </article>
+  );
+}
+
+/** 피드 카드의 사진: 여러 장이면 넘겨 본다 (번호 · 화살표 · 점) */
+function FeedMedia({ p, first, href }: { p: FeedPostData; first: NonNullable<FeedPostData['media'][number]>; href: string }) {
+  const [i, setI] = useState(0);
+  const n = p.media.length;
+  const cur = n ? p.media[Math.min(i, n - 1)]! : first;
+  const step = (d: number) => (e: React.MouseEvent) => { e.preventDefault(); setI((x) => (x + d + n) % n); };
+  return (
+    <div className="lf-thumb lf-post__media">
+      <Link href={n ? href : `${href}?mode=3d`} aria-label="Open post"><img src={cur.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></Link>
+      {n > 1 && <>
+        <span className="lf-pill" style={{ top: 12, right: 12 }}>{i + 1} / {n}</span>
+        {i > 0 && <button type="button" className="lf-carousel__arrow" data-side="prev" aria-label="Previous photo" onClick={step(-1)}><ChevronLeft size={16} /></button>}
+        {i < n - 1 && <button type="button" className="lf-carousel__arrow" data-side="next" aria-label="Next photo" onClick={step(1)}><ChevronRight size={16} /></button>}
+        <span className="lf-carousel__dots" aria-hidden>{p.media.map((m, k) => <span key={m.id} data-on={k === i || undefined} />)}</span>
+      </>}
+      {p.has3d && <Link href={`${href}?mode=3d`} className="lf-view3d"><span className="lf-pill" style={{ position: 'static', height: 32, padding: '0 12px', fontSize: 14 }}><Box size={16} />View in 3D</span></Link>}
+      {cur.credit && <span className="lf-credit">{cur.credit}</span>}
+    </div>
   );
 }

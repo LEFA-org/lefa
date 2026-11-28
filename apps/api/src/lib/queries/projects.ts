@@ -43,3 +43,18 @@ export async function categories(): Promise<{ name: string; count: number }[]> {
   const rows = await db.execute(sql`select category as name, count(*)::int as count from projects where status = 'published' and category <> '' group by category order by count desc, category`);
   return rows as unknown as { name: string; count: number }[];
 }
+
+/** 고른 순서대로 카드 (프로필의 Featured). 볼 수 없는 것은 빠진다 */
+export async function projectCardsByIds(viewerId: string | null, ids: string[]): Promise<ProjectCardData[]> {
+  const valid = ids.filter((id) => /^[0-9a-f-]{36}$/.test(id));
+  if (!valid.length) return [];
+  const rows = await db.execute(sql`${cardSelect(viewerId)} where pr.id in (${sql.join(valid.map((id) => sql`${id}::uuid`), sql`, `)}) and pr.status = 'published'`);
+  const byId = new Map((rows as unknown as Row[]).map((r) => [r.id as string, toCard(r)]));
+  return valid.map((id) => byId.get(id)).filter((c): c is ProjectCardData => !!c);
+}
+
+/** 프로필 머리 배경이 없을 때 쓸 사진: 가장 최근에 공개한 프로젝트 표지 */
+export async function latestCover(ownerId: string): Promise<ProjectCardData['cover']> {
+  const rows = await db.execute(sql`select ${mediaJson(sql`pr.cover_media_id`)} as cover from projects pr where pr.owner_id = ${ownerId} and pr.status = 'published' and pr.cover_media_id is not null order by pr.published_at desc nulls last limit 1`);
+  return toMedia((rows as unknown as Row[])[0]?.cover as Parameters<typeof toMedia>[0]);
+}

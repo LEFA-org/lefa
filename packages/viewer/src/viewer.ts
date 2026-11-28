@@ -118,6 +118,15 @@ export class ModelViewer {
     this.controls.update(); this.dirty = true;
   }
   resetCamera(ms = 450) { if (this.home) this.setCamera(this.home, ms); }
+  /** 가까이(f < 1) · 멀리(f > 1) — 보는 점은 그대로 */
+  zoomBy(f: number, ms = 250) {
+    const c = this.getCamera(); const t = new Vector3(...c.target);
+    const pos = new Vector3(...c.position).sub(t).multiplyScalar(f);
+    const len = Math.min(Math.max(pos.length(), this.controls.minDistance), this.controls.maxDistance);
+    this.setCamera({ ...c, position: t.clone().add(pos.setLength(len)).toArray() as Vec3 }, ms);
+  }
+  /** 끌어서 돌리기 켜기 · 끄기 */
+  set orbit(on: boolean) { this.controls.enableRotate = on; }
   /** 부품 하나가 화면 가운데 오도록 */
   focus(id: string, ms = 450) {
     const box = this.boxOf(id);
@@ -146,6 +155,30 @@ export class ModelViewer {
     const local = hit.point.clone().applyMatrix4(inv);
     const localNormal = hit.face ? hit.face.normal.clone().normalize().toArray() as Vec3 : null;
     return { index, id: this.parts.instances[index]!.id, localPoint: round(local.toArray() as Vec3), localNormal: localNormal && round(localNormal), world: hit.point.toArray() as Vec3 };
+  }
+
+  /** 부품 id가 없는 모델: 맞은 표면 점 (모델 좌표) */
+  pickSurface(x: number, y: number): Vec3 | null {
+    if (!this.root) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ray = new Raycaster(); ray.firstHitOnly = true;
+    ray.setFromCamera(new Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), this.camera);
+    const hit = ray.intersectObject(this.root, true).find((h) => h.object.visible);
+    return hit ? round(hit.point.clone().applyMatrix4(this.root.matrixWorld.clone().invert()).toArray() as Vec3) : null;
+  }
+
+  /** 부품이 화면에서 차지하는 사각형 (요소 기준 px) — 마우스를 올린 부품의 점선 테두리 */
+  screenRect(id: string): { x: number; y: number; w: number; h: number } | null {
+    const box = this.boxOf(id); if (!box) return null;
+    const w = this.host.clientWidth; const h = this.host.clientHeight;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const q = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(this.camera);
+      if (q.z > 1) return null;
+      const sx = (q.x + 1) / 2 * w, sy = (1 - q.y) / 2 * h;
+      x0 = Math.min(x0, sx); y0 = Math.min(y0, sy); x1 = Math.max(x1, sx); y1 = Math.max(y1, sy);
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
   select(id: string | null) {
@@ -214,6 +247,8 @@ export class ModelViewer {
 
   // ── 핀
   pinWorld(p: Pin): Vector3 | null {
+    // 표면 핀 (부품 id 없음): localPoint가 모델 좌표
+    if (!p.partId && this.root) return new Vector3(...p.localPoint).applyMatrix4(this.root.matrixWorld);
     const k = this.indexOfId.get(p.partId);
     if (k === undefined || !this.root) return null;
     return new Vector3(...p.localPoint).applyMatrix4(this.root.matrixWorld.clone().multiply(this.posed[k]!));

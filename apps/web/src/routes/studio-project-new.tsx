@@ -3,6 +3,7 @@ import { ActionForm } from '@/components/studio/Forms';
 import { ProjectFields } from '@/components/studio/ProjectFields';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
+import { Breadcrumb } from '@/ui';
 import type { load } from '@api/loaders/studio-project-new';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project-new');
@@ -11,10 +12,12 @@ export const meta = () => studioTitle('New project');
 
 export default function NewProject() {
   return (
-    <div className="lf-stack lf-narrow" style={{ gap: 20 }}>
-      <h1 className="lf-title">New project</h1>
-      <p className="lf-caption">Start with the basics. Next you can add photos and upload the model — it stays a draft until you publish.</p>
-      <ActionForm action={createProject} submit="Create project"><ProjectFields /></ActionForm>
+    <div className="lf-stack lf-narrow" style={{ gap: 16 }}>
+      <Breadcrumb items={[{ label: 'Projects', href: '/studio/projects' }, { label: 'New project' }]} />
+      <section className="lf-panel lf-stack lf-se__card" aria-label="New project">
+        <div><h1 className="lf-h2">New project</h1><p className="lf-caption">Start with the basics. Next you can add photos and upload the model — it stays a draft until you publish.</p></div>
+        <ActionForm action={createProject} submit="Create project"><ProjectFields /></ActionForm>
+      </section>
     </div>
   );
 }
