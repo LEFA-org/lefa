@@ -1,5 +1,6 @@
 import { ArrowLeft, FileText, FolderOpen, LayoutDashboard, MessageSquareText, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { LinkButton } from '@/components/LinkButton';
@@ -9,6 +10,7 @@ import { NavLink } from '@/components/NavLink';
 import { UserMenu } from '@/components/UserMenu';
 import { requireViewer } from '@/lib/auth';
 import { studioStats } from '@/lib/queries/studio';
+import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 
 export const metadata: Metadata = { title: { template: '%s · Studio · Lefa', default: 'Studio · Lefa' } };
 
@@ -32,7 +34,7 @@ export default async function StudioLayout({ children }: { children: ReactNode }
             </nav>
             <div className="lf-studio__foot">
               <Link href="/explore" className="lf-row lf-caption" style={{ gap: 6 }}><ArrowLeft size={14} />Back to Lefa</Link>
-              <UserMenu viewer={viewer} />
+              <UserMenu viewer={viewer} theme={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
             </div>
           </aside>
           <main className="lf-studio__main">{children}</main>
