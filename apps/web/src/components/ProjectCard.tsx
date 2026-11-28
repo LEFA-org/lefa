@@ -1,7 +1,7 @@
 import { Box } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/Link';
 import { Tag } from '@/ui';
-import type { ProjectCardData } from '@/lib/view';
+import type { ProjectCardData } from '@api/lib/view';
 import { CreatorLink } from './CreatorChip';
 import { SaveButton } from './SocialButtons';
 

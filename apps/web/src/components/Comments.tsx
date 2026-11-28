@@ -1,12 +1,11 @@
-'use client';
 import { MapPin, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '@/components/Link';
+import { useRouter } from '@/lib/navigation';
 import { useState, useTransition } from 'react';
 import { Button, DropdownMenu, IconButton, MenuItem, Tag, Textarea, useToast } from 'ultima-ds';
-import { addComment, deleteComment, editComment } from '@/app/actions/comments';
-import type { CommentData } from '@/lib/queries/comments';
-import { profileHref, timeAgo } from '@/lib/view';
+import { addComment, deleteComment, editComment } from '@/actions/comments';
+import type { CommentData } from '@api/lib/queries/comments';
+import { profileHref, timeAgo } from '@api/lib/view';
 import { CreatorAvatar } from './CreatorChip';
 import { useLoginPrompt } from './LoginPrompt';
 

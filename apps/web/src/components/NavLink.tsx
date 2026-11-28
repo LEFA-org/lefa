@@ -1,6 +1,5 @@
-'use client';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import Link from '@/components/Link';
+import { usePathname } from '@/lib/navigation';
 import type { ReactNode } from 'react';
 
 export function NavLink({ href, match, icon, plain, exact, label, children }: { href: string; match: string; icon?: boolean; plain?: boolean; exact?: boolean; label?: string; children: ReactNode }) {

@@ -1,4 +1,3 @@
-'use client';
 import type { ProjectPermissions } from '@lefa/db';
 import { Field, Input, NativeSelect, Textarea } from 'ultima-ds';
 

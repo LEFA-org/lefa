@@ -1,4 +1,3 @@
-'use client';
 import type { ReactNode } from 'react';
 import { en, LocaleProvider, ToastProvider } from 'ultima-ds';
 

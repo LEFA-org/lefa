@@ -1,5 +1,4 @@
-'use client';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigation';
 import { useEffect } from 'react';
 
 // 변환 중인 버전이 있으면 몇 초마다 다시 그린다

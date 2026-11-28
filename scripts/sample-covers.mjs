@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })).newPage();
-await p.goto(`${base}/login`); await p.fill('input[name=email]', 'samples@lefa.local'); await p.fill('input[name=password]', 'lefa-demo-1');
+await p.goto(`${base}/login`); await p.waitForSelector('html[data-hydrated]', { state: 'attached' }); await p.fill('input[name=email]', 'samples@lefa.local'); await p.fill('input[name=password]', 'lefa-demo-1');
 await Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/login')), p.click('button[type=submit]')]);
 await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
 const links = [...new Set(await p.locator('a[href^="/projects/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href').split('?')[0])))];

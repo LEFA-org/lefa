@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/Link';
 import type { ReactNode } from 'react';
 
 // 링크인데 Ultima 버튼처럼 보이는 것. <Link><Button/></Link>는 대화형 요소 중첩이라 쓰지 않는다

@@ -1,0 +1,59 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useNavigate, useRevalidator, useRouteLoaderData, type LoaderFunctionArgs } from 'react-router';
+import 'wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css';
+import 'ultima-ds/styles.css';
+import './globals.css';
+import { Providers } from '@/components/Providers';
+import { setNav } from '@/lib/api';
+import { apiFetch } from '@/lib/api.server';
+import { title } from '@/lib/meta';
+import type { RootData } from '@/lib/root';
+import type { load as loadRoot } from '@api/loaders/root';
+import { parseTheme, THEME_COOKIE, THEME_SCRIPT } from '@api/lib/theme';
+
+export async function loader({ request }: LoaderFunctionArgs): Promise<RootData> {
+  const cookie = request.headers.get('cookie') ?? '';
+  const theme = parseTheme(cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);
+  return { ...(await apiFetch<Awaited<ReturnType<typeof loadRoot>>>('root', request)), theme };
+}
+
+export const meta = () => title(null);
+
+export function Layout({ children }: { children: ReactNode }) {
+  const data = useRouteLoaderData('root') as RootData | undefined;
+  // 테마는 첫 HTML에만 그린다. 그 뒤로는 ThemeControls가 문서에 직접 쓴다 ('system'이면 THEME_SCRIPT가 기기 설정으로 고친다)
+  const [pref] = useState(data?.theme ?? 'system');
+  return (
+    <html lang="en" data-theme={pref === 'light' ? 'light' : 'dark'} data-theme-pref={pref} suppressHydrationWarning>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f4" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <Meta />
+        <Links />
+      </head>
+      <body>
+        <Providers>{children}</Providers>
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+/** 액션(rpc)이 끝난 뒤 이동 · 다시 읽기를 할 수 있게 라우터를 넘겨 둔다 */
+function NavBridge() {
+  const navigate = useNavigate();
+  const { revalidate } = useRevalidator();
+  useEffect(() => { setNav({ navigate, revalidate }); }, [navigate, revalidate]);
+  useEffect(() => { document.documentElement.dataset.hydrated = '1'; }, []); // e2e가 누르기 전에 기다린다
+  return null;
+}
+
+export default function App() {
+  return <><NavBridge /><Outlet /></>;
+}
+
+export { ErrorPage as ErrorBoundary } from '@/components/ErrorPage';

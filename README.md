@@ -7,7 +7,8 @@ Litor(데스크톱 편집기)가 만들고 계산한 것을 웹에서 감상·�
 
 ## 구조
 ```
-apps/web/                Next.js (App Router) + Ultima — 사이트 · 스튜디오 · 3D 패키지 API · Litor API
+apps/web/                React Router (Vite, 공개 화면은 SSR) + Ultima — 사이트 · 스튜디오 화면
+apps/api/                Hono API — 화면 데이터(/api/load) · 액션(/api/rpc) · 3D 패키지 · 파일 · Litor API
 apps/worker/             작업 큐 워커(모델 변환) · 시드 · lefa CLI
 packages/db/             Postgres 스키마 (Drizzle) · 마이그레이션
 packages/model-package/  LEFA Model Package v1 타입 · 검증기 — Litor litor_pack에서 생성
@@ -25,7 +26,7 @@ cp .env.example .env
 pnpm install
 (cd ../litor && cargo build --release -p litor_pack)   # 변환기 → ../litor/target/release/litor-pack
 pnpm db:start && pnpm db:migrate
-pnpm dev                 # 웹 http://localhost:3000 + 변환 워커
+pnpm dev                 # 웹 http://localhost:3000 + API :3100 + 변환 워커 (웹이 /api · /files를 API로 넘긴다)
 pnpm db:seed             # 데모 데이터 (모든 계정 비밀번호 lefa-demo-1: alex · mira · jun · sana · theo · noah · samples @lefa.local)
 pnpm seed:covers         # 3D 샘플의 표지를 뷰어 렌더로 (dev 서버가 떠 있을 때)
 ```

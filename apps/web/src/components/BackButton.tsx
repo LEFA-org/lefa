@@ -1,6 +1,5 @@
-'use client';
 import { ArrowLeft } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigation';
 import { IconButton } from 'ultima-ds';
 
 // 이 사이트 안에서 왔으면 뒤로, 바로 들어왔으면 fallback으로

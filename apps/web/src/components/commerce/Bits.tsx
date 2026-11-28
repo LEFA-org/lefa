@@ -1,12 +1,12 @@
 import { FlaskConical } from 'lucide-react';
-import { TEST_MODE } from '@/lib/commerce/payments';
-import { krw } from '@/lib/commerce/pricing';
-import { timeAgo } from '@/lib/view';
+import { krw } from '@api/lib/commerce/pricing';
+import { timeAgo } from '@api/lib/view';
+import { useRoot } from '@/lib/root';
 import { Stepper, Tag, Timeline, TimelineItem } from '@/ui';
 
 /** 실결제가 꺼져 있다는 표시 — 출시 게이트 전에는 늘 보인다 */
 export function TestModeBanner() {
-  if (!TEST_MODE) return null;
+  if (!useRoot().testMode) return null;
   return <div className="lf-testmode" role="note"><FlaskConical size={16} aria-hidden /><span><b>Test mode.</b> Payments are simulated and no parts are shipped. Real sales start after Lefa’s business and payment checks are done.</span></div>;
 }
 
