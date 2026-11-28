@@ -3,7 +3,7 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'no
 import { promisify } from 'node:util';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { profiles, sessions, users } from '@lefa/db';
 import { db } from './db';
@@ -42,13 +42,13 @@ export async function endSession(): Promise<void> {
   jar.delete(COOKIE);
 }
 
-export type Viewer = { id: string; email: string; handle: string | null; displayName: string; avatarKey: string | null };
+export type Viewer = { id: string; email: string; handle: string | null; displayName: string; avatarKey: string | null; role: string };
 
 /** 지금 요청의 로그인 사용자. 요청마다 한 번만 조회한다 */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const rows = await db.select({ id: users.id, email: users.email, handle: profiles.handle, displayName: profiles.displayName, avatarKey: sql<string | null>`(select storage_key from media where id = ${profiles.avatarMediaId})` })
+  const rows = await db.select({ id: users.id, email: users.email, role: users.role, handle: profiles.handle, displayName: profiles.displayName, avatarKey: sql<string | null>`(select storage_key from media where id = ${profiles.avatarMediaId})` })
     .from(sessions).innerJoin(users, eq(users.id, sessions.userId)).innerJoin(profiles, eq(profiles.userId, users.id))
     .where(and(eq(sessions.id, tokenId(token)), gt(sessions.expiresAt, new Date()))).limit(1);
   return rows[0] ?? null;
@@ -63,3 +63,10 @@ export async function requireViewer(next: string): Promise<Viewer> {
 
 /** 외부로 튕기지 않게: 같은 사이트 경로만 받는다 */
 export { safeNext } from './redirect';
+
+/** /ops — 운영자만. 아니면 404처럼 보인다(있는지조차 알리지 않는다) */
+export async function requireStaff(): Promise<Viewer> {
+  const v = await getViewer();
+  if (!v || v.role !== 'staff') notFound();
+  return v;
+}

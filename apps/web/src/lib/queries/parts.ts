@@ -50,8 +50,8 @@ export async function canBuild(userId: string, limit = 5): Promise<{ id: string;
 export type WantedSummary = { id: string; name: string; projectId: string | null; projectTitle: string | null; kinds: number; pieces: number; received: number; updatedAt: string };
 export async function wantedListsOf(userId: string): Promise<WantedSummary[]> {
   const rows = await db.select({ id: wantedLists.id, name: wantedLists.name, projectId: wantedLists.projectId, projectTitle: projects.title, updatedAt: wantedLists.updatedAt,
-    kinds: sql<number>`(select count(*)::int from wanted_lines l where l.list_id = ${wantedLists.id})`, pieces: sql<number>`(select coalesce(sum(qty),0)::int from wanted_lines l where l.list_id = ${wantedLists.id})`,
-    received: sql<number>`(select coalesce(sum(least(received, qty)),0)::int from wanted_lines l where l.list_id = ${wantedLists.id})` })
+    kinds: sql<number>`(select count(*)::int from wanted_lines l where l.list_id = wanted_lists.id)`, pieces: sql<number>`(select coalesce(sum(qty),0)::int from wanted_lines l where l.list_id = wanted_lists.id)`,
+    received: sql<number>`(select coalesce(sum(least(received, qty)),0)::int from wanted_lines l where l.list_id = wanted_lists.id)` })
     .from(wantedLists).leftJoin(projects, eq(projects.id, wantedLists.projectId)).where(eq(wantedLists.ownerId, userId)).orderBy(desc(wantedLists.updatedAt));
   return rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() }));
 }

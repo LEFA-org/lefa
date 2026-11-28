@@ -15,6 +15,7 @@ const check = async (name, fn) => {
   catch (e) { failed++; results.push(`✗ ${name}: ${e.message.split('\n')[0]}`); }
 };
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
+const expectCount = async (page, name, n) => { for (let i = 0; i < 40 && (await page.getByRole('button', { name }).count()) !== n; i++) await page.waitForTimeout(250); };
 const cleanup = (...args) => execFileSync('pnpm', ['-s', '--filter', '@lefa/worker', 'e2e:cleanup', ...args], { stdio: 'inherit' });
 
 const started = new Date().toISOString();
@@ -83,6 +84,47 @@ await check('import parts and see them in Build this', async () => {
   expect(/^6\b/.test(have), `Build this shows “${have.replace(/\n/g, ' ')}”, expected 6 pieces`);
   const xml = await (await p.request.get(p.url().split('?')[0].replace('/projects/', '/api/projects/') + '/missing?format=bricklink')).text();
   expect(xml.includes('<INVENTORY>') && !xml.includes('<ITEMID>3641</ITEMID>'), 'missing-parts XML still lists the tyres you own');
+});
+
+await check('buy missing parts from Lefa (test mode): quote → pay → ops → delivered → My parts', async () => {
+  // 구매자: Sample Car Parts → Get parts → 견적 요청
+  await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
+  await p.locator('a[href^="/projects/"]', { hasText: 'Sample Car' }).first().click(); await p.waitForURL(/\/projects\//);
+  await p.goto(p.url().split('?')[0] + '?tab=parts', { waitUntil: 'networkidle' });
+  await Promise.all([p.waitForURL(/\/get-parts\//), p.getByRole('button', { name: 'Get parts from Lefa' }).click()]);
+  const getParts = p.url();
+  await p.getByRole('button', { name: 'Request a quote' }).click();
+  await p.getByText('We’re checking stock with our suppliers').waitFor({ timeout: 8000 });
+  // 운영자: 견적 승인
+  const ops = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); ops.on('dialog', (d) => d.accept());
+  await ops.goto(`${base}/login`); await ops.fill('input[name=email]', 'ops@lefa.local'); await ops.fill('input[name=password]', 'lefa-demo-1');
+  await Promise.all([ops.waitForURL((u) => !u.pathname.startsWith('/login')), ops.click('button[type=submit]')]);
+  await ops.goto(`${base}/ops/quotes`, { waitUntil: 'networkidle' });
+  await Promise.all([ops.waitForURL(/\/ops\/quotes\/.+/), ops.locator('tr', { hasText: email }).locator('a').first().click()]);
+  await ops.getByRole('button', { name: 'Approve and send' }).click(); await ops.getByText('Ready to buy').waitFor({ timeout: 8000 });
+  // 구매자: 결제
+  await p.goto(getParts, { waitUntil: 'networkidle' });
+  await Promise.all([p.waitForURL(/\/checkout\//), p.getByRole('link', { name: 'Continue to checkout' }).click()]);
+  await p.fill('input[name=name]', 'E2E Tester'); await p.fill('input[name=phone]', '010-0000-0000'); await p.fill('textarea[name=address]', '1 Test-ro, Seoul');
+  if (await p.getByText(/Buy only the/).count()) await p.getByText(/Buy only the/).click();
+  await p.getByText(/I agree to the sale terms/).click();
+  await Promise.all([p.waitForURL(/\/orders\//), p.getByRole('button', { name: /Place order/ }).click()]);
+  const order = p.url().split('?')[0]; const orderId = order.split('/').pop();
+  await p.getByRole('button', { name: 'Pay with test card' }).click(); await p.getByRole('button', { name: 'Pay with test card' }).waitFor({ state: 'detached', timeout: 8000 });
+  // 운영자: 발주 → 확인 → 검수 → 배송 → 배달
+  await ops.goto(`${base}/ops/orders/${orderId}`, { waitUntil: 'networkidle' });
+  await ops.getByRole('button', { name: 'Draft purchase orders' }).click(); await ops.getByRole('button', { name: 'Mark as ordered' }).first().waitFor({ timeout: 8000 });
+  while (await ops.getByRole('button', { name: 'Mark as ordered' }).count()) { const n = await ops.getByRole('button', { name: 'Mark as ordered' }).count(); await ops.getByRole('button', { name: 'Mark as ordered' }).first().click(); await expectCount(ops, 'Mark as ordered', n - 1); }
+  while (await ops.getByRole('button', { name: 'Save inspection' }).count()) { const n = await ops.getByRole('button', { name: 'Save inspection' }).count(); await ops.getByRole('button', { name: 'Save inspection' }).first().click(); await expectCount(ops, 'Save inspection', n - 1); }
+  await ops.fill('input[name=tracking]', 'E2E-0001'); await ops.getByRole('button', { name: 'Mark as shipped' }).click();
+  await ops.getByRole('button', { name: 'Mark delivered' }).click(); await ops.getByRole('button', { name: 'Mark delivered' }).waitFor({ state: 'detached', timeout: 8000 });
+  // 구매자: 받은 부품을 내 부품에 → 주문 완료, Build this에 반영
+  await p.goto(order, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Add to My parts' }).click(); await p.getByRole('button', { name: 'Add to My parts' }).waitFor({ state: 'detached', timeout: 8000 });
+  await p.reload({ waitUntil: 'networkidle' });
+  expect(await p.getByText('Completed', { exact: true }).count() > 0, 'order isn’t completed');
+  expect(!(await p.getByText('Supplier confirmed').count()), 'buyer sees internal supplier steps');
+  const res = await p.request.get(`${base}/ops/quotes`); expect(!(await res.text()).includes('Approve and send') && !(await res.text()).includes('To review'), 'a member can see Ops');
 });
 
 await check('pin a comment to a part in 3D', async () => {

@@ -1,4 +1,5 @@
-import { Boxes, Download, ListPlus, PackageCheck } from 'lucide-react';
+import { Boxes, Download, ListPlus, PackageCheck, ShoppingBag } from 'lucide-react';
+import { getPartsForProject } from '@/app/actions/commerce';
 import { createWantedFromProject, addProjectParts } from '@/app/actions/parts';
 import { LinkButton } from '@/components/LinkButton';
 import { ActionButton } from '@/components/studio/ActionButton';
@@ -31,7 +32,8 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
           {empty ? <LinkButton href="/library?tab=parts" variant="primary" icon={<Boxes size={16} />}>Add my parts</LinkButton> : <>
             <ActionButton action={addProjectParts.bind(null, projectId)} variant="ghost" size="md" icon={<PackageCheck size={16} />} confirm="Add every part of this model to My parts?">I built this</ActionButton>
             {s.missingPieces > 0 && <a className="ult-button" data-variant="secondary" data-size="md" href={exportHref('bricklink')} download><Download size={16} aria-hidden /><span className="ult-button__label">BrickLink XML</span></a>}
-            {s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId)} variant="primary" size="md" icon={<ListPlus size={16} />}>Save as Wanted List</ActionButton>}
+            {s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId)} variant="secondary" size="md" icon={<ListPlus size={16} />}>Save as Wanted List</ActionButton>}
+            {s.missingPieces > 0 && <ActionButton action={getPartsForProject.bind(null, projectId, revisionId)} variant="primary" size="md" icon={<ShoppingBag size={16} />}>Get parts from Lefa</ActionButton>}
           </>}
         </div>
       </div>
