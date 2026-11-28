@@ -1,0 +1,47 @@
+// Postgres 작업 큐 — SKIP LOCKED로 여러 워커가 겹치지 않게 하나씩 가져간다
+import { eq, sql } from 'drizzle-orm';
+import { jobs, type Db } from '@lefa/db';
+import { convertRevision } from './convert';
+
+export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean } };
+export type JobKind = keyof JobPayloads;
+const MAX_ATTEMPTS = 3;
+
+export async function enqueue<K extends JobKind>(db: Db, kind: K, payload: JobPayloads[K]): Promise<string> {
+  const [j] = await db.insert(jobs).values({ kind, payload }).returning({ id: jobs.id });
+  await db.execute(sql`select pg_notify('lefa_jobs', ${j!.id})`);
+  return j!.id;
+}
+
+type Claimed = { id: string; kind: JobKind; payload: Record<string, unknown>; attempts: number };
+
+export async function claim(db: Db): Promise<Claimed | null> {
+  // 오래 잠긴 작업(워커가 죽은 경우)은 10분 뒤 다시 가져간다
+  const rows = await db.execute(sql`
+    update jobs set status = 'running', locked_at = now(), attempts = attempts + 1
+    where id = (select id from jobs where (status = 'queued' and run_after <= now()) or (status = 'running' and locked_at < now() - interval '10 minutes')
+      order by run_after for update skip locked limit 1)
+    returning id, kind, payload, attempts`) as unknown as Claimed[];
+  return rows[0] ?? null;
+}
+
+export async function runJob(db: Db, job: Claimed): Promise<void> {
+  try {
+    if (job.kind === 'convert_revision') {
+      const p = job.payload as JobPayloads['convert_revision'];
+      await convertRevision(db, p.revisionId, { makeCurrent: p.makeCurrent }); // 변환 실패는 revisions.failure에 남는다 — 작업 자체는 끝
+    } else throw new Error(`Unknown job kind ${job.kind}`);
+    await db.update(jobs).set({ status: 'done', error: null }).where(eq(jobs.id, job.id));
+  } catch (e) {
+    const retry = job.attempts < MAX_ATTEMPTS;
+    await db.update(jobs).set({ status: retry ? 'queued' : 'failed', error: (e as Error).message, lockedAt: null,
+      runAfter: new Date(Date.now() + 2 ** job.attempts * 5000) }).where(eq(jobs.id, job.id));
+  }
+}
+
+/** 큐가 빌 때까지 처리 (테스트 · 시드에서) */
+export async function drain(db: Db): Promise<number> {
+  let n = 0;
+  for (let j = await claim(db); j; j = await claim(db)) { await runJob(db, j); n++; }
+  return n;
+}

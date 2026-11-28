@@ -1,7 +1,5 @@
 packages:
-  - backend
-  - frontend
-  - dashboard
+  - apps/*
   - packages/*
 allowBuilds:
   esbuild: true

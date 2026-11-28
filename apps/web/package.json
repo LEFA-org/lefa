@@ -1,0 +1,39 @@
+{
+  "name": "@lefa/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lefa/db": "workspace:*",
+    "@lefa/model-package": "workspace:*",
+    "@lefa/pipeline": "workspace:*",
+    "@lefa/viewer": "workspace:*",
+    "@next/env": "16.4.6",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.73.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "ultima-ds": "file:../../../../ultima",
+    "wanted-sans": "1.0.3"
+  },
+  "dependenciesMeta": {
+    "ultima-ds": {
+      "injected": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.1"
+  }
+}

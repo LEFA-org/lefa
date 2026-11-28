@@ -1,0 +1,49 @@
+'use client';
+import { Bookmark, Heart } from 'lucide-react';
+import { useOptimistic, useState, useTransition } from 'react';
+import { Button } from 'ultima-ds';
+import { toggleFollow, toggleLike, toggleSave } from '@/app/actions/social';
+import { compact } from '@/lib/view';
+import { useLoginPrompt } from './LoginPrompt';
+
+export function LikeButton({ postId, liked, count }: { postId: string; liked: boolean; count: number }) {
+  const prompt = useLoginPrompt();
+  const [state, setState] = useState({ liked, count });
+  const [opt, setOpt] = useOptimistic(state);
+  const [, start] = useTransition();
+  return (
+    <Button variant="ghost" size="sm" aria-pressed={opt.liked} aria-label={opt.liked ? 'Unlike' : 'Like'}
+      leadingIcon={<Heart size={16} fill={opt.liked ? 'currentColor' : 'none'} />}
+      onClick={() => start(async () => {
+        const next = { liked: !state.liked, count: state.count + (state.liked ? -1 : 1) };
+        setOpt(next);
+        const r = await toggleLike(postId);
+        if (!r.ok) prompt('like this'); else setState({ liked: r.on, count: state.count + (r.on === state.liked ? 0 : r.on ? 1 : -1) });
+      })}>{compact(opt.count)}</Button>
+  );
+}
+
+export function SaveButton({ kind, id, saved, label = true, overlay }: { kind: 'post' | 'project'; id: string; saved: boolean; label?: boolean; overlay?: boolean }) {
+  const prompt = useLoginPrompt();
+  const [on, setOn] = useState(saved);
+  const [, start] = useTransition();
+  const click = () => start(async () => { setOn(!on); const r = await toggleSave(kind, id); if (!r.ok) { setOn(on); prompt('save this'); } else setOn(r.on); });
+  if (overlay) return (
+    <button type="button" className="lf-overlay-btn" aria-pressed={on} aria-label={on ? 'Remove from library' : 'Save'} onClick={(e) => { e.preventDefault(); e.stopPropagation(); click(); }}>
+      <Bookmark size={16} fill={on ? 'currentColor' : 'none'} />
+    </button>
+  );
+  return <Button variant="ghost" size="sm" aria-pressed={on} leadingIcon={<Bookmark size={16} fill={on ? 'currentColor' : 'none'} />} onClick={click}>{label ? (on ? 'Saved' : 'Save') : null}</Button>;
+}
+
+export function FollowButton({ userId, following, size = 'sm', primary }: { userId: string; following: boolean; size?: 'sm' | 'md'; primary?: boolean }) {
+  const prompt = useLoginPrompt();
+  const [on, setOn] = useState(following);
+  const [, start] = useTransition();
+  return (
+    <Button variant={on ? 'ghost' : primary ? 'primary' : 'secondary'} size={size} aria-pressed={on}
+      onClick={(e) => { e.preventDefault(); start(async () => { setOn(!on); const r = await toggleFollow(userId); if (!r.ok) { setOn(on); prompt('follow creators'); } else setOn(r.on); }); }}>
+      {on ? 'Following' : 'Follow'}
+    </Button>
+  );
+}

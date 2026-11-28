@@ -1,0 +1,24 @@
+// 작업 워커: 큐를 비우고, 새 작업 알림(LISTEN lefa_jobs)이나 15초마다 다시 본다
+import { connect } from '@lefa/db';
+import { claim, litorPackBin, runJob } from '@lefa/pipeline';
+
+const { db, client } = connect(process.env.DATABASE_URL);
+let wake: (() => void) | null = null;
+await client.listen('lefa_jobs', () => wake?.());
+console.log(`worker ready — converter ${litorPackBin()}`);
+
+let stopping = false;
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { stopping = true; wake?.(); });
+
+while (!stopping) {
+  const job = await claim(db);
+  if (job) {
+    const t = Date.now();
+    await runJob(db, job);
+    console.log(`${job.kind} ${JSON.stringify(job.payload)} — ${Date.now() - t}ms`);
+    continue;
+  }
+  await new Promise<void>((r) => { wake = r; setTimeout(r, 15_000); });
+  wake = null;
+}
+await client.end();
