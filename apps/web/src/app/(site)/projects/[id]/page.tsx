@@ -9,6 +9,8 @@ import { LinkButton } from '@/components/LinkButton';
 import { MediaCarousel } from '@/components/MediaCarousel';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
+import { BuildThis } from '@/components/parts/BuildThis';
+import { buildThis, inventoryPieces } from '@/lib/queries/parts';
 import { PostCard } from '@/components/PostCard';
 import { ShareButton } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
@@ -77,7 +79,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
         ? <div className="lf-grid">{p.media.map((m) => <a key={m.id} href={m.url} className="lf-thumb" style={{ aspectRatio: '4 / 3' }}><img src={m.url} alt="" loading="lazy" />{m.credit && <span className="lf-credit">{m.credit}</span>}</a>)}</div>
         : <EmptyState title="No photos yet" description="Photos from this project’s posts show up here." />)}
       {tab === 'log' && <BuildLog projectId={p.id} viewerId={viewer?.id ?? null} isOwner={p.isOwner} />}
-      {tab === 'parts' && (parts ? <PartsTable lines={parts.lines} total={parts.total} />
+      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewer?.id ?? null} />
         : <EmptyState icon={<Lock size={20} />} title="The parts list isn’t shared" description={access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.'} />)}
       {tab === 'instructions' && parts && <Instructions revisionId={sel!.id} projectId={p.id} steps={parts.steps} step={Number(sp.step) || 1} canDownload={p.permissions.allowDownloads} />}
       {tab === '3d' && sel && <ThreeD p={p} sel={sel} viewerId={viewer?.id ?? null} canAnnotate={!!access?.canComment3d && !!viewer} pin={sp.pin} pose={sp.pose} shot={sp.shot} />}
@@ -167,4 +169,14 @@ async function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot }: { p: N
       </aside>
     </div>
   );
+}
+
+// Parts 탭: 내 부품과 견준 Build this + 부품 표
+async function PartsTab({ projectId, revisionId, parts, viewerId }: { projectId: string; revisionId: string; parts: NonNullable<Awaited<ReturnType<typeof bom>>>; viewerId: string | null }) {
+  const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, revisionId), inventoryPieces(viewerId)]) : [null, 0];
+  const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing }])) : undefined;
+  return (<>
+    <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} />
+    <PartsTable lines={parts.lines} total={parts.total} status={status} />
+  </>);
 }
