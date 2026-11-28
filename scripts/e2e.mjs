@@ -18,12 +18,19 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const expectCount = async (page, name, n) => { for (let i = 0; i < 40 && (await page.getByRole('button', { name }).count()) !== n; i++) await page.waitForTimeout(250); };
 const cleanup = (...args) => execFileSync('pnpm', ['-s', '--filter', '@lefa/worker', 'e2e:cleanup', ...args], { stdio: 'inherit' });
 
+// 화면이 하이드레이션을 마치고(html[data-hydrated]) 브라우저에서 읽는 데이터까지 그린 뒤에 누른다
+const ready = (page) => {
+  const settle = async () => { await page.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 20000 }); await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 20000 }); };
+  for (const k of ['goto', 'reload']) { const f = page[k].bind(page); page[k] = async (...a) => { const r = await f(...a); await settle(); return r; }; }
+  return page;
+};
+
 const started = new Date().toISOString();
 cleanup(); // 지난번에 중간에 멈춘 실행이 남긴 것
 
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-const p = await ctx.newPage();
+const p = ready(await ctx.newPage());
 const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[34]/.test(m.text()) && errors.push(m.text().slice(0, 200)));
 const email = `e2e-${Date.now()}@lefa.local`;
 let projectUrl = '';
@@ -96,7 +103,7 @@ await check('buy missing parts from Lefa (test mode): quote → pay → ops → 
   await p.getByRole('button', { name: 'Request a quote' }).click();
   await p.getByText('We’re checking stock with our suppliers').waitFor({ timeout: 8000 });
   // 운영자: 견적 승인
-  const ops = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); ops.on('dialog', (d) => d.accept());
+  const ops = ready(await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage()); ops.on('dialog', (d) => d.accept());
   await ops.goto(`${base}/login`); await ops.fill('input[name=email]', 'ops@lefa.local'); await ops.fill('input[name=password]', 'lefa-demo-1');
   await Promise.all([ops.waitForURL((u) => !u.pathname.startsWith('/login')), ops.click('button[type=submit]')]);
   await ops.goto(`${base}/ops/quotes`, { waitUntil: 'networkidle' });
@@ -125,7 +132,9 @@ await check('buy missing parts from Lefa (test mode): quote → pay → ops → 
   await p.reload({ waitUntil: 'networkidle' });
   expect(await p.getByText('Completed', { exact: true }).count() > 0, 'order isn’t completed');
   expect(!(await p.getByText('Supplier confirmed').count()), 'buyer sees internal supplier steps');
-  const res = await p.request.get(`${base}/ops/quotes`); expect(!(await res.text()).includes('Approve and send') && !(await res.text()).includes('To review'), 'a member can see Ops');
+  // 운영 화면은 브라우저에서 읽는다 — API가 막는지, 화면이 404인지 둘 다 본다
+  const res = await p.request.get(`${base}/api/load/ops-quotes?__p=%7B%7D&__path=%2Fops%2Fquotes`); expect((await res.text()).includes('"notFound":true'), 'a member can read Ops data');
+  await p.goto(`${base}/ops/quotes`); expect(await p.getByText('Page not found').count() > 0 && await p.getByText('To review').count() === 0, 'a member can see Ops');
 });
 
 await check('pin a comment to a part in 3D', async () => {
@@ -170,7 +179,7 @@ await check('the new project shows its 3D model, parts and instructions', async 
 });
 
 await check('the sample owner gets notified about the pin', async () => {
-  const p2 = await (await b.newContext()).newPage();
+  const p2 = ready(await (await b.newContext()).newPage());
   await p2.goto(`${base}/login`); await p2.fill('input[name=email]', 'samples@lefa.local'); await p2.fill('input[name=password]', 'lefa-demo-1');
   await Promise.all([p2.waitForURL((u) => !u.pathname.startsWith('/login')), p2.click('button[type=submit]')]);
   await p2.goto(`${base}/notifications`);

@@ -1,10 +1,9 @@
-'use client';
 import { Camera, Star, Trash2, Upload } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Field, IconButton, Input, Tooltip, useToast } from 'ultima-ds';
-import { addProjectPhotos, removeProjectPhoto, setCover, uploadModel, type ActionState } from '@/app/studio/actions';
-import type { MediaRef } from '@/lib/view';
+import { addProjectPhotos, removeProjectPhoto, setCover, uploadModel, type ActionState } from '@/actions/studio';
+import type { MediaRef } from '@api/lib/view';
 
 export function PhotoManager({ projectId, media, coverId }: { projectId: string; media: MediaRef[]; coverId: string | null }) {
   const input = useRef<HTMLInputElement>(null); const [pending, start] = useTransition();

@@ -1,10 +1,10 @@
 import { Boxes, Download, ListPlus, PackageCheck, ShoppingBag } from 'lucide-react';
-import { getPartsForProject } from '@/app/actions/commerce';
-import { createWantedFromProject, addProjectParts } from '@/app/actions/parts';
+import { getPartsForProject } from '@/actions/commerce';
+import { createWantedFromProject, addProjectParts } from '@/actions/parts';
 import { LinkButton } from '@/components/LinkButton';
 import { ActionButton } from '@/components/studio/ActionButton';
-import type { BuildThis as Result } from '@/lib/queries/parts';
-import { plural } from '@/lib/view';
+import type { BuildThis as Result } from '@api/lib/queries/parts';
+import { plural } from '@api/lib/view';
 import { Progress } from '@/ui';
 
 // 프로젝트 › Parts 위: 내 부품과 견준 결과 (로그인하지 않았으면 안내만)

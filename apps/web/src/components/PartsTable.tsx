@@ -1,9 +1,8 @@
-'use client';
 import { useMemo, useState } from 'react';
 import { SearchInput, SegmentedControl, Tag } from 'ultima-ds';
-import type { BomLine } from '@/lib/queries/project';
-import type { Status } from '@/lib/parts/compare';
-import { plural } from '@/lib/view';
+import type { BomLine } from '@api/lib/queries/project';
+import type { Status } from '@api/lib/parts/compare';
+import { plural } from '@api/lib/view';
 
 export type LineStatus = { status: Status; have: number; missing: number };
 type View = 'all' | 'have' | 'missing';

@@ -20,7 +20,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() !== 'error') return; const t = m.text(); errors.push(/Hydration/.test(t) ? 'Hydration mismatch:\n' + t.split('\n').filter((l) => /^\s*[+-] /.test(l)).slice(0, 16).join('\n') : t); });
 if (as) {
-  await page.goto(`${base}/login`);
+  await page.goto(`${base}/login`); await page.waitForSelector('html[data-hydrated]', { state: 'attached' });
   await page.fill('input[name=email]', `${as}@lefa.local`);
   await page.fill('input[name=password]', 'lefa-demo-1');
   await Promise.all([page.waitForURL((u) => !u.pathname.startsWith('/login')), page.click('button[type=submit]')]);

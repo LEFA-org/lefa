@@ -1,8 +1,7 @@
-'use client';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { MenuItem, SegmentedControl } from 'ultima-ds';
-import { THEME_COOKIE, type ThemePref } from '@/lib/theme';
+import { THEME_COOKIE, type ThemePref } from '@api/lib/theme';
 
 export const THEMES: { value: ThemePref; label: string; icon: React.ReactNode }[] = [
   { value: 'system', label: 'System', icon: <Monitor size={16} /> },

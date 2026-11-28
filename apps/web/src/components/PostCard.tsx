@@ -1,7 +1,7 @@
 import { Box, ChevronRight, MessageCircle } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/Link';
 import { Tag } from '@/ui';
-import { compact, plural, profileHref, timeAgo, type FeedPostData } from '@/lib/view';
+import { compact, plural, profileHref, timeAgo, type FeedPostData } from '@api/lib/view';
 import { CreatorAvatar } from './CreatorChip';
 import { PostMenu } from './PostMenu';
 import { LinkButton } from './LinkButton';

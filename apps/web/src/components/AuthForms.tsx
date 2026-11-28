@@ -1,8 +1,7 @@
-'use client';
-import Link from 'next/link';
+import Link from '@/components/Link';
 import { useActionState } from 'react';
 import { Alert, Button, Checkbox, Field, Input } from 'ultima-ds';
-import { login, requestReset, resetPassword, signup, type FormState } from '@/app/(auth)/actions';
+import { login, requestReset, resetPassword, signup, type FormState } from '@/actions/auth';
 
 const errorBox = (s: FormState) => s?.error ? <Alert tone="danger" title={s.error} /> : null;
 

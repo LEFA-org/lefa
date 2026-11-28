@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @lefa/web --filter @lefa/worker dev",
+    "dev": "pnpm --parallel --filter @lefa/api --filter @lefa/web --filter @lefa/worker dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

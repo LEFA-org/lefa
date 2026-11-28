@@ -1,5 +1,4 @@
-'use client';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, Chip, NativeSelect, Tag, Tooltip } from 'ultima-ds';
 
 // Category · 3D available · Buildable + 정렬. 상태는 URL에 — 공유 · 새로고침해도 같다

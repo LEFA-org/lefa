@@ -40,14 +40,14 @@
 | 코드 | 현 기능 | 직접판매에서 재사용 |
 |---|---|---|
 | `packages/db/src/schema.ts` | `inventoryItems`, `wantedLists`, `wantedLines`, `projects`, `revisions` | 내 부품 / Wanted / 원본 Project 연관 |
-| `apps/web/src/lib/queries/project.ts` | `bom(revisionId)` | 프로젝트 BOM 기준 수량 |
-| `apps/web/src/lib/parts/compare.ts` | 필요량 vs 보유량, `needsCheck` 제외 | 부족 부품 산정 |
+| `apps/api/src/lib/queries/project.ts` | `bom(revisionId)` | 프로젝트 BOM 기준 수량 |
+| `apps/api/src/lib/parts/compare.ts` | 필요량 vs 보유량, `needsCheck` 제외 | 부족 부품 산정 |
 | `apps/web/src/components/parts/BuildThis.tsx` | 'Build this', Wanted 생성, XML | **Get parts / Buy missing parts** CTA 추가 |
-| `apps/web/src/app/actions/parts.ts` | BrickLink XML / Rebrickable CSV 가져오기, 보유 부품, Wanted | 유저의 BOM 준비·매핑 검토 |
-| `apps/web/src/app/(site)/library/wanted/[id]/page.tsx` | Wanted 목록·수량·내보내기 | **견적받기** 진입점 |
-| `apps/web/src/lib/parts/catalog.ts` | LDraw 부품 번호 및 매핑 | 공급업체 SKU→정규 PartKey 매핑 |
+| `apps/api/src/actions/parts.ts` | BrickLink XML / Rebrickable CSV 가져오기, 보유 부품, Wanted | 유저의 BOM 준비·매핑 검토 |
+| `apps/web/src/routes/wanted.tsx` | Wanted 목록·수량·내보내기 | **견적받기** 진입점 |
+| `apps/api/src/lib/parts/catalog.ts` | LDraw 부품 번호 및 매핑 | 공급업체 SKU→정규 PartKey 매핑 |
 | `packages/pipeline` + Worker | 변환 및 작업 큐 | 별도 조달 작업 프로세스로 확장(업무 큐는 분리) |
-| Next.js App Router + Drizzle + Postgres | 인증·UI·DB | Quote / Order / Checkout / Admin/Operations |
+| React Router (Vite) + Hono API + Drizzle + Postgres | 인증·UI·DB | Quote / Order / Checkout / Admin/Operations |
 
 **현재 구현 범위**: 부품 정보·보유 부품·Wanted List의 **M0는 진행/구현**, 실제 판매처 제안·견적 확정·LEFA 결제·매입·배송·환불은 **새 구현**.
 
@@ -380,7 +380,7 @@ apps/web/src/app/
   api/commerce/orders/[id]/cancel/route.ts
   api/commerce/orders/[id]/returns/route.ts
   ops/... (staff-only)
-apps/web/src/lib/commerce/
+apps/api/src/lib/commerce/
   identity.ts       // 번호·색·상태 검증
   suppliers.ts      // 계약된 Feed/수동 확인
   optimizer.ts      // 견적 공급처 배분
@@ -678,7 +678,7 @@ EPIC: PARTS-DIRECT-RETAIL
 - 현재 DB: https://github.com/LEFA-org/lefa/blob/main/packages/db/src/schema.ts
 - 현재 Build This: https://github.com/LEFA-org/lefa/blob/main/apps/web/src/components/parts/BuildThis.tsx
 - 현재 Wanted List: https://github.com/LEFA-org/lefa/blob/main/apps/web/src/app/(site)/library/wanted/%5Bid%5D/page.tsx
-- BOM/Compare: https://github.com/LEFA-org/lefa/blob/main/apps/web/src/lib/parts/compare.ts
+- BOM/Compare: https://github.com/LEFA-org/lefa/blob/main/apps/api/src/lib/parts/compare.ts
 
 ### 외부 공식 근거
 - 전자상거래법 제13조(판매자·거래조건 고지): https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1034118649
