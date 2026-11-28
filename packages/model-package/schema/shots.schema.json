@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ShotsFile",
+  "type": "object",
+  "properties": {
+    "shots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Shot"
+      }
+    },
+    "tour": {
+      "description": "Shot ids in the order of the guided tour. Empty: no tour.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "shots"
+  ],
+  "$defs": {
+    "Camera": {
+      "type": "object",
+      "properties": {
+        "fov": {
+          "description": "Vertical field of view, degrees.",
+          "type": "number",
+          "format": "float"
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        }
+      },
+      "required": [
+        "position",
+        "target",
+        "fov"
+      ]
+    },
+    "Shot": {
+      "type": "object",
+      "properties": {
+        "camera": {
+          "$ref": "#/$defs/Camera"
+        },
+        "focus": {
+          "description": "Instances the shot is about; the viewer may highlight them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StableId"
+          }
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "description": "What the creator says at this stop of the tour.",
+          "type": "string"
+        },
+        "pose": {
+          "description": "The pose the shot was framed in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "camera"
+      ]
+    },
+    "StableId": {
+      "description": "A stable instance id: Litor's `PartInstanceId`, as a decimal string.",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    }
+  }
+}

@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest",
+  "type": "object",
+  "properties": {
+    "capabilities": {
+      "description": "What the conversion made possible. LEFA shows or hides features by\nthese, not by guessing from which files are present.",
+      "$ref": "#/$defs/Capabilities"
+    },
+    "counts": {
+      "$ref": "#/$defs/Counts"
+    },
+    "files": {
+      "description": "Every other file in the package with its hash.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/FileEntry"
+      }
+    },
+    "generator": {
+      "$ref": "#/$defs/Generator"
+    },
+    "id_source": {
+      "description": "Where the instance ids came from. `file_order` means the source had no\nstable ids (a plain LDraw file) and ids were handed out in file order,\nso a re-upload of an edited file cannot be matched id for id.",
+      "$ref": "#/$defs/IdSource"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelInfo"
+    },
+    "schema_version": {
+      "description": "Always [`SCHEMA_VERSION`] for packages this crate writes.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generator",
+    "model",
+    "id_source",
+    "counts",
+    "capabilities",
+    "files"
+  ],
+  "$defs": {
+    "Bounds": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "min": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ]
+    },
+    "Capabilities": {
+      "type": "object",
+      "properties": {
+        "analysis": {
+          "type": "boolean"
+        },
+        "connections": {
+          "type": "boolean"
+        },
+        "part_selection": {
+          "description": "Every instance in `parts.json` matches one instance in `model.glb`.",
+          "type": "boolean"
+        },
+        "poses": {
+          "type": "boolean"
+        },
+        "shots": {
+          "type": "boolean"
+        },
+        "steps": {
+          "type": "boolean"
+        },
+        "view_3d": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "view_3d",
+        "part_selection",
+        "connections",
+        "poses",
+        "shots",
+        "analysis",
+        "steps"
+      ]
+    },
+    "Counts": {
+      "type": "object",
+      "properties": {
+        "instances": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "triangles": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "unique_parts": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "instances",
+        "unique_parts",
+        "triangles"
+      ]
+    },
+    "FileEntry": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ]
+    },
+    "Generator": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "IdSource": {
+      "type": "string",
+      "enum": [
+        "litor",
+        "file_order"
+      ]
+    },
+    "ModelInfo": {
+      "type": "object",
+      "properties": {
+        "bounds": {
+          "description": "Axis-aligned bounds of the whole model in its rest pose.",
+          "$ref": "#/$defs/Bounds"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source_hash": {
+          "description": "sha256 of the source file, lowercase hex.",
+          "type": "string"
+        },
+        "source_name": {
+          "description": "The file name the model was built from, e.g. `elephant_v3.io`.",
+          "type": "string"
+        },
+        "units": {
+          "$ref": "#/$defs/Units"
+        },
+        "up": {
+          "$ref": "#/$defs/Up"
+        }
+      },
+      "required": [
+        "name",
+        "source_hash",
+        "source_name",
+        "units",
+        "up",
+        "bounds"
+      ]
+    },
+    "Units": {
+      "type": "string",
+      "enum": [
+        "mm"
+      ]
+    },
+    "Up": {
+      "type": "string",
+      "enum": [
+        "+y"
+      ]
+    }
+  }
+}

@@ -1,0 +1,122 @@
+// 처음부터 끝까지 한 바퀴: 가입 → 둘러보기 → 좋아요 · 저장 · 댓글 → 3D 핀 → 스튜디오에서 프로젝트 · 모델 올리기 → 공개 → 알림
+// 개발 서버(웹 + 워커)가 떠 있고 시드가 들어가 있어야 한다.  node scripts/e2e.mjs
+import { chromium } from 'playwright';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const base = process.env.BASE_URL ?? 'http://localhost:3000';
+const model = process.env.E2E_MODEL ?? join(homedir(), 'ldraw/models/car.ldr');
+const results = []; let failed = 0;
+const check = async (name, fn) => {
+  const t = Date.now();
+  try { await fn(); results.push(`✓ ${name} (${Date.now() - t}ms)`); }
+  catch (e) { failed++; results.push(`✗ ${name}: ${e.message.split('\n')[0]}`); }
+};
+const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+const p = await ctx.newPage();
+const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[34]/.test(m.text()) && errors.push(m.text().slice(0, 200)));
+const email = `e2e-${Date.now()}@lefa.local`;
+let projectUrl = '';
+
+await check('logged-out explore shows the feed and gallery', async () => {
+  await p.goto(`${base}/explore`, { waitUntil: 'networkidle' });
+  expect(await p.locator('article.lf-post').count() >= 5, 'feed has fewer than 5 posts');
+  await p.goto(`${base}/explore?view=gallery&3d=1`, { waitUntil: 'networkidle' });
+  const n = await p.locator('article.lf-pcard').count();
+  expect(n === 2, `3D filter shows ${n} projects, expected 2`);
+});
+
+await check('liking while logged out asks to log in', async () => {
+  await p.goto(`${base}/explore`, { waitUntil: 'networkidle' });
+  await p.locator('article.lf-post').first().getByRole('button', { name: 'Like' }).click();
+  await p.getByRole('dialog', { name: /Log in to like/ }).waitFor({ timeout: 5000 });
+});
+
+await check('sign up and land back on explore', async () => {
+  await p.goto(`${base}/signup`);
+  await p.fill('input[name=name]', 'E2E Tester'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
+  await p.getByText('I agree to the Terms').click();
+  await Promise.all([p.waitForURL(/\/explore/), p.click('button[type=submit]')]);
+});
+
+await check('pick a handle in settings', async () => {
+  await p.goto(`${base}/settings/profile`);
+  await p.fill('input[name=handle]', `e2e_${Date.now() % 100000}`);
+  await p.getByRole('button', { name: 'Save' }).click();
+  await p.getByText('Profile saved').waitFor({ timeout: 5000 });
+});
+
+await check('like, save and comment on a post', async () => {
+  await p.goto(`${base}/explore`, { waitUntil: 'networkidle' });
+  const post = p.locator('article.lf-post').first();
+  await post.getByRole('button', { name: 'Like' }).click();
+  await post.getByRole('button', { name: 'Unlike' }).waitFor();
+  await post.getByRole('button', { name: /^Save$/ }).click();
+  await post.getByRole('button', { name: 'Saved' }).waitFor();
+  await post.locator('.lf-post__body').click();
+  await p.waitForURL(/\/posts\//);
+  await p.fill('textarea[aria-label="Add a comment"]', 'Great build — how long did it take?');
+  await p.getByRole('button', { name: 'Post', exact: true }).click();
+  await p.getByText('Great build — how long did it take?').waitFor({ timeout: 5000 });
+  await p.goto(`${base}/library?tab=posts`); expect(await p.locator('article.lf-post').count() === 1, 'saved post not in library');
+});
+
+await check('pin a comment to a part in 3D', async () => {
+  await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
+  await p.locator('a[href^="/projects/"]').first().click();
+  await p.waitForURL(/\/projects\//);
+  await p.goto(p.url().split('?')[0] + '?tab=3d', { waitUntil: 'networkidle' });
+  await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+  const box = await p.locator('.lf-stage__canvas').boundingBox();
+  let found = false;
+  for (const [fx, fy] of [[0.5, 0.5], [0.45, 0.55], [0.55, 0.45], [0.5, 0.6]]) {
+    await p.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+    if (await p.getByRole('button', { name: 'Comment here' }).isVisible().catch(() => false)) { found = true; break; }
+  }
+  expect(found, 'no part under the cursor');
+  await p.getByRole('button', { name: 'Comment here' }).click();
+  await p.fill('textarea[aria-label="Comment on this part"]', 'This piece looks loose.');
+  await p.getByRole('button', { name: 'Pin comment' }).click();
+  await p.getByText(/Pinned comment #\d+/).waitFor({ timeout: 5000 });
+  await p.locator('.lf-pin').first().waitFor();
+});
+
+await check('create a project, upload a model and publish', async () => {
+  await p.goto(`${base}/studio/projects/new`);
+  await p.fill('input[name=title]', 'E2E Car');
+  await p.selectOption('select[name=category]', 'Vehicles');
+  await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+  projectUrl = p.url().split('?')[0];
+  await p.setInputFiles('input[name=model]', model);
+  await p.getByRole('button', { name: 'Upload' }).click();
+  await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
+  await p.getByRole('button', { name: 'Publish' }).click();
+  await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
+});
+
+await check('the new project shows its 3D model, parts and instructions', async () => {
+  const id = projectUrl.split('/').pop();
+  await p.goto(`${base}/projects/${id}?tab=3d`, { waitUntil: 'networkidle' });
+  await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+  expect((await p.locator('.lf-stage__meta').innerText()).includes('61 parts'), 'part count missing');
+  await p.goto(`${base}/projects/${id}?tab=parts`); expect(await p.locator('.lf-table tbody tr').count() > 10, 'parts list too short');
+});
+
+await check('the sample owner gets notified about the pin', async () => {
+  const p2 = await (await b.newContext()).newPage();
+  await p2.goto(`${base}/login`); await p2.fill('input[name=email]', 'samples@lefa.local'); await p2.fill('input[name=password]', 'lefa-demo-1');
+  await Promise.all([p2.waitForURL((u) => !u.pathname.startsWith('/login')), p2.click('button[type=submit]')]);
+  await p2.goto(`${base}/notifications`);
+  await p2.getByText(/E2E Tester pinned a comment on/).first().waitFor({ timeout: 5000 });
+  await p2.goto(`${base}/studio/feedback`);
+  await p2.getByText('This piece looks loose.').waitFor({ timeout: 5000 });
+});
+
+await check('no page errors', async () => expect(errors.length === 0, `${errors.length}: ${[...new Set(errors)].slice(0, 3).join(' | ')}`));
+await b.close();
+console.log(results.join('\n'));
+console.log(failed ? `\n${failed} failed` : '\nall passed');
+process.exit(failed ? 1 : 0);
