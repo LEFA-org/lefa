@@ -371,3 +371,13 @@ h1, h2, h3, p { margin: 0; }
 .lf-doc ul { padding-left: 20px; }
 .lf-doc a { text-decoration: underline; color: var(--color-text-primary); }
 .lf-doc__note { padding: 12px 14px; border-radius: 10px; background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning) !important; font-size: 14px; }
+/* ── 부품 직접판매 */
+.lf-testmode { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--color-feedback-info-bg); color: var(--color-feedback-info); font-size: 13px; line-height: 20px; margin-bottom: 20px; }
+.lf-testmode svg { flex: none; margin-top: 2px; }
+.lf-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
+.lf-sumrow { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.lf-sumrow--total { font-size: 18px; font-weight: 600; padding-top: 8px; border-top: 1px solid var(--color-border-subtle); }
+.lf-notes { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-notes li { display: flex; gap: 8px; } .lf-notes svg { flex: none; margin-top: 2px; }
+.lf-opsnav { display: flex; gap: 4px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border-subtle); }

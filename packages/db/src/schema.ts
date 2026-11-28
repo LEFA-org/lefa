@@ -1,7 +1,7 @@
 // LEFA 데이터 모델 (IA V3). 3D와 관련된 모든 참조는 리비전 + 안정 부품 ID(Litor PartInstanceId)로 한다.
 import { sql } from 'drizzle-orm';
 import {
-  bigint, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`);
@@ -12,6 +12,8 @@ export const users = pgTable('users', {
   id: id(),
   email: text('email').notNull(),
   passwordHash: text('password_hash').notNull(),
+  // 'staff'는 /ops(견적 · 조달 · 배송 · 환불)를 쓴다
+  role: text('role').notNull().default('member'),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`)]);
 
@@ -303,3 +305,200 @@ export const wantedLines = pgTable('wanted_lines', {
   qty: integer('qty').notNull(),
   received: integer('received').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);
+
+// ── 부품 직접판매 (docs/parts-direct-sales-prd.md). LEFA가 판매자, 공급업체는 LEFA의 매입처. 금액은 모두 KRW 정수
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+export const suppliers = pgTable('suppliers', {
+  id: id(),
+  name: text('name').notNull(),
+  status: text('status').notNull().default('active'), // 'active' | 'suspended'
+  contact: text('contact').notNull().default(''),
+  leadDays: integer('lead_days').notNull().default(3),
+  inboundShippingKrw: integer('inbound_shipping_krw').notNull().default(0), // 공급업체 → LEFA 집하 배송비 (발주 1건당)
+  minOrderKrw: integer('min_order_krw').notNull().default(0),
+  note: text('note').notNull().default(''),
+  createdAt: createdAt(),
+});
+
+// 공급 제안: 공급업체 SKU를 LDraw 부품 · 색 · 상태로 명시적으로 짝지은 것. confirmed + 유효기간 안의 것만 견적에 쓴다
+export const offerCertainty = pgEnum('offer_certainty', ['confirmed', 'manual_review', 'unavailable']);
+export const supplierOffers = pgTable('supplier_offers', {
+  id: id(),
+  supplierId: uuid('supplier_id').notNull().references(() => suppliers.id, { onDelete: 'cascade' }),
+  supplierSku: text('supplier_sku').notNull(),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  condition: partCondition('condition').notNull(),
+  qtyAvailable: integer('qty_available').notNull(),
+  costKrw: integer('cost_krw').notNull(),
+  leadDays: integer('lead_days').notNull(),
+  certainty: offerCertainty('certainty').notNull().default('confirmed'),
+  checkedAt: ts('checked_at').notNull().defaultNow(),
+  validUntil: ts('valid_until').notNull(),
+}, (t) => [uniqueIndex('supplier_offers_key').on(t.supplierId, t.supplierSku, t.part, t.color, t.condition), index('supplier_offers_part_idx').on(t.part, t.color)]);
+
+export const quoteStatus = pgEnum('quote_status', ['reviewing', 'firm', 'converted', 'expired', 'rejected', 'withdrawn']);
+export const purchaseQuotes = pgTable('purchase_quotes', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  wantedListId: uuid('wanted_list_id').references(() => wantedLists.id, { onDelete: 'set null' }),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  status: quoteStatus('status').notNull().default('reviewing'),
+  conditionPref: text('condition_pref').notNull().default('new'), // 'new' | 'any'
+  allowPartial: boolean('allow_partial').notNull().default(false),
+  buyerNote: text('buyer_note').notNull().default(''),
+  staffNote: text('staff_note').notNull().default(''),
+  partsKrw: integer('parts_krw'),
+  shippingKrw: integer('shipping_krw'),
+  totalKrw: integer('total_krw'),
+  costKrw: integer('cost_krw'), // 내부: 매입 + 집하 배송
+  expiresAt: ts('expires_at'),
+  reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: ts('reviewed_at'),
+  createdAt: createdAt(),
+}, (t) => [index('purchase_quotes_user_idx').on(t.userId, t.createdAt), index('purchase_quotes_status_idx').on(t.status)]);
+
+export const quoteLines = pgTable('quote_lines', {
+  id: id(),
+  quoteId: uuid('quote_id').notNull().references(() => purchaseQuotes.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  condition: partCondition('condition').notNull(),
+  qtyRequested: integer('qty_requested').notNull(),
+  qtyOffered: integer('qty_offered').notNull().default(0),
+  sellUnitKrw: integer('sell_unit_krw'),
+  status: text('status').notNull().default('pending'), // 'pending' | 'ok' | 'partial' | 'unavailable' | 'blocked'
+  blockReason: text('block_reason'),
+}, (t) => [check('quote_lines_qty', sql`${t.qtyOffered} >= 0 and ${t.qtyOffered} <= ${t.qtyRequested}`)]);
+
+export const quoteAllocations = pgTable('quote_allocations', {
+  id: id(),
+  quoteLineId: uuid('quote_line_id').notNull().references(() => quoteLines.id, { onDelete: 'cascade' }),
+  offerId: uuid('offer_id').references(() => supplierOffers.id, { onDelete: 'set null' }),
+  supplierId: uuid('supplier_id').notNull().references(() => suppliers.id),
+  supplierSku: text('supplier_sku').notNull(),
+  qty: integer('qty').notNull(),
+  unitCostKrw: integer('unit_cost_krw').notNull(),
+  leadDays: integer('lead_days').notNull(),
+});
+
+export const orderState = pgEnum('order_state', ['awaiting_payment', 'paid', 'procuring', 'receiving', 'packing', 'shipped', 'delivered', 'completed', 'cancelled', 'procurement_exception']);
+export const customerOrders = pgTable('customer_orders', {
+  id: id(),
+  orderNo: text('order_no').notNull(),
+  buyerId: uuid('buyer_id').notNull().references(() => users.id),
+  quoteId: uuid('quote_id').notNull().references(() => purchaseQuotes.id),
+  state: orderState('state').notNull().default('awaiting_payment'),
+  partsKrw: integer('parts_krw').notNull(),
+  shippingKrw: integer('shipping_krw').notNull(),
+  totalKrw: integer('total_krw').notNull(),
+  termsVersion: text('terms_version').notNull(),
+  seller: jsonb('seller').$type<Record<string, string>>().notNull(), // 주문 시점의 판매자 표시 정보
+  shipName: text('ship_name').notNull(),
+  shipPhone: text('ship_phone').notNull(),
+  shipAddress: text('ship_address').notNull(),
+  createdAt: createdAt(),
+  paidAt: ts('paid_at'),
+}, (t) => [uniqueIndex('customer_orders_no_key').on(t.orderNo), uniqueIndex('customer_orders_quote_key').on(t.quoteId), index('customer_orders_buyer_idx').on(t.buyerId, t.createdAt)]);
+
+// 주문 품목 — 결제 시점의 스냅샷. 이후 모델이 바뀌어도 고치지 않는다
+export const orderLines = pgTable('order_lines', {
+  id: id(),
+  orderId: uuid('order_id').notNull().references(() => customerOrders.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  condition: partCondition('condition').notNull(),
+  qty: integer('qty').notNull(),
+  unitKrw: integer('unit_krw').notNull(),
+  qtyCancelled: integer('qty_cancelled').notNull().default(0),
+  qtyAddedToParts: integer('qty_added_to_parts').notNull().default(0),
+}, (t) => [check('order_lines_qty', sql`${t.qtyCancelled} >= 0 and ${t.qtyCancelled} <= ${t.qty} and ${t.qtyAddedToParts} >= 0`)]);
+
+// 주문에 일어난 일 — 덧붙이기만 한다
+export const orderEvents = pgTable('order_events', {
+  id: id(),
+  orderId: uuid('order_id').notNull().references(() => customerOrders.id, { onDelete: 'cascade' }),
+  type: text('type').notNull(),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  fromState: text('from_state'),
+  toState: text('to_state'),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)]);
+
+export const payments = pgTable('payments', {
+  id: id(),
+  orderId: uuid('order_id').notNull().references(() => customerOrders.id),
+  provider: text('provider').notNull(),
+  providerKey: text('provider_key'),
+  idempotencyKey: text('idempotency_key').notNull(),
+  amountKrw: integer('amount_krw').notNull(),
+  state: text('state').notNull().default('ready'), // 'ready' | 'approved' | 'failed'
+  approvedAt: ts('approved_at'),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('payments_idem_key').on(t.idempotencyKey), uniqueIndex('payments_provider_key').on(t.provider, t.providerKey)]);
+
+export const paymentEvents = pgTable('payment_events', {
+  id: id(),
+  providerEventId: text('provider_event_id').notNull(),
+  orderId: uuid('order_id').references(() => customerOrders.id),
+  kind: text('kind').notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+  occurredAt: ts('occurred_at').notNull(),
+  processedAt: ts('processed_at'),
+}, (t) => [uniqueIndex('payment_events_provider_key').on(t.providerEventId)]);
+
+export const refunds = pgTable('refunds', {
+  id: id(),
+  orderId: uuid('order_id').notNull().references(() => customerOrders.id),
+  paymentId: uuid('payment_id').notNull().references(() => payments.id),
+  amountKrw: integer('amount_krw').notNull(),
+  reason: text('reason').notNull(),
+  lines: jsonb('lines').$type<{ orderLineId: string; qty: number }[]>().notNull().default([]),
+  state: text('state').notNull().default('pending'), // 'pending' | 'done' | 'failed'
+  idempotencyKey: text('idempotency_key').notNull(),
+  providerRefundId: text('provider_refund_id'),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('refunds_idem_key').on(t.idempotencyKey)]);
+
+export const procurementStatus = pgEnum('procurement_status', ['draft', 'placed', 'acknowledged', 'received', 'closed', 'rejected', 'cancelled']);
+export const procurementOrders = pgTable('procurement_orders', {
+  id: id(),
+  orderId: uuid('order_id').notNull().references(() => customerOrders.id),
+  supplierId: uuid('supplier_id').notNull().references(() => suppliers.id),
+  status: procurementStatus('status').notNull().default('draft'),
+  supplierRef: text('supplier_ref'),
+  costKrw: integer('cost_krw').notNull(),
+  createdAt: createdAt(),
+  placedAt: ts('placed_at'),
+}, (t) => [uniqueIndex('procurement_orders_once_key').on(t.orderId, t.supplierId)]);
+
+export const procurementLines = pgTable('procurement_lines', {
+  id: id(),
+  procurementOrderId: uuid('procurement_order_id').notNull().references(() => procurementOrders.id, { onDelete: 'cascade' }),
+  orderLineId: uuid('order_line_id').notNull().references(() => orderLines.id),
+  supplierSku: text('supplier_sku').notNull(),
+  qty: integer('qty').notNull(),
+  unitCostKrw: integer('unit_cost_krw').notNull(),
+  receivedQty: integer('received_qty').notNull().default(0), // 검수를 통과한 수량
+  defectQty: integer('defect_qty').notNull().default(0),
+  inspected: boolean('inspected').notNull().default(false),
+}, (t) => [check('procurement_lines_qty', sql`${t.receivedQty} >= 0 and ${t.receivedQty} <= ${t.qty} and ${t.defectQty} >= 0`)]);
+
+export const shipments = pgTable('shipments', {
+  id: id(),
+  orderId: uuid('order_id').notNull().references(() => customerOrders.id),
+  carrier: text('carrier').notNull(),
+  trackingNo: text('tracking_no').notNull(),
+  status: text('status').notNull().default('shipped'), // 'shipped' | 'delivered'
+  shippedAt: ts('shipped_at').notNull().defaultNow(),
+  deliveredAt: ts('delivered_at'),
+});
+
+export const shipmentLines = pgTable('shipment_lines', {
+  shipmentId: uuid('shipment_id').notNull().references(() => shipments.id, { onDelete: 'cascade' }),
+  orderLineId: uuid('order_line_id').notNull().references(() => orderLines.id),
+  qty: integer('qty').notNull(),
+}, (t) => [primaryKey({ columns: [t.shipmentId, t.orderLineId] })]);

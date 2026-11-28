@@ -61,7 +61,7 @@ async function rmStorage() {
 
 export async function seed(url = process.env.DATABASE_URL) {
   const { db, client } = connect(url);
-  await client`truncate users, media, projects, posts, comments, notifications, jobs restart identity cascade`;
+  await client`truncate users, media, projects, posts, comments, notifications, jobs, suppliers restart identity cascade`;
   await rmStorage();
   // 부품 카탈로그 (내 부품 · BrickLink 내보내기에 쓴다). LDraw 라이브러리가 없으면 건너뛴다
   await writeCatalog().then((r) => console.log(`  catalog: ${r.parts} parts, ${r.colors} colours`), (e) => console.log(`  catalog skipped — ${(e as Error).message}`));
@@ -177,7 +177,24 @@ export async function seed(url = process.env.DATABASE_URL) {
     const rows = [...count.values()].map((e, n) => ({ ...e, qty: n % 5 === 0 ? Math.max(0, e.qty - 2) : n % 7 === 3 ? 0 : e.qty + (n % 3) })).filter((e) => e.qty > 0);
     await db.insert(s.inventoryItems).values(rows.map((e) => ({ userId: ids.alex!, part: e.part, color: e.color, condition: 'new' as const, qty: e.qty, source: 'manual' })));
     await db.insert(s.inventoryItems).values({ userId: ids.alex!, part: '3794', color: 72, condition: 'used', qty: 6, source: 'bricklink', sourceRef: '3794', needsCheck: 'BrickLink 3794 matches more than one LDraw part (3794a, 3794b)' });
+    // 부품 직접판매 테스트용 공급업체 두 곳 — 가짜 데이터. Sample Car 부품 대부분을 공급하고, 조립품(…c01)은 어디에도 없다
+    const [a, b] = await db.insert(s.suppliers).values([
+      { name: 'Seoul Brick Supply (test)', contact: 'orders@seoul-brick.test', leadDays: 3, inboundShippingKrw: 3000, note: 'Test data — not a real supplier' },
+      { name: 'Busan Parts Wholesale (test)', contact: 'sales@busan-parts.test', leadDays: 4, inboundShippingKrw: 2500, note: 'Test data — not a real supplier' },
+    ]).returning();
+    const until = new Date(now + 7 * 86400_000); const offers: (typeof s.supplierOffers.$inferInsert)[] = [];
+    [...count.values()].forEach((e, n) => {
+      if (/c\d\d$/.test(e.part)) return;
+      const base = 30 + ((e.part.charCodeAt(0) * 7 + e.part.length * 13 + e.color) % 90);
+      if (n % 4 !== 3) offers.push({ supplierId: a!.id, supplierSku: `SBS-${e.part}-${e.color}`, part: e.part, color: e.color, condition: 'new', qtyAvailable: n % 6 === 1 ? 1 : 500, costKrw: base, leadDays: 3, validUntil: until });
+      if (n % 3 !== 0) offers.push({ supplierId: b!.id, supplierSku: `BPW${e.part}/${e.color}`, part: e.part, color: e.color, condition: 'new', qtyAvailable: 300, costKrw: base + (n % 2 ? -8 : 12), leadDays: 4, validUntil: until });
+    });
+    await db.insert(s.supplierOffers).values(offers);
   }
+  // 운영자 (/ops)
+  await db.insert(s.users).values({ email: 'ops@lefa.local', passwordHash: pw, role: 'staff' }).returning().then(async ([u]) => {
+    await db.insert(s.profiles).values({ userId: u!.id, handle: 'ops', displayName: 'Lefa Ops', bio: 'Lefa operations (staff).' });
+  });
   // 알림 (alex 기준)
   await db.insert(s.notifications).values([
     { userId: ids.alex!, kind: 'follow', actorId: ids.theo!, data: {}, createdAt: new Date(now - 4 * 3600_000) },

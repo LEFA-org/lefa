@@ -32,6 +32,17 @@ try {
       if (projectIds.length) await tx.delete(s.comments).where(and(eq(s.comments.targetKind, 'project'), inArray(s.comments.targetId, projectIds)));
       const postIds = (await tx.select({ id: s.posts.id }).from(s.posts).where(inArray(s.posts.authorId, testers))).map((p) => p.id);
       if (postIds.length) await tx.delete(s.comments).where(and(eq(s.comments.targetKind, 'post'), inArray(s.comments.targetId, postIds)));
+      // 주문(부품 직접판매)은 사용자와 함께 지워지지 않는다 — 딸린 것부터
+      const orders = (await tx.select({ id: s.customerOrders.id }).from(s.customerOrders).where(inArray(s.customerOrders.buyerId, testers))).map((o) => o.id);
+      if (orders.length) {
+        await tx.delete(s.refunds).where(inArray(s.refunds.orderId, orders));
+        await tx.delete(s.paymentEvents).where(inArray(s.paymentEvents.orderId, orders));
+        await tx.delete(s.payments).where(inArray(s.payments.orderId, orders));
+        const ships = (await tx.select({ id: s.shipments.id }).from(s.shipments).where(inArray(s.shipments.orderId, orders))).map((x) => x.id);
+        if (ships.length) { await tx.delete(s.shipmentLines).where(inArray(s.shipmentLines.shipmentId, ships)); await tx.delete(s.shipments).where(inArray(s.shipments.id, ships)); }
+        await tx.delete(s.procurementOrders).where(inArray(s.procurementOrders.orderId, orders));
+        await tx.delete(s.customerOrders).where(inArray(s.customerOrders.id, orders));
+      }
       await tx.delete(s.users).where(inArray(s.users.id, testers));
     });
     for (const id of projectIds) { await remove(`sources/${id}`); await remove(`packages/${id}`); files += 2; }
