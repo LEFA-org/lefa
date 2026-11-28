@@ -70,6 +70,21 @@ await check('like, save and comment on a post', async () => {
   await p.goto(`${base}/library?tab=posts`); expect(await p.locator('article.lf-post').count() === 1, 'saved post not in library');
 });
 
+await check('import parts and see them in Build this', async () => {
+  await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Import' }).click();
+  await p.fill('textarea[name=text]', '<INVENTORY><ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>3641</ITEMID><COLOR>11</COLOR><QTY>4</QTY></ITEM><ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>3004</ITEMID><COLOR>5</COLOR><QTY>2</QTY></ITEM></INVENTORY>');
+  await p.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
+  await p.getByText(/Added 6 pieces in 2 lines/).waitFor({ timeout: 8000 });
+  await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
+  await p.locator('a[href^="/projects/"]', { hasText: 'Sample Car' }).first().click(); await p.waitForURL(/\/projects\//);
+  await p.goto(p.url().split('?')[0] + '?tab=parts', { waitUntil: 'networkidle' });
+  const have = await p.locator('.lf-buildthis__stats > div').first().innerText();
+  expect(/^6\b/.test(have), `Build this shows “${have.replace(/\n/g, ' ')}”, expected 6 pieces`);
+  const xml = await (await p.request.get(p.url().split('?')[0].replace('/projects/', '/api/projects/') + '/missing?format=bricklink')).text();
+  expect(xml.includes('<INVENTORY>') && !xml.includes('<ITEMID>3641</ITEMID>'), 'missing-parts XML still lists the tyres you own');
+});
+
 await check('pin a comment to a part in 3D', async () => {
   await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
   await p.locator('a[href^="/projects/"]').first().click();
