@@ -1,18 +1,125 @@
 'use client';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Box, Clock, Hash, Search, X } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SearchInput } from 'ultima-ds';
+import type { SearchSuggest } from '@/app/api/search/route';
+import { plural, profileHref } from '@/lib/view';
+import { CreatorAvatar } from './CreatorChip';
+
+const RECENT_KEY = 'lefa:recent-searches';
+const EMPTY: SearchSuggest = { projects: [], creators: [], tags: [] };
+
+function readRecent(): string[] {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as string[]; } catch { return []; }
+}
+function writeRecent(list: string[]) {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* 저장 못 해도 검색은 된다 */ }
+}
+
+type Item = { key: string; href: string; query?: string; icon: ReactNode; label: ReactNode; meta?: string; onRemove?: () => void };
+type Group = { title: string; action?: ReactNode; items: Item[] };
 
 export function HeaderSearch() {
   const router = useRouter();
+  const pathname = usePathname();
   const params = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [data, setData] = useState<SearchSuggest>(EMPTY);
+  const [recent, setRecent] = useState<string[]>([]);
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
   // ⌘K / Ctrl+K는 브라우저에서만 알 수 있다 — 마운트 뒤에 보인다 (hydration 불일치 방지)
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { setMounted(true); setRecent(readRecent()); }, []);
+
+  // 다른 화면으로 가면 닫는다
+  useEffect(() => { setOpen(false); setQ(params.get('q') ?? ''); }, [pathname, params]);
+
+  // 입력이 잠깐 멈추면 추천을 받아 온다. 늦게 온 이전 응답은 버린다
+  useEffect(() => {
+    if (!open) return;
+    const ctl = new AbortController();
+    const t = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q.trim())}`, { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() : EMPTY)).then((d: SearchSuggest) => { setData(d); setActive(-1); })
+        .catch(() => {});
+    }, q.trim() ? 150 : 0);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [q, open]);
+
+  // 바깥을 누르면 닫는다
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
+
+  const term = q.trim();
+  const searchHref = (v: string) => `/search?q=${encodeURIComponent(v)}`;
+  const removeRecent = (v: string) => { const next = recent.filter((r) => r !== v); setRecent(next); writeRecent(next); };
+  const groups: Group[] = term ? [
+    { title: '', items: [{ key: 'go', href: searchHref(term), query: term, icon: <Search size={16} />, label: <>Search for <b>“{term}”</b></> }] },
+    { title: 'Projects', items: data.projects.map((p) => ({ key: `p${p.id}`, href: `/projects/${p.id}`, query: term, icon: p.cover ? <img src={p.cover} alt="" className="lf-hsearch__thumb" /> : <span className="lf-hsearch__thumb"><Box size={14} /></span>, label: p.title, meta: [p.owner, p.category].filter(Boolean).join(' · ') })) },
+    { title: 'Creators', items: data.creators.map((c) => ({ key: `c${c.id}`, href: profileHref(c), query: term, icon: <CreatorAvatar c={c} size="sm" />, label: c.displayName, meta: [c.handle && `@${c.handle}`, plural(c.followers, 'follower')].filter(Boolean).join(' · ') })) },
+    { title: 'Tags', items: data.tags.map((t) => ({ key: `t${t}`, href: searchHref(t), query: t, icon: <Hash size={16} />, label: t })) },
+  ] : [
+    { title: 'Recent', action: recent.length > 0 && <button type="button" className="lf-hsearch__clear" onClick={() => { setRecent([]); writeRecent([]); }}>Clear</button>,
+      items: recent.map((r) => ({ key: `r${r}`, href: searchHref(r), query: r, icon: <Clock size={16} />, label: r, onRemove: () => removeRecent(r) })) },
+    { title: 'Trending tags', items: data.tags.map((t) => ({ key: `t${t}`, href: searchHref(t), query: t, icon: <Hash size={16} />, label: t })) },
+  ];
+  const shown = groups.filter((g) => g.items.length > 0);
+  const flat = shown.flatMap((g) => g.items);
+
+  function go(item: Item | null) {
+    const v = item?.query ?? term;
+    if (v) { const next = [v, ...recent.filter((r) => r.toLowerCase() !== v.toLowerCase())].slice(0, 6); setRecent(next); writeRecent(next); }
+    setOpen(false); input.current?.blur();
+    router.push(item?.href ?? (v ? searchHref(v) : '/search'));
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') { if (open) { e.preventDefault(); setOpen(false); } else input.current?.blur(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); setOpen(true);
+      if (flat.length) setActive((i) => (e.key === 'ArrowDown' ? (i + 1) % flat.length : (i <= 0 ? flat.length - 1 : i - 1)));
+    }
+  }
+
+  const listId = `${id}-list`;
+  const optId = (i: number) => `${id}-opt-${i}`;
+  let index = -1;
   return (
-    <form role="search" onSubmit={(e) => { e.preventDefault(); const v = q.trim(); router.push(v ? `/search?q=${encodeURIComponent(v)}` : '/search'); }}>
-      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects, posts and creators" hotkey="mod+k" showHotkey={mounted} aria-label="Search" />
-    </form>
+    <div className="lf-hsearch" ref={box}>
+      <form role="search" onSubmit={(e) => { e.preventDefault(); go(open && active >= 0 ? flat[active] ?? null : null); }}>
+        <SearchInput ref={input} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
+          placeholder="Search projects, posts and creators" hotkey="mod+k" showHotkey={mounted} aria-label="Search" autoComplete="off"
+          role="combobox" aria-autocomplete="list" aria-expanded={open && flat.length > 0} aria-controls={listId} aria-activedescendant={open && active >= 0 ? optId(active) : undefined} />
+      </form>
+      {open && flat.length > 0 && (
+        <div className="lf-hsearch__panel" id={listId} role="listbox" aria-label="Suggestions">
+          {shown.map((g) => (
+            <div key={g.title || 'top'} role="group" aria-label={g.title || 'Search'}>
+              {g.title && <div className="lf-hsearch__head" role="presentation"><span>{g.title}</span>{g.action}</div>}
+              {g.items.map((item) => {
+                const i = ++index;
+                return (
+                  <div key={item.key} id={optId(i)} role="option" aria-selected={i === active} className="lf-hsearch__item"
+                    onPointerEnter={() => setActive(i)} onClick={() => go(item)}>
+                    <span className="lf-hsearch__icon" aria-hidden>{item.icon}</span>
+                    <span className="lf-hsearch__text"><span className="lf-clamp1">{item.label}</span>{item.meta && <span className="lf-hsearch__meta lf-clamp1">{item.meta}</span>}</span>
+                    {item.onRemove && <button type="button" className="lf-hsearch__remove" aria-label={`Remove ${item.query} from recent searches`} onClick={(e) => { e.stopPropagation(); item.onRemove!(); }}><X size={14} /></button>}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
