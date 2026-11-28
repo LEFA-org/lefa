@@ -3,7 +3,7 @@ import 'server-only';
 import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import {
-  customerOrders, inventoryItems, orderEvents, orderLines, paymentEvents, payments, procurementLines, procurementOrders, purchaseQuotes,
+  customerOrders, inventoryItems, notifications, orderEvents, orderLines, paymentEvents, payments, procurementLines, procurementOrders, purchaseQuotes,
   quoteAllocations, quoteLines, refunds, shipmentLines, shipments, supplierOffers, suppliers, wantedLines, wantedLists,
 } from '@lefa/db';
 import { db } from '../db';
@@ -84,12 +84,23 @@ export async function approveQuote(staffId: string, quoteId: string, staffNote: 
     if (p.plan.allocations.length) await tx.insert(quoteAllocations).values(p.plan.allocations.map((a) => ({ quoteLineId: a.key, offerId: a.offerId, supplierId: a.supplierId, supplierSku: a.sku, qty: a.qty, unitCostKrw: a.unitCostKrw, leadDays: a.leadDays })));
     await tx.update(purchaseQuotes).set({ status: 'firm', staffNote: staffNote.slice(0, 500), partsKrw: p.money.partsKrw, shippingKrw: p.money.shippingKrw, totalKrw: p.money.totalKrw, costKrw: p.money.costKrw,
       expiresAt: new Date(Date.now() + PRICING.quoteValidHours * 3600_000), reviewedBy: staffId, reviewedAt: new Date() }).where(eq(purchaseQuotes.id, quoteId));
+    // 구매자에게 알림 — 견적이 확정될 때 한 번 (같은 트랜잭션이라 승인이 실패하면 알림도 없다)
+    await tx.insert(notifications).values({ userId: q!.userId, kind: 'quote_ready', data: { ...(await quoteRef(tx, q!)), totalKrw: p.money.totalKrw, excerpt: staffNote.trim().slice(0, 140) || undefined } });
   });
 }
 
+/** 견적 알림에 담을 것: 견적 · Wanted List와 그 이름 */
+async function quoteRef(tx: Pick<typeof db, 'select'>, q: { id: string; wantedListId: string | null }) {
+  const [l] = q.wantedListId ? await tx.select({ name: wantedLists.name }).from(wantedLists).where(eq(wantedLists.id, q.wantedListId)) : [];
+  return { quoteId: q.id, listId: q.wantedListId ?? undefined, listName: l?.name };
+}
+
 export async function rejectQuote(staffId: string, quoteId: string, staffNote: string): Promise<void> {
-  const r = await db.update(purchaseQuotes).set({ status: 'rejected', staffNote: staffNote.slice(0, 500), reviewedBy: staffId, reviewedAt: new Date() }).where(and(eq(purchaseQuotes.id, quoteId), eq(purchaseQuotes.status, 'reviewing'))).returning({ id: purchaseQuotes.id });
-  if (!r.length) fail('This quote isn’t waiting for review.');
+  await db.transaction(async (tx) => {
+    const [q] = await tx.update(purchaseQuotes).set({ status: 'rejected', staffNote: staffNote.slice(0, 500), reviewedBy: staffId, reviewedAt: new Date() }).where(and(eq(purchaseQuotes.id, quoteId), eq(purchaseQuotes.status, 'reviewing'))).returning();
+    if (!q) fail('This quote isn’t waiting for review.');
+    await tx.insert(notifications).values({ userId: q.userId, kind: 'quote_rejected', data: { ...(await quoteRef(tx, q)), excerpt: staffNote.trim().slice(0, 140) || undefined } });
+  });
 }
 
 /** 만료를 확인하고(지났으면 expired로 바꾼다) 견적을 돌려준다 */
