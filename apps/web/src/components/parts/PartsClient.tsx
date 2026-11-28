@@ -1,9 +1,9 @@
 'use client';
-import { Plus, Trash2, Upload } from 'lucide-react';
+import { ListPlus, Plus, Trash2, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Dialog, Field, IconButton, Input, NativeSelect, NumberStepper, SegmentedControl, Tag, Textarea, useToast } from 'ultima-ds';
-import { addPart, confirmPart, importParts, setPartQty, type PartsState } from '@/app/actions/parts';
+import { addPart, addToWanted, confirmPart, importParts, setPartQty, type PartsState } from '@/app/actions/parts';
 import type { InventoryRow } from '@/lib/queries/parts';
 
 function useDone(state: PartsState, close: () => void) {
@@ -31,15 +31,15 @@ export function ImportParts() {
   </>);
 }
 
-export function AddPart({ colors }: { colors: { code: number; name: string }[] }) {
+export function AddPart({ colors, part, label = 'Add a part', variant = 'secondary' }: { colors: { code: number; name: string }[]; part?: string; label?: string; variant?: 'primary' | 'secondary' }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(addPart, undefined); useDone(state, () => setOpen(false));
   return (<>
-    <Button variant="secondary" leadingIcon={<Plus size={16} />} onClick={() => setOpen(true)}>Add a part</Button>
-    <Dialog open={open} onOpenChange={setOpen} title="Add a part">
+    <Button variant={variant} leadingIcon={<Plus size={16} />} onClick={() => setOpen(true)}>{label}</Button>
+    <Dialog open={open} onOpenChange={setOpen} title={part ? `Add #${part} to My parts` : 'Add a part'}>
       <form action={action} className="lf-stack" style={{ gap: 14 }}>
         {state?.error && <Alert tone="danger" title={state.error} />}
-        <Field label="Part number" helper="LDraw or BrickLink number, e.g. 3004"><Input name="part" required autoComplete="off" /></Field>
+        {part ? <input type="hidden" name="part" value={part} /> : <Field label="Part number" helper="LDraw or BrickLink number, e.g. 3004"><Input name="part" required autoComplete="off" /></Field>}
         <Field label="Colour"><NativeSelect name="color" defaultValue="" required><option value="" disabled>Choose…</option>{colors.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</NativeSelect></Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Quantity"><Input name="qty" type="number" min={1} defaultValue={1} required /></Field>
@@ -65,13 +65,13 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
       <tbody>
         {rows.map((r) => (
           <tr key={r.id} data-check={r.needsCheck ? '' : undefined}>
-            <td><div style={{ fontWeight: 500 }}>{r.name}</div><div className="lf-caption">#{r.part} · {r.condition === 'used' ? 'Used' : 'New'}{r.needsCheck && <> · <span style={{ color: 'var(--color-feedback-warning)' }}>{r.needsCheck}</span></>}</div></td>
+            <td>{r.known ? <a href={`/parts/${encodeURIComponent(r.part)}`} className="lf-partname">{r.name}</a> : <div style={{ fontWeight: 500 }}>{r.name}</div>}<div className="lf-caption">#{r.part} · {r.condition === 'used' ? 'Used' : 'New'}{r.needsCheck && <> · <span style={{ color: 'var(--color-feedback-warning)' }}>{r.needsCheck}</span></>}</div></td>
             <td className="lf-nowrap"><span className="lf-row" style={{ gap: 8 }}><span className="lf-swatch lf-swatch--sm" style={{ background: r.rgb }} />{r.colorName}</span></td>
             <td><NumberStepper aria-label={`Quantity of ${r.name}`} defaultValue={r.qty} min={0} max={100000} width={112} onChange={(n) => later(r.id, () => { if (n !== r.qty) run(() => setPartQty(r.id, n)); })} /></td>
             <td>{r.needsCheck ? <Tag color="warning" dot>Needs a check</Tag> : <span className="lf-caption">{SOURCE[r.source] ?? r.source}{r.sourceRef && r.source !== 'bricklink' && r.source !== 'rebrickable' ? ` · ${r.sourceRef}` : ''}</span>}</td>
             <td className="lf-num"><span className="lf-row" style={{ gap: 4, justifyContent: 'flex-end' }}>
-              {r.needsCheck && r.candidates.map((c) => <Button key={c} size="sm" variant="secondary" onClick={() => run(() => confirmPart(r.id, c))}>It’s #{c}</Button>)}
-              {r.needsCheck && !r.candidates.length && r.known && <Button size="sm" variant="secondary" onClick={() => run(() => confirmPart(r.id, null))}>It’s #{r.part}</Button>}
+              {r.needsCheck && r.color !== 16 && r.candidates.map((c) => <Button key={c} size="sm" variant="secondary" onClick={() => run(() => confirmPart(r.id, c))}>It’s #{c}</Button>)}
+              {r.needsCheck && r.color !== 16 && !r.candidates.length && r.known && <Button size="sm" variant="secondary" onClick={() => run(() => confirmPart(r.id, null))}>It’s #{r.part}</Button>}
               <IconButton aria-label={`Remove ${r.name}`} size="sm" icon={<Trash2 size={16} />} onClick={() => run(() => setPartQty(r.id, 0))} />
             </span></td>
           </tr>
@@ -79,4 +79,24 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
       </tbody>
     </table>
   );
+}
+
+export function AddToWanted({ part, colors, lists }: { part: string; colors: { code: number; name: string }[]; lists: { id: string; name: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(addToWanted, undefined); useDone(state, () => setOpen(false));
+  return (<>
+    <Button variant="secondary" leadingIcon={<ListPlus size={16} />} onClick={() => setOpen(true)}>Add to Wanted List</Button>
+    <Dialog open={open} onOpenChange={setOpen} title={`Add #${part} to a Wanted List`}>
+      <form action={action} className="lf-stack" style={{ gap: 14 }}>
+        {state?.error && <Alert tone="danger" title={state.error} />}
+        <input type="hidden" name="part" value={part} />
+        <Field label="Colour"><NativeSelect name="color" defaultValue="" required><option value="" disabled>Choose…</option>{colors.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</NativeSelect></Field>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <Field label="Quantity"><Input name="qty" type="number" min={1} defaultValue={1} required /></Field>
+          <Field label="List"><NativeSelect name="list" defaultValue={lists[0]?.id ?? ''}>{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}<option value="">New list</option></NativeSelect></Field>
+        </div>
+        <div className="lf-row" style={{ justifyContent: 'flex-end', gap: 8 }}><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" variant="primary" loading={pending}>Add</Button></div>
+      </form>
+    </Dialog>
+  </>);
 }

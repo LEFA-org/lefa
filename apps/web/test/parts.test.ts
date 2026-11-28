@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compare, family } from '../src/lib/parts/compare';
 import { parseBrickLinkXml, parseRebrickableCsv, toBrickLinkXml, toCsv } from '../src/lib/parts/io';
 import { BRICKLINK_TO_LDRAW, LDRAW_TO_BRICKLINK } from '../src/lib/parts/colors';
+import { REBRICKABLE_TO_LDRAW, REBRICKABLE_UNMATCHED } from '../src/lib/parts/rebrickable-colors';
 
 describe('compare', () => {
   it('counts what you have, what’s missing, and doesn’t count lines that need a check', () => {
@@ -48,5 +49,31 @@ describe('colour map', () => {
   it('is one-to-one', () => {
     expect(Object.keys(BRICKLINK_TO_LDRAW).length).toBe(Object.keys(LDRAW_TO_BRICKLINK).length);
     expect(LDRAW_TO_BRICKLINK[71]).toBe(86); expect(BRICKLINK_TO_LDRAW[85]).toBe(72);
+  });
+  it('maps BrickLink Flat Silver to LDraw 315 (LEGO 315 Silver Metallic), not 179 (Silver Flip-flop)', () => {
+    expect(LDRAW_TO_BRICKLINK[315]).toBe(95); expect(LDRAW_TO_BRICKLINK[179]).toBeUndefined();
+  });
+  it('remaps Rebrickable colour numbers that differ from LDraw codes', () => {
+    expect(REBRICKABLE_TO_LDRAW[326]).toBe(330); expect(REBRICKABLE_TO_LDRAW[158]).toBe(326); expect(REBRICKABLE_TO_LDRAW[182]).toBe(57);
+    expect(REBRICKABLE_TO_LDRAW[71]).toBeUndefined(); expect(REBRICKABLE_UNMATCHED).toContain(43);
+  });
+});
+
+// 실제 LDraw 카탈로그가 있으면(pnpm parts:catalog) 검색 · 번호 바꾸기를 확인한다
+import { existsSync, readFileSync } from 'node:fs';
+import { fromBrickLink, toBrickLink } from '../src/lib/parts/lookup';
+import { searchParts } from '../src/lib/parts/search';
+const CAT = '../../.storage/catalog/ldraw.json';
+describe.skipIf(!existsSync(CAT))('LDraw catalog lookups', () => {
+  const cat = existsSync(CAT) ? JSON.parse(readFileSync(CAT, 'utf8')) : null;
+  it('finds the part a builder means first', () => {
+    expect(searchParts(cat, '3023')[0]!.id).toBe('3023b');
+    expect(searchParts(cat, 'plate 1 x 2')[0]!.name.toLowerCase()).toContain('plate 1 x 2');
+    expect(searchParts(cat, '3001')[0]).toMatchObject({ id: '3001', bricklink: '3001' });
+  });
+  it('maps between LDraw and BrickLink numbers', () => {
+    expect(toBrickLink(cat, '3023b', 4)).toEqual({ itemId: '3023', color: 5, check: null });
+    expect(toBrickLink(cat, '3001', 179).check).toMatch(/no BrickLink match/);
+    expect(fromBrickLink(cat, '3023', 11)).toEqual({ part: '3023b', color: 0, needsCheck: null });
   });
 });

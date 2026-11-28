@@ -359,3 +359,15 @@ h1, h2, h3, p { margin: 0; }
   .lf-inv tr[data-check] { background: color-mix(in srgb, var(--color-feedback-warning-bg) 40%, transparent); border-radius: 10px; padding: 12px; }
   .lf-inv tr[data-check] td { background: none; }
 }
+.lf-partlist { list-style: none; margin: 0; padding: 0; }
+.lf-partlist a { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 8px; border-radius: 8px; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-partlist a:hover { background: var(--color-state-hover); }
+.lf-partname { display: block; font-weight: 500; }
+.lf-partname:hover { text-decoration: underline; }
+.lf-table tr[data-done] td { color: var(--color-text-secondary); }
+.lf-doc { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 24px; }
+.lf-doc h2 { margin: 16px 0 0; font-size: 18px; line-height: 28px; font-weight: 600; }
+.lf-doc p, .lf-doc ul { margin: 0; color: var(--color-text-secondary); }
+.lf-doc ul { padding-left: 20px; }
+.lf-doc a { text-decoration: underline; color: var(--color-text-primary); }
+.lf-doc__note { padding: 12px 14px; border-radius: 10px; background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning) !important; font-size: 14px; }

@@ -129,11 +129,14 @@ Ledger(append-only) Payout(seller, amount, pg_ref)   Dispute(sub_order, lines, s
 
 ## 6-1. M0 구현 상태 (2026-11-28)
 - **카탈로그:** `pnpm parts:catalog`가 LDraw 라이브러리에서 부품 이름 · BrickLink 번호(`!KEYWORDS BrickLink`) · 옮겨진 번호(`~Moved to`) · 색(LDConfig)을 읽어 `.storage/catalog/ldraw.json`에 둔다. 매핑 표를 손으로 만들지 않는다.
-- **색:** LDraw ↔ BrickLink 색 번호는 `apps/web/src/lib/parts/colors.ts`의 표(흔한 50색). 표에 없는 색은 내보낼 때 `Check:` 표시.
+- **색:** LDraw ↔ BrickLink 색 번호는 `apps/web/src/lib/parts/colors.ts`(50색). LDConfig의 LEGO 색 번호 주석으로 대조했다 — 179(Silver Flip-flop)를 Flat Silver로 잘못 짝지었던 것을 315로 고쳤다. BrickLink 번호까지 공식으로 맞춰 보려면 `REBRICKABLE_API_KEY=… node scripts/verify-bricklink-colors.mjs`. 표에 없는 색은 내보낼 때 `Check:`.
+- **Rebrickable 색:** Rebrickable 번호는 LDraw 코드와 다른 것이 있어(326→330 등) `rebrickable-colors.ts`로 바꾼다(`scripts/gen-rebrickable-colors.mjs`로 colors.csv에서 만든다). 짝이 없는 번호는 확인 필요.
 - **내 부품**(Library › My parts): BrickLink XML · Rebrickable CSV 가져오기, 직접 추가, 수량 · 삭제, "I built this". 짝이 확실하지 않은 줄은 Needs a check — 후보를 골라 확정하기 전엔 계산에서 빠진다.
 - **Build this**(Project › Parts): 가진 것 · 모자란 것 · 확인할 것, 보기 전환, BrickLink XML 내려받기, Save as Wanted List.
 - **Wanted List**(Library › Wanted lists): 줄별 필요 · 받은 수량 · 지금 가진 수량, BrickLink XML · CSV 내보내기, "I got these" → 내 부품에 더한다.
-- **아직:** 부품 검색 페이지(`/parts`), 줄 단위 받은 수량 입력, 색 표를 Rebrickable `colors.csv`로 대조, 내 부품의 프로젝트별 "쓰는 중" 구분.
+- **부품 페이지** `/parts`: LDraw 번호 · BrickLink 번호 · 이름으로 찾기, 부품 상세(내 부품에 더하기 · Wanted List에 더하기 · BrickLink/Rebrickable 링크), 옛 번호는 새 번호로 안내.
+- **Wanted List 줄별 받은 수량:** 늘리면 내 부품에 더하고 줄이면 뺀다.
+- **아직:** 내 부품의 프로젝트별 "쓰는 중" 구분, 부품이 어느 프로젝트에 쓰였는지 찾기.
 
 ## 7. 열린 질문
 - PG: 에스크로 + 지급대행을 함께 주는 곳(토스페이먼츠 등)과 계약 조건, 수수료.
