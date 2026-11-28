@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -8,9 +8,11 @@ import { revokeToken, logoutOthers } from '@/app/actions/settings';
 import { LinkButton } from '@/components/LinkButton';
 import { PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ActionButton } from '@/components/studio/ActionButton';
+import { ThemeSwitch } from '@/components/ThemeControls';
 import { requireViewer } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { mediaUrl } from '@/lib/storage';
+import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 import { timeAgo } from '@/lib/view';
 import { FormSection } from '@/ui';
 
@@ -37,6 +39,7 @@ export default async function SettingsPage({ params }: Props) {
         {section === 'profile' && <ProfileSection userId={v.id} />}
         {section === 'account' && (
           <>
+            <FormSection title="Appearance" description="System follows your device’s light or dark setting."><div><ThemeSwitch initial={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} /></div></FormSection>
             <FormSection title="Email" description="Used to log in and for password resets."><p style={{ fontSize: 14 }}>{v.email}</p></FormSection>
             <FormSection title="Password"><PasswordForm /></FormSection>
             <FormSection title="Sessions" description="Log out everywhere except this browser."><div><ActionButton action={logoutOthers}>Log out other devices</ActionButton></div></FormSection>

@@ -1,7 +1,9 @@
 import { Bell, Bookmark, Compass, Search } from 'lucide-react';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { getViewer } from '@/lib/auth';
 import { unreadCount } from '@/lib/queries/notifications';
+import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 import { viewerRef } from '@/lib/view';
 import { CreatorAvatar } from './CreatorChip';
 import { LinkButton } from './LinkButton';
@@ -34,7 +36,7 @@ export async function Header() {
                   <Bell size={18} />{unread > 0 && <span className="lf-dot" />}
                 </NavLink>
                 <span className="lf-header__divider" />
-                <UserMenu viewer={viewer} />
+                <UserMenu viewer={viewer} theme={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
               </>
             ) : (
               <>
