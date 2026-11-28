@@ -35,7 +35,7 @@ pnpm seed:covers         # 3D 샘플의 표지를 뷰어 렌더로 (dev 서버�
 | 명령 | 하는 일 |
 |---|---|
 | `pnpm typecheck` · `pnpm test` | 전체 타입 검사 · 단위/통합 테스트 (pipeline 테스트는 lefa_test DB · litor-pack · LDraw가 있어야 돈다) |
-| `pnpm e2e` | 브라우저로 한 바퀴: 가입 → 좋아요 · 저장 · 댓글 → 3D 핀 → 스튜디오 업로드 · 공개 → 알림 |
+| `pnpm e2e` | 브라우저로 한 바퀴: 가입 → 좋아요 · 저장 · 댓글 → 3D 핀 → 스튜디오 업로드 · 공개 → 알림. 끝나면 만든 것을 지운다 (`E2E_KEEP=1`이면 남긴다) |
 | `pnpm db:generate` · `pnpm db:migrate` | 스키마 → 새 마이그레이션 · 적용 |
 | `pnpm model-schema:sync` | Litor `litor_pack` 형식 → JSON Schema → TS 타입 다시 생성 |
 | `pnpm worker` | 워커만 실행 |
