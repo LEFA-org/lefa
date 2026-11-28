@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { deleteWanted, receiveWanted } from '@/app/actions/parts';
 import { BackButton } from '@/components/BackButton';
 import { ActionButton } from '@/components/studio/ActionButton';
+import { WantedTable } from '@/components/parts/WantedTable';
 import { requireViewer } from '@/lib/auth';
 import { wantedList } from '@/lib/queries/parts';
 import { plural, timeAgo } from '@/lib/view';
@@ -32,19 +33,8 @@ export default async function WantedPage({ params }: { params: Promise<{ id: str
           {left > 0 && <ActionButton action={receiveWanted.bind(null, l.id)} variant="primary" size="md" icon={<PackageCheck size={16} />} confirm="Add everything still to get to My parts?">I got these</ActionButton>}
         </div>
       </div>
-      <p className="lf-caption" style={{ marginBottom: 12 }}>Upload the XML on BrickLink (Wanted › Upload) or Rebrickable. Lines we couldn’t match for sure carry a “Check:” note in the file — look at them before you order.</p>
-      <table className="lf-table">
-        <thead><tr><th>Part</th><th>Colour</th><th className="lf-num">Need</th><th className="lf-num">Received</th><th className="lf-num">In My parts now</th></tr></thead>
-        <tbody>
-          {l.lines.map((x) => (
-            <tr key={`${x.part}:${x.color}`}>
-              <td><div style={{ fontWeight: 500 }}>{x.name}</div><div className="lf-caption">#{x.part}</div></td>
-              <td><span className="lf-row" style={{ gap: 8 }}><span className="lf-swatch lf-swatch--sm" style={{ background: x.rgb }} />{x.colorName}</span></td>
-              <td className="lf-num">{x.qty}</td><td className="lf-num">{x.received}</td><td className="lf-num">{x.haveNow}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p className="lf-caption" style={{ marginBottom: 12 }}>Upload the XML on BrickLink (Wanted › Upload) or Rebrickable. Lines we couldn’t match for sure carry a “Check:” note in the file — look at them before you order. As parts arrive, set Received and they’re added to My parts.</p>
+      <WantedTable listId={l.id} lines={l.lines} />
     </main>
   );
 }
