@@ -223,7 +223,7 @@ export const annotations = pgTable('annotations', {
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
 // ── 알림
-export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update']);
+export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected']);
 export const notifications = pgTable('notifications', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -232,7 +232,8 @@ export const notifications = pgTable('notifications', {
   targetKind: targetKind('target_kind'),
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
-  data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string }>().notNull().default({}),
+  // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
+  data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)]);

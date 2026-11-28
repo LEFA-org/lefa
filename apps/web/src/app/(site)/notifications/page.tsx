@@ -1,4 +1,4 @@
-import { AtSign, Bell, CheckCircle2, Heart, MapPin, MessageCircle, RefreshCw, UserPlus } from 'lucide-react';
+import { AtSign, Bell, CheckCircle2, CircleSlash, Heart, MapPin, MessageCircle, RefreshCw, ShoppingBag, UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CreatorAvatar } from '@/components/CreatorChip';
@@ -9,7 +9,7 @@ import { timeAgo } from '@/lib/view';
 import { EmptyState } from '@/ui';
 
 export const metadata: Metadata = { title: 'Notifications' };
-const ICON: Record<string, typeof Bell> = { like: Heart, comment: MessageCircle, reply: AtSign, annotation: MapPin, resolved: CheckCircle2, follow: UserPlus, project_update: RefreshCw };
+const ICON: Record<string, typeof Bell> = { like: Heart, comment: MessageCircle, reply: AtSign, annotation: MapPin, resolved: CheckCircle2, follow: UserPlus, project_update: RefreshCw, quote_ready: ShoppingBag, quote_rejected: CircleSlash };
 
 export default async function NotificationsPage() {
   const viewer = await requireViewer('/notifications');
@@ -21,7 +21,7 @@ export default async function NotificationsPage() {
     <main className="lf-page lf-narrow">
       <MarkRead unread={unread} />
       <h1 className="lf-title" style={{ marginBottom: 20 }}>Notifications</h1>
-      {items.length === 0 && <EmptyState icon={<Bell size={20} />} title="You’re all caught up" description="Likes, comments, pinned 3D comments and new versions of projects you saved show up here." />}
+      {items.length === 0 && <EmptyState icon={<Bell size={20} />} title="You’re all caught up" description="Likes, comments, pinned 3D comments, new versions of projects you saved and your parts quotes show up here." />}
       {[['Today', today], ['Earlier', earlier]].map(([label, list]) => (list as typeof items).length > 0 && (
         <section key={label as string} className="lf-stack" style={{ gap: 4, marginBottom: 24 }} aria-label={label as string}>
           <h2 className="lf-caption" style={{ fontWeight: 500, marginBottom: 4 }}>{label as string}</h2>

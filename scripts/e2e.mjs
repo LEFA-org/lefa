@@ -102,8 +102,9 @@ await check('buy missing parts from Lefa (test mode): quote → pay → ops → 
   await ops.goto(`${base}/ops/quotes`, { waitUntil: 'networkidle' });
   await Promise.all([ops.waitForURL(/\/ops\/quotes\/.+/), ops.locator('tr', { hasText: email }).locator('a').first().click()]);
   await ops.getByRole('button', { name: 'Approve and send' }).click(); await ops.getByText('Ready to buy').waitFor({ timeout: 8000 });
-  // 구매자: 결제
-  await p.goto(getParts, { waitUntil: 'networkidle' });
+  // 구매자: 견적 알림을 눌러 견적 화면으로 → 결제
+  await p.goto(`${base}/notifications`, { waitUntil: 'networkidle' });
+  await Promise.all([p.waitForURL((u) => u.href.startsWith(getParts)), p.getByRole('link', { name: /sent your parts quote/ }).first().click()]);
   await Promise.all([p.waitForURL(/\/checkout\//), p.getByRole('link', { name: 'Continue to checkout' }).click()]);
   await p.fill('input[name=name]', 'E2E Tester'); await p.fill('input[name=phone]', '010-0000-0000'); await p.fill('textarea[name=address]', '1 Test-ro, Seoul');
   if (await p.getByText(/Buy only the/).count()) await p.getByText(/Buy only the/).click();
