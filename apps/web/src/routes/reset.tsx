@@ -1,5 +1,5 @@
 import { ArrowLeft, Mail } from 'lucide-react';
-import { ResetRequestForm } from '@/components/AuthForms';
+import { ResendReset, ResetRequestForm } from '@/components/AuthForms';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { Logo } from '@/components/Logo';
@@ -17,8 +17,9 @@ export default function ResetPage() {
         <>
           <div style={{ width: 48, height: 48, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--color-feedback-success-bg)', color: 'var(--color-feedback-success)' }}><Mail size={22} /></div>
           <h1 className="lf-title" style={{ fontSize: 24 }}>Check your email</h1>
-          <p className="lf-muted" style={{ fontSize: 14 }}>If {sent} has an account, we sent a reset link. It works for 30 minutes.</p>
+          <p className="lf-muted" style={{ fontSize: 14 }}>We sent a reset link to {sent}. It works for 30 minutes.</p>
           <LinkButton href="/login" size="lg" full icon={<ArrowLeft size={16} />}>Back to log in</LinkButton>
+          <ResendReset email={sent} />
         </>
       ) : (
         <>

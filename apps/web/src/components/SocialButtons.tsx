@@ -35,12 +35,12 @@ export function SaveButton({ kind, id, saved, label = true, overlay }: { kind: '
   return <Button variant="ghost" size="sm" aria-pressed={on} leadingIcon={<Bookmark size={16} fill={on ? 'currentColor' : 'none'} />} onClick={click}>{label ? (on ? 'Saved' : 'Save') : null}</Button>;
 }
 
-export function FollowButton({ userId, following, size = 'sm', primary }: { userId: string; following: boolean; size?: 'sm' | 'md'; primary?: boolean }) {
+export function FollowButton({ userId, following, size = 'sm', primary, full }: { userId: string; following: boolean; size?: 'sm' | 'md'; primary?: boolean; full?: boolean }) {
   const prompt = useLoginPrompt();
   const [on, setOn] = useState(following);
   const [, start] = useTransition();
   return (
-    <Button variant={on ? 'ghost' : primary ? 'primary' : 'secondary'} size={size} aria-pressed={on}
+    <Button variant={on ? 'ghost' : primary ? 'primary' : 'secondary'} size={size} aria-pressed={on} fullWidth={full}
       onClick={(e) => { e.preventDefault(); start(async () => { setOn(!on); const r = await toggleFollow(userId); if (!r.ok) { setOn(on); prompt('follow creators'); } else setOn(r.on); }); }}>
       {on ? 'Following' : 'Follow'}
     </Button>

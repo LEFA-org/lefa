@@ -1,62 +1,141 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
+import { parsePackageFile, type PartsFile } from '@lefa/model-package';
+import { previewRebase } from '@lefa/pipeline';
 import { db } from '../db';
-import { mediaUrl } from '../storage';
-import { toneFor, type CreatorRef } from '../view';
+import { exists, mediaUrl, storagePath } from '../storage';
+import { toneFor, type CreatorRef, type MediaRef } from '../view';
+import { mediaJson, toMedia } from './shared';
 
 type Row = Record<string, unknown>;
+const iso = (v: unknown) => new Date(v as string).toISOString();
+const creator = (r: Row, prefix = ''): CreatorRef => {
+  const id = r[`${prefix}user_id`] as string;
+  const avatar = r[`${prefix}avatar`] as string | null;
+  return { id, handle: r[`${prefix}handle`] as string | null, displayName: r[`${prefix}display_name`] as string, avatarUrl: avatar ? mediaUrl(avatar) : null, tone: toneFor(id) };
+};
 
-export type StudioProject = { id: string; title: string; status: string; kind: string; category: string; cover: string | null; updatedAt: string; current: number | null; versions: number; converting: number; failed: number; open: number; review: number; saves: number };
+export type Progress = { stage: 'submit' | 'parse' | 'convert' | 'map' | 'preview' | 'publish'; pct: number; at: string };
+/** 가장 최근 버전의 상태 (변환 중 · 실패 · 준비됨) */
+export type LatestRevision = { id: string; number: number; status: 'uploaded' | 'converting' | 'ready' | 'failed'; progress: Progress | null; partSelection: boolean | null; isCurrent: boolean };
+
+export type StudioProject = {
+  id: string; title: string; status: string; kind: string; category: string; cover: string | null; updatedAt: string; current: number | null; versions: number;
+  converting: number; failed: number; open: number; review: number; saves: number; latest: LatestRevision | null; currentPartCount: number | null;
+};
 
 export async function studioProjects(ownerId: string): Promise<StudioProject[]> {
   const rows = await db.execute(sql`
     select pr.id, pr.title, pr.status, pr.kind, pr.category, pr.updated_at, (select storage_key from media where id = pr.cover_media_id) as cover,
       (select number from revisions where id = pr.current_revision_id) as current,
+      (select part_count from revisions where id = pr.current_revision_id) as current_parts,
       (select count(*)::int from revisions where project_id = pr.id) as versions,
       (select count(*)::int from revisions where project_id = pr.id and status in ('uploaded', 'converting')) as converting,
       (select count(*)::int from revisions where project_id = pr.id and status = 'failed') as failed,
       (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id where rv.project_id = pr.id and a.status = 'open') as open,
       (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id where rv.project_id = pr.id and a.status = 'needs_review') as review,
-      (select count(*)::int from saves where target_kind = 'project' and target_id = pr.id) as saves
+      (select count(*)::int from saves where target_kind = 'project' and target_id = pr.id) as saves,
+      (select jsonb_build_object('id', rv.id, 'number', rv.number, 'status', rv.status, 'progress', rv.progress, 'partSelection', rv.capabilities->'partSelection', 'isCurrent', rv.id = pr.current_revision_id)
+        from revisions rv where rv.project_id = pr.id order by rv.number desc limit 1) as latest
     from projects pr where pr.owner_id = ${ownerId} order by pr.updated_at desc`) as unknown as Row[];
-  return rows.map((r) => ({ id: r.id as string, title: r.title as string, status: r.status as string, kind: r.kind as string, category: r.category as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
-    updatedAt: new Date(r.updated_at as string).toISOString(), current: r.current as number | null, versions: r.versions as number, converting: r.converting as number, failed: r.failed as number, open: r.open as number, review: r.review as number, saves: r.saves as number }));
+  return rows.map((r) => ({
+    id: r.id as string, title: r.title as string, status: r.status as string, kind: r.kind as string, category: r.category as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
+    updatedAt: iso(r.updated_at), current: r.current as number | null, versions: r.versions as number, converting: r.converting as number, failed: r.failed as number,
+    open: r.open as number, review: r.review as number, saves: r.saves as number, latest: (r.latest as LatestRevision | null) ?? null, currentPartCount: r.current_parts as number | null,
+  }));
 }
 
-export type StudioPost = { id: string; kind: string; body: string; visibility: string; createdAt: string; project: string | null; thumb: string | null; likes: number; comments: number };
+export type StudioPost = {
+  id: string; kind: string; body: string; visibility: string; createdAt: string; editedAt: string | null; projectId: string | null; project: string | null; thumb: string | null;
+  likes: number; comments: number; revision: number | null; pins: number;
+};
 
 export async function studioPosts(authorId: string): Promise<StudioPost[]> {
   const rows = await db.execute(sql`
-    select po.id, po.kind, po.body, po.visibility, po.created_at, pr.title as project,
+    select po.id, po.kind, po.body, po.visibility, po.created_at, po.edited_at, po.project_id, pr.title as project, rv.number as revision,
       (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = po.id order by pm.position limit 1) as thumb,
       (select count(*)::int from likes where post_id = po.id) as likes,
-      (select count(*)::int from comments where target_kind = 'post' and target_id = po.id and deleted_at is null) as comments
-    from posts po left join projects pr on pr.id = po.project_id where po.author_id = ${authorId} order by po.created_at desc`) as unknown as Row[];
-  return rows.map((r) => ({ id: r.id as string, kind: r.kind as string, body: r.body as string, visibility: r.visibility as string, createdAt: new Date(r.created_at as string).toISOString(),
-    project: r.project as string | null, thumb: r.thumb ? mediaUrl(r.thumb as string) : null, likes: r.likes as number, comments: r.comments as number }));
+      (select count(*)::int from comments where target_kind = 'post' and target_id = po.id and deleted_at is null) as comments,
+      (select count(*)::int from annotations a join comments c on c.id = a.comment_id where c.target_kind = 'post' and c.target_id = po.id and c.deleted_at is null) as pins
+    from posts po left join projects pr on pr.id = po.project_id left join revisions rv on rv.id = po.revision_id
+    where po.author_id = ${authorId} order by coalesce(po.edited_at, po.created_at) desc`) as unknown as Row[];
+  return rows.map((r) => ({
+    id: r.id as string, kind: r.kind as string, body: r.body as string, visibility: r.visibility as string, createdAt: iso(r.created_at), editedAt: r.edited_at ? iso(r.edited_at) : null,
+    projectId: r.project_id as string | null, project: r.project as string | null, thumb: r.thumb ? mediaUrl(r.thumb as string) : null,
+    likes: r.likes as number, comments: r.comments as number, revision: r.revision as number | null, pins: r.pins as number,
+  }));
+}
+
+// ── 부품 이름 (핀이 가리키는 부품 · 색). parts.json을 한 번만 읽는다
+const partsCache = new Map<string, Promise<PartsFile | null>>();
+function partsFor(packageKey: string): Promise<PartsFile | null> {
+  if (!partsCache.has(packageKey)) {
+    partsCache.set(packageKey, readFile(join(storagePath(packageKey), 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))).catch(() => null));
+    if (partsCache.size > 50) partsCache.delete(partsCache.keys().next().value!);
+  }
+  return partsCache.get(packageKey)!;
+}
+/** 'Technic Beam 7 · Black' — 패키지에서 부품을 못 찾으면 null */
+export async function partLabel(packageKey: string | null, partId: string | null): Promise<string | null> {
+  if (!packageKey || !partId) return null;
+  const parts = await partsFor(packageKey);
+  const i = parts?.instances.find((x) => x.id === partId);
+  if (!parts || !i) return null;
+  const color = parts.colors.find((c) => c.code === i.color);
+  return [parts.parts[i.part]?.name, color?.name].filter(Boolean).join(' · ');
 }
 
 export type FeedbackItem = {
   commentId: string; number: number; status: 'open' | 'resolved' | 'needs_review'; body: string; createdAt: string; author: CreatorRef;
-  projectId: string; projectTitle: string; targetKind: 'post' | 'project'; targetId: string; revision: number; partName: string | null; rebase: { reason: string } | null; replies: number;
+  projectId: string; projectTitle: string; targetKind: 'post' | 'project'; targetId: string; postTitle: string | null; revision: number; revisionId: string;
+  partName: string | null; rebase: { reason: string } | null; replies: number;
 };
+export type FeedbackFilter = { status?: string; projectId?: string; postId?: string; revision?: number; author?: string; days?: number };
 
 /** 내 프로젝트들에 달린 3D 주석 (프로젝트 피드백 + 내 게시물에 달린 것) */
-export async function feedback(ownerId: string, status?: string, projectId?: string): Promise<FeedbackItem[]> {
+export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise<FeedbackItem[]> {
   const rows = await db.execute(sql`
-    select a.comment_id, a.number, a.status, a.rebase, c.body, c.created_at, c.target_kind, c.target_id, rv.number as revision, pr.id as project_id, pr.title as project_title,
-      p.user_id as author_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id) as avatar,
+    select a.comment_id, a.number, a.status, a.rebase, a.part_id::text as part_id, c.body, c.created_at, c.target_kind, c.target_id, rv.id as revision_id, rv.number as revision, rv.package_key,
+      pr.id as project_id, pr.title as project_title, (select left(body, 80) from posts where id = c.target_id and c.target_kind = 'post') as post_title,
+      p.user_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id) as avatar,
       (select count(*)::int from comments r where r.parent_id = c.id and r.deleted_at is null) as replies
     from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id
       join profiles p on p.user_id = c.author_id
     where pr.owner_id = ${ownerId} and c.deleted_at is null
-      ${status ? sql`and a.status = ${status}` : sql``} ${projectId ? sql`and pr.id = ${projectId}` : sql``}
+      ${f.status ? sql`and a.status = ${f.status}` : sql``} ${f.projectId ? sql`and pr.id = ${f.projectId}` : sql``}
+      ${f.postId === 'project' ? sql`and c.target_kind = 'project'` : f.postId ? sql`and c.target_kind = 'post' and c.target_id = ${f.postId}` : sql``}
+      ${f.revision ? sql`and rv.number = ${f.revision}` : sql``} ${f.author === 'others' ? sql`and c.author_id <> ${ownerId}` : f.author === 'me' ? sql`and c.author_id = ${ownerId}` : sql``}
+      ${f.days ? sql`and c.created_at > now() - make_interval(days => ${f.days})` : sql``}
     order by case a.status when 'needs_review' then 0 when 'open' then 1 else 2 end, c.created_at desc limit 200`) as unknown as Row[];
-  return rows.map((r) => ({
-    commentId: r.comment_id as string, number: r.number as number, status: r.status as FeedbackItem['status'], body: r.body as string, createdAt: new Date(r.created_at as string).toISOString(),
-    author: { id: r.author_id as string, handle: r.handle as string | null, displayName: r.display_name as string, avatarUrl: r.avatar ? mediaUrl(r.avatar as string) : null, tone: toneFor(r.author_id as string) },
-    projectId: r.project_id as string, projectTitle: r.project_title as string, targetKind: r.target_kind as 'post' | 'project', targetId: r.target_id as string, revision: r.revision as number,
-    partName: null, rebase: r.rebase as { reason: string } | null, replies: r.replies as number,
-  }));
+  return Promise.all(rows.map(async (r) => ({
+    commentId: r.comment_id as string, number: r.number as number, status: r.status as FeedbackItem['status'], body: r.body as string, createdAt: iso(r.created_at), author: creator(r),
+    projectId: r.project_id as string, projectTitle: r.project_title as string, targetKind: r.target_kind as 'post' | 'project', targetId: r.target_id as string, postTitle: r.post_title as string | null,
+    revision: r.revision as number, revisionId: r.revision_id as string, partName: await partLabel(r.package_key as string | null, r.part_id as string | null),
+    rebase: r.rebase as { reason: string } | null, replies: r.replies as number,
+  })));
+}
+
+/** 상태별 개수 (필터 탭) */
+export async function feedbackCounts(ownerId: string): Promise<Record<'open' | 'needs_review' | 'resolved', number>> {
+  const rows = await db.execute(sql`select a.status, count(*)::int as n from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id
+    join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and c.deleted_at is null group by a.status`) as unknown as { status: string; n: number }[];
+  const m = Object.fromEntries(rows.map((r) => [r.status, r.n]));
+  return { open: m.open ?? 0, needs_review: m.needs_review ?? 0, resolved: m.resolved ?? 0 };
+}
+
+export type ThreadReply = { id: string; body: string; createdAt: string; author: CreatorRef; mine: boolean };
+/** 피드백 하나의 답글 (오래된 것부터) */
+export async function feedbackReplies(ownerId: string, commentId: string): Promise<ThreadReply[]> {
+  const rows = await db.execute(sql`select r.id, r.body, r.created_at, p.user_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id) as avatar
+    from comments r join profiles p on p.user_id = r.author_id where r.parent_id = ${commentId} and r.deleted_at is null order by r.created_at`) as unknown as Row[];
+  return rows.map((r) => ({ id: r.id as string, body: r.body as string, createdAt: iso(r.created_at), author: creator(r), mine: r.user_id === ownerId }));
+}
+
+/** 피드백 필터에 쓰는 내 게시물 (3D가 붙은 것만) */
+export async function postsWith3d(ownerId: string): Promise<{ id: string; title: string }[]> {
+  const rows = await db.execute(sql`select id, left(body, 60) as title from posts where author_id = ${ownerId} and revision_id is not null order by created_at desc limit 50`) as unknown as Row[];
+  return rows.map((r) => ({ id: r.id as string, title: (r.title as string) || 'Untitled post' }));
 }
 
 export async function studioStats(ownerId: string) {
@@ -65,14 +144,80 @@ export async function studioStats(ownerId: string) {
       (select count(*)::int from projects where owner_id = ${ownerId} and status = 'published') as published,
       (select count(*)::int from posts where author_id = ${ownerId}) as posts,
       (select count(*)::int from follows where followee_id = ${ownerId}) as followers,
+      (select count(*)::int from follows where followee_id = ${ownerId} and created_at > now() - interval '7 days') as followers7,
       (select count(*)::int from likes l join posts po on po.id = l.post_id where po.author_id = ${ownerId} and l.created_at > now() - interval '30 days') as likes30,
+      (select count(*)::int from projects where owner_id = ${ownerId} and status = 'draft') as draft_projects,
+      (select count(*)::int from posts where author_id = ${ownerId} and visibility = 'draft') as draft_posts,
       (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and a.status = 'open') as open,
-      (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and a.status = 'needs_review') as review`) as unknown as Row[];
-  return r as { projects: number; published: number; posts: number; followers: number; likes30: number; open: number; review: number };
+      (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and a.status = 'needs_review') as review,
+      (select count(*)::int from notifications where user_id = ${ownerId} and read_at is null) as unread`) as unknown as Row[];
+  return r as { projects: number; published: number; posts: number; followers: number; followers7: number; likes30: number; draft_projects: number; draft_posts: number; open: number; review: number; unread: number };
 }
 
-import type { MediaRef } from '../view';
-import { mediaJson, toMedia } from './shared';
+export type Conversion = {
+  revisionId: string; projectId: string; projectTitle: string; number: number; fileName: string; status: 'uploaded' | 'converting' | 'failed' | 'ready';
+  progress: Progress | null; createdAt: string; failure: { step: string; message: string } | null;
+};
+/** 지금 변환 중인 (또는 방금 실패한) 버전 하나 — 대시보드 카드 */
+export async function currentConversion(ownerId: string): Promise<Conversion | null> {
+  const [r] = await db.execute(sql`select rv.id, rv.number, rv.status, rv.progress, rv.created_at, rv.failure, rv.source_file_name, pr.id as project_id, pr.title
+    from revisions rv join projects pr on pr.id = rv.project_id
+    where pr.owner_id = ${ownerId} and (rv.status in ('uploaded', 'converting') or (rv.status = 'failed' and rv.created_at > now() - interval '1 day'))
+    order by rv.created_at desc limit 1`) as unknown as Row[];
+  if (!r) return null;
+  return { revisionId: r.id as string, projectId: r.project_id as string, projectTitle: r.title as string, number: r.number as number, fileName: r.source_file_name as string,
+    status: r.status as Conversion['status'], progress: r.progress as Progress | null, createdAt: iso(r.created_at), failure: r.failure as Conversion['failure'] };
+}
+
+export type WorkItem = { kind: 'project' | 'post'; id: string; title: string; status: string; detail: string; thumb: string | null; updatedAt: string };
+/** 이어서 할 것: 최근 손댄 프로젝트와 임시 저장한 게시물 */
+export async function continueWorking(ownerId: string): Promise<WorkItem[]> {
+  const rows = await db.execute(sql`
+    (select 'project' as kind, pr.id, pr.title, pr.status::text as status, pr.updated_at as at, (select storage_key from media where id = pr.cover_media_id) as thumb,
+      (select case when rv.status in ('uploaded', 'converting') then 'v' || rv.number || ' converting' when rv.status = 'failed' then 'v' || rv.number || ' failed' else null end
+        from revisions rv where rv.project_id = pr.id order by rv.number desc limit 1) as detail
+      from projects pr where pr.owner_id = ${ownerId} and pr.status <> 'archived' order by pr.updated_at desc limit 3)
+    union all
+    (select 'post', po.id, left(po.body, 80), po.visibility::text, coalesce(po.edited_at, po.created_at), (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = po.id order by pm.position limit 1),
+      initcap(po.kind::text) from posts po where po.author_id = ${ownerId} and po.visibility = 'draft' order by po.created_at desc limit 3)
+    order by at desc limit 4`) as unknown as Row[];
+  return rows.map((r) => ({ kind: r.kind as 'project' | 'post', id: r.id as string, title: (r.title as string) || 'Untitled post', status: r.status as string,
+    detail: (r.detail as string | null) ?? '', thumb: r.thumb ? mediaUrl(r.thumb as string) : null, updatedAt: iso(r.at) }));
+}
+
+// ── 모델 버전 화면
+export type VersionRow = {
+  id: string; number: number; label: string; status: 'uploaded' | 'converting' | 'ready' | 'failed'; isCurrent: boolean; createdAt: string; fileName: string; fileBytes: number | null;
+  partCount: number | null; capabilities: { view3d: boolean; partSelection: boolean; poses: boolean } | null; failure: { step: string; message: string; detail?: unknown } | null;
+  progress: Progress | null; pins: number; review: number;
+};
+export type Impact = { candidate: number; follow: number; review: (FeedbackItem & { reason: string })[]; stay: number; stayVersions: number[]; ready: boolean };
+
+export async function versionsFor(ownerId: string, projectId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) return null;
+  const [p] = await db.execute(sql`select pr.id, pr.title, pr.current_revision_id, (select storage_key from media where id = pr.cover_media_id) as cover from projects pr where pr.id = ${projectId} and pr.owner_id = ${ownerId}`) as unknown as Row[];
+  if (!p) return null;
+  const rows = await db.execute(sql`select rv.*, (select count(*)::int from annotations a join comments c on c.id = a.comment_id where a.revision_id = rv.id and c.deleted_at is null) as pins,
+      (select count(*)::int from annotations a join comments c on c.id = a.comment_id where a.revision_id = rv.id and c.deleted_at is null and a.status = 'needs_review') as review
+    from revisions rv where rv.project_id = ${projectId} order by rv.number desc`) as unknown as Row[];
+  const versions: VersionRow[] = await Promise.all(rows.map(async (r) => ({
+    id: r.id as string, number: r.number as number, label: r.label as string, status: r.status as VersionRow['status'], isCurrent: r.id === p.current_revision_id, createdAt: iso(r.created_at),
+    fileName: r.source_file_name as string, fileBytes: await exists(r.source_file_key as string), partCount: r.part_count as number | null,
+    capabilities: r.capabilities as VersionRow['capabilities'], failure: r.failure as VersionRow['failure'], progress: r.progress as Progress | null, pins: r.pins as number, review: r.review as number,
+  })));
+  const current = versions.find((v) => v.isCurrent) ?? null;
+  // 현재보다 새 버전 (올리는 중이거나 아직 현재로 안 정한 것) — 그 버전이 현재가 되면 핀이 어떻게 되는지
+  const candidate = versions.find((v) => (!current || v.number > current.number) && v.status !== 'failed') ?? null;
+  let impact: Impact | null = null;
+  if (candidate && current) {
+    const pre = await previewRebase(db, projectId, candidate.id);
+    const items = pre.review.length ? await feedback(ownerId, { projectId }) : [];
+    const review = pre.review.map((x) => ({ ...items.find((i) => i.commentId === x.commentId)!, reason: x.reason })).filter((x) => x.commentId);
+    const old = versions.filter((v) => v.number < current.number && v.pins > 0);
+    impact = { candidate: candidate.number, follow: pre.follow, review, stay: old.reduce((n, v) => n + v.pins, 0), stayVersions: old.map((v) => v.number).reverse(), ready: pre.ready };
+  }
+  return { project: { id: p.id as string, title: p.title as string, cover: p.cover ? mediaUrl(p.cover as string) : null }, versions, current, candidate, impact };
+}
 
 /** 프로젝트에 직접 올린 사진만 (게시물 사진 제외) */
 export async function projectPhotos(projectId: string): Promise<MediaRef[]> {
@@ -80,12 +225,38 @@ export async function projectPhotos(projectId: string): Promise<MediaRef[]> {
   return rows.map((r) => toMedia(r.m)!).filter(Boolean);
 }
 
+/** 편집 화면 오른쪽: 3D 댓글 수 · 설명서 PDF · 원본 파일 크기 */
+export async function projectEditExtras(projectId: string) {
+  const [r] = await db.execute(sql`select
+      (select count(*)::int from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id where rv.project_id = ${projectId} and c.deleted_at is null and a.status = 'open') as open_pins,
+      (select jsonb_build_object('id', m.id, 'url', m.storage_key, 'bytes', m.bytes) from projects pr join media m on m.id = pr.instructions_media_id where pr.id = ${projectId}) as pdf`) as unknown as Row[];
+  const pdf = r?.pdf as { id: string; url: string; bytes: number } | null;
+  return { openPins: (r?.open_pins as number) ?? 0, pdf: pdf ? { id: pdf.id, url: mediaUrl(pdf.url), bytes: pdf.bytes } : null };
+}
+
+/** 게시물 편집에 쓰는 내 프로젝트 · 버전 목록 (준비된 버전만 붙일 수 있다) */
+export async function projectsForPosts(ownerId: string) {
+  const rows = await db.execute(sql`select pr.id, pr.title, pr.current_revision_id,
+      coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'partCount', rv.part_count, 'isCurrent', rv.id = pr.current_revision_id) order by rv.number desc)
+        from revisions rv where rv.project_id = pr.id and rv.status = 'ready'), '[]') as versions,
+      (select storage_key from media where id = pr.cover_media_id) as cover
+    from projects pr where pr.owner_id = ${ownerId} order by pr.updated_at desc`) as unknown as Row[];
+  return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
+    versions: r.versions as { id: string; number: number; label: string; partCount: number | null; isCurrent: boolean }[], has3d: !!r.current_revision_id }));
+}
+
 export async function postForEdit(authorId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const [r] = await db.execute(sql`select po.id, po.kind, po.body, po.visibility, po.project_id, po.revision_id,
-      coalesce((select jsonb_agg(${mediaJson(sql`pm.media_id`)} order by pm.position) from post_media pm where pm.post_id = po.id), '[]') as media
-    from posts po where po.id = ${id} and po.author_id = ${authorId}`) as unknown as Record<string, unknown>[];
+  const [r] = await db.execute(sql`select po.id, po.kind, po.body, po.visibility, po.project_id, po.revision_id, po.preset,
+      coalesce((select jsonb_agg(${mediaJson(sql`pm.media_id`)} order by pm.position) from post_media pm where pm.post_id = po.id), '[]') as media,
+      (select ${mediaJson(sql`(po.preset->>'posterMediaId')::uuid`)}) as poster
+    from posts po where po.id = ${id} and po.author_id = ${authorId}`) as unknown as Row[];
   if (!r) return null;
-  return { id: r.id as string, kind: r.kind as string, body: r.body as string, visibility: r.visibility as string, projectId: r.project_id as string | null, with3d: !!r.revision_id,
+  return { id: r.id as string, kind: r.kind as string, body: r.body as string, visibility: r.visibility as string, projectId: r.project_id as string | null,
+    revisionId: r.revision_id as string | null, with3d: !!r.revision_id, preset: (r.preset as PostPreset | null) ?? null, poster: toMedia(r.poster as Parameters<typeof toMedia>[0]),
     media: (r.media as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean) };
 }
+export type PostPreset = {
+  camera?: { position: [number, number, number]; target: [number, number, number]; fov: number }; posterMediaId?: string;
+  background?: 'studio_light' | 'studio_dark' | 'transparent'; allowAnnotations: boolean; showPartInfo: boolean;
+};

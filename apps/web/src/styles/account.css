@@ -1,0 +1,107 @@
+/* account 화면 (Figma 맞추기) — globals.css 뒤에 붙는다. 색은 Ultima 토큰만 (라이트 · 다크 둘 다) */
+
+/* ── 라이브러리 (L01 · M22) */
+.lf-libhead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.lf-libtabs { margin-bottom: 16px; }
+.lf-libtabs .ult-tab-list { overflow-x: auto; scrollbar-width: none; }
+.lf-libhint { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 18px;
+  color: var(--color-text-secondary); background: var(--color-bg-surface-2); border: 1px solid var(--color-border-subtle); }
+.lf-libhint svg { flex: none; color: var(--color-icon-secondary); }
+.lf-libtools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lf-libtools .lf-scroll-x { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 760px) {
+  .lf-libtools { flex-wrap: wrap; }
+  .lf-libtools > .ult-native-select, .lf-libtools > select { width: 100% !important; }
+}
+
+/* ── 알림 (N01 · M23) */
+.lf-notifs { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; max-width: 1040px; }
+.lf-notifs__main { min-width: 0; }
+.lf-notifs__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.lf-notifs__tabs { margin-bottom: 12px; }
+.lf-notifs__tabs .ult-tab-list { overflow-x: auto; scrollbar-width: none; }
+.lf-notifs__narrow { display: none; }
+.lf-notifs__panel { border-radius: 12px; overflow: hidden; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-notifs__label { margin: 0; padding: 10px 12px 6px; font-size: 12px; font-weight: 500; color: var(--color-text-tertiary); }
+.lf-notifs__row { position: relative; display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.lf-notifs__row[data-unread] { background: var(--color-bg-surface-2); }
+.lf-notifs__row + .lf-notifs__row { border-top: 1px solid var(--color-border-subtle); }
+.lf-notifs__link { flex: 1; min-width: 0; align-items: flex-start; border-radius: 0; padding: 12px 8px 12px 12px; background: transparent !important; }
+a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
+.lf-notifs__dot { flex: none; width: 6px; height: 6px; margin-top: 15px; border-radius: 99px; background: transparent; }
+.lf-notifs__row[data-unread] .lf-notifs__dot { background: var(--color-brand-fg); }
+.lf-notifs__icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 99px; color: var(--color-icon-secondary); background: var(--color-bg-surface-3); }
+.lf-notifs__ok { color: var(--color-feedback-success); }
+.lf-notifs__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lf-notifs__text { font-size: 14px; line-height: 20px; color: var(--color-text-primary); }
+.lf-notifs__text b { font-weight: 500; }
+.lf-notifs__excerpt { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-notifs__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 2px; font-size: 12px; color: var(--color-text-tertiary); }
+.lf-notifs__pin { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; font-size: 11px; font-weight: 600; color: var(--color-text-on-action); background: var(--color-brand-fg); }
+.lf-notifs__chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--color-text-secondary); background: var(--color-bg-surface-3); }
+.lf-notifs__aside-slot { flex: none; display: flex; align-items: center; }
+.lf-notifs__aside { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 88px; }
+.lf-notifs__steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-notifs__steps li { display: flex; align-items: center; gap: 10px; }
+.lf-notifs__steps span { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-size: 12px; color: var(--color-text-primary); background: var(--color-bg-surface-3); }
+@media (max-width: 960px) {
+  .lf-notifs { grid-template-columns: minmax(0, 1fr); }
+  .lf-notifs__aside { display: none; }
+  .lf-notifs__narrow { display: inline-flex; }
+}
+@media (max-width: 760px) {
+  .lf-notifs__wide { display: none; }
+  .lf-notifs__panel { margin: 0 -16px; border-radius: 0; border-left: 0; border-right: 0; }
+}
+
+/* ── 설정 (A01 · M24) */
+.lf-setnav { gap: 2px; }
+.lf-setnav__item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: var(--color-text-secondary); }
+.lf-setnav__item:hover { background: var(--color-state-hover); color: var(--color-text-primary); }
+.lf-setnav__item[aria-current="page"] { background: var(--color-state-selected); color: var(--color-text-primary); }
+.lf-setnav__item svg { flex: none; color: var(--color-icon-secondary); }
+.lf-settings__title { font-size: 20px; }
+.lf-settings__body > .lf-panel { padding: 20px; }
+.lf-settings__body .ult-form-section + .ult-form-section { margin-top: 0; }
+@media (max-width: 760px) {
+  .lf-setnav__item { flex: none; height: 32px; white-space: nowrap; }
+  .lf-settings__title { display: none; }
+  .lf-settings__body > .lf-panel { padding: 16px; }
+}
+
+.lf-prefs { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px !important; }
+.lf-prefs__title { margin: 0 0 4px; font-size: 15px; font-weight: 500; }
+.lf-prefs__table { width: 100%; border-collapse: collapse; }
+.lf-prefs__table thead th { padding: 6px 0; font-size: 12px; font-weight: 400; color: var(--color-text-tertiary); text-align: center; width: 72px; }
+.lf-prefs__table thead th:first-child { width: auto; }
+.lf-prefs__table tbody th { padding: 12px 0; text-align: left; font-weight: 400; display: flex; flex-direction: column; gap: 2px; }
+.lf-prefs__table tbody tr { border-top: 1px solid var(--color-border-subtle); }
+.lf-prefs__table td { text-align: center; vertical-align: middle; }
+.lf-prefs__table td .ult-choice, .lf-prefs__table td label { justify-content: center; }
+.lf-prefs__label { font-size: 14px; color: var(--color-text-primary); }
+.lf-prefs__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-prefs__row select { width: 200px; }
+@media (max-width: 760px) { .lf-prefs__table thead th { width: 56px; } .lf-prefs__row select { width: 160px; } }
+
+.lf-featpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.lf-featpick__item { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; }
+.lf-featpick__item:disabled { cursor: not-allowed; opacity: .5; }
+.lf-featpick__thumb { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; color: var(--color-text-tertiary);
+  background: var(--color-bg-surface-3); outline: 2px solid transparent; outline-offset: 2px; }
+.lf-featpick__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-featpick__item[aria-pressed="true"] .lf-featpick__thumb { outline-color: var(--color-border-focus); }
+.lf-featpick__item:focus-visible { outline: none; }
+.lf-featpick__item:focus-visible .lf-featpick__thumb { outline-color: var(--color-border-focus); }
+.lf-featpick__n { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; font-size: 12px; font-weight: 600;
+  color: var(--color-text-on-action); background: var(--color-action-primary); }
+.lf-featpick__title { font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lf-blocklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.lf-blocklist > li { padding: 12px 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-blocklist > li:first-child { border-top: 0; padding-top: 0; }
+
+/* ── 로그인 · 가입 · 재설정 (A01 Auth · M25–27) */
+.lf-or { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--color-text-tertiary); }
+.lf-or::before, .lf-or::after { content: ''; flex: 1; height: 1px; background: var(--color-border-subtle); }
+.lf-linkbtn { padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.lf-linkbtn:disabled { opacity: .5; cursor: default; }

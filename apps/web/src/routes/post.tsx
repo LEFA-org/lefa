@@ -1,20 +1,22 @@
-import { Box, ChevronRight, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Box, ChevronLeft, ChevronRight, Expand, MapPin, MessageCircle, MessagesSquare, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
 import { Comments } from '@/components/Comments';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
-import { LinkButton } from '@/components/LinkButton';
-import { MediaCarousel } from '@/components/MediaCarousel';
-import { ModelStage } from '@/components/ModelStage';
+import { ModelStage, type StageApi } from '@/components/ModelStage';
 import { KIND_LABEL } from '@/components/PostCard';
 import { PostMenu } from '@/components/PostMenu';
 import { ShareButton } from '@/components/ShareButton';
 import { FollowButton, LikeButton, SaveButton } from '@/components/SocialButtons';
+import { addComment } from '@/actions/comments';
+import { useLoginPrompt } from '@/components/LoginPrompt';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
-import { Tag } from '@/ui';
-import { plural, profileHref, timeAgo } from '@api/lib/view';
+import { useRouter, useSearchParams } from '@/lib/navigation';
+import { Button, IconButton, Tag, Textarea, useToast } from '@/ui';
+import { compact, plural, profileHref, timeAgo, type MediaRef } from '@api/lib/view';
 import type { load } from '@api/loaders/post';
 
 export const loader = apiLoader<typeof load>('post');
@@ -28,55 +30,210 @@ export const meta = ({ loaderData: d }: { loaderData?: Data }) => {
 };
 
 export default function PostPage() {
-  const { p, comments, pins, access, mode, signedIn, mine, pin, pose } = useLoaderData<typeof loader>();
+  const d = useLoaderData<typeof loader>();
+  return d.mode === '3d' && d.p.revision ? <Focus d={d} /> : <Article d={d} />;
+}
+
+// ── 글 (P01 · M03): 한 단 글 + 오른쪽 작가 · 프로젝트 · 더 보기
+function Article({ d }: { d: Data }) {
+  const { p, comments, signedIn, mine, tags, author, more, steps, resolverId } = d;
   const base = `/posts/${p.id}`;
+  const count = comments.reduce((n, t) => n + 1 + t.replies.length, 0);
+  const can3d = p.has3d && !!d.access?.canView;
+  const attachHref = can3d ? `${base}?mode=3d&attach=1` : undefined;
   return (
-    <main className="lf-page lf-detail">
-      <div className="lf-detail__top">
+    <main className="lf-page lf-postpage">
+      <header className="lf-mtitle">
         <BackButton fallback="/explore" />
-        {p.has3d && p.media.length > 0 && (
-          <nav className="lf-tabs" aria-label="View">
-            <LinkButton href={base} variant={mode === 'photos' ? 'soft' : 'ghost'} icon={<ImageIcon size={16} />} aria-current={mode === 'photos' ? 'page' : undefined}>Photos</LinkButton>
-            <LinkButton href={`${base}?mode=3d`} variant={mode === '3d' ? 'soft' : 'ghost'} icon={<Box size={16} />} aria-current={mode === '3d' ? 'page' : undefined}>3D model</LinkButton>
-          </nav>
-        )}
-      </div>
-      <div className="lf-detail__grid">
-        <div className="lf-detail__stage">
-          {mode === '3d' && p.revision
-            ? <ModelStage revisionId={p.revision.id} target={{ kind: 'post', id: p.id }} pins={pins} pin={pin ? Number(pin) : undefined} signedIn={signedIn}
-                canAnnotate={!!access?.canComment3d && signedIn} outdated={!p.revision.isCurrent && p.project ? { latestHref: `/projects/${p.project.id}?tab=3d` } : null} initialPose={pose} />
-            : p.media.length > 0 ? <MediaCarousel media={p.media} alt={p.project?.title ?? 'Post photo'} />
-            : <div className="lf-detail__text">{p.body}</div>}
-        </div>
-        <aside className="lf-detail__side">
-          <div className="lf-row" style={{ gap: 12 }}>
+        <b>Post</b>
+        <span className="lf-grow" />
+        <ShareButton path={base} />
+        <PostMenu postId={p.id} mine={mine} author={p.author} />
+      </header>
+      <div className="lf-postpage__grid">
+        <article className="lf-postpage__article">
+          <BackLink />
+          <div className="lf-row lf-postpage__author">
             <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
-              <Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link>
-              <div className="lf-caption">{p.author.handle && `@${p.author.handle} · `}{timeAgo(p.createdAt)}{p.editedAt && ' · edited'}</div>
+              <div className="lf-row" style={{ gap: 8 }}><Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link><Tag color="neutral">{KIND_LABEL[p.kind]}</Tag>{p.revision && <Tag color={p.revision.isCurrent ? 'info' : 'neutral'}>v{p.revision.number}{p.revision.isCurrent ? '' : ' · older version'}</Tag>}</div>
+              <div className="lf-caption">{new Date(p.createdAt).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })} · {timeAgo(p.createdAt)}{p.editedAt ? ' · Edited' : ''}</div>
             </div>
-            {!mine && <FollowButton userId={p.author.id} following={p.authorFollowed} />}
-            <PostMenu postId={p.id} mine={mine} />
+            {!mine && <span className="lf-show-mobile"><FollowButton userId={p.author.id} following={p.authorFollowed} /></span>}
           </div>
-          <div className="lf-row"><Tag color="neutral">{KIND_LABEL[p.kind]}</Tag>{p.revision && <Tag color={p.revision.isCurrent ? 'info' : 'neutral'}>v{p.revision.number}{p.revision.isCurrent ? '' : ' · older version'}</Tag>}</div>
-          {(p.media.length > 0 || mode === '3d') && <p className="lf-detail__body">{p.body}</p>}
-          {p.project && (
-            <Link href={`/projects/${p.project.id}`} className="lf-post__project lf-panel" style={{ padding: 12 }}>
-              {p.project.cover && <img src={p.project.cover.url} alt="" />}
-              <div className="lf-grow"><div style={{ fontWeight: 500 }}>{p.project.title}</div><div className="lf-caption">{p.project.kind === 'buildable' ? 'Buildable' : 'Showcase'}{p.project.partCount ? ` · ${plural(p.project.partCount, 'part')}` : ''}</div></div>
-              <ChevronRight size={16} className="lf-muted" />
-            </Link>
+          {can3d && p.media.length > 0 && (
+            <nav className="lf-seg lf-postpage__view" aria-label="View">
+              <Link href={base} aria-current="page">Images · {p.media.length}</Link>
+              <Link href={`${base}?mode=3d`}>3D model</Link>
+            </nav>
           )}
-          <div className="lf-post__actions">
+          {p.media.length > 0 && <PostGallery media={p.media} alt={p.project?.title ?? 'Post photo'} view3d={can3d ? `${base}?mode=3d` : null} />}
+          {can3d && p.media.length === 0 && <Link href={`${base}?mode=3d`} className="lf-postpage__3dcta"><Box size={18} />Open the 3D model</Link>}
+          <div className="lf-row lf-postpage__mstats">
             <LikeButton postId={p.id} liked={p.liked} count={p.likes} />
-            <ShareButton path={base} />
+            <a href="#comments" className="lf-postpage__ccount" aria-label={`${count} comments`}><MessageCircle size={16} />{compact(count)}</a>
             <span className="lf-grow" />
             <SaveButton kind="post" id={p.id} saved={p.saved} />
           </div>
-          <Comments threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} pinBase={p.has3d ? `${base}?mode=3d&pin=` : undefined} />
+          <div className="lf-postpage__body">{p.body}</div>
+          {tags.length > 0 && <div className="lf-tagwrap">{tags.map((t) => <Link key={t} href={`/search?q=${encodeURIComponent(t)}&tab=projects`} className="ult-chip">#{t}</Link>)}</div>}
+          <div className="lf-post__actions lf-postpage__actions">
+            <LikeButton postId={p.id} liked={p.liked} count={p.likes} />
+            <a href="#comments" className="ult-button" data-variant="ghost" data-size="sm" aria-label={`${count} comments`}><span className="ult-button__icon" aria-hidden><MessageCircle size={16} /></span><span className="ult-button__label">{compact(count)}</span></a>
+            <ShareButton path={base} />
+            <span className="lf-grow" />
+            <SaveButton kind="post" id={p.id} saved={p.saved} />
+            <PostMenu postId={p.id} mine={mine} author={p.author} />
+          </div>
+          <Comments threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} pinBase={can3d ? `${base}?mode=3d&pin=` : undefined}
+            authorId={p.author.id} resolverId={resolverId} attachHref={attachHref} />
+        </article>
+        <aside className="lf-postpage__side">
+          <section className="lf-panel lf-stack lf-authorcard" aria-label="Author">
+            <div className="lf-row" style={{ gap: 12 }}>
+              <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
+              <div className="lf-grow" style={{ minWidth: 0 }}>
+                <Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link>
+                {author && <div className="lf-caption">{[author.topCategory, plural(author.followers, 'follower'), plural(author.projects, 'project')].filter(Boolean).join(' · ')}</div>}
+              </div>
+            </div>
+            {author?.bio && <p className="lf-caption lf-authorcard__bio">{author.bio}</p>}
+            {!mine && <FollowButton userId={p.author.id} following={p.authorFollowed} size="md" primary full />}
+          </section>
+          {p.project && (
+            <section className="lf-panel lf-stack lf-linked" aria-label="Linked project">
+              <span className="lf-caption">Linked project</span>
+              {p.project.cover && <Link href={`/projects/${p.project.id}`} className="lf-linked__cover"><img src={p.project.cover.url} alt="" /></Link>}
+              <b>{p.project.title}</b>
+              <div className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <Tag color={p.project.kind === 'buildable' ? 'success' : 'neutral'} dot>{p.project.kind === 'buildable' ? 'Buildable' : 'Showcase'}</Tag>
+                <span className="lf-caption">{[p.project.partCount ? plural(p.project.partCount, 'piece') : null, steps ? plural(steps, 'step') : null].filter(Boolean).join(' · ')}</span>
+              </div>
+              <Link href={`/projects/${p.project.id}`} className="ult-button" data-variant="secondary" data-size="md" data-full><span className="ult-button__label">View project</span><span className="ult-button__icon" aria-hidden><ArrowRight size={16} /></span></Link>
+            </section>
+          )}
+          {more.length > 0 && (
+            <section className="lf-panel lf-stack" aria-label={`More from ${p.author.displayName}`}>
+              <b style={{ fontSize: 14, fontWeight: 500 }}>More from {p.author.displayName}</b>
+              {more.map((m) => (
+                <Link key={m.id} href={`/projects/${m.id}`} className="lf-row lf-morefrom">
+                  {m.cover ? <img src={m.cover.url} alt="" /> : <span className="lf-morefrom__ph"><Box size={16} /></span>}
+                  <div style={{ minWidth: 0 }}><div className="lf-clamp1" style={{ fontSize: 14, fontWeight: 500 }}>{m.title}</div><div className="lf-caption">{m.status === 'draft' ? 'WIP' : m.kind === 'buildable' ? 'Buildable' : 'Showcase'} · {timeAgo(m.updatedAt)} ago</div></div>
+                </Link>
+              ))}
+            </section>
+          )}
         </aside>
       </div>
+      <MobileComposer postId={p.id} signedIn={signedIn} attachHref={attachHref} />
+    </main>
+  );
+}
+
+function BackLink() {
+  const router = useRouter();
+  const back = () => { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) router.back(); else router.push('/explore'); };
+  return <button type="button" className="lf-textbtn lf-row lf-backlink" onClick={back}><ArrowLeft size={14} />Back to feed</button>;
+}
+
+// 사진: 큰 사진 + 1/4 · 확대 · View in 3D + 썸네일 줄 (모바일은 점)
+function PostGallery({ media, alt, view3d }: { media: MediaRef[]; alt: string; view3d: string | null }) {
+  const [i, setI] = useState(0); const [zoom, setZoom] = useState(false);
+  const m = media[i]!;
+  useEffect(() => {
+    if (!zoom) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(false); if (e.key === 'ArrowRight') setI((x) => Math.min(media.length - 1, x + 1)); if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1)); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [zoom, media.length]);
+  const show = (x: MediaRef, cls?: string) => x.kind === 'video' ? <video src={x.url} controls className={cls} /> : <img src={x.url} alt={alt} className={cls} />;
+  return (
+    <div className="lf-pgal">
+      <div className="lf-pgal__main" style={m.width && m.height ? { aspectRatio: `${m.width} / ${m.height}` } : undefined}>
+        {show(m)}
+        {media.length > 1 && <span className="lf-pgal__count">{i + 1} / {media.length}</span>}
+        <button type="button" className="lf-overlay-btn lf-pgal__zoom" aria-label="View full size" onClick={() => setZoom(true)}><Expand size={16} /></button>
+        {view3d && <Link href={view3d} className="lf-pgal__3d"><Box size={16} />View in 3D</Link>}
+        {i > 0 && <button type="button" className="lf-overlay-btn lf-pgal__prev" aria-label="Previous photo" onClick={() => setI(i - 1)}><ChevronLeft size={18} /></button>}
+        {i < media.length - 1 && <button type="button" className="lf-overlay-btn lf-pgal__next" aria-label="Next photo" onClick={() => setI(i + 1)}><ChevronRight size={18} /></button>}
+        {media.length > 1 && <div className="lf-pgal__dots" aria-hidden>{media.map((x, k) => <i key={x.id} data-on={k === i || undefined} />)}</div>}
+        {m.credit && <span className="lf-pgal__credit">{m.credit}</span>}
+      </div>
+      {media.length > 1 && (
+        <div className="lf-pgal__thumbs" role="tablist" aria-label="Photos">
+          {media.map((x, k) => <button key={x.id} type="button" role="tab" aria-selected={k === i} aria-label={`Photo ${k + 1}`} onClick={() => setI(k)}>{x.kind === 'video' ? <video src={x.url} muted /> : <img src={x.url} alt="" />}</button>)}
+        </div>
+      )}
+      {zoom && (
+        <div className="lf-lightbox" role="dialog" aria-modal="true" aria-label="Photo" onClick={() => setZoom(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="lf-lightbox__img">{show(m)}</div>
+          <IconButton className="lf-lightbox__close" icon={<X size={18} />} aria-label="Close" onClick={() => setZoom(false)} />
+          {media.length > 1 && <span className="lf-lightbox__count">{i + 1} / {media.length}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 모바일: 화면 아래 붙은 댓글 칸 (핀 아이콘 → 3D 댓글)
+function MobileComposer({ postId, signedIn, attachHref }: { postId: string; signedIn: boolean; attachHref?: string }) {
+  const [body, setBody] = useState(''); const [pending, setPending] = useState(false);
+  const prompt = useLoginPrompt(); const router = useRouter(); const { toast } = useToast();
+  const send = async () => {
+    if (!signedIn) { prompt('comment'); return; }
+    setPending(true); const r = await addComment('post', postId, body); setPending(false);
+    if (!r.ok) { if (r.needLogin) prompt('comment'); else toast({ title: r.error ?? 'Could not post', tone: 'danger' }); return; }
+    setBody(''); router.refresh();
+  };
+  return (
+    <div className="lf-mcomposer">
+      {attachHref ? <Link href={attachHref} className="lf-mcomposer__pin" aria-label="Attach to 3D"><MapPin size={20} /></Link> : <span className="lf-mcomposer__pin" aria-hidden><MapPin size={20} /></span>}
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={1} placeholder="Add a comment..." aria-label="Add a comment (mobile)" onFocus={() => !signedIn && prompt('comment')} />
+      <Button variant="secondary" size="sm" disabled={!body.trim()} loading={pending} onClick={send}>Post</Button>
+    </div>
+  );
+}
+
+// ── 3D 집중 (P01 3D · M04): 꽉 찬 무대 + 토론 패널 (모바일은 아래에서 올라오는 시트)
+type Sheet = 'collapsed' | 'half' | 'expanded';
+function Focus({ d }: { d: Data }) {
+  const { p, comments, pins, access, signedIn, resolverId, pin, pose } = d;
+  const router = useRouter();
+  const stage = useRef<StageApi | null>(null);
+  const [panel, setPanel] = useState(true);
+  const [sheet, setSheet] = useState<Sheet>('half');
+  const [active, setActive] = useState<number | null>(pin ? Number(pin) : null);
+  const base = `/posts/${p.id}`;
+  const search = useSearchParams();
+  const replies = Object.fromEntries(comments.map((t) => [t.id, t.replies.length]));
+  const toPhotos = p.media.length ? () => router.push(base) : undefined;
+  const drag = useRef<{ y: number; at: Sheet } | null>(null);
+  const ORDER: Sheet[] = ['collapsed', 'half', 'expanded'];
+  const count = comments.reduce((n, t) => n + 1 + t.replies.length, 0);
+  return (
+    <main className="lf-focus" data-panel={panel || undefined}>
+      <div className="lf-focus__stage">
+        <div className="lf-focus__back"><BackButton fallback={p.media.length ? base : '/explore'} label="Back to post" /></div>
+        <ModelStage revisionId={p.revision!.id} target={{ kind: 'post', id: p.id }} pins={pins} pin={pin ? Number(pin) : undefined} signedIn={signedIn}
+          canAnnotate={!!access?.canComment3d && signedIn} outdated={!p.revision!.isCurrent && p.project ? { latestHref: `/projects/${p.project.id}?tab=3d` } : null} initialPose={pose}
+          poster={p.media[0]?.url ?? p.project?.cover?.url ?? null} onExit={toPhotos} api={stage} onPinOpen={(n) => { setActive(n); if (n !== null) { setPanel(true); setSheet((s) => (s === 'collapsed' ? 'half' : s)); } }}
+          replies={replies} isCurrent={p.revision!.isCurrent} initialView={search.get('view') ?? undefined} startInComment={search.get('attach') === '1'} />
+        {!panel && <Button className="lf-focus__open" variant="secondary" size="sm" leadingIcon={<MessagesSquare size={16} />} onClick={() => setPanel(true)}>Discussion · {count}</Button>}
+      </div>
+      {panel && (
+        <aside className="lf-focus__panel" data-sheet={sheet} aria-label="Discussion">
+          <button type="button" className="lf-sheet__handle" aria-label={sheet === 'expanded' ? 'Collapse discussion' : 'Expand discussion'}
+            onPointerDown={(e) => { drag.current = { y: e.clientY, at: sheet }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
+            onPointerUp={(e) => {
+              const g = drag.current; drag.current = null; if (!g) return;
+              const dy = e.clientY - g.y; const k = ORDER.indexOf(g.at);
+              if (Math.abs(dy) < 8) setSheet(ORDER[(k + 1) % 3]!); else setSheet(ORDER[Math.max(0, Math.min(2, k + (dy < 0 ? 1 : -1)))]!);
+            }}><i /></button>
+          <Comments variant="panel" threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} title="Discussion on this post"
+            authorId={p.author.id} resolverId={resolverId} stageRevisionId={p.revision!.id}
+            onAttach={() => { setSheet('collapsed'); stage.current?.startComment(); }} activePin={active}
+            onOpenPin={(n) => { setActive(n); stage.current?.openPin(n); }} onClose={() => setPanel(false)} />
+        </aside>
+      )}
     </main>
   );
 }

@@ -12,7 +12,7 @@ const results = []; let failed = 0;
 const check = async (name, fn) => {
   const t = Date.now();
   try { await fn(); results.push(`✓ ${name} (${Date.now() - t}ms)`); }
-  catch (e) { failed++; results.push(`✗ ${name}: ${e.message.split('\n')[0]}`); }
+  catch (e) { failed++; const at = e.stack?.split('\n').find((l) => l.includes('e2e.mjs'))?.match(/:(\d+):\d+\)?$/)?.[1]; results.push(`✗ ${name}: ${e.message.split('\n')[0]}${at ? ` (e2e.mjs:${at})` : ''}`); }
 };
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const expectCount = async (page, name, n) => { for (let i = 0; i < 40 && (await page.getByRole('button', { name }).count()) !== n; i++) await page.waitForTimeout(250); };
@@ -73,7 +73,7 @@ await check('like, save and comment on a post', async () => {
   await post.locator('.lf-post__body').click();
   await p.waitForURL(/\/posts\//);
   await p.fill('textarea[aria-label="Add a comment"]', 'Great build — how long did it take?');
-  await p.getByRole('button', { name: 'Post', exact: true }).click();
+  await p.getByRole('button', { name: /^Post( comment)?$/ }).first().click();
   await p.getByText('Great build — how long did it take?').waitFor({ timeout: 5000 });
   await p.goto(`${base}/library?tab=posts`); expect(await p.locator('article.lf-post').count() === 1, 'saved post not in library');
 });
@@ -114,11 +114,10 @@ await check('buy missing parts from Lefa (test mode): quote → pay → ops → 
   await Promise.all([p.waitForURL((u) => u.href.startsWith(getParts)), p.getByRole('link', { name: /sent your parts quote/ }).first().click()]);
   await Promise.all([p.waitForURL(/\/checkout\//), p.getByRole('link', { name: 'Continue to checkout' }).click()]);
   await p.fill('input[name=name]', 'E2E Tester'); await p.fill('input[name=phone]', '010-0000-0000'); await p.fill('textarea[name=address]', '1 Test-ro, Seoul');
-  if (await p.getByText(/Buy only the/).count()) await p.getByText(/Buy only the/).click();
+  if (await p.getByLabel(/Buy only the/).count()) await p.getByLabel(/Buy only the/).check(); // 이미 켜져 있으면 그대로
   await p.getByText(/I agree to the sale terms/).click();
-  await Promise.all([p.waitForURL(/\/orders\//), p.getByRole('button', { name: /Place order/ }).click()]);
+  await Promise.all([p.waitForURL(/\/orders\/[^?]+$/), p.getByRole('button', { name: /^Pay ₩/ }).click()]);
   const order = p.url().split('?')[0]; const orderId = order.split('/').pop();
-  await p.getByRole('button', { name: 'Pay with test card' }).click(); await p.getByRole('button', { name: 'Pay with test card' }).waitFor({ state: 'detached', timeout: 8000 });
   // 운영자: 발주 → 확인 → 검수 → 배송 → 배달
   await ops.goto(`${base}/ops/orders/${orderId}`, { waitUntil: 'networkidle' });
   await ops.getByRole('button', { name: 'Draft purchase orders' }).click(); await ops.getByRole('button', { name: 'Mark as ordered' }).first().waitFor({ timeout: 8000 });
@@ -143,6 +142,7 @@ await check('pin a comment to a part in 3D', async () => {
   await p.waitForURL(/\/projects\//);
   await p.goto(p.url().split('?')[0] + '?tab=3d', { waitUntil: 'networkidle' });
   await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+  await p.locator('.lf-stage__canvas').scrollIntoViewIfNeeded(); // 프로젝트 머리(히어로) 아래에 있다
   const box = await p.locator('.lf-stage__canvas').boundingBox();
   let found = false;
   for (const [fx, fy] of [[0.5, 0.5], [0.45, 0.55], [0.55, 0.45], [0.5, 0.6]]) {
@@ -152,8 +152,8 @@ await check('pin a comment to a part in 3D', async () => {
   expect(found, 'no part under the cursor');
   await p.getByRole('button', { name: 'Comment here' }).click();
   await p.fill('textarea[aria-label="Comment on this part"]', 'This piece looks loose.');
-  await p.getByRole('button', { name: 'Pin comment' }).click();
-  await p.getByText(/Pinned comment #\d+/).waitFor({ timeout: 5000 });
+  await p.getByRole('dialog', { name: 'Part' }).getByRole('button', { name: 'Post', exact: true }).click();
+  await p.getByText('Comment pinned').waitFor({ timeout: 5000 });
   await p.locator('.lf-pin').first().waitFor();
 });
 
@@ -185,7 +185,7 @@ await check('the sample owner gets notified about the pin', async () => {
   await p2.goto(`${base}/notifications`);
   await p2.getByText(/E2E Tester pinned a comment on/).first().waitFor({ timeout: 5000 });
   await p2.goto(`${base}/studio/feedback`);
-  await p2.getByText('This piece looks loose.').waitFor({ timeout: 5000 });
+  await p2.getByText('This piece looks loose.').first().waitFor({ timeout: 5000 });
 });
 
 await check('no page errors', async () => expect(errors.length === 0, `${errors.length}: ${[...new Set(errors)].slice(0, 3).join(' | ')}`));

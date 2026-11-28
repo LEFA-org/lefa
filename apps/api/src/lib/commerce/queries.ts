@@ -29,7 +29,10 @@ export async function latestQuote(userId: string, listId: string) {
 
 export async function ordersOf(userId: string) {
   return db.select({ id: customerOrders.id, orderNo: customerOrders.orderNo, state: customerOrders.state, totalKrw: customerOrders.totalKrw, createdAt: customerOrders.createdAt,
-    pieces: sql<number>`(select coalesce(sum(qty - qty_cancelled),0)::int from order_lines l where l.order_id = customer_orders.id)` })
+    pieces: sql<number>`(select coalesce(sum(qty - qty_cancelled),0)::int from order_lines l where l.order_id = customer_orders.id)`,
+    // 배달됐지만 아직 내 부품에 더하지 않은 수량
+    toAdd: sql<number>`(select coalesce(sum(sl.qty),0)::int from shipment_lines sl join shipments sh on sh.id = sl.shipment_id where sh.order_id = customer_orders.id and sh.status = 'delivered') - (select coalesce(sum(qty_added_to_parts),0)::int from order_lines l where l.order_id = customer_orders.id)`,
+    what: sql<string | null>`(select coalesce(p.title, w.name) from purchase_quotes q left join projects p on p.id = q.project_id left join wanted_lists w on w.id = q.wanted_list_id where q.id = customer_orders.quote_id)` })
     .from(customerOrders).where(eq(customerOrders.buyerId, userId)).orderBy(desc(customerOrders.createdAt));
 }
 
@@ -61,13 +64,27 @@ export async function orderView(orderId: string, buyerId: string | null) {
 // ── 운영
 export async function opsQuotes(status: 'reviewing' | 'firm' | 'all' = 'reviewing') {
   return db.select({ id: purchaseQuotes.id, status: purchaseQuotes.status, createdAt: purchaseQuotes.createdAt, totalKrw: purchaseQuotes.totalKrw, buyer: users.email,
+    listName: sql<string | null>`(select name from wanted_lists w where w.id = purchase_quotes.wanted_list_id)`,
     kinds: sql<number>`(select count(*)::int from quote_lines l where l.quote_id = purchase_quotes.id)`, pieces: sql<number>`(select coalesce(sum(qty_requested),0)::int from quote_lines l where l.quote_id = purchase_quotes.id)` })
     .from(purchaseQuotes).innerJoin(users, eq(users.id, purchaseQuotes.userId)).where(status === 'all' ? sql`${purchaseQuotes.status} <> 'withdrawn'` : eq(purchaseQuotes.status, status)).orderBy(asc(purchaseQuotes.createdAt)).limit(100);
 }
+export async function opsQuoteCounts() {
+  const rows = await db.select({ status: purchaseQuotes.status, n: sql<number>`count(*)::int` }).from(purchaseQuotes).groupBy(purchaseQuotes.status);
+  const n = (st: string) => rows.find((r) => r.status === st)?.n ?? 0;
+  return { reviewing: n('reviewing'), firm: n('firm'), all: rows.filter((r) => r.status !== 'withdrawn').reduce((t, r) => t + r.n, 0) };
+}
+
+import { nextStep } from './ops';
+export { nextStep, type OpsGroup } from './ops';
 export async function opsOrders() {
-  return db.select({ id: customerOrders.id, orderNo: customerOrders.orderNo, state: customerOrders.state, totalKrw: customerOrders.totalKrw, createdAt: customerOrders.createdAt, buyer: users.email,
-    cancelRequested: sql<boolean>`exists (select 1 from order_events e where e.order_id = customer_orders.id and e.type = 'cancel_requested')` })
+  const rows = await db.select({ id: customerOrders.id, orderNo: customerOrders.orderNo, state: customerOrders.state, totalKrw: customerOrders.totalKrw, createdAt: customerOrders.createdAt, buyer: users.email,
+    cancelRequested: sql<boolean>`exists (select 1 from order_events e where e.order_id = customer_orders.id and e.type = 'cancel_requested')`,
+    drafts: sql<number>`(select count(*)::int from procurement_orders p where p.order_id = customer_orders.id and p.status = 'draft')`,
+    placed: sql<number>`(select count(*)::int from procurement_orders p where p.order_id = customer_orders.id and p.status = 'placed')`,
+    acked: sql<number>`(select count(*)::int from procurement_orders p where p.order_id = customer_orders.id and p.status = 'acknowledged')`,
+    missing: sql<number>`(select coalesce(sum(l.qty - l.qty_cancelled),0)::int from order_lines l where l.order_id = customer_orders.id) - (select coalesce(sum(pl.received_qty),0)::int from procurement_lines pl join procurement_orders p on p.id = pl.procurement_order_id where p.order_id = customer_orders.id and p.status <> 'cancelled')` })
     .from(customerOrders).innerJoin(users, eq(users.id, customerOrders.buyerId)).orderBy(desc(customerOrders.createdAt)).limit(200);
+  return rows.map((r) => ({ ...r, ...nextStep(r) }));
 }
 export async function opsSuppliers() {
   return db.select({ s: suppliers, offers: sql<number>`(select count(*)::int from supplier_offers o where o.supplier_id = suppliers.id)`,
@@ -78,3 +95,38 @@ export async function allocationsOf(quoteId: string) {
   return db.select({ a: quoteAllocations, supplier: suppliers.name }).from(quoteAllocations).innerJoin(quoteLines, eq(quoteLines.id, quoteAllocations.quoteLineId)).innerJoin(suppliers, eq(suppliers.id, quoteAllocations.supplierId)).where(eq(quoteLines.quoteId, quoteId));
 }
 export { supplierOffers };
+
+// ── 결제 대사 (OPS06): 결제 승인 · 환불마다 결제사 기록과 주문이 맞는지
+export type PaymentMatch = 'matches' | 'differs' | 'checked' | 'pending' | 'failed' | 'declined';
+export type PaymentRow = { id: string; kind: 'payment' | 'refund'; at: Date; orderId: string; orderNo: string; event: string; amountKrw: number; key: string; match: PaymentMatch;
+  providerKrw: number | null; orderKrw: number; method: string | null; reason: string | null; refundId: string | null };
+/** 키 안의 uuid는 앞 6자만 (화면용) */
+const shortKey = (k: string) => k.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => m.slice(0, 6));
+
+export async function opsPayments(range: 'today' | '7d' | '30d', only: 'all' | 'look') {
+  const [pays, refs] = await Promise.all([
+    db.select({ p: payments, orderNo: customerOrders.orderNo, total: customerOrders.totalKrw,
+      reported: sql<number | null>`(select (e.payload->>'amountKrw')::int from payment_events e where e.order_id = payments.order_id and e.kind = 'approved' limit 1)`,
+      method: sql<string | null>`(select e.payload->>'method' from payment_events e where e.order_id = payments.order_id and e.kind = 'approved' limit 1)`,
+      checked: sql<boolean>`exists (select 1 from order_events e where e.order_id = payments.order_id and e.type = 'payment_checked')` })
+      .from(payments).innerJoin(customerOrders, eq(customerOrders.id, payments.orderId)).where(inArray(payments.state, ['approved', 'failed'])).orderBy(desc(payments.createdAt)).limit(500),
+    db.select({ r: refunds, orderNo: customerOrders.orderNo, total: customerOrders.totalKrw }).from(refunds).innerJoin(customerOrders, eq(customerOrders.id, refunds.orderId)).orderBy(desc(refunds.createdAt)).limit(500),
+  ]);
+  const rows: PaymentRow[] = [
+    ...pays.map(({ p, orderNo, total, reported, method, checked }): PaymentRow => ({ id: p.id, kind: 'payment', at: p.approvedAt ?? p.createdAt, orderId: p.orderId, orderNo, event: p.state === 'approved' ? 'Payment approved' : 'Payment declined',
+      amountKrw: p.amountKrw, key: shortKey(p.idempotencyKey), providerKrw: reported, orderKrw: total, method, reason: null, refundId: null,
+      match: p.state === 'failed' ? 'declined' : reported === null || reported === total ? 'matches' : checked ? 'checked' : 'differs' })),
+    ...refs.map(({ r, orderNo, total }): PaymentRow => ({ id: r.id, kind: 'refund', at: r.createdAt, orderId: r.orderId, orderNo, event: 'Refund', amountKrw: -r.amountKrw, key: shortKey(r.idempotencyKey),
+      providerKrw: null, orderKrw: total, method: null, reason: r.reason, refundId: r.id, match: r.state === 'done' ? 'matches' : r.state === 'failed' ? 'failed' : 'pending' })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const since = range === 'today' ? day : new Date(Date.now() - (range === '7d' ? 7 : 30) * 86400_000);
+  const today = rows.filter((r) => r.at >= day);
+  const look = rows.filter((r) => r.match === 'differs' || r.match === 'failed');
+  return {
+    rows: (only === 'look' ? look : rows.filter((r) => r.at >= since)),
+    paidToday: { krw: today.filter((r) => r.kind === 'payment' && r.match !== 'declined').reduce((n, r) => n + r.amountKrw, 0), n: today.filter((r) => r.kind === 'payment' && r.match !== 'declined').length },
+    refundedToday: { krw: -today.filter((r) => r.kind === 'refund' && r.match === 'matches').reduce((n, r) => n + r.amountKrw, 0), n: today.filter((r) => r.kind === 'refund').length },
+    look: { n: look.length, differs: look.filter((r) => r.match === 'differs'), failed: look.filter((r) => r.match === 'failed').length },
+  };
+}

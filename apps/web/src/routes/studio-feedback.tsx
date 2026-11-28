@@ -1,12 +1,15 @@
-import { CheckCircle2, MapPin, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Box, Check, ChevronRight, Link2, MapPin, MoreHorizontal, RotateCcw } from 'lucide-react';
+import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
+import { Button, DropdownMenu, IconButton, MenuItem, Textarea, useToast } from 'ultima-ds';
 import { setAnnotationStatus } from '@/actions/annotations';
+import { addComment, deleteComment } from '@/actions/comments';
 import { CreatorAvatar } from '@/components/CreatorChip';
-import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
-import { ActionButton } from '@/components/studio/ActionButton';
+import { QuerySelect } from '@/components/studio/Bits';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
+import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { EmptyState, Tag } from '@/ui';
 import { timeAgo } from '@api/lib/view';
 import type { load } from '@api/loaders/studio-feedback';
@@ -14,40 +17,99 @@ import type { load } from '@api/loaders/studio-feedback';
 export const clientLoader = apiClientLoader<typeof load>('studio-feedback');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Feedback');
-const FILTERS = [['', 'All'], ['open', 'Open'], ['needs_review', 'Needs a check'], ['resolved', 'Resolved']] as const;
-const REASON: Record<string, string> = { removed: 'The part was removed in a newer version', replaced: 'The part was replaced', moved: 'The part moved', recolored: 'The part changed colour', no_stable_id: 'Parts could not be matched' };
+const REASON: Record<string, string> = { removed: 'part removed', replaced: 'part replaced', moved: 'part moved', recolored: 'part recoloured', no_stable_id: 'part re-map failed' };
+const STATUS: [('open' | 'needs_review' | 'resolved'), string][] = [['open', 'Open'], ['needs_review', 'Needs review'], ['resolved', 'Resolved']];
+
+type Item = Awaited<ReturnType<typeof load>>['items'][number];
+const where = (f: Item) => (f.targetKind === 'post' ? `/posts/${f.targetId}?mode=3d&pin=${f.number}` : `/projects/${f.projectId}?tab=3d&pin=${f.number}`);
 
 export default function FeedbackPage() {
-  const { status, project, items } = useLoaderData<typeof clientLoader>();
-  const q = (s: string) => `/studio/feedback?${new URLSearchParams({ ...(s && { status: s }), ...(project && { project: project }) })}`;
+  const { status, filters, items, counts, projects, posts, versions, selected, replies, viewerId } = useLoaderData<typeof clientLoader>();
+  const sp = useSearchParams(); const path = usePathname(); const router = useRouter(); const { toast } = useToast();
+  const go = (patch: Record<string, string | null>) => { const q = new URLSearchParams(sp); for (const [k, v] of Object.entries(patch)) { if (v) q.set(k, v); else q.delete(k); } router.replace(`${path}?${q}`, { scroll: false }); };
+  const [reply, setReply] = useState(''); const [pending, start] = useTransition();
+  const send = () => selected && reply.trim() && start(async () => {
+    const r = await addComment(selected.targetKind, selected.targetId, reply, selected.commentId);
+    if (!r.ok) toast({ title: r.error ?? 'Could not reply', tone: 'danger' }); else { setReply(''); router.refresh(); }
+  });
+  const resolve = (s: 'open' | 'resolved') => selected && start(async () => {
+    const r = await setAnnotationStatus(selected.commentId, s);
+    if (!r.ok) toast({ title: r.error ?? 'Could not update', tone: 'danger' }); else toast({ title: s === 'resolved' ? 'Marked resolved' : 'Reopened', tone: 'success' });
+    router.refresh();
+  });
   return (
-    <div className="lf-stack" style={{ gap: 20, maxWidth: 880 }}>
-      <h1 className="lf-title">Feedback</h1>
-      <p className="lf-caption">Comments pinned to parts of your 3D models. Open one to see the exact spot, then mark it resolved when it’s handled.</p>
-      <nav className="lf-row lf-row--wrap" aria-label="Filter">{FILTERS.map(([s, l]) => <LinkButton key={s} href={q(s)} size="sm" variant={status === s ? 'soft' : 'ghost'} aria-current={status === s ? 'page' : undefined}>{l}</LinkButton>)}
-        {project && <LinkButton href={status ? `/studio/feedback?status=${status}` : '/studio/feedback'} size="sm" variant="ghost">All projects ×</LinkButton>}</nav>
-      {items.length === 0 ? <EmptyState icon={<MapPin size={20} />} title="No feedback here" description="When someone pins a comment to a part of your model, it shows up here." /> : items.map((f) => {
-        const href = f.targetKind === 'post' ? `/posts/${f.targetId}?mode=3d&pin=${f.number}` : `/projects/${f.projectId}?tab=3d&pin=${f.number}`;
-        return (
-          <article key={f.commentId} id={`f-${f.commentId}`} className="lf-panel lf-stack" style={{ gap: 10 }}>
-            <div className="lf-row" style={{ gap: 10 }}>
-              <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
-              <CreatorAvatar c={f.author} size="xs" /><b style={{ fontSize: 14, fontWeight: 500 }}>{f.author.displayName}</b>
-              <span className="lf-caption lf-grow">on <Link href={`/projects/${f.projectId}`}>{f.projectTitle}</Link> · v{f.revision} · {f.targetKind === 'post' ? 'post' : 'project'} · {timeAgo(f.createdAt)}</span>
-              {f.status === 'resolved' ? <Tag color="success" dot>Resolved</Tag> : f.status === 'needs_review' ? <Tag color="warning" dot>Needs a check</Tag> : <Tag color="info" dot>Open</Tag>}
-            </div>
-            <p style={{ fontSize: 14, lineHeight: '20px' }}>{f.body}</p>
-            {f.status === 'needs_review' && f.rebase && <p className="lf-caption">{REASON[f.rebase.reason] ?? 'The model changed here'}. Check whether it still applies.</p>}
-            <div className="lf-row">
-              <LinkButton href={href} size="sm" icon={<MapPin size={14} />}>Show in 3D</LinkButton>
-              {f.status === 'resolved'
-                ? <ActionButton variant="ghost" icon={<RotateCcw size={14} />} action={setAnnotationStatus.bind(null, f.commentId, 'open')}>Reopen</ActionButton>
-                : <ActionButton variant="ghost" icon={<CheckCircle2 size={14} />} action={setAnnotationStatus.bind(null, f.commentId, 'resolved')}>Mark resolved</ActionButton>}
-              {f.replies > 0 && <span className="lf-caption">{f.replies} repl{f.replies === 1 ? 'y' : 'ies'}</span>}
-            </div>
-          </article>
-        );
-      })}
+    <div className="lf-stack lf-sf" style={{ gap: 16 }}>
+      <div><h1 className="lf-title">Feedback</h1><span className="lf-caption">3D comments on all your projects and posts</span></div>
+      <div className="lf-row lf-row--wrap" role="tablist" aria-label="Status" style={{ gap: 8 }}>
+        {STATUS.map(([s, l]) => (
+          <button key={s} type="button" role="tab" aria-selected={status === s} className="lf-sf__status" data-status={s} onClick={() => go({ status: s === 'open' ? null : s, c: null })}>
+            <span className="lf-sf__dot" />{l}<b>{counts[s]}</b>
+          </button>
+        ))}
+      </div>
+      <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+        <QuerySelect name="project" value={filters.project} label="Project" options={[['', 'All projects'], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
+        <QuerySelect name="post" value={filters.post} label="Where" options={[['', 'All posts'], ['project', 'Project 3D tab only'], ...posts.map((p) => [p.id, p.title] as [string, string])]} />
+        <QuerySelect name="v" value={filters.v} label="Version" options={[['', 'All versions'], ...versions.map((v) => [String(v), `v${v}`] as [string, string])]} />
+        <QuerySelect name="who" value={filters.who} label="Who" options={[['', 'Anyone'], ['others', 'Others'], ['me', 'Me']]} />
+        <QuerySelect name="days" value={filters.days} label="When" options={[['', 'Any time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']]} />
+      </div>
+      {items.length === 0 ? <EmptyState icon={<MapPin size={20} />} title="No feedback here" description="When someone pins a comment to a part of your model, it shows up here." /> : (
+        <div className="lf-sf__split">
+          <ul className="lf-panel lf-sf__list" aria-label="Feedback">
+            {items.map((f) => (
+              <li key={f.commentId}>
+                <button type="button" className="lf-sf__item" aria-current={selected?.commentId === f.commentId || undefined} onClick={() => go({ c: f.commentId })}>
+                  <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
+                  <span className="lf-grow lf-stack" style={{ gap: 3, minWidth: 0 }}>
+                    <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span style={{ flex: 'none' }}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1">{f.partName ?? 'Surface point'}</b></span>
+                    <span className="lf-clamp2" style={{ fontSize: 14 }}>{f.body}</span>
+                    <span className="lf-caption lf-row lf-row--wrap" style={{ gap: 6 }}>{f.author.displayName} · {timeAgo(f.createdAt)} · {f.replies} repl{f.replies === 1 ? 'y' : 'ies'}
+                      {f.status === 'needs_review' ? <Tag color="warning" dot>v{f.revision} · {REASON[f.rebase?.reason ?? ''] ?? 'needs a check'}</Tag> : <Tag color="neutral">v{f.revision}</Tag>}{f.targetKind === 'post' && <Tag color="neutral">On a post</Tag>}</span>
+                  </span>
+                  <span className="lf-sf__go">{f.status === 'needs_review' ? <><AlertTriangle size={14} />Review anchor</> : <><Box size={14} />View in 3D</>}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {selected && (
+            <aside className="lf-panel lf-sf__thread" aria-label="Thread">
+              <div className="lf-row" style={{ gap: 10, alignItems: 'flex-start' }}>
+                <span className="lf-pin lf-pin--static" data-status={selected.status}>{selected.number}</span>
+                <div className="lf-grow" style={{ minWidth: 0 }}><b style={{ fontWeight: 500 }}>{selected.partName?.split(' · ')[0] ?? 'Surface point'}</b><div className="lf-caption">{selected.projectTitle}{selected.partName ? ` · ${selected.partName}` : ''} · v{selected.revision}</div></div>
+                <IconButton size="sm" variant="ghost" icon={<Link2 size={16} />} aria-label="Copy link" onClick={() => { void navigator.clipboard?.writeText(location.origin + where(selected)); toast({ title: 'Link copied', tone: 'success' }); }} />
+                <DropdownMenu aria-label="More" width={200} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label="More" />}>
+                  <MenuItem onClick={() => router.push(selected.targetKind === 'post' ? `/posts/${selected.targetId}` : `/projects/${selected.projectId}`)}>Open {selected.targetKind}</MenuItem>
+                  <MenuItem onClick={() => router.push(`/studio/projects/${selected.projectId}/versions`)}>Model versions</MenuItem>
+                </DropdownMenu>
+              </div>
+              <LinkButton href={where(selected)} size="sm" full icon={<MapPin size={14} />}>{selected.status === 'needs_review' ? 'Review anchor in 3D' : 'View location in 3D'}</LinkButton>
+              {selected.status === 'needs_review' && <p className="lf-caption lf-warning-text">The model changed here in a newer version ({REASON[selected.rebase?.reason ?? ''] ?? 'changed'}). Check whether the comment still applies.</p>}
+              <div className="lf-sf__msgs">
+                <div className="lf-sf__msg"><CreatorAvatar c={selected.author} size="xs" /><div><div className="lf-row" style={{ gap: 6 }}><b>{selected.author.displayName}</b><span className="lf-caption">{timeAgo(selected.createdAt)}</span></div><p>{selected.body}</p></div></div>
+                {replies.map((r) => (
+                  <div key={r.id} className="lf-sf__msg lf-sf__msg--reply"><CreatorAvatar c={r.author} size="xs" /><div className="lf-grow">
+                    <div className="lf-row" style={{ gap: 6 }}><b>{r.author.displayName}</b>{r.author.id === viewerId && <Tag color="neutral">You</Tag>}<span className="lf-caption">{timeAgo(r.createdAt)}</span></div>
+                    <p>{r.body}</p>
+                    {r.mine && <button type="button" className="lf-sf__mini" onClick={() => start(async () => { await deleteComment(r.id); router.refresh(); })}>Delete</button>}
+                  </div></div>
+                ))}
+              </div>
+              <Textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Reply…" aria-label="Reply" maxLength={4000} />
+              <div className="lf-row lf-row--between">
+                {selected.status === 'resolved' ? <Tag color="success" dot>Resolved</Tag> : selected.status === 'needs_review' ? <Tag color="warning" dot>Needs review</Tag> : <Tag color="info" dot>Open</Tag>}
+                <div className="lf-row">
+                  <Button size="sm" variant="secondary" loading={pending} disabled={!reply.trim()} onClick={send}>Reply</Button>
+                  {selected.status === 'resolved'
+                    ? <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => resolve('open')}>Reopen</Button>
+                    : <Button size="sm" variant="primary" leadingIcon={<Check size={14} />} onClick={() => resolve('resolved')}>Resolve</Button>}
+                </div>
+              </div>
+              <p className="lf-caption">Only project managers can resolve. Authors can edit or delete their own comments.</p>
+            </aside>
+          )}
+        </div>
+      )}
     </div>
   );
 }

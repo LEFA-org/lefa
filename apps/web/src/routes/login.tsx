@@ -2,6 +2,7 @@ import { useLoaderData } from 'react-router';
 import { LoginForm } from '@/components/AuthForms';
 import Link from '@/components/Link';
 import { Logo } from '@/components/Logo';
+import { Alert } from '@/ui';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import type { load } from '@api/loaders/login';
@@ -10,7 +11,7 @@ export const loader = apiLoader<typeof load>('login');
 export const meta = () => title('Log in');
 
 export default function LoginPage() {
-  const { next, ctx } = useLoaderData<typeof loader>();
+  const { next, ctx, error } = useLoaderData<typeof loader>();
   return (
     <div className="lf-auth__card">
       <Link href="/explore" aria-label="Lefa home"><Logo /></Link>
@@ -21,6 +22,7 @@ export default function LoginPage() {
           <div><div style={{ fontWeight: 500, fontSize: 14 }}>{ctx.title}</div>{ctx.detail && <div className="lf-caption">{ctx.detail}</div>}</div>
         </div>
       )}
+      {error && <Alert tone={/set up/.test(error) ? 'info' : 'danger'} title={error} />}
       <LoginForm next={next} />
     </div>
   );

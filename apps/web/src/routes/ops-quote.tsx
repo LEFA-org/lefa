@@ -1,7 +1,8 @@
 import { useLoaderData } from 'react-router';
 import { approveQuote, rejectQuote } from '@/actions/commerce';
-import { LineTag, Money, QuoteStateTag } from '@/components/commerce/Bits';
-import { ActionForm } from '@/components/studio/Forms';
+import { LineTag, Money, QuoteStateTag, useMore } from '@/components/commerce/Bits';
+import { timeAgo } from '@api/lib/view';
+import { CommerceForm } from '@/components/commerce/Form';
 import { Alert, Field, Textarea } from '@/ui';
 import { PRICING } from '@api/lib/commerce/pricing';
 import { apiClientLoader } from '@/lib/api';
@@ -13,23 +14,25 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Quote · Ops');
 
 export default function OpsQuote() {
-  const { id, q, reviewing, rows, money, suppliers, leadDays } = useLoaderData<typeof clientLoader>();
+  const { id, q, buyer, reviewing, rows, money, suppliers, leadDays } = useLoaderData<typeof clientLoader>();
+  const [shown, more] = useMore(rows, 8);
   return (
     <div className="lf-stack" style={{ gap: 20 }}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">Quote {id.slice(0, 8)} · {q.listName}</h2><p className="lf-caption">Condition: {q.conditionPref === 'any' ? 'new or used' : 'new only'} · partial {q.allowPartial ? 'OK' : 'not wanted'}{q.buyerNote ? ` · “${q.buyerNote}”` : ''}</p></div>
-        <QuoteStateTag s={q.status} />
+        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-title">Quote {id.slice(0, 8)}{q.listName ? ` · ${q.listName}` : ''}</h2><p className="lf-caption">{buyer} · {q.conditionPref === 'any' ? 'new or used' : 'new only'} · partial {q.allowPartial ? 'OK' : 'not wanted'} · requested {timeAgo(q.createdAt.toISOString())}{q.buyerNote ? ` · “${q.buyerNote}”` : ''}</p></div>
+        <QuoteStateTag s={reviewing ? 'to_review' : q.status} />
       </div>
-      <table className="lf-table">
+      <div className="lf-panel lf-cm-flush"><table className="lf-table">
         <thead><tr><th>Part</th><th className="lf-num">Asked</th><th>Supply plan</th><th className="lf-num">Sell</th><th>Line</th></tr></thead>
-        <tbody>{rows.map(({ l, a, planned }) => { return (
+        <tbody>{shown.map(({ l, a, planned }) => { return (
           <tr key={l.id}><td><div style={{ fontWeight: 500 }}>{l.name}</div><div className="lf-caption">#{l.part} · {l.colorName}{l.blockReason ? ` · ${l.blockReason}` : ''}</div></td>
             <td className="lf-num">{l.qtyRequested}</td>
             <td className="lf-caption">{a.length ? a.map((x, i) => <div key={i}>{x.supplier} × {x.qty} @ ₩{x.cost}</div>) : l.status === 'blocked' ? 'Blocked' : 'No confirmed offer'}</td>
             <td className="lf-num">{(planned?.sellUnitKrw ?? l.sellUnitKrw) ? <Money v={(planned?.sellUnitKrw ?? l.sellUnitKrw)!} /> : '—'}</td>
-            <td>{reviewing ? <LineTag s={l.status === 'blocked' ? 'blocked' : !planned?.offered ? 'unavailable' : planned.offered < planned.qty ? 'partial' : 'ok'} /> : <LineTag s={l.status} />}</td></tr>
+            <td>{reviewing ? <LineTag s={l.status === 'blocked' ? 'blocked' : !planned?.offered ? 'unavailable' : planned.offered < planned.qty ? 'partial' : 'ok'} label={planned && planned.offered > 0 && planned.offered < planned.qty ? `${planned.offered} of ${planned.qty}` : undefined} /> : <LineTag s={l.status} label={l.status === 'partial' ? `${l.qtyOffered} of ${l.qtyRequested}` : undefined} />}</td></tr>
         ); })}</tbody>
-      </table>
+      </table></div>
+      {more('lines')}
       {money && (
         <div className="lf-two-col">
           <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label="Money">
@@ -42,8 +45,8 @@ export default function OpsQuote() {
             <p className="lf-caption">Prices use confirmed offers valid right now. Slowest supplier: {leadDays} days. Quote stays valid {PRICING.quoteValidHours} h.</p>
           </section>
           <section className="lf-panel lf-stack" style={{ gap: 16 }} aria-label="Decide">
-            <ActionForm action={approveQuote.bind(null, id)} submit="Approve and send"><Field label="Note to the buyer" optional><Textarea name="note" rows={2} maxLength={500} /></Field></ActionForm>
-            <ActionForm action={rejectQuote.bind(null, id)} submit="Reject"><Field label="Why we can’t quote" helper="The buyer sees this."><Textarea name="note" rows={2} maxLength={500} /></Field></ActionForm>
+            <CommerceForm action={approveQuote.bind(null, id)} submit="Approve and send"><Field label="Note to the buyer" optional><Textarea name="note" rows={3} maxLength={500} placeholder="Optional" /></Field></CommerceForm>
+            <CommerceForm action={rejectQuote.bind(null, id)} submit="Reject" variant="secondary"><Field label="Why we can’t quote"><Textarea name="note" rows={3} maxLength={500} placeholder="The buyer sees this." /></Field></CommerceForm>
           </section>
         </div>
       )}
