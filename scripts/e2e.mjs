@@ -1,5 +1,7 @@
 // 처음부터 끝까지 한 바퀴: 가입 → 둘러보기 → 좋아요 · 저장 · 댓글 → 3D 핀 → 스튜디오에서 프로젝트 · 모델 올리기 → 공개 → 알림
 // 개발 서버(웹 + 워커)가 떠 있고 시드가 들어가 있어야 한다.  node scripts/e2e.mjs
+// 시작 전 · 끝난 뒤 e2e가 만든 것을 지운다 (apps/worker/src/e2e-cleanup.ts). 남겨 두려면 E2E_KEEP=1
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +15,10 @@ const check = async (name, fn) => {
   catch (e) { failed++; results.push(`✗ ${name}: ${e.message.split('\n')[0]}`); }
 };
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
+const cleanup = (...args) => execFileSync('pnpm', ['-s', '--filter', '@lefa/worker', 'e2e:cleanup', ...args], { stdio: 'inherit' });
+
+const started = new Date().toISOString();
+cleanup(); // 지난번에 중간에 멈춘 실행이 남긴 것
 
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
@@ -117,6 +123,7 @@ await check('the sample owner gets notified about the pin', async () => {
 
 await check('no page errors', async () => expect(errors.length === 0, `${errors.length}: ${[...new Set(errors)].slice(0, 3).join(' | ')}`));
 await b.close();
+if (process.env.E2E_KEEP !== '1') cleanup('--since', started);
 console.log(results.join('\n'));
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
