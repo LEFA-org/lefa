@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnalysisFile",
+  "description": "ANALYZE of the rest pose. Every number is a simulation estimate (v0.2\n§21.3) and LEFA says so wherever it shows one.",
+  "type": "object",
+  "properties": {
+    "balance": {
+      "description": "Absent when there is no honest verdict: nothing touches the ground,\nor the model is mostly imported free placements whose support cannot\nbe worked out yet. Weight and centre of mass still hold then.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Balance"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "center_of_mass": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "float"
+      },
+      "maxItems": 3,
+      "minItems": 3
+    },
+    "estimate": {
+      "description": "Always true. In the file so that no reader can miss it.",
+      "type": "boolean"
+    },
+    "joint_loads": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/JointLoad"
+      }
+    },
+    "unweighed": {
+      "description": "Parts the catalog had no weight for; the totals leave them out.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "weight_g": {
+      "type": "number",
+      "format": "float"
+    }
+  },
+  "required": [
+    "estimate",
+    "weight_g",
+    "center_of_mass"
+  ],
+  "$defs": {
+    "Balance": {
+      "description": "Signed margin in millimetres, never a percentage (v0.2 §21.1).",
+      "type": "object",
+      "properties": {
+        "grade": {
+          "$ref": "#/$defs/BalanceGrade"
+        },
+        "margin_mm": {
+          "description": "How far inside the support polygon the centre of mass sits; negative\nis outside.",
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "grade",
+        "margin_mm"
+      ]
+    },
+    "BalanceGrade": {
+      "type": "string",
+      "enum": [
+        "stable",
+        "marginal",
+        "unstable"
+      ]
+    },
+    "JointLoad": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "load": {
+          "$ref": "#/$defs/LoadGrade"
+        },
+        "torque_nm": {
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "key",
+        "torque_nm",
+        "load"
+      ]
+    },
+    "LoadGrade": {
+      "type": "string",
+      "enum": [
+        "low",
+        "moderate",
+        "high"
+      ]
+    }
+  }
+}

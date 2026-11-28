@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PosesFile",
+  "type": "object",
+  "properties": {
+    "default": {
+      "description": "The pose a viewer opens in, when not the rest pose.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "poses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Pose"
+      }
+    }
+  },
+  "required": [
+    "poses"
+  ],
+  "$defs": {
+    "Balance": {
+      "description": "Signed margin in millimetres, never a percentage (v0.2 §21.1).",
+      "type": "object",
+      "properties": {
+        "grade": {
+          "$ref": "#/$defs/BalanceGrade"
+        },
+        "margin_mm": {
+          "description": "How far inside the support polygon the centre of mass sits; negative\nis outside.",
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "grade",
+        "margin_mm"
+      ]
+    },
+    "BalanceGrade": {
+      "type": "string",
+      "enum": [
+        "stable",
+        "marginal",
+        "unstable"
+      ]
+    },
+    "Pose": {
+      "type": "object",
+      "properties": {
+        "analysis": {
+          "description": "The balance of the model in this pose, when Litor analysed it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Balance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "description": "Stable within the project: a slug of the name at first save.",
+          "type": "string"
+        },
+        "joints": {
+          "description": "Joint key → `[turn, lift, roll]` in radians. Joints not listed are at\nrest.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "maxItems": 3,
+            "minItems": 3
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "joints"
+      ]
+    }
+  }
+}

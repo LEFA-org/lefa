@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RigFile",
+  "type": "object",
+  "properties": {
+    "joints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Joint"
+      }
+    },
+    "root": {
+      "description": "The segment a builder named as the one that holds still, or the first\nroot. A model is a forest until every part is joined to every other:\nany segment that is no joint's `child` is a root too and stays put.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "segments": {
+      "description": "Groups of instances that move as one. Every instance is in exactly\none segment; the root segment does not move.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Segment"
+      }
+    }
+  },
+  "required": [
+    "segments",
+    "joints",
+    "root"
+  ],
+  "$defs": {
+    "Joint": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/StableId"
+        },
+        "axes": {
+          "description": "The three rotation axes of `[turn, lift, roll]`, unit vectors in model\nspace. A hinge uses only the first; a ball uses all three.\n\nPosing walks the segments parent before child. A joint's pivot and\naxes are first carried by its parent's accumulated transform `P`, then\nthe child segment turns about that pivot by\n`R(axes[0], a[0]) · R(axes[1], a[1]) · R(axes[2], a[2])` — the\nrotations applied right to left, so roll about the stalk first. The\nchild's transform is `T(pivot) · R · T(-pivot) · P`, and every instance\nin it is drawn at that transform times its rest matrix.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "maxItems": 3,
+            "minItems": 3
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "b": {
+          "$ref": "#/$defs/StableId"
+        },
+        "child": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "[`joint_key`] of `a` and `b`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/JointKind"
+        },
+        "limits": {
+          "description": "Radians, `[min, max]` for each of turn, lift, roll. Outside these the\njoint does not go — LEFA clamps, it does not warn.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "maxItems": 2,
+            "minItems": 2
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "parent": {
+          "description": "The segment nearer the root, and the one the joint turns.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "pivot": {
+          "description": "Rest-pose pivot, model space, millimetres.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        }
+      },
+      "required": [
+        "key",
+        "a",
+        "b",
+        "kind",
+        "parent",
+        "child",
+        "pivot",
+        "axes",
+        "limits"
+      ]
+    },
+    "JointKind": {
+      "type": "string",
+      "enum": [
+        "hinge",
+        "click_hinge",
+        "ball",
+        "axle",
+        "turntable",
+        "clip"
+      ]
+    },
+    "Segment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "instances": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StableId"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "instances"
+      ]
+    },
+    "StableId": {
+      "description": "A stable instance id: Litor's `PartInstanceId`, as a decimal string.",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    }
+  }
+}

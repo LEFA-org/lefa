@@ -1,0 +1,20 @@
+{
+  "name": "@lefa/viewer",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lefa/model-package": "workspace:*",
+    "three": "0.187.0",
+    "three-mesh-bvh": "0.10.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.1"
+  }
+}

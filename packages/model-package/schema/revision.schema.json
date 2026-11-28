@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RevisionFile",
+  "description": "What changed since the previous version of the same project. LEFA uses\nthe id lists to draw a 3D diff and to move pinned comments forward: a pin\non a removed instance needs review, a pin on a moved one follows it.",
+  "type": "object",
+  "properties": {
+    "added": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StableId"
+      }
+    },
+    "moved": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StableId"
+      }
+    },
+    "note": {
+      "type": "string"
+    },
+    "parent_hash": {
+      "description": "`source_hash` of the version this one replaces. `None` for the first.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "recolored": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StableId"
+      }
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StableId"
+      }
+    },
+    "replaced": {
+      "description": "Same id, different part: a pin there needs review too.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StableId"
+      }
+    }
+  },
+  "required": [
+    "added",
+    "removed",
+    "moved",
+    "recolored",
+    "replaced"
+  ],
+  "$defs": {
+    "StableId": {
+      "description": "A stable instance id: Litor's `PartInstanceId`, as a decimal string.",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    }
+  }
+}

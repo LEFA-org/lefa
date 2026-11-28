@@ -1,0 +1,81 @@
+import 'server-only';
+import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { sql } from 'drizzle-orm';
+import type { ProjectPermissions } from '@lefa/db';
+import { parsePackageFile, type PartsFile } from '@lefa/model-package';
+import { db } from '../db';
+import { storagePath } from '../storage';
+import type { CreatorRef, MediaRef, RevisionRef } from '../view';
+import { creatorJson, mediaJson, projectVisible, toCreator, toMedia } from './shared';
+
+export type ProjectDetail = {
+  id: string; title: string; description: string; category: string; tags: string[]; kind: 'showcase' | 'buildable'; status: string;
+  publishedAt: string | null; updatedAt: string; owner: CreatorRef & { followers: number }; following: boolean; saved: boolean; saves: number;
+  cover: MediaRef | null; media: MediaRef[]; permissions: ProjectPermissions; revisions: (RevisionRef & { partCount: number | null; createdAt: string; failure: { step: string; message: string } | null })[];
+  current: ProjectDetail['revisions'][number] | null; isOwner: boolean;
+};
+
+type Row = Record<string, unknown>;
+
+export async function projectById(viewerId: string | null, id: string): Promise<ProjectDetail | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const rows = await db.execute(sql`
+    select pr.*, ${creatorJson(sql`pr.owner_id`)} as owner, ${mediaJson(sql`pr.cover_media_id`)} as cover,
+      (select count(*)::int from follows f where f.followee_id = pr.owner_id) as followers,
+      ${viewerId ? sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = pr.owner_id)` : sql`false`} as following,
+      ${viewerId ? sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${viewerId})` : sql`false`} as saved,
+      (select count(*)::int from saves s where s.target_kind = 'project' and s.target_id = pr.id) as saves,
+      coalesce((select jsonb_agg(${mediaJson(sql`pmx.media_id`)} order by pmx.position) from (
+        select pm.media_id, pm.position from project_media pm where pm.project_id = pr.id
+        union select pom.media_id, 100 + row_number() over (order by po.created_at desc) from posts po join post_media pom on pom.post_id = po.id
+          where po.project_id = pr.id and po.visibility = 'public' and pom.media_id not in (select media_id from project_media where project_id = pr.id)
+      ) pmx), '[]') as media,
+      coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
+        'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
+    from projects pr where pr.id = ${id} and ${projectVisible(viewerId)}`) as unknown as Row[];
+  const r = rows[0];
+  if (!r) return null;
+  const revisions = (r.revisions as ProjectDetail['revisions']).filter((x) => r.owner_id === viewerId || x.status === 'ready');
+  return {
+    id: r.id as string, title: r.title as string, description: r.description as string, category: r.category as string, tags: r.tags as string[], kind: r.kind as ProjectDetail['kind'], status: r.status as string,
+    publishedAt: r.published_at ? new Date(r.published_at as string).toISOString() : null, updatedAt: new Date(r.updated_at as string).toISOString(),
+    owner: { ...toCreator(r.owner as Parameters<typeof toCreator>[0]), followers: r.followers as number }, following: r.following as boolean, saved: r.saved as boolean, saves: r.saves as number,
+    cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), media: (r.media as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean),
+    permissions: r.permissions as ProjectPermissions, revisions, current: revisions.find((x) => x.isCurrent) ?? null, isOwner: r.owner_id === viewerId,
+  };
+}
+
+export type BomLine = { designation: string; name: string; category: string; color: { code: number; name: string; rgb: string; alpha: number | null }; count: number; ids: string[] };
+export type StepInfo = { index: number; added: { designation: string; name: string; color: string; rgb: string; count: number }[]; total: number };
+
+async function partsFile(packageKey: string): Promise<PartsFile> {
+  return parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')));
+}
+
+/** 부품 목록: 같은 부품 · 같은 색끼리 묶는다 */
+export async function bom(revisionId: string): Promise<{ lines: BomLine[]; total: number; steps: StepInfo[] } | null> {
+  const [rv] = await db.execute(sql`select package_key from revisions where id = ${revisionId} and status = 'ready'`) as unknown as { package_key: string }[];
+  if (!rv) return null;
+  const parts = await partsFile(rv.package_key);
+  const color = new Map(parts.colors.map((c) => [c.code, c]));
+  const lines = new Map<string, BomLine>();
+  for (const i of parts.instances) {
+    const p = parts.parts[i.part]!; const c = color.get(i.color);
+    const key = `${i.part}:${i.color}`;
+    const line = lines.get(key) ?? { designation: p.designation, name: p.name, category: p.category ?? '', color: { code: i.color, name: c?.name ?? `Colour ${i.color}`, rgb: c?.rgb ?? '#888888', alpha: c?.alpha ?? null }, count: 0, ids: [] };
+    line.count++; line.ids.push(i.id); lines.set(key, line);
+  }
+  // 단계: 인스턴스의 step 번호 순서대로
+  const byStep = new Map<number, Map<string, StepInfo['added'][number]>>();
+  for (const i of parts.instances) {
+    if (i.step == null) continue;
+    const p = parts.parts[i.part]!; const c = color.get(i.color);
+    const m = byStep.get(i.step) ?? new Map(); const k = `${i.part}:${i.color}`;
+    const e = m.get(k) ?? { designation: p.designation, name: p.name, color: c?.name ?? '', rgb: c?.rgb ?? '#888', count: 0 };
+    e.count++; m.set(k, e); byStep.set(i.step, m);
+  }
+  let total = 0;
+  const steps = [...byStep.entries()].sort((a, b) => a[0] - b[0]).map(([index, m]) => { const added = [...m.values()].sort((a, b) => b.count - a.count); total += added.reduce((n, a) => n + a.count, 0); return { index, added, total }; });
+  return { lines: [...lines.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), total: parts.instances.length, steps };
+}
