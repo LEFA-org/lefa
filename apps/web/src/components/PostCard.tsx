@@ -1,7 +1,7 @@
 import { Box, ChevronRight, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Tag } from '@/ui';
-import { compact, profileHref, timeAgo, type FeedPostData } from '@/lib/view';
+import { compact, plural, profileHref, timeAgo, type FeedPostData } from '@/lib/view';
 import { CreatorAvatar } from './CreatorChip';
 import { PostMenu } from './PostMenu';
 import { LinkButton } from './LinkButton';
@@ -43,7 +43,7 @@ export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | 
       )}
       <div className="lf-post__actions">
         <LikeButton postId={p.id} liked={p.liked} count={p.likes} />
-        <LinkButton href={`${href}#comments`} variant="ghost" size="sm" icon={<MessageCircle size={16} />} aria-label={`${p.comments} comments`}>{compact(p.comments)}</LinkButton>
+        <LinkButton href={`${href}#comments`} variant="ghost" size="sm" icon={<MessageCircle size={16} />} aria-label={plural(p.comments, 'comment')}>{compact(p.comments)}</LinkButton>
         <ShareButton path={href} />
         <span className="lf-grow" />
         <SaveButton kind="post" id={p.id} saved={p.saved} />

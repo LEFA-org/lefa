@@ -1,6 +1,6 @@
 'use client';
-import { Copy, KeyRound } from 'lucide-react';
-import { useActionState, useEffect } from 'react';
+import { Copy, ImageIcon, KeyRound } from 'lucide-react';
+import { useActionState, useEffect, useState } from 'react';
 import { Alert, Button, Field, Input, Textarea, useToast } from 'ultima-ds';
 import { changePassword, newToken, saveProfile, type SettingsState } from '@/app/actions/settings';
 
@@ -9,7 +9,24 @@ function useResult(state: SettingsState) {
   useEffect(() => { if (state?.ok && state.message) toast({ title: state.message, tone: 'success' }); }, [state, toast]);
 }
 
-export function ProfileForm({ p }: { p: { displayName: string; handle: string | null; bio: string; location: string; links: string[] } }) {
+/** 이미지 고르기 — 지금 이미지(또는 고른 것)를 미리 보여 주고 버튼으로 바꾼다 */
+function ImagePick({ name, current, shape, label }: { name: string; current: string | null; shape: 'avatar' | 'cover'; label: string }) {
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const src = preview ?? current;
+  return (
+    <div className="lf-imgpick" data-shape={shape}>
+      <span className="lf-imgpick__thumb">{src ? <img src={src} alt="" /> : <ImageIcon size={20} aria-hidden />}</span>
+      <label className="ult-button" data-variant="secondary" data-size="sm">
+        <input type="file" name={name} accept="image/jpeg,image/png,image/webp" className="lf-visually-hidden" aria-label={label}
+          onChange={(e) => { const file = e.target.files?.[0]; setPreview(file ? URL.createObjectURL(file) : null); }} />
+        <span className="ult-button__label">{src ? 'Change' : 'Choose image'}</span>
+      </label>
+    </div>
+  );
+}
+
+export function ProfileForm({ p }: { p: { displayName: string; handle: string | null; bio: string; location: string; links: string[]; avatarUrl: string | null; coverUrl: string | null } }) {
   const [state, action, pending] = useActionState(saveProfile, undefined); useResult(state);
   return (
     <form action={action} className="lf-stack" style={{ gap: 16 }}>
@@ -22,8 +39,8 @@ export function ProfileForm({ p }: { p: { displayName: string; handle: string | 
         <Field label="Links" optional helper="Up to 4, one per line"><Textarea name="links" defaultValue={p.links.join('\n')} rows={2} /></Field>
       </div>
       <div className="lf-two-col" style={{ gap: 16 }}>
-        <Field label="Profile photo" optional><input type="file" name="avatar" accept="image/*" className="lf-file" /></Field>
-        <Field label="Cover image" optional><input type="file" name="cover" accept="image/*" className="lf-file" /></Field>
+        <Field label="Profile photo" optional><ImagePick name="avatar" current={p.avatarUrl} shape="avatar" label="Profile photo" /></Field>
+        <Field label="Cover image" optional><ImagePick name="cover" current={p.coverUrl} shape="cover" label="Cover image" /></Field>
       </div>
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Button type="submit" variant="primary" loading={pending}>Save</Button></div>
     </form>
