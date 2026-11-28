@@ -1,3 +1,4 @@
+import { Boxes } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CreatorAvatar } from '@/components/CreatorChip';
@@ -5,7 +6,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { FollowButton } from '@/components/SocialButtons';
 import { getViewer } from '@/lib/auth';
 import { creators, type CreatorSort } from '@/lib/queries/creators';
-import { profileHref } from '@/lib/view';
+import { plural, profileHref } from '@/lib/view';
 import { EmptyState } from '@/ui';
 
 export const metadata: Metadata = { title: 'Creators' };
@@ -25,17 +26,17 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Pro
         </nav>
       </div>
       {list.length === 0 ? <EmptyState title="No creators yet" /> : (
-        <div className="lf-grid">
+        <div className="lf-people">
           {list.map((c) => (
             <article key={c.id} className="lf-panel lf-creator">
-              <Link href={profileHref(c)} className="lf-creator__works" aria-label={`${c.displayName}’s work`}>
-                {[0, 1, 2].map((i) => c.works[i] ? <img key={i} src={c.works[i]!.url} alt="" loading="lazy" /> : <span key={i} />)}
+              <Link href={profileHref(c)} className="lf-creator__works" data-count={Math.min(c.works.length, 3)} aria-label={`${c.displayName}’s work`}>
+                {c.works.length ? c.works.slice(0, 3).map((w) => <img key={w.url} src={w.url} alt="" loading="lazy" />) : <span className="lf-creator__empty"><Boxes size={24} aria-hidden /></span>}
               </Link>
               <div className="lf-row" style={{ gap: 12 }}>
                 <Link href={profileHref(c)}><CreatorAvatar c={c} size="lg" /></Link>
                 <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 500 }}>{c.displayName}</div>
-                  <div className="lf-caption">{[c.topCategory, `${c.followers} followers`, `${c.projects} projects`].filter(Boolean).join(' · ')}</div>
+                  <div className="lf-caption">{[c.topCategory, plural(c.followers, 'follower'), plural(c.projects, 'project')].filter(Boolean).join(' · ')}</div>
                 </Link>
                 {viewer?.id !== c.id && <FollowButton userId={c.id} following={c.following} />}
               </div>

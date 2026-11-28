@@ -36,24 +36,26 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     <main className="lf-page">
       <div className="lf-profile-cover">{p.cover && <img src={p.cover.url} alt="" />}</div>
       <header className="lf-profile-head">
-        <CreatorAvatar c={p} size="xl" />
-        <div className="lf-grow lf-stack" style={{ gap: 6, minWidth: 0 }}>
-          <h1 className="lf-title">{p.displayName}</h1>
-          <div className="lf-caption">{p.handle && `@${p.handle}`}</div>
-          {p.bio && <p style={{ fontSize: 14, lineHeight: '20px', maxWidth: 640 }}>{p.bio}</p>}
-          <div className="lf-row lf-row--wrap lf-caption" style={{ gap: 14 }}>
-            {p.location && <span className="lf-row" style={{ gap: 4 }}><MapPin size={14} />{p.location}</span>}
-            {p.links.map((l) => <a key={l} href={/^https?:/.test(l) ? l : `https://${l}`} rel="noopener nofollow ugc" target="_blank" className="lf-row" style={{ gap: 4 }}><Link2 size={14} />{l}</a>)}
-          </div>
-          <div className="lf-row" style={{ gap: 16, fontSize: 14 }}>
-            <span><b style={{ fontWeight: 500 }}>{p.projects}</b> <span className="lf-muted">projects</span></span>
-            <span><b style={{ fontWeight: 500 }}>{p.followers}</b> <span className="lf-muted">followers</span></span>
-            <span><b style={{ fontWeight: 500 }}>{p.followingCount}</b> <span className="lf-muted">following</span></span>
+        <div className="lf-profile-head__top">
+          <CreatorAvatar c={p} size="xl" />
+          <div className="lf-row">
+            {p.isMe ? <LinkButton href="/settings/profile">Edit profile</LinkButton> : <FollowButton userId={p.id} following={p.following} size="md" primary />}
+            <ShareButton path={base} />
           </div>
         </div>
-        <div className="lf-row">
-          {p.isMe ? <LinkButton href="/settings/profile">Edit profile</LinkButton> : <FollowButton userId={p.id} following={p.following} size="md" primary />}
-          <ShareButton path={base} />
+        <div className="lf-stack" style={{ gap: 6, minWidth: 0 }}>
+          <h1 className="lf-title">{p.displayName}</h1>
+          {p.handle && <div className="lf-caption">@{p.handle}</div>}
+          {p.bio && <p style={{ fontSize: 14, lineHeight: '20px', maxWidth: 640, margin: '4px 0 0' }}>{p.bio}</p>}
+          {(p.location || p.links.length > 0) && <div className="lf-row lf-row--wrap lf-caption" style={{ gap: 14 }}>
+            {p.location && <span className="lf-row" style={{ gap: 4 }}><MapPin size={14} />{p.location}</span>}
+            {p.links.map((l) => <a key={l} href={/^https?:/.test(l) ? l : `https://${l}`} rel="noopener nofollow ugc" target="_blank" className="lf-row" style={{ gap: 4 }}><Link2 size={14} />{l}</a>)}
+          </div>}
+          <div className="lf-row lf-row--wrap" style={{ gap: 16, fontSize: 14, marginTop: 4 }}>
+            <Stat n={p.projects} word="project" />
+            <Stat n={p.followers} word="follower" />
+            <span><b style={{ fontWeight: 500 }}>{p.followingCount.toLocaleString('en')}</b> <span className="lf-muted">following</span></span>
+          </div>
         </div>
       </header>
       <nav className="lf-tabnav lf-row" aria-label="Profile sections">
@@ -65,4 +67,8 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewer?.id ?? null} />)}</div> : <EmptyState title="No posts yet" />)}
     </main>
   );
+}
+
+function Stat({ n, word }: { n: number; word: string }) {
+  return <span><b style={{ fontWeight: 500 }}>{n.toLocaleString('en')}</b> <span className="lf-muted">{n === 1 ? word : `${word}s`}</span></span>;
 }

@@ -19,7 +19,7 @@ import { threads } from '@/lib/queries/comments';
 import { postsForProject } from '@/lib/queries/posts';
 import { bom, projectById } from '@/lib/queries/project';
 import { revisionAccess } from '@/lib/queries/revisions';
-import { profileHref, timeAgo } from '@/lib/view';
+import { plural, profileHref, timeAgo } from '@/lib/view';
 import { EmptyState, Tag } from '@/ui';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -59,7 +59,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           <div className="lf-row" style={{ gap: 10 }}>
             <Link href={profileHref(p.owner)}><CreatorAvatar c={p.owner} size="sm" /></Link>
             <Link href={profileHref(p.owner)} style={{ fontSize: 14, fontWeight: 500 }}>{p.owner.displayName}</Link>
-            <span className="lf-caption">{p.owner.followers} followers · {p.publishedAt ? `Published ${timeAgo(p.publishedAt)}` : `Updated ${timeAgo(p.updatedAt)}`}</span>
+            <span className="lf-caption">{plural(p.owner.followers, 'follower')} · {p.publishedAt ? `Published ${timeAgo(p.publishedAt)}` : `Updated ${timeAgo(p.updatedAt)}`}</span>
             {!p.isOwner && <FollowButton userId={p.owner.id} following={p.following} />}
           </div>
         </div>
@@ -130,7 +130,7 @@ function Instructions({ revisionId, projectId, steps, step, canDownload }: { rev
       <aside className="lf-detail__side">
         <div className="lf-row lf-row--between"><h2 className="lf-h2">Step {i + 1} <span className="lf-muted" style={{ fontWeight: 400 }}>of {steps.length}</span></h2>
           {canDownload && <LinkButton href={`/api/revisions/${revisionId}/parts.json`} variant="ghost" size="sm" icon={<Download size={16} />}>Parts data</LinkButton>}</div>
-        <p className="lf-caption">{s.added.reduce((n, a) => n + a.count, 0)} parts in this step · {s.total} so far</p>
+        <p className="lf-caption">{plural(s.added.reduce((n, a) => n + a.count, 0), 'part')} in this step · {s.total} so far</p>
         <UrlPagination count={steps.length} page={i + 1} param="step" label="Steps" />
         <ul className="lf-stack" style={{ gap: 10, listStyle: 'none', padding: 0 }}>
           {s.added.map((a) => (
