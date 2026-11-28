@@ -1,37 +1,76 @@
 import type { ProjectPermissions } from '@lefa/db';
-import { Field, Input, NativeSelect, Textarea } from 'ultima-ds';
+import { useState } from 'react';
+import { Field, Input, NativeSelect, SegmentedControl, Switch, TagInput, Textarea } from 'ultima-ds';
 
 export const CATEGORIES = ['Architecture', 'Castle', 'Creatures', 'Games', 'Mecha', 'Space', 'Town', 'Trains', 'Vehicles', 'Other'];
+export const LICENSES = ['All rights reserved', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-NC 4.0', 'CC BY-NC-SA 4.0', 'CC0 (public domain)'];
 
-export function ProjectFields({ v }: { v?: { title: string; description: string; category: string; tags: string[]; kind: string } }) {
+const cleanTag = (raw: string) => { const t = raw.toLowerCase().replace(/^#/, '').replace(/[^a-z0-9-]/g, ''); return t || null; };
+
+/** 태그 칩 입력 — 폼에는 쉼표로 이어 보낸다. form: 폼 밖에 놓일 때 연결할 폼 id */
+export function TagsField({ initial, form, onChange }: { initial: string[]; form?: string; onChange?: () => void }) {
+  const [tags, setTags] = useState(initial);
+  return (
+    <div>
+      <Field label="Tags" helper="Press Enter or comma to add · up to 12">
+        <TagInput value={tags} onChange={(v) => { setTags(v.slice(0, 12)); onChange?.(); }} transform={cleanTag} placeholder="Add tag…" aria-label="Tags" />
+      </Field>
+      <input type="hidden" name="tags" value={tags.join(', ')} form={form} />
+    </div>
+  );
+}
+
+/** 쇼케이스 / 조립 가능 */
+export function KindField({ initial, form, onChange }: { initial: string; form?: string; onChange?: () => void }) {
+  const [kind, setKind] = useState(initial);
+  return (
+    <div>
+      <Field label="Project type" helper="Buildable projects show a parts list and step-by-step instructions.">
+        <div><SegmentedControl aria-label="Project type" value={kind} onValueChange={(v) => { setKind(v); onChange?.(); }} options={[{ value: 'showcase', label: 'Showcase' }, { value: 'buildable', label: 'Buildable' }]} /></div>
+      </Field>
+      <input type="hidden" name="kind" value={kind} form={form} />
+    </div>
+  );
+}
+
+export function ProjectFields({ v, form, onChange }: { v?: { title: string; description: string; category: string; tags: string[]; kind: string }; form?: string; onChange?: () => void }) {
   return (
     <>
-      <Field label="Title" required><Input name="title" defaultValue={v?.title} maxLength={120} required autoFocus={!v} /></Field>
-      <Field label="Description" helper="What is it, how big, what was hard? Shown on the project page."><Textarea name="description" defaultValue={v?.description} rows={5} /></Field>
+      <Field label="Title" required><Input name="title" form={form} defaultValue={v?.title} maxLength={120} required autoFocus={!v} /></Field>
+      <Field label="Description" helper="What is it, how big, what was hard? Shown on the project page."><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
       <div className="lf-two-col" style={{ gap: 16 }}>
-        <Field label="Category"><NativeSelect name="category" defaultValue={v?.category ?? ''}><option value="">Choose…</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</NativeSelect></Field>
-        <Field label="Type" helper="Buildable projects show a parts list and step-by-step instructions."><NativeSelect name="kind" defaultValue={v?.kind ?? 'showcase'}><option value="showcase">Showcase</option><option value="buildable">Buildable</option></NativeSelect></Field>
+        <Field label="Category"><NativeSelect name="category" form={form} defaultValue={v?.category ?? ''}><option value="">Choose…</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</NativeSelect></Field>
+        <TagsField initial={v?.tags ?? []} form={form} onChange={onChange} />
       </div>
-      <Field label="Tags" helper="Separate with commas, up to 12."><Input name="tags" defaultValue={v?.tags.join(', ')} placeholder="space, classic-space, moc" /></Field>
+      {!v && <KindField initial="showcase" form={form} />}
     </>
   );
 }
 
-export function PermissionFields({ p }: { p: ProjectPermissions }) {
-  const who = (name: string, value: string) => (
-    <NativeSelect name={name} defaultValue={value}><option value="everyone">Everyone</option><option value="followers">Followers only</option><option value="nobody">Only me</option></NativeSelect>
+/** 한 줄: 왼쪽 제목 · 설명, 오른쪽 조절기 */
+function Row({ title, help, children }: { title: string; help?: string; children: React.ReactNode }) {
+  return <div className="lf-se__row"><div><div className="lf-se__rowtitle">{title}</div>{help && <div className="lf-caption">{help}</div>}</div><div className="lf-se__rowctl">{children}</div></div>;
+}
+
+export function PermissionFields({ p, kind, form, onChange }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void }) {
+  const who = (name: string, value: string, label: string) => (
+    <NativeSelect name={name} form={form} defaultValue={value} aria-label={label}><option value="everyone">Everyone</option><option value="followers">Followers only</option><option value="nobody">Only me</option></NativeSelect>
   );
+  const license = LICENSES.includes(p.license) ? LICENSES : [p.license, ...LICENSES];
   return (
-    <>
-      <div className="lf-two-col" style={{ gap: 16 }}>
-        <Field label="Who can view the 3D model">{who('viewModel', p.viewModel)}</Field>
-        <Field label="Who can see the parts list" helper="If hidden, the model still shows but part names and numbers don’t.">{who('viewParts', p.viewParts)}</Field>
-      </div>
-      <label className="lf-check"><input type="checkbox" name="allowComments" defaultChecked={p.allowComments} /> Allow comments</label>
-      <label className="lf-check"><input type="checkbox" name="allow3dComments" defaultChecked={p.allow3dComments} /> Allow comments pinned to parts in 3D</label>
-      <label className="lf-check"><input type="checkbox" name="allowDownloads" defaultChecked={p.allowDownloads} /> Allow downloading the parts list</label>
-      <p className="lf-caption">Your original model file is never shared. People see the converted 3D model only.</p>
-      <Field label="License"><Input name="license" defaultValue={p.license} placeholder="All rights reserved" /></Field>
-    </>
+    <div className="lf-stack" style={{ gap: 4 }}>
+      <KindField initial={kind} form={form} onChange={onChange} />
+      <Row title="Who can view the 3D model">{who('viewModel', p.viewModel, 'Who can view the 3D model')}</Row>
+      <Row title="Who can see the parts list" help="If hidden, the model still shows but part names and numbers don’t.">{who('viewParts', p.viewParts, 'Who can see the parts list')}</Row>
+      <Row title="Source file" help="Redistribution of your original model file">
+        <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label="Source file"><option value="not_shared">Not shared</option><option value="everyone">Anyone can download</option></NativeSelect>
+      </Row>
+      <Row title="Allow downloads" help="Instructions PDF and parts list CSV"><Switch name="allowDownloads" form={form} defaultChecked={p.allowDownloads} aria-label="Allow downloads" /></Row>
+      <Row title="Allow comments"><Switch name="allowComments" form={form} defaultChecked={p.allowComments} aria-label="Allow comments" /></Row>
+      <Row title="Allow 3D comments" help="Pins on the model"><Switch name="allow3dComments" form={form} defaultChecked={p.allow3dComments} aria-label="Allow 3D comments" /></Row>
+      <Row title="License" help="You keep the copyright. This tells others what they may do.">
+        <NativeSelect name="license" form={form} defaultValue={p.license} aria-label="License">{license.map((l) => <option key={l}>{l}</option>)}</NativeSelect>
+      </Row>
+    </div>
   );
 }

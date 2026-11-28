@@ -1,5 +1,5 @@
 import { Bot, Car, Castle, Dices, Landmark, Rabbit, Rocket, SlidersHorizontal } from 'lucide-react';
-import { useLoaderData } from 'react-router';
+import { useLoaderData, useLocation, useNavigation } from 'react-router';
 import { ChipLink } from '@/components/ChipLink';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { ExploreBar } from '@/components/ExploreBar';
@@ -8,6 +8,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
+import { FeedColumnSkeleton } from '@/components/Skeletons';
 import { FollowButton } from '@/components/SocialButtons';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
@@ -19,8 +20,15 @@ export const loader = apiLoader<typeof load>('explore');
 export const meta = () => title('Explore');
 const CAT_ICON: Record<string, typeof Car> = { Vehicles: Car, Architecture: Landmark, Creatures: Rabbit, Space: Rocket, Mecha: Bot, Castle: Castle, Games: Dices };
 
+// 같은 화면 안에서 탭 · 거르기를 바꾸는 중인지 (피드 칸만 뼈대로)
+function useSwitching() {
+  const nav = useNavigation(); const here = useLocation();
+  return nav.state === 'loading' && nav.location?.pathname === '/explore' && here.pathname === '/explore' && nav.location.search !== here.search;
+}
+
 export default function ExplorePage() {
   const d = useLoaderData<typeof loader>();
+  const switching = useSwitching();
   if (d.view === 'gallery') {
     const { tab, items, total, cats } = d;
     return (
@@ -28,7 +36,7 @@ export default function ExplorePage() {
         <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-h2">Gallery</h1>} />
         <GalleryToolbar categories={cats.map((c) => c.name)} total={total} />
         {items.length ? (
-          <div className="lf-grid">{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
+          <div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
         ) : (
           <EmptyState icon={<SlidersHorizontal size={20} />} title="No projects match these filters" description="Remove a filter, or search with a different word."
             actions={<LinkButton href="/explore?view=gallery" variant="primary">Clear filters</LinkButton>} />
@@ -37,15 +45,17 @@ export default function ExplorePage() {
     );
   }
 
-  const { tab, posts, suggested, cats, tags, viewerId, signedIn } = d;
+  const { tab, filters, posts, suggested, cats, tags, viewerId, signedIn } = d;
   return (
     <main className="lf-page">
-      <ExploreBar view="feed" tab={tab} />
+      <ExploreBar view="feed" tab={tab} categories={cats.map((c) => c.name)} />
       <div className="lf-feed-layout">
-        <div className="lf-feed-col">
+        {switching ? <FeedColumnSkeleton /> : <div className="lf-feed-col">
           {posts.length === 0 && (tab === 'following'
             ? <EmptyState title={signedIn ? 'Follow creators to fill this tab' : 'Log in to see who you follow'} description="Posts from creators you follow show up here." actions={<LinkButton href={signedIn ? '/creators' : '/login?next=/explore?tab=following'} variant="primary">{signedIn ? 'Find creators' : 'Log in'}</LinkButton>} />
-            : <EmptyState title="Nothing here yet" description="Be the first to post a build." />)}
+            : filters.kind || filters.has3d || filters.category
+              ? <EmptyState icon={<SlidersHorizontal size={20} />} title="No posts match these filters" description="Remove a filter to see more builds." actions={<LinkButton href={tab === 'for-you' ? '/explore' : `/explore?tab=${tab}`} variant="primary">Clear filters</LinkButton>} />
+              : <EmptyState title="Nothing here yet" description="Be the first to post a build." />)}
           {posts.map((p, i) => (
             <div key={p.id} style={{ display: 'contents' }}>
               <PostCard p={p} viewerId={viewerId} />
@@ -61,7 +71,7 @@ export default function ExplorePage() {
               )}
             </div>
           ))}
-        </div>
+        </div>}
         <aside className="lf-aside">
           {suggested.length > 0 && (
             <section className="lf-panel lf-stack" aria-label="Suggested creators">

@@ -1,12 +1,12 @@
 import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
-import { comments, DEFAULT_PERMISSIONS, postMedia, posts, projectMedia, projects, revisions, type ProjectPermissions } from '@lefa/db';
+import { comments, DEFAULT_PERMISSIONS, jobs, postMedia, posts, projectMedia, projects, revisions, type ProjectPermissions, type ThreeDPreset } from '@lefa/db';
 import { enqueue, setCurrentRevision } from '@lefa/pipeline';
 import { getViewer, type Viewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
-import { dataUrlFile, saveImage } from '@api/lib/media';
-import { put } from '@api/lib/storage';
+import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
+import { put, remove } from '@api/lib/storage';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 const str = (f: FormData, k: string, n = 10_000) => String(f.get(k) ?? '').trim().slice(0, n);
@@ -45,7 +45,7 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   if (!title) return { error: 'Give your project a title.' };
   const who = (k: string) => (['everyone', 'followers', 'nobody'].includes(String(form.get(k))) ? String(form.get(k)) : 'everyone') as ProjectPermissions['viewModel'];
   const permissions: ProjectPermissions = {
-    viewModel: who('viewModel'), viewParts: who('viewParts'), sourceFile: 'not_shared', allowDownloads: form.get('allowDownloads') === 'on',
+    viewModel: who('viewModel'), viewParts: who('viewParts'), sourceFile: form.get('sourceFile') === 'everyone' ? 'everyone' : 'not_shared', allowDownloads: form.get('allowDownloads') === 'on',
     allowComments: form.get('allowComments') === 'on', allow3dComments: form.get('allow3dComments') === 'on', license: str(form, 'license', 80) || 'All rights reserved',
   };
   await db.update(projects).set({ title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
@@ -82,7 +82,8 @@ export async function addProjectPhotos(id: string, form: FormData): Promise<Acti
     const r = await saveImage(v.id, f);
     if (!r.ok) { errors.push(r.error); continue; }
     await db.insert(projectMedia).values({ projectId: id, mediaId: r.id, position: pos++ });
-    if (!p.coverMediaId) { await db.update(projects).set({ coverMediaId: r.id }).where(eq(projects.id, id)); p.coverMediaId = r.id; }
+    // 표지 바꾸기(cover=on)면 첫 사진을 표지로, 표지가 없으면 첫 사진이 표지
+    if (!p.coverMediaId || (form.get('cover') === 'on' && pos === (n ?? -1) + 2)) { await db.update(projects).set({ coverMediaId: r.id, updatedAt: new Date() }).where(eq(projects.id, id)); p.coverMediaId = r.id; }
   }
   revalidatePath(`/studio/projects/${id}`);
   return errors.length ? { error: errors.join(' ') } : { ok: true, message: `${files.length} photo${files.length === 1 ? '' : 's'} added` };
@@ -106,6 +107,27 @@ export async function setCover(id: string, mediaId: string): Promise<ActionState
   await db.update(projects).set({ coverMediaId: mediaId, updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Cover updated' };
+}
+
+/** 설명서 PDF 올리기 (하나만 — 새로 올리면 바뀐다) */
+export async function uploadInstructions(id: string, form: FormData): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  const file = form.get('pdf');
+  if (!(file instanceof File) || !file.size) return { error: 'Choose a PDF file.' };
+  const r = await savePdf(v.id, file);
+  if (!r.ok) return { error: r.error };
+  await db.update(projects).set({ instructionsMediaId: r.id, updatedAt: new Date() }).where(eq(projects.id, id));
+  revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`);
+  return { ok: true, message: 'Instructions PDF added' };
+}
+
+export async function removeInstructions(id: string): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  await db.update(projects).set({ instructionsMediaId: null, updatedAt: new Date() }).where(eq(projects.id, id));
+  revalidatePath(`/studio/projects/${id}`);
+  return { ok: true, message: 'Instructions PDF removed' };
 }
 
 /** 3D 화면 그대로를 사진으로 저장 (렌더 이미지) — 표지가 없으면 표지로 */
@@ -136,18 +158,32 @@ export async function uploadModel(id: string, _: ActionState, form: FormData): P
   const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(-120);
   const key = `sources/${id}/${number}/${name}`;
   await put(key, Buffer.from(await file.arrayBuffer()));
-  const [rv] = await db.insert(revisions).values({ projectId: id, number, label: str(form, 'label', 120), source: 'web_upload', sourceFileKey: key, sourceFileName: name }).returning({ id: revisions.id });
-  await enqueue(db, 'convert_revision', { revisionId: rv!.id, makeCurrent: form.get('makeCurrent') !== 'off' });
+  const [rv] = await db.insert(revisions).values({ projectId: id, number, label: str(form, 'label', 120), source: 'web_upload', sourceFileKey: key, sourceFileName: name,
+    progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } }).returning({ id: revisions.id });
+  await enqueue(db, 'convert_revision', { revisionId: rv!.id, makeCurrent: form.get('makeCurrent') === 'on' });
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: `Uploaded v${number}. Converting…` };
+}
+
+/** 올리는 중인 버전 취소 — 아직 변환이 안 끝났을 때만. 리비전 · 원본 · 대기 중인 작업을 지운다 */
+export async function cancelUpload(revisionId: string): Promise<ActionState> {
+  const v = await me();
+  const [rv] = await db.select({ r: revisions, owner: projects.ownerId }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
+  if (!rv || rv.owner !== v.id) return { error: 'Version not found.' };
+  if (rv.r.status === 'ready') return { error: 'This version is already converted.' };
+  await db.delete(jobs).where(and(eq(jobs.kind, 'convert_revision'), sql`${jobs.payload}->>'revisionId' = ${revisionId}`, inArray(jobs.status, ['queued', 'failed'])));
+  await db.delete(revisions).where(eq(revisions.id, revisionId));
+  await remove(rv.r.sourceFileKey).catch(() => {});
+  revalidatePath(`/studio/projects/${rv.r.projectId}`);
+  return { ok: true, message: `Cancelled v${rv.r.number}` };
 }
 
 export async function retryRevision(revisionId: string): Promise<ActionState> {
   const v = await me();
   const [rv] = await db.select({ r: revisions, owner: projects.ownerId }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
   if (!rv || rv.owner !== v.id) return { error: 'Version not found.' };
-  await db.update(revisions).set({ status: 'uploaded', failure: null }).where(eq(revisions.id, revisionId));
+  await db.update(revisions).set({ status: 'uploaded', failure: null, progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } }).where(eq(revisions.id, revisionId));
   await enqueue(db, 'convert_revision', { revisionId, makeCurrent: true });
   revalidatePath(`/studio/projects/${rv.r.projectId}`);
   return { ok: true, message: 'Converting again…' };
@@ -174,29 +210,53 @@ export async function savePost(postId: string | null, _: ActionState, form: Form
   if (projectId) {
     const p = await ownProject(v, projectId);
     if (!p) return { error: 'You can only link your own projects.' };
-    revisionId = form.get('with3d') === 'on' ? p.currentRevisionId : null;
+    const want = str(form, 'revisionId');
+    if (want) {
+      const [rv] = await db.select({ id: revisions.id }).from(revisions).where(and(eq(revisions.id, want), eq(revisions.projectId, projectId), eq(revisions.status, 'ready')));
+      if (!rv) return { error: 'That model version isn’t ready.' };
+      revisionId = rv.id;
+    } else revisionId = form.get('with3d') === 'on' ? p.currentRevisionId : null;
   }
   const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0).slice(0, 10);
   const keep = form.getAll('keep').map(String);
   if (!body && !files.length && !keep.length && !revisionId) return { error: 'Write something, or add a photo or a 3D model.' };
+  // 3D 프리셋: 기본 시점 · 포스터 · 배경 · 3D 댓글 · 부품 정보
+  let preset: ThreeDPreset | null = null;
+  if (revisionId) {
+    let camera: ThreeDPreset['camera'];
+    try { const c = JSON.parse(str(form, 'camera') || 'null'); if (c && Array.isArray(c.position) && Array.isArray(c.target) && typeof c.fov === 'number') camera = { position: c.position.slice(0, 3).map(Number), target: c.target.slice(0, 3).map(Number), fov: c.fov } as ThreeDPreset['camera']; } catch { /* 없음 */ }
+    let posterMediaId = str(form, 'posterMediaId') || undefined;
+    const posterData = str(form, 'poster', 20_000_000);
+    if (posterData) { const f = dataUrlFile(posterData, 'poster.png'); const r = f ? await saveImage(v.id, f, 'render') : null; if (r?.ok) posterMediaId = r.id; }
+    const bg = str(form, 'background');
+    preset = { camera, posterMediaId, background: bg === 'studio_dark' || bg === 'transparent' ? bg : 'studio_light', allowAnnotations: form.get('allowAnnotations') !== 'off', showPartInfo: form.get('showPartInfo') !== 'off' };
+  }
   let id = postId;
   if (id) {
     const [p] = await db.select().from(posts).where(and(eq(posts.id, id), eq(posts.authorId, v.id)));
     if (!p) return { error: 'Post not found.' };
-    await db.update(posts).set({ body, kind, visibility, projectId, revisionId, editedAt: p.visibility === 'draft' ? null : new Date() }).where(eq(posts.id, id));
+    await db.update(posts).set({ body, kind, visibility, projectId, revisionId, preset, editedAt: p.visibility === 'draft' ? null : new Date() }).where(eq(posts.id, id));
     const existing = await db.select().from(postMedia).where(eq(postMedia.postId, id));
     const drop = existing.filter((m) => !keep.includes(m.mediaId)).map((m) => m.mediaId);
     if (drop.length) await db.delete(postMedia).where(and(eq(postMedia.postId, id), inArray(postMedia.mediaId, drop)));
   } else {
-    const [p] = await db.insert(posts).values({ authorId: v.id, body, kind, visibility, projectId, revisionId }).returning({ id: posts.id });
+    const [p] = await db.insert(posts).values({ authorId: v.id, body, kind, visibility, projectId, revisionId, preset }).returning({ id: posts.id });
     id = p!.id;
   }
-  const [last] = await db.select({ n: max(postMedia.position) }).from(postMedia).where(eq(postMedia.postId, id)) as [{ n: number | null }];
-  let pos = (last?.n ?? -1) + 1; const errors: string[] = [];
-  for (const f of files) {
-    const r = await saveImage(v.id, f);
+  // 순서: order = ['keep:<mediaId>' | 'new:<i>', …] (끌어서 바꾼 순서). 없으면 남긴 것 → 새 것
+  const order = form.getAll('order').map(String);
+  const saved = new Map<number, string>(); const errors: string[] = [];
+  for (const [i, f] of files.entries()) {
+    const r = await saveMedia(v.id, f, Number(form.get(`duration:${i}`)) || null);
     if (!r.ok) { errors.push(r.error); continue; }
-    await db.insert(postMedia).values({ postId: id, mediaId: r.id, position: pos++ });
+    saved.set(i, r.id);
+  }
+  const seq = order.length ? order.map((o) => (o.startsWith('keep:') ? o.slice(5) : saved.get(Number(o.slice(4))))).filter((x): x is string => !!x)
+    : [...keep, ...saved.values()];
+  const existing = new Set((await db.select({ m: postMedia.mediaId }).from(postMedia).where(eq(postMedia.postId, id))).map((r) => r.m));
+  for (const [pos, mediaId] of seq.entries()) {
+    if (existing.has(mediaId)) await db.update(postMedia).set({ position: pos }).where(and(eq(postMedia.postId, id), eq(postMedia.mediaId, mediaId)));
+    else await db.insert(postMedia).values({ postId: id, mediaId, position: pos });
   }
   revalidatePath('/explore'); revalidatePath(`/posts/${id}`); revalidatePath('/studio/posts');
   if (errors.length) return { error: errors.join(' ') };

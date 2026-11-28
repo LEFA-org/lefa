@@ -1,7 +1,12 @@
+import { sql } from 'drizzle-orm';
 import { getViewer } from '@api/lib/auth';
+import { db } from '@api/lib/db';
+import { stepCount } from '@api/lib/part-labels';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
+import { profileByHandle } from '@api/lib/queries/creators';
 import { postById } from '@api/lib/queries/posts';
+import { galleryProjects } from '@api/lib/queries/projects';
 import { revisionAccess } from '@api/lib/queries/revisions';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -10,8 +15,26 @@ export async function load({ params, sp }: LoadArgs) {
   const viewer = await getViewer();
   const p = await postById(viewer?.id ?? null, params.id!);
   if (!p) notFound();
-  const comments = await threads(viewer?.id ?? null, 'post', p.id);
-  const access = p.revision ? await revisionAccess(viewer?.id ?? null, p.revision.id) : null;
+  const [comments, access, author, more, project] = await Promise.all([
+    threads(viewer?.id ?? null, 'post', p.id),
+    p.revision ? revisionAccess(viewer?.id ?? null, p.revision.id) : null,
+    profileByHandle(viewer?.id ?? null, p.author.handle ?? `~${p.author.id}`),
+    galleryProjects(viewer?.id ?? null, { ownerId: p.author.id, sort: 'recent' }, 4),
+    p.project ? db.execute(sql`select tags, current_revision_id from projects where id = ${p.project.id}`).then((r) => (r as unknown as { tags: string[]; current_revision_id: string | null }[])[0] ?? null) : null,
+  ]);
   const mode = (sp.mode === '3d' || p.media.length === 0) && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
-  return { p, comments, pins: p.revision ? pinsFor(comments, p.revision.id) : [], access, mode, signedIn: !!viewer, mine: viewer?.id === p.author.id, pin: sp.pin, pose: sp.pose };
+  // 태그: 본문의 #태그, 없으면 연결된 프로젝트의 태그
+  const bodyTags = [...new Set([...p.body.matchAll(/(?:^|\s)#([a-z0-9][a-z0-9-]{1,30})/gi)].map((m) => m[1]!.toLowerCase()))];
+  const tags = bodyTags.length ? bodyTags : project?.tags ?? [];
+  const stepsRev = project?.current_revision_id ?? p.revision?.id;
+  return {
+    p, comments, pins: p.revision ? pinsFor(comments, p.revision.id) : [], access, mode, tags,
+    signedIn: !!viewer, viewerId: viewer?.id ?? null, mine: viewer?.id === p.author.id,
+    // 핀을 해결할 수 있는 사람: 프로젝트 주인 (+ 댓글 작성자 본인)
+    resolverId: access?.ownerId ?? p.author.id,
+    author: author && { bio: author.bio, followers: author.followers, projects: author.projects, topCategory: author.topCategory },
+    more: more.items.filter((x) => x.id !== p.project?.id).slice(0, 3),
+    steps: stepsRev ? await stepCount(stepsRev) : 0,
+    pin: sp.pin, pose: sp.pose,
+  };
 }

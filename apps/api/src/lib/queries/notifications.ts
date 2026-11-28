@@ -1,48 +1,149 @@
-import { and, count, eq, isNull } from 'drizzle-orm';
-import { notifications } from '@lefa/db';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { eq, sql, type SQL } from 'drizzle-orm';
+import { notifications, users } from '@lefa/db';
 import { db } from '../db';
-
-export async function unreadCount(userId: string): Promise<number> {
-  const [r] = await db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
-  return r?.n ?? 0;
-}
-
-import { sql } from 'drizzle-orm';
+import { hiddenKinds, resolvePrefs, type ResolvedPrefs } from '../notify-prefs';
+import { storagePath } from '../storage';
 import type { CreatorRef } from '../view';
 import { creatorJson, toCreator } from './shared';
 
-export type NotificationItem = { id: string; kind: string; actor: CreatorRef | null; read: boolean; createdAt: string; href: string; text: string; excerpt: string | null; thumb: string | null };
+export async function prefsOf(userId: string): Promise<ResolvedPrefs> {
+  const [u] = await db.select({ p: users.notificationPrefs }).from(users).where(eq(users.id, userId));
+  return resolvePrefs(u?.p);
+}
 
-const VERB: Record<string, string> = {
-  like: 'liked your post', comment: 'commented on', reply: 'replied to your comment on', annotation: 'pinned a comment on', resolved: 'resolved your pin on', follow: 'started following you', project_update: 'posted a new version of', quote_ready: 'sent your parts quote for', quote_rejected: 'couldn’t quote your parts for',
+/** 알림 설정이 앱 안에서 감추는 것 (꺼 둔 종류 · 질문 아닌 핀 · 공개 안 한 프로젝트의 핀) — 별칭 n */
+function visibleTo(userId: string, p: ResolvedPrefs): SQL {
+  const hidden = hiddenKinds(p);
+  return sql`n.user_id = ${userId}
+    ${hidden.length ? sql`and n.kind::text not in (${sql.join(hidden.map((k) => sql`${k}`), sql`, `)})` : sql``}
+    ${p.onlyQuestions ? sql`and not (n.kind = 'annotation' and position('?' in coalesce(n.data->>'excerpt', '')) = 0)` : sql``}
+    ${p.pinsPublishedOnly ? sql`and not (n.kind = 'annotation' and coalesce(case n.target_kind
+      when 'project' then (select status::text <> 'published' from projects where id = n.target_id)
+      when 'post' then (select visibility::text <> 'public' from posts where id = n.target_id) end, false))` : sql``}`;
+}
+
+export async function unreadCount(userId: string): Promise<number> {
+  const p = await prefsOf(userId);
+  const [r] = await db.execute(sql`select count(*)::int as n from notifications n where ${visibleTo(userId, p)} and n.read_at is null`) as unknown as { n: number }[];
+  return r?.n ?? 0;
+}
+
+/** 화면 위 탭: 전체 · 3D 댓글 · 댓글 · 팔로우 */
+export type NotificationCategory = '3d' | 'comments' | 'follows' | 'other';
+const CATEGORY: Record<string, NotificationCategory> = { annotation: '3d', resolved: '3d', comment: 'comments', reply: 'comments', follow: 'follows' };
+
+export type NotificationItem = {
+  id: string; ids: string[]; kind: string; category: NotificationCategory; actor: CreatorRef | null; others: number; read: boolean; createdAt: string;
+  /** 대상이 지워졌거나 볼 수 없으면 null — 화면은 Dismiss만 보인다 */
+  href: string | null; unavailable: boolean;
+  verb: string; subject: string | null; excerpt: string | null; thumb: string | null;
+  pin: number | null; part: string | null; version: number | null;
+  /** 팔로우 알림: 아직 맞팔로우하지 않았으면 Follow back */
+  followBack: boolean;
+  /** @deprecated 예전 화면 호환 — verb + subject */
+  text: string;
 };
 
-export async function notificationList(userId: string, limit = 60): Promise<NotificationItem[]> {
+const VERB: Record<string, string> = {
+  like: 'liked your post', comment: 'commented on', reply: 'replied in your thread on', annotation: 'pinned a comment on', resolved: 'marked your comment as resolved on',
+  follow: 'started following you', project_update: 'was updated', quote_ready: 'sent your parts quote for', quote_rejected: 'couldn’t quote your parts for',
+};
+
+// 패키지의 부품 이름 (부품 칩) — 패키지는 바뀌지 않으니 프로세스 안에 조금 둔다
+const partNames = new Map<string, Map<string, string>>();
+async function partName(packageKey: string, instanceId: string): Promise<string | null> {
+  let m = partNames.get(packageKey);
+  if (!m) {
+    try {
+      const f = JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')) as { parts: Record<string, { name: string }>; colors: { code: number; name: string }[]; instances: { id: string; part: string; color: number }[] };
+      const color = new Map(f.colors.map((c) => [c.code, c.name]));
+      m = new Map(f.instances.map((i) => [String(i.id), [f.parts[i.part]?.name, color.get(i.color)].filter(Boolean).join(' · ')]));
+    } catch { m = new Map(); }
+    if (partNames.size > 50) partNames.delete(partNames.keys().next().value!);
+    partNames.set(packageKey, m);
+  }
+  return m.get(instanceId) || null;
+}
+
+type Raw = Record<string, unknown> & { data: { commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number } };
+
+export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
+  const p = await prefsOf(userId);
   const rows = await db.execute(sql`
     select n.id, n.kind, n.read_at, n.created_at, n.target_kind, n.target_id, n.data, n.actor_id, ${creatorJson(sql`n.actor_id`)} as actor,
       case n.target_kind when 'post' then (select coalesce(pr.title, 'your post') from posts po left join projects pr on pr.id = po.project_id where po.id = n.target_id)
         when 'project' then (select title from projects where id = n.target_id) end as title,
+      case n.target_kind when 'post' then (select left(split_part(body, E'\n', 1), 120) from posts where id = n.target_id) end as post_line,
+      case n.target_kind when 'post' then exists (select 1 from posts where id = n.target_id)
+        when 'project' then exists (select 1 from projects where id = n.target_id) else true end
+        and (n.data->>'commentId' is null or exists (select 1 from comments c where c.id = (n.data->>'commentId')::uuid and c.deleted_at is null)) as available,
       case n.target_kind when 'post' then (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = n.target_id order by pm.position limit 1)
-        when 'project' then (select m.storage_key from projects pr join media m on m.id = pr.cover_media_id where pr.id = n.target_id) end as thumb
-    from notifications n where n.user_id = ${userId} order by n.created_at desc limit ${limit}`) as unknown as Record<string, unknown>[];
-  return rows.map((r) => {
-    const data = r.data as { commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number };
-    const actor = r.actor ? toCreator(r.actor as Parameters<typeof toCreator>[0]) : null;
-    let href = actor?.handle ? `/@${actor.handle}` : '/notifications';
-    if (r.target_kind === 'post') href = `/posts/${r.target_id}${data.pin ? `?mode=3d&pin=${data.pin}` : data.commentId ? `#c-${data.commentId}` : ''}`;
-    if (r.target_kind === 'project') href = `/projects/${r.target_id}${data.pin ? `?tab=3d&pin=${data.pin}` : r.kind === 'project_update' ? '?tab=3d' : data.commentId ? `?tab=3d#c-${data.commentId}` : ''}`;
-    const verb = VERB[r.kind as string] ?? 'updated';
-    const title = r.title as string | null;
+        when 'project' then (select m.storage_key from projects pr join media m on m.id = pr.cover_media_id where pr.id = n.target_id) end as thumb,
+      (select jsonb_build_object('partId', a.part_id::text, 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
+        where a.comment_id = (n.data->>'commentId')::uuid) as anchor,
+      (select number from revisions where id = (n.data->>'revisionId')::uuid) as version,
+      n.kind = 'follow' and n.actor_id is not null and not exists (select 1 from follows f where f.follower_id = ${userId} and f.followee_id = n.actor_id) as follow_back
+    from notifications n where ${visibleTo(userId, p)} order by n.created_at desc limit ${limit}`) as unknown as Raw[];
+
+  const items = await Promise.all(rows.map(async (r): Promise<NotificationItem> => {
+    const data = r.data;
+    const kind = r.kind as string;
+    const base = { id: r.id as string, ids: [r.id as string], kind, category: CATEGORY[kind] ?? 'other', others: 0, read: !!r.read_at, createdAt: new Date(r.created_at as string).toISOString() };
     // 견적 알림: Lefa가 보낸다(actor 없음). 누르면 그 Wanted List의 Get parts 화면
-    if (r.kind === 'quote_ready' || r.kind === 'quote_rejected') {
-      const total = r.kind === 'quote_ready' && data.totalKrw ? ` · ₩${data.totalKrw.toLocaleString('en')}` : '';
-      return { id: r.id as string, kind: r.kind as string, actor: null, read: !!r.read_at, createdAt: new Date(r.created_at as string).toISOString(),
-        href: data.listId ? `/get-parts/${data.listId}` : '/orders', text: `${verb} ${data.listName ?? 'your Wanted List'}${total}`, excerpt: data.excerpt ?? null, thumb: null };
+    if (kind === 'quote_ready' || kind === 'quote_rejected') {
+      const total = kind === 'quote_ready' && data.totalKrw ? ` · ₩${data.totalKrw.toLocaleString('en')}` : '';
+      const subject = `${data.listName ?? 'your Wanted List'}${total}`;
+      return { ...base, actor: null, href: data.listId ? `/get-parts/${data.listId}` : '/orders', unavailable: false, verb: VERB[kind]!, subject, excerpt: data.excerpt ?? null, thumb: null,
+        pin: null, part: null, version: null, followBack: false, text: `${VERB[kind]} ${subject}` };
     }
+    const actor = r.actor ? toCreator(r.actor as Parameters<typeof toCreator>[0]) : null;
+    const title = r.title as string | null;
+    let href: string | null = actor?.handle ? `/@${actor.handle}` : null;
+    if (r.target_kind === 'post') href = `/posts/${r.target_id}${data.pin ? `?mode=3d&pin=${data.pin}` : data.commentId ? `#c-${data.commentId}` : ''}`;
+    if (r.target_kind === 'project') href = `/projects/${r.target_id}${data.pin ? `?tab=3d&pin=${data.pin}` : kind === 'project_update' ? '?tab=3d' : data.commentId ? `?tab=3d#c-${data.commentId}` : ''}`;
+    const unavailable = !r.available;
+    const anchor = r.anchor as { partId: string | null; packageKey: string | null } | null;
+    const part = anchor?.partId && anchor.packageKey ? await partName(anchor.packageKey, anchor.partId) : null;
+    // 좋아요는 게시물 첫 줄을, 나머지는 받은 글을 아래에 보인다
+    const excerpt = kind === 'like' ? (r.post_line as string | null) || null : kind === 'project_update' ? null : data.excerpt ?? null;
+    const subject = kind === 'follow' || kind === 'like' ? null : title ?? (r.target_kind === 'post' ? 'your post' : 'your project');
+    const verb = VERB[kind] ?? 'updated';
     return {
-      id: r.id as string, kind: r.kind as string, actor, read: !!r.read_at, createdAt: new Date(r.created_at as string).toISOString(), href,
-      text: r.kind === 'follow' || r.kind === 'like' ? verb : `${verb} ${title ?? 'your project'}${data.pin ? ` · pin #${data.pin}` : ''}`,
-      excerpt: data.excerpt ?? null, thumb: r.thumb ? `/files/${r.thumb}` : null,
+      ...base, actor, href: unavailable ? null : href, unavailable, verb, subject, excerpt, thumb: r.thumb ? `/files/${r.thumb}` : null,
+      pin: data.pin ?? null, part, version: (r.version as number | null) ?? null, followBack: !!r.follow_back,
+      text: subject ? `${verb} ${subject}` : verb,
     };
-  });
+  }));
+  return group(items, p.groupPins);
+}
+
+/** 같은 게시물의 좋아요(설정하면 같은 대상의 핀도)는 한 줄로: “castlefan and 23 others liked your post” */
+function group(items: NotificationItem[], groupPins: boolean): NotificationItem[] {
+  const out: NotificationItem[] = [];
+  const lead = new Map<string, NotificationItem>();
+  const actors = new Map<string, Set<string | undefined>>();
+  for (const n of items) {
+    const groupable = !n.unavailable && (n.kind === 'like' || (groupPins && n.kind === 'annotation'));
+    const key = groupable ? `${n.kind}:${n.href?.split('?')[0]}` : null;
+    const first = key ? lead.get(key) : undefined;
+    if (first) {
+      first.ids.push(n.id);
+      const seen = actors.get(key!)!;
+      if (!seen.has(n.actor?.id)) { seen.add(n.actor?.id); first.others++; }
+      first.read = first.read && n.read;
+      if (n.kind === 'annotation') { first.pin = null; first.part = null; first.verb = 'pinned comments on'; }
+      continue;
+    }
+    if (key) { lead.set(key, n); actors.set(key, new Set([n.actor?.id])); }
+    out.push(n);
+  }
+  return out;
+}
+
+/** 읽음 처리 — 이 사람의 알림만 */
+export async function markRead(userId: string, ids: string[] | 'all'): Promise<void> {
+  await db.update(notifications).set({ readAt: new Date() }).where(sql`${notifications.userId} = ${userId} and ${notifications.readAt} is null
+    ${ids === 'all' ? sql`` : sql`and ${notifications.id} in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`}`);
 }

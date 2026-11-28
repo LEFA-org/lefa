@@ -1,7 +1,7 @@
 import { notFound } from '@api/request';
 import { requireViewer } from '@api/lib/auth';
 import { projectById } from '@api/lib/queries/project';
-import { projectPhotos } from '@api/lib/queries/studio';
+import { projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
 import type { LoadArgs } from '@api/wire';
 
 export async function load({ params, sp }: LoadArgs) {
@@ -9,5 +9,6 @@ export async function load({ params, sp }: LoadArgs) {
   const v = await requireViewer(`/studio/projects/${id}`);
   const p = await projectById(v.id, id);
   if (!p || !p.isOwner) notFound();
-  return { p, own: await projectPhotos(p.id), created: !!sp.created };
+  const [own, extras, versions] = await Promise.all([projectPhotos(p.id), projectEditExtras(p.id), versionsFor(v.id, p.id)]);
+  return { p, own, created: !!sp.created, ...extras, versions: versions?.versions ?? [], viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }

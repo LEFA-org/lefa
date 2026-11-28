@@ -1,0 +1,40 @@
+// Google 로그인: /api/auth/google → Google 동의 화면 → /api/auth/google/callback → 세션 → 원래 자리
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import type { Context, Hono } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { startSession } from '../lib/auth';
+import { googleAuthUrl, googleConfigured, googleProfile, googleUser } from '../lib/google';
+import { safeNext } from '../lib/redirect';
+
+const STATE = 'lefa_oauth';
+const COOKIE_PATH = '/api/auth/google';
+
+/** 돌아올 주소 — APP_URL이 있으면 그것, 없으면 보이는 주소 (개발 중에는 Vite가 Host를 그대로 넘긴다) */
+const origin = (c: Context) => process.env.APP_URL ?? `${c.req.header('x-forwarded-proto') ?? 'http'}://${c.req.header('x-forwarded-host') ?? c.req.header('host')}`;
+const back = (next: string, error: string) => `/login?error=${error}${next !== '/explore' ? `&next=${encodeURIComponent(next)}` : ''}`;
+
+export function googleRoutes(app: Hono) {
+  app.get('/api/auth/google', (c) => {
+    const next = safeNext(c.req.query('next'));
+    if (!googleConfigured()) return c.redirect(back(next, 'google_unavailable'));
+    const state = randomBytes(16).toString('base64url');
+    setCookie(c, STATE, `${state}|${next}`, { httpOnly: true, sameSite: 'Lax', secure: process.env.NODE_ENV === 'production', path: COOKIE_PATH, maxAge: 600 });
+    return c.redirect(googleAuthUrl(`${origin(c)}${COOKIE_PATH}/callback`, state));
+  });
+
+  app.get('/api/auth/google/callback', async (c) => {
+    const [state = '', next = '/explore'] = (getCookie(c, STATE) ?? '').split('|');
+    deleteCookie(c, STATE, { path: COOKIE_PATH });
+    const given = c.req.query('state') ?? '', code = c.req.query('code');
+    const same = state.length > 0 && given.length === state.length && timingSafeEqual(Buffer.from(given), Buffer.from(state));
+    if (!same || !code) return c.redirect(back(safeNext(next), 'google_failed'));
+    try {
+      const userId = await googleUser(await googleProfile(code, `${origin(c)}${COOKIE_PATH}/callback`));
+      await startSession(userId);
+      return c.redirect(safeNext(next));
+    } catch (e) {
+      console.error('[google]', e);
+      return c.redirect(back(safeNext(next), 'google_failed'));
+    }
+  });
+}

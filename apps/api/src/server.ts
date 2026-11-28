@@ -7,6 +7,7 @@ import { Hono, type Context } from 'hono';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from './wire';
 import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
 import * as files from './routes/files';
+import { googleRoutes } from './routes/google';
 import * as litorFeedback from './routes/litor/feedback';
 import * as litorProjects from './routes/litor/projects';
 import * as litorRevisions from './routes/litor/revisions';
@@ -102,6 +103,9 @@ app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));
 app.get('/api/litor/v1/projects/:id/revisions', route(litorRevisions.GET));
 app.post('/api/litor/v1/projects/:id/revisions', route(litorRevisions.POST));
 app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
+
+// ── Google 로그인 (routes/google.ts)
+googleRoutes(app);
 
 export default app;
 

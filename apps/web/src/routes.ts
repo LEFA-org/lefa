@@ -45,6 +45,7 @@ export default [
       route('orders', 'routes/ops-orders.tsx'),
       route('orders/:id', 'routes/ops-order.tsx'),
       route('suppliers', 'routes/ops-suppliers.tsx'),
+      route('payments', 'routes/ops-payments.tsx'),
     ]),
 
     route('*', 'routes/not-found.tsx'),
@@ -56,6 +57,7 @@ export default [
       route('projects', 'routes/studio-projects.tsx'),
       route('projects/new', 'routes/studio-project-new.tsx'),
       route('projects/:id', 'routes/studio-project.tsx'),
+      route('projects/:id/versions', 'routes/studio-versions.tsx'),
       route('posts', 'routes/studio-posts.tsx'),
       route('posts/new', 'routes/studio-post-new.tsx'),
       route('posts/:id', 'routes/studio-post.tsx'),
