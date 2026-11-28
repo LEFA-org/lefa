@@ -1,4 +1,4 @@
-import { Package } from 'lucide-react';
+import { Boxes, Package } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { Money, OrderStateTag, TestModeBanner } from '@/components/commerce/Bits';
 import Link from '@/components/Link';
@@ -6,7 +6,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { EmptyState } from '@/ui';
-import { plural, timeAgo } from '@api/lib/view';
+import { plural } from '@api/lib/view';
 import type { load } from '@api/loaders/orders';
 
 export const clientLoader = apiClientLoader<typeof load>('orders');
@@ -22,9 +22,12 @@ export default function Orders() {
       {list.length ? (
         <div className="lf-stack" style={{ gap: 10 }}>
           {list.map((o) => (
-            <Link key={o.id} href={`/orders/${o.id}`} className="lf-panel lf-row lf-row--between" style={{ gap: 16 }}>
-              <span className="lf-stack" style={{ gap: 4 }}><span style={{ fontWeight: 500 }}>{o.orderNo}</span><span className="lf-caption">{plural(o.pieces, 'piece')} · {timeAgo(o.createdAt.toISOString())}</span></span>
-              <span className="lf-row" style={{ gap: 12 }}><Money v={o.totalKrw} /><OrderStateTag s={o.state} /></span>
+            <Link key={o.id} href={`/orders/${o.id}`} className="lf-panel lf-cm-orderrow">
+              <span className="lf-row lf-row--between" style={{ gap: 16 }}>
+                <span className="lf-stack" style={{ gap: 4, minWidth: 0 }}><span style={{ fontWeight: 500 }}>{o.orderNo}</span><span className="lf-caption">{[plural(o.pieces, 'piece'), o.what, o.createdAt.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}</span></span>
+                <span className="lf-row" style={{ gap: 12 }}><Money v={o.totalKrw} /><OrderStateTag s={o.state} /></span>
+              </span>
+              {o.toAdd > 0 && <span className="lf-caption lf-row" style={{ gap: 8 }}><Boxes size={14} aria-hidden />Delivered — add {plural(o.toAdd, 'piece')} to My parts</span>}
             </Link>
           ))}
         </div>

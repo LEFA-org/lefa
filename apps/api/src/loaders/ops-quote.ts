@@ -1,4 +1,7 @@
+import { eq } from 'drizzle-orm';
+import { users } from '@lefa/db';
 import { notFound } from '@api/request';
+import { db } from '@api/lib/db';
 import { requireStaff } from '@api/lib/auth';
 import { allocationsOf, opsSuppliers, quoteView } from '@api/lib/commerce/queries';
 import { planQuote } from '@api/lib/commerce/service';
@@ -15,5 +18,6 @@ export async function load({ params }: LoadArgs) {
   const byLine = (lineId: string) => reviewing ? plan!.plan.allocations.filter((a) => a.key === lineId).map((a) => ({ supplier: supName.get(a.supplierId) ?? a.supplierId, qty: a.qty, cost: a.unitCostKrw })) : allocs.filter((a) => a.a.quoteLineId === lineId).map((a) => ({ supplier: supName.get(a.a.supplierId) ?? a.a.supplierId, qty: a.a.qty, cost: a.a.unitCostKrw }));
   // 줄마다: 공급 계획 · 승인하면 매길 값
   const rows = q.lines.map((l) => ({ l, a: byLine(l.id), planned: reviewing ? plan!.lines.find((x) => x.id === l.id) ?? null : null }));
-  return { id, q, reviewing, rows, money: plan?.money, suppliers: plan?.plan.suppliers.length ?? 0, leadDays: plan?.leadDays ?? 0 };
+  const [buyer] = await db.select({ email: users.email }).from(users).where(eq(users.id, q.userId));
+  return { id, q, buyer: buyer?.email ?? '', reviewing, rows, money: plan?.money, suppliers: plan?.plan.suppliers.length ?? 0, leadDays: plan?.leadDays ?? 0 };
 }

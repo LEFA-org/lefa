@@ -1,7 +1,11 @@
-import { Copy, ImageIcon, KeyRound } from 'lucide-react';
-import { useActionState, useEffect, useState } from 'react';
-import { Alert, Button, Field, Input, Textarea, useToast } from 'ultima-ds';
-import { changePassword, newToken, saveProfile, type SettingsState } from '@/actions/settings';
+import { Copy, ImageIcon, KeyRound, Pin } from 'lucide-react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
+import { Alert, Button, Field, Input, NativeSelect, Switch, Textarea, useToast } from 'ultima-ds';
+import { changePassword, newToken, saveProfile, setNotificationPref, unblockUser, type SettingsState } from '@/actions/settings';
+import { CreatorAvatar } from '@/components/CreatorChip';
+import Link from '@/components/Link';
+import { EVENTS, PINS_PUBLISHED_ONLY, type ResolvedPrefs } from '@api/lib/notify-prefs';
+import { profileHref, timeAgo, type CreatorRef } from '@api/lib/view';
 
 function useResult(state: SettingsState) {
   const { toast } = useToast();
@@ -25,7 +29,31 @@ function ImagePick({ name, current, shape, label }: { name: string; current: str
   );
 }
 
-export function ProfileForm({ p }: { p: { displayName: string; handle: string | null; bio: string; location: string; links: string[]; avatarUrl: string | null; coverUrl: string | null } }) {
+type MyProject = { id: string; title: string; coverUrl: string | null };
+
+/** 프로필 맨 위에 고정할 프로젝트 — 공개한 것 중 3개까지, 고른 순서대로 */
+function FeaturedPick({ projects, initial }: { projects: MyProject[]; initial: string[] }) {
+  const [picked, setPicked] = useState(initial.filter((id) => projects.some((p) => p.id === id)));
+  const toggle = (id: string) => setPicked((x) => (x.includes(id) ? x.filter((i) => i !== id) : x.length >= 3 ? x : [...x, id]));
+  if (!projects.length) return <p className="lf-caption">Publish a project to feature it on your profile.</p>;
+  return (
+    <div className="lf-featpick">
+      <input type="hidden" name="featuredSent" value="1" />
+      {picked.map((id) => <input key={id} type="hidden" name="featured" value={id} />)}
+      {projects.map((p) => {
+        const n = picked.indexOf(p.id); const on = n >= 0;
+        return (
+          <button key={p.id} type="button" className="lf-featpick__item" aria-pressed={on} disabled={!on && picked.length >= 3} onClick={() => toggle(p.id)}>
+            <span className="lf-featpick__thumb">{p.coverUrl ? <img src={p.coverUrl} alt="" /> : <ImageIcon size={18} aria-hidden />}{on && <span className="lf-featpick__n">{n + 1}</span>}</span>
+            <span className="lf-featpick__title">{p.title}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ProfileForm({ p, projects }: { p: { displayName: string; handle: string | null; bio: string; location: string; links: string[]; avatarUrl: string | null; coverUrl: string | null; featured: string[] }; projects: MyProject[] }) {
   const [state, action, pending] = useActionState(saveProfile, undefined); useResult(state);
   return (
     <form action={action} className="lf-stack" style={{ gap: 16 }}>
@@ -39,7 +67,11 @@ export function ProfileForm({ p }: { p: { displayName: string; handle: string | 
       </div>
       <div className="lf-two-col" style={{ gap: 16 }}>
         <Field label="Profile photo" optional><ImagePick name="avatar" current={p.avatarUrl} shape="avatar" label="Profile photo" /></Field>
-        <Field label="Cover image" optional><ImagePick name="cover" current={p.coverUrl} shape="cover" label="Cover image" /></Field>
+        <Field label="Cover image" optional helper="Shown across the top of your profile. 1600 × 400 works best."><ImagePick name="cover" current={p.coverUrl} shape="cover" label="Cover image" /></Field>
+      </div>
+      <div className="lf-stack" style={{ gap: 8 }}>
+        <div className="lf-row" style={{ gap: 6 }}><Pin size={14} aria-hidden /><b style={{ fontSize: 14, fontWeight: 500 }}>Featured projects</b><span className="lf-caption">· up to 3, shown first on your profile</span></div>
+        <FeaturedPick projects={projects} initial={p.featured} />
       </div>
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Button type="submit" variant="primary" loading={pending}>Save</Button></div>
     </form>
@@ -77,5 +109,71 @@ export function TokenForm({ origin }: { origin: string }) {
         </Alert>
       )}
     </div>
+  );
+}
+
+// ── Settings › Notifications: 종류별 앱 안 · 메일 스위치 + 3D 댓글 알림. 바꾸면 바로 저장
+
+function PrefSwitch({ channel, k, on, label }: { channel: 'inApp' | 'email' | 'pins'; k: string; on: boolean; label: string }) {
+  const [value, setValue] = useState(on);
+  const [, start] = useTransition(); const { toast } = useToast();
+  return <Switch checked={value} aria-label={label} onChange={(e) => { const next = e.currentTarget.checked; setValue(next);
+    start(async () => { const r = await setNotificationPref(channel, k, next); if (r?.error) { setValue(!next); toast({ title: r.error, tone: 'danger' }); } }); }} />;
+}
+
+function PrefSelect({ channel, k, on, options, label }: { channel: 'inApp' | 'pins'; k: string; on: boolean; options: [string, string]; label: string }) {
+  const [value, setValue] = useState(on);
+  const [, start] = useTransition(); const { toast } = useToast();
+  return (
+    <NativeSelect aria-label={label} value={value ? 'on' : 'off'} onChange={(e) => { const next = e.currentTarget.value === 'on'; setValue(next);
+      start(async () => { const r = await setNotificationPref(channel, k, next); if (r?.error) { setValue(!next); toast({ title: r.error, tone: 'danger' }); } }); }}>
+      <option value="off">{options[0]}</option><option value="on">{options[1]}</option>
+    </NativeSelect>
+  );
+}
+
+export function NotificationPrefs({ prefs }: { prefs: ResolvedPrefs }) {
+  return (
+    <div className="lf-stack" style={{ gap: 16 }}>
+      <section className="lf-panel lf-prefs" aria-labelledby="prefs-what">
+        <h3 id="prefs-what" className="lf-prefs__title">What to notify me about</h3>
+        <table className="lf-prefs__table">
+          <thead><tr><th><span className="lf-visually-hidden">Event</span></th><th>In app</th><th>Email</th></tr></thead>
+          <tbody>{EVENTS.map((e) => (
+            <tr key={e.kind}>
+              <th scope="row"><span className="lf-prefs__label">{e.label}</span>{'description' in e && <span className="lf-caption">{e.description}</span>}</th>
+              <td><PrefSwitch channel="inApp" k={e.kind} on={prefs.inApp[e.kind] ?? true} label={`${e.label} in app`} /></td>
+              <td><PrefSwitch channel="email" k={e.kind} on={prefs.email[e.kind] ?? false} label={`${e.label} by email`} /></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </section>
+      <section className="lf-panel lf-prefs" aria-labelledby="prefs-pins">
+        <div className="lf-stack" style={{ gap: 2 }}><h3 id="prefs-pins" className="lf-prefs__title">3D comment alerts</h3><p className="lf-caption">Pins can come in bursts while people explore a model.</p></div>
+        <div className="lf-prefs__row"><span className="lf-prefs__label">Notify me about pins on</span>
+          <PrefSelect channel="inApp" k={PINS_PUBLISHED_ONLY} on={prefs.pinsPublishedOnly} options={['All my projects', 'Published projects only']} label="Notify me about pins on" /></div>
+        <div className="lf-prefs__row"><span className="lf-prefs__label">Group pin alerts</span>
+          <PrefSelect channel="pins" k="group" on={prefs.groupPins} options={['Every pin', 'Once an hour']} label="Group pin alerts" /></div>
+        <div className="lf-prefs__row"><span className="lf-stack" style={{ gap: 2 }}><span className="lf-prefs__label">Only when someone asks a question</span><span className="lf-caption">Skip pins that are just reactions</span></span>
+          <PrefSwitch channel="pins" k="onlyQuestions" on={prefs.onlyQuestions} label="Only when someone asks a question" /></div>
+      </section>
+    </div>
+  );
+}
+
+// ── Settings › Blocked & reports
+
+export function BlockedList({ blocked }: { blocked: { user: CreatorRef; since: string }[] }) {
+  const [list, setList] = useState(blocked);
+  const [, start] = useTransition(); const { toast } = useToast();
+  if (!list.length) return <p className="lf-caption">You haven’t blocked anyone. Blocked people can’t follow you or comment on your work, and you won’t see their posts.</p>;
+  return (
+    <ul className="lf-blocklist">{list.map((b) => (
+      <li key={b.user.id} className="lf-row" style={{ gap: 12 }}>
+        <Link href={profileHref(b.user)}><CreatorAvatar c={b.user} size="md" /></Link>
+        <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}><Link href={profileHref(b.user)} style={{ fontWeight: 500, fontSize: 14 }}>{b.user.displayName}</Link><span className="lf-caption">{b.user.handle ? `@${b.user.handle} · ` : ''}blocked {timeAgo(b.since)}</span></span>
+        <Button size="sm" variant="secondary" onClick={() => start(async () => { const r = await unblockUser(b.user.id); if (r?.ok) { setList((x) => x.filter((y) => y.user.id !== b.user.id)); toast({ title: `Unblocked ${b.user.displayName}`, tone: 'success' }); } })}>Unblock</Button>
+      </li>
+    ))}</ul>
   );
 }

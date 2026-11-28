@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import { mediaUrl } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef } from '../view';
-import { toMedia } from './shared';
+import { blockedBetween, toMedia } from './shared';
 
 export type CreatorSummary = CreatorRef & { bio: string; followers: number; projects: number; following: boolean; works: MediaRef[]; topCategory: string | null };
 export type CreatorSort = 'recommended' | 'popular' | 'new';
@@ -26,25 +26,38 @@ const toSummary = (r: Row): CreatorSummary => ({
   works: (r.works as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean), topCategory: r.top_category as string | null,
 });
 
-export async function creators(viewerId: string | null, sort: CreatorSort, q?: string, limit = 30): Promise<CreatorSummary[]> {
-  const where = [sql`p.handle is not null`];
+// 창작자 목록에 나오는 사람: 핸들이 있고, 운영 계정이 아니고, 공개한 프로젝트가 하나 이상
+function directoryWhere(viewerId: string | null, q?: string) {
+  const where = [sql`p.handle is not null`, sql`not exists (select 1 from users u where u.id = p.user_id and u.role = 'staff')`,
+    sql`exists (select 1 from projects pr where pr.owner_id = p.user_id and pr.status = 'published')`];
   if (viewerId && !q) where.push(sql`p.user_id <> ${viewerId}`);
+  if (viewerId) where.push(sql`not ${blockedBetween(viewerId, sql`p.user_id`)}`);
   if (q) { const like = `%${q.replace(/[%_]/g, '')}%`; where.push(sql`(p.handle ilike ${like} or p.display_name ilike ${like} or p.bio ilike ${like})`); }
+  return sql.join(where, sql` and `);
+}
+
+export async function creators(viewerId: string | null, sort: CreatorSort, q?: string, limit = 30): Promise<CreatorSummary[]> {
   const order = sort === 'new' ? sql`joined desc` : sort === 'popular' ? sql`followers desc, projects desc` : sql`(followers + projects * 3) desc, joined desc`;
-  const rows = await db.execute(sql`select * from (${summarySelect(viewerId)} where ${sql.join(where, sql` and `)}) s order by ${order} limit ${limit}`);
+  const rows = await db.execute(sql`select * from (${summarySelect(viewerId)} where ${directoryWhere(viewerId, q)}) s order by ${order} limit ${limit}`);
   return (rows as unknown as Row[]).map(toSummary);
 }
 
-export type Profile = CreatorSummary & { location: string; links: string[]; cover: MediaRef | null; posts: number; followingCount: number; isMe: boolean };
+/** 목록에 나오는 창작자 수 (검색어가 있으면 맞는 사람만) */
+export async function creatorCount(viewerId: string | null, q?: string): Promise<number> {
+  const rows = await db.execute(sql`select count(*)::int as n from profiles p where ${directoryWhere(viewerId, q)}`);
+  return ((rows as unknown as Row[])[0]?.n as number) ?? 0;
+}
+
+export type Profile = CreatorSummary & { location: string; links: string[]; cover: MediaRef | null; posts: number; followingCount: number; isMe: boolean; featuredIds: string[] };
 
 export async function profileByHandle(viewerId: string | null, handle: string): Promise<Profile | null> {
   const isId = handle.startsWith('~');
   const cond = isId ? sql`p.user_id::text = ${handle.slice(1)}` : sql`lower(p.handle) = lower(${handle})`;
-  const rows = await db.execute(sql`select s.*, p2.location, p2.links, ${sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit) from media m where m.id = p2.cover_media_id)`} as cover,
+  const rows = await db.execute(sql`select s.*, p2.location, p2.links, p2.featured_project_ids, ${sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit) from media m where m.id = p2.cover_media_id)`} as cover,
       (select count(*)::int from posts po where po.author_id = s.id and po.visibility = 'public') as posts,
       (select count(*)::int from follows f where f.follower_id = s.id) as following_count
     from (${summarySelect(viewerId)} where ${cond}) s join profiles p2 on p2.user_id = s.id limit 1`);
   const r = (rows as unknown as Row[])[0];
   if (!r) return null;
-  return { ...toSummary(r), location: r.location as string, links: r.links as string[], cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id };
+  return { ...toSummary(r), location: r.location as string, links: r.links as string[], cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id, featuredIds: (r.featured_project_ids as string[] | null) ?? [] };
 }

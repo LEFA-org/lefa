@@ -77,7 +77,8 @@ K01 · K02 · K09 · K10 · K11 · K12(설명서 판매 · 구매 · 판매자 �
 - **테스트:** `apps/api/test/commerce.test.ts`(배분 · 가격), `commerce.int.test.ts`(lefa_test에서 PRD T02 · T03 · T06 · T08 · T09 · T12 · T13 · T15 · T17 · T20), e2e의 견적 → 결제 → 조달 → 배송 → 내 부품 흐름.
 - **Figma:** `lefa` 섹션의 "Parts direct sale (DC · OPS)" 줄 — DC01–DC09 · OPS01–OPS06 · 모바일 DCM01–DCM04, 다크 · 라이트. 마켓 화면(K04–K07 · K20 · K21 · KM02–04)은 지웠다.
 - **알림:** 운영자가 견적을 확정하면 `quote_ready`, 거절하면 `quote_rejected` 알림이 구매자에게 간다(같은 트랜잭션, 운영자 메모를 인용). 누르면 `/get-parts/[wantedListId]`.
-- **남은 것:** 출시 게이트(D4), 재발주(다른 공급처) 화면, 결제 · 환불 대사(OPS06 — 디자인만 있음).
+- **운영 추가:** 다른 공급처로 재발주(`reorderShortfall`), 결제 · 환불 대사(`/ops/payments` — 불일치가 풀리기 전에는 발주를 막는다), 공급업체 추가 · 일시 중지.
+- **남은 것:** 출시 게이트(D4).
 
 ## 8. 열린 질문 (PRD §18)
 - LEFA 판매 주체(개인/법인) · 사업자 · 통신판매업 · PG 심사와 정산 계좌.

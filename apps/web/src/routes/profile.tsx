@@ -1,64 +1,98 @@
-import { Link2, MapPin } from 'lucide-react';
+import { useState } from 'react';
+import { Flag, Globe, Link2, Link as LinkIcon, MapPin, MoreHorizontal, Pencil, Pin } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { CreatorAvatar } from '@/components/CreatorChip';
+import { GalleryToolbar } from '@/components/GalleryToolbar';
 import { LinkButton } from '@/components/LinkButton';
 import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
-import { ShareButton } from '@/components/ShareButton';
+import { ReportDialog } from '@/components/ReportDialog';
+import { shareLink } from '@/components/ShareButton';
 import { FollowButton } from '@/components/SocialButtons';
+import { UrlTabs } from '@/components/UrlTabs';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
-import { EmptyState } from '@/ui';
-import { profileHref } from '@api/lib/view';
+import { useRouter } from '@/lib/navigation';
+import { DropdownMenu, EmptyState, IconButton, MenuItem, useToast } from '@/ui';
+import { compact, profileHref } from '@api/lib/view';
 import type { load } from '@api/loaders/profile';
 
 export const loader = apiLoader<typeof load>('profile');
 type Data = Awaited<ReturnType<typeof load>>;
 
 export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
-  ? title(`${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`, { description: d.p.bio.slice(0, 160) })
+  ? title(`${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`, { description: d.p.bio.slice(0, 160), image: d.banner?.url })
   : title('Profile');
 
+// 링크 글자: https:// · www. · 끝의 / 를 떼고 보인다
+const linkText = (l: string) => l.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
+
 export default function ProfilePage() {
-  const { p, tab, projects, posts, viewerId } = useLoaderData<typeof loader>();
+  const { p, tab, projects, posts, featured, banner, cats, viewerId } = useLoaderData<typeof loader>();
   const base = profileHref(p);
   return (
-    <main className="lf-page">
-      <div className="lf-profile-cover">{p.cover && <img src={p.cover.url} alt="" />}</div>
-      <header className="lf-profile-head">
-        <div className="lf-profile-head__top">
+    <>
+      <div className="lf-profile-banner" data-empty={!banner || undefined}>{banner && <img src={banner.url} alt="" />}</div>
+      <main className="lf-page lf-profile">
+        <header className="lf-profile-head">
           <CreatorAvatar c={p} size="xl" />
-          <div className="lf-row">
-            {p.isMe ? <LinkButton href="/settings/profile">Edit profile</LinkButton> : <FollowButton userId={p.id} following={p.following} size="md" primary />}
-            <ShareButton path={base} />
+          <div className="lf-stack lf-profile-head__name" style={{ gap: 4, minWidth: 0 }}>
+            <h1 className="lf-title">{p.displayName}</h1>
+            <div className="lf-caption lf-row lf-row--wrap" style={{ gap: 4 }}>
+              {p.handle && <span>@{p.handle}</span>}
+              {p.location && <span className="lf-row" style={{ gap: 4 }}>{p.handle && '·'}<MapPin size={13} aria-hidden />{p.location}</span>}
+            </div>
           </div>
-        </div>
-        <div className="lf-stack" style={{ gap: 6, minWidth: 0 }}>
-          <h1 className="lf-title">{p.displayName}</h1>
-          {p.handle && <div className="lf-caption">@{p.handle}</div>}
-          {p.bio && <p style={{ fontSize: 14, lineHeight: '20px', maxWidth: 640, margin: '4px 0 0' }}>{p.bio}</p>}
-          {(p.location || p.links.length > 0) && <div className="lf-row lf-row--wrap lf-caption" style={{ gap: 14 }}>
-            {p.location && <span className="lf-row" style={{ gap: 4 }}><MapPin size={14} />{p.location}</span>}
-            {p.links.map((l) => <a key={l} href={/^https?:/.test(l) ? l : `https://${l}`} rel="noopener nofollow ugc" target="_blank" className="lf-row" style={{ gap: 4 }}><Link2 size={14} />{l}</a>)}
-          </div>}
-          <div className="lf-row lf-row--wrap" style={{ gap: 16, fontSize: 14, marginTop: 4 }}>
-            <Stat n={p.projects} word="project" />
-            <Stat n={p.followers} word="follower" />
-            <span><b style={{ fontWeight: 500 }}>{p.followingCount.toLocaleString('en')}</b> <span className="lf-muted">following</span></span>
+          <div className="lf-row lf-profile-head__actions">
+            {p.isMe ? <LinkButton href="/settings/profile" icon={<Pencil size={16} />}>Edit profile</LinkButton> : <FollowButton userId={p.id} following={p.following} size="md" primary />}
+            <ProfileMenu path={base} userId={p.id} name={p.displayName} handle={p.handle} isMe={p.isMe} />
           </div>
+        </header>
+        <div className="lf-profile-about">
+          <div className="lf-stack" style={{ gap: 10, minWidth: 0 }}>
+            {p.bio && <p className="lf-profile-bio">{p.bio}</p>}
+            {p.links.length > 0 && <div className="lf-row lf-row--wrap lf-profile-links">
+              {p.links.map((l, i) => <a key={l} href={/^https?:/.test(l) ? l : `https://${l}`} rel="noopener nofollow ugc" target="_blank" className="lf-row" style={{ gap: 4 }}>{i === 0 ? <Globe size={14} aria-hidden /> : <Link2 size={14} aria-hidden />}<span>{linkText(l)}</span></a>)}
+            </div>}
+          </div>
+          <dl className="lf-profile-stats">
+            <div><dt>Projects</dt><dd>{compact(p.projects)}</dd></div>
+            <div><dt>Posts</dt><dd>{compact(p.posts)}</dd></div>
+            <div><dt>Followers</dt><dd>{compact(p.followers)}</dd></div>
+            <div className="lf-hide-mobile"><dt>Following</dt><dd>{compact(p.followingCount)}</dd></div>
+          </dl>
         </div>
-      </header>
-      <nav className="lf-tabnav lf-row" aria-label="Profile sections">
-        <LinkButton href={base} variant={tab === 'projects' ? 'soft' : 'ghost'} aria-current={tab === 'projects' ? 'page' : undefined}>Projects</LinkButton>
-        <LinkButton href={`${base}?tab=posts`} variant={tab === 'posts' ? 'soft' : 'ghost'} aria-current={tab === 'posts' ? 'page' : undefined}>Posts</LinkButton>
-      </nav>
-      {projects && (projects.items.length ? <div className="lf-grid">{projects.items.map((x) => <ProjectCard key={x.id} p={x} showStatus={p.isMe} />)}</div>
-        : <EmptyState title={p.isMe ? 'Share your first build' : 'No projects yet'} description={p.isMe ? 'Projects collect photos, a 3D model and build steps in one place.' : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">New project</LinkButton> : undefined} />)}
-      {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title="No posts yet" />)}
-    </main>
+
+        {featured.length > 0 && (
+          <section className="lf-stack lf-profile-featured" aria-label="Featured">
+            <h2 className="lf-h2 lf-row" style={{ gap: 8 }}><Pin size={16} aria-hidden />Featured</h2>
+            <div className="lf-grid">{featured.map((x) => <ProjectCard key={x.id} p={x} />)}</div>
+          </section>
+        )}
+
+        <UrlTabs label="Profile sections" current={tab} tabs={[{ key: 'projects', label: 'Projects', href: base, count: p.projects }, { key: 'posts', label: 'Posts', href: `${base}?tab=posts`, count: p.posts }]} />
+        {projects && cats && (p.projects > 0 || p.isMe) && <GalleryToolbar categories={cats.map((c) => c.name)} total={projects.total} keep={[]} defaultSort="recent" />}
+        {projects && (projects.items.length ? <div className="lf-grid">{projects.items.map((x) => <ProjectCard key={x.id} p={x} showStatus={p.isMe} />)}</div>
+          : <EmptyState title={p.isMe ? 'Share your first build' : 'No projects yet'} description={p.isMe ? 'Projects collect photos, a 3D model and build steps in one place.' : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">New project</LinkButton> : undefined} />)}
+        {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title="No posts yet" />)}
+      </main>
+    </>
   );
 }
 
-function Stat({ n, word }: { n: number; word: string }) {
-  return <span><b style={{ fontWeight: 500 }}>{n.toLocaleString('en')}</b> <span className="lf-muted">{n === 1 ? word : `${word}s`}</span></span>;
+/** 공유 · ⋯ 메뉴 (링크 복사 · 신고) */
+function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean }) {
+  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false);
+  const copy = async () => { await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: 'Link copied', tone: 'success' }); };
+  return (
+    <>
+      <IconButton variant="ghost" size="md" aria-label="Share profile" icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast)} />
+      <DropdownMenu aria-label="More" width={220} trigger={<IconButton variant="ghost" size="md" aria-label="More" icon={<MoreHorizontal size={16} />} />}>
+        <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>Copy profile link</MenuItem>
+        {isMe ? <MenuItem icon={<Pencil size={16} />} onClick={() => router.push('/settings/profile')}>Edit profile</MenuItem>
+          : <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>Report profile</MenuItem>}
+      </DropdownMenu>
+      {!isMe && <ReportDialog kind="user" targetId={userId} userId={userId} name={name} open={reporting} onOpenChange={setReporting} />}
+    </>
+  );
 }

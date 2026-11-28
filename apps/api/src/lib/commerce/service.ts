@@ -139,7 +139,7 @@ export async function checkout(userId: string, quoteId: string, ship: { name: st
 }
 
 /** 결제 승인. 금액은 서버의 주문 금액만 쓴다. 이미 승인됐으면 아무것도 하지 않는다 (PRD T06 · T08) */
-export async function pay(userId: string, orderId: string): Promise<void> {
+export async function pay(userId: string, orderId: string, method = 'card'): Promise<void> {
   const [o] = await db.select().from(customerOrders).where(and(eq(customerOrders.id, orderId), eq(customerOrders.buyerId, userId))); if (!o) fail('Order not found.');
   if (o!.state !== 'awaiting_payment') return;
   const [p] = await db.select().from(payments).where(eq(payments.orderId, orderId)); if (!p) fail('No payment for this order.');
@@ -148,7 +148,7 @@ export async function pay(userId: string, orderId: string): Promise<void> {
   const res = await paymentProvider().approve({ providerKey: p!.providerKey!, orderNo: o!.orderNo, amountKrw: o!.totalKrw });
   if (!res.ok) { await db.update(payments).set({ state: 'failed' }).where(eq(payments.id, p!.id)); fail(`Payment failed: ${res.reason}`); }
   await db.transaction(async (tx) => {
-    const ev = await tx.insert(paymentEvents).values({ providerEventId: `${p!.providerKey}:approved`, orderId, kind: 'approved', payload: { amountKrw: o!.totalKrw }, occurredAt: res.approvedAt, processedAt: new Date() }).onConflictDoNothing().returning();
+    const ev = await tx.insert(paymentEvents).values({ providerEventId: `${p!.providerKey}:approved`, orderId, kind: 'approved', payload: { amountKrw: o!.totalKrw, method }, occurredAt: res.approvedAt, processedAt: new Date() }).onConflictDoNothing().returning();
     if (!ev.length) return; // 같은 승인을 두 번 처리하지 않는다
     await tx.update(payments).set({ state: 'approved', approvedAt: res.approvedAt }).where(eq(payments.id, p!.id));
     await tx.update(customerOrders).set({ paidAt: res.approvedAt }).where(eq(customerOrders.id, orderId));
@@ -194,6 +194,7 @@ export async function createProcurement(staffId: string, orderId: string): Promi
   return db.transaction(async (tx) => {
     const [o] = await tx.select().from(customerOrders).where(eq(customerOrders.id, orderId)).for('update'); if (!o) fail('Order not found.');
     if (o!.state !== 'paid') fail('Only paid orders can be sent to suppliers.');
+    if (await paymentOnHold(tx, orderId)) fail('The payment amount doesn’t match the order. Resolve it in Ops → Payments first.');
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, orderId));
     const allocs = await tx.select({ a: quoteAllocations, l: quoteLines }).from(quoteAllocations).innerJoin(quoteLines, eq(quoteLines.id, quoteAllocations.quoteLineId)).where(eq(quoteLines.quoteId, o!.quoteId));
     const bySupplier = new Map<string, { orderLineId: string; sku: string; qty: number; unit: number }[]>();
@@ -264,7 +265,8 @@ export async function cancelShortfall(staffId: string, orderId: string): Promise
   return db.transaction(async (tx) => {
     const [o] = await tx.select().from(customerOrders).where(eq(customerOrders.id, orderId)).for('update'); if (!o) fail('Order not found.');
     if (o!.state !== 'procurement_exception') fail('This order has no shortfall to settle.');
-    const gap = (await shortfall(tx, orderId)).filter((g) => g.missing > 0);
+    // 아직 다른 발주로 오고 있는 수량은 결품이 아니다
+    const gap = (await unfilled(tx, orderId)).filter((g) => g.missing > 0).map((g) => ({ lineId: g.line.id, unitKrw: g.line.unitKrw, missing: g.missing }));
     if (!gap.length) fail('Nothing is missing.');
     for (const g of gap) await tx.update(orderLines).set({ qtyCancelled: sql`${orderLines.qtyCancelled} + ${g.missing}` }).where(eq(orderLines.id, g.lineId));
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, orderId));
@@ -272,7 +274,8 @@ export async function cancelShortfall(staffId: string, orderId: string): Promise
     const amount = gap.reduce((s, g) => s + g.missing * g.unitKrw, 0) + (nothingLeft ? o!.shippingKrw : 0);
     const n = (await tx.select({ id: refunds.id }).from(refunds).where(eq(refunds.orderId, orderId))).length + 1;
     await refund(tx, orderId, amount, 'Parts we couldn’t supply', `refund:${orderId}:short:${n}`, gap.map((g) => ({ orderLineId: g.lineId, qty: g.missing })), staffId);
-    await setState(tx, orderId, nothingLeft ? 'cancelled' : 'packing', 'shortfall_cancelled', staffId, { amountKrw: amount });
+    const open = await tx.select({ id: procurementOrders.id }).from(procurementOrders).where(and(eq(procurementOrders.orderId, orderId), inArray(procurementOrders.status, ['draft', 'placed', 'acknowledged'])));
+    await setState(tx, orderId, nothingLeft ? 'cancelled' : open.length ? 'procuring' : 'packing', 'shortfall_cancelled', staffId, { amountKrw: amount, missing: gap.map((g) => ({ orderLineId: g.lineId, qty: g.missing })) });
     return amount;
   });
 }
@@ -329,9 +332,11 @@ export async function addDeliveredToParts(userId: string, orderId: string): Prom
   });
 }
 
+export const MAX_OFFER_LINES = 20_000;
 // ── 공급 제안 가져오기 (운영자) — CSV: sku,part,color,condition,qty,cost_krw,lead_days,valid_hours
 export async function importOffers(supplierId: string, csv: string): Promise<{ saved: number; errors: string[] }> {
   const cat = await catalog(); const rows = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (rows.length > MAX_OFFER_LINES + 1) fail(`Up to ${MAX_OFFER_LINES.toLocaleString('en')} lines per file — split it and import each part.`);
   const head = rows.shift()?.toLowerCase().split(',').map((h) => h.trim()) ?? [];
   const need = ['sku', 'part', 'color', 'condition', 'qty', 'cost_krw', 'lead_days', 'valid_hours'];
   if (need.some((h) => !head.includes(h))) fail(`Expected columns: ${need.join(', ')}`);
@@ -350,4 +355,100 @@ export async function importOffers(supplierId: string, csv: string): Promise<{ s
   for (let i = 0; i < ok.length; i += 500) await db.insert(supplierOffers).values(ok.slice(i, i + 500)).onConflictDoUpdate({ target: [supplierOffers.supplierId, supplierOffers.supplierSku, supplierOffers.part, supplierOffers.color, supplierOffers.condition],
     set: { qtyAvailable: sql`excluded.qty_available`, costKrw: sql`excluded.cost_krw`, leadDays: sql`excluded.lead_days`, certainty: sql`excluded.certainty`, checkedAt: sql`excluded.checked_at`, validUntil: sql`excluded.valid_until` } });
   return { saved: ok.length, errors };
+}
+
+// ── 견적 철회 (구매자) — 확인 중이거나 확정된 견적만. 주문한 견적은 철회할 수 없다
+export async function withdrawQuote(userId: string, quoteId: string): Promise<void> {
+  const [q] = await db.update(purchaseQuotes).set({ status: 'withdrawn' }).where(and(eq(purchaseQuotes.id, quoteId), eq(purchaseQuotes.userId, userId), inArray(purchaseQuotes.status, ['reviewing', 'firm']))).returning({ id: purchaseQuotes.id });
+  if (!q) fail('This quote can’t be withdrawn.');
+}
+
+// ── 결품 재발주 (운영자): 모자란 수량을 이 주문에 아직 쓰지 않은 공급처의 확정 제안으로 다시 발주한다
+/** 줄마다 아직 채워지지 않았고 열린 발주에도 걸려 있지 않은 수량 */
+async function unfilled(tx: Tx, orderId: string) {
+  const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, orderId));
+  const rows = await tx.select({ id: procurementLines.orderLineId, status: procurementOrders.status, qty: procurementLines.qty, received: procurementLines.receivedQty })
+    .from(procurementLines).innerJoin(procurementOrders, eq(procurementOrders.id, procurementLines.procurementOrderId)).where(eq(procurementOrders.orderId, orderId));
+  return lines.map((l) => {
+    const mine = rows.filter((r) => r.id === l.id);
+    const covered = mine.reduce((n, r) => n + (['draft', 'placed', 'acknowledged'].includes(r.status) ? r.qty : r.status === 'cancelled' ? 0 : r.received), 0);
+    return { line: l, missing: Math.max(0, l.qty - l.qtyCancelled - covered) };
+  });
+}
+
+export async function reorderShortfall(staffId: string, orderId: string): Promise<{ purchaseOrders: number; pieces: number; left: number }> {
+  return db.transaction(async (tx) => {
+    const [o] = await tx.select().from(customerOrders).where(eq(customerOrders.id, orderId)).for('update'); if (!o) fail('Order not found.');
+    if (o!.state !== 'procurement_exception') fail('This order has no shortfall to re-order.');
+    const gap = (await unfilled(tx, orderId)).filter((g) => g.missing > 0);
+    if (!gap.length) fail('Nothing is missing.');
+    const used = new Set((await tx.select({ s: procurementOrders.supplierId }).from(procurementOrders).where(eq(procurementOrders.orderId, orderId))).map((r) => r.s));
+    const { offers, inbound } = await liveOffers();
+    const plan = allocate(gap.map((g) => ({ key: g.line.id, part: g.line.part, color: g.line.color, condition: g.line.condition === 'used' ? 'any' as const : 'new' as const, qty: g.missing })), offers.filter((x) => !used.has(x.supplierId)), inbound);
+    if (!plan.allocations.length) fail('No other supplier has these parts right now — refund them instead.');
+    let n = 0;
+    for (const supplierId of plan.suppliers) {
+      const ls = plan.allocations.filter((a) => a.supplierId === supplierId);
+      const [po] = await tx.insert(procurementOrders).values({ orderId, supplierId, costKrw: ls.reduce((s, x) => s + x.qty * x.unitCostKrw, 0) }).returning();
+      await tx.insert(procurementLines).values(ls.map((x) => ({ procurementOrderId: po!.id, orderLineId: x.key, supplierSku: x.sku, qty: x.qty, unitCostKrw: x.unitCostKrw })));
+      n++;
+    }
+    const pieces = plan.allocations.reduce((s, a) => s + a.qty, 0);
+    const left = Object.values(plan.unfilled).reduce((s, q) => s + q, 0);
+    await setState(tx, orderId, 'procuring', 'reordered', staffId, { purchaseOrders: n, pieces, left });
+    return { purchaseOrders: n, pieces, left };
+  });
+}
+
+// ── 공급업체 (운영자)
+export async function addSupplier(input: { name: string; contact: string; leadDays: number; inboundShippingKrw: number; minOrderKrw: number; note: string }): Promise<string> {
+  const name = input.name.trim().slice(0, 80); if (!name) fail('Give the supplier a name.');
+  if (![input.leadDays, input.inboundShippingKrw, input.minOrderKrw].every((n) => Number.isInteger(n) && n >= 0)) fail('Lead time and amounts must be whole numbers.');
+  const [taken] = await db.select({ id: suppliers.id }).from(suppliers).where(sql`lower(${suppliers.name}) = ${name.toLowerCase()}`);
+  if (taken) fail('A supplier with this name already exists.');
+  const [row] = await db.insert(suppliers).values({ name, contact: input.contact.trim().slice(0, 120), leadDays: input.leadDays, inboundShippingKrw: input.inboundShippingKrw, minOrderKrw: input.minOrderKrw, note: input.note.trim().slice(0, 300) }).returning({ id: suppliers.id });
+  return row!.id;
+}
+/** 멈춘 공급업체의 제안은 견적에 쓰지 않는다 (liveOffers) */
+export async function setSupplierStatus(supplierId: string, status: 'active' | 'suspended'): Promise<void> {
+  const [row] = await db.update(suppliers).set({ status }).where(eq(suppliers.id, supplierId)).returning({ id: suppliers.id }); if (!row) fail('Supplier not found.');
+}
+
+// ── 결제 대사 (운영자): 결제사가 알려준 금액과 주문 금액이 다르면 확인하기 전까지 발주하지 않는다
+/** 맞지 않는 결제가 있고 아직 확인하지 않았으면 그 금액 차이 */
+export async function paymentOnHold(tx: Tx | typeof db, orderId: string): Promise<{ providerKrw: number; orderKrw: number } | null> {
+  const [o] = await tx.select({ total: customerOrders.totalKrw }).from(customerOrders).where(eq(customerOrders.id, orderId)); if (!o) return null;
+  const [e] = await tx.select({ payload: paymentEvents.payload }).from(paymentEvents).where(and(eq(paymentEvents.orderId, orderId), eq(paymentEvents.kind, 'approved')));
+  const reported = Number(e?.payload.amountKrw);
+  if (!e || !Number.isFinite(reported) || reported === o.total) return null;
+  const [checked] = await tx.select({ id: orderEvents.id }).from(orderEvents).where(and(eq(orderEvents.orderId, orderId), eq(orderEvents.type, 'payment_checked')));
+  return checked ? null : { providerKrw: reported, orderKrw: o.total };
+}
+
+/** 확인 끝: 결제사보다 더 받았으면 차액을 돌려주고, 메모와 함께 기록한다 */
+export async function resolvePayment(staffId: string, orderId: string, note: string, refundDifference: boolean): Promise<number> {
+  return db.transaction(async (tx) => {
+    const hold = await paymentOnHold(tx, orderId); if (!hold) fail('This payment already matches.');
+    let refunded = 0;
+    if (refundDifference) {
+      if (hold!.providerKrw <= hold!.orderKrw) fail('The provider charged less than the order — there’s nothing to refund.');
+      refunded = hold!.providerKrw - hold!.orderKrw;
+      await refund(tx, orderId, refunded, 'Payment amount differed from the order', `refund:${orderId}:payment-diff`, [], staffId);
+    }
+    await event(tx, orderId, 'payment_checked', staffId, null, null, { providerKrw: hold!.providerKrw, orderKrw: hold!.orderKrw, refundedKrw: refunded, note: note.slice(0, 300) });
+    return refunded;
+  });
+}
+
+/** 실패한 환불을 같은 멱등 키로 다시 요청한다 (결제사가 같은 환불을 두 번 하지 않는다) */
+export async function retryRefund(staffId: string, refundId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [r] = await tx.select().from(refunds).where(eq(refunds.id, refundId)).for('update'); if (!r) fail('Refund not found.');
+    if (r!.state === 'done') return;
+    const [p] = await tx.select().from(payments).where(eq(payments.id, r!.paymentId));
+    const res = await paymentProvider().refund({ providerKey: p!.providerKey!, amountKrw: r!.amountKrw, idempotencyKey: r!.idempotencyKey });
+    await tx.update(refunds).set(res.ok ? { state: 'done', providerRefundId: res.refundId } : { state: 'failed' }).where(eq(refunds.id, r!.id));
+    await event(tx, r!.orderId, res.ok ? 'refunded' : 'refund_failed', staffId, null, null, { amountKrw: r!.amountKrw, reason: r!.reason, retry: true });
+    if (!res.ok) fail(`The provider refused the refund: ${res.reason}`);
+  });
 }

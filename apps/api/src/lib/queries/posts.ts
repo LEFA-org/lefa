@@ -54,6 +54,26 @@ export async function feedPosts(viewerId: string | null, tab: FeedTab, limit = 2
   return (rows as unknown as Row[]).map(toPost);
 }
 
+export type FeedFilters = { kind?: 'progress' | 'showcase' | 'general'; has3d?: boolean; category?: string };
+
+/** 피드 거르기 (Explore의 필터 단추) — 글 종류 · 3D가 붙은 글 · 프로젝트 분류 */
+export async function feedPostsFiltered(viewerId: string | null, tab: FeedTab, f: FeedFilters, limit = 20): Promise<FeedPostData[]> {
+  if (!f.kind && !f.has3d && !f.category) return feedPosts(viewerId, tab, limit);
+  const where = [postVisible(viewerId), sql`po.visibility <> 'draft'`];
+  if (tab === 'following') {
+    if (!viewerId) return [];
+    where.push(sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id)`);
+  }
+  if (f.kind) where.push(sql`po.kind = ${f.kind}`);
+  if (f.has3d) where.push(sql`exists (select 1 from revisions r where r.id = po.revision_id and r.status = 'ready')`);
+  if (f.category) where.push(sql`exists (select 1 from projects pr where pr.id = po.project_id and pr.category = ${f.category})`);
+  const order = tab === 'trending'
+    ? sql`((select count(*) from likes l where l.post_id = po.id) + 1) / power(extract(epoch from (now() - po.created_at)) / 3600 + 2, 1.2) desc`
+    : sql`po.created_at desc`;
+  const rows = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where, sql` and `)} order by ${order} limit ${limit}`);
+  return (rows as unknown as Row[]).map(toPost);
+}
+
 export async function postById(viewerId: string | null, id: string): Promise<FeedPostData | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const rows = await db.execute(sql`${postSelect(viewerId)} where po.id = ${id} and ${postVisible(viewerId)} limit 1`);
@@ -75,6 +95,13 @@ export async function searchPosts(viewerId: string | null, q: string, limit = 30
   const like = `%${q.replace(/[%_]/g, '')}%`;
   const rows = await db.execute(sql`${postSelect(viewerId)} where ${postVisible(viewerId)} and po.visibility <> 'draft' and (po.body ilike ${like} or pr.title ilike ${like}) order by po.created_at desc limit ${limit}`);
   return (rows as unknown as Row[]).map(toPost);
+}
+
+/** 검색 결과 수 (글) */
+export async function searchPostCount(viewerId: string | null, q: string): Promise<number> {
+  const like = `%${q.replace(/[%_]/g, '')}%`;
+  const rows = await db.execute(sql`select count(*)::int as n from posts po left join projects pr on pr.id = po.project_id where ${postVisible(viewerId)} and po.visibility <> 'draft' and (po.body ilike ${like} or pr.title ilike ${like})`);
+  return ((rows as unknown as Row[])[0]?.n as number) ?? 0;
 }
 
 export async function savedPosts(userId: string): Promise<FeedPostData[]> {

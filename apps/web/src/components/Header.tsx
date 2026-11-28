@@ -27,12 +27,12 @@ export function Header() {
           <div className="lf-header__right">
             {viewer ? (
               <>
-                <NavLink href="/library" match="/library" icon label="Library"><Bookmark size={18} /></NavLink>
+                <span className="lf-hide-mobile"><NavLink href="/library" match="/library" icon label="Library"><Bookmark size={18} /></NavLink></span>
                 <NavLink href="/notifications" match="/notifications" icon label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
                   <Bell size={18} />{unread > 0 && <span className="lf-dot" />}
                 </NavLink>
                 <span className="lf-header__divider" />
-                <UserMenu viewer={viewer} theme={theme} />
+                <span className="lf-hide-mobile"><UserMenu viewer={viewer} theme={theme} /></span>
               </>
             ) : (
               <>

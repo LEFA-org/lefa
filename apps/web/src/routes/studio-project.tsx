@@ -1,90 +1,183 @@
-import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
+import { Archive, ArrowRight, Camera, Eye, FileBox, Trash2 } from 'lucide-react';
+import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
-import { deleteProject, makeCurrent, retryRevision, setProjectStatus, updateProject } from '@/actions/studio';
+import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
+import { deleteProject, saveSnapshot, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
+import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
-import { ActionForm } from '@/components/studio/Forms';
-import { ModelUpload, PhotoManager, SnapshotHint } from '@/components/studio/ProjectEditor';
+import { bytes, ConversionSteps } from '@/components/studio/Bits';
+import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
+import { CoverGallery, InstructionsField, ModelUpload } from '@/components/studio/ProjectEditor';
 import { PermissionFields, ProjectFields } from '@/components/studio/ProjectFields';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
-import { Alert, FormSection, Tag } from '@/ui';
-import { timeAgo } from '@api/lib/view';
+import { useRouter } from '@/lib/navigation';
+import { Tag } from '@/ui';
+import { timeAgo, viewerRef } from '@api/lib/view';
 import type { load } from '@api/loaders/studio-project';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Edit project');
-const STEP: Record<string, string> = { read: 'reading the file', library: 'finding the parts library', parse: 'reading the model', geometry: 'building the 3D shapes', write: 'saving', validate: 'checking the result', timeout: 'converting', start: 'starting the converter', convert: 'converting', internal: 'converting' };
+
+const FORM = 'project-form';
+// 저장 막대에 보여 줄 이름
+const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', kind: 'Project type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
+const VISIBLE: Record<string, string> = { published: 'Everyone', draft: 'Only you', private: 'Only you', archived: 'Only you' };
+
+function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
+  if (!form) return {};
+  const d = new FormData(form); const out: Record<string, string> = {};
+  for (const k of Object.keys(LABEL)) out[k] = d.getAll(k).map(String).join('|');
+  return out;
+}
 
 export default function EditProject() {
-  const { p, own, created } = useLoaderData<typeof clientLoader>();
-  const busy = p.revisions.some((r) => r.status === 'uploaded' || r.status === 'converting');
-  const cover = p.cover?.id ?? null;
+  const { p, own, created, openPins, pdf, versions, viewer } = useLoaderData<typeof clientLoader>();
+  const router = useRouter(); const { toast } = useToast();
+  const latest = versions[0] ?? null;
+  const busy = versions.some((r) => r.status === 'uploaded' || r.status === 'converting');
+  const ready = versions.filter((r) => r.status === 'ready');
+  const [shown, setShown] = useState('');
+  // 고른 버전이 없으면 (처음 · 새 버전이 막 준비됨) 현재 버전을 보여 준다
+  const sel = ready.find((r) => r.id === shown) ?? ready.find((r) => r.isCurrent) ?? ready[0] ?? null;
+  const stage = useRef<PreviewHandle>(null);
+
+  // ── 저장 안 한 바뀐 것: 폼의 처음 값과 지금 값을 견준다
+  const form = useRef<HTMLFormElement>(null);
+  const [base, setBase] = useState<Record<string, string>>({});
+  const [now, setNow] = useState<Record<string, string>>({});
+  const [gen, setGen] = useState(0); // 버리기 · 저장 뒤 필드를 처음 값으로 다시 그린다
+  useEffect(() => { const s = snapshotOf(form.current); setBase(s); setNow(s); }, [gen, p.updatedAt]);
+  const touch = () => requestAnimationFrame(() => setNow(snapshotOf(form.current)));
+  const changed = Object.keys(LABEL).filter((k) => base[k] !== undefined && now[k] !== base[k]);
+  const [state, save, saving] = useActionState(async (s: ActionState, f: FormData) => {
+    const r = await updateProject(p.id, s, f);
+    if (r?.ok) { toast({ title: 'Changes saved', tone: 'success' }); setGen((g) => g + 1); }
+    return r;
+  }, undefined);
+  useEffect(() => {
+    if (!changed.length) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', warn); return () => removeEventListener('beforeunload', warn);
+  }, [changed.length]);
+
+  const title = now.title ?? p.title;
+  const card = useMemo(() => ({ id: p.id, title: title || 'Untitled project', category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
+    cover: p.cover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, updatedAt: p.updatedAt }), [p, title, now.category, now.kind, viewer]);
+
   return (
-    <div key={p.id} className="lf-stack" style={{ gap: 28, maxWidth: 880 }}>
-      <RefreshWhile active={busy} />
-      <div className="lf-row lf-row--between lf-row--wrap">
-        <div className="lf-stack" style={{ gap: 4 }}><div className="lf-row"><h1 className="lf-title">{p.title}</h1><StatusTag status={p.status} /></div><span className="lf-caption">Updated {timeAgo(p.updatedAt)}</span></div>
-        <div className="lf-row">
-          <LinkButton href={`/projects/${p.id}`} variant="ghost" icon={<ExternalLink size={16} />}>View page</LinkButton>
-          {p.status === 'published'
-            ? <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')}>Unpublish</ActionButton>
-            : <ActionButton size="md" variant="primary" action={setProjectStatus.bind(null, p.id, 'published')}>Publish</ActionButton>}
-        </div>
+    <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
+      <RefreshWhile active={busy} ms={3000} />
+      <form id={FORM} ref={form} action={save} hidden />
+      <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
+        <Breadcrumb items={[{ label: 'Projects', href: '/studio/projects' }, { label: p.title }]} />
+        <div className="lf-row"><StatusTag status={p.status} /><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>Preview</LinkButton></div>
       </div>
       {created && <Alert tone="success" title="Project created">Add photos and upload your model below. It stays a draft until you publish.</Alert>}
+      {state?.error && <Alert tone="danger" title={state.error} />}
 
-      <FormSection title="3D model" description="Upload the file you built in Studio, LDraw or Litor. Each upload becomes a new version; comments pinned to parts carry over when the parts are unchanged.">
-        <div className="lf-stack">
-          {p.revisions.length > 0 && (
-            <table className="lf-table">
-              <thead><tr><th>Version</th><th>Status</th><th className="lf-num">Parts</th><th>Uploaded</th><th /></tr></thead>
-              <tbody>{p.revisions.map((r) => (
-                <tr key={r.id}>
-                  <td><b style={{ fontWeight: 500 }}>v{r.number}</b>{r.isCurrent && <> <Tag color="info">Current</Tag></>}{r.label && <div className="lf-caption">{r.label}</div>}</td>
-                  <td>{r.status === 'ready' ? <Tag color="success" dot>Ready</Tag> : r.status === 'failed'
-                    ? <span className="lf-stack" style={{ gap: 2 }}><Tag color="danger" dot>Failed</Tag><span className="lf-caption">Problem while {STEP[r.failure?.step ?? ''] ?? 'converting'}: {r.failure?.message}</span></span>
-                    : <Tag color="info" dot>Converting…</Tag>}</td>
-                  <td className="lf-num">{r.partCount?.toLocaleString('en') ?? '—'}</td>
-                  <td className="lf-caption">{timeAgo(r.createdAt)}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    {r.status === 'ready' && !r.isCurrent && <ActionButton action={makeCurrent.bind(null, r.id)}>Make current</ActionButton>}
-                    {r.status === 'ready' && <LinkButton href={`/projects/${p.id}?tab=3d&v=${r.number}`} variant="ghost" size="sm">Open</LinkButton>}
-                    {r.status === 'failed' && <ActionButton icon={<RefreshCw size={14} />} action={retryRevision.bind(null, r.id)}>Try again</ActionButton>}
-                  </td>
-                </tr>
-              ))}</tbody>
-            </table>
-          )}
-          <ModelUpload projectId={p.id} first={p.revisions.length === 0} />
-          {p.current && <SnapshotHint />}
+      <div className="lf-se__grid">
+        <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
+          <section className="lf-panel lf-stack lf-se__card" aria-label="Basics">
+            <div><h2 className="lf-h2">Basics</h2><p className="lf-caption">Shown on the project page and in the gallery.</p></div>
+            <ProjectFields v={p} form={FORM} onChange={touch} />
+            <CoverGallery projectId={p.id} media={own} coverId={p.cover?.id ?? null} />
+            <InstructionsField projectId={p.id} pdf={pdf} />
+          </section>
+
+          <section className="lf-panel lf-stack lf-se__card" aria-label="Model">
+            <div className="lf-row lf-row--between">
+              <div><h2 className="lf-h2">Model</h2><p className="lf-caption">3D view and part selection come from the conversion result.</p></div>
+              <Link href={`/studio/projects/${p.id}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>Manage versions <ArrowRight size={14} /></Link>
+            </div>
+            {latest && (latest.status === 'uploaded' || latest.status === 'converting' || latest.status === 'failed') && (
+              <div className="lf-se__conv">
+                <div className="lf-row lf-row--between"><b style={{ fontWeight: 500 }}>{latest.status === 'failed' ? `v${latest.number} upload stopped` : `Uploading v${latest.number}`}</b>
+                  {latest.status === 'failed' ? <Tag color="danger" dot>Failed</Tag> : <Tag color="warning" dot>Converting</Tag>}</div>
+                <ConversionSteps c={latest} />
+                {latest.status === 'failed' && <p className="lf-caption">{latest.failure?.message} <Link href={`/studio/projects/${p.id}/versions`} className="lf-link">See what to do</Link></p>}
+              </div>
+            )}
+            {sel && (
+              <>
+                <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+                  <span className="lf-se__file"><FileBox size={16} /><span><b>{sel.fileName}</b><span className="lf-caption">{bytes(sel.fileBytes)}</span></span></span>
+                  <NativeSelect aria-label="Version" value={sel.id} onChange={(e) => setShown(e.target.value)} className="lf-se__ver">
+                    {ready.map((r) => <option key={r.id} value={r.id}>v{r.number}{r.isCurrent ? ' · current' : ''}{r.label ? ` — ${r.label}` : ''}</option>)}
+                  </NativeSelect>
+                  {sel.isCurrent ? <Tag color="success" dot>{p.status === 'published' ? 'Published' : 'Ready'}</Tag> : <Tag color="neutral">Snapshot</Tag>}
+                </div>
+                {sel.capabilities?.view3d && (
+                  <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={300}>
+                    <button type="button" className="lf-mp__btn" onClick={async () => {
+                      const shot = stage.current?.snapshot(); if (!shot) return;
+                      const r = await saveSnapshot(p.id, shot, true); toast({ title: r?.error ?? r?.message ?? 'Saved', tone: r?.error ? 'danger' : 'success' }); router.refresh();
+                    }}><Camera size={14} />Use this view as cover</button>
+                  </ModelPreview>
+                )}
+                <div className="lf-se__caps">
+                  {([
+                    ['3D view', sel.capabilities?.view3d ? 'Converted to GLTF' : 'Not available for this file', !!sel.capabilities?.view3d],
+                    ['Part selection', sel.capabilities?.partSelection ? `${(sel.partCount ?? 0).toLocaleString('en')} of ${(sel.partCount ?? 0).toLocaleString('en')} parts mapped` : 'Some bricks couldn’t be matched', !!sel.capabilities?.partSelection],
+                    ['3D comments', !p.permissions.allow3dComments ? 'Turned off below' : sel.capabilities?.partSelection ? 'Pins attach to parts' : 'Needs part selection', !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
+                  ] as const).map(([t, d, on]) => (
+                    <div key={t} className="lf-se__cap"><div><div className="lf-se__rowtitle">{t}</div><div className="lf-caption">{d}</div></div>{on ? <Tag color="success" dot>Available</Tag> : <Tag color="neutral" dot>Off</Tag>}</div>
+                  ))}
+                </div>
+              </>
+            )}
+            <ModelUpload projectId={p.id} first={versions.length === 0} />
+            <div className="lf-se__litor">
+              <div><div className="lf-row" style={{ gap: 8 }}><span className="lf-se__rowtitle">Open in Litor</span><Tag color="neutral">Soon</Tag></div><div className="lf-caption">Edit this model in the Litor desktop app · compatible models only</div></div>
+              <Button size="sm" variant="ghost" disabled>Open in Litor</Button>
+            </div>
+          </section>
+
+          <section className="lf-panel lf-stack lf-se__card" aria-label="Visibility and permissions">
+            <div><h2 className="lf-h2">Visibility &amp; permissions</h2><p className="lf-caption">Viewing the model and sharing the source file are separate settings.</p></div>
+            <PermissionFields p={p.permissions} kind={p.kind} form={FORM} onChange={touch} />
+          </section>
+
+          <section className="lf-se__danger" aria-label="Delete project">
+            <div><div className="lf-se__rowtitle">Delete this project</div><p className="lf-caption">Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.</p></div>
+            <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={`Delete “${p.title}”? This can’t be undone.`} action={deleteProject.bind(null, p.id)}>Delete</ActionButton>
+          </section>
         </div>
-      </FormSection>
 
-      <FormSection title="Photos" description="The first photo is the cover unless you pick another one.">
-        <PhotoManager projectId={p.id} media={own} coverId={cover} />
-      </FormSection>
+        <aside className="lf-stack lf-se__rail" style={{ gap: 16 }}>
+          <section className="lf-panel lf-stack" aria-label="Gallery preview" style={{ gap: 12 }}>
+            <h2 className="lf-h2" style={{ fontSize: 16 }}>Gallery preview</h2>
+            <div inert className="lf-se__preview"><ProjectCard p={card} /></div>
+          </section>
+          <section className="lf-panel lf-stack" aria-label="Publishing" style={{ gap: 10 }}>
+            <h2 className="lf-h2" style={{ fontSize: 16 }}>Publishing</h2>
+            <dl className="lf-se__facts">
+              <dt>Status</dt><dd data-tone={p.status === 'published' ? 'success' : undefined}>{p.status[0]!.toUpperCase() + p.status.slice(1)}</dd>
+              <dt>Visible to</dt><dd>{VISIBLE[p.status]}</dd>
+              <dt>3D comments</dt><dd>{openPins} open</dd>
+              <dt>Last saved</dt><dd>{timeAgo(p.updatedAt) === 'now' ? 'just now' : `${timeAgo(p.updatedAt)} ago`}</dd>
+            </dl>
+            <div className="lf-row lf-row--wrap">
+              {p.status === 'published'
+                ? <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>Unpublish…</ActionButton>
+                : <ActionButton variant="primary" action={setProjectStatus.bind(null, p.id, 'published')}>Publish</ActionButton>}
+              {p.status !== 'archived' && <ActionButton variant="ghost" icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>Archive project</ActionButton>}
+            </div>
+          </section>
+        </aside>
+      </div>
 
-      <FormSection title="Details">
-        <ActionForm action={updateProject.bind(null, p.id)}>
-          <ProjectFields v={p} />
-          <h3 className="lf-h2" style={{ fontSize: 16, marginTop: 8 }}>Sharing</h3>
-          <PermissionFields p={p.permissions} />
-        </ActionForm>
-      </FormSection>
-
-      <FormSection title="Danger zone">
-        <div className="lf-panel lf-row lf-row--between lf-row--wrap" style={{ borderColor: 'var(--color-feedback-danger-border, #5a2522)' }}>
-          <div><div className="lf-row" style={{ gap: 6, fontWeight: 500 }}><AlertTriangle size={16} />Delete this project</div><p className="lf-caption">Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.</p></div>
-          <div className="lf-row">
-            {p.status !== 'archived' && <ActionButton action={setProjectStatus.bind(null, p.id, 'archived')}>Archive</ActionButton>}
-            <ActionButton variant="danger" confirm={`Delete “${p.title}”? This can’t be undone.`} action={deleteProject.bind(null, p.id)}>Delete</ActionButton>
-          </div>
+      {changed.length > 0 && (
+        <div className="lf-se__savebar" role="region" aria-label="Unsaved changes">
+          <span className="lf-row" style={{ gap: 8 }}><span className="lf-se__dot" />Unsaved changes · {changed.map((k) => LABEL[k]).join(', ')}</span>
+          <div className="lf-row"><Button variant="ghost" onClick={() => setGen((g) => g + 1)}>Discard</Button><Button variant="primary" type="submit" form={FORM} loading={saving}>Save changes</Button></div>
         </div>
-      </FormSection>
+      )}
     </div>
   );
 }

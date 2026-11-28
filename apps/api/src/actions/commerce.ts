@@ -44,7 +44,14 @@ export async function checkout(quoteId: string, _: CommerceState, form: FormData
     id = await svc.checkout(v.id, quoteId, ship, form.get('acceptPartial') === 'on');
   }, []);
   if (r?.error) return r;
-  redirect(`/orders/${id}?pay=1`);
+  // 결제창 자리 (지금은 sandbox): 주문을 만들고 바로 결제한다. 실패하면 주문 화면에서 다시 낸다
+  const method = ['card', 'toss', 'kakao', 'naver'].includes(String(form.get('method'))) ? String(form.get('method')) : 'card';
+  const paid = await run(async () => { const v = await me(); await svc.pay(v.id, id, method); }, []);
+  redirect(paid?.error ? `/orders/${id}?pay=1` : `/orders/${id}`);
+}
+
+export async function withdrawQuote(quoteId: string, listId: string): Promise<CommerceState> {
+  return run(async () => { const v = await me(); await svc.withdrawQuote(v.id, quoteId); return 'Quote request withdrawn.'; }, [`/get-parts/${listId}`]);
 }
 
 export async function payOrder(orderId: string): Promise<CommerceState> { return run(async () => { const v = await me(); await svc.pay(v.id, orderId); return 'Paid — we’re ordering your parts.'; }, [`/orders/${orderId}`, '/orders']); }
@@ -74,6 +81,9 @@ export async function cancelShortfall(orderId: string): Promise<CommerceState> {
 export async function ship(orderId: string, _: CommerceState, form: FormData): Promise<CommerceState> {
   return run(async () => { const s = await requireStaff(); const carrier = str(form, 'carrier', 40); const tracking = str(form, 'tracking', 60); if (!tracking) throw new svc.CommerceError('Enter the tracking number.'); await svc.ship(s.id, orderId, carrier || 'CJ Logistics', tracking); return 'Marked as shipped.'; }, [`/ops/orders/${orderId}`]);
 }
+export async function reorderShortfall(orderId: string): Promise<CommerceState> {
+  return run(async () => { const s = await requireStaff(); const r = await svc.reorderShortfall(s.id, orderId); return `Drafted ${r.purchaseOrders} purchase order${r.purchaseOrders === 1 ? '' : 's'} for ${r.pieces} pieces${r.left ? ` — ${r.left} still have no supplier` : ''}.`; }, [`/ops/orders/${orderId}`]);
+}
 export async function markDelivered(orderId: string, shipmentId: string): Promise<CommerceState> { return run(async () => { const s = await requireStaff(); await svc.markDelivered(s.id, shipmentId); }, [`/ops/orders/${orderId}`]); }
 export async function importOffers(supplierId: string, _: CommerceState, form: FormData): Promise<CommerceState> {
   return run(async () => {
@@ -82,4 +92,26 @@ export async function importOffers(supplierId: string, _: CommerceState, form: F
     const r = await svc.importOffers(supplierId, text);
     return `Saved ${r.saved} offers${r.errors.length ? ` — ${r.errors.length} lines skipped (${r.errors.slice(0, 3).join('; ')})` : ''}.`;
   }, ['/ops/suppliers']);
+}
+
+export async function addSupplier(_: CommerceState, form: FormData): Promise<CommerceState> {
+  return run(async () => {
+    await requireStaff(); const int = (k: string) => Number(str(form, k, 12).replace(/[,₩\s]/g, '') || 0);
+    await svc.addSupplier({ name: str(form, 'name', 80), contact: str(form, 'contact', 120), leadDays: int('leadDays'), inboundShippingKrw: int('inbound'), minOrderKrw: int('minOrder'), note: str(form, 'note', 300) });
+    return 'Supplier added — import their offers next.';
+  }, ['/ops/suppliers']);
+}
+export async function setSupplierStatus(supplierId: string, status: 'active' | 'suspended'): Promise<CommerceState> {
+  return run(async () => { await requireStaff(); await svc.setSupplierStatus(supplierId, status === 'suspended' ? 'suspended' : 'active'); return status === 'suspended' ? 'Supplier paused — their offers aren’t used for quotes.' : 'Supplier active again.'; }, ['/ops/suppliers']);
+}
+
+// ── 결제 대사
+export async function resolvePayment(orderId: string, _: CommerceState, form: FormData): Promise<CommerceState> {
+  return run(async () => {
+    const s = await requireStaff(); const refunded = await svc.resolvePayment(s.id, orderId, str(form, 'note', 300), form.get('refund') === 'on');
+    return refunded ? `Refunded the ₩${refunded.toLocaleString('en')} difference. The order can go to suppliers.` : 'Marked as checked. The order can go to suppliers.';
+  }, ['/ops/payments', `/ops/orders/${orderId}`]);
+}
+export async function retryRefund(refundId: string): Promise<CommerceState> {
+  return run(async () => { const s = await requireStaff(); await svc.retryRefund(s.id, refundId); return 'Refund sent.'; }, ['/ops/payments']);
 }

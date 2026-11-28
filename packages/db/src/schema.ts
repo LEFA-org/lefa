@@ -14,8 +14,19 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   // 'staff'는 /ops(견적 · 조달 · 배송 · 환불)를 쓴다
   role: text('role').notNull().default('member'),
+  // Google로 가입 · 로그인한 사람 (OpenID sub). 비밀번호 없이 들어온 계정은 passwordHash가 쓸 수 없는 값이다
+  googleSub: text('google_sub'),
+  // 알림 설정 — 비어 있으면 기본값 (lib/notify-prefs.ts)
+  notificationPrefs: jsonb('notification_prefs').$type<NotificationPrefs>().notNull().default({}),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`)]);
+}, (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`), uniqueIndex('users_google_sub_key').on(t.googleSub)]);
+
+/** 알림 종류별 앱 안 · 메일 켜기, 3D 댓글 알림 세부 */
+export type NotificationPrefs = {
+  inApp?: Partial<Record<string, boolean>>;
+  email?: Partial<Record<string, boolean>>;
+  pins?: { group?: boolean; onlyQuestions?: boolean };
+};
 
 export const sessions = pgTable('sessions', {
   // 토큰 원문은 쿠키에만 있다. DB에는 sha256만
@@ -35,6 +46,8 @@ export const profiles = pgTable('profiles', {
   links: jsonb('links').$type<string[]>().notNull().default([]),
   avatarMediaId: uuid('avatar_media_id'),
   coverMediaId: uuid('cover_media_id'),
+  // 프로필 맨 위에 고정한 프로젝트 (순서대로, 최대 3)
+  featuredProjectIds: uuid('featured_project_ids').array().notNull().default(sql`'{}'::uuid[]`),
 }, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`)]);
 
 export const follows = pgTable('follows', {
@@ -44,7 +57,7 @@ export const follows = pgTable('follows', {
 }, (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follows_followee_idx').on(t.followeeId)]);
 
 // ── 파일
-export const mediaKind = pgEnum('media_kind', ['image', 'video', 'render', 'snapshot']);
+export const mediaKind = pgEnum('media_kind', ['image', 'video', 'render', 'snapshot', 'document']);
 export const media = pgTable('media', {
   id: id(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -54,6 +67,8 @@ export const media = pgTable('media', {
   width: integer('width'),
   height: integer('height'),
   bytes: bigint('bytes', { mode: 'number' }).notNull(),
+  // 동영상 길이 (초)
+  durationS: real('duration_s'),
   // CC BY 등 표기가 필요한 자료의 출처 (화면에 그대로 보인다)
   credit: text('credit'),
   createdAt: createdAt(),
@@ -88,6 +103,8 @@ export const projects = pgTable('projects', {
   status: projectStatus('status').notNull().default('draft'),
   kind: projectKind('kind').notNull().default('showcase'),
   coverMediaId: uuid('cover_media_id').references(() => media.id, { onDelete: 'set null' }),
+  // 설명서 PDF (media.kind = document)
+  instructionsMediaId: uuid('instructions_media_id').references(() => media.id, { onDelete: 'set null' }),
   // 대표 버전 — 3D Model 탭이 기본으로 보여주는 것
   currentRevisionId: uuid('current_revision_id'),
   permissions: jsonb('permissions').$type<ProjectPermissions>().notNull(),
@@ -123,6 +140,8 @@ export const revisions = pgTable('revisions', {
   // 변환 결과가 정한다 — 3D 보기 · 부품 선택 · 포즈 가능 여부
   capabilities: jsonb('capabilities').$type<{ view3d: boolean; partSelection: boolean; poses: boolean }>(),
   failure: jsonb('failure').$type<{ step: string; message: string; detail?: unknown }>(),
+  // 변환 진행: 단계와 퍼센트 (워커가 갱신한다)
+  progress: jsonb('progress').$type<{ stage: 'submit' | 'parse' | 'convert' | 'map' | 'preview' | 'publish'; pct: number; at: string }>(),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('revisions_project_number_key').on(t.projectId, t.number)]);
 
@@ -235,8 +254,30 @@ export const notifications = pgTable('notifications', {
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
   data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
+  // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
+  emailedAt: timestamp('emailed_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)]);
+
+// ── 차단 · 신고
+export const blocks = pgTable('blocks', {
+  blockerId: uuid('blocker_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  blockedId: uuid('blocked_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })]);
+
+export const reportStatus = pgEnum('report_status', ['open', 'reviewed', 'dismissed']);
+export const reports = pgTable('reports', {
+  id: id(),
+  reporterId: uuid('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // 'post' | 'project' | 'comment' | 'user'
+  targetKind: text('target_kind').notNull(),
+  targetId: uuid('target_id').notNull(),
+  reason: text('reason').notNull(),
+  note: text('note').notNull().default(''),
+  status: reportStatus('status').notNull().default('open'),
+  createdAt: createdAt(),
+}, (t) => [index('reports_reporter_idx').on(t.reporterId, t.createdAt)]);
 
 
 // ── 작업 큐 (모델 변환 · 알림 팬아웃). Postgres 하나로 — SKIP LOCKED로 집는다

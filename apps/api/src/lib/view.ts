@@ -1,7 +1,7 @@
 // 화면이 쓰는 모양 (서버 → 클라이언트로 넘어가므로 직렬화 가능한 값만)
 export type Tone = 'neutral' | 'brand' | 'success' | 'info';
 export type CreatorRef = { id: string; handle: string | null; displayName: string; avatarUrl: string | null; tone: Tone };
-export type MediaRef = { id: string; url: string; width: number | null; height: number | null; kind: string; credit: string | null };
+export type MediaRef = { id: string; url: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null };
 export type Capabilities = { view3d: boolean; partSelection: boolean; poses: boolean };
 export type RevisionRef = { id: string; number: number; label: string; status: 'uploaded' | 'converting' | 'ready' | 'failed'; capabilities: Capabilities | null; isCurrent: boolean };
 export type ProjectCardData = {

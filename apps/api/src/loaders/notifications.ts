@@ -1,7 +1,8 @@
 import { requireViewer } from '@api/lib/auth';
-import { notificationList } from '@api/lib/queries/notifications';
+import { notificationList, prefsOf } from '@api/lib/queries/notifications';
 
 export async function load() {
   const viewer = await requireViewer('/notifications');
-  return { items: await notificationList(viewer.id) };
+  const [items, prefs] = await Promise.all([notificationList(viewer.id), prefsOf(viewer.id)]);
+  return { items, pinsOn: prefs.inApp.annotation !== false, pinsScope: prefs.pinsPublishedOnly ? 'published' as const : 'all' as const };
 }

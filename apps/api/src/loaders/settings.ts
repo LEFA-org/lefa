@@ -1,12 +1,14 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { apiTokens, media, profiles } from '@lefa/db';
 import { requireViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { prefsOf } from '@api/lib/queries/notifications';
+import { creatorJson, toCreator } from '@api/lib/queries/shared';
 import { mediaUrl } from '@api/lib/storage';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
-const SECTIONS = ['profile', 'account', 'connections'] as const;
+const SECTIONS = ['profile', 'account', 'notifications', 'blocked', 'connections'] as const;
 
 // 설정 한 칸에 필요한 것만
 export async function load({ params }: LoadArgs) {
@@ -18,11 +20,38 @@ export async function load({ params }: LoadArgs) {
     const ids = [p!.avatarMediaId, p!.coverMediaId].filter((x): x is string => !!x);
     const keys = new Map(ids.length ? (await db.select({ id: media.id, key: media.storageKey }).from(media).where(inArray(media.id, ids))).map((m) => [m.id, mediaUrl(m.key)]) : []);
     const img = (id: string | null) => (id ? keys.get(id) ?? null : null);
-    return { section, email: v.email, profile: { displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, links: p!.links, avatarUrl: img(p!.avatarMediaId), coverUrl: img(p!.coverMediaId) } };
+    // 프로필에 고정할 수 있는 것: 공개한 내 프로젝트
+    const projects = await db.execute(sql`select pr.id, pr.title, (select m.storage_key from media m where m.id = pr.cover_media_id) as cover
+      from projects pr where pr.owner_id = ${v.id} and pr.status = 'published' order by coalesce(pr.published_at, pr.updated_at) desc limit 60`) as unknown as { id: string; title: string; cover: string | null }[];
+    return {
+      section, email: v.email,
+      profile: { displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, links: p!.links, avatarUrl: img(p!.avatarMediaId), coverUrl: img(p!.coverMediaId), featured: p!.featuredProjectIds },
+      projects: projects.map((r) => ({ id: r.id, title: r.title, coverUrl: r.cover ? mediaUrl(r.cover) : null })),
+    };
+  }
+  if (section === 'notifications') return { section, email: v.email, prefs: await prefsOf(v.id) };
+  if (section === 'blocked') {
+    const blocked = await db.execute(sql`select b.blocked_id, b.created_at, ${creatorJson(sql`b.blocked_id`)} as who from blocks b where b.blocker_id = ${v.id} order by b.created_at desc`) as unknown as { blocked_id: string; created_at: string; who: Parameters<typeof toCreator>[0] | null }[];
+    const reports = await db.execute(sql`select r.id, r.target_kind, r.target_id, r.reason, r.status, r.created_at,
+        case r.target_kind
+          when 'post' then (select left(split_part(body, E'\n', 1), 80) from posts where id = r.target_id)
+          when 'project' then (select title from projects where id = r.target_id)
+          when 'comment' then (select left(body, 80) from comments where id = r.target_id)
+          when 'user' then (select coalesce('@' || handle, display_name) from profiles where user_id = r.target_id) end as label,
+        case r.target_kind when 'user' then (select handle from profiles where user_id = r.target_id) end as handle
+      from reports r where r.reporter_id = ${v.id} order by r.created_at desc limit 50`) as unknown as { id: string; target_kind: string; target_id: string; reason: string; status: 'open' | 'reviewed' | 'dismissed'; created_at: string; label: string | null; handle: string | null }[];
+    return {
+      section, email: v.email,
+      blocked: blocked.filter((b) => b.who).map((b) => ({ user: toCreator(b.who!), since: new Date(b.created_at).toISOString() })),
+      reports: reports.map((r) => ({
+        id: r.id, kind: r.target_kind, label: r.label, reason: r.reason, status: r.status, createdAt: new Date(r.created_at).toISOString(),
+        href: r.label == null ? null : r.target_kind === 'post' ? `/posts/${r.target_id}` : r.target_kind === 'project' ? `/projects/${r.target_id}` : r.target_kind === 'user' ? (r.handle ? `/@${r.handle}` : `/u/~${r.target_id}`) : null,
+      })),
+    };
   }
   if (section === 'connections') {
     const tokens = await db.select({ id: apiTokens.id, name: apiTokens.name, prefix: apiTokens.prefix, lastUsedAt: apiTokens.lastUsedAt }).from(apiTokens).where(and(eq(apiTokens.userId, v.id))).orderBy(desc(apiTokens.createdAt));
     return { section, email: v.email, tokens };
   }
-  return { section, email: v.email };
+  return { section, email: v.email, google: !!(await db.execute(sql`select google_sub from users where id = ${v.id} and google_sub is not null`) as unknown as unknown[]).length };
 }

@@ -1,20 +1,25 @@
 import { getViewer } from '@api/lib/auth';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { postsByAuthor } from '@api/lib/queries/posts';
-import { galleryProjects } from '@api/lib/queries/projects';
+import { categories, galleryProjects, latestCover, projectCardsByIds } from '@api/lib/queries/projects';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
 // /u/:handle 과 /@handle (:at) 둘 다 여기로. ~id 는 profileByHandle이 받는다
+// C02: 머리 배경(없으면 최근 프로젝트 표지) · 고정한 프로젝트 · 탭 개수 · 프로젝트 거르기(분류 · Buildable · 3D · 정렬)
 export async function load({ params, sp }: LoadArgs) {
   const handle = params.handle ?? (params.at?.startsWith('@') ? params.at.slice(1) : notFound());
-  const viewer = await getViewer();
-  const p = await profileByHandle(viewer?.id ?? null, handle);
+  const viewer = await getViewer(); const vid = viewer?.id ?? null;
+  const p = await profileByHandle(vid, handle);
   if (!p) notFound();
   const tab = sp.tab === 'posts' ? 'posts' as const : 'projects' as const;
-  const [projects, posts] = await Promise.all([
-    tab === 'projects' ? galleryProjects(viewer?.id ?? null, { ownerId: p.id, sort: 'recent' }, 60) : null,
-    tab === 'posts' ? postsByAuthor(viewer?.id ?? null, p.id) : null,
+  const sort = (['recommended', 'popular'] as const).find((s) => s === sp.sort) ?? 'recent';
+  const [projects, posts, featured, cover, cats] = await Promise.all([
+    tab === 'projects' ? galleryProjects(vid, { ownerId: p.id, sort, category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1' }, 60) : null,
+    tab === 'posts' ? postsByAuthor(vid, p.id) : null,
+    projectCardsByIds(vid, p.featuredIds.slice(0, 3)),
+    p.cover ? null : latestCover(p.id),
+    tab === 'projects' ? categories() : null,
   ]);
-  return { p, tab, projects, posts, viewerId: viewer?.id ?? null };
+  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid };
 }

@@ -1,13 +1,16 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
+import { partLabels, type PartLabel } from '../part-labels';
 import type { CreatorRef } from '../view';
-import { creatorJson, toCreator } from './shared';
+import { blockedBetween, creatorJson, toCreator } from './shared';
 
 export type AnnotationInfo = {
   number: number; status: 'open' | 'resolved' | 'needs_review'; revisionId: string; partId: string | null; otherPartId: string | null;
   anchorKind: 'part' | 'surface' | 'connection'; localPoint: [number, number, number]; localNormal: [number, number, number] | null;
   camera: { position: [number, number, number]; target: [number, number, number]; fov: number }; pose: { poseId?: string; joints?: Record<string, [number, number, number]> } | null;
   rebase: { fromRevisionId: string; reason: string } | null;
+  /** 핀이 달린 버전 번호 · 부품 이름표 (패키지에서 읽는다 — 없으면 null) */
+  revisionNumber: number; part: PartLabel | null;
 };
 export type CommentData = { id: string; body: string; createdAt: string; editedAt: string | null; author: CreatorRef; mine: boolean; annotation: AnnotationInfo | null; replies: CommentData[] };
 
@@ -18,9 +21,9 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
     select c.id, c.parent_id, c.body, c.created_at, c.edited_at, c.author_id, ${creatorJson(sql`c.author_id`)} as author,
       case when a.comment_id is null then null else jsonb_build_object('number', a.number, 'status', a.status, 'revisionId', a.revision_id,
         'partId', a.part_id::text, 'otherPartId', a.other_part_id::text, 'anchorKind', a.anchor_kind, 'localPoint', a.local_point, 'localNormal', a.local_normal,
-        'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase) end as annotation
-    from comments c left join annotations a on a.comment_id = c.id
-    where c.target_kind = ${targetKind} and c.target_id = ${targetId} and c.deleted_at is null
+        'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase, 'revisionNumber', rv.number) end as annotation
+    from comments c left join annotations a on a.comment_id = c.id left join revisions rv on rv.id = a.revision_id
+    where c.target_kind = ${targetKind} and c.target_id = ${targetId} and c.deleted_at is null${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``}
     order by c.created_at`) as unknown as Row[];
   const byId = new Map<string, CommentData>();
   const roots: CommentData[] = [];
@@ -31,5 +34,9 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
     const parent = r.parent_id ? byId.get(r.parent_id as string) : undefined;
     if (parent) parent.replies.push(c); else roots.push(c);
   }
+  // 부품 칩: 핀이 달린 버전의 parts.json에서 이름 · 색
+  const pinned = [...byId.values()].filter((c) => c.annotation?.partId);
+  const labels = pinned.length ? await partLabels(pinned.map((c) => ({ revisionId: c.annotation!.revisionId, partId: c.annotation!.partId! }))) : new Map();
+  for (const c of byId.values()) if (c.annotation) c.annotation.part = c.annotation.partId ? labels.get(`${c.annotation.revisionId}:${c.annotation.partId}`) ?? null : null;
   return roots;
 }
