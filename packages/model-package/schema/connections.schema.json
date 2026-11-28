@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ConnectionsFile",
+  "type": "object",
+  "properties": {
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      }
+    }
+  },
+  "required": [
+    "edges"
+  ],
+  "$defs": {
+    "ConnectionKind": {
+      "type": "string",
+      "enum": [
+        "stud",
+        "pin",
+        "axle",
+        "hinge",
+        "ball",
+        "clip",
+        "other"
+      ]
+    },
+    "Edge": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/StableId"
+        },
+        "b": {
+          "$ref": "#/$defs/StableId"
+        },
+        "kind": {
+          "$ref": "#/$defs/ConnectionKind"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "kind"
+      ]
+    },
+    "StableId": {
+      "description": "A stable instance id: Litor's `PartInstanceId`, as a decimal string.",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    }
+  }
+}

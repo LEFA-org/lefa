@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartsFile",
+  "type": "object",
+  "properties": {
+    "colors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ColorDef"
+      }
+    },
+    "instances": {
+      "description": "Every placed part. The index in this list is the `_INDEX` attribute.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Instance"
+      }
+    },
+    "parts": {
+      "description": "Part kinds used by the model, in mesh order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PartDef"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Step"
+      }
+    },
+    "submodels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Submodel"
+      }
+    }
+  },
+  "required": [
+    "parts",
+    "colors",
+    "instances"
+  ],
+  "$defs": {
+    "ColorDef": {
+      "type": "object",
+      "properties": {
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "code": {
+          "description": "LDraw colour code.",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "rgb": {
+          "description": "sRGB, `#rrggbb`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "rgb"
+      ]
+    },
+    "Instance": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "LDraw colour code; see [`PartsFile::colors`].",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "id": {
+          "$ref": "#/$defs/StableId"
+        },
+        "part": {
+          "description": "Index into [`PartsFile::parts`].",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "step": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "submodel": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "transform": {
+          "description": "Column-major 4x4, model space, millimetres. Rest pose. The same\nmatrix the glb instance carries, here so a server can place a pin\nwithout parsing geometry.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 16,
+          "minItems": 16
+        }
+      },
+      "required": [
+        "id",
+        "part",
+        "color",
+        "transform"
+      ]
+    },
+    "PartDef": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "designation": {
+          "description": "Catalog designation, e.g. `\"3001\"` — what a BOM and a shop know.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "weight_g": {
+          "description": "Grams, when the catalog knows it.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        }
+      },
+      "required": [
+        "designation",
+        "name"
+      ]
+    },
+    "StableId": {
+      "description": "A stable instance id: Litor's `PartInstanceId`, as a decimal string.",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    },
+    "Step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "index": {
+          "description": "Position in build order, from 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "index"
+      ]
+    },
+    "Submodel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    }
+  }
+}
