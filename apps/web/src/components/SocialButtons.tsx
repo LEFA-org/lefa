@@ -1,9 +1,8 @@
-'use client';
 import { Bookmark, Heart } from 'lucide-react';
 import { useOptimistic, useState, useTransition } from 'react';
 import { Button } from 'ultima-ds';
-import { toggleFollow, toggleLike, toggleSave } from '@/app/actions/social';
-import { compact } from '@/lib/view';
+import { toggleFollow, toggleLike, toggleSave } from '@/actions/social';
+import { compact } from '@api/lib/view';
 import { useLoginPrompt } from './LoginPrompt';
 
 export function LikeButton({ postId, liked, count }: { postId: string; liked: boolean; count: number }) {

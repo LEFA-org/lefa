@@ -1,0 +1,111 @@
+// Lefa API — 웹(React Router)이 화면 데이터를 읽고(/api/load) 액션을 부르는(/api/rpc) 곳 + 파일 · Litor API
+import './lib/env';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { serve } from '@hono/node-server';
+import { Hono, type Context } from 'hono';
+import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from './wire';
+import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
+import * as files from './routes/files';
+import * as litorFeedback from './routes/litor/feedback';
+import * as litorProjects from './routes/litor/projects';
+import * as litorRevisions from './routes/litor/revisions';
+import * as missing from './routes/missing';
+import * as revisionFiles from './routes/revision-files';
+import * as search from './routes/search';
+import * as wantedExport from './routes/wanted-export';
+
+// 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
+const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
+  annotations: () => import('./actions/annotations'),
+  auth: () => import('./actions/auth'),
+  comments: () => import('./actions/comments'),
+  commerce: () => import('./actions/commerce'),
+  notifications: () => import('./actions/notifications'),
+  parts: () => import('./actions/parts'),
+  settings: () => import('./actions/settings'),
+  social: () => import('./actions/social'),
+  studio: () => import('./actions/studio'),
+};
+
+const app = new Hono();
+app.use('*', (c, next) => runInRequest(c, next));
+
+const reply = (c: Context, body: Envelope, status = 200) => c.body(encode(body), status as 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+
+/** redirect() · notFound()을 응답 모양으로. 나머지 오류는 기록하고 500 */
+async function settle(c: Context, run: () => Promise<unknown>) {
+  try {
+    const data = await run();
+    return reply(c, { data, revalidate: needsRevalidate() || undefined });
+  } catch (e) {
+    if (e instanceof Redirect) return reply(c, { redirect: e.url });
+    if (e instanceof NotFound) return reply(c, { notFound: true });
+    console.error(`[api] ${c.req.method} ${c.req.path}`, e);
+    return reply(c, { error: 'Something went wrong.' }, 500);
+  }
+}
+
+// ── 화면 데이터: GET /api/load/:name?__p=<경로 변수 JSON>&__path=<주소 경로>&<주소 검색어>
+const LOADERS_DIR = fileURLToPath(new URL('./loaders/', import.meta.url));
+app.get('/api/load/:name', async (c) => {
+  const name = c.req.param('name');
+  if (!/^[a-z0-9-]+$/.test(name) || !existsSync(`${LOADERS_DIR}${name}.ts`)) return reply(c, { notFound: true }, 404);
+  const q = new URL(c.req.url).searchParams;
+  const params = JSON.parse(q.get('__p') ?? '{}') as Record<string, string>;
+  const url = new URL(q.get('__path') ?? '/', 'http://lefa.local');
+  q.delete('__p'); q.delete('__path');
+  url.search = q.toString();
+  const sp: Record<string, string | undefined> = Object.fromEntries(q);
+  const mod = (await import(`./loaders/${name}.ts`)) as { load: LoadFn };
+  return settle(c, () => mod.load({ params, sp, url }));
+});
+
+// ── 액션: POST /api/rpc/:module/:fn  본문은 인자 배열 (superjson). 파일이 있으면 multipart
+app.post('/api/rpc/:mod/:fn', async (c) => {
+  if (c.req.header(RPC_HEADER) !== '1') return c.text('Forbidden', 403);
+  const load = ACTIONS[c.req.param('mod')];
+  const mod = load ? await load() : null;
+  const fn = mod?.[c.req.param('fn')];
+  if (typeof fn !== 'function') return reply(c, { notFound: true }, 404);
+  const args = await readArgs(c.req.raw);
+  return settle(c, () => (fn as (...a: unknown[]) => Promise<unknown>)(...args));
+});
+
+/** multipart면 __args 안의 {__form: i} 자리에 i번째 FormData를 다시 끼운다 */
+async function readArgs(req: Request): Promise<unknown[]> {
+  if (!req.headers.get('content-type')?.startsWith('multipart/form-data')) return decode<unknown[]>(await req.text());
+  const body = await req.formData();
+  const forms = new Map<number, FormData>();
+  for (const [k, v] of body) {
+    const m = /^__(\d+):(.*)$/.exec(k);
+    if (!m) continue;
+    const i = Number(m[1]);
+    if (!forms.has(i)) forms.set(i, new FormData());
+    forms.get(i)!.append(m[2]!, v);
+  }
+  const args = decode<unknown[]>(String(body.get('__args') ?? '[]'));
+  return args.map((a) => (a && typeof a === 'object' && '__form' in a ? forms.get((a as { __form: number }).__form) ?? new FormData() : a));
+}
+
+// ── Next 라우트 핸들러 그대로 (req, { params })
+type Handler = (req: Request, ctx: { params: Promise<never> }) => Promise<Response> | Response;
+const route = (h: Handler, params: (c: Context) => object = (c) => c.req.param()) => (c: Context) => h(c.req.raw, { params: Promise.resolve(params(c)) as Promise<never> });
+const splat = (c: Context, prefix: RegExp) => c.req.path.replace(prefix, '').split('/').map(decodeURIComponent);
+
+app.get('/api/search', route(search.GET));
+app.get('/api/projects/:id/missing', route(missing.GET));
+app.get('/api/revisions/:id/*', route(revisionFiles.GET, (c) => ({ id: c.req.param('id'), path: splat(c, /^\/api\/revisions\/[^/]+\//) })));
+app.get('/api/wanted/:id/export', route(wantedExport.GET));
+app.get('/api/litor/v1/projects', route(litorProjects.GET));
+app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));
+app.get('/api/litor/v1/projects/:id/revisions', route(litorRevisions.GET));
+app.post('/api/litor/v1/projects/:id/revisions', route(litorRevisions.POST));
+app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
+
+export default app;
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.API_PORT ?? 3100);
+  serve({ fetch: app.fetch, port, hostname: process.env.API_HOST ?? '127.0.0.1' }, () => console.log(`[api] http://127.0.0.1:${port}`));
+}

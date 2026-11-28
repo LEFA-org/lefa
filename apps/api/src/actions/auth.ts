@@ -1,0 +1,65 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { redirect } from '@api/request';
+import { passwordResets, profiles, sessions, users } from '@lefa/db';
+import { endSession, hashPassword, safeNext, startSession, verifyPassword } from '@api/lib/auth';
+import { db } from '@api/lib/db';
+import { sendMail } from '@api/lib/outbox';
+
+export type FormState = { error?: string; fields?: Record<string, string> } | undefined;
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const validPassword = (p: string) => p.length >= 8 && /\d/.test(p);
+
+export async function signup(_: FormState, form: FormData): Promise<FormState> {
+  const name = str(form, 'name'), email = str(form, 'email').toLowerCase(), password = String(form.get('password') ?? '');
+  const fields = { name, email };
+  if (!name) return { error: 'Enter your name.', fields };
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', fields };
+  if (!validPassword(password)) return { error: 'Use at least 8 characters, including a number.', fields };
+  if (form.get('agree') !== 'on') return { error: 'Please agree to the Terms and Privacy Policy.', fields };
+  const taken = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
+  if (taken.length) return { error: 'An account with this email already exists.', fields };
+  const [u] = await db.insert(users).values({ email, passwordHash: await hashPassword(password) }).returning({ id: users.id });
+  await db.insert(profiles).values({ userId: u!.id, displayName: name });
+  await startSession(u!.id);
+  redirect(safeNext(form.get('next')));
+}
+
+export async function login(_: FormState, form: FormData): Promise<FormState> {
+  const email = str(form, 'email').toLowerCase(), password = String(form.get('password') ?? '');
+  const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
+  if (!u || !(await verifyPassword(password, u.passwordHash))) return { error: 'Email or password is incorrect.', fields: { email } };
+  await startSession(u.id);
+  redirect(safeNext(form.get('next')));
+}
+
+export async function logout(): Promise<void> {
+  await endSession();
+}
+
+const resetId = (t: string) => createHash('sha256').update(t).digest('hex');
+
+export async function requestReset(_: FormState, form: FormData): Promise<FormState> {
+  const email = str(form, 'email').toLowerCase();
+  const [u] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
+  // 계정이 있든 없든 같은 화면 — 어떤 메일이 가입돼 있는지 드러내지 않는다
+  if (u) {
+    const token = randomBytes(24).toString('base64url');
+    await db.insert(passwordResets).values({ id: resetId(token), userId: u.id, expiresAt: new Date(Date.now() + 30 * 60_000) });
+    await sendMail(email, 'Reset your Lefa password', `Open ${process.env.APP_URL ?? 'http://localhost:3000'}/reset/${token} within 30 minutes.`);
+  }
+  redirect(`/reset?sent=${encodeURIComponent(email)}`);
+}
+
+export async function resetPassword(_: FormState, form: FormData): Promise<FormState> {
+  const token = str(form, 'token'), password = String(form.get('password') ?? '');
+  if (!validPassword(password)) return { error: 'Use at least 8 characters, including a number.' };
+  const [r] = await db.select().from(passwordResets).where(and(eq(passwordResets.id, resetId(token)), gt(passwordResets.expiresAt, new Date()), isNull(passwordResets.usedAt))).limit(1);
+  if (!r) return { error: 'This link has expired. Ask for a new one.' };
+  await db.update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, r.userId));
+  await db.update(passwordResets).set({ usedAt: new Date() }).where(eq(passwordResets.id, r.id));
+  await db.delete(sessions).where(eq(sessions.userId, r.userId));
+  await startSession(r.userId);
+  redirect('/explore');
+}

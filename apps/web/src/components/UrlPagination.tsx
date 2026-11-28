@@ -1,5 +1,4 @@
-'use client';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Pagination } from 'ultima-ds';
 
 // 쪽 번호를 URL(?param=)에 둔다 — 링크로 나눠 줄 수 있게

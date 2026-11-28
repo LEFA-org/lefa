@@ -1,9 +1,8 @@
-'use client';
 import { Box, ImagePlus, X } from 'lucide-react';
 import { useActionState, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Field, NativeSelect, SegmentedControl, Textarea } from 'ultima-ds';
-import { savePost, type ActionState } from '@/app/studio/actions';
-import type { MediaRef } from '@/lib/view';
+import { savePost, type ActionState } from '@/actions/studio';
+import type { MediaRef } from '@api/lib/view';
 
 type ProjectOpt = { id: string; title: string; has3d: boolean };
 type Initial = { id: string; kind: string; body: string; visibility: string; projectId: string | null; with3d: boolean; media: MediaRef[] } | null;

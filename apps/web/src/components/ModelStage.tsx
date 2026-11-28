@@ -1,14 +1,13 @@
-'use client';
 import { Box, Camera, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, MapPin, MessageSquarePlus, Route, RotateCcw, Shrink, SlidersHorizontal, X } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '@/components/Link';
+import { useRouter } from '@/lib/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, DropdownMenu, IconButton, MenuItem, NativeSelect, Progress, Slider, Tag, Textarea, Tooltip, useToast } from 'ultima-ds';
 import type { AnalysisFile, ConnectionsFile, Manifest, PartsFile, PosesFile, RevisionFile, RigFile, ShotsFile } from '@lefa/model-package';
 import type { CameraState, Hit, ModelViewer, ScreenPin } from '@lefa/viewer';
-import { addAnnotation } from '@/app/actions/annotations';
-import { saveSnapshot } from '@/app/studio/actions';
-import { plural, type StagePin, type Vec3 } from '@/lib/view';
+import { addAnnotation } from '@/actions/annotations';
+import { saveSnapshot } from '@/actions/studio';
+import { plural, type StagePin, type Vec3 } from '@api/lib/view';
 import { useLoginPrompt } from './LoginPrompt';
 
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };

@@ -1,10 +1,9 @@
-'use client';
 import { Box, Clock, Hash, Search, X } from 'lucide-react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SearchInput } from 'ultima-ds';
-import type { SearchSuggest } from '@/app/api/search/route';
-import { plural, profileHref } from '@/lib/view';
+import type { SearchSuggest } from '@api/routes/search';
+import { plural, profileHref } from '@api/lib/view';
 import { CreatorAvatar } from './CreatorChip';
 
 const RECENT_KEY = 'lefa:recent-searches';

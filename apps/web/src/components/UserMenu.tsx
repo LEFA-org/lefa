@@ -1,11 +1,10 @@
-'use client';
 import { ClipboardList, LogOut, Package, Settings, User } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigation';
 import { DropdownMenu, MenuItem, MenuSeparator } from 'ultima-ds';
-import { logout } from '@/app/(auth)/actions';
-import type { Viewer } from '@/lib/auth';
-import type { ThemePref } from '@/lib/theme';
-import { viewerRef } from '@/lib/view';
+import { logout } from '@/actions/auth';
+import type { Viewer } from '@api/lib/auth';
+import type { ThemePref } from '@api/lib/theme';
+import { viewerRef } from '@api/lib/view';
 import { ThemeMenuItems } from './ThemeControls';
 import { CreatorAvatar } from './CreatorChip';
 

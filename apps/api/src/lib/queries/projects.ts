@@ -1,0 +1,45 @@
+import { sql } from 'drizzle-orm';
+import { db } from '../db';
+import type { ProjectCardData } from '../view';
+import { creatorJson, mediaJson, projectVisible, toCreator, toMedia } from './shared';
+
+export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string };
+
+const cardSelect = (viewerId: string | null) => sql`
+  select pr.id, pr.title, pr.category, pr.kind, pr.status, pr.updated_at,
+    ${mediaJson(sql`pr.cover_media_id`)} as cover, ${creatorJson(sql`pr.owner_id`)} as owner,
+    coalesce((select rv.status = 'ready' and (rv.capabilities->>'view3d')::boolean from revisions rv where rv.id = pr.current_revision_id), false) as has3d,
+    ${viewerId ? sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${viewerId})` : sql`false`} as saved
+  from projects pr`;
+
+type Row = Record<string, unknown>;
+const toCard = (r: Row): ProjectCardData => ({
+  id: r.id as string, title: r.title as string, category: r.category as string, kind: r.kind as ProjectCardData['kind'], status: r.status as string,
+  updatedAt: new Date(r.updated_at as string).toISOString(),
+  cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), owner: toCreator(r.owner as Parameters<typeof toCreator>[0]),
+  has3d: r.has3d as boolean, saved: r.saved as boolean,
+});
+
+export async function galleryProjects(viewerId: string | null, f: GalleryFilters, limit = 30): Promise<{ items: ProjectCardData[]; total: number }> {
+  const where = [f.ownerId ? projectVisible(viewerId) : sql`pr.status = 'published'`];
+  if (f.ownerId) where.push(sql`pr.owner_id = ${f.ownerId}`);
+  if (f.savedBy) where.push(sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${f.savedBy})`);
+  if (f.category) where.push(sql`lower(pr.category) = lower(${f.category})`);
+  if (f.buildable) where.push(sql`pr.kind = 'buildable'`);
+  if (f.has3d) where.push(sql`exists (select 1 from revisions rv where rv.id = pr.current_revision_id and rv.status = 'ready' and (rv.capabilities->>'view3d')::boolean)`);
+  if (f.q) { const like = `%${f.q.replace(/[%_]/g, '')}%`; where.push(sql`(pr.title ilike ${like} or pr.description ilike ${like} or exists (select 1 from unnest(pr.tags) t where t ilike ${like}))`); }
+  const popularity = sql`((select count(*) from saves s where s.target_kind = 'project' and s.target_id = pr.id) * 2 + (select count(*) from posts po join likes l on l.post_id = po.id where po.project_id = pr.id))`;
+  const order = f.savedBy ? sql`(select created_at from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${f.savedBy}) desc`
+    : f.sort === 'recent' ? sql`coalesce(pr.published_at, pr.updated_at) desc`
+    : f.sort === 'popular' ? sql`${popularity} desc, pr.published_at desc`
+    : sql`(${popularity} + 1) / power(extract(epoch from (now() - coalesce(pr.published_at, pr.updated_at))) / 86400 + 2, 0.8) desc`;
+  const cond = sql.join(where, sql` and `);
+  const rows = await db.execute(sql`${cardSelect(viewerId)} where ${cond} order by ${order} limit ${limit}`);
+  const [t] = await db.execute(sql`select count(*)::int as n from projects pr where ${cond}`) as unknown as { n: number }[];
+  return { items: (rows as unknown as Row[]).map(toCard), total: t?.n ?? 0 };
+}
+
+export async function categories(): Promise<{ name: string; count: number }[]> {
+  const rows = await db.execute(sql`select category as name, count(*)::int as count from projects where status = 'published' and category <> '' group by category order by count desc, category`);
+  return rows as unknown as { name: string; count: number }[];
+}

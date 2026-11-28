@@ -1,9 +1,8 @@
-'use client';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigation';
 import { useRef, useTransition } from 'react';
 import { NumberStepper, useToast } from 'ultima-ds';
-import { setReceived } from '@/app/actions/parts';
-import type { WantedLineRow } from '@/lib/queries/parts';
+import { setReceived } from '@/actions/parts';
+import type { WantedLineRow } from '@api/lib/queries/parts';
 
 // 받은 만큼 적으면 그 수량이 내 부품에 들어간다(멈춘 뒤 한 번 저장)
 export function WantedTable({ listId, lines }: { listId: string; lines: WantedLineRow[] }) {

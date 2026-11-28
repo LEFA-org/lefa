@@ -6,7 +6,7 @@ Litor는 만들고 계산한다(LEGON · LEGIN · LEGIT · Connection Graph · A
 1. **렌더러는 플랫폼별, 규칙은 공유.** 웹은 three.js(WebGL2, WebGPU는 후속). LEGON을 옮기지 않는다. Litor가 계산한 리그 · 포즈 · 분석 · 리비전을 패키지로 받는다.
 2. **변환은 한 곳.** Litor `litor_pack`이 `.litor` · `.io` · `.ldr` · `.mpd` → LEFA Model Package. 웹 업로드도 워커가 같은 변환기를 돌린다.
 3. **댓글 위치 = (리비전, 안정 부품 ID, 부품 로컬 좌표).** 포즈가 바뀌어도, 새 버전이 나와도 핀이 부품을 따라간다. 따라갈 수 없으면 `needs_review`.
-4. **웹은 Next.js + Ultima**, Postgres + 작업 큐 워커.
+4. **웹은 React Router(Vite) + Ultima, API는 Hono** (2026-11 Next.js에서 옮김), Postgres + 작업 큐 워커.
 5. **범위는 IA V3.** 커머스 · 키트(S5 · S6)는 `legacy-s7` 태그에 보관.
 
 ## LEFA Model Package v1
