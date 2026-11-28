@@ -66,15 +66,15 @@ K01 · K02 · K09 · K10 · K11 · K12(설명서 판매 · 구매 · 판매자 �
 
 ## 6. M0 구현 상태 (2026-11-28)
 - **카탈로그:** `pnpm parts:catalog`가 LDraw 라이브러리에서 부품 이름 · BrickLink 번호(`!KEYWORDS BrickLink`) · 옮겨진 번호(`~Moved to`) · 색(LDConfig)을 읽어 `.storage/catalog/ldraw.json`에 둔다.
-- **색:** LDraw ↔ BrickLink 색 번호(`apps/web/src/lib/parts/colors.ts`, 50색)는 LDConfig의 LEGO 색 번호로 대조했다. Rebrickable 번호는 `rebrickable-colors.ts`로 바꾼다. 공식 대조: `REBRICKABLE_API_KEY=… node scripts/verify-bricklink-colors.mjs`.
+- **색:** LDraw ↔ BrickLink 색 번호(`apps/api/src/lib/parts/colors.ts`, 50색)는 LDConfig의 LEGO 색 번호로 대조했다. Rebrickable 번호는 `rebrickable-colors.ts`로 바꾼다. 공식 대조: `REBRICKABLE_API_KEY=… node scripts/verify-bricklink-colors.mjs`.
 - **내 부품 · Build this · Wanted List · `/parts`** — 가져오기, 직접 추가, 확인 필요 처리, 부족분 계산, BrickLink XML · CSV 내보내기, 줄별 받은 수량.
 
 ## 7. D0–D3 구현 상태 (2026-11-28, 테스트 모드)
 - **스키마:** `0006_direct_sales` — suppliers · supplier_offers · purchase_quotes(+lines · allocations) · customer_orders(+lines · events) · payments · payment_events · refunds · procurement_orders(+lines) · shipments(+lines). `users.role`(`member` · `staff`).
-- **규칙:** `apps/web/src/lib/commerce/` — `allocate.ts`(정확 일치 · 최저가 + 공급처 합치기), `pricing.ts`(마진 35% · 10원 올림 · 배송 3,500원 · 5만원 이상 무료 · 견적 24시간), `service.ts`(상태 전이 · 멱등 · 환불), `payments.ts`(sandbox만. `COMMERCE_LIVE=1`이어도 출시 게이트 전에는 막힌다).
+- **규칙:** `apps/api/src/lib/commerce/` — `allocate.ts`(정확 일치 · 최저가 + 공급처 합치기), `pricing.ts`(마진 35% · 10원 올림 · 배송 3,500원 · 5만원 이상 무료 · 견적 24시간), `service.ts`(상태 전이 · 멱등 · 환불), `payments.ts`(sandbox만. `COMMERCE_LIVE=1`이어도 출시 게이트 전에는 막힌다).
 - **화면:** Build this · Wanted List의 *Get parts from Lefa* → `/get-parts/[id]` → `/checkout/[quoteId]` → `/orders/[id]`. 계정 메뉴에 Orders, staff에게 Ops(`/ops/quotes` · `/ops/orders` · `/ops/suppliers`).
 - **시드:** `ops@lefa.local`(staff) · 테스트 공급업체 2곳(가짜 데이터).
-- **테스트:** `apps/web/test/commerce.test.ts`(배분 · 가격), `commerce.int.test.ts`(lefa_test에서 PRD T02 · T03 · T06 · T08 · T09 · T12 · T13 · T15 · T17 · T20), e2e의 견적 → 결제 → 조달 → 배송 → 내 부품 흐름.
+- **테스트:** `apps/api/test/commerce.test.ts`(배분 · 가격), `commerce.int.test.ts`(lefa_test에서 PRD T02 · T03 · T06 · T08 · T09 · T12 · T13 · T15 · T17 · T20), e2e의 견적 → 결제 → 조달 → 배송 → 내 부품 흐름.
 - **Figma:** `lefa` 섹션의 "Parts direct sale (DC · OPS)" 줄 — DC01–DC09 · OPS01–OPS06 · 모바일 DCM01–DCM04, 다크 · 라이트. 마켓 화면(K04–K07 · K20 · K21 · KM02–04)은 지웠다.
 - **알림:** 운영자가 견적을 확정하면 `quote_ready`, 거절하면 `quote_rejected` 알림이 구매자에게 간다(같은 트랜잭션, 운영자 메모를 인용). 누르면 `/get-parts/[wantedListId]`.
 - **남은 것:** 출시 게이트(D4), 재발주(다른 공급처) 화면, 결제 · 환불 대사(OPS06 — 디자인만 있음).

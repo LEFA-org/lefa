@@ -1,4 +1,3 @@
-'use client';
 import { Send } from 'lucide-react';
 import { Button, useToast } from 'ultima-ds';
 

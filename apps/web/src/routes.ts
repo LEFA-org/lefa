@@ -1,0 +1,65 @@
+import { index, layout, prefix, route, type RouteConfig } from '@react-router/dev/routes';
+
+// 화면 목록. 화면마다 데이터는 apps/api/src/loaders/<같은 이름>.ts가 읽는다
+// 공개 화면(검색엔진이 읽는 곳)은 loader로 서버에서 그리고, 로그인해야 보는 화면은 clientLoader로 브라우저에서 읽는다
+export default [
+  index('routes/home.tsx'),
+
+  layout('routes/auth.tsx', [
+    route('login', 'routes/login.tsx'),
+    route('signup', 'routes/signup.tsx'),
+    route('reset', 'routes/reset.tsx'),
+    route('reset/:token', 'routes/reset-token.tsx'),
+  ]),
+
+  layout('routes/site.tsx', [
+    // 공개
+    route('explore', 'routes/explore.tsx'),
+    route('search', 'routes/search.tsx'),
+    route('creators', 'routes/creators.tsx'),
+    route('projects/:id', 'routes/project.tsx'),
+    route('posts/:id', 'routes/post.tsx'),
+    route('u/:handle', 'routes/profile.tsx'),
+    route(':at', 'routes/profile.tsx', { id: 'profile-at' }), // /@handle (@로 시작하지 않으면 404)
+    route('parts', 'routes/parts.tsx'),
+    route('parts/:id', 'routes/part.tsx'),
+    route('about', 'routes/about.tsx'),
+    route('help', 'routes/help.tsx'),
+    route('terms', 'routes/terms.tsx'),
+    route('privacy', 'routes/privacy.tsx'),
+
+    // 로그인한 사람만
+    route('library', 'routes/library.tsx'),
+    route('library/wanted/:id', 'routes/wanted.tsx'),
+    route('notifications', 'routes/notifications.tsx'),
+    route('settings', 'routes/settings-index.tsx'),
+    route('settings/:section', 'routes/settings.tsx'),
+    route('orders', 'routes/orders.tsx'),
+    route('orders/:id', 'routes/order.tsx'),
+    route('checkout/:quoteId', 'routes/checkout.tsx'),
+    route('get-parts/:id', 'routes/get-parts.tsx'),
+    route('ops', 'routes/ops.tsx', [
+      index('routes/ops-index.tsx'),
+      route('quotes', 'routes/ops-quotes.tsx'),
+      route('quotes/:id', 'routes/ops-quote.tsx'),
+      route('orders', 'routes/ops-orders.tsx'),
+      route('orders/:id', 'routes/ops-order.tsx'),
+      route('suppliers', 'routes/ops-suppliers.tsx'),
+    ]),
+
+    route('*', 'routes/not-found.tsx'),
+  ]),
+
+  ...prefix('studio', [
+    layout('routes/studio-layout.tsx', [
+      index('routes/studio.tsx'),
+      route('projects', 'routes/studio-projects.tsx'),
+      route('projects/new', 'routes/studio-project-new.tsx'),
+      route('projects/:id', 'routes/studio-project.tsx'),
+      route('posts', 'routes/studio-posts.tsx'),
+      route('posts/new', 'routes/studio-post-new.tsx'),
+      route('posts/:id', 'routes/studio-post.tsx'),
+      route('feedback', 'routes/studio-feedback.tsx'),
+    ]),
+  ]),
+] satisfies RouteConfig;

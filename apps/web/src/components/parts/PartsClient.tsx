@@ -1,10 +1,9 @@
-'use client';
 import { ListPlus, Plus, Trash2, Upload } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Dialog, Field, IconButton, Input, NativeSelect, NumberStepper, SegmentedControl, Tag, Textarea, useToast } from 'ultima-ds';
-import { addPart, addToWanted, confirmPart, importParts, setPartQty, type PartsState } from '@/app/actions/parts';
-import type { InventoryRow } from '@/lib/queries/parts';
+import { addPart, addToWanted, confirmPart, importParts, setPartQty, type PartsState } from '@/actions/parts';
+import type { InventoryRow } from '@api/lib/queries/parts';
 
 function useDone(state: PartsState, close: () => void) {
   const { toast } = useToast(); const router = useRouter();

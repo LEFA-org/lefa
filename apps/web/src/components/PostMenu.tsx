@@ -1,6 +1,5 @@
-'use client';
 import { Flag, Link2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigation';
 import { DropdownMenu, IconButton, MenuItem, MenuSeparator, useToast } from 'ultima-ds';
 
 export function PostMenu({ postId, mine }: { postId: string; mine: boolean }) {

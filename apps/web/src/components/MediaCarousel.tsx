@@ -1,7 +1,6 @@
-'use client';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import type { MediaRef } from '@/lib/view';
+import type { MediaRef } from '@api/lib/view';
 
 export function MediaCarousel({ media, alt }: { media: MediaRef[]; alt: string }) {
   const [i, setI] = useState(0);

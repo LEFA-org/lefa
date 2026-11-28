@@ -1,8 +1,7 @@
-'use client';
 import { Copy, ImageIcon, KeyRound } from 'lucide-react';
 import { useActionState, useEffect, useState } from 'react';
 import { Alert, Button, Field, Input, Textarea, useToast } from 'ultima-ds';
-import { changePassword, newToken, saveProfile, type SettingsState } from '@/app/actions/settings';
+import { changePassword, newToken, saveProfile, type SettingsState } from '@/actions/settings';
 
 function useResult(state: SettingsState) {
   const { toast } = useToast();

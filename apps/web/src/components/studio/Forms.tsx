@@ -1,7 +1,6 @@
-'use client';
 import { useActionState, useEffect, type ReactNode } from 'react';
 import { Alert, Button, useToast } from 'ultima-ds';
-import type { ActionState } from '@/app/studio/actions';
+import type { ActionState } from '@/actions/studio';
 
 // 서버 액션 폼 — 저장 버튼 · 오류 · 성공 토스트
 export function ActionForm({ action, children, submit = 'Save', footer, encType }: { action: (s: ActionState, f: FormData) => Promise<ActionState>; children: ReactNode; submit?: string; footer?: ReactNode; encType?: string }) {

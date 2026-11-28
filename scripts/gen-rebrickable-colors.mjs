@@ -20,7 +20,7 @@ for (const r of rows) {
   if (code === undefined) { miss.push(`${r.id} ${r.name}`); continue; }
   if (code !== r.id) out[r.id] = code;
 }
-const file = 'apps/web/src/lib/parts/rebrickable-colors.ts';
+const file = 'apps/api/src/lib/parts/rebrickable-colors.ts';
 writeFileSync(file, `// 만든 스크립트: scripts/gen-rebrickable-colors.mjs (Rebrickable colors.csv + LDraw LDConfig.ldr, ${new Date().toISOString().slice(0, 10)})
 // Rebrickable 색 번호 중 LDraw 코드와 다른 것만. 여기에 없고 LDConfig에 있는 번호는 그대로 LDraw 코드로 본다.
 export const REBRICKABLE_TO_LDRAW: Record<number, number> = ${JSON.stringify(out)};

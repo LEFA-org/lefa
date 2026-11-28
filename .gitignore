@@ -7,3 +7,5 @@ dist/
 *.tsbuildinfo
 coverage/
 .storage-test
+build/
+.react-router/

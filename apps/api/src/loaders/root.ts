@@ -1,0 +1,9 @@
+import { getViewer } from '@api/lib/auth';
+import { TEST_MODE } from '@api/lib/commerce/payments';
+import { unreadCount } from '@api/lib/queries/notifications';
+
+// 모든 화면 위: 로그인한 사람 · 안 읽은 알림 수 · 결제 테스트 모드
+export async function load() {
+  const viewer = await getViewer();
+  return { viewer, unread: viewer ? await unreadCount(viewer.id) : 0, testMode: TEST_MODE };
+}

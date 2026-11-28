@@ -1,6 +1,6 @@
-import Link from 'next/link';
+import Link from '@/components/Link';
 import { Avatar } from '@/ui';
-import { profileHref, type CreatorRef } from '@/lib/view';
+import { profileHref, type CreatorRef } from '@api/lib/view';
 
 export function CreatorAvatar({ c, size = 'sm' }: { c: CreatorRef; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' }) {
   return <Avatar name={c.displayName} src={c.avatarUrl ?? undefined} size={size} tone={c.tone} />;

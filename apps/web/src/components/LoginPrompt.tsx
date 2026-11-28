@@ -1,5 +1,4 @@
-'use client';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from '@/lib/navigation';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Dialog } from 'ultima-ds';
 import { LinkButton } from './LinkButton';
