@@ -268,3 +268,38 @@ export const apiTokens = pgTable('api_tokens', {
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index('api_tokens_user_idx').on(t.userId)]);
+
+// ── 부품 (M0: 내 부품 · Wanted List). 부품은 LDraw 번호, 색은 LDraw 색 코드로 저장한다 — 3D 패키지의 parts.json과 같은 기준
+export const partCondition = pgEnum('part_condition', ['new', 'used']);
+// 내 부품. 같은 부품 · 색 · 상태는 한 줄. needsCheck가 있으면 확실히 짝지을 수 없어 "Build this" 계산에서 뺀다
+export const inventoryItems = pgTable('inventory_items', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  condition: partCondition('condition').notNull().default('new'),
+  qty: integer('qty').notNull(),
+  source: text('source').notNull(), // 'bricklink' | 'rebrickable' | 'project' | 'manual' | 'wanted'
+  sourceRef: text('source_ref'),    // 원래 번호(BrickLink ID 등) 또는 프로젝트 이름
+  needsCheck: text('needs_check'),  // 왜 확인이 필요한지
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('inventory_user_part_key').on(t.userId, t.part, t.color, t.condition)]);
+
+export const wantedLists = pgTable('wanted_lists', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('wanted_lists_owner_idx').on(t.ownerId, t.updatedAt)]);
+
+export const wantedLines = pgTable('wanted_lines', {
+  listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  qty: integer('qty').notNull(),
+  received: integer('received').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);

@@ -39,6 +39,7 @@ pnpm seed:covers         # 3D 샘플의 표지를 뷰어 렌더로 (dev 서버�
 | `pnpm db:generate` · `pnpm db:migrate` | 스키마 → 새 마이그레이션 · 적용 |
 | `pnpm model-schema:sync` | Litor `litor_pack` 형식 → JSON Schema → TS 타입 다시 생성 |
 | `pnpm worker` | 워커만 실행 |
+| `pnpm parts:catalog` | LDraw 라이브러리 → 부품 카탈로그(이름 · BrickLink 번호 · 색). 시드가 처음에 한 번 만든다 |
 | `pnpm lefa …` | Litor 연동 CLI — 아래 |
 
 ## Litor에서 올리기

@@ -20,7 +20,8 @@
     "worker": "pnpm --filter @lefa/worker start",
     "lefa": "node apps/worker/src/cli.ts",
     "seed:covers": "node scripts/sample-covers.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "parts:catalog": "pnpm --filter @lefa/worker catalog"
   },
   "devDependencies": {
     "playwright": "1.64.1"
