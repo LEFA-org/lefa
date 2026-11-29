@@ -58,24 +58,26 @@ Numbers are revision numbers (1, 2, 3 …) as people see them, not ids, except w
 
 | Route | Does |
 |---|---|
-| `GET /projects/:id/feedback[?revision=N]` | As before. Each row also has `comment_id` and `status` |
-| `POST /projects/:id/feedback/:commentId/replies` `{ body }` | Reply as the token's user. Same rules and notification as a reply on the web. 201 `{ reply: { id, author, body, created_at } }` |
-| `PATCH /projects/:id/feedback/:commentId` `{ status?: "open"|"resolved", partId?: string }` | `status` resolves or reopens: sets `resolvedBy`/`resolvedAt` and notifies like the web does. `partId` (a Litor PartInstanceId as a decimal string) re-attaches a `needs_review` pin to that part on the pin's revision: `status → open` and the rebase note is kept. Returns the updated row in the shape GET uses |
+| `GET /projects/:id/feedback[?revision=N]` | As before. Each row also has `comment_id` and `status`, and each reply has `id` |
+| `POST /projects/:id/feedback/:commentId/replies` `{ body }` | Reply as the token's user. Same rules and notification as a reply on the web: the body is trimmed, 1–4,000 characters (400 otherwise); the pin's author gets a `reply` notification (and the target's owner, if that isn't the token's user). 201 `{ reply: { id, author, body, created_at } }` |
+| `PATCH /projects/:id/feedback/:commentId` `{ status?: "open"|"resolved", partId?: string, localPoint?: [x,y,z], localNormal?: [x,y,z]|null }` | `status` resolves or reopens: sets `resolvedBy`/`resolvedAt` (reopen clears them) and, like the web, sends the pin's author a `resolved` notification. `partId` (a Litor PartInstanceId as a decimal string) re-attaches a `needs_review` pin to that part on the pin's revision: `status → open`, the anchor becomes a `part` anchor (a connection's other part is dropped) and the rebase note is kept. `localPoint`/`localNormal` (in that part's coordinates, mm) replace the stored point; without them the point is kept, and a pin that had no part must send `localPoint`. A pin that isn't `needs_review`, or a revision that isn't converted → 409; a part that isn't in that revision → 400. Both fields together re-attach first, then set the status. Returns the updated row itself, in the shape GET uses |
 
+`:commentId` must be a root comment (not a reply, not deleted) with a pin on a revision of this project; anything else → 404.
 A comment is never deleted or auto-resolved through this API.
+The web's reply and resolve paths have no block or rate-limit checks today, so neither does this API; both call the same functions (`apps/api/src/lib/feedback.ts`), so a rule added there applies to both.
 
 ## Media
 
 | Route | Does |
 |---|---|
-| `POST /projects/:id/media` multipart | `files` (1–12 images: png/jpeg/webp, up to 20 MB each), `to: "gallery"|"cover"|"post_draft"`. `gallery` appends them to the project's photos. `cover` takes the first file as the cover and also adds it to the gallery. `post_draft` makes a draft post on the project with these photos. 201 `{ media: [{ id, url }], post?: { id, url } }` |
-| `PUT /projects/:id/instructions` multipart | `file` (PDF, up to 64 MB), `revision?`. Sets the project's instructions PDF, replacing any earlier one, the same way the Studio does. 200 `{ instructions: { id, url, bytes } }` |
+| `POST /projects/:id/media` multipart | `files` (1–12 images, up to 20 MB each), `to: "gallery"|"cover"|"post_draft"`. Images are checked by their bytes as in the Studio: PNG, JPEG, WebP or GIF; width and height are read from the file. Every file is checked first, and if one fails nothing is stored (400, or 413 when too large). `gallery` appends them to the project's photos in the order sent; like the Studio, the first becomes the cover if the project has none. `cover` takes the first file as the cover and also adds them all to the gallery. `post_draft` makes a draft post (`visibility: draft`, `kind: progress`, empty body) on the project with these photos in order; they don't go into the gallery. 201 `{ media: [{ id, url }], post?: { id, url } }`, where `post.url` is the Studio page that edits the draft |
+| `PUT /projects/:id/instructions` multipart | `file` (PDF, checked by its `%PDF-` header, up to 50 MB — the Studio's limit). Sets the project's instructions PDF, replacing any earlier one, the same way the Studio does: one PDF per project (`projects.instructions_media_id`), and the project's `kind` is left as it is. A non-PDF → 400, too large → 413. 200 `{ instructions: { id, url, bytes } }` |
 
 ## Parts
 
 | Route | Does |
 |---|---|
-| `POST /projects/:id/wanted` `{ name?, revision?, lines: [{ part, color, qty }] }` | Makes a Wanted list from Litor's parts list. `part` is the LDraw part number without `.dat`; `color` is the LDraw colour code. Lines with the same part and colour are summed. 201 `{ wanted: { id, url } }`. Litor opens `url` in the browser; inventory, quote and checkout stay on the web |
+| `POST /projects/:id/wanted` `{ name?, revision?, lines: [{ part, color, qty }] }` | Makes a Wanted list from Litor's parts list. `part` is the LDraw part number without `.dat` (a trailing `.dat` is dropped, case is folded to lower); `color` is the LDraw colour code, a whole number from 0; `qty` is a whole number from 1 to 100,000. 1–5,000 lines; the first bad line → 400 `Line N: …` and nothing is made. Lines with the same part and colour are summed. `revision` (a number) links the list to that revision, 404 if the project has none. `name` defaults to `<title> — parts` (plus ` (vN)`). Parts aren't checked against the catalogue, as with the web's "missing parts" list. 201 `{ wanted: { id, url } }`, `url` = `/library/wanted/<id>`. Litor opens `url` in the browser; inventory, quote and checkout stay on the web |
 
 ## Limits and safety
 - Tokens are hashed at rest (as now). `DELETE /token` removes the row.

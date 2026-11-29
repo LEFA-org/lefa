@@ -1,38 +1,16 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
-import { comments, notifications, posts, projects } from '@lefa/db';
+import { comments } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { postComment, type CommentResult as Result } from '@api/lib/feedback';
 
-export type CommentResult = { ok: true; id: string } | { ok: false; needLogin?: true; error?: string };
-
-async function ownerOf(kind: 'post' | 'project', id: string): Promise<string | null> {
-  if (kind === 'post') { const [p] = await db.select({ o: posts.authorId }).from(posts).where(eq(posts.id, id)); return p?.o ?? null; }
-  const [p] = await db.select({ o: projects.ownerId }).from(projects).where(eq(projects.id, id)); return p?.o ?? null;
-}
+export type CommentResult = Result;
 
 export async function addComment(kind: 'post' | 'project', targetId: string, body: string, parentId?: string): Promise<CommentResult> {
   const v = await getViewer();
   if (!v) return { ok: false, needLogin: true };
-  const text = body.trim();
-  if (!text) return { ok: false, error: 'Write something first.' };
-  if (text.length > 4000) return { ok: false, error: 'Keep it under 4,000 characters.' };
-  let rootId = parentId ?? null;
-  if (parentId) {
-    const [p] = await db.select().from(comments).where(and(eq(comments.id, parentId), isNull(comments.deletedAt)));
-    if (!p || p.targetId !== targetId) return { ok: false, error: 'That thread is gone.' };
-    rootId = p.parentId ?? p.id; // 답글은 한 단계만
-  }
-  const [c] = await db.insert(comments).values({ authorId: v.id, targetKind: kind, targetId, parentId: rootId, body: text }).returning({ id: comments.id });
-  const owner = await ownerOf(kind, targetId);
-  const notify = new Set<string>();
-  if (owner && owner !== v.id) notify.add(owner);
-  if (rootId) { const [root] = await db.select({ a: comments.authorId }).from(comments).where(eq(comments.id, rootId)); if (root && root.a !== v.id) notify.add(root.a); }
-  for (const userId of notify) {
-    await db.insert(notifications).values({ userId, kind: rootId ? 'reply' : 'comment', actorId: v.id, targetKind: kind, targetId, data: { commentId: c!.id, excerpt: text.slice(0, 140) } });
-  }
-  revalidatePath(kind === 'post' ? `/posts/${targetId}` : `/projects/${targetId}`);
-  return { ok: true, id: c!.id };
+  return postComment(v.id, kind, targetId, body, parentId);
 }
 
 export async function deleteComment(id: string): Promise<CommentResult> {
