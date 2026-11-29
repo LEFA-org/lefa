@@ -55,5 +55,7 @@ pnpm lefa new "Moon base"                                            # 새 비�
 pnpm lefa publish model.litor --project <id> --label "Longer legs"   # 새 버전 → 변환 → 현재 버전
 pnpm lefa source --project <id> --revision 3                         # 올린 원본 그대로 내려받기
 pnpm lefa feedback --project <id> --json                             # 부품(안정 ID)에 고정된 댓글
+pnpm lefa reply --project <id> --comment <comment_id> "Fixed in v3"  # 핀 댓글에 답글 (웹과 같은 알림)
+pnpm lefa resolve --project <id> --comment <comment_id> [--reopen]   # 해결 · 다시 열기
 ```
 API 전체(계정 · 브라우저 로그인 · 프로젝트 · 공개 · Sync의 base 확인 · 원본 내려받기 · 피드백 · 미디어 · Wanted)는 [`docs/litor-api.md`](docs/litor-api.md). 모두 `/api/litor/v1` 아래, Bearer 토큰 (코드 교환만 빼고).
