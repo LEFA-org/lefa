@@ -4,6 +4,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { createHash } from 'node:crypto';
+import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from './wire';
 import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
 import * as files from './routes/files';
@@ -37,6 +40,23 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
 
 const app = new Hono();
 app.use('*', (c, next) => runInRequest(c, next));
+
+// ── 크기 제한: 본문을 읽기 전에 자른다 (Content-Length, 없으면 읽으면서 센다). Import 압축(4GB)은 그 경로가 스트리밍으로 직접 센다
+const MB = 1024 * 1024;
+const tooBig = (max: number) => bodyLimit({ maxSize: max, onError: (c) => c.json({ error: `That request is larger than ${Math.round(max / MB)} MB.` }, 413) });
+const rpcLimit = tooBig(300 * MB); // 사진 여러 장 · 모델 64MB · 동영상 100MB
+app.use('/api/rpc/*', (c, next) => rpcLimit(c, next));
+const LITOR_LIMITS: [RegExp, number][] = [[/\/revisions$/, 70 * MB], [/\/media$/, 250 * MB], [/\/instructions$/, 55 * MB]];
+const litorDefault = tooBig(MB); const litorBig = new Map(LITOR_LIMITS.map(([re, n]) => [re, tooBig(n)]));
+app.use('/api/litor/v1/*', async (c, next) => {
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
+  // 쓰기 횟수: 토큰마다 (토큰 원문은 키에 남기지 않는다)
+  const auth = c.req.header('authorization') ?? '';
+  const [limit, win] = LIMITS.litorWritesPerToken;
+  if (auth && rateLimited(`litor:${createHash('sha256').update(auth).digest('hex').slice(0, 16)}`, limit, win)) return c.json({ error: SLOW_DOWN }, 429);
+  const big = LITOR_LIMITS.find(([re]) => re.test(c.req.path));
+  return (big ? litorBig.get(big[0])! : litorDefault)(c, next);
+});
 
 const reply = (c: Context, body: Envelope, status = 200) => c.body(encode(body), status as 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
 

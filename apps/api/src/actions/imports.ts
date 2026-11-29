@@ -5,6 +5,7 @@ import { importGroups, importItems, importJobs, projects } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { suggestGroups } from '@api/lib/import/group';
 import { cleanupImport, importedBefore, stashMedia } from '@api/lib/import/run';
 import { revalidatePath } from '@api/request';
@@ -24,6 +25,7 @@ export async function createImport(source: Source, title: string, targetProjectI
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
   if (!['instagram', 'files'].includes(source)) return { error: 'This source isn’t available yet.' };
+  if (rateLimited(`import:${v.id}`, ...LIMITS.importsPerUser)) return { error: SLOW_DOWN };
   let target: string | null = null;
   if (targetProjectId) {
     const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, targetProjectId), eq(projects.ownerId, v.id)));

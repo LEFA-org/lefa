@@ -14,6 +14,8 @@ const proxy = (c) => {
   // 브라우저가 본 주소 (Google 로그인 돌아올 주소 등). 앞에 프록시가 이미 붙였으면 그대로 둔다
   if (!headers.has('x-forwarded-host')) headers.set('x-forwarded-host', u.host);
   if (!headers.has('x-forwarded-proto')) headers.set('x-forwarded-proto', u.protocol.replace(':', ''));
+  // 요청한 사람의 IP (API의 횟수 제한이 쓴다). 앞에 다른 프록시가 있으면 그 값을 그대로 넘긴다
+  if (!headers.has('x-forwarded-for')) { const ip = c.env?.incoming?.socket?.remoteAddress; if (ip) headers.set('x-forwarded-for', ip); }
   return fetch(api + u.pathname + u.search, { method: c.req.method, headers, body: c.req.raw.body, duplex: 'half', redirect: 'manual' });
 };
 app.all('/api/*', proxy);

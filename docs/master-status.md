@@ -20,7 +20,7 @@
 | 05 3D | 5 | 5 | 2 | 0 |
 | 06 Import | 4 | 11 | 8 | 1 |
 | 07 Litor | 9 | 6 | 4 | 0 |
-| 08 보안 | 4 | 4 | 4 | 0 |
+| 08 보안 | 4 | 5 | 3 | 0 |
 | 09 Build Ready | 3 | 5 | 3 | 0 |
 | 10 Build Mode | 1 | 4 | 3 | 0 |
 | 11 Easy Buy | 11 | 3 | 2 | 5 |
@@ -178,7 +178,7 @@
 | 08-07 | Missing | 갤러리 · PDF 변경이 공개 화면에 바로 반영된다 |
 | 08-08 | Partial | 1회용 코드 · loopback은 있음, PKCE 없음, state를 서버가 확인하지 않음 |
 | 08-09 | Partial | 해시 저장 · 폐기는 있음, 만료 · scope 없음 |
-| 08-10 | Missing | 속도 제한 없음, multipart를 다 읽은 뒤에야 413 |
+| 08-10 | Partial | 본문을 읽기 전에 413(RPC 300MB, Litor 업로드 70 · 사진 250 · 설명서 55 · 그 밖 1MB), Litor 쓰기 토큰마다 분당 120, 가입 · 로그인 IP마다, 업로드 사용자마다 시간당 30 · 변환 대기 5개, Import 시간당 10(`limits.int.test.ts`). 남은 것: 프로세스 여러 대일 때 공유 저장소, 큐 전체 상한 |
 | 08-11 | Partial | 웹 · Litor가 같은 `lib/access.ts`로 공개 여부 · 댓글 허용 · 차단 · 1분 10개 제한을 본다(`access.int.test.ts`). 남은 것: IP 단위 제한(08-10) |
 | 08-12 | Done | `/files/media/*`는 쓰인 곳을 보고 누구나 · 팔로워 · 올린 사람만 · 404(`lib/media-access.ts`, `media-access.int.test.ts`). 공개 파일 1시간 캐시, 나만 보는 파일 no-store, 3D 패키지 `private, max-age=3600` |
 
