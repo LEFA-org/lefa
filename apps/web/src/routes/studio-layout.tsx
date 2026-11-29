@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, FilePlus2, FileText, FolderOpen, FolderPlus, LayoutDashboard, MessageSquareText, Plus, Upload } from 'lucide-react';
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Upload } from 'lucide-react';
 import { Suspense } from 'react';
 import { Outlet, useLoaderData } from 'react-router';
 import { DropdownMenu, MenuItem } from 'ultima-ds';
@@ -35,12 +35,14 @@ export default function StudioLayout() {
               <MenuItem icon={<FilePlus2 size={16} />} onClick={() => router.push('/studio/posts/new')}>New post</MenuItem>
               <MenuItem icon={<FolderPlus size={16} />} onClick={() => router.push('/studio/projects/new')}>New project</MenuItem>
               <MenuItem icon={<Upload size={16} />} onClick={() => router.push('/studio/projects?pick=upload')}>Upload model version</MenuItem>
+              <MenuItem icon={<Import size={16} />} onClick={() => router.push('/studio/import/new')}>Import creations</MenuItem>
             </DropdownMenu>
             <nav className="lf-studio__nav" aria-label="Studio">
               <NavLink href="/studio" match="/studio" exact plain><LayoutDashboard size={18} />Dashboard</NavLink>
               <NavLink href="/studio/projects" match="/studio/projects" plain><FolderOpen size={18} />Projects</NavLink>
               <NavLink href="/studio/posts" match="/studio/posts" plain><FileText size={18} />Posts</NavLink>
               <NavLink href="/studio/feedback" match="/studio/feedback" plain><MessageSquareText size={18} />Feedback{todo > 0 && <span className="lf-count">{todo}</span>}</NavLink>
+              <NavLink href="/studio/import" match="/studio/import" plain><Import size={18} />Import</NavLink>
             </nav>
             <div className="lf-studio__foot">
               <Link href="/explore" className="lf-studio__footlink"><ArrowLeft size={16} />Back to Lefa</Link>

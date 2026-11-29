@@ -1,0 +1,81 @@
+// Studio › Import 화면이 읽는 것
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { importGroups, importItems, importJobs, projects, projectSources } from '@lefa/db';
+import { db } from '../db';
+import { mediaUrl } from '../storage';
+
+export type ImportJobRow = {
+  id: string; source: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; title: string; status: string; step: string;
+  stats: { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; account?: string | null };
+  error: string | null; createdAt: string; completedAt: string | null; targetProjectId: string | null;
+};
+const toJob = (j: typeof importJobs.$inferSelect): ImportJobRow => ({
+  id: j.id, source: j.source, title: j.title, status: j.status, step: j.step, stats: j.stats, error: j.error,
+  createdAt: j.createdAt.toISOString(), completedAt: j.completedAt?.toISOString() ?? null, targetProjectId: j.targetProjectId,
+});
+
+export async function listImportJobs(userId: string, f: { source?: string; status?: string } = {}, limit = 100): Promise<ImportJobRow[]> {
+  const where = [eq(importJobs.userId, userId)];
+  if (f.source) where.push(eq(importJobs.source, f.source as never));
+  if (f.status === 'active') where.push(inArray(importJobs.status, ['created', 'fetching', 'ready', 'processing']));
+  else if (f.status) where.push(eq(importJobs.status, f.status as never));
+  return (await db.select().from(importJobs).where(and(...where)).orderBy(desc(importJobs.createdAt)).limit(limit)).map(toJob);
+}
+
+export async function importOverview(userId: string) {
+  const [s] = await db.execute(sql`
+    select (select count(distinct g.project_id)::int from import_groups g join import_jobs j on j.id = g.job_id where j.user_id = ${userId} and g.project_id is not null) as imported,
+           (select count(distinct g.project_id)::int from import_groups g join import_jobs j on j.id = g.job_id join projects p on p.id = g.project_id where j.user_id = ${userId} and p.status = 'draft') as drafts`) as unknown as { imported: number; drafts: number }[];
+  return { imported: s?.imported ?? 0, drafts: s?.drafts ?? 0, connected: 0 };
+}
+
+export async function ownImportJob(userId: string, id: string): Promise<ImportJobRow | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const [j] = await db.select().from(importJobs).where(and(eq(importJobs.id, id), eq(importJobs.userId, userId)));
+  return j ? toJob(j) : null;
+}
+
+export type ImportItemView = {
+  id: string; caption: string; takenAt: string | null; folder: string | null; selected: boolean; status: string; error: string | null;
+  groupId: string | null; role: 'cover' | 'gallery' | 'build_log'; media: { key: string; url: string; video: boolean; width: number | null; height: number | null }[];
+  duplicateOf: { projectId: string | null; postId: string | null } | null; projectId: string | null; postId: string | null;
+};
+export type ImportGroupView = {
+  id: string; title: string; description: string; category: string; tags: string[]; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null;
+  coverKey: string | null; suggested: boolean; status: string; error: string | null; projectId: string | null; postId: string | null;
+};
+
+export async function importJobDetail(userId: string, id: string) {
+  const job = await ownImportJob(userId, id);
+  if (!job) return null;
+  const items = await db.select().from(importItems).where(eq(importItems.jobId, id)).orderBy(importItems.position);
+  const groups = await db.select().from(importGroups).where(eq(importGroups.jobId, id)).orderBy(importGroups.position);
+  // 이미 가져온 원본: 다른 작업에서 imported가 된 같은 externalId
+  const prior = items.length ? await db.select({ e: importItems.externalId, projectId: importItems.projectId, postId: importItems.postId }).from(importItems)
+    .innerJoin(importJobs, eq(importJobs.id, importItems.jobId))
+    .where(and(eq(importJobs.userId, userId), ne(importItems.jobId, id), eq(importItems.status, 'imported'), inArray(importItems.externalId, items.map((i) => i.externalId)))) : [];
+  const dup = new Map(prior.map((p) => [p.e, { projectId: p.projectId, postId: p.postId }]));
+  return {
+    job,
+    items: items.map((i): ImportItemView => ({
+      id: i.id, caption: i.caption, takenAt: i.takenAt?.toISOString() ?? null, folder: i.folder, selected: i.selected, status: i.status, error: i.error,
+      groupId: i.groupId, role: i.role, media: i.media.map((m) => ({ key: m.key, url: mediaUrl(m.key), video: m.mime.startsWith('video/'), width: m.width, height: m.height })),
+      duplicateOf: dup.get(i.externalId) ?? null, projectId: i.projectId, postId: i.postId,
+    })),
+    groups: groups.map((g): ImportGroupView => ({
+      id: g.id, title: g.title, description: g.description, category: g.category, tags: g.tags, mode: g.mode as ImportGroupView['mode'], targetProjectId: g.targetProjectId,
+      coverKey: g.coverKey, suggested: g.suggested, status: g.status, error: g.error, projectId: g.projectId, postId: g.postId,
+    })),
+  };
+}
+
+/** 기존 프로젝트에 더하기 — 고를 수 있는 내 프로젝트 */
+export async function myProjectChoices(userId: string) {
+  return db.select({ id: projects.id, title: projects.title, status: projects.status }).from(projects).where(and(eq(projects.ownerId, userId), ne(projects.status, 'archived'))).orderBy(desc(projects.updatedAt)).limit(100);
+}
+
+/** 공개 프로젝트의 "Original sources" */
+export async function sourcesFor(projectId: string) {
+  return (await db.select().from(projectSources).where(eq(projectSources.projectId, projectId)).orderBy(projectSources.sharedAt))
+    .map((s) => ({ provider: s.provider, url: s.url, label: s.label, sharedAt: s.sharedAt?.toISOString() ?? null }));
+}

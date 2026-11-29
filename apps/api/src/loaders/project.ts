@@ -6,6 +6,7 @@ import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
 import { postsForProject } from '@api/lib/queries/posts';
 import { bom, instructionsFile, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
+import { sourcesFor } from '@api/lib/queries/imports';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -21,14 +22,17 @@ export async function load({ params, sp }: LoadArgs) {
   const sel = sp.v ? p.revisions.find((r) => String(r.number) === sp.v && r.status === 'ready') ?? p.current : p.current;
   const access = sel ? await revisionAccess(viewerId, sel.id) : null;
   const has3d = !!(sel && sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);
-  const [parts, posts, instructions, pinCount, size] = await Promise.all([
+  const [parts, posts, instructions, pinCount, size, sources] = await Promise.all([
     sel && access?.canParts ? bom(sel.id) : null,
     postsForProject(viewerId, p.id),
     instructionsFile(p.id),
     has3d ? projectPinCount(p.id) : 0,
     has3d && access?.packageKey ? modelSize(access.packageKey) : null,
+    sourcesFor(p.id),
   ]);
-  const tabs = TABS.filter(([t]) => (t === '3d' ? has3d : t === 'instructions' ? (!!parts?.steps.length && p.kind === 'buildable') || !!instructions : t === 'parts' ? !!sel : true));
+  // 있는 것만 탭으로 (사진만 있는 프로젝트도 그대로 — 3D · 부품 · 설명서를 요구하지 않는다)
+  const tabs = TABS.filter(([t]) => (t === '3d' ? has3d : t === 'instructions' ? (!!parts?.steps.length && p.kind === 'buildable') || !!instructions : t === 'parts' ? !!sel
+    : t === 'gallery' ? p.media.length > 0 : t === 'log' ? posts.length > 0 : true));
   const tab: Tab = (tabs.find(([t]) => t === sp.tab)?.[0] ?? 'overview') as Tab;
   const counts = { gallery: p.media.length, log: posts.length, parts: parts?.lines.length ?? 0 };
   const specs = { pieces: parts?.total ?? sel?.partCount ?? null, kinds: parts?.lines.length ?? null, size, steps: parts?.steps.length || null };
@@ -52,7 +56,7 @@ export async function load({ params, sp }: LoadArgs) {
   // Overview 오른쪽 Parts 카드: 많이 쓰인 부품 3개
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
-    p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, pinCount, topParts,
+    p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, pinCount, topParts, sources,
     log, discussion, partsTab, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
   };
 }

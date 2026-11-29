@@ -3,7 +3,8 @@ import { eq, sql } from 'drizzle-orm';
 import { jobs, type Db } from '@lefa/db';
 import { convertRevision } from './convert';
 
-export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean } };
+// import_*는 워커가 apps/api의 가져오기 코드로 돌린다 (apps/worker/src/imports.ts)
+export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string } };
 export type JobKind = keyof JobPayloads;
 const MAX_ATTEMPTS = 3;
 
@@ -13,7 +14,7 @@ export async function enqueue<K extends JobKind>(db: Db, kind: K, payload: JobPa
   return j!.id;
 }
 
-type Claimed = { id: string; kind: JobKind; payload: Record<string, unknown>; attempts: number };
+export type Claimed = { id: string; kind: JobKind; payload: Record<string, unknown>; attempts: number };
 
 export async function claim(db: Db): Promise<Claimed | null> {
   // 오래 잠긴 작업(워커가 죽은 경우)은 10분 뒤 다시 가져간다

@@ -15,10 +15,13 @@
     "@lefa/pipeline": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
-    "superjson": "^2.2.7"
+    "superjson": "^2.2.7",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/yauzl": "^3.4.0",
+    "fflate": "^0.8.3",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
     "vitest": "^4.1.1"
