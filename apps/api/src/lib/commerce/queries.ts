@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
-  customerOrders, orderEvents, orderLines, payments, procurementLines, procurementOrders, purchaseQuotes, quoteAllocations, quoteLines, refunds,
+  customerOrders, orderEvents, orderLines, payments, procurementLines, procurementOrders, purchaseQuotes, quoteAllocations, quoteLines, quoteOptionLines, quoteOptions, refunds,
   shipmentLines, shipments, supplierOffers, suppliers, users, wantedLists,
 } from '@lefa/db';
 import { db } from '../db';
 import { catalog } from '../parts/catalog';
 import { colorInfo, partInfo } from '../parts/lookup';
+import { arrival, OPTION_KEYS, OPTION_LABEL, type OptionKey } from './options';
 import { freshQuote } from './service';
 
 type Cat = Awaited<ReturnType<typeof catalog>>;
@@ -17,7 +18,20 @@ export async function quoteView(quoteId: string) {
   const q = await freshQuote(quoteId); if (!q) return null;
   const [cat, lines, list] = await Promise.all([catalog(), db.select().from(quoteLines).where(eq(quoteLines.quoteId, quoteId)), q.wantedListId ? db.select({ name: wantedLists.name }).from(wantedLists).where(eq(wantedLists.id, q.wantedListId)) : []]);
   const view: QuoteLineView[] = lines.map((l) => ({ ...l, ...named(cat, l.part, l.color) })).sort((a, b) => order(a.status) - order(b.status));
-  return { ...q, listName: list[0]?.name ?? null, lines: view, partial: view.some((l) => l.status !== 'ok') };
+  return { ...q, listName: list[0]?.name ?? null, lines: view, partial: view.some((l) => l.status !== 'ok'), options: q.sourcing === 'bricklink' && q.status !== 'reviewing' ? await buyerOptions(q.id, q.reviewedAt ?? q.createdAt) : [] };
+}
+
+export type BuyerOption = { key: OptionKey; label: string; partsKrw: number; shippingKrw: number; totalKrw: number; leadDays: number; arrives: { from: Date; to: Date; text: string }; used: boolean; kinds: number; pieces: number;
+  lines: Record<string, { condition: 'new' | 'used'; sellUnitKrw: number }> };
+/** 구매자에게 보낸 제안 (켠 것만, 정해진 순서) */
+async function buyerOptions(quoteId: string, sentAt: Date): Promise<BuyerOption[]> {
+  const opts = (await db.select().from(quoteOptions).where(and(eq(quoteOptions.quoteId, quoteId), eq(quoteOptions.included, true)))).filter((o) => o.totalKrw !== null);
+  const rows = opts.length ? await db.select({ p: quoteOptionLines, qty: quoteLines.qtyRequested }).from(quoteOptionLines).innerJoin(quoteLines, eq(quoteLines.id, quoteOptionLines.quoteLineId)).where(inArray(quoteOptionLines.optionId, opts.map((o) => o.id))) : [];
+  return opts.sort((a, b) => OPTION_KEYS.indexOf(a.key) - OPTION_KEYS.indexOf(b.key)).map((o) => {
+    const mine = rows.filter((r) => r.p.optionId === o.id && r.p.sellUnitKrw);
+    return { key: o.key, label: OPTION_LABEL[o.key], partsKrw: o.partsKrw!, shippingKrw: o.shippingKrw!, totalKrw: o.totalKrw!, leadDays: o.leadDays, arrives: arrival(o.leadDays, sentAt), used: mine.some((r) => r.p.condition === 'used'),
+      kinds: mine.length, pieces: mine.reduce((s, r) => s + r.qty, 0), lines: Object.fromEntries(mine.map((r) => [r.p.quoteLineId, { condition: r.p.condition, sellUnitKrw: r.p.sellUnitKrw! }])) };
+  });
 }
 const order = (s: string) => ['blocked', 'unavailable', 'partial', 'pending', 'ok'].indexOf(s);
 
@@ -49,7 +63,7 @@ export async function orderView(orderId: string, buyerId: string | null) {
     db.select().from(orderEvents).where(eq(orderEvents.orderId, orderId)).orderBy(asc(orderEvents.createdAt)),
     db.select().from(refunds).where(eq(refunds.orderId, orderId)).orderBy(asc(refunds.createdAt)),
     db.select().from(payments).where(eq(payments.orderId, orderId)),
-    db.select({ po: procurementOrders, supplier: suppliers.name }).from(procurementOrders).innerJoin(suppliers, eq(suppliers.id, procurementOrders.supplierId)).where(eq(procurementOrders.orderId, orderId)).orderBy(asc(procurementOrders.createdAt)),
+    db.select({ po: procurementOrders, supplier: suppliers.name, supplierKind: suppliers.kind }).from(procurementOrders).innerJoin(suppliers, eq(suppliers.id, procurementOrders.supplierId)).where(eq(procurementOrders.orderId, orderId)).orderBy(asc(procurementOrders.createdAt)),
   ]);
   const sum = (rows: { l: { orderLineId: string; qty: number }; status: string }[], id: string, delivered?: boolean) => rows.filter((r) => r.l.orderLineId === id && (!delivered || r.status === 'delivered')).reduce((s, r) => s + r.l.qty, 0);
   const view: OrderLineView[] = lines.map((l) => ({ id: l.id, part: l.part, color: l.color, ...named(cat, l.part, l.color), condition: l.condition, qty: l.qty, unitKrw: l.unitKrw, cancelled: l.qtyCancelled,
@@ -57,7 +71,7 @@ export async function orderView(orderId: string, buyerId: string | null) {
   const refunded = refundRows.filter((r) => r.state === 'done').reduce((s, r) => s + r.amountKrw, 0);
   const poLines = pos.length ? await db.select().from(procurementLines).where(inArray(procurementLines.procurementOrderId, pos.map((p) => p.po.id))) : [];
   return { ...o, lines: view, shipments: ships, events, refunds: refundRows, refundedKrw: refunded, payment: pay[0] ?? null,
-    purchaseOrders: pos.map((p) => ({ ...p.po, supplier: p.supplier, lines: poLines.filter((l) => l.procurementOrderId === p.po.id).map((l) => { const ol = view.find((v) => v.id === l.orderLineId)!; return { ...l, name: ol.name, part: ol.part, colorName: ol.colorName, rgb: ol.rgb }; }) })),
+    purchaseOrders: pos.map((p) => ({ ...p.po, supplier: p.supplier, supplierKind: p.supplierKind, lines: poLines.filter((l) => l.procurementOrderId === p.po.id).map((l) => { const ol = view.find((v) => v.id === l.orderLineId)!; return { ...l, name: ol.name, part: ol.part, colorName: ol.colorName, rgb: ol.rgb }; }) })),
     canAdd: view.some((l) => l.delivered > l.added) };
 }
 
@@ -89,7 +103,7 @@ export async function opsOrders() {
 export async function opsSuppliers() {
   return db.select({ s: suppliers, offers: sql<number>`(select count(*)::int from supplier_offers o where o.supplier_id = suppliers.id)`,
     live: sql<number>`(select count(*)::int from supplier_offers o where o.supplier_id = suppliers.id and o.certainty = 'confirmed' and o.valid_until > now())`,
-    checkedAt: sql<string | null>`(select max(checked_at) from supplier_offers o where o.supplier_id = suppliers.id)` }).from(suppliers).orderBy(asc(suppliers.name));
+    checkedAt: sql<string | null>`(select max(checked_at) from supplier_offers o where o.supplier_id = suppliers.id)` }).from(suppliers).where(eq(suppliers.kind, 'direct')).orderBy(asc(suppliers.name));
 }
 export async function allocationsOf(quoteId: string) {
   return db.select({ a: quoteAllocations, supplier: suppliers.name }).from(quoteAllocations).innerJoin(quoteLines, eq(quoteLines.id, quoteAllocations.quoteLineId)).innerJoin(suppliers, eq(suppliers.id, quoteAllocations.supplierId)).where(eq(quoteLines.quoteId, quoteId));

@@ -112,3 +112,17 @@
   .lf-header, .lf-tabbar, .lf-testmode, .lf-cm-crumbs, .lf-dc-mbar, .lf-dc .ult-button, .lf-dc [aria-label='Help'] { display: none !important; }
 }
 .lf-cm-intro .lf-code { padding: 1px 5px; }
+
+/* 견적 제안 (싸게 · 빠르게 · 중고 포함) — 구매자 DC04 · 운영자 OPS02 */
+.lf-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.lf-opt { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--color-border-default); border-radius: 12px; background: var(--color-bg-surface-1); cursor: pointer; }
+.lf-opt[data-on] { border-color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-text-primary); }
+.lf-opt:focus-within { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-opt__head { display: flex; align-items: center; gap: 8px; }
+.lf-opt__head input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-action-primary); }
+.lf-opt__name { font-weight: 500; }
+.lf-opt__price { font-size: 22px; line-height: 28px; font-weight: 600; }
+.lf-opt-sep { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-opt-table td:nth-child(n+3):nth-child(-n+5) { width: 130px; }
+.lf-opt-lines select { min-width: 120px; }
+.lf-opt-lines th { vertical-align: top; }
