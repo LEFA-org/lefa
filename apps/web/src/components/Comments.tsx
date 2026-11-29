@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Link2, MapPin, MessageCircle, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Heart, Link2, MapPin, MessageCircle, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import Link from '@/components/Link';
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
@@ -10,6 +10,7 @@ import type { CommentData } from '@api/lib/queries/comments';
 import { plural, profileHref, timeAgo, viewerRef } from '@api/lib/view';
 import { CreatorAvatar } from './CreatorChip';
 import { useLoginPrompt } from './LoginPrompt';
+import { CommentLikeButton } from './SocialButtons';
 
 const STATUS = { open: null, resolved: { l: 'Resolved', c: 'success' }, needs_review: { l: 'Needs review', c: 'warning' } } as const;
 type Target = { kind: 'post' | 'project'; id: string };
@@ -39,7 +40,7 @@ const repliesOf = (t: CommentData) => t.replies.length;
 const sortThreads = (list: CommentData[], s: Sort) => [...list].sort((a, b) =>
   s === 'oldest' ? a.createdAt.localeCompare(b.createdAt)
   : s === 'newest' ? b.createdAt.localeCompare(a.createdAt)
-  : repliesOf(b) - repliesOf(a) || b.createdAt.localeCompare(a.createdAt));
+  : b.likes - a.likes || repliesOf(b) - repliesOf(a) || b.createdAt.localeCompare(a.createdAt));
 
 function Composer({ onSubmit, placeholder, autoFocus, initial = '', onCancel, submitLabel = 'Post', onAttach, attachHref, compact, avatar, main }: {
   onSubmit: (body: string) => Promise<boolean>; placeholder: string; autoFocus?: boolean; initial?: string; onCancel?: () => void; submitLabel?: string;
@@ -104,8 +105,9 @@ function CommentItem({ c, pinHref, onReply, authorId, canResolve, noPin }: { c: 
             {pinHref && <Link href={pinHref(a.number)} className="lf-link lf-caption" aria-label={`Show pin ${a.number} in 3D`}>View on model</Link>}
           </div>
         )}
-        {!editing && (onReply || (a && canResolve)) && (
+        {!editing && (
           <div className="lf-row lf-comment__actions">
+            <CommentLikeButton commentId={c.id} liked={c.liked} count={c.likes} />
             {onReply && <button type="button" className="lf-textbtn" onClick={onReply}>Reply</button>}
             {a && canResolve && <ResolveButton commentId={c.id} resolved={a.status === 'resolved'} text />}
           </div>
@@ -250,7 +252,7 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
               <span className="lf-tcard__main">
                 <span className="lf-row" style={{ gap: 6 }}><CreatorAvatar c={t.author} size="xs" /><b>{t.author.displayName}</b><span className="lf-caption">{timeAgo(t.createdAt)}</span></span>
                 <span className="lf-clamp2 lf-tcard__body">{t.body}</span>
-                <span className="lf-row" style={{ gap: 8 }}>{a && <PartChip c={t} />}{t.replies.length > 0 && <span className="lf-caption lf-row" style={{ gap: 4, whiteSpace: 'nowrap' }}><MessageCircle size={12} />{plural(t.replies.length, 'reply', 'replies')}</span>}</span>
+                <span className="lf-row" style={{ gap: 8 }}>{a && <PartChip c={t} />}{t.likes > 0 && <span className="lf-caption lf-row" style={{ gap: 4, whiteSpace: 'nowrap' }}><Heart size={12} fill={t.liked ? 'currentColor' : 'none'} aria-hidden />{t.likes}</span>}{t.replies.length > 0 && <span className="lf-caption lf-row" style={{ gap: 4, whiteSpace: 'nowrap' }}><MessageCircle size={12} />{plural(t.replies.length, 'reply', 'replies')}</span>}</span>
               </span>
             </button>
           );
@@ -293,7 +295,7 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
       </div>
       <div className="lf-discuss__foot">
         {signedIn
-          ? <Composer compact placeholder="Add a comment" submitLabel="Post" onAttach={onAttach} onSubmit={(b) => post(b)} />
+          ? <Composer compact placeholder="Add a comment" submitLabel="Post" onAttach={onAttach} onSubmit={async (b) => { const ok = await post(b); if (ok) setTab('all'); return ok; }} /* 핀 없는 댓글은 All에만 보인다 */ />
           : <button type="button" className="lf-composer lf-composer--ghost" onClick={() => prompt('comment')}>Log in to add a comment</button>}
       </div>
     </section>

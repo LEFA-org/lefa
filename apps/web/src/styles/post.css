@@ -187,3 +187,7 @@ button.lf-tcard:hover { background: var(--color-bg-hover); }
 }
 .lf-postpage .lf-comments { border-top: 0; padding-top: 4px; }
 .lf-discuss__foot .lf-composer--ghost { width: 100%; }
+
+/* 댓글 좋아요 "♡ 24" */
+.lf-clike { display: inline-flex; align-items: center; gap: 4px; }
+.lf-clike[aria-pressed="true"] { color: var(--color-text-primary); }

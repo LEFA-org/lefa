@@ -1,6 +1,6 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
-import { follows, likes, notifications, posts, saves } from '@lefa/db';
+import { commentLikes, comments, follows, likes, notifications, posts, saves } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 
@@ -35,5 +35,17 @@ export async function toggleFollow(userId: string): Promise<Toggle> {
   if (del.length) return { ok: true, on: false };
   await db.insert(follows).values({ followerId: v.id, followeeId: userId });
   await db.insert(notifications).values({ userId, kind: 'follow', actorId: v.id, data: {} });
+  return { ok: true, on: true };
+}
+
+/** 댓글 좋아요 — 지워진 댓글에는 못 누른다. 수는 화면이 따로 센다 (알림은 보내지 않는다) */
+export async function toggleCommentLike(commentId: string): Promise<Toggle> {
+  const v = await getViewer();
+  if (!v) return { ok: false, needLogin: true };
+  const del = await db.delete(commentLikes).where(and(eq(commentLikes.userId, v.id), eq(commentLikes.commentId, commentId))).returning();
+  if (del.length) return { ok: true, on: false };
+  const [c] = await db.select({ id: comments.id }).from(comments).where(and(eq(comments.id, commentId), isNull(comments.deletedAt)));
+  if (!c) return { ok: true, on: false };
+  await db.insert(commentLikes).values({ userId: v.id, commentId }).onConflictDoNothing();
   return { ok: true, on: true };
 }
