@@ -11,6 +11,8 @@ export const EVENTS = [
   { kind: 'like', label: 'Likes', inApp: true, email: false },
   { kind: 'follow', label: 'New followers', inApp: true, email: false },
   { kind: 'project_update', label: 'Updates to saved projects', description: 'New versions and instructions', inApp: true, email: true },
+  // 가져오기가 끝났거나 실패했을 때 — 한 줄 설정이 import_failed도 함께 다룬다
+  { kind: 'import_done', label: 'Imports', description: 'When an import from Instagram or your files finishes or fails', inApp: true, email: true },
 ] as const satisfies readonly { kind: string; label: string; description?: string; inApp: boolean; email: boolean }[];
 
 export type Channel = 'inApp' | 'email';
@@ -34,6 +36,7 @@ export function resolvePrefs(raw: NotificationPrefs | null | undefined): Resolve
     inApp[e.kind] = p.inApp?.[e.kind] ?? e.inApp;
     email[e.kind] = p.email?.[e.kind] ?? e.email;
   }
+  inApp.import_failed = inApp.import_done!; email.import_failed = email.import_done!;
   return { inApp, email, pinsPublishedOnly: p.inApp?.[PINS_PUBLISHED_ONLY] ?? false, groupPins: p.pins?.group ?? false, onlyQuestions: p.pins?.onlyQuestions ?? false };
 }
 

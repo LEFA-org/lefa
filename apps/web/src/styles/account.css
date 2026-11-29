@@ -105,3 +105,11 @@ a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
 .lf-or::before, .lf-or::after { content: ''; flex: 1; height: 1px; background: var(--color-border-subtle); }
 .lf-linkbtn { padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; cursor: pointer; }
 .lf-linkbtn:disabled { opacity: .5; cursor: default; }
+
+/* Settings › Connections · 연결 계정 (IMP-13) */
+.lf-panel.lf-accounts { padding: 0; overflow: hidden; }
+.lf-accounts__head { padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+.lf-accounts__list { list-style: none; margin: 0; padding: 0; }
+.lf-accounts__list > li { padding: 14px 20px; border-top: 1px solid var(--color-border-subtle); }
+.lf-accounts__icon { display: inline-flex; padding: 8px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
+@media (max-width: 640px) { .lf-accounts__list > li { flex-wrap: wrap; } }

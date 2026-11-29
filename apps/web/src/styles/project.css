@@ -187,3 +187,9 @@
   .lf-ptable__sub { display: block; }
   .lf-buildthis__head { align-items: flex-start; }
 }
+
+/* 원본 출처 (IMP-P1) */
+.lf-proj-src { display: flex; align-items: center; gap: 10px; }
+.lf-proj-src__icon { display: inline-flex; padding: 8px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); flex: none; }
+.lf-proj-src__name { font-size: 14px; }
+a.lf-proj-src__name:hover, .lf-proj-src a:hover .lf-proj-src__name { text-decoration: underline; }

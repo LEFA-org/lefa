@@ -1,4 +1,4 @@
-import { Box, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Box, ExternalLink, Import, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { MenuItem, MenuSeparator } from 'ultima-ds';
 import { deletePost } from '@/actions/studio';
@@ -25,7 +25,7 @@ export default function StudioPosts() {
   const router = useRouter();
   return (
     <div className="lf-stack" style={{ gap: 20 }}>
-      <div className="lf-row lf-row--between"><h1 className="lf-title">Posts</h1><LinkButton href="/studio/posts/new" variant="primary" icon={<Plus size={16} />}>New post</LinkButton></div>
+      <div className="lf-row lf-row--between"><h1 className="lf-title">Posts</h1><div className="lf-row" style={{ gap: 8 }}><LinkButton href="/studio/import/new" variant="secondary" icon={<Import size={16} />}>Import external posts</LinkButton><LinkButton href="/studio/posts/new" variant="primary" icon={<Plus size={16} />}>New post</LinkButton></div></div>
       <QueryTabs name="status" value={tab} label="Post status" tabs={[['all', 'All', counts.all], ['published', 'Published', counts.published], ['draft', 'Drafts', counts.draft], ['private', 'Private', counts.private]]} />
       <div className="lf-row lf-row--wrap" style={{ gap: 12 }}>
         <QuerySearch value={q} placeholder="Search your posts" />

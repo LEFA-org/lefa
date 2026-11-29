@@ -1,4 +1,4 @@
-import { Archive, ArrowRight, Camera, Eye, FileBox, Trash2 } from 'lucide-react';
+import { Archive, ArrowRight, Camera, Eye, FileBox, Import, Trash2 } from 'lucide-react';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
@@ -76,7 +76,7 @@ export default function EditProject() {
       <form id={FORM} ref={form} action={save} hidden />
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: 'Projects', href: '/studio/projects' }, { label: p.title }]} />
-        <div className="lf-row"><StatusTag status={p.status} /><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>Preview</LinkButton></div>
+        <div className="lf-row"><StatusTag status={p.status} /><LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>Import to this project</LinkButton><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>Preview</LinkButton></div>
       </div>
       {created && <Alert tone="success" title="Project created">Add photos and upload your model below. It stays a draft until you publish.</Alert>}
       {state?.error && <Alert tone="danger" title={state.error} />}
