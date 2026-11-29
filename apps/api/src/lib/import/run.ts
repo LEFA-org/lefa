@@ -8,6 +8,7 @@ import { insertDraftPost } from '../project-media';
 import { imageSize } from '../image';
 import { uniqueSlug } from '../projects';
 import { put, read, remove, storagePath } from '../storage';
+import { stripImageMetadata } from '../strip-meta';
 import { IMAGE_EXT, instagramPosts, openZip, resolveEntry, VIDEO_EXT, type Zip } from './archive';
 
 const MAX_ITEMS = 2000;
@@ -24,8 +25,9 @@ export async function stashMedia(jobId: string, bytes: Buffer): Promise<ImportMe
   const img = imageSize(bytes);
   if (img && img.width && img.height) {
     const key = `media/imports/${jobId}/${randomUUID()}.${img.ext}`;
-    await put(key, bytes);
-    return { key, mime: img.mime, width: img.width, height: img.height, bytes: bytes.length };
+    const clean = stripImageMetadata(bytes, img.mime); // 위치 · 기기 정보는 남기지 않는다
+    await put(key, clean);
+    return { key, mime: img.mime, width: img.width, height: img.height, bytes: clean.length };
   }
   const mp4 = bytes.length > 12 && bytes.subarray(4, 8).toString('latin1') === 'ftyp';
   const webm = bytes.length > 4 && bytes.readUInt32BE(0) === 0x1a45dfa3;
