@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Check, CheckCircle2, EyeOff, RefreshCw, Settings, ShoppingBag, CircleSlash } from 'lucide-react';
+import { ArrowRight, Bell, Check, CheckCircle2, EyeOff, Import, RefreshCw, Settings, ShoppingBag, CircleSlash, TriangleAlert } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { dismiss, markAllRead, markRead } from '@/actions/notifications';
@@ -89,6 +89,8 @@ function Icon({ n }: { n: NotificationItem }) {
   if (n.kind === 'project_update') return box(<RefreshCw size={18} />);
   if (n.kind === 'quote_ready') return box(<ShoppingBag size={18} />);
   if (n.kind === 'quote_rejected') return box(<CircleSlash size={18} />);
+  if (n.kind === 'import_done') return box(<Import size={18} />);
+  if (n.kind === 'import_failed') return box(<TriangleAlert size={18} />);
   return n.actor ? <CreatorAvatar c={n.actor} size="md" /> : box(<Bell size={18} />);
 }
 
@@ -107,7 +109,7 @@ function Row({ n }: { n: NotificationItem }) {
       <Icon n={n} />
       <span className="lf-notifs__body">
         <span className="lf-notifs__text">{text}</span>
-        {n.excerpt && !n.unavailable && <span className="lf-notifs__excerpt">{n.kind === 'like' ? n.excerpt : `“${n.excerpt}”`}</span>}
+        {n.excerpt && !n.unavailable && <span className="lf-notifs__excerpt">{n.kind === 'like' || n.kind.startsWith('import_') ? n.excerpt : `“${n.excerpt}”`}</span>}
         <span className="lf-notifs__meta">
           <span>{timeAgo(n.createdAt)}</span>
           {n.pin != null && !n.unavailable && <span className="lf-notifs__pin" aria-label={`Pin ${n.pin}`}>{n.pin}</span>}
@@ -120,6 +122,7 @@ function Row({ n }: { n: NotificationItem }) {
   const side = n.unavailable
     ? <Button variant="ghost" size="sm" onClick={() => { setGone(true); void dismiss(n.ids); }}>Dismiss</Button>
     : n.followBack && n.actor ? <FollowBack userId={n.actor.id} />
+      : n.action ? <Link href={n.action.href} className="ult-button" data-variant="secondary" data-size="sm" onClick={() => { if (!n.read) void markRead(n.ids); }}><span className="ult-button__label">{n.action.label}</span></Link>
       : n.thumb ? <img src={n.thumb} alt="" className="lf-notif__thumb" /> : null;
   const read = () => { if (!n.read) void markRead(n.ids); };
   return (

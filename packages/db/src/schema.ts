@@ -249,7 +249,7 @@ export const annotations = pgTable('annotations', {
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
 // ── 알림
-export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected']);
+export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed']);
 export const notifications = pgTable('notifications', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -259,7 +259,7 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number }>().notNull().default({}),
+  data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
@@ -551,3 +551,85 @@ export const shipmentLines = pgTable('shipment_lines', {
   orderLineId: uuid('order_line_id').notNull().references(() => orderLines.id),
   qty: integer('qty').notNull(),
 }, (t) => [primaryKey({ columns: [t.shipmentId, t.orderLineId] })]);
+
+// ── 외부 콘텐츠 가져오기 (Studio › Import). 가져오기 → 초안 만들기 → 공개를 나눈다 — 공개는 사용자가 Studio에서 직접
+export const importSource = pgEnum('import_source', ['instagram', 'files', 'flickr', 'rebrickable', 'url']);
+// created(파일 기다림) → fetching(수집) → ready(고르기 · 묶기 · 검토) → processing(초안 만들기) → complete | partial | failed | cancelled
+export const importStatus = pgEnum('import_status', ['created', 'fetching', 'ready', 'processing', 'complete', 'partial', 'failed', 'cancelled']);
+export type ImportStats = { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; archives?: string[]; account?: string | null };
+
+export const importJobs = pgTable('import_jobs', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  source: importSource('source').notNull(),
+  title: text('title').notNull(),
+  status: importStatus('status').notNull().default('created'),
+  // 사용자가 마지막으로 머문 단계 — 이어서 하기
+  step: text('step').notNull().default('select'), // 'select' | 'organize' | 'review'
+  // 이 프로젝트에 더하려고 시작한 가져오기 (Project Editor › Import to this project)
+  targetProjectId: uuid('target_project_id').references(() => projects.id, { onDelete: 'set null' }),
+  stats: jsonb('stats').$type<ImportStats>().notNull().default({}),
+  error: text('error'),
+  createdAt: createdAt(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  completedAt: ts('completed_at'),
+}, (t) => [index('import_jobs_user_idx').on(t.userId, t.createdAt)]);
+
+export type ImportMedia = { key: string; mime: string; width: number | null; height: number | null; bytes: number; durationS?: number | null };
+export const importItemRole = pgEnum('import_item_role', ['cover', 'gallery', 'build_log']);
+
+/** 외부 게시물(또는 올린 사진) 하나 — 가져오기의 원본 단위 */
+export const importItems = pgTable('import_items', {
+  id: id(),
+  jobId: uuid('job_id').notNull().references(() => importJobs.id, { onDelete: 'cascade' }),
+  // 같은 원본을 두 번 가져오지 않게 (사용자 단위로 비교)
+  externalId: text('external_id').notNull(),
+  caption: text('caption').notNull().default(''),
+  takenAt: ts('taken_at'),
+  sourceUrl: text('source_url'),
+  // 압축에서 꺼낸 임시 파일 (storage key)
+  media: jsonb('media').$type<ImportMedia[]>().notNull().default([]),
+  folder: text('folder'), // 폴더째 올린 사진은 폴더 이름으로 미리 묶는다
+  selected: boolean('selected').notNull().default(true),
+  groupId: uuid('group_id'),
+  role: importItemRole('role').notNull().default('gallery'),
+  position: integer('position').notNull().default(0),
+  // 'ok' | 'failed' | 'imported'
+  status: text('status').notNull().default('ok'),
+  error: text('error'),
+  // 만들어진 것 (게시물로 들어갔으면 postId)
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  postId: uuid('post_id').references(() => posts.id, { onDelete: 'set null' }),
+}, (t) => [index('import_items_job_idx').on(t.jobId, t.position), index('import_items_external_idx').on(t.externalId)]);
+
+/** 하나의 LEFA 작품(또는 게시물)이 될 묶음 */
+export const importGroups = pgTable('import_groups', {
+  id: id(),
+  jobId: uuid('job_id').notNull().references(() => importJobs.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  category: text('category').notNull().default(''),
+  tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+  // 'project' 새 프로젝트 · 'post' 일반 게시물 · 'existing' 기존 프로젝트에 더하기
+  mode: text('mode').notNull().default('project'),
+  targetProjectId: uuid('target_project_id').references(() => projects.id, { onDelete: 'set null' }),
+  coverKey: text('cover_key'),
+  suggested: boolean('suggested').notNull().default(false),
+  position: integer('position').notNull().default(0),
+  // 'pending' | 'done' | 'failed'
+  status: text('status').notNull().default('pending'),
+  error: text('error'),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  postId: uuid('post_id').references(() => posts.id, { onDelete: 'set null' }),
+}, (t) => [index('import_groups_job_idx').on(t.jobId, t.position)]);
+
+/** 프로젝트의 원본 출처 — 공개 화면의 "Original sources" */
+export const projectSources = pgTable('project_sources', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  provider: importSource('provider').notNull(),
+  url: text('url'),
+  label: text('label').notNull().default(''),
+  sharedAt: ts('shared_at'),
+  createdAt: createdAt(),
+}, (t) => [index('project_sources_project_idx').on(t.projectId)]);

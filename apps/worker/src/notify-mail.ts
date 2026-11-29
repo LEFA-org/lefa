@@ -9,13 +9,14 @@ import { emailKinds, isQuestion, resolvePrefs } from '../../api/src/lib/notify-p
 const LINE: Record<string, string> = {
   annotation: 'pinned a comment on', reply: 'replied in your thread on', resolved: 'resolved your comment on', comment: 'commented on',
   like: 'liked your post', follow: 'started following you', project_update: 'has a new version:',
+  import_done: 'finished your import', import_failed: 'couldn’t finish your import',
 };
 
-type Row = { id: string; user_id: string; kind: string; created_at: string; excerpt: string | null; email: string; prefs: NotificationPrefs; actor: string | null; title: string | null };
+type Row = { id: string; user_id: string; kind: string; created_at: string; excerpt: string | null; email: string; prefs: NotificationPrefs; actor: string | null; title: string | null; job: string | null };
 
 export async function sendNotificationMail(db: Db, now = new Date()): Promise<number> {
   const rows = await db.execute(sql`
-    select n.id, n.user_id, n.kind, n.created_at, n.data->>'excerpt' as excerpt, u.email, u.notification_prefs as prefs,
+    select n.id, n.user_id, n.kind, n.created_at, n.data->>'excerpt' as excerpt, n.data->>'jobTitle' as job, u.email, u.notification_prefs as prefs,
       (select display_name from profiles where user_id = n.actor_id) as actor,
       case n.target_kind when 'post' then (select coalesce(pr.title, 'your post') from posts po left join projects pr on pr.id = po.project_id where po.id = n.target_id)
         when 'project' then (select title from projects where id = n.target_id) end as title
@@ -36,6 +37,7 @@ export async function sendNotificationMail(db: Db, now = new Date()): Promise<nu
     }
     if (!items.length) continue;
     const body = items.map((r) => {
+      if (r.kind === 'import_done' || r.kind === 'import_failed') return `• Lefa ${LINE[r.kind]} “${r.job ?? 'Import'}”`;
       const who = r.kind === 'project_update' ? (r.title ?? 'A project you saved') : (r.actor ?? 'Someone');
       const what = r.kind === 'project_update' ? LINE[r.kind] : `${LINE[r.kind] ?? 'updated'}${r.kind === 'like' || r.kind === 'follow' ? '' : ` ${r.title ?? 'your project'}`}`;
       return `• ${who} ${what}${r.excerpt && r.kind !== 'project_update' ? ` — “${r.excerpt}”` : ''}`;

@@ -4,6 +4,7 @@ import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ConversionSteps, eta, overall } from '@/components/studio/Bits';
+import { ImportShortcut } from '@/components/studio/ImportShortcut';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
 import { apiClientLoader } from '@/lib/api';
@@ -37,6 +38,7 @@ export default function StudioHome() {
           <LinkButton href="/studio/posts/new" variant="primary" icon={<Plus size={16} />}>New post</LinkButton>
         </div>
       </div>
+      {s.published < 3 && <ImportShortcut />}
 
       <div className="lf-sd__kpis">{kpis.map(([l, n, sub, tone]) => (
         <div key={l} className="lf-panel lf-sd__kpi"><div className="lf-caption">{l}</div><div className="lf-sd__num">{n}</div><div className="lf-caption" data-tone={tone ?? undefined}>{sub}</div></div>
