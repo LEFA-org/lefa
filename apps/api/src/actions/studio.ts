@@ -6,6 +6,8 @@ import { enqueue, setCurrentRevision } from '@lefa/pipeline';
 import { getViewer, type Viewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
+import { statusChange, uniqueSlug } from '@api/lib/projects';
+import { appendToGallery, setInstructions } from '@api/lib/project-media';
 import { put, remove } from '@api/lib/storage';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -22,7 +24,6 @@ async function ownProject(v: Viewer, id: string) {
   const [p] = await db.select().from(projects).where(and(eq(projects.id, id), eq(projects.ownerId, v.id)));
   return p ?? null;
 }
-const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'project';
 const tagsOf = (t: string) => [...new Set(t.split(/[,\s#]+/).map((x) => x.toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 12);
 
 // ── 프로젝트
@@ -30,10 +31,7 @@ export async function createProject(_: ActionState, form: FormData): Promise<Act
   const v = await me();
   const title = str(form, 'title', 120);
   if (!title) return { error: 'Give your project a title.' };
-  let slug = slugify(title);
-  const taken = await db.select({ s: projects.slug }).from(projects).where(and(eq(projects.ownerId, v.id), sql`${projects.slug} like ${slug + '%'}`));
-  if (taken.some((t) => t.s === slug)) slug = `${slug}-${taken.length + 1}`;
-  const [p] = await db.insert(projects).values({ ownerId: v.id, slug, title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
+  const [p] = await db.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, title), title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
   redirect(`/studio/projects/${p!.id}?created=1`);
 }
@@ -58,7 +56,7 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
-  await db.update(projects).set({ status, publishedAt: status === 'published' ? (p.publishedAt ?? new Date()) : p.publishedAt, updatedAt: new Date() }).where(eq(projects.id, id));
+  await db.update(projects).set(statusChange(p, status)).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`); revalidatePath('/explore');
   return { ok: true, message: status === 'published' ? 'Published' : status === 'draft' ? 'Moved to drafts' : status === 'private' ? 'Now private' : 'Archived' };
 }
@@ -76,15 +74,13 @@ export async function addProjectPhotos(id: string, form: FormData): Promise<Acti
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
-  const [{ n }] = await db.select({ n: max(projectMedia.position) }).from(projectMedia).where(eq(projectMedia.projectId, id)) as [{ n: number | null }];
-  let pos = (n ?? -1) + 1; const errors: string[] = [];
+  const ids: string[] = []; const errors: string[] = [];
   for (const f of files) {
     const r = await saveImage(v.id, f);
-    if (!r.ok) { errors.push(r.error); continue; }
-    await db.insert(projectMedia).values({ projectId: id, mediaId: r.id, position: pos++ });
-    // 표지 바꾸기(cover=on)면 첫 사진을 표지로, 표지가 없으면 첫 사진이 표지
-    if (!p.coverMediaId || (form.get('cover') === 'on' && pos === (n ?? -1) + 2)) { await db.update(projects).set({ coverMediaId: r.id, updatedAt: new Date() }).where(eq(projects.id, id)); p.coverMediaId = r.id; }
+    if (r.ok) ids.push(r.id); else errors.push(r.error);
   }
+  // 표지 바꾸기(cover=on)면 첫 사진을 표지로, 표지가 없으면 첫 사진이 표지
+  await appendToGallery(p, ids, form.get('cover') === 'on');
   revalidatePath(`/studio/projects/${id}`);
   return errors.length ? { error: errors.join(' ') } : { ok: true, message: `${files.length} photo${files.length === 1 ? '' : 's'} added` };
 }
@@ -115,9 +111,8 @@ export async function uploadInstructions(id: string, form: FormData): Promise<Ac
   if (!p) return { error: 'Project not found.' };
   const file = form.get('pdf');
   if (!(file instanceof File) || !file.size) return { error: 'Choose a PDF file.' };
-  const r = await savePdf(v.id, file);
+  const r = await setInstructions(v.id, id, file);
   if (!r.ok) return { error: r.error };
-  await db.update(projects).set({ instructionsMediaId: r.id, updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`);
   return { ok: true, message: 'Instructions PDF added' };
 }
@@ -138,9 +133,7 @@ export async function saveSnapshot(id: string, dataUrl: string, asCover: boolean
   if (!file) return { error: 'Could not read the image.' };
   const r = await saveImage(v.id, file, 'render');
   if (!r.ok) return { error: r.error };
-  const [{ n }] = await db.select({ n: max(projectMedia.position) }).from(projectMedia).where(eq(projectMedia.projectId, id)) as [{ n: number | null }];
-  await db.insert(projectMedia).values({ projectId: id, mediaId: r.id, position: (n ?? -1) + 1 });
-  if (asCover || !p.coverMediaId) await db.update(projects).set({ coverMediaId: r.id, updatedAt: new Date() }).where(eq(projects.id, id));
+  await appendToGallery(p, [r.id], asCover);
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: asCover ? 'Saved as the cover' : 'Saved to photos' };
 }
