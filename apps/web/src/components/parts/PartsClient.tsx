@@ -1,7 +1,7 @@
 import { ListPlus, Plus, Trash2, Upload } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { Alert, Button, Dialog, Field, IconButton, Input, NativeSelect, NumberStepper, SegmentedControl, Tag, Textarea, useToast } from 'ultima-ds';
+import { startTransition, useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
+import { Alert, Button, Checkbox, Dialog, Field, IconButton, Input, NativeSelect, NumberStepper, SegmentedControl, Tag, Textarea, useToast } from 'ultima-ds';
 import { addPart, addToWanted, confirmPart, importParts, setPartQty, type PartsState } from '@/actions/parts';
 import type { InventoryRow } from '@api/lib/queries/parts';
 
@@ -13,11 +13,14 @@ function useDone(state: PartsState, close: () => void) {
 export function ImportParts() {
   const [open, setOpen] = useState(false); const [format, setFormat] = useState<'bricklink' | 'rebrickable'>('bricklink');
   const [state, action, pending] = useActionState(importParts, undefined); useDone(state, () => setOpen(false));
+  // 직접 보낸다 — 폼 액션이 끝나면 React가 폼을 비워서, "다시 가져오기"를 고를 때 파일을 다시 골라야 하게 된다
+  const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); };
   return (<>
     <Button variant="primary" leadingIcon={<Upload size={16} />} onClick={() => setOpen(true)}>Import</Button>
     <Dialog open={open} onOpenChange={setOpen} title="Import parts" description="Add a list you already have. Parts we can’t match for sure are marked “Needs a check” and don’t count until you confirm them." size="md">
-      <form action={action} className="lf-stack" style={{ gap: 14 }}>
-        {state?.error && <Alert tone="danger" title={state.error} />}
+      <form onSubmit={submit} className="lf-stack" style={{ gap: 14 }}>
+        {state?.error && <Alert tone={state.duplicate ? 'warning' : 'danger'} title={state.duplicate ? 'You imported this list before' : state.error}>{state.duplicate ? state.error : null}</Alert>}
+        {state?.duplicate && <Checkbox name="again" label="Import it again anyway" />}
         <SegmentedControl aria-label="Format" value={format} onValueChange={(v) => setFormat(v as typeof format)} options={[{ value: 'bricklink', label: 'BrickLink XML' }, { value: 'rebrickable', label: 'Rebrickable CSV' }]} />
         <input type="hidden" name="format" value={format} />
         <Field label="File" helper={format === 'bricklink' ? 'A Wanted List or store inventory exported from BrickLink (.xml).' : 'A parts list CSV from Rebrickable with Part, Color and Quantity columns.'}>
