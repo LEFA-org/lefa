@@ -64,7 +64,7 @@ export default function ImportDetail() {
               const href = g.mode === 'post' && g.postId ? `/studio/posts/${g.postId}` : g.projectId ? `/studio/projects/${g.projectId}` : null;
               return (
                 <li key={g.id} className="lf-im-job">
-                  <span className="lf-im-item__thumb">{cover && <img src={cover.url} alt="" />}</span>
+                  <span className="lf-im-item__thumb">{cover && !job.stats.tempCleared && <img src={cover.url} alt="" />}</span>
                   <span className="lf-im-job__main"><b className="lf-clamp1">{g.title}</b><span className="lf-caption">{g.mode === 'post' ? 'Post draft' : g.mode === 'existing' ? 'Add to project' : 'Project draft'} · {plural(n, 'photo')}{g.error ? ` · ${g.error}` : ''}</span></span>
                   {g.status === 'done' ? <Tag color="success" dot>Created</Tag> : g.status === 'failed' ? <Tag color="danger" dot>Failed</Tag> : <Tag color="neutral">Waiting</Tag>}
                   {href && <LinkButton href={href} size="sm">Open</LinkButton>}

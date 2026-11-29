@@ -6,7 +6,7 @@ import { mediaUrl } from '../storage';
 
 export type ImportJobRow = {
   id: string; source: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; title: string; status: string; step: string;
-  stats: { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; account?: string | null };
+  stats: { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; account?: string | null; tempCleared?: boolean };
   error: string | null; createdAt: string; completedAt: string | null; targetProjectId: string | null;
 };
 const toJob = (j: typeof importJobs.$inferSelect): ImportJobRow => ({

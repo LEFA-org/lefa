@@ -8,7 +8,7 @@ import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { discardMediaChanges, publishMedia } from '@api/lib/published-media';
-import { appendToGallery, setInstructions } from '@api/lib/project-media';
+import { appendToGallery, galleryFull, galleryRoom, setInstructions } from '@api/lib/project-media';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
 
@@ -99,6 +99,8 @@ export async function addProjectPhotos(id: string, form: FormData): Promise<Acti
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
+  const full = galleryFull(await galleryRoom(id), files.length);
+  if (full) return { error: full };
   const ids: string[] = []; const errors: string[] = [];
   for (const f of files) {
     const r = await saveImage(v.id, f);
