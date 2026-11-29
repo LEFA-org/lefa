@@ -70,7 +70,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   return m.get(instanceId) || null;
 }
 
-type Raw = Record<string, unknown> & { data: { commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
+type Raw = Record<string, unknown> & { data: { commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
 
 export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
   const p = await prefsOf(userId);
@@ -96,7 +96,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     const base = { id: r.id as string, ids: [r.id as string], kind, category: CATEGORY[kind] ?? 'other', others: 0, read: !!r.read_at, createdAt: new Date(r.created_at as string).toISOString() };
     // 견적 알림: Lefa가 보낸다(actor 없음). 누르면 그 Wanted List의 Get parts 화면
     if (kind === 'quote_ready' || kind === 'quote_rejected') {
-      const total = kind === 'quote_ready' && data.totalKrw ? ` · ₩${data.totalKrw.toLocaleString('en')}` : '';
+      const total = kind === 'quote_ready' && data.totalKrw ? ` · ${data.options && data.options > 1 ? `${data.options} options from ` : ''}₩${data.totalKrw.toLocaleString('en')}` : '';
       const subject = `${data.listName ?? 'your Wanted List'}${total}`;
       return { ...base, actor: null, href: data.listId ? `/get-parts/${data.listId}` : '/orders', unavailable: false, verb: VERB[kind]!, subject, excerpt: data.excerpt ?? null, thumb: null,
         pin: null, part: null, version: null, followBack: false, action: null, text: `${VERB[kind]} ${subject}` };

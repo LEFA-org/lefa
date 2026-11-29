@@ -6,6 +6,8 @@ import { projects, wantedLines, wantedLists } from '@lefa/db';
 import { getViewer, requireStaff } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import * as svc from '@api/lib/commerce/service';
+import * as opts from '@api/lib/commerce/quote-options';
+import { OPTION_KEYS } from '@api/lib/commerce/options';
 import { buildThis } from '@api/lib/queries/parts';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
@@ -41,7 +43,7 @@ export async function checkout(quoteId: string, _: CommerceState, form: FormData
     const ship = { name: str(form, 'name', 60), phone: str(form, 'phone', 30), address: str(form, 'address', 300) };
     if (!ship.name || !ship.phone || !ship.address) throw new svc.CommerceError('Fill in the name, phone and address.');
     if (form.get('terms') !== 'on') throw new svc.CommerceError('Agree to the sale terms to continue.');
-    id = await svc.checkout(v.id, quoteId, ship, form.get('acceptPartial') === 'on');
+    id = await svc.checkout(v.id, quoteId, ship, form.get('acceptPartial') === 'on', str(form, 'option', 10) || undefined);
   }, []);
   if (r?.error) return r;
   // 결제창 자리 (지금은 sandbox): 주문을 만들고 바로 결제한다. 실패하면 주문 화면에서 다시 낸다
@@ -64,6 +66,20 @@ export async function addToParts(orderId: string): Promise<CommerceState> {
 
 // ── 운영 (staff)
 export async function approveQuote(quoteId: string, _: CommerceState, form: FormData): Promise<CommerceState> { return run(async () => { const s = await requireStaff(); await svc.approveQuote(s.id, quoteId, str(form, 'note')); return 'Quote sent to the buyer.'; }, [`/ops/quotes/${quoteId}`, '/ops/quotes']); }
+/** 견적 제안 저장 · 보내기 (intent=send). 금액 칸은 숫자만 읽는다 (₩ · 쉼표 허용) */
+export async function saveQuoteOptions(quoteId: string, _: CommerceState, form: FormData): Promise<CommerceState> {
+  return run(async () => {
+    const s = await requireStaff(); const send = form.get('intent') === 'send';
+    const num = (k: string) => { const t = str(form, k, 20).replace(/[₩,\s]/g, ''); return t === '' ? 0 : /^\d+$/.test(t) ? Number(t) : NaN; };
+    const options = OPTION_KEYS.map((key) => ({ key, included: form.get(`inc_${key}`) === 'on', cartKrw: num(`cart_${key}`), inboundKrw: num(`in_${key}`), leadDays: num(`days_${key}`) }));
+    const cells = [...form.keys()].filter((k) => k.startsWith('c_')).map((k) => { const [, key, lineId] = k.split('_'); const v = String(form.get(k)); return { key: key as (typeof OPTION_KEYS)[number], lineId: lineId!, cond: (v === 'new' || v === 'used' ? v : 'none') as 'new' | 'used' | 'none' }; }).filter((c) => OPTION_KEYS.includes(c.key));
+    await opts.saveOptions(s.id, quoteId, { options, cells, note: str(form, 'note') }, send);
+    return send ? 'Options sent to the buyer.' : 'Saved — prices recalculated.';
+  }, [`/ops/quotes/${quoteId}`, '/ops/quotes']);
+}
+export async function refreshMarketPrices(quoteId: string): Promise<CommerceState> {
+  return run(async () => { await requireStaff(); const r = await opts.refreshMarketPrices(quoteId); return `Market prices: ${r.fetched} read${r.failed ? `, ${r.failed} failed` : ''}${r.skipped ? `, ${r.skipped} up to date or not on BrickLink` : ''}.`; }, [`/ops/quotes/${quoteId}`]);
+}
 export async function rejectQuote(quoteId: string, _: CommerceState, form: FormData): Promise<CommerceState> {
   return run(async () => { const s = await requireStaff(); const note = str(form, 'note'); if (!note) throw new svc.CommerceError('Tell the buyer why.'); await svc.rejectQuote(s.id, quoteId, note); return 'Quote rejected.'; }, [`/ops/quotes/${quoteId}`, '/ops/quotes']);
 }
