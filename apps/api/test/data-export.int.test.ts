@@ -1,0 +1,64 @@
+// 02-07 · 내 데이터 내보내기: zip에 데이터 · 원본이 들고, 나만 7일 동안 받는다 (lefa_test DB)
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { unzipSync, strFromU8 } from 'fflate';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const url = process.env.DATABASE_URL_TEST;
+describe.skipIf(!url)('downloading your data', () => {
+  let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
+  let ex: typeof import('../src/lib/data-export'); let storage: typeof import('../src/lib/storage');
+  const users: Record<string, { id: string; cookie: string }> = {};
+  const get = (path: string, who: string) => app.request(`http://lefa.local${path}`, { headers: { cookie: `lefa_session=${users[who]!.cookie}` } });
+
+  beforeAll(async () => {
+    process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-export-'));
+    o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
+    ex = await import('../src/lib/data-export'); storage = await import('../src/lib/storage');
+    for (const k of ['ana', 'ben']) {
+      const [u] = await db.insert(t.users).values({ email: `export-${k}-${Date.now()}@t.local`, passwordHash: 'x' }).returning();
+      await db.insert(t.profiles).values({ userId: u!.id, displayName: k, handle: `${k}_${Date.now() % 100000}` });
+      const cookie = randomBytes(24).toString('base64url');
+      await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+      users[k] = { id: u!.id, cookie };
+    }
+  });
+
+  it('packs the data and the original files, and only the owner can download it', async () => {
+    const ana = users.ana!.id;
+    const [p] = await db.insert(t.projects).values({ ownerId: ana, title: 'Moon Base', slug: `mb-${Date.now()}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS }).returning();
+    await storage.put(`sources/${p!.id}/x/base.ldr`, Buffer.from('0 FILE base.ldr\n'));
+    await db.insert(t.revisions).values({ projectId: p!.id, number: 1, sourceFileKey: `sources/${p!.id}/x/base.ldr`, sourceFileName: 'base.ldr', source: 'web_upload', status: 'ready' });
+    const photoKey = `media/${ana}/p.jpg`; await storage.put(photoKey, Buffer.from('jpeg-bytes'));
+    const [m] = await db.insert(t.media).values({ ownerId: ana, kind: 'image', storageKey: photoKey, mime: 'image/jpeg', bytes: 10 }).returning();
+    await db.insert(t.projectMedia).values({ projectId: p!.id, mediaId: m!.id, position: 0 });
+    await db.insert(t.follows).values({ followerId: ana, followeeId: users.ben!.id });
+
+    const first = await ex.requestExport(ana);
+    expect(first.status).toBe('preparing');
+    expect((await ex.requestExport(ana)).id).toBe(first.id); // 만드는 중이면 하나만
+    await ex.buildExport(first.id);
+    const ready = (await ex.latestExport(ana))!;
+    expect(ready).toMatchObject({ id: first.id, status: 'ready' });
+
+    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${ana}/${first.id}.zip`))));
+    const data = JSON.parse(strFromU8(files['lefa-data.json']!));
+    expect(data.projects[0]).toMatchObject({ title: 'Moon Base', versions: [{ number: 1 }] });
+    expect(data.following[0].display_name).toBe('ben');
+    expect(strFromU8(files[data.projects[0].versions[0].file]!)).toBe('0 FILE base.ldr\n');
+    expect(strFromU8(files[data.projects[0].photos[0]]!)).toBe('jpeg-bytes');
+
+    const mine = await get(`/api/account/exports/${first.id}`, 'ana');
+    expect(mine.status).toBe(200);
+    expect(mine.headers.get('content-disposition')).toMatch(/attachment; filename="lefa-data-\d{4}-\d{2}-\d{2}\.zip"/);
+    expect((await get(`/api/account/exports/${first.id}`, 'ben')).status).toBe(404);
+
+    // 7일이 지나면 받을 수 없고 정리 작업이 지운다
+    await db.update(t.dataExports).set({ expiresAt: new Date(Date.now() - 1000) }).where(o.eq(t.dataExports.id, first.id));
+    expect((await get(`/api/account/exports/${first.id}`, 'ana')).status).toBe(404);
+    expect(await ex.sweepExports()).toBeGreaterThanOrEqual(1);
+    expect(await storage.exists(`exports/${ana}/${first.id}.zip`)).toBeNull();
+  });
+});

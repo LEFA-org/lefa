@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { expect, expectCount, ready } from './lib.mjs';
 
-const ORDER = ['01-explore-logged-out', '02-like-logged-out', '03-signup', '04-handle', '05-like-save-comment', '06-import-parts', '07-quote-options', '08-direct-sale', '09-pin-3d', '10-upload-publish', '11-new-project-view', '12-pin-notification', '13-photo-project', '14-verify-email', '15-reimport-parts', '16-publish-changes', '17-navigation'];
+const ORDER = ['01-explore-logged-out', '02-like-logged-out', '03-signup', '04-handle', '05-like-save-comment', '06-import-parts', '07-quote-options', '08-direct-sale', '09-pin-3d', '10-upload-publish', '11-new-project-view', '12-pin-notification', '13-photo-project', '14-verify-email', '15-reimport-parts', '16-publish-changes', '17-navigation', '18-delete-account'];
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const model = process.env.E2E_MODEL ?? join(homedir(), 'ldraw/models/car.ldr');
 const artifacts = process.env.E2E_ARTIFACTS ?? '.e2e-artifacts';

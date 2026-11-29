@@ -28,6 +28,7 @@ export default [
     route('help', 'routes/help.tsx'),
     route('terms', 'routes/terms.tsx'),
     route('privacy', 'routes/privacy.tsx'),
+    route('account-deleted', 'routes/account-deleted.tsx'),
 
     // 로그인한 사람만
     route('library', 'routes/library.tsx'),

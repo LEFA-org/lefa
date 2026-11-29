@@ -1,9 +1,10 @@
 // 작업 워커: 큐를 비우고, 새 작업 알림(LISTEN lefa_jobs)이나 15초마다 다시 본다
 import { connect } from '@lefa/db';
-import { claim, litorPackBin, runJob } from '@lefa/pipeline';
+import { claim, litorPackBin, runJob, withLease } from '@lefa/pipeline';
 import { runImportJob } from './imports';
 import { sendNotificationMail } from './notify-mail';
 import { sweep } from './sweep';
+import { buildExport } from '../../api/src/lib/data-export';
 import { assertEnv, lefaEnv, redact } from '../../api/src/lib/env';
 
 assertEnv('worker'); // 배포 환경에서 빠진 설정이 있으면 멈춘다
@@ -24,7 +25,9 @@ while (!stopping) {
   const job = await claim(db);
   if (job) {
     const t = Date.now();
-    if (job.kind.startsWith('import_')) await runImportJob(db, job); else await runJob(db, job);
+    if (job.kind.startsWith('import_')) await runImportJob(db, job);
+    else if (job.kind === 'data_export') await withLease(db, job, () => buildExport(String(job.payload.exportId)), (e) => ({ status: 'failed', error: e.message }));
+    else await runJob(db, job);
     console.log(redact(`${job.kind} ${JSON.stringify(job.payload)} — ${Date.now() - t}ms`));
     continue;
   }

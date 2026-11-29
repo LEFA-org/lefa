@@ -20,6 +20,8 @@ export const users = pgTable('users', {
   notificationPrefs: jsonb('notification_prefs').$type<NotificationPrefs>().notNull().default({}),
   // 이 메일을 가진 사람이 맞다고 확인된 때 (메일 링크 또는 Google). 확인 안 된 계정에는 Google을 그대로 잇지 않는다
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  // 탈퇴한 때 — 행은 주문 기록(5년 보관)이 가리키므로 남기고, 로그인 · 프로필 · 올린 것은 지운다 (lib/account-delete.ts)
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`), uniqueIndex('users_google_sub_key').on(t.googleSub)]);
 
@@ -349,6 +351,19 @@ export const idempotencyKeys = pgTable('idempotency_keys', {
   body: text('body'),
   createdAt: createdAt(),
 });
+
+// 내 데이터 내보내기 (Settings › Account & privacy) — 워커가 zip을 만들고, 7일 동안 받을 수 있다
+export const dataExports = pgTable('data_exports', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('preparing'), // preparing · ready · failed
+  storageKey: text('storage_key'),
+  bytes: bigint('bytes', { mode: 'number' }),
+  error: text('error'),
+  readyAt: timestamp('ready_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index('data_exports_user_idx').on(t.userId, t.createdAt)]);
 
 export const passwordResets = pgTable('password_resets', {
   id: text('id').primaryKey(),
