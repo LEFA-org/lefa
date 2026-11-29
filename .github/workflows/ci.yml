@@ -1,0 +1,57 @@
+# 타입 검사 + 단위 · 통합 테스트. E2E는 litor-pack(Litor 저장소 빌드)이 필요해 아직 로컬에서만 돈다 (pnpm e2e:isolated).
+# 웹은 비공개 저장소 officeshinyujun/ultima를 file: 의존성으로 쓴다 — 저장소 시크릿 ULTIMA_TOKEN(읽기 권한 PAT)이 있어야 한다.
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: lefa_owner, POSTGRES_PASSWORD: lefa, POSTGRES_DB: lefa_test }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lefa_owner" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://lefa_owner:lefa@127.0.0.1:5432/lefa_test
+      DATABASE_URL_TEST: postgres://lefa_owner:lefa@127.0.0.1:5432/lefa_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Need ULTIMA_TOKEN
+        env: { ULTIMA_TOKEN: '${{ secrets.ULTIMA_TOKEN }}' }
+        run: |
+          if [ -z "$ULTIMA_TOKEN" ]; then echo "::error::Add a repository secret ULTIMA_TOKEN (a token that can read officeshinyujun/ultima)."; exit 1; fi
+      - uses: actions/checkout@v4
+        with: { repository: officeshinyujun/ultima, token: '${{ secrets.ULTIMA_TOKEN }}', path: ultima-src }
+      # apps/web/package.json: "ultima-ds": "file:../../../../ultima" → 저장소 루트의 두 단계 위
+      - name: Place and build Ultima
+        run: |
+          dest="$(cd "$GITHUB_WORKSPACE/../.." && pwd)/ultima"
+          rm -rf "$dest" && mv ultima-src "$dest"
+          cd "$dest" && npm ci && npm run build
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      # LDraw 부품 목록 → 카탈로그 (.storage/catalog/ldraw.json). 없으면 카탈로그가 필요한 통합 테스트가 건너뛰어진다
+      - uses: actions/cache@v4
+        with: { path: ~/ldraw, key: ldraw-complete-v1 }
+      - name: LDraw library and catalog
+        run: |
+          if [ ! -f ~/ldraw/LDConfig.ldr ]; then curl -fsSL -o /tmp/complete.zip https://library.ldraw.org/library/updates/complete.zip && unzip -q /tmp/complete.zip -d ~; fi
+          pnpm --filter @lefa/worker exec tsx -e "import('@lefa/pipeline').then(async (m) => console.log('catalog', await m.writeCatalog()))"
+
+      - run: pnpm db:migrate
+      - run: pnpm typecheck
+      - run: pnpm test

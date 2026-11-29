@@ -1,0 +1,53 @@
+// E2E 시나리오를 순서대로 돌린다. 앞 시나리오가 만든 상태(가입한 계정 · 페이지)를 뒤 시나리오가 이어 쓴다.
+//   node e2e/run.mjs [--only <이름 일부 또는 태그>]   (BASE_URL · E2E_MODEL · E2E_KEEP · E2E_ARTIFACTS)
+// 실패하면 그 순간의 화면을 E2E_ARTIFACTS(기본 .e2e-artifacts)에 남긴다.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { expect, expectCount, ready } from './lib.mjs';
+
+const ORDER = ['01-explore-logged-out', '02-like-logged-out', '03-signup', '04-handle', '05-like-save-comment', '06-import-parts', '07-quote-options', '08-direct-sale', '09-pin-3d', '10-upload-publish', '11-new-project-view', '12-pin-notification'];
+const base = process.env.BASE_URL ?? 'http://localhost:3000';
+const model = process.env.E2E_MODEL ?? join(homedir(), 'ldraw/models/car.ldr');
+const artifacts = process.env.E2E_ARTIFACTS ?? '.e2e-artifacts';
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+const cleanup = (...args) => execFileSync('pnpm', ['-s', '--filter', '@lefa/worker', 'e2e:cleanup', ...args], { stdio: 'inherit' });
+
+const started = new Date().toISOString();
+cleanup(); // 지난번에 중간에 멈춘 실행이 남긴 것
+
+const b = await chromium.launch();
+const p = ready(await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
+const errors = [];
+p.on('pageerror', (e) => errors.push(e.message));
+p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[34]/.test(m.text()) && errors.push(m.text().slice(0, 200)));
+const ctx = { p, b, base, model, email: `e2e-${Date.now()}@lefa.local`, ready, expect, expectCount, state: {} };
+
+// --only: 고른 시나리오 + 그것이 기대는 앞 시나리오(가입 · 계정 준비는 늘)
+const NEEDS = { '05-like-save-comment': ['03-signup'], '06-import-parts': ['03-signup'], '07-quote-options': ['06-import-parts'], '08-direct-sale': ['06-import-parts'], '09-pin-3d': ['03-signup', '04-handle'], '10-upload-publish': ['03-signup'], '11-new-project-view': ['10-upload-publish'], '12-pin-notification': ['09-pin-3d'] };
+const wanted = new Set(['03-signup', '04-handle']);
+if (only) {
+  const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
+  for (const f of ORDER) { const sc = (await import(`./scenarios/${f}.mjs`)).default; if (f.includes(only) || sc.name.includes(only) || sc.tags.includes(only)) add(f); }
+}
+const results = []; let failed = 0;
+for (const file of ORDER) {
+  const sc = (await import(`./scenarios/${file}.mjs`)).default;
+  if (only && !wanted.has(file)) continue;
+  const t = Date.now();
+  try { await sc.run(ctx); results.push(`✓ ${sc.name} (${Date.now() - t}ms)`); }
+  catch (e) {
+    failed++;
+    const at = e.stack?.split('\n').find((l) => l.includes('/scenarios/'))?.match(/scenarios\/([^:]+:\d+)/)?.[1];
+    results.push(`✗ ${sc.name}: ${e.message.split('\n')[0]}${at ? ` (${at})` : ''}`);
+    try { mkdirSync(artifacts, { recursive: true }); await p.screenshot({ path: join(artifacts, `${file}.png`), fullPage: true }); } catch { /* 화면이 없을 수도 */ }
+  }
+}
+if (errors.length) { failed++; results.push(`✗ no page errors: ${errors.length}: ${[...new Set(errors)].slice(0, 3).join(' | ')}`); } else results.push('✓ no page errors');
+await b.close();
+if (process.env.E2E_KEEP !== '1') cleanup('--since', started);
+console.log(results.join('\n'));
+console.log(failed ? `\n${failed} failed${failed ? ` — screenshots in ${artifacts}/` : ''}` : '\nall passed');
+process.exit(failed ? 1 : 0);

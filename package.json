@@ -21,6 +21,7 @@
     "lefa": "node apps/worker/src/cli.ts",
     "seed:covers": "node scripts/sample-covers.mjs",
     "e2e": "node scripts/e2e.mjs",
+    "e2e:isolated": "node scripts/e2e-isolated.mjs",
     "parts:catalog": "pnpm --filter @lefa/worker catalog"
   },
   "devDependencies": {

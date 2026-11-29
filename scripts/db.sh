@@ -19,7 +19,7 @@ start() {
     pg_ctl -D "$PGDATA" -l "$LOG" -o "-p $PORT -k /tmp -c listen_addresses=127.0.0.1" -w start >/dev/null
     echo "postgres started on :$PORT"
   fi
-  for db in lefa lefa_test; do
+  for db in lefa lefa_test lefa_e2e; do
     psql -h 127.0.0.1 -p "$PORT" -U lefa_owner -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 \
       || createdb -h 127.0.0.1 -p "$PORT" -U lefa_owner "$db"
   done
