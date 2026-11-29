@@ -13,8 +13,8 @@ const summarySelect = (viewerId: string | null) => sql`
     (select count(*)::int from projects pr where pr.owner_id = p.user_id and pr.status = 'published') as projects,
     ${viewerId ? sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = p.user_id)` : sql`false`} as following,
     coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit))
-      from (select pr.cover_media_id from projects pr where pr.owner_id = p.user_id and pr.status = 'published' and pr.cover_media_id is not null order by pr.published_at desc limit 3) c
-      join media m on m.id = c.cover_media_id), '[]') as works,
+      from (select pr.published_cover_media_id as cid from projects pr where pr.owner_id = p.user_id and pr.status = 'published' and pr.published_cover_media_id is not null order by pr.published_at desc limit 3) c
+      join media m on m.id = c.cid), '[]') as works,
     (select category from projects pr where pr.owner_id = p.user_id and pr.status = 'published' and pr.category <> '' group by category order by count(*) desc limit 1) as top_category,
     (select min(u.created_at) from users u where u.id = p.user_id) as joined
   from profiles p`;

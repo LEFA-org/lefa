@@ -6,6 +6,7 @@ import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { db } from '../db';
 import { mediaUrl, storagePath } from '../storage';
 import type { CreatorRef, MediaRef, RevisionRef } from '../view';
+import { liveCover, liveGallery, liveInstructions } from '../published-media';
 import { creatorJson, mediaJson, postVisible, projectVisible, toCreator, toMedia } from './shared';
 
 export type ProjectDetail = {
@@ -20,15 +21,15 @@ type Row = Record<string, unknown>;
 export async function projectById(viewerId: string | null, id: string): Promise<ProjectDetail | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const rows = await db.execute(sql`
-    select pr.*, ${creatorJson(sql`pr.owner_id`)} as owner, ${mediaJson(sql`pr.cover_media_id`)} as cover,
+    select pr.*, ${creatorJson(sql`pr.owner_id`)} as owner, ${mediaJson(liveCover())} as cover,
       (select count(*)::int from follows f where f.followee_id = pr.owner_id) as followers,
       ${viewerId ? sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = pr.owner_id)` : sql`false`} as following,
       ${viewerId ? sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${viewerId})` : sql`false`} as saved,
       (select count(*)::int from saves s where s.target_kind = 'project' and s.target_id = pr.id) as saves,
       coalesce((select jsonb_agg(${mediaJson(sql`pmx.media_id`)} order by pmx.position) from (
-        select pm.media_id, pm.position from project_media pm where pm.project_id = pr.id
+        select g.media_id, g.position from ${liveGallery()} g
         union select pom.media_id, 100 + row_number() over (order by po.created_at desc) from posts po join post_media pom on pom.post_id = po.id
-          where po.project_id = pr.id and po.visibility = 'public' and pom.media_id not in (select media_id from project_media where project_id = pr.id)
+          where po.project_id = pr.id and po.visibility = 'public' and pom.media_id not in (select g2.media_id from ${liveGallery()} g2)
       ) pmx), '[]') as media,
       coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
         'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
@@ -97,7 +98,7 @@ export async function modelSize(packageKey: string): Promise<string | null> {
 export type InstructionsFile = { url: string; bytes: number; name: string };
 /** 설명서 PDF (스튜디오에서 올린 것) */
 export async function instructionsFile(projectId: string): Promise<InstructionsFile | null> {
-  const [r] = await db.execute(sql`select m.storage_key, m.bytes from projects pr join media m on m.id = pr.instructions_media_id where pr.id = ${projectId}`) as unknown as { storage_key: string; bytes: number }[];
+  const [r] = await db.execute(sql`select m.storage_key, m.bytes from projects pr join media m on m.id = ${liveInstructions()} where pr.id = ${projectId}`) as unknown as { storage_key: string; bytes: number }[];
   return r ? { url: mediaUrl(r.storage_key), bytes: Number(r.bytes), name: r.storage_key.split('/').pop() ?? 'instructions.pdf' } : null;
 }
 

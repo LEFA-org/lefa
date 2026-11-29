@@ -90,9 +90,10 @@ export async function seed(url = process.env.DATABASE_URL) {
   for (const [n, p] of PROJECTS.entries()) {
     const published = new Date(now - (n + 1) * 2.3 * day);
     const [pr] = await db.insert(s.projects).values({ ownerId: ids[p.owner]!, slug: p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: p.title, description: p.description, category: p.category, tags: p.tags,
-      status: 'published', kind: p.kind, coverMediaId: mediaIds[p.photo]!, permissions: PERMS(p.kind), publishedAt: published, createdAt: published, updatedAt: published }).returning();
+      status: 'published', kind: p.kind, coverMediaId: mediaIds[p.photo]!, publishedCoverMediaId: mediaIds[p.photo]!, permissions: PERMS(p.kind), publishedAt: published, createdAt: published, updatedAt: published }).returning();
     projectIds[p.title] = pr!.id;
     await db.insert(s.projectMedia).values({ projectId: pr!.id, mediaId: mediaIds[p.photo]!, position: 0 });
+    await db.insert(s.projectMediaPublished).values({ projectId: pr!.id, mediaId: mediaIds[p.photo]!, position: 0 });
   }
   // 프로필 머리 사진 · 고정한 프로젝트 (C02) — 창작자마다 첫 프로젝트 사진, 프로젝트가 둘 이상이면 셋까지 고정
   for (const c of CREATORS) {

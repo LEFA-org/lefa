@@ -58,6 +58,12 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__shot { position: relative; width: 88px; aspect-ratio: 4 / 3; border-radius: 8px; margin: 0; }
 .lf-se__shot .lf-photo__tools { position: absolute; right: 4px; bottom: 4px; display: none; gap: 4px; }
 .lf-se__shot:hover .lf-photo__tools, .lf-se__shot:focus-within .lf-photo__tools { display: flex; }
+.lf-se__shot--gone img { opacity: .4; }
+/* 공개 안 된 변경 (08-07) */
+.lf-se__pending { gap: 12px; border: 1px solid var(--color-feedback-warning); }
+.lf-se__pending-icon { color: var(--color-feedback-warning); }
+.lf-pill--new { background: var(--color-feedback-success); }
+.lf-pill--info { background: var(--color-feedback-info); }
 .lf-se__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px dashed var(--color-border-strong); background: none; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .lf-se__add:hover { background: var(--color-state-hover); color: var(--color-text-primary); }
 .lf-se__pdf, .lf-se__litor, .lf-se__cap, .lf-se__danger { display: flex; align-items: center; gap: 12px; }
@@ -78,6 +84,7 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__facts dt { color: var(--color-text-secondary); }
 .lf-se__facts dd { margin: 0; text-align: right; }
 .lf-se__facts dd[data-tone="success"] { color: var(--color-feedback-success); }
+.lf-se__facts dd[data-tone="warning"] { color: var(--color-feedback-warning); }
 .lf-se__preview .lf-pcard { pointer-events: none; }
 .lf-se__savebar { position: fixed; z-index: 20; left: 240px; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 40px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); font-size: 14px; }
 .lf-se__dot { width: 8px; height: 8px; border-radius: 99px; background: var(--color-feedback-warning); }

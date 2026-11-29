@@ -175,7 +175,7 @@
 | 08-04 | Partial | Litor API 쓰기 전부에 `Idempotency-Key`(토큰마다, 24시간, 다른 요청 422 · 진행 중 409, 실패는 남기지 않음 — `litor-safety.int.test.ts`). 남은 것: Litor 클라이언트가 키를 보내게, 웹 RPC |
 | 08-05 | Done | 버전 기록과 변환 작업을 한 트랜잭션에, 공개 전환(현재 버전 · 공개 표시 · 핀 · 알림)도 한 트랜잭션(파일을 먼저 읽고 못 읽으면 아무것도 바꾸지 않는다). 워커가 5분마다 작업 없이 멈춘 업로드를 다시 넣고 기록 없는 원본 폴더를 지운다(`jobs-safety.int.test.ts`) |
 | 08-06 | Done | 자동 전환은 더 새 번호가 현재면 하지 않는다. 작업에 lease(1분마다 갱신)가 있고 lease를 가진 워커만 끝낼 수 있다 |
-| 08-07 | Missing | 갤러리 · PDF 변경이 공개 화면에 바로 반영된다 |
+| 08-07 | Done | 공개된 프로젝트의 사진 · 표지 · 설명서 변경은 고치는 쪽에만 쌓이고, 남에게는 공개본(`published_*` · `project_media_published`)이 보인다. Studio의 "Publish changes" · 다시 공개 · Litor Publish가 공개본으로 옮기고 "Discard changes"는 되돌린다. 공개 안 된 사진 파일은 주인만 열 수 있다 (`published-media.int.test.ts`, Figma S02 · Unpublished changes / Discard changes) |
 | 08-08 | Partial | PKCE(S256)를 받는다 — challenge로 만든 코드는 verifier가 맞아야 바뀐다, plain 거절. 남은 것: Litor가 보내게 한 뒤 필수로 |
 | 08-09 | Partial | 180일 안 쓰면 만료(쓸 때마다 다시 센다). 남은 것: scope(읽기 전용 등) |
 | 08-10 | Partial | 본문을 읽기 전에 413(RPC 300MB, Litor 업로드 70 · 사진 250 · 설명서 55 · 그 밖 1MB), Litor 쓰기 토큰마다 분당 120, 가입 · 로그인 IP마다, 업로드 사용자마다 시간당 30 · 변환 대기 5개, Import 시간당 10(`limits.int.test.ts`). 남은 것: 프로세스 여러 대일 때 공유 저장소, 큐 전체 상한 |

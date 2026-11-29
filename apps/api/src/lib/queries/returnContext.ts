@@ -16,7 +16,7 @@ export async function returnContext(next: string): Promise<{ title: string; deta
   }
   const project = next.match(/^\/projects\/([0-9a-f-]{36})/);
   if (project) {
-    const rows = await db.execute(sql`select title, (select storage_key from media where id = cover_media_id) as key from projects where id = ${project[1]} and status = 'published'`) as unknown as { title: string; key: string | null }[];
+    const rows = await db.execute(sql`select title, (select storage_key from media where id = published_cover_media_id) as key from projects where id = ${project[1]} and status = 'published'`) as unknown as { title: string; key: string | null }[];
     const r = rows[0];
     return r ? { title: `Log in to continue on ${r.title}`, detail: 'We’ll take you back to the project', image: r.key ? mediaUrl(r.key) : undefined } : null;
   }

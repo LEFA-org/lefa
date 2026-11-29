@@ -34,7 +34,7 @@ The code is stored only as a hash (`connect_codes`) and deleted when it is excha
 `Project` in responses:
 ```
 { id, title, slug, url, status: "draft"|"published"|"private"|"archived", kind: "showcase"|"buildable",
-  coverUrl: string|null, hasModel: boolean, photoCount: number,
+  coverUrl: string|null, hasModel: boolean, photoCount: number, unpublishedMedia: boolean,
   currentRevision: number|null,      // the public one when status = published
   latestRevision: { number, status, partCount, createdAt, label } | null,
   updatedAt, createdAt }
@@ -84,6 +84,7 @@ The web's reply and resolve paths have no block or rate-limit checks today, so n
 | `POST /projects/:id/wanted` `{ name?, revision?, lines: [{ part, color, qty }] }` | Makes a Wanted list from Litor's parts list. `part` is the LDraw part number without `.dat` (a trailing `.dat` is dropped, case is folded to lower); `color` is the LDraw colour code, a whole number from 0; `qty` is a whole number from 1 to 100,000. 1–5,000 lines; the first bad line → 400 `Line N: …` and nothing is made. Lines with the same part and colour are summed. `revision` (a number) links the list to that revision, 404 if the project has none. `name` defaults to `<title> — parts` (plus ` (vN)`). Parts aren't checked against the catalogue, as with the web's "missing parts" list. 201 `{ wanted: { id, url } }`, `url` = `/library/wanted/<id>`. Litor opens `url` in the browser; inventory, quote and checkout stay on the web |
 
 ## Limits and safety
+- **Photos and PDFs on a published project wait for Publish.** `POST /projects/:id/media` (gallery, cover) and `PUT /projects/:id/instructions` change the owner's working copy — `coverUrl`, `photoCount` and the Studio show it — but visitors keep seeing the published photos, cover and PDF until the project is published again: `PATCH /projects/:id` with `publish.visibility: "public"`, or **Publish changes** in the Studio. `unpublishedMedia: true` means there is something waiting. On a draft or private project nothing is shown to others anyway, so it's always `false` there.
 - **Idempotency-Key** (optional, any write): send `Idempotency-Key: <8–200 of A-Z a-z 0-9 . _ ->` and a retry with the same key gets the first response back (`Idempotent-Replayed: true`) instead of doing it again — e.g. a project created once. Keys are per token and kept 24 h. The same key on a different request (method, path, body size or type) → 422; while the first request is still running → 409. Failures (5xx, 401, 429) aren't kept, so they can be retried.
 - **PKCE** for browser sign-in (recommended): add `code_challenge=<base64url(sha256(verifier))>&code_challenge_method=S256` to `/connect/litor`, then send `{ code, code_verifier }` to `POST /connect/exchange`. A code made with a challenge only exchanges with the matching verifier. `plain` isn't accepted. Codes made without a challenge still exchange without one (today's Litor); that will be required later.
 - **Tokens** stop working after 180 days without use (each use restarts the count) → 401; connect again.

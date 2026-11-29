@@ -229,9 +229,11 @@ export async function projectPhotos(projectId: string): Promise<MediaRef[]> {
 export async function projectEditExtras(projectId: string) {
   const [r] = await db.execute(sql`select
       (select count(*)::int from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id where rv.project_id = ${projectId} and c.deleted_at is null and a.status = 'open') as open_pins,
-      (select jsonb_build_object('id', m.id, 'url', m.storage_key, 'bytes', m.bytes) from projects pr join media m on m.id = pr.instructions_media_id where pr.id = ${projectId}) as pdf`) as unknown as Row[];
+      (select jsonb_build_object('id', m.id, 'url', m.storage_key, 'bytes', m.bytes) from projects pr join media m on m.id = pr.instructions_media_id where pr.id = ${projectId}) as pdf,
+      (select ${mediaJson(sql`pr.cover_media_id`)} from projects pr where pr.id = ${projectId}) as cover`) as unknown as Row[];
   const pdf = r?.pdf as { id: string; url: string; bytes: number } | null;
-  return { openPins: (r?.open_pins as number) ?? 0, pdf: pdf ? { id: pdf.id, url: mediaUrl(pdf.url), bytes: pdf.bytes } : null };
+  // 표지는 고치는 쪽 (공개된 프로젝트면 아직 공개 안 됐을 수 있다)
+  return { openPins: (r?.open_pins as number) ?? 0, pdf: pdf ? { id: pdf.id, url: mediaUrl(pdf.url), bytes: pdf.bytes } : null, draftCover: toMedia(r?.cover as Parameters<typeof toMedia>[0]) };
 }
 
 /** 게시물 편집에 쓰는 내 프로젝트 · 버전 목록 (준비된 버전만 붙일 수 있다) */

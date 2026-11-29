@@ -7,6 +7,7 @@ import { getViewer, type Viewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
+import { discardMediaChanges, publishMedia } from '@api/lib/published-media';
 import { appendToGallery, setInstructions } from '@api/lib/project-media';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
@@ -57,9 +58,32 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
-  await db.update(projects).set(statusChange(p, status)).where(eq(projects.id, id));
+  await db.transaction(async (tx) => {
+    await tx.update(projects).set(statusChange(p, status)).where(eq(projects.id, id));
+    if (status === 'published') await publishMedia(id, tx); // 다시 공개할 때도 지금 사진 · 표지 · 설명서로
+  });
   revalidatePath(`/studio/projects/${id}`); revalidatePath('/explore');
   return { ok: true, message: status === 'published' ? 'Published' : status === 'draft' ? 'Moved to drafts' : status === 'private' ? 'Now private' : 'Archived' };
+}
+
+/** 공개된 프로젝트의 사진 · 표지 · 설명서 변경을 공개한다 */
+export async function publishProjectChanges(id: string): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  if (p.status !== 'published') return { error: 'Publish the project first.' };
+  await publishMedia(id);
+  revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`);
+  return { ok: true, message: 'Changes published' };
+}
+
+/** 공개 안 된 사진 · 표지 · 설명서 변경을 버리고 공개된 그대로로 */
+export async function discardProjectChanges(id: string): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  if (p.status !== 'published') return { error: 'Only a published project has changes to discard.' };
+  await discardMediaChanges(id);
+  revalidatePath(`/studio/projects/${id}`);
+  return { ok: true, message: 'Changes discarded' };
 }
 
 export async function deleteProject(id: string): Promise<void> {
