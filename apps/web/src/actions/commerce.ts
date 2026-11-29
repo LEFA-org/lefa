@@ -2,4 +2,4 @@
 import type * as M from '@api/actions/commerce';
 import { rpc } from '@/lib/api';
 export type { CommerceState } from '@api/actions/commerce';
-export const { getPartsForProject, requestQuote, checkout, withdrawQuote, payOrder, cancelOrder, addToParts, approveQuote, rejectQuote, createProcurement, placePO, answerPO, inspectPO, cancelShortfall, ship, reorderShortfall, markDelivered, importOffers, addSupplier, setSupplierStatus, resolvePayment, retryRefund } = rpc<typeof M>('commerce');
+export const { getPartsForProject, requestQuote, checkout, withdrawQuote, payOrder, cancelOrder, addToParts, approveQuote, saveQuoteOptions, refreshMarketPrices, rejectQuote, createProcurement, placePO, answerPO, inspectPO, cancelShortfall, ship, reorderShortfall, markDelivered, importOffers, addSupplier, setSupplierStatus, resolvePayment, retryRefund } = rpc<typeof M>('commerce');

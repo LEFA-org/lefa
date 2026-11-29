@@ -259,7 +259,7 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
+  data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
@@ -377,6 +377,7 @@ export const suppliers = pgTable('suppliers', {
   inboundShippingKrw: integer('inbound_shipping_krw').notNull().default(0), // 공급업체 → LEFA 집하 배송비 (발주 1건당)
   minOrderKrw: integer('min_order_krw').notNull().default(0),
   note: text('note').notNull().default(''),
+  kind: text('kind').notNull().default('direct'), // 'direct' (계약 공급업체) | 'bricklink' (운영자가 BrickLink에서 직접 사는 경로 — 하나만 둔다)
   createdAt: createdAt(),
 });
 
@@ -413,6 +414,7 @@ export const purchaseQuotes = pgTable('purchase_quotes', {
   shippingKrw: integer('shipping_krw'),
   totalKrw: integer('total_krw'),
   costKrw: integer('cost_krw'), // 내부: 매입 + 집하 배송
+  sourcing: text('sourcing').notNull().default('suppliers'), // 'suppliers' (계약 공급처 재고로 확정 견적 하나) | 'bricklink' (제안 여러 개 중 구매자가 고른다)
   expiresAt: ts('expires_at'),
   reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
   reviewedAt: ts('reviewed_at'),
@@ -443,6 +445,42 @@ export const quoteAllocations = pgTable('quote_allocations', {
   leadDays: integer('lead_days').notNull(),
 });
 
+// 견적 제안 (BrickLink에서 사는 견적): 싸게 · 빠르게 · 중고 포함. 운영자가 BrickLink 장바구니 금액을 넣고, 구매자가 하나를 골라 결제한다
+export const quoteOptionKey = pgEnum('quote_option_key', ['cheap', 'fast', 'used']);
+export const quoteOptions = pgTable('quote_options', {
+  id: id(),
+  quoteId: uuid('quote_id').notNull().references(() => purchaseQuotes.id, { onDelete: 'cascade' }),
+  key: quoteOptionKey('key').notNull(),
+  included: boolean('included').notNull().default(true),
+  cartKrw: integer('cart_krw').notNull().default(0), // BrickLink 장바구니 금액 (원화로)
+  inboundKrw: integer('inbound_krw').notNull().default(0), // 상점 → LEFA 배송비
+  leadDays: integer('lead_days').notNull().default(14), // LEFA에 도착할 때까지
+  partsKrw: integer('parts_krw'),
+  shippingKrw: integer('shipping_krw'),
+  totalKrw: integer('total_krw'),
+  costKrw: integer('cost_krw'),
+}, (t) => [uniqueIndex('quote_options_key').on(t.quoteId, t.key)]);
+
+// 제안마다 들어가는 줄. 줄이 없으면 그 제안에는 그 부품이 없다
+export const quoteOptionLines = pgTable('quote_option_lines', {
+  optionId: uuid('option_id').notNull().references(() => quoteOptions.id, { onDelete: 'cascade' }),
+  quoteLineId: uuid('quote_line_id').notNull().references(() => quoteLines.id, { onDelete: 'cascade' }),
+  condition: partCondition('condition').notNull().default('new'),
+  sellUnitKrw: integer('sell_unit_krw'),
+  unitCostKrw: integer('unit_cost_krw'),
+}, (t) => [primaryKey({ columns: [t.optionId, t.quoteLineId] })]);
+
+// BrickLink 시세 (Price Guide, 판매 중인 재고의 수량 가중 평균, 원화). 제안의 줄 가격을 나누는 비율로만 쓴다
+export const marketPrices = pgTable('market_prices', {
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  condition: partCondition('condition').notNull(),
+  avgKrw: integer('avg_krw'), // 판매 중인 것이 없으면 null
+  lots: integer('lots').notNull().default(0),
+  qty: integer('qty').notNull().default(0),
+  fetchedAt: ts('fetched_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.part, t.color, t.condition] })]);
+
 export const orderState = pgEnum('order_state', ['awaiting_payment', 'paid', 'procuring', 'receiving', 'packing', 'shipped', 'delivered', 'completed', 'cancelled', 'procurement_exception']);
 export const customerOrders = pgTable('customer_orders', {
   id: id(),
@@ -458,6 +496,8 @@ export const customerOrders = pgTable('customer_orders', {
   shipName: text('ship_name').notNull(),
   shipPhone: text('ship_phone').notNull(),
   shipAddress: text('ship_address').notNull(),
+  optionKey: quoteOptionKey('option_key'), // 제안 견적에서 고른 것 (없으면 계약 공급처 견적)
+  leadDays: integer('lead_days'),
   createdAt: createdAt(),
   paidAt: ts('paid_at'),
 }, (t) => [uniqueIndex('customer_orders_no_key').on(t.orderNo), uniqueIndex('customer_orders_quote_key').on(t.quoteId), index('customer_orders_buyer_idx').on(t.buyerId, t.createdAt)]);

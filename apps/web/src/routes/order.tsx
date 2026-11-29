@@ -1,3 +1,4 @@
+import { OPTION_LABEL } from '@api/lib/commerce/options';
 import { Boxes, CreditCard, Printer, Truck, X } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
@@ -44,7 +45,7 @@ export default function OrderPage() {
       <Crumbs items={[['Orders', '/orders'], [o.orderNo]]} />
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12, marginBottom: 16, alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 6 }}><h1 className="lf-title">Order {o.orderNo}</h1>
-          <p className="lf-caption">Sold by {o.seller.name} · {plural(pieces, 'piece')} · <Money v={o.totalKrw} />{o.refundedKrw ? <> · refunded <Money v={o.refundedKrw} /></> : o.paidAt ? ` · paid ${when(o.paidAt)}` : ''}</p></div>
+          <p className="lf-caption">Sold by {o.seller.name}{o.optionKey ? ` · ${OPTION_LABEL[o.optionKey]}` : ''} · {plural(pieces, 'piece')} · <Money v={o.totalKrw} />{o.refundedKrw ? <> · refunded <Money v={o.refundedKrw} /></> : o.paidAt ? ` · paid ${when(o.paidAt)}` : ''}</p></div>
         <OrderStateTag s={o.state} />
       </div>
       <TestModeBanner />

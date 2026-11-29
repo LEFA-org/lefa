@@ -1,5 +1,6 @@
 import { AlertTriangle, Truck } from 'lucide-react';
 import { useLoaderData } from 'react-router';
+import { OPTION_LABEL } from '@api/lib/commerce/options';
 import { answerPO, cancelShortfall, createProcurement, inspectPO, markDelivered, placePO, reorderShortfall, ship } from '@/actions/commerce';
 import { EventTimeline, Money, OrderStateTag, QtyStepper } from '@/components/commerce/Bits';
 import { CommerceForm } from '@/components/commerce/Form';
@@ -45,7 +46,7 @@ export default function OpsOrder() {
       {hold && <Alert tone="danger" title="The payment doesn’t match this order">The payment provider reports {krw(hold.providerKrw)}, the order says {krw(hold.orderKrw)}. The order stays on hold until you resolve it in <Link href="/ops/payments?only=look" style={{ textDecoration: 'underline' }}>Payments</Link>.</Alert>}
       <div className="lf-two-col">
         <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
-          {o.state === 'paid' && <section className="lf-panel lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}><span className="lf-caption">Paid. Draft purchase orders from the quote’s supply plan — one per supplier.</span><ActionButton action={createProcurement.bind(null, o.id)} variant="primary" size="md">Draft purchase orders</ActionButton></section>}
+          {o.state === 'paid' && <section className="lf-panel lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}><span className="lf-caption">{o.optionKey ? `Paid · ${OPTION_LABEL[o.optionKey]}. Draft the BrickLink purchase order, then buy the parts on BrickLink.` : 'Paid. Draft purchase orders from the quote’s supply plan — one per supplier.'}</span><ActionButton action={createProcurement.bind(null, o.id)} variant="primary" size="md">Draft purchase orders</ActionButton></section>}
           {o.state === 'procurement_exception' && shortPieces > 0 && (
             <section className="lf-panel lf-stack lf-cm-shortfall" style={{ gap: 10 }} aria-label="Missing pieces">
               <div className="lf-row" style={{ gap: 8 }}><AlertTriangle size={16} className="lf-cm-warn-icon" aria-hidden /><b style={{ fontWeight: 500 }}>{plural(shortPieces, 'piece')} {shortPieces === 1 ? 'is' : 'are'} missing</b></div>
@@ -99,8 +100,12 @@ function PurchaseOrder({ o, po }: { o: O; po: PO }) {
         <span className="lf-row" style={{ gap: 8 }}><Money v={po.costKrw} /><Tag color={tone} dot>{label}</Tag></span>
       </div>
       {po.status === 'draft' && <>
-        <p className="lf-caption">{plural(po.lines.length, 'kind')} · {plural(pieces, 'piece')} · not sent to the supplier yet</p>
-        <CommerceForm action={placePO.bind(null, o.id, po.id)} submit="Mark as ordered" variant="secondary"><Field label="Supplier order number" optional><Input name="ref" maxLength={80} /></Field></CommerceForm>
+        <p className="lf-caption">{plural(po.lines.length, 'kind')} · {plural(pieces, 'piece')} · {po.supplierKind === 'bricklink' ? `budget ${krw(po.costKrw)} including shipping to Lefa${o.optionKey ? ` · ${OPTION_LABEL[o.optionKey]}` : ''}` : 'not sent to the supplier yet'}</p>
+        {po.supplierKind === 'bricklink' && <div className="lf-row lf-row--wrap" style={{ gap: 8, alignItems: 'center' }}>
+          <a className="ult-button" data-variant="secondary" data-size="md" href={`/api/ops/po/${po.id}/bricklink.xml`} download><span className="ult-button__label">Download BrickLink XML</span></a>
+          <span className="lf-caption">Upload it as a Wanted List, buy with Easy Buy{o.optionKey === 'fast' ? ' (Korea only)' : o.optionKey === 'used' ? ' (used allowed)' : ''}, then enter the BrickLink order numbers.</span>
+        </div>}
+        <CommerceForm action={placePO.bind(null, o.id, po.id)} submit="Mark as ordered" variant="secondary"><Field label={po.supplierKind === 'bricklink' ? 'BrickLink order numbers' : 'Supplier order number'} optional><Input name="ref" maxLength={80} placeholder={po.supplierKind === 'bricklink' ? '28345112, 28345120' : undefined} /></Field></CommerceForm>
       </>}
       {po.status === 'placed' && <>
         <p className="lf-caption">{plural(po.lines.length, 'kind')} · {plural(pieces, 'piece')} · waiting for the supplier to confirm stock</p>
