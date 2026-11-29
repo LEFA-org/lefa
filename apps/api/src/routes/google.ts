@@ -9,7 +9,7 @@ import { safeNext } from '../lib/redirect';
 const STATE = 'lefa_oauth';
 const COOKIE_PATH = '/api/auth/google';
 
-/** 돌아올 주소 — APP_URL이 있으면 그것, 없으면 보이는 주소 (개발 중에는 Vite가 Host를 그대로 넘긴다) */
+/** 돌아올 주소 — APP_URL이 있으면 그것, 없으면 브라우저가 본 주소 (Vite · server.mjs 프록시가 x-forwarded-host로 알려 준다) */
 const origin = (c: Context) => process.env.APP_URL ?? `${c.req.header('x-forwarded-proto') ?? 'http'}://${c.req.header('x-forwarded-host') ?? c.req.header('host')}`;
 const back = (next: string, error: string) => `/login?error=${error}${next !== '/explore' ? `&next=${encodeURIComponent(next)}` : ''}`;
 
