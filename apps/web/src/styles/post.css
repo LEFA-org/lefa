@@ -78,7 +78,7 @@
 .lf-stage__coach .lf-textbtn { margin: 0; font-weight: 500; color: var(--color-text-primary); }
 .lf-stage__coach kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--color-border-default); font: inherit; font-size: 11px; color: var(--color-text-secondary); }
 .lf-stage[data-mode="comment"] .lf-stage__canvas, .lf-stage[data-mode="select"] .lf-stage__canvas { cursor: crosshair; }
-.lf-stage__hover { position: absolute; border: 2px dashed #e0703a; border-radius: 8px; pointer-events: none; z-index: 1; }
+.lf-stage__hover { position: absolute; border: 2px dashed var(--lefa-brand-400); border-radius: 8px; pointer-events: none; z-index: 1; }
 .lf-stage__tools { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--lf-glass); backdrop-filter: blur(8px); z-index: 2; }
 .lf-stage__tools-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--color-border-default); }
 .lf-stage__hint { position: absolute; left: 12px; bottom: 16px; font-size: 12px; color: var(--color-text-tertiary); pointer-events: none; }
@@ -95,7 +95,7 @@
 @keyframes lf-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .lf-spin { animation: none; } }
 .lf-pin[data-flash] { animation: lf-pinflash 1.2s ease-out 2; z-index: 2; }
-@keyframes lf-pinflash { 0% { box-shadow: 0 0 0 0 rgb(204 62 51 / .7); } 100% { box-shadow: 0 0 0 14px rgb(204 62 51 / 0); } }
+@keyframes lf-pinflash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lefa-brand-500) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 .lf-pin svg { vertical-align: -2px; }
 .lf-pin-tip { position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 2px; max-width: 260px; padding: 8px 10px; border-radius: 8px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); box-shadow: 0 6px 18px rgb(0 0 0 / .25); font-size: 13px; pointer-events: none; }
 .lf-pinflow { gap: 10px; }
@@ -128,7 +128,7 @@
 .lf-discuss__foot textarea, .lf-tcard textarea { min-height: 40px; }
 .lf-tcard { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 button.lf-tcard:hover { background: var(--color-bg-hover); }
-.lf-tcard[data-open] { flex-direction: column; gap: 10px; padding: 12px; cursor: default; border-color: #cc6a3e; background: var(--color-bg-surface-1); }
+.lf-tcard[data-open] { flex-direction: column; gap: 10px; padding: 12px; cursor: default; border-color: var(--lefa-brand-500); background: var(--color-bg-surface-1); }
 .lf-tcard__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .lf-tcard__main b { font-size: 13px; font-weight: 500; }
 .lf-tcard__body { font-size: 14px; line-height: 20px; }
@@ -138,8 +138,7 @@ button.lf-tcard:hover { background: var(--color-bg-hover); }
 .lf-tcard__status { gap: 10px; width: 100%; flex-wrap: wrap; }
 .lf-tcard .lf-composer { width: 100%; }
 .lf-tcard .lf-pin--static, .lf-discuss .lf-pin--static { flex: none; min-width: 22px; height: 22px; padding: 0 5px; font-size: 11px; line-height: 18px; border-radius: 999px; text-align: center; }
-.lf-earlier { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, #d99a31 18%, transparent); color: #d99a31; font-size: 12px; }
-[data-theme="light"] .lf-earlier { color: #90601e; }
+.lf-earlier { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 8px; border-radius: 6px; background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning); font-size: 12px; }
 .lf-dot-warning { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
 
 /* ── 모바일 (M03 · M04) */
