@@ -147,7 +147,9 @@ function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; 
 }
 
 function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => string }) {
-  const { p, has3d, instructions, topParts, counts, specs, discussion, log, sources } = d;
+  const { p, has3d, instructions, topParts, counts, specs, discussion, log, sources, comments, viewerId } = d;
+  // 사진만 있는 프로젝트: 프로젝트 댓글은 아래 댓글 칸에 있으니 여기서는 게시물에서 온 것만
+  const disc = !discussion ? [] : has3d ? discussion.items : discussion.items.filter((c) => c.source === 'post');
   const posts = (log ?? []).slice(0, 3);
   const steps = specs.steps;
   return (
@@ -209,11 +211,11 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
         {counts.log > posts.length && <Link href={href('log')} className="lf-proj-more">See all {plural(counts.log, 'post')} <ArrowRight size={14} /></Link>}
       </section>}
 
-      {discussion && (
+      {discussion && disc.length + (has3d ? 1 : 0) > 0 && (
         <section className="lf-proj-ov__disc lf-stack" aria-label="Discussion">
-          <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">Discussion</h2><span className="lf-caption">{plural(discussion.total, 'comment')}</span></div>
+          <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">Discussion</h2><span className="lf-caption">{plural(has3d ? discussion.total : disc.length, 'comment')}</span></div>
           <p className="lf-caption">Comments from posts open on the model as it was then.</p>
-          {discussion.items.length === 0 ? <p className="lf-caption">No comments yet.</p> : discussion.items.map((c) => (
+          {disc.length === 0 ? <p className="lf-caption">No comments yet.</p> : disc.map((c) => (
             <Link key={c.id} href={c.href} className="lf-proj-disc">
               <CreatorAvatar c={c.author} size="sm" />
               <div className="lf-grow" style={{ minWidth: 0 }}>
@@ -225,6 +227,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
           {discussion.total > discussion.items.length && has3d && <Link href={href('3d')} className="lf-proj-more">Open the 3D discussion <ArrowRight size={14} /></Link>}
         </section>
       )}
+      {comments && <Comments threads={comments} target={{ kind: 'project', id: p.id }} signedIn={!!viewerId} authorId={p.owner.id} resolverId={p.owner.id} closed={!p.permissions.allowComments && !p.isOwner} />}
     </div>
   );
 }

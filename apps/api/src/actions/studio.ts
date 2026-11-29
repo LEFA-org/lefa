@@ -100,6 +100,9 @@ export async function removeProjectPhoto(id: string, mediaId: string): Promise<A
 export async function setCover(id: string, mediaId: string): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
+  // 이 프로젝트 갤러리에 있는 사진만 표지로
+  const [inGallery] = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
+  if (!inGallery) return { error: 'That photo isn’t in this project.' };
   await db.update(projects).set({ coverMediaId: mediaId, updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Cover updated' };

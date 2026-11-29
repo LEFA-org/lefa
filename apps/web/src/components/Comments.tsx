@@ -20,6 +20,8 @@ const PAGE = 10;
 
 type Props = {
   threads: CommentData[]; target: Target; signedIn: boolean; pinBase?: string; title?: string;
+  /** 주인이 댓글을 껐다 — 쓰는 칸 대신 안내 (주인은 그래도 쓸 수 있다) */
+  closed?: boolean;
   /** 'article': 글 아래 댓글 (P01). 'panel': 3D 옆 토론 패널 (P01 3D · M04) */
   variant?: 'article' | 'panel';
   /** 글 · 프로젝트 주인 — "Author" 표시 */
@@ -149,7 +151,7 @@ function usePost(target: Target) {
 }
 
 // ── 글 아래 댓글 (P01): 정렬 · All / On model · 답글 접기 · 더 보기
-function ArticleComments({ threads, target, signedIn, pinBase, title = 'Comments', authorId, resolverId, onAttach, attachHref }: Props) {
+function ArticleComments({ threads, target, signedIn, pinBase, title = 'Comments', authorId, resolverId, onAttach, attachHref, closed }: Props) {
   const prompt = useLoginPrompt(); const { viewer } = useRoot();
   const pinHref = pinBase ? (n: number) => `${pinBase}${n}` : undefined;
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -178,7 +180,8 @@ function ArticleComments({ threads, target, signedIn, pinBase, title = 'Comments
           <button type="button" role="tab" aria-selected={tab === 'model'} onClick={() => { setTab('model'); setShown(PAGE); }}>On model <span className="lf-count">{onModel.length}</span></button>
         </div>
       )}
-      {signedIn
+      {closed && <p className="lf-caption">The creator turned off comments.</p>}
+      {closed ? null : signedIn
         ? <Composer avatar main placeholder="Add a comment" submitLabel="Post comment" onAttach={onAttach} attachHref={attachHref} onSubmit={(b) => post(b)} />
         : <button type="button" className="lf-composer lf-composer--ghost" onClick={() => prompt('comment')}>Log in to add a comment</button>}
       {list.length === 0 && <p className="lf-caption">{tab === 'model' ? 'No comments on the 3D model yet.' : 'No comments yet. Start the conversation.'}</p>}

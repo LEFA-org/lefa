@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { annotations, comments, notifications, posts, projects, revisions } from '@lefa/db';
+import { commentingTooFast, visibleTarget } from './access';
 import { db } from './db';
 import { storagePath } from './storage';
 
@@ -23,6 +24,11 @@ export async function postComment(authorId: string, kind: Kind, targetId: string
   const text = body.trim();
   if (!text) return { ok: false, error: 'Write something first.' };
   if (text.length > 4000) return { ok: false, error: 'Keep it under 4,000 characters.' };
+  // 볼 수 있는 대상에만 (비공개 · 초안 · 차단 관계면 없는 것처럼), 주인이 댓글을 껐으면 주인만
+  const target = await visibleTarget(authorId, kind, targetId);
+  if (!target) return { ok: false, error: 'This isn’t available.' };
+  if (!target.allowComments && target.ownerId !== authorId) return { ok: false, error: 'Comments are turned off here.' };
+  if (await commentingTooFast(authorId)) return { ok: false, error: 'You’re commenting very fast — wait a minute and try again.' };
   let rootId = parentId ?? null;
   if (parentId) {
     const [p] = await db.select().from(comments).where(and(eq(comments.id, parentId), isNull(comments.deletedAt)));
