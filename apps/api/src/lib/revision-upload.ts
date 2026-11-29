@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, max, sql } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { db } from './db';
+import { LIMITS, MAX_PENDING_CONVERSIONS, rateLimited, SLOW_DOWN } from './limits';
 import { put, remove } from './storage';
 
 type Rev = typeof revisions.$inferSelect;
@@ -40,4 +41,12 @@ export async function createRevision(projectId: string, input: {
     await remove(dir).catch(() => {}); // 기록을 못 남겼으면 원본도 남기지 않는다
     throw e;
   }
+}
+
+/** 올려도 되는지 — 한 사람이 한 시간에 30번, 변환을 기다리는 버전은 5개까지. 안 되면 그 까닭 */
+export async function uploadBlocked(ownerId: string): Promise<string | null> {
+  const [r] = await db.execute(sql`select count(*)::int as n from revisions rv join projects p on p.id = rv.project_id where p.owner_id = ${ownerId} and rv.status in ('uploaded', 'converting')`) as unknown as { n: number }[];
+  if ((r?.n ?? 0) >= MAX_PENDING_CONVERSIONS) return `You have ${MAX_PENDING_CONVERSIONS} versions still converting — wait for them to finish first.`;
+  if (rateLimited(`upload:${ownerId}`, ...LIMITS.uploadsPerUser)) return SLOW_DOWN;
+  return null;
 }

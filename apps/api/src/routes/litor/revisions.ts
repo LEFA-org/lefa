@@ -2,7 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline';
 import { db } from '@api/lib/db';
-import { createRevision } from '@api/lib/revision-upload';
+import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { read } from '@api/lib/storage';
 import { authed, json, problem } from './auth';
 import { ownProject, toRevision } from './shape';
@@ -32,6 +32,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const cur = form!.get('current');
   if (cur !== null && cur !== '' && cur !== 'true' && cur !== 'false') return problem(400, '"current" must be "true" or "false".');
   const makeCurrent = cur === 'true';
+  const blocked = await uploadBlocked(user);
+  if (blocked) return problem(429, blocked);
   const r = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: String(form!.get('label') ?? ''), source: 'litor', base, force: form!.get('force') === 'true' });
   if (r.kind === 'conflict') {
     const n = r.latest.number;

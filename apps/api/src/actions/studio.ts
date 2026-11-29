@@ -8,7 +8,7 @@ import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { appendToGallery, setInstructions } from '@api/lib/project-media';
-import { createRevision } from '@api/lib/revision-upload';
+import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -150,6 +150,8 @@ export async function uploadModel(id: string, _: ActionState, form: FormData): P
   if (!(file instanceof File) || !file.size) return { error: 'Choose a model file.' };
   if (!MODEL_EXT.test(file.name)) return { error: 'Use a Studio (.io), LDraw (.ldr, .mpd) or Litor (.litor) file.' };
   if (file.size > MAX_MODEL) return { error: 'Model files can be up to 64 MB.' };
+  const blocked = await uploadBlocked(v.id);
+  if (blocked) return { error: blocked };
   const rv = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: str(form, 'label', 120), source: 'web_upload', progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } });
   if (rv.kind !== 'created') return { error: 'Could not add the version.' };
   const number = rv.number;
