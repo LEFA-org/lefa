@@ -11,6 +11,9 @@ const app = new Hono();
 const proxy = (c) => {
   const u = new URL(c.req.url);
   const headers = new Headers(c.req.raw.headers); headers.delete('host');
+  // 브라우저가 본 주소 (Google 로그인 돌아올 주소 등). 앞에 프록시가 이미 붙였으면 그대로 둔다
+  if (!headers.has('x-forwarded-host')) headers.set('x-forwarded-host', u.host);
+  if (!headers.has('x-forwarded-proto')) headers.set('x-forwarded-proto', u.protocol.replace(':', ''));
   return fetch(api + u.pathname + u.search, { method: c.req.method, headers, body: c.req.raw.body, duplex: 'half', redirect: 'manual' });
 };
 app.all('/api/*', proxy);

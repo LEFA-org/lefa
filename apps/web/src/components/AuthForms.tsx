@@ -33,7 +33,7 @@ export function SignupForm({ next }: { next: string }) {
       <Checkbox name="agree" label="I agree to the Terms and Privacy Policy" />
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>Create account</Button>
       <OrGoogle next={next} />
-      <p className="lf-caption">You’ll pick your @handle when you first post.</p>
+      <p className="lf-caption">By continuing with Google, you agree to the <Link className="lf-link" href="/terms">Terms</Link> and <Link className="lf-link" href="/privacy">Privacy Policy</Link>. You’ll pick your @handle when you first post.</p>
       <p className="lf-caption" style={{ textAlign: 'center' }}>Already have an account? <Link className="lf-link" href={`/login?next=${encodeURIComponent(next)}`}>Log in</Link></p>
     </form>
   );

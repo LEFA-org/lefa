@@ -1,6 +1,8 @@
 /* Ultima는 전역 리셋을 하지 않는다 — 앱 바닥과 화면 틀만 여기서 정한다. 색 · 크기는 모두 Ultima 토큰 */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+/* 내용이 짧은 화면(빈 Following 등)에서 스크롤바가 사라져도 레이아웃이 옆으로 밀리지 않게 자리를 비워 둔다 */
+html { scrollbar-gutter: stable; }
 body { background: var(--color-bg-canvas); color: var(--color-text-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }
