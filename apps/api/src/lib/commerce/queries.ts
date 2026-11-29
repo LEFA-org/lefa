@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   customerOrders, orderEvents, orderLines, payments, procurementLines, procurementOrders, purchaseQuotes, quoteAllocations, quoteLines, quoteOptionLines, quoteOptions, refunds,
   shipmentLines, shipments, supplierOffers, suppliers, users, wantedLists,
@@ -14,6 +14,16 @@ const named = (cat: Cat, part: string, color: number) => { const c = colorInfo(c
 
 export type QuoteLineView = { id: string; part: string; color: number; name: string; colorName: string; rgb: string; condition: string; qtyRequested: number; qtyOffered: number; sellUnitKrw: number | null; status: string; blockReason: string | null };
 export type QuoteView = Awaited<ReturnType<typeof quoteView>>;
+/**
+ * 지난 주문의 받는 곳 — 체크아웃에서 "지난 주문 주소로 보내기"를 고를 때만 이 주문에 복사한다 (주소록은 두지 않는다, 02-08).
+ * 탈퇴로 가려진 주문은 건너뛴다
+ */
+export async function lastShipping(userId: string): Promise<{ name: string; phone: string; address: string; orderNo: string; at: Date } | null> {
+  const [o] = await db.select({ name: customerOrders.shipName, phone: customerOrders.shipPhone, address: customerOrders.shipAddress, orderNo: customerOrders.orderNo, at: customerOrders.createdAt })
+    .from(customerOrders).where(and(eq(customerOrders.buyerId, userId), ne(customerOrders.shipAddress, ''))).orderBy(desc(customerOrders.createdAt)).limit(1);
+  return o ?? null;
+}
+
 export async function quoteView(quoteId: string) {
   const q = await freshQuote(quoteId); if (!q) return null;
   const [cat, lines, list] = await Promise.all([catalog(), db.select().from(quoteLines).where(eq(quoteLines.quoteId, quoteId)), q.wantedListId ? db.select({ name: wantedLists.name }).from(wantedLists).where(eq(wantedLists.id, q.wantedListId)) : []]);
