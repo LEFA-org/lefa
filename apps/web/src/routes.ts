@@ -38,6 +38,7 @@ export default [
     route('orders/:id', 'routes/order.tsx'),
     route('checkout/:quoteId', 'routes/checkout.tsx'),
     route('get-parts/:id', 'routes/get-parts.tsx'),
+    route('connect/litor', 'routes/connect-litor.tsx'),
     route('ops', 'routes/ops.tsx', [
       index('routes/ops-index.tsx'),
       route('quotes', 'routes/ops-quotes.tsx'),

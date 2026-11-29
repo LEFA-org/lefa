@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import { mediaUrl } from '../storage';
+import { deviceName } from '../tokens';
 
 /** 로그인 화면: 로그인하고 어디로 돌아가는지 보여준다 */
 export async function returnContext(next: string): Promise<{ title: string; detail?: string; image?: string } | null> {
@@ -20,5 +21,9 @@ export async function returnContext(next: string): Promise<{ title: string; deta
     return r ? { title: `Log in to continue on ${r.title}`, detail: 'We’ll take you back to the project', image: r.key ? mediaUrl(r.key) : undefined } : null;
   }
   if (next.startsWith('/studio')) return { title: 'Log in to open Studio' };
+  if (next.startsWith('/connect/litor?')) {
+    const device = deviceName(new URLSearchParams(next.slice('/connect/litor?'.length)).get('device'));
+    return { title: 'Log in to connect Litor', detail: `We’ll ask before connecting Litor on ${device}` };
+  }
   return null;
 }

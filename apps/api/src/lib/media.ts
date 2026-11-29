@@ -8,16 +8,30 @@ export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export type SaveResult = { ok: true; id: string; key: string } | { ok: false; error: string };
 
-/** 올린 이미지 하나를 저장하고 media 행을 만든다. 내용(바이트)으로 형식을 확인한다 — 확장자는 믿지 않는다 */
-export async function saveImage(ownerId: string, file: File, kind: 'image' | 'render' | 'snapshot' = 'image'): Promise<SaveResult> {
+export type CheckedImage = { name: string; bytes: Buffer; width: number; height: number; mime: string; ext: string };
+
+/** 저장하기 전에 확인만: 크기 한도와 내용(바이트)으로 형식 · 가로세로를 읽는다 — 확장자는 믿지 않는다 */
+export async function checkImage(file: File): Promise<{ ok: true; image: CheckedImage } | { ok: false; error: string }> {
   if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: `${file.name} is larger than 20 MB.` };
   const bytes = Buffer.from(await file.arrayBuffer());
   const info = imageSize(bytes);
   if (!info || !info.width || !info.height) return { ok: false, error: `${file.name} isn’t a JPEG, PNG, WebP or GIF image.` };
-  const key = `media/${ownerId}/${randomUUID()}.${info.ext}`;
-  await put(key, bytes);
-  const [m] = await db.insert(media).values({ ownerId, kind, storageKey: key, mime: info.mime, width: info.width, height: info.height, bytes: bytes.length }).returning({ id: media.id });
-  return { ok: true, id: m!.id, key };
+  return { ok: true, image: { name: file.name, bytes, ...info } };
+}
+
+/** 확인한 이미지를 저장하고 media 행을 만든다 */
+export async function storeImage(ownerId: string, img: CheckedImage, kind: 'image' | 'render' | 'snapshot' = 'image'): Promise<{ id: string; key: string }> {
+  const key = `media/${ownerId}/${randomUUID()}.${img.ext}`;
+  await put(key, img.bytes);
+  const [m] = await db.insert(media).values({ ownerId, kind, storageKey: key, mime: img.mime, width: img.width, height: img.height, bytes: img.bytes.length }).returning({ id: media.id });
+  return { id: m!.id, key };
+}
+
+/** 올린 이미지 하나를 확인하고 저장한다 */
+export async function saveImage(ownerId: string, file: File, kind: 'image' | 'render' | 'snapshot' = 'image'): Promise<SaveResult> {
+  const c = await checkImage(file);
+  if (!c.ok) return c;
+  return { ok: true, ...(await storeImage(ownerId, c.image, kind)) };
 }
 
 /** data:image/png;base64,... (3D 스냅샷) → File */

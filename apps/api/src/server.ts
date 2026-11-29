@@ -9,9 +9,12 @@ import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
 import * as files from './routes/files';
 import * as importArchive from './routes/import-archive';
 import { googleRoutes } from './routes/google';
+import * as litorAccount from './routes/litor/account';
 import * as litorFeedback from './routes/litor/feedback';
+import * as litorMedia from './routes/litor/media';
 import * as litorProjects from './routes/litor/projects';
 import * as litorRevisions from './routes/litor/revisions';
+import * as litorWanted from './routes/litor/wanted';
 import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
 import * as search from './routes/search';
@@ -104,6 +107,20 @@ app.get('/api/litor/v1/projects', route(litorProjects.GET));
 app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));
 app.get('/api/litor/v1/projects/:id/revisions', route(litorRevisions.GET));
 app.post('/api/litor/v1/projects/:id/revisions', route(litorRevisions.POST));
+// Litor v1: 계정 · 브라우저 로그인 · 프로젝트 · 원본 내려받기
+app.get('/api/litor/v1/me', route(litorAccount.GET));
+app.delete('/api/litor/v1/token', route(litorAccount.DELETE));
+app.post('/api/litor/v1/connect/exchange', route(litorAccount.EXCHANGE));
+app.post('/api/litor/v1/projects', route(litorProjects.POST));
+app.get('/api/litor/v1/projects/:id', route(litorProjects.GET_ONE));
+app.patch('/api/litor/v1/projects/:id', route(litorProjects.PATCH));
+app.get('/api/litor/v1/projects/:id/revisions/:number/source', route(litorRevisions.SOURCE));
+// Litor: 피드백 쓰기 · 사진 · 설명서 · Wanted List
+app.post('/api/litor/v1/projects/:id/feedback/:commentId/replies', route(litorFeedback.reply));
+app.patch('/api/litor/v1/projects/:id/feedback/:commentId', route(litorFeedback.PATCH));
+app.post('/api/litor/v1/projects/:id/media', route(litorMedia.POST));
+app.put('/api/litor/v1/projects/:id/instructions', route(litorMedia.PUT));
+app.post('/api/litor/v1/projects/:id/wanted', route(litorWanted.POST));
 app.post('/api/import/:id/archive', (c) => (c.req.header('x-lefa-rpc') === '1' ? route(importArchive.POST)(c) : c.text('Forbidden', 403)));
 app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
 

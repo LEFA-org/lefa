@@ -67,7 +67,7 @@ export async function setProgress(db: Db, revisionId: string, stage: ProgressSta
 export const STAGE_OF_STEP: Record<string, ProgressStage> = { read: 'parse', start: 'convert', library: 'parse', parse: 'parse', geometry: 'convert', write: 'convert', convert: 'convert', timeout: 'convert', validate: 'map', internal: 'convert' };
 
 /** 리비전 하나를 변환한다. 실패해도 throw하지 않고 revisions.failure에 남긴다 */
-export async function convertRevision(db: Db, revisionId: string, opts: { makeCurrent?: boolean } = {}): Promise<{ ok: boolean; failure?: ConvertFailure }> {
+export async function convertRevision(db: Db, revisionId: string, opts: { makeCurrent?: boolean; sync?: boolean } = {}): Promise<{ ok: boolean; failure?: ConvertFailure }> {
   const [rev] = await db.select().from(revisions).where(eq(revisions.id, revisionId));
   if (!rev) return { ok: false, failure: { step: 'read', message: 'Version not found' } };
   await db.update(revisions).set({ status: 'converting', failure: null }).where(eq(revisions.id, rev.id));
@@ -106,7 +106,8 @@ export async function convertRevision(db: Db, revisionId: string, opts: { makeCu
     // 변환하는 동안 올린 사람이 취소했으면 (리비전이 지워졌으면) 여기서 멈춘다
     const [still] = await db.select({ id: revisions.id }).from(revisions).where(eq(revisions.id, rev.id));
     if (!still) return { ok: false, failure: { step: 'cancelled', message: 'The upload was cancelled.' } };
-    const publish = !!project && (opts.makeCurrent || !project.currentRevisionId);
+    // 현재 버전이 없으면 첫 변환본이 현재 버전이 된다 — 단 Litor의 Sync(sync)는 공개된 프로젝트가 남에게 보이는 것을 바꾸지 않는다
+    const publish = !!project && (opts.makeCurrent || (!project.currentRevisionId && !(opts.sync && project.status === 'published')));
     await db.update(revisions).set({
       status: 'ready', packageKey: key, modelHash: m.model.source_hash, schemaVersion: m.schema_version, partCount: m.counts.instances,
       capabilities: { view3d: m.capabilities.view_3d, partSelection: m.capabilities.part_selection, poses: m.capabilities.poses }, failure: null,

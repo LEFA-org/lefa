@@ -1,8 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
-import { annotations, comments, notifications, posts, projects } from '@lefa/db';
+import { annotations, comments, notifications, posts } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { setPinStatus } from '@api/lib/feedback';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
 type Vec3 = [number, number, number];
@@ -57,18 +58,5 @@ export async function addAnnotation(input: AnnotationInput): Promise<AnnotationR
 export async function setAnnotationStatus(commentId: string, status: 'open' | 'resolved'): Promise<{ ok: boolean; error?: string }> {
   const v = await getViewer();
   if (!v) return { ok: false, error: 'Log in first.' };
-  const [row] = await db.select({ a: annotations, c: comments, owner: projects.ownerId }).from(annotations)
-    .innerJoin(comments, eq(comments.id, annotations.commentId))
-    .innerJoin(sql`revisions rv`, sql`rv.id = ${annotations.revisionId}`)
-    .innerJoin(projects, sql`${projects.id} = rv.project_id`)
-    .where(eq(annotations.commentId, commentId));
-  if (!row) return { ok: false, error: 'Not found.' };
-  if (v.id !== row.owner && v.id !== row.c.authorId) return { ok: false, error: 'Only the project owner or the author can change this.' };
-  await db.update(annotations).set(status === 'resolved' ? { status, resolvedBy: v.id, resolvedAt: new Date() } : { status, resolvedBy: null, resolvedAt: null })
-    .where(and(eq(annotations.commentId, commentId)));
-  if (status === 'resolved' && row.c.authorId !== v.id)
-    await db.insert(notifications).values({ userId: row.c.authorId, kind: 'resolved', actorId: v.id, targetKind: row.c.targetKind, targetId: row.c.targetId, data: { commentId, pin: row.a.number } });
-  revalidatePath(row.c.targetKind === 'post' ? `/posts/${row.c.targetId}` : `/projects/${row.c.targetId}`);
-  revalidatePath('/studio/feedback');
-  return { ok: true };
+  return setPinStatus(v.id, commentId, status);
 }

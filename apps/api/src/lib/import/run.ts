@@ -2,9 +2,11 @@
 // 워커도 이 파일을 쓰므로 상대 경로만 쓴다 (@api 별칭 없음)
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
-import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, media, notifications, postMedia, posts, projectMedia, projects, projectSources, type ImportMedia, type ImportStats } from '@lefa/db';
+import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportStats } from '@lefa/db';
 import { db } from '../db';
+import { insertDraftPost } from '../project-media';
 import { imageSize } from '../image';
+import { uniqueSlug } from '../projects';
 import { put, read, remove, storagePath } from '../storage';
 import { IMAGE_EXT, instagramPosts, openZip, resolveEntry, VIDEO_EXT, type Zip } from './archive';
 
@@ -106,7 +108,6 @@ async function extract(zip: Zip, jobId: string, uris: string[]): Promise<{ stash
 }
 
 // ── process: 묶음마다 프로젝트 초안 · 게시물 초안 · 기존 프로젝트에 더하기
-const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'project';
 
 /** 임시 파일을 내 미디어로 옮긴다 (임시 파일은 작업을 지울 때 지운다 — 다시 시도할 수 있게) */
 async function toMedia(ownerId: string, m: ImportMedia): Promise<string> {
@@ -162,9 +163,7 @@ async function asProject(j: Job, g: Group, list: Item[]) {
     const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId ?? ''), eq(projects.ownerId, j.userId)));
     if (!p) throw new Error('The project to add to is gone.');
   } else {
-    let slug = slugify(g.title);
-    const taken = await db.select({ s: projects.slug }).from(projects).where(and(eq(projects.ownerId, j.userId), sql`${projects.slug} like ${slug + '%'}`));
-    if (taken.some((t) => t.s === slug)) slug = `${slug}-${taken.length + 1}`;
+    const slug = await uniqueSlug(j.userId, g.title);
     const cover = list.find((i) => i.role === 'cover') ?? list.at(-1)!;
     const [p] = await db.insert(projects).values({ ownerId: j.userId, slug, title: g.title.slice(0, 120) || 'Untitled creation', description: g.description || cover.caption, category: g.category.slice(0, 40),
       tags: g.tags.slice(0, 12), kind: 'showcase', status: 'draft', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
@@ -204,10 +203,9 @@ async function asPost(j: Job, g: Group, list: Item[]) {
 }
 
 async function makePost(authorId: string, kind: 'progress' | 'general', body: string, projectId: string | null, list: ImportMedia[], at: Date | null): Promise<string> {
-  const [p] = await db.insert(posts).values({ authorId, kind, body: body.slice(0, 10_000), projectId, visibility: 'draft', ...(at ? { createdAt: at } : {}) }).returning({ id: posts.id });
-  let position = 0;
-  for (const m of list.slice(0, 20)) await db.insert(postMedia).values({ postId: p!.id, mediaId: await toMedia(authorId, m), position: position++ });
-  return p!.id;
+  const ids: string[] = [];
+  for (const m of list.slice(0, 20)) ids.push(await toMedia(authorId, m));
+  return insertDraftPost(authorId, { kind, body, projectId, createdAt: at }, ids);
 }
 
 /** 작업의 임시 파일(압축 · 꺼낸 사진)을 지운다. 만든 프로젝트 · 게시물은 그대로 */
