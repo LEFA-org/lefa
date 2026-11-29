@@ -7,6 +7,7 @@ import { getViewer, requireStaff } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import * as svc from '@api/lib/commerce/service';
 import * as opts from '@api/lib/commerce/quote-options';
+import { lastShipping } from '@api/lib/commerce/queries';
 import { OPTION_KEYS } from '@api/lib/commerce/options';
 import { buildThis } from '@api/lib/queries/parts';
 import { revisionAccess } from '@api/lib/queries/revisions';
@@ -40,7 +41,13 @@ export async function checkout(quoteId: string, _: CommerceState, form: FormData
   let id = '';
   const r = await run(async () => {
     const v = await me();
-    const ship = { name: str(form, 'name', 60), phone: str(form, 'phone', 30), address: str(form, 'address', 300) };
+    // 받는 곳: "지난 주문 주소로"를 골랐으면 그 주문의 것을 이 주문에 복사한다 (서버가 다시 읽는다), 아니면 적은 칸
+    let ship = { name: str(form, 'name', 60), phone: str(form, 'phone', 30), address: str(form, 'address', 300) };
+    if (form.get('shipTo') === 'last') {
+      const last = await lastShipping(v.id);
+      if (!last) throw new svc.CommerceError('There’s no earlier order to copy the address from. Enter one.');
+      ship = { name: last.name, phone: last.phone, address: last.address };
+    }
     if (!ship.name || !ship.phone || !ship.address) throw new svc.CommerceError('Fill in the name, phone and address.');
     if (form.get('terms') !== 'on') throw new svc.CommerceError('Agree to the sale terms to continue.');
     id = await svc.checkout(v.id, quoteId, ship, form.get('acceptPartial') === 'on', str(form, 'option', 10) || undefined);

@@ -1,4 +1,4 @@
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { checkout } from '@/actions/commerce';
 import { Crumbs, HowItWorks, Money, TestModeBanner } from '@/components/commerce/Bits';
@@ -17,7 +17,9 @@ const METHODS = [['card', 'Card'], ['toss', 'Toss Pay'], ['kakao', 'Kakao Pay'],
 
 // DC05: 받는 곳 · 결제 수단 · 동의 → 결제. 결제가 끝나면 주문 화면으로
 export default function Checkout() {
-  const { quoteId, q, option, seller, ship } = useLoaderData<typeof clientLoader>();
+  const { quoteId, q, option, seller, last } = useLoaderData<typeof clientLoader>();
+  // 받는 곳: 지난 주문이 있으면 그 주소를 고른 채로 시작한다 (칸을 저절로 채우지는 않는다)
+  const [to, setTo] = useState<'last' | 'new'>(last ? 'last' : 'new');
   const [state, action, pending] = useActionState(checkout.bind(null, quoteId), undefined);
   // 제안 견적이면 고른 제안의 줄 · 금액, 아니면 견적 그대로
   const open = q.lines.filter((l) => l.status !== 'blocked');
@@ -39,11 +41,31 @@ export default function Checkout() {
             {option && <input type="hidden" name="option" value={option.key} />}
             <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label="Delivery">
               <h2 className="lf-h2">Where should we send it?</h2>
-              <div className="lf-cm-grid2">
-                <Field label="Name" required><Input name="name" autoComplete="name" maxLength={60} required defaultValue={ship.name} /></Field>
-                <Field label="Phone" required><Input name="phone" type="tel" autoComplete="tel" maxLength={30} required defaultValue={ship.phone} placeholder="010-1234-5678" /></Field>
-              </div>
-              <Field label="Address" required helper="We ship within Korea only for now."><Textarea name="address" rows={3} autoComplete="street-address" maxLength={300} required defaultValue={ship.address} /></Field>
+              {last && (
+                <div className="lf-stack" style={{ gap: 8 }} role="radiogroup" aria-label="Where to send it">
+                  <label className="lf-cm-shipopt" data-on={to === 'last' || undefined}>
+                    <input type="radio" name="shipTo" value="last" checked={to === 'last'} onChange={() => setTo('last')} />
+                    <span className="lf-stack" style={{ gap: 4, minWidth: 0 }}>
+                      <b>Send it to the address from my last order</b>
+                      {to === 'last'
+                        ? <><span>{last.name} · {last.phone}</span><span className="lf-cm-shipopt__addr">{last.address}</span><span className="lf-caption">From order {last.orderNo} · {day(new Date(last.at))}</span></>
+                        : <span className="lf-caption lf-clamp1">{last.name} · {last.address}</span>}
+                    </span>
+                  </label>
+                  <label className="lf-cm-shipopt" data-on={to === 'new' || undefined}>
+                    <input type="radio" name="shipTo" value="new" checked={to === 'new'} onChange={() => setTo('new')} />
+                    <b>Send it somewhere else</b>
+                  </label>
+                </div>
+              )}
+              {to === 'new' && <>
+                <div className="lf-cm-grid2">
+                  <Field label="Name" required><Input name="name" autoComplete="name" maxLength={60} required placeholder="Who receives it" /></Field>
+                  <Field label="Phone" required><Input name="phone" type="tel" autoComplete="tel" maxLength={30} required placeholder="010-1234-5678" /></Field>
+                </div>
+                <Field label="Address" required><Textarea name="address" rows={3} autoComplete="street-address" maxLength={300} required placeholder="Street, building, unit, city, postcode" /></Field>
+              </>}
+              <p className="lf-caption">We ship within Korea only for now.{last ? ' We don’t keep an address book — your choice is copied into this order only.' : ''}</p>
             </section>
             <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label="Payment method">
               <h2 className="lf-h2">Payment</h2>

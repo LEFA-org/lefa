@@ -126,3 +126,10 @@
 .lf-opt-table td:nth-child(n+3):nth-child(-n+5) { width: 130px; }
 .lf-opt-lines select { min-width: 120px; }
 .lf-opt-lines th { vertical-align: top; }
+
+/* 받는 곳 고르기 (02-08, Figma DC05 · last order’s address) */
+.lf-cm-shipopt { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--color-border-subtle); border-radius: 10px; cursor: pointer; font-size: 14px; color: var(--color-text-secondary); }
+.lf-cm-shipopt b { font-weight: 500; color: var(--color-text-primary); }
+.lf-cm-shipopt[data-on] { border-color: var(--color-border-strong); background: var(--color-bg-surface-2); }
+.lf-cm-shipopt input { margin-top: 3px; accent-color: var(--color-text-primary); }
+.lf-cm-shipopt__addr { white-space: pre-line; }

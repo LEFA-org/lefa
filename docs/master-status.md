@@ -70,7 +70,7 @@
 | 02-05 | Done | 테스트 없음 |
 | 02-06 | Partial | 쓰기(댓글 · 좋아요 · 저장 · 팔로우 · 댓글 좋아요)는 차단을 본다(고침). 남은 것: 프로젝트 · 프로필 · 프로젝트 검색 읽기 |
 | 02-07 | Done | Settings › Account & privacy (Figma A01 · Account & privacy / Data download ready / Delete account / order open, A02). 탈퇴(`lib/account-delete.ts`): 비밀번호(Google 전용은 DELETE) · 확인 체크, 결제 끝난 진행 중 주문이 있으면 막는다. 로그인 · 세션 · 토큰 · 프로필 · 작품 · 게시물 · 사진 · 관계 · 목록은 바로 지우고, 남의 글에 단 댓글은 내용만 지운다(답글 유지), 주문은 받는 사람 · 연락처 · 주소를 가려 5년 보관, 결제 전 주문은 취소. users 행은 빈 껍데기(`deleted_at`)로 남고 메일은 다시 쓸 수 있다. 내보내기(`lib/data-export.ts`): 워커가 JSON + 원본 zip, 메일 알림, 7일 뒤 정리. `account-delete.int.test.ts` · `data-export.int.test.ts` · E2E `18-delete-account` |
-| 02-08 | Partial | 지난 주소를 자동으로 채운다 → 명시적 선택으로 바꿔야 한다 |
+| 02-08 | Done | 체크아웃이 지난 주문 주소로 칸을 채우지 않는다. 지난 주문이 있으면 "Send it to the address from my last order"(받는 사람 · 주소 · 어느 주문인지)와 "Send it somewhere else"(빈 칸) 중 고르고, 고른 주소는 서버가 그 주문에서 다시 읽어 이 주문에만 복사한다. 주소록 · 프로필 주소는 없다(Figma DC05 · last order’s address / somewhere else, DCM03). `shipping.int.test.ts`, E2E 08 |
 | 02-09 | Done | 로그인 실패 제한(계정 · IP), 비밀번호를 바꾸면 다른 세션 종료, 로그에 토큰 없음. `isolation.int.test.ts`: 남의 토큰은 안 보이고 못 지운다, 남의 Wanted · 부품 사기 · 초안 · 주문 · 운영 화면은 404, Litor 토큰은 자기 계정만. 세션 목록 화면은 아직 없다(다른 세션 모두 로그아웃만) |
 
 ## 03 커뮤니티 · 탐색
