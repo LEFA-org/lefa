@@ -12,7 +12,7 @@ export type AnnotationInfo = {
   /** 핀이 달린 버전 번호 · 부품 이름표 (패키지에서 읽는다 — 없으면 null) */
   revisionNumber: number; part: PartLabel | null;
 };
-export type CommentData = { id: string; body: string; createdAt: string; editedAt: string | null; author: CreatorRef; mine: boolean; annotation: AnnotationInfo | null; replies: CommentData[] };
+export type CommentData = { id: string; body: string; createdAt: string; editedAt: string | null; author: CreatorRef; mine: boolean; annotation: AnnotationInfo | null; replies: CommentData[]; likes: number; liked: boolean };
 
 type Row = Record<string, unknown>;
 
@@ -21,7 +21,9 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
     select c.id, c.parent_id, c.body, c.created_at, c.edited_at, c.author_id, ${creatorJson(sql`c.author_id`)} as author,
       case when a.comment_id is null then null else jsonb_build_object('number', a.number, 'status', a.status, 'revisionId', a.revision_id,
         'partId', a.part_id::text, 'otherPartId', a.other_part_id::text, 'anchorKind', a.anchor_kind, 'localPoint', a.local_point, 'localNormal', a.local_normal,
-        'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase, 'revisionNumber', rv.number) end as annotation
+        'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase, 'revisionNumber', rv.number) end as annotation,
+      (select count(*)::int from comment_likes cl where cl.comment_id = c.id) as likes,
+      ${viewerId ? sql`exists (select 1 from comment_likes cl where cl.comment_id = c.id and cl.user_id = ${viewerId})` : sql`false`} as liked
     from comments c left join annotations a on a.comment_id = c.id left join revisions rv on rv.id = a.revision_id
     where c.target_kind = ${targetKind} and c.target_id = ${targetId} and c.deleted_at is null${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``}
     order by c.created_at`) as unknown as Row[];
@@ -29,7 +31,7 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
   const roots: CommentData[] = [];
   for (const r of rows) {
     const c: CommentData = { id: r.id as string, body: r.body as string, createdAt: new Date(r.created_at as string).toISOString(), editedAt: r.edited_at ? new Date(r.edited_at as string).toISOString() : null,
-      author: toCreator(r.author as Parameters<typeof toCreator>[0]), mine: viewerId === r.author_id, annotation: r.annotation as AnnotationInfo | null, replies: [] };
+      author: toCreator(r.author as Parameters<typeof toCreator>[0]), mine: viewerId === r.author_id, annotation: r.annotation as AnnotationInfo | null, replies: [], likes: Number(r.likes ?? 0), liked: !!r.liked };
     byId.set(c.id, c);
     const parent = r.parent_id ? byId.get(r.parent_id as string) : undefined;
     if (parent) parent.replies.push(c); else roots.push(c);

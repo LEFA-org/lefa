@@ -208,6 +208,13 @@ export const comments = pgTable('comments', {
   createdAt: createdAt(),
 }, (t) => [index('comments_target_idx').on(t.targetKind, t.targetId, t.createdAt), index('comments_parent_idx').on(t.parentId)]);
 
+// 댓글 좋아요 (답글 포함). 정렬의 "Top comments"가 이 수를 쓴다
+export const commentLikes = pgTable('comment_likes', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  commentId: uuid('comment_id').notNull().references(() => comments.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.userId, t.commentId] }), index('comment_likes_comment_idx').on(t.commentId)]);
+
 /** 주석을 새 버전으로 옮길 때의 결과. carried 말고는 작성자가 확인해야 한다 */
 export type RebaseReason = 'carried' | 'removed' | 'replaced' | 'moved' | 'recolored' | 'no_stable_id';
 

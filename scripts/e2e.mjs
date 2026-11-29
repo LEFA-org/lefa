@@ -74,7 +74,13 @@ await check('like, save and comment on a post', async () => {
   await p.waitForURL(/\/posts\//);
   await p.fill('textarea[aria-label="Add a comment"]', 'Great build — how long did it take?');
   await p.getByRole('button', { name: /^Post( comment)?$/ }).first().click();
-  await p.getByText('Great build — how long did it take?').waitFor({ timeout: 5000 });
+  // 3D 게시물은 토론 패널이라 접힌 카드로 보인다 — 열어서 좋아요를 누른다
+  await p.locator('.lf-comment:visible, button.lf-tcard', { hasText: 'Great build — how long did it take?' }).first().waitFor({ timeout: 5000 });
+  const card = p.locator('button.lf-tcard', { hasText: 'Great build — how long did it take?' });
+  if (await card.count()) await card.first().click();
+  const mine = p.locator('.lf-comment:visible', { hasText: 'Great build — how long did it take?' }).first();
+  await mine.getByRole('button', { name: /^Like comment/ }).click();
+  await mine.getByRole('button', { name: 'Unlike comment, 1 like' }).waitFor({ timeout: 5000 });
   await p.goto(`${base}/library?tab=posts`); expect(await p.locator('article.lf-post').count() === 1, 'saved post not in library');
 });
 
