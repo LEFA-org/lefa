@@ -42,6 +42,8 @@ export async function load({ params, sp }: LoadArgs) {
   const pins = showLog ? await postPinCounts(posts.map((x) => x.id)) : {};
   const log = showLog ? posts.map((x) => ({ ...x, pins: pins[x.id] ?? 0 })) : null;
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
+  // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다
+  const comments = tab === 'overview' && !has3d ? await threads(viewerId, 'project', p.id) : null;
   let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number }> } | null = null;
   if (tab === 'parts' && parts && sel) {
     const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, sel.id), inventoryPieces(viewerId)]) : [null, 0];
@@ -57,6 +59,6 @@ export async function load({ params, sp }: LoadArgs) {
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, pinCount, topParts, sources,
-    log, discussion, partsTab, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    log, discussion, comments, partsTab, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
   };
 }
