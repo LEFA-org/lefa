@@ -6,6 +6,7 @@ import { enqueue, setCurrentRevision } from '@lefa/pipeline';
 import { getViewer, type Viewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
+import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { put, remove } from '@api/lib/storage';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -22,7 +23,6 @@ async function ownProject(v: Viewer, id: string) {
   const [p] = await db.select().from(projects).where(and(eq(projects.id, id), eq(projects.ownerId, v.id)));
   return p ?? null;
 }
-const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'project';
 const tagsOf = (t: string) => [...new Set(t.split(/[,\s#]+/).map((x) => x.toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 12);
 
 // ── 프로젝트
@@ -30,10 +30,7 @@ export async function createProject(_: ActionState, form: FormData): Promise<Act
   const v = await me();
   const title = str(form, 'title', 120);
   if (!title) return { error: 'Give your project a title.' };
-  let slug = slugify(title);
-  const taken = await db.select({ s: projects.slug }).from(projects).where(and(eq(projects.ownerId, v.id), sql`${projects.slug} like ${slug + '%'}`));
-  if (taken.some((t) => t.s === slug)) slug = `${slug}-${taken.length + 1}`;
-  const [p] = await db.insert(projects).values({ ownerId: v.id, slug, title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
+  const [p] = await db.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, title), title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
   redirect(`/studio/projects/${p!.id}?created=1`);
 }
@@ -58,7 +55,7 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
-  await db.update(projects).set({ status, publishedAt: status === 'published' ? (p.publishedAt ?? new Date()) : p.publishedAt, updatedAt: new Date() }).where(eq(projects.id, id));
+  await db.update(projects).set(statusChange(p, status)).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`); revalidatePath('/explore');
   return { ok: true, message: status === 'published' ? 'Published' : status === 'draft' ? 'Moved to drafts' : status === 'private' ? 'Now private' : 'Archived' };
 }

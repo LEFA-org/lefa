@@ -44,11 +44,16 @@ pnpm seed:covers         # 3D 샘플의 표지를 뷰어 렌더로 (dev 서버�
 | `pnpm lefa …` | Litor 연동 CLI — 아래 |
 
 ## Litor에서 올리기
-Settings → Connections에서 토큰을 만든 뒤:
+Litor는 브라우저 로그인으로 연결한다: Litor가 `/connect/litor?redirect_uri=http://127.0.0.1:<port>/callback&state=…&device=…`를 열고, 로그인한 사람이 Connect를 누르면 일회용 코드(5분, 한 번)를 들고 Litor로 돌아간다. Litor는 `POST /api/litor/v1/connect/exchange`로 코드를 토큰("Litor on <device>")으로 바꾼다. `redirect_uri`는 이 컴퓨터 주소(`127.0.0.1` · `localhost` + 포트)만 받는다.
+
+CLI · 스크립트는 Settings → Connections에서 토큰을 만든 뒤:
 ```bash
 export LEFA_URL=http://localhost:3000 LEFA_TOKEN=lefa_…
+pnpm lefa me                                                         # 이 토큰이 누구인지
 pnpm lefa projects
+pnpm lefa new "Moon base"                                            # 새 비공개 초안
 pnpm lefa publish model.litor --project <id> --label "Longer legs"   # 새 버전 → 변환 → 현재 버전
+pnpm lefa source --project <id> --revision 3                         # 올린 원본 그대로 내려받기
 pnpm lefa feedback --project <id> --json                             # 부품(안정 ID)에 고정된 댓글
 ```
-API: `GET /api/litor/v1/projects` · `POST /api/litor/v1/projects/:id/revisions` · `GET …/revisions?id=` · `GET …/feedback[?revision=N]` (Bearer 토큰).
+API 전체(계정 · 브라우저 로그인 · 프로젝트 · 공개 · Sync의 base 확인 · 원본 내려받기 · 피드백 · 미디어 · Wanted)는 [`docs/litor-api.md`](docs/litor-api.md). 모두 `/api/litor/v1` 아래, Bearer 토큰 (코드 교환만 빼고).

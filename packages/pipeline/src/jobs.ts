@@ -4,7 +4,7 @@ import { jobs, type Db } from '@lefa/db';
 import { convertRevision } from './convert';
 
 // import_*는 워커가 apps/api의 가져오기 코드로 돌린다 (apps/worker/src/imports.ts)
-export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string } };
+export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean; sync?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string } };
 export type JobKind = keyof JobPayloads;
 const MAX_ATTEMPTS = 3;
 
@@ -30,7 +30,7 @@ export async function runJob(db: Db, job: Claimed): Promise<void> {
   try {
     if (job.kind === 'convert_revision') {
       const p = job.payload as JobPayloads['convert_revision'];
-      await convertRevision(db, p.revisionId, { makeCurrent: p.makeCurrent }); // 변환 실패는 revisions.failure에 남는다 — 작업 자체는 끝
+      await convertRevision(db, p.revisionId, { makeCurrent: p.makeCurrent, sync: p.sync }); // 변환 실패는 revisions.failure에 남는다 — 작업 자체는 끝
     } else throw new Error(`Unknown job kind ${job.kind}`);
     await db.update(jobs).set({ status: 'done', error: null }).where(eq(jobs.id, job.id));
   } catch (e) {

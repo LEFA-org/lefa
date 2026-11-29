@@ -2,4 +2,4 @@
 import type * as M from '@api/actions/settings';
 import { rpc } from '@/lib/api';
 export type { SettingsState } from '@api/actions/settings';
-export const { saveProfile, changePassword, logoutOthers, newToken, revokeToken, setNotificationPref, blockUser, unblockUser, reportContent } = rpc<typeof M>('settings');
+export const { saveProfile, changePassword, logoutOthers, newToken, revokeToken, connectLitor, setNotificationPref, blockUser, unblockUser, reportContent } = rpc<typeof M>('settings');

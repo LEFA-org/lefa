@@ -6,7 +6,8 @@ import { db } from '@api/lib/db';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
-import { createToken } from '@api/lib/tokens';
+import { loopbackRedirect } from '@api/lib/redirect';
+import { createConnectCode, createToken, deviceName, litorTokenName } from '@api/lib/tokens';
 
 export type SettingsState = { ok?: boolean; error?: string; message?: string; token?: string } | undefined;
 const str = (f: FormData, k: string, n = 500) => String(f.get(k) ?? '').trim().slice(0, n);
@@ -77,6 +78,21 @@ export async function revokeToken(id: string): Promise<SettingsState> {
   await db.delete(apiTokens).where(and(eq(apiTokens.id, id), eq(apiTokens.userId, v.id)));
   revalidatePath('/settings/connections');
   return { ok: true, message: 'Token revoked' };
+}
+
+/**
+ * /connect/litor의 Connect — 일회용 코드(5분, 한 번)를 만들고, 브라우저가 돌아갈 Litor 주소(redirect_uri?code=…&state=…)를 돌려준다.
+ * 토큰("Litor on <device>")은 Litor가 코드를 바꿀 때 생긴다
+ */
+export async function connectLitor(redirectUri: string, state: string, device: string): Promise<{ url?: string; error?: string }> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  const to = loopbackRedirect(redirectUri);
+  if (!to) return { error: 'Litor can only be connected through an address on this computer.' };
+  const code = await createConnectCode(v.id, litorTokenName(deviceName(device)));
+  to.searchParams.set('code', code); to.searchParams.set('state', String(state ?? '').slice(0, 500));
+  revalidatePath('/settings/connections');
+  return { url: to.toString() };
 }
 
 // ── 알림 설정 (Settings › Notifications). 스위치 하나 = 한 번 저장
