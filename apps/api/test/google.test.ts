@@ -45,9 +45,9 @@ describe.skipIf(!url)('google account linking', () => {
     t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); g = await import('../src/lib/google');
   });
 
-  it('links a verified email to the existing account, then finds it by sub', async () => {
+  it('links a verified email to an existing confirmed account, then finds it by sub', async () => {
     const { eq } = await import('drizzle-orm');
-    const [u] = await db.insert(t.users).values({ email: `g-${stamp}@t.local`, passwordHash: 'x' }).returning();
+    const [u] = await db.insert(t.users).values({ email: `g-${stamp}@t.local`, passwordHash: 'x', emailVerifiedAt: new Date() }).returning();
     const id = await g.googleUser({ sub: `sub-${stamp}`, email: `g-${stamp}@t.local`, emailVerified: true, name: 'G' });
     expect(id).toBe(u!.id);
     expect((await db.select().from(t.users).where(eq(t.users.id, id)))[0]!.googleSub).toBe(`sub-${stamp}`);
@@ -61,6 +61,19 @@ describe.skipIf(!url)('google account linking', () => {
     const [p] = await db.select().from(t.profiles).where(eq(t.profiles.userId, id));
     expect(u!.passwordHash.startsWith('google$')).toBe(true);
     expect(p!.displayName).toBe('New Person');
+  });
+
+  it('takes back an unconfirmed account someone registered with your email: its password and sessions stop working', async () => {
+    const { eq } = await import('drizzle-orm');
+    const [squat] = await db.insert(t.users).values({ email: `squat-${stamp}@t.local`, passwordHash: 'scrypt$attacker' }).returning();
+    await db.insert(t.sessions).values({ id: `sess-${stamp}`, userId: squat!.id, expiresAt: new Date(Date.now() + 3600_000) });
+    const id = await g.googleUser({ sub: `owner-${stamp}`, email: `squat-${stamp}@t.local`, emailVerified: true, name: 'Owner' });
+    expect(id).toBe(squat!.id);
+    const [u] = await db.select().from(t.users).where(eq(t.users.id, id));
+    expect(u!.passwordHash.startsWith('google$')).toBe(true);
+    expect(u!.emailVerifiedAt).not.toBeNull();
+    expect(u!.googleSub).toBe(`owner-${stamp}`);
+    expect(await db.select().from(t.sessions).where(eq(t.sessions.userId, id))).toHaveLength(0);
   });
 
   it('won’t attach an unverified email to someone else’s account', async () => {

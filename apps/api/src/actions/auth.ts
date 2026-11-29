@@ -5,6 +5,7 @@ import { passwordResets, profiles, sessions, users } from '@lefa/db';
 import { endSession, hashPassword, safeNext, startSession, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { sendMail } from '@api/lib/outbox';
+import { LOGIN_LIMIT, loginFailed, loginLocked, loginSucceeded, sendVerification } from '@api/lib/auth-email';
 
 export type FormState = { error?: string; fields?: Record<string, string> } | undefined;
 
@@ -22,14 +23,17 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   if (taken.length) return { error: 'An account with this email already exists.', fields };
   const [u] = await db.insert(users).values({ email, passwordHash: await hashPassword(password) }).returning({ id: users.id });
   await db.insert(profiles).values({ userId: u!.id, displayName: name });
+  await sendVerification(u!.id, email);
   await startSession(u!.id);
   redirect(safeNext(form.get('next')));
 }
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const email = str(form, 'email').toLowerCase(), password = String(form.get('password') ?? '');
+  if (await loginLocked(email)) return { error: `Too many tries. Wait ${LOGIN_LIMIT.minutes} minutes, or reset your password.`, fields: { email } };
   const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
-  if (!u || !(await verifyPassword(password, u.passwordHash))) return { error: 'Email or password is incorrect.', fields: { email } };
+  if (!u || !(await verifyPassword(password, u.passwordHash))) { await loginFailed(email); return { error: 'Email or password is incorrect.', fields: { email } }; }
+  await loginSucceeded(email);
   await startSession(u.id);
   redirect(safeNext(form.get('next')));
 }

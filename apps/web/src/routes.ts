@@ -10,6 +10,7 @@ export default [
     route('signup', 'routes/signup.tsx'),
     route('reset', 'routes/reset.tsx'),
     route('reset/:token', 'routes/reset-token.tsx'),
+    route('verify-email/:token', 'routes/verify-email.tsx'),
   ]),
 
   layout('routes/site.tsx', [

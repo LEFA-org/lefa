@@ -1,7 +1,7 @@
 import { Ban, Bell, Blocks, Camera, ChevronDown, Images, Link2, Lock, User } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
-import { logoutOthers, revokeToken } from '@/actions/settings';
+import { logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
 import Link from '@/components/Link';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ActionButton } from '@/components/studio/ActionButton';
@@ -50,7 +50,8 @@ export default function SettingsPage() {
         {d.section === 'account' && (
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
             <FormSection title="Appearance" description="System follows your device’s light or dark setting."><div><ThemeSwitch initial={theme} /></div></FormSection>
-            <FormSection title="Email" description="Used to log in and for password resets."><p style={{ fontSize: 14 }}>{d.email}{d.google && <span className="lf-caption"> · Google sign-in connected</span>}</p></FormSection>
+            <FormSection title="Email" description="Used to log in and for password resets."><div className="lf-stack" style={{ gap: 8 }}><p style={{ fontSize: 14 }}>{d.email}{d.google && <span className="lf-caption"> · Google sign-in connected</span>}</p>
+              {d.emailVerified === false && <div className="lf-row lf-row--wrap" style={{ gap: 8, alignItems: 'center' }}><Tag color="warning" dot>Not confirmed</Tag><span className="lf-caption">Open the link we emailed you.</span><ActionButton action={resendVerification} size="sm" variant="secondary">Send it again</ActionButton></div>}</div></FormSection>
             {d.hasPassword === false
               ? <FormSection title="Set a password" description="You sign in with Google. Set a password to also log in with your email."><PasswordForm hasPassword={false} /></FormSection>
               : <FormSection title="Password"><PasswordForm /></FormSection>}
