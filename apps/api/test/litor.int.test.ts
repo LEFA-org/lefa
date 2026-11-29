@@ -50,8 +50,8 @@ describe.skipIf(!url)('Litor API v1', () => {
     const sp = new URLSearchParams({ __p: '{}', __path: '/connect/litor', ...q });
     return wire.decode<any>(await (await web(`/api/load/connect-litor?${sp}`, {}, cookie)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
   };
-  const connectLitor = async (redirectUri: string, state: string, device: string) => {
-    const r = await web('/api/rpc/settings/connectLitor', { method: 'POST', body: wire.encode([redirectUri, state, device]), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
+  const connectLitor = async (redirectUri: string, state: string, device: string, challenge: string) => {
+    const r = await web('/api/rpc/settings/connectLitor', { method: 'POST', body: wire.encode([redirectUri, state, device, challenge]), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return wire.decode<any>(await r.text()).data as { url?: string; error?: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
 
@@ -262,12 +262,15 @@ describe.skipIf(!url)('Litor API v1', () => {
   });
 
   it('browser sign-in: the page refuses non-loopback redirect_uri, asks a visitor to log in, and the code works once', async () => {
-    const q = { redirect_uri: 'http://127.0.0.1:53682/callback', state: 'st4te', device: 'Studio Mac' };
+    // PKCE: Litor가 만든 verifier와 그 sha256
+    const verifier = 'v'.repeat(20) + randomBytes(24).toString('hex');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const q = { redirect_uri: 'http://127.0.0.1:53682/callback', state: 'st4te', device: 'Studio Mac', code_challenge: challenge, code_challenge_method: 'S256' };
     // 이 컴퓨터 주소가 아니면 로그인했든 안 했든 거절 — 이동 없음
     for (const bad of ['https://evil.example/callback', 'http://127.0.0.1.evil.example:53682/cb', 'http://127.0.0.1/callback']) {
-      expect(await loadConnect({ ...q, redirect_uri: bad })).toEqual({ data: { ok: false } });
-      expect(await loadConnect({ ...q, redirect_uri: bad }, null)).toEqual({ data: { ok: false } });
-      expect(await connectLitor(bad, 'st4te', 'Studio Mac')).toEqual({ error: expect.stringMatching(/this computer/) });
+      expect(await loadConnect({ ...q, redirect_uri: bad })).toEqual({ data: { ok: false, reason: 'address' } });
+      expect(await loadConnect({ ...q, redirect_uri: bad }, null)).toEqual({ data: { ok: false, reason: 'address' } });
+      expect(await connectLitor(bad, 'st4te', 'Studio Mac', challenge)).toEqual({ error: expect.stringMatching(/this computer/) });
     }
     // 로그인 안 했으면 로그인 → 이 화면으로 돌아온다
     const visitor = await loadConnect(q, null);
@@ -277,18 +280,22 @@ describe.skipIf(!url)('Litor API v1', () => {
     expect(new URLSearchParams(next.split('?')[1]).get('redirect_uri')).toBe(q.redirect_uri);
     const { returnContext } = await import('../src/lib/queries/returnContext');
     expect(await returnContext(next)).toMatchObject({ title: 'Log in to connect Litor' });
+    // PKCE가 없거나 plain이면 Litor를 업데이트하라고 한다
+    const { code_challenge: _c, code_challenge_method: _m, ...noPkce } = q;
+    expect(await loadConnect(noPkce)).toEqual({ data: { ok: false, reason: 'update' } });
+    expect(await loadConnect({ ...q, code_challenge_method: 'plain' })).toEqual({ data: { ok: false, reason: 'update' } });
     // 로그인했으면 묻는다
     const asked = await loadConnect(q);
     expect(asked.data).toMatchObject({ ok: true, redirectUri: q.redirect_uri, state: 'st4te', device: 'Studio Mac', viewer: { id: me, displayName: 'Brick Builder' } });
 
-    const { url: back } = await connectLitor(q.redirect_uri, q.state, q.device);
+    const { url: back } = await connectLitor(q.redirect_uri, q.state, q.device, challenge);
     const u = new URL(back!);
     expect(`${u.origin}${u.pathname}`).toBe(q.redirect_uri);
     expect(u.searchParams.get('state')).toBe('st4te');
     const code = u.searchParams.get('code')!;
     expect(code.length).toBeGreaterThan(20);
 
-    const exchange = (c: unknown) => call('/connect/exchange', { method: 'POST', auth: null, body: JSON.stringify({ code: c }) });
+    const exchange = (c: unknown) => call('/connect/exchange', { method: 'POST', auth: null, body: JSON.stringify({ code: c, code_verifier: verifier }) });
     const r = await exchange(code);
     expect(r.status).toBe(200);
     const { token: fresh } = await jsonOf(r);
@@ -301,13 +308,13 @@ describe.skipIf(!url)('Litor API v1', () => {
     expect((await call('/connect/exchange', { method: 'POST', auth: null, body: 'not json' })).status).toBe(400);
 
     // 5분이 지난 코드 → 400 (그리고 지워진다)
-    const old = new URL((await connectLitor(q.redirect_uri, q.state, q.device)).url!).searchParams.get('code')!;
+    const old = new URL((await connectLitor(q.redirect_uri, q.state, q.device, challenge)).url!).searchParams.get('code')!;
     const id = createHash('sha256').update(old).digest('hex');
     await db.update(t.connectCodes).set({ expiresAt: new Date(Date.now() - 1000) }).where(o.eq(t.connectCodes.id, id));
     expect((await exchange(old)).status).toBe(400);
     expect(await db.select().from(t.connectCodes).where(o.eq(t.connectCodes.id, id))).toHaveLength(0);
     // 코드는 해시로만 남는다
-    const live = new URL((await connectLitor(q.redirect_uri, q.state, q.device)).url!).searchParams.get('code')!;
+    const live = new URL((await connectLitor(q.redirect_uri, q.state, q.device, challenge)).url!).searchParams.get('code')!;
     expect(await db.select().from(t.connectCodes).where(o.eq(t.connectCodes.id, live))).toHaveLength(0);
     expect((await exchange(live)).status).toBe(200);
   });

@@ -32,9 +32,13 @@ export default function ConnectLitorPage() {
     return (
       <main className="lf-page lf-connect">
         <section className="lf-panel lf-stack">
-          <Alert tone="danger" title="This link can’t connect Litor">
-            It would send you to an address that isn’t on this computer, so Lefa won’t follow it. Start again from Litor’s Account settings.
-          </Alert>
+          {d.reason === 'update'
+            ? <Alert tone="warning" title="Update Litor to connect">
+                This version of Litor signs in a way Lefa no longer accepts. Update Litor, then connect again from its Account settings.
+              </Alert>
+            : <Alert tone="danger" title="This link can’t connect Litor">
+                It would send you to an address that isn’t on this computer, so Lefa won’t follow it. Start again from Litor’s Account settings.
+              </Alert>}
           <p className="lf-caption">You can also create a token yourself in <Link href="/settings/connections" className="lf-link">Settings › Connections</Link>.</p>
         </section>
       </main>

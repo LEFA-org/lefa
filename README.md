@@ -44,7 +44,7 @@ pnpm seed:covers         # 3D 샘플의 표지를 뷰어 렌더로 (dev 서버�
 | `pnpm lefa …` | Litor 연동 CLI — 아래 |
 
 ## Litor에서 올리기
-Litor는 브라우저 로그인으로 연결한다: Litor가 `/connect/litor?redirect_uri=http://127.0.0.1:<port>/callback&state=…&device=…`를 열고, 로그인한 사람이 Connect를 누르면 일회용 코드(5분, 한 번)를 들고 Litor로 돌아간다. Litor는 `POST /api/litor/v1/connect/exchange`로 코드를 토큰("Litor on <device>")으로 바꾼다. `redirect_uri`는 이 컴퓨터 주소(`127.0.0.1` · `localhost` + 포트)만 받는다.
+Litor는 브라우저 로그인으로 연결한다: Litor가 `/connect/litor?redirect_uri=http://127.0.0.1:<port>/callback&state=…&device=…&code_challenge=…&code_challenge_method=S256`를 열고, 로그인한 사람이 Connect를 누르면 일회용 코드(5분, 한 번)를 들고 Litor로 돌아간다. Litor는 `POST /api/litor/v1/connect/exchange`에 코드와 PKCE `code_verifier`를 보내 토큰("Litor on <device>")으로 바꾼다. `redirect_uri`는 이 컴퓨터 주소(`127.0.0.1` · `localhost` + 포트)만 받는다.
 
 CLI · 스크립트는 Settings → Connections에서 토큰을 만든 뒤:
 ```bash

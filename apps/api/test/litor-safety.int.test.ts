@@ -32,7 +32,7 @@ describe.skipIf(!url)('Litor integration safety', () => {
     expect((await app.request(`${V1}/me`, { headers: { authorization: `Bearer ${old}` } })).status).toBe(200);
   });
 
-  it('checks the PKCE verifier when Litor sent a challenge', async () => {
+  it('requires the PKCE verifier that matches the challenge', async () => {
     const verifier = randomBytes(32).toString('base64url');
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const exchange = (body: Record<string, string>) => app.request(`${V1}/connect/exchange`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
@@ -41,8 +41,10 @@ describe.skipIf(!url)('Litor integration safety', () => {
     const ok = await exchange({ code: await tokens.createConnectCode(me, 'Litor on A', challenge), code_verifier: verifier });
     expect(ok.status).toBe(200);
     expect((await ok.json() as { token: string }).token).toMatch(/^lefa_/);
-    // challenge 없이 만든 코드는 (지금의 Litor처럼) verifier 없이 바꿀 수 있다
-    expect((await exchange({ code: await tokens.createConnectCode(me, 'Litor on B') })).status).toBe(200);
+    // PKCE 전에 만든 코드(challenge 없음)는 더는 바뀌지 않는다
+    const legacy = randomBytes(32).toString('base64url');
+    await db.insert(t.connectCodes).values({ id: createHash('sha256').update(legacy).digest('hex'), userId: me, tokenName: 'Litor on B', expiresAt: new Date(Date.now() + 60_000) });
+    expect((await exchange({ code: legacy })).status).toBe(400);
     expect(tokens.pkceChallenge('short')).toBeNull();
   });
 
