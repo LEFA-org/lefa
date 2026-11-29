@@ -51,7 +51,9 @@ export default function SettingsPage() {
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
             <FormSection title="Appearance" description="System follows your device’s light or dark setting."><div><ThemeSwitch initial={theme} /></div></FormSection>
             <FormSection title="Email" description="Used to log in and for password resets."><p style={{ fontSize: 14 }}>{d.email}{d.google && <span className="lf-caption"> · Google sign-in connected</span>}</p></FormSection>
-            <FormSection title="Password"><PasswordForm /></FormSection>
+            {d.hasPassword === false
+              ? <FormSection title="Set a password" description="You sign in with Google. Set a password to also log in with your email."><PasswordForm hasPassword={false} /></FormSection>
+              : <FormSection title="Password"><PasswordForm /></FormSection>}
             <FormSection title="Sessions" description="Log out everywhere except this browser."><div><ActionButton action={logoutOthers}>Log out other devices</ActionButton></div></FormSection>
           </section>
         )}

@@ -78,14 +78,15 @@ export function ProfileForm({ p, projects }: { p: { displayName: string; handle:
   );
 }
 
-export function PasswordForm() {
+/** hasPassword=false: Google로만 가입한 계정 — 지금 비밀번호 없이 새 비밀번호만 정한다 */
+export function PasswordForm({ hasPassword = true }: { hasPassword?: boolean }) {
   const [state, action, pending] = useActionState(changePassword, undefined); useResult(state);
   return (
     <form action={action} className="lf-stack" style={{ gap: 16 }}>
       {state?.error && <Alert tone="danger" title={state.error} />}
-      <Field label="Current password"><Input type="password" name="current" autoComplete="current-password" required /></Field>
-      <Field label="New password" helper="At least 8 characters, including a number."><Input type="password" name="next" autoComplete="new-password" required /></Field>
-      <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Button type="submit" variant="primary" loading={pending}>Change password</Button></div>
+      {hasPassword && <Field label="Current password"><Input type="password" name="current" autoComplete="current-password" required /></Field>}
+      <Field label={hasPassword ? 'New password' : 'Password'} helper="At least 8 characters, including a number."><Input type="password" name="next" autoComplete="new-password" required /></Field>
+      <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Button type="submit" variant="primary" loading={pending}>{hasPassword ? 'Change password' : 'Set password'}</Button></div>
     </form>
   );
 }

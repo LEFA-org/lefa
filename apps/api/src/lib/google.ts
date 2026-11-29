@@ -31,6 +31,10 @@ export async function googleProfile(code: string, redirectUri: string, f: typeof
 }
 
 /** Google 계정 → Lefa 사용자 id (있으면 잇고, 없으면 만든다) */
+/** Google로만 가입해 아직 비밀번호가 없는 계정의 password_hash 앞부분 */
+export const NO_PASSWORD = 'google$';
+export const hasPassword = (hash: string) => !hash.startsWith(NO_PASSWORD);
+
 export async function googleUser(g: GoogleProfile): Promise<string> {
   const [bySub] = await db.select({ id: users.id }).from(users).where(eq(users.googleSub, g.sub));
   if (bySub) return bySub.id;
@@ -42,8 +46,8 @@ export async function googleUser(g: GoogleProfile): Promise<string> {
     const [taken] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${g.email}`);
     if (taken) throw new Error('google email not verified');
   }
-  // 비밀번호로는 들어올 수 없는 값 (scrypt 형식이 아니다) — 나중에 비밀번호 재설정으로 정할 수 있다
-  const [u] = await db.insert(users).values({ email: g.email, passwordHash: `google$${randomBytes(16).toString('hex')}`, googleSub: g.sub }).returning({ id: users.id });
+  // 비밀번호로는 들어올 수 없는 값 (scrypt 형식이 아니다) — 설정에서 비밀번호를 정하면 바뀐다 (hasPassword)
+  const [u] = await db.insert(users).values({ email: g.email, passwordHash: `${NO_PASSWORD}${randomBytes(16).toString('hex')}`, googleSub: g.sub }).returning({ id: users.id });
   await db.insert(profiles).values({ userId: u!.id, displayName: g.name.slice(0, 60) });
   return u!.id;
 }

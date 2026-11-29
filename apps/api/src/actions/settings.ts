@@ -3,6 +3,7 @@ import { revalidatePath } from '@api/request';
 import { apiTokens, blocks, comments, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
 import { getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { hasPassword } from '@api/lib/google';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
@@ -46,11 +47,15 @@ export async function changePassword(_: SettingsState, form: FormData): Promise<
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
   const [u] = await db.select().from(users).where(eq(users.id, v.id));
-  if (!u || !(await verifyPassword(String(form.get('current') ?? ''), u.passwordHash))) return { error: 'Your current password is wrong.' };
+  if (!u) return { error: 'Log in first.' };
+  // Google로만 가입한 계정은 비밀번호가 없다 — 지금 비밀번호 없이 처음 정한다
+  const first = !hasPassword(u.passwordHash);
+  if (!first && !(await verifyPassword(String(form.get('current') ?? ''), u.passwordHash))) return { error: 'Your current password is wrong.' };
   const next = String(form.get('next') ?? '');
   if (next.length < 8 || !/\d/.test(next)) return { error: 'Use at least 8 characters, including a number.' };
   await db.update(users).set({ passwordHash: await hashPassword(next) }).where(eq(users.id, v.id));
-  return { ok: true, message: 'Password changed' };
+  revalidatePath('/settings/account');
+  return { ok: true, message: first ? 'Password set — you can also log in with your email now' : 'Password changed' };
 }
 
 export async function logoutOthers(): Promise<SettingsState> {
