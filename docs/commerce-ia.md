@@ -89,10 +89,11 @@ K01 · K02 · K09 · K10 · K11 · K12(설명서 판매 · 구매 · 판매자 �
 - **코드:** `lib/commerce/options.ts`(가격 · 도착일), `quote-options.ts`(저장 · 보내기 · 시세), `lib/bricklink.ts`(OAuth 1.0a), `routes/ops-bricklink.ts`(견적 · 발주 XML).
 - **Figma:** DC04 Choose an option · Used parts OK, DCM02 Choose an option, OPS02 Quote review · Options.
 - **테스트:** `options.test.ts`(가격 · 도착일 · OAuth 서명), `quote-options.int.test.ts`(제안 → 선택 → 결제 → BrickLink 발주), e2e "quote options from BrickLink".
-- **확인할 것:** BrickLink 이용약관상 사서 되파는 것이 괜찮은지 · 사업자 해외 구매의 관세 · 부가세.
+- **확인 결과 (2026-11-29):** BrickLink 이용약관은 되팔기를 막지 않는다(데이터 반출 · 수작업 모니터링 조항은 주의). 판매 목적 수입은 일반수입신고로 관세(완구 기본 8%) · 부가세 10%. **KC 안전확인(어린이제품 안전 특별법)이 직접판매 전체의 출시 차단 요소** — 레고 부품도 대상이고 표시 없이 판매 · 수입 · 구매대행할 수 없다. 자세한 것과 해야 할 확인은 PRD §12 체크리스트.
 
 ## 8. 열린 질문 (PRD §18)
 - LEFA 판매 주체(개인/법인) · 사업자 · 통신판매업 · PG 심사와 정산 계좌.
 - 첫 국내 공급업체 2~3곳과 데이터 형태(CSV · API · 수동 확약).
 - 정품 · 중고 · 호환품 정책, 최소 · 최대 주문 금액과 부품 종류 수, 견적 유효기간.
+- **KC 안전확인:** 낱개 레고 부품이 안전확인 대상인지, 모델 구분은 어떻게 되는지 — 유권해석이 나오기 전에는 실판매를 열지 않는다 (PRD §12).
 - 디지털 설명서를 직접판매로 할지 중개로 할지.
