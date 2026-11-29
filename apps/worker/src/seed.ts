@@ -138,8 +138,9 @@ export async function seed(url = process.env.DATABASE_URL) {
   // 3D 샘플 — 실제 변환 파이프라인(litor-pack)을 그대로 거친다. 모델 파일은 저장소에 복사하지 않고 원래 자리에서 읽는다
   const ldraw = process.env.LDRAW_DIR ?? join(homedir(), 'ldraw');
   const SAMPLES = [
-    { file: join(ldraw, 'models/car.ldr'), title: 'Sample Car', category: 'Vehicles', description: 'The small car that ships with the LDraw parts library. Open the 3D Model tab, click any part, and leave a comment pinned to it.', note: 'LDraw sample model' },
-    { file: resolve(repoRoot, '../litor/assets/samples/gao-icarus.io'), title: 'Icarus', category: 'Mecha', description: 'The sample model Litor opens with: 2,600 parts, a rig with 60 joints, and a lot of off-grid angles. Used here to test large models in the browser.', note: 'Litor sample model — builder credit pending, local demo only' },
+    { file: join(ldraw, 'models/car.ldr'), title: 'Sample Car', category: 'Vehicles', description: 'The small car that ships with the LDraw parts library. Open the 3D Model tab, click any part, and leave a comment pinned to it.', note: 'LDraw sample model', license: 'LDraw sample model' },
+    // Litor가 여는 샘플 (assets/samples/README.md): LDraw OMR 21311-1, Orion Pobursky, CC BY 2.0 — 출처 · 라이선스를 그대로 밝힌다
+    { file: resolve(repoRoot, '../litor/assets/samples/voltron-21311.mpd'), title: 'Voltron', category: 'Mecha', description: 'Set 21311-1 as an LDraw file: 2,317 parts in 115 submodels, every one placed off the stud grid. The model Litor opens with, used here to test large models in the browser. LEGO is a trademark of the LEGO Group and Voltron of World Events Productions; neither sponsors or endorses Lefa.', note: 'LDraw Official Model Repository (library.ldraw.org/omr/sets/1188), modelled by Orion Pobursky, shared unmodified under CC BY 2.0', license: 'CC BY 2.0' },
   ].filter((m) => existsSync(m.file));
   const sampleProjects: { id: string; revisionId: string; title: string }[] = [];
   if (SAMPLES.length) {
@@ -149,7 +150,7 @@ export async function seed(url = process.env.DATABASE_URL) {
     for (const [n, m] of SAMPLES.entries()) {
       const at = new Date(now - (n + 1) * 3600_000 * 3);
       const [pr] = await db.insert(s.projects).values({ ownerId: u!.id, slug: m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: m.title, description: `${m.description}\n\nSource: ${m.note}.`, category: m.category, tags: ['sample', '3d'],
-        status: 'published', kind: 'buildable', permissions: { ...PERMS('buildable'), license: m.note }, publishedAt: at, createdAt: at, updatedAt: at }).returning();
+        status: 'published', kind: 'buildable', permissions: { ...PERMS('buildable'), license: m.license }, publishedAt: at, createdAt: at, updatedAt: at }).returning();
       const name = m.file.split('/').pop()!;
       const key = `sources/${pr!.id}/1/${name}`;
       await put(key, await readFile(m.file));

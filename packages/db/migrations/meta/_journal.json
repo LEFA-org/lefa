@@ -134,6 +134,20 @@
       "when": 1795950670443,
       "tag": "0018_published_media",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795955624961,
+      "tag": "0019_account_deleted",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795955816445,
+      "tag": "0020_data_exports",
+      "breakpoints": true
     }
   ]
 }

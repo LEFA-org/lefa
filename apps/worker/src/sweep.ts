@@ -3,6 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@lefa/db';
 import { enqueue, remove, storagePath } from '@lefa/pipeline';
+import { sweepExports } from '../../api/src/lib/data-export';
 import { sweepIdempotencyKeys } from '../../api/src/lib/idempotency';
 
 const QUIET_MS = 15 * 60_000; // 이보다 오래 그대로면 멈춘 것으로 본다
@@ -28,7 +29,8 @@ export async function sweep(db: Db, now = Date.now()): Promise<{ requeued: numbe
       if (!used) { await remove(`sources/${p}/${d}`); removed++; }
     }
   }
-  // 3. 하루 지난 Idempotency-Key
+  // 3. 하루 지난 Idempotency-Key, 기한 지난 데이터 내보내기
   await sweepIdempotencyKeys();
+  await sweepExports();
   return { requeued: stuck.length, removed };
 }

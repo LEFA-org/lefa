@@ -2,6 +2,8 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { apiTokens, media, profiles, users } from '@lefa/db';
 import { requireViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { activeOrder } from '@api/lib/account-delete';
+import { latestExport } from '@api/lib/data-export';
 import { hasPassword } from '@api/lib/google';
 import { prefsOf } from '@api/lib/queries/notifications';
 import { creatorJson, toCreator } from '@api/lib/queries/shared';
@@ -55,5 +57,6 @@ export async function load({ params }: LoadArgs) {
     return { section, email: v.email, tokens };
   }
   const [u] = await db.select({ googleSub: users.googleSub, hash: users.passwordHash, verified: users.emailVerifiedAt }).from(users).where(eq(users.id, v.id));
-  return { section, email: v.email, google: !!u?.googleSub, hasPassword: u ? hasPassword(u.hash) : true, emailVerified: !!u?.verified };
+  // 탈퇴: 결제가 끝나 진행 중인 주문이 있으면 막는다 (lib/account-delete)
+  return { section, email: v.email, google: !!u?.googleSub, hasPassword: u ? hasPassword(u.hash) : true, emailVerified: !!u?.verified, activeOrder: await activeOrder(v.id), dataExport: await latestExport(v.id) };
 }

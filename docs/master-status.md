@@ -69,7 +69,7 @@
 | 02-04 | Done | 공개 화면 반영 테스트 없음 |
 | 02-05 | Done | 테스트 없음 |
 | 02-06 | Partial | 쓰기(댓글 · 좋아요 · 저장 · 팔로우 · 댓글 좋아요)는 차단을 본다(고침). 남은 것: 프로젝트 · 프로필 · 프로젝트 검색 읽기 |
-| 02-07 | Missing | 탈퇴 · 내보내기 없음. 주문이 있는 사용자를 지우면 FK 오류가 난다 |
+| 02-07 | Done | Settings › Account & privacy (Figma A01 · Account & privacy / Data download ready / Delete account / order open, A02). 탈퇴(`lib/account-delete.ts`): 비밀번호(Google 전용은 DELETE) · 확인 체크, 결제 끝난 진행 중 주문이 있으면 막는다. 로그인 · 세션 · 토큰 · 프로필 · 작품 · 게시물 · 사진 · 관계 · 목록은 바로 지우고, 남의 글에 단 댓글은 내용만 지운다(답글 유지), 주문은 받는 사람 · 연락처 · 주소를 가려 5년 보관, 결제 전 주문은 취소. users 행은 빈 껍데기(`deleted_at`)로 남고 메일은 다시 쓸 수 있다. 내보내기(`lib/data-export.ts`): 워커가 JSON + 원본 zip, 메일 알림, 7일 뒤 정리. `account-delete.int.test.ts` · `data-export.int.test.ts` · E2E `18-delete-account` |
 | 02-08 | Partial | 지난 주소를 자동으로 채운다 → 명시적 선택으로 바꿔야 한다 |
 | 02-09 | Done | 로그인 실패 제한(계정 · IP), 비밀번호를 바꾸면 다른 세션 종료, 로그에 토큰 없음. `isolation.int.test.ts`: 남의 토큰은 안 보이고 못 지운다, 남의 Wanted · 부품 사기 · 초안 · 주문 · 운영 화면은 404, Litor 토큰은 자기 계정만. 세션 목록 화면은 아직 없다(다른 세션 모두 로그아웃만) |
 
@@ -240,7 +240,7 @@
 | 13-04 | Missing | 숨김 · 제재 상태 |
 | 13-05 | Human | 저작권 정책(초안만 있다) |
 | 13-06 | Partial | `sourceFile` 권한이 저장만 되고 쓰이지 않는다, 권리 확인을 저장하지 않는다 |
-| 13-07 | Human | Gao Icarus 허락(seed가 공개 상태로 올린다) |
+| 13-07 | Done | Litor 샘플이 LDraw OMR의 Voltron(21311-1, Orion Pobursky, CC BY 2.0)으로 바뀌어 허락이 필요 없다. seed는 출처 · 라이선스를 설명과 라이선스 칸에 그대로 적는다 |
 | 13-08 | Partial | 상거래 이벤트만 기록한다 |
 | 13-09 | Missing | 백업 · 복구 |
 | 13-10 | Missing | 모니터링 · 경보 |

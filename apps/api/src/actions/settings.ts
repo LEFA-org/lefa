@@ -1,8 +1,11 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { apiTokens, blocks, comments, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
-import { getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
+import { endSession, getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { deleteAccount } from '@api/lib/account-delete';
+import { requestExport } from '@api/lib/data-export';
+import { loginFailed, loginLocked } from '@api/lib/auth-email';
 import { hasPassword } from '@api/lib/google';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
@@ -57,6 +60,36 @@ export async function changePassword(_: SettingsState, form: FormData): Promise<
   await endOtherSessions(v.id); // 바꾸기 전 비밀번호로 들어온 다른 기기는 나가게
   revalidatePath('/settings/account');
   return { ok: true, message: first ? 'Password set — you can also log in with your email now' : 'Password changed' };
+}
+
+/** 내 데이터 내보내기를 요청한다 (워커가 zip을 만들고 메일로 알린다) */
+export async function requestDataExport(): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  const e = await requestExport(v.id);
+  revalidatePath('/settings/account');
+  return { ok: true, message: e.status === 'ready' ? 'Your download is ready' : 'Preparing your download — we’ll email you' };
+}
+
+/**
+ * 회원 탈퇴 (Figma A01 · Delete account). 비밀번호로 확인하고, Google로만 가입한 계정은 DELETE를 적는다.
+ * 결제가 끝나 진행 중인 주문이 있으면 막는다. 성공하면 세션이 모두 지워져 이 브라우저도 로그아웃된다
+ */
+export async function deleteMyAccount(confirm: string, keptCopy: boolean): Promise<SettingsState & { activeOrder?: { id: string; orderNo: string } }> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  const [u] = await db.select().from(users).where(eq(users.id, v.id));
+  if (!u || u.deletedAt) return { error: 'Log in first.' };
+  if (!keptCopy) return { error: 'Confirm that you’ve downloaded what you want to keep.' };
+  if (hasPassword(u.passwordHash)) {
+    const email = u.email.toLowerCase();
+    if (await loginLocked(email)) return { error: 'Too many wrong passwords. Try again in 15 minutes.' };
+    if (!(await verifyPassword(String(confirm ?? ''), u.passwordHash))) { await loginFailed(email); return { error: 'That password is wrong.' }; }
+  } else if (String(confirm ?? '').trim() !== 'DELETE') return { error: 'Type DELETE to confirm.' };
+  const r = await deleteAccount(v.id);
+  if (!r.ok) return { error: `Order ${r.activeOrder.orderNo} is on its way. You can delete your account once it’s delivered or cancelled.`, activeOrder: r.activeOrder };
+  await endSession(); // 세션은 이미 지워졌다 — 쿠키도 비운다
+  return { ok: true };
 }
 
 /** 지금 이 브라우저 말고 이 사람의 다른 세션을 모두 끝낸다 */

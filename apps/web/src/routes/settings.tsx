@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
 import { logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
 import Link from '@/components/Link';
+import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { ThemeSwitch } from '@/components/ThemeControls';
@@ -58,6 +59,8 @@ export default function SettingsPage() {
             <FormSection title="Sessions" description="Log out everywhere except this browser."><div><ActionButton action={logoutOthers}>Log out other devices</ActionButton></div></FormSection>
           </section>
         )}
+        {d.section === 'account' && <DataDownload e={d.dataExport} />}
+        {d.section === 'account' && <DeleteAccount hasPassword={d.hasPassword !== false} activeOrder={d.activeOrder} />}
         {d.section === 'notifications' && <NotificationPrefs prefs={d.prefs} />}
         {d.section === 'blocked' && (
           <>

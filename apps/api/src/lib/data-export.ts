@@ -1,0 +1,128 @@
+// 내 데이터 내보내기 (Figma A01 · Account & privacy, Data download ready).
+// 요청하면 워커가 zip을 만든다: lefa-data.json(계정 · 프로필 · 작품 · 버전 · 게시물 · 댓글 · 팔로우 · 저장 · 부품 목록 · 주문) + 사진 · 원본 파일.
+// 다 되면 메일로 알리고 7일 동안 Settings에서 받는다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, stat } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { Zip, ZipPassThrough, strToU8 } from 'fflate';
+import { dataExports, jobs, users } from '@lefa/db';
+import { db } from './db';
+import { sendMail } from './outbox';
+import { remove, storagePath } from './storage';
+
+export const EXPORT_DAYS = 7;
+type Row = Record<string, unknown>;
+
+export type ExportState = { id: string; status: 'preparing' | 'ready' | 'failed'; bytes: number | null; readyAt: Date | null; expiresAt: Date | null; error: string | null };
+
+/** Settings에 보일 가장 최근 내보내기 (지난 것은 없는 것으로) */
+export async function latestExport(userId: string): Promise<ExportState | null> {
+  const [e] = await db.select().from(dataExports).where(eq(dataExports.userId, userId)).orderBy(desc(dataExports.createdAt)).limit(1);
+  if (!e || (e.expiresAt && e.expiresAt.getTime() < Date.now())) return null;
+  return { id: e.id, status: e.status as ExportState['status'], bytes: e.bytes, readyAt: e.readyAt, expiresAt: e.expiresAt, error: e.error };
+}
+
+/** 내보내기를 요청한다. 만드는 중이면 그것을, 하루 안에 만든 것이 있으면 그것을 돌려준다 */
+export async function requestExport(userId: string): Promise<ExportState> {
+  const now = await latestExport(userId);
+  if (now && (now.status === 'preparing' || (now.status === 'ready' && now.readyAt && now.readyAt.getTime() > Date.now() - 86_400_000))) return now;
+  const id = await db.transaction(async (tx) => {
+    const [e] = await tx.insert(dataExports).values({ userId }).returning({ id: dataExports.id });
+    await tx.insert(jobs).values({ kind: 'data_export', payload: { exportId: e!.id } });
+    await tx.execute(sql`select pg_notify('lefa_jobs', ${e!.id})`);
+    return e!.id;
+  });
+  return (await latestExport(userId)) ?? { id, status: 'preparing', bytes: null, readyAt: null, expiresAt: null, error: null };
+}
+
+/** 받을 파일 (내 것 · 준비됨 · 기한 안) */
+export async function exportFile(userId: string, id: string): Promise<{ key: string; bytes: number; name: string } | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const [e] = await db.select().from(dataExports).where(and(eq(dataExports.id, id), eq(dataExports.userId, userId), eq(dataExports.status, 'ready'), gt(dataExports.expiresAt, new Date())));
+  if (!e?.storageKey) return null;
+  return { key: e.storageKey, bytes: e.bytes ?? 0, name: `lefa-data-${e.readyAt!.toISOString().slice(0, 10)}.zip` };
+}
+
+const safe = (s: string) => s.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'file';
+const q = async (query: ReturnType<typeof sql>) => (await db.execute(query)) as unknown as Row[];
+
+/** 워커: zip을 만들고 메일로 알린다 */
+export async function buildExport(exportId: string): Promise<void> {
+  const [e] = await db.select().from(dataExports).where(eq(dataExports.id, exportId));
+  if (!e || e.status !== 'preparing') return;
+  const [u] = await db.select().from(users).where(eq(users.id, e.userId));
+  if (!u || u.deletedAt) { await db.delete(dataExports).where(eq(dataExports.id, exportId)); return; }
+  const uid = u.id;
+  try {
+    const files: { path: string; key: string }[] = [];
+    const [profile] = await q(sql`select handle, display_name, bio, location, links from profiles where user_id = ${uid}`);
+    const projects = await q(sql`select id, title, description, category, tags, kind, status, created_at, published_at from projects where owner_id = ${uid} order by created_at`);
+    for (const p of projects) {
+      const dir = `projects/${safe(String(p.title))}-${String(p.id).slice(0, 8)}`;
+      const revs = await q(sql`select number, label, status, created_at, source_file_key, source_file_name from revisions where project_id = ${p.id} order by number`);
+      p.versions = revs.map((r) => { const path = `${dir}/v${r.number}-${safe(String(r.source_file_name ?? 'model'))}`; files.push({ path, key: String(r.source_file_key) }); return { number: r.number, label: r.label, status: r.status, createdAt: r.created_at, file: path }; });
+      const photos = await q(sql`select m.id, m.storage_key from project_media pm join media m on m.id = pm.media_id where pm.project_id = ${p.id} order by pm.position`);
+      p.photos = photos.map((m) => { const path = `${dir}/photos/${m.id}.${String(m.storage_key).split('.').pop()}`; files.push({ path, key: String(m.storage_key) }); return path; });
+    }
+    const posts = await q(sql`select id, kind, body, visibility, project_id, created_at from posts where author_id = ${uid} order by created_at`);
+    for (const p of posts) {
+      const photos = await q(sql`select m.id, m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = ${p.id} order by pm.position`);
+      p.photos = photos.map((m) => { const path = `posts/${String(p.id).slice(0, 8)}/${m.id}.${String(m.storage_key).split('.').pop()}`; files.push({ path, key: String(m.storage_key) }); return path; });
+    }
+    const data = {
+      exportedAt: new Date().toISOString(),
+      account: { email: u.email, createdAt: u.createdAt, emailConfirmed: !!u.emailVerifiedAt, googleConnected: !!u.googleSub, notificationPrefs: u.notificationPrefs },
+      profile, projects, posts,
+      comments: await q(sql`select target_kind, target_id, parent_id, body, created_at from comments where author_id = ${uid} and deleted_at is null order by created_at`),
+      following: await q(sql`select p.handle, p.display_name, f.created_at from follows f join profiles p on p.user_id = f.followee_id where f.follower_id = ${uid}`),
+      followers: await q(sql`select p.handle, p.display_name, f.created_at from follows f join profiles p on p.user_id = f.follower_id where f.followee_id = ${uid}`),
+      saved: await q(sql`select target_kind, target_id, created_at from saves where user_id = ${uid}`),
+      blocked: await q(sql`select p.handle, p.display_name, b.created_at from blocks b join profiles p on p.user_id = b.blocked_id where b.blocker_id = ${uid}`),
+      myParts: await q(sql`select part, color, condition, qty, source, created_at from inventory_items where user_id = ${uid}`),
+      wantedLists: await q(sql`select l.name, l.created_at, coalesce((select jsonb_agg(jsonb_build_object('part', w.part, 'color', w.color, 'qty', w.qty, 'received', w.received)) from wanted_lines w where w.list_id = l.id), '[]') as lines
+        from wanted_lists l where l.owner_id = ${uid}`),
+      orders: await q(sql`select order_no, state, parts_krw, shipping_krw, total_krw, ship_name, ship_phone, ship_address, created_at, paid_at,
+        coalesce((select jsonb_agg(jsonb_build_object('type', ev.type, 'to', ev.to_state, 'at', ev.created_at) order by ev.created_at) from order_events ev where ev.order_id = o.id), '[]') as history
+        from customer_orders o where o.buyer_id = ${uid} order by created_at`),
+    };
+
+    const key = `exports/${uid}/${exportId}.zip`;
+    const out = storagePath(key);
+    await mkdir(dirname(out), { recursive: true });
+    const ws = createWriteStream(out);
+    const done = new Promise<void>((res, rej) => { ws.on('finish', res); ws.on('error', rej); });
+    const zip = new Zip((err, chunk, final) => { if (err) { ws.destroy(err); return; } ws.write(chunk); if (final) ws.end(); });
+    const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
+    const readme = new ZipPassThrough('README.txt'); zip.add(readme);
+    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists and orders.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, and photos/ the pictures.\n'), true);
+    for (const f of files) {
+      const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
+      if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다
+      const entry = new ZipPassThrough(f.path); zip.add(entry);
+      for await (const chunk of createReadStream(storagePath(f.key))) {
+        entry.push(chunk as Uint8Array);
+        if (ws.writableNeedDrain) await new Promise<void>((r) => ws.once('drain', () => r()));
+      }
+      entry.push(new Uint8Array(0), true);
+    }
+    zip.end();
+    await done;
+    const bytes = (await stat(out)).size;
+    const readyAt = new Date();
+    await db.update(dataExports).set({ status: 'ready', storageKey: key, bytes, readyAt, expiresAt: new Date(readyAt.getTime() + EXPORT_DAYS * 86_400_000) }).where(eq(dataExports.id, exportId));
+    const app = process.env.APP_URL ?? 'http://localhost:3000';
+    await sendMail(u.email, 'Your Lefa data is ready', `Your download is ready. Get it from Settings › Account & privacy within ${EXPORT_DAYS} days: ${app}/settings/account`);
+  } catch (err) {
+    await remove(`exports/${uid}/${exportId}.zip`).catch(() => {});
+    await db.update(dataExports).set({ status: 'failed', error: (err as Error).message.slice(0, 300) }).where(eq(dataExports.id, exportId));
+    throw err;
+  }
+}
+
+/** 기한이 지난 내보내기 파일 · 기록을 지운다 (워커 정리 작업) */
+export async function sweepExports(): Promise<number> {
+  const old = await db.delete(dataExports).where(lt(dataExports.expiresAt, new Date())).returning({ key: dataExports.storageKey });
+  for (const o of old) if (o.key) await remove(o.key).catch(() => {});
+  return old.length;
+}

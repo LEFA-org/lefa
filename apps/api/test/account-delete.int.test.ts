@@ -1,0 +1,99 @@
+// 02-07 · 회원 탈퇴: 올린 것 · 로그인은 지우고, 남의 답글은 이어지고, 주문은 가린 채 남는다 (lefa_test DB)
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const url = process.env.DATABASE_URL_TEST;
+describe.skipIf(!url)('deleting an account', () => {
+  let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
+  let wire: typeof import('../src/wire'); let del: typeof import('../src/lib/account-delete'); let auth: typeof import('../src/lib/auth');
+  let storage: typeof import('../src/lib/storage');
+  const stamp = Date.now();
+
+  const person = async (name: string, password = 'pass1234') => {
+    const [u] = await db.insert(t.users).values({ email: `del-${name}-${stamp}@t.local`, passwordHash: await auth.hashPassword(password) }).returning();
+    await db.insert(t.profiles).values({ userId: u!.id, displayName: name, handle: `${name}_${stamp % 100000}`, bio: 'I build' });
+    const cookie = randomBytes(24).toString('base64url');
+    await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+    return { id: u!.id, email: u!.email, cookie };
+  };
+  const order = async (buyerId: string, state: 'delivered' | 'awaiting_payment' | 'paid') => {
+    const [q] = await db.insert(t.purchaseQuotes).values({ userId: buyerId, status: 'converted' }).returning();
+    const [x] = await db.insert(t.customerOrders).values({ orderNo: `LF-${randomBytes(4).toString('hex')}`, buyerId, quoteId: q!.id, state, partsKrw: 1000, shippingKrw: 3000, totalKrw: 4000,
+      termsVersion: 't1', seller: {}, shipName: 'Ana Kim', shipPhone: '010-1234-5678', shipAddress: 'Seoul 123' }).returning();
+    return x!;
+  };
+  const rpc = async (cookie: string, fn: string, args: unknown[]) => {
+    const r = await app.request(`http://lefa.local/api/rpc/settings/${fn}`, { method: 'POST', body: wire.encode(args), headers: { cookie: `lefa_session=${cookie}`, 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
+    return wire.decode<{ data?: any }>(await r.text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+
+  beforeAll(async () => {
+    process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-del-'));
+    o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
+    wire = await import('../src/wire'); del = await import('../src/lib/account-delete'); auth = await import('../src/lib/auth'); storage = await import('../src/lib/storage');
+  });
+
+  it('refuses while a paid order is on its way, and changes nothing', async () => {
+    const ana = await person('waiting');
+    const paid = await order(ana.id, 'paid');
+    expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', true])).toMatchObject({ activeOrder: { id: paid.id } });
+    const [u] = await db.select().from(t.users).where(o.eq(t.users.id, ana.id));
+    expect(u!.deletedAt).toBeNull(); expect(u!.email).toBe(ana.email);
+  });
+
+  it('asks for the password (or DELETE for Google-only) and the kept-copy box', async () => {
+    const ana = await person('careful');
+    expect(await rpc(ana.cookie, 'deleteMyAccount', ['wrong', true])).toMatchObject({ error: 'That password is wrong.' });
+    expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', false])).toMatchObject({ error: expect.stringMatching(/downloaded/) });
+    const google = await person('googler');
+    await db.update(t.users).set({ passwordHash: `google$${randomBytes(8).toString('hex')}`, googleSub: `sub-${stamp}` }).where(o.eq(t.users.id, google.id));
+    expect(await rpc(google.cookie, 'deleteMyAccount', ['delete', true])).toMatchObject({ error: 'Type DELETE to confirm.' });
+    expect(await rpc(google.cookie, 'deleteMyAccount', ['DELETE', true])).toMatchObject({ ok: true });
+    const [g] = await db.select().from(t.users).where(o.eq(t.users.id, google.id));
+    expect(g!.googleSub).toBeNull(); expect(g!.deletedAt).not.toBeNull();
+  });
+
+  it('removes what they shared and their login, keeps threads and hides order details', async () => {
+    const ana = await person('leaving'); const ben = await person('staying');
+    const token = await (await import('../src/lib/tokens')).createToken(ana.id, 'Litor on Ana');
+    const key = `media/${ana.id}/photo.jpg`; await storage.put(key, Buffer.from('jpeg'));
+    const [m] = await db.insert(t.media).values({ ownerId: ana.id, kind: 'image', storageKey: key, mime: 'image/jpeg', bytes: 4 }).returning();
+    const [p] = await db.insert(t.projects).values({ ownerId: ana.id, title: 'Elephant', slug: `el-${stamp}`, status: 'published', coverMediaId: m!.id, permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const [benP] = await db.insert(t.projects).values({ ownerId: ben.id, title: 'Castle', slug: `ca-${stamp}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const [onAna] = await db.insert(t.comments).values({ authorId: ben.id, targetKind: 'project', targetId: p!.id, body: 'Nice' }).returning();
+    const [anaSays] = await db.insert(t.comments).values({ authorId: ana.id, targetKind: 'project', targetId: benP!.id, body: 'What scale?' }).returning();
+    const [reply] = await db.insert(t.comments).values({ authorId: ben.id, targetKind: 'project', targetId: benP!.id, parentId: anaSays!.id, body: 'Minifig scale' }).returning();
+    await db.insert(t.follows).values([{ followerId: ana.id, followeeId: ben.id }, { followerId: ben.id, followeeId: ana.id }]);
+    await db.insert(t.saves).values({ userId: ben.id, targetKind: 'project', targetId: p!.id });
+    await db.insert(t.wantedLists).values({ ownerId: ana.id, name: 'Wheels' });
+    const done = await order(ana.id, 'delivered'); const unpaid = await order(ana.id, 'awaiting_payment');
+
+    expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', true])).toMatchObject({ ok: true });
+
+    const [u] = await db.select().from(t.users).where(o.eq(t.users.id, ana.id));
+    expect(u!.deletedAt).not.toBeNull(); expect(u!.email).not.toBe(ana.email);
+    const [pf] = await db.select().from(t.profiles).where(o.eq(t.profiles.userId, ana.id));
+    expect(pf).toMatchObject({ displayName: 'Deleted account', handle: null, bio: '' });
+    for (const [table, col] of [[t.sessions, t.sessions.userId], [t.apiTokens, t.apiTokens.userId], [t.media, t.media.ownerId], [t.projects, t.projects.ownerId], [t.wantedLists, t.wantedLists.ownerId]] as const) {
+      expect(await db.select().from(table).where(o.eq(col, ana.id)), String(col.name)).toHaveLength(0);
+    }
+    expect(await db.select().from(t.follows).where(o.or(o.eq(t.follows.followerId, ana.id), o.eq(t.follows.followeeId, ana.id)))).toHaveLength(0);
+    expect(await db.select().from(t.saves).where(o.eq(t.saves.targetId, p!.id))).toHaveLength(0);
+    expect(await db.select().from(t.comments).where(o.eq(t.comments.id, onAna!.id))).toHaveLength(0); // 지운 작품에 달린 댓글
+    const [said] = await db.select().from(t.comments).where(o.eq(t.comments.id, anaSays!.id));
+    expect(said).toMatchObject({ body: '' }); expect(said!.deletedAt).not.toBeNull();
+    expect(await db.select().from(t.comments).where(o.eq(t.comments.id, reply!.id))).toHaveLength(1); // 남의 답글은 남는다
+    expect(await storage.exists(key)).toBeNull();
+    // 주문: 남지만 받는 사람 · 연락처 · 주소는 가린다. 결제 전 주문은 취소
+    const orders = await db.select().from(t.customerOrders).where(o.eq(t.customerOrders.buyerId, ana.id));
+    expect(orders.find((x) => x.id === done.id)).toMatchObject({ state: 'delivered', shipName: 'Deleted account', shipPhone: '', shipAddress: '', totalKrw: 4000 });
+    expect(orders.find((x) => x.id === unpaid.id)!.state).toBe('cancelled');
+    // 로그인 · 토큰은 더는 통하지 않고, 같은 메일로 다시 가입할 수 있다
+    expect((await app.request('http://lefa.local/api/litor/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+    await db.insert(t.users).values({ email: ana.email, passwordHash: 'x' });
+    expect(await del.activeOrder(ana.id)).toBeNull();
+  });
+});
