@@ -2,4 +2,4 @@
 import type * as M from '@api/actions/social';
 import { rpc } from '@/lib/api';
 export type { Toggle } from '@api/actions/social';
-export const { toggleLike, toggleSave, toggleFollow } = rpc<typeof M>('social');
+export const { toggleLike, toggleSave, toggleFollow, toggleCommentLike } = rpc<typeof M>('social');

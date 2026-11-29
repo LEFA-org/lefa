@@ -1,7 +1,7 @@
 import { Bookmark, Heart } from 'lucide-react';
 import { useOptimistic, useState, useTransition } from 'react';
 import { Button } from 'ultima-ds';
-import { toggleFollow, toggleLike, toggleSave } from '@/actions/social';
+import { toggleCommentLike, toggleFollow, toggleLike, toggleSave } from '@/actions/social';
 import { compact } from '@api/lib/view';
 import { useLoginPrompt } from './LoginPrompt';
 
@@ -44,5 +44,23 @@ export function FollowButton({ userId, following, size = 'sm', primary, full }: 
       onClick={(e) => { e.preventDefault(); start(async () => { setOn(!on); const r = await toggleFollow(userId); if (!r.ok) { setOn(on); prompt('follow creators'); } else setOn(r.on); }); }}>
       {on ? 'Following' : 'Follow'}
     </Button>
+  );
+}
+
+/** 댓글 좋아요: "♡ 24" 글자 단추 (댓글 줄의 Reply 옆) */
+export function CommentLikeButton({ commentId, liked, count }: { commentId: string; liked: boolean; count: number }) {
+  const prompt = useLoginPrompt();
+  const [state, setState] = useState({ liked, count });
+  const [opt, setOpt] = useOptimistic(state);
+  const [, start] = useTransition();
+  return (
+    <button type="button" className="lf-textbtn lf-clike" aria-pressed={opt.liked} aria-label={`${opt.liked ? 'Unlike' : 'Like'} comment${opt.count ? `, ${opt.count} ${opt.count === 1 ? 'like' : 'likes'}` : ''}`}
+      onClick={() => start(async () => {
+        setOpt({ liked: !state.liked, count: state.count + (state.liked ? -1 : 1) });
+        const r = await toggleCommentLike(commentId);
+        if (!r.ok) prompt('like this comment'); else setState({ liked: r.on, count: state.count + (r.on === state.liked ? 0 : r.on ? 1 : -1) });
+      })}>
+      <Heart size={13} fill={opt.liked ? 'currentColor' : 'none'} aria-hidden />{opt.count > 0 && compact(opt.count)}
+    </button>
   );
 }
