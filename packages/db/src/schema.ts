@@ -18,6 +18,8 @@ export const users = pgTable('users', {
   googleSub: text('google_sub'),
   // 알림 설정 — 비어 있으면 기본값 (lib/notify-prefs.ts)
   notificationPrefs: jsonb('notification_prefs').$type<NotificationPrefs>().notNull().default({}),
+  // 이 메일을 가진 사람이 맞다고 확인된 때 (메일 링크 또는 Google). 확인 안 된 계정에는 Google을 그대로 잇지 않는다
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`), uniqueIndex('users_google_sub_key').on(t.googleSub)]);
 
@@ -304,6 +306,21 @@ export const jobs = pgTable('jobs', {
 }, (t) => [index('jobs_queue_idx').on(t.status, t.runAfter)]);
 
 // 비밀번호 재설정 — 토큰 원문은 메일에만, DB에는 sha256
+// 메일 주소 확인 링크 — 토큰 원문은 메일에만, DB에는 sha256만
+export const emailVerifications = pgTable('email_verifications', {
+  id: text('id').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+// 로그인 실패 — 메일 주소마다 15분에 5번까지 (비밀번호 맞히기 막기)
+export const authFailures = pgTable('auth_failures', {
+  id: id(),
+  email: text('email').notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('auth_failures_email_idx').on(t.email, t.createdAt)]);
+
 export const passwordResets = pgTable('password_resets', {
   id: text('id').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

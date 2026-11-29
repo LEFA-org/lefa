@@ -2,7 +2,7 @@
 // 같은 메일(Google이 확인한 것)로 가입한 계정이 있으면 그 계정에 잇고, 없으면 새로 만든다
 import { randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import { profiles, users } from '@lefa/db';
+import { profiles, sessions, users } from '@lefa/db';
 import { db } from './db';
 
 export const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -30,24 +30,35 @@ export async function googleProfile(code: string, redirectUri: string, f: typeof
   return { sub: u.sub, email: u.email.toLowerCase(), emailVerified: u.email_verified === true, name: (u.name ?? '').trim() || u.email.split('@')[0]! };
 }
 
-/** Google 계정 → Lefa 사용자 id (있으면 잇고, 없으면 만든다) */
 /** Google로만 가입해 아직 비밀번호가 없는 계정의 password_hash 앞부분 */
 export const NO_PASSWORD = 'google$';
 export const hasPassword = (hash: string) => !hash.startsWith(NO_PASSWORD);
 
+/**
+ * Google 계정 → Lefa 사용자 id (있으면 잇고, 없으면 만든다).
+ * 같은 메일의 계정이 있을 때: 그 메일이 확인된 계정이면 그대로 잇는다. 확인 안 된 계정이면 — 누군가 남의 메일로 먼저 가입해 둔 것일 수 있으니 —
+ * Google이 방금 이 메일의 주인을 확인했으므로 그 계정의 비밀번호와 로그인을 모두 끊고 잇는다 (주인은 설정에서 새 비밀번호를 정할 수 있다)
+ */
 export async function googleUser(g: GoogleProfile): Promise<string> {
   const [bySub] = await db.select({ id: users.id }).from(users).where(eq(users.googleSub, g.sub));
   if (bySub) return bySub.id;
   if (g.emailVerified) {
-    const [byEmail] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${g.email}`);
-    if (byEmail) { await db.update(users).set({ googleSub: g.sub }).where(eq(users.id, byEmail.id)); return byEmail.id; }
+    const [byEmail] = await db.select({ id: users.id, verified: users.emailVerifiedAt }).from(users).where(sql`lower(${users.email}) = ${g.email}`);
+    if (byEmail) {
+      if (byEmail.verified) { await db.update(users).set({ googleSub: g.sub }).where(eq(users.id, byEmail.id)); return byEmail.id; }
+      await db.transaction(async (tx) => {
+        await tx.update(users).set({ googleSub: g.sub, emailVerifiedAt: new Date(), passwordHash: `${NO_PASSWORD}${randomBytes(16).toString('hex')}` }).where(eq(users.id, byEmail.id));
+        await tx.delete(sessions).where(eq(sessions.userId, byEmail.id));
+      });
+      return byEmail.id;
+    }
   } else {
     // 확인 안 된 메일로는 남의 계정에 잇지 않는다 — 같은 메일이 있으면 막는다
     const [taken] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${g.email}`);
     if (taken) throw new Error('google email not verified');
   }
   // 비밀번호로는 들어올 수 없는 값 (scrypt 형식이 아니다) — 설정에서 비밀번호를 정하면 바뀐다 (hasPassword)
-  const [u] = await db.insert(users).values({ email: g.email, passwordHash: `${NO_PASSWORD}${randomBytes(16).toString('hex')}`, googleSub: g.sub }).returning({ id: users.id });
+  const [u] = await db.insert(users).values({ email: g.email, passwordHash: `${NO_PASSWORD}${randomBytes(16).toString('hex')}`, googleSub: g.sub, emailVerifiedAt: g.emailVerified ? new Date() : null }).returning({ id: users.id });
   await db.insert(profiles).values({ userId: u!.id, displayName: g.name.slice(0, 60) });
   return u!.id;
 }

@@ -54,19 +54,36 @@ export async function changePassword(_: SettingsState, form: FormData): Promise<
   const next = String(form.get('next') ?? '');
   if (next.length < 8 || !/\d/.test(next)) return { error: 'Use at least 8 characters, including a number.' };
   await db.update(users).set({ passwordHash: await hashPassword(next) }).where(eq(users.id, v.id));
+  await endOtherSessions(v.id); // 바꾸기 전 비밀번호로 들어온 다른 기기는 나가게
   revalidatePath('/settings/account');
   return { ok: true, message: first ? 'Password set — you can also log in with your email now' : 'Password changed' };
+}
+
+/** 지금 이 브라우저 말고 이 사람의 다른 세션을 모두 끝낸다 */
+async function endOtherSessions(userId: string) {
+  const { cookies } = await import('@api/request');
+  const { createHash } = await import('node:crypto');
+  const raw = (await cookies()).get('lefa_session')?.value ?? '';
+  const mine = createHash('sha256').update(raw).digest('hex');
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, mine)));
 }
 
 export async function logoutOthers(): Promise<SettingsState> {
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
-  const { cookies } = await import('@api/request');
-  const { createHash } = await import('node:crypto');
-  const raw = (await cookies()).get('lefa_session')?.value ?? '';
-  const mine = createHash('sha256').update(raw).digest('hex');
-  await db.delete(sessions).where(and(eq(sessions.userId, v.id), ne(sessions.id, mine)));
+  await endOtherSessions(v.id);
   return { ok: true, message: 'Logged out of other devices' };
+}
+
+/** 확인 메일 다시 보내기 (확인되지 않은 계정만) */
+export async function resendVerification(): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  const [u] = await db.select({ verified: users.emailVerifiedAt, email: users.email }).from(users).where(eq(users.id, v.id));
+  if (u?.verified) return { ok: true, message: 'Your email is already confirmed' };
+  const { sendVerification } = await import('@api/lib/auth-email');
+  await sendVerification(v.id, u!.email);
+  return { ok: true, message: `We sent a link to ${u!.email}` };
 }
 
 export async function newToken(_: SettingsState, form: FormData): Promise<SettingsState> {
