@@ -80,6 +80,17 @@ K01 · K02 · K09 · K10 · K11 · K12(설명서 판매 · 구매 · 판매자 �
 - **운영 추가:** 다른 공급처로 재발주(`reorderShortfall`), 결제 · 환불 대사(`/ops/payments` — 불일치가 풀리기 전에는 발주를 막는다), 공급업체 추가 · 일시 중지.
 - **남은 것:** 출시 게이트(D4).
 
+## 7a. BrickLink 제안 견적 (2026-11-29, 테스트 모드)
+계약 공급업체가 아직 없으므로, 운영자가 BrickLink에서 일반 구매자로 사서 LEFA가 되파는 경로(PRD §4.1 S3)를 운영자 손으로 돌린다. **BrickLink API에는 다른 상점의 재고를 찾거나 주문하는 기능이 없다** — 상점 선택 · 주문은 운영자가 BrickLink Easy Buy로 하고, LEFA는 스크래핑하지 않는다.
+- **흐름:** 구매자 견적 요청 → 운영자 `/ops/quotes/[id]?mode=bricklink`에서 견적 XML을 BrickLink Wanted List로 올려 제안마다 Easy Buy로 맞춰 본다(전체 국가 · 한국만 · 중고 허용) → 제안마다 장바구니 금액 · LEFA까지 배송비 · 일수, 줄마다 새것/중고/없음을 넣고 보낸다 → 구매자는 `/get-parts/[id]`에서 **Lowest price · Fastest · Used parts OK** 중 하나를 골라 결제 → 결제 뒤 BrickLink 공급처(`suppliers.kind = 'bricklink'`, 하나만) 발주 하나가 생기고, 발주 XML을 받아 BrickLink에서 산 뒤 주문 번호를 적는다. 그 뒤 검수 · 배송은 기존과 같다.
+- **가격:** 구매자 부품값 = (장바구니 + 집하 배송) × 1.35, 줄 단가는 BrickLink 시세 × 수량 비율로 나눠 10원 올림(시세가 없으면 계약 공급처 단가, 그것도 없으면 아는 값의 가운데 · 균등). 결제 금액은 줄 합계. 견적 24시간, 그 뒤 가격이 오르면 LEFA 부담.
+- **스키마:** `0012_quote_options` — `quote_options` · `quote_option_lines` · `market_prices`, `purchase_quotes.sourcing`, `customer_orders.option_key · lead_days`, `suppliers.kind`.
+- **BrickLink API:** 시세(Price Guide)만 읽는다. 키 `BRICKLINK_CONSUMER_KEY · _SECRET · BRICKLINK_TOKEN · _SECRET`(고정 IP 등록)가 없으면 꺼져 있고 시세 없이 동작한다. 실제 키로는 아직 확인하지 않았다.
+- **코드:** `lib/commerce/options.ts`(가격 · 도착일), `quote-options.ts`(저장 · 보내기 · 시세), `lib/bricklink.ts`(OAuth 1.0a), `routes/ops-bricklink.ts`(견적 · 발주 XML).
+- **Figma:** DC04 Choose an option · Used parts OK, DCM02 Choose an option, OPS02 Quote review · Options.
+- **테스트:** `options.test.ts`(가격 · 도착일 · OAuth 서명), `quote-options.int.test.ts`(제안 → 선택 → 결제 → BrickLink 발주), e2e "quote options from BrickLink".
+- **확인할 것:** BrickLink 이용약관상 사서 되파는 것이 괜찮은지 · 사업자 해외 구매의 관세 · 부가세.
+
 ## 8. 열린 질문 (PRD §18)
 - LEFA 판매 주체(개인/법인) · 사업자 · 통신판매업 · PG 심사와 정산 계좌.
 - 첫 국내 공급업체 2~3곳과 데이터 형태(CSV · API · 수동 확약).

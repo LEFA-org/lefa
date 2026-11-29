@@ -19,6 +19,7 @@ import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
 import * as search from './routes/search';
 import * as wantedExport from './routes/wanted-export';
+import * as opsBricklink from './routes/ops-bricklink';
 
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
@@ -103,6 +104,8 @@ app.get('/api/search', route(search.GET));
 app.get('/api/projects/:id/missing', route(missing.GET));
 app.get('/api/revisions/:id/*', route(revisionFiles.GET, (c) => ({ id: c.req.param('id'), path: splat(c, /^\/api\/revisions\/[^/]+\//) })));
 app.get('/api/wanted/:id/export', route(wantedExport.GET));
+app.get('/api/ops/quotes/:id/bricklink.xml', route(opsBricklink.QUOTE));
+app.get('/api/ops/po/:id/bricklink.xml', route(opsBricklink.PO));
 app.get('/api/litor/v1/projects', route(litorProjects.GET));
 app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));
 app.get('/api/litor/v1/projects/:id/revisions', route(litorRevisions.GET));

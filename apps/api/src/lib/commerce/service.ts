@@ -3,11 +3,11 @@ import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import {
   customerOrders, inventoryItems, notifications, orderEvents, orderLines, paymentEvents, payments, procurementLines, procurementOrders, purchaseQuotes,
-  quoteAllocations, quoteLines, refunds, shipmentLines, shipments, supplierOffers, suppliers, wantedLines, wantedLists,
+  quoteAllocations, quoteLines, quoteOptionLines, quoteOptions, refunds, shipmentLines, shipments, supplierOffers, suppliers, wantedLines, wantedLists,
 } from '@lefa/db';
 import { db } from '../db';
 import { catalog } from '../parts/catalog';
-import { partInfo } from '../parts/lookup';
+import { partInfo, toBrickLink } from '../parts/lookup';
 import { allocate, type Need, type Offer, type Plan } from './allocate';
 import { paymentProvider, SELLER } from './payments';
 import { PRICING, quoteMoney, sellUnit, type QuoteMoney } from './pricing';
@@ -89,7 +89,7 @@ export async function approveQuote(staffId: string, quoteId: string, staffNote: 
 }
 
 /** 견적 알림에 담을 것: 견적 · Wanted List와 그 이름 */
-async function quoteRef(tx: Pick<typeof db, 'select'>, q: { id: string; wantedListId: string | null }) {
+export async function quoteRef(tx: Pick<typeof db, 'select'>, q: { id: string; wantedListId: string | null }) {
   const [l] = q.wantedListId ? await tx.select({ name: wantedLists.name }).from(wantedLists).where(eq(wantedLists.id, q.wantedListId)) : [];
   return { quoteId: q.id, listId: q.wantedListId ?? undefined, listName: l?.name };
 }
@@ -112,14 +112,15 @@ export async function freshQuote(quoteId: string) {
 // ── 주문 · 결제
 const orderNo = () => { const d = new Date(); const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; return `LF-${ymd}-${randomBytes(3).toString('hex').toUpperCase()}`; };
 
-/** 확정 견적으로 결제 대기 주문을 만든다. 같은 견적으로 여러 번 눌러도 주문은 하나 (PRD T06) */
-export async function checkout(userId: string, quoteId: string, ship: { name: string; phone: string; address: string }, acceptPartial: boolean): Promise<string> {
+/** 확정 견적으로 결제 대기 주문을 만든다. 같은 견적으로 여러 번 눌러도 주문은 하나 (PRD T06). 제안 견적이면 고른 제안(optionKey)으로 */
+export async function checkout(userId: string, quoteId: string, ship: { name: string; phone: string; address: string }, acceptPartial: boolean, optionKey?: string): Promise<string> {
   const q = await freshQuote(quoteId);
   if (!q || q.userId !== userId) fail('Quote not found.');
   const [existing] = await db.select().from(customerOrders).where(eq(customerOrders.quoteId, quoteId));
   if (existing) return existing.id;
   if (q!.status === 'expired') fail('This quote has expired. Ask for a new one — prices and stock may have changed.');
   if (q!.status !== 'firm') fail('This quote isn’t ready to buy yet.');
+  if (q!.sourcing === 'bricklink') return checkoutOption(userId, quoteId, ship, acceptPartial, optionKey);
   const lines = await db.select().from(quoteLines).where(eq(quoteLines.quoteId, quoteId));
   const partial = lines.some((l) => l.status !== 'ok');
   if (partial && !acceptPartial) fail('Some parts can’t be supplied. Confirm that you want to buy only the parts we can supply.');
@@ -136,6 +137,43 @@ export async function checkout(userId: string, quoteId: string, ship: { name: st
     await event(tx, o.id, 'created', userId, null, 'awaiting_payment', { quoteId, partial });
     return o.id;
   });
+}
+
+/** 제안 견적의 주문: 고른 제안의 줄 · 금액으로. 견적 줄에도 고른 값을 적어 둔다(주문한 견적 화면용) */
+async function checkoutOption(userId: string, quoteId: string, ship: { name: string; phone: string; address: string }, acceptPartial: boolean, optionKey?: string): Promise<string> {
+  const [opt] = optionKey ? await db.select().from(quoteOptions).where(and(eq(quoteOptions.quoteId, quoteId), sql`${quoteOptions.key}::text = ${optionKey}`)) : [];
+  if (!opt || !opt.included || opt.totalKrw === null) fail('Choose one of the options first.');
+  const lines = await db.select().from(quoteLines).where(eq(quoteLines.quoteId, quoteId));
+  const picked = await db.select().from(quoteOptionLines).where(eq(quoteOptionLines.optionId, opt!.id));
+  const sold = lines.flatMap((l) => { const p = picked.find((x) => x.quoteLineId === l.id); return p && p.sellUnitKrw ? [{ l, p }] : []; });
+  const partial = sold.length < lines.length;
+  if (partial && !acceptPartial) fail('Some parts aren’t in this option. Confirm that you want to buy only the parts it includes.');
+  const parts = sold.reduce((s, { l, p }) => s + l.qtyRequested * p.sellUnitKrw!, 0);
+  if (!sold.length || parts !== opt!.partsKrw || parts + opt!.shippingKrw! !== opt!.totalKrw) fail('Quote totals don’t add up — ask for a new quote.');
+  return db.transaction(async (tx) => {
+    const [o] = await tx.insert(customerOrders).values({ orderNo: orderNo(), buyerId: userId, quoteId, partsKrw: parts, shippingKrw: opt!.shippingKrw!, totalKrw: opt!.totalKrw!, termsVersion: TERMS, seller: SELLER,
+      shipName: ship.name, shipPhone: ship.phone, shipAddress: ship.address, optionKey: opt!.key, leadDays: opt!.leadDays }).onConflictDoNothing().returning();
+    if (!o) { const [again] = await tx.select().from(customerOrders).where(eq(customerOrders.quoteId, quoteId)); return again!.id; }
+    await tx.insert(orderLines).values(sold.map(({ l, p }) => ({ orderId: o.id, part: l.part, color: l.color, condition: p.condition, qty: l.qtyRequested, unitKrw: p.sellUnitKrw! })));
+    for (const l of lines) {
+      if (l.status === 'blocked') continue;
+      const p = picked.find((x) => x.quoteLineId === l.id);
+      await tx.update(quoteLines).set(p?.sellUnitKrw ? { qtyOffered: l.qtyRequested, sellUnitKrw: p.sellUnitKrw, condition: p.condition, status: 'ok' } : { qtyOffered: 0, sellUnitKrw: null, status: 'unavailable' }).where(eq(quoteLines.id, l.id));
+    }
+    await tx.update(purchaseQuotes).set({ partsKrw: parts, shippingKrw: opt!.shippingKrw, totalKrw: opt!.totalKrw, costKrw: opt!.costKrw }).where(eq(purchaseQuotes.id, quoteId));
+    const pay = paymentProvider();
+    await tx.insert(payments).values({ orderId: o.id, provider: pay.name, providerKey: pay.newKey(), idempotencyKey: `order:${o.id}:1`, amountKrw: o.totalKrw });
+    await event(tx, o.id, 'created', userId, null, 'awaiting_payment', { quoteId, partial, option: opt!.key });
+    return o.id;
+  });
+}
+
+/** BrickLink에서 사는 경로의 공급처 (하나만 둔다). 운영자가 BrickLink 상점들에서 직접 주문한다 */
+async function bricklinkSupplier(tx: Tx): Promise<string> {
+  const [s] = await tx.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.kind, 'bricklink')).limit(1);
+  if (s) return s.id;
+  const [row] = await tx.insert(suppliers).values({ name: 'BrickLink', kind: 'bricklink', contact: 'bricklink.com', leadDays: 14, note: 'Bought by staff on BrickLink for quote options' }).returning({ id: suppliers.id });
+  return row!.id;
 }
 
 /** 결제 승인. 금액은 서버의 주문 금액만 쓴다. 이미 승인됐으면 아무것도 하지 않는다 (PRD T06 · T08) */
@@ -196,8 +234,15 @@ export async function createProcurement(staffId: string, orderId: string): Promi
     if (o!.state !== 'paid') fail('Only paid orders can be sent to suppliers.');
     if (await paymentOnHold(tx, orderId)) fail('The payment amount doesn’t match the order. Resolve it in Ops → Payments first.');
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, orderId));
-    const allocs = await tx.select({ a: quoteAllocations, l: quoteLines }).from(quoteAllocations).innerJoin(quoteLines, eq(quoteLines.id, quoteAllocations.quoteLineId)).where(eq(quoteLines.quoteId, o!.quoteId));
     const bySupplier = new Map<string, { orderLineId: string; sku: string; qty: number; unit: number }[]>();
+    if (o!.optionKey) {
+      // 제안 견적: BrickLink 발주 하나. 매입 단가는 장바구니 금액을 나눈 값, SKU는 BrickLink 부품 번호
+      const [opt] = await tx.select().from(quoteOptions).where(and(eq(quoteOptions.quoteId, o!.quoteId), eq(quoteOptions.key, o!.optionKey)));
+      const picked = await tx.select({ p: quoteOptionLines, l: quoteLines }).from(quoteOptionLines).innerJoin(quoteLines, eq(quoteLines.id, quoteOptionLines.quoteLineId)).where(eq(quoteOptionLines.optionId, opt!.id));
+      const cat = await catalog(); const sid = await bricklinkSupplier(tx);
+      bySupplier.set(sid, picked.flatMap(({ p, l }) => { const ol = lines.find((x) => x.part === l.part && x.color === l.color && x.condition === p.condition); return ol ? [{ orderLineId: ol.id, sku: toBrickLink(cat, l.part, l.color).itemId, qty: ol.qty, unit: p.unitCostKrw ?? 0 }] : []; }));
+    }
+    const allocs = o!.optionKey ? [] : await tx.select({ a: quoteAllocations, l: quoteLines }).from(quoteAllocations).innerJoin(quoteLines, eq(quoteLines.id, quoteAllocations.quoteLineId)).where(eq(quoteLines.quoteId, o!.quoteId));
     for (const { a, l } of allocs) {
       const ol = lines.find((x) => x.part === l.part && x.color === l.color && x.condition === l.condition); if (!ol) continue;
       bySupplier.set(a.supplierId, [...(bySupplier.get(a.supplierId) ?? []), { orderLineId: ol.id, sku: a.supplierSku, qty: a.qty, unit: a.unitCostKrw }]);
