@@ -46,14 +46,17 @@ describe.skipIf(!url)('revision safety', () => {
 
   it('gives concurrent uploads distinct numbers and separate source files', async () => {
     const p = await project('draft');
-    const made = await Promise.all(Array.from({ length: 8 }, (_, i) => up.createRevision(p.id, { bytes: Buffer.from(`file ${i}`), fileName: 'same name.ldr', label: '', source: 'litor' })));
+    const made = await Promise.all(Array.from({ length: 8 }, (_, i) => up.createRevision(p.id, { bytes: Buffer.from(`file ${i}`), fileName: 'same name.ldr', label: '', source: 'litor', job: { makeCurrent: false, sync: true } })));
     const nums = made.map((m) => (m.kind === 'created' ? m.number : -1)).sort((a, b) => a - b);
     expect(nums).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     const rows = await db.select().from(t.revisions).where(o.eq(t.revisions.projectId, p.id));
     expect(new Set(rows.map((r) => r.sourceFileKey)).size).toBe(8);
+    // 버전마다 변환 작업이 같은 트랜잭션으로 들어갔다
+    const queued = await db.select().from(t.jobs).where(o.inArray(o.sql`${t.jobs.payload}->>'revisionId'`, rows.map((r) => r.id)));
+    expect(queued).toHaveLength(8);
     // 오래된 base는 아무것도 남기지 않는다
     const before = rows.length;
-    const c = await up.createRevision(p.id, { bytes: Buffer.from('late'), fileName: 'm.ldr', label: '', source: 'litor', base: 3 });
+    const c = await up.createRevision(p.id, { bytes: Buffer.from('late'), fileName: 'm.ldr', label: '', source: 'litor', base: 3, job: { makeCurrent: false, sync: true } });
     expect(c.kind).toBe('conflict');
     expect((await db.select().from(t.revisions).where(o.eq(t.revisions.projectId, p.id))).length).toBe(before);
   });

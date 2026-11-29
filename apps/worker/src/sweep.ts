@@ -1,0 +1,31 @@
+// 정리 작업 (워커가 5분마다): 작업이 없는 채 멈춘 업로드를 다시 큐에 넣고, 기록 없이 남은 원본 폴더를 지운다
+import { readdir, stat } from 'node:fs/promises';
+import { sql } from 'drizzle-orm';
+import type { Db } from '@lefa/db';
+import { enqueue, remove, storagePath } from '@lefa/pipeline';
+
+const QUIET_MS = 15 * 60_000; // 이보다 오래 그대로면 멈춘 것으로 본다
+
+export async function sweep(db: Db, now = Date.now()): Promise<{ requeued: number; removed: number }> {
+  // 1. 'uploaded'인데 기다리거나 도는 변환 작업이 없는 버전 → 다시 큐에 (현재 버전은 바꾸지 않는 Sync로)
+  const stuck = await db.execute(sql`
+    select rv.id from revisions rv
+    where rv.status = 'uploaded' and rv.created_at < ${new Date(now - QUIET_MS).toISOString()}::timestamptz
+      and not exists (select 1 from jobs j where j.kind = 'convert_revision' and j.payload->>'revisionId' = rv.id::text and j.status in ('queued', 'running'))`) as unknown as { id: string }[];
+  for (const r of stuck) await enqueue(db, 'convert_revision', { revisionId: r.id, makeCurrent: false, sync: true });
+  // 2. sources/<프로젝트>/<폴더> 중 어느 버전도 가리키지 않고 오래된 것 → 지운다 (기록을 남기기 전에 실패한 업로드)
+  let removed = 0;
+  const root = storagePath('sources');
+  const projects = await readdir(root).catch(() => [] as string[]);
+  for (const p of projects) {
+    const dirs = await readdir(`${root}/${p}`).catch(() => [] as string[]);
+    for (const d of dirs) {
+      const st = await stat(`${root}/${p}/${d}`).catch(() => null);
+      if (!st?.isDirectory() || now - st.mtimeMs < QUIET_MS) continue;
+      const prefix = `sources/${p}/${d}/`;
+      const [used] = await db.execute(sql`select 1 from revisions where source_file_key like ${prefix + '%'} limit 1`) as unknown as unknown[];
+      if (!used) { await remove(`sources/${p}/${d}`); removed++; }
+    }
+  }
+  return { requeued: stuck.length, removed };
+}

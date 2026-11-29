@@ -164,38 +164,49 @@ export async function previewRebase(db: Db, projectId: string, revisionId: strin
  * onlyIfNewer: 변환이 끝나서 자동으로 바꿀 때 — 그 사이 더 새 번호가 현재가 됐으면 바꾸지 않는다 (늦게 끝난 옛 버전이 되돌리지 않게)
  */
 export async function setCurrentRevision(db: Db, projectId: string, revisionId: string, opts: { onlyIfNewer?: boolean } = {}): Promise<{ carried: number; review: number; skipped?: boolean }> {
-  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
-  if (!project) return { carried: 0, review: 0 };
-  const from = project.currentRevisionId;
-  const moved = await db.update(projects).set({ currentRevisionId: revisionId, updatedAt: new Date() }).where(opts.onlyIfNewer
-    ? and(eq(projects.id, projectId), sql`(${projects.currentRevisionId} is null or (select c.number from revisions c where c.id = ${projects.currentRevisionId}) < (select t.number from revisions t where t.id = ${revisionId}))`)
-    : eq(projects.id, projectId)).returning({ id: projects.id });
-  if (!moved.length) return { carried: 0, review: 0, skipped: true };
-  await db.update(revisions).set({ publishedAt: sql`coalesce(${revisions.publishedAt}, now())` }).where(eq(revisions.id, revisionId));
-  if (!from || from === revisionId) return { carried: 0, review: 0 };
   const [to] = await db.select().from(revisions).where(eq(revisions.id, revisionId));
-  if (!to?.packageKey) return { carried: 0, review: 0 };
-  const diff = await readFile(join(storagePath(to.packageKey), 'revision.json'), 'utf8').then((t) => parsePackageFile('revision', JSON.parse(t)))
+  if (!to) return { carried: 0, review: 0 };
+  // 패키지 파일은 먼저 읽는다 — 못 읽으면 아무것도 바꾸지 않은 채 실패한다
+  const pkg = to.packageKey ? await rebaseInputs(to.packageKey) : null;
+  // 현재 버전 바꾸기 · 공개 표시 · 핀 옮기기 · 알림은 한 트랜잭션으로 (중간에 실패하면 하나도 남지 않는다). 프로젝트 행을 잠가 동시에 바꾸지 않는다
+  return db.transaction(async (tx) => {
+    const [project] = await tx.select().from(projects).where(eq(projects.id, projectId)).for('update');
+    if (!project) return { carried: 0, review: 0 };
+    const from = project.currentRevisionId;
+    if (opts.onlyIfNewer && from && from !== revisionId) {
+      const [cur] = await tx.select({ n: revisions.number }).from(revisions).where(eq(revisions.id, from));
+      if (cur && cur.n > to.number) return { carried: 0, review: 0, skipped: true };
+    }
+    await tx.update(projects).set({ currentRevisionId: revisionId, updatedAt: new Date() }).where(eq(projects.id, projectId));
+    await tx.update(revisions).set({ publishedAt: sql`coalesce(${revisions.publishedAt}, now())` }).where(eq(revisions.id, revisionId));
+    if (!from || from === revisionId || !pkg) return { carried: 0, review: 0 };
+    const { diff, present } = pkg;
+    const reasons: [string[], RebaseReason][] = [[diff.removed, 'removed'], [diff.replaced, 'replaced'], [diff.moved, 'moved'], [diff.recolored, 'recolored']];
+    const open = await tx.select({ a: annotations, c: comments }).from(annotations).innerJoin(comments, eq(comments.id, annotations.commentId))
+      .where(and(eq(annotations.revisionId, from), eq(comments.targetKind, 'project'), eq(comments.targetId, projectId), inArray(annotations.status, ['open', 'needs_review'])));
+    let carried = 0; let review = 0;
+    for (const { a, c } of open) {
+      const ids = [a.partId, a.otherPartId].filter((x): x is bigint => x !== null).map(String);
+      let reason: RebaseReason | null = ids.length === 0 ? null : ids.some((id) => !present.has(id)) ? 'removed' : null;
+      for (const [list, why] of reasons) if (!reason && ids.some((id) => list.includes(id))) reason = why;
+      await tx.update(annotations).set({ revisionId, status: reason ? 'needs_review' : a.status, rebase: { fromRevisionId: from, reason: reason ?? 'carried' } }).where(eq(annotations.commentId, a.commentId));
+      if (reason) {
+        review++;
+        await tx.insert(notifications).values({ userId: c.authorId, kind: 'annotation', actorId: project.ownerId, targetKind: 'project', targetId: projectId, data: { commentId: c.id, pin: a.number, revisionId, excerpt: `${REBASE_TEXT[reason]} in the new version — check pin #${a.number}` } });
+      } else carried++;
+    }
+    // 프로젝트를 저장한 사람에게 새 버전 알림
+    await tx.execute(sql`insert into notifications (user_id, kind, actor_id, target_kind, target_id, data)
+      select s.user_id, 'project_update', ${project.ownerId}, 'project', ${projectId}, jsonb_build_object('revisionId', ${revisionId}::text, 'excerpt', 'New version')
+      from saves s where s.target_kind = 'project' and s.target_id = ${projectId} and s.user_id <> ${project.ownerId}`);
+    return { carried, review };
+  });
+}
+
+/** 핀을 옮길 때 쓰는 새 버전의 파일: 바뀐 부품 목록(없으면 빈 것) · 있는 부품 id */
+async function rebaseInputs(packageKey: string) {
+  const diff = await readFile(join(storagePath(packageKey), 'revision.json'), 'utf8').then((t) => parsePackageFile('revision', JSON.parse(t)))
     .catch(() => ({ added: [], removed: [], moved: [], recolored: [], replaced: [] }));
-  const parts = parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(to.packageKey), 'parts.json'), 'utf8')));
-  const present = new Set(parts.instances.map((i) => i.id));
-  const reasons: [string[], RebaseReason][] = [[diff.removed, 'removed'], [diff.replaced, 'replaced'], [diff.moved, 'moved'], [diff.recolored, 'recolored']];
-  const open = await db.select({ a: annotations, c: comments }).from(annotations).innerJoin(comments, eq(comments.id, annotations.commentId))
-    .where(and(eq(annotations.revisionId, from), eq(comments.targetKind, 'project'), eq(comments.targetId, projectId), inArray(annotations.status, ['open', 'needs_review'])));
-  let carried = 0; let review = 0;
-  for (const { a, c } of open) {
-    const ids = [a.partId, a.otherPartId].filter((x): x is bigint => x !== null).map(String);
-    let reason: RebaseReason | null = ids.length === 0 ? null : ids.some((id) => !present.has(id)) ? 'removed' : null;
-    for (const [list, why] of reasons) if (!reason && ids.some((id) => list.includes(id))) reason = why;
-    await db.update(annotations).set({ revisionId, status: reason ? 'needs_review' : a.status, rebase: { fromRevisionId: from, reason: reason ?? 'carried' } }).where(eq(annotations.commentId, a.commentId));
-    if (reason) {
-      review++;
-      await db.insert(notifications).values({ userId: c.authorId, kind: 'annotation', actorId: project.ownerId, targetKind: 'project', targetId: projectId, data: { commentId: c.id, pin: a.number, revisionId, excerpt: `${REBASE_TEXT[reason]} in the new version — check pin #${a.number}` } });
-    } else carried++;
-  }
-  // 프로젝트를 저장한 사람에게 새 버전 알림
-  await db.execute(sql`insert into notifications (user_id, kind, actor_id, target_kind, target_id, data)
-    select s.user_id, 'project_update', ${project.ownerId}, 'project', ${projectId}, jsonb_build_object('revisionId', ${revisionId}::text, 'excerpt', 'New version')
-    from saves s where s.target_kind = 'project' and s.target_id = ${projectId} and s.user_id <> ${project.ownerId}`);
-  return { carried, review };
+  const parts = parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')));
+  return { diff, present: new Set(parts.instances.map((i) => i.id)) };
 }
