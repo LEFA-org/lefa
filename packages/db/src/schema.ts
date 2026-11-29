@@ -331,6 +331,15 @@ export const partsImports = pgTable('parts_imports', {
   createdAt: createdAt(),
 }, (t) => [index('parts_imports_user_hash_idx').on(t.userId, t.hash)]);
 
+// Litor API 쓰기의 Idempotency-Key — 응답을 못 받고 다시 보낸 요청에 같은 결과를 돌려준다 (24시간)
+export const idempotencyKeys = pgTable('idempotency_keys', {
+  id: text('id').primaryKey(), // sha256(토큰 · 키)
+  fingerprint: text('fingerprint').notNull(), // 메서드 · 경로 · 본문 크기 · 형식
+  status: integer('status'), // 끝나기 전에는 비어 있다
+  body: text('body'),
+  createdAt: createdAt(),
+});
+
 export const passwordResets = pgTable('password_resets', {
   id: text('id').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -355,6 +364,8 @@ export const connectCodes = pgTable('connect_codes', {
   id: text('id').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   tokenName: text('token_name').notNull(),
+  // PKCE (S256): Litor가 code_challenge를 보냈으면 바꿀 때 code_verifier가 맞아야 한다
+  challenge: text('challenge'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 });

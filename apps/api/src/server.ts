@@ -7,6 +7,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
+import { idempotent } from './lib/idempotency';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from './wire';
 import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
 import * as files from './routes/files';
@@ -57,6 +58,8 @@ app.use('/api/litor/v1/*', async (c, next) => {
   const big = LITOR_LIMITS.find(([re]) => re.test(c.req.path));
   return (big ? litorBig.get(big[0])! : litorDefault)(c, next);
 });
+// 다시 보낸 쓰기 요청에는 처음 결과를 (lib/idempotency)
+app.use('/api/litor/v1/*', idempotent);
 
 const reply = (c: Context, body: Envelope, status = 200) => c.body(encode(body), status as 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
 

@@ -44,7 +44,7 @@ export default function ConnectLitorPage() {
   const back = (q: Record<string, string>) => { const u = new URL(d.redirectUri); for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v); return u.toString(); };
   const connect = () => start(async () => {
     setError(null);
-    const r = await connectLitor(d.redirectUri, d.state, d.device).catch((e: Error) => ({ error: e.message, url: undefined }));
+    const r = await connectLitor(d.redirectUri, d.state, d.device, d.challenge).catch((e: Error) => ({ error: e.message, url: undefined }));
     if (!r?.url) { setError(r?.error ?? 'Something went wrong. Try again.'); return; }
     setLeaving('connected');
     window.location.assign(r.url);

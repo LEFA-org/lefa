@@ -1,6 +1,6 @@
 import { requireViewer } from '@api/lib/auth';
 import { loopbackRedirect } from '@api/lib/redirect';
-import { deviceName } from '@api/lib/tokens';
+import { deviceName, pkceChallenge } from '@api/lib/tokens';
 import { viewerRef } from '@api/lib/view';
 import type { LoadArgs } from '@api/wire';
 
@@ -12,5 +12,8 @@ export async function load({ sp, url }: LoadArgs) {
   const to = loopbackRedirect(sp.redirect_uri);
   if (!to) return { ok: false as const };
   const v = await requireViewer(`${url.pathname}${url.search}`);
-  return { ok: true as const, redirectUri: to.toString(), state: (sp.state ?? '').slice(0, 500), device: deviceName(sp.device), viewer: viewerRef(v) };
+  // PKCE: code_challenge_method는 S256만 (plain은 받지 않는다)
+  const challenge = sp.code_challenge_method === undefined || sp.code_challenge_method === 'S256' ? pkceChallenge(sp.code_challenge) : null;
+  if (sp.code_challenge && !challenge) return { ok: false as const };
+  return { ok: true as const, redirectUri: to.toString(), state: (sp.state ?? '').slice(0, 500), device: deviceName(sp.device), challenge, viewer: viewerRef(v) };
 }

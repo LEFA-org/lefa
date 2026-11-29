@@ -29,8 +29,8 @@ export async function DELETE(req: Request) {
 
 // POST /api/litor/v1/connect/exchange { code } — 브라우저 로그인의 일회용 코드 → 토큰. Bearer 없이
 export async function EXCHANGE(req: Request) {
-  const b = await req.json().catch(() => null) as { code?: unknown } | null;
-  const token = await exchangeConnectCode(b?.code);
+  const b = await req.json().catch(() => null) as { code?: unknown; code_verifier?: unknown } | null;
+  const token = await exchangeConnectCode(b?.code, b?.code_verifier);
   if (!token) return problem(400, 'This sign-in code is wrong, used or expired. Connect again from Litor.');
   return json({ token });
 }

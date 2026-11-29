@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { eq, lt } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import { apiTokens, connectCodes } from '@lefa/db';
 import { db } from './db';
 
@@ -14,11 +14,15 @@ export async function createToken(userId: string, name: string): Promise<string>
 
 const bearer = (req: Request) => req.headers.get('authorization')?.match(/^Bearer (lefa_[A-Za-z0-9_-]{20,})$/)?.[1] ?? null;
 
-/** Authorization: Bearer lefa_... → 그 토큰 (마지막 사용 시각을 남긴다) */
+/** 이만큼 쓰지 않은 토큰은 더는 통하지 않는다 (쓸 때마다 다시 센다) */
+export const TOKEN_IDLE_DAYS = 180;
+
+/** Authorization: Bearer lefa_... → 그 토큰 (마지막 사용 시각을 남긴다). 오래 안 쓴 토큰은 null */
 export async function requestToken(req: Request): Promise<typeof apiTokens.$inferSelect | null> {
   const raw = bearer(req);
   if (!raw) return null;
-  const [t] = await db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, hash(raw))).returning();
+  const [t] = await db.update(apiTokens).set({ lastUsedAt: new Date() })
+    .where(and(eq(apiTokens.id, hash(raw)), sql`coalesce(${apiTokens.lastUsedAt}, ${apiTokens.createdAt}) > now() - make_interval(days => ${TOKEN_IDLE_DAYS})`)).returning();
   return t ?? null;
 }
 
@@ -37,19 +41,27 @@ export async function revokeRequestToken(req: Request): Promise<boolean> {
 // ── Litor 브라우저 로그인: 일회용 코드 (5분, 한 번)
 export const CONNECT_CODE_TTL_MS = 5 * 60_000;
 
-/** /connect/litor에서 Connect를 누르면 — 원문 코드는 redirect_uri로만 나간다 */
-export async function createConnectCode(userId: string, tokenName: string): Promise<string> {
+/** PKCE code_challenge (S256, base64url 43자) — 형식이 맞으면 그대로, 아니면 null */
+export const pkceChallenge = (c: unknown) => (typeof c === 'string' && /^[A-Za-z0-9_-]{43}$/.test(c) ? c : null);
+const s256 = (verifier: string) => createHash('sha256').update(verifier).digest('base64url');
+
+/** /connect/litor에서 Connect를 누르면 — 원문 코드는 redirect_uri로만 나간다. challenge가 있으면 바꿀 때 verifier를 확인한다 (PKCE) */
+export async function createConnectCode(userId: string, tokenName: string, challenge: string | null = null): Promise<string> {
   await db.delete(connectCodes).where(lt(connectCodes.expiresAt, new Date())); // 지난 코드 치우기
   const raw = randomBytes(32).toString('base64url');
-  await db.insert(connectCodes).values({ id: hash(raw), userId, tokenName: tokenName.slice(0, 60), expiresAt: new Date(Date.now() + CONNECT_CODE_TTL_MS) });
+  await db.insert(connectCodes).values({ id: hash(raw), userId, tokenName: tokenName.slice(0, 60), challenge, expiresAt: new Date(Date.now() + CONNECT_CODE_TTL_MS) });
   return raw;
 }
 
-/** 코드 → 새 토큰. 코드는 이때 지워져 다시 쓸 수 없다 (동시에 두 번 와도 하나만 지운다). 틀리거나 쓴 · 지난 코드면 null */
-export async function exchangeConnectCode(code: unknown): Promise<string | null> {
+/**
+ * 코드 → 새 토큰. 코드는 이때 지워져 다시 쓸 수 없다 (동시에 두 번 와도 하나만 지운다). 틀리거나 쓴 · 지난 코드면 null.
+ * 코드를 만들 때 challenge를 받았으면 verifier의 sha256이 맞아야 한다 — 중간에 코드를 가로챈 쪽은 verifier가 없다
+ */
+export async function exchangeConnectCode(code: unknown, verifier?: unknown): Promise<string | null> {
   if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(code)) return null;
   const [c] = await db.delete(connectCodes).where(eq(connectCodes.id, hash(code))).returning();
   if (!c || c.expiresAt.getTime() <= Date.now()) return null;
+  if (c.challenge && (typeof verifier !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || s256(verifier) !== c.challenge)) return null;
   return createToken(c.userId, c.tokenName);
 }
 
