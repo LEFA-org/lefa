@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { fixText, instagramPosts, openZip } from '../src/lib/import/archive';
+import { fixText, openZip } from '../src/lib/import/archive';
+import { files as filesProvider, instagram, instagramCandidates } from '../src/lib/import/providers';
 import { firstLine, hashtags, suggestGroups } from '../src/lib/import/group';
 
 // 1×1 PNG
@@ -58,9 +59,9 @@ describe('instagram archive', () => {
     });
     const path = join(dir, 'a.zip'); writeFileSync(path, zip);
     const z = await openZip(path);
-    const r = await instagramPosts(z); z.close();
+    const r = await instagramCandidates(z); z.close();
     expect(r.username).toBe('brickfox');
-    expect(r.posts.map((p) => [p.caption, p.media.length])).toEqual([['첫 성 #castle', 1], ['Two photos', 2]]);
+    expect(r.posts.map((p) => [p.caption, p.files.length])).toEqual([['첫 성 #castle', 1], ['Two photos', 2]]);
     expect(r.posts[0]!.externalId).toBe('ig:1795000000:a.jpg');
   });
 
@@ -68,6 +69,42 @@ describe('instagram archive', () => {
     const dir = mkdtempSync(join(tmpdir(), 'lefa-ig-'));
     const path = join(dir, 'b.zip'); writeFileSync(path, zipSync({ 'your_instagram_activity/content/posts_1.html': strToU8('<html/>') }));
     const z = await openZip(path);
-    await expect(instagramPosts(z)).rejects.toThrow(/HTML format/); z.close();
+    await expect(instagramCandidates(z)).rejects.toThrow(/HTML format/); z.close();
+  });
+});
+
+// 06-03 · 06-04: provider마다 같은 모양(Candidate)으로 읽고, Instagram 내보내기의 여러 형식을 읽는다
+describe('import providers', () => {
+  const open = async (files: Record<string, Uint8Array>) => { const p = join(mkdtempSync(join(tmpdir(), 'lefa-prov-')), 'x.zip'); writeFileSync(p, zipSync(files)); return openZip(p); };
+  const all = async (it: AsyncGenerator<unknown>) => { const out = []; for await (const x of it) out.push(x); return out; };
+  const shape = (c: Record<string, unknown>) => Object.keys(c).sort();
+  const KEYS = ['caption', 'externalId', 'files', 'folder', 'sourceUrl', 'takenAt'];
+
+  it('reads the 2024 layout, reels and the { media } wrapper, once per post', async () => {
+    const post = { title: 'Castle', creation_timestamp: 1795000000, media: [{ uri: 'media/posts/202611/a.jpg' }] };
+    const z = await open({
+      'ig/your_instagram_activity/content/posts_1.json': strToU8(JSON.stringify({ media: [post] })),
+      'ig/your_instagram_activity/content/posts_2.json': strToU8(JSON.stringify([post])), // 같은 게시물이 또 — 하나만
+      'ig/your_instagram_activity/content/reels.json': strToU8(JSON.stringify({ ig_reels_media: [{ media: [{ uri: 'media/reels/202611/r.mp4', creation_timestamp: 1795200000, title: 'Speed build' }] }] })),
+    });
+    const { total, items } = await instagram.open(z); const list = await all(items) as Record<string, unknown>[]; z.close();
+    expect(total).toBe(2);
+    expect(list.map((c) => [c.caption, c.externalId])).toEqual([['Castle', 'ig:1795000000:a.jpg'], ['Speed build', 'ig:1795200000:r.mp4']]);
+    for (const c of list) expect(shape(c)).toEqual(KEYS);
+  });
+
+  it('reads the old media.json export', async () => {
+    const z = await open({ 'me/media.json': strToU8(JSON.stringify({ photos: [{ path: 'photos/201905/x.jpg', caption: 'Old MOC', taken_at: '2019-05-01T10:00:00+00:00' }] })) });
+    const { posts } = await instagramCandidates(z); z.close();
+    expect(posts).toEqual([{ externalId: `ig:${Date.UTC(2019, 4, 1, 10) / 1000}:x.jpg`, caption: 'Old MOC', takenAt: new Date('2019-05-01T10:00:00Z'), folder: null, sourceUrl: null, files: [{ name: 'photos/201905/x.jpg' }] }]);
+  });
+
+  it('gives photo archives the same shape, keyed by content and grouped by folder', async () => {
+    const z = await open({ 'Trip-2026/Castle/one.png': PNG, 'Castle/two.png': PNG, '__MACOSX/._one.png': PNG, 'notes.txt': strToU8('x') });
+    const { total, items } = await filesProvider.open(z); const list = await all(items) as Record<string, unknown>[]; z.close();
+    expect(total).toBe(2);
+    expect(list.map((c) => [c.caption, c.folder])).toEqual([['two', 'Castle'], ['one', 'Castle']]);
+    expect(list[0]!.externalId).toBe(list[1]!.externalId); // 같은 바이트 = 같은 사진
+    for (const c of list) expect(shape(c)).toEqual(KEYS);
   });
 });

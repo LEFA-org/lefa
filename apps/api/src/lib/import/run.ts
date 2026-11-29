@@ -9,7 +9,8 @@ import { imageSize } from '../image';
 import { uniqueSlug } from '../projects';
 import { put, read, remove, storagePath } from '../storage';
 import { stripImageMetadata } from '../strip-meta';
-import { IMAGE_EXT, instagramPosts, openZip, resolveEntry, VIDEO_EXT, ZIP_LIMITS, type Zip } from './archive';
+import { openZip, resolveEntry, ZIP_LIMITS, type Zip } from './archive';
+import { PROVIDERS, type Candidate } from './providers';
 
 const MAX_ITEMS = 2000;
 
@@ -57,47 +58,31 @@ export async function fetchImport(jobId: string): Promise<void> {
   let budget = ZIP_LIMITS.extractBytes, overBudget = false;
   const spend = (ms: ImportMedia[]) => { for (const m of ms) budget -= m.bytes; if (budget < 0) overBudget = true; };
   try {
+    const provider = PROVIDERS[j.source as keyof typeof PROVIDERS];
+    if (!provider) throw new Error('This source isn’t available yet.');
     for (const key of j.stats.archives ?? []) {
       const zip = await openZip(storagePath(key));
       try {
-        if (j.source === 'instagram') {
-          const { posts: list, username } = await instagramPosts(zip);
-          if (username) await setStats(jobId, { account: username });
-          const before = await importedBefore(j.userId, list.map((p) => p.externalId));
-          for (const p of list.slice(0, MAX_ITEMS)) {
-            if (have.has(p.externalId)) continue;
-            if (overBudget) break;
-            if (position % 10 === 0) { if (await cancelled(jobId)) return; await setStats(jobId, { found, progress: Math.round((position / list.length) * 100), stage: 'Collecting posts' }); }
-            const { stashed, errors } = await extract(zip, jobId, p.media); spend(stashed);
-            if (!stashed.length) failed++;
-            if (before.has(p.externalId)) dup++;
-            await db.insert(importItems).values({ jobId, externalId: p.externalId, caption: p.caption, takenAt: p.takenAt, media: stashed, position: position++,
-              selected: !!stashed.length && !before.has(p.externalId), status: stashed.length ? 'ok' : 'failed', error: stashed.length ? (errors[0] ?? null) : (errors[0] ?? 'No photos or videos in this post.') });
-            found++;
-          }
-        } else {
-          // 사진 압축: 사진 하나 = 항목 하나, 폴더 이름으로 미리 묶는다
-          const names = [...zip.entries.keys()].filter((n) => (IMAGE_EXT.test(n) || VIDEO_EXT.test(n)) && !/(^|\/)(__MACOSX|\.)/.test(n)).sort().slice(0, MAX_ITEMS);
-          for (const n of names) {
-            if (position % 10 === 0) { if (await cancelled(jobId)) return; await setStats(jobId, { found, progress: Math.round((found / names.length) * 100), stage: 'Reading files' }); }
-            if (overBudget) break;
-            const bytes = await zip.read(zip.entries.get(n)!, 100 * 1024 * 1024).catch(() => null);
-            const externalId = `file:${bytes ? (await import('node:crypto')).createHash('sha256').update(bytes).digest('hex') : n}`;
-            if (have.has(externalId)) continue;
-            const m = bytes ? await stashMedia(jobId, bytes) : null; if (m) spend([m]);
-            const dir = n.split('/').slice(0, -1).filter((x) => x && !/^[^/]+-\d{4}/.test(x)).pop() ?? null;
-            const isDup = (await importedBefore(j.userId, [externalId])).has(externalId);
-            if (isDup) dup++;
-            if (!m) failed++;
-            await db.insert(importItems).values({ jobId, externalId, caption: n.split('/').pop()!.replace(/\.[^.]+$/, ''), media: m ? [m] : [], folder: dir, position: position++,
-              selected: !!m && !isDup, status: m ? 'ok' : 'failed', error: m ? null : 'Not a JPEG, PNG, WebP, GIF, MP4 or WebM file.' });
-            found++;
-          }
+        const { account, total, items } = await provider.open(zip);
+        if (account) await setStats(jobId, { account });
+        let seen = 0;
+        for await (const c of items) {
+          if (++seen > MAX_ITEMS || overBudget) break;
+          if (have.has(c.externalId)) continue;
+          have.add(c.externalId);
+          if (position % 10 === 0) { if (await cancelled(jobId)) return; await setStats(jobId, { found, progress: Math.round((seen / Math.max(1, total)) * 100), stage: provider.stage }); }
+          const { stashed, errors } = await extract(zip, jobId, c.files); spend(stashed);
+          const dupe = (await importedBefore(j.userId, [c.externalId])).has(c.externalId);
+          if (!stashed.length) failed++;
+          if (dupe) dup++;
+          await db.insert(importItems).values({ jobId, externalId: c.externalId, caption: c.caption, takenAt: c.takenAt, sourceUrl: c.sourceUrl, folder: c.folder, media: stashed, position: position++,
+            selected: !!stashed.length && !dupe, status: stashed.length ? 'ok' : 'failed', error: errors[0] ?? (stashed.length ? null : 'No photos or videos in this post.') });
+          found++;
         }
       } finally { zip.close(); }
     }
     if (await cancelled(jobId)) return;
-    if (!found) throw new Error(j.source === 'instagram' ? 'We couldn’t find any posts in this archive.' : 'There were no photos in this file.');
+    if (!found) throw new Error(PROVIDERS[j.source as keyof typeof PROVIDERS]?.empty ?? 'Nothing was found in this file.');
     await setStats(jobId, { found, fetchFailed: failed, duplicates: dup, progress: 100, stage: 'Done' },
       { status: 'ready', error: overBudget ? `We stopped after ${Math.round(ZIP_LIMITS.extractBytes / 1024 ** 3)} GB of photos and videos. Import the rest in another import.` : null });
   } catch (e) {
@@ -105,14 +90,19 @@ export async function fetchImport(jobId: string): Promise<void> {
   }
 }
 
-async function extract(zip: Zip, jobId: string, uris: string[]): Promise<{ stashed: ImportMedia[]; errors: string[] }> {
+async function extract(zip: Zip, jobId: string, files: Candidate['files']): Promise<{ stashed: ImportMedia[]; errors: string[] }> {
   const stashed: ImportMedia[] = [], errors: string[] = [];
-  for (const uri of uris) {
-    const e = resolveEntry(zip.entries, uri);
-    if (!e) { errors.push(`${uri.split('/').pop()} is missing from the archive.`); continue; }
+  for (const f of files) {
+    const name = f.name.split('/').pop();
     try {
-      const m = await stashMedia(jobId, await zip.read(e, 100 * 1024 * 1024));
-      if (m) stashed.push(m); else errors.push(`${uri.split('/').pop()} isn’t a supported photo or video.`);
+      let bytes = f.bytes;
+      if (!bytes) {
+        const e = resolveEntry(zip.entries, f.name);
+        if (!e) { errors.push(`${name} is missing from the archive.`); continue; }
+        bytes = await zip.read(e, 100 * 1024 * 1024);
+      }
+      const m = await stashMedia(jobId, bytes);
+      if (m) stashed.push(m); else errors.push(`${name}: not a JPEG, PNG, WebP, GIF, MP4 or WebM file.`);
     } catch (er) { errors.push((er as Error).message); }
   }
   return { stashed, errors };
