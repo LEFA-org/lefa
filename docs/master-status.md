@@ -126,8 +126,8 @@
 | --- | --- | --- |
 | 06-01 | Partial | 이 문서가 첫 기록이다 |
 | 06-02 | Done | Studio 메뉴 하나, 새 프로젝트 · 프로필 · 프로젝트에서 진입 |
-| 06-03 | Partial | provider adapter 구조가 없다(if 분기) |
-| 06-04 | Partial | 만든 fixture로만 검증, 실제 export 변형은 조사하지 않음 |
+| 06-03 | Done | `lib/import/providers.ts`: provider마다 압축을 같은 `Candidate`(externalId · caption · takenAt · folder · sourceUrl · files)로 읽고, 모으기는 provider를 모른다. 새 출처는 같은 모양으로 더한다(`import.test.ts` 계약 테스트) |
+| 06-04 | Partial | Instagram 내보내기의 알려진 형식을 읽는다: 2024~ `your_instagram_activity/content/posts_N.json` · 릴스 `reels.json` · IGTV, 2021~ `content/posts_N.json`, ~2020 `media.json`, 배열 · `{ media }` 모양, 같은 게시물이 두 파일에 있으면 하나. HTML이면 JSON으로 다시 받으라고 안내. 남은 것: 실제 계정 내보내기 파일로 확인(사람) |
 | 06-05 | Done | 저장하는 모든 사진에서 EXIF · XMP · 글 조각을 뺀다(JPEG은 회전만, `strip-meta.test.ts`). 갤러리는 프로젝트당 100장(Studio · Litor 모두 넘으면 거절), 한 번에 20장 |
 | 06-06 | Done | 압축 파일 수 20만 · 위험한 이름(../ · 절대 경로)이면 압축째 거절, 10MB 넘게 200배 넘게 풀리는 항목은 폭탄으로 건너뜀, 게시물당 사진 20장, 작업당 꺼내는 양 10GB(넘으면 거기까지 모으고 알림), 가짜 확장자 · 깨진 파일은 실패 항목. 꺼낸 것은 무작위 이름이라 압축 안 경로로 쓰지 않는다(`import-safety.int.test.ts`) |
 | 06-07 | Human | Meta 앱 심사 |

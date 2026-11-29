@@ -56,7 +56,7 @@ describe.skipIf(!url)('import safety', () => {
     const items = await itemsOf(id);
     expect((await jobOf(id)).status).toBe('ready');
     expect(items.map((i) => [i.caption, i.status])).toEqual([['bomb', 'failed'], ['fake', 'failed'], ['real', 'ok']]);
-    expect(items.find((i) => i.caption === 'fake')!.error).toMatch(/Not a JPEG/);
+    expect(items.find((i) => i.caption === 'fake')!.error).toMatch(/not a JPEG/);
     expect(items.find((i) => i.caption === 'bomb')!.selected).toBe(false);
   });
 

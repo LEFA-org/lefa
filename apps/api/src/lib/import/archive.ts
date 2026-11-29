@@ -49,49 +49,12 @@ export const fixText = (s: unknown): string => {
   try { return /[\u0080-ÿ]/.test(s) && !/[^\u0000-ÿ]/.test(s) ? Buffer.from(s, 'latin1').toString('utf8') : s; } catch { return s; }
 };
 
-export type IgPost = { externalId: string; caption: string; takenAt: Date | null; media: string[] };
-type IgMedia = { uri?: string; creation_timestamp?: number; title?: string };
-type IgPostJson = { media?: IgMedia[]; title?: string; creation_timestamp?: number };
-
 /** 압축 안 경로 찾기 — 압축 맨 위에 폴더가 하나 더 있을 수 있다 */
 export function resolveEntry(entries: Map<string, ZipEntry>, uri: string): ZipEntry | undefined {
   const clean = uri.replace(/^\/+/, '');
   if (entries.has(clean)) return entries.get(clean);
   for (const [name, e] of entries) if (name.endsWith(`/${clean}`)) return e;
   return undefined;
-}
-
-/** Instagram 게시물 목록 (posts_1.json, posts_2.json …). HTML 형식이면 안내와 함께 실패 */
-export async function instagramPosts(zip: Zip): Promise<{ posts: IgPost[]; username: string | null }> {
-  const files = [...zip.entries.keys()].filter((n) => /(^|\/)(content|media)\/posts_\d+\.json$/.test(n)).sort();
-  if (!files.length) {
-    const html = [...zip.entries.keys()].some((n) => /posts_\d+\.html$/.test(n));
-    throw new Error(html ? 'This archive is in HTML format. Download your information again and choose JSON as the format.' : 'We couldn’t find any posts in this archive. Make sure it’s an Instagram “Download your information” file with posts included.');
-  }
-  const posts: IgPost[] = [];
-  for (const f of files) {
-    const list = JSON.parse((await zip.read(zip.entries.get(f)!, 64 * 1024 * 1024)).toString('utf8')) as IgPostJson[] | { media?: IgPostJson[] };
-    for (const p of Array.isArray(list) ? list : list.media ?? []) {
-      const media = (p.media ?? []).filter((m) => m.uri);
-      if (!media.length) continue;
-      const ts = p.creation_timestamp ?? media[0]!.creation_timestamp;
-      posts.push({
-        externalId: `ig:${ts ?? 0}:${media[0]!.uri!.split('/').pop()}`,
-        caption: fixText(p.title ?? media[0]!.title ?? ''),
-        takenAt: ts ? new Date(ts * 1000) : null,
-        media: media.slice(0, ZIP_LIMITS.mediaPerPost).map((m) => m.uri!),
-      });
-    }
-  }
-  let username: string | null = null;
-  const info = [...zip.entries.keys()].find((n) => /personal_information\/personal_information\.json$/.test(n));
-  if (info) {
-    try {
-      const j = JSON.parse((await zip.read(zip.entries.get(info)!, 4 * 1024 * 1024)).toString('utf8')) as { profile_user?: { string_map_data?: Record<string, { value?: string }> }[] };
-      username = fixText(j.profile_user?.[0]?.string_map_data?.['Username']?.value) || null;
-    } catch { /* 없어도 된다 */ }
-  }
-  return { posts: posts.sort((a, b) => (a.takenAt?.getTime() ?? 0) - (b.takenAt?.getTime() ?? 0)), username };
 }
 
 export const IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
