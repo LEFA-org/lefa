@@ -1,8 +1,9 @@
 // 내 부품 · Wanted List (M0 — 돈이 오가지 않는다)
+import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
-import { inventoryItems, projects, wantedLines, wantedLists } from '@lefa/db';
+import { inventoryItems, partsImports, projects, wantedLines, wantedLists } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { createWantedList, wantedPage } from '@api/lib/wanted';
@@ -14,7 +15,7 @@ const UNMATCHED = new Set(REBRICKABLE_UNMATCHED);
 import { buildThis, ownWanted } from '@api/lib/queries/parts';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
-export type PartsState = { ok?: boolean; error?: string; message?: string } | undefined;
+export type PartsState = { ok?: boolean; error?: string; message?: string; duplicate?: true } | undefined;
 type Row = { part: string; color: number; qty: number; condition: 'new' | 'used'; source: string; sourceRef?: string | null; needsCheck?: string | null };
 const MAX_IMPORT = 5000;
 const UNKNOWN_COLOR = 16; // LDraw "Main colour" — 색을 모를 때 자리만 잡고 확인 필요로 둔다
@@ -62,7 +63,14 @@ export async function importParts(_: PartsState, form: FormData): Promise<PartsS
       rows.push({ part: m.part, color: colorKnown ? color : UNKNOWN_COLOR, qty: it.qty, condition: 'new', source: 'rebrickable', sourceRef: it.part, needsCheck: checks.length ? checks.join('; ') : null });
     }
   } else return { error: 'Pick a format.' };
+  // 같은 목록(부품 · 색 · 상태 · 수량이 모두 같은)을 전에 가져왔으면 한 번 더 묻는다 — 그대로 더하면 수량이 두 배가 된다
+  const hash = createHash('sha256').update(rows.map((r) => `${r.part}|${r.color}|${r.condition}|${r.qty}`).sort().join('\n')).digest('hex');
+  const [before] = await db.select().from(partsImports).where(and(eq(partsImports.userId, v.id), eq(partsImports.hash, hash))).limit(1);
+  if (before && form.get('again') !== 'on') {
+    return { duplicate: true, error: `You already imported this list on ${before.createdAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Importing it again adds the same ${before.pieces.toLocaleString('en')} pieces a second time.` };
+  }
   await addRows(v.id, rows);
+  await db.insert(partsImports).values({ userId: v.id, hash, lines: rows.length, pieces: rows.reduce((s, r) => s + r.qty, 0) });
   revalidatePath('/library');
   const checks = rows.filter((r) => r.needsCheck).length;
   return { ok: true, message: `Added ${rows.reduce((s, r) => s + r.qty, 0).toLocaleString('en')} pieces in ${rows.length} lines${checks ? ` — ${checks} ${checks === 1 ? 'needs' : 'need'} a check` : ''}${skipped ? ` · ${skipped} skipped` : ''}.` };

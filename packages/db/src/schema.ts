@@ -321,6 +321,16 @@ export const authFailures = pgTable('auth_failures', {
   createdAt: createdAt(),
 }, (t) => [index('auth_failures_email_idx').on(t.email, t.createdAt)]);
 
+// 내 부품으로 가져온 목록의 지문 — 같은 목록을 다시 가져오면 수량이 두 배가 되니 먼저 묻는다
+export const partsImports = pgTable('parts_imports', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  hash: text('hash').notNull(),
+  lines: integer('lines').notNull(),
+  pieces: integer('pieces').notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('parts_imports_user_hash_idx').on(t.userId, t.hash)]);
+
 export const passwordResets = pgTable('password_resets', {
   id: text('id').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
