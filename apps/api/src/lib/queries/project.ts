@@ -31,11 +31,12 @@ export async function projectById(viewerId: string | null, id: string): Promise<
           where po.project_id = pr.id and po.visibility = 'public' and pom.media_id not in (select media_id from project_media where project_id = pr.id)
       ) pmx), '[]') as media,
       coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
-        'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
+        'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
     from projects pr where pr.id = ${id} and ${projectVisible(viewerId)}`) as unknown as Row[];
   const r = rows[0];
   if (!r) return null;
-  const revisions = (r.revisions as ProjectDetail['revisions']).filter((x) => r.owner_id === viewerId || x.status === 'ready');
+  // 남에게는 공개된 적이 있는 버전만 (Sync로 올린 버전은 주인만)
+  const revisions = (r.revisions as (ProjectDetail['revisions'][number] & { published?: boolean })[]).filter((x) => r.owner_id === viewerId || (x.status === 'ready' && x.published));
   return {
     id: r.id as string, title: r.title as string, description: r.description as string, category: r.category as string, tags: r.tags as string[], kind: r.kind as ProjectDetail['kind'], status: r.status as string,
     publishedAt: r.published_at ? new Date(r.published_at as string).toISOString() : null, updatedAt: new Date(r.updated_at as string).toISOString(),

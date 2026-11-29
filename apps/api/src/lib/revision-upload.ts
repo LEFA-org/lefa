@@ -1,0 +1,43 @@
+// 새 버전 만들기 — 웹 업로드와 Litor API가 같이 쓴다.
+// 번호는 프로젝트마다 잠근 채로 정한다(동시에 올려도 겹치지 않는다). 원본은 버전마다 고유한 경로에 둔다(서로 덮어쓰지 않는다)
+import { randomUUID } from 'node:crypto';
+import { and, eq, max, sql } from 'drizzle-orm';
+import { revisions } from '@lefa/db';
+import { db } from './db';
+import { put, remove } from './storage';
+
+type Rev = typeof revisions.$inferSelect;
+export type NewRevision =
+  | { kind: 'created'; id: string; number: number }
+  /** base 이후에 다른 버전이 올라왔다 — 아무것도 저장하지 않았다 */
+  | { kind: 'conflict'; latest: Rev };
+
+export const safeFileName = (name: string) => name.replace(/[^\w.\- ]+/g, '_').slice(-120);
+
+export async function createRevision(projectId: string, input: {
+  bytes: Uint8Array; fileName: string; label: string; source: 'web_upload' | 'litor'; base?: number | null; force?: boolean; progress?: Rev['progress'];
+}): Promise<NewRevision> {
+  const name = safeFileName(input.fileName);
+  const dir = `sources/${projectId}/${randomUUID()}`; // 이 업로드만의 폴더 — 실패하면 폴더째 지운다
+  const key = `${dir}/${name}`;
+  await put(key, input.bytes);
+  try {
+    const out = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`revision:${projectId}`}))`);
+      const [{ n }] = await tx.select({ n: max(revisions.number) }).from(revisions).where(eq(revisions.projectId, projectId)) as [{ n: number | null }];
+      // 그 사이 다른 곳(웹 · 다른 Mac)에서 새 버전이 올라왔으면 저장하지 않고 알린다
+      if (input.base != null && (n ?? 0) > input.base && !input.force) {
+        const [latest] = await tx.select().from(revisions).where(and(eq(revisions.projectId, projectId), eq(revisions.number, n!)));
+        return { kind: 'conflict' as const, latest: latest! };
+      }
+      const number = (n ?? 0) + 1;
+      const [rv] = await tx.insert(revisions).values({ projectId, number, label: input.label.slice(0, 120), source: input.source, sourceFileKey: key, sourceFileName: name, progress: input.progress }).returning({ id: revisions.id });
+      return { kind: 'created' as const, id: rv!.id, number };
+    });
+    if (out.kind === 'conflict') await remove(dir).catch(() => {});
+    return out;
+  } catch (e) {
+    await remove(dir).catch(() => {}); // 기록을 못 남겼으면 원본도 남기지 않는다
+    throw e;
+  }
+}

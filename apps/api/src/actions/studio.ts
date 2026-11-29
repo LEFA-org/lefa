@@ -8,6 +8,7 @@ import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { appendToGallery, setInstructions } from '@api/lib/project-media';
+import { createRevision } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -149,14 +150,10 @@ export async function uploadModel(id: string, _: ActionState, form: FormData): P
   if (!(file instanceof File) || !file.size) return { error: 'Choose a model file.' };
   if (!MODEL_EXT.test(file.name)) return { error: 'Use a Studio (.io), LDraw (.ldr, .mpd) or Litor (.litor) file.' };
   if (file.size > MAX_MODEL) return { error: 'Model files can be up to 64 MB.' };
-  const [{ n }] = await db.select({ n: max(revisions.number) }).from(revisions).where(eq(revisions.projectId, id)) as [{ n: number | null }];
-  const number = (n ?? 0) + 1;
-  const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(-120);
-  const key = `sources/${id}/${number}/${name}`;
-  await put(key, Buffer.from(await file.arrayBuffer()));
-  const [rv] = await db.insert(revisions).values({ projectId: id, number, label: str(form, 'label', 120), source: 'web_upload', sourceFileKey: key, sourceFileName: name,
-    progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } }).returning({ id: revisions.id });
-  await enqueue(db, 'convert_revision', { revisionId: rv!.id, makeCurrent: form.get('makeCurrent') === 'on' });
+  const rv = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: str(form, 'label', 120), source: 'web_upload', progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } });
+  if (rv.kind !== 'created') return { error: 'Could not add the version.' };
+  const number = rv.number;
+  await enqueue(db, 'convert_revision', { revisionId: rv.id, makeCurrent: form.get('makeCurrent') === 'on' });
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: `Uploaded v${number}. Converting…` };
@@ -170,7 +167,7 @@ export async function cancelUpload(revisionId: string): Promise<ActionState> {
   if (rv.r.status === 'ready') return { error: 'This version is already converted.' };
   await db.delete(jobs).where(and(eq(jobs.kind, 'convert_revision'), sql`${jobs.payload}->>'revisionId' = ${revisionId}`, inArray(jobs.status, ['queued', 'failed'])));
   await db.delete(revisions).where(eq(revisions.id, revisionId));
-  await remove(rv.r.sourceFileKey).catch(() => {});
+  await remove(rv.r.sourceFileKey.split('/').slice(0, -1).join('/')).catch(() => {}); // 버전마다 따로인 원본 폴더째
   revalidatePath(`/studio/projects/${rv.r.projectId}`);
   return { ok: true, message: `Cancelled v${rv.r.number}` };
 }
@@ -196,6 +193,11 @@ export async function makeCurrent(revisionId: string): Promise<ActionState> {
 }
 
 // ── 게시물
+/** 공개 · 팔로워 게시물에 붙인 버전은 남에게 보이게 된다 — 공개된 적이 있다고 적는다 */
+async function markShared(revisionId: string | null, visibility: string) {
+  if (revisionId && (visibility === 'public' || visibility === 'followers')) await db.update(revisions).set({ publishedAt: sql`coalesce(${revisions.publishedAt}, now())` }).where(eq(revisions.id, revisionId));
+}
+
 export async function savePost(postId: string | null, _: ActionState, form: FormData): Promise<ActionState> {
   const v = await me();
   const body = str(form, 'body', 5000);
@@ -232,11 +234,13 @@ export async function savePost(postId: string | null, _: ActionState, form: Form
     const [p] = await db.select().from(posts).where(and(eq(posts.id, id), eq(posts.authorId, v.id)));
     if (!p) return { error: 'Post not found.' };
     await db.update(posts).set({ body, kind, visibility, projectId, revisionId, preset, editedAt: p.visibility === 'draft' ? null : new Date() }).where(eq(posts.id, id));
+    await markShared(revisionId, visibility);
     const existing = await db.select().from(postMedia).where(eq(postMedia.postId, id));
     const drop = existing.filter((m) => !keep.includes(m.mediaId)).map((m) => m.mediaId);
     if (drop.length) await db.delete(postMedia).where(and(eq(postMedia.postId, id), inArray(postMedia.mediaId, drop)));
   } else {
     const [p] = await db.insert(posts).values({ authorId: v.id, body, kind, visibility, projectId, revisionId, preset }).returning({ id: posts.id });
+    await markShared(revisionId, visibility);
     id = p!.id;
   }
   // 순서: order = ['keep:<mediaId>' | 'new:<i>', …] (끌어서 바꾼 순서). 없으면 남긴 것 → 새 것

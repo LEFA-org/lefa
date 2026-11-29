@@ -1,8 +1,9 @@
-import { and, desc, eq, max } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline';
 import { db } from '@api/lib/db';
-import { put, read } from '@api/lib/storage';
+import { createRevision } from '@api/lib/revision-upload';
+import { read } from '@api/lib/storage';
 import { authed, json, problem } from './auth';
 import { ownProject, toRevision } from './shape';
 
@@ -10,7 +11,7 @@ const MAX = 64 * 1024 * 1024;
 
 /**
  * POST /api/litor/v1/projects/:id/revisions — Litor에서 바로 새 버전 올리기
- * multipart: file (.litor/.io/.ldr/.mpd), label?, current? ("false"면 Sync — 현재 버전으로 만들지 않는다),
+ * multipart: file (.litor/.io/.ldr/.mpd), label?, current? ("true"면 변환이 끝나는 대로 현재 버전으로. 없거나 "false"면 Sync — 남에게 보이는 것을 바꾸지 않는다),
  * base? (Litor가 마지막으로 맞춘 버전 번호), force? ("true"면 base 확인을 건너뛴다)
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -27,20 +28,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const baseField = form!.get('base');
   const base = baseField === null || baseField === '' ? null : Number(baseField);
   if (base !== null && (!Number.isInteger(base) || base < 0)) return problem(400, '"base" must be a revision number.');
-  const [{ n }] = await db.select({ n: max(revisions.number) }).from(revisions).where(eq(revisions.projectId, id)) as [{ n: number | null }];
-  // 그 사이 다른 곳(웹 · 다른 Mac)에서 새 버전이 올라왔으면 아무것도 저장하지 않고 알린다
-  if (base !== null && (n ?? 0) > base && form!.get('force') !== 'true') {
-    const [latest] = await db.select().from(revisions).where(and(eq(revisions.projectId, id), eq(revisions.number, n!)));
-    return json({ error: `Version ${n} was uploaded after version ${base}, which this file is based on. Download it first, or upload anyway to make this version ${n! + 1}.`, conflict: { latest: toRevision(latest!, p.currentRevisionId) } }, 409);
+  // 현재 버전으로 만들지는 "true"라고 분명히 말할 때만 — 빠지면 Sync (Publish만이 남에게 보이는 것을 바꾼다)
+  const cur = form!.get('current');
+  if (cur !== null && cur !== '' && cur !== 'true' && cur !== 'false') return problem(400, '"current" must be "true" or "false".');
+  const makeCurrent = cur === 'true';
+  const r = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: String(form!.get('label') ?? ''), source: 'litor', base, force: form!.get('force') === 'true' });
+  if (r.kind === 'conflict') {
+    const n = r.latest.number;
+    return json({ error: `Version ${n} was uploaded after version ${base}, which this file is based on. Download it first, or upload anyway to make this version ${n + 1}.`, conflict: { latest: toRevision(r.latest, p.currentRevisionId) } }, 409);
   }
-  const number = (n ?? 0) + 1;
-  const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(-120);
-  const key = `sources/${id}/${number}/${name}`;
-  await put(key, Buffer.from(await file.arrayBuffer()));
-  const sync = form!.get('current') === 'false';
-  const [rv] = await db.insert(revisions).values({ projectId: id, number, label: String(form!.get('label') ?? '').slice(0, 120), source: 'litor', sourceFileKey: key, sourceFileName: name }).returning({ id: revisions.id });
-  await enqueue(db, 'convert_revision', { revisionId: rv!.id, makeCurrent: !sync, sync });
-  return json({ revision: { id: rv!.id, number, status: 'uploaded' }, status_url: `/api/litor/v1/projects/${id}/revisions?id=${rv!.id}`, page: `/projects/${id}?tab=3d&v=${number}` }, 202);
+  await enqueue(db, 'convert_revision', { revisionId: r.id, makeCurrent, sync: !makeCurrent });
+  return json({ revision: { id: r.id, number: r.number, status: 'uploaded' }, status_url: `/api/litor/v1/projects/${id}/revisions?id=${r.id}`, page: `/projects/${id}?tab=3d&v=${r.number}` }, 202);
 }
 
 // GET — 버전 목록 (최신부터), ?id= 이면 그 하나 (변환 상태 확인)

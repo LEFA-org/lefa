@@ -56,7 +56,8 @@ if (cmd === 'me') {
   const form = new FormData();
   form.set('file', new Blob([await readFile(path)]), basename(path));
   if (flag('label')) form.set('label', flag('label')!);
-  if (has('keep-current')) form.set('current', 'false');
+  // publish는 변환이 끝나면 현재 버전으로 — 서버는 current가 빠지면 Sync로 본다
+  form.set('current', has('keep-current') ? 'false' : 'true');
   const r = await api(`/projects/${project}/revisions`, { method: 'POST', body: form });
   process.stdout.write(`Uploaded v${r.revision.number}. Converting`);
   for (let i = 0; i < 120; i++) {

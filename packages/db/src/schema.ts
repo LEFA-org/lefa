@@ -142,6 +142,8 @@ export const revisions = pgTable('revisions', {
   failure: jsonb('failure').$type<{ step: string; message: string; detail?: unknown }>(),
   // 변환 진행: 단계와 퍼센트 (워커가 갱신한다)
   progress: jsonb('progress').$type<{ stage: 'submit' | 'parse' | 'convert' | 'map' | 'preview' | 'publish'; pct: number; at: string }>(),
+  // 남에게 보인 적이 있는 버전 (현재 버전이 됐거나 공개 게시물에 붙었을 때). 공개 프로젝트라도 이게 없으면 주인만 본다
+  publishedAt: timestamp('published_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('revisions_project_number_key').on(t.projectId, t.number)]);
 
