@@ -1,6 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
-import { enqueue } from '@lefa/pipeline';
 import { db } from '@api/lib/db';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { read } from '@api/lib/storage';
@@ -34,12 +33,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const makeCurrent = cur === 'true';
   const blocked = await uploadBlocked(user);
   if (blocked) return problem(429, blocked);
-  const r = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: String(form!.get('label') ?? ''), source: 'litor', base, force: form!.get('force') === 'true' });
+  const r = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: String(form!.get('label') ?? ''), source: 'litor', base, force: form!.get('force') === 'true', job: { makeCurrent, sync: !makeCurrent } });
   if (r.kind === 'conflict') {
     const n = r.latest.number;
     return json({ error: `Version ${n} was uploaded after version ${base}, which this file is based on. Download it first, or upload anyway to make this version ${n + 1}.`, conflict: { latest: toRevision(r.latest, p.currentRevisionId) } }, 409);
   }
-  await enqueue(db, 'convert_revision', { revisionId: r.id, makeCurrent, sync: !makeCurrent });
   return json({ revision: { id: r.id, number: r.number, status: 'uploaded' }, status_url: `/api/litor/v1/projects/${id}/revisions?id=${r.id}`, page: `/projects/${id}?tab=3d&v=${r.number}` }, 202);
 }
 

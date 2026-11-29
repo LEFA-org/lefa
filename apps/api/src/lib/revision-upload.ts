@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, max, sql } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
+import { enqueue } from '@lefa/pipeline';
 import { db } from './db';
 import { LIMITS, MAX_PENDING_CONVERSIONS, rateLimited, SLOW_DOWN } from './limits';
 import { put, remove } from './storage';
@@ -17,6 +18,8 @@ export const safeFileName = (name: string) => name.replace(/[^\w.\- ]+/g, '_').s
 
 export async function createRevision(projectId: string, input: {
   bytes: Uint8Array; fileName: string; label: string; source: 'web_upload' | 'litor'; base?: number | null; force?: boolean; progress?: Rev['progress'];
+  /** 변환 작업 — 버전 기록과 같은 트랜잭션에 넣는다 (기록만 남고 작업이 없는 'uploaded' 버전이 생기지 않게) */
+  job: { makeCurrent: boolean; sync?: boolean };
 }): Promise<NewRevision> {
   const name = safeFileName(input.fileName);
   const dir = `sources/${projectId}/${randomUUID()}`; // 이 업로드만의 폴더 — 실패하면 폴더째 지운다
@@ -33,6 +36,7 @@ export async function createRevision(projectId: string, input: {
       }
       const number = (n ?? 0) + 1;
       const [rv] = await tx.insert(revisions).values({ projectId, number, label: input.label.slice(0, 120), source: input.source, sourceFileKey: key, sourceFileName: name, progress: input.progress }).returning({ id: revisions.id });
+      await enqueue(tx, 'convert_revision', { revisionId: rv!.id, ...input.job });
       return { kind: 'created' as const, id: rv!.id, number };
     });
     if (out.kind === 'conflict') await remove(dir).catch(() => {});
