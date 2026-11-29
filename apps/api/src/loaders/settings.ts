@@ -1,7 +1,8 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { apiTokens, media, profiles } from '@lefa/db';
+import { apiTokens, media, profiles, users } from '@lefa/db';
 import { requireViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { hasPassword } from '@api/lib/google';
 import { prefsOf } from '@api/lib/queries/notifications';
 import { creatorJson, toCreator } from '@api/lib/queries/shared';
 import { mediaUrl } from '@api/lib/storage';
@@ -53,5 +54,6 @@ export async function load({ params }: LoadArgs) {
     const tokens = await db.select({ id: apiTokens.id, name: apiTokens.name, prefix: apiTokens.prefix, lastUsedAt: apiTokens.lastUsedAt }).from(apiTokens).where(and(eq(apiTokens.userId, v.id))).orderBy(desc(apiTokens.createdAt));
     return { section, email: v.email, tokens };
   }
-  return { section, email: v.email, google: !!(await db.execute(sql`select google_sub from users where id = ${v.id} and google_sub is not null`) as unknown as unknown[]).length };
+  const [u] = await db.select({ googleSub: users.googleSub, hash: users.passwordHash }).from(users).where(eq(users.id, v.id));
+  return { section, email: v.email, google: !!u?.googleSub, hasPassword: u ? hasPassword(u.hash) : true };
 }
