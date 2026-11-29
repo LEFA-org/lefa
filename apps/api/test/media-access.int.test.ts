@@ -33,7 +33,9 @@ describe.skipIf(!url)('media access', () => {
     await db.insert(t.profiles).values({ userId: owner, displayName: 'Owner', avatarMediaId: await file('avatar') });
     const [pub] = await db.insert(t.projects).values({ ownerId: owner, title: 'P', slug: `p-${s}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS }).returning();
     const [draft] = await db.insert(t.projects).values({ ownerId: owner, title: 'D', slug: `d-${s}`, status: 'draft', permissions: t.DEFAULT_PERMISSIONS }).returning();
-    await db.insert(t.projectMedia).values([{ projectId: pub!.id, mediaId: await file('gallery'), position: 0 }, { projectId: draft!.id, mediaId: await file('draft'), position: 0 }]);
+    const gallery = await file('gallery');
+    await db.insert(t.projectMedia).values([{ projectId: pub!.id, mediaId: gallery, position: 0 }, { projectId: pub!.id, mediaId: await file('unpublished'), position: 1 }, { projectId: draft!.id, mediaId: await file('draft'), position: 0 }]);
+    await db.insert(t.projectMediaPublished).values({ projectId: pub!.id, mediaId: gallery, position: 0 }); // 'unpublished'는 공개된 프로젝트에 올렸지만 아직 공개 안 한 사진
     for (const [name, visibility] of [['public post', 'public'], ['followers post', 'followers'], ['private post', 'private']] as const) {
       const [po] = await db.insert(t.posts).values({ authorId: owner, kind: 'general', visibility }).returning();
       await db.insert(t.postMedia).values({ postId: po!.id, mediaId: await file(name), position: 0 });
@@ -49,6 +51,7 @@ describe.skipIf(!url)('media access', () => {
       gallery: [[undefined, 200], ['stranger', 200]],
       'public post': [[undefined, 200]],
       draft: [[undefined, 404], ['stranger', 404], ['owner', 200]],
+      unpublished: [[undefined, 404], ['stranger', 404], ['owner', 200]],
       'followers post': [[undefined, 404], ['stranger', 404], ['fan', 200], ['owner', 200]],
       'private post': [['fan', 404], ['owner', 200]],
       unused: [['stranger', 404], ['owner', 200]],

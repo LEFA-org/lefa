@@ -107,6 +107,9 @@ export const projects = pgTable('projects', {
   coverMediaId: uuid('cover_media_id').references(() => media.id, { onDelete: 'set null' }),
   // 설명서 PDF (media.kind = document)
   instructionsMediaId: uuid('instructions_media_id').references(() => media.id, { onDelete: 'set null' }),
+  // 남에게 보이는 표지 · 설명서 — 공개된 프로젝트의 사진 · 표지 · 설명서 변경은 "Publish changes"(또는 Litor의 Publish)로 여기에 옮겨진다
+  publishedCoverMediaId: uuid('published_cover_media_id').references(() => media.id, { onDelete: 'set null' }),
+  publishedInstructionsMediaId: uuid('published_instructions_media_id').references(() => media.id, { onDelete: 'set null' }),
   // 대표 버전 — 3D Model 탭이 기본으로 보여주는 것
   currentRevisionId: uuid('current_revision_id'),
   permissions: jsonb('permissions').$type<ProjectPermissions>().notNull(),
@@ -116,6 +119,13 @@ export const projects = pgTable('projects', {
 }, (t) => [uniqueIndex('projects_owner_slug_key').on(t.ownerId, t.slug), index('projects_status_idx').on(t.status, t.publishedAt)]);
 
 export const projectMedia = pgTable('project_media', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+}, (t) => [primaryKey({ columns: [t.projectId, t.mediaId] })]);
+
+// 남에게 보이는 갤러리 (project_media는 Studio에서 고치는 쪽). 공개된 적 없는 프로젝트는 비어 있다
+export const projectMediaPublished = pgTable('project_media_published', {
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
   position: integer('position').notNull(),

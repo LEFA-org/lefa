@@ -1,0 +1,55 @@
+// 공개된 프로젝트의 사진 · 표지 · 설명서 PDF는 고쳐도 바로 공개되지 않는다 (08-07).
+// Studio · 가져오기 · Litor API는 늘 고치는 쪽(cover_media_id · instructions_media_id · project_media)을 바꾸고,
+// 남에게는 공개본(published_* · project_media_published)이 보인다. "Publish changes" · 다시 공개 · Litor의 Publish가 공개본으로 옮기고, "Discard changes"는 되돌린다.
+// 공개되지 않은 프로젝트(초안 · 비공개 · 보관)는 주인만 보므로 고치는 쪽을 그대로 보여 준다
+import { eq, sql, type SQL } from 'drizzle-orm';
+import { projectMedia, projectMediaPublished, projects } from '@lefa/db';
+import { db } from './db';
+import { mediaJson, toMedia } from './queries/shared';
+import type { MediaRef } from './view';
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** 남에게 보이는 표지 id (projects 별칭 a) */
+export const liveCover = (a = 'pr'): SQL => sql.raw(`(case when ${a}.status = 'published' then ${a}.published_cover_media_id else ${a}.cover_media_id end)`);
+/** 남에게 보이는 설명서 PDF id */
+export const liveInstructions = (a = 'pr'): SQL => sql.raw(`(case when ${a}.status = 'published' then ${a}.published_instructions_media_id else ${a}.instructions_media_id end)`);
+/** 남에게 보이는 갤러리 (media_id, position 줄들) */
+export const liveGallery = (a = 'pr'): SQL => sql.raw(`(select pmp.media_id, pmp.position from project_media_published pmp where pmp.project_id = ${a}.id and ${a}.status = 'published'
+  union all select pmd.media_id, pmd.position from project_media pmd where pmd.project_id = ${a}.id and ${a}.status <> 'published')`);
+
+/** 고친 것을 공개본으로 (공개할 때 · Publish changes · Litor Publish) */
+export async function publishMedia(projectId: string, tx?: Tx): Promise<void> {
+  const run = async (t: Tx) => {
+    await t.update(projects).set({ publishedCoverMediaId: sql`${projects.coverMediaId}`, publishedInstructionsMediaId: sql`${projects.instructionsMediaId}` }).where(eq(projects.id, projectId));
+    await t.delete(projectMediaPublished).where(eq(projectMediaPublished.projectId, projectId));
+    await t.execute(sql`insert into project_media_published (project_id, media_id, position) select project_id, media_id, position from project_media where project_id = ${projectId}`);
+  };
+  await (tx ? run(tx) : db.transaction(run));
+}
+
+/** 공개본으로 되돌린다: 새로 올린 사진은 빠지고 지운 사진은 돌아온다 */
+export async function discardMediaChanges(projectId: string): Promise<void> {
+  await db.transaction(async (t) => {
+    await t.update(projects).set({ coverMediaId: sql`${projects.publishedCoverMediaId}`, instructionsMediaId: sql`${projects.publishedInstructionsMediaId}`, updatedAt: new Date() }).where(eq(projects.id, projectId));
+    await t.delete(projectMedia).where(eq(projectMedia.projectId, projectId));
+    await t.execute(sql`insert into project_media (project_id, media_id, position) select project_id, media_id, position from project_media_published where project_id = ${projectId}`);
+  });
+}
+
+export type MediaChanges = { added: string[]; removed: MediaRef[]; cover: boolean; instructions: 'new' | 'removed' | null; count: number };
+
+/** 공개된 프로젝트에서 아직 공개 안 된 사진 · 표지 · 설명서 변경. 공개되지 않은 프로젝트면 null */
+export async function mediaChanges(projectId: string): Promise<MediaChanges | null> {
+  const [r] = await db.execute(sql`select pr.status,
+      pr.cover_media_id is distinct from pr.published_cover_media_id as cover,
+      case when pr.instructions_media_id is not distinct from pr.published_instructions_media_id then null when pr.instructions_media_id is null then 'removed' else 'new' end as instructions,
+      coalesce((select jsonb_agg(pm.media_id order by pm.position) from project_media pm where pm.project_id = pr.id
+        and not exists (select 1 from project_media_published x where x.project_id = pr.id and x.media_id = pm.media_id)), '[]') as added,
+      coalesce((select jsonb_agg(${mediaJson(sql`pmp.media_id`)} order by pmp.position) from project_media_published pmp where pmp.project_id = pr.id
+        and not exists (select 1 from project_media x where x.project_id = pr.id and x.media_id = pmp.media_id)), '[]') as removed
+    from projects pr where pr.id = ${projectId}`) as unknown as { status: string; cover: boolean; instructions: 'new' | 'removed' | null; added: string[]; removed: Parameters<typeof toMedia>[0][] }[];
+  if (!r || r.status !== 'published') return null;
+  const removed = r.removed.map((m) => toMedia(m)!).filter(Boolean);
+  return { added: r.added, removed, cover: r.cover, instructions: r.instructions, count: r.added.length + removed.length + (r.cover ? 1 : 0) + (r.instructions ? 1 : 0) };
+}

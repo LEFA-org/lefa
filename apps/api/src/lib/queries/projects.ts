@@ -1,13 +1,14 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import type { ProjectCardData } from '../view';
+import { liveCover } from '../published-media';
 import { creatorJson, mediaJson, projectVisible, toCreator, toMedia } from './shared';
 
 export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string };
 
 const cardSelect = (viewerId: string | null) => sql`
   select pr.id, pr.title, pr.category, pr.kind, pr.status, pr.updated_at,
-    ${mediaJson(sql`pr.cover_media_id`)} as cover, ${creatorJson(sql`pr.owner_id`)} as owner,
+    ${mediaJson(liveCover())} as cover, ${creatorJson(sql`pr.owner_id`)} as owner,
     coalesce((select rv.status = 'ready' and (rv.capabilities->>'view3d')::boolean from revisions rv where rv.id = pr.current_revision_id), false) as has3d,
     ${viewerId ? sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${viewerId})` : sql`false`} as saved
   from projects pr`;
@@ -55,6 +56,6 @@ export async function projectCardsByIds(viewerId: string | null, ids: string[]):
 
 /** 프로필 머리 배경이 없을 때 쓸 사진: 가장 최근에 공개한 프로젝트 표지 */
 export async function latestCover(ownerId: string): Promise<ProjectCardData['cover']> {
-  const rows = await db.execute(sql`select ${mediaJson(sql`pr.cover_media_id`)} as cover from projects pr where pr.owner_id = ${ownerId} and pr.status = 'published' and pr.cover_media_id is not null order by pr.published_at desc nulls last limit 1`);
+  const rows = await db.execute(sql`select ${mediaJson(sql`pr.published_cover_media_id`)} as cover from projects pr where pr.owner_id = ${ownerId} and pr.status = 'published' and pr.published_cover_media_id is not null order by pr.published_at desc nulls last limit 1`);
   return toMedia((rows as unknown as Row[])[0]?.cover as Parameters<typeof toMedia>[0]);
 }

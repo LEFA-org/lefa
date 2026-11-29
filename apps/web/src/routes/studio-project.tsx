@@ -9,7 +9,7 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { bytes, ConversionSteps } from '@/components/studio/Bits';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
-import { CoverGallery, InstructionsField, ModelUpload } from '@/components/studio/ProjectEditor';
+import { CoverGallery, InstructionsField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
 import { PermissionFields, ProjectFields } from '@/components/studio/ProjectFields';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
@@ -37,7 +37,8 @@ function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
 }
 
 export default function EditProject() {
-  const { p, own, created, openPins, pdf, versions, viewer } = useLoaderData<typeof clientLoader>();
+  const { p, own, created, openPins, pdf, draftCover, changes, versions, viewer } = useLoaderData<typeof clientLoader>();
+  const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast();
   const latest = versions[0] ?? null;
   const busy = versions.some((r) => r.status === 'uploaded' || r.status === 'converting');
@@ -68,7 +69,7 @@ export default function EditProject() {
 
   const title = now.title ?? p.title;
   const card = useMemo(() => ({ id: p.id, title: title || 'Untitled project', category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
-    cover: p.cover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, updatedAt: p.updatedAt }), [p, title, now.category, now.kind, viewer]);
+    cover: draftCover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, updatedAt: p.updatedAt }), [p, draftCover, title, now.category, now.kind, viewer]);
 
   return (
     <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
@@ -76,17 +77,18 @@ export default function EditProject() {
       <form id={FORM} ref={form} action={save} hidden />
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: 'Projects', href: '/studio/projects' }, { label: p.title }]} />
-        <div className="lf-row"><StatusTag status={p.status} /><LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>Import to this project</LinkButton><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>Preview</LinkButton></div>
+        <div className="lf-row"><StatusTag status={p.status} />{pending && <Tag color="warning" dot>{pending.count} unpublished {pending.count === 1 ? 'change' : 'changes'}</Tag>}<LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>Import to this project</LinkButton><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>Preview</LinkButton></div>
       </div>
       {created && <Alert tone="success" title="Project created">Add photos and upload your model below. It stays a draft until you publish.</Alert>}
       {state?.error && <Alert tone="danger" title={state.error} />}
 
       <div className="lf-se__grid">
         <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
+          {pending && <UnpublishedChanges projectId={p.id} changes={pending} />}
           <section className="lf-panel lf-stack lf-se__card" aria-label="Basics">
             <div><h2 className="lf-h2">Basics</h2><p className="lf-caption">Shown on the project page and in the gallery.</p></div>
             <ProjectFields v={p} form={FORM} onChange={touch} />
-            <CoverGallery projectId={p.id} media={own} coverId={p.cover?.id ?? null} />
+            <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} />
             <InstructionsField projectId={p.id} pdf={pdf} />
           </section>
 
@@ -161,7 +163,9 @@ export default function EditProject() {
               <dt>Visible to</dt><dd>{VISIBLE[p.status]}</dd>
               <dt>3D comments</dt><dd>{openPins} open</dd>
               <dt>Last saved</dt><dd>{timeAgo(p.updatedAt) === 'now' ? 'just now' : `${timeAgo(p.updatedAt)} ago`}</dd>
+              {pending && <><dt>Not published</dt><dd data-tone="warning">{pending.count} {pending.count === 1 ? 'change' : 'changes'}</dd></>}
             </dl>
+            {p.status === 'published' && <p className="lf-caption">Photos, the cover and the instructions PDF go live when you publish changes. Text fields and settings save straight away.</p>}
             <div className="lf-row lf-row--wrap">
               {p.status === 'published'
                 ? <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>Unpublish…</ActionButton>

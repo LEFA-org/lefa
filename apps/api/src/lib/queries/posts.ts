@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import type { FeedPostData } from '../view';
+import { liveCover } from '../published-media';
 import { creatorJson, mediaJson, postVisible, toCreator, toMedia } from './shared';
 
 export type FeedTab = 'for-you' | 'following' | 'trending';
@@ -9,7 +10,7 @@ const postSelect = (viewerId: string | null) => sql`
   select po.id, po.kind, po.body, po.created_at, po.edited_at,
     ${creatorJson(sql`po.author_id`)} as author,
     coalesce((select jsonb_agg(${mediaJson(sql`pm.media_id`)} order by pm.position) from post_media pm where pm.post_id = po.id), '[]') as media,
-    case when pr.id is null then null else jsonb_build_object('id', pr.id, 'title', pr.title, 'kind', pr.kind, 'cover', ${mediaJson(sql`pr.cover_media_id`)},
+    case when pr.id is null then null else jsonb_build_object('id', pr.id, 'title', pr.title, 'kind', pr.kind, 'cover', ${mediaJson(liveCover())},
       'partCount', (select part_count from revisions where id = pr.current_revision_id)) end as project,
     case when rv.id is null then null else jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
       'isCurrent', rv.id = pr.current_revision_id) end as revision,

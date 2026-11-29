@@ -6,6 +6,7 @@ import { db } from '../db';
 import { hiddenKinds, resolvePrefs, type ResolvedPrefs } from '../notify-prefs';
 import { storagePath } from '../storage';
 import type { CreatorRef } from '../view';
+import { liveCover } from '../published-media';
 import { creatorJson, toCreator } from './shared';
 
 export async function prefsOf(userId: string): Promise<ResolvedPrefs> {
@@ -83,7 +84,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
         when 'project' then exists (select 1 from projects where id = n.target_id) else true end
         and (n.data->>'commentId' is null or exists (select 1 from comments c where c.id = (n.data->>'commentId')::uuid and c.deleted_at is null)) as available,
       case n.target_kind when 'post' then (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = n.target_id order by pm.position limit 1)
-        when 'project' then (select m.storage_key from projects pr join media m on m.id = pr.cover_media_id where pr.id = n.target_id) end as thumb,
+        when 'project' then (select m.storage_key from projects pr join media m on m.id = ${liveCover()} where pr.id = n.target_id) end as thumb,
       (select jsonb_build_object('partId', a.part_id::text, 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
         where a.comment_id = (n.data->>'commentId')::uuid) as anchor,
       (select number from revisions where id = (n.data->>'revisionId')::uuid) as version,
