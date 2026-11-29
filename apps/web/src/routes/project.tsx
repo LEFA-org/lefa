@@ -1,4 +1,4 @@
-import { BookOpen, Box, ChevronRight, Download, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Camera, ArrowRight } from 'lucide-react';
+import { BookOpen, Box, ChevronRight, Download, ExternalLink, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
@@ -93,6 +93,8 @@ export default function ProjectPage() {
             {specs.kinds != null && <div><dt>Unique parts</dt><dd>{specs.kinds.toLocaleString('en')}</dd></div>}
             {specs.size && <div><dt>Size</dt><dd>{specs.size}</dd></div>}
             {specs.steps && <div><dt>Build steps</dt><dd>{specs.steps}</dd></div>}
+            {specs.pieces == null && counts.gallery > 0 && <div><dt>Photos</dt><dd>{counts.gallery.toLocaleString('en')}</dd></div>}
+            {specs.pieces == null && counts.log > 0 && <div><dt>Build log</dt><dd>{plural(counts.log, 'entry', 'entries')}</dd></div>}
             {p.category && <div><dt>Category</dt><dd>{p.category}</dd></div>}
             <div><dt>Updated</dt><dd>{day(p.updatedAt)}</dd></div>
           </dl>
@@ -145,7 +147,7 @@ function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; 
 }
 
 function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => string }) {
-  const { p, has3d, instructions, topParts, counts, specs, discussion, log } = d;
+  const { p, has3d, instructions, topParts, counts, specs, discussion, log, sources } = d;
   const posts = (log ?? []).slice(0, 3);
   const steps = specs.steps;
   return (
@@ -186,9 +188,10 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
             <Link href={href('parts')} className="lf-proj-more">View all {counts.parts.toLocaleString('en')} parts <ArrowRight size={14} /></Link>
           </section>
         )}
+        {sources.length > 0 && <OriginalSources sources={sources} has3d={has3d} hasParts={counts.parts > 0} />}
       </aside>
 
-      <section className="lf-proj-ov__log lf-stack" aria-label="Build Log">
+      {counts.log > 0 && <section className="lf-proj-ov__log lf-stack" aria-label="Build Log">
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">Build Log</h2><span className="lf-caption">{plural(counts.log, 'post')}</span></div>
         {posts.length === 0 ? <p className="lf-caption">No updates yet. Progress posts linked to this project show up here.</p> : posts.map((x) => (
           <article key={x.id} className="lf-proj-logrow">
@@ -204,7 +207,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
           </article>
         ))}
         {counts.log > posts.length && <Link href={href('log')} className="lf-proj-more">See all {plural(counts.log, 'post')} <ArrowRight size={14} /></Link>}
-      </section>
+      </section>}
 
       {discussion && (
         <section className="lf-proj-ov__disc lf-stack" aria-label="Discussion">
@@ -226,6 +229,29 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
   );
 }
 const KIND: Record<string, string> = { progress: 'Progress', showcase: 'Showcase', general: 'Post' };
+
+// 원본 출처 (Figma IMP-P1): 외부에서 가져온 프로젝트가 처음 올라간 곳
+type Source = Data['sources'][number];
+const PROVIDER: Record<Source['provider'], [string, typeof Camera]> = { instagram: ['Instagram', Camera], flickr: ['Flickr', Images], rebrickable: ['Rebrickable', Blocks], url: ['the web', Globe], files: ['the creator’s files', FolderUp] };
+function OriginalSources({ sources, has3d, hasParts }: { sources: Source[]; has3d: boolean; hasParts: boolean }) {
+  return (
+    <section className="lf-panel lf-proj-card" aria-label="Original sources">
+      <h2 className="lf-proj-card__title">Original sources</h2>
+      {sources.map((s, i) => {
+        const [name, Icon] = PROVIDER[s.provider];
+        const line = <><span className="lf-proj-src__name">Originally shared on {name}</span><span className="lf-caption">{[s.label, s.sharedAt && day(s.sharedAt)].filter(Boolean).join(' · ')}</span></>;
+        return (
+          <div key={i} className="lf-proj-src">
+            <span className="lf-proj-src__icon" aria-hidden><Icon size={16} /></span>
+            {s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>{line}</a> : <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>{line}</span>}
+            {s.url && <ExternalLink size={14} className="lf-muted" aria-hidden />}
+          </div>
+        );
+      })}
+      {!has3d && !hasParts && <p className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>Imported by the creator. No 3D model or parts list yet.</p>}
+    </section>
+  );
+}
 
 // Gallery: 종류별로 거르고, 누르면 크게 본다
 type Kind = 'all' | 'image' | 'render' | 'video' | 'snapshot';

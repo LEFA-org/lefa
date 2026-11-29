@@ -1,0 +1,203 @@
+// Studio › Import — 가져오기 단계마다의 액션. 프로젝트 · 게시물은 초안으로만 만든다 (공개는 Studio에서 직접)
+import { randomUUID } from 'node:crypto';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { importGroups, importItems, importJobs, projects } from '@lefa/db';
+import { enqueue } from '@lefa/pipeline';
+import { getViewer } from '@api/lib/auth';
+import { db } from '@api/lib/db';
+import { suggestGroups } from '@api/lib/import/group';
+import { cleanupImport, importedBefore, stashMedia } from '@api/lib/import/run';
+import { revalidatePath } from '@api/request';
+
+export type ImportResult = { ok?: boolean; error?: string; message?: string; id?: string; added?: number; skipped?: string[] } | undefined;
+type Source = 'instagram' | 'files';
+
+async function own(jobId: string) {
+  const v = await getViewer();
+  if (!v) return null;
+  const [j] = await db.select().from(importJobs).where(and(eq(importJobs.id, jobId), eq(importJobs.userId, v.id)));
+  return j ? { v, j } : null;
+}
+
+/** 새 가져오기 — 파일을 처음 올릴 때 만든다 */
+export async function createImport(source: Source, title: string, targetProjectId?: string | null): Promise<ImportResult> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  if (!['instagram', 'files'].includes(source)) return { error: 'This source isn’t available yet.' };
+  let target: string | null = null;
+  if (targetProjectId) {
+    const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, targetProjectId), eq(projects.ownerId, v.id)));
+    target = p?.id ?? null;
+  }
+  const [j] = await db.insert(importJobs).values({ userId: v.id, source, title: title.slice(0, 120) || (source === 'instagram' ? 'Instagram archive' : 'Local files'), targetProjectId: target }).returning({ id: importJobs.id });
+  return { ok: true, id: j!.id };
+}
+
+/** 사진 · 동영상을 바로 항목으로 (Local files). 압축은 /api/import/:id/archive로 따로 올린다 */
+export async function addImportFiles(jobId: string, form: FormData): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (!['created', 'ready'].includes(o.j.status)) return { error: 'This import is busy.' };
+  const files = form.getAll('files').filter((f): f is File => f instanceof File);
+  const paths = form.getAll('paths').map(String);
+  const [{ n } = { n: 0 }] = await db.select({ n: sql<number>`count(*)::int` }).from(importItems).where(eq(importItems.jobId, jobId));
+  let position = n; const skipped: string[] = [];
+  for (const [i, f] of files.entries()) {
+    if (f.size > 100 * 1024 * 1024) { skipped.push(`${f.name} is larger than 100 MB.`); continue; }
+    const bytes = Buffer.from(await f.arrayBuffer());
+    const m = await stashMedia(jobId, bytes);
+    if (!m) { skipped.push(`${f.name} isn’t a JPEG, PNG, WebP, GIF, MP4 or WebM file.`); continue; }
+    const externalId = `file:${(await import('node:crypto')).createHash('sha256').update(bytes).digest('hex')}`;
+    const dup = (await importedBefore(o.v.id, [externalId])).has(externalId);
+    const rel = paths[i] ?? '';
+    const folder = rel.includes('/') ? rel.split('/').slice(0, -1).pop() ?? null : null;
+    await db.insert(importItems).values({ jobId, externalId, caption: f.name.split('/').pop()!.replace(/\.[^.]+$/, ''), takenAt: f.lastModified ? new Date(f.lastModified) : null, media: [m], folder, position: position++, selected: !dup });
+  }
+  await db.update(importJobs).set({ status: 'ready', updatedAt: new Date(), stats: { ...o.j.stats, found: position } }).where(eq(importJobs.id, jobId));
+  return { ok: true, added: files.length - skipped.length, skipped };
+}
+
+/** 올린 압축을 꺼낸다 (워커). 압축이 없으면 바로 고르기로 */
+export async function startFetch(jobId: string): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (o.j.stats.archives?.length) {
+    await db.update(importJobs).set({ status: 'fetching', error: null, stats: { ...o.j.stats, progress: 0, stage: 'Waiting to start' }, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+    await enqueue(db, 'import_fetch', { jobId });
+  } else await db.update(importJobs).set({ status: 'ready', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  revalidatePath('/studio/import');
+  return { ok: true, id: jobId };
+}
+
+/** 고르기 (IMP-06) */
+export async function saveSelection(jobId: string, selectedIds: string[]): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (!selectedIds.length) return { error: 'Select at least one post.' };
+  await db.update(importItems).set({ selected: false }).where(eq(importItems.jobId, jobId));
+  await db.update(importItems).set({ selected: true }).where(and(eq(importItems.jobId, jobId), eq(importItems.status, 'ok'), inArray(importItems.id, selectedIds)));
+  // 처음 넘어갈 때(묶음이 없을 때)는 자동으로 묶어 둔다 — 사용자가 고친다
+  const groups = await db.select({ id: importGroups.id }).from(importGroups).where(eq(importGroups.jobId, jobId));
+  if (!groups.length) await autoGroupInner(jobId, o.j.targetProjectId);
+  else await db.update(importItems).set({ groupId: null }).where(and(eq(importItems.jobId, jobId), eq(importItems.selected, false)));
+  await db.update(importJobs).set({ step: 'organize', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  return { ok: true };
+}
+
+async function autoGroupInner(jobId: string, targetProjectId: string | null) {
+  const items = await db.select().from(importItems).where(and(eq(importItems.jobId, jobId), eq(importItems.selected, true), eq(importItems.status, 'ok')));
+  await db.delete(importGroups).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
+  await db.update(importItems).set({ groupId: null, role: 'gallery' }).where(eq(importItems.jobId, jobId));
+  // 프로젝트에 더하려고 시작했으면 전부 그 프로젝트로 한 묶음
+  const sug = targetProjectId
+    ? [{ title: 'Add to project', category: '', tags: [] as string[], items: items.map((i) => ({ id: i.id, role: 'gallery' as const })) }]
+    : suggestGroups(items.map((i) => ({ id: i.id, caption: i.caption, takenAt: i.takenAt, folder: i.folder })));
+  for (const [position, s] of sug.entries()) {
+    const id = randomUUID();
+    const cover = items.find((i) => i.id === s.items.find((x) => x.role === 'cover')?.id);
+    await db.insert(importGroups).values({ id, jobId, title: s.title, category: s.category, tags: s.tags, position, suggested: !targetProjectId && s.items.length > 1,
+      mode: targetProjectId ? 'existing' : 'project', targetProjectId, coverKey: cover?.media[0]?.key ?? null });
+    for (const it of s.items) await db.update(importItems).set({ groupId: id, role: it.role }).where(eq(importItems.id, it.id));
+  }
+}
+
+/** 자동 묶기를 다시 (지금 묶음을 버린다) */
+export async function autoGroup(jobId: string): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  await autoGroupInner(jobId, null);
+  revalidatePath(`/studio/import/${jobId}`);
+  return { ok: true };
+}
+
+export type GroupInput = { id: string; title: string; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; coverKey: string | null; items: { id: string; role: 'cover' | 'gallery' | 'build_log' }[] };
+
+/** 묶기 저장 (IMP-07). 화면이 들고 있던 묶음 전체를 그대로 받는다. 빠진 항목은 묶음 없음, excluded는 가져오지 않음 */
+export async function saveOrganization(jobId: string, groups: GroupInput[], excluded: string[]): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  const valid = groups.filter((g) => g.items.length);
+  if (!valid.length) return { error: 'Make at least one group.' };
+  const mine = new Set((await db.select({ id: importItems.id }).from(importItems).where(eq(importItems.jobId, jobId))).map((r) => r.id));
+  const owned = valid.filter((g) => g.mode === 'existing' && g.targetProjectId);
+  if (owned.length) {
+    const ok = new Set((await db.select({ id: projects.id }).from(projects).where(and(eq(projects.ownerId, o.v.id), inArray(projects.id, owned.map((g) => g.targetProjectId!))))).map((r) => r.id));
+    if (owned.some((g) => !ok.has(g.targetProjectId!))) return { error: 'Pick one of your projects to add to.' };
+  }
+  const prev = new Map((await db.select().from(importGroups).where(eq(importGroups.jobId, jobId))).map((g) => [g.id, g]));
+  await db.delete(importGroups).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
+  await db.update(importItems).set({ groupId: null }).where(eq(importItems.jobId, jobId));
+  if (excluded.length) await db.update(importItems).set({ selected: false }).where(and(eq(importItems.jobId, jobId), inArray(importItems.id, excluded)));
+  for (const [position, g] of valid.entries()) {
+    const p = prev.get(g.id);
+    if (p && p.status !== 'pending') continue; // 이미 만든 묶음은 그대로
+    await db.insert(importGroups).values({ id: /^[0-9a-f-]{36}$/.test(g.id) ? g.id : randomUUID(), jobId, title: g.title.trim().slice(0, 120) || 'Untitled creation', position, mode: g.mode,
+      targetProjectId: g.mode === 'existing' ? g.targetProjectId : null, coverKey: g.coverKey, suggested: p?.suggested ?? false,
+      description: p?.description ?? '', category: p?.category ?? '', tags: p?.tags ?? [] }).onConflictDoNothing();
+    for (const it of g.items) if (mine.has(it.id)) await db.update(importItems).set({ groupId: g.id, role: it.role, selected: true }).where(eq(importItems.id, it.id));
+  }
+  await db.update(importJobs).set({ step: 'review', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  return { ok: true };
+}
+
+export type ReviewInput = { id: string; title: string; description: string; category: string; tags: string[] };
+
+/** 검토 (IMP-08) → 초안 만들기 시작 (IMP-09). 권한 확인이 있어야 한다 */
+export async function createDrafts(jobId: string, review: ReviewInput[], rightsConfirmed: boolean): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (!rightsConfirmed) return { error: 'Confirm that you own or have permission to post this content.' };
+  if (o.j.status === 'processing') return { ok: true };
+  for (const r of review) {
+    await db.update(importGroups).set({ title: r.title.trim().slice(0, 120) || 'Untitled creation', description: r.description.slice(0, 10_000), category: r.category.slice(0, 40),
+      tags: [...new Set(r.tags.map((t) => t.toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 12) })
+      .where(and(eq(importGroups.id, r.id), eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
+  }
+  await db.update(importJobs).set({ status: 'processing', stats: { ...o.j.stats, progress: 0, stage: 'Waiting to start' }, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  await enqueue(db, 'import_process', { jobId });
+  return { ok: true };
+}
+
+/** 실패한 묶음만 다시 */
+export async function retryImport(jobId: string): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (o.j.status === 'failed' && !(await db.select({ id: importGroups.id }).from(importGroups).where(eq(importGroups.jobId, jobId))).length) return startFetch(jobId); // 수집에서 실패
+  await db.update(importGroups).set({ status: 'pending', error: null }).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'failed')));
+  await db.update(importJobs).set({ status: 'processing', error: null, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  await enqueue(db, 'import_process', { jobId });
+  revalidatePath('/studio/import');
+  return { ok: true, id: jobId };
+}
+
+export async function cancelImport(jobId: string): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (['complete', 'partial'].includes(o.j.status)) return { error: 'This import already finished.' };
+  await db.update(importJobs).set({ status: 'cancelled', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  await cleanupImport(jobId);
+  revalidatePath('/studio/import');
+  return { ok: true, message: 'Import cancelled' };
+}
+
+/** 이력에서 지우기 — 임시 파일과 작업 기록만. 만든 프로젝트 · 게시물은 남는다 */
+export async function deleteImport(jobId: string): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (['fetching', 'processing'].includes(o.j.status)) return { error: 'Wait until it finishes, or cancel it first.' };
+  await cleanupImport(jobId);
+  await db.delete(importJobs).where(eq(importJobs.id, jobId));
+  revalidatePath('/studio/import');
+  return { ok: true };
+}
+
+/** 임시 데이터만 지우기 (작업 기록은 남긴다) */
+export async function clearImportFiles(jobId: string): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (!['complete', 'partial', 'failed', 'cancelled'].includes(o.j.status)) return { error: 'Finish or cancel the import first.' };
+  await cleanupImport(jobId);
+  await db.update(importItems).set({ media: [] }).where(and(eq(importItems.jobId, jobId)));
+  revalidatePath(`/studio/import/history/${jobId}`);
+  return { ok: true };
+}

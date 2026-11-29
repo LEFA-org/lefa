@@ -1,4 +1,4 @@
-import { Ban, Bell, ChevronDown, Link2, Lock, User } from 'lucide-react';
+import { Ban, Bell, Blocks, Camera, ChevronDown, Images, Link2, Lock, User } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
 import { logoutOthers, revokeToken } from '@/actions/settings';
@@ -9,17 +9,17 @@ import { ThemeSwitch } from '@/components/ThemeControls';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { useRoot } from '@/lib/root';
-import { FormSection, Tag } from '@/ui';
+import { Button, FormSection, Tag } from '@/ui';
 import { reasonLabel } from '@api/lib/reports';
 import { timeAgo } from '@api/lib/view';
 import type { load } from '@api/loaders/settings';
 
 export const clientLoader = apiClientLoader<typeof load>('settings');
 export { HydrateFallback } from '@/components/PageLoading';
-// Figma A01: 왼쪽 세로 메뉴. Connected apps는 Litor 토큰 (이미 있어서 Later 표시 없이 연다)
+// Figma A01: 왼쪽 세로 메뉴. Connections = 가져오기용 외부 계정(IMP-13) + Litor 토큰 (로그인과는 따로)
 const SECTIONS = [
   ['profile', 'Profile', User], ['account', 'Account & privacy', Lock], ['notifications', 'Notifications', Bell],
-  ['blocked', 'Blocked & reports', Ban], ['connections', 'Connected apps', Link2],
+  ['blocked', 'Blocked & reports', Ban], ['connections', 'Connections', Link2],
 ] as const;
 export const meta = ({ params }: { params: { section?: string } }) => {
   const s = SECTIONS.find(([k]) => k === params.section);
@@ -62,7 +62,12 @@ export default function SettingsPage() {
             <section className="lf-panel"><FormSection title="Your reports" description="What you reported and where it stands. Reports are private."><ReportList reports={d.reports} /></FormSection></section>
           </>
         )}
-        {d.section === 'connections' && <section className="lf-panel"><Connections tokens={d.tokens} /></section>}
+        {d.section === 'connections' && (
+          <>
+            <ConnectedAccounts />
+            <section className="lf-panel"><Connections tokens={d.tokens} /></section>
+          </>
+        )}
       </div>
     </main>
   );
@@ -86,6 +91,29 @@ function ReportList({ reports }: { reports: Reports }) {
         </li>
       );
     })}</ul>
+  );
+}
+
+// 가져오기에 쓰는 외부 계정 (Figma IMP-13). 직접 연결은 아직 — 지금은 Studio › Import에서 압축을 올린다
+const ACCOUNTS = [
+  ['Instagram', Camera, 'Upload your archive in Studio › Import — direct connection is coming'],
+  ['Flickr', Images, 'Not connected'],
+  ['Rebrickable', Blocks, 'Not connected'],
+] as const;
+
+function ConnectedAccounts() {
+  return (
+    <section className="lf-panel lf-accounts" aria-label="Connected accounts">
+      <div className="lf-accounts__head"><h2 className="lf-h2" style={{ fontSize: 16 }}>Connected accounts</h2><p className="lf-caption">Accounts you import creations from. Separate from how you log in to Lefa.</p></div>
+      <ul className="lf-accounts__list">{ACCOUNTS.map(([name, Icon, sub]) => (
+        <li key={name} className="lf-row" style={{ gap: 12 }}>
+          <span className="lf-accounts__icon" aria-hidden><Icon size={18} /></span>
+          <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}><b style={{ fontSize: 14, fontWeight: 500 }}>{name}</b><span className="lf-caption">{sub}</span></span>
+          <Tag color="neutral" dot={false}>Coming soon</Tag>
+          <Button size="sm" variant="secondary" disabled>Connect</Button>
+        </li>
+      ))}</ul>
+    </section>
   );
 }
 

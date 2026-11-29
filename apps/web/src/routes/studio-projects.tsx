@@ -1,10 +1,11 @@
-import { Box, ExternalLink, Loader2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Box, ExternalLink, Loader2, Pencil, Trash2, Upload } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { MenuItem, MenuSeparator } from 'ultima-ds';
 import { deleteProject, setProjectStatus } from '@/actions/studio';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { QuerySearch, QuerySelect, QueryTabs, RowMenu, shortDate } from '@/components/studio/Bits';
+import { NewProjectMenu } from '@/components/studio/NewProjectMenu';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
 import { apiClientLoader } from '@/lib/api';
@@ -40,7 +41,7 @@ export default function StudioProjects() {
   return (
     <div className="lf-stack" style={{ gap: 20 }}>
       <RefreshWhile active={busy} ms={3000} />
-      <div className="lf-row lf-row--between"><h1 className="lf-title">Projects</h1><LinkButton href="/studio/projects/new" variant="primary" icon={<Plus size={16} />}>New project</LinkButton></div>
+      <div className="lf-row lf-row--between"><h1 className="lf-title">Projects</h1><NewProjectMenu /></div>
       {picking && <Alert tone="info" title="Pick a project to upload a new model version" />}
       <QueryTabs name="status" value={tab} label="Project status" tabs={[['all', 'All', counts.all], ['draft', 'Draft', counts.draft], ['published', 'Published', counts.published], ['private', 'Private', counts.private], ['archived', 'Archived', counts.archived]]} />
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>

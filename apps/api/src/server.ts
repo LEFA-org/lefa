@@ -7,6 +7,7 @@ import { Hono, type Context } from 'hono';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from './wire';
 import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
 import * as files from './routes/files';
+import * as importArchive from './routes/import-archive';
 import { googleRoutes } from './routes/google';
 import * as litorFeedback from './routes/litor/feedback';
 import * as litorProjects from './routes/litor/projects';
@@ -19,6 +20,7 @@ import * as wantedExport from './routes/wanted-export';
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   annotations: () => import('./actions/annotations'),
+  imports: () => import('./actions/imports'),
   auth: () => import('./actions/auth'),
   comments: () => import('./actions/comments'),
   commerce: () => import('./actions/commerce'),
@@ -102,6 +104,7 @@ app.get('/api/litor/v1/projects', route(litorProjects.GET));
 app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));
 app.get('/api/litor/v1/projects/:id/revisions', route(litorRevisions.GET));
 app.post('/api/litor/v1/projects/:id/revisions', route(litorRevisions.POST));
+app.post('/api/import/:id/archive', (c) => (c.req.header('x-lefa-rpc') === '1' ? route(importArchive.POST)(c) : c.text('Forbidden', 403)));
 app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
 
 // ── Google 로그인 (routes/google.ts)

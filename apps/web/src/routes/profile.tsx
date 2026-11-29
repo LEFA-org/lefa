@@ -9,6 +9,7 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ReportDialog } from '@/components/ReportDialog';
 import { shareLink } from '@/components/ShareButton';
 import { FollowButton } from '@/components/SocialButtons';
+import { ProfileImportCta } from '@/components/studio/ImportShortcut';
 import { UrlTabs } from '@/components/UrlTabs';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
@@ -70,6 +71,7 @@ export default function ProfilePage() {
           </section>
         )}
 
+        {p.isMe && p.projects < 3 && <ProfileImportCta />}
         <UrlTabs label="Profile sections" current={tab} tabs={[{ key: 'projects', label: 'Projects', href: base, count: p.projects }, { key: 'posts', label: 'Posts', href: `${base}?tab=posts`, count: p.posts }]} />
         {projects && cats && (p.projects > 0 || p.isMe) && <GalleryToolbar categories={cats.map((c) => c.name)} total={projects.total} keep={[]} defaultSort="recent" />}
         {projects && (projects.items.length ? <div className="lf-grid">{projects.items.map((x) => <ProjectCard key={x.id} p={x} showStatus={p.isMe} />)}</div>

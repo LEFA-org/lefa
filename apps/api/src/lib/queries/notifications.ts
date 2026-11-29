@@ -42,6 +42,8 @@ export type NotificationItem = {
   pin: number | null; part: string | null; version: number | null;
   /** 팔로우 알림: 아직 맞팔로우하지 않았으면 Follow back */
   followBack: boolean;
+  /** 줄 오른쪽의 바로가기 (가져오기: View drafts · Retry) */
+  action: { label: string; href: string } | null;
   /** @deprecated 예전 화면 호환 — verb + subject */
   text: string;
 };
@@ -49,6 +51,7 @@ export type NotificationItem = {
 const VERB: Record<string, string> = {
   like: 'liked your post', comment: 'commented on', reply: 'replied in your thread on', annotation: 'pinned a comment on', resolved: 'marked your comment as resolved on',
   follow: 'started following you', project_update: 'was updated', quote_ready: 'sent your parts quote for', quote_rejected: 'couldn’t quote your parts for',
+  import_done: 'finished your import', import_failed: 'couldn’t finish your import',
 };
 
 // 패키지의 부품 이름 (부품 칩) — 패키지는 바뀌지 않으니 프로세스 안에 조금 둔다
@@ -67,7 +70,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   return m.get(instanceId) || null;
 }
 
-type Raw = Record<string, unknown> & { data: { commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number } };
+type Raw = Record<string, unknown> & { data: { commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
 
 export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
   const p = await prefsOf(userId);
@@ -96,7 +99,18 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       const total = kind === 'quote_ready' && data.totalKrw ? ` · ₩${data.totalKrw.toLocaleString('en')}` : '';
       const subject = `${data.listName ?? 'your Wanted List'}${total}`;
       return { ...base, actor: null, href: data.listId ? `/get-parts/${data.listId}` : '/orders', unavailable: false, verb: VERB[kind]!, subject, excerpt: data.excerpt ?? null, thumb: null,
-        pin: null, part: null, version: null, followBack: false, text: `${VERB[kind]} ${subject}` };
+        pin: null, part: null, version: null, followBack: false, action: null, text: `${VERB[kind]} ${subject}` };
+    }
+    // 가져오기 알림 (Studio › Import): Lefa가 보낸다. 끝났으면 결과 화면, 실패가 있으면 작업 상세(다시 시도)
+    if (kind === 'import_done' || kind === 'import_failed') {
+      const failed = data.failed ?? 0;
+      const subject = `“${data.jobTitle ?? 'Import'}”`;
+      const made = [data.projects ? `${data.projects} project ${data.projects === 1 ? 'draft' : 'drafts'}` : null, data.posts ? `${data.posts} ${data.posts === 1 ? 'post' : 'posts'}` : null].filter(Boolean).join(' · ');
+      const excerpt = kind === 'import_failed' ? `${failed || 'Some'} couldn’t be created` : [made, failed ? `${failed} couldn’t be created` : 'review and publish them in Studio'].filter(Boolean).join(' — ');
+      const detail = data.jobId ? `/studio/import/history/${data.jobId}` : '/studio/import/history';
+      const href = kind === 'import_done' && !failed && data.jobId ? `/studio/import/${data.jobId}/complete` : detail;
+      const action = kind === 'import_failed' || failed ? { label: 'Retry', href: detail } : { label: 'View drafts', href: '/studio/projects?status=draft' };
+      return { ...base, actor: null, href, unavailable: false, verb: VERB[kind]!, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action, text: `${VERB[kind]} ${subject}` };
     }
     const actor = r.actor ? toCreator(r.actor as Parameters<typeof toCreator>[0]) : null;
     const title = r.title as string | null;
@@ -112,7 +126,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     const verb = VERB[kind] ?? 'updated';
     return {
       ...base, actor, href: unavailable ? null : href, unavailable, verb, subject, excerpt, thumb: r.thumb ? `/files/${r.thumb}` : null,
-      pin: data.pin ?? null, part, version: (r.version as number | null) ?? null, followBack: !!r.follow_back,
+      pin: data.pin ?? null, part, version: (r.version as number | null) ?? null, followBack: !!r.follow_back, action: null,
       text: subject ? `${verb} ${subject}` : verb,
     };
   }));
