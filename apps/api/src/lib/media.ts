@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { media } from '@lefa/db';
 import { db } from './db';
 import { imageSize } from './image';
+import { stripImageMetadata } from './strip-meta';
 import { put } from './storage';
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -22,8 +23,9 @@ export async function checkImage(file: File): Promise<{ ok: true; image: Checked
 /** 확인한 이미지를 저장하고 media 행을 만든다 */
 export async function storeImage(ownerId: string, img: CheckedImage, kind: 'image' | 'render' | 'snapshot' = 'image'): Promise<{ id: string; key: string }> {
   const key = `media/${ownerId}/${randomUUID()}.${img.ext}`;
-  await put(key, img.bytes);
-  const [m] = await db.insert(media).values({ ownerId, kind, storageKey: key, mime: img.mime, width: img.width, height: img.height, bytes: img.bytes.length }).returning({ id: media.id });
+  const bytes = stripImageMetadata(img.bytes, img.mime); // 위치 · 기기 정보는 남기지 않는다
+  await put(key, bytes);
+  const [m] = await db.insert(media).values({ ownerId, kind, storageKey: key, mime: img.mime, width: img.width, height: img.height, bytes: bytes.length }).returning({ id: media.id });
   return { id: m!.id, key };
 }
 

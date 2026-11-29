@@ -72,7 +72,7 @@ export const media = pgTable('media', {
   // CC BY 등 표기가 필요한 자료의 출처 (화면에 그대로 보인다)
   credit: text('credit'),
   createdAt: createdAt(),
-});
+}, (t) => [index('media_storage_key_idx').on(t.storageKey)]); // /files/* 가 파일 경로로 찾는다
 
 // ── 작품 (Project) · 모델 버전 (Revision)
 export const projectStatus = pgEnum('project_status', ['draft', 'published', 'private', 'archived']);

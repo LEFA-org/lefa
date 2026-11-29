@@ -19,7 +19,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const key = `${a.packageKey}/${file}`;
   const size = await exists(key);
   if (size === null) return new Response('Not found', { status: 404 });
-  const headers = { 'content-type': file.endsWith('.glb') ? 'model/gltf-binary' : 'application/json', 'cache-control': 'private, max-age=31536000, immutable' };
+  const headers = { 'content-type': file.endsWith('.glb') ? 'model/gltf-binary' : 'application/json', 'cache-control': 'private, max-age=3600' }; // 비공개로 바뀌면 한 시간 안에 막힌다
   if (PARTS_INFO.has(file) && !a.canParts) {
     if (file !== 'parts.json') return new Response('Forbidden', { status: 403 });
     const { read } = await import('@api/lib/storage');

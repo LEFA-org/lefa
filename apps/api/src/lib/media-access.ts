@@ -1,0 +1,30 @@
+// /files/media/* 를 누가 볼 수 있는지 — 그 파일이 쓰인 곳을 보고 정한다
+//   공개: 프로필 사진 · 공개된 프로젝트(사진 · 표지 · 설명서) · 공개 게시물  → 누구나 (짧게 캐시)
+//   팔로워 게시물 → 팔로워만, 그 밖(초안 · 비공개 · Import 임시 파일) → 올린 사람만  (캐시하지 않는다)
+import { sql } from 'drizzle-orm';
+import { db } from './db';
+
+export type MediaAccess = 'public' | 'private' | null;
+
+export async function mediaAccess(viewerId: string | null, key: string): Promise<MediaAccess> {
+  // Import 임시 파일: media/imports/<작업>/… — 가져오기를 한 사람만
+  const imp = /^media\/imports\/([0-9a-f-]{36})\//.exec(key);
+  if (imp) {
+    if (!viewerId) return null;
+    const [j] = await db.execute(sql`select 1 from import_jobs where id = ${imp[1]} and user_id = ${viewerId}`) as unknown as unknown[];
+    return j ? 'private' : null;
+  }
+  const [r] = await db.execute(sql`
+    select m.owner_id,
+      exists (select 1 from profiles pf where pf.avatar_media_id = m.id or pf.cover_media_id = m.id)
+      or exists (select 1 from projects pr where pr.status = 'published' and (pr.cover_media_id = m.id or pr.instructions_media_id = m.id))
+      or exists (select 1 from project_media pm join projects pr on pr.id = pm.project_id where pm.media_id = m.id and pr.status = 'published')
+      or exists (select 1 from post_media pom join posts po on po.id = pom.post_id where pom.media_id = m.id and po.visibility = 'public') as public,
+      ${viewerId ? sql`exists (select 1 from post_media pom join posts po on po.id = pom.post_id join follows f on f.followee_id = po.author_id and f.follower_id = ${viewerId}
+        where pom.media_id = m.id and po.visibility = 'followers')` : sql`false`} as follower
+    from media m where m.storage_key = ${key} limit 1`) as unknown as { owner_id: string; public: boolean; follower: boolean }[];
+  if (!r) return null;
+  if (r.public) return 'public';
+  if (r.follower || (viewerId && r.owner_id === viewerId)) return 'private';
+  return null;
+}
