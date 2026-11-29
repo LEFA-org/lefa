@@ -320,6 +320,16 @@ export const apiTokens = pgTable('api_tokens', {
   createdAt: createdAt(),
 }, (t) => [index('api_tokens_user_idx').on(t.userId)]);
 
+// Litor 브라우저 로그인: /connect/litor에서 Connect를 누르면 만드는 일회용 코드 (5분, 한 번). 원문은 redirect_uri로만, DB에는 sha256.
+// 토큰은 Litor가 코드를 바꿀 때(POST /api/litor/v1/connect/exchange) tokenName으로 만든다 — 토큰 원문은 어디에도 남지 않는다
+export const connectCodes = pgTable('connect_codes', {
+  id: text('id').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenName: text('token_name').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
 // ── 부품 (M0: 내 부품 · Wanted List). 부품은 LDraw 번호, 색은 LDraw 색 코드로 저장한다 — 3D 패키지의 parts.json과 같은 기준
 export const partCondition = pgEnum('part_condition', ['new', 'used']);
 // 내 부품. 같은 부품 · 색 · 상태는 한 줄. needsCheck가 있으면 확실히 짝지을 수 없어 "Build this" 계산에서 뺀다

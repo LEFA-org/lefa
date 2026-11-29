@@ -78,6 +78,13 @@
       "when": 1795920312038,
       "tag": "0010_external_import",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795924684528,
+      "tag": "0011_litor_connect_codes",
+      "breakpoints": true
     }
   ]
 }

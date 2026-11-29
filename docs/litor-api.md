@@ -9,12 +9,14 @@ Three acts stay separate (Litor's core decision 7):
 
 Numbers are revision numbers (1, 2, 3 …) as people see them, not ids, except where the route says id.
 
+URLs in responses (`url`, `coverUrl`, `avatarUrl`, `status_url`, `page`) are paths on the LEFA origin (`/projects/…`, `/files/…`); Litor prefixes the server address it already knows. Times are ISO 8601 strings.
+
 ## Account
 
 | Route | Does |
 |---|---|
 | `GET /me` | `{ user: { id, handle, displayName, avatarUrl }, token: { name, prefix, createdAt, lastUsedAt } }` |
-| `DELETE /token` | Revokes the token that made the request. 204. Litor's "Disconnect account" |
+| `DELETE /token` | Revokes the token that made the request. 204 (401 if the token is already gone). Litor's "Disconnect account" |
 
 ### Browser sign-in (loopback)
 1. Litor listens on `http://127.0.0.1:<port>/callback`.
@@ -22,6 +24,8 @@ Numbers are revision numbers (1, 2, 3 …) as people see them, not ids, except w
 3. The page asks the signed-in person "Connect Litor on <device>?", with Connect and Cancel. A visitor who isn't signed in signs in first and comes back.
 4. Connect makes a one-time code, valid 5 minutes and usable once, tied to a new token named `Litor on <device>`. The browser goes to `redirect_uri?code=<code>&state=<state>`. Cancel goes to `redirect_uri?error=cancelled&state=<state>`.
 5. Litor calls `POST /connect/exchange` with `{ code }`, and no Bearer → `{ token }`. A wrong, used or expired code → 400.
+
+The code is stored only as a hash (`connect_codes`) and deleted when it is exchanged; the token itself is created at exchange time, so its raw value is never stored or put in a URL.
 
 `redirect_uri` must be `http://127.0.0.1:<port>/…` or `http://localhost:<port>/…`. Anything else is refused on the page, and nothing is redirected.
 
@@ -38,10 +42,10 @@ Numbers are revision numbers (1, 2, 3 …) as people see them, not ids, except w
 
 | Route | Does |
 |---|---|
-| `GET /projects` | `{ projects: Project[] }`, newest first. Projects imported from Instagram with no model have `hasModel: false` |
+| `GET /projects` | `{ projects: Project[] }`, most recently updated first. `hasModel` is true once any revision has been uploaded; projects imported from Instagram with no model have `hasModel: false` |
 | `POST /projects` `{ title }` | Creates a private draft (`status: draft`, default permissions, unique slug). 201 `{ project }` |
 | `GET /projects/:id` | `{ project }` |
-| `PATCH /projects/:id` `{ title?, publish?: { revision: number, visibility: "public"|"private" , note?: string } }` | `title` renames. `publish` makes that revision the current one. It must be `ready`, otherwise 409. Public sets `status: published` (and `publishedAt` the first time); private sets `status: private` if it was ever published, `draft` if not. `note` becomes the revision's label if it has none. Returns `{ project }` |
+| `PATCH /projects/:id` `{ title?, publish?: { revision: number, visibility: "public"|"private" , note?: string } }` | `title` renames. `publish` makes that revision the current one. It must be `ready`, otherwise 409. Public sets `status: published` (and `publishedAt` the first time); private sets `status: private` if it was ever published, `draft` if not. `note` becomes the revision's label if it has none. A revision number the project doesn't have → 404; a malformed body → 400. Publishing makes the revision current exactly as the Studio's "Make current" does: open pins move to it (or go `needs_review`) and people who saved the project are notified. Returns `{ project }` |
 
 ## Revisions
 
@@ -50,9 +54,9 @@ Numbers are revision numbers (1, 2, 3 …) as people see them, not ids, except w
 | Route | Does |
 |---|---|
 | `GET /projects/:id/revisions` | `{ revisions: Revision[] }`, newest first |
-| `GET /projects/:id/revisions?id=<id>` | one `Revision` (for polling conversion) |
-| `POST /projects/:id/revisions` multipart | `file` (.litor/.io/.ldr/.mpd, up to 64 MB), `label?`, `current?` (`"false"` = Sync, don't make current), `base?` (the revision number Litor last synced from), `force?` (`"true"` skips the base check). If `base` is given, the project's latest revision number is greater than `base`, and `force` isn't set, then: 409 `{ error, conflict: { latest: Revision } }` and nothing is stored. Otherwise 202 `{ revision: { id, number, status }, status_url, page }` |
-| `GET /projects/:id/revisions/:number/source` | The uploaded original file as stored, with `Content-Disposition: attachment; filename=<sourceFileName>`. This is what "Download & open" uses; the converted viewer package can't rebuild a Litor project |
+| `GET /projects/:id/revisions?id=<id>` | one `Revision` (for polling conversion); 404 if the project has no such revision |
+| `POST /projects/:id/revisions` multipart | `file` (.litor/.io/.ldr/.mpd, up to 64 MB), `label?`, `current?` (`"false"` = Sync, don't make current), `base?` (the revision number Litor last synced from), `force?` (`"true"` skips the base check). If `base` is given, the project's latest revision number is greater than `base`, and `force` isn't set, then: 409 `{ error, conflict: { latest: Revision } }` and nothing is stored. Otherwise 202 `{ revision: { id, number, status }, status_url, page }`. A project with no current revision makes its first converted revision current, except that a Sync to a `published` project never does: Sync must not change what others see |
+| `GET /projects/:id/revisions/:number/source` | The uploaded original file as stored (`application/octet-stream`), with `Content-Disposition: attachment; filename="<sourceFileName>"`. This is what "Download & open" uses; the converted viewer package can't rebuild a Litor project |
 
 ## Feedback
 
