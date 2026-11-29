@@ -5,6 +5,7 @@ import { redirect } from '@api/request';
 import { inventoryItems, projects, wantedLines, wantedLists } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { createWantedList, wantedPage } from '@api/lib/wanted';
 import { catalog, colorInfo, fromBrickLink, partInfo } from '@api/lib/parts/catalog';
 import { parseBrickLinkXml, parseRebrickableCsv } from '@api/lib/parts/io';
 import { REBRICKABLE_TO_LDRAW, REBRICKABLE_UNMATCHED } from '@api/lib/parts/rebrickable-colors';
@@ -128,9 +129,8 @@ export async function createWantedFromProject(projectId: string, revisionId: str
   const lines = [...b.rows.values()].filter((r) => r.missing > 0);
   if (!lines.length) return { ok: true, message: 'You already have every part.' };
   const [p] = await db.select({ title: projects.title }).from(projects).where(eq(projects.id, projectId));
-  const [list] = await db.insert(wantedLists).values({ ownerId: v.id, name: `${p?.title ?? 'Project'} — missing parts (v${acc.number})`, projectId, revisionId }).returning();
-  await db.insert(wantedLines).values(lines.map((r) => ({ listId: list!.id, part: r.part, color: r.color, qty: r.missing })));
-  redirect(`/library/wanted/${list!.id}`);
+  const listId = await createWantedList(v.id, { name: `${p?.title ?? 'Project'} — missing parts (v${acc.number})`, projectId, revisionId }, lines.map((r) => ({ part: r.part, color: r.color, qty: r.missing })));
+  redirect(wantedPage(listId));
 }
 
 export async function receiveWanted(listId: string): Promise<PartsState> {

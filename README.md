@@ -50,5 +50,11 @@ export LEFA_URL=http://localhost:3000 LEFA_TOKEN=lefa_…
 pnpm lefa projects
 pnpm lefa publish model.litor --project <id> --label "Longer legs"   # 새 버전 → 변환 → 현재 버전
 pnpm lefa feedback --project <id> --json                             # 부품(안정 ID)에 고정된 댓글
+pnpm lefa reply --project <id> --comment <comment_id> "Fixed in v3"  # 핀 댓글에 답글 (웹과 같은 알림)
+pnpm lefa resolve --project <id> --comment <comment_id> [--reopen]   # 해결 · 다시 열기
 ```
 API: `GET /api/litor/v1/projects` · `POST /api/litor/v1/projects/:id/revisions` · `GET …/revisions?id=` · `GET …/feedback[?revision=N]` (Bearer 토큰).
+쓰기 (전체 계약은 [docs/litor-api.md](docs/litor-api.md)):
+- 피드백: `POST …/feedback/:commentId/replies` (답글) · `PATCH …/feedback/:commentId` (해결 · 다시 열기 · needs_review 핀을 부품에 다시 붙이기)
+- 사진: `POST …/media` (`to`: gallery · cover · post_draft) · 설명서 PDF: `PUT …/instructions`
+- 부품: `POST …/wanted` — Litor 부품 목록 → Wanted List (같은 부품 · 색은 더한다). 돌려준 `url`을 브라우저로 연다
