@@ -2,14 +2,14 @@
 // 워커도 이 파일을 쓰므로 상대 경로만 쓴다 (@api 별칭 없음)
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
-import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportStats } from '@lefa/db';
+import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, importSeen, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportStats } from '@lefa/db';
 import { db } from '../db';
 import { insertDraftPost } from '../project-media';
 import { imageSize } from '../image';
 import { uniqueSlug } from '../projects';
 import { put, read, remove, storagePath } from '../storage';
 import { stripImageMetadata } from '../strip-meta';
-import { IMAGE_EXT, instagramPosts, openZip, resolveEntry, VIDEO_EXT, type Zip } from './archive';
+import { IMAGE_EXT, instagramPosts, openZip, resolveEntry, VIDEO_EXT, ZIP_LIMITS, type Zip } from './archive';
 
 const MAX_ITEMS = 2000;
 
@@ -37,11 +37,10 @@ export async function stashMedia(jobId: string, bytes: Buffer): Promise<ImportMe
   return { key, mime: mp4 ? 'video/mp4' : 'video/webm', width: null, height: null, bytes: bytes.length };
 }
 
-/** 이 사람이 이미 가져온 원본 (externalId) */
+/** 이 사람이 이미 가져온 원본 (externalId) — 가져오기 기록을 지워도 import_seen에 남는다 */
 export async function importedBefore(userId: string, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const rows = await db.select({ e: importItems.externalId }).from(importItems).innerJoin(importJobs, eq(importJobs.id, importItems.jobId))
-    .where(and(eq(importJobs.userId, userId), eq(importItems.status, 'imported'), inArray(importItems.externalId, ids)));
+  const rows = await db.select({ e: importSeen.externalId }).from(importSeen).where(and(eq(importSeen.userId, userId), inArray(importSeen.externalId, ids)));
   return new Set(rows.map((r) => r.e));
 }
 
@@ -50,8 +49,13 @@ export async function fetchImport(jobId: string): Promise<void> {
   const j = await job(jobId);
   if (!j || j.status === 'cancelled') return;
   await db.update(importJobs).set({ status: 'fetching', error: null, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
-  const existing = await db.select({ n: sql<number>`count(*)::int` }).from(importItems).where(eq(importItems.jobId, jobId));
-  let position = existing[0]?.n ?? 0, found = position, failed = 0, dup = 0;
+  // 워커가 중간에 멈췄다 다시 돌면 이미 모은 항목은 건너뛴다 (06-09)
+  const existing = await db.select({ e: importItems.externalId, ok: importItems.status, sel: importItems.selected }).from(importItems).where(eq(importItems.jobId, jobId));
+  const have = new Set(existing.map((x) => x.e));
+  let position = existing.length, found = existing.length, failed = existing.filter((x) => x.ok === 'failed').length, dup = 0;
+  // 꺼낸 사진 · 영상 합계 한도 (06-06) — 넘으면 거기까지만 모은다
+  let budget = ZIP_LIMITS.extractBytes, overBudget = false;
+  const spend = (ms: ImportMedia[]) => { for (const m of ms) budget -= m.bytes; if (budget < 0) overBudget = true; };
   try {
     for (const key of j.stats.archives ?? []) {
       const zip = await openZip(storagePath(key));
@@ -61,8 +65,10 @@ export async function fetchImport(jobId: string): Promise<void> {
           if (username) await setStats(jobId, { account: username });
           const before = await importedBefore(j.userId, list.map((p) => p.externalId));
           for (const p of list.slice(0, MAX_ITEMS)) {
+            if (have.has(p.externalId)) continue;
+            if (overBudget) break;
             if (position % 10 === 0) { if (await cancelled(jobId)) return; await setStats(jobId, { found, progress: Math.round((position / list.length) * 100), stage: 'Collecting posts' }); }
-            const { stashed, errors } = await extract(zip, jobId, p.media);
+            const { stashed, errors } = await extract(zip, jobId, p.media); spend(stashed);
             if (!stashed.length) failed++;
             if (before.has(p.externalId)) dup++;
             await db.insert(importItems).values({ jobId, externalId: p.externalId, caption: p.caption, takenAt: p.takenAt, media: stashed, position: position++,
@@ -74,9 +80,11 @@ export async function fetchImport(jobId: string): Promise<void> {
           const names = [...zip.entries.keys()].filter((n) => (IMAGE_EXT.test(n) || VIDEO_EXT.test(n)) && !/(^|\/)(__MACOSX|\.)/.test(n)).sort().slice(0, MAX_ITEMS);
           for (const n of names) {
             if (position % 10 === 0) { if (await cancelled(jobId)) return; await setStats(jobId, { found, progress: Math.round((found / names.length) * 100), stage: 'Reading files' }); }
+            if (overBudget) break;
             const bytes = await zip.read(zip.entries.get(n)!, 100 * 1024 * 1024).catch(() => null);
-            const m = bytes ? await stashMedia(jobId, bytes) : null;
             const externalId = `file:${bytes ? (await import('node:crypto')).createHash('sha256').update(bytes).digest('hex') : n}`;
+            if (have.has(externalId)) continue;
+            const m = bytes ? await stashMedia(jobId, bytes) : null; if (m) spend([m]);
             const dir = n.split('/').slice(0, -1).filter((x) => x && !/^[^/]+-\d{4}/.test(x)).pop() ?? null;
             const isDup = (await importedBefore(j.userId, [externalId])).has(externalId);
             if (isDup) dup++;
@@ -90,7 +98,8 @@ export async function fetchImport(jobId: string): Promise<void> {
     }
     if (await cancelled(jobId)) return;
     if (!found) throw new Error(j.source === 'instagram' ? 'We couldn’t find any posts in this archive.' : 'There were no photos in this file.');
-    await setStats(jobId, { found, fetchFailed: failed, duplicates: dup, progress: 100, stage: 'Done' }, { status: 'ready' });
+    await setStats(jobId, { found, fetchFailed: failed, duplicates: dup, progress: 100, stage: 'Done' },
+      { status: 'ready', error: overBudget ? `We stopped after ${Math.round(ZIP_LIMITS.extractBytes / 1024 ** 3)} GB of photos and videos. Import the rest in another import.` : null });
   } catch (e) {
     await setStats(jobId, { found, fetchFailed: failed }, { status: found ? 'ready' : 'failed', error: (e as Error).message });
   }
@@ -111,14 +120,24 @@ async function extract(zip: Zip, jobId: string, uris: string[]): Promise<{ stash
 
 // ── process: 묶음마다 프로젝트 초안 · 게시물 초안 · 기존 프로젝트에 더하기
 
-/** 임시 파일을 내 미디어로 옮긴다 (임시 파일은 작업을 지울 때 지운다 — 다시 시도할 수 있게) */
-async function toMedia(ownerId: string, m: ImportMedia): Promise<string> {
-  const ext = m.key.split('.').pop();
-  const key = `media/${ownerId}/${randomUUID()}.${ext}`;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Copied = { ownerId: string; key: string; m: ImportMedia };
+
+/** 임시 파일을 내 미디어 자리로 복사한다 (임시 파일은 작업을 지울 때 지운다 — 다시 시도할 수 있게). DB 기록은 recordMedia가 트랜잭션 안에서 */
+async function copyToMine(ownerId: string, m: ImportMedia): Promise<Copied> {
+  const key = `media/${ownerId}/${randomUUID()}.${m.key.split('.').pop()}`;
   await put(key, await read(m.key));
-  const kind = m.mime.startsWith('video/') ? 'video' as const : 'image' as const;
-  const [row] = await db.insert(media).values({ ownerId, kind, storageKey: key, mime: m.mime, width: m.width, height: m.height, bytes: m.bytes, durationS: m.durationS ?? null }).returning({ id: media.id });
+  return { ownerId, key, m };
+}
+async function recordMedia(tx: Tx, c: Copied): Promise<string> {
+  const kind = c.m.mime.startsWith('video/') ? 'video' as const : 'image' as const;
+  const [row] = await tx.insert(media).values({ ownerId: c.ownerId, kind, storageKey: c.key, mime: c.m.mime, width: c.m.width, height: c.m.height, bytes: c.m.bytes, durationS: c.m.durationS ?? null }).returning({ id: media.id });
   return row!.id;
+}
+/** 항목을 가져왔다고 적는다 — 다음 가져오기에서 중복으로 알아보게 */
+async function markImported(tx: Tx, userId: string, it: Item, set: { projectId?: string | null; postId?: string | null }) {
+  await tx.update(importItems).set({ status: 'imported', ...set }).where(eq(importItems.id, it.id));
+  await tx.insert(importSeen).values({ userId, externalId: it.externalId }).onConflictDoNothing();
 }
 
 const PROVIDER = { instagram: 'instagram', files: 'files', flickr: 'flickr', rebrickable: 'rebrickable', url: 'url' } as const;
@@ -128,7 +147,8 @@ export async function processImport(jobId: string): Promise<void> {
   if (!j || j.status === 'cancelled') return;
   await db.update(importJobs).set({ status: 'processing', error: null, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
   const groups = await db.select().from(importGroups).where(and(eq(importGroups.jobId, jobId), inArray(importGroups.status, ['pending', 'failed']))).orderBy(asc(importGroups.position));
-  const items = await db.select().from(importItems).where(and(eq(importItems.jobId, jobId), eq(importItems.selected, true), eq(importItems.status, 'ok'))).orderBy(asc(importItems.takenAt), asc(importItems.position));
+  // 다시 돌 때는 이미 가져온 항목도 넘겨 묶음이 이어지게 한다 (만들 때 건너뛴다)
+  const items = await db.select().from(importItems).where(and(eq(importItems.jobId, jobId), eq(importItems.selected, true), inArray(importItems.status, ['ok', 'imported']))).orderBy(asc(importItems.takenAt), asc(importItems.position));
   const total = groups.length || 1; let done = 0;
   for (const g of groups) {
     if (await cancelled(jobId)) return;
@@ -160,36 +180,49 @@ type Group = typeof importGroups.$inferSelect;
 type Item = typeof importItems.$inferSelect;
 
 async function asProject(j: Job, g: Group, list: Item[]) {
-  let projectId = g.mode === 'existing' ? g.targetProjectId : null;
-  if (g.mode === 'existing') {
-    const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId ?? ''), eq(projects.ownerId, j.userId)));
-    if (!p) throw new Error('The project to add to is gone.');
-  } else {
+  let projectId = g.mode === 'existing' ? g.targetProjectId : g.projectId; // 다시 돌 때: 앞서 만든 프로젝트를 이어 쓴다
+  if (projectId) {
+    const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, j.userId)));
+    if (!p) { if (g.mode === 'existing') throw new Error('The project to add to is gone.'); projectId = null; }
+  }
+  if (!projectId) {
     const slug = await uniqueSlug(j.userId, g.title);
     const cover = list.find((i) => i.role === 'cover') ?? list.at(-1)!;
     const [p] = await db.insert(projects).values({ ownerId: j.userId, slug, title: g.title.slice(0, 120) || 'Untitled creation', description: g.description || cover.caption, category: g.category.slice(0, 40),
       tags: g.tags.slice(0, 12), kind: 'showcase', status: 'draft', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
     projectId = p!.id;
+    await db.update(importGroups).set({ projectId }).where(eq(importGroups.id, g.id)); // 멈췄다 다시 돌아도 이 프로젝트를 쓴다
   }
   // 갤러리: 표지 · 갤러리 항목의 사진 (제작 기록 글의 사진은 그 글에만)
   const [{ pos } = { pos: -1 }] = await db.select({ pos: max(projectMedia.position) }).from(projectMedia).where(eq(projectMedia.projectId, projectId!)) as { pos: number | null }[];
   let position = (pos ?? -1) + 1; let coverId: string | null = null;
-  for (const it of list.filter((i) => i.role !== 'build_log')) {
-    for (const m of it.media) {
-      const id = await toMedia(j.userId, m);
-      await db.insert(projectMedia).values({ projectId: projectId!, mediaId: id, position: position++ });
-      if ((g.coverKey ? m.key === g.coverKey : it.role === 'cover') && !coverId) coverId = id;
+  for (const it of list.filter((i) => i.role !== 'build_log' && i.status !== 'imported')) {
+    const copied: Copied[] = []; for (const m of it.media) copied.push(await copyToMine(j.userId, m));
+    // 항목 하나 = 한 트랜잭션: 사진 기록 · 갤러리 · 가져옴 표시가 같이 남거나 같이 없다
+    await db.transaction(async (tx) => {
+      for (const c of copied) {
+        const id = await recordMedia(tx, c);
+        await tx.insert(projectMedia).values({ projectId: projectId!, mediaId: id, position: position++ });
+        if ((g.coverKey ? c.m.key === g.coverKey : it.role === 'cover') && !coverId) coverId = id;
+      }
+      await markImported(tx, j.userId, it, { projectId });
+    });
+  }
+  if (g.mode !== 'existing') {
+    // 표지: 고른 것, 없으면(다시 돌아 앞에서 이미 넣었으면) 갤러리 첫 장
+    const [p] = await db.select({ cover: projects.coverMediaId }).from(projects).where(eq(projects.id, projectId!));
+    if (coverId || !p?.cover) {
+      const [first] = coverId ? [{ id: coverId }] : await db.select({ id: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, projectId!)).orderBy(asc(projectMedia.position)).limit(1);
+      if (first) await db.update(projects).set({ coverMediaId: first.id }).where(eq(projects.id, projectId!));
     }
-    await db.update(importItems).set({ status: 'imported', projectId }).where(eq(importItems.id, it.id));
   }
-  if (coverId && g.mode !== 'existing') await db.update(projects).set({ coverMediaId: coverId }).where(eq(projects.id, projectId!));
   // 제작 기록: 원래 올린 날짜 그대로 진행 게시물 초안
-  for (const it of list.filter((i) => i.role === 'build_log')) {
-    const postId = await makePost(j.userId, 'progress', it.caption, projectId, it.media, it.takenAt);
-    await db.update(importItems).set({ status: 'imported', projectId, postId }).where(eq(importItems.id, it.id));
+  for (const it of list.filter((i) => i.role === 'build_log' && i.status !== 'imported')) {
+    await makePost(j.userId, 'progress', it.caption, projectId, it.media, it.takenAt, (tx, postId) => markImported(tx, j.userId, it, { projectId, postId }));
   }
-  // 원본 출처 (외부 플랫폼에서 온 것만)
-  if (j.source !== 'files') {
+  // 원본 출처 (외부 플랫폼에서 온 것만, 다시 돌아도 하나)
+  const [hasSource] = await db.select({ id: projectSources.id }).from(projectSources).where(and(eq(projectSources.projectId, projectId!), eq(projectSources.provider, PROVIDER[j.source])));
+  if (j.source !== 'files' && !hasSource) {
     const first = list.reduce((a, b) => ((a.takenAt?.getTime() ?? 0) <= (b.takenAt?.getTime() ?? 0) ? a : b));
     await db.insert(projectSources).values({ projectId: projectId!, provider: PROVIDER[j.source], url: first.sourceUrl, label: j.stats.account ? `@${j.stats.account}` : '', sharedAt: first.takenAt });
   }
@@ -198,16 +231,37 @@ async function asProject(j: Job, g: Group, list: Item[]) {
 }
 
 async function asPost(j: Job, g: Group, list: Item[]) {
+  if (g.postId) return; // 다시 돌 때: 이미 만들었다
   const body = [g.description || list.map((i) => i.caption).filter(Boolean).join('\n\n')].join('').slice(0, 10_000);
-  const postId = await makePost(j.userId, 'general', body, null, list.flatMap((i) => i.media), list.at(-1)!.takenAt);
-  for (const it of list) await db.update(importItems).set({ status: 'imported', postId }).where(eq(importItems.id, it.id));
-  await db.update(importGroups).set({ postId }).where(eq(importGroups.id, g.id));
+  await makePost(j.userId, 'general', body, null, list.flatMap((i) => i.media), list.at(-1)!.takenAt, async (tx, postId) => {
+    for (const it of list) await markImported(tx, j.userId, it, { postId });
+    await tx.update(importGroups).set({ postId }).where(eq(importGroups.id, g.id));
+  });
 }
 
-async function makePost(authorId: string, kind: 'progress' | 'general', body: string, projectId: string | null, list: ImportMedia[], at: Date | null): Promise<string> {
-  const ids: string[] = [];
-  for (const m of list.slice(0, 20)) ids.push(await toMedia(authorId, m));
-  return insertDraftPost(authorId, { kind, body, projectId, createdAt: at }, ids);
+/** 게시물 초안 하나 — 사진 복사 뒤, 사진 기록 · 게시물 · after(가져옴 표시)를 한 트랜잭션에 */
+async function makePost(authorId: string, kind: 'progress' | 'general', body: string, projectId: string | null, list: ImportMedia[], at: Date | null, after: (tx: Tx, postId: string) => Promise<void>): Promise<string> {
+  const copied: Copied[] = []; for (const m of list.slice(0, 20)) copied.push(await copyToMine(authorId, m));
+  return db.transaction(async (tx) => {
+    const ids: string[] = []; for (const c of copied) ids.push(await recordMedia(tx, c));
+    const postId = await insertDraftPost(authorId, { kind, body, projectId, createdAt: at }, ids, tx);
+    await after(tx, postId);
+    return postId;
+  });
+}
+
+/** 보존 기간 (06-24): 끝난 작업의 임시 파일은 7일 뒤, 끝내지 않은 작업은 30일 뒤 취소하고 지운다 (워커 정리 작업) */
+export const IMPORT_KEEP = { finishedDays: 7, unfinishedDays: 30 };
+export async function sweepImports(): Promise<number> {
+  const old = await db.execute(sql`select id, status from import_jobs where coalesce((stats->>'tempCleared')::boolean, false) = false and (
+      (status in ('complete', 'partial', 'failed', 'cancelled') and coalesce(completed_at, updated_at) < now() - make_interval(days => ${IMPORT_KEEP.finishedDays}))
+      or (status in ('created', 'ready') and updated_at < now() - make_interval(days => ${IMPORT_KEEP.unfinishedDays})))`) as unknown as { id: string; status: string }[];
+  for (const j of old) {
+    await cleanupImport(j.id);
+    const unfinished = j.status === 'created' || j.status === 'ready';
+    await setStats(j.id, { tempCleared: true }, unfinished ? { status: 'cancelled', error: `Not finished within ${IMPORT_KEEP.unfinishedDays} days, so it was cancelled and its temporary copies removed.` } : {});
+  }
+  return old.length;
 }
 
 /** 작업의 임시 파일(압축 · 꺼낸 사진)을 지운다. 만든 프로젝트 · 게시물은 그대로 */

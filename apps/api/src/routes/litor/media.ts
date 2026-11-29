@@ -1,5 +1,5 @@
 import { checkImage, MAX_IMAGE_BYTES, storeImage, type CheckedImage } from '@api/lib/media';
-import { appendToGallery, insertDraftPost, setInstructions } from '@api/lib/project-media';
+import { appendToGallery, galleryFull, galleryRoom, insertDraftPost, setInstructions } from '@api/lib/project-media';
 import { mediaUrl } from '@api/lib/storage';
 import { revalidatePath } from '@api/request';
 import { authed, json, problem } from './auth';
@@ -26,6 +26,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const files = (form?.getAll('files') ?? []).filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return problem(400, 'Send the images as multipart fields named "files".');
   if (files.length > MAX_FILES) return problem(400, `Send up to ${MAX_FILES} images at a time.`);
+  if (to !== 'post_draft') { const full = galleryFull(await galleryRoom(id), files.length); if (full) return problem(409, full); }
   const checked: CheckedImage[] = [];
   for (const f of files) {
     const c = await checkImage(f);

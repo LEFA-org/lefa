@@ -53,7 +53,7 @@ export default function ImportComplete() {
             const href = g.postId && g.mode === 'post' ? `/studio/posts/${g.postId}` : g.projectId ? `/studio/projects/${g.projectId}` : null;
             return (
               <li key={g.id}>
-                <span className="lf-im-item__thumb">{cover && <img src={cover.url} alt="" />}</span>
+                <span className="lf-im-item__thumb">{cover && !job.stats.tempCleared && <img src={cover.url} alt="" />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{g.mode === 'existing' ? dest ?? g.title : g.title}</b><span className="lf-caption">{meta}</span></span>
                 {g.status === 'failed' ? <Tag color="danger" dot>Failed</Tag> : g.status === 'done' ? <Tag color={g.mode === 'existing' ? 'success' : 'warning'} dot>{g.mode === 'existing' ? 'Updated' : 'Draft'}</Tag> : <Tag color="neutral">Not created</Tag>}
                 {href && <LinkButton href={href} size="sm">{g.mode === 'existing' ? 'Open' : 'Edit'}</LinkButton>}

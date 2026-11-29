@@ -2,19 +2,35 @@
 import yauzl from 'yauzl';
 
 export type ZipEntry = yauzl.Entry;
+
+/**
+ * 압축 안전 한도 (06-06). 압축 안의 이름으로 디스크에 쓰지 않으므로(꺼낸 것은 무작위 이름) 경로 탈출은 생기지 않지만, 그런 이름이 있으면 압축째 거절한다.
+ * yauzl은 적힌 크기와 실제 크기가 다르면 읽기를 멈춘다 — 그래서 적힌 크기 · 압축률로 폭탄을 미리 거를 수 있다
+ */
+export const ZIP_LIMITS = {
+  entries: 200_000, // Instagram 압축은 메시지 첨부까지 들어 수만 개가 될 수 있다
+  ratio: 200, ratioFrom: 10 * 1024 * 1024, // 10MB가 넘는데 200배 넘게 줄어든 항목은 폭탄으로 본다 (사진 · 영상은 거의 줄지 않는다)
+  mediaPerPost: 20, // Instagram 캐러셀 한도
+  extractBytes: 10 * 1024 ** 3, // 작업 하나가 꺼내는 사진 · 영상 합계
+};
 export type Zip = { entries: Map<string, ZipEntry>; read: (e: ZipEntry, max?: number) => Promise<Buffer>; close: () => void };
 
 export function openZip(path: string): Promise<Zip> {
   return new Promise((resolve, reject) => {
-    yauzl.open(path, { lazyEntries: true, autoClose: false }, (err, zip) => {
+    yauzl.open(path, { lazyEntries: true, autoClose: false, validateEntrySizes: true }, (err, zip) => {
       if (err || !zip) return reject(new Error('This file isn’t a ZIP archive we can read.'));
-      const entries = new Map<string, ZipEntry>();
-      zip.on('entry', (e: ZipEntry) => { if (!e.fileName.endsWith('/')) entries.set(e.fileName, e); zip.readEntry(); });
-      zip.on('error', reject);
+      const entries = new Map<string, ZipEntry>(); let n = 0;
+      zip.on('entry', (e: ZipEntry) => {
+        if (++n > ZIP_LIMITS.entries) { zip.close(); reject(new Error(`This archive has more than ${ZIP_LIMITS.entries.toLocaleString('en')} files.`)); return; }
+        if (!e.fileName.endsWith('/')) entries.set(e.fileName, e); zip.readEntry();
+      });
+      // yauzl은 절대 경로 · ../ 이름을 오류로 낸다
+      zip.on('error', (e: Error) => reject(new Error(/path|file name/i.test(e.message) ? 'This archive has a file with an unsafe name, so we didn’t open it.' : 'This archive is damaged. Download it again and retry.')));
       zip.on('end', () => resolve({
         entries,
         read: (e, max = 200 * 1024 * 1024) => new Promise((res, rej) => {
-          if (e.uncompressedSize > max) return rej(new Error(`${e.fileName} is too large.`));
+          if (e.uncompressedSize > max) return rej(new Error(`${e.fileName.split('/').pop()} is too large.`));
+          if (e.uncompressedSize > ZIP_LIMITS.ratioFrom && e.uncompressedSize > e.compressedSize * ZIP_LIMITS.ratio) return rej(new Error(`${e.fileName.split('/').pop()} looks wrong (it expands far too much), so we skipped it.`));
           zip.openReadStream(e, (er, s) => {
             if (er || !s) return rej(er ?? new Error('read failed'));
             const parts: Buffer[] = []; s.on('data', (c: Buffer) => parts.push(c)); s.on('end', () => res(Buffer.concat(parts))); s.on('error', rej);
@@ -63,7 +79,7 @@ export async function instagramPosts(zip: Zip): Promise<{ posts: IgPost[]; usern
         externalId: `ig:${ts ?? 0}:${media[0]!.uri!.split('/').pop()}`,
         caption: fixText(p.title ?? media[0]!.title ?? ''),
         takenAt: ts ? new Date(ts * 1000) : null,
-        media: media.map((m) => m.uri!),
+        media: media.slice(0, ZIP_LIMITS.mediaPerPost).map((m) => m.uri!),
       });
     }
   }

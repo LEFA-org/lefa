@@ -671,7 +671,7 @@ export const shipmentLines = pgTable('shipment_lines', {
 export const importSource = pgEnum('import_source', ['instagram', 'files', 'flickr', 'rebrickable', 'url']);
 // created(파일 기다림) → fetching(수집) → ready(고르기 · 묶기 · 검토) → processing(초안 만들기) → complete | partial | failed | cancelled
 export const importStatus = pgEnum('import_status', ['created', 'fetching', 'ready', 'processing', 'complete', 'partial', 'failed', 'cancelled']);
-export type ImportStats = { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; archives?: string[]; account?: string | null };
+export type ImportStats = { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; archives?: string[]; account?: string | null; tempCleared?: boolean };
 
 export const importJobs = pgTable('import_jobs', {
   id: id(),
@@ -694,6 +694,13 @@ export type ImportMedia = { key: string; mime: string; width: number | null; hei
 export const importItemRole = pgEnum('import_item_role', ['cover', 'gallery', 'build_log']);
 
 /** 외부 게시물(또는 올린 사진) 하나 — 가져오기의 원본 단위 */
+// 가져온 적 있는 원본 (사람마다 외부 ID · 파일 해시) — 가져오기 기록을 지워도 다음에 중복으로 알아본다 (06-11)
+export const importSeen = pgTable('import_seen', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  externalId: text('external_id').notNull(),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.userId, t.externalId] })]);
+
 export const importItems = pgTable('import_items', {
   id: id(),
   jobId: uuid('job_id').notNull().references(() => importJobs.id, { onDelete: 'cascade' }),
