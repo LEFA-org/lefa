@@ -224,7 +224,8 @@ describe.skipIf(!url)('Litor API v1', () => {
     const count = async () => (await db.select().from(t.revisions).where(o.eq(t.revisions.projectId, p.id))).length;
     const jobsFor = async () => (await db.select().from(t.jobs).where(o.sql`${t.jobs.payload}->>'revisionId' in (select id::text from revisions where project_id = ${p.id})`)).length;
     const { storagePath } = await import('../src/lib/storage');
-    const { existsSync } = await import('node:fs');
+    const { existsSync, readdirSync } = await import('node:fs');
+    const sourceDirs = () => readdirSync(storagePath(`sources/${p.id}`)).length; // 버전마다 고유한 폴더
 
     const r = await upload(p.id, { base: '1', label: 'from the old Mac' });
     expect(r.status).toBe(409);
@@ -233,7 +234,7 @@ describe.skipIf(!url)('Litor API v1', () => {
     expect(b.conflict.latest).toMatchObject({ number: 2, status: 'uploaded', isCurrent: false });
     expect(await count()).toBe(2);
     expect(await jobsFor()).toBe(2);
-    expect(existsSync(storagePath(`sources/${p.id}/3`))).toBe(false);
+    expect(sourceDirs()).toBe(2); // 충돌난 업로드는 파일을 남기지 않는다
 
     expect((await upload(p.id, { base: 'two' })).status).toBe(400);
     expect((await upload(p.id, { base: '2', force: 'false' })).status).toBe(202); // 최신에서 출발 → 그냥 v3
@@ -241,7 +242,9 @@ describe.skipIf(!url)('Litor API v1', () => {
     expect(forced.status).toBe(202);
     expect((await jsonOf(forced)).revision.number).toBe(4);
     expect(await count()).toBe(4);
-    expect(existsSync(storagePath(`sources/${p.id}/4/model.ldr`))).toBe(true);
+    const [v4] = await db.select().from(t.revisions).where(o.and(o.eq(t.revisions.projectId, p.id), o.eq(t.revisions.number, 4)));
+    expect(existsSync(storagePath(v4!.sourceFileKey))).toBe(true);
+    expect(sourceDirs()).toBe(4);
   });
 
   it('GET …/revisions/:number/source gives back the uploaded bytes as an attachment', async () => {

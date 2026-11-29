@@ -4,18 +4,19 @@ import { db } from '../db';
 
 export type RevisionAccess = { id: string; projectId: string; ownerId: string; packageKey: string | null; status: string; number: number; permissions: ProjectPermissions; canView: boolean; canParts: boolean; canComment3d: boolean };
 
-/** 이 사람이 이 버전의 3D 모델을 볼 수 있는지 — 프로젝트 공개 상태와 권한 설정을 따른다 */
+/** 이 사람이 이 버전의 3D 모델을 볼 수 있는지 — 프로젝트 공개 상태 · 그 버전이 공개된 적이 있는지 · 권한 설정을 따른다.
+ *  Sync로 올린 버전(공개된 적 없음)은 주인만 본다 */
 export async function revisionAccess(viewerId: string | null, revisionId: string): Promise<RevisionAccess | null> {
   if (!/^[0-9a-f-]{36}$/.test(revisionId)) return null;
   const rows = await db.execute(sql`
-    select rv.id, rv.project_id, rv.package_key, rv.status, rv.number, pr.owner_id, pr.status as project_status, pr.permissions,
+    select rv.id, rv.project_id, rv.package_key, rv.status, rv.number, rv.published_at, pr.owner_id, pr.status as project_status, pr.permissions,
       ${viewerId ? sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = pr.owner_id)` : sql`false`} as follows
     from revisions rv join projects pr on pr.id = rv.project_id where rv.id = ${revisionId}`) as unknown as Record<string, unknown>[];
   const r = rows[0];
   if (!r) return null;
   const owner = viewerId === r.owner_id;
   const perms = r.permissions as ProjectPermissions;
-  const visible = owner || r.project_status === 'published';
+  const visible = owner || (r.project_status === 'published' && r.published_at !== null);
   const allowed = (who: ProjectPermissions['viewModel']) => owner || (visible && (who === 'everyone' || (who === 'followers' && (r.follows as boolean))));
   const canView = allowed(perms.viewModel);
   return {

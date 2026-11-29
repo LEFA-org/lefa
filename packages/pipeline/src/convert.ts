@@ -113,7 +113,10 @@ export async function convertRevision(db: Db, revisionId: string, opts: { makeCu
       capabilities: { view3d: m.capabilities.view_3d, partSelection: m.capabilities.part_selection, poses: m.capabilities.poses }, failure: null,
       progress: { stage: publish ? 'publish' : 'preview', pct: 100, at: new Date().toISOString() },
     }).where(eq(revisions.id, rev.id));
-    if (publish) await setCurrentRevision(db, project!.id, rev.id);
+    if (publish) {
+      const r = await setCurrentRevision(db, project!.id, rev.id, { onlyIfNewer: true });
+      if (r.skipped) await db.update(revisions).set({ progress: { stage: 'preview', pct: 100, at: new Date().toISOString() } }).where(eq(revisions.id, rev.id));
+    }
     return { ok: true };
   } catch (e) {
     return await fail({ step: 'internal', message: (e as Error).message.slice(0, 500) });
@@ -156,11 +159,19 @@ export async function previewRebase(db: Db, projectId: string, revisionId: strin
  * 부품이 그대로면 그냥 옮기고, 빠지거나 바뀌거나 움직였으면 needs_review로 표시해 작성자가 확인하게 한다.
  * 게시물에 달린 주석은 그 게시물이 가리키는 버전에 그대로 남는다.
  */
-export async function setCurrentRevision(db: Db, projectId: string, revisionId: string): Promise<{ carried: number; review: number }> {
+/**
+ * 이 버전을 현재 버전으로 (남에게 보이게). 공개된 적이 있다는 표시(published_at)를 남긴다.
+ * onlyIfNewer: 변환이 끝나서 자동으로 바꿀 때 — 그 사이 더 새 번호가 현재가 됐으면 바꾸지 않는다 (늦게 끝난 옛 버전이 되돌리지 않게)
+ */
+export async function setCurrentRevision(db: Db, projectId: string, revisionId: string, opts: { onlyIfNewer?: boolean } = {}): Promise<{ carried: number; review: number; skipped?: boolean }> {
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
   if (!project) return { carried: 0, review: 0 };
   const from = project.currentRevisionId;
-  await db.update(projects).set({ currentRevisionId: revisionId, updatedAt: new Date() }).where(eq(projects.id, projectId));
+  const moved = await db.update(projects).set({ currentRevisionId: revisionId, updatedAt: new Date() }).where(opts.onlyIfNewer
+    ? and(eq(projects.id, projectId), sql`(${projects.currentRevisionId} is null or (select c.number from revisions c where c.id = ${projects.currentRevisionId}) < (select t.number from revisions t where t.id = ${revisionId}))`)
+    : eq(projects.id, projectId)).returning({ id: projects.id });
+  if (!moved.length) return { carried: 0, review: 0, skipped: true };
+  await db.update(revisions).set({ publishedAt: sql`coalesce(${revisions.publishedAt}, now())` }).where(eq(revisions.id, revisionId));
   if (!from || from === revisionId) return { carried: 0, review: 0 };
   const [to] = await db.select().from(revisions).where(eq(revisions.id, revisionId));
   if (!to?.packageKey) return { carried: 0, review: 0 };
