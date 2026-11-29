@@ -8,6 +8,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
+import { assertEnv, lefaEnv, redact } from './lib/env';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from './wire';
 import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
 import * as files from './routes/files';
@@ -71,7 +72,7 @@ async function settle(c: Context, run: () => Promise<unknown>) {
   } catch (e) {
     if (e instanceof Redirect) return reply(c, { redirect: e.url });
     if (e instanceof NotFound) return reply(c, { notFound: true });
-    console.error(`[api] ${c.req.method} ${c.req.path}`, e);
+    console.error(redact(`[api] ${c.req.method} ${c.req.path} ${e instanceof Error ? e.stack ?? e.message : String(e)}`));
     return reply(c, { error: 'Something went wrong.' }, 500);
   }
 }
@@ -157,5 +158,6 @@ export default app;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.API_PORT ?? 3100);
-  serve({ fetch: app.fetch, port, hostname: process.env.API_HOST ?? '127.0.0.1' }, () => console.log(`[api] http://127.0.0.1:${port}`));
+  assertEnv('api'); // 배포 환경에서 빠진 설정이 있으면 뜨지 않는다 (lib/env)
+  serve({ fetch: app.fetch, port, hostname: process.env.API_HOST ?? '127.0.0.1' }, () => console.log(`[api] ${lefaEnv()} · http://127.0.0.1:${port}`));
 }

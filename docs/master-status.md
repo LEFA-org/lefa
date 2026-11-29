@@ -53,8 +53,8 @@
 | 01-03 | Done | 패키지 7개, 변환기는 `packages/pipeline/src/convert.ts` 하나 |
 | 01-04 | Partial | 두 테마의 접근성 · 상태 검사가 없다 |
 | 01-05 | Partial | 모바일 크기 E2E가 없다(전부 1440×900) |
-| 01-06 | Partial | 라우트와 메뉴 대조를 안 했다. 정책 문서가 없는 라우트(`/legal/report`)를 가리킨다 |
-| 01-07 | Partial | 운영에서 seed 거절(`LEFA_ALLOW_SEED=1`만 예외), 메일 본문을 로그에 찍지 않는다. 남은 것: 스테이징 · 운영 설정 분리, 쓰지 않는 `SESSION_SECRET` 정리 |
+| 01-06 | Done | 코드 안 링크는 모두 있는 라우트를 가리킨다. 휴대폰 Profile 탭이 `/@handle`에서 현재로 표시되고, 내 프로필 ⋯ 메뉴에서 Studio · 주문 · (staff) Ops · 설정 · 로그아웃으로 간다(휴대폰엔 머리 계정 메뉴가 없다). E2E `17-navigation`: 머리 · Studio · 설정 메뉴가 열리고 현재로 표시, 휴대폰 경로 |
+| 01-07 | Done | `lib/env.ts`: `LEFA_ENV`(development · test · staging · production). 배포 환경은 https `APP_URL` · `DATABASE_URL` · `API_ORIGIN` · `STORAGE_DIR` · `NODE_ENV=production`이 없거나 테스트 DB면 API · 워커가 뜨지 않고 seed를 거절한다. 실제 결제는 production에서만. 오류 · 작업 로그는 비밀(주소 비밀번호 · 토큰 · code)을 가린다. 쓰지 않던 `SESSION_SECRET` 제거(`env.test.ts`) |
 | 01-08 | Missing | 배포 설정 · 헬스 체크 · 롤백 없음 |
 | 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 |
 | 01-10 | Missing | `outbox.log`뿐. 이메일 인증 메일이 없고 주문 · 견적 메일도 없다 |
@@ -71,7 +71,7 @@
 | 02-06 | Partial | 쓰기(댓글 · 좋아요 · 저장 · 팔로우 · 댓글 좋아요)는 차단을 본다(고침). 남은 것: 프로젝트 · 프로필 · 프로젝트 검색 읽기 |
 | 02-07 | Missing | 탈퇴 · 내보내기 없음. 주문이 있는 사용자를 지우면 FK 오류가 난다 |
 | 02-08 | Partial | 지난 주소를 자동으로 채운다 → 명시적 선택으로 바꿔야 한다 |
-| 02-09 | Partial | 로그인 실패 제한, 비밀번호를 바꾸면 다른 세션 종료, 토큰을 로그에 남기지 않는다. 남은 것: IP 단위 제한 · 남의 주소/토큰 조회 매트릭스 테스트 |
+| 02-09 | Done | 로그인 실패 제한(계정 · IP), 비밀번호를 바꾸면 다른 세션 종료, 로그에 토큰 없음. `isolation.int.test.ts`: 남의 토큰은 안 보이고 못 지운다, 남의 Wanted · 부품 사기 · 초안 · 주문 · 운영 화면은 404, Litor 토큰은 자기 계정만. 세션 목록 화면은 아직 없다(다른 세션 모두 로그아웃만) |
 
 ## 03 커뮤니티 · 탐색
 
