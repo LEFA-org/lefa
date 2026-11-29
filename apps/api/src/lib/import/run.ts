@@ -2,8 +2,9 @@
 // 워커도 이 파일을 쓰므로 상대 경로만 쓴다 (@api 별칭 없음)
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
-import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, media, notifications, postMedia, posts, projectMedia, projects, projectSources, type ImportMedia, type ImportStats } from '@lefa/db';
+import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportStats } from '@lefa/db';
 import { db } from '../db';
+import { insertDraftPost } from '../project-media';
 import { imageSize } from '../image';
 import { uniqueSlug } from '../projects';
 import { put, read, remove, storagePath } from '../storage';
@@ -202,10 +203,9 @@ async function asPost(j: Job, g: Group, list: Item[]) {
 }
 
 async function makePost(authorId: string, kind: 'progress' | 'general', body: string, projectId: string | null, list: ImportMedia[], at: Date | null): Promise<string> {
-  const [p] = await db.insert(posts).values({ authorId, kind, body: body.slice(0, 10_000), projectId, visibility: 'draft', ...(at ? { createdAt: at } : {}) }).returning({ id: posts.id });
-  let position = 0;
-  for (const m of list.slice(0, 20)) await db.insert(postMedia).values({ postId: p!.id, mediaId: await toMedia(authorId, m), position: position++ });
-  return p!.id;
+  const ids: string[] = [];
+  for (const m of list.slice(0, 20)) ids.push(await toMedia(authorId, m));
+  return insertDraftPost(authorId, { kind, body, projectId, createdAt: at }, ids);
 }
 
 /** 작업의 임시 파일(압축 · 꺼낸 사진)을 지운다. 만든 프로젝트 · 게시물은 그대로 */
