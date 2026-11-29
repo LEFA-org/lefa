@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm';
 import { connect } from '@lefa/db';
 import * as s from '@lefa/db/schema';
 import { convertRevision, put, readPackage, repoRoot, storagePath, writeCatalog } from '@lefa/pipeline';
+import { lefaEnv, seedAllowed } from '../../api/src/lib/env';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -60,8 +61,8 @@ async function rmStorage() {
 }
 
 export async function seed(url = process.env.DATABASE_URL) {
-  // 시드는 사용자를 비운다 — 운영 환경에서는 절대 돌지 않게 (정말 필요하면 LEFA_ALLOW_SEED=1)
-  if ((process.env.NODE_ENV === 'production' || process.env.LEFA_ENV === 'production') && process.env.LEFA_ALLOW_SEED !== '1') throw new Error('Refusing to seed: this looks like production (NODE_ENV/LEFA_ENV). It would delete every account.');
+  // 시드는 사용자를 비운다 — 스테이징 · 운영에서는 돌지 않게 (정말 필요하면 LEFA_ALLOW_SEED=1)
+  if (!seedAllowed()) throw new Error(`Refusing to seed: this is ${lefaEnv()} (LEFA_ENV/NODE_ENV). It would delete every account.`);
   const { db, client } = connect(url);
   await client`truncate users, media, projects, posts, comments, notifications, jobs, suppliers restart identity cascade`;
   await rmStorage();

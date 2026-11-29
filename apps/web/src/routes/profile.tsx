@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Flag, Globe, Link2, Link as LinkIcon, MapPin, MoreHorizontal, Pencil, Pin } from 'lucide-react';
+import { ClipboardList, Flag, Globe, LayoutDashboard, Link2, Link as LinkIcon, LogOut, MapPin, MoreHorizontal, Package, Pencil, Pin, Settings } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
@@ -14,7 +14,9 @@ import { UrlTabs } from '@/components/UrlTabs';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { DropdownMenu, EmptyState, IconButton, MenuItem, useToast } from '@/ui';
+import { DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
+import { logout } from '@/actions/auth';
+import { useRoot } from '@/lib/root';
 import { compact, profileHref } from '@api/lib/view';
 import type { load } from '@api/loaders/profile';
 
@@ -82,17 +84,25 @@ export default function ProfilePage() {
   );
 }
 
-/** 공유 · ⋯ 메뉴 (링크 복사 · 신고) */
+/** 공유 · ⋯ 메뉴 (링크 복사 · 신고). 내 프로필이면 계정 메뉴도 — 휴대폰에는 머리의 계정 메뉴가 없어서 여기가 Studio · 주문 · 설정 · 로그아웃으로 가는 길이다 */
 function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean }) {
-  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false);
+  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer } = useRoot();
   const copy = async () => { await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: 'Link copied', tone: 'success' }); };
   return (
     <>
       <IconButton variant="ghost" size="md" aria-label="Share profile" icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast)} />
       <DropdownMenu aria-label="More" width={220} trigger={<IconButton variant="ghost" size="md" aria-label="More" icon={<MoreHorizontal size={16} />} />}>
         <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>Copy profile link</MenuItem>
-        {isMe ? <MenuItem icon={<Pencil size={16} />} onClick={() => router.push('/settings/profile')}>Edit profile</MenuItem>
-          : <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>Report profile</MenuItem>}
+        {isMe ? <>
+          <MenuItem icon={<Pencil size={16} />} onClick={() => router.push('/settings/profile')}>Edit profile</MenuItem>
+          <MenuSeparator />
+          <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>Studio</MenuItem>
+          <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>Orders</MenuItem>
+          {viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
+          <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>Settings</MenuItem>
+          <MenuSeparator />
+          <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); router.push('/explore'); router.refresh(); }}>Log out</MenuItem>
+        </> : <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>Report profile</MenuItem>}
       </DropdownMenu>
       {!isMe && <ReportDialog kind="user" targetId={userId} userId={userId} name={name} open={reporting} onOpenChange={setReporting} />}
     </>

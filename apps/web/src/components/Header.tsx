@@ -47,7 +47,7 @@ export function Header() {
         <NavLink href="/explore" match="/explore" plain><Compass size={22} />Explore</NavLink>
         <NavLink href="/search" match="/search" plain><Search size={22} />Search</NavLink>
         <NavLink href={viewer ? '/library' : '/login?next=/library'} match="/library" plain><Bookmark size={22} />Library</NavLink>
-        <NavLink href={viewer?.handle ? `/@${viewer.handle}` : viewer ? '/settings/profile' : '/login'} match="/u/" plain>
+        <NavLink href={viewer?.handle ? `/@${viewer.handle}` : viewer ? '/settings/profile' : '/login'} match={viewer?.handle ? `/@${viewer.handle}` : '/settings/profile'} exact plain>
           {viewer ? <CreatorAvatar c={viewerRef(viewer)} size="xs" /> : <span style={{ width: 22, height: 22, borderRadius: 99, background: 'var(--color-bg-surface-3)' }} />}Profile
         </NavLink>
       </nav>

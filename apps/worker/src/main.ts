@@ -4,11 +4,13 @@ import { claim, litorPackBin, runJob } from '@lefa/pipeline';
 import { runImportJob } from './imports';
 import { sendNotificationMail } from './notify-mail';
 import { sweep } from './sweep';
+import { assertEnv, lefaEnv, redact } from '../../api/src/lib/env';
 
+assertEnv('worker'); // 배포 환경에서 빠진 설정이 있으면 멈춘다
 const { db, client } = connect(process.env.DATABASE_URL);
 let wake: (() => void) | null = null;
 await client.listen('lefa_jobs', () => wake?.());
-console.log(`worker ready — converter ${litorPackBin()}`);
+console.log(`worker ready (${lefaEnv()}) — converter ${litorPackBin()}`);
 
 // 알림 메일 (notify-mail.ts) — 1분마다
 const mail = setInterval(() => { sendNotificationMail(db).then((n) => n && console.log(`notification mail — ${n} sent`)).catch((e) => console.error('[mail]', e)); }, 60_000);
@@ -23,7 +25,7 @@ while (!stopping) {
   if (job) {
     const t = Date.now();
     if (job.kind.startsWith('import_')) await runImportJob(db, job); else await runJob(db, job);
-    console.log(`${job.kind} ${JSON.stringify(job.payload)} — ${Date.now() - t}ms`);
+    console.log(redact(`${job.kind} ${JSON.stringify(job.payload)} — ${Date.now() - t}ms`));
     continue;
   }
   await new Promise<void>((r) => { wake = r; setTimeout(r, 15_000); });

@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { startSession } from '../lib/auth';
 import { googleAuthUrl, googleConfigured, googleProfile, googleUser } from '../lib/google';
 import { safeNext } from '../lib/redirect';
+import { redact } from '@api/lib/env';
 
 const STATE = 'lefa_oauth';
 const COOKIE_PATH = '/api/auth/google';
@@ -33,7 +34,7 @@ export function googleRoutes(app: Hono) {
       await startSession(userId);
       return c.redirect(safeNext(next));
     } catch (e) {
-      console.error('[google]', e);
+      console.error(redact(`[google] ${e instanceof Error ? e.stack ?? e.message : String(e)}`));
       return c.redirect(back(safeNext(next), 'google_failed'));
     }
   });
