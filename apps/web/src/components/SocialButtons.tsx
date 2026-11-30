@@ -1,5 +1,5 @@
 import { Bookmark, Heart } from 'lucide-react';
-import { useOptimistic, useState, useTransition } from 'react';
+import { useEffect, useOptimistic, useState, useTransition } from 'react';
 import { Button, useToast } from 'ultima-ds';
 import { toggleCommentLike, toggleFollow, toggleLike, toggleSave } from '@/actions/social';
 import { compact } from '@api/lib/view';
@@ -31,6 +31,8 @@ export function LikeButton({ postId, liked, count }: { postId: string; liked: bo
 export function SaveButton({ kind, id, saved, label = true, overlay }: { kind: 'post' | 'project'; id: string; saved: boolean; label?: boolean; overlay?: boolean }) {
   const fail = useFail();
   const [on, setOn] = useState(saved);
+  // 다른 곳(컬렉션 팝오버)에서 저장이 바뀌면 따라간다
+  useEffect(() => setOn(saved), [saved]);
   const [, start] = useTransition();
   const click = () => start(async () => { setOn(!on); const r = await toggleSave(kind, id); if (!r.ok) { setOn(on); fail(r, 'save this'); } else setOn(r.on); });
   if (overlay) return (

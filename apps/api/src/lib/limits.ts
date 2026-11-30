@@ -33,6 +33,8 @@ export const LIMITS = {
   aiRunsPerUser: [30, 86_400_000],
   // 구매 계획: 한 사람이 한 시간에 (시세 호출은 캐시 · 하루 한도가 따로 막는다)
   buyPlansPerUser: [30, 3_600_000],
+  // 고객지원 문의: 하루 5건
+  supportPerUser: [5, 86_400_000],
   litorWritesPerToken: [120, 60_000],
 } as const satisfies Record<string, readonly [number, number]>;
 /** 변환을 기다리는 버전은 한 사람에 이만큼까지 */

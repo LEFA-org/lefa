@@ -1,10 +1,11 @@
-import { Ban, Bell, Blocks, Camera, ChevronDown, Images, Link2, Lock, User } from 'lucide-react';
+import { Ban, Bell, Blocks, Camera, ChevronDown, Images, LifeBuoy, Link2, Lock, User } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
 import { logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
 import Link from '@/components/Link';
 import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
+import { ContactForm, RequestList } from '@/components/Support';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { ThemeSwitch } from '@/components/ThemeControls';
 import { apiClientLoader, type Loaded } from '@/lib/api';
@@ -20,7 +21,7 @@ export { HydrateFallback } from '@/components/PageLoading';
 // Figma A01: 왼쪽 세로 메뉴. Connections = 가져오기용 외부 계정(IMP-13) + Litor 토큰 (로그인과는 따로)
 const SECTIONS = [
   ['profile', 'Profile', User], ['account', 'Account & privacy', Lock], ['notifications', 'Notifications', Bell],
-  ['blocked', 'Blocked & reports', Ban], ['connections', 'Connections', Link2],
+  ['blocked', 'Blocked & reports', Ban], ['connections', 'Connections', Link2], ['help', 'Help & support', LifeBuoy],
 ] as const;
 export const meta = ({ params }: { params: { section?: string } }) => {
   const s = SECTIONS.find(([k]) => k === params.section);
@@ -66,6 +67,12 @@ export default function SettingsPage() {
           <>
             <section className="lf-panel"><FormSection title="Blocked people" description="They can’t follow you or comment on your work, and you won’t see their posts."><BlockedList blocked={d.blocked} /></FormSection></section>
             <section className="lf-panel"><FormSection title="Your reports" description="What you reported and where it stands. Reports are private."><ReportList reports={d.reports} /></FormSection></section>
+          </>
+        )}
+        {d.section === 'help' && (
+          <>
+            <section className="lf-panel"><FormSection title="Contact Lefa" description="Hidden content? Open it and press Appeal — that goes straight to review."><ContactForm topics={d.topics} /></FormSection></section>
+            <section className="lf-panel"><FormSection title="Your requests" description="Only Lefa staff who handle your request read it."><RequestList rows={d.requests} /></FormSection></section>
           </>
         )}
         {d.section === 'connections' && (

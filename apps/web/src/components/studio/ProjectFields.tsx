@@ -1,6 +1,6 @@
 import type { ProjectPermissions } from '@lefa/db';
 import { useState } from 'react';
-import { Field, Input, NativeSelect, SegmentedControl, Switch, TagInput, Textarea } from 'ultima-ds';
+import { Checkbox, Field, Input, NativeSelect, SegmentedControl, Switch, Tag, TagInput, Textarea } from 'ultima-ds';
 
 export const CATEGORIES = ['Architecture', 'Castle', 'Creatures', 'Games', 'Mecha', 'Space', 'Town', 'Trains', 'Vehicles', 'Other'];
 export const LICENSES = ['All rights reserved', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-NC 4.0', 'CC BY-NC-SA 4.0', 'CC0 (public domain)'];
@@ -52,7 +52,7 @@ function Row({ title, help, children }: { title: string; help?: string; children
   return <div className="lf-se__row"><div><div className="lf-se__rowtitle">{title}</div>{help && <div className="lf-caption">{help}</div>}</div><div className="lf-se__rowctl">{children}</div></div>;
 }
 
-export function PermissionFields({ p, kind, form, onChange }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void }) {
+export function PermissionFields({ p, kind, form, onChange, rights, published }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void; rights?: { at: string; via: string } | null; published?: boolean }) {
   const who = (name: string, value: string, label: string) => (
     <NativeSelect name={name} form={form} defaultValue={value} aria-label={label}><option value="everyone">Everyone</option><option value="followers">Followers only</option><option value="nobody">Only me</option></NativeSelect>
   );
@@ -62,15 +62,22 @@ export function PermissionFields({ p, kind, form, onChange }: { p: ProjectPermis
       <KindField initial={kind} form={form} onChange={onChange} />
       <Row title="Who can view the 3D model">{who('viewModel', p.viewModel, 'Who can view the 3D model')}</Row>
       <Row title="Who can see the parts list" help="If hidden, the model still shows but part names and numbers don’t.">{who('viewParts', p.viewParts, 'Who can see the parts list')}</Row>
-      <Row title="Source file" help="Redistribution of your original model file">
-        <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label="Source file"><option value="not_shared">Not shared</option><option value="everyone">Anyone can download</option></NativeSelect>
+      <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.">
+        <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label="Download the model file"><option value="not_shared">Not shared</option><option value="everyone">Anyone can download</option></NativeSelect>
       </Row>
-      <Row title="Allow downloads" help="Instructions PDF and parts list CSV"><Switch name="allowDownloads" form={form} defaultChecked={p.allowDownloads} aria-label="Allow downloads" /></Row>
+      <Row title="Download instructions and parts list" help="The PDF and a CSV of the parts"><Switch name="allowDownloads" form={form} defaultChecked={p.allowDownloads} aria-label="Allow downloads" /></Row>
+      <Row title="Others may build and show it" help="A copy built from your instructions, shown with credit"><Switch name="allowBuilds" form={form} defaultChecked={p.allowBuilds !== false} aria-label="Others may build and show it" /></Row>
+      <Row title="Sell instructions or parts" help="Not available yet. Uploading photos or a model never lets anyone sell them."><Tag color="neutral">Off</Tag></Row>
       <Row title="Allow comments"><Switch name="allowComments" form={form} defaultChecked={p.allowComments} aria-label="Allow comments" /></Row>
       <Row title="Allow 3D comments" help="Pins on the model"><Switch name="allow3dComments" form={form} defaultChecked={p.allow3dComments} aria-label="Allow 3D comments" /></Row>
       <Row title="License" help="You keep the copyright. This tells others what they may do.">
         <NativeSelect name="license" form={form} defaultValue={p.license} aria-label="License">{license.map((l) => <option key={l}>{l}</option>)}</NativeSelect>
       </Row>
+      <div className="lf-se__rights">
+        <Checkbox name="rightsConfirmed" form={form} defaultChecked={!!rights} disabled={!!rights && published} onChange={onChange}
+          label={`I made this, or I have the right to share it and these files.${rights ? ` Confirmed ${new Date(rights.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}${rights.via === 'litor' ? ' from Litor' : ''}.` : ' Needed before you publish.'}`} />
+        {rights && published && <input type="hidden" name="rightsConfirmed" form={form} value="on" />}
+      </div>
     </div>
   );
 }

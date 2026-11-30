@@ -140,3 +140,7 @@ a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
 /* 운영 조치 (13-04): 숨긴 내 것 · 숨긴 댓글 */
 .lf-mod-banner { margin-bottom: 16px; }
 .lf-comment__hidden { color: var(--color-feedback-warning); margin-top: 4px; }
+
+/* 고객지원 (Figma SUP01–04) */
+.lf-supmsg[data-staff] { background: var(--color-bg-surface-2); }
+.lf-supmsg__body { white-space: pre-wrap; font-size: 14px; }

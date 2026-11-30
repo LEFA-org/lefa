@@ -3,6 +3,7 @@ import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
 import { deleteProject, saveSnapshot, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
+import { PublishButton } from '@/components/studio/PublishButton';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
@@ -143,8 +144,8 @@ export default function EditProject() {
           </section>
 
           <section className="lf-panel lf-stack lf-se__card" aria-label="Visibility and permissions">
-            <div><h2 className="lf-h2">Visibility &amp; permissions</h2><p className="lf-caption">Viewing the model and sharing the source file are separate settings.</p></div>
-            <PermissionFields p={p.permissions} kind={p.kind} form={FORM} onChange={touch} />
+            <div><h2 className="lf-h2">Rights &amp; permissions</h2><p className="lf-caption">Showing your work on Lefa is the only thing it allows by default. Everything else is your choice, one by one.</p></div>
+            <PermissionFields p={p.permissions} kind={p.kind} form={FORM} onChange={touch} rights={p.rights} published={!!p.publishedAt} />
           </section>
 
           <section className="lf-se__danger" aria-label="Delete project">
@@ -171,7 +172,7 @@ export default function EditProject() {
             <div className="lf-row lf-row--wrap">
               {p.status === 'published'
                 ? <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>Unpublish…</ActionButton>
-                : <ActionButton variant="primary" action={setProjectStatus.bind(null, p.id, 'published')}>Publish</ActionButton>}
+                : <PublishButton id={p.id} needsRights={!p.rights && !p.publishedAt} />}
               {p.status !== 'archived' && <ActionButton variant="ghost" icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>Archive project</ActionButton>}
             </div>
           </section>

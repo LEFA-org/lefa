@@ -4,7 +4,7 @@ import type { ProjectCardData } from '../view';
 import { liveCover } from '../published-media';
 import { blockedBetween, creatorJson, mediaJson, projectPublic, projectVisible, toCreator, toMedia } from './shared';
 
-export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string };
+export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string };
 
 const cardSelect = (viewerId: string | null) => sql`
   select pr.id, pr.title, pr.category, pr.kind, pr.status, pr.updated_at,
@@ -26,17 +26,19 @@ export async function galleryProjects(viewerId: string | null, f: GalleryFilters
   if (f.ownerId) where.push(sql`pr.owner_id = ${f.ownerId}`);
   if (viewerId && !f.ownerId) where.push(sql`not ${blockedBetween(viewerId, sql`pr.owner_id`)}`);
   // 추천 · 인기 목록 (03-09): 검토를 기다리는 신고가 3건 이상이거나 내가 신고한 프로젝트는 빼고 보여 준다
-  if (!f.ownerId && !f.savedBy && !f.q && f.sort !== 'recent') {
+  if (!f.ownerId && !f.savedBy && !f.collectionId && !f.q && f.sort !== 'recent') {
     where.push(sql`(select count(*) from reports r where r.target_kind = 'project' and r.target_id = pr.id and r.status in ('open', 'reviewing')) < 3`);
     if (viewerId) where.push(sql`not exists (select 1 from reports r where r.reporter_id = ${viewerId} and r.target_kind = 'project' and r.target_id = pr.id)`);
   }
   if (f.savedBy) where.push(sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${f.savedBy})`);
+  if (f.collectionId) where.push(sql`exists (select 1 from collection_items ci where ci.collection_id = ${f.collectionId} and ci.project_id = pr.id)`);
   if (f.category) where.push(sql`lower(pr.category) = lower(${f.category})`);
   if (f.buildable) where.push(sql`pr.kind = 'buildable'`);
   if (f.has3d) where.push(sql`exists (select 1 from revisions rv where rv.id = pr.current_revision_id and rv.status = 'ready' and (rv.capabilities->>'view3d')::boolean)`);
   if (f.q) { const like = `%${f.q.replace(/[%_]/g, '')}%`; where.push(sql`(pr.title ilike ${like} or pr.description ilike ${like} or exists (select 1 from unnest(pr.tags) t where t ilike ${like}))`); }
   const popularity = sql`((select count(*) from saves s where s.target_kind = 'project' and s.target_id = pr.id) * 2 + (select count(*) from posts po join likes l on l.post_id = po.id where po.project_id = pr.id))`;
-  const order = f.savedBy ? sql`(select created_at from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${f.savedBy}) desc`
+  const order = f.collectionId ? sql`(select added_at from collection_items ci where ci.collection_id = ${f.collectionId} and ci.project_id = pr.id) desc`
+    : f.savedBy ? sql`(select created_at from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${f.savedBy}) desc`
     : f.sort === 'recent' ? sql`coalesce(pr.published_at, pr.updated_at) desc`
     : f.sort === 'popular' ? sql`${popularity} desc, pr.published_at desc`
     : sql`(${popularity} + 1) / power(extract(epoch from (now() - coalesce(pr.published_at, pr.updated_at))) / 86400 + 2, 0.8) desc`;

@@ -1,3 +1,4 @@
+import { publishProject } from '../lib.mjs';
 // E2E-04 · create a project, upload a model and publish
 export default {
   name: 'create a project, upload a model and publish',
@@ -11,7 +12,7 @@ export default {
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
-    await p.getByRole('button', { name: 'Publish' }).click();
+    await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
   },
 };

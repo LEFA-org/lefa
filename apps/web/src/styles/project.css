@@ -204,3 +204,8 @@
 .lf-proj-src__icon { display: inline-flex; padding: 8px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); flex: none; }
 .lf-proj-src__name { font-size: 14px; }
 a.lf-proj-src__name:hover, .lf-proj-src a:hover .lf-proj-src__name { text-decoration: underline; }
+/* 이용 허락 (LIC02) */
+.lf-proj-license { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; font-size: 14px; }
+.lf-proj-license > div { display: flex; justify-content: space-between; gap: 12px; }
+.lf-proj-license dt { color: var(--color-text-secondary); }
+.lf-proj-license dd { margin: 0; text-align: right; }

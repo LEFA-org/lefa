@@ -51,17 +51,28 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   const permissions: ProjectPermissions = {
     viewModel: who('viewModel'), viewParts: who('viewParts'), sourceFile: form.get('sourceFile') === 'everyone' ? 'everyone' : 'not_shared', allowDownloads: form.get('allowDownloads') === 'on',
     allowComments: form.get('allowComments') === 'on', allow3dComments: form.get('allow3dComments') === 'on', license: str(form, 'license', 80) || 'All rights reserved',
+    allowBuilds: form.get('allowBuilds') === 'on',
   };
+  // 권리 확인 (13-06): 체크하면 그때를 남기고, 공개한 적이 없으면 체크를 풀 수 있다
+  const rights = form.get('rightsConfirmed') === 'on' ? (p.rights ?? { by: v.id, at: new Date().toISOString(), via: 'studio' as const }) : p.publishedAt ? p.rights : null;
   await db.update(projects).set({ title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
-    kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, updatedAt: new Date() }).where(eq(projects.id, id));
+    kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, updatedAt: new Date() }).where(eq(projects.id, id));
+  if (rights && !p.rights) await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Saved' };
 }
 
-export async function setProjectStatus(id: string, status: 'draft' | 'published' | 'private' | 'archived'): Promise<ActionState> {
+/** confirmRights: 처음 공개할 때 Publish 대화상자의 권리 확인 체크 (13-06) */
+export async function setProjectStatus(id: string, status: 'draft' | 'published' | 'private' | 'archived', confirmRights = false): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
+  // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
+  if (status === 'published' && !p.rights && !p.publishedAt) {
+    if (!confirmRights) return { error: 'Open the project and press Publish to confirm that you made it or have the right to share it.' };
+    await db.update(projects).set({ rights: { by: v.id, at: new Date().toISOString(), via: 'studio' } }).where(eq(projects.id, id));
+    await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
+  }
   await db.transaction(async (tx) => {
     await tx.update(projects).set(statusChange(p, status)).where(eq(projects.id, id));
     if (status === 'published') await publishMedia(id, tx); // 다시 공개할 때도 지금 사진 · 표지 · 설명서로

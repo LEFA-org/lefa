@@ -86,7 +86,7 @@
 | 03-07 | Done | 대상이 지워진 경우의 테스트 없음 |
 | 03-08 | Done | 댓글 좋아요 알림(`comment_like`, 좋아요 설정을 따른다). 게시물 · 댓글 모두: 한 사람의 좋아요는 한 번만 알리고, 읽기 전에 취소하면 거둬들이고, 다시 눌러도 또 알리지 않는다. 자기 것 · 차단한 사이는 알리지 않는다 (`moderation.int.test.ts`) |
 | 03-09 | Done | `docs/discovery.md`: For you(반응 ÷ 시간, 팔로우 ×2, 한 사람 두 개까지) · Trending · Following, 콜드 스타트(7일), 추천에서 검토 대기 신고 3건 이상 · 내가 신고한 것 제외. 숨김 · 정지 · 비공개 · 차단은 어디서나 |
-| 03-10 | Missing | 컬렉션 |
+| 03-10 | Done | 저장한 프로젝트의 이름 있는 컬렉션(COL01–03). 기본 비공개, 공개면 프로필 · /collections/:id에 — 보는 사람이 볼 수 있는 프로젝트만. 담으면 저장, 저장을 풀면 모든 컬렉션에서 빠짐, 컬렉션을 지워도 저장은 남음. 100개 · 500개 한도 (`collections-support.int.test.ts`, E2E 24) |
 
 ## 04 프로젝트 · Studio
 
@@ -245,12 +245,12 @@
 | 13-03 | Done | Ops › Reports(MOD01 · 02): 같은 대상의 신고는 한 줄, 대기 → 검토 중(맡기) → 조치 · 기각, 신고자의 기각 비율 표시(악의적 신고), 이의 제기 목록. staff만 |
 | 13-04 | Done | 게시물 · 프로젝트 · 댓글 숨김(`hidden_at`), 계정 정지(`suspended_until` — 세션 · 토큰 삭제, 로그인 시 사유 · 이의 제기). 검색 · 피드 · 프로필 · 파일 · 직접 주소 모두(`postVisible` 등 한 곳). 주인은 사유를 보고 한 번 이의 제기, 운영자가 받아들이면 복구. 알림은 끌 수 없고 메일로도. E2E `23-moderation`(E2E-15) |
 | 13-05 | Human | 저작권 정책(초안만 있다) |
-| 13-06 | Partial | `sourceFile` 권한이 저장만 되고 쓰이지 않는다, 권리 확인을 저장하지 않는다 |
+| 13-06 | Done | Rights & permissions(LIC01): 보여 주기 · 모델 파일 내려받기(`/api/projects/:id/model-file`, 허락했을 때만) · 설명서 · 부품 목록 · 만들어 보이기(`allowBuilds`) · 판매(없음)를 따로. 처음 공개할 때 권리 확인(Publish 대화상자, `projects.rights`, 감사 로그) — Litor의 Publish는 via litor로 남김. 프로젝트 페이지 License & use 카드(LIC02): 공개는 판매 허락이 아니다 |
 | 13-07 | Done | Litor 샘플이 LDraw OMR의 Voltron(21311-1, Orion Pobursky, CC BY 2.0)으로 바뀌어 허락이 필요 없다. seed는 출처 · 라이선스를 설명과 라이선스 칸에 그대로 적는다 |
 | 13-08 | Done | `audit_log`: 신고 · 숨김 · 복구 · 정지 · 이의 제기 · 공개 버전 변경(Studio · Litor) · 프로젝트 상태. 메일 · 메시지 본문 · 결제 정보 없이 actor/target/action/time, Ops › Audit log(staff만). 결제 · 환불은 상거래 이벤트(`payment_events`)에 따로 |
 | 13-09 | Missing | 백업 · 복구 |
 | 13-10 | Missing | 모니터링 · 경보 |
-| 13-11 | Missing | 고객지원 |
+| 13-11 | Done | Settings › Help & support(문의 · 내 문의, SUP01–02), Ops › Support(SUP03–04). Lefa 차례 · 사용자 차례 · 닫힘, 답장은 알림 + 메일(끌 수 없음). 운영자는 이름 · 핸들로 처리, 메일은 Show email → 감사 로그. 비밀번호 · 카드 번호 같은 것은 받지 않음, 하루 5건 |
 | 14-01 | Human | 정책 확정. 개인정보 페이지가 실제 동작(공개 미디어 URL)과 다르다 |
 | 14-02 | Missing | 베타 게이트 |
 | 14-03 | Partial | 실제 사용자 여정 미검증 |

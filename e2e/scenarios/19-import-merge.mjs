@@ -1,3 +1,4 @@
+import { publishProject } from '../lib.mjs';
 // 06-10 · 06-17 · 06-18: Instagram 압축을 공개된 작품에 더하기 — 기간으로 고르기 → 합치기 전 요약 → 원래 날짜는 따로
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -37,7 +38,7 @@ export default {
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.locator('.lf-se__cover img').waitFor({ timeout: 10000 });
-    await p.getByRole('button', { name: 'Publish', exact: true }).click();
+    await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
 
     // 압축 올리기 → 모으기 → 고르기

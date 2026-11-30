@@ -1,4 +1,5 @@
 import { getViewer } from '@api/lib/auth';
+import { collectionsOf } from '@api/lib/collections';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { postsByAuthor } from '@api/lib/queries/posts';
 import { categories, galleryProjects, latestCover, projectCardsByIds } from '@api/lib/queries/projects';
@@ -14,12 +15,14 @@ export async function load({ params, sp }: LoadArgs) {
   if (!p) notFound();
   const tab = sp.tab === 'posts' ? 'posts' as const : 'projects' as const;
   const sort = (['recommended', 'popular'] as const).find((s) => s === sp.sort) ?? 'recent';
-  const [projects, posts, featured, cover, cats] = await Promise.all([
+  const [projects, posts, featured, cover, cats, collections] = await Promise.all([
     tab === 'projects' ? galleryProjects(vid, { ownerId: p.id, sort, category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1' }, 60) : null,
     tab === 'posts' ? postsByAuthor(vid, p.id) : null,
     projectCardsByIds(vid, p.featuredIds.slice(0, 3)),
     p.cover ? null : latestCover(p.id),
     tab === 'projects' ? categories() : null,
+    // 공개 컬렉션 (03-10) — 내 프로필이면 비공개도
+    collectionsOf(p.id, { viewerId: vid }),
   ]);
-  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid };
+  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid, collections: collections.filter((c) => c.count > 0 || vid === p.id) };
 }
