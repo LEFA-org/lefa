@@ -1,5 +1,6 @@
 import { getViewer } from '@api/lib/auth';
 import { hiddenNotice } from '@api/lib/moderation';
+import { recordView } from '@api/lib/stats';
 import type { Status } from '@api/lib/parts/compare';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
@@ -20,6 +21,7 @@ export async function load({ params, sp }: LoadArgs) {
   const viewerId = viewer?.id ?? null;
   const p = await projectById(viewerId, params.id!);
   if (!p) notFound();
+  void recordView('project', p.id, p.owner.id, viewerId); // 통계 (04-10) — 기다리지 않는다
   const sel = sp.v ? p.revisions.find((r) => String(r.number) === sp.v && r.status === 'ready') ?? p.current : p.current;
   const access = sel ? await revisionAccess(viewerId, sel.id) : null;
   const has3d = !!(sel && sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);

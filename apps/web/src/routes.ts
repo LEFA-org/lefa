@@ -69,6 +69,8 @@ export default [
       route('projects/new', 'routes/studio-project-new.tsx'),
       route('projects/:id', 'routes/studio-project.tsx'),
       route('projects/:id/versions', 'routes/studio-versions.tsx'),
+      route('projects/:id/versions/compare', 'routes/studio-compare.tsx'),
+      route('stats', 'routes/studio-stats.tsx'),
       route('posts', 'routes/studio-posts.tsx'),
       route('posts/new', 'routes/studio-post-new.tsx'),
       route('posts/:id', 'routes/studio-post.tsx'),

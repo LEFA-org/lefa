@@ -195,3 +195,34 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__link { gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); flex-wrap: nowrap; }
 .lf-se__linkicon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
 .lf-se__rights { padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--color-border-subtle); }
+/* 피드백 일괄 처리 (04-09) */
+.lf-sf__li { display: flex; align-items: stretch; }
+.lf-sf__pick { display: flex; align-items: flex-start; padding: 18px 0 0 14px; }
+.lf-sf__li > .lf-sf__item { flex: 1; min-width: 0; }
+.lf-sf__bulk { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.lf-sf__confirm { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+/* 버전 비교 (04-08) */
+.lf-cmp__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .lf-cmp__pair { grid-template-columns: 1fr; } }
+.lf-cmp__stage { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--lf-stage-bg); }
+.lf-cmp__canvas { position: absolute; inset: 0; }
+.lf-cmp__label { position: absolute; top: 10px; left: 10px; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: var(--color-bg-surface-1); color: var(--color-text-secondary); }
+.lf-cmp__loading { position: absolute; inset: auto 20% 45% 20%; text-align: center; }
+.lf-cmp__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.lf-cmp__row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-cmp__row:hover, .lf-cmp__row[aria-current] { background: var(--color-bg-surface-2); }
+.lf-cmp__n { font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; font-weight: 500; }
+/* 통계 (04-10) */
+.lf-cstats__kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .lf-cstats__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lf-cstats__num { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-cstats [data-trend="up"] { color: var(--color-feedback-success); }
+.lf-cstats [data-trend="down"] { color: var(--color-feedback-danger); }
+.lf-cstats__bars { display: flex; align-items: flex-end; gap: 3px; height: 140px; }
+.lf-cstats__bar { flex: 1; min-width: 2px; border-radius: 3px 3px 0 0; background: var(--color-text-tertiary); }
+.lf-cstats__bar:hover { background: var(--color-text-secondary); }
+.lf-cstats__table { padding: 4px 0; }
+.lf-cstats__tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 90px); gap: 8px; padding: 10px 16px; align-items: center; }
+.lf-cstats__tr + .lf-cstats__tr { border-top: 1px solid var(--color-border-subtle); }
+.lf-cstats__tr > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .lf-cstats__tr { grid-template-columns: minmax(0, 1fr) repeat(4, 56px); padding: 10px 12px; } }

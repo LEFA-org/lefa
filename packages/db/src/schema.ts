@@ -332,6 +332,15 @@ export const collectionItems = pgTable('collection_items', {
   addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.collectionId, t.projectId] })]);
 
+// ── 조회 (04-10): 하루에 한 사람(또는 브라우저) 한 번. visitor는 그날의 소금으로 만든 해시라 날을 넘어 이어지지 않고, IP · 브라우저 정보는 남기지 않는다
+export const pageViews = pgTable('page_views', {
+  targetKind: text('target_kind').$type<'post' | 'project'>().notNull(),
+  targetId: uuid('target_id').notNull(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(),
+  visitor: text('visitor').notNull(),
+}, (t) => [primaryKey({ columns: [t.targetKind, t.targetId, t.day, t.visitor] }), index('page_views_owner_idx').on(t.ownerId, t.day)]);
+
 // ── 고객지원 (13-11): 문의 · 답장. 운영자는 이름 · 핸들만 보고, 메일은 "Show email"로 볼 때 감사 로그에 남는다
 export const supportRequests = pgTable('support_requests', {
   id: id(),

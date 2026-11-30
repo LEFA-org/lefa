@@ -99,9 +99,9 @@
 | 04-05 | Partial | 표지는 갤러리 사진만(고침). 남은 것: 사진 순서 바꾸기 |
 | 04-06 | Done | 실패해도 current가 그대로인지 단언하는 테스트 없음 |
 | 04-07 | Done | — |
-| 04-08 | Partial | Studio 비교 버튼이 "Soon", 버전 간 부품 차이 없음 |
-| 04-09 | Missing | 피드백 일괄 처리 |
-| 04-10 | Missing | 기간별 통계 · 조회수 |
+| 04-08 | Done | Studio › Model versions › Compare versions(S05 compare + pins): 안정 부품 ID로 두 버전을 견줘 더해짐 · 빠짐 · 바뀜(색 · 움직임 · 다른 부품)을 부품 · 색마다 묶고, 두 3D 칸에 색을 입혀 줄을 누르면 둘 다 그 부품으로. 카메라 맞추기. 지금 버전의 핀이 새 버전으로 가면 어떻게 되는지(Publish와 같은 pinImpact) (`studio-tools.int.test.ts`, E2E 25) |
+| 04-09 | Done | Feedback Manager에서 여러 핀을 골라 Mark resolved · Reopen(S04 bulk): 확인 대화상자, 핀마다 권한 확인, 안 된 것은 까닭과 함께 남겨 두고 된 것은 그대로(부분 실패, "Resolved 2 of 3"). 한 번에 100개 |
+| 04-10 | Done | Studio › Stats(ST01): 7 · 30 · 90일의 조회 · 저장 · 좋아요 · 댓글 · 새 팔로워와 그 앞 기간 견줌, 날마다 조회, 작품마다. 조회는 하루 한 사람(또는 브라우저) 한 번 — 날마다 바뀌는 소금의 해시만 남기고 IP · 브라우저 정보는 저장하지 않음, 주인 · 봇 제외(`page_views`). 다른 사이트 숫자는 더하지 않고 주인만 본다 |
 
 ## 05 3D Viewer · 피드백
 
