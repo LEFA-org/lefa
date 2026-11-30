@@ -1,13 +1,14 @@
 // Studio › Import — 가져오기 단계마다의 액션. 프로젝트 · 게시물은 초안으로만 만든다 (공개는 Studio에서 직접)
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { importGroups, importItems, importJobs, projects } from '@lefa/db';
+import { importGroups, importItems, importJobs, projectMedia, projects } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { suggestGroups } from '@api/lib/import/group';
 import { cleanupImport, importedBefore, stashMedia } from '@api/lib/import/run';
+import { MAX_GALLERY } from '@api/lib/project-media';
 import { revalidatePath } from '@api/request';
 
 export type ImportResult = { ok?: boolean; error?: string; message?: string; id?: string; added?: number; skipped?: string[] } | undefined;
@@ -150,6 +151,8 @@ export async function createDrafts(jobId: string, review: ReviewInput[], rightsC
   if (!o) return { error: 'This import is gone.' };
   if (!rightsConfirmed) return { error: 'Confirm that you own or have permission to post this content.' };
   if (o.j.status === 'processing') return { ok: true };
+  const room = await roomProblem(jobId, o.v.id);
+  if (room) return { error: room };
   for (const r of review) {
     await db.update(importGroups).set({ title: r.title.trim().slice(0, 120) || 'Untitled creation', description: r.description.slice(0, 10_000), category: r.category.slice(0, 40),
       tags: [...new Set(r.tags.map((t) => t.toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 12) })
@@ -158,6 +161,25 @@ export async function createDrafts(jobId: string, review: ReviewInput[], rightsC
   await db.update(importJobs).set({ status: 'processing', stats: { ...o.j.stats, progress: 0, stage: 'Waiting to start' }, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
   await enqueue(db, 'import_process', { jobId });
   return { ok: true };
+}
+
+/** 갤러리 한도 (06-05 · 06-17): 새 프로젝트는 100장까지, 기존 프로젝트는 남은 자리만큼. 만들기 전에 알려 준다 */
+async function roomProblem(jobId: string, userId: string): Promise<string | null> {
+  const groups = await db.select().from(importGroups).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
+  const items = await db.select({ groupId: importItems.groupId, role: importItems.role, media: importItems.media }).from(importItems)
+    .where(and(eq(importItems.jobId, jobId), eq(importItems.selected, true), eq(importItems.status, 'ok')));
+  for (const g of groups) {
+    if (g.mode === 'post') continue;
+    const n = items.filter((i) => i.groupId === g.id && i.role !== 'build_log').reduce((a, i) => a + i.media.length, 0);
+    if (g.mode === 'project') { if (n > MAX_GALLERY) return `“${g.title}” has ${n} photos — a project holds up to ${MAX_GALLERY}. Split it in Organize.`; continue; }
+    if (!g.targetProjectId) return 'Pick one of your projects to add to.';
+    const [p] = await db.select({ title: projects.title, n: sql<number>`(select count(*)::int from ${projectMedia} where ${projectMedia.projectId} = ${projects.id})` }).from(projects)
+      .where(and(eq(projects.id, g.targetProjectId), eq(projects.ownerId, userId)));
+    if (!p) return 'Pick one of your projects to add to.';
+    const room = Math.max(0, MAX_GALLERY - p.n);
+    if (n > room) return `“${p.title}” has room for ${room} more photo${room === 1 ? '' : 's'}, and this adds ${n}. Move some to another group or leave them out in Organize.`;
+  }
+  return null;
 }
 
 /** 실패한 묶음만 다시 */

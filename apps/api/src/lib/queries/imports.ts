@@ -71,7 +71,14 @@ export async function importJobDetail(userId: string, id: string) {
 
 /** 기존 프로젝트에 더하기 — 고를 수 있는 내 프로젝트 */
 export async function myProjectChoices(userId: string) {
-  return db.select({ id: projects.id, title: projects.title, status: projects.status }).from(projects).where(and(eq(projects.ownerId, userId), ne(projects.status, 'archived'))).orderBy(desc(projects.updatedAt)).limit(100);
+  // 합치기 전 요약 (06-17): 지금 갤러리 수 · 제작 기록 수 · 현재 모델 버전 · 표지
+  const rows = await db.select({ id: projects.id, title: projects.title, status: projects.status,
+    photos: sql<number>`(select count(*)::int from project_media pm where pm.project_id = ${projects.id})`,
+    logs: sql<number>`(select count(*)::int from posts po where po.project_id = ${projects.id} and po.kind = 'progress')`,
+    version: sql<number | null>`(select r.number from revisions r where r.id = ${projects.currentRevisionId})`,
+    coverKey: sql<string | null>`(select m.storage_key from media m where m.id = ${projects.coverMediaId})` })
+    .from(projects).where(and(eq(projects.ownerId, userId), ne(projects.status, 'archived'))).orderBy(desc(projects.updatedAt)).limit(100);
+  return rows.map(({ coverKey, ...r }) => ({ ...r, coverUrl: coverKey ? mediaUrl(coverKey) : null }));
 }
 
 /** 공개 프로젝트의 "Original sources" */

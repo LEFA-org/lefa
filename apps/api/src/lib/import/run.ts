@@ -2,9 +2,9 @@
 // 워커도 이 파일을 쓰므로 상대 경로만 쓴다 (@api 별칭 없음)
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
-import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, importSeen, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportStats } from '@lefa/db';
+import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, importSeen, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportOrigin, type ImportStats } from '@lefa/db';
 import { db } from '../db';
-import { insertDraftPost } from '../project-media';
+import { galleryFull, insertDraftPost, MAX_GALLERY } from '../project-media';
 import { imageSize } from '../image';
 import { uniqueSlug } from '../projects';
 import { put, read, remove, storagePath } from '../storage';
@@ -119,9 +119,9 @@ async function copyToMine(ownerId: string, m: ImportMedia): Promise<Copied> {
   await put(key, await read(m.key));
   return { ownerId, key, m };
 }
-async function recordMedia(tx: Tx, c: Copied): Promise<string> {
+async function recordMedia(tx: Tx, c: Copied, origin: ImportOrigin): Promise<string> {
   const kind = c.m.mime.startsWith('video/') ? 'video' as const : 'image' as const;
-  const [row] = await tx.insert(media).values({ ownerId: c.ownerId, kind, storageKey: c.key, mime: c.m.mime, width: c.m.width, height: c.m.height, bytes: c.m.bytes, durationS: c.m.durationS ?? null }).returning({ id: media.id });
+  const [row] = await tx.insert(media).values({ ownerId: c.ownerId, kind, storageKey: c.key, mime: c.m.mime, width: c.m.width, height: c.m.height, bytes: c.m.bytes, durationS: c.m.durationS ?? null, origin }).returning({ id: media.id });
   return row!.id;
 }
 /** 항목을 가져왔다고 적는다 — 다음 가져오기에서 중복으로 알아보게 */
@@ -131,6 +131,12 @@ async function markImported(tx: Tx, userId: string, it: Item, set: { projectId?:
 }
 
 const PROVIDER = { instagram: 'instagram', files: 'files', flickr: 'flickr', rebrickable: 'rebrickable', url: 'url' } as const;
+
+/** 원래 올린 곳 (06-18) — 원래 날짜는 여기만 둔다. Lefa의 만든 날짜 · 좋아요 · 댓글과 섞지 않는다 */
+const originOf = (j: Job, it: Item): ImportOrigin => ({ provider: PROVIDER[j.source], externalId: it.externalId, url: it.sourceUrl, postedAt: it.takenAt?.toISOString() ?? null, account: j.stats.account ?? null });
+/** 프로젝트 출처 링크: 게시물 주소가 없으면(Instagram 내보내기에는 없다) 계정 주소 */
+const accountUrl = (j: Job) => (j.source === 'instagram' && j.stats.account && /^[\w.]{1,30}$/.test(j.stats.account) ? `https://www.instagram.com/${j.stats.account}/` : null);
+const galleryMedia = (list: Item[]) => list.filter((i) => i.role !== 'build_log').reduce((n, i) => n + i.media.length, 0);
 
 export async function processImport(jobId: string): Promise<void> {
   const j = await job(jobId);
@@ -170,11 +176,14 @@ type Group = typeof importGroups.$inferSelect;
 type Item = typeof importItems.$inferSelect;
 
 async function asProject(j: Job, g: Group, list: Item[]) {
-  let projectId = g.mode === 'existing' ? g.targetProjectId : g.projectId; // 다시 돌 때: 앞서 만든 프로젝트를 이어 쓴다
+  if (g.mode === 'existing') return mergeInto(j, g, list);
+  let projectId = g.projectId; // 다시 돌 때: 앞서 만든 프로젝트를 이어 쓴다
   if (projectId) {
     const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, j.userId)));
-    if (!p) { if (g.mode === 'existing') throw new Error('The project to add to is gone.'); projectId = null; }
+    if (!p) projectId = null;
   }
+  // 갤러리 한도 (06-05): 처음 만들 때 넘으면 아무것도 만들지 않는다
+  if (!projectId && galleryMedia(list) > MAX_GALLERY) throw new Error(`This group has ${galleryMedia(list)} photos — a project holds up to ${MAX_GALLERY}. Split it in Organize.`);
   if (!projectId) {
     const slug = await uniqueSlug(j.userId, g.title);
     const cover = list.find((i) => i.role === 'cover') ?? list.at(-1)!;
@@ -191,52 +200,91 @@ async function asProject(j: Job, g: Group, list: Item[]) {
     // 항목 하나 = 한 트랜잭션: 사진 기록 · 갤러리 · 가져옴 표시가 같이 남거나 같이 없다
     await db.transaction(async (tx) => {
       for (const c of copied) {
-        const id = await recordMedia(tx, c);
+        const id = await recordMedia(tx, c, originOf(j, it));
         await tx.insert(projectMedia).values({ projectId: projectId!, mediaId: id, position: position++ });
         if ((g.coverKey ? c.m.key === g.coverKey : it.role === 'cover') && !coverId) coverId = id;
       }
       await markImported(tx, j.userId, it, { projectId });
     });
   }
-  if (g.mode !== 'existing') {
-    // 표지: 고른 것, 없으면(다시 돌아 앞에서 이미 넣었으면) 갤러리 첫 장
-    const [p] = await db.select({ cover: projects.coverMediaId }).from(projects).where(eq(projects.id, projectId!));
-    if (coverId || !p?.cover) {
-      const [first] = coverId ? [{ id: coverId }] : await db.select({ id: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, projectId!)).orderBy(asc(projectMedia.position)).limit(1);
-      if (first) await db.update(projects).set({ coverMediaId: first.id }).where(eq(projects.id, projectId!));
-    }
+  // 표지: 고른 것, 없으면(다시 돌아 앞에서 이미 넣었으면) 갤러리 첫 장
+  const [p] = await db.select({ cover: projects.coverMediaId }).from(projects).where(eq(projects.id, projectId!));
+  if (coverId || !p?.cover) {
+    const [first] = coverId ? [{ id: coverId }] : await db.select({ id: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, projectId!)).orderBy(asc(projectMedia.position)).limit(1);
+    if (first) await db.update(projects).set({ coverMediaId: first.id }).where(eq(projects.id, projectId!));
   }
-  // 제작 기록: 원래 올린 날짜 그대로 진행 게시물 초안
+  // 제작 기록: 진행 게시물 초안 (원래 올린 날짜는 origin에, 만든 날짜는 지금)
   for (const it of list.filter((i) => i.role === 'build_log' && i.status !== 'imported')) {
-    await makePost(j.userId, 'progress', it.caption, projectId, it.media, it.takenAt, (tx, postId) => markImported(tx, j.userId, it, { projectId, postId }));
+    const copied = await copyAll(j.userId, it.media.slice(0, 20));
+    await db.transaction(async (tx) => { await logPost(tx, j, it, projectId!, copied); });
   }
-  // 원본 출처 (외부 플랫폼에서 온 것만, 다시 돌아도 하나)
-  const [hasSource] = await db.select({ id: projectSources.id }).from(projectSources).where(and(eq(projectSources.projectId, projectId!), eq(projectSources.provider, PROVIDER[j.source])));
-  if (j.source !== 'files' && !hasSource) {
-    const first = list.reduce((a, b) => ((a.takenAt?.getTime() ?? 0) <= (b.takenAt?.getTime() ?? 0) ? a : b));
-    await db.insert(projectSources).values({ projectId: projectId!, provider: PROVIDER[j.source], url: first.sourceUrl, label: j.stats.account ? `@${j.stats.account}` : '', sharedAt: first.takenAt });
-  }
+  await db.transaction(async (tx) => { await addSource(tx, j, projectId!, list); });
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId!));
   await db.update(importGroups).set({ projectId }).where(eq(importGroups.id, g.id));
 }
 
+/** 기존 프로젝트에 더하기 (06-17): 사진 · 제작 기록 · 출처를 한 트랜잭션에 — 하나라도 실패하면 프로젝트는 그대로.
+ *  제목 · 설명 · 표지 · 3D · 부품 · 댓글은 건드리지 않는다. 공개된 프로젝트면 새 사진은 "Publish changes" 전까지 보이지 않는다 (08-07) */
+async function mergeInto(j: Job, g: Group, list: Item[]) {
+  const projectId = g.targetProjectId;
+  if (!projectId) throw new Error('Pick a project to add to.');
+  const todo = list.filter((i) => i.status !== 'imported');
+  const copied = new Map<string, Copied[]>();
+  try {
+    for (const it of todo) copied.set(it.id, await copyAll(j.userId, it.role === 'build_log' ? it.media.slice(0, 20) : it.media));
+    await db.transaction(async (tx) => {
+      // 주인 확인 · 동시에 다른 사진이 들어오지 않게 프로젝트를 잠근다
+      const [p] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, j.userId), sql`${projects.status} <> 'archived'`)).for('update');
+      if (!p) throw new Error('The project to add to is gone, or isn’t yours.');
+      const [{ n, pos } = { n: 0, pos: -1 }] = await tx.select({ n: sql<number>`count(*)::int`, pos: max(projectMedia.position) }).from(projectMedia).where(eq(projectMedia.projectId, projectId)) as { n: number; pos: number | null }[];
+      const full = galleryFull(Math.max(0, MAX_GALLERY - n), galleryMedia(todo));
+      if (full) throw new Error(full);
+      let position = (pos ?? -1) + 1;
+      for (const it of todo.filter((i) => i.role !== 'build_log')) {
+        for (const c of copied.get(it.id)!) await tx.insert(projectMedia).values({ projectId, mediaId: await recordMedia(tx, c, originOf(j, it)), position: position++ });
+        await markImported(tx, j.userId, it, { projectId });
+      }
+      for (const it of todo.filter((i) => i.role === 'build_log')) await logPost(tx, j, it, projectId, copied.get(it.id)!);
+      await addSource(tx, j, projectId, list);
+      await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId));
+      await tx.update(importGroups).set({ projectId }).where(eq(importGroups.id, g.id));
+    });
+  } catch (e) {
+    // 복사해 둔 파일은 기록이 없으니 지운다 (임시 파일은 다시 시도할 수 있게 남는다)
+    for (const cs of copied.values()) for (const c of cs) await remove(c.key).catch(() => {});
+    throw e;
+  }
+}
+
+async function copyAll(ownerId: string, list: ImportMedia[]): Promise<Copied[]> {
+  const out: Copied[] = []; for (const m of list) out.push(await copyToMine(ownerId, m)); return out;
+}
+/** 제작 기록 글 하나 (초안) */
+async function logPost(tx: Tx, j: Job, it: Item, projectId: string, copied: Copied[]) {
+  const ids: string[] = []; for (const c of copied) ids.push(await recordMedia(tx, c, originOf(j, it)));
+  const postId = await insertDraftPost(j.userId, { kind: 'progress', body: it.caption, projectId, origin: originOf(j, it) }, ids, tx);
+  await markImported(tx, j.userId, it, { projectId, postId });
+}
+/** 원본 출처 (외부 플랫폼에서 온 것만, 다시 돌아도 하나) */
+async function addSource(tx: Tx, j: Job, projectId: string, list: Item[]) {
+  if (j.source === 'files') return;
+  const [has] = await tx.select({ id: projectSources.id }).from(projectSources).where(and(eq(projectSources.projectId, projectId), eq(projectSources.provider, PROVIDER[j.source])));
+  if (has) return;
+  const first = list.reduce((a, b) => ((a.takenAt?.getTime() ?? 0) <= (b.takenAt?.getTime() ?? 0) ? a : b));
+  await tx.insert(projectSources).values({ projectId, provider: PROVIDER[j.source], url: first.sourceUrl ?? accountUrl(j), label: j.stats.account ? `@${j.stats.account}` : '', sharedAt: first.takenAt });
+}
+
+/** 게시물 초안 하나 (여러 원본 글을 합칠 수 있다). 원래 날짜는 가장 늦게 올린 글 */
 async function asPost(j: Job, g: Group, list: Item[]) {
   if (g.postId) return; // 다시 돌 때: 이미 만들었다
   const body = [g.description || list.map((i) => i.caption).filter(Boolean).join('\n\n')].join('').slice(0, 10_000);
-  await makePost(j.userId, 'general', body, null, list.flatMap((i) => i.media), list.at(-1)!.takenAt, async (tx, postId) => {
+  const parts: [Item, Copied][] = [];
+  for (const it of list) for (const m of it.media) { if (parts.length >= 20) break; parts.push([it, await copyToMine(j.userId, m)]); }
+  await db.transaction(async (tx) => {
+    const ids: string[] = []; for (const [it, c] of parts) ids.push(await recordMedia(tx, c, originOf(j, it)));
+    const postId = await insertDraftPost(j.userId, { kind: 'general', body, projectId: null, origin: originOf(j, list.at(-1)!) }, ids, tx);
     for (const it of list) await markImported(tx, j.userId, it, { postId });
     await tx.update(importGroups).set({ postId }).where(eq(importGroups.id, g.id));
-  });
-}
-
-/** 게시물 초안 하나 — 사진 복사 뒤, 사진 기록 · 게시물 · after(가져옴 표시)를 한 트랜잭션에 */
-async function makePost(authorId: string, kind: 'progress' | 'general', body: string, projectId: string | null, list: ImportMedia[], at: Date | null, after: (tx: Tx, postId: string) => Promise<void>): Promise<string> {
-  const copied: Copied[] = []; for (const m of list.slice(0, 20)) copied.push(await copyToMine(authorId, m));
-  return db.transaction(async (tx) => {
-    const ids: string[] = []; for (const c of copied) ids.push(await recordMedia(tx, c));
-    const postId = await insertDraftPost(authorId, { kind, body, projectId, createdAt: at }, ids, tx);
-    await after(tx, postId);
-    return postId;
   });
 }
 

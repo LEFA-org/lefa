@@ -8,6 +8,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { MediaCarousel } from '@/components/MediaCarousel';
 import { MediaLightbox } from '@/components/MediaLightbox';
+import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
 import { BuildThis, type PartsView } from '@/components/parts/BuildThis';
@@ -203,7 +204,8 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
                 {x.revision && <Tag color="neutral" dot={false}>v{x.revision.number}{x.revision.isCurrent ? ' · current' : ''}</Tag>}
                 <Link href={`/posts/${x.id}`} className="lf-proj-logrow__title">{firstLine(x.body) || 'Update'}</Link>
               </div>
-              <div className="lf-caption">{[KIND[x.kind], shortDay(x.createdAt), x.pins ? `${plural(x.pins, 'comment')} on model` : null].filter(Boolean).join(' · ')}</div>
+              <div className="lf-caption">{[KIND[x.kind], `${x.origin ? 'Imported ' : ''}${shortDay(x.createdAt)}`, x.pins ? `${plural(x.pins, 'comment')} on model` : null].filter(Boolean).join(' · ')}</div>
+              <OriginLine origin={x.origin} />
             </div>
             {x.revision && x.has3d ? <Link href={`/posts/${x.id}?mode=3d`} className="lf-proj-more">See 3D comments <ArrowRight size={14} /></Link> : <Link href={`/posts/${x.id}`} className="lf-proj-more">Read post <ArrowRight size={14} /></Link>}
           </article>
@@ -307,8 +309,9 @@ function BuildLog({ projectId, isOwner, posts }: { projectId: string; isOwner: b
               <div className="lf-stack lf-grow" style={{ gap: 6, minWidth: 0 }}>
                 <div className="lf-row" style={{ gap: 8 }}>
                   {x.revision && <Tag color="neutral" dot={false}>v{x.revision.number}{x.revision.isCurrent ? ' · current' : ''}</Tag>}
-                  <span className="lf-caption">{KIND[x.kind]} · {shortDay(x.createdAt)}</span>
+                  <span className="lf-caption">{KIND[x.kind]} · {x.origin ? 'Imported ' : ''}{shortDay(x.createdAt)}</span>
                 </div>
+                <OriginLine origin={x.origin} />
                 <Link href={`/posts/${x.id}`} className="lf-proj-tlcard__title">{firstLine(x.body) || 'Update'}</Link>
                 {x.body.includes('\n') && <p className="lf-caption lf-clamp1">{x.body.split('\n').slice(1).join(' ').trim()}</p>}
                 <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
