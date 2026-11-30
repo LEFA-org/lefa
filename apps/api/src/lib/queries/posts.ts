@@ -14,7 +14,7 @@ const postSelect = (viewerId: string | null) => sql`
     case when pr.id is null then null else jsonb_build_object('id', pr.id, 'title', pr.title, 'kind', pr.kind, 'cover', ${mediaJson(liveCover())},
       'partCount', (select part_count from revisions where id = pr.current_revision_id)) end as project,
     case when rv.id is null then null else jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
-      'isCurrent', rv.id = pr.current_revision_id) end as revision,
+      'isCurrent', rv.id = pr.current_revision_id, 'camera', coalesce(po.preset->'camera', rv.camera)) end as revision,
     (select count(*)::int from likes l where l.post_id = po.id) as likes,
     (select count(*)::int from comments c where c.target_kind = 'post' and c.target_id = po.id and c.deleted_at is null) as comments,
     ${viewerId ? sql`exists (select 1 from likes l where l.post_id = po.id and l.user_id = ${viewerId})` : sql`false`} as liked,

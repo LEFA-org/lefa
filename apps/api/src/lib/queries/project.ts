@@ -36,7 +36,7 @@ export async function projectById(viewerId: string | null, id: string): Promise<
           where po.project_id = pr.id and ${postPublic()} and pom.media_id not in (select g2.media_id from ${liveGallery()} g2)
       ) pmx), '[]') as media,
       coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
-        'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
+        'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null, 'camera', rv.camera) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
     from projects pr where pr.id = ${id} and ${projectVisible(viewerId)}`) as unknown as Row[];
   const r = rows[0];
   if (!r) return null;

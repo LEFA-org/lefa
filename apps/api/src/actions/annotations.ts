@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { annotations, comments, notifications, posts } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
@@ -14,6 +14,8 @@ export type AnnotationInput = {
   camera: { position: Vec3; target: Vec3; fov: number }; pose: { poseId?: string; joints?: Record<string, Vec3> } | null;
   /** 지금 버전에 단다고 생각하고 썼다 — 그 사이 새 버전이 나왔으면 알려 준다 (글은 화면에 남는다) */
   expectCurrent?: boolean;
+  /** 스레드에 답하며 3D에 단 핀 (05-08 "Replying to #N"): 그 스레드의 댓글. 답글은 늘 맨 위 댓글에 달린다 */
+  parentId?: string | null;
 };
 export type AnnotationResult = { ok: true; id: string; number: number } | { ok: false; needLogin?: true; error?: string; changed?: { number: number } };
 
@@ -40,8 +42,15 @@ export async function addAnnotation(input: AnnotationInput): Promise<AnnotationR
     if (!p || p.projectId !== access.projectId) return { ok: false, error: 'Wrong post.' };
     ownerId = p.authorId;
   }
+  let rootId: string | null = null; let rootAuthor: string | null = null;
+  if (input.parentId) {
+    const [p] = /^[0-9a-f-]{36}$/i.test(input.parentId) ? await db.select().from(comments).where(and(eq(comments.id, input.parentId), isNull(comments.deletedAt))) : [];
+    if (!p || p.targetKind !== input.target.kind || p.targetId !== input.target.id) return { ok: false, error: 'That thread is gone. Your text is kept — post it as a new pin.' };
+    rootId = p.parentId ?? p.id;
+    rootAuthor = rootId === p.id ? p.authorId : (await db.select({ a: comments.authorId }).from(comments).where(eq(comments.id, rootId)))[0]?.a ?? null;
+  }
   const result = await db.transaction(async (tx) => {
-    const [c] = await tx.insert(comments).values({ authorId: v.id, targetKind: input.target.kind, targetId: input.target.id, body: text }).returning({ id: comments.id });
+    const [c] = await tx.insert(comments).values({ authorId: v.id, targetKind: input.target.kind, targetId: input.target.id, parentId: rootId, body: text }).returning({ id: comments.id });
     // 핀 번호: 이 대상 안에서 1부터 차례로 (동시에 달아도 겹치지 않게 잠근다)
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.target.id}))`);
     const [{ n }] = await tx.execute(sql`select coalesce(max(a.number), 0) + 1 as n from annotations a join comments c on c.id = a.comment_id where c.target_kind = ${input.target.kind} and c.target_id = ${input.target.id}`) as unknown as [{ n: number }];
@@ -50,6 +59,8 @@ export async function addAnnotation(input: AnnotationInput): Promise<AnnotationR
     return { id: c!.id, number: n };
   });
   if (ownerId !== v.id) await db.insert(notifications).values({ userId: ownerId, kind: 'annotation', actorId: v.id, targetKind: input.target.kind, targetId: input.target.id, data: { commentId: result.id, pin: result.number, revisionId: input.revisionId, excerpt: text.slice(0, 140) } });
+  // 스레드를 연 사람에게도 답이 왔다고 (주인과 같으면 한 번만)
+  if (rootAuthor && rootAuthor !== v.id && rootAuthor !== ownerId) await db.insert(notifications).values({ userId: rootAuthor, kind: 'reply', actorId: v.id, targetKind: input.target.kind, targetId: input.target.id, data: { commentId: result.id, excerpt: text.slice(0, 140) } });
   revalidatePath(input.target.kind === 'post' ? `/posts/${input.target.id}` : `/projects/${input.target.id}`);
   return { ok: true, ...result };
 }

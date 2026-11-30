@@ -220,7 +220,7 @@ function Focus({ d }: { d: Data }) {
         <ModelStage revisionId={p.revision!.id} target={{ kind: 'post', id: p.id }} pins={pins} pin={pin ? Number(pin) : undefined} signedIn={signedIn}
           canAnnotate={!!access?.canComment3d && signedIn} outdated={!p.revision!.isCurrent && p.project ? { latestHref: `/projects/${p.project.id}?tab=3d` } : null} initialPose={pose}
           poster={p.media[0]?.url ?? p.project?.cover?.url ?? null} onExit={toPhotos} api={stage} onPinOpen={(n) => { setActive(n); if (n !== null) { setPanel(true); setSheet((s) => (s === 'collapsed' ? 'half' : s)); } }}
-          replies={replies} isCurrent={p.revision!.isCurrent} initialView={search.get('view') ?? undefined} startInComment={search.get('attach') === '1'} />
+          replies={replies} isCurrent={p.revision!.isCurrent} initialView={search.get('view') ?? undefined} defaultView={p.revision!.camera ?? null} startInComment={search.get('attach') === '1'} />
         {!panel && <Button className="lf-focus__open" variant="secondary" size="sm" leadingIcon={<MessagesSquare size={16} />} onClick={() => setPanel(true)}>Discussion · {count}</Button>}
       </div>
       {panel && (
@@ -234,7 +234,7 @@ function Focus({ d }: { d: Data }) {
             }}><i /></button>
           <Comments variant="panel" threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} title="Discussion on this post"
             authorId={p.author.id} resolverId={resolverId} stageRevisionId={p.revision!.id}
-            onAttach={() => { setSheet('collapsed'); stage.current?.startComment(); }} activePin={active}
+            onAttach={() => { setSheet('collapsed'); stage.current?.startComment(); }} onAttachReply={(r) => { setSheet('collapsed'); stage.current?.startComment(r); }} activePin={active}
             onOpenPin={(n) => { setActive(n); stage.current?.openPin(n); }} onClose={() => setPanel(false)} />
         </aside>
       )}

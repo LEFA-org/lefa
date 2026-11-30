@@ -14,6 +14,7 @@ import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { checkLink } from '@api/lib/links';
+import { cleanCamera } from '@api/lib/camera';
 import { saveLink } from '@api/lib/project-links';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -207,6 +208,19 @@ export async function saveSnapshot(id: string, dataUrl: string, asCover: boolean
 }
 
 // ── 모델 버전
+/** 기본 시점 (05-06): 이 버전을 처음 열면 보이는 카메라. null이면 지운다 (모델 크기로 정한 시점) */
+export async function setDefaultView(revisionId: string, camera: unknown): Promise<ActionState> {
+  const v = await me();
+  const [r] = await db.select({ id: revisions.id, projectId: revisions.projectId, status: revisions.status }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId))
+    .where(and(eq(revisions.id, String(revisionId)), eq(projects.ownerId, v.id)));
+  if (!r || r.status !== 'ready') return { error: 'Version not found.' };
+  const cam = camera === null ? null : cleanCamera(camera);
+  if (camera !== null && !cam) return { error: 'That view can’t be saved. Reset the view and try again.' };
+  await db.update(revisions).set({ camera: cam }).where(eq(revisions.id, r.id));
+  revalidatePath(`/projects/${r.projectId}`); revalidatePath(`/studio/projects/${r.projectId}`);
+  return { ok: true, message: cam ? 'Default view saved' : 'Default view cleared' };
+}
+
 export async function uploadModel(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
@@ -288,7 +302,7 @@ export async function savePost(postId: string | null, _: ActionState, form: Form
   let preset: ThreeDPreset | null = null;
   if (revisionId) {
     let camera: ThreeDPreset['camera'];
-    try { const c = JSON.parse(str(form, 'camera') || 'null'); if (c && Array.isArray(c.position) && Array.isArray(c.target) && typeof c.fov === 'number') camera = { position: c.position.slice(0, 3).map(Number), target: c.target.slice(0, 3).map(Number), fov: c.fov } as ThreeDPreset['camera']; } catch { /* 없음 */ }
+    try { camera = cleanCamera(JSON.parse(str(form, 'camera') || 'null')) ?? undefined; } catch { /* 없음 */ }
     let posterMediaId = str(form, 'posterMediaId') || undefined;
     const posterData = str(form, 'poster', 20_000_000);
     if (posterData) { const f = dataUrlFile(posterData, 'poster.png'); const r = f ? await saveImage(v.id, f, 'render') : null; if (r?.ok) posterMediaId = r.id; }

@@ -64,14 +64,15 @@ export default function FeedbackPage() {
         <QuerySelect name="who" value={filters.who} label="Who" options={[['', 'Anyone'], ['others', 'Others'], ['me', 'Me']]} />
         <QuerySelect name="days" value={filters.days} label="When" options={[['', 'Any time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']]} />
       </div>
+      {/* 일괄 처리 결과는 목록이 비어도 (모두 해결 · 다시 열어 이 탭에서 빠져도) 보인다 */}
+      {result && (result.failed.length
+        ? <Alert tone="warning" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done} of ${result.done + result.failed.length}`}>
+            {result.failed.map((f) => `${f.number ? `#${f.number}` : 'One'}: ${f.error}`).join(' ')} The others are done; the ones left are still selected.
+          </Alert>
+        : <Alert tone="success" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done}`} />)}
       {items.length === 0 ? <EmptyState icon={<MapPin size={20} />} title="No feedback here" description="When someone pins a comment to a part of your model, it shows up here." /> : (
         <div className="lf-sf__split">
           <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
-          {result && (result.failed.length
-            ? <Alert tone="warning" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done} of ${result.done + result.failed.length}`}>
-                {result.failed.map((f) => `${f.number ? `#${f.number}` : 'One'}: ${f.error}`).join(' ')} The others are done; the ones left are still selected.
-              </Alert>
-            : <Alert tone="success" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done}`} />)}
           {picked.size > 0 && (
             <div className="lf-panel lf-sf__bulk" role="region" aria-label="Selected comments">
               <b>{picked.size} selected</b>

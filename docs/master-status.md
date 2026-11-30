@@ -112,10 +112,10 @@
 | 05-03 | Done | 포즈 뒤 핀 위치 테스트 없음 |
 | 05-04 | Done | 핀 다시 붙이기는 Litor API로만 된다(웹 화면 없음) |
 | 05-05 | Done | 분석이 없을 때 "미지원" 대신 숨긴다 |
-| 05-06 | Missing | 기본 카메라(게시물 프리셋 카메라는 저장만 되고 읽히지 않는다) |
-| 05-07 | Partial | 미매칭 수 · 목록이 패키지에 없다(Litor 쪽 작업) |
-| 05-08 | Partial | "Replying to #N" 없음, 3D 패널 안에서 수정 불가 |
-| 05-09 | Partial | 웹에 Pose 버튼과 관절 슬라이더가 아직 있다(숨기거나 지워야 함) |
+| 05-06 | Done | 버전마다 기본 시점(`revisions.camera`): Studio 모델 미리보기의 Set as default view · Use automatic view. 프로젝트 3D 탭은 그 시점으로, 게시물은 게시물 프리셋 → 버전 기본 시점 순. 서버가 모양 · 범위를 확인하고(`cleanCamera`), 뷰어가 모델 크기에 맞는지 다시 확인해 맞지 않으면 자동 시점. Reset도 기본 시점으로 (`viewer-pins.int.test.ts`, E2E 26) |
+| 05-07 | Done | litor-pack `manifest.unmatched`(그려지지 않은 인스턴스 ID · 아무도 모르는 부품의 이름과 수, Litor PR) → `revisions.unmatched`. Studio는 "N of M parts mapped · K unknown parts left out", 버전 화면은 빠진 부품 목록과 로그. 필드가 없는 예전 변환본은 "weren’t counted for this version" — 숫자를 만들지 않는다 |
+| 05-08 | Done | 스레드의 답글 칸 Attach to 3D → 부품에 핀을 단 답글("Replying to #N · 이름", 맨 위 스레드에 달리고 그 사람에게 알림). 3D 화면의 핀 카드에 Replying to · edited, 쓴 사람만 Edit(서버도 확인). 답글 핀을 열면 그 스레드가 열린다 |
+| 05-09 | Done | 웹의 Pose 버튼 · 관절 슬라이더를 뺐다. Litor에서 만든 포즈를 고르는 메뉴, 핀에 저장된 포즈, `?pose=`는 그대로 |
 | 05-10 | Done | 웹 WASM 없음 |
 | 05-11 | Missing | 1만 부품 성능 측정 |
 | 05-12 | Partial | 매 프레임 BVH 레이캐스트, GPU ID 버퍼 없음 |

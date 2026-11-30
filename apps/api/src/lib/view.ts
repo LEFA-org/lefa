@@ -3,7 +3,11 @@ export type Tone = 'neutral' | 'brand' | 'success' | 'info';
 export type CreatorRef = { id: string; handle: string | null; displayName: string; avatarUrl: string | null; tone: Tone };
 export type MediaRef = { id: string; url: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null };
 export type Capabilities = { view3d: boolean; partSelection: boolean; poses: boolean };
-export type RevisionRef = { id: string; number: number; label: string; status: 'uploaded' | 'converting' | 'ready' | 'failed'; capabilities: Capabilities | null; isCurrent: boolean };
+export type RevisionRef = {
+  id: string; number: number; label: string; status: 'uploaded' | 'converting' | 'ready' | 'failed'; capabilities: Capabilities | null; isCurrent: boolean;
+  /** 처음 보이는 시점 (05-06): 게시물이면 게시물 프리셋, 없으면 버전의 기본 시점. 화면이 모델 크기에 맞는지 다시 확인한다 */
+  camera?: { position: [number, number, number]; target: [number, number, number]; fov: number } | null;
+};
 export type ProjectCardData = {
   id: string; title: string; category: string; kind: 'showcase' | 'buildable'; cover: MediaRef | null; owner: CreatorRef;
   has3d: boolean; saved: boolean; status: string; updatedAt: string;
@@ -59,4 +63,6 @@ export type StagePin = {
   commentId: string; number: number; partId: string; localPoint: Vec3; status: 'open' | 'resolved' | 'needs_review';
   camera: { position: Vec3; target: Vec3; fov: number }; pose: { poseId?: string; joints?: Record<string, Vec3> } | null;
   author: string; body: string;
+  /** 스레드에 답한 핀이면 그 스레드 (05-08) · 지금 보는 사람이 쓴 것 · 고친 적 있음 */
+  replyTo?: { number: number | null; author: string } | null; mine?: boolean; edited?: boolean;
 };

@@ -1,8 +1,8 @@
-import { Archive, ArrowRight, Camera, Eye, FileBox, Import, Trash2 } from 'lucide-react';
+import { Archive, ArrowRight, Camera, Eye, FileBox, Import, Trash2, Video } from 'lucide-react';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
-import { deleteProject, saveSnapshot, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
+import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
 import { PublishButton } from '@/components/studio/PublishButton';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -35,6 +35,15 @@ function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
   const d = new FormData(form); const out: Record<string, string> = {};
   for (const k of Object.keys(LABEL)) out[k] = d.getAll(k).map(String).join('|');
   return out;
+}
+
+/** 부품 맞추기 줄 (05-07): litor-pack이 센 그대로. 셀 수 없는 예전 변환본이면 그렇다고 말한다 */
+function matchLine(v: { partCount: number | null; capabilities: { partSelection: boolean } | null; unmatched: { undrawn: number; skipped: { count: number }[] } | null }) {
+  const n = v.partCount ?? 0; const u = v.unmatched;
+  if (!u) return v.capabilities?.partSelection ? `${n.toLocaleString('en')} parts · unmatched parts weren’t counted for this version` : 'Some bricks couldn’t be matched · not counted for this version';
+  const skipped = u.skipped.reduce((a, s) => a + s.count, 0);
+  const left = skipped ? ` · ${skipped.toLocaleString('en')} unknown ${skipped === 1 ? 'part' : 'parts'} left out` : '';
+  return `${(n - u.undrawn).toLocaleString('en')} of ${n.toLocaleString('en')} parts mapped${left}`;
 }
 
 export default function EditProject() {
@@ -118,7 +127,15 @@ export default function EditProject() {
                   {sel.isCurrent ? <Tag color="success" dot>{p.status === 'published' ? 'Published' : 'Ready'}</Tag> : <Tag color="neutral">Snapshot</Tag>}
                 </div>
                 {sel.capabilities?.view3d && (
-                  <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={300}>
+                  <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={300} camera={sel.camera}>
+                    {/* 기본 시점 (05-06): 프로젝트 3D 탭 · 이 버전을 붙인 게시물이 이 시점으로 열린다 */}
+                    <button type="button" className="lf-mp__btn" onClick={async () => {
+                      const cam = stage.current?.camera(); if (!cam) return;
+                      const r = await setDefaultView(sel.id, cam); toast({ title: r?.error ?? r?.message ?? 'Saved', tone: r?.error ? 'danger' : 'success' }); router.refresh();
+                    }}><Video size={14} />Set as default view</button>
+                    {sel.camera && <button type="button" className="lf-mp__btn" onClick={async () => {
+                      const r = await setDefaultView(sel.id, null); toast({ title: r?.error ?? r?.message ?? 'Saved', tone: r?.error ? 'danger' : 'success' }); router.refresh();
+                    }}>Use automatic view</button>}
                     <button type="button" className="lf-mp__btn" onClick={async () => {
                       const shot = stage.current?.snapshot(); if (!shot) return;
                       const r = await saveSnapshot(p.id, shot, true); toast({ title: r?.error ?? r?.message ?? 'Saved', tone: r?.error ? 'danger' : 'success' }); router.refresh();
@@ -128,7 +145,7 @@ export default function EditProject() {
                 <div className="lf-se__caps">
                   {([
                     ['3D view', sel.capabilities?.view3d ? 'Converted to GLTF' : 'Not available for this file', !!sel.capabilities?.view3d],
-                    ['Part selection', sel.capabilities?.partSelection ? `${(sel.partCount ?? 0).toLocaleString('en')} of ${(sel.partCount ?? 0).toLocaleString('en')} parts mapped` : 'Some bricks couldn’t be matched', !!sel.capabilities?.partSelection],
+                    ['Part selection', matchLine(sel), !!sel.capabilities?.partSelection],
                     ['3D comments', !p.permissions.allow3dComments ? 'Turned off below' : sel.capabilities?.partSelection ? 'Pins attach to parts' : 'Needs part selection', !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
                   ] as const).map(([t, d, on]) => (
                     <div key={t} className="lf-se__cap"><div><div className="lf-se__rowtitle">{t}</div><div className="lf-caption">{d}</div></div>{on ? <Tag color="success" dot>Available</Tag> : <Tag color="neutral" dot>Off</Tag>}</div>

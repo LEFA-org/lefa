@@ -442,7 +442,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
     <div className="lf-detail__grid">
       <div className="lf-detail__stage lf-stack">
         <ModelStage revisionId={sel.id} target={{ kind: 'project', id: p.id }} pins={data?.pins ?? []} pin={pin ? Number(pin) : undefined} signedIn={!!viewerId} canAnnotate={canAnnotate}
-          outdated={sel.isCurrent ? null : { latestHref: `/projects/${p.id}?tab=3d` }} initialPose={pose} initialShot={shot} ownerProjectId={p.isOwner ? p.id : null} initialPart={part} />
+          outdated={sel.isCurrent ? null : { latestHref: `/projects/${p.id}?tab=3d` }} initialPose={pose} initialShot={shot} ownerProjectId={p.isOwner ? p.id : null} initialPart={part} defaultView={sel.camera ?? null} />
         {ready.length > 1 && (
           <nav className="lf-row lf-row--wrap" aria-label="Versions">
             <span className="lf-caption">Version</span>
