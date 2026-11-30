@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, IconButton, Tag, Textarea, useToast } from '@/ui';
 import { compact, plural, profileHref, timeAgo, type MediaRef } from '@api/lib/view';
 import type { load } from '@api/loaders/post';
+import { OriginLine } from '@/components/OriginLine';
 
 export const loader = apiLoader<typeof load>('post');
 type Data = Awaited<ReturnType<typeof load>>;
@@ -58,6 +59,7 @@ function Article({ d }: { d: Data }) {
             <div className="lf-grow" style={{ minWidth: 0 }}>
               <div className="lf-row" style={{ gap: 8 }}><Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link><Tag color="neutral">{KIND_LABEL[p.kind]}</Tag>{p.revision && <Tag color={p.revision.isCurrent ? 'info' : 'neutral'}>v{p.revision.number}{p.revision.isCurrent ? '' : ' · older version'}</Tag>}</div>
               <div className="lf-caption">{new Date(p.createdAt).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })} · {timeAgo(p.createdAt)}{p.editedAt ? ' · Edited' : ''}</div>
+              <OriginLine origin={p.origin} />
             </div>
             {!mine && <span className="lf-show-mobile"><FollowButton userId={p.author.id} following={p.authorFollowed} /></span>}
           </div>

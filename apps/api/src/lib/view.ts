@@ -10,6 +10,8 @@ export type ProjectCardData = {
 };
 export type FeedPostData = {
   id: string; kind: 'progress' | 'showcase' | 'general'; body: string; createdAt: string; editedAt: string | null;
+  /** 다른 곳에서 가져온 글: 원래 올린 곳 · 날짜 (createdAt은 Lefa에 만든 때) */
+  origin: { provider: 'instagram' | 'flickr' | 'rebrickable' | 'url'; url: string | null; postedAt: string | null; account: string | null } | null;
   author: CreatorRef; media: MediaRef[];
   project: { id: string; title: string; kind: 'showcase' | 'buildable'; cover: MediaRef | null; partCount: number | null } | null;
   revision: RevisionRef | null; has3d: boolean;

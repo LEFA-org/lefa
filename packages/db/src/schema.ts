@@ -75,6 +75,8 @@ export const media = pgTable('media', {
   durationS: real('duration_s'),
   // CC BY 등 표기가 필요한 자료의 출처 (화면에 그대로 보인다)
   credit: text('credit'),
+  // 다른 곳에서 가져온 사진이면 원래 올린 곳 (06-18)
+  origin: jsonb('origin').$type<ImportOrigin>(),
   createdAt: createdAt(),
 }, (t) => [index('media_storage_key_idx').on(t.storageKey)]); // /files/* 가 파일 경로로 찾는다
 
@@ -185,6 +187,8 @@ export const posts = pgTable('posts', {
   preset: jsonb('preset').$type<ThreeDPreset>(),
   visibility: visibility('visibility').notNull().default('public'),
   editedAt: timestamp('edited_at', { withTimezone: true }),
+  // 다른 곳에서 가져온 글이면 원래 올린 곳과 날짜 (06-18). createdAt은 Lefa에 만든 때 — 둘을 섞지 않는다
+  origin: jsonb('origin').$type<ImportOrigin>(),
   createdAt: createdAt(),
 }, (t) => [index('posts_author_idx').on(t.authorId, t.createdAt), index('posts_feed_idx').on(t.visibility, t.createdAt)]);
 
@@ -690,6 +694,8 @@ export const importJobs = pgTable('import_jobs', {
   completedAt: ts('completed_at'),
 }, (t) => [index('import_jobs_user_idx').on(t.userId, t.createdAt)]);
 
+/** 가져온 글 · 사진의 원래 출처 — postedAt은 원래 올린 날짜(ISO), Lefa 날짜가 아니다 */
+export type ImportOrigin = { provider: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; externalId: string; url: string | null; postedAt: string | null; account: string | null };
 export type ImportMedia = { key: string; mime: string; width: number | null; height: number | null; bytes: number; durationS?: number | null };
 export const importItemRole = pgEnum('import_item_role', ['cover', 'gallery', 'build_log']);
 

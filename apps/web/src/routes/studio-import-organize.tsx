@@ -48,12 +48,13 @@ function Organize() {
 
   const byTime = (g: G): G => ({ ...g, items: [...g.items].sort((a, b) => time(byId.get(a.id)).localeCompare(time(byId.get(b.id)))) });
   const update = (fn: (gs: G[]) => G[]) => setGroups((gs) => fn(gs.map((g) => ({ ...g, items: [...g.items] }))).map(byTime).map(fixCover));
-  // 묶음마다 표지는 하나 — 없으면 가장 늦은 항목
+  // 묶음마다 표지는 하나 — 없으면 제작 기록이 아닌 것 중 가장 늦은 항목 (전부 제작 기록이면 표지 없음)
   function fixCover(g: G): G {
     if (!g.items.length || g.mode === 'post') return g;
     const covers = g.items.filter((x) => x.role === 'cover');
     if (covers.length === 1) return g;
-    const keep = covers.at(-1)?.id ?? [...g.items].sort((a, b) => time(byId.get(a.id)).localeCompare(time(byId.get(b.id)))).at(-1)!.id;
+    const keep = covers.at(-1)?.id ?? [...g.items].filter((x) => x.role !== 'build_log').sort((a, b) => time(byId.get(a.id)).localeCompare(time(byId.get(b.id)))).at(-1)?.id;
+    if (!keep) return g;
     return { ...g, items: g.items.map((x) => (x.id === keep ? { ...x, role: 'cover' } : x.role === 'cover' ? { ...x, role: 'gallery' } : x)) };
   }
   const move = (itemId: string, to: string | null) => {

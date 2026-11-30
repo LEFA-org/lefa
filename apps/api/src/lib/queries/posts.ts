@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { ImportOrigin } from '@lefa/db';
 import { db } from '../db';
 import type { FeedPostData } from '../view';
 import { liveCover } from '../published-media';
@@ -7,7 +8,7 @@ import { creatorJson, mediaJson, postVisible, toCreator, toMedia } from './share
 export type FeedTab = 'for-you' | 'following' | 'trending';
 
 const postSelect = (viewerId: string | null) => sql`
-  select po.id, po.kind, po.body, po.created_at, po.edited_at,
+  select po.id, po.kind, po.body, po.created_at, po.edited_at, po.origin,
     ${creatorJson(sql`po.author_id`)} as author,
     coalesce((select jsonb_agg(${mediaJson(sql`pm.media_id`)} order by pm.position) from post_media pm where pm.post_id = po.id), '[]') as media,
     case when pr.id is null then null else jsonb_build_object('id', pr.id, 'title', pr.title, 'kind', pr.kind, 'cover', ${mediaJson(liveCover())},
@@ -26,12 +27,15 @@ const postSelect = (viewerId: string | null) => sql`
   left join revisions rv on rv.id = po.revision_id`;
 
 type Row = Record<string, unknown>;
+/** 화면에 보일 원래 출처 — 내 파일에서 온 것은 "다른 곳에 올린 글"이 아니니 보이지 않는다 */
+const originView = (o: ImportOrigin | null): FeedPostData['origin'] => (o && o.provider !== 'files' ? { provider: o.provider, url: o.url, postedAt: o.postedAt, account: o.account } : null);
 function toPost(r: Row): FeedPostData {
   const rev = r.revision as FeedPostData['revision'];
   const project = r.project as (Omit<NonNullable<FeedPostData['project']>, 'cover'> & { cover: Parameters<typeof toMedia>[0] }) | null;
   return {
     id: r.id as string, kind: r.kind as FeedPostData['kind'], body: r.body as string,
     createdAt: new Date(r.created_at as string).toISOString(), editedAt: r.edited_at ? new Date(r.edited_at as string).toISOString() : null,
+    origin: originView(r.origin as ImportOrigin | null),
     author: toCreator(r.author as Parameters<typeof toCreator>[0]),
     media: (r.media as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean),
     project: project ? { ...project, cover: toMedia(project.cover) } : null,
@@ -87,8 +91,10 @@ export async function postsByAuthor(viewerId: string | null, authorId: string, l
   return (rows as unknown as Row[]).map(toPost);
 }
 
+/** Build Log: 가져온 글은 원래 올린 날짜 자리에 (06-18) */
 export async function postsForProject(viewerId: string | null, projectId: string): Promise<FeedPostData[]> {
-  const rows = await db.execute(sql`${postSelect(viewerId)} where po.project_id = ${projectId} and ${postVisible(viewerId)} and po.visibility <> 'draft' order by po.created_at desc`);
+  const rows = await db.execute(sql`${postSelect(viewerId)} where po.project_id = ${projectId} and ${postVisible(viewerId)} and po.visibility <> 'draft'
+    order by coalesce((po.origin->>'postedAt')::timestamptz, po.created_at) desc`);
   return (rows as unknown as Row[]).map(toPost);
 }
 

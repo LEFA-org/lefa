@@ -66,7 +66,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
 
   // 미리보기용 게시물 모양
   const preview: FeedPostData = useMemo(() => ({
-    id: initial?.id ?? 'preview', kind: kind as FeedPostData['kind'], body, createdAt: new Date().toISOString(), editedAt: null, author: viewerRef(viewer),
+    id: initial?.id ?? 'preview', kind: kind as FeedPostData['kind'], body, createdAt: new Date().toISOString(), editedAt: null, origin: null, author: viewerRef(viewer),
     media: items.map((i) => (isNew(i) ? { id: i.key, url: i.video ? (poster?.url ?? '') : i.url, width: null, height: null, kind: i.video ? 'video' : 'image', credit: null } : i.keep)).filter((m) => m.url),
     project: project ? { id: project.id, title: project.title, kind: 'showcase', cover: project.cover ? { id: 'cover', url: project.cover, width: null, height: null, kind: 'image', credit: null } : null, partCount: version?.partCount ?? null } : null,
     revision: version ? { id: version.id, number: version.number, label: version.label, status: 'ready', capabilities: { view3d: true, partSelection: true, poses: false }, isCurrent: version.isCurrent } : null,

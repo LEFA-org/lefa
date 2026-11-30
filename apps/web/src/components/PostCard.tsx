@@ -8,6 +8,7 @@ import { PostMenu } from './PostMenu';
 import { LinkButton } from './LinkButton';
 import { ShareButton } from './ShareButton';
 import { LikeButton, SaveButton } from './SocialButtons';
+import { OriginLine } from '@/components/OriginLine';
 
 export const KIND_LABEL = { progress: 'Progress', showcase: 'Showcase', general: 'General' } as const;
 
@@ -23,6 +24,7 @@ export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | 
           <Link href={profileHref(p.author)}><b>{p.author.displayName}</b></Link>
           <span className="lf-caption">{p.author.handle ? `@${p.author.handle} · ` : ''}{timeAgo(p.createdAt)}</span>
           <Tag color="neutral">{KIND_LABEL[p.kind]}</Tag>
+          <OriginLine origin={p.origin} />
         </div>
         <PostMenu postId={p.id} mine={viewerId === p.author.id} author={p.author} />
       </div>
