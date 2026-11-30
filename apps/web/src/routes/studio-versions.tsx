@@ -29,6 +29,17 @@ function downloadLog(name: string, data: unknown) {
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
 }
 
+/** 라이브러리도 파일도 모르는 부품 (05-07): 모델에서 빠졌다. 적힌 이름 그대로 */
+function SkippedParts({ list }: { list: { designation: string; count: number }[] }) {
+  const total = list.reduce((a, s) => a + s.count, 0);
+  return (
+    <div className="lf-stack" style={{ gap: 6 }}>
+      <span className="lf-caption">{total.toLocaleString('en')} {total === 1 ? 'part' : 'parts'} in the file aren’t known to any parts library and were left out:</span>
+      <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>{list.slice(0, 30).map((s) => <Tag key={s.designation} color="neutral">{s.designation} × {s.count}</Tag>)}{list.length > 30 && <span className="lf-caption">and {list.length - 30} more</span>}</div>
+    </div>
+  );
+}
+
 export default function ModelVersions() {
   const { project: p, versions, current, candidate, impact } = useLoaderData<typeof clientLoader>();
   const router = useRouter();
@@ -82,11 +93,14 @@ export default function ModelVersions() {
       {unmatched && (
         <section className="lf-panel lf-stack" aria-label="Part mapping" style={{ gap: 12 }}>
           <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>v{unmatched.number} is converted, but some bricks couldn’t be matched</h2><Tag color="warning" dot>Needs a choice</Tag></div>
-          <Alert tone="warning" icon={<FileWarning size={16} />} title="Some bricks could not be matched to parts">Unknown part IDs in {unmatched.fileName}. The 3D view still works, but those bricks can’t be selected or get 3D comments.</Alert>
+          <Alert tone="warning" icon={<FileWarning size={16} />} title={unmatched.unmatched ? `${unmatched.unmatched.undrawn.toLocaleString('en')} of ${(unmatched.partCount ?? 0).toLocaleString('en')} bricks have no shape in the parts library` : 'Some bricks could not be matched to parts'}>
+            {unmatched.unmatched ? 'They’re in the parts list but not drawn, so they can’t be selected or get 3D comments.' : `The 3D view still works, but some bricks in ${unmatched.fileName} can’t be selected or get 3D comments. This version was converted before Lefa counted them.`}
+          </Alert>
+          {unmatched.unmatched && unmatched.unmatched.skipped.length > 0 && <SkippedParts list={unmatched.unmatched.skipped} />}
           <div className="lf-row lf-row--between lf-row--wrap">
             <span className="lf-caption">{current ? `v${current.number} stays current.` : ''} Nothing is published until you choose.</span>
             <div className="lf-row lf-row--wrap">
-              <Button size="sm" variant="ghost" leadingIcon={<Download size={14} />} onClick={() => downloadLog(`v${unmatched.number}-log.json`, { version: unmatched.number, file: unmatched.fileName, capabilities: unmatched.capabilities, parts: unmatched.partCount })}>Download log</Button>
+              <Button size="sm" variant="ghost" leadingIcon={<Download size={14} />} onClick={() => downloadLog(`v${unmatched.number}-log.json`, { version: unmatched.number, file: unmatched.fileName, capabilities: unmatched.capabilities, parts: unmatched.partCount, unmatched: unmatched.unmatched ?? 'not counted for this version' })}>Download log</Button>
               <Button size="sm" variant="secondary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>Upload fixed file</Button>
               <ActionButton size="sm" variant="primary" action={makeCurrent.bind(null, unmatched.id)}>Publish without part selection</ActionButton>
             </div>

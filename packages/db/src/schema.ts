@@ -181,6 +181,10 @@ export const revisions = pgTable('revisions', {
   partCount: integer('part_count'),
   // 변환 결과가 정한다 — 3D 보기 · 부품 선택 · 포즈 가능 여부
   capabilities: jsonb('capabilities').$type<{ view3d: boolean; partSelection: boolean; poses: boolean }>(),
+  // 맞추지 못한 부품 (05-07, manifest.unmatched): 그려지지 않은 인스턴스 수 · 처음 몇 개의 ID와 라이브러리가 모르는 부품. null이면 그 정보가 없는 예전 변환본 — 0으로 보지 않는다
+  unmatched: jsonb('unmatched').$type<RevisionUnmatched>(),
+  // 기본 카메라 (05-06): 주인이 정한 처음 보이는 시점. 없으면 모델 크기로 정한 기본 시점
+  camera: jsonb('camera').$type<{ position: [number, number, number]; target: [number, number, number]; fov: number }>(),
   failure: jsonb('failure').$type<{ step: string; message: string; detail?: unknown }>(),
   // 변환 진행: 단계와 퍼센트 (워커가 갱신한다)
   progress: jsonb('progress').$type<{ stage: 'submit' | 'parse' | 'convert' | 'map' | 'preview' | 'publish'; pct: number; at: string }>(),
@@ -188,6 +192,8 @@ export const revisions = pgTable('revisions', {
   publishedAt: timestamp('published_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('revisions_project_number_key').on(t.projectId, t.number)]);
+
+export type RevisionUnmatched = { undrawn: number; undrawnIds: string[]; skipped: { designation: string; count: number }[] };
 
 // ── 게시물 (Post)
 export const postKind = pgEnum('post_kind', ['progress', 'showcase', 'general']);

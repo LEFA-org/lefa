@@ -138,6 +138,8 @@ export async function convertRevision(db: Db, revisionId: string, opts: { makeCu
     const [done] = await db.update(revisions).set({
       status: 'ready', packageKey: key, modelHash: m.model.source_hash, schemaVersion: m.schema_version, partCount: m.counts.instances,
       capabilities: { view3d: m.capabilities.view_3d, partSelection: m.capabilities.part_selection, poses: m.capabilities.poses }, failure: null,
+      // 05-07: litor-pack이 적은 그대로. 예전 litor-pack이면 없음(null) — 화면은 "알 수 없음"이라 한다
+      unmatched: m.unmatched ? { undrawn: m.unmatched.undrawn.length, undrawnIds: m.unmatched.undrawn.slice(0, 200), skipped: m.unmatched.skipped.map((x) => ({ designation: x.designation, count: x.count })) } : null,
       progress: { stage: publish ? 'publish' : 'preview', pct: 100, at: new Date().toISOString() },
     }).where(and(eq(revisions.id, rev.id), eq(revisions.status, 'converting'))).returning({ id: revisions.id });
     if (!done) {

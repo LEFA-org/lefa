@@ -42,11 +42,16 @@ export class ModelViewer {
   private selected: number | null = null;
   private selectBox: Box3Helper | null = null;
   private home: CameraState | null = null;
+  private autoHome: CameraState | null = null;
+  private bounds: Box3 | null = null;
   private raf = 0;
   private dirty = true;
   private ro: ResizeObserver;
   private anim: { from: CameraState; to: CameraState; t0: number; ms: number } | null = null;
-  pins: Pin[] = [];
+  private pinList: Pin[] = [];
+  /** 핀을 바꾸면 다음 프레임에 화면 위치를 다시 알린다 (카메라가 그대로여도) */
+  get pins(): Pin[] { return this.pinList; }
+  set pins(p: Pin[]) { this.pinList = p; this.dirty = true; }
   onFrame: ((pins: ScreenPin[]) => void) | null = null;
 
   constructor(readonly host: HTMLElement) {
@@ -100,6 +105,7 @@ export class ModelViewer {
     const dist = size / 2 / Math.tan((this.camera.fov * Math.PI) / 360) * 1.05;
     const dir = new Vector3(1, 0.6, 1.25).normalize();
     this.home = { position: c.clone().addScaledVector(dir, dist).toArray() as Vec3, target: c.toArray() as Vec3, fov: 40 };
+    this.autoHome = this.home; this.bounds = new Box3(new Vector3(...b.min), new Vector3(...b.max));
     this.controls.maxDistance = size * 6; this.controls.minDistance = size / 60;
     this.setCamera(this.home);
   }
@@ -118,6 +124,21 @@ export class ModelViewer {
     this.controls.update(); this.dirty = true;
   }
   resetCamera(ms = 450) { if (this.home) this.setCamera(this.home, ms); }
+  /**
+   * 주인이 정한 기본 시점 (05-06)을 처음 · Reset의 시점으로 쓴다. 이 모델에 맞지 않는 값(숫자가 아님, 모델에서 너무 멀거나 가까움)이면
+   * 쓰지 않고 false — 모델 크기로 정한 시점이 그대로 남는다. null이면 그 시점으로 되돌린다
+   */
+  setHome(c: CameraState | null): boolean {
+    if (!this.autoHome) return false;
+    if (!c) { this.home = this.autoHome; return true; }
+    const ok = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+    if (!ok(c.position) || !ok(c.target) || !(c.fov >= 10 && c.fov <= 100)) return false;
+    const target = new Vector3(...c.target); const dist = new Vector3(...c.position).distanceTo(target);
+    const box = this.bounds!; const size = box.getSize(new Vector3()).length();
+    if (box.clone().expandByScalar(size).distanceToPoint(target) > 0 || dist < this.controls.minDistance || dist > this.controls.maxDistance) return false;
+    this.home = { position: [...c.position], target: [...c.target], fov: c.fov };
+    return true;
+  }
   /** 가까이(f < 1) · 멀리(f > 1) — 보는 점은 그대로 */
   zoomBy(f: number, ms = 250) {
     const c = this.getCamera(); const t = new Vector3(...c.target);

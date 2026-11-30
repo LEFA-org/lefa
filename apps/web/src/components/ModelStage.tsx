@@ -1,11 +1,12 @@
-import { AlertTriangle, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, Minus, MousePointer2, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, SlidersHorizontal, X } from 'lucide-react';
+import { AlertTriangle, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, MessageSquareReply, Minus, Pencil, MousePointer2, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, X } from 'lucide-react';
 import Link from '@/components/Link';
 import { useRouter } from '@/lib/navigation';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { Alert, Button, DropdownMenu, IconButton, MenuItem, NativeSelect, Progress, Slider, Tag, Textarea, Tooltip, useToast } from 'ultima-ds';
+import { Alert, Button, DropdownMenu, IconButton, MenuItem, NativeSelect, Progress, Tag, Textarea, Tooltip, useToast } from 'ultima-ds';
 import type { AnalysisFile, ConnectionsFile, Manifest, PartsFile, PosesFile, RevisionFile, RigFile, ShotsFile } from '@lefa/model-package';
 import type { CameraState, Hit, ModelViewer, ScreenPin } from '@lefa/viewer';
 import { addAnnotation, type AnnotationResult } from '@/actions/annotations';
+import { editComment } from '@/actions/comments';
 import { saveSnapshot } from '@/actions/studio';
 import { plural, type StagePin, type Vec3 } from '@api/lib/view';
 import { useLoginPrompt } from './LoginPrompt';
@@ -13,7 +14,9 @@ import { useLoginPrompt } from './LoginPrompt';
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };
 export type StageMode = 'rotate' | 'select' | 'comment';
 /** 바깥(토론 패널 · 댓글 입력)에서 무대를 움직이는 손잡이 */
-export type StageApi = { openPin: (n: number) => void; startComment: () => void; setMode: (m: StageMode) => void };
+/** 스레드에 답하며 3D에 핀을 단다 (05-08): 그 스레드의 맨 위 댓글 */
+export type ReplyTarget = { commentId: string; number: number | null; author: string };
+export type StageApi = { openPin: (n: number) => void; startComment: (reply?: ReplyTarget) => void; setMode: (m: StageMode) => void };
 type Props = {
   revisionId: string; target: { kind: 'post' | 'project'; id: string }; pins: StagePin[]; pin?: number; signedIn: boolean; canAnnotate: boolean;
   outdated?: { latestHref: string } | null; height?: number | string; initialPose?: string;
@@ -35,14 +38,14 @@ type Props = {
   isCurrent?: boolean;
   /** 공유한 시점 (?view=) */
   initialView?: string;
+  /** 주인이 정한 처음 시점 (05-06). 모델에 맞지 않으면 쓰지 않는다 */
+  defaultView?: CameraState | null;
   /** 처음부터 댓글 모드로 (?attach=1) */
   startInComment?: boolean;
   /** 이 부품을 골라 가운데로 (부품 표의 "Show in 3D" → ?part=<id>) */
   initialPart?: string;
 };
 
-const deg = (r: number) => Math.round((r * 180) / Math.PI);
-const AXES = ['Turn', 'Lift', 'Roll'] as const;
 const BALANCE = { stable: 'Stands on its own', marginal: 'Barely balances', unstable: 'Tips over' } as const;
 const MODES: [StageMode, string, typeof Rotate3d][] = [['rotate', 'Rotate', Rotate3d], ['select', 'Select', MousePointer2], ['comment', 'Comment', MessageSquarePlus]];
 const HINT: Record<StageMode, string> = { rotate: 'Drag to rotate · Click a brick to comment', select: 'Click a part to see what it is', comment: 'Drag to rotate · Click a brick to pin your comment' };
@@ -57,7 +60,7 @@ const decodeView = (s?: string): CameraState | null => {
 /** 댓글을 달 자리: 부품 하나, 또는 부품 id가 없는 모델의 표면 점 */
 type Spot = { kind: 'part'; hit: Hit } | { kind: 'surface'; point: Vec3 };
 
-export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, startInComment, initialPart }: Props) {
+export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart }: Props) {
   const readOnly = step !== undefined;
   const canAnnotate = canAnnotateProp && !readOnly;
   const host = useRef<HTMLDivElement>(null);
@@ -83,7 +86,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   const [fullscreen, setFullscreen] = useState(false);
   const [poseId, setPoseId] = useState<string>(initialPose ?? '');
   const [joints, setJoints] = useState<Record<string, Vec3>>({});
-  const [posing, setPosing] = useState(false);
+  // 포즈는 Litor에서 만든 것만 고른다 (05-09) — 웹에서 관절을 움직이는 편집은 없다
   const [panel, setPanel] = useState<'tour' | 'info' | null>(null);
   const [shot, setShot] = useState(0);
   const [showDiff, setShowDiff] = useState(false);
@@ -111,17 +114,22 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
         v.onFrame = (p) => setScreen(p);
         await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f));
         if (cancelled) return;
-        const view = decodeView(initialView); if (view) v.setCamera(view);
+        if (defaultView) v.setHome(defaultView); // 맞지 않으면 모델 크기로 정한 시점이 그대로
+        const view = decodeView(initialView); if (view) v.setCamera(view); else v.resetCamera(0);
         setPkg({ manifest, parts, rig, poses, connections, shots, analysis, diff });
       } catch (e) { if (!cancelled) { const m = (e as Error).message; setError(m === 'The owner has not shared this 3D model.' ? m : 'Check your connection and try again.'); } }
     })();
     return () => { cancelled = true; v?.dispose(); viewer.current = null; };
   }, [base, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (viewer.current) { viewer.current.pins = showPins ? pins.map((p) => ({ number: p.number, partId: p.partId, localPoint: p.localPoint, status: p.status })) : []; if (!initialView) viewer.current.resetCamera(0); } }, [pins, showPins, pkg]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (viewer.current) viewer.current.pins = showPins ? pins.map((p) => ({ number: p.number, partId: p.partId, localPoint: p.localPoint, status: p.status })) : []; }, [pins, showPins, pkg]);
+  // 시점은 모델을 불러왔을 때만 맞춘다 — 댓글을 고쳐 목록이 새로 와도 보던 시점은 그대로
+  useEffect(() => { if (viewer.current && pkg && !initialView) viewer.current.resetCamera(0); }, [pkg]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const setMode = useCallback((m: StageMode) => {
     setModeState(m); setHover(null); setSpot(null); setComposing(false);
+    if (m !== 'comment') setReplyTo(null);
     if (m === 'comment') { setHit(null); setActivePin(null); viewer.current?.select(null); try { if (!localStorage.getItem(COACH_KEY)) setCoach(true); } catch {} }
   }, []);
   const closeCoach = () => { setCoach(false); try { localStorage.setItem(COACH_KEY, '1'); } catch {} };
@@ -139,10 +147,10 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
     document.getElementById(`c-${p.commentId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [pins, pkg, applyPose, onPinOpen]);
 
-  const startComment = useCallback(() => {
+  const startComment = useCallback((reply?: ReplyTarget) => {
     if (!signedIn) { prompt('pin a comment'); return; }
     if (!canAnnotate) { toast({ title: '3D comments are turned off for this model.' }); return; }
-    setMode('comment');
+    setMode('comment'); setReplyTo(reply ?? null);
   }, [signedIn, canAnnotate, prompt, toast, setMode]);
   useImperativeHandle(api, () => ({ openPin, startComment, setMode }), [openPin, startComment, setMode]);
   useEffect(() => { if (pkg && startInComment && canAnnotate) setMode('comment'); }, [pkg, startInComment, canAnnotate, setMode]);
@@ -188,7 +196,9 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   const balance = pkg?.analysis ? (poseId && pkg.poses?.poses.find((x) => x.id === poseId)?.analysis) || pkg.analysis.balance || null : null;
 
   // 링크로 들어온 핀
-  useEffect(() => { if (pkg && pin) openPin(pin); }, [pkg, pin, openPin]);
+  // 주소의 핀은 모델을 불러왔을 때 한 번만 연다 — 댓글 목록이 새로 와도(핀을 달거나 고친 뒤) 다른 핀을 보고 있으면 그대로 둔다
+  const openedPin = useRef<string | null>(null);
+  useEffect(() => { const k = `${revisionId}:${pin}`; if (pkg && pin && openedPin.current !== k) { openedPin.current = k; openPin(pin); } }, [pkg, pin, openPin, revisionId]);
   useEffect(() => {
     if (!pkg?.poses || !initialPose) return;
     const po = pkg.poses.poses.find((x) => x.id === initialPose); if (po) applyPose(po.joints as Record<string, Vec3>);
@@ -255,7 +265,6 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   const inst = hit && pkg ? pkg.parts.instances[hit.index] : null;
   const part = inst && pkg ? pkg.parts.parts[inst.part] : null;
   const color = inst && pkg ? pkg.parts.colors.find((c) => c.code === inst.color) : null;
-  const joint = hit && pkg?.rig ? (() => { const seg = pkg.rig.segments.find((s) => s.instances.includes(hit.id))?.id; return pkg.rig.joints.find((j) => j.child === seg) ?? null; })() : null;
   const active = activePin !== null ? pins.find((p) => p.number === activePin) : null;
   const hovered = hoverPin !== null ? pins.find((p) => p.number === hoverPin) : null;
   const hoveredScreen = hovered ? screen.find((s) => s.number === hovered.number) : null;
@@ -267,14 +276,14 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
     const pose = Object.keys(joints).length ? (poseId ? { poseId } : { joints }) : null;
     try {
       return at.kind === 'part'
-        ? await addAnnotation({ target, revisionId, body, partId: at.hit.id, localPoint: at.hit.localPoint, localNormal: at.hit.localNormal, camera: cam, pose, expectCurrent })
-        : await addAnnotation({ target, revisionId, body, partId: null, localPoint: at.point, localNormal: null, camera: cam, pose, expectCurrent });
+        ? await addAnnotation({ target, revisionId, body, partId: at.hit.id, localPoint: at.hit.localPoint, localNormal: at.hit.localNormal, camera: cam, pose, expectCurrent, parentId: replyTo?.commentId ?? null })
+        : await addAnnotation({ target, revisionId, body, partId: null, localPoint: at.point, localNormal: null, camera: cam, pose, expectCurrent, parentId: replyTo?.commentId ?? null });
     } catch { return { ok: false, error: 'Connection lost' }; }
   };
   const pinned = (n: number) => {
     const url = linkFor(n);
     toast({ title: 'Comment pinned', description: url.replace(location.origin, '…'), tone: 'success', action: { label: 'Copy link', onClick: () => { void navigator.clipboard?.writeText(url); } } });
-    setFlashPin(n); setSpot(null); setComposing(false); setHit(null); setModeState('rotate'); viewer.current?.select(null);
+    setFlashPin(n); setSpot(null); setComposing(false); setHit(null); setModeState('rotate'); setReplyTo(null); viewer.current?.select(null);
   };
   const shareView = async () => {
     const v = viewer.current; if (!v) return;
@@ -359,7 +368,6 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
               <MenuItem onClick={() => snapshot(false)}>Add view to photos</MenuItem>
             </DropdownMenu>
           )}
-          {!readOnly && pkg.rig && pkg.rig.joints.length > 0 && <Tooltip content="Pose: click a part, then move its joint"><IconButton variant="secondary" background="var(--lf-glass)" selected={posing} icon={<SlidersHorizontal size={16} />} aria-label="Pose" onClick={() => setPosing(!posing)} /></Tooltip>}
           {!readOnly && pins.length > 0 && <Tooltip content={showPins ? 'Hide pins' : 'Show pins'}><IconButton variant="secondary" background="var(--lf-glass)" selected={showPins} icon={<MapPin size={16} />} aria-label="Pins" onClick={() => setShowPins(!showPins)} /></Tooltip>}
           <Tooltip content={fullscreen ? 'Exit full screen' : 'Full screen'}><IconButton variant="secondary" background="var(--lf-glass)" icon={fullscreen ? <Shrink size={16} /> : <Expand size={16} />} aria-label="Full screen" onClick={() => (fullscreen ? document.exitFullscreen() : wrap.current?.requestFullscreen())} /></Tooltip>
         </div>
@@ -424,6 +432,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
       {spot && (
         <div className="lf-inspector lf-pinflow" role="dialog" aria-label={composing ? 'Write a 3D comment' : 'Attach here'}>
           <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label="Close" onClick={() => { setSpot(null); setComposing(false); viewer.current?.select(null); }} />
+          {replyTo && <ReplyChip r={replyTo} onClear={() => setReplyTo(null)} />}
           <SpotChip label={spotLabel} surface={spot.kind === 'surface'} />
           {!composing ? (
             <>
@@ -445,8 +454,9 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
           <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label="Close" onClick={() => { setHit(null); setActivePin(null); setComposing(false); viewer.current?.select(null); onPinOpen?.(null); }} />
           {active && !inst ? (
             <>
-              <div className="lf-row" style={{ gap: 8 }}><span className="lf-pin lf-pin--static" data-status={active.status}>{active.number}</span><b style={{ fontSize: 14, fontWeight: 500 }}>{active.author}</b></div>
-              <p style={{ fontSize: 14, lineHeight: '20px' }}>{active.body}</p>
+              {active.replyTo && <ReplyChip r={active.replyTo} />}
+              <div className="lf-row" style={{ gap: 8 }}><span className="lf-pin lf-pin--static" data-status={active.status}>{active.number}</span><b style={{ fontSize: 14, fontWeight: 500 }}>{active.author}</b>{active.edited && <span className="lf-caption">· edited</span>}</div>
+              <PinBody key={active.commentId} pin={active} />
               {active.status === 'needs_review' && <p className="lf-caption">The part moved or changed in this version. The author should check this pin.</p>}
             </>
           ) : part && inst && hit && (
@@ -466,24 +476,6 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
                     </button>
                   : <span className="lf-caption">Not connected to anything — it may be floating.</span>
               )}
-              {posing && joint && (
-                <div className="lf-stack" style={{ gap: 8 }}>
-                  <div className="lf-caption" style={{ fontWeight: 500 }}>Joint · {joint.kind.replace('_', ' ')}</div>
-                  {AXES.map((label, i) => {
-                    const [lo, hi] = joint.limits[i]!; if (lo === hi) return null;
-                    const cur = joints[joint.key]?.[i] ?? 0;
-                    return (
-                      <label key={label} className="lf-joint">
-                        <span>{label}</span>
-                        <Slider aria-label={`${label} angle`} min={deg(lo)} max={deg(hi)} step={1} value={deg(cur)}
-                          onChange={(d: number) => { const a = [...(joints[joint.key] ?? [0, 0, 0])] as Vec3; a[i] = (d * Math.PI) / 180; setPoseId(''); applyPose({ ...joints, [joint.key]: a }); }} />
-                        <span className="lf-caption" style={{ width: 36, textAlign: 'right' }}>{deg(cur)}°</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-              {posing && !joint && <p className="lf-caption">This part doesn’t move. Pick a part on a limb or joint.</p>}
               {composing
                 ? <PinComposer latestHref={outdated?.latestHref} onCancel={() => setComposing(false)} onSubmit={(b, expect) => send(b, { kind: 'part', hit }, expect ?? !!isCurrent)} onDone={pinned} />
                 : (
@@ -497,6 +489,43 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "Replying to #3 · brickmaster" (05-08, Figma P04): 이 핀이 어느 스레드에 답하는지 */
+function ReplyChip({ r, onClear }: { r: { number: number | null; author: string }; onClear?: () => void }) {
+  return (
+    <span className="lf-replyto">
+      <MessageSquareReply size={13} aria-hidden />Replying to {r.number !== null ? `#${r.number} · ` : ''}{r.author}
+      {onClear && <button type="button" aria-label="Don’t reply, pin a new comment" onClick={onClear}><X size={12} /></button>}
+    </span>
+  );
+}
+
+/** 열린 핀의 글. 쓴 사람이면 3D 화면 안에서 바로 고친다 (05-08) — 고친 뒤에는 "edited"가 붙는다 */
+function PinBody({ pin }: { pin: StagePin }) {
+  const router = useRouter(); const { toast } = useToast();
+  const [editing, setEditing] = useState(false); const [body, setBody] = useState(pin.body); const [pending, setPending] = useState(false);
+  if (!editing) return (
+    <>
+      <p style={{ fontSize: 14, lineHeight: '20px' }}>{pin.body}</p>
+      {pin.mine && <div className="lf-row"><Button size="sm" variant="ghost" leadingIcon={<Pencil size={14} />} onClick={() => { setBody(pin.body); setEditing(true); }}>Edit</Button></div>}
+    </>
+  );
+  const save = async () => {
+    setPending(true); const r = await editComment(pin.commentId, body); setPending(false);
+    if (!r.ok) { toast({ title: r.error ?? 'Could not save', tone: 'danger' }); return; }
+    setEditing(false); router.refresh();
+  };
+  return (
+    <div className="lf-composer">
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label="Edit comment" rows={3} autoFocus maxLength={4000}
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && body.trim()) void save(); }} />
+      <div className="lf-row" style={{ justifyContent: 'flex-end' }}>
+        <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
+        <Button variant="primary" size="sm" loading={pending} disabled={!body.trim() || body.trim() === pin.body} onClick={save}>Save</Button>
+      </div>
     </div>
   );
 }

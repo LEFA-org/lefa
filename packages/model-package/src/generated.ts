@@ -118,7 +118,9 @@ export interface Edge {
 
 export type Units = "mm";
 export type Up = "+y";
-
+/**
+ * A stable instance id: Litor's `PartInstanceId`, as a decimal string.
+ */
 export interface Manifest {
   capabilities: Capabilities;
   counts: Counts;
@@ -138,6 +140,13 @@ export interface Manifest {
    * Always [`SCHEMA_VERSION`] for packages this crate writes.
    */
   schema_version: string;
+  /**
+   * The bricks the conversion could not match, by id and by part. Written
+   * by every package from this version on; a package without it is from
+   * before, and a reader must say the count is not known rather than
+   * assume there were none.
+   */
+  unmatched?: Unmatched | null;
 }
 /**
  * What the conversion made possible. LEFA shows or hides features by
@@ -197,6 +206,33 @@ export interface Bounds {
    * @maxItems 3
    */
   min: [number, number, number];
+}
+/**
+ * What the conversion could not match.
+ */
+export interface Unmatched {
+  /**
+   * Parts in the source file that neither the library nor the file itself
+   * knows, left out of the model altogether, by designation as written.
+   */
+  skipped: SkippedPart[];
+  /**
+   * Instances in `parts.json` whose part has no geometry in the library:
+   * listed, counted and in the steps, but not drawn in `model.glb`, so
+   * they cannot be clicked or pinned. Empty exactly when
+   * [`Capabilities::part_selection`] is true.
+   */
+  undrawn: StableId[];
+}
+export interface SkippedPart {
+  /**
+   * How many copies of it the file placed.
+   */
+  count: number;
+  /**
+   * The part as the source file names it, e.g. `"3001"` or `"x1234.dat"`.
+   */
+  designation: string;
 }
 
 /**

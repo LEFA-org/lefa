@@ -190,3 +190,6 @@ button.lf-tcard:hover { background: var(--color-bg-hover); }
 /* 댓글 좋아요 "♡ 24" */
 .lf-clike { display: inline-flex; align-items: center; gap: 4px; }
 .lf-clike[aria-pressed="true"] { color: var(--color-text-primary); }
+/* 스레드에 답하는 핀 (05-08) */
+.lf-replyto { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; background: var(--color-feedback-info-bg); color: var(--color-feedback-info); }
+.lf-replyto button { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }

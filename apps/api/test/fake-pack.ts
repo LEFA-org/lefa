@@ -1,5 +1,5 @@
 // 테스트용 litor-pack: `<input> -o <out>`를 받아 FAKE_PACK_MS만큼 기다린 뒤 검증을 통과하는 작은 패키지(manifest · parts · revision)를 쓴다.
-// FAKE_PACK_PARTS(JSON: [{ id, part, color, x }])로 부품을, FAKE_PACK_DIFF(JSON)로 revision.json을 정한다. 진짜 변환기 없이 변환 경합을 재현하려고
+// FAKE_PACK_PARTS(JSON: [{ id, part, color, x }])로 부품을, FAKE_PACK_DIFF(JSON)로 revision.json을, FAKE_PACK_UNMATCHED(JSON)로 manifest.unmatched를 정한다(없으면 예전 litor-pack처럼 안 쓴다). 진짜 변환기 없이 변환 경합을 재현하려고
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -29,6 +29,7 @@ setTimeout(() => {
     id_source: 'litor', counts: { instances: parts.length, unique_parts: designations.length, triangles: 0 },
     capabilities: { view_3d: true, part_selection: true, connections: false, poses: false, shots: false, analysis: false, steps: false },
     files: entries,
+    ...(process.env.FAKE_PACK_UNMATCHED ? { unmatched: JSON.parse(process.env.FAKE_PACK_UNMATCHED) } : {}),
   }));
 }, Number(process.env.FAKE_PACK_MS || 0));
 `;

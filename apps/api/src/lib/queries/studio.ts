@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { previewRebase } from '@lefa/pipeline';
+import type { RevisionUnmatched } from '@lefa/db';
+import type { SavedCamera } from '../camera';
 import { db } from '../db';
 import { exists, mediaUrl, storagePath } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef } from '../view';
@@ -190,6 +192,8 @@ export type VersionRow = {
   id: string; number: number; label: string; status: 'uploaded' | 'converting' | 'ready' | 'failed'; isCurrent: boolean; createdAt: string; fileName: string; fileBytes: number | null;
   partCount: number | null; capabilities: { view3d: boolean; partSelection: boolean; poses: boolean } | null; failure: { step: string; message: string; detail?: unknown } | null;
   progress: Progress | null; pins: number; review: number;
+  /** 기본 시점 (05-06) · 맞추지 못한 부품 (05-07, null이면 알 수 없음) */
+  camera: SavedCamera | null; unmatched: RevisionUnmatched | null;
 };
 export type Impact = { candidate: number; follow: number; review: (FeedbackItem & { reason: string })[]; stay: number; stayVersions: number[]; ready: boolean };
 
@@ -204,6 +208,7 @@ export async function versionsFor(ownerId: string, projectId: string) {
     id: r.id as string, number: r.number as number, label: r.label as string, status: r.status as VersionRow['status'], isCurrent: r.id === p.current_revision_id, createdAt: iso(r.created_at),
     fileName: r.source_file_name as string, fileBytes: await exists(r.source_file_key as string), partCount: r.part_count as number | null,
     capabilities: r.capabilities as VersionRow['capabilities'], failure: r.failure as VersionRow['failure'], progress: r.progress as Progress | null, pins: r.pins as number, review: r.review as number,
+    camera: (r.camera as SavedCamera | null) ?? null, unmatched: (r.unmatched as RevisionUnmatched | null) ?? null,
   })));
   const current = versions.find((v) => v.isCurrent) ?? null;
   // 현재보다 새 버전 (올리는 중이거나 아직 현재로 안 정한 것) — 그 버전이 현재가 되면 핀이 어떻게 되는지

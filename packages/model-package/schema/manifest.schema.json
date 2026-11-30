@@ -30,6 +30,17 @@
     "schema_version": {
       "description": "Always [`SCHEMA_VERSION`] for packages this crate writes.",
       "type": "string"
+    },
+    "unmatched": {
+      "description": "The bricks the conversion could not match, by id and by part. Written\nby every package from this version on; a package without it is from\nbefore, and a reader must say the count is not known rather than\nassume there were none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Unmatched"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -207,10 +218,58 @@
         "bounds"
       ]
     },
+    "SkippedPart": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "How many copies of it the file placed.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "designation": {
+          "description": "The part as the source file names it, e.g. `\"3001\"` or `\"x1234.dat\"`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "designation",
+        "count"
+      ]
+    },
+    "StableId": {
+      "description": "A stable instance id: Litor's `PartInstanceId`, as a decimal string.",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    },
     "Units": {
       "type": "string",
       "enum": [
         "mm"
+      ]
+    },
+    "Unmatched": {
+      "description": "What the conversion could not match.",
+      "type": "object",
+      "properties": {
+        "skipped": {
+          "description": "Parts in the source file that neither the library nor the file itself\nknows, left out of the model altogether, by designation as written.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkippedPart"
+          }
+        },
+        "undrawn": {
+          "description": "Instances in `parts.json` whose part has no geometry in the library:\nlisted, counted and in the steps, but not drawn in `model.glb`, so\nthey cannot be clicked or pinned. Empty exactly when\n[`Capabilities::part_selection`] is true.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StableId"
+          }
+        }
+      },
+      "required": [
+        "undrawn",
+        "skipped"
       ]
     },
     "Up": {

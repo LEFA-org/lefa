@@ -32,6 +32,8 @@ type Props = {
   onAttach?: () => void; attachHref?: string;
   /** 패널: 열린 핀 · 핀 열기 · 닫기 */
   activePin?: number | null; onOpenPin?: (n: number) => void; onClose?: () => void;
+  /** 스레드에 답하며 3D에 핀을 단다 (05-08) */
+  onAttachReply?: (r: { commentId: string; number: number | null; author: string }) => void;
   /** 다른 버전에 달린 핀을 그 버전으로 열기 */
   versionHref?: (revisionNumber: number, pin: number) => string;
   /** 지금 무대의 버전 — 다른 버전에 달린 핀은 "Written on an earlier model" */
@@ -83,7 +85,7 @@ function PartChip({ c }: { c: CommentData }) {
   );
 }
 
-function CommentItem({ c, pinHref, onReply, authorId, canResolve, noPin }: { c: CommentData; pinHref?: (n: number) => string; onReply?: () => void; authorId?: string; canResolve?: boolean; noPin?: boolean }) {
+function CommentItem({ c, pinHref, onPin, onReply, authorId, canResolve, noPin }: { c: CommentData; pinHref?: (n: number) => string; onPin?: (n: number) => void; onReply?: () => void; authorId?: string; canResolve?: boolean; noPin?: boolean }) {
   const router = useRouter(); const { toast } = useToast();
   const [editing, setEditing] = useState(false);
   const a = c.annotation; const st = a ? STATUS[a.status] : null;
@@ -106,6 +108,7 @@ function CommentItem({ c, pinHref, onReply, authorId, canResolve, noPin }: { c: 
           <div className="lf-row lf-comment__pin">
             <PartChip c={c} />
             {pinHref && <Link href={pinHref(a.number)} className="lf-link lf-caption" aria-label={`Show pin ${a.number} in 3D`}>View on model</Link>}
+            {!pinHref && onPin && <button type="button" className="lf-textbtn lf-caption" aria-label={`Show pin ${a.number} in 3D`} onClick={() => onPin(a.number)}>View on model</button>}
           </div>
         )}
         {!editing && (
@@ -209,7 +212,7 @@ function ArticleComments({ threads, target, signedIn, pinBase, title = 'Comments
 }
 
 // ── 3D 옆 토론 패널: All / On model · Open / Resolved · 스레드 펼치기 · 해결 · 답글
-function Discussion({ threads, target, signedIn, title, authorId, resolverId, onAttach, activePin, onOpenPin, onClose, versionHref, stageRevisionId }: Props) {
+function Discussion({ threads, target, signedIn, title, authorId, resolverId, onAttach, onAttachReply, activePin, onOpenPin, onClose, versionHref, stageRevisionId }: Props) {
   const prompt = useLoginPrompt(); const { viewer } = useRoot(); const { toast } = useToast();
   const onModel = threads.filter((t) => t.annotation);
   const [tab, setTab] = useState<Tab>(onModel.length ? 'model' : 'all');
@@ -220,15 +223,16 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
   // 무대에서 핀을 열면 그 스레드가 보이게 탭 · 상태를 맞춘다
   useEffect(() => {
     if (activePin == null) return;
-    const t = threads.find((x) => x.annotation?.number === activePin); if (!t) return;
-    setTab('model'); setStatus(t.annotation!.status === 'resolved' ? 'resolved' : 'open'); setExpanded(t.id); setDismissed(null);
+    // 답글에 달린 핀이면 (05-08) 그 답글이 있는 스레드를 연다
+    const t = threads.find((x) => x.annotation?.number === activePin || x.replies.some((r) => r.annotation?.number === activePin)); if (!t) return;
+    setTab(t.annotation ? 'model' : 'all'); if (t.annotation) setStatus(t.annotation.status === 'resolved' ? 'resolved' : 'open'); setExpanded(t.id); setDismissed(null);
   }, [activePin, threads]);
   const isResolved = (t: CommentData) => t.annotation?.status === 'resolved';
   const openN = onModel.filter((t) => !isResolved(t)).length, resolvedN = onModel.length - openN;
   const list = tab === 'all' ? sortThreads(threads, 'newest') : onModel.filter((t) => (status === 'resolved' ? isResolved(t) : !isResolved(t))).sort((a, b) => a.annotation!.number - b.annotation!.number);
   const canResolve = (c: CommentData) => !!viewer && (viewer.id === resolverId || c.mine);
   const pinLink = (n: number) => `${location.origin}${target.kind === 'post' ? `/posts/${target.id}?mode=3d&pin=${n}` : `/projects/${target.id}?tab=3d&pin=${n}`}`;
-  const isOpen = (t: CommentData) => expanded === t.id || (t.annotation != null && t.annotation.number === activePin && dismissed !== activePin);
+  const isOpen = (t: CommentData) => expanded === t.id || (dismissed !== activePin && (t.annotation?.number === activePin || t.replies.some((r) => r.annotation?.number === activePin)));
   return (
     <section className="lf-discuss" aria-label={title ?? 'Discussion'}>
       <header className="lf-discuss__head">
@@ -270,7 +274,6 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
                     {a.part && <div className="lf-caption">{[a.part.color, a.part.designation].filter(Boolean).join(' · ')}</div>}
                   </div>
                   <IconButton size="sm" variant="ghost" icon={<Link2 size={15} />} aria-label="Copy link to this pin" onClick={() => { void navigator.clipboard?.writeText(pinLink(a.number)); toast({ title: 'Link copied' }); }} />
-                  {t.mine && <CommentMenu c={t} />}
                   <IconButton size="sm" variant="ghost" icon={<ChevronDown size={15} />} aria-label="Collapse thread" onClick={() => { setExpanded(null); setDismissed(a.number); }} />
                 </div>
               )}
@@ -282,7 +285,7 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
               )}
               <div className="lf-tcard__thread">
                 <CommentItem c={t} authorId={authorId} noPin />
-                {t.replies.map((r) => <div key={r.id} className="lf-replies"><CommentItem c={r} authorId={authorId} /></div>)}
+                {t.replies.map((r) => <div key={r.id} className="lf-replies"><CommentItem c={r} authorId={authorId} onPin={onOpenPin} /></div>)}
               </div>
               {a && (
                 <div className="lf-row lf-tcard__status">
@@ -291,7 +294,8 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
                 </div>
               )}
               {signedIn
-                ? <Composer compact placeholder="Reply to thread…" submitLabel="Reply" onSubmit={(b) => post(b, t.id)} />
+                ? <Composer compact placeholder="Reply to thread…" submitLabel="Reply" onSubmit={(b) => post(b, t.id)}
+                    onAttach={onAttachReply && (() => onAttachReply({ commentId: t.id, number: a?.number ?? null, author: t.author.displayName }))} />
                 : <button type="button" className="lf-textbtn" onClick={() => prompt('reply')}>Log in to reply</button>}
             </div>
           );
