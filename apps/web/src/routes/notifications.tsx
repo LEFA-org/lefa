@@ -100,7 +100,7 @@ function Row({ n }: { n: NotificationItem }) {
   const who = <b>{n.actor?.displayName ?? 'Lefa'}</b>;
   const text = n.unavailable
     ? <>{n.kind === 'annotation' || n.kind === 'resolved' ? 'A 3D comment you were mentioned in' : n.kind === 'like' ? 'A post you were notified about' : 'A comment you were notified about'} is no longer available. The post was deleted or made private.</>
-    : n.kind === 'moderation'
+    : n.kind === 'moderation' || n.kind === 'support'
       ? <>{n.verb}{n.subject && <> <b>{n.subject}</b></>}</>
     : n.kind === 'project_update'
       ? <><b>{n.subject}</b>, a project you saved, was updated{n.version ? ` to v${n.version}` : ''}</>

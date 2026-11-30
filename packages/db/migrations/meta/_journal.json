@@ -197,6 +197,13 @@
       "when": 1796035540043,
       "tag": "0027_moderation",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796036758405,
+      "tag": "0028_collections_support",
+      "breakpoints": true
     }
   ]
 }

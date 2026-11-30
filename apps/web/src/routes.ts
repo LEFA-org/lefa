@@ -32,10 +32,12 @@ export default [
 
     // 로그인한 사람만
     route('library', 'routes/library.tsx'),
+    route('collections/:id', 'routes/collection.tsx'),
     route('library/wanted/:id', 'routes/wanted.tsx'),
     route('library/wanted/:id/plan', 'routes/wanted-plan.tsx'),
     route('notifications', 'routes/notifications.tsx'),
     route('settings', 'routes/settings-index.tsx'),
+    route('settings/help/:id', 'routes/support-request.tsx'),
     route('settings/:section', 'routes/settings.tsx'),
     route('orders', 'routes/orders.tsx'),
     route('orders/:id', 'routes/order.tsx'),
@@ -46,6 +48,8 @@ export default [
       index('routes/ops-index.tsx'),
       route('reports', 'routes/ops-reports.tsx'),
       route('reports/:kind/:id', 'routes/ops-report.tsx'),
+      route('support', 'routes/ops-support.tsx'),
+      route('support/:id', 'routes/ops-support-request.tsx'),
       route('audit', 'routes/ops-audit.tsx'),
       route('quotes', 'routes/ops-quotes.tsx'),
       route('quotes/:id', 'routes/ops-quote.tsx'),

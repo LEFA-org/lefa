@@ -71,7 +71,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (note && !rv.label) await db.update(revisions).set({ label: note }).where(eq(revisions.id, rv.id));
     await setCurrentRevision(db, p.id, rv.id);
     const to = visibility === 'public' ? 'published' : p.publishedAt ? 'private' : 'draft';
-    await db.update(projects).set(statusChange(p, to)).where(eq(projects.id, p.id));
+    // Litor의 Publish는 권리 확인을 겸한다 (Litor의 Publish 대화상자가 그렇게 말한다 — 13-06)
+    await db.update(projects).set({ ...statusChange(p, to), ...(p.rights ? {} : { rights: { by: user, at: new Date().toISOString(), via: 'litor' as const } }) }).where(eq(projects.id, p.id));
     await audit(user, 'revision.publish', 'project', p.id, { version: rv.number, via: 'litor', status: to });
     if (visibility === 'public') await publishMedia(p.id); // Litor에서 올린 사진 · 설명서도 이때 같이 공개
   }

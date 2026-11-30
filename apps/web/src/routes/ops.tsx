@@ -11,7 +11,7 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Ops');
 
 // 신고 · 감사 로그는 늘, 견적 · 주문 · 공급 · 결제는 직접 판매가 켜져 있을 때만
-const TABS = [['/ops/reports', 'Reports'], ['/ops/audit', 'Audit log']] as const;
+const TABS = [['/ops/reports', 'Reports'], ['/ops/support', 'Support'], ['/ops/audit', 'Audit log']] as const;
 const COMMERCE_TABS = [['/ops/quotes', 'Quotes'], ['/ops/orders', 'Orders'], ['/ops/suppliers', 'Suppliers'], ['/ops/payments', 'Payments']] as const;
 
 // 운영 화면 — staff만. 공급업체 · 원가 같은 내부 정보는 여기서만 보인다

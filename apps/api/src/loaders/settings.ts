@@ -8,10 +8,11 @@ import { hasPassword } from '@api/lib/google';
 import { prefsOf } from '@api/lib/queries/notifications';
 import { creatorJson, toCreator } from '@api/lib/queries/shared';
 import { mediaUrl } from '@api/lib/storage';
+import { myRequests, SUPPORT_TOPICS } from '@api/lib/support';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
-const SECTIONS = ['profile', 'account', 'notifications', 'blocked', 'connections'] as const;
+const SECTIONS = ['profile', 'account', 'notifications', 'blocked', 'connections', 'help'] as const;
 
 // 설정 한 칸에 필요한 것만
 export async function load({ params }: LoadArgs) {
@@ -33,6 +34,8 @@ export async function load({ params }: LoadArgs) {
     };
   }
   if (section === 'notifications') return { section, email: v.email, prefs: await prefsOf(v.id) };
+  // 도움말 · 문의 (13-11)
+  if (section === 'help') return { section, email: v.email, requests: await myRequests(v.id), topics: SUPPORT_TOPICS.map(([value, label]) => ({ value, label })) };
   if (section === 'blocked') {
     const blocked = await db.execute(sql`select b.blocked_id, b.created_at, ${creatorJson(sql`b.blocked_id`)} as who from blocks b where b.blocker_id = ${v.id} order by b.created_at desc`) as unknown as { blocked_id: string; created_at: string; who: Parameters<typeof toCreator>[0] | null }[];
     const reports = await db.execute(sql`select r.id, r.target_kind, r.target_id, r.reason, r.status, r.created_at,

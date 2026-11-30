@@ -17,6 +17,7 @@ import { useRouter } from '@/lib/navigation';
 import { DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
 import { logout } from '@/actions/auth';
 import { useRoot } from '@/lib/root';
+import { CollectionsStrip } from '@/components/Collections';
 import { compact, profileHref } from '@api/lib/view';
 import type { load } from '@api/loaders/profile';
 
@@ -31,7 +32,7 @@ export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
 const linkText = (l: string) => l.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
 
 export default function ProfilePage() {
-  const { p, tab, projects, posts, featured, banner, cats, viewerId } = useLoaderData<typeof loader>();
+  const { p, tab, projects, posts, featured, banner, cats, viewerId, collections } = useLoaderData<typeof loader>();
   const base = profileHref(p);
   return (
     <>
@@ -66,6 +67,7 @@ export default function ProfilePage() {
           </dl>
         </div>
 
+        {tab === 'projects' && <CollectionsStrip list={collections} mine={viewerId === p.id} />}
         {featured.length > 0 && (
           <section className="lf-stack lf-profile-featured" aria-label="Featured">
             <h2 className="lf-h2 lf-row" style={{ gap: 8 }}><Pin size={16} aria-hidden />Featured</h2>

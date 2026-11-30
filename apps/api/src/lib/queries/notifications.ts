@@ -77,7 +77,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   return m.get(instanceId) || null;
 }
 
-type Raw = Record<string, unknown> & { data: { moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
+type Raw = Record<string, unknown> & { data: { supportId?: string; moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
 
 export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
   const p = await prefsOf(userId);
@@ -118,6 +118,10 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       const href = kind === 'import_done' && !failed && data.jobId ? `/studio/import/${data.jobId}/complete` : detail;
       const action = kind === 'import_failed' || failed ? { label: 'Retry', href: detail } : { label: 'View drafts', href: '/studio/projects?status=draft' };
       return { ...base, actor: null, href, unavailable: false, verb: VERB[kind]!, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action, text: `${VERB[kind]} ${subject}` };
+    }
+    if (kind === 'support') {
+      return { ...base, category: 'other', actor: null, href: data.supportId ? `/settings/help/${data.supportId}` : '/settings/help', unavailable: false, verb: 'Lefa replied to your request', subject: null,
+        excerpt: data.excerpt ?? null, thumb: null, pin: null, part: null, version: null, followBack: false, action: null, text: 'Lefa replied to your request' };
     }
     if (kind === 'moderation' && data.moderation) {
       const m = data.moderation;

@@ -8,3 +8,13 @@ export const ready = (page) => {
   for (const k of ['goto', 'reload']) { const f = page[k].bind(page); page[k] = async (...a) => { const r = await f(...a); await settle(); return r; }; }
   return page;
 };
+
+/** Studio의 Publish: 처음 공개면 권리 확인 대화상자가 뜬다 (13-06) — 체크하고 공개한다 */
+export async function publishProject(p) {
+  await p.getByRole('button', { name: 'Publish', exact: true }).first().click();
+  const dialog = p.getByRole('dialog', { name: 'Publish this project?' });
+  if (await dialog.waitFor({ timeout: 2000 }).then(() => true, () => false)) {
+    await dialog.getByText('I made this, or I have the right to share it').click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  }
+}

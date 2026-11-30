@@ -25,6 +25,7 @@ import * as litorWanted from './routes/litor/wanted';
 import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
 import * as search from './routes/search';
+import * as sourceFile from './routes/source-file';
 import * as wantedExport from './routes/wanted-export';
 import * as dataExport from './routes/data-export';
 import * as opsBricklink from './routes/ops-bricklink';
@@ -35,6 +36,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   imports: () => import('./actions/imports'),
   moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
+  collections: () => import('./actions/collections'),
   comments: () => import('./actions/comments'),
   commerce: () => (commerceOn() ? import('./actions/commerce') : Promise.resolve({})), // 직접 판매가 꺼져 있으면 액션도 없다
   notifications: () => import('./actions/notifications'),
@@ -43,6 +45,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   settings: () => import('./actions/settings'),
   social: () => import('./actions/social'),
   studio: () => import('./actions/studio'),
+  support: () => import('./actions/support'),
 };
 
 const app = new Hono();
@@ -131,6 +134,7 @@ const splat = (c: Context, prefix: RegExp) => c.req.path.replace(prefix, '').spl
 
 app.get('/api/search', route(search.GET));
 app.get('/api/projects/:id/missing', route(missing.GET));
+app.get('/api/projects/:id/model-file', route(sourceFile.GET));
 app.get('/api/revisions/:id/*', route(revisionFiles.GET, (c) => ({ id: c.req.param('id'), path: splat(c, /^\/api\/revisions\/[^/]+\//) })));
 app.get('/api/wanted/:id/export', route(wantedExport.GET));
 app.get('/api/wanted/:id/plan.xml', route(wantedExport.PLAN));

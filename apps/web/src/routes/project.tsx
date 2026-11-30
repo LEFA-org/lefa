@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
 import { HiddenBanner } from '@/components/Moderation';
+import { AddToCollection } from '@/components/Collections';
 import { Comments } from '@/components/Comments';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
@@ -103,6 +104,7 @@ export default function ProjectPage() {
           </dl>
           <div className="lf-proj-actions">
             <SaveButton kind="project" id={p.id} saved={p.saved} />
+            {!p.isOwner && <AddToCollection projectId={p.id} />}
             <ShareButton path={base} />
             <MoreMenu p={p} canParts={!!access?.canParts && !!sel} revisionId={sel?.id ?? null} />
           </div>
@@ -195,6 +197,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
           </section>
         )}
         {sources.length > 0 && <OriginalSources sources={sources} has3d={has3d} hasParts={counts.parts > 0} />}
+        <LicenseCard p={p} />
       </aside>
 
       {counts.log > 0 && <section className="lf-proj-ov__log lf-stack" aria-label="Build Log">
@@ -473,3 +476,19 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, has3d, href }:
   );
 }
 
+
+/** 이용 허락 (Figma LIC02, 13-06): 보여 주는 것과 내려받기 · 만들어 보이기는 따로. 판매 권한은 주지 않는다 */
+function LicenseCard({ p }: { p: { id: string; permissions: { license: string; sourceFile: string; allowDownloads: boolean; allowBuilds?: boolean }; sourceDownload: boolean; rights: { at: string } | null } }) {
+  return (
+    <section className="lf-panel lf-proj-card" aria-label="License and use">
+      <h2 className="lf-proj-card__title">License &amp; use</h2>
+      <dl className="lf-proj-license">
+        <div><dt>License</dt><dd>{p.permissions.license}</dd></div>
+        <div><dt>Model file</dt><dd>{p.sourceDownload ? <a className="lf-link" href={`/api/projects/${p.id}/model-file`} download>Download</a> : 'Not shared'}</dd></div>
+        <div><dt>Instructions &amp; parts list</dt><dd>{p.permissions.allowDownloads ? 'Free to download' : 'View only'}</dd></div>
+        <div><dt>Build and show your own</dt><dd>{p.permissions.allowBuilds === false ? 'Ask the creator' : 'Allowed, with credit'}</dd></div>
+      </dl>
+      <p className="lf-caption">{p.rights ? 'The creator confirmed they made this or may share it. ' : ''}Showing a work on Lefa doesn’t let anyone sell copies, instructions or parts lists.</p>
+    </section>
+  );
+}

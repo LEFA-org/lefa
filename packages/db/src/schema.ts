@@ -112,7 +112,11 @@ export type ProjectPermissions = {
   allowComments: boolean;
   allow3dComments: boolean;
   license: string;
+  // 다른 사람이 설명서대로 만들어 (출처와 함께) 보여도 되는지 (13-06). 없으면 true — 판매 권한은 따로이고 아직 없다
+  allowBuilds?: boolean;
 };
+/** 이 작품을 만들었거나 공유할 권리가 있다는 확인 (13-06) — 웹에서 처음 공개할 때 받는다. via: 웹 편집 화면 · Litor의 Publish */
+export type RightsConfirmation = { by: string; at: string; via: 'studio' | 'litor' };
 
 export const DEFAULT_PERMISSIONS: ProjectPermissions = { viewModel: 'everyone', viewParts: 'everyone', sourceFile: 'not_shared', allowDownloads: false, allowComments: true, allow3dComments: true, license: 'All rights reserved' };
 
@@ -136,6 +140,7 @@ export const projects = pgTable('projects', {
   currentRevisionId: uuid('current_revision_id'),
   permissions: jsonb('permissions').$type<ProjectPermissions>().notNull(),
   publishedAt: timestamp('published_at', { withTimezone: true }),
+  rights: jsonb('rights').$type<RightsConfirmation>(),
   // 운영자가 숨겼으면 (13-04): 주인 말고는 아무 데서도 보이지 않는다. 사유 · 메시지는 moderation
   hiddenAt: timestamp('hidden_at', { withTimezone: true }),
   moderation: jsonb('moderation').$type<Moderation>(),
@@ -294,7 +299,7 @@ export const annotations = pgTable('annotations', {
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
 // ── 알림
-export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation']);
+export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation', 'support']);
 export const notifications = pgTable('notifications', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -304,12 +309,49 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
+  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)]);
+
+// ── 컬렉션 (03-10): 저장한 프로젝트를 이름 있는 묶음으로. 기본 비공개 · 공개면 프로필에. 지워도 저장은 남는다, 저장을 풀면 모든 컬렉션에서 빠진다
+export const collections = pgTable('collections', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  visibility: text('visibility').$type<'private' | 'public'>().notNull().default('private'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('collections_owner_idx').on(t.ownerId, t.updatedAt)]);
+export const collectionItems = pgTable('collection_items', {
+  collectionId: uuid('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.collectionId, t.projectId] })]);
+
+// ── 고객지원 (13-11): 문의 · 답장. 운영자는 이름 · 핸들만 보고, 메일은 "Show email"로 볼 때 감사 로그에 남는다
+export const supportRequests = pgTable('support_requests', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  topic: text('topic').$type<'account' | 'content' | 'litor' | 'bug' | 'other'>().notNull(),
+  subject: text('subject').notNull(),
+  link: text('link'),
+  // open: Lefa가 답할 차례 · waiting: 문의한 사람 차례 · closed
+  status: text('status').$type<'open' | 'waiting' | 'closed'>().notNull().default('open'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('support_requests_user_idx').on(t.userId, t.createdAt), index('support_requests_status_idx').on(t.status, t.updatedAt)]);
+export const supportMessages = pgTable('support_messages', {
+  id: id(),
+  requestId: uuid('request_id').notNull().references(() => supportRequests.id, { onDelete: 'cascade' }),
+  authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+  staff: boolean('staff').notNull().default(false),
+  body: text('body').notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('support_messages_request_idx').on(t.requestId, t.createdAt)]);
 
 // ── 차단 · 신고
 export const blocks = pgTable('blocks', {

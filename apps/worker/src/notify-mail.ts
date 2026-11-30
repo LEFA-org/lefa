@@ -32,7 +32,7 @@ export async function sendNotificationMail(db: Db, now = new Date()): Promise<nu
     const p = resolvePrefs(list[0]!.prefs);
     const on = new Set(emailKinds(p));
     // 운영 조치(13-04)는 설정과 상관없이 메일로도 — 정지되면 로그인해서 알림을 볼 수 없다
-    let items = list.filter((r) => r.kind === 'moderation' || (on.has(r.kind) && !(r.kind === 'annotation' && p.onlyQuestions && !isQuestion(r.excerpt))));
+    let items = list.filter((r) => r.kind === 'moderation' || r.kind === 'support' || (on.has(r.kind) && !(r.kind === 'annotation' && p.onlyQuestions && !isQuestion(r.excerpt))));
     if (p.groupPins) {
       const pins = items.filter((r) => r.kind === 'annotation');
       const oldest = pins[0] ? new Date(pins[0].created_at).getTime() : Infinity;
@@ -41,6 +41,7 @@ export async function sendNotificationMail(db: Db, now = new Date()): Promise<nu
     if (!items.length) continue;
     const body = items.map((r) => {
       if (r.kind === 'import_done' || r.kind === 'import_failed') return `• Lefa ${LINE[r.kind]} “${r.job ?? 'Import'}”`;
+      if (r.kind === 'support') return `• Lefa replied to your request${r.excerpt ? ` — “${r.excerpt}”` : ''}`;
       if (r.kind === 'moderation' && r.moderation) {
         const m = r.moderation; const what = m.kind === 'user' ? '' : ` ${m.kind} “${m.title}”`;
         const until = m.until ? ` until ${m.until.slice(0, 10)}` : '';

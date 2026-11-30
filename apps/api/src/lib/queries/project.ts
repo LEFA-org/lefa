@@ -14,6 +14,10 @@ export type ProjectDetail = {
   publishedAt: string | null; updatedAt: string; owner: CreatorRef & { followers: number }; following: boolean; saved: boolean; saves: number;
   cover: MediaRef | null; media: MediaRef[]; permissions: ProjectPermissions; revisions: (RevisionRef & { partCount: number | null; createdAt: string; failure: { step: string; message: string } | null })[];
   current: ProjectDetail['revisions'][number] | null; isOwner: boolean;
+  /** 만든 사람이 권리를 확인했는지 (13-06) — 언제 · 어디서 */
+  rights: { at: string; via: 'studio' | 'litor' } | null;
+  /** 원본 모델 파일을 받을 수 있는지 (sourceFile = everyone, 변환된 지금 버전이 있을 때) */
+  sourceDownload: boolean;
 };
 
 type Row = Record<string, unknown>;
@@ -44,6 +48,8 @@ export async function projectById(viewerId: string | null, id: string): Promise<
     owner: { ...toCreator(r.owner as Parameters<typeof toCreator>[0]), followers: r.followers as number }, following: r.following as boolean, saved: r.saved as boolean, saves: r.saves as number,
     cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), media: (r.media as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean),
     permissions: r.permissions as ProjectPermissions, revisions, current: revisions.find((x) => x.isCurrent) ?? null, isOwner: r.owner_id === viewerId,
+    rights: r.rights ? { at: (r.rights as { at: string }).at, via: (r.rights as { via: 'studio' | 'litor' }).via } : null,
+    sourceDownload: (r.permissions as ProjectPermissions).sourceFile === 'everyone' && !!revisions.find((x) => x.isCurrent),
   };
 }
 

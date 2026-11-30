@@ -3,6 +3,7 @@ import { useLoaderData } from 'react-router';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { AddPart, ImportParts, InventoryTable } from '@/components/parts/PartsClient';
+import { CollectionsStrip } from '@/components/Collections';
 import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
 import { apiClientLoader, type Loaded } from '@/lib/api';
@@ -71,6 +72,7 @@ function SavedProjects({ d }: { d: Saved }) {
   if (!d.counts.projects) return <EmptyState icon={<Bookmark size={20} />} title="Nothing saved yet" description="Tap the bookmark on any project to keep it here." actions={<LinkButton href="/explore?view=gallery" variant="primary">Browse the gallery</LinkButton>} />;
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
+      <CollectionsStrip list={d.collections} mine />
       <LibraryToolbar categories={d.categories} sort={d.sort} />
       {d.projects.length ? <div className="lf-grid">{d.projects.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
         : <EmptyState icon={<Bookmark size={20} />} title="No saved projects match" description="Remove a filter to see everything you saved." actions={<Button variant="primary" onClick={() => router.replace('/library', { scroll: false })}>Clear filters</Button>} />}

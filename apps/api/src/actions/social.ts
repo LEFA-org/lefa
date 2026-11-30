@@ -3,6 +3,7 @@ import { revalidatePath } from '@api/request';
 import { commentLikes, comments, follows, likes, notifications, posts, saves } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { isBlocked, visibleTarget } from '@api/lib/access';
+import { dropFromMyCollections } from '@api/lib/collections';
 import { db } from '@api/lib/db';
 
 export type Toggle = { ok: true; on: boolean } | { ok: false; needLogin?: true };
@@ -39,7 +40,7 @@ export async function toggleSave(kind: 'post' | 'project', id: string): Promise<
   const v = await getViewer();
   if (!v) return { ok: false, needLogin: true };
   const del = await db.delete(saves).where(and(eq(saves.userId, v.id), eq(saves.targetKind, kind), eq(saves.targetId, id))).returning();
-  if (del.length) { revalidatePath('/library'); return { ok: true, on: false }; }
+  if (del.length) { if (kind === 'project') await dropFromMyCollections(v.id, id); revalidatePath('/library'); return { ok: true, on: false }; }
   if (!(await visibleTarget(v.id, kind, id))) return { ok: false };
   await db.insert(saves).values({ userId: v.id, targetKind: kind, targetId: id });
   revalidatePath('/library');

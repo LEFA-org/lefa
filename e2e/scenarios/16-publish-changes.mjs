@@ -1,3 +1,4 @@
+import { publishProject } from '../lib.mjs';
 // 08-07 · 공개된 작품에 사진을 더하면 "Changes not published yet" → 방문자에게는 안 보임 → Publish changes로 공개
 import { fileURLToPath } from 'node:url';
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
@@ -11,7 +12,7 @@ export default {
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo(1));
     await p.locator('.lf-se__cover img').waitFor({ timeout: 10000 });
-    await p.getByRole('button', { name: 'Publish', exact: true }).click();
+    await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
     expect(!(await p.getByRole('region', { name: 'Unpublished changes' }).count()), 'a fresh publish has nothing waiting');
 
