@@ -22,6 +22,7 @@
     "seed:covers": "node scripts/sample-covers.mjs",
     "e2e": "node scripts/e2e.mjs",
     "e2e:isolated": "node scripts/e2e-isolated.mjs",
+    "litor:roundtrip": "E2E_RUN=e2e/litor-roundtrip.mjs node scripts/e2e-isolated.mjs",
     "parts:catalog": "pnpm --filter @lefa/worker catalog"
   },
   "devDependencies": {

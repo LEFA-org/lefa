@@ -21,6 +21,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_POR
   // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다)
   MARKET_PROVIDER: 'fake' };
 delete run.APP_URL;
+// Litor 저장소를 따로 두면(LITOR_DIR) 그쪽 변환기를 쓴다
+if (env.LITOR_DIR && !env.LITOR_PACK_BIN) run.LITOR_PACK_BIN = `${env.LITOR_DIR.replace(/\/$/, '')}/target/release/litor-pack`;
 const sh = (cmd, args, extra = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...run, ...extra } });
 
 // 1. DB 준비
@@ -43,7 +45,8 @@ let code = 1;
 try {
   await up(`http://127.0.0.1:${API_PORT}/api/search?q=a`); await up(`${run.BASE_URL}/login`);
   // 3. E2E
-  try { sh('node', ['e2e/run.mjs', ...process.argv.slice(2)]); code = 0; } catch { code = 1; }
+  // E2E_RUN: 띄운 LEFA에 대고 돌릴 것 (기본 e2e/run.mjs — Litor 왕복은 e2e/litor-roundtrip.mjs)
+  try { sh('node', [env.E2E_RUN ?? 'e2e/run.mjs', ...process.argv.slice(2)]); code = 0; } catch { code = 1; }
 } catch (e) {
   console.error(String(e)); for (const p of procs) console.error(`--- ${p.name}\n${p.log().slice(-2000)}`);
 } finally { stopAll(); }

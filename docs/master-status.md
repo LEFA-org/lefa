@@ -155,10 +155,10 @@
 | --- | --- | --- |
 | 07-01 ~ 07-09 | Done | `litor.int.test.ts` · `litor-writes.int.test.ts`, Rust `tests/api.rs` · `signin.rs`. 07-08: Rust가 보내는 `revision` 필드를 서버가 무시한다 |
 | 07-10 | Done | 실제 서버 응답 54개(성공 · 오류)를 Litor 클라이언트가 그대로 읽는다 — `contracts/litor/*.json` → Litor `tests/contract.rs`, CI `litor-contract` 작업. 찾아 고친 것: 2^63 이상의 부품 id가 500(`u64` 열 · `u64_text`), 피드백 시각이 ISO 8601이 아니었다, 핸들 없는 회원의 `/me`를 Litor가 못 읽었다 |
-| 07-11 | Partial | Litor 쪽 코드 · 하네스 테스트는 있음, 실기기 · 실서버 미검증 |
-| 07-12 | Partial | 위와 같음, 내려받은 뒤 편집 정보 보존 미검증 |
-| 07-13 | Partial | 웹 → Litor → 웹 실제 왕복 미검증 |
-| 07-14 | Partial | 실서버 미검증 |
+| 07-11 | Done (실기기 대기) | `pnpm litor:roundtrip`: isolated LEFA + Litor `lefa_roundtrip`(앱의 SignIn · SyncRun · PublishRun) + 실제 브라우저. 브라우저 로그인(PKCE) → 비공개 프로젝트 → 동기화 → 공개 → 웹 3D, 사진만 있던 프로젝트에 모델을 이어도 사진 · 댓글 유지, 연결 해제. 실기기(macOS · Windows, E2E-17)는 사람 |
+| 07-12 | Done | 원본 내려받기 → 열면 PartInstanceId(2^53 · 2^63 넘는 것 포함) · 스텝 · id 할당기 그대로, LEFA parts.json도 같은 id. 충돌 · keep both · force는 `lefa_e2e.rs` |
+| 07-13 | Done | 웹 핀 3개 → Litor가 부품으로 읽음 → 답글 · 해결이 웹(Studio Feedback)에 보임 → 부품 이동 · 삭제 후 재공개: 핀 영향(로컬 · v2)대로 두 핀이 Needs review → Litor에서 다시 붙이기 |
+| 07-14 | Done | 사진(갤러리 · 렌더는 초안 게시물) · 설명서 PDF · Wanted list를 실서버로 (`lefa_roundtrip` · `lefa_e2e`) |
 | 07-15 | Done | `POST /wanted` (#42) |
 | 07-16 | Done | `POST /projects/:id/pin-impact` (#42) |
 | 07-17 | Done | retry · cancel, 완료 · 취소 경합은 조건부 갱신 하나 (#42) |
