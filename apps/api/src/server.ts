@@ -16,6 +16,7 @@ import * as importArchive from './routes/import-archive';
 import { googleRoutes } from './routes/google';
 import * as litorAccount from './routes/litor/account';
 import * as litorFeedback from './routes/litor/feedback';
+import * as litorImpact from './routes/litor/impact';
 import * as litorMedia from './routes/litor/media';
 import * as litorProjects from './routes/litor/projects';
 import * as litorRevisions from './routes/litor/revisions';
@@ -49,7 +50,7 @@ const MB = 1024 * 1024;
 const tooBig = (max: number) => bodyLimit({ maxSize: max, onError: (c) => c.json({ error: `That request is larger than ${Math.round(max / MB)} MB.` }, 413) });
 const rpcLimit = tooBig(300 * MB); // 사진 여러 장 · 모델 64MB · 동영상 100MB
 app.use('/api/rpc/*', (c, next) => rpcLimit(c, next));
-const LITOR_LIMITS: [RegExp, number][] = [[/\/revisions$/, 70 * MB], [/\/media$/, 250 * MB], [/\/instructions$/, 55 * MB]];
+const LITOR_LIMITS: [RegExp, number][] = [[/\/revisions$/, 70 * MB], [/\/media$/, 250 * MB], [/\/instructions$/, 55 * MB], [/\/pin-impact$/, 16 * MB]];
 const litorDefault = tooBig(MB); const litorBig = new Map(LITOR_LIMITS.map(([re, n]) => [re, tooBig(n)]));
 app.use('/api/litor/v1/*', async (c, next) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
@@ -150,6 +151,11 @@ app.patch('/api/litor/v1/projects/:id/feedback/:commentId', route(litorFeedback.
 app.post('/api/litor/v1/projects/:id/media', route(litorMedia.POST));
 app.put('/api/litor/v1/projects/:id/instructions', route(litorMedia.PUT));
 app.post('/api/litor/v1/projects/:id/wanted', route(litorWanted.POST));
+// Litor: 변환 다시 · 취소, Publish 전 핀 영향, 프로젝트 없는 Wanted List
+app.post('/api/litor/v1/projects/:id/revisions/:number/retry', route(litorRevisions.RETRY));
+app.post('/api/litor/v1/projects/:id/revisions/:number/cancel', route(litorRevisions.CANCEL));
+app.post('/api/litor/v1/projects/:id/pin-impact', route(litorImpact.POST));
+app.post('/api/litor/v1/wanted', route(litorWanted.STANDALONE));
 app.post('/api/import/:id/archive', (c) => (c.req.header('x-lefa-rpc') === '1' ? route(importArchive.POST)(c) : c.text('Forbidden', 403)));
 app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
 

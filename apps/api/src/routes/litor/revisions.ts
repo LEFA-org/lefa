@@ -1,6 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { db } from '@api/lib/db';
+import { cancelConversion, retryConversion, type ConversionResult } from '@api/lib/conversions';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { read } from '@api/lib/storage';
 import { authed, json, problem } from './auth';
@@ -72,4 +73,42 @@ export async function SOURCE(req: Request, { params }: { params: Promise<{ id: s
       'content-disposition': `attachment; filename="${rv.sourceFileName.replace(/["\\]/g, '_')}"`,
     },
   });
+}
+
+type NumberCtx = { params: Promise<{ id: string; number: string }> };
+
+/** :number가 이 토큰 주인의 프로젝트 버전 번호인지 (아니면 응답) */
+async function ownedNumber(req: Request, params: NumberCtx['params']) {
+  const user = await authed(req);
+  if (user instanceof Response) return user;
+  const { id, number } = await params;
+  const p = await ownProject(user, id);
+  if (!p) return problem(404, 'Project not found.');
+  if (!/^[1-9][0-9]{0,8}$/.test(number)) return problem(404, 'Version not found.');
+  return { user, project: p, number: Number(number) };
+}
+
+const answer = (r: ConversionResult, currentRevisionId: string | null, accepted: number) =>
+  r.ok
+    ? json({ revision: toRevision(r.revision, currentRevisionId) }, r.changed ? accepted : 200)
+    : json({ error: r.error, ...(r.revision ? { revision: toRevision(r.revision, currentRevisionId) } : {}) }, r.status);
+
+/**
+ * POST /projects/:id/revisions/:number/retry — 실패하거나 취소한 변환을 다시 (처음 올릴 때의 current · Sync 그대로).
+ * 202 { revision } (다시 넣었다) · 200 (이미 기다리거나 도는 중) · 409 (변환이 끝났다 · 취소한 변환이 아직 멈추는 중 · 원본이 없다) · 429 (변환 대기 5개)
+ */
+export async function RETRY(req: Request, { params }: NumberCtx) {
+  const t = await ownedNumber(req, params);
+  if (t instanceof Response) return t;
+  return answer(await retryConversion(t.user, t.project.id, t.number), t.project.currentRevisionId, 202);
+}
+
+/**
+ * POST /projects/:id/revisions/:number/cancel — 기다리거나 도는 변환을 멈춘다. 버전은 failed(failure.step "cancelled")로 남아 다시 할 수 있다.
+ * 200 { revision } (멈췄다, 또는 이미 취소돼 있었다) · 409 (변환이 끝났거나 이미 실패했다)
+ */
+export async function CANCEL(req: Request, { params }: NumberCtx) {
+  const t = await ownedNumber(req, params);
+  if (t instanceof Response) return t;
+  return answer(await cancelConversion(t.project.id, t.number), t.project.currentRevisionId, 200);
 }

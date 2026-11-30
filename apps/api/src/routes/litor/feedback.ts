@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
 import { feedbackRows, postComment, reattachPin, setPinStatus } from '@api/lib/feedback';
@@ -17,8 +18,17 @@ export async function GET(req: Request, { params }: Ctx) {
   const rev = new URL(req.url).searchParams.get('revision');
   if (rev !== null && !/^[1-9][0-9]{0,8}$/.test(rev)) return problem(400, 'revision must be a revision number.');
   if (!(await ownedProject(user, id))) return problem(404, 'Project not found.');
-  return json({ project: id, feedback: await feedbackRows(id, rev ? { revision: Number(rev) } : {}) });
+  // ETag: 같은 내용이면 If-None-Match에 304, 본문 없이 — Litor가 자주 물어도 싸다 (보내지 않는 클라이언트는 전처럼 200)
+  const body = JSON.stringify({ project: id, feedback: await feedbackRows(id, rev ? { revision: Number(rev) } : {}) });
+  const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"`;
+  const headers = { etag, 'cache-control': 'private, no-cache' };
+  if (matches(req.headers.get('if-none-match'), etag)) return new Response(null, { status: 304, headers });
+  return new Response(body, { status: 200, headers: { ...headers, 'content-type': 'application/json' } });
 }
+
+/** If-None-Match에 이 ETag가 있는지 (여럿 · W/ · *) */
+const matches = (header: string | null, etag: string) =>
+  !!header && header.split(',').map((x) => x.trim().replace(/^W\//, '')).some((x) => x === etag || x === '*');
 
 /** 이 프로젝트의 버전에 핀이 달린 루트 댓글 (지운 것 · 답글은 아니다) */
 async function pinOf(projectId: string, commentId: string) {
