@@ -18,6 +18,8 @@ export const users = pgTable('users', {
   googleSub: text('google_sub'),
   // 알림 설정 — 비어 있으면 기본값 (lib/notify-prefs.ts)
   notificationPrefs: jsonb('notification_prefs').$type<NotificationPrefs>().notNull().default({}),
+  // 닫은 안내 (06-23 가입 직후 가져오기 안내 등) — 기기와 상관없이 다시 보이지 않는다
+  dismissedHints: text('dismissed_hints').array().notNull().default(sql`'{}'::text[]`),
   // 이 메일을 가진 사람이 맞다고 확인된 때 (메일 링크 또는 Google). 확인 안 된 계정에는 Google을 그대로 잇지 않는다
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   // 탈퇴한 때 — 행은 주문 기록(5년 보관)이 가리키므로 남기고, 로그인 · 프로필 · 올린 것은 지운다 (lib/account-delete.ts)
@@ -751,13 +753,18 @@ export const importGroups = pgTable('import_groups', {
   postId: uuid('post_id').references(() => posts.id, { onDelete: 'set null' }),
 }, (t) => [index('import_groups_job_idx').on(t.jobId, t.position)]);
 
-/** 프로젝트의 원본 출처 — 공개 화면의 "Original sources" */
+/** 유튜브 · 비메오는 공식 플레이어로 프로젝트 페이지에서 튼다 (영상은 복제하지 않는다) */
+export type LinkEmbed = { kind: 'youtube' | 'vimeo'; id: string };
+/** 프로젝트의 원본 출처 · 링크 — 공개 화면의 "Original sources" · "Videos" (06-18 · 06-22). url은 정규화한 주소 */
 export const projectSources = pgTable('project_sources', {
   id: id(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   provider: importSource('provider').notNull(),
   url: text('url'),
   label: text('label').notNull().default(''),
+  // 링크 페이지의 제목 (og:title · <title> · oEmbed) — 없으면 빈 칸
+  title: text('title').notNull().default(''),
+  embed: jsonb('embed').$type<LinkEmbed>(),
   sharedAt: ts('shared_at'),
   createdAt: createdAt(),
-}, (t) => [index('project_sources_project_idx').on(t.projectId)]);
+}, (t) => [index('project_sources_project_idx').on(t.projectId), uniqueIndex('project_sources_url_idx').on(t.projectId, t.url).where(sql`${t.url} is not null`)]);

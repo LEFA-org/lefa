@@ -1,8 +1,8 @@
-import { CloudUpload, FileText, ImagePlus, Plus, Star, Trash2, Upload } from 'lucide-react';
+import { Blocks, Camera, CloudUpload, FileText, Globe, ImagePlus, Images, Link2, Play, Plus, Star, Trash2, Upload, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Dialog, Field, IconButton, Input, Tag, Tooltip, useToast } from 'ultima-ds';
-import { addProjectPhotos, discardProjectChanges, publishProjectChanges, removeInstructions, removeProjectPhoto, setCover, uploadInstructions, uploadModel, type ActionState } from '@/actions/studio';
+import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeInstructions, removeProjectPhoto, setCover, uploadInstructions, uploadModel, type ActionState } from '@/actions/studio';
 import type { MediaChanges } from '@api/lib/published-media';
 import type { MediaRef } from '@api/lib/view';
 import { bytes } from './Bits';
@@ -144,5 +144,51 @@ export function ModelUpload({ projectId, first, compact }: { projectId: string; 
         </div>
       </>}
     </form>
+  );
+}
+
+// 링크와 영상 (06-22, Figma S02 · Links and videos): 링크만 남긴다 — 유튜브 · 비메오는 프로젝트 페이지에서 공식 플레이어로
+type Link = { id: string; provider: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; url: string | null; label: string; title: string; embed: { kind: 'youtube' | 'vimeo'; id: string } | null; sharedAt: string | null };
+const SITE: Record<Link['provider'], [string, typeof Camera]> = { instagram: ['Instagram', Camera], flickr: ['Flickr', Images], rebrickable: ['Rebrickable', Blocks], url: ['', Globe], files: ['Your files', Globe] };
+export function LinksField({ projectId, links }: { projectId: string; links: Link[] }) {
+  const [pending, run] = useAct(); const [raw, setRaw] = useState(''); const [error, setError] = useState<string | null>(null);
+  const [adding, startAdd] = useTransition(); const router = useRouter(); const { toast } = useToast();
+  const add = () => startAdd(async () => {
+    if (!raw.trim()) return;
+    const r = await addProjectLink(projectId, raw);
+    if (r?.error) { setError(r.error); return; }
+    setError(null); setRaw(''); toast({ title: r?.message ?? 'Link added', tone: 'success' }); router.refresh();
+  });
+  return (
+    <section className="lf-panel lf-stack lf-se__card" aria-label="Links and videos">
+      <div><h2 className="lf-h2">Links and videos</h2><p className="lf-caption">Point to where this build lives elsewhere. Nothing is copied — videos play from YouTube or Vimeo.</p></div>
+      <form className="lf-row lf-se__linkadd" style={{ gap: 8, alignItems: 'flex-start' }} onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <div className="lf-grow" style={{ minWidth: 0 }}>
+          <Field label="Link" error={error ?? undefined}><Input type="url" inputMode="url" value={raw} onChange={(e) => { setRaw(e.currentTarget.value); if (error) setError(null); }} placeholder="Paste a link — YouTube, Vimeo, Instagram, Flickr, Rebrickable or any page" leadingIcon={<Link2 size={16} />} /></Field>
+        </div>
+        <Button type="submit" variant="secondary" loading={adding} disabled={!raw.trim()} style={{ marginTop: 22 }}>Add link</Button>
+      </form>
+      {links.length > 0 && (
+        <ul className="lf-stack lf-se__links" style={{ gap: 8 }}>
+          {links.map((l) => {
+            const [site, Icon] = l.embed ? [l.embed.kind === 'youtube' ? 'YouTube' : 'Vimeo', Play] as const : SITE[l.provider];
+            const host = l.url ? l.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : '';
+            const name = l.title || (l.sharedAt || l.label ? `Imported from ${site}` : host);
+            return (
+              <li key={l.id} className="lf-row lf-se__link">
+                <span className="lf-se__linkicon" aria-hidden><Icon size={16} /></span>
+                <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
+                  <b className="lf-clamp1">{name}</b>
+                  <span className="lf-caption lf-clamp1">{[site || host.split('/')[0], l.label, l.embed ? 'plays on the project page' : 'link only'].filter(Boolean).join(' · ')}</span>
+                </span>
+                {l.embed && <Tag color="info">Video</Tag>}
+                <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={`Remove ${name}`} disabled={pending} onClick={() => run(() => removeProjectLink(projectId, l.id))} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>Only YouTube and Vimeo play here. For photos from other sites, save them and add them to the gallery.</p>
+    </section>
   );
 }

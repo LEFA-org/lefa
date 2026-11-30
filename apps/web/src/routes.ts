@@ -68,6 +68,7 @@ export default [
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),
       route('import/new/:provider', 'routes/studio-import-source.tsx'),
+      route('import/link', 'routes/studio-import-link.tsx'),
       route('import/history', 'routes/studio-import-history.tsx'),
       route('import/history/:jobId', 'routes/studio-import-detail.tsx'),
       route('import/:jobId', 'routes/studio-import-job.tsx'),

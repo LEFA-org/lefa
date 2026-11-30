@@ -190,3 +190,7 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-import-cta__icon { display: inline-flex; padding: 10px; border-radius: 10px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
 .lf-import-cta__title { font-size: 15px; font-weight: 600; }
 @media (max-width: 640px) { .lf-import-cta { flex-wrap: wrap; } .lf-import-cta > :last-child { margin-left: auto; } }
+
+/* 링크와 영상 */
+.lf-se__link { gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); flex-wrap: nowrap; }
+.lf-se__linkicon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }

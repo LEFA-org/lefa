@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
-import { comments, DEFAULT_PERMISSIONS, jobs, postMedia, posts, projectMedia, projects, revisions, type ProjectPermissions, type ThreeDPreset } from '@lefa/db';
+import { comments, DEFAULT_PERMISSIONS, jobs, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ThreeDPreset } from '@lefa/db';
 import { enqueue, setCurrentRevision } from '@lefa/pipeline';
 import { getViewer, type Viewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
@@ -11,6 +11,9 @@ import { discardMediaChanges, publishMedia } from '@api/lib/published-media';
 import { appendToGallery, galleryFull, galleryRoom, setInstructions } from '@api/lib/project-media';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
+import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
+import { checkLink } from '@api/lib/links';
+import { saveLink } from '@api/lib/project-links';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 const str = (f: FormData, k: string, n = 10_000) => String(f.get(k) ?? '').trim().slice(0, n);
@@ -122,6 +125,28 @@ export async function removeProjectPhoto(id: string, mediaId: string): Promise<A
   }
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true };
+}
+
+// ── 링크 · 영상 (06-22): 링크만 남긴다 (사진 · 영상을 복제하지 않는다)
+export async function addProjectLink(id: string, raw: string): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  if (rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
+  const c = await checkLink(raw);
+  if (!c.ok) return { error: c.error };
+  const r = await saveLink(id, c);
+  if ('error' in r) return { error: r.error };
+  await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
+  revalidatePath(`/studio/projects/${id}`);
+  return { ok: true, message: c.info.embed ? 'Video added' : 'Link added' };
+}
+
+export async function removeProjectLink(id: string, linkId: string): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  await db.delete(projectSources).where(and(eq(projectSources.id, linkId), eq(projectSources.projectId, id)));
+  revalidatePath(`/studio/projects/${id}`);
+  return { ok: true, message: 'Link removed' };
 }
 
 export async function setCover(id: string, mediaId: string): Promise<ActionState> {

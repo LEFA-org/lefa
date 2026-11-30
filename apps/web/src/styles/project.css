@@ -48,6 +48,17 @@
 /* ── Overview: 왼쪽 About · Build Log · Discussion, 오른쪽 카드 */
 .lf-proj-ov { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); grid-template-areas: "about side" "log side" "disc side"; grid-template-rows: auto auto 1fr; gap: 32px 24px; align-items: start; }
 .lf-proj-ov__about { grid-area: about; }
+/* 영상: 누르기 전에는 표지 + 재생 단추 (외부 요청 없음) */
+.lf-proj-videos { padding: 20px; margin-top: 8px; }
+.lf-proj-video { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--color-bg-surface-3); }
+.lf-proj-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.lf-proj-video__poster { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; border: 0; cursor: pointer; color: #fff; background: #000; }
+.lf-proj-video__poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.55; }
+.lf-proj-video__play { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 999px; background: var(--color-bg-surface-1); color: var(--color-text-primary); }
+.lf-proj-video__poster:hover .lf-proj-video__play, .lf-proj-video__poster:focus-visible .lf-proj-video__play { transform: scale(1.06); }
+.lf-proj-video__play { transition: transform 120ms ease-out; }
+.lf-proj-video__cap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: 13px; }
+.lf-proj-video__cap b { font-size: 15px; font-weight: 600; }
 .lf-proj-ov__side { grid-area: side; display: flex; flex-direction: column; gap: 12px; }
 .lf-proj-ov__log { grid-area: log; gap: 8px; }
 .lf-proj-ov__disc { grid-area: disc; gap: 10px; }

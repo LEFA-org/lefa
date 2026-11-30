@@ -1,7 +1,7 @@
 // Studio › Import — 가져오기 단계마다의 액션. 프로젝트 · 게시물은 초안으로만 만든다 (공개는 Studio에서 직접)
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { importGroups, importItems, importJobs, projectMedia, projects } from '@lefa/db';
+import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, projectMedia, projects } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
@@ -9,6 +9,9 @@ import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { suggestGroups } from '@api/lib/import/group';
 import { cleanupImport, importedBefore, stashMedia } from '@api/lib/import/run';
 import { MAX_GALLERY } from '@api/lib/project-media';
+import { checkLink, linkLabel } from '@api/lib/links';
+import { saveLink } from '@api/lib/project-links';
+import { uniqueSlug } from '@api/lib/projects';
 import { revalidatePath } from '@api/request';
 
 export type ImportResult = { ok?: boolean; error?: string; message?: string; id?: string; added?: number; skipped?: string[] } | undefined;
@@ -224,4 +227,43 @@ export async function clearImportFiles(jobId: string): Promise<ImportResult> {
   await db.update(importItems).set({ media: [] }).where(and(eq(importItems.jobId, jobId)));
   revalidatePath(`/studio/import/history/${jobId}`);
   return { ok: true };
+}
+
+// ── 링크 하나 (06-22, Figma IMP-15): 글 · 영상 주소를 새 초안이나 내 작품의 출처로. 사진 · 영상은 복제하지 않는다
+export type LinkPreview = { url: string; site: string; title: string; video: boolean };
+
+export async function previewLink(raw: string): Promise<{ error?: string; link?: LinkPreview }> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  if (rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
+  const c = await checkLink(raw);
+  if (!c.ok) return { error: c.error };
+  return { link: { url: c.info.url, site: c.info.site, title: c.title, video: !!c.info.embed } };
+}
+
+/** projectId가 있으면 그 작품에, 없으면 새 초안(제목은 링크 제목)에 붙인다 */
+export async function importLink(raw: string, projectId: string | null, title?: string): Promise<ImportResult> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  if (rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
+  if (projectId) {
+    const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, v.id), sql`${projects.status} <> 'archived'`));
+    if (!p) return { error: 'Pick one of your projects to add to.' };
+  }
+  const c = await checkLink(raw);
+  if (!c.ok) return { error: c.error };
+  const r = await db.transaction(async (tx) => {
+    let id = projectId;
+    if (!id) {
+      const name = (title?.trim() || c.title || linkLabel(c.info.url, '')).slice(0, 120);
+      const [p] = await tx.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, name), title: name, kind: 'showcase', status: 'draft', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
+      id = p!.id;
+    }
+    const s = await saveLink(id, c, tx);
+    if ('error' in s) throw new Error(s.error); // 새 초안도 같이 없던 일로
+    return { id };
+  }).catch((e: Error) => ({ error: e.message }));
+  if ('error' in r) return { error: r.error };
+  revalidatePath('/studio/projects');
+  return { ok: true, id: r.id };
 }

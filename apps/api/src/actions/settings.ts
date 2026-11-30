@@ -7,6 +7,7 @@ import { deleteAccount } from '@api/lib/account-delete';
 import { requestExport } from '@api/lib/data-export';
 import { loginFailed, loginLocked } from '@api/lib/auth-email';
 import { hasPassword } from '@api/lib/google';
+import { dismiss, HINTS, type Hint } from '@api/lib/hints';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
@@ -205,4 +206,13 @@ export async function reportContent(kind: ReportKind, targetId: string, reason: 
   else await db.insert(reports).values({ reporterId: v.id, targetKind: kind, targetId, reason, note: note.trim().slice(0, 1000) });
   revalidatePath('/settings/blocked');
   return { ok: true, message: 'Thanks — we’ll review it.' };
+}
+
+/** 안내 닫기 (06-23) — 다시 보이지 않는다 */
+export async function dismissHint(hint: string): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  if (!HINTS.includes(hint as Hint)) return { error: 'Unknown hint.' };
+  await dismiss(v.id, hint as Hint);
+  return { ok: true };
 }

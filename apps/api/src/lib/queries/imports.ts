@@ -83,6 +83,6 @@ export async function myProjectChoices(userId: string) {
 
 /** 공개 프로젝트의 "Original sources" */
 export async function sourcesFor(projectId: string) {
-  return (await db.select().from(projectSources).where(eq(projectSources.projectId, projectId)).orderBy(projectSources.sharedAt))
-    .map((s) => ({ provider: s.provider, url: s.url, label: s.label, sharedAt: s.sharedAt?.toISOString() ?? null }));
+  return (await db.select().from(projectSources).where(eq(projectSources.projectId, projectId)).orderBy(projectSources.sharedAt, projectSources.createdAt))
+    .map((s) => ({ id: s.id, provider: s.provider, url: s.url, label: s.label, title: s.title, embed: s.embed, sharedAt: s.sharedAt?.toISOString() ?? null }));
 }

@@ -90,3 +90,9 @@
   .lf-explore-bar .lf-tabs .ult-button { padding: 0 10px; }
   .lf-viewnav [aria-current="page"] { display: none; }
 }
+
+/* 가입 직후 가져오기 안내 (06-23) */
+.lf-welcome { display: flex; align-items: center; gap: 16px; padding: 20px; }
+.lf-welcome__title { font-size: 16px; font-weight: 600; }
+.lf-welcome__acts { flex: none; }
+@media (max-width: 720px) { .lf-welcome { flex-wrap: wrap; align-items: flex-start; } .lf-welcome__acts { width: 100%; justify-content: flex-end; } }
