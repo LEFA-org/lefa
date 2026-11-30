@@ -13,7 +13,9 @@ const E2E_DB = dbUrl.toString();
 // 시드는 사용자를 비운다 — 전용 DB가 아니면 절대 돌리지 않는다
 if (!dbUrl.pathname.endsWith('_e2e')) throw new Error(`refusing to seed ${dbUrl.pathname}`);
 const API_PORT = env.E2E_API_PORT ?? '3201', WEB_PORT = env.E2E_WEB_PORT ?? '3301';
-const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_PORT, API_ORIGIN: `http://127.0.0.1:${API_PORT}`, BASE_URL: `http://localhost:${WEB_PORT}`, APP_URL: '' };
+const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_PORT, API_ORIGIN: `http://127.0.0.1:${API_PORT}`, BASE_URL: `http://localhost:${WEB_PORT}`, APP_URL: '',
+  // AI 제안은 가짜 provider로 — E2E는 밖(Gemini)으로 아무것도 보내지 않는다
+  AI_PROVIDER: 'fake', GEMINI_API_KEY: '' };
 delete run.APP_URL;
 const sh = (cmd, args, extra = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...run, ...extra } });
 

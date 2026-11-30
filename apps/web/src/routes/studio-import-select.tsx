@@ -1,7 +1,9 @@
-import { Check, Images, Play } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Check, Images, Play, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
-import { saveSelection } from '@/actions/imports';
+import { saveSelection, startAi } from '@/actions/imports';
+import { AiConsent } from '@/components/import/AiConsent';
+import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { SelectionBar, StepHead, captionTitle, day, plural } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
@@ -9,6 +11,7 @@ import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { Alert, Avatar, Button, Chip, EmptyState, Field, Input, NativeSelect, SearchInput, Tag } from '@/ui';
 import { isLego } from '@api/lib/import/group';
+import { shouldUnselect } from '@api/lib/ai/rules';
 import type { ImportItemView } from '@api/lib/queries/imports';
 import type { load } from '@api/loaders/studio-import-step';
 
@@ -16,7 +19,7 @@ export const clientLoader = apiClientLoader<typeof load>('studio-import-step');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Select');
 
-type Quick = 'all' | 'selected' | 'dup' | 'failed';
+type Quick = 'all' | 'selected' | 'dup' | 'failed' | 'notlego' | 'unsure';
 type Range = { from: string; to: string } | null;
 const ymd = (iso: string) => iso.slice(0, 10);
 /** 기간 (06-10): 원래 올린 날짜가 from~to 안 (양 끝 포함, 날짜가 없는 글은 빠진다) */
@@ -24,7 +27,7 @@ const inRange = (r: Range, takenAt: string | null) => !r || (!!takenAt && (!r.fr
 
 // IMP-06 가져올 게시물 고르기 (아직 프로젝트를 만들지 않는다)
 export default function ImportSelect() {
-  const { job, items } = useLoaderData<typeof clientLoader>();
+  const { job, items, ai } = useLoaderData<typeof clientLoader>();
   const router = useRouter();
   const [sel, setSel] = useState(() => new Set(items.filter((i) => i.selected && i.status === 'ok').map((i) => i.id)));
   const [q, setQ] = useState(''); const [lego, setLego] = useState(false); const [kind, setKind] = useState<'all' | 'photo' | 'video'>('all');
@@ -40,9 +43,28 @@ export default function ImportSelect() {
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     const l = dated.filter((i) => (!t || i.caption.toLowerCase().includes(t)) && (!lego || isLego(i.caption)) && (kind === 'all' || i.media.some((m) => (kind === 'video') === m.video))
-      && (quick === 'all' || (quick === 'selected' ? sel.has(i.id) : quick === 'dup' ? !!i.duplicateOf : i.status === 'failed')));
+      && (quick === 'all' || (quick === 'selected' ? sel.has(i.id) : quick === 'dup' ? !!i.duplicateOf : quick === 'notlego' ? i.ai?.lego === false : quick === 'unsure' ? !!i.ai && i.ai.lego === null : i.status === 'failed')));
     return l.sort((a, b) => (sort === 'new' ? -1 : 1) * ((a.takenAt ?? '').localeCompare(b.takenAt ?? '') || 0));
   }, [dated, q, lego, kind, sort, quick, sel]);
+  // AI로 거르기 (06-13): 동의하고 누를 때만, 지금 고른 글만 보낸다. 결과가 오면 확실히 레고가 아닌 글의 고르기를 푼다
+  const [askAi, setAskAi] = useState(false);
+  const aiState = job.stats.ai?.step === 'classify' ? job.stats.ai : null;
+  const aiRunning = aiState?.status === 'running';
+  const seenAt = useRef(aiState?.status === 'done' ? aiState.at : null);
+  const [aiNote, setAiNote] = useState<{ unselected: number; unsure: number } | null>(null);
+  useEffect(() => {
+    if (aiState?.status !== 'done' || aiState.at === seenAt.current) return;
+    seenAt.current = aiState.at;
+    const off = items.filter((i) => sel.has(i.id) && shouldUnselect(i.ai)).map((i) => i.id);
+    setSel((s) => { const n = new Set(s); off.forEach((id) => n.delete(id)); return n; });
+    setAiNote({ unselected: off.length, unsure: items.filter((i) => sel.has(i.id) && i.ai && i.ai.lego === null).length });
+  }, [aiState?.status, aiState?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function runAi() {
+    setAskAi(false); setError(null); setAiNote(null);
+    const r = await startAi(job.id, 'classify', [...sel]);
+    if (r?.error) setError(r.error); else router.refresh();
+  }
+  const notLego = dated.filter((i) => i.ai?.lego === false).length, unsure = dated.filter((i) => i.ai && i.ai.lego === null).length;
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const photos = items.filter((i) => sel.has(i.id)).reduce((n, i) => n + i.media.length, 0);
   async function next() {
@@ -53,7 +75,13 @@ export default function ImportSelect() {
   }
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={1} title="Select your creations" sub={`Pick the ${word}s you want in Lefa. You’ll group them into projects next.`} />
+      <StepHead step={1} title="Select your creations" sub={`Pick the ${word}s you want in Lefa. You’ll group them into projects next.`}
+        right={ai ? <Button size="sm" variant="secondary" leadingIcon={<Sparkles size={14} />} loading={aiRunning} disabled={!sel.size} onClick={() => setAskAi(true)}>{aiRunning ? 'Sorting with AI…' : items.some((i) => i.ai) ? 'Sort again with AI' : 'Sort with AI'}</Button> : undefined} />
+      <RefreshWhile active={aiRunning} ms={1500} />
+      <AiConsent step="classify" count={sel.size} word={word} open={askAi} onClose={() => setAskAi(false)} onConfirm={() => void runAi()} />
+      {aiState?.status === 'failed' && <Alert tone="warning" title="AI suggestions aren’t available right now">{aiState.error && /set up|available|a lot today/.test(aiState.error) ? aiState.error : 'Keep going by hand — nothing is lost.'}</Alert>}
+      {aiNote && <Alert tone="info" title={aiNote.unselected ? `AI marked ${plural(aiNote.unselected, word)} as not LEGO and unselected ${aiNote.unselected === 1 ? 'it' : 'them'}` : `AI didn’t find any ${word}s that aren’t LEGO`}>
+        {`${aiNote.unselected ? 'Select any of them to keep it. ' : ''}${aiNote.unsure ? `${plural(aiNote.unsure, word)} it wasn’t sure about ${aiNote.unsure === 1 ? 'is' : 'are'} still selected. ` : ''}AI only saw the captions and one photo of each ${word}.`}</Alert>}
       {job.error && <Alert tone="warning" title="Part of the file couldn’t be read">{job.error}</Alert>}
       {allFailed > 0 && <Alert tone="warning" title={`${plural(allFailed, word)} couldn’t be read`}>{`Their photos are missing or in a format we can’t open. Continue with the ${(items.length - allFailed).toLocaleString('en')} that worked.`}</Alert>}
       {allDups > 0 && <Alert tone="info" title={`${plural(allDups, word)} ${allDups === 1 ? 'was' : 'were'} imported before`}>They’re unselected. Select them again to import a second copy.</Alert>}
@@ -76,7 +104,7 @@ export default function ImportSelect() {
         </div>
       )}
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-        {([['all', 'All', dated.length], ['selected', 'Selected', sel.size], ['dup', 'Already imported', dups], ['failed', 'Couldn’t read', failed]] as [Quick, string, number][]).filter(([k, , n]) => k === 'all' || k === 'selected' || n > 0).map(([k, l, n]) => <Chip key={k} selected={quick === k} onClick={() => setQuick(k)}>{l} {n}</Chip>)}
+        {([['all', 'All', dated.length], ['selected', 'Selected', sel.size], ['notlego', 'Not LEGO', notLego], ['unsure', 'Unsure', unsure], ['dup', 'Already imported', dups], ['failed', 'Couldn’t read', failed]] as [Quick, string, number][]).filter(([k, , n]) => k === 'all' || k === 'selected' || n > 0).map(([k, l, n]) => <Chip key={k} selected={quick === k} onClick={() => setQuick(k)}>{l} {n}</Chip>)}
         <span className="lf-grow" />
         <Button size="sm" variant="ghost" onClick={() => setSel(new Set(shown.filter((i) => i.status === 'ok').map((i) => i.id).concat([...sel])))}>{range || q || lego || kind !== 'all' ? `Select all ${shown.length}` : 'Select all'}</Button>
         <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Clear</Button>
@@ -95,12 +123,14 @@ export default function ImportSelect() {
 function Card({ i, on, onToggle, ig }: { i: ImportItemView; on: boolean; onToggle: () => void; ig: boolean }) {
   const bad = i.status !== 'ok'; const m = i.media[0];
   return (
-    <li className="lf-im-card" data-selected={on || undefined} data-dim={bad || !!i.duplicateOf || undefined}>
+    <li className="lf-im-card" data-selected={on || undefined} data-dim={bad || !!i.duplicateOf || i.ai?.lego === false || undefined}>
       <button type="button" className="lf-im-card__thumb" aria-pressed={on} disabled={bad} onClick={onToggle} aria-label={`${on ? 'Deselect' : 'Select'} ${captionTitle(i.caption)}`}>
         {m ? (m.video ? <video src={m.url} muted preload="metadata" /> : <img src={m.url} alt="" loading="lazy" />) : <span className="lf-im-card__empty" />}
         <span className="lf-im-check" aria-hidden>{on && <Check size={14} />}</span>
         {bad ? <span className="lf-im-card__badge"><Tag color="danger">Couldn’t read</Tag></span>
           : i.duplicateOf ? <span className="lf-im-card__badge"><Tag color="neutral">Already imported</Tag></span>
+          : i.ai?.lego === false ? <span className="lf-im-card__badge"><Tag color="neutral">{`Not LEGO · ${Math.round(i.ai.confidence * 100)}%`}</Tag></span>
+          : i.ai && i.ai.lego === null ? <span className="lf-im-card__badge"><Tag color="warning">Unsure</Tag></span>
           : i.media.length > 1 ? <span className="lf-im-count">{m?.video ? <Play size={12} /> : <Images size={12} />}{i.media.length}</span> : m?.video ? <span className="lf-im-count"><Play size={12} /></span> : null}
       </button>
       <b className="lf-clamp1">{ig ? captionTitle(i.caption) : i.caption}</b>

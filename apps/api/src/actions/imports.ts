@@ -10,6 +10,8 @@ import { suggestGroups } from '@api/lib/import/group';
 import { cleanupImport, importedBefore, stashMedia } from '@api/lib/import/run';
 import { MAX_GALLERY } from '@api/lib/project-media';
 import { checkLink, linkLabel } from '@api/lib/links';
+import { aiProvider } from '@api/lib/ai/provider';
+import { AI_RULES } from '@api/lib/ai/suggest';
 import { saveLink } from '@api/lib/project-links';
 import { uniqueSlug } from '@api/lib/projects';
 import { revalidatePath } from '@api/request';
@@ -183,6 +185,23 @@ async function roomProblem(jobId: string, userId: string): Promise<string | null
     if (n > room) return `“${p.title}” has room for ${room} more photo${room === 1 ? '' : 's'}, and this adds ${n}. Move some to another group or leave them out in Organize.`;
   }
   return null;
+}
+
+/** AI 제안 (06-13 · 14 · 15): 사용자가 동의하고 누를 때만. 고르기는 지금 고른 글(ids)만, 묶기는 저장된 고른 글만 보낸다 */
+export async function startAi(jobId: string, step: 'classify' | 'organize', ids: string[] = []): Promise<ImportResult> {
+  const o = await own(jobId);
+  if (!o) return { error: 'This import is gone.' };
+  if (!aiProvider()) return { error: 'AI suggestions aren’t available.' };
+  if (o.j.status !== 'ready') return { error: 'This import is busy.' };
+  if (!['classify', 'organize'].includes(step)) return { error: 'Unknown step.' };
+  if (step === 'organize' && o.j.targetProjectId) return { error: 'Everything here goes into one project already.' };
+  if (o.j.stats.ai?.status === 'running') return { ok: true };
+  if (rateLimited(`ai:${o.v.id}`, ...LIMITS.aiRunsPerUser)) return { error: 'You’ve used AI suggestions a lot today. Keep going by hand, or try again tomorrow.' };
+  const pick = step === 'classify' ? ids.slice(0, AI_RULES.maxPosts) : [];
+  if (step === 'classify' && !pick.length) return { error: 'Select some posts first.' };
+  await db.update(importJobs).set({ stats: sql`${importJobs.stats} || ${JSON.stringify({ ai: { step, status: 'running', at: new Date().toISOString() } })}::jsonb`, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  await enqueue(db, 'import_ai', { jobId, step, ids: pick });
+  return { ok: true };
 }
 
 /** 실패한 묶음만 다시 */
