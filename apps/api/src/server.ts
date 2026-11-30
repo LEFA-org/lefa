@@ -33,6 +33,7 @@ import * as opsBricklink from './routes/ops-bricklink';
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   annotations: () => import('./actions/annotations'),
   imports: () => import('./actions/imports'),
+  moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
   comments: () => import('./actions/comments'),
   commerce: () => (commerceOn() ? import('./actions/commerce') : Promise.resolve({})), // 직접 판매가 꺼져 있으면 액션도 없다

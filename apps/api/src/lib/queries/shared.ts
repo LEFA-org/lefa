@@ -21,14 +21,27 @@ export function toMedia(r: RawMedia | null | undefined): MediaRef | null {
   return r ? { id: r.id, url: mediaUrl(r.key), width: r.width, height: r.height, kind: r.kind, credit: r.credit, durationS: r.durationS ?? null } : null;
 }
 
-/** 이 사용자가 볼 수 있는 게시물인지 (posts 별칭 po) */
+/** 정지된 계정 (13-04) — 정지된 동안 그 사람이 공개한 것은 남에게 보이지 않는다 */
+export const suspended = (userId: SQL) => sql`exists (select 1 from users su where su.id = ${userId} and su.suspended_until > now())`;
+/** 운영자가 숨기지 않았고 작성자가 정지되지 않은 것 — 주인이 아닌 사람에게 보여도 되는지 (13-04) */
+export const postLive = (a = 'po') => sql`${sql.raw(a)}.hidden_at is null and not ${suspended(sql.raw(`${a}.author_id`))}`;
+export const projectLive = (a = 'pr') => sql`${sql.raw(a)}.hidden_at is null and not ${suspended(sql.raw(`${a}.owner_id`))}`;
+/** 남에게 보여도 되는 댓글 (별칭 c): 숨긴 것 · 정지된 사람의 것은 쓴 사람만 본다 (13-04) */
+export const commentLive = (viewerId: string | null) => viewerId
+  ? sql`(c.author_id = ${viewerId} or (c.hidden_at is null and not ${suspended(sql`c.author_id`)}))`
+  : sql`(c.hidden_at is null and not ${suspended(sql`c.author_id`)})`;
+/** 누구에게나 보이는 게시물 · 프로젝트 (주인 여부와 상관없이 — 집계 · 파일 공개 판단) */
+export const postPublic = (a = 'po') => sql`${sql.raw(a)}.visibility = 'public' and ${postLive(a)}`;
+export const projectPublic = (a = 'pr') => sql`${sql.raw(a)}.status = 'published' and ${projectLive(a)}`;
+
+/** 이 사용자가 볼 수 있는 게시물인지 (posts 별칭 po). 숨긴 것 · 정지된 사람의 것은 주인만 본다 */
 export const postVisible = (viewerId: string | null) => viewerId
-  ? sql`(po.visibility = 'public' or po.author_id = ${viewerId} or (po.visibility = 'followers' and exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id))) and not ${blockedBetween(viewerId, sql`po.author_id`)}`
-  : sql`po.visibility = 'public'`;
+  ? sql`(po.author_id = ${viewerId} or ((po.visibility = 'public' or (po.visibility = 'followers' and exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id))) and ${postLive()})) and not ${blockedBetween(viewerId, sql`po.author_id`)}`
+  : postPublic();
 
 /** 둘 중 한 사람이 다른 사람을 차단했으면 서로의 글이 보이지 않는다 */
 export const blockedBetween = (viewerId: string, otherId: SQL) =>
   sql`exists (select 1 from blocks bl where (bl.blocker_id = ${viewerId} and bl.blocked_id = ${otherId}) or (bl.blocker_id = ${otherId} and bl.blocked_id = ${viewerId}))`;
 
 /** 공개된 프로젝트이거나 내 프로젝트 (projects 별칭 pr) */
-export const projectVisible = (viewerId: string | null) => viewerId ? sql`(pr.status = 'published' or pr.owner_id = ${viewerId})` : sql`pr.status = 'published'`;
+export const projectVisible = (viewerId: string | null) => viewerId ? sql`(pr.owner_id = ${viewerId} or (${projectPublic()}))` : projectPublic();

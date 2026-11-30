@@ -3,6 +3,7 @@ import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
 import { comments, DEFAULT_PERMISSIONS, jobs, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ThreeDPreset } from '@lefa/db';
 import { enqueue, setCurrentRevision } from '@lefa/pipeline';
+import { audit } from '@api/lib/moderation';
 import { getViewer, type Viewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
@@ -64,6 +65,7 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   await db.transaction(async (tx) => {
     await tx.update(projects).set(statusChange(p, status)).where(eq(projects.id, id));
     if (status === 'published') await publishMedia(id, tx); // 다시 공개할 때도 지금 사진 · 표지 · 설명서로
+    await audit(v.id, 'project.status', 'project', id, { from: p.status, to: status }, tx);
   });
   revalidatePath(`/studio/projects/${id}`); revalidatePath('/explore');
   return { ok: true, message: status === 'published' ? 'Published' : status === 'draft' ? 'Moved to drafts' : status === 'private' ? 'Now private' : 'Archived' };
@@ -240,6 +242,7 @@ export async function makeCurrent(revisionId: string): Promise<ActionState> {
   if (!rv || rv.owner !== v.id) return { error: 'Version not found.' };
   if (rv.r.status !== 'ready') return { error: 'Only converted versions can be made current.' };
   const r = await setCurrentRevision(db, rv.r.projectId, revisionId);
+  await audit(v.id, 'revision.publish', 'project', rv.r.projectId, { version: rv.r.number, via: 'studio' });
   revalidatePath(`/studio/projects/${rv.r.projectId}`); revalidatePath(`/projects/${rv.r.projectId}`);
   return { ok: true, message: `v${rv.r.number} is now current.${r.review ? ` ${r.review} pinned comment${r.review === 1 ? '' : 's'} need${r.review === 1 ? 's' : ''} a check.` : ''}` };
 }

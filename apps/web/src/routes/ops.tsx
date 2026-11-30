@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Outlet, useLoaderData } from 'react-router';
 import { TestModeBanner } from '@/components/commerce/Bits';
 import Link from '@/components/Link';
 import { apiClientLoader } from '@/lib/api';
@@ -10,18 +10,20 @@ export const clientLoader = apiClientLoader<typeof load>('ops');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Ops');
 
-const TABS = [['/ops/quotes', 'Quotes'], ['/ops/orders', 'Orders'], ['/ops/suppliers', 'Suppliers'], ['/ops/payments', 'Payments']] as const;
+// 신고 · 감사 로그는 늘, 견적 · 주문 · 공급 · 결제는 직접 판매가 켜져 있을 때만
+const TABS = [['/ops/reports', 'Reports'], ['/ops/audit', 'Audit log']] as const;
+const COMMERCE_TABS = [['/ops/quotes', 'Quotes'], ['/ops/orders', 'Orders'], ['/ops/suppliers', 'Suppliers'], ['/ops/payments', 'Payments']] as const;
 
 // 운영 화면 — staff만. 공급업체 · 원가 같은 내부 정보는 여기서만 보인다
 export default function OpsLayout() {
-  const path = usePathname();
+  const path = usePathname(); const { commerce } = useLoaderData<typeof clientLoader>();
   return (
     <main className="lf-page">
       <div className="lf-row lf-row--between" style={{ marginBottom: 16, alignItems: 'flex-end' }}><h1 className="lf-title">Ops</h1><span className="lf-caption">Staff only</span></div>
       <nav className="lf-cm-opstabs" aria-label="Ops">
-        {TABS.map(([href, label]) => <Link key={href} href={href} aria-current={path === href || path.startsWith(`${href}/`) ? 'page' : undefined}>{label}</Link>)}
+        {[...TABS, ...(commerce ? COMMERCE_TABS : [])].map(([href, label]) => <Link key={href} href={href} aria-current={path === href || path.startsWith(`${href}/`) ? 'page' : undefined}>{label}</Link>)}
       </nav>
-      <TestModeBanner />
+      {commerce && path.match(/^\/ops\/(quotes|orders|suppliers|payments)/) && <TestModeBanner />}
       <Outlet />
     </main>
   );

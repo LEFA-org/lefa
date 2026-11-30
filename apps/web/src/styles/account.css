@@ -136,3 +136,7 @@ a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
 .lf-goodbye { display: grid; place-items: center; min-height: 60vh; }
 .lf-goodbye__box { max-width: 480px; gap: 16px; align-items: center; text-align: center; padding: 32px; }
 .lf-goodbye__icon { color: var(--color-feedback-success); }
+
+/* 운영 조치 (13-04): 숨긴 내 것 · 숨긴 댓글 */
+.lf-mod-banner { margin-bottom: 16px; }
+.lf-comment__hidden { color: var(--color-feedback-warning); margin-top: 4px; }

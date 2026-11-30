@@ -4,11 +4,12 @@ import { redirect } from '@api/request';
 import { passwordResets, profiles, sessions, users } from '@lefa/db';
 import { endSession, hashPassword, safeNext, startSession, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { appeal, suspensionOf } from '@api/lib/moderation';
 import { sendMail } from '@api/lib/outbox';
 import { LOGIN_LIMIT, loginFailed, loginLocked, loginSucceeded, sendVerification } from '@api/lib/auth-email';
 import { LIMITS, rateLimited, requestIp, SLOW_DOWN } from '@api/lib/limits';
 
-export type FormState = { error?: string; fields?: Record<string, string> } | undefined;
+export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string } } | undefined;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const validPassword = (p: string) => p.length >= 8 && /\d/.test(p);
@@ -37,6 +38,9 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
   if (!u || !(await verifyPassword(password, u.passwordHash))) { await loginFailed(email); return { error: 'Email or password is incorrect.', fields: { email } }; }
   await loginSucceeded(email);
+  // 정지된 계정 (13-04): 로그인하지 않고 그 사실 · 사유를 알린다 — 화면에서 이의 제기를 할 수 있다
+  const held = await suspensionOf(u.id);
+  if (held) return { error: 'Your account is suspended.', suspended: held, fields: { email } };
   await startSession(u.id);
   redirect(safeNext(form.get('next')));
 }
@@ -69,4 +73,13 @@ export async function resetPassword(_: FormState, form: FormData): Promise<FormS
   await db.delete(sessions).where(eq(sessions.userId, r.userId));
   await startSession(r.userId);
   redirect('/explore');
+}
+
+/** 정지된 계정의 이의 제기 — 로그인할 수 없으니 메일 · 비밀번호를 다시 받는다 */
+export async function appealSuspension(email: string, password: string, body: string): Promise<{ ok?: true; error?: string }> {
+  const e = email.trim().toLowerCase();
+  if (await loginLocked(e)) return { error: `Too many tries. Wait ${LOGIN_LIMIT.minutes} minutes.` };
+  const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${e}`).limit(1);
+  if (!u || !(await verifyPassword(password, u.passwordHash))) { await loginFailed(e); return { error: 'Email or password is incorrect.' }; }
+  return appeal(u.id, 'user', u.id, body);
 }

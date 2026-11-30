@@ -117,7 +117,7 @@ export async function feedbackRows(projectId: string, opts: { revision?: number;
       coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'author', rp.display_name, 'body', r.body, 'created_at', ${isoTime(sql`r.created_at`)}) order by r.created_at)
         from comments r join profiles rp on rp.user_id = r.author_id where r.parent_id = c.id and r.deleted_at is null), '[]') as replies
     from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id join profiles p on p.user_id = c.author_id
-    where rv.project_id = ${projectId} and c.deleted_at is null
+    where rv.project_id = ${projectId} and c.deleted_at is null and c.hidden_at is null
       ${opts.revision !== undefined ? sql`and rv.number = ${opts.revision}` : sql``}
       ${opts.commentId ? sql`and c.id = ${opts.commentId}` : sql``}
     order by rv.number desc, a.number`) as unknown as Record<string, unknown>[];

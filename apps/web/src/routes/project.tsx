@@ -2,6 +2,7 @@ import { BookOpen, Box, ChevronRight, Download, ExternalLink, FolderUp, Globe, I
 import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
+import { HiddenBanner } from '@/components/Moderation';
 import { Comments } from '@/components/Comments';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
@@ -50,6 +51,7 @@ export default function ProjectPage() {
 
   return (
     <main className="lf-page lf-proj">
+      {d.hidden && <HiddenBanner kind="project" id={p.id} hidden={d.hidden} />}
       <nav className="lf-proj-crumbs" aria-label="Breadcrumb">
         <Link href="/explore">Explore</Link><ChevronRight size={14} aria-hidden />
         <Link href={profileHref(p.owner)}>{p.owner.displayName}</Link><ChevronRight size={14} aria-hidden />

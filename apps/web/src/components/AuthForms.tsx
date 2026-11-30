@@ -1,18 +1,38 @@
 import Link from '@/components/Link';
 import { useActionState, useEffect, useState, useTransition } from 'react';
 import { Alert, Button, Checkbox, Field, Input, useToast } from 'ultima-ds';
-import { login, requestReset, resetPassword, signup, type FormState } from '@/actions/auth';
+import { appealSuspension, login, requestReset, resetPassword, signup, type FormState } from '@/actions/auth';
+import { AppealDialog } from '@/components/Moderation';
 
 const errorBox = (s: FormState) => s?.error ? <Alert tone="danger" title={s.error} /> : null;
 
+/** 정지된 계정 (Figma MOD06): 로그인 대신 사유 · 기간과 이의 제기 */
+function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormState>['suspended']>; email: string; password: string }) {
+  const [open, setOpen] = useState(false); const [sent, setSent] = useState(false);
+  const until = new Date(s.until);
+  const forever = until.getFullYear() - new Date().getFullYear() > 50;
+  return (
+    <div className="lf-stack" style={{ gap: 12 }} role="alert">
+      <h2 className="lf-h2">{forever ? 'Your account is suspended' : `Your account is suspended until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}</h2>
+      <p className="lf-caption">Reason: {s.reason}.{s.message ? ` “${s.message}”` : ''}</p>
+      <p className="lf-caption">While suspended you can’t log in, and your projects and posts aren’t shown to others. Nothing is deleted.</p>
+      {sent ? <Alert tone="success" title="Appeal sent — a different person will look at it." /> : <div><Button variant="primary" onClick={() => setOpen(true)}>Appeal</Button></div>}
+      <AppealDialog open={open} onOpenChange={setOpen} reason={s.reason} kind="account"
+        send={async (body) => { const r = await appealSuspension(email, password, body); if (r.ok) setSent(true); return r; }} />
+    </div>
+  );
+}
+
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(login, undefined);
+  const [pw, setPw] = useState('');
+  if (state?.suspended) return <Suspended s={state.suspended} email={state.fields?.email ?? ''} password={pw} />;
   return (
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
       <input type="hidden" name="next" value={next} />
       <Field label="Email"><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
-      <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required size="lg" /></Field>
+      <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">Forgot password?</Link></div>
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>Log in</Button>
       <OrGoogle next={next} />

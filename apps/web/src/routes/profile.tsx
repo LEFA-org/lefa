@@ -98,7 +98,7 @@ function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userI
           <MenuSeparator />
           <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>Studio</MenuItem>
           {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>Orders</MenuItem>}
-          {commerce && viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
+          {viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
           <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>Settings</MenuItem>
           <MenuSeparator />
           <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); router.push('/explore'); router.refresh(); }}>Log out</MenuItem>

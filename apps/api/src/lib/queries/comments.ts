@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
+import { reasonLabel } from '../reports';
 import { partLabels, type PartLabel } from '../part-labels';
 import type { CreatorRef } from '../view';
-import { blockedBetween, creatorJson, toCreator } from './shared';
+import { blockedBetween, commentLive, creatorJson, toCreator } from './shared';
 
 export type AnnotationInfo = {
   number: number; status: 'open' | 'resolved' | 'needs_review'; revisionId: string; partId: string | null; otherPartId: string | null;
@@ -12,13 +13,15 @@ export type AnnotationInfo = {
   /** 핀이 달린 버전 번호 · 부품 이름표 (패키지에서 읽는다 — 없으면 null) */
   revisionNumber: number; part: PartLabel | null;
 };
-export type CommentData = { id: string; body: string; createdAt: string; editedAt: string | null; author: CreatorRef; mine: boolean; annotation: AnnotationInfo | null; replies: CommentData[]; likes: number; liked: boolean };
+export type CommentData = { id: string; body: string; createdAt: string; editedAt: string | null; author: CreatorRef; mine: boolean; annotation: AnnotationInfo | null; replies: CommentData[]; likes: number; liked: boolean;
+  /** 운영자가 숨긴 내 댓글: 나에게만 보이고, 왜 숨겼는지 */
+  hidden: { reason: string; message: string } | null };
 
 type Row = Record<string, unknown>;
 
 export async function threads(viewerId: string | null, targetKind: 'post' | 'project', targetId: string): Promise<CommentData[]> {
   const rows = await db.execute(sql`
-    select c.id, c.parent_id, c.body, c.created_at, c.edited_at, c.author_id, ${creatorJson(sql`c.author_id`)} as author,
+    select c.id, c.parent_id, c.body, c.created_at, c.edited_at, c.author_id, c.moderation, ${creatorJson(sql`c.author_id`)} as author,
       case when a.comment_id is null then null else jsonb_build_object('number', a.number, 'status', a.status, 'revisionId', a.revision_id,
         'partId', u64_text(a.part_id), 'otherPartId', u64_text(a.other_part_id), 'anchorKind', a.anchor_kind, 'localPoint', a.local_point, 'localNormal', a.local_normal,
         'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase, 'revisionNumber', rv.number) end as annotation,
@@ -26,12 +29,15 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
       ${viewerId ? sql`exists (select 1 from comment_likes cl where cl.comment_id = c.id and cl.user_id = ${viewerId})` : sql`false`} as liked
     from comments c left join annotations a on a.comment_id = c.id left join revisions rv on rv.id = a.revision_id
     where c.target_kind = ${targetKind} and c.target_id = ${targetId} and c.deleted_at is null${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``}
+      -- 숨긴 댓글 · 정지된 사람의 댓글은 쓴 사람만 본다 (13-04)
+      and ${commentLive(viewerId)}
     order by c.created_at`) as unknown as Row[];
   const byId = new Map<string, CommentData>();
   const roots: CommentData[] = [];
   for (const r of rows) {
     const c: CommentData = { id: r.id as string, body: r.body as string, createdAt: new Date(r.created_at as string).toISOString(), editedAt: r.edited_at ? new Date(r.edited_at as string).toISOString() : null,
-      author: toCreator(r.author as Parameters<typeof toCreator>[0]), mine: viewerId === r.author_id, annotation: r.annotation as AnnotationInfo | null, replies: [], likes: Number(r.likes ?? 0), liked: !!r.liked };
+      author: toCreator(r.author as Parameters<typeof toCreator>[0]), mine: viewerId === r.author_id, annotation: r.annotation as AnnotationInfo | null, replies: [], likes: Number(r.likes ?? 0), liked: !!r.liked,
+      hidden: r.moderation && viewerId === r.author_id ? { reason: reasonLabel((r.moderation as { reason: string }).reason), message: (r.moderation as { message: string }).message } : null };
     byId.set(c.id, c);
     const parent = r.parent_id ? byId.get(r.parent_id as string) : undefined;
     if (parent) parent.replies.push(c); else roots.push(c);

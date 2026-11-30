@@ -101,6 +101,7 @@ function CommentItem({ c, pinHref, onReply, authorId, canResolve, noPin }: { c: 
           ? <Composer initial={c.body} placeholder="Edit comment" autoFocus submitLabel="Save" onCancel={() => setEditing(false)}
               onSubmit={async (b) => { const r = await editComment(c.id, b); if (!r.ok) { toast({ title: r.error ?? 'Could not save', tone: 'danger' }); return false; } setEditing(false); router.refresh(); return true; }} />
           : <p className="lf-comment__body">{c.body}</p>}
+        {c.hidden && <p className="lf-caption lf-comment__hidden">Hidden by Lefa — {c.hidden.reason}. Only you can see this comment.{c.hidden.message ? ` “${c.hidden.message}”` : ''}</p>}
         {a && !editing && !noPin && (
           <div className="lf-row lf-comment__pin">
             <PartChip c={c} />

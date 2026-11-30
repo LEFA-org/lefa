@@ -50,7 +50,7 @@ describe('view helpers', () => {
 
 describe('pinsFor', () => {
   const c = (id: string, rev: string | null, n: number, replies: CommentData[] = []): CommentData => ({
-    id, body: `c${id}`, createdAt: '', editedAt: null, mine: false, replies, likes: 0, liked: false,
+    id, body: `c${id}`, createdAt: '', editedAt: null, mine: false, replies, likes: 0, liked: false, hidden: null,
     author: { id: 'u', handle: 'u', displayName: 'U', avatarUrl: null, tone: 'brand' },
     annotation: rev ? { number: n, status: 'open', revisionId: rev, partId: '7', otherPartId: null, anchorKind: 'part', localPoint: [0, 0, 0], localNormal: null, camera: { position: [0, 0, 1], target: [0, 0, 0], fov: 40 }, pose: null, rebase: null, revisionNumber: 1, part: null } : null,
   });

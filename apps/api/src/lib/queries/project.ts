@@ -7,7 +7,7 @@ import { db } from '../db';
 import { mediaUrl, storagePath } from '../storage';
 import type { CreatorRef, MediaRef, RevisionRef } from '../view';
 import { liveCover, liveGallery, liveInstructions } from '../published-media';
-import { creatorJson, mediaJson, postVisible, projectVisible, toCreator, toMedia } from './shared';
+import { blockedBetween, commentLive, creatorJson, mediaJson, postPublic, postVisible, projectVisible, toCreator, toMedia } from './shared';
 
 export type ProjectDetail = {
   id: string; title: string; description: string; category: string; tags: string[]; kind: 'showcase' | 'buildable'; status: string;
@@ -29,7 +29,7 @@ export async function projectById(viewerId: string | null, id: string): Promise<
       coalesce((select jsonb_agg(${mediaJson(sql`pmx.media_id`)} order by pmx.position) from (
         select g.media_id, g.position from ${liveGallery()} g
         union select pom.media_id, 100 + row_number() over (order by po.created_at desc) from posts po join post_media pom on pom.post_id = po.id
-          where po.project_id = pr.id and po.visibility = 'public' and pom.media_id not in (select g2.media_id from ${liveGallery()} g2)
+          where po.project_id = pr.id and ${postPublic()} and pom.media_id not in (select g2.media_id from ${liveGallery()} g2)
       ) pmx), '[]') as media,
       coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
         'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
@@ -120,7 +120,7 @@ export async function postPinCounts(postIds: string[]): Promise<Record<string, n
 export type DiscussionItem = { id: string; body: string; createdAt: string; author: CreatorRef; source: 'post' | 'project'; href: string; pin: number | null };
 /** Overview › Discussion: 이 프로젝트와 연결된 게시물들의 댓글을 한곳에 (최근 것부터) */
 export async function projectDiscussion(viewerId: string | null, projectId: string, limit = 4): Promise<{ total: number; items: DiscussionItem[] }> {
-  const where = sql`c.deleted_at is null and ((c.target_kind = 'project' and c.target_id = ${projectId})
+  const where = sql`c.deleted_at is null and ${commentLive(viewerId)}${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``} and ((c.target_kind = 'project' and c.target_id = ${projectId})
     or (c.target_kind = 'post' and c.target_id in (select po.id from posts po where po.project_id = ${projectId} and po.visibility <> 'draft' and ${postVisible(viewerId)})))`;
   const [t] = await db.execute(sql`select count(*)::int as n from comments c where ${where}`) as unknown as { n: number }[];
   const rows = await db.execute(sql`select c.id, c.body, c.created_at, c.target_kind, c.target_id, ${creatorJson(sql`c.author_id`)} as author, a.number as pin

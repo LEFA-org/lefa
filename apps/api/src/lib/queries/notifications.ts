@@ -47,13 +47,19 @@ export type NotificationItem = {
   action: { label: string; href: string } | null;
   /** @deprecated 예전 화면 호환 — verb + subject */
   text: string;
+  /** 한 줄로 묶을 때의 키 (댓글 좋아요는 댓글마다) */
+  groupKey?: string;
 };
 
 const VERB: Record<string, string> = {
   like: 'liked your post', comment: 'commented on', reply: 'replied in your thread on', annotation: 'pinned a comment on', resolved: 'marked your comment as resolved on',
   follow: 'started following you', project_update: 'was updated', quote_ready: 'sent your parts quote for', quote_rejected: 'couldn’t quote your parts for',
   import_done: 'finished your import', import_failed: 'couldn’t finish your import',
+  comment_like: 'liked your comment on',
 };
+
+// 운영 조치 알림 (13-04): Lefa가 보낸다. 끌 수 없다
+const MOD_VERB: Record<string, string> = { hidden: 'Lefa hid your', restored: 'Lefa restored your', suspended: 'Lefa suspended your account', unsuspended: 'Your account is active again', appeal_rejected: 'Lefa kept its decision on your' };
 
 // 패키지의 부품 이름 (부품 칩) — 패키지는 바뀌지 않으니 프로세스 안에 조금 둔다
 const partNames = new Map<string, Map<string, string>>();
@@ -71,7 +77,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   return m.get(instanceId) || null;
 }
 
-type Raw = Record<string, unknown> & { data: { commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
+type Raw = Record<string, unknown> & { data: { moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
 
 export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
   const p = await prefsOf(userId);
@@ -113,6 +119,17 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       const action = kind === 'import_failed' || failed ? { label: 'Retry', href: detail } : { label: 'View drafts', href: '/studio/projects?status=draft' };
       return { ...base, actor: null, href, unavailable: false, verb: VERB[kind]!, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action, text: `${VERB[kind]} ${subject}` };
     }
+    if (kind === 'moderation' && data.moderation) {
+      const m = data.moderation;
+      const what = m.kind === 'user' ? null : `${m.kind} “${m.title}”`;
+      const subject = m.action === 'suspended' || m.action === 'unsuspended' ? null : what;
+      const until = m.until ? ` until ${new Date(m.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+      const excerpt = m.action === 'hidden' || m.action === 'suspended' ? [m.reason && `${m.reason}${until}`, m.message && `“${m.message}”`, m.action === 'hidden' ? 'Open it to appeal' : null].filter(Boolean).join(' · ')
+        : m.action === 'restored' ? 'It’s visible again' : m.action === 'appeal_rejected' ? 'Your appeal was reviewed; it stays hidden' : null;
+      const href = r.target_kind === 'post' ? `/posts/${r.target_id}` : r.target_kind === 'project' ? `/projects/${r.target_id}` : null;
+      const verb = MOD_VERB[m.action] ?? 'Lefa updated your';
+      return { ...base, category: 'other', actor: null, href, unavailable: false, verb, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action: null, text: subject ? `${verb} ${subject}` : verb };
+    }
     const actor = r.actor ? toCreator(r.actor as Parameters<typeof toCreator>[0]) : null;
     const title = r.title as string | null;
     let href: string | null = actor?.handle ? `/@${actor.handle}` : null;
@@ -123,12 +140,13 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     const part = anchor?.partId && anchor.packageKey ? await partName(anchor.packageKey, anchor.partId) : null;
     // 좋아요는 게시물 첫 줄을, 나머지는 받은 글을 아래에 보인다
     const excerpt = kind === 'like' ? (r.post_line as string | null) || null : kind === 'project_update' ? null : data.excerpt ?? null;
+    const groupKey = kind === 'comment_like' && data.commentId ? `comment_like:${data.commentId}` : undefined;
     const subject = kind === 'follow' || kind === 'like' ? null : title ?? (r.target_kind === 'post' ? 'your post' : 'your project');
     const verb = VERB[kind] ?? 'updated';
     return {
       ...base, actor, href: unavailable ? null : href, unavailable, verb, subject, excerpt, thumb: r.thumb ? `/files/${r.thumb}` : null,
       pin: data.pin ?? null, part, version: (r.version as number | null) ?? null, followBack: !!r.follow_back, action: null,
-      text: subject ? `${verb} ${subject}` : verb,
+      text: subject ? `${verb} ${subject}` : verb, groupKey,
     };
   }));
   return group(items, p.groupPins);
@@ -140,8 +158,8 @@ function group(items: NotificationItem[], groupPins: boolean): NotificationItem[
   const lead = new Map<string, NotificationItem>();
   const actors = new Map<string, Set<string | undefined>>();
   for (const n of items) {
-    const groupable = !n.unavailable && (n.kind === 'like' || (groupPins && n.kind === 'annotation'));
-    const key = groupable ? `${n.kind}:${n.href?.split('?')[0]}` : null;
+    const groupable = !n.unavailable && (n.kind === 'like' || n.kind === 'comment_like' || (groupPins && n.kind === 'annotation'));
+    const key = groupable ? n.groupKey ?? `${n.kind}:${n.href?.split('?')[0]}` : null;
     const first = key ? lead.get(key) : undefined;
     if (first) {
       first.ids.push(n.id);

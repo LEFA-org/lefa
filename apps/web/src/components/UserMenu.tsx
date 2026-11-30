@@ -15,7 +15,7 @@ export function UserMenu({ viewer, theme }: { viewer: Viewer; theme: ThemePref }
     <DropdownMenu aria-label="Account" width={220} trigger={<button type="button" aria-label="Account" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', borderRadius: 99 }}><CreatorAvatar c={viewerRef(viewer)} size="md" /></button>}>
       <MenuItem icon={<User size={16} />} onClick={() => router.push(viewer.handle ? `/@${viewer.handle}` : '/settings/profile')}>Your profile</MenuItem>
       {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>Orders</MenuItem>}
-      {commerce && viewer.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
+      {viewer.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
       <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>Settings</MenuItem>
       <MenuSeparator />
       <div className="lf-menu-label">Theme</div>
