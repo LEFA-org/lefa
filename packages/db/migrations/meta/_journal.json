@@ -169,6 +169,13 @@
       "when": 1795997945133,
       "tag": "0023_links_hints",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795999200561,
+      "tag": "0024_import_ai",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { expect, expectCount, ready } from './lib.mjs';
 
-const ORDER = ['01-explore-logged-out', '02-like-logged-out', '03-signup', '04-handle', '05-like-save-comment', '06-import-parts', '07-quote-options', '08-direct-sale', '09-pin-3d', '10-upload-publish', '11-new-project-view', '12-pin-notification', '13-photo-project', '14-verify-email', '15-reimport-parts', '16-publish-changes', '17-navigation', '18-delete-account', '19-import-merge', '20-links-welcome'];
+const ORDER = ['01-explore-logged-out', '02-like-logged-out', '03-signup', '04-handle', '05-like-save-comment', '06-import-parts', '07-quote-options', '08-direct-sale', '09-pin-3d', '10-upload-publish', '11-new-project-view', '12-pin-notification', '13-photo-project', '14-verify-email', '15-reimport-parts', '16-publish-changes', '17-navigation', '18-delete-account', '19-import-merge', '20-links-welcome', '21-import-ai'];
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const model = process.env.E2E_MODEL ?? join(homedir(), 'ldraw/models/car.ldr');
 const artifacts = process.env.E2E_ARTIFACTS ?? '.e2e-artifacts';
@@ -26,7 +26,7 @@ p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource
 const ctx = { p, b, base, model, email: `e2e-${Date.now()}@lefa.local`, ready, expect, expectCount, artifacts, state: {} };
 
 // --only: 고른 시나리오 + 그것이 기대는 앞 시나리오(가입 · 계정 준비는 늘)
-const NEEDS = { '05-like-save-comment': ['03-signup'], '06-import-parts': ['03-signup'], '07-quote-options': ['06-import-parts'], '08-direct-sale': ['06-import-parts'], '09-pin-3d': ['03-signup', '04-handle'], '10-upload-publish': ['03-signup'], '11-new-project-view': ['10-upload-publish'], '12-pin-notification': ['09-pin-3d'], '13-photo-project': ['03-signup'], '14-verify-email': ['03-signup'], '15-reimport-parts': ['06-import-parts'], '16-publish-changes': ['03-signup'], '17-navigation': ['03-signup', '04-handle'], '19-import-merge': ['03-signup'] };
+const NEEDS = { '05-like-save-comment': ['03-signup'], '06-import-parts': ['03-signup'], '07-quote-options': ['06-import-parts'], '08-direct-sale': ['06-import-parts'], '09-pin-3d': ['03-signup', '04-handle'], '10-upload-publish': ['03-signup'], '11-new-project-view': ['10-upload-publish'], '12-pin-notification': ['09-pin-3d'], '13-photo-project': ['03-signup'], '14-verify-email': ['03-signup'], '15-reimport-parts': ['06-import-parts'], '16-publish-changes': ['03-signup'], '17-navigation': ['03-signup', '04-handle'], '19-import-merge': ['03-signup'], '21-import-ai': ['03-signup'] };
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

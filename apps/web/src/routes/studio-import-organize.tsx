@@ -1,7 +1,9 @@
 import { Combine, FileText, GripVertical, MoreHorizontal, Pencil, Plus, Scissors, Sparkles, X } from 'lucide-react';
 import { useMemo, useState, type DragEvent } from 'react';
 import { useLoaderData } from 'react-router';
-import { autoGroup, saveOrganization } from '@/actions/imports';
+import { autoGroup, saveOrganization, startAi } from '@/actions/imports';
+import { AiConsent } from '@/components/import/AiConsent';
+import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { SelectionBar, StepHead, captionTitle, day, plural } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
@@ -17,7 +19,7 @@ export const meta = () => studioTitle('Organize');
 
 type Role = 'cover' | 'gallery' | 'build_log';
 type Mode = 'project' | 'post' | 'existing';
-type G = { id: string; title: string; mode: Mode; targetProjectId: string | null; suggested: boolean; items: { id: string; role: Role }[] };
+type G = { id: string; title: string; mode: Mode; targetProjectId: string | null; suggested: boolean; ai?: boolean; items: { id: string; role: Role }[] };
 const ROLE: Record<Role, string> = { cover: 'Cover', gallery: 'Gallery', build_log: 'Build log' };
 const time = (i?: ImportItemView) => i?.takenAt ?? '';
 const short = (t: string) => (t.length > 20 ? `${t.slice(0, 19)}…` : t);
@@ -30,12 +32,15 @@ export default function ImportOrganizeRoute() {
 
 // IMP-07 묶기 — 묶음 하나가 프로젝트 초안 하나. 상태는 화면에 두고 Continue에서 한 번에 저장한다
 function Organize() {
-  const { job, items, groups: initial, projects } = useLoaderData<typeof clientLoader>();
+  const { job, items, groups: initial, projects, ai } = useLoaderData<typeof clientLoader>();
+  const [askAi, setAskAi] = useState(false);
+  const aiState = job.stats.ai?.step === 'organize' ? job.stats.ai : null;
+  const aiRunning = aiState?.status === 'running';
   const router = useRouter();
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const usable = items.filter((i) => i.selected && i.status === 'ok');
   const [groups, setGroups] = useState<G[]>(() => initial.filter((g) => g.status === 'pending').map((g) => ({
-    id: g.id, title: g.title, mode: g.mode, targetProjectId: g.targetProjectId, suggested: g.suggested,
+    id: g.id, title: g.title, mode: g.mode, targetProjectId: g.targetProjectId, suggested: g.suggested, ai: g.ai,
     items: usable.filter((i) => i.groupId === g.id).sort((a, b) => time(a).localeCompare(time(b))).map((i) => ({ id: i.id, role: i.role })),
   })));
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
@@ -98,13 +103,26 @@ function Organize() {
     onDrop: (e: DragEvent) => { e.preventDefault(); e.currentTarget.removeAttribute('data-over'); const id = e.dataTransfer.getData('text/x-lefa-item'); if (id) move(id, to); },
   });
   const suggested = groups.filter((g) => g.suggested && g.items.length > 1).length;
+  const aiGroups = groups.filter((g) => g.ai).length;
+  async function runAi() {
+    setAskAi(false); setError(null);
+    const r = await startAi(job.id, 'organize');
+    if (r?.error) setError(r.error); else router.refresh();
+  }
   const target = (id: string | null) => projects.find((p) => p.id === id);
 
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
       <StepHead step={2} title="Organize your creations" sub="Group posts that show the same build. Each group becomes one project draft."
-        right={<Button size="sm" variant="secondary" leadingIcon={<Sparkles size={14} />} loading={busy} onClick={() => void suggest()}>Suggest groups again</Button>} />
-      {suggested > 0 ? <Alert tone="info" title={`We suggested ${plural(suggested, 'group')}`}>Posts that share tags and were posted close together are grouped. Move, split or merge them — nothing is created until you review.</Alert>
+        right={<div className="lf-row" style={{ gap: 8 }}>
+          {ai && !job.targetProjectId && <Button size="sm" variant="secondary" leadingIcon={<Sparkles size={14} />} loading={aiRunning} disabled={busy} onClick={() => setAskAi(true)}>{aiRunning ? 'Grouping with AI…' : 'Suggest with AI'}</Button>}
+          <Button size="sm" variant="secondary" loading={busy} disabled={aiRunning} onClick={() => void suggest()}>Suggest groups again</Button>
+        </div>} />
+      <RefreshWhile active={aiRunning} ms={1500} />
+      <AiConsent step="organize" count={usable.length} word={word} open={askAi} onClose={() => setAskAi(false)} onConfirm={() => void runAi()} />
+      {aiState?.status === 'failed' && <Alert tone="warning" title="AI suggestions aren’t available right now">{aiState.error && /set up|available|a lot today/.test(aiState.error) ? aiState.error : 'Keep going by hand — nothing is lost.'}</Alert>}
+      {aiGroups > 0 && aiState?.status === 'done' ? <Alert tone="info" title={`AI grouped ${plural(aiState.grouped ?? 0, word)} into ${plural(aiGroups, 'project')}`}>{`${aiState.unsure ? `It left ${plural(aiState.unsure, word)} it wasn’t sure about in Not grouped, and suggested` : 'It suggested'} titles, tags and roles. Change anything — nothing is created until you review.`}</Alert>
+      : suggested > 0 ? <Alert tone="info" title={`We suggested ${plural(suggested, 'group')}`}>Posts that share tags and were posted close together are grouped. Move, split or merge them — nothing is created until you review.</Alert>
         : job.targetProjectId ? <Alert tone="info" title="Everything goes into one project">Split posts out into new groups if some belong to another creation.</Alert>
         : <Alert tone="info" title="We couldn’t group these automatically">Each post is its own group. Drag posts together, or use Move to, to make projects.</Alert>}
       <div className="lf-im-cols lf-im-cols--organize">
@@ -123,7 +141,7 @@ function Organize() {
                     <div className="lf-row" style={{ gap: 6 }}>
                       <input className="lf-im-title" value={g.title} aria-label="Group title" maxLength={120} size={Math.min(40, Math.max(8, g.title.length + 1))} onChange={(e) => patch(g.id, { title: e.currentTarget.value })} />
                       <Pencil size={14} className="lf-muted" aria-hidden />
-                      {g.suggested && g.items.length > 1 && <Tag color="info">Suggested</Tag>}
+                      {g.ai ? <Tag color="info">AI suggested</Tag> : g.suggested && g.items.length > 1 && <Tag color="info">Suggested</Tag>}
                     </div>
                     <span className="lf-caption">{word === 'post' ? `${plural(its.length, word)} · ` : ''}{plural(photos, 'photo')}{dates.length ? ` · ${day(dates[0]!)}${dates.length > 1 && day(dates[0]!) !== day(dates.at(-1)!) ? ` – ${day(dates.at(-1)!)}` : ''}` : ''}</span>
                   </div>

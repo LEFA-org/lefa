@@ -15,6 +15,8 @@ export default function Privacy() {
       </ul>
       <h2>Who sees what</h2>
       <p>Your email is never shown to other people. Private projects and files are visible only to you; that limit is enforced on our servers, not just in the page.</p>
+      <h2>AI suggestions when you import</h2>
+      <p>When you import posts, you can ask AI to sort out posts that aren’t LEGO or to group them into projects. Only when you press the button and agree, we send Google Gemini the captions of the posts you selected and one photo from each — without your account name, @mentions, location or camera details. Google uses them only to make those suggestions. You can change every suggestion, and nothing is created until you review it.</p>
       <h2>Your copy, and leaving</h2>
       <p>Settings › Account &amp; privacy makes a .zip of your data — profile, projects with their versions and original files, posts, comments, parts lists and orders — that you can download for 7 days.</p>
       <p>Deleting your account removes your login, profile, projects, posts, photos, follows, saves and parts lists right away. Your comments on other people’s work lose their text and show “Deleted account”, so replies still make sense. Order and payment records are kept for 5 years, as e-commerce law requires, with your name, phone and address removed. You can’t delete your account while a paid order is still on its way.</p>

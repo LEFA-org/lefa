@@ -677,7 +677,11 @@ export const shipmentLines = pgTable('shipment_lines', {
 export const importSource = pgEnum('import_source', ['instagram', 'files', 'flickr', 'rebrickable', 'url']);
 // created(파일 기다림) → fetching(수집) → ready(고르기 · 묶기 · 검토) → processing(초안 만들기) → complete | partial | failed | cancelled
 export const importStatus = pgEnum('import_status', ['created', 'fetching', 'ready', 'processing', 'complete', 'partial', 'failed', 'cancelled']);
-export type ImportStats = { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; archives?: string[]; account?: string | null; tempCleared?: boolean };
+/** AI 제안 작업 상태 (06-13 · 14 · 15) — at은 끝난 때(화면이 새 결과를 알아본다) */
+export type ImportAiState = { step: 'classify' | 'organize'; status: 'running' | 'done' | 'failed'; at: string; error?: string | null; groups?: number; grouped?: number; unsure?: number };
+/** 항목 하나의 AI 판단: lego가 null이면 확실하지 않음 */
+export type ImportItemAi = { lego: boolean | null; confidence: number; stage: 'finished' | 'wip' | 'other' };
+export type ImportStats = { ai?: ImportAiState; found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; archives?: string[]; account?: string | null; tempCleared?: boolean };
 
 export const importJobs = pgTable('import_jobs', {
   id: id(),
@@ -721,6 +725,7 @@ export const importItems = pgTable('import_items', {
   media: jsonb('media').$type<ImportMedia[]>().notNull().default([]),
   folder: text('folder'), // 폴더째 올린 사진은 폴더 이름으로 미리 묶는다
   selected: boolean('selected').notNull().default(true),
+  ai: jsonb('ai').$type<ImportItemAi>(),
   groupId: uuid('group_id'),
   role: importItemRole('role').notNull().default('gallery'),
   position: integer('position').notNull().default(0),
@@ -745,6 +750,8 @@ export const importGroups = pgTable('import_groups', {
   targetProjectId: uuid('target_project_id').references(() => projects.id, { onDelete: 'set null' }),
   coverKey: text('cover_key'),
   suggested: boolean('suggested').notNull().default(false),
+  // AI가 제안한 묶음 (제목 · 태그 · 역할도 AI)
+  ai: boolean('ai').notNull().default(false),
   position: integer('position').notNull().default(0),
   // 'pending' | 'done' | 'failed'
   status: text('status').notNull().default('pending'),

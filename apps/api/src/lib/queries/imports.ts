@@ -1,12 +1,12 @@
 // Studio › Import 화면이 읽는 것
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
-import { importGroups, importItems, importJobs, projects, projectSources } from '@lefa/db';
+import { importGroups, importItems, importJobs, projects, projectSources, type ImportAiState, type ImportItemAi } from '@lefa/db';
 import { db } from '../db';
 import { mediaUrl } from '../storage';
 
 export type ImportJobRow = {
   id: string; source: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; title: string; status: string; step: string;
-  stats: { found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; account?: string | null; tempCleared?: boolean };
+  stats: { ai?: ImportAiState; found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; account?: string | null; tempCleared?: boolean };
   error: string | null; createdAt: string; completedAt: string | null; targetProjectId: string | null;
 };
 const toJob = (j: typeof importJobs.$inferSelect): ImportJobRow => ({
@@ -39,10 +39,11 @@ export type ImportItemView = {
   id: string; caption: string; takenAt: string | null; folder: string | null; selected: boolean; status: string; error: string | null;
   groupId: string | null; role: 'cover' | 'gallery' | 'build_log'; media: { key: string; url: string; video: boolean; width: number | null; height: number | null }[];
   duplicateOf: { projectId: string | null; postId: string | null } | null; projectId: string | null; postId: string | null;
+  ai: ImportItemAi | null;
 };
 export type ImportGroupView = {
   id: string; title: string; description: string; category: string; tags: string[]; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null;
-  coverKey: string | null; suggested: boolean; status: string; error: string | null; projectId: string | null; postId: string | null;
+  coverKey: string | null; suggested: boolean; ai: boolean; status: string; error: string | null; projectId: string | null; postId: string | null;
 };
 
 export async function importJobDetail(userId: string, id: string) {
@@ -60,11 +61,11 @@ export async function importJobDetail(userId: string, id: string) {
     items: items.map((i): ImportItemView => ({
       id: i.id, caption: i.caption, takenAt: i.takenAt?.toISOString() ?? null, folder: i.folder, selected: i.selected, status: i.status, error: i.error,
       groupId: i.groupId, role: i.role, media: i.media.map((m) => ({ key: m.key, url: mediaUrl(m.key), video: m.mime.startsWith('video/'), width: m.width, height: m.height })),
-      duplicateOf: dup.get(i.externalId) ?? null, projectId: i.projectId, postId: i.postId,
+      duplicateOf: dup.get(i.externalId) ?? null, projectId: i.projectId, postId: i.postId, ai: i.ai ?? null,
     })),
     groups: groups.map((g): ImportGroupView => ({
       id: g.id, title: g.title, description: g.description, category: g.category, tags: g.tags, mode: g.mode as ImportGroupView['mode'], targetProjectId: g.targetProjectId,
-      coverKey: g.coverKey, suggested: g.suggested, status: g.status, error: g.error, projectId: g.projectId, postId: g.postId,
+      coverKey: g.coverKey, suggested: g.suggested, ai: g.ai, status: g.status, error: g.error, projectId: g.projectId, postId: g.postId,
     })),
   };
 }

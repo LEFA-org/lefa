@@ -4,7 +4,7 @@ import { jobs, type Db } from '@lefa/db';
 import { convertRevision } from './convert';
 
 // import_*는 워커가 apps/api의 가져오기 코드로 돌린다 (apps/worker/src/imports.ts)
-export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean; sync?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string }; data_export: { exportId: string } };
+export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean; sync?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string }; import_ai: { jobId: string; step: 'classify' | 'organize'; ids?: string[] }; data_export: { exportId: string } };
 export type JobKind = keyof JobPayloads;
 const MAX_ATTEMPTS = 3;
 
