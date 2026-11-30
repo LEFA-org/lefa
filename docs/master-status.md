@@ -154,16 +154,16 @@
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
 | 07-01 ~ 07-09 | Done | `litor.int.test.ts` · `litor-writes.int.test.ts`, Rust `tests/api.rs` · `signin.rs`. 07-08: Rust가 보내는 `revision` 필드를 서버가 무시한다 |
-| 07-10 | Partial | Rust 타입을 실제 서버의 쓰기 응답과 대조한 적 없음(손으로 쓴 mock) |
+| 07-10 | Done | 실제 서버 응답 54개(성공 · 오류)를 Litor 클라이언트가 그대로 읽는다 — `contracts/litor/*.json` → Litor `tests/contract.rs`, CI `litor-contract` 작업. 찾아 고친 것: 2^63 이상의 부품 id가 500(`u64` 열 · `u64_text`), 피드백 시각이 ISO 8601이 아니었다, 핸들 없는 회원의 `/me`를 Litor가 못 읽었다 |
 | 07-11 | Partial | Litor 쪽 코드 · 하네스 테스트는 있음, 실기기 · 실서버 미검증 |
 | 07-12 | Partial | 위와 같음, 내려받은 뒤 편집 정보 보존 미검증 |
 | 07-13 | Partial | 웹 → Litor → 웹 실제 왕복 미검증 |
 | 07-14 | Partial | 실서버 미검증 |
-| 07-15 | Missing | 독립 Wanted API |
-| 07-16 | Missing | 게시 전 핀 영향 API(`previewRebase`는 있음) |
-| 07-17 | Missing | 변환 재시도 · 취소 API |
-| 07-18 | Missing | 피드백 증분 조회 |
-| 07-19 | Partial | OpenAPI · 오류 코드 · 계약 테스트 없음 |
+| 07-15 | Done | `POST /wanted` (#42) |
+| 07-16 | Done | `POST /projects/:id/pin-impact` (#42) |
+| 07-17 | Done | retry · cancel, 완료 · 취소 경합은 조건부 갱신 하나 (#42) |
+| 07-18 | Done | ETag · 304 (#42). since 커서는 하지 않음(변경 시각 없음) |
+| 07-19 | Done | 오류마다 고정 `code`(docs/litor-api.md Errors), `docs/litor-openapi.json`(OpenAPI 3.1, 닫힌 응답 모양), 모든 응답을 그 문서로 검사 · 스냅샷, `/me`의 `api.version · features`, v1은 더하기만 한다 |
 
 ## 08 연동 데이터 안전성 · 보안
 

@@ -1,0 +1,181 @@
+{
+  "name": "feedback_before_publish",
+  "request": {
+    "method": "GET",
+    "path": "/projects/{id}/feedback",
+    "target": "/api/litor/v1/projects/00000000-0000-4000-8000-000000000001/feedback"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "etag": "\"etag\""
+    },
+    "body": {
+      "project": "00000000-0000-4000-8000-000000000001",
+      "feedback": [
+        {
+          "number": 1,
+          "status": "open",
+          "part": "1",
+          "other_part": null,
+          "anchor_kind": "part",
+          "local_point": [
+            1.5,
+            0,
+            -2
+          ],
+          "local_normal": [
+            0,
+            1,
+            0
+          ],
+          "camera": {
+            "fov": 40,
+            "target": [
+              0,
+              0,
+              0
+            ],
+            "position": [
+              0,
+              0,
+              100
+            ]
+          },
+          "pose": null,
+          "rebase": null,
+          "revision": 1,
+          "model_hash": "fake3",
+          "comment_id": "00000000-0000-4000-8000-000000000002",
+          "body": "This wall leans a little",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "author": "Ben",
+          "target_kind": "project",
+          "target_id": "00000000-0000-4000-8000-000000000001",
+          "replies": []
+        },
+        {
+          "number": 2,
+          "status": "open",
+          "part": "2",
+          "other_part": null,
+          "anchor_kind": "part",
+          "local_point": [
+            4,
+            5,
+            6
+          ],
+          "local_normal": null,
+          "camera": {
+            "fov": 40,
+            "target": [
+              0,
+              0,
+              0
+            ],
+            "position": [
+              0,
+              0,
+              100
+            ]
+          },
+          "pose": {
+            "poseId": "open-gate"
+          },
+          "rebase": null,
+          "revision": 1,
+          "model_hash": "fake3",
+          "comment_id": "00000000-0000-4000-8000-000000000003",
+          "body": "Window here?",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "author": "Ben",
+          "target_kind": "project",
+          "target_id": "00000000-0000-4000-8000-000000000001",
+          "replies": [
+            {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "body": "Good idea",
+              "author": "Ana",
+              "created_at": "2026-01-01T00:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "status": "open",
+          "part": null,
+          "other_part": null,
+          "anchor_kind": "surface",
+          "local_point": [
+            10,
+            20,
+            30
+          ],
+          "local_normal": null,
+          "camera": {
+            "fov": 40,
+            "target": [
+              0,
+              0,
+              0
+            ],
+            "position": [
+              0,
+              0,
+              100
+            ]
+          },
+          "pose": null,
+          "rebase": null,
+          "revision": 1,
+          "model_hash": "fake3",
+          "comment_id": "00000000-0000-4000-8000-000000000005",
+          "body": "Lovely shape from this side",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "author": "Ben",
+          "target_kind": "project",
+          "target_id": "00000000-0000-4000-8000-000000000001",
+          "replies": []
+        },
+        {
+          "number": 4,
+          "status": "open",
+          "part": "3",
+          "other_part": "1",
+          "anchor_kind": "connection",
+          "local_point": [
+            0,
+            3.2,
+            0
+          ],
+          "local_normal": null,
+          "camera": {
+            "fov": 40,
+            "target": [
+              0,
+              0,
+              0
+            ],
+            "position": [
+              0,
+              0,
+              100
+            ]
+          },
+          "pose": null,
+          "rebase": null,
+          "revision": 1,
+          "model_hash": "fake3",
+          "comment_id": "00000000-0000-4000-8000-000000000006",
+          "body": "Tile is loose",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "author": "Ben",
+          "target_kind": "project",
+          "target_id": "00000000-0000-4000-8000-000000000001",
+          "replies": []
+        }
+      ]
+    }
+  }
+}

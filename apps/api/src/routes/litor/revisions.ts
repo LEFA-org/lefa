@@ -37,7 +37,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const r = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: String(form!.get('label') ?? ''), source: 'litor', base, force: form!.get('force') === 'true', job: { makeCurrent, sync: !makeCurrent } });
   if (r.kind === 'conflict') {
     const n = r.latest.number;
-    return json({ error: `Version ${n} was uploaded after version ${base}, which this file is based on. Download it first, or upload anyway to make this version ${n + 1}.`, conflict: { latest: toRevision(r.latest, p.currentRevisionId) } }, 409);
+    return problem(409, `Version ${n} was uploaded after version ${base}, which this file is based on. Download it first, or upload anyway to make this version ${n + 1}.`, 'base_conflict', { conflict: { latest: toRevision(r.latest, p.currentRevisionId) } });
   }
   return json({ revision: { id: r.id, number: r.number, status: 'uploaded' }, status_url: `/api/litor/v1/projects/${id}/revisions?id=${r.id}`, page: `/projects/${id}?tab=3d&v=${r.number}` }, 202);
 }
@@ -91,7 +91,7 @@ async function ownedNumber(req: Request, params: NumberCtx['params']) {
 const answer = (r: ConversionResult, currentRevisionId: string | null, accepted: number) =>
   r.ok
     ? json({ revision: toRevision(r.revision, currentRevisionId) }, r.changed ? accepted : 200)
-    : json({ error: r.error, ...(r.revision ? { revision: toRevision(r.revision, currentRevisionId) } : {}) }, r.status);
+    : problem(r.status, r.error, r.code, r.revision ? { revision: toRevision(r.revision, currentRevisionId) } : undefined);
 
 /**
  * POST /projects/:id/revisions/:number/retry — 실패하거나 취소한 변환을 다시 (처음 올릴 때의 current · Sync 그대로).

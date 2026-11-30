@@ -12,7 +12,7 @@ export async function idempotent(c: Context, next: Next) {
   const key = c.req.header('idempotency-key');
   const auth = c.req.header('authorization');
   if (!key || !auth || c.req.method === 'GET' || c.req.method === 'HEAD') return next();
-  if (!/^[\w.-]{8,200}$/.test(key)) return c.json({ error: 'Idempotency-Key must be 8–200 letters, digits, dots, dashes or underscores.' }, 400);
+  if (!/^[\w.-]{8,200}$/.test(key)) return c.json({ error: 'Idempotency-Key must be 8–200 letters, digits, dots, dashes or underscores.', code: 'invalid_request' }, 400);
   const id = createHash('sha256').update(`${auth}\n${key}`).digest('hex');
   // 다시 보낸 multipart는 경계(boundary)가 달라질 수 있어 형식은 ; 앞까지만 본다
   const fingerprint = [c.req.method, c.req.path, c.req.header('content-length') ?? '', (c.req.header('content-type') ?? '').split(';')[0]].join(' ');
@@ -20,8 +20,8 @@ export async function idempotent(c: Context, next: Next) {
   if (!fresh.length) {
     const [row] = await db.select().from(idempotencyKeys).where(eq(idempotencyKeys.id, id));
     if (row && row.createdAt.getTime() < Date.now() - IDEMPOTENCY_TTL_MS) { await db.delete(idempotencyKeys).where(eq(idempotencyKeys.id, id)); return idempotent(c, next); }
-    if (!row || row.fingerprint !== fingerprint) return c.json({ error: 'This Idempotency-Key was already used for a different request.' }, 422);
-    if (row.status === null) return c.json({ error: 'A request with this Idempotency-Key is still running. Try again in a moment.' }, 409);
+    if (!row || row.fingerprint !== fingerprint) return c.json({ error: 'This Idempotency-Key was already used for a different request.', code: 'idempotency_mismatch' }, 422);
+    if (row.status === null) return c.json({ error: 'A request with this Idempotency-Key is still running. Try again in a moment.', code: 'idempotency_in_progress' }, 409);
     return new Response(row.body, { status: row.status, headers: { 'content-type': 'application/json', 'idempotent-replayed': 'true' } });
   }
   try { await next(); } catch (e) { await db.delete(idempotencyKeys).where(eq(idempotencyKeys.id, id)); throw e; }

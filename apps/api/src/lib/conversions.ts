@@ -11,7 +11,7 @@ import { exists } from './storage';
 type Rev = typeof revisions.$inferSelect;
 export type ConversionResult =
   | { ok: true; revision: Rev; changed: boolean }
-  | { ok: false; status: 404 | 409 | 429; error: string; revision?: Rev };
+  | { ok: false; status: 404 | 409 | 429; error: string; code?: 'already_converted' | 'not_converting' | 'still_stopping' | 'source_missing'; revision?: Rev };
 
 const at = () => new Date().toISOString();
 const byNumber = async (projectId: string, number: number) =>
@@ -43,8 +43,8 @@ export async function cancelConversion(projectId: string, number: number): Promi
   const had = await byNumber(projectId, number);
   if (!had) return { ok: false, status: 404, error: `Version ${number} not found.` };
   if (isCancelled(had)) return { ok: true, revision: had, changed: false };
-  if (had.status === 'ready') return { ok: false, status: 409, error: `Version ${number} is already converted, so there is nothing to cancel.`, revision: had };
-  return { ok: false, status: 409, error: `Version ${number} isn’t converting, so there is nothing to cancel.`, revision: had };
+  if (had.status === 'ready') return { ok: false, status: 409, error: `Version ${number} is already converted, so there is nothing to cancel.`, code: 'already_converted', revision: had };
+  return { ok: false, status: 409, error: `Version ${number} isn’t converting, so there is nothing to cancel.`, code: 'not_converting', revision: had };
 }
 
 /**
@@ -55,9 +55,9 @@ export async function retryConversion(ownerId: string, projectId: string, number
   const rv = await byNumber(projectId, number);
   if (!rv) return { ok: false, status: 404, error: `Version ${number} not found.` };
   if (rv.status === 'uploaded' || rv.status === 'converting') return { ok: true, revision: rv, changed: false };
-  if (rv.status === 'ready') return { ok: false, status: 409, error: `Version ${number} is already converted.`, revision: rv };
-  if (await running(rv.id)) return { ok: false, status: 409, error: `Version ${number} is still stopping. Try again in a moment.`, revision: rv };
-  if ((await exists(rv.sourceFileKey)) === null) return { ok: false, status: 409, error: `The uploaded file for version ${number} is missing, so it can’t be converted again. Upload it again instead.`, revision: rv };
+  if (rv.status === 'ready') return { ok: false, status: 409, error: `Version ${number} is already converted.`, code: 'already_converted', revision: rv };
+  if (await running(rv.id)) return { ok: false, status: 409, error: `Version ${number} is still stopping. Try again in a moment.`, code: 'still_stopping', revision: rv };
+  if ((await exists(rv.sourceFileKey)) === null) return { ok: false, status: 409, error: `The uploaded file for version ${number} is missing, so it can’t be converted again. Upload it again instead.`, code: 'source_missing', revision: rv };
   const [pending] = await db.execute(sql`select count(*)::int as n from revisions r join projects p on p.id = r.project_id where p.owner_id = ${ownerId} and r.status in ('uploaded', 'converting')`) as unknown as { n: number }[];
   if ((pending?.n ?? 0) >= MAX_PENDING_CONVERSIONS) return { ok: false, status: 429, error: `You have ${MAX_PENDING_CONVERSIONS} versions still converting — wait for them to finish first.` };
   // 처음 작업의 뜻: 없으면(오래돼 지워졌으면) Sync — 남에게 보이는 것을 바꾸지 않는다

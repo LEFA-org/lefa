@@ -41,7 +41,7 @@ describe.skipIf(!url)('revision safety', () => {
     expect(await jobOf(yes.id)).toMatchObject({ makeCurrent: true, sync: false });
     const bad = await upload(p.id, { current: 'yes' });
     expect(bad.status).toBe(400);
-    expect(await bad.json()).toEqual({ error: '"current" must be "true" or "false".' });
+    expect(await bad.json()).toEqual({ error: '"current" must be "true" or "false".', code: 'invalid_request' });
   });
 
   it('gives concurrent uploads distinct numbers and separate source files', async () => {

@@ -60,7 +60,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (pb.note !== undefined && typeof pb.note !== 'string') return problem(400, 'publish.note must be text.');
     const [rv] = await db.select().from(revisions).where(and(eq(revisions.projectId, p.id), eq(revisions.number, n)));
     if (!rv) return problem(404, `Version ${n} not found.`);
-    if (rv.status !== 'ready') return problem(409, rv.status === 'failed' ? `Version ${n} failed to convert, so it can't be published.` : `Version ${n} is still converting. Publish it once it's ready.`);
+    if (rv.status !== 'ready') return problem(409, rv.status === 'failed' ? `Version ${n} failed to convert, so it can't be published.` : `Version ${n} is still converting. Publish it once it's ready.`, 'not_ready');
     publish = { revision: rv, visibility: pb.visibility, note: String(pb.note ?? '').trim().slice(0, 120) };
   }
 
