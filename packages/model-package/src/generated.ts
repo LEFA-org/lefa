@@ -28,6 +28,12 @@ export interface AnalysisFile {
    * Parts the catalog had no weight for; the totals leave them out.
    */
   unweighed?: string[];
+  /**
+   * How much of each instance can be seen from outside the model, in the
+   * rest pose. Absent in packages written before it was measured, and
+   * when no instance has geometry to measure.
+   */
+  visibility?: Visibility | null;
   weight_g: number;
 }
 /**
@@ -45,6 +51,54 @@ export interface JointLoad {
   key: string;
   load: LoadGrade;
   torque_nm: number;
+}
+/**
+ * Which parts can be seen from outside the finished model — so a part
+ * nobody can see may be bought in any colour.
+ *
+ * A **sampling estimate**, like the rest of this file. Rays are cast at the
+ * model's actual triangles (the geometry `model.glb` draws, as placed) from
+ * `directions` directions spread evenly over the sphere, as a grid of
+ * parallel rays `ray_spacing_mm` apart covering the whole model. The first
+ * opaque surface a ray meets marks its instance as seen from that
+ * direction; a transparent instance (a colour with alpha below 1) is marked
+ * seen and the ray carries on through it, so what is behind a window counts
+ * as seen. A face narrower than the spacing, or a gap narrower than it, can
+ * be missed, so `0` means hidden from every sampled direction rather than
+ * proven hidden. Rest pose only: a part that comes into view when the model
+ * is posed is not caught.
+ */
+export interface Visibility {
+  /**
+   * How many directions were sampled (64 for `rays-v1`).
+   */
+  directions: number;
+  /**
+   * Stable id (the `id` of an instance in `parts.json`) → the share of the
+   * sampled directions from which some of the instance is seen, `0` to
+   * `1`. `0` is hidden: no ray from any direction reached it. Every
+   * instance with geometry is listed, the hidden ones included; an
+   * instance that is not listed was not measured (its part has no
+   * geometry in the library) and must be treated as unknown, not hidden.
+   */
+  instances: {
+    /**
+     * This interface was referenced by `undefined`'s JSON-Schema definition
+     * via the `patternProperty` "^[0-9]{1,20}$".
+     */
+    [k: string]: number;
+  };
+  /**
+   * How the numbers were made. `"rays-v1"` is the method described above;
+   * a reader that does not know the method should not trust the numbers.
+   */
+  method: string;
+  /**
+   * The distance between neighbouring parallel rays, millimetres: 1.6 for
+   * models up to about 820 mm across, coarser for larger ones, so a model
+   * is never crossed by more than 512 rays per direction.
+   */
+  ray_spacing_mm: number;
 }
 
 /**
@@ -220,7 +274,7 @@ export interface PartDef {
   designation: string;
   name: string;
   /**
-   * Grams, when the catalog knows it.
+   * Grams, when the catalog knows it or the builder set it.
    */
   weight_g?: number | null;
 }

@@ -18,7 +18,8 @@ export const HIDDEN_AT = 0;
 export async function modelUsage(packageKey: string): Promise<{ demand: Map<string, number>; usage: Usage | null }> {
   const dir = storagePath(packageKey);
   const parts = parsePackageFile('parts', JSON.parse(await readFile(join(dir, 'parts.json'), 'utf8')));
-  const analysis = await readFile(join(dir, 'analysis.json'), 'utf8').then((t) => JSON.parse(t) as { visibility?: { instances?: Record<string, number> } }).catch(() => null);
+  // litor-pack rays-v1: 목록에 없는 부품은 재지 못한 것(형상 없음) — 안 보인다고 보지 않는다
+  const analysis = await readFile(join(dir, 'analysis.json'), 'utf8').then((t) => parsePackageFile('analysis', JSON.parse(t))).catch(() => null);
   const vis = analysis?.visibility?.instances ?? null;
   const demand = new Map<string, number>(); const usage: Usage = new Map();
   for (const i of parts.instances) {

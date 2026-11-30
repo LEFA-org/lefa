@@ -41,6 +41,17 @@
         "type": "string"
       }
     },
+    "visibility": {
+      "description": "How much of each instance can be seen from outside the model, in the\nrest pose. Absent in packages written before it was measured, and\nwhen no instance has geometry to measure.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Visibility"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "weight_g": {
       "type": "number",
       "format": "float"
@@ -104,6 +115,44 @@
         "low",
         "moderate",
         "high"
+      ]
+    },
+    "Visibility": {
+      "description": "Which parts can be seen from outside the finished model — so a part\nnobody can see may be bought in any colour.\n\nA **sampling estimate**, like the rest of this file. Rays are cast at the\nmodel's actual triangles (the geometry `model.glb` draws, as placed) from\n`directions` directions spread evenly over the sphere, as a grid of\nparallel rays `ray_spacing_mm` apart covering the whole model. The first\nopaque surface a ray meets marks its instance as seen from that\ndirection; a transparent instance (a colour with alpha below 1) is marked\nseen and the ray carries on through it, so what is behind a window counts\nas seen. A face narrower than the spacing, or a gap narrower than it, can\nbe missed, so `0` means hidden from every sampled direction rather than\nproven hidden. Rest pose only: a part that comes into view when the model\nis posed is not caught.",
+      "type": "object",
+      "properties": {
+        "directions": {
+          "description": "How many directions were sampled (64 for `rays-v1`).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "instances": {
+          "description": "Stable id (the `id` of an instance in `parts.json`) → the share of the\nsampled directions from which some of the instance is seen, `0` to\n`1`. `0` is hidden: no ray from any direction reached it. Every\ninstance with geometry is listed, the hidden ones included; an\ninstance that is not listed was not measured (its part has no\ngeometry in the library) and must be treated as unknown, not hidden.",
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[0-9]{1,20}$": {
+              "type": "number",
+              "format": "float"
+            }
+          }
+        },
+        "method": {
+          "description": "How the numbers were made. `\"rays-v1\"` is the method described above;\na reader that does not know the method should not trust the numbers.",
+          "type": "string"
+        },
+        "ray_spacing_mm": {
+          "description": "The distance between neighbouring parallel rays, millimetres: 1.6 for\nmodels up to about 820 mm across, coarser for larger ones, so a model\nis never crossed by more than 512 rays per direction.",
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "method",
+        "directions",
+        "ray_spacing_mm",
+        "instances"
       ]
     }
   }

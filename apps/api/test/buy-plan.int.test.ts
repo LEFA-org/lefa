@@ -35,7 +35,7 @@ describe.skipIf(!url)('buy plans', () => {
     const key = `packages/${p!.id}/v1`; mkdirSync(join(storage, key), { recursive: true });
     const inst = [...Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1), part: 0, color: 4, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, i * 20, 0, 0, 1] })), ...Array.from({ length: 4 }, (_, i) => ({ id: String(i + 11), part: 1, color: 4, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 24, i * 20, 1] }))];
     writeFileSync(join(storage, key, 'parts.json'), JSON.stringify({ parts: [{ designation: '3001', name: 'Brick 2 x 4' }, { designation: '3069b', name: 'Tile 1 x 2' }], colors: [], instances: inst }));
-    writeFileSync(join(storage, key, 'analysis.json'), JSON.stringify({ estimate: true, weight_g: 0, center_of_mass: [0, 0, 0], visibility: { method: 'test', directions: 1, instances: Object.fromEntries(inst.map((x, i) => [x.id, i < 6 ? 0 : 0.5])) } }));
+    writeFileSync(join(storage, key, 'analysis.json'), JSON.stringify({ estimate: true, weight_g: 0, center_of_mass: [0, 0, 0], visibility: { method: 'rays-v1', directions: 64, ray_spacing_mm: 1.6, instances: Object.fromEntries(inst.map((x, i) => [x.id, i < 6 ? 0 : 0.5])) } }));
     const [rv] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'litor', sourceFileKey: 'x', sourceFileName: 'm.litor', status: 'ready', packageKey: key }).returning();
     const [l] = await db.insert(t.wantedLists).values({ ownerId: me, name: 'Plan me — parts', projectId: p!.id, revisionId: rv!.id }).returning(); listId = l!.id;
     await db.insert(t.wantedLines).values([{ listId, part: '3001', color: 4, qty: 10 }, { listId, part: '3069b', color: 4, qty: 4 }]);

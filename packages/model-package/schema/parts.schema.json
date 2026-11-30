@@ -140,7 +140,7 @@
           "type": "string"
         },
         "weight_g": {
-          "description": "Grams, when the catalog knows it.",
+          "description": "Grams, when the catalog knows it or the builder set it.",
           "type": [
             "number",
             "null"
