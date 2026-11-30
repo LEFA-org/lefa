@@ -213,8 +213,14 @@
 
 ## 11 Easy Buy
 
+**2026-11-30 방향 전환:** LEFA가 부품을 모아 파는 직접 판매(11-01~11-21)는 법적 확인(KC · 통신판매)을 받을 때까지 `COMMERCE_ENABLED`로 꺼 둔다. 코드는 그대로 있고 화면은 404, 메뉴 · 버튼은 숨긴다(E2E는 켜고 돈다).
+대신 **구매 계획**(Wanted List › Plan purchase): LEFA는 사지도 팔지도 않고, 어떻게 사면 가장 좋은지 계산해 BrickLink Wanted List로 넘긴다. 설계: `~/Downloads/LEFA-부품구매-최적화-설계.md`.
+
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
+| BP-1 식별 · 줄이기 · 시세 | Done (키 대기) | `lib/parts/optimize.ts`(순수): LDraw → BrickLink, 같은 계열 몰드 후보, 내 부품은 같은 색을 보이는 자리부터 · 남는 것은 색과 상관없이 안 보이는 자리에(“missing parts” 목록은 두 번 빼지 않는다 — `wanted_lists.owned_subtracted`), 안 보이는 자리는 흔한 색 4개 × 새것/중고 중 충분히 있는 가장 싼 것, 보이는 자리는 색 그대로 · 중고는 15% 넘게 쌀 때만. 희소도 · 비용 집중 · 확인 필요 줄을 "먼저 볼 줄"로. MAXPRICE(어림 × 1.2/1.5/2.5) · CONDITION · 이유가 든 XML, 구하기 어려운 줄은 따로. 시세(`lib/parts/market.ts`): BrickLink 판매 중 재고(통화 선택), 품목 · 색 · 조건 · 통화마다 24시간 공유 캐시, 하루 한도 4,500. 워커 `wanted_optimize`. `optimize.test.ts` · `buy-plan.int.test.ts` · E2E `22-plan-purchase`(가짜 시세). Figma BP01–03 · BPM01. 남은 것: BrickLink에 사용 허락 문의(사람) · 실제 키로 확인 |
+| BP-2 가시성 | In progress | litor-pack이 부품마다 밖에서 보이는지(analysis.json `visibility`)를 쓰면, 계획이 안 보이는 부품을 아무 색으로 산다. LEFA 쪽 읽기(`lib/parts/plan.ts modelUsage`)는 들어갔다 |
+| BP-3 세트 part-out · BP-4 여러 가게(BrickOwl) | Missing | BrickOwl Catalog API 승인 대기(사람) |
 | 11-01 ~ 11-11 | Done (sandbox) | `commerce.int.test.ts` · `commerce-ops.int.test.ts` · `quote-options.int.test.ts` · E2E. 11-07: 재발주가 결제 불일치를 다시 확인하지 않는다 |
 | 11-12 | Human | 공급 계약 |
 | 11-13 | Partial | KRW만 지원, `minOrderKrw`를 쓰지 않는다 |

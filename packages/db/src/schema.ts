@@ -424,6 +424,8 @@ export const wantedLists = pgTable('wanted_lists', {
   name: text('name').notNull(),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
   revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  // 만들 때 내 부품을 이미 뺐는지 ("missing parts" 목록) — 구매 계획이 같은 부품을 두 번 빼지 않게
+  ownedSubtracted: boolean('owned_subtracted').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('wanted_lists_owner_idx').on(t.ownerId, t.updatedAt)]);
@@ -435,6 +437,48 @@ export const wantedLines = pgTable('wanted_lines', {
   qty: integer('qty').notNull(),
   received: integer('received').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);
+
+// ── 구매 계획 (lib/parts/optimize · plan). LEFA는 사지 않는다 — 무엇을 어떤 조건으로 사면 좋은지 계산해 BrickLink Wanted List로 넘긴다
+export type PlanPrefsJson = { visible: 'new' | 'any'; hiddenAnyColor: boolean; useMyParts: boolean; strictness: 'tight' | 'normal' | 'loose'; moulds: boolean };
+export const wantedPlans = pgTable('wanted_plans', {
+  id: id(),
+  listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  prefs: jsonb('prefs').$type<PlanPrefsJson>().notNull(),
+  currency: text('currency').notNull(),
+  status: text('status').$type<'queued' | 'running' | 'ready' | 'failed'>().notNull().default('queued'),
+  // 시세를 묻는 중: 물은 수 · 물을 수
+  progress: jsonb('progress').$type<{ asked: number; total: number }>(),
+  plan: jsonb('plan'),
+  // 시세 출처와 가장 오래된 시세의 시각 (화면에 "n시간 전 시세"로)
+  market: jsonb('market').$type<{ source: string; oldest: string | null; skipped: number }>(),
+  error: text('error'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('wanted_plans_list_idx').on(t.listId, t.createdAt)]);
+
+// 시세 캐시 — 사용자끼리 같이 쓴다 (BrickLink 호출은 하루 한도가 있다). quote가 null이면 물어봤는데 파는 곳이 없다
+export const marketQuotes = pgTable('market_quotes', {
+  source: text('source').notNull(),
+  itemId: text('item_id').notNull(),
+  color: integer('color').notNull(),
+  condition: text('condition').$type<'N' | 'U'>().notNull(),
+  currency: text('currency').notNull(),
+  quote: jsonb('quote').$type<{ unit: number; min: number | null; qty: number; lots: number } | null>(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.source, t.itemId, t.color, t.condition, t.currency] })]);
+export const marketColors = pgTable('market_colors', {
+  source: text('source').notNull(),
+  itemId: text('item_id').notNull(),
+  colors: jsonb('colors').$type<{ color: number; qty: number }[]>().notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.source, t.itemId] })]);
+// 하루 호출 수 (출처마다, UTC 날짜)
+export const marketCalls = pgTable('market_calls', {
+  source: text('source').notNull(),
+  day: text('day').notNull(),
+  calls: integer('calls').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.source, t.day] })]);
 
 // ── 부품 직접판매 (docs/parts-direct-sales-prd.md). LEFA가 판매자, 공급업체는 LEFA의 매입처. 금액은 모두 KRW 정수
 const ts = (name: string) => timestamp(name, { withTimezone: true });

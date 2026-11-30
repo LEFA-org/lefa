@@ -40,3 +40,33 @@ export async function priceGuide(itemNo: string, colorId: number, condition: 'ne
   const avg = Number(body.data.qty_avg_price);
   return { avgKrw: body.data.total_quantity && Number.isFinite(avg) && avg > 0 ? Math.round(avg) : null, lots: body.data.unit_quantity ?? 0, qty: body.data.total_quantity ?? 0 };
 }
+
+/** GET 한 번 — data를 돌려준다. 오류는 BrickLink의 meta 문장으로 */
+async function blGet<T>(path: string, query: Record<string, string> = {}): Promise<T> {
+  const url = `${BASE}${path}`;
+  const qs = Object.keys(query).length ? `?${new URLSearchParams(query)}` : '';
+  const res = await fetcher(`${url}${qs}`, { headers: { authorization: authHeader('GET', url, query) }, signal: AbortSignal.timeout(10_000) });
+  const body = await res.json().catch(() => null) as { meta?: { code?: number; description?: string; message?: string }; data?: T } | null;
+  if (!res.ok || body?.meta?.code !== 200 || body.data === undefined) throw new Error(`BrickLink ${body?.meta?.code ?? res.status}: ${body?.meta?.description ?? body?.meta?.message ?? 'request failed'}`);
+  return body.data;
+}
+
+/**
+ * 구매 계획용 시세 (lib/parts/market): 판매 중인 재고의 수량 가중 평균 · 최저가 · 수량 · lot 수, 그 통화로. 파는 곳이 없으면 null.
+ * 없는 품목 · 색 조합(BrickLink 404)도 null — 그 색으로는 살 수 없다
+ */
+export async function stockQuote(itemNo: string, colorId: number, condition: 'N' | 'U', currency: string): Promise<{ unit: number; min: number | null; qty: number; lots: number } | null> {
+  type D = { qty_avg_price?: string; min_price?: string; unit_quantity?: number; total_quantity?: number };
+  let d: D;
+  try { d = await blGet<D>(`/items/PART/${encodeURIComponent(itemNo)}/price`, { color_id: String(colorId), guide_type: 'stock', new_or_used: condition, currency_code: currency }); }
+  catch (e) { if (/BrickLink 404/.test((e as Error).message)) return null; throw e; }
+  const unit = Number(d.qty_avg_price); const min = Number(d.min_price);
+  if (!d.total_quantity || !Number.isFinite(unit) || unit <= 0) return null;
+  return { unit: Math.round(unit * 100) / 100, min: Number.isFinite(min) && min > 0 ? Math.round(min * 100) / 100 : null, qty: d.total_quantity, lots: d.unit_quantity ?? 0 };
+}
+
+/** 이 부품이 나온 색 (BrickLink 색 번호, 많이 나온 순) */
+export async function knownColors(itemNo: string): Promise<{ color: number; qty: number }[]> {
+  const d = await blGet<{ color_id: number; quantity: number }[]>(`/items/PART/${encodeURIComponent(itemNo)}/colors`).catch((e: Error) => { if (/BrickLink 404/.test(e.message)) return []; throw e; });
+  return d.map((x) => ({ color: x.color_id, qty: x.quantity })).sort((a, b) => b.qty - a.qty);
+}

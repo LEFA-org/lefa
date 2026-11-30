@@ -1,0 +1,32 @@
+// 부품 구매 계획: 프로젝트의 빠진 부품 → Wanted List → Plan purchase(가짜 시세) → 계획 · BrickLink XML (MAXPRICE · 조건 · 이유)
+export default {
+  name: 'plan buying the missing parts on BrickLink',
+  tags: ['parts'],
+  async run({ p, base, expect, artifacts }) {
+    const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/22-${name}.png`, fullPage: true }); };
+    // 내 부품이 조금 있어야 Build this가 빠진 부품을 보여 준다 (타이어 넷 — 안 보이는 자리에도 쓸 수 있다)
+    await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Import' }).click();
+    await p.fill('textarea[name=text]', '<INVENTORY><ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>3641</ITEMID><COLOR>11</COLOR><QTY>4</QTY></ITEM></INVENTORY>');
+    await p.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
+    await p.getByText(/Added 4 pieces/).waitFor({ timeout: 8000 });
+    await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
+    await p.locator('a[href^="/projects/"]', { hasText: 'Sample Car' }).first().click(); await p.waitForURL(/\/projects\//);
+    await p.goto(p.url().split('?')[0] + '?tab=parts', { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Save as Wanted List' }).click();
+    await p.waitForURL(/\/library\/wanted\/[0-9a-f-]{36}$/, { timeout: 10000 });
+    await p.getByRole('link', { name: 'Plan purchase' }).click();
+    await p.waitForURL(/\/plan$/);
+    await p.getByRole('heading', { name: 'How should Lefa plan?' }).waitFor({ timeout: 8000 });
+    await shot('settings');
+    await p.getByRole('button', { name: 'Make a plan' }).click();
+    // 워커가 가짜 시세로 계획한다
+    await p.getByText(/^About .+ on BrickLink$/).waitFor({ timeout: 30000 });
+    await shot('plan');
+    const lots = await p.getByRole('region', { name: 'What to buy' }).locator('tbody tr').count();
+    expect(lots > 0, 'the plan has nothing to buy');
+    const link = p.getByRole('region', { name: 'Buy on BrickLink' }).locator('a[download]').first();
+    const xml = await (await p.request.get(new URL(await link.getAttribute('href'), base).toString())).text();
+    expect(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/.test(xml) && /<REMARKS>LEFA: LDraw /.test(xml), `the Wanted List has no max prices or reasons:\n${xml.slice(0, 400)}`);
+  },
+};

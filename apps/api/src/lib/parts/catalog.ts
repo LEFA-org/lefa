@@ -1,7 +1,7 @@
 // LDraw 카탈로그(.storage/catalog/ldraw.json — pnpm parts:catalog)로 부품 이름 · 색 · BrickLink 번호를 찾는다
 import { stat } from 'node:fs/promises';
 import { CATALOG_KEY, type Catalog } from '@lefa/pipeline/catalog';
-import { read, storagePath } from '@api/lib/storage';
+import { read, storagePath } from '../storage';
 
 let cache: { at: number; mtime: number; cat: Catalog } | null = null;
 const EMPTY: Catalog = { builtAt: '', parts: {}, colors: {} };

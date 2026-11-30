@@ -1,5 +1,5 @@
 // BrickLink XML (Wanted List · Inventory) 와 Rebrickable CSV 읽기 · 쓰기
-export type BrickLinkItem = { itemId: string; color: number | null; qty: number; condition: 'new' | 'used' | 'any'; remarks?: string };
+export type BrickLinkItem = { itemId: string; color: number | null; qty: number; condition: 'new' | 'used' | 'any'; remarks?: string; maxPrice?: number | null };
 
 const tag = (block: string, name: string) => new RegExp(`<${name}>\\s*([^<]*?)\\s*</${name}>`, 'i').exec(block)?.[1];
 
@@ -17,7 +17,7 @@ export function parseBrickLinkXml(xml: string): { items: BrickLinkItem[]; skippe
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export function toBrickLinkXml(items: BrickLinkItem[]): string {
-  const rows = items.map((i) => ['  <ITEM>', '    <ITEMTYPE>P</ITEMTYPE>', `    <ITEMID>${esc(i.itemId)}</ITEMID>`, i.color !== null ? `    <COLOR>${i.color}</COLOR>` : null, `    <MINQTY>${i.qty}</MINQTY>`,
+  const rows = items.map((i) => ['  <ITEM>', '    <ITEMTYPE>P</ITEMTYPE>', `    <ITEMID>${esc(i.itemId)}</ITEMID>`, i.color !== null ? `    <COLOR>${i.color}</COLOR>` : null, `    <MINQTY>${i.qty}</MINQTY>`, i.maxPrice ? `    <MAXPRICE>${i.maxPrice.toFixed(2)}</MAXPRICE>` : null,
     `    <CONDITION>${i.condition === 'new' ? 'N' : i.condition === 'used' ? 'U' : 'X'}</CONDITION>`, i.remarks ? `    <REMARKS>${esc(i.remarks)}</REMARKS>` : null, '  </ITEM>'].filter(Boolean).join('\n'));
   return `<INVENTORY>\n${rows.join('\n')}\n</INVENTORY>\n`;
 }

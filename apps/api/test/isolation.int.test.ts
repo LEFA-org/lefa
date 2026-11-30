@@ -54,8 +54,19 @@ describe.skipIf(!url)('one account cannot reach another', () => {
     expect(await load('studio-project', `/studio/projects/${who.ana.project}`, { id: who.ana.project }, 'ben')).toMatchObject({ notFound: true });
     expect(await load('project', `/projects/${who.ana.project}`, { id: who.ana.project }, 'ben')).toMatchObject({ notFound: true });
     for (const name of ['ops-quotes', 'ops-orders', 'ops-suppliers', 'ops-payments']) expect(await load(name, `/${name.replace('-', '/')}`, {}, 'ben'), name).toMatchObject({ notFound: true });
-    const orders = await load('orders', '/orders', {}, 'ben');
-    expect(JSON.stringify(orders.data)).not.toContain(who.ana.id);
+    // 직접 판매는 기본으로 꺼져 있다 — 켰을 때도 남의 주문은 보이지 않는다
+    expect(await load('orders', '/orders', {}, 'ben')).toMatchObject({ notFound: true });
+    process.env.COMMERCE_ENABLED = '1';
+    try {
+      const orders = await load('orders', '/orders', {}, 'ben');
+      expect(JSON.stringify(orders.data)).not.toContain(who.ana.id);
+    } finally { delete process.env.COMMERCE_ENABLED; }
+  });
+
+  it('a plan for another person’s list is not theirs to see or start', async () => {
+    expect(await load('wanted-plan', `/library/wanted/${who.ana.list}/plan`, { id: who.ana.list }, 'ben')).toMatchObject({ notFound: true });
+    expect(await rpc('plans', 'startPlan', [who.ana.list], 'ben')).toEqual({ error: 'That list is gone.' });
+    expect((await web(`/api/wanted/${who.ana.list}/plan.xml`, who.ben.cookie)).status).toBe(404);
   });
 
   it('keeps one token to its own account on the Litor API', async () => {

@@ -130,15 +130,16 @@ export async function addProjectParts(projectId: string): Promise<PartsState> {
 }
 
 /** 모자란 부품으로 Wanted List 만들기. 확인이 필요한 줄도 넣는다(사기 전에 직접 본다) */
-export async function createWantedFromProject(projectId: string, revisionId: string): Promise<PartsState> {
+/** then: 'plan'이면 만든 뒤 바로 구매 계획으로 */
+export async function createWantedFromProject(projectId: string, revisionId: string, then?: 'plan'): Promise<PartsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
   const acc = await revisionAccess(v.id, revisionId); if (!acc?.canParts || acc.projectId !== projectId) return { error: 'The parts list isn’t shared.' };
   const b = await buildThis(v.id, revisionId); if (!b) return { error: 'The parts list isn’t ready.' };
   const lines = [...b.rows.values()].filter((r) => r.missing > 0);
   if (!lines.length) return { ok: true, message: 'You already have every part.' };
   const [p] = await db.select({ title: projects.title }).from(projects).where(eq(projects.id, projectId));
-  const listId = await createWantedList(v.id, { name: `${p?.title ?? 'Project'} — missing parts (v${acc.number})`, projectId, revisionId }, lines.map((r) => ({ part: r.part, color: r.color, qty: r.missing })));
-  redirect(wantedPage(listId));
+  const listId = await createWantedList(v.id, { name: `${p?.title ?? 'Project'} — missing parts (v${acc.number})`, projectId, revisionId, ownedSubtracted: true }, lines.map((r) => ({ part: r.part, color: r.color, qty: r.missing })));
+  redirect(then === 'plan' ? `${wantedPage(listId)}/plan` : wantedPage(listId));
 }
 
 export async function receiveWanted(listId: string): Promise<PartsState> {

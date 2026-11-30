@@ -86,7 +86,7 @@ export default function ProfilePage() {
 
 /** 공유 · ⋯ 메뉴 (링크 복사 · 신고). 내 프로필이면 계정 메뉴도 — 휴대폰에는 머리의 계정 메뉴가 없어서 여기가 Studio · 주문 · 설정 · 로그아웃으로 가는 길이다 */
 function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean }) {
-  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer } = useRoot();
+  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer, commerce } = useRoot();
   const copy = async () => { await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: 'Link copied', tone: 'success' }); };
   return (
     <>
@@ -97,8 +97,8 @@ function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userI
           <MenuItem icon={<Pencil size={16} />} onClick={() => router.push('/settings/profile')}>Edit profile</MenuItem>
           <MenuSeparator />
           <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>Studio</MenuItem>
-          <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>Orders</MenuItem>
-          {viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
+          {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>Orders</MenuItem>}
+          {commerce && viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
           <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>Settings</MenuItem>
           <MenuSeparator />
           <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); router.push('/explore'); router.refresh(); }}>Log out</MenuItem>

@@ -133,3 +133,27 @@
 .lf-cm-shipopt[data-on] { border-color: var(--color-border-strong); background: var(--color-bg-surface-2); }
 .lf-cm-shipopt input { margin-top: 3px; accent-color: var(--color-text-primary); }
 .lf-cm-shipopt__addr { white-space: pre-line; }
+
+/* ── Wanted List › Plan purchase (Figma BP01–BP03 · BPM01) */
+.lf-bp__set { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.lf-bp__set--compact { flex-direction: column; align-items: stretch; gap: 8px; }
+.lf-bp__set--compact.lf-bp__set--switch { flex-direction: row; align-items: flex-start; }
+.lf-bp__label { font-size: 14px; line-height: 20px; }
+.lf-bp__ctl { flex: none; }
+.lf-bp__strong { color: var(--color-text-primary); font-weight: 600; }
+.lf-bp__total { font-size: 28px; line-height: 36px; font-weight: 600; }
+.lf-bp__was { color: var(--color-text-tertiary); font-size: 14px; }
+.lf-bp__saved { list-style: none; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--color-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+.lf-bp__saved li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; align-items: baseline; }
+.lf-bp__saved b { color: var(--color-feedback-success); font-weight: 500; white-space: nowrap; }
+.lf-bp__fine { color: var(--color-text-tertiary); }
+.lf-bp__scroll { overflow-x: auto; margin: 0 -8px; }
+.lf-bp__buys td:last-child { min-width: 180px; }
+.lf-bp__steps { margin: 0; padding: 0; list-style: none; counter-reset: bp; display: flex; flex-direction: column; gap: 14px; }
+.lf-bp__steps li { counter-increment: bp; display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; row-gap: 4px; font-size: 14px; }
+.lf-bp__steps li::before { content: counter(bp); grid-row: span 3; width: 24px; height: 24px; border-radius: 12px; background: var(--color-bg-surface-3); display: grid; place-items: center; font-size: 12px; }
+.lf-bp__steps li > * { grid-column: 2; }
+@media (max-width: 640px) {
+  .lf-bp__set:not(.lf-bp__set--switch) { flex-direction: column; align-items: stretch; }
+  .lf-bp__total { font-size: 22px; line-height: 28px; }
+}

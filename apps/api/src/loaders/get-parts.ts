@@ -1,3 +1,4 @@
+import { commerceOn } from '@api/lib/commerce/flag';
 import { notFound } from '@api/request';
 import { requireViewer } from '@api/lib/auth';
 import { latestQuote } from '@api/lib/commerce/queries';
@@ -7,6 +8,7 @@ import { wantedList } from '@api/lib/queries/parts';
 import type { LoadArgs } from '@api/wire';
 
 export async function load({ params }: LoadArgs) {
+  if (!commerceOn()) notFound(); // 직접 판매는 꺼져 있다 (lib/commerce/flag)
   const id = params.id!;
   const v = await requireViewer(`/get-parts/${id}`);
   const [list, quote, cat] = await Promise.all([wantedList(v.id, id), latestQuote(v.id, id), catalog()]);
