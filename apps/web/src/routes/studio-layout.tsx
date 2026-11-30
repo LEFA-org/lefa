@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Upload } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, ChevronDown, ChevronRight, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Upload } from 'lucide-react';
 import { Suspense } from 'react';
 import { Outlet, useLoaderData } from 'react-router';
 import { DropdownMenu, MenuItem } from 'ultima-ds';
@@ -42,6 +42,7 @@ export default function StudioLayout() {
               <NavLink href="/studio/projects" match="/studio/projects" plain><FolderOpen size={18} />Projects</NavLink>
               <NavLink href="/studio/posts" match="/studio/posts" plain><FileText size={18} />Posts</NavLink>
               <NavLink href="/studio/feedback" match="/studio/feedback" plain><MessageSquareText size={18} />Feedback{todo > 0 && <span className="lf-count">{todo}</span>}</NavLink>
+              <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />Stats</NavLink>
               <NavLink href="/studio/import" match="/studio/import" plain><Import size={18} />Import</NavLink>
             </nav>
             <div className="lf-studio__foot">

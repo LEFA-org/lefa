@@ -204,6 +204,13 @@
       "when": 1796036758405,
       "tag": "0028_collections_support",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796037767365,
+      "tag": "0029_page_views",
+      "breakpoints": true
     }
   ]
 }

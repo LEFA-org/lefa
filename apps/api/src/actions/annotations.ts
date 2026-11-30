@@ -60,3 +60,21 @@ export async function setAnnotationStatus(commentId: string, status: 'open' | 'r
   if (!v) return { ok: false, error: 'Log in first.' };
   return setPinStatus(v.id, commentId, status);
 }
+
+export type BulkResult = { ok: boolean; done: number; failed: { commentId: string; number: number | null; error: string }[]; error?: string };
+/**
+ * 피드백 일괄 처리 (04-09, Studio S04): 고른 핀들을 해결하거나 다시 연다. 하나씩 권한을 확인하고(프로젝트 주인 · 쓴 사람), 안 되는 것은 까닭과 함께 돌려준다 —
+ * 된 것은 그대로 둔다(부분 실패). 한 번에 100개까지
+ */
+export async function bulkAnnotationStatus(commentIds: string[], status: 'open' | 'resolved'): Promise<BulkResult> {
+  const v = await getViewer(); if (!v) return { ok: false, done: 0, failed: [], error: 'Log in first.' };
+  if (status !== 'open' && status !== 'resolved') return { ok: false, done: 0, failed: [], error: 'Choose resolve or reopen.' };
+  const ids = [...new Set((Array.isArray(commentIds) ? commentIds : []).map(String))].slice(0, 100);
+  const numbers = ids.length ? new Map((await db.execute(sql`select comment_id::text as id, number from annotations where comment_id::text in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`) as unknown as { id: string; number: number }[]).map((r) => [r.id, r.number])) : new Map<string, number>();
+  let done = 0; const failed: BulkResult['failed'] = [];
+  for (const id of ids) {
+    const r = /^[0-9a-f-]{36}$/i.test(id) ? await setPinStatus(v.id, id, status) : { ok: false, error: 'Not found.' };
+    if (r.ok) done++; else failed.push({ commentId: id, number: numbers.get(id) ?? null, error: r.error ?? 'Couldn’t change this.' });
+  }
+  return { ok: failed.length === 0, done, failed };
+}

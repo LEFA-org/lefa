@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { hiddenNotice } from '@api/lib/moderation';
+import { recordView } from '@api/lib/stats';
 import { stepCount } from '@api/lib/part-labels';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
@@ -23,6 +24,7 @@ export async function load({ params, sp }: LoadArgs) {
     galleryProjects(viewer?.id ?? null, { ownerId: p.author.id, sort: 'recent' }, 4),
     p.project ? db.execute(sql`select tags, current_revision_id from projects where id = ${p.project.id}`).then((r) => (r as unknown as { tags: string[]; current_revision_id: string | null }[])[0] ?? null) : null,
     hiddenNotice('post', p.id, viewer?.id),
+    recordView('post', p.id, p.author.id, viewer?.id ?? null),
   ]);
   const mode = (sp.mode === '3d' || p.media.length === 0) && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
   // 태그: 본문의 #태그, 없으면 연결된 프로젝트의 태그

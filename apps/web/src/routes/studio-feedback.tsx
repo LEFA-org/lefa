@@ -1,8 +1,8 @@
 import { AlertTriangle, Box, Check, ChevronRight, Link2, MapPin, MoreHorizontal, RotateCcw } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
-import { Button, DropdownMenu, IconButton, MenuItem, Textarea, useToast } from 'ultima-ds';
-import { setAnnotationStatus } from '@/actions/annotations';
+import { Alert, Button, Checkbox, Dialog, DropdownMenu, IconButton, MenuItem, Textarea, useToast } from 'ultima-ds';
+import { bulkAnnotationStatus, setAnnotationStatus, type BulkResult } from '@/actions/annotations';
 import { addComment, deleteComment } from '@/actions/comments';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { LinkButton } from '@/components/LinkButton';
@@ -28,6 +28,16 @@ export default function FeedbackPage() {
   const sp = useSearchParams(); const path = usePathname(); const router = useRouter(); const { toast } = useToast();
   const go = (patch: Record<string, string | null>) => { const q = new URLSearchParams(sp); for (const [k, v] of Object.entries(patch)) { if (v) q.set(k, v); else q.delete(k); } router.replace(`${path}?${q}`, { scroll: false }); };
   const [reply, setReply] = useState(''); const [pending, start] = useTransition();
+  // 일괄 처리 (04-09, Figma S04 bulk): 고른 핀을 해결 · 다시 열기. 확인 대화상자 → 부분 실패는 까닭과 함께
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [confirm, setConfirm] = useState<'open' | 'resolved' | null>(null);
+  const [result, setResult] = useState<(BulkResult & { status: 'open' | 'resolved' }) | null>(null);
+  const toggle = (id: string, on: boolean) => setPicked((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  const pickedItems = items.filter((f) => picked.has(f.commentId));
+  const runBulk = (s: 'open' | 'resolved') => start(async () => {
+    const r = await bulkAnnotationStatus([...picked], s);
+    setConfirm(null); setResult({ ...r, status: s }); setPicked(new Set(r.failed.map((f) => f.commentId))); router.refresh();
+  });
   const send = () => selected && reply.trim() && start(async () => {
     const r = await addComment(selected.targetKind, selected.targetId, reply, selected.commentId);
     if (!r.ok) toast({ title: r.error ?? 'Could not reply', tone: 'danger' }); else { setReply(''); router.refresh(); }
@@ -56,9 +66,25 @@ export default function FeedbackPage() {
       </div>
       {items.length === 0 ? <EmptyState icon={<MapPin size={20} />} title="No feedback here" description="When someone pins a comment to a part of your model, it shows up here." /> : (
         <div className="lf-sf__split">
+          <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
+          {result && (result.failed.length
+            ? <Alert tone="warning" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done} of ${result.done + result.failed.length}`}>
+                {result.failed.map((f) => `${f.number ? `#${f.number}` : 'One'}: ${f.error}`).join(' ')} The others are done; the ones left are still selected.
+              </Alert>
+            : <Alert tone="success" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done}`} />)}
+          {picked.size > 0 && (
+            <div className="lf-panel lf-sf__bulk" role="region" aria-label="Selected comments">
+              <b>{picked.size} selected</b>
+              <span className="lf-grow" />
+              <Button size="sm" variant="ghost" leadingIcon={<Check size={14} />} onClick={() => setConfirm('resolved')}>Mark resolved</Button>
+              <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => setConfirm('open')}>Reopen</Button>
+              <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear</Button>
+            </div>
+          )}
           <ul className="lf-panel lf-sf__list" aria-label="Feedback">
             {items.map((f) => (
-              <li key={f.commentId}>
+              <li key={f.commentId} className="lf-sf__li">
+                <label className="lf-sf__pick"><Checkbox aria-label={`Select #${f.number}`} checked={picked.has(f.commentId)} onChange={(e) => toggle(f.commentId, e.currentTarget.checked)} /></label>
                 <button type="button" className="lf-sf__item" aria-current={selected?.commentId === f.commentId || undefined} onClick={() => go({ c: f.commentId })}>
                   <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
                   <span className="lf-grow lf-stack" style={{ gap: 3, minWidth: 0 }}>
@@ -72,6 +98,7 @@ export default function FeedbackPage() {
               </li>
             ))}
           </ul>
+          </div>
           {selected && (
             <aside className="lf-panel lf-sf__thread" aria-label="Thread">
               <div className="lf-row" style={{ gap: 10, alignItems: 'flex-start' }}>
@@ -110,6 +137,11 @@ export default function FeedbackPage() {
           )}
         </div>
       )}
+      <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} size="md" title={`${confirm === 'resolved' ? 'Resolve' : 'Reopen'} ${pickedItems.length} ${pickedItems.length === 1 ? 'comment' : 'comments'}?`}
+        description={confirm === 'resolved' ? 'Their authors are told. You can reopen any of them later.' : 'They show as open again.'}
+        footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>Cancel</Button><Button variant="primary" loading={pending} onClick={() => confirm && runBulk(confirm)}>{confirm === 'resolved' ? 'Resolve' : 'Reopen'} {pickedItems.length}</Button></>}>
+        <ul className="lf-sf__confirm">{pickedItems.slice(0, 8).map((f) => <li key={f.commentId} className="lf-caption">#{f.number} {f.body}</li>)}{pickedItems.length > 8 && <li className="lf-caption">and {pickedItems.length - 8} more</li>}</ul>
+      </Dialog>
     </div>
   );
 }

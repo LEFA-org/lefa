@@ -43,7 +43,7 @@ export default function ModelVersions() {
       <RefreshWhile active={busy} ms={2000} />
       <div className="lf-row lf-row--between lf-row--wrap">
         <Breadcrumb items={[{ label: 'Projects', href: '/studio/projects' }, { label: p.title, href: `/studio/projects/${p.id}` }, { label: 'Model versions' }]} />
-        <div className="lf-row"><Button size="sm" variant="ghost" disabled>Compare versions</Button><Tag color="neutral">Soon</Tag><Button size="sm" variant="primary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>Upload new version</Button></div>
+        <div className="lf-row">{versions.filter((v) => v.status === 'ready').length > 1 && <LinkButton size="sm" variant="ghost" href={`/studio/projects/${p.id}/versions/compare`}>Compare versions</LinkButton>}<Button size="sm" variant="primary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>Upload new version</Button></div>
       </div>
       <Alert tone="info" icon={<Info size={16} />} title="Old versions are never overwritten">Each upload becomes a new snapshot, so comments pinned on it stay where they were.</Alert>
 
