@@ -9,7 +9,7 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { bytes, ConversionSteps } from '@/components/studio/Bits';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
-import { CoverGallery, InstructionsField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
+import { CoverGallery, InstructionsField, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
 import { PermissionFields, ProjectFields } from '@/components/studio/ProjectFields';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
@@ -37,7 +37,7 @@ function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
 }
 
 export default function EditProject() {
-  const { p, own, created, openPins, pdf, draftCover, changes, versions, viewer } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdf, draftCover, changes, versions, viewer } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast();
   const latest = versions[0] ?? null;
@@ -91,6 +91,8 @@ export default function EditProject() {
             <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} />
             <InstructionsField projectId={p.id} pdf={pdf} />
           </section>
+
+          <LinksField projectId={p.id} links={links} />
 
           <section className="lf-panel lf-stack lf-se__card" aria-label="Model">
             <div className="lf-row lf-row--between">

@@ -132,6 +132,9 @@ a.lf-im-job__main:hover b { text-decoration: underline; }
 .lf-im-content > b { font-weight: 600; }
 .lf-im-ok { color: var(--color-feedback-success); }
 .lf-im-bad { color: var(--color-feedback-danger); }
+/* 링크 하나 */
+.lf-im-linkpv { padding: 16px; }
+.lf-im-linkpv__icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
 /* 고르기: 기간 */
 .lf-im-range { padding: 12px 16px; align-items: flex-end; }
 .lf-im-range__date { width: 200px; }

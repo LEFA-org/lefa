@@ -7,6 +7,7 @@ import { GalleryToolbar } from '@/components/GalleryToolbar';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { PostCard } from '@/components/PostCard';
+import { WelcomeImport } from '@/components/WelcomeImport';
 import { ProjectCard } from '@/components/ProjectCard';
 import { FeedColumnSkeleton } from '@/components/Skeletons';
 import { FollowButton } from '@/components/SocialButtons';
@@ -45,12 +46,13 @@ export default function ExplorePage() {
     );
   }
 
-  const { tab, filters, posts, suggested, cats, tags, viewerId, signedIn } = d;
+  const { tab, filters, posts, suggested, cats, tags, viewerId, signedIn, welcome } = d;
   return (
     <main className="lf-page">
       <ExploreBar view="feed" tab={tab} categories={cats.map((c) => c.name)} />
       <div className="lf-feed-layout">
         {switching ? <FeedColumnSkeleton /> : <div className="lf-feed-col">
+          {welcome && <WelcomeImport name={welcome.name} />}
           {posts.length === 0 && (tab === 'following'
             ? <EmptyState title={signedIn ? 'Follow creators to fill this tab' : 'Log in to see who you follow'} description="Posts from creators you follow show up here." actions={<LinkButton href={signedIn ? '/creators' : '/login?next=/explore?tab=following'} variant="primary">{signedIn ? 'Find creators' : 'Log in'}</LinkButton>} />
             : filters.kind || filters.has3d || filters.category

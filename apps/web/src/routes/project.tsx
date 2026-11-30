@@ -159,6 +159,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
         <h2 className="lf-h2">About</h2>
         <p className="lf-detail__body">{p.description || 'No description yet.'}</p>
         {p.tags.length > 0 && <div className="lf-tagwrap">{p.tags.map((t) => <Link key={t} href={`/search?q=${encodeURIComponent(t)}&tab=projects`} className="lf-proj-tag">#{t}</Link>)}</div>}
+        {sources.some((s) => s.embed) && <Videos list={sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
       </section>
 
       <aside className="lf-proj-ov__side">
@@ -235,26 +236,63 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
 }
 const KIND: Record<string, string> = { progress: 'Progress', showcase: 'Showcase', general: 'Post' };
 
-// 원본 출처 (Figma IMP-P1): 외부에서 가져온 프로젝트가 처음 올라간 곳
+// 원본 출처 · 링크 (Figma IMP-P1 · S02 Links and videos): 가져온 곳, 창작자가 붙인 링크
 type Source = Data['sources'][number];
 const PROVIDER: Record<Source['provider'], [string, typeof Camera]> = { instagram: ['Instagram', Camera], flickr: ['Flickr', Images], rebrickable: ['Rebrickable', Blocks], url: ['the web', Globe], files: ['the creator’s files', FolderUp] };
+const VIDEO = { youtube: 'YouTube', vimeo: 'Vimeo' } as const;
+const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 function OriginalSources({ sources, has3d, hasParts }: { sources: Source[]; has3d: boolean; hasParts: boolean }) {
+  const imported = sources.every((s) => s.sharedAt || s.label);
   return (
-    <section className="lf-panel lf-proj-card" aria-label="Original sources">
-      <h2 className="lf-proj-card__title">Original sources</h2>
-      {sources.map((s, i) => {
-        const [name, Icon] = PROVIDER[s.provider];
-        const line = <><span className="lf-proj-src__name">Originally shared on {name}</span><span className="lf-caption">{[s.label, s.sharedAt && day(s.sharedAt)].filter(Boolean).join(' · ')}</span></>;
+    <section className="lf-panel lf-proj-card" aria-label={imported ? 'Original sources' : 'Links and sources'}>
+      <h2 className="lf-proj-card__title">{imported ? 'Original sources' : 'Links and sources'}</h2>
+      {sources.map((s) => {
+        const [web, ProvIcon] = PROVIDER[s.provider];
+        const name = s.embed ? VIDEO[s.embed.kind] : s.provider === 'url' && s.url ? bare(s.url).split('/')[0]! : web;
+        const Icon = s.embed ? Play : ProvIcon;
+        const head = s.title || (s.sharedAt || s.label ? `Originally shared on ${name}` : s.url ? bare(s.url) : name);
+        const sub = [s.title || !(s.sharedAt || s.label) ? name : null, s.label, s.sharedAt && day(s.sharedAt)].filter(Boolean).join(' · ');
+        const line = <><span className="lf-proj-src__name lf-clamp1">{head}</span>{sub && <span className="lf-caption">{sub}</span>}</>;
         return (
-          <div key={i} className="lf-proj-src">
+          <div key={s.id} className="lf-proj-src">
             <span className="lf-proj-src__icon" aria-hidden><Icon size={16} /></span>
-            {s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>{line}</a> : <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>{line}</span>}
+            {s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>{line}</a> : <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>{line}</span>}
             {s.url && <ExternalLink size={14} className="lf-muted" aria-hidden />}
           </div>
         );
       })}
-      {!has3d && !hasParts && <p className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>Imported by the creator. No 3D model or parts list yet.</p>}
+      {imported && !has3d && !hasParts && <p className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>Imported by the creator. No 3D model or parts list yet.</p>}
     </section>
+  );
+}
+
+// 영상 (06-22): 누르기 전에는 YouTube · Vimeo에 아무것도 요청하지 않는다 (표지를 대신 보여 준다)
+function Videos({ list, poster, owner }: { list: Source[]; poster: string | null; owner: string }) {
+  return (
+    <section className="lf-panel lf-stack lf-proj-videos" aria-label="Videos">
+      <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2" style={{ fontSize: 16 }}>Videos</h2><span className="lf-caption">{list.length}</span></div>
+      {list.map((v) => <VideoEmbed key={v.id} v={v} poster={poster} owner={owner} />)}
+    </section>
+  );
+}
+function VideoEmbed({ v, poster, owner }: { v: Source; poster: string | null; owner: string }) {
+  const [on, setOn] = useState(false);
+  const e = v.embed!; const site = VIDEO[e.kind]; const title = v.title || `Video on ${site}`;
+  const src = e.kind === 'youtube' ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(e.id)}?autoplay=1&rel=0` : `https://player.vimeo.com/video/${encodeURIComponent(e.id)}?autoplay=1&dnt=1`;
+  return (
+    <div className="lf-stack" style={{ gap: 8 }}>
+      <div className="lf-proj-video">
+        {on ? <iframe src={src} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          : (
+            <button type="button" className="lf-proj-video__poster" onClick={() => setOn(true)} aria-label={`Play ${title}`}>
+              {poster && <img src={poster} alt="" />}
+              <span className="lf-proj-video__play" aria-hidden><Play size={28} /></span>
+              <span className="lf-proj-video__cap"><b>{title}</b><span>Plays from {site} when you press play</span></span>
+            </button>
+          )}
+      </div>
+      <div className="lf-row lf-caption" style={{ gap: 8 }}><Play size={14} aria-hidden /><span className="lf-grow">{site} · added by {owner}</span>{v.url && <a href={v.url} target="_blank" rel="noopener noreferrer nofollow" className="lf-proj-more">Open on {site}</a>}</div>
+    </div>
   );
 }
 

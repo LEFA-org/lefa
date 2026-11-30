@@ -27,6 +27,8 @@ export const LIMITS = {
   loginPerIp: [30, 15 * 60_000],
   uploadsPerUser: [30, 3_600_000],
   importsPerUser: [10, 3_600_000],
+  // 링크 확인은 서버가 남의 주소에 접속한다 — 대신 접속해 주는 통로가 되지 않게
+  linkChecksPerUser: [60, 3_600_000],
   litorWritesPerToken: [120, 60_000],
 } as const satisfies Record<string, readonly [number, number]>;
 /** 변환을 기다리는 버전은 한 사람에 이만큼까지 */
