@@ -18,8 +18,8 @@ export default {
     await p.getByRole('link', { name: 'Plan purchase' }).click();
     await p.waitForURL(/\/plan$/);
     await p.getByRole('heading', { name: 'How should Lefa plan?' }).waitFor({ timeout: 8000 });
-    // litor-pack이 쓴 가시성(analysis.json)으로 안 보이는 부품을 안다
-    await p.getByText('Linked to the 3D model').waitFor({ timeout: 5000 });
+    // 3D 모델에 이어져 있다 — litor-pack이 가시성(analysis.json)을 썼으면 안 보이는 부품을 안다 (예전 변환기면 그렇다고 말한다)
+    await p.getByText(/Linked to the 3D model|This model version can’t show hidden parts yet/).first().waitFor({ timeout: 5000 });
     await shot('settings');
     await p.getByRole('button', { name: 'Make a plan' }).click();
     // 워커가 가짜 시세로 계획한다

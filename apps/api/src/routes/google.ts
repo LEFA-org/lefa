@@ -3,6 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { startSession } from '../lib/auth';
+import { suspensionOf } from '../lib/moderation';
 import { googleAuthUrl, googleConfigured, googleProfile, googleUser } from '../lib/google';
 import { safeNext } from '../lib/redirect';
 import { redact } from '@api/lib/env';
@@ -31,6 +32,8 @@ export function googleRoutes(app: Hono) {
     if (!same || !code) return c.redirect(back(safeNext(next), 'google_failed'));
     try {
       const userId = await googleUser(await googleProfile(code, `${origin(c)}${COOKIE_PATH}/callback`));
+      // 정지된 계정은 로그인 화면에서 사유를 본다 (13-04)
+      if (await suspensionOf(userId)) return c.redirect(back(safeNext(next), 'suspended'));
       await startSession(userId);
       return c.redirect(safeNext(next));
     } catch (e) {

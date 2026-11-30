@@ -14,6 +14,9 @@ const u64 = customType<{ data: bigint; driverData: string | number | bigint }>({
   fromDriver: (v) => BigInt.asUintN(64, BigInt(v)),
 });
 
+/** 운영자가 숨긴 것 · 정지한 계정의 기록 (13-04). 주인에게 보이는 사유와 메시지 */
+export type Moderation = { reason: string; message: string; by: string; at: string; reportIds?: string[] };
+
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -34,6 +37,9 @@ export const users = pgTable('users', {
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   // 탈퇴한 때 — 행은 주문 기록(5년 보관)이 가리키므로 남기고, 로그인 · 프로필 · 올린 것은 지운다 (lib/account-delete.ts)
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  // 정지 (13-04): 이 시각까지 로그인할 수 없고, 공개한 것이 남에게 보이지 않는다. 기록은 suspension
+  suspendedUntil: timestamp('suspended_until', { withTimezone: true }),
+  suspension: jsonb('suspension').$type<Moderation>(),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`), uniqueIndex('users_google_sub_key').on(t.googleSub)]);
 
@@ -130,6 +136,9 @@ export const projects = pgTable('projects', {
   currentRevisionId: uuid('current_revision_id'),
   permissions: jsonb('permissions').$type<ProjectPermissions>().notNull(),
   publishedAt: timestamp('published_at', { withTimezone: true }),
+  // 운영자가 숨겼으면 (13-04): 주인 말고는 아무 데서도 보이지 않는다. 사유 · 메시지는 moderation
+  hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+  moderation: jsonb('moderation').$type<Moderation>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('projects_owner_slug_key').on(t.ownerId, t.slug), index('projects_status_idx').on(t.status, t.publishedAt)]);
@@ -201,6 +210,8 @@ export const posts = pgTable('posts', {
   editedAt: timestamp('edited_at', { withTimezone: true }),
   // 다른 곳에서 가져온 글이면 원래 올린 곳과 날짜 (06-18). createdAt은 Lefa에 만든 때 — 둘을 섞지 않는다
   origin: jsonb('origin').$type<ImportOrigin>(),
+  hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+  moderation: jsonb('moderation').$type<Moderation>(),
   createdAt: createdAt(),
 }, (t) => [index('posts_author_idx').on(t.authorId, t.createdAt), index('posts_feed_idx').on(t.visibility, t.createdAt)]);
 
@@ -237,6 +248,8 @@ export const comments = pgTable('comments', {
   body: text('body').notNull(),
   editedAt: timestamp('edited_at', { withTimezone: true }),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+  moderation: jsonb('moderation').$type<Moderation>(),
   createdAt: createdAt(),
 }, (t) => [index('comments_target_idx').on(t.targetKind, t.targetId, t.createdAt), index('comments_parent_idx').on(t.parentId)]);
 
@@ -281,7 +294,7 @@ export const annotations = pgTable('annotations', {
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
 // ── 알림
-export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed']);
+export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation']);
 export const notifications = pgTable('notifications', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -291,7 +304,7 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
+  data: jsonb('data').$type<{ moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
@@ -305,7 +318,8 @@ export const blocks = pgTable('blocks', {
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })]);
 
-export const reportStatus = pgEnum('report_status', ['open', 'reviewed', 'dismissed']);
+// 신고 (13-03): open(대기) → reviewing(누가 맡았다) → actioned(조치) · dismissed(문제없음). 같은 대상의 신고는 한 번에 처리한다. reviewed는 예전 값
+export const reportStatus = pgEnum('report_status', ['open', 'reviewed', 'dismissed', 'reviewing', 'actioned']);
 export const reports = pgTable('reports', {
   id: id(),
   reporterId: uuid('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -315,8 +329,36 @@ export const reports = pgTable('reports', {
   reason: text('reason').notNull(),
   note: text('note').notNull().default(''),
   status: reportStatus('status').notNull().default('open'),
+  assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+  resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   createdAt: createdAt(),
-}, (t) => [index('reports_reporter_idx').on(t.reporterId, t.createdAt)]);
+}, (t) => [index('reports_reporter_idx').on(t.reporterId, t.createdAt), index('reports_target_idx').on(t.targetKind, t.targetId, t.status)]);
+
+// 이의 제기 (13-04): 숨긴 것 · 정지마다 한 번. hiddenAt은 그때의 결정 (다시 숨기면 다시 할 수 있다)
+export const appeals = pgTable('appeals', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  targetKind: text('target_kind').$type<'post' | 'project' | 'comment' | 'user'>().notNull(),
+  targetId: uuid('target_id').notNull(),
+  decisionAt: timestamp('decision_at', { withTimezone: true }).notNull(),
+  body: text('body').notNull(),
+  status: text('status').$type<'open' | 'accepted' | 'rejected'>().notNull().default('open'),
+  decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('appeals_decision_key').on(t.targetKind, t.targetId, t.decisionAt)]);
+
+// 감사 로그 (13-08): 누가 · 무엇을 · 어디에 · 언제. 민감 정보(메일 · 메시지 본문 · 결제 정보)는 넣지 않는다. staff만 본다
+export const auditLog = pgTable('audit_log', {
+  id: id(),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  action: text('action').notNull(),
+  targetKind: text('target_kind').notNull(),
+  targetId: text('target_id').notNull(),
+  data: jsonb('data').$type<Record<string, string | number | boolean | null>>().notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [index('audit_log_time_idx').on(t.createdAt), index('audit_log_target_idx').on(t.targetKind, t.targetId)]);
 
 
 // ── 작업 큐 (모델 변환 · 알림 팬아웃). Postgres 하나로 — SKIP LOCKED로 집는다

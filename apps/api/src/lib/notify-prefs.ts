@@ -37,6 +37,8 @@ export function resolvePrefs(raw: NotificationPrefs | null | undefined): Resolve
     email[e.kind] = p.email?.[e.kind] ?? e.email;
   }
   inApp.import_failed = inApp.import_done!; email.import_failed = email.import_done!;
+  // 댓글 좋아요는 좋아요 설정을 따른다 (03-08)
+  inApp.comment_like = inApp.like!; email.comment_like = email.like!;
   return { inApp, email, pinsPublishedOnly: p.inApp?.[PINS_PUBLISHED_ONLY] ?? false, groupPins: p.pins?.group ?? false, onlyQuestions: p.pins?.onlyQuestions ?? false };
 }
 

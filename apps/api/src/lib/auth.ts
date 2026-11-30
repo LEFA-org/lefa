@@ -47,7 +47,8 @@ export const getViewer = () => perRequest('viewer', async (): Promise<Viewer | n
   if (!token) return null;
   const rows = await db.select({ id: users.id, email: users.email, role: users.role, handle: profiles.handle, displayName: profiles.displayName, avatarKey: sql<string | null>`(select storage_key from media where id = ${profiles.avatarMediaId})` })
     .from(sessions).innerJoin(users, eq(users.id, sessions.userId)).innerJoin(profiles, eq(profiles.userId, users.id))
-    .where(and(eq(sessions.id, tokenId(token)), gt(sessions.expiresAt, new Date()))).limit(1);
+    // 정지된 계정은 로그인한 것으로 보지 않는다 (13-04 — 정지할 때 세션도 지우지만, 남은 것이 있어도)
+    .where(and(eq(sessions.id, tokenId(token)), gt(sessions.expiresAt, new Date()), sql`(${users.suspendedUntil} is null or ${users.suspendedUntil} <= now())`)).limit(1);
   return rows[0] ?? null;
 });
 

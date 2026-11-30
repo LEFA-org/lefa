@@ -102,7 +102,7 @@ export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise
       (select count(*)::int from comments r where r.parent_id = c.id and r.deleted_at is null) as replies
     from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id
       join profiles p on p.user_id = c.author_id
-    where pr.owner_id = ${ownerId} and c.deleted_at is null
+    where pr.owner_id = ${ownerId} and c.deleted_at is null and c.hidden_at is null
       ${f.status ? sql`and a.status = ${f.status}` : sql``} ${f.projectId ? sql`and pr.id = ${f.projectId}` : sql``}
       ${f.postId === 'project' ? sql`and c.target_kind = 'project'` : f.postId ? sql`and c.target_kind = 'post' and c.target_id = ${f.postId}` : sql``}
       ${f.revision ? sql`and rv.number = ${f.revision}` : sql``} ${f.author === 'others' ? sql`and c.author_id <> ${ownerId}` : f.author === 'me' ? sql`and c.author_id = ${ownerId}` : sql``}
@@ -119,7 +119,7 @@ export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise
 /** 상태별 개수 (필터 탭) */
 export async function feedbackCounts(ownerId: string): Promise<Record<'open' | 'needs_review' | 'resolved', number>> {
   const rows = await db.execute(sql`select a.status, count(*)::int as n from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id
-    join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and c.deleted_at is null group by a.status`) as unknown as { status: string; n: number }[];
+    join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and c.deleted_at is null and c.hidden_at is null group by a.status`) as unknown as { status: string; n: number }[];
   const m = Object.fromEntries(rows.map((r) => [r.status, r.n]));
   return { open: m.open ?? 0, needs_review: m.needs_review ?? 0, resolved: m.resolved ?? 0 };
 }

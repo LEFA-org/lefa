@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import type { ProjectCardData } from '../view';
 import { liveCover } from '../published-media';
-import { creatorJson, mediaJson, projectVisible, toCreator, toMedia } from './shared';
+import { blockedBetween, creatorJson, mediaJson, projectPublic, projectVisible, toCreator, toMedia } from './shared';
 
 export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string };
 
@@ -22,8 +22,14 @@ const toCard = (r: Row): ProjectCardData => ({
 });
 
 export async function galleryProjects(viewerId: string | null, f: GalleryFilters, limit = 30): Promise<{ items: ProjectCardData[]; total: number }> {
-  const where = [f.ownerId ? projectVisible(viewerId) : sql`pr.status = 'published'`];
+  const where = [f.ownerId ? projectVisible(viewerId) : projectPublic()];
   if (f.ownerId) where.push(sql`pr.owner_id = ${f.ownerId}`);
+  if (viewerId && !f.ownerId) where.push(sql`not ${blockedBetween(viewerId, sql`pr.owner_id`)}`);
+  // 추천 · 인기 목록 (03-09): 검토를 기다리는 신고가 3건 이상이거나 내가 신고한 프로젝트는 빼고 보여 준다
+  if (!f.ownerId && !f.savedBy && !f.q && f.sort !== 'recent') {
+    where.push(sql`(select count(*) from reports r where r.target_kind = 'project' and r.target_id = pr.id and r.status in ('open', 'reviewing')) < 3`);
+    if (viewerId) where.push(sql`not exists (select 1 from reports r where r.reporter_id = ${viewerId} and r.target_kind = 'project' and r.target_id = pr.id)`);
+  }
   if (f.savedBy) where.push(sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${f.savedBy})`);
   if (f.category) where.push(sql`lower(pr.category) = lower(${f.category})`);
   if (f.buildable) where.push(sql`pr.kind = 'buildable'`);
@@ -41,7 +47,7 @@ export async function galleryProjects(viewerId: string | null, f: GalleryFilters
 }
 
 export async function categories(): Promise<{ name: string; count: number }[]> {
-  const rows = await db.execute(sql`select category as name, count(*)::int as count from projects where status = 'published' and category <> '' group by category order by count desc, category`);
+  const rows = await db.execute(sql`select category as name, count(*)::int as count from projects pr where ${projectPublic()} and category <> '' group by category order by count desc, category`);
   return rows as unknown as { name: string; count: number }[];
 }
 
@@ -49,13 +55,13 @@ export async function categories(): Promise<{ name: string; count: number }[]> {
 export async function projectCardsByIds(viewerId: string | null, ids: string[]): Promise<ProjectCardData[]> {
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/.test(id));
   if (!valid.length) return [];
-  const rows = await db.execute(sql`${cardSelect(viewerId)} where pr.id in (${sql.join(valid.map((id) => sql`${id}::uuid`), sql`, `)}) and pr.status = 'published'`);
+  const rows = await db.execute(sql`${cardSelect(viewerId)} where pr.id in (${sql.join(valid.map((id) => sql`${id}::uuid`), sql`, `)}) and ${projectPublic()}`);
   const byId = new Map((rows as unknown as Row[]).map((r) => [r.id as string, toCard(r)]));
   return valid.map((id) => byId.get(id)).filter((c): c is ProjectCardData => !!c);
 }
 
 /** 프로필 머리 배경이 없을 때 쓸 사진: 가장 최근에 공개한 프로젝트 표지 */
 export async function latestCover(ownerId: string): Promise<ProjectCardData['cover']> {
-  const rows = await db.execute(sql`select ${mediaJson(sql`pr.published_cover_media_id`)} as cover from projects pr where pr.owner_id = ${ownerId} and pr.status = 'published' and pr.published_cover_media_id is not null order by pr.published_at desc nulls last limit 1`);
+  const rows = await db.execute(sql`select ${mediaJson(sql`pr.published_cover_media_id`)} as cover from projects pr where pr.owner_id = ${ownerId} and ${projectPublic()} and pr.published_cover_media_id is not null order by pr.published_at desc nulls last limit 1`);
   return toMedia((rows as unknown as Row[])[0]?.cover as Parameters<typeof toMedia>[0]);
 }

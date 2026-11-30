@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, projects, revisions } from '@lefa/db';
 import { setCurrentRevision } from '@lefa/pipeline';
+import { audit } from '@api/lib/moderation';
 import { db } from '@api/lib/db';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { publishMedia } from '@api/lib/published-media';
@@ -69,7 +70,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const { revision: rv, visibility, note } = publish;
     if (note && !rv.label) await db.update(revisions).set({ label: note }).where(eq(revisions.id, rv.id));
     await setCurrentRevision(db, p.id, rv.id);
-    await db.update(projects).set(statusChange(p, visibility === 'public' ? 'published' : p.publishedAt ? 'private' : 'draft')).where(eq(projects.id, p.id));
+    const to = visibility === 'public' ? 'published' : p.publishedAt ? 'private' : 'draft';
+    await db.update(projects).set(statusChange(p, to)).where(eq(projects.id, p.id));
+    await audit(user, 'revision.publish', 'project', p.id, { version: rv.number, via: 'litor', status: to });
     if (visibility === 'public') await publishMedia(p.id); // Litor에서 올린 사진 · 설명서도 이때 같이 공개
   }
   return json({ project: await projectOf(user, p.id) });

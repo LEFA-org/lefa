@@ -44,6 +44,9 @@ export default [
     route('connect/litor', 'routes/connect-litor.tsx'),
     route('ops', 'routes/ops.tsx', [
       index('routes/ops-index.tsx'),
+      route('reports', 'routes/ops-reports.tsx'),
+      route('reports/:kind/:id', 'routes/ops-report.tsx'),
+      route('audit', 'routes/ops-audit.tsx'),
       route('quotes', 'routes/ops-quotes.tsx'),
       route('quotes/:id', 'routes/ops-quote.tsx'),
       route('orders', 'routes/ops-orders.tsx'),

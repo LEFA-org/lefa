@@ -45,39 +45,68 @@ function toPost(r: Row): FeedPostData {
   };
 }
 
-export async function feedPosts(viewerId: string | null, tab: FeedTab, limit = 20, before?: string): Promise<FeedPostData[]> {
-  const where = [postVisible(viewerId), sql`po.visibility <> 'draft'`];
-  if (tab === 'following') {
-    if (!viewerId) return [];
-    where.push(sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id)`);
-  }
-  if (before) where.push(sql`po.created_at < ${before}`);
-  const order = tab === 'trending'
-    ? sql`((select count(*) from likes l where l.post_id = po.id) + 1) / power(extract(epoch from (now() - po.created_at)) / 3600 + 2, 1.2) desc`
-    : sql`po.created_at desc`;
-  const rows = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where, sql` and `)} order by ${order} limit ${limit}`);
-  return (rows as unknown as Row[]).map(toPost);
-}
-
+/**
+ * 피드 노출 기준 (03-09, docs/discovery.md):
+ *  - Following: 팔로우한 사람의 글, 최신순
+ *  - Trending: 반응(좋아요 + 댓글×2 + 저장×3)을 시간으로 나눈 점수 — 새 글이 빨리 올라온다
+ *  - For you: Trending 점수에 팔로우한 사람 ×2, 같은 사람은 한 화면에 두 개까지(다양성). 반응 · 팔로우가 없는 새 사람(콜드 스타트)은
+ *    지난 7일의 반응 순으로 시작한다
+ * 추천(For you · Trending)에서는 숨긴 것 · 정지된 사람 · 비공개 · 차단 외에, 검토를 기다리는 신고가 3건 이상인 글과 내가 신고한 글도 뺀다
+ */
 export type FeedFilters = { kind?: 'progress' | 'showcase' | 'general'; has3d?: boolean; category?: string };
+const engagement = sql`((select count(*) from likes l where l.post_id = po.id)
+  + 2 * (select count(*) from comments c where c.target_kind = 'post' and c.target_id = po.id and c.deleted_at is null and c.hidden_at is null)
+  + 3 * (select count(*) from saves sv where sv.target_kind = 'post' and sv.target_id = po.id))`;
+const ageHours = sql`(extract(epoch from (now() - po.created_at)) / 3600)`;
+export const FEED_RULES = { pendingReports: 3, perAuthor: 2, coldDays: 7, followedBoost: 2 } as const;
 
-/** 피드 거르기 (Explore의 필터 단추) — 글 종류 · 3D가 붙은 글 · 프로젝트 분류 */
-export async function feedPostsFiltered(viewerId: string | null, tab: FeedTab, f: FeedFilters, limit = 20): Promise<FeedPostData[]> {
-  if (!f.kind && !f.has3d && !f.category) return feedPosts(viewerId, tab, limit);
+export async function feedPostsFiltered(viewerId: string | null, tab: FeedTab, f: FeedFilters = {}, limit = 20): Promise<FeedPostData[]> {
   const where = [postVisible(viewerId), sql`po.visibility <> 'draft'`];
   if (tab === 'following') {
     if (!viewerId) return [];
     where.push(sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id)`);
+  } else {
+    where.push(sql`(select count(*) from reports r where r.target_kind = 'post' and r.target_id = po.id and r.status in ('open', 'reviewing')) < ${FEED_RULES.pendingReports}`);
+    if (viewerId) where.push(sql`not exists (select 1 from reports r where r.reporter_id = ${viewerId} and r.target_kind = 'post' and r.target_id = po.id)`);
   }
   if (f.kind) where.push(sql`po.kind = ${f.kind}`);
   if (f.has3d) where.push(sql`exists (select 1 from revisions r where r.id = po.revision_id and r.status = 'ready')`);
   if (f.category) where.push(sql`exists (select 1 from projects pr where pr.id = po.project_id and pr.category = ${f.category})`);
-  const order = tab === 'trending'
-    ? sql`((select count(*) from likes l where l.post_id = po.id) + 1) / power(extract(epoch from (now() - po.created_at)) / 3600 + 2, 1.2) desc`
-    : sql`po.created_at desc`;
-  const rows = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where, sql` and `)} order by ${order} limit ${limit}`);
-  return (rows as unknown as Row[]).map(toPost);
+  if (tab === 'following') {
+    const rows = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where, sql` and `)} order by po.created_at desc limit ${limit}`);
+    return (rows as unknown as Row[]).map(toPost);
+  }
+  const trending = sql`(${engagement} + 1) / power(${ageHours} + 2, 1.2)`;
+  let score = trending; let cold = false;
+  if (tab === 'for-you') {
+    const [warm] = viewerId ? await db.execute(sql`select exists (select 1 from follows where follower_id = ${viewerId}) or exists (select 1 from likes where user_id = ${viewerId}) as warm`) as unknown as { warm: boolean }[] : [{ warm: false }];
+    if (warm?.warm) score = sql`${trending} * (case when exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id) then ${FEED_RULES.followedBoost} else 1 end)`;
+    else { cold = true; where.push(sql`po.created_at > now() - make_interval(days => ${FEED_RULES.coldDays})`); }
+  }
+  // 다양성: 넉넉히 뽑아 같은 사람은 두 개까지 (For you)
+  const rows = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where, sql` and `)} order by ${score} desc, po.created_at desc limit ${tab === 'for-you' ? limit * 3 : limit}`);
+  // 프로필이 없는 작성자(지운 계정의 남은 행)는 건너뛴다
+  let posts = (rows as unknown as Row[]).filter((r) => r.author).map(toPost);
+  if (tab === 'for-you') {
+    const per = new Map<string, number>();
+    posts = posts.filter((p) => { const n = (per.get(p.author.id) ?? 0) + 1; per.set(p.author.id, n); return n <= FEED_RULES.perAuthor; }).slice(0, limit);
+    // 새 사람의 첫 화면이 비지 않게: 7일 안에 글이 모자라면 기간 없이 채운다
+    if (cold && posts.length < limit) {
+      const seen = new Set(posts.map((p) => p.id));
+      const more = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where.slice(0, -1), sql` and `)} order by ${trending} desc limit ${limit * 3}`);
+      for (const p of (more as unknown as Row[]).filter((r) => r.author).map(toPost)) {
+        if (posts.length >= limit) break;
+        const n = (per.get(p.author.id) ?? 0) + 1;
+        if (seen.has(p.id) || n > FEED_RULES.perAuthor) continue;
+        per.set(p.author.id, n); posts.push(p);
+      }
+    }
+  }
+  return posts;
 }
+
+/** 필터 없는 피드 (예전 이름) */
+export const feedPosts = (viewerId: string | null, tab: FeedTab, limit = 20) => feedPostsFiltered(viewerId, tab, {}, limit);
 
 export async function postById(viewerId: string | null, id: string): Promise<FeedPostData | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;

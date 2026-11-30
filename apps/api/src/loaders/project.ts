@@ -1,4 +1,5 @@
 import { getViewer } from '@api/lib/auth';
+import { hiddenNotice } from '@api/lib/moderation';
 import type { Status } from '@api/lib/parts/compare';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
@@ -60,5 +61,6 @@ export async function load({ params, sp }: LoadArgs) {
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, pinCount, topParts, sources,
     log, discussion, comments, partsTab, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    hidden: await hiddenNotice('project', p.id, viewerId),
   };
 }

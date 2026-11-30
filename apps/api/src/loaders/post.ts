@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { hiddenNotice } from '@api/lib/moderation';
 import { stepCount } from '@api/lib/part-labels';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
@@ -15,12 +16,13 @@ export async function load({ params, sp }: LoadArgs) {
   const viewer = await getViewer();
   const p = await postById(viewer?.id ?? null, params.id!);
   if (!p) notFound();
-  const [comments, access, author, more, project] = await Promise.all([
+  const [comments, access, author, more, project, hidden] = await Promise.all([
     threads(viewer?.id ?? null, 'post', p.id),
     p.revision ? revisionAccess(viewer?.id ?? null, p.revision.id) : null,
     profileByHandle(viewer?.id ?? null, p.author.handle ?? `~${p.author.id}`),
     galleryProjects(viewer?.id ?? null, { ownerId: p.author.id, sort: 'recent' }, 4),
     p.project ? db.execute(sql`select tags, current_revision_id from projects where id = ${p.project.id}`).then((r) => (r as unknown as { tags: string[]; current_revision_id: string | null }[])[0] ?? null) : null,
+    hiddenNotice('post', p.id, viewer?.id),
   ]);
   const mode = (sp.mode === '3d' || p.media.length === 0) && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
   // 태그: 본문의 #태그, 없으면 연결된 프로젝트의 태그
@@ -36,5 +38,7 @@ export async function load({ params, sp }: LoadArgs) {
     more: more.items.filter((x) => x.id !== p.project?.id).slice(0, 3),
     steps: stepsRev ? await stepCount(stepsRev) : 0,
     pin: sp.pin, pose: sp.pose,
+    // 운영자가 숨긴 내 게시물: 주인에게만 사유 · 이의 제기 (13-04)
+    hidden,
   };
 }

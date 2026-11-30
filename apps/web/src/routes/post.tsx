@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Box, ChevronLeft, ChevronRight, Expand, MapPin, 
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
+import { HiddenBanner } from '@/components/Moderation';
 import { Comments } from '@/components/Comments';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
@@ -44,6 +45,7 @@ function Article({ d }: { d: Data }) {
   const attachHref = can3d ? `${base}?mode=3d&attach=1` : undefined;
   return (
     <main className="lf-page lf-postpage">
+      {d.hidden && <HiddenBanner kind="post" id={p.id} hidden={d.hidden} />}
       <header className="lf-mtitle">
         <BackButton fallback="/explore" />
         <b>Post</b>

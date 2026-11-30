@@ -22,7 +22,9 @@ export async function requestToken(req: Request): Promise<typeof apiTokens.$infe
   const raw = bearer(req);
   if (!raw) return null;
   const [t] = await db.update(apiTokens).set({ lastUsedAt: new Date() })
-    .where(and(eq(apiTokens.id, hash(raw)), sql`coalesce(${apiTokens.lastUsedAt}, ${apiTokens.createdAt}) > now() - make_interval(days => ${TOKEN_IDLE_DAYS})`)).returning();
+    .where(and(eq(apiTokens.id, hash(raw)), sql`coalesce(${apiTokens.lastUsedAt}, ${apiTokens.createdAt}) > now() - make_interval(days => ${TOKEN_IDLE_DAYS})`,
+      // 정지된 계정의 토큰은 통하지 않는다 (정지할 때 지우지만, 남은 것이 있어도)
+      sql`not exists (select 1 from users su where su.id = ${apiTokens.userId} and su.suspended_until > now())`)).returning();
   return t ?? null;
 }
 
