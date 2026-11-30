@@ -1,0 +1,69 @@
+{
+  "name": "revisions",
+  "request": {
+    "method": "GET",
+    "path": "/projects/{id}/revisions",
+    "target": "/api/litor/v1/projects/00000000-0000-4000-8000-000000000001/revisions"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "revisions": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "number": 3,
+          "label": "Roof",
+          "status": "failed",
+          "failure": {
+            "step": "cancelled",
+            "message": "The conversion was cancelled."
+          },
+          "progress": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "pct": 0,
+            "stage": "convert"
+          },
+          "partCount": null,
+          "modelHash": null,
+          "isCurrent": false,
+          "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "number": 2,
+          "label": "Taller gate",
+          "status": "ready",
+          "failure": null,
+          "progress": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "pct": 100,
+            "stage": "preview"
+          },
+          "partCount": 3,
+          "modelHash": "fake3",
+          "isCurrent": true,
+          "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "number": 1,
+          "label": "First walls",
+          "status": "ready",
+          "failure": null,
+          "progress": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "pct": 100,
+            "stage": "publish"
+          },
+          "partCount": 3,
+          "modelHash": "fake3",
+          "isCurrent": false,
+          "createdAt": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  }
+}

@@ -51,3 +51,22 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm typecheck
       - run: pnpm test
+
+  # 07-10 · 07-19 계약: Litor 클라이언트(LEFA-org/litor, 공개)가 이 서버의 응답 스냅샷(contracts/litor — test 작업이 실제 응답과 같은지 본다)을 읽는다.
+  # 서버 변경이 Litor가 읽을 수 없는 응답을 만들면 여기서 실패한다
+  litor-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: LEFA-org/litor, path: litor-src }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: litor-src }
+      - name: Litor reads this server's answers
+        working-directory: litor-src
+        env:
+          LEFA_CONTRACT_DIR: ${{ github.workspace }}/contracts/litor
+          LITOR_REQUIRE_CONTRACT: '1'
+        run: cargo test -p litor_lefa --test contract

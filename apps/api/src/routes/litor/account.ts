@@ -5,6 +5,12 @@ import { mediaUrl } from '@api/lib/storage';
 import { exchangeConnectCode, requestToken, revokeRequestToken } from '@api/lib/tokens';
 import { json, problem } from './auth';
 
+/**
+ * API 판 (07-19): v1 안에서는 더하기만 한다 (새 경로 · 새 필드 · 새 오류 코드). 빼거나 뜻을 바꾸려면 /api/litor/v2.
+ * features는 v1이 나온 뒤 더한 것 — Litor는 이것으로 쓸 수 있는 기능을 고른다 (없는 서버는 404/405로도 안다)
+ */
+export const API = { version: 1, features: ['error_codes', 'conversion_retry', 'conversion_cancel', 'pin_impact', 'feedback_etag', 'wanted_unlinked'] } as const;
+
 const UNAUTHORIZED = 'Missing or invalid token. Connect Litor again, or create a token in Lefa → Settings → Connections.';
 
 // GET /api/litor/v1/me — 이 토큰이 누구인지 (Litor의 계정 표시)
@@ -18,6 +24,7 @@ export async function GET(req: Request) {
   return json({
     user: { ...user, avatarUrl: avatarKey ? mediaUrl(avatarKey) : null },
     token: { name: t.name, prefix: t.prefix, createdAt: t.createdAt.toISOString(), lastUsedAt: t.lastUsedAt?.toISOString() ?? null },
+    api: API,
   });
 }
 

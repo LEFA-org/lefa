@@ -2,7 +2,7 @@
 // 여기 함수는 쓰는 사람 id를 인자로 받으므로 actions/ 아래에 두면 안 된다 (그곳의 내보낸 함수는 웹에서 바로 부를 수 있다)
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { annotations, comments, notifications, posts, projects, revisions } from '@lefa/db';
 import { commentingTooFast, visibleTarget } from './access';
@@ -72,7 +72,7 @@ const finite3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 &&
  * needs_review 핀을 핀이 있는 버전의 부품에 다시 붙인다 (프로젝트 주인만). 상태는 open, 옮긴 기록(rebase)은 남긴다.
  * localPoint · localNormal을 주면 그 부품 기준 점으로 바꾼다. 부품이 없던 핀(모델 좌표)은 localPoint가 있어야 한다
  */
-export async function reattachPin(userId: string, commentId: string, partId: string, point?: { localPoint?: unknown; localNormal?: unknown }): Promise<{ ok: true } | { ok: false; status: 400 | 404 | 409; error: string }> {
+export async function reattachPin(userId: string, commentId: string, partId: string, point?: { localPoint?: unknown; localNormal?: unknown }): Promise<{ ok: true } | { ok: false; status: 400 | 404 | 409; error: string; code?: 'pin_not_in_review' | 'not_ready' }> {
   if (!/^[0-9]{1,20}$/.test(partId) || BigInt(partId) > 0xffff_ffff_ffff_ffffn) return { ok: false, status: 400, error: 'partId must be a part instance id as a decimal string.' };
   if (point?.localPoint !== undefined && !finite3(point.localPoint)) return { ok: false, status: 400, error: 'localPoint must be three numbers.' };
   if (point?.localNormal !== undefined && point.localNormal !== null && !finite3(point.localNormal)) return { ok: false, status: 400, error: 'localNormal must be three numbers.' };
@@ -82,10 +82,10 @@ export async function reattachPin(userId: string, commentId: string, partId: str
     .innerJoin(projects, eq(projects.id, revisions.projectId))
     .where(eq(annotations.commentId, commentId));
   if (!row || row.owner !== userId) return { ok: false, status: 404, error: 'Comment not found.' };
-  if (row.a.status !== 'needs_review') return { ok: false, status: 409, error: `Pin #${row.a.number} doesn’t need a check, so it stays where it is.` };
+  if (row.a.status !== 'needs_review') return { ok: false, status: 409, error: `Pin #${row.a.number} doesn’t need a check, so it stays where it is.`, code: 'pin_not_in_review' };
   if (row.a.partId === null && point?.localPoint === undefined) return { ok: false, status: 400, error: 'This pin had no part. Send localPoint in the part’s coordinates too.' };
   const ids = await instanceIds(row.packageKey);
-  if (!ids) return { ok: false, status: 409, error: `v${row.number} isn’t converted yet.` };
+  if (!ids) return { ok: false, status: 409, error: `v${row.number} isn’t converted yet.`, code: 'not_ready' };
   if (!ids.has(partId)) return { ok: false, status: 400, error: `v${row.number} has no part ${partId}.` };
   await db.update(annotations).set({
     partId: BigInt(partId), otherPartId: null, anchorKind: 'part', status: 'open', resolvedBy: null, resolvedAt: null,
@@ -107,11 +107,14 @@ async function instanceIds(packageKey: string | null): Promise<Set<string> | nul
 }
 
 /** Litor 피드백 행 — GET …/feedback과 PATCH 응답이 같은 모양을 쓴다 */
+/** 날 SQL의 시각을 API가 약속한 ISO 8601(UTC, 밀리초)로 — 드라이버 기본은 "2026-11-30 14:54:22.98+09" 꼴이다 */
+export const isoTime = (col: SQL) => sql`to_char(${col} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
 export async function feedbackRows(projectId: string, opts: { revision?: number; commentId?: string } = {}) {
   return db.execute(sql`
-    select a.number, a.status, a.part_id::text as part, a.other_part_id::text as other_part, a.anchor_kind, a.local_point, a.local_normal, a.camera, a.pose, a.rebase,
-      rv.number as revision, rv.model_hash, c.id as comment_id, c.body, c.created_at, p.display_name as author, c.target_kind, c.target_id,
-      coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'author', rp.display_name, 'body', r.body, 'created_at', r.created_at) order by r.created_at)
+    select a.number, a.status, u64_text(a.part_id) as part, u64_text(a.other_part_id) as other_part, a.anchor_kind, a.local_point, a.local_normal, a.camera, a.pose, a.rebase,
+      rv.number as revision, rv.model_hash, c.id as comment_id, c.body, ${isoTime(sql`c.created_at`)} as created_at, p.display_name as author, c.target_kind, c.target_id,
+      coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'author', rp.display_name, 'body', r.body, 'created_at', ${isoTime(sql`r.created_at`)}) order by r.created_at)
         from comments r join profiles rp on rp.user_id = r.author_id where r.parent_id = c.id and r.deleted_at is null), '[]') as replies
     from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id join profiles p on p.user_id = c.author_id
     where rv.project_id = ${projectId} and c.deleted_at is null

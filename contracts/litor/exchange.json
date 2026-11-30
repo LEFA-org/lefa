@@ -1,0 +1,17 @@
+{
+  "name": "exchange",
+  "request": {
+    "method": "POST",
+    "path": "/connect/exchange",
+    "target": "/api/litor/v1/connect/exchange"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "token": "lefa_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  }
+}

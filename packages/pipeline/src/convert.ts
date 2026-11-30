@@ -248,7 +248,7 @@ export async function pinImpact(db: Db, projectId: string, target: { revisionId:
   const fromId = project?.currentRevisionId ?? null;
   const [cur] = fromId ? await db.select({ number: revisions.number }).from(revisions).where(eq(revisions.id, fromId)) : [];
   if (!project || !fromId || !cur) return { from: null, to: toNumber, ready: true, total: 0, pins: [] };
-  const open = await db.execute(sql`select a.comment_id, a.number, a.part_id, a.other_part_id, left(c.body, 140) as body, p.display_name as author
+  const open = await db.execute(sql`select a.comment_id, a.number, u64_text(a.part_id) as part_id, u64_text(a.other_part_id) as other_part_id, left(c.body, 140) as body, p.display_name as author
     from annotations a join comments c on c.id = a.comment_id join profiles p on p.user_id = c.author_id
     where a.revision_id = ${fromId} and c.target_kind = 'project' and c.target_id = ${projectId} and c.deleted_at is null and a.status in ('open', 'needs_review')
     order by a.number`) as unknown as { comment_id: string; number: number; part_id: string | null; other_part_id: string | null; body: string; author: string }[];

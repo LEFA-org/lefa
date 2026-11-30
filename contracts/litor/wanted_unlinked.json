@@ -1,0 +1,20 @@
+{
+  "name": "wanted_unlinked",
+  "request": {
+    "method": "POST",
+    "path": "/wanted",
+    "target": "/api/litor/v1/wanted"
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "wanted": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "url": "/library/wanted/00000000-0000-4000-8000-000000000001"
+      }
+    }
+  }
+}

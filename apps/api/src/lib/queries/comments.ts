@@ -20,7 +20,7 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
   const rows = await db.execute(sql`
     select c.id, c.parent_id, c.body, c.created_at, c.edited_at, c.author_id, ${creatorJson(sql`c.author_id`)} as author,
       case when a.comment_id is null then null else jsonb_build_object('number', a.number, 'status', a.status, 'revisionId', a.revision_id,
-        'partId', a.part_id::text, 'otherPartId', a.other_part_id::text, 'anchorKind', a.anchor_kind, 'localPoint', a.local_point, 'localNormal', a.local_normal,
+        'partId', u64_text(a.part_id), 'otherPartId', u64_text(a.other_part_id), 'anchorKind', a.anchor_kind, 'localPoint', a.local_point, 'localNormal', a.local_normal,
         'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase, 'revisionNumber', rv.number) end as annotation,
       (select count(*)::int from comment_likes cl where cl.comment_id = c.id) as likes,
       ${viewerId ? sql`exists (select 1 from comment_likes cl where cl.comment_id = c.id and cl.user_id = ${viewerId})` : sql`false`} as liked

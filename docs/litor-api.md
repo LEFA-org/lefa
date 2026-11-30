@@ -1,6 +1,6 @@
 # Litor API v1
 
-Litor talks to LEFA over this API. Every route is under `/api/litor/v1` and takes `Authorization: Bearer lefa_…`, except the browser sign-in exchange. JSON in and out, unless a route says multipart or file. Errors are `{ "error": "<sentence a person can read>" }` with a fitting status. Only the project's owner can see or change it: anyone else gets 404, never 403, so a project's existence doesn't leak.
+Litor talks to LEFA over this API. Every route is under `/api/litor/v1` and takes `Authorization: Bearer lefa_…`, except the browser sign-in exchange. JSON in and out, unless a route says multipart or file. Errors are `{ "error": "<sentence a person can read>", "code": "<fixed code>" }` with a fitting status (see **Errors** below). Only the project's owner can see or change it: anyone else gets 404, never 403, so a project's existence doesn't leak.
 
 Three acts stay separate (Litor's core decision 7):
 - **Save** never leaves the Mac.
@@ -15,7 +15,7 @@ URLs in responses (`url`, `coverUrl`, `avatarUrl`, `status_url`, `page`) are pat
 
 | Route | Does |
 |---|---|
-| `GET /me` | `{ user: { id, handle, displayName, avatarUrl }, token: { name, prefix, createdAt, lastUsedAt } }` |
+| `GET /me` | `{ user: { id, handle, displayName, avatarUrl }, token: { name, prefix, createdAt, lastUsedAt }, api: { version: 1, features: [...] } }`. `handle` is `null` for a member who hasn't picked one. `features` lists what was added to v1 after it shipped (`error_codes`, `conversion_retry`, `conversion_cancel`, `pin_impact`, `feedback_etag`, `wanted_unlinked`) |
 | `DELETE /token` | Revokes the token that made the request. 204 (401 if the token is already gone). Litor's "Disconnect account" |
 
 ### Browser sign-in (loopback)
@@ -105,3 +105,34 @@ The web's reply and resolve paths have no block or rate-limit checks today, so n
 - Uploads keep the existing size limits. File names are cleaned as in the revisions route.
 - Every write checks ownership, as reads do.
 - **Older servers:** the retry, cancel, pin-impact and project-less Wanted routes are newer than the rest. A LEFA without them answers 404 with no `error` sentence (or 405); Litor then hides the action (cancel), falls back to what it did before (retry uploads again, Publish shows no pin summary, Get parts asks for a linked project), and asks for feedback in full without `If-None-Match`.
+
+## Errors
+Every error answer has a `code` that never changes meaning, next to the sentence (which may be reworded or translated). Litor decides what to do from the code and shows the sentence.
+
+| code | status | meaning |
+|---|---|---|
+| `invalid_request` | 400 | The request body or a field is wrong; the sentence says which |
+| `unauthorized` | 401 | No token, or a revoked or expired one: connect again |
+| `forbidden` | 403 | Not allowed (resolving a pin you may not resolve) |
+| `not_found` | 404 | No such project, revision or comment, or not yours. A 404 **without** a JSON body means the route doesn't exist on this server (an older LEFA) |
+| `base_conflict` | 409 | Upload with a stale `base`: `conflict.latest` is the newer revision. Nothing was stored |
+| `not_ready` | 409 | The revision isn't converted yet (publish, re-attach) |
+| `already_converted` | 409 | Retry or cancel of a converted revision; `revision` is attached |
+| `not_converting` | 409 | Cancel of a revision that failed on its own |
+| `still_stopping` | 409 | Retry while a cancelled conversion is still stopping: try again in a moment |
+| `source_missing` | 409 | Retry, but the uploaded file is gone: upload again |
+| `gallery_full` | 409 | The project's gallery has no room for these photos |
+| `pin_not_in_review` | 409 | Re-attach of a pin that isn't `needs_review` |
+| `idempotency_in_progress` | 409 | The first request with this `Idempotency-Key` is still running |
+| `idempotency_mismatch` | 422 | This `Idempotency-Key` was used for a different request |
+| `too_large` | 413 | Over the route's size limit |
+| `rate_limited` | 429 | Too many writes, uploads or waiting conversions |
+| `internal` | 500 | Something went wrong on LEFA's side; safe to retry later |
+
+New codes may be added; a client treats one it doesn't know by its status.
+
+## Versions and the contract
+- **v1 only grows.** New routes, fields and error codes are added; nothing is removed or changes meaning. That would be `/api/litor/v2`, served next to v1. `GET /me` → `api.features` lists what was added since v1 shipped.
+- **OpenAPI:** `docs/litor-openapi.json` (written from `apps/api/src/routes/litor/openapi.ts`) describes every route, status and response shape. Response objects are closed: a field the document doesn't list is a contract change.
+- **Contract test:** `apps/api/test/litor-contract.int.test.ts` calls every route on the real server, checks each answer against the OpenAPI document, and keeps it in `contracts/litor/*.json` (ids and times made stable). A changed answer fails CI until the snapshots are rewritten (`UPDATE_CONTRACT=1`). The `litor-contract` CI job then has Litor's real client read every snapshot (`crates/litor_lefa/tests/contract.rs` in LEFA-org/litor), so a server change Litor can't read can't be merged.
+- **Part ids** are u64 decimal strings end to end; LEFA stores them as two's-complement `bigint` and reads them back whole (`u64_text`).

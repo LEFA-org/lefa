@@ -85,7 +85,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
         and (n.data->>'commentId' is null or exists (select 1 from comments c where c.id = (n.data->>'commentId')::uuid and c.deleted_at is null)) as available,
       case n.target_kind when 'post' then (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = n.target_id order by pm.position limit 1)
         when 'project' then (select m.storage_key from projects pr join media m on m.id = ${liveCover()} where pr.id = n.target_id) end as thumb,
-      (select jsonb_build_object('partId', a.part_id::text, 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
+      (select jsonb_build_object('partId', u64_text(a.part_id), 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
         where a.comment_id = (n.data->>'commentId')::uuid) as anchor,
       (select number from revisions where id = (n.data->>'revisionId')::uuid) as version,
       n.kind = 'follow' and n.actor_id is not null and not exists (select 1 from follows f where f.follower_id = ${userId} and f.followee_id = n.actor_id) as follow_back

@@ -1,0 +1,13 @@
+{
+  "name": "token_revoke",
+  "request": {
+    "method": "DELETE",
+    "path": "/token",
+    "target": "/api/litor/v1/token"
+  },
+  "response": {
+    "status": 204,
+    "headers": {},
+    "body": null
+  }
+}

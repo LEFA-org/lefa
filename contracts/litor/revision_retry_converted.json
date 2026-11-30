@@ -1,0 +1,34 @@
+{
+  "name": "revision_retry_converted",
+  "request": {
+    "method": "POST",
+    "path": "/projects/{id}/revisions/{number}/retry",
+    "target": "/api/litor/v1/projects/00000000-0000-4000-8000-000000000001/revisions/2/retry"
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "error": "Version 2 is already converted.",
+      "code": "already_converted",
+      "revision": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "number": 2,
+        "label": "",
+        "status": "ready",
+        "failure": null,
+        "progress": {
+          "at": "2026-01-01T00:00:00.000Z",
+          "pct": 100,
+          "stage": "preview"
+        },
+        "partCount": 3,
+        "modelHash": "fake3",
+        "isCurrent": false,
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      }
+    }
+  }
+}

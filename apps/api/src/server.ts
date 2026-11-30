@@ -49,7 +49,7 @@ app.use('*', (c, next) => runInRequest(c, next));
 
 // ── 크기 제한: 본문을 읽기 전에 자른다 (Content-Length, 없으면 읽으면서 센다). Import 압축(4GB)은 그 경로가 스트리밍으로 직접 센다
 const MB = 1024 * 1024;
-const tooBig = (max: number) => bodyLimit({ maxSize: max, onError: (c) => c.json({ error: `That request is larger than ${Math.round(max / MB)} MB.` }, 413) });
+const tooBig = (max: number) => bodyLimit({ maxSize: max, onError: (c) => c.json({ error: `That request is larger than ${Math.round(max / MB)} MB.`, code: 'too_large' }, 413) });
 const rpcLimit = tooBig(300 * MB); // 사진 여러 장 · 모델 64MB · 동영상 100MB
 app.use('/api/rpc/*', (c, next) => rpcLimit(c, next));
 const LITOR_LIMITS: [RegExp, number][] = [[/\/revisions$/, 70 * MB], [/\/media$/, 250 * MB], [/\/instructions$/, 55 * MB], [/\/pin-impact$/, 16 * MB]];
@@ -59,7 +59,7 @@ app.use('/api/litor/v1/*', async (c, next) => {
   // 쓰기 횟수: 토큰마다 (토큰 원문은 키에 남기지 않는다)
   const auth = c.req.header('authorization') ?? '';
   const [limit, win] = LIMITS.litorWritesPerToken;
-  if (auth && rateLimited(`litor:${createHash('sha256').update(auth).digest('hex').slice(0, 16)}`, limit, win)) return c.json({ error: SLOW_DOWN }, 429);
+  if (auth && rateLimited(`litor:${createHash('sha256').update(auth).digest('hex').slice(0, 16)}`, limit, win)) return c.json({ error: SLOW_DOWN, code: 'rate_limited' }, 429);
   const big = LITOR_LIMITS.find(([re]) => re.test(c.req.path));
   return (big ? litorBig.get(big[0])! : litorDefault)(c, next);
 });
@@ -164,6 +164,12 @@ app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
 
 // ── Google 로그인 (routes/google.ts)
 googleRoutes(app);
+
+// 잡지 못한 오류: Litor API는 계약대로 { error, code } (없는 경로는 그대로 404 — Litor가 오래된 서버를 알아보는 방법이다)
+app.onError((e, c) => {
+  console.error(redact(`[api] ${c.req.method} ${c.req.path} ${e.stack ?? e.message}`));
+  return c.req.path.startsWith('/api/litor/') ? c.json({ error: 'Something went wrong.', code: 'internal' }, 500) : c.text('Internal Server Error', 500);
+});
 
 export default app;
 

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
-import { feedbackRows, postComment, reattachPin, setPinStatus } from '@api/lib/feedback';
+import { feedbackRows, isoTime, postComment, reattachPin, setPinStatus } from '@api/lib/feedback';
 import { authed, json, problem } from './auth';
 import { isUuid, jsonBody, ownedProject } from './owned';
 
@@ -56,7 +56,7 @@ export async function reply(req: Request, { params }: Ctx) {
   if (typeof b?.body !== 'string') return problem(400, 'Send { "body": "…" }.');
   const r = await postComment(t.user, t.pin.target_kind, t.pin.target_id, b.body, t.pin.id);
   if (!r.ok) return problem(400, r.error ?? 'Could not reply.');
-  const [row] = await db.execute(sql`select c.id, p.display_name as author, c.body, c.created_at from comments c join profiles p on p.user_id = c.author_id where c.id = ${r.id}`) as unknown as Record<string, unknown>[];
+  const [row] = await db.execute(sql`select c.id, p.display_name as author, c.body, ${isoTime(sql`c.created_at`)} as created_at from comments c join profiles p on p.user_id = c.author_id where c.id = ${r.id}`) as unknown as Record<string, unknown>[];
   return json({ reply: row }, 201);
 }
 
@@ -72,7 +72,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (status === undefined && partId === undefined) return problem(400, 'Send status or partId.');
   if (partId !== undefined) {
     const r = await reattachPin(t.user, t.pin.id, partId, { localPoint: b.localPoint, localNormal: b.localNormal });
-    if (!r.ok) return problem(r.status, r.error);
+    if (!r.ok) return problem(r.status, r.error, r.code);
   }
   if (status !== undefined) {
     const r = await setPinStatus(t.user, t.pin.id, status);

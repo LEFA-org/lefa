@@ -26,7 +26,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const files = (form?.getAll('files') ?? []).filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return problem(400, 'Send the images as multipart fields named "files".');
   if (files.length > MAX_FILES) return problem(400, `Send up to ${MAX_FILES} images at a time.`);
-  if (to !== 'post_draft') { const full = galleryFull(await galleryRoom(id), files.length); if (full) return problem(409, full); }
+  if (to !== 'post_draft') { const full = galleryFull(await galleryRoom(id), files.length); if (full) return problem(409, full, 'gallery_full'); }
   const checked: CheckedImage[] = [];
   for (const f of files) {
     const c = await checkImage(f);

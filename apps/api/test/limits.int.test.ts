@@ -32,7 +32,7 @@ describe.skipIf(!url)('request limits', () => {
   it('rejects an oversized body with 413 before reading it', async () => {
     const r = await app.request(`${V1}/projects`, { method: 'POST', body: JSON.stringify({ title: 'x'.repeat(2 * 1024 * 1024) }), headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
     expect(r.status).toBe(413);
-    expect(await r.json()).toEqual({ error: 'That request is larger than 1 MB.' });
+    expect(await r.json()).toEqual({ error: 'That request is larger than 1 MB.', code: 'too_large' });
   });
 
   it('limits writes per token with 429, and leaves reads alone', async () => {

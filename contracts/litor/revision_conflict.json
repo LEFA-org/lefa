@@ -1,0 +1,36 @@
+{
+  "name": "revision_conflict",
+  "request": {
+    "method": "POST",
+    "path": "/projects/{id}/revisions",
+    "target": "/api/litor/v1/projects/00000000-0000-4000-8000-000000000001/revisions"
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "error": "Version 2 was uploaded after version 1, which this file is based on. Download it first, or upload anyway to make this version 3.",
+      "code": "base_conflict",
+      "conflict": {
+        "latest": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "number": 2,
+          "label": "",
+          "status": "ready",
+          "failure": null,
+          "progress": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "pct": 100,
+            "stage": "preview"
+          },
+          "partCount": 3,
+          "modelHash": "fake3",
+          "isCurrent": false,
+          "createdAt": "2026-01-01T00:00:00.000Z"
+        }
+      }
+    }
+  }
+}

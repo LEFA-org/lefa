@@ -96,7 +96,7 @@ export type FeedbackFilter = { status?: string; projectId?: string; postId?: str
 /** 내 프로젝트들에 달린 3D 주석 (프로젝트 피드백 + 내 게시물에 달린 것) */
 export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise<FeedbackItem[]> {
   const rows = await db.execute(sql`
-    select a.comment_id, a.number, a.status, a.rebase, a.part_id::text as part_id, c.body, c.created_at, c.target_kind, c.target_id, rv.id as revision_id, rv.number as revision, rv.package_key,
+    select a.comment_id, a.number, a.status, a.rebase, u64_text(a.part_id) as part_id, c.body, c.created_at, c.target_kind, c.target_id, rv.id as revision_id, rv.number as revision, rv.package_key,
       pr.id as project_id, pr.title as project_title, (select left(body, 80) from posts where id = c.target_id and c.target_kind = 'post') as post_title,
       p.user_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id) as avatar,
       (select count(*)::int from comments r where r.parent_id = c.id and r.deleted_at is null) as replies

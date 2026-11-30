@@ -1,0 +1,39 @@
+{
+  "name": "me",
+  "request": {
+    "method": "GET",
+    "path": "/me",
+    "target": "/api/litor/v1/me"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "user": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "handle": "ana-builds",
+        "displayName": "Ana",
+        "avatarUrl": null
+      },
+      "token": {
+        "name": "Litor on Ana’s Mac",
+        "prefix": "lefa_xxxx",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "lastUsedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "api": {
+        "version": 1,
+        "features": [
+          "error_codes",
+          "conversion_retry",
+          "conversion_cancel",
+          "pin_impact",
+          "feedback_etag",
+          "wanted_unlinked"
+        ]
+      }
+    }
+  }
+}

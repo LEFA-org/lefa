@@ -1,8 +1,18 @@
 // LEFA 데이터 모델 (IA V3). 3D와 관련된 모든 참조는 리비전 + 안정 부품 ID(Litor PartInstanceId)로 한다.
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
+
+/**
+ * Litor PartInstanceId (u64)를 Postgres bigint(부호 있는 i64)에 2의 보수로 담는다: 2^63 이상은 음수로 저장되고 읽을 때 되돌린다.
+ * 날 SQL에서 글로 읽을 때는 u64_text(열)을 쓴다 (마이그레이션 0026) — ::text는 2^63 이상을 음수로 쓴다
+ */
+const u64 = customType<{ data: bigint; driverData: string | number | bigint }>({
+  dataType: () => 'bigint',
+  toDriver: (v) => BigInt.asIntN(64, v).toString(),
+  fromDriver: (v) => BigInt.asUintN(64, BigInt(v)),
+});
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -254,9 +264,9 @@ export const annotations = pgTable('annotations', {
   number: integer('number').notNull(),
   anchorKind: anchorKind('anchor_kind').notNull(),
   // Litor PartInstanceId (u64). surface 앵커이고 부품을 모르면 null
-  partId: bigint('part_id', { mode: 'bigint' }),
+  partId: u64('part_id'),
   // connection 앵커의 상대 부품
-  otherPartId: bigint('other_part_id', { mode: 'bigint' }),
+  otherPartId: u64('other_part_id'),
   // partId가 있으면 그 부품의 로컬 좌표, 없으면 모델 좌표 (mm)
   localPoint: real('local_point').array().$type<Vec3>().notNull(),
   localNormal: real('local_normal').array().$type<Vec3>(),
