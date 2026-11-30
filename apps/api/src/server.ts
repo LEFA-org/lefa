@@ -6,6 +6,7 @@ import { serve } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
+import { commerceOn } from './lib/commerce/flag';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
 import { assertEnv, lefaEnv, redact } from './lib/env';
@@ -34,9 +35,10 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   imports: () => import('./actions/imports'),
   auth: () => import('./actions/auth'),
   comments: () => import('./actions/comments'),
-  commerce: () => import('./actions/commerce'),
+  commerce: () => (commerceOn() ? import('./actions/commerce') : Promise.resolve({})), // 직접 판매가 꺼져 있으면 액션도 없다
   notifications: () => import('./actions/notifications'),
   parts: () => import('./actions/parts'),
+  plans: () => import('./actions/plans'),
   settings: () => import('./actions/settings'),
   social: () => import('./actions/social'),
   studio: () => import('./actions/studio'),
@@ -130,6 +132,7 @@ app.get('/api/search', route(search.GET));
 app.get('/api/projects/:id/missing', route(missing.GET));
 app.get('/api/revisions/:id/*', route(revisionFiles.GET, (c) => ({ id: c.req.param('id'), path: splat(c, /^\/api\/revisions\/[^/]+\//) })));
 app.get('/api/wanted/:id/export', route(wantedExport.GET));
+app.get('/api/wanted/:id/plan.xml', route(wantedExport.PLAN));
 app.get('/api/account/exports/:id', route(dataExport.GET));
 app.get('/api/ops/quotes/:id/bricklink.xml', route(opsBricklink.QUOTE));
 app.get('/api/ops/po/:id/bricklink.xml', route(opsBricklink.PO));

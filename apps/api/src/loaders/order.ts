@@ -1,3 +1,4 @@
+import { commerceOn } from '@api/lib/commerce/flag';
 import { and, eq } from 'drizzle-orm';
 import { paymentEvents } from '@lefa/db';
 import { notFound } from '@api/request';
@@ -7,6 +8,7 @@ import { orderView } from '@api/lib/commerce/queries';
 import type { LoadArgs } from '@api/wire';
 
 export async function load({ params }: LoadArgs) {
+  if (!commerceOn()) notFound(); // 직접 판매는 꺼져 있다 (lib/commerce/flag)
   const id = params.id!;
   const v = await requireViewer(`/orders/${id}`);
   const o = await orderView(id, v.id); if (!o) notFound();

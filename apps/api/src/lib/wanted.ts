@@ -17,10 +17,10 @@ export function sumLines(lines: WantedLine[]): WantedLine[] {
 }
 
 /** 새 목록과 줄. 목록 id를 돌려준다. 웹 주소는 wantedPage(id) */
-export async function createWantedList(ownerId: string, list: { name: string; projectId?: string | null; revisionId?: string | null }, lines: WantedLine[]): Promise<string> {
+export async function createWantedList(ownerId: string, list: { name: string; projectId?: string | null; revisionId?: string | null; ownedSubtracted?: boolean }, lines: WantedLine[]): Promise<string> {
   const rows = sumLines(lines);
   return db.transaction(async (tx) => {
-    const [l] = await tx.insert(wantedLists).values({ ownerId, name: list.name.slice(0, 120), projectId: list.projectId ?? null, revisionId: list.revisionId ?? null }).returning({ id: wantedLists.id });
+    const [l] = await tx.insert(wantedLists).values({ ownerId, name: list.name.slice(0, 120), projectId: list.projectId ?? null, revisionId: list.revisionId ?? null, ownedSubtracted: list.ownedSubtracted ?? false }).returning({ id: wantedLists.id });
     for (let i = 0; i < rows.length; i += 500) await tx.insert(wantedLines).values(rows.slice(i, i + 500).map((r) => ({ listId: l!.id, ...r })));
     return l!.id;
   });

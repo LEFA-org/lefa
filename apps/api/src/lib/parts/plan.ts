@@ -1,0 +1,92 @@
+// 구매 계획 작업 (워커 · wanted_optimize): 목록 · 내 부품 · 모델의 가시성을 모으고, 모자란 시세를 물어 캐시에 넣은 뒤 optimize로 계획을 만든다.
+// 시세를 물을 수 없어도(키 없음 · 한도) 계획은 나온다 — 값만 빈다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { and, desc, eq } from 'drizzle-orm';
+import { inventoryItems, revisions, wantedLines, wantedLists, wantedPlans } from '@lefa/db';
+import { parsePackageFile } from '@lefa/model-package';
+import { db } from '../db';
+import { storagePath } from '../storage';
+import { catalog } from './catalog';
+import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
+import { itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
+
+/** 가시성이 이 값 이하면 밖에서 안 보인다고 본다 (litor-pack analysis.json의 visibility) */
+export const HIDDEN_AT = 0;
+
+/** 리비전 패키지에서: 부품:색마다 개수(모델 전체 수요)와 그중 안 보이는 개수. analysis.json에 가시성이 없으면 usage는 null */
+export async function modelUsage(packageKey: string): Promise<{ demand: Map<string, number>; usage: Usage | null }> {
+  const dir = storagePath(packageKey);
+  const parts = parsePackageFile('parts', JSON.parse(await readFile(join(dir, 'parts.json'), 'utf8')));
+  const analysis = await readFile(join(dir, 'analysis.json'), 'utf8').then((t) => JSON.parse(t) as { visibility?: { instances?: Record<string, number> } }).catch(() => null);
+  const vis = analysis?.visibility?.instances ?? null;
+  const demand = new Map<string, number>(); const usage: Usage = new Map();
+  for (const i of parts.instances) {
+    const k = `${(parts.parts[i.part]?.designation ?? '').toLowerCase()}:${i.color}`;
+    demand.set(k, (demand.get(k) ?? 0) + 1);
+    if (!vis) continue;
+    const u = usage.get(k) ?? { total: 0, hidden: 0 };
+    u.total++; if ((vis[i.id] ?? 1) <= HIDDEN_AT) u.hidden++;
+    usage.set(k, u);
+  }
+  return { demand, usage: vis ? usage : null };
+}
+
+/** 계획에 넣을 것을 모은다 */
+async function planInput(planId: string): Promise<{ input: PlanInput; currency: Currency; ownerId: string }> {
+  const [p] = await db.select().from(wantedPlans).where(eq(wantedPlans.id, planId));
+  if (!p) throw new Error('plan vanished');
+  const [list] = await db.select().from(wantedLists).where(eq(wantedLists.id, p.listId));
+  if (!list) throw new Error('This Wanted List is gone.');
+  const [lines, owned, cat] = await Promise.all([
+    db.select().from(wantedLines).where(eq(wantedLines.listId, list.id)),
+    db.select({ part: inventoryItems.part, color: inventoryItems.color, qty: inventoryItems.qty, needsCheck: inventoryItems.needsCheck }).from(inventoryItems).where(eq(inventoryItems.userId, p.ownerId)),
+    catalog(),
+  ]);
+  const want = lines.map((l) => ({ part: l.part, color: l.color, qty: Math.max(0, l.qty - l.received) })).filter((l) => l.qty > 0);
+  let model: Awaited<ReturnType<typeof modelUsage>> | null = null;
+  if (list.revisionId) {
+    const [rv] = await db.select({ key: revisions.packageKey }).from(revisions).where(and(eq(revisions.id, list.revisionId), eq(revisions.status, 'ready')));
+    if (rv?.key) model = await modelUsage(rv.key).catch(() => null);
+  }
+  const demand = model?.demand ?? new Map(want.map((l) => [`${l.part.toLowerCase()}:${l.color}`, l.qty]));
+  return { input: { lines: want, owned, ownedSubtracted: list.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat }, currency: p.currency as Currency, ownerId: p.ownerId };
+}
+
+/** 워커: 계획 하나. 실패해도 throw하지 않고 failed로 남긴다 */
+export async function runPlan(planId: string): Promise<void> {
+  const set = (v: Partial<typeof wantedPlans.$inferInsert>) => db.update(wantedPlans).set({ ...v, updatedAt: new Date() }).where(eq(wantedPlans.id, planId));
+  try {
+    await set({ status: 'running', error: null });
+    const { input, currency } = await planInput(planId);
+    const source = marketSource();
+    let skipped = 0;
+    if (source) {
+      // 두 번까지: 처음엔 색 목록 · 기본 시세, 그다음 안 보이는 자리의 흔한 색 시세
+      for (let round = 0; round < 2; round++) {
+        const m = await cachedMarket(source, currency, allItems(input));
+        const need = marketNeeds(input, m);
+        const total = need.colors.length + need.quotes.length;
+        if (!total) break;
+        await set({ progress: { asked: 0, total } });
+        const r = await fetchMarket(source, currency, need, (done) => set({ progress: { asked: done, total } }).then(() => {}));
+        skipped += r.skipped;
+        if (r.skipped) break; // 오늘 한도를 다 썼다 — 있는 것으로 계획한다
+      }
+    }
+    const m = source ? await cachedMarket(source, currency, allItems(input)) : null;
+    const plan: Plan = optimize(input, m ?? { quote: () => undefined, colors: () => undefined });
+    await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, skipped } });
+  } catch (e) {
+    console.error('[plan]', (e as Error).message);
+    await set({ status: 'failed', error: (e as Error).message.slice(0, 300), progress: null });
+  }
+}
+
+/** 시세를 읽을 BrickLink 품목: 줄의 번호와 같은 계열의 다른 몰드까지 (optimize의 후보와 같게) */
+const allItems = (input: PlanInput) => [...new Set(input.lines.flatMap((l) => itemCandidates(input.cat, l.part, l.color, input.prefs.moulds).map((c) => c.itemId)))];
+
+export async function latestPlan(listId: string) {
+  const [p] = await db.select().from(wantedPlans).where(eq(wantedPlans.listId, listId)).orderBy(desc(wantedPlans.createdAt)).limit(1);
+  return p ?? null;
+}

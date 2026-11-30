@@ -15,7 +15,11 @@ if (!dbUrl.pathname.endsWith('_e2e')) throw new Error(`refusing to seed ${dbUrl.
 const API_PORT = env.E2E_API_PORT ?? '3201', WEB_PORT = env.E2E_WEB_PORT ?? '3301';
 const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_PORT, API_ORIGIN: `http://127.0.0.1:${API_PORT}`, BASE_URL: `http://localhost:${WEB_PORT}`, APP_URL: '',
   // AI 제안은 가짜 provider로 — E2E는 밖(Gemini)으로 아무것도 보내지 않는다
-  AI_PROVIDER: 'fake', GEMINI_API_KEY: '' };
+  AI_PROVIDER: 'fake', GEMINI_API_KEY: '',
+  // 직접 판매는 기본으로 꺼져 있지만, 남겨 둔 코드가 깨지지 않게 E2E(07 · 08)는 켜고 돈다
+  COMMERCE_ENABLED: '1',
+  // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다)
+  MARKET_PROVIDER: 'fake' };
 delete run.APP_URL;
 const sh = (cmd, args, extra = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...run, ...extra } });
 

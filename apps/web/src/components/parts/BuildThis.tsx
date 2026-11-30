@@ -1,9 +1,10 @@
-import { AlertTriangle, Boxes, CheckCircle2, Download, ListPlus, MoreHorizontal, PackageCheck, PackageSearch, ShoppingBag } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, Download, ListPlus, MoreHorizontal, PackageCheck, PackageSearch, ShoppingBag, Sparkles } from 'lucide-react';
 import { getPartsForProject } from '@/actions/commerce';
 import { addProjectParts, createWantedFromProject } from '@/actions/parts';
 import { LinkButton } from '@/components/LinkButton';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { useRouter } from '@/lib/navigation';
+import { useRoot } from '@/lib/root';
 import { DropdownMenu, IconButton, MenuItem, Progress, SegmentedControl, useToast } from '@/ui';
 import type { BuildThis as Result } from '@api/lib/queries/parts';
 import { plural } from '@api/lib/view';
@@ -14,7 +15,7 @@ export type PartsView = 'all' | 'have' | 'missing';
 export function BuildThis({ projectId, revisionId, result, inventoryPieces, signedIn, view, onView }: {
   projectId: string; revisionId: string; result: Result | null; inventoryPieces: number; signedIn: boolean; view?: PartsView; onView?: (v: PartsView) => void;
 }) {
-  const router = useRouter(); const { toast } = useToast();
+  const router = useRouter(); const { toast } = useToast(); const { commerce } = useRoot();
   if (!signedIn) return (
     <section className="lf-panel lf-buildthis" aria-label="Build this">
       <div className="lf-buildthis__head">
@@ -51,7 +52,8 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
               {s.missingPieces > 0 && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = exportHref('bricklink'); }}>Missing parts · BrickLink XML</MenuItem>}
             </DropdownMenu>
             {s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId)} variant="ghost" size="md" icon={<ListPlus size={16} />}>Save as Wanted List</ActionButton>}
-            {s.missingPieces > 0 && <ActionButton action={getPartsForProject.bind(null, projectId, revisionId)} variant="primary" size="md" icon={<ShoppingBag size={16} />}>Get parts from Lefa</ActionButton>}
+            {!commerce && s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId, 'plan')} variant="primary" size="md" icon={<Sparkles size={16} />}>Plan purchase</ActionButton>}
+            {commerce && s.missingPieces > 0 && <ActionButton action={getPartsForProject.bind(null, projectId, revisionId)} variant="primary" size="md" icon={<ShoppingBag size={16} />}>Get parts from Lefa</ActionButton>}
           </>}
         </div>
       </div>
@@ -62,7 +64,7 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
           <div data-tone={s.checkKinds ? 'warning' : undefined}><AlertTriangle size={20} aria-hidden /><span className="lf-buildthis__stat"><b>{plural(s.checkKinds, 'kind')}</b><span>need your choice before buying</span></span></div>
         </div>
         <Progress value={result.owned} tone={result.owned === 100 ? 'success' : 'neutral'} label="Pieces you own" />
-        <p className="lf-caption">{result.owned === 100 ? 'You have every piece.' : `${result.owned}% of the pieces are in My parts. Lefa can get the missing pieces for you — you see a firm price before you pay.`}</p>
+        <p className="lf-caption">{result.owned === 100 ? 'You have every piece.' : `${result.owned}% of the pieces are in My parts.${commerce ? ' Lefa can get the missing pieces for you — you see a firm price before you pay.' : ' Plan purchase finds the cheapest way to buy the rest on BrickLink.'}`}</p>
       </>}
     </section>
   );

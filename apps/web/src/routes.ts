@@ -33,6 +33,7 @@ export default [
     // 로그인한 사람만
     route('library', 'routes/library.tsx'),
     route('library/wanted/:id', 'routes/wanted.tsx'),
+    route('library/wanted/:id/plan', 'routes/wanted-plan.tsx'),
     route('notifications', 'routes/notifications.tsx'),
     route('settings', 'routes/settings-index.tsx'),
     route('settings/:section', 'routes/settings.tsx'),
