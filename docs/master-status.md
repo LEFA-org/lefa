@@ -219,7 +219,7 @@
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
 | BP-1 식별 · 줄이기 · 시세 | Done (키 대기) | `lib/parts/optimize.ts`(순수): LDraw → BrickLink, 같은 계열 몰드 후보, 내 부품은 같은 색을 보이는 자리부터 · 남는 것은 색과 상관없이 안 보이는 자리에(“missing parts” 목록은 두 번 빼지 않는다 — `wanted_lists.owned_subtracted`), 안 보이는 자리는 흔한 색 4개 × 새것/중고 중 충분히 있는 가장 싼 것, 보이는 자리는 색 그대로 · 중고는 15% 넘게 쌀 때만. 희소도 · 비용 집중 · 확인 필요 줄을 "먼저 볼 줄"로. MAXPRICE(어림 × 1.2/1.5/2.5) · CONDITION · 이유가 든 XML, 구하기 어려운 줄은 따로. 시세(`lib/parts/market.ts`): BrickLink 판매 중 재고(통화 선택), 품목 · 색 · 조건 · 통화마다 24시간 공유 캐시, 하루 한도 4,500. 워커 `wanted_optimize`. `optimize.test.ts` · `buy-plan.int.test.ts` · E2E `22-plan-purchase`(가짜 시세). Figma BP01–03 · BPM01. 남은 것: BrickLink에 사용 허락 문의(사람) · 실제 키로 확인 |
-| BP-2 가시성 | Done | litor-pack(LEFA-org/litor#2)이 부품마다 밖에서 보이는 정도를 실제 삼각형에 광선을 쏘아 잰다(analysis.json `visibility` rays-v1: 64방향, 1.6mm 간격, 투명 부품은 지나간다, 쉐 2,317개 모델 1.2초). 0이면 안 보이는 것 — 계획이 아무 색 · 중고로 산다. 목록에 없는 부품(형상 없음)은 보이는 것으로 친다. 포즈는 쉼 자세만. E2E 22(새 litor-pack 필요) |
+| BP-2 가시성 | Done | litor-pack(LEFA-org/litor#2)이 부품마다 밖에서 보이는 정도를 실제 삼각형에 광선을 쏘아 잰다(analysis.json `visibility` rays-v1: 64방향, 1.6mm 간격, 투명 부품은 지나간다, 부품 2,317개 모델 1.2초). 0이면 안 보이는 것 — 계획이 아무 색 · 중고로 산다. 목록에 없는 부품(형상 없음)은 보이는 것으로 친다. 포즈는 기본 자세만. E2E 22(새 litor-pack 필요) |
 | BP-3 세트 part-out · BP-4 여러 가게(BrickOwl) | Missing | BrickOwl Catalog API 승인 대기(사람) |
 | 11-01 ~ 11-11 | Done (sandbox) | `commerce.int.test.ts` · `commerce-ops.int.test.ts` · `quote-options.int.test.ts` · E2E. 11-07: 재발주가 결제 불일치를 다시 확인하지 않는다 |
 | 11-12 | Human | 공급 계약 |
