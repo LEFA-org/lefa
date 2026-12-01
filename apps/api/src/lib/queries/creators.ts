@@ -49,14 +49,14 @@ export async function creatorCount(viewerId: string | null, q?: string): Promise
 }
 
 /** blockedByMe: 내가 이 사람을 차단함 · blocksMe: 이 사람이 나를 차단함 (02-06) */
-export type Profile = CreatorSummary & { location: string; links: string[]; cover: MediaRef | null; posts: number; followingCount: number; isMe: boolean; featuredIds: string[]; blockedByMe: boolean; blocksMe: boolean };
+export type Profile = CreatorSummary & { location: string; country: string | null; links: string[]; cover: MediaRef | null; posts: number; followingCount: number; isMe: boolean; featuredIds: string[]; blockedByMe: boolean; blocksMe: boolean };
 
 export async function profileByHandle(viewerId: string | null, handle: string): Promise<Profile | null> {
   const isId = handle.startsWith('~');
   const by = isId ? sql`p.user_id::text = ${handle.slice(1)}` : sql`lower(p.handle) = lower(${handle})`;
   // 정지된 사람의 프로필은 본인 말고는 볼 수 없다 (13-04)
   const cond = sql`${by} and (${viewerId ? sql`p.user_id = ${viewerId} or ` : sql``}not ${suspended(sql`p.user_id`)})`;
-  const rows = await db.execute(sql`select s.*, p2.location, p2.links, p2.featured_project_ids, ${sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit) from media m where m.id = p2.cover_media_id)`} as cover,
+  const rows = await db.execute(sql`select s.*, p2.location, p2.country, p2.links, p2.featured_project_ids, ${sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit) from media m where m.id = p2.cover_media_id)`} as cover,
       (select count(*)::int from posts po where po.author_id = s.id and ${postPublic()}) as posts,
       (select count(*)::int from follows f where f.follower_id = s.id) as following_count,
       ${viewerId ? sql`exists (select 1 from blocks b where b.blocker_id = ${viewerId} and b.blocked_id = s.id)` : sql`false`} as blocked_by_me,
@@ -64,5 +64,5 @@ export async function profileByHandle(viewerId: string | null, handle: string): 
     from (${summarySelect(viewerId)} where ${cond}) s join profiles p2 on p2.user_id = s.id limit 1`);
   const r = (rows as unknown as Row[])[0];
   if (!r) return null;
-  return { ...toSummary(r), location: r.location as string, links: r.links as string[], cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id, featuredIds: (r.featured_project_ids as string[] | null) ?? [], blockedByMe: r.blocked_by_me as boolean, blocksMe: r.blocks_me as boolean };
+  return { ...toSummary(r), location: r.location as string, country: (r.country as string | null) ?? null, links: r.links as string[], cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id, featuredIds: (r.featured_project_ids as string[] | null) ?? [], blockedByMe: r.blocked_by_me as boolean, blocksMe: r.blocks_me as boolean };
 }

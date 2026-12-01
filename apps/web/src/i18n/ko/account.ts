@@ -488,4 +488,7 @@ export const account: Catalog = {
   'Continue with {n}': '{n}개 골랐어요 · 계속', 'Pick at least one': '하나 이상 골라 주세요', 'Skip for now': '나중에 할게요',
   Interests: '관심 분류', 'Interests saved': '관심 분류를 저장했어요', 'Update interests': '관심 분류 저장',
   'Your feed and the gallery show these first. Only you see them.': '피드와 갤러리에서 먼저 보여 드려요. 나만 볼 수 있어요.',
+  // 나라 · 지역
+  'Country or region': '나라 · 지역', 'Don’t show': '표시 안 함', 'Shown on your profile with its flag.': '프로필에 국기와 함께 보여요.',
+  'You wrote “{place}” before. Pick a country to show instead.': '예전에 “{place}”라고 적었어요. 대신 보여 줄 나라를 골라 주세요.',
 };

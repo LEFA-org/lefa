@@ -12,6 +12,7 @@ import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
 import { cleanInterests } from '@api/lib/categories';
+import { cleanCountry } from '@api/lib/countries';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
 import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallenge } from '@api/lib/tokens';
 
@@ -32,7 +33,8 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
     if (taken) return { error: `@${handle} is taken.` };
   }
   const links = str(form, 'links', 1000).split(/\s*[\n,]\s*/).map((l) => l.replace(/^https?:\/\//, '').trim()).filter(Boolean).slice(0, 4);
-  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio: str(form, 'bio', 300), location: str(form, 'location', 60), links };
+  // 나라 · 지역은 목록에서 (예전 글 위치는 저장하면 지운다)
+  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio: str(form, 'bio', 300), country: cleanCountry(form.get('country')), location: '', links };
   const avatar = form.get('avatar');
   if (avatar instanceof File && avatar.size) { const r = await saveImage(v.id, avatar); if (!r.ok) return { error: r.error }; values.avatarMediaId = r.id; }
   const cover = form.get('cover');

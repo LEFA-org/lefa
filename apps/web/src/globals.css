@@ -3,6 +3,8 @@
 html, body { margin: 0; padding: 0; }
 /* 내용이 짧은 화면(빈 Following 등)에서 스크롤바가 사라져도 레이아웃이 옆으로 밀리지 않게 자리를 비워 둔다 */
 html { scrollbar-gutter: stable; }
+/* 좁은 화면은 끝에서 끝까지 쓰는 칸(머리 · 목록 · 아래 탭)이 많다 — 스크롤바 자리를 비워 두면 오른쪽에 빈 띠가 생긴다 */
+@media (max-width: 760px) { html { scrollbar-gutter: auto; } }
 body { background: var(--color-bg-canvas); color: var(--color-text-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }

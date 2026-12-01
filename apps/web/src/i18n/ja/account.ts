@@ -487,4 +487,7 @@ export const account: Catalog = {
   'Continue with {n}': '{n}件選択 · 続ける', 'Pick at least one': '1つ以上選んでください', 'Skip for now': 'あとで',
   Interests: '興味のあるカテゴリー', 'Interests saved': '興味のあるカテゴリーを保存しました', 'Update interests': '更新',
   'Your feed and the gallery show these first. Only you see them.': 'フィードとギャラリーで優先して表示します。ほかの人には見えません。',
+  // 国・地域
+  'Country or region': '国・地域', 'Don’t show': '表示しない', 'Shown on your profile with its flag.': 'プロフィールに国旗と一緒に表示されます。',
+  'You wrote “{place}” before. Pick a country to show instead.': '以前は「{place}」と書いていました。代わりに表示する国を選んでください。',
 };
