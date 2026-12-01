@@ -4,7 +4,16 @@ export default {
   tags: ['parts'],
   async run({ p, base, expect, artifacts }) {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/22-${name}.png`, fullPage: true }); };
-    // 내 부품이 조금 있어야 Build this가 빠진 부품을 보여 준다 (타이어 넷 — 안 보이는 자리에도 쓸 수 있다)
+    // My parts가 비어 있어도(새 계정) 살 수 있다 — 사는 버튼이 보이고, "이미 갖고 있음"은 메뉴 안에만
+    await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
+    await p.locator('a[href^="/projects/"]', { hasText: 'Sample Car' }).first().click(); await p.waitForURL(/\/projects\//);
+    await p.goto(p.url().split('?')[0] + '?tab=parts', { waitUntil: 'networkidle' });
+    const panel = p.getByRole('region', { name: 'Build this' });
+    await panel.waitFor({ timeout: 8000 });
+    // 직접 판매가 꺼져 있으면 Plan purchase, 켜져 있으면(E2E) Get parts from Lefa
+    await panel.getByRole('button', { name: /^(Plan purchase|Get parts from Lefa)$/ }).waitFor({ timeout: 5000 });
+    expect(!(await panel.getByRole('button', { name: /I built this|already own/ }).count()), 'the add-everything button is out in the open');
+    // 내 부품을 조금 넣어 둔다 (타이어 넷 — 안 보이는 자리에도 쓸 수 있다)
     await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' });
     await p.getByRole('button', { name: 'Import' }).click();
     await p.fill('textarea[name=text]', '<INVENTORY><ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>3641</ITEMID><COLOR>11</COLOR><QTY>4</QTY></ITEM></INVENTORY>');
