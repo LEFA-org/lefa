@@ -29,9 +29,9 @@ export default function WantedPlan() {
   const [prefs, setPrefs] = useState<PlanPrefs>(p?.prefs ?? d.defaults);
   const [currency, setCurrency] = useState(p?.currency ?? 'KRW');
   const router = useRouter(); const { toast } = useToast(); const [starting, setStarting] = useState(false);
-  const go = async () => {
+  const go = async (next = prefs) => {
     setStarting(true);
-    const r = await startPlan(d.list.id, prefs, currency).finally(() => setStarting(false));
+    const r = await startPlan(d.list.id, next, currency).finally(() => setStarting(false));
     if (r?.error) toast({ title: r.error, tone: 'danger' }); else router.refresh();
   };
   const crumbs: [string, string?][] = [['Library', '/library'], ['Wanted lists', '/library?tab=wanted'], [d.list.name, `/library/wanted/${d.list.id}`], ['Plan purchase']];
@@ -45,9 +45,11 @@ export default function WantedPlan() {
           <h1 className="lf-title">Plan purchase</h1>
           <p className="lf-caption">{d.list.name} · {plural(d.list.kinds, 'kind')} · {plural(d.list.pieces, 'piece')} still to get</p>
         </div>
-        {ready && <Button variant="secondary" leadingIcon={<RefreshCw size={16} />} loading={starting} onClick={go}>Plan again</Button>}
+        {ready && <Button variant="secondary" leadingIcon={<RefreshCw size={16} />} loading={starting} onClick={() => go()}>Plan again</Button>}
       </div>
-      {ready ? <Result d={d} plan={p.plan!} currency={p.currency} settings={<Settings d={d} prefs={prefs} setPrefs={setPrefs} currency={currency} setCurrency={setCurrency} compact onGo={go} busy={starting} />} /> : (
+      {ready ? <Result d={d} plan={p.plan!} currency={p.currency} busy={starting}
+        onUsed={() => { const next = { ...prefs, visible: 'any' as const }; setPrefs(next); void go(next); }}
+        settings={<Settings d={d} prefs={prefs} setPrefs={setPrefs} currency={currency} setCurrency={setCurrency} compact onGo={() => go()} busy={starting} />} /> : (
         <div className="lf-two-col">
           <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
             {p?.status === 'failed' && <Alert tone="danger" title="The plan didn’t finish">{p.error ?? 'Something went wrong.'} Try again.</Alert>}
@@ -58,8 +60,8 @@ export default function WantedPlan() {
             {busy ? <Planning p={p!} /> : <>
               <Settings d={d} prefs={prefs} setPrefs={setPrefs} currency={currency} setCurrency={setCurrency} />
               <div className="lf-row lf-row--wrap" style={{ gap: 12, alignItems: 'center' }}>
-                <Button size="lg" loading={starting} onClick={go}>Make a plan</Button>
-                <span className="lf-caption">Takes a minute the first time. Prices are kept for a day, so planning again is quick.</span>
+                <Button size="lg" loading={starting} onClick={() => go()}>Make a plan</Button>
+                <span className="lf-caption">Takes a minute the first time. Prices are kept for a week, so planning again is quick.</span>
               </div>
             </>}
           </div>
@@ -130,7 +132,22 @@ function How() {
 
 const changed = (b: Buy, l: PlanLine) => b.hidden || b.condition === 'U' || b.color !== l.color || b.reasons.some((r) => r.kind === 'mould');
 
-function Result({ d, plan, currency, settings }: { d: D; plan: Plan; currency: string; settings: React.ReactNode }) {
+/** 새것만으로 계획했을 때: 보이는 자리에 중고도 허용하면 (옛 부품은 새것이 드물어 몇 배 비싸다) */
+function UsedHint({ used, visibleKinds, cost, currency, onUsed, busy }: { used: NonNullable<Plan['used']>; visibleKinds: number; cost: number | null; currency: string; onUsed: () => void; busy: boolean }) {
+  const share = cost && used.saving ? Math.round((used.saving / cost) * 100) : 0;
+  const what = [
+    used.lines > 0 && `${plural(used.lines, 'kind')} ${used.lines === 1 ? 'is' : 'are'} much cheaper used`,
+    used.onlyUsed > 0 && `${plural(used.onlyUsed, 'kind')} ${used.onlyUsed === 1 ? 'is' : 'are'} only sold used`,
+  ].filter(Boolean).join(', and ');
+  return (
+    <Alert tone="info" title={used.saving > 0 ? `Allowing used parts would save about ${money(used.saving, currency)}${share >= 1 ? ` (${share}%)` : ''}` : 'Some parts are only sold used'}
+      actions={<Button size="sm" variant="secondary" loading={busy} onClick={onUsed}>Plan with new or used</Button>}>
+      {what}. Lefa compared used prices for {used.checked >= visibleKinds ? 'every part that shows' : `the ${plural(used.checked, 'costliest kind')}`}. Visible parts stay in their colour; used is chosen only when it’s clearly cheaper.
+    </Alert>
+  );
+}
+
+function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Plan; currency: string; settings: React.ReactNode; onUsed: () => void; busy: boolean }) {
   const [show, setShow] = useState<'all' | 'hidden' | 'changed'>('all');
   const [more, setMore] = useState(false);
   const t = plan.totals; const s = plan.savings;
@@ -174,6 +191,8 @@ function Result({ d, plan, currency, settings }: { d: D; plan: Plan; currency: s
             {t.unpriced > 0 && ` ${plural(t.unpriced, 'line')} ${t.unpriced === 1 ? 'has' : 'have'} no estimate${market?.skipped ? ' — today’s price checks ran out; plan again tomorrow' : ''}.`}
           </p>
         </section>
+
+        {plan.used && (plan.used.saving > 0 || plan.used.onlyUsed > 0) && <UsedHint used={plan.used} visibleKinds={plan.lines.filter((l) => l.buys.some((b) => !b.hidden)).length} cost={t.cost} currency={currency} onUsed={onUsed} busy={busy} />}
 
         {plan.review.length > 0 && (
           <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label="Look at these first">

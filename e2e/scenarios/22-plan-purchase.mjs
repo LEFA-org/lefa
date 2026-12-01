@@ -30,5 +30,12 @@ export default {
     const link = p.getByRole('region', { name: 'Buy on BrickLink' }).locator('a[download]').first();
     const xml = await (await p.request.get(new URL(await link.getAttribute('href'), base).toString())).text();
     expect(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/.test(xml) && /<REMARKS>LEFA: LDraw /.test(xml), `the Wanted List has no max prices or reasons:\n${xml.slice(0, 400)}`);
+    // 새것만으로 계획했다 — 중고를 허용하면 얼마나 줄어드는지 알려 주고, 누르면 그렇게 다시 계획한다
+    const hint = p.getByRole('status').filter({ hasText: /Allowing used parts would save about|only sold used/ });
+    await hint.waitFor({ timeout: 5000 });
+    await hint.getByRole('button', { name: 'Plan with new or used' }).click();
+    await p.getByText('Used where it’s fine').waitFor({ timeout: 30000 });
+    expect(!(await p.getByText(/Allowing used parts would save about/).count()), 'the used hint is still shown after planning with used');
+    await shot('plan-used');
   },
 };
