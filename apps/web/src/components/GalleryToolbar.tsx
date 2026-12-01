@@ -16,7 +16,7 @@ export function GalleryToolbar({ categories, total, noun = 'projects', keep, def
         <div className="lf-scroll-x">
           <NativeSelect aria-label={t('Category')} value={category} onChange={(e) => set('category', e.target.value)} style={{ width: 170 }}>
             <option value="">{t('All categories')}</option>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
           </NativeSelect>
           <Chip selected={has3d} onClick={() => set('3d', has3d ? null : '1')}>{t('3D available')}</Chip>
           <Tooltip content={t('Comes with instructions and a parts list')}><Chip selected={buildable} onClick={() => set('buildable', buildable ? null : '1')}>{t('Buildable')}</Chip></Tooltip>

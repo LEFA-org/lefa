@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { ImportOrigin } from '@lefa/db';
 import { db } from '../db';
 import type { FeedPostData } from '../view';
@@ -58,7 +58,18 @@ const engagement = sql`((select count(*) from likes l where l.post_id = po.id)
   + 2 * (select count(*) from comments c where c.target_kind = 'post' and c.target_id = po.id and c.deleted_at is null and c.hidden_at is null)
   + 3 * (select count(*) from saves sv where sv.target_kind = 'post' and sv.target_id = po.id))`;
 const ageHours = sql`(extract(epoch from (now() - po.created_at)) / 3600)`;
-export const FEED_RULES = { pendingReports: 3, perAuthor: 2, coldDays: 7, followedBoost: 2 } as const;
+export const FEED_RULES = { pendingReports: 3, perAuthor: 2, coldDays: 7, followedBoost: 2, interestBoost: 2 } as const;
+
+/** 이 사람의 관심 분류 (가입 때 · 설정에서 고른 것) */
+export async function interestsOf(viewerId: string | null): Promise<string[]> {
+  if (!viewerId) return [];
+  const [r] = await db.execute(sql`select interests from profiles where user_id = ${viewerId}`) as unknown as { interests: string[] | null }[];
+  return r?.interests ?? [];
+}
+/** 관심 분류의 작품이면 boost배, 아니면 1 — 프로젝트 분류를 보는 식(project)을 받는다 */
+export const interestFactor = (interests: string[], category: SQL) => (interests.length
+  ? sql`(case when ${category} in (${sql.join(interests.map((c) => sql`${c}`), sql`, `)}) then ${FEED_RULES.interestBoost} else 1 end)`
+  : sql`1`);
 
 export async function feedPostsFiltered(viewerId: string | null, tab: FeedTab, f: FeedFilters = {}, limit = 20): Promise<FeedPostData[]> {
   const where = [postVisible(viewerId), sql`po.visibility <> 'draft'`];
@@ -79,9 +90,14 @@ export async function feedPostsFiltered(viewerId: string | null, tab: FeedTab, f
   const trending = sql`(${engagement} + 1) / power(${ageHours} + 2, 1.2)`;
   let score = trending; let cold = false;
   if (tab === 'for-you') {
-    const [warm] = viewerId ? await db.execute(sql`select exists (select 1 from follows where follower_id = ${viewerId}) or exists (select 1 from likes where user_id = ${viewerId}) as warm`) as unknown as { warm: boolean }[] : [{ warm: false }];
-    if (warm?.warm) score = sql`${trending} * (case when exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id) then ${FEED_RULES.followedBoost} else 1 end)`;
-    else { cold = true; where.push(sql`po.created_at > now() - make_interval(days => ${FEED_RULES.coldDays})`); }
+    const [[warm], interests] = await Promise.all([
+      viewerId ? db.execute(sql`select exists (select 1 from follows where follower_id = ${viewerId}) or exists (select 1 from likes where user_id = ${viewerId}) as warm`) as unknown as Promise<{ warm: boolean }[]> : Promise.resolve([{ warm: false }]),
+      interestsOf(viewerId),
+    ]);
+    // 관심 분류의 프로젝트에 딸린 글은 boost배 (처음 온 사람도 — 가입 때 고른 것)
+    const liked = interestFactor(interests, sql`(select pr.category from projects pr where pr.id = po.project_id)`);
+    if (warm?.warm) score = sql`${trending} * (case when exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = po.author_id) then ${FEED_RULES.followedBoost} else 1 end) * ${liked}`;
+    else { cold = true; score = sql`${trending} * ${liked}`; where.push(sql`po.created_at > now() - make_interval(days => ${FEED_RULES.coldDays})`); }
   }
   // 다양성: 넉넉히 뽑아 같은 사람은 두 개까지 (For you)
   const rows = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where, sql` and `)} order by ${score} desc, po.created_at desc limit ${tab === 'for-you' ? limit * 3 : limit}`);

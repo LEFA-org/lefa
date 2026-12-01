@@ -45,17 +45,19 @@ const api = {
   async load(base: string) {
     const t0 = performance.now();
     const get = (f: string) => fetch(`${base}/${f}`).then((r) => r.json());
-    const [manifest, parts, rig] = await Promise.all([get('manifest.json'), get('parts.json'), get('rig.json')]) as [Manifest, PartsFile, RigFile];
+    const [manifest, parts, rig, analysis] = await Promise.all([get('manifest.json'), get('parts.json'), get('rig.json'), get('analysis.json').catch(() => null)]) as [Manifest, PartsFile, RigFile, { visibility?: { instances: Record<string, number> } } | null];
     const tJson = performance.now();
     v = new ModelViewer(host);
     v.onFrame = (p) => { last = p; frames++; };
-    await v.load(`${base}/model.glb`, manifest, parts, rig);
+    await v.load(`${base}/model.glb`, manifest, parts, rig, undefined, analysis?.visibility?.instances ?? null);
     const tLoad = performance.now();
     await frame(); await frame();
     const gl = v.renderer.getContext();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     return {
-      instances: v.instanceCount, triangles: manifest.counts.triangles,
+      instances: v.instanceCount, triangles: manifest.counts.triangles, drawn: v.renderer.info.render.triangles,
+      // 안에 묻힌 부품: 완성 모습에서 몸통만, 조립 단계에서는 온전히
+      simplified: v.simplifiedCopies, simplifiedInSteps: (() => { v!.setStep(1); const n = v!.simplifiedCopies; v!.setStep(null); return n; })(),
       gpu: String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)),
       ms: { json: Math.round(tJson - t0), glb: Math.round(tLoad - tJson), firstFrame: Math.round(performance.now() - t0) },
       bufferMB: Math.round(bufferBytes() / 1e5) / 10,

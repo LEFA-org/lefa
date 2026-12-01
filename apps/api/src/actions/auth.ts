@@ -28,7 +28,7 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   await db.insert(profiles).values({ userId: u!.id, displayName: name });
   await sendVerification(u!.id, email);
   await startSession(u!.id);
-  redirect(safeNext(form.get('next')));
+  redirect(`/welcome?next=${encodeURIComponent(safeNext(form.get('next')))}`);
 }
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {

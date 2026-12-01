@@ -70,6 +70,9 @@ export const profiles = pgTable('profiles', {
   coverMediaId: uuid('cover_media_id'),
   // 프로필 맨 위에 고정한 프로젝트 (순서대로, 최대 3)
   featuredProjectIds: uuid('featured_project_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  // 관심 분류 (가입 때 묻는다, 설정에서 바꾼다) — For you · 추천 갤러리가 이 분류를 먼저 보여 준다. 물은 적이 있는지는 interests_asked_at
+  interests: text('interests').array().notNull().default(sql`'{}'::text[]`),
+  interestsAskedAt: timestamp('interests_asked_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`)]);
 
 export const follows = pgTable('follows', {
@@ -302,6 +305,8 @@ export const annotations = pgTable('annotations', {
   rebase: jsonb('rebase').$type<{ fromRevisionId: string; reason: RebaseReason }>(),
   resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  // 3D 댓글은 늘 프로젝트(모델)에 달린다 — 게시물의 3D 화면에서 달았으면 그 게시물 (출처로 보여 준다)
+  originPostId: uuid('origin_post_id').references(() => posts.id, { onDelete: 'set null' }),
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
 // ── 알림

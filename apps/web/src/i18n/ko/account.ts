@@ -482,4 +482,10 @@ export const account: Catalog = {
   'Mark what arrives': '도착한 것 표시',
   'Received parts go to My parts. Plan again for anything left.': '받은 부품은 내 부품에 들어가요. 남은 건 다시 계획해 주세요.',
   'Lefa doesn’t sell parts or take payments. Prices: BrickLink Price Guide.': 'Lefa는 부품을 팔거나 결제를 받지 않아요. 가격: BrickLink Price Guide.',
+  // 관심 분류 (가입 바로 뒤 · 설정)
+  'Welcome, {name}! What do you like to build?': '{name}님, 환영해요! 어떤 걸 만들고 싶나요?',
+  'Pick a few. Your feed and the gallery show these first — you can change them any time in Settings.': '몇 가지 골라 주세요. 피드와 갤러리에서 먼저 보여 드려요 — 설정에서 언제든 바꿀 수 있어요.',
+  'Continue with {n}': '{n}개 골랐어요 · 계속', 'Pick at least one': '하나 이상 골라 주세요', 'Skip for now': '나중에 할게요',
+  Interests: '관심 분류', 'Interests saved': '관심 분류를 저장했어요', 'Update interests': '관심 분류 저장',
+  'Your feed and the gallery show these first. Only you see them.': '피드와 갤러리에서 먼저 보여 드려요. 나만 볼 수 있어요.',
 };

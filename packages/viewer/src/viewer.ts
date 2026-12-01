@@ -29,6 +29,16 @@ const HIGHLIGHT = new Color('#ff5a4d');
 const ZERO = new Matrix4().makeScale(0, 0, 0);
 /** 카메라가 움직이는 동안 핀 가림을 다시 보는 간격 — 멈추면 바로 한 번 더 본다 */
 const OCCLUSION_MS = 100;
+/** 이보다 삼각형이 많으면 보이는 부품도 밑면 튜브를 빼고 그린다 (안에 묻힌 부품은 몸통만 그린 뒤로 센다) */
+const FULL_DETAIL_TRIANGLES = 2_000_000;
+
+/**
+ * 안에 묻힌 부품을 몸통만 (litor-pack extras.levels — 온전 · 튜브 없이 · 몸통만, 앞의 것이 뒤의 것의 앞부분).
+ * 한 부품 종류 · 색 묶음마다 온전한 묶음(full)과 같은 형상 버퍼를 앞부분만 그리는 쌍둥이(body)를 둔다.
+ * 완성 모습에서는 밖에서 안 보이는 복사본(analysis.json 가시성 0)이 body로, 조립 단계 · 포즈에서는 드러나므로 모두 full로.
+ * 그리지 않는 복사본을 크기 0으로 남기면 정점 계산은 그대로라, 묶음마다 그리는 것만 앞에 모아 count로 자른다
+ */
+type Simplified = { full: InstancedMesh; body: InstancedMesh; members: number[]; color: Map<number, Color> };
 
 /**
  * GPU ID 버퍼 (05-12): 부품마다 번호(parts.json 인덱스 + 1)를 색으로 칠한 장면을 화면 밖에 그린다.
@@ -45,22 +55,21 @@ class IdBuffer {
   private px: Float32Array | Uint8Array;
   fresh = false;
 
-  constructor(r: WebGLRenderer, slots: Slot[][]) {
+  constructor(r: WebGLRenderer, slots: Slot[][], extra: InstancedMesh[] = []) {
     this.depth = r.capabilities.isWebGL2 && r.extensions.has('EXT_color_buffer_float');
     this.target = new WebGLRenderTarget(1, 1, { type: this.depth ? FloatType : UnsignedByteType });
     this.px = this.depth ? new Float32Array(4) : new Uint8Array(4);
     const meshes = new Map<Mesh, number>(); // 그리는 메시 → (인스턴싱이 아니면) 그 부품의 인덱스
     slots.forEach((ss, k) => ss.forEach((s) => meshes.set(s.mesh, k)));
+    for (const o of extra) if (!meshes.has(o)) meshes.set(o, -1);
     for (const [o, k] of meshes) {
       // 투명 부품도 막는 것으로 본다 (레이캐스트와 같음). 면 방향은 원래 재질을 따른다
       const side = (o.material as Material).side;
       if (o instanceof InstancedMesh) {
-        const t = new InstancedMesh(o.geometry, this.mat(side), o.count);
+        const t = new InstancedMesh(o.geometry, this.mat(side), o.instanceMatrix.count);
         t.instanceMatrix = o.instanceMatrix; // 같은 버퍼 — 포즈 · 단계(크기 0)가 그대로 따라온다
-        const ids = new Float32Array(o.count * 3);
-        const idx = (o.userData?.instances ?? o.parent?.userData?.instances) as number[];
-        idx.forEach((k, slot) => ids.set(encode(k + 1), slot * 3));
-        t.instanceColor = new InstancedBufferAttribute(ids, 3);
+        t.instanceColor = new InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3), 3);
+        this.syncIds(o, t);
         this.add(o, t);
       } else {
         const m = this.material(side);
@@ -68,6 +77,13 @@ class IdBuffer {
         this.add(o, new Mesh(o.geometry, m));
       }
     }
+  }
+  /** 묶음 안 순서대로 부품 번호를 칠한다 (안에 묻힌 부품을 몸통만 그리는 묶음은 단계 · 포즈에 따라 순서가 바뀐다) */
+  private syncIds(o: InstancedMesh, t: InstancedMesh) {
+    const idx = (o.userData?.instances ?? o.parent?.userData?.instances) as number[];
+    const ids = t.instanceColor!.array as Float32Array;
+    idx.forEach((k, slot) => ids.set(encode(k + 1), slot * 3));
+    t.instanceColor!.needsUpdate = true; t.count = o.count; t.userData.layout = o.userData.layout;
   }
   private mat(side: Side) {
     let m = this.mats.get(side);
@@ -92,7 +108,10 @@ class IdBuffer {
   draw(r: WebGLRenderer, camera: PerspectiveCamera) {
     for (const [o, t] of this.twins) {
       t.matrixWorld.copy(o.matrixWorld); t.visible = o.visible;
-      if (o instanceof InstancedMesh && t instanceof InstancedMesh) { t.boundingSphere = o.boundingSphere; t.boundingBox = o.boundingBox; }
+      if (o instanceof InstancedMesh && t instanceof InstancedMesh) {
+        t.boundingSphere = o.boundingSphere; t.boundingBox = o.boundingBox;
+        if (t.userData.layout !== o.userData.layout) this.syncIds(o, t);
+      }
     }
     const clear = r.getClearColor(new Color()); const alpha = r.getClearAlpha(); const prev = r.getRenderTarget();
     r.setRenderTarget(this.target); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, camera);
@@ -145,6 +164,10 @@ export class ModelViewer {
   /** 핀 가림 판정: GPU ID 버퍼(기본) · 레이캐스트(성능 측정 · 정확도 비교용). 부품 id가 없는 표면 핀은 늘 레이캐스트 */
   pinOcclusion: 'gpu' | 'ray' = 'gpu';
   private ids: IdBuffer | null = null;
+  private simplified: Simplified[] = [];
+  private inside = new Set<number>(); // 밖에서 안 보이는 부품 (parts.json 인덱스)
+  private stepNow: number | null = null;
+  private posedNow = false;
   private behindOf = new Map<number, boolean>(); // 핀 번호 → 마지막 가림 판정
   private occAt = -Infinity;
   private occPending = false;
@@ -172,7 +195,8 @@ export class ModelViewer {
     loop();
   }
 
-  async load(glbUrl: string, manifest: Manifest, parts: PartsFile, rig: RigFile | null, onProgress?: (f: number) => void): Promise<void> {
+  /** visibility: analysis.json의 부품 id → 밖에서 보이는 정도. 0인 부품은 완성 모습에서 몸통만 그린다 */
+  async load(glbUrl: string, manifest: Manifest, parts: PartsFile, rig: RigFile | null, onProgress?: (f: number) => void, visibility?: Record<string, number> | null): Promise<void> {
     const gltf = await new GLTFLoader().loadAsync(glbUrl, (e) => e.total && onProgress?.(e.loaded / e.total));
     this.parts = parts; this.rig = rig;
     this.indexOfId = new Map(parts.instances.map((i, k) => [i.id, k]));
@@ -184,7 +208,8 @@ export class ModelViewer {
     gltf.scene.traverse((o) => {
       const idx = (o.userData?.instances ?? o.parent?.userData?.instances) as number[] | undefined;
       if (!(o instanceof Mesh) || !idx) return;
-      if (!seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.computeBoundsTree(); }
+      // indirect: 인덱스 버퍼의 순서를 그대로 둔다 — 단계(extras.levels)는 그 앞부분이다
+      if (!seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.computeBoundsTree({ indirect: true }); }
       if (o instanceof InstancedMesh) {
         idx.forEach((k, slot) => this.slots[k]?.push({ mesh: o, slot }));
         if (!o.instanceColor) return;
@@ -193,7 +218,9 @@ export class ModelViewer {
     });
     this.root = gltf.scene;
     this.scene.add(gltf.scene);
-    if (this.slots.some((s) => s.length)) { this.ids = new IdBuffer(this.renderer, this.slots); this.resize(); }
+    this.inside = new Set(visibility ? parts.instances.flatMap((i, k) => (visibility[i.id] === 0 ? [k] : [])) : []);
+    this.simplify(gltf.scene);
+    if (this.slots.some((s) => s.length)) { this.ids = new IdBuffer(this.renderer, this.slots, this.simplified.map((g) => g.body)); this.resize(); }
     const b = manifest.model.bounds;
     const c = new Vector3(...b.min).add(new Vector3(...b.max)).multiplyScalar(0.5);
     const size = new Vector3(...b.max).sub(new Vector3(...b.min)).length();
@@ -207,6 +234,8 @@ export class ModelViewer {
   }
 
   get instanceCount() { return this.parts?.instances.length ?? 0; }
+  /** 지금 몸통만 그리는 복사본 수 (안에 묻힌 부품, 완성 모습일 때만) */
+  get simplifiedCopies() { return this.simplified.reduce((n, g) => n + g.body.count, 0); }
 
   // ── 카메라
   getCamera(): CameraState {
@@ -342,6 +371,8 @@ export class ModelViewer {
   // ── 포즈
   setPose(joints: JointAngles) {
     if (!this.rig || !this.parts) return;
+    const posed = Object.values(joints).some((v) => v.some((x) => Math.abs(x) > 1e-6));
+    if (posed !== this.posedNow) { this.posedNow = posed; this.relayout(); }
     const segs = segmentMatrices(this.rig, joints); const of = segmentOf(this.rig);
     this.parts.instances.forEach((inst, k) => {
       const seg = of.get(inst.id); const m = seg === undefined ? null : segs.get(seg);
@@ -355,6 +386,8 @@ export class ModelViewer {
   private hidden: boolean[] = [];
   setStep(n: number | null) {
     if (!this.parts) return;
+    if ((n === null) !== (this.stepNow === null)) { this.stepNow = n; this.relayout(); }
+    this.stepNow = n;
     this.parts.instances.forEach((inst, k) => {
       const h = n !== null && inst.step != null && inst.step > n;
       if (h !== !!this.hidden[k]) { this.hidden[k] = h; this.write(k); }
@@ -390,6 +423,68 @@ export class ModelViewer {
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose();
     this.root?.traverse((o) => { if (o instanceof Mesh) { o.geometry.disposeBoundsTree?.(); o.geometry.dispose(); } });
     this.ids?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+  }
+
+  // ── 안에 묻힌 부품은 몸통만
+  private simplify(root: Object3D) {
+    this.simplified = [];
+    const all: InstancedMesh[] = [];
+    root.traverse((o) => { if (o instanceof InstancedMesh) all.push(o); });
+    for (const full of all) {
+      const levels = (full.userData?.levels ?? full.parent?.userData?.levels) as [number, number, number] | undefined;
+      const members = [...((full.userData?.instances ?? full.parent?.userData?.instances) as number[] | undefined ?? [])];
+      if (!levels || !full.instanceColor || !(levels[2] > 0 && levels[2] < levels[0]) || !members.some((k) => this.inside.has(k))) continue;
+      // 같은 형상 버퍼, 몸통까지만
+      const g = new BufferGeometry();
+      for (const [name, a] of Object.entries(full.geometry.attributes)) g.setAttribute(name, a);
+      g.setIndex(full.geometry.index); g.setDrawRange(0, levels[2]);
+      g.boundingBox = full.geometry.boundingBox; g.boundingSphere = full.geometry.boundingSphere;
+      const body = new InstancedMesh(g, full.material, members.length);
+      body.instanceColor = new InstancedBufferAttribute(new Float32Array(members.length * 3), 3);
+      body.position.copy(full.position); body.quaternion.copy(full.quaternion); body.scale.copy(full.scale);
+      body.frustumCulled = full.frustumCulled; body.userData = { levels, instances: [] };
+      full.parent!.add(body);
+      const color = new Map(members.map((k, slot) => [k, full.getColorAt(slot, new Color())]));
+      full.userData = { ...full.userData, instances: members };
+      this.simplified.push({ full, body, members, color });
+    }
+    this.relayout();
+    // 그래도 크면 보이는 부품도 튜브를 빼고 (같은 형상을 쓰는 묶음 모두)
+    let triangles = 0;
+    this.root?.traverse((o) => {
+      const l = (o.userData?.levels ?? o.parent?.userData?.levels) as [number, number, number] | undefined;
+      if (l && o instanceof Mesh) triangles += (o.geometry.drawRange.count === Infinity ? l[0] : Math.min(l[0], o.geometry.drawRange.count)) / 3 * (o instanceof InstancedMesh ? o.count : 1);
+    });
+    if (triangles > FULL_DETAIL_TRIANGLES) this.root?.traverse((o) => {
+      const l = (o.userData?.levels ?? o.parent?.userData?.levels) as [number, number, number] | undefined;
+      if (l && o instanceof Mesh && o.geometry.drawRange.count === Infinity && l[1] > 0) o.geometry.setDrawRange(0, l[1]);
+    });
+  }
+  /** 완성 모습(단계 · 포즈 없음)이면 안에 묻힌 복사본을 body로, 아니면 모두 full로 — 그리는 것만 앞에 모은다 */
+  private relayout() {
+    if (!this.simplified.length) return;
+    const simple = this.stepNow === null && !this.posedNow;
+    const touched = new Set<number>();
+    for (const g of this.simplified) {
+      const lists: [InstancedMesh, number[]][] = [[g.full, []], [g.body, []]];
+      for (const k of g.members) lists[simple && this.inside.has(k) ? 1 : 0]![1].push(k);
+      for (const [mesh, list] of lists) {
+        mesh.userData.instances = list; mesh.userData.layout = (mesh.userData.layout ?? 0) + 1;
+        mesh.count = list.length; mesh.visible = list.length > 0;
+        list.forEach((k, slot) => {
+          this.slots[k] = (this.slots[k] ?? []).filter((s) => s.mesh !== g.full && s.mesh !== g.body).concat({ mesh, slot });
+          mesh.setColorAt(slot, g.color.get(k)!);
+          touched.add(k);
+        });
+        mesh.instanceColor!.needsUpdate = true;
+        for (const key of [...this.base.keys()]) if (key.startsWith(`${mesh.uuid}:`)) this.base.delete(key);
+      }
+    }
+    for (const k of touched) this.write(k);
+    this.afterWrite();
+    for (const k of touched) if (this.tint.has(k) || this.selected === k) this.repaint(k);
+    if (this.ids) this.ids.fresh = false;
+    this.dirty = true;
   }
 
   // ── 내부

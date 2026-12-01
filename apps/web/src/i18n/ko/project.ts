@@ -379,4 +379,12 @@ export const project: Catalog = {
   'Showing a work on Lefa doesn’t let anyone sell copies, instructions or parts lists.': 'Lefa에 작품을 보여 준다고 해서 누구도 복제품 · 설명서 · 부품 목록을 팔 수 있는 건 아니에요.',
   'All rights reserved': '모든 권리 보유',
   'CC0 (public domain)': 'CC0 (퍼블릭 도메인)',
+  // 3D 댓글은 프로젝트(작품)에 모인다
+  'Goes on the project “{title}” — everyone sees it there and on its posts': '“{title}” 프로젝트에 달려요 — 프로젝트와 그 게시물 어디서나 보여요',
+  'Goes on this project’s model — it shows here and on its posts': '이 프로젝트의 모델에 달려요 — 여기와 이 프로젝트의 게시물에서 보여요',
+  '3D comments live on the project “{title}”, so everyone finds them in one place. Comments on the post itself are under the post.': '3D 댓글은 “{title}” 프로젝트에 모여서 누구나 한곳에서 볼 수 있어요. 게시물에 단 댓글은 글 아래에 있어요.',
+  '3D comments on {title}': '{title}의 3D 댓글',
+  '{n} 3D comments on this model live on the project “{title}”.': '이 모델의 3D 댓글 {n}개는 “{title}” 프로젝트에 있어요.',
+  '3D comments on this model go on the project “{title}”.': '이 모델에 다는 3D 댓글은 “{title}” 프로젝트에 달려요.',
+  'Open in 3D': '3D로 보기', 'Comments on this post': '이 게시물의 댓글', 'from a post': '게시물에서',
 };

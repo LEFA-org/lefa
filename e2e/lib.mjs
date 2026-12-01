@@ -18,3 +18,14 @@ export async function publishProject(p) {
     await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
   }
 }
+
+/** 가입 바로 뒤의 관심 분류 화면: 고르면 고르고 계속, 아니면 넘긴다 → 원래 가려던 곳 */
+export async function finishWelcome(p, pick = []) {
+  await p.waitForURL(/\/welcome/, { timeout: 15000 });
+  await p.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 20000 });
+  await p.getByRole('heading', { name: /What do you like to build\?/ }).waitFor({ timeout: 10000 });
+  for (const c of pick) await p.getByRole('button', { name: c, exact: true }).click();
+  if (process.env.E2E_SHOTS === '1' && pick.length) await p.screenshot({ path: '.e2e-artifacts/welcome.png' });
+  await Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/welcome'), { timeout: 15000 }),
+    pick.length ? p.getByRole('button', { name: /^Continue with/ }).click() : p.getByRole('button', { name: 'Skip for now' }).click()]);
+}

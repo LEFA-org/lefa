@@ -1,4 +1,5 @@
-import { Bot, Car, Castle, Dices, Landmark, Rabbit, Rocket, SlidersHorizontal } from 'lucide-react';
+import { Shapes, SlidersHorizontal } from 'lucide-react';
+import { CAT_ICON } from '@/components/InterestPicker';
 import { useLoaderData, useLocation, useNavigation } from 'react-router';
 import { ChipLink } from '@/components/ChipLink';
 import { CreatorAvatar } from '@/components/CreatorChip';
@@ -20,7 +21,6 @@ import type { load } from '@api/loaders/explore';
 
 export const loader = apiLoader<typeof load>('explore');
 export const meta = () => title('Explore');
-const CAT_ICON: Record<string, typeof Car> = { Vehicles: Car, Architecture: Landmark, Creatures: Rabbit, Space: Rocket, Mecha: Bot, Castle: Castle, Games: Dices };
 
 const withoutPage = (search: string) => { const q = new URLSearchParams(search); q.delete('page'); return q.toString(); };
 // 같은 화면 안에서 탭 · 거르기를 바꾸는 중인지 (피드 칸만 뼈대로). 더 보기는 지금 목록을 그대로 둔다
@@ -101,7 +101,7 @@ export default function ExplorePage() {
           )}
           <section className="lf-panel lf-stack" aria-label={t('Categories')}>
             <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Categories')}</h2><Link href="/explore?view=gallery" className="lf-caption">{t('See all')}</Link></div>
-            <div className="lf-cats">{cats.slice(0, 6).map((c) => { const I = CAT_ICON[c.name] ?? Rabbit; return <Link key={c.name} href={`/explore?view=gallery&category=${encodeURIComponent(c.name)}`} className="lf-cat"><I size={16} className="lf-muted" />{c.name}</Link>; })}</div>
+            <div className="lf-cats">{cats.slice(0, 6).map((c) => { const I = CAT_ICON[c.name] ?? Shapes; return <Link key={c.name} href={`/explore?view=gallery&category=${encodeURIComponent(c.name)}`} className="lf-cat"><I size={16} className="lf-muted" />{t(c.name)}</Link>; })}</div>
           </section>
           <section className="lf-panel lf-stack" aria-label={t('Trending tags')}>
             <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Trending tags')}</h2>

@@ -11,6 +11,7 @@ export default [
     route('reset', 'routes/reset.tsx'),
     route('reset/:token', 'routes/reset-token.tsx'),
     route('verify-email/:token', 'routes/verify-email.tsx'),
+    route('welcome', 'routes/welcome.tsx'),
   ]),
 
   layout('routes/site.tsx', [

@@ -1,3 +1,4 @@
+import { finishWelcome } from '../lib.mjs';
 // 02-07 · 따로 만든 계정으로: 데이터 내려받기 요청 → 탈퇴(비밀번호 · 확인) → 탈퇴 화면 → 같은 메일로 로그인되지 않음
 export default {
   name: 'download your data, then delete the account',
@@ -9,7 +10,7 @@ export default {
       await p.goto(`${base}/signup`);
       await p.fill('input[name=name]', 'E2E Leaver'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
       await p.getByText('I agree to the Terms').click();
-      await Promise.all([p.waitForURL(/\/explore/), p.click('button[type=submit]')]);
+      await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
 
       await p.goto(`${base}/settings/account`);
       await p.getByRole('button', { name: 'Request download' }).click();

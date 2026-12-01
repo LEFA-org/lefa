@@ -38,7 +38,8 @@ export type T = ((s: string, vars?: Vars) => string) & {
 
 const BCP: Record<Locale, string> = { en: 'en', ko: 'ko-KR', ja: 'ja-JP' };
 
-export function makeT(locale: Locale): T {
+/** now: "얼마 전"의 기준 — 서버가 그린 시각을 브라우저도 쓴다 (분이 바뀌는 순간 하이드레이션이 어긋나지 않게) */
+export function makeT(locale: Locale, base = Date.now()): T {
   const cat = locale === 'en' ? null : CATALOGS[locale];
   const t = ((s: string, vars?: Vars) => fill(cat?.[s] ?? s, vars)) as T;
   t.locale = locale;
@@ -49,7 +50,7 @@ export function makeT(locale: Locale): T {
     return unit ? fill(unit, { n }) : enPlural(n, word, many);
   };
   t.date = (iso, opts = { month: 'short', day: 'numeric' }) => new Date(iso).toLocaleDateString(BCP[locale], opts);
-  t.ago = (iso, now = Date.now()) => {
+  t.ago = (iso, now = base) => {
     const s = Math.max(0, (now - new Date(iso).getTime()) / 1000);
     const short = { ko: ['방금', '분 전', '시간 전', '일 전'], ja: ['今', '分前', '時間前', '日前'], en: ['now', 'm', 'h', 'd'] }[locale];
     if (s < 60) return short[0]!;
@@ -62,14 +63,15 @@ export function makeT(locale: Locale): T {
   return t;
 }
 
-const LocaleCtx = createContext<Locale>('en');
-export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
-  return <LocaleCtx.Provider value={locale}>{children}</LocaleCtx.Provider>;
+const LocaleCtx = createContext<{ locale: Locale; now: number }>({ locale: 'en', now: 0 });
+export function I18nProvider({ locale, now, children }: { locale: Locale; now: number; children: ReactNode }) {
+  const value = useMemo(() => ({ locale, now }), [locale, now]);
+  return <LocaleCtx.Provider value={value}>{children}</LocaleCtx.Provider>;
 }
-export const useLocale = () => useContext(LocaleCtx);
+export const useLocale = () => useContext(LocaleCtx).locale;
 export function useT(): T {
-  const locale = useLocale();
-  return useMemo(() => makeT(locale), [locale]);
+  const { locale, now } = useContext(LocaleCtx);
+  return useMemo(() => makeT(locale, now || undefined), [locale, now]);
 }
 
 /** 언어를 바꾼다 — 쿠키에 적고 다시 그린다 (서버가 그리는 첫 HTML도 같은 언어로) */
