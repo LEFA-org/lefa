@@ -1,0 +1,85 @@
+// 관심 분류 (lefa_test DB, 실제 웹 경로): 가입하면 관심을 묻는 화면으로, 고른 것만 남고, For you · 추천 갤러리가 그 분류를 먼저 보여 준다
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const url = process.env.DATABASE_URL_TEST;
+describe.skipIf(!url)('interests', () => {
+  let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
+  let wire: typeof import('../src/wire');
+  type Who = { id: string; cookie: string };
+  const stamp = Date.now();
+  const web = (path: string, as: Who | null, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
+    return app.request(`http://lefa.local${path}`, { ...init, headers });
+  };
+  const load = async (name: string, path: string, as: Who | null, q: Record<string, string> = {}) =>
+    wire.decode<{ data?: any; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: '{}', __path: path, ...q })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) =>
+    wire.decode<{ data?: any; redirect?: string }>(await (await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const person = async (name: string): Promise<Who> => {
+    const [u] = await db.insert(t.users).values({ email: `int-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
+    await db.insert(t.profiles).values({ userId: u!.id, displayName: `Int ${name}`, handle: `int-${name}-${stamp}` });
+    const cookie = randomBytes(24).toString('base64url');
+    await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+    return { id: u!.id, cookie };
+  };
+
+  beforeAll(async () => {
+    process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-interests-'));
+    o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default; wire = await import('../src/wire');
+  });
+
+  it('signing up leads to the interests question, which keeps only real categories and goes on to where you were headed', async () => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ name: 'New Builder', email: `int-new-${stamp}@t.local`, password: 'testing-123', agree: 'on', next: '/library' })) form.append(`__1:${k}`, v);
+    form.set('__args', wire.encode([null, { __form: 1 }]));
+    const res = await app.request('http://lefa.local/api/rpc/auth/signup', { method: 'POST', body: form, headers: { 'x-lefa-rpc': '1' } });
+    const r = wire.decode<{ redirect?: string }>(await res.text());
+    expect(r.redirect).toBe('/welcome?next=%2Flibrary');
+    const session = /lefa_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
+    expect(session).toBeTruthy();
+    const [u] = await db.select().from(t.users).where(o.eq(t.users.email, `int-new-${stamp}@t.local`));
+    const me = { id: u!.id, cookie: session! };
+    // 질문 화면: 고를 수 있는 분류(Other는 없다)와 이어서 갈 곳
+    const page = await load('welcome', '/welcome', me, { next: '/library' });
+    expect(page.data).toMatchObject({ next: '/library', interests: [] });
+    expect(page.data.categories).toContain('Space');
+    expect(page.data.categories).not.toContain('Other');
+    // 고르면 실제 분류만, 목록 순서대로 남고 이어서 간다
+    const saved = await rpc('settings', 'saveInterests', [['Vehicles', 'Nonsense', 'Space', 'Space'], '/library'], me);
+    expect(saved.redirect).toBe('/library');
+    const [p] = await db.select().from(t.profiles).where(o.eq(t.profiles.userId, me.id));
+    expect(p!.interests).toEqual(['Space', 'Vehicles']);
+    expect(p!.interestsAskedAt).not.toBeNull();
+    // 로그인하지 않으면 로그인으로
+    expect((await load('welcome', '/welcome', null)).redirect).toMatch(/^\/login\?next=/);
+  });
+
+  it('For you and the recommended gallery put the categories you picked first', async () => {
+    const maker = await person('maker'); const viewer = await person('viewer');
+    const project = async (category: string, ago: number) => {
+      const [pr] = await db.insert(t.projects).values({ ownerId: maker.id, title: `${category} ${stamp}`, slug: `int-${category}-${stamp}`, category, status: 'published', publishedAt: new Date(Date.now() - ago), permissions: t.DEFAULT_PERMISSIONS }).returning();
+      const [po] = await db.insert(t.posts).values({ authorId: maker.id, kind: 'showcase', body: `${category} ${stamp}`, visibility: 'public', projectId: pr!.id, createdAt: new Date(Date.now() - ago) }).returning();
+      return { project: pr!.id, post: po!.id };
+    };
+    const castle = await project('Castle', 30 * 60_000); // 30분 전
+    const space = await project('Space', 60_000); // 1분 전 — 관심이 없으면 이쪽이 앞선다
+    const { feedPostsFiltered } = await import('../src/lib/queries/posts');
+    const { galleryProjects } = await import('../src/lib/queries/projects');
+    const order = async () => {
+      const feed = (await feedPostsFiltered(viewer.id, 'for-you', {}, 100)).map((x) => x.id);
+      const gallery = (await galleryProjects(viewer.id, { sort: 'recommended' }, 200)).items.map((x) => x.id);
+      return { feed: [feed.indexOf(castle.post), feed.indexOf(space.post)], gallery: [gallery.indexOf(castle.project), gallery.indexOf(space.project)] };
+    };
+    const before = await order();
+    expect(before.feed.every((i) => i >= 0) && before.feed[1]! < before.feed[0]!).toBe(true);
+    expect(before.gallery.every((i) => i >= 0) && before.gallery[1]! < before.gallery[0]!).toBe(true);
+    await rpc('settings', 'saveInterests', [['Castle']], viewer);
+    const after = await order();
+    expect(after.feed[0]!).toBeLessThan(after.feed[1]!);
+    expect(after.gallery[0]!).toBeLessThan(after.gallery[1]!);
+  });
+});

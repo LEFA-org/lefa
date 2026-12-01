@@ -55,7 +55,7 @@ function FeedFilter({ categories }: { categories: string[] }) {
           <span className="lf-caption" style={{ fontWeight: 500 }}>{t('Category')}</span>
           <NativeSelect aria-label={t('Category')} value={category} onChange={(e) => set('category', e.target.value || null)}>
             <option value="">{t('All categories')}</option>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
           </NativeSelect>
         </div>
         {count > 0 && <Button variant="ghost" size="sm" onClick={clear}>{t('Clear filters')}</Button>}

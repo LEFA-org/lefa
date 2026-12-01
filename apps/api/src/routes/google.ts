@@ -5,6 +5,9 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { startSession } from '../lib/auth';
 import { suspensionOf } from '../lib/moderation';
 import { googleAuthUrl, googleConfigured, googleProfile, googleUser } from '../lib/google';
+import { eq } from 'drizzle-orm';
+import { profiles } from '@lefa/db';
+import { db } from '../lib/db';
 import { safeNext } from '../lib/redirect';
 import { redact } from '@api/lib/env';
 
@@ -35,7 +38,9 @@ export function googleRoutes(app: Hono) {
       // 정지된 계정은 로그인 화면에서 사유를 본다 (13-04)
       if (await suspensionOf(userId)) return c.redirect(back(safeNext(next), 'suspended'));
       await startSession(userId);
-      return c.redirect(safeNext(next));
+      // 처음 들어온 Google 계정은 관심 분류부터 묻는다 (넘겨도 다시 묻지 않는다)
+      const [pf] = await db.select({ asked: profiles.interestsAskedAt }).from(profiles).where(eq(profiles.userId, userId));
+      return c.redirect(pf && !pf.asked ? `/welcome?next=${encodeURIComponent(safeNext(next))}` : safeNext(next));
     } catch (e) {
       console.error(redact(`[google] ${e instanceof Error ? e.stack ?? e.message : String(e)}`));
       return c.redirect(back(safeNext(next), 'google_failed'));

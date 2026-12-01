@@ -4,7 +4,8 @@ import { CheckCircle2, Circle } from 'lucide-react';
 import { Checkbox, Field, Input, NativeSelect, SegmentedControl, Switch, Tag, TagInput, Textarea } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
 
-export const CATEGORIES = ['Architecture', 'Castle', 'Creatures', 'Games', 'Mecha', 'Space', 'Town', 'Trains', 'Vehicles', 'Other'];
+export { CATEGORIES } from '@api/lib/categories';
+import { CATEGORIES } from '@api/lib/categories';
 export const LICENSES = ['All rights reserved', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-NC 4.0', 'CC BY-NC-SA 4.0', 'CC0 (public domain)'];
 
 const cleanTag = (raw: string) => { const t = raw.toLowerCase().replace(/^#/, '').replace(/[^a-z0-9-]/g, ''); return t || null; };

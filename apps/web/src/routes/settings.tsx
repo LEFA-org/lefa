@@ -7,6 +7,7 @@ import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ContactForm, RequestList } from '@/components/Support';
 import { ActionButton } from '@/components/studio/ActionButton';
+import { InterestSettings } from '@/components/InterestPicker';
 import { LanguageSwitch } from '@/components/LanguageControls';
 import { ThemeSwitch } from '@/components/ThemeControls';
 import { apiClientLoader, type Loaded } from '@/lib/api';
@@ -50,6 +51,7 @@ export default function SettingsPage() {
       <div className="lf-stack lf-settings__body" style={{ gap: 20, minWidth: 0 }}>
         <h2 className="lf-title lf-settings__title">{t(label)}</h2>
         {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Public profile')} description={t('How you appear on Lefa.')}><ProfileForm p={d.profile} projects={d.projects} /></FormSection></section>}
+        {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Interests')} description={t('Your feed and the gallery show these first. Only you see them.')}><InterestSettings categories={d.categories} initial={d.interests} /></FormSection></section>}
         {d.section === 'account' && (
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
             <FormSection title={t('Appearance')} description={t('System follows your device’s light or dark setting.')}><div><ThemeSwitch initial={theme} /></div></FormSection>

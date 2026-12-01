@@ -481,4 +481,10 @@ export const account: Catalog = {
   'Mark what arrives': '届いたものを記録',
   'Received parts go to My parts. Plan again for anything left.': '受け取ったパーツはマイパーツに入ります。残りはもう一度プランしてください。',
   'Lefa doesn’t sell parts or take payments. Prices: BrickLink Price Guide.': 'Lefa はパーツを販売せず、支払いも受け付けません。価格：BrickLink Price Guide。',
+  // 興味のあるカテゴリー（登録直後・設定）
+  'Welcome, {name}! What do you like to build?': 'ようこそ、{name}さん！どんな作品を作りたいですか？',
+  'Pick a few. Your feed and the gallery show these first — you can change them any time in Settings.': 'いくつか選んでください。フィードとギャラリーで優先して表示します。設定からいつでも変更できます。',
+  'Continue with {n}': '{n}件選択 · 続ける', 'Pick at least one': '1つ以上選んでください', 'Skip for now': 'あとで',
+  Interests: '興味のあるカテゴリー', 'Interests saved': '興味のあるカテゴリーを保存しました', 'Update interests': '更新',
+  'Your feed and the gallery show these first. Only you see them.': 'フィードとギャラリーで優先して表示します。ほかの人には見えません。',
 };
