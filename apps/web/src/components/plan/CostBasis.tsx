@@ -1,0 +1,64 @@
+import { Tag } from '@/ui';
+import { useT } from '@/lib/i18n';
+import type { Estimate } from '@api/lib/parts/estimate';
+import type { Plan } from '@api/lib/parts/optimize';
+import '@/styles/plan.css';
+import { money, rateText, stamp } from './format';
+
+type Market = { source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number } } | null;
+
+// 09-11 공급처 총비용: 통화 · 환율(출처 · 날짜) · 시세를 본 때 · 들어간 것 · 안 들어간 것. 어림값이지 판매자의 견적이 아니다
+function Excluded() {
+  const t = useT();
+  return <>{t('Shipping, seller minimum orders, payment fees and import taxes — LEFA has no data on them, so they are not included.')}</>;
+}
+
+export function CostBasis({ currency, market, tot }: { currency: string; market: Market; tot: Plan['totals'] }) {
+  const t = useT();
+  const none = !market || market.source === 'none';
+  const lots = tot.priced;
+  return (
+    <dl className="lf-basis" aria-label={t('What this total is based on')}>
+      <dt>{t('Kind of number')}</dt>
+      <dd><span className="lf-basis__estimate"><Tag color="warning">{t('Estimate')}</Tag> {t('Not a quote from a seller. Each seller sets their own price.')}</span></dd>
+      <dt>{t('Currency')}</dt>
+      <dd>{currency}{!none && currency !== 'USD' && market!.fx ? ` · ${rateText(t, currency, market!.fx)}` : !none && currency === 'USD' ? ` · ${t('as BrickLink gives it, no conversion')}` : ''}</dd>
+      <dt>{t('Prices as of')}</dt>
+      <dd>{none ? t('Prices aren’t connected yet, so there are no estimates.') : market!.oldest ? `${market!.newest && market!.newest !== market!.oldest ? `${stamp(t, market!.oldest)} – ${stamp(t, market!.newest)}` : stamp(t, market!.oldest)} · ${market!.source === 'fake' ? t('test prices') : t('BrickLink’s current stock')}` : t('No prices were found for this plan.')}</dd>
+      <dt>{t('Included')}</dt>
+      <dd>{none ? '—' : t('Parts only: {lots} bought at the average price of the current listings. Parts you already own are left out.', { lots: t.plural(lots, 'lot') })}{tot.unpriced > 0 && ` ${market?.skipped ? t('{lines} — today’s price checks ran out; plan again tomorrow.', { lines: t.plural(tot.unpriced, 'line has no price and is not counted', 'lines have no price and are not counted') }) : t.plural(tot.unpriced, 'line has no price and is not counted.', 'lines have no price and are not counted.')}`}</dd>
+      <dt>{t('Not included')}</dt>
+      <dd><Excluded /></dd>
+    </dl>
+  );
+}
+
+/** 계획을 돌리기 전: 캐시에 있는 시세만으로 낸 어림값 — 몇 줄의 값을 아는지와 함께 */
+export function QuickEstimate({ e, className }: { e: Estimate; className?: string }) {
+  const t = useT();
+  const money_ = (n: number) => money(n, e.currency, t.locale);
+  const known = e.priced;
+  return (
+    <section className={`lf-panel lf-stack ${className ?? ''}`} style={{ gap: 12 }} aria-label={t('Quick estimate')}>
+      <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
+        <h2 className="lf-h2">{t('Quick estimate')}</h2>
+        <Tag color="warning">{t('Estimate')}</Tag>
+      </div>
+      {!e.source ? <p className="lf-caption">{t('Prices aren’t connected yet, so there are no estimates.')}</p> : e.total === null
+        ? <p className="lf-caption">{t('No prices are saved for these parts yet. Make a plan and Lefa will look them up.')}</p>
+        : <p><b className="lf-bp__total">{t('About {amount}', { amount: money_(e.total) })}</b></p>}
+      {e.source && e.lines > 0 && <p className="lf-caption" role="status">
+        {t('Priced {x} of {n} lines', { x: t.num(known), n: t.num(e.lines) })}
+        {e.unknown > 0 && ` · ${t('price unknown for {pieces}', { pieces: t.plural(e.unknownPieces, 'part') })}`}
+        {e.noStock > 0 && ` · ${t('{lines} with nothing for sale right now', { lines: t.plural(e.noStock, 'line') })}`}
+        {e.unknown > 0 || e.noStock > 0 ? ` — ${t('left out of the total, not counted as 0')}` : ''}
+      </p>}
+      <dl className="lf-basis">
+        {e.source && <><dt>{t('Currency')}</dt><dd>{e.currency}{e.currency !== 'USD' && e.fx ? ` · ${rateText(t, e.currency, e.fx)}` : ''}</dd></>}
+        {e.source && e.oldest && <><dt>{t('Prices as of')}</dt><dd>{e.newest && e.newest !== e.oldest ? `${stamp(t, e.oldest)} – ${stamp(t, e.newest)}` : stamp(t, e.oldest)} · {t('only prices already saved — nothing was looked up just now')}</dd></>}
+        <dt>{t('Included')}</dt><dd>{t('Parts only, at the average price of current listings (new, or used where you chose it). Parts in My parts are taken off.')}</dd>
+        <dt>{t('Not included')}</dt><dd><Excluded /></dd>
+      </dl>
+    </section>
+  );
+}

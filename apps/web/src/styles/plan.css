@@ -1,0 +1,57 @@
+/* 구매 계획 준비 (09-07~11): Build Ready 카드 · 재고 · 대체 부품 · 총비용 근거 · Wanted List 줄 편집. 색 · 간격은 commerce.css(.lf-bp)와 같은 토큰 */
+
+/* Build Ready (Parts 탭) */
+.lf-ready__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.lf-ready__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; }
+.lf-ready__cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: var(--color-bg-surface-2); min-width: 0; }
+.lf-ready__cell > dt { font-size: 12px; color: var(--color-text-tertiary); }
+.lf-ready__cell > dd { margin: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-ready__big { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-ready__cell[data-tone="warning"] .lf-ready__big { color: var(--color-feedback-warning); }
+.lf-ready__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+
+/* 재고 (09-08) */
+.lf-stock { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; min-width: 110px; }
+.lf-stock__n { font-size: 12px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.lf-stock__at { font-size: 12px; color: var(--color-text-tertiary); }
+
+/* 대체 부품 (09-09) */
+.lf-subs { display: flex; flex-direction: column; gap: 10px; }
+.lf-subs__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lf-subs__kinds { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lf-subs__kinds li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-bp__buys tr.lf-subrow > td { padding: 0 12px 12px; border-top: 0; background: none; }
+.lf-bp__buys tr[data-subrow-above] > td { border-bottom: 0; }
+.lf-sub { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-2); }
+.lf-sub[data-approved] { border-color: var(--color-feedback-success); }
+.lf-sub__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.lf-sub__diff { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+.lf-sub__diff dt { color: var(--color-text-tertiary); }
+.lf-sub__diff dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.lf-sub__diff dd small { display: block; color: var(--color-text-tertiary); }
+.lf-sub__swatch { display: inline-flex; align-items: center; gap: 6px; }
+.lf-sub__money[data-tone="success"] { color: var(--color-feedback-success); }
+.lf-sub__money[data-tone="warning"] { color: var(--color-feedback-warning); }
+
+/* 총비용 근거 (09-11) */
+.lf-basis { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 13px; padding-top: 14px; border-top: 1px solid var(--color-border-subtle); }
+.lf-basis dt { color: var(--color-text-tertiary); }
+.lf-basis dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.lf-basis__estimate { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Wanted List 줄 편집 (09-10) */
+.lf-wl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lf-wl__qty { display: inline-flex; align-items: center; gap: 6px; }
+.lf-wl__note { flex-basis: 100%; font-size: 12px; color: var(--color-text-tertiary); }
+.lf-inv tr[data-off] td { opacity: 0.55; }
+.lf-inv tr[data-off] td:last-child { opacity: 1; }
+.lf-wlbar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+
+@media (max-width: 760px) {
+  .lf-inv td:nth-child(6) { grid-column: 1 / -1; }
+  .lf-basis { grid-template-columns: 1fr; gap: 2px; }
+  .lf-basis dt { margin-top: 8px; }
+  .lf-sub__diff { grid-template-columns: 1fr; gap: 0; }
+  .lf-sub__diff dt { margin-top: 8px; }
+  .lf-ready__grid { grid-template-columns: 1fr 1fr; }
+}

@@ -14,6 +14,7 @@ import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
 import { BuildThis, type PartsView } from '@/components/parts/BuildThis';
+import { BuildReady } from '@/components/parts/BuildReady';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ShareButton, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
@@ -480,6 +481,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, has3d, href }:
         </a>
       </div>
       <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
+      <BuildReady projectId={projectId} revisionId={revisionId} ready={data?.ready ?? null} signedIn={!!viewerId} />
       <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} />
     </div>
   );

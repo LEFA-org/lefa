@@ -6,6 +6,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { WantedTable } from '@/components/parts/WantedTable';
+import { WantedPlanBar } from '@/components/plan/WantedPlanBar';
 import { apiClientLoader } from '@/lib/api';
 import { useRoot } from '@/lib/root';
 import { title } from '@/lib/meta';
@@ -17,7 +18,7 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Wanted List');
 
 export default function WantedPage() {
-  const { l } = useLoaderData<typeof clientLoader>(); const { commerce } = useRoot(); const t = useT();
+  const { l, plan } = useLoaderData<typeof clientLoader>(); const { commerce } = useRoot(); const t = useT();
   const left = l.lines.reduce((s, x) => s + Math.max(0, x.qty - x.received), 0);
   const dl = (f: string) => `/api/wanted/${l.id}/export?format=${f}`;
   return (
@@ -38,7 +39,8 @@ export default function WantedPage() {
         </div>
       </div>
       <p className="lf-caption" style={{ marginBottom: 12 }}>{t('Upload the XML on BrickLink (Wanted › Upload) or Rebrickable. Lines we couldn’t match for sure carry a “Check:” note in the file — look at them before you order. As parts arrive, set Received and they’re added to My parts.')}</p>
-      <WantedTable listId={l.id} lines={l.lines} />
+      {left > 0 && <WantedPlanBar listId={l.id} s={plan} />}
+      <WantedTable listId={l.id} lines={l.lines} plan={left > 0 ? plan : undefined} />
     </main>
   );
 }
