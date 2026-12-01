@@ -491,4 +491,18 @@ export const account: Catalog = {
   // 나라 · 지역
   'Country or region': '나라 · 지역', 'Don’t show': '표시 안 함', 'Shown on your profile with its flag.': '프로필에 국기와 함께 보여요.',
   'You wrote “{place}” before. Pick a country to show instead.': '예전에 “{place}”라고 적었어요. 대신 보여 줄 나라를 골라 주세요.',
+  // 가입 직후 세 단계
+  'Welcome, {name}': '{name}님, 환영해요', 'How will you use Lefa?': 'Lefa를 어떻게 쓰고 싶나요?',
+  'Pick the closer one — you can do everything either way. It only decides what you see first.': '더 가까운 쪽을 골라 주세요. 어느 쪽이든 모든 걸 할 수 있고, 처음에 무엇을 먼저 보여 줄지만 정해요.',
+  'I build': '만들어요', 'I’m here to explore': '구경하러 왔어요',
+  'Share builds in 3D, post progress and publish instructions.': '작품을 3D로 공유하고, 진행 과정을 올리고, 설명서를 공개해요.',
+  'Discover builds, follow creators and get the parts to build them.': '작품을 둘러보고, 창작자를 팔로우하고, 따라 만들 부품을 구해요.',
+  'Where do you build from?': '어디에서 만들고 있나요?', 'We show it on your profile with its flag. Change it any time in Settings.': '프로필에 국기와 함께 보여요. 설정에서 언제든 바꿀 수 있어요.',
+  'Guessed from your browser’s language': '브라우저 언어로 짐작했어요', 'Your pick': '고른 나라', 'Or choose another': '다른 나라 고르기', 'Search countries': '나라 검색',
+  'No country matches “{q}”.': '“{q}”에 맞는 나라가 없어요.', 'Don’t show a country': '나라 표시 안 함', 'No country will show on your profile.': '프로필에 나라가 보이지 않아요.',
+  'What do you like to build?': '어떤 걸 만들고 싶나요?', 'Pick a few. For you and the gallery show these first — nothing else is hidden.': '몇 가지 골라 주세요. For you와 갤러리에서 먼저 보여 드려요 — 다른 건 숨기지 않아요.',
+  'Step {n} of {total}': '{total}단계 중 {n}단계', 'by {name}': '{name}의 작품', 'unit:pick': '{n}개 골랐어요',
+  '{n} picked': '{n}개 골랐어요',
+  'Start building': '만들러 가기',
+  'Start exploring': '둘러보러 가기',
 };

@@ -228,3 +228,13 @@ export async function saveInterests(categories: string[], next?: string): Promis
   if (next !== undefined) redirect(safeNext(next));
   return { ok: true, message: 'Interests saved' };
 }
+
+/** 가입 직후 세 단계를 한 번에 (건너뛰면 그때까지 고른 것만). 만드는 사람은 처음 가는 곳이 기본이면 Studio로 */
+export async function saveOnboarding(input: { role?: string | null; country?: string | null; interests?: string[] }, next?: string): Promise<SettingsState> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  const role = input.role === 'builder' || input.role === 'explorer' ? input.role : null;
+  await db.update(profiles).set({ role, country: cleanCountry(input.country), interests: cleanInterests(input.interests ?? []), interestsAskedAt: new Date() }).where(eq(profiles.userId, v.id));
+  revalidatePath('/explore');
+  const to = safeNext(next);
+  redirect(role === 'builder' && to === '/explore' ? '/studio' : to);
+}
