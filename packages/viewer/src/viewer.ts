@@ -1,8 +1,9 @@
 // LEFA 3D 뷰어 — model.glb(EXT_mesh_gpu_instancing)를 그리고, 부품을 안정 ID로 고르고, 주석 핀 위치와 포즈를 다룬다.
 // 브라우저 전용. 인스턴스 순서 규칙: 노드 안의 인스턴스는 parts.json 인덱스 오름차순 (= node.extras.instances)
 import {
-  ACESFilmicToneMapping, Box3, Box3Helper, Color, HemisphereLight, DirectionalLight, InstancedMesh, Matrix4, Mesh, type Object3D,
-  BufferGeometry, PerspectiveCamera, PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type MeshStandardMaterial,
+  ACESFilmicToneMapping, Box3, Box3Helper, Color, HemisphereLight, DirectionalLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, type Object3D,
+  BufferGeometry, MeshBasicMaterial, PerspectiveCamera, PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  FloatType, LinearSRGBColorSpace, UnsignedByteType, type Intersection, type Material, type MeshStandardMaterial, type Side,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -26,6 +27,94 @@ export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: 
 type Slot = { mesh: InstancedMesh | Mesh; slot: number };
 const HIGHLIGHT = new Color('#ff5a4d');
 const ZERO = new Matrix4().makeScale(0, 0, 0);
+/** 카메라가 움직이는 동안 핀 가림을 다시 보는 간격 — 멈추면 바로 한 번 더 본다 */
+const OCCLUSION_MS = 100;
+
+/**
+ * GPU ID 버퍼 (05-12): 부품마다 번호(parts.json 인덱스 + 1)를 색으로 칠한 장면을 화면 밖에 그린다.
+ * 고르기 · 핀 가림은 레이캐스트 대신 그 픽셀을 읽는다. 장면이 바뀐 뒤 처음 읽을 때만 다시 그린다.
+ * float 렌더 타깃을 쓸 수 있으면(WebGL2 + EXT_color_buffer_float) 알파에 카메라 깊이를 함께 적어 가림을 깊이로 판정한다
+ */
+class IdBuffer {
+  readonly scene = new Scene();
+  readonly target: WebGLRenderTarget;
+  readonly depth: boolean;
+  private twins: [Mesh, Mesh][] = []; // [원래 메시, ID 메시]
+  private mats = new Map<Side, MeshBasicMaterial>();
+  private owned: Material[] = [];
+  private px: Float32Array | Uint8Array;
+  fresh = false;
+
+  constructor(r: WebGLRenderer, slots: Slot[][]) {
+    this.depth = r.capabilities.isWebGL2 && r.extensions.has('EXT_color_buffer_float');
+    this.target = new WebGLRenderTarget(1, 1, { type: this.depth ? FloatType : UnsignedByteType });
+    this.px = this.depth ? new Float32Array(4) : new Uint8Array(4);
+    const meshes = new Map<Mesh, number>(); // 그리는 메시 → (인스턴싱이 아니면) 그 부품의 인덱스
+    slots.forEach((ss, k) => ss.forEach((s) => meshes.set(s.mesh, k)));
+    for (const [o, k] of meshes) {
+      // 투명 부품도 막는 것으로 본다 (레이캐스트와 같음). 면 방향은 원래 재질을 따른다
+      const side = (o.material as Material).side;
+      if (o instanceof InstancedMesh) {
+        const t = new InstancedMesh(o.geometry, this.mat(side), o.count);
+        t.instanceMatrix = o.instanceMatrix; // 같은 버퍼 — 포즈 · 단계(크기 0)가 그대로 따라온다
+        const ids = new Float32Array(o.count * 3);
+        const idx = (o.userData?.instances ?? o.parent?.userData?.instances) as number[];
+        idx.forEach((k, slot) => ids.set(encode(k + 1), slot * 3));
+        t.instanceColor = new InstancedBufferAttribute(ids, 3);
+        this.add(o, t);
+      } else {
+        const m = this.material(side);
+        m.color.setRGB(...encode(k + 1), LinearSRGBColorSpace);
+        this.add(o, new Mesh(o.geometry, m));
+      }
+    }
+  }
+  private mat(side: Side) {
+    let m = this.mats.get(side);
+    if (!m) { m = this.material(side); this.mats.set(side, m); }
+    return m;
+  }
+  private material(side: Side) {
+    const m = new MeshBasicMaterial({ side, toneMapped: false });
+    // 알파 = 카메라 앞쪽으로 잰 깊이 (불투명이라 섞이지 않고 그대로 남는다)
+    if (this.depth) m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float vIdDepth;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n  vIdDepth = -mvPosition.z;');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vIdDepth;\nvoid main() {').replace(/}\s*$/, '  gl_FragColor.a = vIdDepth;\n}');
+    };
+    this.owned.push(m);
+    return m;
+  }
+  private add(o: Mesh, t: Mesh) { t.matrixAutoUpdate = false; t.matrixWorldAutoUpdate = false; this.twins.push([o, t]); this.scene.add(t); }
+
+  setSize(w: number, h: number) { this.target.setSize(w, h); this.fresh = false; }
+
+  /** 지금 장면 그대로 다시 그린다 (원래 장면의 matrixWorld가 최신이어야 한다) */
+  draw(r: WebGLRenderer, camera: PerspectiveCamera) {
+    for (const [o, t] of this.twins) {
+      t.matrixWorld.copy(o.matrixWorld); t.visible = o.visible;
+      if (o instanceof InstancedMesh && t instanceof InstancedMesh) { t.boundingSphere = o.boundingSphere; t.boundingBox = o.boundingBox; }
+    }
+    const clear = r.getClearColor(new Color()); const alpha = r.getClearAlpha(); const prev = r.getRenderTarget();
+    r.setRenderTarget(this.target); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, camera);
+    r.setRenderTarget(prev); r.setClearColor(clear, alpha);
+    this.fresh = true;
+  }
+
+  /** (x, y) 픽셀의 부품 번호(0 = 아무것도 없음)와 깊이(없으면 null). 화면 좌표는 요소 기준 px */
+  read(r: WebGLRenderer, x: number, y: number): { id: number; depth: number | null } {
+    const W = this.target.width, H = this.target.height;
+    // 픽셀 (i, j)는 [i, i+1) 구간 — 반올림하면 반 픽셀 어긋나 경계의 핀을 옆 부품으로 읽는다
+    const px = Math.max(0, Math.min(W - 1, Math.floor(x))), py = Math.max(0, Math.min(H - 1, H - 1 - Math.floor(y)));
+    r.readRenderTargetPixels(this.target, px, py, 1, 1, this.px);
+    const b = (i: number) => (this.depth ? Math.round(this.px[i]! * 255) : this.px[i]!);
+    return { id: b(0) | (b(1) << 8) | (b(2) << 16), depth: this.depth ? this.px[3]! : null };
+  }
+
+  dispose() { this.target.dispose(); for (const m of this.owned) m.dispose(); for (const [, t] of this.twins) if (t instanceof InstancedMesh) t.dispose(); }
+}
+
+/** 번호 → 8비트씩 RGB (0~1). 렌더 타깃이 선형이라 그대로 바이트(또는 바이트/255)가 된다 */
+const encode = (n: number): [number, number, number] => [(n & 255) / 255, ((n >> 8) & 255) / 255, ((n >> 16) & 255) / 255];
 
 export class ModelViewer {
   readonly renderer: WebGLRenderer;
@@ -51,8 +140,14 @@ export class ModelViewer {
   private pinList: Pin[] = [];
   /** 핀을 바꾸면 다음 프레임에 화면 위치를 다시 알린다 (카메라가 그대로여도) */
   get pins(): Pin[] { return this.pinList; }
-  set pins(p: Pin[]) { this.pinList = p; this.dirty = true; }
+  set pins(p: Pin[]) { this.pinList = p; this.dirty = true; this.behindOf.clear(); this.occAt = -Infinity; }
   onFrame: ((pins: ScreenPin[]) => void) | null = null;
+  /** 핀 가림 판정: GPU ID 버퍼(기본) · 레이캐스트(성능 측정 · 정확도 비교용). 부품 id가 없는 표면 핀은 늘 레이캐스트 */
+  pinOcclusion: 'gpu' | 'ray' = 'gpu';
+  private ids: IdBuffer | null = null;
+  private behindOf = new Map<number, boolean>(); // 핀 번호 → 마지막 가림 판정
+  private occAt = -Infinity;
+  private occPending = false;
 
   constructor(readonly host: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -98,6 +193,7 @@ export class ModelViewer {
     });
     this.root = gltf.scene;
     this.scene.add(gltf.scene);
+    if (this.slots.some((s) => s.length)) { this.ids = new IdBuffer(this.renderer, this.slots); this.resize(); }
     const b = manifest.model.bounds;
     const c = new Vector3(...b.min).add(new Vector3(...b.max)).multiplyScalar(0.5);
     const size = new Vector3(...b.max).sub(new Vector3(...b.min)).length();
@@ -161,16 +257,31 @@ export class ModelViewer {
   // ── 고르기
   /** 화면 좌표(요소 기준 px)에서 맞은 부품 */
   pick(x: number, y: number): Hit | null {
-    if (!this.root) return null;
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ray = new Raycaster();
-    ray.firstHitOnly = true;
-    ray.setFromCamera(new Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), this.camera);
-    const hit = ray.intersectObject(this.root, true).find((h) => h.object.visible);
-    if (!hit) return null;
+    if (!this.root || !this.parts) return null;
+    const ray = this.rayAt(x, y);
+    let hit: Intersection | undefined; let index: number | undefined;
+    if (this.ids) {
+      // ID 버퍼로 부품을 찾고, 정확한 점은 그 부품 하나에만 레이캐스트
+      const k = this.idAt(x, y).id - 1;
+      if (k < 0) return null;
+      const probe = new Mesh();
+      for (const s of this.slots[k] ?? []) {
+        const out: Intersection[] = [];
+        probe.geometry = s.mesh.geometry; probe.material = s.mesh.material;
+        probe.matrixWorld.copy(this.instanceWorld(s.mesh, s.slot >= 0 ? s.slot : undefined));
+        probe.raycast(ray, out);
+        if (out[0] && (!hit || out[0].distance < hit.distance)) hit = { ...out[0], object: s.mesh, instanceId: s.slot >= 0 ? s.slot : undefined };
+      }
+      // 테두리 픽셀이라 그 부품에 안 맞으면 아래에서 장면 전체에 다시 쏜다
+      index = k;
+    }
+    if (!hit) {
+      hit = ray.intersectObject(this.root, true).find((h) => h.object.visible);
+      if (!hit) return null;
+      index = this.indexOfHit(hit.object as Mesh, hit.instanceId);
+    }
+    if (index === undefined) return null;
     const o = hit.object as Mesh;
-    const index = this.indexOfHit(o, hit.instanceId);
-    if (index === undefined || !this.parts) return null;
     const world = this.instanceWorld(o, hit.instanceId);
     const inv = world.clone().invert();
     const local = hit.point.clone().applyMatrix4(inv);
@@ -181,10 +292,7 @@ export class ModelViewer {
   /** 부품 id가 없는 모델: 맞은 표면 점 (모델 좌표) */
   pickSurface(x: number, y: number): Vec3 | null {
     if (!this.root) return null;
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ray = new Raycaster(); ray.firstHitOnly = true;
-    ray.setFromCamera(new Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), this.camera);
-    const hit = ray.intersectObject(this.root, true).find((h) => h.object.visible);
+    const hit = this.rayAt(x, y).intersectObject(this.root, true).find((h) => h.object.visible);
     return hit ? round(hit.point.clone().applyMatrix4(this.root.matrixWorld.clone().invert()).toArray() as Vec3) : null;
   }
 
@@ -281,10 +389,22 @@ export class ModelViewer {
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose();
     this.root?.traverse((o) => { if (o instanceof Mesh) { o.geometry.disposeBoundsTree?.(); o.geometry.dispose(); } });
-    this.renderer.dispose(); this.renderer.domElement.remove();
+    this.ids?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 
   // ── 내부
+  private rayAt(x: number, y: number): Raycaster {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ray = new Raycaster(); ray.firstHitOnly = true;
+    ray.setFromCamera(new Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), this.camera);
+    return ray;
+  }
+  /** ID 버퍼에서 읽기 — 마지막으로 그린 뒤 장면이 바뀌었으면 먼저 다시 그린다 */
+  private idAt(x: number, y: number) {
+    const ids = this.ids!;
+    if (!ids.fresh) { this.scene.updateMatrixWorld(); ids.draw(this.renderer, this.camera); }
+    return ids.read(this.renderer, x, y);
+  }
   private indexOfHit(o: Mesh, instanceId?: number): number | undefined {
     const idx = (o.userData?.instances ?? o.parent?.userData?.instances) as number[] | undefined;
     return o instanceof InstancedMesh ? idx?.[instanceId ?? -1] : idx?.[0];
@@ -321,6 +441,7 @@ export class ModelViewer {
   private resize() {
     const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+    this.ids?.setSize(w, h); // 고르기 · 가림에는 CSS 픽셀이면 충분하다 (모바일 메모리)
   }
   private tick() {
     if (this.anim) {
@@ -332,30 +453,48 @@ export class ModelViewer {
       this.dirty = true;
     }
     if (this.controls.update()) this.dirty = true;
-    if (!this.dirty) return;
+    if (!this.dirty) {
+      // 움직임이 멈췄다: 미뤄 둔 가림 판정을 지금 화면으로 한 번
+      if (this.occPending && this.onFrame) { this.occPending = false; this.occAt = performance.now(); this.onFrame(this.screenPins(true)); }
+      return;
+    }
     this.dirty = false;
     this.renderer.render(this.scene, this.camera);
-    if (this.onFrame) this.onFrame(this.screenPins());
+    if (this.ids) this.ids.fresh = false;
+    if (this.onFrame) {
+      // 핀 위치는 매 프레임, 가림은 OCCLUSION_MS마다 (그 사이엔 마지막 판정)
+      const now = performance.now(); const occ = now - this.occAt >= OCCLUSION_MS;
+      if (occ) this.occAt = now;
+      this.occPending = !occ;
+      this.onFrame(this.screenPins(occ));
+    }
   }
-  private screenPins(): ScreenPin[] {
+  private screenPins(occlusion: boolean): ScreenPin[] {
     const w = this.host.clientWidth; const h = this.host.clientHeight;
-    const toCam = new Vector3();
     return this.pins.map((p) => {
       const v = this.pinWorld(p);
       if (!v) return { ...p, x: 0, y: 0, visible: false, behind: false };
-      toCam.copy(this.camera.position).sub(v);
       const q = v.clone().project(this.camera);
       const visible = q.z < 1 && Math.abs(q.x) <= 1.05 && Math.abs(q.y) <= 1.05;
+      const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h;
       // 가려졌는지: 카메라 → 핀 사이에 다른 부품이 있으면 흐리게
-      let behind = false;
-      if (visible && this.root) {
-        const ray = new Raycaster(this.camera.position, v.clone().sub(this.camera.position).normalize(), 0, toCam.length() - 1.5);
-        // 핀이 붙은 부품 자신은 빼고 본다 (핀 점이 부품 표면 · 안쪽에 있으니까)
-        const own = this.indexOfId.get(p.partId);
-        behind = ray.intersectObject(this.root, true).some((h) => this.indexOfHit(h.object as Mesh, h.instanceId) !== own);
-      }
-      return { ...p, x: (q.x + 1) / 2 * w, y: (1 - q.y) / 2 * h, visible, behind };
+      if (occlusion || !this.behindOf.has(p.number)) this.behindOf.set(p.number, visible && this.isBehind(p, v, x, y));
+      return { ...p, x, y, visible, behind: visible && this.behindOf.get(p.number)! };
     });
+  }
+  private isBehind(p: Pin, v: Vector3, x: number, y: number): boolean {
+    if (!this.root) return false;
+    // 핀이 붙은 부품 자신은 빼고 본다 (핀 점이 부품 표면 · 안쪽에 있으니까)
+    const own = this.indexOfId.get(p.partId);
+    if (this.ids && own !== undefined && this.pinOcclusion === 'gpu') {
+      // 핀 픽셀에 보이는 게 다른 부품이고, 깊이를 알면 그게 핀보다 앞(1.5mm 넘게)에 있을 때만 가렸다
+      const { id, depth } = this.idAt(x, y);
+      if (id === 0 || id === own + 1) return false;
+      return depth === null || depth < -v.clone().applyMatrix4(this.camera.matrixWorldInverse).z - 1.5;
+    }
+    const toCam = this.camera.position.clone().sub(v);
+    const ray = new Raycaster(this.camera.position, v.clone().sub(this.camera.position).normalize(), 0, toCam.length() - 1.5);
+    return ray.intersectObject(this.root, true).some((h) => this.indexOfHit(h.object as Mesh, h.instanceId) !== own);
   }
 }
 

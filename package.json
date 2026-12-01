@@ -23,9 +23,11 @@
     "e2e": "node scripts/e2e.mjs",
     "e2e:isolated": "node scripts/e2e-isolated.mjs",
     "litor:roundtrip": "E2E_RUN=e2e/litor-roundtrip.mjs node scripts/e2e-isolated.mjs",
+    "perf:viewer": "node scripts/perf-viewer.mjs",
     "parts:catalog": "pnpm --filter @lefa/worker catalog"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.64.1"
   }
 }
