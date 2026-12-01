@@ -10,7 +10,8 @@ import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Alert, Button, Chip, EmptyState, NativeSelect, Progress, Tab, TabList, TabPanel, Tabs } from '@/ui';
-import { plural, timeAgo, type FeedPostData } from '@api/lib/view';
+import type { FeedPostData } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/library';
 
 export const clientLoader = apiClientLoader<typeof load>('library');
@@ -25,18 +26,18 @@ type Saved = Extract<Data, { tab: 'projects' }>;
 
 export default function LibraryPage() {
   const d = useLoaderData<typeof clientLoader>();
-  const router = useRouter();
+  const router = useRouter(); const t = useT();
   const tab = d.tab as Tab;
-  const href = (t: Tab) => (t === 'projects' ? '/library' : `/library?tab=${t}`);
+  const href = (k: Tab) => (k === 'projects' ? '/library' : `/library?tab=${k}`);
   return (
     <main className="lf-page">
-      <div className="lf-libhead"><h1 className="lf-title">Library</h1><span className="lf-caption">Things you saved</span></div>
-      <Tabs value={tab} defaultValue="projects" onValueChange={(t) => router.push(href(t as Tab), { scroll: false })} className="lf-libtabs">
-        <TabList aria-label="Library">{TABS.map(([t, l]) => <Tab key={t} value={t} count={d.counts[t] || undefined}>{l}</Tab>)}</TabList>
+      <div className="lf-libhead"><h1 className="lf-title">{t('Library')}</h1><span className="lf-caption">{t('Things you saved')}</span></div>
+      <Tabs value={tab} defaultValue="projects" onValueChange={(k) => router.push(href(k as Tab), { scroll: false })} className="lf-libtabs">
+        <TabList aria-label={t('Library')}>{TABS.map(([k, l]) => <Tab key={k} value={k} count={d.counts[k] || undefined}>{t(l)}</Tab>)}</TabList>
         {/* 탭 내용은 탭 패널 안에 (탭의 aria-controls가 가리키는 곳, 01-04) */}
         <TabPanel value={tab} className="lf-libpanel">
       {(tab === 'projects' || tab === 'posts') && (
-        <p className="lf-libhint"><MapPin size={16} aria-hidden /><span><span className="lf-hide-mobile">Looking for a 3D comment? Open it from its notification or a shared link — it takes you to the exact pin.</span><span className="lf-mobile-only">3D comments open from their notification or a shared link.</span></span></p>
+        <p className="lf-libhint"><MapPin size={16} aria-hidden /><span><span className="lf-hide-mobile">{t('Looking for a 3D comment? Open it from its notification or a shared link — it takes you to the exact pin.')}</span><span className="lf-mobile-only">{t('3D comments open from their notification or a shared link.')}</span></span></p>
       )}
       {d.tab === 'projects' && <SavedProjects d={d} />}
       {d.tab === 'posts' && <SavedPosts posts={d.posts} userId={d.userId} />}
@@ -52,67 +53,69 @@ export default function LibraryPage() {
 function LibraryToolbar({ categories, sort }: { categories: string[]; sort: Saved['sort'] }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams();
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (!v) n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
-  const has3d = sp.get('3d') === '1'; const buildable = sp.get('buildable') === '1';
+  const has3d = sp.get('3d') === '1'; const buildable = sp.get('buildable') === '1'; const t = useT();
   return (
     <div className="lf-toolbar__row lf-libtools">
       <div className="lf-scroll-x">
-        <NativeSelect aria-label="Category" value={sp.get('category') ?? ''} onChange={(e) => set('category', e.target.value)} style={{ width: 170 }}>
-          <option value="">All categories</option>
+        <NativeSelect aria-label={t('Category')} value={sp.get('category') ?? ''} onChange={(e) => set('category', e.target.value)} style={{ width: 170 }}>
+          <option value="">{t('All categories')}</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </NativeSelect>
-        <Chip selected={buildable} onClick={() => set('buildable', buildable ? null : '1')}>Buildable</Chip>
-        <Chip selected={has3d} onClick={() => set('3d', has3d ? null : '1')}>3D available</Chip>
+        <Chip selected={buildable} onClick={() => set('buildable', buildable ? null : '1')}>{t('Buildable')}</Chip>
+        <Chip selected={has3d} onClick={() => set('3d', has3d ? null : '1')}>{t('3D available')}</Chip>
       </div>
-      <NativeSelect aria-label="Sort" value={sort} onChange={(e) => set('sort', e.target.value === 'saved' ? null : e.target.value)} style={{ width: 160 }}>
-        <option value="saved">Recently saved</option><option value="updated">Recently updated</option><option value="title">Title</option>
+      <NativeSelect aria-label={t('Sort')} value={sort} onChange={(e) => set('sort', e.target.value === 'saved' ? null : e.target.value)} style={{ width: 160 }}>
+        <option value="saved">{t('Recently saved')}</option><option value="updated">{t('Recently updated')}</option><option value="title">{t('Title')}</option>
       </NativeSelect>
     </div>
   );
 }
 
 function SavedProjects({ d }: { d: Saved }) {
-  const router = useRouter();
-  if (!d.counts.projects) return <EmptyState icon={<Bookmark size={20} />} title="Nothing saved yet" description="Tap the bookmark on any project to keep it here." actions={<LinkButton href="/explore?view=gallery" variant="primary">Browse the gallery</LinkButton>} />;
+  const router = useRouter(); const t = useT();
+  if (!d.counts.projects) return <EmptyState icon={<Bookmark size={20} />} title={t('Nothing saved yet')} description={t('Tap the bookmark on any project to keep it here.')} actions={<LinkButton href="/explore?view=gallery" variant="primary">{t('Browse the gallery')}</LinkButton>} />;
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       <CollectionsStrip list={d.collections} mine />
       <LibraryToolbar categories={d.categories} sort={d.sort} />
       {d.projects.length ? <div className="lf-grid">{d.projects.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
-        : <EmptyState icon={<Bookmark size={20} />} title="No saved projects match" description="Remove a filter to see everything you saved." actions={<Button variant="primary" onClick={() => router.replace('/library', { scroll: false })}>Clear filters</Button>} />}
+        : <EmptyState icon={<Bookmark size={20} />} title={t('No saved projects match')} description={t('Remove a filter to see everything you saved.')} actions={<Button variant="primary" onClick={() => router.replace('/library', { scroll: false })}>{t('Clear filters')}</Button>} />}
     </div>
   );
 }
 
 function SavedPosts({ posts, userId }: { posts: FeedPostData[]; userId: string }) {
+  const t = useT();
   return posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((p) => <PostCard key={p.id} p={p} viewerId={userId} />)}</div>
-    : <EmptyState icon={<Bookmark size={20} />} title="No saved posts" description="Save posts to read them later." />;
+    : <EmptyState icon={<Bookmark size={20} />} title={t('No saved posts')} description={t('Save posts to read them later.')} />;
 }
 
 function MyParts({ inv, build, colors }: Pick<Parts, 'inv' | 'build' | 'colors'>) {
+  const t = useT();
   return (
     <div className="lf-stack" style={{ gap: 20 }}>
-      {inv.checks > 0 && <Alert tone="warning" title={`${plural(inv.checks, 'line needs', 'lines need')} a check`}>We couldn’t match them to one part for sure. Until you confirm them, they don’t count toward “Build this”.</Alert>}
+      {inv.checks > 0 && <Alert tone="warning" title={t.plural(inv.checks, 'line needs a check', 'lines need a check')}>{t('We couldn’t match them to one part for sure. Until you confirm them, they don’t count toward “Build this”.')}</Alert>}
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <div className="lf-stack" style={{ gap: 2 }}><h2 className="lf-h2">{plural(inv.pieces, 'piece')} · {plural(inv.kinds, 'kind')}</h2><p className="lf-caption">Parts you own. Build this on any project compares its parts list with these.</p></div>
-        <div className="lf-row" style={{ gap: 8 }}><LinkButton href="/parts" variant="ghost">Find parts</LinkButton><AddPart colors={colors} /><ImportParts /></div>
+        <div className="lf-stack" style={{ gap: 2 }}><h2 className="lf-h2">{t.plural(inv.pieces, 'piece')} · {t.plural(inv.kinds, 'kind')}</h2><p className="lf-caption">{t('Parts you own. Build this on any project compares its parts list with these.')}</p></div>
+        <div className="lf-row" style={{ gap: 8 }}><LinkButton href="/parts" variant="ghost">{t('Find parts')}</LinkButton><AddPart colors={colors} /><ImportParts /></div>
       </div>
       <div className="lf-two-col">
         <div style={{ minWidth: 0 }}>{inv.rows.length ? <InventoryTable rows={inv.rows} />
-          : <EmptyState icon={<Boxes size={20} />} title="No parts yet" description="Import a BrickLink or Rebrickable list, add parts by hand, or use “I built this” on a project." />}</div>
+          : <EmptyState icon={<Boxes size={20} />} title={t('No parts yet')} description={t('Import a BrickLink or Rebrickable list, add parts by hand, or use “I built this” on a project.')} />}</div>
         <aside className="lf-stack" style={{ gap: 16 }}>
-          <section className="lf-panel lf-stack" style={{ gap: 14 }} aria-label="What you can build">
-            <h2 className="lf-h2">What you can build</h2>
+          <section className="lf-panel lf-stack" style={{ gap: 14 }} aria-label={t('What you can build')}>
+            <h2 className="lf-h2">{t('What you can build')}</h2>
             {build.length ? build.map((b) => (
               <Link key={b.id} href={`/projects/${b.id}?tab=parts`} className="lf-canbuild">
                 <span className="lf-row lf-row--between"><span style={{ fontSize: 14, fontWeight: 500 }}>{b.title}</span><span className="lf-caption">{b.owned}%</span></span>
-                <Progress value={b.owned} tone={b.owned === 100 ? 'success' : 'neutral'} label={`${b.title}: pieces you own`} />
-                <span className="lf-caption">{b.missing ? `${plural(b.missing, 'piece')} missing` : 'You have every piece'}</span>
+                <Progress value={b.owned} tone={b.owned === 100 ? 'success' : 'neutral'} label={t('{title}: pieces you own', { title: b.title })} />
+                <span className="lf-caption">{b.missing ? t('{pieces} missing', { pieces: t.plural(b.missing, 'piece') }) : t('You have every piece')}</span>
               </Link>
-            )) : <p className="lf-caption">Save projects with a 3D model to see how much of each you can build.</p>}
+            )) : <p className="lf-caption">{t('Save projects with a 3D model to see how much of each you can build.')}</p>}
           </section>
-          <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label="About matching">
-            <h2 className="lf-h2">How matching works</h2>
-            <p className="lf-caption">Parts use LDraw numbers and colours, the same as 3D models on Lefa. BrickLink numbers are matched through the LDraw library; anything we can’t match for sure is marked “Needs a check”.</p>
+          <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t('About matching')}>
+            <h2 className="lf-h2">{t('How matching works')}</h2>
+            <p className="lf-caption">{t('Parts use LDraw numbers and colours, the same as 3D models on Lefa. BrickLink numbers are matched through the LDraw library; anything we can’t match for sure is marked “Needs a check”.')}</p>
           </section>
         </aside>
       </div>
@@ -121,16 +124,17 @@ function MyParts({ inv, build, colors }: Pick<Parts, 'inv' | 'build' | 'colors'>
 }
 
 function Wanted({ lists }: { lists: WantedData['lists'] }) {
-  if (!lists.length) return <EmptyState icon={<ListChecks size={20} />} title="No Wanted Lists yet" description="Open a project’s Parts tab and choose “Save as Wanted List” to collect what you’re missing." actions={<LinkButton href="/library?tab=parts" variant="primary">My parts</LinkButton>} />;
+  const t = useT();
+  if (!lists.length) return <EmptyState icon={<ListChecks size={20} />} title={t('No Wanted Lists yet')} description={t('Open a project’s Parts tab and choose “Save as Wanted List” to collect what you’re missing.')} actions={<LinkButton href="/library?tab=parts" variant="primary">{t('My parts')}</LinkButton>} />;
   return (
     <div className="lf-stack" style={{ gap: 12, maxWidth: 760 }}>
       {lists.map((l) => (
         <Link key={l.id} href={`/library/wanted/${l.id}`} className="lf-panel lf-row lf-row--between" style={{ gap: 16 }}>
           <span className="lf-stack" style={{ gap: 4, minWidth: 0 }}>
             <span style={{ fontWeight: 500 }}>{l.name}</span>
-            <span className="lf-caption">{plural(l.kinds, 'kind')} · {plural(l.pieces, 'piece')}{l.received ? ` · ${l.received.toLocaleString('en')} received` : ''} · updated {timeAgo(l.updatedAt)}</span>
+            <span className="lf-caption">{t.plural(l.kinds, 'kind')} · {t.plural(l.pieces, 'piece')}{l.received ? ` · ${t('{n} received', { n: t.num(l.received) })}` : ''} · {t('updated {ago}', { ago: t.ago(l.updatedAt) })}</span>
           </span>
-          <span className="lf-caption">{l.received >= l.pieces ? 'Done' : 'Open'}</span>
+          <span className="lf-caption">{l.received >= l.pieces ? t('Done') : t.ctx('Open', 'state')}</span>
         </Link>
       ))}
     </div>

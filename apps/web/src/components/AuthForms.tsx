@@ -3,20 +3,21 @@ import { useActionState, useEffect, useState, useTransition } from 'react';
 import { Alert, Button, Checkbox, Field, Input, useToast } from 'ultima-ds';
 import { appealSuspension, login, requestReset, resetPassword, signup, type FormState } from '@/actions/auth';
 import { AppealDialog } from '@/components/Moderation';
+import { useT } from '@/lib/i18n';
 
 const errorBox = (s: FormState) => s?.error ? <Alert tone="danger" title={s.error} /> : null;
 
 /** 정지된 계정 (Figma MOD06): 로그인 대신 사유 · 기간과 이의 제기 */
 function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormState>['suspended']>; email: string; password: string }) {
-  const [open, setOpen] = useState(false); const [sent, setSent] = useState(false);
+  const [open, setOpen] = useState(false); const [sent, setSent] = useState(false); const t = useT();
   const until = new Date(s.until);
   const forever = until.getFullYear() - new Date().getFullYear() > 50;
   return (
     <div className="lf-stack" style={{ gap: 12 }} role="alert">
-      <h2 className="lf-h2">{forever ? 'Your account is suspended' : `Your account is suspended until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}</h2>
-      <p className="lf-caption">Reason: {s.reason}.{s.message ? ` “${s.message}”` : ''}</p>
-      <p className="lf-caption">While suspended you can’t log in, and your projects and posts aren’t shown to others. Nothing is deleted.</p>
-      {sent ? <Alert tone="success" title="Appeal sent — a different person will look at it." /> : <div><Button variant="primary" onClick={() => setOpen(true)}>Appeal</Button></div>}
+      <h2 className="lf-h2">{forever ? t('Your account is suspended') : t('Your account is suspended until {date}', { date: t.locale === 'en' ? until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : t.date(until, { day: 'numeric', month: 'short', year: 'numeric' }) })}</h2>
+      <p className="lf-caption">{t('Reason: {reason}.', { reason: s.reason })}{s.message ? ` “${s.message}”` : ''}</p>
+      <p className="lf-caption">{t('While suspended you can’t log in, and your projects and posts aren’t shown to others. Nothing is deleted.')}</p>
+      {sent ? <Alert tone="success" title={t('Appeal sent — a different person will look at it.')} /> : <div><Button variant="primary" onClick={() => setOpen(true)}>{t('Appeal')}</Button></div>}
       <AppealDialog open={open} onOpenChange={setOpen} reason={s.reason} kind="account"
         send={async (body) => { const r = await appealSuspension(email, password, body); if (r.ok) setSent(true); return r; }} />
     </div>
@@ -25,70 +26,74 @@ function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormStat
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(login, undefined);
-  const [pw, setPw] = useState('');
+  const [pw, setPw] = useState(''); const t = useT();
   if (state?.suspended) return <Suspended s={state.suspended} email={state.fields?.email ?? ''} password={pw} />;
   return (
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
       <input type="hidden" name="next" value={next} />
-      <Field label="Email"><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
-      <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
-      <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">Forgot password?</Link></div>
-      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>Log in</Button>
+      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
+      <Field label={t('Password')}><Input name="password" type="password" autoComplete="current-password" required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
+      <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">{t('Forgot password?')}</Link></div>
+      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Log in')}</Button>
       <OrGoogle next={next} />
-      <p className="lf-caption" style={{ textAlign: 'center' }}>New to Lefa? <Link className="lf-link" href={`/signup?next=${encodeURIComponent(next)}`}>Sign up</Link></p>
+      <p className="lf-caption" style={{ textAlign: 'center' }}>{t('New to Lefa?')} <Link className="lf-link" href={`/signup?next=${encodeURIComponent(next)}`}>{t('Sign up')}</Link></p>
     </form>
   );
 }
 
 export function SignupForm({ next }: { next: string }) {
-  const [state, action, pending] = useActionState(signup, undefined);
+  const [state, action, pending] = useActionState(signup, undefined); const t = useT();
+  // 문장 안의 링크 두 개: 번역문의 {terms} · {privacy} 자리에 끼운다
+  const googleNote = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle when you first post.').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+    part === '{terms}' ? <Link key={i} className="lf-link" href="/terms">{t('Terms')}</Link> : part === '{privacy}' ? <Link key={i} className="lf-link" href="/privacy">{t('Privacy Policy')}</Link> : part);
   return (
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
       <input type="hidden" name="next" value={next} />
-      <Field label="Name"><Input name="name" autoComplete="name" defaultValue={state?.fields?.name} required size="lg" /></Field>
-      <Field label="Email"><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
-      <Field label="Password" helper="At least 8 characters, including a number"><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>
-      <Checkbox name="agree" label="I agree to the Terms and Privacy Policy" />
-      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>Create account</Button>
+      <Field label={t('Name')}><Input name="name" autoComplete="name" defaultValue={state?.fields?.name} required size="lg" /></Field>
+      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
+      <Field label={t('Password')} helper={t('At least 8 characters, including a number')}><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>
+      <Checkbox name="agree" label={t('I agree to the Terms and Privacy Policy')} />
+      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Create account')}</Button>
       <OrGoogle next={next} />
-      <p className="lf-caption">By continuing with Google, you agree to the <Link className="lf-link" href="/terms">Terms</Link> and <Link className="lf-link" href="/privacy">Privacy Policy</Link>. You’ll pick your @handle when you first post.</p>
-      <p className="lf-caption" style={{ textAlign: 'center' }}>Already have an account? <Link className="lf-link" href={`/login?next=${encodeURIComponent(next)}`}>Log in</Link></p>
+      <p className="lf-caption">{googleNote}</p>
+      <p className="lf-caption" style={{ textAlign: 'center' }}>{t('Already have an account?')} <Link className="lf-link" href={`/login?next=${encodeURIComponent(next)}`}>{t('Log in')}</Link></p>
     </form>
   );
 }
 
 export function ResetRequestForm() {
-  const [state, action, pending] = useActionState(requestReset, undefined);
+  const [state, action, pending] = useActionState(requestReset, undefined); const t = useT();
   return (
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
-      <Field label="Email"><Input name="email" type="email" autoComplete="email" required size="lg" /></Field>
-      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>Send reset link</Button>
+      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" required size="lg" /></Field>
+      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Send reset link')}</Button>
     </form>
   );
 }
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [state, action, pending] = useActionState(resetPassword, undefined);
+  const [state, action, pending] = useActionState(resetPassword, undefined); const t = useT();
   return (
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
       <input type="hidden" name="token" value={token} />
-      <Field label="New password" helper="At least 8 characters, including a number"><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>
-      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>Set password</Button>
+      <Field label={t('New password')} helper={t('At least 8 characters, including a number')}><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>
+      <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Set password')}</Button>
     </form>
   );
 }
 
 /** “or” + Continue with Google. API로 가는 주소라 문서 전체 이동(<a>) — 설정이 없으면 API가 로그인 화면으로 돌려보내며 알린다 */
 export function OrGoogle({ next }: { next: string }) {
+  const t = useT();
   return (
     <>
-      <div className="lf-or" role="separator"><span>or</span></div>
+      <div className="lf-or" role="separator"><span>{t('or')}</span></div>
       <a className="ult-button" data-variant="secondary" data-size="lg" data-full href={`/api/auth/google?next=${encodeURIComponent(next)}`}>
-        <span className="ult-button__icon" aria-hidden><GoogleMark /></span><span className="ult-button__label">Continue with Google</span>
+        <span className="ult-button__icon" aria-hidden><GoogleMark /></span><span className="ult-button__label">{t('Continue with Google')}</span>
       </a>
     </>
   );
@@ -101,17 +106,17 @@ const GoogleMark = () => (
 /** 재설정 메일 다시 보내기 — 60초 뒤에 */
 export function ResendReset({ email }: { email: string }) {
   const [left, setLeft] = useState(60);
-  const [pending, start] = useTransition(); const { toast } = useToast();
-  useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((x) => x - 1), 1000); return () => clearTimeout(t); }, [left]);
+  const [pending, start] = useTransition(); const { toast } = useToast(); const t = useT();
+  useEffect(() => { if (left <= 0) return; const id = setTimeout(() => setLeft((x) => x - 1), 1000); return () => clearTimeout(id); }, [left]);
   const resend = () => start(async () => {
     const f = new FormData(); f.set('email', email);
     await requestReset(undefined, f);
-    toast({ title: 'We sent another link', tone: 'success' }); setLeft(60);
+    toast({ title: t('We sent another link'), tone: 'success' }); setLeft(60);
   });
   return (
-    <p className="lf-caption" aria-live="polite">Didn’t get it? {left > 0
-      ? <>Resend in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</>
-      : <button type="button" className="lf-link lf-linkbtn" disabled={pending} onClick={resend}>Resend</button>}
+    <p className="lf-caption" aria-live="polite">{t('Didn’t get it?')} {left > 0
+      ? <>{t('Resend in {time}', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}</>
+      : <button type="button" className="lf-link lf-linkbtn" disabled={pending} onClick={resend}>{t('Resend')}</button>}
     </p>
   );
 }

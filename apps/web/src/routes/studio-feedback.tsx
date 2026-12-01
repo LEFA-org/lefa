@@ -11,7 +11,7 @@ import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { EmptyState, Tag } from '@/ui';
-import { timeAgo } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-feedback';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-feedback');
@@ -25,7 +25,7 @@ const where = (f: Item) => (f.targetKind === 'post' ? `/posts/${f.targetId}?mode
 
 export default function FeedbackPage() {
   const { status, filters, items, counts, projects, posts, versions, selected, replies, viewerId } = useLoaderData<typeof clientLoader>();
-  const sp = useSearchParams(); const path = usePathname(); const router = useRouter(); const { toast } = useToast();
+  const sp = useSearchParams(); const path = usePathname(); const router = useRouter(); const { toast } = useToast(); const t = useT();
   const go = (patch: Record<string, string | null>) => { const q = new URLSearchParams(sp); for (const [k, v] of Object.entries(patch)) { if (v) q.set(k, v); else q.delete(k); } router.replace(`${path}?${q}`, { scroll: false }); };
   const [reply, setReply] = useState(''); const [pending, start] = useTransition();
   // 일괄 처리 (04-09, Figma S04 bulk): 고른 핀을 해결 · 다시 열기. 확인 대화상자 → 부분 실패는 까닭과 함께
@@ -40,108 +40,108 @@ export default function FeedbackPage() {
   });
   const send = () => selected && reply.trim() && start(async () => {
     const r = await addComment(selected.targetKind, selected.targetId, reply, selected.commentId);
-    if (!r.ok) toast({ title: r.error ?? 'Could not reply', tone: 'danger' }); else { setReply(''); router.refresh(); }
+    if (!r.ok) toast({ title: r.error ?? t('Could not reply'), tone: 'danger' }); else { setReply(''); router.refresh(); }
   });
   const resolve = (s: 'open' | 'resolved') => selected && start(async () => {
     const r = await setAnnotationStatus(selected.commentId, s);
-    if (!r.ok) toast({ title: r.error ?? 'Could not update', tone: 'danger' }); else toast({ title: s === 'resolved' ? 'Marked resolved' : 'Reopened', tone: 'success' });
+    if (!r.ok) toast({ title: r.error ?? t('Could not update'), tone: 'danger' }); else toast({ title: s === 'resolved' ? t('Marked resolved') : t('Reopened'), tone: 'success' });
     router.refresh();
   });
   return (
     <div className="lf-stack lf-sf" style={{ gap: 16 }}>
-      <div><h1 className="lf-title">Feedback</h1><span className="lf-caption">3D comments on all your projects and posts</span></div>
-      <div className="lf-row lf-row--wrap" role="tablist" aria-label="Status" style={{ gap: 8 }}>
+      <div><h1 className="lf-title">{t('Feedback')}</h1><span className="lf-caption">{t('3D comments on all your projects and posts')}</span></div>
+      <div className="lf-row lf-row--wrap" role="tablist" aria-label={t('Status')} style={{ gap: 8 }}>
         {STATUS.map(([s, l]) => (
           <button key={s} type="button" role="tab" aria-selected={status === s} className="lf-sf__status" data-status={s} onClick={() => go({ status: s === 'open' ? null : s, c: null })}>
-            <span className="lf-sf__dot" />{l}<b>{counts[s]}</b>
+            <span className="lf-sf__dot" />{t.ctx(l, 'status')}<b>{counts[s]}</b>
           </button>
         ))}
       </div>
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-        <QuerySelect name="project" value={filters.project} label="Project" options={[['', 'All projects'], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
-        <QuerySelect name="post" value={filters.post} label="Where" options={[['', 'All posts'], ['project', 'Project 3D tab only'], ...posts.map((p) => [p.id, p.title] as [string, string])]} />
-        <QuerySelect name="v" value={filters.v} label="Version" options={[['', 'All versions'], ...versions.map((v) => [String(v), `v${v}`] as [string, string])]} />
-        <QuerySelect name="who" value={filters.who} label="Who" options={[['', 'Anyone'], ['others', 'Others'], ['me', 'Me']]} />
-        <QuerySelect name="days" value={filters.days} label="When" options={[['', 'Any time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']]} />
+        <QuerySelect name="project" value={filters.project} label={t('Project')} options={[['', t('All projects')], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
+        <QuerySelect name="post" value={filters.post} label={t('Where')} options={[['', t('All posts')], ['project', t('Project 3D tab only')], ...posts.map((p) => [p.id, p.title] as [string, string])]} />
+        <QuerySelect name="v" value={filters.v} label={t('Version')} options={[['', t('All versions')], ...versions.map((v) => [String(v), `v${v}`] as [string, string])]} />
+        <QuerySelect name="who" value={filters.who} label={t('Who')} options={[['', t('Anyone')], ['others', t('Others')], ['me', t('Me')]]} />
+        <QuerySelect name="days" value={filters.days} label={t('When')} options={[['', t('Any time')], ['7', t('Last {n} days', { n: 7 })], ['30', t('Last {n} days', { n: 30 })], ['90', t('Last {n} days', { n: 90 })]]} />
       </div>
       {/* 일괄 처리 결과는 목록이 비어도 (모두 해결 · 다시 열어 이 탭에서 빠져도) 보인다 */}
       {result && (result.failed.length
-        ? <Alert tone="warning" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done} of ${result.done + result.failed.length}`}>
-            {result.failed.map((f) => `${f.number ? `#${f.number}` : 'One'}: ${f.error}`).join(' ')} The others are done; the ones left are still selected.
+        ? <Alert tone="warning" title={t(result.status === 'resolved' ? 'Resolved {n} of {total}' : 'Reopened {n} of {total}', { n: result.done, total: result.done + result.failed.length })}>
+            {result.failed.map((f) => `${f.number ? `#${f.number}` : t('One')}: ${f.error}`).join(' ')} {t('The others are done; the ones left are still selected.')}
           </Alert>
-        : <Alert tone="success" title={`${result.status === 'resolved' ? 'Resolved' : 'Reopened'} ${result.done}`} />)}
-      {items.length === 0 ? <EmptyState icon={<MapPin size={20} />} title="No feedback here" description="When someone pins a comment to a part of your model, it shows up here." /> : (
+        : <Alert tone="success" title={t(result.status === 'resolved' ? 'Resolved {n}' : 'Reopened {n}', { n: result.done })} />)}
+      {items.length === 0 ? <EmptyState icon={<MapPin size={20} />} title={t('No feedback here')} description={t('When someone pins a comment to a part of your model, it shows up here.')} /> : (
         <div className="lf-sf__split">
           <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
           {picked.size > 0 && (
-            <div className="lf-panel lf-sf__bulk" role="region" aria-label="Selected comments">
-              <b>{picked.size} selected</b>
+            <div className="lf-panel lf-sf__bulk" role="region" aria-label={t('Selected comments')}>
+              <b>{t('{n} selected', { n: picked.size })}</b>
               <span className="lf-grow" />
-              <Button size="sm" variant="ghost" leadingIcon={<Check size={14} />} onClick={() => setConfirm('resolved')}>Mark resolved</Button>
-              <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => setConfirm('open')}>Reopen</Button>
-              <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear</Button>
+              <Button size="sm" variant="ghost" leadingIcon={<Check size={14} />} onClick={() => setConfirm('resolved')}>{t('Mark resolved')}</Button>
+              <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => setConfirm('open')}>{t('Reopen')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>{t('Clear')}</Button>
             </div>
           )}
-          <ul className="lf-panel lf-sf__list" aria-label="Feedback">
+          <ul className="lf-panel lf-sf__list" aria-label={t('Feedback')}>
             {items.map((f) => (
               <li key={f.commentId} className="lf-sf__li">
-                <label className="lf-sf__pick"><Checkbox aria-label={`Select #${f.number}`} checked={picked.has(f.commentId)} onChange={(e) => toggle(f.commentId, e.currentTarget.checked)} /></label>
+                <label className="lf-sf__pick"><Checkbox aria-label={t('Select #{n}', { n: f.number })} checked={picked.has(f.commentId)} onChange={(e) => toggle(f.commentId, e.currentTarget.checked)} /></label>
                 <button type="button" className="lf-sf__item" aria-current={selected?.commentId === f.commentId || undefined} onClick={() => go({ c: f.commentId })}>
                   <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
                   <span className="lf-grow lf-stack" style={{ gap: 3, minWidth: 0 }}>
-                    <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span style={{ flex: 'none' }}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1">{f.partName ?? 'Surface point'}</b></span>
+                    <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span style={{ flex: 'none' }}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1">{f.partName ?? t('Surface point')}</b></span>
                     <span className="lf-clamp2" style={{ fontSize: 14 }}>{f.body}</span>
-                    <span className="lf-caption lf-row lf-row--wrap" style={{ gap: 6 }}>{f.author.displayName} · {timeAgo(f.createdAt)} · {f.replies} repl{f.replies === 1 ? 'y' : 'ies'}
-                      {f.status === 'needs_review' ? <Tag color="warning" dot>v{f.revision} · {REASON[f.rebase?.reason ?? ''] ?? 'needs a check'}</Tag> : <Tag color="neutral">v{f.revision}</Tag>}{f.targetKind === 'post' && <Tag color="neutral">On a post</Tag>}</span>
+                    <span className="lf-caption lf-row lf-row--wrap" style={{ gap: 6 }}>{f.author.displayName} · {t.ago(f.createdAt)} · {t.plural(f.replies, 'reply', 'replies')}
+                      {f.status === 'needs_review' ? <Tag color="warning" dot>v{f.revision} · {t(REASON[f.rebase?.reason ?? ''] ?? 'needs a check')}</Tag> : <Tag color="neutral">v{f.revision}</Tag>}{f.targetKind === 'post' && <Tag color="neutral">{t('On a post')}</Tag>}</span>
                   </span>
-                  <span className="lf-sf__go">{f.status === 'needs_review' ? <><AlertTriangle size={14} />Review anchor</> : <><Box size={14} />View in 3D</>}</span>
+                  <span className="lf-sf__go">{f.status === 'needs_review' ? <><AlertTriangle size={14} />{t('Review anchor')}</> : <><Box size={14} />{t('View in 3D')}</>}</span>
                 </button>
               </li>
             ))}
           </ul>
           </div>
           {selected && (
-            <aside className="lf-panel lf-sf__thread" aria-label="Thread">
+            <aside className="lf-panel lf-sf__thread" aria-label={t('Thread')}>
               <div className="lf-row" style={{ gap: 10, alignItems: 'flex-start' }}>
                 <span className="lf-pin lf-pin--static" data-status={selected.status}>{selected.number}</span>
-                <div className="lf-grow" style={{ minWidth: 0 }}><b style={{ fontWeight: 500 }}>{selected.partName?.split(' · ')[0] ?? 'Surface point'}</b><div className="lf-caption">{selected.projectTitle}{selected.partName ? ` · ${selected.partName}` : ''} · v{selected.revision}</div></div>
-                <IconButton size="sm" variant="ghost" icon={<Link2 size={16} />} aria-label="Copy link" onClick={() => { void navigator.clipboard?.writeText(location.origin + where(selected)); toast({ title: 'Link copied', tone: 'success' }); }} />
-                <DropdownMenu aria-label="More" width={200} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label="More" />}>
-                  <MenuItem onClick={() => router.push(selected.targetKind === 'post' ? `/posts/${selected.targetId}` : `/projects/${selected.projectId}`)}>Open {selected.targetKind}</MenuItem>
-                  <MenuItem onClick={() => router.push(`/studio/projects/${selected.projectId}/versions`)}>Model versions</MenuItem>
+                <div className="lf-grow" style={{ minWidth: 0 }}><b style={{ fontWeight: 500 }}>{selected.partName?.split(' · ')[0] ?? t('Surface point')}</b><div className="lf-caption">{selected.projectTitle}{selected.partName ? ` · ${selected.partName}` : ''} · v{selected.revision}</div></div>
+                <IconButton size="sm" variant="ghost" icon={<Link2 size={16} />} aria-label={t('Copy link')} onClick={() => { void navigator.clipboard?.writeText(location.origin + where(selected)); toast({ title: t('Link copied'), tone: 'success' }); }} />
+                <DropdownMenu aria-label={t('More')} width={200} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More')} />}>
+                  <MenuItem onClick={() => router.push(selected.targetKind === 'post' ? `/posts/${selected.targetId}` : `/projects/${selected.projectId}`)}>{selected.targetKind === 'post' ? t('Open post') : t('Open project')}</MenuItem>
+                  <MenuItem onClick={() => router.push(`/studio/projects/${selected.projectId}/versions`)}>{t('Model versions')}</MenuItem>
                 </DropdownMenu>
               </div>
-              <LinkButton href={where(selected)} size="sm" full icon={<MapPin size={14} />}>{selected.status === 'needs_review' ? 'Review anchor in 3D' : 'View location in 3D'}</LinkButton>
-              {selected.status === 'needs_review' && <p className="lf-caption lf-warning-text">The model changed here in a newer version ({REASON[selected.rebase?.reason ?? ''] ?? 'changed'}). Check whether the comment still applies.</p>}
+              <LinkButton href={where(selected)} size="sm" full icon={<MapPin size={14} />}>{selected.status === 'needs_review' ? t('Review anchor in 3D') : t('View location in 3D')}</LinkButton>
+              {selected.status === 'needs_review' && <p className="lf-caption lf-warning-text">{t('The model changed here in a newer version ({reason}). Check whether the comment still applies.', { reason: t(REASON[selected.rebase?.reason ?? ''] ?? 'changed') })}</p>}
               <div className="lf-sf__msgs">
-                <div className="lf-sf__msg"><CreatorAvatar c={selected.author} size="xs" /><div><div className="lf-row" style={{ gap: 6 }}><b>{selected.author.displayName}</b><span className="lf-caption">{timeAgo(selected.createdAt)}</span></div><p>{selected.body}</p></div></div>
+                <div className="lf-sf__msg"><CreatorAvatar c={selected.author} size="xs" /><div><div className="lf-row" style={{ gap: 6 }}><b>{selected.author.displayName}</b><span className="lf-caption">{t.ago(selected.createdAt)}</span></div><p>{selected.body}</p></div></div>
                 {replies.map((r) => (
                   <div key={r.id} className="lf-sf__msg lf-sf__msg--reply"><CreatorAvatar c={r.author} size="xs" /><div className="lf-grow">
-                    <div className="lf-row" style={{ gap: 6 }}><b>{r.author.displayName}</b>{r.author.id === viewerId && <Tag color="neutral">You</Tag>}<span className="lf-caption">{timeAgo(r.createdAt)}</span></div>
+                    <div className="lf-row" style={{ gap: 6 }}><b>{r.author.displayName}</b>{r.author.id === viewerId && <Tag color="neutral">{t('You')}</Tag>}<span className="lf-caption">{t.ago(r.createdAt)}</span></div>
                     <p>{r.body}</p>
-                    {r.mine && <button type="button" className="lf-sf__mini" onClick={() => start(async () => { await deleteComment(r.id); router.refresh(); })}>Delete</button>}
+                    {r.mine && <button type="button" className="lf-sf__mini" onClick={() => start(async () => { await deleteComment(r.id); router.refresh(); })}>{t('Delete')}</button>}
                   </div></div>
                 ))}
               </div>
-              <Textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Reply…" aria-label="Reply" maxLength={4000} />
+              <Textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder={t('Reply…')} aria-label={t('Reply')} maxLength={4000} />
               <div className="lf-row lf-row--between">
-                {selected.status === 'resolved' ? <Tag color="success" dot>Resolved</Tag> : selected.status === 'needs_review' ? <Tag color="warning" dot>Needs review</Tag> : <Tag color="info" dot>Open</Tag>}
+                {selected.status === 'resolved' ? <Tag color="success" dot>{t('Resolved')}</Tag> : selected.status === 'needs_review' ? <Tag color="warning" dot>{t('Needs review')}</Tag> : <Tag color="info" dot>{t.ctx('Open', 'status')}</Tag>}
                 <div className="lf-row">
-                  <Button size="sm" variant="secondary" loading={pending} disabled={!reply.trim()} onClick={send}>Reply</Button>
+                  <Button size="sm" variant="secondary" loading={pending} disabled={!reply.trim()} onClick={send}>{t('Reply')}</Button>
                   {selected.status === 'resolved'
-                    ? <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => resolve('open')}>Reopen</Button>
-                    : <Button size="sm" variant="primary" leadingIcon={<Check size={14} />} onClick={() => resolve('resolved')}>Resolve</Button>}
+                    ? <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => resolve('open')}>{t('Reopen')}</Button>
+                    : <Button size="sm" variant="primary" leadingIcon={<Check size={14} />} onClick={() => resolve('resolved')}>{t('Resolve')}</Button>}
                 </div>
               </div>
-              <p className="lf-caption">Only project managers can resolve. Authors can edit or delete their own comments.</p>
+              <p className="lf-caption">{t('Only project managers can resolve. Authors can edit or delete their own comments.')}</p>
             </aside>
           )}
         </div>
       )}
-      <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} size="md" title={`${confirm === 'resolved' ? 'Resolve' : 'Reopen'} ${pickedItems.length} ${pickedItems.length === 1 ? 'comment' : 'comments'}?`}
-        description={confirm === 'resolved' ? 'Their authors are told. You can reopen any of them later.' : 'They show as open again.'}
-        footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>Cancel</Button><Button variant="primary" loading={pending} onClick={() => confirm && runBulk(confirm)}>{confirm === 'resolved' ? 'Resolve' : 'Reopen'} {pickedItems.length}</Button></>}>
-        <ul className="lf-sf__confirm">{pickedItems.slice(0, 8).map((f) => <li key={f.commentId} className="lf-caption">#{f.number} {f.body}</li>)}{pickedItems.length > 8 && <li className="lf-caption">and {pickedItems.length - 8} more</li>}</ul>
+      <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} size="md" title={t(confirm === 'resolved' ? 'Resolve {comments}?' : 'Reopen {comments}?', { comments: t.plural(pickedItems.length, 'comment') })}
+        description={confirm === 'resolved' ? t('Their authors are told. You can reopen any of them later.') : t('They show as open again.')}
+        footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>{t('Cancel')}</Button><Button variant="primary" loading={pending} onClick={() => confirm && runBulk(confirm)}>{t(confirm === 'resolved' ? 'Resolve {n}' : 'Reopen {n}', { n: pickedItems.length })}</Button></>}>
+        <ul className="lf-sf__confirm">{pickedItems.slice(0, 8).map((f) => <li key={f.commentId} className="lf-caption">#{f.number} {f.body}</li>)}{pickedItems.length > 8 && <li className="lf-caption">{t('and {n} more', { n: pickedItems.length - 8 })}</li>}</ul>
       </Dialog>
     </div>
   );

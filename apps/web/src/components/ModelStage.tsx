@@ -8,7 +8,8 @@ import type { CameraState, Hit, ModelViewer, ScreenPin } from '@lefa/viewer';
 import { addAnnotation, type AnnotationResult } from '@/actions/annotations';
 import { editComment } from '@/actions/comments';
 import { saveSnapshot } from '@/actions/studio';
-import { plural, type StagePin, type Vec3 } from '@api/lib/view';
+import { type StagePin, type Vec3 } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import { useLoginPrompt } from './LoginPrompt';
 
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };
@@ -46,6 +47,7 @@ type Props = {
   initialPart?: string;
 };
 
+// 아래 영어 문구는 그릴 때 t()로 옮긴다
 const BALANCE = { stable: 'Stands on its own', marginal: 'Barely balances', unstable: 'Tips over' } as const;
 const MODES: [StageMode, string, typeof Rotate3d][] = [['rotate', 'Rotate', Rotate3d], ['select', 'Select', MousePointer2], ['comment', 'Comment', MessageSquarePlus]];
 const HINT: Record<StageMode, string> = { rotate: 'Drag to rotate · Click a brick to comment', select: 'Click a part to see what it is', comment: 'Drag to rotate · Click a brick to pin your comment' };
@@ -91,7 +93,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   const [shot, setShot] = useState(0);
   const [showDiff, setShowDiff] = useState(false);
   const [showLinks, setShowLinks] = useState(false);
-  const { toast } = useToast();
+  const { toast } = useToast(); const t = useT();
   const prompt = useLoginPrompt();
   const base = `/api/revisions/${revisionId}`;
 
@@ -149,9 +151,9 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
 
   const startComment = useCallback((reply?: ReplyTarget) => {
     if (!signedIn) { prompt('pin a comment'); return; }
-    if (!canAnnotate) { toast({ title: '3D comments are turned off for this model.' }); return; }
+    if (!canAnnotate) { toast({ title: t('3D comments are turned off for this model.') }); return; }
     setMode('comment'); setReplyTo(reply ?? null);
-  }, [signedIn, canAnnotate, prompt, toast, setMode]);
+  }, [signedIn, canAnnotate, prompt, toast, setMode, t]);
   useImperativeHandle(api, () => ({ openPin, startComment, setMode }), [openPin, startComment, setMode]);
   useEffect(() => { if (pkg && startInComment && canAnnotate) setMode('comment'); }, [pkg, startInComment, canAnnotate, setMode]);
 
@@ -161,15 +163,15 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   const neighbours = hit && pkg?.connections ? pkg.connections.edges.filter((e) => e.a === hit.id || e.b === hit.id) : [];
   useEffect(() => {
     const v = viewer.current; if (!v || !pkg) return;
-    const t = new Map<string, string>();
+    const tints = new Map<string, string>();
     if (showDiff && pkg.diff) {
-      for (const id of pkg.diff.added) t.set(id, '#3fb950');
-      for (const id of pkg.diff.replaced) t.set(id, '#3fb950');
-      for (const id of pkg.diff.moved) t.set(id, '#4c8dff');
-      for (const id of pkg.diff.recolored) t.set(id, '#e3b341');
+      for (const id of pkg.diff.added) tints.set(id, '#3fb950');
+      for (const id of pkg.diff.replaced) tints.set(id, '#3fb950');
+      for (const id of pkg.diff.moved) tints.set(id, '#4c8dff');
+      for (const id of pkg.diff.recolored) tints.set(id, '#e3b341');
     }
-    if (showLinks && hit) for (const e of neighbours) t.set(e.a === hit.id ? e.b : e.a, '#4c8dff');
-    v.setTints(t);
+    if (showLinks && hit) for (const e of neighbours) tints.set(e.a === hit.id ? e.b : e.a, '#4c8dff');
+    v.setTints(tints);
   }, [pkg, showDiff, showLinks, hit, neighbours.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goShot = useCallback((i: number) => {
@@ -190,7 +192,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
     const v = viewer.current; if (!v || !ownerProjectId) return;
     v.select(null); setHit(null);
     const r = await saveSnapshot(ownerProjectId, v.snapshot(), asCover);
-    toast({ title: r?.error ?? r?.message ?? 'Saved', tone: r?.error ? 'danger' : 'success' });
+    toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' });
   };
   const changes = pkg?.diff && pkg.diff.parent_hash ? pkg.diff.added.length + pkg.diff.moved.length + pkg.diff.recolored.length + pkg.diff.replaced.length + pkg.diff.removed.length : 0;
   const balance = pkg?.analysis ? (poseId && pkg.poses?.poses.find((x) => x.id === poseId)?.analysis) || pkg.analysis.balance || null : null;
@@ -211,7 +213,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
     setHit({ index, id: initialPart, localPoint: [0, 0, 0], localNormal: null, world: [0, 0, 0] });
   }, [pkg, initialPart]);
   // 방금 단 핀을 잠깐 강조
-  useEffect(() => { if (flashPin === null) return; const t = setTimeout(() => setFlashPin(null), 2400); return () => clearTimeout(t); }, [flashPin]);
+  useEffect(() => { if (flashPin === null) return; const timer = setTimeout(() => setFlashPin(null), 2400); return () => clearTimeout(timer); }, [flashPin]);
 
   // esc: 댓글 모드에서 나간다
   useEffect(() => {
@@ -260,7 +262,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
     const inst = pkg.parts.instances[h.index]; if (!inst) return null;
     const part = pkg.parts.parts[inst.part]; const color = pkg.parts.colors.find((c) => c.code === inst.color);
     let k = 0, n = 0; pkg.parts.instances.forEach((x, i) => { if (x.part === inst.part) { n++; if (i <= h.index) k++; } });
-    return { name: part?.name ?? 'Part', designation: part?.designation ?? '', color: color?.name ?? '', rgb: color?.rgb ?? '#888', alpha: color?.alpha ?? 1, k, n };
+    return { name: part?.name ?? t('Part'), designation: part?.designation ?? '', color: color?.name ?? '', rgb: color?.rgb ?? '#888', alpha: color?.alpha ?? 1, k, n };
   };
   const inst = hit && pkg ? pkg.parts.instances[hit.index] : null;
   const part = inst && pkg ? pkg.parts.parts[inst.part] : null;
@@ -282,13 +284,13 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   };
   const pinned = (n: number) => {
     const url = linkFor(n);
-    toast({ title: 'Comment pinned', description: url.replace(location.origin, '…'), tone: 'success', action: { label: 'Copy link', onClick: () => { void navigator.clipboard?.writeText(url); } } });
+    toast({ title: t('Comment pinned'), description: url.replace(location.origin, '…'), tone: 'success', action: { label: t('Copy link'), onClick: () => { void navigator.clipboard?.writeText(url); } } });
     setFlashPin(n); setSpot(null); setComposing(false); setHit(null); setModeState('rotate'); setReplyTo(null); viewer.current?.select(null);
   };
   const shareView = async () => {
     const v = viewer.current; if (!v) return;
     const u = new URL(location.href); u.searchParams.set('view', encodeView(v.getCamera())); u.searchParams.delete('pin');
-    try { await navigator.clipboard.writeText(u.toString()); toast({ title: 'Link to this view copied' }); } catch { toast({ title: 'Could not copy the link', tone: 'danger' }); }
+    try { await navigator.clipboard.writeText(u.toString()); toast({ title: t('Link to this view copied') }); } catch { toast({ title: t('Could not copy the link'), tone: 'danger' }); }
   };
   const resetAll = () => { const v = viewer.current; if (!v) return; setPoseId(''); applyPose({}); v.select(null); setHit(null); setActivePin(null); v.resetCamera(); };
 
@@ -296,7 +298,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   return (
     <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode}>
       <div ref={host} className="lf-stage__canvas" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)}
-        aria-label="3D model. Drag to rotate, scroll to zoom, click a part to inspect it." role="img" />
+        aria-label={t('3D model. Drag to rotate, scroll to zoom, click a part to inspect it.')} role="img" />
 
       {loadingOrFailed && (
         <div className="lf-stage__veil" data-state={error ? 'failed' : 'loading'}>
@@ -304,18 +306,18 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
           {!error ? (
             <div className="lf-stage__load" role="status">
               <Loader2 size={22} className="lf-spin" aria-hidden />
-              <span>Loading 3D model{bytes ? ` · ${mb(bytes)}` : '…'}</span>
-              <Progress value={Math.round(progress * 100)} label="Loading" style={{ width: 220 }} />
-              {onExit && <button type="button" className="lf-textbtn" onClick={onExit}>Cancel</button>}
+              <span>{t('Loading 3D model')}{bytes ? ` · ${mb(bytes)}` : '…'}</span>
+              <Progress value={Math.round(progress * 100)} label={t('Loading')} style={{ width: 220 }} />
+              {onExit && <button type="button" className="lf-textbtn" onClick={onExit}>{t('Cancel')}</button>}
             </div>
           ) : (
             <div className="lf-stage__fail" role="alert">
               <AlertTriangle size={20} className="lf-stage__fail-icon" aria-hidden />
-              <b>Couldn’t load the 3D model</b>
-              <span className="lf-caption">{error}</span>
+              <b>{t('Couldn’t load the 3D model')}</b>
+              <span className="lf-caption">{t(error ?? '')}</span>
               <div className="lf-row" style={{ gap: 8 }}>
-                {onExit && <Button variant="ghost" size="sm" onClick={onExit}>View photos</Button>}
-                <Button variant="secondary" size="sm" leadingIcon={<RotateCcw size={14} />} onClick={() => setAttempt((a) => a + 1)}>Try again</Button>
+                {onExit && <Button variant="ghost" size="sm" onClick={onExit}>{t('View photos')}</Button>}
+                <Button variant="secondary" size="sm" leadingIcon={<RotateCcw size={14} />} onClick={() => setAttempt((a) => a + 1)}>{t('Try again')}</Button>
               </div>
             </div>
           )}
@@ -326,120 +328,120 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
 
       {pkg && showPins && screen.filter((p) => p.visible).map((p) => (
         <button key={p.number} type="button" className="lf-pin" data-status={p.status} data-behind={p.behind || undefined} data-active={activePin === p.number || undefined} data-flash={flashPin === p.number || undefined}
-          style={{ left: p.x, top: p.y }} aria-label={`Pin ${p.number}`} onClick={() => openPin(p.number)}
+          style={{ left: p.x, top: p.y }} aria-label={t('Pin {n}', { n: p.number })} onClick={() => openPin(p.number)}
           onPointerEnter={() => setHoverPin(p.number)} onPointerLeave={() => setHoverPin(null)} onFocus={() => setHoverPin(p.number)} onBlur={() => setHoverPin(null)}>{p.status === 'resolved' ? <Check size={12} aria-hidden /> : p.number}</button>
       ))}
       {hovered && hoveredScreen && activePin !== hovered.number && (
         <div className="lf-pin-tip" style={{ left: hoveredScreen.x + 16, top: hoveredScreen.y - 8 }} role="tooltip">
-          <span className="lf-caption">#{hovered.number} · {hovered.author}{replies?.[hovered.commentId] ? ` · ${plural(replies[hovered.commentId]!, 'reply', 'replies')}` : ''}</span>
+          <span className="lf-caption">#{hovered.number} · {hovered.author}{replies?.[hovered.commentId] ? ` · ${t.plural(replies[hovered.commentId]!, 'reply', 'replies')}` : ''}</span>
           <span className="lf-clamp1">{hovered.body}</span>
         </div>
       )}
 
       {pkg && !readOnly && (
-        <div className="lf-stage__modes" role="radiogroup" aria-label="Tool">
+        <div className="lf-stage__modes" role="radiogroup" aria-label={t('Tool')}>
           {MODES.map(([m, label, I]) => (
             <button key={m} type="button" role="radio" aria-checked={mode === m} className="lf-stage__mode" data-on={mode === m || undefined}
-              onClick={() => (m === 'comment' ? (mode === 'comment' ? setMode('rotate') : startComment()) : setMode(m))}><I size={14} aria-hidden /><span>{label}</span></button>
+              onClick={() => (m === 'comment' ? (mode === 'comment' ? setMode('rotate') : startComment()) : setMode(m))}><I size={14} aria-hidden /><span>{t(label)}</span></button>
           ))}
         </div>
       )}
       {pkg && coach && mode === 'comment' && (
-        <div className="lf-stage__coach" role="note"><MapPin size={14} aria-hidden /><span>Click any brick to comment on it</span><button type="button" className="lf-textbtn" onClick={closeCoach}>Got it</button></div>
+        <div className="lf-stage__coach" role="note"><MapPin size={14} aria-hidden /><span>{t('Click any brick to comment on it')}</span><button type="button" className="lf-textbtn" onClick={closeCoach}>{t('Got it')}</button></div>
       )}
       {pkg && !coach && mode === 'comment' && !spot && (
-        <div className="lf-stage__coach" role="note"><Scan size={14} aria-hidden /><span>Click a brick to attach your comment</span><kbd>esc</kbd><button type="button" className="lf-textbtn" onClick={() => setMode('rotate')}>Cancel</button></div>
+        <div className="lf-stage__coach" role="note"><Scan size={14} aria-hidden /><span>{t('Click a brick to attach your comment')}</span><kbd>esc</kbd><button type="button" className="lf-textbtn" onClick={() => setMode('rotate')}>{t('Cancel')}</button></div>
       )}
 
       {pkg && (
         <div className="lf-stage__bar">
           {!readOnly && pkg.poses && pkg.poses.poses.length > 0 && (
-            <NativeSelect aria-label="Pose" value={poseId} style={{ width: 150 }} onChange={(e) => { setPoseId(e.target.value); const po = pkg.poses!.poses.find((x) => x.id === e.target.value); applyPose(po ? po.joints as Record<string, Vec3> : {}); }}>
-              <option value="">Rest pose</option>
+            <NativeSelect aria-label={t('Pose')} value={poseId} style={{ width: 150 }} onChange={(e) => { setPoseId(e.target.value); const po = pkg.poses!.poses.find((x) => x.id === e.target.value); applyPose(po ? po.joints as Record<string, Vec3> : {}); }}>
+              <option value="">{t('Rest pose')}</option>
               {pkg.poses.poses.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </NativeSelect>
           )}
-          {!readOnly && pkg.shots && pkg.shots.shots.length > 0 && <Tooltip content="Guided tour"><IconButton variant="secondary" background="var(--lf-glass)" selected={panel === 'tour'} icon={<Route size={16} />} aria-label="Guided tour" onClick={() => { const on = panel !== 'tour'; setPanel(on ? 'tour' : null); if (on) goShot(shot); }} /></Tooltip>}
-          {!readOnly && changes > 0 && <Tooltip content={showDiff ? 'Hide changes' : 'Show what changed in this version'}><IconButton variant="secondary" background="var(--lf-glass)" selected={showDiff} icon={<Diff size={16} />} aria-label="Changes" onClick={() => setShowDiff(!showDiff)} /></Tooltip>}
-          {!readOnly && pkg.analysis && <Tooltip content="Model info"><IconButton variant="secondary" background="var(--lf-glass)" selected={panel === 'info'} icon={<Info size={16} />} aria-label="Model info" onClick={() => setPanel(panel === 'info' ? null : 'info')} /></Tooltip>}
+          {!readOnly && pkg.shots && pkg.shots.shots.length > 0 && <Tooltip content={t('Guided tour')}><IconButton variant="secondary" background="var(--lf-glass)" selected={panel === 'tour'} icon={<Route size={16} />} aria-label={t('Guided tour')} onClick={() => { const on = panel !== 'tour'; setPanel(on ? 'tour' : null); if (on) goShot(shot); }} /></Tooltip>}
+          {!readOnly && changes > 0 && <Tooltip content={t(showDiff ? 'Hide changes' : 'Show what changed in this version')}><IconButton variant="secondary" background="var(--lf-glass)" selected={showDiff} icon={<Diff size={16} />} aria-label={t('Changes')} onClick={() => setShowDiff(!showDiff)} /></Tooltip>}
+          {!readOnly && pkg.analysis && <Tooltip content={t('Model info')}><IconButton variant="secondary" background="var(--lf-glass)" selected={panel === 'info'} icon={<Info size={16} />} aria-label={t('Model info')} onClick={() => setPanel(panel === 'info' ? null : 'info')} /></Tooltip>}
           {!readOnly && ownerProjectId && (
-            <DropdownMenu aria-label="Save view" width={200} trigger={<IconButton variant="secondary" background="var(--lf-glass)" icon={<Camera size={16} />} aria-label="Save view" />}>
-              <MenuItem onClick={() => snapshot(true)}>Save view as cover</MenuItem>
-              <MenuItem onClick={() => snapshot(false)}>Add view to photos</MenuItem>
+            <DropdownMenu aria-label={t('Save view')} width={200} trigger={<IconButton variant="secondary" background="var(--lf-glass)" icon={<Camera size={16} />} aria-label={t('Save view')} />}>
+              <MenuItem onClick={() => snapshot(true)}>{t('Save view as cover')}</MenuItem>
+              <MenuItem onClick={() => snapshot(false)}>{t('Add view to photos')}</MenuItem>
             </DropdownMenu>
           )}
-          {!readOnly && pins.length > 0 && <Tooltip content={showPins ? 'Hide pins' : 'Show pins'}><IconButton variant="secondary" background="var(--lf-glass)" selected={showPins} icon={<MapPin size={16} />} aria-label="Pins" onClick={() => setShowPins(!showPins)} /></Tooltip>}
-          <Tooltip content={fullscreen ? 'Exit full screen' : 'Full screen'}><IconButton variant="secondary" background="var(--lf-glass)" icon={fullscreen ? <Shrink size={16} /> : <Expand size={16} />} aria-label="Full screen" onClick={() => (fullscreen ? document.exitFullscreen() : wrap.current?.requestFullscreen())} /></Tooltip>
+          {!readOnly && pins.length > 0 && <Tooltip content={t(showPins ? 'Hide pins' : 'Show pins')}><IconButton variant="secondary" background="var(--lf-glass)" selected={showPins} icon={<MapPin size={16} />} aria-label={t('Pins')} onClick={() => setShowPins(!showPins)} /></Tooltip>}
+          <Tooltip content={t(fullscreen ? 'Exit full screen' : 'Full screen')}><IconButton variant="secondary" background="var(--lf-glass)" icon={fullscreen ? <Shrink size={16} /> : <Expand size={16} />} aria-label={t('Full screen')} onClick={() => (fullscreen ? document.exitFullscreen() : wrap.current?.requestFullscreen())} /></Tooltip>
         </div>
       )}
 
       {pkg && (
-        <div className="lf-stage__tools" role="toolbar" aria-label="View">
-          <Tooltip content="Reset view"><IconButton size="sm" variant="ghost" icon={<RotateCcw size={16} />} aria-label="Reset view" onClick={resetAll} /></Tooltip>
-          <Tooltip content="Zoom out"><IconButton size="sm" variant="ghost" icon={<Minus size={16} />} aria-label="Zoom out" onClick={() => viewer.current?.zoomBy(1.25)} /></Tooltip>
-          <Tooltip content="Zoom in"><IconButton size="sm" variant="ghost" icon={<Plus size={16} />} aria-label="Zoom in" onClick={() => viewer.current?.zoomBy(0.8)} /></Tooltip>
-          <Tooltip content="Fit model"><IconButton size="sm" variant="ghost" icon={<Scan size={16} />} aria-label="Fit model" onClick={() => viewer.current?.resetCamera()} /></Tooltip>
-          {onExit && <Tooltip content="Close 3D"><IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label="Close 3D" onClick={onExit} /></Tooltip>}
+        <div className="lf-stage__tools" role="toolbar" aria-label={t('View')}>
+          <Tooltip content={t('Reset view')}><IconButton size="sm" variant="ghost" icon={<RotateCcw size={16} />} aria-label={t('Reset view')} onClick={resetAll} /></Tooltip>
+          <Tooltip content={t('Zoom out')}><IconButton size="sm" variant="ghost" icon={<Minus size={16} />} aria-label={t('Zoom out')} onClick={() => viewer.current?.zoomBy(1.25)} /></Tooltip>
+          <Tooltip content={t('Zoom in')}><IconButton size="sm" variant="ghost" icon={<Plus size={16} />} aria-label={t('Zoom in')} onClick={() => viewer.current?.zoomBy(0.8)} /></Tooltip>
+          <Tooltip content={t('Fit model')}><IconButton size="sm" variant="ghost" icon={<Scan size={16} />} aria-label={t('Fit model')} onClick={() => viewer.current?.resetCamera()} /></Tooltip>
+          {onExit && <Tooltip content={t('Close 3D')}><IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Close 3D')} onClick={onExit} /></Tooltip>}
           <span className="lf-stage__tools-sep" />
-          <Button variant="ghost" size="sm" leadingIcon={<Share2 size={14} />} onClick={shareView}>Share view</Button>
+          <Button variant="ghost" size="sm" leadingIcon={<Share2 size={14} />} onClick={shareView}>{t('Share view')}</Button>
         </div>
       )}
-      {pkg && !readOnly && <div className="lf-stage__hint">{HINT[mode]}</div>}
-      {pkg && <div className="lf-stage__meta">{plural(pkg.manifest.counts.instances, 'part')} · {pkg.manifest.counts.unique_parts} unique{balance ? ` · ${BALANCE[balance.grade]}` : ''}</div>}
+      {pkg && !readOnly && <div className="lf-stage__hint">{t(HINT[mode])}</div>}
+      {pkg && <div className="lf-stage__meta">{t.plural(pkg.manifest.counts.instances, 'part')} · {t('{n} unique', { n: t.num(pkg.manifest.counts.unique_parts) })}{balance ? ` · ${t(BALANCE[balance.grade])}` : ''}</div>}
 
       {showDiff && pkg?.diff && (
-        <div className="lf-stage__legend" aria-label="Changes since the last version">
-          <span><i style={{ background: '#3fb950' }} />{pkg.diff.added.length + pkg.diff.replaced.length} added</span>
-          <span><i style={{ background: '#4c8dff' }} />{pkg.diff.moved.length} moved</span>
-          <span><i style={{ background: '#e3b341' }} />{pkg.diff.recolored.length} recoloured</span>
-          {pkg.diff.removed.length > 0 && <span className="lf-caption">{pkg.diff.removed.length} removed</span>}
+        <div className="lf-stage__legend" aria-label={t('Changes since the last version')}>
+          <span><i style={{ background: '#3fb950' }} />{t('{n} added', { n: pkg.diff.added.length + pkg.diff.replaced.length })}</span>
+          <span><i style={{ background: '#4c8dff' }} />{t('{n} moved', { n: pkg.diff.moved.length })}</span>
+          <span><i style={{ background: '#e3b341' }} />{t('{n} recoloured', { n: pkg.diff.recolored.length })}</span>
+          {pkg.diff.removed.length > 0 && <span className="lf-caption">{t('{n} removed', { n: pkg.diff.removed.length })}</span>}
         </div>
       )}
       {panel === 'tour' && pkg?.shots && pkg.shots.shots[shot] && (
-        <div className="lf-tour" role="region" aria-label="Guided tour">
-          <IconButton size="sm" icon={<ChevronLeft size={16} />} aria-label="Previous" disabled={shot === 0} onClick={() => goShot(shot - 1)} />
+        <div className="lf-tour" role="region" aria-label={t('Guided tour')}>
+          <IconButton size="sm" icon={<ChevronLeft size={16} />} aria-label={t('Previous')} disabled={shot === 0} onClick={() => goShot(shot - 1)} />
           <div className="lf-grow" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 500 }}>{pkg.shots.shots[shot]!.name} <span className="lf-caption">{shot + 1} / {pkg.shots.shots.length}</span></div>
             {pkg.shots.shots[shot]!.note && <div className="lf-caption lf-clamp2">{pkg.shots.shots[shot]!.note}</div>}
           </div>
-          <IconButton size="sm" icon={<ChevronRight size={16} />} aria-label="Next" disabled={shot >= pkg.shots.shots.length - 1} onClick={() => goShot(shot + 1)} />
+          <IconButton size="sm" icon={<ChevronRight size={16} />} aria-label={t('Next')} disabled={shot >= pkg.shots.shots.length - 1} onClick={() => goShot(shot + 1)} />
         </div>
       )}
       {panel === 'info' && pkg?.analysis && (
-        <div className="lf-inspector" role="dialog" aria-label="Model info" style={{ left: 'auto', right: 12 }}>
-          <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label="Close" onClick={() => setPanel(null)} />
-          <b style={{ fontSize: 14, fontWeight: 500 }}>Model info</b>
+        <div className="lf-inspector" role="dialog" aria-label={t('Model info')} style={{ left: 'auto', right: 12 }}>
+          <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label={t('Close')} onClick={() => setPanel(null)} />
+          <b style={{ fontSize: 14, fontWeight: 500 }}>{t('Model info')}</b>
           <dl className="lf-facts">
-            <dt>Weight</dt><dd>{pkg.analysis.estimate ? '≈ ' : ''}{pkg.analysis.weight_g >= 1000 ? `${(pkg.analysis.weight_g / 1000).toFixed(2)} kg` : `${Math.round(pkg.analysis.weight_g)} g`}</dd>
-            <dt>Size</dt><dd>{(() => { const b = pkg.manifest.model.bounds; return b.max.map((v, i) => Math.round((v - b.min[i]!) / 10)).join(' × ') + ' cm'; })()}</dd>
-            {balance && <><dt>Balance{poseId ? ' (this pose)' : ''}</dt><dd><Tag color={balance.grade === 'stable' ? 'success' : balance.grade === 'marginal' ? 'warning' : 'danger'} dot>{BALANCE[balance.grade]}</Tag></dd></>}
+            <dt>{t('Weight')}</dt><dd>{pkg.analysis.estimate ? '≈ ' : ''}{pkg.analysis.weight_g >= 1000 ? `${(pkg.analysis.weight_g / 1000).toFixed(2)} kg` : `${Math.round(pkg.analysis.weight_g)} g`}</dd>
+            <dt>{t('Size')}</dt><dd>{(() => { const b = pkg.manifest.model.bounds; return b.max.map((v, i) => Math.round((v - b.min[i]!) / 10)).join(' × ') + ' cm'; })()}</dd>
+            {balance && <><dt>{t('Balance')}{poseId ? ` (${t('this pose')})` : ''}</dt><dd><Tag color={balance.grade === 'stable' ? 'success' : balance.grade === 'marginal' ? 'warning' : 'danger'} dot>{t(BALANCE[balance.grade])}</Tag></dd></>}
           </dl>
-          {!balance && <p className="lf-caption">No balance check for this model.</p>}
+          {!balance && <p className="lf-caption">{t('No balance check for this model.')}</p>}
           {pkg.analysis.joint_loads && pkg.analysis.joint_loads.length > 0 && (
             <>
-              <b style={{ fontSize: 12, fontWeight: 500 }}>Busiest joints</b>
+              <b style={{ fontSize: 12, fontWeight: 500 }}>{t('Busiest joints')}</b>
               {[...pkg.analysis.joint_loads].sort((a, b) => b.torque_nm - a.torque_nm).slice(0, 5).map((j) => (
-                <div key={j.key} className="lf-row lf-caption" style={{ justifyContent: 'space-between' }}><span>Joint {j.key}</span><Tag color={j.load === 'high' ? 'danger' : j.load === 'moderate' ? 'warning' : 'neutral'}>{j.load}</Tag></div>
+                <div key={j.key} className="lf-row lf-caption" style={{ justifyContent: 'space-between' }}><span>{t('Joint {key}', { key: j.key })}</span><Tag color={j.load === 'high' ? 'danger' : j.load === 'moderate' ? 'warning' : 'neutral'}>{t.ctx(j.load, 'load')}</Tag></div>
               ))}
             </>
           )}
-          {pkg.analysis.estimate && <p className="lf-caption">Weights are estimated from part sizes{pkg.analysis.unweighed?.length ? `; ${pkg.analysis.unweighed.length} parts had no weight` : ''}.</p>}
+          {pkg.analysis.estimate && <p className="lf-caption">{pkg.analysis.unweighed?.length ? t('Weights are estimated from part sizes; {n} parts had no weight.', { n: pkg.analysis.unweighed.length }) : t('Weights are estimated from part sizes.')}</p>}
         </div>
       )}
-      {outdated && <div className="lf-stage__notice">Older version. <Link href={outdated.latestHref}>See the latest</Link></div>}
+      {outdated && <div className="lf-stage__notice">{t('Older version.')} <Link href={outdated.latestHref}>{t('See the latest')}</Link></div>}
 
       {/* 댓글 모드: 자리 확인 → 쓰기 */}
       {spot && (
-        <div className="lf-inspector lf-pinflow" role="dialog" aria-label={composing ? 'Write a 3D comment' : 'Attach here'}>
-          <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label="Close" onClick={() => { setSpot(null); setComposing(false); viewer.current?.select(null); }} />
+        <div className="lf-inspector lf-pinflow" role="dialog" aria-label={t(composing ? 'Write a 3D comment' : 'Attach here')}>
+          <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label={t('Close')} onClick={() => { setSpot(null); setComposing(false); viewer.current?.select(null); }} />
           {replyTo && <ReplyChip r={replyTo} onClear={() => setReplyTo(null)} />}
           <SpotChip label={spotLabel} surface={spot.kind === 'surface'} />
           {!composing ? (
             <>
-              {spotShot && <div className="lf-pinflow__shot"><img src={spotShot} alt="" /><span className="lf-caption">This camera view is saved with the pin</span></div>}
+              {spotShot && <div className="lf-pinflow__shot"><img src={spotShot} alt="" /><span className="lf-caption">{t('This camera view is saved with the pin')}</span></div>}
               <div className="lf-row" style={{ justifyContent: 'flex-end' }}>
-                <Button variant="ghost" size="sm" onClick={() => { setSpot(null); viewer.current?.select(null); }}>Choose again</Button>
-                <Button variant="primary" size="sm" onClick={() => setComposing(true)}>Comment here</Button>
+                <Button variant="ghost" size="sm" onClick={() => { setSpot(null); viewer.current?.select(null); }}>{t('Choose again')}</Button>
+                <Button variant="primary" size="sm" onClick={() => setComposing(true)}>{t('Comment here')}</Button>
               </div>
             </>
           ) : (
@@ -450,14 +452,14 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
       )}
 
       {!spot && (inst || active) && (
-        <div className="lf-inspector" role="dialog" aria-label={active ? `Pin ${active.number}` : 'Part'}>
-          <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label="Close" onClick={() => { setHit(null); setActivePin(null); setComposing(false); viewer.current?.select(null); onPinOpen?.(null); }} />
+        <div className="lf-inspector" role="dialog" aria-label={active ? t('Pin {n}', { n: active.number }) : t('Part')}>
+          <IconButton className="lf-inspector__close" size="sm" icon={<X size={16} />} aria-label={t('Close')} onClick={() => { setHit(null); setActivePin(null); setComposing(false); viewer.current?.select(null); onPinOpen?.(null); }} />
           {active && !inst ? (
             <>
               {active.replyTo && <ReplyChip r={active.replyTo} />}
-              <div className="lf-row" style={{ gap: 8 }}><span className="lf-pin lf-pin--static" data-status={active.status}>{active.number}</span><b style={{ fontSize: 14, fontWeight: 500 }}>{active.author}</b>{active.edited && <span className="lf-caption">· edited</span>}</div>
+              <div className="lf-row" style={{ gap: 8 }}><span className="lf-pin lf-pin--static" data-status={active.status}>{active.number}</span><b style={{ fontSize: 14, fontWeight: 500 }}>{active.author}</b>{active.edited && <span className="lf-caption">· {t('edited')}</span>}</div>
               <PinBody key={active.commentId} pin={active} />
-              {active.status === 'needs_review' && <p className="lf-caption">The part moved or changed in this version. The author should check this pin.</p>}
+              {active.status === 'needs_review' && <p className="lf-caption">{t('The part moved or changed in this version. The author should check this pin.')}</p>}
             </>
           ) : part && inst && hit && (
             <>
@@ -468,20 +470,20 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
                   <div className="lf-caption">{[part.designation && `#${part.designation}`, color?.name].filter(Boolean).join(' · ')}</div>
                 </div>
               </div>
-              <div className="lf-caption">{viewer.current?.sameParts(inst.id) ?? 1} of this part in the model{part.category ? ` · ${part.category}` : ''}</div>
+              <div className="lf-caption">{t('{n} of this part in the model', { n: viewer.current?.sameParts(inst.id) ?? 1 })}{part.category ? ` · ${part.category}` : ''}</div>
               {pkg?.connections && (
                 neighbours.length > 0
                   ? <button type="button" className="lf-textbtn lf-row" style={{ gap: 6, marginTop: 0 }} aria-pressed={showLinks} onClick={() => setShowLinks(!showLinks)}>
-                      <Link2 size={14} />{showLinks ? 'Hide' : 'Show'} {neighbours.length} connected part{neighbours.length === 1 ? '' : 's'} <span className="lf-muted">({[...new Set(neighbours.map((e) => e.kind))].join(', ')})</span>
+                      <Link2 size={14} />{t(showLinks ? (neighbours.length === 1 ? 'Hide {n} connected part' : 'Hide {n} connected parts') : (neighbours.length === 1 ? 'Show {n} connected part' : 'Show {n} connected parts'), { n: neighbours.length })} <span className="lf-muted">({[...new Set(neighbours.map((e) => e.kind))].join(', ')})</span>
                     </button>
-                  : <span className="lf-caption">Not connected to anything — it may be floating.</span>
+                  : <span className="lf-caption">{t('Not connected to anything — it may be floating.')}</span>
               )}
               {composing
                 ? <PinComposer latestHref={outdated?.latestHref} onCancel={() => setComposing(false)} onSubmit={(b, expect) => send(b, { kind: 'part', hit }, expect ?? !!isCurrent)} onDone={pinned} />
                 : (
                   <div className="lf-row">
-                    <Button variant="secondary" size="sm" leadingIcon={<Crosshair size={16} />} onClick={() => viewer.current?.focus(inst.id)}>Focus</Button>
-                    {canAnnotate && <Button variant="primary" size="sm" leadingIcon={<MessageSquarePlus size={16} />} onClick={() => setComposing(true)}>Comment here</Button>}
+                    <Button variant="secondary" size="sm" leadingIcon={<Crosshair size={16} />} onClick={() => viewer.current?.focus(inst.id)}>{t('Focus')}</Button>
+                    {canAnnotate && <Button variant="primary" size="sm" leadingIcon={<MessageSquarePlus size={16} />} onClick={() => setComposing(true)}>{t('Comment here')}</Button>}
                   </div>
                 )}
               {!signedIn && !canAnnotate && <LoginHint />}
@@ -495,93 +497,95 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
 
 /** "Replying to #3 · brickmaster" (05-08, Figma P04): 이 핀이 어느 스레드에 답하는지 */
 function ReplyChip({ r, onClear }: { r: { number: number | null; author: string }; onClear?: () => void }) {
+  const t = useT();
   return (
     <span className="lf-replyto">
-      <MessageSquareReply size={13} aria-hidden />Replying to {r.number !== null ? `#${r.number} · ` : ''}{r.author}
-      {onClear && <button type="button" aria-label="Don’t reply, pin a new comment" onClick={onClear}><X size={12} /></button>}
+      <MessageSquareReply size={13} aria-hidden />{t('Replying to {target}', { target: `${r.number !== null ? `#${r.number} · ` : ''}${r.author}` })}
+      {onClear && <button type="button" aria-label={t('Don’t reply, pin a new comment')} onClick={onClear}><X size={12} /></button>}
     </span>
   );
 }
 
 /** 열린 핀의 글. 쓴 사람이면 3D 화면 안에서 바로 고친다 (05-08) — 고친 뒤에는 "edited"가 붙는다 */
 function PinBody({ pin }: { pin: StagePin }) {
-  const router = useRouter(); const { toast } = useToast();
+  const router = useRouter(); const { toast } = useToast(); const t = useT();
   const [editing, setEditing] = useState(false); const [body, setBody] = useState(pin.body); const [pending, setPending] = useState(false);
   if (!editing) return (
     <>
       <p style={{ fontSize: 14, lineHeight: '20px' }}>{pin.body}</p>
-      {pin.mine && <div className="lf-row"><Button size="sm" variant="ghost" leadingIcon={<Pencil size={14} />} onClick={() => { setBody(pin.body); setEditing(true); }}>Edit</Button></div>}
+      {pin.mine && <div className="lf-row"><Button size="sm" variant="ghost" leadingIcon={<Pencil size={14} />} onClick={() => { setBody(pin.body); setEditing(true); }}>{t('Edit')}</Button></div>}
     </>
   );
   const save = async () => {
     setPending(true); const r = await editComment(pin.commentId, body); setPending(false);
-    if (!r.ok) { toast({ title: r.error ?? 'Could not save', tone: 'danger' }); return; }
+    if (!r.ok) { toast({ title: r.error ?? t('Could not save'), tone: 'danger' }); return; }
     setEditing(false); router.refresh();
   };
   return (
     <div className="lf-composer">
-      <Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label="Edit comment" rows={3} autoFocus maxLength={4000}
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label={t('Edit comment')} rows={3} autoFocus maxLength={4000}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && body.trim()) void save(); }} />
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}>
-        <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
-        <Button variant="primary" size="sm" loading={pending} disabled={!body.trim() || body.trim() === pin.body} onClick={save}>Save</Button>
+        <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>{t('Cancel')}</Button>
+        <Button variant="primary" size="sm" loading={pending} disabled={!body.trim() || body.trim() === pin.body} onClick={save}>{t('Save')}</Button>
       </div>
     </div>
   );
 }
 
 function SpotChip({ label, surface }: { label: { name: string; designation: string; color: string; rgb: string; alpha: number; k: number; n: number } | null; surface: boolean }) {
+  const t = useT();
   if (surface || !label) return (
-    <div className="lf-spotchip"><Scan size={16} className="lf-muted" aria-hidden /><div><div style={{ fontSize: 13, fontWeight: 500 }}>Surface point</div><div className="lf-caption">No part ID in this model</div></div></div>
+    <div className="lf-spotchip"><Scan size={16} className="lf-muted" aria-hidden /><div><div style={{ fontSize: 13, fontWeight: 500 }}>{t('Surface point')}</div><div className="lf-caption">{t('No part ID in this model')}</div></div></div>
   );
   return (
     <div className="lf-spotchip">
       <span className="lf-swatch" style={{ background: label.rgb, opacity: label.alpha }} />
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500 }}>{label.name}{label.color ? ` · ${label.color}` : ''}</div>
-        <div className="lf-caption">{[label.designation, `instance ${label.k} of ${label.n}`].filter(Boolean).join(' · ')}</div>
+        <div className="lf-caption">{[label.designation, t('instance {k} of {n}', { k: label.k, n: label.n })].filter(Boolean).join(' · ')}</div>
       </div>
     </div>
   );
 }
 
 function LoginHint() {
-  const prompt = useLoginPrompt();
-  return <button type="button" className="lf-textbtn" onClick={() => prompt('pin a comment')}>Log in to pin a comment to this part</button>;
+  const prompt = useLoginPrompt(); const t = useT();
+  return <button type="button" className="lf-textbtn" onClick={() => prompt('pin a comment')}>{t('Log in to pin a comment to this part')}</button>;
 }
 
 /** 3D 댓글 쓰기. 실패해도(권한 · 새 버전 · 연결 끊김) 글은 남기고 다시 해 볼 수 있다 */
 function PinComposer({ onSubmit, onCancel, onDone, latestHref }: { onSubmit: (b: string, expectCurrent?: boolean) => Promise<AnnotationResult>; onCancel: () => void; onDone: (n: number) => void; latestHref?: string }) {
   const [body, setBody] = useState(''); const [pending, setPending] = useState(false);
   const [err, setErr] = useState<{ message: string; changed?: { number: number } } | null>(null);
-  const prompt = useLoginPrompt(); const router = useRouter();
+  const prompt = useLoginPrompt(); const router = useRouter(); const t = useT();
   const submit = async (expectCurrent?: boolean) => {
     setPending(true);
     const r = await onSubmit(body, expectCurrent);
     setPending(false);
-    if (!r.ok) { if (r.needLogin) prompt('pin a comment'); else setErr({ message: r.error ?? 'Could not save', changed: r.changed }); return; }
+    if (!r.ok) { if (r.needLogin) prompt('pin a comment'); else setErr({ message: r.error ?? t('Could not save'), changed: r.changed }); return; }
     setErr(null); onDone(r.number);
   };
   return (
     <div className="lf-composer">
       {err && (
-        <Alert tone="danger" title={err.message}>
-          {err.changed ? `Your text is kept. Post on this version or attach it again on v${err.changed.number}.` : 'Your text is kept. Try again.'}
+        <Alert tone="danger" title={t(err.message)}>
+          {err.changed ? t('Your text is kept. Post on this version or attach it again on v{n}.', { n: err.changed.number }) : t('Your text is kept. Try again.')}
         </Alert>
       )}
-      <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="What about this part?" aria-label="Comment on this part" rows={3} autoFocus maxLength={4000}
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('What about this part?')} aria-label={t('Comment on this part')} rows={3} autoFocus maxLength={4000}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && body.trim()) void submit(); }} />
-      {!err && <p className="lf-caption">Pinned to this part, with the current view and pose.</p>}
+      {!err && <p className="lf-caption">{t('Pinned to this part, with the current view and pose.')}</p>}
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}>
         {err?.changed ? (
           <>
-            <Button variant="ghost" size="sm" loading={pending} onClick={() => submit(false)}>Post on this version</Button>
-            <Button variant="secondary" size="sm" leadingIcon={<RotateCcw size={14} />} onClick={() => { void navigator.clipboard?.writeText(body).catch(() => {}); if (latestHref) router.push(`${latestHref}${latestHref.includes('?') ? '&' : '?'}attach=1`); else router.refresh(); }}>Attach again on v{err.changed.number}</Button>
+            <Button variant="ghost" size="sm" loading={pending} onClick={() => submit(false)}>{t('Post on this version')}</Button>
+            <Button variant="secondary" size="sm" leadingIcon={<RotateCcw size={14} />} onClick={() => { void navigator.clipboard?.writeText(body).catch(() => {}); if (latestHref) router.push(`${latestHref}${latestHref.includes('?') ? '&' : '?'}attach=1`); else router.refresh(); }}>{t('Attach again on v{n}', { n: err.changed.number })}</Button>
           </>
         ) : (
           <>
-            <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-            <Button variant="primary" size="sm" loading={pending} disabled={!body.trim()} onClick={() => submit()}>{err ? 'Try again' : 'Post'}</Button>
+            <Button variant="ghost" size="sm" onClick={onCancel}>{t('Cancel')}</Button>
+            <Button variant="primary" size="sm" loading={pending} disabled={!body.trim()} onClick={() => submit()}>{err ? t('Try again') : t.ctx('Post', 'verb')}</Button>
           </>
         )}
       </div>

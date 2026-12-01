@@ -2,10 +2,11 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { MediaRef } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 
 // 사진 · 동영상 크게 보기. ← → 로 넘기고 esc로 닫는다
 export function MediaLightbox({ media, index, onIndex, onClose, alt }: { media: MediaRef[]; index: number | null; onIndex: (i: number) => void; onClose: () => void; alt: string }) {
-  const close = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null); const t = useT();
   const open = index !== null && !!media[index];
   useEffect(() => {
     if (!open) return;
@@ -18,20 +19,20 @@ export function MediaLightbox({ media, index, onIndex, onClose, alt }: { media: 
   const m = media[index]!;
   const go = (d: number) => onIndex((index + d + media.length) % media.length);
   return createPortal(
-    <div className="lf-lightbox" role="dialog" aria-modal="true" aria-label={`${alt} — ${index + 1} of ${media.length}`}
+    <div className="lf-lightbox" role="dialog" aria-modal="true" aria-label={t('{alt} — {i} of {n}', { alt, i: index + 1, n: media.length })}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="lf-lightbox__bar">
         <span>{index + 1} / {media.length}</span>
-        <button ref={close} type="button" className="lf-lightbox__btn" aria-label="Close" onClick={onClose}><X size={20} /></button>
+        <button ref={close} type="button" className="lf-lightbox__btn" aria-label={t('Close')} onClick={onClose}><X size={20} /></button>
       </div>
       <figure className="lf-lightbox__media">
-        {m.kind === 'video' ? <video key={m.id} src={m.url} controls autoPlay playsInline /> : <img key={m.id} src={m.url} alt={`${alt} — ${index + 1} of ${media.length}`} />}
+        {m.kind === 'video' ? <video key={m.id} src={m.url} controls autoPlay playsInline /> : <img key={m.id} src={m.url} alt={t('{alt} — {i} of {n}', { alt, i: index + 1, n: media.length })} />}
         {m.credit && <figcaption>{m.credit}</figcaption>}
       </figure>
       {media.length > 1 && <>
-        <button type="button" className="lf-lightbox__btn lf-lightbox__prev" aria-label="Previous" onClick={() => go(-1)}><ChevronLeft size={24} /></button>
-        <button type="button" className="lf-lightbox__btn lf-lightbox__next" aria-label="Next" onClick={() => go(1)}><ChevronRight size={24} /></button>
+        <button type="button" className="lf-lightbox__btn lf-lightbox__prev" aria-label={t('Previous')} onClick={() => go(-1)}><ChevronLeft size={24} /></button>
+        <button type="button" className="lf-lightbox__btn lf-lightbox__next" aria-label={t('Next')} onClick={() => go(1)}><ChevronRight size={24} /></button>
       </>}
     </div>,
     document.body,

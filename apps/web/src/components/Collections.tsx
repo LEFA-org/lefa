@@ -5,26 +5,26 @@ import { createCollection, projectCollections, setProjectCollections, updateColl
 import Link from '@/components/Link';
 import { useLoginPrompt } from '@/components/LoginPrompt';
 import { useRouter } from '@/lib/navigation';
-import { plural } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import type { CollectionSummary } from '@api/lib/collections';
 
 // 컬렉션 (Figma COL01–03, 03-10): 줄 · 새 컬렉션 · 프로젝트를 담는 팝오버
 
 export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mine: boolean }) {
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(false); const t = useT();
   if (!list.length && !mine) return null;
   return (
-    <section className="lf-stack lf-colstrip" style={{ gap: 12 }} aria-label="Collections">
-      <div className="lf-row lf-row--between"><h2 className="lf-h2">Collections</h2>{mine && <Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>New collection</Button>}</div>
+    <section className="lf-stack lf-colstrip" style={{ gap: 12 }} aria-label={t('Collections')}>
+      <div className="lf-row lf-row--between"><h2 className="lf-h2">{t('Collections')}</h2>{mine && <Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('New collection')}</Button>}</div>
       <div className="lf-colstrip__row">
         {list.map((c) => (
           <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard">
             <span className="lf-colcard__mosaic">{[0, 1, 2].map((i) => c.covers[i] ? <img key={i} src={c.covers[i]} alt="" /> : <span key={i} />)}</span>
-            <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{plural(c.count, 'project')}</span></span>
-              {mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? 'Public' : 'Private'}</Tag>}</span>
+            <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{t.plural(c.count, 'project')}</span></span>
+              {mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>}</span>
           </Link>
         ))}
-        {mine && <button type="button" className="lf-colcard lf-colcard--new" onClick={() => setCreating(true)}><Plus size={20} aria-hidden /><span>New collection</span></button>}
+        {mine && <button type="button" className="lf-colcard lf-colcard--new" onClick={() => setCreating(true)}><Plus size={20} aria-hidden /><span>{t('New collection')}</span></button>}
       </div>
       <CollectionDialog open={creating} onOpenChange={setCreating} />
     </section>
@@ -34,20 +34,20 @@ export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mi
 /** 새 컬렉션 · 고치기 */
 export function CollectionDialog({ open, onOpenChange, edit }: { open: boolean; onOpenChange: (o: boolean) => void; edit?: { id: string; name: string; description: string; visibility: 'private' | 'public' } }) {
   const [name, setName] = useState(edit?.name ?? ''); const [desc, setDesc] = useState(edit?.description ?? ''); const [vis, setVis] = useState<'private' | 'public'>(edit?.visibility ?? 'private');
-  const [pending, start] = useTransition(); const { toast } = useToast(); const router = useRouter();
+  const [pending, start] = useTransition(); const { toast } = useToast(); const router = useRouter(); const t = useT();
   const save = () => start(async () => {
     const r = edit ? await updateCollection(edit.id, { name, description: desc, visibility: vis }) : await createCollection({ name, description: desc, visibility: vis });
     if (r?.error) { toast({ title: r.error, tone: 'danger' }); return; }
     onOpenChange(false); if (!edit) { setName(''); setDesc(''); } router.refresh();
   });
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} size="md" title={edit ? 'Edit collection' : 'New collection'}
-      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="primary" disabled={!name.trim()} loading={pending} onClick={save}>{edit ? 'Save' : 'Create'}</Button></>}>
+    <Dialog open={open} onOpenChange={onOpenChange} size="md" title={edit ? t('Edit collection') : t('New collection')}
+      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button><Button variant="primary" disabled={!name.trim()} loading={pending} onClick={save}>{edit ? t('Save') : t('Create')}</Button></>}>
       <div className="lf-stack" style={{ gap: 12 }}>
-        <Field label="Name"><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Castles to build" /></Field>
-        <Field label="Description" optional><Textarea rows={2} maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
-        <Field label="Who can see it" helper={vis === 'public' ? 'Shown on your profile. Only projects others can see appear in it.' : 'Only you.'}>
-          <SegmentedControl aria-label="Who can see it" size="sm" value={vis} onValueChange={(v) => setVis(v as 'private' | 'public')} options={[{ value: 'private', label: 'Private' }, { value: 'public', label: 'Public' }]} />
+        <Field label={t('Name')}><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t('Castles to build')} /></Field>
+        <Field label={t('Description')} optional><Textarea rows={2} maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
+        <Field label={t('Who can see it')} helper={vis === 'public' ? t('Shown on your profile. Only projects others can see appear in it.') : t('Only you.')}>
+          <SegmentedControl aria-label={t('Who can see it')} size="sm" value={vis} onValueChange={(v) => setVis(v as 'private' | 'public')} options={[{ value: 'private', label: t('Private') }, { value: 'public', label: t('Public') }]} />
         </Field>
       </div>
     </Dialog>
@@ -58,7 +58,7 @@ export function CollectionDialog({ open, onOpenChange, edit }: { open: boolean; 
 export function AddToCollection({ projectId }: { projectId: string }) {
   const [list, setList] = useState<CollectionSummary[] | null>(null);
   const [name, setName] = useState(''); const [pending, start] = useTransition();
-  const prompt = useLoginPrompt(); const { toast } = useToast(); const router = useRouter();
+  const prompt = useLoginPrompt(); const { toast } = useToast(); const router = useRouter(); const t = useT();
   const load = (open: boolean) => { if (!open) return; start(async () => { const r = await projectCollections(projectId); if ('needLogin' in r) { prompt('save this to a collection'); return; } setList(r.list); }); };
   const toggle = (id: string, on: boolean) => start(async () => {
     const ids = (list ?? []).filter((c) => (c.id === id ? on : c.has)).map((c) => c.id);
@@ -70,12 +70,12 @@ export function AddToCollection({ projectId }: { projectId: string }) {
     setName(''); const again = await projectCollections(projectId); if (!('needLogin' in again)) setList(again.list); router.refresh();
   });
   return (
-    <Popover aria-label="Add to a collection" width={300} onOpenChange={load} trigger={<IconButton variant="ghost" size="sm" aria-label="Add to a collection" icon={<FolderPlus size={16} />} />}>
+    <Popover aria-label={t('Add to a collection')} width={300} onOpenChange={load} trigger={<IconButton variant="ghost" size="sm" aria-label={t('Add to a collection')} icon={<FolderPlus size={16} />} />}>
       <div className="lf-stack" style={{ gap: 12 }}>
-        <b className="lf-colpop__title">Add to a collection</b>
-        {list === null ? <span className="lf-caption">Loading…</span> : list.length ? list.map((c) => <Checkbox key={c.id} label={c.name} checked={!!c.has} onChange={(e) => toggle(c.id, e.currentTarget.checked)} />) : <span className="lf-caption">No collections yet.</span>}
-        <div className="lf-row" style={{ gap: 8 }}><Input size="sm" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="New collection name" aria-label="New collection name" /><Button size="sm" variant="secondary" disabled={!name.trim()} loading={pending} onClick={add}>Add</Button></div>
-        <span className="lf-caption">Adding saves it. Unsaving takes it out of every collection.</span>
+        <b className="lf-colpop__title">{t('Add to a collection')}</b>
+        {list === null ? <span className="lf-caption">{t('Loading…')}</span> : list.length ? list.map((c) => <Checkbox key={c.id} label={c.name} checked={!!c.has} onChange={(e) => toggle(c.id, e.currentTarget.checked)} />) : <span className="lf-caption">{t('No collections yet.')}</span>}
+        <div className="lf-row" style={{ gap: 8 }}><Input size="sm" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t('New collection name')} aria-label={t('New collection name')} /><Button size="sm" variant="secondary" disabled={!name.trim()} loading={pending} onClick={add}>{t('Add')}</Button></div>
+        <span className="lf-caption">{t('Adding saves it. Unsaving takes it out of every collection.')}</span>
       </div>
     </Popover>
   );

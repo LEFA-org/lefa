@@ -27,7 +27,7 @@ export type T = ((s: string, vars?: Vars) => string) & {
   locale: Locale;
   /** 수 + 단위: 영어는 "3 pieces", 한국어 · 일본어는 카탈로그의 'unit:piece' 모양("{n}개")으로 */
   plural: (n: number, word: string, many?: string) => string;
-  /** 얼마 전 (now · 5m · 3h · 2d · 날짜) */
+  /** 얼마 전 (now · 5m · 3h · 2d · 날짜). 한국어 · 일본어는 '5분 전' · '5分前'처럼 '전'까지 붙는다 — 그래서 '{time} ago'는 그 언어에서 '{time}' */
   ago: (iso: string, now?: number) => string;
   /** 날짜 (Dec 1 · 12월 1일 · 12月1日) */
   date: (iso: string | Date, opts?: Intl.DateTimeFormatOptions) => string;
@@ -51,7 +51,7 @@ export function makeT(locale: Locale): T {
   t.date = (iso, opts = { month: 'short', day: 'numeric' }) => new Date(iso).toLocaleDateString(BCP[locale], opts);
   t.ago = (iso, now = Date.now()) => {
     const s = Math.max(0, (now - new Date(iso).getTime()) / 1000);
-    const short = { ko: ['방금', '분', '시간', '일'], ja: ['今', '分前', '時間前', '日前'], en: ['now', 'm', 'h', 'd'] }[locale];
+    const short = { ko: ['방금', '분 전', '시간 전', '일 전'], ja: ['今', '分前', '時間前', '日前'], en: ['now', 'm', 'h', 'd'] }[locale];
     if (s < 60) return short[0]!;
     if (s < 3600) return `${Math.floor(s / 60)}${short[1]}`;
     if (s < 86400) return `${Math.floor(s / 3600)}${short[2]}`;

@@ -7,17 +7,18 @@ import { LinkButton } from '@/components/LinkButton';
 import { Button, Stepper, Tag } from '@/ui';
 import type { ImportJobRow } from '@api/lib/queries/imports';
 import { IMPORT_STEPS, importPath, SOURCE_LABEL, STATUS_LABEL, stepLabel } from '@api/lib/import/steps';
-import { timeAgo } from '@api/lib/view';
+import { useT, type T } from '@/lib/i18n';
 
 export const SOURCE_ICON: Record<string, typeof Camera> = { instagram: Camera, files: FolderUp, flickr: Images, rebrickable: Blocks, url: Link2 };
 export const SourceIcon = ({ source, size = 16 }: { source: string; size?: number }) => { const I = SOURCE_ICON[source] ?? FolderUp; return <span className="lf-im-iconbox" aria-hidden><I size={size} /></span>; };
 
 /** 단계 화면 머리: 경로 · "Step n of 5" · 스테퍼 · 제목 */
 export function StepHead({ step, title, sub, right }: { step: number; title: string; sub?: ReactNode; right?: ReactNode }) {
+  const t = useT();
   return (
     <div className="lf-im-head">
-      <div className="lf-row lf-row--between"><Crumbs items={[['Import', '/studio/import'], ['New import']]} /><span className="lf-caption">Step {Math.min(step + 1, 5)} of 5</span></div>
-      <Stepper steps={IMPORT_STEPS.map((label) => ({ label }))} current={step} aria-label="Import steps" />
+      <div className="lf-row lf-row--between"><Crumbs items={[[t('Import'), '/studio/import'], [t('New import')]]} /><span className="lf-caption">{t('Step {n} of {total}', { n: Math.min(step + 1, 5), total: 5 })}</span></div>
+      <Stepper steps={IMPORT_STEPS.map((label) => ({ label: t(label) }))} current={step} aria-label={t('Import steps')} />
       <div className="lf-row lf-row--between lf-row--wrap lf-im-head__title" style={{ gap: 12, alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 6 }}><h1 className="lf-title">{title}</h1>{sub && <p className="lf-caption lf-im-sub">{sub}</p>}</div>
         {right}
@@ -28,8 +29,9 @@ export function StepHead({ step, title, sub, right }: { step: number; title: str
 
 /** 아래 고정 줄: 개수 · 이전 · 다음 */
 export function SelectionBar({ left, sub, back, next }: { left: ReactNode; sub?: ReactNode; back?: ReactNode; next?: ReactNode }) {
+  const t = useT();
   return (
-    <div className="lf-im-bar" role="region" aria-label="Import actions">
+    <div className="lf-im-bar" role="region" aria-label={t('Import actions')}>
       <div className="lf-row lf-row--wrap" style={{ gap: 10, minWidth: 0 }}><b className="lf-im-bar__left">{left}</b>{sub && <span className="lf-caption">{sub}</span>}</div>
       <div className="lf-row" style={{ gap: 8 }}>{back}{next}</div>
     </div>
@@ -37,29 +39,31 @@ export function SelectionBar({ left, sub, back, next }: { left: ReactNode; sub?:
 }
 
 export function StatusTag({ job }: { job: Pick<ImportJobRow, 'status' | 'step' | 'id' | 'source'> }) {
+  const t = useT();
   const [, tone] = STATUS_LABEL[job.status] ?? ['', 'neutral'];
-  return <Tag color={tone} dot>{stepLabel(job)}</Tag>;
+  return <Tag color={tone} dot>{t(stepLabel(job))}</Tag>;
 }
 
 /** 작업 결과 한 줄 요약 */
-export function jobSummary(j: ImportJobRow): string {
+export function jobSummary(j: ImportJobRow, t: T): string {
   const s = j.stats;
-  if (j.status === 'failed') return j.error ?? 'Couldn’t finish';
-  if (j.status === 'complete' || j.status === 'partial') return [s.projects != null && `${s.projects} ${s.projects === 1 ? 'project' : 'projects'}`, s.posts != null && `${s.posts} ${s.posts === 1 ? 'post' : 'posts'}`, s.failed ? `${s.failed} failed` : null].filter(Boolean).join(' · ');
-  if (j.status === 'fetching') return `${s.progress ?? 0}% · ${s.found ?? 0} found`;
-  if (j.status === 'processing') return `Creating drafts · ${s.progress ?? 0}%`;
-  if (j.status === 'cancelled') return 'Cancelled';
-  return s.found ? `${s.found} ${j.source === 'instagram' ? 'posts' : 'photos'} found` : 'Waiting for files';
+  if (j.status === 'failed') return j.error ?? t('Couldn’t finish');
+  if (j.status === 'complete' || j.status === 'partial') return [s.projects != null && t.plural(s.projects, 'project'), s.posts != null && t.plural(s.posts, 'post'), s.failed ? t('{n} failed', { n: s.failed }) : null].filter(Boolean).join(' · ');
+  if (j.status === 'fetching') return t('{pct}% · {n} found', { pct: s.progress ?? 0, n: s.found ?? 0 });
+  if (j.status === 'processing') return t('Creating drafts · {pct}%', { pct: s.progress ?? 0 });
+  if (j.status === 'cancelled') return t('Cancelled');
+  return s.found ? (j.source === 'instagram' ? t('{n} posts found', { n: s.found }) : t('{n} photos found', { n: s.found })) : t('Waiting for files');
 }
 
 /** 개요 · 이력의 작업 한 줄 */
 export function JobRow({ j, action }: { j: ImportJobRow; action?: ReactNode }) {
+  const t = useT();
   return (
     <li className="lf-im-job">
       <SourceIcon source={j.source} />
       <Link href={`/studio/import/history/${j.id}`} className="lf-im-job__main">
         <b className="lf-clamp1">{j.title}</b>
-        <span className="lf-caption">{SOURCE_LABEL[j.source]} · {jobSummary(j)} · {timeAgo(j.createdAt)}</span>
+        <span className="lf-caption">{t(SOURCE_LABEL[j.source] ?? j.source)} · {jobSummary(j, t)} · {t.ago(j.createdAt)}</span>
       </Link>
       <StatusTag job={j} />
       {action}
@@ -67,13 +71,14 @@ export function JobRow({ j, action }: { j: ImportJobRow; action?: ReactNode }) {
   );
 }
 
-export const ContinueButton = ({ j }: { j: ImportJobRow }) => <LinkButton href={importPath(j)} size="sm">Continue</LinkButton>;
+export const ContinueButton = ({ j }: { j: ImportJobRow }) => { const t = useT(); return <LinkButton href={importPath(j)} size="sm">{t('Continue')}</LinkButton>; };
 
 /** 출처 카드 (IMP-01 · 02) */
 export function SourceCard({ source, title, sub, soon, selected, onClick, href }: { source: string; title: string; sub: string; soon?: boolean; selected?: boolean; onClick?: () => void; href?: string }) {
+  const t = useT();
   const body = (
     <>
-      <span className="lf-row lf-row--between" style={{ alignItems: 'flex-start' }}><SourceIcon source={source} size={20} />{soon && <Tag color="neutral">Coming soon</Tag>}</span>
+      <span className="lf-row lf-row--between" style={{ alignItems: 'flex-start' }}><SourceIcon source={source} size={20} />{soon && <Tag color="neutral">{t('Coming soon')}</Tag>}</span>
       <b>{title}</b><span className="lf-caption">{sub}</span>
     </>
   );
@@ -82,12 +87,11 @@ export function SourceCard({ source, title, sub, soon, selected, onClick, href }
   return <button type="button" className="lf-im-source" data-selected={selected || undefined} aria-pressed={selected} onClick={onClick}>{body}</button>;
 }
 
-export const plural = (n: number, w: string, many = `${w}s`) => `${n.toLocaleString('en')} ${n === 1 ? w : many}`;
-export const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : 'No date');
+export const day = (t: T, iso: string | null) => (iso ? t.date(iso, { month: 'short', day: 'numeric', year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : t('No date'));
 /** 본문 첫 줄 (해시태그 빼고) — 카드 제목 */
-export const captionTitle = (s: string) => (s.split('\n').map((l) => l.replace(/#[\p{L}\p{N}_]+/gu, '').trim()).find(Boolean) ?? '').slice(0, 90) || 'Untitled post';
+export const captionTitle = (s: string, t: T) => (s.split('\n').map((l) => l.replace(/#[\p{L}\p{N}_]+/gu, '').trim()).find(Boolean) ?? '').slice(0, 90) || t('Untitled post');
 
-/** 큰 압축은 XHR로 — 올리는 비율을 보여 준다 */
+/** 큰 압축은 XHR로 — 올리는 비율을 보여 준다 (오류 문장은 영어 — 부르는 쪽이 t()로 옮긴다) */
 export function uploadArchive(jobId: string, file: File, onProgress: (pct: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
@@ -100,4 +104,4 @@ export function uploadArchive(jobId: string, file: File, onProgress: (pct: numbe
   });
 }
 
-export const CancelButton = ({ onClick, children = 'Cancel import' }: { onClick: () => void; children?: ReactNode }) => <Button variant="ghost" onClick={onClick}>{children}</Button>;
+export const CancelButton = ({ onClick, children }: { onClick: () => void; children?: ReactNode }) => { const t = useT(); return <Button variant="ghost" onClick={onClick}>{children ?? t('Cancel import')}</Button>; };

@@ -2,6 +2,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { DropdownMenu, IconButton, NativeSelect, Progress, Stepper, Tab, TabList, Tabs } from 'ultima-ds';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
+import { useT, type T } from '@/lib/i18n';
 import type { Progress as ConvProgress } from '@api/lib/queries/studio';
 
 // ── 변환 단계 (워커가 revisions.progress에 남긴다)
@@ -21,27 +22,28 @@ export function overall(c: Conv, short = false): number {
 }
 
 /** 남은 시간 어림: 지금까지 걸린 시간 × 남은 비율 */
-export function eta(c: Conv): string | null {
+export function eta(c: Conv, t: T): string | null {
   const done = overall(c);
   if (c.status === 'ready' || c.status === 'failed' || done < 5) return null;
   const left = ((Date.now() - new Date(c.createdAt).getTime()) * (100 - done)) / done / 1000;
-  return left < 60 ? 'Less than a minute left' : `About ${Math.round(left / 60)} minute${Math.round(left / 60) === 1 ? '' : 's'} left`;
+  return left < 60 ? t('Less than a minute left') : t('About {time} left', { time: t.plural(Math.round(left / 60), 'minute') });
 }
 
 export function ConversionSteps({ c, short = false, detail }: { c: Conv; short?: boolean; detail?: Partial<Record<string, ReactNode>> }) {
+  const t = useT();
   const stage = c.status === 'ready' ? 'publish' : c.progress?.stage ?? 'parse';
   const failed = c.status === 'failed';
   const labels = short ? SHORT.map(([l]) => l) : LONG;
   const at = short ? Math.max(0, SHORT.findIndex(([, s]) => s.includes(stage))) : ORDER.indexOf(stage);
   const current = c.status === 'ready' ? labels.length : at;
   const steps = labels.map((label, i) => ({
-    label,
-    description: i < current ? 'Done' : i === current ? (failed ? <span className="lf-danger-text">Failed{detail?.[label] ? <> · {detail[label]}</> : null}</span> : `${c.progress?.pct ?? 0}%`) : i === current + 1 && !failed ? 'Next' : undefined,
+    label: t(label),
+    description: i < current ? t('Done') : i === current ? (failed ? <span className="lf-danger-text">{t('Failed')}{detail?.[label] ? <> · {detail[label]}</> : null}</span> : `${c.progress?.pct ?? 0}%`) : i === current + 1 && !failed ? t('Next') : undefined,
   }));
   return (
     <div className="lf-stack lf-conv" data-failed={failed || undefined} style={{ gap: 12 }}>
-      <Stepper steps={steps} current={current} aria-label="Conversion progress" />
-      {!failed && c.status !== 'ready' && <Progress value={overall(c, short)} label="Conversion progress" />}
+      <Stepper steps={steps} current={current} aria-label={t('Conversion progress')} />
+      {!failed && c.status !== 'ready' && <Progress value={overall(c, short)} label={t('Conversion progress')} />}
     </div>
   );
 }
@@ -90,4 +92,10 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
 }
 
 export const bytes = (n: number | null | undefined) => (n == null ? '' : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+export const shortDate = (t: T, iso: string) => t.date(iso, { month: 'short', day: 'numeric', year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+/** 'just now' · '5m ago' · 날짜 — 'Edited {ago}' 같은 자리에 */
+export function agoText(t: T, iso: string): string {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return t('just now');
+  return s < 86400 * 7 ? t('{ago} ago', { ago: t.ago(iso) }) : t.ago(iso);
+}

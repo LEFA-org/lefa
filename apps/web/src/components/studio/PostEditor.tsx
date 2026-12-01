@@ -6,6 +6,7 @@ import { CreatorAvatar } from '@/components/CreatorChip';
 import { PostCard } from '@/components/PostCard';
 import { Tag } from '@/ui';
 import { viewerRef, type FeedPostData, type MediaRef } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import { ModelPreview, type Background, type PreviewHandle } from './ModelPreview';
 import { useUnsavedGuard } from './UnsavedGuard';
 
@@ -27,6 +28,7 @@ function readDuration(url: string): Promise<number | null> {
 }
 
 export function PostEditor({ initial, projects, presetProject, viewer }: { initial: Initial; projects: ProjectOpt[]; presetProject?: string; viewer: Viewer }) {
+  const t = useT();
   const [state, action, pending] = useActionState((s: ActionState, f: FormData) => savePost(initial?.id ?? null, s, f), undefined);
   const [kind, setKind] = useState(initial?.kind ?? 'progress');
   const [body, setBody] = useState(initial?.body ?? '');
@@ -85,116 +87,116 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
     <form action={submit(visibility)} className="lf-pe">
       {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-pe__head">
-        <Breadcrumb items={[{ label: 'Posts', href: '/studio/posts' }, { label: initial ? 'Edit post' : 'New post' }]} />
+        <Breadcrumb items={[{ label: t('Posts'), href: '/studio/posts' }, { label: initial ? t('Edit post') : t('New post') }]} />
         <div className="lf-row">
-          <NativeSelect aria-label="Who can see it" value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></NativeSelect>
-          <Button type="submit" variant="secondary" formAction={submit('draft')} disabled={pending}>Save draft</Button>
-          <Button type="submit" variant="primary" loading={pending}>{editing ? 'Save' : 'Publish'}</Button>
+          <NativeSelect aria-label={t('Who can see it')} value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="public">{t('Public')}</option><option value="followers">{t('Followers')}</option><option value="private">{t('Only me')}</option></NativeSelect>
+          <Button type="submit" variant="secondary" formAction={submit('draft')} disabled={pending}>{t('Save draft')}</Button>
+          <Button type="submit" variant="primary" loading={pending}>{editing ? t('Save') : t('Publish')}</Button>
         </div>
       </div>
       {state?.error && <Alert tone="danger" title={state.error} />}
       <div className="lf-pe__grid">
         <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
-          <section className="lf-panel lf-stack lf-se__card" aria-label="Post">
-            <h2 className="lf-h2">Post</h2>
-            <Field label="Type"><div><SegmentedControl aria-label="Post type" value={kind} onValueChange={setKind} options={[{ value: 'progress', label: 'Progress' }, { value: 'showcase', label: 'Showcase' }, { value: 'general', label: 'General' }]} /></div></Field>
-            <Field label="Text"><Textarea name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={5000} placeholder={kind === 'progress' ? 'What did you build today? What are you stuck on?' : 'Tell people about it.'} /></Field>
+          <section className="lf-panel lf-stack lf-se__card" aria-label={t.ctx('Post', 'noun')}>
+            <h2 className="lf-h2">{t.ctx('Post', 'noun')}</h2>
+            <Field label={t('Type')}><div><SegmentedControl aria-label={t('Post type')} value={kind} onValueChange={setKind} options={[{ value: 'progress', label: t('Progress') }, { value: 'showcase', label: t('Showcase') }, { value: 'general', label: t('General') }]} /></div></Field>
+            <Field label={t('Text')}><Textarea name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={5000} placeholder={kind === 'progress' ? t('What did you build today? What are you stuck on?') : t('Tell people about it.')} /></Field>
             <div className="lf-stack" style={{ gap: 6 }}>
-              <span className="lf-se__label">Images &amp; video</span>
+              <span className="lf-se__label">{t('Images & video')}</span>
               <div className="lf-pe__media">
                 {items.map((i, n) => (
                   <figure key={i.key} className="lf-thumb lf-pe__shot" draggable onDragStart={() => { drag.current = n; }} onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => { e.preventDefault(); if (drag.current !== null && drag.current !== n) move(drag.current, n); drag.current = null; }}>
                     {isNew(i) ? (i.video ? <video src={i.url} muted /> : <img src={i.url} alt="" />) : i.keep.kind === 'video' ? <video src={i.keep.url} muted /> : <img src={i.keep.url} alt="" />}
-                    {n === 0 && <span className="lf-pill" style={{ left: 6, top: 6 }}>Cover</span>}
-                    {(isNew(i) ? i.video : i.keep.kind === 'video') && <span className="lf-pill lf-pe__dur"><Film size={12} />{isNew(i) ? fmt(i.duration) : 'Video'}</span>}
+                    {n === 0 && <span className="lf-pill" style={{ left: 6, top: 6 }}>{t('Cover')}</span>}
+                    {(isNew(i) ? i.video : i.keep.kind === 'video') && <span className="lf-pill lf-pe__dur"><Film size={12} />{isNew(i) ? fmt(i.duration) : t('Video')}</span>}
                     <span className="lf-pe__grip" aria-hidden><GripVertical size={14} /></span>
-                    <button type="button" className="lf-overlay-btn" aria-label="Remove" onClick={() => setItems(items.filter((x) => x.key !== i.key))}><X size={14} /></button>
+                    <button type="button" className="lf-overlay-btn" aria-label={t('Remove')} onClick={() => setItems(items.filter((x) => x.key !== i.key))}><X size={14} /></button>
                   </figure>
                 ))}
-                {items.length < 10 && <button type="button" className="lf-pe__shot lf-se__add" onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add(e.dataTransfer.files); }}><Plus size={16} /><span>Add</span></button>}
+                {items.length < 10 && <button type="button" className="lf-pe__shot lf-se__add" onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add(e.dataTransfer.files); }}><Plus size={16} /><span>{t('Add')}</span></button>}
               </div>
-              <span className="lf-caption">Drag to reorder · the first one is the cover · photos up to 20 MB, MP4 or WebM up to 100 MB</span>
+              <span className="lf-caption">{t('Drag to reorder · the first one is the cover · photos up to 20 MB, MP4 or WebM up to 100 MB')}</span>
               <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
             </div>
-            <Field label="Linked project" optional helper="Linking a project shows it under the post and in its build log.">
-              <NativeSelect name="projectId" value={projectId} onChange={(e) => pickProject(e.target.value)}><option value="">None</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
+            <Field label={t('Linked project')} optional helper={t('Linking a project shows it under the post and in its build log.')}>
+              <NativeSelect name="projectId" value={projectId} onChange={(e) => pickProject(e.target.value)}><option value="">{t('None')}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
             </Field>
           </section>
 
-          <section className="lf-panel lf-stack lf-se__card" aria-label="Attach 3D model">
+          <section className="lf-panel lf-stack lf-se__card" aria-label={t('Attach 3D model')}>
             <div className="lf-row lf-row--between" style={{ alignItems: 'flex-start' }}>
-              <div><h2 className="lf-h2">Attach 3D model</h2><p className="lf-caption">Pick one of your projects, then the version to show.</p></div>
-              {version ? <Tag color="success" dot>Ready</Tag> : null}
+              <div><h2 className="lf-h2">{t('Attach 3D model')}</h2><p className="lf-caption">{t('Pick one of your projects, then the version to show.')}</p></div>
+              {version ? <Tag color="success" dot>{t('Ready')}</Tag> : null}
             </div>
             <div className="lf-two-col" style={{ gap: 16 }}>
-              <Field label={<span className="lf-pe__step"><b>1</b>Project</span>}>
-                <NativeSelect value={projectId} onChange={(e) => pickProject(e.target.value)} aria-label="Project for the 3D model"><option value="">Choose a project</option>{projects.filter((p) => p.versions.length).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
+              <Field label={<span className="lf-pe__step"><b>1</b>{t('Project')}</span>}>
+                <NativeSelect value={projectId} onChange={(e) => pickProject(e.target.value)} aria-label={t('Project for the 3D model')}><option value="">{t('Choose a project')}</option>{projects.filter((p) => p.versions.length).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
               </Field>
-              <Field label={<span className="lf-pe__step"><b>2</b>Model version</span>}>
-                <NativeSelect name="revisionId" value={revisionId} onChange={(e) => { setRevisionId(e.target.value); setCamera(null); }} disabled={!project?.versions.length} aria-label="Model version">
-                  <option value="">Don’t attach a model</option>{project?.versions.map((v) => <option key={v.id} value={v.id}>v{v.number}{v.isCurrent ? ' · current' : ''}{v.label ? ` — ${v.label}` : ''}</option>)}
+              <Field label={<span className="lf-pe__step"><b>2</b>{t('Model version')}</span>}>
+                <NativeSelect name="revisionId" value={revisionId} onChange={(e) => { setRevisionId(e.target.value); setCamera(null); }} disabled={!project?.versions.length} aria-label={t('Model version')}>
+                  <option value="">{t('Don’t attach a model')}</option>{project?.versions.map((v) => <option key={v.id} value={v.id}>v{v.number}{v.isCurrent ? ` · ${t('current')}` : ''}{v.label ? ` — ${v.label}` : ''}</option>)}
                 </NativeSelect>
               </Field>
             </div>
             <div className="lf-pe__loaded" data-on={!!version || undefined}>
               <span className="lf-pe__step"><b>3</b></span>
               {version ? <CheckCircle2 size={16} className="lf-success-text" /> : <Box size={16} className="lf-muted" />}
-              <div><div className="lf-se__rowtitle">{version ? `Model loaded · ${(version.partCount ?? 0).toLocaleString('en')} parts · you can show it` : project && !project.versions.length ? 'This project has no converted model yet' : 'No model attached'}</div>
-                <div className="lf-caption">Showing the model does not share the source file. Downloads follow the project settings.</div></div>
+              <div><div className="lf-se__rowtitle">{version ? t('Model loaded · {parts} · you can show it', { parts: t.plural(version.partCount ?? 0, 'part') }) : project && !project.versions.length ? t('This project has no converted model yet') : t('No model attached')}</div>
+                <div className="lf-caption">{t('Showing the model does not share the source file. Downloads follow the project settings.')}</div></div>
             </div>
           </section>
 
           {version && (
-            <section className="lf-panel lf-stack lf-se__card" aria-label="3D preset">
-              <div><h2 className="lf-h2">3D preset</h2><p className="lf-caption">How the model opens in the feed and in 3D focus.</p></div>
+            <section className="lf-panel lf-stack lf-se__card" aria-label={t('3D preset')}>
+              <div><h2 className="lf-h2">{t('3D preset')}</h2><p className="lf-caption">{t('How the model opens in the feed and in 3D focus.')}</p></div>
               <ModelPreview key={version.id} revisionId={version.id} background={background} camera={camera} handle={stage} height={300}>
-                <button type="button" className="lf-mp__btn" onClick={() => { const c = stage.current?.camera(); if (c) setCamera(c as Camera); }}><Maximize2 size={14} />{camera ? 'Default view saved · update' : 'Use this view as default'}</button>
+                <button type="button" className="lf-mp__btn" onClick={() => { const c = stage.current?.camera(); if (c) setCamera(c as Camera); }}><Maximize2 size={14} />{camera ? t('Default view saved · update') : t('Use this view as default')}</button>
               </ModelPreview>
               <input type="hidden" name="camera" value={camera ? JSON.stringify(camera) : ''} />
               <div className="lf-row lf-row--between lf-row--wrap">
                 <div className="lf-row" style={{ gap: 12 }}>
-                  <span className="lf-thumb lf-pe__poster">{poster ? <img src={poster.url} alt="Poster" /> : <ImagePlus size={16} className="lf-muted" />}</span>
-                  <div><div className="lf-se__rowtitle">Poster image</div><div className="lf-caption">Shown in the feed until someone opens 3D</div></div>
+                  <span className="lf-thumb lf-pe__poster">{poster ? <img src={poster.url} alt={t('Poster')} /> : <ImagePlus size={16} className="lf-muted" />}</span>
+                  <div><div className="lf-se__rowtitle">{t('Poster image')}</div><div className="lf-caption">{t('Shown in the feed until someone opens 3D')}</div></div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => { const d = stage.current?.snapshot(); if (d) setPoster({ url: d, data: d }); }}>Make from view</Button>
+                <Button size="sm" variant="secondary" onClick={() => { const d = stage.current?.snapshot(); if (d) setPoster({ url: d, data: d }); }}>{t('Make from view')}</Button>
                 <input type="hidden" name="poster" value={poster?.data ?? ''} />
                 <input type="hidden" name="posterMediaId" value={poster?.id ?? ''} />
               </div>
-              <div className="lf-se__row"><div className="lf-se__rowtitle">Background</div><div className="lf-se__rowctl">
-                <NativeSelect name="background" value={background} onChange={(e) => setBackground(e.target.value as Background)} aria-label="Background"><option value="studio_light">Studio light</option><option value="studio_dark">Studio dark</option><option value="transparent">Transparent</option></NativeSelect></div></div>
-              <div className="lf-se__row"><div><div className="lf-se__rowtitle">Allow 3D comments</div><div className="lf-caption">Others can pin comments on the model</div></div><div className="lf-se__rowctl"><Switch checked={allow3d} onChange={(e) => setAllow3d(e.target.checked)} aria-label="Allow 3D comments" /></div></div>
-              <div className="lf-se__row"><div><div className="lf-se__rowtitle">Show part info</div><div className="lf-caption">Part names and IDs when someone selects a brick</div></div><div className="lf-se__rowctl"><Switch checked={partInfo} onChange={(e) => setPartInfo(e.target.checked)} aria-label="Show part info" /></div></div>
+              <div className="lf-se__row"><div className="lf-se__rowtitle">{t('Background')}</div><div className="lf-se__rowctl">
+                <NativeSelect name="background" value={background} onChange={(e) => setBackground(e.target.value as Background)} aria-label={t('Background')}><option value="studio_light">{t('Studio light')}</option><option value="studio_dark">{t('Studio dark')}</option><option value="transparent">{t('Transparent')}</option></NativeSelect></div></div>
+              <div className="lf-se__row"><div><div className="lf-se__rowtitle">{t('Allow 3D comments')}</div><div className="lf-caption">{t('Others can pin comments on the model')}</div></div><div className="lf-se__rowctl"><Switch checked={allow3d} onChange={(e) => setAllow3d(e.target.checked)} aria-label={t('Allow 3D comments')} /></div></div>
+              <div className="lf-se__row"><div><div className="lf-se__rowtitle">{t('Show part info')}</div><div className="lf-caption">{t('Part names and IDs when someone selects a brick')}</div></div><div className="lf-se__rowctl"><Switch checked={partInfo} onChange={(e) => setPartInfo(e.target.checked)} aria-label={t('Show part info')} /></div></div>
               <input type="hidden" name="allowAnnotations" value={allow3d ? 'on' : 'off'} />
               <input type="hidden" name="showPartInfo" value={partInfo ? 'on' : 'off'} />
             </section>
           )}
         </div>
 
-        <aside className="lf-panel lf-stack lf-pe__preview" aria-label="Preview" style={{ gap: 12 }}>
-          <h2 className="lf-h2" style={{ fontSize: 16 }}>Preview</h2>
+        <aside className="lf-panel lf-stack lf-pe__preview" aria-label={t('Preview')} style={{ gap: 12 }}>
+          <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Preview')}</h2>
           <Tabs value={tab} defaultValue="feed" onValueChange={setTab}>
-            <TabList aria-label="Preview as"><Tab value="feed">Feed card</Tab><Tab value="detail">Post detail</Tab><Tab value="focus">3D focus</Tab></TabList>
+            <TabList aria-label={t('Preview as')}><Tab value="feed">{t('Feed card')}</Tab><Tab value="detail">{t('Post detail')}</Tab><Tab value="focus">{t('3D focus')}</Tab></TabList>
           </Tabs>
           <div inert className="lf-pe__frame">
             {tab === 'feed' && <PostCard p={preview} viewerId={viewer.id} />}
             {tab === 'detail' && (
               <article className="lf-pe__detail">
-                <div className="lf-row" style={{ gap: 8 }}><CreatorAvatar c={preview.author} size="sm" /><b style={{ fontWeight: 500 }}>{preview.author.displayName}</b><Tag color="neutral">{kind[0]!.toUpperCase() + kind.slice(1)}</Tag></div>
+                <div className="lf-row" style={{ gap: 8 }}><CreatorAvatar c={preview.author} size="sm" /><b style={{ fontWeight: 500 }}>{preview.author.displayName}</b><Tag color="neutral">{t(kind[0]!.toUpperCase() + kind.slice(1))}</Tag></div>
                 {preview.media[0] && <img src={preview.media[0].url} alt="" className="lf-pe__hero" />}
                 {preview.media.length > 1 && <div className="lf-pe__thumbs">{preview.media.slice(1, 5).map((m) => <img key={m.id} src={m.url} alt="" />)}</div>}
-                <p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{body || <span className="lf-caption">Your text shows here.</span>}</p>
-                {project && <div className="lf-pe__proj"><span className="lf-thumb" style={{ width: 40, height: 30 }}>{project.cover && <img src={project.cover} alt="" />}</span><div><b style={{ fontWeight: 500, fontSize: 13 }}>{project.title}</b><div className="lf-caption">{version ? `v${version.number} · ${(version.partCount ?? 0).toLocaleString('en')} parts` : 'Linked project'}</div></div></div>}
+                <p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{body || <span className="lf-caption">{t('Your text shows here.')}</span>}</p>
+                {project && <div className="lf-pe__proj"><span className="lf-thumb" style={{ width: 40, height: 30 }}>{project.cover && <img src={project.cover} alt="" />}</span><div><b style={{ fontWeight: 500, fontSize: 13 }}>{project.title}</b><div className="lf-caption">{version ? `v${version.number} · ${t.plural(version.partCount ?? 0, 'part')}` : t('Linked project')}</div></div></div>}
               </article>
             )}
             {tab === 'focus' && (
               <div className="lf-pe__focus" data-bg={background}>
-                {poster ? <img src={poster.url} alt="" /> : <span className="lf-caption">{version ? 'Use “Make from view” to set what people see first' : 'Attach a 3D model to preview 3D focus'}</span>}
-                {version && <span className="lf-pill lf-pe__focuspill"><Box size={12} />v{version.number} · {allow3d ? '3D comments on' : '3D comments off'}</span>}
+                {poster ? <img src={poster.url} alt="" /> : <span className="lf-caption">{version ? t('Use “Make from view” to set what people see first') : t('Attach a 3D model to preview 3D focus')}</span>}
+                {version && <span className="lf-pill lf-pe__focuspill"><Box size={12} />v{version.number} · {allow3d ? t('3D comments on') : t('3D comments off')}</span>}
               </div>
             )}
           </div>
-          <p className="lf-caption">Switch the context to check Post detail and 3D focus.</p>
+          <p className="lf-caption">{t('Switch the context to check Post detail and 3D focus.')}</p>
         </aside>
       </div>
     </form>

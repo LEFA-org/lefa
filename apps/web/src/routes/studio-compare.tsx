@@ -8,6 +8,7 @@ import { CompareStage } from '@/components/studio/CompareStage';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
+import { useT } from '@/lib/i18n';
 import { NativeSelect, Tag } from '@/ui';
 import type { load } from '@api/loaders/studio-compare';
 
@@ -23,7 +24,7 @@ const WHY: Record<string, string> = { removed: 'Removed — needs a new part', r
 
 export default function CompareVersions() {
   const { p, versions, a, b, result, error } = useLoaderData<typeof clientLoader>();
-  const sp = useSearchParams(); const path = usePathname(); const router = useRouter();
+  const sp = useSearchParams(); const path = usePathname(); const router = useRouter(); const t = useT();
   const go = (k: 'a' | 'b', v: string) => { const q = new URLSearchParams(sp); q.set(k, v); router.replace(`${path}?${q}`, { scroll: false }); };
   const va = useRef<ModelViewer | null>(null); const vb = useRef<ModelViewer | null>(null);
   const [sync, setSync] = useState(true); const [loaded, setLoaded] = useState(0);
@@ -48,61 +49,61 @@ export default function CompareVersions() {
     const one = (v: ModelViewer | null, ids: string[]) => { if (!v) return; v.select(ids[0] ?? null); if (ids[0]) v.focus(ids[0]); };
     one(va.current, c.idsA); if (!sync || !c.idsA.length) one(vb.current, c.idsB); else vb.current?.select(c.idsB[0] ?? null);
   };
-  const opts = versions.map((v) => [String(v.number), `v${v.number}${v.isCurrent ? ' · current' : ''}${v.label ? ` · ${v.label}` : ''}`] as [string, string]);
-  const label = (n: number) => { const v = versions.find((x) => x.number === n); return `v${n}${v?.isCurrent ? ' · current' : ''}`; };
+  const opts = versions.map((v) => [String(v.number), `v${v.number}${v.isCurrent ? ` · ${t('current')}` : ''}${v.label ? ` · ${v.label}` : ''}`] as [string, string]);
+  const label = (n: number) => { const v = versions.find((x) => x.number === n); return `v${n}${v?.isCurrent ? ` · ${t('current')}` : ''}`; };
   return (
     <div className="lf-stack lf-cmp" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between lf-row--wrap">
         <div className="lf-row" style={{ gap: 10 }}>
-          <Link href={`/studio/projects/${p.id}/versions`} aria-label="Back to model versions" className="lf-row"><ArrowLeft size={18} /></Link>
-          <h1 className="lf-title">Compare versions</h1>
+          <Link href={`/studio/projects/${p.id}/versions`} aria-label={t('Back to model versions')} className="lf-row"><ArrowLeft size={18} /></Link>
+          <h1 className="lf-title">{t('Compare versions')}</h1>
           <span className="lf-caption">{p.title}</span>
         </div>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-          <NativeSelect aria-label="First version" value={String(a)} onChange={(e) => go('a', e.currentTarget.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
+          <NativeSelect aria-label={t.ctx('First version', 'compare')} value={String(a)} onChange={(e) => go('a', e.currentTarget.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
           <ArrowRight size={14} aria-hidden />
-          <NativeSelect aria-label="Second version" value={String(b)} onChange={(e) => go('b', e.currentTarget.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
-          <label className="lf-row" style={{ gap: 8 }}><Switch checked={sync} onChange={(e) => setSync(e.currentTarget.checked)} aria-label="Sync camera" /><span style={{ fontSize: 14 }}>Sync camera</span></label>
+          <NativeSelect aria-label={t('Second version')} value={String(b)} onChange={(e) => go('b', e.currentTarget.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
+          <label className="lf-row" style={{ gap: 8 }}><Switch checked={sync} onChange={(e) => setSync(e.currentTarget.checked)} aria-label={t('Sync camera')} /><span style={{ fontSize: 14 }}>{t('Sync camera')}</span></label>
         </div>
       </div>
       {error && <Alert tone="info" title={error} />}
       {result && <>
         <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>
-          <Tag color="success" dot>+{result.summary.added} added</Tag><Tag color="danger" dot>−{result.summary.removed} removed</Tag><Tag color="warning" dot>{result.summary.changed} changed</Tag>
-          <Tag color="neutral">{result.summary.parts.toLocaleString('en')} bricks in v{result.b.number}</Tag>
+          <Tag color="success" dot>{t('+{n} added', { n: result.summary.added })}</Tag><Tag color="danger" dot>{t('−{n} removed', { n: result.summary.removed })}</Tag><Tag color="warning" dot>{t('{n} changed', { n: result.summary.changed })}</Tag>
+          <Tag color="neutral">{t('{bricks} in v{v}', { bricks: t.plural(result.summary.parts, 'brick'), v: result.b.number })}</Tag>
         </div>
         <div className="lf-cmp__pair">
           <CompareStage revisionId={result.a.id} label={label(result.a.number)} tints={tints.A} onViewer={(v) => { va.current = v; setLoaded((n) => n + 1); }} />
           <CompareStage revisionId={result.b.id} label={label(result.b.number)} tints={tints.B} onViewer={(v) => { vb.current = v; setLoaded((n) => n + 1); }} />
         </div>
-        <section className="lf-panel lf-stack" aria-label="Changes" style={{ gap: 10 }}>
-          <div><h2 className="lf-h2" style={{ fontSize: 16 }}>Changes</h2><span className="lf-caption">Click a row to focus both viewers on it.</span></div>
-          {result.changes.length === 0 ? <p className="lf-caption">These versions have the same bricks in the same places.</p> : (
+        <section className="lf-panel lf-stack" aria-label={t('Changes')} style={{ gap: 10 }}>
+          <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Changes')}</h2><span className="lf-caption">{t('Click a row to focus both viewers on it.')}</span></div>
+          {result.changes.length === 0 ? <p className="lf-caption">{t('These versions have the same bricks in the same places.')}</p> : (
             <ul className="lf-cmp__list">
               {result.changes.slice(0, 200).map((c, i) => (
                 <li key={i}><button type="button" className="lf-cmp__row" aria-current={picked === i || undefined} onClick={() => focus(i)}>
-                  <Tag color={KIND[c.kind]![1]} dot>{KIND[c.kind]![0]}</Tag>
+                  <Tag color={KIND[c.kind]![1]} dot>{t(KIND[c.kind]![0])}</Tag>
                   <span className="lf-grow lf-clamp1">{c.name} · {c.color}</span>
-                  {c.change && <span className="lf-caption">{CHANGE[c.change]}</span>}
+                  {c.change && <span className="lf-caption">{CHANGE[c.change] && t(CHANGE[c.change]!)}</span>}
                   <b className="lf-cmp__n">{c.kind === 'removed' ? '−' : c.kind === 'added' ? '+' : '×'} {c.count}</b>
                 </button></li>
               ))}
             </ul>
           )}
-          {result.changes.length > 200 && <p className="lf-caption">Showing the first 200 groups.</p>}
+          {result.changes.length > 200 && <p className="lf-caption">{t('Showing the first 200 groups.')}</p>}
         </section>
         {result.pins.from === result.a.number && result.pins.total > 0 && (
-          <section className="lf-panel lf-stack" aria-label="3D comments" style={{ gap: 10 }}>
-            <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>3D comments if v{result.b.number} becomes current</h2><span className="lf-caption">From the pins on v{result.a.number}</span></div>
+          <section className="lf-panel lf-stack" aria-label={t('3D comments')} style={{ gap: 10 }}>
+            <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D comments if v{v} becomes current', { v: result.b.number })}</h2><span className="lf-caption">{t('From the pins on v{v}', { v: result.a.number })}</span></div>
             <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>
-              <Tag color="success" dot>{result.pins.stay} go along</Tag>
-              {result.pins.move > 0 && <Tag color="warning" dot>{result.pins.move} need a look</Tag>}
-              {result.pins.orphaned > 0 && <Tag color="danger" dot>{result.pins.orphaned} lose their part</Tag>}
+              <Tag color="success" dot>{t('{n} go along', { n: result.pins.stay })}</Tag>
+              {result.pins.move > 0 && <Tag color="warning" dot>{t('{n} need a look', { n: result.pins.move })}</Tag>}
+              {result.pins.orphaned > 0 && <Tag color="danger" dot>{t('{n} lose their part', { n: result.pins.orphaned })}</Tag>}
             </div>
             {result.pins.list.slice(0, 20).map((x) => (
-              <div key={x.number} className="lf-row" style={{ gap: 10 }}><b>#{x.number}</b><span className="lf-grow lf-clamp1">{x.body}</span><Tag color={x.outcome === 'orphaned' ? 'danger' : 'warning'}>{WHY[x.reason ?? ''] ?? 'Needs a look'}</Tag></div>
+              <div key={x.number} className="lf-row" style={{ gap: 10 }}><b>#{x.number}</b><span className="lf-grow lf-clamp1">{x.body}</span><Tag color={x.outcome === 'orphaned' ? 'danger' : 'warning'}>{t(WHY[x.reason ?? ''] ?? 'Needs a look')}</Tag></div>
             ))}
-            <p className="lf-caption">Nothing changes until you make v{result.b.number} current. Pin authors are told which ones need a look.</p>
+            <p className="lf-caption">{t('Nothing changes until you make v{v} current. Pin authors are told which ones need a look.', { v: result.b.number })}</p>
           </section>
         )}
       </>}

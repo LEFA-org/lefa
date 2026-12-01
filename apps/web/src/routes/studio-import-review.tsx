@@ -2,9 +2,10 @@ import { Camera, CircleCheck, EyeOff, FolderUp, Lock, Plus, ShieldCheck, SquareD
 import { useMemo, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { createDrafts } from '@/actions/imports';
-import { SelectionBar, StepHead, captionTitle, day, plural } from '@/components/import/Bits';
+import { SelectionBar, StepHead, captionTitle, day } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { Alert, Button, Checkbox, Field, Input, NativeSelect, Tab, TabList, Tabs, Tag, TagInput, Textarea } from '@/ui';
@@ -23,7 +24,7 @@ const hashtags = (s: string) => [...s.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) =
 // IMP-08 검토 — 묶음마다 제목 · 설명 · 분류 · 태그. 3D · 부품 · 설명서가 없어도 된다
 export default function ImportReview() {
   const { job, items, groups, categories, projects } = useLoaderData<typeof clientLoader>();
-  const router = useRouter();
+  const router = useRouter(); const t = useT();
   const pending = groups.filter((g) => g.status === 'pending');
   const byGroup = useMemo(() => new Map(pending.map((g) => [g.id, (items.filter((i) => i.groupId === g.id && i.selected) as ImportItemView[]).sort((a, b) => (a.takenAt ?? '').localeCompare(b.takenAt ?? ''))])), [items, pending]);
   const [edits, setEdits] = useState<Record<string, Edit>>(() => Object.fromEntries(pending.map((g) => {
@@ -42,10 +43,10 @@ export default function ImportReview() {
   const galleryOf = (id: string) => (byGroup.get(id) ?? []).filter((i) => i.role !== 'build_log').reduce((n, i) => n + i.media.length, 0);
   const roomOf = (g: (typeof pending)[number]) => (g.mode === 'post' ? Infinity : g.mode === 'project' ? MAX_GALLERY : Math.max(0, MAX_GALLERY - (projects.find((p) => p.id === g.targetProjectId)?.photos ?? 0)));
   const over = pending.filter((g) => galleryOf(g.id) > roomOf(g));
-  const label = [nProjects > 0 && plural(nProjects, 'project draft'), nPosts > 0 && plural(nPosts, 'post draft'), nExisting > 0 && `${nExisting} added to projects`].filter(Boolean).join(' · ');
+  const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, 'post draft'), nExisting > 0 && t('{n} added to projects', { n: nExisting })].filter(Boolean).join(' · ');
   async function go() {
-    if (!rights) { setError('Confirm that you own or have permission to post these photos.'); return; }
-    if (pending.some((g) => g.mode !== 'existing' && !edits[g.id]!.title.trim())) { setError('Every project needs a title.'); return; }
+    if (!rights) { setError(t('Confirm that you own or have permission to post these photos.')); return; }
+    if (pending.some((g) => g.mode !== 'existing' && !edits[g.id]!.title.trim())) { setError(t('Every project needs a title.')); return; }
     setBusy(true); setError(null);
     const r = await createDrafts(job.id, pending.map((g) => ({ id: g.id, ...edits[g.id]! })), rights);
     if (r?.error) { setError(r.error); setBusy(false); return; }
@@ -53,16 +54,16 @@ export default function ImportReview() {
   }
   if (!pending.length) return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={3} title="Review your projects" />
-      <Alert tone="warning" title="Nothing to create">Go back and put at least one post in a group.</Alert>
-      <LinkButton href={`/studio/import/${job.id}/organize`}>Back to organize</LinkButton>
+      <StepHead step={3} title={t('Review your projects')} />
+      <Alert tone="warning" title={t('Nothing to create')}>{t('Go back and put at least one post in a group.')}</Alert>
+      <LinkButton href={`/studio/import/${job.id}/organize`}>{t('Back to organize')}</LinkButton>
     </div>
   );
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={3} title="Review your projects" sub="Check the details. Everything is created as a draft — you publish from Studio." />
+      <StepHead step={3} title={t('Review your projects')} sub={t('Check the details. Everything is created as a draft — you publish from Studio.')} />
       <Tabs value={tab} defaultValue={pending[0]!.id} onValueChange={setTab}>
-        <TabList aria-label="Projects">{pending.map((g) => <Tab key={g.id} value={g.id}>{g.mode === 'existing' ? `Adds to ${projects.find((p) => p.id === g.targetProjectId)?.title ?? 'a project'}` : edits[g.id]!.title || 'Untitled'}</Tab>)}</TabList>
+        <TabList aria-label={t('Projects')}>{pending.map((g) => { const into = projects.find((p) => p.id === g.targetProjectId)?.title; return <Tab key={g.id} value={g.id}>{g.mode === 'existing' ? (into ? t('Adds to {title}', { title: into }) : t('Adds to a project')) : edits[g.id]!.title || t('Untitled')}</Tab>; })}</TabList>
       </Tabs>
       {pending.filter((g) => g.id === tab).map((g) => {
         const its = byGroup.get(g.id) ?? []; const e = edits[g.id]!;
@@ -76,40 +77,40 @@ export default function ImportReview() {
             <div className="lf-stack" style={{ gap: 8, minWidth: 0 }}>
               <div className="lf-im-review__cover">{coverMedia && (coverMedia.video ? <video src={coverMedia.url} muted controls /> : <img src={coverMedia.url} alt="" />)}</div>
               <div className="lf-im-strip">{(g.mode === 'post' ? its.flatMap((i) => i.media) : gallery).filter((m) => m !== coverMedia).slice(0, 8).map((m) => <span key={m.key}>{m.video ? <video src={m.url} muted /> : <img src={m.url} alt="" />}</span>)}</div>
-              {cover && <span className="lf-caption">{g.mode === 'post' ? 'First photo' : 'Cover'} · from “{captionTitle(cover.caption)}”</span>}
+              {cover && <span className="lf-caption">{g.mode === 'post' ? t('First photo') : t('Cover')} · {t('from “{title}”', { title: captionTitle(cover.caption, t) })}</span>}
             </div>
             <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
-              {g.mode === 'project' && gallery.length > MAX_GALLERY && <Alert tone="danger" title={`This group has ${gallery.length} photos`}>{`A project holds up to ${MAX_GALLERY}. Go back to Organize and split it into two projects.`}</Alert>}
-              <Field label={g.mode === 'post' ? 'Post title (for your list only)' : 'Project title'} required><Input value={e.title} maxLength={120} onChange={(x) => set(g.id, { title: x.currentTarget.value })} /></Field>
-              <Field label={g.mode === 'post' ? 'Post text' : 'Description'} helper={g.mode === 'post' ? undefined : 'From the latest post’s caption. Edit freely.'}>
+              {g.mode === 'project' && gallery.length > MAX_GALLERY && <Alert tone="danger" title={t('This group has {n} photos', { n: gallery.length })}>{t('A project holds up to {max}. Go back to Organize and split it into two projects.', { max: MAX_GALLERY })}</Alert>}
+              <Field label={g.mode === 'post' ? t('Post title (for your list only)') : t('Project title')} required><Input value={e.title} maxLength={120} onChange={(x) => set(g.id, { title: x.currentTarget.value })} /></Field>
+              <Field label={g.mode === 'post' ? t('Post text') : t('Description')} helper={g.mode === 'post' ? undefined : t('From the latest post’s caption. Edit freely.')}>
                 <Textarea value={e.description} rows={5} maxLength={10000} onChange={(x) => set(g.id, { description: x.currentTarget.value })} />
               </Field>
               {g.mode === 'project' && (
                 <div className="lf-im-two">
-                  <Field label="Category"><NativeSelect value={e.category} onChange={(x) => set(g.id, { category: x.currentTarget.value })}><option value="">No category</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect></Field>
-                  <Field label="Tags"><TagInput aria-label="Tags" value={e.tags} onChange={(t) => set(g.id, { tags: t.slice(0, 12) })} placeholder="Add a tag" transform={(raw) => raw.replace(/^#/, '').toLowerCase().replace(/[^a-z0-9-]/g, '') || null} /></Field>
+                  <Field label={t('Category')}><NativeSelect value={e.category} onChange={(x) => set(g.id, { category: x.currentTarget.value })}><option value="">{t('No category')}</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect></Field>
+                  <Field label={t('Tags')}><TagInput aria-label={t('Tags')} value={e.tags} onChange={(tags) => set(g.id, { tags: tags.slice(0, 12) })} placeholder={t('Add a tag')} transform={(raw) => raw.replace(/^#/, '').toLowerCase().replace(/[^a-z0-9-]/g, '') || null} /></Field>
                 </div>
               )}
-              <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label="Project content">
-                <b>{g.mode === 'post' ? 'Post content' : 'Project content'}</b>
+              <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label={t('Project content')}>
+                <b>{g.mode === 'post' ? t('Post content') : t('Project content')}</b>
                 {((g.mode === 'post'
-                  ? [['Photos', plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
-                  : [['Gallery', plural(gallery.length, 'photo'), gallery.length > 0], ['Build log', log.length ? `${plural(log.length, 'post')} · ${log.map((i) => day(i.takenAt)).join(', ')}` : 'None', log.length > 0],
-                    ['3D model', 'Not attached — add later in Studio', false], ['Parts list', 'Not attached', false], ['Instructions', 'Not attached', false]]) as [string, string, boolean][]
-                ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{k}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
+                  ? [['Photos', t.plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
+                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Build log', log.length ? `${t.plural(log.length, 'post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
+                    ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
+                ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
               <span className="lf-row lf-caption" style={{ gap: 6 }}>{job.source === 'instagram' ? <Camera size={14} /> : <FolderUp size={14} />}
-                {job.source === 'instagram' ? `Original source: Instagram${job.stats.account ? ` @${job.stats.account}` : ''} · ${plural(its.length, 'post')}${g.mode === 'post' ? '' : ' · shown on the project page'}` : `From your files · ${plural(its.length, 'photo')}`}</span>
+                {job.source === 'instagram' ? `${t('Original source: Instagram')}${job.stats.account ? ` @${job.stats.account}` : ''} · ${t.plural(its.length, 'post')}${g.mode === 'post' ? '' : ` · ${t('shown on the project page')}`}` : t('From your files · {photos}', { photos: t.plural(its.length, 'photo') })}</span>
             </div>
           </div>
         );
       })}
-      <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label="I own these photos, or have permission to post them on Lefa." />
+      <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own these photos, or have permission to post them on Lefa.')} />
       {error && <Alert tone="danger" title={error} />}
-      <SelectionBar left={label} sub={over.length ? `Fix ${over.length === 1 ? (over[0]!.mode === 'existing' ? projects.find((p) => p.id === over[0]!.targetProjectId)?.title ?? 'one group' : edits[over[0]!.id]!.title) : `${over.length} groups`} first` : `${plural(photos, 'photo')}${logs ? ` · ${plural(logs, 'build log post')}` : ''}`}
-        back={over.length ? undefined : <LinkButton href={`/studio/import/${job.id}/organize`} variant="ghost">Back</LinkButton>}
-        next={over.length ? <LinkButton href={`/studio/import/${job.id}/organize`} variant="primary">Back to organize</LinkButton>
-          : <Button variant="primary" loading={busy} onClick={() => void go()}>{`Create ${plural(pending.length, 'draft')}`}</Button>} />
+      <SelectionBar left={label} sub={over.length ? (over.length === 1 ? t('Fix {name} first', { name: over[0]!.mode === 'existing' ? projects.find((p) => p.id === over[0]!.targetProjectId)?.title ?? t('one group') : edits[over[0]!.id]!.title }) : t('Fix {n} groups first', { n: over.length })) : `${t.plural(photos, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`}
+        back={over.length ? undefined : <LinkButton href={`/studio/import/${job.id}/organize`} variant="ghost">{t('Back')}</LinkButton>}
+        next={over.length ? <LinkButton href={`/studio/import/${job.id}/organize`} variant="primary">{t('Back to organize')}</LinkButton>
+          : <Button variant="primary" loading={busy} onClick={() => void go()}>{t('Create {drafts}', { drafts: t.plural(pending.length, 'draft') })}</Button>} />
     </div>
   );
 }
@@ -117,47 +118,48 @@ export default function ImportReview() {
 // 기존 프로젝트에 더하기 전 요약 (06-17, Figma IMP-08 · Add to a project): 무엇이 더해지고 무엇이 그대로인지
 type Dest = { id: string; title: string; status: string; photos: number; logs: number; version: number | null; coverUrl: string | null };
 function MergeSummary({ its, dest, room, source, account }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null }) {
+  const t = useT();
   const gallery = its.filter((i) => i.role !== 'build_log').flatMap((i) => i.media);
   const log = its.filter((i) => i.role === 'build_log');
   const dated = its.filter((i) => i.takenAt).map((i) => i.takenAt!);
-  const span = dated.length ? (dated[0] === dated.at(-1) ? day(dated[0]!) : `${day(dated[0]!)} – ${day(dated.at(-1)!)}`) : null;
+  const span = dated.length ? (dated[0] === dated.at(-1) ? day(t, dated[0]!) : `${day(t, dated[0]!)} – ${day(t, dated.at(-1)!)}`) : null;
   const full = gallery.length > room;
-  const name = dest?.title ?? 'your project';
+  const name = dest?.title ?? t('your project');
   const ig = source === 'instagram';
   const added: [string, string, boolean][] = [
-    ['Gallery', gallery.length ? `+${plural(gallery.length, 'photo')} · ${dest?.photos ?? 0} → ${(dest?.photos ?? 0) + gallery.length} of ${MAX_GALLERY}` : 'Nothing', full],
-    ['Build log', log.length ? `+${plural(log.length, 'draft post')} · ${log.map((i) => day(i.takenAt)).join(', ')}` : 'Nothing', false],
+    ['Gallery', gallery.length ? `+${t.plural(gallery.length, 'photo')} · ${t('{from} → {to} of {max}', { from: dest?.photos ?? 0, to: (dest?.photos ?? 0) + gallery.length, max: MAX_GALLERY })}` : t('Nothing'), full],
+    ['Build log', log.length ? `+${t.plural(log.length, 'draft post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
     ...(ig ? [['Original sources', `Instagram${account ? ` @${account}` : ''}`, false] as [string, string, boolean]] : []),
   ];
   return (
     <div className="lf-im-review">
       <div className="lf-stack" style={{ gap: 10, minWidth: 0 }}>
-        <b>Photos to add · {gallery.length}</b>
+        <b>{t('Photos to add · {n}', { n: gallery.length })}</b>
         <div className="lf-im-addgrid">{gallery.slice(0, 12).map((m) => <span key={m.key}>{m.video ? <video src={m.url} muted /> : <img src={m.url} alt="" />}</span>)}</div>
-        {gallery.length > 12 && <span className="lf-caption">and {plural(gallery.length - 12, 'more photo')}</span>}
-        <span className="lf-caption">{`From ${plural(its.length, ig ? 'Instagram post' : 'file')}${span ? ` · ${span}` : ''}`}</span>
+        {gallery.length > 12 && <span className="lf-caption">{t('and {items}', { items: t.plural(gallery.length - 12, 'more photo') })}</span>}
+        <span className="lf-caption">{`${t('From {items}', { items: t.plural(its.length, ig ? 'Instagram post' : 'file') })}${span ? ` · ${span}` : ''}`}</span>
       </div>
       <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
-        <section className="lf-panel lf-row lf-im-dest" style={{ gap: 12 }} aria-label="Destination">
+        <section className="lf-panel lf-row lf-im-dest" style={{ gap: 12 }} aria-label={t('Destination')}>
           <span className="lf-im-dest__thumb">{dest?.coverUrl && <img src={dest.coverUrl} alt="" />}</span>
           <div className="lf-stack lf-grow" style={{ gap: 4, minWidth: 0 }}>
-            <span className="lf-caption">Adding to your project</span>
-            <span className="lf-row" style={{ gap: 8 }}><b className="lf-clamp1">{name}</b>{dest && <Tag color={dest.status === 'published' ? 'success' : 'neutral'}>{dest.status === 'published' ? 'Published' : dest.status === 'private' ? 'Private' : 'Draft'}</Tag>}</span>
-            {dest && <span className="lf-caption">{[`Gallery ${dest.photos} of ${MAX_GALLERY} photos`, plural(dest.logs, 'build log post'), dest.version ? `v${dest.version} model` : null].filter(Boolean).join(' · ')}</span>}
+            <span className="lf-caption">{t('Adding to your project')}</span>
+            <span className="lf-row" style={{ gap: 8 }}><b className="lf-clamp1">{name}</b>{dest && <Tag color={dest.status === 'published' ? 'success' : 'neutral'}>{dest.status === 'published' ? t('Published') : dest.status === 'private' ? t('Private') : t('Draft')}</Tag>}</span>
+            {dest && <span className="lf-caption">{[t('Gallery {n} of {max} photos', { n: dest.photos, max: MAX_GALLERY }), t.plural(dest.logs, 'build log post'), dest.version ? t('v{version} model', { version: dest.version }) : null].filter(Boolean).join(' · ')}</span>}
           </div>
         </section>
-        {full && <Alert tone="danger" title={`${name} has room for ${plural(room, 'more photo')}`}>{`A project holds up to ${MAX_GALLERY} photos, and this adds ${gallery.length}. Go back to Organize and move ${gallery.length - room} to another group or leave them out.`}</Alert>}
-        <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label="What gets added">
-          <b>What gets added</b>
-          {added.map(([k, v, bad]) => <div key={k} className="lf-row" style={{ gap: 8 }}><Plus size={16} className={bad ? 'lf-im-bad' : 'lf-im-ok'} /><span style={{ fontSize: 14 }}>{k}</span><span className="lf-grow" /><span className={`lf-caption${bad ? ' lf-im-bad' : ''}`}>{v}</span></div>)}
+        {full && <Alert tone="danger" title={t('{name} has room for {items}', { name, items: t.plural(room, 'more photo') })}>{t('A project holds up to {max} photos, and this adds {n}. Go back to Organize and move {extra} to another group or leave them out.', { max: MAX_GALLERY, n: gallery.length, extra: gallery.length - room })}</Alert>}
+        <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label={t('What gets added')}>
+          <b>{t('What gets added')}</b>
+          {added.map(([k, v, bad]) => <div key={k} className="lf-row" style={{ gap: 8 }}><Plus size={16} className={bad ? 'lf-im-bad' : 'lf-im-ok'} /><span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className={`lf-caption${bad ? ' lf-im-bad' : ''}`}>{v}</span></div>)}
         </section>
-        <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label="Stays as it is">
-          <b>Stays as it is</b>
-          {['Title, description, category and tags', 'Cover photo', '3D model and versions', 'Parts list and instructions', 'Comments, likes and saves'].map((k) => <div key={k} className="lf-row lf-muted" style={{ gap: 8, fontSize: 14 }}><Lock size={14} />{k}</div>)}
+        <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label={t('Stays as it is')}>
+          <b>{t('Stays as it is')}</b>
+          {['Title, description, category and tags', 'Cover photo', '3D model and versions', 'Parts list and instructions', 'Comments, likes and saves'].map((k) => <div key={k} className="lf-row lf-muted" style={{ gap: 8, fontSize: 14 }}><Lock size={14} />{t(k)}</div>)}
         </section>
         <div className="lf-stack lf-caption" style={{ gap: 6 }}>
-          {dest?.status === 'published' && <span className="lf-row" style={{ gap: 8 }}><EyeOff size={14} />{name} is published. The new photos stay hidden until you publish the changes in Studio.</span>}
-          <span className="lf-row" style={{ gap: 8 }}><ShieldCheck size={14} />If anything goes wrong, nothing is added — {name} stays as it is.</span>
+          {dest?.status === 'published' && <span className="lf-row" style={{ gap: 8 }}><EyeOff size={14} />{t('{name} is published. The new photos stay hidden until you publish the changes in Studio.', { name })}</span>}
+          <span className="lf-row" style={{ gap: 8 }}><ShieldCheck size={14} />{t('If anything goes wrong, nothing is added — {name} stays as it is.', { name })}</span>
         </div>
       </div>
     </div>
