@@ -1,4 +1,4 @@
-import { tokenUser } from '@api/lib/tokens';
+import { requestToken } from '@api/lib/tokens';
 
 /**
  * 오류 코드 (07-19): 모든 오류는 { error: 사람이 읽는 문장, code: 아래 중 하나 }. 문장은 바뀔 수 있지만 code는 고정 — Litor는 code로 갈래를 나눈다.
@@ -17,6 +17,10 @@ export const json = (body: unknown, status = 200, headers?: Record<string, strin
 export const problem = (status: number, message: string, code: ErrorCode = BY_STATUS[status] ?? 'internal', extra?: Record<string, unknown>) =>
   json({ error: message, code, ...extra }, status);
 
+/** 토큰의 사용자 id. 읽기 전용 토큰(08-09)으로 쓰기를 하면 403 forbidden */
 export async function authed(req: Request): Promise<string | Response> {
-  return (await tokenUser(req)) ?? problem(401, 'Missing or invalid token. Create one in Lefa → Settings → Connections.');
+  const t = await requestToken(req);
+  if (!t) return problem(401, 'Missing or invalid token. Create one in Lefa → Settings → Connections.');
+  if (t.scope === 'read' && req.method !== 'GET' && req.method !== 'HEAD') return problem(403, 'This token can only read. Use a token with full access to make changes.', 'forbidden');
+  return t.userId;
 }

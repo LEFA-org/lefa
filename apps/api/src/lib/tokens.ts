@@ -5,10 +5,10 @@ import { db } from './db';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 
-/** 새 토큰 — 원문은 이때만 돌려준다 */
-export async function createToken(userId: string, name: string): Promise<string> {
+/** 새 토큰 — 원문은 이때만 돌려준다. scope 'read'는 읽기만 (08-09) */
+export async function createToken(userId: string, name: string, scope: 'full' | 'read' = 'full'): Promise<string> {
   const raw = `lefa_${randomBytes(24).toString('base64url')}`;
-  await db.insert(apiTokens).values({ id: hash(raw), userId, name: name.slice(0, 60) || 'Litor', prefix: raw.slice(0, 9) });
+  await db.insert(apiTokens).values({ id: hash(raw), userId, name: name.slice(0, 60) || 'Litor', prefix: raw.slice(0, 9), scope });
   return raw;
 }
 

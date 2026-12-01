@@ -8,5 +8,5 @@ try { process.loadEnvFile(env); } catch {}
 if (process.env.DATABASE_URL_TEST) process.env.DATABASE_URL = process.env.DATABASE_URL_TEST;
 export default defineConfig({
   resolve: { alias: { '@api': fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: { include: ['test/**/*.test.ts'], fileParallelism: false },
+  test: { include: ['test/**/*.test.ts'], fileParallelism: false, globalSetup: ['test/global-setup.ts'] },
 });

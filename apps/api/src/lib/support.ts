@@ -19,7 +19,7 @@ export async function createRequest(userId: string, input: { topic?: unknown; bo
   if (body.length < 10) return { error: 'Tell us a little more (at least 10 characters).' };
   if (looksSecret(body)) return { error: 'Please don’t include passwords or card numbers.' };
   const link = typeof input.link === 'string' && /^https?:\/\/\S{3,500}$/.test(input.link.trim()) ? input.link.trim() : null;
-  if (rateLimited(`support:${userId}`, ...LIMITS.supportPerUser)) return { error: 'You’ve sent a lot of requests today. We’ll get to them — try again tomorrow.' };
+  if (await rateLimited(`support:${userId}`, ...LIMITS.supportPerUser)) return { error: 'You’ve sent a lot of requests today. We’ll get to them — try again tomorrow.' };
   const subject = body.split('\n')[0]!.slice(0, 80);
   return db.transaction(async (tx) => {
     const [r] = await tx.insert(supportRequests).values({ userId, topic, subject, link }).returning({ id: supportRequests.id });

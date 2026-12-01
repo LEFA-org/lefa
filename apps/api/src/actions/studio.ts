@@ -161,7 +161,7 @@ export async function reorderProjectPhotos(id: string, mediaIds: string[]): Prom
 export async function addProjectLink(id: string, raw: string): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
-  if (rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
+  if (await rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
   const c = await checkLink(raw);
   if (!c.ok) return { error: c.error };
   const r = await saveLink(id, c);

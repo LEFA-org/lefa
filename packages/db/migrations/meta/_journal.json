@@ -218,6 +218,13 @@
       "when": 1796039251423,
       "tag": "0030_revision_camera_unmatched",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796120114025,
+      "tag": "0031_rate_hits_token_scope",
+      "breakpoints": true
     }
   ]
 }

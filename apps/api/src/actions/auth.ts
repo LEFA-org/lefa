@@ -21,7 +21,7 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', fields };
   if (!validPassword(password)) return { error: 'Use at least 8 characters, including a number.', fields };
   if (form.get('agree') !== 'on') return { error: 'Please agree to the Terms and Privacy Policy.', fields };
-  if (rateLimited(`signup:${await requestIp()}`, ...LIMITS.signupPerIp)) return { error: SLOW_DOWN, fields };
+  if (await rateLimited(`signup:${await requestIp()}`, ...LIMITS.signupPerIp)) return { error: SLOW_DOWN, fields };
   const taken = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
   if (taken.length) return { error: 'An account with this email already exists.', fields };
   const [u] = await db.insert(users).values({ email, passwordHash: await hashPassword(password) }).returning({ id: users.id });
@@ -33,7 +33,7 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const email = str(form, 'email').toLowerCase(), password = String(form.get('password') ?? '');
-  if (rateLimited(`login:${await requestIp()}`, ...LIMITS.loginPerIp)) return { error: SLOW_DOWN, fields: { email } };
+  if (await rateLimited(`login:${await requestIp()}`, ...LIMITS.loginPerIp)) return { error: SLOW_DOWN, fields: { email } };
   if (await loginLocked(email)) return { error: `Too many tries. Wait ${LOGIN_LIMIT.minutes} minutes, or reset your password.`, fields: { email } };
   const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
   if (!u || !(await verifyPassword(password, u.passwordHash))) { await loginFailed(email); return { error: 'Email or password is incorrect.', fields: { email } }; }

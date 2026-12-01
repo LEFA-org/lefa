@@ -27,7 +27,7 @@ export async function startPlan(listId: string, prefs?: Partial<PlanPrefs>, curr
   const cur: Currency = (CURRENCIES as readonly string[]).includes(currency ?? '') ? currency as Currency : 'KRW';
   const [busy] = await db.select({ id: wantedPlans.id }).from(wantedPlans).where(and(eq(wantedPlans.listId, l.id), inArray(wantedPlans.status, ['queued', 'running'])));
   if (busy) return { ok: true, planId: busy.id };
-  if (rateLimited(`plan:${v.id}`, ...LIMITS.buyPlansPerUser)) return { error: SLOW_DOWN };
+  if (await rateLimited(`plan:${v.id}`, ...LIMITS.buyPlansPerUser)) return { error: SLOW_DOWN };
   const planId = await db.transaction(async (tx) => {
     const [p] = await tx.insert(wantedPlans).values({ listId: l.id, ownerId: v.id, prefs: cleanPrefs(prefs), currency: cur }).returning({ id: wantedPlans.id });
     await enqueue(tx, 'wanted_optimize', { planId: p!.id });

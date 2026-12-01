@@ -467,6 +467,12 @@ export const idempotencyKeys = pgTable('idempotency_keys', {
   createdAt: createdAt(),
 });
 
+// 요청 횟수 제한 (08-10): 프로세스가 여러 대여도 같은 키를 함께 센다. 하루 지난 줄은 워커 정리가 지운다
+export const rateHits = pgTable('rate_hits', {
+  key: text('key').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('rate_hits_key_at_idx').on(t.key, t.at)]);
+
 // 내 데이터 내보내기 (Settings › Account & privacy) — 워커가 zip을 만들고, 7일 동안 받을 수 있다
 export const dataExports = pgTable('data_exports', {
   id: id(),
@@ -494,6 +500,8 @@ export const apiTokens = pgTable('api_tokens', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   prefix: text('prefix').notNull(),
+  // 08-09: 'full'은 읽기 · 쓰기, 'read'는 읽기만 (Litor 브라우저 연결은 늘 full)
+  scope: text('scope').$type<'full' | 'read'>().notNull().default('full'),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index('api_tokens_user_idx').on(t.userId)]);

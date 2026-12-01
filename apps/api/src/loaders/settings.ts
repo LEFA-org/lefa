@@ -56,7 +56,7 @@ export async function load({ params }: LoadArgs) {
     };
   }
   if (section === 'connections') {
-    const tokens = await db.select({ id: apiTokens.id, name: apiTokens.name, prefix: apiTokens.prefix, lastUsedAt: apiTokens.lastUsedAt }).from(apiTokens).where(and(eq(apiTokens.userId, v.id))).orderBy(desc(apiTokens.createdAt));
+    const tokens = await db.select({ id: apiTokens.id, name: apiTokens.name, prefix: apiTokens.prefix, scope: apiTokens.scope, lastUsedAt: apiTokens.lastUsedAt }).from(apiTokens).where(and(eq(apiTokens.userId, v.id))).orderBy(desc(apiTokens.createdAt));
     return { section, email: v.email, tokens };
   }
   const [u] = await db.select({ googleSub: users.googleSub, hash: users.passwordHash, verified: users.emailVerifiedAt }).from(users).where(eq(users.id, v.id));

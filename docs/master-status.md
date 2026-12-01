@@ -22,7 +22,7 @@
 | 05 3D | 10 | 2 | 0 | 0 |
 | 06 Import | 16 | 4 | 3 | 1 |
 | 07 Litor | 19 | 0 | 0 | 0 |
-| 08 보안 | 8 | 4 | 0 | 0 |
+| 08 보안 | 12 | 0 | 0 | 0 |
 | 09 Build Ready | 3 | 5 | 3 | 0 |
 | 10 Build Mode | 1 | 4 | 3 | 0 |
 | 11 Easy Buy | 11 | 3 | 1 | 6 |
@@ -58,7 +58,7 @@
 | 01-06 | Done | 코드 안 링크는 모두 있는 라우트를 가리킨다. 휴대폰 Profile 탭이 `/@handle`에서 현재로 표시되고, 내 프로필 ⋯ 메뉴에서 Studio · 주문 · (staff) Ops · 설정 · 로그아웃으로 간다(휴대폰엔 머리 계정 메뉴가 없다). E2E `17-navigation`: 머리 · Studio · 설정 메뉴가 열리고 현재로 표시, 휴대폰 경로 |
 | 01-07 | Done | `lib/env.ts`: `LEFA_ENV`(development · test · staging · production). 배포 환경은 https `APP_URL` · `DATABASE_URL` · `API_ORIGIN` · `STORAGE_DIR` · `NODE_ENV=production`이 없거나 테스트 DB면 API · 워커가 뜨지 않고 seed를 거절한다. 실제 결제는 production에서만. 오류 · 작업 로그는 비밀(주소 비밀번호 · 토큰 · code)을 가린다. 쓰지 않던 `SESSION_SECRET` 제거(`env.test.ts`) |
 | 01-08 | Missing | 배포 설정 · 헬스 체크 · 롤백 없음 |
-| 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 |
+| 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 — 계획상 7단계(운영 인프라, 01-08 배포와 함께). 저장소 업체를 먼저 정해야 한다(사람) |
 | 01-10 | Missing | `outbox.log`뿐. 이메일 인증 메일이 없고 주문 · 견적 메일도 없다 |
 
 ## 02 계정 · 프로필 · 개인정보
@@ -174,14 +174,14 @@
 | 08-01 | Done | `revisions.published_at`(현재 버전이 됐거나 공개 게시물에 붙은 적 있음). 남에게는 그런 버전만 — 3D 파일 · BOM · `?v=` · 핀 모두 `revisionAccess` 하나로. 마이그레이션 0013이 지금까지 보이던 버전을 채운다(`revision-safety.int.test.ts`) |
 | 08-02 | Done | `current`가 빠지면 Sync, `"true"`일 때만 현재 버전으로, 그 밖의 값은 400. `lefa publish`는 `current=true`를 보낸다 |
 | 08-03 | Done | `lib/revision-upload.ts`: 프로젝트 잠금 안에서 번호 · base 확인 · 기록, 원본은 업로드마다 UUID 폴더. 동시 8개 → 1~8, 충돌 · 실패 시 폴더째 정리 |
-| 08-04 | Partial | Litor API 쓰기 전부에 `Idempotency-Key`(토큰마다, 24시간, 다른 요청 422 · 진행 중 409, 실패는 남기지 않음 — `litor-safety.int.test.ts`). Litor는 쓰기마다 키를 붙이고 응답을 못 받으면 같은 키로 한 번 더 보낸다(LEFA-org/litor#1). 남은 것: 웹 RPC |
+| 08-04 | Done | Litor API 쓰기 전부에 Idempotency-Key(토큰마다, 24시간, 다른 요청 422 · 진행 중 409, 실패는 남기지 않음 — litor-safety.int.test.ts), Litor는 응답을 못 받으면 같은 키로 한 번 더(LEFA-org/litor#1). 웹 액션(/api/rpc)도: 부를 때마다 키 하나, 연결이 끊기거나 502~504면 같은 키로 한 번 더, 서버는 세션마다 키를 따로 두고 처음 결과를 돌려준다(로그인 · 가입은 제외). JSON 인자는 본문 해시로 같은 요청인지 본다 (`security-p0.int.test.ts`) |
 | 08-05 | Done | 버전 기록과 변환 작업을 한 트랜잭션에, 공개 전환(현재 버전 · 공개 표시 · 핀 · 알림)도 한 트랜잭션(파일을 먼저 읽고 못 읽으면 아무것도 바꾸지 않는다). 워커가 5분마다 작업 없이 멈춘 업로드를 다시 넣고 기록 없는 원본 폴더를 지운다(`jobs-safety.int.test.ts`) |
 | 08-06 | Done | 자동 전환은 더 새 번호가 현재면 하지 않는다. 작업에 lease(1분마다 갱신)가 있고 lease를 가진 워커만 끝낼 수 있다 |
 | 08-07 | Done | 공개된 프로젝트의 사진 · 표지 · 설명서 변경은 고치는 쪽에만 쌓이고, 남에게는 공개본(`published_*` · `project_media_published`)이 보인다. Studio의 "Publish changes" · 다시 공개 · Litor Publish가 공개본으로 옮기고 "Discard changes"는 되돌린다. 공개 안 된 사진 파일은 주인만 열 수 있다 (`published-media.int.test.ts`, Figma S02 · Unpublished changes / Discard changes) |
 | 08-08 | Done | PKCE(S256) 필수 — challenge 없거나 plain이면 연결 화면이 Litor 업데이트를 안내하고 코드를 만들지 않는다, verifier가 맞아야 토큰. Litor가 보낸다(LEFA-org/litor#1) |
-| 08-09 | Partial | 180일 안 쓰면 만료(쓸 때마다 다시 센다). 남은 것: scope(읽기 전용 등) |
-| 08-10 | Partial | 본문을 읽기 전에 413(RPC 300MB, Litor 업로드 70 · 사진 250 · 설명서 55 · 그 밖 1MB), Litor 쓰기 토큰마다 분당 120, 가입 · 로그인 IP마다, 업로드 사용자마다 시간당 30 · 변환 대기 5개, Import 시간당 10(`limits.int.test.ts`). 남은 것: 프로세스 여러 대일 때 공유 저장소, 큐 전체 상한 |
-| 08-11 | Partial | 웹 · Litor가 같은 `lib/access.ts`로 공개 여부 · 댓글 허용 · 차단 · 1분 10개 제한을 본다(`access.int.test.ts`). 남은 것: IP 단위 제한(08-10) |
+| 08-09 | Done | 180일 안 쓰면 만료(쓸 때마다 다시 센다), 해시만 저장, 폐기하면 바로 막힘. 범위: 토큰마다 full · read(`api_tokens.scope`, 0031) — 읽기 전용 토큰의 쓰기는 403 `forbidden`. Settings › Connections에서 Read only로 만들 수 있고 목록에 표시. Litor 브라우저 연결은 늘 full (`security-p0.int.test.ts`) |
+| 08-10 | Done | 본문을 읽기 전에 413(RPC 300MB, Litor 업로드 70 · 사진 250 · 설명서 55 · 그 밖 1MB), Litor 쓰기 토큰마다 분당 120, 가입 · 로그인 IP마다, 업로드 사용자마다 시간당 30 · 변환 대기 5개, Import 시간당 10. 횟수는 Postgres(`rate_hits`, 0031)에 적어 API 프로세스가 여러 대여도 함께 센다(같은 키는 advisory lock — 동시 20개 중 5개만), 하루 지난 기록은 워커 정리. 변환 큐 전체 상한 200(넘으면 새 업로드를 잠시 받지 않음) (`limits.int.test.ts`) |
+| 08-11 | Done | 웹 · Litor가 같은 lib/access.ts로 공개 여부 · 댓글 허용 · 차단 · 한 사람 1분 10개를 본다. 같은 IP에서 여러 계정으로 1분 30개까지(`comment-ip`, 프록시가 IP를 붙인 요청만) (`access.int.test.ts` · `limits.int.test.ts`) |
 | 08-12 | Done | `/files/media/*`는 쓰인 곳을 보고 누구나 · 팔로워 · 올린 사람만 · 404(`lib/media-access.ts`, `media-access.int.test.ts`). 공개 파일 1시간 캐시, 나만 보는 파일 no-store, 3D 패키지 `private, max-age=3600` |
 
 ## 09 Smart Parts · Build Ready

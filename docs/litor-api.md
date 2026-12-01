@@ -114,7 +114,7 @@ Every error answer has a `code` that never changes meaning, next to the sentence
 |---|---|---|
 | `invalid_request` | 400 | The request body or a field is wrong; the sentence says which |
 | `unauthorized` | 401 | No token, or a revoked or expired one: connect again |
-| `forbidden` | 403 | Not allowed (resolving a pin you may not resolve) |
+| `forbidden` | 403 | Not allowed (resolving a pin you may not resolve, or any write with a read-only token) |
 | `not_found` | 404 | No such project, revision or comment, or not yours. A 404 **without** a JSON body means the route doesn't exist on this server (an older LEFA) |
 | `base_conflict` | 409 | Upload with a stale `base`: `conflict.latest` is the newer revision. Nothing was stored |
 | `not_ready` | 409 | The revision isn't converted yet (publish, re-attach) |

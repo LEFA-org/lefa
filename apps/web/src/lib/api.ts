@@ -48,7 +48,12 @@ async function call(mod: string, fn: string, args: unknown[]): Promise<unknown> 
     body = encode(args);
     headers['content-type'] = 'application/json';
   }
-  const res = await fetch(`/api/rpc/${mod}/${fn}`, { method: 'POST', body, headers, credentials: 'same-origin' });
+  // 08-04: 부를 때마다 키 하나. 응답을 못 받으면(연결 끊김 · 502~504) 같은 키로 한 번 더 — 서버는 처음 결과를 돌려주고 다시 만들지 않는다
+  headers['idempotency-key'] = crypto.randomUUID();
+  const send = () => fetch(`/api/rpc/${mod}/${fn}`, { method: 'POST', body, headers, credentials: 'same-origin' });
+  let res: Response;
+  try { res = await send(); if (res.status >= 502 && res.status <= 504) throw new Error(`HTTP ${res.status}`); }
+  catch { await new Promise((r) => setTimeout(r, 600)); res = await send(); }
   const env = decode<Envelope>(await res.text());
   if ('redirect' in env) { await nav?.navigate(env.redirect); return undefined; }
   if ('notFound' in env) throw new Error('Not found');
