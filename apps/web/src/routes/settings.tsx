@@ -141,7 +141,7 @@ function Connections({ tokens }: { tokens: Tokens }) {
           <table className="lf-table">
             <thead><tr><th>Name</th><th>Token</th><th>Last used</th><th /></tr></thead>
             <tbody>{tokens.map((t) => (
-              <tr key={t.id}><td>{t.name}</td><td><code className="lf-code">{t.prefix}…</code></td><td className="lf-caption">{t.lastUsedAt ? timeAgo(t.lastUsedAt.toISOString()) : 'Never'}</td>
+              <tr key={t.id}><td>{t.name}{t.scope === 'read' && <> <Tag color="neutral">Read only</Tag></>}</td><td><code className="lf-code">{t.prefix}…</code></td><td className="lf-caption">{t.lastUsedAt ? timeAgo(t.lastUsedAt.toISOString()) : 'Never'}</td>
                 <td style={{ textAlign: 'right' }}><ActionButton variant="ghost" confirm={`Revoke “${t.name}”? Anything using it stops working.`} action={revokeToken.bind(null, t.id)}>Revoke</ActionButton></td></tr>
             ))}</tbody>
           </table>

@@ -21,23 +21,32 @@ export const loader = apiLoader<typeof load>('explore');
 export const meta = () => title('Explore');
 const CAT_ICON: Record<string, typeof Car> = { Vehicles: Car, Architecture: Landmark, Creatures: Rabbit, Space: Rocket, Mecha: Bot, Castle: Castle, Games: Dices };
 
-// 같은 화면 안에서 탭 · 거르기를 바꾸는 중인지 (피드 칸만 뼈대로)
+const withoutPage = (search: string) => { const q = new URLSearchParams(search); q.delete('page'); return q.toString(); };
+// 같은 화면 안에서 탭 · 거르기를 바꾸는 중인지 (피드 칸만 뼈대로). 더 보기는 지금 목록을 그대로 둔다
 function useSwitching() {
   const nav = useNavigation(); const here = useLocation();
-  return nav.state === 'loading' && nav.location?.pathname === '/explore' && here.pathname === '/explore' && nav.location.search !== here.search;
+  return nav.state === 'loading' && nav.location?.pathname === '/explore' && here.pathname === '/explore' && withoutPage(nav.location.search) !== withoutPage(here.search);
+}
+
+/** 다음 쪽까지 보여 주는 링크 (03-01) — 스크롤은 그대로 */
+function ShowMore({ page }: { page: number }) {
+  const here = useLocation(); const nav = useNavigation();
+  const q = new URLSearchParams(here.search); q.set('page', String(page + 1));
+  const loading = nav.state === 'loading' && nav.location?.pathname === '/explore' && new URLSearchParams(nav.location.search).get('page') === String(page + 1);
+  return <div className="lf-more"><LinkButton href={`/explore?${q}`} scroll={false} aria-label="Show more">{loading ? 'Loading…' : 'Show more'}</LinkButton></div>;
 }
 
 export default function ExplorePage() {
   const d = useLoaderData<typeof loader>();
   const switching = useSwitching();
   if (d.view === 'gallery') {
-    const { tab, items, total, cats } = d;
+    const { tab, items, total, cats, page, hasMore } = d;
     return (
       <main className="lf-page">
         <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-h2">Gallery</h1>} />
         <GalleryToolbar categories={cats.map((c) => c.name)} total={total} />
         {items.length ? (
-          <div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
+          <><div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>{hasMore && <ShowMore page={page} />}</>
         ) : (
           <EmptyState icon={<SlidersHorizontal size={20} />} title="No projects match these filters" description="Remove a filter, or search with a different word."
             actions={<LinkButton href="/explore?view=gallery" variant="primary">Clear filters</LinkButton>} />
@@ -46,7 +55,7 @@ export default function ExplorePage() {
     );
   }
 
-  const { tab, filters, posts, suggested, cats, tags, viewerId, signedIn, welcome } = d;
+  const { tab, filters, posts, page, hasMore, suggested, cats, tags, viewerId, signedIn, welcome } = d;
   return (
     <main className="lf-page">
       <ExploreBar view="feed" tab={tab} categories={cats.map((c) => c.name)} />
@@ -73,6 +82,7 @@ export default function ExplorePage() {
               )}
             </div>
           ))}
+          {hasMore && <ShowMore page={page} />}
         </div>}
         <aside className="lf-aside">
           {suggested.length > 0 && (

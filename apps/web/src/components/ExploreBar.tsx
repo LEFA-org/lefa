@@ -11,7 +11,7 @@ const TABS: [ExploreTab, string][] = [['for-you', 'For you'], ['following', 'Fol
 export function ExploreBar({ view, tab, left, categories }: { view: ExploreView; tab: ExploreTab; left?: React.ReactNode; categories?: string[] }) {
   const sp = useSearchParams();
   // 탭을 바꿔도 거르기는 남긴다
-  const tabHref = (v: ExploreTab) => { const n = new URLSearchParams(sp); n.delete('view'); if (v === 'for-you') n.delete('tab'); else n.set('tab', v); const q = n.toString(); return `/explore${q ? `?${q}` : ''}`; };
+  const tabHref = (v: ExploreTab) => { const n = new URLSearchParams(sp); n.delete('view'); n.delete('page'); if (v === 'for-you') n.delete('tab'); else n.set('tab', v); const q = n.toString(); return `/explore${q ? `?${q}` : ''}`; };
   return (
     <div className="lf-explore-bar">
       {view === 'feed' ? (
@@ -38,8 +38,8 @@ function FeedFilter({ categories }: { categories: string[] }) {
   const [open, setOpen] = useState(false);
   const kind = sp.get('kind') ?? ''; const has3d = sp.get('3d') === '1'; const category = sp.get('category') ?? '';
   const count = (kind ? 1 : 0) + (has3d ? 1 : 0) + (category ? 1 : 0);
-  const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (!v) n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
-  const clear = () => { const n = new URLSearchParams(sp); for (const k of ['kind', '3d', 'category']) n.delete(k); router.replace(`${path}${n.size ? `?${n}` : ''}`, { scroll: false }); setOpen(false); };
+  const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); n.delete('page'); if (!v) n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
+  const clear = () => { const n = new URLSearchParams(sp); for (const k of ['kind', '3d', 'category', 'page']) n.delete(k); router.replace(`${path}${n.size ? `?${n}` : ''}`, { scroll: false }); setOpen(false); };
   return (
     <span className="lf-feedfilter">
     <Popover open={open} onOpenChange={setOpen} width={300} aria-label="Filter the feed" placement="bottom-start"

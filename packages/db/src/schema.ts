@@ -180,7 +180,7 @@ export const revisions = pgTable('revisions', {
   schemaVersion: text('schema_version'),
   partCount: integer('part_count'),
   // 변환 결과가 정한다 — 3D 보기 · 부품 선택 · 포즈 가능 여부
-  capabilities: jsonb('capabilities').$type<{ view3d: boolean; partSelection: boolean; poses: boolean }>(),
+  capabilities: jsonb('capabilities').$type<{ view3d: boolean; partSelection: boolean; poses: boolean; steps?: boolean }>(),
   // 맞추지 못한 부품 (05-07, manifest.unmatched): 그려지지 않은 인스턴스 수 · 처음 몇 개의 ID와 라이브러리가 모르는 부품. null이면 그 정보가 없는 예전 변환본 — 0으로 보지 않는다
   unmatched: jsonb('unmatched').$type<RevisionUnmatched>(),
   // 기본 카메라 (05-06): 주인이 정한 처음 보이는 시점. 없으면 모델 크기로 정한 기본 시점
@@ -467,6 +467,12 @@ export const idempotencyKeys = pgTable('idempotency_keys', {
   createdAt: createdAt(),
 });
 
+// 요청 횟수 제한 (08-10): 프로세스가 여러 대여도 같은 키를 함께 센다. 하루 지난 줄은 워커 정리가 지운다
+export const rateHits = pgTable('rate_hits', {
+  key: text('key').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('rate_hits_key_at_idx').on(t.key, t.at)]);
+
 // 내 데이터 내보내기 (Settings › Account & privacy) — 워커가 zip을 만들고, 7일 동안 받을 수 있다
 export const dataExports = pgTable('data_exports', {
   id: id(),
@@ -494,6 +500,8 @@ export const apiTokens = pgTable('api_tokens', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   prefix: text('prefix').notNull(),
+  // 08-09: 'full'은 읽기 · 쓰기, 'read'는 읽기만 (Litor 브라우저 연결은 늘 full)
+  scope: text('scope').$type<'full' | 'read'>().notNull().default('full'),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index('api_tokens_user_idx').on(t.userId)]);

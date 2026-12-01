@@ -6,6 +6,7 @@ import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { annotations, comments, notifications, posts, projects, revisions } from '@lefa/db';
 import { commentingTooFast, visibleTarget } from './access';
+import { LIMITS, rateLimited, requestIp } from './limits';
 import { db } from './db';
 import { storagePath } from './storage';
 
@@ -29,6 +30,9 @@ export async function postComment(authorId: string, kind: Kind, targetId: string
   if (!target) return { ok: false, error: 'This isn’t available.' };
   if (!target.allowComments && target.ownerId !== authorId) return { ok: false, error: 'Comments are turned off here.' };
   if (await commentingTooFast(authorId)) return { ok: false, error: 'You’re commenting very fast — wait a minute and try again.' };
+  // 같은 IP에서 여러 계정으로 (08-11). 프록시가 IP를 붙이지 않은 요청(로컬 · 테스트)은 세지 않는다
+  const ip = await requestIp();
+  if (ip !== 'local' && await rateLimited(`comment-ip:${ip}`, ...LIMITS.commentsPerIp)) return { ok: false, error: 'Too many comments from your network — wait a minute and try again.' };
   let rootId = parentId ?? null;
   if (parentId) {
     const [p] = await db.select().from(comments).where(and(eq(comments.id, parentId), isNull(comments.deletedAt)));

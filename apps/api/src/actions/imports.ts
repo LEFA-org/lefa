@@ -31,7 +31,7 @@ export async function createImport(source: Source, title: string, targetProjectI
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
   if (!['instagram', 'files'].includes(source)) return { error: 'This source isn’t available yet.' };
-  if (rateLimited(`import:${v.id}`, ...LIMITS.importsPerUser)) return { error: SLOW_DOWN };
+  if (await rateLimited(`import:${v.id}`, ...LIMITS.importsPerUser)) return { error: SLOW_DOWN };
   let target: string | null = null;
   if (targetProjectId) {
     const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, targetProjectId), eq(projects.ownerId, v.id)));
@@ -196,7 +196,7 @@ export async function startAi(jobId: string, step: 'classify' | 'organize', ids:
   if (!['classify', 'organize'].includes(step)) return { error: 'Unknown step.' };
   if (step === 'organize' && o.j.targetProjectId) return { error: 'Everything here goes into one project already.' };
   if (o.j.stats.ai?.status === 'running') return { ok: true };
-  if (rateLimited(`ai:${o.v.id}`, ...LIMITS.aiRunsPerUser)) return { error: 'You’ve used AI suggestions a lot today. Keep going by hand, or try again tomorrow.' };
+  if (await rateLimited(`ai:${o.v.id}`, ...LIMITS.aiRunsPerUser)) return { error: 'You’ve used AI suggestions a lot today. Keep going by hand, or try again tomorrow.' };
   const pick = step === 'classify' ? ids.slice(0, AI_RULES.maxPosts) : [];
   if (step === 'classify' && !pick.length) return { error: 'Select some posts first.' };
   await db.update(importJobs).set({ stats: sql`${importJobs.stats} || ${JSON.stringify({ ai: { step, status: 'running', at: new Date().toISOString() } })}::jsonb`, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
@@ -254,7 +254,7 @@ export type LinkPreview = { url: string; site: string; title: string; video: boo
 export async function previewLink(raw: string): Promise<{ error?: string; link?: LinkPreview }> {
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
-  if (rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
+  if (await rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
   const c = await checkLink(raw);
   if (!c.ok) return { error: c.error };
   return { link: { url: c.info.url, site: c.info.site, title: c.title, video: !!c.info.embed } };
@@ -264,7 +264,7 @@ export async function previewLink(raw: string): Promise<{ error?: string; link?:
 export async function importLink(raw: string, projectId: string | null, title?: string): Promise<ImportResult> {
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
-  if (rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
+  if (await rateLimited(`link:${v.id}`, ...LIMITS.linkChecksPerUser)) return { error: SLOW_DOWN };
   if (projectId) {
     const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, v.id), sql`${projects.status} <> 'archived'`));
     if (!p) return { error: 'Pick one of your projects to add to.' };

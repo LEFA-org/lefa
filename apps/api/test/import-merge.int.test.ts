@@ -63,7 +63,7 @@ describe.skipIf(!url)('import into an existing project', () => {
     expect(after).toMatchObject({ title: 'Alpine Line', description: 'Keep me as I am', category: 'Vehicles', tags: ['train'], status: 'published', coverMediaId: p.coverMediaId });
     expect(await count(t.projectMedia, p.id)).toBe(5); // 3 + 갤러리 2
     // 새 사진은 원래 출처를 안다
-    const added = await db.select({ origin: t.media.origin }).from(t.projectMedia).innerJoin(t.media, o.eq(t.media.id, t.projectMedia.mediaId)).where(o.and(o.eq(t.projectMedia.projectId, p.id), o.gte(t.projectMedia.position, 3)));
+    const added = await db.select({ origin: t.media.origin }).from(t.projectMedia).innerJoin(t.media, o.eq(t.media.id, t.projectMedia.mediaId)).where(o.and(o.eq(t.projectMedia.projectId, p.id), o.gte(t.projectMedia.position, 3))).orderBy(t.projectMedia.position);
     expect(added.map((m) => m.origin?.postedAt)).toEqual([SEP2.toISOString(), SEP18.toISOString()]);
     // 제작 기록 = 초안 글, 원래 날짜는 origin에만
     const [log] = await db.select().from(t.posts).where(o.eq(t.posts.projectId, p.id));

@@ -9,7 +9,7 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
-import { Alert, Button, Chip, EmptyState, NativeSelect, Progress, Tab, TabList, Tabs } from '@/ui';
+import { Alert, Button, Chip, EmptyState, NativeSelect, Progress, Tab, TabList, TabPanel, Tabs } from '@/ui';
 import { plural, timeAgo, type FeedPostData } from '@api/lib/view';
 import type { load } from '@api/loaders/library';
 
@@ -33,7 +33,8 @@ export default function LibraryPage() {
       <div className="lf-libhead"><h1 className="lf-title">Library</h1><span className="lf-caption">Things you saved</span></div>
       <Tabs value={tab} defaultValue="projects" onValueChange={(t) => router.push(href(t as Tab), { scroll: false })} className="lf-libtabs">
         <TabList aria-label="Library">{TABS.map(([t, l]) => <Tab key={t} value={t} count={d.counts[t] || undefined}>{l}</Tab>)}</TabList>
-      </Tabs>
+        {/* 탭 내용은 탭 패널 안에 (탭의 aria-controls가 가리키는 곳, 01-04) */}
+        <TabPanel value={tab} className="lf-libpanel">
       {(tab === 'projects' || tab === 'posts') && (
         <p className="lf-libhint"><MapPin size={16} aria-hidden /><span><span className="lf-hide-mobile">Looking for a 3D comment? Open it from its notification or a shared link — it takes you to the exact pin.</span><span className="lf-mobile-only">3D comments open from their notification or a shared link.</span></span></p>
       )}
@@ -41,6 +42,8 @@ export default function LibraryPage() {
       {d.tab === 'posts' && <SavedPosts posts={d.posts} userId={d.userId} />}
       {d.tab === 'parts' && <MyParts inv={d.inv} build={d.build} colors={d.colors} />}
       {d.tab === 'wanted' && <Wanted lists={d.lists} />}
+        </TabPanel>
+      </Tabs>
     </main>
   );
 }

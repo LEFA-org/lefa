@@ -5,7 +5,7 @@ import { and, eq, max, sql } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline';
 import { db } from './db';
-import { LIMITS, MAX_PENDING_CONVERSIONS, rateLimited, SLOW_DOWN } from './limits';
+import { LIMITS, MAX_PENDING_CONVERSIONS, MAX_QUEUED_CONVERSIONS, rateLimited, SLOW_DOWN } from './limits';
 import { put, remove } from './storage';
 
 type Rev = typeof revisions.$inferSelect;
@@ -51,6 +51,9 @@ export async function createRevision(projectId: string, input: {
 export async function uploadBlocked(ownerId: string): Promise<string | null> {
   const [r] = await db.execute(sql`select count(*)::int as n from revisions rv join projects p on p.id = rv.project_id where p.owner_id = ${ownerId} and rv.status in ('uploaded', 'converting')`) as unknown as { n: number }[];
   if ((r?.n ?? 0) >= MAX_PENDING_CONVERSIONS) return `You have ${MAX_PENDING_CONVERSIONS} versions still converting — wait for them to finish first.`;
-  if (rateLimited(`upload:${ownerId}`, ...LIMITS.uploadsPerUser)) return SLOW_DOWN;
+  // 큐 전체가 밀려 있으면 잠시 멈춘다 (08-10)
+  const [q] = await db.execute(sql`select count(*)::int as n from jobs where kind = 'convert_revision' and status = 'queued'`) as unknown as { n: number }[];
+  if ((q?.n ?? 0) >= MAX_QUEUED_CONVERSIONS) return 'Lefa is converting a lot of models right now. Try again in a few minutes.';
+  if (await rateLimited(`upload:${ownerId}`, ...LIMITS.uploadsPerUser)) return SLOW_DOWN;
   return null;
 }

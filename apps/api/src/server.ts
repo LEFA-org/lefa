@@ -56,6 +56,8 @@ const MB = 1024 * 1024;
 const tooBig = (max: number) => bodyLimit({ maxSize: max, onError: (c) => c.json({ error: `That request is larger than ${Math.round(max / MB)} MB.`, code: 'too_large' }, 413) });
 const rpcLimit = tooBig(300 * MB); // 사진 여러 장 · 모델 64MB · 동영상 100MB
 app.use('/api/rpc/*', (c, next) => rpcLimit(c, next));
+// 응답을 못 받아 다시 보낸 웹 액션에는 처음 결과를 (08-04, lib/idempotency)
+app.use('/api/rpc/*', idempotent);
 const LITOR_LIMITS: [RegExp, number][] = [[/\/revisions$/, 70 * MB], [/\/media$/, 250 * MB], [/\/instructions$/, 55 * MB], [/\/pin-impact$/, 16 * MB]];
 const litorDefault = tooBig(MB); const litorBig = new Map(LITOR_LIMITS.map(([re, n]) => [re, tooBig(n)]));
 app.use('/api/litor/v1/*', async (c, next) => {
@@ -63,7 +65,7 @@ app.use('/api/litor/v1/*', async (c, next) => {
   // 쓰기 횟수: 토큰마다 (토큰 원문은 키에 남기지 않는다)
   const auth = c.req.header('authorization') ?? '';
   const [limit, win] = LIMITS.litorWritesPerToken;
-  if (auth && rateLimited(`litor:${createHash('sha256').update(auth).digest('hex').slice(0, 16)}`, limit, win)) return c.json({ error: SLOW_DOWN, code: 'rate_limited' }, 429);
+  if (auth && await rateLimited(`litor:${createHash('sha256').update(auth).digest('hex').slice(0, 16)}`, limit, win)) return c.json({ error: SLOW_DOWN, code: 'rate_limited' }, 429);
   const big = LITOR_LIMITS.find(([re]) => re.test(c.req.path));
   return (big ? litorBig.get(big[0])! : litorDefault)(c, next);
 });

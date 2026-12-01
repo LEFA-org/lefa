@@ -226,3 +226,14 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-cstats__tr + .lf-cstats__tr { border-top: 1px solid var(--color-border-subtle); }
 .lf-cstats__tr > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .lf-cstats__tr { grid-template-columns: minmax(0, 1fr) repeat(4, 56px); padding: 10px 12px; } }
+
+/* 04-03: Buildable로 보이는 데 필요한 것 */
+.lf-buildable-check { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-buildable-check .lf-ok { color: var(--color-feedback-success); flex: none; margin-top: 2px; }
+.lf-buildable-check .lf-muted { flex: none; margin-top: 2px; }
+/* 04-05: 사진 순서 버튼 (올렸을 때 · 키보드 초점) */
+.lf-se__shot .lf-photo__order { position: absolute; left: 4px; bottom: 4px; display: none; gap: 4px; }
+.lf-se__shot:hover .lf-photo__order, .lf-se__shot:focus-within .lf-photo__order { display: flex; }
+.lf-se__shot[draggable] { cursor: grab; }
+/* 터치 화면에는 올리기가 없다 — 사진 도구를 늘 보인다 */
+@media (hover: none) { .lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { display: flex; } }

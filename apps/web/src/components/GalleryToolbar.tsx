@@ -6,7 +6,7 @@ import { Button, Chip, NativeSelect, Tag, Tooltip } from 'ultima-ds';
 // defaultSort: 주소에 sort가 없을 때의 정렬 (프로필은 Recent)
 export function GalleryToolbar({ categories, total, noun = 'projects', keep, defaultSort = 'recommended' }: { categories: string[]; total: number; noun?: string; keep?: string[]; defaultSort?: 'recommended' | 'recent' }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams();
-  const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v === null || v === '') n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
+  const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); n.delete('page'); if (v === null || v === '') n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
   const category = sp.get('category') ?? ''; const has3d = sp.get('3d') === '1'; const buildable = sp.get('buildable') === '1'; const sort = sp.get('sort') ?? defaultSort;
   const applied = [category && { k: 'category', l: category }, has3d && { k: '3d', l: '3D available' }, buildable && { k: 'buildable', l: 'Buildable' }].filter(Boolean) as { k: string; l: string }[];
   return (

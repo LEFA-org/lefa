@@ -1,18 +1,26 @@
-// 요청 횟수 제한 — 최근 시간 창 안의 횟수를 센다. API 프로세스 하나 기준이다 (여러 대로 늘리면 공유 저장소로 옮긴다)
-import { headers } from '@api/request';
+// 요청 횟수 제한 — 최근 시간 창 안의 횟수를 센다. Postgres(rate_hits)에 적어 API 프로세스가 여러 대여도 함께 센다 (08-10)
+import { lt, sql } from 'drizzle-orm';
+import { rateHits } from '@lefa/db';
+import { headers } from '../request';
+import { db } from './db';
 
-const hits = new Map<string, number[]>();
-let swept = Date.now();
-
-/** key로 windowMs 안에 limit번을 넘었으면 true (이번 요청은 세지 않는다). 넘지 않았으면 세고 false */
-export function rateLimited(key: string, limit: number, windowMs: number, now = Date.now()): boolean {
-  if (now - swept > 60_000) { for (const [k, v] of hits) if (!v.length || now - v[v.length - 1]! > 3_600_000) hits.delete(k); swept = now; }
-  const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (list.length >= limit) { hits.set(key, list); return true; }
-  list.push(now); hits.set(key, list);
-  return false;
+/**
+ * key로 windowMs 안에 limit번을 넘었으면 true (이번 요청은 세지 않는다). 넘지 않았으면 세고 false.
+ * 같은 키는 트랜잭션 잠금으로 한 번에 하나씩 — 동시에 와도 limit을 넘겨 통과시키지 않는다
+ */
+export async function rateLimited(key: string, limit: number, windowMs: number): Promise<boolean> {
+  return db.transaction(async (t) => {
+    await t.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+    const [r] = await t.execute(sql`select count(*)::int as n from rate_hits where key = ${key} and at > now() - make_interval(secs => ${windowMs / 1000})`) as unknown as { n: number }[];
+    if ((r?.n ?? 0) >= limit) return true;
+    await t.insert(rateHits).values({ key });
+    return false;
+  });
 }
-export const resetLimits = () => hits.clear(); // 테스트용
+/** 테스트용: 이 접두어로 시작하는 키를 지운다 (없으면 전부) */
+export const resetLimits = (prefix = '') => db.delete(rateHits).where(sql`${rateHits.key} like ${`${prefix.replace(/[%_]/g, '')}%`}`);
+/** 하루 지난 기록 치우기 (워커 정리 작업) */
+export const sweepRateHits = () => db.delete(rateHits).where(lt(rateHits.at, new Date(Date.now() - 86_400_000)));
 
 /** 요청한 사람의 IP — 웹 서버(프록시)가 붙인 x-forwarded-for의 첫 값. API는 웹 서버 뒤에만 둔다 */
 export async function requestIp(): Promise<string> {
@@ -36,6 +44,10 @@ export const LIMITS = {
   // 고객지원 문의: 하루 5건
   supportPerUser: [5, 86_400_000],
   litorWritesPerToken: [120, 60_000],
+  // 댓글 (08-11): 한 사람 1분 10개(lib/access.ts)에 더해, 같은 IP에서 여러 계정으로 쓰는 도배를 막는다
+  commentsPerIp: [30, 60_000],
 } as const satisfies Record<string, readonly [number, number]>;
 /** 변환을 기다리는 버전은 한 사람에 이만큼까지 */
 export const MAX_PENDING_CONVERSIONS = 5;
+/** 변환 큐 전체 상한 (08-10) — 넘으면 누구의 새 업로드도 잠시 받지 않는다 */
+export const MAX_QUEUED_CONVERSIONS = 200;

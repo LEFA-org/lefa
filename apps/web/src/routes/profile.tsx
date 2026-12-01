@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardList, Flag, Globe, LayoutDashboard, Link2, Link as LinkIcon, LogOut, MapPin, MoreHorizontal, Package, Pencil, Pin, Settings } from 'lucide-react';
+import { Ban, ClipboardList, Flag, Globe, LayoutDashboard, Link2, Link as LinkIcon, LogOut, MapPin, MoreHorizontal, Package, Pencil, Pin, Settings } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
@@ -14,8 +14,9 @@ import { UrlTabs } from '@/components/UrlTabs';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
+import { Button, DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
 import { logout } from '@/actions/auth';
+import { unblockUser } from '@/actions/settings';
 import { useRoot } from '@/lib/root';
 import { CollectionsStrip } from '@/components/Collections';
 import { compact, profileHref } from '@api/lib/view';
@@ -32,7 +33,7 @@ export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
 const linkText = (l: string) => l.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
 
 export default function ProfilePage() {
-  const { p, tab, projects, posts, featured, banner, cats, viewerId, collections } = useLoaderData<typeof loader>();
+  const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked } = useLoaderData<typeof loader>();
   const base = profileHref(p);
   return (
     <>
@@ -48,7 +49,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="lf-row lf-profile-head__actions">
-            {p.isMe ? <LinkButton href="/settings/profile" icon={<Pencil size={16} />}>Edit profile</LinkButton> : <FollowButton userId={p.id} following={p.following} size="md" primary />}
+            {p.isMe ? <LinkButton href="/settings/profile" icon={<Pencil size={16} />}>Edit profile</LinkButton> : !blocked && <FollowButton userId={p.id} following={p.following} size="md" primary />}
             <ProfileMenu path={base} userId={p.id} name={p.displayName} handle={p.handle} isMe={p.isMe} />
           </div>
         </header>
@@ -67,7 +68,8 @@ export default function ProfilePage() {
           </dl>
         </div>
 
-        {tab === 'projects' && <CollectionsStrip list={collections} mine={viewerId === p.id} />}
+        {blocked && <BlockedNotice userId={p.id} name={p.displayName} />}
+        {!blocked && tab === 'projects' && <CollectionsStrip list={collections} mine={viewerId === p.id} />}
         {featured.length > 0 && (
           <section className="lf-stack lf-profile-featured" aria-label="Featured">
             <h2 className="lf-h2 lf-row" style={{ gap: 8 }}><Pin size={16} aria-hidden />Featured</h2>
@@ -76,13 +78,29 @@ export default function ProfilePage() {
         )}
 
         {p.isMe && p.projects < 3 && <ProfileImportCta />}
-        <UrlTabs label="Profile sections" current={tab} tabs={[{ key: 'projects', label: 'Projects', href: base, count: p.projects }, { key: 'posts', label: 'Posts', href: `${base}?tab=posts`, count: p.posts }]} />
+        {!blocked && <UrlTabs label="Profile sections" current={tab} tabs={[{ key: 'projects', label: 'Projects', href: base, count: p.projects }, { key: 'posts', label: 'Posts', href: `${base}?tab=posts`, count: p.posts }]} />}
         {projects && cats && (p.projects > 0 || p.isMe) && <GalleryToolbar categories={cats.map((c) => c.name)} total={projects.total} keep={[]} defaultSort="recent" />}
         {projects && (projects.items.length ? <div className="lf-grid">{projects.items.map((x) => <ProjectCard key={x.id} p={x} showStatus={p.isMe} />)}</div>
           : <EmptyState title={p.isMe ? 'Share your first build' : 'No projects yet'} description={p.isMe ? 'Projects collect photos, a 3D model and build steps in one place.' : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">New project</LinkButton> : undefined} />)}
         {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title="No posts yet" />)}
       </main>
     </>
+  );
+}
+
+/** 내가 차단한 사람의 프로필 (02-06): 작품 · 글은 숨기고 여기서 바로 풀 수 있다 */
+function BlockedNotice({ userId, name }: { userId: string; name: string }) {
+  const router = useRouter(); const { toast } = useToast(); const [busy, setBusy] = useState(false);
+  const unblock = async () => {
+    setBusy(true);
+    const r = await unblockUser(userId);
+    setBusy(false);
+    if (r?.ok) { toast({ title: `Unblocked ${name}`, tone: 'success' }); router.refresh(); }
+  };
+  return (
+    <EmptyState icon={<Ban size={20} />} title={`You blocked ${name}`}
+      description="You won’t see their projects, posts or comments, and they can’t comment on, like or follow anything of yours."
+      actions={<Button variant="secondary" onClick={unblock} disabled={busy}>Unblock</Button>} />
   );
 }
 

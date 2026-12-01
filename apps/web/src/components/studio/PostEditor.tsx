@@ -7,6 +7,7 @@ import { PostCard } from '@/components/PostCard';
 import { Tag } from '@/ui';
 import { viewerRef, type FeedPostData, type MediaRef } from '@api/lib/view';
 import { ModelPreview, type Background, type PreviewHandle } from './ModelPreview';
+import { useUnsavedGuard } from './UnsavedGuard';
 
 type Version = { id: string; number: number; label: string; partCount: number | null; isCurrent: boolean };
 type ProjectOpt = { id: string; title: string; cover: string | null; versions: Version[]; has3d: boolean };
@@ -43,6 +44,11 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
   const [partInfo, setPartInfo] = useState(initial?.preset?.showPartInfo ?? true);
   const [tab, setTab] = useState('feed');
   const stage = useRef<PreviewHandle>(null); const input = useRef<HTMLInputElement>(null); const drag = useRef<number | null>(null);
+  // 저장 안 한 바뀐 것 (04-04): 처음 모습과 지금을 견준다
+  const snapshot = JSON.stringify({ kind, body, visibility, items: items.map((i) => i.key), projectId, revisionId, camera, poster: poster?.url ?? null, background, allow3d, partInfo });
+  const first = useRef(snapshot);
+  const guard = useUnsavedGuard(snapshot !== first.current);
+  useEffect(() => { if (state?.error) guard.done(); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => items.forEach((i) => isNew(i) && URL.revokeObjectURL(i.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = async (list: FileList | null) => {
@@ -55,6 +61,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
 
   // 폼을 보낼 때: 순서대로 새 파일을 붙이고, 남긴 것 · 순서 · 동영상 길이를 함께
   const submit = (vis: string) => (f: FormData) => {
+    guard.markSaving();
     f.set('visibility', vis); f.set('kind', kind); f.delete('photos'); f.delete('keep'); f.delete('order');
     let n = 0;
     for (const i of items) {
@@ -76,6 +83,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
   const editing = !!initial && initial.visibility !== 'draft';
   return (
     <form action={submit(visibility)} className="lf-pe">
+      {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-pe__head">
         <Breadcrumb items={[{ label: 'Posts', href: '/studio/posts' }, { label: initial ? 'Edit post' : 'New post' }]} />
         <div className="lf-row">

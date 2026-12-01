@@ -64,7 +64,7 @@ export async function seed(url = process.env.DATABASE_URL) {
   // 시드는 사용자를 비운다 — 스테이징 · 운영에서는 돌지 않게 (정말 필요하면 LEFA_ALLOW_SEED=1)
   if (!seedAllowed()) throw new Error(`Refusing to seed: this is ${lefaEnv()} (LEFA_ENV/NODE_ENV). It would delete every account.`);
   const { db, client } = connect(url);
-  await client`truncate users, media, projects, posts, comments, notifications, jobs, suppliers restart identity cascade`;
+  await client`truncate users, media, projects, posts, comments, notifications, jobs, suppliers, rate_hits restart identity cascade`;
   await rmStorage();
   // 부품 카탈로그 (내 부품 · BrickLink 내보내기에 쓴다). LDraw 라이브러리가 없으면 건너뛴다
   await writeCatalog().then((r) => console.log(`  catalog: ${r.parts} parts, ${r.colors} colours`), (e) => console.log(`  catalog skipped — ${(e as Error).message}`));

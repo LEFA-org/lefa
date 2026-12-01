@@ -37,7 +37,7 @@ export async function discardMediaChanges(projectId: string): Promise<void> {
   });
 }
 
-export type MediaChanges = { added: string[]; removed: MediaRef[]; cover: boolean; instructions: 'new' | 'removed' | null; count: number };
+export type MediaChanges = { added: string[]; removed: MediaRef[]; cover: boolean; instructions: 'new' | 'removed' | null; reordered: boolean; count: number };
 
 /** 공개된 프로젝트에서 아직 공개 안 된 사진 · 표지 · 설명서 변경. 공개되지 않은 프로젝트면 null */
 export async function mediaChanges(projectId: string): Promise<MediaChanges | null> {
@@ -47,9 +47,12 @@ export async function mediaChanges(projectId: string): Promise<MediaChanges | nu
       coalesce((select jsonb_agg(pm.media_id order by pm.position) from project_media pm where pm.project_id = pr.id
         and not exists (select 1 from project_media_published x where x.project_id = pr.id and x.media_id = pm.media_id)), '[]') as added,
       coalesce((select jsonb_agg(${mediaJson(sql`pmp.media_id`)} order by pmp.position) from project_media_published pmp where pmp.project_id = pr.id
-        and not exists (select 1 from project_media x where x.project_id = pr.id and x.media_id = pmp.media_id)), '[]') as removed
-    from projects pr where pr.id = ${projectId}`) as unknown as { status: string; cover: boolean; instructions: 'new' | 'removed' | null; added: string[]; removed: Parameters<typeof toMedia>[0][] }[];
+        and not exists (select 1 from project_media x where x.project_id = pr.id and x.media_id = pmp.media_id)), '[]') as removed,
+      -- 둘 다 있는 사진의 순서가 다르면 (04-05)
+      coalesce((select jsonb_agg(pm.media_id order by pm.position) from project_media pm where pm.project_id = pr.id and exists (select 1 from project_media_published x where x.project_id = pr.id and x.media_id = pm.media_id)), '[]')
+        <> coalesce((select jsonb_agg(pmp.media_id order by pmp.position) from project_media_published pmp where pmp.project_id = pr.id and exists (select 1 from project_media x where x.project_id = pr.id and x.media_id = pmp.media_id)), '[]') as reordered
+    from projects pr where pr.id = ${projectId}`) as unknown as { status: string; cover: boolean; instructions: 'new' | 'removed' | null; added: string[]; removed: Parameters<typeof toMedia>[0][]; reordered: boolean }[];
   if (!r || r.status !== 'published') return null;
   const removed = r.removed.map((m) => toMedia(m)!).filter(Boolean);
-  return { added: r.added, removed, cover: r.cover, instructions: r.instructions, count: r.added.length + removed.length + (r.cover ? 1 : 0) + (r.instructions ? 1 : 0) };
+  return { added: r.added, removed, cover: r.cover, instructions: r.instructions, reordered: r.reordered, count: r.added.length + removed.length + (r.cover ? 1 : 0) + (r.instructions ? 1 : 0) + (r.reordered ? 1 : 0) };
 }

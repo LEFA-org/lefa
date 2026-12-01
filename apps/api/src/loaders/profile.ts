@@ -12,7 +12,9 @@ export async function load({ params, sp }: LoadArgs) {
   const handle = params.handle ?? (params.at?.startsWith('@') ? params.at.slice(1) : notFound());
   const viewer = await getViewer(); const vid = viewer?.id ?? null;
   const p = await profileByHandle(vid, handle);
-  if (!p) notFound();
+  // 나를 차단한 사람의 프로필은 없는 것처럼, 내가 차단한 사람은 머리만 보이고 작품 · 글은 숨긴다 (02-06)
+  if (!p || p.blocksMe) notFound();
+  if (p.blockedByMe) return { p, tab: 'projects' as const, projects: null, posts: null, featured: [], banner: p.cover, cats: null, viewerId: vid, collections: [], blocked: true };
   const tab = sp.tab === 'posts' ? 'posts' as const : 'projects' as const;
   const sort = (['recommended', 'popular'] as const).find((s) => s === sp.sort) ?? 'recent';
   const [projects, posts, featured, cover, cats, collections] = await Promise.all([
@@ -24,5 +26,5 @@ export async function load({ params, sp }: LoadArgs) {
     // 공개 컬렉션 (03-10) — 내 프로필이면 비공개도
     collectionsOf(p.id, { viewerId: vid }),
   ]);
-  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid, collections: collections.filter((c) => c.count > 0 || vid === p.id) };
+  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid, collections: collections.filter((c) => c.count > 0 || vid === p.id), blocked: false };
 }

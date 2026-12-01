@@ -1,4 +1,4 @@
-import { BookOpen, Box, ChevronRight, Download, ExternalLink, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight } from 'lucide-react';
+import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
@@ -14,6 +14,7 @@ import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
 import { BuildThis, type PartsView } from '@/components/parts/BuildThis';
+import { ReportDialog } from '@/components/ReportDialog';
 import { ShareButton, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
 import { UrlPagination } from '@/components/UrlPagination';
@@ -77,7 +78,7 @@ export default function ProjectPage() {
         </div>
         <div className="lf-proj-info">
           <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>
-            <Tag color={p.kind === 'buildable' ? 'success' : 'neutral'} dot={p.kind === 'buildable'}>{p.kind === 'buildable' ? 'Buildable' : 'Showcase'}</Tag>
+            <Tag color={p.shownKind === 'buildable' ? 'success' : 'neutral'} dot={p.shownKind === 'buildable'}>{p.shownKind === 'buildable' ? 'Buildable' : 'Showcase'}</Tag>
             <Tag color={p.status === 'published' ? 'neutral' : 'warning'} dot={false}>{STATUS[p.status] ?? p.status}</Tag>
             {has3d && <Tag color="neutral" dot={false}>3D</Tag>}
           </div>
@@ -141,13 +142,18 @@ function HeroActions({ href, pinCount }: { href: (t: Tab, extra?: string) => str
 }
 
 function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; revisionId: string | null }) {
-  const { toast } = useToast(); const router = useRouter();
+  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false);
   return (
-    <DropdownMenu aria-label="More" width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label="More" />}>
-      <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast)}>Copy link</MenuItem>
-      {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>Download BOM · CSV</MenuItem>}
-      {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>Edit project</MenuItem>}
-    </DropdownMenu>
+    <>
+      <DropdownMenu aria-label="More" width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label="More" />}>
+        <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast)}>Copy link</MenuItem>
+        {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>Download BOM · CSV</MenuItem>}
+        {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>Edit project</MenuItem>}
+        {/* 13-02: 프로젝트 신고 */}
+        {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>Report project</MenuItem>}
+      </DropdownMenu>
+      {!p.isOwner && <ReportDialog kind="project" targetId={p.id} userId={p.owner.id} name={p.owner.displayName} open={reporting} onOpenChange={setReporting} />}
+    </>
   );
 }
 
@@ -204,7 +210,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">Build Log</h2><span className="lf-caption">{plural(counts.log, 'post')}</span></div>
         {posts.length === 0 ? <p className="lf-caption">No updates yet. Progress posts linked to this project show up here.</p> : posts.map((x) => (
           <article key={x.id} className="lf-proj-logrow">
-            <Link href={`/posts/${x.id}`} className="lf-proj-logrow__thumb">{x.media[0] ? <img src={x.media[0].url} alt="" loading="lazy" /> : <Box size={18} />}</Link>
+            <Link href={`/posts/${x.id}`} className="lf-proj-logrow__thumb" aria-label={`Open build log post from ${shortDay(x.createdAt)}`}>{x.media[0] ? <img src={x.media[0].url} alt="" loading="lazy" /> : <Box size={18} />}</Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
               <div className="lf-row" style={{ gap: 8, flexWrap: 'nowrap', minWidth: 0 }}>
                 {x.revision && <Tag color="neutral" dot={false}>v{x.revision.number}{x.revision.isCurrent ? ' · current' : ''}</Tag>}

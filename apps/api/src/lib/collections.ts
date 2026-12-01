@@ -6,7 +6,7 @@ import { collectionItems, collections, saves } from '@lefa/db';
 import { db } from './db';
 import { liveCover } from './published-media';
 import { galleryProjects } from './queries/projects';
-import { creatorJson, projectPublic, toCreator } from './queries/shared';
+import { blockedBetween, creatorJson, projectPublic, toCreator } from './queries/shared';
 
 export const COLLECTION_LIMITS = { perUser: 100, items: 500, name: 60, description: 300 } as const;
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -32,6 +32,11 @@ export async function collectionView(viewerId: string | null, id: string) {
   if (!isUuid(id)) return null;
   const [c] = await db.execute(sql`select c.*, ${creatorJson(sql`c.owner_id`)} as owner from collections c where c.id = ${id}`) as unknown as { id: string; owner_id: string; name: string; description: string; visibility: 'private' | 'public'; owner: Parameters<typeof toCreator>[0] }[];
   if (!c || (c.visibility !== 'public' && c.owner_id !== viewerId)) return null;
+  // 차단한 사이의 컬렉션은 보이지 않는다 (02-06)
+  if (viewerId && c.owner_id !== viewerId) {
+    const [b] = await db.execute(sql`select ${blockedBetween(viewerId, sql`${c.owner_id}::uuid`)} as blocked`) as unknown as { blocked: boolean }[];
+    if (b?.blocked) return null;
+  }
   const { items } = await galleryProjects(viewerId, { collectionId: id }, COLLECTION_LIMITS.items);
   return { id: c.id, name: c.name, description: c.description, visibility: c.visibility, owner: toCreator(c.owner), mine: c.owner_id === viewerId, items };
 }

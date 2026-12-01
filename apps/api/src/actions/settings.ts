@@ -123,7 +123,7 @@ export async function resendVerification(): Promise<SettingsState> {
 export async function newToken(_: SettingsState, form: FormData): Promise<SettingsState> {
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
-  const token = await createToken(v.id, str(form, 'name', 60) || 'Litor');
+  const token = await createToken(v.id, str(form, 'name', 60) || 'Litor', form.get('readOnly') === 'on' ? 'read' : 'full');
   revalidatePath('/settings/connections');
   return { ok: true, token };
 }

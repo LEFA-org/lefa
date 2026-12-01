@@ -1,6 +1,6 @@
 import { Copy, ImageIcon, KeyRound, Pin } from 'lucide-react';
 import { useActionState, useEffect, useState, useTransition } from 'react';
-import { Alert, Button, Field, Input, NativeSelect, Switch, Textarea, useToast } from 'ultima-ds';
+import { Alert, Button, Checkbox, Field, Input, NativeSelect, Switch, Textarea, useToast } from 'ultima-ds';
 import { changePassword, newToken, saveProfile, setNotificationPref, unblockUser, type SettingsState } from '@/actions/settings';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
@@ -98,6 +98,7 @@ export function TokenForm({ origin }: { origin: string }) {
     <div className="lf-stack">
       <form action={action} className="lf-row" style={{ alignItems: 'flex-end' }}>
         <Field label="Token name"><Input name="name" placeholder="Litor on my laptop" maxLength={60} /></Field>
+        <Checkbox name="readOnly" label="Read only" />
         <Button type="submit" variant="primary" loading={pending} leadingIcon={<KeyRound size={16} />}>Create token</Button>
       </form>
       {state?.token && (

@@ -11,21 +11,23 @@
 
 ## 요약
 
+아래 표의 숫자는 이 문서의 행에서 센 것이다(12 · 15는 묶음 항목).
+
 | 영역 | Done | Partial | Missing | Human |
 | --- | ---: | ---: | ---: | ---: |
-| 01 기반 | 2 | 5 | 3 | 0 |
-| 02 계정 | 3 | 4 | 1 | 1 |
-| 03 커뮤니티 | 4 | 4 | 2 | 0 |
-| 04 프로젝트 · Studio | 4 | 4 | 2 | 0 |
-| 05 3D | 6 | 5 | 1 | 0 |
-| 06 Import | 4 | 11 | 8 | 1 |
-| 07 Litor | 9 | 6 | 4 | 0 |
-| 08 보안 | 6 | 4 | 2 | 0 |
+| 01 기반 | 7 | 1 | 2 | 0 |
+| 02 계정 | 8 | 0 | 0 | 1 |
+| 03 커뮤니티 | 10 | 0 | 0 | 0 |
+| 04 프로젝트 · Studio | 10 | 0 | 0 | 0 |
+| 05 3D | 11 | 1 | 0 | 0 |
+| 06 Import | 18 | 2 | 3 | 1 |
+| 07 Litor | 19 | 0 | 0 | 0 |
+| 08 보안 | 12 | 0 | 0 | 0 |
 | 09 Build Ready | 3 | 5 | 3 | 0 |
 | 10 Build Mode | 1 | 4 | 3 | 0 |
-| 11 Easy Buy | 11 | 3 | 2 | 5 |
+| 11 Easy Buy | 11 | 3 | 1 | 6 |
 | 12 디지털 마켓 | 0 | 0 | 11 | 0 |
-| 13 운영 | 1 | 3 | 5 | 2 |
+| 13 운영 | 8 | 0 | 2 | 1 |
 | 14 출시 | 0 | 1 | 3 | 5 |
 | 15 확장 (매거진 제외) | 0 | 0 | 0 | 5 |
 
@@ -49,26 +51,26 @@
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
 | 01-01 | Done | 공개 SSR · 인증 화면 · 프록시. `apps/web/.next/`는 옛 빌드 찌꺼기(무시됨) |
-| 01-02 | Partial | 빈 DB와 기존 DB 마이그레이션을 자동으로 확인하는 테스트가 없다 |
+| 01-02 | Done | `packages/db/test/migrate.int.test.ts`: 빈 DB에 처음부터 끝까지 두 번(두 번째는 할 것 없음), 앞 절반만 있던 예전 DB에 나머지를 이어서 — 있던 사용자 · 프로필 · 프로젝트가 남고 새 열은 기본값. `runMigrations()`로 꺼내 테스트와 `pnpm db:migrate`가 같은 코드를 쓴다 |
 | 01-03 | Done | 패키지 7개, 변환기는 `packages/pipeline/src/convert.ts` 하나 |
-| 01-04 | Partial | 두 테마의 접근성 · 상태 검사가 없다 |
-| 01-05 | Partial | 모바일 크기 E2E가 없다(전부 1440×900) |
+| 01-04 | Done | E2E `29-mobile-a11y`: 주요 화면 12곳을 라이트 · 다크에서 axe(WCAG 2 A · AA)로 검사, serious · critical 0. 걸린 것 고침: Library · Notifications 탭이 없는 패널을 가리키던 것(`TabPanel`로 감쌈), 제작 기록 썸네일 링크 이름 |
+| 01-05 | Done | E2E `29-mobile-a11y`: 390×844 터치 화면에서 같은 화면들이 가로로 넘치지 않고, 아래 탭으로 Search · Library · Explore를 오간다 |
 | 01-06 | Done | 코드 안 링크는 모두 있는 라우트를 가리킨다. 휴대폰 Profile 탭이 `/@handle`에서 현재로 표시되고, 내 프로필 ⋯ 메뉴에서 Studio · 주문 · (staff) Ops · 설정 · 로그아웃으로 간다(휴대폰엔 머리 계정 메뉴가 없다). E2E `17-navigation`: 머리 · Studio · 설정 메뉴가 열리고 현재로 표시, 휴대폰 경로 |
 | 01-07 | Done | `lib/env.ts`: `LEFA_ENV`(development · test · staging · production). 배포 환경은 https `APP_URL` · `DATABASE_URL` · `API_ORIGIN` · `STORAGE_DIR` · `NODE_ENV=production`이 없거나 테스트 DB면 API · 워커가 뜨지 않고 seed를 거절한다. 실제 결제는 production에서만. 오류 · 작업 로그는 비밀(주소 비밀번호 · 토큰 · code)을 가린다. 쓰지 않던 `SESSION_SECRET` 제거(`env.test.ts`) |
 | 01-08 | Missing | 배포 설정 · 헬스 체크 · 롤백 없음 |
-| 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 |
+| 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 — 계획상 7단계(운영 인프라, 01-08 배포와 함께). 저장소 업체를 먼저 정해야 한다(사람) |
 | 01-10 | Missing | `outbox.log`뿐. 이메일 인증 메일이 없고 주문 · 견적 메일도 없다 |
 
 ## 02 계정 · 프로필 · 개인정보
 
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
-| 02-01 | Partial | 가입하면 확인 메일(3일, 한 번), 설정에서 다시 보내기, 메일 주소마다 15분에 5번 실패 제한(`auth-email.int.test.ts`, E2E `14-verify-email`). 남은 것: 로그아웃 · 재설정 · 만료 E2E |
+| 02-01 | Done | 가입하면 확인 메일(3일, 한 번), 설정에서 다시 보내기, 메일 주소마다 15분에 5번 실패 제한(`auth-email.int.test.ts`, E2E `14-verify-email`). E2E `30-auth-session`: 로그아웃 → 재설정 메일 → 새 비밀번호(다른 기기 세션은 끊김, 한 번 쓴 링크는 다시 안 됨, 예전 비밀번호는 안 됨) → 기한 지난 세션은 로그인으로 |
 | 02-02 | Done | 확인된 계정에만 그대로 잇고, 확인 안 된 같은 메일 계정은 비밀번호 · 세션을 끊고 잇는다(`google.test.ts`). 기존 계정은 마이그레이션 0015에서 확인된 것으로 둔다 |
 | 02-03 | Human | 운영 도메인 OAuth 설정 |
 | 02-04 | Done | 공개 화면 반영 테스트 없음 |
 | 02-05 | Done | 테스트 없음 |
-| 02-06 | Partial | 쓰기(댓글 · 좋아요 · 저장 · 팔로우 · 댓글 좋아요)는 차단을 본다(고침). 남은 것: 프로젝트 · 프로필 · 프로젝트 검색 읽기 |
+| 02-06 | Done | 쓰기(댓글 · 좋아요 · 저장 · 팔로우 · 댓글 좋아요)와 읽기 모두: 피드 · 검색 · 갤러리 · 창작자 목록 · 댓글에 더해 프로젝트 상세(`projectVisible`) · 컬렉션 · 프로필. 나를 차단한 사람의 프로필은 404, 내가 차단한 사람은 머리와 Unblock만(작품 · 글 · 컬렉션 숨김). `community.int.test.ts`, E2E `27-community` |
 | 02-07 | Done | Settings › Account & privacy (Figma A01 · Account & privacy / Data download ready / Delete account / order open, A02). 탈퇴(`lib/account-delete.ts`): 비밀번호(Google 전용은 DELETE) · 확인 체크, 결제 끝난 진행 중 주문이 있으면 막는다. 로그인 · 세션 · 토큰 · 프로필 · 작품 · 게시물 · 사진 · 관계 · 목록은 바로 지우고, 남의 글에 단 댓글은 내용만 지운다(답글 유지), 주문은 받는 사람 · 연락처 · 주소를 가려 5년 보관, 결제 전 주문은 취소. users 행은 빈 껍데기(`deleted_at`)로 남고 메일은 다시 쓸 수 있다. 내보내기(`lib/data-export.ts`): 워커가 JSON + 원본 zip, 메일 알림, 7일 뒤 정리. `account-delete.int.test.ts` · `data-export.int.test.ts` · E2E `18-delete-account` |
 | 02-08 | Done | 체크아웃이 지난 주문 주소로 칸을 채우지 않는다. 지난 주문이 있으면 "Send it to the address from my last order"(받는 사람 · 주소 · 어느 주문인지)와 "Send it somewhere else"(빈 칸) 중 고르고, 고른 주소는 서버가 그 주문에서 다시 읽어 이 주문에만 복사한다. 주소록 · 프로필 주소는 없다(Figma DC05 · last order’s address / somewhere else, DCM03). `shipping.int.test.ts`, E2E 08 |
 | 02-09 | Done | 로그인 실패 제한(계정 · IP), 비밀번호를 바꾸면 다른 세션 종료, 로그에 토큰 없음. `isolation.int.test.ts`: 남의 토큰은 안 보이고 못 지운다, 남의 Wanted · 부품 사기 · 초안 · 주문 · 운영 화면은 404, Litor 토큰은 자기 계정만. 세션 목록 화면은 아직 없다(다른 세션 모두 로그아웃만) |
@@ -77,12 +79,12 @@
 
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
-| 03-01 | Partial | 페이지네이션 없음(20개 고정). For you가 최신순일 뿐이다 |
-| 03-02 | Done | 페이지네이션 없음(30개), 차단 미적용 |
-| 03-03 | Partial | 오타 허용 없음, 프로젝트 결과에 차단 미적용, 테스트 없음 |
+| 03-01 | Done | Show more(`?page=N`, 20개씩 최대 10쪽, 앞쪽 목록은 그대로 두고 이어 붙인다, 탭 · 거르기를 바꾸면 1쪽부터). For you · Trending 순위와 콜드 스타트는 03-09(`docs/discovery.md`). 차단 · 숨김 · 비공개는 `postVisible` 하나로 (`community.int.test.ts`) |
+| 03-02 | Done | 갤러리도 Show more(30개씩, 최대 10쪽). 차단한 사람의 프로젝트는 보이지 않는다 |
+| 03-03 | Done | 결과가 하나도 없으면 공개 작품의 제목 · 분류 · 태그와 핸들에서 가장 비슷한 낱말로 고쳐 찾는다(pg_trgm similarity ≥ 0.3, "Nothing matched … Search for … instead", `?exact=1`이면 그대로). 차단한 사람의 작품 · 글 · 사람은 검색에 없다. 빈 결과는 Try 낱말 · 인기 프로젝트. 키보드: ⌘K 검색창, 결과 탭은 링크 (`community.int.test.ts`, E2E 27) |
 | 03-04 | Done | — |
 | 03-05 | Done | 테스트 없음 |
-| 03-06 | Partial | 토글 · 권한 테스트 없음, 다시 좋아요하면 알림이 중복된다 |
+| 03-06 | Done | 좋아요 · 저장 · 팔로우가 켜고 끄기로 돌아오고, 로그인 · 볼 수 있는 대상 · 차단을 본다, 자기 팔로우는 아무것도 하지 않는다(`community.int.test.ts`). 다시 좋아요해도 알림은 한 번(03-08) |
 | 03-07 | Done | 대상이 지워진 경우의 테스트 없음 |
 | 03-08 | Done | 댓글 좋아요 알림(`comment_like`, 좋아요 설정을 따른다). 게시물 · 댓글 모두: 한 사람의 좋아요는 한 번만 알리고, 읽기 전에 취소하면 거둬들이고, 다시 눌러도 또 알리지 않는다. 자기 것 · 차단한 사이는 알리지 않는다 (`moderation.int.test.ts`) |
 | 03-09 | Done | `docs/discovery.md`: For you(반응 ÷ 시간, 팔로우 ×2, 한 사람 두 개까지) · Trending · Following, 콜드 스타트(7일), 추천에서 검토 대기 신고 3건 이상 · 내가 신고한 것 제외. 숨김 · 정지 · 비공개 · 차단은 어디서나 |
@@ -94,9 +96,9 @@
 | --- | --- | --- |
 | 04-01 | Done | 데이터가 없을 때 탭을 숨기는지 테스트 없음 |
 | 04-02 | Done | 3D 없는 프로젝트는 Overview에서 댓글을 쓴다. E2E `13-photo-project` |
-| 04-03 | Partial | Buildable로 바꾸는 조건 · 검증이 없다 |
-| 04-04 | Partial | 게시물 편집기에 저장 안 한 변경 경고가 없고, 앱 안 이동은 막지 않는다 |
-| 04-05 | Partial | 표지는 갤러리 사진만(고침). 남은 것: 사진 순서 바꾸기 |
+| 04-03 | Done | 남에게 Buildable로 보이는 조건: 주인이 Buildable을 골랐고, 현재 버전이 부품 목록 있는 3D 모델이고(`part_count > 0`), 공개된 설명서 PDF나 모델 안 조립 단계(`capabilities.steps`)가 있다(`buildableReady`). 아니면 태그 · 갤러리 · Buildable 필터에서 Showcase. Studio는 Buildable을 고르면 무엇이 빠졌는지 체크리스트. 예전 변환본의 steps는 워커 정리가 manifest에서 채운다 (`studio-basics.int.test.ts`, E2E 28) |
+| 04-04 | Done | 프로젝트 · 게시물 편집기: 저장 안 한 변경이 있으면 창 닫기 · 새로고침은 브라우저가, 앱 안 다른 화면으로 가면 "Leave without saving?"(Keep editing / Leave)이 묻는다. 같은 화면 안 탭 이동 · 저장 뒤 이동은 묻지 않는다(`UnsavedGuard`, E2E 28) |
+| 04-05 | Done | 표지는 갤러리 사진만. 갤러리 순서: 끌어 놓기와 ← → 버튼(키보드 · 터치), 지금 갤러리 전부를 새 순서로만 받는다. 공개된 프로젝트는 Publish changes 전까지 남에게 예전 순서("New photo order") (`studio-basics.int.test.ts`) |
 | 04-06 | Done | 실패해도 current가 그대로인지 단언하는 테스트 없음 |
 | 04-07 | Done | — |
 | 04-08 | Done | Studio › Model versions › Compare versions(S05 compare + pins): 안정 부품 ID로 두 버전을 견줘 더해짐 · 빠짐 · 바뀜(색 · 움직임 · 다른 부품)을 부품 · 색마다 묶고, 두 3D 칸에 색을 입혀 줄을 누르면 둘 다 그 부품으로. 카메라 맞추기. 지금 버전의 핀이 새 버전으로 가면 어떻게 되는지(Publish와 같은 pinImpact) (`studio-tools.int.test.ts`, E2E 25) |
@@ -107,7 +109,7 @@
 
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
-| 05-01 | Partial | .io · .mpd · .litor 성공 · 실패 fixture 없음(.ldr만) |
+| 05-01 | Done | `packages/pipeline/test/formats.test.ts`(실제 litor-pack): .mpd(하위 모델) · .io(Studio 압축의 model.ldr) · .litor(단계 있는 v3) 성공, 모델 없는 .io · 깨진 압축 · 깨진 .litor · 부품 없는 .mpd는 이유와 함께 실패하고 패키지를 남기지 않는다. 성공 · 실패 모두 원본은 그대로. .ldr은 `convert.test.ts`. 참고: 로컬 litor-pack(11-29)은 v14 이상 .litor를 못 읽는다 — 배포 때 변환기를 Litor와 같은 버전으로 |
 | 05-02 | Done | 선택 ID와 핀 ID가 같은지 보는 단위 테스트 없음 |
 | 05-03 | Done | 포즈 뒤 핀 위치 테스트 없음 |
 | 05-04 | Done | 핀 다시 붙이기는 Litor API로만 된다(웹 화면 없음) |
@@ -124,7 +126,7 @@
 
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
-| 06-01 | Partial | 이 문서가 첫 기록이다 |
+| 06-01 | Done | `docs/import-survey.md`: 세 가지 가져오기(Studio Import · 링크 하나 · 부품 목록)의 DB · API · 워커 · 화면 코드 경로, 출처별 지원 범위와 필요한 키, 테스트와 실행 결과(2026-12-01 import 테스트 33개 통과), 새로 만들기 전에 쓸 모듈, 코드에서 본 빈 곳 15개(06-03 · 05 · 08 · 09 · 10 · 11 · 13 · 15 · 19 · 20 · 21 · 22 · 24) |
 | 06-02 | Done | Studio 메뉴 하나, 새 프로젝트 · 프로필 · 프로젝트에서 진입 |
 | 06-03 | Done | `lib/import/providers.ts`: provider마다 압축을 같은 `Candidate`(externalId · caption · takenAt · folder · sourceUrl · files)로 읽고, 모으기는 provider를 모른다. 새 출처는 같은 모양으로 더한다(`import.test.ts` 계약 테스트) |
 | 06-04 | Partial | Instagram 내보내기의 알려진 형식을 읽는다: 2024~ `your_instagram_activity/content/posts_N.json` · 릴스 `reels.json` · IGTV, 2021~ `content/posts_N.json`, ~2020 `media.json`, 배열 · `{ media }` 모양, 같은 게시물이 두 파일에 있으면 하나. HTML이면 JSON으로 다시 받으라고 안내. 남은 것: 실제 계정 내보내기 파일로 확인(사람) |
@@ -134,7 +136,7 @@
 | 06-08 | Missing | 외부 계정 테이블 · 연결 관리 |
 | 06-09 | Done | 모으기: 다시 돌면 이미 모은 항목을 건너뛴다. 만들기: 프로젝트를 만들자마자 묶음에 적어 이어 쓰고, 항목마다 사진 기록 · 갤러리 · 가져옴 표시를 한 트랜잭션에, 게시물도 만든 것과 표시를 함께. 멈췄다 다시 돌려도 프로젝트 · 사진 · 게시물 · 출처가 하나 |
 | 06-10 | Done | 검색 · LEGO만 · 사진/영상 · 기간(From/To, 연도 바로가기) · 정렬 · 전체/개별 선택 · 이미 가져온 항목 표시. 기간 밖에서 고른 것은 그대로 두고 알려 준다 (E2E 19) |
-| 06-11 | Partial | 가져온 원본(외부 ID · 파일 해시)을 `import_seen`에 따로 남겨 기록을 지워도 다음에 중복으로 표시(0021이 지금까지 것을 채움). 링크 주소도 정규화해(유튜브 · 인스타그램 · 비메오 모양 통일, 추적 파라미터 제거) 같은 작품에 같은 링크는 하나 |
+| 06-11 | Done | 가져온 원본(외부 ID · 파일 해시)을 `import_seen`에 따로 남겨 기록을 지워도 다음에 중복으로 표시(0021이 지금까지 것을 채움). 링크 주소도 정규화해(유튜브 · 인스타그램 · 비메오 모양 통일, 추적 파라미터 제거) 같은 작품에 같은 링크는 하나. 같은 압축을 다시 돌려도 초안이 하나(`import-safety.int.test.ts`), 중복은 사람마다 따로 |
 | 06-12 | Done | `saveOrganization` 테스트(묶음 · 역할 · 제외 · 이미 만든 묶음 유지 · 남의 프로젝트/다른 작업 항목 거절). 가장 늦은 글도 제작 기록으로 바꿀 수 있게 고침 |
 | 06-13 | Done (키 대기) | 고르기 "Sort with AI": 동의 창(보내는 것 · 안 보내는 것) 뒤 고른 글의 본문(계정 · 링크 지움)과 사진 한 장만 보낸다. 확신 0.6 아래는 Unsure, 0.8 이상 레고 아님만 고르기를 풀고 다시 고를 수 있다. 실패해도 손으로 하는 흐름 그대로. `AI_PROVIDER=gemini`와 결제 키를 넣으면 켜진다 (지금은 none, E2E는 fake) |
 | 06-14 | Done (키 대기) | 묶기 "Suggest with AI": 한 글은 한 묶음에만, 확신 0.6 아래 묶음은 풀어 Not grouped로, 만든 묶음은 건드리지 않는다. "AI suggested" 표시, 사용자가 나누고 옮긴다 |
@@ -147,7 +149,7 @@
 | 06-21 | Missing | Rebrickable |
 | 06-22 | Done | 링크만 남긴다(복제 없음). 유튜브 · 비메오는 누를 때만 공식 플레이어(youtube-nocookie · dnt), 나머지는 제목 붙은 링크. 프로젝트 편집 "Links and videos" · Import "Link one post"(외부 링크 · Rebrickable · Instagram). SSRF: http(s) · 80/443만, 이름이 푼 주소가 하나라도 내부망이면 거절(v4 매핑 · NAT64 · 6to4 포함), 확인한 주소로만 접속, 리다이렉트마다 다시 확인, 512KB · 5초, HTML · JSON만, 사용자당 시간 한도 (0023, 단위 42 · 통합 6 · E2E 20) |
 | 06-23 | Done | 가입 14일 안 · 작품 없음 · 닫지 않았으면 Explore 맨 위에 건너뛸 수 있는 가져오기 안내. Not now는 `users.dismissed_hints`에 남아 다른 기기에서도 다시 안 보인다. Studio 대시보드 안내(IMP-E2)는 그대로 |
-| 06-24 | Partial | 보존 기간: 끝난 가져오기의 임시 파일은 7일 뒤, 끝내지 않은 가져오기는 30일 뒤 취소하고 지운다(워커 정리, 기록 화면에 안내). 남은 것: 외부 계정 연결 해제(06-08과 함께) |
+| 06-24 | Partial | 보존 기간: 끝난 가져오기의 임시 파일은 7일 뒤, 끝내지 않은 가져오기는 30일 뒤 취소하고 지운다(워커 정리, 기록 화면에 안내). 탈퇴하면 올린 압축(`imports/<작업>`)까지 바로 지우고, 작업 행이 없는 임시 파일(예전 탈퇴가 남긴 압축)은 워커 정리가 지운다. 남은 것: 외부 계정 연결 해제(06-08과 함께) |
 
 ## 07 Litor 연동
 
@@ -172,14 +174,14 @@
 | 08-01 | Done | `revisions.published_at`(현재 버전이 됐거나 공개 게시물에 붙은 적 있음). 남에게는 그런 버전만 — 3D 파일 · BOM · `?v=` · 핀 모두 `revisionAccess` 하나로. 마이그레이션 0013이 지금까지 보이던 버전을 채운다(`revision-safety.int.test.ts`) |
 | 08-02 | Done | `current`가 빠지면 Sync, `"true"`일 때만 현재 버전으로, 그 밖의 값은 400. `lefa publish`는 `current=true`를 보낸다 |
 | 08-03 | Done | `lib/revision-upload.ts`: 프로젝트 잠금 안에서 번호 · base 확인 · 기록, 원본은 업로드마다 UUID 폴더. 동시 8개 → 1~8, 충돌 · 실패 시 폴더째 정리 |
-| 08-04 | Partial | Litor API 쓰기 전부에 `Idempotency-Key`(토큰마다, 24시간, 다른 요청 422 · 진행 중 409, 실패는 남기지 않음 — `litor-safety.int.test.ts`). Litor는 쓰기마다 키를 붙이고 응답을 못 받으면 같은 키로 한 번 더 보낸다(LEFA-org/litor#1). 남은 것: 웹 RPC |
+| 08-04 | Done | Litor API 쓰기 전부에 Idempotency-Key(토큰마다, 24시간, 다른 요청 422 · 진행 중 409, 실패는 남기지 않음 — litor-safety.int.test.ts), Litor는 응답을 못 받으면 같은 키로 한 번 더(LEFA-org/litor#1). 웹 액션(/api/rpc)도: 부를 때마다 키 하나, 연결이 끊기거나 502~504면 같은 키로 한 번 더, 서버는 세션마다 키를 따로 두고 처음 결과를 돌려준다(로그인 · 가입은 제외). JSON 인자는 본문 해시로 같은 요청인지 본다 (`security-p0.int.test.ts`) |
 | 08-05 | Done | 버전 기록과 변환 작업을 한 트랜잭션에, 공개 전환(현재 버전 · 공개 표시 · 핀 · 알림)도 한 트랜잭션(파일을 먼저 읽고 못 읽으면 아무것도 바꾸지 않는다). 워커가 5분마다 작업 없이 멈춘 업로드를 다시 넣고 기록 없는 원본 폴더를 지운다(`jobs-safety.int.test.ts`) |
 | 08-06 | Done | 자동 전환은 더 새 번호가 현재면 하지 않는다. 작업에 lease(1분마다 갱신)가 있고 lease를 가진 워커만 끝낼 수 있다 |
 | 08-07 | Done | 공개된 프로젝트의 사진 · 표지 · 설명서 변경은 고치는 쪽에만 쌓이고, 남에게는 공개본(`published_*` · `project_media_published`)이 보인다. Studio의 "Publish changes" · 다시 공개 · Litor Publish가 공개본으로 옮기고 "Discard changes"는 되돌린다. 공개 안 된 사진 파일은 주인만 열 수 있다 (`published-media.int.test.ts`, Figma S02 · Unpublished changes / Discard changes) |
 | 08-08 | Done | PKCE(S256) 필수 — challenge 없거나 plain이면 연결 화면이 Litor 업데이트를 안내하고 코드를 만들지 않는다, verifier가 맞아야 토큰. Litor가 보낸다(LEFA-org/litor#1) |
-| 08-09 | Partial | 180일 안 쓰면 만료(쓸 때마다 다시 센다). 남은 것: scope(읽기 전용 등) |
-| 08-10 | Partial | 본문을 읽기 전에 413(RPC 300MB, Litor 업로드 70 · 사진 250 · 설명서 55 · 그 밖 1MB), Litor 쓰기 토큰마다 분당 120, 가입 · 로그인 IP마다, 업로드 사용자마다 시간당 30 · 변환 대기 5개, Import 시간당 10(`limits.int.test.ts`). 남은 것: 프로세스 여러 대일 때 공유 저장소, 큐 전체 상한 |
-| 08-11 | Partial | 웹 · Litor가 같은 `lib/access.ts`로 공개 여부 · 댓글 허용 · 차단 · 1분 10개 제한을 본다(`access.int.test.ts`). 남은 것: IP 단위 제한(08-10) |
+| 08-09 | Done | 180일 안 쓰면 만료(쓸 때마다 다시 센다), 해시만 저장, 폐기하면 바로 막힘. 범위: 토큰마다 full · read(`api_tokens.scope`, 0031) — 읽기 전용 토큰의 쓰기는 403 `forbidden`. Settings › Connections에서 Read only로 만들 수 있고 목록에 표시. Litor 브라우저 연결은 늘 full (`security-p0.int.test.ts`) |
+| 08-10 | Done | 본문을 읽기 전에 413(RPC 300MB, Litor 업로드 70 · 사진 250 · 설명서 55 · 그 밖 1MB), Litor 쓰기 토큰마다 분당 120, 가입 · 로그인 IP마다, 업로드 사용자마다 시간당 30 · 변환 대기 5개, Import 시간당 10. 횟수는 Postgres(`rate_hits`, 0031)에 적어 API 프로세스가 여러 대여도 함께 센다(같은 키는 advisory lock — 동시 20개 중 5개만), 하루 지난 기록은 워커 정리. 변환 큐 전체 상한 200(넘으면 새 업로드를 잠시 받지 않음) (`limits.int.test.ts`) |
+| 08-11 | Done | 웹 · Litor가 같은 lib/access.ts로 공개 여부 · 댓글 허용 · 차단 · 한 사람 1분 10개를 본다. 같은 IP에서 여러 계정으로 1분 30개까지(`comment-ip`, 프록시가 IP를 붙인 요청만) (`access.int.test.ts` · `limits.int.test.ts`) |
 | 08-12 | Done | `/files/media/*`는 쓰인 곳을 보고 누구나 · 팔로워 · 올린 사람만 · 404(`lib/media-access.ts`, `media-access.int.test.ts`). 공개 파일 1시간 캐시, 나만 보는 파일 no-store, 3D 패키지 `private, max-age=3600` |
 
 ## 09 Smart Parts · Build Ready
@@ -241,7 +243,7 @@
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
 | 13-01 | Done | staff 역할을 seed로만 줄 수 있다 |
-| 13-02 | Partial | 프로젝트 · 댓글 신고 진입점 없음, 비로그인 신고 불가 |
+| 13-02 | Done | 게시물 · 프로젝트 · 댓글 · 프로필 ⋯ 메뉴에서 신고, 쓴 사람을 같이 차단할 수 있다. 같은 사람의 열린 신고는 하나. 로그인하지 않으면 로그인 안내(익명 신고는 받지 않는다 — 악용 방지). 신고자는 대상에게 보이지 않는다 (`community.int.test.ts`, E2E 27) |
 | 13-03 | Done | Ops › Reports(MOD01 · 02): 같은 대상의 신고는 한 줄, 대기 → 검토 중(맡기) → 조치 · 기각, 신고자의 기각 비율 표시(악의적 신고), 이의 제기 목록. staff만 |
 | 13-04 | Done | 게시물 · 프로젝트 · 댓글 숨김(`hidden_at`), 계정 정지(`suspended_until` — 세션 · 토큰 삭제, 로그인 시 사유 · 이의 제기). 검색 · 피드 · 프로필 · 파일 · 직접 주소 모두(`postVisible` 등 한 곳). 주인은 사유를 보고 한 번 이의 제기, 운영자가 받아들이면 복구. 알림은 끌 수 없고 메일로도. E2E `23-moderation`(E2E-15) |
 | 13-05 | Human | 저작권 정책(초안만 있다) |

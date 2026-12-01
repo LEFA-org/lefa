@@ -29,12 +29,13 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
       and state in (${sql.join(ACTIVE_ORDER_STATES.map((s) => sql`${s}`), sql`, `)}) limit 1`) as unknown as { id: string; order_no: string }[];
     if (open) return { id: open.id, orderNo: open.order_no };
 
-    // 지울 파일: 내 사진 · 원본 · 3D 패키지 · 가져오기 임시 파일 (DB를 지운 뒤에 지운다)
+    // 지울 파일: 내 사진 · 원본 · 3D 패키지 · 가져오기 임시 파일과 올린 압축(Instagram 압축에는 DM도 있다) (DB를 지운 뒤에 지운다)
     const files = await tx.execute(sql`
       select storage_key as k from media where owner_id = ${userId}
       union all select 'sources/' || p.id from projects p where p.owner_id = ${userId}
       union all select 'packages/' || p.id from projects p where p.owner_id = ${userId}
       union all select 'media/imports/' || j.id from import_jobs j where j.user_id = ${userId}
+      union all select 'imports/' || j.id from import_jobs j where j.user_id = ${userId}
       union all select 'exports/' || ${userId}::text`) as unknown as { k: string }[];
     keys.push(...files.map((f) => f.k));
 

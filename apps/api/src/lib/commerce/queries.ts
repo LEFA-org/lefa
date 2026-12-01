@@ -90,7 +90,9 @@ export async function opsQuotes(status: 'reviewing' | 'firm' | 'all' = 'reviewin
   return db.select({ id: purchaseQuotes.id, status: purchaseQuotes.status, createdAt: purchaseQuotes.createdAt, totalKrw: purchaseQuotes.totalKrw, buyer: users.email,
     listName: sql<string | null>`(select name from wanted_lists w where w.id = purchase_quotes.wanted_list_id)`,
     kinds: sql<number>`(select count(*)::int from quote_lines l where l.quote_id = purchase_quotes.id)`, pieces: sql<number>`(select coalesce(sum(qty_requested),0)::int from quote_lines l where l.quote_id = purchase_quotes.id)` })
-    .from(purchaseQuotes).innerJoin(users, eq(users.id, purchaseQuotes.userId)).where(status === 'all' ? sql`${purchaseQuotes.status} <> 'withdrawn'` : eq(purchaseQuotes.status, status)).orderBy(asc(purchaseQuotes.createdAt)).limit(100);
+    .from(purchaseQuotes).innerJoin(users, eq(users.id, purchaseQuotes.userId)).where(status === 'all' ? sql`${purchaseQuotes.status} <> 'withdrawn'` : eq(purchaseQuotes.status, status))
+    // 처리할 목록은 오래된 것부터, 전체 기록은 새것부터 (100개)
+    .orderBy(status === 'all' ? desc(purchaseQuotes.createdAt) : asc(purchaseQuotes.createdAt)).limit(100);
 }
 export async function opsQuoteCounts() {
   const rows = await db.select({ status: purchaseQuotes.status, n: sql<number>`count(*)::int` }).from(purchaseQuotes).groupBy(purchaseQuotes.status);
