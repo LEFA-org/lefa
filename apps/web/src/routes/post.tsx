@@ -90,7 +90,14 @@ function Article({ d }: { d: Data }) {
             <SaveButton kind="post" id={p.id} saved={p.saved} />
             <PostMenu postId={p.id} mine={mine} author={p.author} />
           </div>
-          <Comments threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} pinBase={can3d ? `${base}?mode=3d&pin=` : undefined}
+          {can3d && p.project && (
+            <p className="lf-caption lf-postpage__where"><Box size={12} aria-hidden />{' '}
+              {d.modelPins
+                ? t('{n} 3D comments on this model live on the project “{title}”.', { n: d.modelPins, title: p.project.title })
+                : t('3D comments on this model go on the project “{title}”.', { title: p.project.title })}{' '}
+              <Link href={`${base}?mode=3d`} className="lf-link">{t('Open in 3D')}</Link></p>
+          )}
+          <Comments threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} title={t('Comments on this post')}
             authorId={p.author.id} resolverId={resolverId} attachHref={attachHref} />
         </article>
         <aside className="lf-postpage__side">
@@ -201,7 +208,9 @@ function MobileComposer({ postId, signedIn, attachHref }: { postId: string; sign
 // ── 3D 집중 (P01 3D · M04): 꽉 찬 무대 + 토론 패널 (모바일은 아래에서 올라오는 시트)
 type Sheet = 'collapsed' | 'half' | 'expanded';
 function Focus({ d }: { d: Data }) {
-  const { p, comments, pins, access, signedIn, resolverId, pin, pose } = d;
+  const { p, modelThreads, pins, access, signedIn, resolverId, pin, pose } = d;
+  // 3D 댓글은 프로젝트에 모인다 — 이 화면의 토론 패널은 그 프로젝트의 3D 토론이다
+  const comments = modelThreads;
   const router = useRouter(); const t = useT();
   const stage = useRef<StageApi | null>(null);
   const [panel, setPanel] = useState(true);
@@ -218,7 +227,7 @@ function Focus({ d }: { d: Data }) {
     <main className="lf-focus" data-panel={panel || undefined}>
       <div className="lf-focus__stage">
         <div className="lf-focus__back"><BackButton fallback={p.media.length ? base : '/explore'} label={t('Back to post')} /></div>
-        <ModelStage revisionId={p.revision!.id} target={{ kind: 'post', id: p.id }} pins={pins} pin={pin ? Number(pin) : undefined} signedIn={signedIn}
+        <ModelStage revisionId={p.revision!.id} target={{ kind: 'project', id: p.project!.id }} origin={{ postId: p.id, projectTitle: p.project!.title }} pins={pins} pin={pin ? Number(pin) : undefined} signedIn={signedIn}
           canAnnotate={!!access?.canComment3d && signedIn} outdated={!p.revision!.isCurrent && p.project ? { latestHref: `/projects/${p.project.id}?tab=3d` } : null} initialPose={pose}
           poster={p.media[0]?.url ?? p.project?.cover?.url ?? null} onExit={toPhotos} api={stage} onPinOpen={(n) => { setActive(n); if (n !== null) { setPanel(true); setSheet((s) => (s === 'collapsed' ? 'half' : s)); } }}
           replies={replies} isCurrent={p.revision!.isCurrent} initialView={search.get('view') ?? undefined} defaultView={p.revision!.camera ?? null} startInComment={search.get('attach') === '1'} />
@@ -233,7 +242,8 @@ function Focus({ d }: { d: Data }) {
               const dy = e.clientY - g.y; const k = ORDER.indexOf(g.at);
               if (Math.abs(dy) < 8) setSheet(ORDER[(k + 1) % 3]!); else setSheet(ORDER[Math.max(0, Math.min(2, k + (dy < 0 ? 1 : -1)))]!);
             }}><i /></button>
-          <Comments variant="panel" threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} title={t('Discussion on this post')}
+          <p className="lf-caption lf-focus__where"><Box size={12} aria-hidden /> {t('3D comments live on the project “{title}”, so everyone finds them in one place. Comments on the post itself are under the post.', { title: p.project!.title })}</p>
+          <Comments variant="panel" threads={comments} target={{ kind: 'project', id: p.project!.id }} signedIn={signedIn} title={t('3D comments on {title}', { title: p.project!.title })}
             authorId={p.author.id} resolverId={resolverId} stageRevisionId={p.revision!.id}
             onAttach={() => { setSheet('collapsed'); stage.current?.startComment(); }} onAttachReply={(r) => { setSheet('collapsed'); stage.current?.startComment(r); }} activePin={active}
             onOpenPin={(n) => { setActive(n); stage.current?.openPin(n); }} onClose={() => setPanel(false)} />

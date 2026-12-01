@@ -165,7 +165,7 @@ export async function seed(url = process.env.DATABASE_URL) {
         body: `${sp.title} is up in 3D. Rotate it, click a part to see what it is, and pin a comment to the exact spot you mean.`, createdAt: new Date(now - 0.5 * 3600_000) }).returning();
       postIds.push(po!.id);
       for (const who of ['mira', 'jun', 'alex']) await db.insert(s.likes).values({ userId: ids[who]!, postId: po!.id });
-      // 3D 주석 두 개 — 부품에 고정
+      // 3D 주석 두 개 — 부품에 고정. 3D 댓글은 프로젝트에 모이고, 이 게시물의 3D 화면에서 달린 것으로 남긴다
       const [rev] = await db.select().from(s.revisions).where(eq(s.revisions.id, sp.revisionId));
       const pkg = await readPackage(storagePath(rev!.packageKey!));
       const b = pkg.manifest.model.bounds; const c = b.min.map((v, i) => (v + b.max[i]!) / 2) as [number, number, number];
@@ -173,8 +173,8 @@ export async function seed(url = process.env.DATABASE_URL) {
       const camera = { position: [c[0] + size * 1.2, c[1] + size * 0.7, c[2] + size * 1.2] as [number, number, number], target: c, fov: 40 };
       const notes: [string, number, string][] = [['jun', 0, 'Is this part glued, or does it come off?'], ['mira', Math.floor(pkg.parts.instances.length / 2), 'Love the colour choice here.']];
       for (const [i, [who, idx, body]] of notes.entries()) {
-        const [cm] = await db.insert(s.comments).values({ authorId: ids[who]!, targetKind: 'post', targetId: po!.id, body, createdAt: new Date(now - (20 - i) * 60_000) }).returning();
-        await db.insert(s.annotations).values({ commentId: cm!.id, revisionId: sp.revisionId, number: i + 1, anchorKind: 'part', partId: BigInt(pkg.parts.instances[idx]!.id), localPoint: [0, 0, 0], localNormal: [0, 1, 0], camera });
+        const [cm] = await db.insert(s.comments).values({ authorId: ids[who]!, targetKind: 'project', targetId: sp.id, body, createdAt: new Date(now - (20 - i) * 60_000) }).returning();
+        await db.insert(s.annotations).values({ commentId: cm!.id, revisionId: sp.revisionId, number: i + 1, anchorKind: 'part', partId: BigInt(pkg.parts.instances[idx]!.id), localPoint: [0, 0, 0], localNormal: [0, 1, 0], camera, originPostId: po!.id });
       }
     }
   }

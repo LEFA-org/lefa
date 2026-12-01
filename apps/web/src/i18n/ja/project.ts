@@ -379,4 +379,12 @@ export const project: Catalog = {
   'Showing a work on Lefa doesn’t let anyone sell copies, instructions or parts lists.': 'Lefaで作品を公開しても、複製品・説明書・パーツリストを販売してよいことにはなりません。',
   'All rights reserved': '全著作権所有',
   'CC0 (public domain)': 'CC0（パブリックドメイン）',
+  // 3Dコメントはプロジェクトに集まる
+  'Goes on the project “{title}” — everyone sees it there and on its posts': '「{title}」プロジェクトに付きます — プロジェクトとその投稿のどこからでも見られます',
+  'Goes on this project’s model — it shows here and on its posts': 'このプロジェクトのモデルに付きます — ここと、このプロジェクトの投稿に表示されます',
+  '3D comments live on the project “{title}”, so everyone finds them in one place. Comments on the post itself are under the post.': '3Dコメントは「{title}」プロジェクトに集まるので、誰でも一か所で確認できます。投稿へのコメントは本文の下にあります。',
+  '3D comments on {title}': '{title}の3Dコメント',
+  '{n} 3D comments on this model live on the project “{title}”.': 'このモデルの3Dコメント{n}件は「{title}」プロジェクトにあります。',
+  '3D comments on this model go on the project “{title}”.': 'このモデルへの3Dコメントは「{title}」プロジェクトに付きます。',
+  'Open in 3D': '3Dで見る', 'Comments on this post': 'この投稿へのコメント', 'from a post': '投稿から',
 };

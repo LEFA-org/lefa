@@ -59,7 +59,7 @@ export async function studioPosts(authorId: string): Promise<StudioPost[]> {
       (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = po.id order by pm.position limit 1) as thumb,
       (select count(*)::int from likes where post_id = po.id) as likes,
       (select count(*)::int from comments where target_kind = 'post' and target_id = po.id and deleted_at is null) as comments,
-      (select count(*)::int from annotations a join comments c on c.id = a.comment_id where c.target_kind = 'post' and c.target_id = po.id and c.deleted_at is null) as pins
+      (select count(*)::int from annotations a join comments c on c.id = a.comment_id where a.origin_post_id = po.id and c.deleted_at is null) as pins
     from posts po left join projects pr on pr.id = po.project_id left join revisions rv on rv.id = po.revision_id
     where po.author_id = ${authorId} order by coalesce(po.edited_at, po.created_at) desc`) as unknown as Row[];
   return rows.map((r) => ({
