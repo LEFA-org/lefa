@@ -8,7 +8,10 @@ import { revisionAccess } from '@api/lib/queries/revisions';
 
 type Vec3 = [number, number, number];
 export type AnnotationInput = {
+  /** 3D 댓글은 늘 프로젝트(모델)에 달린다. 게시물을 주면(예전 클라이언트) 그 게시물의 프로젝트에 달고 게시물은 출처로 남긴다 */
   target: { kind: 'post' | 'project'; id: string }; revisionId: string; body: string;
+  /** 게시물의 3D 화면에서 달았다 — 스레드에 "이 소식에서" 출처로 보인다 */
+  originPostId?: string | null;
   /** null이면 부품 id가 없는 모델의 표면 점 — localPoint는 모델 좌표 */
   partId: string | null; localPoint: Vec3; localNormal: Vec3 | null;
   camera: { position: Vec3; target: Vec3; fov: number }; pose: { poseId?: string; joints?: Record<string, Vec3> } | null;
@@ -30,38 +33,40 @@ export async function addAnnotation(input: AnnotationInput): Promise<AnnotationR
     return { ok: false, error: 'That spot could not be saved. Try clicking the part again.' };
   const access = await revisionAccess(v.id, input.revisionId);
   if (!access?.canComment3d) return { ok: false, error: '3D comments are turned off for this project.' };
-  // 대상이 이 버전의 프로젝트에 속하는지
+  // 게시물 대상(예전 방식)은 출처로 바꾸고 프로젝트에 단다
+  const originId = input.target.kind === 'post' ? input.target.id : input.originPostId ?? null;
+  const target = { kind: 'project' as const, id: access.projectId };
   if (input.target.kind === 'project' && input.target.id !== access.projectId) return { ok: false, error: 'Wrong project.' };
+  if (originId) {
+    const [p] = /^[0-9a-f-]{36}$/i.test(originId) ? await db.select({ projectId: posts.projectId }).from(posts).where(eq(posts.id, originId)) : [];
+    if (!p || p.projectId !== access.projectId) return { ok: false, error: 'Wrong post.' };
+  }
   if (input.expectCurrent) {
     const [cur] = await db.execute(sql`select rv.id, rv.number from projects p join revisions rv on rv.id = p.current_revision_id where p.id = ${access.projectId}`) as unknown as { id: string; number: number }[];
     if (cur && cur.id !== input.revisionId) return { ok: false, error: `The model changed to v${cur.number}`, changed: { number: cur.number } };
   }
-  let ownerId = access.ownerId;
-  if (input.target.kind === 'post') {
-    const [p] = await db.select().from(posts).where(eq(posts.id, input.target.id));
-    if (!p || p.projectId !== access.projectId) return { ok: false, error: 'Wrong post.' };
-    ownerId = p.authorId;
-  }
+  const ownerId = access.ownerId;
   let rootId: string | null = null; let rootAuthor: string | null = null;
   if (input.parentId) {
     const [p] = /^[0-9a-f-]{36}$/i.test(input.parentId) ? await db.select().from(comments).where(and(eq(comments.id, input.parentId), isNull(comments.deletedAt))) : [];
-    if (!p || p.targetKind !== input.target.kind || p.targetId !== input.target.id) return { ok: false, error: 'That thread is gone. Your text is kept — post it as a new pin.' };
+    if (!p || p.targetKind !== target.kind || p.targetId !== target.id) return { ok: false, error: 'That thread is gone. Your text is kept — post it as a new pin.' };
     rootId = p.parentId ?? p.id;
     rootAuthor = rootId === p.id ? p.authorId : (await db.select({ a: comments.authorId }).from(comments).where(eq(comments.id, rootId)))[0]?.a ?? null;
   }
   const result = await db.transaction(async (tx) => {
-    const [c] = await tx.insert(comments).values({ authorId: v.id, targetKind: input.target.kind, targetId: input.target.id, parentId: rootId, body: text }).returning({ id: comments.id });
+    const [c] = await tx.insert(comments).values({ authorId: v.id, targetKind: target.kind, targetId: target.id, parentId: rootId, body: text }).returning({ id: comments.id });
     // 핀 번호: 이 대상 안에서 1부터 차례로 (동시에 달아도 겹치지 않게 잠근다)
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.target.id}))`);
-    const [{ n }] = await tx.execute(sql`select coalesce(max(a.number), 0) + 1 as n from annotations a join comments c on c.id = a.comment_id where c.target_kind = ${input.target.kind} and c.target_id = ${input.target.id}`) as unknown as [{ n: number }];
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${target.id}))`);
+    const [{ n }] = await tx.execute(sql`select coalesce(max(a.number), 0) + 1 as n from annotations a join comments c on c.id = a.comment_id where c.target_kind = ${target.kind} and c.target_id = ${target.id}`) as unknown as [{ n: number }];
     await tx.insert(annotations).values({ commentId: c!.id, revisionId: input.revisionId, number: n, anchorKind: input.partId === null ? 'surface' : 'part', partId: input.partId === null ? null : BigInt(input.partId),
-      localPoint: input.localPoint, localNormal: input.localNormal, camera: input.camera, pose: input.pose });
+      localPoint: input.localPoint, localNormal: input.localNormal, camera: input.camera, pose: input.pose, originPostId: originId });
     return { id: c!.id, number: n };
   });
-  if (ownerId !== v.id) await db.insert(notifications).values({ userId: ownerId, kind: 'annotation', actorId: v.id, targetKind: input.target.kind, targetId: input.target.id, data: { commentId: result.id, pin: result.number, revisionId: input.revisionId, excerpt: text.slice(0, 140) } });
+  if (ownerId !== v.id) await db.insert(notifications).values({ userId: ownerId, kind: 'annotation', actorId: v.id, targetKind: target.kind, targetId: target.id, data: { commentId: result.id, pin: result.number, revisionId: input.revisionId, excerpt: text.slice(0, 140) } });
   // 스레드를 연 사람에게도 답이 왔다고 (주인과 같으면 한 번만)
-  if (rootAuthor && rootAuthor !== v.id && rootAuthor !== ownerId) await db.insert(notifications).values({ userId: rootAuthor, kind: 'reply', actorId: v.id, targetKind: input.target.kind, targetId: input.target.id, data: { commentId: result.id, excerpt: text.slice(0, 140) } });
-  revalidatePath(input.target.kind === 'post' ? `/posts/${input.target.id}` : `/projects/${input.target.id}`);
+  if (rootAuthor && rootAuthor !== v.id && rootAuthor !== ownerId) await db.insert(notifications).values({ userId: rootAuthor, kind: 'reply', actorId: v.id, targetKind: target.kind, targetId: target.id, data: { commentId: result.id, excerpt: text.slice(0, 140) } });
+  revalidatePath(`/projects/${target.id}`);
+  if (originId) revalidatePath(`/posts/${originId}`);
   return { ok: true, ...result };
 }
 

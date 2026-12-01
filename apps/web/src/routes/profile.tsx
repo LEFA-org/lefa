@@ -20,6 +20,7 @@ import { unblockUser } from '@/actions/settings';
 import { useRoot } from '@/lib/root';
 import { CollectionsStrip } from '@/components/Collections';
 import { compact, profileHref } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/profile';
 
 export const loader = apiLoader<typeof load>('profile');
@@ -34,7 +35,7 @@ const linkText = (l: string) => l.replace(/^https?:\/\//, '').replace(/^www\./, 
 
 export default function ProfilePage() {
   const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked } = useLoaderData<typeof loader>();
-  const base = profileHref(p);
+  const base = profileHref(p); const t = useT();
   return (
     <>
       <div className="lf-profile-banner" data-empty={!banner || undefined}>{banner && <img src={banner.url} alt="" />}</div>
@@ -49,7 +50,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="lf-row lf-profile-head__actions">
-            {p.isMe ? <LinkButton href="/settings/profile" icon={<Pencil size={16} />}>Edit profile</LinkButton> : !blocked && <FollowButton userId={p.id} following={p.following} size="md" primary />}
+            {p.isMe ? <LinkButton href="/settings/profile" icon={<Pencil size={16} />}>{t('Edit profile')}</LinkButton> : !blocked && <FollowButton userId={p.id} following={p.following} size="md" primary />}
             <ProfileMenu path={base} userId={p.id} name={p.displayName} handle={p.handle} isMe={p.isMe} />
           </div>
         </header>
@@ -61,28 +62,28 @@ export default function ProfilePage() {
             </div>}
           </div>
           <dl className="lf-profile-stats">
-            <div><dt>Projects</dt><dd>{compact(p.projects)}</dd></div>
-            <div><dt>Posts</dt><dd>{compact(p.posts)}</dd></div>
-            <div><dt>Followers</dt><dd>{compact(p.followers)}</dd></div>
-            <div className="lf-hide-mobile"><dt>Following</dt><dd>{compact(p.followingCount)}</dd></div>
+            <div><dt>{t('Projects')}</dt><dd>{compact(p.projects)}</dd></div>
+            <div><dt>{t('Posts')}</dt><dd>{compact(p.posts)}</dd></div>
+            <div><dt>{t('Followers')}</dt><dd>{compact(p.followers)}</dd></div>
+            <div className="lf-hide-mobile"><dt>{t('Following')}</dt><dd>{compact(p.followingCount)}</dd></div>
           </dl>
         </div>
 
         {blocked && <BlockedNotice userId={p.id} name={p.displayName} />}
         {!blocked && tab === 'projects' && <CollectionsStrip list={collections} mine={viewerId === p.id} />}
         {featured.length > 0 && (
-          <section className="lf-stack lf-profile-featured" aria-label="Featured">
-            <h2 className="lf-h2 lf-row" style={{ gap: 8 }}><Pin size={16} aria-hidden />Featured</h2>
+          <section className="lf-stack lf-profile-featured" aria-label={t('Featured')}>
+            <h2 className="lf-h2 lf-row" style={{ gap: 8 }}><Pin size={16} aria-hidden />{t('Featured')}</h2>
             <div className="lf-grid">{featured.map((x) => <ProjectCard key={x.id} p={x} />)}</div>
           </section>
         )}
 
         {p.isMe && p.projects < 3 && <ProfileImportCta />}
-        {!blocked && <UrlTabs label="Profile sections" current={tab} tabs={[{ key: 'projects', label: 'Projects', href: base, count: p.projects }, { key: 'posts', label: 'Posts', href: `${base}?tab=posts`, count: p.posts }]} />}
+        {!blocked && <UrlTabs label={t('Profile sections')} current={tab} tabs={[{ key: 'projects', label: t('Projects'), href: base, count: p.projects }, { key: 'posts', label: t('Posts'), href: `${base}?tab=posts`, count: p.posts }]} />}
         {projects && cats && (p.projects > 0 || p.isMe) && <GalleryToolbar categories={cats.map((c) => c.name)} total={projects.total} keep={[]} defaultSort="recent" />}
         {projects && (projects.items.length ? <div className="lf-grid">{projects.items.map((x) => <ProjectCard key={x.id} p={x} showStatus={p.isMe} />)}</div>
-          : <EmptyState title={p.isMe ? 'Share your first build' : 'No projects yet'} description={p.isMe ? 'Projects collect photos, a 3D model and build steps in one place.' : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">New project</LinkButton> : undefined} />)}
-        {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title="No posts yet" />)}
+          : <EmptyState title={p.isMe ? t('Share your first build') : t('No projects yet')} description={p.isMe ? t('Projects collect photos, a 3D model and build steps in one place.') : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">{t('New project')}</LinkButton> : undefined} />)}
+        {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title={t('No posts yet')} />)}
       </main>
     </>
   );
@@ -90,39 +91,39 @@ export default function ProfilePage() {
 
 /** 내가 차단한 사람의 프로필 (02-06): 작품 · 글은 숨기고 여기서 바로 풀 수 있다 */
 function BlockedNotice({ userId, name }: { userId: string; name: string }) {
-  const router = useRouter(); const { toast } = useToast(); const [busy, setBusy] = useState(false);
+  const router = useRouter(); const { toast } = useToast(); const [busy, setBusy] = useState(false); const t = useT();
   const unblock = async () => {
     setBusy(true);
     const r = await unblockUser(userId);
     setBusy(false);
-    if (r?.ok) { toast({ title: `Unblocked ${name}`, tone: 'success' }); router.refresh(); }
+    if (r?.ok) { toast({ title: t('Unblocked {name}', { name }), tone: 'success' }); router.refresh(); }
   };
   return (
-    <EmptyState icon={<Ban size={20} />} title={`You blocked ${name}`}
-      description="You won’t see their projects, posts or comments, and they can’t comment on, like or follow anything of yours."
-      actions={<Button variant="secondary" onClick={unblock} disabled={busy}>Unblock</Button>} />
+    <EmptyState icon={<Ban size={20} />} title={t('You blocked {name}', { name })}
+      description={t('You won’t see their projects, posts or comments, and they can’t comment on, like or follow anything of yours.')}
+      actions={<Button variant="secondary" onClick={unblock} disabled={busy}>{t('Unblock')}</Button>} />
   );
 }
 
 /** 공유 · ⋯ 메뉴 (링크 복사 · 신고). 내 프로필이면 계정 메뉴도 — 휴대폰에는 머리의 계정 메뉴가 없어서 여기가 Studio · 주문 · 설정 · 로그아웃으로 가는 길이다 */
 function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean }) {
-  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer, commerce } = useRoot();
-  const copy = async () => { await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: 'Link copied', tone: 'success' }); };
+  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer, commerce } = useRoot(); const t = useT();
+  const copy = async () => { await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: t('Link copied'), tone: 'success' }); };
   return (
     <>
-      <IconButton variant="ghost" size="md" aria-label="Share profile" icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast)} />
-      <DropdownMenu aria-label="More" width={220} trigger={<IconButton variant="ghost" size="md" aria-label="More" icon={<MoreHorizontal size={16} />} />}>
-        <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>Copy profile link</MenuItem>
+      <IconButton variant="ghost" size="md" aria-label={t('Share profile')} icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast)} />
+      <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" size="md" aria-label={t('More')} icon={<MoreHorizontal size={16} />} />}>
+        <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>{t('Copy profile link')}</MenuItem>
         {isMe ? <>
-          <MenuItem icon={<Pencil size={16} />} onClick={() => router.push('/settings/profile')}>Edit profile</MenuItem>
+          <MenuItem icon={<Pencil size={16} />} onClick={() => router.push('/settings/profile')}>{t('Edit profile')}</MenuItem>
           <MenuSeparator />
-          <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>Studio</MenuItem>
-          {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>Orders</MenuItem>}
-          {viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>Ops</MenuItem>}
-          <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>Settings</MenuItem>
+          <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>{t('Studio')}</MenuItem>
+          {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>{t('Orders')}</MenuItem>}
+          {viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>{t('Ops')}</MenuItem>}
+          <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>{t('Settings')}</MenuItem>
           <MenuSeparator />
-          <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); router.push('/explore'); router.refresh(); }}>Log out</MenuItem>
-        </> : <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>Report profile</MenuItem>}
+          <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
+        </> : <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report profile')}</MenuItem>}
       </DropdownMenu>
       {!isMe && <ReportDialog kind="user" targetId={userId} userId={userId} name={name} open={reporting} onOpenChange={setReporting} />}
     </>

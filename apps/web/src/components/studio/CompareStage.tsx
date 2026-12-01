@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Progress } from 'ultima-ds';
 import type { Manifest, PartsFile } from '@lefa/model-package';
 import type { ModelViewer } from '@lefa/viewer';
+import { useT } from '@/lib/i18n';
 
 /** 버전 비교 화면의 3D 한 칸 (04-08): 모델을 읽어 바뀐 부품에 색을 입힌다. 카메라 맞추기 · 초점은 부모가 viewer로 */
 export function CompareStage({ revisionId, label, tints, onViewer }: { revisionId: string; label: string; tints: Map<string, string>; onViewer: (v: ModelViewer | null) => void }) {
+  const t = useT();
   const host = useRef<HTMLDivElement>(null); const viewer = useRef<ModelViewer | null>(null);
   const [progress, setProgress] = useState(0); const [ready, setReady] = useState(false); const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -20,16 +22,16 @@ export function CompareStage({ revisionId, label, tints, onViewer }: { revisionI
         await v.load(`${base}/model.glb`, manifest, parts, null, (f) => !cancelled && setProgress(f));
         if (cancelled) return;
         setReady(true); onViewer(v);
-      } catch { if (!cancelled) setError('Couldn’t load this version. Check your connection and try again.'); }
+      } catch { if (!cancelled) setError(t('Couldn’t load this version. Check your connection and try again.')); }
     })();
     return () => { cancelled = true; onViewer(null); v?.dispose(); viewer.current = null; };
   }, [revisionId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready) viewer.current?.setTints(tints); }, [tints, ready]);
   return (
-    <div className="lf-cmp__stage" aria-label={`${label} 3D view`}>
+    <div className="lf-cmp__stage" aria-label={t('{label} 3D view', { label })}>
       <div ref={host} className="lf-cmp__canvas" />
       <span className="lf-cmp__label">{label}</span>
-      {!ready && !error && <div className="lf-cmp__loading"><Progress value={Math.round(progress * 100)} aria-label={`Loading ${label}`} /></div>}
+      {!ready && !error && <div className="lf-cmp__loading"><Progress value={Math.round(progress * 100)} aria-label={t('Loading {label}', { label })} /></div>}
       {error && <div className="lf-cmp__loading lf-caption">{error}</div>}
     </div>
   );

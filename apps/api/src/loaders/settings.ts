@@ -10,6 +10,7 @@ import { creatorJson, toCreator } from '@api/lib/queries/shared';
 import { mediaUrl } from '@api/lib/storage';
 import { myRequests, SUPPORT_TOPICS } from '@api/lib/support';
 import { notFound } from '@api/request';
+import { INTEREST_CATEGORIES } from '@api/lib/categories';
 import type { LoadArgs } from '@api/wire';
 
 const SECTIONS = ['profile', 'account', 'notifications', 'blocked', 'connections', 'help'] as const;
@@ -30,6 +31,7 @@ export async function load({ params }: LoadArgs) {
     return {
       section, email: v.email,
       profile: { displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, links: p!.links, avatarUrl: img(p!.avatarMediaId), coverUrl: img(p!.coverMediaId), featured: p!.featuredProjectIds },
+      interests: p!.interests, categories: [...INTEREST_CATEGORIES],
       projects: projects.map((r) => ({ id: r.id, title: r.title, coverUrl: r.cover ? mediaUrl(r.cover) : null })),
     };
   }

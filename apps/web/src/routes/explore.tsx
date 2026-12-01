@@ -1,4 +1,5 @@
-import { Bot, Car, Castle, Dices, Landmark, Rabbit, Rocket, SlidersHorizontal } from 'lucide-react';
+import { Shapes, SlidersHorizontal } from 'lucide-react';
+import { CAT_ICON } from '@/components/InterestPicker';
 import { useLoaderData, useLocation, useNavigation } from 'react-router';
 import { ChipLink } from '@/components/ChipLink';
 import { CreatorAvatar } from '@/components/CreatorChip';
@@ -14,12 +15,12 @@ import { FollowButton } from '@/components/SocialButtons';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import { EmptyState } from '@/ui';
-import { plural, profileHref } from '@api/lib/view';
+import { profileHref } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/explore';
 
 export const loader = apiLoader<typeof load>('explore');
 export const meta = () => title('Explore');
-const CAT_ICON: Record<string, typeof Car> = { Vehicles: Car, Architecture: Landmark, Creatures: Rabbit, Space: Rocket, Mecha: Bot, Castle: Castle, Games: Dices };
 
 const withoutPage = (search: string) => { const q = new URLSearchParams(search); q.delete('page'); return q.toString(); };
 // 같은 화면 안에서 탭 · 거르기를 바꾸는 중인지 (피드 칸만 뼈대로). 더 보기는 지금 목록을 그대로 둔다
@@ -32,24 +33,25 @@ function useSwitching() {
 function ShowMore({ page }: { page: number }) {
   const here = useLocation(); const nav = useNavigation();
   const q = new URLSearchParams(here.search); q.set('page', String(page + 1));
+  const t = useT();
   const loading = nav.state === 'loading' && nav.location?.pathname === '/explore' && new URLSearchParams(nav.location.search).get('page') === String(page + 1);
-  return <div className="lf-more"><LinkButton href={`/explore?${q}`} scroll={false} aria-label="Show more">{loading ? 'Loading…' : 'Show more'}</LinkButton></div>;
+  return <div className="lf-more"><LinkButton href={`/explore?${q}`} scroll={false} aria-label={t('Show more')}>{loading ? t('Loading…') : t('Show more')}</LinkButton></div>;
 }
 
 export default function ExplorePage() {
   const d = useLoaderData<typeof loader>();
-  const switching = useSwitching();
+  const switching = useSwitching(); const t = useT();
   if (d.view === 'gallery') {
     const { tab, items, total, cats, page, hasMore } = d;
     return (
       <main className="lf-page">
-        <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-h2">Gallery</h1>} />
+        <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-h2">{t('Gallery')}</h1>} />
         <GalleryToolbar categories={cats.map((c) => c.name)} total={total} />
         {items.length ? (
           <><div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>{hasMore && <ShowMore page={page} />}</>
         ) : (
-          <EmptyState icon={<SlidersHorizontal size={20} />} title="No projects match these filters" description="Remove a filter, or search with a different word."
-            actions={<LinkButton href="/explore?view=gallery" variant="primary">Clear filters</LinkButton>} />
+          <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No projects match these filters')} description={t('Remove a filter, or search with a different word.')}
+            actions={<LinkButton href="/explore?view=gallery" variant="primary">{t('Clear filters')}</LinkButton>} />
         )}
       </main>
     );
@@ -63,20 +65,20 @@ export default function ExplorePage() {
         {switching ? <FeedColumnSkeleton /> : <div className="lf-feed-col">
           {welcome && <WelcomeImport name={welcome.name} />}
           {posts.length === 0 && (tab === 'following'
-            ? <EmptyState title={signedIn ? 'Follow creators to fill this tab' : 'Log in to see who you follow'} description="Posts from creators you follow show up here." actions={<LinkButton href={signedIn ? '/creators' : '/login?next=/explore?tab=following'} variant="primary">{signedIn ? 'Find creators' : 'Log in'}</LinkButton>} />
+            ? <EmptyState title={signedIn ? t('Follow creators to fill this tab') : t('Log in to see who you follow')} description={t('Posts from creators you follow show up here.')} actions={<LinkButton href={signedIn ? '/creators' : '/login?next=/explore?tab=following'} variant="primary">{signedIn ? t('Find creators') : t('Log in')}</LinkButton>} />
             : filters.kind || filters.has3d || filters.category
-              ? <EmptyState icon={<SlidersHorizontal size={20} />} title="No posts match these filters" description="Remove a filter to see more builds." actions={<LinkButton href={tab === 'for-you' ? '/explore' : `/explore?tab=${tab}`} variant="primary">Clear filters</LinkButton>} />
-              : <EmptyState title="Nothing here yet" description="Be the first to post a build." />)}
+              ? <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No posts match these filters')} description={t('Remove a filter to see more builds.')} actions={<LinkButton href={tab === 'for-you' ? '/explore' : `/explore?tab=${tab}`} variant="primary">{t('Clear filters')}</LinkButton>} />
+              : <EmptyState title={t('Nothing here yet')} description={t('Be the first to post a build.')} />)}
           {posts.map((p, i) => (
             <div key={p.id} style={{ display: 'contents' }}>
               <PostCard p={p} viewerId={viewerId} />
               {i === 0 && suggested.length > 0 && (
-                <section className="lf-suggest" aria-label="Suggested creators">
-                  <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>Suggested creators</h2><Link href="/creators" className="lf-caption">See all</Link></div>
+                <section className="lf-suggest" aria-label={t('Suggested creators')}>
+                  <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Suggested creators')}</h2><Link href="/creators" className="lf-caption">{t('See all')}</Link></div>
                   <div className="lf-scroll-x">{suggested.map((c) => (
                     <div key={c.id} className="lf-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, background: 'var(--color-bg-surface-2)' }}>
                       <Link href={profileHref(c)}><CreatorAvatar c={c} size="lg" /></Link><b style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</b>
-                      <span className="lf-caption">{c.topCategory ?? 'Creator'}</span><FollowButton userId={c.id} following={c.following} />
+                      <span className="lf-caption">{c.topCategory ?? t('Creator')}</span><FollowButton userId={c.id} following={c.following} />
                     </div>))}</div>
                 </section>
               )}
@@ -86,26 +88,26 @@ export default function ExplorePage() {
         </div>}
         <aside className="lf-aside">
           {suggested.length > 0 && (
-            <section className="lf-panel lf-stack" aria-label="Suggested creators">
-              <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>Suggested creators</h2><Link href="/creators" className="lf-caption">See all</Link></div>
+            <section className="lf-panel lf-stack" aria-label={t('Suggested creators')}>
+              <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Suggested creators')}</h2><Link href="/creators" className="lf-caption">{t('See all')}</Link></div>
               {suggested.map((c) => (
                 <div key={c.id} className="lf-row" style={{ gap: 12 }}>
                   <Link href={profileHref(c)}><CreatorAvatar c={c} size="md" /></Link>
-                  <Link href={profileHref(c)} className="lf-grow"><div style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory, plural(c.followers, 'follower')].filter(Boolean).join(' · ')}</div></Link>
+                  <Link href={profileHref(c)} className="lf-grow"><div style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory, t.plural(c.followers, 'follower')].filter(Boolean).join(' · ')}</div></Link>
                   <FollowButton userId={c.id} following={c.following} />
                 </div>
               ))}
             </section>
           )}
-          <section className="lf-panel lf-stack" aria-label="Categories">
-            <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>Categories</h2><Link href="/explore?view=gallery" className="lf-caption">See all</Link></div>
-            <div className="lf-cats">{cats.slice(0, 6).map((c) => { const I = CAT_ICON[c.name] ?? Rabbit; return <Link key={c.name} href={`/explore?view=gallery&category=${encodeURIComponent(c.name)}`} className="lf-cat"><I size={16} className="lf-muted" />{c.name}</Link>; })}</div>
+          <section className="lf-panel lf-stack" aria-label={t('Categories')}>
+            <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Categories')}</h2><Link href="/explore?view=gallery" className="lf-caption">{t('See all')}</Link></div>
+            <div className="lf-cats">{cats.slice(0, 6).map((c) => { const I = CAT_ICON[c.name] ?? Shapes; return <Link key={c.name} href={`/explore?view=gallery&category=${encodeURIComponent(c.name)}`} className="lf-cat"><I size={16} className="lf-muted" />{t(c.name)}</Link>; })}</div>
           </section>
-          <section className="lf-panel lf-stack" aria-label="Trending tags">
-            <h2 className="lf-h2" style={{ fontSize: 16 }}>Trending tags</h2>
-            <div className="lf-tagwrap">{tags.map((t) => <ChipLink key={t} href={`/search?q=${encodeURIComponent(t)}&tab=projects`}>#{t}</ChipLink>)}</div>
+          <section className="lf-panel lf-stack" aria-label={t('Trending tags')}>
+            <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Trending tags')}</h2>
+            <div className="lf-tagwrap">{tags.map((tag) => <ChipLink key={tag} href={`/search?q=${encodeURIComponent(tag)}&tab=projects`}>#{tag}</ChipLink>)}</div>
           </section>
-          <p className="lf-caption"><Link href="/about">About</Link> · <Link href="/help">Help</Link> · <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link></p>
+          <p className="lf-caption"><Link href="/about">{t('About')}</Link> · <Link href="/help">{t('Help')}</Link> · <Link href="/terms">{t('Terms')}</Link> · <Link href="/privacy">{t('Privacy')}</Link></p>
         </aside>
       </div>
     </main>

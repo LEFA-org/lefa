@@ -1,3 +1,4 @@
+import { finishWelcome } from '../lib.mjs';
 // 06-23 · 06-22 · 따로 만든 계정으로: 가입 직후 가져오기 안내(Not now → 다시 안 보임) → 링크 하나(내부 주소 거절 → 유튜브 → 새 초안) → 누를 때만 플레이어
 export default {
   name: 'a new account can skip the import hint, and link a video without copying it',
@@ -9,7 +10,7 @@ export default {
       await p.goto(`${base}/signup`);
       await p.fill('input[name=name]', 'Robin Builder'); await p.fill('input[name=email]', `e2e-welcome-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'testing-123');
       await p.getByText('I agree to the Terms').click();
-      await Promise.all([p.waitForURL(/\/explore/), p.click('button[type=submit]')]);
+      await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
 
       // 가입 직후: 건너뛸 수 있는 안내
       const welcome = p.getByRole('region', { name: 'Welcome' });

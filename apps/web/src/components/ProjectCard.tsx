@@ -1,19 +1,21 @@
 import { Box } from 'lucide-react';
 import Link from '@/components/Link';
 import { Tag } from '@/ui';
+import { useT } from '@/lib/i18n';
 import type { ProjectCardData } from '@api/lib/view';
 import { CreatorLink } from './CreatorChip';
 import { SaveButton } from './SocialButtons';
 
 export function ProjectCard({ p, showStatus }: { p: ProjectCardData; showStatus?: boolean }) {
+  const t = useT();
   return (
     <article className="lf-pcard">
       <Link href={`/projects/${p.id}`} className="lf-thumb" aria-label={p.title}>
         {p.cover && <img src={p.cover.url} alt="" loading="lazy" />}
         <div className="lf-pcard__badges">
           {p.has3d && <span className="lf-pill" style={{ position: 'static' }}><Box size={12} />3D</span>}
-          <Tag color={p.kind === 'buildable' ? 'success' : 'neutral'} dot>{p.kind === 'buildable' ? 'Buildable' : 'Showcase'}</Tag>
-          {showStatus && p.status !== 'published' && <Tag color="neutral">{p.status}</Tag>}
+          <Tag color={p.kind === 'buildable' ? 'success' : 'neutral'} dot>{p.kind === 'buildable' ? t('Buildable') : t('Showcase')}</Tag>
+          {showStatus && p.status !== 'published' && <Tag color="neutral">{t.ctx(p.status, 'status')}</Tag>}
         </div>
         <div className="lf-pcard__title">{p.title}</div>
       </Link>

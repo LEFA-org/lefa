@@ -4,27 +4,28 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { Logo } from '@/components/Logo';
 import { title } from '@/lib/meta';
+import { useT } from '@/lib/i18n';
 import { useSearchParams } from '@/lib/navigation';
 
 export const meta = () => title('Reset password');
 
 export default function ResetPage() {
-  const sent = useSearchParams().get('sent');
+  const sent = useSearchParams().get('sent'); const t = useT();
   return (
     <div className="lf-auth__card">
-      <Link href="/explore" aria-label="Lefa home"><Logo /></Link>
+      <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
       {sent ? (
         <>
           <div style={{ width: 48, height: 48, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--color-feedback-success-bg)', color: 'var(--color-feedback-success)' }}><Mail size={22} /></div>
-          <h1 className="lf-title" style={{ fontSize: 24 }}>Check your email</h1>
-          <p className="lf-muted" style={{ fontSize: 14 }}>We sent a reset link to {sent}. It works for 30 minutes.</p>
-          <LinkButton href="/login" size="lg" full icon={<ArrowLeft size={16} />}>Back to log in</LinkButton>
+          <h1 className="lf-title" style={{ fontSize: 24 }}>{t('Check your email')}</h1>
+          <p className="lf-muted" style={{ fontSize: 14 }}>{t('We sent a reset link to {email}. It works for 30 minutes.', { email: sent })}</p>
+          <LinkButton href="/login" size="lg" full icon={<ArrowLeft size={16} />}>{t('Back to log in')}</LinkButton>
           <ResendReset email={sent} />
         </>
       ) : (
         <>
-          <h1 className="lf-title" style={{ fontSize: 24 }}>Reset your password</h1>
-          <p className="lf-muted" style={{ fontSize: 14 }}>We’ll email you a link to set a new one.</p>
+          <h1 className="lf-title" style={{ fontSize: 24 }}>{t('Reset your password')}</h1>
+          <p className="lf-muted" style={{ fontSize: 14 }}>{t('We’ll email you a link to set a new one.')}</p>
           <ResetRequestForm />
         </>
       )}

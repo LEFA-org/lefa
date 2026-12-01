@@ -5,17 +5,18 @@ import { Logo } from '@/components/Logo';
 import { Alert } from '@/ui';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
+import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/login';
 
 export const loader = apiLoader<typeof load>('login');
 export const meta = () => title('Log in');
 
 export default function LoginPage() {
-  const { next, ctx, error } = useLoaderData<typeof loader>();
+  const { next, ctx, error } = useLoaderData<typeof loader>(); const t = useT();
   return (
     <div className="lf-auth__card">
-      <Link href="/explore" aria-label="Lefa home"><Logo /></Link>
-      <h1 className="lf-title" style={{ fontSize: 24 }}>Log in</h1>
+      <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
+      <h1 className="lf-title" style={{ fontSize: 24 }}>{t('Log in')}</h1>
       {ctx && (
         <div className="lf-auth__return">
           {ctx.image && <img src={ctx.image} alt="" width={40} height={40} style={{ borderRadius: 8, objectFit: 'cover' }} />}

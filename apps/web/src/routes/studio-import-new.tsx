@@ -3,6 +3,7 @@ import { useLoaderData } from 'react-router';
 import { SelectionBar, SourceCard, StepHead } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { Alert, Radio, Tag } from '@/ui';
 import type { load } from '@api/loaders/studio-import-new';
@@ -26,32 +27,32 @@ const WAYS: Record<string, [string, string, boolean][]> = {
 };
 type Src = 'instagram' | 'files' | 'rebrickable' | 'url';
 
-// IMP-02 어디서 가져올지
+// IMP-02 어디서 가져올지 (ALL · WAYS의 문장은 그릴 때 t()로)
 export default function ImportNew() {
-  const { target } = useLoaderData<typeof clientLoader>();
+  const { target } = useLoaderData<typeof clientLoader>(); const t = useT();
   const [src, setSrc] = useState<Src>('instagram'); const [way, setWay] = useState(0);
   // 링크로 붙이는 길: 링크 화면으로, 나머지는 파일 올리기로
   const linkWay = src === 'rebrickable' || src === 'url' || (src === 'instagram' && way === 2);
   const q = target ? `?project=${target.id}` : '';
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 20 }}>
-      <StepHead step={0} title="Where are your creations?" sub="Choose where you want to import your creations from." />
-      {target && <Alert tone="info" title={`Adding to “${target.title}”`}>What you import goes into this project’s gallery and build log.</Alert>}
-      <div className="lf-im-sources lf-im-sources--wide">{ALL.map(([k, t, s, soon]) => <SourceCard key={k} source={k} title={t} sub={s} soon={soon} selected={src === k} onClick={() => { setSrc(k as Src); setWay(0); }} />)}</div>
-      <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label="How to import">
-        <h2 className="lf-h2" style={{ fontSize: 16 }}>How do you want to import from {src === 'instagram' ? 'Instagram' : src === 'rebrickable' ? 'Rebrickable' : src === 'url' ? 'the web' : 'your computer'}?</h2>
+      <StepHead step={0} title={t('Where are your creations?')} sub={t('Choose where you want to import your creations from.')} />
+      {target && <Alert tone="info" title={t('Adding to “{title}”', { title: target.title })}>{t('What you import goes into this project’s gallery and build log.')}</Alert>}
+      <div className="lf-im-sources lf-im-sources--wide">{ALL.map(([k, title, s, soon]) => <SourceCard key={k} source={k} title={t(title)} sub={t(s)} soon={soon} selected={src === k} onClick={() => { setSrc(k as Src); setWay(0); }} />)}</div>
+      <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('How to import')}>
+        <h2 className="lf-h2" style={{ fontSize: 16 }}>{src === 'instagram' ? t('How do you want to import from Instagram?') : src === 'rebrickable' ? t('How do you want to import from Rebrickable?') : src === 'url' ? t('How do you want to import from the web?') : t('How do you want to import from your computer?')}</h2>
         <div role="radiogroup" className="lf-stack" style={{ gap: 10 }}>
           {WAYS[src]!.map(([l, d, soon], i) => (
             <div key={l} className="lf-im-way" aria-disabled={soon || undefined}>
-              <Radio name="way" checked={i === way} disabled={soon} onChange={() => setWay(i)} label={<span className="lf-row" style={{ gap: 6 }}>{l}{soon && <Tag color="neutral">Coming soon</Tag>}</span>} />
-              <span className="lf-caption">{d}</span>
+              <Radio name="way" checked={i === way} disabled={soon} onChange={() => setWay(i)} label={<span className="lf-row" style={{ gap: 6 }}>{t(l)}{soon && <Tag color="neutral">{t('Coming soon')}</Tag>}</span>} />
+              <span className="lf-caption">{t(d)}</span>
             </div>
           ))}
         </div>
       </section>
-      <SelectionBar left={`${ALL.find(([k]) => k === src)![1]} · ${WAYS[src]![way]![0]}`}
-        back={<LinkButton href="/studio/import" variant="ghost">Cancel</LinkButton>}
-        next={<LinkButton href={linkWay ? `/studio/import/link${q}` : `/studio/import/new/${src}${q}`} variant="primary">Continue</LinkButton>} />
+      <SelectionBar left={`${t(ALL.find(([k]) => k === src)![1])} · ${t(WAYS[src]![way]![0])}`}
+        back={<LinkButton href="/studio/import" variant="ghost">{t('Cancel')}</LinkButton>}
+        next={<LinkButton href={linkWay ? `/studio/import/link${q}` : `/studio/import/new/${src}${q}`} variant="primary">{t('Continue')}</LinkButton>} />
     </div>
   );
 }

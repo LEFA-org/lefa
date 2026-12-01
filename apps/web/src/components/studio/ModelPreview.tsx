@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
+import { useT } from '@/lib/i18n';
 
 export type Background = 'studio_light' | 'studio_dark' | 'transparent';
 const BG: Record<Background, string | null> = { studio_light: '#e9e7e3', studio_dark: '#1c1b19', transparent: null };
@@ -12,6 +13,7 @@ export type PreviewHandle = { camera: () => CameraState | null; snapshot: () => 
 export function ModelPreview({ revisionId, background = 'studio_light', camera, handle, children, height = 320 }: {
   revisionId: string; background?: Background; camera?: CameraState | null; handle?: Ref<PreviewHandle>; children?: ReactNode; height?: number;
 }) {
+  const t = useT();
   const host = useRef<HTMLDivElement>(null); const viewer = useRef<ModelViewer | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'); const [pct, setPct] = useState(0);
   useImperativeHandle(handle, () => ({
@@ -52,8 +54,8 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
   return (
     <div className="lf-mp" style={{ height, background: BG[background] ?? 'var(--lf-checker, var(--color-bg-surface-2))' }} data-bg={background}>
       <div ref={host} className="lf-mp__canvas" />
-      {state === 'loading' && <div className="lf-mp__state"><Loader2 size={18} className="lf-spin" />Loading model · {Math.round(pct * 100)}%</div>}
-      {state === 'error' && <div className="lf-mp__state">Couldn’t load the 3D model.</div>}
+      {state === 'loading' && <div className="lf-mp__state"><Loader2 size={18} className="lf-spin" />{t('Loading model · {pct}%', { pct: Math.round(pct * 100) })}</div>}
+      {state === 'error' && <div className="lf-mp__state">{t('Couldn’t load the 3D model.')}</div>}
       {state === 'ready' && children && <div className="lf-mp__tools">{children}</div>}
     </div>
   );

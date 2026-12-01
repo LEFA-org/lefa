@@ -7,13 +7,15 @@ import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ContactForm, RequestList } from '@/components/Support';
 import { ActionButton } from '@/components/studio/ActionButton';
+import { InterestSettings } from '@/components/InterestPicker';
+import { LanguageSwitch } from '@/components/LanguageControls';
 import { ThemeSwitch } from '@/components/ThemeControls';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { useRoot } from '@/lib/root';
 import { Button, FormSection, Tag } from '@/ui';
 import { reasonLabel } from '@api/lib/reports';
-import { timeAgo } from '@api/lib/view';
+import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/settings';
 
 export const clientLoader = apiClientLoader<typeof load>('settings');
@@ -33,31 +35,33 @@ type Reports = Extract<Data, { section: 'blocked' }>['reports'];
 
 export default function SettingsPage() {
   const d = useLoaderData<typeof clientLoader>();
-  const { theme } = useRoot();
+  const { theme } = useRoot(); const t = useT();
   const section = d.section;
   const label = SECTIONS.find(([k]) => k === section)?.[1] ?? 'Settings';
   // 휴대폰에서는 메뉴가 가로로 흐른다 — 고른 칸이 보이게
   useEffect(() => { document.querySelector('.lf-setnav__item[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [section]);
   return (
     <main className="lf-page lf-settings">
-      <nav className="lf-settings__nav lf-setnav" aria-label="Settings">
-        <h1 className="lf-title" style={{ fontSize: 20, marginBottom: 8 }}>Settings</h1>
+      <nav className="lf-settings__nav lf-setnav" aria-label={t('Settings')}>
+        <h1 className="lf-title" style={{ fontSize: 20, marginBottom: 8 }}>{t('Settings')}</h1>
         {SECTIONS.map(([k, l, I]) => (
-          <Link key={k} href={`/settings/${k}`} className="lf-setnav__item" aria-current={section === k ? 'page' : undefined}><I size={16} aria-hidden />{l}</Link>
+          <Link key={k} href={`/settings/${k}`} className="lf-setnav__item" aria-current={section === k ? 'page' : undefined}><I size={16} aria-hidden />{t(l)}</Link>
         ))}
       </nav>
       <div className="lf-stack lf-settings__body" style={{ gap: 20, minWidth: 0 }}>
-        <h2 className="lf-title lf-settings__title">{label}</h2>
-        {d.section === 'profile' && <section className="lf-panel"><FormSection title="Public profile" description="How you appear on Lefa."><ProfileForm p={d.profile} projects={d.projects} /></FormSection></section>}
+        <h2 className="lf-title lf-settings__title">{t(label)}</h2>
+        {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Public profile')} description={t('How you appear on Lefa.')}><ProfileForm p={d.profile} projects={d.projects} /></FormSection></section>}
+        {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Interests')} description={t('Your feed and the gallery show these first. Only you see them.')}><InterestSettings categories={d.categories} initial={d.interests} /></FormSection></section>}
         {d.section === 'account' && (
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
-            <FormSection title="Appearance" description="System follows your device’s light or dark setting."><div><ThemeSwitch initial={theme} /></div></FormSection>
-            <FormSection title="Email" description="Used to log in and for password resets."><div className="lf-stack" style={{ gap: 8 }}><p style={{ fontSize: 14 }}>{d.email}{d.google && <span className="lf-caption"> · Google sign-in connected</span>}</p>
-              {d.emailVerified === false && <div className="lf-row lf-row--wrap" style={{ gap: 8, alignItems: 'center' }}><Tag color="warning" dot>Not confirmed</Tag><span className="lf-caption">Open the link we emailed you.</span><ActionButton action={resendVerification} size="sm" variant="secondary">Send it again</ActionButton></div>}</div></FormSection>
+            <FormSection title={t('Appearance')} description={t('System follows your device’s light or dark setting.')}><div><ThemeSwitch initial={theme} /></div></FormSection>
+            <FormSection title={t('Language')} description={t('Lefa’s menus and screens. What people write stays as they wrote it.')}><div><LanguageSwitch /></div></FormSection>
+            <FormSection title={t('Email')} description={t('Used to log in and for password resets.')}><div className="lf-stack" style={{ gap: 8 }}><p style={{ fontSize: 14 }}>{d.email}{d.google && <span className="lf-caption"> · {t('Google sign-in connected')}</span>}</p>
+              {d.emailVerified === false && <div className="lf-row lf-row--wrap" style={{ gap: 8, alignItems: 'center' }}><Tag color="warning" dot>{t('Not confirmed')}</Tag><span className="lf-caption">{t('Open the link we emailed you.')}</span><ActionButton action={resendVerification} size="sm" variant="secondary">{t('Send it again')}</ActionButton></div>}</div></FormSection>
             {d.hasPassword === false
-              ? <FormSection title="Set a password" description="You sign in with Google. Set a password to also log in with your email."><PasswordForm hasPassword={false} /></FormSection>
-              : <FormSection title="Password"><PasswordForm /></FormSection>}
-            <FormSection title="Sessions" description="Log out everywhere except this browser."><div><ActionButton action={logoutOthers}>Log out other devices</ActionButton></div></FormSection>
+              ? <FormSection title={t('Set a password')} description={t('You sign in with Google. Set a password to also log in with your email.')}><PasswordForm hasPassword={false} /></FormSection>
+              : <FormSection title={t('Password')}><PasswordForm /></FormSection>}
+            <FormSection title={t('Sessions')} description={t('Log out everywhere except this browser.')}><div><ActionButton action={logoutOthers}>{t('Log out other devices')}</ActionButton></div></FormSection>
           </section>
         )}
         {d.section === 'account' && <DataDownload e={d.dataExport} />}
@@ -65,14 +69,14 @@ export default function SettingsPage() {
         {d.section === 'notifications' && <NotificationPrefs prefs={d.prefs} />}
         {d.section === 'blocked' && (
           <>
-            <section className="lf-panel"><FormSection title="Blocked people" description="They can’t follow you or comment on your work, and you won’t see their posts."><BlockedList blocked={d.blocked} /></FormSection></section>
-            <section className="lf-panel"><FormSection title="Your reports" description="What you reported and where it stands. Reports are private."><ReportList reports={d.reports} /></FormSection></section>
+            <section className="lf-panel"><FormSection title={t('Blocked people')} description={t('They can’t follow you or comment on your work, and you won’t see their posts.')}><BlockedList blocked={d.blocked} /></FormSection></section>
+            <section className="lf-panel"><FormSection title={t('Your reports')} description={t('What you reported and where it stands. Reports are private.')}><ReportList reports={d.reports} /></FormSection></section>
           </>
         )}
         {d.section === 'help' && (
           <>
-            <section className="lf-panel"><FormSection title="Contact Lefa" description="Hidden content? Open it and press Appeal — that goes straight to review."><ContactForm topics={d.topics} /></FormSection></section>
-            <section className="lf-panel"><FormSection title="Your requests" description="Only Lefa staff who handle your request read it."><RequestList rows={d.requests} /></FormSection></section>
+            <section className="lf-panel"><FormSection title={t('Contact Lefa')} description={t('Hidden content? Open it and press Appeal — that goes straight to review.')}><ContactForm topics={d.topics} /></FormSection></section>
+            <section className="lf-panel"><FormSection title={t('Your requests')} description={t('Only Lefa staff who handle your request read it.')}><RequestList rows={d.requests} /></FormSection></section>
           </>
         )}
         {d.section === 'connections' && (
@@ -89,18 +93,19 @@ export default function SettingsPage() {
 const STATUS = { open: ['In review', 'info'], reviewed: ['Action taken', 'success'], dismissed: ['No action', 'neutral'] } as const;
 
 function ReportList({ reports }: { reports: Reports }) {
-  if (!reports.length) return <p className="lf-caption">You haven’t reported anything. Use “Report” in a post, project or profile menu when something breaks the rules.</p>;
+  const t = useT();
+  if (!reports.length) return <p className="lf-caption">{t('You haven’t reported anything. Use “Report” in a post, project or profile menu when something breaks the rules.')}</p>;
   return (
     <ul className="lf-blocklist">{reports.map((r) => {
       const [s, tone] = STATUS[r.status];
-      const what = r.label ?? 'No longer available';
+      const what = r.label ?? t('No longer available');
       return (
         <li key={r.id} className="lf-row" style={{ gap: 12 }}>
           <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>
             <span className="lf-clamp1" style={{ fontSize: 14, fontWeight: 500 }}>{r.href ? <Link href={r.href}>{what}</Link> : what}</span>
-            <span className="lf-caption">{r.kind[0]!.toUpperCase() + r.kind.slice(1)} · {reasonLabel(r.reason)} · {timeAgo(r.createdAt)}</span>
+            <span className="lf-caption">{t.ctx(r.kind[0]!.toUpperCase() + r.kind.slice(1), 'kind')} · {t(reasonLabel(r.reason))} · {t.ago(r.createdAt)}</span>
           </span>
-          <Tag color={tone}>{s}</Tag>
+          <Tag color={tone}>{t(s)}</Tag>
         </li>
       );
     })}</ul>
@@ -115,15 +120,16 @@ const ACCOUNTS = [
 ] as const;
 
 function ConnectedAccounts() {
+  const t = useT();
   return (
-    <section className="lf-panel lf-accounts" aria-label="Connected accounts">
-      <div className="lf-accounts__head"><h2 className="lf-h2" style={{ fontSize: 16 }}>Connected accounts</h2><p className="lf-caption">Accounts you import creations from. Separate from how you log in to Lefa.</p></div>
+    <section className="lf-panel lf-accounts" aria-label={t('Connected accounts')}>
+      <div className="lf-accounts__head"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Connected accounts')}</h2><p className="lf-caption">{t('Accounts you import creations from. Separate from how you log in to Lefa.')}</p></div>
       <ul className="lf-accounts__list">{ACCOUNTS.map(([name, Icon, sub]) => (
         <li key={name} className="lf-row" style={{ gap: 12 }}>
           <span className="lf-accounts__icon" aria-hidden><Icon size={18} /></span>
-          <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}><b style={{ fontSize: 14, fontWeight: 500 }}>{name}</b><span className="lf-caption">{sub}</span></span>
-          <Tag color="neutral" dot={false}>Coming soon</Tag>
-          <Button size="sm" variant="secondary" disabled>Connect</Button>
+          <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}><b style={{ fontSize: 14, fontWeight: 500 }}>{name}</b><span className="lf-caption">{t(sub)}</span></span>
+          <Tag color="neutral" dot={false}>{t('Coming soon')}</Tag>
+          <Button size="sm" variant="secondary" disabled>{t('Connect')}</Button>
         </li>
       ))}</ul>
     </section>
@@ -132,22 +138,22 @@ function ConnectedAccounts() {
 
 function Connections({ tokens }: { tokens: Tokens }) {
   // 이 화면은 브라우저에서만 그린다 — 보이는 주소 그대로 (프록시 뒤의 API 주소가 아니라)
-  const origin = window.location.origin;
+  const origin = window.location.origin; const t = useT();
   return (
-    <FormSection title="Litor" description="Publish new versions straight from Litor, and bring pinned comments back into it. Create a personal token, then use it from Litor or the lefa command.">
+    <FormSection title="Litor" description={t('Publish new versions straight from Litor, and bring pinned comments back into it. Create a personal token, then use it from Litor or the lefa command.')}>
       <div className="lf-stack" style={{ gap: 20 }}>
         <TokenForm origin={origin} />
         {tokens.length > 0 && (
           <table className="lf-table">
-            <thead><tr><th>Name</th><th>Token</th><th>Last used</th><th /></tr></thead>
-            <tbody>{tokens.map((t) => (
-              <tr key={t.id}><td>{t.name}{t.scope === 'read' && <> <Tag color="neutral">Read only</Tag></>}</td><td><code className="lf-code">{t.prefix}…</code></td><td className="lf-caption">{t.lastUsedAt ? timeAgo(t.lastUsedAt.toISOString()) : 'Never'}</td>
-                <td style={{ textAlign: 'right' }}><ActionButton variant="ghost" confirm={`Revoke “${t.name}”? Anything using it stops working.`} action={revokeToken.bind(null, t.id)}>Revoke</ActionButton></td></tr>
+            <thead><tr><th>{t('Name')}</th><th>{t('Token')}</th><th>{t('Last used')}</th><th /></tr></thead>
+            <tbody>{tokens.map((tk) => (
+              <tr key={tk.id}><td>{tk.name}{tk.scope === 'read' && <> <Tag color="neutral">{t('Read only')}</Tag></>}</td><td><code className="lf-code">{tk.prefix}…</code></td><td className="lf-caption">{tk.lastUsedAt ? t.ago(tk.lastUsedAt.toISOString()) : t.ctx('Never', 'used')}</td>
+                <td style={{ textAlign: 'right' }}><ActionButton variant="ghost" confirm={t('Revoke “{name}”? Anything using it stops working.', { name: tk.name })} action={revokeToken.bind(null, tk.id)}>{t('Revoke')}</ActionButton></td></tr>
             ))}</tbody>
           </table>
         )}
         <details className="lf-panel lf-details">
-          <summary>API reference<ChevronDown size={16} aria-hidden /></summary>
+          <summary>{t('API reference')}<ChevronDown size={16} aria-hidden /></summary>
           <pre className="lf-code" style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{`Authorization: Bearer <token>
 
 GET  ${origin}/api/litor/v1/projects

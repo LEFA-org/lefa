@@ -2,6 +2,7 @@ import { LayoutGrid, Rows3, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, Chip, IconButton, NativeSelect, Popover, Switch } from '@/ui';
+import { useT } from '@/lib/i18n';
 import { LinkButton } from './LinkButton';
 
 export type ExploreView = 'feed' | 'gallery';
@@ -9,7 +10,7 @@ export type ExploreTab = 'for-you' | 'following' | 'trending';
 const TABS: [ExploreTab, string][] = [['for-you', 'For you'], ['following', 'Following'], ['trending', 'Trending']];
 
 export function ExploreBar({ view, tab, left, categories }: { view: ExploreView; tab: ExploreTab; left?: React.ReactNode; categories?: string[] }) {
-  const sp = useSearchParams();
+  const sp = useSearchParams(); const t = useT();
   // 탭을 바꿔도 거르기는 남긴다
   const tabHref = (v: ExploreTab) => { const n = new URLSearchParams(sp); n.delete('view'); n.delete('page'); if (v === 'for-you') n.delete('tab'); else n.set('tab', v); const q = n.toString(); return `/explore${q ? `?${q}` : ''}`; };
   return (
@@ -17,14 +18,14 @@ export function ExploreBar({ view, tab, left, categories }: { view: ExploreView;
       {view === 'feed' ? (
         <div className="lf-row" style={{ gap: 4 }}>
           <FeedFilter categories={categories ?? []} />
-          <nav className="lf-tabs" aria-label="Feed">
-            {TABS.map(([v, l]) => <LinkButton key={v} href={tabHref(v)} variant={tab === v ? 'soft' : 'ghost'} size="lg" aria-current={tab === v ? 'page' : undefined}>{l}</LinkButton>)}
+          <nav className="lf-tabs" aria-label={t('Feed')}>
+            {TABS.map(([v, l]) => <LinkButton key={v} href={tabHref(v)} variant={tab === v ? 'soft' : 'ghost'} size="lg" aria-current={tab === v ? 'page' : undefined}>{t(l)}</LinkButton>)}
           </nav>
         </div>
       ) : left}
-      <nav className="lf-tabs lf-viewnav" aria-label="View" style={{ marginLeft: 'auto' }}>
-        <LinkButton href="/explore" variant={view === 'feed' ? 'soft' : 'ghost'} size="lg" icon={<Rows3 size={16} />} aria-label="Feed" aria-current={view === 'feed' ? 'page' : undefined}>Feed</LinkButton>
-        <LinkButton href="/explore?view=gallery" variant={view === 'gallery' ? 'soft' : 'ghost'} size="lg" icon={<LayoutGrid size={16} />} aria-label="Gallery" aria-current={view === 'gallery' ? 'page' : undefined}>Gallery</LinkButton>
+      <nav className="lf-tabs lf-viewnav" aria-label={t('View')} style={{ marginLeft: 'auto' }}>
+        <LinkButton href="/explore" variant={view === 'feed' ? 'soft' : 'ghost'} size="lg" icon={<Rows3 size={16} />} aria-label={t('Feed')} aria-current={view === 'feed' ? 'page' : undefined}>{t('Feed')}</LinkButton>
+        <LinkButton href="/explore?view=gallery" variant={view === 'gallery' ? 'soft' : 'ghost'} size="lg" icon={<LayoutGrid size={16} />} aria-label={t('Gallery')} aria-current={view === 'gallery' ? 'page' : undefined}>{t('Gallery')}</LinkButton>
       </nav>
     </div>
   );
@@ -35,29 +36,29 @@ const KINDS = [['', 'All posts'], ['progress', 'Progress'], ['showcase', 'Showca
 /** 피드 거르기: 글 종류 · 3D가 붙은 글 · 분류. 상태는 URL에 */
 function FeedFilter({ categories }: { categories: string[] }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); const t = useT();
   const kind = sp.get('kind') ?? ''; const has3d = sp.get('3d') === '1'; const category = sp.get('category') ?? '';
   const count = (kind ? 1 : 0) + (has3d ? 1 : 0) + (category ? 1 : 0);
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); n.delete('page'); if (!v) n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
   const clear = () => { const n = new URLSearchParams(sp); for (const k of ['kind', '3d', 'category', 'page']) n.delete(k); router.replace(`${path}${n.size ? `?${n}` : ''}`, { scroll: false }); setOpen(false); };
   return (
     <span className="lf-feedfilter">
-    <Popover open={open} onOpenChange={setOpen} width={300} aria-label="Filter the feed" placement="bottom-start"
-      trigger={<IconButton variant="ghost" size="lg" aria-label={count ? `Filter, ${count} on` : 'Filter'} icon={<SlidersHorizontal size={18} />} />}>
+    <Popover open={open} onOpenChange={setOpen} width={300} aria-label={t('Filter the feed')} placement="bottom-start"
+      trigger={<IconButton variant="ghost" size="lg" aria-label={count ? t('Filter, {n} on', { n: count }) : t('Filter')} icon={<SlidersHorizontal size={18} />} />}>
       <div className="lf-stack" style={{ gap: 16 }}>
         <div className="lf-stack" style={{ gap: 8 }}>
-          <span className="lf-caption" style={{ fontWeight: 500 }}>Post type</span>
-          <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>{KINDS.map(([v, l]) => <Chip key={v} selected={kind === v} onClick={() => set('kind', v || null)}>{l}</Chip>)}</div>
+          <span className="lf-caption" style={{ fontWeight: 500 }}>{t('Post type')}</span>
+          <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>{KINDS.map(([v, l]) => <Chip key={v} selected={kind === v} onClick={() => set('kind', v || null)}>{t(l)}</Chip>)}</div>
         </div>
-        <label className="lf-row lf-row--between" style={{ gap: 12 }}><span style={{ fontSize: 14 }}>Only posts with a 3D model</span><Switch checked={has3d} onChange={(e) => set('3d', e.target.checked ? '1' : null)} aria-label="Only posts with a 3D model" /></label>
+        <label className="lf-row lf-row--between" style={{ gap: 12 }}><span style={{ fontSize: 14 }}>{t('Only posts with a 3D model')}</span><Switch checked={has3d} onChange={(e) => set('3d', e.target.checked ? '1' : null)} aria-label={t('Only posts with a 3D model')} /></label>
         <div className="lf-stack" style={{ gap: 8 }}>
-          <span className="lf-caption" style={{ fontWeight: 500 }}>Category</span>
-          <NativeSelect aria-label="Category" value={category} onChange={(e) => set('category', e.target.value || null)}>
-            <option value="">All categories</option>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          <span className="lf-caption" style={{ fontWeight: 500 }}>{t('Category')}</span>
+          <NativeSelect aria-label={t('Category')} value={category} onChange={(e) => set('category', e.target.value || null)}>
+            <option value="">{t('All categories')}</option>
+            {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
           </NativeSelect>
         </div>
-        {count > 0 && <Button variant="ghost" size="sm" onClick={clear}>Clear filters</Button>}
+        {count > 0 && <Button variant="ghost" size="sm" onClick={clear}>{t('Clear filters')}</Button>}
       </div>
     </Popover>
     {count > 0 && <span className="lf-feedfilter__count" aria-hidden>{count}</span>}

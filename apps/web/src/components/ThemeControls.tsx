@@ -1,6 +1,7 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { MenuItem, SegmentedControl } from 'ultima-ds';
+import { useT } from '@/lib/i18n';
 import { THEME_COOKIE, type ThemePref } from '@api/lib/theme';
 
 export const THEMES: { value: ThemePref; label: string; icon: React.ReactNode }[] = [
@@ -23,12 +24,12 @@ export function useTheme(initial: ThemePref): [ThemePref, (p: ThemePref) => void
 
 /** 설정 → Appearance */
 export function ThemeSwitch({ initial }: { initial: ThemePref }) {
-  const [pref, setPref] = useTheme(initial);
-  return <SegmentedControl aria-label="Theme" value={pref} onValueChange={setPref} options={THEMES} />;
+  const [pref, setPref] = useTheme(initial); const t = useT();
+  return <SegmentedControl aria-label={t('Theme')} value={pref} onValueChange={setPref} options={THEMES.map((x) => ({ ...x, label: t(x.label) }))} />;
 }
 
 /** 계정 메뉴 안의 테마 항목 */
 export function ThemeMenuItems({ initial }: { initial: ThemePref }) {
-  const [pref, setPref] = useTheme(initial);
-  return <>{THEMES.map((t) => <MenuItem key={t.value} icon={t.icon} selected={pref === t.value} onClick={() => setPref(t.value)}>{t.label}</MenuItem>)}</>;
+  const [pref, setPref] = useTheme(initial); const t = useT();
+  return <>{THEMES.map((x) => <MenuItem key={x.value} icon={x.icon} selected={pref === x.value} onClick={() => setPref(x.value)}>{t(x.label)}</MenuItem>)}</>;
 }

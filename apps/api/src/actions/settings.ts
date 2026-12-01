@@ -1,5 +1,5 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
-import { revalidatePath } from '@api/request';
+import { redirect, revalidatePath } from '@api/request';
 import { apiTokens, blocks, comments, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
 import { endSession, getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
@@ -11,7 +11,8 @@ import { dismiss, HINTS, type Hint } from '@api/lib/hints';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
-import { loopbackRedirect } from '@api/lib/redirect';
+import { cleanInterests } from '@api/lib/categories';
+import { loopbackRedirect, safeNext } from '@api/lib/redirect';
 import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallenge } from '@api/lib/tokens';
 
 export type SettingsState = { ok?: boolean; error?: string; message?: string; token?: string } | undefined;
@@ -215,4 +216,13 @@ export async function dismissHint(hint: string): Promise<SettingsState> {
   if (!HINTS.includes(hint as Hint)) return { error: 'Unknown hint.' };
   await dismiss(v.id, hint as Hint);
   return { ok: true };
+}
+
+/** 관심 분류 (가입 때 · 설정) — 고르지 않고 넘겨도 물은 것으로 남긴다. next가 있으면 그리로 (가입 뒤 이어서) */
+export async function saveInterests(categories: string[], next?: string): Promise<SettingsState> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  await db.update(profiles).set({ interests: cleanInterests(categories), interestsAskedAt: new Date() }).where(eq(profiles.userId, v.id));
+  revalidatePath('/explore');
+  if (next !== undefined) redirect(safeNext(next));
+  return { ok: true, message: 'Interests saved' };
 }
