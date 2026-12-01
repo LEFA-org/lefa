@@ -305,6 +305,8 @@ export const annotations = pgTable('annotations', {
   rebase: jsonb('rebase').$type<{ fromRevisionId: string; reason: RebaseReason }>(),
   resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  // 3D 댓글은 늘 프로젝트(모델)에 달린다 — 게시물의 3D 화면에서 달았으면 그 게시물 (출처로 보여 준다)
+  originPostId: uuid('origin_post_id').references(() => posts.id, { onDelete: 'set null' }),
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
 // ── 알림

@@ -96,4 +96,39 @@ describe.skipIf(!url)('viewer: default view, unmatched parts, reply pins', () =>
     expect((await rpc('comments', 'editComment', [r.id, 'Two beams inside share the weight'], who.fan)).ok).toBe(true);
     expect((await pinsAs(who.fan)).find((x) => x.number === r.number)).toMatchObject({ body: 'Two beams inside share the weight', edited: true, replyTo: { number: root.number } });
   });
+
+  it('3D comments from a post go on its project, keep the post as their origin, and the post shows the project’s pins', async () => {
+    const [post] = await db.insert(t.posts).values({ authorId: who.owner.id, kind: 'progress', body: 'step two', visibility: 'public', projectId: project, revisionId: rev }).returning();
+    const base = { revisionId: rev, localPoint: [0, 0, 0], localNormal: null, camera: cam, pose: null, partId: '2' };
+    // 게시물의 3D 화면에서 (프로젝트 + 출처)
+    const fromPost = await rpc('annotations', 'addAnnotation', [{ ...base, target: { kind: 'project', id: project }, originPostId: post!.id, body: 'Seen from the post' }], who.fan);
+    expect(fromPost.ok).toBe(true);
+    // 예전 클라이언트처럼 게시물을 대상으로 줘도 프로젝트에 달린다
+    const legacy = await rpc('annotations', 'addAnnotation', [{ ...base, target: { kind: 'post', id: post!.id }, body: 'Old client' }], who.fan);
+    expect(legacy.ok).toBe(true);
+    for (const id of [fromPost.id, legacy.id]) {
+      const [c] = await db.select().from(t.comments).where(o.eq(t.comments.id, id));
+      expect([c!.targetKind, c!.targetId]).toEqual(['project', project]);
+      const [a] = await db.select().from(t.annotations).where(o.eq(t.annotations.commentId, id));
+      expect(a!.originPostId).toBe(post!.id);
+    }
+    // 핀 번호는 프로젝트 하나에 한 줄로
+    const numbers = (await db.execute(o.sql`select a.number from annotations a join comments c on c.id = a.comment_id where c.target_kind = 'project' and c.target_id = ${project}`) as unknown as { number: number }[]).map((r) => r.number);
+    expect(new Set(numbers).size).toBe(numbers.length);
+    expect(legacy.number).toBe(fromPost.number + 1);
+    // 다른 프로젝트의 게시물을 출처로 줄 수는 없다
+    const [elsewhere] = await db.insert(t.projects).values({ ownerId: who.other.id, title: `Else ${stamp}`, slug: `else-${stamp}`, status: 'published', publishedAt: new Date(), permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const [foreign] = await db.insert(t.posts).values({ authorId: who.other.id, kind: 'progress', body: 'x', visibility: 'public', projectId: elsewhere!.id }).returning();
+    expect((await rpc('annotations', 'addAnnotation', [{ ...base, target: { kind: 'project', id: project }, originPostId: foreign!.id, body: 'nope' }], who.fan)).error).toBe('Wrong post.');
+    // 게시물 화면: 3D 토론은 프로젝트의 것, 글 아래 댓글에는 3D 댓글이 없다
+    const page = await load('post', `/posts/${post!.id}`, { id: post!.id }, null);
+    expect(page.pins.map((x: { commentId: string }) => x.commentId)).toEqual(expect.arrayContaining([fromPost.id, legacy.id]));
+    expect(page.comments.some((th: { annotation: unknown }) => th.annotation)).toBe(false);
+    expect(page.modelPins).toBeGreaterThanOrEqual(2);
+    const thread = page.modelThreads.find((th: { id: string }) => th.id === fromPost.id);
+    expect(thread.annotation.originPostId).toBe(post!.id);
+    // 프로젝트 화면에서도 같은 3D 댓글이 보인다
+    const proj = await load('project', `/projects/${project}`, { id: project }, null, { tab: '3d' });
+    expect(JSON.stringify(proj)).toContain(fromPost.id);
+  });
 });

@@ -12,6 +12,8 @@ export type AnnotationInfo = {
   rebase: { fromRevisionId: string; reason: string } | null;
   /** 핀이 달린 버전 번호 · 부품 이름표 (패키지에서 읽는다 — 없으면 null) */
   revisionNumber: number; part: PartLabel | null;
+  /** 게시물의 3D 화면에서 달린 3D 댓글: 그 게시물 */
+  originPostId: string | null;
 };
 export type CommentData = { id: string; body: string; createdAt: string; editedAt: string | null; author: CreatorRef; mine: boolean; annotation: AnnotationInfo | null; replies: CommentData[]; likes: number; liked: boolean;
   /** 운영자가 숨긴 내 댓글: 나에게만 보이고, 왜 숨겼는지 */
@@ -24,7 +26,7 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
     select c.id, c.parent_id, c.body, c.created_at, c.edited_at, c.author_id, c.moderation, ${creatorJson(sql`c.author_id`)} as author,
       case when a.comment_id is null then null else jsonb_build_object('number', a.number, 'status', a.status, 'revisionId', a.revision_id,
         'partId', u64_text(a.part_id), 'otherPartId', u64_text(a.other_part_id), 'anchorKind', a.anchor_kind, 'localPoint', a.local_point, 'localNormal', a.local_normal,
-        'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase, 'revisionNumber', rv.number) end as annotation,
+        'camera', a.camera, 'pose', a.pose, 'rebase', a.rebase, 'revisionNumber', rv.number, 'originPostId', a.origin_post_id) end as annotation,
       (select count(*)::int from comment_likes cl where cl.comment_id = c.id) as likes,
       ${viewerId ? sql`exists (select 1 from comment_likes cl where cl.comment_id = c.id and cl.user_id = ${viewerId})` : sql`false`} as liked
     from comments c left join annotations a on a.comment_id = c.id left join revisions rv on rv.id = a.revision_id

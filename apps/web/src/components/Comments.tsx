@@ -80,10 +80,15 @@ function Composer({ onSubmit, placeholder, autoFocus, initial = '', onCancel, su
 function PartChip({ c }: { c: CommentData }) {
   const p = c.annotation?.part; const t = useT();
   if (!c.annotation) return null;
+  const from = c.annotation.originPostId;
   return (
-    <span className="lf-partchip">
-      {p ? <><i style={{ background: p.rgb }} />{p.name}{p.color ? ` · ${p.color}` : ''}</> : <><MapPin size={11} aria-hidden />{t('Pin #{n}', { n: c.annotation.number })}</>}
-    </span>
+    <>
+      <span className="lf-partchip">
+        {p ? <><i style={{ background: p.rgb }} />{p.name}{p.color ? ` · ${p.color}` : ''}</> : <><MapPin size={11} aria-hidden />{t('Pin #{n}', { n: c.annotation.number })}</>}
+      </span>
+      {/* 게시물의 3D 화면에서 단 3D 댓글 — 어느 소식에서 왔는지 */}
+      {from && <Link href={`/posts/${from}`} className="lf-partchip lf-partchip--from">{t('from a post')}</Link>}
+    </>
   );
 }
 

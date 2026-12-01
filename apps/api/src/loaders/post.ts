@@ -17,8 +17,10 @@ export async function load({ params, sp }: LoadArgs) {
   const viewer = await getViewer();
   const p = await postById(viewer?.id ?? null, params.id!);
   if (!p) notFound();
-  const [comments, access, author, more, project, hidden] = await Promise.all([
+  const [comments, modelThreads, access, author, more, project, hidden] = await Promise.all([
     threads(viewer?.id ?? null, 'post', p.id),
+    // 3D 댓글은 모델의 것 — 이 게시물이 보여 주는 프로젝트에 모인다
+    p.project && p.revision ? threads(viewer?.id ?? null, 'project', p.project.id) : [],
     p.revision ? revisionAccess(viewer?.id ?? null, p.revision.id) : null,
     profileByHandle(viewer?.id ?? null, p.author.handle ?? `~${p.author.id}`),
     galleryProjects(viewer?.id ?? null, { ownerId: p.author.id, sort: 'recent' }, 4),
@@ -32,7 +34,9 @@ export async function load({ params, sp }: LoadArgs) {
   const tags = bodyTags.length ? bodyTags : project?.tags ?? [];
   const stepsRev = project?.current_revision_id ?? p.revision?.id;
   return {
-    p, comments, pins: p.revision ? pinsFor(comments, p.revision.id) : [], access, mode, tags,
+    p, comments, modelThreads, pins: p.revision ? pinsFor(modelThreads, p.revision.id) : [], access, mode, tags,
+    // 이 모델 버전에 달린 3D 댓글 수 (글 아래에서 "3D 댓글 N개 → 3D로 보기")
+    modelPins: p.revision ? modelThreads.filter((th) => th.annotation?.revisionId === p.revision!.id || th.replies.some((r) => r.annotation?.revisionId === p.revision!.id)).length : 0,
     signedIn: !!viewer, viewerId: viewer?.id ?? null, mine: viewer?.id === p.author.id,
     // 핀을 해결할 수 있는 사람: 프로젝트 주인 (+ 댓글 작성자 본인)
     resolverId: access?.ownerId ?? p.author.id,
