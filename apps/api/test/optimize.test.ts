@@ -84,13 +84,30 @@ describe('optimize', () => {
     expect(p.totals).toMatchObject({ priced: 3, unpriced: 1, naive: null });
   });
 
-  it('asks the market only for what it needs: colours for hidden spots first, then a few common colours', () => {
+  it('asks the market a little at a time: the colour list, then the most common colour used, and stops once there is enough', () => {
     const inp = input({ lines: [{ part: '3001', color: 4, qty: 4 }], usage: new Map([['3001:4', { total: 4, hidden: 4 }]]) });
+    const ask = (m: Market) => marketNeeds(inp, m).quotes.map((q) => `${q.itemId}:${q.blColor}:${q.cond}`);
+    // 1: 색 목록과 견줄 값(원래 색 새것)
     const first = marketNeeds(inp, NO_MARKET);
-    expect(first.colors).toEqual(['3001']);
-    expect(first.quotes.map((q) => `${q.itemId}:${q.blColor}:${q.cond}`).sort()).toEqual(['3001:5:N', '3001:5:U']);
-    const m = market({ '3001:5:N': [1, 1, 1], '3001:5:U': [1, 1, 1] }, { 3001: [86, 11, 5, 1, 2, 3] });
-    expect(marketNeeds(inp, m).quotes.map((q) => `${q.blColor}:${q.cond}`)).toEqual(['86:N', '86:U', '11:N', '11:U', '1:N', '1:U']); // 흔한 색 4개(빨강은 이미 있다)
+    expect([first.colors, ask(NO_MARKET)]).toEqual([['3001'], ['3001:5:N']]);
+    // 2: 가장 많이 나온 색의 중고 하나
+    const colours = { 3001: [86, 11, 5, 1, 2, 3] };
+    expect(ask(market({ '3001:5:N': [9, 99, 9] }, colours))).toEqual(['3001:86:U']);
+    // 충분히 있으면 끝 — 안 보이는 줄 하나에 BrickLink 3번
+    expect(marketNeeds(inp, market({ '3001:5:N': [9, 99, 9], '3001:86:U': [1, 500, 30] }, colours))).toEqual({ colors: [], quotes: [] });
+    // 모자라면 같은 색 새것, 그다음 색 …
+    expect(ask(market({ '3001:5:N': [9, 99, 9], '3001:86:U': [1, 3, 1] }, colours))).toEqual(['3001:86:N']);
+    expect(ask(market({ '3001:5:N': [9, 99, 9], '3001:86:U': null, '3001:86:N': [1, 2, 1] }, colours))).toEqual(['3001:11:U']);
+  });
+
+  it('asks about other moulds only when the original one can’t fill the line', () => {
+    const inp = input({ lines: [{ part: '3023', color: 4, qty: 30 }] });
+    const ask = (m: Market) => marketNeeds(inp, m).quotes.map((q) => `${q.itemId}:${q.blColor}:${q.cond}`);
+    expect(ask(NO_MARKET)).toEqual(['3023:5:N']);
+    expect(ask(market({ '3023:5:N': [5, 5000, 80] }))).toEqual([]); // 충분하다 — 3023b는 묻지 않는다
+    expect(ask(market({ '3023:5:N': [5, 20, 2] }))).toEqual(['3023b:5:N']); // 모자라다
+    expect(ask(market({ '3023:5:N': [5, 20, 2] }))).toHaveLength(1);
+    expect(ask({ ...market({ '3023:5:N': [5, 20, 2] }) })).not.toContain('3023:5:U'); // 새것만이면 중고는 묻지 않는다
   });
 
   it('writes BrickLink lines with MAXPRICE, condition and the reasons, and splits hard-to-find lines', () => {

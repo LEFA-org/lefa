@@ -11,6 +11,9 @@ import { catalog } from './catalog';
 import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
 import { itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
 
+/** 시세를 묻는 차례의 최대 수 (안 보이는 자리는 색 후보 × 중고 · 새것을 하나씩 본다) */
+const MAX_ROUNDS = 10;
+
 /** 가시성이 이 값 이하면 밖에서 안 보인다고 본다 (litor-pack analysis.json의 visibility) */
 export const HIDDEN_AT = 0;
 
@@ -63,21 +66,21 @@ export async function runPlan(planId: string): Promise<void> {
     const source = marketSource();
     let skipped = 0;
     if (source) {
-      // 두 번까지: 처음엔 색 목록 · 기본 시세, 그다음 안 보이는 자리의 흔한 색 시세
-      for (let round = 0; round < 2; round++) {
+      // 조금씩 묻는다 (marketNeeds): 색 목록 · 원래 몰드 → 안 보이는 자리의 색 하나씩 · 모자란 줄의 다른 몰드. 더 물을 것이 없으면 끝
+      for (let round = 0; round < MAX_ROUNDS; round++) {
         const m = await cachedMarket(source, currency, allItems(input));
         const need = marketNeeds(input, m);
         const total = need.colors.length + need.quotes.length;
         if (!total) break;
         await set({ progress: { asked: 0, total } });
-        const r = await fetchMarket(source, currency, need, (done) => set({ progress: { asked: done, total } }).then(() => {}));
+        const r = await fetchMarket(source, need, (done) => set({ progress: { asked: done, total } }).then(() => {}));
         skipped += r.skipped;
         if (r.skipped) break; // 오늘 한도를 다 썼다 — 있는 것으로 계획한다
       }
     }
     const m = source ? await cachedMarket(source, currency, allItems(input)) : null;
     const plan: Plan = optimize(input, m ?? { quote: () => undefined, colors: () => undefined });
-    await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, skipped } });
+    await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from } } : {}) } });
   } catch (e) {
     console.error('[plan]', (e as Error).message);
     await set({ status: 'failed', error: (e as Error).message.slice(0, 300), progress: null });
