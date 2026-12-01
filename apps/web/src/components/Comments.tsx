@@ -1,8 +1,9 @@
-import { Check, ChevronDown, Heart, Link2, MapPin, MessageCircle, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Flag, Heart, Link2, MapPin, MessageCircle, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import Link from '@/components/Link';
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import { ReportDialog } from '@/components/ReportDialog';
 import { Button, DropdownMenu, IconButton, MenuItem, NativeSelect, Tag, Textarea, useToast } from 'ultima-ds';
 import { setAnnotationStatus } from '@/actions/annotations';
 import { addComment, deleteComment, editComment } from '@/actions/comments';
@@ -120,6 +121,7 @@ function CommentItem({ c, pinHref, onPin, onReply, authorId, canResolve, noPin }
         )}
       </div>
       {c.mine && !editing && <CommentMenu c={c} onEdit={() => setEditing(true)} />}
+      {!c.mine && <ReportCommentMenu c={c} />}
     </div>
   );
 }
@@ -131,6 +133,19 @@ function CommentMenu({ c, onEdit }: { c: CommentData; onEdit?: () => void }) {
       {onEdit && <MenuItem icon={<Pencil size={16} />} onClick={onEdit}>Edit</MenuItem>}
       <MenuItem icon={<Trash2 size={16} />} onClick={async () => { const r = await deleteComment(c.id); if (r.ok) { toast({ title: 'Comment deleted' }); router.refresh(); } }}>Delete</MenuItem>
     </DropdownMenu>
+  );
+}
+
+/** 남의 댓글 신고 (13-02) — 쓴 사람을 같이 차단할 수 있다 */
+function ReportCommentMenu({ c }: { c: CommentData }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <DropdownMenu aria-label="Comment actions" width={180} trigger={<IconButton icon={<MoreHorizontal size={16} />} aria-label="Comment actions" size="sm" />}>
+        <MenuItem icon={<Flag size={16} />} onClick={() => setOpen(true)}>Report comment</MenuItem>
+      </DropdownMenu>
+      <ReportDialog kind="comment" targetId={c.id} userId={c.author.id} name={c.author.displayName} open={open} onOpenChange={setOpen} />
+    </>
   );
 }
 

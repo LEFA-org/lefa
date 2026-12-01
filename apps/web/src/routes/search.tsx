@@ -21,7 +21,7 @@ export const meta = ({ loaderData }: { loaderData?: { q: string } }) => title(lo
 const TABS = [['posts', 'Posts'], ['projects', 'Projects'], ['creators', 'Creators']] as const;
 
 export default function SearchPage() {
-  const { q, tab, tags, vid, counts, projects, posts, people, cats, popular, tryWords } = useLoaderData<typeof loader>();
+  const { q, typed, tab, tags, vid, counts, projects, posts, people, cats, popular, tryWords } = useLoaderData<typeof loader>();
   if (!q || !counts) {
     return (
       <main className="lf-page">
@@ -42,6 +42,11 @@ export default function SearchPage() {
         <h1 className="lf-title">Results for “{q}”</h1>
         <span className="lf-caption">{plural(total, 'result')}</span>
       </div>
+      {typed && (
+        <p className="lf-search-fixed" role="status">
+          Nothing matched “{typed}”, so these are results for “{q}”. <Link href={`/search?q=${encodeURIComponent(typed)}&exact=1`}>Search for “{typed}” instead</Link>
+        </p>
+      )}
       <UrlTabs label="Result types" current={tab} tabs={TABS.map(([t, l]) => ({ key: t, label: l, href: href(t), count: counts[t] }))} />
       {total === 0 ? (
         <div className="lf-search-empty">

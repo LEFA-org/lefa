@@ -7,19 +7,25 @@ import { categories, galleryProjects } from '@api/lib/queries/projects';
 import type { LoadArgs } from '@api/wire';
 
 export type ExploreTab = 'for-you' | 'following' | 'trending';
+// 더 보기 (03-01 · 03-02): ?page=N이면 처음부터 N쪽까지 한 번에 — 순위가 시간에 따라 움직여도 겹치거나 빠지지 않는다
+const FEED_PAGE = 20, GALLERY_PAGE = 30, MAX_PAGES = 10;
 
 export async function load({ sp }: LoadArgs) {
   const viewer = await getViewer();
   const tab = (['for-you', 'following', 'trending'].includes(sp.tab ?? '') ? sp.tab : 'for-you') as ExploreTab;
+  const page = Math.min(MAX_PAGES, Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1));
   if (sp.view === 'gallery') {
     const [{ items, total }, cats] = await Promise.all([
-      galleryProjects(viewer?.id ?? null, { category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1', sort: (sp.sort as 'recent' | 'popular') ?? 'recommended' }),
+      galleryProjects(viewer?.id ?? null, { category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1', sort: (sp.sort as 'recent' | 'popular') ?? 'recommended' }, GALLERY_PAGE * page),
       categories(),
     ]);
-    return { view: 'gallery' as const, tab, items, total, cats };
+    return { view: 'gallery' as const, tab, items, total, cats, page, hasMore: page < MAX_PAGES && items.length < total };
   }
   const filters: FeedFilters = { kind: (['progress', 'showcase', 'general'] as const).find((k) => k === sp.kind), has3d: sp['3d'] === '1', category: sp.category || undefined };
-  const [posts, suggested, cats, tags, welcome] = await Promise.all([feedPostsFiltered(viewer?.id ?? null, tab, filters), creators(viewer?.id ?? null, 'recommended', undefined, 4), categories(), trendingTags(),
+  const shown = FEED_PAGE * page;
+  // 한 개 더 읽어 다음 쪽이 있는지 안다
+  const [more, suggested, cats, tags, welcome] = await Promise.all([feedPostsFiltered(viewer?.id ?? null, tab, filters, shown + 1), creators(viewer?.id ?? null, 'recommended', undefined, 4), categories(), trendingTags(),
     viewer ? showWelcomeImport(viewer.id) : false]);
-  return { view: 'feed' as const, tab, filters, posts, suggested, cats, tags, viewerId: viewer?.id ?? null, signedIn: !!viewer, welcome: welcome ? { name: viewer!.displayName.split(' ')[0] || viewer!.displayName } : null };
+  const posts = more.slice(0, shown);
+  return { view: 'feed' as const, tab, filters, posts, page, hasMore: page < MAX_PAGES && more.length > shown, suggested, cats, tags, viewerId: viewer?.id ?? null, signedIn: !!viewer, welcome: welcome ? { name: viewer!.displayName.split(' ')[0] || viewer!.displayName } : null };
 }

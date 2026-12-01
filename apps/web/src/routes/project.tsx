@@ -1,4 +1,4 @@
-import { BookOpen, Box, ChevronRight, Download, ExternalLink, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight } from 'lucide-react';
+import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
@@ -14,6 +14,7 @@ import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
 import { BuildThis, type PartsView } from '@/components/parts/BuildThis';
+import { ReportDialog } from '@/components/ReportDialog';
 import { ShareButton, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
 import { UrlPagination } from '@/components/UrlPagination';
@@ -141,13 +142,18 @@ function HeroActions({ href, pinCount }: { href: (t: Tab, extra?: string) => str
 }
 
 function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; revisionId: string | null }) {
-  const { toast } = useToast(); const router = useRouter();
+  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false);
   return (
-    <DropdownMenu aria-label="More" width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label="More" />}>
-      <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast)}>Copy link</MenuItem>
-      {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>Download BOM · CSV</MenuItem>}
-      {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>Edit project</MenuItem>}
-    </DropdownMenu>
+    <>
+      <DropdownMenu aria-label="More" width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label="More" />}>
+        <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast)}>Copy link</MenuItem>
+        {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>Download BOM · CSV</MenuItem>}
+        {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>Edit project</MenuItem>}
+        {/* 13-02: 프로젝트 신고 */}
+        {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>Report project</MenuItem>}
+      </DropdownMenu>
+      {!p.isOwner && <ReportDialog kind="project" targetId={p.id} userId={p.owner.id} name={p.owner.displayName} open={reporting} onOpenChange={setReporting} />}
+    </>
   );
 }
 

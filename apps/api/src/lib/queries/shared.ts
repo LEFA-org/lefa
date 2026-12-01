@@ -43,5 +43,7 @@ export const postVisible = (viewerId: string | null) => viewerId
 export const blockedBetween = (viewerId: string, otherId: SQL) =>
   sql`exists (select 1 from blocks bl where (bl.blocker_id = ${viewerId} and bl.blocked_id = ${otherId}) or (bl.blocker_id = ${otherId} and bl.blocked_id = ${viewerId}))`;
 
-/** 공개된 프로젝트이거나 내 프로젝트 (projects 별칭 pr) */
-export const projectVisible = (viewerId: string | null) => viewerId ? sql`(pr.owner_id = ${viewerId} or (${projectPublic()}))` : projectPublic();
+/** 공개된 프로젝트이거나 내 프로젝트 (projects 별칭 pr). 둘 중 한 사람이 차단했으면 주인 말고는 보이지 않는다 (02-06) */
+export const projectVisible = (viewerId: string | null) => viewerId
+  ? sql`(pr.owner_id = ${viewerId} or (${projectPublic()} and not ${blockedBetween(viewerId, sql`pr.owner_id`)}))`
+  : projectPublic();
