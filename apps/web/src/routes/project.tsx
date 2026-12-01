@@ -78,7 +78,7 @@ export default function ProjectPage() {
         </div>
         <div className="lf-proj-info">
           <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>
-            <Tag color={p.kind === 'buildable' ? 'success' : 'neutral'} dot={p.kind === 'buildable'}>{p.kind === 'buildable' ? 'Buildable' : 'Showcase'}</Tag>
+            <Tag color={p.shownKind === 'buildable' ? 'success' : 'neutral'} dot={p.shownKind === 'buildable'}>{p.shownKind === 'buildable' ? 'Buildable' : 'Showcase'}</Tag>
             <Tag color={p.status === 'published' ? 'neutral' : 'warning'} dot={false}>{STATUS[p.status] ?? p.status}</Tag>
             {has3d && <Tag color="neutral" dot={false}>3D</Tag>}
           </div>

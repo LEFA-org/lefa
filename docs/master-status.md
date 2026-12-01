@@ -18,7 +18,7 @@
 | 01 기반 | 4 | 4 | 2 | 0 |
 | 02 계정 | 7 | 1 | 0 | 1 |
 | 03 커뮤니티 | 10 | 0 | 0 | 0 |
-| 04 프로젝트 · Studio | 7 | 3 | 0 | 0 |
+| 04 프로젝트 · Studio | 10 | 0 | 0 | 0 |
 | 05 3D | 10 | 2 | 0 | 0 |
 | 06 Import | 16 | 4 | 3 | 1 |
 | 07 Litor | 19 | 0 | 0 | 0 |
@@ -96,9 +96,9 @@
 | --- | --- | --- |
 | 04-01 | Done | 데이터가 없을 때 탭을 숨기는지 테스트 없음 |
 | 04-02 | Done | 3D 없는 프로젝트는 Overview에서 댓글을 쓴다. E2E `13-photo-project` |
-| 04-03 | Partial | Buildable로 바꾸는 조건 · 검증이 없다 |
-| 04-04 | Partial | 게시물 편집기에 저장 안 한 변경 경고가 없고, 앱 안 이동은 막지 않는다 |
-| 04-05 | Partial | 표지는 갤러리 사진만(고침). 남은 것: 사진 순서 바꾸기 |
+| 04-03 | Done | 남에게 Buildable로 보이는 조건: 주인이 Buildable을 골랐고, 현재 버전이 부품 목록 있는 3D 모델이고(`part_count > 0`), 공개된 설명서 PDF나 모델 안 조립 단계(`capabilities.steps`)가 있다(`buildableReady`). 아니면 태그 · 갤러리 · Buildable 필터에서 Showcase. Studio는 Buildable을 고르면 무엇이 빠졌는지 체크리스트. 예전 변환본의 steps는 워커 정리가 manifest에서 채운다 (`studio-basics.int.test.ts`, E2E 28) |
+| 04-04 | Done | 프로젝트 · 게시물 편집기: 저장 안 한 변경이 있으면 창 닫기 · 새로고침은 브라우저가, 앱 안 다른 화면으로 가면 "Leave without saving?"(Keep editing / Leave)이 묻는다. 같은 화면 안 탭 이동 · 저장 뒤 이동은 묻지 않는다(`UnsavedGuard`, E2E 28) |
+| 04-05 | Done | 표지는 갤러리 사진만. 갤러리 순서: 끌어 놓기와 ← → 버튼(키보드 · 터치), 지금 갤러리 전부를 새 순서로만 받는다. 공개된 프로젝트는 Publish changes 전까지 남에게 예전 순서("New photo order") (`studio-basics.int.test.ts`) |
 | 04-06 | Done | 실패해도 current가 그대로인지 단언하는 테스트 없음 |
 | 04-07 | Done | — |
 | 04-08 | Done | Studio › Model versions › Compare versions(S05 compare + pins): 안정 부품 ID로 두 버전을 견줘 더해짐 · 빠짐 · 바뀜(색 · 움직임 · 다른 부품)을 부품 · 색마다 묶고, 두 3D 칸에 색을 입혀 줄을 누르면 둘 다 그 부품으로. 카메라 맞추기. 지금 버전의 핀이 새 버전으로 가면 어떻게 되는지(Publish와 같은 pinImpact) (`studio-tools.int.test.ts`, E2E 25) |

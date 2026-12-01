@@ -43,6 +43,14 @@ export const postVisible = (viewerId: string | null) => viewerId
 export const blockedBetween = (viewerId: string, otherId: SQL) =>
   sql`exists (select 1 from blocks bl where (bl.blocker_id = ${viewerId} and bl.blocked_id = ${otherId}) or (bl.blocker_id = ${otherId} and bl.blocked_id = ${viewerId}))`;
 
+/**
+ * 남에게 Buildable로 보이는 프로젝트 (04-03, projects 별칭): 주인이 Buildable을 골랐고, 현재 버전이 부품 목록이 있는 3D 모델이고,
+ * 따라 할 방법(공개된 설명서 PDF 또는 모델 안 조립 단계)이 있다. 하나라도 없으면 Showcase로 보인다
+ */
+export const buildableReady = (a = 'pr') => sql`(${sql.raw(a)}.kind = 'buildable' and exists (select 1 from revisions brv where brv.id = ${sql.raw(a)}.current_revision_id
+  and brv.status = 'ready' and coalesce(brv.part_count, 0) > 0
+  and (${sql.raw(a)}.published_instructions_media_id is not null or coalesce((brv.capabilities->>'steps')::boolean, false))))`;
+
 /** 공개된 프로젝트이거나 내 프로젝트 (projects 별칭 pr). 둘 중 한 사람이 차단했으면 주인 말고는 보이지 않는다 (02-06) */
 export const projectVisible = (viewerId: string | null) => viewerId
   ? sql`(pr.owner_id = ${viewerId} or (${projectPublic()} and not ${blockedBetween(viewerId, sql`pr.owner_id`)}))`

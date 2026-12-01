@@ -141,6 +141,22 @@ export async function removeProjectPhoto(id: string, mediaId: string): Promise<A
   return { ok: true };
 }
 
+/** 갤러리 순서 바꾸기 (04-05): 지금 갤러리의 사진 전부를 새 순서로. 공개된 프로젝트면 Publish changes 전까지 남에게는 예전 순서 */
+export async function reorderProjectPhotos(id: string, mediaIds: string[]): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  const now = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, id));
+  const ids = Array.isArray(mediaIds) ? mediaIds.map(String) : [];
+  const have = new Set(now.map((x) => x.m));
+  if (ids.length !== have.size || new Set(ids).size !== ids.length || ids.some((x) => !have.has(x))) return { error: 'The gallery changed. Reload and try again.' };
+  await db.transaction(async (t) => {
+    for (const [i, m] of ids.entries()) await t.update(projectMedia).set({ position: i }).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, m)));
+    await t.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
+  });
+  revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`);
+  return { ok: true, message: 'Order saved' };
+}
+
 // ── 링크 · 영상 (06-22): 링크만 남긴다 (사진 · 영상을 복제하지 않는다)
 export async function addProjectLink(id: string, raw: string): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);

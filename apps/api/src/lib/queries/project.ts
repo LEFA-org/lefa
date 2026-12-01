@@ -7,7 +7,7 @@ import { db } from '../db';
 import { mediaUrl, storagePath } from '../storage';
 import type { CreatorRef, MediaRef, RevisionRef } from '../view';
 import { liveCover, liveGallery, liveInstructions } from '../published-media';
-import { blockedBetween, commentLive, creatorJson, mediaJson, postPublic, postVisible, projectVisible, toCreator, toMedia } from './shared';
+import { blockedBetween, buildableReady, commentLive, creatorJson, mediaJson, postPublic, postVisible, projectVisible, toCreator, toMedia } from './shared';
 
 export type ProjectDetail = {
   id: string; title: string; description: string; category: string; tags: string[]; kind: 'showcase' | 'buildable'; status: string;
@@ -18,6 +18,10 @@ export type ProjectDetail = {
   rights: { at: string; via: 'studio' | 'litor' } | null;
   /** 원본 모델 파일을 받을 수 있는지 (sourceFile = everyone, 변환된 지금 버전이 있을 때) */
   sourceDownload: boolean;
+  /** 남에게 보이는 종류 (04-03 — Buildable 조건을 채워야 Buildable) */
+  shownKind: 'showcase' | 'buildable';
+  /** Buildable로 보이는 데 필요한 것: 부품 목록 있는 3D · 모델 안 조립 단계 · 공개된 설명서 PDF · 아직 공개 안 한 설명서 */
+  buildable: { parts: boolean; steps: boolean; instructions: boolean; draftInstructions: boolean };
 };
 
 type Row = Record<string, unknown>;
@@ -36,7 +40,10 @@ export async function projectById(viewerId: string | null, id: string): Promise<
           where po.project_id = pr.id and ${postPublic()} and pom.media_id not in (select g2.media_id from ${liveGallery()} g2)
       ) pmx), '[]') as media,
       coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
-        'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null, 'camera', rv.camera) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions
+        'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null, 'camera', rv.camera) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions,
+      ${buildableReady()} as buildable_ready,
+      coalesce((select rv.status = 'ready' and coalesce(rv.part_count, 0) > 0 from revisions rv where rv.id = pr.current_revision_id), false) as has_parts,
+      coalesce((select coalesce((rv.capabilities->>'steps')::boolean, false) from revisions rv where rv.id = pr.current_revision_id), false) as has_steps
     from projects pr where pr.id = ${id} and ${projectVisible(viewerId)}`) as unknown as Row[];
   const r = rows[0];
   if (!r) return null;
@@ -50,6 +57,9 @@ export async function projectById(viewerId: string | null, id: string): Promise<
     permissions: r.permissions as ProjectPermissions, revisions, current: revisions.find((x) => x.isCurrent) ?? null, isOwner: r.owner_id === viewerId,
     rights: r.rights ? { at: (r.rights as { at: string }).at, via: (r.rights as { via: 'studio' | 'litor' }).via } : null,
     sourceDownload: (r.permissions as ProjectPermissions).sourceFile === 'everyone' && !!revisions.find((x) => x.isCurrent),
+    // 04-03: kind는 주인이 고른 것, shownKind는 남에게 보이는 것. buildable은 Buildable로 보이려면 무엇이 있는지 (Studio 체크리스트)
+    shownKind: (r.buildable_ready ? 'buildable' : 'showcase') as ProjectDetail['kind'],
+    buildable: { parts: r.has_parts as boolean, steps: r.has_steps as boolean, instructions: !!r.published_instructions_media_id, draftInstructions: !!r.instructions_media_id && r.instructions_media_id !== r.published_instructions_media_id },
   };
 }
 

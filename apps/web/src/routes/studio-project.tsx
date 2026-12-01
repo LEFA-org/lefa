@@ -12,6 +12,7 @@ import { bytes, ConversionSteps } from '@/components/studio/Bits';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import { CoverGallery, InstructionsField, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
 import { PermissionFields, ProjectFields } from '@/components/studio/ProjectFields';
+import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
 import { apiClientLoader } from '@/lib/api';
@@ -71,11 +72,8 @@ export default function EditProject() {
     if (r?.ok) { toast({ title: 'Changes saved', tone: 'success' }); setGen((g) => g + 1); }
     return r;
   }, undefined);
-  useEffect(() => {
-    if (!changed.length) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener('beforeunload', warn); return () => removeEventListener('beforeunload', warn);
-  }, [changed.length]);
+  // 창을 닫거나 다른 화면으로 가기 전에 묻는다 (04-04)
+  const guard = useUnsavedGuard(changed.length > 0);
 
   const title = now.title ?? p.title;
   const card = useMemo(() => ({ id: p.id, title: title || 'Untitled project', category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
@@ -85,6 +83,7 @@ export default function EditProject() {
     <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
       <RefreshWhile active={busy} ms={3000} />
       <form id={FORM} ref={form} action={save} hidden />
+      {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: 'Projects', href: '/studio/projects' }, { label: p.title }]} />
         <div className="lf-row"><StatusTag status={p.status} />{pending && <Tag color="warning" dot>{pending.count} unpublished {pending.count === 1 ? 'change' : 'changes'}</Tag>}<LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>Import to this project</LinkButton><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>Preview</LinkButton></div>
@@ -162,7 +161,7 @@ export default function EditProject() {
 
           <section className="lf-panel lf-stack lf-se__card" aria-label="Visibility and permissions">
             <div><h2 className="lf-h2">Rights &amp; permissions</h2><p className="lf-caption">Showing your work on Lefa is the only thing it allows by default. Everything else is your choice, one by one.</p></div>
-            <PermissionFields p={p.permissions} kind={p.kind} form={FORM} onChange={touch} rights={p.rights} published={!!p.publishedAt} />
+            <PermissionFields p={p.permissions} kind={p.kind} form={FORM} onChange={touch} rights={p.rights} published={!!p.publishedAt} ready={p.buildable} />
           </section>
 
           <section className="lf-se__danger" aria-label="Delete project">

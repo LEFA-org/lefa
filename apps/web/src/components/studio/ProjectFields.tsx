@@ -1,5 +1,6 @@
 import type { ProjectPermissions } from '@lefa/db';
 import { useState } from 'react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import { Checkbox, Field, Input, NativeSelect, SegmentedControl, Switch, Tag, TagInput, Textarea } from 'ultima-ds';
 
 export const CATEGORIES = ['Architecture', 'Castle', 'Creatures', 'Games', 'Mecha', 'Space', 'Town', 'Trains', 'Vehicles', 'Other'];
@@ -20,15 +21,38 @@ export function TagsField({ initial, form, onChange }: { initial: string[]; form
   );
 }
 
-/** 쇼케이스 / 조립 가능 */
-export function KindField({ initial, form, onChange }: { initial: string; form?: string; onChange?: () => void }) {
+export type BuildableReadiness = { parts: boolean; steps: boolean; instructions: boolean; draftInstructions: boolean };
+
+/** 쇼케이스 / 조립 가능. Buildable을 고르면 남에게 Buildable로 보이는 데 무엇이 있고 없는지 (04-03) */
+export function KindField({ initial, form, onChange, ready }: { initial: string; form?: string; onChange?: () => void; ready?: BuildableReadiness }) {
   const [kind, setKind] = useState(initial);
   return (
     <div>
       <Field label="Project type" helper="Buildable projects show a parts list and step-by-step instructions.">
         <div><SegmentedControl aria-label="Project type" value={kind} onValueChange={(v) => { setKind(v); onChange?.(); }} options={[{ value: 'showcase', label: 'Showcase' }, { value: 'buildable', label: 'Buildable' }]} /></div>
       </Field>
+      {kind === 'buildable' && ready && <BuildableChecklist ready={ready} />}
       <input type="hidden" name="kind" value={kind} form={form} />
+    </div>
+  );
+}
+
+function BuildableChecklist({ ready }: { ready: BuildableReadiness }) {
+  const guide = ready.steps || ready.instructions;
+  const ok = ready.parts && guide;
+  const item = (done: boolean, label: string, hint: string) => (
+    <li className="lf-row" style={{ gap: 8, alignItems: 'flex-start' }}>
+      {done ? <CheckCircle2 size={16} className="lf-ok" aria-label="Done" /> : <Circle size={16} className="lf-muted" aria-label="Missing" />}
+      <span><span style={{ fontWeight: 500 }}>{label}</span>{!done && <span className="lf-caption"> — {hint}</span>}</span>
+    </li>
+  );
+  return (
+    <div className="lf-buildable-check" role="status" aria-label="Buildable checklist">
+      <p className="lf-caption" style={{ margin: '0 0 6px' }}>{ok ? 'Others see this project as Buildable.' : 'Until both are here, others see it as a Showcase.'}</p>
+      <ul className="lf-stack" style={{ gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>
+        {item(ready.parts, '3D model with a parts list', 'upload a model in Model versions and make it the current version')}
+        {item(guide, 'Instructions or build steps', ready.draftInstructions ? 'your PDF shows once you publish changes' : 'add an instructions PDF, or upload a model that has steps')}
+      </ul>
     </div>
   );
 }
@@ -52,14 +76,14 @@ function Row({ title, help, children }: { title: string; help?: string; children
   return <div className="lf-se__row"><div><div className="lf-se__rowtitle">{title}</div>{help && <div className="lf-caption">{help}</div>}</div><div className="lf-se__rowctl">{children}</div></div>;
 }
 
-export function PermissionFields({ p, kind, form, onChange, rights, published }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void; rights?: { at: string; via: string } | null; published?: boolean }) {
+export function PermissionFields({ p, kind, form, onChange, rights, published, ready }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void; rights?: { at: string; via: string } | null; published?: boolean; ready?: BuildableReadiness }) {
   const who = (name: string, value: string, label: string) => (
     <NativeSelect name={name} form={form} defaultValue={value} aria-label={label}><option value="everyone">Everyone</option><option value="followers">Followers only</option><option value="nobody">Only me</option></NativeSelect>
   );
   const license = LICENSES.includes(p.license) ? LICENSES : [p.license, ...LICENSES];
   return (
     <div className="lf-stack" style={{ gap: 4 }}>
-      <KindField initial={kind} form={form} onChange={onChange} />
+      <KindField initial={kind} form={form} onChange={onChange} ready={ready} />
       <Row title="Who can view the 3D model">{who('viewModel', p.viewModel, 'Who can view the 3D model')}</Row>
       <Row title="Who can see the parts list" help="If hidden, the model still shows but part names and numbers don’t.">{who('viewParts', p.viewParts, 'Who can see the parts list')}</Row>
       <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.">

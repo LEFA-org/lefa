@@ -1,8 +1,8 @@
-import { Blocks, Camera, CloudUpload, FileText, Globe, ImagePlus, Images, Link2, Play, Plus, Star, Trash2, Upload, X } from 'lucide-react';
+import { Blocks, Camera, ChevronLeft, ChevronRight, CloudUpload, FileText, Globe, ImagePlus, Images, Link2, Play, Plus, Star, Trash2, Upload, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Dialog, Field, IconButton, Input, Tag, Tooltip, useToast } from 'ultima-ds';
-import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeInstructions, removeProjectPhoto, setCover, uploadInstructions, uploadModel, type ActionState } from '@/actions/studio';
+import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeInstructions, removeProjectPhoto, reorderProjectPhotos, setCover, uploadInstructions, uploadModel, type ActionState } from '@/actions/studio';
 import type { MediaChanges } from '@api/lib/published-media';
 import type { MediaRef } from '@api/lib/view';
 import { bytes } from './Bits';
@@ -31,6 +31,7 @@ export function UnpublishedChanges({ projectId, changes }: { projectId: string; 
     ...(removed ? [[`${plural(removed, 'photo')} removed`, 'danger'] as [string, 'danger']] : []),
     ...(changes.cover ? [['New cover', 'info'] as [string, 'info']] : []),
     ...(changes.instructions ? [[changes.instructions === 'new' ? 'New instructions PDF' : 'Instructions PDF removed', 'info'] as [string, 'info']] : []),
+    ...(changes.reordered ? [['New photo order', 'info'] as [string, 'info']] : []),
   ];
   const lost = [added && `the ${plural(added, 'new photo')}`, changes.cover && 'the new cover', changes.instructions === 'new' && 'the new instructions PDF'].filter(Boolean).join(', ');
   return (
@@ -58,6 +59,16 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
   const input = useRef<HTMLInputElement>(null); const replace = useRef<HTMLInputElement>(null);
   const [pending, run] = useAct();
   const cover = media.find((m) => m.id === coverId) ?? null;
+  // 순서 바꾸기 (04-05): 끌어 놓거나 ← → 버튼으로. 바로 보이고, 서버가 거절하면 다시 읽는 순서로 돌아간다
+  const [order, setOrder] = useState(() => media.map((m) => m.id));
+  useEffect(() => setOrder(media.map((m) => m.id)), [media]);
+  const shown = order.map((id) => media.find((m) => m.id === id)).filter((m): m is MediaRef => !!m);
+  const drag = useRef<number | null>(null);
+  const moveTo = (from: number, to: number) => {
+    if (to < 0 || to >= order.length || from === to) return;
+    const next = [...order]; const [x] = next.splice(from, 1); next.splice(to, 0, x!);
+    setOrder(next); run(() => reorderProjectPhotos(projectId, next));
+  };
   const upload = (files: FileList | null, asCover = false) => {
     if (!files?.length) return;
     const f = new FormData(); for (const x of files) f.append('photos', x);
@@ -76,14 +87,19 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
       <div className="lf-stack" style={{ gap: 6, minWidth: 0 }}>
         <span className="lf-se__label">Gallery · {media.length}{fresh.size || gone.length ? ` · ${[fresh.size && `${fresh.size} new`, gone.length && `${gone.length} removed`].filter(Boolean).join(', ')} — not published` : ''}</span>
         <div className="lf-se__strip">
-          {media.map((m) => (
-            <figure key={m.id} className="lf-thumb lf-se__shot">
+          {shown.map((m, n) => (
+            <figure key={m.id} className="lf-thumb lf-se__shot" draggable onDragStart={() => { drag.current = n; }} onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); if (drag.current !== null) moveTo(drag.current, n); drag.current = null; }}>
               <img src={m.url} alt="" />
               {m.id === coverId ? <span className="lf-pill" style={{ left: 6, top: 6 }}>Cover</span> : fresh.has(m.id) && <span className="lf-pill lf-pill--new" style={{ left: 6, top: 6 }}>New</span>}
               <div className="lf-photo__tools">
                 {m.id !== coverId && <Tooltip content="Make cover"><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Star size={14} />} aria-label="Make cover" onClick={() => run(() => setCover(projectId, m.id))} /></Tooltip>}
                 <Tooltip content="Remove"><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Trash2 size={14} />} aria-label="Remove photo" onClick={() => run(() => removeProjectPhoto(projectId, m.id), 'Photo removed')} /></Tooltip>
               </div>
+              {shown.length > 1 && <div className="lf-photo__order">
+                <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronLeft size={14} />} aria-label={`Move photo ${n + 1} earlier`} disabled={n === 0 || pending} onClick={() => moveTo(n, n - 1)} />
+                <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronRight size={14} />} aria-label={`Move photo ${n + 1} later`} disabled={n === shown.length - 1 || pending} onClick={() => moveTo(n, n + 1)} />
+              </div>}
             </figure>
           ))}
           {gone.map((m) => (
@@ -96,7 +112,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
             <Plus size={16} /><span>{pending ? 'Uploading…' : 'Add'}</span>
           </button>
         </div>
-        <span className="lf-caption">JPEG, PNG, WebP · up to 20 MB each. Drop files on Add.</span>
+        <span className="lf-caption">JPEG, PNG, WebP · up to 20 MB each. Drop files on Add · drag photos to change their order.</span>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => upload(e.target.files)} />
       </div>
     </div>

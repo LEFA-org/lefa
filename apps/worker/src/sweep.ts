@@ -1,5 +1,6 @@
 // 정리 작업 (워커가 5분마다): 작업이 없는 채 멈춘 업로드를 다시 큐에 넣고, 기록 없이 남은 원본 폴더를 지운다
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@lefa/db';
 import { enqueue, remove, storagePath } from '@lefa/pipeline';
@@ -34,5 +35,17 @@ export async function sweep(db: Db, now = Date.now()): Promise<{ requeued: numbe
   await sweepIdempotencyKeys();
   await sweepExports();
   await sweepImports(); // 가져오기 임시 파일 보존 기간
+  await backfillSteps(db);
   return { requeued: stuck.length, removed };
+}
+
+/** 04-03 전에 변환한 버전에는 '조립 단계 있음'이 없다 — 패키지 manifest에서 채운다 (못 읽으면 없음으로, 다시 보지 않게) */
+export async function backfillSteps(db: Db, limit = 200): Promise<number> {
+  const old = await db.execute(sql`select id, package_key from revisions where status = 'ready' and package_key is not null and capabilities is not null
+    and not jsonb_exists(capabilities, 'steps') limit ${limit}`) as unknown as { id: string; package_key: string }[];
+  for (const r of old) {
+    const steps = await readFile(join(storagePath(r.package_key), 'manifest.json'), 'utf8').then((t) => !!JSON.parse(t)?.capabilities?.steps, () => false);
+    await db.execute(sql`update revisions set capabilities = capabilities || jsonb_build_object('steps', ${steps}::boolean) where id = ${r.id}`);
+  }
+  return old.length;
 }
