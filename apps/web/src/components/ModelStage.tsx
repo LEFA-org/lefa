@@ -1,4 +1,4 @@
-import { AlertTriangle, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, MessageSquareReply, Minus, Pencil, MousePointer2, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, X } from 'lucide-react';
+import { AlertTriangle, Box, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, MessageSquareReply, Minus, Pencil, MousePointer2, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, X } from 'lucide-react';
 import Link from '@/components/Link';
 import { useRouter } from '@/lib/navigation';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -20,6 +20,8 @@ export type ReplyTarget = { commentId: string; number: number | null; author: st
 export type StageApi = { openPin: (n: number) => void; startComment: (reply?: ReplyTarget) => void; setMode: (m: StageMode) => void };
 type Props = {
   revisionId: string; target: { kind: 'post' | 'project'; id: string }; pins: StagePin[]; pin?: number; signedIn: boolean; canAnnotate: boolean;
+  /** 3D 댓글은 프로젝트에 모인다 — 게시물의 3D 화면이면 그 게시물(출처)과 프로젝트 이름 (댓글 칸에 어디에 달리는지 적는다) */
+  origin?: { postId: string; projectTitle: string } | null;
   outdated?: { latestHref: string } | null; height?: number | string; initialPose?: string;
   /** 조립 설명서: 이 단계까지만 보이고, 주석 · 포즈는 끈다 */
   step?: number;
@@ -62,7 +64,7 @@ const decodeView = (s?: string): CameraState | null => {
 /** 댓글을 달 자리: 부품 하나, 또는 부품 id가 없는 모델의 표면 점 */
 type Spot = { kind: 'part'; hit: Hit } | { kind: 'surface'; point: Vec3 };
 
-export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart }: Props) {
+export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart }: Props) {
   const readOnly = step !== undefined;
   const canAnnotate = canAnnotateProp && !readOnly;
   const host = useRef<HTMLDivElement>(null);
@@ -114,7 +116,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
         v = new ModelViewer(host.current);
         viewer.current = v;
         v.onFrame = (p) => setScreen(p);
-        await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f));
+        await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f), analysis?.visibility?.instances ?? null);
         if (cancelled) return;
         if (defaultView) v.setHome(defaultView); // 맞지 않으면 모델 크기로 정한 시점이 그대로
         const view = decodeView(initialView); if (view) v.setCamera(view); else v.resetCamera(0);
@@ -272,14 +274,14 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
   const hoveredScreen = hovered ? screen.find((s) => s.number === hovered.number) : null;
   const spotLabel = spot?.kind === 'part' ? labelOf(spot.hit) : null;
 
-  const linkFor = (n: number) => `${location.origin}${target.kind === 'post' ? `/posts/${target.id}?mode=3d&pin=${n}` : `/projects/${target.id}?tab=3d&pin=${n}`}`;
+  const linkFor = (n: number) => `${location.origin}${origin ? `/posts/${origin.postId}?mode=3d&pin=${n}` : target.kind === 'post' ? `/posts/${target.id}?mode=3d&pin=${n}` : `/projects/${target.id}?tab=3d&pin=${n}`}`;
   const send = async (body: string, at: Spot, expectCurrent: boolean): Promise<AnnotationResult> => {
     const v = viewer.current!; const cam = v.getCamera();
     const pose = Object.keys(joints).length ? (poseId ? { poseId } : { joints }) : null;
     try {
       return at.kind === 'part'
-        ? await addAnnotation({ target, revisionId, body, partId: at.hit.id, localPoint: at.hit.localPoint, localNormal: at.hit.localNormal, camera: cam, pose, expectCurrent, parentId: replyTo?.commentId ?? null })
-        : await addAnnotation({ target, revisionId, body, partId: null, localPoint: at.point, localNormal: null, camera: cam, pose, expectCurrent, parentId: replyTo?.commentId ?? null });
+        ? await addAnnotation({ target, originPostId: origin?.postId ?? null, revisionId, body, partId: at.hit.id, localPoint: at.hit.localPoint, localNormal: at.hit.localNormal, camera: cam, pose, expectCurrent, parentId: replyTo?.commentId ?? null })
+        : await addAnnotation({ target, originPostId: origin?.postId ?? null, revisionId, body, partId: null, localPoint: at.point, localNormal: null, camera: cam, pose, expectCurrent, parentId: replyTo?.commentId ?? null });
     } catch { return { ok: false, error: 'Connection lost' }; }
   };
   const pinned = (n: number) => {
@@ -445,8 +447,12 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
               </div>
             </>
           ) : (
-            <PinComposer latestHref={outdated?.latestHref} onCancel={() => { setComposing(false); setSpot(null); viewer.current?.select(null); }}
-              onSubmit={(b, expect) => send(b, spot, expect ?? !!isCurrent)} onDone={pinned} />
+            <>
+              {/* 어디에 달리는지: 3D 댓글은 늘 프로젝트(모델)에 모인다 */}
+              <p className="lf-caption lf-pinflow__where"><Box size={12} aria-hidden /> {origin ? t('Goes on the project “{title}” — everyone sees it there and on its posts', { title: origin.projectTitle }) : t('Goes on this project’s model — it shows here and on its posts')}</p>
+              <PinComposer latestHref={outdated?.latestHref} onCancel={() => { setComposing(false); setSpot(null); viewer.current?.select(null); }}
+                onSubmit={(b, expect) => send(b, spot, expect ?? !!isCurrent)} onDone={pinned} />
+            </>
           )}
         </div>
       )}

@@ -5,9 +5,9 @@ import { I18nProvider, type Locale } from '@/lib/i18n';
 
 const ULTIMA = { en, ko, ja: ultimaJa };
 
-export function Providers({ locale, children }: { locale: Locale; children: ReactNode }) {
+export function Providers({ locale, now, children }: { locale: Locale; now: number; children: ReactNode }) {
   return (
-    <I18nProvider locale={locale}>
+    <I18nProvider locale={locale} now={now}>
       <LocaleProvider strings={ULTIMA[locale]}>
         <ToastProvider>{children}</ToastProvider>
       </LocaleProvider>

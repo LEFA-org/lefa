@@ -1,7 +1,8 @@
 // 큰 모델 성능 측정 (05-11 · 05-12): 1만 부품 모델을 litor-pack으로 만들고, 실제 브라우저(GPU)에서 뷰어를 띄워 잰다.
 //   pnpm perf:viewer [--label <이름>] [--only desktop|mobile] [--rebuild] [--check]
 // 모델: Litor 샘플 Voltron(21311, 2,254부품) 4대 + 1×2 브릭으로 1만 개를 채운다. 결과는 .perf/result-<label>.json
-// --check: 핀 가림 판정이 레이캐스트와 95% 미만으로 같거나, 핀 40개를 단 채 돌릴 때 평균 프레임이 20ms를 넘으면 실패 (회귀 테스트)
+// --check: 핀 가림 판정이 레이캐스트와 95% 미만으로 같거나, 핀 40개를 단 채 돌릴 때 평균 프레임이 20ms를 넘거나,
+//          안에 묻힌 부품을 몸통만 그리지 않거나 조립 단계에서도 몸통만 그리면 실패 (회귀 테스트)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -79,7 +80,8 @@ writeFileSync(join(out, `result-${label}.json`), JSON.stringify(result, null, 2)
 
 // 4. 요약
 const row = (n, r) => `| ${n} | ${r.load.ms.firstFrame} | ${r.orbit.frame.avg} / ${r.orbit.frame.p95} | ${r.orbit.tick.avg} / ${r.orbit.tick.p95} | ${r.orbitWithPins.frame.avg} / ${r.orbitWithPins.frame.p95} | ${r.orbitWithPins.tick.avg} / ${r.orbitWithPins.tick.p95} | ${r.render.avg} / ${r.render.p95} | ${r.pick.avg} / ${r.pick.p95} | ${r.memoryMB.jsHeap} + ${r.memoryMB.buffers} | ${r.occlusion ? `${(r.occlusion.agree * 100).toFixed(1)}% (${r.occlusion.total})` : '—'} |`;
-console.log(`\n${label} — ${result.fixture.instances} parts, ${result.fixture.triangles.toLocaleString()} triangles, GPU: ${Object.values(result.profiles)[0]?.load.gpu}`);
+const first = Object.values(result.profiles)[0]?.load;
+console.log(`\n${label} — ${result.fixture.instances} parts, ${result.fixture.triangles.toLocaleString()} triangles in the file, ${(first?.drawn ?? 0).toLocaleString()} drawn (${first?.simplified ?? 0} hidden copies as their body; ${first?.simplifiedInSteps ?? 0} in build steps), GPU: ${first?.gpu}`);
 console.log('| profile | first frame ms | frame avg/p95 | tick avg/p95 | +40 pins frame | +40 pins tick | render avg/p95 | pick avg/p95 | heap + buffers MB | pin occlusion = ray |');
 console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 for (const [n, r] of Object.entries(result.profiles)) console.log(row(n, r));
@@ -91,6 +93,9 @@ if (flag('--check')) {
     if (r.errors.length) fails.push(`${n}: page errors`);
     if (!r.occlusion) fails.push(`${n}: no occlusion check`);
     else if (r.occlusion.agree < 0.95) fails.push(`${n}: pin occlusion agrees ${r.occlusion.agree} < 0.95`);
+    // 안에 묻힌 부품: 완성 모습에서는 몸통만, 조립 단계에서는 모두 온전히 (levels가 있는 litor-pack 패키지일 때)
+    if (r.load.simplified === 0 && r.load.triangles > r.load.drawn) fails.push(`${n}: nothing drawn simpler although fewer triangles are drawn than the file has`);
+    if (r.load.simplifiedInSteps !== 0) fails.push(`${n}: ${r.load.simplifiedInSteps} parts still simplified in build steps`);
   }
   for (const [n, r] of Object.entries(result.profiles)) if (r.orbitWithPins.frame.avg > 20) fails.push(`${n}: frame with pins ${r.orbitWithPins.frame.avg}ms > 20ms`);
   if (fails.length) { console.error(fails.join('\n')); process.exit(1); }

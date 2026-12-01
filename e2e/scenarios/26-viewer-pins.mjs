@@ -27,7 +27,8 @@ export default {
     await p.goto(p.url().split('?')[0] + '?mode=3d&pin=1', { waitUntil: 'networkidle' });
     await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
     expect(!(await p.getByRole('button', { name: 'Pose', exact: true }).count()), 'the web still offers pose editing');
-    const thread = p.getByRole('region', { name: 'Discussion on this post' });
+    // 게시물의 3D 화면: 토론 패널은 그 프로젝트의 3D 댓글 (3D 댓글은 프로젝트에 모인다)
+    const thread = p.getByRole('region', { name: /^3D comments on / });
     await thread.getByRole('button', { name: 'Attach to 3D' }).first().waitFor({ timeout: 10000 });
     // 스레드 #1의 답글 칸에서 Attach to 3D (맨 아래 새 댓글 칸이 아니라)
     await thread.locator('.lf-tcard[data-open]').getByRole('button', { name: 'Attach to 3D' }).click();

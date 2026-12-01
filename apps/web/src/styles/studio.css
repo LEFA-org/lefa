@@ -237,3 +237,11 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__shot[draggable] { cursor: grab; }
 /* 터치 화면에는 올리기가 없다 — 사진 도구를 늘 보인다 */
 @media (hover: none) { .lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { display: flex; } }
+/* 3D 댓글이 어디에 달리는지 · 어느 소식에서 왔는지 */
+.lf-partchip--from { margin-left: 4px; text-decoration: none; flex-shrink: 0; }
+/* 부품 이름이 길면 그쪽이 줄어든다 (출처 표시는 그대로) */
+.lf-partchip:not(.lf-partchip--from) { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-partchip--from:hover { color: var(--color-text-primary); }
+.lf-pinflow__where, .lf-focus__where, .lf-postpage__where { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lf-focus__where { padding: 12px 16px 0; }
+.lf-postpage__where { margin: 16px 0 -4px; }
