@@ -11,6 +11,7 @@ import { shareLink } from '@/components/ShareButton';
 import { FollowButton } from '@/components/SocialButtons';
 import { ProfileImportCta } from '@/components/studio/ImportShortcut';
 import { UrlTabs } from '@/components/UrlTabs';
+import { flagOf } from '@api/lib/countries';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -46,7 +47,9 @@ export default function ProfilePage() {
             <h1 className="lf-title">{p.displayName}</h1>
             <div className="lf-caption lf-row lf-row--wrap" style={{ gap: 4 }}>
               {p.handle && <span>@{p.handle}</span>}
-              {p.location && <span className="lf-row" style={{ gap: 4 }}>{p.handle && '·'}<MapPin size={13} aria-hidden />{p.location}</span>}
+              {p.country
+                ? <span className="lf-row" style={{ gap: 4 }}>{p.handle && '·'}<span aria-hidden>{flagOf(p.country)}</span>{new Intl.DisplayNames([t.locale], { type: 'region' }).of(p.country)}</span>
+                : p.location && <span className="lf-row" style={{ gap: 4 }}>{p.handle && '·'}<MapPin size={13} aria-hidden />{p.location}</span>}
             </div>
           </div>
           <div className="lf-row lf-profile-head__actions">

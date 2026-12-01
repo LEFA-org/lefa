@@ -125,19 +125,18 @@ export async function projectPinCount(projectId: string): Promise<number> {
   return r?.n ?? 0;
 }
 
-/** 게시물마다 3D 핀 댓글 수 (Build log의 "See 3D comments · N") */
+/** 게시물마다 그 게시물의 3D 화면에서 단 핀 수 (Build log의 "See 3D comments · N") — 핀은 프로젝트에 있고 출처가 그 게시물이다 */
 export async function postPinCounts(postIds: string[]): Promise<Record<string, number>> {
   if (!postIds.length) return {};
-  const rows = await db.execute(sql`select c.target_id as id, count(*)::int as n from comments c join annotations a on a.comment_id = c.id
-    where c.target_kind = 'post' and c.deleted_at is null and c.target_id in (${sql.join(postIds.map((i) => sql`${i}`), sql`, `)}) group by c.target_id`) as unknown as { id: string; n: number }[];
+  const rows = await db.execute(sql`select a.origin_post_id as id, count(*)::int as n from comments c join annotations a on a.comment_id = c.id
+    where c.deleted_at is null and a.origin_post_id in (${sql.join(postIds.map((i) => sql`${i}`), sql`, `)}) group by a.origin_post_id`) as unknown as { id: string; n: number }[];
   return Object.fromEntries(rows.map((r) => [r.id, r.n]));
 }
 
 export type DiscussionItem = { id: string; body: string; createdAt: string; author: CreatorRef; source: 'post' | 'project'; href: string; pin: number | null };
-/** Overview › Discussion: 이 프로젝트와 연결된 게시물들의 댓글을 한곳에 (최근 것부터) */
+/** Overview › Discussion: 이 프로젝트에 단 댓글 (3D 댓글 포함, 최근 것부터). 게시물의 댓글은 그 게시물에서만 보인다 */
 export async function projectDiscussion(viewerId: string | null, projectId: string, limit = 4): Promise<{ total: number; items: DiscussionItem[] }> {
-  const where = sql`c.deleted_at is null and ${commentLive(viewerId)}${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``} and ((c.target_kind = 'project' and c.target_id = ${projectId})
-    or (c.target_kind = 'post' and c.target_id in (select po.id from posts po where po.project_id = ${projectId} and po.visibility <> 'draft' and ${postVisible(viewerId)})))`;
+  const where = sql`c.deleted_at is null and ${commentLive(viewerId)}${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``} and c.target_kind = 'project' and c.target_id = ${projectId}`;
   const [t] = await db.execute(sql`select count(*)::int as n from comments c where ${where}`) as unknown as { n: number }[];
   const rows = await db.execute(sql`select c.id, c.body, c.created_at, c.target_kind, c.target_id, ${creatorJson(sql`c.author_id`)} as author, a.number as pin
     from comments c left join annotations a on a.comment_id = c.id where ${where} and c.parent_id is null order by c.created_at desc limit ${limit}`) as unknown as Row[];

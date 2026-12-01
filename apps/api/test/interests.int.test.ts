@@ -15,8 +15,8 @@ describe.skipIf(!url)('interests', () => {
     const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
     return app.request(`http://lefa.local${path}`, { ...init, headers });
   };
-  const load = async (name: string, path: string, as: Who | null, q: Record<string, string> = {}) =>
-    wire.decode<{ data?: any; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: '{}', __path: path, ...q })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const load = async (name: string, path: string, as: Who | null, q: Record<string, string> = {}, lang?: string) =>
+    wire.decode<{ data?: any; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: '{}', __path: path, ...q })}`, as, lang ? { headers: { 'accept-language': lang } } : {})).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
   const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) =>
     wire.decode<{ data?: any; redirect?: string }>(await (await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
   const person = async (name: string): Promise<Who> => {
@@ -43,11 +43,13 @@ describe.skipIf(!url)('interests', () => {
     expect(session).toBeTruthy();
     const [u] = await db.select().from(t.users).where(o.eq(t.users.email, `int-new-${stamp}@t.local`));
     const me = { id: u!.id, cookie: session! };
-    // 질문 화면: 고를 수 있는 분류(Other는 없다)와 이어서 갈 곳
-    const page = await load('welcome', '/welcome', me, { next: '/library' });
-    expect(page.data).toMatchObject({ next: '/library', interests: [] });
-    expect(page.data.categories).toContain('Space');
-    expect(page.data.categories).not.toContain('Other');
+    // 질문 화면: 고를 수 있는 분류(Other는 없다) · 이어서 갈 곳 · 브라우저 언어로 짐작한 나라
+    const page = await load('welcome', '/welcome', me, { next: '/library' }, 'ko-KR,ko;q=0.9,en;q=0.8');
+    expect(page.data).toMatchObject({ next: '/library', interests: [], country: 'KR', role: null });
+    const names = page.data.categories.map((c: { name: string }) => c.name);
+    expect(names).toContain('Space'); expect(names).not.toContain('Other');
+    expect(page.data.popular).not.toContain('KR');
+    expect((await load('welcome', '/welcome', me, {}, 'ja')).data.country).toBe('JP');
     // 고르면 실제 분류만, 목록 순서대로 남고 이어서 간다
     const saved = await rpc('settings', 'saveInterests', [['Vehicles', 'Nonsense', 'Space', 'Space'], '/library'], me);
     expect(saved.redirect).toBe('/library');
@@ -56,6 +58,21 @@ describe.skipIf(!url)('interests', () => {
     expect(p!.interestsAskedAt).not.toBeNull();
     // 로그인하지 않으면 로그인으로
     expect((await load('welcome', '/welcome', null)).redirect).toMatch(/^\/login\?next=/);
+  });
+
+  it('the three welcome steps save the role, country and interests together, and a builder goes on to Studio', async () => {
+    const me = await person('onb');
+    // 만드는 사람 + 기본 다음 자리 → Studio
+    const r = await rpc('settings', 'saveOnboarding', [{ role: 'builder', country: 'jp', interests: ['Trains', 'Nope'] }, '/explore'], me);
+    expect(r.redirect).toBe('/studio');
+    const [p] = await db.select().from(t.profiles).where(o.eq(t.profiles.userId, me.id));
+    expect(p).toMatchObject({ role: 'builder', country: 'JP', interests: ['Trains'] });
+    expect(p!.interestsAskedAt).not.toBeNull();
+    // 구경하는 사람은 가려던 곳으로, 모르는 값은 버린다
+    expect((await rpc('settings', 'saveOnboarding', [{ role: 'explorer', country: 'XX', interests: [] }, '/library'], me)).redirect).toBe('/library');
+    expect((await rpc('settings', 'saveOnboarding', [{ role: 'admin' }, '/explore'], me)).redirect).toBe('/explore');
+    const [q] = await db.select().from(t.profiles).where(o.eq(t.profiles.userId, me.id));
+    expect(q).toMatchObject({ role: null, country: null, interests: [] });
   });
 
   it('For you and the recommended gallery put the categories you picked first', async () => {

@@ -4,6 +4,7 @@ import { Alert, Button, Checkbox, Field, Input, NativeSelect, Switch, Textarea, 
 import { changePassword, newToken, saveProfile, setNotificationPref, unblockUser, type SettingsState } from '@/actions/settings';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
+import { COUNTRIES, flagOf } from '@api/lib/countries';
 import { EVENTS, PINS_PUBLISHED_ONLY, type ResolvedPrefs } from '@api/lib/notify-prefs';
 import { profileHref, type CreatorRef } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
@@ -54,7 +55,13 @@ function FeaturedPick({ projects, initial }: { projects: MyProject[]; initial: s
   );
 }
 
-export function ProfileForm({ p, projects }: { p: { displayName: string; handle: string | null; bio: string; location: string; links: string[]; avatarUrl: string | null; coverUrl: string | null; featured: string[] }; projects: MyProject[] }) {
+/** 나라 · 지역: 화면 언어의 이름 순으로 */
+function countryOptions(locale: string): [string, string][] {
+  const names = new Intl.DisplayNames([locale], { type: 'region' });
+  return COUNTRIES.map((c) => [c, names.of(c) ?? c] as [string, string]).sort((a, b) => a[1].localeCompare(b[1], locale));
+}
+
+export function ProfileForm({ p, projects }: { p: { displayName: string; handle: string | null; bio: string; location: string; country: string | null; links: string[]; avatarUrl: string | null; coverUrl: string | null; featured: string[] }; projects: MyProject[] }) {
   const [state, action, pending] = useActionState(saveProfile, undefined); useResult(state); const t = useT();
   return (
     <form action={action} className="lf-stack" style={{ gap: 16 }}>
@@ -63,7 +70,12 @@ export function ProfileForm({ p, projects }: { p: { displayName: string; handle:
       <Field label={t('Handle')} helper={p.handle ? t('Your profile: {url}', { url: `lefa.app/@${p.handle}` }) : t('Pick a handle to get a profile address and appear in Creators.')}><Input name="handle" defaultValue={p.handle ?? ''} placeholder="yourname" leadingIcon={<span aria-hidden>@</span>} maxLength={30} /></Field>
       <Field label={t('Bio')} optional><Textarea name="bio" defaultValue={p.bio} rows={3} maxLength={300} /></Field>
       <div className="lf-two-col" style={{ gap: 16 }}>
-        <Field label={t('Location')} optional><Input name="location" defaultValue={p.location} maxLength={60} /></Field>
+        <Field label={t('Country or region')} optional helper={p.location && !p.country ? t('You wrote “{place}” before. Pick a country to show instead.', { place: p.location }) : t('Shown on your profile with its flag.')}>
+          <NativeSelect name="country" defaultValue={p.country ?? ''}>
+            <option value="">{t('Don’t show')}</option>
+            {countryOptions(t.locale).map(([code, name]) => <option key={code} value={code}>{flagOf(code)} {name}</option>)}
+          </NativeSelect>
+        </Field>
         <Field label={t('Links')} optional helper={t('Up to 4, one per line')}><Textarea name="links" defaultValue={p.links.join('\n')} rows={2} /></Field>
       </div>
       <div className="lf-two-col" style={{ gap: 16 }}>

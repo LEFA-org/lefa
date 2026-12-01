@@ -117,7 +117,7 @@ function Row({ n }: { n: NotificationItem }) {
         <span className="lf-notifs__meta">
           <span>{t.ago(n.createdAt)}</span>
           {n.pin != null && !n.unavailable && <span className="lf-notifs__pin" aria-label={t('Pin {n}', { n: n.pin })}>{n.pin}</span>}
-          {n.part && !n.unavailable && <span className="lf-notifs__chip">{n.part}</span>}
+          {n.part && !n.unavailable && <span className="lf-notifs__chip" title={n.part}>{n.part}</span>}
           {n.kind === 'project_update' && <span className="lf-notifs__chip">{t('New version')}</span>}
         </span>
       </span>

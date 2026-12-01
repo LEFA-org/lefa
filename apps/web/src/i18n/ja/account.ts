@@ -487,4 +487,21 @@ export const account: Catalog = {
   'Continue with {n}': '{n}件選択 · 続ける', 'Pick at least one': '1つ以上選んでください', 'Skip for now': 'あとで',
   Interests: '興味のあるカテゴリー', 'Interests saved': '興味のあるカテゴリーを保存しました', 'Update interests': '更新',
   'Your feed and the gallery show these first. Only you see them.': 'フィードとギャラリーで優先して表示します。ほかの人には見えません。',
+  // 国・地域
+  'Country or region': '国・地域', 'Don’t show': '表示しない', 'Shown on your profile with its flag.': 'プロフィールに国旗と一緒に表示されます。',
+  'You wrote “{place}” before. Pick a country to show instead.': '以前は「{place}」と書いていました。代わりに表示する国を選んでください。',
+  // 登録直後の3ステップ
+  'Welcome, {name}': 'ようこそ、{name}さん', 'How will you use Lefa?': 'Lefa をどう使いますか？',
+  'Pick the closer one — you can do everything either way. It only decides what you see first.': '近いほうを選んでください。どちらでもすべての機能が使えます。最初に何を表示するかだけが変わります。',
+  'I build': '作る', 'I’m here to explore': '見て楽しむ',
+  'Share builds in 3D, post progress and publish instructions.': '作品を3Dで共有し、制作過程を投稿し、説明書を公開します。',
+  'Discover builds, follow creators and get the parts to build them.': '作品を見つけ、クリエイターをフォローし、作るためのパーツを手に入れます。',
+  'Where do you build from?': 'どこで作っていますか？', 'We show it on your profile with its flag. Change it any time in Settings.': 'プロフィールに国旗と一緒に表示されます。設定からいつでも変更できます。',
+  'Guessed from your browser’s language': 'ブラウザの言語から推測しました', 'Your pick': '選んだ国', 'Or choose another': 'ほかの国を選ぶ', 'Search countries': '国を検索',
+  'No country matches “{q}”.': '「{q}」に一致する国はありません。', 'Don’t show a country': '国を表示しない', 'No country will show on your profile.': 'プロフィールに国は表示されません。',
+  'What do you like to build?': 'どんな作品が好きですか？', 'Pick a few. For you and the gallery show these first — nothing else is hidden.': 'いくつか選んでください。For you とギャラリーで優先して表示します。ほかの作品も隠れません。',
+  'Step {n} of {total}': '{total}ステップ中{n}', 'by {name}': '{name}の作品', 'unit:pick': '{n}件選択',
+  '{n} picked': '{n}件選択',
+  'Start building': '作り始める',
+  'Start exploring': '見て回る',
 };

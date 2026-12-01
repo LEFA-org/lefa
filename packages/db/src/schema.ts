@@ -64,7 +64,10 @@ export const profiles = pgTable('profiles', {
   handle: text('handle'),
   displayName: text('display_name').notNull(),
   bio: text('bio').notNull().default(''),
+  // 예전에 글로 적던 곳 (나라를 고르면 지운다) — 새로는 country
   location: text('location').notNull().default(''),
+  // 나라 · 지역 (ISO 3166-1 alpha-2). 프로필에 국기와 그 언어의 이름으로
+  country: text('country'),
   links: jsonb('links').$type<string[]>().notNull().default([]),
   avatarMediaId: uuid('avatar_media_id'),
   coverMediaId: uuid('cover_media_id'),
@@ -73,6 +76,8 @@ export const profiles = pgTable('profiles', {
   // 관심 분류 (가입 때 묻는다, 설정에서 바꾼다) — For you · 추천 갤러리가 이 분류를 먼저 보여 준다. 물은 적이 있는지는 interests_asked_at
   interests: text('interests').array().notNull().default(sql`'{}'::text[]`),
   interestsAskedAt: timestamp('interests_asked_at', { withTimezone: true }),
+  // 가입 때 고른 쓰임: 만드는 사람(builder) · 구경하는 사람(explorer). 첫 화면과 안내를 고른다. 비공개
+  role: text('role').$type<'builder' | 'explorer'>(),
 }, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`)]);
 
 export const follows = pgTable('follows', {

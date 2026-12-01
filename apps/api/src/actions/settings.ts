@@ -12,6 +12,7 @@ import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
 import { cleanInterests } from '@api/lib/categories';
+import { cleanCountry } from '@api/lib/countries';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
 import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallenge } from '@api/lib/tokens';
 
@@ -32,7 +33,8 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
     if (taken) return { error: `@${handle} is taken.` };
   }
   const links = str(form, 'links', 1000).split(/\s*[\n,]\s*/).map((l) => l.replace(/^https?:\/\//, '').trim()).filter(Boolean).slice(0, 4);
-  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio: str(form, 'bio', 300), location: str(form, 'location', 60), links };
+  // 나라 · 지역은 목록에서 (예전 글 위치는 저장하면 지운다)
+  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio: str(form, 'bio', 300), country: cleanCountry(form.get('country')), location: '', links };
   const avatar = form.get('avatar');
   if (avatar instanceof File && avatar.size) { const r = await saveImage(v.id, avatar); if (!r.ok) return { error: r.error }; values.avatarMediaId = r.id; }
   const cover = form.get('cover');
@@ -225,4 +227,14 @@ export async function saveInterests(categories: string[], next?: string): Promis
   revalidatePath('/explore');
   if (next !== undefined) redirect(safeNext(next));
   return { ok: true, message: 'Interests saved' };
+}
+
+/** 가입 직후 세 단계를 한 번에 (건너뛰면 그때까지 고른 것만). 만드는 사람은 처음 가는 곳이 기본이면 Studio로 */
+export async function saveOnboarding(input: { role?: string | null; country?: string | null; interests?: string[] }, next?: string): Promise<SettingsState> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  const role = input.role === 'builder' || input.role === 'explorer' ? input.role : null;
+  await db.update(profiles).set({ role, country: cleanCountry(input.country), interests: cleanInterests(input.interests ?? []), interestsAskedAt: new Date() }).where(eq(profiles.userId, v.id));
+  revalidatePath('/explore');
+  const to = safeNext(next);
+  redirect(role === 'builder' && to === '/explore' ? '/studio' : to);
 }

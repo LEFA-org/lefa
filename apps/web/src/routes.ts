@@ -5,13 +5,15 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 export default [
   index('routes/home.tsx'),
 
+  // 가입 직후 세 단계: 화면 전체 (머리 · 가운데 카드 없이)
+  route('welcome', 'routes/welcome.tsx'),
+
   layout('routes/auth.tsx', [
     route('login', 'routes/login.tsx'),
     route('signup', 'routes/signup.tsx'),
     route('reset', 'routes/reset.tsx'),
     route('reset/:token', 'routes/reset-token.tsx'),
     route('verify-email/:token', 'routes/verify-email.tsx'),
-    route('welcome', 'routes/welcome.tsx'),
   ]),
 
   layout('routes/site.tsx', [

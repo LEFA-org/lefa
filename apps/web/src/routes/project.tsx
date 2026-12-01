@@ -230,12 +230,11 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
       {discussion && disc.length + (has3d ? 1 : 0) > 0 && (
         <section className="lf-proj-ov__disc lf-stack" aria-label={t('Discussion')}>
           <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Discussion')}</h2><span className="lf-caption">{t.plural(has3d ? discussion.total : disc.length, 'comment')}</span></div>
-          <p className="lf-caption">{t('Comments from posts open on the model as it was then.')}</p>
           {disc.length === 0 ? <p className="lf-caption">{t('No comments yet.')}</p> : disc.map((c) => (
             <Link key={c.id} href={c.href} className="lf-proj-disc">
               <CreatorAvatar c={c.author} size="sm" />
               <div className="lf-grow" style={{ minWidth: 0 }}>
-                <div className="lf-row" style={{ gap: 8 }}><b style={{ fontWeight: 500, fontSize: 14 }}>{c.author.displayName}</b><Tag color={c.source === 'post' ? 'info' : 'neutral'} dot={false}>{t(c.source === 'post' ? 'From a post' : 'On this project')}</Tag>{c.pin && <span className="lf-caption"><MapPin size={12} /> #{c.pin}</span>}</div>
+                <div className="lf-row" style={{ gap: 8 }}><b style={{ fontWeight: 500, fontSize: 14 }}>{c.author.displayName}</b>{c.pin && <span className="lf-caption"><MapPin size={12} /> #{c.pin}</span>}</div>
                 <p className="lf-proj-disc__body">{c.body}</p>
               </div>
             </Link>
