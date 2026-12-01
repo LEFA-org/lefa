@@ -28,8 +28,9 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
   const s = result.summary;
   const empty = inventoryPieces === 0;
   const exportHref = (f: string) => `/api/projects/${projectId}/missing?rev=${revisionId}&format=${f}`;
+  // 이 모델을 이미 갖고 있을 때만 — 사려는 사람이 누르면 전부 "있음"이 된다 (그래서 메뉴 안에, 수를 밝혀 묻는다)
   const builtIt = async () => {
-    if (!window.confirm('Add every part of this model to My parts?')) return;
+    if (!window.confirm(`Add all ${plural(s.needPieces, 'piece')} of this model to My parts? Only do this if you already own the built model.`)) return;
     const r = await addProjectParts(projectId);
     toast({ title: r?.error ?? r?.message ?? 'Added to My parts', tone: r?.error ? 'danger' : 'success' }); router.refresh();
   };
@@ -43,18 +44,16 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
         {!empty && onView && <SegmentedControl aria-label="Show parts" size="sm" value={view ?? 'all'} onValueChange={(v) => onView(v as PartsView)}
           options={[{ value: 'all', label: 'All parts' }, { value: 'have', label: 'I have' }, { value: 'missing', label: 'Missing' }]} />}
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-          {empty ? <>
-            <ActionButton action={addProjectParts.bind(null, projectId)} variant="ghost" size="md" icon={<PackageCheck size={16} />} confirm="Add every part of this model to My parts?">I built this</ActionButton>
-            <LinkButton href="/library?tab=parts" variant="primary" icon={<Boxes size={16} />}>Add my parts</LinkButton>
-          </> : <>
-            <DropdownMenu aria-label="More" width={240} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label="More" />}>
-              <MenuItem icon={<PackageCheck size={16} />} onClick={builtIt}>I built this — add all to My parts</MenuItem>
-              {s.missingPieces > 0 && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = exportHref('bricklink'); }}>Missing parts · BrickLink XML</MenuItem>}
-            </DropdownMenu>
-            {s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId)} variant="ghost" size="md" icon={<ListPlus size={16} />}>Save as Wanted List</ActionButton>}
-            {!commerce && s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId, 'plan')} variant="primary" size="md" icon={<Sparkles size={16} />}>Plan purchase</ActionButton>}
-            {commerce && s.missingPieces > 0 && <ActionButton action={getPartsForProject.bind(null, projectId, revisionId)} variant="primary" size="md" icon={<ShoppingBag size={16} />}>Get parts from Lefa</ActionButton>}
-          </>}
+          {/* My parts가 비어 있어도 살 수 있다 — 그때는 전부 모자란 것 */}
+          <DropdownMenu aria-label="More" width={260} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label="More" />}>
+            {s.missingPieces > 0 && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = exportHref('bricklink'); }}>{empty ? 'All parts' : 'Missing parts'} · BrickLink XML</MenuItem>}
+            <MenuItem icon={<PackageCheck size={16} />} onClick={builtIt}>I already own this model — add all to My parts</MenuItem>
+          </DropdownMenu>
+          {empty
+            ? <LinkButton href="/library?tab=parts" variant="ghost" icon={<Boxes size={16} />}>Add my parts</LinkButton>
+            : s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId)} variant="ghost" size="md" icon={<ListPlus size={16} />}>Save as Wanted List</ActionButton>}
+          {!commerce && s.missingPieces > 0 && <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId, 'plan')} variant="primary" size="md" icon={<Sparkles size={16} />}>Plan purchase</ActionButton>}
+          {commerce && s.missingPieces > 0 && <ActionButton action={getPartsForProject.bind(null, projectId, revisionId)} variant="primary" size="md" icon={<ShoppingBag size={16} />}>Get parts from Lefa</ActionButton>}
         </div>
       </div>
       {!empty && <>
