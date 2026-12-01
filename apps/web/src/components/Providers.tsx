@@ -1,10 +1,16 @@
 import type { ReactNode } from 'react';
-import { en, LocaleProvider, ToastProvider } from 'ultima-ds';
+import { en, ko, LocaleProvider, ToastProvider } from 'ultima-ds';
+import { ultimaJa } from '@/i18n/ultima-ja';
+import { I18nProvider, type Locale } from '@/lib/i18n';
 
-export function Providers({ children }: { children: ReactNode }) {
+const ULTIMA = { en, ko, ja: ultimaJa };
+
+export function Providers({ locale, children }: { locale: Locale; children: ReactNode }) {
   return (
-    <LocaleProvider strings={en}>
-      <ToastProvider>{children}</ToastProvider>
-    </LocaleProvider>
+    <I18nProvider locale={locale}>
+      <LocaleProvider strings={ULTIMA[locale]}>
+        <ToastProvider>{children}</ToastProvider>
+      </LocaleProvider>
+    </I18nProvider>
   );
 }

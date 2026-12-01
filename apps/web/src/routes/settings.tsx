@@ -7,6 +7,7 @@ import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ContactForm, RequestList } from '@/components/Support';
 import { ActionButton } from '@/components/studio/ActionButton';
+import { LanguageSwitch } from '@/components/LanguageControls';
 import { ThemeSwitch } from '@/components/ThemeControls';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
@@ -52,6 +53,7 @@ export default function SettingsPage() {
         {d.section === 'account' && (
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
             <FormSection title="Appearance" description="System follows your device’s light or dark setting."><div><ThemeSwitch initial={theme} /></div></FormSection>
+            <FormSection title="Language" description="Lefa’s menus and screens. What people write stays as they wrote it."><div><LanguageSwitch /></div></FormSection>
             <FormSection title="Email" description="Used to log in and for password resets."><div className="lf-stack" style={{ gap: 8 }}><p style={{ fontSize: 14 }}>{d.email}{d.google && <span className="lf-caption"> · Google sign-in connected</span>}</p>
               {d.emailVerified === false && <div className="lf-row lf-row--wrap" style={{ gap: 8, alignItems: 'center' }}><Tag color="warning" dot>Not confirmed</Tag><span className="lf-caption">Open the link we emailed you.</span><ActionButton action={resendVerification} size="sm" variant="secondary">Send it again</ActionButton></div>}</div></FormSection>
             {d.hasPassword === false
