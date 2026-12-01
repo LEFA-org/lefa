@@ -19,7 +19,7 @@ describe('quantities (BrickLink XML and Rebrickable CSV)', () => {
   });
   it('BrickLink: zero, negative, huge, fractional-to-zero and non-numeric quantities are skipped, not stored as 0 or clipped', () => {
     const r = parseBrickLinkXml(xml(...['0', '-3', '0.5', 'abc', '', '1e12', '100001'].map((q) => `<ITEMID>3001</ITEMID><COLOR>5</COLOR><QTY>${q}</QTY>`), '<ITEMID>3004</ITEMID><COLOR>5</COLOR><QTY>7</QTY>'));
-    expect(r.items).toEqual([{ itemId: '3004', color: 5, qty: 7, condition: 'any' }]); expect(r.skipped).toBe(7);
+    expect(r.items).toEqual([{ itemId: '3004', color: 5, qty: 7, condition: 'new' }]); expect(r.skipped).toBe(7);
   });
   it('BrickLink: a line without a quantity is one piece (that is what the format means), MINQTY is read when QTY isn’t there', () => {
     expect(parseBrickLinkXml(xml('<ITEMID>3001</ITEMID><COLOR>5</COLOR>')).items[0]!.qty).toBe(1);
@@ -54,11 +54,14 @@ describe('BrickLink condition “any” is never silently “new” (09-05)', ()
     expect(rows('<CONDITION>N</CONDITION>')[0]).toMatchObject({ condition: 'new', needsCheck: null });
     expect(rows('<CONDITION>U</CONDITION>')[0]).toMatchObject({ condition: 'used', needsCheck: null });
   });
-  it('X, a missing condition and an unknown letter are saved as new but flagged to check, with the reason', () => {
-    for (const c of ['<CONDITION>X</CONDITION>', '', '<CONDITION>Z</CONDITION>']) expect(rows(c)[0], c).toMatchObject({ condition: 'new', needsCheck: ANY_CONDITION_CHECK });
+  it('X (any) and an unknown letter are saved as new but flagged to check, with the reason', () => {
+    for (const c of ['<CONDITION>X</CONDITION>', '<CONDITION>x</CONDITION>', '<CONDITION>Z</CONDITION>']) expect(rows(c)[0], c).toMatchObject({ condition: 'new', needsCheck: ANY_CONDITION_CHECK });
+  });
+  it('a list with no condition column at all (a set’s or parts list’s export) says nothing about condition, so it is new like a Rebrickable CSV, and not flagged', () => {
+    for (const c of ['', '<CONDITION></CONDITION>']) expect(rows(c)[0], c).toMatchObject({ condition: 'new', needsCheck: null });
   });
   it('the check adds to other reasons instead of replacing them', () => {
-    const r = rowsFromBrickLink(cat, parseBrickLinkXml(xml('<ITEMID>970x</ITEMID><COLOR>9999</COLOR><QTY>1</QTY>')).items)[0]!;
+    const r = rowsFromBrickLink(cat, parseBrickLinkXml(xml('<ITEMID>970x</ITEMID><COLOR>9999</COLOR><QTY>1</QTY><CONDITION>X</CONDITION>')).items)[0]!;
     expect(r.needsCheck).toMatch(/more than one LDraw part/); expect(r.needsCheck).toMatch(/colour 9999 has no LDraw match/); expect(r.needsCheck).toContain(ANY_CONDITION_CHECK);
   });
 });

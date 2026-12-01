@@ -41,6 +41,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   commerce: () => (commerceOn() ? import('./actions/commerce') : Promise.resolve({})), // 직접 판매가 꺼져 있으면 액션도 없다
   notifications: () => import('./actions/notifications'),
   parts: () => import('./actions/parts'),
+  'part-colors': () => import('./actions/part-colors'),
   plans: () => import('./actions/plans'),
   settings: () => import('./actions/settings'),
   social: () => import('./actions/social'),

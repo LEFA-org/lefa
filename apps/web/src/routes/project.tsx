@@ -14,6 +14,7 @@ import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
 import { BuildThis, type PartsView } from '@/components/parts/BuildThis';
+import { ColourChoice } from '@/components/parts/ColourChoice';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ShareButton, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
@@ -124,7 +125,7 @@ export default function ProjectPage() {
       {tab === 'overview' && <Overview d={d} href={href} />}
       {tab === 'gallery' && <Gallery media={p.media} onOpen={(m) => setLightbox(p.media.indexOf(m))} />}
       {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} />}
-      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} has3d={has3d} href={href} />
+      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
       {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} />}
       {tab === '3d' && sel && <ThreeD p={p} sel={sel} viewerId={viewerId} canAnnotate={!!access?.canComment3d && !!viewerId} pin={pin} pose={pose} shot={shot} data={d.threeD} />}
@@ -468,7 +469,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
 }
 
 // Parts 탭: 머리(종류 · 개수 · BOM CSV) + Build this(로그인) + 부품 표. Build this의 보기 전환이 표를 거른다
-function PartsTab({ projectId, revisionId, parts, viewerId, data, has3d, href }: { projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
+function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, has3d, href }: { projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
   const [view, setView] = useState<PartsView>('all'); const t = useT();
   return (
@@ -480,7 +481,8 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, has3d, href }:
         </a>
       </div>
       <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
-      <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} />
+      <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined}
+        extra={colour ? (l) => { const c = colour.lines[`${l.designation.toLowerCase()}:${l.color.code}`]; return c ? <ColourChoice revisionId={revisionId} line={l} state={c} palette={colour.palette} /> : null; } : undefined} />
     </div>
   );
 }

@@ -23,7 +23,8 @@ export function parseBrickLinkXml(xml: string): { items: BrickLinkItem[]; skippe
     if (type !== 'P' || !id || !PART_ID.test(id) || qty === null) { skipped++; continue; }
     const raw = tag(b, 'COLOR'); const n = raw === undefined || raw === '' ? null : Number(raw);
     const color = n !== null && Number.isInteger(n) && n >= 0 ? n : null;
-    const cond = (tag(b, 'CONDITION') ?? 'X').toUpperCase();
+    // 상태 칸이 없는 목록(세트 · 내 부품 목록 내보내기)은 상태를 말하지 않는 것 — 우리 기본인 새것으로. 칸이 있는데 N · U가 아니면(X = 상관없음 · 모르는 글자) "any"로 두어 확인을 받는다
+    const cond = (tag(b, 'CONDITION') || 'N').toUpperCase();
     items.push({ itemId: id, color, qty, condition: cond === 'N' ? 'new' : cond === 'U' ? 'used' : 'any', ...(raw && color === null ? { badColor: raw } : {}) });
   }
   return { items, skipped };

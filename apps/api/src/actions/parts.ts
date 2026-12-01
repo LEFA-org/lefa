@@ -18,6 +18,8 @@ type Row = Omit<ImportRow, 'sourceRef' | 'needsCheck'> & { sourceRef?: string | 
 const MAX_IMPORT = 5000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // 아이디가 uuid가 아니면 DB가 오류를 내니 먼저 거른다
 /** 색 칸: 비었거나 정수가 아니면 NaN — 빈 칸이 검정(0)이 되지 않게 */
+/** 고를 수 있는 진짜 색: 정수이고 카탈로그에 있고, 본색(16) · 외곽선색(24)이 아니다 */
+const realColour = (cat: Awaited<ReturnType<typeof catalog>>, c: number) => Number.isInteger(c) && !!cat.colors[String(c)] && c !== UNKNOWN_COLOR && c !== 24;
 const colourField = (v: FormDataEntryValue | null) => { const s = String(v ?? '').trim(); return s === '' ? NaN : Number(s); };
 
 /** 같은 부품 · 색 · 상태가 있으면 수량을 더한다. 확인 필요 표시는 새 값이 있으면 덮어쓴다 */
@@ -55,6 +57,7 @@ export async function importParts(_: PartsState, form: FormData): Promise<PartsS
     skipped += Math.max(0, r.items.length - MAX_IMPORT);
     rows = rowsFromRebrickable(cat, r.items.slice(0, MAX_IMPORT));
   } else return { error: 'Pick a format.' };
+  rows = mergeRows(rows); // 같은 줄이 여러 번이면 한 줄로 — 가져온 줄 수 · 지문이 파일 모양이 아니라 내용을 따른다
   // 같은 목록(부품 · 색 · 상태 · 수량이 모두 같은)을 전에 가져왔으면 한 번 더 묻는다 — 그대로 더하면 수량이 두 배가 된다
   const hash = createHash('sha256').update(rows.map((r) => `${r.part}|${r.color}|${r.condition}|${r.qty}`).sort().join('\n')).digest('hex');
   const [before] = await db.select().from(partsImports).where(and(eq(partsImports.userId, v.id), eq(partsImports.hash, hash))).limit(1);
@@ -76,7 +79,7 @@ export async function addPart(_: PartsState, form: FormData): Promise<PartsState
   if (!raw || !PART_ID.test(raw)) return { error: 'Enter a part number.' };
   if (!Number.isFinite(qty) || qty < 1 || qty > MAX_QTY) return { error: `Enter a quantity from 1 to ${MAX_QTY.toLocaleString('en')}.` };
   const cat = await catalog();
-  if (!Number.isInteger(color) || !cat.colors[String(color)]) return { error: 'Pick a colour.' };
+  if (!realColour(cat, color)) return { error: 'Pick a colour.' };
   let part = raw; let needsCheck: string | null = null;
   if (!partInfo(cat, raw).known) { const m = fromBrickLink(cat, raw, null); part = m.part; needsCheck = partInfo(cat, part).known ? (m.needsCheck?.replace(/; no colour given|no colour given/, '') || null) : `part ${raw} isn’t in the LDraw library`; }
   await addRows(v.id, [{ part, color, qty, condition, source: 'manual', needsCheck }]);
@@ -87,7 +90,8 @@ export async function addPart(_: PartsState, form: FormData): Promise<PartsState
 export async function setPartQty(id: string, qty: number): Promise<PartsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
   // 숫자가 아닌 값(null · 글자)은 Math.floor가 0으로 읽어 줄을 지워 버린다 — 먼저 거른다
-  if (typeof qty !== 'number' || !UUID.test(String(id))) return { error: 'Enter a quantity from 0.' };
+  if (!UUID.test(String(id))) return { error: 'That line is gone.' };
+  if (typeof qty !== 'number') return { error: 'Enter a quantity from 0.' };
   const q = Math.floor(qty);
   if (!Number.isFinite(q) || q < 0 || q > MAX_QTY) return { error: `Enter a quantity from 0 to ${MAX_QTY.toLocaleString('en')}.` };
   if (q === 0) await db.delete(inventoryItems).where(and(eq(inventoryItems.id, id), eq(inventoryItems.userId, v.id)));
@@ -163,7 +167,7 @@ export async function addToWanted(_: PartsState, form: FormData): Promise<PartsS
   const part = String(form.get('part') ?? '').toLowerCase(); const color = colourField(form.get('color')); const qty = Math.floor(Number(form.get('qty')));
   const cat = await catalog();
   if (!partInfo(cat, part).known) return { error: 'Unknown part.' };
-  if (!Number.isInteger(color) || !cat.colors[String(color)]) return { error: 'Pick a colour.' };
+  if (!realColour(cat, color)) return { error: 'Pick a colour.' };
   if (!Number.isFinite(qty) || qty < 1 || qty > MAX_QTY) return { error: `Enter a quantity from 1 to ${MAX_QTY.toLocaleString('en')}.` };
   let listId = String(form.get('list') ?? '');
   if (listId) { if (!(await ownWanted(v.id, listId))) return { error: 'That list is gone.' }; }
