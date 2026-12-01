@@ -32,7 +32,7 @@ export function ProgressCard({ projectId, revisionId, number, total, signedIn, p
         {saved ? t('Step {n} of {total}', { n: saved, total }) : t('Not started · {total} steps', { total })}
         {' · '}{t(signedIn ? 'saved to your account' : 'saved on this device')}
       </p>
-      {!signedIn && <p className="lf-caption"><a className="lf-link" href={loginHref}>{t('Sign in')}</a> {t('to keep your place on every device.')}</p>}
+      {!signedIn && <p className="lf-caption"><a className="lf-link" href={loginHref}>{t('Log in')}</a> {t('to keep your place on every device.')}</p>}
       {failed && <p className="lf-caption" role="status">{t('Couldn’t save just now — it will try again on the next step.')}</p>}
       {saved != null && saved > 1 && <div><Button variant="ghost" size="sm" onClick={onStart}>{t('Start over')}</Button></div>}
 

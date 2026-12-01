@@ -113,14 +113,16 @@ export default {
     await third.q.getByRole('group', { name: 'Progress on v1' }).waitFor();
     await third.q.getByRole('link', { name: 'Open v1' }).click();
     await third.q.waitForURL(/v=1/); await third.q.waitForURL(/step=3/);
-    expect(await third.q.locator('[data-revision]').first().getAttribute('data-revision') === rev1, 'v1 opens with its own revision');
+    await third.q.waitForFunction((r) => document.querySelector('[data-revision]')?.getAttribute('data-revision') === r, rev1, { timeout: 8000 }).catch(() => {});
+    const seenRev = await third.q.locator('[data-revision]').first().getAttribute('data-revision');
+    expect(seenRev === rev1, `v1 opens with its own revision: ${seenRev} vs ${rev1} at ${third.q.url()}`);
     await third.c.close();
 
     // ── 단계 이미지: 붙인 단계만 이미지, 나머지는 3D
     await p.goto(editor);
     await p.getByText('Step pictures').click();
-    await p.getByRole('button', { name: 'Add a picture to step 2' }).waitFor({ timeout: 10000 });
-    await p.locator('[data-testid=step-image-input]').setInputFiles(photo);
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add a picture to step 2' }).click({ timeout: 10000 })]);
+    await chooser.setFiles(photo);
     await p.getByRole('button', { name: 'Replace the picture of step 2' }).waitFor({ timeout: 10000 });
     await p.goto(`${base}/projects/${id}/build?v=2&step=2`);
     await p.locator('.lf-build .lf-stepstage__img').waitFor({ timeout: 10000 });

@@ -153,7 +153,7 @@ export default function EditProject() {
                   ))}
                 </div>
                 {/* 10-04: 단계마다 그림 (선택) */}
-                {sel.capabilities?.steps && <StepImagesField key={sel.id} revisionId={sel.id} />}
+                {sel.capabilities?.steps && <StepImagesField key={`steps-${sel.id}`} revisionId={sel.id} />}
               </>
             )}
             <ModelUpload projectId={p.id} first={versions.length === 0} />
