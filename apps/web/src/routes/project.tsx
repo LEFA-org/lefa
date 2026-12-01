@@ -210,7 +210,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">Build Log</h2><span className="lf-caption">{plural(counts.log, 'post')}</span></div>
         {posts.length === 0 ? <p className="lf-caption">No updates yet. Progress posts linked to this project show up here.</p> : posts.map((x) => (
           <article key={x.id} className="lf-proj-logrow">
-            <Link href={`/posts/${x.id}`} className="lf-proj-logrow__thumb">{x.media[0] ? <img src={x.media[0].url} alt="" loading="lazy" /> : <Box size={18} />}</Link>
+            <Link href={`/posts/${x.id}`} className="lf-proj-logrow__thumb" aria-label={`Open build log post from ${shortDay(x.createdAt)}`}>{x.media[0] ? <img src={x.media[0].url} alt="" loading="lazy" /> : <Box size={18} />}</Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
               <div className="lf-row" style={{ gap: 8, flexWrap: 'nowrap', minWidth: 0 }}>
                 {x.revision && <Tag color="neutral" dot={false}>v{x.revision.number}{x.revision.isCurrent ? ' · current' : ''}</Tag>}

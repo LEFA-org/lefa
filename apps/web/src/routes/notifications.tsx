@@ -8,7 +8,7 @@ import Link from '@/components/Link';
 import { apiClientLoader } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { Button, EmptyState, Tab, TabList, Tabs } from '@/ui';
+import { Button, EmptyState, Tab, TabList, TabPanel, Tabs } from '@/ui';
 import type { NotificationItem } from '@api/lib/queries/notifications';
 import { timeAgo } from '@api/lib/view';
 import type { load } from '@api/loaders/notifications';
@@ -46,7 +46,7 @@ export default function NotificationsPage() {
           <TabList aria-label="Show">
             {FILTERS.map(([f, l]) => { const n = unreadIn(f); return <Tab key={f} value={f} count={n || undefined}>{l}</Tab>; })}
           </TabList>
-        </Tabs>
+          <TabPanel value={filter}>
         {list.length === 0 ? (
           <EmptyState icon={<Bell size={20} />} title={filter === 'all' ? 'You’re all caught up' : 'Nothing here yet'}
             description="Likes, comments, pinned 3D comments, new versions of projects you saved and your parts quotes show up here." />
@@ -60,6 +60,8 @@ export default function NotificationsPage() {
             ))}
           </div>
         )}
+          </TabPanel>
+        </Tabs>
       </div>
       <aside className="lf-notifs__aside">
         <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label="Opening a 3D comment">

@@ -15,12 +15,12 @@
 
 | 영역 | Done | Partial | Missing | Human |
 | --- | ---: | ---: | ---: | ---: |
-| 01 기반 | 4 | 4 | 2 | 0 |
-| 02 계정 | 7 | 1 | 0 | 1 |
+| 01 기반 | 7 | 1 | 2 | 0 |
+| 02 계정 | 8 | 0 | 0 | 1 |
 | 03 커뮤니티 | 10 | 0 | 0 | 0 |
 | 04 프로젝트 · Studio | 10 | 0 | 0 | 0 |
-| 05 3D | 10 | 2 | 0 | 0 |
-| 06 Import | 16 | 4 | 3 | 1 |
+| 05 3D | 11 | 1 | 0 | 0 |
+| 06 Import | 18 | 2 | 3 | 1 |
 | 07 Litor | 19 | 0 | 0 | 0 |
 | 08 보안 | 12 | 0 | 0 | 0 |
 | 09 Build Ready | 3 | 5 | 3 | 0 |
@@ -51,10 +51,10 @@
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
 | 01-01 | Done | 공개 SSR · 인증 화면 · 프록시. `apps/web/.next/`는 옛 빌드 찌꺼기(무시됨) |
-| 01-02 | Partial | 빈 DB와 기존 DB 마이그레이션을 자동으로 확인하는 테스트가 없다 |
+| 01-02 | Done | `packages/db/test/migrate.int.test.ts`: 빈 DB에 처음부터 끝까지 두 번(두 번째는 할 것 없음), 앞 절반만 있던 예전 DB에 나머지를 이어서 — 있던 사용자 · 프로필 · 프로젝트가 남고 새 열은 기본값. `runMigrations()`로 꺼내 테스트와 `pnpm db:migrate`가 같은 코드를 쓴다 |
 | 01-03 | Done | 패키지 7개, 변환기는 `packages/pipeline/src/convert.ts` 하나 |
-| 01-04 | Partial | 두 테마의 접근성 · 상태 검사가 없다 |
-| 01-05 | Partial | 모바일 크기 E2E가 없다(전부 1440×900) |
+| 01-04 | Done | E2E `29-mobile-a11y`: 주요 화면 12곳을 라이트 · 다크에서 axe(WCAG 2 A · AA)로 검사, serious · critical 0. 걸린 것 고침: Library · Notifications 탭이 없는 패널을 가리키던 것(`TabPanel`로 감쌈), 제작 기록 썸네일 링크 이름 |
+| 01-05 | Done | E2E `29-mobile-a11y`: 390×844 터치 화면에서 같은 화면들이 가로로 넘치지 않고, 아래 탭으로 Search · Library · Explore를 오간다 |
 | 01-06 | Done | 코드 안 링크는 모두 있는 라우트를 가리킨다. 휴대폰 Profile 탭이 `/@handle`에서 현재로 표시되고, 내 프로필 ⋯ 메뉴에서 Studio · 주문 · (staff) Ops · 설정 · 로그아웃으로 간다(휴대폰엔 머리 계정 메뉴가 없다). E2E `17-navigation`: 머리 · Studio · 설정 메뉴가 열리고 현재로 표시, 휴대폰 경로 |
 | 01-07 | Done | `lib/env.ts`: `LEFA_ENV`(development · test · staging · production). 배포 환경은 https `APP_URL` · `DATABASE_URL` · `API_ORIGIN` · `STORAGE_DIR` · `NODE_ENV=production`이 없거나 테스트 DB면 API · 워커가 뜨지 않고 seed를 거절한다. 실제 결제는 production에서만. 오류 · 작업 로그는 비밀(주소 비밀번호 · 토큰 · code)을 가린다. 쓰지 않던 `SESSION_SECRET` 제거(`env.test.ts`) |
 | 01-08 | Missing | 배포 설정 · 헬스 체크 · 롤백 없음 |
@@ -65,7 +65,7 @@
 
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
-| 02-01 | Partial | 가입하면 확인 메일(3일, 한 번), 설정에서 다시 보내기, 메일 주소마다 15분에 5번 실패 제한(`auth-email.int.test.ts`, E2E `14-verify-email`). 남은 것: 로그아웃 · 재설정 · 만료 E2E |
+| 02-01 | Done | 가입하면 확인 메일(3일, 한 번), 설정에서 다시 보내기, 메일 주소마다 15분에 5번 실패 제한(`auth-email.int.test.ts`, E2E `14-verify-email`). E2E `30-auth-session`: 로그아웃 → 재설정 메일 → 새 비밀번호(다른 기기 세션은 끊김, 한 번 쓴 링크는 다시 안 됨, 예전 비밀번호는 안 됨) → 기한 지난 세션은 로그인으로 |
 | 02-02 | Done | 확인된 계정에만 그대로 잇고, 확인 안 된 같은 메일 계정은 비밀번호 · 세션을 끊고 잇는다(`google.test.ts`). 기존 계정은 마이그레이션 0015에서 확인된 것으로 둔다 |
 | 02-03 | Human | 운영 도메인 OAuth 설정 |
 | 02-04 | Done | 공개 화면 반영 테스트 없음 |
@@ -109,7 +109,7 @@
 
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
-| 05-01 | Partial | .io · .mpd · .litor 성공 · 실패 fixture 없음(.ldr만) |
+| 05-01 | Done | `packages/pipeline/test/formats.test.ts`(실제 litor-pack): .mpd(하위 모델) · .io(Studio 압축의 model.ldr) · .litor(단계 있는 v3) 성공, 모델 없는 .io · 깨진 압축 · 깨진 .litor · 부품 없는 .mpd는 이유와 함께 실패하고 패키지를 남기지 않는다. 성공 · 실패 모두 원본은 그대로. .ldr은 `convert.test.ts`. 참고: 로컬 litor-pack(11-29)은 v14 이상 .litor를 못 읽는다 — 배포 때 변환기를 Litor와 같은 버전으로 |
 | 05-02 | Done | 선택 ID와 핀 ID가 같은지 보는 단위 테스트 없음 |
 | 05-03 | Done | 포즈 뒤 핀 위치 테스트 없음 |
 | 05-04 | Done | 핀 다시 붙이기는 Litor API로만 된다(웹 화면 없음) |
@@ -126,7 +126,7 @@
 
 | ID | 상태 | 빠진 것 / 메모 |
 | --- | --- | --- |
-| 06-01 | Partial | 이 문서가 첫 기록이다 |
+| 06-01 | Done | `docs/import-survey.md`: 세 가지 가져오기(Studio Import · 링크 하나 · 부품 목록)의 DB · API · 워커 · 화면 코드 경로, 출처별 지원 범위와 필요한 키, 테스트와 실행 결과(2026-12-01 import 테스트 33개 통과), 새로 만들기 전에 쓸 모듈, 코드에서 본 빈 곳 15개(06-03 · 05 · 08 · 09 · 10 · 11 · 13 · 15 · 19 · 20 · 21 · 22 · 24) |
 | 06-02 | Done | Studio 메뉴 하나, 새 프로젝트 · 프로필 · 프로젝트에서 진입 |
 | 06-03 | Done | `lib/import/providers.ts`: provider마다 압축을 같은 `Candidate`(externalId · caption · takenAt · folder · sourceUrl · files)로 읽고, 모으기는 provider를 모른다. 새 출처는 같은 모양으로 더한다(`import.test.ts` 계약 테스트) |
 | 06-04 | Partial | Instagram 내보내기의 알려진 형식을 읽는다: 2024~ `your_instagram_activity/content/posts_N.json` · 릴스 `reels.json` · IGTV, 2021~ `content/posts_N.json`, ~2020 `media.json`, 배열 · `{ media }` 모양, 같은 게시물이 두 파일에 있으면 하나. HTML이면 JSON으로 다시 받으라고 안내. 남은 것: 실제 계정 내보내기 파일로 확인(사람) |
@@ -136,7 +136,7 @@
 | 06-08 | Missing | 외부 계정 테이블 · 연결 관리 |
 | 06-09 | Done | 모으기: 다시 돌면 이미 모은 항목을 건너뛴다. 만들기: 프로젝트를 만들자마자 묶음에 적어 이어 쓰고, 항목마다 사진 기록 · 갤러리 · 가져옴 표시를 한 트랜잭션에, 게시물도 만든 것과 표시를 함께. 멈췄다 다시 돌려도 프로젝트 · 사진 · 게시물 · 출처가 하나 |
 | 06-10 | Done | 검색 · LEGO만 · 사진/영상 · 기간(From/To, 연도 바로가기) · 정렬 · 전체/개별 선택 · 이미 가져온 항목 표시. 기간 밖에서 고른 것은 그대로 두고 알려 준다 (E2E 19) |
-| 06-11 | Partial | 가져온 원본(외부 ID · 파일 해시)을 `import_seen`에 따로 남겨 기록을 지워도 다음에 중복으로 표시(0021이 지금까지 것을 채움). 링크 주소도 정규화해(유튜브 · 인스타그램 · 비메오 모양 통일, 추적 파라미터 제거) 같은 작품에 같은 링크는 하나 |
+| 06-11 | Done | 가져온 원본(외부 ID · 파일 해시)을 `import_seen`에 따로 남겨 기록을 지워도 다음에 중복으로 표시(0021이 지금까지 것을 채움). 링크 주소도 정규화해(유튜브 · 인스타그램 · 비메오 모양 통일, 추적 파라미터 제거) 같은 작품에 같은 링크는 하나. 같은 압축을 다시 돌려도 초안이 하나(`import-safety.int.test.ts`), 중복은 사람마다 따로 |
 | 06-12 | Done | `saveOrganization` 테스트(묶음 · 역할 · 제외 · 이미 만든 묶음 유지 · 남의 프로젝트/다른 작업 항목 거절). 가장 늦은 글도 제작 기록으로 바꿀 수 있게 고침 |
 | 06-13 | Done (키 대기) | 고르기 "Sort with AI": 동의 창(보내는 것 · 안 보내는 것) 뒤 고른 글의 본문(계정 · 링크 지움)과 사진 한 장만 보낸다. 확신 0.6 아래는 Unsure, 0.8 이상 레고 아님만 고르기를 풀고 다시 고를 수 있다. 실패해도 손으로 하는 흐름 그대로. `AI_PROVIDER=gemini`와 결제 키를 넣으면 켜진다 (지금은 none, E2E는 fake) |
 | 06-14 | Done (키 대기) | 묶기 "Suggest with AI": 한 글은 한 묶음에만, 확신 0.6 아래 묶음은 풀어 Not grouped로, 만든 묶음은 건드리지 않는다. "AI suggested" 표시, 사용자가 나누고 옮긴다 |

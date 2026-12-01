@@ -18,8 +18,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_POR
   AI_PROVIDER: 'fake', GEMINI_API_KEY: '',
   // 직접 판매는 기본으로 꺼져 있지만, 남겨 둔 코드가 깨지지 않게 E2E(07 · 08)는 켜고 돈다
   COMMERCE_ENABLED: '1',
-  // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다)
-  MARKET_PROVIDER: 'fake' };
+  // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다). 실제 시세로 확인할 때만 E2E_MARKET_PROVIDER=bricklink
+  MARKET_PROVIDER: env.E2E_MARKET_PROVIDER ?? 'fake' };
 delete run.APP_URL;
 // Litor 저장소를 따로 두면(LITOR_DIR) 그쪽 변환기를 쓴다
 if (env.LITOR_DIR && !env.LITOR_PACK_BIN) run.LITOR_PACK_BIN = `${env.LITOR_DIR.replace(/\/$/, '')}/target/release/litor-pack`;
