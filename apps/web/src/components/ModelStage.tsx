@@ -114,7 +114,7 @@ export function ModelStage({ revisionId, target, pins, pin, signedIn, canAnnotat
         v = new ModelViewer(host.current);
         viewer.current = v;
         v.onFrame = (p) => setScreen(p);
-        await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f));
+        await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f), analysis?.visibility?.instances ?? null);
         if (cancelled) return;
         if (defaultView) v.setHome(defaultView); // 맞지 않으면 모델 크기로 정한 시점이 그대로
         const view = decodeView(initialView); if (view) v.setCamera(view); else v.resetCamera(0);
