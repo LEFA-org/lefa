@@ -19,13 +19,20 @@ export async function publishProject(p) {
   }
 }
 
-/** 가입 바로 뒤의 관심 분류 화면: 고르면 고르고 계속, 아니면 넘긴다 → 원래 가려던 곳 */
+/** 가입 바로 뒤의 세 단계 (쓰임 → 나라 → 관심 분류): pick을 주면 구경하는 사람으로 골라 끝까지, 아니면 첫 화면에서 건너뛴다 → 원래 가려던 곳 */
 export async function finishWelcome(p, pick = []) {
   await p.waitForURL(/\/welcome/, { timeout: 15000 });
   await p.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 20000 });
-  await p.getByRole('heading', { name: /What do you like to build\?/ }).waitFor({ timeout: 10000 });
+  await p.getByRole('heading', { name: 'How will you use Lefa?' }).waitFor({ timeout: 10000 });
+  const leave = (click) => Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/welcome'), { timeout: 15000 }), click]);
+  if (!pick.length) return leave(p.getByRole('button', { name: 'Skip for now' }).click());
+  await p.getByRole('radio', { name: /I’m here to explore/ }).click();
+  await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByRole('heading', { name: 'Where do you build from?' }).waitFor({ timeout: 5000 });
+  if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: '.e2e-artifacts/welcome-country.png' });
+  await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByRole('heading', { name: 'What do you like to build?' }).waitFor({ timeout: 5000 });
   for (const c of pick) await p.getByRole('button', { name: c, exact: true }).click();
-  if (process.env.E2E_SHOTS === '1' && pick.length) await p.screenshot({ path: '.e2e-artifacts/welcome.png' });
-  await Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/welcome'), { timeout: 15000 }),
-    pick.length ? p.getByRole('button', { name: /^Continue with/ }).click() : p.getByRole('button', { name: 'Skip for now' }).click()]);
+  if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: '.e2e-artifacts/welcome.png' });
+  await leave(p.getByRole('button', { name: 'Start exploring' }).click());
 }
