@@ -64,7 +64,8 @@ export async function projectById(viewerId: string | null, id: string): Promise<
 }
 
 export type BomLine = { designation: string; name: string; category: string; color: { code: number; name: string; rgb: string; alpha: number | null }; count: number; ids: string[] };
-export type StepInfo = { index: number; added: { designation: string; name: string; color: string; rgb: string; count: number }[]; total: number };
+/** 단계마다 새로 들어온 부품: 같은 부품 · 같은 색끼리 (BomLine과 같은 이름 · 색), ids는 그 부품들의 인스턴스 id (3D에서 가리킬 때) */
+export type StepInfo = { index: number; added: { designation: string; name: string; color: string; colorCode: number; rgb: string; alpha: number | null; count: number; ids: string[] }[]; total: number };
 
 async function partsFile(packageKey: string): Promise<PartsFile> {
   return parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')));
@@ -89,11 +90,11 @@ export async function bom(revisionId: string): Promise<{ lines: BomLine[]; total
     if (i.step == null) continue;
     const p = parts.parts[i.part]!; const c = color.get(i.color);
     const m = byStep.get(i.step) ?? new Map(); const k = `${i.part}:${i.color}`;
-    const e = m.get(k) ?? { designation: p.designation, name: p.name, color: c?.name ?? '', rgb: c?.rgb ?? '#888', count: 0 };
-    e.count++; m.set(k, e); byStep.set(i.step, m);
+    const e = m.get(k) ?? { designation: p.designation, name: p.name, color: c?.name ?? `Colour ${i.color}`, colorCode: i.color, rgb: c?.rgb ?? '#888888', alpha: c?.alpha ?? null, count: 0, ids: [] };
+    e.count++; e.ids.push(i.id); m.set(k, e); byStep.set(i.step, m);
   }
   let total = 0;
-  const steps = [...byStep.entries()].sort((a, b) => a[0] - b[0]).map(([index, m]) => { const added = [...m.values()].sort((a, b) => b.count - a.count); total += added.reduce((n, a) => n + a.count, 0); return { index, added, total }; });
+  const steps = [...byStep.entries()].sort((a, b) => a[0] - b[0]).map(([index, m]) => { const added = [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name) || a.colorCode - b.colorCode); total += added.reduce((n, a) => n + a.count, 0); return { index, added, total }; });
   return { lines: [...lines.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), total: parts.instances.length, steps };
 }
 

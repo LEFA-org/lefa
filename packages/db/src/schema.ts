@@ -953,3 +953,21 @@ export const projectSources = pgTable('project_sources', {
   sharedAt: ts('shared_at'),
   createdAt: createdAt(),
 }, (t) => [index('project_sources_project_idx').on(t.projectId), uniqueIndex('project_sources_url_idx').on(t.projectId, t.url).where(sql`${t.url} is not null`)]);
+
+// ── build ──
+// 조립 진행 (10-02): 사람 × 버전마다 지금 단계. 버전이 다르면 진행도 다르다 — v1의 진행은 v2에 쓰이지 않는다. total은 저장할 때의 단계 수 (다른 버전의 패키지를 읽지 않고 "3 of 8"을 말하려고)
+export const buildProgress = pgTable('build_progress', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').notNull().references(() => revisions.id, { onDelete: 'cascade' }),
+  step: integer('step').notNull().default(1),
+  total: integer('total').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.revisionId] }), index('build_progress_user_idx').on(t.userId, t.updatedAt)]);
+
+// 단계 이미지 (10-04): 만든 사람이 버전의 단계마다 붙이는 그림 (선택). step은 모델의 단계 번호(parts.json의 instance.step). 없으면 3D 단계가 그대로 보인다
+export const revisionStepImages = pgTable('revision_step_images', {
+  revisionId: uuid('revision_id').notNull().references(() => revisions.id, { onDelete: 'cascade' }),
+  step: integer('step').notNull(),
+  mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.revisionId, t.step] })]);
