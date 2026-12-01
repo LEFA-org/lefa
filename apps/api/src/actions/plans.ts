@@ -7,6 +7,7 @@ import { db } from '@api/lib/db';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { CURRENCIES, type Currency } from '@api/lib/parts/market';
 import { DEFAULT_PREFS, type PlanPrefs } from '@api/lib/parts/optimize';
+import { currentSnapshot } from '@api/lib/parts/snapshot';
 import { ownWanted } from '@api/lib/queries/parts';
 
 export type PlanState = { ok?: true; planId?: string; error?: string } | undefined;
@@ -28,8 +29,11 @@ export async function startPlan(listId: string, prefs?: Partial<PlanPrefs>, curr
   const [busy] = await db.select({ id: wantedPlans.id }).from(wantedPlans).where(and(eq(wantedPlans.listId, l.id), inArray(wantedPlans.status, ['queued', 'running'])));
   if (busy) return { ok: true, planId: busy.id };
   if (await rateLimited(`plan:${v.id}`, ...LIMITS.buyPlansPerUser)) return { error: SLOW_DOWN };
+  // 지금의 입력(편집 반영)을 계획에 그대로 저장한다 — 워커가 나중에 돌아도 이 입력으로 계산하고, 결과 · 내보내기가 이것과 맞는다
+  const snap = await currentSnapshot(l.id, v.id);
+  if (!snap.lines.length) return { error: 'Every line is left out. Include at least one line to plan.' };
   const planId = await db.transaction(async (tx) => {
-    const [p] = await tx.insert(wantedPlans).values({ listId: l.id, ownerId: v.id, prefs: cleanPrefs(prefs), currency: cur }).returning({ id: wantedPlans.id });
+    const [p] = await tx.insert(wantedPlans).values({ listId: l.id, ownerId: v.id, prefs: cleanPrefs(prefs), currency: cur, snapshot: { ...snap, takenAt: new Date().toISOString() } }).returning({ id: wantedPlans.id });
     await enqueue(tx, 'wanted_optimize', { planId: p!.id });
     return p!.id;
   });

@@ -567,6 +567,12 @@ export const wantedLines = pgTable('wanted_lines', {
 
 // ── 구매 계획 (lib/parts/optimize · plan). LEFA는 사지 않는다 — 무엇을 어떤 조건으로 사면 좋은지 계산해 BrickLink Wanted List로 넘긴다
 export type PlanPrefsJson = { visible: 'new' | 'any'; hiddenAnyColor: boolean; useMyParts: boolean; strictness: 'tight' | 'normal' | 'loose'; moulds: boolean };
+export type PlanSnapshotJson = {
+  takenAt: string; hash: string; ownedSubtracted: boolean; revisionId: string | null;
+  lines: { part: string; color: number; qty: number; cond: 'new' | 'used' | 'any' | null }[];
+  left: { part: string; color: number; qty: number; why: 'excluded' | 'received' }[];
+  owned: { part: string; color: number; qty: number; needsCheck: string | null }[];
+};
 export const wantedPlans = pgTable('wanted_plans', {
   id: id(),
   listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
@@ -578,7 +584,9 @@ export const wantedPlans = pgTable('wanted_plans', {
   progress: jsonb('progress').$type<{ asked: number; total: number }>(),
   plan: jsonb('plan'),
   // 시세 출처와 가장 오래된 시세의 시각 (화면에 "n시간 전 시세"로)
-  market: jsonb('market').$type<{ source: string; oldest: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin' } }>(),
+  market: jsonb('market').$type<{ source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number } }>(), // plan: newest · fx.rate
+  // plan: 계획을 누른 순간의 입력(편집 반영한 줄 · 내 부품 · 해시) — 결과와 내보내기가 항상 이 입력과 맞는다. 옛 계획은 null
+  snapshot: jsonb('snapshot').$type<PlanSnapshotJson>(),
   error: text('error'),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -953,3 +961,28 @@ export const projectSources = pgTable('project_sources', {
   sharedAt: ts('shared_at'),
   createdAt: createdAt(),
 }, (t) => [index('project_sources_project_idx').on(t.projectId), uniqueIndex('project_sources_url_idx').on(t.projectId, t.url).where(sql`${t.url} is not null`)]);
+
+// ── plan ── 구매 계획 (09-07~11): 사용자의 줄 편집 · 대체 부품 승인. 원래 Wanted List 줄 · 크리에이터의 BOM은 바꾸지 않는다
+export const wantedLineEdits = pgTable('wanted_line_edits', {
+  listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  excluded: boolean('excluded').notNull().default(false),
+  // 계획에 쓸 수량 (null이면 아직 받지 않은 만큼 그대로)
+  qty: integer('qty'),
+  // 줄마다 조건 (null이면 계획의 기본)
+  condition: text('condition').$type<'new' | 'used' | 'any'>(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);
+
+// 승인한 대체 부품: 줄(+보이는/안 보이는 자리)마다 하나. altId는 계획이 낸 제안의 번호(품목:색)
+export const wantedSubstitutions = pgTable('wanted_substitutions', {
+  listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  hidden: boolean('hidden').notNull().default(false),
+  altId: text('alt_id').notNull(),
+  kind: text('kind').$type<'mould' | 'alias' | 'colour'>().notNull(),
+  approvedAt: timestamp('approved_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.listId, t.part, t.color, t.hidden] }), index('wanted_substitutions_owner_idx').on(t.ownerId)]);

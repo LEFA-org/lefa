@@ -5,6 +5,7 @@ import type { Status } from '@api/lib/parts/compare';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
 import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
+import { buildReady, type BuildReady } from '@api/lib/parts/ready';
 import { postsForProject } from '@api/lib/queries/posts';
 import { bom, instructionsFile, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
@@ -47,11 +48,12 @@ export async function load({ params, sp }: LoadArgs) {
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
   // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다
   const comments = tab === 'overview' && !has3d ? await threads(viewerId, 'project', p.id) : null;
-  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number }> } | null = null;
+  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number }>; ready: BuildReady | null } | null = null;
   if (tab === 'parts' && parts && sel) {
     const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, sel.id), inventoryPieces(viewerId)]) : [null, 0];
     const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing }])) : undefined;
-    partsTab = { result, pieces, status };
+    const ready = viewerId && result ? await buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length }) : null; // plan: Build Ready 요약 (캐시된 시세만)
+    partsTab = { result, pieces, status, ready };
   }
   let threeD: { comments: Awaited<ReturnType<typeof threads>>; pins: ReturnType<typeof pinsFor> } | null = null;
   if (tab === '3d' && sel) {
