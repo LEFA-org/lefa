@@ -1,4 +1,5 @@
 // E2E를 개발 환경과 떨어뜨려 돌린다: 전용 DB(lefa_e2e) · 저장소(.storage-e2e) · 포트(API 3201 · 웹 3301).
+// 여럿이 함께 돌릴 때는 E2E_DB_NAME(lefa_e2e_<이름>) · E2E_API_PORT · E2E_WEB_PORT를 따로 준다.
 // 매번 마이그레이션 + 시드로 같은 데이터에서 시작한다 (E2E_REUSE=1이면 시드를 건너뛴다).
 //   pnpm e2e:isolated [--only <이름 일부 또는 태그>]
 import { execFileSync, spawn } from 'node:child_process';
@@ -8,10 +9,11 @@ const root = new URL('..', import.meta.url).pathname;
 const env = { ...process.env };
 if (existsSync(`${root}.env`)) for (const l of readFileSync(`${root}.env`, 'utf8').split('\n')) { const m = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/.exec(l); if (m && env[m[1]] === undefined) env[m[1]] = m[2].replace(/^['"]|['"]$/g, ''); }
 if (!env.DATABASE_URL) { console.error('DATABASE_URL is not set'); process.exit(1); }
-const dbUrl = new URL(env.DATABASE_URL); dbUrl.pathname = '/lefa_e2e';
+const DB_NAME = env.E2E_DB_NAME ?? 'lefa_e2e';
+const dbUrl = new URL(env.DATABASE_URL); dbUrl.pathname = `/${DB_NAME}`;
 const E2E_DB = dbUrl.toString();
 // 시드는 사용자를 비운다 — 전용 DB가 아니면 절대 돌리지 않는다
-if (!dbUrl.pathname.endsWith('_e2e')) throw new Error(`refusing to seed ${dbUrl.pathname}`);
+if (!/^\/lefa_e2e(_[a-z0-9]+)?$/.test(dbUrl.pathname)) throw new Error(`refusing to seed ${dbUrl.pathname}`);
 const API_PORT = env.E2E_API_PORT ?? '3201', WEB_PORT = env.E2E_WEB_PORT ?? '3301';
 const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_PORT, API_ORIGIN: `http://127.0.0.1:${API_PORT}`, BASE_URL: `http://localhost:${WEB_PORT}`, APP_URL: '',
   // AI 제안은 가짜 provider로 — E2E는 밖(Gemini)으로 아무것도 보내지 않는다
@@ -28,8 +30,8 @@ const sh = (cmd, args, extra = {}) => execFileSync(cmd, args, { cwd: root, stdio
 
 // 1. DB 준비
 const admin = new URL(E2E_DB); admin.pathname = '/postgres';
-const exists = execFileSync('psql', [admin.toString(), '-Atc', "select 1 from pg_database where datname = 'lefa_e2e'"]).toString().trim() === '1';
-if (!exists) sh('psql', [admin.toString(), '-c', 'create database lefa_e2e']);
+const exists = execFileSync('psql', [admin.toString(), '-Atc', `select 1 from pg_database where datname = '${DB_NAME}'`]).toString().trim() === '1';
+if (!exists) sh('psql', [admin.toString(), '-c', `create database ${DB_NAME}`]);
 sh('pnpm', ['-s', 'db:migrate']);
 if (env.E2E_REUSE !== '1') sh('pnpm', ['-s', '--filter', '@lefa/worker', 'seed', E2E_DB]);
 

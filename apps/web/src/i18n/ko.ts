@@ -2,9 +2,13 @@
 import type { Catalog } from '.';
 import { account } from './ko/account';
 import { discover } from './ko/discover';
+import { build } from './ko/build';
+import { guide } from './ko/guide';
 import { importing } from './ko/import';
+import { parts } from './ko/parts';
+import { plan } from './ko/plan';
 import { project } from './ko/project';
 import { shell } from './ko/shell';
 import { studio } from './ko/studio';
 
-export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account };
+export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide };
