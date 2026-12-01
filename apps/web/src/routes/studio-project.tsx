@@ -3,7 +3,7 @@ import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
-import { StepImagesField } from '@/components/build/StepImagesField';
+import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { PublishButton } from '@/components/studio/PublishButton';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';

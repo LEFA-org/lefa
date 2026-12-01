@@ -3,9 +3,9 @@
 import { ArrowLeft, ArrowRight, Check, FileText, ListOrdered, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
-import { StepParts } from '@/components/build/StepParts';
-import { StepStage } from '@/components/build/StepStage';
-import { useBuildProgress } from '@/components/build/useBuildProgress';
+import { StepParts } from '@/components/assembly/StepParts';
+import { StepStage } from '@/components/assembly/StepStage';
+import { useBuildProgress } from '@/components/assembly/useBuildProgress';
 import Link from '@/components/Link';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
