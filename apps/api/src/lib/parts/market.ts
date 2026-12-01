@@ -1,16 +1,20 @@
 // 구매 계획의 시세 — 출처(MARKET_PROVIDER): bricklink(키가 있으면 기본) · fake(개발 · E2E, 밖으로 묻지 않는다) · none.
-// 품목 · 색 · 조건 · 통화마다 24시간 캐시(사용자끼리 같이 쓴다), 하루 호출 한도(MARKET_DAILY_BUDGET, 기본 4,500 — BrickLink 하루 5,000회 안쪽)
+// BrickLink 호출을 아낀다: 품목 · 색 · 조건마다 7일 캐시(사용자끼리 같이 쓴다), USD로만 묻고 계획의 통화로는 환율로 바꾼다(통화끼리도 캐시를 같이 쓴다),
+// 하루 호출 한도(MARKET_DAILY_BUDGET, 기본 4,500 — BrickLink 하루 5,000회 안쪽)는 실제로 물을 때마다 하나씩 센다
 import { createHash } from 'node:crypto';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import { marketCalls, marketColors, marketQuotes } from '@lefa/db';
+import { marketCalls, marketColors, marketFx, marketQuotes } from '@lefa/db';
 import { bricklinkConfigured, knownColors, stockQuote } from '../bricklink';
 import { db } from '../db';
 import type { Cond, Market, Quote } from './optimize';
 
 export type Source = 'bricklink' | 'fake';
-export const FRESH_MS = 24 * 3600_000;
+/** 시세를 다시 묻기까지 — 부품 시세는 하루 단위로 거의 움직이지 않는다 (화면은 몇 일 전 값인지 보여 준다) */
+export const FRESH_MS = 7 * 24 * 3600_000;
 export const CURRENCIES = ['KRW', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
+/** BrickLink에 묻는 통화 */
+export const BASE: Currency = 'USD';
 
 export function marketSource(env: Record<string, string | undefined> = process.env): Source | null {
   const p = env.MARKET_PROVIDER;
@@ -19,6 +23,39 @@ export function marketSource(env: Record<string, string | undefined> = process.e
   return bricklinkConfigured() ? 'bricklink' : null;
 }
 const budget = () => Number(process.env.MARKET_DAILY_BUDGET ?? 4500);
+
+// ── 환율: 1 USD = rates[통화]. ECB 기준(Frankfurter, 키 없음)을 하루 한 번 받아 둔다. 못 받으면 마지막 값, 그것도 없으면 대략값
+export type Fx = { rates: Record<Currency, number>; date: string | null; from: 'ecb' | 'builtin' };
+const BUILTIN: Record<Currency, number> = { USD: 1, KRW: 1380, EUR: 0.92, GBP: 0.79, JPY: 150, CAD: 1.38, AUD: 1.53 };
+const FX_URL = `https://api.frankfurter.dev/v1/latest?base=USD&symbols=${CURRENCIES.filter((c) => c !== 'USD').join(',')}`;
+type Fetch = typeof fetch;
+let fxFetch: Fetch = (...a) => fetch(...a);
+/** 테스트에서 네트워크 대신 */
+export function setFxFetch(f: Fetch | null) { fxFetch = f ?? ((...a) => fetch(...a)); }
+const fullRates = (r: Record<string, number>) => Object.fromEntries(CURRENCIES.map((c) => [c, c === 'USD' ? 1 : Number(r[c]) > 0 ? Number(r[c]) : BUILTIN[c]])) as Record<Currency, number>;
+
+export async function fxRates(source: Source): Promise<Fx> {
+  if (source === 'fake') return { rates: BUILTIN, date: null, from: 'builtin' };
+  const [row] = await db.select().from(marketFx).where(eq(marketFx.base, 'USD'));
+  if (row && Date.now() - row.fetchedAt.getTime() < 24 * 3600_000) return { rates: fullRates(row.rates), date: row.date, from: 'ecb' };
+  try {
+    const res = await fxFetch(FX_URL, { signal: AbortSignal.timeout(5_000) });
+    const body = await res.json() as { date?: string; rates?: Record<string, number> };
+    if (!res.ok || !body.rates || !body.date) throw new Error(`rates ${res.status}`);
+    await db.insert(marketFx).values({ base: 'USD', date: body.date, rates: body.rates }).onConflictDoUpdate({ target: marketFx.base, set: { date: body.date, rates: body.rates, fetchedAt: new Date() } });
+    return { rates: fullRates(body.rates), date: body.date, from: 'ecb' };
+  } catch (e) {
+    console.error('[fx]', (e as Error).message);
+    return row ? { rates: fullRates(row.rates), date: row.date, from: 'ecb' } : { rates: BUILTIN, date: null, from: 'builtin' };
+  }
+}
+const money = (v: number, cur: Currency) => (cur === 'KRW' || cur === 'JPY' ? Math.round(v) : Math.round(v * 100) / 100);
+/** 저장된 시세(어느 통화든)를 계획의 통화로 */
+export function convertQuote(q: Quote, from: string, to: Currency, fx: Fx): Quote {
+  if (from === to) return q;
+  const k = fx.rates[to] / (fx.rates[from as Currency] ?? BUILTIN[from as Currency] ?? 1);
+  return { ...q, unit: money(q.unit * k, to), min: q.min === null ? null : money(q.min * k, to) };
+}
 
 // ── 가짜 시세: 같은 질문에는 늘 같은 대답. 흔한 색(LBG · 검정 · 흰색)은 싸고 많고, 몇 가지는 판매가 없다
 const RATE: Record<Currency, number> = { KRW: 1, USD: 1 / 1380, EUR: 1 / 1500, GBP: 1 / 1750, JPY: 0.108, CAD: 1 / 1000, AUD: 1 / 900 };
@@ -37,55 +74,58 @@ export const fakeMarket = {
   colors(itemId: string): { color: number; qty: number }[] { return COMMON_BL.map((c, i) => ({ color: c, qty: Math.round(1000 * (1 - i * 0.1) * (0.5 + seeded(`${itemId}:${c}`))) })).sort((a, b) => b.qty - a.qty); },
 };
 
-/** 캐시에서 읽은 시세 (fresh한 것만). 계획 하나가 쓰는 것을 한 번에 읽는다 */
-export async function cachedMarket(source: Source, currency: Currency, items: string[]): Promise<Market & { oldest: Date | null }> {
+/** 캐시에서 읽은 시세 (fresh한 것만, 어느 통화로 받았든 — 같은 칸이 여럿이면 가장 새것), 계획의 통화로 바꿔서. 계획 하나가 쓰는 것을 한 번에 읽는다 */
+export async function cachedMarket(source: Source, currency: Currency, items: string[]): Promise<Market & { oldest: Date | null; fx: Fx }> {
   const since = new Date(Date.now() - FRESH_MS);
   const ids = [...new Set(items)];
-  const [qs, cs] = ids.length ? await Promise.all([
-    db.select().from(marketQuotes).where(and(eq(marketQuotes.source, source), eq(marketQuotes.currency, currency), inArray(marketQuotes.itemId, ids), gt(marketQuotes.fetchedAt, since))),
-    db.select().from(marketColors).where(and(eq(marketColors.source, source), inArray(marketColors.itemId, ids), gt(marketColors.fetchedAt, since))),
-  ]) : [[], []];
-  const q = new Map(qs.map((r) => [`${r.itemId}:${r.color}:${r.condition}`, r.quote]));
+  const [qs, cs, fx] = await Promise.all([
+    ids.length ? db.select().from(marketQuotes).where(and(eq(marketQuotes.source, source), inArray(marketQuotes.itemId, ids), gt(marketQuotes.fetchedAt, since))) : [],
+    ids.length ? db.select().from(marketColors).where(and(eq(marketColors.source, source), inArray(marketColors.itemId, ids), gt(marketColors.fetchedAt, since))) : [],
+    fxRates(source),
+  ]);
+  const latest = new Map<string, (typeof qs)[number]>();
+  for (const r of qs) { const k = `${r.itemId}:${r.color}:${r.condition}`; const was = latest.get(k); if (!was || r.fetchedAt > was.fetchedAt) latest.set(k, r); }
+  const q = new Map([...latest].map(([k, r]) => [k, r.quote && convertQuote(r.quote, r.currency, currency, fx)]));
   const c = new Map(cs.map((r) => [r.itemId, r.colors]));
-  const oldest = qs.reduce<Date | null>((o, r) => (!o || r.fetchedAt < o ? r.fetchedAt : o), null);
-  return { quote: (i, col, cond) => q.get(`${i}:${col}:${cond}`), colors: (i) => c.get(i), oldest };
+  const oldest = [...latest.values()].reduce<Date | null>((o, r) => (!o || r.fetchedAt < o ? r.fetchedAt : o), null);
+  return { quote: (i, col, cond) => q.get(`${i}:${col}:${cond}`), colors: (i) => c.get(i), oldest, fx };
 }
 
-/** 오늘(UTC) 남은 호출을 n개까지 잡는다. 잡은 수를 돌려준다 */
-async function reserve(source: Source, n: number): Promise<number> {
-  if (source === 'fake') return n;
+/** 오늘(UTC) 한도 안이면 호출 하나를 센다 — 실제로 물을 때마다 (멈춰도 묻지 않은 것은 세지 않는다) */
+async function takeCall(source: Source): Promise<boolean> {
+  if (source === 'fake') return true;
   const day = new Date().toISOString().slice(0, 10);
-  const [r] = await db.insert(marketCalls).values({ source, day, calls: 0 }).onConflictDoUpdate({ target: [marketCalls.source, marketCalls.day], set: { calls: sql`${marketCalls.calls}` } }).returning();
-  const take = Math.max(0, Math.min(n, budget() - (r?.calls ?? 0)));
-  if (take) await db.update(marketCalls).set({ calls: sql`${marketCalls.calls} + ${take}` }).where(and(eq(marketCalls.source, source), eq(marketCalls.day, day)));
-  return take;
+  await db.insert(marketCalls).values({ source, day, calls: 0 }).onConflictDoNothing();
+  const r = await db.update(marketCalls).set({ calls: sql`${marketCalls.calls} + 1` })
+    .where(and(eq(marketCalls.source, source), eq(marketCalls.day, day), sql`${marketCalls.calls} < ${budget()}`)).returning({ calls: marketCalls.calls });
+  return r.length > 0;
 }
 
 /**
- * 모자란 시세를 물어 캐시에 넣는다. 한도를 넘는 것은 묻지 않는다(skipped). 하나가 실패해도 나머지는 계속한다.
+ * 모자란 시세를 USD로 물어 캐시에 넣는다. 한도를 넘는 것은 묻지 않는다(skipped). 하나가 실패해도 나머지는 계속한다.
  * onProgress: 물을 때마다 (화면의 "n / m")
  */
-export async function fetchMarket(source: Source, currency: Currency, need: { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[] }, onProgress?: (done: number) => Promise<void>): Promise<{ asked: number; skipped: number; failed: number }> {
+export async function fetchMarket(source: Source, need: { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[] }, onProgress?: (done: number) => Promise<void>): Promise<{ asked: number; skipped: number; failed: number }> {
   const jobs: (() => Promise<void>)[] = [
     ...need.colors.map((itemId) => async () => {
       const colors = source === 'fake' ? fakeMarket.colors(itemId) : await knownColors(itemId);
       await db.insert(marketColors).values({ source, itemId, colors }).onConflictDoUpdate({ target: [marketColors.source, marketColors.itemId], set: { colors, fetchedAt: new Date() } });
     }),
     ...need.quotes.map(({ itemId, blColor, cond }) => async () => {
-      const quote = source === 'fake' ? fakeMarket.quote(itemId, blColor, cond, currency) : await stockQuote(itemId, blColor, cond, currency);
-      await db.insert(marketQuotes).values({ source, itemId, color: blColor, condition: cond, currency, quote })
+      const quote = source === 'fake' ? fakeMarket.quote(itemId, blColor, cond, BASE) : await stockQuote(itemId, blColor, cond, BASE);
+      await db.insert(marketQuotes).values({ source, itemId, color: blColor, condition: cond, currency: BASE, quote })
         .onConflictDoUpdate({ target: [marketQuotes.source, marketQuotes.itemId, marketQuotes.color, marketQuotes.condition, marketQuotes.currency], set: { quote, fetchedAt: new Date() } });
     }),
   ];
-  const allowed = await reserve(source, jobs.length);
-  let done = 0; let failed = 0;
-  const queue = jobs.slice(0, allowed);
+  let done = 0; let failed = 0; let skipped = 0; let out = false;
+  const queue = [...jobs];
   // BrickLink에 한 번에 4개까지
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
     for (let j = queue.shift(); j; j = queue.shift()) {
+      if (out || !(await takeCall(source))) { out = true; skipped++; continue; }
       try { await j(); } catch (e) { failed++; if (failed === 1) console.error('[market]', (e as Error).message); }
-      done++; if (onProgress && (done % 10 === 0 || done === allowed)) await onProgress(done);
+      done++; if (onProgress && (done % 10 === 0 || done === jobs.length)) await onProgress(done);
     }
   }));
-  return { asked: done, skipped: jobs.length - allowed, failed };
+  return { asked: done, skipped, failed };
 }

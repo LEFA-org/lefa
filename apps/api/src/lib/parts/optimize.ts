@@ -83,7 +83,7 @@ export type Plan = {
 
 const key = (part: string, color: number) => `${part.toLowerCase()}:${color}`;
 const COND_ORDER: Cond[] = ['N', 'U'];
-/** 시세를 볼 색 후보 수 (안 보이는 자리) — BrickLink 호출을 아끼려고 흔한 색 몇 개만 */
+/** 안 보이는 자리에 볼 색 후보 수 (많이 나온 색부터, 충분히 있는 것이 나오면 멈춘다) */
 export const HIDDEN_COLOR_CANDIDATES = 4;
 
 export function rarityOf(q: Quote | null | undefined, need: number): Rarity {
@@ -124,26 +124,43 @@ function pick(options: Option[], need: number): Option | null {
   });
 }
 
-/** 시세를 물어야 할 것 — 워커가 이것을 채운 뒤 optimize를 다시 부른다. 안 보이는 자리는 먼저 색 목록, 그다음 흔한 색 몇 개의 시세 */
+/**
+ * 시세를 물어야 할 것 — 워커가 이것을 채운 뒤 다시 부르고, 더 물을 것이 없을 때 optimize한다. BrickLink 호출을 아끼려고 조금씩 묻는다:
+ *  - 보이는 자리: 원래 몰드만 먼저. 거기서 충분히 살 수 없을 때만 다른 몰드
+ *  - 안 보이는 자리: 색 목록 → 가장 많이 나온 색의 중고 → (모자라면) 새것 → 다음 색 … 충분히 있는 것이 나오면 멈춘다
+ *  - 견줄 값: 원래 번호 · 색 · 새것
+ */
 export function marketNeeds(input: PlanInput, market: Market): { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[] } {
   const colors = new Set<string>(); const quotes = new Map<string, { itemId: string; blColor: number; cond: Cond }>();
   const want = (itemId: string, blColor: number, cond: Cond) => { if (market.quote(itemId, blColor, cond) === undefined) quotes.set(`${itemId}:${blColor}:${cond}`, { itemId, blColor, cond }); };
-  const plan = allocate(input);
-  for (const a of plan) {
-    const conds = (hidden: boolean) => (hidden || input.prefs.visible === 'any' ? COND_ORDER : ['N' as const]);
+  const enough = (q: Quote | null | undefined, need: number) => !!q && q.qty >= need * 2;
+  for (const a of allocate(input)) {
     const cands = itemCandidates(input.cat, a.line.part, a.line.color, input.prefs.moulds);
     const bl = toBrickLink(input.cat, a.line.part, a.line.color).color;
-    if (a.visible > 0 && bl !== null) for (const c of cands) for (const cond of conds(false)) want(c.itemId, bl, cond);
-    if (a.hidden > 0) {
+    if (a.visible > 0 && bl !== null) {
+      const conds: Cond[] = input.prefs.visible === 'any' ? COND_ORDER : ['N'];
       for (const c of cands) {
-        if (bl !== null) for (const cond of COND_ORDER) want(c.itemId, bl, cond);
-        if (!input.prefs.hiddenAnyColor) continue;
-        const known = market.colors(c.itemId);
-        if (known === undefined) { colors.add(c.itemId); continue; }
-        for (const k of known.slice(0, HIDDEN_COLOR_CANDIDATES)) for (const cond of COND_ORDER) want(c.itemId, k.color, cond);
+        for (const cond of conds) want(c.itemId, bl, cond);
+        const qs = conds.map((cond) => market.quote(c.itemId, bl, cond));
+        if (qs.some((q) => q === undefined) || qs.some((q) => enough(q, a.visible))) break; // 아직 모르거나 이 몰드로 충분하다
       }
     }
-    // 손대지 않은 값(비교용): 원래 번호 · 색 · 새것
+    if (a.hidden > 0) {
+      hidden: for (const c of cands) {
+        let cols: number[];
+        if (input.prefs.hiddenAnyColor) {
+          const known = market.colors(c.itemId);
+          if (known === undefined) { colors.add(c.itemId); break; }
+          cols = known.slice(0, HIDDEN_COLOR_CANDIDATES).map((k) => k.color);
+          if (!cols.length && bl !== null) cols = [bl];
+        } else cols = bl === null ? [] : [bl];
+        for (const col of cols) for (const cond of ['U', 'N'] as const) {
+          const q = market.quote(c.itemId, col, cond);
+          if (q === undefined) { want(c.itemId, col, cond); break hidden; }
+          if (enough(q, a.hidden)) break hidden;
+        }
+      }
+    }
     if (bl !== null) want(cands[0]!.itemId, bl, 'N');
   }
   return { colors: [...colors], quotes: [...quotes.values()] };

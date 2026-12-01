@@ -225,6 +225,13 @@
       "when": 1796120114025,
       "tag": "0031_rate_hits_token_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796123100133,
+      "tag": "0032_market_fx",
+      "breakpoints": true
     }
   ]
 }

@@ -170,6 +170,7 @@ function Result({ d, plan, currency, settings }: { d: D; plan: Plan; currency: s
           </ul>}
           <p className="lf-caption lf-bp__fine">
             {market?.source === 'none' ? 'Prices aren’t connected yet, so there are no estimates.' : `Estimates from ${market?.source === 'fake' ? 'test prices' : 'BrickLink’s current stock'}${market?.oldest ? `, ${timeAgo(market.oldest)}` : ''}. Sellers set their own prices and shipping.`}
+            {market?.source === 'bricklink' && currency !== 'USD' && market.fx && ` Converted from US dollars at ${market.fx.from === 'ecb' && market.fx.date ? `the ECB rate of ${market.fx.date}` : 'an approximate rate'}.`}
             {t.unpriced > 0 && ` ${plural(t.unpriced, 'line')} ${t.unpriced === 1 ? 'has' : 'have'} no estimate${market?.skipped ? ' — today’s price checks ran out; plan again tomorrow' : ''}.`}
           </p>
         </section>

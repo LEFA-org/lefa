@@ -14,7 +14,7 @@ const url = process.env.DATABASE_URL_TEST;
 describe.skipIf(!url)('buy plans', () => {
   let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
   let plans: typeof import('../src/actions/plans'); let run: typeof import('../src/lib/parts/plan'); let bl: typeof import('../src/lib/bricklink');
-  let app: typeof import('../src/server')['default'];
+  let app: typeof import('../src/server')['default']; let market: typeof import('../src/lib/parts/market');
   let me = ''; let listId = ''; let storage = '';
   const stamp = Date.now();
 
@@ -26,7 +26,10 @@ describe.skipIf(!url)('buy plans', () => {
     writeFileSync(join(storage, 'catalog/ldraw.json'), JSON.stringify({ builtAt: '', colors: { 0: ['Black', '#000000'], 4: ['Red', '#FF0000'], 71: ['Light Bluish Grey', '#A0A5A9'] },
       parts: { '3001': ['Brick 2 x 4', '3001', null], '3023': ['Plate 1 x 2', '3023', null], '3023b': ['Plate 1 x 2 with Groove', '3023b', null], '3069b': ['Tile 1 x 2', '3069b', null] } }));
     o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db'));
-    plans = await import('../src/actions/plans'); run = await import('../src/lib/parts/plan'); bl = await import('../src/lib/bricklink');
+    plans = await import('../src/actions/plans'); run = await import('../src/lib/parts/plan'); bl = await import('../src/lib/bricklink'); market = await import('../src/lib/parts/market');
+    // 환율: 네트워크 대신 (1 USD = 1,300원)
+    market.setFxFetch(async () => Response.json({ amount: 1, base: 'USD', date: '2026-11-30', rates: { KRW: 1300, EUR: 0.9, GBP: 0.8, JPY: 150, CAD: 1.4, AUD: 1.5 } }));
+    await db.delete(t.marketFx);
     ({ default: app } = await import('../src/server'));
     const [u] = await db.insert(t.users).values({ email: `plan-${stamp}@t.local`, passwordHash: 'x' }).returning(); me = u!.id; viewer.id = me;
     await db.insert(t.profiles).values({ userId: me, displayName: 'Planner' });
@@ -45,7 +48,7 @@ describe.skipIf(!url)('buy plans', () => {
       { userId: me, part: '3069b', color: 4, qty: 9, source: 'bricklink', needsCheck: 'two LDraw matches' },
     ]);
   });
-  afterAll(() => { delete process.env.MARKET_PROVIDER; delete process.env.MARKET_DAILY_BUDGET; bl.setBricklinkFetch(null); });
+  afterAll(() => { delete process.env.MARKET_PROVIDER; delete process.env.MARKET_DAILY_BUDGET; bl.setBricklinkFetch(null); market.setFxFetch(null); });
 
   const planOf = async (id: string) => (await db.select().from(t.wantedPlans).where(o.eq(t.wantedPlans.id, id)))[0]!;
   const go = async (prefs?: Record<string, unknown>, currency = 'KRW') => {
@@ -111,6 +114,44 @@ describe.skipIf(!url)('buy plans', () => {
     asked.length = 0;
     const p2 = await go({}, 'USD');
     expect([p2.status, asked.length]).toEqual(['ready', 0]);
+  });
+
+  it('asks BrickLink in dollars once, shares that across currencies and for a week, and counts only the calls it made', async () => {
+    process.env.MARKET_PROVIDER = 'bricklink'; process.env.MARKET_DAILY_BUDGET = '100';
+    const asked: string[] = [];
+    bl.setBricklinkFetch(async (input) => {
+      const u = new URL(String(input)); asked.push(`${u.pathname}?${u.searchParams}`);
+      const data = u.pathname.endsWith('/colors') ? [{ color_id: 86, quantity: 900 }, { color_id: 11, quantity: 500 }]
+        : { qty_avg_price: '0.2000', min_price: '0.0500', unit_quantity: 40, total_quantity: 5000 };
+      return Response.json({ meta: { code: 200, message: 'OK' }, data });
+    });
+    for (const tb of [t.marketCalls, t.marketQuotes, t.marketColors]) await db.delete(tb).where(o.eq(tb.source, 'bricklink'));
+    const usd = await go({}, 'USD');
+    expect(usd.status).toBe('ready');
+    // 줄 둘: 2×4(보이는 2 · 안 보이는 3) — 견줄 값 · 색 목록 · 가장 많이 나온 색 중고 / 타일 — 견줄 값. 다른 몰드 · 다른 색은 묻지 않는다
+    expect(asked.map((a) => a.replace(/^\/api\/store\/v1\/items\/PART\//, '').replace(/&guide_type=stock|&currency_code=USD/g, '')).sort())
+      .toEqual(['3001/colors?', '3001/price?color_id=5&new_or_used=N', '3001/price?color_id=86&new_or_used=U', '3069b/price?color_id=5&new_or_used=N']);
+    expect(asked.every((a) => !a.includes('/price') || a.includes('currency_code=USD'))).toBe(true);
+    expect((await db.select().from(t.marketCalls).where(o.eq(t.marketCalls.source, 'bricklink')))[0]!.calls).toBe(asked.length); // 실제로 물은 만큼만 센다
+    // 원화로 다시: BrickLink에 묻지 않고 환율(ECB 날짜)로 바꾼다
+    asked.length = 0;
+    const krw = await go({}, 'KRW');
+    expect(asked).toEqual([]);
+    expect(krw.market).toMatchObject({ source: 'bricklink', fx: { date: '2026-11-30', from: 'ecb' } });
+    const unit = (p: typeof krw) => (p.plan as import('../src/lib/parts/optimize').Plan).lines.find((l) => l.part === '3069b')!.buys[0]!.unit;
+    expect([unit(usd), unit(krw)]).toEqual([0.2, 260]);
+    // 7일 안의 시세는 그대로 쓰고, 지나면 다시 묻는다
+    await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - 3 * 86_400_000) }).where(o.eq(t.marketQuotes.source, 'bricklink'));
+    await go({}, 'KRW'); expect(asked).toEqual([]);
+    await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - 8 * 86_400_000) }).where(o.eq(t.marketQuotes.source, 'bricklink'));
+    await go({}, 'KRW'); expect(asked.length).toBe(3); // 시세 셋 (색 목록은 아직 7일 안)
+    // 환율을 못 받으면 마지막으로 받은 값, 그것도 없으면 대략값이라고 적는다
+    market.setFxFetch(async () => { throw new Error('offline'); });
+    await db.update(t.marketFx).set({ fetchedAt: new Date(Date.now() - 2 * 86_400_000) });
+    expect((await go({}, 'KRW')).market).toMatchObject({ fx: { date: '2026-11-30', from: 'ecb' } });
+    await db.delete(t.marketFx);
+    expect((await go({}, 'KRW')).market).toMatchObject({ fx: { date: null, from: 'builtin' } });
+    market.setFxFetch(async () => Response.json({ amount: 1, base: 'USD', date: '2026-11-30', rates: { KRW: 1300, EUR: 0.9, GBP: 0.8, JPY: 150, CAD: 1.4, AUD: 1.5 } }));
   });
 
   it('exports the plan as a BrickLink Wanted List, only to its owner', async () => {

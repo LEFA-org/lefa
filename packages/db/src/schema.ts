@@ -568,7 +568,7 @@ export const wantedPlans = pgTable('wanted_plans', {
   progress: jsonb('progress').$type<{ asked: number; total: number }>(),
   plan: jsonb('plan'),
   // 시세 출처와 가장 오래된 시세의 시각 (화면에 "n시간 전 시세"로)
-  market: jsonb('market').$type<{ source: string; oldest: string | null; skipped: number }>(),
+  market: jsonb('market').$type<{ source: string; oldest: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin' } }>(),
   error: text('error'),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -590,6 +590,13 @@ export const marketColors = pgTable('market_colors', {
   colors: jsonb('colors').$type<{ color: number; qty: number }[]>().notNull(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.source, t.itemId] })]);
+// 환율: 1 USD가 각 통화로 얼마인지 (ECB 기준 Frankfurter, 하루 한 번). 시세는 USD로만 묻고 계획의 통화로 바꾼다
+export const marketFx = pgTable('market_fx', {
+  base: text('base').primaryKey(),
+  date: text('date').notNull(),
+  rates: jsonb('rates').$type<Record<string, number>>().notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
 // 하루 호출 수 (출처마다, UTC 날짜)
 export const marketCalls = pgTable('market_calls', {
   source: text('source').notNull(),
