@@ -7,7 +7,7 @@ import { db } from '../db';
 import { galleryFull, insertDraftPost, MAX_GALLERY } from '../project-media';
 import { imageSize } from '../image';
 import { uniqueSlug } from '../projects';
-import { put, read, remove, storagePath } from '../storage';
+import { children, put, read, remove, storagePath } from '../storage';
 import { stripImageMetadata } from '../strip-meta';
 import { openZip, resolveEntry, ZIP_LIMITS, type Zip } from './archive';
 import { PROVIDERS, type Candidate } from './providers';
@@ -299,7 +299,20 @@ export async function sweepImports(): Promise<number> {
     const unfinished = j.status === 'created' || j.status === 'ready';
     await setStats(j.id, { tempCleared: true }, unfinished ? { status: 'cancelled', error: `Not finished within ${IMPORT_KEEP.unfinishedDays} days, so it was cancelled and its temporary copies removed.` } : {});
   }
-  return old.length;
+  return old.length + await sweepOrphans();
+}
+
+/** 작업 행이 없어진 임시 파일 — 예전에 탈퇴한 계정이 남긴 압축 같은 것. 작업 ID(UUID) 폴더만 본다 */
+async function sweepOrphans(): Promise<number> {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  let n = 0;
+  for (const base of ['imports', 'media/imports']) {
+    const ids = (await children(base)).filter((d) => uuid.test(d));
+    if (!ids.length) continue;
+    const alive = new Set((await db.select({ id: importJobs.id }).from(importJobs).where(inArray(importJobs.id, ids))).map((r) => r.id));
+    for (const id of ids) if (!alive.has(id)) { await remove(`${base}/${id}`); n++; }
+  }
+  return n;
 }
 
 /** 작업의 임시 파일(압축 · 꺼낸 사진)을 지운다. 만든 프로젝트 · 게시물은 그대로 */

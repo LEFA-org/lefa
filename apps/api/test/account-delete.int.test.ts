@@ -69,6 +69,10 @@ describe.skipIf(!url)('deleting an account', () => {
     await db.insert(t.follows).values([{ followerId: ana.id, followeeId: ben.id }, { followerId: ben.id, followeeId: ana.id }]);
     await db.insert(t.saves).values({ userId: ben.id, targetKind: 'project', targetId: p!.id });
     await db.insert(t.wantedLists).values({ ownerId: ana.id, name: 'Wheels' });
+    // 올린 Instagram 압축과 거기서 꺼낸 사진
+    const [job] = await db.insert(t.importJobs).values({ userId: ana.id, source: 'instagram', title: 'Instagram', stats: { archives: [] } }).returning();
+    const archive = `imports/${job!.id}/archive-1.zip`; await storage.put(archive, Buffer.from('PK dms inside'));
+    const pulled = `media/imports/${job!.id}/a.jpg`; await storage.put(pulled, Buffer.from('jpeg'));
     const done = await order(ana.id, 'delivered'); const unpaid = await order(ana.id, 'awaiting_payment');
 
     expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', true])).toMatchObject({ ok: true });
@@ -87,6 +91,8 @@ describe.skipIf(!url)('deleting an account', () => {
     expect(said).toMatchObject({ body: '' }); expect(said!.deletedAt).not.toBeNull();
     expect(await db.select().from(t.comments).where(o.eq(t.comments.id, reply!.id))).toHaveLength(1); // 남의 답글은 남는다
     expect(await storage.exists(key)).toBeNull();
+    expect(await storage.exists(archive)).toBeNull(); // 압축도 남지 않는다
+    expect(await storage.exists(pulled)).toBeNull();
     // 주문: 남지만 받는 사람 · 연락처 · 주소는 가린다. 결제 전 주문은 취소
     const orders = await db.select().from(t.customerOrders).where(o.eq(t.customerOrders.buyerId, ana.id));
     expect(orders.find((x) => x.id === done.id)).toMatchObject({ state: 'delivered', shipName: 'Deleted account', shipPhone: '', shipAddress: '', totalKrw: 4000 });

@@ -118,6 +118,15 @@ describe.skipIf(!url)('import safety', () => {
     expect(await jobOf(stale)).toMatchObject({ status: 'cancelled', error: expect.stringMatching(/30 days/) });
     expect((await jobOf(fresh)).stats.tempCleared).toBeUndefined();
     expect(await storage.exists(`media/imports/${fresh}`)).not.toBeNull();
+    // 작업 행이 없어진 파일(예전에 탈퇴한 계정이 남긴 압축)도 지운다. 작업이 있는 것 · ID 모양이 아닌 폴더는 그대로
+    const gone = '0b9a3c52-1d4e-4f6a-9b7c-2e5d8f1a3c40';
+    await storage.put(`imports/${gone}/archive-1.zip`, new Uint8Array([1])); await storage.put(`media/imports/${gone}/x.jpg`, new Uint8Array([1]));
+    await storage.put(`imports/${fresh}/archive-1.zip`, new Uint8Array([1]));
+    await run.sweepImports();
+    expect(await storage.exists(`imports/${gone}`)).toBeNull();
+    expect(await storage.exists(`media/imports/${gone}`)).toBeNull();
+    expect(await storage.exists(`imports/${fresh}/archive-1.zip`)).not.toBeNull();
+    expect(await storage.exists('imports/safety')).not.toBeNull();
   });
 
   it('caps a project gallery at 100 photos', async () => {
