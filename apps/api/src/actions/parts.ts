@@ -8,24 +8,26 @@ import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { createWantedList, wantedPage } from '@api/lib/wanted';
 import { catalog, colorInfo, fromBrickLink, partInfo } from '@api/lib/parts/catalog';
-import { parseBrickLinkXml, parseRebrickableCsv } from '@api/lib/parts/io';
-import { REBRICKABLE_TO_LDRAW, REBRICKABLE_UNMATCHED } from '@api/lib/parts/rebrickable-colors';
-
-const UNMATCHED = new Set(REBRICKABLE_UNMATCHED);
+import { MAX_QTY, PART_ID, parseBrickLinkXml, parseRebrickableCsv } from '@api/lib/parts/io';
+import { mergeRows, rowsFromBrickLink, rowsFromRebrickable, UNKNOWN_COLOR, type ImportRow } from '@api/lib/parts/import-rows';
 import { buildThis, ownWanted } from '@api/lib/queries/parts';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
 export type PartsState = { ok?: boolean; error?: string; message?: string; duplicate?: true } | undefined;
-type Row = { part: string; color: number; qty: number; condition: 'new' | 'used'; source: string; sourceRef?: string | null; needsCheck?: string | null };
+type Row = Omit<ImportRow, 'sourceRef' | 'needsCheck'> & { sourceRef?: string | null; needsCheck?: string | null };
 const MAX_IMPORT = 5000;
-const UNKNOWN_COLOR = 16; // LDraw "Main colour" — 색을 모를 때 자리만 잡고 확인 필요로 둔다
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // 아이디가 uuid가 아니면 DB가 오류를 내니 먼저 거른다
+/** 색 칸: 비었거나 정수가 아니면 NaN — 빈 칸이 검정(0)이 되지 않게 */
+const colourField = (v: FormDataEntryValue | null) => { const s = String(v ?? '').trim(); return s === '' ? NaN : Number(s); };
 
 /** 같은 부품 · 색 · 상태가 있으면 수량을 더한다. 확인 필요 표시는 새 값이 있으면 덮어쓴다 */
-async function addRows(userId: string, rows: Row[]) {
+async function addRows(userId: string, all: Row[]) {
+  // 한 번의 insert에 같은 부품 · 색 · 상태가 둘이면 Postgres가 거부한다(BrickLink 목록에 같은 줄이 두 번 있을 때) — 먼저 합친다
+  const rows = mergeRows(all);
   for (let i = 0; i < rows.length; i += 500) {
     await db.insert(inventoryItems).values(rows.slice(i, i + 500).map((r) => ({ userId, part: r.part.toLowerCase(), color: r.color, condition: r.condition, qty: r.qty, source: r.source, sourceRef: r.sourceRef ?? null, needsCheck: r.needsCheck ?? null })))
       .onConflictDoUpdate({ target: [inventoryItems.userId, inventoryItems.part, inventoryItems.color, inventoryItems.condition],
-        set: { qty: sql`${inventoryItems.qty} + excluded.qty`, needsCheck: sql`coalesce(excluded.needs_check, ${inventoryItems.needsCheck})`, updatedAt: new Date() } });
+        set: { qty: sql`least(${inventoryItems.qty} + excluded.qty, 2000000000)`, needsCheck: sql`coalesce(excluded.needs_check, ${inventoryItems.needsCheck})`, updatedAt: new Date() } });
   }
 }
 
@@ -41,27 +43,17 @@ export async function importParts(_: PartsState, form: FormData): Promise<PartsS
   let text: string; try { text = await readUpload(form); } catch (e) { return { error: (e as Error).message }; }
   if (!text.trim()) return { error: 'Choose a file or paste the list.' };
   const cat = await catalog();
-  const rows: Row[] = []; let skipped = 0;
+  let rows: Row[] = []; let skipped = 0;
   if (format === 'bricklink') {
     const r = parseBrickLinkXml(text); skipped = r.skipped;
     if (!r.items.length) return { error: 'No parts found. Use a BrickLink Wanted List or Inventory XML.' };
-    for (const it of r.items.slice(0, MAX_IMPORT)) {
-      const m = fromBrickLink(cat, it.itemId, it.color);
-      rows.push({ part: m.part, color: m.color ?? UNKNOWN_COLOR, qty: it.qty, condition: it.condition === 'used' ? 'used' : 'new', source: 'bricklink', sourceRef: it.itemId, needsCheck: m.needsCheck });
-    }
+    skipped += Math.max(0, r.items.length - MAX_IMPORT); // 한도 밖의 줄도 건너뛴 것으로 센다
+    rows = rowsFromBrickLink(cat, r.items.slice(0, MAX_IMPORT));
   } else if (format === 'rebrickable') {
     let r; try { r = parseRebrickableCsv(text); } catch (e) { return { error: (e as Error).message }; }
     skipped = r.skipped; if (!r.items.length) return { error: 'No parts found in that CSV.' };
-    for (const it of r.items.slice(0, MAX_IMPORT)) {
-      const known = partInfo(cat, it.part).known;
-      // Rebrickable 색 번호 → LDraw 코드 (대부분 같지만 다른 것이 있다). 짝을 못 찾은 번호는 LDraw에 같은 코드가 있어도 확인 필요
-      const color = REBRICKABLE_TO_LDRAW[it.color] ?? it.color;
-      const colorKnown = !UNMATCHED.has(it.color) && !!cat.colors[String(color)];
-      // Rebrickable 번호는 대부분 BrickLink와 같다 — LDraw에 없으면 BrickLink 번호로 찾아본다
-      const m = known ? { part: it.part, needsCheck: null } : fromBrickLink(cat, it.part, null);
-      const checks = [m.needsCheck && !known ? m.needsCheck.replace(/; no colour given/, '') : null, colorKnown ? null : `Rebrickable colour ${it.color} has no LDraw match`].filter(Boolean);
-      rows.push({ part: m.part, color: colorKnown ? color : UNKNOWN_COLOR, qty: it.qty, condition: 'new', source: 'rebrickable', sourceRef: it.part, needsCheck: checks.length ? checks.join('; ') : null });
-    }
+    skipped += Math.max(0, r.items.length - MAX_IMPORT);
+    rows = rowsFromRebrickable(cat, r.items.slice(0, MAX_IMPORT));
   } else return { error: 'Pick a format.' };
   // 같은 목록(부품 · 색 · 상태 · 수량이 모두 같은)을 전에 가져왔으면 한 번 더 묻는다 — 그대로 더하면 수량이 두 배가 된다
   const hash = createHash('sha256').update(rows.map((r) => `${r.part}|${r.color}|${r.condition}|${r.qty}`).sort().join('\n')).digest('hex');
@@ -79,12 +71,12 @@ export async function importParts(_: PartsState, form: FormData): Promise<PartsS
 export async function addPart(_: PartsState, form: FormData): Promise<PartsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
   const raw = String(form.get('part') ?? '').trim().toLowerCase().replace(/\.dat$/, '');
-  const color = Number(form.get('color')); const qty = Math.floor(Number(form.get('qty')));
+  const color = colourField(form.get('color')); const qty = Math.floor(Number(form.get('qty')));
   const condition = form.get('condition') === 'used' ? 'used' : 'new';
-  if (!raw) return { error: 'Enter a part number.' };
-  if (!Number.isFinite(qty) || qty < 1 || qty > 100000) return { error: 'Enter a quantity from 1.' };
+  if (!raw || !PART_ID.test(raw)) return { error: 'Enter a part number.' };
+  if (!Number.isFinite(qty) || qty < 1 || qty > MAX_QTY) return { error: `Enter a quantity from 1 to ${MAX_QTY.toLocaleString('en')}.` };
   const cat = await catalog();
-  if (!cat.colors[String(color)]) return { error: 'Pick a colour.' };
+  if (!Number.isInteger(color) || !cat.colors[String(color)]) return { error: 'Pick a colour.' };
   let part = raw; let needsCheck: string | null = null;
   if (!partInfo(cat, raw).known) { const m = fromBrickLink(cat, raw, null); part = m.part; needsCheck = partInfo(cat, part).known ? (m.needsCheck?.replace(/; no colour given|no colour given/, '') || null) : `part ${raw} isn’t in the LDraw library`; }
   await addRows(v.id, [{ part, color, qty, condition, source: 'manual', needsCheck }]);
@@ -94,8 +86,10 @@ export async function addPart(_: PartsState, form: FormData): Promise<PartsState
 
 export async function setPartQty(id: string, qty: number): Promise<PartsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  // 숫자가 아닌 값(null · 글자)은 Math.floor가 0으로 읽어 줄을 지워 버린다 — 먼저 거른다
+  if (typeof qty !== 'number' || !UUID.test(String(id))) return { error: 'Enter a quantity from 0.' };
   const q = Math.floor(qty);
-  if (!Number.isFinite(q) || q < 0 || q > 100000) return { error: 'Enter a quantity from 0.' };
+  if (!Number.isFinite(q) || q < 0 || q > MAX_QTY) return { error: `Enter a quantity from 0 to ${MAX_QTY.toLocaleString('en')}.` };
   if (q === 0) await db.delete(inventoryItems).where(and(eq(inventoryItems.id, id), eq(inventoryItems.userId, v.id)));
   else await db.update(inventoryItems).set({ qty: q, updatedAt: new Date() }).where(and(eq(inventoryItems.id, id), eq(inventoryItems.userId, v.id)));
   revalidatePath('/library');
@@ -106,6 +100,7 @@ export async function removePart(id: string): Promise<PartsState> { return setPa
 /** 확인이 필요한 줄: 사용자가 맞는 LDraw 부품을 고르거나(빈 값이면 그대로 맞다고) 확정한다 */
 export async function confirmPart(id: string, part: string | null): Promise<PartsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  if (!UUID.test(String(id))) return { error: 'That line is gone.' };
   const [row] = await db.select().from(inventoryItems).where(and(eq(inventoryItems.id, id), eq(inventoryItems.userId, v.id))); if (!row) return { error: 'That line is gone.' };
   const cat = await catalog(); const target = (part ?? row.part).toLowerCase();
   if (!partInfo(cat, target).known) return { error: `${target} isn’t in the LDraw library.` };
@@ -157,6 +152,7 @@ export async function receiveWanted(listId: string): Promise<PartsState> {
 
 export async function deleteWanted(listId: string): Promise<PartsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  if (!UUID.test(String(listId))) return { error: 'That list is gone.' };
   await db.delete(wantedLists).where(and(eq(wantedLists.id, listId), eq(wantedLists.ownerId, v.id)));
   redirect('/library?tab=wanted');
 }
@@ -164,11 +160,11 @@ export async function deleteWanted(listId: string): Promise<PartsState> {
 /** 부품 페이지에서 Wanted List에 더하기 — listId가 비면 "My wanted parts" 목록을 만든다 */
 export async function addToWanted(_: PartsState, form: FormData): Promise<PartsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
-  const part = String(form.get('part') ?? '').toLowerCase(); const color = Number(form.get('color')); const qty = Math.floor(Number(form.get('qty')));
+  const part = String(form.get('part') ?? '').toLowerCase(); const color = colourField(form.get('color')); const qty = Math.floor(Number(form.get('qty')));
   const cat = await catalog();
   if (!partInfo(cat, part).known) return { error: 'Unknown part.' };
-  if (!cat.colors[String(color)]) return { error: 'Pick a colour.' };
-  if (!Number.isFinite(qty) || qty < 1 || qty > 100000) return { error: 'Enter a quantity from 1.' };
+  if (!Number.isInteger(color) || !cat.colors[String(color)]) return { error: 'Pick a colour.' };
+  if (!Number.isFinite(qty) || qty < 1 || qty > MAX_QTY) return { error: `Enter a quantity from 1 to ${MAX_QTY.toLocaleString('en')}.` };
   let listId = String(form.get('list') ?? '');
   if (listId) { if (!(await ownWanted(v.id, listId))) return { error: 'That list is gone.' }; }
   else { const [l] = await db.insert(wantedLists).values({ ownerId: v.id, name: 'My wanted parts' }).returning(); listId = l!.id; }
