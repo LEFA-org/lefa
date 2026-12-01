@@ -102,12 +102,26 @@ describe('optimize', () => {
 
   it('asks about other moulds only when the original one can’t fill the line', () => {
     const inp = input({ lines: [{ part: '3023', color: 4, qty: 30 }] });
-    const ask = (m: Market) => marketNeeds(inp, m).quotes.map((q) => `${q.itemId}:${q.blColor}:${q.cond}`);
+    // 새것만 본다 (중고는 "중고를 허용하면" 안내용으로 따로 묻는다 — 아래 테스트)
+    const ask = (m: Market) => marketNeeds(inp, m).quotes.filter((q) => q.cond === 'N').map((q) => `${q.itemId}:${q.blColor}:${q.cond}`);
     expect(ask(NO_MARKET)).toEqual(['3023:5:N']);
     expect(ask(market({ '3023:5:N': [5, 5000, 80] }))).toEqual([]); // 충분하다 — 3023b는 묻지 않는다
     expect(ask(market({ '3023:5:N': [5, 20, 2] }))).toEqual(['3023b:5:N']); // 모자라다
-    expect(ask(market({ '3023:5:N': [5, 20, 2] }))).toHaveLength(1);
-    expect(ask({ ...market({ '3023:5:N': [5, 20, 2] }) })).not.toContain('3023:5:U'); // 새것만이면 중고는 묻지 않는다
+  });
+
+  it('with new only, compares used prices for the costliest lines and says what allowing used would save', () => {
+    const inp = input({ lines: [{ part: '3001', color: 4, qty: 2 }, { part: '3069b', color: 4, qty: 10 }, { part: '3023', color: 4, qty: 1 }] });
+    const ask = (m: Market) => marketNeeds({ ...inp, prefs: { ...DEFAULT_PREFS, moulds: false } }, m).quotes.map((q) => `${q.itemId}:${q.blColor}:${q.cond}`);
+    // 새것 시세를 다 알기 전에는 중고를 묻지 않는다
+    expect(ask(market({ '3001:5:N': [5000, 100, 9] }))).toEqual(['3069b:5:N', '3023:5:N']);
+    // 다 알면 비용이 큰 줄부터 (새것이 없는 줄이 맨 앞) 중고
+    const n: Record<string, [number, number, number] | null> = { '3001:5:N': [5000, 100, 9], '3069b:5:N': [10, 9000, 50], '3023:5:N': null };
+    expect(ask(market(n))).toEqual(['3023:5:U', '3001:5:U', '3069b:5:U']);
+    const p = optimize({ ...inp, prefs: { ...DEFAULT_PREFS, moulds: false } }, market({ ...n, '3001:5:U': [300, 500, 40], '3069b:5:U': [9.5, 9000, 50], '3023:5:U': [20, 300, 10] }));
+    // 2×4: 새것 5000 → 중고 300 (줄 9,400 절약), 타일: 5%밖에 안 싸서 그대로, 3023: 중고로만 판다
+    expect(p.used).toEqual({ saving: 9400, lines: 1, onlyUsed: 1, checked: 3 });
+    expect(p.lines.every((l) => l.buys.every((b) => b.condition === 'N' || b.unit === null))).toBe(true); // 이 계획 자체는 새것만
+    expect(optimize({ ...inp, prefs: { ...DEFAULT_PREFS, visible: 'any' } }, market(n)).used).toBeUndefined();
   });
 
   it('writes BrickLink lines with MAXPRICE, condition and the reasons, and splits hard-to-find lines', () => {

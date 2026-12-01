@@ -79,10 +79,17 @@ export type Plan = {
   savings: Savings;
   /** 먼저 볼 줄 — 확인 필요 · 못 구함 · 희소 · 비용이 몰린 줄 */
   review: { part: string; color: number; why: 'check' | 'unavailable' | 'rare' | 'scarce' | 'costly'; share?: number }[];
+  /**
+   * 보이는 자리를 새것만으로 계획했을 때: 중고도 허용하면 얼마나 줄어드는지 (비싼 줄 몇 개만 중고 시세를 본다 — USED_CHECK_LINES).
+   * lines: 중고가 훨씬 싼 줄, onlyUsed: 새것은 팔지 않고 중고만 있는 줄, checked: 중고 시세를 본 줄
+   */
+  used?: { saving: number; lines: number; onlyUsed: number; checked: number };
 };
 
 const key = (part: string, color: number) => `${part.toLowerCase()}:${color}`;
 const COND_ORDER: Cond[] = ['N', 'U'];
+/** 새것만일 때 중고 시세를 견줘 볼 줄 수 — 비용이 큰 줄부터 (BrickLink 호출을 계획 하나에 이만큼만 더 쓴다) */
+export const USED_CHECK_LINES = 40;
 /** 안 보이는 자리에 볼 색 후보 수 (많이 나온 색부터, 충분히 있는 것이 나오면 멈춘다) */
 export const HIDDEN_COLOR_CANDIDATES = 4;
 
@@ -129,6 +136,7 @@ function pick(options: Option[], need: number): Option | null {
  *  - 보이는 자리: 원래 몰드만 먼저. 거기서 충분히 살 수 없을 때만 다른 몰드
  *  - 안 보이는 자리: 색 목록 → 가장 많이 나온 색의 중고 → (모자라면) 새것 → 다음 색 … 충분히 있는 것이 나오면 멈춘다
  *  - 견줄 값: 원래 번호 · 색 · 새것
+ *  - 새것만일 때: 새것 시세를 다 안 뒤, 비용이 큰 줄(새것이 없는 줄 먼저)의 중고 — "중고를 허용하면" 안내용
  */
 export function marketNeeds(input: PlanInput, market: Market): { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[] } {
   const colors = new Set<string>(); const quotes = new Map<string, { itemId: string; blColor: number; cond: Cond }>();
@@ -163,7 +171,22 @@ export function marketNeeds(input: PlanInput, market: Market): { colors: string[
     }
     if (bl !== null) want(cands[0]!.itemId, bl, 'N');
   }
+  if (input.prefs.visible === 'new') for (const x of usedCheckLines(input, market) ?? []) want(x.itemId, x.blColor, 'U');
   return { colors: [...colors], quotes: [...quotes.values()] };
+}
+
+/** 중고 시세를 견줘 볼 보이는 줄: 새것 비용이 큰 줄부터 USED_CHECK_LINES개 (새것이 없는 줄이 맨 앞). 새것 시세를 아직 다 모르면 null */
+function usedCheckLines(input: PlanInput, market: Market): { itemId: string; blColor: number }[] | null {
+  const rows: { itemId: string; blColor: number; weight: number }[] = [];
+  for (const a of allocate(input)) {
+    if (a.visible <= 0) continue;
+    const bl = toBrickLink(input.cat, a.line.part, a.line.color).color; if (bl === null) continue;
+    const itemId = itemCandidates(input.cat, a.line.part, a.line.color, false)[0]!.itemId;
+    const n = market.quote(itemId, bl, 'N');
+    if (n === undefined) return null;
+    rows.push({ itemId, blColor: bl, weight: n ? n.unit * a.visible : Infinity });
+  }
+  return rows.sort((x, y) => y.weight - x.weight).slice(0, USED_CHECK_LINES);
 }
 
 type Alloc = { line: WantLine; need: number; hiddenTotal: number; ownSame: number; ownOther: { part: string; color: number; qty: number }[]; visible: number; hidden: number };
@@ -309,7 +332,23 @@ export function optimize(input: PlanInput, market: Market): Plan {
     }
   }
   const round = (n: number) => Math.round(n * 100) / 100;
+  // 새것만이면: 같은 시세로 중고도 허용한 계획과 줄마다 견준다
+  let used: Plan['used'];
+  if (prefs.visible === 'new') {
+    const alt = optimize({ ...input, prefs: { ...prefs, visible: 'any' } }, market);
+    used = { saving: 0, lines: 0, onlyUsed: 0, checked: 0 };
+    const checked = new Set((usedCheckLines(input, market) ?? []).filter((x) => market.quote(x.itemId, x.blColor, 'U') !== undefined).map((x) => `${x.itemId}:${x.blColor}`));
+    used.checked = checked.size;
+    lines.forEach((l, i) => {
+      const b = alt.lines[i]!;
+      if (!b.buys.some((x) => !x.hidden && x.condition === 'U')) return;
+      if (l.cost === null && b.cost !== null) used!.onlyUsed++;
+      else if (l.cost !== null && b.cost !== null && b.cost < l.cost) { used!.saving += l.cost - b.cost; used!.lines++; }
+    });
+    used.saving = round(used.saving);
+  }
   return {
+    used,
     lines,
     totals: {
       naive: naiveAll === null ? null : round(naiveAll), cost: cost === null ? null : round(cost), priced: priced.length, unpriced: lines.length - priced.length,

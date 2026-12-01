@@ -128,9 +128,10 @@ describe.skipIf(!url)('buy plans', () => {
     for (const tb of [t.marketCalls, t.marketQuotes, t.marketColors]) await db.delete(tb).where(o.eq(tb.source, 'bricklink'));
     const usd = await go({}, 'USD');
     expect(usd.status).toBe('ready');
-    // 줄 둘: 2×4(보이는 2 · 안 보이는 3) — 견줄 값 · 색 목록 · 가장 많이 나온 색 중고 / 타일 — 견줄 값. 다른 몰드 · 다른 색은 묻지 않는다
+    // 줄 둘: 2×4(보이는 2 · 안 보이는 3) — 견줄 값 · 색 목록 · 가장 많이 나온 색 중고 / 타일 — 견줄 값. 다른 몰드 · 다른 색은 묻지 않는다.
+    // 새것만이라 보이는 줄의 중고도 (“중고를 허용하면” 안내)
     expect(asked.map((a) => a.replace(/^\/api\/store\/v1\/items\/PART\//, '').replace(/&guide_type=stock|&currency_code=USD/g, '')).sort())
-      .toEqual(['3001/colors?', '3001/price?color_id=5&new_or_used=N', '3001/price?color_id=86&new_or_used=U', '3069b/price?color_id=5&new_or_used=N']);
+      .toEqual(['3001/colors?', '3001/price?color_id=5&new_or_used=N', '3001/price?color_id=5&new_or_used=U', '3001/price?color_id=86&new_or_used=U', '3069b/price?color_id=5&new_or_used=N', '3069b/price?color_id=5&new_or_used=U']);
     expect(asked.every((a) => !a.includes('/price') || a.includes('currency_code=USD'))).toBe(true);
     expect((await db.select().from(t.marketCalls).where(o.eq(t.marketCalls.source, 'bricklink')))[0]!.calls).toBe(asked.length); // 실제로 물은 만큼만 센다
     // 원화로 다시: BrickLink에 묻지 않고 환율(ECB 날짜)로 바꾼다
@@ -144,7 +145,7 @@ describe.skipIf(!url)('buy plans', () => {
     await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - 3 * 86_400_000) }).where(o.eq(t.marketQuotes.source, 'bricklink'));
     await go({}, 'KRW'); expect(asked).toEqual([]);
     await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - 8 * 86_400_000) }).where(o.eq(t.marketQuotes.source, 'bricklink'));
-    await go({}, 'KRW'); expect(asked.length).toBe(3); // 시세 셋 (색 목록은 아직 7일 안)
+    await go({}, 'KRW'); expect(asked.length).toBe(5); // 시세 다섯 (색 목록은 아직 7일 안)
     // 환율을 못 받으면 마지막으로 받은 값, 그것도 없으면 대략값이라고 적는다
     market.setFxFetch(async () => { throw new Error('offline'); });
     await db.update(t.marketFx).set({ fetchedAt: new Date(Date.now() - 2 * 86_400_000) });
