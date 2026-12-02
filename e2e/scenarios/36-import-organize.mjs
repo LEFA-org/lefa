@@ -73,6 +73,18 @@ export default {
     await shot('merge-menu');
     await p.keyboard.press('Escape');
 
+    // 게시물을 제작 기록으로: 눈에 띄는 버튼 · 배지 · 설명, 되돌리면 원래대로
+    const item0 = groups.nth(0).locator('.lf-im-item').first();
+    await item0.getByRole('button', { name: 'Use as build log' }).click();
+    await p.waitForTimeout(200);
+    expect(await item0.getByRole('button', { name: 'Used as build log' }).getAttribute('aria-pressed') === 'true', 'the build log button does not show it is on');
+    expect(await item0.getAttribute('data-role') === 'build_log' && (await item0.innerText()).includes('Build log'), 'a post used as a build log is not marked');
+    expect(/dated entry in the build log/.test(await item0.innerText()), 'the post does not say what a build log entry is');
+    expect(/1 build log/.test(await groups.nth(0).locator('header').innerText()), 'the group does not count its build logs');
+    await shot('build-log');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    expect(await item0.getByRole('button', { name: 'Use as build log' }).count() === 1, 'Ctrl+Z did not turn the build log off');
+
     // 묶음 없애기도 되돌린다
     await groups.nth(2).getByRole('button', { name: 'Group actions' }).click();
     await p.getByRole('menuitem', { name: /Remove group/ }).click();
