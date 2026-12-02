@@ -15,7 +15,7 @@
 
 | 영역 | Done | Partial | Missing | Human |
 | --- | ---: | ---: | ---: | ---: |
-| 01 기반 | 7 | 1 | 2 | 0 |
+| 01 기반 | 7 | 3 | 0 | 0 |
 | 02 계정 | 8 | 0 | 0 | 1 |
 | 03 커뮤니티 | 10 | 0 | 0 | 0 |
 | 04 프로젝트 · Studio | 10 | 0 | 0 | 0 |
@@ -57,8 +57,8 @@
 | 01-05 | Done | E2E `29-mobile-a11y`: 390×844 터치 화면에서 같은 화면들이 가로로 넘치지 않고, 아래 탭으로 Search · Library · Explore를 오간다 |
 | 01-06 | Done | 코드 안 링크는 모두 있는 라우트를 가리킨다. 휴대폰 Profile 탭이 `/@handle`에서 현재로 표시되고, 내 프로필 ⋯ 메뉴에서 Studio · 주문 · (staff) Ops · 설정 · 로그아웃으로 간다(휴대폰엔 머리 계정 메뉴가 없다). E2E `17-navigation`: 머리 · Studio · 설정 메뉴가 열리고 현재로 표시, 휴대폰 경로 |
 | 01-07 | Done | `lib/env.ts`: `LEFA_ENV`(development · test · staging · production). 배포 환경은 https `APP_URL` · `DATABASE_URL` · `API_ORIGIN` · `STORAGE_DIR` · `NODE_ENV=production`이 없거나 테스트 DB면 API · 워커가 뜨지 않고 seed를 거절한다. 실제 결제는 production에서만. 오류 · 작업 로그는 비밀(주소 비밀번호 · 토큰 · code)을 가린다. 쓰지 않던 `SESSION_SECRET` 제거(`env.test.ts`) |
-| 01-08 | Missing | 배포 설정 · 헬스 체크 · 롤백 없음 |
-| 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 — 계획상 7단계(운영 인프라, 01-08 배포와 함께). 저장소 업체를 먼저 정해야 한다(사람) |
+| 01-08 | Partial | `scripts/deploy.sh`(setup · deploy · rollback · status): 서버에 릴리스 폴더와 `current` 링크, 설치 · 빌드 · `pg_dump` 백업 · 마이그레이션 · systemd 재시작 · 응답 확인(`/api/search`와 웹 `/`), 응답이 없으면 직전 릴리스로 되돌린다. `.github/workflows/deploy.yml`: main의 CI가 통과하면 SSH로 자동 배포(배포 전용 키는 저장소 Secrets, 더 새 커밋이 있으면 건너뜀). EC2 한 대(Ubuntu 26.04 · 2GiB · `lefa.pics` — Cloudflare Tunnel → nginx → web)에 2026-12-02 첫 배포와 자동 배포를 확인했다. 시험하지 못한 것: 응답 없는 새 릴리스의 자동 복구(롤백은 DB 마이그레이션을 되돌리지 않는다). 남은 것: 전용 헬스 엔드포인트, 스테이징, 메모리(2GiB에서 전환 뒤 응답 확인이 약 90초), SSH 22번이 모든 IP에 열려 있음, 서버 `.env`의 비밀(Google 로그인 · 메일) 채우기, 모니터링 · 알림 |
+| 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 — 계획상 7단계(운영 인프라, 01-08 배포와 함께). 저장소 업체를 먼저 정해야 한다(사람). 배포 때마다 마이그레이션 전에 `pg_dump`를 서버 디스크에 남기지만(최근 10개) 오프사이트 백업은 아니다 |
 | 01-10 | Partial | `MAIL_PROVIDER=smtp`로 실제 발송(`lib/outbox.ts`, nodemailer — Gmail은 앱 비밀번호). 가입 확인 · 비밀번호 재설정 · 데이터 준비 · 알림 메일이 같은 길을 쓰고, 보내기가 실패해도 가입 · 재설정 · 내보내기는 막지 않으며 실패한 알림은 "보냈다"고 적지 않아 다시 시도한다(`mail.test.ts`). 테스트 메일이 Gmail 받은편지함에 도착(2026-12-02). 기본은 `log`이고 테스트 · E2E는 늘 `log`다. 남은 것: 앱의 실제 가입 · 재설정 흐름으로 도착 확인, 도메인 발신 주소 + SPF · DKIM, 운영용 서비스(개인 Gmail은 하루 약 500통), 주문 · 견적 메일(직접 판매를 켤 때) |
 
 ## 02 계정 · 프로필 · 개인정보
