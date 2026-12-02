@@ -19,6 +19,7 @@ import { ProgressCard } from '@/components/assembly/ProgressCard';
 import { StepParts } from '@/components/assembly/StepParts';
 import { StepStage } from '@/components/assembly/StepStage';
 import { useBuildProgress } from '@/components/assembly/useBuildProgress';
+import { BuildReady } from '@/components/parts/BuildReady';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ShareButton, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
@@ -488,6 +489,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, has3d,
         </a>
       </div>
       <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
+      <BuildReady projectId={projectId} revisionId={revisionId} ready={data?.ready ?? null} signedIn={!!viewerId} />
       <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined}
         extra={colour ? (l) => { const c = colour.lines[`${l.designation.toLowerCase()}:${l.color.code}`]; return c ? <ColourChoice revisionId={revisionId} line={l} state={c} palette={colour.palette} /> : null; } : undefined} />
     </div>

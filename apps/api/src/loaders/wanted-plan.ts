@@ -4,8 +4,11 @@ import { requireViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { catalog, colorInfo } from '@api/lib/parts/catalog';
 import { CURRENCIES, marketSource } from '@api/lib/parts/market';
-import { DEFAULT_PREFS, type Plan, type PlanPrefs } from '@api/lib/parts/optimize';
-import { latestPlan, modelUsage } from '@api/lib/parts/plan';
+import { DEFAULT_PREFS, type PlanPrefs } from '@api/lib/parts/optimize';
+import { quickEstimate, preferredCurrency, isCurrency } from '@api/lib/parts/estimate';
+import { modelUsage } from '@api/lib/parts/plan';
+import { planView } from '@api/lib/parts/plan-view';
+import { currentSnapshot } from '@api/lib/parts/snapshot';
 import { wantedList } from '@api/lib/queries/parts';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -22,14 +25,21 @@ export async function load({ params }: LoadArgs) {
     const u = rv?.key ? await modelUsage(rv.key).catch(() => null) : null;
     model = { linked: !!rv?.key, visibility: !!u?.usage, hidden: u?.usage ? [...u.usage.values()].reduce((s, x) => s + x.hidden, 0) : 0 };
   }
-  const p = await latestPlan(id);
+  const { row: p, plan, summary, current } = await planView(id, v.id);
   const cat = await catalog();
-  // 색 견본: 계획에 나온 LDraw 색의 RGB
+  // 색 견본: 계획에 나온 LDraw 색의 RGB (제안의 색도)
   const rgb: Record<number, string> = {};
-  for (const ln of (p?.plan as Plan | null)?.lines ?? []) { rgb[ln.color] = colorInfo(cat, ln.color).rgb; for (const b of ln.buys) if (b.color !== null) rgb[b.color] = colorInfo(cat, b.color).rgb; }
+  for (const ln of plan?.lines ?? []) { rgb[ln.color] = colorInfo(cat, ln.color).rgb; for (const b of ln.buys) { if (b.color !== null) rgb[b.color] = colorInfo(cat, b.color).rgb; for (const a of b.alts) if (a.color !== null) rgb[a.color] = colorInfo(cat, a.color).rgb; } }
+  // 지금의 입력 (09-10): 편집을 반영한 줄. 계획이 이것과 다르면 오래된 계획이다. 계획 전에는 캐시된 시세만으로 어림값 (09-11)
+  const snap = await currentSnapshot(id, v.id);
+  const cur = isCurrency(p?.currency) ? p.currency : await preferredCurrency(v.id);
+  const estimate = p?.status === 'ready' ? null : await quickEstimate(snap.lines.map((x) => ({ part: x.part, color: x.color, qty: x.qty, cond: x.cond })), cur);
+  const input = { lines: snap.lines.length, pieces: snap.lines.reduce((n, x) => n + x.qty, 0), left: snap.left.length, leftPieces: snap.left.reduce((n, x) => n + x.qty, 0) };
   return {
     list: { id: l.id, name: l.name, projectId: l.projectId, projectTitle: l.projectTitle, pieces: l.pieces - l.received, kinds: l.lines.filter((x) => x.qty > x.received).length },
-    plan: p ? { id: p.id, status: p.status, prefs: p.prefs as PlanPrefs, currency: p.currency, progress: p.progress, plan: p.plan as Plan | null, market: p.market, error: p.error, createdAt: p.createdAt.toISOString() } : null,
+    plan: p ? { id: p.id, status: p.status, prefs: p.prefs as PlanPrefs, currency: p.currency, progress: p.progress, plan, market: p.market, error: p.error, createdAt: p.createdAt.toISOString(),
+      snapshot: p.snapshot ? { takenAt: p.snapshot.takenAt, lines: p.snapshot.lines.length, pieces: p.snapshot.lines.reduce((n, x) => n + x.qty, 0), left: p.snapshot.left.length, leftPieces: p.snapshot.left.reduce((n, x) => n + x.qty, 0), conds: p.snapshot.lines.filter((x) => x.cond).length } : null } : null,
+    stale: current === false, summary, input, estimate,
     defaults: DEFAULT_PREFS, currencies: CURRENCIES, source: marketSource(), model, rgb,
   };
 }

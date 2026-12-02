@@ -6,6 +6,8 @@ import { exportFile } from '@api/lib/parts/export';
 import { toBrickLinkXml } from '@api/lib/parts/io';
 import { planItems, type Plan } from '@api/lib/parts/optimize';
 import { latestPlan } from '@api/lib/parts/plan';
+import { approvalsOf } from '@api/lib/parts/plan-view';
+import { applyApprovals } from '@api/lib/parts/substitutes';
 import { ownWanted } from '@api/lib/queries/parts';
 
 // GET /api/wanted/:id/export?format=bricklink|csv — 아직 받지 않은 수량만
@@ -28,5 +30,6 @@ export async function PLAN(req: Request, { params }: { params: Promise<{ id: str
   const q = new URL(req.url).searchParams.get('which');
   const which = q === 'rare' || q === 'rest' ? q : 'all';
   const safe = l.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'parts';
-  return new Response(toBrickLinkXml(planItems(p.plan as Plan, which)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': `attachment; filename="${safe}-plan${which === 'all' ? '' : `-${which}`}.xml"` } });
+  // 승인한 대체만 적용한다 — 승인하지 않은 제안은 내보내기에 들어가지 않는다 (09-09)
+  return new Response(toBrickLinkXml(planItems(applyApprovals(p.plan as Plan, await approvalsOf(id)), which)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': `attachment; filename="${safe}-plan${which === 'all' ? '' : `-${which}`}.xml"` } });
 }

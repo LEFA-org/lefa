@@ -1,8 +1,9 @@
 import { Download, RefreshCw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { startPlan } from '@/actions/plans';
 import { Crumbs } from '@/components/commerce/Bits';
+import Link from '@/components/Link';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
@@ -11,6 +12,10 @@ import { Alert, Button, NativeSelect, Progress, SegmentedControl, Switch, Tag, u
 import type { Buy, Plan, PlanLine, PlanPrefs } from '@api/lib/parts/optimize';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/wanted-plan';
+import { CostBasis, QuickEstimate } from '@/components/plan/CostBasis';
+import { PlanInputNote, StaleAlert } from '@/components/plan/PlanInput';
+import { Stock } from '@/components/plan/Stock';
+import { SubstituteRow, SubstitutesPanel } from '@/components/plan/Substitutes';
 
 export const clientLoader = apiClientLoader<typeof load>('wanted-plan');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -48,6 +53,7 @@ export default function WantedPlan() {
         </div>
         {ready && <Button variant="secondary" leadingIcon={<RefreshCw size={16} />} loading={starting} onClick={() => go()}>{t('Plan again')}</Button>}
       </div>
+      {ready && d.stale && <div style={{ marginBottom: 16 }}><StaleAlert onAgain={() => go()} busy={starting} /></div>}
       {ready ? <Result d={d} plan={p.plan!} currency={p.currency} busy={starting}
         onUsed={() => { const next = { ...prefs, visible: 'any' as const }; setPrefs(next); void go(next); }}
         settings={<Settings d={d} prefs={prefs} setPrefs={setPrefs} currency={currency} setCurrency={setCurrency} compact onGo={() => go()} busy={starting} />} /> : (
@@ -59,6 +65,8 @@ export default function WantedPlan() {
               ? <Alert tone="info" title={t('Linked to the 3D model')}>{t('Lefa can see which parts are hidden inside ({pieces}), so it can plan them in any colour.', { pieces: t.plural(d.model.hidden, 'piece') })}</Alert>
               : <Alert tone="info" title={d.model.linked ? t('This model version can’t show hidden parts yet') : t('Not linked to a 3D model')}>{d.model.linked ? t('Upload the model again from Litor to find parts hidden inside.') : t('Lists made from a project’s parts can plan hidden parts in any colour.')} {t('This list is planned by part and colour.')}</Alert>}
             {busy ? <Planning p={p!} /> : <>
+              {d.estimate && <QuickEstimate e={d.estimate} />}
+              <p className="lf-caption">{t('The plan will use {lines} · {pieces}, as you set them on the Wanted List.', { lines: t.plural(d.input.lines, 'line'), pieces: t.plural(d.input.pieces, 'piece') })}{d.input.left > 0 && ` ${t('{lines} ({pieces}) are left out.', { lines: t.plural(d.input.left, 'line'), pieces: t.plural(d.input.leftPieces, 'piece') })}`} <Link href={`/library/wanted/${d.list.id}`} style={{ textDecoration: 'underline' }}>{t('Edit the list')}</Link></p>
               <Settings d={d} prefs={prefs} setPrefs={setPrefs} currency={currency} setCurrency={setCurrency} />
               <div className="lf-row lf-row--wrap" style={{ gap: 12, alignItems: 'center' }}>
                 <Button size="lg" loading={starting} onClick={() => go()}>{t('Make a plan')}</Button>
@@ -98,11 +106,11 @@ function Settings({ d, prefs, setPrefs, currency, setCurrency, compact, onGo, bu
       <NativeSelect aria-label={t('Currency')} value={currency} onChange={(e) => setCurrency(e.target.value)}>{d.currencies.map((c) => <option key={c} value={c}>{c} — {CURRENCY_NAME[c] ? t(CURRENCY_NAME[c]) : ''}</option>)}</NativeSelect>),
     row(t('Parts that show'), t('Keep their colour. Used only when it’s clearly cheaper.'),
       <SegmentedControl aria-label={t('Parts that show')} size="sm" value={prefs.visible} onValueChange={set('visible')} options={[{ value: 'new', label: t('New only') }, { value: 'any', label: t('New or used') }]} />),
-    row(t('Hidden parts'), d.model.visibility ? t('{pieces} can’t be seen from outside the model. Buy them in any colour, new or used.', { pieces: t.plural(d.model.hidden, 'piece') }) : t('Needs a list linked to a 3D model.'),
+    row(t('Hidden parts'), d.model.visibility ? t('{pieces} can’t be seen from outside the model. Lefa suggests a cheaper colour for them — you approve each one.', { pieces: t.plural(d.model.hidden, 'piece') }) : t('Needs a list linked to a 3D model.'),
       <Switch aria-label={t('Hidden parts in any colour')} checked={prefs.hiddenAnyColor} disabled={!d.model.visibility} onChange={(e) => set('hiddenAnyColor')(e.currentTarget.checked)} />, true),
     row(t('Use My parts'), t('Same colour first where it shows; spare parts of any colour inside.'),
       <Switch aria-label={t('Use My parts')} checked={prefs.useMyParts} onChange={(e) => set('useMyParts')(e.currentTarget.checked)} />, true),
-    row(t('Other moulds'), t('Count 3023 and 3023b as the same plate.'),
+    row(t('Other moulds'), t('Suggest other moulds and renamed parts of the same part (3023 and 3023b). You approve each one.'),
       <Switch aria-label={t('Other moulds')} checked={prefs.moulds} onChange={(e) => set('moulds')(e.currentTarget.checked)} />, true),
     row(t('Max price'), t('How far above today’s average a seller may be.'),
       <SegmentedControl aria-label={t('Max price')} size="sm" value={prefs.strictness} onValueChange={set('strictness')} options={[{ value: 'tight', label: t('Tight') }, { value: 'normal', label: t('Normal') }, { value: 'loose', label: t('Loose') }]} />),
@@ -120,7 +128,7 @@ function How() {
   const t = useT();
   const notes: [string, string][] = [
     ['Your parts first.', 'The same colour where it shows, spare parts of any colour where it doesn’t.'],
-    ['Inside the model.', 'Lefa looks at the 3D model: parts nobody can see are bought in the cheapest common colour.'],
+    ['Inside the model.', 'Lefa looks at the 3D model: for parts nobody can see, it suggests the cheapest common colour. You approve each suggestion.'],
     ['Enough for sale.', 'Each line takes the cheapest choice with enough in BrickLink’s current stock.'],
     ['You buy on BrickLink.', 'Lefa doesn’t sell parts or take payments.'],
   ];
@@ -162,9 +170,9 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
   const saved = [
     [t('Your parts, same colour'), t.plural(plan.lines.reduce((n, l) => n + l.ownSame, 0), 'piece'), s.owned],
     [t('Your spare parts in hidden spots'), t('{pieces}, any colour', { pieces: t.plural(plan.lines.reduce((n, l) => n + l.ownOther.reduce((m, x) => m + x.qty, 0), 0), 'piece') }), s.ownAnyColor],
-    [t('Hidden parts in a cheaper colour'), t.plural(count((b, l) => b.hidden && b.color !== l.color), 'piece'), s.hiddenColor],
+    [t('Hidden parts in a cheaper colour'), t.plural(count((b) => b.sub?.kind === 'colour'), 'piece'), s.hiddenColor],
     [t('Used where it’s fine'), t.plural(count((b) => b.condition === 'U'), 'piece'), s.condition],
-    [t('Other moulds of the same part'), t.plural(count((b) => b.reasons.some((r) => r.kind === 'mould')), 'piece'), s.mould],
+    [t('Other moulds of the same part'), t.plural(count((b) => !!b.sub && b.sub.kind !== 'colour'), 'piece'), s.mould],
   ] as const;
   const byKey = new Map(plan.lines.map((l) => [`${l.part}:${l.color}`, l]));
   const market = d.plan!.market;
@@ -175,6 +183,7 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
         <section className="lf-panel lf-stack" style={{ gap: 16 }} aria-label={t('Estimate')}>
           <div className="lf-row lf-row--wrap" style={{ gap: 40, alignItems: 'flex-end' }}>
             <div className="lf-stack" style={{ gap: 4 }}>
+              <span><Tag color="warning">{t('Estimate')}</Tag></span>
               <h2 className="lf-bp__total">{tot.cost !== null ? t('About {amount} on BrickLink', { amount: fmt(tot.cost) }) : t('{pieces} to buy', { pieces: t.plural(tot.buyPieces, 'piece') })}</h2>
               <p className="lf-caption">{t('{pieces} to buy', { pieces: t.plural(tot.buyPieces, 'piece') })}{hiddenBuys ? t(', {n} of them hidden inside', { n: t.num(hiddenBuys) }) : ''}{tot.ownedPieces ? ` · ${t('{n} from My parts', { n: t.num(tot.ownedPieces) })}` : ''}</p>
             </div>
@@ -188,14 +197,8 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
           {saved.some(([, , v]) => v > 0) && <ul className="lf-bp__saved">
             {saved.filter(([, , v]) => v > 0).map(([k, sub, v]) => <li key={k}><span>{k} <span className="lf-caption">{sub}</span></span><b>−{fmt(v)}</b></li>)}
           </ul>}
-          <p className="lf-caption lf-bp__fine">
-            {market?.source === 'none' ? t('Prices aren’t connected yet, so there are no estimates.') : (() => {
-              const source = market?.source === 'fake' ? t('test prices') : t('BrickLink’s current stock');
-              return `${market?.oldest ? t('Estimates from {source}, {ago}.', { source, ago: t.ago(market.oldest) }) : t('Estimates from {source}.', { source })} ${t('Sellers set their own prices and shipping.')}`;
-            })()}
-            {market?.source === 'bricklink' && currency !== 'USD' && market.fx && ` ${market.fx.from === 'ecb' && market.fx.date ? t('Converted from US dollars at the ECB rate of {date}.', { date: market.fx.date }) : t('Converted from US dollars at an approximate rate.')}`}
-            {tot.unpriced > 0 && ` ${market?.skipped ? t('{lines} — today’s price checks ran out; plan again tomorrow.', { lines: t.plural(tot.unpriced, 'line has no estimate', 'lines have no estimate') }) : t.plural(tot.unpriced, 'line has no estimate.', 'lines have no estimate.')}`}
-          </p>
+          <CostBasis currency={currency} market={market} tot={tot} />
+          <PlanInputNote listId={d.list.id} snapshot={d.plan!.snapshot} />
         </section>
 
         {plan.used && (plan.used.saving > 0 || plan.used.onlyUsed > 0) && <UsedHint used={plan.used} visibleKinds={plan.lines.filter((l) => l.buys.some((b) => !b.hidden)).length} cost={tot.cost} currency={currency} onUsed={onUsed} busy={busy} />}
@@ -216,6 +219,8 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
           </section>
         )}
 
+        {d.summary && <SubstitutesPanel listId={d.list.id} summary={d.summary} fmt={fmt} />}
+
         <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('What to buy')}>
           <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
             <h2 className="lf-h2">{t('What to buy')} · {t.plural(buys.length, 'lot')}</h2>
@@ -223,22 +228,25 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
           </div>
           <div className="lf-bp__scroll">
             <table className="lf-table lf-bp__buys">
-              <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th style={{ textAlign: 'right' }}>{t('Qty')}</th><th>{t('Cond.')}</th><th style={{ textAlign: 'right' }}>{t('Each')}</th><th style={{ textAlign: 'right' }}>{t('Max')}</th><th>{t('Why')}</th></tr></thead>
+              <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th style={{ textAlign: 'right' }}>{t('Qty')}</th><th>{t('Cond.')}</th><th>{t('Stock')}</th><th style={{ textAlign: 'right' }}>{t('Each')}</th><th style={{ textAlign: 'right' }}>{t('Max')}</th><th>{t('Why')}</th></tr></thead>
               <tbody>
-                {(more ? shown : shown.slice(0, 40)).map(({ l, b }, i) => (
-                  <tr key={i} data-check={b.reasons.some((r) => r.kind === 'check') || undefined}>
+                {(more ? shown : shown.slice(0, 40)).map(({ l, b }, i) => (<Fragment key={i}>
+                  <tr data-check={b.reasons.some((r) => r.kind === 'check') || undefined} data-subrow-above={b.alts.length > 0 || undefined}>
                     <td><div className="lf-stack" style={{ gap: 0 }}><span>{l.name}</span><span className="lf-caption">#{b.itemId}</span></div></td>
                     <td><span className="lf-row" style={{ gap: 8, alignItems: 'center' }}><span className="lf-swatch lf-swatch--sm" style={{ background: b.color !== null ? d.rgb[b.color] : 'transparent' }} aria-hidden />{b.colorName}</span></td>
                     <td style={{ textAlign: 'right' }}>{t.num(b.qty)}</td>
                     <td>{b.condition === 'N' ? t.ctx('New', 'condition') : b.condition === 'U' ? t('Used') : t.ctx('Any', 'condition')}</td>
+                    <td><Stock b={b} /></td>
                     <td className="lf-nowrap" style={{ textAlign: 'right' }}>{b.unit !== null ? fmt(b.unit) : '—'}</td>
                     <td className="lf-nowrap" style={{ textAlign: 'right' }}>{b.maxPrice !== null ? fmt(b.maxPrice) : '—'}</td>
-                    <td className="lf-caption">{b.reasons.map((r) => r.text).join(' · ') || (b.hidden ? t.ctx('Hidden', 'plan') : t('As listed'))}</td>
+                    <td className="lf-caption">{b.reasons.map((r) => t(r.text)).join(' · ') || (b.hidden ? t.ctx('Hidden', 'plan') : t('As listed'))}</td>
                   </tr>
-                ))}
+                  {b.alts.length > 0 && <tr className="lf-subrow"><td colSpan={8}><SubstituteRow listId={d.list.id} l={l} b={b} rgb={d.rgb} fmt={fmt} /></td></tr>}
+                </Fragment>))}
               </tbody>
             </table>
           </div>
+          <p className="lf-caption lf-bp__fine">{t('Stock is what BrickLink sellers list right now — pieces and lots — as of the time shown. “None for sale” only means no listings at that time; it says nothing about whether the part is still made.')}</p>
           {!more && shown.length > 40 && <div><Button variant="ghost" size="sm" onClick={() => setMore(true)}>{t('Show {n} more', { n: shown.length - 40 })}</Button></div>}
         </section>
       </div>
