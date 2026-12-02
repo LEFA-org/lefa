@@ -55,7 +55,7 @@
   background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); transition: border-color 160ms, background 160ms, transform 160ms; }
 .lf-onb__role:hover { border-color: var(--color-border-hover); transform: translateY(-2px); }
 .lf-onb__role[data-on] { background: var(--color-bg-surface-2); border: 2px solid var(--color-brand-fg); }
-.lf-onb__role-pic { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: 172px; background: var(--color-bg-surface-3); }
+.lf-onb__role-pic { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: 172px; background: var(--color-bg-surface-3); }
 .lf-onb__role-pic img { width: 100%; height: 172px; object-fit: cover; }
 .lf-onb__role-body { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 18px; }
 .lf-onb__role-name { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; color: var(--color-text-primary); }
