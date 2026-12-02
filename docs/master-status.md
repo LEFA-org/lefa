@@ -59,7 +59,7 @@
 | 01-07 | Done | `lib/env.ts`: `LEFA_ENV`(development · test · staging · production). 배포 환경은 https `APP_URL` · `DATABASE_URL` · `API_ORIGIN` · `STORAGE_DIR` · `NODE_ENV=production`이 없거나 테스트 DB면 API · 워커가 뜨지 않고 seed를 거절한다. 실제 결제는 production에서만. 오류 · 작업 로그는 비밀(주소 비밀번호 · 토큰 · code)을 가린다. 쓰지 않던 `SESSION_SECRET` 제거(`env.test.ts`) |
 | 01-08 | Missing | 배포 설정 · 헬스 체크 · 롤백 없음 |
 | 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 — 계획상 7단계(운영 인프라, 01-08 배포와 함께). 저장소 업체를 먼저 정해야 한다(사람) |
-| 01-10 | Missing | `outbox.log`뿐. 이메일 인증 메일이 없고 주문 · 견적 메일도 없다 |
+| 01-10 | Partial | `MAIL_PROVIDER=smtp`로 실제 발송(`lib/outbox.ts`, nodemailer — Gmail은 앱 비밀번호). 가입 확인 · 비밀번호 재설정 · 데이터 준비 · 알림 메일이 같은 길을 쓰고, 보내기가 실패해도 가입 · 재설정 · 내보내기는 막지 않으며 실패한 알림은 "보냈다"고 적지 않아 다시 시도한다(`mail.test.ts`). 테스트 메일이 Gmail 받은편지함에 도착(2026-12-02). 기본은 `log`이고 테스트 · E2E는 늘 `log`다. 남은 것: 앱의 실제 가입 · 재설정 흐름으로 도착 확인, 도메인 발신 주소 + SPF · DKIM, 운영용 서비스(개인 Gmail은 하루 약 500통), 주문 · 견적 메일(직접 판매를 켤 때) |
 
 ## 02 계정 · 프로필 · 개인정보
 
@@ -146,7 +146,7 @@
 | 06-18 | Done | `posts.origin` · `media.origin`(provider · 외부 ID · URL · 원래 날짜 · 계정, 0022). 만든 날짜는 가져온 때, 원래 날짜는 "Originally posted on Instagram · Sep 18, 2023"로 따로(글 · 피드 · Build Log), Build Log는 원래 날짜 순. 출처 링크는 게시물 주소가 없으면 계정 주소. 좋아요 · 댓글은 옮기지 않는다 |
 | 06-19 | Done | 재시도 · 삭제 테스트 없음 |
 | 06-20 | Missing | Flickr("곧" 카드만 있고, 기준은 미지원이면 숨기기) |
-| 06-21 | Missing | Rebrickable |
+| 06-21 | Partial | MOC 링크는 출처로만 남긴다: 이름은 주소(`/mocs/MOC-번호/디자이너/이름/`)에서 만들고 페이지는 요청하지 않는다. 링크 화면이 "부품 목록은 MOC 페이지의 CSV를 내 부품에 가져오라"고 안내한다(기존 Rebrickable CSV 가져오기). **MOC 정보를 공식 API로 가져올 수는 없다** — `lego/mocs`는 404, 세트에도 없고(2026-12-02, 키로 직접 호출), 페이지는 Cloudflare 봇 확인으로 막혀 있다. 우회 도구(쿠키 재사용 스크래퍼)는 쓰지 않는다. 남은 것: Rebrickable에 연동 문의(원할 때), 개요 화면의 "Coming soon" 표시 정리 |
 | 06-22 | Done | 링크만 남긴다(복제 없음). 유튜브 · 비메오는 누를 때만 공식 플레이어(youtube-nocookie · dnt), 나머지는 제목 붙은 링크. 프로젝트 편집 "Links and videos" · Import "Link one post"(외부 링크 · Rebrickable · Instagram). SSRF: http(s) · 80/443만, 이름이 푼 주소가 하나라도 내부망이면 거절(v4 매핑 · NAT64 · 6to4 포함), 확인한 주소로만 접속, 리다이렉트마다 다시 확인, 512KB · 5초, HTML · JSON만, 사용자당 시간 한도 (0023, 단위 42 · 통합 6 · E2E 20) |
 | 06-23 | Done | 가입 14일 안 · 작품 없음 · 닫지 않았으면 Explore 맨 위에 건너뛸 수 있는 가져오기 안내. Not now는 `users.dismissed_hints`에 남아 다른 기기에서도 다시 안 보인다. Studio 대시보드 안내(IMP-E2)는 그대로 |
 | 06-24 | Partial | 보존 기간: 끝난 가져오기의 임시 파일은 7일 뒤, 끝내지 않은 가져오기는 30일 뒤 취소하고 지운다(워커 정리, 기록 화면에 안내). 탈퇴하면 올린 압축(`imports/<작업>`)까지 바로 지우고, 작업 행이 없는 임시 파일(예전 탈퇴가 남긴 압축)은 워커 정리가 지운다. 남은 것: 외부 계정 연결 해제(06-08과 함께) |

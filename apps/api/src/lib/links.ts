@@ -157,8 +157,18 @@ export function pageTitle(html: string): string {
 }
 
 /** 링크 제목: 유튜브 · 비메오는 공식 oEmbed, 인스타그램은 읽지 않는다(로그인 벽), 나머지는 페이지 제목. 못 읽으면 빈 칸 */
+/** Rebrickable MOC 주소에서 이름 만들기: /mocs/MOC-79165/디자이너/my-castle/ → "My Castle · MOC-79165". 번호만 있으면 "MOC-79165".
+ *  Rebrickable은 MOC 정보를 공식 API로 주지 않고(2020 삭제) 페이지도 봇 확인(Cloudflare)으로 막는다 — 그래서 페이지를 요청하지 않고 주소만 읽는다 */
+export function rebrickableTitle(url: string): string {
+  const m = new URL(url).pathname.match(/^\/mocs\/(MOC-\d+)(?:\/[^/]+\/([^/]+))?/i);
+  if (!m) return '';
+  const name = m[2] ? decodeURIComponent(m[2]).replace(/[-_]+/g, ' ').replace(/\b\p{L}/gu, (c) => c.toUpperCase()).trim() : '';
+  return clean(name ? `${name} · ${m[1]!.toUpperCase()}` : m[1]!.toUpperCase());
+}
+
 export async function linkTitle(info: LinkInfo): Promise<string> {
   if (info.provider === 'instagram') return '';
+  if (info.provider === 'rebrickable') return rebrickableTitle(info.url);
   if (info.embed) {
     const api = info.embed.kind === 'youtube' ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(info.url)}` : `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(info.url)}`;
     const r = await safeFetch(api, { accept: /json/i, maxBytes: 64 * 1024 });

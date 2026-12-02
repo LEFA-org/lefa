@@ -8,7 +8,7 @@ import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { Zip, ZipPassThrough, strToU8 } from 'fflate';
 import { dataExports, jobs, users } from '@lefa/db';
 import { db } from './db';
-import { sendMail } from './outbox';
+import { sendMailSoft } from './outbox';
 import { remove, storagePath } from './storage';
 
 export const EXPORT_DAYS = 7;
@@ -114,7 +114,7 @@ export async function buildExport(exportId: string): Promise<void> {
     const readyAt = new Date();
     await db.update(dataExports).set({ status: 'ready', storageKey: key, bytes, readyAt, expiresAt: new Date(readyAt.getTime() + EXPORT_DAYS * 86_400_000) }).where(eq(dataExports.id, exportId));
     const app = process.env.APP_URL ?? 'http://localhost:3000';
-    await sendMail(u.email, 'Your Lefa data is ready', `Your download is ready. Get it from Settings › Account & privacy within ${EXPORT_DAYS} days: ${app}/settings/account`);
+    await sendMailSoft(u.email, 'Your Lefa data is ready', `Your download is ready. Get it from Settings › Account & privacy within ${EXPORT_DAYS} days: ${app}/settings/account`);
   } catch (err) {
     await remove(`exports/${uid}/${exportId}.zip`).catch(() => {});
     await db.update(dataExports).set({ status: 'failed', error: (err as Error).message.slice(0, 300) }).where(eq(dataExports.id, exportId));

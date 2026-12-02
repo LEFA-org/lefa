@@ -2,7 +2,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BLOCKED, BlockedLinkError, checkLink, classify, isPrivateAddress, linkTesting, normalizeUrl, pageTitle, safeFetch } from '../src/lib/links';
+import { BLOCKED, BlockedLinkError, checkLink, classify, isPrivateAddress, linkTesting, normalizeUrl, pageTitle, rebrickableTitle, safeFetch } from '../src/lib/links';
 
 describe('normalizeUrl', () => {
   it.each([
@@ -30,6 +30,18 @@ describe('classify', () => {
     expect(classify('https://www.rebrickable.com/mocs/MOC-1')).toMatchObject({ provider: 'rebrickable', embed: null });
     expect(classify('https://www.flickr.com/photos/x/1')).toMatchObject({ provider: 'flickr' });
     expect(classify('https://blog.example.com/a')).toMatchObject({ provider: 'url', embed: null, site: 'blog.example.com' });
+  });
+});
+
+// Rebrickable: MOC 정보는 공식 API에 없고 페이지는 봇 확인으로 막혀 있다 — 페이지를 요청하지 않고 주소에서만 이름을 만든다
+describe('rebrickable links', () => {
+  it('makes a name from the address and never asks the site', async () => {
+    expect(rebrickableTitle('https://rebrickable.com/mocs/MOC-79165/some-designer/my-castle-keep/')).toBe('My Castle Keep · MOC-79165');
+    expect(rebrickableTitle('https://rebrickable.com/mocs/MOC-79165/')).toBe('MOC-79165');
+    expect(rebrickableTitle('https://rebrickable.com/mocs/moc-79165')).toBe('MOC-79165');
+    expect(rebrickableTitle('https://rebrickable.com/sets/75192-1/millennium-falcon/')).toBe('');
+    const r = await checkLink('https://www.rebrickable.com/mocs/MOC-79165/designer/red-bridge/#parts');
+    expect(r).toMatchObject({ ok: true, title: 'Red Bridge · MOC-79165', info: { provider: 'rebrickable', site: 'Rebrickable' } }); // 네트워크 없이도 돈다
   });
 });
 

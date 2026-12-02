@@ -5,7 +5,7 @@ import { passwordResets, profiles, sessions, users } from '@lefa/db';
 import { endSession, hashPassword, safeNext, startSession, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { appeal, suspensionOf } from '@api/lib/moderation';
-import { sendMail } from '@api/lib/outbox';
+import { sendMailSoft } from '@api/lib/outbox';
 import { LOGIN_LIMIT, loginFailed, loginLocked, loginSucceeded, sendVerification } from '@api/lib/auth-email';
 import { LIMITS, rateLimited, requestIp, SLOW_DOWN } from '@api/lib/limits';
 
@@ -58,7 +58,7 @@ export async function requestReset(_: FormState, form: FormData): Promise<FormSt
   if (u) {
     const token = randomBytes(24).toString('base64url');
     await db.insert(passwordResets).values({ id: resetId(token), userId: u.id, expiresAt: new Date(Date.now() + 30 * 60_000) });
-    await sendMail(email, 'Reset your Lefa password', `Open ${process.env.APP_URL ?? 'http://localhost:3000'}/reset/${token} within 30 minutes.`);
+    await sendMailSoft(email, 'Reset your Lefa password', `Open ${process.env.APP_URL ?? 'http://localhost:3000'}/reset/${token} within 30 minutes.`);
   }
   redirect(`/reset?sent=${encodeURIComponent(email)}`);
 }

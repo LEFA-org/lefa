@@ -87,8 +87,8 @@ describe.skipIf(!url)('interests', () => {
     const { feedPostsFiltered } = await import('../src/lib/queries/posts');
     const { galleryProjects } = await import('../src/lib/queries/projects');
     const order = async () => {
-      const feed = (await feedPostsFiltered(viewer.id, 'for-you', {}, 100)).map((x) => x.id);
-      const gallery = (await galleryProjects(viewer.id, { sort: 'recommended' }, 200)).items.map((x) => x.id);
+      const feed = (await feedPostsFiltered(viewer.id, 'for-you', {}, 5000)).map((x) => x.id);
+      const gallery = (await galleryProjects(viewer.id, { sort: 'recommended' }, 5000)).items.map((x) => x.id);
       return { feed: [feed.indexOf(castle.post), feed.indexOf(space.post)], gallery: [gallery.indexOf(castle.project), gallery.indexOf(space.project)] };
     };
     const before = await order();

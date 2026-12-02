@@ -30,6 +30,16 @@ export default {
       await p.getByRole('button', { name: 'Check link' }).click();
       await p.getByText('This address is on a private network, so it can’t be added.').waitFor({ timeout: 10000 });
 
+      // Rebrickable MOC: 페이지를 요청하지 않고 주소에서 이름을 만든다 · 부품 목록은 CSV로 가져오라고 안내 (06-21)
+      await p.fill('input[type=url]', 'https://rebrickable.com/mocs/MOC-79165/some-designer/my-castle-keep/');
+      await p.getByRole('button', { name: 'Check link' }).click();
+      const rb = p.getByRole('region', { name: 'Link preview' });
+      await rb.getByText('My Castle Keep · MOC-79165').waitFor({ timeout: 10000 });
+      const note = p.getByText('Want its parts too?').locator('xpath=ancestor::*[contains(., "download its parts list as a CSV")][1]');
+      expect(await note.count() > 0, 'a Rebrickable link does not explain how to bring its parts');
+      expect(await p.getByRole('link', { name: 'Open My parts' }).getAttribute('href') === '/library', 'the note does not lead to My parts');
+      await shot('rebrickable');
+
       // 유튜브 → 새 초안 (작품이 없으니 새 초안이 기본)
       await p.fill('input[type=url]', 'https://youtu.be/dQw4w9WgXcQ?si=e2e');
       await p.getByRole('button', { name: 'Check link' }).click();
