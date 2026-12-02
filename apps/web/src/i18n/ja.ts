@@ -4,6 +4,7 @@ import { account } from './ja/account';
 import { discover } from './ja/discover';
 import { build } from './ja/build';
 import { guide } from './ja/guide';
+import { legal } from './ja/legal';
 import { importing } from './ja/import';
 import { parts } from './ja/parts';
 import { plan } from './ja/plan';
@@ -11,4 +12,4 @@ import { project } from './ja/project';
 import { shell } from './ja/shell';
 import { studio } from './ja/studio';
 
-export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide };
+export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal };
