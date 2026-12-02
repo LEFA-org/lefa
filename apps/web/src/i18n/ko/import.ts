@@ -232,4 +232,11 @@ export const importing: Catalog = {
   'Redo': '다시 하기',
   'Undone: {what}': '되돌렸어요: {what}',
   'Drag a group by its handle onto another group to merge them. Undo with {keys}.': '묶음 왼쪽 손잡이를 다른 묶음 위로 끌어다 놓으면 합쳐져요. {keys}로 되돌릴 수 있어요.',
+  'Used a post as a build log': '게시물을 제작 기록으로 썼어요',
+  'Changed what a post is used for': '게시물의 용도를 바꿨어요',
+  'Kept as a dated entry in the build log, not added to the gallery': '갤러리에 넣지 않고, 날짜가 붙은 제작 기록으로 남아요',
+  'Keep this post as a dated entry in the project’s build log instead of adding its photos to the gallery': '이 게시물의 사진을 갤러리에 넣는 대신, 프로젝트의 제작 기록에 날짜가 붙은 글로 남겨요',
+  'Used as build log': '제작 기록으로 사용 중',
+  'Use as build log': '제작 기록으로 사용',
+  'unit:build log': '제작 기록 {n}개',
 };

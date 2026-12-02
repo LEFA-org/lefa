@@ -1,4 +1,4 @@
-import { Combine, FileText, GripVertical, MoreHorizontal, Pencil, Plus, Redo2, Scissors, Sparkles, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, Combine, FileText, GripVertical, MoreHorizontal, Pencil, Plus, Redo2, Scissors, Sparkles, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useLoaderData } from 'react-router';
 import { autoGroup, saveOrganization, startAi } from '@/actions/imports';
@@ -99,7 +99,7 @@ function Organize() {
     setExcluded((s) => { const n = new Set(s); n.delete(itemId); return n; });
     update((gs) => { for (const g of gs) g.items = g.items.filter((x) => x.id !== itemId); const t = gs.find((g) => g.id === to); if (t) t.items.push({ id: itemId, role: 'gallery' }); return gs; }, t('Moved a post'));
   };
-  const setRole = (gid: string, itemId: string, role: Role) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, role } : role === 'cover' && x.role === 'cover' ? { ...x, role: 'gallery' } : x)) })));
+  const setRole = (gid: string, itemId: string, role: Role) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, role } : role === 'cover' && x.role === 'cover' ? { ...x, role: 'gallery' } : x)) })), role === 'build_log' ? t('Used a post as a build log') : t('Changed what a post is used for'));
   const newGroup = (itemIds: string[] = [], mode: Mode = 'project', title?: string, label: string = t('Made a new group')) => {
     const id = crypto.randomUUID();
     update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !itemIds.includes(x.id)); return [...gs, { id, title: title ?? (itemIds[0] ? captionTitle(byId.get(itemIds[0])?.caption ?? '', t) : t('New creation')), mode, targetProjectId: null, suggested: false, items: itemIds.map((i) => ({ id: i, role: 'gallery' as Role })) }]; }, label);
@@ -196,7 +196,7 @@ function Organize() {
                       <Pencil size={14} className="lf-muted" aria-hidden />
                       {g.ai ? <Tag color="info">{t('AI suggested')}</Tag> : g.suggested && g.items.length > 1 && <Tag color="info">{t('Suggested')}</Tag>}
                     </div>
-                    <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
+                    <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{g.mode !== 'post' && g.items.some((x) => x.role === 'build_log') ? ` · ${t.plural(g.items.filter((x) => x.role === 'build_log').length, 'build log')}` : ''}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
                   </div>
                   <NativeSelect aria-label={t('Make this')} value={g.mode} onChange={(e) => { const m = e.currentTarget.value as Mode; if (m === 'existing') setPicking(g.id); else patch(g.id, { mode: m }); }} className="lf-im-mode">
                     <option value="project">{t('New project')}</option>
@@ -225,11 +225,15 @@ function Organize() {
                   <ul className="lf-stack" style={{ gap: 6 }}>{g.items.map((x) => {
                     const i = byId.get(x.id)!;
                     return (
-                      <li key={x.id} className="lf-im-item" draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', x.id); e.dataTransfer.effectAllowed = 'move'; }}>
+                      <li key={x.id} className="lf-im-item" data-role={g.mode !== 'post' ? x.role : undefined} draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', x.id); e.dataTransfer.effectAllowed = 'move'; }}>
                         <GripVertical size={16} className="lf-muted lf-im-grip" aria-hidden />
                         <Checkbox aria-label={t('Select {title} to split', { title: captionTitle(i.caption, t) })} checked={checked.has(x.id)} onChange={() => setChecked((s) => { const n = new Set(s); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })} />
                         <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" />}</span>
-                        <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b><span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}</span></span>
+                        <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
+                          <span className="lf-row" style={{ gap: 8, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b>{g.mode !== 'post' && x.role === 'build_log' && <Tag color="info">{t('Build log')}</Tag>}</span>
+                          <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${t('Kept as a dated entry in the build log, not added to the gallery')}` : ''}</span></span>
+                        {g.mode !== 'post' && <Button size="sm" variant={x.role === 'build_log' ? 'secondary' : 'ghost'} aria-pressed={x.role === 'build_log'} leadingIcon={x.role === 'build_log' ? <Check size={14} /> : <BookOpen size={14} />}
+                          title={t('Keep this post as a dated entry in the project’s build log instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? 'gallery' : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>}
                         {g.mode !== 'post' && (
                           <NativeSelect className="lf-im-role" aria-label={t('Role')} value={x.role} onChange={(e) => setRole(g.id, x.id, e.currentTarget.value as Role)}>
                             {(['cover', 'gallery', 'build_log'] as Role[]).map((r) => <option key={r} value={r}>{t(ROLE[r])}</option>)}

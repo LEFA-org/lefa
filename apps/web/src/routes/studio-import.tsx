@@ -63,7 +63,7 @@ export default function ImportOverview() {
       )}
       <section className="lf-panel lf-im-list" aria-label={t('Recent imports')}>
         <div className="lf-row lf-row--between lf-im-list__head"><h2 className="lf-h2">{t('Recent imports')}</h2><LinkButton href="/studio/import/history" variant="ghost" size="sm" icon={<History size={14} />}>{t('View history')}</LinkButton></div>
-        {recent.length ? <ul>{recent.map((j) => <JobRow key={j.id} j={j} action={j.status === 'partial' || j.status === 'failed' ? <LinkButton href={`/studio/import/history/${j.id}`} size="sm">{t('Retry')}</LinkButton> : undefined} />)}</ul>
+        {recent.length ? <ul>{recent.map((j) => <JobRow key={j.id} j={j} action={<span className="lf-row" style={{ gap: 6 }}>{j.status === 'partial' || j.status === 'failed' ? <LinkButton href={`/studio/import/history/${j.id}`} size="sm">{t('Retry')}</LinkButton> : null}<DeleteJobButton j={j} /></span>} />)}</ul>
           : <p className="lf-caption" style={{ padding: '4px 16px 16px' }}>{t('Finished imports show up here.')}</p>}
       </section>
     </div>
