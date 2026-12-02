@@ -43,6 +43,11 @@ export const LIMITS = {
   buyPlansPerUser: [30, 3_600_000],
   // 고객지원 문의: 하루 5건
   supportPerUser: [5, 86_400_000],
+  // 설명서 오류 신고 (10-07): 한 사람 하루 10건, 한 프로젝트에는 3건
+  instructionReportsPerUser: [10, 86_400_000],
+  instructionReportsPerProject: [3, 86_400_000],
+  // 완성 기록 (10-08): 올리고 고치는 것 하루 20번
+  buildRecordsPerUser: [20, 86_400_000],
   litorWritesPerToken: [120, 60_000],
   // 댓글 (08-11): 한 사람 1분 10개(lib/access.ts)에 더해, 같은 IP에서 여러 계정으로 쓰는 도배를 막는다
   commentsPerIp: [30, 60_000],
