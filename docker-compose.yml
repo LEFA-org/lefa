@@ -1,0 +1,68 @@
+# Dokploy(Compose · Git)로 올리는 구성. 호스트 네트워크를 쓴다: 같은 서버의 bl-turn(127.0.0.1:4150)에 닿아야 하고,
+# 앞단 Traefik이 호스트 주소:3300 으로 보낸다. 비밀 값은 Dokploy의 Environment 탭에 넣는다 (이 파일에는 없다).
+x-lefa: &lefa
+  image: lefa-app:latest   # 빌드는 api만 한다 (같은 이미지를 worker · web이 쓴다)
+  network_mode: host
+  restart: unless-stopped
+  environment: &env
+    LEFA_ENV: production
+    NODE_ENV: production
+    DATABASE_URL: postgres://lefa:${POSTGRES_PASSWORD}@127.0.0.1:5432/lefa
+    APP_URL: ${APP_URL}
+    API_ORIGIN: http://127.0.0.1:3100
+    API_PORT: '3100'
+    STORAGE_DIR: /data/storage
+    LITOR_PACK_BIN: /opt/litor-pack
+    STATS_SALT: ${STATS_SALT}
+    AI_PROVIDER: none
+    MAIL_PROVIDER: ${MAIL_PROVIDER:-log}
+    MAIL_USER: ${MAIL_USER:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-}
+    MARKET_PROVIDER: ${MARKET_PROVIDER:-}
+    BRICKLINK_BASE_URL: ${BRICKLINK_BASE_URL:-}
+    BRICKLINK_CONSUMER_KEY: ${BRICKLINK_CONSUMER_KEY:-}
+    BRICKLINK_CONSUMER_SECRET: ${BRICKLINK_CONSUMER_SECRET:-}
+    BRICKLINK_TOKEN: ${BRICKLINK_TOKEN:-}
+    BRICKLINK_TOKEN_SECRET: ${BRICKLINK_TOKEN_SECRET:-}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  volumes:
+    - lefa-storage:/data/storage
+    - ${LITOR_PACK_HOST:-/home/ubuntu/litor-src/target/release/litor-pack}:/opt/litor-pack:ro
+
+services:
+  db:
+    image: postgres:18
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lefa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: lefa
+    command: ['postgres', '-c', 'listen_addresses=127.0.0.1']
+    volumes: ['lefa-pg:/var/lib/postgresql']
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U lefa'], interval: 5s, timeout: 5s, retries: 20 }
+
+  api:
+    <<: *lefa
+    build: .
+    # 마이그레이션은 api가 뜰 때 한 번 (이미 한 것은 건너뛴다)
+    command: sh -c "pnpm --filter @lefa/db migrate && pnpm --filter @lefa/api start"
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck: { test: ['CMD', 'curl', '-fs', 'http://127.0.0.1:3100/api/search?q=lego'], interval: 10s, timeout: 5s, retries: 30 }
+
+  worker:
+    <<: *lefa
+    command: pnpm --filter @lefa/worker start
+    depends_on: { api: { condition: service_healthy } }
+
+  web:
+    <<: *lefa
+    environment: { <<: *env, PORT: '3300' }
+    command: pnpm --filter @lefa/web start
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  lefa-pg:
+  lefa-storage:

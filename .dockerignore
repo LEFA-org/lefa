@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+.git
+.env
+.storage*
+.data
+.e2e-artifacts
+.perf
+.omc
+.claude
+**/build
+.react-router
+coverage
+docs
+e2e
