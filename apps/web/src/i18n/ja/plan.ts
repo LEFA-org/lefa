@@ -91,7 +91,6 @@ export const plan: Catalog = {
   'Left out of the plan': '計画から外しました',
   '{n} covered by My parts — the plan buys {m}': 'My partsで{n}個まかない、{m}個を買います',
   'Plan buys {m}': '{m}個を買います',
-  'Plan buys {m} — this list already left out what you own': '{m}個を買います — このリストはすでに持っている分を除いてあります',
   'Undo all': 'すべて元に戻す',
   'unit:edit': '編集{n}件',
   'What the plan will use': '計画が使うもの',

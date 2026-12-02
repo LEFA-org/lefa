@@ -53,7 +53,7 @@ export function BuildReady({ projectId, revisionId, ready, signedIn }: { project
           <dt>{t('Instructions')}</dt>
           <dd><span className="lf-ready__big">{instructions || t('None yet')}</span>{!instructions && <span className="lf-caption">{t('The creator hasn’t added a PDF or 3D steps.')}</span>}</dd>
         </div>
-        <div className="lf-ready__cell">
+        <div className="lf-ready__cell lf-ready__cell--wide">
           <dt>{t('Buying the rest')} <Tag color="warning">{t('Estimate')}</Tag></dt>
           <dd>
             {!b ? <span className="lf-ready__big">{t('Nothing to buy')}</span> : <>

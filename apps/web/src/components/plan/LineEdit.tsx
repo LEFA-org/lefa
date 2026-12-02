@@ -17,7 +17,7 @@ export function useLineEdit(listId: string) {
   return { save, pending };
 }
 
-export function LineEditCell({ x, st, save, covers }: { x: WantedLineRow; st: LineState; save: (x: { part: string; color: number }, p: LineEditPatch) => void; covers: boolean }) {
+export function LineEditCell({ x, st, save }: { x: WantedLineRow; st: LineState; save: (x: { part: string; color: number }, p: LineEditPatch) => void }) {
   const t = useT(); const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const off = st.left !== null; const remaining = Math.max(0, x.qty - x.received);
   return (
@@ -38,7 +38,7 @@ export function LineEditCell({ x, st, save, covers }: { x: WantedLineRow; st: Li
         {st.left === 'received' ? t('All received')
           : st.left === 'excluded' ? t('Left out of the plan')
           : st.covered > 0 ? t('{n} covered by My parts — the plan buys {m}', { n: t.num(st.covered), m: t.num(Math.max(0, st.planQty - st.covered)) })
-          : covers ? t('Plan buys {m}', { m: t.num(st.planQty) }) : t('Plan buys {m} — this list already left out what you own', { m: t.num(st.planQty) })}
+          : t('Plan buys {m}', { m: t.num(st.planQty) })}
       </span>
     </div>
   );

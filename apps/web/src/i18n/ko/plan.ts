@@ -91,7 +91,6 @@ export const plan: Catalog = {
   'Left out of the plan': '계획에서 뺐어요',
   '{n} covered by My parts — the plan buys {m}': 'My parts가 {n}개를 채워서 {m}개를 사요',
   'Plan buys {m}': '{m}개를 사요',
-  'Plan buys {m} — this list already left out what you own': '{m}개를 사요 — 이 목록은 이미 가진 것을 뺀 목록이에요',
   'Undo all': '모두 되돌리기',
   'unit:edit': '편집 {n}개',
   'What the plan will use': '계획이 쓸 것',

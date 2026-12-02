@@ -6,17 +6,18 @@
 .lf-ready__cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: var(--color-bg-surface-2); min-width: 0; }
 .lf-ready__cell > dt { font-size: 12px; color: var(--color-text-tertiary); }
 .lf-ready__cell > dd { margin: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-ready__cell--wide { grid-column: span 2; }
 .lf-ready__big { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .lf-ready__cell[data-tone="warning"] .lf-ready__big { color: var(--color-feedback-warning); }
 .lf-ready__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 
 /* 재고 (09-08) */
-.lf-stock { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; min-width: 110px; }
+.lf-stock { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; min-width: 150px; }
 .lf-stock__n { font-size: 12px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.lf-stock__at { font-size: 12px; color: var(--color-text-tertiary); }
+.lf-stock__at { font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; }
 
 /* 대체 부품 (09-09) */
-.lf-subs { display: flex; flex-direction: column; gap: 10px; }
+.lf-subs { display: flex; flex-direction: column; gap: 10px; position: sticky; left: 0; width: min(640px, calc(100vw - 72px)); } /* 표가 옆으로 길어도 카드는 보이는 폭 안에 */
 .lf-subs__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .lf-subs__kinds { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lf-subs__kinds li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); }
@@ -54,4 +55,6 @@
   .lf-sub__diff { grid-template-columns: 1fr; gap: 0; }
   .lf-sub__diff dt { margin-top: 8px; }
   .lf-ready__grid { grid-template-columns: 1fr 1fr; }
+  .lf-ready__cell--wide { grid-column: 1 / -1; }
+  .lf-subs { width: calc(100vw - 108px); }
 }

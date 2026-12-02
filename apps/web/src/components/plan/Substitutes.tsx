@@ -56,14 +56,14 @@ export function SubstituteRow({ listId, l, b, rgb, fmt }: { listId: string; l: P
   const approve = (altId: string | null) => run(() => setSubstitution(listId, l.part, l.color, b.hidden, altId));
   if (b.sub) {
     return (
-      <div className="lf-sub" data-approved>
+      <div className="lf-subs"><div className="lf-sub" data-approved>
         <div className="lf-sub__head">
           <span className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}><Tag color="success">{t('Substitute approved')}</Tag><span>{kindLabel(t, b.sub.kind)} · #{b.sub.from.itemId} → #{b.itemId}</span></span>
           <Button size="sm" variant="secondary" loading={busy} onClick={() => approve(null)}>{t('Use the original')}</Button>
         </div>
         <Diff d={b.sub.diff} rgb={rgb} fromColor={b.sub.from.color} toColor={b.color} />
         <p className="lf-caption">{t('Your list still says #{part} in {colour}. Only the BrickLink file uses the substitute.', { part: l.part, colour: l.colorName })}</p>
-      </div>
+      </div></div>
     );
   }
   const best = b.alts.reduce<number | null>((m, a) => (a.saving !== null && a.saving > 0 && (m === null || a.saving > m) ? a.saving : m), null);

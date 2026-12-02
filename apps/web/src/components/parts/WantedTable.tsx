@@ -27,7 +27,7 @@ export function WantedTable({ listId, lines, plan }: { listId: string; lines: Wa
             <td className="lf-num">{x.qty}</td>
             <td><NumberStepper aria-label={t('Received {name}', { name: x.name })} defaultValue={x.received} min={0} max={x.qty} width={112} onChange={(n) => save(x, n)} /></td>
             <td className="lf-num">{x.haveNow}</td>
-            {plan && plan.lines[`${x.part}:${x.color}`] && <td><LineEditCell x={x} st={plan.lines[`${x.part}:${x.color}`]!} save={edit.save} covers={!plan.ownedSubtracted} /></td>}
+            {plan && plan.lines[`${x.part}:${x.color}`] && <td><LineEditCell x={x} st={plan.lines[`${x.part}:${x.color}`]!} save={edit.save} /></td>}
           </tr>
         ))}
       </tbody>
