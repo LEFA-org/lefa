@@ -215,11 +215,11 @@ describe.skipIf(!url)('Litor API writes', () => {
       const b = (await (await put(pdf('two'))).json() as { instructions: { id: string } }).instructions;
       expect(b.id).not.toBe(a.id);
       const [p] = await db.select().from(t.projects).where(o.eq(t.projects.id, projectId));
-      expect(p!.instructionsMediaId).toBe(b.id);
+      expect((await db.select().from(t.instructionPdfs).where(o.eq(t.instructionPdfs.projectId, projectId))).map((x) => x.mediaId)).toEqual([b.id]); // 모델이 없으니 버전 없는 PDF 하나
       expect(p!.kind).toBe('showcase'); // Studio와 같이 종류는 그대로
       expect((await put(png(1))).status).toBe(400);
       expect((await call(`/projects/${projectId}/instructions`, { method: 'PUT', body: form({}) })).status).toBe(400);
-      expect((await db.select().from(t.projects).where(o.eq(t.projects.id, projectId)))[0]!.instructionsMediaId).toBe(b.id);
+      expect((await db.select().from(t.instructionPdfs).where(o.eq(t.instructionPdfs.projectId, projectId))).map((x) => x.mediaId)).toEqual([b.id]);
       expect((await put(pdf('x'), projectId, null)).status).toBe(401);
       expect((await put(pdf('x'), otherProjectId)).status).toBe(404);
     });

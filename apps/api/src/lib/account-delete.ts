@@ -61,6 +61,9 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
       'wanted_lists', 'parts_imports', 'import_jobs', 'notifications', 'data_exports']) {
       await tx.execute(sql`delete from ${sql.identifier(t)} where ${sql.identifier(t === 'wanted_lists' ? 'owner_id' : 'user_id')} = ${userId}`);
     }
+    // 내가 남긴 완성 기록(사진 포함) · 설명서 오류 신고 (10-07 · 08)
+    await tx.execute(sql`delete from build_records where user_id = ${userId}`);
+    await tx.execute(sql`delete from instruction_reports where reporter_id = ${userId}`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);

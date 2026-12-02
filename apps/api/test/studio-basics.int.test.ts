@@ -66,14 +66,14 @@ describe.skipIf(!url)('studio basics: buildable rule and gallery order', () => {
     expect(await detail(who.fan)).toMatchObject({ shownKind: 'showcase', buildable: { parts: true, steps: false } });
     // 공개된 설명서 PDF가 있으면 Buildable
     const [pdf] = await db.insert(t.media).values({ ownerId: who.owner.id, kind: 'document', storageKey: `media/${who.owner.id}/sb-${stamp}.pdf`, mime: 'application/pdf', bytes: 3 }).returning();
-    await db.update(t.projects).set({ instructionsMediaId: pdf!.id }).where(o.eq(t.projects.id, project));
+    await db.insert(t.instructionPdfs).values({ projectId: project, revisionId: rv!.id, mediaId: pdf!.id }); // 현재 버전의 PDF (10-06)
     expect((await detail(who.owner)).buildable).toMatchObject({ instructions: false, draftInstructions: true }); // 아직 공개 안 함
     expect(await rpc('studio', 'publishProjectChanges', [project], who.owner)).toMatchObject({ data: { ok: true } });
     expect(await detail(who.fan)).toMatchObject({ shownKind: 'buildable', buildable: { instructions: true } });
     expect((await card()).kind).toBe('buildable');
     expect(await inBuildable()).toBe(true);
     // PDF가 없어도 모델에 조립 단계가 있으면 Buildable
-    await db.update(t.projects).set({ instructionsMediaId: null, publishedInstructionsMediaId: null }).where(o.eq(t.projects.id, project));
+    await db.delete(t.instructionPdfs).where(o.eq(t.instructionPdfs.projectId, project));
     expect((await detail(who.fan)).shownKind).toBe('showcase');
     await db.update(t.revisions).set({ capabilities: { view3d: true, partSelection: true, poses: false, steps: true } }).where(o.eq(t.revisions.id, rv!.id));
     expect((await detail(who.fan)).shownKind).toBe('buildable');

@@ -3,7 +3,6 @@
 import { eq, max, sql } from 'drizzle-orm';
 import { postMedia, posts, projectMedia, projects, type ImportOrigin } from '@lefa/db';
 import { db } from './db';
-import { savePdf, type SaveResult } from './media';
 
 /** 프로젝트 하나의 갤러리 사진 한도 (06-05) — 직접 올리기 · Litor 모두 */
 export const MAX_GALLERY = 100;
@@ -24,13 +23,8 @@ export async function appendToGallery(project: { id: string; coverMediaId: strin
   return mediaIds[0]!;
 }
 
-/** 설명서 PDF (프로젝트에 하나 — 새로 올리면 바뀐다). 프로젝트 종류(kind)는 그대로 둔다 */
-export async function setInstructions(ownerId: string, projectId: string, file: File): Promise<SaveResult> {
-  const r = await savePdf(ownerId, file);
-  if (!r.ok) return r;
-  await db.update(projects).set({ instructionsMediaId: r.id, updatedAt: new Date() }).where(eq(projects.id, projectId));
-  return r;
-}
+// 설명서 PDF는 버전마다 하나다 (10-06) — lib/guide/pdfs
+export { setInstructions } from './guide/pdfs';
 
 /** 초안 게시물 (visibility: draft) — 사진은 받은 순서대로 0부터 */
 export async function insertDraftPost(authorId: string, post: { kind: 'progress' | 'showcase' | 'general'; body: string; projectId: string | null; origin?: ImportOrigin | null }, mediaIds: string[], tx: Pick<typeof db, 'insert'> = db): Promise<string> {

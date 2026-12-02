@@ -234,11 +234,23 @@ export async function projectPhotos(projectId: string): Promise<MediaRef[]> {
 export async function projectEditExtras(projectId: string) {
   const [r] = await db.execute(sql`select
       (select count(*)::int from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id where rv.project_id = ${projectId} and c.deleted_at is null and a.status = 'open') as open_pins,
-      (select jsonb_build_object('id', m.id, 'url', m.storage_key, 'bytes', m.bytes) from projects pr join media m on m.id = pr.instructions_media_id where pr.id = ${projectId}) as pdf,
       (select ${mediaJson(sql`pr.cover_media_id`)} from projects pr where pr.id = ${projectId}) as cover`) as unknown as Row[];
-  const pdf = r?.pdf as { id: string; url: string; bytes: number } | null;
   // 표지는 고치는 쪽 (공개된 프로젝트면 아직 공개 안 됐을 수 있다)
-  return { openPins: (r?.open_pins as number) ?? 0, pdf: pdf ? { id: pdf.id, url: mediaUrl(pdf.url), bytes: pdf.bytes } : null, draftCover: toMedia(r?.cover as Parameters<typeof toMedia>[0]) };
+  return { openPins: (r?.open_pins as number) ?? 0, pdfs: await studioPdfs(projectId), draftCover: toMedia(r?.cover as Parameters<typeof toMedia>[0]) };
+}
+
+export type StudioPdf = { revisionId: string | null; number: number | null; isCurrent: boolean; url: string | null; bytes: number; retired: boolean; pending: 'new' | 'replaced' | 'removed' | null; live: boolean };
+/** 이 프로젝트의 설명서 PDF들 (버전마다 하나, 10-06) — 고치는 쪽 기준, 남에게 아직 안 보이는 고침은 pending */
+export async function studioPdfs(projectId: string): Promise<StudioPdf[]> {
+  const rows = await db.execute(sql`select ip.revision_id, rv.number, (rv.id is not null and rv.id = pr.current_revision_id) as is_current, ip.retired_at, ip.media_id, ip.published_media_id,
+      mw.storage_key as key, coalesce(mw.bytes, mp.bytes) as bytes, mp.storage_key as pub_key
+    from instruction_pdfs ip join projects pr on pr.id = ip.project_id left join revisions rv on rv.id = ip.revision_id
+      left join media mw on mw.id = ip.media_id left join media mp on mp.id = ip.published_media_id
+    where ip.project_id = ${projectId} order by rv.number desc nulls last`) as unknown as Row[];
+  return rows.map((r) => ({
+    revisionId: r.revision_id as string | null, number: r.number as number | null, isCurrent: !!r.is_current, url: r.key ? mediaUrl(r.key as string) : null, bytes: Number(r.bytes ?? 0), retired: !!r.retired_at,
+    pending: r.media_id === r.published_media_id ? null : !r.media_id ? 'removed' : r.published_media_id ? 'replaced' : 'new', live: !!r.published_media_id,
+  }));
 }
 
 /** 게시물 편집에 쓰는 내 프로젝트 · 버전 목록 (준비된 버전만 붙일 수 있다) */

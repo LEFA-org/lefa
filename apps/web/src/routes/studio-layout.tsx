@@ -1,4 +1,4 @@
-import { ArrowLeft, BarChart3, Bell, ChevronDown, ChevronRight, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Upload } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Upload } from 'lucide-react';
 import { Suspense } from 'react';
 import { Outlet, useLoaderData } from 'react-router';
 import { DropdownMenu, MenuItem } from 'ultima-ds';
@@ -20,7 +20,7 @@ export const meta = () => studioTitle();
 
 // 스튜디오는 헤더 없이 사이드바 하나로
 export default function StudioLayout() {
-  const { viewer, todo, unread } = useLoaderData<typeof clientLoader>();
+  const { viewer, todo, unread, reports } = useLoaderData<typeof clientLoader>();
   const router = useRouter(); const t = useT();
   const me = viewerRef(viewer);
   return (
@@ -43,6 +43,7 @@ export default function StudioLayout() {
               <NavLink href="/studio/projects" match="/studio/projects" plain><FolderOpen size={18} />{t('Projects')}</NavLink>
               <NavLink href="/studio/posts" match="/studio/posts" plain><FileText size={18} />{t('Posts')}</NavLink>
               <NavLink href="/studio/feedback" match="/studio/feedback" plain><MessageSquareText size={18} />{t('Feedback')}{todo > 0 && <span className="lf-count">{todo}</span>}</NavLink>
+              <NavLink href="/studio/instruction-reports" match="/studio/instruction-reports" plain><BookOpenCheck size={18} />{t('Instruction reports')}{reports > 0 && <span className="lf-count">{reports}</span>}</NavLink>
               <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />{t('Stats')}</NavLink>
               <NavLink href="/studio/import" match="/studio/import" plain><Import size={18} />{t('Import')}</NavLink>
             </nav>

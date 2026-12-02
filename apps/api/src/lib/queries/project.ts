@@ -4,9 +4,9 @@ import { sql } from 'drizzle-orm';
 import type { ProjectPermissions } from '@lefa/db';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { db } from '../db';
-import { mediaUrl, storagePath } from '../storage';
+import { storagePath } from '../storage';
 import type { CreatorRef, MediaRef, RevisionRef } from '../view';
-import { liveCover, liveGallery, liveInstructions } from '../published-media';
+import { liveCover, liveGallery } from '../published-media';
 import { blockedBetween, buildableReady, commentLive, creatorJson, mediaJson, postPublic, postVisible, projectVisible, toCreator, toMedia } from './shared';
 
 export type ProjectDetail = {
@@ -43,7 +43,10 @@ export async function projectById(viewerId: string | null, id: string): Promise<
         'isCurrent', rv.id = pr.current_revision_id, 'partCount', rv.part_count, 'createdAt', rv.created_at, 'failure', rv.failure, 'published', rv.published_at is not null, 'camera', rv.camera) order by rv.number desc) from revisions rv where rv.project_id = pr.id), '[]') as revisions,
       ${buildableReady()} as buildable_ready,
       coalesce((select rv.status = 'ready' and coalesce(rv.part_count, 0) > 0 from revisions rv where rv.id = pr.current_revision_id), false) as has_parts,
-      coalesce((select coalesce((rv.capabilities->>'steps')::boolean, false) from revisions rv where rv.id = pr.current_revision_id), false) as has_steps
+      coalesce((select coalesce((rv.capabilities->>'steps')::boolean, false) from revisions rv where rv.id = pr.current_revision_id), false) as has_steps,
+      -- 설명서 PDF (10-06): 공개된 현재 버전의 PDF가 있는지 · 아직 공개 안 한 고침이 있는지 (다른 버전의 PDF는 세지 않는다)
+      exists (select 1 from instruction_pdfs ip where ip.project_id = pr.id and ip.revision_id = pr.current_revision_id and ip.published_media_id is not null and ip.retired_at is null) as has_pdf,
+      exists (select 1 from instruction_pdfs ip where ip.project_id = pr.id and ip.media_id is not null and ip.media_id is distinct from ip.published_media_id) as draft_pdf
     from projects pr where pr.id = ${id} and ${projectVisible(viewerId)}`) as unknown as Row[];
   const r = rows[0];
   if (!r) return null;
@@ -59,7 +62,7 @@ export async function projectById(viewerId: string | null, id: string): Promise<
     sourceDownload: (r.permissions as ProjectPermissions).sourceFile === 'everyone' && !!revisions.find((x) => x.isCurrent),
     // 04-03: kind는 주인이 고른 것, shownKind는 남에게 보이는 것. buildable은 Buildable로 보이려면 무엇이 있는지 (Studio 체크리스트)
     shownKind: (r.buildable_ready ? 'buildable' : 'showcase') as ProjectDetail['kind'],
-    buildable: { parts: r.has_parts as boolean, steps: r.has_steps as boolean, instructions: !!r.published_instructions_media_id, draftInstructions: !!r.instructions_media_id && r.instructions_media_id !== r.published_instructions_media_id },
+    buildable: { parts: r.has_parts as boolean, steps: r.has_steps as boolean, instructions: !!r.has_pdf, draftInstructions: !!r.draft_pdf },
   };
 }
 
@@ -112,12 +115,7 @@ export async function modelSize(packageKey: string): Promise<string | null> {
   } catch { return null; }
 }
 
-export type InstructionsFile = { url: string; bytes: number; name: string };
-/** 설명서 PDF (스튜디오에서 올린 것) */
-export async function instructionsFile(projectId: string): Promise<InstructionsFile | null> {
-  const [r] = await db.execute(sql`select m.storage_key, m.bytes from projects pr join media m on m.id = ${liveInstructions()} where pr.id = ${projectId}`) as unknown as { storage_key: string; bytes: number }[];
-  return r ? { url: mediaUrl(r.storage_key), bytes: Number(r.bytes), name: r.storage_key.split('/').pop() ?? 'instructions.pdf' } : null;
-}
+// 설명서 PDF는 lib/guide/pdfs (버전마다)
 
 /** 3D 모델에 핀으로 단 댓글 수 (프로젝트 3D 탭) */
 export async function projectPinCount(projectId: string): Promise<number> {

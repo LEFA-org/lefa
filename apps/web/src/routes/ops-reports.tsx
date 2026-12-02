@@ -25,7 +25,7 @@ export function Target({ t }: { t: D['groups'][number]['target'] }) {
 
 // Ops › Reports (Figma MOD01): 같은 대상의 신고는 한 줄 — 한 번에 검토한다 (13-03)
 export default function OpsReports() {
-  const { tab, groups, counts, appeals } = useLoaderData<typeof clientLoader>();
+  const { tab, groups, counts, appeals, instructions } = useLoaderData<typeof clientLoader>();
   const chips = [['waiting', 'Waiting', counts.waiting], ['reviewing', 'Reviewing', counts.reviewing], ['done', 'Done', null], ['all', 'All', null]] as const;
   return (
     <div className="lf-stack" style={{ gap: 12 }}>
@@ -51,6 +51,37 @@ export default function OpsReports() {
               <td className="lf-num">{g.reports}</td><td className="lf-num lf-nowrap">{timeAgo(g.first)}</td>
               <td>{g.assignee ?? '—'}</td><td><Tag color={tone}>{label}</Tag></td></tr>; })}</tbody></table></div>
       ) : <EmptyState title="Nothing here" description={tab === 'waiting' ? 'No reports are waiting.' : undefined} />}
+      <InstructionProblems data={instructions} tab={tab} />
     </div>
+  );
+}
+
+const IR_STATE: Record<string, [string, 'warning' | 'info' | 'success' | 'neutral']> = { open: ['Open', 'warning'], acknowledged: ['Acknowledged', 'info'], fixed: ['Fixed', 'success'], declined: ['Declined', 'neutral'] };
+const KIND: Record<string, string> = { wrong_part: 'Wrong part', missing_step: 'Missing step', wrong_color: 'Wrong colour', unclear: 'Unclear', other: 'Other' };
+
+// 설명서 오류 신고 (10-07): 규칙 위반 신고와 다르다 — 만든 사람이 처리하고, 여기서는 상태를 보기만 한다 (filter: ?ir=)
+function InstructionProblems({ data, tab }: { data: D['instructions']; tab: string }) {
+  const chips = [['all', 'All', data.counts.all], ['open', 'Open', data.counts.open], ['acknowledged', 'Acknowledged', data.counts.acknowledged], ['fixed', 'Fixed', data.counts.fixed], ['declined', 'Declined', data.counts.declined]] as const;
+  const href = (ir: string) => `/ops/reports?${new URLSearchParams({ ...(tab === 'waiting' ? {} : { s: tab }), ...(ir === 'all' ? {} : { ir }) })}`.replace(/\?$/, '');
+  return (
+    <section className="lf-stack" style={{ gap: 12, marginTop: 8 }} aria-label="Instruction problems">
+      <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
+        <h2 className="lf-h2">Instruction problems</h2>
+        <div className="lf-cm-filterchips" role="list">{chips.map(([x, label, n]) => (
+          <Link key={x} role="listitem" href={href(x)} className="lf-cm-fchip" aria-current={data.status === x ? 'page' : undefined}>{data.status === x && <Check size={14} aria-hidden />}{label}<span>· {n}</span></Link>
+        ))}</div>
+      </div>
+      <p className="lf-caption">Reported to the creator, who handles them. Staff only read these.</p>
+      {data.rows.length ? (
+        <div className="lf-panel lf-cm-flush"><table className="lf-table"><thead><tr><th>Project</th><th>Problem</th><th>Where</th><th>Reporter</th><th>Creator</th><th className="lf-num">Reported</th><th>Status</th></tr></thead>
+          <tbody>{data.rows.map((r) => { const [label, tone] = IR_STATE[r.status] ?? ['Open', 'warning'];
+            return <tr key={r.id}>
+              <td><Link href={`/projects/${r.projectId}?tab=instructions${r.revision !== null ? `&v=${r.revision}` : ''}`}>{r.projectTitle}</Link></td>
+              <td>{KIND[r.kind] ?? r.kind}{r.body && <span className="lf-caption lf-ops-clip"> — {r.body}</span>}</td>
+              <td className="lf-caption lf-nowrap">{[r.revision !== null && `v${r.revision}`, r.step !== null && `step ${r.step}`, r.pdfPage !== null && `PDF page ${r.pdfPage}`].filter(Boolean).join(' · ') || '—'}</td>
+              <td>{r.reporter.displayName}</td><td>{r.owner.displayName}</td><td className="lf-num lf-nowrap">{timeAgo(r.createdAt)}</td>
+              <td><Tag color={tone}>{label}</Tag>{r.creatorNote && <span className="lf-caption lf-ops-clip"> “{r.creatorNote}”</span>}</td></tr>; })}</tbody></table></div>
+      ) : <EmptyState title="Nothing here" description="No instruction problems with this status." />}
+    </section>
   );
 }

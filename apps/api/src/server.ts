@@ -26,6 +26,7 @@ import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
 import * as search from './routes/search';
 import * as sourceFile from './routes/source-file';
+import * as instructionsPdf from './routes/instructions';
 import * as wantedExport from './routes/wanted-export';
 import * as dataExport from './routes/data-export';
 import * as opsBricklink from './routes/ops-bricklink';
@@ -33,6 +34,7 @@ import * as opsBricklink from './routes/ops-bricklink';
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   annotations: () => import('./actions/annotations'),
+  guide: () => import('./actions/guide'),
   imports: () => import('./actions/imports'),
   moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
@@ -140,6 +142,7 @@ const splat = (c: Context, prefix: RegExp) => c.req.path.replace(prefix, '').spl
 app.get('/api/search', route(search.GET));
 app.get('/api/projects/:id/missing', route(missing.GET));
 app.get('/api/projects/:id/model-file', route(sourceFile.GET));
+app.get('/api/projects/:id/instructions', route(instructionsPdf.GET));
 app.get('/api/revisions/:id/*', route(revisionFiles.GET, (c) => ({ id: c.req.param('id'), path: splat(c, /^\/api\/revisions\/[^/]+\//) })));
 app.get('/api/wanted/:id/export', route(wantedExport.GET));
 app.get('/api/wanted/:id/plan.xml', route(wantedExport.PLAN));

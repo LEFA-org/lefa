@@ -106,7 +106,7 @@ function Row({ n }: { n: NotificationItem }) {
       ? <>{n.verb}{n.subject && <> <b>{n.subject}</b></>}</>
     : n.kind === 'project_update'
       ? <><b>{n.subject}</b>{n.version ? t(', a project you saved, was updated to v{version}', { version: n.version }) : t(', a project you saved, was updated')}</>
-      : <>{who}{n.others > 0 && <> {t.ctx('and', 'others')} <b>{t.plural(n.others, 'other')}</b></>} {n.verb}{n.subject && <> <b>{n.subject}</b></>}</>;
+      : <>{who}{n.others > 0 && <> {t.ctx('and', 'others')} <b>{t.plural(n.others, 'other')}</b></>} {n.kind.startsWith('instructions_') || n.kind === 'build_record' ? t(n.verb) : n.verb}{n.subject && <> <b>{n.subject}</b></>}</>;
   const body = (
     <>
       <span className="lf-notifs__dot" aria-hidden />

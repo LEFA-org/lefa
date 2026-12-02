@@ -2,6 +2,8 @@ import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Gl
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
+import { BuiltByOthers } from '@/components/guide/BuiltByOthers';
+import { InstructionsGuide } from '@/components/guide/InstructionsGuide';
 import { HiddenBanner } from '@/components/Moderation';
 import { AddToCollection } from '@/components/Collections';
 import { Comments } from '@/components/Comments';
@@ -56,7 +58,7 @@ export default function ProjectPage() {
   const href = (tb: Tab, extra = '') => `${base}${tb === 'overview' ? (extra ? `?${extra.slice(1)}` : '') : `?tab=${tb}${extra}`}`;
   const [lightbox, setLightbox] = useState<number | null>(null);
   const meta = [specs.pieces != null && t.plural(specs.pieces, 'piece'), specs.steps && t.plural(specs.steps, 'step'), p.category].filter(Boolean).join(' · ');
-  const count = (tb: Tab) => (tb === 'gallery' ? counts.gallery : tb === 'log' ? counts.log : tb === 'parts' ? counts.parts : 0);
+  const count = (tb: Tab) => (tb === 'gallery' ? counts.gallery : tb === 'log' ? counts.log : tb === 'parts' ? counts.parts : tb === 'builds' ? counts.builds : 0);
 
   return (
     <main className="lf-page lf-proj">
@@ -133,6 +135,7 @@ export default function ProjectPage() {
       {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
       {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
+      {tab === 'builds' && <BuiltByOthers />}
       {tab === '3d' && sel && <ThreeD p={p} sel={sel} viewerId={viewerId} canAnnotate={!!access?.canComment3d && !!viewerId} pin={pin} pose={pose} shot={shot} data={d.threeD} />}
       <MediaLightbox media={p.media} index={lightbox} onIndex={setLightbox} onClose={() => setLightbox(null)} alt={p.title} />
     </main>
@@ -193,7 +196,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
               <Tag color="success" dot={false}>{t('Free')}</Tag>
             </div>
             {instructions
-              ? <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} download><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Download instructions')}</span></a>
+              ? <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} target={instructions.canDownload ? undefined : '_blank'} rel="noreferrer"><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t(instructions.canDownload ? 'Download instructions' : 'Open instructions PDF')}</span></a>
               : <LinkButton href={href('instructions')} variant="secondary" full>{t('Open instructions')}</LinkButton>}
           </section>
         )}
@@ -433,9 +436,10 @@ function Instructions({ p, revisionId, steps, step, stepParam, instructions, has
             <div><dt>{t('Made for')}</dt><dd>{madeFor}</dd></div>
             <div><dt>{t('License')}</dt><dd>{t(p.permissions.license)}</dd></div>
           </dl>
-          {instructions && <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} download><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Download PDF')}</span></a>}
+          {instructions && <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} target={instructions.canDownload ? undefined : '_blank'} rel="noreferrer"><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t(instructions.canDownload ? 'Download PDF' : 'Open PDF')}</span></a>}
           {!instructions && p.permissions.allowDownloads && revisionId && <LinkButton href={`/api/revisions/${revisionId}/parts.json`} variant="ghost" size="sm" icon={<Download size={16} />}>{t('Parts data')}</LinkButton>}
         </section>
+        <InstructionsGuide step={s ? i + 1 : null} />
         {steps.length > 0 && revisionId && (
           <ProgressCard projectId={p.id} revisionId={revisionId} number={number} total={steps.length} signedIn={!!viewerId} progress={progress}
             others={(build?.progress ?? []).filter((x) => x.revisionId !== revisionId)} loginHref={`/login?next=${encodeURIComponent(at(i + 1))}`}
