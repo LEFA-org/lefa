@@ -4,6 +4,8 @@ import { recordView } from '@api/lib/stats';
 import type { Status } from '@api/lib/parts/compare';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
+import type { ColourIssue } from '@api/lib/parts/colour-choice';
+import { colourPanel } from '@api/lib/queries/part-colors';
 import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
 import { postsForProject } from '@api/lib/queries/posts';
 import { bom, instructionsFile, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
@@ -47,12 +49,14 @@ export async function load({ params, sp }: LoadArgs) {
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
   // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다
   const comments = tab === 'overview' && !has3d ? await threads(viewerId, 'project', p.id) : null;
-  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number }> } | null = null;
+  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number; colour: ColourIssue | null }> } | null = null;
   if (tab === 'parts' && parts && sel) {
     const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, sel.id), inventoryPieces(viewerId)]) : [null, 0];
-    const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing }])) : undefined;
+    const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing, colour: r.colour }])) : undefined;
     partsTab = { result, pieces, status };
   }
+  // 색을 정해야 하는 줄과 내가 고른 색 (09-06) — 로그인했을 때만
+  const colour = tab === 'parts' && parts && sel ? await colourPanel(viewerId, sel.id, parts.lines) : null;
   let threeD: { comments: Awaited<ReturnType<typeof threads>>; pins: ReturnType<typeof pinsFor> } | null = null;
   if (tab === '3d' && sel) {
     const comments = await threads(viewerId, 'project', p.id);
@@ -62,7 +66,7 @@ export async function load({ params, sp }: LoadArgs) {
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, pinCount, topParts, sources,
-    log, discussion, comments, partsTab, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    log, discussion, comments, partsTab, colour, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
   };
 }

@@ -1,5 +1,5 @@
 import { Box, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { IconButton, NativeSelect, SearchInput, Tag } from 'ultima-ds';
 import Link from '@/components/Link';
 import type { PartsView } from '@/components/parts/BuildThis';
@@ -7,7 +7,7 @@ import type { BomLine } from '@api/lib/queries/project';
 import type { Status } from '@api/lib/parts/compare';
 import { useT } from '@/lib/i18n';
 
-export type LineStatus = { status: Status; have: number; missing: number };
+export type LineStatus = { status: Status; have: number; missing: number; /** 색을 정해야 하는 줄 (09-04 · 09-06) — 내가 고르면 비운다 */ colour?: 'unknown' | 'nomatch' | null };
 type Sort = 'qty' | 'name' | 'id' | 'color';
 const COLLAPSED = 10;
 // LDraw 투명 색 (alpha가 0–255 또는 0–1로 온다)
@@ -16,13 +16,14 @@ const trans = (a: number | null) => a != null && (a > 1 ? a < 255 : a < 1);
 function StatusTag({ s }: { s: LineStatus }) {
   const t = useT();
   if (s.status === 'have') return <Tag color="success" dot>{t('Have all')}</Tag>;
+  if (s.status === 'check' && s.colour) return <Tag color="warning" dot>{t('Choose a colour')}</Tag>;
   if (s.status === 'check') return <Tag color="warning" dot>{t('Check part ID')}</Tag>;
   return <Tag color="danger" dot>{t('Missing {n}', { n: s.missing })}</Tag>;
 }
 
 // 부품 표 (Figma P02 Parts · M17). status가 있으면(로그인 · 내 부품과 견줌) Status 칸이 생기고 view로 거른다
 // threeDHref가 있으면 줄마다 "3D에서 보기"
-export function PartsTable({ lines, status, view = 'all', threeDHref }: { lines: BomLine[]; status?: Record<string, LineStatus>; view?: PartsView; threeDHref?: (l: BomLine) => string }) {
+export function PartsTable({ lines, status, view = 'all', threeDHref, extra }: { lines: BomLine[]; status?: Record<string, LineStatus>; view?: PartsView; threeDHref?: (l: BomLine) => string; /** 줄 이름 밑에 더 붙일 것 (색 고르기) */ extra?: (l: BomLine) => ReactNode }) {
   const [q, setQ] = useState(''); const [color, setColor] = useState(''); const [type, setType] = useState(''); const [sort, setSort] = useState<Sort>('qty');
   const [all, setAll] = useState(false); const [filters, setFilters] = useState(false); const t = useT();
   const st = (l: BomLine) => status?.[`${l.designation.toLowerCase()}:${l.color.code}`];
@@ -72,6 +73,7 @@ export function PartsTable({ lines, status, view = 'all', threeDHref }: { lines:
                     <span style={{ minWidth: 0 }}>
                       <Link href={`/parts/${encodeURIComponent(l.designation.toLowerCase())}`} className="lf-partname">{l.name}</Link>
                       <span className="lf-ptable__sub">{l.designation} · {l.color.name}</span>
+                      {extra?.(l)}
                     </span>
                   </span>
                 </td>

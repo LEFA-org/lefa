@@ -953,3 +953,15 @@ export const projectSources = pgTable('project_sources', {
   sharedAt: ts('shared_at'),
   createdAt: createdAt(),
 }, (t) => [index('project_sources_project_idx').on(t.projectId), uniqueIndex('project_sources_url_idx').on(t.projectId, t.url).where(sql`${t.url} is not null`)]);
+
+// ── parts ──
+/** 09-06 Choose a Color: 색을 정할 수 없는 BOM 줄(본색 16 · 모르는 색 · BrickLink에 없는 색)에 사용자가 고른 색.
+ *  사용자 + 버전 + 줄(부품 · 원래 색)마다 하나. 원본 모델과 BOM은 건드리지 않는다 — 비교 · 내보내기 · Wanted List를 만들 때만 이 색으로 바꿔 본다 */
+export const bomColorChoices = pgTable('bom_color_choices', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').notNull().references(() => revisions.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),         // BOM 줄의 부품 번호(소문자)
+  color: integer('color').notNull(),    // BOM 줄의 원래 LDraw 색 코드
+  chosenColor: integer('chosen_color').notNull(), // 사용자가 고른 LDraw 색 코드
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.revisionId, t.part, t.color] })]);
