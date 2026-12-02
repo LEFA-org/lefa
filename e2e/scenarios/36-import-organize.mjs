@@ -26,7 +26,11 @@ export default {
   name: 'organize imports: drag a group onto another to merge, undo and redo with the keyboard, delete an import in progress or a recent one',
   tags: ['import', 'studio'],
   async run({ p, base, expect, artifacts }) {
-    const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/36-${name}.png`, fullPage: true }); };
+    // 화면 점검용: E2E_VIEW=phone(390px) · E2E_DARK=1(어두운 테마)로 같은 흐름을 다른 모양에서 본다. 파일 이름에 꼬리표가 붙는다
+    const tag = [process.env.E2E_VIEW === 'phone' ? 'phone' : '', process.env.E2E_DARK === '1' ? 'dark' : ''].filter(Boolean).join('-');
+    if (process.env.E2E_VIEW === 'phone') await p.setViewportSize({ width: 390, height: 844 });
+    if (process.env.E2E_DARK === '1') await p.emulateMedia({ colorScheme: 'dark' });
+    const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/36-${name}${tag ? `-${tag}` : ''}.png`, fullPage: true }); };
     // 제작 기록을 붙일 내 프로젝트 하나
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Log Target');
@@ -54,7 +58,10 @@ export default {
     // 끌어서 합치기: 첫 묶음의 손잡이를 둘째 묶음 위로 → 둘째가 첫째를 받는다
     const firstTitle = await groups.nth(0).locator('input.lf-im-title').inputValue();
     const secondTitle = await groups.nth(1).locator('input.lf-im-title').inputValue();
-    await groups.nth(0).locator('.lf-im-group__grip').dragTo(groups.nth(1));
+    if (process.env.E2E_VIEW === 'phone') { // 폰 너비: 끌기 대신 Merge 메뉴 (좁은 화면 점검용)
+      await groups.nth(1).getByRole('button', { name: 'Merge', exact: true }).click();
+      await p.getByRole('menuitem').filter({ hasText: firstTitle }).first().click();
+    } else await groups.nth(0).locator('.lf-im-group__grip').dragTo(groups.nth(1));
     await p.waitForTimeout(300);
     expect((await n()) === 2, `dragging a group onto another did not merge them (${await n()} groups)`);
     const merged = p.getByRole('status').filter({ hasText: 'Merged' });

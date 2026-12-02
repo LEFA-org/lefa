@@ -190,7 +190,7 @@ function Organize() {
       : suggested > 0 ? <Alert tone="info" title={t('We suggested {groups}', { groups: t.plural(suggested, 'group') })}>{t('Posts that share tags and were posted close together are grouped. Move, split or merge them — nothing is created until you review.')}</Alert>
         : job.targetProjectId ? <Alert tone="info" title={t('Everything goes into one project')}>{t('Split posts out into new groups if some belong to another creation.')}</Alert>
         : <Alert tone="info" title={t('We couldn’t group these automatically')}>{t('Each post is its own group. Drag posts together, or use Move to, to make projects.')}</Alert>}
-      {(note || groups.length > 1) && <div className="lf-im-note" role="status">
+      {(note || groups.length > 1) && <div className={`lf-im-note${note ? '' : ' lf-im-note--hint'}`} role="status">
         <span>{note ? (note.kind === 'undone' ? t('Undone: {what}', { what: note.text }) : note.text) : t('Drag a group by its handle onto another group to merge them. Undo with {keys}.', { keys: mac ? '⌘Z' : 'Ctrl+Z' })}</span>
         {note && note.kind === 'done' && past.current.length > 0 && <Button size="sm" variant="ghost" leadingIcon={<Undo2 size={14} />} onClick={undo}>{t('Undo')}</Button>}
         {note && note.kind === 'undone' && future.current.length > 0 && <Button size="sm" variant="ghost" leadingIcon={<Redo2 size={14} />} onClick={redo}>{t('Redo')}</Button>}
@@ -208,7 +208,7 @@ function Organize() {
                 data-merge-label={dragGroup && dragGroup !== g.id ? t('Drop to merge “{from}” into this group', { from: short(groups.find((x) => x.id === dragGroup)?.title ?? '') }) : undefined}>
                 <header className="lf-im-group__head">
                   {groups.length > 1 && <span className="lf-im-group__grip" draggable title={t('Drag onto another group to merge them')} onDragStart={(e) => { e.dataTransfer.setData(GROUP, g.id); e.dataTransfer.effectAllowed = 'move'; const h = e.currentTarget.closest('header'); if (h) e.dataTransfer.setDragImage(h, 24, 24); setDragGroup(g.id); }} onDragEnd={() => { setDragGroup(null); setOverMerge(null); }}><GripVertical size={18} aria-hidden /></span>}
-                  <span className="lf-im-group__cover">{cover?.media[0] && <img src={cover.media[0].url} alt="" />}</span>
+                  <span className="lf-im-group__cover">{cover?.media[0] && <img src={cover.media[0].url} alt="" loading="lazy" decoding="async" />}</span>
                   <div className="lf-stack" style={{ gap: 4, minWidth: 0, flex: 1 }}>
                     <div className="lf-row" style={{ gap: 6 }}>
                       <input className="lf-im-title" value={g.title} aria-label={t('Group title')} maxLength={120} size={Math.min(40, Math.max(8, g.title.length + 1))} onChange={(e) => patch(g.id, { title: e.currentTarget.value })} />
@@ -230,7 +230,7 @@ function Organize() {
                       {groups.filter((o) => o.id !== g.id).map((o) => {
                         const oc = byId.get((o.items.find((x) => x.role === 'cover') ?? o.items[0])?.id ?? '');
                         return <MenuItem key={o.id} onClick={() => merge(g.id, o.id)}>
-                          <span className="lf-im-mergeopt"><span className="lf-im-mergeopt__thumb">{oc?.media[0] && <img src={oc.media[0].url} alt="" />}</span>
+                          <span className="lf-im-mergeopt"><span className="lf-im-mergeopt__thumb">{oc?.media[0] && <img src={oc.media[0].url} alt="" loading="lazy" decoding="async" />}</span>
                             <span className="lf-stack" style={{ gap: 0, minWidth: 0 }}><b className="lf-clamp1">{o.title}</b><span className="lf-caption">{t('Merge into this group · {items}', { items: t.plural(o.items.length, word) })}</span></span></span>
                         </MenuItem>;
                       })}
@@ -249,11 +249,12 @@ function Organize() {
                       <li key={x.id} className="lf-im-item" data-role={g.mode !== 'post' ? (x.alsoBuildLog ? 'build_log' : x.role) : undefined} draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', x.id); e.dataTransfer.effectAllowed = 'move'; }}>
                         <GripVertical size={16} className="lf-muted lf-im-grip" aria-hidden />
                         <Checkbox aria-label={t('Select {title} to split', { title: captionTitle(i.caption, t) })} checked={checked.has(x.id)} onChange={() => setChecked((s) => { const n = new Set(s); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })} />
-                        <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" />}</span>
+                        <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" loading="lazy" decoding="async" />}</span>
                         <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
                           <span className="lf-row" style={{ gap: 8, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b>{g.mode !== 'post' && (x.role === 'build_log' || x.alsoBuildLog) && <Tag color="info">{t('Build log')}</Tag>}</span>
                           <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${x.alsoGallery ? t('Goes into this group’s build log entry and the gallery') : t('Goes into this group’s build log entry, not the gallery')}` : g.mode !== 'post' && x.alsoBuildLog ? ` · ${t('The cover, and it also goes into this group’s build log entry')}` : ''}</span>
                           {g.mode !== 'post' && x.role === 'build_log' && <Checkbox label={t('Also add its photos to the gallery')} checked={x.alsoGallery} onChange={() => setAlsoGallery(g.id, x.id, !x.alsoGallery)} />}</span>
+                        <span className="lf-im-item__ctl">
                         {g.mode !== 'post' && (x.role === 'cover'
                           ? <Button size="sm" variant={x.alsoBuildLog ? 'secondary' : 'ghost'} aria-pressed={x.alsoBuildLog} leadingIcon={x.alsoBuildLog ? <Check size={14} /> : <BookOpen size={14} />}
                             title={t('Keep this post as the cover and also put it in the group’s build log entry')} onClick={() => setAlsoBuildLog(g.id, x.id, !x.alsoBuildLog)}>{x.alsoBuildLog ? t('Also a build log') : t('Also use as build log')}</Button>
@@ -265,6 +266,7 @@ function Organize() {
                           </NativeSelect>
                         )}
                         <MoveMenu groups={groups} here={g.id} onMove={(to) => move(x.id, to)} onPost={() => newGroup([x.id], 'post')} onExclude={() => exclude([x.id])} />
+                        </span>
                       </li>
                     );
                   })}</ul>
@@ -280,7 +282,7 @@ function Organize() {
             {ungrouped.map((i) => (
               <div key={i.id} className="lf-im-item" draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', i.id); }}>
                 <GripVertical size={16} className="lf-muted lf-im-grip" aria-hidden />
-                <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" />}</span>
+                <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" loading="lazy" decoding="async" />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b><span className="lf-caption">{day(t, i.takenAt)} · {t.plural(i.media.length, 'photo')}</span></span>
                 <MoveMenu groups={groups} here={null} onMove={(to) => move(i.id, to)} onPost={() => newGroup([i.id], 'post')} onProject={() => eachAProject([i.id])} onExclude={() => exclude([i.id])} />
               </div>
