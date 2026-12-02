@@ -146,7 +146,7 @@
 | 06-18 | Done | `posts.origin` · `media.origin`(provider · 외부 ID · URL · 원래 날짜 · 계정, 0022). 만든 날짜는 가져온 때, 원래 날짜는 "Originally posted on Instagram · Sep 18, 2023"로 따로(글 · 피드 · Build Log), Build Log는 원래 날짜 순. 출처 링크는 게시물 주소가 없으면 계정 주소. 좋아요 · 댓글은 옮기지 않는다 |
 | 06-19 | Done | 재시도 · 삭제 테스트 없음 |
 | 06-20 | Missing | Flickr("곧" 카드만 있고, 기준은 미지원이면 숨기기) |
-| 06-21 | Missing | Rebrickable |
+| 06-21 | Partial | MOC 링크는 출처로만 남긴다: 이름은 주소(`/mocs/MOC-번호/디자이너/이름/`)에서 만들고 페이지는 요청하지 않는다. 링크 화면이 "부품 목록은 MOC 페이지의 CSV를 내 부품에 가져오라"고 안내한다(기존 Rebrickable CSV 가져오기). **MOC 정보를 공식 API로 가져올 수는 없다** — `lego/mocs`는 404, 세트에도 없고(2026-12-02, 키로 직접 호출), 페이지는 Cloudflare 봇 확인으로 막혀 있다. 우회 도구(쿠키 재사용 스크래퍼)는 쓰지 않는다. 남은 것: Rebrickable에 연동 문의(원할 때), 개요 화면의 "Coming soon" 표시 정리 |
 | 06-22 | Done | 링크만 남긴다(복제 없음). 유튜브 · 비메오는 누를 때만 공식 플레이어(youtube-nocookie · dnt), 나머지는 제목 붙은 링크. 프로젝트 편집 "Links and videos" · Import "Link one post"(외부 링크 · Rebrickable · Instagram). SSRF: http(s) · 80/443만, 이름이 푼 주소가 하나라도 내부망이면 거절(v4 매핑 · NAT64 · 6to4 포함), 확인한 주소로만 접속, 리다이렉트마다 다시 확인, 512KB · 5초, HTML · JSON만, 사용자당 시간 한도 (0023, 단위 42 · 통합 6 · E2E 20) |
 | 06-23 | Done | 가입 14일 안 · 작품 없음 · 닫지 않았으면 Explore 맨 위에 건너뛸 수 있는 가져오기 안내. Not now는 `users.dismissed_hints`에 남아 다른 기기에서도 다시 안 보인다. Studio 대시보드 안내(IMP-E2)는 그대로 |
 | 06-24 | Partial | 보존 기간: 끝난 가져오기의 임시 파일은 7일 뒤, 끝내지 않은 가져오기는 30일 뒤 취소하고 지운다(워커 정리, 기록 화면에 안내). 탈퇴하면 올린 압축(`imports/<작업>`)까지 바로 지우고, 작업 행이 없는 임시 파일(예전 탈퇴가 남긴 압축)은 워커 정리가 지운다. 남은 것: 외부 계정 연결 해제(06-08과 함께) |

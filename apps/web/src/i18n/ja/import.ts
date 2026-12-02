@@ -262,4 +262,7 @@ export const importing: Catalog = {
   'Keep this post as the cover and also put it in the group’s build log entry': 'この投稿を表紙にしたまま、グループの制作記録の記事にも入れます',
   'Also a build log': '制作記録にも使用中',
   'Also use as build log': '制作記録にも使う',
+  'Shown as a link to the MOC; its parts list comes from a CSV': 'MOCへのリンクとして表示します。パーツリストはCSVで取り込みます',
+  'Want its parts too?': 'パーツリストも取り込みますか?',
+  'Rebrickable doesn’t share MOC details with other sites, so Lefa keeps only the link. On the MOC’s page, download its parts list as a CSV, then import it in My parts — Lefa shows what you have and what’s missing.': 'RebrickableはMOCの情報を他のサイトと共有していないため、Lefaではリンクだけを残します。MOCのページでパーツリストをCSVでダウンロードし、My partsに取り込むと、持っているものと足りないものをLefaが表示します。',
 };

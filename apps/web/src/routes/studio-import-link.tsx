@@ -17,7 +17,7 @@ export const meta = () => studioTitle('Link one post');
 
 const WORKS: [typeof Play, string, string][] = [
   [Play, 'YouTube · Vimeo', 'Play on your project page'], [Camera, 'Instagram · Flickr', 'Shown as a link to the post'],
-  [Blocks, 'Rebrickable', 'Shown as a link to the MOC'], [Globe, 'Other pages', 'Shown as a link with the page title'],
+  [Blocks, 'Rebrickable', 'Shown as a link to the MOC; its parts list comes from a CSV'], [Globe, 'Other pages', 'Shown as a link with the page title'],
 ];
 
 // IMP-15 링크 하나 (06-22, WORKS의 문장은 그릴 때 t()로): 링크만 남긴다 — 새 초안이나 내 작품의 출처로. 사진 · 영상은 복제하지 않는다
@@ -69,6 +69,14 @@ export default function ImportLink() {
               </div>
               <span className="lf-caption">{link.video ? t('The video stays on {site}. Lefa shows {site}’s player on your project page.', { site: link.site }) : t('Lefa shows this as a link. Photos stay where they are.')}</span>
             </section>
+          )}
+          {link?.site === 'Rebrickable' && (
+            <Alert tone="info" title={t('Want its parts too?')}>
+              <div className="lf-stack" style={{ gap: 10, alignItems: 'flex-start' }}>
+                <span>{t('Rebrickable doesn’t share MOC details with other sites, so Lefa keeps only the link. On the MOC’s page, download its parts list as a CSV, then import it in My parts — Lefa shows what you have and what’s missing.')}</span>
+                <LinkButton href="/library" variant="secondary" size="sm">{t('Open My parts')}</LinkButton>
+              </div>
+            </Alert>
           )}
           <section className="lf-panel lf-stack" style={{ gap: 12, padding: 16 }} aria-label={t('Where should it go?')}>
             <b>{t('Where should it go?')}</b>

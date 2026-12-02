@@ -65,7 +65,7 @@ describe.skipIf(!url)('project links and the welcome hint', () => {
     const r = await imports.importLink('https://www.rebrickable.com/mocs/MOC-152341/brickfox/steampunk-elephant/', null);
     expect(r).toMatchObject({ ok: true });
     const [draft] = await db.select().from(t.projects).where(o.eq(t.projects.id, r!.id!));
-    expect(draft).toMatchObject({ ownerId: me, status: 'draft', title: 'rebrickable.com/mocs/MOC-152341/brickfox/steampunk-elephant' });
+    expect(draft).toMatchObject({ ownerId: me, status: 'draft', title: 'Steampunk Elephant · MOC-152341' });
     expect((await linksOf(draft!.id)).map((x) => x.provider)).toEqual(['rebrickable']);
     // 사진은 하나도 복제하지 않았다
     expect(await db.select().from(t.projectMedia).where(o.eq(t.projectMedia.projectId, draft!.id))).toHaveLength(0);
