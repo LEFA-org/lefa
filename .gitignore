@@ -15,3 +15,6 @@ build/
 
 # oh-my-claudecode working state
 .omc/
+
+# 배포 설정 (서버 주소)
+scripts/deploy.env
