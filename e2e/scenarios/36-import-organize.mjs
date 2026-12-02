@@ -27,6 +27,11 @@ export default {
   tags: ['import', 'studio'],
   async run({ p, base, expect, artifacts }) {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/36-${name}.png`, fullPage: true }); };
+    // 제작 기록을 붙일 내 프로젝트 하나
+    await p.goto(`${base}/studio/projects/new`);
+    await p.fill('input[name=title]', 'E2E Log Target');
+    await p.selectOption('select[name=category]', 'Vehicles');
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
     await p.goto(`${base}/studio/import/new/instagram`);
     await p.setInputFiles('input[type=file][accept*="zip"]', archive());
     await p.getByText(/· Uploaded$/).first().waitFor({ timeout: 15000 });
@@ -79,11 +84,27 @@ export default {
     await p.waitForTimeout(200);
     expect(await item0.getByRole('button', { name: 'Used as build log' }).getAttribute('aria-pressed') === 'true', 'the build log button does not show it is on');
     expect(await item0.getAttribute('data-role') === 'build_log' && (await item0.innerText()).includes('Build log'), 'a post used as a build log is not marked');
-    expect(/dated entry in the build log/.test(await item0.innerText()), 'the post does not say what a build log entry is');
+    expect(/build log entry/.test(await item0.innerText()), 'the post does not say what a build log entry is');
     expect(/1 build log/.test(await groups.nth(0).locator('header').innerText()), 'the group does not count its build logs');
     await shot('build-log');
     await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
     expect(await item0.getByRole('button', { name: 'Use as build log' }).count() === 1, 'Ctrl+Z did not turn the build log off');
+
+    // '게시물로 만들기' 묶음도 내 프로젝트의 제작 기록으로: 프로젝트를 고르면 묶음 전체가 제작 기록이 된다
+    const post = groups.nth(2);
+    await post.locator('select[aria-label="Make this"]').selectOption('post');
+    await p.waitForTimeout(200);
+    await post.getByRole('button', { name: 'Use as build log' }).click();
+    const dlg = p.getByRole('dialog');
+    await dlg.getByText(/Use .* as a build log/).first().waitFor({ timeout: 5000 });
+    await dlg.getByText('E2E Log Target').click();
+    await dlg.getByRole('button', { name: 'Add as build log' }).click();
+    await p.waitForTimeout(300);
+    expect((await post.locator('select[aria-label="Make this"] option:checked').innerText()).includes('Build log of “E2E Log Target”'), 'the post group was not turned into a build log of the project');
+    expect(await post.locator('.lf-im-item[data-role="build_log"]').count() === 1, 'its post is not marked as a build log');
+    await shot('post-as-build-log');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    expect(await post.locator('select[aria-label="Make this"]').inputValue() === 'post', 'Ctrl+Z did not put the group back to a post');
 
     // 묶음 없애기도 되돌린다
     await groups.nth(2).getByRole('button', { name: 'Group actions' }).click();

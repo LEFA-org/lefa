@@ -47,6 +47,7 @@ function Organize() {
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [picking, setPicking] = useState<string | null>(null); // 기존 프로젝트 고르는 묶음
+  const [pickLog, setPickLog] = useState(false); // 고른 프로젝트의 제작 기록으로 쓰는 중인가
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   // 되돌리기 (Ctrl/⌘ Z) · 다시 하기 (Ctrl/⌘ Shift Z): 묶음과 "뺀 것"의 모양을 한 걸음마다 적어 둔다. 같은 칸(제목)을 이어 고치는 동안은 한 걸음
   type Snap = { groups: G[]; excluded: Set<string> };
@@ -108,6 +109,9 @@ function Organize() {
   };
   const split = (g: G) => { const ids = g.items.filter((x) => checked.has(x.id)).map((x) => x.id); if (!ids.length || ids.length === g.items.length) return; newGroup(ids, 'project', `${g.title} (2)`, t('Split into a new group')); setChecked(new Set()); };
   const merge = (into: string, from: string) => update((gs) => { const a = gs.find((g) => g.id === into)!, b = gs.find((g) => g.id === from)!; a.items.push(...b.items.map((x) => ({ ...x, role: x.role === 'cover' ? 'gallery' as Role : x.role }))); return gs.filter((g) => g.id !== from); }, t('Merged “{from}” into “{into}”', { from: short(groups.find((g) => g.id === from)?.title ?? ''), into: short(groups.find((g) => g.id === into)?.title ?? '') }));
+  // 묶음 전체를 고른 프로젝트의 제작 기록으로: 내 프로젝트에 더하되 게시물은 모두 제작 기록 (글 하나로 합쳐진다)
+  const asBuildLog = (gid: string, projectId: string) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, mode: 'existing' as Mode, targetProjectId: projectId, items: g.items.map((x) => ({ ...x, role: 'build_log' as Role })) })),
+    t('Made “{title}” a build log of “{project}”', { title: short(groups.find((g) => g.id === gid)?.title ?? ''), project: short(projects.find((p) => p.id === projectId)?.title ?? '') }));
   const patch = (gid: string, p: Partial<G>) => update((gs) => gs.map((g) => (g.id === gid ? { ...g, ...p } : g)), null, 'title' in p ? `title:${gid}` : null);
   const exclude = (ids: string[]) => { setExcluded((s) => new Set([...s, ...ids])); update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !ids.includes(x.id)); return gs; }, t('Left out {items}', { items: t.plural(ids.length, word) })); };
 
@@ -196,14 +200,16 @@ function Organize() {
                       <Pencil size={14} className="lf-muted" aria-hidden />
                       {g.ai ? <Tag color="info">{t('AI suggested')}</Tag> : g.suggested && g.items.length > 1 && <Tag color="info">{t('Suggested')}</Tag>}
                     </div>
-                    <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{g.mode !== 'post' && g.items.some((x) => x.role === 'build_log') ? ` · ${t.plural(g.items.filter((x) => x.role === 'build_log').length, 'build log')}` : ''}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
+                    <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{g.mode !== 'post' && g.items.some((x) => x.role === 'build_log') ? ` · ${t.plural(1, 'build log')}` : ''}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
                   </div>
-                  <NativeSelect aria-label={t('Make this')} value={g.mode} onChange={(e) => { const m = e.currentTarget.value as Mode; if (m === 'existing') setPicking(g.id); else patch(g.id, { mode: m }); }} className="lf-im-mode">
+                  <NativeSelect aria-label={t('Make this')} value={g.mode} onChange={(e) => { const m = e.currentTarget.value; if (m === 'existing') { setPickLog(false); setPicking(g.id); } else if (m === 'buildlog') { setPickLog(true); setPicking(g.id); } else patch(g.id, { mode: m as Mode }); }} className="lf-im-mode">
                     <option value="project">{t('New project')}</option>
                     <option value="post">{t('Make it a post')}</option>
-                    <option value="existing">{g.mode === 'existing' && target(g.targetProjectId) ? t('Add to “{title}”', { title: short(target(g.targetProjectId)!.title) }) : t('Add to a project…')}</option>
+                    <option value="existing">{g.mode === 'existing' && target(g.targetProjectId) ? (g.items.length > 0 && g.items.every((x) => x.role === 'build_log') ? t('Build log of “{title}”', { title: short(target(g.targetProjectId)!.title) }) : t('Add to “{title}”', { title: short(target(g.targetProjectId)!.title) })) : t('Add to a project…')}</option>
+                    <option value="buildlog">{t('Use as a build log of a project…')}</option>
                   </NativeSelect>
                   <div className="lf-row" style={{ gap: 2 }}>
+                    {g.mode === 'post' && <Button size="sm" variant="secondary" leadingIcon={<BookOpen size={14} />} onClick={() => { setPickLog(true); setPicking(g.id); }} title={t('Instead of a separate post, add these posts as one build log entry on one of your projects')}>{t('Use as build log')}</Button>}
                     <Button size="sm" variant="ghost" leadingIcon={<Scissors size={14} />} disabled={!nChecked || nChecked === g.items.length} onClick={() => split(g)} title={t('Tick posts, then split them into a new group')}>{t('Split')}</Button>
                     <DropdownMenu aria-label={t('Merge with')} width={360} trigger={<Button size="sm" variant="secondary" leadingIcon={<Combine size={14} />} disabled={groups.length < 2} title={t('Merge another group into this one — or drag a group by its handle onto this one')}>{t('Merge')}</Button>}>
                       {groups.filter((o) => o.id !== g.id).map((o) => {
@@ -231,9 +237,9 @@ function Organize() {
                         <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" />}</span>
                         <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
                           <span className="lf-row" style={{ gap: 8, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b>{g.mode !== 'post' && x.role === 'build_log' && <Tag color="info">{t('Build log')}</Tag>}</span>
-                          <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${t('Kept as a dated entry in the build log, not added to the gallery')}` : ''}</span></span>
+                          <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${t('Goes into this group’s build log entry, not the gallery')}` : ''}</span></span>
                         {g.mode !== 'post' && <Button size="sm" variant={x.role === 'build_log' ? 'secondary' : 'ghost'} aria-pressed={x.role === 'build_log'} leadingIcon={x.role === 'build_log' ? <Check size={14} /> : <BookOpen size={14} />}
-                          title={t('Keep this post as a dated entry in the project’s build log instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? 'gallery' : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>}
+                          title={t('Put this post in the group’s build log entry — one draft post on the project — instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? 'gallery' : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>}
                         {g.mode !== 'post' && (
                           <NativeSelect className="lf-im-role" aria-label={t('Role')} value={x.role} onChange={(e) => setRole(g.id, x.id, e.currentTarget.value as Role)}>
                             {(['cover', 'gallery', 'build_log'] as Role[]).map((r) => <option key={r} value={r}>{t(ROLE[r])}</option>)}
@@ -265,7 +271,7 @@ function Organize() {
           </section>
           <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('Roles')}>
             <b>{t('What each role does')}</b>
-            {[['Cover', 'The project’s main photo. First in the gallery.'], ['Gallery', 'Photos added to the project gallery.'], ['Build log', 'Kept as a dated build log post on the project.']].map(([r, d]) => <div key={r} className="lf-stack" style={{ gap: 2 }}><span style={{ fontSize: 14 }}>{t(r!)}</span><span className="lf-caption">{t(d!)}</span></div>)}
+            {[['Cover', 'The project’s main photo. First in the gallery.'], ['Gallery', 'Photos added to the project gallery.'], ['Build log', 'All of a group’s build log posts become one draft post on the project.']].map(([r, d]) => <div key={r} className="lf-stack" style={{ gap: 2 }}><span style={{ fontSize: 14 }}>{t(r!)}</span><span className="lf-caption">{t(d!)}</span></div>)}
             <p className="lf-caption"><FileText size={12} style={{ verticalAlign: -2 }} /> {t('“Make it a post” keeps the photos together as one post draft instead of a project.')}</p>
           </section>
         </aside>
@@ -275,8 +281,8 @@ function Organize() {
         sub={ungrouped.length ? t('{items} not grouped — won’t be imported', { items: t.plural(ungrouped.length, word) }) : undefined}
         back={<LinkButton href={`/studio/import/${job.id}/select`} variant="ghost">{t('Back')}</LinkButton>}
         next={<Button variant="primary" loading={busy} disabled={!live.length} onClick={() => void next()}>{t('Review projects')}</Button>} />
-      <PickProject key={picking ?? "none"} open={!!picking} projects={projects} current={groups.find((g) => g.id === picking)} onClose={() => setPicking(null)}
-        onPick={(pid) => { if (picking) patch(picking, { mode: 'existing', targetProjectId: pid }); setPicking(null); }} />
+      <PickProject key={`${picking ?? 'none'}:${pickLog}`} open={!!picking} asLog={pickLog} projects={projects} current={groups.find((g) => g.id === picking)} onClose={() => setPicking(null)}
+        onPick={(pid) => { if (picking) { if (pickLog) asBuildLog(picking, pid); else patch(picking, { mode: 'existing', targetProjectId: pid }); } setPicking(null); }} />
     </div>
   );
 }
@@ -295,12 +301,12 @@ function MoveMenu({ groups, here, onMove, onPost, onExclude }: { groups: G[]; he
 }
 
 // IMP-14 기존 프로젝트에 더하기
-function PickProject({ open, projects, current, onClose, onPick }: { open: boolean; projects: { id: string; title: string; status: string }[]; current?: G; onClose: () => void; onPick: (id: string) => void }) {
+function PickProject({ open, asLog, projects, current, onClose, onPick }: { open: boolean; asLog: boolean; projects: { id: string; title: string; status: string }[]; current?: G; onClose: () => void; onPick: (id: string) => void }) {
   const [q, setQ] = useState(''); const [sel, setSel] = useState<string | null>(current?.targetProjectId ?? null); const t = useT();
   const list = projects.filter((p) => p.title.toLowerCase().includes(q.trim().toLowerCase()));
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={t('Add “{title}” to a project', { title: current?.title ?? '' })} description={t('Its photos go into that project’s gallery and build log. The project stays as it is otherwise.')}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" disabled={!sel} onClick={() => sel && onPick(sel)}>{t('Add to project')}</Button></>}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={asLog ? t('Use “{title}” as a build log', { title: current?.title ?? '' }) : t('Add “{title}” to a project', { title: current?.title ?? '' })} description={asLog ? t('Its posts become one build log entry (a draft post) on that project. The photos stay in that entry, not in the gallery. The project stays as it is otherwise.') : t('Its photos go into that project’s gallery and build log. The project stays as it is otherwise.')}
+      footer={<><Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" disabled={!sel} onClick={() => sel && onPick(sel)}>{asLog ? t('Add as build log') : t('Add to project')}</Button></>}>
       <div className="lf-stack" style={{ gap: 10 }}>
         <SearchInput value={q} onChange={(e) => setQ(e.currentTarget.value)} placeholder={t('Search your projects')} showHotkey={false} aria-label={t('Search your projects')} />
         {projects.length === 0 ? <p className="lf-caption">{t('You don’t have a project yet. Keep “New project” instead.')}</p> : (

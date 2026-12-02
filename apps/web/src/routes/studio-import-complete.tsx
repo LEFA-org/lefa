@@ -47,7 +47,7 @@ export default function ImportComplete() {
         </div>
         <ul className="lf-im-created">
           {groups.map((g) => {
-            const its = items.filter((i) => i.groupId === g.id); const n = its.reduce((a, i) => a + i.media.length, 0); const logs = its.filter((i) => i.role === 'build_log').length;
+            const its = items.filter((i) => i.groupId === g.id); const n = its.reduce((a, i) => a + i.media.length, 0); const logs = g.mode !== 'post' && its.some((i) => i.role === 'build_log') ? 1 : 0;
             const cover = its.flatMap((i) => i.media).find((m) => m.key === g.coverKey) ?? its[0]?.media[0];
             const dest = projects.find((p) => p.id === g.targetProjectId)?.title;
             const meta = g.status === 'failed' ? g.error ?? t('Failed') : g.mode === 'existing' ? t('Added {photos} to your project', { photos: t.plural(n, 'photo') }) : g.mode === 'post' ? `${t('Post draft')} · ${t.plural(n, 'photo')}` : `${t('New project · draft')} · ${t.plural(n, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`;
