@@ -133,7 +133,7 @@ export const importing: Catalog = {
   'Group actions': 'グループの操作', 'Change project…': 'プロジェクトを変更…', 'Remove group (posts go to Not grouped)': 'グループを解除（投稿は「未分類」へ）', 'Leave these posts out': 'これらの投稿を除外',
   'Drag posts here': 'ここに投稿をドラッグ', 'Select {title} to split': '{title} を分割対象に選択', Role: '役割', 'New group': '新しいグループ',
   'Not grouped': '未分類', 'Not grouped · {n}': '未分類 · {n}', Exclude: '除外',
-  'Drag them into a group, make them a post, or leave them out. Posts left here aren’t imported.': 'グループにドラッグするか、投稿にするか、除外してください。ここに残った投稿はインポートされません。',
+  
   'Every post is in a group.': 'すべての投稿がグループに入っています。', 'Bring back {items}': '{items}を戻す',
   Roles: '役割', 'What each role does': '役割について', Cover: 'カバー', Gallery: 'ギャラリー', 'Build log': '制作記録',
   'The project’s main photo. First in the gallery.': 'プロジェクトのメイン写真です。ギャラリーの先頭に表示されます。', 'Photos added to the project gallery.': 'プロジェクトのギャラリーに追加される写真です。',
@@ -251,4 +251,9 @@ export const importing: Catalog = {
   'Its photos will stay in the build log only': '写真は制作記録にだけ入れます',
   'Goes into this group’s build log entry and the gallery': 'このグループの制作記録の記事とギャラリーに入ります',
   'Also add its photos to the gallery': '写真をギャラリーにも入れる',
+  'Make each a project': 'それぞれプロジェクトに',
+  'Make a new project from each of these posts': 'ここにある投稿を1件ずつ新しいプロジェクトにします',
+  'Made {projects} from posts that weren’t grouped': 'グループにしなかった投稿から{projects}を作りました',
+  'Make it its own project': '単独の新しいプロジェクトにする',
+  'Drag them into a group, make each a project, make them a post, or leave them out. Posts left here aren’t imported.': 'グループにドラッグするか、それぞれプロジェクトにするか、投稿にするか、除外してください。ここに残った投稿はインポートされません。',
 };

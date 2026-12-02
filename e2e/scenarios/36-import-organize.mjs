@@ -122,6 +122,15 @@ export default {
     await p.getByRole('menuitem', { name: /Remove group/ }).click();
     await p.waitForTimeout(200);
     expect((await n()) === 2, 'removing a group did not remove it');
+    // 묶지 않은 게시물은 각각 새 프로젝트로 만들 수 있다 (한 걸음, 되돌린다)
+    const loose = p.getByRole('region', { name: 'Not grouped' });
+    expect(/Not grouped · 1/.test(await loose.innerText()), 'the removed group\'s post is not in Not grouped');
+    await loose.getByRole('button', { name: 'Make each a project' }).click(); await p.waitForTimeout(250);
+    expect((await n()) === 3, 'Make each a project did not make a project from the post');
+    expect(/Not grouped · 0/.test(await loose.innerText()), 'the post is still in Not grouped');
+    await shot('each-a-project');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(250);
+    expect((await n()) === 2 && /Not grouped · 1/.test(await loose.innerText()), 'Ctrl+Z did not put the post back in Not grouped');
     await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
     expect((await n()) === 3, 'Ctrl+Z did not bring the removed group back');
     // 제목을 고치는 중에는 글자 되돌리기에 맡기고 묶음은 건드리지 않는다

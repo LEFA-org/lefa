@@ -116,6 +116,13 @@ function Organize() {
   const patch = (gid: string, p: Partial<G>) => update((gs) => gs.map((g) => (g.id === gid ? { ...g, ...p } : g)), null, 'title' in p ? `title:${gid}` : null);
   const exclude = (ids: string[]) => { setExcluded((s) => new Set([...s, ...ids])); update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !ids.includes(x.id)); return gs; }, t('Left out {items}', { items: t.plural(ids.length, word) })); };
 
+  // 묶지 않은 게시물을 각각 새 프로젝트 하나씩으로 (한 걸음으로 되돌릴 수 있다)
+  const eachAProject = (ids: string[]) => {
+    const todo = ids.map((id) => byId.get(id)).filter(Boolean) as ImportItemView[]; if (!todo.length) return;
+    setExcluded((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
+    update((gs) => [...gs, ...todo.map((i) => ({ id: crypto.randomUUID(), title: captionTitle(i.caption, t), mode: 'project' as Mode, targetProjectId: null, suggested: false, items: [{ id: i.id, role: 'gallery' as Role, alsoGallery: true }] }))],
+      t('Made {projects} from posts that weren’t grouped', { projects: t.plural(todo.length, 'project') }));
+  };
   const live = groups.filter((g) => g.items.length);
   const nProjects = live.filter((g) => g.mode !== 'post').length, nPosts = live.filter((g) => g.mode === 'post').length;
   async function next() {
@@ -260,16 +267,16 @@ function Organize() {
         </div>
         <aside className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack lf-im-ungrouped" style={{ gap: 10 }} aria-label={t('Not grouped')} {...drop(null)}>
-            <div className="lf-row lf-row--between"><b>{t('Not grouped · {n}', { n: ungrouped.length })}</b>{ungrouped.length > 0 && <Button size="sm" variant="ghost" onClick={() => exclude(ungrouped.map((i) => i.id))}>{t('Exclude')}</Button>}</div>
+            <div className="lf-row lf-row--between"><b>{t('Not grouped · {n}', { n: ungrouped.length })}</b>{ungrouped.length > 0 && <div className="lf-row" style={{ gap: 4 }}><Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={() => eachAProject(ungrouped.map((i) => i.id))} title={t('Make a new project from each of these posts')}>{t('Make each a project')}</Button><Button size="sm" variant="ghost" onClick={() => exclude(ungrouped.map((i) => i.id))}>{t('Exclude')}</Button></div>}</div>
             {ungrouped.map((i) => (
               <div key={i.id} className="lf-im-item" draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', i.id); }}>
                 <GripVertical size={16} className="lf-muted lf-im-grip" aria-hidden />
                 <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b><span className="lf-caption">{day(t, i.takenAt)} · {t.plural(i.media.length, 'photo')}</span></span>
-                <MoveMenu groups={groups} here={null} onMove={(to) => move(i.id, to)} onPost={() => newGroup([i.id], 'post')} onExclude={() => exclude([i.id])} />
+                <MoveMenu groups={groups} here={null} onMove={(to) => move(i.id, to)} onPost={() => newGroup([i.id], 'post')} onProject={() => eachAProject([i.id])} onExclude={() => exclude([i.id])} />
               </div>
             ))}
-            <p className="lf-caption">{ungrouped.length ? t('Drag them into a group, make them a post, or leave them out. Posts left here aren’t imported.') : t('Every post is in a group.')}</p>
+            <p className="lf-caption">{ungrouped.length ? t('Drag them into a group, make each a project, make them a post, or leave them out. Posts left here aren’t imported.') : t('Every post is in a group.')}</p>
             {excluded.size > 0 && <Button size="sm" variant="ghost" onClick={() => { record(t('Brought back the left-out posts')); setExcluded(new Set()); }}>{t('Bring back {items}', { items: t.plural(excluded.size, 'left-out post') })}</Button>}
           </section>
           <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('Roles')}>
@@ -290,13 +297,14 @@ function Organize() {
   );
 }
 
-function MoveMenu({ groups, here, onMove, onPost, onExclude }: { groups: G[]; here: string | null; onMove: (to: string | null) => void; onPost: () => void; onExclude: () => void }) {
+function MoveMenu({ groups, here, onMove, onPost, onProject, onExclude }: { groups: G[]; here: string | null; onMove: (to: string | null) => void; onPost: () => void; onProject?: () => void; onExclude: () => void }) {
   const t = useT();
   return (
     <DropdownMenu aria-label={t('Move to')} width={260} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('Move to')} />}>
       {groups.filter((g) => g.id !== here).map((g) => <MenuItem key={g.id} onClick={() => onMove(g.id)}>{t('Move to “{title}”', { title: g.title })}</MenuItem>)}
       {here && <MenuItem onClick={() => onMove(null)}>{t('Move to Not grouped')}</MenuItem>}
       <MenuSeparator />
+      {onProject && <MenuItem icon={<Plus size={16} />} onClick={onProject}>{t('Make it its own project')}</MenuItem>}
       <MenuItem icon={<FileText size={16} />} onClick={onPost}>{t('Make it a post')}</MenuItem>
       <MenuItem danger onClick={onExclude}>{t('Leave it out')}</MenuItem>
     </DropdownMenu>

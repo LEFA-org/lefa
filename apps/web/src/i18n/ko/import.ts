@@ -133,7 +133,7 @@ export const importing: Catalog = {
   'Group actions': '묶음 메뉴', 'Change project…': '프로젝트 바꾸기…', 'Remove group (posts go to Not grouped)': '묶음 해제 (게시물은 ‘묶지 않음’으로)', 'Leave these posts out': '이 게시물 빼기',
   'Drag posts here': '게시물을 여기로 끌어 오세요', 'Select {title} to split': '나눌 게시물로 {title} 선택', Role: '역할', 'New group': '새 묶음',
   'Not grouped': '묶지 않음', 'Not grouped · {n}': '묶지 않음 · {n}', Exclude: '빼기',
-  'Drag them into a group, make them a post, or leave them out. Posts left here aren’t imported.': '묶음으로 끌어 넣거나, 게시물로 만들거나, 빼세요. 여기 남은 게시물은 가져오지 않아요.',
+  
   'Every post is in a group.': '모든 게시물이 묶음에 들어 있어요.', 'Bring back {items}': '{items} 되돌리기',
   Roles: '역할', 'What each role does': '역할별 쓰임', Cover: '표지', Gallery: '갤러리', 'Build log': '제작 기록',
   'The project’s main photo. First in the gallery.': '프로젝트의 대표 사진이에요. 갤러리 맨 앞에 와요.', 'Photos added to the project gallery.': '프로젝트 갤러리에 들어가는 사진이에요.',
@@ -251,4 +251,9 @@ export const importing: Catalog = {
   'Its photos will stay in the build log only': '사진은 제작 기록에만 넣어요',
   'Goes into this group’s build log entry and the gallery': '이 묶음의 제작 기록 글과 갤러리에 들어가요',
   'Also add its photos to the gallery': '사진을 갤러리에도 넣기',
+  'Make each a project': '각각 프로젝트로',
+  'Make a new project from each of these posts': '여기 있는 게시물을 하나씩 새 프로젝트로 만들어요',
+  'Made {projects} from posts that weren’t grouped': '묶지 않은 게시물로 {projects}를 만들었어요',
+  'Make it its own project': '혼자 새 프로젝트로 만들기',
+  'Drag them into a group, make each a project, make them a post, or leave them out. Posts left here aren’t imported.': '묶음으로 끌어 넣거나, 각각 프로젝트로 만들거나, 게시물로 만들거나, 빼세요. 여기 남은 게시물은 가져오지 않아요.',
 };
