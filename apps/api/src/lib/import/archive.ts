@@ -18,21 +18,21 @@ export type Zip = { entries: Map<string, ZipEntry>; read: (e: ZipEntry, max?: nu
 export function openZip(path: string): Promise<Zip> {
   return new Promise((resolve, reject) => {
     yauzl.open(path, { lazyEntries: true, autoClose: false, validateEntrySizes: true }, (err, zip) => {
-      if (err || !zip) return reject(new Error('This file isn’t a ZIP archive we can read.'));
+      if (err || !zip) return reject(new Error('This file isn’t a ZIP archive we can read. Upload the .zip file as you downloaded it, without unpacking it — a .tar, .rar or a single JSON file won’t work, and a file that was cut off during the upload can’t be read either. If Instagram gave you several parts, upload each part.'));
       const entries = new Map<string, ZipEntry>(); let n = 0;
       zip.on('entry', (e: ZipEntry) => {
-        if (++n > ZIP_LIMITS.entries) { zip.close(); reject(new Error(`This archive has more than ${ZIP_LIMITS.entries.toLocaleString('en')} files.`)); return; }
+        if (++n > ZIP_LIMITS.entries) { zip.close(); reject(new Error(`This archive has more than ${ZIP_LIMITS.entries.toLocaleString('en')} files, which is more than one import can read. Download your information again for a shorter date range, and leave out messages.`)); return; }
         if (!e.fileName.endsWith('/')) entries.set(e.fileName, e); zip.readEntry();
       });
       // yauzl은 절대 경로 · ../ 이름을 오류로 낸다
-      zip.on('error', (e: Error) => reject(new Error(/path|file name/i.test(e.message) ? 'This archive has a file with an unsafe name, so we didn’t open it.' : 'This archive is damaged. Download it again and retry.')));
+      zip.on('error', (e: Error) => reject(new Error(/path|file name/i.test(e.message) ? 'This archive has a file with an unsafe name (a path that points outside the archive), so we didn’t open it. Download it again straight from the source and upload it without re-zipping it.' : 'This archive is damaged — the download may have been cut off before it finished. Download it again and retry.')));
       zip.on('end', () => resolve({
         entries,
         read: (e, max = 200 * 1024 * 1024) => new Promise((res, rej) => {
-          if (e.uncompressedSize > max) return rej(new Error(`${e.fileName.split('/').pop()} is too large.`));
+          if (e.uncompressedSize > max) return rej(new Error(`${e.fileName.split('/').pop()} is larger than ${Math.round(max / 1024 ** 2)} MB, which is the most we read from one file in an archive, so it was skipped.`));
           if (e.uncompressedSize > ZIP_LIMITS.ratioFrom && e.uncompressedSize > e.compressedSize * ZIP_LIMITS.ratio) return rej(new Error(`${e.fileName.split('/').pop()} looks wrong (it expands far too much), so we skipped it.`));
           zip.openReadStream(e, (er, s) => {
-            if (er || !s) return rej(er ?? new Error('read failed'));
+            if (er || !s) return rej(er ?? new Error(`${e.fileName.split('/').pop()} couldn’t be read from the archive — it may be damaged.`));
             const parts: Buffer[] = []; s.on('data', (c: Buffer) => parts.push(c)); s.on('end', () => res(Buffer.concat(parts))); s.on('error', rej);
           });
         }),

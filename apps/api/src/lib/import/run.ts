@@ -59,7 +59,7 @@ export async function fetchImport(jobId: string): Promise<void> {
   const spend = (ms: ImportMedia[]) => { for (const m of ms) budget -= m.bytes; if (budget < 0) overBudget = true; };
   try {
     const provider = PROVIDERS[j.source as keyof typeof PROVIDERS];
-    if (!provider) throw new Error('This source isn’t available yet.');
+    if (!provider) throw new Error('This source isn’t supported. Start a new import and choose Instagram or Photos.');
     for (const key of j.stats.archives ?? []) {
       const zip = await openZip(storagePath(key));
       try {
@@ -76,13 +76,13 @@ export async function fetchImport(jobId: string): Promise<void> {
           if (!stashed.length) failed++;
           if (dupe) dup++;
           await db.insert(importItems).values({ jobId, externalId: c.externalId, caption: c.caption, takenAt: c.takenAt, sourceUrl: c.sourceUrl, folder: c.folder, media: stashed, position: position++,
-            selected: !!stashed.length && !dupe, status: stashed.length ? 'ok' : 'failed', error: errors[0] ?? (stashed.length ? null : 'No photos or videos in this post.') });
+            selected: !!stashed.length && !dupe, status: stashed.length ? 'ok' : 'failed', error: errors[0] ?? (stashed.length ? null : 'This post lists no photos or videos, so there is nothing to import from it.') });
           found++;
         }
       } finally { zip.close(); }
     }
     if (await cancelled(jobId)) return;
-    if (!found) throw new Error(PROVIDERS[j.source as keyof typeof PROVIDERS]?.empty ?? 'Nothing was found in this file.');
+    if (!found) throw new Error(PROVIDERS[j.source as keyof typeof PROVIDERS]?.empty ?? 'Nothing was found in this file. Check that it matches the source you picked.');
     await setStats(jobId, { found, fetchFailed: failed, duplicates: dup, progress: 100, stage: 'Done' },
       { status: 'ready', error: overBudget ? `We stopped after ${Math.round(ZIP_LIMITS.extractBytes / 1024 ** 3)} GB of photos and videos. Import the rest in another import.` : null });
   } catch (e) {
@@ -98,11 +98,11 @@ async function extract(zip: Zip, jobId: string, files: Candidate['files']): Prom
       let bytes = f.bytes;
       if (!bytes) {
         const e = resolveEntry(zip.entries, f.name);
-        if (!e) { errors.push(`${name} is missing from the archive.`); continue; }
+        if (!e) { errors.push(`${name} isn’t in the archive you uploaded. Large Instagram exports come in several ZIP files — add the other parts too.`); continue; }
         bytes = await zip.read(e, 100 * 1024 * 1024);
       }
       const m = await stashMedia(jobId, bytes);
-      if (m) stashed.push(m); else errors.push(`${name}: not a JPEG, PNG, WebP, GIF, MP4 or WebM file.`);
+      if (m) stashed.push(m); else errors.push(`${name}: not a JPEG, PNG, WebP, GIF, MP4 or WebM file — those are the only kinds we can import (HEIC and others aren’t supported yet).`);
     } catch (er) { errors.push((er as Error).message); }
   }
   return { stashed, errors };
@@ -151,7 +151,7 @@ export async function processImport(jobId: string): Promise<void> {
     await setStats(jobId, { progress: Math.round((done / total) * 100), stage: `Creating “${g.title}”` });
     const mine = items.filter((i) => i.groupId === g.id);
     try {
-      if (!mine.length) throw new Error('This group has no posts.');
+      if (!mine.length) throw new Error('Every post in this group was removed, so there is nothing to import. Add posts to the group or delete it.');
       if (g.mode === 'post') await asPost(j, g, mine);
       else await asProject(j, g, mine);
       await db.update(importGroups).set({ status: 'done', error: null }).where(eq(importGroups.id, g.id));
@@ -227,7 +227,7 @@ async function asProject(j: Job, g: Group, list: Item[]) {
  *  제목 · 설명 · 표지 · 3D · 부품 · 댓글은 건드리지 않는다. 공개된 프로젝트면 새 사진은 "Publish changes" 전까지 보이지 않는다 (08-07) */
 async function mergeInto(j: Job, g: Group, list: Item[]) {
   const projectId = g.targetProjectId;
-  if (!projectId) throw new Error('Pick a project to add to.');
+  if (!projectId) throw new Error('Pick the project these photos should be added to.');
   const todo = list.filter((i) => i.status !== 'imported');
   const copied = new Map<string, Copied[]>();
   try {
@@ -235,7 +235,7 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
     await db.transaction(async (tx) => {
       // 주인 확인 · 동시에 다른 사진이 들어오지 않게 프로젝트를 잠근다
       const [p] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, j.userId), sql`${projects.status} <> 'archived'`)).for('update');
-      if (!p) throw new Error('The project to add to is gone, or isn’t yours.');
+      if (!p) throw new Error('The project to add to was deleted, or it belongs to someone else. Pick another project.');
       const [{ n, pos } = { n: 0, pos: -1 }] = await tx.select({ n: sql<number>`count(*)::int`, pos: max(projectMedia.position) }).from(projectMedia).where(eq(projectMedia.projectId, projectId)) as { n: number; pos: number | null }[];
       const full = galleryFull(Math.max(0, MAX_GALLERY - n), galleryMedia(todo));
       if (full) throw new Error(full);

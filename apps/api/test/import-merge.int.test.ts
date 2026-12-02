@@ -98,7 +98,7 @@ describe.skipIf(!url)('import into an existing project', () => {
     const { jobId, groupId } = await mergeJob(theirs.id);
     await run.processImport(jobId);
     const [g] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, groupId));
-    expect(g!.status).toBe('failed'); expect(g!.error).toMatch(/isn’t yours/);
+    expect(g!.status).toBe('failed'); expect(g!.error).toMatch(/belongs to someone else/);
     expect(await count(t.projectMedia, theirs.id)).toBe(1);
   });
 
@@ -173,7 +173,7 @@ describe.skipIf(!url)('import into an existing project', () => {
       await actions.saveOrganization(a.jobId, [{ id: g, title: 'Mix', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: a.ids[0]!, role: 'cover' }, { id: b.ids[0]!, role: 'gallery' }] }], []);
       expect((await items(b.jobId))[0]!.groupId).toBeNull();
       viewer.id = other;
-      try { expect(await actions.saveOrganization(a.jobId, [{ id: g, title: 'x', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: a.ids[1]!, role: 'cover' }] }], [])).toEqual({ error: 'This import is gone.' }); }
+      try { expect(await actions.saveOrganization(a.jobId, [{ id: g, title: 'x', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: a.ids[1]!, role: 'cover' }] }], [])).toEqual({ error: 'This import was deleted, or it isn’t yours. Start a new import.' }); }
       finally { viewer.id = me; }
     });
   });

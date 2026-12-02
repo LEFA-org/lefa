@@ -109,7 +109,7 @@ export default function ImportSource() {
           <Dropzone multiple={!ig} accept={ig ? '.zip,application/zip' : 'image/*,video/mp4,video/webm,.zip'} disabled={ig && uploading}
             title={ig ? t('Drop your ZIP here, or browse files') : t('Drop photos, folders or ZIP files')}
             hint={ig ? t('instagram-…zip · JSON format · up to 4 GB') : t('JPEG · PNG · WebP · GIF · MP4 · up to 100 MB each')} onFiles={(f) => void addFiles(f)}
-            onReject={(fs, why) => setSkipped((s) => [...s, ...fs.map((f) => why === 'size' ? t('{name} is too large.', { name: f.name }) : ig ? t('{name} isn’t a ZIP file.', { name: f.name }) : t('{name} isn’t a photo, video or ZIP.', { name: f.name }))])} />
+            onReject={(fs, why) => setSkipped((s) => [...s, ...fs.map((f) => why === 'size' ? (ig ? t('{name} is larger than 4 GB, the most one Instagram ZIP can be. Download your information again for a shorter date range, and leave out messages.', { name: f.name }) : t('{name} is larger than 100 MB, the most one photo or video can be.', { name: f.name })) : ig ? t('{name} isn’t a ZIP file. Upload the .zip Instagram sent you, without unpacking it.', { name: f.name }) : t('{name} isn’t a photo, video or ZIP. We take JPEG, PNG, WebP, GIF, MP4, WebM and ZIP.', { name: f.name }))])} />
           {!ig && (
             <div className="lf-row" style={{ gap: 8 }}>
               <Button size="sm" variant="secondary" leadingIcon={<FolderUp size={14} />} onClick={() => folderInput.current?.click()}>{t('Choose a folder')}</Button>

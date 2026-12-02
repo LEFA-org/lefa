@@ -20,7 +20,11 @@ export type ArchiveProvider = {
   open(zip: Zip): Promise<{ account: string | null; total: number; items: AsyncGenerator<Candidate> }>;
 };
 
-const json = async <T>(zip: Zip, name: string, max = 64 * 1024 * 1024): Promise<T> => JSON.parse((await zip.read(zip.entries.get(name)!, max)).toString('utf8')) as T;
+const json = async <T>(zip: Zip, name: string, max = 64 * 1024 * 1024): Promise<T> => {
+  const raw = await zip.read(zip.entries.get(name)!, max);
+  try { return JSON.parse(raw.toString('utf8')) as T; }
+  catch { throw new Error(`${base(name)} couldn’t be read as JSON — the file is damaged or was cut off. Download your information again (format: JSON) and retry.`); }
+};
 const base = (n: string) => n.split('/').pop() ?? n;
 
 // ── Instagram "내 정보 다운로드" (JSON)
@@ -44,6 +48,17 @@ function igPost(p: IgPostJson): Candidate | null {
     folder: null, sourceUrl: null,
     files: media.slice(0, ZIP_LIMITS.mediaPerPost).map((m) => ({ name: m.uri! })),
   };
+}
+
+/** 게시물을 못 찾은 까닭을 압축 안 이름으로 가린다 — 사람이 다음에 무엇을 해야 하는지가 다르다 */
+export function noPostsReason(names: string[]): string {
+  const html = names.some((n) => /posts_\d+\.html$/.test(n));
+  if (html) return 'This archive is in HTML format, and we read the JSON format. Download your information from Instagram again and choose JSON as the format.';
+  const hasPostFiles = names.some((n) => /(^|\/)(content|media)\/posts_\d+\.json$/.test(n) || /(^|\/)content\/(reels|igtv_videos)\.json$/.test(n) || /(^|\/)media\.json$/.test(n));
+  if (hasPostFiles) return 'The posts file is in this archive, but it doesn’t list any photos or videos — the posts may have been deleted, or the export was cut short. Download your information again and retry.';
+  const instagram = names.some((n) => /(^|\/)(your_instagram_activity|personal_information|connections|security_and_login_information)\//.test(n));
+  if (instagram) return 'This is an Instagram export, but it has no posts in it (there is no posts_1.json or reels.json). When you download your information, include Content — Posts and Reels — set the date range to “All time”, and choose JSON. If your account has no posts, there is nothing to import.';
+  return 'This doesn’t look like an Instagram export — it has none of the usual Instagram folders (such as your_instagram_activity) or a posts file. Upload the ZIP from Instagram’s “Download your information”, or use the Photos source to import a folder of pictures.';
 }
 
 export async function instagramCandidates(zip: Zip): Promise<{ posts: Candidate[]; username: string | null }> {
@@ -70,10 +85,7 @@ export async function instagramCandidates(zip: Zip): Promise<{ posts: Candidate[
       posts.push({ externalId: `ig:${at ? Math.floor(at.getTime() / 1000) : 0}:${base(m.path)}`, caption: fixText(m.caption ?? ''), takenAt: at && !Number.isNaN(at.getTime()) ? at : null, folder: null, sourceUrl: null, files: [{ name: m.path }] });
     }
   }
-  if (!posts.length) {
-    const html = names.some((n) => /posts_\d+\.html$/.test(n));
-    throw new Error(html ? 'This archive is in HTML format. Download your information again and choose JSON as the format.' : 'We couldn’t find any posts in this archive. Make sure it’s an Instagram “Download your information” file with posts included.');
-  }
+  if (!posts.length) throw new Error(noPostsReason(names));
   // 같은 게시물이 두 파일에 있으면 하나만
   const seen = new Set<string>(); const unique = posts.filter((p) => !seen.has(p.externalId) && seen.add(p.externalId));
   let username: string | null = null;
@@ -89,7 +101,7 @@ export async function instagramCandidates(zip: Zip): Promise<{ posts: Candidate[
 
 export const instagram: ArchiveProvider = {
   stage: 'Collecting posts',
-  empty: 'We couldn’t find any posts in this archive.',
+  empty: 'We couldn’t find any posts in this archive. Download your information from Instagram again with Posts included, in JSON format.',
   async open(zip) {
     const { posts, username } = await instagramCandidates(zip);
     return { account: username, total: posts.length, items: (async function* () { yield* posts; })() };
@@ -99,7 +111,7 @@ export const instagram: ArchiveProvider = {
 // ── 사진을 모은 압축: 사진 하나 = 후보 하나, 같은 사진은 내용 해시로 알아본다, 폴더 이름으로 미리 묶는다
 export const files: ArchiveProvider = {
   stage: 'Reading files',
-  empty: 'There were no photos in this file.',
+  empty: 'There are no photos or videos we can read in this archive. We read JPEG, PNG, WebP and GIF pictures and MP4 or WebM videos — HEIC and other formats aren’t supported yet. Make sure the pictures are inside the ZIP.',
   async open(zip) {
     const names = [...zip.entries.keys()].filter((n) => (IMAGE_EXT.test(n) || VIDEO_EXT.test(n)) && !/(^|\/)(__MACOSX|\.)/.test(n)).sort();
     return {
