@@ -127,6 +127,20 @@ describe.skipIf(!url)('plan preparation', () => {
     }
   });
 
+  it('09-08: the estimate names the lines that are hard to find from stored stock only — none for sale is not "discontinued", unknown is left out', async () => {
+    await db.delete(t.marketQuotes).where(o.eq(t.marketQuotes.source, 'fake'));
+    const q = (itemId: string, quote: { unit: number; min: number | null; qty: number; lots: number } | null) => ({ source: 'fake' as const, itemId, color: 5, condition: 'N' as const, currency: 'USD', quote, fetchedAt: new Date('2026-12-01T09:00:00Z') });
+    // 3001 · 7 필요: 5개뿐 → rare. 3004 · 2 필요: 100개지만 판매자 둘 → scarce. 3023: 파는 곳 없음. 3069b: 넉넉. 99999: 시세를 본 적 없음
+    await db.insert(t.marketQuotes).values([q('3001', { unit: 0.1, min: null, qty: 5, lots: 2 }), q('3004', { unit: 0.1, min: null, qty: 100, lots: 2 }), q('3023', null), q('3069b', { unit: 0.1, min: null, qty: 5000, lots: 50 })]);
+    const e = await est.quickEstimate([{ part: '3001', color: 4, qty: 7 }, { part: '3004', color: 4, qty: 2 }, { part: '3023', color: 4, qty: 1 }, { part: '3069b', color: 4, qty: 4 }, { part: '99999', color: 4, qty: 3 }], 'KRW');
+    expect(e.hard.map((h) => [h.part, h.rarity])).toEqual([['3023', 'unavailable'], ['3001', 'rare'], ['3004', 'scarce']]);
+    expect(e.hard[0]).toMatchObject({ name: 'Plate 1 x 2', colorName: 'Red', supply: null, lots: null, checkedAt: '2026-12-01T09:00:00.000Z' });
+    expect(e.hard[1]).toMatchObject({ supply: 5, lots: 2, qty: 7 });
+    expect(e.unknown).toBe(1); expect(e.hard.some((h) => h.part === '99999' || h.part === '3069b')).toBe(false);
+    expect(JSON.stringify(e)).not.toMatch(/discontinu/i);
+    await db.delete(t.marketQuotes).where(o.eq(t.marketQuotes.source, 'fake'));
+  });
+
   it('suggests substitutes, uses only the approved ones in the export, and keeps approvals per list', async () => {
     const id = await go({ visible: 'any' }); const raw = (await rowOf(id)).plan as Plan;
     const slots = raw.lines.flatMap((l) => l.buys.map((b) => ({ l, b }))).filter((x) => x.b.alts.length);

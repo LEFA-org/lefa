@@ -86,10 +86,11 @@ export default {
     await p.getByText(/^About .+ on BrickLink$/).waitFor({ timeout: 40000 });
     const est = p.getByRole('region', { name: 'Estimate' });
     const basis = await est.getByRole('term').allInnerTexts();
-    for (const k of ['Kind of number', 'Currency', 'Prices as of', 'Included', 'Not included']) expect(basis.includes(k), `the total does not say "${k}" (has: ${basis.join(', ')})`);
+    for (const k of ['Kind of number', 'Currency', 'Converted', 'Prices as of', 'Included', 'Not included']) expect(basis.includes(k), `the total does not say "${k}" (has: ${basis.join(', ')})`);
     const estText = await est.innerText();
     expect(/Not a quote from a seller/.test(estText) && /Shipping, seller minimum orders, payment fees/.test(estText), `the total does not say it is an estimate without shipping and fees:\n${estText}`);
     expect(/KRW/.test(estText) && /1 USD = [\d,.]+ KRW/.test(estText) && /approximate rate|ECB reference rate/.test(estText), `the total does not state the currency and exchange rate:\n${estText}`);
+    expect(/BrickLink prices are in US dollars: about (US)?\$[\d,.]+ before converting/.test(estText), `the total does not show the US dollar amount before converting:\n${estText}`);
     expect(/Made from \d+ lines?/.test(estText) && /left out/.test(estText), `the plan does not say what it was made from:\n${estText}`);
     // 재고를 본 때. "단종"이라고 말하지 않는다
     const buys = p.getByRole('region', { name: 'What to buy' });

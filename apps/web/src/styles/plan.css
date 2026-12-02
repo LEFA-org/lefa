@@ -58,3 +58,7 @@
   .lf-ready__cell--wide { grid-column: 1 / -1; }
   .lf-subs { width: calc(100vw - 108px); }
 }
+
+/* 09-08: 구하기 어려운 줄 (계획 전) */
+.lf-hard__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-hard__row { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; align-items: flex-start; }
