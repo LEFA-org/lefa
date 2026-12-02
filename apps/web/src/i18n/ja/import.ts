@@ -247,4 +247,8 @@ export const importing: Catalog = {
   'Add as build log': '制作記録として追加',
   '1 entry from {posts}': '{posts}から記事1件',
   'All of a group’s build log posts become one draft post on the project.': 'グループ内の制作記録の投稿は、プロジェクトにつく下書き1件にまとまります。',
+  'Its photos will also go to the gallery': '写真をギャラリーにも入れます',
+  'Its photos will stay in the build log only': '写真は制作記録にだけ入れます',
+  'Goes into this group’s build log entry and the gallery': 'このグループの制作記録の記事とギャラリーに入ります',
+  'Also add its photos to the gallery': '写真をギャラリーにも入れる',
 };

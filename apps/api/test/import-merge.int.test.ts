@@ -61,10 +61,10 @@ describe.skipIf(!url)('import into an existing project', () => {
     const [after] = await db.select().from(t.projects).where(o.eq(t.projects.id, p.id));
     // 제목 · 설명 · 분류 · 태그 · 표지 · 공개 상태는 그대로
     expect(after).toMatchObject({ title: 'Alpine Line', description: 'Keep me as I am', category: 'Vehicles', tags: ['train'], status: 'published', coverMediaId: p.coverMediaId });
-    expect(await count(t.projectMedia, p.id)).toBe(5); // 3 + 갤러리 2
+    expect(await count(t.projectMedia, p.id)).toBe(6); // 3 + 갤러리 2 + 제작 기록 게시물의 사진 1 (기본으로 갤러리에도)
     // 새 사진은 원래 출처를 안다
     const added = await db.select({ origin: t.media.origin }).from(t.projectMedia).innerJoin(t.media, o.eq(t.media.id, t.projectMedia.mediaId)).where(o.and(o.eq(t.projectMedia.projectId, p.id), o.gte(t.projectMedia.position, 3))).orderBy(t.projectMedia.position);
-    expect(added.map((m) => m.origin?.postedAt)).toEqual([SEP2.toISOString(), SEP18.toISOString()]);
+    expect(added.map((m) => m.origin?.postedAt)).toEqual([SEP2.toISOString(), SEP18.toISOString(), SEP18.toISOString()]);
     // 제작 기록 = 초안 글, 원래 날짜는 origin에만
     const [log] = await db.select().from(t.posts).where(o.eq(t.posts.projectId, p.id));
     expect(log).toMatchObject({ kind: 'progress', visibility: 'draft', body: 'The keep is up' });
@@ -75,15 +75,15 @@ describe.skipIf(!url)('import into an existing project', () => {
     expect((await db.select().from(t.importItems).where(o.eq(t.importItems.jobId, jobId))).every((i) => i.status === 'imported')).toBe(true);
   });
 
-  it('turns every post a group marks as a build log into one build log entry, with all their photos, and leaves the gallery alone', async () => {
-    for (const mode of ['existing', 'project'] as const) {
+  it('turns every post a group marks as a build log into one build log entry; its photos also go to the gallery unless the post says otherwise, sharing one media record', async () => {
+    for (const mode of ['existing', 'project'] as const) for (const also of [true, false]) {
       const p = mode === 'existing' ? await project(me, 2) : null;
       const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
       const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode, targetProjectId: p?.id ?? null, position: 0 }).returning();
       const rows = [['ig:a', 'Day one', SEP2, mode === 'project' ? 'cover' : 'build_log'], ['ig:b', 'Day two', SEP18, 'build_log'], ['ig:c', 'Day three', SEP18, 'build_log']] as const;
       for (const [i, [externalId, caption, takenAt, role]] of rows.entries()) {
         const m = await run.stashMedia(j!.id, png(40 + i + n));
-        await db.insert(t.importItems).values({ jobId: j!.id, externalId: `${externalId}:${j!.id}`, caption, takenAt, media: [m!], position: i, groupId: g!.id, role });
+        await db.insert(t.importItems).values({ jobId: j!.id, externalId: `${externalId}:${j!.id}`, caption, takenAt, media: [m!], position: i, groupId: g!.id, role, alsoGallery: also });
       }
       await run.processImport(j!.id);
       const [done] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, g!.id));
@@ -93,8 +93,20 @@ describe.skipIf(!url)('import into an existing project', () => {
       expect(logs).toHaveLength(1); // 게시물마다 하나씩이 아니라 묶음마다 하나
       expect(logs[0]).toMatchObject({ kind: 'progress', visibility: 'draft', body: mode === 'project' ? 'Day two\n\nDay three' : 'Day one\n\nDay two\n\nDay three' });
       expect(logs[0]!.origin).toMatchObject({ postedAt: SEP18.toISOString() }); // 가장 늦은 게시물의 날짜
-      expect(await db.select().from(t.postMedia).where(o.eq(t.postMedia.postId, logs[0]!.id))).toHaveLength(mode === 'project' ? 2 : 3);
-      expect(await count(t.projectMedia, projectId)).toBe(mode === 'project' ? 1 : 2); // 제작 기록 사진은 갤러리에 들어가지 않는다
+      const postPhotos = await db.select().from(t.postMedia).where(o.eq(t.postMedia.postId, logs[0]!.id));
+      const logN = mode === 'project' ? 2 : 3;
+      expect(postPhotos).toHaveLength(logN);
+      const gallery = await db.select().from(t.projectMedia).where(o.eq(t.projectMedia.projectId, projectId));
+      // 갤러리: 원래 있던 사진 + (project 묶음은 표지 게시물 1장) + 제작 기록 사진은 "갤러리에도"일 때만
+      expect(gallery).toHaveLength((mode === 'project' ? 1 : 2) + (also ? logN : 0));
+      // 같은 사진 기록을 글과 갤러리가 함께 쓴다 (파일을 두 번 저장하지 않는다)
+      const shared = gallery.filter((m) => postPhotos.some((x) => x.mediaId === m.mediaId));
+      expect(shared).toHaveLength(also ? logN : 0);
+      // 표지는 제작 기록 사진이 저절로 되지 않는다
+      if (mode === 'project') {
+        const [made] = await db.select().from(t.projects).where(o.eq(t.projects.id, projectId));
+        expect(postPhotos.some((x) => x.mediaId === made!.coverMediaId)).toBe(false);
+      }
       const its = await db.select().from(t.importItems).where(o.eq(t.importItems.jobId, j!.id));
       expect(its.every((i) => i.status === 'imported')).toBe(true);
       expect(new Set(its.filter((i) => i.role === 'build_log').map((i) => i.postId))).toEqual(new Set([logs[0]!.id]));
@@ -133,7 +145,7 @@ describe.skipIf(!url)('import into an existing project', () => {
     const { jobId } = await mergeJob(p.id);
     await db.update(t.importItems).set({ selected: true }).where(o.eq(t.importItems.jobId, jobId));
     const r = await actions.createDrafts(jobId, [], true);
-    expect(r?.error).toMatch(/“Alpine Line” has room for 1 more photo, and this adds 2/);
+    expect(r?.error).toMatch(/“Alpine Line” has room for 1 more photo, and this adds 3/);
     expect((await db.select().from(t.importJobs).where(o.eq(t.importJobs.id, jobId)))[0]!.status).toBe('ready'); // 시작하지 않았다
   });
 

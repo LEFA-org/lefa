@@ -267,6 +267,13 @@
       "when": 1796170883727,
       "tag": "0037_parts_plan_build_guide",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796215598734,
+      "tag": "0038_import_items_also_gallery",
+      "breakpoints": true
     }
   ]
 }

@@ -37,7 +37,7 @@ export async function ownImportJob(userId: string, id: string): Promise<ImportJo
 
 export type ImportItemView = {
   id: string; caption: string; takenAt: string | null; folder: string | null; selected: boolean; status: string; error: string | null;
-  groupId: string | null; role: 'cover' | 'gallery' | 'build_log'; media: { key: string; url: string; video: boolean; width: number | null; height: number | null }[];
+  groupId: string | null; role: 'cover' | 'gallery' | 'build_log'; alsoGallery: boolean; media: { key: string; url: string; video: boolean; width: number | null; height: number | null }[];
   duplicateOf: { projectId: string | null; postId: string | null } | null; projectId: string | null; postId: string | null;
   ai: ImportItemAi | null;
 };
@@ -60,7 +60,7 @@ export async function importJobDetail(userId: string, id: string) {
     job,
     items: items.map((i): ImportItemView => ({
       id: i.id, caption: i.caption, takenAt: i.takenAt?.toISOString() ?? null, folder: i.folder, selected: i.selected, status: i.status, error: i.error,
-      groupId: i.groupId, role: i.role, media: i.media.map((m) => ({ key: m.key, url: mediaUrl(m.key), video: m.mime.startsWith('video/'), width: m.width, height: m.height })),
+      groupId: i.groupId, role: i.role, alsoGallery: i.alsoGallery, media: i.media.map((m) => ({ key: m.key, url: mediaUrl(m.key), video: m.mime.startsWith('video/'), width: m.width, height: m.height })),
       duplicateOf: dup.get(i.externalId) ?? null, projectId: i.projectId, postId: i.postId, ai: i.ai ?? null,
     })),
     groups: groups.map((g): ImportGroupView => ({

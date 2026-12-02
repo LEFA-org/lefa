@@ -205,3 +205,5 @@ a.lf-im-job__main:hover b { text-decoration: underline; }
 /* 제작 기록으로 쓰는 게시물 */
 .lf-im-item[data-role='build_log'] { background: color-mix(in srgb, var(--color-border-focus) 9%, var(--color-bg-surface-2)); box-shadow: inset 3px 0 0 var(--color-border-focus); }
 .lf-im-item > button { flex: none; }
+
+.lf-im-also { cursor: pointer; width: fit-content; }

@@ -916,6 +916,8 @@ export const importItems = pgTable('import_items', {
   ai: jsonb('ai').$type<ImportItemAi>(),
   groupId: uuid('group_id'),
   role: importItemRole('role').notNull().default('gallery'),
+  // 제작 기록으로 쓰는 게시물의 사진을 프로젝트 갤러리에도 넣는가 (role이 build_log일 때만 뜻이 있다)
+  alsoGallery: boolean('also_gallery').notNull().default(true),
   position: integer('position').notNull().default(0),
   // 'ok' | 'failed' | 'imported'
   status: text('status').notNull().default('ok'),

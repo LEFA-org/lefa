@@ -86,8 +86,19 @@ export default {
     expect(await item0.getAttribute('data-role') === 'build_log' && (await item0.innerText()).includes('Build log'), 'a post used as a build log is not marked');
     expect(/build log entry/.test(await item0.innerText()), 'the post does not say what a build log entry is');
     expect(/1 build log/.test(await groups.nth(0).locator('header').innerText()), 'the group does not count its build logs');
+    // 사진은 기본으로 갤러리에도 들어간다 — 체크를 끄면 제작 기록에만
+    const also = item0.getByRole('checkbox', { name: 'Also add its photos to the gallery' });
+    expect(await also.isChecked(), 'the build log photos do not also go to the gallery by default');
+    expect(/build log entry and the gallery/.test(await item0.innerText()), 'the row does not say its photos also go to the gallery');
+    const alsoLabel = item0.getByText('Also add its photos to the gallery'); // 입력은 디자인 시스템이 가려 두어 라벨을 누른다
+    await alsoLabel.click(); await p.waitForTimeout(200);
+    expect(!(await also.isChecked()), 'clicking the label did not turn it off');
+    expect(/build log entry, not the gallery/.test(await item0.innerText()), 'the row does not say its photos stay out of the gallery');
+    await alsoLabel.click(); await p.waitForTimeout(200);
+    expect(await also.isChecked(), 'clicking the label again did not turn it back on');
     await shot('build-log');
-    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    // 되돌리기는 한 걸음씩: 갤러리 체크 두 번, 그다음 제작 기록
+    for (let i = 0; i < 3; i++) { await p.keyboard.press('Control+z'); await p.waitForTimeout(200); }
     expect(await item0.getByRole('button', { name: 'Use as build log' }).count() === 1, 'Ctrl+Z did not turn the build log off');
 
     // '게시물로 만들기' 묶음도 내 프로젝트의 제작 기록으로: 프로젝트를 고르면 묶음 전체가 제작 기록이 된다

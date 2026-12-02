@@ -70,7 +70,7 @@ export default {
     // 요약: 무엇이 더해지고 무엇이 그대로인지
     const added = p.getByRole('region', { name: 'What gets added' });
     await added.waitFor({ timeout: 5000 });
-    expect(await added.getByText('+1 photo · 1 → 2 of 100').count(), 'gallery change missing from the summary');
+    expect(await added.getByText('+2 photos · 1 → 3 of 100').count(), 'gallery change missing from the summary');
     expect(await added.getByText(/\+1 draft post · Sep 18, 2023/).count(), 'build log change missing from the summary');
     expect(await p.getByRole('region', { name: 'Stays as it is' }).getByText('Cover photo').count(), 'what stays is not listed');
     expect(await p.getByText(/E2E Alpine is published\. The new photos stay hidden/).count(), 'published note missing');
