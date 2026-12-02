@@ -1,7 +1,9 @@
-import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight, Hammer } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
+import { BuiltByOthers } from '@/components/guide/BuiltByOthers';
+import { InstructionsGuide } from '@/components/guide/InstructionsGuide';
 import { HiddenBanner } from '@/components/Moderation';
 import { AddToCollection } from '@/components/Collections';
 import { Comments } from '@/components/Comments';
@@ -14,6 +16,12 @@ import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
 import { BuildThis, type PartsView } from '@/components/parts/BuildThis';
+import { ColourChoice } from '@/components/parts/ColourChoice';
+import { ProgressCard } from '@/components/assembly/ProgressCard';
+import { StepParts } from '@/components/assembly/StepParts';
+import { StepStage } from '@/components/assembly/StepStage';
+import { useBuildProgress } from '@/components/assembly/useBuildProgress';
+import { BuildReady } from '@/components/parts/BuildReady';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ShareButton, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
@@ -50,7 +58,7 @@ export default function ProjectPage() {
   const href = (tb: Tab, extra = '') => `${base}${tb === 'overview' ? (extra ? `?${extra.slice(1)}` : '') : `?tab=${tb}${extra}`}`;
   const [lightbox, setLightbox] = useState<number | null>(null);
   const meta = [specs.pieces != null && t.plural(specs.pieces, 'piece'), specs.steps && t.plural(specs.steps, 'step'), p.category].filter(Boolean).join(' · ');
-  const count = (tb: Tab) => (tb === 'gallery' ? counts.gallery : tb === 'log' ? counts.log : tb === 'parts' ? counts.parts : 0);
+  const count = (tb: Tab) => (tb === 'gallery' ? counts.gallery : tb === 'log' ? counts.log : tb === 'parts' ? counts.parts : tb === 'builds' ? counts.builds : 0);
 
   return (
     <main className="lf-page lf-proj">
@@ -124,9 +132,10 @@ export default function ProjectPage() {
       {tab === 'overview' && <Overview d={d} href={href} />}
       {tab === 'gallery' && <Gallery media={p.media} onOpen={(m) => setLightbox(p.media.indexOf(m))} />}
       {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} />}
-      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} has3d={has3d} href={href} />
+      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
-      {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} />}
+      {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
+      {tab === 'builds' && <BuiltByOthers />}
       {tab === '3d' && sel && <ThreeD p={p} sel={sel} viewerId={viewerId} canAnnotate={!!access?.canComment3d && !!viewerId} pin={pin} pose={pose} shot={shot} data={d.threeD} />}
       <MediaLightbox media={p.media} index={lightbox} onIndex={setLightbox} onClose={() => setLightbox(null)} alt={p.title} />
     </main>
@@ -187,7 +196,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
               <Tag color="success" dot={false}>{t('Free')}</Tag>
             </div>
             {instructions
-              ? <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} download><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Download instructions')}</span></a>
+              ? <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} target={instructions.canDownload ? undefined : '_blank'} rel="noreferrer"><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t(instructions.canDownload ? 'Download instructions' : 'Open instructions PDF')}</span></a>
               : <LinkButton href={href('instructions')} variant="secondary" full>{t('Open instructions')}</LinkButton>}
           </section>
         )}
@@ -379,28 +388,42 @@ function BuildLog({ projectId, isOwner, posts }: { projectId: string; isOwner: b
   );
 }
 
-function Instructions({ p, revisionId, steps, step, stepParam, instructions, has3d, href }: {
+function Instructions({ p, revisionId, steps, step, stepParam, instructions, has3d, href, build, viewerId }: {
   p: Project; revisionId: string | null; steps: Bom['steps']; step: number; stepParam: string | null; instructions: Data['instructions']; has3d: boolean; href: (t: Tab, extra?: string) => string;
+  build: Data['build']; viewerId: string | null;
 }) {
-  const router = useRouter(); const t = useT();
-  const key = `lefa:instructions:${p.id}`;
+  const router = useRouter(); const t = useT(); const sp = useSearchParams();
   const i = steps.length ? Math.min(Math.max(step, 1), steps.length) - 1 : -1; const s = i >= 0 ? steps[i]! : null;
-  // 이 기기에 저장한 진행: 단계 번호 없이 열면 마지막으로 본 단계로
-  const [saved, setSaved] = useState<number | null>(null);
+  const number = p.revisions.find((r) => r.id === revisionId)?.number ?? 0;
+  // 10-02: 진행은 버전마다 — 로그인하면 계정에, 아니면 이 기기에
+  const progress = useBuildProgress({ projectId: p.id, revisionId: revisionId ?? '', number, total: steps.length, signedIn: !!viewerId, serverStep: build?.progress.find((x) => x.revisionId === revisionId)?.step ?? null });
+  const { saved } = progress;
+  // 단계를 넘길 때 저장 (처음 열었을 때나 버전이 바뀔 때는 아니다 — 링크로 들어왔다고 이어 하던 자리를 덮지 않는다)
+  const seen = useRef({ r: revisionId, i });
   useEffect(() => {
-    let n: number | null = null;
-    try { n = Number(localStorage.getItem(key)) || null; } catch { /* 저장소 없음 */ }
-    if (!stepParam && n && n > 1 && n <= steps.length) { router.replace(href('instructions', `&step=${n}`), { scroll: false }); return; }
-    if (s) { try { localStorage.setItem(key, String(i + 1)); } catch { /* 저장소 없음 */ } setSaved(i + 1); } else setSaved(n);
-  }, [i, stepParam]); // eslint-disable-line react-hooks/exhaustive-deps
+    const c = seen.current; seen.current = { r: revisionId, i };
+    if (c.r === revisionId && c.i !== i && s) progress.save(i + 1);
+  }, [i, revisionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 지금 주소에서 단계만 바꾼 주소 (버전 · 탭은 그대로)
+  const at = (n: number) => { const q = new URLSearchParams(sp); q.set('step', String(n)); return `/projects/${p.id}?${q}`; };
+  // 로그인한 사람은 단계 없이 열면 서버가 저장한 단계로 보낸다. 로그인하지 않았으면 이 기기에 저장한 단계로
+  useEffect(() => {
+    if (viewerId || stepParam || !saved || saved <= 1 || saved > steps.length) return;
+    router.replace(at(saved), { scroll: false });
+  }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [hot, setHot] = useState<string[]>([]);
   const madeFor = p.current ? `v${p.current.number}${p.current.isCurrent ? ` · ${t('current model')}` : ''}` : t('Current model');
+  const buildAt = (n: number) => `/projects/${p.id}/build?v=${number}&step=${n}`;
+  const resume = saved != null && saved > 1;
   return (
-    <div className="lf-detail__grid">
+    <div className="lf-detail__grid" data-step={s ? i + 1 : undefined} data-revision={revisionId ?? undefined}>
       <div className="lf-stack">
         {s && revisionId ? <>
-          <h2 className="lf-h2">{t('Step {n}', { n: i + 1 })} <span className="lf-muted" style={{ fontWeight: 400, fontSize: 14 }}>{t('of {total}', { total: steps.length })}</span></h2>
-          {has3d ? <ModelStage revisionId={revisionId} target={{ kind: 'project', id: p.id }} pins={[]} signedIn={false} canAnnotate={false} step={s.index} />
-            : <div className="lf-stage-empty">{t('3D steps aren’t shared for this model.')}</div>}
+          <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
+            <h2 className="lf-h2">{t('Step {n}', { n: i + 1 })} <span className="lf-muted" style={{ fontWeight: 400, fontSize: 14 }}>{t('of {total}', { total: steps.length })}</span></h2>
+            <LinkButton href={buildAt(resume ? saved! : i + 1)} variant="primary" icon={<Hammer size={16} />}>{resume ? t('Continue at step {n}', { n: saved }) : t('Start building')}</LinkButton>
+          </div>
+          <StepStage revisionId={revisionId} projectId={p.id} stepIndex={s.index} stepNo={i + 1} image={build?.images[s.index]} has3d={has3d} hotIds={hot} />
           <div className="lf-row" style={{ justifyContent: 'center' }}><UrlPagination count={steps.length} page={i + 1} param="step" label={t('Steps')} /></div>
         </> : <EmptyState icon={<BookOpen size={20} />} title={t('Instructions are a PDF')} description={t('Download the PDF to build this model step by step.')} />}
       </div>
@@ -413,29 +436,19 @@ function Instructions({ p, revisionId, steps, step, stepParam, instructions, has
             <div><dt>{t('Made for')}</dt><dd>{madeFor}</dd></div>
             <div><dt>{t('License')}</dt><dd>{t(p.permissions.license)}</dd></div>
           </dl>
-          {instructions && <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} download><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Download PDF')}</span></a>}
+          {instructions && <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} target={instructions.canDownload ? undefined : '_blank'} rel="noreferrer"><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t(instructions.canDownload ? 'Download PDF' : 'Open PDF')}</span></a>}
           {!instructions && p.permissions.allowDownloads && revisionId && <LinkButton href={`/api/revisions/${revisionId}/parts.json`} variant="ghost" size="sm" icon={<Download size={16} />}>{t('Parts data')}</LinkButton>}
         </section>
-        {steps.length > 0 && (
-          <section className="lf-panel lf-proj-card" aria-label={t('Your progress')}>
-            <h2 className="lf-proj-card__title">{t('Your progress')}</h2>
-            <Progress value={Math.round(((saved ?? i + 1) / steps.length) * 100)} label={t('Your progress')} />
-            <p className="lf-caption">{t('Step {n} of {total} · saved on this device', { n: saved ?? i + 1, total: steps.length })}</p>
-          </section>
+        <InstructionsGuide step={s ? i + 1 : null} />
+        {steps.length > 0 && revisionId && (
+          <ProgressCard projectId={p.id} revisionId={revisionId} number={number} total={steps.length} signedIn={!!viewerId} progress={progress}
+            others={(build?.progress ?? []).filter((x) => x.revisionId !== revisionId)} loginHref={`/login?next=${encodeURIComponent(at(i + 1))}`}
+            versionHref={(n) => `/projects/${p.id}?tab=instructions&v=${n}`} onStart={() => { progress.save(1); router.replace(at(1), { scroll: false }); }} />
         )}
         {s && (
           <section className="lf-panel lf-proj-card" aria-label={t('Parts in this step')}>
             <h2 className="lf-proj-card__title">{t('In this step')}</h2>
-            <p className="lf-caption">{t.plural(s.added.reduce((n, a) => n + a.count, 0), 'part')} · {t('{n} so far', { n: s.total })}</p>
-            <ul className="lf-stack" style={{ gap: 10, listStyle: 'none', padding: 0, margin: 0 }}>
-              {s.added.map((a) => (
-                <li key={`${a.designation}:${a.color}`} className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-                  <span className="lf-swatch lf-swatch--sm" style={{ background: a.rgb }} />
-                  <div className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontSize: 14 }}>{a.name}</div><div className="lf-caption">#{a.designation} · {a.color}</div></div>
-                  <b style={{ fontSize: 14, fontWeight: 500 }}>×{a.count}</b>
-                </li>
-              ))}
-            </ul>
+            <StepParts step={s} onHot={setHot} />
           </section>
         )}
       </aside>
@@ -468,7 +481,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
 }
 
 // Parts 탭: 머리(종류 · 개수 · BOM CSV) + Build this(로그인) + 부품 표. Build this의 보기 전환이 표를 거른다
-function PartsTab({ projectId, revisionId, parts, viewerId, data, has3d, href }: { projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
+function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, has3d, href }: { projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
   const [view, setView] = useState<PartsView>('all'); const t = useT();
   return (
@@ -480,7 +493,9 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, has3d, href }:
         </a>
       </div>
       <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
-      <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} />
+      <BuildReady projectId={projectId} revisionId={revisionId} ready={data?.ready ?? null} signedIn={!!viewerId} />
+      <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined}
+        extra={colour ? (l) => { const c = colour.lines[`${l.designation.toLowerCase()}:${l.color.code}`]; return c ? <ColourChoice revisionId={revisionId} line={l} state={c} palette={colour.palette} /> : null; } : undefined} />
     </div>
   );
 }

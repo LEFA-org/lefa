@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { eq, sql, type SQL } from 'drizzle-orm';
-import { notifications, users } from '@lefa/db';
+import { notifications, users, type GuideNotice } from '@lefa/db';
 import { db } from '../db';
 import { hiddenKinds, resolvePrefs, type ResolvedPrefs } from '../notify-prefs';
 import { storagePath } from '../storage';
 import type { CreatorRef } from '../view';
 import { liveCover } from '../published-media';
+import { reportKindLabel } from '../guide/kinds';
 import { creatorJson, toCreator } from './shared';
 
 export async function prefsOf(userId: string): Promise<ResolvedPrefs> {
@@ -51,7 +52,11 @@ export type NotificationItem = {
   groupKey?: string;
 };
 
+// 설명서 신고 · 완성 기록 알림 (guide): 어디가 문제인지 · 처리 결과
+const GUIDE_UPDATE_VERB: Record<string, string> = { acknowledged: 'acknowledged your report on', fixed: 'fixed the problem you reported in', declined: 'declined your report on', open: 'reopened your report on' };
+const guideWhere = (g: { revision?: number | null; step?: number | null; pdfPage?: number | null } | undefined) => [g?.revision && `v${g.revision}`, g?.step && `step ${g.step}`, g?.pdfPage && `PDF page ${g.pdfPage}`].filter(Boolean).join(' · ');
 const VERB: Record<string, string> = {
+  instructions_report: 'reported a problem in the instructions of', instructions_report_update: 'updated your report on', build_record: 'shared a build of',
   like: 'liked your post', comment: 'commented on', reply: 'replied in your thread on', annotation: 'pinned a comment on', resolved: 'marked your comment as resolved on',
   follow: 'started following you', project_update: 'was updated', quote_ready: 'sent your parts quote for', quote_rejected: 'couldn’t quote your parts for',
   import_done: 'finished your import', import_failed: 'couldn’t finish your import',
@@ -77,7 +82,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   return m.get(instanceId) || null;
 }
 
-type Raw = Record<string, unknown> & { data: { supportId?: string; moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number } };
+type Raw = Record<string, unknown> & { data: { supportId?: string; moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; guide?: GuideNotice } };
 
 export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
   const p = await prefsOf(userId);
@@ -138,15 +143,20 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     const title = r.title as string | null;
     let href: string | null = actor?.handle ? `/@${actor.handle}` : null;
     if (r.target_kind === 'post') href = `/posts/${r.target_id}${data.pin ? `?mode=3d&pin=${data.pin}` : data.commentId ? `#c-${data.commentId}` : ''}`;
-    if (r.target_kind === 'project') href = `/projects/${r.target_id}${data.pin ? `?tab=3d&pin=${data.pin}` : kind === 'project_update' ? '?tab=3d' : data.commentId ? `?tab=3d#c-${data.commentId}` : ''}`;
+    if (r.target_kind === 'project' && kind === 'instructions_report') href = `/studio/instruction-reports?r=${data.guide?.reportId ?? ''}`;
+    else if (r.target_kind === 'project' && kind === 'instructions_report_update') href = `/projects/${r.target_id}?tab=instructions${data.guide?.revision ? `&v=${data.guide.revision}` : ''}`;
+    else if (r.target_kind === 'project' && kind === 'build_record') href = `/projects/${r.target_id}?tab=builds`;
+    else if (r.target_kind === 'project') href = `/projects/${r.target_id}${data.pin ? `?tab=3d&pin=${data.pin}` : kind === 'project_update' ? '?tab=3d' : data.commentId ? `?tab=3d#c-${data.commentId}` : ''}`;
     const unavailable = !r.available;
     const anchor = r.anchor as { partId: string | null; packageKey: string | null } | null;
     const part = anchor?.partId && anchor.packageKey ? await partName(anchor.packageKey, anchor.partId) : null;
     // 좋아요는 게시물 첫 줄을, 나머지는 받은 글을 아래에 보인다
-    const excerpt = kind === 'like' ? (r.post_line as string | null) || null : kind === 'project_update' ? null : data.excerpt ?? null;
+    const guide = kind === 'instructions_report' || kind === 'instructions_report_update'
+      ? [data.guide?.reportKind && reportKindLabel(data.guide.reportKind), guideWhere(data.guide), data.excerpt && `“${data.excerpt}”`].filter(Boolean).join(' · ') || null : null;
+    const excerpt = guide ?? (kind === 'like' ? (r.post_line as string | null) || null : kind === 'project_update' ? null : data.excerpt ?? null);
     const groupKey = kind === 'comment_like' && data.commentId ? `comment_like:${data.commentId}` : undefined;
     const subject = kind === 'follow' || kind === 'like' ? null : title ?? (r.target_kind === 'post' ? 'your post' : 'your project');
-    const verb = VERB[kind] ?? 'updated';
+    const verb = kind === 'instructions_report_update' ? GUIDE_UPDATE_VERB[data.guide?.status ?? ''] ?? VERB[kind]! : VERB[kind] ?? 'updated';
     return {
       ...base, actor, href: unavailable ? null : href, unavailable, verb, subject, excerpt, thumb: r.thumb ? `/files/${r.thumb}` : null,
       pin: data.pin ?? null, part, version: (r.version as number | null) ?? null, followBack: !!r.follow_back, action: null,

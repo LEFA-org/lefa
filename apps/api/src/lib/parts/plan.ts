@@ -3,13 +3,14 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, desc, eq } from 'drizzle-orm';
-import { inventoryItems, revisions, wantedLines, wantedLists, wantedPlans } from '@lefa/db';
+import { revisions, wantedLists, wantedPlans } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';
 import { db } from '../db';
 import { storagePath } from '../storage';
 import { catalog } from './catalog';
 import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
 import { itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
+import { currentSnapshot } from './snapshot';
 
 /** 시세를 묻는 차례의 최대 수 (안 보이는 자리는 색 후보 × 중고 · 새것을 하나씩 본다) */
 const MAX_ROUNDS = 10;
@@ -36,25 +37,21 @@ export async function modelUsage(packageKey: string): Promise<{ demand: Map<stri
   return { demand, usage: vis ? usage : null };
 }
 
-/** 계획에 넣을 것을 모은다 */
+/** 계획에 넣을 것: 계획을 누른 순간의 스냅샷 (편집 반영한 줄 · 내 부품). 스냅샷이 없는 옛 계획만 지금 목록에서 모은다 */
 async function planInput(planId: string): Promise<{ input: PlanInput; currency: Currency; ownerId: string }> {
   const [p] = await db.select().from(wantedPlans).where(eq(wantedPlans.id, planId));
   if (!p) throw new Error('plan vanished');
   const [list] = await db.select().from(wantedLists).where(eq(wantedLists.id, p.listId));
   if (!list) throw new Error('This Wanted List is gone.');
-  const [lines, owned, cat] = await Promise.all([
-    db.select().from(wantedLines).where(eq(wantedLines.listId, list.id)),
-    db.select({ part: inventoryItems.part, color: inventoryItems.color, qty: inventoryItems.qty, needsCheck: inventoryItems.needsCheck }).from(inventoryItems).where(eq(inventoryItems.userId, p.ownerId)),
-    catalog(),
-  ]);
-  const want = lines.map((l) => ({ part: l.part, color: l.color, qty: Math.max(0, l.qty - l.received) })).filter((l) => l.qty > 0);
+  const [snap, cat] = await Promise.all([p.snapshot ?? currentSnapshot(list.id, p.ownerId), catalog()]);
+  const want = snap.lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, cond: l.cond }));
   let model: Awaited<ReturnType<typeof modelUsage>> | null = null;
-  if (list.revisionId) {
-    const [rv] = await db.select({ key: revisions.packageKey }).from(revisions).where(and(eq(revisions.id, list.revisionId), eq(revisions.status, 'ready')));
+  if (snap.revisionId) {
+    const [rv] = await db.select({ key: revisions.packageKey }).from(revisions).where(and(eq(revisions.id, snap.revisionId), eq(revisions.status, 'ready')));
     if (rv?.key) model = await modelUsage(rv.key).catch(() => null);
   }
   const demand = model?.demand ?? new Map(want.map((l) => [`${l.part.toLowerCase()}:${l.color}`, l.qty]));
-  return { input: { lines: want, owned, ownedSubtracted: list.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat }, currency: p.currency as Currency, ownerId: p.ownerId };
+  return { input: { lines: want, owned: snap.owned, ownedSubtracted: snap.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat }, currency: p.currency as Currency, ownerId: p.ownerId };
 }
 
 /** 워커: 계획 하나. 실패해도 throw하지 않고 failed로 남긴다 */
@@ -80,7 +77,7 @@ export async function runPlan(planId: string): Promise<void> {
     }
     const m = source ? await cachedMarket(source, currency, allItems(input)) : null;
     const plan: Plan = optimize(input, m ?? { quote: () => undefined, colors: () => undefined });
-    await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from } } : {}) } });
+    await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, newest: m?.newest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from, rate: m.fx.rates[currency] } } : {}) } });
   } catch (e) {
     console.error('[plan]', (e as Error).message);
     await set({ status: 'failed', error: (e as Error).message.slice(0, 300), progress: null });

@@ -49,7 +49,7 @@ export const blockedBetween = (viewerId: string, otherId: SQL) =>
  */
 export const buildableReady = (a = 'pr') => sql`(${sql.raw(a)}.kind = 'buildable' and exists (select 1 from revisions brv where brv.id = ${sql.raw(a)}.current_revision_id
   and brv.status = 'ready' and coalesce(brv.part_count, 0) > 0
-  and (${sql.raw(a)}.published_instructions_media_id is not null or coalesce((brv.capabilities->>'steps')::boolean, false))))`;
+  and (exists (select 1 from instruction_pdfs bip where bip.project_id = ${sql.raw(a)}.id and bip.revision_id = brv.id and bip.published_media_id is not null and bip.retired_at is null) or coalesce((brv.capabilities->>'steps')::boolean, false))))`;
 
 /** 공개된 프로젝트이거나 내 프로젝트 (projects 별칭 pr). 둘 중 한 사람이 차단했으면 주인 말고는 보이지 않는다 (02-06) */
 export const projectVisible = (viewerId: string | null) => viewerId

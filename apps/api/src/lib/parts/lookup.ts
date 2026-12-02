@@ -14,7 +14,10 @@ export function toBrickLink(cat: Catalog, ldraw: string, color: number): { itemI
   if (p?.[1]) itemId = p[1];
   else if (!/^\d+$/.test(id)) checks.push(`part ${id} has no BrickLink number in LDraw`);
   if (!p) checks.push(`part ${id} isn’t in the LDraw library`);
-  if (bl === null) checks.push(`colour ${colorInfo(cat, color).name} has no BrickLink match`);
+  else if (p[0].startsWith('~')) checks.push(`part ${id} was renamed in LDraw${p[2] ? ` (now ${p[2]})` : ''}`);
+  // 본색(16) · 외곽선색(24)은 색이 정해지지 않은 것 — "BrickLink에 짝이 없다"가 아니라 고르라고 말한다 (09-06)
+  if (color === 16 || color === 24) checks.push('colour isn’t decided — choose a colour');
+  else if (bl === null) checks.push(`colour ${colorInfo(cat, color).name} has no BrickLink match`);
   return { itemId, color: bl, check: checks.length ? checks.join('; ') : null };
 }
 

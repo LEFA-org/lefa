@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { redirect, revalidatePath } from '@api/request';
-import { apiTokens, blocks, comments, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
+import { apiTokens, blocks, buildRecords, comments, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
 import { endSession, getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { deleteAccount } from '@api/lib/account-delete';
@@ -200,7 +200,7 @@ export async function reportContent(kind: ReportKind, targetId: string, reason: 
   const v = await getViewer();
   if (!v) return { error: 'Log in to report.' };
   if (!REPORT_REASONS.some(([k]) => k === reason)) return { error: 'Choose a reason.' };
-  const table = { post: posts, project: projects, comment: comments, user: users }[kind];
+  const table = { post: posts, project: projects, comment: comments, user: users, build: buildRecords }[kind];
   if (!table) return { error: 'Unknown item.' };
   const [t] = await db.select({ id: table.id }).from(table).where(eq(table.id, targetId));
   if (!t) return { error: 'This item is no longer available.' };

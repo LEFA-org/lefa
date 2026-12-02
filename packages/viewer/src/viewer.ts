@@ -26,6 +26,10 @@ export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: 
 
 type Slot = { mesh: InstancedMesh | Mesh; slot: number };
 const HIGHLIGHT = new Color('#ff5a4d');
+/** 조립 단계 (10-03): 이번 단계에 새로 들어온 부품의 테두리 · 앞 단계까지 쌓인 부분을 눌러 두는 색과 정도 */
+const STEP_OUTLINE = new Color('#ffc233');
+const STEP_DIM = new Color('#6b7080');
+const STEP_DIM_AMOUNT = 0.62;
 const ZERO = new Matrix4().makeScale(0, 0, 0);
 /** 카메라가 움직이는 동안 핀 가림을 다시 보는 간격 — 멈추면 바로 한 번 더 본다 */
 const OCCLUSION_MS = 100;
@@ -384,7 +388,11 @@ export class ModelViewer {
 
   // ── 조립 단계: n단계까지 쌓인 모습만 보인다 (null이면 전부)
   private hidden: boolean[] = [];
-  setStep(n: number | null) {
+  private dim = new Set<number>(); // 앞 단계까지 쌓인 부품 (눌러 둔다)
+  private hot = new Set<number>(); // 목록에서 가리킨 부품 (강조)
+  private stepBox: Box3Helper | null = null;
+  /** emphasize: 이번 단계(n)에 새로 들어온 부품만 제 색 + 테두리, 앞 단계까지 쌓인 것은 흐리게 (설명서 보기). 끄면 쌓인 모습 그대로 */
+  setStep(n: number | null, emphasize = false) {
     if (!this.parts) return;
     if ((n === null) !== (this.stepNow === null)) { this.stepNow = n; this.relayout(); }
     this.stepNow = n;
@@ -393,6 +401,34 @@ export class ModelViewer {
       if (h !== !!this.hidden[k]) { this.hidden[k] = h; this.write(k); }
     });
     this.afterWrite();
+    this.markStep(n, emphasize);
+  }
+  /** 단계 강조: 새 부품을 둘러싼 테두리 + 앞 단계 부품 흐리게. 바뀐 부품만 다시 칠한다 */
+  private markStep(n: number | null, emphasize: boolean) {
+    const old = new Set(this.dim);
+    const fresh: number[] = [];
+    this.dim = new Set();
+    if (emphasize && n !== null) this.parts!.instances.forEach((inst, k) => {
+      if (this.hidden[k]) return;
+      if (inst.step === n) fresh.push(k); else this.dim.add(k);
+    });
+    // 이번 단계에 새 부품이 없으면 (단계 번호만 건너뛴 모델) 흐리게 할 이유도 없다
+    if (!fresh.length) this.dim = new Set();
+    for (const k of new Set([...old, ...this.dim])) this.repaint(k);
+    this.stepBox?.removeFromParent(); this.stepBox = null;
+    if (fresh.length) {
+      const box = new Box3();
+      for (const k of fresh) { const b = this.boxOf(this.parts!.instances[k]!.id); if (b) box.union(b); }
+      if (!box.isEmpty()) { this.stepBox = new Box3Helper(box.expandByScalar(0.6), STEP_OUTLINE); this.scene.add(this.stepBox); }
+    }
+    this.dirty = true;
+  }
+  /** 이 부품들을 강조한다 (설명서 목록에서 한 줄을 가리킬 때). 빈 목록이면 원래대로 */
+  setHot(ids: string[]) {
+    const old = [...this.hot];
+    this.hot = new Set(ids.flatMap((id) => { const k = this.indexOfId.get(id); return k === undefined ? [] : [k]; }));
+    for (const k of new Set([...old, ...this.hot])) this.repaint(k);
+    this.dirty = true;
   }
   private write(k: number) {
     const m = this.hidden[k] ? ZERO : this.posed[k]!;
@@ -482,7 +518,7 @@ export class ModelViewer {
     }
     for (const k of touched) this.write(k);
     this.afterWrite();
-    for (const k of touched) if (this.tint.has(k) || this.selected === k) this.repaint(k);
+    for (const k of touched) if (this.tint.has(k) || this.selected === k || this.dim.has(k) || this.hot.has(k)) this.repaint(k);
     if (this.ids) this.ids.fresh = false;
     this.dirty = true;
   }
@@ -517,12 +553,13 @@ export class ModelViewer {
   private tint = new Map<number, Color>();
   private base = new Map<string, Color>();
   private repaint(k: number) {
-    const t = this.tint.get(k); const sel = this.selected === k;
+    const t = this.tint.get(k); const sel = this.selected === k || this.hot.has(k); const dim = this.dim.has(k);
     for (const s of this.slots[k] ?? []) {
       const key = `${s.mesh.uuid}:${s.slot}`;
       if (s.mesh instanceof InstancedMesh && s.mesh.instanceColor) {
         if (!this.base.has(key)) { const c = new Color(); s.mesh.getColorAt(s.slot, c); this.base.set(key, c); }
         const c = this.base.get(key)!.clone();
+        if (dim) c.lerp(STEP_DIM, STEP_DIM_AMOUNT);
         if (t) c.lerp(t, 0.75);
         if (sel) c.lerp(HIGHLIGHT, 0.65);
         s.mesh.setColorAt(s.slot, c); s.mesh.instanceColor.needsUpdate = true;

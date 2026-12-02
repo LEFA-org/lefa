@@ -25,6 +25,8 @@ type Props = {
   outdated?: { latestHref: string } | null; height?: number | string; initialPose?: string;
   /** 조립 설명서: 이 단계까지만 보이고, 주석 · 포즈는 끈다 */
   step?: number;
+  /** 조립 설명서 (10-03): 이 부품들(인스턴스 id)을 강조 — 단계 부품 목록에서 가리킨 줄. 단계 모드에서만 */
+  hotIds?: string[];
   /** 프로젝트 주인이면 지금 화면을 표지 · 사진으로 저장할 수 있다 */
   ownerProjectId?: string | null;
   initialShot?: string;
@@ -64,7 +66,7 @@ const decodeView = (s?: string): CameraState | null => {
 /** 댓글을 달 자리: 부품 하나, 또는 부품 id가 없는 모델의 표면 점 */
 type Spot = { kind: 'part'; hit: Hit } | { kind: 'surface'; point: Vec3 };
 
-export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart }: Props) {
+export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart }: Props) {
   const readOnly = step !== undefined;
   const canAnnotate = canAnnotateProp && !readOnly;
   const host = useRef<HTMLDivElement>(null);
@@ -159,7 +161,10 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   useImperativeHandle(api, () => ({ openPin, startComment, setMode }), [openPin, startComment, setMode]);
   useEffect(() => { if (pkg && startInComment && canAnnotate) setMode('comment'); }, [pkg, startInComment, canAnnotate, setMode]);
 
-  useEffect(() => { if (pkg) viewer.current?.setStep(step ?? null); }, [pkg, step]);
+  // 단계 모드면 이번 단계의 새 부품은 제 색 + 테두리, 앞 단계까지 쌓인 부분은 흐리게 (10-03)
+  useEffect(() => { if (pkg) viewer.current?.setStep(step ?? null, step !== undefined); }, [pkg, step]);
+  const hotKey = hotIds?.join(',') ?? '';
+  useEffect(() => { if (pkg) viewer.current?.setHot(step !== undefined && hotIds ? hotIds : []); }, [pkg, step, hotKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 버전 비교 · 연결 보기 — 부품에 색을 입힌다
   const neighbours = hit && pkg?.connections ? pkg.connections.edges.filter((e) => e.a === hit.id || e.b === hit.id) : [];

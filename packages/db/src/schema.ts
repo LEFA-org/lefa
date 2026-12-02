@@ -314,8 +314,10 @@ export const annotations = pgTable('annotations', {
   originPostId: uuid('origin_post_id').references(() => posts.id, { onDelete: 'set null' }),
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
+// 설명서 신고 · 완성 기록 알림이 담는 것 (guide)
+export type GuideNotice = { reportId?: string; buildId?: string; reportKind?: string; step?: number | null; pdfPage?: number | null; revision?: number | null; status?: string; note?: string };
 // ── 알림
-export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation', 'support']);
+export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation', 'support', 'instructions_report', 'instructions_report_update', 'build_record']); // guide: 설명서 신고 · 완성 기록
 export const notifications = pgTable('notifications', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -325,7 +327,7 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number }>().notNull().default({}),
+  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user' | 'build'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; guide?: GuideNotice }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
@@ -406,7 +408,7 @@ export const reports = pgTable('reports', {
 export const appeals = pgTable('appeals', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  targetKind: text('target_kind').$type<'post' | 'project' | 'comment' | 'user'>().notNull(),
+  targetKind: text('target_kind').$type<'post' | 'project' | 'comment' | 'user' | 'build'>().notNull(), // guide: build 추가
   targetId: uuid('target_id').notNull(),
   decisionAt: timestamp('decision_at', { withTimezone: true }).notNull(),
   body: text('body').notNull(),
@@ -567,6 +569,12 @@ export const wantedLines = pgTable('wanted_lines', {
 
 // ── 구매 계획 (lib/parts/optimize · plan). LEFA는 사지 않는다 — 무엇을 어떤 조건으로 사면 좋은지 계산해 BrickLink Wanted List로 넘긴다
 export type PlanPrefsJson = { visible: 'new' | 'any'; hiddenAnyColor: boolean; useMyParts: boolean; strictness: 'tight' | 'normal' | 'loose'; moulds: boolean };
+export type PlanSnapshotJson = {
+  takenAt: string; hash: string; ownedSubtracted: boolean; revisionId: string | null;
+  lines: { part: string; color: number; qty: number; cond: 'new' | 'used' | 'any' | null }[];
+  left: { part: string; color: number; qty: number; why: 'excluded' | 'received' }[];
+  owned: { part: string; color: number; qty: number; needsCheck: string | null }[];
+};
 export const wantedPlans = pgTable('wanted_plans', {
   id: id(),
   listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
@@ -578,7 +586,9 @@ export const wantedPlans = pgTable('wanted_plans', {
   progress: jsonb('progress').$type<{ asked: number; total: number }>(),
   plan: jsonb('plan'),
   // 시세 출처와 가장 오래된 시세의 시각 (화면에 "n시간 전 시세"로)
-  market: jsonb('market').$type<{ source: string; oldest: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin' } }>(),
+  market: jsonb('market').$type<{ source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number } }>(), // plan: newest · fx.rate
+  // plan: 계획을 누른 순간의 입력(편집 반영한 줄 · 내 부품 · 해시) — 결과와 내보내기가 항상 이 입력과 맞는다. 옛 계획은 null
+  snapshot: jsonb('snapshot').$type<PlanSnapshotJson>(),
   error: text('error'),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -953,3 +963,120 @@ export const projectSources = pgTable('project_sources', {
   sharedAt: ts('shared_at'),
   createdAt: createdAt(),
 }, (t) => [index('project_sources_project_idx').on(t.projectId), uniqueIndex('project_sources_url_idx').on(t.projectId, t.url).where(sql`${t.url} is not null`)]);
+
+// ── parts ──
+/** 09-06 Choose a Color: 색을 정할 수 없는 BOM 줄(본색 16 · 모르는 색 · BrickLink에 없는 색)에 사용자가 고른 색.
+ *  사용자 + 버전 + 줄(부품 · 원래 색)마다 하나. 원본 모델과 BOM은 건드리지 않는다 — 비교 · 내보내기 · Wanted List를 만들 때만 이 색으로 바꿔 본다 */
+export const bomColorChoices = pgTable('bom_color_choices', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').notNull().references(() => revisions.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),         // BOM 줄의 부품 번호(소문자)
+  color: integer('color').notNull(),    // BOM 줄의 원래 LDraw 색 코드
+  chosenColor: integer('chosen_color').notNull(), // 사용자가 고른 LDraw 색 코드
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.revisionId, t.part, t.color] })]);
+
+// ── build ──
+// 조립 진행 (10-02): 사람 × 버전마다 지금 단계. 버전이 다르면 진행도 다르다 — v1의 진행은 v2에 쓰이지 않는다. total은 저장할 때의 단계 수 (다른 버전의 패키지를 읽지 않고 "3 of 8"을 말하려고)
+export const buildProgress = pgTable('build_progress', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').notNull().references(() => revisions.id, { onDelete: 'cascade' }),
+  step: integer('step').notNull().default(1),
+  total: integer('total').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.revisionId] }), index('build_progress_user_idx').on(t.userId, t.updatedAt)]);
+
+// 단계 이미지 (10-04): 만든 사람이 버전의 단계마다 붙이는 그림 (선택). step은 모델의 단계 번호(parts.json의 instance.step). 없으면 3D 단계가 그대로 보인다
+export const revisionStepImages = pgTable('revision_step_images', {
+  revisionId: uuid('revision_id').notNull().references(() => revisions.id, { onDelete: 'cascade' }),
+  step: integer('step').notNull(),
+  mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.revisionId, t.step] })]);
+
+// ── plan ── 구매 계획 (09-07~11): 사용자의 줄 편집 · 대체 부품 승인. 원래 Wanted List 줄 · 크리에이터의 BOM은 바꾸지 않는다
+export const wantedLineEdits = pgTable('wanted_line_edits', {
+  listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  excluded: boolean('excluded').notNull().default(false),
+  // 계획에 쓸 수량 (null이면 아직 받지 않은 만큼 그대로)
+  qty: integer('qty'),
+  // 줄마다 조건 (null이면 계획의 기본)
+  condition: text('condition').$type<'new' | 'used' | 'any'>(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);
+
+// 승인한 대체 부품: 줄(+보이는/안 보이는 자리)마다 하나. altId는 계획이 낸 제안의 번호(품목:색)
+export const wantedSubstitutions = pgTable('wanted_substitutions', {
+  listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  hidden: boolean('hidden').notNull().default(false),
+  altId: text('alt_id').notNull(),
+  kind: text('kind').$type<'mould' | 'alias' | 'colour'>().notNull(),
+  approvedAt: timestamp('approved_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.listId, t.part, t.color, t.hidden] }), index('wanted_substitutions_owner_idx').on(t.ownerId)]);
+
+// ── guide ──
+// 설명서 PDF는 모델의 한 버전(revision)을 위해 만든 것이다 (10-06). 프로젝트에 하나가 아니라 버전마다 하나 — 다른 버전의 PDF를 말없이 내주지 않는다.
+// media_id는 고치는 쪽(Studio), published_media_id는 남에게 보이는 쪽 ("Publish changes"가 옮긴다 — 사진 · 표지와 같은 규칙).
+// retired_at: 만든 사람이 이 버전의 PDF를 내렸다 — 바로 남에게 안 보이고 내려받을 수도 없다. revision_id가 없으면 모델이 없는 프로젝트의 PDF
+export const instructionPdfs = pgTable('instruction_pdfs', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'cascade' }),
+  mediaId: uuid('media_id').references(() => media.id, { onDelete: 'set null' }),
+  publishedMediaId: uuid('published_media_id').references(() => media.id, { onDelete: 'set null' }),
+  retiredAt: timestamp('retired_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('instruction_pdfs_revision_key').on(t.projectId, t.revisionId).where(sql`${t.revisionId} is not null`),
+  uniqueIndex('instruction_pdfs_unversioned_key').on(t.projectId).where(sql`${t.revisionId} is null`),
+]);
+
+// 설명서 오류 신고 (10-07): 어느 버전의 어디(단계 · PDF 쪽)가 문제인지와 처리 상태를 남긴다. 운영 신고(reports)와 달리 만든 사람에게 간다
+export const instructionReportKind = pgEnum('instruction_report_kind', ['wrong_part', 'missing_step', 'wrong_color', 'unclear', 'other']);
+export const instructionReportStatus = pgEnum('instruction_report_status', ['open', 'acknowledged', 'fixed', 'declined']);
+export const instructionReports = pgTable('instruction_reports', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'cascade' }),
+  reporterId: uuid('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: instructionReportKind('kind').notNull(),
+  // 3D 단계 번호 · PDF 쪽 번호 (둘 다 없을 수 있다 — 설명서 전체에 대한 말)
+  step: integer('step'),
+  pdfPage: integer('pdf_page'),
+  // 신고한 때의 PDF (쪽 번호가 그 파일 기준이다)
+  pdfMediaId: uuid('pdf_media_id').references(() => media.id, { onDelete: 'set null' }),
+  body: text('body').notNull().default(''),
+  status: instructionReportStatus('status').notNull().default('open'),
+  // 만든 사람이 남기는 말 — 신고한 사람이 본다
+  creatorNote: text('creator_note').notNull().default(''),
+  handledAt: timestamp('handled_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('instruction_reports_project_idx').on(t.projectId, t.status, t.createdAt), index('instruction_reports_reporter_idx').on(t.reporterId, t.createdAt)]);
+
+// 완성 기록 "I built this" (10-08): 만든 사람의 원작과 따로. 한 사람이 프로젝트에 하나, 공개 여부는 쓴 사람이 고른다. 숨김 · 정지는 댓글과 같은 규칙 (hidden_at · moderation)
+export const buildRecords = pgTable('build_records', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  review: text('review').notNull().default(''),
+  isPublic: boolean('is_public').notNull().default(false),
+  // 만든 사람에게 알린 시각 (공개가 될 때 한 번만)
+  notifiedAt: timestamp('notified_at', { withTimezone: true }),
+  hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+  moderation: jsonb('moderation').$type<Moderation>(),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('build_records_project_user_key').on(t.projectId, t.userId), index('build_records_public_idx').on(t.projectId, t.isPublic, t.createdAt)]);
+export const buildRecordMedia = pgTable('build_record_media', {
+  recordId: uuid('record_id').notNull().references(() => buildRecords.id, { onDelete: 'cascade' }),
+  mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+}, (t) => [primaryKey({ columns: [t.recordId, t.mediaId] })]);

@@ -4,16 +4,21 @@ import { recordView } from '@api/lib/stats';
 import type { Status } from '@api/lib/parts/compare';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
+import type { ColourIssue } from '@api/lib/parts/colour-choice';
+import { colourPanel } from '@api/lib/queries/part-colors';
 import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
+import { buildReady, type BuildReady } from '@api/lib/parts/ready';
 import { postsForProject } from '@api/lib/queries/posts';
-import { bom, instructionsFile, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
+import { bom, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
 import { sourcesFor } from '@api/lib/queries/imports';
-import { notFound } from '@api/request';
+import { guideBase, guideTab } from '@api/lib/guide/page';
+import { buildFor } from '@api/lib/queries/build';
+import { notFound, redirect } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
 // Figma P02 순서: Overview · Gallery · Build Log · 3D Model · Parts · Instructions
-export const TABS = [['overview', 'Overview'], ['gallery', 'Gallery'], ['log', 'Build Log'], ['3d', '3D Model'], ['parts', 'Parts'], ['instructions', 'Instructions']] as const;
+export const TABS = [['overview', 'Overview'], ['gallery', 'Gallery'], ['log', 'Build Log'], ['3d', '3D Model'], ['parts', 'Parts'], ['instructions', 'Instructions'], ['builds', 'Built by others']] as const;
 export type Tab = (typeof TABS)[number][0];
 
 export async function load({ params, sp }: LoadArgs) {
@@ -25,20 +30,26 @@ export async function load({ params, sp }: LoadArgs) {
   const sel = sp.v ? p.revisions.find((r) => String(r.number) === sp.v && r.status === 'ready') ?? p.current : p.current;
   const access = sel ? await revisionAccess(viewerId, sel.id) : null;
   const has3d = !!(sel && sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);
-  const [parts, posts, instructions, pinCount, size, sources] = await Promise.all([
+  const [parts, posts, guide, pinCount, size, sources] = await Promise.all([
     sel && access?.canParts ? bom(sel.id) : null,
     postsForProject(viewerId, p.id),
-    instructionsFile(p.id),
+    guideBase(viewerId, p, sel), // 설명서 버전 · 신고 · 완성 기록 (10-06~08)
     has3d ? projectPinCount(p.id) : 0,
     has3d && access?.packageKey ? modelSize(access.packageKey) : null,
     sourcesFor(p.id),
   ]);
+  const instructions = guide.pdf.match && { ...guide.pdf.match, canDownload: guide.pdf.canDownload }; // 보고 있는 버전의 PDF만 (다른 버전의 PDF는 guide.pdf.pdfs에서 눌러서)
   // 있는 것만 탭으로 (사진만 있는 프로젝트도 그대로 — 3D · 부품 · 설명서를 요구하지 않는다)
-  const tabs = TABS.filter(([t]) => (t === '3d' ? has3d : t === 'instructions' ? (!!parts?.steps.length && p.kind === 'buildable') || !!instructions : t === 'parts' ? !!sel
+  const tabs = TABS.filter(([t]) => (t === '3d' ? has3d : t === 'instructions' ? (!!parts?.steps.length && p.kind === 'buildable') || guide.pdf.pdfs.length > 0 : t === 'builds' ? guide.showBuilds : t === 'parts' ? !!sel
     : t === 'gallery' ? p.media.length > 0 : t === 'log' ? posts.length > 0 : true));
   const tab: Tab = (tabs.find(([t]) => t === sp.tab)?.[0] ?? 'overview') as Tab;
-  const counts = { gallery: p.media.length, log: posts.length, parts: parts?.lines.length ?? 0 };
+  const counts = { gallery: p.media.length, log: posts.length, parts: parts?.lines.length ?? 0, builds: guide.builds.count };
   const specs = { pieces: parts?.total ?? sel?.partCount ?? null, kinds: parts?.lines.length ?? null, size, steps: parts?.steps.length || null };
+
+  // 조립 진행 (10-02): 단계 없이 열면 이 버전에서 저장한 단계로 — 다른 버전의 진행은 이어 쓰지 않는다
+  const build = tab === 'instructions' ? await buildFor(viewerId, p.id, sel?.id ?? null) : null;
+  const saved = build?.progress.find((x) => x.revisionId === sel?.id);
+  if (build && !sp.step && saved && saved.step > 1) redirect(`/projects/${p.id}?tab=instructions${sp.v ? `&v=${encodeURIComponent(sp.v)}` : ''}&step=${saved.step}`);
 
   // 탭마다 따로 읽는 것
   const showLog = tab === 'log' || tab === 'overview';
@@ -47,12 +58,15 @@ export async function load({ params, sp }: LoadArgs) {
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
   // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다
   const comments = tab === 'overview' && !has3d ? await threads(viewerId, 'project', p.id) : null;
-  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number }> } | null = null;
+  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number; colour: ColourIssue | null }>; ready: BuildReady | null } | null = null;
   if (tab === 'parts' && parts && sel) {
     const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, sel.id), inventoryPieces(viewerId)]) : [null, 0];
-    const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing }])) : undefined;
-    partsTab = { result, pieces, status };
+    const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing, colour: r.colour }])) : undefined;
+    const ready = viewerId && result ? await buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length }) : null; // plan: Build Ready 요약 (캐시된 시세만)
+    partsTab = { result, pieces, status, ready };
   }
+  // 색을 정해야 하는 줄과 내가 고른 색 (09-06) — 로그인했을 때만
+  const colour = tab === 'parts' && parts && sel ? await colourPanel(viewerId, sel.id, parts.lines) : null;
   let threeD: { comments: Awaited<ReturnType<typeof threads>>; pins: ReturnType<typeof pinsFor> } | null = null;
   if (tab === '3d' && sel) {
     const comments = await threads(viewerId, 'project', p.id);
@@ -61,8 +75,8 @@ export async function load({ params, sp }: LoadArgs) {
   // Overview 오른쪽 Parts 카드: 많이 쓰인 부품 3개
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
-    p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, pinCount, topParts, sources,
-    log, discussion, comments, partsTab, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, guide: { ...guide, ...(await guideTab(viewerId, p, tab)) }, pinCount, topParts, sources,
+    build, log, discussion, comments, partsTab, colour, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
   };
 }

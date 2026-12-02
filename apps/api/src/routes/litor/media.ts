@@ -1,6 +1,9 @@
 import { checkImage, MAX_IMAGE_BYTES, storeImage, type CheckedImage } from '@api/lib/media';
 import { appendToGallery, galleryFull, galleryRoom, insertDraftPost, setInstructions } from '@api/lib/project-media';
+import { db } from '@api/lib/db';
 import { mediaUrl } from '@api/lib/storage';
+import { revisions } from '@lefa/db';
+import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { authed, json, problem } from './auth';
 import { ownedProject } from './owned';
@@ -56,7 +59,15 @@ export async function PUT(req: Request, { params }: Ctx) {
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
   if (!(file instanceof File) || !file.size) return problem(400, 'Send the PDF as a multipart field named "file".');
-  const r = await setInstructions(user, id, file);
+  // 어느 버전의 설명서인지 (10-06): form의 revision = 버전 번호, 없으면 현재 버전
+  const rev = Number(form?.get('revision')) || null;
+  let revisionId: string | null = null;
+  if (rev) {
+    const [rv] = await db.select({ id: revisions.id }).from(revisions).where(and(eq(revisions.projectId, id), eq(revisions.number, rev)));
+    if (!rv) return problem(404, `Version ${rev} isn’t in this project.`);
+    revisionId = rv.id;
+  }
+  const r = await setInstructions(user, id, file, revisionId);
   if (!r.ok) return problem(/larger than/.test(r.error) ? 413 : 400, r.error);
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
   return json({ instructions: { id: r.id, url: mediaUrl(r.key), bytes: file.size } });

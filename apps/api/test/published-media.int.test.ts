@@ -13,6 +13,9 @@ describe.skipIf(!url)('unpublished media changes', () => {
   let owner = ''; let stranger = ''; let project = '';
   const photo: Record<string, string> = {};
   const seen = async (who: string) => { const p = await q.projectById(who, project); return { cover: p!.cover?.id ?? null, media: p!.media.map((m) => m.id) }; };
+  // 설명서 PDF는 버전마다 (10-06): 이 프로젝트에는 모델이 없으니 버전 없는 PDF 하나
+  const setPdf = async (mediaId: string | null) => { await db.delete(t.instructionPdfs).where(o.eq(t.instructionPdfs.projectId, project)); if (mediaId) await db.insert(t.instructionPdfs).values({ projectId: project, mediaId }); };
+  const livePdfCount = async () => (await (await import('../src/lib/guide/pdfs')).livePdfs(project, stranger)).length;
   const row = async () => (await db.select().from(t.projects).where(o.eq(t.projects.id, project)))[0]!;
 
   beforeAll(async () => {
@@ -39,11 +42,11 @@ describe.skipIf(!url)('unpublished media changes', () => {
 
   it('keeps new photos, a new cover and a new PDF from visitors until they are published', async () => {
     await gallery.appendToGallery(await row(), [photo.b!], true); // 새 사진을 표지로
-    await db.update(t.projects).set({ instructionsMediaId: photo.pdf! }).where(o.eq(t.projects.id, project));
+    await setPdf(photo.pdf!);
     await db.delete(t.projectMedia).where(o.and(o.eq(t.projectMedia.projectId, project), o.eq(t.projectMedia.mediaId, photo.a!)));
 
     expect(await seen(stranger)).toEqual({ cover: photo.a, media: [photo.a] });
-    expect(await q.instructionsFile(project)).toBeNull();
+    expect(await livePdfCount()).toBe(0);
     const c = await pm.mediaChanges(project);
     expect(c).toMatchObject({ added: [photo.b], cover: true, instructions: 'new', count: 4 });
     expect(c!.removed.map((m) => m.id)).toEqual([photo.a]);
@@ -52,17 +55,18 @@ describe.skipIf(!url)('unpublished media changes', () => {
 
     await pm.publishMedia(project);
     expect(await seen(stranger)).toEqual({ cover: photo.b, media: [photo.b] });
-    expect(await q.instructionsFile(project)).not.toBeNull();
+    expect(await livePdfCount()).toBe(1);
     expect(await pm.mediaChanges(project)).toMatchObject({ count: 0 });
   });
 
   it('discards unpublished changes back to what visitors see', async () => {
     await gallery.appendToGallery(await row(), [photo.c!], true);
-    await db.update(t.projects).set({ instructionsMediaId: null }).where(o.eq(t.projects.id, project));
+    await (await import('../src/lib/guide/pdfs')).removeInstructions(project, null);
     expect(await pm.mediaChanges(project)).toMatchObject({ added: [photo.c], cover: true, instructions: 'removed', count: 3 });
     await pm.discardMediaChanges(project);
     const r = await row();
-    expect([r.coverMediaId, r.instructionsMediaId]).toEqual([photo.b, photo.pdf]);
+    expect(r.coverMediaId).toBe(photo.b);
+    expect((await db.select().from(t.instructionPdfs).where(o.eq(t.instructionPdfs.projectId, project))).map((x) => x.mediaId)).toEqual([photo.pdf]);
     expect((await db.select().from(t.projectMedia).where(o.eq(t.projectMedia.projectId, project))).map((x) => x.mediaId)).toEqual([photo.b]);
     expect(await pm.mediaChanges(project)).toMatchObject({ count: 0 });
   });

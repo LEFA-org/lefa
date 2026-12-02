@@ -8,6 +8,9 @@ export default [
   // 가입 직후 세 단계: 화면 전체 (머리 · 가운데 카드 없이)
   route('welcome', 'routes/welcome.tsx'),
 
+  // 조립 모드 (10-05): 화면 전체 (머리 · 바닥 없이)
+  route('projects/:id/build', 'routes/project-build.tsx'),
+
   layout('routes/auth.tsx', [
     route('login', 'routes/login.tsx'),
     route('signup', 'routes/signup.tsx'),
@@ -78,6 +81,7 @@ export default [
       route('posts/new', 'routes/studio-post-new.tsx'),
       route('posts/:id', 'routes/studio-post.tsx'),
       route('feedback', 'routes/studio-feedback.tsx'),
+      route('instruction-reports', 'routes/studio-instruction-reports.tsx'),
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),
       route('import/new/:provider', 'routes/studio-import-source.tsx'),

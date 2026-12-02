@@ -34,10 +34,12 @@ let fxFetch: Fetch = (...a) => fetch(...a);
 export function setFxFetch(f: Fetch | null) { fxFetch = f ?? ((...a) => fetch(...a)); }
 const fullRates = (r: Record<string, number>) => Object.fromEntries(CURRENCIES.map((c) => [c, c === 'USD' ? 1 : Number(r[c]) > 0 ? Number(r[c]) : BUILTIN[c]])) as Record<Currency, number>;
 
-export async function fxRates(source: Source): Promise<Fx> {
+/** offline: 화면을 열 때처럼 밖에 묻지 않는다 — 저장된 환율이 오래됐어도 그것을 쓰고, 없으면 대략값 */
+export async function fxRates(source: Source, offline = false): Promise<Fx> {
   if (source === 'fake') return { rates: BUILTIN, date: null, from: 'builtin' };
   const [row] = await db.select().from(marketFx).where(eq(marketFx.base, 'USD'));
-  if (row && Date.now() - row.fetchedAt.getTime() < 24 * 3600_000) return { rates: fullRates(row.rates), date: row.date, from: 'ecb' };
+  if (row && (offline || Date.now() - row.fetchedAt.getTime() < 24 * 3600_000)) return { rates: fullRates(row.rates), date: row.date, from: 'ecb' };
+  if (offline) return { rates: BUILTIN, date: null, from: 'builtin' };
   try {
     const res = await fxFetch(FX_URL, { signal: AbortSignal.timeout(5_000) });
     const body = await res.json() as { date?: string; rates?: Record<string, number> };
@@ -75,20 +77,23 @@ export const fakeMarket = {
 };
 
 /** 캐시에서 읽은 시세 (fresh한 것만, 어느 통화로 받았든 — 같은 칸이 여럿이면 가장 새것), 계획의 통화로 바꿔서. 계획 하나가 쓰는 것을 한 번에 읽는다 */
-export async function cachedMarket(source: Source, currency: Currency, items: string[]): Promise<Market & { oldest: Date | null; fx: Fx }> {
+export async function cachedMarket(source: Source, currency: Currency, items: string[], offline = false): Promise<Market & { oldest: Date | null; newest: Date | null; fx: Fx }> {
   const since = new Date(Date.now() - FRESH_MS);
   const ids = [...new Set(items)];
   const [qs, cs, fx] = await Promise.all([
     ids.length ? db.select().from(marketQuotes).where(and(eq(marketQuotes.source, source), inArray(marketQuotes.itemId, ids), gt(marketQuotes.fetchedAt, since))) : [],
     ids.length ? db.select().from(marketColors).where(and(eq(marketColors.source, source), inArray(marketColors.itemId, ids), gt(marketColors.fetchedAt, since))) : [],
-    fxRates(source),
+    fxRates(source, offline),
   ]);
   const latest = new Map<string, (typeof qs)[number]>();
   for (const r of qs) { const k = `${r.itemId}:${r.color}:${r.condition}`; const was = latest.get(k); if (!was || r.fetchedAt > was.fetchedAt) latest.set(k, r); }
   const q = new Map([...latest].map(([k, r]) => [k, r.quote && convertQuote(r.quote, r.currency, currency, fx)]));
   const c = new Map(cs.map((r) => [r.itemId, r.colors]));
   const oldest = [...latest.values()].reduce<Date | null>((o, r) => (!o || r.fetchedAt < o ? r.fetchedAt : o), null);
-  return { quote: (i, col, cond) => q.get(`${i}:${col}:${cond}`), colors: (i) => c.get(i), oldest, fx };
+  const newest = [...latest.values()].reduce<Date | null>((o, r) => (!o || r.fetchedAt > o ? r.fetchedAt : o), null);
+  // 물어봤는데 파는 곳이 없는 칸(null)도 본 때는 안다
+  const at = (i: string, col: number, cond: Cond) => latest.get(`${i}:${col}:${cond}`)?.fetchedAt.toISOString();
+  return { quote: (i, col, cond) => q.get(`${i}:${col}:${cond}`), colors: (i) => c.get(i), at, oldest, newest, fx };
 }
 
 /** 오늘(UTC) 한도 안이면 호출 하나를 센다 — 실제로 물을 때마다 (멈춰도 묻지 않은 것은 세지 않는다) */

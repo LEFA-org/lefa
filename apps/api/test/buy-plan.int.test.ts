@@ -163,7 +163,8 @@ describe.skipIf(!url)('buy plans', () => {
     const xml = await r.text();
     expect(xml).toMatch(/<ITEMID>3001<\/ITEMID>/);
     expect(xml).toMatch(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/);
-    expect(xml).toMatch(/<REMARKS>LEFA: LDraw 3001\/4 · Hidden inside the model/);
+    expect(xml).toMatch(/<REMARKS>LEFA: LDraw 3001\/4/);
+    expect(xml).not.toMatch(/You approved a substitute/); // 제안은 승인해야 들어간다 (plan-edits 테스트)
     viewer.id = (await db.insert(t.users).values({ email: `plan-other-${stamp}@t.local`, passwordHash: 'x' }).returning())[0]!.id;
     try { expect((await app.request(`/api/wanted/${listId}/plan.xml`)).status).toBe(404); expect(await plans.startPlan(listId)).toEqual({ error: 'That list is gone.' }); }
     finally { viewer.id = me; }

@@ -2,7 +2,10 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { inventoryItems, projects, wantedLines, wantedLists } from '@lefa/db';
 import { db } from '../db';
 import { candidatesFor, catalog, colorInfo, partInfo } from '../parts/catalog';
-import { compare, type CompareRow, type CompareSummary } from '../parts/compare';
+import { compareLines, type LineRow } from '../parts/build-compare';
+import { lineKey } from '../parts/colour-choice';
+import { compare, type CompareSummary } from '../parts/compare';
+import { choicesOf, issuesOf } from './part-colors';
 import { bom } from './project';
 import { revisionAccess } from './revisions';
 
@@ -22,12 +25,13 @@ export async function myParts(userId: string): Promise<{ rows: InventoryRow[]; p
 
 const haves = (userId: string) => db.select({ part: inventoryItems.part, color: inventoryItems.color, qty: inventoryItems.qty, needsCheck: inventoryItems.needsCheck }).from(inventoryItems).where(eq(inventoryItems.userId, userId));
 
-export type BuildThis = { rows: Map<string, CompareRow>; summary: CompareSummary; owned: number };
-/** 이 리비전을 만들려면: 내 부품과 견준 결과 (줄 키 = `${designation}:${color}`) */
+export type BuildThis = { rows: Map<string, LineRow>; summary: CompareSummary; owned: number };
+/** 이 리비전을 만들려면: 내 부품과 견준 결과 (줄 키 = `${designation}:${원래 color}`). 내가 고른 색(09-06)은 견줄 때만 쓴다 — row.color가 견준 색 */
 export async function buildThis(userId: string, revisionId: string): Promise<BuildThis | null> {
   const parts = await bom(revisionId); if (!parts) return null;
-  const { rows, summary } = compare(parts.lines.map((l) => ({ part: l.designation, color: l.color.code, qty: l.count })), await haves(userId));
-  return { rows: new Map(rows.map((r) => [`${r.part}:${r.color}`, r])), summary, owned: summary.needPieces ? Math.round((summary.havePieces / summary.needPieces) * 100) : 0 };
+  const [have, choices, issues] = await Promise.all([haves(userId), choicesOf(userId, revisionId), issuesOf(parts.lines)]);
+  const { rows, summary } = compareLines(parts.lines.map((l) => ({ part: l.designation, color: l.color.code, qty: l.count, issue: issues.get(lineKey(l.designation, l.color.code)) ?? null })), have, choices);
+  return { rows, summary, owned: summary.needPieces ? Math.round((summary.havePieces / summary.needPieces) * 100) : 0 };
 }
 
 /** 내 프로젝트 · 저장한 프로젝트 중 몇 %를 만들 수 있나 (부품 목록을 볼 수 있는 것만) */
@@ -40,7 +44,8 @@ export async function canBuild(userId: string, limit = 5): Promise<{ id: string;
   for (const r of rows) {
     const acc = await revisionAccess(userId, r.current_revision_id); if (!acc?.canParts) continue;
     const parts = await bom(r.current_revision_id); if (!parts) continue;
-    const { summary } = compare(parts.lines.map((l) => ({ part: l.designation, color: l.color.code, qty: l.count })), have);
+    const issues = await issuesOf(parts.lines); // 색을 모르는 줄은 가진 것으로 세지 않는다 (09-04)
+    const { summary } = compare(parts.lines.map((l) => ({ part: l.designation, color: l.color.code, qty: l.count, colour: issues.get(lineKey(l.designation, l.color.code)) ?? null })), have);
     out.push({ id: r.id, title: r.title, owned: summary.needPieces ? Math.round((summary.havePieces / summary.needPieces) * 100) : 0, missing: summary.missingPieces });
   }
   return out.sort((a, b) => b.owned - a.owned).slice(0, limit);
@@ -64,8 +69,9 @@ export async function wantedList(userId: string, id: string): Promise<(WantedSum
     .sort((a, b) => (b.qty - b.received) - (a.qty - a.received)) };
 }
 
-export async function ownWanted(userId: string, id: string) { const [l] = await db.select().from(wantedLists).where(and(eq(wantedLists.id, id), eq(wantedLists.ownerId, userId))); return l ?? null; }
-export async function inventoryOwned(userId: string, ids: string[]) { return ids.length ? db.select().from(inventoryItems).where(and(eq(inventoryItems.userId, userId), inArray(inventoryItems.id, ids))) : []; }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // uuid가 아닌 아이디는 DB 오류 대신 "없음"
+export async function ownWanted(userId: string, id: string) { if (!UUID.test(String(id))) return null; const [l] = await db.select().from(wantedLists).where(and(eq(wantedLists.id, id), eq(wantedLists.ownerId, userId))); return l ?? null; }
+export async function inventoryOwned(userId: string, ids: string[]) { ids = ids.filter((i) => UUID.test(String(i))); return ids.length ? db.select().from(inventoryItems).where(and(eq(inventoryItems.userId, userId), inArray(inventoryItems.id, ids))) : []; }
 
 export async function inventoryPieces(userId: string): Promise<number> {
   const [r] = await db.select({ n: sql<number>`coalesce(sum(${inventoryItems.qty}), 0)::int` }).from(inventoryItems).where(eq(inventoryItems.userId, userId));

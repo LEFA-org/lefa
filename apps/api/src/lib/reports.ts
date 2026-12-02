@@ -7,5 +7,5 @@ export const REPORT_REASONS = [
   ['other', 'Something else'],
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number][0];
-export type ReportKind = 'post' | 'project' | 'comment' | 'user';
+export type ReportKind = 'post' | 'project' | 'comment' | 'user' | 'build'; // guide: 완성 기록
 export const reasonLabel = (r: string) => REPORT_REASONS.find(([k]) => k === r)?.[1] ?? r;

@@ -1460,7 +1460,7 @@
     },
     "/projects/{id}/instructions": {
       "put": {
-        "summary": "Set the instructions PDF, replacing any earlier one",
+        "summary": "Set the instructions PDF for a model version (the current one unless `revision` is given), replacing that version’s earlier PDF",
         "parameters": [
           {
             "name": "id",
@@ -1482,6 +1482,10 @@
                   "file": {
                     "type": "string",
                     "format": "binary"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "description": "Version number to attach it to"
                   }
                 },
                 "required": [
