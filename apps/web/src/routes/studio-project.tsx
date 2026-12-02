@@ -10,7 +10,8 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
-import { CoverGallery, InstructionsField, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
+import { InstructionsVersions } from '@/components/guide/InstructionsVersions';
+import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
 import { PermissionFields, ProjectFields } from '@/components/studio/ProjectFields';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
@@ -49,7 +50,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdf, draftCover, changes, versions, viewer } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT();
   const latest = versions[0] ?? null;
@@ -99,7 +100,7 @@ export default function EditProject() {
             <div><h2 className="lf-h2">{t('Basics')}</h2><p className="lf-caption">{t('Shown on the project page and in the gallery.')}</p></div>
             <ProjectFields v={p} form={FORM} onChange={touch} />
             <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} />
-            <InstructionsField projectId={p.id} pdf={pdf} />
+            <InstructionsVersions projectId={p.id} pdfs={pdfs} versions={versions} />
           </section>
 
           <LinksField projectId={p.id} links={links} />

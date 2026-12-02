@@ -2,7 +2,7 @@ import { Blocks, Camera, ChevronLeft, ChevronRight, CloudUpload, FileText, Globe
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Dialog, Field, IconButton, Input, Tag, Tooltip, useToast } from 'ultima-ds';
-import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeInstructions, removeProjectPhoto, reorderProjectPhotos, setCover, uploadInstructions, uploadModel, type ActionState } from '@/actions/studio';
+import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeProjectPhoto, reorderProjectPhotos, setCover, uploadModel, type ActionState } from '@/actions/studio';
 import type { MediaChanges } from '@api/lib/published-media';
 import type { MediaRef } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
@@ -121,23 +121,6 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
         <span className="lf-caption">{t('JPEG, PNG, WebP · up to 20 MB each. Drop files on Add · drag photos to change their order.')}</span>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => upload(e.target.files)} />
       </div>
-    </div>
-  );
-}
-
-/** 설명서 PDF 하나 */
-export function InstructionsField({ projectId, pdf }: { projectId: string; pdf: { url: string; bytes: number } | null }) {
-  const input = useRef<HTMLInputElement>(null); const [pending, run] = useAct(); const t = useT();
-  return (
-    <div className="lf-se__pdf">
-      <span className="lf-iconbox"><FileText size={18} /></span>
-      <div className="lf-grow" style={{ minWidth: 0 }}>
-        <div className="lf-se__rowtitle">{t('Instructions PDF')}</div>
-        <div className="lf-caption">{pdf ? <><a href={pdf.url} target="_blank" rel="noreferrer" className="lf-link">instructions.pdf</a> · {bytes(pdf.bytes)}</> : t('Optional · shown on the Instructions tab · up to 50 MB')}</div>
-      </div>
-      {pdf && <Button size="sm" variant="ghost" onClick={() => run(() => removeInstructions(projectId))}>{t('Remove')}</Button>}
-      <Button size="sm" variant="secondary" leadingIcon={<Upload size={14} />} loading={pending} onClick={() => input.current?.click()}>{pdf ? t('Replace PDF') : t('Add PDF')}</Button>
-      <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const d = new FormData(); d.append('pdf', f); run(() => uploadInstructions(projectId, d)); e.target.value = ''; }} />
     </div>
   );
 }

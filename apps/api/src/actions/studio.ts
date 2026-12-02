@@ -9,7 +9,8 @@ import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { discardMediaChanges, publishMedia } from '@api/lib/published-media';
-import { appendToGallery, galleryFull, galleryRoom, setInstructions } from '@api/lib/project-media';
+import { appendToGallery, galleryFull, galleryRoom } from '@api/lib/project-media';
+import { removeInstructions as removePdf, retireInstructions as retirePdf, setInstructions } from '@api/lib/guide/pdfs';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
@@ -190,24 +191,35 @@ export async function setCover(id: string, mediaId: string): Promise<ActionState
   return { ok: true, message: 'Cover updated' };
 }
 
-/** 설명서 PDF 올리기 (하나만 — 새로 올리면 바뀐다) */
+/** 설명서 PDF 올리기 — 버전마다 하나 (10-06). form의 revision = 붙일 버전 id (없으면 현재 버전), 이미 있으면 바뀐다 */
 export async function uploadInstructions(id: string, form: FormData): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   const file = form.get('pdf');
   if (!(file instanceof File) || !file.size) return { error: 'Choose a PDF file.' };
-  const r = await setInstructions(v.id, id, file);
+  const rev = form.get('revision');
+  const r = await setInstructions(v.id, id, file, typeof rev === 'string' && rev ? rev : null);
   if (!r.ok) return { error: r.error };
   revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`);
   return { ok: true, message: 'Instructions PDF added' };
 }
 
-export async function removeInstructions(id: string): Promise<ActionState> {
+/** 이 버전의 PDF 지우기 (revisionId가 null이면 버전 없는 PDF). 공개된 프로젝트는 Publish changes로 남에게서도 사라진다 */
+export async function removeInstructions(id: string, revisionId: string | null = null): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
-  await db.update(projects).set({ instructionsMediaId: null, updatedAt: new Date() }).where(eq(projects.id, id));
+  if (!(await removePdf(id, revisionId))) return { error: 'There is no PDF for that version.' };
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Instructions PDF removed' };
+}
+
+/** 이 버전의 PDF를 내린다 · 다시 낸다 — 바로 적용된다. 내린 PDF는 버전 목록에서도 내려받기에서도 빠진다 */
+export async function retireInstructionsPdf(id: string, revisionId: string | null, retired: boolean): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  if (!(await retirePdf(id, revisionId, !!retired))) return { error: 'There is no PDF for that version.' };
+  revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`);
+  return { ok: true, message: retired ? 'Instructions PDF retired' : 'Instructions PDF is back' };
 }
 
 /** 3D 화면 그대로를 사진으로 저장 (렌더 이미지) — 표지가 없으면 표지로 */

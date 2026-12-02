@@ -24,7 +24,7 @@ const PROJECT = {
   photoCount: sql<number>`(select count(*)::int from project_media pm where pm.project_id = "projects"."id")`,
   // 공개된 프로젝트에 아직 공개 안 된 사진 · 표지 · 설명서 변경이 있는지 — Publish(또는 Studio의 Publish changes)로 공개된다
   unpublishedMedia: sql<boolean>`("projects"."status" = 'published' and ("projects"."cover_media_id" is distinct from "projects"."published_cover_media_id"
-    or "projects"."instructions_media_id" is distinct from "projects"."published_instructions_media_id"
+    or exists (select 1 from instruction_pdfs ip where ip.project_id = "projects"."id" and ip.media_id is distinct from ip.published_media_id)
     or exists (select 1 from project_media pm where pm.project_id = "projects"."id" and not exists (select 1 from project_media_published x where x.project_id = pm.project_id and x.media_id = pm.media_id))
     or exists (select 1 from project_media_published x where x.project_id = "projects"."id" and not exists (select 1 from project_media pm where pm.project_id = x.project_id and pm.media_id = x.media_id))))`,
   currentRevision: sql<number | null>`(select r.number from revisions r where r.id = "projects"."current_revision_id")`,
