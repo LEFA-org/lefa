@@ -1,5 +1,8 @@
 // 10-02 ~ 10-05 · 조립 진행은 계정에 저장돼 다른 기기에서도 이어지고, 버전마다 따로이며, 조립 모드는 휴대폰에서도 쓸 수 있다.
 // 단계 부품 목록은 모델의 단계 데이터와 같고, 단계 이미지가 있는 단계만 이미지가 보이고 나머지는 3D 단계가 그대로다
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/01.jpg', import.meta.url));
@@ -134,6 +137,24 @@ export default {
     await p.locator('.lf-stepstage__img').waitFor({ timeout: 10000 });
     await p.getByRole('button', { name: 'Show 3D' }).click();
     await p.locator('.lf-stage__canvas canvas').waitFor({ timeout: 30000 });
+
+    // ── 설명서 PDF가 있으면 조립 모드에서 PDF로 바꿔 볼 수 있다 (없으면 그 버튼이 없다)
+    await p.goto(`${base}/projects/${id}/build?v=2&step=2`);
+    await p.getByRole('main', { name: 'Build mode' }).waitFor({ timeout: 15000 });
+    expect(!(await p.getByRole('button', { name: 'PDF' }).count()), 'no PDF switch without a PDF');
+    const pdf = join(mkdtempSync(join(tmpdir(), 'lefa-pdf-')), 'steps.pdf'); writeFileSync(pdf, '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+    await p.goto(editor);
+    await p.setInputFiles('input[type=file][accept^="application/pdf"]', pdf);
+    await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ timeout: 10000 });
+    await p.getByRole('region', { name: 'Unpublished changes' }).getByRole('button', { name: 'Publish changes' }).click();
+    await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ state: 'detached', timeout: 10000 });
+    await p.goto(`${base}/projects/${id}/build?v=2&step=2`);
+    await p.getByRole('button', { name: 'PDF' }).click();
+    await p.locator('.lf-build__pdf iframe').waitFor({ timeout: 5000 });
+    expect(!(await p.locator('.lf-build__stage').count()), 'the PDF replaces the step view');
+    await p.getByRole('button', { name: 'Steps' }).click();
+    await p.locator('.lf-build__stage').waitFor({ timeout: 5000 });
+    expect(await progressNow(p) === 2, 'back to the same step after the PDF');
 
     // ── 휴대폰 (390×844): 가로로 넘치지 않고, 누를 곳은 44px 이상, 다시 열면 그 자리
     const phone = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const m = phone.q;

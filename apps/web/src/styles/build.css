@@ -67,3 +67,4 @@
 .lf-stepimgs > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 28px; }
 .lf-stepimgs__list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .lf-stepimgs__thumb { flex: none; width: 56px; height: 42px; border-radius: 6px; object-fit: cover; background: var(--color-bg-surface-3); border: 1px solid var(--color-border-subtle); }
+.lf-build .lf-stage__meta { display: none; } /* 부품 수 줄은 조립 모드에서는 필요 없고, 좁은 화면에서 도구 막대와 겹친다 */
