@@ -73,8 +73,8 @@ describe.skipIf(!url)('external import: Instagram archive → project drafts', (
     expect(castle.category).toBe('Castle');
     expect(castle.tags).toEqual(['medievalcastle', 'castlemoc']);
     expect(castle.coverMediaId).toBeTruthy();
-    // 갤러리 = 완성 게시물 사진 2장, WIP는 제작 기록 게시물로. 원래 날짜는 origin에만, 만든 날짜는 가져온 때 (06-18)
-    expect(await db.select().from(t.projectMedia).where(o.eq(t.projectMedia.projectId, castle.id))).toHaveLength(2);
+    // 갤러리 = 완성 게시물 사진 2장 + WIP 사진 (제작 기록 게시물은 기본으로 사진이 갤러리에도 들어간다), WIP는 제작 기록 게시물로. 원래 날짜는 origin에만, 만든 날짜는 가져온 때 (06-18)
+    expect(await db.select().from(t.projectMedia).where(o.eq(t.projectMedia.projectId, castle.id))).toHaveLength(3);
     const log = await db.select().from(t.posts).where(o.eq(t.posts.projectId, castle.id));
     expect(log.map((p) => [p.kind, p.visibility])).toEqual([['progress', 'draft']]);
     expect(log[0]!.origin).toMatchObject({ provider: 'instagram', postedAt: new Date(T1 * 1000).toISOString(), account: 'brickfox' });

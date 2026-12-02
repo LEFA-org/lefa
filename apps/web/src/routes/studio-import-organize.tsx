@@ -20,7 +20,7 @@ export const meta = () => studioTitle('Organize');
 
 type Role = 'cover' | 'gallery' | 'build_log';
 type Mode = 'project' | 'post' | 'existing';
-type G = { id: string; title: string; mode: Mode; targetProjectId: string | null; suggested: boolean; ai?: boolean; items: { id: string; role: Role }[] };
+type G = { id: string; title: string; mode: Mode; targetProjectId: string | null; suggested: boolean; ai?: boolean; items: { id: string; role: Role; alsoGallery: boolean }[] };
 const ROLE: Record<Role, string> = { cover: 'Cover', gallery: 'Gallery', build_log: 'Build log' }; // 그릴 때 t()로
 const time = (i?: ImportItemView) => i?.takenAt ?? '';
 const short = (t: string) => (t.length > 20 ? `${t.slice(0, 19)}…` : t);
@@ -42,7 +42,7 @@ function Organize() {
   const usable = items.filter((i) => i.selected && i.status === 'ok');
   const [groups, setGroups] = useState<G[]>(() => initial.filter((g) => g.status === 'pending').map((g) => ({
     id: g.id, title: g.title, mode: g.mode, targetProjectId: g.targetProjectId, suggested: g.suggested, ai: g.ai,
-    items: usable.filter((i) => i.groupId === g.id).sort((a, b) => time(a).localeCompare(time(b))).map((i) => ({ id: i.id, role: i.role })),
+    items: usable.filter((i) => i.groupId === g.id).sort((a, b) => time(a).localeCompare(time(b))).map((i) => ({ id: i.id, role: i.role, alsoGallery: i.alsoGallery })),
   })));
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -98,12 +98,13 @@ function Organize() {
   }
   const move = (itemId: string, to: string | null) => {
     setExcluded((s) => { const n = new Set(s); n.delete(itemId); return n; });
-    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => x.id !== itemId); const t = gs.find((g) => g.id === to); if (t) t.items.push({ id: itemId, role: 'gallery' }); return gs; }, t('Moved a post'));
+    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => x.id !== itemId); const t = gs.find((g) => g.id === to); if (t) t.items.push({ id: itemId, role: 'gallery', alsoGallery: true }); return gs; }, t('Moved a post'));
   };
   const setRole = (gid: string, itemId: string, role: Role) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, role } : role === 'cover' && x.role === 'cover' ? { ...x, role: 'gallery' } : x)) })), role === 'build_log' ? t('Used a post as a build log') : t('Changed what a post is used for'));
+  const setAlsoGallery = (gid: string, itemId: string, on: boolean) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, alsoGallery: on } : x)) })), on ? t('Its photos will also go to the gallery') : t('Its photos will stay in the build log only'));
   const newGroup = (itemIds: string[] = [], mode: Mode = 'project', title?: string, label: string = t('Made a new group')) => {
     const id = crypto.randomUUID();
-    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !itemIds.includes(x.id)); return [...gs, { id, title: title ?? (itemIds[0] ? captionTitle(byId.get(itemIds[0])?.caption ?? '', t) : t('New creation')), mode, targetProjectId: null, suggested: false, items: itemIds.map((i) => ({ id: i, role: 'gallery' as Role })) }]; }, label);
+    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !itemIds.includes(x.id)); return [...gs, { id, title: title ?? (itemIds[0] ? captionTitle(byId.get(itemIds[0])?.caption ?? '', t) : t('New creation')), mode, targetProjectId: null, suggested: false, items: itemIds.map((i) => ({ id: i, role: 'gallery' as Role, alsoGallery: true })) }]; }, label);
     setExcluded((s) => { const n = new Set(s); itemIds.forEach((i) => n.delete(i)); return n; });
     return id;
   };
@@ -124,8 +125,9 @@ function Organize() {
     if (!live.length) { setError(t('Make at least one group.')); return; }
     setBusy(true);
     const r = await saveOrganization(job.id, live.map((g) => {
-      const cover = g.items.find((x) => x.role === 'cover') ?? g.items.at(-1)!;
-      return { id: g.id, title: g.title, mode: g.mode, targetProjectId: g.targetProjectId, coverKey: byId.get(cover.id)?.media[0]?.key ?? null, items: g.items };
+      // 표지는 고른 것, 없으면 제작 기록이 아닌 마지막 게시물 — 제작 기록 사진이 저절로 표지가 되지 않는다
+      const cover = g.items.find((x) => x.role === 'cover') ?? [...g.items].reverse().find((x) => x.role !== 'build_log');
+      return { id: g.id, title: g.title, mode: g.mode, targetProjectId: g.targetProjectId, coverKey: cover ? byId.get(cover.id)?.media[0]?.key ?? null : null, items: g.items };
     }), [...excluded, ...ungrouped.map((i) => i.id)]);
     if (r?.error) { setError(r.error); setBusy(false); return; }
     router.push(`/studio/import/${job.id}/review`);
@@ -237,7 +239,8 @@ function Organize() {
                         <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" />}</span>
                         <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
                           <span className="lf-row" style={{ gap: 8, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b>{g.mode !== 'post' && x.role === 'build_log' && <Tag color="info">{t('Build log')}</Tag>}</span>
-                          <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${t('Goes into this group’s build log entry, not the gallery')}` : ''}</span></span>
+                          <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${x.alsoGallery ? t('Goes into this group’s build log entry and the gallery') : t('Goes into this group’s build log entry, not the gallery')}` : ''}</span>
+                          {g.mode !== 'post' && x.role === 'build_log' && <Checkbox label={t('Also add its photos to the gallery')} checked={x.alsoGallery} onChange={() => setAlsoGallery(g.id, x.id, !x.alsoGallery)} />}</span>
                         {g.mode !== 'post' && <Button size="sm" variant={x.role === 'build_log' ? 'secondary' : 'ghost'} aria-pressed={x.role === 'build_log'} leadingIcon={x.role === 'build_log' ? <Check size={14} /> : <BookOpen size={14} />}
                           title={t('Put this post in the group’s build log entry — one draft post on the project — instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? 'gallery' : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>}
                         {g.mode !== 'post' && (

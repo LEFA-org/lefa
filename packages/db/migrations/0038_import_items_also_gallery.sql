@@ -1,0 +1,1 @@
+ALTER TABLE "import_items" ADD COLUMN "also_gallery" boolean DEFAULT true NOT NULL;

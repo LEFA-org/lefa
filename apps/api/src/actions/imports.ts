@@ -118,7 +118,7 @@ export async function autoGroup(jobId: string): Promise<ImportResult> {
   return { ok: true };
 }
 
-export type GroupInput = { id: string; title: string; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; coverKey: string | null; items: { id: string; role: 'cover' | 'gallery' | 'build_log' }[] };
+export type GroupInput = { id: string; title: string; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; coverKey: string | null; items: { id: string; alsoGallery?: boolean; role: 'cover' | 'gallery' | 'build_log' }[] };
 
 /** 묶기 저장 (IMP-07). 화면이 들고 있던 묶음 전체를 그대로 받는다. 빠진 항목은 묶음 없음, excluded는 가져오지 않음 */
 export async function saveOrganization(jobId: string, groups: GroupInput[], excluded: string[]): Promise<ImportResult> {
@@ -142,7 +142,7 @@ export async function saveOrganization(jobId: string, groups: GroupInput[], excl
     await db.insert(importGroups).values({ id: /^[0-9a-f-]{36}$/.test(g.id) ? g.id : randomUUID(), jobId, title: g.title.trim().slice(0, 120) || 'Untitled creation', position, mode: g.mode,
       targetProjectId: g.mode === 'existing' ? g.targetProjectId : null, coverKey: g.coverKey, suggested: p?.suggested ?? false,
       description: p?.description ?? '', category: p?.category ?? '', tags: p?.tags ?? [] }).onConflictDoNothing();
-    for (const it of g.items) if (mine.has(it.id)) await db.update(importItems).set({ groupId: g.id, role: it.role, selected: true }).where(eq(importItems.id, it.id));
+    for (const it of g.items) if (mine.has(it.id)) await db.update(importItems).set({ groupId: g.id, role: it.role, alsoGallery: it.alsoGallery !== false, selected: true }).where(eq(importItems.id, it.id));
   }
   await db.update(importJobs).set({ step: 'review', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
   return { ok: true };
@@ -171,11 +171,11 @@ export async function createDrafts(jobId: string, review: ReviewInput[], rightsC
 /** 갤러리 한도 (06-05 · 06-17): 새 프로젝트는 100장까지, 기존 프로젝트는 남은 자리만큼. 만들기 전에 알려 준다 */
 async function roomProblem(jobId: string, userId: string): Promise<string | null> {
   const groups = await db.select().from(importGroups).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
-  const items = await db.select({ groupId: importItems.groupId, role: importItems.role, media: importItems.media }).from(importItems)
+  const items = await db.select({ groupId: importItems.groupId, role: importItems.role, alsoGallery: importItems.alsoGallery, media: importItems.media }).from(importItems)
     .where(and(eq(importItems.jobId, jobId), eq(importItems.selected, true), eq(importItems.status, 'ok')));
   for (const g of groups) {
     if (g.mode === 'post') continue;
-    const n = items.filter((i) => i.groupId === g.id && i.role !== 'build_log').reduce((a, i) => a + i.media.length, 0);
+    const n = items.filter((i) => i.groupId === g.id && (i.role !== 'build_log' || i.alsoGallery)).reduce((a, i) => a + i.media.length, 0);
     if (g.mode === 'project') { if (n > MAX_GALLERY) return `“${g.title}” has ${n} photos — a project holds up to ${MAX_GALLERY}. Split it in Organize.`; continue; }
     if (!g.targetProjectId) return 'Pick one of your projects to add to.';
     const [p] = await db.select({ title: projects.title, n: sql<number>`(select count(*)::int from ${projectMedia} where ${projectMedia.projectId} = ${projects.id})` }).from(projects)

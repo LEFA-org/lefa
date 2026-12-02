@@ -40,7 +40,7 @@ export default function ImportReview() {
   const allItems = pending.flatMap((g) => byGroup.get(g.id) ?? []);
   const photos = allItems.reduce((n, i) => n + i.media.length, 0), logs = allItems.filter((i) => i.role === 'build_log').length;
   // 갤러리 한도: 새 프로젝트는 100장, 기존 프로젝트는 남은 자리 (서버도 다시 본다)
-  const galleryOf = (id: string) => (byGroup.get(id) ?? []).filter((i) => i.role !== 'build_log').reduce((n, i) => n + i.media.length, 0);
+  const galleryOf = (id: string) => (byGroup.get(id) ?? []).filter((i) => (i.role !== 'build_log' || i.alsoGallery)).reduce((n, i) => n + i.media.length, 0);
   const roomOf = (g: (typeof pending)[number]) => (g.mode === 'post' ? Infinity : g.mode === 'project' ? MAX_GALLERY : Math.max(0, MAX_GALLERY - (projects.find((p) => p.id === g.targetProjectId)?.photos ?? 0)));
   const over = pending.filter((g) => galleryOf(g.id) > roomOf(g));
   const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, 'post draft'), nExisting > 0 && t('{n} added to projects', { n: nExisting })].filter(Boolean).join(' · ');
@@ -69,7 +69,7 @@ export default function ImportReview() {
         const its = byGroup.get(g.id) ?? []; const e = edits[g.id]!;
         const cover = its.find((i) => i.media.some((m) => m.key === g.coverKey)) ?? its.find((i) => i.role === 'cover') ?? its.at(-1);
         const coverMedia = cover?.media.find((m) => m.key === g.coverKey) ?? cover?.media[0];
-        const gallery = its.filter((i) => i.role !== 'build_log').flatMap((i) => i.media);
+        const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
         const log = its.filter((i) => i.role === 'build_log');
         if (g.mode === 'existing') return <MergeSummary key={g.id} its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} />;
         return (
@@ -119,7 +119,7 @@ export default function ImportReview() {
 type Dest = { id: string; title: string; status: string; photos: number; logs: number; version: number | null; coverUrl: string | null };
 function MergeSummary({ its, dest, room, source, account }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null }) {
   const t = useT();
-  const gallery = its.filter((i) => i.role !== 'build_log').flatMap((i) => i.media);
+  const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
   const log = its.filter((i) => i.role === 'build_log');
   const dated = its.filter((i) => i.takenAt).map((i) => i.takenAt!);
   const span = dated.length ? (dated[0] === dated.at(-1) ? day(t, dated[0]!) : `${day(t, dated[0]!)} – ${day(t, dated.at(-1)!)}`) : null;
