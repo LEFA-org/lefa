@@ -138,4 +138,10 @@ export const plan: Catalog = {
   'US dollars to {cur}': '米ドル → {cur}',
   'ECB reference rate of {date}': '{date}のECB基準レート',
   'built-in approximate rate, not live': '内蔵のおおよそのレート(リアルタイムではありません)',
+  'BrickLink prices are in US dollars: about {usd} before converting': 'BrickLinkの価格は米ドルです: 換算前は約{usd}',
+  'Converted': '換算',
+  'unit:kind may be hard to find': '{n}種は入手しにくいかもしれません',
+  'based on what BrickLink sellers have listed. Few or none for sale now does not mean the part is discontinued.': 'BrickLinkの出品状況に基づいています。今の出品が少ない、またはないことは、廃番という意味ではありません。',
+  'need {n}': '{n}個必要',
+  'and {n} more — the plan lists them all': 'ほか{n}種 — プランですべて確認できます',
 };

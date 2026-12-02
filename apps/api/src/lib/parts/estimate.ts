@@ -3,11 +3,14 @@
 import { desc, eq } from 'drizzle-orm';
 import { wantedPlans } from '@lefa/db';
 import { db } from '../db';
-import { catalog } from './catalog';
+import { catalog, colorInfo, partInfo } from './catalog';
 import { CURRENCIES, cachedMarket, marketSource, type Currency, type Source } from './market';
 import { toBrickLink } from './lookup';
+import { rarityOf, type Rarity } from './optimize';
 
 export type EstimateLine = { part: string; color: number; qty: number; cond?: 'new' | 'used' | 'any' | null };
+/** 구하기 어려운 줄 (09-08): 캐시에 있는 판매 중 재고에서만 나온다 — 재고가 적거나 없다는 뜻이지 단종이라는 뜻이 아니다 */
+export type HardLine = { part: string; name: string; color: number; colorName: string; qty: number; rarity: Extract<Rarity, 'scarce' | 'rare' | 'unavailable'>; supply: number | null; lots: number | null; checkedAt: string | null };
 export type Estimate = {
   currency: Currency; source: Source | null;
   /** 값을 아는 줄의 합. 아는 줄이 없으면 null (0이 아니다) */
@@ -19,6 +22,8 @@ export type Estimate = {
   /** 캐시에서 읽은 시세 중 가장 오래된 · 가장 새 시각 (ISO) */
   oldest: string | null; newest: string | null;
   fx: { rate: number; date: string | null; from: 'ecb' | 'builtin' } | null;
+  /** 구하기 어려운 줄: 없는 것 → 아주 적은 것 → 적은 것 순 */
+  hard: HardLine[];
 };
 
 export const isCurrency = (c: unknown): c is Currency => (CURRENCIES as readonly string[]).includes(c as string);
@@ -31,7 +36,7 @@ export async function preferredCurrency(userId: string): Promise<Currency> {
 
 export async function quickEstimate(lines: EstimateLine[], currency: Currency): Promise<Estimate> {
   const source = marketSource(); const cat = await catalog();
-  const e: Estimate = { currency, source, total: null, lines: lines.length, pieces: lines.reduce((s, l) => s + l.qty, 0), priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null };
+  const e: Estimate = { currency, source, total: null, lines: lines.length, pieces: lines.reduce((s, l) => s + l.qty, 0), priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard: [] };
   if (!source) { e.unknown = lines.length; e.unknownPieces = e.pieces; return e; }
   const keyed = lines.map((l) => ({ l, bl: toBrickLink(cat, l.part, l.color) }));
   const m = await cachedMarket(source, currency, keyed.map((x) => x.bl.itemId), true);
@@ -41,9 +46,12 @@ export async function quickEstimate(lines: EstimateLine[], currency: Currency): 
     const q = bl.color === null ? undefined : m.quote(bl.itemId, bl.color, cond);
     if (q === undefined) { e.unknown++; e.unknownPieces += l.qty; continue; }
     const at = m.at?.(bl.itemId, bl.color!, cond); if (at) seen.push(Date.parse(at));
+    const rarity = rarityOf(q, l.qty);
+    if (rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable') e.hard.push({ part: l.part, name: partInfo(cat, l.part).name, color: l.color, colorName: colorInfo(cat, l.color).name, qty: l.qty, rarity, supply: q?.qty ?? null, lots: q?.lots ?? null, checkedAt: at ?? null });
     if (q === null) { e.noStock++; e.noStockPieces += l.qty; continue; }
     e.priced++; e.pricedPieces += l.qty; total += q.unit * l.qty;
   }
+  const order = { unavailable: 0, rare: 1, scarce: 2 } as const; e.hard.sort((a, b) => order[a.rarity] - order[b.rarity]);
   e.total = e.priced ? Math.round(total * 100) / 100 : null;
   if (seen.length) { e.oldest = new Date(Math.min(...seen)).toISOString(); e.newest = new Date(Math.max(...seen)).toISOString(); }
   e.fx = { rate: m.fx.rates[currency], date: m.fx.date, from: m.fx.from };

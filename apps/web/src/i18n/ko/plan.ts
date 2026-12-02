@@ -138,4 +138,10 @@ export const plan: Catalog = {
   'US dollars to {cur}': '미국 달러 → {cur}',
   'ECB reference rate of {date}': '{date} ECB 기준 환율',
   'built-in approximate rate, not live': '내장된 대략적인 환율 (실시간 아님)',
+  'BrickLink prices are in US dollars: about {usd} before converting': 'BrickLink 시세는 미국 달러예요: 환산하기 전에는 약 {usd}',
+  'Converted': '환산',
+  'unit:kind may be hard to find': '{n}종은 구하기 어려울 수 있어요',
+  'based on what BrickLink sellers have listed. Few or none for sale now does not mean the part is discontinued.': 'BrickLink 판매자들이 올려 둔 재고를 바탕으로 한 거예요. 지금 파는 곳이 적거나 없다고 해서 단종됐다는 뜻은 아니에요.',
+  'need {n}': '{n}개 필요',
+  'and {n} more — the plan lists them all': '외 {n}종 — 계획에서 모두 볼 수 있어요',
 };

@@ -3,7 +3,8 @@ import { useT } from '@/lib/i18n';
 import type { Estimate } from '@api/lib/parts/estimate';
 import type { Plan } from '@api/lib/parts/optimize';
 import '@/styles/plan.css';
-import { money, rateText, stamp } from './format';
+import { money, rateText, stamp, usdBefore } from './format';
+import { HardToFind } from './HardToFind';
 
 type Market = { source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number } } | null;
 
@@ -23,6 +24,7 @@ export function CostBasis({ currency, market, tot }: { currency: string; market:
       <dd><span className="lf-basis__estimate"><Tag color="warning">{t('Estimate')}</Tag> {t('Not a quote from a seller. Each seller sets their own price.')}</span></dd>
       <dt>{t('Currency')}</dt>
       <dd>{currency}{!none && currency !== 'USD' && market!.fx ? ` · ${rateText(t, currency, market!.fx)}` : !none && currency === 'USD' ? ` · ${t('as BrickLink gives it, no conversion')}` : ''}</dd>
+      {!none && usdBefore(t, tot.cost, currency, market!.fx) && <><dt>{t('Converted')}</dt><dd>{usdBefore(t, tot.cost, currency, market!.fx)}</dd></>}
       <dt>{t('Prices as of')}</dt>
       <dd>{none ? t('Prices aren’t connected yet, so there are no estimates.') : market!.oldest ? `${market!.newest && market!.newest !== market!.oldest ? `${stamp(t, market!.oldest)} – ${stamp(t, market!.newest)}` : stamp(t, market!.oldest)} · ${market!.source === 'fake' ? t('test prices') : t('BrickLink’s current stock')}` : t('No prices were found for this plan.')}</dd>
       <dt>{t('Included')}</dt>
@@ -53,8 +55,10 @@ export function QuickEstimate({ e, className }: { e: Estimate; className?: strin
         {e.noStock > 0 && ` · ${t('{lines} with nothing for sale right now', { lines: t.plural(e.noStock, 'line') })}`}
         {e.unknown > 0 || e.noStock > 0 ? ` — ${t('left out of the total, not counted as 0')}` : ''}
       </p>}
+      <HardToFind lines={e.hard} />
       <dl className="lf-basis">
         {e.source && <><dt>{t('Currency')}</dt><dd>{e.currency}{e.currency !== 'USD' && e.fx ? ` · ${rateText(t, e.currency, e.fx)}` : ''}</dd></>}
+        {e.source && usdBefore(t, e.total, e.currency, e.fx) && <><dt>{t('Converted')}</dt><dd>{usdBefore(t, e.total, e.currency, e.fx)}</dd></>}
         {e.source && e.oldest && <><dt>{t('Prices as of')}</dt><dd>{e.newest && e.newest !== e.oldest ? `${stamp(t, e.oldest)} – ${stamp(t, e.newest)}` : stamp(t, e.oldest)} · {t('only prices already saved — nothing was looked up just now')}</dd></>}
         <dt>{t('Included')}</dt><dd>{t('Parts only, at the average price of current listings (new, or used where you chose it). Parts in My parts are taken off.')}</dd>
         <dt>{t('Not included')}</dt><dd><Excluded /></dd>

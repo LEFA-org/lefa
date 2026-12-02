@@ -9,3 +9,6 @@ export const rateText = (t: T, cur: string, fx: { rate?: number; date: string | 
   const rate = fx.rate ? t('1 USD = {rate} {cur}', { rate: t.num(Math.round(fx.rate * 10000) / 10000), cur }) : t('US dollars to {cur}', { cur });
   return `${rate} · ${fx.from === 'ecb' && fx.date ? t('ECB reference rate of {date}', { date: fx.date }) : t('built-in approximate rate, not live')}`;
 };
+/** 환율을 거치기 전 금액(BrickLink가 주는 USD) — 합계를 계획의 통화 환율로 되돌린 어림값이라 "about"으로만 쓴다 */
+export const usdBefore = (t: T, total: number | null, cur: string, fx: { rate?: number } | null | undefined) =>
+  total !== null && cur !== 'USD' && fx?.rate ? t('BrickLink prices are in US dollars: about {usd} before converting', { usd: money(total / fx.rate, 'USD', t.locale) }) : null;

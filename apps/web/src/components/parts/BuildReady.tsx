@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { createWantedFromProject } from '@/actions/parts';
-import { money, rateText, stamp } from '@/components/plan/format';
+import { money, rateText, stamp, usdBefore } from '@/components/plan/format';
+import { HardToFind } from '@/components/plan/HardToFind';
 import { LinkButton } from '@/components/LinkButton';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { useT } from '@/lib/i18n';
@@ -64,6 +65,8 @@ export function BuildReady({ projectId, revisionId, ready, signedIn }: { project
                 {b.noStock > 0 && <li>{t('{kinds} with nothing for sale right now', { kinds: t.plural(b.noStock, 'kind') })}</li>}
                 {b.priced > 0 && <li>{t('{kinds} for sale on BrickLink', { kinds: t.plural(b.priced, 'kind') })}{b.oldest ? ` · ${t('stock as of {time}', { time: stamp(t, b.oldest) })}` : ''}</li>}
               </ul>
+              {usdBefore(t, b.total, b.currency, b.fx) && <span className="lf-caption">{usdBefore(t, b.total, b.currency, b.fx)}</span>}
+              <HardToFind lines={b.hard} />
             </>}
           </dd>
         </div>
