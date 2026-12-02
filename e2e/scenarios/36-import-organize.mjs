@@ -23,7 +23,7 @@ function archive() {
 }
 
 export default {
-  name: 'organize imports: drag a group onto another to merge, undo and redo with the keyboard, delete an import in progress',
+  name: 'organize imports: drag a group onto another to merge, undo and redo with the keyboard, delete an import in progress or a recent one',
   tags: ['import', 'studio'],
   async run({ p, base, expect, artifacts }) {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/36-${name}.png`, fullPage: true }); };
@@ -96,5 +96,28 @@ export default {
     await p.waitForTimeout(800);
     const after = await p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job').count();
     expect(after === before - 1, `the import in progress was not deleted (${before} → ${after})`);
+
+    // 끝난(여기서는 취소한) 가져오기도 최근 목록에서 지운다 — 이력만 지우고 만든 것은 남는다
+    await p.goto(`${base}/studio/import/new/instagram`);
+    await p.setInputFiles('input[type=file][accept*="zip"]', archive());
+    await p.getByText(/· Uploaded$/).first().waitFor({ timeout: 15000 });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.waitForURL(/\/select$/, { timeout: 30000 });
+    await p.goto(`${base}/studio/import`);
+    await p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job a').first().click();
+    await p.waitForURL(/\/studio\/import\/history\/[0-9a-f-]{36}/, { timeout: 8000 });
+    p.once('dialog', (d) => d.accept());
+    await p.getByRole('button', { name: 'More' }).click();
+    await p.getByRole('menuitem', { name: 'Cancel import' }).click();
+    await p.waitForTimeout(800);
+    await p.goto(`${base}/studio/import`);
+    const recent = p.getByRole('region', { name: 'Recent imports' }).locator('li.lf-im-job');
+    await recent.first().waitFor({ timeout: 8000 });
+    const r0 = await recent.count();
+    await shot('recent');
+    p.once('dialog', (d) => { expect(/from your history/.test(d.message()), `the recent import's delete confirm is not about the history: ${d.message()}`); void d.accept(); });
+    await recent.first().getByRole('button', { name: 'Delete import' }).click();
+    await p.waitForTimeout(800);
+    expect((await p.getByRole('region', { name: 'Recent imports' }).locator('li.lf-im-job').count()) === r0 - 1, 'the recent import was not deleted');
   },
 };
