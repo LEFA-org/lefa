@@ -20,7 +20,7 @@ export const meta = () => studioTitle('Organize');
 
 type Role = 'cover' | 'gallery' | 'build_log';
 type Mode = 'project' | 'post' | 'existing';
-type G = { id: string; title: string; mode: Mode; targetProjectId: string | null; suggested: boolean; ai?: boolean; items: { id: string; role: Role; alsoGallery: boolean }[] };
+type G = { id: string; title: string; mode: Mode; targetProjectId: string | null; suggested: boolean; ai?: boolean; items: { id: string; role: Role; alsoGallery: boolean; alsoBuildLog: boolean }[] };
 const ROLE: Record<Role, string> = { cover: 'Cover', gallery: 'Gallery', build_log: 'Build log' }; // 그릴 때 t()로
 const time = (i?: ImportItemView) => i?.takenAt ?? '';
 const short = (t: string) => (t.length > 20 ? `${t.slice(0, 19)}…` : t);
@@ -42,7 +42,7 @@ function Organize() {
   const usable = items.filter((i) => i.selected && i.status === 'ok');
   const [groups, setGroups] = useState<G[]>(() => initial.filter((g) => g.status === 'pending').map((g) => ({
     id: g.id, title: g.title, mode: g.mode, targetProjectId: g.targetProjectId, suggested: g.suggested, ai: g.ai,
-    items: usable.filter((i) => i.groupId === g.id).sort((a, b) => time(a).localeCompare(time(b))).map((i) => ({ id: i.id, role: i.role, alsoGallery: i.alsoGallery })),
+    items: usable.filter((i) => i.groupId === g.id).sort((a, b) => time(a).localeCompare(time(b))).map((i) => ({ id: i.id, role: i.role, alsoGallery: i.alsoGallery, alsoBuildLog: i.alsoBuildLog })),
   })));
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -86,7 +86,12 @@ function Organize() {
   const word = job.source === 'instagram' ? 'post' : 'photo';
 
   const byTime = (g: G): G => ({ ...g, items: [...g.items].sort((a, b) => time(byId.get(a.id)).localeCompare(time(byId.get(b.id)))) });
-  const update = (fn: (gs: G[]) => G[], label: string | null = null, key: string | null = null) => { record(label, key); setGroups((gs) => fn(gs.map((g) => ({ ...g, items: [...g.items] }))).map(byTime).map(fixCover)); };
+  const update = (fn: (gs: G[]) => G[], label: string | null = null, key: string | null = null) => { record(label, key); setGroups((gs) => fn(gs.map((g) => ({ ...g, items: [...g.items] }))).map(byTime).map(normLog).map(fixCover)); };
+  // "제작 기록에도"는 표지에만 뜻이 있다 — 갤러리 게시물이 제작 기록에도 들어가면 그냥 (갤러리에도 들어가는) 제작 기록 게시물이고, 제작 기록 게시물에는 없다
+  function normLog(g: G): G {
+    if (g.mode === 'post' || !g.items.some((x) => x.alsoBuildLog)) return g;
+    return { ...g, items: g.items.map((x) => (!x.alsoBuildLog ? x : x.role === 'gallery' ? { ...x, role: 'build_log' as Role, alsoGallery: true, alsoBuildLog: false } : x.role === 'build_log' ? { ...x, alsoBuildLog: false } : x)) };
+  }
   // 묶음마다 표지는 하나 — 없으면 제작 기록이 아닌 것 중 가장 늦은 항목 (전부 제작 기록이면 표지 없음)
   function fixCover(g: G): G {
     if (!g.items.length || g.mode === 'post') return g;
@@ -98,13 +103,14 @@ function Organize() {
   }
   const move = (itemId: string, to: string | null) => {
     setExcluded((s) => { const n = new Set(s); n.delete(itemId); return n; });
-    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => x.id !== itemId); const t = gs.find((g) => g.id === to); if (t) t.items.push({ id: itemId, role: 'gallery', alsoGallery: true }); return gs; }, t('Moved a post'));
+    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => x.id !== itemId); const t = gs.find((g) => g.id === to); if (t) t.items.push({ id: itemId, role: 'gallery', alsoGallery: true, alsoBuildLog: false }); return gs; }, t('Moved a post'));
   };
-  const setRole = (gid: string, itemId: string, role: Role) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, role } : role === 'cover' && x.role === 'cover' ? { ...x, role: 'gallery' } : x)) })), role === 'build_log' ? t('Used a post as a build log') : t('Changed what a post is used for'));
+  const setRole = (gid: string, itemId: string, role: Role) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, role, alsoBuildLog: false } : role === 'cover' && x.role === 'cover' ? { ...x, role: 'gallery' } : x)) })), role === 'build_log' ? t('Used a post as a build log') : t('Changed what a post is used for'));
+  const setAlsoBuildLog = (gid: string, itemId: string, on: boolean) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, alsoBuildLog: on } : x)) })), on ? t('The cover also goes into the build log') : t('The cover is no longer in the build log'));
   const setAlsoGallery = (gid: string, itemId: string, on: boolean) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, items: g.items.map((x) => (x.id === itemId ? { ...x, alsoGallery: on } : x)) })), on ? t('Its photos will also go to the gallery') : t('Its photos will stay in the build log only'));
   const newGroup = (itemIds: string[] = [], mode: Mode = 'project', title?: string, label: string = t('Made a new group')) => {
     const id = crypto.randomUUID();
-    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !itemIds.includes(x.id)); return [...gs, { id, title: title ?? (itemIds[0] ? captionTitle(byId.get(itemIds[0])?.caption ?? '', t) : t('New creation')), mode, targetProjectId: null, suggested: false, items: itemIds.map((i) => ({ id: i, role: 'gallery' as Role, alsoGallery: true })) }]; }, label);
+    update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !itemIds.includes(x.id)); return [...gs, { id, title: title ?? (itemIds[0] ? captionTitle(byId.get(itemIds[0])?.caption ?? '', t) : t('New creation')), mode, targetProjectId: null, suggested: false, items: itemIds.map((i) => ({ id: i, role: 'gallery' as Role, alsoGallery: true, alsoBuildLog: false })) }]; }, label);
     setExcluded((s) => { const n = new Set(s); itemIds.forEach((i) => n.delete(i)); return n; });
     return id;
   };
@@ -120,7 +126,7 @@ function Organize() {
   const eachAProject = (ids: string[]) => {
     const todo = ids.map((id) => byId.get(id)).filter(Boolean) as ImportItemView[]; if (!todo.length) return;
     setExcluded((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
-    update((gs) => [...gs, ...todo.map((i) => ({ id: crypto.randomUUID(), title: captionTitle(i.caption, t), mode: 'project' as Mode, targetProjectId: null, suggested: false, items: [{ id: i.id, role: 'gallery' as Role, alsoGallery: true }] }))],
+    update((gs) => [...gs, ...todo.map((i) => ({ id: crypto.randomUUID(), title: captionTitle(i.caption, t), mode: 'project' as Mode, targetProjectId: null, suggested: false, items: [{ id: i.id, role: 'gallery' as Role, alsoGallery: true, alsoBuildLog: false }] }))],
       t('Made {projects} from posts that weren’t grouped', { projects: t.plural(todo.length, 'project') }));
   };
   const live = groups.filter((g) => g.items.length);
@@ -209,7 +215,7 @@ function Organize() {
                       <Pencil size={14} className="lf-muted" aria-hidden />
                       {g.ai ? <Tag color="info">{t('AI suggested')}</Tag> : g.suggested && g.items.length > 1 && <Tag color="info">{t('Suggested')}</Tag>}
                     </div>
-                    <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{g.mode !== 'post' && g.items.some((x) => x.role === 'build_log') ? ` · ${t.plural(1, 'build log')}` : ''}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
+                    <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{g.mode !== 'post' && g.items.some((x) => x.role === 'build_log' || x.alsoBuildLog) ? ` · ${t.plural(1, 'build log')}` : ''}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
                   </div>
                   <NativeSelect aria-label={t('Make this')} value={g.mode} onChange={(e) => { const m = e.currentTarget.value; if (m === 'existing') { setPickLog(false); setPicking(g.id); } else if (m === 'buildlog') { setPickLog(true); setPicking(g.id); } else patch(g.id, { mode: m as Mode }); }} className="lf-im-mode">
                     <option value="project">{t('New project')}</option>
@@ -240,16 +246,19 @@ function Organize() {
                   <ul className="lf-stack" style={{ gap: 6 }}>{g.items.map((x) => {
                     const i = byId.get(x.id)!;
                     return (
-                      <li key={x.id} className="lf-im-item" data-role={g.mode !== 'post' ? x.role : undefined} draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', x.id); e.dataTransfer.effectAllowed = 'move'; }}>
+                      <li key={x.id} className="lf-im-item" data-role={g.mode !== 'post' ? (x.alsoBuildLog ? 'build_log' : x.role) : undefined} draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', x.id); e.dataTransfer.effectAllowed = 'move'; }}>
                         <GripVertical size={16} className="lf-muted lf-im-grip" aria-hidden />
                         <Checkbox aria-label={t('Select {title} to split', { title: captionTitle(i.caption, t) })} checked={checked.has(x.id)} onChange={() => setChecked((s) => { const n = new Set(s); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })} />
                         <span className="lf-im-item__thumb">{i.media[0] && <img src={i.media[0].url} alt="" />}</span>
                         <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
-                          <span className="lf-row" style={{ gap: 8, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b>{g.mode !== 'post' && x.role === 'build_log' && <Tag color="info">{t('Build log')}</Tag>}</span>
-                          <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${x.alsoGallery ? t('Goes into this group’s build log entry and the gallery') : t('Goes into this group’s build log entry, not the gallery')}` : ''}</span>
+                          <span className="lf-row" style={{ gap: 8, minWidth: 0 }}><b className="lf-clamp1">{captionTitle(i.caption, t)}</b>{g.mode !== 'post' && (x.role === 'build_log' || x.alsoBuildLog) && <Tag color="info">{t('Build log')}</Tag>}</span>
+                          <span className="lf-caption">{day(t, i.takenAt)}{word === 'post' ? ` · ${t.plural(i.media.length, 'photo')}` : ''}{g.mode !== 'post' && x.role === 'build_log' ? ` · ${x.alsoGallery ? t('Goes into this group’s build log entry and the gallery') : t('Goes into this group’s build log entry, not the gallery')}` : g.mode !== 'post' && x.alsoBuildLog ? ` · ${t('The cover, and it also goes into this group’s build log entry')}` : ''}</span>
                           {g.mode !== 'post' && x.role === 'build_log' && <Checkbox label={t('Also add its photos to the gallery')} checked={x.alsoGallery} onChange={() => setAlsoGallery(g.id, x.id, !x.alsoGallery)} />}</span>
-                        {g.mode !== 'post' && <Button size="sm" variant={x.role === 'build_log' ? 'secondary' : 'ghost'} aria-pressed={x.role === 'build_log'} leadingIcon={x.role === 'build_log' ? <Check size={14} /> : <BookOpen size={14} />}
-                          title={t('Put this post in the group’s build log entry — one draft post on the project — instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? 'gallery' : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>}
+                        {g.mode !== 'post' && (x.role === 'cover'
+                          ? <Button size="sm" variant={x.alsoBuildLog ? 'secondary' : 'ghost'} aria-pressed={x.alsoBuildLog} leadingIcon={x.alsoBuildLog ? <Check size={14} /> : <BookOpen size={14} />}
+                            title={t('Keep this post as the cover and also put it in the group’s build log entry')} onClick={() => setAlsoBuildLog(g.id, x.id, !x.alsoBuildLog)}>{x.alsoBuildLog ? t('Also a build log') : t('Also use as build log')}</Button>
+                          : <Button size="sm" variant={x.role === 'build_log' ? 'secondary' : 'ghost'} aria-pressed={x.role === 'build_log'} leadingIcon={x.role === 'build_log' ? <Check size={14} /> : <BookOpen size={14} />}
+                            title={t('Put this post in the group’s build log entry — one draft post on the project — instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? 'gallery' : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>)}
                         {g.mode !== 'post' && (
                           <NativeSelect className="lf-im-role" aria-label={t('Role')} value={x.role} onChange={(e) => setRole(g.id, x.id, e.currentTarget.value as Role)}>
                             {(['cover', 'gallery', 'build_log'] as Role[]).map((r) => <option key={r} value={r}>{t(ROLE[r])}</option>)}

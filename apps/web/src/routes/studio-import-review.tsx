@@ -70,7 +70,7 @@ export default function ImportReview() {
         const cover = its.find((i) => i.media.some((m) => m.key === g.coverKey)) ?? its.find((i) => i.role === 'cover') ?? its.at(-1);
         const coverMedia = cover?.media.find((m) => m.key === g.coverKey) ?? cover?.media[0];
         const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
-        const log = its.filter((i) => i.role === 'build_log');
+        const log = its.filter((i) => i.role === 'build_log' || i.alsoBuildLog);
         if (g.mode === 'existing') return <MergeSummary key={g.id} its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} />;
         return (
           <div key={g.id} className="lf-im-review">
@@ -120,7 +120,7 @@ type Dest = { id: string; title: string; status: string; photos: number; logs: n
 function MergeSummary({ its, dest, room, source, account }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null }) {
   const t = useT();
   const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
-  const log = its.filter((i) => i.role === 'build_log');
+  const log = its.filter((i) => i.role === 'build_log' || i.alsoBuildLog);
   const dated = its.filter((i) => i.takenAt).map((i) => i.takenAt!);
   const span = dated.length ? (dated[0] === dated.at(-1) ? day(t, dated[0]!) : `${day(t, dated[0]!)} – ${day(t, dated.at(-1)!)}`) : null;
   const full = gallery.length > room;

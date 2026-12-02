@@ -78,9 +78,20 @@ export default {
     await shot('merge-menu');
     await p.keyboard.press('Escape');
 
-    // 게시물을 제작 기록으로: 눈에 띄는 버튼 · 배지 · 설명, 되돌리면 원래대로
+    // 표지인 게시물도 제작 기록 글에: 표지는 그대로 두고 제작 기록에도 넣는다
     const item0 = groups.nth(0).locator('.lf-im-item').first();
-    await item0.getByRole('button', { name: 'Use as build log' }).click();
+    const roleSel = item0.locator('select[aria-label="Role"]');
+    await item0.getByRole('button', { name: 'Also use as build log', exact: true }).click(); await p.waitForTimeout(200);
+    expect(await item0.getByRole('button', { name: 'Also a build log', exact: true }).getAttribute('aria-pressed') === 'true', 'the cover post does not show it is also a build log');
+    expect(await roleSel.inputValue() === 'cover', 'making the cover a build log too changed its role');
+    expect(await item0.getAttribute('data-role') === 'build_log' && (await item0.innerText()).includes('Build log') && /The cover, and it also goes into/.test(await item0.innerText()), 'a cover that is also a build log is not marked');
+    expect(/1 build log/.test(await groups.nth(0).locator('header').innerText()), 'the group does not count the cover build log');
+    await shot('cover-and-build-log');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    expect(await item0.getByRole('button', { name: 'Also use as build log', exact: true }).getAttribute('aria-pressed') === 'false', 'Ctrl+Z did not take the cover out of the build log');
+
+    // 게시물을 제작 기록으로: 눈에 띄는 버튼 · 배지 · 설명, 되돌리면 원래대로
+    await roleSel.selectOption('build_log');
     await p.waitForTimeout(200);
     expect(await item0.getByRole('button', { name: 'Used as build log' }).getAttribute('aria-pressed') === 'true', 'the build log button does not show it is on');
     expect(await item0.getAttribute('data-role') === 'build_log' && (await item0.innerText()).includes('Build log'), 'a post used as a build log is not marked');
@@ -97,9 +108,9 @@ export default {
     await alsoLabel.click(); await p.waitForTimeout(200);
     expect(await also.isChecked(), 'clicking the label again did not turn it back on');
     await shot('build-log');
-    // 되돌리기는 한 걸음씩: 갤러리 체크 두 번, 그다음 제작 기록
+    // 되돌리기는 한 걸음씩: 갤러리 체크 두 번, 그다음 역할
     for (let i = 0; i < 3; i++) { await p.keyboard.press('Control+z'); await p.waitForTimeout(200); }
-    expect(await item0.getByRole('button', { name: 'Use as build log' }).count() === 1, 'Ctrl+Z did not turn the build log off');
+    expect(await roleSel.inputValue() === 'cover' && await item0.getByRole('button', { name: 'Also use as build log', exact: true }).count() === 1, 'Ctrl+Z did not turn the build log off');
 
     // '게시물로 만들기' 묶음도 내 프로젝트의 제작 기록으로: 프로젝트를 고르면 묶음 전체가 제작 기록이 된다
     const post = groups.nth(2);

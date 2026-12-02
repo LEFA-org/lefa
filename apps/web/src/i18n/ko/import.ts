@@ -256,4 +256,10 @@ export const importing: Catalog = {
   'Made {projects} from posts that weren’t grouped': '묶지 않은 게시물로 {projects}를 만들었어요',
   'Make it its own project': '혼자 새 프로젝트로 만들기',
   'Drag them into a group, make each a project, make them a post, or leave them out. Posts left here aren’t imported.': '묶음으로 끌어 넣거나, 각각 프로젝트로 만들거나, 게시물로 만들거나, 빼세요. 여기 남은 게시물은 가져오지 않아요.',
+  'The cover also goes into the build log': '표지도 제작 기록에 넣어요',
+  'The cover is no longer in the build log': '표지는 제작 기록에서 뺐어요',
+  'The cover, and it also goes into this group’s build log entry': '표지이면서 이 묶음의 제작 기록 글에도 들어가요',
+  'Keep this post as the cover and also put it in the group’s build log entry': '이 게시물을 표지로 두면서 묶음의 제작 기록 글에도 넣어요',
+  'Also a build log': '제작 기록에도 사용 중',
+  'Also use as build log': '제작 기록에도 사용',
 };

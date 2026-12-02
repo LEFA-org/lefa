@@ -118,7 +118,7 @@ export async function autoGroup(jobId: string): Promise<ImportResult> {
   return { ok: true };
 }
 
-export type GroupInput = { id: string; title: string; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; coverKey: string | null; items: { id: string; alsoGallery?: boolean; role: 'cover' | 'gallery' | 'build_log' }[] };
+export type GroupInput = { id: string; title: string; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; coverKey: string | null; items: { id: string; alsoGallery?: boolean; alsoBuildLog?: boolean; role: 'cover' | 'gallery' | 'build_log' }[] };
 
 /** 묶기 저장 (IMP-07). 화면이 들고 있던 묶음 전체를 그대로 받는다. 빠진 항목은 묶음 없음, excluded는 가져오지 않음 */
 export async function saveOrganization(jobId: string, groups: GroupInput[], excluded: string[]): Promise<ImportResult> {
@@ -142,7 +142,7 @@ export async function saveOrganization(jobId: string, groups: GroupInput[], excl
     await db.insert(importGroups).values({ id: /^[0-9a-f-]{36}$/.test(g.id) ? g.id : randomUUID(), jobId, title: g.title.trim().slice(0, 120) || 'Untitled creation', position, mode: g.mode,
       targetProjectId: g.mode === 'existing' ? g.targetProjectId : null, coverKey: g.coverKey, suggested: p?.suggested ?? false,
       description: p?.description ?? '', category: p?.category ?? '', tags: p?.tags ?? [] }).onConflictDoNothing();
-    for (const it of g.items) if (mine.has(it.id)) await db.update(importItems).set({ groupId: g.id, role: it.role, alsoGallery: it.alsoGallery !== false, selected: true }).where(eq(importItems.id, it.id));
+    for (const it of g.items) if (mine.has(it.id)) await db.update(importItems).set({ groupId: g.id, role: it.role, alsoGallery: it.alsoGallery !== false, alsoBuildLog: it.role !== 'build_log' && it.alsoBuildLog === true, selected: true }).where(eq(importItems.id, it.id));
   }
   await db.update(importJobs).set({ step: 'review', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
   return { ok: true };

@@ -1,0 +1,1 @@
+ALTER TABLE "import_items" ADD COLUMN "also_build_log" boolean DEFAULT false NOT NULL;

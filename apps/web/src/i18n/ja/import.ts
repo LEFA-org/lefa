@@ -256,4 +256,10 @@ export const importing: Catalog = {
   'Made {projects} from posts that weren’t grouped': 'グループにしなかった投稿から{projects}を作りました',
   'Make it its own project': '単独の新しいプロジェクトにする',
   'Drag them into a group, make each a project, make them a post, or leave them out. Posts left here aren’t imported.': 'グループにドラッグするか、それぞれプロジェクトにするか、投稿にするか、除外してください。ここに残った投稿はインポートされません。',
+  'The cover also goes into the build log': '表紙も制作記録に入れます',
+  'The cover is no longer in the build log': '表紙を制作記録から外しました',
+  'The cover, and it also goes into this group’s build log entry': '表紙であり、このグループの制作記録の記事にも入ります',
+  'Keep this post as the cover and also put it in the group’s build log entry': 'この投稿を表紙にしたまま、グループの制作記録の記事にも入れます',
+  'Also a build log': '制作記録にも使用中',
+  'Also use as build log': '制作記録にも使う',
 };

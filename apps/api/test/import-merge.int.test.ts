@@ -113,6 +113,33 @@ describe.skipIf(!url)('import into an existing project', () => {
     }
   });
 
+  it('a post that is the cover can also go into the build log entry, and stays the cover', async () => {
+    const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
+    const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode: 'project', position: 0 }).returning();
+    const rows = [['ig:a', 'Finished castle', SEP2, 'cover', true, true], ['ig:b', 'Just a photo', SEP2, 'gallery', true, false], ['ig:c', 'Day three', SEP18, 'build_log', false, false]] as const;
+    for (const [i, [externalId, caption, takenAt, role, alsoGallery, alsoBuildLog]] of rows.entries()) {
+      const m = await run.stashMedia(j!.id, png(70 + i + n));
+      await db.insert(t.importItems).values({ jobId: j!.id, externalId: `${externalId}:${j!.id}`, caption, takenAt, media: [m!], position: i, groupId: g!.id, role, alsoGallery, alsoBuildLog });
+    }
+    await run.processImport(j!.id);
+    const [done] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, g!.id));
+    expect(done).toMatchObject({ status: 'done' });
+    const projectId = done!.projectId!;
+    const logs = await db.select().from(t.posts).where(o.eq(t.posts.projectId, projectId));
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ kind: 'progress', body: 'Finished castle\n\nDay three' }); // 표지 게시물도 제작 기록 글에
+    const postPhotos = await db.select().from(t.postMedia).where(o.eq(t.postMedia.postId, logs[0]!.id));
+    expect(postPhotos).toHaveLength(2);
+    const gallery = await db.select().from(t.projectMedia).where(o.eq(t.projectMedia.projectId, projectId));
+    expect(gallery).toHaveLength(2); // 표지 게시물 + 갤러리 게시물 (제작 기록만인 게시물은 갤러리에 안 들어간다)
+    const [made] = await db.select().from(t.projects).where(o.eq(t.projects.id, projectId));
+    expect(postPhotos.some((x) => x.mediaId === made!.coverMediaId)).toBe(true); // 표지는 그대로 그 게시물의 사진이고 글과 같은 사진 기록을 쓴다
+    expect(gallery.some((x) => x.mediaId === made!.coverMediaId)).toBe(true);
+    const its = await db.select().from(t.importItems).where(o.eq(t.importItems.jobId, j!.id));
+    expect(its.every((i) => i.status === 'imported')).toBe(true);
+    expect(its.find((i) => i.role === 'gallery')!.postId).toBeNull();
+  });
+
   it('adds nothing when the project runs out of room, and removes the copies it made', async () => {
     const p = await project(me, 99);
     const { jobId, groupId } = await mergeJob(p.id);
