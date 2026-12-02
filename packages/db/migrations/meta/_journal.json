@@ -274,6 +274,13 @@
       "when": 1796215598734,
       "tag": "0038_import_items_also_gallery",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796216721442,
+      "tag": "0039_import_items_also_build_log",
+      "breakpoints": true
     }
   ]
 }

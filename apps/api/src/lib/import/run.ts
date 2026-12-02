@@ -138,6 +138,8 @@ const originOf = (j: Job, it: Item): ImportOrigin => ({ provider: PROVIDER[j.sou
 const accountUrl = (j: Job) => (j.source === 'instagram' && j.stats.account && /^[\w.]{1,30}$/.test(j.stats.account) ? `https://www.instagram.com/${j.stats.account}/` : null);
 /** 프로젝트 갤러리로 가는 사진 수: 제작 기록 게시물은 "갤러리에도"를 켠 것만 센다 */
 const intoGallery = (i: Item) => i.role !== 'build_log' || i.alsoGallery;
+/** 제작 기록 글에 들어가는 게시물: 제작 기록으로 고른 것, 그리고 표지 · 갤러리여도 "제작 기록에도"를 켠 것 */
+const isLog = (i: Item) => i.role === 'build_log' || i.alsoBuildLog;
 const galleryMedia = (list: Item[]) => list.filter(intoGallery).reduce((n, i) => n + i.media.length, 0);
 
 export async function processImport(jobId: string): Promise<void> {
@@ -197,7 +199,7 @@ async function asProject(j: Job, g: Group, list: Item[]) {
   // 갤러리: 표지 · 갤러리 항목의 사진 (제작 기록 게시물은 아래에서 글 하나로, "갤러리에도"를 켠 것만 사진이 갤러리에도)
   const [{ pos } = { pos: -1 }] = await db.select({ pos: max(projectMedia.position) }).from(projectMedia).where(eq(projectMedia.projectId, projectId!)) as { pos: number | null }[];
   let position = (pos ?? -1) + 1; let coverId: string | null = null;
-  for (const it of list.filter((i) => i.role !== 'build_log' && i.status !== 'imported')) {
+  for (const it of list.filter((i) => !isLog(i) && i.status !== 'imported')) {
     const copied: Copied[] = []; for (const m of it.media) copied.push(await copyToMine(j.userId, m));
     // 항목 하나 = 한 트랜잭션: 사진 기록 · 갤러리 · 가져옴 표시가 같이 남거나 같이 없다
     await db.transaction(async (tx) => {
@@ -210,10 +212,13 @@ async function asProject(j: Job, g: Group, list: Item[]) {
     });
   }
   // 제작 기록: 묶음의 제작 기록 게시물을 글 하나로 (사진은 "갤러리에도"를 켠 것이면 갤러리에도, 같은 사진 기록을 함께 쓴다)
-  const logs = list.filter((i) => i.role === 'build_log' && i.status !== 'imported');
+  const logs = list.filter((i) => isLog(i) && i.status !== 'imported');
   if (logs.length) {
     const copied = await copyForLog(j.userId, logs);
-    try { await db.transaction(async (tx) => { await logEntry(tx, j, logs, projectId!, copied, { next: position }); }); }
+    try {
+      const fromLog = await db.transaction(async (tx) => logEntry(tx, j, logs, projectId!, copied, { next: position }, (it, c) => (g.coverKey ? c.m.key === g.coverKey : it.role === 'cover')));
+      coverId ??= fromLog; // (a ??= f()는 표지가 이미 있으면 f()를 부르지 않는다 — 먼저 부른다)
+    }
     catch (e) { for (const cs of copied.values()) for (const c of cs) await remove(c.key).catch(() => {}); throw e; }
   }
   // 표지: 고른 것, 없으면(다시 돌아 앞에서 이미 넣었으면) 갤러리 첫 장
@@ -235,8 +240,8 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
   const todo = list.filter((i) => i.status !== 'imported');
   const copied = new Map<string, Copied[]>();
   try {
-    for (const it of todo.filter((i) => i.role !== 'build_log')) copied.set(it.id, await copyAll(j.userId, it.media));
-    for (const [id, cs] of await copyForLog(j.userId, todo.filter((i) => i.role === 'build_log'))) copied.set(id, cs);
+    for (const it of todo.filter((i) => !isLog(i))) copied.set(it.id, await copyAll(j.userId, it.media));
+    for (const [id, cs] of await copyForLog(j.userId, todo.filter(isLog))) copied.set(id, cs);
     await db.transaction(async (tx) => {
       // 주인 확인 · 동시에 다른 사진이 들어오지 않게 프로젝트를 잠근다
       const [p] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, j.userId), sql`${projects.status} <> 'archived'`)).for('update');
@@ -245,11 +250,11 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
       const full = galleryFull(Math.max(0, MAX_GALLERY - n), galleryMedia(todo));
       if (full) throw new Error(full);
       let position = (pos ?? -1) + 1;
-      for (const it of todo.filter((i) => i.role !== 'build_log')) {
+      for (const it of todo.filter((i) => !isLog(i))) {
         for (const c of copied.get(it.id)!) await tx.insert(projectMedia).values({ projectId, mediaId: await recordMedia(tx, c, originOf(j, it)), position: position++ });
         await markImported(tx, j.userId, it, { projectId });
       }
-      const logs = todo.filter((i) => i.role === 'build_log');
+      const logs = todo.filter(isLog);
       if (logs.length) await logEntry(tx, j, logs, projectId, copied, { next: position });
       await addSource(tx, j, projectId, list);
       await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId));
@@ -268,23 +273,25 @@ async function copyAll(ownerId: string, list: ImportMedia[]): Promise<Copied[]> 
 /** 제작 기록 사진 복사: 글 하나에 사진은 20장까지라서 그만큼만 (항목마다 남은 자리만). 갤러리에도 넣는 게시물은 사진을 모두 */
 async function copyForLog(ownerId: string, logs: Item[]): Promise<Map<string, Copied[]>> {
   const out = new Map<string, Copied[]>(); let room = 20;
-  for (const it of logs) { const take = it.media.slice(0, room); room -= take.length; out.set(it.id, await copyAll(ownerId, it.alsoGallery ? it.media : take)); }
+  for (const it of logs) { const take = it.media.slice(0, room); room -= take.length; out.set(it.id, await copyAll(ownerId, intoGallery(it) ? it.media : take)); }
   return out;
 }
 /** 제작 기록 글 하나 (초안). 묶음 안에서 제작 기록으로 고른 게시물은 글 하나로 합친다 — 글은 이어 붙이고, 사진은 20장까지, 원래 날짜는 가장 늦은 게시물.
  *  "갤러리에도"를 켠 게시물의 사진은 같은 사진 기록으로 프로젝트 갤러리에도 들어간다 (파일을 두 번 저장하지 않는다) */
-async function logEntry(tx: Tx, j: Job, its: Item[], projectId: string, copied: Map<string, Copied[]>, gal: { next: number }) {
-  const ids: string[] = [];
+async function logEntry(tx: Tx, j: Job, its: Item[], projectId: string, copied: Map<string, Copied[]>, gal: { next: number }, isCover?: (it: Item, c: Copied) => boolean): Promise<string | null> {
+  const ids: string[] = []; let coverId: string | null = null;
   for (const it of its) for (const c of copied.get(it.id) ?? []) {
     const inPost = ids.length < 20;
-    if (!inPost && !it.alsoGallery) continue;
+    if (!inPost && !intoGallery(it)) continue;
     const id = await recordMedia(tx, c, originOf(j, it));
     if (inPost) ids.push(id);
-    if (it.alsoGallery) await tx.insert(projectMedia).values({ projectId, mediaId: id, position: gal.next++ });
+    if (intoGallery(it)) await tx.insert(projectMedia).values({ projectId, mediaId: id, position: gal.next++ });
+    if (!coverId && isCover?.(it, c)) coverId = id;
   }
   const body = its.map((i) => i.caption).filter(Boolean).join('\n\n');
   const postId = await insertDraftPost(j.userId, { kind: 'progress', body, projectId, origin: originOf(j, its.at(-1)!) }, ids, tx);
   for (const it of its) await markImported(tx, j.userId, it, { projectId, postId });
+  return coverId;
 }
 /** 원본 출처 (외부 플랫폼에서 온 것만, 다시 돌아도 하나) */
 async function addSource(tx: Tx, j: Job, projectId: string, list: Item[]) {

@@ -207,3 +207,22 @@ a.lf-im-job__main:hover b { text-decoration: underline; }
 .lf-im-item > button { flex: none; }
 
 .lf-im-also { cursor: pointer; width: fit-content; }
+
+/* 행의 컨트롤: 넓은 화면에서는 한 줄 그대로(display: contents), 좁은 화면에서는 둘째 줄로 내려 글이 눌리지 않게 */
+.lf-im-item__ctl { display: contents; }
+.lf-im-item { gap: 10px; }
+@media (max-width: 720px) {
+  .lf-im-item { flex-wrap: wrap; row-gap: 8px; }
+  .lf-im-item .lf-grow { flex: 1 1 0; min-width: 0; }
+  .lf-im-item__ctl { display: flex; flex: 1 0 100%; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .lf-im-item__ctl .lf-im-role { flex: 1 1 130px; width: auto; min-width: 0; }
+  .lf-im-item__ctl > button:first-child { margin-right: auto; }
+}
+/* 손가락으로 쓰는 화면: 누르는 곳은 44px, 끌기는 되지 않으니 손잡이와 끌기 안내는 감추고 Merge 메뉴를 쓴다 */
+@media (pointer: coarse) {
+  .lf-im-item__ctl button, .lf-im-item__ctl select { min-height: 44px; }
+  .lf-im-item__ctl button { min-width: 44px; }
+  .lf-im-group__head button, .lf-im-group__head select { min-height: 44px; }
+  .lf-im-group__grip, .lf-im-note--hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lf-im-group { transition: none; } }

@@ -26,7 +26,11 @@ export default {
   name: 'organize imports: drag a group onto another to merge, undo and redo with the keyboard, delete an import in progress or a recent one',
   tags: ['import', 'studio'],
   async run({ p, base, expect, artifacts }) {
-    const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/36-${name}.png`, fullPage: true }); };
+    // 화면 점검용: E2E_VIEW=phone(390px) · E2E_DARK=1(어두운 테마)로 같은 흐름을 다른 모양에서 본다. 파일 이름에 꼬리표가 붙는다
+    const tag = [process.env.E2E_VIEW === 'phone' ? 'phone' : '', process.env.E2E_DARK === '1' ? 'dark' : ''].filter(Boolean).join('-');
+    if (process.env.E2E_VIEW === 'phone') await p.setViewportSize({ width: 390, height: 844 });
+    if (process.env.E2E_DARK === '1') await p.emulateMedia({ colorScheme: 'dark' });
+    const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/36-${name}${tag ? `-${tag}` : ''}.png`, fullPage: true }); };
     // 제작 기록을 붙일 내 프로젝트 하나
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Log Target');
@@ -54,7 +58,10 @@ export default {
     // 끌어서 합치기: 첫 묶음의 손잡이를 둘째 묶음 위로 → 둘째가 첫째를 받는다
     const firstTitle = await groups.nth(0).locator('input.lf-im-title').inputValue();
     const secondTitle = await groups.nth(1).locator('input.lf-im-title').inputValue();
-    await groups.nth(0).locator('.lf-im-group__grip').dragTo(groups.nth(1));
+    if (process.env.E2E_VIEW === 'phone') { // 폰 너비: 끌기 대신 Merge 메뉴 (좁은 화면 점검용)
+      await groups.nth(1).getByRole('button', { name: 'Merge', exact: true }).click();
+      await p.getByRole('menuitem').filter({ hasText: firstTitle }).first().click();
+    } else await groups.nth(0).locator('.lf-im-group__grip').dragTo(groups.nth(1));
     await p.waitForTimeout(300);
     expect((await n()) === 2, `dragging a group onto another did not merge them (${await n()} groups)`);
     const merged = p.getByRole('status').filter({ hasText: 'Merged' });
@@ -78,9 +85,20 @@ export default {
     await shot('merge-menu');
     await p.keyboard.press('Escape');
 
-    // 게시물을 제작 기록으로: 눈에 띄는 버튼 · 배지 · 설명, 되돌리면 원래대로
+    // 표지인 게시물도 제작 기록 글에: 표지는 그대로 두고 제작 기록에도 넣는다
     const item0 = groups.nth(0).locator('.lf-im-item').first();
-    await item0.getByRole('button', { name: 'Use as build log' }).click();
+    const roleSel = item0.locator('select[aria-label="Role"]');
+    await item0.getByRole('button', { name: 'Also use as build log', exact: true }).click(); await p.waitForTimeout(200);
+    expect(await item0.getByRole('button', { name: 'Also a build log', exact: true }).getAttribute('aria-pressed') === 'true', 'the cover post does not show it is also a build log');
+    expect(await roleSel.inputValue() === 'cover', 'making the cover a build log too changed its role');
+    expect(await item0.getAttribute('data-role') === 'build_log' && (await item0.innerText()).includes('Build log') && /The cover, and it also goes into/.test(await item0.innerText()), 'a cover that is also a build log is not marked');
+    expect(/1 build log/.test(await groups.nth(0).locator('header').innerText()), 'the group does not count the cover build log');
+    await shot('cover-and-build-log');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    expect(await item0.getByRole('button', { name: 'Also use as build log', exact: true }).getAttribute('aria-pressed') === 'false', 'Ctrl+Z did not take the cover out of the build log');
+
+    // 게시물을 제작 기록으로: 눈에 띄는 버튼 · 배지 · 설명, 되돌리면 원래대로
+    await roleSel.selectOption('build_log');
     await p.waitForTimeout(200);
     expect(await item0.getByRole('button', { name: 'Used as build log' }).getAttribute('aria-pressed') === 'true', 'the build log button does not show it is on');
     expect(await item0.getAttribute('data-role') === 'build_log' && (await item0.innerText()).includes('Build log'), 'a post used as a build log is not marked');
@@ -97,9 +115,9 @@ export default {
     await alsoLabel.click(); await p.waitForTimeout(200);
     expect(await also.isChecked(), 'clicking the label again did not turn it back on');
     await shot('build-log');
-    // 되돌리기는 한 걸음씩: 갤러리 체크 두 번, 그다음 제작 기록
+    // 되돌리기는 한 걸음씩: 갤러리 체크 두 번, 그다음 역할
     for (let i = 0; i < 3; i++) { await p.keyboard.press('Control+z'); await p.waitForTimeout(200); }
-    expect(await item0.getByRole('button', { name: 'Use as build log' }).count() === 1, 'Ctrl+Z did not turn the build log off');
+    expect(await roleSel.inputValue() === 'cover' && await item0.getByRole('button', { name: 'Also use as build log', exact: true }).count() === 1, 'Ctrl+Z did not turn the build log off');
 
     // '게시물로 만들기' 묶음도 내 프로젝트의 제작 기록으로: 프로젝트를 고르면 묶음 전체가 제작 기록이 된다
     const post = groups.nth(2);
@@ -122,6 +140,15 @@ export default {
     await p.getByRole('menuitem', { name: /Remove group/ }).click();
     await p.waitForTimeout(200);
     expect((await n()) === 2, 'removing a group did not remove it');
+    // 묶지 않은 게시물은 각각 새 프로젝트로 만들 수 있다 (한 걸음, 되돌린다)
+    const loose = p.getByRole('region', { name: 'Not grouped' });
+    expect(/Not grouped · 1/.test(await loose.innerText()), 'the removed group\'s post is not in Not grouped');
+    await loose.getByRole('button', { name: 'Make each a project' }).click(); await p.waitForTimeout(250);
+    expect((await n()) === 3, 'Make each a project did not make a project from the post');
+    expect(/Not grouped · 0/.test(await loose.innerText()), 'the post is still in Not grouped');
+    await shot('each-a-project');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(250);
+    expect((await n()) === 2 && /Not grouped · 1/.test(await loose.innerText()), 'Ctrl+Z did not put the post back in Not grouped');
     await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
     expect((await n()) === 3, 'Ctrl+Z did not bring the removed group back');
     // 제목을 고치는 중에는 글자 되돌리기에 맡기고 묶음은 건드리지 않는다

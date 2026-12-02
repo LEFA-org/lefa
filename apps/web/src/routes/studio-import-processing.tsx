@@ -19,7 +19,7 @@ export default function ImportProcessing() {
   const pct = job.stats.progress ?? 0; const t = useT();
   const now = groups.find((g) => g.status === 'pending');
   const line = (g: (typeof groups)[number]) => {
-    const its = items.filter((i) => i.groupId === g.id); const n = its.reduce((a, i) => a + i.media.length, 0); const logs = g.mode !== 'post' && its.some((i) => i.role === 'build_log') ? 1 : 0;
+    const its = items.filter((i) => i.groupId === g.id); const n = its.reduce((a, i) => a + i.media.length, 0); const logs = g.mode !== 'post' && its.some((i) => i.role === 'build_log' || i.alsoBuildLog) ? 1 : 0;
     const into = projects.find((p) => p.id === g.targetProjectId)?.title;
     const dest = g.mode === 'existing' ? (into ? t('Adding to {title}', { title: into }) : t('Adding to your project')) : g.title;
     return `${dest} · ${t.plural(n, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`;
