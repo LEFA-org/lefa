@@ -12,3 +12,6 @@ build/
 .storage-e2e/
 .e2e-artifacts/
 .perf/
+
+# oh-my-claudecode working state
+.omc/
