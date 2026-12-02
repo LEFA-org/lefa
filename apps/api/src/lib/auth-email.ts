@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { authFailures, emailVerifications, users } from '@lefa/db';
 import { db } from './db';
-import { sendMail } from './outbox';
+import { sendMailSoft } from './outbox';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 const appUrl = () => process.env.APP_URL ?? 'http://localhost:3000';
@@ -12,7 +12,7 @@ const appUrl = () => process.env.APP_URL ?? 'http://localhost:3000';
 export async function sendVerification(userId: string, email: string): Promise<void> {
   const token = randomBytes(24).toString('base64url');
   await db.insert(emailVerifications).values({ id: hash(token), userId, expiresAt: new Date(Date.now() + 3 * 86_400_000) });
-  await sendMail(email, 'Confirm your email for Lefa', `Open ${appUrl()}/verify-email/${token} to confirm this is your email. The link works for 3 days.`);
+  await sendMailSoft(email, 'Confirm your email for Lefa', `Open ${appUrl()}/verify-email/${token} to confirm this is your email. The link works for 3 days.`);
 }
 
 /** 링크의 토큰으로 확인. 쓴 토큰은 지운다 */

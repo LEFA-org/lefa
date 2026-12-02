@@ -18,6 +18,8 @@ const API_PORT = env.E2E_API_PORT ?? '3201', WEB_PORT = env.E2E_WEB_PORT ?? '330
 const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_PORT, API_ORIGIN: `http://127.0.0.1:${API_PORT}`, BASE_URL: `http://localhost:${WEB_PORT}`, APP_URL: '',
   // AI 제안은 가짜 provider로 — E2E는 밖(Gemini)으로 아무것도 보내지 않는다
   AI_PROVIDER: 'fake', GEMINI_API_KEY: '',
+  // 메일은 로그 파일로만 — 가입 · 재설정 시나리오가 .storage-e2e/outbox.log를 읽고, 실제 주소로는 한 통도 보내지 않는다 (개발 .env에 MAIL_PROVIDER=smtp가 있어도)
+  MAIL_PROVIDER: 'log', MAIL_PASSWORD: '',
   // 직접 판매는 기본으로 꺼져 있지만, 남겨 둔 코드가 깨지지 않게 E2E(07 · 08)는 켜고 돈다
   COMMERCE_ENABLED: '1',
   // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다). 실제 시세로 확인할 때만 E2E_MARKET_PROVIDER=bricklink —

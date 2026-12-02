@@ -59,7 +59,7 @@
 | 01-07 | Done | `lib/env.ts`: `LEFA_ENV`(development · test · staging · production). 배포 환경은 https `APP_URL` · `DATABASE_URL` · `API_ORIGIN` · `STORAGE_DIR` · `NODE_ENV=production`이 없거나 테스트 DB면 API · 워커가 뜨지 않고 seed를 거절한다. 실제 결제는 production에서만. 오류 · 작업 로그는 비밀(주소 비밀번호 · 토큰 · code)을 가린다. 쓰지 않던 `SESSION_SECRET` 제거(`env.test.ts`) |
 | 01-08 | Missing | 배포 설정 · 헬스 체크 · 롤백 없음 |
 | 01-09 | Partial | 비공개 미디어 접근은 막았다. 남은 것: S3 호환 저장소 · 백업 — 계획상 7단계(운영 인프라, 01-08 배포와 함께). 저장소 업체를 먼저 정해야 한다(사람) |
-| 01-10 | Missing | `outbox.log`뿐. 이메일 인증 메일이 없고 주문 · 견적 메일도 없다 |
+| 01-10 | Partial | `MAIL_PROVIDER=smtp`로 실제 발송(`lib/outbox.ts`, nodemailer — Gmail은 앱 비밀번호). 가입 확인 · 비밀번호 재설정 · 데이터 준비 · 알림 메일이 같은 길을 쓰고, 보내기가 실패해도 가입 · 재설정 · 내보내기는 막지 않으며 실패한 알림은 "보냈다"고 적지 않아 다시 시도한다(`mail.test.ts`). 테스트 메일이 Gmail 받은편지함에 도착(2026-12-02). 기본은 `log`이고 테스트 · E2E는 늘 `log`다. 남은 것: 앱의 실제 가입 · 재설정 흐름으로 도착 확인, 도메인 발신 주소 + SPF · DKIM, 운영용 서비스(개인 Gmail은 하루 약 500통), 주문 · 견적 메일(직접 판매를 켤 때) |
 
 ## 02 계정 · 프로필 · 개인정보
 

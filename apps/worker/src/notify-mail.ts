@@ -3,7 +3,7 @@
 // 핀 알림을 한 시간에 한 번으로 묶은 사람은, 가장 오래 기다린 핀이 한 시간이 넘었을 때 그동안의 핀을 같이 보낸다
 import { inArray, sql } from 'drizzle-orm';
 import { notifications, type Db, type NotificationPrefs } from '@lefa/db';
-import { sendMail } from '../../api/src/lib/outbox';
+import { sendMailSoft } from '../../api/src/lib/outbox';
 import { emailKinds, isQuestion, resolvePrefs } from '../../api/src/lib/notify-prefs';
 
 const LINE: Record<string, string> = {
@@ -52,8 +52,10 @@ export async function sendNotificationMail(db: Db, now = new Date()): Promise<nu
       return `• ${who} ${what}${r.excerpt && r.kind !== 'project_update' ? ` — “${r.excerpt}”` : ''}`;
     }).join('\n');
     const app = process.env.APP_URL ?? 'http://localhost:3000';
-    await sendMail(list[0]!.email, items.length === 1 ? 'New on Lefa' : `${items.length} new notifications on Lefa`,
+    // 보내지 못한 사람은 건너뛴다 — 보냈다고 적지 않으므로 다음에 다시 시도하고, 한 사람 때문에 나머지가 멈추지 않는다
+    const ok = await sendMailSoft(list[0]!.email, items.length === 1 ? 'New on Lefa' : `${items.length} new notifications on Lefa`,
       `${body}\n\nOpen ${app}/notifications\nChange what we email you: ${app}/settings/notifications`);
+    if (!ok) continue;
     await db.update(notifications).set({ emailedAt: now }).where(inArray(notifications.id, items.map((r) => r.id)));
     sent++;
   }
