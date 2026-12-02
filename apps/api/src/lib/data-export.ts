@@ -79,6 +79,8 @@ export async function buildExport(exportId: string): Promise<void> {
       followers: await q(sql`select p.handle, p.display_name, f.created_at from follows f join profiles p on p.user_id = f.follower_id where f.followee_id = ${uid}`),
       saved: await q(sql`select target_kind, target_id, created_at from saves where user_id = ${uid}`),
       blocked: await q(sql`select p.handle, p.display_name, b.created_at from blocks b join profiles p on p.user_id = b.blocked_id where b.blocker_id = ${uid}`),
+      buildRecords: await q(sql`select project_id, review, is_public, created_at from build_records where user_id = ${uid} order by created_at`),
+      instructionReports: await q(sql`select project_id, kind, step, pdf_page, body, status, creator_note, created_at from instruction_reports where reporter_id = ${uid} order by created_at`),
       myParts: await q(sql`select part, color, condition, qty, source, created_at from inventory_items where user_id = ${uid}`),
       wantedLists: await q(sql`select l.name, l.created_at, coalesce((select jsonb_agg(jsonb_build_object('part', w.part, 'color', w.color, 'qty', w.qty, 'received', w.received)) from wanted_lines w where w.list_id = l.id), '[]') as lines
         from wanted_lists l where l.owner_id = ${uid}`),

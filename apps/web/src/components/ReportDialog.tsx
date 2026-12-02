@@ -24,7 +24,7 @@ export function ReportDialog({ kind, targetId, userId, name, open, onOpenChange 
     toast({ title: alsoBlock ? (name ? t('Reported and blocked {name}', { name }) : t('Reported and blocked')) : t('Thanks — we’ll review it.'), tone: 'success' });
     onOpenChange(false); setReason(''); setNote(''); setAlsoBlock(false);
   });
-  const heading = kind === 'user' ? (name ? t('Report {name}', { name }) : t('Report this person')) : { post: t('Report this post'), project: t('Report this project'), comment: t('Report this comment') }[kind];
+  const heading = kind === 'user' ? (name ? t('Report {name}', { name }) : t('Report this person')) : { post: t('Report this post'), project: t('Report this project'), comment: t('Report this comment'), build: t('Report this build') }[kind];
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={heading} description={t('Reports are private. We review every one and act on anything that breaks the community rules.')}
       footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button><Button variant="danger" disabled={!reason} loading={pending} onClick={submit}>{t('Report')}</Button></>}>

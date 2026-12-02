@@ -1,13 +1,13 @@
 // 신고 처리 · 제재 · 이의 제기 · 감사 로그 (13-03 · 04 · 08). 운영 화면(Ops › Reports · Audit log)과 사용자의 이의 제기가 쓴다.
 // 숨긴 것은 주인 말고 아무 데서도 보이지 않는다 — 걸러내는 곳은 queries/shared의 postVisible · projectVisible · postLive 등 한 곳이다
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { appeals, auditLog, comments, notifications, posts, projects, reports, sessions, users, type Moderation } from '@lefa/db';
+import { appeals, auditLog, buildRecords, comments, notifications, posts, projects, reports, sessions, users, type Moderation } from '@lefa/db';
 import { db } from './db';
 import { reasonLabel } from './reports';
 import { mediaUrl } from './storage';
 
-export type ModKind = 'post' | 'project' | 'comment' | 'user';
-export const MOD_KINDS: ModKind[] = ['post', 'project', 'comment', 'user'];
+export type ModKind = 'post' | 'project' | 'comment' | 'user' | 'build';
+export const MOD_KINDS: ModKind[] = ['post', 'project', 'comment', 'user', 'build']; // build: 완성 기록 (guide)
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** 감사 로그 한 줄 (13-08). data에는 메일 · 메시지 본문 · 결제 정보를 넣지 않는다 — 이유 코드 · 기간 · 버전 번호 같은 것만 */
@@ -29,6 +29,8 @@ export async function targetInfo(kind: ModKind, id: string): Promise<TargetInfo>
       (select m.storage_key from media m where m.id = pr.cover_media_id) as image from projects pr where pr.id = ${id}`,
     comment: sql`select c.author_id as owner, left(c.body, 400) as body, c.hidden_at, c.moderation, c.target_kind::text || ':' || c.target_id as state, null as image
       from comments c where c.id = ${id} and c.deleted_at is null`,
+    build: sql`select br.user_id as owner, left(br.review, 400) as body, br.hidden_at, br.moderation, br.project_id::text as state,
+      (select m.storage_key from build_record_media bm join media m on m.id = bm.media_id where bm.record_id = br.id order by bm.position limit 1) as image from build_records br where br.id = ${id}`,
     user: sql`select u.id as owner, coalesce(p.display_name, '') as body, null::timestamptz as hidden_at, u.suspension as moderation, u.suspended_until::text as state,
       (select m.storage_key from media m where m.id = p.avatar_media_id) as image from users u join profiles p on p.user_id = u.id where u.id = ${id} and u.deleted_at is null`,
   }[kind];
@@ -39,11 +41,11 @@ export async function targetInfo(kind: ModKind, id: string): Promise<TargetInfo>
   const [ck, cid] = kind === 'comment' ? (r.state ?? ':').split(':') : [null, null];
   return {
     kind, id, ownerId: r.owner, ownerHandle: o?.handle ?? null, imageUrl: r.image ? mediaUrl(r.image) : null,
-    title: kind === 'project' ? r.body : kind === 'user' ? `${r.body} (${handle})` : r.body.split('\n')[0]!.slice(0, 80) || '(no text)',
-    sub: kind === 'user' ? (r.state ? `Account · suspended until ${new Date(r.state).toISOString().slice(0, 10)}` : 'Account') : `${kind[0]!.toUpperCase()}${kind.slice(1)} · ${handle}${kind !== 'comment' && r.state ? ` · ${r.state}` : ''}`,
+    title: kind === 'project' ? r.body : kind === 'user' ? `${r.body} (${handle})` : r.body.split('\n')[0]!.slice(0, 80) || (kind === 'build' ? '(no review)' : '(no text)'),
+    sub: kind === 'user' ? (r.state ? `Account · suspended until ${new Date(r.state).toISOString().slice(0, 10)}` : 'Account') : `${kind[0]!.toUpperCase()}${kind.slice(1)} · ${handle}${kind !== 'comment' && kind !== 'build' && r.state ? ` · ${r.state}` : ''}`,
     body: r.body, hiddenAt: r.hidden_at ? new Date(r.hidden_at).toISOString() : kind === 'user' && r.state && new Date(r.state) > new Date() ? new Date().toISOString() : null,
     moderation: r.moderation, gone: false,
-    url: kind === 'post' ? `/posts/${id}` : kind === 'project' ? `/projects/${id}` : kind === 'user' ? (o?.handle ? `/@${o.handle}` : null) : ck === 'post' ? `/posts/${cid}` : `/projects/${cid}`,
+    url: kind === 'post' ? `/posts/${id}` : kind === 'project' ? `/projects/${id}` : kind === 'build' ? `/projects/${r.state}?tab=builds` : kind === 'user' ? (o?.handle ? `/@${o.handle}` : null) : ck === 'post' ? `/posts/${cid}` : `/projects/${cid}`,
   };
 }
 
@@ -100,7 +102,7 @@ export async function assignReports(staffId: string, kind: ModKind, id: string) 
   return r.length;
 }
 
-const TABLE = { post: posts, project: projects, comment: comments } as const;
+const TABLE = { post: posts, project: projects, comment: comments, build: buildRecords } as const;
 type Notify = NonNullable<(typeof notifications.$inferInsert)['data']>['moderation'];
 
 async function notifyOwner(tx: Tx, userId: string, actorId: string | null, kind: ModKind, id: string, m: NonNullable<Notify>) {
