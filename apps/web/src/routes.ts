@@ -8,6 +8,9 @@ export default [
   // 가입 직후 세 단계: 화면 전체 (머리 · 가운데 카드 없이)
   route('welcome', 'routes/welcome.tsx'),
 
+  // 조립 모드 (10-05): 화면 전체 (머리 · 바닥 없이)
+  route('projects/:id/build', 'routes/project-build.tsx'),
+
   layout('routes/auth.tsx', [
     route('login', 'routes/login.tsx'),
     route('signup', 'routes/signup.tsx'),

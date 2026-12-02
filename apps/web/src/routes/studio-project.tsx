@@ -3,6 +3,7 @@ import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
+import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { PublishButton } from '@/components/studio/PublishButton';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -151,6 +152,8 @@ export default function EditProject() {
                     <div key={name} className="lf-se__cap"><div><div className="lf-se__rowtitle">{name}</div><div className="lf-caption">{d}</div></div>{on ? <Tag color="success" dot>{t('Available')}</Tag> : <Tag color="neutral" dot>{t('Off')}</Tag>}</div>
                   ))}
                 </div>
+                {/* 10-04: 단계마다 그림 (선택) */}
+                {sel.capabilities?.steps && <StepImagesField key={`steps-${sel.id}`} revisionId={sel.id} />}
               </>
             )}
             <ModelUpload projectId={p.id} first={versions.length === 0} />

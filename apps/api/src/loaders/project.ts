@@ -11,7 +11,8 @@ import { postsForProject } from '@api/lib/queries/posts';
 import { bom, instructionsFile, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
 import { sourcesFor } from '@api/lib/queries/imports';
-import { notFound } from '@api/request';
+import { buildFor } from '@api/lib/queries/build';
+import { notFound, redirect } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
 // Figma P02 순서: Overview · Gallery · Build Log · 3D Model · Parts · Instructions
@@ -42,6 +43,11 @@ export async function load({ params, sp }: LoadArgs) {
   const counts = { gallery: p.media.length, log: posts.length, parts: parts?.lines.length ?? 0 };
   const specs = { pieces: parts?.total ?? sel?.partCount ?? null, kinds: parts?.lines.length ?? null, size, steps: parts?.steps.length || null };
 
+  // 조립 진행 (10-02): 단계 없이 열면 이 버전에서 저장한 단계로 — 다른 버전의 진행은 이어 쓰지 않는다
+  const build = tab === 'instructions' ? await buildFor(viewerId, p.id, sel?.id ?? null) : null;
+  const saved = build?.progress.find((x) => x.revisionId === sel?.id);
+  if (build && !sp.step && saved && saved.step > 1) redirect(`/projects/${p.id}?tab=instructions${sp.v ? `&v=${encodeURIComponent(sp.v)}` : ''}&step=${saved.step}`);
+
   // 탭마다 따로 읽는 것
   const showLog = tab === 'log' || tab === 'overview';
   const pins = showLog ? await postPinCounts(posts.map((x) => x.id)) : {};
@@ -66,7 +72,7 @@ export async function load({ params, sp }: LoadArgs) {
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, pinCount, topParts, sources,
-    log, discussion, comments, partsTab, colour, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    build, log, discussion, comments, partsTab, colour, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
   };
 }

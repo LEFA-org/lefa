@@ -1,0 +1,70 @@
+/* 조립 (10-02 ~ 10-05): 단계 그림 · 단계 부품 목록 · 진행 카드 · 조립 모드 */
+
+/* ── 한 단계의 그림: 단계 이미지 또는 3D */
+.lf-stepstage { position: relative; }
+.lf-stepstage__img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 12px; background: var(--lf-stage-bg); }
+.lf-stepstage__switch { position: absolute; left: 12px; bottom: 12px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--color-border-default); background: var(--lf-glass); color: var(--color-text-primary); font: inherit; font-size: 14px; cursor: pointer; backdrop-filter: blur(8px); }
+.lf-stepstage__switch:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+@media (max-width: 1000px) { .lf-stepstage__img { border-radius: 0; aspect-ratio: 1; } }
+.lf-stepstage[data-fill] { position: absolute; inset: 0; }
+.lf-stepstage[data-fill] .lf-stage { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
+.lf-stepstage[data-fill] .lf-stepstage__img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.lf-stepstage[data-fill] .lf-stage-empty { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
+
+/* ── 이 단계의 부품 */
+.lf-stepparts { display: flex; flex-direction: column; gap: 8px; }
+.lf-stepparts__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lf-stepparts__row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-stepparts__row:hover { background: var(--color-bg-surface-2); }
+.lf-stepparts__row[aria-pressed="true"] { background: var(--color-bg-surface-3); border-color: var(--color-border-default); }
+.lf-stepparts__row:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.lf-stepparts__sw { width: 28px; height: 28px; border-radius: 6px; }
+.lf-stepparts__name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
+.lf-stepparts__name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-stepparts__qty { flex: none; font-size: 15px; font-weight: 600; }
+
+/* ── 진행 카드의 안내 */
+.lf-buildnote { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); border: 1px solid var(--color-border-subtle); font-size: 13px; }
+.lf-buildnote p { margin: 0; }
+
+/* ── 조립 모드: 화면 가득 */
+.lf-build { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--color-bg-canvas); color: var(--color-text-primary);
+  padding-bottom: env(safe-area-inset-bottom); overflow: hidden; }
+.lf-build__bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; padding-top: calc(6px + env(safe-area-inset-top)); }
+.lf-build__title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lf-build__title b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-build__title .lf-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-build__icon, .lf-build__pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface-2); color: inherit; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none; }
+.lf-build__pill { padding: 0 14px; }
+.lf-build__pill[aria-pressed="true"] { background: var(--color-bg-surface-3); }
+.lf-build__icon:focus-visible, .lf-build__pill:focus-visible, .lf-build__btn:focus-visible, .lf-build__jump select:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-build__progress { flex: none; height: 4px; background: var(--color-bg-surface-3); }
+.lf-build__progress > span { display: block; height: 100%; background: var(--lefa-brand-500, #ca5f28); transition: width .2s ease; }
+.lf-build__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lf-build__stage { position: relative; flex: 1 1 0; min-height: 200px; }
+.lf-build__parts { flex: 0 1 auto; max-height: 34dvh; overflow-y: auto; padding: 8px 12px; border-top: 1px solid var(--color-border-subtle); }
+.lf-build__pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lf-build__pdf iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--color-bg-surface-2); }
+.lf-build__open { display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: 14px; text-decoration: underline; }
+.lf-build__nav { flex: none; display: grid; grid-template-columns: 1fr minmax(0, 1.1fr) 1fr; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+.lf-build__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 14px; border: 1px solid var(--color-border-default); background: var(--color-bg-surface-2);
+  color: inherit; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.lf-build__btn[data-primary] { background: var(--lefa-brand-500, #ca5f28); border-color: transparent; color: #fff; }
+.lf-build__btn:disabled { opacity: .4; cursor: default; }
+.lf-build__jump { display: flex; }
+.lf-build__jump select { width: 100%; min-height: 56px; padding: 0 8px; border-radius: 14px; border: 1px solid var(--color-border-default); background: var(--color-bg-surface-2); color: inherit; font: inherit; font-size: 15px; text-align: center; text-align-last: center; }
+@media (min-width: 900px) {
+  .lf-build__body { flex-direction: row; }
+  .lf-build__stage { flex: 1 1 0; min-height: 0; }
+  .lf-build__parts { flex: none; width: 360px; max-height: none; border-top: 0; border-left: 1px solid var(--color-border-subtle); padding: 16px; }
+  .lf-build__nav { grid-template-columns: 1fr 220px 1fr; max-width: 720px; width: 100%; margin: 0 auto; border-top: 0; }
+}
+
+/* ── Studio: 단계마다 그림 */
+.lf-stepimgs { border: 1px solid var(--color-border-subtle); border-radius: 12px; padding: 10px 14px; }
+.lf-stepimgs > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 28px; }
+.lf-stepimgs__list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-stepimgs__thumb { flex: none; width: 56px; height: 42px; border-radius: 6px; object-fit: cover; background: var(--color-bg-surface-3); border: 1px solid var(--color-border-subtle); }
+.lf-build .lf-stage__meta { display: none; } /* 부품 수 줄은 조립 모드에서는 필요 없고, 좁은 화면에서 도구 막대와 겹친다 */

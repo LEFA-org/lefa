@@ -190,7 +190,7 @@ export async function continueWorking(ownerId: string): Promise<WorkItem[]> {
 // ── 모델 버전 화면
 export type VersionRow = {
   id: string; number: number; label: string; status: 'uploaded' | 'converting' | 'ready' | 'failed'; isCurrent: boolean; createdAt: string; fileName: string; fileBytes: number | null;
-  partCount: number | null; capabilities: { view3d: boolean; partSelection: boolean; poses: boolean } | null; failure: { step: string; message: string; detail?: unknown } | null;
+  partCount: number | null; capabilities: { view3d: boolean; partSelection: boolean; poses: boolean; steps?: boolean } | null; failure: { step: string; message: string; detail?: unknown } | null;
   progress: Progress | null; pins: number; review: number;
   /** 기본 시점 (05-06) · 맞추지 못한 부품 (05-07, null이면 알 수 없음) */
   camera: SavedCamera | null; unmatched: RevisionUnmatched | null;
