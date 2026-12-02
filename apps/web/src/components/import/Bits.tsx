@@ -1,10 +1,12 @@
 // Studio › Import 공용 조각 (Figma IMP 줄)
-import { Blocks, Camera, FolderUp, Images, Link2 } from 'lucide-react';
+import { Blocks, Camera, FolderUp, Images, Link2, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Crumbs } from '@/components/commerce/Bits';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
-import { Button, Stepper, Tag } from '@/ui';
+import { cancelImport, deleteImport } from '@/actions/imports';
+import { useRouter } from '@/lib/navigation';
+import { Button, IconButton, Stepper, Tag } from '@/ui';
 import type { ImportJobRow } from '@api/lib/queries/imports';
 import { IMPORT_STEPS, importPath, SOURCE_LABEL, STATUS_LABEL, stepLabel } from '@api/lib/import/steps';
 import { useT, type T } from '@/lib/i18n';
@@ -69,6 +71,17 @@ export function JobRow({ j, action }: { j: ImportJobRow; action?: ReactNode }) {
       {action}
     </li>
   );
+}
+
+/** 진행 중인 가져오기를 목록에서 바로 지운다 — 도는 중이면 먼저 멈춘다. 만든 프로젝트 · 게시물은 남는다 */
+export function DeleteJobButton({ j }: { j: ImportJobRow }) {
+  const t = useT(); const router = useRouter();
+  return <IconButton size="sm" variant="ghost" icon={<Trash2 size={16} />} aria-label={t('Delete import')} title={t('Delete import')} onClick={async () => {
+    if (!confirm(t('Delete this import? Its uploaded files and progress are removed, and this can’t be undone. Projects it already created stay.'))) return;
+    if (j.status === 'fetching' || j.status === 'processing') await cancelImport(j.id);
+    const r = await deleteImport(j.id);
+    if (r?.error) alert(r.error); else router.refresh();
+  }} />;
 }
 
 export const ContinueButton = ({ j }: { j: ImportJobRow }) => { const t = useT(); return <LinkButton href={importPath(j)} size="sm">{t('Continue')}</LinkButton>; };

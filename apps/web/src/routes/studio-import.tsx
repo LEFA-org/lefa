@@ -1,6 +1,6 @@
 import { History, Plus } from 'lucide-react';
 import { useLoaderData } from 'react-router';
-import { ContinueButton, JobRow, SourceCard } from '@/components/import/Bits';
+import { ContinueButton, DeleteJobButton, JobRow, SourceCard } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -58,7 +58,7 @@ export default function ImportOverview() {
       {active.length > 0 && (
         <section className="lf-panel lf-im-list" aria-label={t('In progress')}>
           <div className="lf-row lf-row--between lf-im-list__head"><h2 className="lf-h2">{t('In progress')}</h2><span className="lf-caption">{t('You can leave — we keep working.')}</span></div>
-          <ul>{active.map((j) => <JobRow key={j.id} j={j} action={<ContinueButton j={j} />} />)}</ul>
+          <ul>{active.map((j) => <JobRow key={j.id} j={j} action={<span className="lf-row" style={{ gap: 6 }}><ContinueButton j={j} /><DeleteJobButton j={j} /></span>} />)}</ul>
         </section>
       )}
       <section className="lf-panel lf-im-list" aria-label={t('Recent imports')}>

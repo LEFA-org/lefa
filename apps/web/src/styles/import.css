@@ -186,3 +186,18 @@ a.lf-im-job__main:hover b { text-decoration: underline; }
   .lf-im-hero__art span { width: 64px; height: 64px; }
   .lf-im-table th:nth-child(3), .lf-im-table td:nth-child(3), .lf-im-table th:nth-child(4), .lf-im-table td:nth-child(4) { display: none; }
 }
+
+/* 묶음 끌어서 합치기 · 되돌리기 안내 */
+.lf-im-group__grip { display: inline-flex; align-items: center; justify-content: center; width: 28px; align-self: stretch; flex: none; margin: -4px 0; border-radius: 8px; cursor: grab; color: var(--color-text-secondary); background: var(--color-bg-surface-2); }
+.lf-im-group__grip:hover { color: var(--color-text-primary); background: var(--color-bg-surface-3); }
+.lf-im-group__grip:active { cursor: grabbing; }
+.lf-im-group { position: relative; }
+.lf-im-group[data-dragging] { opacity: .45; }
+.lf-im-group[data-merge-target] { outline: 2px dashed var(--color-border-focus); outline-offset: -2px; }
+.lf-im-group[data-merge-target]::after { content: attr(data-merge-label); position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; font-weight: 600; border-radius: inherit; pointer-events: none; color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-surface-1) 78%, transparent); }
+.lf-im-group[data-merge-over] { outline-style: solid; box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-border-focus) 35%, transparent); }
+.lf-im-group[data-merge-over]::after { background: color-mix(in srgb, var(--color-border-focus) 22%, var(--color-bg-surface-1)); }
+.lf-im-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--color-bg-surface-2); font-size: 13px; color: var(--color-text-secondary); }
+.lf-im-mergeopt { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 0; }
+.lf-im-mergeopt__thumb { width: 36px; height: 36px; flex: none; border-radius: 6px; overflow: hidden; background: var(--color-bg-surface-3); }
+.lf-im-mergeopt__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
