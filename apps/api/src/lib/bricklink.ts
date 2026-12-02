@@ -2,7 +2,8 @@
 // 쓰는 것은 시세(Price Guide) 하나 — 판매자를 고르거나 다른 상점에 주문하는 API는 없다. 상점 선택 · 주문은 운영자가 BrickLink에서 한다
 import { createHmac, randomBytes } from 'node:crypto';
 
-const BASE = 'https://api.bricklink.com/api/store/v1';
+// 검증용 프록시(bricklink_turn_api)를 쓸 때 BRICKLINK_BASE_URL=http://127.0.0.1:4150/api/store/v1 로 가리킨다
+const BASE = (process.env.BRICKLINK_BASE_URL ?? 'https://api.bricklink.com/api/store/v1').replace(/\/+$/, '');
 export const bricklinkConfigured = () => !!(process.env.BRICKLINK_CONSUMER_KEY && process.env.BRICKLINK_CONSUMER_SECRET && process.env.BRICKLINK_TOKEN && process.env.BRICKLINK_TOKEN_SECRET);
 
 // RFC 3986 인코딩 (encodeURIComponent가 남기는 !'()*도 바꾼다)
