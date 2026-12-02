@@ -145,6 +145,8 @@ describe.skipIf(!url)('instructions PDFs per model version', () => {
     await db.update(t.projects).set({ instructionsMediaId: mediaA, publishedInstructionsMediaId: mediaA }).where(o.eq(t.projects.id, a!.id));
     await db.update(t.projects).set({ instructionsMediaId: mediaBwork, publishedInstructionsMediaId: mediaBpub }).where(o.eq(t.projects.id, b!.id));
     await db.update(t.projects).set({ instructionsMediaId: mediaC }).where(o.eq(t.projects.id, c!.id));
+    // 테스트 DB는 마이그레이션 때 이미 옛 PDF를 한 번 옮겼다 — 비우고 같은 SQL을 다시 돌린다 (이 테스트의 프로젝트만 본다)
+    await db.execute(o.sql`delete from instruction_pdfs`);
     await db.execute(o.sql.raw(backfill));
     const of = async (p: string) => (await db.select().from(t.instructionPdfs).where(o.eq(t.instructionPdfs.projectId, p))).map((r) => ({ rev: r.revisionId, work: r.mediaId, pub: r.publishedMediaId })).sort((x, y) => String(x.rev).localeCompare(String(y.rev)));
     expect(await of(a!.id)).toEqual([{ rev: a2, work: mediaA, pub: mediaA }]);
