@@ -1,0 +1,100 @@
+// 묶기 화면: 묶음을 끌어서 합친다 · 되돌리기(Ctrl/⌘ Z) · 다시 하기 · 지운 묶음도 되살린다 · 진행 중인 가져오기를 목록에서 지운다
+import { createRequire } from 'node:module';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const { strToU8, zipSync } = createRequire(new URL('../../apps/api/package.json', import.meta.url))('fflate');
+const jpg = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
+const at = (iso) => Math.floor(new Date(iso).getTime() / 1000);
+
+function archive() {
+  const posts = [
+    { title: 'Alpha castle #alphacastle', creation_timestamp: at('2023-01-05T10:00:00Z'), media: [{ uri: 'media/posts/a.jpg' }] },
+    { title: 'Beta tower #betatower', creation_timestamp: at('2023-03-12T10:00:00Z'), media: [{ uri: 'media/posts/b.jpg' }] },
+    { title: 'Gamma ship #gammaship', creation_timestamp: at('2023-06-20T10:00:00Z'), media: [{ uri: 'media/posts/c.jpg' }] },
+  ];
+  const zip = zipSync({
+    'ig/your_instagram_activity/media/posts_1.json': strToU8(JSON.stringify(posts)),
+    'ig/personal_information/personal_information/personal_information.json': strToU8(JSON.stringify({ profile_user: [{ string_map_data: { Username: { value: 'e2eorganize' } } }] })),
+    'ig/media/posts/a.jpg': readFileSync(jpg(1)), 'ig/media/posts/b.jpg': readFileSync(jpg(2)), 'ig/media/posts/c.jpg': readFileSync(jpg(3)),
+  });
+  const path = join(tmpdir(), `lefa-e2e-org-${Date.now()}.zip`); writeFileSync(path, zip); return path;
+}
+
+export default {
+  name: 'organize imports: drag a group onto another to merge, undo and redo with the keyboard, delete an import in progress',
+  tags: ['import', 'studio'],
+  async run({ p, base, expect, artifacts }) {
+    const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/36-${name}.png`, fullPage: true }); };
+    await p.goto(`${base}/studio/import/new/instagram`);
+    await p.setInputFiles('input[type=file][accept*="zip"]', archive());
+    await p.getByText(/· Uploaded$/).first().waitFor({ timeout: 15000 });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.waitForURL(/\/select$/, { timeout: 30000 });
+    await p.getByRole('button', { name: 'Select all', exact: true }).click();
+    await p.getByText('3 posts selected').waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.waitForURL(/\/organize$/, { timeout: 10000 });
+    await p.waitForLoadState('networkidle');
+
+    const groups = p.locator('section.lf-im-group');
+    await groups.first().waitFor({ timeout: 15000 });
+    const n = async () => groups.count();
+    expect((await n()) === 3, `expected 3 groups to start with, got ${await n()}`);
+    const hint = p.getByRole('status').filter({ hasText: 'Drag a group by its handle onto another group' });
+    expect(await hint.count() === 1, 'the screen does not say groups can be merged by dragging');
+    await shot('start');
+
+    // 끌어서 합치기: 첫 묶음의 손잡이를 둘째 묶음 위로 → 둘째가 첫째를 받는다
+    const firstTitle = await groups.nth(0).locator('input.lf-im-title').inputValue();
+    const secondTitle = await groups.nth(1).locator('input.lf-im-title').inputValue();
+    await groups.nth(0).locator('.lf-im-group__grip').dragTo(groups.nth(1));
+    await p.waitForTimeout(300);
+    expect((await n()) === 2, `dragging a group onto another did not merge them (${await n()} groups)`);
+    const merged = p.getByRole('status').filter({ hasText: 'Merged' });
+    expect(await merged.count() === 1 && (await merged.innerText()).includes(secondTitle.slice(0, 10)), 'the merge is not announced');
+    expect(await p.locator('section.lf-im-group').filter({ has: p.locator(`input.lf-im-title[value="${secondTitle}"]`) }).locator('.lf-im-item').count() === 2, 'the merged group does not hold both posts');
+    await shot('merged');
+
+    // Ctrl+Z로 되돌리고, Ctrl+Shift+Z로 다시 한다
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    expect((await n()) === 3, 'Ctrl+Z did not undo the merge');
+    expect(await groups.nth(0).locator('input.lf-im-title').inputValue() === firstTitle, 'the undone group came back with another title');
+    await p.keyboard.press('Control+Shift+z'); await p.waitForTimeout(200);
+    expect((await n()) === 2, 'Ctrl+Shift+Z did not redo the merge');
+    await p.getByRole('button', { name: 'Undo' }).first().click(); await p.waitForTimeout(200);
+    expect((await n()) === 3, 'the Undo button did not undo');
+
+    // 합치기 메뉴: 긴 제목이 잘리지 않게 두 줄로, 어느 묶음을 어디에 합치는지
+    await groups.nth(1).getByRole('button', { name: 'Merge', exact: true }).click();
+    const opt = p.getByRole('menuitem').first();
+    expect(/Merge into this group/.test(await opt.innerText()), `the merge menu does not say where it merges:\n${await opt.innerText()}`);
+    await shot('merge-menu');
+    await p.keyboard.press('Escape');
+
+    // 묶음 없애기도 되돌린다
+    await groups.nth(2).getByRole('button', { name: 'Group actions' }).click();
+    await p.getByRole('menuitem', { name: /Remove group/ }).click();
+    await p.waitForTimeout(200);
+    expect((await n()) === 2, 'removing a group did not remove it');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    expect((await n()) === 3, 'Ctrl+Z did not bring the removed group back');
+    // 제목을 고치는 중에는 글자 되돌리기에 맡기고 묶음은 건드리지 않는다
+    await groups.nth(0).locator('input.lf-im-title').click();
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    expect((await n()) === 3, 'Ctrl+Z inside the title field changed the groups');
+
+    // 진행 중인 가져오기는 목록에서 바로 지운다
+    await p.goto(`${base}/studio/import`);
+    const row = p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job').first();
+    await row.waitFor({ timeout: 8000 });
+    const before = await p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job').count();
+    await shot('in-progress');
+    p.once('dialog', (d) => d.accept());
+    await row.getByRole('button', { name: 'Delete import' }).click();
+    await p.waitForTimeout(800);
+    const after = await p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job').count();
+    expect(after === before - 1, `the import in progress was not deleted (${before} → ${after})`);
+  },
+};
