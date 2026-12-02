@@ -95,7 +95,7 @@ export default function ImportReview() {
                 <b>{g.mode === 'post' ? t('Post content') : t('Project content')}</b>
                 {((g.mode === 'post'
                   ? [['Photos', t.plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
-                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Build log', log.length ? `${t.plural(log.length, 'post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
+                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
                     ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
                 ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
@@ -128,7 +128,7 @@ function MergeSummary({ its, dest, room, source, account }: { its: ImportItemVie
   const ig = source === 'instagram';
   const added: [string, string, boolean][] = [
     ['Gallery', gallery.length ? `+${t.plural(gallery.length, 'photo')} · ${t('{from} → {to} of {max}', { from: dest?.photos ?? 0, to: (dest?.photos ?? 0) + gallery.length, max: MAX_GALLERY })}` : t('Nothing'), full],
-    ['Build log', log.length ? `+${t.plural(log.length, 'draft post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
+    ['Build log', log.length ? `+${t.plural(1, 'draft post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
     ...(ig ? [['Original sources', `Instagram${account ? ` @${account}` : ''}`, false] as [string, string, boolean]] : []),
   ];
   return (

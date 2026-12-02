@@ -214,9 +214,11 @@ async function asProject(j: Job, g: Group, list: Item[]) {
     if (first) await db.update(projects).set({ coverMediaId: first.id }).where(eq(projects.id, projectId!));
   }
   // 제작 기록: 진행 게시물 초안 (원래 올린 날짜는 origin에, 만든 날짜는 지금)
-  for (const it of list.filter((i) => i.role === 'build_log' && i.status !== 'imported')) {
-    const copied = await copyAll(j.userId, it.media.slice(0, 20));
-    await db.transaction(async (tx) => { await logPost(tx, j, it, projectId!, copied); });
+  const logs = list.filter((i) => i.role === 'build_log' && i.status !== 'imported');
+  if (logs.length) {
+    const copied = await copyForLog(j.userId, logs);
+    try { await db.transaction(async (tx) => { await logEntry(tx, j, logs, projectId!, copied); }); }
+    catch (e) { for (const cs of copied.values()) for (const c of cs) await remove(c.key).catch(() => {}); throw e; }
   }
   await db.transaction(async (tx) => { await addSource(tx, j, projectId!, list); });
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId!));
@@ -231,7 +233,8 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
   const todo = list.filter((i) => i.status !== 'imported');
   const copied = new Map<string, Copied[]>();
   try {
-    for (const it of todo) copied.set(it.id, await copyAll(j.userId, it.role === 'build_log' ? it.media.slice(0, 20) : it.media));
+    for (const it of todo.filter((i) => i.role !== 'build_log')) copied.set(it.id, await copyAll(j.userId, it.media));
+    for (const [id, cs] of await copyForLog(j.userId, todo.filter((i) => i.role === 'build_log'))) copied.set(id, cs);
     await db.transaction(async (tx) => {
       // 주인 확인 · 동시에 다른 사진이 들어오지 않게 프로젝트를 잠근다
       const [p] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, j.userId), sql`${projects.status} <> 'archived'`)).for('update');
@@ -244,7 +247,8 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
         for (const c of copied.get(it.id)!) await tx.insert(projectMedia).values({ projectId, mediaId: await recordMedia(tx, c, originOf(j, it)), position: position++ });
         await markImported(tx, j.userId, it, { projectId });
       }
-      for (const it of todo.filter((i) => i.role === 'build_log')) await logPost(tx, j, it, projectId, copied.get(it.id)!);
+      const logs = todo.filter((i) => i.role === 'build_log');
+      if (logs.length) await logEntry(tx, j, logs, projectId, copied);
       await addSource(tx, j, projectId, list);
       await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId));
       await tx.update(importGroups).set({ projectId }).where(eq(importGroups.id, g.id));
@@ -259,11 +263,18 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
 async function copyAll(ownerId: string, list: ImportMedia[]): Promise<Copied[]> {
   const out: Copied[] = []; for (const m of list) out.push(await copyToMine(ownerId, m)); return out;
 }
-/** 제작 기록 글 하나 (초안) */
-async function logPost(tx: Tx, j: Job, it: Item, projectId: string, copied: Copied[]) {
-  const ids: string[] = []; for (const c of copied) ids.push(await recordMedia(tx, c, originOf(j, it)));
-  const postId = await insertDraftPost(j.userId, { kind: 'progress', body: it.caption, projectId, origin: originOf(j, it) }, ids, tx);
-  await markImported(tx, j.userId, it, { projectId, postId });
+/** 제작 기록 사진 복사: 글 하나에 사진은 20장까지라서 그만큼만 (항목마다 남은 자리만) */
+async function copyForLog(ownerId: string, logs: Item[]): Promise<Map<string, Copied[]>> {
+  const out = new Map<string, Copied[]>(); let room = 20;
+  for (const it of logs) { const take = it.media.slice(0, room); room -= take.length; out.set(it.id, await copyAll(ownerId, take)); }
+  return out;
+}
+/** 제작 기록 글 하나 (초안). 묶음 안에서 제작 기록으로 고른 게시물은 글 하나로 합친다 — 글은 이어 붙이고, 사진은 20장까지, 원래 날짜는 가장 늦은 게시물 */
+async function logEntry(tx: Tx, j: Job, its: Item[], projectId: string, copied: Map<string, Copied[]>) {
+  const ids: string[] = []; for (const it of its) for (const c of copied.get(it.id) ?? []) ids.push(await recordMedia(tx, c, originOf(j, it)));
+  const body = its.map((i) => i.caption).filter(Boolean).join('\n\n');
+  const postId = await insertDraftPost(j.userId, { kind: 'progress', body, projectId, origin: originOf(j, its.at(-1)!) }, ids, tx);
+  for (const it of its) await markImported(tx, j.userId, it, { projectId, postId });
 }
 /** 원본 출처 (외부 플랫폼에서 온 것만, 다시 돌아도 하나) */
 async function addSource(tx: Tx, j: Job, projectId: string, list: Item[]) {
