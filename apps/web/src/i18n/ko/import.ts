@@ -211,4 +211,8 @@ export const importing: Catalog = {
   // 단위 (shell에 없는 것)
   'unit:folder': '폴더 {n}개', 'unit:ZIP': 'ZIP {n}개', 'unit:draft': '초안 {n}개', 'unit:project draft': '프로젝트 초안 {n}개', 'unit:post draft': '게시물 초안 {n}개',
   'unit:draft post': '게시물 초안 {n}개', 'unit:build log post': '제작 기록 {n}개', 'unit:more photo': '사진 {n}장 더', 'unit:Instagram post': 'Instagram 게시물 {n}개', 'unit:left-out post': '뺀 게시물 {n}개',
+  '{name} is larger than 4 GB, the most one Instagram ZIP can be. Download your information again for a shorter date range, and leave out messages.': '{name}: 4 GB를 넘어요. Instagram ZIP은 4 GB까지만 올릴 수 있어요. 기간을 줄이고 메시지는 빼서 다시 내려받으세요.',
+  '{name} is larger than 100 MB, the most one photo or video can be.': '{name}: 100 MB를 넘어요. 사진이나 영상 하나는 100 MB까지만 올릴 수 있어요.',
+  '{name} isn’t a ZIP file. Upload the .zip Instagram sent you, without unpacking it.': '{name}: ZIP 파일이 아니에요. Instagram이 보내 준 .zip 파일을 풀지 말고 그대로 올리세요.',
+  '{name} isn’t a photo, video or ZIP. We take JPEG, PNG, WebP, GIF, MP4, WebM and ZIP.': '{name}: 사진 · 영상 · ZIP 파일이 아니에요. JPEG, PNG, WebP, GIF, MP4, WebM, ZIP만 올릴 수 있어요.',
 };

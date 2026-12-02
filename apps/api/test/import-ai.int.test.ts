@@ -84,7 +84,7 @@ describe.skipIf(!url)('AI suggestions for an import', () => {
   it('startAi: only when AI is set up, the import is mine and ready, and not for an import into one project', async () => {
     const { jobId, ids } = await job();
     delete process.env.AI_PROVIDER;
-    expect(await actions.startAi(jobId, 'classify', ids)).toEqual({ error: 'AI suggestions aren’t available.' });
+    expect(await actions.startAi(jobId, 'classify', ids)).toEqual({ error: 'AI suggestions aren’t available here — they’re not turned on for this server. Group and label the posts by hand.' });
     process.env.AI_PROVIDER = 'fake';
     expect(await actions.startAi(jobId, 'classify', [])).toEqual({ error: 'Select some posts first.' });
     expect(await actions.startAi(jobId, 'classify', ids)).toEqual({ ok: true });
@@ -95,6 +95,6 @@ describe.skipIf(!url)('AI suggestions for an import', () => {
     const into = await job({ target: p.id });
     expect(await actions.startAi(into.jobId, 'organize')).toEqual({ error: 'Everything here goes into one project already.' });
     viewer.id = (await db.insert(t.users).values({ email: `ai-other-${Date.now()}@t.local`, passwordHash: 'x' }).returning())[0]!.id;
-    try { expect(await actions.startAi(jobId, 'organize')).toEqual({ error: 'This import is gone.' }); } finally { viewer.id = me; }
+    try { expect(await actions.startAi(jobId, 'organize')).toEqual({ error: 'This import was deleted, or it isn’t yours. Start a new import.' }); } finally { viewer.id = me; }
   });
 });

@@ -171,7 +171,7 @@ export async function linkTitle(info: LinkInfo): Promise<string> {
 /** 붙여 넣은 링크를 확인한다: 정규화 · 분류 · 제목. 내부망이면 거절(error), 제목을 못 읽으면 제목 없이 */
 export async function checkLink(raw: string): Promise<{ ok: true; info: LinkInfo; title: string } | { ok: false; error: string }> {
   const url = normalizeUrl(raw);
-  if (!url) return { ok: false, error: 'That doesn’t look like a web link.' };
+  if (!url) return { ok: false, error: 'That doesn’t look like a web link. Paste the full address, starting with http:// or https://.' };
   const info = classify(url);
   try { return { ok: true, info, title: await linkTitle(info) }; }
   catch (e) { return e instanceof BlockedLinkError ? { ok: false, error: e.message } : { ok: true, info, title: '' }; }

@@ -211,4 +211,8 @@ export const importing: Catalog = {
   // 単位（shell にないもの）
   'unit:folder': 'フォルダ{n}個', 'unit:ZIP': 'ZIP {n}件', 'unit:draft': '下書き{n}件', 'unit:project draft': 'プロジェクトの下書き{n}件', 'unit:post draft': '投稿の下書き{n}件',
   'unit:draft post': '投稿の下書き{n}件', 'unit:build log post': '制作記録{n}件', 'unit:more photo': '写真あと{n}枚', 'unit:Instagram post': 'Instagram の投稿{n}件', 'unit:left-out post': '除外した投稿{n}件',
+  '{name} is larger than 4 GB, the most one Instagram ZIP can be. Download your information again for a shorter date range, and leave out messages.': '{name} は4 GBを超えています。InstagramのZIPは4 GBまでです。期間を短くし、メッセージを除いてもう一度ダウンロードしてください。',
+  '{name} is larger than 100 MB, the most one photo or video can be.': '{name} は100 MBを超えています。写真・動画は1つにつき100 MBまでです。',
+  '{name} isn’t a ZIP file. Upload the .zip Instagram sent you, without unpacking it.': '{name} はZIPファイルではありません。Instagramから届いた.zipを展開せず、そのままアップロードしてください。',
+  '{name} isn’t a photo, video or ZIP. We take JPEG, PNG, WebP, GIF, MP4, WebM and ZIP.': '{name} は写真・動画・ZIPではありません。JPEG、PNG、WebP、GIF、MP4、WebM、ZIPのみ受け付けます。',
 };

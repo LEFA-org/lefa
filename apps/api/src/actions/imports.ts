@@ -30,7 +30,7 @@ async function own(jobId: string) {
 export async function createImport(source: Source, title: string, targetProjectId?: string | null): Promise<ImportResult> {
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
-  if (!['instagram', 'files'].includes(source)) return { error: 'This source isn’t available yet.' };
+  if (!['instagram', 'files'].includes(source)) return { error: 'This source isn’t supported. Choose Instagram or Photos.' };
   if (await rateLimited(`import:${v.id}`, ...LIMITS.importsPerUser)) return { error: SLOW_DOWN };
   let target: string | null = null;
   if (targetProjectId) {
@@ -44,8 +44,8 @@ export async function createImport(source: Source, title: string, targetProjectI
 /** 사진 · 동영상을 바로 항목으로 (Local files). 압축은 /api/import/:id/archive로 따로 올린다 */
 export async function addImportFiles(jobId: string, form: FormData): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
-  if (!['created', 'ready'].includes(o.j.status)) return { error: 'This import is busy.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
+  if (!['created', 'ready'].includes(o.j.status)) return { error: 'This import is still running, so it can’t be changed right now. Wait until it finishes, or cancel it first.' };
   const files = form.getAll('files').filter((f): f is File => f instanceof File);
   const paths = form.getAll('paths').map(String);
   const [{ n } = { n: 0 }] = await db.select({ n: sql<number>`count(*)::int` }).from(importItems).where(eq(importItems.jobId, jobId));
@@ -68,7 +68,7 @@ export async function addImportFiles(jobId: string, form: FormData): Promise<Imp
 /** 올린 압축을 꺼낸다 (워커). 압축이 없으면 바로 고르기로 */
 export async function startFetch(jobId: string): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (o.j.stats.archives?.length) {
     await db.update(importJobs).set({ status: 'fetching', error: null, stats: { ...o.j.stats, progress: 0, stage: 'Waiting to start' }, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
     await enqueue(db, 'import_fetch', { jobId });
@@ -80,7 +80,7 @@ export async function startFetch(jobId: string): Promise<ImportResult> {
 /** 고르기 (IMP-06) */
 export async function saveSelection(jobId: string, selectedIds: string[]): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (!selectedIds.length) return { error: 'Select at least one post.' };
   await db.update(importItems).set({ selected: false }).where(eq(importItems.jobId, jobId));
   await db.update(importItems).set({ selected: true }).where(and(eq(importItems.jobId, jobId), eq(importItems.status, 'ok'), inArray(importItems.id, selectedIds)));
@@ -112,7 +112,7 @@ async function autoGroupInner(jobId: string, targetProjectId: string | null) {
 /** 자동 묶기를 다시 (지금 묶음을 버린다) */
 export async function autoGroup(jobId: string): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   await autoGroupInner(jobId, null);
   revalidatePath(`/studio/import/${jobId}`);
   return { ok: true };
@@ -123,7 +123,7 @@ export type GroupInput = { id: string; title: string; mode: 'project' | 'post' |
 /** 묶기 저장 (IMP-07). 화면이 들고 있던 묶음 전체를 그대로 받는다. 빠진 항목은 묶음 없음, excluded는 가져오지 않음 */
 export async function saveOrganization(jobId: string, groups: GroupInput[], excluded: string[]): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   const valid = groups.filter((g) => g.items.length);
   if (!valid.length) return { error: 'Make at least one group.' };
   const mine = new Set((await db.select({ id: importItems.id }).from(importItems).where(eq(importItems.jobId, jobId))).map((r) => r.id));
@@ -153,7 +153,7 @@ export type ReviewInput = { id: string; title: string; description: string; cate
 /** 검토 (IMP-08) → 초안 만들기 시작 (IMP-09). 권한 확인이 있어야 한다 */
 export async function createDrafts(jobId: string, review: ReviewInput[], rightsConfirmed: boolean): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (!rightsConfirmed) return { error: 'Confirm that you own or have permission to post this content.' };
   if (o.j.status === 'processing') return { ok: true };
   const room = await roomProblem(jobId, o.v.id);
@@ -190,9 +190,9 @@ async function roomProblem(jobId: string, userId: string): Promise<string | null
 /** AI 제안 (06-13 · 14 · 15): 사용자가 동의하고 누를 때만. 고르기는 지금 고른 글(ids)만, 묶기는 저장된 고른 글만 보낸다 */
 export async function startAi(jobId: string, step: 'classify' | 'organize', ids: string[] = []): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
-  if (!aiProvider()) return { error: 'AI suggestions aren’t available.' };
-  if (o.j.status !== 'ready') return { error: 'This import is busy.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
+  if (!aiProvider()) return { error: 'AI suggestions aren’t available here — they’re not turned on for this server. Group and label the posts by hand.' };
+  if (o.j.status !== 'ready') return { error: 'This import is still running, so it can’t be changed right now. Wait until it finishes, or cancel it first.' };
   if (!['classify', 'organize'].includes(step)) return { error: 'Unknown step.' };
   if (step === 'organize' && o.j.targetProjectId) return { error: 'Everything here goes into one project already.' };
   if (o.j.stats.ai?.status === 'running') return { ok: true };
@@ -207,7 +207,7 @@ export async function startAi(jobId: string, step: 'classify' | 'organize', ids:
 /** 실패한 묶음만 다시 */
 export async function retryImport(jobId: string): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (o.j.status === 'failed' && !(await db.select({ id: importGroups.id }).from(importGroups).where(eq(importGroups.jobId, jobId))).length) return startFetch(jobId); // 수집에서 실패
   await db.update(importGroups).set({ status: 'pending', error: null }).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'failed')));
   await db.update(importJobs).set({ status: 'processing', error: null, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
@@ -218,7 +218,7 @@ export async function retryImport(jobId: string): Promise<ImportResult> {
 
 export async function cancelImport(jobId: string): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (['complete', 'partial'].includes(o.j.status)) return { error: 'This import already finished.' };
   await db.update(importJobs).set({ status: 'cancelled', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
   await cleanupImport(jobId);
@@ -229,7 +229,7 @@ export async function cancelImport(jobId: string): Promise<ImportResult> {
 /** 이력에서 지우기 — 임시 파일과 작업 기록만. 만든 프로젝트 · 게시물은 남는다 */
 export async function deleteImport(jobId: string): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (['fetching', 'processing'].includes(o.j.status)) return { error: 'Wait until it finishes, or cancel it first.' };
   await cleanupImport(jobId);
   await db.delete(importJobs).where(eq(importJobs.id, jobId));
@@ -240,7 +240,7 @@ export async function deleteImport(jobId: string): Promise<ImportResult> {
 /** 임시 데이터만 지우기 (작업 기록은 남긴다) */
 export async function clearImportFiles(jobId: string): Promise<ImportResult> {
   const o = await own(jobId);
-  if (!o) return { error: 'This import is gone.' };
+  if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (!['complete', 'partial', 'failed', 'cancelled'].includes(o.j.status)) return { error: 'Finish or cancel the import first.' };
   await cleanupImport(jobId);
   await db.update(importItems).set({ media: [] }).where(and(eq(importItems.jobId, jobId)));

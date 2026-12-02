@@ -48,7 +48,7 @@ describe.skipIf(!url)('project links and the welcome hint', () => {
   it('refuses private addresses, other people’s projects and more than 20 links', async () => {
     const p = await project(me);
     expect(await studio.addProjectLink(p.id, 'http://169.254.169.254/latest/meta-data/')).toEqual({ error: links.BLOCKED });
-    expect(await studio.addProjectLink(p.id, 'javascript:alert(1)')).toEqual({ error: 'That doesn’t look like a web link.' });
+    expect(await studio.addProjectLink(p.id, 'javascript:alert(1)')).toEqual({ error: 'That doesn’t look like a web link. Paste the full address, starting with http:// or https://.' });
     const theirs = await project(other);
     expect(await studio.addProjectLink(theirs.id, 'https://blog.example.com/a')).toEqual({ error: 'Project not found.' });
     for (let i = 0; i < 20; i++) await db.insert(t.projectSources).values({ projectId: p.id, provider: 'url', url: `https://blog.example.com/${i}` });

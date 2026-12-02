@@ -65,6 +65,24 @@ describe('instagram archive', () => {
     expect(r.posts[0]!.externalId).toBe('ig:1795000000:a.jpg');
   });
 
+  it('says why no posts were found: an export without posts, a posts file with nothing in it, a damaged posts file, or not an Instagram file at all', async () => {
+    const run = async (files: Record<string, Uint8Array>) => {
+      const path = join(mkdtempSync(join(tmpdir(), 'lefa-ig-')), 'w.zip'); writeFileSync(path, zipSync(files));
+      const z = await openZip(path);
+      try { await instagramCandidates(z); return ''; } catch (e) { return (e as Error).message; } finally { z.close(); }
+    };
+    // 내려받을 때 콘텐츠를 빼서 게시물이 없는 내보내기 (활동 · 팔로워 · 좋아요만, your_posts에는 아바타 그림뿐)
+    const noContent = await run({ 'your_instagram_activity/likes/liked_posts.json': strToU8('[]'), 'your_instagram_activity/posts/media/your_posts/1.png': PNG, 'connections/followers_and_following/followers_1.json': strToU8('[]') });
+    expect(noContent).toMatch(/Instagram export, but it has no posts/); expect(noContent).toMatch(/include Content/); expect(noContent).toMatch(/JSON/);
+    // 게시물 파일은 있는데 사진이 하나도 안 적혀 있다
+    expect(await run({ 'your_instagram_activity/content/posts_1.json': strToU8('[]') })).toMatch(/posts file is in this archive, but it doesn’t list any photos/);
+    // 게시물 파일이 깨졌다 — 파일 이름과 다음 할 일
+    const broken = await run({ 'your_instagram_activity/content/posts_1.json': strToU8('{"media": [') });
+    expect(broken).toMatch(/posts_1\.json couldn’t be read as JSON/); expect(broken).toMatch(/Download your information again/);
+    // 인스타그램 파일이 아니다
+    expect(await run({ 'holiday/a.jpg': PNG })).toMatch(/doesn’t look like an Instagram export/);
+  });
+
   it('explains an HTML export', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'lefa-ig-'));
     const path = join(dir, 'b.zip'); writeFileSync(path, zipSync({ 'your_instagram_activity/content/posts_1.html': strToU8('<html/>') }));
