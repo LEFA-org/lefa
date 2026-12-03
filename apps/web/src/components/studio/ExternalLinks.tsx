@@ -114,7 +114,7 @@ function LinkForm({ initial, busy, submit, onSave, onCancel }: { initial: Draft;
         </Field>
       </div>
       <Field label={t('Link')} error={error ? t(error) : undefined}>
-        <Input type="url" inputMode="url" value={d.url} required onChange={(e) => set({ url: e.currentTarget.value })} placeholder="https://" leadingIcon={<Link2 size={16} />} />
+        <Input inputMode="url" autoComplete="url" spellCheck={false} value={d.url} onChange={(e) => set({ url: e.currentTarget.value })} placeholder="https://" leadingIcon={<Link2 size={16} />} />
       </Field>
       <div className="lf-row" style={{ gap: 8 }}>
         <Button type="submit" variant="primary" size="sm" loading={busy} disabled={!d.url.trim()}>{submit}</Button>

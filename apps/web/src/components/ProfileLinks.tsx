@@ -30,7 +30,7 @@ export function ProfileLinksField({ initial }: { initial: ProfileLink[] }) {
           </NativeSelect></Field>
           <Field label={t('Name')} optional><Input name="linkLabel" value={r.label} maxLength={40} placeholder={t('My shop')} onChange={(e) => set(r.key, { label: e.currentTarget.value })} /></Field>
           <Field label={t('Link')} error={errors[r.key] ? t(errors[r.key]!) : undefined}>
-            <Input name="linkUrl" type="url" inputMode="url" value={r.url} placeholder="https://" onChange={(e) => set(r.key, { url: e.currentTarget.value })} onBlur={(e) => check(r.key, e.currentTarget.value)} />
+            <Input name="linkUrl" inputMode="url" autoComplete="url" spellCheck={false} value={r.url} placeholder="https://" onChange={(e) => set(r.key, { url: e.currentTarget.value })} onBlur={(e) => check(r.key, e.currentTarget.value)} />
           </Field>
           <span className="lf-row lf-pl__tools" style={{ gap: 0, flexWrap: 'nowrap' }}>
             <IconButton size="sm" variant="ghost" icon={<ChevronUp size={16} />} aria-label={t('Move link {n} up', { n: i + 1 })} disabled={i === 0} onClick={() => move(i, -1)} />
