@@ -108,6 +108,10 @@ export const media = pgTable('media', {
 
 // ── 작품 (Project) · 모델 버전 (Revision)
 export const projectStatus = pgEnum('project_status', ['draft', 'published', 'private', 'archived']);
+// 공개 범위 (S1): status = 'published'일 때만 뜻이 있다. public = 목록 · 검색 · 프로필에 나온다, unlisted = 주소를 아는 사람만 (링크 공개), private = 주인만
+export const PROJECT_VISIBILITIES = ['public', 'unlisted', 'private'] as const;
+export type ProjectVisibility = (typeof PROJECT_VISIBILITIES)[number];
+export const projectVisibility = pgEnum('project_visibility', PROJECT_VISIBILITIES);
 // Buildable = 설명서와 부품 목록이 있다
 export const projectKind = pgEnum('project_kind', ['showcase', 'buildable']);
 
@@ -137,6 +141,8 @@ export const projects = pgTable('projects', {
   category: text('category').notNull().default(''),
   tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
   status: projectStatus('status').notNull().default('draft'),
+  // 공개했을 때 누가 찾을 수 있는지 (lib/visibility가 status와 함께 본다)
+  visibility: projectVisibility('visibility').notNull().default('public'),
   kind: projectKind('kind').notNull().default('showcase'),
   coverMediaId: uuid('cover_media_id').references(() => media.id, { onDelete: 'set null' }),
   // 설명서 PDF (media.kind = document)
