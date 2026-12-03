@@ -7,7 +7,7 @@ export default {
     const foot = p.locator('p.lf-caption').filter({ has: p.getByRole('link', { name: 'Privacy', exact: true }) });
     expect(await foot.getByRole('link', { name: 'Copyright', exact: true }).count() === 1, 'the footer has no Copyright link');
     const pages = [
-      ['/privacy', 'Privacy', ['What we don’t keep', 'Cookies', 'Importing from other places', 'Who else handles your data', 'Moving data to another country', 'How long we keep things', 'Your rights', 'Still to decide']],
+      ['/privacy', 'Privacy', ['What we don’t keep', 'Counting visits, sign-ups and shares', 'Cookies', 'Importing from other places', 'Who else handles your data', 'Moving data to another country', 'How long we keep things', 'Your rights', 'Still to decide']],
       ['/terms', 'Terms', ['Your account', 'Reports and removal', 'Prices and stock', 'LEGO and other trademarks', 'What we promise, and don’t', 'Changes to these terms', 'Still to decide']],
       ['/copyright', 'Copyright', ['Report a copyright problem', 'What happens next', 'If your own work is reported', 'Still to decide']],
     ];

@@ -7,7 +7,7 @@ export const meta = () => title('Privacy');
 export default function Privacy() {
   const t = useT();
   return (
-    <DocPage title={t('Privacy')} note={t('Draft v0.2 (2026-12-03) — how Lefa handles your data today. Items under “Still to decide” aren’t settled yet, and the full policy will be published after legal review.')}>
+    <DocPage title={t('Privacy')} note={t('Draft v0.3 (2026-12-03) — how Lefa handles your data today. Items under “Still to decide” aren’t settled yet, and the full policy will be published after legal review.')}>
       <h2>{t('About this policy')}</h2>
       <p>{t('This explains what personal information Lefa handles, why, for how long, who else touches it, and how you stay in control. It describes the service as it works now; if that changes in a way that matters, we update this page and tell you before it takes effect.')}</p>
 
@@ -37,13 +37,24 @@ export default function Privacy() {
         <li>{t('We don’t use advertising cookies or third-party analytics.')}</li>
       </ul>
 
+      <h2>{t('Counting visits, sign-ups and shares')}</h2>
+      <p>{t('We count a few things people do on Lefa ourselves, on our own servers — no outside analytics or advertising service sees them:')}</p>
+      <ul>
+        <li>{t('Visits to public pages, such as the home page, works and profiles.')}</li>
+        <li>{t('Sign-ups, finished imports and works being published.')}</li>
+        <li>{t('Clicks on share buttons, and on links that lead to other sites, such as a creator’s shop.')}</li>
+        <li>{t('Where a visit came from: the website that sent you (only its name, never the full address) or the campaign named in the link you followed (its utm tags).')}</li>
+        <li>{t('Your country, as a two-letter code that Cloudflare works out from your IP address. We don’t store the IP address.')}</li>
+      </ul>
+      <p>{t('To tell visitors apart without a cookie, each visit is marked with a one-way hash that changes every day, so one day’s visits can’t be linked to the next. No IP address or browser details are stored with it, and your own visits to your own work aren’t counted. We use these counts to show creators how people find their work and to improve Lefa — never for advertising, and we don’t sell or share them. When we show them to creators, countries and sources with only a few visitors are left out. Deleting your account deletes the counts about your work.')}</p>
+
       <h2>{t('Cookies')}</h2>
       <ul>
         <li>{t('lefa_session keeps you signed in.')}</li>
         <li>{t('lefa_lang remembers your language, and lefa_theme your light or dark choice.')}</li>
         <li>{t('lefa_oauth is set only while you sign in with Google, to make sure the answer comes back to you.')}</li>
       </ul>
-      <p>{t('You can block or delete cookies in your browser. Without lefa_session you can browse but not sign in.')}</p>
+      <p>{t('You can block or delete cookies in your browser. Without lefa_session you can browse but not sign in. Counting visits doesn’t use a cookie.')}</p>
 
       <h2>{t('Importing from other places')}</h2>
       <p>{t('When you import an Instagram archive or a folder of photos, the files are kept temporarily so you can review and finish. They are deleted 7 days after the import finishes, or 30 days after you last touched an import you didn’t finish, and right away if you delete your account. The photos you choose to import are copied into your own projects and posts. Projects stay drafts until you publish them, but posts imported from Instagram are published as soon as they are created — the review step tells you so before you confirm. If you paste a link, we keep it as the source. For a YouTube or Vimeo link our server asks that site for the video’s title; for other links, such as Rebrickable, we don’t fetch the page.')}</p>
@@ -90,6 +101,7 @@ export default function Privacy() {
         <li>{t('Import files: 7 days after an import finishes, 30 days if you never finish it.')}</li>
         <li>{t('Your data download: 7 days.')}</li>
         <li>{t('Rate-limit counters: about a day.')}</li>
+        <li>{t('Visit, sign-up and share counts: not decided yet (see below).')}</li>
         <li>{t('Your account data: until you delete your account, then removed right away (see above).')}</li>
         <li>{t('Backups: until they are replaced by newer ones.')}</li>
         <li>{t('Server logs: the request log is kept 14 days; error logs aren’t limited by time yet (see below).')}</li>
@@ -108,6 +120,7 @@ export default function Privacy() {
       <ul>
         <li>{t('Who runs Lefa (the operator’s name and address), who is responsible for personal information, and where to write to them.')}</li>
         <li>{t('How long the audit log, report and appeal records and error logs are kept, and how long backups are kept after an account is deleted.')}</li>
+        <li>{t('How long visit, sign-up and share counts are kept, and whether you can switch counting off (for example by honouring your browser’s Do Not Track or Global Privacy Control setting).')}</li>
         <li>{t('The minimum age to sign up, and what we need from a parent or guardian under that age.')}</li>
         <li>{t('Which service sends our email, and whether we move storage or backups out of the United States.')}</li>
         <li>{t('How quickly we answer requests to see, fix or delete data.')}</li>
