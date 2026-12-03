@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n';
 export type Background = 'studio_light' | 'studio_dark' | 'transparent';
 const BG: Record<Background, string | null> = { studio_light: '#e9e7e3', studio_dark: '#1c1b19', transparent: null };
 
-export type PreviewHandle = { camera: () => CameraState | null; snapshot: () => string | null };
+export type PreviewHandle = { camera: () => CameraState | null; snapshot: () => string | null; reset: () => void };
 
 /** 스튜디오에서 쓰는 가벼운 3D 미리보기: 돌려 보고, 지금 시점 · 그림을 꺼낼 수 있다 (핀 · 포즈 없음) */
 export function ModelPreview({ revisionId, background = 'studio_light', camera, handle, children, height = 320 }: {
@@ -18,6 +18,8 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'); const [pct, setPct] = useState(0);
   useImperativeHandle(handle, () => ({
     camera: () => viewer.current?.getCamera() ?? null,
+    // 저장한 시점(없으면 모델 크기로 정한 시점)으로 돌아간다
+    reset: () => { const v = viewer.current; if (!v) return; v.setHome(camera ?? null); v.resetCamera(); },
     snapshot: () => {
       const v = viewer.current; if (!v) return null;
       const shot = v.snapshot(); const bg = BG[background];
@@ -28,7 +30,7 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
       g.drawImage(src, 0, 0);
       return c.toDataURL('image/png');
     },
-  }), [background]);
+  }), [background, camera]);
   useEffect(() => {
     let cancelled = false; let v: ModelViewer | null = null; setState('loading'); setPct(0);
     const base = `/api/revisions/${revisionId}`;

@@ -93,6 +93,14 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__preview .lf-pcard { pointer-events: none; }
 .lf-se__savebar { position: fixed; z-index: 20; left: 240px; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 40px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); font-size: 14px; }
 .lf-se__dot { width: 8px; height: 8px; border-radius: 99px; background: var(--color-feedback-warning); }
+/* 편집기 탭 (S1): 패널은 다 그려 두고 숨긴다. 점 = 할 일 (경고색) · 저장 안 한 칸 (보조색) */
+.lf-se__tabs .ult-tab-list { overflow-x: auto; scrollbar-width: none; }
+.lf-se__panel { gap: 16px; }
+.lf-se__panel[hidden] { display: none; }
+.lf-se__tabdot { display: inline-block; flex: none; width: 6px; height: 6px; margin-left: 6px; border-radius: 99px; background: var(--color-feedback-warning); vertical-align: middle; }
+.lf-se__tabdot[data-tone="unsaved"] { background: var(--color-text-secondary); }
+.lf-se__jump { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; border: 0; padding: 0; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.lf-se__jump:hover { color: var(--color-text-primary); }
 
 /* 3D 미리보기 (스튜디오) */
 .lf-mp { position: relative; overflow: hidden; border-radius: 12px; }

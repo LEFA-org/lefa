@@ -301,4 +301,17 @@ export const studio: Catalog = {
   'Only you. This unpublishes the project.': '나만 볼 수 있어요. 프로젝트 공개를 내려요.',
   'Only people with the link can see it. Showing it on Lefa is the only thing this allows — downloads and building copies follow your Rights & permissions.': '링크가 있는 사람만 볼 수 있어요. Lefa에 보여 주는 것만 허락해요 — 내려받기와 따라 조립하기는 권리와 권한 설정을 따라요.',
   'Now link-only': '이제 링크가 있는 사람만 볼 수 있어요', 'Now public': '이제 모든 사람에게 공개돼요', 'Moved to drafts': '초안으로 옮겼어요', 'Choose who can see it.': '볼 수 있는 사람을 골라 주세요.',
+  // 편집기 탭 · 3D 전시 설정 · 사이드바 (S1)
+  'Showcase settings': '전시 설정', 'How the 3D model first appears on the project page.': '프로젝트 페이지에서 3D 모델이 처음 어떻게 보일지 정해요.',
+  'Rotate slowly': '천천히 회전', 'Auto-rotate': '자동 회전', 'Stop rotating': '회전 멈추기',
+  'On the project page the model turns until someone touches it. Visitors can always pause it, and it stays still for people who ask their device for less motion.': '프로젝트 페이지에서 누군가 만지기 전까지 모델이 천천히 돌아요. 보는 사람은 언제든 멈출 수 있고, 기기에서 동작 줄이기를 켠 사람에게는 돌지 않아요.',
+  'Default view': '기본 시점', 'Automatic': '자동', 'Reset to default view': '기본 시점으로 되돌리기',
+  'Turn the model below and press Set as default view. Each version keeps its own.': '아래 모델을 돌린 뒤 기본 시점으로 설정을 누르세요. 버전마다 따로 저장돼요.',
+  'Turned off in Publish': '공개 탭에서 꺼 두었어요',
+  'Whether others can build it, and who sees the parts list.': '다른 사람이 따라 만들 수 있는지, 부품 목록을 누가 볼 수 있는지 정해요.',
+  'Upload a 3D model in Showcase to get a parts list.': '전시 탭에서 3D 모델을 올리면 부품 목록이 생겨요.', 'Go to Showcase': '전시 탭으로',
+  'Choose who can find and open this project.': '이 프로젝트를 누가 찾고 열 수 있는지 골라요.', 'Visibility, checklist and permissions': '공개 범위, 점검 목록, 권한',
+  'Needs attention': '확인이 필요해요',
+  'Add photos below. Upload your 3D model in Showcase. It stays a draft until you publish.': '아래에 사진을 추가하고, 3D 모델은 전시 탭에서 올리세요. 공개하기 전까지는 초안으로 남아요.',
+  Portfolio: '포트폴리오', 'in Settings': '설정에서', Analytics: '분석',
 };

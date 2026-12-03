@@ -89,17 +89,43 @@ function Row({ title, help, children }: { title: string; help?: string; children
   return <div className="lf-se__row"><div><div className="lf-se__rowtitle">{t(title)}</div>{help && <div className="lf-caption">{t(help)}</div>}</div><div className="lf-se__rowctl">{children}</div></div>;
 }
 
-export function PermissionFields({ p, kind, form, onChange, rights, published, ready }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void; rights?: { at: string; via: string } | null; published?: boolean; ready?: BuildableReadiness }) {
+function WhoSelect({ name, value, label, form }: { name: string; value: string; label: string; form?: string }) {
   const t = useT();
-  const who = (name: string, value: string, label: string) => (
-    <NativeSelect name={name} form={form} defaultValue={value} aria-label={t(label)}><option value="everyone">{t('Everyone')}</option><option value="followers">{t('Followers only')}</option><option value="nobody">{t('Only me')}</option></NativeSelect>
-  );
-  const license = LICENSES.includes(p.license) ? LICENSES : [p.license, ...LICENSES];
+  return <NativeSelect name={name} form={form} defaultValue={value} aria-label={t(label)}><option value="everyone">{t('Everyone')}</option><option value="followers">{t('Followers only')}</option><option value="nobody">{t('Only me')}</option></NativeSelect>;
+}
+
+/** 편집기의 Parts 탭: 쇼케이스 / 조립 가능과 부품 목록을 누가 보는지 */
+export function PartsFields({ p, kind, form, onChange, ready }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void; ready?: BuildableReadiness }) {
   return (
     <div className="lf-stack" style={{ gap: 4 }}>
       <KindField initial={kind} form={form} onChange={onChange} ready={ready} />
-      <Row title="Who can view the 3D model">{who('viewModel', p.viewModel, 'Who can view the 3D model')}</Row>
-      <Row title="Who can see the parts list" help="If hidden, the model still shows but part names and numbers don’t.">{who('viewParts', p.viewParts, 'Who can see the parts list')}</Row>
+      <Row title="Who can see the parts list" help="If hidden, the model still shows but part names and numbers don’t."><WhoSelect name="viewParts" value={p.viewParts} label="Who can see the parts list" form={form} /></Row>
+    </div>
+  );
+}
+
+/** 편집기의 Showcase 탭 (S1 · SHW-07): 공개 페이지의 3D가 처음에 천천히 도는지 · 기본 시점. 돌기는 폼에 on · off로 보낸다 */
+export function ShowcaseFields({ autoRotate, savedView, form, onChange }: { autoRotate: boolean; savedView: boolean; form?: string; onChange?: () => void }) {
+  const [on, setOn] = useState(autoRotate); const t = useT();
+  return (
+    <div className="lf-stack" style={{ gap: 4 }}>
+      <Row title="Rotate slowly" help="On the project page the model turns until someone touches it. Visitors can always pause it, and it stays still for people who ask their device for less motion.">
+        <Switch checked={on} onChange={(e) => { setOn(e.target.checked); onChange?.(); }} aria-label={t('Rotate slowly')} />
+        <input type="hidden" name="autoRotate" value={on ? 'on' : 'off'} form={form} />
+      </Row>
+      <Row title="Default view" help="Turn the model below and press Set as default view. Each version keeps its own.">
+        <Tag color={savedView ? 'success' : 'neutral'}>{t(savedView ? 'Saved' : 'Automatic')}</Tag>
+      </Row>
+    </div>
+  );
+}
+
+export function PermissionFields({ p, form, onChange, rights, published }: { p: ProjectPermissions; form?: string; onChange?: () => void; rights?: { at: string; via: string } | null; published?: boolean }) {
+  const t = useT();
+  const license = LICENSES.includes(p.license) ? LICENSES : [p.license, ...LICENSES];
+  return (
+    <div className="lf-stack" style={{ gap: 4 }}>
+      <Row title="Who can view the 3D model"><WhoSelect name="viewModel" value={p.viewModel} label="Who can view the 3D model" form={form} /></Row>
       <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.">
         <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label={t('Download the model file')}><option value="not_shared">{t('Not shared')}</option><option value="everyone">{t('Anyone can download')}</option></NativeSelect>
       </Row>

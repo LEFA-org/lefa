@@ -301,4 +301,17 @@ export const studio: Catalog = {
   'Only you. This unpublishes the project.': '自分だけが見られます。プロジェクトの公開をやめます。',
   'Only people with the link can see it. Showing it on Lefa is the only thing this allows — downloads and building copies follow your Rights & permissions.': 'リンクを知っている人だけが見られます。許可されるのは Lefa で見せることだけです — ダウンロードや組み立ては「権利と権限」の設定に従います。',
   'Now link-only': 'リンクを知っている人だけが見られるようになりました', 'Now public': '全体に公開しました', 'Moved to drafts': '下書きに戻しました', 'Choose who can see it.': '公開範囲を選んでください。',
+  // 편집기 탭 · 3D 전시 설정 · 사이드바 (S1)
+  'Showcase settings': '展示の設定', 'How the 3D model first appears on the project page.': 'プロジェクトページで3Dモデルが最初にどう見えるかを決めます。',
+  'Rotate slowly': 'ゆっくり回転', 'Auto-rotate': '自動回転', 'Stop rotating': '回転を止める',
+  'On the project page the model turns until someone touches it. Visitors can always pause it, and it stays still for people who ask their device for less motion.': 'プロジェクトページでは、誰かが触れるまでモデルがゆっくり回ります。見る人はいつでも止められ、端末で「視差効果を減らす」などの設定をしている人には回りません。',
+  'Default view': 'デフォルトの視点', 'Automatic': '自動', 'Reset to default view': 'デフォルトの視点に戻す',
+  'Turn the model below and press Set as default view. Each version keeps its own.': '下のモデルを回してから「デフォルトの視点に設定」を押してください。バージョンごとに保存されます。',
+  'Turned off in Publish': '公開タブでオフにしています',
+  'Whether others can build it, and who sees the parts list.': 'ほかの人が組み立てられるか、パーツリストを誰が見られるかを決めます。',
+  'Upload a 3D model in Showcase to get a parts list.': '展示タブで3Dモデルをアップロードすると、パーツリストができます。', 'Go to Showcase': '展示タブへ',
+  'Choose who can find and open this project.': 'このプロジェクトを誰が見つけて開けるかを選びます。', 'Visibility, checklist and permissions': '公開範囲、チェックリスト、権限',
+  'Needs attention': '確認が必要です',
+  'Add photos below. Upload your 3D model in Showcase. It stays a draft until you publish.': '下に写真を追加し、3Dモデルは展示タブでアップロードしてください。公開するまでは下書きのままです。',
+  Portfolio: 'ポートフォリオ', 'in Settings': '設定内', Analytics: 'アナリティクス',
 };
