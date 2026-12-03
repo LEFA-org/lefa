@@ -30,7 +30,7 @@ import { UrlPagination } from '@/components/UrlPagination';
 import { apiLoader } from '@/lib/api.server';
 import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
+import { Alert, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
 import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
@@ -75,6 +75,12 @@ export default function ProjectPage() {
         <Link href={profileHref(p.owner)}>{p.owner.displayName}</Link><ChevronRight size={14} aria-hidden />
         <span aria-current="page">{p.title}</span>
       </nav>
+      {/* 링크 공개 (Figma D1 P02 Unlisted): 주인에게만 — 누가 볼 수 있는지 알린다 */}
+      {p.isOwner && p.status === 'published' && p.visibility === 'unlisted' && (
+        <Alert tone="info" className="lf-proj-unlisted" title={t('Only people with the link can see this work')}>
+          {t('You’re the only one who sees this note. The work is hidden from search, Explore and your profile, and search engines are asked not to list it.')}
+        </Alert>
+      )}
 
       <section className="lf-proj-hero">
         <div className="lf-proj-hero__media">
@@ -89,7 +95,7 @@ export default function ProjectPage() {
             <BackButton fallback="/explore?view=gallery" overlay />
             <span className="lf-grow" />
             <SaveButton kind="project" id={p.id} saved={p.saved} overlay />
-            <ShareMenu path={base} target={target} card={card} overlay />
+            <ShareMenu path={base} target={target} card={card} title={p.title} overlay />
           </div>
         </div>
         <div className="lf-proj-info">
@@ -122,7 +128,7 @@ export default function ProjectPage() {
           <div className="lf-proj-actions">
             <SaveButton kind="project" id={p.id} saved={p.saved} />
             {!p.isOwner && <AddToCollection projectId={p.id} />}
-            <ShareMenu path={base} target={target} card={card} />
+            <ShareMenu path={base} target={target} card={card} title={p.title} />
             <MoreMenu p={p} canParts={!!access?.canParts && !!sel} revisionId={sel?.id ?? null} />
           </div>
         </div>

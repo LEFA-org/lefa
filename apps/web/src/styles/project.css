@@ -212,3 +212,34 @@ a.lf-proj-src__name:hover, .lf-proj-src a:hover .lf-proj-src__name { text-decora
 /* 판매 · 받기 링크 (S1 · components/ProjectLinks) */
 .lf-proj-xl { list-style: none; margin: 0 0 8px; padding: 0; }
 .lf-proj-xl .ult-button { flex: none; text-decoration: none; }
+
+/* ── 링크 공개 안내 (주인에게만, Figma D1 P02 Unlisted) */
+.lf-proj-unlisted { margin-bottom: 20px; }
+
+/* ── 공유 메뉴 (Figma D1 P02 Share menu · 폰은 M05c 아래 시트) */
+.lf-share-pop { gap: 4px; padding: 8px; }
+.lf-share-pop__title { display: none; }
+.lf-share-pop__item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
+.lf-share-pop__item:hover, .lf-share-pop__item:focus-visible { background: var(--color-state-hover); }
+.lf-share-pop__item svg { flex: none; margin-top: 2px; color: var(--color-icon-secondary); }
+.lf-share-pop__item span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-share-pop__item b { font-size: 14px; font-weight: 500; }
+.lf-share-pop__item small { font-size: 12px; color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-share-pop__preview { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding: 10px 12px 4px; border-top: 1px solid var(--color-border-subtle); }
+.lf-share-pop__preview p { font-size: 12px; color: var(--color-text-secondary); }
+@media (max-width: 760px) {
+  .lf-share-pop { position: fixed !important; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-height: 85dvh; overflow: auto; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; z-index: 60; }
+  .lf-share-pop__title { display: block; padding: 4px 0 8px; text-align: center; font-size: 17px; font-weight: 600; }
+  .lf-share-pop__title::before { content: ''; display: block; width: 36px; height: 4px; margin: 0 auto 12px; border-radius: 99px; background: var(--color-border-strong); }
+  .lf-share-pop__item { background: var(--color-bg-surface-1); margin-bottom: 4px; }
+  .lf-share-pop__preview { border-top: 0; text-align: center; }
+}
+
+/* ── Elsewhere: 작품의 외부 링크 (Figma D1 P02 Elsewhere) */
+.lf-proj-else { list-style: none; margin: 0; padding: 0; }
+.lf-proj-else__item { display: flex; align-items: center; gap: 4px; }
+.lf-proj-else__item > :first-child { flex: 1; min-width: 0; }
+.lf-proj-else__row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 8px; background: var(--color-bg-surface-2); font-size: 14px; color: var(--color-text-primary); }
+.lf-proj-else__row:hover { background: var(--color-state-hover); }
+.lf-proj-else__row > svg { flex: none; color: var(--color-icon-secondary); }
+@media (max-width: 760px) { body:has(.lf-share-pop)::before { content: ''; position: fixed; inset: 0; z-index: 59; background: rgb(0 0 0 / .5); } }

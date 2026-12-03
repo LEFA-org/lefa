@@ -23,7 +23,7 @@
 | `work_published` | 작품을 공개한 창작자 | 아니오 | 아니오 (서버) | project | — |
 | `media_rendered` | Media Lab에서 이미지 · 영상을 만든 창작자 | 아니오 | 예 (로그인 필요) | project (본인 것) | 형식 (`png` · `mp4` …) |
 | `media_downloaded` | Media Lab 결과를 내려받은 창작자 | 아니오 | 예 (로그인 필요) | project (본인 것) | 형식 |
-| `share_clicked` | 공유 버튼을 누른 사람 | 예 | 예 | project · post · profile | 방법 (`copy-link` · `native`) |
+| `share_clicked` | 공유 버튼을 누른 사람 | 예 | 예 | project · post · profile | 방법 (`copy-link` · `native` · `card` — 공유 카드 내려받기) |
 | `external_link_clicked` | 창작자가 건 외부 링크(판매처 · SNS)를 누른 사람 | 예 | 예 | project · post · profile | 도착지 호스트 |
 | `parts_exported` | 작품의 부품 목록을 내보낸 사람 | 예 | 예 | project | 형식 (`csv` · `xml` …) |
 | `work_view` | 작품 페이지를 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버가 화면 데이터를 읽을 때) | project | — |
@@ -37,7 +37,7 @@
 | `signup_completed` | 메일 가입: `actions/auth.ts`의 `signup`이 세션을 만든 뒤. Google 가입: `lib/google.ts`의 `googleUser`가 **새 계정을 만들 때만** (기존 계정에 잇거나 로그인하는 것은 세지 않는다) | 메일 가입은 가입 화면 주소의 `utm_*`(랜딩의 "Share your first build"가 넘겨준다 — `withUtm`), Google 가입은 없음(`direct`) |
 | `import_completed` | 워커의 `lib/import/run.ts` `processImport`가 작업을 처음 `complete` · `partial`로 끝냈을 때 (다시 시도해서 끝난 것 · 실패는 세지 않는다) | 요청 밖이라 없음 (`direct`, 나라 null) |
 | `work_published` | S0 그대로: `actions/studio.ts`가 공개로 바뀐 순간 한 번 (여기서 더 부르지 않는다) | — |
-| `share_clicked` | 작품 화면의 공유 메뉴(`ShareMenu`: 링크 복사 · 기기의 공유. 카드 미리보기는 세지 않는다)와 ⋯ 메뉴의 Copy link, 게시물의 Share 버튼, 프로필의 공유 · 링크 복사 | 지금 주소의 `utm_*`, `document.referrer` |
+| `share_clicked` | 작품 화면의 공유 메뉴(`ShareMenu`: 링크 복사 · 카드 내려받기 · 기기의 공유. 카드 미리보기는 세지 않는다)와 ⋯ 메뉴의 Copy link, 게시물의 Share 버튼, 프로필의 공유 · 링크 복사 | 지금 주소의 `utm_*`, `document.referrer` |
 | `external_link_clicked` | 아래 (B에서 연결) | |
 
 - **나라(`CF-IPCountry`)**: 브라우저가 보내는 요청(`POST /api/events` · 액션 · Google 로그인)은 웹 서버(`server.mjs` · Vite)가 헤더를 모두 API로 넘기므로 Cloudflare가 붙인 값이 그대로 온다. 워커의 이벤트는 요청이 없어 null이다. 서버가 그리는 화면(SSR `apiFetch`)은 `cf-ipcountry`를 넘기지 않는다 — `work_view` · `profile_view`를 연결할 때 `FORWARD`에 더해야 한다. 운영 서버까지 이 헤더가 오는지는 **아직 확인하지 않았다** (오지 않으면 `country`가 비어 있을 뿐 수집은 그대로).
