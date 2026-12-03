@@ -32,7 +32,8 @@ export default function StudioPosts() {
     if (deleted) toast({ title: t('Post deleted'), tone: 'success' });
     else toast({ title: saved === 'draft' ? t('Saved as a draft') : saved === 'updated' ? t('Post updated') : t('Your post is published'), tone: 'success',
       action: post && saved !== 'draft' ? { label: t('View post'), onClick: () => router.push(`/posts/${post}`) } : undefined });
-    router.replace('/studio/posts', { scroll: false });
+    // 주소만 깨끗하게 — router.replace는 목록을 한 번 더 읽어 와서 느리고 깜빡인다
+    window.history.replaceState(window.history.state, '', '/studio/posts');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
