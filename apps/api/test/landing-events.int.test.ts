@@ -15,7 +15,7 @@ describe.skipIf(!url)('landing and event wiring', () => {
   const proj: Record<string, string> = {}; let owner = ''; let cookie = '';
   const ip = `198.51.100.${stamp % 200}`;
   const web = (path: string, init: RequestInit & { as?: string } = {}) => {
-    const h = new Headers(init.headers); h.set('user-agent', h.get('user-agent') ?? UA); h.set('x-forwarded-for', h.get('x-forwarded-for') ?? ip);
+    const h = new Headers(init.headers); h.set('user-agent', h.get('user-agent') ?? `${UA} run/${stamp}`); // 실행마다 다른 방문자 (하루 한 번 규칙이 지난 실행과 겹치지 않게) h.set('x-forwarded-for', h.get('x-forwarded-for') ?? ip);
     if (init.as) h.set('cookie', `lefa_session=${init.as}`);
     return app.request(`http://lefa.local${path}`, { ...init, headers: h });
   };
@@ -58,7 +58,7 @@ describe.skipIf(!url)('landing and event wiring', () => {
   it('a landing view counts once per visitor per day, never for bots, and keeps the campaign and country', async () => {
     const post = (headers: Record<string, string> = {}) => web('/api/events', { method: 'POST', body: JSON.stringify({ kind: 'landing_view', utm_source: 'Reddit', utm_campaign: camp, referrer: 'https://www.reddit.com/r/lego/comments/x' }), headers: { 'content-type': 'application/json', ...headers } });
     const mine = () => events('landing_view', o.eq(t.analyticsEvents.campaign, camp));
-    for (const h of [{}, {}, { 'cf-ipcountry': 'DE' }]) expect((await post(h)).status).toBe(204);
+    for (const h of [{}, {}, { 'cf-ipcountry': 'DE' }] as Record<string, string>[]) expect((await post(h)).status).toBe(204);
     expect(await mine()).toMatchObject([{ source: 'reddit', campaign: camp, targetId: null, ownerId: null }]);
     for (const ua of ['Googlebot/2.1 (+http://www.google.com/bot.html)', 'facebookexternalhit/1.1', 'Twitterbot/1.0 preview']) expect((await post({ 'user-agent': ua, 'x-forwarded-for': '203.0.113.50' })).status).toBe(204);
     expect(await mine()).toHaveLength(1);
