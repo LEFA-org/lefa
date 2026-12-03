@@ -24,6 +24,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       'content-disposition': `${attach ? 'attachment' : 'inline'}; filename="${name}"`,
       // 만든 사람이 PDF를 내리거나 바꾸면 곧바로 반영된다
       'cache-control': 'private, no-store', vary: 'Cookie',
+      // 링크 공개 · 공개 전 프로젝트의 설명서는 검색엔진이 색인하지 않는다 (S1)
+      ...(p.listed ? {} : { 'x-robots-tag': 'noindex' }),
     },
   });
 }
