@@ -1,5 +1,6 @@
 import { Box, ExternalLink, Import, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useLoaderData } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { useLoaderData, useSearchParams } from 'react-router';
 import { MenuItem, MenuSeparator } from 'ultima-ds';
 import { deletePost } from '@/actions/studio';
 import Link from '@/components/Link';
@@ -9,7 +10,7 @@ import { agoText, QuerySearch, QuerySelect, QueryTabs, RowMenu } from '@/compone
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { EmptyState, Tag } from '@/ui';
+import { EmptyState, Tag, useToast } from '@/ui';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-posts';
 
@@ -21,7 +22,19 @@ const titleOf = (body: string) => body.split('\n')[0]!.trim();
 
 export default function StudioPosts() {
   const { list, counts, tab, q, type, project, projects } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const t = useT();
+  const router = useRouter(); const t = useT(); const { toast } = useToast(); const [sp] = useSearchParams();
+  // 글을 쓰고 오면(?saved=…) 그 글 화면으로 가지 않고 여기서 토스트로 알린다 — 알린 뒤 주소는 깨끗하게
+  const told = useRef(false); // 개발 모드(StrictMode)에서 두 번 돌아도 토스트는 한 번
+  useEffect(() => {
+    const saved = sp.get('saved'), deleted = sp.get('deleted'), post = sp.get('post');
+    if ((!saved && !deleted) || told.current) return;
+    told.current = true;
+    if (deleted) toast({ title: t('Post deleted'), tone: 'success' });
+    else toast({ title: saved === 'draft' ? t('Saved as a draft') : saved === 'updated' ? t('Post updated') : t('Your post is published'), tone: 'success',
+      action: post && saved !== 'draft' ? { label: t('View post'), onClick: () => router.push(`/posts/${post}`) } : undefined });
+    router.replace('/studio/posts', { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="lf-stack" style={{ gap: 20 }}>
       <div className="lf-row lf-row--between"><h1 className="lf-title">{t('Posts')}</h1><div className="lf-row" style={{ gap: 8 }}><LinkButton href="/studio/import/new" variant="secondary" icon={<Import size={16} />}>{t('Import external posts')}</LinkButton><LinkButton href="/studio/posts/new" variant="primary" icon={<Plus size={16} />}>{t('New post')}</LinkButton></div></div>

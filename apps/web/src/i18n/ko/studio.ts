@@ -275,4 +275,8 @@ export const studio: Catalog = {
   'Drafts are private. Nothing is shown to anyone until you publish.': '초안은 나만 봐요. 공개하기 전에는 누구에게도 보이지 않아요.',
   'People can pin a comment to a single part of your 3D model.': '사람들이 3D 모델의 부품 하나에 핀으로 댓글을 남길 수 있어요.',
   'Questions and comments people left on your work.': '사람들이 내 작품에 남긴 질문과 댓글이에요.',
+  'Post deleted': '게시물을 지웠어요',
+  'Saved as a draft': '초안으로 저장했어요',
+  'Post updated': '게시물을 고쳤어요',
+  'Your post is published': '게시물이 게시되었어요',
 };

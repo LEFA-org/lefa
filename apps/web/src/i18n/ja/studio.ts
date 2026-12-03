@@ -275,4 +275,8 @@ export const studio: Catalog = {
   'Drafts are private. Nothing is shown to anyone until you publish.': '下書きは自分だけが見られます。公開するまで誰にも表示されません。',
   'People can pin a comment to a single part of your 3D model.': '3D モデルのパーツひとつにピンでコメントを残せます。',
   'Questions and comments people left on your work.': '人があなたの作品に残した質問とコメントです。',
+  'Post deleted': '投稿を削除しました',
+  'Saved as a draft': '下書きとして保存しました',
+  'Post updated': '投稿を更新しました',
+  'Your post is published': '投稿が公開されました',
 };

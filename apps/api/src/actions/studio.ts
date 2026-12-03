@@ -389,7 +389,8 @@ export async function savePost(postId: string | null, _: ActionState, form: Form
   }
   revalidatePath('/explore'); revalidatePath(`/posts/${id}`); revalidatePath('/studio/posts');
   if (errors.length) return { error: errors.join(' ') };
-  redirect(visibility === 'draft' ? '/studio/posts?saved=draft' : `/posts/${id}`);
+  // 글을 쓰고 나면 그 글 화면으로 가지 않고 목록에 남아 토스트로 알린다 (새 글 · 고친 글 · 초안을 따로)
+  redirect(`/studio/posts?saved=${visibility === 'draft' ? 'draft' : postId ? 'updated' : 'published'}&post=${id}`);
 }
 
 export async function deletePost(id: string): Promise<void> {
