@@ -38,8 +38,8 @@ export function KindField({ initial, form, onChange, ready }: { initial: string;
   const [kind, setKind] = useState(initial); const t = useT();
   return (
     <div>
-      <Field label={t('Project type')} helper={t('Buildable projects show a parts list and step-by-step instructions.')}>
-        <div><SegmentedControl aria-label={t('Project type')} value={kind} onValueChange={(v) => { setKind(v); onChange?.(); }} options={[{ value: 'showcase', label: t('Showcase') }, { value: 'buildable', label: t('Buildable') }]} /></div>
+      <Field label={t('Work type')} helper={t('Buildable works show a parts list and step-by-step instructions.')}>
+        <div><SegmentedControl aria-label={t('Work type')} value={kind} onValueChange={(v) => { setKind(v); onChange?.(); }} options={[{ value: 'showcase', label: t('Showcase') }, { value: 'buildable', label: t('Buildable') }]} /></div>
       </Field>
       {kind === 'buildable' && ready && <BuildableChecklist ready={ready} />}
       <input type="hidden" name="kind" value={kind} form={form} />
@@ -59,7 +59,7 @@ function BuildableChecklist({ ready }: { ready: BuildableReadiness }) {
   );
   return (
     <div className="lf-buildable-check" role="status" aria-label={t('Buildable checklist')}>
-      <p className="lf-caption" style={{ margin: '0 0 6px' }}>{ok ? t('Others see this project as Buildable.') : t('Until both are here, others see it as a Showcase.')}</p>
+      <p className="lf-caption" style={{ margin: '0 0 6px' }}>{ok ? t('Others see this work as Buildable.') : t('Until both are here, others see it as a Showcase.')}</p>
       <ul className="lf-stack" style={{ gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>
         {item(ready.parts, '3D model with a parts list', 'upload a model in Model versions and make it the current version')}
         {item(guide, 'Instructions or build steps', ready.draftInstructions ? 'your PDF shows once you publish changes' : 'add an instructions PDF, or upload a model that has steps')}
@@ -73,7 +73,7 @@ export function ProjectFields({ v, form, onChange }: { v?: { title: string; desc
   return (
     <>
       <Field label={t('Title')} required><Input name="title" form={form} defaultValue={v?.title} maxLength={120} required autoFocus={!v} /></Field>
-      <Field label={t('Description')} helper={t('What is it, how big, what was hard? Shown on the project page.')}><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
+      <Field label={t('Description')} helper={t('What is it, how big, what was hard? Shown on the work page.')}><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
       <div className="lf-two-col" style={{ gap: 16 }}>
         <Field label={t('Category')}><NativeSelect name="category" form={form} defaultValue={v?.category ?? ''} onChange={(e) => setCat(e.target.value)}><option value="">{t('Choose…')}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</NativeSelect></Field>
         <TagsField initial={v?.tags ?? []} form={form} onChange={onChange} category={cat} />

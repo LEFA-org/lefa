@@ -22,7 +22,7 @@ export const autoConfirm = (page) => page.addLocatorHandler(page.locator('.lf-co
 
 /** Studio의 Publish (D1 WE05): 편집기의 Publish 탭에서 — 처음 공개면 "Before you publish"의 권리 확인(13-06)을 체크하고 "Publish as …" */
 export async function publishProject(p) {
-  const tab = p.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: /^Publish\b/ });
+  const tab = p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Publish\b/ });
   if ((await tab.getAttribute('aria-selected')) !== 'true') await editorTab(p, 'Publish');
   const rights = p.locator('#se-panel-publish').getByRole('checkbox', { name: /^I made this, or I have the right to share it/ });
   if (!(await rights.isChecked()) && !(await rights.isDisabled())) await p.locator('#se-panel-publish').getByText('I made this, or I have the right to share it').click();
@@ -60,6 +60,6 @@ export const uniqueHandle = () => `e2e${Date.now().toString(36)}${Math.random().
 
 /** Studio 프로젝트 편집기의 탭 (S1): Overview · Showcase · Parts · Links · Publish. 이름 뒤에 표시(· Needs attention)가 붙을 수 있다 */
 export async function editorTab(p, name) {
-  await p.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: new RegExp(`^${name}\\b`) }).click();
+  await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: new RegExp(`^${name}\\b`) }).click();
   await p.locator(`#se-panel-${name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
 }

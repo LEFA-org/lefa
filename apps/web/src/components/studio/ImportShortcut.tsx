@@ -17,7 +17,7 @@ export function ImportShortcut() {
       <span className="lf-import-cta__icon" aria-hidden><Import size={20} /></span>
       <div className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
         <b className="lf-import-cta__title">{t('Bring in your existing builds')}</b>
-        <span className="lf-caption">{t('Import Instagram posts or photo folders as project drafts — you review before anything goes public.')}</span>
+        <span className="lf-caption">{t('Import Instagram posts or photo folders as work drafts — you review before anything goes public.')}</span>
       </div>
       <LinkButton href="/studio/import" size="sm">{t('Import creations')}</LinkButton>
       <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Dismiss')} onClick={close} />

@@ -25,9 +25,9 @@ export default {
     // 프로젝트 편집기
     await p.goto(`${base}/studio/projects/new`, { waitUntil: 'networkidle' });
     await p.fill('input[name=title]', 'E2E Guard Tower');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const editor = p.url().split('?')[0];
-    await p.getByRole('tablist', { name: 'Project sections' }).waitFor({ timeout: 8000 });
+    await p.getByRole('tablist', { name: 'Work sections' }).waitFor({ timeout: 8000 });
     await p.locator('input[name=title]').fill('E2E Guard Tower, renamed');
     await p.getByRole('region', { name: 'Unsaved changes' }).waitFor({ timeout: 5000 });
     await p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).click();

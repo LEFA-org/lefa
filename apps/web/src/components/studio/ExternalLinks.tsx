@@ -86,7 +86,7 @@ export function ExternalLinks({ projectId, links }: { projectId: string; links: 
         </div>
       )}
       <p className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>
-        {full ? t('That’s the most a project can have ({n}). Remove one to add another.', { n: MAX_EXTERNAL_LINKS }) : t('Up to {n} links. They show on your project page in this order, and visitors are told they’re leaving Lefa.', { n: MAX_EXTERNAL_LINKS })}
+        {full ? t('That’s the most a work can have ({n}). Remove one to add another.', { n: MAX_EXTERNAL_LINKS }) : t('Up to {n} links. They show on your work page in this order, and visitors are told they’re leaving Lefa.', { n: MAX_EXTERNAL_LINKS })}
       </p>
       {appealing?.hidden && <AppealDialog open onOpenChange={(o) => { if (!o) setAppealing(null); }} reason={appealing.hidden.reason} kind="link" send={(body) => appealDecision('link', appealing.id, body)} />}
     </section>

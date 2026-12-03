@@ -93,7 +93,7 @@ export default function Privacy() {
 
       <h2>{t('Your copy, and leaving')}</h2>
       <p>{t('Settings › Account & privacy makes a .zip of your data — profile, projects with their versions and original files, posts, comments, parts lists and orders — that you can download for 7 days. You can also change your profile and what we email you there.')}</p>
-      <p>{t('Deleting your account removes your login, profile, projects, posts, photos, follows, saves and parts lists right away. Your comments on other people’s work lose their text and show “Deleted account”, so replies still make sense. Order and payment records are kept for 5 years, as e-commerce law requires, with your name, phone and address removed. You can’t delete your account while a paid order is still on its way.')}</p>
+      <p>{t('Deleting your account removes your login, profile, works, posts, photos, follows, saves and parts lists right away. Your comments on other people’s work lose their text and show “Deleted account”, so replies still make sense. Order and payment records are kept for 5 years, as e-commerce law requires, with your name, phone and address removed. You can’t delete your account while a paid order is still on its way.')}</p>
       <p>{t('Copies in our backups can remain until those backups are replaced. We keep only the most recent database backups, so they age out as new ones are made.')}</p>
 
       <h2>{t('How long we keep things')}</h2>

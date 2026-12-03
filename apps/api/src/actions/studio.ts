@@ -105,7 +105,7 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
   // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
   if (status === 'published' && !p.rights && !p.publishedAt) {
-    if (!confirmRights) return { error: 'Open the project and press Publish to confirm that you made it or have the right to share it.' };
+    if (!confirmRights) return { error: 'Open the work and press Publish to confirm that you made it or have the right to share it.' };
     await db.update(projects).set({ rights: { by: v.id, at: new Date().toISOString(), via: 'studio' } }).where(eq(projects.id, id));
     await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   }

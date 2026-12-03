@@ -21,7 +21,7 @@ export default {
     // 사진 있는 프로젝트를 만든다
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', `E2E Links ${stamp}`); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const projectId = p.url().match(/projects\/([0-9a-f-]{36})/)[1];
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });

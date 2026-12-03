@@ -36,7 +36,7 @@ export default {
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Log Target');
     await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     await p.goto(`${base}/studio/import/new/instagram`);
     await p.setInputFiles('input[type=file][accept*="zip"]', archive());
     await p.getByText(/· Uploaded$/).first().waitFor({ timeout: 15000 });
@@ -142,7 +142,7 @@ export default {
     // 묶지 않은 게시물은 각각 새 프로젝트로 만들 수 있다 (한 걸음, 되돌린다)
     const loose = p.getByRole('region', { name: 'Not grouped' });
     expect(/Not grouped · 1/.test(await loose.innerText()), 'the removed group\'s post is not in Not grouped');
-    await loose.getByRole('button', { name: 'Make each a project' }).click(); await p.waitForTimeout(250);
+    await loose.getByRole('button', { name: 'Make each a work' }).click(); await p.waitForTimeout(250);
     expect((await n()) === 3, 'Make each a project did not make a project from the post');
     expect(/Not grouped · 0/.test(await loose.innerText()), 'the post is still in Not grouped');
     await shot('each-a-project');

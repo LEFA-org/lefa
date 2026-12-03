@@ -65,7 +65,7 @@ export default function ProfilePage() {
             <ProfileLinkList userId={p.id} links={p.links} />
           </div>
           <dl className="lf-profile-stats">
-            <div><dt>{t('Projects')}</dt><dd>{compact(p.projects)}</dd></div>
+            <div><dt>{t('Works')}</dt><dd>{compact(p.projects)}</dd></div>
             <div><dt>{t('Posts')}</dt><dd>{compact(p.posts)}</dd></div>
             <div><dt>{t('Followers')}</dt><dd>{compact(p.followers)}</dd></div>
             <div className="lf-hide-mobile"><dt>{t('Following')}</dt><dd>{compact(p.followingCount)}</dd></div>
@@ -82,10 +82,10 @@ export default function ProfilePage() {
         )}
 
         {p.isMe && p.projects < 3 && <ProfileImportCta />}
-        {!blocked && <UrlTabs label={t('Profile sections')} current={tab} tabs={[{ key: 'projects', label: t('Projects'), href: base, count: p.projects }, { key: 'posts', label: t('Posts'), href: `${base}?tab=posts`, count: p.posts }]} />}
+        {!blocked && <UrlTabs label={t('Profile sections')} current={tab} tabs={[{ key: 'projects', label: t('Works'), href: base, count: p.projects }, { key: 'posts', label: t('Posts'), href: `${base}?tab=posts`, count: p.posts }]} />}
         {projects && cats && (p.projects > 0 || p.isMe) && <GalleryToolbar categories={cats.map((c) => c.name)} total={projects.total} keep={[]} defaultSort="recent" />}
         {projects && (projects.items.length ? <div className="lf-grid">{projects.items.map((x) => <ProjectCard key={x.id} p={x} showStatus={p.isMe} />)}</div>
-          : <EmptyState title={p.isMe ? t('Share your first build') : t('No projects yet')} description={p.isMe ? t('Projects collect photos, a 3D model and build steps in one place.') : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">{t('New project')}</LinkButton> : undefined} />)}
+          : <EmptyState title={p.isMe ? t('Share your first build') : t('No works yet')} description={p.isMe ? t('Works collect photos, a 3D model and build steps in one place.') : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton> : undefined} />)}
         {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title={t('No posts yet')} />)}
       </main>
     </>
@@ -103,7 +103,7 @@ function BlockedNotice({ userId, name }: { userId: string; name: string }) {
   };
   return (
     <EmptyState icon={<Ban size={20} />} title={t('You blocked {name}', { name })}
-      description={t('You won’t see their projects, posts or comments, and they can’t comment on, like or follow anything of yours.')}
+      description={t('You won’t see their works, posts or comments, and they can’t comment on, like or follow anything of yours.')}
       actions={<Button variant="secondary" onClick={unblock} disabled={busy}>{t('Unblock')}</Button>} />
   );
 }

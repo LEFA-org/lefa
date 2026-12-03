@@ -30,7 +30,7 @@ export default function ImportOverview() {
         <LinkButton href="/studio/import/new" variant="primary" icon={<Plus size={16} />}>{t('New import')}</LinkButton>
       </div>
       <div className="lf-im-stats">
-        {[[t('Imported projects'), overview.imported, overview.drafts ? (overview.drafts === 1 ? t('1 still a draft') : t('{n} still drafts', { n: overview.drafts })) : t('All published')], [t('Drafts'), overview.drafts, t('Ready to publish')], [t('Connected accounts'), overview.connected, t('Uploads only for now')]].map(([l, n, s]) => (
+        {[[t('Imported works'), overview.imported, overview.drafts ? (overview.drafts === 1 ? t('1 still a draft') : t('{n} still drafts', { n: overview.drafts })) : t('All published')], [t('Drafts'), overview.drafts, t('Ready to publish')], [t('Connected accounts'), overview.connected, t('Uploads only for now')]].map(([l, n, s]) => (
           <div key={l as string} className="lf-panel lf-im-stat"><span className="lf-caption">{l}</span><b>{n}</b><span className="lf-caption">{s}</span></div>
         ))}
       </div>
@@ -38,7 +38,7 @@ export default function ImportOverview() {
         <h2 className="lf-h2">{t('Import from')}</h2>
         <div className="lf-im-sources">{SOURCES.map(([k, title, s, to, soon]) => <SourceCard key={k} source={k} title={t(title)} sub={t(s)} soon={soon} href={to} />)}</div>
       </section>
-      {!total && <p className="lf-caption" style={{ lineHeight: 1.6 }}>{t('How it works: pick a source, select the posts and group them by build, then review the drafts. Projects are created as drafts — publish them from Studio when you’re ready.')}</p>}
+      {!total && <p className="lf-caption" style={{ lineHeight: 1.6 }}>{t('How it works: pick a source, select the posts and group them by build, then review the drafts. Works are created as drafts — publish them from Studio when you’re ready.')}</p>}
       {active.length > 0 && (
         <section className="lf-panel lf-im-list" aria-label={t('In progress')}>
           <div className="lf-row lf-row--between lf-im-list__head"><h2 className="lf-h2">{t('In progress')}</h2><span className="lf-caption">{t('You can leave — we keep working.')}</span></div>

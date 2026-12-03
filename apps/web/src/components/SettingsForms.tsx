@@ -39,7 +39,7 @@ type MyProject = { id: string; title: string; coverUrl: string | null };
 function FeaturedPick({ projects, initial }: { projects: MyProject[]; initial: string[] }) {
   const [picked, setPicked] = useState(initial.filter((id) => projects.some((p) => p.id === id)));
   const toggle = (id: string) => setPicked((x) => (x.includes(id) ? x.filter((i) => i !== id) : x.length >= 3 ? x : [...x, id])); const t = useT();
-  if (!projects.length) return <p className="lf-caption">{t('Publish a project to feature it on your profile.')}</p>;
+  if (!projects.length) return <p className="lf-caption">{t('Publish a work to feature it on your profile.')}</p>;
   return (
     <div className="lf-featpick">
       <input type="hidden" name="featuredSent" value="1" />
@@ -85,7 +85,7 @@ export function ProfileForm({ p, projects }: { p: { displayName: string; handle:
         <Field label={t('Cover image')} optional helper={t('Shown across the top of your profile. 1600 × 400 works best.')}><ImagePick name="cover" current={p.coverUrl} shape="cover" label={t('Cover image')} /></Field>
       </div>
       <div className="lf-stack" style={{ gap: 8 }}>
-        <div className="lf-row" style={{ gap: 6 }}><Pin size={14} aria-hidden /><b style={{ fontSize: 14, fontWeight: 500 }}>{t('Featured projects')}</b><span className="lf-caption">· {t('up to 3, shown first on your profile')}</span></div>
+        <div className="lf-row" style={{ gap: 6 }}><Pin size={14} aria-hidden /><b style={{ fontSize: 14, fontWeight: 500 }}>{t('Featured works')}</b><span className="lf-caption">· {t('up to 3, shown first on your profile')}</span></div>
         <FeaturedPick projects={projects} initial={p.featured} />
       </div>
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Button type="submit" variant="primary" loading={pending}>{t('Save')}</Button></div>
@@ -169,7 +169,7 @@ export function NotificationPrefs({ prefs }: { prefs: ResolvedPrefs }) {
       <section className="lf-panel lf-prefs" aria-labelledby="prefs-pins">
         <div className="lf-stack" style={{ gap: 2 }}><h3 id="prefs-pins" className="lf-prefs__title">{t('3D comment alerts')}</h3><p className="lf-caption">{t('Pins can come in bursts while people explore a model.')}</p></div>
         <div className="lf-prefs__row"><span className="lf-prefs__label">{t('Notify me about pins on')}</span>
-          <PrefSelect channel="inApp" k={PINS_PUBLISHED_ONLY} on={prefs.pinsPublishedOnly} options={[t('All my projects'), t('Published projects only')]} label={t('Notify me about pins on')} /></div>
+          <PrefSelect channel="inApp" k={PINS_PUBLISHED_ONLY} on={prefs.pinsPublishedOnly} options={[t('All my works'), t('Published works only')]} label={t('Notify me about pins on')} /></div>
         <div className="lf-prefs__row"><span className="lf-prefs__label">{t('Group pin alerts')}</span>
           <PrefSelect channel="pins" k="group" on={prefs.groupPins} options={[t('Every pin'), t('Once an hour')]} label={t('Group pin alerts')} /></div>
         <div className="lf-prefs__row"><span className="lf-stack" style={{ gap: 2 }}><span className="lf-prefs__label">{t('Only when someone asks a question')}</span><span className="lf-caption">{t('Skip pins that are just reactions')}</span></span>

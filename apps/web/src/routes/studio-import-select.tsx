@@ -76,7 +76,7 @@ export default function ImportSelect() {
   }
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={1} title={t('Select your creations')} sub={ig ? t('Pick the posts you want in Lefa. You’ll group them into projects next.') : t('Pick the photos you want in Lefa. You’ll group them into projects next.')}
+      <StepHead step={1} title={t('Select your creations')} sub={ig ? t('Pick the posts you want in Lefa. You’ll group them into works next.') : t('Pick the photos you want in Lefa. You’ll group them into works next.')}
         right={ai ? <Button size="sm" variant="secondary" leadingIcon={<Sparkles size={14} />} loading={aiRunning} disabled={!sel.size} onClick={() => setAskAi(true)}>{aiRunning ? t('Sorting with AI…') : items.some((i) => i.ai) ? t('Sort again with AI') : t('Sort with AI')}</Button> : undefined} />
       <RefreshWhile active={aiRunning} ms={1500} />
       <AiConsent step="classify" count={sel.size} word={word} open={askAi} onClose={() => setAskAi(false)} onConfirm={() => void runAi()} />

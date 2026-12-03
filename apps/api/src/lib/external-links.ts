@@ -41,7 +41,7 @@ async function linkProject(userId: string, linkId: string): Promise<string | nul
 
 type Result = { ok: true; id: string } | { error: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NOT_YOURS = 'This project isn’t yours, or it was deleted.';
+const NOT_YOURS = 'This work isn’t yours, or it was deleted.';
 
 export async function addLink(userId: string, projectId: string, input: ExternalLinkInput): Promise<Result> {
   if (!UUID.test(String(projectId)) || !(await isOwner(userId, projectId))) return { error: NOT_YOURS };

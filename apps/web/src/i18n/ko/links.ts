@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const links: Catalog = {
-  // Studio › 프로젝트 편집 › 판매 · 받기 링크
+  // Studio › 작품 편집 › 판매 · 받기 링크
   'Sales and download links': '판매 · 다운로드 링크',
   'Send people to where they can download or buy this build — Rebrickable, Gumroad, your own shop. Payments happen on that site, not on Lefa.': '이 작품을 내려받거나 살 수 있는 곳으로 안내하세요 — Rebrickable, Gumroad, 내 쇼핑몰 등. 결제는 Lefa가 아니라 그 사이트에서 이뤄져요.',
   'Add a link': '링크 추가',
@@ -22,8 +22,8 @@ export const links: Catalog = {
   'Edit {name}': '{name} 고치기',
   'Remove “{name}”?': '“{name}”을(를) 지울까요?',
   'No links yet. Add one if this build is downloadable or for sale somewhere.': '아직 링크가 없어요. 이 작품을 어딘가에서 내려받거나 살 수 있다면 추가하세요.',
-  'That’s the most a project can have ({n}). Remove one to add another.': '프로젝트 하나에 걸 수 있는 최대 개수({n}개)예요. 하나를 지우면 더 추가할 수 있어요.',
-  'Up to {n} links. They show on your project page in this order, and visitors are told they’re leaving Lefa.': '{n}개까지 걸 수 있어요. 프로젝트 페이지에 이 순서대로 보이고, 방문자에게는 Lefa를 떠난다고 알려 드려요.',
+  'That’s the most a work can have ({n}). Remove one to add another.': '작품 하나에 걸 수 있는 최대 개수({n}개)예요. 하나를 지우면 더 추가할 수 있어요.',
+  'Up to {n} links. They show on your work page in this order, and visitors are told they’re leaving Lefa.': '{n}개까지 걸 수 있어요. 작품 페이지에 이 순서대로 보이고, 방문자에게는 Lefa를 떠난다고 알려 드려요.',
   'Shown on the button, like “Gumroad” or “Rebrickable”': '버튼에 보이는 이름이에요 (예: “Gumroad”, “Rebrickable”)',
   'Link saved': '링크를 저장했어요',
   'Link removed': '링크를 지웠어요',
@@ -61,8 +61,8 @@ export const links: Catalog = {
   'Links to this site aren’t allowed on Lefa.': '이 사이트로 가는 링크는 Lefa에 걸 수 없어요.',
   'Choose what kind of link this is.': '어떤 링크인지 골라 주세요.',
   'You can add up to 4 links.': '링크는 4개까지 추가할 수 있어요.',
-  'A project can have up to 8 sales and download links.': '프로젝트 하나에 판매 · 다운로드 링크를 8개까지 걸 수 있어요.',
-  'This project isn’t yours, or it was deleted.': '내 프로젝트가 아니거나 지워진 프로젝트예요.',
+  'A work can have up to 8 sales and download links.': '작품 하나에 판매 · 다운로드 링크를 8개까지 걸 수 있어요.',
+  'This work isn’t yours, or it was deleted.': '내 작품이 아니거나 지워진 작품예요.',
   'The links changed while you were editing. Reload and try again.': '고치는 동안 링크가 바뀌었어요. 새로 고친 뒤 다시 해 주세요.',
   'Log in first.': '먼저 로그인해 주세요.',
 };

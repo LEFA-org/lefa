@@ -473,7 +473,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
           ) : (
             <>
               {/* 어디에 달리는지: 3D 댓글은 늘 프로젝트(모델)에 모인다 */}
-              <p className="lf-caption lf-pinflow__where"><Box size={12} aria-hidden /> {origin ? t('Goes on the project “{title}” — everyone sees it there and on its posts', { title: origin.projectTitle }) : t('Goes on this project’s model — it shows here and on its posts')}</p>
+              <p className="lf-caption lf-pinflow__where"><Box size={12} aria-hidden /> {origin ? t('Goes on the work “{title}” — everyone sees it there and on its posts', { title: origin.projectTitle }) : t('Goes on this work’s model — it shows here and on its posts')}</p>
               <PinComposer latestHref={outdated?.latestHref} onCancel={() => { setComposing(false); setSpot(null); viewer.current?.select(null); }}
                 onSubmit={(b, expect) => send(b, spot, expect ?? !!isCurrent)} onDone={pinned} />
             </>

@@ -80,7 +80,7 @@ export function DeleteJobButton({ j }: { j: ImportJobRow }) {
   return <IconButton size="sm" variant="ghost" icon={<Trash2 size={16} />} aria-label={t('Delete import')} title={t('Delete import')} onClick={async () => {
     // 끝난 가져오기는 이력만 지운다 (만든 프로젝트 · 게시물은 남는다). 진행 중이면 올린 파일과 진행 상황도 같이 사라진다
     const finished = ['complete', 'partial', 'failed', 'cancelled'].includes(j.status);
-    if (!(await ask({ title: finished ? t('Delete this import from your history? Projects it created stay.') : t('Delete this import? Its uploaded files and progress are removed, and this can’t be undone. Projects it already created stay.'), confirmLabel: t('Delete') }))) return;
+    if (!(await ask({ title: finished ? t('Delete this import from your history? Works it created stay.') : t('Delete this import? Its uploaded files and progress are removed, and this can’t be undone. Works it already created stay.'), confirmLabel: t('Delete') }))) return;
     if (j.status === 'fetching' || j.status === 'processing') await cancelImport(j.id);
     const r = await deleteImport(j.id);
     if (r?.error) toast({ title: r.error, tone: 'danger' }); else router.refresh();

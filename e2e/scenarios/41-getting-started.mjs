@@ -30,7 +30,7 @@ export default {
       await card.getByRole('link', { name: 'Add photos' }).click();
       await p.waitForURL(/\/studio\/projects\/new/);
       await p.fill('input[name=title]', 'First tutorial build'); await p.selectOption('select[name=category]', 'Castle');
-      await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+      await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
       // 공개 전 확인 목록 (Publish 탭 — 빠진 것이 있으면 탭에 표시)
       await p.getByRole('tab', { name: 'Publish · Needs attention' }).waitFor({ timeout: 8000 }); // 빠진 것(표지)이 있으면 Publish 탭에 표시
       await editorTab(p, 'Publish');
@@ -51,7 +51,7 @@ export default {
       // 예시 작품: 둘러보게 열어 주고, 진행에는 세지 않는다
       await p.getByRole('button', { name: 'Look around a sample work first' }).click();
       await p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/, { timeout: 15000 });
-      await p.getByText('This is a sample project').waitFor({ timeout: 8000 });
+      await p.getByText('This is a sample work').waitFor({ timeout: 8000 });
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
       expect((await step()).includes('Check the preview'), 'the sample project changed the steps');
       expect(await p.getByRole('button', { name: 'Open the sample work' }).count() === 1, 'the panel does not offer to reopen the sample');

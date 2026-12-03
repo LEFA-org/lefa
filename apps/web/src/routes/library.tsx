@@ -73,13 +73,13 @@ function LibraryToolbar({ categories, sort }: { categories: string[]; sort: Save
 
 function SavedProjects({ d }: { d: Saved }) {
   const router = useRouter(); const t = useT();
-  if (!d.counts.projects) return <EmptyState icon={<Bookmark size={20} />} title={t('Nothing saved yet')} description={t('Tap the bookmark on any project to keep it here.')} actions={<LinkButton href="/explore?view=gallery" variant="primary">{t('Browse the gallery')}</LinkButton>} />;
+  if (!d.counts.projects) return <EmptyState icon={<Bookmark size={20} />} title={t('Nothing saved yet')} description={t('Tap the bookmark on any work to keep it here.')} actions={<LinkButton href="/explore?view=gallery" variant="primary">{t('Browse the gallery')}</LinkButton>} />;
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       <CollectionsStrip list={d.collections} mine />
       <LibraryToolbar categories={d.categories} sort={d.sort} />
       {d.projects.length ? <div className="lf-grid">{d.projects.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
-        : <EmptyState icon={<Bookmark size={20} />} title={t('No saved projects match')} description={t('Remove a filter to see everything you saved.')} actions={<Button variant="primary" onClick={() => router.replace('/library', { scroll: false })}>{t('Clear filters')}</Button>} />}
+        : <EmptyState icon={<Bookmark size={20} />} title={t('No saved works match')} description={t('Remove a filter to see everything you saved.')} actions={<Button variant="primary" onClick={() => router.replace('/library', { scroll: false })}>{t('Clear filters')}</Button>} />}
     </div>
   );
 }
@@ -96,12 +96,12 @@ function MyParts({ inv, build, colors }: Pick<Parts, 'inv' | 'build' | 'colors'>
     <div className="lf-stack" style={{ gap: 20 }}>
       {inv.checks > 0 && <Alert tone="warning" title={t.plural(inv.checks, 'line needs a check', 'lines need a check')}>{t('We couldn’t match them to one part for sure. Until you confirm them, they don’t count toward “Build this”.')}</Alert>}
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <div className="lf-stack" style={{ gap: 2 }}><h2 className="lf-h2">{t.plural(inv.pieces, 'piece')} · {t.plural(inv.kinds, 'kind')}</h2><p className="lf-caption">{t('Parts you own. Build this on any project compares its parts list with these.')}</p></div>
+        <div className="lf-stack" style={{ gap: 2 }}><h2 className="lf-h2">{t.plural(inv.pieces, 'piece')} · {t.plural(inv.kinds, 'kind')}</h2><p className="lf-caption">{t('Parts you own. Build this on any work compares its parts list with these.')}</p></div>
         <div className="lf-row" style={{ gap: 8 }}><LinkButton href="/parts" variant="ghost">{t('Find parts')}</LinkButton><AddPart colors={colors} /><ImportParts /></div>
       </div>
       <div className="lf-two-col">
         <div style={{ minWidth: 0 }}>{inv.rows.length ? <InventoryTable rows={inv.rows} />
-          : <EmptyState icon={<Boxes size={20} />} title={t('No parts yet')} description={t('Import a BrickLink or Rebrickable list, add parts by hand, or use “I built this” on a project.')} />}</div>
+          : <EmptyState icon={<Boxes size={20} />} title={t('No parts yet')} description={t('Import a BrickLink or Rebrickable list, add parts by hand, or use “I built this” on a work.')} />}</div>
         <aside className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack" style={{ gap: 14 }} aria-label={t('What you can build')}>
             <h2 className="lf-h2">{t('What you can build')}</h2>
@@ -111,7 +111,7 @@ function MyParts({ inv, build, colors }: Pick<Parts, 'inv' | 'build' | 'colors'>
                 <Progress value={b.owned} tone={b.owned === 100 ? 'success' : 'neutral'} label={t('{title}: pieces you own', { title: b.title })} />
                 <span className="lf-caption">{b.missing ? t('{pieces} missing', { pieces: t.plural(b.missing, 'piece') }) : t('You have every piece')}</span>
               </Link>
-            )) : <p className="lf-caption">{t('Save projects with a 3D model to see how much of each you can build.')}</p>}
+            )) : <p className="lf-caption">{t('Save works with a 3D model to see how much of each you can build.')}</p>}
           </section>
           <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t('About matching')}>
             <h2 className="lf-h2">{t('How matching works')}</h2>
@@ -125,7 +125,7 @@ function MyParts({ inv, build, colors }: Pick<Parts, 'inv' | 'build' | 'colors'>
 
 function Wanted({ lists }: { lists: WantedData['lists'] }) {
   const t = useT();
-  if (!lists.length) return <EmptyState icon={<ListChecks size={20} />} title={t('No Wanted Lists yet')} description={t('Open a project’s Parts tab and choose “Save as Wanted List” to collect what you’re missing.')} actions={<LinkButton href="/library?tab=parts" variant="primary">{t('My parts')}</LinkButton>} />;
+  if (!lists.length) return <EmptyState icon={<ListChecks size={20} />} title={t('No Wanted Lists yet')} description={t('Open a work’s Parts tab and choose “Save as Wanted List” to collect what you’re missing.')} actions={<LinkButton href="/library?tab=parts" variant="primary">{t('My parts')}</LinkButton>} />;
   return (
     <div className="lf-stack" style={{ gap: 12, maxWidth: 760 }}>
       {lists.map((l) => (

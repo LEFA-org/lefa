@@ -30,11 +30,11 @@ import type { load } from '@api/loaders/studio-project';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project');
 export { HydrateFallback } from '@/components/PageLoading';
-export const meta = () => studioTitle('Edit project');
+export const meta = () => studioTitle('Edit work');
 
 const FORM = 'project-form';
 // 저장 막대에 보여 줄 이름
-const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', kind: 'Project type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
+const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', kind: 'Work type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
 // 편집기 탭 (S1 · D1): 주소는 그대로 두고 ?tab=으로 고른다 (처음 탭은 주소에 적지 않는다)
 const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
 type TabKey = (typeof TABS)[number][0];
@@ -134,7 +134,7 @@ export default function EditProject() {
   if (latest?.status === 'failed') attention.showcase = 'todo';
   if (!published && checklist.slice(0, 3).some(([, ok]) => !ok)) attention.publish = 'todo';
   const panel = (k: TabKey) => ({ role: 'tabpanel', id: `se-panel-${k}`, 'aria-labelledby': `se-tab-${k}`, hidden: tab !== k, className: 'lf-stack lf-se__panel' } as const);
-  const card = useMemo(() => ({ id: p.id, title: title || t('Untitled project'), category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
+  const card = useMemo(() => ({ id: p.id, title: title || t('Untitled work'), category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
     cover: draftCover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, visibility: p.visibility, updatedAt: p.updatedAt }), [p, draftCover, title, now.category, now.kind, viewer, t]);
   const visibleTo = published && p.visibility === 'unlisted' ? t('Anyone with the link') : VISIBLE[p.status] && t(VISIBLE[p.status]!);
   const shareUrl = typeof location === 'undefined' ? `/projects/${p.id}` : `${location.origin}/projects/${p.id}`;
@@ -152,7 +152,7 @@ export default function EditProject() {
       <form id={FORM} ref={form} action={save} hidden />
       {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
-        <Breadcrumb items={[{ label: t('Projects'), href: '/studio/projects' }, { label: p.title }]} />
+        <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title }]} />
         {/* 휴대폰 (WEM01-03): ← 제목 · 상태 */}
         <div className="lf-se__mhead"><Link href="/studio/projects" aria-label={t('Back to works')} className="lf-iconlink"><ArrowLeft size={20} /></Link><b className="lf-clamp1">{p.title}</b></div>
         <div className="lf-row lf-se__headtools">
@@ -161,13 +161,13 @@ export default function EditProject() {
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
         </div>
       </div>
-      {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample project')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
-      {created && <Alert tone="success" title={t('Project created')}>{t('Add photos below. Upload your 3D model in Showcase. It stays a draft until you publish.')}</Alert>}
+      {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
+      {created && <Alert tone="success" title={t('Work created')}>{t('Add photos below. Upload your 3D model in Showcase. It stays a draft until you publish.')}</Alert>}
       {state?.error && <Alert tone="danger" title={state.error} />}
       {pending && <UnpublishedChanges projectId={p.id} changes={pending} />}
 
       <Tabs value={tab} defaultValue="overview" onValueChange={goTab} className="lf-se__tabs">
-        <TabList aria-label={t('Project sections')}>
+        <TabList aria-label={t('Work sections')}>
           {TABS.map(([k, l]) => (
             <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k}`}>
               {t(l)}{attention[k] && <span className="lf-se__tabdot" data-tone={attention[k]}><span className="lf-visually-hidden"> · {t(attention[k] === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
@@ -181,10 +181,10 @@ export default function EditProject() {
         <div className="lf-se__grid">
           <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Basics')}>
-              <div><h2 className="lf-h2">{t('Basics')}</h2><p className="lf-caption">{t('Shown on the project page and in the gallery.')}</p></div>
+              <div><h2 className="lf-h2">{t('Basics')}</h2><p className="lf-caption">{t('Shown on the work page and in the gallery.')}</p></div>
               <ProjectFields v={p} form={FORM} onChange={touch} />
               <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} />
-              <div><LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>{t('Import to this project')}</LinkButton></div>
+              <div><LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>{t('Import to this work')}</LinkButton></div>
             </section>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Instructions')}><InstructionsVersions projectId={p.id} pdfs={pdfs} versions={versions} /></section>
             <LinksField projectId={p.id} links={links} />
@@ -340,7 +340,7 @@ export default function EditProject() {
             {parts.lines.length > 300 && <p className="lf-caption" style={{ padding: 12 }}>{t('Showing the 300 most used parts. The exports have all {n}.', { n: parts.lines.length })}</p>}
           </div>
         )}
-        <section className="lf-panel lf-stack lf-se__card" aria-label={t('Project type')}>
+        <section className="lf-panel lf-stack lf-se__card" aria-label={t('Work type')}>
           <KindField initial={p.kind} form={FORM} onChange={touch} ready={p.buildable} />
         </section>
         <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Lefa doesn’t sell parts')}</b><p className="lf-caption">{t('Exports use BrickLink part and colour numbers. Lines that need a check carry a note in the file. You buy from BrickLink sellers yourself.')}</p></div></div>
@@ -409,10 +409,10 @@ export default function EditProject() {
               <div><h2 className="lf-h2">{t('Rights & permissions')}</h2><p className="lf-caption">{t('Showing your work on Lefa is the only thing it allows by default. Everything else is your choice, one by one.')}</p></div>
               <PermissionFields p={p.permissions} form={FORM} />
             </section>
-            <section className="lf-se__danger" aria-label={t('Delete project')}>
-              <div><div className="lf-se__rowtitle">{t('Delete this project')}</div><p className="lf-caption">{t('Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.')}</p></div>
+            <section className="lf-se__danger" aria-label={t('Delete work')}>
+              <div><div className="lf-se__rowtitle">{t('Delete this work')}</div><p className="lf-caption">{t('Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.')}</p></div>
               <span className="lf-row" style={{ gap: 8 }}>
-                {p.status !== 'archived' && <ActionButton variant="ghost" icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>{t('Archive project')}</ActionButton>}
+                {p.status !== 'archived' && <ActionButton variant="ghost" icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>{t('Archive work')}</ActionButton>}
                 <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={t('Delete “{title}”? This can’t be undone.', { title: p.title })} action={deleteProject.bind(null, p.id)}>{t('Delete')}</ActionButton>
               </span>
             </section>

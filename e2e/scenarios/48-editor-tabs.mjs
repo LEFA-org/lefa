@@ -7,13 +7,13 @@ export default {
   tags: ['studio', 'tabs', '3d', 'mobile'],
   async run({ p, b, base, model, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/48-${n}.png`, fullPage: true }); };
-    const tabs = p.getByRole('tablist', { name: 'Project sections' });
+    const tabs = p.getByRole('tablist', { name: 'Work sections' });
     const selected = async () => (await tabs.getByRole('tab', { selected: true }).innerText()).trim();
     const param = () => new URL(p.url()).searchParams.get('tab');
 
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Tabs'); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
     expect((await selected()).startsWith('Overview') && param() === null, 'the editor does not open on Overview');
     expect(await tabs.getByRole('tab').count() === 5, 'the editor does not have five tabs');
@@ -50,7 +50,7 @@ export default {
     await p.waitForURL((u) => u.searchParams.get('tab') === 'parts');
     await tabs.getByRole('tab', { name: 'Parts', selected: true }).waitFor({ timeout: 5000 });
     expect(await p.evaluate(() => document.activeElement?.getAttribute('id')) === 'se-tab-parts', 'the arrow keys did not move the focus to Parts');
-    await p.getByRole('region', { name: 'Project type' }).waitFor();
+    await p.getByRole('region', { name: 'Work type' }).waitFor();
     await p.locator('#se-panel-parts').getByText('Upload a 3D model in Showcase to get a parts list.').waitFor();
     await p.keyboard.press('End');
     await p.waitForURL((u) => u.searchParams.get('tab') === 'publish');
@@ -137,7 +137,7 @@ export default {
     await m.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 8000 });
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `the editor is ${over}px wider than a phone`);
-    await m.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: /^Links/ }).tap();
+    await m.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Links/ }).tap();
     await m.waitForURL((u) => u.searchParams.get('tab') === 'links');
     await m.getByRole('region', { name: 'Sales and download links' }).waitFor({ timeout: 5000 });
     await shot(m, 'mobile');

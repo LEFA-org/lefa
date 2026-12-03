@@ -97,8 +97,8 @@ function Article({ d }: { d: Data }) {
           {can3d && p.project && (
             <p className="lf-caption lf-postpage__where"><Box size={12} aria-hidden />{' '}
               {d.modelPins
-                ? t('{n} 3D comments on this model live on the project “{title}”.', { n: d.modelPins, title: p.project.title })
-                : t('3D comments on this model go on the project “{title}”.', { title: p.project.title })}{' '}
+                ? t('{n} 3D comments on this model live on the work “{title}”.', { n: d.modelPins, title: p.project.title })
+                : t('3D comments on this model go on the work “{title}”.', { title: p.project.title })}{' '}
               <Link href={`${base}?mode=3d`} className="lf-link">{t('Open in 3D')}</Link></p>
           )}
           <Comments threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} title={t('Comments on this post')}
@@ -117,15 +117,15 @@ function Article({ d }: { d: Data }) {
             {!mine && <FollowButton userId={p.author.id} following={p.authorFollowed} size="md" primary full />}
           </section>
           {p.project && (
-            <section className="lf-panel lf-stack lf-linked" aria-label={t('Linked project')}>
-              <span className="lf-caption">{t('Linked project')}</span>
+            <section className="lf-panel lf-stack lf-linked" aria-label={t('Linked work')}>
+              <span className="lf-caption">{t('Linked work')}</span>
               {p.project.cover && <Link href={`/projects/${p.project.id}`} className="lf-linked__cover"><img src={p.project.cover.url} alt="" /></Link>}
               <b>{p.project.title}</b>
               <div className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <Tag color={p.project.kind === 'buildable' ? 'success' : 'neutral'} dot>{t(p.project.kind === 'buildable' ? 'Buildable' : 'Showcase')}</Tag>
                 <span className="lf-caption">{[p.project.partCount ? t.plural(p.project.partCount, 'piece') : null, steps ? t.plural(steps, 'step') : null].filter(Boolean).join(' · ')}</span>
               </div>
-              <Link href={`/projects/${p.project.id}`} className="ult-button" data-variant="secondary" data-size="md" data-full><span className="ult-button__label">{t('View project')}</span><span className="ult-button__icon" aria-hidden><ArrowRight size={16} /></span></Link>
+              <Link href={`/projects/${p.project.id}`} className="ult-button" data-variant="secondary" data-size="md" data-full><span className="ult-button__label">{t('View work')}</span><span className="ult-button__icon" aria-hidden><ArrowRight size={16} /></span></Link>
             </section>
           )}
           {more.length > 0 && (
@@ -246,7 +246,7 @@ function Focus({ d }: { d: Data }) {
               const dy = e.clientY - g.y; const k = ORDER.indexOf(g.at);
               if (Math.abs(dy) < 8) setSheet(ORDER[(k + 1) % 3]!); else setSheet(ORDER[Math.max(0, Math.min(2, k + (dy < 0 ? 1 : -1)))]!);
             }}><i /></button>
-          <p className="lf-caption lf-focus__where"><Box size={12} aria-hidden /> {t('3D comments live on the project “{title}”, so everyone finds them in one place. Comments on the post itself are under the post.', { title: p.project!.title })}</p>
+          <p className="lf-caption lf-focus__where"><Box size={12} aria-hidden /> {t('3D comments live on the work “{title}”, so everyone finds them in one place. Comments on the post itself are under the post.', { title: p.project!.title })}</p>
           <Comments variant="panel" threads={comments} target={{ kind: 'project', id: p.project!.id }} signedIn={signedIn} title={t('3D comments on {title}', { title: p.project!.title })}
             authorId={p.author.id} resolverId={resolverId} stageRevisionId={p.revision!.id}
             onAttach={() => { setSheet('collapsed'); stage.current?.startComment(); }} onAttachReply={(r) => { setSheet('collapsed'); stage.current?.startComment(r); }} activePin={active}

@@ -258,7 +258,7 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
   return (
     <section className="lf-discuss" aria-label={title ?? t('Discussion')}>
       <header className="lf-discuss__head">
-        <h2 className="lf-h2" style={{ fontSize: 16 }}>{title ?? t(target.kind === 'post' ? 'Discussion on this post' : 'Discussion on this project')}</h2>
+        <h2 className="lf-h2" style={{ fontSize: 16 }}>{title ?? t(target.kind === 'post' ? 'Discussion on this post' : 'Discussion on this work')}</h2>
         {onClose && <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Close discussion')} onClick={onClose} />}
       </header>
       <div className="lf-ctabs" role="tablist" aria-label={t('Comment filter')}>

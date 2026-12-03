@@ -20,13 +20,13 @@ export default function CollectionPage() {
   const { c } = useLoaderData<typeof loader>();
   const [editing, setEditing] = useState(false); const { toast } = useToast(); const t = useT(); const ask = useConfirm();
   const remove = async () => {
-    if (!(await ask({ title: t('Delete this collection? The projects stay in Saved.'), confirmLabel: t('Delete') }))) return;
+    if (!(await ask({ title: t('Delete this collection? The works stay in Saved.'), confirmLabel: t('Delete') }))) return;
     const r = await deleteCollection(c.id); if (r?.error) toast({ title: r.error, tone: 'danger' }); else location.assign('/library');
   };
   const share = async () => { await navigator.clipboard.writeText(location.href); toast({ title: t('Link copied'), tone: 'success' }); };
   return (
     <main className="lf-page">
-      <Crumbs items={c.mine ? [[t('Library'), '/library'], [t('Projects'), '/library'], [c.name]] : [[c.owner.displayName, c.owner.handle ? `/@${c.owner.handle}` : undefined], [t('Collections')], [c.name]]} />
+      <Crumbs items={c.mine ? [[t('Library'), '/library'], [t('Works'), '/library'], [c.name]] : [[c.owner.displayName, c.owner.handle ? `/@${c.owner.handle}` : undefined], [t('Collections')], [c.name]]} />
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 16, alignItems: 'flex-end', margin: '16px 0 24px' }}>
         <div className="lf-stack" style={{ gap: 6 }}>
           <div className="lf-row" style={{ gap: 10, alignItems: 'center' }}><h1 className="lf-title">{c.name}</h1>{c.mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>}</div>
@@ -40,8 +40,8 @@ export default function CollectionPage() {
         </div>
       </div>
       {c.items.length ? <div className="lf-grid">{c.items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
-        : <EmptyState title={t('Nothing here yet')} description={c.mine ? t('Use “Add to a collection” on a project to put it here.') : undefined} />}
-      {c.mine && c.visibility === 'public' && <div style={{ marginTop: 24 }}><Alert tone="info" title={t('Public collections show on your profile')}>{t('Only projects others can see appear there. Deleting this collection doesn’t unsave anything — the projects stay in Saved.')}</Alert></div>}
+        : <EmptyState title={t('Nothing here yet')} description={c.mine ? t('Use “Add to a collection” on a work to put it here.') : undefined} />}
+      {c.mine && c.visibility === 'public' && <div style={{ marginTop: 24 }}><Alert tone="info" title={t('Public collections show on your profile')}>{t('Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.')}</Alert></div>}
       {c.mine && <CollectionDialog open={editing} onOpenChange={setEditing} edit={{ id: c.id, name: c.name, description: c.description, visibility: c.visibility }} />}
     </main>
   );

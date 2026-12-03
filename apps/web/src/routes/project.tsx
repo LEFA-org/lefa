@@ -134,7 +134,7 @@ export default function ProjectPage() {
         </div>
       </section>
 
-      <nav className="lf-proj-tabs lf-scroll-x" aria-label={t('Project sections')}>
+      <nav className="lf-proj-tabs lf-scroll-x" aria-label={t('Work sections')}>
         {tabs.map(([tb, l]) => (
           <Link key={tb} href={href(tb)} scroll={false} aria-current={tab === tb ? 'page' : undefined}>
             {t(l)}{count(tb) > 0 && <span className="lf-proj-tabs__count">{t.num(count(tb))}</span>}
@@ -172,9 +172,9 @@ function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; 
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label={t('More')} />}>
         <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast, t('Link copied'), { kind: 'project', id: p.id })}>{t('Copy link')}</MenuItem>
         {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>{t('Download BOM · CSV')}</MenuItem>}
-        {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit project')}</MenuItem>}
+        {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit work')}</MenuItem>}
         {/* 13-02: 프로젝트 신고 */}
-        {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report project')}</MenuItem>}
+        {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report work')}</MenuItem>}
       </DropdownMenu>
       {!p.isOwner && <ReportDialog kind="project" targetId={p.id} userId={p.owner.id} name={p.owner.displayName} open={reporting} onOpenChange={setReporting} />}
     </>
@@ -233,7 +233,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
 
       {counts.log > 0 && <section className="lf-proj-ov__log lf-stack" aria-label={t('Build Log')}>
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Build Log')}</h2><span className="lf-caption">{t.plural(counts.log, 'post')}</span></div>
-        {posts.length === 0 ? <p className="lf-caption">{t('No updates yet. Progress posts linked to this project show up here.')}</p> : posts.map((x) => (
+        {posts.length === 0 ? <p className="lf-caption">{t('No updates yet. Progress posts linked to this work show up here.')}</p> : posts.map((x) => (
           <article key={x.id} className="lf-proj-logrow">
             <Link href={`/posts/${x.id}`} className="lf-proj-logrow__thumb" aria-label={t('Open build log post from {date}', { date: shortDay(t, x.createdAt) })}>{x.media[0] ? <img src={x.media[0].url} alt="" loading="lazy" /> : <Box size={18} />}</Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
@@ -339,7 +339,7 @@ const KINDS: [Kind, string][] = [['all', 'All'], ['image', 'Photos'], ['render',
 const duration = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function Gallery({ media, onOpen }: { media: MediaRef[]; onOpen: (m: MediaRef) => void }) {
   const [kind, setKind] = useState<Kind>('all'); const t = useT();
-  if (!media.length) return <EmptyState icon={<Camera size={20} />} title={t('No photos yet')} description={t('Photos from this project’s posts show up here.')} />;
+  if (!media.length) return <EmptyState icon={<Camera size={20} />} title={t('No photos yet')} description={t('Photos from this work’s posts show up here.')} />;
   const n = (k: Kind) => (k === 'all' ? media.length : media.filter((m) => m.kind === k).length);
   const shown = kind === 'all' ? media : media.filter((m) => m.kind === kind);
   return (
@@ -365,7 +365,7 @@ function Gallery({ media, onOpen }: { media: MediaRef[]; onOpen: (m: MediaRef) =
 type LogPost = NonNullable<Data['log']>[number];
 function BuildLog({ projectId, isOwner, posts }: { projectId: string; isOwner: boolean; posts: LogPost[] }) {
   const [order, setOrder] = useState<'new' | 'old'>('new'); const t = useT();
-  if (!posts.length) return <EmptyState title={t('No updates yet')} description={t('Progress posts linked to this project show up here.')} actions={isOwner ? <LinkButton href={`/studio/posts/new?project=${projectId}`} variant="primary">{t('Post an update')}</LinkButton> : undefined} />;
+  if (!posts.length) return <EmptyState title={t('No updates yet')} description={t('Progress posts linked to this work show up here.')} actions={isOwner ? <LinkButton href={`/studio/posts/new?project=${projectId}`} variant="primary">{t('Post an update')}</LinkButton> : undefined} />;
   const list = order === 'new' ? posts : [...posts].reverse();
   return (
     <div className="lf-stack" style={{ gap: 16 }}>

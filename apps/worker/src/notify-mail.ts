@@ -48,7 +48,7 @@ export async function sendNotificationMail(db: Db, now = new Date()): Promise<nu
         return `• ${MOD_LINE[m.action] ?? 'Lefa updated your'}${what}${m.reason ? ` — ${m.reason}${until}` : ''}${m.message ? `: “${m.message}”` : ''}`;
       }
       const who = r.kind === 'project_update' ? (r.title ?? 'A project you saved') : (r.actor ?? 'Someone');
-      const what = r.kind === 'project_update' ? LINE[r.kind] : `${LINE[r.kind] ?? 'updated'}${r.kind === 'like' || r.kind === 'follow' ? '' : ` ${r.title ?? 'your project'}`}`;
+      const what = r.kind === 'project_update' ? LINE[r.kind] : `${LINE[r.kind] ?? 'updated'}${r.kind === 'like' || r.kind === 'follow' ? '' : ` ${r.title ?? 'your work'}`}`;
       return `• ${who} ${what}${r.excerpt && r.kind !== 'project_update' ? ` — “${r.excerpt}”` : ''}`;
     }).join('\n');
     const app = process.env.APP_URL ?? 'http://localhost:3000';

@@ -185,7 +185,7 @@ export function LinksField({ projectId, links }: { projectId: string; links: Lin
                 <span className="lf-se__linkicon" aria-hidden><Icon size={16} /></span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
                   <b className="lf-clamp1">{name}</b>
-                  <span className="lf-caption lf-clamp1">{[site || host.split('/')[0], l.label, l.embed ? t('plays on the project page') : t('link only')].filter(Boolean).join(' · ')}</span>
+                  <span className="lf-caption lf-clamp1">{[site || host.split('/')[0], l.label, l.embed ? t('plays on the work page') : t('link only')].filter(Boolean).join(' · ')}</span>
                 </span>
                 {l.embed && <Tag color="info">{t('Video')}</Tag>}
                 <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Remove {name}', { name })} disabled={pending} onClick={() => run(() => removeProjectLink(projectId, l.id))} />

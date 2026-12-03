@@ -58,22 +58,22 @@ export default function StudioProjects() {
       <RefreshWhile active={busy} ms={3000} />
       <div className="lf-row lf-row--between lf-row--wrap"><h1 className="lf-title">{t('Works')}</h1>
         <div className="lf-row"><LinkButton href="/studio/import/new" icon={<Import size={16} />}>{t('Import')}</LinkButton><LinkButton href="/studio/projects/new" variant="primary" icon={<Plus size={16} />}>{t('New work')}</LinkButton></div></div>
-      {picking && <Alert tone="info" title={t('Pick a project to upload a new model version')} />}
-      <QueryTabs name="status" value={tab} label={t('Project status')} tabs={[['all', t('All'), counts.all], ['draft', t('Draft'), counts.draft], ['published', t('Published'), counts.published], ...(counts.private || tab === 'private' ? [['private', t('Private'), counts.private] as [string, string, number]] : []), ['archived', t('Archived'), counts.archived]]} />
+      {picking && <Alert tone="info" title={t('Pick a work to upload a new model version')} />}
+      <QueryTabs name="status" value={tab} label={t('Work status')} tabs={[['all', t('All'), counts.all], ['draft', t('Draft'), counts.draft], ['published', t('Published'), counts.published], ...(counts.private || tab === 'private' ? [['private', t('Private'), counts.private] as [string, string, number]] : []), ['archived', t('Archived'), counts.archived]]} />
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
         <QuerySearch value={q} placeholder={t('Search your works')} />
         <QuerySelect name="sort" value={sort === 'edited' ? '' : sort} label={t('Sort')} options={[['', t('Last edited')], ['title', t('Title')], ['feedback', t('Most feedback')]]} />
       </div>
       {picked.length > 0 && (
-        <div className="lf-sp__bulk" role="region" aria-label={t('Selected projects')}>
+        <div className="lf-sp__bulk" role="region" aria-label={t('Selected works')}>
           <b>{t('{n} selected', { n: picked.length })}</b>
           <PublishSelected list={toPublish} onDone={(failed) => setSel(new Set(failed))} />
           <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>{t('Clear selection')}</Button>
         </div>
       )}
       {list.length === 0 ? (counts.all === 0
-        ? <EmptyState title={t('No projects yet')} description={t('A project holds your photos, the 3D model and its versions, and the feedback people leave on it.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New project')}</LinkButton>} />
-        : <EmptyState title={t('No projects match')} description={t('Try another word or status.')} actions={<LinkButton href="/studio/projects">{t('Clear filters')}</LinkButton>} />) : (
+        ? <EmptyState title={t('No works yet')} description={t('A work holds your photos, the 3D model and its versions, and the feedback people leave on it.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
+        : <EmptyState title={t('No works match')} description={t('Try another word or status.')} actions={<LinkButton href="/studio/projects">{t('Clear filters')}</LinkButton>} />) : (
         <div className="lf-sp__tablewrap">
           <table className="lf-table lf-sp__table">
             <thead><tr><th className="lf-sp__check"><Checkbox aria-label={t('Select all')} checked={picked.length === list.length} indeterminate={picked.length > 0 && picked.length < list.length} onChange={(e) => setSel(e.currentTarget.checked ? new Set(list.map((p) => p.id)) : new Set())} /></th><th>{t('Work')}</th><th>{t('Status')}</th><th>{t('Visibility')}</th><th>{t('Links')}</th><th>{t('Model')}</th><th>{t('Updated')}</th><th aria-label={t('Actions')} /></tr></thead>

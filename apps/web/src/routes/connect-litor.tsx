@@ -18,9 +18,9 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Connect Litor');
 
 const CAN = [
-  [Boxes, 'See your projects and their versions'],
+  [Boxes, 'See your works and their versions'],
   [Upload, 'Upload new versions, and publish the ones you choose'],
-  [MessageSquare, 'Read the feedback on your projects and reply'],
+  [MessageSquare, 'Read the feedback on your works and reply'],
 ] as const;
 
 export default function ConnectLitorPage() {

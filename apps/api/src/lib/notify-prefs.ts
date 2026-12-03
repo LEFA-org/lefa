@@ -4,13 +4,13 @@ import type { NotificationPrefs } from '@lefa/db';
 
 /** 설정 표의 한 줄 = 알림 종류 하나 */
 export const EVENTS = [
-  { kind: 'annotation', label: '3D comments on my work', description: 'Pins on your projects and posts', inApp: true, email: true },
+  { kind: 'annotation', label: '3D comments on my work', description: 'Pins on your works and posts', inApp: true, email: true },
   { kind: 'reply', label: 'Replies to my comments', description: 'Including 3D threads you joined', inApp: true, email: true },
   { kind: 'resolved', label: 'My comment was resolved', inApp: true, email: false },
   { kind: 'comment', label: 'Comments', inApp: true, email: false },
   { kind: 'like', label: 'Likes', inApp: true, email: false },
   { kind: 'follow', label: 'New followers', inApp: true, email: false },
-  { kind: 'project_update', label: 'Updates to saved projects', description: 'New versions and instructions', inApp: true, email: true },
+  { kind: 'project_update', label: 'Updates to saved works', description: 'New versions and instructions', inApp: true, email: true },
   // 가져오기가 끝났거나 실패했을 때 — 한 줄 설정이 import_failed도 함께 다룬다
   { kind: 'import_done', label: 'Imports', description: 'When an import from Instagram or your files finishes or fails', inApp: true, email: true },
 ] as const satisfies readonly { kind: string; label: string; description?: string; inApp: boolean; email: boolean }[];

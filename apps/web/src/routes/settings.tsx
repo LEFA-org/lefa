@@ -95,7 +95,7 @@ const STATUS = { open: ['In review', 'info'], reviewed: ['Action taken', 'succes
 
 function ReportList({ reports }: { reports: Reports }) {
   const t = useT();
-  if (!reports.length) return <p className="lf-caption">{t('You haven’t reported anything. Use “Report” in a post, project or profile menu when something breaks the rules.')}</p>;
+  if (!reports.length) return <p className="lf-caption">{t('You haven’t reported anything. Use “Report” in a post, work or profile menu when something breaks the rules.')}</p>;
   return (
     <ul className="lf-blocklist">{reports.map((r) => {
       const [s, tone] = STATUS[r.status];

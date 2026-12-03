@@ -36,7 +36,7 @@ export default function CreatorsPage() {
       </div>
       {list.length === 0 ? (
         <>
-          <EmptyState icon={<Users size={20} />} title={q ? t('No creators match “{q}”', { q }) : t('No creators yet')} description={q ? t('Try a name, a handle, or a theme like “space”.') : t('Creators show up here once they publish a project.')}
+          <EmptyState icon={<Users size={20} />} title={q ? t('No creators match “{q}”', { q }) : t('No creators yet')} description={q ? t('Try a name, a handle, or a theme like “space”.') : t('Creators show up here once they publish a work.')}
             actions={q ? <><LinkButton href={qs({ q: '' })}>{t('Clear search')}</LinkButton><LinkButton href="/creators?sort=popular" variant="primary">{t('Browse popular')}</LinkButton></> : undefined} />
           {popular && popular.length > 0 && (
             <section className="lf-stack" style={{ marginTop: 48 }} aria-label={t('Popular creators')}>

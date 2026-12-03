@@ -8,7 +8,7 @@ export function MobileSearch({ initial = '' }: { initial?: string }) {
   const [q, setQ] = useState(initial); const router = useRouter(); const t = useT();
   return (
     <form className="lf-mobile-only" style={{ marginBottom: 16 }} role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/search?q=${encodeURIComponent(q.trim())}`); }}>
-      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search projects, posts and creators')} aria-label={t('Search')} autoFocus={!initial} />
+      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search works, posts and creators')} aria-label={t('Search')} autoFocus={!initial} />
     </form>
   );
 }

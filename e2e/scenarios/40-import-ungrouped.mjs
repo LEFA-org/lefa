@@ -54,7 +54,7 @@ export default {
     expect(await p.locator('.lf-im-item select[aria-label="Role"]').first().inputValue() === 'post', 'a post’s role does not start as Post');
     expect(await groups.nth(0).locator('.lf-im-item__thumb--pick[data-cover]').count() === 1, 'a group has no bordered cover');
     await shot('organize');
-    await p.getByRole('button', { name: 'Review projects' }).click();
+    await p.getByRole('button', { name: 'Review works' }).click();
     await p.waitForURL(/\/review$/, { timeout: 15000 });
 
     // 검토: 세 프로젝트 초안 (묶음 둘 + 묶지 않은 하나), 게시물 줄이 보인다

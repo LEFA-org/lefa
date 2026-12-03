@@ -72,7 +72,7 @@ export default {
     expect(await items.nth(2).locator('.lf-im-item__thumb--pick').count() === 0, 'a build log post can still be picked as the cover');
     expect((await covers()).join() === 'true,false,false', 'the cover changed when other roles did');
     await shot('roles');
-    await p.getByRole('button', { name: 'Review projects' }).click();
+    await p.getByRole('button', { name: 'Review works' }).click();
     await p.waitForURL(/\/review$/, { timeout: 15000 });
     await p.getByRole('tab').first().waitFor({ timeout: 15000 });
     expect(await p.getByText(/^1 post · public right away · shown in the project’s Build log tab$/).count() === 1, 'the review does not show exactly one public post');

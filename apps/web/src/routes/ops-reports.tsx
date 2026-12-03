@@ -73,7 +73,7 @@ function InstructionProblems({ data, tab }: { data: D['instructions']; tab: stri
       </div>
       <p className="lf-caption">Reported to the creator, who handles them. Staff only read these.</p>
       {data.rows.length ? (
-        <div className="lf-panel lf-cm-flush"><table className="lf-table"><thead><tr><th>Project</th><th>Problem</th><th>Where</th><th>Reporter</th><th>Creator</th><th className="lf-num">Reported</th><th>Status</th></tr></thead>
+        <div className="lf-panel lf-cm-flush"><table className="lf-table"><thead><tr><th>Work</th><th>Problem</th><th>Where</th><th>Reporter</th><th>Creator</th><th className="lf-num">Reported</th><th>Status</th></tr></thead>
           <tbody>{data.rows.map((r) => { const [label, tone] = IR_STATE[r.status] ?? ['Open', 'warning'];
             return <tr key={r.id}>
               <td><Link href={`/projects/${r.projectId}?tab=instructions${r.revision !== null ? `&v=${r.revision}` : ''}`}>{r.projectTitle}</Link></td>

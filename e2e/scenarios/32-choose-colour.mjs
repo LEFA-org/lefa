@@ -19,7 +19,7 @@ export default {
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Colours');
     await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const id = p.url().split('?')[0].split('/').pop();
     await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', file);

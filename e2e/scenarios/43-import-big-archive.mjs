@@ -49,7 +49,7 @@ export default {
       const m = /(\d+) photos/.exec(await g.locator('header').innerText());
       expect(m && Number(m[1]) <= 80, `a group has ${m?.[1]} photos, more than a project should get`);
     }
-    await p.getByRole('button', { name: 'Review projects' }).click();
+    await p.getByRole('button', { name: 'Review works' }).click();
     await p.waitForURL(/\/review$/, { timeout: 30000 });
     await p.getByRole('tab').first().waitFor({ timeout: 30000 });
     await p.getByText('I own these photos').click();

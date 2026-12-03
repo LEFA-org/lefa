@@ -12,7 +12,7 @@ import type { ProjectVisibility } from '@api/lib/view';
 const CHOICES = [
   ['public', 'Public', 'Everyone, including search engines. Shown in Explore, search and on your profile.', Globe],
   ['unlisted', 'Link-only', 'Only people with the link. Not in Explore, search or your profile, and not indexed.', Link2],
-  ['private', 'Private', 'Only you. This unpublishes the project.', Lock],
+  ['private', 'Private', 'Only you. This unpublishes the work.', Lock],
 ] as const;
 
 export function VisibilityChoice({ id, status, visibility }: { id: string; status: string; visibility: ProjectVisibility }) {

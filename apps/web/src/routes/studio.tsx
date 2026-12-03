@@ -58,7 +58,7 @@ export default function StudioHome() {
         <div className="lf-stack" style={{ gap: 2 }}><h1 className="lf-title">{t('Welcome back, {name}', { name: displayName.split(' ')[0]! })}</h1><span className="lf-caption">{t('Pick up where you left off')}</span></div>
         <div className="lf-row lf-row--wrap">
           {gs.newbie && !gs.show && <LinkButton href="/studio?start=1" variant="ghost" icon={<Rocket size={16} />}>{t('Your first work')}</LinkButton>}
-          <LinkButton href="/studio/projects/new" icon={<FolderPlus size={16} />}>{t('New project')}</LinkButton>
+          <LinkButton href="/studio/projects/new" icon={<FolderPlus size={16} />}>{t('New work')}</LinkButton>
           <LinkButton href="/studio/posts/new" variant="primary" icon={<Plus size={16} />}>{t('New post')}</LinkButton>
         </div>
       </div>
@@ -71,14 +71,14 @@ export default function StudioHome() {
       <div className="lf-sd__grid">
         <div className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack" aria-label={t('Continue working')} style={{ gap: 12 }}>
-            <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Continue working')}</h2><Link href="/studio/projects" className="lf-row lf-caption" style={{ gap: 4 }}>{t('All projects')} <ArrowRight size={14} /></Link></div>
-            {work.length === 0 ? <EmptyState icon={<Box size={20} />} title={t('Nothing in progress')} description={t('Start a project, add photos, and upload a model from Studio, LDraw or Litor.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New project')}</LinkButton>} />
+            <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Continue working')}</h2><Link href="/studio/projects" className="lf-row lf-caption" style={{ gap: 4 }}>{t('All works')} <ArrowRight size={14} /></Link></div>
+            {work.length === 0 ? <EmptyState icon={<Box size={20} />} title={t('Nothing in progress')} description={t('Start a work, add photos, and upload a model from Studio, LDraw or Litor.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
               : work.map((w) => (
                 <div key={w.id} className="lf-sd__work">
                   <span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{w.thumb && <img src={w.thumb} alt="" />}</span>
                   <div className="lf-grow" style={{ minWidth: 0 }}>
                     <div className="lf-row" style={{ gap: 8 }}><b className="lf-clamp1" style={{ fontWeight: 500, fontSize: 14 }}>{w.kind === 'post' && w.title === 'Untitled post' ? t('Untitled post') : w.title}</b>{w.kind === 'project' ? <StatusTag status={w.status} /> : <Tag color="neutral" dot>{t('Draft')}</Tag>}</div>
-                    <div className="lf-caption">{[w.kind === 'project' ? t('Project') : t.ctx('Post', 'noun'), detail(w.detail), t('Edited {ago}', { ago: agoText(t, w.updatedAt) })].filter(Boolean).join(' · ')}</div>
+                    <div className="lf-caption">{[w.kind === 'project' ? t('Work') : t.ctx('Post', 'noun'), detail(w.detail), t('Edited {ago}', { ago: agoText(t, w.updatedAt) })].filter(Boolean).join(' · ')}</div>
                   </div>
                   <LinkButton href={w.kind === 'project' ? `/studio/projects/${w.id}` : `/studio/posts/${w.id}`} size="sm">{t('Continue')}</LinkButton>
                 </div>
@@ -101,7 +101,7 @@ export default function StudioHome() {
 
         <section className="lf-panel lf-stack" aria-label={t('Recent 3D comments')} style={{ gap: 14, alignSelf: 'flex-start' }}>
           <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Recent 3D comments')}</h2><span className="lf-caption">{review ? t('{n} need review after a model update', { n: review }) : t('Comments pinned to parts of your models')}</span></div>
-          {recent.length === 0 ? <p className="lf-caption">{t('Nothing open. Pinned 3D comments on your projects show up here.')}</p> : recent.map((f) => (
+          {recent.length === 0 ? <p className="lf-caption">{t('Nothing open. Pinned 3D comments on your works show up here.')}</p> : recent.map((f) => (
             <Link key={f.commentId} href={`/studio/feedback?c=${f.commentId}${f.status === 'needs_review' ? '&status=needs_review' : ''}`} className="lf-sd__pin">
               <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
               <div className="lf-grow lf-stack" style={{ gap: 4, minWidth: 0 }}>

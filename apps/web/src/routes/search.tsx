@@ -64,7 +64,7 @@ export default function SearchPage() {
           {tab === 'projects' && projects && cats && <GalleryToolbar categories={cats.map((c) => c.name)} total={projects.total} keep={['q', 'tab']} />}
           {tab === 'projects' && projects && (projects.items.length > 0
             ? <div className="lf-grid">{projects.items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
-            : <EmptyState icon={<Search size={20} />} title={t('No projects match these filters')} description={t('Remove a filter to see more.')} />)}
+            : <EmptyState icon={<Search size={20} />} title={t('No works match these filters')} description={t('Remove a filter to see more.')} />)}
           {tab === 'creators' && people && (people.length > 0
             ? <div className="lf-people">{people.map((c) => (
               <div key={c.id} className="lf-row lf-panel" style={{ gap: 12 }}>
@@ -72,10 +72,10 @@ export default function SearchPage() {
                 <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory ?? t('Creator'), t.plural(c.followers, 'follower')].join(' · ')}</div></Link>
                 {vid !== c.id && <FollowButton userId={c.id} following={c.following} />}
               </div>))}</div>
-            : <EmptyState icon={<Search size={20} />} title={t('No creators match “{q}”', { q })} description={t('Try the Projects or Posts tab.')} />)}
+            : <EmptyState icon={<Search size={20} />} title={t('No creators match “{q}”', { q })} description={t('Try the Works or Posts tab.')} />)}
           {tab === 'posts' && posts && (posts.length > 0
             ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((p) => <PostCard key={p.id} p={p} viewerId={vid} />)}</div>
-            : <EmptyState icon={<Search size={20} />} title={t('No posts match “{q}”', { q })} description={t('Try the Projects or Creators tab.')} />)}
+            : <EmptyState icon={<Search size={20} />} title={t('No posts match “{q}”', { q })} description={t('Try the Works or Creators tab.')} />)}
         </div>
       )}
     </main>
@@ -85,8 +85,8 @@ export default function SearchPage() {
 function PopularProjects({ items }: { items: Parameters<typeof ProjectCard>[0]['p'][] }) {
   const t = useT();
   return (
-    <section className="lf-stack" aria-label={t('Popular projects')} style={{ marginTop: 48 }}>
-      <h2 className="lf-h2">{t('Popular projects')}</h2>
+    <section className="lf-stack" aria-label={t('Popular works')} style={{ marginTop: 48 }}>
+      <h2 className="lf-h2">{t('Popular works')}</h2>
       <div className="lf-grid">{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
     </section>
   );

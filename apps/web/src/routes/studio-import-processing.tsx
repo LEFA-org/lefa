@@ -21,7 +21,7 @@ export default function ImportProcessing() {
   const line = (g: (typeof groups)[number]) => {
     const its = items.filter((i) => i.groupId === g.id); const n = its.reduce((a, i) => a + i.media.length, 0); const logs = g.mode !== 'post' && its.some((i) => i.role === 'build_log' || i.alsoBuildLog) ? 1 : 0;
     const into = projects.find((p) => p.id === g.targetProjectId)?.title;
-    const dest = g.mode === 'existing' ? (into ? t('Adding to {title}', { title: into }) : t('Adding to your project')) : g.title;
+    const dest = g.mode === 'existing' ? (into ? t('Adding to {title}', { title: into }) : t('Adding to your work')) : g.title;
     return `${dest} · ${t.plural(n, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`;
   };
   return (

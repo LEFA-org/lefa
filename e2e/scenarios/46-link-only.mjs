@@ -11,7 +11,7 @@ export default {
     const title = `E2E Link Only ${Date.now().toString(36)}`;
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', title); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const id = p.url().split('?')[0].split('/').pop(); const page = `${base}/projects/${id}`;
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
@@ -71,7 +71,7 @@ export default {
     const status = async () => (await anon.request.get(page)).status();
     expect(await status() === 404, 'the unpublished page is still there');
     await p.goto(`${base}/studio/projects/${id}?tab=publish`);
-    await p.getByRole('region', { name: 'Delete project' }).getByRole('button', { name: 'Delete' }).click();
+    await p.getByRole('region', { name: 'Delete work' }).getByRole('button', { name: 'Delete' }).click();
     await Promise.all([p.waitForURL(/\/studio\/projects\?deleted=1/, { timeout: 10000 }), confirmDialog(p)]);
     expect(await status() === 404, 'the deleted page is still there');
     await anonCtx.close();

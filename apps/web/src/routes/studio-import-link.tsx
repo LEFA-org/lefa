@@ -16,7 +16,7 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Link one post');
 
 const WORKS: [typeof Play, string, string][] = [
-  [Play, 'YouTube · Vimeo', 'Play on your project page'], [Camera, 'Instagram · Flickr', 'Shown as a link to the post'],
+  [Play, 'YouTube · Vimeo', 'Play on your work page'], [Camera, 'Instagram · Flickr', 'Shown as a link to the post'],
   [Blocks, 'Rebrickable', 'Shown as a link to the MOC; its parts list comes from a CSV'], [Globe, 'Other pages', 'Shown as a link with the page title'],
 ];
 
@@ -67,7 +67,7 @@ export default function ImportLink() {
                 </span>
                 <Tag color={link.video ? 'info' : 'neutral'}>{link.video ? t('Plays on Lefa') : t('Link only')}</Tag>
               </div>
-              <span className="lf-caption">{link.video ? t('The video stays on {site}. Lefa shows {site}’s player on your project page.', { site: link.site }) : t('Lefa shows this as a link. Photos stay where they are.')}</span>
+              <span className="lf-caption">{link.video ? t('The video stays on {site}. Lefa shows {site}’s player on your work page.', { site: link.site }) : t('Lefa shows this as a link. Photos stay where they are.')}</span>
             </section>
           )}
           {link?.site === 'Rebrickable' && (
@@ -81,11 +81,11 @@ export default function ImportLink() {
           <section className="lf-panel lf-stack" style={{ gap: 12, padding: 16 }} aria-label={t('Where should it go?')}>
             <b>{t('Where should it go?')}</b>
             <div role="radiogroup" aria-label={t('Where should it go?')} className="lf-stack" style={{ gap: 8 }}>
-              <Radio name="dest" checked={mode === 'new'} onChange={() => setMode('new')} label={t('Start a new project draft')} />
-              <Radio name="dest" checked={mode === 'existing'} disabled={!projects.length} onChange={() => setMode('existing')} label={t('Add to one of my projects')} />
+              <Radio name="dest" checked={mode === 'new'} onChange={() => setMode('new')} label={t('Start a new work draft')} />
+              <Radio name="dest" checked={mode === 'existing'} disabled={!projects.length} onChange={() => setMode('existing')} label={t('Add to one of my works')} />
             </div>
             {mode === 'existing' && projects.length > 0 && (
-              <NativeSelect aria-label={t('Project')} value={projectId} onChange={(e) => setProjectId(e.currentTarget.value)}>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
+              <NativeSelect aria-label={t('Work')} value={projectId} onChange={(e) => setProjectId(e.currentTarget.value)}>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
             )}
             {mode === 'new' && <span className="lf-caption">{t('The draft takes the link’s title. Add photos and details in Studio.')}</span>}
           </section>
@@ -96,7 +96,7 @@ export default function ImportLink() {
           <span className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>{t('To bring photos over, upload your Instagram archive or the photo files instead.')}</span>
         </aside>
       </div>
-      <SelectionBar left={link ? (dest ? t('Adds to {title}', { title: dest }) : t('New project draft')) : t('Paste a link first')} sub={t('Link only · nothing is copied')}
+      <SelectionBar left={link ? (dest ? t('Adds to {title}', { title: dest }) : t('New work draft')) : t('Paste a link first')} sub={t('Link only · nothing is copied')}
         back={<LinkButton href={target ? `/studio/import/new?project=${target.id}` : '/studio/import/new'} variant="ghost">{t('Back')}</LinkButton>}
         next={<Button variant="primary" disabled={!link || (mode === 'existing' && !projectId)} loading={saving} onClick={save}>{t('Add link')}</Button>} />
     </div>

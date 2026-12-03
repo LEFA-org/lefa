@@ -49,7 +49,7 @@ export default function NotificationsPage() {
           <TabPanel value={filter}>
         {list.length === 0 ? (
           <EmptyState icon={<Bell size={20} />} title={filter === 'all' ? t('You’re all caught up') : t('Nothing here yet')}
-            description={t('Likes, comments, pinned 3D comments, new versions of projects you saved and your parts quotes show up here.')} />
+            description={t('Likes, comments, pinned 3D comments, new versions of works you saved and your parts quotes show up here.')} />
         ) : (
           <div className="lf-notifs__panel">
             {([['Today', today], ['Earlier', earlier]] as const).map(([label, group]) => group.length > 0 && (
@@ -67,7 +67,7 @@ export default function NotificationsPage() {
         <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('Opening a 3D comment')}>
           <h2 className="lf-h2" style={{ fontSize: 15 }}>{t('Opening a 3D comment')}</h2>
           <ol className="lf-notifs__steps">
-            <li><span>1</span>{t('Opens the post or project')}</li>
+            <li><span>1</span>{t('Opens the post or work')}</li>
             <li><span>2</span>{t('Loads the model version it was written on')}</li>
             <li><span>3</span>{t('Selects the pin and shows the thread')}</li>
           </ol>
@@ -75,7 +75,7 @@ export default function NotificationsPage() {
         <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('3D comment alerts')}>
           <div className="lf-stack" style={{ gap: 2 }}>
             <h2 className="lf-h2" style={{ fontSize: 15 }}>{t('3D comment alerts')}</h2>
-            <p className="lf-caption">{pinsOn ? (pinsScope === 'published' ? t('On for your published projects') : t('On for all your projects')) : t('Off')}</p>
+            <p className="lf-caption">{pinsOn ? (pinsScope === 'published' ? t('On for your published works') : t('On for all your works')) : t('Off')}</p>
           </div>
           <div><Link href="/settings/notifications" className="ult-button" data-variant="secondary" data-size="sm"><span className="ult-button__label">{t('Notification settings')}</span><span className="ult-button__icon" aria-hidden><ArrowRight size={14} /></span></Link></div>
         </section>
@@ -105,7 +105,7 @@ function Row({ n }: { n: NotificationItem }) {
     : n.kind === 'moderation' || n.kind === 'support'
       ? <>{n.verb}{n.subject && <> <b>{n.subject}</b></>}</>
     : n.kind === 'project_update'
-      ? <><b>{n.subject}</b>{n.version ? t(', a project you saved, was updated to v{version}', { version: n.version }) : t(', a project you saved, was updated')}</>
+      ? <><b>{n.subject}</b>{n.version ? t(', a work you saved, was updated to v{version}', { version: n.version }) : t(', a work you saved, was updated')}</>
       : <>{who}{n.others > 0 && <> {t.ctx('and', 'others')} <b>{t.plural(n.others, 'other')}</b></>} {n.kind.startsWith('instructions_') || n.kind === 'build_record' ? t(n.verb) : n.verb}{n.subject && <> <b>{n.subject}</b></>}</>;
   const body = (
     <>

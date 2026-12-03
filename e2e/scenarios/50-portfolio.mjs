@@ -30,7 +30,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/login')), p.click('button[type=submit]')]);
   await p.goto(`${base}/studio/projects/new`);
   await p.fill('input[name=title]', `E2E draft ${stamp}`); await p.selectOption('select[name=category]', 'Space');
-  await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+  await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
 
   await p.goto(`${base}/studio/portfolio`);
   await p.getByRole('heading', { name: 'Portfolio', level: 1 }).first().waitFor();

@@ -44,12 +44,12 @@ export default function ImportReview() {
   const galleryOf = (id: string) => (byGroup.get(id) ?? []).filter((i) => (i.role !== 'build_log' || i.alsoGallery)).reduce((n, i) => n + i.media.length, 0);
   const roomOf = (g: (typeof pending)[number]) => (g.mode === 'post' ? Infinity : g.mode === 'project' ? MAX_GALLERY : Math.max(0, MAX_GALLERY - (projects.find((p) => p.id === g.targetProjectId)?.photos ?? 0)));
   const over = pending.filter((g) => galleryOf(g.id) > roomOf(g));
-  const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, ig ? 'post' : 'post draft'), nExisting > 0 && t('{n} added to projects', { n: nExisting })].filter(Boolean).join(' · ');
+  const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, ig ? 'post' : 'post draft'), nExisting > 0 && t('{n} added to works', { n: nExisting })].filter(Boolean).join(' · ');
   async function go() {
     // 알림은 오른쪽 아래 토스트로 (그 자리에 계속 있는 안내는 화면 안에도 남긴다)
     const fail = (msg: string) => { setError(msg); toast({ title: msg, tone: 'danger' }); };
     if (!rights) { fail(t('Confirm that you own or have permission to post these photos.')); return; }
-    if (pending.some((g) => g.mode !== 'existing' && !edits[g.id]!.title.trim())) { fail(t('Every project needs a title.')); return; }
+    if (pending.some((g) => g.mode !== 'existing' && !edits[g.id]!.title.trim())) { fail(t('Every work needs a title.')); return; }
     setBusy(true); setError(null);
     const r = await createDrafts(job.id, pending.map((g) => ({ id: g.id, ...edits[g.id]! })), rights);
     if (r?.error) { fail(r.error); setBusy(false); return; }
@@ -58,16 +58,16 @@ export default function ImportReview() {
   }
   if (!pending.length) return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={3} title={t('Review your projects')} />
+      <StepHead step={3} title={t('Review your works')} />
       <Alert tone="warning" title={t('Nothing to create')}>{t('Go back and put at least one post in a group.')}</Alert>
       <LinkButton href={`/studio/import/${job.id}/organize`}>{t('Back to organize')}</LinkButton>
     </div>
   );
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={3} title={t('Review your projects')} sub={ig ? t('Check the details. Projects are created as drafts — you publish them from Studio. Your Instagram posts are published right away.') : t('Check the details. Everything is created as a draft — you publish from Studio.')} />
+      <StepHead step={3} title={t('Review your works')} sub={ig ? t('Check the details. Works are created as drafts — you publish them from Studio. Your Instagram posts are published right away.') : t('Check the details. Everything is created as a draft — you publish from Studio.')} />
       <Tabs value={tab} defaultValue={pending[0]!.id} onValueChange={setTab}>
-        <TabList aria-label={t('Projects')}>{pending.map((g) => { const into = projects.find((p) => p.id === g.targetProjectId)?.title; return <Tab key={g.id} value={g.id}>{g.mode === 'existing' ? (into ? t('Adds to {title}', { title: into }) : t('Adds to a project')) : edits[g.id]!.title || t('Untitled')}</Tab>; })}</TabList>
+        <TabList aria-label={t('Works')}>{pending.map((g) => { const into = projects.find((p) => p.id === g.targetProjectId)?.title; return <Tab key={g.id} value={g.id}>{g.mode === 'existing' ? (into ? t('Adds to {title}', { title: into }) : t('Adds to a work')) : edits[g.id]!.title || t('Untitled')}</Tab>; })}</TabList>
       </Tabs>
       {pending.filter((g) => g.id === tab).map((g) => {
         const its = byGroup.get(g.id) ?? []; const e = edits[g.id]!;
@@ -85,8 +85,8 @@ export default function ImportReview() {
               {cover && <span className="lf-caption">{g.mode === 'post' ? t('First photo') : t('Cover')} · {t('from “{title}”', { title: captionTitle(cover.caption, t) })}</span>}
             </div>
             <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
-              {g.mode === 'project' && gallery.length > MAX_GALLERY && <Alert tone="danger" title={t('This group has {n} photos', { n: gallery.length })}>{t('A project holds up to {max}. Go back to Organize and split it into two projects.', { max: MAX_GALLERY })}</Alert>}
-              <Field label={g.mode === 'post' ? t('Post title (for your list only)') : t('Project title')} required><Input value={e.title} maxLength={120} onChange={(x) => set(g.id, { title: x.currentTarget.value })} /></Field>
+              {g.mode === 'project' && gallery.length > MAX_GALLERY && <Alert tone="danger" title={t('This group has {n} photos', { n: gallery.length })}>{t('A work holds up to {max}. Go back to Organize and split it into two works.', { max: MAX_GALLERY })}</Alert>}
+              <Field label={g.mode === 'post' ? t('Post title (for your list only)') : t('Work title')} required><Input value={e.title} maxLength={120} onChange={(x) => set(g.id, { title: x.currentTarget.value })} /></Field>
               <Field label={g.mode === 'post' ? t('Post text') : t('Description')} helper={g.mode === 'post' ? undefined : t('From the latest post’s caption. Edit freely.')}>
                 <Textarea value={e.description} rows={5} maxLength={10000} onChange={(x) => set(g.id, { description: x.currentTarget.value })} />
               </Field>
@@ -96,21 +96,21 @@ export default function ImportReview() {
                   <Field label={t('Tags')}><TagInput aria-label={t('Tags')} value={e.tags} onChange={(tags) => set(g.id, { tags: tags.slice(0, 12) })} placeholder={t('Add a tag')} transform={(raw) => raw.replace(/^#/, '').toLowerCase().replace(/[^a-z0-9-]/g, '') || null} /></Field>
                 </div>
               )}
-              <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label={t('Project content')}>
-                <b>{g.mode === 'post' ? t('Post content') : t('Project content')}</b>
+              <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label={t('Work content')}>
+                <b>{g.mode === 'post' ? t('Post content') : t('Work content')}</b>
                 {((g.mode === 'post'
                   ? [['Photos', t.plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
-                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', posts.length ? `${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the project’s Build log tab')}` : t('Nothing'), posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
+                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', posts.length ? `${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the work’s Build log tab')}` : t('Nothing'), posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
                     ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
                 ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
               <span className="lf-row lf-caption" style={{ gap: 6 }}>{job.source === 'instagram' ? <Camera size={14} /> : <FolderUp size={14} />}
-                {job.source === 'instagram' ? `${t('Original source: Instagram')}${job.stats.account ? ` @${job.stats.account}` : ''} · ${t.plural(its.length, 'post')}${g.mode === 'post' ? '' : ` · ${t('shown on the project page')}`}` : t('From your files · {photos}', { photos: t.plural(its.length, 'photo') })}</span>
+                {job.source === 'instagram' ? `${t('Original source: Instagram')}${job.stats.account ? ` @${job.stats.account}` : ''} · ${t.plural(its.length, 'post')}${g.mode === 'post' ? '' : ` · ${t('shown on the work page')}`}` : t('From your files · {photos}', { photos: t.plural(its.length, 'photo') })}</span>
             </div>
           </div>
         );
       })}
-      {ig && <Alert tone="warning" title={t('Your posts will be public right away')}>{t('Every post you import from Instagram is published on Lefa as soon as it’s created, and anyone can see it. Projects stay drafts until you publish them. You can hide or delete any post later in Studio › Posts.')}</Alert>}
+      {ig && <Alert tone="warning" title={t('Your posts will be public right away')}>{t('Every post you import from Instagram is published on Lefa as soon as it’s created, and anyone can see it. Works stay drafts until you publish them. You can hide or delete any post later in Studio › Posts.')}</Alert>}
       <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own these photos, or have permission to post them on Lefa.')} />
       {error && <Alert tone="danger" title={error} />}
       <SelectionBar left={label} sub={over.length ? (over.length === 1 ? t('Fix {name} first', { name: over[0]!.mode === 'existing' ? projects.find((p) => p.id === over[0]!.targetProjectId)?.title ?? t('one group') : edits[over[0]!.id]!.title }) : t('Fix {n} groups first', { n: over.length })) : `${t.plural(photos, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`}
@@ -131,11 +131,11 @@ function MergeSummary({ its, dest, room, source, account }: { its: ImportItemVie
   const dated = its.filter((i) => i.takenAt).map((i) => i.takenAt!);
   const span = dated.length ? (dated[0] === dated.at(-1) ? day(t, dated[0]!) : `${day(t, dated[0]!)} – ${day(t, dated.at(-1)!)}`) : null;
   const full = gallery.length > room;
-  const name = dest?.title ?? t('your project');
+  const name = dest?.title ?? t('your work');
   const ig = source === 'instagram';
   const added: [string, string, boolean][] = [
     ['Gallery', gallery.length ? `+${t.plural(gallery.length, 'photo')} · ${t('{from} → {to} of {max}', { from: dest?.photos ?? 0, to: (dest?.photos ?? 0) + gallery.length, max: MAX_GALLERY })}` : t('Nothing'), full],
-    ['Posts', posts.length ? `+${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the project’s Build log tab')}` : t('Nothing'), false],
+    ['Posts', posts.length ? `+${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the work’s Build log tab')}` : t('Nothing'), false],
     ['Build log', log.length ? `+${t.plural(1, ig ? 'post' : 'draft post')}${ig ? ` · ${t('public right away')}` : ''} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
     ...(ig ? [['Original sources', `Instagram${account ? ` @${account}` : ''}`, false] as [string, string, boolean]] : []),
   ];
@@ -151,12 +151,12 @@ function MergeSummary({ its, dest, room, source, account }: { its: ImportItemVie
         <section className="lf-panel lf-row lf-im-dest" style={{ gap: 12 }} aria-label={t('Destination')}>
           <span className="lf-im-dest__thumb">{dest?.coverUrl && <img src={dest.coverUrl} alt="" />}</span>
           <div className="lf-stack lf-grow" style={{ gap: 4, minWidth: 0 }}>
-            <span className="lf-caption">{t('Adding to your project')}</span>
+            <span className="lf-caption">{t('Adding to your work')}</span>
             <span className="lf-row" style={{ gap: 8 }}><b className="lf-clamp1">{name}</b>{dest && <Tag color={dest.status === 'published' ? 'success' : 'neutral'}>{dest.status === 'published' ? t('Published') : dest.status === 'private' ? t('Private') : t('Draft')}</Tag>}</span>
             {dest && <span className="lf-caption">{[t('Gallery {n} of {max} photos', { n: dest.photos, max: MAX_GALLERY }), t.plural(dest.logs, 'build log post'), dest.version ? t('v{version} model', { version: dest.version }) : null].filter(Boolean).join(' · ')}</span>}
           </div>
         </section>
-        {full && <Alert tone="danger" title={t('{name} has room for {items}', { name, items: t.plural(room, 'more photo') })}>{t('A project holds up to {max} photos, and this adds {n}. Go back to Organize and move {extra} to another group or leave them out.', { max: MAX_GALLERY, n: gallery.length, extra: gallery.length - room })}</Alert>}
+        {full && <Alert tone="danger" title={t('{name} has room for {items}', { name, items: t.plural(room, 'more photo') })}>{t('A work holds up to {max} photos, and this adds {n}. Go back to Organize and move {extra} to another group or leave them out.', { max: MAX_GALLERY, n: gallery.length, extra: gallery.length - room })}</Alert>}
         <section className="lf-panel lf-stack lf-im-content" style={{ gap: 8 }} aria-label={t('What gets added')}>
           <b>{t('What gets added')}</b>
           {added.map(([k, v, bad]) => <div key={k} className="lf-row" style={{ gap: 8 }}><Plus size={16} className={bad ? 'lf-im-bad' : 'lf-im-ok'} /><span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className={`lf-caption${bad ? ' lf-im-bad' : ''}`}>{v}</span></div>)}

@@ -34,7 +34,7 @@ export default {
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Alpine');
     await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.locator('.lf-se__cover img').waitFor({ timeout: 10000 });
@@ -64,7 +64,7 @@ export default {
     await p.waitForLoadState('networkidle');
     for (let i = 0; i < 20 && (await role.inputValue()) !== 'build_log'; i++) { await role.selectOption('build_log'); await p.waitForTimeout(150); }
     expect((await role.inputValue()) === 'build_log', 'role did not change to build log');
-    await p.getByRole('button', { name: 'Review projects' }).click();
+    await p.getByRole('button', { name: 'Review works' }).click();
     await p.waitForURL(/\/review$/, { timeout: 10000 });
 
     // 요약: 무엇이 더해지고 무엇이 그대로인지

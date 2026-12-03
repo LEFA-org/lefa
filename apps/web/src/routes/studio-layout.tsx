@@ -49,7 +49,7 @@ export default function StudioLayout() {
                 <span className="ult-button__icon" aria-hidden><Plus size={16} /></span><span className="ult-button__label">{t('Create')}</span><span className="ult-button__icon" aria-hidden><ChevronDown size={16} /></span>
               </button>}>
               <MenuItem icon={<FilePlus2 size={16} />} onClick={() => router.push('/studio/posts/new')}>{t('New post')}</MenuItem>
-              <MenuItem icon={<FolderPlus size={16} />} onClick={() => router.push('/studio/projects/new')}>{t('New project')}</MenuItem>
+              <MenuItem icon={<FolderPlus size={16} />} onClick={() => router.push('/studio/projects/new')}>{t('New work')}</MenuItem>
               <MenuItem icon={<Upload size={16} />} onClick={() => router.push('/studio/projects?pick=upload')}>{t('Upload model version')}</MenuItem>
               <MenuItem icon={<Import size={16} />} onClick={() => router.push('/studio/import/new')}>{t('Import creations')}</MenuItem>
             </DropdownMenu>

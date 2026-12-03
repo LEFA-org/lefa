@@ -46,7 +46,7 @@ export function CollectionDialog({ open, onOpenChange, edit }: { open: boolean; 
       <div className="lf-stack" style={{ gap: 12 }}>
         <Field label={t('Name')}><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t('Castles to build')} /></Field>
         <Field label={t('Description')} optional><Textarea rows={2} maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
-        <Field label={t('Who can see it')} helper={vis === 'public' ? t('Shown on your profile. Only projects others can see appear in it.') : t('Only you.')}>
+        <Field label={t('Who can see it')} helper={vis === 'public' ? t('Shown on your profile. Only works others can see appear in it.') : t('Only you.')}>
           <SegmentedControl aria-label={t('Who can see it')} size="sm" value={vis} onValueChange={(v) => setVis(v as 'private' | 'public')} options={[{ value: 'private', label: t('Private') }, { value: 'public', label: t('Public') }]} />
         </Field>
       </div>

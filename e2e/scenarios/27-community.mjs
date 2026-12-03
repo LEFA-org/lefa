@@ -33,7 +33,7 @@ export default {
     await p.locator('a[href^="/projects/"]', { hasText: 'Himeji Castle' }).first().click(); await p.waitForURL(/\/projects\//);
     const project = p.url().split('?')[0];
     await p.getByRole('button', { name: 'More' }).first().click();
-    await p.getByRole('menuitem', { name: 'Report project' }).click();
+    await p.getByRole('menuitem', { name: 'Report work' }).click();
     await p.getByRole('dialog').getByText('Spam or advertising').click();
     await p.getByRole('dialog').getByRole('button', { name: 'Report' }).click();
     await p.getByText('Thanks — we’ll review it.').waitFor({ timeout: 5000 });

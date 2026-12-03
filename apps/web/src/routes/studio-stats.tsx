@@ -52,8 +52,8 @@ export default function Stats() {
           <div className="lf-row lf-row--between lf-caption"><span>{day(s.series[0]!.day)}</span><span>{day(s.series.at(-1)!.day)}</span></div>
         </section>
         {s.items.length > 0 && (
-          <div className="lf-panel lf-cstats__table" role="table" aria-label={t('By project or post')}>
-            <div role="row" className="lf-cstats__tr lf-caption"><span role="columnheader">{t('Project or post')}</span><span role="columnheader">{t('Views')}</span><span role="columnheader">{t('Saves')}</span><span role="columnheader">{t('Likes')}</span><span role="columnheader">{t('Comments')}</span></div>
+          <div className="lf-panel lf-cstats__table" role="table" aria-label={t('By work or post')}>
+            <div role="row" className="lf-cstats__tr lf-caption"><span role="columnheader">{t('Work or post')}</span><span role="columnheader">{t('Views')}</span><span role="columnheader">{t('Saves')}</span><span role="columnheader">{t('Likes')}</span><span role="columnheader">{t('Comments')}</span></div>
             {s.items.map((it) => (
               <div role="row" key={`${it.kind}:${it.id}`} className="lf-cstats__tr">
                 <span role="cell" className="lf-clamp1"><Link href={it.kind === 'post' ? `/posts/${it.id}` : `/projects/${it.id}`}>{it.title}</Link></span>

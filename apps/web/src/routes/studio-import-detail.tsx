@@ -49,7 +49,7 @@ export default function ImportDetail() {
           {!active && <Button variant="secondary" loading={busy} onClick={() => void act(() => clearImportFiles(job.id), t('Temporary files deleted'))}>{t('Delete temporary files')}</Button>}
           <DropdownMenu aria-label={t('Import actions')} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More')} />}>
             {active && <MenuItem onClick={async () => { if (await ask({ title: t('Cancel this import? Nothing more is created.'), confirmLabel: t('Cancel import'), cancelLabel: t('Back') })) void act(() => cancelImport(job.id), t('Import cancelled')); }}>{t('Cancel import')}</MenuItem>}
-            <MenuItem danger icon={<Trash2 size={16} />} disabled={job.status === 'fetching' || job.status === 'processing'} onClick={async () => { if (await ask({ title: t('Delete this import from your history? Projects it created stay.'), confirmLabel: t('Delete') })) void act(() => deleteImport(job.id), t('Import deleted'), '/studio/import/history'); }}>{t('Delete import')}</MenuItem>
+            <MenuItem danger icon={<Trash2 size={16} />} disabled={job.status === 'fetching' || job.status === 'processing'} onClick={async () => { if (await ask({ title: t('Delete this import from your history? Works it created stay.'), confirmLabel: t('Delete') })) void act(() => deleteImport(job.id), t('Import deleted'), '/studio/import/history'); }}>{t('Delete import')}</MenuItem>
           </DropdownMenu>
         </div>
       </div>
@@ -67,7 +67,7 @@ export default function ImportDetail() {
               return (
                 <li key={g.id} className="lf-im-job">
                   <span className="lf-im-item__thumb">{cover && !job.stats.tempCleared && <img src={cover.url} alt="" />}</span>
-                  <span className="lf-im-job__main"><b className="lf-clamp1">{g.title}</b><span className="lf-caption">{g.mode === 'post' ? t('Post draft') : g.mode === 'existing' ? t('Add to project') : t('Project draft')} · {t.plural(n, 'photo')}{g.error ? ` · ${g.error}` : ''}</span></span>
+                  <span className="lf-im-job__main"><b className="lf-clamp1">{g.title}</b><span className="lf-caption">{g.mode === 'post' ? t('Post draft') : g.mode === 'existing' ? t('Add to work') : t('Work draft')} · {t.plural(n, 'photo')}{g.error ? ` · ${g.error}` : ''}</span></span>
                   {g.status === 'done' ? <Tag color="success" dot>{t.ctx('Created', 'status')}</Tag> : g.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : <Tag color="neutral">{t('Waiting')}</Tag>}
                   {href && <LinkButton href={href} size="sm">{t('Open')}</LinkButton>}
                 </li>
