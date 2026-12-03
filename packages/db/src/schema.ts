@@ -82,7 +82,12 @@ export const profiles = pgTable('profiles', {
   interestsAskedAt: timestamp('interests_asked_at', { withTimezone: true }),
   // 가입 때 고른 쓰임: 만드는 사람(builder) · 구경하는 사람(explorer). 첫 화면과 안내를 고른다. 비공개
   role: text('role').$type<'builder' | 'explorer'>(),
-}, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`)]);
+  // Studio › Portfolio (PTF-06): 프로필의 작품 순서 — 최신순(recent) 또는 직접 정한 순서(custom, works_order 순, 없는 것은 앞에 최신순). 고정한 작품은 늘 맨 위
+  worksSort: text('works_sort').$type<'recent' | 'custom'>().notNull().default('recent'),
+  worksOrder: uuid('works_order').array().notNull().default(sql`'{}'::uuid[]`),
+  // 프로필에 보이는 컬렉션 순서 (없는 것은 뒤에 최근 고친 순)
+  collectionOrder: uuid('collection_order').array().notNull().default(sql`'{}'::uuid[]`),
+}, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`), check('profiles_works_sort_check', sql`${t.worksSort} in ('recent', 'custom')`)]);
 
 export const follows = pgTable('follows', {
   followerId: uuid('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

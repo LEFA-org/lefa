@@ -7,7 +7,7 @@ import type { ProfileLink } from '@lefa/db';
 
 // 프로필의 이름 붙은 링크 (S1 · PTF-03 · 06): Settings › Profile에서 종류 · 이름 · 주소 · 순서를 고치고, 공개 프로필에 그 순서로 보인다
 type Kind = ProfileLink['kind'];
-const KIND: Record<Kind, string> = { website: 'Website', shop: 'Shop', social: 'Social', other: 'Other' };
+export const KIND: Record<Kind, string> = { website: 'Website', shop: 'Shop', social: 'Social', other: 'Other' };
 const ICON: Record<Kind, typeof Globe> = { website: Globe, shop: ShoppingBag, social: AtSign, other: Link2 };
 
 /** 편집: 줄마다 linkKind · linkLabel · linkUrl을 보낸 순서대로 (서버 saveProfile이 같은 규칙으로 다시 확인한다) */

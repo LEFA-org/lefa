@@ -13,6 +13,7 @@ import './styles/import.css';
 import './styles/parts.css';
 import './styles/guide.css';
 import './styles/landing.css';
+import './styles/portfolio.css';
 import { Providers } from '@/components/Providers';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';

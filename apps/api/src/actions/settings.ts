@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { redirect, revalidatePath } from '@api/request';
-import { apiTokens, blocks, buildRecords, comments, externalLinks, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
+import { apiTokens, blocks, buildRecords, collections, comments, externalLinks, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
 import { endSession, getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { deleteAccount } from '@api/lib/account-delete';
@@ -21,6 +21,9 @@ import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallen
 
 export type SettingsState = { ok?: boolean; error?: string; message?: string; token?: string } | undefined;
 const str = (f: FormData, k: string, n = 500) => String(f.get(k) ?? '').trim().slice(0, n);
+const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+/** 순서로 저장하는 작품 · 컬렉션 수 (그보다 많으면 뒤는 최신순) */
+const MAX_ORDERED = 500;
 
 export async function saveProfile(_: SettingsState, form: FormData): Promise<SettingsState> {
   const v = await getViewer();
@@ -51,6 +54,19 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
     const want = [...new Set(form.getAll('featured').map(String))].slice(0, 3);
     const mine = want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectListed('projects')}`))).map((r) => r.id) : [];
     values.featuredProjectIds = want.filter((id) => mine.includes(id));
+  }
+  // Studio › Portfolio (PTF-06): 작품 순서 — 최신순 또는 직접 정한 순서. 순서에 넣을 수 있는 것도 목록에 공개한 내 작품만
+  if (form.get('worksSent')) {
+    values.worksSort = form.get('worksSort') === 'custom' ? 'custom' : 'recent';
+    const want = [...new Set(form.getAll('worksOrder').map(String))].filter(isUuid).slice(0, MAX_ORDERED);
+    const mine = new Set(want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectListed('projects')}`))).map((r) => r.id) : []);
+    values.worksOrder = want.filter((id) => mine.has(id));
+  }
+  // 프로필의 컬렉션 순서: 내 컬렉션만
+  if (form.get('collectionsSent')) {
+    const want = [...new Set(form.getAll('collectionOrder').map(String))].filter(isUuid).slice(0, MAX_ORDERED);
+    const mine = new Set(want.length ? (await db.select({ id: collections.id }).from(collections).where(and(inArray(collections.id, want), eq(collections.ownerId, v.id)))).map((r) => r.id) : []);
+    values.collectionOrder = want.filter((id) => mine.has(id));
   }
   try { await db.update(profiles).set(values).where(eq(profiles.userId, v.id)); } catch (e) { if (isHandleConflict(e)) return { error: `@${handle} is taken.` }; throw e; }
   revalidatePath('/', 'layout');

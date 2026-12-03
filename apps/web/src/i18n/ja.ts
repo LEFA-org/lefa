@@ -13,5 +13,6 @@ import { shell } from './ja/shell';
 import { studio } from './ja/studio';
 import { links } from './ja/links';
 import { landing } from './ja/landing';
+import { portfolio } from './ja/portfolio';
 
-export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing };
+export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio };
