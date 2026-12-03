@@ -25,6 +25,7 @@ import * as litorWanted from './routes/litor/wanted';
 import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
 import * as events from './routes/events';
+import * as out from './routes/out';
 import * as search from './routes/search';
 import * as seo from './routes/seo';
 import * as sourceFile from './routes/source-file';
@@ -43,6 +44,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   build: () => import('./actions/build'),
   collections: () => import('./actions/collections'),
   comments: () => import('./actions/comments'),
+  'external-links': () => import('./actions/external-links'),
   commerce: () => (commerceOn() ? import('./actions/commerce') : Promise.resolve({})), // 직접 판매가 꺼져 있으면 액션도 없다
   notifications: () => import('./actions/notifications'),
   parts: () => import('./actions/parts'),
@@ -180,6 +182,8 @@ app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
 // 검색엔진 (S1): 웹이 이 두 주소를 그대로 넘긴다
 app.get('/robots.txt', route(seo.ROBOTS));
 app.get('/sitemap.xml', route(seo.SITEMAP));
+// 작품의 판매 · 받기 링크로 나가는 문: 세고 302 (S1 · routes/out.ts). 웹 서버가 /out을 이리로 넘긴다
+app.get('/out/:id', route(out.GET));
 
 // ── Google 로그인 (routes/google.ts)
 googleRoutes(app);
