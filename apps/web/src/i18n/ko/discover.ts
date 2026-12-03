@@ -104,4 +104,5 @@ export const discover: Catalog = {
   'Prices and stock': '가격과 재고', 'Part prices, stock and shipping shown on Lefa come from sellers and may change. Anything we estimate is marked as an estimate.': 'Lefa에 보이는 부품 가격, 재고, 배송비는 판매자에게서 온 정보라 바뀔 수 있어요. 추정한 값은 추정치라고 표시해요.',
   // 단위
   'unit:match': '결과 {n}개', 'unit:other': '{n}명',
+  'Tags to try': '써 볼 태그',
 };

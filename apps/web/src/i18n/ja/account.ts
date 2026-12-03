@@ -504,4 +504,5 @@ export const account: Catalog = {
   '{n} picked': '{n}件選択',
   'Start building': '作り始める',
   'Start exploring': '見て回る',
+  'Photo credits': '写真のクレジット',
 };

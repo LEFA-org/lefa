@@ -21,6 +21,10 @@
 .lf-onb__logo { position: absolute; z-index: 2; top: 36px; left: 40px; }
 .lf-onb__caption { position: absolute; z-index: 2; left: 40px; bottom: 40px; margin: 0; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 16px;
   background: color-mix(in srgb, var(--color-bg-canvas) 60%, transparent); border: 1px solid color-mix(in srgb, var(--color-text-primary) 10%, transparent); backdrop-filter: blur(12px); }
+.lf-onb__credits { position: absolute; z-index: 2; right: 24px; bottom: 24px; max-width: 360px; font-size: 11px; color: var(--color-text-secondary); background: color-mix(in srgb, var(--color-bg-canvas) 78%, transparent); backdrop-filter: blur(8px); border-radius: 10px; padding: 6px 10px; }
+.lf-onb__credits summary { cursor: pointer; }
+.lf-onb__credits ul { margin: 6px 0 0; padding: 0 0 0 16px; max-height: 40vh; overflow: auto; }
+@media (max-width: 900px) { .lf-onb__credits { display: none; } }
 .lf-onb__caption img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
 .lf-onb__caption figcaption { display: flex; flex-direction: column; gap: 2px; }
 .lf-onb__caption b { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }

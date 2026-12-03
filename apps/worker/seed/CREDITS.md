@@ -2,6 +2,8 @@
 
 데모 데이터에 쓰는 사진은 모두 Wikimedia Commons의 자유 이용 사진이다. 앱은 사진마다 출처를 표시한다(`media.credit`).
 
+같은 12장을 가입 화면 옆 사진으로도 쓴다(`apps/web/public/showcase/NN.jpg`, 목록은 `apps/api/src/lib/showcase-stock.ts`). 실제 작품이 모이기 전까지만이고, 화면의 "Photo credits"에 작가와 라이선스를 밝힌다.
+
 | 파일 | 작품 | 작가 | 라이선스 | 원본 |
 |---|---|---|---|---|
 | photos/00.jpg | Steampunk Elephant | FOXduFutur | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Lego_steampunk_elephant_by_Foxdufutur.jpg |

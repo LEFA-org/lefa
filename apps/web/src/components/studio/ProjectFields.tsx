@@ -6,18 +6,26 @@ import { useT } from '@/lib/i18n';
 
 export { CATEGORIES } from '@api/lib/categories';
 import { CATEGORIES } from '@api/lib/categories';
+import { suggestTags } from '@api/lib/default-tags';
 export const LICENSES = ['All rights reserved', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-NC 4.0', 'CC BY-NC-SA 4.0', 'CC0 (public domain)'];
 
 const cleanTag = (raw: string) => { const t = raw.toLowerCase().replace(/^#/, '').replace(/[^a-z0-9-]/g, ''); return t || null; };
 
-/** 태그 칩 입력 — 폼에는 쉼표로 이어 보낸다. form: 폼 밖에 놓일 때 연결할 폼 id */
-export function TagsField({ initial, form, onChange }: { initial: string[]; form?: string; onChange?: () => void }) {
+/** 태그 칩 입력 — 폼에는 쉼표로 이어 보낸다. form: 폼 밖에 놓일 때 연결할 폼 id. category: 고른 분류에 맞는 제안을 먼저 보여 준다 */
+export function TagsField({ initial, form, onChange, category }: { initial: string[]; form?: string; onChange?: () => void; category?: string }) {
   const [tags, setTags] = useState(initial); const t = useT();
+  const add = (tag: string) => { if (tags.length >= 12 || tags.includes(tag)) return; setTags([...tags, tag]); onChange?.(); };
+  const ideas = suggestTags(category, tags, 8);
   return (
     <div>
       <Field label={t('Tags')} helper={t('Press Enter or comma to add · up to 12')}>
         <TagInput value={tags} onChange={(v) => { setTags(v.slice(0, 12)); onChange?.(); }} transform={cleanTag} placeholder={t('Add tag…')} aria-label={t('Tags')} />
       </Field>
+      {ideas.length > 0 && tags.length < 12 && (
+        <div className="lf-tagwrap" role="group" aria-label={t('Suggested tags')} style={{ marginTop: 8 }}>
+          {ideas.map((tag) => <button key={tag} type="button" className="ult-chip" onClick={() => add(tag)} aria-label={t('Add tag {tag}', { tag })}>+ {tag}</button>)}
+        </div>
+      )}
       <input type="hidden" name="tags" value={tags.join(', ')} form={form} />
     </div>
   );
@@ -61,14 +69,14 @@ function BuildableChecklist({ ready }: { ready: BuildableReadiness }) {
 }
 
 export function ProjectFields({ v, form, onChange }: { v?: { title: string; description: string; category: string; tags: string[]; kind: string }; form?: string; onChange?: () => void }) {
-  const t = useT();
+  const t = useT(); const [cat, setCat] = useState(v?.category ?? '');
   return (
     <>
       <Field label={t('Title')} required><Input name="title" form={form} defaultValue={v?.title} maxLength={120} required autoFocus={!v} /></Field>
       <Field label={t('Description')} helper={t('What is it, how big, what was hard? Shown on the project page.')}><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
       <div className="lf-two-col" style={{ gap: 16 }}>
-        <Field label={t('Category')}><NativeSelect name="category" form={form} defaultValue={v?.category ?? ''}><option value="">{t('Choose…')}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</NativeSelect></Field>
-        <TagsField initial={v?.tags ?? []} form={form} onChange={onChange} />
+        <Field label={t('Category')}><NativeSelect name="category" form={form} defaultValue={v?.category ?? ''} onChange={(e) => setCat(e.target.value)}><option value="">{t('Choose…')}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</NativeSelect></Field>
+        <TagsField initial={v?.tags ?? []} form={form} onChange={onChange} category={cat} />
       </div>
       {!v && <KindField initial="showcase" form={form} />}
     </>
