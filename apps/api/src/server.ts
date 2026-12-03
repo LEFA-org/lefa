@@ -25,6 +25,7 @@ import * as litorWanted from './routes/litor/wanted';
 import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
 import * as events from './routes/events';
+import * as og from './routes/og';
 import * as out from './routes/out';
 import * as search from './routes/search';
 import * as seo from './routes/seo';
@@ -184,6 +185,10 @@ app.get('/robots.txt', route(seo.ROBOTS));
 app.get('/sitemap.xml', route(seo.SITEMAP));
 // 작품의 판매 · 받기 링크로 나가는 문: 세고 302 (S1 · routes/out.ts). 웹 서버가 /out을 이리로 넘긴다
 app.get('/out/:id', route(out.GET));
+// 공유 카드 1200×630 PNG (S1 · routes/og.ts). 웹 서버가 /og를 이리로 넘긴다
+app.get('/og/default.png', route(og.DEFAULT));
+app.get('/og/projects/:file', route(og.PROJECT));
+app.get('/og/u/:file', route(og.PROFILE));
 
 // ── Google 로그인 (routes/google.ts)
 googleRoutes(app);

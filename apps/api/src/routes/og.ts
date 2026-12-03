@@ -1,0 +1,65 @@
+// 공유 카드 (S1 · SHW-03): GET /og/projects/:id.png · /og/u/:handle.png · /og/default.png — 웹 서버(server.mjs · Vite)가 /og를 API로 넘긴다.
+// 작품은 주소로 누구나 열 수 있는 것(링크 공개 포함 — 공유한 링크가 미리보기를 띄워야 한다)만 표지 · 제목을 그린다.
+// 초안 · 비공개 · 숨김 · 정지 · 없는 것은 모두 같은 기본 카드 — 제목 · 표지는 물론 "있다"는 것도 드러내지 않는다.
+// 카드는 검색엔진 색인 대상이 아니다 (noindex). 같은 입력이면 같은 ETag라 304로 끝난다
+import { sql } from 'drizzle-orm';
+import { db } from '@api/lib/db';
+import { cachedCard, defaultCard, OgBusy, ogTag, profileCard, workCard } from '@api/lib/og-image';
+import { exists, read } from '@api/lib/storage';
+import { projectPublic, projectReachable, suspended } from '@api/lib/visibility';
+
+const DAY = 86400;
+const MAX_SOURCE = 40 * 1024 * 1024; // 표지 · 얼굴 사진을 읽는 한도
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** 주소 끝의 .png를 뗀다 (없으면 null) */
+const stem = (file: string) => (file.toLowerCase().endsWith('.png') ? file.slice(0, -4) : null);
+
+async function source(key: string | null): Promise<Buffer | null> {
+  if (!key) return null;
+  try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await read(key) : null; } catch { return null; }
+}
+
+async function send(req: Request, key: string, draw: () => Promise<Buffer>, maxAge: number): Promise<Response> {
+  const etag = ogTag(key);
+  const headers: Record<string, string> = { 'content-type': 'image/png', etag, 'cache-control': `public, max-age=${maxAge}, stale-while-revalidate=${7 * DAY}`, 'x-robots-tag': 'noindex' };
+  if (req.headers.get('if-none-match')?.split(/\s*,\s*/).includes(etag)) return new Response(null, { status: 304, headers });
+  try {
+    const png = await cachedCard(key, draw);
+    return new Response(new Uint8Array(png), { headers: { ...headers, 'content-length': String(png.length) } });
+  } catch (e) {
+    if (key === 'default') throw e;
+    if (!(e instanceof OgBusy)) console.error(`[og] ${key.split('\n')[0]} ${(e as Error).message}`);
+    return fallback(req, 60); // 그리지 못했으면 잠깐만 기본 카드 (곧 다시 그린다)
+  }
+}
+/** 기본 카드. 볼 수 없는 작품의 자리에서는 짧게만 둔다 — 공개하면 곧 진짜 카드가 보이게 */
+const fallback = (req: Request, maxAge = 10 * 60) => send(req, 'default', defaultCard, maxAge);
+
+export const DEFAULT = (req: Request) => fallback(req, DAY);
+
+export async function PROJECT(req: Request, { params }: { params: Promise<{ file: string }> }) {
+  const id = stem((await params).file);
+  if (!id || !UUID.test(id)) return fallback(req);
+  const rows = await db.execute(sql`select pr.title, p.display_name as by, (select m.storage_key from media m where m.id = pr.published_cover_media_id and m.kind = 'image') as cover
+    from projects pr join profiles p on p.user_id = pr.owner_id where pr.id = ${id} and ${projectReachable()}`) as unknown as { title: string; by: string; cover: string | null }[];
+  const r = rows[0];
+  if (!r) return fallback(req);
+  return send(req, ['project', id, r.title, r.by, r.cover].join('\n'), async () => workCard({ title: r.title, by: `by ${r.by}`, cover: await source(r.cover) }), DAY);
+}
+
+export async function PROFILE(req: Request, { params }: { params: Promise<{ file: string }> }) {
+  const handle = stem(decodeURIComponent((await params).file));
+  if (!handle || handle.length > 64) return fallback(req);
+  const isId = handle.startsWith('~');
+  if (isId && !UUID.test(handle.slice(1))) return fallback(req);
+  const by = isId ? sql`p.user_id = ${handle.slice(1)}::uuid` : sql`lower(p.handle) = lower(${handle})`;
+  // 배너가 없으면 화면처럼 최근에 공개한 작품의 표지 (목록에 나오는 것만)
+  const rows = await db.execute(sql`select p.handle, p.display_name as name, (select storage_key from media where id = p.avatar_media_id and kind = 'image') as avatar,
+      coalesce((select storage_key from media where id = p.cover_media_id and kind = 'image'),
+        (select m.storage_key from projects pr join media m on m.id = pr.published_cover_media_id and m.kind = 'image' where pr.owner_id = p.user_id and ${projectPublic()} order by pr.published_at desc nulls last limit 1)) as banner
+    from profiles p where ${by} and not ${suspended(sql`p.user_id`)} limit 1`) as unknown as { handle: string | null; name: string; avatar: string | null; banner: string | null }[];
+  const r = rows[0];
+  if (!r) return fallback(req);
+  return send(req, ['profile', handle, r.name, r.handle, r.avatar, r.banner].join('\n'),
+    async () => profileCard({ name: r.name, handle: r.handle, initial: [...r.name.trim()][0] ?? '', avatar: await source(r.avatar), banner: await source(r.banner) }), DAY);
+}
