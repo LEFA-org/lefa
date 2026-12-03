@@ -25,6 +25,7 @@ const hashtags = (s: string) => [...s.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) =
 export default function ImportReview() {
   const { job, items, groups, categories, projects } = useLoaderData<typeof clientLoader>();
   const router = useRouter(); const t = useT(); const { toast } = useToast();
+  const ig = job.source === 'instagram'; // 인스타그램의 게시물은 만들자마자 공개된다
   const pending = groups.filter((g) => g.status === 'pending');
   const byGroup = useMemo(() => new Map(pending.map((g) => [g.id, (items.filter((i) => i.groupId === g.id && i.selected) as ImportItemView[]).sort((a, b) => (a.takenAt ?? '').localeCompare(b.takenAt ?? ''))])), [items, pending]);
   const [edits, setEdits] = useState<Record<string, Edit>>(() => Object.fromEntries(pending.map((g) => {
@@ -43,7 +44,7 @@ export default function ImportReview() {
   const galleryOf = (id: string) => (byGroup.get(id) ?? []).filter((i) => (i.role !== 'build_log' || i.alsoGallery)).reduce((n, i) => n + i.media.length, 0);
   const roomOf = (g: (typeof pending)[number]) => (g.mode === 'post' ? Infinity : g.mode === 'project' ? MAX_GALLERY : Math.max(0, MAX_GALLERY - (projects.find((p) => p.id === g.targetProjectId)?.photos ?? 0)));
   const over = pending.filter((g) => galleryOf(g.id) > roomOf(g));
-  const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, 'post draft'), nExisting > 0 && t('{n} added to projects', { n: nExisting })].filter(Boolean).join(' · ');
+  const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, ig ? 'post' : 'post draft'), nExisting > 0 && t('{n} added to projects', { n: nExisting })].filter(Boolean).join(' · ');
   async function go() {
     // 알림은 오른쪽 아래 토스트로 (그 자리에 계속 있는 안내는 화면 안에도 남긴다)
     const fail = (msg: string) => { setError(msg); toast({ title: msg, tone: 'danger' }); };
@@ -52,7 +53,7 @@ export default function ImportReview() {
     setBusy(true); setError(null);
     const r = await createDrafts(job.id, pending.map((g) => ({ id: g.id, ...edits[g.id]! })), rights);
     if (r?.error) { fail(r.error); setBusy(false); return; }
-    toast({ title: t('Creating your drafts'), description: t('You can leave this page — we’ll notify you when it’s done.'), tone: 'success' });
+    toast({ title: ig ? t('Creating and publishing your posts') : t('Creating your drafts'), description: t('You can leave this page — we’ll notify you when it’s done.'), tone: 'success' });
     router.push(`/studio/import/${job.id}/processing`);
   }
   if (!pending.length) return (
@@ -64,7 +65,7 @@ export default function ImportReview() {
   );
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={3} title={t('Review your projects')} sub={t('Check the details. Everything is created as a draft — you publish from Studio.')} />
+      <StepHead step={3} title={t('Review your projects')} sub={ig ? t('Check the details. Projects are created as drafts — you publish them from Studio. Your Instagram posts are published right away.') : t('Check the details. Everything is created as a draft — you publish from Studio.')} />
       <Tabs value={tab} defaultValue={pending[0]!.id} onValueChange={setTab}>
         <TabList aria-label={t('Projects')}>{pending.map((g) => { const into = projects.find((p) => p.id === g.targetProjectId)?.title; return <Tab key={g.id} value={g.id}>{g.mode === 'existing' ? (into ? t('Adds to {title}', { title: into }) : t('Adds to a project')) : edits[g.id]!.title || t('Untitled')}</Tab>; })}</TabList>
       </Tabs>
@@ -99,7 +100,7 @@ export default function ImportReview() {
                 <b>{g.mode === 'post' ? t('Post content') : t('Project content')}</b>
                 {((g.mode === 'post'
                   ? [['Photos', t.plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
-                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', posts.length ? `${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
+                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', posts.length ? `${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the project’s Build log tab')}` : t('Nothing'), posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
                     ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
                 ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
@@ -109,12 +110,13 @@ export default function ImportReview() {
           </div>
         );
       })}
+      {ig && <Alert tone="warning" title={t('Your posts will be public right away')}>{t('Every post you import from Instagram is published on Lefa as soon as it’s created, and anyone can see it. Projects stay drafts until you publish them. You can hide or delete any post later in Studio › Posts.')}</Alert>}
       <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own these photos, or have permission to post them on Lefa.')} />
       {error && <Alert tone="danger" title={error} />}
       <SelectionBar left={label} sub={over.length ? (over.length === 1 ? t('Fix {name} first', { name: over[0]!.mode === 'existing' ? projects.find((p) => p.id === over[0]!.targetProjectId)?.title ?? t('one group') : edits[over[0]!.id]!.title }) : t('Fix {n} groups first', { n: over.length })) : `${t.plural(photos, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`}
         back={over.length ? undefined : <LinkButton href={`/studio/import/${job.id}/organize`} variant="ghost">{t('Back')}</LinkButton>}
         next={over.length ? <LinkButton href={`/studio/import/${job.id}/organize`} variant="primary">{t('Back to organize')}</LinkButton>
-          : <Button variant="primary" loading={busy} onClick={() => void go()}>{t('Create {drafts}', { drafts: t.plural(pending.length, 'draft') })}</Button>} />
+          : <Button variant="primary" loading={busy} onClick={() => void go()}>{ig ? t('Create and publish') : t('Create {drafts}', { drafts: t.plural(pending.length, 'draft') })}</Button>} />
     </div>
   );
 }
@@ -133,8 +135,8 @@ function MergeSummary({ its, dest, room, source, account }: { its: ImportItemVie
   const ig = source === 'instagram';
   const added: [string, string, boolean][] = [
     ['Gallery', gallery.length ? `+${t.plural(gallery.length, 'photo')} · ${t('{from} → {to} of {max}', { from: dest?.photos ?? 0, to: (dest?.photos ?? 0) + gallery.length, max: MAX_GALLERY })}` : t('Nothing'), full],
-    ['Posts', posts.length ? `+${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), false],
-    ['Build log', log.length ? `+${t.plural(1, 'draft post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
+    ['Posts', posts.length ? `+${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the project’s Build log tab')}` : t('Nothing'), false],
+    ['Build log', log.length ? `+${t.plural(1, ig ? 'post' : 'draft post')}${ig ? ` · ${t('public right away')}` : ''} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
     ...(ig ? [['Original sources', `Instagram${account ? ` @${account}` : ''}`, false] as [string, string, boolean]] : []),
   ];
   return (

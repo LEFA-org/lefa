@@ -82,7 +82,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   return m.get(instanceId) || null;
 }
 
-type Raw = Record<string, unknown> & { data: { supportId?: string; moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; guide?: GuideNotice } };
+type Raw = Record<string, unknown> & { data: { supportId?: string; moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice } };
 
 export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
   const p = await prefsOf(userId);
@@ -117,8 +117,8 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     if (kind === 'import_done' || kind === 'import_failed') {
       const failed = data.failed ?? 0;
       const subject = `“${data.jobTitle ?? 'Import'}”`;
-      const made = [data.projects ? `${data.projects} project ${data.projects === 1 ? 'draft' : 'drafts'}` : null, data.posts ? `${data.posts} ${data.posts === 1 ? 'post' : 'posts'}` : null].filter(Boolean).join(' · ');
-      const excerpt = kind === 'import_failed' ? `${failed || 'Some'} couldn’t be created` : [made, failed ? `${failed} couldn’t be created` : 'review and publish them in Studio'].filter(Boolean).join(' — ');
+      const made = [data.projects ? `${data.projects} project ${data.projects === 1 ? 'draft' : 'drafts'}` : null, data.posts ? `${data.posts} ${data.posts === 1 ? 'post' : 'posts'}${data.publicPosts ? ' published' : ''}` : null].filter(Boolean).join(' · ');
+      const excerpt = kind === 'import_failed' ? `${failed || 'Some'} couldn’t be created` : [made, failed ? `${failed} couldn’t be created` : data.publicPosts ? 'your posts are public now — your projects are still drafts' : 'review and publish them in Studio'].filter(Boolean).join(' — ');
       const detail = data.jobId ? `/studio/import/history/${data.jobId}` : '/studio/import/history';
       const href = kind === 'import_done' && !failed && data.jobId ? `/studio/import/${data.jobId}/complete` : detail;
       const action = kind === 'import_failed' || failed ? { label: 'Retry', href: detail } : { label: 'View drafts', href: '/studio/projects?status=draft' };

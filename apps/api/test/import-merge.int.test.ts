@@ -67,7 +67,7 @@ describe.skipIf(!url)('import into an existing project', () => {
     expect(added.map((m) => m.origin?.postedAt)).toEqual([SEP2.toISOString(), SEP18.toISOString(), SEP18.toISOString()]);
     // 제작 기록 = 초안 글, 원래 날짜는 origin에만
     const [log] = await db.select().from(t.posts).where(o.eq(t.posts.projectId, p.id));
-    expect(log).toMatchObject({ kind: 'progress', visibility: 'draft', body: 'The keep is up' });
+    expect(log).toMatchObject({ kind: 'progress', visibility: 'public', body: 'The keep is up' });
     expect(log!.origin).toMatchObject({ provider: 'instagram', postedAt: SEP18.toISOString(), account: 'brickfox' });
     expect(Date.now() - log!.createdAt.getTime()).toBeLessThan(60_000);
     const [src] = await db.select().from(t.projectSources).where(o.eq(t.projectSources.projectId, p.id));
@@ -91,7 +91,7 @@ describe.skipIf(!url)('import into an existing project', () => {
       const projectId = p?.id ?? done!.projectId!;
       const logs = await db.select().from(t.posts).where(o.eq(t.posts.projectId, projectId));
       expect(logs).toHaveLength(1); // 게시물마다 하나씩이 아니라 묶음마다 하나
-      expect(logs[0]).toMatchObject({ kind: 'progress', visibility: 'draft', body: mode === 'project' ? 'Day two\n\nDay three' : 'Day one\n\nDay two\n\nDay three' });
+      expect(logs[0]).toMatchObject({ kind: 'progress', visibility: 'public', body: mode === 'project' ? 'Day two\n\nDay three' : 'Day one\n\nDay two\n\nDay three' });
       expect(logs[0]!.origin).toMatchObject({ postedAt: SEP18.toISOString() }); // 가장 늦은 게시물의 날짜
       const postPhotos = await db.select().from(t.postMedia).where(o.eq(t.postMedia.postId, logs[0]!.id));
       const logN = mode === 'project' ? 2 : 3;

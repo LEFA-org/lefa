@@ -265,4 +265,13 @@ export const importing: Catalog = {
   'Rebrickable doesn’t share MOC details with other sites, so Lefa keeps only the link. On the MOC’s page, download its parts list as a CSV, then import it in My parts — Lefa shows what you have and what’s missing.': 'RebrickableはMOCの情報を他のサイトと共有していないため、Lefaではリンクだけを残します。MOCのページでパーツリストをCSVでダウンロードし、My partsに取り込むと、持っているものと足りないものをLefaが表示します。',
   'Instagram archive, your own photos and folders, or a link.': 'Instagram のアーカイブ、手元の写真やフォルダ、またはリンク。',
   'How it works: pick a source, select the posts and group them by build, then review the drafts. Projects are created as drafts — publish them from Studio when you’re ready.': '流れ：ソースを選び、投稿を選んで作品ごとにまとめ、下書きを確認します。プロジェクトは下書きとして作られるので、準備ができたら Studio で公開してください。',
+
+  // Instagram の投稿は作成と同時に公開
+  'Creating and publishing your posts': '投稿を作成して公開しています', 'Create and publish': '作成して公開',
+  'Check the details. Projects are created as drafts — you publish them from Studio. Your Instagram posts are published right away.': '内容を確認してください。プロジェクトは下書きとして作成され、Studio で公開します。Instagram の投稿はすぐに公開されます。',
+  'Your posts will be public right away': '投稿はすぐに公開されます', 'public right away': 'すぐに公開',
+  'Every post you import from Instagram is published on Lefa as soon as it’s created, and anyone can see it. Projects stay drafts until you publish them. You can hide or delete any post later in Studio › Posts.': 'Instagram からインポートした投稿は、作成されるとすぐに Lefa で公開され、誰でも見られます。プロジェクトは自分で公開するまで下書きのままです。投稿は後で Studio › 投稿 から非表示にしたり削除したりできます。',
+  'Published post': '公開した投稿', 'Nothing could be created.': '何も作成できませんでした。',
+  'Your Instagram posts are public now': 'Instagram の投稿が公開されました', 'Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your projects are still drafts.': 'Lefa で誰でも見られます。Studio › 投稿 から非表示や削除ができます。プロジェクトはまだ下書きです。',
+  'Go to my posts': '自分の投稿へ', 'Your projects aren’t public yet': 'プロジェクトはまだ公開されていません',
 };

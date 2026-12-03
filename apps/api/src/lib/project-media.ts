@@ -26,9 +26,9 @@ export async function appendToGallery(project: { id: string; coverMediaId: strin
 // 설명서 PDF는 버전마다 하나다 (10-06) — lib/guide/pdfs
 export { setInstructions } from './guide/pdfs';
 
-/** 초안 게시물 (visibility: draft) — 사진은 받은 순서대로 0부터 */
-export async function insertDraftPost(authorId: string, post: { kind: 'progress' | 'showcase' | 'general'; body: string; projectId: string | null; origin?: ImportOrigin | null }, mediaIds: string[], tx: Pick<typeof db, 'insert'> = db): Promise<string> {
-  const [p] = await tx.insert(posts).values({ authorId, kind: post.kind, body: post.body.slice(0, 10_000), projectId: post.projectId, visibility: 'draft', origin: post.origin ?? null }).returning({ id: posts.id });
+/** 게시물 하나 — 기본은 초안(visibility: draft), 가져오기가 바로 공개로 올릴 때는 'public'. 사진은 받은 순서대로 0부터 */
+export async function insertDraftPost(authorId: string, post: { kind: 'progress' | 'showcase' | 'general'; body: string; projectId: string | null; origin?: ImportOrigin | null; visibility?: 'draft' | 'public' }, mediaIds: string[], tx: Pick<typeof db, 'insert'> = db): Promise<string> {
+  const [p] = await tx.insert(posts).values({ authorId, kind: post.kind, body: post.body.slice(0, 10_000), projectId: post.projectId, visibility: post.visibility ?? 'draft', origin: post.origin ?? null }).returning({ id: posts.id });
   for (const [position, mediaId] of mediaIds.entries()) await tx.insert(postMedia).values({ postId: p!.id, mediaId, position });
   return p!.id;
 }
