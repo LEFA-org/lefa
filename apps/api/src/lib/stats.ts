@@ -3,15 +3,11 @@
 //   다른 날과 이어지지 않고, IP · 브라우저 정보는 저장하지 않는다. 주인 본인 · 봇은 세지 않는다
 // - 저장 · 좋아요 · 댓글 · 새 팔로워: 그 기간에 생긴 것 (주인 본인 것은 빼고, 지우거나 숨긴 댓글도 뺀다)
 // - 다른 곳(Instagram 등)의 숫자는 더하지 않는다. 숫자는 주인만 본다
-import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { pageViews } from '@lefa/db';
 import { db } from './db';
 import { headers } from '../request';
-
-const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse/i;
-const day = (d = new Date()) => d.toISOString().slice(0, 10);
-const salt = (d: string) => createHash('sha256').update(`${process.env.STATS_SALT ?? 'lefa-stats'}:${d}`).digest('hex');
+import { dayKey as day, isBot, visitorHash, visitorWho } from './analytics-normalize';
 
 /** 페이지 하나를 본 것으로 센다 (화면 데이터를 읽을 때). 실패해도 화면은 그대로 */
 export async function recordView(kind: 'post' | 'project', targetId: string, ownerId: string, viewerId: string | null): Promise<void> {
@@ -19,10 +15,9 @@ export async function recordView(kind: 'post' | 'project', targetId: string, own
     if (viewerId === ownerId) return;
     const h = await headers().catch(() => null);
     const ua = h?.get('user-agent') ?? '';
-    if (!ua || BOT.test(ua)) return;
+    if (isBot(ua)) return;
     const d = day();
-    const who = viewerId ? `u:${viewerId}` : `a:${h?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'}|${ua}`;
-    const visitor = createHash('sha256').update(`${salt(d)}|${who}`).digest('base64url').slice(0, 22);
+    const visitor = visitorHash(d, visitorWho(viewerId, h?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null, ua));
     await db.insert(pageViews).values({ targetKind: kind, targetId, ownerId, day: d, visitor }).onConflictDoNothing();
   } catch { /* 세지 못해도 화면에는 상관없다 */ }
 }

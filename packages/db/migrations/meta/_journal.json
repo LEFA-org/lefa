@@ -295,6 +295,13 @@
       "when": 1796284905309,
       "tag": "0041_import_item_role_post",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796288968602,
+      "tag": "0042_analytics_events",
+      "breakpoints": true
     }
   ]
 }

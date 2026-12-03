@@ -1,0 +1,74 @@
+// 분석 이벤트를 남긴다 (S0 기반 — 아직 화면 어디서도 부르지 않는다). 정책 · 이벤트 목록 · 개인정보는 docs/analytics-events.md
+// 원칙: 자체 수집만, IP · 브라우저 정보는 저장하지 않는다(그날의 소금으로 만든 해시만), 봇 · 주인 본인은 세지 않는다,
+// 그리고 어떤 경우에도 부른 쪽에 오류를 던지지 않는다 — 세지 못해도 화면 · 액션은 그대로여야 한다
+import { sql } from 'drizzle-orm';
+import { ANALYTICS_EVENT_KINDS, ANALYTICS_TARGET_KINDS, analyticsEvents, type AnalyticsEventKind, type AnalyticsTargetKind } from '@lefa/db';
+import { headers } from '../request';
+import { attribution, cleanLabel, countryOf, dayKey, hostOf, isBot, visitorHash, visitorWho } from './analytics-normalize';
+import { db } from './db';
+import { postPublic, projectPublic, suspended } from './visibility';
+
+const KINDS: ReadonlySet<string> = new Set(ANALYTICS_EVENT_KINDS);
+const TARGETS: ReadonlySet<string> = new Set(ANALYTICS_TARGET_KINDS);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
+
+/**
+ * 방문한 사람이 만드는 이벤트 — 창작자 본인의 것과 봇은 세지 않고, 브라우저 정보가 없으면 버린다.
+ * 나머지(가입 · 가져오기 · 공개 · Media Lab)는 창작자 본인이 한 일이라 본인의 것도 센다
+ */
+export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'work_view', 'profile_view', 'share_clicked', 'external_link_clicked', 'parts_exported']);
+/** 브라우저가 POST /api/events로 보낼 수 있는 것. 나머지는 서버가 일이 끝난 자리에서 직접 남긴다 (브라우저가 "공개했다"고 말하게 두지 않는다) */
+export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_rendered', 'media_downloaded']);
+
+export type EventInput = {
+  kind: AnalyticsEventKind;
+  target?: { kind: AnalyticsTargetKind; id: string } | null;
+  /** 이 이벤트가 누구의 것(창작자)에 관한 것인지 */
+  ownerId?: string | null;
+  /** 이벤트를 일으킨 로그인한 사람 (없으면 방문자) */
+  viewerId?: string | null;
+  referrer?: unknown; utmSource?: unknown; utmMedium?: unknown; utmCampaign?: unknown;
+  /** 보충 한 마디: 외부 링크는 도착지 주소(호스트만 남긴다), 그 밖은 짧은 이름 (copy_link · csv …) */
+  detail?: unknown;
+};
+export type EventContext = { ua: string; ip: string | null; country: string | null };
+
+/** 요청 헤더에서 맥락을 읽는다 (요청 밖이면 비어 있다) */
+export async function eventContext(h?: Headers): Promise<EventContext> {
+  const hh = h ?? await headers().catch(() => new Headers());
+  return { ua: hh.get('user-agent') ?? '', ip: hh.get('x-forwarded-for')?.split(',')[0]?.trim() || null, country: countryOf(hh.get('cf-ipcountry')) };
+}
+
+const ownHosts = () => { try { const h = hostOf(process.env.APP_URL); return h ? [h] : []; } catch { return []; } };
+
+/** 이벤트 하나를 남긴다. 남겼으면 true, 거르거나 실패하면 false — 던지지 않는다 */
+export async function recordEvent(input: EventInput, ctx?: EventContext): Promise<boolean> {
+  try {
+    if (!KINDS.has(input.kind)) return false;
+    const target = input.target ?? null;
+    if (target && (!TARGETS.has(target.kind) || !isUuid(target.id))) return false;
+    const ownerId = input.ownerId ?? null;
+    if (ownerId && !isUuid(ownerId)) return false;
+    const audience = AUDIENCE_KINDS.has(input.kind);
+    if (audience && ownerId && input.viewerId === ownerId) return false;
+    const c = ctx ?? await eventContext();
+    if (isBot(c.ua, !audience)) return false;
+    const day = dayKey();
+    const visitor = input.viewerId || c.ua ? visitorHash(day, visitorWho(input.viewerId ?? null, c.ip, c.ua)) : null;
+    const a = attribution({ referrer: input.referrer, utmSource: input.utmSource, utmMedium: input.utmMedium, utmCampaign: input.utmCampaign }, ownHosts());
+    const detail = input.kind === 'external_link_clicked' ? hostOf(input.detail) : cleanLabel(input.detail);
+    const rows = await db.insert(analyticsEvents).values({
+      kind: input.kind, targetKind: target?.kind ?? null, targetId: target?.id ?? null, ownerId, day, visitor, ...a, country: c.country, detail,
+    }).onConflictDoNothing().returning({ id: analyticsEvents.id }); // 조회류는 한 사람이 그날 한 번 — 이미 있으면 거른다
+    return rows.length > 0;
+  } catch { return false; }
+}
+
+/** 브라우저가 가리킨 대상의 주인. 남에게 공개된 것만 (비공개 · 숨김 · 정지 · 없는 것은 null) — 브라우저가 말한 주인은 믿지 않는다 */
+export async function publicTargetOwner(kind: AnalyticsTargetKind, id: string): Promise<string | null> {
+  const rows = (kind === 'project' ? await db.execute(sql`select pr.owner_id as owner from projects pr where pr.id = ${id} and ${projectPublic()}`)
+    : kind === 'post' ? await db.execute(sql`select po.author_id as owner from posts po where po.id = ${id} and ${postPublic()}`)
+    : await db.execute(sql`select p.user_id as owner from profiles p where p.user_id = ${id} and not ${suspended(sql`p.user_id`)}`)) as unknown as { owner: string }[];
+  return rows[0]?.owner ?? null;
+}

@@ -24,6 +24,7 @@ import * as litorRevisions from './routes/litor/revisions';
 import * as litorWanted from './routes/litor/wanted';
 import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
+import * as events from './routes/events';
 import * as search from './routes/search';
 import * as sourceFile from './routes/source-file';
 import * as instructionsPdf from './routes/instructions';
@@ -140,6 +141,7 @@ const route = (h: Handler, params: (c: Context) => object = (c) => c.req.param()
 const splat = (c: Context, prefix: RegExp) => c.req.path.replace(prefix, '').split('/').map(decodeURIComponent);
 
 app.get('/api/search', route(search.GET));
+app.post('/api/events', route(events.POST));
 app.get('/api/projects/:id/missing', route(missing.GET));
 app.get('/api/projects/:id/model-file', route(sourceFile.GET));
 app.get('/api/projects/:id/instructions', route(instructionsPdf.GET));

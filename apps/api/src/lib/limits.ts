@@ -52,6 +52,8 @@ export const LIMITS = {
   litorWritesPerToken: [120, 60_000],
   // 댓글 (08-11): 한 사람 1분 10개(lib/access.ts)에 더해, 같은 IP에서 여러 계정으로 쓰는 도배를 막는다
   commentsPerIp: [30, 60_000],
+  // 분석 이벤트 (S0): 한 곳에서 1분 120번까지 — 사람이 누르는 속도로는 닿지 않는다
+  eventsPerIp: [120, 60_000],
 } as const satisfies Record<string, readonly [number, number]>;
 /** 변환을 기다리는 버전은 한 사람에 이만큼까지 */
 export const MAX_PENDING_CONVERSIONS = 5;

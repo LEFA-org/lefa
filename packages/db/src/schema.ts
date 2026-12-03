@@ -1087,3 +1087,37 @@ export const buildRecordMedia = pgTable('build_record_media', {
   mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
   position: integer('position').notNull(),
 }, (t) => [primaryKey({ columns: [t.recordId, t.mediaId] })]);
+
+// ── 분석 이벤트 (S0): 자체 수집, 제3자 도구 없음. IP · 브라우저 정보는 저장하지 않는다 — visitor는 그날의 소금으로 만든 해시라 날을 넘어 이어지지 않는다 (page_views와 같은 방식)
+// 종류 목록은 여기 한 곳(DB 제약도 이 목록에서 만든다). 새 종류를 넣으려면 이 목록과 마이그레이션(제약 교체)이 함께 바뀐다
+export const ANALYTICS_EVENT_KINDS = [
+  'landing_view', 'signup_completed', 'import_completed', 'work_published', 'media_rendered', 'media_downloaded',
+  'share_clicked', 'external_link_clicked', 'parts_exported', 'work_view', 'profile_view',
+] as const;
+export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
+export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile'] as const;
+export type AnalyticsTargetKind = (typeof ANALYTICS_TARGET_KINDS)[number];
+export const analyticsEvents = pgTable('analytics_events', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  kind: text('kind').$type<AnalyticsEventKind>().notNull(),
+  targetKind: text('target_kind').$type<AnalyticsTargetKind>(),
+  targetId: uuid('target_id'), // 지워진 대상에도 숫자는 남도록 FK 없음
+  // 이 이벤트가 누구의 것에 관한 것인지 (창작자). 계정을 지우면 함께 지운다
+  ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(), // UTC YYYY-MM-DD
+  visitor: text('visitor'), // 그날의 소금으로 만든 익명 해시 (서버가 직접 남기는 이벤트는 없을 수 있다)
+  source: text('source'), // 정리한 유입처: utm_source > referrer 호스트 > 'direct'. null = 알 수 없음(미확인 유입)
+  medium: text('medium'),
+  campaign: text('campaign'),
+  country: text('country'), // ISO-2 (CF-IPCountry), 모르면 null
+  detail: text('detail'), // 짧은 보충: 외부 링크는 도착지 호스트, 공유는 방법, 내보내기는 형식
+  createdAt: createdAt(),
+}, (t) => [
+  check('analytics_events_kind_check', sql`${t.kind} in (${sql.raw(ANALYTICS_EVENT_KINDS.map((k) => `'${k}'`).join(', '))})`),
+  index('analytics_events_owner_day_idx').on(t.ownerId, t.day, t.kind),
+  index('analytics_events_kind_day_idx').on(t.kind, t.day),
+  index('analytics_events_target_idx').on(t.targetKind, t.targetId, t.day),
+  // 조회류는 한 사람이 그날 한 번 (page_views의 기본키와 같은 뜻). visitor가 없으면 거르지 않는다
+  uniqueIndex('analytics_events_daily_once_idx').on(t.kind, t.day, t.visitor, sql`coalesce(${t.targetId}, '00000000-0000-0000-0000-000000000000'::uuid)`)
+    .where(sql`${t.kind} in ('landing_view', 'work_view', 'profile_view') and ${t.visitor} is not null`),
+]);
