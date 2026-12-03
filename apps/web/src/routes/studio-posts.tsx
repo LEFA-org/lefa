@@ -11,6 +11,7 @@ import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { EmptyState, Tag, useToast } from '@/ui';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-posts';
 
@@ -22,7 +23,7 @@ const titleOf = (body: string) => body.split('\n')[0]!.trim();
 
 export default function StudioPosts() {
   const { list, counts, tab, q, type, project, projects } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const t = useT(); const { toast } = useToast(); const [sp] = useSearchParams();
+  const router = useRouter(); const t = useT(); const { toast } = useToast(); const ask = useConfirm(); const [sp] = useSearchParams();
   // 글을 쓰고 오면(?saved=…) 그 글 화면으로 가지 않고 여기서 토스트로 알린다 — 알린 뒤 주소는 깨끗하게
   const told = useRef(false); // 개발 모드(StrictMode)에서 두 번 돌아도 토스트는 한 번
   useEffect(() => {
@@ -66,7 +67,7 @@ export default function StudioPosts() {
                     <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/posts/${p.id}`)}>{t('Edit')}</MenuItem>
                     {p.visibility !== 'draft' && <MenuItem icon={<ExternalLink size={16} />} onClick={() => router.push(`/posts/${p.id}`)}>{t('View post')}</MenuItem>}
                     <MenuSeparator />
-                    <MenuItem icon={<Trash2 size={16} />} onClick={async () => { if (window.confirm(t('Delete this post and its comments?'))) await deletePost(p.id); }}>{t('Delete')}</MenuItem>
+                    <MenuItem icon={<Trash2 size={16} />} onClick={async () => { if (await ask({ title: t('Delete this post and its comments?'), confirmLabel: t('Delete') })) await deletePost(p.id); }}>{t('Delete')}</MenuItem>
                   </RowMenu>
                 </td>
               </tr>

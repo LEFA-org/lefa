@@ -4,6 +4,7 @@ import { cancelImport } from '@/actions/imports';
 import { StepHead } from '@/components/import/Bits';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { apiClientLoader } from '@/lib/api';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -17,7 +18,7 @@ export const meta = () => studioTitle('Import');
 // IMP-05 압축 읽는 중 — 다 읽으면 로더가 고르기로 보낸다
 export default function ImportJob() {
   const { job } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const t = useT();
+  const router = useRouter(); const t = useT(); const ask = useConfirm();
   const s = job.stats; const pct = s.progress ?? 0;
   const steps: [string, 'done' | 'now' | 'todo'][] = [
     [t('File uploaded'), 'done'],
@@ -43,7 +44,7 @@ export default function ImportJob() {
           <div><b>{s.duplicates ?? 0}</b><span className="lf-caption">{t('Already imported')}</span></div>
           <div><b>{s.fetchFailed ?? 0}</b><span className="lf-caption">{t('Couldn’t read')}</span></div>
         </div>
-        <Button variant="ghost" onClick={async () => { if (!confirm(t('Cancel this import? Uploaded files are removed.'))) return; await cancelImport(job.id); router.push('/studio/import'); }}>{t('Cancel import')}</Button>
+        <Button variant="ghost" onClick={async () => { if (!(await ask({ title: t('Cancel this import? Uploaded files are removed.'), confirmLabel: t('Cancel import'), cancelLabel: t('Back') }))) return; await cancelImport(job.id); router.push('/studio/import'); }}>{t('Cancel import')}</Button>
       </div>
     </div>
   );

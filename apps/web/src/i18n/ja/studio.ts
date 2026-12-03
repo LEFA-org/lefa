@@ -285,4 +285,13 @@ export const studio: Catalog = {
   'Nature': '自然',
   'Pop culture': 'ポップカルチャー',
   'Technic': 'テクニック',
+
+  // プロジェクトの一括公開
+  'Selected projects': '選択したプロジェクト', 'Clear selection': '選択を解除', 'Select {title}': '{title}を選択',
+  'Publish selected ({n})': '選択した{n}件を公開', 'Publish the selected projects?': '選択したプロジェクトを公開しますか？',
+  'Everyone can see them. Showing them on Lefa is the only thing this allows — downloads and building copies follow each project’s Rights & permissions.': '誰でも見られるようになります。この公開で許可されるのは Lefa で見せることだけで、ダウンロードや作ってみることはプロジェクトごとの権利・権限に従います。',
+  'I made these, or I have the right to share them and their files.': '自分で作ったか、これらとファイルを共有する権利があります。',
+  'Published {n}': '{n}件を公開しました', 'Published {n} · {m} couldn’t be published': '{n}件を公開し、{m}件は公開できませんでした', '{m} couldn’t be published': '{m}件を公開できませんでした',
+  'Add a photo or a 3D model before publishing.': '公開する前に写真か3Dモデルを追加してください。',
+  'Open the project and press Publish to confirm that you made it or have the right to share it.': 'プロジェクトを開いて公開ボタンを押し、自分で作ったか共有する権利があることを確認してください。',
 };

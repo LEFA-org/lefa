@@ -285,4 +285,13 @@ export const studio: Catalog = {
   'Nature': '자연',
   'Pop culture': '대중문화',
   'Technic': '테크닉',
+
+  // 프로젝트 일괄 공개
+  'Selected projects': '선택한 프로젝트', 'Clear selection': '선택 해제', 'Select {title}': '{title} 선택',
+  'Publish selected ({n})': '선택한 {n}개 공개', 'Publish the selected projects?': '선택한 프로젝트를 공개할까요?',
+  'Everyone can see them. Showing them on Lefa is the only thing this allows — downloads and building copies follow each project’s Rights & permissions.': '누구나 볼 수 있게 돼요. 이 공개가 허용하는 것은 Lefa에서 보여 주는 것뿐이고, 내려받기와 만들어 보기는 프로젝트마다 정한 권리 · 권한을 따라요.',
+  'I made these, or I have the right to share them and their files.': '제가 만들었거나, 이 프로젝트들과 파일을 공유할 권리가 있어요.',
+  'Published {n}': '{n}개를 공개했어요', 'Published {n} · {m} couldn’t be published': '{n}개를 공개했고, {m}개는 공개하지 못했어요', '{m} couldn’t be published': '{m}개를 공개하지 못했어요',
+  'Add a photo or a 3D model before publishing.': '공개하기 전에 사진이나 3D 모델을 추가해 주세요.',
+  'Open the project and press Publish to confirm that you made it or have the right to share it.': '프로젝트를 열어 공개 버튼을 눌러, 직접 만들었거나 공유할 권리가 있다는 것을 확인해 주세요.',
 };

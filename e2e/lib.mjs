@@ -9,6 +9,17 @@ export const ready = (page) => {
   return page;
 };
 
+// 앱 안 확인 대화상자(ConfirmProvider)를 받는다 — 브라우저 기본 confirm이 아니라 .lf-confirm 대화상자다. 문구를 돌려준다
+export const confirmDialog = async (page, accept = true) => {
+  const d = page.locator('.lf-confirm'); await d.waitFor({ timeout: 8000 });
+  const text = (await d.innerText()).replace(/\s+/g, ' ');
+  await (accept ? d.locator('.ult-dialog__footer button').last() : d.locator('.ult-dialog__footer button').first()).click();
+  await d.waitFor({ state: 'detached', timeout: 8000 });
+  return text;
+};
+// 확인 대화상자가 뜨면 알아서 확인한다 (운영 화면처럼 여러 번 누르는 흐름용)
+export const autoConfirm = (page) => page.addLocatorHandler(page.locator('.lf-confirm'), async (d) => { await d.locator('.ult-dialog__footer button').last().click(); });
+
 /** Studio의 Publish: 처음 공개면 권리 확인 대화상자가 뜬다 (13-06) — 체크하고 공개한다 */
 export async function publishProject(p) {
   await p.getByRole('button', { name: 'Publish', exact: true }).first().click();

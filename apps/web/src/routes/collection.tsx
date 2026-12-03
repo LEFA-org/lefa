@@ -8,6 +8,7 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import { Alert, Button, EmptyState, Tag, useToast } from '@/ui';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/collection';
 
@@ -17,9 +18,9 @@ export const meta = ({ data }: { data?: { c: { name: string } } }) => title(data
 // 컬렉션 하나 (Figma COL03, 03-10): 비공개면 주인만. 지워도 저장은 남는다
 export default function CollectionPage() {
   const { c } = useLoaderData<typeof loader>();
-  const [editing, setEditing] = useState(false); const { toast } = useToast(); const t = useT();
+  const [editing, setEditing] = useState(false); const { toast } = useToast(); const t = useT(); const ask = useConfirm();
   const remove = async () => {
-    if (!window.confirm(t('Delete this collection? The projects stay in Saved.'))) return;
+    if (!(await ask({ title: t('Delete this collection? The projects stay in Saved.'), confirmLabel: t('Delete') }))) return;
     const r = await deleteCollection(c.id); if (r?.error) toast({ title: r.error, tone: 'danger' }); else location.assign('/library');
   };
   const share = async () => { await navigator.clipboard.writeText(location.href); toast({ title: t('Link copied'), tone: 'success' }); };

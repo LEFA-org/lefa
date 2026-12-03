@@ -7,6 +7,7 @@ import { StatusTag } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { apiClientLoader } from '@/lib/api';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -21,7 +22,7 @@ export const meta = ({ loaderData }: { loaderData?: Awaited<ReturnType<typeof lo
 // IMP-12 작업 상세 — 만든 것 · 실패한 것 · 원본 수
 export default function ImportDetail() {
   const { job, items, groups } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const { toast } = useToast(); const [busy, setBusy] = useState(false); const t = useT();
+  const router = useRouter(); const { toast } = useToast(); const [busy, setBusy] = useState(false); const t = useT(); const ask = useConfirm();
   const failed = groups.filter((g) => g.status === 'failed');
   const active = isActive(job.status);
   const act = async (fn: () => Promise<{ error?: string; message?: string } | undefined>, ok?: string, then?: string) => {
@@ -47,8 +48,8 @@ export default function ImportDetail() {
           {(failed.length > 0 || (job.status === 'failed' && !groups.length)) && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void act(() => retryImport(job.id), undefined, groups.length ? `/studio/import/${job.id}/processing` : `/studio/import/${job.id}`)}>{t('Retry failed')}</Button>}
           {!active && <Button variant="secondary" loading={busy} onClick={() => void act(() => clearImportFiles(job.id), t('Temporary files deleted'))}>{t('Delete temporary files')}</Button>}
           <DropdownMenu aria-label={t('Import actions')} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More')} />}>
-            {active && <MenuItem onClick={() => { if (confirm(t('Cancel this import? Nothing more is created.'))) void act(() => cancelImport(job.id), t('Import cancelled')); }}>{t('Cancel import')}</MenuItem>}
-            <MenuItem danger icon={<Trash2 size={16} />} disabled={job.status === 'fetching' || job.status === 'processing'} onClick={() => { if (confirm(t('Delete this import from your history? Projects it created stay.'))) void act(() => deleteImport(job.id), t('Import deleted'), '/studio/import/history'); }}>{t('Delete import')}</MenuItem>
+            {active && <MenuItem onClick={async () => { if (await ask({ title: t('Cancel this import? Nothing more is created.'), confirmLabel: t('Cancel import'), cancelLabel: t('Back') })) void act(() => cancelImport(job.id), t('Import cancelled')); }}>{t('Cancel import')}</MenuItem>}
+            <MenuItem danger icon={<Trash2 size={16} />} disabled={job.status === 'fetching' || job.status === 'processing'} onClick={async () => { if (await ask({ title: t('Delete this import from your history? Projects it created stay.'), confirmLabel: t('Delete') })) void act(() => deleteImport(job.id), t('Import deleted'), '/studio/import/history'); }}>{t('Delete import')}</MenuItem>
           </DropdownMenu>
         </div>
       </div>

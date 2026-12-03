@@ -7,6 +7,7 @@ import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
 import { DropdownMenu, IconButton, MenuItem, Progress, SegmentedControl, useToast } from '@/ui';
 import type { BuildThis as Result } from '@api/lib/queries/parts';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 
 export type PartsView = 'all' | 'have' | 'missing';
@@ -15,7 +16,7 @@ export type PartsView = 'all' | 'have' | 'missing';
 export function BuildThis({ projectId, revisionId, result, inventoryPieces, signedIn, view, onView }: {
   projectId: string; revisionId: string; result: Result | null; inventoryPieces: number; signedIn: boolean; view?: PartsView; onView?: (v: PartsView) => void;
 }) {
-  const router = useRouter(); const { toast } = useToast(); const { commerce } = useRoot(); const t = useT();
+  const router = useRouter(); const { toast } = useToast(); const { commerce } = useRoot(); const t = useT(); const ask = useConfirm();
   if (!signedIn) return (
     <section className="lf-panel lf-buildthis" aria-label={t('Build this')}>
       <div className="lf-buildthis__head">
@@ -30,7 +31,7 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
   const exportHref = (f: string) => `/api/projects/${projectId}/missing?rev=${revisionId}&format=${f}`;
   // 이 모델을 이미 갖고 있을 때만 — 사려는 사람이 누르면 전부 "있음"이 된다 (그래서 메뉴 안에, 수를 밝혀 묻는다)
   const builtIt = async () => {
-    if (!window.confirm(t('Add all {pieces} of this model to My parts? Only do this if you already own the built model.', { pieces: t.plural(s.needPieces, 'piece') }))) return;
+    if (!(await ask({ title: t('Add all {pieces} of this model to My parts? Only do this if you already own the built model.', { pieces: t.plural(s.needPieces, 'piece') }), tone: 'primary' }))) return;
     const r = await addProjectParts(projectId);
     toast({ title: r?.error ?? r?.message ?? t('Added to My parts'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
   };
