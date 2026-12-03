@@ -34,7 +34,7 @@ describe.skipIf(!url)('interests', () => {
 
   it('signing up leads to the interests question, which keeps only real categories and goes on to where you were headed', async () => {
     const form = new FormData();
-    for (const [k, v] of Object.entries({ name: 'New Builder', email: `int-new-${stamp}@t.local`, password: 'testing-123', agree: 'on', next: '/library' })) form.append(`__1:${k}`, v);
+    for (const [k, v] of Object.entries({ name: 'New Builder', handle: `newbuilder${stamp}`, email: `int-new-${stamp}@t.local`, password: 'testing-123', agree: 'on', next: '/library' })) form.append(`__1:${k}`, v);
     form.set('__args', wire.encode([null, { __form: 1 }]));
     const res = await app.request('http://lefa.local/api/rpc/auth/signup', { method: 'POST', body: form, headers: { 'x-lefa-rpc': '1' } });
     const r = wire.decode<{ redirect?: string }>(await res.text());

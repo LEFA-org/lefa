@@ -1,4 +1,4 @@
-import { finishWelcome } from '../lib.mjs';
+import { finishWelcome, uniqueHandle } from '../lib.mjs';
 // 06-23 · 06-22 · 따로 만든 계정으로: 가입 직후 가져오기 안내(Not now → 다시 안 보임) → 링크 하나(내부 주소 거절 → 유튜브 → 새 초안) → 누를 때만 플레이어
 export default {
   name: 'a new account can skip the import hint, and link a video without copying it',
@@ -8,7 +8,7 @@ export default {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/20-${name}.png`, fullPage: true }); };
     try {
       await p.goto(`${base}/signup`);
-      await p.fill('input[name=name]', 'Robin Builder'); await p.fill('input[name=email]', `e2e-welcome-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'testing-123');
+      await p.fill('input[name=name]', 'Robin Builder'); await p.fill('input[name=handle]', uniqueHandle()); await p.fill('input[name=email]', `e2e-welcome-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'testing-123');
       await p.getByText('I agree to the Terms').click();
       await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
 

@@ -29,7 +29,6 @@ export const account: Catalog = {
   Password: 'パスワード',
   'Forgot password?': 'パスワードをお忘れですか？',
   'New to Lefa?': 'Lefa は初めてですか？',
-  'By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle when you first post.': 'Google で続けると、{terms}と{privacy}に同意したことになります。@ハンドルは初めて投稿するときに決めます。',
   Terms: '利用規約',
   'Privacy Policy': 'プライバシーポリシー',
   Name: '名前',

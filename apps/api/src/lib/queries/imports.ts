@@ -42,7 +42,7 @@ export type ImportItemView = {
   ai: ImportItemAi | null;
 };
 export type ImportGroupView = {
-  id: string; title: string; description: string; category: string; tags: string[]; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null;
+  id: string; title: string; description: string; category: string; tags: string[]; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; postEach: boolean;
   coverKey: string | null; suggested: boolean; ai: boolean; status: string; error: string | null; projectId: string | null; postId: string | null;
 };
 
@@ -64,7 +64,7 @@ export async function importJobDetail(userId: string, id: string) {
       duplicateOf: dup.get(i.externalId) ?? null, projectId: i.projectId, postId: i.postId, ai: i.ai ?? null,
     })),
     groups: groups.map((g): ImportGroupView => ({
-      id: g.id, title: g.title, description: g.description, category: g.category, tags: g.tags, mode: g.mode as ImportGroupView['mode'], targetProjectId: g.targetProjectId,
+      id: g.id, title: g.title, description: g.description, category: g.category, tags: g.tags, mode: g.mode as ImportGroupView['mode'], targetProjectId: g.targetProjectId, postEach: g.postEach,
       coverKey: g.coverKey, suggested: g.suggested, ai: g.ai, status: g.status, error: g.error, projectId: g.projectId, postId: g.postId,
     })),
   };

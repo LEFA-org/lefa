@@ -8,6 +8,7 @@ import { appeal, suspensionOf } from '@api/lib/moderation';
 import { sendMailSoft } from '@api/lib/outbox';
 import { LOGIN_LIMIT, loginFailed, loginLocked, loginSucceeded, sendVerification } from '@api/lib/auth-email';
 import { LIMITS, rateLimited, requestIp, SLOW_DOWN } from '@api/lib/limits';
+import { checkHandle, cleanHandle, isHandleConflict, type HandleCheck } from '@api/lib/handles';
 
 export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string } } | undefined;
 
@@ -15,20 +16,38 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const validPassword = (p: string) => p.length >= 8 && /\d/.test(p);
 
 export async function signup(_: FormState, form: FormData): Promise<FormState> {
-  const name = str(form, 'name'), email = str(form, 'email').toLowerCase(), password = String(form.get('password') ?? '');
-  const fields = { name, email };
+  const name = str(form, 'name'), email = str(form, 'email').toLowerCase(), password = String(form.get('password') ?? ''), handle = cleanHandle(form.get('handle'));
+  const fields = { name, email, handle };
   if (!name) return { error: 'Enter your name.', fields };
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', fields };
   if (!validPassword(password)) return { error: 'Use at least 8 characters, including a number.', fields };
+  const hc = await checkHandle(handle); // 규칙 · 예약어 · 이미 쓰는 핸들
+  if (!hc.ok) return { error: hc.error, fields };
   if (form.get('agree') !== 'on') return { error: 'Please agree to the Terms and Privacy Policy.', fields };
   if (await rateLimited(`signup:${await requestIp()}`, ...LIMITS.signupPerIp)) return { error: SLOW_DOWN, fields };
   const taken = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
   if (taken.length) return { error: 'An account with this email already exists.', fields };
-  const [u] = await db.insert(users).values({ email, passwordHash: await hashPassword(password) }).returning({ id: users.id });
-  await db.insert(profiles).values({ userId: u!.id, displayName: name });
-  await sendVerification(u!.id, email);
-  await startSession(u!.id);
+  let userId: string;
+  try {
+    // 계정과 프로필은 같이 — 같은 핸들을 동시에 가져가면 뒤 사람은 아무것도 만들어지지 않고 이유를 듣는다
+    userId = await db.transaction(async (tx) => {
+      const [u] = await tx.insert(users).values({ email, passwordHash: await hashPassword(password) }).returning({ id: users.id });
+      await tx.insert(profiles).values({ userId: u!.id, displayName: name, handle: hc.handle });
+      return u!.id;
+    });
+  } catch (e) {
+    if (isHandleConflict(e)) return { error: `@${hc.handle} is taken.`, fields };
+    throw e;
+  }
+  await sendVerification(userId, email);
+  await startSession(userId);
   redirect(`/welcome?next=${encodeURIComponent(safeNext(form.get('next')))}`);
+}
+
+/** 가입 칸에서 핸들이 쓸 만한지 (입력하는 동안 묻는다). 쓸 수 없으면 이유와 비슷한 빈 핸들을 같이 */
+export async function checkHandleAvailable(raw: string): Promise<HandleCheck | { ok: false; error: string }> {
+  if (await rateLimited(`handle:${await requestIp()}`, ...LIMITS.handleCheckPerIp)) return { ok: false, error: SLOW_DOWN };
+  return checkHandle(raw);
 }
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {

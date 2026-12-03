@@ -8,7 +8,7 @@ import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { Alert, Button, Checkbox, Field, Input, NativeSelect, Tab, TabList, Tabs, Tag, TagInput, Textarea } from '@/ui';
+import { Alert, Button, Checkbox, Field, Input, NativeSelect, Tab, TabList, Tabs, Tag, TagInput, Textarea, useToast } from '@/ui';
 import type { ImportItemView } from '@api/lib/queries/imports';
 import type { load } from '@api/loaders/studio-import-step';
 
@@ -24,7 +24,7 @@ const hashtags = (s: string) => [...s.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) =
 // IMP-08 검토 — 묶음마다 제목 · 설명 · 분류 · 태그. 3D · 부품 · 설명서가 없어도 된다
 export default function ImportReview() {
   const { job, items, groups, categories, projects } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const t = useT();
+  const router = useRouter(); const t = useT(); const { toast } = useToast();
   const pending = groups.filter((g) => g.status === 'pending');
   const byGroup = useMemo(() => new Map(pending.map((g) => [g.id, (items.filter((i) => i.groupId === g.id && i.selected) as ImportItemView[]).sort((a, b) => (a.takenAt ?? '').localeCompare(b.takenAt ?? ''))])), [items, pending]);
   const [edits, setEdits] = useState<Record<string, Edit>>(() => Object.fromEntries(pending.map((g) => {
@@ -45,11 +45,14 @@ export default function ImportReview() {
   const over = pending.filter((g) => galleryOf(g.id) > roomOf(g));
   const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, 'post draft'), nExisting > 0 && t('{n} added to projects', { n: nExisting })].filter(Boolean).join(' · ');
   async function go() {
-    if (!rights) { setError(t('Confirm that you own or have permission to post these photos.')); return; }
-    if (pending.some((g) => g.mode !== 'existing' && !edits[g.id]!.title.trim())) { setError(t('Every project needs a title.')); return; }
+    // 알림은 오른쪽 아래 토스트로 (그 자리에 계속 있는 안내는 화면 안에도 남긴다)
+    const fail = (msg: string) => { setError(msg); toast({ title: msg, tone: 'danger' }); };
+    if (!rights) { fail(t('Confirm that you own or have permission to post these photos.')); return; }
+    if (pending.some((g) => g.mode !== 'existing' && !edits[g.id]!.title.trim())) { fail(t('Every project needs a title.')); return; }
     setBusy(true); setError(null);
     const r = await createDrafts(job.id, pending.map((g) => ({ id: g.id, ...edits[g.id]! })), rights);
-    if (r?.error) { setError(r.error); setBusy(false); return; }
+    if (r?.error) { fail(r.error); setBusy(false); return; }
+    toast({ title: t('Creating your drafts'), description: t('You can leave this page — we’ll notify you when it’s done.'), tone: 'success' });
     router.push(`/studio/import/${job.id}/processing`);
   }
   if (!pending.length) return (
@@ -71,7 +74,8 @@ export default function ImportReview() {
         const coverMedia = cover?.media.find((m) => m.key === g.coverKey) ?? cover?.media[0];
         const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
         const log = its.filter((i) => i.role === 'build_log' || i.alsoBuildLog);
-        if (g.mode === 'existing') return <MergeSummary key={g.id} its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} />;
+        const posts = its.filter((i) => i.role !== 'build_log' && !i.alsoBuildLog); // 게시물마다 프로젝트의 초안 글 하나 (제작 기록으로 합친 것은 아래 글 하나)
+        if (g.mode === 'existing') return <MergeSummary key={g.id} its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} postEach={g.postEach} />;
         return (
           <div key={g.id} className="lf-im-review">
             <div className="lf-stack" style={{ gap: 8, minWidth: 0 }}>
@@ -95,7 +99,7 @@ export default function ImportReview() {
                 <b>{g.mode === 'post' ? t('Post content') : t('Project content')}</b>
                 {((g.mode === 'post'
                   ? [['Photos', t.plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
-                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
+                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', g.postEach && posts.length ? `${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), g.postEach && posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
                     ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
                 ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
@@ -117,10 +121,11 @@ export default function ImportReview() {
 
 // 기존 프로젝트에 더하기 전 요약 (06-17, Figma IMP-08 · Add to a project): 무엇이 더해지고 무엇이 그대로인지
 type Dest = { id: string; title: string; status: string; photos: number; logs: number; version: number | null; coverUrl: string | null };
-function MergeSummary({ its, dest, room, source, account }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null }) {
+function MergeSummary({ its, dest, room, source, account, postEach }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null; postEach: boolean }) {
   const t = useT();
   const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
   const log = its.filter((i) => i.role === 'build_log' || i.alsoBuildLog);
+  const posts = its.filter((i) => i.role !== 'build_log' && !i.alsoBuildLog);
   const dated = its.filter((i) => i.takenAt).map((i) => i.takenAt!);
   const span = dated.length ? (dated[0] === dated.at(-1) ? day(t, dated[0]!) : `${day(t, dated[0]!)} – ${day(t, dated.at(-1)!)}`) : null;
   const full = gallery.length > room;
@@ -128,6 +133,7 @@ function MergeSummary({ its, dest, room, source, account }: { its: ImportItemVie
   const ig = source === 'instagram';
   const added: [string, string, boolean][] = [
     ['Gallery', gallery.length ? `+${t.plural(gallery.length, 'photo')} · ${t('{from} → {to} of {max}', { from: dest?.photos ?? 0, to: (dest?.photos ?? 0) + gallery.length, max: MAX_GALLERY })}` : t('Nothing'), full],
+    ['Posts', postEach && posts.length ? `+${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), false],
     ['Build log', log.length ? `+${t.plural(1, 'draft post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
     ...(ig ? [['Original sources', `Instagram${account ? ` @${account}` : ''}`, false] as [string, string, boolean]] : []),
   ];

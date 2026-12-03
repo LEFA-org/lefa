@@ -36,3 +36,6 @@ export async function finishWelcome(p, pick = []) {
   if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: '.e2e-artifacts/welcome.png' });
   await leave(p.getByRole('button', { name: 'Start exploring' }).click());
 }
+
+/** 가입 칸의 @핸들 — 시나리오마다 새 값 (같은 DB에서 겹치지 않게) */
+export const uniqueHandle = () => `e2e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

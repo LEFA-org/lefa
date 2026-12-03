@@ -939,6 +939,8 @@ export const importGroups = pgTable('import_groups', {
   tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
   // 'project' 새 프로젝트 · 'post' 일반 게시물 · 'existing' 기존 프로젝트에 더하기
   mode: text('mode').notNull().default('project'),
+  // 프로젝트로 가져올 때 게시물마다 프로젝트의 게시물(제작 기록 타임라인의 초안 글)도 하나씩 만든다 — 제작 기록으로 합친 것은 글 하나로
+  postEach: boolean('post_each').notNull().default(true),
   targetProjectId: uuid('target_project_id').references(() => projects.id, { onDelete: 'set null' }),
   coverKey: text('cover_key'),
   suggested: boolean('suggested').notNull().default(false),
