@@ -51,7 +51,7 @@ export function StatusTag({ job }: { job: Pick<ImportJobRow, 'status' | 'step' |
 export function jobSummary(j: ImportJobRow, t: T): string {
   const s = j.stats;
   if (j.status === 'failed') return j.error ?? t('Couldn’t finish');
-  if (j.status === 'complete' || j.status === 'partial') return [s.projects != null && t.plural(s.projects, 'project'), s.posts != null && t.plural(s.posts, 'post'), s.failed ? t('{n} failed', { n: s.failed }) : null].filter(Boolean).join(' · ');
+  if (j.status === 'complete' || j.status === 'partial') return [s.projects != null && t.plural(s.projects, 'work'), s.posts != null && t.plural(s.posts, 'post'), s.failed ? t('{n} failed', { n: s.failed }) : null].filter(Boolean).join(' · ');
   if (j.status === 'fetching') return t('{pct}% · {n} found', { pct: s.progress ?? 0, n: s.found ?? 0 });
   if (j.status === 'processing') return t('Creating drafts · {pct}%', { pct: s.progress ?? 0 });
   if (j.status === 'cancelled') return t('Cancelled');

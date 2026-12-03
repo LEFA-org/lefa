@@ -93,7 +93,7 @@ export default {
     expect(await roleSel.inputValue() === 'post', 'a post’s role does not start as Post');
     const thumb0 = item0.locator('.lf-im-item__thumb--pick');
     expect(await thumb0.getAttribute('aria-pressed') === 'true' && (await thumb0.innerText()).includes('Cover'), 'the group’s cover has no border label');
-    expect(await groups.nth(0).getByLabel('Also make each post a draft post on the project').count() === 0, 'the "also make each post a draft post" checkbox is still there');
+    expect(await groups.nth(0).getByLabel('Also make each post a draft post on the work').count() === 0, 'the "also make each post a draft post" checkbox is still there');
     await shot('cover-border');
 
     // 게시물을 제작 기록으로: 눈에 띄는 버튼 · 배지 · 설명, 되돌리면 원래대로

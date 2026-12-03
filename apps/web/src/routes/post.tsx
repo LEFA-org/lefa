@@ -110,7 +110,7 @@ function Article({ d }: { d: Data }) {
               <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
               <div className="lf-grow" style={{ minWidth: 0 }}>
                 <Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link>
-                {author && <div className="lf-caption">{[author.topCategory, t.plural(author.followers, 'follower'), t.plural(author.projects, 'project')].filter(Boolean).join(' · ')}</div>}
+                {author && <div className="lf-caption">{[author.topCategory, t.plural(author.followers, 'follower'), t.plural(author.projects, 'work')].filter(Boolean).join(' · ')}</div>}
               </div>
             </div>
             {author?.bio && <p className="lf-caption lf-authorcard__bio">{author.bio}</p>}

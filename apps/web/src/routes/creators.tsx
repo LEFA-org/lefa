@@ -78,7 +78,7 @@ function CreatorCard({ c, viewerId }: { c: CreatorSummary; viewerId: string | nu
       <Link href={profileHref(c)} className="lf-ccard__works" aria-label={t('{name}’s work', { name: c.displayName })}>
         {[0, 1, 2].map((i) => c.works[i] ? <img key={i} src={c.works[i]!.url} alt="" loading="lazy" /> : <span key={i}>{i === 0 && <Boxes size={20} aria-hidden />}</span>)}
       </Link>
-      <div className="lf-caption lf-ccard__stats">{t.plural(c.projects, 'project')} · {t.plural(c.followers, 'follower')}</div>
+      <div className="lf-caption lf-ccard__stats">{t.plural(c.projects, 'work')} · {t.plural(c.followers, 'follower')}</div>
     </article>
   );
 }

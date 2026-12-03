@@ -31,7 +31,7 @@ export default function CollectionPage() {
         <div className="lf-stack" style={{ gap: 6 }}>
           <div className="lf-row" style={{ gap: 10, alignItems: 'center' }}><h1 className="lf-title">{c.name}</h1>{c.mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>}</div>
           {c.description && <p className="lf-caption" style={{ fontSize: 14 }}>{c.description}</p>}
-          <p className="lf-caption">{t.plural(c.items.length, 'project')} · {c.mine ? (c.visibility === 'public' ? t('by you · shown on your profile') : t('by you')) : t('by {name}', { name: c.owner.displayName })}</p>
+          <p className="lf-caption">{t.plural(c.items.length, 'work')} · {c.mine ? (c.visibility === 'public' ? t('by you · shown on your profile') : t('by you')) : t('by {name}', { name: c.owner.displayName })}</p>
         </div>
         <div className="lf-row" style={{ gap: 8 }}>
           {c.visibility === 'public' && <Button variant="ghost" size="sm" leadingIcon={<Share2 size={14} />} onClick={share}>{t('Share')}</Button>}

@@ -61,9 +61,9 @@ export default {
     // 변환이 끝나면 현재 버전으로 (자동으로 안 되면 Set as current)
     for (let i = 0; i < 40; i++) {
       await p.goto(`${base}/studio/projects/${projectId}/versions`, { waitUntil: 'networkidle' });
-      if (await p.getByText('v2 is shown on the project page').count()) break;
+      if (await p.getByText('v2 is shown on the work page').count()) break;
       const setCurrent = p.getByRole('button', { name: 'Set as current' });
-      if (await setCurrent.count()) { await setCurrent.first().click(); await p.getByText('v2 is shown on the project page').waitFor({ timeout: 10000 }); break; }
+      if (await setCurrent.count()) { await setCurrent.first().click(); await p.getByText('v2 is shown on the work page').waitFor({ timeout: 10000 }); break; }
       await p.waitForTimeout(1500);
     }
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });

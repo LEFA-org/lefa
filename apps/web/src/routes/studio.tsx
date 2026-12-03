@@ -30,7 +30,7 @@ export default function StudioHome() {
   const kpis: [string, string, string | null, 'warning' | null][] = [
     [t('Open feedback'), String(s.open + s.review), s.review ? t('{n} need review', { n: s.review }) : s.open ? t('Pinned on your models') : t('All caught up'), s.review ? 'warning' : null],
     [t('Model conversion'), c && busy ? '1' : '0', c ? (busy ? t('v{v} converting · {pct}%', { v: c.number, pct: overall(c, true) }) : c.status === 'failed' ? t('v{v} failed', { v: c.number }) : t('Nothing converting')) : t('Nothing converting'), c?.status === 'failed' ? 'warning' : null],
-    [t('Drafts'), String(s.draft_projects + s.draft_posts), `${t.plural(s.draft_projects, 'project')} · ${t.plural(s.draft_posts, 'post')}`, null],
+    [t('Drafts'), String(s.draft_projects + s.draft_posts), `${t.plural(s.draft_projects, 'work')} · ${t.plural(s.draft_posts, 'post')}`, null],
     [t('New followers'), `${s.followers7 > 0 ? '+' : ''}${t.num(s.followers7)}`, t('this week'), null],
   ];
   // 이어서 할 것의 한 줄 설명은 서버가 영어로 준다: 'v3 converting' · 'v3 failed' · 'Progress'

@@ -20,7 +20,7 @@ export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mi
         {list.map((c) => (
           <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard">
             <span className="lf-colcard__mosaic">{[0, 1, 2].map((i) => c.covers[i] ? <img key={i} src={c.covers[i]} alt="" /> : <span key={i} />)}</span>
-            <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{t.plural(c.count, 'project')}</span></span>
+            <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{t.plural(c.count, 'work')}</span></span>
               {mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>}</span>
           </Link>
         ))}

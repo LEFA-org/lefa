@@ -53,7 +53,7 @@ export default {
     // 처음: 모두 Post, 표지는 가장 늦은 게시물 (테두리 + Cover 이름표)
     expect((await roles()).join() === 'post,post,post', `the roles do not start as Post: ${await roles()}`);
     expect((await covers()).join() === 'false,false,true' && (await labels()).join('|') === '||Cover', `the latest post is not the bordered cover: ${await covers()} ${await labels()}`);
-    expect(await group.getByLabel('Also make each post a draft post on the project').count() === 0, 'the "also make each post a draft post" checkbox is still there');
+    expect(await group.getByLabel('Also make each post a draft post on the work').count() === 0, 'the "also make each post a draft post" checkbox is still there');
     await shot('start');
 
     // 다른 썸네일을 누르면 표지가 옮겨 간다 — 이전 표지는 테두리를 잃는다. 되돌리기도 된다
@@ -75,7 +75,7 @@ export default {
     await p.getByRole('button', { name: 'Review works' }).click();
     await p.waitForURL(/\/review$/, { timeout: 15000 });
     await p.getByRole('tab').first().waitFor({ timeout: 15000 });
-    expect(await p.getByText(/^1 post · public right away · shown in the project’s Build log tab$/).count() === 1, 'the review does not show exactly one public post');
+    expect(await p.getByText(/^1 post · public right away · shown in the work’s Build log tab$/).count() === 1, 'the review does not show exactly one public post');
     await p.getByText('I own these photos').click();
     await p.getByRole('button', { name: 'Create and publish' }).click();
     await p.waitForURL(/\/complete$/, { timeout: 60000 });

@@ -125,7 +125,7 @@ function Organize() {
   const merge = (into: string, from: string) => update((gs) => { const a = gs.find((g) => g.id === into)!, b = gs.find((g) => g.id === from)!; a.items.push(...b.items); return gs.filter((g) => g.id !== from); }, t('Merged “{from}” into “{into}”', { from: short(groups.find((g) => g.id === from)?.title ?? ''), into: short(groups.find((g) => g.id === into)?.title ?? '') }));
   // 묶음 전체를 고른 프로젝트의 제작 기록으로: 내 프로젝트에 더하되 게시물은 모두 제작 기록 (글 하나로 합쳐진다)
   const asBuildLog = (gid: string, projectId: string) => update((gs) => gs.map((g) => (g.id !== gid ? g : { ...g, mode: 'existing' as Mode, targetProjectId: projectId, items: g.items.map((x) => ({ ...x, role: 'build_log' as Role })) })),
-    t('Made “{title}” a build log of “{work}”', { title: short(groups.find((g) => g.id === gid)?.title ?? ''), project: short(projects.find((p) => p.id === projectId)?.title ?? '') }));
+    t('Made “{title}” a build log of “{project}”', { title: short(groups.find((g) => g.id === gid)?.title ?? ''), project: short(projects.find((p) => p.id === projectId)?.title ?? '') }));
   const patch = (gid: string, p: Partial<G>) => update((gs) => gs.map((g) => (g.id === gid ? { ...g, ...p } : g)), null, 'title' in p ? `title:${gid}` : null);
   const exclude = (ids: string[]) => { setExcluded((s) => new Set([...s, ...ids])); update((gs) => { for (const g of gs) g.items = g.items.filter((x) => !ids.includes(x.id)); return gs; }, t('Left out {items}', { items: t.plural(ids.length, word) })); };
 
@@ -134,7 +134,7 @@ function Organize() {
     const todo = ids.map((id) => byId.get(id)).filter(Boolean) as ImportItemView[]; if (!todo.length) return;
     setExcluded((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
     update((gs) => [...gs, ...todo.map((i) => ({ id: crypto.randomUUID(), title: captionTitle(i.caption, t), mode: 'project' as Mode, targetProjectId: null, suggested: false, coverId: i.id, items: [{ id: i.id, role: plain, alsoGallery: true }] }))],
-      t('Made {works} from posts that weren’t grouped', { projects: t.plural(todo.length, 'project') }));
+      t('Made {projects} from posts that weren’t grouped', { projects: t.plural(todo.length, 'work') }));
   };
   // 묶지 않은 게시물(제외하지 않은 것)은 가져오지 않는 게 아니라 각각 새 프로젝트 초안 하나씩 — 만들 때 이 자리에서 묶음으로 바꿔 보낸다
   const solo: G[] = ungrouped.map((i) => ({ id: crypto.randomUUID(), title: captionTitle(i.caption, t), mode: 'project' as Mode, targetProjectId: null, suggested: false, coverId: i.id, items: [{ id: i.id, role: plain, alsoGallery: true }] }));
@@ -195,7 +195,7 @@ function Organize() {
       <RefreshWhile active={aiRunning} ms={1500} />
       <AiConsent step="organize" count={usable.length} word={word} open={askAi} onClose={() => setAskAi(false)} onConfirm={() => void runAi()} />
       {aiState?.status === 'failed' && <Alert tone="warning" title={t('AI suggestions aren’t available right now')}>{aiState.error && /set up|available|a lot today/.test(aiState.error) ? aiState.error : t('Keep going by hand — nothing is lost.')}</Alert>}
-      {aiGroups > 0 && aiState?.status === 'done' ? <Alert tone="info" title={t('AI grouped {items} into {works}', { items: t.plural(aiState.grouped ?? 0, word), projects: t.plural(aiGroups, 'project') })}>{aiState.unsure ? t('It left {items} it wasn’t sure about in Not grouped, and suggested titles, tags and roles. Change anything — nothing is created until you review.', { items: t.plural(aiState.unsure, word) }) : t('It suggested titles, tags and roles. Change anything — nothing is created until you review.')}</Alert>
+      {aiGroups > 0 && aiState?.status === 'done' ? <Alert tone="info" title={t('AI grouped {items} into {projects}', { items: t.plural(aiState.grouped ?? 0, word), projects: t.plural(aiGroups, 'work') })}>{aiState.unsure ? t('It left {items} it wasn’t sure about in Not grouped, and suggested titles, tags and roles. Change anything — nothing is created until you review.', { items: t.plural(aiState.unsure, word) }) : t('It suggested titles, tags and roles. Change anything — nothing is created until you review.')}</Alert>
       : suggested > 0 ? <Alert tone="info" title={t('We suggested {groups}', { groups: t.plural(suggested, 'group') })}>{t('Posts that share tags and were posted close together are grouped. Move, split or merge them — nothing is created until you review.')}</Alert>
         : job.targetProjectId ? <Alert tone="info" title={t('Everything goes into one work')}>{t('Split posts out into new groups if some belong to another creation.')}</Alert>
         : <Alert tone="info" title={t('We couldn’t group these automatically')}>{t('Each post is its own group. Drag posts together, or use Move to, to make works.')}</Alert>}
@@ -309,7 +309,7 @@ function Organize() {
         </aside>
       </div>
       {error && <Alert tone="danger" title={error} />}
-      <SelectionBar left={`${t.plural(live.reduce((n, g) => n + g.items.length, 0), word)} → ${[nProjects && t.plural(nProjects, 'project'), nPosts && t.plural(nPosts, 'post')].filter(Boolean).join(' · ') || t('nothing yet')}`}
+      <SelectionBar left={`${t.plural(live.reduce((n, g) => n + g.items.length, 0), word)} → ${[nProjects && t.plural(nProjects, 'work'), nPosts && t.plural(nPosts, 'post')].filter(Boolean).join(' · ') || t('nothing yet')}`}
         sub={ungrouped.length ? t('{items} not grouped — each becomes its own work draft', { items: t.plural(ungrouped.length, word) }) : undefined}
         back={<LinkButton href={`/studio/import/${job.id}/select`} variant="ghost">{t('Back')}</LinkButton>}
         next={<Button variant="primary" loading={busy} disabled={!live.length} onClick={() => void next()}>{t('Review works')}</Button>} />
