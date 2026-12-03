@@ -60,7 +60,7 @@ describe.skipIf(!url)('AI suggestions for an import', () => {
     const made = groups.find((g) => g.ai)!;
     expect(made).toMatchObject({ suggested: true, mode: 'project', tags: ['castlemoc'] });
     const its = await items(jobId);
-    expect(its.map((i) => [i.groupId === made.id, i.role])).toEqual([[true, 'build_log'], [true, 'gallery'], [true, 'cover'], [false, 'gallery'], [false, 'gallery']]);
+    expect(its.map((i) => [i.groupId === made.id, i.role])).toEqual([[true, 'build_log'], [true, 'post'], [true, 'post'], [false, 'gallery'], [false, 'gallery']]);
     expect(await stats(jobId)).toMatchObject({ ai: { step: 'organize', status: 'done', groups: 1, grouped: 3, unsure: 1 } });
   });
 

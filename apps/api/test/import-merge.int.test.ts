@@ -35,7 +35,7 @@ describe.skipIf(!url)('import into an existing project', () => {
   /** 기존 프로젝트로 가는 묶음 하나: 갤러리 게시물 2개(사진 1장씩) + 제작 기록 1개 */
   const mergeJob = async (targetProjectId: string) => {
     const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
-    const [g] = await db.insert(t.importGroups).values({ postEach: false, jobId: j!.id, title: 'Add to project', mode: 'existing', targetProjectId, position: 0 }).returning();
+    const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Add to project', mode: 'existing', targetProjectId, position: 0 }).returning();
     const rows = [['ig:1', 'Gatehouse walls', SEP2, 'gallery'], ['ig:2', 'The keep is up', SEP18, 'build_log'], ['ig:3', 'Towers', SEP18, 'gallery']] as const;
     for (const [i, [externalId, caption, takenAt, role]] of rows.entries()) {
       const m = await run.stashMedia(j!.id, png(10 + i + n));
@@ -79,7 +79,7 @@ describe.skipIf(!url)('import into an existing project', () => {
     for (const mode of ['existing', 'project'] as const) for (const also of [true, false]) {
       const p = mode === 'existing' ? await project(me, 2) : null;
       const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
-      const [g] = await db.insert(t.importGroups).values({ postEach: false, jobId: j!.id, title: 'Castle', mode, targetProjectId: p?.id ?? null, position: 0 }).returning();
+      const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode, targetProjectId: p?.id ?? null, position: 0 }).returning();
       const rows = [['ig:a', 'Day one', SEP2, mode === 'project' ? 'cover' : 'build_log'], ['ig:b', 'Day two', SEP18, 'build_log'], ['ig:c', 'Day three', SEP18, 'build_log']] as const;
       for (const [i, [externalId, caption, takenAt, role]] of rows.entries()) {
         const m = await run.stashMedia(j!.id, png(40 + i + n));
@@ -115,7 +115,7 @@ describe.skipIf(!url)('import into an existing project', () => {
 
   it('a post that is the cover can also go into the build log entry, and stays the cover', async () => {
     const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
-    const [g] = await db.insert(t.importGroups).values({ postEach: false, jobId: j!.id, title: 'Castle', mode: 'project', position: 0 }).returning();
+    const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode: 'project', position: 0 }).returning();
     const rows = [['ig:a', 'Finished castle', SEP2, 'cover', true, true], ['ig:b', 'Just a photo', SEP2, 'gallery', true, false], ['ig:c', 'Day three', SEP18, 'build_log', false, false]] as const;
     for (const [i, [externalId, caption, takenAt, role, alsoGallery, alsoBuildLog]] of rows.entries()) {
       const m = await run.stashMedia(j!.id, png(70 + i + n));
@@ -201,15 +201,43 @@ describe.skipIf(!url)('import into an existing project', () => {
       const { jobId, ids } = await job();
       const g1 = crypto.randomUUID(), g2 = crypto.randomUUID();
       const r = await actions.saveOrganization(jobId, [
-        { id: g1, title: '  Castle  ', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: ids[0]!, role: 'cover' }, { id: ids[1]!, role: 'build_log' }] },
+        { id: g1, title: '  Castle  ', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: ids[0]!, role: 'post' }, { id: ids[1]!, role: 'build_log' }] },
         { id: g2, title: '', mode: 'post', targetProjectId: null, coverKey: null, items: [{ id: ids[2]! , role: 'gallery' }] },
         { id: crypto.randomUUID(), title: 'Empty', mode: 'project', targetProjectId: null, coverKey: null, items: [] },
       ], [ids[3]!]);
       expect(r).toEqual({ ok: true });
       const gs = await db.select().from(t.importGroups).where(o.eq(t.importGroups.jobId, jobId)).orderBy(t.importGroups.position);
       expect(gs.map((g) => [g.id, g.title, g.mode])).toEqual([[g1, 'Castle', 'project'], [g2, 'Untitled creation', 'post']]); // 빈 묶음은 버린다
-      expect((await items(jobId)).map((i) => [i.groupId, i.role, i.selected])).toEqual([[g1, 'cover', true], [g1, 'build_log', true], [g2, 'gallery', true], [null, 'gallery', false]]);
+      expect((await items(jobId)).map((i) => [i.groupId, i.role, i.selected])).toEqual([[g1, 'post', true], [g1, 'build_log', true], [g2, 'gallery', true], [null, 'gallery', false]]);
       expect((await db.select().from(t.importJobs).where(o.eq(t.importJobs.id, jobId)))[0]!.step).toBe('review');
+    });
+
+    it('saves the chosen cover as the group’s coverKey, not as an item role', async () => {
+      const { jobId, ids } = await job();
+      const g = crypto.randomUUID();
+      await actions.saveOrganization(jobId, [{ id: g, title: 'Castle', mode: 'project', targetProjectId: null, coverKey: 'media/imports/x/cover.png', items: [{ id: ids[0]!, role: 'post' }, { id: ids[1]!, role: 'gallery' }] }], []);
+      const [row] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, g));
+      expect(row!.coverKey).toBe('media/imports/x/cover.png');
+      expect((await items(jobId)).slice(0, 2).map((i) => i.role)).toEqual(['post', 'gallery']);
+    });
+
+    it('auto-grouping makes Post items (Gallery for local photos), keeps build logs, and stores the suggested cover as coverKey', async () => {
+      for (const [source, role] of [['instagram', 'post'], ['files', 'gallery']] as const) {
+        const [j] = await db.insert(t.importJobs).values({ userId: me, source, title: 'Auto', status: 'ready' }).returning();
+        const at = (d: number) => new Date(Date.UTC(2023, 8, d, 10));
+        const rows = [['Castle WIP the keep is up #castle', 1], ['Castle finished #castle', 2]] as const;
+        const ids: string[] = []; const keys: string[] = [];
+        for (const [i, [caption, d]] of rows.entries()) {
+          const m = { key: `media/imports/${j!.id}/${i}.png`, mime: 'image/png', width: 1, height: 1, bytes: 1 };
+          keys.push(m.key);
+          ids.push((await db.insert(t.importItems).values({ jobId: j!.id, externalId: `${source}:${j!.id}:${i}`, caption, takenAt: at(d), media: [m], position: i, selected: true }).returning())[0]!.id);
+        }
+        await actions.saveSelection(j!.id, ids);
+        const [g] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.jobId, j!.id));
+        const its = await items(j!.id);
+        expect(its.map((i) => i.role)).toEqual(['build_log', role]); // 앞의 WIP 글은 제작 기록, 나머지는 Post (로컬 사진은 Gallery) — 'cover' 역할은 만들지 않는다
+        expect(g!.coverKey).toBe(keys[1]); // 가장 늦은 글이 표지
+      }
     });
 
     it('keeps a group that was already created when saving again', async () => {
@@ -217,8 +245,8 @@ describe.skipIf(!url)('import into an existing project', () => {
       const done = crypto.randomUUID();
       await db.insert(t.importGroups).values({ id: done, jobId, title: 'Made already', position: 0, status: 'done' });
       await db.update(t.importItems).set({ groupId: done }).where(o.eq(t.importItems.id, ids[0]!));
-      await actions.saveOrganization(jobId, [{ id: done, title: 'Renamed', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: ids[0]!, role: 'cover' }] },
-        { id: crypto.randomUUID(), title: 'New', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: ids[1]!, role: 'cover' }] }], []);
+      await actions.saveOrganization(jobId, [{ id: done, title: 'Renamed', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: ids[0]!, role: 'post' }] },
+        { id: crypto.randomUUID(), title: 'New', mode: 'project', targetProjectId: null, coverKey: null, items: [{ id: ids[1]!, role: 'gallery' }] }], []);
       const [kept] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, done));
       expect(kept).toMatchObject({ title: 'Made already', status: 'done' });
     });

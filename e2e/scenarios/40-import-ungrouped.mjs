@@ -49,7 +49,10 @@ export default {
     expect(/Not grouped · 1/.test(await loose.innerText()), 'the removed group\'s post is not in Not grouped');
     expect(/each become a project draft/i.test(await loose.innerText()), 'the Not grouped panel does not say what happens to them');
     expect(await p.getByText(/1 post not grouped — each becomes its own project draft/).count() === 1, 'the bottom bar does not say the ungrouped post becomes a project draft');
-    expect(await p.getByLabel('Also make each post a draft post on the project').count() >= 1, 'a group has no "also make each post a draft post" switch');
+    // 게시물마다 프로젝트의 게시물 초안은 이제 역할 Post — 체크박스는 없다. 묶음마다 표지 테두리가 하나
+    expect(await p.getByLabel('Also make each post a draft post on the project').count() === 0, 'the "also make each post a draft post" checkbox is still there');
+    expect(await p.locator('.lf-im-item select[aria-label="Role"]').first().inputValue() === 'post', 'a post’s role does not start as Post');
+    expect(await groups.nth(0).locator('.lf-im-item__thumb--pick[data-cover]').count() === 1, 'a group has no bordered cover');
     await shot('organize');
     await p.getByRole('button', { name: 'Review projects' }).click();
     await p.waitForURL(/\/review$/, { timeout: 15000 });

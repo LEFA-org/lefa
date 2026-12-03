@@ -1,0 +1,1 @@
+ALTER TYPE "public"."import_item_role" ADD VALUE 'post';

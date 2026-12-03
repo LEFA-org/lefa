@@ -86,26 +86,28 @@ export async function saveSelection(jobId: string, selectedIds: string[]): Promi
   await db.update(importItems).set({ selected: true }).where(and(eq(importItems.jobId, jobId), eq(importItems.status, 'ok'), inArray(importItems.id, selectedIds)));
   // 처음 넘어갈 때(묶음이 없을 때)는 자동으로 묶어 둔다 — 사용자가 고친다
   const groups = await db.select({ id: importGroups.id }).from(importGroups).where(eq(importGroups.jobId, jobId));
-  if (!groups.length) await autoGroupInner(jobId, o.j.targetProjectId);
+  if (!groups.length) await autoGroupInner(jobId, o.j.targetProjectId, o.j.source);
   else await db.update(importItems).set({ groupId: null }).where(and(eq(importItems.jobId, jobId), eq(importItems.selected, false)));
   await db.update(importJobs).set({ step: 'organize', updatedAt: new Date() }).where(eq(importJobs.id, jobId));
   return { ok: true };
 }
 
-async function autoGroupInner(jobId: string, targetProjectId: string | null) {
+async function autoGroupInner(jobId: string, targetProjectId: string | null, source: string) {
+  // 묶음 제안의 'cover'는 표지가 아니라 묶음의 coverKey로, 나머지 사진은 게시물로 (게시물 초안도 된다). 폴더째 올린 사진은 글이 없어서 게시물 대신 갤러리 사진으로만 둔다
+  const plain = source === 'files' ? 'gallery' as const : 'post' as const;
   const items = await db.select().from(importItems).where(and(eq(importItems.jobId, jobId), eq(importItems.selected, true), eq(importItems.status, 'ok')));
   await db.delete(importGroups).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
   await db.update(importItems).set({ groupId: null, role: 'gallery' }).where(eq(importItems.jobId, jobId));
   // 프로젝트에 더하려고 시작했으면 전부 그 프로젝트로 한 묶음
   const sug = targetProjectId
-    ? [{ title: 'Add to project', category: '', tags: [] as string[], items: items.map((i) => ({ id: i.id, role: 'gallery' as const })) }]
+    ? [{ title: 'Add to project', category: '', tags: [] as string[], items: items.map((i) => ({ id: i.id, role: plain })) }]
     : suggestGroups(items.map((i) => ({ id: i.id, caption: i.caption, takenAt: i.takenAt, folder: i.folder, photos: i.media.length })));
   for (const [position, s] of sug.entries()) {
     const id = randomUUID();
     const cover = items.find((i) => i.id === s.items.find((x) => x.role === 'cover')?.id);
     await db.insert(importGroups).values({ id, jobId, title: s.title, category: s.category, tags: s.tags, position, suggested: !targetProjectId && s.items.length > 1,
       mode: targetProjectId ? 'existing' : 'project', targetProjectId, coverKey: cover?.media[0]?.key ?? null });
-    for (const it of s.items) await db.update(importItems).set({ groupId: id, role: it.role }).where(eq(importItems.id, it.id));
+    for (const it of s.items) await db.update(importItems).set({ groupId: id, role: it.role === 'build_log' ? it.role : plain }).where(eq(importItems.id, it.id));
   }
 }
 
@@ -113,12 +115,12 @@ async function autoGroupInner(jobId: string, targetProjectId: string | null) {
 export async function autoGroup(jobId: string): Promise<ImportResult> {
   const o = await own(jobId);
   if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
-  await autoGroupInner(jobId, null);
+  await autoGroupInner(jobId, null, o.j.source);
   revalidatePath(`/studio/import/${jobId}`);
   return { ok: true };
 }
 
-export type GroupInput = { id: string; title: string; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; coverKey: string | null; postEach?: boolean; items: { id: string; alsoGallery?: boolean; alsoBuildLog?: boolean; role: 'cover' | 'gallery' | 'build_log' }[] };
+export type GroupInput = { id: string; title: string; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; coverKey: string | null; items: { id: string; alsoGallery?: boolean; alsoBuildLog?: boolean; role: 'cover' | 'gallery' | 'build_log' | 'post' }[] };
 
 /** 묶기 저장 (IMP-07). 화면이 들고 있던 묶음 전체를 그대로 받는다. 빠진 항목은 묶음 없음, excluded는 가져오지 않음 */
 export async function saveOrganization(jobId: string, groups: GroupInput[], excluded: string[]): Promise<ImportResult> {
@@ -139,7 +141,7 @@ export async function saveOrganization(jobId: string, groups: GroupInput[], excl
   for (const [position, g] of valid.entries()) {
     const p = prev.get(g.id);
     if (p && p.status !== 'pending') continue; // 이미 만든 묶음은 그대로
-    await db.insert(importGroups).values({ id: /^[0-9a-f-]{36}$/.test(g.id) ? g.id : randomUUID(), jobId, title: g.title.trim().slice(0, 120) || 'Untitled creation', position, mode: g.mode, postEach: g.postEach !== false,
+    await db.insert(importGroups).values({ id: /^[0-9a-f-]{36}$/.test(g.id) ? g.id : randomUUID(), jobId, title: g.title.trim().slice(0, 120) || 'Untitled creation', position, mode: g.mode,
       targetProjectId: g.mode === 'existing' ? g.targetProjectId : null, coverKey: g.coverKey, suggested: p?.suggested ?? false,
       description: p?.description ?? '', category: p?.category ?? '', tags: p?.tags ?? [] }).onConflictDoNothing();
     for (const it of g.items) if (mine.has(it.id)) await db.update(importItems).set({ groupId: g.id, role: it.role, alsoGallery: it.alsoGallery !== false, alsoBuildLog: it.role !== 'build_log' && it.alsoBuildLog === true, selected: true }).where(eq(importItems.id, it.id));

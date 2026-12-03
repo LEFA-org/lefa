@@ -891,7 +891,8 @@ export const importJobs = pgTable('import_jobs', {
 /** 가져온 글 · 사진의 원래 출처 — postedAt은 원래 올린 날짜(ISO), Lefa 날짜가 아니다 */
 export type ImportOrigin = { provider: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; externalId: string; url: string | null; postedAt: string | null; account: string | null };
 export type ImportMedia = { key: string; mime: string; width: number | null; height: number | null; bytes: number; durationS?: number | null };
-export const importItemRole = pgEnum('import_item_role', ['cover', 'gallery', 'build_log']);
+// 'cover'는 예전 작업에만 남아 있다 (표지는 묶음의 coverKey로 고른다) · 'post'는 항목 하나가 프로젝트의 게시물 초안도 된다
+export const importItemRole = pgEnum('import_item_role', ['cover', 'gallery', 'build_log', 'post']);
 
 /** 외부 게시물(또는 올린 사진) 하나 — 가져오기의 원본 단위 */
 // 가져온 적 있는 원본 (사람마다 외부 ID · 파일 해시) — 가져오기 기록을 지워도 다음에 중복으로 알아본다 (06-11)
@@ -939,7 +940,7 @@ export const importGroups = pgTable('import_groups', {
   tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
   // 'project' 새 프로젝트 · 'post' 일반 게시물 · 'existing' 기존 프로젝트에 더하기
   mode: text('mode').notNull().default('project'),
-  // 프로젝트로 가져올 때 게시물마다 프로젝트의 게시물(제작 기록 타임라인의 초안 글)도 하나씩 만든다 — 제작 기록으로 합친 것은 글 하나로
+  // (안 쓴다 — 게시물은 이제 항목의 role 'post'로 만든다. 예전 작업의 열만 남겨 둔다)
   postEach: boolean('post_each').notNull().default(true),
   targetProjectId: uuid('target_project_id').references(() => projects.id, { onDelete: 'set null' }),
   coverKey: text('cover_key'),
