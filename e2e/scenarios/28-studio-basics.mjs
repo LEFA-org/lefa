@@ -30,7 +30,7 @@ export default {
     await p.getByRole('tablist', { name: 'Project sections' }).waitFor({ timeout: 8000 });
     await p.locator('input[name=title]').fill('E2E Guard Tower, renamed');
     await p.getByRole('region', { name: 'Unsaved changes' }).waitFor({ timeout: 5000 });
-    await p.getByRole('link', { name: 'Projects', exact: true }).first().click();
+    await p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).click();
     await leaveDialog().waitFor({ timeout: 5000 });
     await leaveDialog().getByRole('button', { name: 'Keep editing' }).click();
     expect(p.url().startsWith(editor), 'Keep editing left the page');
@@ -38,7 +38,7 @@ export default {
     // 저장하면 묻지 않는다
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
-    await Promise.all([p.waitForURL(/\/studio\/projects$/), p.getByRole('link', { name: 'Projects', exact: true }).first().click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects$/), p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).click()]);
     expect(!(await leaveDialog().count()), 'asked to leave after saving');
 
     // Buildable 체크리스트
@@ -56,7 +56,7 @@ export default {
     await p.goto(`${base}/studio/posts/new`, { waitUntil: 'networkidle' });
     await p.locator('textarea[name=body]').waitFor({ timeout: 8000 });
     await p.locator('textarea[name=body]').fill('Half a tower so far');
-    await p.getByRole('link', { name: 'Projects', exact: true }).first().click();
+    await p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).click();
     await leaveDialog().waitFor({ timeout: 5000 });
     await Promise.all([p.waitForURL(/\/studio\/projects$/), leaveDialog().getByRole('button', { name: 'Leave' }).click()]);
   },
