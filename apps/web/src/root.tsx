@@ -24,7 +24,7 @@ import { LANG_COOKIE, pickLocale } from '@/lib/i18n';
 export async function loader({ request }: LoaderFunctionArgs): Promise<RootData> {
   const cookie = request.headers.get('cookie') ?? '';
   const theme = parseTheme(cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);
-  const lang = pickLocale(cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([^;]*)`))?.[1], request.headers.get('accept-language'));
+  const lang = pickLocale(cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([^;]*)`))?.[1], request.headers.get('accept-language'), request.headers.get('cf-ipcountry'));
   // now: 화면의 "얼마 전" 기준 (서버와 브라우저가 같은 글자를 그리게)
   return { ...(await apiFetch<Awaited<ReturnType<typeof loadRoot>>>('root', request)), theme, lang, now: Date.now() };
 }

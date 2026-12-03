@@ -1,5 +1,5 @@
-import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Upload } from 'lucide-react';
-import { Suspense } from 'react';
+import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, CircleHelp, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Rocket, Upload } from 'lucide-react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLoaderData } from 'react-router';
 import { DropdownMenu, MenuItem } from 'ultima-ds';
 import { CreatorAvatar } from '@/components/CreatorChip';
@@ -7,6 +7,7 @@ import Link from '@/components/Link';
 import { LoginPromptProvider } from '@/components/LoginPrompt';
 import { Logo } from '@/components/Logo';
 import { NavLink } from '@/components/NavLink';
+import { StudioTour } from '@/components/studio/StudioTour';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -20,8 +21,11 @@ export const meta = () => studioTitle();
 
 // 스튜디오는 헤더 없이 사이드바 하나로
 export default function StudioLayout() {
-  const { viewer, todo, unread, reports } = useLoaderData<typeof clientLoader>();
+  const { viewer, todo, unread, reports, start } = useLoaderData<typeof clientLoader>();
   const router = useRouter(); const t = useT();
+  // 30초 소개 다시 보기 — 대시보드의 시작하기 카드 · 사이드바가 같은 신호로 연다
+  const [tour, setTour] = useState(false);
+  useEffect(() => { const open = () => setTour(true); window.addEventListener('lefa:studio-tour', open); return () => window.removeEventListener('lefa:studio-tour', open); }, []);
   const me = viewerRef(viewer);
   return (
     <Suspense>
@@ -40,6 +44,7 @@ export default function StudioLayout() {
             </DropdownMenu>
             <nav className="lf-studio__nav" aria-label={t('Studio')}>
               <NavLink href="/studio" match="/studio" exact plain><LayoutDashboard size={18} />{t('Dashboard')}</NavLink>
+              {start && <NavLink href="/studio?start=1" match="/studio?start" plain><Rocket size={18} />{t('Getting started')}<span className="lf-count" aria-label={t('{done} of {total} steps done', { done: start.done, total: start.total })}>{start.done}/{start.total}</span></NavLink>}
               <NavLink href="/studio/projects" match="/studio/projects" plain><FolderOpen size={18} />{t('Projects')}</NavLink>
               <NavLink href="/studio/posts" match="/studio/posts" plain><FileText size={18} />{t('Posts')}</NavLink>
               <NavLink href="/studio/feedback" match="/studio/feedback" plain><MessageSquareText size={18} />{t('Feedback')}{todo > 0 && <span className="lf-count">{todo}</span>}</NavLink>
@@ -50,6 +55,7 @@ export default function StudioLayout() {
             <div className="lf-studio__foot">
               <Link href="/explore" className="lf-studio__footlink"><ArrowLeft size={16} />{t('Back to Lefa')}</Link>
               <Link href="/notifications" className="lf-studio__footlink"><Bell size={16} />{t('Notifications')}{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
+              <button type="button" className="lf-studio__footlink" onClick={() => setTour(true)}><CircleHelp size={16} />{t('Studio tour')}</button>
               <Link href={viewer.handle ? profileHref(me) : '/settings/profile'} className="lf-studio__me">
                 <CreatorAvatar c={me} size="sm" />
                 <span className="lf-grow" style={{ minWidth: 0 }}><b className="lf-clamp1">{viewer.displayName}</b><span className="lf-caption">{t('View public profile')}</span></span>
@@ -58,6 +64,7 @@ export default function StudioLayout() {
             </div>
           </aside>
           <main className="lf-studio__main"><Outlet /></main>
+          <StudioTour open={tour} onClose={() => setTour(false)} />
         </div>
       </LoginPromptProvider>
     </Suspense>

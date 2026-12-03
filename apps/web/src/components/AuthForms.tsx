@@ -45,7 +45,7 @@ export function LoginForm({ next }: { next: string }) {
 export function SignupForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signup, undefined); const t = useT();
   // 문장 안의 링크 두 개: 번역문의 {terms} · {privacy} 자리에 끼운다
-  const googleNote = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle when you first post.').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+  const googleNote = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
     part === '{terms}' ? <Link key={i} className="lf-link" href="/terms">{t('Terms')}</Link> : part === '{privacy}' ? <Link key={i} className="lf-link" href="/privacy">{t('Privacy Policy')}</Link> : part);
   return (
     <form action={action} className="lf-stack" noValidate>

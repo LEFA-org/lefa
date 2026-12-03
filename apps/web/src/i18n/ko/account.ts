@@ -29,7 +29,6 @@ export const account: Catalog = {
   Password: '비밀번호',
   'Forgot password?': '비밀번호를 잊었나요?',
   'New to Lefa?': 'Lefa가 처음인가요?',
-  'By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle when you first post.': 'Google로 계속하면 {terms} 및 {privacy}에 동의하게 돼요. @핸들은 처음 게시할 때 정해요.',
   Terms: '약관',
   'Privacy Policy': '개인정보 처리방침',
   Name: '이름',

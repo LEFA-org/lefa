@@ -7,30 +7,28 @@ import { deleteAccount } from '@api/lib/account-delete';
 import { requestExport } from '@api/lib/data-export';
 import { loginFailed, loginLocked } from '@api/lib/auth-email';
 import { hasPassword } from '@api/lib/google';
-import { dismiss, HINTS, type Hint } from '@api/lib/hints';
+import { dismiss, HINTS, restore, type Hint } from '@api/lib/hints';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
 import { cleanInterests } from '@api/lib/categories';
 import { cleanCountry } from '@api/lib/countries';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
+import { checkHandle, cleanHandle, isHandleConflict } from '@api/lib/handles';
 import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallenge } from '@api/lib/tokens';
 
 export type SettingsState = { ok?: boolean; error?: string; message?: string; token?: string } | undefined;
 const str = (f: FormData, k: string, n = 500) => String(f.get(k) ?? '').trim().slice(0, n);
-const RESERVED = new Set(['admin', 'api', 'explore', 'studio', 'settings', 'login', 'signup', 'search', 'library', 'creators', 'notifications', 'lefa', 'help', 'about']);
 
 export async function saveProfile(_: SettingsState, form: FormData): Promise<SettingsState> {
   const v = await getViewer();
   if (!v) return { error: 'Log in first.' };
   const displayName = str(form, 'displayName', 60);
-  const handle = str(form, 'handle', 30).replace(/^@/, '').toLowerCase();
+  const handle = cleanHandle(form.get('handle'));
   if (!displayName) return { error: 'Enter your name.' };
-  if (handle && !/^[a-z0-9_]{3,30}$/.test(handle)) return { error: 'Handles use 3–30 letters, numbers or underscores.' };
-  if (RESERVED.has(handle)) return { error: 'That handle is reserved.' };
   if (handle) {
-    const [taken] = await db.select({ id: profiles.userId }).from(profiles).where(and(sql`lower(${profiles.handle}) = ${handle}`, ne(profiles.userId, v.id)));
-    if (taken) return { error: `@${handle} is taken.` };
+    const c = await checkHandle(handle, v.id);
+    if (!c.ok) return { error: c.error };
   }
   const links = str(form, 'links', 1000).split(/\s*[\n,]\s*/).map((l) => l.replace(/^https?:\/\//, '').trim()).filter(Boolean).slice(0, 4);
   // 나라 · 지역은 목록에서 (예전 글 위치는 저장하면 지운다)
@@ -45,7 +43,7 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
     const mine = want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), eq(projects.status, 'published')))).map((r) => r.id) : [];
     values.featuredProjectIds = want.filter((id) => mine.includes(id));
   }
-  await db.update(profiles).set(values).where(eq(profiles.userId, v.id));
+  try { await db.update(profiles).set(values).where(eq(profiles.userId, v.id)); } catch (e) { if (isHandleConflict(e)) return { error: `@${handle} is taken.` }; throw e; }
   revalidatePath('/', 'layout');
   return { ok: true, message: 'Profile saved' };
 }
@@ -220,6 +218,16 @@ export async function dismissHint(hint: string): Promise<SettingsState> {
   return { ok: true };
 }
 
+/** 닫은 안내를 다시 보이게 (Studio 소개 다시 보기 · 시작하기 카드 다시 열기) */
+export async function restoreHint(hint: string): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  if (!HINTS.includes(hint as Hint)) return { error: 'Unknown hint.' };
+  await restore(v.id, hint as Hint);
+  revalidatePath('/studio');
+  return { ok: true };
+}
+
 /** 관심 분류 (가입 때 · 설정) — 고르지 않고 넘겨도 물은 것으로 남긴다. next가 있으면 그리로 (가입 뒤 이어서) */
 export async function saveInterests(categories: string[], next?: string): Promise<SettingsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
@@ -230,10 +238,14 @@ export async function saveInterests(categories: string[], next?: string): Promis
 }
 
 /** 가입 직후 세 단계를 한 번에 (건너뛰면 그때까지 고른 것만). 만드는 사람은 처음 가는 곳이 기본이면 Studio로 */
-export async function saveOnboarding(input: { role?: string | null; country?: string | null; interests?: string[] }, next?: string): Promise<SettingsState> {
+export async function saveOnboarding(input: { role?: string | null; country?: string | null; interests?: string[]; handle?: string | null }, next?: string): Promise<SettingsState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  // 핸들(Google로 처음 들어온 사람만 여기서 정한다): 규칙 · 중복을 서버가 다시 본다
+  let handle: string | undefined;
+  if (input.handle) { const c = await checkHandle(input.handle, v.id); if (!c.ok) return { error: c.error }; handle = c.handle; }
   const role = input.role === 'builder' || input.role === 'explorer' ? input.role : null;
-  await db.update(profiles).set({ role, country: cleanCountry(input.country), interests: cleanInterests(input.interests ?? []), interestsAskedAt: new Date() }).where(eq(profiles.userId, v.id));
+  try { await db.update(profiles).set({ role, country: cleanCountry(input.country), interests: cleanInterests(input.interests ?? []), interestsAskedAt: new Date(), ...(handle ? { handle } : {}) }).where(eq(profiles.userId, v.id)); }
+  catch (e) { if (isHandleConflict(e)) return { error: `@${handle} is taken.` }; throw e; }
   revalidatePath('/explore');
   const to = safeNext(next);
   redirect(role === 'builder' && to === '/explore' ? '/studio' : to);

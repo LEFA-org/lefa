@@ -4,13 +4,15 @@ import { ArrowRight, Box, Check, Compass, Search } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { saveOnboarding } from '@/actions/settings';
+import { HandleField } from '@/components/HandleField';
 import { Logo } from '@/components/Logo';
 import { apiClientLoader } from '@/lib/api';
-import { useT } from '@/lib/i18n';
+import { LANG_COOKIE, useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
-import { Button } from '@/ui';
+import { Alert, Button } from '@/ui';
 import { CAT_ICON } from '@/components/InterestPicker';
 import { COUNTRIES, flagOf, guessCountry } from '@api/lib/countries';
+import { localeForCountry } from '@api/lib/locale';
 import type { load } from '@api/loaders/welcome';
 import '@/styles/welcome.css';
 
@@ -25,7 +27,11 @@ type Shot = D['showcase'][number];
 export default function Welcome() {
   const d = useLoaderData<typeof clientLoader>();
   const t = useT();
-  const [step, setStep] = useState(1);
+  // 핸들은 이 안내의 첫 단계에서 정한다 (아직 없는 사람만 — 건너뛸 수 없다)
+  const [step, setStep] = useState(d.needsHandle ? 0 : 1);
+  const total = d.needsHandle ? 4 : 3, shown = d.needsHandle ? step + 1 : step;
+  const [handle, setHandle] = useState(d.suggestedHandle); const [handleOk, setHandleOk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState<Role | null>(d.role ?? null);
   const [country, setCountry] = useState<string | null>(d.country);
   // 서버가 짐작하지 못했으면(언어 머리 없음) 브라우저 언어로 한 번 더
@@ -34,14 +40,18 @@ export default function Welcome() {
   const [interests, setInterests] = useState<string[]>(d.interests);
   const [busy, setBusy] = useState<'save' | 'skip' | null>(null);
   const finish = async (which: 'save' | 'skip') => {
-    setBusy(which);
-    await saveOnboarding({ role, country, interests }, d.next).finally(() => setBusy(null));
+    setBusy(which); setError(null);
+    // 핸들은 쓸 수 있다고 확인된 것만 보낸다 (건너뛰어도 고른 핸들은 남긴다). 서버가 한 번 더 본다
+    const r = await saveOnboarding({ role, country, interests, handle: d.needsHandle && handleOk ? handle : null }, d.next).finally(() => setBusy(null));
+    if (r?.error) { setError(t(r.error.replace(/^@\S+ is taken\.$/, '@{handle} is taken.'), { handle: handle })); if (d.needsHandle) setStep(0); }
   };
   const shots = d.showcase.length ? d.showcase : [];
-  const caption = shots[(step - 1) % Math.max(1, shots.length)];
+  const caption = shots[Math.max(0, step - 1) % Math.max(1, shots.length)]; // 핸들 단계(0)도 첫 사진부터
   const primary = step < 3 ? t('Continue') : role === 'builder' ? t('Start building') : t('Start exploring');
-  const go = () => (step < 3 ? setStep(step + 1) : void finish('save'));
-  const canGo = step === 1 ? !!role : true;
+  // 언어를 직접 고르지 않았다면, 한국 · 일본을 고른 사람은 그 언어로 이어 간다 (끝나고 화면이 다시 그려질 때 바뀐다)
+  const rememberLanguage = () => { try { const l = localeForCountry(country); if (l && !document.cookie.includes(`${LANG_COOKIE}=`)) document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`; } catch { /* 쿠키를 못 써도 괜찮다 */ } };
+  const go = () => { if (step === 2) rememberLanguage(); if (step < 3) setStep(step + 1); else void finish('save'); };
+  const canGo = step === 0 ? handleOk : step === 1 ? !!role : true;
 
   return (
     <div className="lf-onb">
@@ -50,9 +60,14 @@ export default function Welcome() {
       <main className="lf-onb__main">
         <div className="lf-onb__col">
           <div className="lf-onb__top">
-            <Studs step={step} onBack={(n) => setStep(n)} />
-            <Button variant="ghost" size="sm" loading={busy === 'skip'} disabled={busy === 'save'} onClick={() => finish('skip')}>{t('Skip for now')}</Button>
+            <Studs step={shown} total={total} onBack={(n) => setStep(d.needsHandle ? n - 1 : n)} />
+            {step > 0 && <Button variant="ghost" size="sm" loading={busy === 'skip'} disabled={busy === 'save'} onClick={() => finish('skip')}>{t('Skip for now')}</Button>}
           </div>
+
+          {step === 0 && <>
+            <Heading over={t('Welcome, {name}', { name: d.name })} title={t('Pick your @handle')} sub={t('This is your public name on Lefa. You can change it later in Settings.')} />
+            <HandleField value={handle} onChange={setHandle} onStatus={setHandleOk} autoFocus />
+          </>}
 
           {step === 1 && <>
             <Heading over={t('Welcome, {name}', { name: d.name })} title={t('How will you use Lefa?')}
@@ -85,6 +100,7 @@ export default function Welcome() {
             </div>
           </>}
 
+          {error && <Alert tone="danger" title={error} />}
           <div className="lf-onb__actions">
             {step === 3 && <span className="lf-onb__count">{t('{n} picked', { n: interests.length })}</span>}
             <Button variant="primary" size="lg" fullWidth trailingIcon={<ArrowRight size={18} />} disabled={!canGo || busy === 'skip'} loading={busy === 'save'} onClick={go}>{primary}</Button>
@@ -108,19 +124,19 @@ function Heading({ over, title: h, sub }: { over?: string; title: string; sub: s
 }
 
 /** 진행: 레고 스터드 세 개. 지나간 단계는 눌러서 돌아간다 */
-function Studs({ step, onBack }: { step: number; onBack: (n: number) => void }) {
+function Studs({ step, total, onBack }: { step: number; total: number; onBack: (n: number) => void }) {
   const t = useT();
   return (
     <div className="lf-onb__progress">
-      <ol className="lf-onb__studs" aria-label={t('Step {n} of {total}', { n: step, total: 3 })}>
-        {[1, 2, 3].map((n) => (
+      <ol className="lf-onb__studs" aria-label={t('Step {n} of {total}', { n: step, total })}>
+        {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
           <li key={n}>
             <button type="button" className="lf-onb__stud" data-state={n < step ? 'done' : n === step ? 'now' : 'todo'} disabled={n >= step}
-              aria-label={t('Step {n} of {total}', { n, total: 3 })} aria-current={n === step ? 'step' : undefined} onClick={() => onBack(n)} />
+              aria-label={t('Step {n} of {total}', { n, total })} aria-current={n === step ? 'step' : undefined} onClick={() => onBack(n)} />
           </li>
         ))}
       </ol>
-      <span className="lf-onb__step">{step} / 3</span>
+      <span className="lf-onb__step">{step} / {total}</span>
     </div>
   );
 }

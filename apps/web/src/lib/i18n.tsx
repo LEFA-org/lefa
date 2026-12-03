@@ -1,24 +1,14 @@
 // 화면 언어 (영어 · 한국어 · 일본어). 영어 문장이 그대로 키다 — t('Plan purchase')는 한국어 카탈로그에서 '구매 계획'을 찾고, 없으면 영어 그대로.
-// 언어는 lefa_lang 쿠키(계정 메뉴 › Language), 없으면 브라우저 언어(Accept-Language), 그것도 아니면 영어
+// 언어는 lefa_lang 쿠키(계정 메뉴 › Language), 없으면 브라우저 언어(Accept-Language, 한국 · 일본에서 접속하면 그 언어를 먼저), 그것도 아니면 영어
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { CATALOGS } from '@/i18n';
 import { plural as enPlural } from '@api/lib/view';
 
-export const LOCALES = ['en', 'ko', 'ja'] as const;
-export type Locale = (typeof LOCALES)[number];
+import { LOCALES, pickLocale, type Locale } from '@api/lib/locale';
+export { LOCALES, pickLocale, type Locale };
 export const LANG_COOKIE = 'lefa_lang';
 /** 고르는 곳에는 그 언어의 이름으로 */
 export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ko: '한국어', ja: '日本語' };
-
-/** 쿠키 값이 있으면 그것, 없으면 Accept-Language에서 처음 맞는 것 */
-export function pickLocale(cookieValue?: string | null, acceptLanguage?: string | null): Locale {
-  if (cookieValue && (LOCALES as readonly string[]).includes(cookieValue)) return cookieValue as Locale;
-  for (const part of (acceptLanguage ?? '').split(',')) {
-    const tag = part.trim().split(';')[0]!.toLowerCase().slice(0, 2);
-    if ((LOCALES as readonly string[]).includes(tag)) return tag as Locale;
-  }
-  return 'en';
-}
 
 type Vars = Record<string, string | number>;
 const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? (typeof vars[k] === 'number' ? (vars[k] as number).toLocaleString() : String(vars[k])) : m)) : s);

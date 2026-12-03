@@ -203,12 +203,15 @@ async function asProject(j: Job, g: Group, list: Item[]) {
     const copied: Copied[] = []; for (const m of it.media) copied.push(await copyToMine(j.userId, m));
     // 항목 하나 = 한 트랜잭션: 사진 기록 · 갤러리 · 가져옴 표시가 같이 남거나 같이 없다
     await db.transaction(async (tx) => {
+      const ids: string[] = [];
       for (const c of copied) {
         const id = await recordMedia(tx, c, originOf(j, it));
+        ids.push(id);
         await tx.insert(projectMedia).values({ projectId: projectId!, mediaId: id, position: position++ });
         if ((g.coverKey ? c.m.key === g.coverKey : it.role === 'cover') && !coverId) coverId = id;
       }
-      await markImported(tx, j.userId, it, { projectId });
+      const postId = g.postEach ? await ownPost(tx, j, it, projectId!, ids) : null;
+      await markImported(tx, j.userId, it, { projectId, postId });
     });
   }
   // 제작 기록: 묶음의 제작 기록 게시물을 글 하나로 (사진은 "갤러리에도"를 켠 것이면 갤러리에도, 같은 사진 기록을 함께 쓴다)
@@ -251,8 +254,10 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
       if (full) throw new Error(full);
       let position = (pos ?? -1) + 1;
       for (const it of todo.filter((i) => !isLog(i))) {
-        for (const c of copied.get(it.id)!) await tx.insert(projectMedia).values({ projectId, mediaId: await recordMedia(tx, c, originOf(j, it)), position: position++ });
-        await markImported(tx, j.userId, it, { projectId });
+        const ids: string[] = [];
+        for (const c of copied.get(it.id)!) { const id = await recordMedia(tx, c, originOf(j, it)); ids.push(id); await tx.insert(projectMedia).values({ projectId, mediaId: id, position: position++ }); }
+        const postId = g.postEach ? await ownPost(tx, j, it, projectId, ids) : null;
+        await markImported(tx, j.userId, it, { projectId, postId });
       }
       const logs = todo.filter(isLog);
       if (logs.length) await logEntry(tx, j, logs, projectId, copied, { next: position });
@@ -275,6 +280,11 @@ async function copyForLog(ownerId: string, logs: Item[]): Promise<Map<string, Co
   const out = new Map<string, Copied[]>(); let room = 20;
   for (const it of logs) { const take = it.media.slice(0, room); room -= take.length; out.set(it.id, await copyAll(ownerId, intoGallery(it) ? it.media : take)); }
   return out;
+}
+/** 가져온 게시물 하나를 프로젝트의 게시물(초안)로도 — 제목 없는 글 하나, 본문은 원래 글, 사진은 갤러리와 같은 사진 기록. 원래 올린 날짜가 글에 남는다.
+ *  프로젝트 페이지에서는 제작 기록 타임라인에 한 줄로 보인다 (제작 기록으로 합친 게시물은 아래 logEntry 글 하나) */
+async function ownPost(tx: Tx, j: Job, it: Item, projectId: string, mediaIds: string[]): Promise<string> {
+  return insertDraftPost(j.userId, { kind: 'progress', body: it.caption.slice(0, 10_000), projectId, origin: originOf(j, it) }, mediaIds.slice(0, 20), tx);
 }
 /** 제작 기록 글 하나 (초안). 묶음 안에서 제작 기록으로 고른 게시물은 글 하나로 합친다 — 글은 이어 붙이고, 사진은 20장까지, 원래 날짜는 가장 늦은 게시물.
  *  "갤러리에도"를 켠 게시물의 사진은 같은 사진 기록으로 프로젝트 갤러리에도 들어간다 (파일을 두 번 저장하지 않는다) */

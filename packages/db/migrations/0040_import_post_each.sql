@@ -1,0 +1,1 @@
+ALTER TABLE "import_groups" ADD COLUMN "post_each" boolean DEFAULT true NOT NULL;

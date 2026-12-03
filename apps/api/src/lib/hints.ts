@@ -2,7 +2,8 @@
 import { sql } from 'drizzle-orm';
 import { db } from './db';
 
-export const HINTS = ['welcome_import'] as const;
+// welcome_import: 가입 직후 가져오기 안내 · studio_tour: Studio 소개를 봤다 · gs_hide: 시작하기 카드를 접었다 · gs_skip_model: 3D 모델 단계를 건너뛰었다
+export const HINTS = ['welcome_import', 'studio_tour', 'gs_hide', 'gs_skip_model'] as const;
 export type Hint = (typeof HINTS)[number];
 const NEW_ACCOUNT_DAYS = 14;
 
@@ -16,4 +17,9 @@ export async function showWelcomeImport(userId: string): Promise<boolean> {
 
 export async function dismiss(userId: string, hint: Hint): Promise<void> {
   await db.execute(sql`update users set dismissed_hints = array_append(dismissed_hints, ${hint}) where id = ${userId} and not (${hint} = any(dismissed_hints))`);
+}
+
+/** 닫은 안내를 다시 보이게 (Studio 소개 다시 보기 · 시작하기 카드 다시 열기) */
+export async function restore(userId: string, hint: Hint): Promise<void> {
+  await db.execute(sql`update users set dismissed_hints = array_remove(dismissed_hints, ${hint}) where id = ${userId}`);
 }

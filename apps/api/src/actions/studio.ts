@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
-import { comments, DEFAULT_PERMISSIONS, jobs, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ThreeDPreset } from '@lefa/db';
+import { comments, DEFAULT_PERMISSIONS, jobs, media, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ThreeDPreset } from '@lefa/db';
 import { enqueue, setCurrentRevision } from '@lefa/pipeline';
 import { audit } from '@api/lib/moderation';
 import { getViewer, type Viewer } from '@api/lib/auth';
@@ -16,6 +18,9 @@ import { put, remove } from '@api/lib/storage';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { checkLink } from '@api/lib/links';
 import { cleanCamera } from '@api/lib/camera';
+import { repoRoot } from '@api/lib/env';
+import { SAMPLE_TAG } from '@api/lib/getting-started';
+import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -41,6 +46,22 @@ export async function createProject(_: ActionState, form: FormData): Promise<Act
   if (!title) return { error: 'Give your project a title.' };
   const [p] = await db.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, title), title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
+  redirect(`/studio/projects/${p!.id}?created=1`);
+}
+
+/** 예시 프로젝트 (시작하기): 자유 이용 사진 한 장이 있는 비공개 초안 하나 — 둘러보며 고쳐 보고 지워도 된다. 진행 단계에는 세지 않는다(태그 sample). 이미 있으면 그것을 연다 */
+export async function createSampleProject(): Promise<ActionState> {
+  const v = await me();
+  const [have] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.ownerId, v.id), sql`${SAMPLE_TAG} = any(${projects.tags})`)).limit(1);
+  if (have) redirect(`/studio/projects/${have.id}`);
+  const shot = STOCK_SHOWCASE[0]!;
+  const title = `Sample: ${shot.title}`;
+  const [p] = await db.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, title), title, category: 'Creatures', tags: [SAMPLE_TAG, 'steampunk', 'moc'], status: 'draft', kind: 'showcase', permissions: DEFAULT_PERMISSIONS,
+    description: 'A sample project to look around in. Change anything, add your own photos, or delete it — it stays a private draft and nobody else sees it.' }).returning({ id: projects.id });
+  try {
+    const r = await saveImage(v.id, new File([await readFile(join(repoRoot, 'apps/web/public', shot.photo))], 'sample.jpg', { type: 'image/jpeg' }));
+    if (r.ok) { await db.update(media).set({ credit: shot.credit }).where(eq(media.id, r.id)); await appendToGallery({ id: p!.id, coverMediaId: null }, [r.id], true); }
+  } catch { /* 사진 없이도 예시는 열린다 */ }
   redirect(`/studio/projects/${p!.id}?created=1`);
 }
 

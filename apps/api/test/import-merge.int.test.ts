@@ -35,7 +35,7 @@ describe.skipIf(!url)('import into an existing project', () => {
   /** 기존 프로젝트로 가는 묶음 하나: 갤러리 게시물 2개(사진 1장씩) + 제작 기록 1개 */
   const mergeJob = async (targetProjectId: string) => {
     const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
-    const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Add to project', mode: 'existing', targetProjectId, position: 0 }).returning();
+    const [g] = await db.insert(t.importGroups).values({ postEach: false, jobId: j!.id, title: 'Add to project', mode: 'existing', targetProjectId, position: 0 }).returning();
     const rows = [['ig:1', 'Gatehouse walls', SEP2, 'gallery'], ['ig:2', 'The keep is up', SEP18, 'build_log'], ['ig:3', 'Towers', SEP18, 'gallery']] as const;
     for (const [i, [externalId, caption, takenAt, role]] of rows.entries()) {
       const m = await run.stashMedia(j!.id, png(10 + i + n));
@@ -79,7 +79,7 @@ describe.skipIf(!url)('import into an existing project', () => {
     for (const mode of ['existing', 'project'] as const) for (const also of [true, false]) {
       const p = mode === 'existing' ? await project(me, 2) : null;
       const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
-      const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode, targetProjectId: p?.id ?? null, position: 0 }).returning();
+      const [g] = await db.insert(t.importGroups).values({ postEach: false, jobId: j!.id, title: 'Castle', mode, targetProjectId: p?.id ?? null, position: 0 }).returning();
       const rows = [['ig:a', 'Day one', SEP2, mode === 'project' ? 'cover' : 'build_log'], ['ig:b', 'Day two', SEP18, 'build_log'], ['ig:c', 'Day three', SEP18, 'build_log']] as const;
       for (const [i, [externalId, caption, takenAt, role]] of rows.entries()) {
         const m = await run.stashMedia(j!.id, png(40 + i + n));
@@ -115,7 +115,7 @@ describe.skipIf(!url)('import into an existing project', () => {
 
   it('a post that is the cover can also go into the build log entry, and stays the cover', async () => {
     const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
-    const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode: 'project', position: 0 }).returning();
+    const [g] = await db.insert(t.importGroups).values({ postEach: false, jobId: j!.id, title: 'Castle', mode: 'project', position: 0 }).returning();
     const rows = [['ig:a', 'Finished castle', SEP2, 'cover', true, true], ['ig:b', 'Just a photo', SEP2, 'gallery', true, false], ['ig:c', 'Day three', SEP18, 'build_log', false, false]] as const;
     for (const [i, [externalId, caption, takenAt, role, alsoGallery, alsoBuildLog]] of rows.entries()) {
       const m = await run.stashMedia(j!.id, png(70 + i + n));

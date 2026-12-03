@@ -32,6 +32,7 @@ export const SLOW_DOWN = 'You’re doing that too often — wait a little and tr
 
 export const LIMITS = {
   signupPerIp: [10, 3_600_000],
+  handleCheckPerIp: [60, 60_000], // 가입 칸에서 핸들이 비었는지 묻는 횟수 (입력하는 동안 여러 번)
   loginPerIp: [30, 15 * 60_000],
   uploadsPerUser: [30, 3_600_000],
   importsPerUser: [10, 3_600_000],

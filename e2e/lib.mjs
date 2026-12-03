@@ -20,9 +20,16 @@ export async function publishProject(p) {
 }
 
 /** 가입 바로 뒤의 세 단계 (쓰임 → 나라 → 관심 분류): pick을 주면 구경하는 사람으로 골라 끝까지, 아니면 첫 화면에서 건너뛴다 → 원래 가려던 곳 */
-export async function finishWelcome(p, pick = []) {
+export async function finishWelcome(p, pick = [], handle = uniqueHandle()) {
   await p.waitForURL(/\/welcome/, { timeout: 15000 });
   await p.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 20000 });
+  // 안내의 첫 단계는 @핸들 (아직 없는 사람만): 새 핸들을 넣고 쓸 수 있다고 나오면 계속
+  await p.getByRole('heading', { name: /^(Pick your @handle|How will you use Lefa\?)$/ }).first().waitFor({ timeout: 10000 });
+  if (await p.getByRole('heading', { name: 'Pick your @handle' }).count()) {
+    await p.fill('input[name=handle]', handle);
+    await p.locator('[role=status]', { hasText: 'is available' }).waitFor({ timeout: 8000 });
+    await p.getByRole('button', { name: 'Continue' }).click();
+  }
   await p.getByRole('heading', { name: 'How will you use Lefa?' }).waitFor({ timeout: 10000 });
   const leave = (click) => Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/welcome'), { timeout: 15000 }), click]);
   if (!pick.length) return leave(p.getByRole('button', { name: 'Skip for now' }).click());
@@ -36,3 +43,6 @@ export async function finishWelcome(p, pick = []) {
   if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: '.e2e-artifacts/welcome.png' });
   await leave(p.getByRole('button', { name: 'Start exploring' }).click());
 }
+
+/** 가입 칸의 @핸들 — 시나리오마다 새 값 (같은 DB에서 겹치지 않게) */
+export const uniqueHandle = () => `e2e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

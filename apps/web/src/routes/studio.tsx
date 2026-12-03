@@ -4,9 +4,11 @@ import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { agoText, ConversionSteps, eta, overall } from '@/components/studio/Bits';
+import { GettingStarted } from '@/components/studio/GettingStarted';
 import { ImportShortcut } from '@/components/studio/ImportShortcut';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
+import { Term, type TermKey } from '@/components/studio/Term';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { Alert, EmptyState, Tag } from '@/ui';
@@ -17,9 +19,13 @@ export const clientLoader = apiClientLoader<typeof load>('studio');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle();
 
+// 숫자 카드마다 낯선 말의 풀이 (같은 차례)
+const TERMS: (TermKey | undefined)[] = ['feedback', 'conversion', 'draft', undefined];
 export default function StudioHome() {
-  const { displayName, s, work, conversion: c, recent, review } = useLoaderData<typeof clientLoader>();
+  const { gs, displayName, s, work, conversion: c, recent, review } = useLoaderData<typeof clientLoader>();
   const t = useT();
+  // 아직 공개한 작품이 없고 시작하기 카드가 열려 있으면 숫자 카드(전부 0)는 접는다 — 처음 보는 사람에게 소음이다
+  const calm = gs.show && gs.newbie;
   const busy = !!c && (c.status === 'uploaded' || c.status === 'converting');
   const kpis: [string, string, string | null, 'warning' | null][] = [
     [t('Open feedback'), String(s.open + s.review), s.review ? t('{n} need review', { n: s.review }) : s.open ? t('Pinned on your models') : t('All caught up'), s.review ? 'warning' : null],
@@ -39,11 +45,12 @@ export default function StudioHome() {
           <LinkButton href="/studio/posts/new" variant="primary" icon={<Plus size={16} />}>{t('New post')}</LinkButton>
         </div>
       </div>
-      {s.published < 3 && <ImportShortcut />}
+      {gs.show && <GettingStarted gs={gs} onTour={() => window.dispatchEvent(new Event('lefa:studio-tour'))} />}
+      {!gs.show && s.published < 3 && <ImportShortcut />}
 
-      <div className="lf-sd__kpis">{kpis.map(([l, n, sub, tone]) => (
-        <div key={l} className="lf-panel lf-sd__kpi"><div className="lf-caption">{l}</div><div className="lf-sd__num">{n}</div><div className="lf-caption" data-tone={tone ?? undefined}>{sub}</div></div>
-      ))}</div>
+      {!calm && <div className="lf-sd__kpis">{kpis.map(([l, n, sub, tone], i) => (
+        <div key={l} className="lf-panel lf-sd__kpi"><div className="lf-caption">{TERMS[i] ? <Term k={TERMS[i]!}>{l}</Term> : l}</div><div className="lf-sd__num">{n}</div><div className="lf-caption" data-tone={tone ?? undefined}>{sub}</div></div>
+      ))}</div>}
 
       <div className="lf-sd__grid">
         <div className="lf-stack" style={{ gap: 16 }}>
@@ -76,7 +83,7 @@ export default function StudioHome() {
           )}
         </div>
 
-        <section className="lf-panel lf-stack" aria-label={t('Recent 3D comments')} style={{ gap: 14, alignSelf: 'flex-start' }}>
+        {!calm && <section className="lf-panel lf-stack" aria-label={t('Recent 3D comments')} style={{ gap: 14, alignSelf: 'flex-start' }}>
           <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Recent 3D comments')}</h2><span className="lf-caption">{review ? t('{n} need review after a model update', { n: review }) : t('Comments pinned to parts of your models')}</span></div>
           {recent.length === 0 ? <p className="lf-caption">{t('Nothing open. Pinned 3D comments on your projects show up here.')}</p> : recent.map((f) => (
             <Link key={f.commentId} href={`/studio/feedback?c=${f.commentId}${f.status === 'needs_review' ? '&status=needs_review' : ''}`} className="lf-sd__pin">
@@ -89,7 +96,7 @@ export default function StudioHome() {
             </Link>
           ))}
           <LinkButton href="/studio/feedback" full trailing={<ArrowRight size={16} />}>{t('Open Feedback Manager')}</LinkButton>
-        </section>
+        </section>}
       </div>
     </div>
   );
