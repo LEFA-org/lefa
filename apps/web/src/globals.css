@@ -251,6 +251,7 @@ h1, h2, h3, p { margin: 0; }
 .lf-studio__nav { display: flex; flex-direction: column; gap: 2px; }
 .lf-studio__nav a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 14px; color: var(--color-text-secondary); }
 .lf-studio__nav a:hover { background: var(--color-state-hover); color: var(--color-text-primary); }
+.lf-studio__navnote { margin-left: auto; font-size: 12px; color: var(--color-text-secondary); }
 .lf-studio__nav a[aria-current="page"] { background: var(--color-bg-surface-3); color: var(--color-text-primary); font-weight: 500; }
 .lf-studio__foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lf-studio__main { padding: 32px 40px 80px; min-width: 0; }

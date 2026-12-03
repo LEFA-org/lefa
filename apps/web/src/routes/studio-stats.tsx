@@ -10,11 +10,11 @@ import type { load } from '@api/loaders/studio-stats';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-stats');
 export { HydrateFallback } from '@/components/PageLoading';
-export const meta = () => studioTitle('Stats');
+export const meta = () => studioTitle('Analytics');
 
 const KPI = [['views', 'Views'], ['saves', 'Saves'], ['likes', 'Likes'], ['comments', 'Comments'], ['followers', 'New followers']] as const;
 
-/** Studio › Stats (04-10, Figma ST01): 기간마다 조회 · 저장 · 좋아요 · 댓글 · 새 팔로워와 그 앞 기간 견줌, 날마다 조회, 작품마다 */
+/** Studio › Analytics (04-10, Figma ST01 · S1에서 Stats → Analytics, 주소는 /studio/stats 그대로): 기간마다 조회 · 저장 · 좋아요 · 댓글 · 새 팔로워와 그 앞 기간 견줌, 날마다 조회, 작품마다 */
 export default function Stats() {
   const { stats: s } = useLoaderData<typeof clientLoader>();
   const sp = useSearchParams(); const path = usePathname(); const router = useRouter(); const t = useT();
@@ -26,7 +26,7 @@ export default function Stats() {
   return (
     <div className="lf-stack lf-cstats" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
-        <div className="lf-stack" style={{ gap: 2 }}><h1 className="lf-title">{t('Stats')}</h1><span className="lf-caption">{t('How people found and reacted to your work on Lefa')}</span></div>
+        <div className="lf-stack" style={{ gap: 2 }}><h1 className="lf-title">{t('Analytics')}</h1><span className="lf-caption">{t('How people found and reacted to your work on Lefa')}</span></div>
         <SegmentedControl aria-label={t('Period')} size="sm" value={String(s.days)} onValueChange={setDays} options={[{ value: '7', label: t.plural(7, 'day') }, { value: '30', label: t.plural(30, 'day') }, { value: '90', label: t.plural(90, 'day') }]} />
       </div>
       <div className="lf-cstats__kpis">

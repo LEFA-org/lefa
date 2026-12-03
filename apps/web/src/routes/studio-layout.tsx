@@ -1,4 +1,4 @@
-import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, CircleHelp, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Rocket, Upload } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, CircleHelp, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, MessageSquareText, Plus, Rocket, Upload, UserRound } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLoaderData } from 'react-router';
 import { DropdownMenu, MenuItem } from 'ultima-ds';
@@ -49,7 +49,9 @@ export default function StudioLayout() {
               <NavLink href="/studio/posts" match="/studio/posts" plain><FileText size={18} />{t('Posts')}</NavLink>
               <NavLink href="/studio/feedback" match="/studio/feedback" plain><MessageSquareText size={18} />{t('Feedback')}{todo > 0 && <span className="lf-count">{todo}</span>}</NavLink>
               <NavLink href="/studio/instruction-reports" match="/studio/instruction-reports" plain><BookOpenCheck size={18} />{t('Instruction reports')}{reports > 0 && <span className="lf-count">{reports}</span>}</NavLink>
-              <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />{t('Stats')}</NavLink>
+              {/* 포트폴리오 (S1): Studio 안의 화면이 생기기 전까지는 설정의 프로필 편집으로 간다 */}
+              <NavLink href="/settings/profile" match="/settings/profile" plain><UserRound size={18} />{t('Portfolio')}<span className="lf-studio__navnote">{t('in Settings')}</span></NavLink>
+              <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />{t('Analytics')}</NavLink>
               <NavLink href="/studio/import" match="/studio/import" plain><Import size={18} />{t('Import')}</NavLink>
             </nav>
             <div className="lf-studio__foot">
