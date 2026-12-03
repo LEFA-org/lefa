@@ -12,6 +12,7 @@ import './styles/commerce.css';
 import './styles/import.css';
 import './styles/parts.css';
 import './styles/guide.css';
+import './styles/landing.css';
 import { Providers } from '@/components/Providers';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';
@@ -25,8 +26,9 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<RootData>
   const cookie = request.headers.get('cookie') ?? '';
   const theme = parseTheme(cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);
   const lang = pickLocale(cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([^;]*)`))?.[1], request.headers.get('accept-language'), request.headers.get('cf-ipcountry'));
-  // now: 화면의 "얼마 전" 기준 (서버와 브라우저가 같은 글자를 그리게)
-  return { ...(await apiFetch<Awaited<ReturnType<typeof loadRoot>>>('root', request)), theme, lang, now: Date.now() };
+  // now: 화면의 "얼마 전" 기준 (서버와 브라우저가 같은 글자를 그리게). origin: 공유 카드 · canonical의 절대 주소 (APP_URL, 없으면 요청 주소)
+  const origin = (process.env.APP_URL || new URL(request.url).origin).replace(/\/$/, '');
+  return { ...(await apiFetch<Awaited<ReturnType<typeof loadRoot>>>('root', request)), theme, lang, now: Date.now(), origin };
 }
 
 export const meta = () => title(null);

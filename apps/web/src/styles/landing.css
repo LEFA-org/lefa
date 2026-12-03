@@ -1,0 +1,99 @@
+/* 랜딩 (S1 · Figma D1 LND01 · LNDM01) — 색은 Ultima 토큰만 (라이트 · 다크 둘 다). 모바일 먼저: 넓어지면 머리를 두 칸, 카드를 세 칸으로 */
+.lf-land { max-width: 1200px; margin: 0 auto; padding: 32px 16px 0; display: flex; flex-direction: column; gap: 72px; }
+
+.lf-land-hero { display: grid; gap: 24px; }
+.lf-land-hero__text { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 560px; }
+.lf-land-badge { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: var(--color-text-primary); background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-land-hero__title { font-size: 36px; line-height: 42px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.lf-land-hero__lead { font-size: 16px; line-height: 24px; color: var(--color-text-secondary); text-wrap: pretty; }
+.lf-land-hero__note { color: var(--color-text-tertiary); }
+.lf-land-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 759px) {
+  .lf-land-hero .lf-land-cta { flex-direction: column; align-self: stretch; }
+  .lf-land-hero .lf-land-cta .ult-button { width: 100%; justify-content: center; }
+  .lf-land-hero__note { display: none; }
+}
+@media (min-width: 900px) {
+  .lf-land { padding-top: 88px; gap: 120px; }
+  .lf-land-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 568px); align-items: center; gap: 72px; }
+  .lf-land-hero__title { font-size: 52px; line-height: 60px; }
+  .lf-land-hero__lead { font-size: 17px; line-height: 26px; }
+}
+
+/* 실제 작품 카드: 사진 위 "Drag to rotate", 누르면 3D */
+.lf-land-model { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-land-model__frame { position: relative; display: block; width: 100%; aspect-ratio: 568 / 460; overflow: hidden; padding: 0; border: 0; border-radius: 16px; background: var(--color-bg-surface-3); cursor: grab; }
+.lf-land-model__frame img { width: 100%; height: 100%; object-fit: cover; }
+.lf-land-model__empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-icon-secondary); }
+.lf-land-model__stage .lf-stage { aspect-ratio: 568 / 460; border-radius: 16px; }
+.lf-land-chip { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: #fff; background: rgb(0 0 0 / .72); }
+.lf-land-model__by { align-self: flex-start; }
+.lf-land-model__by:hover { color: var(--color-text-primary); }
+
+/* 섹션 머리: 작은 제목 · 큰 제목 · 한 줄 */
+.lf-land-sec { display: flex; flex-direction: column; gap: 24px; }
+.lf-land-head { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.lf-land-eyebrow { font-size: 12px; color: var(--color-text-secondary); }
+.lf-land-h2 { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.lf-land-sub { font-size: 15px; line-height: 22px; color: var(--color-text-secondary); }
+@media (min-width: 900px) { .lf-land-h2 { font-size: 32px; line-height: 40px; } .lf-land-sub { font-size: 16px; } }
+@media (max-width: 759px) { .lf-land-eyebrow { display: none; } }
+
+/* 번호 카드 · 지금 하던 것 카드 */
+.lf-land-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 1112px; }
+@media (min-width: 760px) { .lf-land-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.lf-land-card { display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-land-card__top { display: flex; align-items: flex-start; justify-content: space-between; }
+.lf-land-card__icon { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-bottom: 12px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
+.lf-land-card__n { font-size: 26px; font-weight: 600; color: var(--color-text-tertiary); }
+.lf-land-card h3 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; }
+.lf-land-card p { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+/* 폰에서는 "지금 하던 것"을 줄인다 (LNDM01) */
+@media (max-width: 759px) { .lf-land-keep { display: none; } }
+
+/* 전과 후: 피드의 사진 · Lefa의 페이지 · 영상 자리 */
+.lf-land-vs { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 900px) { .lf-land-vs { grid-template-columns: minmax(0, 468fr) minmax(0, 468fr) minmax(0, 180fr); gap: 24px; } }
+.lf-land-vs figure { margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-land-vs figcaption { font-size: 12px; color: var(--color-text-secondary); }
+.lf-land-vs .lf-land-model__frame, .lf-land-vs .lf-land-model__stage .lf-stage { aspect-ratio: 468 / 352; }
+.lf-land-feed { overflow: hidden; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-land-feed__who { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; }
+.lf-land-feed__av { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; font-size: 11px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
+.lf-land-feed img { width: 100%; aspect-ratio: 468 / 270; object-fit: cover; }
+.lf-land-feed__bar { display: flex; gap: 14px; padding: 10px 12px; color: var(--color-icon-secondary); }
+.lf-land-video { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 200px; padding: 16px; text-align: center; font-size: 13px; color: var(--color-text-secondary); border-radius: 12px; background: var(--color-bg-surface-1); border: 1px dashed var(--color-border-default); }
+@media (min-width: 900px) { .lf-land-video { height: 352px; } }
+.lf-land-video__play { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 99px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
+
+/* 실제 작품 6개 (폰에서는 4개, 두 칸) */
+.lf-land-gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; max-width: 1112px; }
+@media (min-width: 760px) { .lf-land-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; } }
+@media (max-width: 759px) { .lf-land-gallery li:nth-child(n + 5) { display: none; } }
+.lf-land-gallery li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-land-gallery__img { display: block; overflow: hidden; margin-bottom: 8px; border-radius: 12px; aspect-ratio: 360 / 240; background: var(--color-bg-surface-3); }
+.lf-land-gallery__img img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+.lf-land-gallery__img:hover img { transform: scale(1.03); }
+.lf-land-gallery__title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Founding Creators 띠 */
+.lf-land-founding { display: flex; flex-direction: column; gap: 20px; padding: 24px 20px; border-radius: 16px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-land-founding__title { font-size: 26px; line-height: 32px; font-weight: 600; }
+.lf-land-founding p { font-size: 15px; line-height: 22px; color: var(--color-text-secondary); max-width: 600px; }
+@media (min-width: 900px) { .lf-land-founding { flex-direction: row; align-items: center; justify-content: space-between; padding: 40px; } .lf-land-founding__title { font-size: 32px; line-height: 40px; } }
+
+/* 마지막 시작하기 */
+.lf-land-end { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; padding: 24px 0 64px; }
+.lf-land-end__title { font-size: 32px; line-height: 40px; font-weight: 600; }
+.lf-land-end p { color: var(--color-text-secondary); }
+@media (min-width: 900px) { .lf-land-end__title { font-size: 44px; line-height: 52px; } }
+@media (max-width: 759px) { .lf-land-end { align-items: stretch; text-align: left; } .lf-land-end p { display: none; } .lf-land-end .ult-button { justify-content: center; } }
+
+/* 바닥: 링크 · LEGO 상표 안내 (끝에서 끝까지 선) */
+.lf-land-foot { display: flex; flex-direction: column; gap: 12px; margin: 0 -16px; padding: 24px 16px 32px; border-top: 1px solid var(--color-border-subtle); }
+.lf-land-foot__links { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-land-foot__links a:hover { color: var(--color-text-primary); }
+@media (min-width: 900px) { .lf-land-foot { flex-direction: row; align-items: center; justify-content: space-between; } }
+
+/* 공유 카드 미리보기 (작품 화면의 공유 메뉴) */
+.lf-share-card { width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 8px; background: var(--color-bg-surface-3); border: 1px solid var(--color-border-subtle); }

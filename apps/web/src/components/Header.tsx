@@ -17,23 +17,24 @@ export function Header() {
     <>
       <header className="lf-header">
         <div className="lf-header__bar">
+          {/* D1: 로고만 왼쪽, 검색 · 메뉴(알약) · 구분선 · 계정은 오른쪽에 모은다 */}
           <div className="lf-header__left">
             <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
-            <nav className="lf-header__nav" aria-label={t('Main')}>
-              <NavLink href="/explore" match="/explore">{t('Explore')}</NavLink>
-              <NavLink href="/creators" match="/creators">{t('Creators')}</NavLink>
-              <NavLink href="/studio" match="/studio">{t('Studio')}</NavLink>
-            </nav>
           </div>
           <div className="lf-header__search"><HeaderSearch /></div>
+          <nav className="lf-header__nav" aria-label={t('Main')}>
+            <NavLink href="/explore" match="/explore">{t('Explore')}</NavLink>
+            <NavLink href="/creators" match="/creators">{t('Creators')}</NavLink>
+            <NavLink href="/studio" match="/studio">{t('Studio')}</NavLink>
+          </nav>
           <div className="lf-header__right">
+            <span className="lf-header__divider" />
             {viewer ? (
               <>
                 <span className="lf-hide-mobile"><NavLink href="/library" match="/library" icon label={t('Library')}><Bookmark size={18} /></NavLink></span>
                 <NavLink href="/notifications" match="/notifications" icon label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')}>
                   <Bell size={18} />{unread > 0 && <span className="lf-dot" />}
                 </NavLink>
-                <span className="lf-header__divider" />
                 <span className="lf-hide-mobile"><UserMenu viewer={viewer} theme={theme} /></span>
               </>
             ) : (

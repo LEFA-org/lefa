@@ -1,6 +1,6 @@
 # 분석 이벤트 (S0 기반)
 
-창작자 성장 계획(S0)의 이벤트 바닥이다. **지금은 어느 화면도 이 이벤트를 부르지 않는다** — S1부터 하나씩 연결한다.
+창작자 성장 계획(S0)의 이벤트 바닥이다. S1에서 연결한 것은 아래 "연결 현황"에 있다 — 나머지는 아직 아무 데서도 부르지 않는다.
 기존 `page_views`(창작자 Stats의 조회수)는 그대로 두고 따로 돈다. 같은 봇 정규식 · 소금 · 일 단위 해시를 쓰므로 두 곳의 방문 기준이 어긋나지 않는다 (`apps/api/src/lib/analytics-normalize.ts`).
 
 코드: `lib/analytics-events.ts`(`recordEvent`), `lib/analytics-normalize.ts`(순수 규칙), `routes/events.ts`(`POST /api/events`), 표는 `packages/db`의 `analytics_events` (마이그레이션 `0042_analytics_events`).
@@ -18,16 +18,30 @@
 | kind | 누가 · 언제 | 방문자 이벤트 | 브라우저가 보낼 수 있나 | target | 보충(`detail`) |
 | --- | --- | --- | --- | --- | --- |
 | `landing_view` | 랜딩을 연 방문자 (하루 한 사람 한 번) | 예 | 예 | 없음 | — |
-| `signup_completed` | 가입을 마친 사람 | 아니오 | 아니오 (서버) | — | — |
-| `import_completed` | 가져오기를 끝낸 창작자 | 아니오 | 아니오 (서버) | project | — |
+| `signup_completed` | 가입을 마친 사람 | 아니오 | 아니오 (서버) | — | 가입 방법 (`email` · `google`) |
+| `import_completed` | 가져오기를 끝낸 창작자 (작업 하나에 한 번) | 아니오 | 아니오 (서버) | project (새로 만든 첫 프로젝트, 없으면 없음) | 가져온 곳 (`instagram` · `files` …) |
 | `work_published` | 작품을 공개한 창작자 | 아니오 | 아니오 (서버) | project | — |
 | `media_rendered` | Media Lab에서 이미지 · 영상을 만든 창작자 | 아니오 | 예 (로그인 필요) | project (본인 것) | 형식 (`png` · `mp4` …) |
 | `media_downloaded` | Media Lab 결과를 내려받은 창작자 | 아니오 | 예 (로그인 필요) | project (본인 것) | 형식 |
-| `share_clicked` | 공유 버튼을 누른 사람 | 예 | 예 | project · post · profile | 방법 (`copy-link` · `x` …) |
+| `share_clicked` | 공유 버튼을 누른 사람 | 예 | 예 | project · post · profile | 방법 (`copy-link` · `native` · `card` — 공유 카드 내려받기) |
 | `external_link_clicked` | 창작자가 건 외부 링크(판매처 · SNS)를 누른 사람 | 예 | 예 | project · post · profile | 도착지 호스트 |
 | `parts_exported` | 작품의 부품 목록을 내보낸 사람 | 예 | 예 | project | 형식 (`csv` · `xml` …) |
 | `work_view` | 작품 페이지를 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버가 화면 데이터를 읽을 때) | project | — |
 | `profile_view` | 프로필을 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버) | profile | — |
+
+## 연결 현황 (S1)
+
+| kind | 어디서 | 유입처 · 나라 |
+| --- | --- | --- |
+| `landing_view` | 랜딩(`/`, `routes/home.tsx`)을 그린 뒤 브라우저가 한 번 보낸다 (`lib/events.ts`의 `sendEvent`). 로그인한 사람은 `/`에서 Explore로 가므로 보내지 않는다. 같은 사람 · 같은 날은 DB가 한 번만 남긴다 | 지금 주소의 `utm_*`, `document.referrer` |
+| `signup_completed` | 메일 가입: `actions/auth.ts`의 `signup`이 세션을 만든 뒤. Google 가입: `lib/google.ts`의 `googleUser`가 **새 계정을 만들 때만** (기존 계정에 잇거나 로그인하는 것은 세지 않는다) | 메일 가입은 가입 화면 주소의 `utm_*`(랜딩의 "Share your first build"가 넘겨준다 — `withUtm`), Google 가입은 없음(`direct`) |
+| `import_completed` | 워커의 `lib/import/run.ts` `processImport`가 작업을 처음 `complete` · `partial`로 끝냈을 때 (다시 시도해서 끝난 것 · 실패는 세지 않는다) | 요청 밖이라 없음 (`direct`, 나라 null) |
+| `work_published` | S0 그대로: `actions/studio.ts`가 공개로 바뀐 순간 한 번 (여기서 더 부르지 않는다) | — |
+| `share_clicked` | 작품 화면의 공유 메뉴(`ShareMenu`: 링크 복사 · 카드 내려받기 · 기기의 공유. 카드 미리보기는 세지 않는다)와 ⋯ 메뉴의 Copy link, 게시물의 Share 버튼, 프로필의 공유 · 링크 복사 | 지금 주소의 `utm_*`, `document.referrer` |
+| `external_link_clicked` | 아래 (B에서 연결) | |
+
+- **나라(`CF-IPCountry`)**: 브라우저가 보내는 요청(`POST /api/events` · 액션 · Google 로그인)은 웹 서버(`server.mjs` · Vite)가 헤더를 모두 API로 넘기므로 Cloudflare가 붙인 값이 그대로 온다. 워커의 이벤트는 요청이 없어 null이다. 서버가 그리는 화면(SSR `apiFetch`)은 `cf-ipcountry`를 넘기지 않는다 — `work_view` · `profile_view`를 연결할 때 `FORWARD`에 더해야 한다. 운영 서버까지 이 헤더가 오는지는 **아직 확인하지 않았다** (오지 않으면 `country`가 비어 있을 뿐 수집은 그대로).
+- **방문자 키의 IP**: `eventContext`는 `x-forwarded-for`의 첫 값을 쓴다. Cloudflare Tunnel · nginx 뒤에서 이 값이 실제 방문자 IP인지(127.0.0.1이 아닌지) 운영에서 확인해야 한다 — 127.0.0.1이면 같은 브라우저 종류의 방문자가 하루 한 사람으로 합쳐진다.
 
 - `external_link_clicked` 연결 (S1): 작품의 판매 · 받기 링크는 서버의 `GET /out/:id`(`apps/api/src/routes/out.ts`)가 넘기기 전에 남기고, 남겼으면 그 링크의 `external_links.clicks`도 하나 올린다 (같은 곳에서 1분 120번을 넘으면 넘기기만 하고 세지 않는다). 프로필 링크는 브라우저가 `POST /api/events`(target profile)로 보낸다.
 - **방문자 이벤트**는 창작자 본인(`viewerId == ownerId`)의 것은 세지 않고, 브라우저 정보가 없거나 봇이면 버린다. 나머지는 창작자가 한 일이라 본인의 것도 센다.
@@ -76,7 +90,7 @@
 
 ## 개인정보 — 수집을 켜기 전에 바꿔야 할 것
 
-지금 개인정보 안내(`apps/web/src/routes/privacy.tsx` · ko/ja `legal.ts` · `docs/policies/privacy.md` 표)는 "광고 쿠키 · 제3자 분석 없음, 조회는 하루 한 번 해시, IP 저장 안 함"이다. 이 문장 자체는 계속 맞다(자체 수집, IP 미저장, 새 쿠키 없음). 그러나 **방문 횟수 외의 것**을 모으므로 수집을 켜는 슬라이스(S1 출시 게이트, 법무 검토)에서 다음을 넣는다.
+S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3 · ko/ja `legal.ts` · `docs/policies/privacy.md` 표)에 "Counting visits, sign-ups and shares" 절을 넣었다 — 아래 1 · 2 · 4 · 6은 반영, 3 · 5 · 7은 "Still to decide"에 남겼다. **법무 검토 전이다** (출시 게이트).
 
 1. 모으는 것 목록: 가입 · 가져오기 · 공개 · 공유 · 외부 링크 · 부품 내보내기 · 미디어 생성 같은 **이용 이벤트**, **유입처**(어느 사이트 · 캠페인에서 왔는지 — 주소의 경로 · 검색어는 저장하지 않음), **나라**(IP로 짐작한 ISO 국가 코드만, IP는 저장하지 않음).
 2. 목적: 창작자에게 "누가 어디서 와서 무엇을 눌렀는지" 집계를 보여 주고 서비스를 개선. 광고 · 판매 · 제3자 제공 없음.

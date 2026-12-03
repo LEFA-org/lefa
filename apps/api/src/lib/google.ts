@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { profiles, sessions, users } from '@lefa/db';
+import { recordEvent } from './analytics-events';
 import { db } from './db';
 
 export const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -60,5 +61,6 @@ export async function googleUser(g: GoogleProfile): Promise<string> {
   // 비밀번호로는 들어올 수 없는 값 (scrypt 형식이 아니다) — 설정에서 비밀번호를 정하면 바뀐다 (hasPassword)
   const [u] = await db.insert(users).values({ email: g.email, passwordHash: `${NO_PASSWORD}${randomBytes(16).toString('hex')}`, googleSub: g.sub, emailVerifiedAt: g.emailVerified ? new Date() : null }).returning({ id: users.id });
   await db.insert(profiles).values({ userId: u!.id, displayName: g.name.slice(0, 60) });
+  await recordEvent({ kind: 'signup_completed', ownerId: u!.id, viewerId: u!.id, detail: 'google' }); // 분석 (S1): 새 계정일 때만
   return u!.id;
 }
