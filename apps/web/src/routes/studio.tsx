@@ -1,4 +1,4 @@
-import { ArrowRight, Box, FolderPlus, MessageCircle, Plus } from 'lucide-react';
+import { ArrowRight, Box, FolderPlus, MessageCircle, Plus, Rocket } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
@@ -22,7 +22,7 @@ export const meta = () => studioTitle();
 // 숫자 카드마다 낯선 말의 풀이 (같은 차례)
 const TERMS: (TermKey | undefined)[] = ['feedback', 'conversion', 'draft', undefined];
 export default function StudioHome() {
-  const { gs, displayName, s, work, conversion: c, recent, review } = useLoaderData<typeof clientLoader>();
+  const { gs, first, samples, displayName, s, work, conversion: c, recent, review } = useLoaderData<typeof clientLoader>();
   const t = useT();
   // 아직 공개한 작품이 없고 시작하기 카드가 열려 있으면 숫자 카드(전부 0)는 접는다 — 처음 보는 사람에게 소음이다
   const calm = gs.show && gs.newbie;
@@ -35,24 +35,40 @@ export default function StudioHome() {
   ];
   // 이어서 할 것의 한 줄 설명은 서버가 영어로 준다: 'v3 converting' · 'v3 failed' · 'Progress'
   const detail = (d: string) => { const m = /^v(\d+) (converting|failed)$/.exec(d); return m ? t(m[2] === 'failed' ? 'v{v} failed' : 'v{v} converting', { v: m[1]! }) : d && t(d); };
+  const tour = () => window.dispatchEvent(new Event('lefa:studio-tour'));
+  // 처음 (D1 · S01): 공개한 작품이 없으면 첫 작품 안내만 — 숫자 카드 · 이어서 할 것은 첫 작품을 공개한 뒤에
+  if (calm) {
+    const name = displayName.split(' ')[0]!;
+    const converting = !!first && !!c && c.projectId === first.id && busy;
+    return (
+      <div className="lf-stack lf-sd" style={{ gap: 24 }}>
+        <RefreshWhile active={busy} ms={3000} />
+        <div className="lf-stack" style={{ gap: 4 }}>
+          <h1 className="lf-title">{t('Welcome, {name}', { name })}</h1>
+          <span className="lf-caption">{converting ? t('Your draft is saved. Fill in the rest while the model converts.') : t('Let’s put your first work online. It takes about 3 minutes, and nothing is public until you publish.')}</span>
+        </div>
+        <GettingStarted gs={gs} first={first} samples={samples} conversion={c} onTour={tour} />
+      </div>
+    );
+  }
   return (
     <div className="lf-stack lf-sd" style={{ gap: 24 }}>
       <RefreshWhile active={busy} ms={3000} />
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-start' }}>
         <div className="lf-stack" style={{ gap: 2 }}><h1 className="lf-title">{t('Welcome back, {name}', { name: displayName.split(' ')[0]! })}</h1><span className="lf-caption">{t('Pick up where you left off')}</span></div>
-        <div className="lf-row">
+        <div className="lf-row lf-row--wrap">
+          {gs.newbie && !gs.show && <LinkButton href="/studio?start=1" variant="ghost" icon={<Rocket size={16} />}>{t('Your first work')}</LinkButton>}
           <LinkButton href="/studio/projects/new" icon={<FolderPlus size={16} />}>{t('New project')}</LinkButton>
           <LinkButton href="/studio/posts/new" variant="primary" icon={<Plus size={16} />}>{t('New post')}</LinkButton>
         </div>
       </div>
-      {gs.show && <GettingStarted gs={gs} onTour={() => window.dispatchEvent(new Event('lefa:studio-tour'))} />}
       {!gs.show && s.published < 3 && <ImportShortcut />}
 
-      {!calm && <div className="lf-sd__kpis">{kpis.map(([l, n, sub, tone], i) => (
+      <div className="lf-sd__kpis">{kpis.map(([l, n, sub, tone], i) => (
         <div key={l} className="lf-panel lf-sd__kpi"><div className="lf-caption">{TERMS[i] ? <Term k={TERMS[i]!}>{l}</Term> : l}</div><div className="lf-sd__num">{n}</div><div className="lf-caption" data-tone={tone ?? undefined}>{sub}</div></div>
-      ))}</div>}
+      ))}</div>
 
-      <div className="lf-sd__grid" style={calm ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
+      <div className="lf-sd__grid">
         <div className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack" aria-label={t('Continue working')} style={{ gap: 12 }}>
             <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Continue working')}</h2><Link href="/studio/projects" className="lf-row lf-caption" style={{ gap: 4 }}>{t('All projects')} <ArrowRight size={14} /></Link></div>
@@ -83,7 +99,7 @@ export default function StudioHome() {
           )}
         </div>
 
-        {!calm && <section className="lf-panel lf-stack" aria-label={t('Recent 3D comments')} style={{ gap: 14, alignSelf: 'flex-start' }}>
+        <section className="lf-panel lf-stack" aria-label={t('Recent 3D comments')} style={{ gap: 14, alignSelf: 'flex-start' }}>
           <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Recent 3D comments')}</h2><span className="lf-caption">{review ? t('{n} need review after a model update', { n: review }) : t('Comments pinned to parts of your models')}</span></div>
           {recent.length === 0 ? <p className="lf-caption">{t('Nothing open. Pinned 3D comments on your projects show up here.')}</p> : recent.map((f) => (
             <Link key={f.commentId} href={`/studio/feedback?c=${f.commentId}${f.status === 'needs_review' ? '&status=needs_review' : ''}`} className="lf-sd__pin">
@@ -96,7 +112,7 @@ export default function StudioHome() {
             </Link>
           ))}
           <LinkButton href="/studio/feedback" full trailing={<ArrowRight size={16} />}>{t('Open Feedback Manager')}</LinkButton>
-        </section>}
+        </section>
       </div>
     </div>
   );

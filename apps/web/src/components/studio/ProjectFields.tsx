@@ -89,38 +89,44 @@ function Row({ title, help, children }: { title: string; help?: string; children
   return <div className="lf-se__row"><div><div className="lf-se__rowtitle">{t(title)}</div>{help && <div className="lf-caption">{t(help)}</div>}</div><div className="lf-se__rowctl">{children}</div></div>;
 }
 
-function WhoSelect({ name, value, label, form }: { name: string; value: string; label: string; form?: string }) {
+export function WhoSelect({ name, value, label, form }: { name: string; value: string; label: string; form?: string }) {
   const t = useT();
   return <NativeSelect name={name} form={form} defaultValue={value} aria-label={t(label)}><option value="everyone">{t('Everyone')}</option><option value="followers">{t('Followers only')}</option><option value="nobody">{t('Only me')}</option></NativeSelect>;
 }
 
-/** 편집기의 Parts 탭: 쇼케이스 / 조립 가능과 부품 목록을 누가 보는지 */
-export function PartsFields({ p, kind, form, onChange, ready }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void; ready?: BuildableReadiness }) {
+/** 편집기 Showcase 탭 (S1 · SHW-07 · D1 WE02): 공개 페이지의 3D가 처음에 천천히 도는지와 그 빠르기. 폼에는 on · off · slow|medium|fast로 보낸다 */
+export function RotateFields({ autoRotate, speed, form, onChange }: { autoRotate: boolean; speed: string; form?: string; onChange?: () => void }) {
+  const [on, setOn] = useState(autoRotate); const [v, setV] = useState(speed); const t = useT();
   return (
-    <div className="lf-stack" style={{ gap: 4 }}>
-      <KindField initial={kind} form={form} onChange={onChange} ready={ready} />
-      <Row title="Who can see the parts list" help="If hidden, the model still shows but part names and numbers don’t."><WhoSelect name="viewParts" value={p.viewParts} label="Who can see the parts list" form={form} /></Row>
+    <div className="lf-stack" style={{ gap: 12 }}>
+      <Switch checked={on} onChange={(e) => { setOn(e.target.checked); onChange?.(); }} label={t('Turn slowly when the view opens')} />
+      <input type="hidden" name="autoRotate" value={on ? 'on' : 'off'} form={form} />
+      <Field label={t('Speed')}>
+        <div><SegmentedControl aria-label={t('Speed')} value={v} onValueChange={(x) => { setV(x); onChange?.(); }} options={[{ value: 'slow', label: t('Slow') }, { value: 'medium', label: t('Medium') }, { value: 'fast', label: t('Fast') }]} /></div>
+      </Field>
+      <input type="hidden" name="rotateSpeed" value={v} form={form} />
+      <p className="lf-caption">{t('Visitors can pause it any time. It stops as soon as they touch the model, and it stays still for people who ask their device for less motion.')}</p>
     </div>
   );
 }
 
-/** 편집기의 Showcase 탭 (S1 · SHW-07): 공개 페이지의 3D가 처음에 천천히 도는지 · 기본 시점. 돌기는 폼에 on · off로 보낸다 */
-export function ShowcaseFields({ autoRotate, savedView, form, onChange }: { autoRotate: boolean; savedView: boolean; form?: string; onChange?: () => void }) {
-  const [on, setOn] = useState(autoRotate); const t = useT();
+/** Showcase 탭: 3D 뒤의 배경 (D1 WE02) */
+export function BackgroundField({ initial, form, onChange }: { initial: string; form?: string; onChange?: () => void }) {
+  const [v, setV] = useState(initial); const t = useT();
+  const pick = (x: string) => { setV(x); onChange?.(); };
   return (
-    <div className="lf-stack" style={{ gap: 4 }}>
-      <Row title="Rotate slowly" help="On the project page the model turns until someone touches it. Visitors can always pause it, and it stays still for people who ask their device for less motion.">
-        <Switch checked={on} onChange={(e) => { setOn(e.target.checked); onChange?.(); }} aria-label={t('Rotate slowly')} />
-        <input type="hidden" name="autoRotate" value={on ? 'on' : 'off'} form={form} />
-      </Row>
-      <Row title="Default view" help="Turn the model below and press Set as default view. Each version keeps its own.">
-        <Tag color={savedView ? 'success' : 'neutral'}>{t(savedView ? 'Saved' : 'Automatic')}</Tag>
-      </Row>
+    <div className="lf-se__bgs" role="radiogroup" aria-label={t('Background')}>
+      {([['studio_light', 'Studio light'], ['studio_dark', 'Studio dark'], ['transparent', 'Transparent']] as const).map(([k, l]) => (
+        <button key={k} type="button" role="radio" aria-checked={v === k} className="lf-se__bg" data-on={v === k || undefined} onClick={() => pick(k)}>
+          <span className="lf-se__bgswatch" data-bg={k} aria-hidden />{t(l)}
+        </button>
+      ))}
+      <input type="hidden" name="background" value={v} form={form} />
     </div>
   );
 }
 
-export function PermissionFields({ p, form, onChange, rights, published }: { p: ProjectPermissions; form?: string; onChange?: () => void; rights?: { at: string; via: string } | null; published?: boolean }) {
+export function PermissionFields({ p, form }: { p: ProjectPermissions; form?: string }) {
   const t = useT();
   const license = LICENSES.includes(p.license) ? LICENSES : [p.license, ...LICENSES];
   return (
@@ -137,11 +143,19 @@ export function PermissionFields({ p, form, onChange, rights, published }: { p: 
       <Row title="License" help="You keep the copyright. This tells others what they may do.">
         <NativeSelect name="license" form={form} defaultValue={p.license} aria-label={t('License')}>{license.map((l) => <option key={l} value={l}>{t(l)}</option>)}</NativeSelect>
       </Row>
-      <div className="lf-se__rights">
-        <Checkbox name="rightsConfirmed" form={form} defaultChecked={!!rights} disabled={!!rights && published} onChange={onChange}
-          label={`${t('I made this, or I have the right to share it and these files.')} ${rights ? t(rights.via === 'litor' ? 'Confirmed {date} from Litor.' : 'Confirmed {date}.', { date: t.date(rights.at, { day: 'numeric', month: 'short', year: 'numeric' }) }) : t('Needed before you publish.')}`} />
-        {rights && published && <input type="hidden" name="rightsConfirmed" form={form} value="on" />}
-      </div>
+    </div>
+  );
+}
+
+/** 권리 확인 (13-06 · D1 WE05 "Before you publish"): 폼에 함께 저장되고, 처음 공개할 때 Publish가 이 값을 쓴다. 공개한 뒤에는 풀 수 없다 */
+export function RightsCheck({ rights, published, form, onToggle }: { rights?: { at: string; via: string } | null; published?: boolean; form?: string; onToggle?: (on: boolean) => void }) {
+  const t = useT();
+  return (
+    <div className="lf-se__rights">
+      <Checkbox name="rightsConfirmed" form={form} defaultChecked={!!rights} disabled={!!rights && published} onChange={(e) => onToggle?.(e.currentTarget.checked)}
+        label={`${t('I made this, or I have the right to share it and its files.')}${rights ? ` ${t(rights.via === 'litor' ? 'Confirmed {date} from Litor.' : 'Confirmed {date}.', { date: t.date(rights.at, { day: 'numeric', month: 'short', year: 'numeric' }) })}` : ''}`} />
+      {rights && published && <input type="hidden" name="rightsConfirmed" form={form} value="on" />}
+      {!rights && <p className="lf-caption">{t('Confirm this to publish. You only do it once per work.')}</p>}
     </div>
   );
 }

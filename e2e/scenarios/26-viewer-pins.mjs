@@ -14,12 +14,13 @@ export default {
     await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
-    await p.getByRole('button', { name: 'Set as default view' }).waitFor({ timeout: 30000 });
-    await p.getByRole('button', { name: 'Set as default view' }).click();
+    await p.getByRole('button', { name: 'Use this angle' }).waitFor({ timeout: 30000 });
+    await p.locator('.lf-mp__bar').waitFor({ timeout: 30000 }); // 모델을 다 불러왔다
+    await p.getByRole('button', { name: 'Use this angle' }).click();
     await p.getByText('Default view saved').waitFor({ timeout: 5000 });
     // 맞추지 못한 부품 (05-07): 새 litor-pack이면 센 그대로, 예전 것이면 "셀 수 없음" — 둘 다 임의 숫자를 만들지 않는다
     await p.locator('#se-panel-showcase').getByText(/of \d+ parts mapped|weren’t counted for this version/).waitFor({ timeout: 5000 });
-    await p.getByRole('button', { name: 'Use automatic view' }).waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: 'Reset', exact: true }).waitFor({ timeout: 5000 });
     await shot('default-view');
 
     // 샘플 게시물의 3D

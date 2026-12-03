@@ -1,7 +1,7 @@
 // 10-02 ~ 10-05 · 조립 진행은 계정에 저장돼 다른 기기에서도 이어지고, 버전마다 따로이며, 조립 모드는 휴대폰에서도 쓸 수 있다.
 // 단계 부품 목록은 모델의 단계 데이터와 같고, 단계 이미지가 있는 단계만 이미지가 보이고 나머지는 3D 단계가 그대로다
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { editorTab } from '../lib.mjs';
+import { editorTab, publishProject } from '../lib.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,9 +32,7 @@ export default {
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
-    await p.getByRole('button', { name: 'Publish', exact: true }).first().click();
-    const dialog = p.getByRole('dialog', { name: 'Publish this project?' });
-    if (await dialog.waitFor({ timeout: 2000 }).then(() => true, () => false)) { await dialog.getByText('I made this, or I have the right to share it').click(); await dialog.getByRole('button', { name: 'Publish', exact: true }).click(); }
+    await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 8000 });
 
     // ── 단계 부품 목록이 모델의 단계 데이터와 같다 (부품 · 색 · 개수)

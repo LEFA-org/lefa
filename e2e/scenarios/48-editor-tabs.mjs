@@ -49,7 +49,8 @@ export default {
     await p.keyboard.press('ArrowRight');
     await p.waitForURL((u) => u.searchParams.get('tab') === 'parts');
     expect((await selected()) === 'Parts' && await p.evaluate(() => document.activeElement?.getAttribute('role')) === 'tab', 'the arrow keys did not move to Parts');
-    await p.getByRole('region', { name: 'Parts' }).getByText('Project type').waitFor();
+    await p.getByRole('region', { name: 'Project type' }).waitFor();
+    await p.locator('#se-panel-parts').getByText('Upload a 3D model in Showcase to get a parts list.').waitFor();
     await p.keyboard.press('End');
     await p.waitForURL((u) => u.searchParams.get('tab') === 'publish');
     await p.getByRole('list', { name: 'Before you publish' }).waitFor();
@@ -72,12 +73,16 @@ export default {
 
     // Showcase: 모델을 올리고, 천천히 돌기는 처음부터 켜져 있다
     await editorTab(p, 'Showcase');
-    const rotate = p.getByRole('region', { name: 'Showcase settings' }).getByRole('switch', { name: 'Rotate slowly' });
+    const rotate = p.getByRole('region', { name: 'Auto-rotate' }).getByRole('switch', { name: 'Turn slowly when the view opens' });
     expect(await rotate.isChecked(), 'auto-rotate is not on by default');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
-    await p.getByRole('button', { name: 'Set as default view' }).waitFor({ timeout: 60000 });
-    await p.getByRole('button', { name: 'Reset to default view' }).click();
+    await p.getByRole('button', { name: 'Use this angle' }).waitFor({ timeout: 60000 });
+    await p.getByRole('toolbar', { name: 'View' }).getByRole('button', { name: 'Reset view' }).click();
+    // 배경 · 빠르기 (D1 WE02)는 저장 막대로
+    await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio dark' }).click();
+    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: 'Discard' }).click();
     expect(param() === 'showcase', 'the upload moved away from Showcase');
     await shot(p, 'showcase');
 
@@ -103,7 +108,7 @@ export default {
     // 주인이 끄면 저장 막대 → 저장 → 다시 열어도 꺼져 있고, 공개 3D에는 단추도 돌기도 없다
     await p.goto(`${editor}?tab=showcase`);
     await rotate.click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
-    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Rotate slowly/).waitFor({ timeout: 5000 });
+    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Auto-rotate/).waitFor({ timeout: 5000 });
     expect(await tabs.getByRole('tab', { name: 'Showcase · Unsaved changes' }).count() === 1, 'the Showcase tab does not show its unsaved change');
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
@@ -119,7 +124,10 @@ export default {
     const nav = p.getByRole('navigation', { name: 'Studio' });
     expect(await nav.getByRole('link', { name: /^Portfolio/ }).getAttribute('href') === '/settings/profile', 'Portfolio does not lead to the profile settings');
     expect(await nav.getByRole('link', { name: 'Analytics' }).getAttribute('href') === '/studio/stats', 'Analytics does not lead to /studio/stats');
-    expect(!(await nav.getByRole('link', { name: /^(Stats|Media)$/ }).count()), 'the sidebar still says Stats or shows Media');
+    expect(!(await nav.getByRole('link', { name: /^(Stats|Media|Import|Getting started)/ }).count()), 'the sidebar still has Stats, Import, Getting started or Media');
+    expect(await nav.getByRole('link', { name: 'Works' }).getAttribute('href') === '/studio/projects', 'Works does not lead to the list');
+    expect(await nav.getByRole('group', { name: 'Community' }).getByRole('link').count() === 3, 'the Community group is not Posts, Feedback and Instruction reports');
+    expect(await p.getByRole('link', { name: 'Settings' }).first().getAttribute('href') === '/settings', 'no Settings link at the bottom of the sidebar');
 
     // 휴대폰 390px: 넘치지 않고, 탭을 눌러 오간다
     const phone = await b.newContext({ storageState: await p.context().storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -132,6 +140,13 @@ export default {
     await m.waitForURL((u) => u.searchParams.get('tab') === 'links');
     await m.getByRole('region', { name: 'Sales and download links' }).waitFor({ timeout: 5000 });
     await shot(m, 'mobile');
+    // 휴대폰 사이드바 (SM02): ☰로 여는 서랍 → Works로 가면 닫힌다
+    await m.goto(`${base}/studio`, { waitUntil: 'networkidle' });
+    expect(!(await m.getByRole('navigation', { name: 'Studio' }).isVisible()), 'the sidebar shows on a phone before opening the menu');
+    await m.getByRole('button', { name: 'Studio menu' }).tap();
+    await m.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works' }).tap();
+    await m.waitForURL(/\/studio\/projects$/);
+    await m.getByRole('navigation', { name: 'Studio' }).waitFor({ state: 'hidden', timeout: 5000 });
     await phone.close();
   },
 };

@@ -1,78 +1,137 @@
-import { ArrowRight, Box, Circle, CircleCheck, CircleHelp, FileText, FolderPlus, Import, Rocket, Sparkles, X } from 'lucide-react';
+import { Box, Check, CircleCheck, Circle, CircleHelp, Clock, Eye, FileBox, ImagePlus, Import, Lock, Sparkles, Upload, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { createSampleProject } from '@/actions/studio';
 import { dismissHint } from '@/actions/settings';
+import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { overall } from '@/components/studio/Bits';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { Button, IconButton, Progress } from '@/ui';
-import type { GettingStarted as Gs, GsStep } from '@api/lib/getting-started';
+import type { GettingStarted as Gs } from '@api/lib/getting-started';
+import type { Conversion, FirstWork as First, SampleWork } from '@api/lib/queries/studio';
 
-/** Studio를 처음 여는 사람에게 — 첫 방문엔 세 줄 소개, 그 아래 다섯 단계(진행은 실제 데이터로 자동). 접어도 사이드바 "시작하기"에서 다시 연다 */
-export function GettingStarted({ gs, onTour }: { gs: Gs; onTour: () => void }) {
+/**
+ * Studio 첫 화면 (D1 · S01 · S01converting · SM01): "Your first work" — 세 단계(올리기 → 미리 보기 → 공개)와 시작하는 세 가지 길.
+ * 진행은 시작하기(lib/getting-started)의 실제 데이터로: 사진이나 3D가 있으면 1단계 끝, 공개하면 끝. 첫 작품의 모델이 변환 중이면 그동안 할 일을 보여 준다
+ */
+export function GettingStarted({ gs, first, samples, conversion: c, onTour }: { gs: Gs; first: First | null; samples: SampleWork[]; conversion: Conversion | null; onTour: () => void }) {
   const t = useT(); const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
-  const project = gs.projectId ? `/studio/projects/${gs.projectId}` : '/studio/projects/new';
-  const STEP: Record<GsStep, { title: string; why: string; href: string; cta: string; icon: ReactNode }> = {
-    project: { title: t('Make your first project'), why: t('A project is the home of one build — its photos, 3D model and feedback.'), href: '/studio/projects/new', cta: t('New project'), icon: <FolderPlus size={16} /> },
-    photos: { title: t('Add photos'), why: t('The first photo becomes the cover people see in the gallery.'), href: project, cta: t('Add photos'), icon: <Sparkles size={16} /> },
-    model: { title: t('Upload the 3D model'), why: t('Optional. People can look around in 3D and comment on single parts. Export it from Studio, LDraw or Litor.'), href: project, cta: t('Upload model'), icon: <Box size={16} /> },
-    story: { title: t('Write a post'), why: t('Tell how it came together. A post shows up in the feed and on the project.'), href: '/studio/posts/new', cta: t('New post'), icon: <FileText size={16} /> },
-    publish: { title: t('Preview and publish'), why: t('Drafts are private. Publish when you’re happy — you can unpublish any time.'), href: project, cta: t('Open project'), icon: <Rocket size={16} /> },
-  };
-  const now = gs.steps.find((s) => !s.done)?.key;
   const run = async (key: string, fn: () => Promise<unknown>) => { setBusy(key); try { await fn(); } finally { setBusy(null); } router.refresh(); };
+  const done = (k: string) => gs.steps.find((s) => s.key === k)?.done ?? false;
+  const added = done('photos') || done('model');
+  const converting = !!first && !!c && c.projectId === first.id && (c.status === 'uploaded' || c.status === 'converting');
+  const step = added || converting ? 2 : 1; // 공개하면 이 안내는 사라진다
+  const edit = (tab = '') => `/studio/projects/${first?.id}${tab ? `?tab=${tab}` : ''}`;
+
+  const steps = (
+    <ol className="lf-fw__steps" aria-label={t('Steps')}>
+      {([[t('Add your build'), t('Add')], [t('Check the preview'), t('Preview')], [t('Publish & share'), t('Publish')]] as const).map(([l, short], i) => (
+        <li key={l} data-state={i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'todo'} aria-current={i + 1 === step ? 'step' : undefined}>
+          <span className="lf-fw__num" aria-hidden>{i + 1 < step ? <Check size={14} /> : i + 1}</span><span className="lf-fw__long">{l}</span><span className="lf-fw__short">{short}</span>
+        </li>
+      ))}
+    </ol>
+  );
+  const card = (icon: ReactNode, title: string, body: string, action: ReactNode) => (
+    <div className="lf-fw__card">
+      <span className="lf-fw__icon" aria-hidden>{icon}</span>
+      <div className="lf-stack" style={{ gap: 4 }}><b className="lf-fw__title">{title}</b><span className="lf-caption">{body}</span></div>
+      {action}
+    </div>
+  );
+
+  if (converting && first && c) {
+    const pct = overall(c, true);
+    const todo: [string, boolean, ReactNode?][] = [
+      [t('Give it a title'), !!first.title.trim()],
+      [t('Add a cover photo'), first.cover, <LinkButton key="p" href={edit()} size="sm">{t('Add photo')}</LinkButton>],
+      [t('Choose a category'), !!first.category, <LinkButton key="c" href={edit()} size="sm">{t('Choose')}</LinkButton>],
+      [t('Check the preview'), false],
+    ];
+    return (
+      <div className="lf-fw__split">
+        <section className="lf-panel lf-stack lf-fw" aria-label={t('Getting started')} style={{ gap: 20 }}>
+          {steps}
+          <div className="lf-fw__conv">
+            <span className="lf-se__file"><FileBox size={16} /><span><b>{c.fileName}</b></span></span>
+            <div className="lf-stack lf-grow" style={{ gap: 8, minWidth: 0 }}>
+              <b>{t('Converting to 3D · {pct}%', { pct })}</b>
+              <Progress value={pct} label={t('Converting to 3D · {pct}%', { pct })} />
+            </div>
+          </div>
+          <p className="lf-caption">{t('You can leave this page — we’ll notify you when the 3D view is ready.')}</p>
+          <div className="lf-stack lf-fw__wait" style={{ gap: 10 }}>
+            <h3 className="lf-h2" style={{ fontSize: 16 }}>{t('While you wait')}</h3>
+            <ul className="lf-gs-list" aria-label={t('While you wait')}>
+              {todo.map(([l, ok, act]) => <li key={l} data-ok={ok || undefined}>{ok ? <CircleCheck size={16} /> : <Circle size={16} />}<span className="lf-grow">{l}</span>{!ok && act}</li>)}
+            </ul>
+          </div>
+        </section>
+        <section className="lf-panel lf-stack" aria-label={t('Publish')} style={{ gap: 12, alignSelf: 'flex-start' }}>
+          <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Publish')}</h2>
+          <div className="lf-fw__private"><Lock size={16} aria-hidden /><div><b>{t('Private draft')}</b><div className="lf-caption">{t('Only you can see it. Publish when the preview looks right.')}</div></div></div>
+          <LinkButton href={edit('publish')} full>{t('Publish')}</LinkButton>
+          <span className="lf-caption">{t('Needs a title and one photo or a 3D model.')}</span>
+        </section>
+      </div>
+    );
+  }
+
   return (
-    <section className="lf-panel lf-stack lf-gs" aria-label={t('Getting started')} style={{ gap: 16 }}>
-      <div className="lf-row lf-row--between" style={{ alignItems: 'flex-start', gap: 12 }}>
-        <div className="lf-stack" style={{ gap: 2 }}>
-          <h2 className="lf-h2">{t('Getting started')}</h2>
-          <span className="lf-caption">{t('Five small steps from an empty Studio to your first published build.')}</span>
+    <>
+      <section className="lf-panel lf-stack lf-fw" aria-label={t('Getting started')} style={{ gap: 20 }}>
+        <div className="lf-row lf-row--between" style={{ alignItems: 'flex-start', gap: 12 }}>
+          <div className="lf-stack" style={{ gap: 4 }}>
+            <h2 className="lf-h2">{t('Your first work')}</h2>
+            <span className="lf-caption">{t('Pick whatever you have today. You can add the rest later.')}</span>
+          </div>
+          <span className="lf-row" style={{ gap: 6, flex: 'none' }}>
+            <span className="lf-fw__pill"><Clock size={14} aria-hidden />{t('About 3 minutes')}</span>
+            <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Hide getting started')} title={t('Hide — you can open it again from the dashboard')} onClick={() => void run('hide', () => dismissHint('gs_hide'))} />
+          </span>
         </div>
-        <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Hide getting started')} title={t('Hide — you can open it again from the sidebar')} onClick={() => void run('hide', () => dismissHint('gs_hide'))} />
-      </div>
-
-      {!gs.tourSeen && (
-        <div className="lf-gs__intro" role="region" aria-label={t('What is Studio?')}>
-          <b>{t('What is Studio?')}</b>
-          <ul>
-            <li><b>{t('Project')}</b> {t('is the home of one build: photos, 3D model, parts, instructions and the feedback on it.')}</li>
-            <li><b>{t.ctx('Post', 'noun')}</b> {t('is an update or a note — a work in progress, a finished shot, or a question.')}</li>
-            <li><b>{t('Drafts')}</b> {t('are private until you publish. Nothing is shown to anyone before that.')}</li>
-          </ul>
-          <div className="lf-row" style={{ gap: 8 }}><Button size="sm" variant="secondary" loading={busy === 'seen'} onClick={() => void run('seen', () => dismissHint('studio_tour'))}>{t('Got it')}</Button></div>
+        {steps}
+        {step === 1 ? (
+          <div className="lf-fw__cards">
+            {card(<Box size={18} />, t('Upload a 3D file'), t('.io, .ldr or .mpd, up to 64 MB. We turn it into a model people can rotate and zoom.'),
+              <LinkButton href="/studio/projects/new?model=1" variant="primary" full icon={<Upload size={16} />}>{t('Upload 3D file')}</LinkButton>)}
+            {card(<ImagePlus size={18} />, t('Add photos'), t('No 3D file? Photos are enough. The first one becomes the cover.'),
+              <LinkButton href={first ? edit() : '/studio/projects/new'} full icon={<ImagePlus size={16} />}>{t('Add photos')}</LinkButton>)}
+            {card(<Import size={18} />, t('Import what you posted'), t('Instagram archive, Rebrickable or any link. Posts come over as public posts; works stay drafts.'),
+              <LinkButton href="/studio/import/new" full icon={<Import size={16} />}>{t('Choose a source')}</LinkButton>)}
+          </div>
+        ) : first && (
+          <div className="lf-fw__card lf-fw__card--row">
+            <span className="lf-fw__icon" aria-hidden><Eye size={18} /></span>
+            <div className="lf-stack lf-grow" style={{ gap: 4, minWidth: 0 }}><b className="lf-fw__title lf-clamp1">{first.title}</b><span className="lf-caption">{t('Your draft is saved. Look at the page the way visitors will, then publish it.')}</span></div>
+            <span className="lf-row" style={{ gap: 8, flex: 'none' }}>
+              <LinkButton href={`/projects/${first.id}`} icon={<Eye size={16} />}>{t('Preview')}</LinkButton>
+              <LinkButton href={edit('publish')} variant="primary">{t('Go to Publish')}</LinkButton>
+            </span>
+          </div>
+        )}
+        <div className="lf-fw__more">
+          <button type="button" className="lf-fw__link" disabled={busy === 'sample'} onClick={() => void (gs.sampleId ? router.push(`/studio/projects/${gs.sampleId}`) : run('sample', () => createSampleProject()))}>
+            <Sparkles size={16} aria-hidden />{gs.sampleId ? t('Open the sample work') : t('Look around a sample work first')}</button>
+          <button type="button" className="lf-fw__link" onClick={onTour}><CircleHelp size={16} aria-hidden />{t('Take the 30-second tour')}</button>
         </div>
+      </section>
+      {samples.length > 0 && (
+        <section className="lf-panel lf-stack" aria-label={t('What visitors will see')} style={{ gap: 12 }}>
+          <h2 className="lf-h2">{t('What visitors will see')}</h2>
+          <p className="lf-caption" style={{ maxWidth: 540 }}>{t('A public page for your work: photos or 3D, your description, your links and a share card. Here’s a sample.')}</p>
+          <div className="lf-fw__samples">
+            {samples.map((x) => (
+              <Link key={x.id} href={`/projects/${x.id}`} className="lf-fw__sample">
+                <span className="lf-thumb"><img src={x.cover} alt="" /></span>
+                <b>{x.title}</b><span className="lf-caption">{t('Sample · {name}', { name: x.by })}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
-
-      <div className="lf-row" style={{ gap: 12 }}>
-        <Progress value={Math.round((gs.done / gs.total) * 100)} label={t('{done} of {total} steps done', { done: gs.done, total: gs.total })} />
-        <b className="lf-gs__count">{gs.done}/{gs.total}</b>
-      </div>
-
-      <ol className="lf-gs__steps">
-        {gs.steps.map((s, i) => { const d = STEP[s.key]; const cur = s.key === now;
-          return (
-            <li key={s.key} data-state={s.done ? 'done' : cur ? 'now' : 'todo'}>
-              <span className="lf-gs__mark" aria-hidden>{s.done ? <CircleCheck size={20} /> : <Circle size={20} />}</span>
-              <div className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
-                <b>{i + 1}. {d.title}{s.skipped && <span className="lf-caption"> · {t('Skipped')}</span>}</b>
-                {!s.done && <span className="lf-caption">{d.why}</span>}
-              </div>
-              {!s.done && (
-                <span className="lf-row" style={{ gap: 6, flex: 'none' }}>
-                  {s.key === 'model' && <Button size="sm" variant="ghost" loading={busy === 'skip'} onClick={() => void run('skip', () => dismissHint('gs_skip_model'))}>{t('Skip for now')}</Button>}
-                  <LinkButton href={d.href} size="sm" variant={cur ? 'primary' : 'secondary'} icon={cur ? undefined : d.icon} trailing={cur ? <ArrowRight size={14} /> : undefined}>{d.cta}</LinkButton>
-                </span>
-              )}
-            </li>
-          ); })}
-      </ol>
-
-      <div className="lf-gs__more">
-        <Button size="sm" variant="ghost" leadingIcon={<Sparkles size={14} />} loading={busy === 'sample'} onClick={() => void (gs.sampleId ? router.push(`/studio/projects/${gs.sampleId}`) : run('sample', () => createSampleProject()))}>{gs.sampleId ? t('Open the sample project') : t('Look around a sample project')}</Button>
-        <LinkButton href="/studio/import" size="sm" variant="ghost" icon={<Import size={14} />}>{t('Already posted your builds elsewhere? Import them')}</LinkButton>
-        <Button size="sm" variant="ghost" leadingIcon={<CircleHelp size={14} />} onClick={onTour}>{t('Take the 30-second tour')}</Button>
-      </div>
-    </section>
+    </>
   );
 }

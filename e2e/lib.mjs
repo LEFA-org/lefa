@@ -20,14 +20,14 @@ export const confirmDialog = async (page, accept = true) => {
 // 확인 대화상자가 뜨면 알아서 확인한다 (운영 화면처럼 여러 번 누르는 흐름용)
 export const autoConfirm = (page) => page.addLocatorHandler(page.locator('.lf-confirm'), async (d) => { await d.locator('.ult-dialog__footer button').last().click(); });
 
-/** Studio의 Publish: 처음 공개면 권리 확인 대화상자가 뜬다 (13-06) — 체크하고 공개한다 */
+/** Studio의 Publish (D1 WE05): 편집기의 Publish 탭에서 — 처음 공개면 "Before you publish"의 권리 확인(13-06)을 체크하고 "Publish as …" */
 export async function publishProject(p) {
-  await p.getByRole('button', { name: 'Publish', exact: true }).first().click();
-  const dialog = p.getByRole('dialog', { name: 'Publish this project?' });
-  if (await dialog.waitFor({ timeout: 2000 }).then(() => true, () => false)) {
-    await dialog.getByText('I made this, or I have the right to share it').click();
-    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  }
+  const tab = p.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: /^Publish\b/ });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await editorTab(p, 'Publish');
+  const rights = p.locator('#se-panel-publish').getByRole('checkbox', { name: /^I made this, or I have the right to share it/ });
+  if (!(await rights.isChecked()) && !(await rights.isDisabled())) await p.locator('#se-panel-publish').getByText('I made this, or I have the right to share it').click();
+  await p.getByRole('button', { name: /^Publish as / }).click();
+  await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 10000 });
 }
 
 /** 가입 바로 뒤의 세 단계 (쓰임 → 나라 → 관심 분류): pick을 주면 구경하는 사람으로 골라 끝까지, 아니면 첫 화면에서 건너뛴다 → 원래 가려던 곳 */

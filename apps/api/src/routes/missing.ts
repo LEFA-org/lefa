@@ -12,13 +12,17 @@ import { bom } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
 // GET /api/projects/:id/missing?rev=<revisionId>&format=bricklink|csv — 내 부품과 견줘 모자란 것
-// ?all=1 이면 부품 목록 전체(BOM)를 CSV로 — 로그인하지 않아도 부품 목록을 볼 수 있으면 받는다
+// ?all=1 이면 부품 목록 전체(BOM)를 CSV로 (format=bricklink면 BrickLink XML) — 로그인하지 않아도 부품 목록을 볼 수 있으면 받는다
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params; const sp = new URL(req.url).searchParams;
   const v = await getViewer(); if (!v && sp.get('all') !== '1') return new Response('Log in first.', { status: 401 });
   const [p] = await db.select({ title: projects.title, rev: projects.currentRevisionId }).from(projects).where(eq(projects.id, id));
   const rev = sp.get('rev') ?? p?.rev; if (!p || !rev) return new Response('Not found', { status: 404 });
   const acc = await revisionAccess(v?.id ?? null, rev); if (!acc?.canParts || acc.projectId !== id) return new Response('The parts list isn’t shared.', { status: 403 });
+  if (sp.get('all') === '1' && sp.get('format') === 'bricklink') { // 부품 목록 전체를 BrickLink Wanted List로 (Studio Parts 탭)
+    const parts = await bom(rev); if (!parts) return new Response('Not ready', { status: 409 });
+    return exportFile(parts.lines.map((l) => ({ part: l.designation, color: l.color.code, qty: l.count })), 'bricklink', p.title);
+  }
   if (sp.get('all') === '1') return bomCsv(rev, p.title, v?.id ?? null);
   if (!v) return new Response('Log in first.', { status: 401 });
   const b = await buildThis(v.id, rev); if (!b) return new Response('Not ready', { status: 409 });
