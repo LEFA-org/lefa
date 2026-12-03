@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # PR은 새 push가 오면 앞의 것을 멈추지만, main은 멈추지 않는다 (배포 중간에 끊기면 안 된다)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -70,3 +71,10 @@ jobs:
           LEFA_CONTRACT_DIR: ${{ github.workspace }}/contracts/litor
           LITOR_REQUIRE_CONTRACT: '1'
         run: cargo test -p litor_lefa --test contract
+
+  # main에 올라가 위의 두 작업이 통과하면 서버에 배포한다 (deploy.yml)
+  deploy:
+    needs: [test, litor-contract]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
