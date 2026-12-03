@@ -1,11 +1,11 @@
-import { Bot, Building2, Car, Castle, Dices, Landmark, Rabbit, Rocket, TrainFront } from 'lucide-react';
+import { Bot, Building2, Car, Castle, Clapperboard, Cog, Dices, Landmark, Layers, Palette, Rabbit, Rocket, Scroll, Smile, TrainFront, TreePine, WandSparkles } from 'lucide-react';
 import { useState } from 'react';
 import { saveInterests } from '@/actions/settings';
 import { Button, Chip, useToast } from '@/ui';
 import { useT } from '@/lib/i18n';
 
 /** 분류 아이콘 (둘러보기 · 관심 고르기) */
-export const CAT_ICON: Record<string, typeof Car> = { Vehicles: Car, Architecture: Landmark, Creatures: Rabbit, Space: Rocket, Mecha: Bot, Castle: Castle, Games: Dices, Town: Building2, Trains: TrainFront };
+export const CAT_ICON: Record<string, typeof Car> = { Vehicles: Car, Architecture: Landmark, Creatures: Rabbit, Space: Rocket, Mecha: Bot, Castle: Castle, Games: Dices, Town: Building2, Trains: TrainFront, Art: Palette, Dioramas: Layers, Fantasy: WandSparkles, Historical: Scroll, Minifigures: Smile, Nature: TreePine, 'Pop culture': Clapperboard, Technic: Cog };
 
 /** 관심 분류 칩 (여럿 고른다) */
 export function InterestChips({ categories, value, onChange }: { categories: string[]; value: string[]; onChange: (v: string[]) => void }) {

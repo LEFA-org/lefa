@@ -15,6 +15,10 @@ const CATEGORY: [RegExp, string][] = [
   [/mech|mecha|robot|exosuit|gundam/i, 'Mecha'], [/car\b|cars\b|truck|vehicle|train|railway|bike|motorcycle|plane|aircraft|ship\b|boat/i, 'Vehicles'],
   [/dragon|animal|creature|bird|dinosaur|beast|elephant|insect|spider/i, 'Creatures'], [/street|house|building|modular|city|architecture|tower|temple|bridge|shop/i, 'Architecture'],
   [/game|arcade|chess|pinball|board game/i, 'Games'],
+  // 아래는 위에서 안 잡힌 글만 (technic은 거의 모든 글에 나오므로 맨 뒤)
+  [/star wars|marvel|batman|harry potter|anime|pokemon|superhero|mario|zelda|movie/i, 'Pop culture'], [/wizard|fantasy|magic|elf|fairy|dungeon/i, 'Fantasy'],
+  [/diorama|vignette|landscape/i, 'Dioramas'], [/flower|plant|garden|botanical|bonsai|tree\b/i, 'Nature'], [/mosaic|portrait|sculpture|statue|pixel art/i, 'Art'],
+  [/viking|samurai|roman\b|ancient|egypt|pirate|world war|historical/i, 'Historical'], [/minifig|brickheads|character/i, 'Minifigures'], [/technic|motorized|gearbox|pneumatic/i, 'Technic'],
 ];
 
 export const hashtags = (s: string) => [...s.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) => m[1]!.toLowerCase());
