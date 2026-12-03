@@ -1,4 +1,4 @@
-import { AlertTriangle, Box, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, MessageSquareReply, Minus, Pencil, MousePointer2, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, X } from 'lucide-react';
+import { AlertTriangle, Box, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, MessageSquareReply, Minus, Pause, Pencil, Play, MousePointer2, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, X } from 'lucide-react';
 import Link from '@/components/Link';
 import { useRouter } from '@/lib/navigation';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -49,6 +49,8 @@ type Props = {
   startInComment?: boolean;
   /** 이 부품을 골라 가운데로 (부품 표의 "Show in 3D" → ?part=<id>) */
   initialPart?: string;
+  /** 주인이 켠 천천히 돌기 (S1 · SHW-07). 동작 줄이기 설정 · 공유한 시점 · 핀으로 열면 돌지 않고, 보는 사람은 늘 멈출 수 있다 */
+  autoRotate?: boolean;
 };
 
 // 아래 영어 문구는 그릴 때 t()로 옮긴다
@@ -66,7 +68,7 @@ const decodeView = (s?: string): CameraState | null => {
 /** 댓글을 달 자리: 부품 하나, 또는 부품 id가 없는 모델의 표면 점 */
 type Spot = { kind: 'part'; hit: Hit } | { kind: 'surface'; point: Vec3 };
 
-export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart }: Props) {
+export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart, autoRotate }: Props) {
   const readOnly = step !== undefined;
   const canAnnotate = canAnnotateProp && !readOnly;
   const host = useRef<HTMLDivElement>(null);
@@ -97,6 +99,8 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   const [shot, setShot] = useState(0);
   const [showDiff, setShowDiff] = useState(false);
   const [showLinks, setShowLinks] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+  const spin = useCallback((on: boolean) => { if (viewer.current) viewer.current.autoRotate = on; setSpinning(on); }, []);
   const { toast } = useToast(); const t = useT();
   const prompt = useLoginPrompt();
   const base = `/api/revisions/${revisionId}`;
@@ -122,6 +126,9 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         if (cancelled) return;
         if (defaultView) v.setHome(defaultView); // 맞지 않으면 모델 크기로 정한 시점이 그대로
         const view = decodeView(initialView); if (view) v.setCamera(view); else v.resetCamera(0);
+        // 처음 열 때만 돈다: 정한 곳(시점 · 핀 · 부품 · 투어 · 댓글 · 단계)으로 열었거나 동작 줄이기를 켰으면 가만히
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(view || pin || initialShot || initialPart || startInComment) || step !== undefined;
+        if (autoRotate && !calm) { v.autoRotate = true; setSpinning(true); } else setSpinning(false);
         setPkg({ manifest, parts, rig, poses, connections, shots, analysis, diff });
       } catch (e) { if (!cancelled) { const m = (e as Error).message; setError(m === 'The owner has not shared this 3D model.' ? m : 'Check your connection and try again.'); } }
     })();
@@ -301,9 +308,13 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   };
   const resetAll = () => { const v = viewer.current; if (!v) return; setPoseId(''); applyPose({}); v.select(null); setHit(null); setActivePin(null); v.resetCamera(); };
 
+  // 무엇이든 만지면 멈춘다 (돌기 단추 말고) — 핀 · 투어 · 정보 · 댓글 모드로 바뀌어도
+  useEffect(() => { if (activePin !== null || mode !== 'rotate' || panel || hit) spin(false); }, [activePin, mode, panel, hit, spin]);
+  const stopOnTouch = (e: React.SyntheticEvent) => { if (spinning && !(e.target as Element).closest?.('[data-spin]')) spin(false); };
+
   const loadingOrFailed = !pkg;
   return (
-    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode}>
+    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
       <div ref={host} className="lf-stage__canvas" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)}
         aria-label={t('3D model. Drag to rotate, scroll to zoom, click a part to inspect it.')} role="img" />
 
@@ -378,6 +389,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
             </DropdownMenu>
           )}
           {!readOnly && pins.length > 0 && <Tooltip content={t(showPins ? 'Hide pins' : 'Show pins')}><IconButton variant="secondary" background="var(--lf-glass)" selected={showPins} icon={<MapPin size={16} />} aria-label={t('Pins')} onClick={() => setShowPins(!showPins)} /></Tooltip>}
+          {autoRotate && <Tooltip content={t(spinning ? 'Stop rotating' : 'Rotate slowly')}><IconButton data-spin variant="secondary" background="var(--lf-glass)" selected={spinning} icon={spinning ? <Pause size={16} /> : <Play size={16} />} aria-label={t('Auto-rotate')} onClick={() => spin(!spinning)} /></Tooltip>}
           <Tooltip content={t(fullscreen ? 'Exit full screen' : 'Full screen')}><IconButton variant="secondary" background="var(--lf-glass)" icon={fullscreen ? <Shrink size={16} /> : <Expand size={16} />} aria-label={t('Full screen')} onClick={() => (fullscreen ? document.exitFullscreen() : wrap.current?.requestFullscreen())} /></Tooltip>
         </div>
       )}

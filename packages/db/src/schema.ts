@@ -134,6 +134,9 @@ export type ProjectPermissions = {
 /** 이 작품을 만들었거나 공유할 권리가 있다는 확인 (13-06) — 웹에서 처음 공개할 때 받는다. via: 웹 편집 화면 · Litor의 Publish */
 export type RightsConfirmation = { by: string; at: string; via: 'studio' | 'litor' };
 
+/** 3D 전시 설정 (S1 · SHW-07): 공개 뷰어가 처음에 천천히 돌지 — 없으면 켠다. 기본 시점은 버전마다 (revisions.camera) */
+export type ShowcaseSettings = { autoRotate?: boolean };
+
 export const DEFAULT_PERMISSIONS: ProjectPermissions = { viewModel: 'everyone', viewParts: 'everyone', sourceFile: 'not_shared', allowDownloads: false, allowComments: true, allow3dComments: true, license: 'All rights reserved' };
 
 export const projects = pgTable('projects', {
@@ -157,6 +160,7 @@ export const projects = pgTable('projects', {
   // 대표 버전 — 3D Model 탭이 기본으로 보여주는 것
   currentRevisionId: uuid('current_revision_id'),
   permissions: jsonb('permissions').$type<ProjectPermissions>().notNull(),
+  showcase: jsonb('showcase').$type<ShowcaseSettings>().notNull().default({}),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   rights: jsonb('rights').$type<RightsConfirmation>(),
   // 운영자가 숨겼으면 (13-04): 주인 말고는 아무 데서도 보이지 않는다. 사유 · 메시지는 moderation

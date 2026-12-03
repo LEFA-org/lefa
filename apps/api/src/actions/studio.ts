@@ -80,8 +80,11 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   };
   // 권리 확인 (13-06): 체크하면 그때를 남기고, 공개한 적이 없으면 체크를 풀 수 있다
   const rights = form.get('rightsConfirmed') === 'on' ? (p.rights ?? { by: v.id, at: new Date().toISOString(), via: 'studio' as const }) : p.publishedAt ? p.rights : null;
+  // 3D 전시 설정 (S1 · SHW-07): Showcase 탭의 숨은 칸이 on · off를 보낸다. 칸이 없으면(다른 폼) 그대로 둔다
+  const rotate = form.get('autoRotate');
+  const showcase = rotate === null ? p.showcase : { ...p.showcase, autoRotate: rotate === 'on' };
   await db.update(projects).set({ title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
-    kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, updatedAt: new Date() }).where(eq(projects.id, id));
+    kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, showcase, updatedAt: new Date() }).where(eq(projects.id, id));
   if (rights && !p.rights) await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Saved' };

@@ -277,6 +277,9 @@ export class ModelViewer {
   }
   /** 끌어서 돌리기 켜기 · 끄기 */
   set orbit(on: boolean) { this.controls.enableRotate = on; }
+  /** 천천히 돌기 (S1 · SHW-07): 한 바퀴에 40초쯤. 끌고 있는 동안은 OrbitControls가 알아서 멈춘다 */
+  get autoRotate() { return this.controls.autoRotate; }
+  set autoRotate(on: boolean) { this.controls.autoRotate = on; this.controls.autoRotateSpeed = 1.5; this.dirty = true; }
   /** 부품 하나가 화면 가운데 오도록 */
   focus(id: string, ms = 450) {
     const box = this.boxOf(id);
