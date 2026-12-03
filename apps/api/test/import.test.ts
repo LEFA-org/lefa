@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { fixText, openZip } from '../src/lib/import/archive';
+import { stripHashtags } from '../src/lib/import/group';
 import { files as filesProvider, instagram, instagramCandidates } from '../src/lib/import/providers';
 import { firstLine, hashtags, MAX_GROUP_PHOTOS, MAX_GROUP_SPAN_DAYS, suggestGroups } from '../src/lib/import/group';
 
@@ -138,5 +139,19 @@ describe('import providers', () => {
     expect(list.map((c) => [c.caption, c.folder])).toEqual([['two', 'Castle'], ['one', 'Castle']]);
     expect(list[0]!.externalId).toBe(list[1]!.externalId); // 같은 바이트 = 같은 사진
     for (const c of list) expect(shape(c)).toEqual(KEYS);
+  });
+});
+
+describe('stripHashtags', () => {
+  it('removes #tags from the text, keeps the rest tidy', () => {
+    expect(stripHashtags('Finished castle #medieval #moc')).toBe('Finished castle');
+    expect(stripHashtags('Built a #castle today, so happy!')).toBe('Built a today, so happy!');
+    expect(stripHashtags('Walls going up\n\n#lego #moc #한글태그\n\nmore')).toBe('Walls going up\n\nmore');
+    expect(stripHashtags('#lego#moc')).toBe('');
+    expect(stripHashtags('성 완성 #레고 #moc')).toBe('성 완성');
+  });
+  it('leaves things that are not hashtags', () => {
+    expect(stripHashtags('Set #5 of the series, written in C#')).toBe('Set #5 of the series, written in C#');
+    expect(stripHashtags('Tom&Jerry&#x27; no')).toBe('Tom&Jerry&#x27; no');
   });
 });

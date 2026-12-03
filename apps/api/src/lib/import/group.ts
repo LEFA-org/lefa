@@ -22,6 +22,12 @@ const CATEGORY: [RegExp, string][] = [
 ];
 
 export const hashtags = (s: string) => [...s.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) => m[1]!.toLowerCase());
+/** 본문에서 해시태그를 지운다 — 태그는 따로 뽑아 프로젝트 태그로 가고, 글에는 남기지 않는다.
+ *  글자가 든 #태그만 (숫자뿐인 #5 · 뒤에 글자가 없는 C# · &#x27; 같은 문자 코드는 그대로). #a#b처럼 붙여 쓴 것도 지운다. 지운 자리의 빈칸 · 빈 줄은 정리한다 */
+export const stripHashtags = (s: string) => s
+  .replace(/(?<!&)#(?=[\p{L}\p{N}_]*\p{L})[\p{L}\p{N}_]+/gu, '')
+  .split('\n').map((l) => l.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.!?;:])/g, '$1').trim()).join('\n')
+  .replace(/\n{3,}/g, '\n\n').trim();
 /** 본문 첫 줄 (해시태그 · 멘션 빼고) */
 export const firstLine = (s: string) => (s.split(/\n/).map((l) => l.replace(/[#@][\p{L}\p{N}_.]+/gu, '').trim()).find(Boolean) ?? '').replace(/\s+/g, ' ');
 export const isLego = (s: string) => /lego|\bmoc\b|brick|afol|minifig|technic/i.test(s);

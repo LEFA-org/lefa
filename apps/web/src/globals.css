@@ -87,7 +87,12 @@ h1, h2, h3, p { margin: 0; }
 .lf-post { display: flex; flex-direction: column; gap: 14px; padding-bottom: 28px; border-bottom: 1px solid var(--color-border-subtle); }
 .lf-post__head { display: flex; align-items: center; gap: 10px; }
 .lf-post__by { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; font-size: 14px; }
-.lf-post__by b { font-weight: 500; }
+.lf-post__by b { font-weight: 500; white-space: nowrap; }
+/* 이름 · 핸들 · 종류는 한 줄, 가져온 글의 원래 출처는 아래 줄 — 한 줄에 다 넣으면 이름이 글자 단위로 꺾인다 */
+.lf-post__by { flex-wrap: wrap; row-gap: 2px; }
+.lf-post__by > .lf-caption:not(.lf-origin) { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lf-post__by > .lf-origin { flex: 1 0 100%; min-width: 0; align-items: flex-start; }
+.lf-origin > svg { flex: none; margin-top: 1px; }
 .lf-post__body { font-size: 14px; line-height: 20px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .lf-post__media { aspect-ratio: 720 / 400; }
 .lf-post__media .lf-view3d { position: absolute; left: 12px; bottom: 12px; }
