@@ -1,0 +1,54 @@
+/* 랜딩 (S1 · LND01) — 색은 Ultima 토큰만 (라이트 · 다크 둘 다). 모바일 먼저: 넓어지면 머리를 두 칸으로 */
+.lf-land { max-width: 1200px; margin: 0 auto; padding: 32px 16px 80px; display: flex; flex-direction: column; gap: 56px; }
+
+.lf-land-hero { display: grid; gap: 28px; }
+.lf-land-hero__text { display: flex; flex-direction: column; gap: 16px; max-width: 620px; }
+.lf-land-hero__title { font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+.lf-land-hero__lead { font-size: 17px; line-height: 26px; color: var(--color-text-secondary); text-wrap: pretty; }
+.lf-land-cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+/* 실제 작품 표지 세 장: 폰에서는 한 줄, 넓으면 큰 것 하나 + 작은 것 둘 */
+.lf-land-hero__art { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lf-land-hero__tile { display: block; overflow: hidden; border-radius: 12px; background: var(--color-bg-surface-3); aspect-ratio: 1; }
+.lf-land-hero__tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+.lf-land-hero__tile:hover img { transform: scale(1.03); }
+@media (min-width: 900px) {
+  .lf-land { padding-top: 56px; gap: 72px; }
+  .lf-land-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 48px; }
+  .lf-land-hero__title { font-size: 48px; line-height: 54px; }
+  .lf-land-hero__art[data-count="3"] { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
+  .lf-land-hero__art[data-count="3"] .lf-land-hero__tile:first-child { grid-row: span 2; aspect-ratio: auto; }
+  .lf-land-hero__art[data-count="2"] { grid-template-columns: 1fr 1fr; }
+  .lf-land-hero__art[data-count="1"] { grid-template-columns: 1fr; }
+  .lf-land-hero__art[data-count="1"] .lf-land-hero__tile { aspect-ratio: 4 / 3; }
+}
+
+.lf-land-sec { display: flex; flex-direction: column; gap: 20px; }
+.lf-land-sec__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lf-land-h2 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+
+/* 사진 대 3D */
+.lf-land-vs { display: grid; gap: 16px; }
+@media (min-width: 760px) { .lf-land-vs { grid-template-columns: 1fr 1fr; } }
+.lf-land-vs figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-land-vs figcaption { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-land-vs__frame { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; background: var(--color-bg-surface-3); }
+.lf-land-vs__frame img { width: 100%; height: 100%; object-fit: cover; }
+.lf-land-vs__frame--off { display: grid; place-items: center; }
+.lf-land-vs__frame--off img { position: absolute; inset: 0; filter: blur(14px) brightness(.55); transform: scale(1.1); }
+.lf-land-vs__frame--off .ult-button { position: relative; }
+.lf-land-vs__by { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; font-size: 14px; color: var(--color-text-secondary); }
+.lf-land-vs__by:hover { color: var(--color-text-primary); }
+
+/* 세 단계 */
+.lf-land-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 760px) { .lf-land-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+.lf-land-steps li { display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-land-steps svg { color: var(--color-brand-fg); }
+.lf-land-steps h3 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+.lf-land-steps p { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+
+.lf-land-end { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 28px 24px; border-radius: 16px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-land-foot { text-align: center; }
+
+/* 공유 카드 미리보기 (작품 화면의 공유 메뉴) */
+.lf-share-card { width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 8px; background: var(--color-bg-surface-3); border: 1px solid var(--color-border-subtle); }

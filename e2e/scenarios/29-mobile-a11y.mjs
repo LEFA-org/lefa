@@ -11,7 +11,7 @@ export default {
     const project = await p.locator('a[href^="/projects/"]', { hasText: 'Himeji Castle' }).first().getAttribute('href');
     await p.goto(`${base}/studio/projects`, { waitUntil: 'networkidle' });
     const mine = await p.locator('a[href^="/studio/projects/"]').filter({ hasNotText: 'New' }).first().getAttribute('href').catch(() => null);
-    const pages = ['/explore', '/explore?view=gallery', '/search?q=castle', project, '/@sana', '/creators', '/library', '/notifications', '/studio', mine, '/settings/profile', '/login'].filter(Boolean);
+    const pages = ['/explore', '/explore?view=gallery', '/search?q=castle', project, '/@sana', '/creators', '/library', '/notifications', '/studio', mine, '/settings/profile', '/', '/login'].filter(Boolean);
     const storageState = await p.context().storageState();
     const problems = [];
 
@@ -20,8 +20,8 @@ export default {
       await ctx.addCookies([{ name: 'lefa_theme', value: theme, url: base }]);
       const q = await ctx.newPage();
       for (const path of pages) {
-        // 로그인 화면은 로그인 안 한 사람으로
-        if (path === '/login') await ctx.clearCookies({ name: 'lefa_session' });
+        // 랜딩(로그인했으면 Explore로 간다)과 로그인 화면은 로그인 안 한 사람으로
+        if (path === '/' || path === '/login') await ctx.clearCookies({ name: 'lefa_session' });
         await q.goto(base + path, { waitUntil: 'networkidle' });
         if (process.env.E2E_SHOTS === '1' && ['/library', '/notifications'].includes(path)) await q.screenshot({ path: `.e2e-artifacts/29-${path.slice(1)}-${theme}.png` });
         const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze();
