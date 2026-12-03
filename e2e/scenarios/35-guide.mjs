@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publishProject } from '../lib.mjs';
+import { confirmDialog, publishProject } from '../lib.mjs';
 
 // 시드 사진 (JPEG)
 const PHOTO = fileURLToPath(new URL('../../apps/worker/seed/photos/03.jpg', import.meta.url));
@@ -213,9 +213,9 @@ export default {
     expect(await sana.q.getByText('No one has shared a build yet').count() === 1, 'the section should look empty to others');
     await shot(v, 'build-private');
     // 지우면 사라진다
-    v.once('dialog', (d) => d.accept());
     await mineBuild.getByRole('button', { name: 'More' }).click();
     await v.getByRole('menuitem', { name: 'Delete' }).click();
+    await confirmDialog(v);
     await v.getByText('No one has shared a build yet').waitFor({ timeout: 8000 });
     await sana.ctx.close(); await mira.ctx.close();
   },

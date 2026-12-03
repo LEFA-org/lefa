@@ -1,3 +1,4 @@
+import { autoConfirm } from '../lib.mjs';
 // E2E-12 · buy missing parts from Lefa (test mode): quote → pay → ops → delivered → My parts
 export default {
   name: 'buy missing parts from Lefa (test mode): quote → pay → ops → delivered → My parts',
@@ -12,7 +13,7 @@ export default {
     await p.getByRole('button', { name: 'Request a quote' }).click();
     await p.getByText('We’re checking stock with our suppliers').waitFor({ timeout: 8000 });
     // 운영자: 견적 승인
-    const ops = ready(await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage()); ops.on('dialog', (d) => d.accept());
+    const ops = ready(await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage()); await autoConfirm(ops);
     await ops.goto(`${base}/login`); await ops.fill('input[name=email]', 'ops@lefa.local'); await ops.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([ops.waitForURL((u) => !u.pathname.startsWith('/login')), ops.click('button[type=submit]')]);
     await ops.goto(`${base}/ops/quotes`, { waitUntil: 'networkidle' });

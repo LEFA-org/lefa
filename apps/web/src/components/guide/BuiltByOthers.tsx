@@ -8,6 +8,7 @@ import Link from '@/components/Link';
 import { useLoginPrompt } from '@/components/LoginPrompt';
 import { MediaLightbox } from '@/components/MediaLightbox';
 import { ReportDialog } from '@/components/ReportDialog';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { Tag } from '@/ui';
@@ -44,9 +45,9 @@ export function BuiltByOthers() {
 }
 
 function BuildCard({ b, projectId, onEdit }: { b: BuildItem; projectId: string; onEdit?: () => void }) {
-  const t = useT(); const { toast } = useToast(); const router = useRouter();
+  const t = useT(); const { toast } = useToast(); const router = useRouter(); const ask = useConfirm();
   const [light, setLight] = useState<number | null>(null); const [reporting, setReporting] = useState(false); const [pending, start] = useTransition();
-  const remove = () => { if (!confirm(t('Delete your build record? Its photos are deleted too.'))) return; start(async () => { const r = await deleteBuildRecord(projectId); if (r?.error) toast({ title: r.error, tone: 'danger' }); else toast({ title: t('Deleted'), tone: 'success' }); router.refresh(); }); };
+  const remove = async () => { if (!(await ask({ title: t('Delete your build record? Its photos are deleted too.'), confirmLabel: t('Delete') }))) return; start(async () => { const r = await deleteBuildRecord(projectId); if (r?.error) toast({ title: r.error, tone: 'danger' }); else toast({ title: t('Deleted'), tone: 'success' }); router.refresh(); }); };
   return (
     <article className="lf-panel lf-guide-build" data-mine={b.mine || undefined}>
       <header className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}>

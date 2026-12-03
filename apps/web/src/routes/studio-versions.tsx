@@ -12,6 +12,7 @@ import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { Tag } from '@/ui';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-versions';
 
@@ -42,6 +43,7 @@ function SkippedParts({ list }: { list: { designation: string; count: number }[]
 }
 
 export default function ModelVersions() {
+  const ask = useConfirm();
   const { project: p, versions, current, candidate, impact } = useLoaderData<typeof clientLoader>();
   const router = useRouter(); const t = useT();
   const busy = versions.some((v) => v.status === 'uploaded' || v.status === 'converting');
@@ -130,7 +132,7 @@ export default function ModelVersions() {
                     <RowMenu label={t('More for v{v}', { v: v.number })}>
                       {v.status === 'ready' && <MenuItem onClick={() => router.push(`/studio/feedback?project=${p.id}&v=${v.number}`)}>{t('Pins on v{v}', { v: v.number })}</MenuItem>}
                       <MenuItem onClick={() => downloadLog(`v${v.number}-info.json`, { version: v.number, file: v.fileName, status: v.status, parts: v.partCount, capabilities: v.capabilities, failure: v.failure })}>{t('Download info')}</MenuItem>
-                      {v.status !== 'ready' && <MenuItem onClick={async () => { if (window.confirm(t('Remove v{v}?', { v: v.number }))) { await cancelUpload(v.id); router.refresh(); } }}>{t('Remove')}</MenuItem>}
+                      {v.status !== 'ready' && <MenuItem onClick={async () => { if (await ask({ title: t('Remove v{v}?', { v: v.number }), confirmLabel: t('Remove') })) { await cancelUpload(v.id); router.refresh(); } }}>{t('Remove')}</MenuItem>}
                     </RowMenu>
                   </td>
                 </tr>

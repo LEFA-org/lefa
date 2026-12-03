@@ -42,6 +42,11 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-sp__actions { text-align: right; white-space: nowrap; }
 .lf-sp__actions > * { vertical-align: middle; }
 .lf-sp__actions > * + * { margin-left: 4px; }
+.lf-sp__check { width: 44px; padding-right: 0; vertical-align: middle; }
+.lf-sp__table tbody tr[data-selected] { background: var(--color-state-hover); }
+.lf-sp__bulk { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-2); }
+.lf-sp__bulk b { margin-right: auto; font-weight: 600; }
+.lf-sp__bulklist { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .lf-sp__converting { color: var(--color-feedback-warning); }
 
 /* ── 프로젝트 편집 */

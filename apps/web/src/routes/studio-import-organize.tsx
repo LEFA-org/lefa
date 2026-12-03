@@ -7,6 +7,7 @@ import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { SelectionBar, StepHead, captionTitle, day } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
+import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -42,6 +43,7 @@ function fixCoverIn(g: G, byId: Map<string, ImportItemView>): G {
 
 // IMP-07 묶기 — 묶음 하나가 프로젝트 초안 하나. 상태는 화면에 두고 Continue에서 한 번에 저장한다
 function Organize() {
+  const ask = useConfirm();
   const { job, items, groups: initial, projects, ai } = useLoaderData<typeof clientLoader>();
   const [askAi, setAskAi] = useState(false);
   const aiState = job.stats.ai?.step === 'organize' ? job.stats.ai : null;
@@ -153,7 +155,7 @@ function Organize() {
     router.push(`/studio/import/${job.id}/review`);
   }
   async function suggest() {
-    if (!confirm(t('Suggest groups again? Your changes on this page are replaced.'))) return;
+    if (!(await ask({ title: t('Suggest groups again? Your changes on this page are replaced.'), tone: 'primary' }))) return;
     setBusy(true); await autoGroup(job.id); setBusy(false); router.refresh();
   }
   const GROUP = 'text/x-lefa-group', ITEM = 'text/x-lefa-item';

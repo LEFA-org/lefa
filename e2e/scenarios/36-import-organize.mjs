@@ -4,6 +4,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { confirmDialog } from '../lib.mjs';
 const { strToU8, zipSync } = createRequire(new URL('../../apps/api/package.json', import.meta.url))('fflate');
 const jpg = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 const at = (iso) => Math.floor(new Date(iso).getTime() / 1000);
@@ -160,8 +161,8 @@ export default {
     await row.waitFor({ timeout: 8000 });
     const before = await p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job').count();
     await shot('in-progress');
-    p.once('dialog', (d) => d.accept());
     await row.getByRole('button', { name: 'Delete import' }).click();
+    await confirmDialog(p);
     await p.waitForTimeout(800);
     const after = await p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job').count();
     expect(after === before - 1, `the import in progress was not deleted (${before} → ${after})`);
@@ -175,17 +176,18 @@ export default {
     await p.goto(`${base}/studio/import`);
     await p.getByRole('region', { name: 'In progress' }).locator('li.lf-im-job a').first().click();
     await p.waitForURL(/\/studio\/import\/history\/[0-9a-f-]{36}/, { timeout: 8000 });
-    p.once('dialog', (d) => d.accept());
     await p.getByRole('button', { name: 'More' }).click();
     await p.getByRole('menuitem', { name: 'Cancel import' }).click();
+    await confirmDialog(p);
     await p.waitForTimeout(800);
     await p.goto(`${base}/studio/import`);
     const recent = p.getByRole('region', { name: 'Recent imports' }).locator('li.lf-im-job');
     await recent.first().waitFor({ timeout: 8000 });
     const r0 = await recent.count();
     await shot('recent');
-    p.once('dialog', (d) => { expect(/from your history/.test(d.message()), `the recent import's delete confirm is not about the history: ${d.message()}`); void d.accept(); });
     await recent.first().getByRole('button', { name: 'Delete import' }).click();
+    const ask = await confirmDialog(p);
+    expect(/from your history/.test(ask), `the recent import's delete confirm is not about the history: ${ask}`);
     await p.waitForTimeout(800);
     expect((await p.getByRole('region', { name: 'Recent imports' }).locator('li.lf-im-job').count()) === r0 - 1, 'the recent import was not deleted');
   },

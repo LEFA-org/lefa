@@ -25,11 +25,13 @@ export type LatestRevision = { id: string; number: number; status: 'uploaded' | 
 export type StudioProject = {
   id: string; title: string; status: string; kind: string; category: string; cover: string | null; updatedAt: string; current: number | null; versions: number;
   converting: number; failed: number; open: number; review: number; saves: number; latest: LatestRevision | null; currentPartCount: number | null;
+  /** 처음 공개 — 공개할 때 권리 확인이 필요하다 */
+  needsRights: boolean;
 };
 
 export async function studioProjects(ownerId: string): Promise<StudioProject[]> {
   const rows = await db.execute(sql`
-    select pr.id, pr.title, pr.status, pr.kind, pr.category, pr.updated_at, (select storage_key from media where id = pr.cover_media_id) as cover,
+    select pr.id, pr.title, pr.status, pr.kind, pr.category, pr.updated_at, (pr.rights is null and pr.published_at is null) as needs_rights, (select storage_key from media where id = pr.cover_media_id) as cover,
       (select number from revisions where id = pr.current_revision_id) as current,
       (select part_count from revisions where id = pr.current_revision_id) as current_parts,
       (select count(*)::int from revisions where project_id = pr.id) as versions,
@@ -44,7 +46,7 @@ export async function studioProjects(ownerId: string): Promise<StudioProject[]> 
   return rows.map((r) => ({
     id: r.id as string, title: r.title as string, status: r.status as string, kind: r.kind as string, category: r.category as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
     updatedAt: iso(r.updated_at), current: r.current as number | null, versions: r.versions as number, converting: r.converting as number, failed: r.failed as number,
-    open: r.open as number, review: r.review as number, saves: r.saves as number, latest: (r.latest as LatestRevision | null) ?? null, currentPartCount: r.current_parts as number | null,
+    open: r.open as number, review: r.review as number, saves: r.saves as number, latest: (r.latest as LatestRevision | null) ?? null, currentPartCount: r.current_parts as number | null, needsRights: r.needs_rights as boolean,
   }));
 }
 
