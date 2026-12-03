@@ -16,6 +16,9 @@ const u64 = customType<{ data: bigint; driverData: string | number | bigint }>({
 
 /** 운영자가 숨긴 것 · 정지한 계정의 기록 (13-04). 주인에게 보이는 사유와 메시지 */
 export type Moderation = { reason: string; message: string; by: string; at: string; reportIds?: string[] };
+/** 프로필의 외부 링크 하나 (S1 · PTF-03): 종류 · 이름 · https 주소 */
+export const PROFILE_LINK_KINDS = ['website', 'shop', 'social', 'other'] as const;
+export type ProfileLink = { kind: (typeof PROFILE_LINK_KINDS)[number]; label: string; url: string };
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -68,7 +71,8 @@ export const profiles = pgTable('profiles', {
   location: text('location').notNull().default(''),
   // 나라 · 지역 (ISO 3166-1 alpha-2). 프로필에 국기와 그 언어의 이름으로
   country: text('country'),
-  links: jsonb('links').$type<string[]>().notNull().default([]),
+  // 이름 붙은 외부 링크, 순서대로 (S1 · PTF-03 · 06). 예전에는 글자 배열이었다 — 0044가 옮겼고, 읽는 쪽(lib/link-policy의 profileLinksFrom)은 둘 다 읽는다
+  links: jsonb('links').$type<ProfileLink[]>().notNull().default([]),
   avatarMediaId: uuid('avatar_media_id'),
   coverMediaId: uuid('cover_media_id'),
   // 프로필 맨 위에 고정한 프로젝트 (순서대로, 최대 3)
@@ -333,7 +337,7 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user' | 'build'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice }>().notNull().default({}),
+  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user' | 'build' | 'link'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
@@ -414,7 +418,7 @@ export const reports = pgTable('reports', {
 export const appeals = pgTable('appeals', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  targetKind: text('target_kind').$type<'post' | 'project' | 'comment' | 'user' | 'build'>().notNull(), // guide: build 추가
+  targetKind: text('target_kind').$type<'post' | 'project' | 'comment' | 'user' | 'build' | 'link'>().notNull(), // guide: build 추가 · S1: link (외부 링크)
   targetId: uuid('target_id').notNull(),
   decisionAt: timestamp('decision_at', { withTimezone: true }).notNull(),
   body: text('body').notNull(),
@@ -1126,4 +1130,30 @@ export const analyticsEvents = pgTable('analytics_events', {
   // 조회류는 한 사람이 그날 한 번 (page_views의 기본키와 같은 뜻). visitor가 없으면 거르지 않는다
   uniqueIndex('analytics_events_daily_once_idx').on(t.kind, t.day, t.visitor, sql`coalesce(${t.targetId}, '00000000-0000-0000-0000-000000000000'::uuid)`)
     .where(sql`${t.kind} in ('landing_view', 'work_view', 'profile_view') and ${t.visitor} is not null`),
+]);
+
+// ── 외부 링크 (S1 · EXT-01 ~ 07): 작품을 받거나 살 수 있는 다른 곳 (Rebrickable · Gumroad …). 판매는 LEFA 밖에서 — 우리는 링크만 건다.
+// 누르면 /out/:id를 거쳐 세고(clicks · analytics_events) 넘긴다. 주소 규칙은 apps/api/src/lib/link-policy.ts 한 곳
+export const EXTERNAL_LINK_KINDS = ['free', 'paid', 'other'] as const; // 무료 받기 · 유료 · 그 밖 (팔지 않음)
+export type ExternalLinkKind = (typeof EXTERNAL_LINK_KINDS)[number];
+export const EXTERNAL_LINK_SALE_STATUSES = ['available', 'sold_out', 'not_for_sale'] as const;
+export type ExternalLinkSaleStatus = (typeof EXTERNAL_LINK_SALE_STATUSES)[number];
+export const externalLinks = pgTable('external_links', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<ExternalLinkKind>().notNull(),
+  label: text('label').notNull(), // 창작자가 붙인 이름 (Gumroad · Rebrickable …)
+  url: text('url').notNull(), // 정리한 https 주소
+  saleStatus: text('sale_status').$type<ExternalLinkSaleStatus>().notNull().default('available'),
+  position: integer('position').notNull().default(0),
+  // 사람이 누른 횟수 (봇 · 주인 본인 제외 — recordEvent가 남긴 것만 센다)
+  clicks: integer('clicks').notNull().default(0),
+  // 운영자가 숨겼으면 (EXT-07): 공개 페이지 · /out에서 빠진다. 주인은 Studio에서 사유를 본다
+  hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+  moderation: jsonb('moderation').$type<Moderation>(),
+  createdAt: createdAt(),
+}, (t) => [
+  check('external_links_kind_check', sql`${t.kind} in (${sql.raw(EXTERNAL_LINK_KINDS.map((k) => `'${k}'`).join(', '))})`),
+  check('external_links_sale_status_check', sql`${t.saleStatus} in (${sql.raw(EXTERNAL_LINK_SALE_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+  index('external_links_project_idx').on(t.projectId, t.position),
 ]);

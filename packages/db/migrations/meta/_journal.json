@@ -309,6 +309,13 @@
       "when": 1796297183390,
       "tag": "0043_project_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796297200000,
+      "tag": "0044_external_links",
+      "breakpoints": true
     }
   ]
 }
