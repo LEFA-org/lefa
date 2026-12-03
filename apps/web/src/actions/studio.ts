@@ -2,4 +2,4 @@
 import type * as M from '@api/actions/studio';
 import { rpc } from '@/lib/api';
 export type { ActionState } from '@api/actions/studio';
-export const { createProject, updateProject, setProjectStatus, publishProjectChanges, discardProjectChanges, deleteProject, addProjectPhotos, removeProjectPhoto, reorderProjectPhotos, addProjectLink, removeProjectLink, setCover, uploadInstructions, removeInstructions, retireInstructionsPdf, saveSnapshot, setDefaultView, uploadModel, cancelUpload, retryRevision, makeCurrent, savePost, deletePost, latestRevisions } = rpc<typeof M>('studio');
+export const { createProject, createSampleProject, updateProject, setProjectStatus, publishProjectChanges, discardProjectChanges, deleteProject, addProjectPhotos, removeProjectPhoto, reorderProjectPhotos, addProjectLink, removeProjectLink, setCover, uploadInstructions, removeInstructions, retireInstructionsPdf, saveSnapshot, setDefaultView, uploadModel, cancelUpload, retryRevision, makeCurrent, savePost, deletePost, latestRevisions } = rpc<typeof M>('studio');

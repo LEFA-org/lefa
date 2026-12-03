@@ -7,7 +7,7 @@ import { deleteAccount } from '@api/lib/account-delete';
 import { requestExport } from '@api/lib/data-export';
 import { loginFailed, loginLocked } from '@api/lib/auth-email';
 import { hasPassword } from '@api/lib/google';
-import { dismiss, HINTS, type Hint } from '@api/lib/hints';
+import { dismiss, HINTS, restore, type Hint } from '@api/lib/hints';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
@@ -215,6 +215,16 @@ export async function dismissHint(hint: string): Promise<SettingsState> {
   if (!v) return { error: 'Log in first.' };
   if (!HINTS.includes(hint as Hint)) return { error: 'Unknown hint.' };
   await dismiss(v.id, hint as Hint);
+  return { ok: true };
+}
+
+/** 닫은 안내를 다시 보이게 (Studio 소개 다시 보기 · 시작하기 카드 다시 열기) */
+export async function restoreHint(hint: string): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  if (!HINTS.includes(hint as Hint)) return { error: 'Unknown hint.' };
+  await restore(v.id, hint as Hint);
+  revalidatePath('/studio');
   return { ok: true };
 }
 

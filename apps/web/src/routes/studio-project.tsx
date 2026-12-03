@@ -1,4 +1,4 @@
-import { Archive, ArrowRight, Camera, Eye, FileBox, Import, Trash2, Video } from 'lucide-react';
+import { Archive, ArrowRight, Camera, CircleCheck, Circle, Eye, FileBox, Import, Trash2, Video } from 'lucide-react';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
@@ -17,6 +17,7 @@ import { PermissionFields, ProjectFields } from '@/components/studio/ProjectFiel
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
+import { Term } from '@/components/studio/Term';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -91,6 +92,7 @@ export default function EditProject() {
         <Breadcrumb items={[{ label: t('Projects'), href: '/studio/projects' }, { label: p.title }]} />
         <div className="lf-row"><StatusTag status={p.status} />{pending && <Tag color="warning" dot>{t.plural(pending.count, 'unpublished change')}</Tag>}<LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>{t('Import to this project')}</LinkButton><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></div>
       </div>
+      {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample project')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
       {created && <Alert tone="success" title={t('Project created')}>{t('Add photos and upload your model below. It stays a draft until you publish.')}</Alert>}
       {state?.error && <Alert tone="danger" title={state.error} />}
 
@@ -108,7 +110,7 @@ export default function EditProject() {
 
           <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
             <div className="lf-row lf-row--between">
-              <div><h2 className="lf-h2">{t('Model')}</h2><p className="lf-caption">{t('3D view and part selection come from the conversion result.')}</p></div>
+              <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2><p className="lf-caption">{t('3D view and part selection come from the conversion result.')}</p></div>
               <Link href={`/studio/projects/${p.id}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>{t('Manage versions')} <ArrowRight size={14} /></Link>
             </div>
             {latest && (latest.status === 'uploaded' || latest.status === 'converting' || latest.status === 'failed') && (
@@ -123,7 +125,7 @@ export default function EditProject() {
               <>
                 <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
                   <span className="lf-se__file"><FileBox size={16} /><span><b>{sel.fileName}</b><span className="lf-caption">{bytes(sel.fileBytes)}</span></span></span>
-                  <NativeSelect aria-label={t('Version')} value={sel.id} onChange={(e) => setShown(e.target.value)} className="lf-se__ver">
+                  <Term k="version">{''}</Term><NativeSelect aria-label={t('Version')} value={sel.id} onChange={(e) => setShown(e.target.value)} className="lf-se__ver">
                     {ready.map((r) => <option key={r.id} value={r.id}>v{r.number}{r.isCurrent ? ` · ${t('current')}` : ''}{r.label ? ` — ${r.label}` : ''}</option>)}
                   </NativeSelect>
                   {sel.isCurrent ? <Tag color="success" dot>{p.status === 'published' ? t('Published') : t('Ready')}</Tag> : <Tag color="neutral">{t('Snapshot')}</Tag>}
@@ -185,11 +187,22 @@ export default function EditProject() {
             <dl className="lf-se__facts">
               <dt>{t('Status')}</dt><dd data-tone={p.status === 'published' ? 'success' : undefined}>{t(p.status[0]!.toUpperCase() + p.status.slice(1))}</dd>
               <dt>{t('Visible to')}</dt><dd>{VISIBLE[p.status] && t(VISIBLE[p.status]!)}</dd>
-              <dt>{t('3D comments')}</dt><dd>{t('{n} open', { n: openPins })}</dd>
+              <dt><Term k="pins">{t('3D comments')}</Term></dt><dd>{t('{n} open', { n: openPins })}</dd>
               <dt>{t('Last saved')}</dt><dd>{agoText(t, p.updatedAt)}</dd>
               {pending && <><dt>{t('Not published')}</dt><dd data-tone="warning">{t.plural(pending.count, 'change')}</dd></>}
             </dl>
             {p.status === 'published' && <p className="lf-caption">{t('Photos, the cover and the instructions PDF go live when you publish changes. Text fields and settings save straight away.')}</p>}
+            {p.status !== 'published' && (
+              <div className="lf-stack" style={{ gap: 6 }}>
+                <span className="lf-caption">{t('Before you publish')}</span>
+                <ul className="lf-gs-list" aria-label={t('Before you publish')}>
+                  {([[t('A title'), !!title.trim()], [t('A category'), !!(now.category ?? p.category)], [t('A cover photo'), !!draftCover], [t('A 3D model (optional)'), !!p.current]] as [string, boolean][]).map(([l, ok]) => (
+                    <li key={l} data-ok={ok || undefined}>{ok ? <CircleCheck size={16} /> : <Circle size={16} />}{l}</li>
+                  ))}
+                </ul>
+                <span className="lf-caption"><Term k="draft">{t('Drafts are private until you publish.')}</Term></span>
+              </div>
+            )}
             <div className="lf-row lf-row--wrap">
               {p.status === 'published'
                 ? <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>{t('Unpublish…')}</ActionButton>

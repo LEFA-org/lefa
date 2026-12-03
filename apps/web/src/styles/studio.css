@@ -245,3 +245,32 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-pinflow__where, .lf-focus__where, .lf-postpage__where { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lf-focus__where { padding: 12px 16px 0; }
 .lf-postpage__where { margin: 16px 0 -4px; }
+
+/* 시작하기 (처음 보는 사람을 위한 Studio 안내) */
+.lf-gs { background: var(--color-bg-surface-1); }
+.lf-gs__count { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); flex: none; }
+.lf-gs__intro { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: var(--color-bg-surface-2); }
+.lf-gs__intro ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.5; color: var(--color-text-secondary); }
+.lf-gs__intro li b { color: var(--color-text-primary); font-weight: 600; }
+.lf-gs__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lf-gs__steps li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; }
+.lf-gs__steps li[data-state="now"] { background: var(--color-bg-surface-2); }
+.lf-gs__steps li[data-state="done"] { color: var(--color-text-secondary); }
+.lf-gs__steps li[data-state="done"] b { font-weight: 500; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.lf-gs__mark { display: inline-flex; flex: none; color: var(--color-text-tertiary); }
+.lf-gs__steps li[data-state="done"] .lf-gs__mark { color: var(--color-brand-fg); }
+.lf-gs__steps li[data-state="now"] .lf-gs__mark { color: var(--color-text-primary); }
+.lf-gs__more { display: flex; flex-wrap: wrap; gap: 4px 8px; padding-top: 4px; border-top: 1px solid var(--color-border-subtle); }
+@media (max-width: 720px) { .lf-gs__steps li { flex-wrap: wrap; } .lf-gs__steps li > span:last-child { margin-left: 32px; } }
+.lf-term { display: inline-flex; align-items: center; gap: 4px; }
+.lf-term__tip { display: inline-flex; color: var(--color-text-tertiary); cursor: help; border-radius: 99px; }
+.lf-term__tip:hover, .lf-term__tip:focus-visible { color: var(--color-text-primary); }
+.lf-tour { text-align: left; }
+.lf-tour p { margin: 0; color: var(--color-text-secondary); line-height: 1.55; }
+.lf-tour__icon { display: inline-flex; width: 56px; height: 56px; align-items: center; justify-content: center; border-radius: 16px; background: var(--color-bg-surface-2); color: var(--color-text-primary); }
+button.lf-studio__footlink { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; font-size: 14px; }
+.lf-gs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.lf-gs-list li { display: flex; align-items: center; gap: 8px; }
+.lf-gs-list li[data-ok] { color: var(--color-text-secondary); }
+.lf-gs-list svg { flex: none; color: var(--color-text-tertiary); }
+.lf-gs-list li[data-ok] svg { color: var(--color-brand-fg); }
