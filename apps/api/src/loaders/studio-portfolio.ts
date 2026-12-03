@@ -1,9 +1,10 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { media, profiles } from '@lefa/db';
 import { requireViewer } from '@api/lib/auth';
-import { byOrder, collectionsOf } from '@api/lib/collections';
+import { collectionsOf } from '@api/lib/collections';
 import { db } from '@api/lib/db';
 import { profileLinksFrom } from '@api/lib/link-policy';
+import { byOrder } from '@api/lib/order';
 import { latestCover } from '@api/lib/queries/projects';
 import { mediaUrl } from '@api/lib/storage';
 import { projectListed, projectPublished } from '@api/lib/visibility';

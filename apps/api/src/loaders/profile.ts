@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { profiles } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
-import { byOrder, collectionsOf } from '@api/lib/collections';
+import { collectionsOf } from '@api/lib/collections';
+import { byOrder } from '@api/lib/order';
 import { db } from '@api/lib/db';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { postsByAuthor } from '@api/lib/queries/posts';

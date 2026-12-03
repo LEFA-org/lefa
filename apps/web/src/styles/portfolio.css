@@ -1,0 +1,106 @@
+/* Studio › Portfolio (Figma PF01 · PF02 · PFM01 · PFM02) — routes/studio-portfolio · components/studio/Portfolio */
+.lf-pf { display: flex; flex-direction: column; gap: 24px; }
+.lf-pf-mhead, .lf-pf-next { display: none; }
+.lf-pf-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-areas: "main side"; gap: 16px; align-items: start; }
+.lf-pf-main { grid-area: main; }
+.lf-pf-side { grid-area: side; position: sticky; top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.lf-pf-card { display: flex; flex-direction: column; gap: 16px; }
+.lf-pf-card__title { font-size: 18px; font-weight: 600; line-height: 26px; }
+.lf-pf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lf-pf-name { font-size: 14px; font-weight: 500; }
+
+.lf-pf-banner { position: relative; height: 150px; overflow: hidden; border-radius: 8px; background: var(--lf-cover-bg); }
+.lf-pf-banner img { width: 100%; height: 100%; object-fit: cover; }
+.lf-pf-banner__btn { position: absolute; right: 10px; bottom: 10px; background: var(--lf-glass); }
+
+/* 손잡이: 끌기 · 터치 · 키보드 (↑ ↓) */
+.lf-pf-grip { display: grid; place-items: center; flex: none; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--color-text-tertiary); cursor: grab; touch-action: none; }
+.lf-pf-grip:hover { color: var(--color-text-primary); background: var(--color-state-hover); }
+.lf-pf-grip:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+[data-sort][draggable="true"] { opacity: .85; }
+
+/* 링크 줄 */
+.lf-pf-links, .lf-pf-rows, .lf-pf-featured, .lf-pf-picklist { list-style: none; margin: 0; padding: 0; }
+.lf-pf-links { display: flex; flex-direction: column; gap: 10px; }
+.lf-pf-link { display: grid; grid-template-columns: 24px 140px minmax(0, 1fr) minmax(0, 2fr) 28px; grid-template-areas: "grip kind label link x"; gap: 10px; align-items: start; padding: 12px; border: 1px solid transparent; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-pf-link[data-invalid] { border-color: var(--color-feedback-danger); }
+.lf-pf-link > :nth-child(1) { grid-area: grip; margin-top: 26px; }
+.lf-pf-link > :nth-child(2) { grid-area: kind; }
+.lf-pf-link > :nth-child(3) { grid-area: label; }
+.lf-pf-link > :nth-child(4) { grid-area: link; }
+.lf-pf-link > :nth-child(5) { grid-area: x; margin-top: 24px; }
+
+/* 대표 작품 */
+.lf-pf-featured { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lf-pf-feat { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-pf-feat__img { display: grid; place-items: center; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-pf-feat__img img { width: 100%; height: 100%; object-fit: cover; }
+.lf-pf-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; aspect-ratio: 3 / 2; border: 1px dashed var(--color-border-default); border-radius: 8px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.lf-pf-pick:hover:not(:disabled) { color: var(--color-text-primary); border-color: var(--color-border-hover); }
+.lf-pf-pick:disabled { cursor: not-allowed; opacity: .5; }
+
+/* 작품 순서 · 컬렉션 줄 */
+.lf-pf-rows { display: flex; flex-direction: column; gap: 8px; }
+.lf-pf-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 8px; background: var(--color-bg-surface-2); }
+.lf-pf-thumb { display: grid; place-items: center; flex: none; width: 48px; height: 36px; overflow: hidden; border-radius: 6px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-pf-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 대표 작품 고르기 (PF02) */
+.lf-pf-picklist { display: flex; flex-direction: column; gap: 8px; max-height: min(420px, 55dvh); overflow-y: auto; padding: 2px; }
+.lf-pf-pickrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--color-border-subtle); border-radius: 10px; background: var(--color-bg-surface-1); }
+.lf-pf-pickrow[data-on] { border-color: var(--color-text-primary); }
+.lf-pf-pickrow[data-off] { opacity: .6; }
+.lf-pf-pickrow .ult-choice, .lf-pf-pickrow label { min-width: 0; flex: 1; }
+
+/* 공개 미리보기 */
+.lf-pf-preview { overflow: hidden; border-radius: 12px; background: var(--color-bg-surface-1); }
+[data-theme="light"] .lf-pf-preview { border: 1px solid var(--color-border-subtle); }
+.lf-pf-preview__banner { height: 110px; background: var(--lf-cover-bg); }
+.lf-pf-preview__banner img { width: 100%; height: 100%; object-fit: cover; }
+.lf-pf-preview__body { gap: 12px; padding: 16px; }
+.lf-pf-preview__name { font-size: 18px; font-weight: 600; }
+.lf-pf-preview__bio { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); white-space: pre-line; }
+.lf-pf-preview .lf-profile-links { gap: 6px; }
+.lf-pf-preview .lf-profile-links a { padding: 3px 10px; border: 1px solid var(--color-border-subtle); border-radius: 99px; color: var(--color-text-primary); }
+.lf-pf-preview .lf-profile-links a span { text-decoration: none; }
+.lf-pf-preview__works { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lf-pf-preview__work { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-pf-preview__work img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 저장 줄 (화면 아래에 붙는다) */
+.lf-pf-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 8px; margin: 0 -40px -80px; padding: 12px 40px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+.lf-pf-bar__state { flex: 1; display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; color: var(--color-text-secondary); }
+.lf-pf-bar__dot { width: 8px; height: 8px; flex: none; border-radius: 99px; background: var(--color-feedback-warning); }
+
+@media (max-width: 1100px) {
+  .lf-pf-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "side" "main"; }
+  .lf-pf-side { position: static; }
+  .lf-pf-side .lf-pf-preview { max-width: 520px; }
+}
+
+/* 휴대폰 (PFM01 · PFM02): 미리보기가 위, 링크 · 대표 작품은 다음 화면 */
+@media (max-width: 760px) {
+  .lf-pf { gap: 16px; }
+  .lf-pf-head { display: none; }
+  .lf-pf-mhead { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .lf-pf-mhead__back, .lf-pf-mhead__eye { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: var(--color-text-primary); }
+  .lf-pf-mhead__title { flex: 1; font-size: 18px; font-weight: 600; }
+  .lf-pf[data-view="main"] [data-pf-view="links"], .lf-pf[data-view="links"] [data-pf-view="main"] { display: none; }
+  .lf-pf-next { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--color-bg-surface-1); color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+  .lf-pf-card { gap: 12px; }
+  .lf-pf-card.lf-panel { padding: 0; background: none; border: 0; }
+  .lf-pf-two { grid-template-columns: minmax(0, 1fr); }
+  /* 배너는 위 미리보기에 보인다 — 여기는 바꾸기 버튼만 */
+  .lf-pf-banner { height: auto; overflow: visible; background: none; }
+  .lf-pf-banner img, .lf-pf-banner + .lf-caption { display: none; }
+  .lf-pf-banner__btn { position: static; }
+  .lf-pf-link { grid-template-columns: 24px minmax(0, 1fr) 28px; grid-template-areas: "grip kind x" "label label label" "link link link"; }
+  .lf-pf-link > :nth-child(1), .lf-pf-link > :nth-child(5) { margin-top: 2px; }
+  .lf-pf-link > :nth-child(2) .ult-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lf-pf-featured { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-pf-feat--add { grid-column: 1 / -1; }
+  .lf-pf-feat--add .lf-pf-pick { flex-direction: row; aspect-ratio: auto; height: 40px; border-style: solid; }
+  .lf-pf-bar { margin: 0 -16px -80px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .lf-pf-bar__state, .lf-pf-bar > .ult-button[data-variant="ghost"] { display: none; }
+  .lf-pf-bar > .ult-button[data-variant="primary"] { flex: 1; }
+}

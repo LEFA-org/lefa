@@ -58,7 +58,7 @@ function FeaturedPick({ projects, initial }: { projects: MyProject[]; initial: s
 }
 
 /** 나라 · 지역: 화면 언어의 이름 순으로 */
-function countryOptions(locale: string): [string, string][] {
+export function countryOptions(locale: string): [string, string][] {
   const names = new Intl.DisplayNames([locale], { type: 'region' });
   return COUNTRIES.map((c) => [c, names.of(c) ?? c] as [string, string]).sort((a, b) => a[1].localeCompare(b[1], locale));
 }
