@@ -1,4 +1,5 @@
-import { DocPage } from '@/components/DocPage';
+import { DocPage, rich } from '@/components/DocPage';
+import Link from '@/components/Link';
 import { useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
 
@@ -6,53 +7,110 @@ export const meta = () => title('Privacy');
 export default function Privacy() {
   const t = useT();
   return (
-    <DocPage title={t('Privacy')} note={t('Draft — a summary of how Lefa handles your data. The full policy will be published after legal review.')}>
-      <h2>{t('What we keep')}</h2>
+    <DocPage title={t('Privacy')} note={t('Draft v0.2 (2026-12-03) — how Lefa handles your data today. Items under “Still to decide” aren’t settled yet, and the full policy will be published after legal review.')}>
+      <h2>{t('About this policy')}</h2>
+      <p>{t('This explains what personal information Lefa handles, why, for how long, who else touches it, and how you stay in control. It describes the service as it works now; if that changes in a way that matters, we update this page and tell you before it takes effect.')}</p>
+
+      <h2>{t('What we keep, and why')}</h2>
       <ul>
-        <li>{t('Your email and a hashed password (we never store the password itself), to sign you in.')}</li>
-        <li>{t('Your name, handle and bio — shown on your public profile.')}</li>
+        <li>{t('Your email and a hashed password (we never store the password itself) — to sign you in, and to send the mail you need: confirming your email, resetting a password, telling you your data download is ready.')}</li>
+        <li>{t('Your name, handle, bio and country — shown on your public profile (the country with its flag). Your handle is only chosen when you first publish.')}</li>
+        <li>{t('The kinds of builds you like, picked when you join — to show those first in For you and the gallery. Nothing else is hidden.')}</li>
         <li>{t('Sign-in sessions, to keep your account secure. Session tokens are stored only as hashes.')}</li>
-        <li>{t('What you upload — photos, models and comments — to run the service.')}</li>
-        <li>{t('The parts you add to My parts and your Wanted Lists, visible only to you.')}</li>
         <li>{t('If you sign in with Google, the name and email Google gives us. We don’t get your Google password.')}</li>
+        <li>{t('What you upload — photos, models, instructions and comments — to run the service. Private ones are visible only to you.')}</li>
+        <li>{t('The parts you add to My parts and your Wanted Lists, visible only to you.')}</li>
         <li>{t('Reports you send, appeals and support requests, with the email you give us. People you report never see who reported them.')}</li>
         <li>{t('Tokens that connect Litor or scripts to your account, stored only as hashes.')}</li>
         <li>{t('A record of staff actions on reports, rights checks and accounts (an audit log), so that decisions can be traced.')}</li>
+        <li>{t('Server logs of requests and errors — time, the address requested, your browser type and error details, but no IP address (requests reach our servers through Cloudflare) — to fix problems and spot abuse.')}</li>
+        <li>{t('Notification mail about activity on your work, only the kinds you leave on in Settings › Notifications. Mail about an action taken on your account or work is always sent.')}</li>
       </ul>
+      <p>{t('We collect this from you directly, from Google when you choose it, and from what your browser sends when you use the site. We use it only to run Lefa — not to advertise, and we don’t sell it.')}</p>
+
       <h2>{t('What we don’t keep')}</h2>
       <ul>
         <li>{t('Your IP address isn’t stored with your account or your sessions.')}</li>
         <li>{t('To limit abuse (sign-in attempts, sign-ups, comments) your IP address is held in short-lived counters, which are cleared after about a day.')}</li>
         <li>{t('Views are counted once per visitor per day using a one-way hash that changes every day. We store no IP address or browser details for it, and your own views of your work aren’t counted.')}</li>
         <li>{t('Photos you upload lose their location and camera details (EXIF and similar) before they are saved.')}</li>
-        <li>{t('We don’t use advertising cookies or third-party analytics. One cookie keeps you signed in and another remembers your language; signing in with Google sets one more, only while you sign in.')}</li>
+        <li>{t('We don’t use advertising cookies or third-party analytics.')}</li>
       </ul>
+
+      <h2>{t('Cookies')}</h2>
+      <ul>
+        <li>{t('lefa_session keeps you signed in.')}</li>
+        <li>{t('lefa_lang remembers your language, and lefa_theme your light or dark choice.')}</li>
+        <li>{t('lefa_oauth is set only while you sign in with Google, to make sure the answer comes back to you.')}</li>
+      </ul>
+      <p>{t('You can block or delete cookies in your browser. Without lefa_session you can browse but not sign in.')}</p>
+
       <h2>{t('Importing from other places')}</h2>
-      <p>{t('When you import an Instagram archive or a folder of photos, the files are kept temporarily so you can review and finish. They are deleted 7 days after the import finishes, or 30 days after you last touched an import you didn’t finish, and right away if you delete your account. The photos you choose to import are copied into your own projects and posts; nothing is published until you say so.')}</p>
-      <h2>{t('Parts and prices')}</h2>
-      <p>{t('To estimate prices we ask BrickLink about part numbers and colours only — never anything about you. Lefa doesn’t sell parts; a buy plan is a file you take to BrickLink yourself.')}</p>
-      <h2>{t('Who sees what')}</h2>
-      <p>{t('Your email is never shown to other people. Private projects and files are visible only to you; that limit is enforced on our servers, not just in the page.')}</p>
+      <p>{t('When you import an Instagram archive or a folder of photos, the files are kept temporarily so you can review and finish. They are deleted 7 days after the import finishes, or 30 days after you last touched an import you didn’t finish, and right away if you delete your account. The photos you choose to import are copied into your own projects and posts; nothing is published until you say so. If you paste a link, we keep it as the source. For a YouTube or Vimeo link our server asks that site for the video’s title; for other links, such as Rebrickable, we don’t fetch the page.')}</p>
+
       <h2>{t('AI suggestions when you import')}</h2>
-      <p>{t('When you import posts, you can ask AI to sort out posts that aren’t LEGO or to group them into projects. Only when you press the button and agree, we send Google Gemini the captions of the posts you selected and one photo from each — without your account name, @mentions, location or camera details. Google uses them only to make those suggestions. You can change every suggestion, and nothing is created until you review it.')}</p>
+      <p>{t('When you import posts, you can ask AI to sort out posts that aren’t LEGO or to group them into projects. Only when you press the button and agree, we send Google Gemini the captions of the posts you selected and one photo from each — without your account name, @mentions, location or camera details. Google uses them only to make those suggestions. You can change every suggestion, and nothing is created until you review it. This is off unless we switch it on.')}</p>
+
+      <h2>{t('Parts and prices')}</h2>
+      <p>{t('To estimate prices we ask BrickLink about part numbers and colours only — never anything about you — and a currency-rate service about currency codes only. Lefa doesn’t sell parts; a buy plan is a file you take to BrickLink yourself.')}</p>
+
+      <h2>{t('Who else handles your data')}</h2>
+      <p>{t('We don’t sell your data or give it to others for their own use. These services handle it for us, only to run Lefa:')}</p>
+      <ul>
+        <li>{t('Amazon Web Services (United States, Virginia) — the servers where Lefa and its database run, so everything you give us is stored there.')}</li>
+        <li>{t('Cloudflare (United States and other places it operates) — carries traffic between your browser and our servers.')}</li>
+        <li>{t('Google — sign-in with Google, and email delivery once we switch on sending through Gmail. Google Gemini only for AI suggestions, if switched on.')}</li>
+        <li>{t('YouTube or Vimeo — when you paste a link to a video (our server asks for its title), and if a project embeds a video, only once you press play on it. We use YouTube’s no-cookie player; the video site then sees that you opened it.')}</li>
+      </ul>
+      <p>{t('We share data with authorities only when the law requires it, and we tell you when we’re allowed to.')}</p>
+
+      <h2>{t('Moving data to another country')}</h2>
+      <p>{t('Because Lefa runs on servers in the United States, what you give us — account details, what you upload, and your parts lists — is transferred there when you use the service, and kept as long as the rest of your data (see below). Cloudflare and Google handle some of it on the way, as listed above. If you don’t want your data handled in another country, please don’t use Lefa; you can delete your account at any time.')}</p>
+
+      <h2>{t('Who sees what')}</h2>
+      <p>{t('Your email is never shown to other people. Private projects and files are visible only to you; that limit is enforced on our servers, not just in the page. Our staff see your data only to handle reports, rights checks and support, and each such action is logged.')}</p>
+
+      <h2>{t('How we protect it')}</h2>
+      <ul>
+        <li>{t('Passwords and session and connection tokens are stored only as one-way hashes.')}</li>
+        <li>{t('The site is served over HTTPS.')}</li>
+        <li>{t('Access to private projects and files is checked on the server for every request.')}</li>
+        <li>{t('Sign-ins, sign-ups and comments are rate-limited, and staff actions are logged.')}</li>
+        <li>{t('Only the people who run Lefa can reach the servers, with keys rather than passwords.')}</li>
+      </ul>
+      <p>{t('No service is perfectly safe. If something happens to your data that matters, we’ll tell you and say what we’re doing.')}</p>
+
       <h2>{t('Your copy, and leaving')}</h2>
-      <p>{t('Settings › Account & privacy makes a .zip of your data — profile, projects with their versions and original files, posts, comments, parts lists and orders — that you can download for 7 days.')}</p>
+      <p>{t('Settings › Account & privacy makes a .zip of your data — profile, projects with their versions and original files, posts, comments, parts lists and orders — that you can download for 7 days. You can also change your profile and what we email you there.')}</p>
       <p>{t('Deleting your account removes your login, profile, projects, posts, photos, follows, saves and parts lists right away. Your comments on other people’s work lose their text and show “Deleted account”, so replies still make sense. Order and payment records are kept for 5 years, as e-commerce law requires, with your name, phone and address removed. You can’t delete your account while a paid order is still on its way.')}</p>
+      <p>{t('Copies in our backups can remain until those backups are replaced. We keep only the most recent database backups, so they age out as new ones are made.')}</p>
+
       <h2>{t('How long we keep things')}</h2>
       <ul>
         <li>{t('Import files: 7 days after an import finishes, 30 days if you never finish it.')}</li>
         <li>{t('Your data download: 7 days.')}</li>
         <li>{t('Rate-limit counters: about a day.')}</li>
         <li>{t('Your account data: until you delete your account, then removed right away (see above).')}</li>
-        <li>{t('Audit log, report and appeal records, and backups: not decided yet (see below).')}</li>
+        <li>{t('Backups: until they are replaced by newer ones.')}</li>
+        <li>{t('Server logs: the request log is kept 14 days; error logs aren’t limited by time yet (see below).')}</li>
+        <li>{t('Audit log, report and appeal records: not decided yet (see below).')}</li>
       </ul>
+
+      <h2>{t('Your rights')}</h2>
+      <p>{t('You can see, correct, download and delete your data, ask us to stop using it, and take back a consent you gave (for example AI suggestions), at any time. Most of it you can do yourself in Settings. For anything else, write to us from Settings › Help & support and we’ll answer. You can’t be treated worse for using these rights.')}</p>
+      <p>{rich(t('If you think we handled your data wrongly and we haven’t put it right, you can also contact the Personal Information Infringement Report Center (privacy.kisa.or.kr, 118), the Personal Information Dispute Mediation Committee (kopico.go.kr, 1833-6972), the Supreme Prosecutors’ Office (spo.go.kr, 1301) or the National Police Agency (ecrm.police.go.kr, 182). Reports about copyright are separate: see <0>how to report a copyright problem</0>.'), [(c) => <Link className="lf-link" href="/copyright">{c}</Link>])}</p>
+
+      <h2>{t('Children')}</h2>
+      <p>{t('Lefa isn’t meant for young children. Korean law asks for a parent’s or guardian’s consent before we handle the data of someone under 14. The minimum age to sign up is still to be decided.')}</p>
+
       <h2>{t('Still to decide')}</h2>
       <p>{t('These depend on choices we haven’t made yet. We’ll publish them here before launch:')}</p>
       <ul>
-        <li>{t('Where data is stored, and whether any of it moves to another country (storage provider, and Google Gemini if AI suggestions are switched on).')}</li>
-        <li>{t('How long backups, the audit log, and report and appeal records are kept after an account is deleted.')}</li>
+        <li>{t('Who runs Lefa (the operator’s name and address), who is responsible for personal information, and where to write to them.')}</li>
+        <li>{t('How long the audit log, report and appeal records and error logs are kept, and how long backups are kept after an account is deleted.')}</li>
         <li>{t('The minimum age to sign up, and what we need from a parent or guardian under that age.')}</li>
-        <li>{t('Who to contact about your data, and how we answer requests to see, fix or delete it.')}</li>
+        <li>{t('Which service sends our email, and whether we move storage or backups out of the United States.')}</li>
+        <li>{t('How quickly we answer requests to see, fix or delete data.')}</li>
       </ul>
     </DocPage>
   );
