@@ -14,7 +14,7 @@ import { FollowButton, LikeButton, SaveButton } from '@/components/SocialButtons
 import { addComment } from '@/actions/comments';
 import { useLoginPrompt } from '@/components/LoginPrompt';
 import { apiLoader } from '@/lib/api.server';
-import { title } from '@/lib/meta';
+import { originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, IconButton, Tag, Textarea, useToast } from '@/ui';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
@@ -25,11 +25,14 @@ import { OriginLine } from '@/components/OriginLine';
 export const loader = apiLoader<typeof load>('post');
 type Data = Awaited<ReturnType<typeof load>>;
 
-export const meta = ({ loaderData: d }: { loaderData?: Data }) => {
+// 공유 카드: 작품에 단 글이면 그 작품의 카드, 아니면 첫 사진, 없으면 기본 카드
+export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: Parameters<typeof originOf>[0] }) => {
   if (!d) return title('Post');
   const p = d.p;
   const t = p.project ? `${p.project.title} by ${p.author.displayName}` : `Post by ${p.author.displayName}`;
-  return [...title(t, { description: p.body.slice(0, 160), image: p.media[0]?.url }), { property: 'og:title', content: t }, { property: 'og:description', content: p.body.slice(0, 160) },
+  const photo = p.media.find((m) => m.kind === 'image')?.url;
+  return [...title(t, { description: p.body.slice(0, 160) }),
+    ...share({ origin: originOf(matches), path: `/posts/${p.id}`, title: t, description: p.body.slice(0, 160), type: 'article', image: p.project ? `/og/projects/${p.project.id}.png` : photo }),
     ...(d.indexable ? [] : [{ name: 'robots', content: 'noindex' }])]; // 누구에게나 공개된 글만 색인 (S1)
 };
 
@@ -52,7 +55,7 @@ function Article({ d }: { d: Data }) {
         <BackButton fallback="/explore" />
         <b>{t.ctx('Post', 'noun')}</b>
         <span className="lf-grow" />
-        <ShareButton path={base} />
+        <ShareButton path={base} target={{ kind: 'post', id: p.id }} />
         <PostMenu postId={p.id} mine={mine} author={p.author} />
       </header>
       <div className="lf-postpage__grid">
@@ -86,7 +89,7 @@ function Article({ d }: { d: Data }) {
           <div className="lf-post__actions lf-postpage__actions">
             <LikeButton postId={p.id} liked={p.liked} count={p.likes} />
             <a href="#comments" className="ult-button" data-variant="ghost" data-size="sm" aria-label={t.plural(count, 'comment')}><span className="ult-button__icon" aria-hidden><MessageCircle size={16} /></span><span className="ult-button__label">{compact(count)}</span></a>
-            <ShareButton path={base} />
+            <ShareButton path={base} target={{ kind: 'post', id: p.id }} />
             <span className="lf-grow" />
             <SaveButton kind="post" id={p.id} saved={p.saved} />
             <PostMenu postId={p.id} mine={mine} author={p.author} />

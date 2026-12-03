@@ -9,12 +9,13 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ProfileLinkList } from '@/components/ProfileLinks';
 import { shareLink } from '@/components/ShareButton';
+import { sendEvent } from '@/lib/events';
 import { FollowButton } from '@/components/SocialButtons';
 import { ProfileImportCta } from '@/components/studio/ImportShortcut';
 import { UrlTabs } from '@/components/UrlTabs';
 import { flagOf } from '@api/lib/countries';
 import { apiLoader } from '@/lib/api.server';
-import { title } from '@/lib/meta';
+import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { Button, DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
 import { logout } from '@/actions/auth';
@@ -28,9 +29,12 @@ import type { load } from '@api/loaders/profile';
 export const loader = apiLoader<typeof load>('profile');
 type Data = Awaited<ReturnType<typeof load>>;
 
-export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
-  ? title(`${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`, { description: d.p.bio.slice(0, 160), image: d.banner?.url })
-  : title('Profile');
+export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: Parameters<typeof originOf>[0] }) => {
+  if (!d) return title('Profile');
+  const name = `${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`; const description = d.p.bio.slice(0, 160);
+  return [...title(name, { description }),
+    ...share({ origin: originOf(matches), path: profileHref(d.p), title: name, description, type: 'profile', image: `/og/u/${d.p.handle ?? `~${d.p.id}`}.png?v=${cardVersion(d.p.displayName, d.p.avatarUrl, d.banner?.id)}` })];
+};
 
 export default function ProfilePage() {
   const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked } = useLoaderData<typeof loader>();
@@ -107,10 +111,10 @@ function BlockedNotice({ userId, name }: { userId: string; name: string }) {
 /** 공유 · ⋯ 메뉴 (링크 복사 · 신고). 내 프로필이면 계정 메뉴도 — 휴대폰에는 머리의 계정 메뉴가 없어서 여기가 Studio · 주문 · 설정 · 로그아웃으로 가는 길이다 */
 function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean }) {
   const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer, commerce } = useRoot(); const t = useT();
-  const copy = async () => { await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: t('Link copied'), tone: 'success' }); };
+  const copy = async () => { sendEvent({ kind: 'share_clicked', target: { kind: 'profile', id: userId }, detail: 'copy-link' }); await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: t('Link copied'), tone: 'success' }); };
   return (
     <>
-      <IconButton variant="ghost" size="md" aria-label={t('Share profile')} icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast)} />
+      <IconButton variant="ghost" size="md" aria-label={t('Share profile')} icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast, t('Link copied'), { kind: 'profile', id: userId })} />
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" size="md" aria-label={t('More')} icon={<MoreHorizontal size={16} />} />}>
         <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>{t('Copy profile link')}</MenuItem>
         {isMe ? <>
