@@ -29,6 +29,7 @@
 | `work_view` | 작품 페이지를 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버가 화면 데이터를 읽을 때) | project | — |
 | `profile_view` | 프로필을 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버) | profile | — |
 
+- `external_link_clicked` 연결 (S1): 작품의 판매 · 받기 링크는 서버의 `GET /out/:id`(`apps/api/src/routes/out.ts`)가 넘기기 전에 남기고, 남겼으면 그 링크의 `external_links.clicks`도 하나 올린다 (같은 곳에서 1분 120번을 넘으면 넘기기만 하고 세지 않는다). 프로필 링크는 브라우저가 `POST /api/events`(target profile)로 보낸다.
 - **방문자 이벤트**는 창작자 본인(`viewerId == ownerId`)의 것은 세지 않고, 브라우저 정보가 없거나 봇이면 버린다. 나머지는 창작자가 한 일이라 본인의 것도 센다.
 - `landing_view` · `work_view` · `profile_view`는 DB의 부분 유일 인덱스(`analytics_events_daily_once_idx`)로 한 사람이 같은 대상을 하루에 한 번만 남는다. 클릭류(`share_clicked` 등)는 누를 때마다 센다.
 - 브라우저가 "공개했다 · 가입했다"고 말하게 두지 않는다 — `work_published` · `signup_completed` · `import_completed` · `work_view` · `profile_view`는 서버가 일이 끝난 자리에서 직접 `recordEvent`를 부른다.

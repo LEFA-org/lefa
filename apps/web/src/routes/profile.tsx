@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ban, ClipboardList, Flag, Globe, LayoutDashboard, Link2, Link as LinkIcon, LogOut, MapPin, MoreHorizontal, Package, Pencil, Pin, Settings } from 'lucide-react';
+import { Ban, ClipboardList, Flag, LayoutDashboard, Link as LinkIcon, LogOut, MapPin, MoreHorizontal, Package, Pencil, Pin, Settings } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
@@ -7,6 +7,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
 import { ReportDialog } from '@/components/ReportDialog';
+import { ProfileLinkList } from '@/components/ProfileLinks';
 import { shareLink } from '@/components/ShareButton';
 import { FollowButton } from '@/components/SocialButtons';
 import { ProfileImportCta } from '@/components/studio/ImportShortcut';
@@ -30,9 +31,6 @@ type Data = Awaited<ReturnType<typeof load>>;
 export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
   ? title(`${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`, { description: d.p.bio.slice(0, 160), image: d.banner?.url })
   : title('Profile');
-
-// 링크 글자: https:// · www. · 끝의 / 를 떼고 보인다
-const linkText = (l: string) => l.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
 
 export default function ProfilePage() {
   const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked } = useLoaderData<typeof loader>();
@@ -60,9 +58,7 @@ export default function ProfilePage() {
         <div className="lf-profile-about">
           <div className="lf-stack" style={{ gap: 10, minWidth: 0 }}>
             {p.bio && <p className="lf-profile-bio">{p.bio}</p>}
-            {p.links.length > 0 && <div className="lf-row lf-row--wrap lf-profile-links">
-              {p.links.map((l, i) => <a key={l} href={/^https?:/.test(l) ? l : `https://${l}`} rel="noopener nofollow ugc" target="_blank" className="lf-row" style={{ gap: 4 }}>{i === 0 ? <Globe size={14} aria-hidden /> : <Link2 size={14} aria-hidden />}<span>{linkText(l)}</span></a>)}
-            </div>}
+            <ProfileLinkList userId={p.id} links={p.links} />
           </div>
           <dl className="lf-profile-stats">
             <div><dt>{t('Projects')}</dt><dd>{compact(p.projects)}</dd></div>

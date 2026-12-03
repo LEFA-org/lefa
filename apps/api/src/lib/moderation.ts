@@ -1,13 +1,13 @@
 // 신고 처리 · 제재 · 이의 제기 · 감사 로그 (13-03 · 04 · 08). 운영 화면(Ops › Reports · Audit log)과 사용자의 이의 제기가 쓴다.
 // 숨긴 것은 주인 말고 아무 데서도 보이지 않는다 — 걸러내는 곳은 queries/shared의 postVisible · projectVisible · postLive 등 한 곳이다
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { appeals, auditLog, buildRecords, comments, notifications, posts, projects, reports, sessions, users, type Moderation } from '@lefa/db';
+import { appeals, auditLog, buildRecords, comments, externalLinks, notifications, posts, projects, reports, sessions, users, type Moderation } from '@lefa/db';
 import { db } from './db';
 import { reasonLabel } from './reports';
 import { mediaUrl } from './storage';
 
-export type ModKind = 'post' | 'project' | 'comment' | 'user' | 'build';
-export const MOD_KINDS: ModKind[] = ['post', 'project', 'comment', 'user', 'build']; // build: 완성 기록 (guide)
+export type ModKind = 'post' | 'project' | 'comment' | 'user' | 'build' | 'link';
+export const MOD_KINDS: ModKind[] = ['post', 'project', 'comment', 'user', 'build', 'link']; // build: 완성 기록 (guide) · link: 작품의 외부 링크 (S1 · EXT-07)
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** 감사 로그 한 줄 (13-08). data에는 메일 · 메시지 본문 · 결제 정보를 넣지 않는다 — 이유 코드 · 기간 · 버전 번호 같은 것만 */
@@ -17,8 +17,8 @@ export async function audit(actorId: string | null, action: string, targetKind: 
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
-/** 신고 대상 한눈에: 제목 · 누구의 무엇 · 사진 · 주인 · 지금 숨겨졌는지 · 열어 볼 주소 */
-export type TargetInfo = { kind: ModKind; id: string; title: string; sub: string; body: string; ownerId: string | null; ownerHandle: string | null; imageUrl: string | null; hiddenAt: string | null; moderation: Moderation | null; url: string | null; gone: boolean };
+/** 신고 대상 한눈에: 제목 · 누구의 무엇 · 사진 · 주인 · 지금 숨겨졌는지 · 열어 볼 주소. projectId는 링크가 걸린 프로젝트 */
+export type TargetInfo = { kind: ModKind; id: string; title: string; sub: string; body: string; ownerId: string | null; ownerHandle: string | null; imageUrl: string | null; hiddenAt: string | null; moderation: Moderation | null; url: string | null; gone: boolean; projectId?: string };
 export async function targetInfo(kind: ModKind, id: string): Promise<TargetInfo> {
   const none: TargetInfo = { kind, id, title: 'Removed', sub: kind, body: '', ownerId: null, ownerHandle: null, imageUrl: null, hiddenAt: null, moderation: null, url: null, gone: true };
   if (!isUuid(id)) return none;
@@ -31,6 +31,9 @@ export async function targetInfo(kind: ModKind, id: string): Promise<TargetInfo>
       from comments c where c.id = ${id} and c.deleted_at is null`,
     build: sql`select br.user_id as owner, left(br.review, 400) as body, br.hidden_at, br.moderation, br.project_id::text as state,
       (select m.storage_key from build_record_media bm join media m on m.id = bm.media_id where bm.record_id = br.id order by bm.position limit 1) as image from build_records br where br.id = ${id}`,
+    // 외부 링크: 이름 줄 + 주소 (운영자가 어디로 가는지 본다), 사진은 프로젝트 표지
+    link: sql`select pr.owner_id as owner, l.label || E'\n' || l.url as body, l.hidden_at, l.moderation, l.project_id::text as state,
+      (select m.storage_key from media m where m.id = pr.cover_media_id) as image from external_links l join projects pr on pr.id = l.project_id where l.id = ${id}`,
     user: sql`select u.id as owner, coalesce(p.display_name, '') as body, null::timestamptz as hidden_at, u.suspension as moderation, u.suspended_until::text as state,
       (select m.storage_key from media m where m.id = p.avatar_media_id) as image from users u join profiles p on p.user_id = u.id where u.id = ${id} and u.deleted_at is null`,
   }[kind];
@@ -42,10 +45,11 @@ export async function targetInfo(kind: ModKind, id: string): Promise<TargetInfo>
   return {
     kind, id, ownerId: r.owner, ownerHandle: o?.handle ?? null, imageUrl: r.image ? mediaUrl(r.image) : null,
     title: kind === 'project' ? r.body : kind === 'user' ? `${r.body} (${handle})` : r.body.split('\n')[0]!.slice(0, 80) || (kind === 'build' ? '(no review)' : '(no text)'),
-    sub: kind === 'user' ? (r.state ? `Account · suspended until ${new Date(r.state).toISOString().slice(0, 10)}` : 'Account') : `${kind[0]!.toUpperCase()}${kind.slice(1)} · ${handle}${kind !== 'comment' && kind !== 'build' && r.state ? ` · ${r.state}` : ''}`,
+    sub: kind === 'user' ? (r.state ? `Account · suspended until ${new Date(r.state).toISOString().slice(0, 10)}` : 'Account') : `${kind[0]!.toUpperCase()}${kind.slice(1)} · ${handle}${kind !== 'comment' && kind !== 'build' && kind !== 'link' && r.state ? ` · ${r.state}` : ''}`,
     body: r.body, hiddenAt: r.hidden_at ? new Date(r.hidden_at).toISOString() : kind === 'user' && r.state && new Date(r.state) > new Date() ? new Date().toISOString() : null,
     moderation: r.moderation, gone: false,
-    url: kind === 'post' ? `/posts/${id}` : kind === 'project' ? `/projects/${id}` : kind === 'build' ? `/projects/${r.state}?tab=builds` : kind === 'user' ? (o?.handle ? `/@${o.handle}` : null) : ck === 'post' ? `/posts/${cid}` : `/projects/${cid}`,
+    ...(kind === 'link' ? { projectId: r.state! } : {}),
+    url: kind === 'post' ? `/posts/${id}` : kind === 'project' ? `/projects/${id}` : kind === 'build' ? `/projects/${r.state}?tab=builds` : kind === 'link' ? `/projects/${r.state}` : kind === 'user' ? (o?.handle ? `/@${o.handle}` : null) : ck === 'post' ? `/posts/${cid}` : `/projects/${cid}`,
   };
 }
 
@@ -102,11 +106,12 @@ export async function assignReports(staffId: string, kind: ModKind, id: string) 
   return r.length;
 }
 
-const TABLE = { post: posts, project: projects, comment: comments, build: buildRecords } as const;
+const TABLE = { post: posts, project: projects, comment: comments, build: buildRecords, link: externalLinks } as const;
 type Notify = NonNullable<(typeof notifications.$inferInsert)['data']>['moderation'];
 
-async function notifyOwner(tx: Tx, userId: string, actorId: string | null, kind: ModKind, id: string, m: NonNullable<Notify>) {
-  const target = kind === 'post' || kind === 'project' ? { targetKind: kind, targetId: id } : {};
+async function notifyOwner(tx: Tx, userId: string, actorId: string | null, kind: ModKind, id: string, m: NonNullable<Notify>, projectId?: string) {
+  // 링크는 그것이 걸린 프로젝트로 데려간다
+  const target = kind === 'post' || kind === 'project' ? { targetKind: kind, targetId: id } : kind === 'link' && projectId ? { targetKind: 'project' as const, targetId: projectId } : {};
   await tx.insert(notifications).values({ userId, kind: 'moderation', actorId, ...target, data: { moderation: m } });
 }
 
@@ -137,7 +142,7 @@ export async function decide(staffId: string, kind: ModKind, id: string, d: Deci
     } else {
       await tx.update(TABLE[kind]).set({ hiddenAt: now, moderation: m }).where(eq(TABLE[kind].id, id));
       await audit(staffId, 'content.hide', kind, id, { reason, reports: open.length }, tx);
-      if (t.ownerId) await notifyOwner(tx, t.ownerId, null, kind, id, { action: 'hidden', kind, title: t.title, reason: reasonLabel(reason), message });
+      if (t.ownerId) await notifyOwner(tx, t.ownerId, null, kind, id, { action: 'hidden', kind, title: t.title, reason: reasonLabel(reason), message }, t.projectId);
       if (d.action === 'suspend' && t.ownerId) await suspendUser(tx, staffId, t.ownerId, m, d.suspendDays ?? null);
     }
     await audit(staffId, 'report.action', kind, id, { reports: open.length, decision: d.action }, tx);
@@ -169,7 +174,7 @@ export async function restore(staffId: string, kind: ModKind, id: string, why: '
     }
     await tx.update(TABLE[kind]).set({ hiddenAt: null, moderation: null }).where(eq(TABLE[kind].id, id));
     await audit(staffId, 'content.restore', kind, id, { why }, tx);
-    if (t.ownerId) await notifyOwner(tx, t.ownerId, null, kind, id, { action: 'restored', kind, title: t.title });
+    if (t.ownerId) await notifyOwner(tx, t.ownerId, null, kind, id, { action: 'restored', kind, title: t.title }, t.projectId);
   });
   return { ok: true };
 }
@@ -195,7 +200,7 @@ export async function decideAppeal(staffId: string, appealId: string, accept: bo
   const t = await targetInfo(a.targetKind, a.targetId);
   await db.transaction(async (tx) => {
     await audit(staffId, 'appeal.reject', a.targetKind, a.targetId, {}, tx);
-    await notifyOwner(tx, a.userId, null, a.targetKind, a.targetId, { action: 'appeal_rejected', kind: a.targetKind, title: t.title });
+    await notifyOwner(tx, a.userId, null, a.targetKind, a.targetId, { action: 'appeal_rejected', kind: a.targetKind, title: t.title }, t.projectId);
   });
   return { ok: true };
 }

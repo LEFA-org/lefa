@@ -32,9 +32,9 @@ export function jpegSize(b: Buffer): { width: number; height: number } {
 }
 
 const CREATORS = [
-  { key: 'mira', name: 'Mira Kang', bio: 'I build animals with their machinery showing, mixing Technic and System parts. Most of my instructions are free.', location: 'Lyon, France', links: ['mirakang.dev', 'flickr.com/photos/mirakang', 'rebrickable.com/users/mirakang'] },
+  { key: 'mira', name: 'Mira Kang', bio: 'I build animals with their machinery showing, mixing Technic and System parts. Most of my instructions are free.', location: 'Lyon, France', links: [{ kind: 'website', label: 'mirakang.dev', url: 'https://mirakang.dev' }, { kind: 'social', label: 'Flickr', url: 'https://flickr.com/photos/mirakang' }, { kind: 'other', label: 'Rebrickable', url: 'https://rebrickable.com/users/mirakang' }] },
   { key: 'theo', name: 'Theo Park', bio: 'Mechs, spiders and trucks — the more joints, the better.', location: 'Busan', links: [] },
-  { key: 'jun', name: 'Jun Lee', bio: 'A small Classic Space ship every week, and the hangars to park them in.', location: 'Berlin', links: ['flickr.com/junlee'] },
+  { key: 'jun', name: 'Jun Lee', bio: 'A small Classic Space ship every week, and the hangars to park them in.', location: 'Berlin', links: [{ kind: 'social', label: 'Flickr', url: 'https://flickr.com/junlee' }] },
   { key: 'sana', name: 'Sana Ito', bio: 'Famous buildings and fantasy dioramas. Always experimenting with trees and rocks.', location: 'Kyoto', links: [] },
   { key: 'noah', name: 'Noah Kim', bio: 'Board games and chess sets in bricks.', location: 'Seoul', links: [] },
 ];
@@ -73,7 +73,7 @@ export async function seed(url = process.env.DATABASE_URL) {
   for (const c of [...CREATORS, { key: 'alex', name: 'Alex Rivera', bio: 'Learning to build bigger things.', location: '', links: [] }]) {
     const [u] = await db.insert(s.users).values({ email: `${c.key}@lefa.local`, passwordHash: pw }).returning();
     ids[c.key] = u!.id;
-    await db.insert(s.profiles).values({ userId: u!.id, handle: c.key, displayName: c.name, bio: c.bio, location: c.location, links: c.links });
+    await db.insert(s.profiles).values({ userId: u!.id, handle: c.key, displayName: c.name, bio: c.bio, location: c.location, links: c.links as s.ProfileLink[] });
   }
   const credits = JSON.parse(await readFile(join(here, '../seed/photos.json'), 'utf8')) as { file: string; credit: string }[];
   const mediaIds: string[] = [];

@@ -15,6 +15,7 @@ import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import { InstructionsVersions } from '@/components/guide/InstructionsVersions';
 import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
+import { ExternalLinks } from '@/components/studio/ExternalLinks';
 import { PermissionFields, ProjectFields } from '@/components/studio/ProjectFields';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
@@ -54,7 +55,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT();
   const latest = versions[0] ?? null;
@@ -109,6 +110,7 @@ export default function EditProject() {
           </section>
 
           <LinksField projectId={p.id} links={links} />
+          <ExternalLinks projectId={p.id} links={externalLinks} />
 
           <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
             <div className="lf-row lf-row--between">

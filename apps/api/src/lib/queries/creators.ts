@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
+import type { ProfileLink } from '@lefa/db';
 import { db } from '../db';
+import { profileLinksFrom } from '../link-policy';
 import { mediaUrl } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef } from '../view';
 import { blockedBetween, postPublic, projectPublic, suspended, toMedia } from './shared';
@@ -49,7 +51,7 @@ export async function creatorCount(viewerId: string | null, q?: string): Promise
 }
 
 /** blockedByMe: 내가 이 사람을 차단함 · blocksMe: 이 사람이 나를 차단함 (02-06) */
-export type Profile = CreatorSummary & { location: string; country: string | null; links: string[]; cover: MediaRef | null; posts: number; followingCount: number; isMe: boolean; featuredIds: string[]; blockedByMe: boolean; blocksMe: boolean };
+export type Profile = CreatorSummary & { location: string; country: string | null; links: ProfileLink[]; cover: MediaRef | null; posts: number; followingCount: number; isMe: boolean; featuredIds: string[]; blockedByMe: boolean; blocksMe: boolean };
 
 export async function profileByHandle(viewerId: string | null, handle: string): Promise<Profile | null> {
   const isId = handle.startsWith('~');
@@ -64,5 +66,5 @@ export async function profileByHandle(viewerId: string | null, handle: string): 
     from (${summarySelect(viewerId)} where ${cond}) s join profiles p2 on p2.user_id = s.id limit 1`);
   const r = (rows as unknown as Row[])[0];
   if (!r) return null;
-  return { ...toSummary(r), location: r.location as string, country: (r.country as string | null) ?? null, links: r.links as string[], cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id, featuredIds: (r.featured_project_ids as string[] | null) ?? [], blockedByMe: r.blocked_by_me as boolean, blocksMe: r.blocks_me as boolean };
+  return { ...toSummary(r), location: r.location as string, country: (r.country as string | null) ?? null, links: profileLinksFrom(r.links, true), cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id, featuredIds: (r.featured_project_ids as string[] | null) ?? [], blockedByMe: r.blocked_by_me as boolean, blocksMe: r.blocks_me as boolean };
 }

@@ -12,6 +12,7 @@ import { postsForProject } from '@api/lib/queries/posts';
 import { bom, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
 import { sourcesFor } from '@api/lib/queries/imports';
+import { publicLinks } from '@api/lib/external-links';
 import { guideBase, guideTab } from '@api/lib/guide/page';
 import { buildFor } from '@api/lib/queries/build';
 import { notFound, redirect } from '@api/request';
@@ -78,5 +79,6 @@ export async function load({ params, sp }: LoadArgs) {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, guide: { ...guide, ...(await guideTab(viewerId, p, tab)) }, pinCount, topParts, sources,
     build, log, discussion, comments, partsTab, colour, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
+    externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
   };
 }

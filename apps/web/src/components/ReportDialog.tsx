@@ -5,7 +5,7 @@ import { useLoginPrompt } from '@/components/LoginPrompt';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
 import { useT } from '@/lib/i18n';
 
-// 신고 대화상자 — 게시물 · 프로젝트 · 댓글 · 사람. 사람이면 차단도 같이 할 수 있다 (Settings › Blocked & reports에서 본다)
+// 신고 대화상자 — 게시물 · 프로젝트 · 댓글 · 사람 · 작품의 외부 링크(S1). 사람이면 차단도 같이 할 수 있다 (Settings › Blocked & reports에서 본다)
 export function ReportDialog({ kind, targetId, userId, name, open, onOpenChange }: {
   kind: ReportKind; targetId: string; open: boolean; onOpenChange: (open: boolean) => void;
   /** 이 글을 쓴 사람 — 있으면 “Also block” 체크를 보인다 */
@@ -24,7 +24,7 @@ export function ReportDialog({ kind, targetId, userId, name, open, onOpenChange 
     toast({ title: alsoBlock ? (name ? t('Reported and blocked {name}', { name }) : t('Reported and blocked')) : t('Thanks — we’ll review it.'), tone: 'success' });
     onOpenChange(false); setReason(''); setNote(''); setAlsoBlock(false);
   });
-  const heading = kind === 'user' ? (name ? t('Report {name}', { name }) : t('Report this person')) : { post: t('Report this post'), project: t('Report this project'), comment: t('Report this comment'), build: t('Report this build') }[kind];
+  const heading = kind === 'user' ? (name ? t('Report {name}', { name }) : t('Report this person')) : { post: t('Report this post'), project: t('Report this project'), comment: t('Report this comment'), build: t('Report this build'), link: t('Report this link') }[kind];
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={heading} description={t('Reports are private. We review every one and act on anything that breaks the community rules.')}
       footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button><Button variant="danger" disabled={!reason} loading={pending} onClick={submit}>{t('Report')}</Button></>}>

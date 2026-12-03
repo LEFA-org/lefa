@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { redirect, revalidatePath } from '@api/request';
-import { apiTokens, blocks, buildRecords, comments, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
+import { apiTokens, blocks, buildRecords, comments, externalLinks, follows, posts, profiles, projects, reports, sessions, users, type NotificationPrefs } from '@lefa/db';
 import { endSession, getViewer, hashPassword, verifyPassword } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { deleteAccount } from '@api/lib/account-delete';
@@ -13,6 +13,7 @@ import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
 import { cleanInterests } from '@api/lib/categories';
 import { cleanCountry } from '@api/lib/countries';
+import { checkProfileLinks } from '@api/lib/link-policy';
 import { projectListed } from '@api/lib/visibility';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
 import { checkHandle, cleanHandle, isHandleConflict } from '@api/lib/handles';
@@ -31,9 +32,16 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
     const c = await checkHandle(handle, v.id);
     if (!c.ok) return { error: c.error };
   }
-  const links = str(form, 'links', 1000).split(/\s*[\n,]\s*/).map((l) => l.replace(/^https?:\/\//, '').trim()).filter(Boolean).slice(0, 4);
   // 나라 · 지역은 목록에서 (예전 글 위치는 저장하면 지운다)
-  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio: str(form, 'bio', 300), country: cleanCountry(form.get('country')), location: '', links };
+  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio: str(form, 'bio', 300), country: cleanCountry(form.get('country')), location: '' };
+  // 링크 (S1 · PTF-03): 줄마다 종류 · 이름 · 주소, 보낸 순서대로. 예전 화면이 보내는 한 칸짜리 'links'(줄바꿈으로 나눈 주소)도 받는다
+  const rows = form.get('linksSent') ? form.getAll('linkUrl').map((url, i) => ({ url, kind: form.getAll('linkKind')[i], label: form.getAll('linkLabel')[i] }))
+    : form.has('links') ? str(form, 'links', 1000).split(/\s*[\n,]\s*/).filter(Boolean).map((url) => ({ url })) : null;
+  if (rows) {
+    const c = checkProfileLinks(rows);
+    if (!c.ok) return { error: c.error }; // 어느 줄인지는 편집 화면이 같은 규칙(link-policy)으로 먼저 알려 준다
+    values.links = c.links;
+  }
   const avatar = form.get('avatar');
   if (avatar instanceof File && avatar.size) { const r = await saveImage(v.id, avatar); if (!r.ok) return { error: r.error }; values.avatarMediaId = r.id; }
   const cover = form.get('cover');
@@ -199,7 +207,7 @@ export async function reportContent(kind: ReportKind, targetId: string, reason: 
   const v = await getViewer();
   if (!v) return { error: 'Log in to report.' };
   if (!REPORT_REASONS.some(([k]) => k === reason)) return { error: 'Choose a reason.' };
-  const table = { post: posts, project: projects, comment: comments, user: users, build: buildRecords }[kind];
+  const table = { post: posts, project: projects, comment: comments, user: users, build: buildRecords, link: externalLinks }[kind];
   if (!table) return { error: 'Unknown item.' };
   const [t] = await db.select({ id: table.id }).from(table).where(eq(table.id, targetId));
   if (!t) return { error: 'This item is no longer available.' };

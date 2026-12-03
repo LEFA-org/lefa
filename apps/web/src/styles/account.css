@@ -144,3 +144,9 @@ a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
 /* 고객지원 (Figma SUP01–04) */
 .lf-supmsg[data-staff] { background: var(--color-bg-surface-2); }
 .lf-supmsg__body { white-space: pre-wrap; font-size: 14px; }
+/* 프로필 링크 (S1 · components/ProfileLinks): 종류 · 이름 · 주소 · 도구 한 줄, 좁으면 쌓인다 */
+.lf-pl { border: 0; margin: 0; padding: 0; min-width: 0; }
+.lf-pl__legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+.lf-pl__row { display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: end; }
+.lf-pl__tools { padding-bottom: 4px; }
+@media (max-width: 760px) { .lf-pl__row { grid-template-columns: 1fr 1fr; } .lf-pl__row > :nth-child(3) { grid-column: 1 / -1; } }

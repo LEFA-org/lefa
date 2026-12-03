@@ -5,6 +5,7 @@ import { db } from '@api/lib/db';
 import { activeOrder } from '@api/lib/account-delete';
 import { latestExport } from '@api/lib/data-export';
 import { hasPassword } from '@api/lib/google';
+import { profileLinksFrom } from '@api/lib/link-policy';
 import { prefsOf } from '@api/lib/queries/notifications';
 import { creatorJson, toCreator } from '@api/lib/queries/shared';
 import { projectListed } from '@api/lib/visibility';
@@ -31,7 +32,7 @@ export async function load({ params }: LoadArgs) {
       from projects pr where pr.owner_id = ${v.id} and ${projectListed()} order by coalesce(pr.published_at, pr.updated_at) desc limit 60`) as unknown as { id: string; title: string; cover: string | null }[];
     return {
       section, email: v.email,
-      profile: { displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, country: p!.country, links: p!.links, avatarUrl: img(p!.avatarMediaId), coverUrl: img(p!.coverMediaId), featured: p!.featuredProjectIds },
+      profile: { displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, country: p!.country, links: profileLinksFrom(p!.links), avatarUrl: img(p!.avatarMediaId), coverUrl: img(p!.coverMediaId), featured: p!.featuredProjectIds },
       interests: p!.interests, categories: [...INTEREST_CATEGORIES],
       projects: projects.map((r) => ({ id: r.id, title: r.title, coverUrl: r.cover ? mediaUrl(r.cover) : null })),
     };

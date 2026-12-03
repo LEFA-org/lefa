@@ -11,5 +11,6 @@ import { plan } from './ja/plan';
 import { project } from './ja/project';
 import { shell } from './ja/shell';
 import { studio } from './ja/studio';
+import { links } from './ja/links';
 
-export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal };
+export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links };

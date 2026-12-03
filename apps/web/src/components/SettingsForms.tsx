@@ -4,6 +4,8 @@ import { Alert, Button, Checkbox, Field, Input, NativeSelect, Switch, Textarea, 
 import { changePassword, newToken, saveProfile, setNotificationPref, unblockUser, type SettingsState } from '@/actions/settings';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
+import { ProfileLinksField } from '@/components/ProfileLinks';
+import type { ProfileLink } from '@lefa/db';
 import { COUNTRIES, flagOf } from '@api/lib/countries';
 import { EVENTS, PINS_PUBLISHED_ONLY, type ResolvedPrefs } from '@api/lib/notify-prefs';
 import { profileHref, type CreatorRef } from '@api/lib/view';
@@ -61,11 +63,11 @@ function countryOptions(locale: string): [string, string][] {
   return COUNTRIES.map((c) => [c, names.of(c) ?? c] as [string, string]).sort((a, b) => a[1].localeCompare(b[1], locale));
 }
 
-export function ProfileForm({ p, projects }: { p: { displayName: string; handle: string | null; bio: string; location: string; country: string | null; links: string[]; avatarUrl: string | null; coverUrl: string | null; featured: string[] }; projects: MyProject[] }) {
+export function ProfileForm({ p, projects }: { p: { displayName: string; handle: string | null; bio: string; location: string; country: string | null; links: ProfileLink[]; avatarUrl: string | null; coverUrl: string | null; featured: string[] }; projects: MyProject[] }) {
   const [state, action, pending] = useActionState(saveProfile, undefined); useResult(state); const t = useT();
   return (
     <form action={action} className="lf-stack" style={{ gap: 16 }}>
-      {state?.error && <Alert tone="danger" title={state.error} />}
+      {state?.error && <Alert tone="danger" title={t(state.error)} />}
       <Field label={t('Name')} required><Input name="displayName" defaultValue={p.displayName} maxLength={60} required /></Field>
       <Field label={t('Handle')} helper={p.handle ? t('Your profile: {url}', { url: `lefa.app/@${p.handle}` }) : t('Pick a handle to get a profile address and appear in Creators.')}><Input name="handle" defaultValue={p.handle ?? ''} placeholder="yourname" leadingIcon={<span aria-hidden>@</span>} maxLength={30} /></Field>
       <Field label={t('Bio')} optional><Textarea name="bio" defaultValue={p.bio} rows={3} maxLength={300} /></Field>
@@ -76,8 +78,8 @@ export function ProfileForm({ p, projects }: { p: { displayName: string; handle:
             {countryOptions(t.locale).map(([code, name]) => <option key={code} value={code}>{flagOf(code)} {name}</option>)}
           </NativeSelect>
         </Field>
-        <Field label={t('Links')} optional helper={t('Up to 4, one per line')}><Textarea name="links" defaultValue={p.links.join('\n')} rows={2} /></Field>
       </div>
+      <ProfileLinksField initial={p.links} />
       <div className="lf-two-col" style={{ gap: 16 }}>
         <Field label={t('Profile photo')} optional><ImagePick name="avatar" current={p.avatarUrl} shape="avatar" label={t('Profile photo')} /></Field>
         <Field label={t('Cover image')} optional helper={t('Shown across the top of your profile. 1600 × 400 works best.')}><ImagePick name="cover" current={p.coverUrl} shape="cover" label={t('Cover image')} /></Field>
