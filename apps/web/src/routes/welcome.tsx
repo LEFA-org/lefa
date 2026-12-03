@@ -27,7 +27,7 @@ type Shot = D['showcase'][number];
 export default function Welcome() {
   const d = useLoaderData<typeof clientLoader>();
   const t = useT();
-  // Google로 처음 들어온 사람은 맨 앞에 핸들 단계가 하나 더 있다 (이메일 가입은 가입 칸에서 정했다)
+  // 핸들은 이 안내의 첫 단계에서 정한다 (아직 없는 사람만 — 건너뛸 수 없다)
   const [step, setStep] = useState(d.needsHandle ? 0 : 1);
   const total = d.needsHandle ? 4 : 3, shown = d.needsHandle ? step + 1 : step;
   const [handle, setHandle] = useState(d.suggestedHandle); const [handleOk, setHandleOk] = useState(false);
@@ -46,7 +46,7 @@ export default function Welcome() {
     if (r?.error) { setError(t(r.error.replace(/^@\S+ is taken\.$/, '@{handle} is taken.'), { handle: handle })); if (d.needsHandle) setStep(0); }
   };
   const shots = d.showcase.length ? d.showcase : [];
-  const caption = shots[(step - 1) % Math.max(1, shots.length)];
+  const caption = shots[Math.max(0, step - 1) % Math.max(1, shots.length)]; // 핸들 단계(0)도 첫 사진부터
   const primary = step < 3 ? t('Continue') : role === 'builder' ? t('Start building') : t('Start exploring');
   // 언어를 직접 고르지 않았다면, 한국 · 일본을 고른 사람은 그 언어로 이어 간다 (끝나고 화면이 다시 그려질 때 바뀐다)
   const rememberLanguage = () => { try { const l = localeForCountry(country); if (l && !document.cookie.includes(`${LANG_COOKIE}=`)) document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`; } catch { /* 쿠키를 못 써도 괜찮다 */ } };
@@ -61,7 +61,7 @@ export default function Welcome() {
         <div className="lf-onb__col">
           <div className="lf-onb__top">
             <Studs step={shown} total={total} onBack={(n) => setStep(d.needsHandle ? n - 1 : n)} />
-            <Button variant="ghost" size="sm" loading={busy === 'skip'} disabled={busy === 'save'} onClick={() => finish('skip')}>{t('Skip for now')}</Button>
+            {step > 0 && <Button variant="ghost" size="sm" loading={busy === 'skip'} disabled={busy === 'save'} onClick={() => finish('skip')}>{t('Skip for now')}</Button>}
           </div>
 
           {step === 0 && <>

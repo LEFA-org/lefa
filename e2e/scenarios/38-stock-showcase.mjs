@@ -1,4 +1,4 @@
-import { finishWelcome, uniqueHandle } from '../lib.mjs';
+import { finishWelcome } from '../lib.mjs';
 // 작품이 모이기 전: 가입 화면 옆에는 자유 이용 사진(출처 표기), 가져오기 첫 화면에서 링크까지 고를 수 있고, 태그 제안 · "써 볼 태그"가 보인다
 export default {
   name: 'with no creations yet: stock photos beside sign-up, every import source on the first page, default tags',
@@ -8,7 +8,7 @@ export default {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/38-${name}.png`, fullPage: true }); };
     try {
       await p.goto(`${base}/signup`);
-      await p.fill('input[name=name]', 'Stock Builder'); await p.fill('input[name=handle]', uniqueHandle()); await p.fill('input[name=email]', `e2e-stock-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'correct horse battery 9');
+      await p.fill('input[name=name]', 'Stock Builder'); await p.fill('input[name=email]', `e2e-stock-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'correct horse battery 9');
       await p.getByText('I agree to the Terms').click();
       await p.click('button[type=submit]');
 

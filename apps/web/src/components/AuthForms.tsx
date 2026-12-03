@@ -3,9 +3,7 @@ import { useActionState, useEffect, useState, useTransition } from 'react';
 import { Alert, Button, Checkbox, Field, Input, useToast } from 'ultima-ds';
 import { appealSuspension, login, requestReset, resetPassword, signup, type FormState } from '@/actions/auth';
 import { AppealDialog } from '@/components/Moderation';
-import { HandleField } from '@/components/HandleField';
 import { useT } from '@/lib/i18n';
-import { handleBase } from '@api/lib/handle-rules';
 
 const errorBox = (s: FormState) => s?.error ? <Alert tone="danger" title={s.error} /> : null;
 
@@ -46,8 +44,6 @@ export function LoginForm({ next }: { next: string }) {
 
 export function SignupForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signup, undefined); const t = useT();
-  // 핸들은 이름에서 먼저 짐작해 채운다 — 사람이 직접 고치기 전까지만 (한글 이름처럼 영문이 없으면 비워 둔다)
-  const [handle, setHandle] = useState(state?.fields?.handle ?? ''); const [typed, setTyped] = useState(false);
   // 문장 안의 링크 두 개: 번역문의 {terms} · {privacy} 자리에 끼운다
   const googleNote = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
     part === '{terms}' ? <Link key={i} className="lf-link" href="/terms">{t('Terms')}</Link> : part === '{privacy}' ? <Link key={i} className="lf-link" href="/privacy">{t('Privacy Policy')}</Link> : part);
@@ -55,8 +51,7 @@ export function SignupForm({ next }: { next: string }) {
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
       <input type="hidden" name="next" value={next} />
-      <Field label={t('Name')}><Input name="name" autoComplete="name" defaultValue={state?.fields?.name} required size="lg" onChange={(e) => { if (!typed) setHandle(handleBase(e.currentTarget.value)); }} /></Field>
-      <HandleField value={handle} onChange={(v) => { setHandle(v); setTyped(true); }} />
+      <Field label={t('Name')}><Input name="name" autoComplete="name" defaultValue={state?.fields?.name} required size="lg" /></Field>
       <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
       <Field label={t('Password')} helper={t('At least 8 characters, including a number')}><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>
       <Checkbox name="agree" label={t('I agree to the Terms and Privacy Policy')} />

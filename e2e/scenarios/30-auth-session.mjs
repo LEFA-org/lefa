@@ -1,4 +1,4 @@
-import { finishWelcome, uniqueHandle } from '../lib.mjs';
+import { finishWelcome } from '../lib.mjs';
 // 02-01 · E2E-01 마무리: 로그아웃 → 비밀번호 재설정 메일 → 새 비밀번호(다른 기기 세션은 끊김) → 예전 비밀번호는 안 되고 새것은 된다 →
 // 한 번 쓴 재설정 링크는 다시 안 된다 → 기한이 지난 세션은 로그인으로 돌려보낸다
 import { execFileSync } from 'node:child_process';
@@ -19,7 +19,7 @@ export default {
     };
     // 가입
     await p.goto(`${base}/signup`); await settle();
-    await p.fill('input[name=name]', 'Reset Tester'); await p.fill('input[name=handle]', uniqueHandle()); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
+    await p.fill('input[name=name]', 'Reset Tester'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
     await p.getByText('I agree to the Terms').click();
     await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
     // 다른 기기(다른 브라우저)에도 로그인해 둔다 — 비밀번호를 바꾸면 끊겨야 한다

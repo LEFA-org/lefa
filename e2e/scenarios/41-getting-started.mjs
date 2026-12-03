@@ -1,4 +1,4 @@
-import { finishWelcome, uniqueHandle } from '../lib.mjs';
+import { finishWelcome } from '../lib.mjs';
 // 처음 보는 사람의 Studio: 시작하기 카드(0/5)와 소개 · 숫자 카드는 접힘 → 프로젝트를 만들면 1/5 → 예시 프로젝트는 세지 않음 → 접고 사이드바에서 다시 열기 · 30초 소개
 export default {
   name: 'a first-time Studio visitor gets a getting-started card, a sample project and a short tour',
@@ -8,7 +8,7 @@ export default {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/41-${name}.png`, fullPage: true }); };
     try {
       await p.goto(`${base}/signup`);
-      await p.fill('input[name=name]', 'Tutorial Builder'); await p.fill('input[name=handle]', uniqueHandle()); await p.fill('input[name=email]', `e2e-gs-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'correct horse battery 9');
+      await p.fill('input[name=name]', 'Tutorial Builder'); await p.fill('input[name=email]', `e2e-gs-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'correct horse battery 9');
       await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]'); await finishWelcome(p);
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
 
