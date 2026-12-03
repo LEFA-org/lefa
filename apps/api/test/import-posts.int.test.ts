@@ -19,7 +19,7 @@ describe.skipIf(!url)('imported posts become posts of the project', () => {
   const job = async (mode: 'project' | 'existing', roles: [Role, Role, Role] = ['post', 'post', 'build_log'], targetProjectId: string | null = null, coverIndex?: number, source: 'instagram' | 'files' = 'instagram') => {
     const [j] = await db.insert(t.importJobs).values({ userId: me, source, title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
     const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode, targetProjectId, position: 0 }).returning();
-    const rows = [['a', 'Finished castle #medieval', D3, roles[0]], ['b', 'Walls going up', D2, roles[1]], ['c', 'Day one', D1, roles[2]]] as const;
+    const rows = [['a', 'Finished castle #medieval #moc', D3, roles[0]], ['b', 'Walls going up', D2, roles[1]], ['c', 'Day one', D1, roles[2]]] as const;
     const keys: string[] = [];
     for (const [i, [id, caption, takenAt, role]] of rows.entries()) {
       const m = await run.stashMedia(j!.id, png(40 + i + ++n));
@@ -60,7 +60,7 @@ describe.skipIf(!url)('imported posts become posts of the project', () => {
     const posts = await postsOf(g!.projectId!);
     expect(posts).toHaveLength(3);
     expect(posts.every((p) => p.kind === 'progress' && p.visibility === 'public')).toBe(true);
-    expect(new Set(posts.map((p) => p.body))).toEqual(new Set(['Finished castle #medieval', 'Walls going up', 'Day one']));
+    expect(new Set(posts.map((p) => p.body))).toEqual(new Set(['Finished castle', 'Walls going up', 'Day one']));
     // 원래 올린 날짜는 글마다 그 게시물의 것
     const byBody = new Map(posts.map((p) => [p.body, p]));
     expect(byBody.get('Walls going up')!.origin).toMatchObject({ provider: 'instagram', postedAt: D2.toISOString(), account: 'brickfox' });
