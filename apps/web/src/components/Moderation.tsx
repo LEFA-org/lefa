@@ -38,6 +38,7 @@ export function AppealDialog({ open, onOpenChange, reason, kind, send }: {
       description={kind === 'post' ? t('Your post was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
         : kind === 'project' ? t('Your project was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
         : kind === 'account' ? t('Your account was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
+        : kind === 'link' ? t('Your link was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
         : `Your ${kind} was hidden for ${reason}. Tell us why it should come back. A different person will review it.`}
       footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button><Button variant="primary" disabled={!body.trim()} loading={pending} onClick={submit}>{t('Send appeal')}</Button></>}>
       <div className="lf-stack" style={{ gap: 12 }}>

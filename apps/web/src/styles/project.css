@@ -209,3 +209,6 @@ a.lf-proj-src__name:hover, .lf-proj-src a:hover .lf-proj-src__name { text-decora
 .lf-proj-license > div { display: flex; justify-content: space-between; gap: 12px; }
 .lf-proj-license dt { color: var(--color-text-secondary); }
 .lf-proj-license dd { margin: 0; text-align: right; }
+/* 판매 · 받기 링크 (S1 · components/ProjectLinks) */
+.lf-proj-xl { list-style: none; margin: 0 0 8px; padding: 0; }
+.lf-proj-xl .ult-button { flex: none; text-decoration: none; }

@@ -23,6 +23,7 @@ import { StepStage } from '@/components/assembly/StepStage';
 import { useBuildProgress } from '@/components/assembly/useBuildProgress';
 import { BuildReady } from '@/components/parts/BuildReady';
 import { ReportDialog } from '@/components/ReportDialog';
+import { ProjectLinks } from '@/components/ProjectLinks';
 import { ShareButton, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
 import { UrlPagination } from '@/components/UrlPagination';
@@ -185,6 +186,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
       </section>
 
       <aside className="lf-proj-ov__side">
+        <ProjectLinks links={d.externalLinks} isOwner={p.isOwner} />
         {(instructions || (steps && p.kind === 'buildable')) && (
           <section className="lf-panel lf-proj-card" aria-label={t('Instructions')}>
             <h2 className="lf-proj-card__title">{t('Instructions')}</h2>

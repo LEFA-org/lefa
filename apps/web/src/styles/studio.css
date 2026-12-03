@@ -279,3 +279,7 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 .lf-gs-list li[data-ok] { color: var(--color-text-secondary); }
 .lf-gs-list svg { flex: none; color: var(--color-text-tertiary); }
 .lf-gs-list li[data-ok] svg { color: var(--color-brand-fg); }
+/* 판매 · 받기 링크 (S1 · components/studio/ExternalLinks) */
+.lf-se__xl-form { padding: 14px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-se__xl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.lf-se__xl-hidden { color: var(--color-text-warning, var(--color-text-secondary)); white-space: normal; }
