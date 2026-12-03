@@ -9,6 +9,7 @@ import type { CreatorRef } from '../view';
 import { liveCover } from '../published-media';
 import { reportKindLabel } from '../guide/kinds';
 import { creatorJson, toCreator } from './shared';
+import { projectPublished } from '../visibility';
 
 export async function prefsOf(userId: string): Promise<ResolvedPrefs> {
   const [u] = await db.select({ p: users.notificationPrefs }).from(users).where(eq(users.id, userId));
@@ -22,7 +23,7 @@ function visibleTo(userId: string, p: ResolvedPrefs): SQL {
     ${hidden.length ? sql`and n.kind::text not in (${sql.join(hidden.map((k) => sql`${k}`), sql`, `)})` : sql``}
     ${p.onlyQuestions ? sql`and not (n.kind = 'annotation' and position('?' in coalesce(n.data->>'excerpt', '')) = 0)` : sql``}
     ${p.pinsPublishedOnly ? sql`and not (n.kind = 'annotation' and coalesce(case n.target_kind
-      when 'project' then (select status::text <> 'published' from projects where id = n.target_id)
+      when 'project' then (select not ${projectPublished('npr')} from projects npr where npr.id = n.target_id)
       when 'post' then (select visibility::text <> 'public' from posts where id = n.target_id) end, false))` : sql``}`;
 }
 

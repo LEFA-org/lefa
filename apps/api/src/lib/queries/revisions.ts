@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { ProjectPermissions } from '@lefa/db';
 import { db } from '../db';
+import { isPublishedStatus } from '../visibility';
 
 export type RevisionAccess = { id: string; projectId: string; ownerId: string; packageKey: string | null; status: string; number: number; permissions: ProjectPermissions; canView: boolean; canParts: boolean; canComment3d: boolean };
 
@@ -16,7 +17,7 @@ export async function revisionAccess(viewerId: string | null, revisionId: string
   if (!r) return null;
   const owner = viewerId === r.owner_id;
   const perms = r.permissions as ProjectPermissions;
-  const visible = owner || (r.project_status === 'published' && r.published_at !== null);
+  const visible = owner || (isPublishedStatus(r.project_status as string) && r.published_at !== null);
   const allowed = (who: ProjectPermissions['viewModel']) => owner || (visible && (who === 'everyone' || (who === 'followers' && (r.follows as boolean))));
   const canView = allowed(perms.viewModel);
   return {

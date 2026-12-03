@@ -6,16 +6,17 @@ import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { instructionPdfs, projectMedia, projectMediaPublished, projects } from '@lefa/db';
 import { db } from './db';
 import { mediaJson, toMedia } from './queries/shared';
+import { projectPublished } from './visibility';
 import type { MediaRef } from './view';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** 남에게 보이는 표지 id (projects 별칭 a) */
-export const liveCover = (a = 'pr'): SQL => sql.raw(`(case when ${a}.status = 'published' then ${a}.published_cover_media_id else ${a}.cover_media_id end)`);
+export const liveCover = (a = 'pr'): SQL => sql`(case when ${projectPublished(a)} then ${sql.raw(a)}.published_cover_media_id else ${sql.raw(a)}.cover_media_id end)`;
 // 설명서 PDF는 버전마다 따로 (instruction_pdfs) — 남에게 보이는 것을 고르는 규칙은 lib/guide/pdfs의 livePdf
 /** 남에게 보이는 갤러리 (media_id, position 줄들) */
-export const liveGallery = (a = 'pr'): SQL => sql.raw(`(select pmp.media_id, pmp.position from project_media_published pmp where pmp.project_id = ${a}.id and ${a}.status = 'published'
-  union all select pmd.media_id, pmd.position from project_media pmd where pmd.project_id = ${a}.id and ${a}.status <> 'published')`);
+export const liveGallery = (a = 'pr'): SQL => sql`(select pmp.media_id, pmp.position from project_media_published pmp where pmp.project_id = ${sql.raw(a)}.id and ${projectPublished(a)}
+  union all select pmd.media_id, pmd.position from project_media pmd where pmd.project_id = ${sql.raw(a)}.id and not (${projectPublished(a)}))`;
 
 /** 고친 것을 공개본으로 (공개할 때 · Publish changes · Litor Publish) */
 export async function publishMedia(projectId: string, tx?: Tx): Promise<void> {
