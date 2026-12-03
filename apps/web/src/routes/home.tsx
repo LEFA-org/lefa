@@ -18,7 +18,7 @@ export const loader = apiLoader<typeof load>('home');
 const ModelStage = lazy(() => import('@/components/ModelStage').then((m) => ({ default: m.ModelStage })));
 
 const HEADLINE = 'Show your build the way you built it.';
-const DESCRIPTION = 'Turn a LEGO build into a page people can rotate in 3D, share as a card or a video, and build from. Start with a photo or a model file — no audience needed.';
+const DESCRIPTION = 'Turn a LEGO build into a page people can rotate in 3D, share as a link or a card, and build from. Start with a photo or a model file — no audience needed.';
 export const meta = ({ matches }: { matches: Parameters<typeof originOf>[0] }) => [
   ...title(HEADLINE, { template: 'Lefa — %s', description: DESCRIPTION }),
   ...share({ origin: originOf(matches), path: '/', title: `Lefa — ${HEADLINE}`, description: DESCRIPTION }),
@@ -50,11 +50,11 @@ export default function Landing() {
       </section>
 
       <section className="lf-land-sec" aria-labelledby="land-how">
-        <Head id="land-how" eyebrow={t('How it works')} title={t('From files and photos to a page you can share.')} sub={t('Three steps. Everything stays a private draft until you publish.')} />
+        <Head id="land-how" eyebrow={t('How it works')} title={t('From files and photos to a page you can share.')} sub={t('Three steps. Your work stays a private draft until you publish.')} />
         <ol className="lf-land-cards">
           {([[Upload, 'Add your build', 'Upload a 3D file (.io, .ldr, .mpd), add photos, or import what you already posted.'],
             [Box, 'Check the preview', 'See what visitors see: 3D, photos, your parts list and your links, before anything is public.'],
-            [Share2, 'Share it', 'Send a link, a share card, or a turntable video made from your model.']] as const).map(([Icon, h, p], i) => (
+            [Share2, 'Share it', 'Send a link or a share card that shows your build.']] as const).map(([Icon, h, p], i) => (
             <li key={h} className="lf-land-card">
               <span className="lf-land-card__top"><span className="lf-land-card__icon"><Icon size={18} aria-hidden /></span><span className="lf-land-card__n" aria-hidden>{i + 1}</span></span>
               <h3>{t(h)}</h3><p>{t(p)}</p>
@@ -65,7 +65,7 @@ export default function Landing() {
 
       {both && hero && (
         <section className="lf-land-sec" aria-labelledby="land-vs">
-          <Head id="land-vs" eyebrow={t('Before and after')} title={t('From a flat photo to something people can explore.')} sub={t('The same build: a photo on a feed, then a page with 3D and a short video.')} />
+          <Head id="land-vs" eyebrow={t('Before and after')} title={t('From a flat photo to something people can explore.')} sub={t('The same build: a photo on a feed, then a page with 3D you can turn around.')} />
           <div className="lf-land-vs">
             <figure>
               <figcaption>{t('Before · a photo in a feed')}</figcaption>
