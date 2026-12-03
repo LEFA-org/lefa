@@ -9,7 +9,7 @@ import { useT } from '@/lib/i18n';
 import { LinkButton } from '@/components/LinkButton';
 import { Alert, Button, Checkbox, Dialog, Field, Input, Tag } from '@/ui';
 
-const REMOVED = ['Your login, sessions and Litor tokens', 'Your profile and @handle', 'Projects, versions and source files', 'Posts, photos and comments — replies to others show “Deleted account”', 'Saves, follows and parts lists'];
+const REMOVED = ['Your login, sessions and Litor tokens', 'Your profile and @handle', 'Works, versions and source files', 'Posts, photos and comments — replies to others show “Deleted account”', 'Saves, follows and parts lists'];
 const KEPT = ['Orders and payments, as the law on e-commerce requires', 'Your name, phone and address on them are hidden'];
 
 /** 내 데이터 내보내기 (Figma A01 · Account & privacy, Data download ready) — 만드는 동안은 몇 초마다 다시 본다 */
@@ -22,7 +22,7 @@ export function DataDownload({ e }: { e: ExportState | null }) {
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 16 }}>
         <div className="lf-stack lf-grow" style={{ gap: 4, minWidth: 240 }}>
           <h3 className="lf-settings__h">{t('Download your data')}</h3>
-          <p className="lf-caption">{t('Your profile, projects, versions and their source files, posts, comments, parts lists and orders, in a .zip of JSON and the original files.')}</p>
+          <p className="lf-caption">{t('Your profile, works, versions and their source files, posts, comments, parts lists and orders, in a .zip of JSON and the original files.')}</p>
         </div>
         {ready
           ? <div className="lf-row" style={{ gap: 8 }}><Tag color="success" dot>{t('Ready')} · {bytes(e!.bytes)}</Tag><a className="ult-button" data-variant="primary" data-size="sm" href={`/api/account/exports/${e!.id}`} download><span className="ult-button__icon" aria-hidden><Download size={14} /></span>{t('Download .zip')}</a></div>

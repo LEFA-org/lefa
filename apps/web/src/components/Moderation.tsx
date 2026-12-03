@@ -14,7 +14,7 @@ export function HiddenBanner({ kind, id, hidden }: { kind: 'post' | 'project'; i
   return (
     <div className="lf-stack lf-mod-banner" style={{ gap: 8 }}>
       <Alert tone="warning" title={t('Hidden by Lefa — {reason}', { reason: t(hidden.reason) })}>
-        {t(kind === 'post' ? 'Only you can see this post.' : 'Only you can see this project.')}{hidden.message ? ` “${hidden.message}”` : ''} {status ?? t('If you think this is a mistake, appeal and someone will look again.')}
+        {t(kind === 'post' ? 'Only you can see this post.' : 'Only you can see this work.')}{hidden.message ? ` “${hidden.message}”` : ''} {status ?? t('If you think this is a mistake, appeal and someone will look again.')}
       </Alert>
       {!hidden.appeal && <div><Button variant="secondary" size="sm" onClick={() => setOpen(true)}>{t('Appeal')}</Button></div>}
       <AppealDialog open={open} onOpenChange={setOpen} reason={hidden.reason} kind={kind}
@@ -36,7 +36,7 @@ export function AppealDialog({ open, onOpenChange, reason, kind, send }: {
   return (
     <Dialog open={open} onOpenChange={onOpenChange} size="md" title={t('Appeal this decision')}
       description={kind === 'post' ? t('Your post was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
-        : kind === 'project' ? t('Your project was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
+        : kind === 'project' ? t('Your work was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
         : kind === 'account' ? t('Your account was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
         : kind === 'link' ? t('Your link was hidden for {reason}. Tell us why it should come back. A different person will review it.', { reason: t(reason) })
         : `Your ${kind} was hidden for ${reason}. Tell us why it should come back. A different person will review it.`}

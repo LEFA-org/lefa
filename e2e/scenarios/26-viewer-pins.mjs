@@ -1,5 +1,6 @@
 // 05-06 · 05-08 · 05-09: Studio에서 기본 시점을 정하고 · 샘플 게시물 3D에서 핀 #1 스레드에 답하며 부품에 핀을 달고("Replying to #1") ·
 // 그 핀을 3D 안에서 고친다("edited"). 웹에는 포즈 편집 버튼이 없다
+import { editorTab } from '../lib.mjs';
 export default {
   name: 'set a default view, pin a reply to a thread in 3D and edit it there',
   tags: ['3d', 'studio'],
@@ -9,15 +10,17 @@ export default {
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Default View');
     await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
-    await p.getByRole('button', { name: 'Set as default view' }).waitFor({ timeout: 30000 });
-    await p.getByRole('button', { name: 'Set as default view' }).click();
+    await p.getByRole('button', { name: 'Use this angle' }).waitFor({ timeout: 30000 });
+    await p.locator('.lf-mp__bar').waitFor({ timeout: 30000 }); // 모델을 다 불러왔다
+    await p.getByRole('button', { name: 'Use this angle' }).click();
     await p.getByText('Default view saved').waitFor({ timeout: 5000 });
     // 맞추지 못한 부품 (05-07): 새 litor-pack이면 센 그대로, 예전 것이면 "셀 수 없음" — 둘 다 임의 숫자를 만들지 않는다
-    await p.getByText(/of \d+ parts mapped|weren’t counted for this version/).waitFor({ timeout: 5000 });
-    await p.getByRole('button', { name: 'Use automatic view' }).waitFor({ timeout: 5000 });
+    await p.locator('#se-panel-showcase').getByText(/of \d+ parts mapped|weren’t counted for this version/).waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: 'Reset', exact: true }).waitFor({ timeout: 5000 });
     await shot('default-view');
 
     // 샘플 게시물의 3D

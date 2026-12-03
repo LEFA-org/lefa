@@ -316,6 +316,20 @@
       "when": 1796297200000,
       "tag": "0044_external_links",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796300088315,
+      "tag": "0045_project_showcase",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796300300000,
+      "tag": "0046_profile_portfolio_order",
+      "breakpoints": true
     }
   ]
 }

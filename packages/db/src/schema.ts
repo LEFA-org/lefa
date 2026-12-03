@@ -17,7 +17,7 @@ const u64 = customType<{ data: bigint; driverData: string | number | bigint }>({
 /** 운영자가 숨긴 것 · 정지한 계정의 기록 (13-04). 주인에게 보이는 사유와 메시지 */
 export type Moderation = { reason: string; message: string; by: string; at: string; reportIds?: string[] };
 /** 프로필의 외부 링크 하나 (S1 · PTF-03): 종류 · 이름 · https 주소 */
-export const PROFILE_LINK_KINDS = ['website', 'shop', 'social', 'other'] as const;
+export const PROFILE_LINK_KINDS = ['website', 'instagram', 'rebrickable', 'shop', 'social', 'other'] as const;
 export type ProfileLink = { kind: (typeof PROFILE_LINK_KINDS)[number]; label: string; url: string };
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`);
@@ -82,7 +82,12 @@ export const profiles = pgTable('profiles', {
   interestsAskedAt: timestamp('interests_asked_at', { withTimezone: true }),
   // 가입 때 고른 쓰임: 만드는 사람(builder) · 구경하는 사람(explorer). 첫 화면과 안내를 고른다. 비공개
   role: text('role').$type<'builder' | 'explorer'>(),
-}, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`)]);
+  // Studio › Portfolio (PTF-06): 프로필의 작품 순서 — 최신순(recent) 또는 직접 정한 순서(custom, works_order 순, 없는 것은 앞에 최신순). 고정한 작품은 늘 맨 위
+  worksSort: text('works_sort').$type<'recent' | 'custom'>().notNull().default('recent'),
+  worksOrder: uuid('works_order').array().notNull().default(sql`'{}'::uuid[]`),
+  // 프로필에 보이는 컬렉션 순서 (없는 것은 뒤에 최근 고친 순)
+  collectionOrder: uuid('collection_order').array().notNull().default(sql`'{}'::uuid[]`),
+}, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`), check('profiles_works_sort_check', sql`${t.worksSort} in ('recent', 'custom')`)]);
 
 export const follows = pgTable('follows', {
   followerId: uuid('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -134,6 +139,9 @@ export type ProjectPermissions = {
 /** 이 작품을 만들었거나 공유할 권리가 있다는 확인 (13-06) — 웹에서 처음 공개할 때 받는다. via: 웹 편집 화면 · Litor의 Publish */
 export type RightsConfirmation = { by: string; at: string; via: 'studio' | 'litor' };
 
+/** 3D 전시 설정 (S1 · SHW-07 · D1 WE02): 공개 뷰어가 처음에 천천히 돌지(없으면 켠다) · 그 빠르기 · 배경. 기본 시점은 버전마다 (revisions.camera) */
+export type ShowcaseSettings = { autoRotate?: boolean; speed?: 'slow' | 'medium' | 'fast'; background?: 'studio_light' | 'studio_dark' | 'transparent' };
+
 export const DEFAULT_PERMISSIONS: ProjectPermissions = { viewModel: 'everyone', viewParts: 'everyone', sourceFile: 'not_shared', allowDownloads: false, allowComments: true, allow3dComments: true, license: 'All rights reserved' };
 
 export const projects = pgTable('projects', {
@@ -157,6 +165,7 @@ export const projects = pgTable('projects', {
   // 대표 버전 — 3D Model 탭이 기본으로 보여주는 것
   currentRevisionId: uuid('current_revision_id'),
   permissions: jsonb('permissions').$type<ProjectPermissions>().notNull(),
+  showcase: jsonb('showcase').$type<ShowcaseSettings>().notNull().default({}),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   rights: jsonb('rights').$type<RightsConfirmation>(),
   // 운영자가 숨겼으면 (13-04): 주인 말고는 아무 데서도 보이지 않는다. 사유 · 메시지는 moderation

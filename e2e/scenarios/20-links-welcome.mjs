@@ -51,7 +51,7 @@ export default {
       const id = p.url().split('/').pop();
       const card = p.getByRole('region', { name: 'Links and videos' });
       await card.getByText('Video', { exact: true }).waitFor({ timeout: 5000 });
-      expect(await card.getByText(/YouTube · plays on the project page/).count(), 'the video row is missing');
+      expect(await card.getByText(/YouTube · plays on the work page/).count(), 'the video row is missing');
 
       // 프로젝트 페이지: 누르기 전에는 플레이어(iframe)가 없다
       await p.goto(`${base}/projects/${id}`, { waitUntil: 'networkidle' });

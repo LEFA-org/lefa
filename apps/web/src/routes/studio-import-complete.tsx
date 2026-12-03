@@ -51,7 +51,7 @@ export default function ImportComplete() {
             const its = items.filter((i) => i.groupId === g.id); const n = its.reduce((a, i) => a + i.media.length, 0); const logs = g.mode !== 'post' && its.some((i) => i.role === 'build_log' || i.alsoBuildLog) ? 1 : 0;
             const cover = its.flatMap((i) => i.media).find((m) => m.key === g.coverKey) ?? its[0]?.media[0];
             const dest = projects.find((p) => p.id === g.targetProjectId)?.title;
-            const meta = g.status === 'failed' ? g.error ?? t('Failed') : g.mode === 'existing' ? t('Added {photos} to your project', { photos: t.plural(n, 'photo') }) : g.mode === 'post' ? `${job.source === 'instagram' ? t('Published post') : t('Post draft')} · ${t.plural(n, 'photo')}` : `${t('New project · draft')} · ${t.plural(n, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`;
+            const meta = g.status === 'failed' ? g.error ?? t('Failed') : g.mode === 'existing' ? t('Added {photos} to your work', { photos: t.plural(n, 'photo') }) : g.mode === 'post' ? `${job.source === 'instagram' ? t('Published post') : t('Post draft')} · ${t.plural(n, 'photo')}` : `${t('New work · draft')} · ${t.plural(n, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`;
             const href = g.postId && g.mode === 'post' ? `/studio/posts/${g.postId}` : g.projectId ? `/studio/projects/${g.projectId}` : null;
             return (
               <li key={g.id}>
@@ -64,8 +64,8 @@ export default function ImportComplete() {
           })}
         </ul>
       </section>
-      {job.status !== 'failed' && job.source === 'instagram' && (s.posts ?? nItems) > 0 && <Alert tone="success" title={t('Your Instagram posts are public now')}>{t('Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your projects are still drafts.')} <Link className="lf-link" href="/studio/posts">{t('Go to my posts')}</Link></Alert>}
-      {job.status !== 'failed' && <Alert tone="info" title={job.source === 'instagram' ? t('Your projects aren’t public yet') : t('Drafts aren’t public yet')}>{t('Open each project in Studio to add a 3D model or parts list if you have one, then publish.')}</Alert>}
+      {job.status !== 'failed' && job.source === 'instagram' && (s.posts ?? nItems) > 0 && <Alert tone="success" title={t('Your Instagram posts are public now')}>{t('Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your works are still drafts.')} <Link className="lf-link" href="/studio/posts">{t('Go to my posts')}</Link></Alert>}
+      {job.status !== 'failed' && <Alert tone="info" title={job.source === 'instagram' ? t('Your works aren’t public yet') : t('Drafts aren’t public yet')}>{t('Open each work in Studio to add a 3D model or parts list if you have one, then publish.')}</Alert>}
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
         {failed.length > 0 && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void retry()}>{t('Retry failed')}</Button>}
         <LinkButton href="/studio/projects?status=draft" variant={failed.length ? 'secondary' : 'primary'}>{t('View drafts')}</LinkButton>

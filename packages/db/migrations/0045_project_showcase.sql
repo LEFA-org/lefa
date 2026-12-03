@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "showcase" jsonb DEFAULT '{}'::jsonb NOT NULL;

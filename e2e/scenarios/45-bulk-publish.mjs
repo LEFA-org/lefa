@@ -9,16 +9,16 @@ export default {
     const make = async (title, withPhoto) => {
       await p.goto(`${base}/studio/projects/new`);
       await p.fill('input[name=title]', title); await p.selectOption('select[name=category]', 'Vehicles');
-      await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+      await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
       if (withPhoto) { await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo); await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 }); }
     };
     await make('E2E Bulk A', true); await make('E2E Bulk B', true); await make('E2E Bulk Empty', false);
     // 체크 칸은 보이지 않는 input이라 그것을 감싼 칸을 누른다
     const pick = (name) => p.locator('label.ult-choice').filter({ has: p.getByRole('checkbox', { name }) }).click();
     await p.goto(`${base}/studio/projects?status=draft`, { waitUntil: 'networkidle' });
-    expect(!(await p.getByRole('region', { name: 'Selected projects' }).count()), 'the selection bar shows before anything is picked');
+    expect(!(await p.getByRole('region', { name: 'Selected works' }).count()), 'the selection bar shows before anything is picked');
     for (const t of ['E2E Bulk A', 'E2E Bulk B', 'E2E Bulk Empty']) await pick(`Select ${t}`);
-    const bar = p.getByRole('region', { name: 'Selected projects' });
+    const bar = p.getByRole('region', { name: 'Selected works' });
     await bar.getByText('3 selected').waitFor({ timeout: 5000 });
     await shot(p, 'selected');
     await bar.getByRole('button', { name: 'Publish selected (3)' }).click();
@@ -39,6 +39,6 @@ export default {
     await p.goto(`${base}/studio/projects?status=draft`, { waitUntil: 'networkidle' });
     await pick('Select E2E Bulk Empty');
     await p.getByRole('button', { name: 'Clear selection' }).click();
-    expect(!(await p.getByRole('region', { name: 'Selected projects' }).count()), 'Clear selection leaves the bar open');
+    expect(!(await p.getByRole('region', { name: 'Selected works' }).count()), 'Clear selection leaves the bar open');
   },
 };

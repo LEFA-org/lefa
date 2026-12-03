@@ -20,7 +20,7 @@ export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mi
         {list.map((c) => (
           <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard">
             <span className="lf-colcard__mosaic">{[0, 1, 2].map((i) => c.covers[i] ? <img key={i} src={c.covers[i]} alt="" /> : <span key={i} />)}</span>
-            <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{t.plural(c.count, 'project')}</span></span>
+            <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{t.plural(c.count, 'work')}</span></span>
               {mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>}</span>
           </Link>
         ))}
@@ -46,7 +46,7 @@ export function CollectionDialog({ open, onOpenChange, edit }: { open: boolean; 
       <div className="lf-stack" style={{ gap: 12 }}>
         <Field label={t('Name')}><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t('Castles to build')} /></Field>
         <Field label={t('Description')} optional><Textarea rows={2} maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
-        <Field label={t('Who can see it')} helper={vis === 'public' ? t('Shown on your profile. Only projects others can see appear in it.') : t('Only you.')}>
+        <Field label={t('Who can see it')} helper={vis === 'public' ? t('Shown on your profile. Only works others can see appear in it.') : t('Only you.')}>
           <SegmentedControl aria-label={t('Who can see it')} size="sm" value={vis} onValueChange={(v) => setVis(v as 'private' | 'public')} options={[{ value: 'private', label: t('Private') }, { value: 'public', label: t('Public') }]} />
         </Field>
       </div>

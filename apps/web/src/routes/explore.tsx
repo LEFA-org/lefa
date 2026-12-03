@@ -50,7 +50,7 @@ export default function ExplorePage() {
         {items.length ? (
           <><div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>{hasMore && <ShowMore page={page} />}</>
         ) : (
-          <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No projects match these filters')} description={t('Remove a filter, or search with a different word.')}
+          <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No works match these filters')} description={t('Remove a filter, or search with a different word.')}
             actions={<LinkButton href="/explore?view=gallery" variant="primary">{t('Clear filters')}</LinkButton>} />
         )}
       </main>

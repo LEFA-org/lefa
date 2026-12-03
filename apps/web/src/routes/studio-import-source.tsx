@@ -101,7 +101,7 @@ export default function ImportSource() {
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 20 }}>
       <StepHead step={0} title={ig ? t('Upload your Instagram archive') : t('Upload your photos')}
-        sub={ig ? t('We read your posts, captions and photos from the archive. Nothing is posted automatically.') : t('Add photos, whole folders or ZIP files. Each folder becomes a suggested project.')} />
+        sub={ig ? t('We read your posts, captions and photos from the archive. Nothing is posted automatically.') : t('Add photos, whole folders or ZIP files. Each folder becomes a suggested work.')} />
       {target && <Alert tone="info" title={t('Adding to “{title}”', { title: target.title })} />}
       {error && <Alert tone="danger" title={error} />}
       <div className={ig ? 'lf-im-cols' : 'lf-stack'} style={{ gap: 16 }}>

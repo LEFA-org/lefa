@@ -21,7 +21,7 @@ const ALL: [string, string, string, boolean?][] = [
 ];
 const WAYS: Record<string, [string, string, boolean][]> = {
   instagram: [['Upload an archive', 'Download your information from Instagram (JSON) and upload the ZIP.', false], ['Connect your account', 'Read posts directly from Instagram.', true], ['Link one post', 'Paste a post link. Only the link is kept.', false]],
-  files: [['Photos and folders', 'Each folder becomes a suggested project.', false], ['A ZIP of photos', 'Folders inside the ZIP are kept.', false]],
+  files: [['Photos and folders', 'Each folder becomes a suggested work.', false], ['A ZIP of photos', 'Folders inside the ZIP are kept.', false]],
   rebrickable: [['Link a MOC', 'Paste the MOC page address. Instructions you sell there stay there.', false]],
   url: [['Link one page', 'A post, a video or a portfolio page. Only the link is kept.', false]],
 };
@@ -37,7 +37,7 @@ export default function ImportNew() {
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 20 }}>
       <StepHead step={0} title={t('Where are your creations?')} sub={t('Choose where you want to import your creations from.')} />
-      {target && <Alert tone="info" title={t('Adding to “{title}”', { title: target.title })}>{t('What you import goes into this project’s gallery and build log.')}</Alert>}
+      {target && <Alert tone="info" title={t('Adding to “{title}”', { title: target.title })}>{t('What you import goes into this work’s gallery and build log.')}</Alert>}
       <div className="lf-im-sources lf-im-sources--wide">{ALL.map(([k, title, s, soon]) => <SourceCard key={k} source={k} title={t(title)} sub={t(s)} soon={soon} selected={src === k} onClick={() => { setSrc(k as Src); setWay(0); }} />)}</div>
       <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('How to import')}>
         <h2 className="lf-h2" style={{ fontSize: 16 }}>{src === 'instagram' ? t('How do you want to import from Instagram?') : src === 'rebrickable' ? t('How do you want to import from Rebrickable?') : src === 'url' ? t('How do you want to import from the web?') : t('How do you want to import from your computer?')}</h2>

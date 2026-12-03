@@ -104,7 +104,7 @@ export function HeaderSearch() {
     <div className="lf-hsearch" ref={box}>
       <form role="search" onSubmit={(e) => { e.preventDefault(); go(open && active >= 0 ? flat[active] ?? null : null); }}>
         <SearchInput ref={input} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
-          placeholder={t('Search projects, posts and creators')} hotkey="mod+k" showHotkey={mounted} aria-label={t('Search')} autoComplete="off"
+          placeholder={t('Search works, posts and creators')} hotkey="mod+k" showHotkey={mounted} aria-label={t('Search')} autoComplete="off"
           role="combobox" aria-autocomplete="list" aria-expanded={open && flat.length > 0} aria-controls={listId} aria-activedescendant={open && active >= 0 ? optId(active) : undefined} />
       </form>
       {open && flat.length > 0 && (

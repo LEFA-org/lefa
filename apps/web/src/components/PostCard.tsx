@@ -34,7 +34,7 @@ export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | 
       {p.project && (
         <Link href={`/projects/${p.project.id}`} className="lf-post__project">
           {p.project.cover && <img src={p.project.cover.url} alt="" />}
-          <div className="lf-grow"><div style={{ fontWeight: 500 }}>{p.project.title}</div><div className="lf-caption">{t(p.project.kind === 'buildable' ? 'Buildable' : 'Showcase')} · {t('View project')}</div></div>
+          <div className="lf-grow"><div style={{ fontWeight: 500 }}>{p.project.title}</div><div className="lf-caption">{t(p.project.kind === 'buildable' ? 'Buildable' : 'Showcase')} · {t('View work')}</div></div>
           <ChevronRight size={16} className="lf-muted" />
         </Link>
       )}

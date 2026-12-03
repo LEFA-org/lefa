@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, importSeen, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportOrigin, type ImportStats } from '@lefa/db';
+import { recordEvent } from '../analytics-events';
 import { db } from '../db';
 import { galleryFull, insertDraftPost, MAX_GALLERY } from '../project-media';
 import { imageSize } from '../image';
@@ -183,6 +184,12 @@ export async function processImport(jobId: string): Promise<void> {
   const status = failed === 0 ? 'complete' : failed === all.length ? 'failed' : 'partial';
   await setStats(jobId, { projects: projectsN, posts: postsN, images, failed, progress: 100, stage: 'Done' }, { status, completedAt: new Date(), error: failed ? `${failed} of ${all.length} couldn’t be created.` : null });
   await db.insert(notifications).values({ userId: j.userId, kind: status === 'failed' ? 'import_failed' : 'import_done', data: { jobId, jobTitle: j.title, projects: projectsN, posts: postsN, failed, publicPosts: importedPostVisibility(j) === 'public' ? postsN : 0 } });
+  // 분석 (S1): 처음 끝났을 때만 한 번 (다시 시도해서 끝난 것은 세지 않는다). 대상은 새로 만든 첫 프로젝트, 보충은 가져온 곳.
+  // 워커 안이라 요청이 없다 — 브라우저 정보 없이 남긴다 (창작자가 한 일이라 그래도 센다)
+  if (status !== 'failed' && !j.completedAt) {
+    const first = [...all].sort((a, b) => a.position - b.position).find((g) => g.status === 'done' && g.mode === 'project' && g.projectId)?.projectId;
+    await recordEvent({ kind: 'import_completed', ownerId: j.userId, viewerId: j.userId, target: first ? { kind: 'project', id: first } : null, detail: j.source }, { ua: '', ip: null, country: null });
+  }
 }
 
 type Group = typeof importGroups.$inferSelect;

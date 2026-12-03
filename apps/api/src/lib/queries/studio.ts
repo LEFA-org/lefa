@@ -9,6 +9,10 @@ import { db } from '../db';
 import { exists, mediaUrl, storagePath } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
 import { mediaJson, toMedia } from './shared';
+import { liveCover } from '../published-media';
+import { projectPublic } from '../visibility';
+import { catalog, toBrickLink } from '../parts/catalog';
+import { bom } from './project';
 
 type Row = Record<string, unknown>;
 const iso = (v: unknown) => new Date(v as string).toISOString();
@@ -25,6 +29,8 @@ export type LatestRevision = { id: string; number: number; status: 'uploaded' | 
 export type StudioProject = {
   id: string; title: string; status: string; visibility: ProjectVisibility; kind: string; category: string; cover: string | null; updatedAt: string; current: number | null; versions: number;
   converting: number; failed: number; open: number; review: number; saves: number; latest: LatestRevision | null; currentPartCount: number | null;
+  /** 작품 페이지에 보이는 판매 · 받기 링크 수 (숨긴 것 빼고) */
+  links: number;
   /** 처음 공개 — 공개할 때 권리 확인이 필요하다 */
   needsRights: boolean;
 };
@@ -40,13 +46,14 @@ export async function studioProjects(ownerId: string): Promise<StudioProject[]> 
       (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id where rv.project_id = pr.id and a.status = 'open') as open,
       (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id where rv.project_id = pr.id and a.status = 'needs_review') as review,
       (select count(*)::int from saves where target_kind = 'project' and target_id = pr.id) as saves,
+      (select count(*)::int from external_links el where el.project_id = pr.id and el.hidden_at is null) as links,
       (select jsonb_build_object('id', rv.id, 'number', rv.number, 'status', rv.status, 'progress', rv.progress, 'partSelection', rv.capabilities->'partSelection', 'isCurrent', rv.id = pr.current_revision_id)
         from revisions rv where rv.project_id = pr.id order by rv.number desc limit 1) as latest
     from projects pr where pr.owner_id = ${ownerId} order by pr.updated_at desc`) as unknown as Row[];
   return rows.map((r) => ({
     id: r.id as string, title: r.title as string, status: r.status as string, visibility: r.visibility as ProjectVisibility, kind: r.kind as string, category: r.category as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
     updatedAt: iso(r.updated_at), current: r.current as number | null, versions: r.versions as number, converting: r.converting as number, failed: r.failed as number,
-    open: r.open as number, review: r.review as number, saves: r.saves as number, latest: (r.latest as LatestRevision | null) ?? null, currentPartCount: r.current_parts as number | null, needsRights: r.needs_rights as boolean,
+    open: r.open as number, review: r.review as number, saves: r.saves as number, links: r.links as number, latest: (r.latest as LatestRevision | null) ?? null, currentPartCount: r.current_parts as number | null, needsRights: r.needs_rights as boolean,
   }));
 }
 
@@ -281,3 +288,40 @@ export type PostPreset = {
   camera?: { position: [number, number, number]; target: [number, number, number]; fov: number }; posterMediaId?: string;
   background?: 'studio_light' | 'studio_dark' | 'transparent'; allowAnnotations: boolean; showPartInfo: boolean;
 };
+
+/** Studio 첫 화면 (D1 · S01): 첫 작품의 이름 · 분류 · 표지 — 변환을 기다리는 동안 할 일 */
+export type FirstWork = { id: string; title: string; category: string; cover: boolean };
+export async function firstWork(projectId: string | null): Promise<FirstWork | null> {
+  if (!projectId) return null;
+  const [r] = await db.execute(sql`select id, title, category, cover_media_id is not null as cover from projects where id = ${projectId}`) as unknown as Row[];
+  return r ? { id: r.id as string, title: r.title as string, category: r.category as string, cover: r.cover as boolean } : null;
+}
+
+/** "What visitors will see": 다른 사람의 공개 작품 중 표지가 있는 둘 (많이 저장된 것부터). 없으면 빈 목록 — 화면이 그 칸을 뺀다 */
+export type SampleWork = { id: string; title: string; cover: string; by: string };
+export async function sampleWorks(viewerId: string): Promise<SampleWork[]> {
+  const rows = await db.execute(sql`
+    select pr.id, pr.title, m.storage_key as cover, p.display_name as by from projects pr
+      join media m on m.id = ${liveCover()} join profiles p on p.user_id = pr.owner_id
+    where ${projectPublic()} and pr.owner_id <> ${viewerId}
+    order by (select count(*) from saves s where s.target_kind = 'project' and s.target_id = pr.id) desc, pr.published_at desc limit 2`) as unknown as Row[];
+  return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: mediaUrl(r.cover as string), by: r.by as string }));
+}
+
+/** 편집기 Parts 탭 (D1 · WE03): 지금 버전의 부품 목록을 BrickLink에 맞춰 본다 — 맞음 · 확인 필요(색 · 번호가 불확실) · 못 찾음(LDraw 목록에 없다) */
+export type PartsLine = { part: string; name: string; colour: string; rgb: string; qty: number; bricklink: string | null; status: 'matched' | 'check' | 'missing'; note: string | null };
+export type PartsOverview = { number: number; readAt: string; pieces: number; unique: number; matched: number; check: number; missing: number; lines: PartsLine[] };
+export async function partsOverview(revisionId: string | null): Promise<PartsOverview | null> {
+  if (!revisionId) return null;
+  const [rv] = await db.execute(sql`select number, created_at from revisions where id = ${revisionId} and status = 'ready'`) as unknown as Row[];
+  const b = rv ? await bom(revisionId).catch(() => null) : null;
+  if (!rv || !b) return null;
+  const cat = await catalog();
+  const lines = b.lines.map((l): PartsLine => {
+    const m = toBrickLink(cat, l.designation, l.color.code);
+    const missing = !cat.parts[l.designation.toLowerCase()];
+    return { part: l.designation, name: l.name, colour: l.color.name, rgb: l.color.rgb, qty: l.count, bricklink: missing ? null : m.itemId, status: missing ? 'missing' : m.check ? 'check' : 'matched', note: m.check };
+  });
+  const count = (st: PartsLine['status']) => lines.filter((l) => l.status === st).length;
+  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: lines.length, matched: count('matched'), check: count('check'), missing: count('missing'), lines };
+}

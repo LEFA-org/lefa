@@ -49,7 +49,7 @@ export default function FeedbackPage() {
   });
   return (
     <div className="lf-stack lf-sf" style={{ gap: 16 }}>
-      <div><h1 className="lf-title">{t('Feedback')}</h1><span className="lf-caption">{t('3D comments on all your projects and posts')}</span></div>
+      <div><h1 className="lf-title">{t('Feedback')}</h1><span className="lf-caption">{t('3D comments on all your works and posts')}</span></div>
       <div className="lf-row lf-row--wrap" role="tablist" aria-label={t('Status')} style={{ gap: 8 }}>
         {STATUS.map(([s, l]) => (
           <button key={s} type="button" role="tab" aria-selected={status === s} className="lf-sf__status" data-status={s} onClick={() => go({ status: s === 'open' ? null : s, c: null })}>
@@ -58,8 +58,8 @@ export default function FeedbackPage() {
         ))}
       </div>
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-        <QuerySelect name="project" value={filters.project} label={t('Project')} options={[['', t('All projects')], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
-        <QuerySelect name="post" value={filters.post} label={t('Where')} options={[['', t('All posts')], ['project', t('Project 3D tab only')], ...posts.map((p) => [p.id, p.title] as [string, string])]} />
+        <QuerySelect name="project" value={filters.project} label={t('Work')} options={[['', t('All works')], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
+        <QuerySelect name="post" value={filters.post} label={t('Where')} options={[['', t('All posts')], ['project', t('Work 3D tab only')], ...posts.map((p) => [p.id, p.title] as [string, string])]} />
         <QuerySelect name="v" value={filters.v} label={t('Version')} options={[['', t('All versions')], ...versions.map((v) => [String(v), `v${v}`] as [string, string])]} />
         <QuerySelect name="who" value={filters.who} label={t('Who')} options={[['', t('Anyone')], ['others', t('Others')], ['me', t('Me')]]} />
         <QuerySelect name="days" value={filters.days} label={t('When')} options={[['', t('Any time')], ['7', t('Last {n} days', { n: 7 })], ['30', t('Last {n} days', { n: 30 })], ['90', t('Last {n} days', { n: 90 })]]} />
@@ -107,7 +107,7 @@ export default function FeedbackPage() {
                 <div className="lf-grow" style={{ minWidth: 0 }}><b style={{ fontWeight: 500 }}>{selected.partName?.split(' · ')[0] ?? t('Surface point')}</b><div className="lf-caption">{selected.projectTitle}{selected.partName ? ` · ${selected.partName}` : ''} · v{selected.revision}</div></div>
                 <IconButton size="sm" variant="ghost" icon={<Link2 size={16} />} aria-label={t('Copy link')} onClick={() => { void navigator.clipboard?.writeText(location.origin + where(selected)); toast({ title: t('Link copied'), tone: 'success' }); }} />
                 <DropdownMenu aria-label={t('More')} width={200} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More')} />}>
-                  <MenuItem onClick={() => router.push(selected.targetKind === 'post' ? `/posts/${selected.targetId}` : `/projects/${selected.projectId}`)}>{selected.targetKind === 'post' ? t('Open post') : t('Open project')}</MenuItem>
+                  <MenuItem onClick={() => router.push(selected.targetKind === 'post' ? `/posts/${selected.targetId}` : `/projects/${selected.projectId}`)}>{selected.targetKind === 'post' ? t('Open post') : t('Open work')}</MenuItem>
                   <MenuItem onClick={() => router.push(`/studio/projects/${selected.projectId}/versions`)}>{t('Model versions')}</MenuItem>
                 </DropdownMenu>
               </div>
@@ -133,7 +133,7 @@ export default function FeedbackPage() {
                     : <Button size="sm" variant="primary" leadingIcon={<Check size={14} />} onClick={() => resolve('resolved')}>{t('Resolve')}</Button>}
                 </div>
               </div>
-              <p className="lf-caption">{t('Only project managers can resolve. Authors can edit or delete their own comments.')}</p>
+              <p className="lf-caption">{t('Only work managers can resolve. Authors can edit or delete their own comments.')}</p>
             </aside>
           )}
         </div>

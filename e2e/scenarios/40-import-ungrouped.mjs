@@ -47,20 +47,20 @@ export default {
     await p.waitForTimeout(250);
     const loose = p.getByRole('region', { name: 'Not grouped' });
     expect(/Not grouped · 1/.test(await loose.innerText()), 'the removed group\'s post is not in Not grouped');
-    expect(/each become a project draft/i.test(await loose.innerText()), 'the Not grouped panel does not say what happens to them');
-    expect(await p.getByText(/1 post not grouped — each becomes its own project draft/).count() === 1, 'the bottom bar does not say the ungrouped post becomes a project draft');
+    expect(/each become a work draft/i.test(await loose.innerText()), 'the Not grouped panel does not say what happens to them');
+    expect(await p.getByText(/1 post not grouped — each becomes its own work draft/).count() === 1, 'the bottom bar does not say the ungrouped post becomes a work draft');
     // 게시물마다 프로젝트의 게시물 초안은 이제 역할 Post — 체크박스는 없다. 묶음마다 표지 테두리가 하나
-    expect(await p.getByLabel('Also make each post a draft post on the project').count() === 0, 'the "also make each post a draft post" checkbox is still there');
+    expect(await p.getByLabel('Also make each post a draft post on the work').count() === 0, 'the "also make each post a draft post" checkbox is still there');
     expect(await p.locator('.lf-im-item select[aria-label="Role"]').first().inputValue() === 'post', 'a post’s role does not start as Post');
     expect(await groups.nth(0).locator('.lf-im-item__thumb--pick[data-cover]').count() === 1, 'a group has no bordered cover');
     await shot('organize');
-    await p.getByRole('button', { name: 'Review projects' }).click();
+    await p.getByRole('button', { name: 'Review works' }).click();
     await p.waitForURL(/\/review$/, { timeout: 15000 });
 
     // 검토: 세 프로젝트 초안 (묶음 둘 + 묶지 않은 하나), 게시물 줄이 보인다
     await p.getByRole('tab').first().waitFor({ timeout: 15000 });
     expect(await p.getByRole('tab').count() === 3, `the review shows ${await p.getByRole('tab').count()} projects instead of 3`);
-    expect(await p.getByText(/shown in the project’s Build log tab/).count() >= 1, 'the review does not list the posts that will be created');
+    expect(await p.getByText(/shown in the work’s Build log tab/).count() >= 1, 'the review does not list the posts that will be created');
     expect(await p.getByText('Your posts will be public right away').count() === 1, 'the review does not warn that Instagram posts are published right away');
     await p.getByText('I own these photos').click();
     await p.getByRole('button', { name: 'Create and publish' }).click();

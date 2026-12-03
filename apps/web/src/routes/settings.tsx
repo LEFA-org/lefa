@@ -16,6 +16,7 @@ import { useRoot } from '@/lib/root';
 import { Button, FormSection, Tag } from '@/ui';
 import { reasonLabel } from '@api/lib/reports';
 import { useT } from '@/lib/i18n';
+import { STUDIO_PORTFOLIO_PATH } from '@/lib/paths';
 import type { load } from '@api/loaders/settings';
 
 export const clientLoader = apiClientLoader<typeof load>('settings');
@@ -50,7 +51,7 @@ export default function SettingsPage() {
       </nav>
       <div className="lf-stack lf-settings__body" style={{ gap: 20, minWidth: 0 }}>
         <h2 className="lf-title lf-settings__title">{t(label)}</h2>
-        {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Public profile')} description={t('How you appear on Lefa.')}><ProfileForm p={d.profile} projects={d.projects} /></FormSection></section>}
+        {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Public profile')} description={<>{t('How you appear on Lefa.')} <Link href={STUDIO_PORTFOLIO_PATH} className="lf-link">{t('Arrange your portfolio in Studio')}</Link></>}><ProfileForm p={d.profile} projects={d.projects} /></FormSection></section>}
         {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Interests')} description={t('Your feed and the gallery show these first. Only you see them.')}><InterestSettings categories={d.categories} initial={d.interests} /></FormSection></section>}
         {d.section === 'account' && (
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
@@ -94,7 +95,7 @@ const STATUS = { open: ['In review', 'info'], reviewed: ['Action taken', 'succes
 
 function ReportList({ reports }: { reports: Reports }) {
   const t = useT();
-  if (!reports.length) return <p className="lf-caption">{t('You haven’t reported anything. Use “Report” in a post, project or profile menu when something breaks the rules.')}</p>;
+  if (!reports.length) return <p className="lf-caption">{t('You haven’t reported anything. Use “Report” in a post, work or profile menu when something breaks the rules.')}</p>;
   return (
     <ul className="lf-blocklist">{reports.map((r) => {
       const [s, tone] = STATUS[r.status];

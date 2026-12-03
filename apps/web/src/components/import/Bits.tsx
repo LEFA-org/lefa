@@ -51,7 +51,7 @@ export function StatusTag({ job }: { job: Pick<ImportJobRow, 'status' | 'step' |
 export function jobSummary(j: ImportJobRow, t: T): string {
   const s = j.stats;
   if (j.status === 'failed') return j.error ?? t('Couldn’t finish');
-  if (j.status === 'complete' || j.status === 'partial') return [s.projects != null && t.plural(s.projects, 'project'), s.posts != null && t.plural(s.posts, 'post'), s.failed ? t('{n} failed', { n: s.failed }) : null].filter(Boolean).join(' · ');
+  if (j.status === 'complete' || j.status === 'partial') return [s.projects != null && t.plural(s.projects, 'work'), s.posts != null && t.plural(s.posts, 'post'), s.failed ? t('{n} failed', { n: s.failed }) : null].filter(Boolean).join(' · ');
   if (j.status === 'fetching') return t('{pct}% · {n} found', { pct: s.progress ?? 0, n: s.found ?? 0 });
   if (j.status === 'processing') return t('Creating drafts · {pct}%', { pct: s.progress ?? 0 });
   if (j.status === 'cancelled') return t('Cancelled');
@@ -80,7 +80,7 @@ export function DeleteJobButton({ j }: { j: ImportJobRow }) {
   return <IconButton size="sm" variant="ghost" icon={<Trash2 size={16} />} aria-label={t('Delete import')} title={t('Delete import')} onClick={async () => {
     // 끝난 가져오기는 이력만 지운다 (만든 프로젝트 · 게시물은 남는다). 진행 중이면 올린 파일과 진행 상황도 같이 사라진다
     const finished = ['complete', 'partial', 'failed', 'cancelled'].includes(j.status);
-    if (!(await ask({ title: finished ? t('Delete this import from your history? Projects it created stay.') : t('Delete this import? Its uploaded files and progress are removed, and this can’t be undone. Projects it already created stay.'), confirmLabel: t('Delete') }))) return;
+    if (!(await ask({ title: finished ? t('Delete this import from your history? Works it created stay.') : t('Delete this import? Its uploaded files and progress are removed, and this can’t be undone. Works it already created stay.'), confirmLabel: t('Delete') }))) return;
     if (j.status === 'fetching' || j.status === 'processing') await cancelImport(j.id);
     const r = await deleteImport(j.id);
     if (r?.error) toast({ title: r.error, tone: 'danger' }); else router.refresh();

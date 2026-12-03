@@ -2,7 +2,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { publishProject } from '../lib.mjs';
+import { editorTab, publishProject } from '../lib.mjs';
 
 // 3004(1×2) 본색(16) 둘 + 3022(2×2 플레이트) 빨강 하나 — 겹치지 않게 쌓는다
 const LDR = ['0 Colour test', '0 Name: colour-test.ldr', '0 Author: e2e', '',
@@ -19,8 +19,9 @@ export default {
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Colours');
     await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const id = p.url().split('?')[0].split('/').pop();
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', file);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });

@@ -9,6 +9,7 @@ import { sendMailSoft } from '@api/lib/outbox';
 import { LOGIN_LIMIT, loginFailed, loginLocked, loginSucceeded, sendVerification } from '@api/lib/auth-email';
 import { LIMITS, rateLimited, requestIp, SLOW_DOWN } from '@api/lib/limits';
 import { checkHandle, type HandleCheck } from '@api/lib/handles';
+import { recordEvent } from '@api/lib/analytics-events';
 
 export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string } } | undefined;
 
@@ -33,6 +34,8 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   });
   await sendVerification(userId, email);
   await startSession(userId);
+  // 분석 (S1): 가입을 마친 자리에서 서버가 남긴다. 유입처는 가입 화면 주소의 utm_* (랜딩의 버튼이 넘겨준다)
+  await recordEvent({ kind: 'signup_completed', ownerId: userId, viewerId: userId, detail: 'email', utmSource: str(form, 'utm_source'), utmMedium: str(form, 'utm_medium'), utmCampaign: str(form, 'utm_campaign') });
   redirect(`/welcome?next=${encodeURIComponent(safeNext(form.get('next')))}`);
 }
 

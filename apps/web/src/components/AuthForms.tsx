@@ -16,7 +16,7 @@ function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormStat
     <div className="lf-stack" style={{ gap: 12 }} role="alert">
       <h2 className="lf-h2">{forever ? t('Your account is suspended') : t('Your account is suspended until {date}', { date: t.locale === 'en' ? until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : t.date(until, { day: 'numeric', month: 'short', year: 'numeric' }) })}</h2>
       <p className="lf-caption">{t('Reason: {reason}.', { reason: s.reason })}{s.message ? ` “${s.message}”` : ''}</p>
-      <p className="lf-caption">{t('While suspended you can’t log in, and your projects and posts aren’t shown to others. Nothing is deleted.')}</p>
+      <p className="lf-caption">{t('While suspended you can’t log in, and your works and posts aren’t shown to others. Nothing is deleted.')}</p>
       {sent ? <Alert tone="success" title={t('Appeal sent — a different person will look at it.')} /> : <div><Button variant="primary" onClick={() => setOpen(true)}>{t('Appeal')}</Button></div>}
       <AppealDialog open={open} onOpenChange={setOpen} reason={s.reason} kind="account"
         send={async (body) => { const r = await appealSuspension(email, password, body); if (r.ok) setSent(true); return r; }} />
@@ -42,7 +42,8 @@ export function LoginForm({ next }: { next: string }) {
   );
 }
 
-export function SignupForm({ next }: { next: string }) {
+/** utm: 가입 화면 주소의 utm_* (랜딩에서 넘어온 것) — 가입 이벤트의 유입처로 같이 보낸다 */
+export function SignupForm({ next, utm = {} }: { next: string; utm?: Record<string, string> }) {
   const [state, action, pending] = useActionState(signup, undefined); const t = useT();
   // 문장 안의 링크 두 개: 번역문의 {terms} · {privacy} 자리에 끼운다
   const googleNote = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
@@ -51,6 +52,7 @@ export function SignupForm({ next }: { next: string }) {
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
       <input type="hidden" name="next" value={next} />
+      {Object.entries(utm).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <Field label={t('Name')}><Input name="name" autoComplete="name" defaultValue={state?.fields?.name} required size="lg" /></Field>
       <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
       <Field label={t('Password')} helper={t('At least 8 characters, including a number')}><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>

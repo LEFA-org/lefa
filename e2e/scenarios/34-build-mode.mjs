@@ -1,6 +1,7 @@
 // 10-02 ~ 10-05 · 조립 진행은 계정에 저장돼 다른 기기에서도 이어지고, 버전마다 따로이며, 조립 모드는 휴대폰에서도 쓸 수 있다.
 // 단계 부품 목록은 모델의 단계 데이터와 같고, 단계 이미지가 있는 단계만 이미지가 보이고 나머지는 3D 단계가 그대로다
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { editorTab, publishProject } from '../lib.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,17 +22,17 @@ export default {
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Build Along');
     await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 60000 });
+    await editorTab(p, 'Parts');
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
-    await p.getByRole('button', { name: 'Publish', exact: true }).first().click();
-    const dialog = p.getByRole('dialog', { name: 'Publish this project?' });
-    if (await dialog.waitFor({ timeout: 2000 }).then(() => true, () => false)) { await dialog.getByText('I made this, or I have the right to share it').click(); await dialog.getByRole('button', { name: 'Publish', exact: true }).click(); }
+    await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 8000 });
 
     // ── 단계 부품 목록이 모델의 단계 데이터와 같다 (부품 · 색 · 개수)
@@ -78,7 +79,7 @@ export default {
     await other.c.close();
 
     // ── v2: 같은 모델을 새 버전으로 — v1의 진행은 v2에 쓰이지 않는다
-    await p.goto(editor);
+    await p.goto(`${editor}?tab=showcase`);
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     for (let n = 0; n < 40; n++) { await p.goto(editor); if (await p.locator('select[aria-label=Version] option', { hasText: /^v2/ }).count()) break; await p.waitForTimeout(2000); }
@@ -122,7 +123,7 @@ export default {
     await third.c.close();
 
     // ── 단계 이미지: 붙인 단계만 이미지, 나머지는 3D
-    await p.goto(editor);
+    await p.goto(`${editor}?tab=showcase`);
     await p.getByText('Step pictures').click();
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add a picture to step 2' }).click({ timeout: 10000 })]);
     await chooser.setFiles(photo);

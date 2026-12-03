@@ -134,7 +134,7 @@ function Organize() {
     const todo = ids.map((id) => byId.get(id)).filter(Boolean) as ImportItemView[]; if (!todo.length) return;
     setExcluded((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
     update((gs) => [...gs, ...todo.map((i) => ({ id: crypto.randomUUID(), title: captionTitle(i.caption, t), mode: 'project' as Mode, targetProjectId: null, suggested: false, coverId: i.id, items: [{ id: i.id, role: plain, alsoGallery: true }] }))],
-      t('Made {projects} from posts that weren’t grouped', { projects: t.plural(todo.length, 'project') }));
+      t('Made {projects} from posts that weren’t grouped', { projects: t.plural(todo.length, 'work') }));
   };
   // 묶지 않은 게시물(제외하지 않은 것)은 가져오지 않는 게 아니라 각각 새 프로젝트 초안 하나씩 — 만들 때 이 자리에서 묶음으로 바꿔 보낸다
   const solo: G[] = ungrouped.map((i) => ({ id: crypto.randomUUID(), title: captionTitle(i.caption, t), mode: 'project' as Mode, targetProjectId: null, suggested: false, coverId: i.id, items: [{ id: i.id, role: plain, alsoGallery: true }] }));
@@ -143,7 +143,7 @@ function Organize() {
   async function next() {
     setError(null);
     const missing = live.find((g) => g.mode === 'existing' && !g.targetProjectId);
-    if (missing) { setError(t('Pick a project for “{title}”.', { title: missing.title })); return; }
+    if (missing) { setError(t('Pick a work for “{title}”.', { title: missing.title })); return; }
     if (!live.length) { setError(t('Make at least one group.')); return; }
     setBusy(true);
     const r = await saveOrganization(job.id, live.map((g) => {
@@ -185,7 +185,7 @@ function Organize() {
 
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 16 }}>
-      <StepHead step={2} title={t('Organize your creations')} sub={t('Group posts that show the same build. Each group becomes one project draft.')}
+      <StepHead step={2} title={t('Organize your creations')} sub={t('Group posts that show the same build. Each group becomes one work draft.')}
         right={<div className="lf-row" style={{ gap: 8 }}>
           <IconButton size="sm" variant="ghost" icon={<Undo2 size={16} />} aria-label={t('Undo')} title={`${t('Undo')} (${mac ? '⌘Z' : 'Ctrl+Z'})`} disabled={!past.current.length || busy} onClick={undo} />
           <IconButton size="sm" variant="ghost" icon={<Redo2 size={16} />} aria-label={t('Redo')} title={`${t('Redo')} (${mac ? '⌘⇧Z' : 'Ctrl+Shift+Z'})`} disabled={!future.current.length || busy} onClick={redo} />
@@ -195,10 +195,10 @@ function Organize() {
       <RefreshWhile active={aiRunning} ms={1500} />
       <AiConsent step="organize" count={usable.length} word={word} open={askAi} onClose={() => setAskAi(false)} onConfirm={() => void runAi()} />
       {aiState?.status === 'failed' && <Alert tone="warning" title={t('AI suggestions aren’t available right now')}>{aiState.error && /set up|available|a lot today/.test(aiState.error) ? aiState.error : t('Keep going by hand — nothing is lost.')}</Alert>}
-      {aiGroups > 0 && aiState?.status === 'done' ? <Alert tone="info" title={t('AI grouped {items} into {projects}', { items: t.plural(aiState.grouped ?? 0, word), projects: t.plural(aiGroups, 'project') })}>{aiState.unsure ? t('It left {items} it wasn’t sure about in Not grouped, and suggested titles, tags and roles. Change anything — nothing is created until you review.', { items: t.plural(aiState.unsure, word) }) : t('It suggested titles, tags and roles. Change anything — nothing is created until you review.')}</Alert>
+      {aiGroups > 0 && aiState?.status === 'done' ? <Alert tone="info" title={t('AI grouped {items} into {projects}', { items: t.plural(aiState.grouped ?? 0, word), projects: t.plural(aiGroups, 'work') })}>{aiState.unsure ? t('It left {items} it wasn’t sure about in Not grouped, and suggested titles, tags and roles. Change anything — nothing is created until you review.', { items: t.plural(aiState.unsure, word) }) : t('It suggested titles, tags and roles. Change anything — nothing is created until you review.')}</Alert>
       : suggested > 0 ? <Alert tone="info" title={t('We suggested {groups}', { groups: t.plural(suggested, 'group') })}>{t('Posts that share tags and were posted close together are grouped. Move, split or merge them — nothing is created until you review.')}</Alert>
-        : job.targetProjectId ? <Alert tone="info" title={t('Everything goes into one project')}>{t('Split posts out into new groups if some belong to another creation.')}</Alert>
-        : <Alert tone="info" title={t('We couldn’t group these automatically')}>{t('Each post is its own group. Drag posts together, or use Move to, to make projects.')}</Alert>}
+        : job.targetProjectId ? <Alert tone="info" title={t('Everything goes into one work')}>{t('Split posts out into new groups if some belong to another creation.')}</Alert>
+        : <Alert tone="info" title={t('We couldn’t group these automatically')}>{t('Each post is its own group. Drag posts together, or use Move to, to make works.')}</Alert>}
       {(note || groups.length > 1) && <div className={`lf-im-note${note ? '' : ' lf-im-note--hint'}`} role="status">
         <span>{note ? (note.kind === 'undone' ? t('Undone: {what}', { what: note.text }) : note.text) : t('Drag a group by its handle onto another group to merge them. Undo with {keys}.', { keys: mac ? '⌘Z' : 'Ctrl+Z' })}</span>
         {note && note.kind === 'done' && past.current.length > 0 && <Button size="sm" variant="ghost" leadingIcon={<Undo2 size={14} />} onClick={undo}>{t('Undo')}</Button>}
@@ -227,13 +227,13 @@ function Organize() {
                     <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{g.mode !== 'post' && g.items.some((x) => x.role === 'build_log') ? ` · ${t.plural(1, 'build log')}` : ''}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
                   </div>
                   <NativeSelect aria-label={t('Make this')} value={g.mode} onChange={(e) => { const m = e.currentTarget.value; if (m === 'existing') { setPickLog(false); setPicking(g.id); } else if (m === 'buildlog') { setPickLog(true); setPicking(g.id); } else patch(g.id, { mode: m as Mode }); }} className="lf-im-mode">
-                    <option value="project">{t('New project')}</option>
+                    <option value="project">{t('New work')}</option>
                     <option value="post">{t('Make it a post')}</option>
-                    <option value="existing">{g.mode === 'existing' && target(g.targetProjectId) ? (g.items.length > 0 && g.items.every((x) => x.role === 'build_log') ? t('Build log of “{title}”', { title: short(target(g.targetProjectId)!.title) }) : t('Add to “{title}”', { title: short(target(g.targetProjectId)!.title) })) : t('Add to a project…')}</option>
-                    <option value="buildlog">{t('Use as a build log of a project…')}</option>
+                    <option value="existing">{g.mode === 'existing' && target(g.targetProjectId) ? (g.items.length > 0 && g.items.every((x) => x.role === 'build_log') ? t('Build log of “{title}”', { title: short(target(g.targetProjectId)!.title) }) : t('Add to “{title}”', { title: short(target(g.targetProjectId)!.title) })) : t('Add to a work…')}</option>
+                    <option value="buildlog">{t('Use as a build log of a work…')}</option>
                   </NativeSelect>
                   <div className="lf-row" style={{ gap: 2 }}>
-                    {g.mode === 'post' && <Button size="sm" variant="secondary" leadingIcon={<BookOpen size={14} />} onClick={() => { setPickLog(true); setPicking(g.id); }} title={t('Instead of a separate post, add these posts as one build log entry on one of your projects')}>{t('Use as build log')}</Button>}
+                    {g.mode === 'post' && <Button size="sm" variant="secondary" leadingIcon={<BookOpen size={14} />} onClick={() => { setPickLog(true); setPicking(g.id); }} title={t('Instead of a separate post, add these posts as one build log entry on one of your works')}>{t('Use as build log')}</Button>}
                     <Button size="sm" variant="ghost" leadingIcon={<Scissors size={14} />} disabled={!nChecked || nChecked === g.items.length} onClick={() => split(g)} title={t('Tick posts, then split them into a new group')}>{t('Split')}</Button>
                     <DropdownMenu aria-label={t('Merge with')} width={360} trigger={<Button size="sm" variant="secondary" leadingIcon={<Combine size={14} />} disabled={groups.length < 2} title={t('Merge another group into this one — or drag a group by its handle onto this one')}>{t('Merge')}</Button>}>
                       {groups.filter((o) => o.id !== g.id).map((o) => {
@@ -245,7 +245,7 @@ function Organize() {
                       })}
                     </DropdownMenu>
                     <DropdownMenu aria-label={t('Group actions')} width={220} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('Group actions')} />}>
-                      {g.mode === 'existing' && <MenuItem onClick={() => setPicking(g.id)}>{t('Change project…')}</MenuItem>}
+                      {g.mode === 'existing' && <MenuItem onClick={() => setPicking(g.id)}>{t('Change work…')}</MenuItem>}
                       <MenuItem icon={<X size={16} />} onClick={() => update((gs) => gs.filter((x) => x.id !== g.id), t('Removed the group “{title}”', { title: short(g.title) }))}>{t('Remove group (posts go to Not grouped)')}</MenuItem>
                       <MenuItem danger onClick={() => exclude(g.items.map((x) => x.id))}>{t('Leave these posts out')}</MenuItem>
                     </DropdownMenu>
@@ -269,7 +269,7 @@ function Organize() {
                         <span className="lf-im-item__ctl">
                         {g.mode !== 'post' && (
                           <Button size="sm" variant={x.role === 'build_log' ? 'secondary' : 'ghost'} aria-pressed={x.role === 'build_log'} leadingIcon={x.role === 'build_log' ? <Check size={14} /> : <BookOpen size={14} />}
-                            title={t('Put this post in the group’s build log entry — one draft post on the project — instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? plain : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>)}
+                            title={t('Put this post in the group’s build log entry — one draft post on the work — instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? plain : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>)}
                         {g.mode !== 'post' && (
                           <NativeSelect className="lf-im-role" aria-label={t('Role')} value={x.role} onChange={(e) => setRole(g.id, x.id, e.currentTarget.value as Role)}>
                             {(['post', 'gallery', 'build_log'] as Role[]).map((r) => <option key={r} value={r}>{t(ROLE[r])}</option>)}
@@ -288,7 +288,7 @@ function Organize() {
         </div>
         <aside className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack lf-im-ungrouped" style={{ gap: 10 }} aria-label={t('Not grouped')} {...drop(null)}>
-            <div className="lf-row lf-row--between"><b>{t('Not grouped · {n}', { n: ungrouped.length })}</b>{ungrouped.length > 0 && <div className="lf-row" style={{ gap: 4 }}><Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={() => eachAProject(ungrouped.map((i) => i.id))} title={t('Make a new project from each of these posts')}>{t('Make each a project')}</Button><Button size="sm" variant="ghost" onClick={() => exclude(ungrouped.map((i) => i.id))}>{t('Exclude')}</Button></div>}</div>
+            <div className="lf-row lf-row--between"><b>{t('Not grouped · {n}', { n: ungrouped.length })}</b>{ungrouped.length > 0 && <div className="lf-row" style={{ gap: 4 }}><Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={() => eachAProject(ungrouped.map((i) => i.id))} title={t('Make a new work from each of these posts')}>{t('Make each a work')}</Button><Button size="sm" variant="ghost" onClick={() => exclude(ungrouped.map((i) => i.id))}>{t('Exclude')}</Button></div>}</div>
             {ungrouped.map((i) => (
               <div key={i.id} className="lf-im-item" draggable onDragStart={(e) => { e.dataTransfer.setData('text/x-lefa-item', i.id); }}>
                 <GripVertical size={16} className="lf-muted lf-im-grip" aria-hidden />
@@ -297,22 +297,22 @@ function Organize() {
                 <MoveMenu groups={groups} here={null} onMove={(to) => move(i.id, to)} onPost={() => newGroup([i.id], 'post')} onProject={() => eachAProject([i.id])} onExclude={() => exclude([i.id])} />
               </div>
             ))}
-            <p className="lf-caption">{ungrouped.length ? t('Drag them into a group, make them a post, or leave them out. Posts left here each become a project draft of their own.') : t('Every post is in a group.')}</p>
+            <p className="lf-caption">{ungrouped.length ? t('Drag them into a group, make them a post, or leave them out. Posts left here each become a work draft of their own.') : t('Every post is in a group.')}</p>
             {excluded.size > 0 && <Button size="sm" variant="ghost" onClick={() => { record(t('Brought back the left-out posts')); setExcluded(new Set()); }}>{t('Bring back {items}', { items: t.plural(excluded.size, 'left-out post') })}</Button>}
           </section>
           <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('Roles')}>
             <b>{t('What each role does')}</b>
-            {[['Post', 'Its photos go to the project gallery, and it also becomes a draft post on the project (see its Build log tab).'], ['Gallery', 'Photos added to the project gallery only.'], ['Build log', 'All of a group’s build log posts become one draft post on the project.']].map(([r, d]) => <div key={r} className="lf-stack" style={{ gap: 2 }}><span style={{ fontSize: 14 }}>{t(r!)}</span><span className="lf-caption">{t(d!)}</span></div>)}
-            <p className="lf-caption"><Check size={12} style={{ verticalAlign: -2 }} /> {t('Click a photo in a group to make it the project’s cover. The cover has a coloured border.')}</p>
-            <p className="lf-caption"><FileText size={12} style={{ verticalAlign: -2 }} /> {t('“Make it a post” keeps the photos together as one post draft instead of a project.')}</p>
+            {[['Post', 'Its photos go to the work gallery, and it also becomes a draft post on the work (see its Build log tab).'], ['Gallery', 'Photos added to the work gallery only.'], ['Build log', 'All of a group’s build log posts become one draft post on the work.']].map(([r, d]) => <div key={r} className="lf-stack" style={{ gap: 2 }}><span style={{ fontSize: 14 }}>{t(r!)}</span><span className="lf-caption">{t(d!)}</span></div>)}
+            <p className="lf-caption"><Check size={12} style={{ verticalAlign: -2 }} /> {t('Click a photo in a group to make it the work’s cover. The cover has a coloured border.')}</p>
+            <p className="lf-caption"><FileText size={12} style={{ verticalAlign: -2 }} /> {t('“Make it a post” keeps the photos together as one post draft instead of a work.')}</p>
           </section>
         </aside>
       </div>
       {error && <Alert tone="danger" title={error} />}
-      <SelectionBar left={`${t.plural(live.reduce((n, g) => n + g.items.length, 0), word)} → ${[nProjects && t.plural(nProjects, 'project'), nPosts && t.plural(nPosts, 'post')].filter(Boolean).join(' · ') || t('nothing yet')}`}
-        sub={ungrouped.length ? t('{items} not grouped — each becomes its own project draft', { items: t.plural(ungrouped.length, word) }) : undefined}
+      <SelectionBar left={`${t.plural(live.reduce((n, g) => n + g.items.length, 0), word)} → ${[nProjects && t.plural(nProjects, 'work'), nPosts && t.plural(nPosts, 'post')].filter(Boolean).join(' · ') || t('nothing yet')}`}
+        sub={ungrouped.length ? t('{items} not grouped — each becomes its own work draft', { items: t.plural(ungrouped.length, word) }) : undefined}
         back={<LinkButton href={`/studio/import/${job.id}/select`} variant="ghost">{t('Back')}</LinkButton>}
-        next={<Button variant="primary" loading={busy} disabled={!live.length} onClick={() => void next()}>{t('Review projects')}</Button>} />
+        next={<Button variant="primary" loading={busy} disabled={!live.length} onClick={() => void next()}>{t('Review works')}</Button>} />
       <PickProject key={`${picking ?? 'none'}:${pickLog}`} open={!!picking} asLog={pickLog} projects={projects} current={groups.find((g) => g.id === picking)} onClose={() => setPicking(null)}
         onPick={(pid) => { if (picking) { if (pickLog) asBuildLog(picking, pid); else patch(picking, { mode: 'existing', targetProjectId: pid }); } setPicking(null); }} />
     </div>
@@ -326,7 +326,7 @@ function MoveMenu({ groups, here, onMove, onPost, onProject, onExclude }: { grou
       {groups.filter((g) => g.id !== here).map((g) => <MenuItem key={g.id} onClick={() => onMove(g.id)}>{t('Move to “{title}”', { title: g.title })}</MenuItem>)}
       {here && <MenuItem onClick={() => onMove(null)}>{t('Move to Not grouped')}</MenuItem>}
       <MenuSeparator />
-      {onProject && <MenuItem icon={<Plus size={16} />} onClick={onProject}>{t('Make it its own project')}</MenuItem>}
+      {onProject && <MenuItem icon={<Plus size={16} />} onClick={onProject}>{t('Make it its own work')}</MenuItem>}
       <MenuItem icon={<FileText size={16} />} onClick={onPost}>{t('Make it a post')}</MenuItem>
       <MenuItem danger onClick={onExclude}>{t('Leave it out')}</MenuItem>
     </DropdownMenu>
@@ -338,14 +338,14 @@ function PickProject({ open, asLog, projects, current, onClose, onPick }: { open
   const [q, setQ] = useState(''); const [sel, setSel] = useState<string | null>(current?.targetProjectId ?? null); const t = useT();
   const list = projects.filter((p) => p.title.toLowerCase().includes(q.trim().toLowerCase()));
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={asLog ? t('Use “{title}” as a build log', { title: current?.title ?? '' }) : t('Add “{title}” to a project', { title: current?.title ?? '' })} description={asLog ? t('Its posts become one build log entry (a draft post) on that project. The photos stay in that entry, not in the gallery. The project stays as it is otherwise.') : t('Its photos go into that project’s gallery and build log. The project stays as it is otherwise.')}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" disabled={!sel} onClick={() => sel && onPick(sel)}>{asLog ? t('Add as build log') : t('Add to project')}</Button></>}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={asLog ? t('Use “{title}” as a build log', { title: current?.title ?? '' }) : t('Add “{title}” to a work', { title: current?.title ?? '' })} description={asLog ? t('Its posts become one build log entry (a draft post) on that work. The photos stay in that entry, not in the gallery. The work stays as it is otherwise.') : t('Its photos go into that work’s gallery and build log. The work stays as it is otherwise.')}
+      footer={<><Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" disabled={!sel} onClick={() => sel && onPick(sel)}>{asLog ? t('Add as build log') : t('Add to work')}</Button></>}>
       <div className="lf-stack" style={{ gap: 10 }}>
-        <SearchInput value={q} onChange={(e) => setQ(e.currentTarget.value)} placeholder={t('Search your projects')} showHotkey={false} aria-label={t('Search your projects')} />
-        {projects.length === 0 ? <p className="lf-caption">{t('You don’t have a project yet. Keep “New project” instead.')}</p> : (
+        <SearchInput value={q} onChange={(e) => setQ(e.currentTarget.value)} placeholder={t('Search your works')} showHotkey={false} aria-label={t('Search your works')} />
+        {projects.length === 0 ? <p className="lf-caption">{t('You don’t have a work yet. Keep “New work” instead.')}</p> : (
           <div role="radiogroup" className="lf-stack lf-im-picklist" style={{ gap: 4 }}>
             {list.map((p) => <label key={p.id} className="lf-im-pick" data-on={sel === p.id || undefined}><Radio name="target" checked={sel === p.id} onChange={() => setSel(p.id)} /><span className="lf-stack" style={{ gap: 2 }}><b>{p.title}</b><span className="lf-caption">{t(p.status[0]!.toUpperCase() + p.status.slice(1))}</span></span></label>)}
-            {list.length === 0 && <p className="lf-caption">{t('No projects match.')}</p>}
+            {list.length === 0 && <p className="lf-caption">{t('No works match.')}</p>}
           </div>
         )}
       </div>

@@ -191,6 +191,7 @@ export class ModelViewer {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
+    this.controls.autoRotateSpeed = 1.5;
     this.controls.addEventListener('change', () => (this.dirty = true));
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -277,6 +278,11 @@ export class ModelViewer {
   }
   /** 끌어서 돌리기 켜기 · 끄기 */
   set orbit(on: boolean) { this.controls.enableRotate = on; }
+  /** 천천히 돌기 (S1 · SHW-07): 한 바퀴에 40초쯤. 끌고 있는 동안은 OrbitControls가 알아서 멈춘다 */
+  get autoRotate() { return this.controls.autoRotate; }
+  set autoRotate(on: boolean) { this.controls.autoRotate = on; this.dirty = true; }
+  /** 한 바퀴: 느리게 80초 · 보통 40초 · 빠르게 20초쯤 */
+  set rotateSpeed(s: 'slow' | 'medium' | 'fast') { this.controls.autoRotateSpeed = s === 'slow' ? 0.75 : s === 'fast' ? 3 : 1.5; }
   /** 부품 하나가 화면 가운데 오도록 */
   focus(id: string, ms = 450) {
     const box = this.boxOf(id);

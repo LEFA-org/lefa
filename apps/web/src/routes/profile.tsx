@@ -9,12 +9,13 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ProfileLinkList } from '@/components/ProfileLinks';
 import { shareLink } from '@/components/ShareButton';
+import { sendEvent } from '@/lib/events';
 import { FollowButton } from '@/components/SocialButtons';
 import { ProfileImportCta } from '@/components/studio/ImportShortcut';
 import { UrlTabs } from '@/components/UrlTabs';
 import { flagOf } from '@api/lib/countries';
 import { apiLoader } from '@/lib/api.server';
-import { title } from '@/lib/meta';
+import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { Button, DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
 import { logout } from '@/actions/auth';
@@ -28,9 +29,12 @@ import type { load } from '@api/loaders/profile';
 export const loader = apiLoader<typeof load>('profile');
 type Data = Awaited<ReturnType<typeof load>>;
 
-export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
-  ? title(`${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`, { description: d.p.bio.slice(0, 160), image: d.banner?.url })
-  : title('Profile');
+export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: Parameters<typeof originOf>[0] }) => {
+  if (!d) return title('Profile');
+  const name = `${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`; const description = d.p.bio.slice(0, 160);
+  return [...title(name, { description }),
+    ...share({ origin: originOf(matches), path: profileHref(d.p), title: name, description, type: 'profile', image: `/og/u/${d.p.handle ?? `~${d.p.id}`}.png?v=${cardVersion(d.p.displayName, d.p.avatarUrl, d.banner?.id)}` })];
+};
 
 export default function ProfilePage() {
   const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked } = useLoaderData<typeof loader>();
@@ -61,7 +65,7 @@ export default function ProfilePage() {
             <ProfileLinkList userId={p.id} links={p.links} />
           </div>
           <dl className="lf-profile-stats">
-            <div><dt>{t('Projects')}</dt><dd>{compact(p.projects)}</dd></div>
+            <div><dt>{t('Works')}</dt><dd>{compact(p.projects)}</dd></div>
             <div><dt>{t('Posts')}</dt><dd>{compact(p.posts)}</dd></div>
             <div><dt>{t('Followers')}</dt><dd>{compact(p.followers)}</dd></div>
             <div className="lf-hide-mobile"><dt>{t('Following')}</dt><dd>{compact(p.followingCount)}</dd></div>
@@ -78,10 +82,10 @@ export default function ProfilePage() {
         )}
 
         {p.isMe && p.projects < 3 && <ProfileImportCta />}
-        {!blocked && <UrlTabs label={t('Profile sections')} current={tab} tabs={[{ key: 'projects', label: t('Projects'), href: base, count: p.projects }, { key: 'posts', label: t('Posts'), href: `${base}?tab=posts`, count: p.posts }]} />}
+        {!blocked && <UrlTabs label={t('Profile sections')} current={tab} tabs={[{ key: 'projects', label: t('Works'), href: base, count: p.projects }, { key: 'posts', label: t('Posts'), href: `${base}?tab=posts`, count: p.posts }]} />}
         {projects && cats && (p.projects > 0 || p.isMe) && <GalleryToolbar categories={cats.map((c) => c.name)} total={projects.total} keep={[]} defaultSort="recent" />}
         {projects && (projects.items.length ? <div className="lf-grid">{projects.items.map((x) => <ProjectCard key={x.id} p={x} showStatus={p.isMe} />)}</div>
-          : <EmptyState title={p.isMe ? t('Share your first build') : t('No projects yet')} description={p.isMe ? t('Projects collect photos, a 3D model and build steps in one place.') : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">{t('New project')}</LinkButton> : undefined} />)}
+          : <EmptyState title={p.isMe ? t('Share your first build') : t('No works yet')} description={p.isMe ? t('Works collect photos, a 3D model and build steps in one place.') : undefined} actions={p.isMe ? <LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton> : undefined} />)}
         {posts && (posts.length ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title={t('No posts yet')} />)}
       </main>
     </>
@@ -99,7 +103,7 @@ function BlockedNotice({ userId, name }: { userId: string; name: string }) {
   };
   return (
     <EmptyState icon={<Ban size={20} />} title={t('You blocked {name}', { name })}
-      description={t('You won’t see their projects, posts or comments, and they can’t comment on, like or follow anything of yours.')}
+      description={t('You won’t see their works, posts or comments, and they can’t comment on, like or follow anything of yours.')}
       actions={<Button variant="secondary" onClick={unblock} disabled={busy}>{t('Unblock')}</Button>} />
   );
 }
@@ -107,10 +111,10 @@ function BlockedNotice({ userId, name }: { userId: string; name: string }) {
 /** 공유 · ⋯ 메뉴 (링크 복사 · 신고). 내 프로필이면 계정 메뉴도 — 휴대폰에는 머리의 계정 메뉴가 없어서 여기가 Studio · 주문 · 설정 · 로그아웃으로 가는 길이다 */
 function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean }) {
   const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer, commerce } = useRoot(); const t = useT();
-  const copy = async () => { await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: t('Link copied'), tone: 'success' }); };
+  const copy = async () => { sendEvent({ kind: 'share_clicked', target: { kind: 'profile', id: userId }, detail: 'copy-link' }); await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: t('Link copied'), tone: 'success' }); };
   return (
     <>
-      <IconButton variant="ghost" size="md" aria-label={t('Share profile')} icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast)} />
+      <IconButton variant="ghost" size="md" aria-label={t('Share profile')} icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast, t('Link copied'), { kind: 'profile', id: userId })} />
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" size="md" aria-label={t('More')} icon={<MoreHorizontal size={16} />} />}>
         <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>{t('Copy profile link')}</MenuItem>
         {isMe ? <>

@@ -119,19 +119,19 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
               <span className="lf-caption">{t('Drag to reorder · the first one is the cover · photos up to 20 MB, MP4 or WebM up to 100 MB')}</span>
               <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
             </div>
-            <Field label={t('Linked project')} optional helper={t('Linking a project shows it under the post and in its build log.')}>
+            <Field label={t('Linked work')} optional helper={t('Linking a work shows it under the post and in its build log.')}>
               <NativeSelect name="projectId" value={projectId} onChange={(e) => pickProject(e.target.value)}><option value="">{t('None')}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
             </Field>
           </section>
 
           <section className="lf-panel lf-stack lf-se__card" aria-label={t('Attach 3D model')}>
             <div className="lf-row lf-row--between" style={{ alignItems: 'flex-start' }}>
-              <div><h2 className="lf-h2">{t('Attach 3D model')}</h2><p className="lf-caption">{t('Pick one of your projects, then the version to show.')}</p></div>
+              <div><h2 className="lf-h2">{t('Attach 3D model')}</h2><p className="lf-caption">{t('Pick one of your works, then the version to show.')}</p></div>
               {version ? <Tag color="success" dot>{t('Ready')}</Tag> : null}
             </div>
             <div className="lf-two-col" style={{ gap: 16 }}>
-              <Field label={<span className="lf-pe__step"><b>1</b>{t('Project')}</span>}>
-                <NativeSelect value={projectId} onChange={(e) => pickProject(e.target.value)} aria-label={t('Project for the 3D model')}><option value="">{t('Choose a project')}</option>{projects.filter((p) => p.versions.length).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
+              <Field label={<span className="lf-pe__step"><b>1</b>{t('Work')}</span>}>
+                <NativeSelect value={projectId} onChange={(e) => pickProject(e.target.value)} aria-label={t('Work for the 3D model')}><option value="">{t('Choose a work')}</option>{projects.filter((p) => p.versions.length).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
               </Field>
               <Field label={<span className="lf-pe__step"><b>2</b>{t('Model version')}</span>}>
                 <NativeSelect name="revisionId" value={revisionId} onChange={(e) => { setRevisionId(e.target.value); setCamera(null); }} disabled={!project?.versions.length} aria-label={t('Model version')}>
@@ -142,8 +142,8 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
             <div className="lf-pe__loaded" data-on={!!version || undefined}>
               <span className="lf-pe__step"><b>3</b></span>
               {version ? <CheckCircle2 size={16} className="lf-success-text" /> : <Box size={16} className="lf-muted" />}
-              <div><div className="lf-se__rowtitle">{version ? t('Model loaded · {parts} · you can show it', { parts: t.plural(version.partCount ?? 0, 'part') }) : project && !project.versions.length ? t('This project has no converted model yet') : t('No model attached')}</div>
-                <div className="lf-caption">{t('Showing the model does not share the source file. Downloads follow the project settings.')}</div></div>
+              <div><div className="lf-se__rowtitle">{version ? t('Model loaded · {parts} · you can show it', { parts: t.plural(version.partCount ?? 0, 'part') }) : project && !project.versions.length ? t('This work has no converted model yet') : t('No model attached')}</div>
+                <div className="lf-caption">{t('Showing the model does not share the source file. Downloads follow the work settings.')}</div></div>
             </div>
           </section>
 
@@ -186,7 +186,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
                 {preview.media[0] && <img src={preview.media[0].url} alt="" className="lf-pe__hero" />}
                 {preview.media.length > 1 && <div className="lf-pe__thumbs">{preview.media.slice(1, 5).map((m) => <img key={m.id} src={m.url} alt="" />)}</div>}
                 <p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{body || <span className="lf-caption">{t('Your text shows here.')}</span>}</p>
-                {project && <div className="lf-pe__proj"><span className="lf-thumb" style={{ width: 40, height: 30 }}>{project.cover && <img src={project.cover} alt="" />}</span><div><b style={{ fontWeight: 500, fontSize: 13 }}>{project.title}</b><div className="lf-caption">{version ? `v${version.number} · ${t.plural(version.partCount ?? 0, 'part')}` : t('Linked project')}</div></div></div>}
+                {project && <div className="lf-pe__proj"><span className="lf-thumb" style={{ width: 40, height: 30 }}>{project.cover && <img src={project.cover} alt="" />}</span><div><b style={{ fontWeight: 500, fontSize: 13 }}>{project.title}</b><div className="lf-caption">{version ? `v${version.number} · ${t.plural(version.partCount ?? 0, 'part')}` : t('Linked work')}</div></div></div>}
               </article>
             )}
             {tab === 'focus' && (

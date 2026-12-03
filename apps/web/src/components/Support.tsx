@@ -20,7 +20,7 @@ export function ContactForm({ topics }: { topics: { value: string; label: string
     <div className="lf-stack" style={{ gap: 14 }}>
       {error && <Alert tone="danger" title={error} />}
       <Field label={t('What is it about?')}><NativeSelect value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">{t('Choose…')}</option>{topics.map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}</NativeSelect></Field>
-      <Field label={t('Message')} helper={t('We answer within 2 business days. Don’t include passwords or card numbers.')}><Textarea rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('My project was hidden but I think it was a mistake…')} /></Field>
+      <Field label={t('Message')} helper={t('We answer within 2 business days. Don’t include passwords or card numbers.')}><Textarea rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('My work was hidden but I think it was a mistake…')} /></Field>
       <Field label={t('Link')} optional><Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://lefa.app/projects/…" /></Field>
       <div><Button variant="primary" disabled={!topic || body.trim().length < 10} loading={pending} onClick={send}>{t('Send')}</Button></div>
     </div>

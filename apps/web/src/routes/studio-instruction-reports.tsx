@@ -41,7 +41,7 @@ export default function InstructionReports() {
         ))}
       </div>
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-        <QuerySelect name="project" value={filters.project} label={t('Project')} options={[['', t('All projects')], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
+        <QuerySelect name="project" value={filters.project} label={t('Work')} options={[['', t('All works')], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
       </div>
       {items.length === 0 ? <EmptyState icon={<BookOpenCheck size={20} />} title={t('No reports here')} description={t(status === 'open' ? 'When someone reports a problem in your instructions, it shows up here and you get a notification.' : 'Nothing with this status yet.')} /> : (
         <div className="lf-sf__split">

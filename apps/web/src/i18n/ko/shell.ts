@@ -17,7 +17,7 @@ export const shell: Catalog = {
   // 단위
   'unit:piece': '{n}개', 'unit:kind': '{n}종', 'unit:part': '부품 {n}개', 'unit:line': '{n}줄', 'unit:lot': '{n}로트', 'unit:item': '{n}개',
   'unit:comment': '댓글 {n}개', 'unit:like': '좋아요 {n}개', 'unit:save': '저장 {n}개', 'unit:follower': '팔로워 {n}명', 'unit:creator': '창작자 {n}명', 'unit:person': '{n}명',
-  'unit:project': '프로젝트 {n}개', 'unit:post': '게시물 {n}개', 'unit:photo': '사진 {n}장', 'unit:version': '버전 {n}개', 'unit:collection': '컬렉션 {n}개',
+  'unit:work': '작품 {n}개', 'unit:post': '게시물 {n}개', 'unit:photo': '사진 {n}장', 'unit:version': '버전 {n}개', 'unit:collection': '컬렉션 {n}개',
   'unit:day': '{n}일', 'unit:hour': '{n}시간', 'unit:minute': '{n}분', 'unit:step': '{n}단계', 'unit:pin': '핀 {n}개', 'unit:reply': '답글 {n}개', 'unit:view': '조회 {n}회',
   'unit:file': '파일 {n}개', 'unit:result': '결과 {n}개', 'unit:notification': '알림 {n}개', 'unit:group': '묶음 {n}개', 'unit:time': '{n}번',
 };

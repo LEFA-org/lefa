@@ -56,7 +56,7 @@ export default function ModelVersions() {
     <div className="lf-stack lf-sv" style={{ gap: 16 }}>
       <RefreshWhile active={busy} ms={2000} />
       <div className="lf-row lf-row--between lf-row--wrap">
-        <Breadcrumb items={[{ label: t('Projects'), href: '/studio/projects' }, { label: p.title, href: `/studio/projects/${p.id}` }, { label: t('Model versions') }]} />
+        <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title, href: `/studio/projects/${p.id}` }, { label: t('Model versions') }]} />
         <div className="lf-row">{versions.filter((v) => v.status === 'ready').length > 1 && <LinkButton size="sm" variant="ghost" href={`/studio/projects/${p.id}/versions/compare`}>{t('Compare versions')}</LinkButton>}<Button size="sm" variant="primary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>{t('Upload new version')}</Button></div>
       </div>
       <Alert tone="info" icon={<Info size={16} />} title={t('Old versions are never overwritten')}>{t('Each upload becomes a new snapshot, so comments pinned on it stay where they were.')}</Alert>
@@ -112,7 +112,7 @@ export default function ModelVersions() {
       )}
 
       <section className="lf-panel lf-stack" aria-label={t('Versions')} style={{ gap: 12 }}>
-        <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Versions')}</h2><span className="lf-caption">{t.plural(versions.length, 'version')}{current ? ` · ${t('v{v} is shown on the project page', { v: current.number })}` : ''}</span></div>
+        <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Versions')}</h2><span className="lf-caption">{t.plural(versions.length, 'version')}{current ? ` · ${t('v{v} is shown on the work page', { v: current.number })}` : ''}</span></div>
         {versions.length === 0 ? <p className="lf-caption">{t('No model yet. Upload a Studio, LDraw or Litor file below.')}</p> : (
           <div className="lf-sp__tablewrap">
             <table className="lf-table lf-sv__table">

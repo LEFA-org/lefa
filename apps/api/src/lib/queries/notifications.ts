@@ -156,7 +156,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       ? [data.guide?.reportKind && reportKindLabel(data.guide.reportKind), guideWhere(data.guide), data.excerpt && `“${data.excerpt}”`].filter(Boolean).join(' · ') || null : null;
     const excerpt = guide ?? (kind === 'like' ? (r.post_line as string | null) || null : kind === 'project_update' ? null : data.excerpt ?? null);
     const groupKey = kind === 'comment_like' && data.commentId ? `comment_like:${data.commentId}` : undefined;
-    const subject = kind === 'follow' || kind === 'like' ? null : title ?? (r.target_kind === 'post' ? 'your post' : 'your project');
+    const subject = kind === 'follow' || kind === 'like' ? null : title ?? (r.target_kind === 'post' ? 'your post' : 'your work');
     const verb = kind === 'instructions_report_update' ? GUIDE_UPDATE_VERB[data.guide?.status ?? ''] ?? VERB[kind]! : VERB[kind] ?? 'updated';
     return {
       ...base, actor, href: unavailable ? null : href, unavailable, verb, subject, excerpt, thumb: r.thumb ? `/files/${r.thumb}` : null,

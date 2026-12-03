@@ -14,7 +14,7 @@ import { FollowButton, LikeButton, SaveButton } from '@/components/SocialButtons
 import { addComment } from '@/actions/comments';
 import { useLoginPrompt } from '@/components/LoginPrompt';
 import { apiLoader } from '@/lib/api.server';
-import { title } from '@/lib/meta';
+import { originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, IconButton, Tag, Textarea, useToast } from '@/ui';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
@@ -25,11 +25,14 @@ import { OriginLine } from '@/components/OriginLine';
 export const loader = apiLoader<typeof load>('post');
 type Data = Awaited<ReturnType<typeof load>>;
 
-export const meta = ({ loaderData: d }: { loaderData?: Data }) => {
+// 공유 카드: 작품에 단 글이면 그 작품의 카드, 아니면 첫 사진, 없으면 기본 카드
+export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: Parameters<typeof originOf>[0] }) => {
   if (!d) return title('Post');
   const p = d.p;
   const t = p.project ? `${p.project.title} by ${p.author.displayName}` : `Post by ${p.author.displayName}`;
-  return [...title(t, { description: p.body.slice(0, 160), image: p.media[0]?.url }), { property: 'og:title', content: t }, { property: 'og:description', content: p.body.slice(0, 160) },
+  const photo = p.media.find((m) => m.kind === 'image')?.url;
+  return [...title(t, { description: p.body.slice(0, 160) }),
+    ...share({ origin: originOf(matches), path: `/posts/${p.id}`, title: t, description: p.body.slice(0, 160), type: 'article', image: p.project ? `/og/projects/${p.project.id}.png` : photo }),
     ...(d.indexable ? [] : [{ name: 'robots', content: 'noindex' }])]; // 누구에게나 공개된 글만 색인 (S1)
 };
 
@@ -52,7 +55,7 @@ function Article({ d }: { d: Data }) {
         <BackButton fallback="/explore" />
         <b>{t.ctx('Post', 'noun')}</b>
         <span className="lf-grow" />
-        <ShareButton path={base} />
+        <ShareButton path={base} target={{ kind: 'post', id: p.id }} />
         <PostMenu postId={p.id} mine={mine} author={p.author} />
       </header>
       <div className="lf-postpage__grid">
@@ -86,7 +89,7 @@ function Article({ d }: { d: Data }) {
           <div className="lf-post__actions lf-postpage__actions">
             <LikeButton postId={p.id} liked={p.liked} count={p.likes} />
             <a href="#comments" className="ult-button" data-variant="ghost" data-size="sm" aria-label={t.plural(count, 'comment')}><span className="ult-button__icon" aria-hidden><MessageCircle size={16} /></span><span className="ult-button__label">{compact(count)}</span></a>
-            <ShareButton path={base} />
+            <ShareButton path={base} target={{ kind: 'post', id: p.id }} />
             <span className="lf-grow" />
             <SaveButton kind="post" id={p.id} saved={p.saved} />
             <PostMenu postId={p.id} mine={mine} author={p.author} />
@@ -94,8 +97,8 @@ function Article({ d }: { d: Data }) {
           {can3d && p.project && (
             <p className="lf-caption lf-postpage__where"><Box size={12} aria-hidden />{' '}
               {d.modelPins
-                ? t('{n} 3D comments on this model live on the project “{title}”.', { n: d.modelPins, title: p.project.title })
-                : t('3D comments on this model go on the project “{title}”.', { title: p.project.title })}{' '}
+                ? t('{n} 3D comments on this model live on the work “{title}”.', { n: d.modelPins, title: p.project.title })
+                : t('3D comments on this model go on the work “{title}”.', { title: p.project.title })}{' '}
               <Link href={`${base}?mode=3d`} className="lf-link">{t('Open in 3D')}</Link></p>
           )}
           <Comments threads={comments} target={{ kind: 'post', id: p.id }} signedIn={signedIn} title={t('Comments on this post')}
@@ -107,22 +110,22 @@ function Article({ d }: { d: Data }) {
               <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
               <div className="lf-grow" style={{ minWidth: 0 }}>
                 <Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link>
-                {author && <div className="lf-caption">{[author.topCategory, t.plural(author.followers, 'follower'), t.plural(author.projects, 'project')].filter(Boolean).join(' · ')}</div>}
+                {author && <div className="lf-caption">{[author.topCategory, t.plural(author.followers, 'follower'), t.plural(author.projects, 'work')].filter(Boolean).join(' · ')}</div>}
               </div>
             </div>
             {author?.bio && <p className="lf-caption lf-authorcard__bio">{author.bio}</p>}
             {!mine && <FollowButton userId={p.author.id} following={p.authorFollowed} size="md" primary full />}
           </section>
           {p.project && (
-            <section className="lf-panel lf-stack lf-linked" aria-label={t('Linked project')}>
-              <span className="lf-caption">{t('Linked project')}</span>
+            <section className="lf-panel lf-stack lf-linked" aria-label={t('Linked work')}>
+              <span className="lf-caption">{t('Linked work')}</span>
               {p.project.cover && <Link href={`/projects/${p.project.id}`} className="lf-linked__cover"><img src={p.project.cover.url} alt="" /></Link>}
               <b>{p.project.title}</b>
               <div className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <Tag color={p.project.kind === 'buildable' ? 'success' : 'neutral'} dot>{t(p.project.kind === 'buildable' ? 'Buildable' : 'Showcase')}</Tag>
                 <span className="lf-caption">{[p.project.partCount ? t.plural(p.project.partCount, 'piece') : null, steps ? t.plural(steps, 'step') : null].filter(Boolean).join(' · ')}</span>
               </div>
-              <Link href={`/projects/${p.project.id}`} className="ult-button" data-variant="secondary" data-size="md" data-full><span className="ult-button__label">{t('View project')}</span><span className="ult-button__icon" aria-hidden><ArrowRight size={16} /></span></Link>
+              <Link href={`/projects/${p.project.id}`} className="ult-button" data-variant="secondary" data-size="md" data-full><span className="ult-button__label">{t('View work')}</span><span className="ult-button__icon" aria-hidden><ArrowRight size={16} /></span></Link>
             </section>
           )}
           {more.length > 0 && (
@@ -243,7 +246,7 @@ function Focus({ d }: { d: Data }) {
               const dy = e.clientY - g.y; const k = ORDER.indexOf(g.at);
               if (Math.abs(dy) < 8) setSheet(ORDER[(k + 1) % 3]!); else setSheet(ORDER[Math.max(0, Math.min(2, k + (dy < 0 ? 1 : -1)))]!);
             }}><i /></button>
-          <p className="lf-caption lf-focus__where"><Box size={12} aria-hidden /> {t('3D comments live on the project “{title}”, so everyone finds them in one place. Comments on the post itself are under the post.', { title: p.project!.title })}</p>
+          <p className="lf-caption lf-focus__where"><Box size={12} aria-hidden /> {t('3D comments live on the work “{title}”, so everyone finds them in one place. Comments on the post itself are under the post.', { title: p.project!.title })}</p>
           <Comments variant="panel" threads={comments} target={{ kind: 'project', id: p.project!.id }} signedIn={signedIn} title={t('3D comments on {title}', { title: p.project!.title })}
             authorId={p.author.id} resolverId={resolverId} stageRevisionId={p.revision!.id}
             onAttach={() => { setSheet('collapsed'); stage.current?.startComment(); }} onAttachReply={(r) => { setSheet('collapsed'); stage.current?.startComment(r); }} activePin={active}

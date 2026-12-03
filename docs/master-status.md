@@ -261,6 +261,20 @@
 | 14-08 | Missing | 실거래 게이트 |
 | 14-09 | Missing | 릴리스 운영 |
 
+## Creator Growth (S0 · S1) — 계획 `LEFA_Creator_Growth_Plan.md`
+
+디자인(Figma D1)을 먼저 확정한 뒤 그 프레임에 맞춰 개발한다. UI 문구는 "Work", 주소는 `/projects`를 그대로 둔다.
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| S0 | Done | 공개 판단을 `lib/visibility.ts` 한 곳으로(listed / reachable 구분), `analytics_events`(0042) + `recordEvent` + `POST /api/events`, 정책 `docs/analytics-events.md`. 숨김 · 정지된 작품의 모델이 남에게 열리던 구멍을 막음 |
+| S1-A | Done | 링크 공개(`projects.visibility`, 0043): 목록 · 검색 · 프로필 · sitemap에서 빠지고 주소로만 열린다. Studio 공개 범위 선택, `robots.txt` · `sitemap.xml` · noindex |
+| S1-B | Done | 판매 · 받기 링크(`external_links`, 0044, `/out/:id` 클릭 집계), 링크 신고, 이름 붙은 프로필 링크(최대 8, Website · Instagram · Rebrickable · Store · Social · Other). 링크 정책 `lib/link-policy.ts`(허용 도메인 목록은 비어 있음 — 사람이 정함) |
+| S1-C | Done | 작품 편집기 탭(Overview · Showcase · Parts · Links · Publish, `?tab=`), 쇼케이스 설정(자동 회전 · 속도 · 배경, 0045), Studio 사이드바(Works · Portfolio · Analytics · Community), 첫 작품 대시보드, My Works |
+| S1-D | Done | 영어 우선 랜딩 `/`, 공유 카드 `/og/*`(sharp), 작품 공유 메뉴, `landing_view` · `signup_completed` · `import_completed` · `share_clicked` 연결, 개인정보 초안 v0.3(법무 검토 전) |
+| S1-E | Done | Studio › Portfolio(`/studio/portfolio`): 배너 · 링크 · 대표 작품 · 작품 순서 · 컬렉션 순서(0046) · 공개 미리보기 |
+| S1 남은 것 | Partial | WE03 줄별 Change, WE04 인라인 링크 행, WE06 상태 일부, 모바일 sticky 저장 바, 작품 공유 메뉴의 QR, 3D 정보 문구. 운영에서 확인: CF-IPCountry · 방문자 IP · 공유 카드 일본어 글꼴. 사람: 개인정보 법무 검토 · 보관 기간 · 수신 거부, Founding Creators 신청 페이지 · 혜택, 허용 도메인 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

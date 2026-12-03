@@ -43,11 +43,8 @@ export function ExternalLinks({ projectId, links }: { projectId: string; links: 
   return (
     <section className="lf-panel lf-stack lf-se__card" aria-label={t('Sales and download links')}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <div className="lf-stack" style={{ gap: 4, minWidth: 0 }}>
-          <h2 className="lf-h2">{t('Sales and download links')}</h2>
-          <p className="lf-caption">{t('Send people to where they can download or buy this build — Rebrickable, Gumroad, your own shop. Payments happen on that site, not on Lefa.')}</p>
-        </div>
-        {editing !== 'new' && <Button size="sm" variant="secondary" leadingIcon={<Link2 size={14} />} disabled={full || pending} onClick={() => setEditing('new')}>{t('Add a link')}</Button>}
+        <h2 className="lf-h2">{links.length ? t('Links · {n}', { n: links.length }) : t('Sales and download links')}</h2>
+        {editing !== 'new' && links.length > 0 && <Button size="sm" variant="secondary" leadingIcon={<Link2 size={14} />} disabled={full || pending} onClick={() => setEditing('new')}>{t('Add a link')}</Button>}
       </div>
       {editing === 'new' && <LinkForm initial={EMPTY} busy={pending} submit={t('Add link')} onCancel={() => setEditing(null)}
         onSave={(d) => run(() => addExternalLink(projectId, d), () => setEditing(null))} />}
@@ -79,9 +76,17 @@ export function ExternalLinks({ projectId, links }: { projectId: string; links: 
           })}
         </ul>
       )}
-      {links.length === 0 && editing !== 'new' && <p className="lf-caption">{t('No links yet. Add one if this build is downloadable or for sale somewhere.')}</p>}
+      {/* 비었을 때 (D1 WE04empty) */}
+      {links.length === 0 && editing !== 'new' && (
+        <div className="lf-se__empty">
+          <span className="lf-fw__icon" aria-hidden><Link2 size={18} /></span>
+          <b>{t('No links yet')}</b>
+          <span className="lf-caption">{t('Link to your store, Rebrickable page or anywhere else people can get the instructions. Skip it if there’s nothing to link — the page works without.')}</span>
+          <Button variant="primary" leadingIcon={<Link2 size={14} />} disabled={pending} onClick={() => setEditing('new')}>{t('Add a link')}</Button>
+        </div>
+      )}
       <p className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>
-        {full ? t('That’s the most a project can have ({n}). Remove one to add another.', { n: MAX_EXTERNAL_LINKS }) : t('Up to {n} links. They show on your project page in this order, and visitors are told they’re leaving Lefa.', { n: MAX_EXTERNAL_LINKS })}
+        {full ? t('That’s the most a work can have ({n}). Remove one to add another.', { n: MAX_EXTERNAL_LINKS }) : t('Up to {n} links. They show on your work page in this order, and visitors are told they’re leaving Lefa.', { n: MAX_EXTERNAL_LINKS })}
       </p>
       {appealing?.hidden && <AppealDialog open onOpenChange={(o) => { if (!o) setAppealing(null); }} reason={appealing.hidden.reason} kind="link" send={(body) => appealDecision('link', appealing.id, body)} />}
     </section>

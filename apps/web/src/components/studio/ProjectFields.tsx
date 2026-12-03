@@ -38,8 +38,8 @@ export function KindField({ initial, form, onChange, ready }: { initial: string;
   const [kind, setKind] = useState(initial); const t = useT();
   return (
     <div>
-      <Field label={t('Project type')} helper={t('Buildable projects show a parts list and step-by-step instructions.')}>
-        <div><SegmentedControl aria-label={t('Project type')} value={kind} onValueChange={(v) => { setKind(v); onChange?.(); }} options={[{ value: 'showcase', label: t('Showcase') }, { value: 'buildable', label: t('Buildable') }]} /></div>
+      <Field label={t('Work type')} helper={t('Buildable works show a parts list and step-by-step instructions.')}>
+        <div><SegmentedControl aria-label={t('Work type')} value={kind} onValueChange={(v) => { setKind(v); onChange?.(); }} options={[{ value: 'showcase', label: t('Showcase') }, { value: 'buildable', label: t('Buildable') }]} /></div>
       </Field>
       {kind === 'buildable' && ready && <BuildableChecklist ready={ready} />}
       <input type="hidden" name="kind" value={kind} form={form} />
@@ -59,7 +59,7 @@ function BuildableChecklist({ ready }: { ready: BuildableReadiness }) {
   );
   return (
     <div className="lf-buildable-check" role="status" aria-label={t('Buildable checklist')}>
-      <p className="lf-caption" style={{ margin: '0 0 6px' }}>{ok ? t('Others see this project as Buildable.') : t('Until both are here, others see it as a Showcase.')}</p>
+      <p className="lf-caption" style={{ margin: '0 0 6px' }}>{ok ? t('Others see this work as Buildable.') : t('Until both are here, others see it as a Showcase.')}</p>
       <ul className="lf-stack" style={{ gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>
         {item(ready.parts, '3D model with a parts list', 'upload a model in Model versions and make it the current version')}
         {item(guide, 'Instructions or build steps', ready.draftInstructions ? 'your PDF shows once you publish changes' : 'add an instructions PDF, or upload a model that has steps')}
@@ -73,7 +73,7 @@ export function ProjectFields({ v, form, onChange }: { v?: { title: string; desc
   return (
     <>
       <Field label={t('Title')} required><Input name="title" form={form} defaultValue={v?.title} maxLength={120} required autoFocus={!v} /></Field>
-      <Field label={t('Description')} helper={t('What is it, how big, what was hard? Shown on the project page.')}><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
+      <Field label={t('Description')} helper={t('What is it, how big, what was hard? Shown on the work page.')}><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
       <div className="lf-two-col" style={{ gap: 16 }}>
         <Field label={t('Category')}><NativeSelect name="category" form={form} defaultValue={v?.category ?? ''} onChange={(e) => setCat(e.target.value)}><option value="">{t('Choose…')}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</NativeSelect></Field>
         <TagsField initial={v?.tags ?? []} form={form} onChange={onChange} category={cat} />
@@ -89,17 +89,49 @@ function Row({ title, help, children }: { title: string; help?: string; children
   return <div className="lf-se__row"><div><div className="lf-se__rowtitle">{t(title)}</div>{help && <div className="lf-caption">{t(help)}</div>}</div><div className="lf-se__rowctl">{children}</div></div>;
 }
 
-export function PermissionFields({ p, kind, form, onChange, rights, published, ready }: { p: ProjectPermissions; kind: string; form?: string; onChange?: () => void; rights?: { at: string; via: string } | null; published?: boolean; ready?: BuildableReadiness }) {
+export function WhoSelect({ name, value, label, form }: { name: string; value: string; label: string; form?: string }) {
   const t = useT();
-  const who = (name: string, value: string, label: string) => (
-    <NativeSelect name={name} form={form} defaultValue={value} aria-label={t(label)}><option value="everyone">{t('Everyone')}</option><option value="followers">{t('Followers only')}</option><option value="nobody">{t('Only me')}</option></NativeSelect>
+  return <NativeSelect name={name} form={form} defaultValue={value} aria-label={t(label)}><option value="everyone">{t('Everyone')}</option><option value="followers">{t('Followers only')}</option><option value="nobody">{t('Only me')}</option></NativeSelect>;
+}
+
+/** 편집기 Showcase 탭 (S1 · SHW-07 · D1 WE02): 공개 페이지의 3D가 처음에 천천히 도는지와 그 빠르기. 폼에는 on · off · slow|medium|fast로 보낸다 */
+export function RotateFields({ autoRotate, speed, form, onChange }: { autoRotate: boolean; speed: string; form?: string; onChange?: () => void }) {
+  const [on, setOn] = useState(autoRotate); const [v, setV] = useState(speed); const t = useT();
+  return (
+    <div className="lf-stack" style={{ gap: 12 }}>
+      <Switch checked={on} onChange={(e) => { setOn(e.target.checked); onChange?.(); }} label={t('Turn slowly when the view opens')} />
+      <input type="hidden" name="autoRotate" value={on ? 'on' : 'off'} form={form} />
+      <Field label={t('Speed')}>
+        <div><SegmentedControl aria-label={t('Speed')} value={v} onValueChange={(x) => { setV(x); onChange?.(); }} options={[{ value: 'slow', label: t('Slow') }, { value: 'medium', label: t('Medium') }, { value: 'fast', label: t('Fast') }]} /></div>
+      </Field>
+      <input type="hidden" name="rotateSpeed" value={v} form={form} />
+      <p className="lf-caption">{t('Visitors can pause it any time. It stops as soon as they touch the model, and it stays still for people who ask their device for less motion.')}</p>
+    </div>
   );
+}
+
+/** Showcase 탭: 3D 뒤의 배경 (D1 WE02) */
+export function BackgroundField({ initial, form, onChange }: { initial: string; form?: string; onChange?: () => void }) {
+  const [v, setV] = useState(initial); const t = useT();
+  const pick = (x: string) => { setV(x); onChange?.(); };
+  return (
+    <div className="lf-se__bgs" role="radiogroup" aria-label={t('Background')}>
+      {([['studio_light', 'Studio light'], ['studio_dark', 'Studio dark'], ['transparent', 'Transparent']] as const).map(([k, l]) => (
+        <button key={k} type="button" role="radio" aria-checked={v === k} className="lf-se__bg" data-on={v === k || undefined} onClick={() => pick(k)}>
+          <span className="lf-se__bgswatch" data-bg={k} aria-hidden />{t(l)}
+        </button>
+      ))}
+      <input type="hidden" name="background" value={v} form={form} />
+    </div>
+  );
+}
+
+export function PermissionFields({ p, form }: { p: ProjectPermissions; form?: string }) {
+  const t = useT();
   const license = LICENSES.includes(p.license) ? LICENSES : [p.license, ...LICENSES];
   return (
     <div className="lf-stack" style={{ gap: 4 }}>
-      <KindField initial={kind} form={form} onChange={onChange} ready={ready} />
-      <Row title="Who can view the 3D model">{who('viewModel', p.viewModel, 'Who can view the 3D model')}</Row>
-      <Row title="Who can see the parts list" help="If hidden, the model still shows but part names and numbers don’t.">{who('viewParts', p.viewParts, 'Who can see the parts list')}</Row>
+      <Row title="Who can view the 3D model"><WhoSelect name="viewModel" value={p.viewModel} label="Who can view the 3D model" form={form} /></Row>
       <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.">
         <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label={t('Download the model file')}><option value="not_shared">{t('Not shared')}</option><option value="everyone">{t('Anyone can download')}</option></NativeSelect>
       </Row>
@@ -111,11 +143,19 @@ export function PermissionFields({ p, kind, form, onChange, rights, published, r
       <Row title="License" help="You keep the copyright. This tells others what they may do.">
         <NativeSelect name="license" form={form} defaultValue={p.license} aria-label={t('License')}>{license.map((l) => <option key={l} value={l}>{t(l)}</option>)}</NativeSelect>
       </Row>
-      <div className="lf-se__rights">
-        <Checkbox name="rightsConfirmed" form={form} defaultChecked={!!rights} disabled={!!rights && published} onChange={onChange}
-          label={`${t('I made this, or I have the right to share it and these files.')} ${rights ? t(rights.via === 'litor' ? 'Confirmed {date} from Litor.' : 'Confirmed {date}.', { date: t.date(rights.at, { day: 'numeric', month: 'short', year: 'numeric' }) }) : t('Needed before you publish.')}`} />
-        {rights && published && <input type="hidden" name="rightsConfirmed" form={form} value="on" />}
-      </div>
+    </div>
+  );
+}
+
+/** 권리 확인 (13-06 · D1 WE05 "Before you publish"): 폼에 함께 저장되고, 처음 공개할 때 Publish가 이 값을 쓴다. 공개한 뒤에는 풀 수 없다 */
+export function RightsCheck({ rights, published, form, onToggle }: { rights?: { at: string; via: string } | null; published?: boolean; form?: string; onToggle?: (on: boolean) => void }) {
+  const t = useT();
+  return (
+    <div className="lf-se__rights">
+      <Checkbox name="rightsConfirmed" form={form} defaultChecked={!!rights} disabled={!!rights && published} onChange={(e) => onToggle?.(e.currentTarget.checked)}
+        label={`${t('I made this, or I have the right to share it and its files.')}${rights ? ` ${t(rights.via === 'litor' ? 'Confirmed {date} from Litor.' : 'Confirmed {date}.', { date: t.date(rights.at, { day: 'numeric', month: 'short', year: 'numeric' }) })}` : ''}`} />
+      {rights && published && <input type="hidden" name="rightsConfirmed" form={form} value="on" />}
+      {!rights && <p className="lf-caption">{t('Confirm this to publish. You only do it once per work.')}</p>}
     </div>
   );
 }

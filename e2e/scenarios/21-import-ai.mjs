@@ -46,7 +46,7 @@ export default {
     // 묶기: AI 묶음 — 성 세 글은 한 작품, 확실하지 않은 글은 묶지 않는다
     await p.getByRole('button', { name: 'Suggest with AI' }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Group with AI' }).click();
-    await p.getByText('AI grouped 3 posts into 1 project').waitFor({ timeout: 30000 });
+    await p.getByText('AI grouped 3 posts into 1 work').waitFor({ timeout: 30000 });
     expect(await p.getByText('AI suggested', { exact: true }).count() === 1, 'expected one AI group');
     expect(await p.getByRole('region', { name: 'Not grouped' }).getByText('Sunday market haul').count(), 'the unsure post was grouped');
     await shot('grouped');

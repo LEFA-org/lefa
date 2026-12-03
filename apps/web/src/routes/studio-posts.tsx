@@ -44,14 +44,14 @@ export default function StudioPosts() {
       <div className="lf-row lf-row--wrap" style={{ gap: 12 }}>
         <QuerySearch value={q} placeholder={t('Search your posts')} />
         <QuerySelect name="type" value={type} label={t('Type')} options={[['', t('All types')], ['progress', t('Progress')], ['showcase', t('Showcase')], ['general', t('General')]]} />
-        <QuerySelect name="project" value={project} label={t('Project')} options={[['', t('All projects')], ...projects.map((p) => [p.id, p.title] as [string, string]), ['none', t('No project')]]} />
+        <QuerySelect name="project" value={project} label={t('Work')} options={[['', t('All works')], ...projects.map((p) => [p.id, p.title] as [string, string]), ['none', t('No work')]]} />
       </div>
       {list.length === 0 ? (counts.all === 0
         ? <EmptyState title={t('No posts yet')} description={t('Share progress, ask for feedback, or show the finished build.')} actions={<LinkButton href="/studio/posts/new" variant="primary">{t('New post')}</LinkButton>} />
         : <EmptyState title={t('No posts match')} description={t('Try another word or filter.')} actions={<LinkButton href="/studio/posts">{t('Clear filters')}</LinkButton>} />) : (
         <div className="lf-sp__tablewrap">
           <table className="lf-table lf-sp__table">
-            <thead><tr><th>{t.ctx('Post', 'noun')}</th><th>{t('Type')}</th><th>{t('Project')}</th><th>3D</th><th>{t('Visibility')}</th><th>{t('Updated')}</th><th aria-label={t('Actions')} /></tr></thead>
+            <thead><tr><th>{t.ctx('Post', 'noun')}</th><th>{t('Type')}</th><th>{t('Work')}</th><th>3D</th><th>{t('Visibility')}</th><th>{t('Updated')}</th><th aria-label={t('Actions')} /></tr></thead>
             <tbody>{list.map((p) => (
               <tr key={p.id}>
                 <td><Link href={`/studio/posts/${p.id}`} className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{p.thumb && <img src={p.thumb} alt="" />}</span>

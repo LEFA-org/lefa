@@ -47,7 +47,7 @@ describe.skipIf(!url)('external links', () => {
   });
 
   it('lets only the owner add links, and checks every address with the link policy', async () => {
-    expect(await add(proj.pub, { kind: 'free', url: 'https://rebrickable.com/mocs/MOC-1/', label: 'Rebrickable' }, who.fan)).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect(await add(proj.pub, { kind: 'free', url: 'https://rebrickable.com/mocs/MOC-1/', label: 'Rebrickable' }, who.fan)).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect(await add(proj.pub, { kind: 'free', url: 'https://rebrickable.com/mocs/MOC-1/' }, null)).toEqual({ error: 'Log in first.' });
     for (const [bad, error] of [
       ['http://gumroad.com/l/x', 'Links need to start with https://.'],
@@ -83,17 +83,17 @@ describe.skipIf(!url)('external links', () => {
 
   it('edits, reorders and removes, but only for the owner and only with the full set', async () => {
     const [a, b, c] = await linksOf(proj.pub);
-    expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'https://gumroad.com/l/castle', label: 'Gumroad', saleStatus: 'available' }], who.fan)).data).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'https://gumroad.com/l/castle', label: 'Gumroad', saleStatus: 'available' }], who.fan)).data).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'ftp://gumroad.com' }], who.owner)).data).toEqual({ error: 'Links need to start with https://.' });
     expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'https://gumroad.com/l/castle', label: 'Gumroad', saleStatus: 'available' }], who.owner)).data).toMatchObject({ ok: true });
-    expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, b!.id]], who.fan)).data).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, b!.id]], who.fan)).data).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id]], who.owner)).data).toEqual({ error: 'The links changed while you were editing. Reload and try again.' });
     const other = (await linksOf(proj.draft))[0]!.id;
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, other]], who.owner)).data).toMatchObject({ error: expect.any(String) });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, a!.id]], who.owner)).data).toMatchObject({ error: expect.any(String) });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, b!.id]], who.owner)).data).toMatchObject({ ok: true });
     expect((await linksOf(proj.pub)).map((l) => l.label)).toEqual(['Photos', 'Rebrickable', 'Gumroad']);
-    expect((await rpc('external-links', 'removeExternalLink', [c!.id], who.fan)).data).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect((await rpc('external-links', 'removeExternalLink', [c!.id], who.fan)).data).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect(await linksOf(proj.pub)).toHaveLength(3);
   });
 
@@ -199,7 +199,7 @@ describe.skipIf(!url)('external links', () => {
       expect(await save([['linksSent', '1'], ...row('shop', 'My shop', 'shop.example.com/me'), ...row('social', '', 'https://www.instagram.com/me')], who.owner)).toMatchObject({ ok: true });
       expect(await stored()).toEqual([{ kind: 'shop', label: 'My shop', url: 'https://shop.example.com/me' }, { kind: 'social', label: 'instagram.com', url: 'https://www.instagram.com/me' }]);
       expect(await save([['linksSent', '1'], ...row('website', 'x', 'javascript:alert(1)')], who.owner)).toEqual({ error: 'Links need to start with https://.' });
-      expect(await save([['linksSent', '1'], ...[0, 1, 2, 3, 4].flatMap((i) => row('website', '', `https://s${i}.example.com`))], who.owner)).toEqual({ error: 'You can add up to 4 links.' });
+      expect(await save([['linksSent', '1'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => row('website', '', `https://s${i}.example.com`))], who.owner)).toEqual({ error: 'You can add up to 8 links.' });
       expect(await stored()).toHaveLength(2); // 틀리면 아무것도 바꾸지 않는다
       // 링크 칸을 보내지 않은 저장(다른 칸만)은 링크를 건드리지 않는다
       expect(await save([], who.owner)).toMatchObject({ ok: true });

@@ -24,13 +24,13 @@ import { useBuildProgress } from '@/components/assembly/useBuildProgress';
 import { BuildReady } from '@/components/parts/BuildReady';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ProjectLinks } from '@/components/ProjectLinks';
-import { ShareButton, shareLink } from '@/components/ShareButton';
+import { ShareMenu, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
 import { UrlPagination } from '@/components/UrlPagination';
 import { apiLoader } from '@/lib/api.server';
-import { title } from '@/lib/meta';
+import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
+import { Alert, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
 import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
@@ -41,10 +41,14 @@ type Data = Awaited<ReturnType<typeof load>>;
 type Project = NonNullable<Awaited<ReturnType<typeof projectById>>>;
 type Bom = NonNullable<Awaited<ReturnType<typeof bom>>>;
 
-// 링크 공개 · 초안 · 비공개는 검색엔진이 색인하지 않는다 (S1)
-export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
-  ? [...title(`${d.p.title} by ${d.p.owner.displayName}`, { description: d.p.description.slice(0, 160), image: d.p.cover?.url }), ...(d.p.listed ? [] : [{ name: 'robots', content: 'noindex' }])]
-  : title('Project');
+// 링크 공개 · 초안 · 비공개는 검색엔진이 색인하지 않는다 (S1). 공유 카드는 서버가 그린 것 (/og/projects/:id.png — 볼 수 없으면 기본 카드)
+export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: Parameters<typeof originOf>[0] }) => {
+  if (!d) return title('Project');
+  const name = `${d.p.title} by ${d.p.owner.displayName}`; const description = d.p.description.slice(0, 160);
+  return [...title(name, { description }),
+    ...share({ origin: originOf(matches), path: `/projects/${d.p.id}`, title: name, description, type: 'article', image: `/og/projects/${d.p.id}.png?v=${cardVersion(d.p.title, d.p.owner.displayName, d.p.cover?.id)}` }),
+    ...(d.p.listed ? [] : [{ name: 'robots', content: 'noindex' }])];
+};
 
 // 날짜는 서버 · 브라우저가 같게 (UTC)
 const day = (t: T, iso: string) => t.date(iso, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -60,6 +64,7 @@ export default function ProjectPage() {
   const href = (tb: Tab, extra = '') => `${base}${tb === 'overview' ? (extra ? `?${extra.slice(1)}` : '') : `?tab=${tb}${extra}`}`;
   const [lightbox, setLightbox] = useState<number | null>(null);
   const meta = [specs.pieces != null && t.plural(specs.pieces, 'piece'), specs.steps && t.plural(specs.steps, 'step'), p.category].filter(Boolean).join(' · ');
+  const card = `/og/projects/${p.id}.png?v=${cardVersion(p.title, p.owner.displayName, p.cover?.id)}`; const target = { kind: 'project' as const, id: p.id };
   const count = (tb: Tab) => (tb === 'gallery' ? counts.gallery : tb === 'log' ? counts.log : tb === 'parts' ? counts.parts : tb === 'builds' ? counts.builds : 0);
 
   return (
@@ -70,6 +75,12 @@ export default function ProjectPage() {
         <Link href={profileHref(p.owner)}>{p.owner.displayName}</Link><ChevronRight size={14} aria-hidden />
         <span aria-current="page">{p.title}</span>
       </nav>
+      {/* 링크 공개 (Figma D1 P02 Unlisted): 주인에게만 — 누가 볼 수 있는지 알린다 */}
+      {p.isOwner && p.status === 'published' && p.visibility === 'unlisted' && (
+        <Alert tone="info" className="lf-proj-unlisted" title={t('Only people with the link can see this work')}>
+          {t('You’re the only one who sees this note. The work is hidden from search, Explore and your profile, and search engines are asked not to list it.')}
+        </Alert>
+      )}
 
       <section className="lf-proj-hero">
         <div className="lf-proj-hero__media">
@@ -84,7 +95,7 @@ export default function ProjectPage() {
             <BackButton fallback="/explore?view=gallery" overlay />
             <span className="lf-grow" />
             <SaveButton kind="project" id={p.id} saved={p.saved} overlay />
-            <ShareButton path={base} overlay />
+            <ShareMenu path={base} target={target} card={card} title={p.title} overlay />
           </div>
         </div>
         <div className="lf-proj-info">
@@ -117,13 +128,13 @@ export default function ProjectPage() {
           <div className="lf-proj-actions">
             <SaveButton kind="project" id={p.id} saved={p.saved} />
             {!p.isOwner && <AddToCollection projectId={p.id} />}
-            <ShareButton path={base} />
+            <ShareMenu path={base} target={target} card={card} title={p.title} />
             <MoreMenu p={p} canParts={!!access?.canParts && !!sel} revisionId={sel?.id ?? null} />
           </div>
         </div>
       </section>
 
-      <nav className="lf-proj-tabs lf-scroll-x" aria-label={t('Project sections')}>
+      <nav className="lf-proj-tabs lf-scroll-x" aria-label={t('Work sections')}>
         {tabs.map(([tb, l]) => (
           <Link key={tb} href={href(tb)} scroll={false} aria-current={tab === tb ? 'page' : undefined}>
             {t(l)}{count(tb) > 0 && <span className="lf-proj-tabs__count">{t.num(count(tb))}</span>}
@@ -159,11 +170,11 @@ function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; 
   return (
     <>
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label={t('More')} />}>
-        <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast, t('Link copied'))}>{t('Copy link')}</MenuItem>
+        <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast, t('Link copied'), { kind: 'project', id: p.id })}>{t('Copy link')}</MenuItem>
         {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>{t('Download BOM · CSV')}</MenuItem>}
-        {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit project')}</MenuItem>}
+        {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit work')}</MenuItem>}
         {/* 13-02: 프로젝트 신고 */}
-        {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report project')}</MenuItem>}
+        {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report work')}</MenuItem>}
       </DropdownMenu>
       {!p.isOwner && <ReportDialog kind="project" targetId={p.id} userId={p.owner.id} name={p.owner.displayName} open={reporting} onOpenChange={setReporting} />}
     </>
@@ -222,7 +233,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
 
       {counts.log > 0 && <section className="lf-proj-ov__log lf-stack" aria-label={t('Build Log')}>
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Build Log')}</h2><span className="lf-caption">{t.plural(counts.log, 'post')}</span></div>
-        {posts.length === 0 ? <p className="lf-caption">{t('No updates yet. Progress posts linked to this project show up here.')}</p> : posts.map((x) => (
+        {posts.length === 0 ? <p className="lf-caption">{t('No updates yet. Progress posts linked to this work show up here.')}</p> : posts.map((x) => (
           <article key={x.id} className="lf-proj-logrow">
             <Link href={`/posts/${x.id}`} className="lf-proj-logrow__thumb" aria-label={t('Open build log post from {date}', { date: shortDay(t, x.createdAt) })}>{x.media[0] ? <img src={x.media[0].url} alt="" loading="lazy" /> : <Box size={18} />}</Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
@@ -328,7 +339,7 @@ const KINDS: [Kind, string][] = [['all', 'All'], ['image', 'Photos'], ['render',
 const duration = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function Gallery({ media, onOpen }: { media: MediaRef[]; onOpen: (m: MediaRef) => void }) {
   const [kind, setKind] = useState<Kind>('all'); const t = useT();
-  if (!media.length) return <EmptyState icon={<Camera size={20} />} title={t('No photos yet')} description={t('Photos from this project’s posts show up here.')} />;
+  if (!media.length) return <EmptyState icon={<Camera size={20} />} title={t('No photos yet')} description={t('Photos from this work’s posts show up here.')} />;
   const n = (k: Kind) => (k === 'all' ? media.length : media.filter((m) => m.kind === k).length);
   const shown = kind === 'all' ? media : media.filter((m) => m.kind === kind);
   return (
@@ -354,7 +365,7 @@ function Gallery({ media, onOpen }: { media: MediaRef[]; onOpen: (m: MediaRef) =
 type LogPost = NonNullable<Data['log']>[number];
 function BuildLog({ projectId, isOwner, posts }: { projectId: string; isOwner: boolean; posts: LogPost[] }) {
   const [order, setOrder] = useState<'new' | 'old'>('new'); const t = useT();
-  if (!posts.length) return <EmptyState title={t('No updates yet')} description={t('Progress posts linked to this project show up here.')} actions={isOwner ? <LinkButton href={`/studio/posts/new?project=${projectId}`} variant="primary">{t('Post an update')}</LinkButton> : undefined} />;
+  if (!posts.length) return <EmptyState title={t('No updates yet')} description={t('Progress posts linked to this work show up here.')} actions={isOwner ? <LinkButton href={`/studio/posts/new?project=${projectId}`} variant="primary">{t('Post an update')}</LinkButton> : undefined} />;
   const list = order === 'new' ? posts : [...posts].reverse();
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
@@ -467,7 +478,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
     <div className="lf-detail__grid">
       <div className="lf-detail__stage lf-stack">
         <ModelStage revisionId={sel.id} target={{ kind: 'project', id: p.id }} pins={data?.pins ?? []} pin={pin ? Number(pin) : undefined} signedIn={!!viewerId} canAnnotate={canAnnotate}
-          outdated={sel.isCurrent ? null : { latestHref: `/projects/${p.id}?tab=3d` }} initialPose={pose} initialShot={shot} ownerProjectId={p.isOwner ? p.id : null} initialPart={part} defaultView={sel.camera ?? null} />
+          outdated={sel.isCurrent ? null : { latestHref: `/projects/${p.id}?tab=3d` }} initialPose={pose} initialShot={shot} ownerProjectId={p.isOwner ? p.id : null} initialPart={part} defaultView={sel.camera ?? null} autoRotate={p.showcase.autoRotate} rotateSpeed={p.showcase.speed} background={p.showcase.background} />
         {ready.length > 1 && (
           <nav className="lf-row lf-row--wrap" aria-label={t('Versions')}>
             <span className="lf-caption">{t('Version')}</span>

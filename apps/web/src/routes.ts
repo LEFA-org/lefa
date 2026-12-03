@@ -3,8 +3,6 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 // 화면 목록. 화면마다 데이터는 apps/api/src/loaders/<같은 이름>.ts가 읽는다
 // 공개 화면(검색엔진이 읽는 곳)은 loader로 서버에서 그리고, 로그인해야 보는 화면은 clientLoader로 브라우저에서 읽는다
 export default [
-  index('routes/home.tsx'),
-
   // 가입 직후 세 단계: 화면 전체 (머리 · 가운데 카드 없이)
   route('welcome', 'routes/welcome.tsx'),
 
@@ -20,7 +18,8 @@ export default [
   ]),
 
   layout('routes/site.tsx', [
-    // 공개
+    // 공개 — /는 처음 온 사람의 랜딩 (로그인했으면 Explore로)
+    index('routes/home.tsx'),
     route('explore', 'routes/explore.tsx'),
     route('search', 'routes/search.tsx'),
     route('creators', 'routes/creators.tsx'),
@@ -83,6 +82,7 @@ export default [
       route('posts/:id', 'routes/studio-post.tsx'),
       route('feedback', 'routes/studio-feedback.tsx'),
       route('instruction-reports', 'routes/studio-instruction-reports.tsx'),
+      route('portfolio', 'routes/studio-portfolio.tsx'), // STUDIO_PORTFOLIO_PATH (lib/paths)
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),
       route('import/new/:provider', 'routes/studio-import-source.tsx'),

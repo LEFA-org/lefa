@@ -17,7 +17,7 @@ export const shell: Catalog = {
   // 単位
   'unit:piece': '{n}個', 'unit:kind': '{n}種類', 'unit:part': 'パーツ{n}個', 'unit:line': '{n}行', 'unit:lot': '{n}ロット', 'unit:item': '{n}件',
   'unit:comment': 'コメント{n}件', 'unit:like': 'いいね{n}件', 'unit:save': '保存{n}件', 'unit:follower': 'フォロワー{n}人', 'unit:creator': 'クリエイター{n}人', 'unit:person': '{n}人',
-  'unit:project': 'プロジェクト{n}件', 'unit:post': '投稿{n}件', 'unit:photo': '写真{n}枚', 'unit:version': 'バージョン{n}件', 'unit:collection': 'コレクション{n}件',
+  'unit:work': '作品{n}件', 'unit:post': '投稿{n}件', 'unit:photo': '写真{n}枚', 'unit:version': 'バージョン{n}件', 'unit:collection': 'コレクション{n}件',
   'unit:day': '{n}日', 'unit:hour': '{n}時間', 'unit:minute': '{n}分', 'unit:step': '{n}ステップ', 'unit:pin': 'ピン{n}個', 'unit:reply': '返信{n}件', 'unit:view': '閲覧{n}回',
   'unit:file': 'ファイル{n}件', 'unit:result': '結果{n}件', 'unit:notification': '通知{n}件', 'unit:group': 'グループ{n}件', 'unit:time': '{n}回',
 };

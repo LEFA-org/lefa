@@ -16,7 +16,9 @@
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "nodemailer": "^10.6.2",
+    "sharp": "^0.35.6",
     "superjson": "^2.2.7",
+    "wanted-sans": "1.0.3",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {

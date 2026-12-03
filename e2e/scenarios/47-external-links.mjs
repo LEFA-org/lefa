@@ -1,7 +1,7 @@
-// 작품의 판매 · 받기 링크 (S1 · EXT): Studio에서 더하고(https만) 순서 · 상태를 바꾸고 → 공개 페이지의 "Get this build"가 /out을 거쳐 나간다 →
+// 작품의 판매 · 받기 링크 (S1 · EXT): Studio에서 더하고(https만) 순서 · 상태를 바꾸고 → 공개 페이지의 "Elsewhere"가 /out을 거쳐 나간다 →
 // 사람이 누른 것만 Studio에 센다 → 다른 사람이 링크를 신고하고 운영자가 숨기면 공개 페이지에서 사라진다 → 프로필 링크는 이름 붙은 줄로 저장된다
 import { fileURLToPath } from 'node:url';
-import { publishProject } from '../lib.mjs';
+import { editorTab, publishProject } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 export default {
@@ -21,12 +21,13 @@ export default {
     // 사진 있는 프로젝트를 만든다
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', `E2E Links ${stamp}`); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const projectId = p.url().match(/projects\/([0-9a-f-]{36})/)[1];
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
 
     // Studio › Sales and download links: http는 받지 않는다 → https로 고쳐 추가
+    await editorTab(p, 'Links');
     const links = p.getByRole('region', { name: 'Sales and download links' });
     const addLink = async (type, name, url) => {
       await links.getByRole('button', { name: 'Add a link' }).click();
@@ -60,14 +61,14 @@ export default {
 
     // 공개 페이지: 순서대로, 버튼은 /out으로 · 다른 사이트로 간다는 안내 · 주인에게는 신고 버튼이 없다
     await p.goto(`${base}/projects/${projectId}`, { waitUntil: 'networkidle' });
-    const block = p.getByRole('region', { name: 'Get this build' });
+    const block = p.getByRole('region', { name: 'Elsewhere' });
     await block.waitFor({ timeout: 8000 });
     const buttons = block.locator('a[href^="/out/"]');
     expect((await buttons.count()) === 2, 'the project page does not show both links');
-    expect((await buttons.nth(0).innerText()).includes('Download') && (await buttons.nth(1).innerText()).includes('Visit'), 'the call to action does not follow the link type and status');
+    expect((await buttons.nth(0).innerText()).includes('Free') && (await buttons.nth(1).innerText()).includes('Sold out'), 'the badge does not follow the link type and status');
     const rel = await buttons.nth(0).getAttribute('rel');
     expect(['noopener', 'noreferrer', 'nofollow', 'ugc'].every((r) => rel.split(' ').includes(r)) && (await buttons.nth(0).getAttribute('target')) === '_blank', `outbound link rel/target are wrong: ${rel}`);
-    await block.getByText('These links take you to other sites.', { exact: false }).waitFor();
+    await block.getByText('Opens another site.', { exact: false }).waitFor();
     expect(!(await block.getByRole('button', { name: /^Report the/ }).count()), 'the owner can report their own link');
     await shot(p, 'public');
 
@@ -80,7 +81,7 @@ export default {
     const seen = await visitor.request.get(`${base}${out}`, { maxRedirects: 0 });
     expect(seen.status() === 302, 'a visitor is not redirected');
     await visitor.close();
-    await p.goto(`${base}/studio/projects/${projectId}`);
+    await p.goto(`${base}/studio/projects/${projectId}?tab=links`);
     await links.getByRole('listitem', { name: 'Rebrickable' }).getByText('1 click').waitFor({ timeout: 8000 });
     expect(await links.getByRole('listitem', { name: gumroad }).getByText('0 clicks').count() === 1, 'the untouched link has clicks');
 
@@ -101,9 +102,9 @@ export default {
     await staff.q.getByRole('heading', { name: 'Hidden' }).waitFor({ timeout: 8000 });
     await shot(staff.q, 'ops');
     await fan.q.goto(`${base}/projects/${projectId}`, { waitUntil: 'networkidle' });
-    await fan.q.getByRole('region', { name: 'Get this build' }).waitFor({ timeout: 8000 });
+    await fan.q.getByRole('region', { name: 'Elsewhere' }).waitFor({ timeout: 8000 });
     expect(!(await fan.q.getByText(gumroad).count()), 'the hidden link still shows on the project page');
-    await p.goto(`${base}/studio/projects/${projectId}`);
+    await p.goto(`${base}/studio/projects/${projectId}?tab=links`);
     await links.getByRole('listitem', { name: gumroad }).getByText('Hidden by Lefa — Spam or advertising').waitFor({ timeout: 8000 });
     await staff.ctx.close(); await fan.ctx.close();
 
@@ -113,7 +114,7 @@ export default {
     const fieldset = p.getByRole('group', { name: /^Links/ });
     await fieldset.getByRole('button', { name: 'Add a link' }).click();
     const row = fieldset.getByRole('group').last();
-    await row.locator('select[name=linkKind]').selectOption({ label: 'Shop' });
+    await row.locator('select[name=linkKind]').selectOption({ label: 'Store' });
     await row.locator('input[name=linkLabel]').fill('My E2E shop');
     await row.locator('input[name=linkUrl]').fill('ftp://shop.example.com');
     await row.locator('input[name=linkLabel]').focus(); // 칸을 떠나면 바로 알려 준다

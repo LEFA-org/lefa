@@ -18,7 +18,7 @@ export default function EditPost() {
     <div className="lf-stack" style={{ gap: 16 }}>
       <PostEditor key={post.id} initial={post} projects={projects} viewer={viewer} />
       <section className="lf-se__danger" aria-label={t('Delete post')}>
-        <div><div className="lf-se__rowtitle">{t('Delete this post')}</div><p className="lf-caption">{t('Removes the post and its comments. The linked project stays.')}</p></div>
+        <div><div className="lf-se__rowtitle">{t('Delete this post')}</div><p className="lf-caption">{t('Removes the post and its comments. The linked work stays.')}</p></div>
         <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={t('Delete this post and its comments?')} action={deletePost.bind(null, post.id)}>{t('Delete')}</ActionButton>
       </section>
     </div>

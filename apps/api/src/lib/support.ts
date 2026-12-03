@@ -5,7 +5,7 @@ import { db } from './db';
 import { LIMITS, rateLimited } from './limits';
 import { audit } from './moderation';
 
-export const SUPPORT_TOPICS = [['content', 'A post or project of mine'], ['account', 'My account'], ['litor', 'Litor and syncing'], ['bug', 'Something isn’t working'], ['other', 'Something else']] as const;
+export const SUPPORT_TOPICS = [['content', 'A post or work of mine'], ['account', 'My account'], ['litor', 'Litor and syncing'], ['bug', 'Something isn’t working'], ['other', 'Something else']] as const;
 export type SupportTopic = (typeof SUPPORT_TOPICS)[number][0];
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const MAX = 4000;

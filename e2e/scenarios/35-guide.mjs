@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { confirmDialog, publishProject } from '../lib.mjs';
+import { confirmDialog, editorTab, publishProject } from '../lib.mjs';
 
 // 시드 사진 (JPEG)
 const PHOTO = fileURLToPath(new URL('../../apps/worker/seed/photos/03.jpg', import.meta.url));
@@ -41,10 +41,11 @@ export default {
 
     // ── 만든 사람(E2E 사용자): Buildable로 · v1에 PDF를 붙이고 공개 → 두 번째 버전을 올려 현재로
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });
-    await p.getByRole('region', { name: 'Visibility and permissions' }).waitFor({ timeout: 8000 });
+    await editorTab(p, 'Parts');
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    await editorTab(p, 'Overview');
     const rows = p.locator('.lf-guide-studio .lf-se__pdf');
     await rows.first().waitFor({ timeout: 5000 });
     expect(await rows.count() === 1, 'one model version → one PDF row');
@@ -53,15 +54,16 @@ export default {
     await p.getByRole('region', { name: 'Unpublished changes' }).getByRole('button', { name: 'Publish changes' }).click();
     await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ state: 'detached', timeout: 10000 });
     // 두 번째 버전
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.waitForFunction(() => document.querySelectorAll('.lf-guide-studio .lf-se__pdf').length === 2, null, { timeout: 60000 });
     // 변환이 끝나면 현재 버전으로 (자동으로 안 되면 Set as current)
     for (let i = 0; i < 40; i++) {
       await p.goto(`${base}/studio/projects/${projectId}/versions`, { waitUntil: 'networkidle' });
-      if (await p.getByText('v2 is shown on the project page').count()) break;
+      if (await p.getByText('v2 is shown on the work page').count()) break;
       const setCurrent = p.getByRole('button', { name: 'Set as current' });
-      if (await setCurrent.count()) { await setCurrent.first().click(); await p.getByText('v2 is shown on the project page').waitFor({ timeout: 10000 }); break; }
+      if (await setCurrent.count()) { await setCurrent.first().click(); await p.getByText('v2 is shown on the work page').waitFor({ timeout: 10000 }); break; }
       await p.waitForTimeout(1500);
     }
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });

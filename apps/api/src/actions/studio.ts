@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
-import { comments, DEFAULT_PERMISSIONS, jobs, media, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ThreeDPreset } from '@lefa/db';
+import { comments, DEFAULT_PERMISSIONS, jobs, media, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ShowcaseSettings, type ThreeDPreset } from '@lefa/db';
 import { enqueue, setCurrentRevision } from '@lefa/pipeline';
 import { audit } from '@api/lib/moderation';
 import { getViewer, type Viewer } from '@api/lib/auth';
@@ -48,7 +48,8 @@ export async function createProject(_: ActionState, form: FormData): Promise<Act
   if (!title) return { error: 'Give your project a title.' };
   const [p] = await db.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, title), title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
-  redirect(`/studio/projects/${p!.id}?created=1`);
+  // 3D 파일부터 시작했으면 (Studio 첫 화면 · Create 메뉴) 바로 Showcase 탭으로 — 거기서 올린다
+  redirect(`/studio/projects/${p!.id}?created=1${form.get('then') === 'model' ? '&tab=showcase' : ''}`);
 }
 
 /** 예시 프로젝트 (시작하기): 자유 이용 사진 한 장이 있는 비공개 초안 하나 — 둘러보며 고쳐 보고 지워도 된다. 진행 단계에는 세지 않는다(태그 sample). 이미 있으면 그것을 연다 */
@@ -80,8 +81,14 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   };
   // 권리 확인 (13-06): 체크하면 그때를 남기고, 공개한 적이 없으면 체크를 풀 수 있다
   const rights = form.get('rightsConfirmed') === 'on' ? (p.rights ?? { by: v.id, at: new Date().toISOString(), via: 'studio' as const }) : p.publishedAt ? p.rights : null;
+  // 3D 전시 설정 (S1 · SHW-07 · D1 WE02): Showcase 탭의 숨은 칸이 돌기 on · off, 빠르기, 배경을 보낸다. 칸이 없으면(다른 폼) 그대로 둔다
+  const rotate = form.get('autoRotate'); const speed = form.get('rotateSpeed'); const bg = form.get('background');
+  const showcase: ShowcaseSettings = { ...p.showcase };
+  if (rotate !== null) showcase.autoRotate = rotate === 'on';
+  if (speed === 'slow' || speed === 'medium' || speed === 'fast') showcase.speed = speed;
+  if (bg === 'studio_light' || bg === 'studio_dark' || bg === 'transparent') showcase.background = bg;
   await db.update(projects).set({ title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
-    kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, updatedAt: new Date() }).where(eq(projects.id, id));
+    kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, showcase, updatedAt: new Date() }).where(eq(projects.id, id));
   if (rights && !p.rights) await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Saved' };
@@ -98,7 +105,7 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
   // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
   if (status === 'published' && !p.rights && !p.publishedAt) {
-    if (!confirmRights) return { error: 'Open the project and press Publish to confirm that you made it or have the right to share it.' };
+    if (!confirmRights) return { error: 'Open the work and press Publish to confirm that you made it or have the right to share it.' };
     await db.update(projects).set({ rights: { by: v.id, at: new Date().toISOString(), via: 'studio' } }).where(eq(projects.id, id));
     await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   }
