@@ -6,9 +6,10 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { instructionPdfs, projects, revisions } from '@lefa/db';
 import { db } from '../db';
 import { savePdf, type SaveResult } from '../media';
+import { projectPublished } from '../visibility';
 
 /** 남에게 보이는 PDF media id (instruction_pdfs 별칭 ip, projects 별칭 pr) — 공개된 프로젝트는 공개본, 아니면 고치는 쪽 (사진 · 표지와 같은 규칙) */
-export const livePdf = (ip = 'ip', pr = 'pr') => sql.raw(`(case when ${pr}.status = 'published' then ${ip}.published_media_id else ${ip}.media_id end)`);
+export const livePdf = (ip = 'ip', pr = 'pr') => sql`(case when ${projectPublished(pr)} then ${sql.raw(ip)}.published_media_id else ${sql.raw(ip)}.media_id end)`;
 
 /** 올릴 때 붙일 버전: 고른 버전(이 프로젝트의 것이어야 한다) → 현재 버전 → 가장 최근 버전 → 없음 (모델이 없는 프로젝트) */
 export async function pdfTarget(projectId: string, requested?: string | null): Promise<{ ok: true; revisionId: string | null } | { ok: false; error: string }> {

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { ProjectPermissions } from '@lefa/db';
 import { db } from '../db';
+import { isPublishedStatus, projectLive } from '../visibility';
 
 export type RevisionAccess = { id: string; projectId: string; ownerId: string; packageKey: string | null; status: string; number: number; permissions: ProjectPermissions; canView: boolean; canParts: boolean; canComment3d: boolean };
 
@@ -9,14 +10,14 @@ export type RevisionAccess = { id: string; projectId: string; ownerId: string; p
 export async function revisionAccess(viewerId: string | null, revisionId: string): Promise<RevisionAccess | null> {
   if (!/^[0-9a-f-]{36}$/.test(revisionId)) return null;
   const rows = await db.execute(sql`
-    select rv.id, rv.project_id, rv.package_key, rv.status, rv.number, rv.published_at, pr.owner_id, pr.status as project_status, pr.permissions,
+    select rv.id, rv.project_id, rv.package_key, rv.status, rv.number, rv.published_at, pr.owner_id, pr.status as project_status, pr.permissions, (${projectLive('pr')}) as live,
       ${viewerId ? sql`exists (select 1 from follows f where f.follower_id = ${viewerId} and f.followee_id = pr.owner_id)` : sql`false`} as follows
     from revisions rv join projects pr on pr.id = rv.project_id where rv.id = ${revisionId}`) as unknown as Record<string, unknown>[];
   const r = rows[0];
   if (!r) return null;
   const owner = viewerId === r.owner_id;
   const perms = r.permissions as ProjectPermissions;
-  const visible = owner || (r.project_status === 'published' && r.published_at !== null);
+  const visible = owner || (isPublishedStatus(r.project_status as string) && r.published_at !== null && r.live === true);
   const allowed = (who: ProjectPermissions['viewModel']) => owner || (visible && (who === 'everyone' || (who === 'followers' && (r.follows as boolean))));
   const canView = allowed(perms.viewModel);
   return {

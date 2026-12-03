@@ -6,6 +6,7 @@ import { visibleTarget } from '../access';
 import { db } from '../db';
 import { LIMITS, rateLimited } from '../limits';
 import { creatorJson, toCreator } from '../queries/shared';
+import { projectPublished } from '../visibility';
 import type { CreatorRef } from '../view';
 import { livePdfs } from './pdfs';
 import { INSTRUCTION_REPORT_KINDS, INSTRUCTION_REPORT_STATUSES, MAX_PAGE_NUMBER, MAX_REPORT_NOTE, MAX_REPORT_TEXT, REPORT_NEXT, reportKindLabel, type InstructionReportKind, type InstructionReportStatus } from './kinds';
@@ -55,7 +56,7 @@ export async function fileReport(reporterId: string, input: ReportInput): Promis
 }
 
 async function pdfMediaId(projectId: string, revisionId: string | null): Promise<string | null> {
-  const [r] = await db.execute(sql`select case when pr.status = 'published' then ip.published_media_id else ip.media_id end as id from instruction_pdfs ip join projects pr on pr.id = ip.project_id
+  const [r] = await db.execute(sql`select case when ${projectPublished()} then ip.published_media_id else ip.media_id end as id from instruction_pdfs ip join projects pr on pr.id = ip.project_id
     where ip.project_id = ${projectId} and ip.revision_id is not distinct from ${revisionId}`) as unknown as { id: string | null }[];
   return r?.id ?? null;
 }

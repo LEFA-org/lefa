@@ -13,6 +13,7 @@ import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
 import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
 import { cleanInterests } from '@api/lib/categories';
 import { cleanCountry } from '@api/lib/countries';
+import { projectPublished } from '@api/lib/visibility';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
 import { checkHandle, cleanHandle, isHandleConflict } from '@api/lib/handles';
 import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallenge } from '@api/lib/tokens';
@@ -40,7 +41,7 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   // 고정한 프로젝트: 공개한 내 프로젝트만, 고른 순서대로 3개까지
   if (form.get('featuredSent')) {
     const want = [...new Set(form.getAll('featured').map(String))].slice(0, 3);
-    const mine = want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), eq(projects.status, 'published')))).map((r) => r.id) : [];
+    const mine = want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectPublished('projects')}`))).map((r) => r.id) : [];
     values.featuredProjectIds = want.filter((id) => mine.includes(id));
   }
   try { await db.update(profiles).set(values).where(eq(profiles.userId, v.id)); } catch (e) { if (isHandleConflict(e)) return { error: `@${handle} is taken.` }; throw e; }
