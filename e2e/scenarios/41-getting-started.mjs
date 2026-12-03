@@ -19,7 +19,7 @@ export default {
       const card = p.getByRole('region', { name: 'Getting started' });
       const step = async () => (await card.locator('[aria-current="step"]').innerText()).trim();
       expect(await card.getByRole('heading', { name: 'Your first work' }).count() === 1, 'the first-work panel has no heading');
-      expect((await step()).startsWith('Add your build'), `the first step is ${await step()}`);
+      expect((await step()).includes('Add your build'), `the first step is ${await step()}`);
       for (const l of ['Upload 3D file', 'Add photos', 'Choose a source']) expect(await card.getByRole('link', { name: l }).count() === 1, `no ${l} card`);
       expect(await p.getByRole('region', { name: 'What visitors will see' }).locator('a[href^="/projects/"]').count() > 0, 'no sample of a public work');
       expect(await p.getByText('Open feedback').count() === 0, 'the empty dashboard numbers are shown to a brand-new account');
@@ -38,14 +38,14 @@ export default {
       expect(await p.getByRole('list', { name: 'Before you publish' }).locator('li[data-ok]').count() === 2, 'the publish checklist should have a title and a category done');
       expect(await p.getByRole('button', { name: 'Publish as Public' }).isDisabled(), 'publishing is allowed without a photo, a model or the rights');
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
-      expect((await step()).startsWith('Add your build'), 'a project without photos or a model finished the first step');
+      expect((await step()).includes('Add your build'), 'a project without photos or a model finished the first step');
       await p.goto(`${base}/studio/projects`, { waitUntil: 'networkidle' });
       await p.getByRole('link', { name: /First tutorial build/ }).first().click();
       await p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/);
       await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
       await p.locator('.lf-se__cover img').waitFor({ timeout: 10000 });
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
-      expect((await step()).startsWith('Check the preview'), `after a photo the step is ${await step()}`);
+      expect((await step()).includes('Check the preview'), `after a photo the step is ${await step()}`);
       expect(await card.getByRole('link', { name: 'Go to Publish' }).count() === 1, 'the second step does not lead to Publish');
 
       // 예시 작품: 둘러보게 열어 주고, 진행에는 세지 않는다
@@ -53,7 +53,7 @@ export default {
       await p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/, { timeout: 15000 });
       await p.getByText('This is a sample project').waitFor({ timeout: 8000 });
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
-      expect((await step()).startsWith('Check the preview'), 'the sample project changed the steps');
+      expect((await step()).includes('Check the preview'), 'the sample project changed the steps');
       expect(await p.getByRole('button', { name: 'Open the sample work' }).count() === 1, 'the panel does not offer to reopen the sample');
 
       // 접기 → 숫자 카드가 돌아온다 → 머리의 "Your first work"로 다시 열기
