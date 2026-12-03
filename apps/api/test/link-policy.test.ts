@@ -68,7 +68,7 @@ describe('external and profile links', () => {
     expect(checkProfileLinks([{ kind: 'shop', label: 'Shop', url: 'shop.example.com' }, { url: '', label: '' }, { kind: 'nope', url: 'https://flickr.com/x' }]))
       .toEqual({ ok: true, links: [{ kind: 'shop', label: 'Shop', url: 'https://shop.example.com/' }, { kind: 'website', label: 'flickr.com', url: 'https://flickr.com/x' }] });
     expect(checkProfileLinks([{ url: 'https://a.com' }, { url: 'https://127.0.0.1' }])).toEqual({ ok: false, error: 'Use the site’s name, not an IP address.', row: 2 });
-    expect(checkProfileLinks(Array.from({ length: 5 }, (_, i) => ({ url: `https://s${i}.com` })))).toMatchObject({ ok: false, error: 'You can add up to 4 links.' });
+    expect(checkProfileLinks(Array.from({ length: 9 }, (_, i) => ({ url: `https://s${i}.com` })))).toMatchObject({ ok: false, error: 'You can add up to 8 links.' });
   });
 
   it('reads old string lists and new objects, and hides bad ones from visitors', () => {

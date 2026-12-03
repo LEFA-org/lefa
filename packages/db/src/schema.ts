@@ -17,7 +17,7 @@ const u64 = customType<{ data: bigint; driverData: string | number | bigint }>({
 /** 운영자가 숨긴 것 · 정지한 계정의 기록 (13-04). 주인에게 보이는 사유와 메시지 */
 export type Moderation = { reason: string; message: string; by: string; at: string; reportIds?: string[] };
 /** 프로필의 외부 링크 하나 (S1 · PTF-03): 종류 · 이름 · https 주소 */
-export const PROFILE_LINK_KINDS = ['website', 'shop', 'social', 'other'] as const;
+export const PROFILE_LINK_KINDS = ['website', 'instagram', 'rebrickable', 'shop', 'social', 'other'] as const;
 export type ProfileLink = { kind: (typeof PROFILE_LINK_KINDS)[number]; label: string; url: string };
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`);

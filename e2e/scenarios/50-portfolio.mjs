@@ -52,7 +52,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const links = p.getByRole('region', { name: /^Links · / });
   await links.getByRole('button', { name: 'Add link' }).click();
   const row = links.getByRole('listitem').last();
-  await row.getByLabel('Kind').selectOption({ label: 'Shop' });
+  await row.getByLabel('Kind').selectOption({ label: 'Store' });
   await row.getByLabel('Label', { exact: true }).fill('E2E store');
   await row.getByLabel('Link', { exact: true }).fill('http://store.example.com/jun');
   await row.getByLabel('Label', { exact: true }).focus();
@@ -61,7 +61,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await bar.getByRole('button', { name: 'Save changes' }).click();
   await p.getByText('Fix the highlighted links first.').waitFor({ timeout: 5000 });
   await row.getByLabel('Link', { exact: true }).fill('https://store.example.com/jun');
-  await links.getByRole('heading', { name: 'Links · 2 of 4' }).waitFor();
+  await links.getByRole('heading', { name: 'Links · 2 of 8' }).waitFor();
   // 새 링크(2번)를 위로: 손잡이에 포커스하고 ↑
   await links.getByRole('button', { name: 'Move link 2', exact: true }).focus();
   await p.keyboard.press('ArrowUp');
@@ -186,7 +186,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await shot(m, 'phone');
   await m.getByRole('button', { name: /^Links and featured/ }).click();
   await m.getByRole('heading', { name: 'Links and featured', level: 1 }).waitFor();
-  await m.getByRole('region', { name: /^Links · 2 of 4/ }).waitFor();
+  await m.getByRole('region', { name: /^Links · 2 of 8/ }).waitFor();
   await m.getByRole('region', { name: /^Featured works · 2 of 3/ }).waitFor();
   expect(!(await m.getByRole('region', { name: 'Profile' }).isVisible()), 'the profile still shows on the links screen');
   expect(await fits(), 'the links screen is wider than the phone');

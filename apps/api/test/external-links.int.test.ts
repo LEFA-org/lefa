@@ -199,7 +199,7 @@ describe.skipIf(!url)('external links', () => {
       expect(await save([['linksSent', '1'], ...row('shop', 'My shop', 'shop.example.com/me'), ...row('social', '', 'https://www.instagram.com/me')], who.owner)).toMatchObject({ ok: true });
       expect(await stored()).toEqual([{ kind: 'shop', label: 'My shop', url: 'https://shop.example.com/me' }, { kind: 'social', label: 'instagram.com', url: 'https://www.instagram.com/me' }]);
       expect(await save([['linksSent', '1'], ...row('website', 'x', 'javascript:alert(1)')], who.owner)).toEqual({ error: 'Links need to start with https://.' });
-      expect(await save([['linksSent', '1'], ...[0, 1, 2, 3, 4].flatMap((i) => row('website', '', `https://s${i}.example.com`))], who.owner)).toEqual({ error: 'You can add up to 4 links.' });
+      expect(await save([['linksSent', '1'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => row('website', '', `https://s${i}.example.com`))], who.owner)).toEqual({ error: 'You can add up to 8 links.' });
       expect(await stored()).toHaveLength(2); // 틀리면 아무것도 바꾸지 않는다
       // 링크 칸을 보내지 않은 저장(다른 칸만)은 링크를 건드리지 않는다
       expect(await save([], who.owner)).toMatchObject({ ok: true });

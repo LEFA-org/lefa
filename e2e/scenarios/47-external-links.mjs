@@ -114,7 +114,7 @@ export default {
     const fieldset = p.getByRole('group', { name: /^Links/ });
     await fieldset.getByRole('button', { name: 'Add a link' }).click();
     const row = fieldset.getByRole('group').last();
-    await row.locator('select[name=linkKind]').selectOption({ label: 'Shop' });
+    await row.locator('select[name=linkKind]').selectOption({ label: 'Store' });
     await row.locator('input[name=linkLabel]').fill('My E2E shop');
     await row.locator('input[name=linkUrl]').fill('ftp://shop.example.com');
     await row.locator('input[name=linkLabel]').focus(); // 칸을 떠나면 바로 알려 준다

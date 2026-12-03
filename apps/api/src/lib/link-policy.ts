@@ -10,11 +10,11 @@ export const MAX_LABEL = 40;
 /** 프로젝트 하나에 거는 판매 · 받기 링크 */
 export const MAX_EXTERNAL_LINKS = 8;
 /** 프로필 링크 (예전과 같은 4개) */
-export const MAX_PROFILE_LINKS = 4;
+export const MAX_PROFILE_LINKS = 8;
 
 export const EXTERNAL_LINK_KINDS = ['free', 'paid', 'other'] as const satisfies readonly ExternalLinkKind[];
 export const SALE_STATUSES = ['available', 'sold_out', 'not_for_sale'] as const satisfies readonly ExternalLinkSaleStatus[];
-export const PROFILE_KINDS = ['website', 'shop', 'social', 'other'] as const satisfies readonly ProfileLink['kind'][];
+export const PROFILE_KINDS = ['website', 'instagram', 'rebrickable', 'shop', 'social', 'other'] as const satisfies readonly ProfileLink['kind'][];
 
 /** 막는 호스트 (그 하위 도메인도). 비어 있다 — 허용 범위는 사람이 정한다 */
 export const LINK_DENYLIST: string[] = [];
