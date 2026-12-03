@@ -11,35 +11,18 @@ export const clientLoader = apiClientLoader<typeof load>('studio-import');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Import');
 
-export const SOURCES: [string, string, string, boolean?][] = [
-  ['instagram', 'Instagram', 'Upload your “Download your information” archive'],
-  ['files', 'Local files', 'Photos, folders and ZIP files'],
-  ['flickr', 'Flickr', 'Photo library', true],
-  ['rebrickable', 'Rebrickable', 'Link your MOCs', true],
+// [종류, 이름, 설명, 가는 곳, 준비 중]. 링크로 붙이는 길(Rebrickable · 외부 링크)은 링크 화면으로
+export const SOURCES: [string, string, string, string, boolean?][] = [
+  ['instagram', 'Instagram', 'Upload your “Download your information” archive', '/studio/import/new/instagram'],
+  ['files', 'Local files', 'Photos, folders and ZIP files', '/studio/import/new/files'],
+  ['rebrickable', 'Rebrickable', 'Link your existing MOCs.', '/studio/import/link'],
+  ['url', 'External link', 'Attach a post, video or portfolio page.', '/studio/import/link'],
+  ['flickr', 'Flickr', 'Photo library', '/studio/import/new/flickr', true],
 ];
 
 // IMP-01 가져오기 개요 (처음이면 안내 중심). 위 표의 이름 · 설명은 그릴 때 t()로
 export default function ImportOverview() {
   const { overview, active, recent, total } = useLoaderData<typeof clientLoader>(); const t = useT();
-  if (!total) return (
-    <div className="lf-stack" style={{ gap: 20 }}>
-      <div className="lf-stack" style={{ gap: 6 }}><h1 className="lf-title">{t('Import')}</h1><p className="lf-caption lf-im-sub">{t('Bring your existing creations into Lefa.')}</p></div>
-      <section className="lf-im-hero">
-        <div className="lf-im-hero__art" aria-hidden><span /><span /><span /><span /></div>
-        <h2 className="lf-h2">{t('Already sharing your builds somewhere else?')}</h2>
-        <p className="lf-caption">{t('Bring your Instagram posts or photo folders. We help you sort them into projects — you check everything before anything goes public.')}</p>
-        <div className="lf-row lf-row--wrap" style={{ gap: 8, justifyContent: 'center' }}>
-          <LinkButton href="/studio/import/new/instagram" variant="primary">{t('Import from Instagram')}</LinkButton>
-          <LinkButton href="/studio/import/new/files">{t('Upload photos')}</LinkButton>
-        </div>
-      </section>
-      <ol className="lf-im-how">
-        {[['Pick a source', 'Instagram archive or your own photos and folders.'], ['Choose and group', 'Select posts and group them into creations. We suggest groups for you.'], ['Review drafts', 'Projects are created as drafts. Publish them from Studio when you’re ready.']].map(([h, s], i) => (
-          <li key={h} className="lf-panel"><span className="lf-im-num">{i + 1}</span><b>{t(h!)}</b><span className="lf-caption">{t(s!)}</span></li>
-        ))}
-      </ol>
-    </div>
-  );
   return (
     <div className="lf-stack" style={{ gap: 24 }}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12, alignItems: 'flex-end' }}>
@@ -53,8 +36,15 @@ export default function ImportOverview() {
       </div>
       <section className="lf-stack" style={{ gap: 12 }} aria-label={t('Import from')}>
         <h2 className="lf-h2">{t('Import from')}</h2>
-        <div className="lf-im-sources">{SOURCES.map(([k, title, s, soon]) => <SourceCard key={k} source={k} title={t(title)} sub={t(s)} soon={soon} href={`/studio/import/new/${k}`} />)}</div>
+        <div className="lf-im-sources">{SOURCES.map(([k, title, s, to, soon]) => <SourceCard key={k} source={k} title={t(title)} sub={t(s)} soon={soon} href={to} />)}</div>
       </section>
+      {!total && (
+        <ol className="lf-im-how">
+        {[['Pick a source', 'Instagram archive, your own photos and folders, or a link.'], ['Choose and group', 'Select posts and group them into creations. We suggest groups for you.'], ['Review drafts', 'Projects are created as drafts. Publish them from Studio when you’re ready.']].map(([h, s], i) => (
+          <li key={h} className="lf-panel"><span className="lf-im-num">{i + 1}</span><b>{t(h!)}</b><span className="lf-caption">{t(s!)}</span></li>
+        ))}
+        </ol>
+      )}
       {active.length > 0 && (
         <section className="lf-panel lf-im-list" aria-label={t('In progress')}>
           <div className="lf-row lf-row--between lf-im-list__head"><h2 className="lf-h2">{t('In progress')}</h2><span className="lf-caption">{t('You can leave — we keep working.')}</span></div>

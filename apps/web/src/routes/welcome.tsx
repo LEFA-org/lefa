@@ -190,10 +190,16 @@ function Showcase({ shots, step, caption }: { shots: Shot[]; step: number; capti
       {shots.length > 0 && <div className="lf-onb__mosaic" data-step={step}>
         {cols.map((col, ci) => <div key={ci} className="lf-onb__mcol">{col.map((s, i) => <img key={`${s.photo}-${i}`} src={s.photo} alt="" style={{ height: [300, 240, 290, 260, 280][(i + ci) % 5] }} />)}</div>)}
       </div>}
+      {shots.some((s) => s.credit) && (
+        <details className="lf-onb__credits">
+          <summary>{t('Photo credits')}</summary>
+          <ul>{shots.filter((s) => s.credit).map((s) => <li key={s.photo}>{s.title} — {s.credit}</li>)}</ul>
+        </details>
+      )}
       {caption && (
         <figure className="lf-onb__caption">
           <img src={caption.photo} alt="" />
-          <figcaption><b>{caption.title}</b><span>{t('by {name}', { name: caption.by })}{caption.category ? ` · ${t(caption.category)}` : ''}</span></figcaption>
+          <figcaption><b>{caption.title}</b><span>{caption.credit ?? t('by {name}', { name: caption.by })}{caption.category ? ` · ${t(caption.category)}` : ''}</span></figcaption>
         </figure>
       )}
     </aside>

@@ -20,6 +20,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_POR
   AI_PROVIDER: 'fake', GEMINI_API_KEY: '',
   // 메일은 로그 파일로만 — 가입 · 재설정 시나리오가 .storage-e2e/outbox.log를 읽고, 실제 주소로는 한 통도 보내지 않는다 (개발 .env에 MAIL_PROVIDER=smtp가 있어도)
   MAIL_PROVIDER: 'log', MAIL_PASSWORD: '',
+  // 가입 화면 옆 사진은 시드 작품이 있어도 자유 이용 사진으로 (결과가 늘 같다 — 38-stock-showcase)
+  SHOWCASE_MIN_REAL: '999',
   // 직접 판매는 기본으로 꺼져 있지만, 남겨 둔 코드가 깨지지 않게 E2E(07 · 08)는 켜고 돈다
   COMMERCE_ENABLED: '1',
   // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다). 실제 시세로 확인할 때만 E2E_MARKET_PROVIDER=bricklink —

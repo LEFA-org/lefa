@@ -1,6 +1,7 @@
 import { getViewer } from '@api/lib/auth';
 import { showWelcomeImport } from '@api/lib/hints';
 import { creators } from '@api/lib/queries/creators';
+import { padTags } from '@api/lib/default-tags';
 import { trendingTags } from '@api/lib/queries/discovery';
 import { feedPostsFiltered, type FeedFilters } from '@api/lib/queries/posts';
 import { categories, galleryProjects } from '@api/lib/queries/projects';
@@ -24,8 +25,10 @@ export async function load({ sp }: LoadArgs) {
   const filters: FeedFilters = { kind: (['progress', 'showcase', 'general'] as const).find((k) => k === sp.kind), has3d: sp['3d'] === '1', category: sp.category || undefined };
   const shown = FEED_PAGE * page;
   // 한 개 더 읽어 다음 쪽이 있는지 안다
-  const [more, suggested, cats, tags, welcome] = await Promise.all([feedPostsFiltered(viewer?.id ?? null, tab, filters, shown + 1), creators(viewer?.id ?? null, 'recommended', undefined, 4), categories(), trendingTags(),
+  const [more, suggested, cats, realTags, welcome] = await Promise.all([feedPostsFiltered(viewer?.id ?? null, tab, filters, shown + 1), creators(viewer?.id ?? null, 'recommended', undefined, 4), categories(), trendingTags(),
     viewer ? showWelcomeImport(viewer.id) : false]);
   const posts = more.slice(0, shown);
-  return { view: 'feed' as const, tab, filters, posts, page, hasMore: page < MAX_PAGES && more.length > shown, suggested, cats, tags, viewerId: viewer?.id ?? null, signedIn: !!viewer, welcome: welcome ? { name: viewer!.displayName.split(' ')[0] || viewer!.displayName } : null };
+  // 실제로 쓰인 태그가 모자라면 기본 태그를 채우고, 그때는 "인기"라고 하지 않는다
+  const tags = padTags(realTags, 9); const tagsTrending = realTags.length >= 9;
+  return { view: 'feed' as const, tab, filters, posts, page, hasMore: page < MAX_PAGES && more.length > shown, suggested, cats, tags, tagsTrending, viewerId: viewer?.id ?? null, signedIn: !!viewer, welcome: welcome ? { name: viewer!.displayName.split(' ')[0] || viewer!.displayName } : null };
 }

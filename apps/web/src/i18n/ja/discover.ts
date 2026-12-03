@@ -104,4 +104,5 @@ export const discover: Catalog = {
   'Prices and stock': '価格と在庫', 'Part prices, stock and shipping shown on Lefa come from sellers and may change. Anything we estimate is marked as an estimate.': 'Lefa に表示されるパーツの価格・在庫・送料は販売者からの情報で、変わることがあります。推定した値には推定と表示します。',
   // 単位
   'unit:match': '{n}件一致', 'unit:other': '{n}人',
+  'Tags to try': '試してみるタグ',
 };

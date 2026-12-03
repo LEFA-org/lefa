@@ -265,4 +265,5 @@ export const importing: Catalog = {
   'Shown as a link to the MOC; its parts list comes from a CSV': 'MOCへのリンクとして表示します。パーツリストはCSVで取り込みます',
   'Want its parts too?': 'パーツリストも取り込みますか?',
   'Rebrickable doesn’t share MOC details with other sites, so Lefa keeps only the link. On the MOC’s page, download its parts list as a CSV, then import it in My parts — Lefa shows what you have and what’s missing.': 'RebrickableはMOCの情報を他のサイトと共有していないため、Lefaではリンクだけを残します。MOCのページでパーツリストをCSVでダウンロードし、My partsに取り込むと、持っているものと足りないものをLefaが表示します。',
+  'Instagram archive, your own photos and folders, or a link.': 'Instagram のアーカイブ、手元の写真やフォルダ、またはリンク。',
 };

@@ -1,5 +1,6 @@
 import { getViewer } from '@api/lib/auth';
 import { creatorCount, creators } from '@api/lib/queries/creators';
+import { padTags } from '@api/lib/default-tags';
 import { spellingSuggestion, trendingTags } from '@api/lib/queries/discovery';
 import { searchPostCount, searchPosts } from '@api/lib/queries/posts';
 import { categories, galleryProjects } from '@api/lib/queries/projects';
@@ -13,7 +14,8 @@ export async function load({ sp }: LoadArgs) {
   let q = (sp.q ?? '').trim().slice(0, 100);
   const vid = (await getViewer())?.id ?? null;
   if (!q) {
-    const [tags, popular] = await Promise.all([trendingTags(12), galleryProjects(vid, { sort: 'popular' }, 6)]);
+    const [realTags, popular] = await Promise.all([trendingTags(12), galleryProjects(vid, { sort: 'popular' }, 6)]);
+    const tags = padTags(realTags, 12); // 모자라면 기본 태그로 채운다
     return { q, typed: null, tab: 'projects' as SearchTab, tags, vid, counts: null, projects: null, posts: null, people: null, cats: null, popular: popular.items, tryWords: [] };
   }
   const counted = async (term: string) => {

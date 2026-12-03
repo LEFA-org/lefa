@@ -209,4 +209,6 @@ export const studio: Catalog = {
   'Nothing yet in this period': '이 기간에는 아직 아무것도 없어요', 'When people open, save, like or comment on your published work, it shows up here.': '사람들이 공개한 작품을 열고, 저장하고, 좋아요나 댓글을 남기면 여기에 보여요.',
   'Views by day': '날짜별 조회', 'Views by day: most {n} on one day': '날짜별 조회: 하루 최대 {n}회', 'By project or post': '프로젝트 · 게시물별', 'Project or post': '프로젝트 또는 게시물',
   'How we count: a view is one person (or browser) opening a page once a day; your own visits and bots aren’t counted. Numbers from Instagram or other sites are never added. Nobody else sees these numbers.': '세는 방법: 한 사람(또는 브라우저)이 하루에 한 번 페이지를 열면 조회 1회예요. 내 방문과 봇은 세지 않아요. Instagram이나 다른 사이트의 숫자는 더하지 않아요. 이 숫자는 나만 볼 수 있어요.',
+  'Suggested tags': '추천 태그',
+  'Add tag {tag}': '태그 {tag} 추가',
 };
