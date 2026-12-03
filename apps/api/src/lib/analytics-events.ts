@@ -6,7 +6,7 @@ import { ANALYTICS_EVENT_KINDS, ANALYTICS_TARGET_KINDS, analyticsEvents, type An
 import { headers } from '../request';
 import { attribution, cleanLabel, countryOf, dayKey, hostOf, isBot, visitorHash, visitorWho } from './analytics-normalize';
 import { db } from './db';
-import { postPublic, projectPublic, suspended } from './visibility';
+import { postPublic, projectReachable, suspended } from './visibility';
 
 const KINDS: ReadonlySet<string> = new Set(ANALYTICS_EVENT_KINDS);
 const TARGETS: ReadonlySet<string> = new Set(ANALYTICS_TARGET_KINDS);
@@ -65,9 +65,9 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
   } catch { return false; }
 }
 
-/** 브라우저가 가리킨 대상의 주인. 남에게 공개된 것만 (비공개 · 숨김 · 정지 · 없는 것은 null) — 브라우저가 말한 주인은 믿지 않는다 */
+/** 브라우저가 가리킨 대상의 주인. 남이 열 수 있는 것만 (링크 공개 포함. 비공개 · 숨김 · 정지 · 없는 것은 null) — 브라우저가 말한 주인은 믿지 않는다 */
 export async function publicTargetOwner(kind: AnalyticsTargetKind, id: string): Promise<string | null> {
-  const rows = (kind === 'project' ? await db.execute(sql`select pr.owner_id as owner from projects pr where pr.id = ${id} and ${projectPublic()}`)
+  const rows = (kind === 'project' ? await db.execute(sql`select pr.owner_id as owner from projects pr where pr.id = ${id} and ${projectReachable()}`)
     : kind === 'post' ? await db.execute(sql`select po.author_id as owner from posts po where po.id = ${id} and ${postPublic()}`)
     : await db.execute(sql`select p.user_id as owner from profiles p where p.user_id = ${id} and not ${suspended(sql`p.user_id`)}`)) as unknown as { owner: string }[];
   return rows[0]?.owner ?? null;

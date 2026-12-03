@@ -20,6 +20,8 @@ const proxy = (c) => {
 };
 app.all('/api/*', proxy);
 app.all('/files/*', proxy);
+app.get('/robots.txt', proxy); // 검색엔진 (S1) — API가 만든다
+app.get('/sitemap.xml', proxy);
 app.use('/assets/*', serveStatic({ root: './build/client', onFound: (_, c) => c.header('cache-control', 'public, max-age=31536000, immutable') }));
 app.use('*', serveStatic({ root: './build/client' }));
 app.all('*', (c) => handler(c.req.raw));

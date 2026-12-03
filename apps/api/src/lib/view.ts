@@ -2,6 +2,8 @@
 export type Tone = 'neutral' | 'brand' | 'success' | 'info';
 export type CreatorRef = { id: string; handle: string | null; displayName: string; avatarUrl: string | null; tone: Tone };
 export type MediaRef = { id: string; url: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null };
+/** 공개했을 때 누가 찾을 수 있는지 (projects.visibility) */
+export type ProjectVisibility = 'public' | 'unlisted' | 'private';
 export type Capabilities = { view3d: boolean; partSelection: boolean; poses: boolean };
 export type RevisionRef = {
   id: string; number: number; label: string; status: 'uploaded' | 'converting' | 'ready' | 'failed'; capabilities: Capabilities | null; isCurrent: boolean;
@@ -10,7 +12,7 @@ export type RevisionRef = {
 };
 export type ProjectCardData = {
   id: string; title: string; category: string; kind: 'showcase' | 'buildable'; cover: MediaRef | null; owner: CreatorRef;
-  has3d: boolean; saved: boolean; status: string; updatedAt: string;
+  has3d: boolean; saved: boolean; status: string; visibility: ProjectVisibility; updatedAt: string;
 };
 export type FeedPostData = {
   id: string; kind: 'progress' | 'showcase' | 'general'; body: string; createdAt: string; editedAt: string | null;

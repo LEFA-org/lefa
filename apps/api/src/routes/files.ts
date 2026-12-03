@@ -20,6 +20,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ key: strin
       'content-type': TYPES[ext] ?? 'application/octet-stream', 'content-length': String(size), 'x-content-type-options': 'nosniff',
       // 공개였다가 비공개로 바뀌면 한 시간 안에 막힌다. 나만 보는 파일은 저장하지 않는다
       'cache-control': access === 'public' ? 'public, max-age=3600' : 'private, no-store', vary: 'Cookie',
+      // 나만 · 팔로워만 보는 파일은 검색엔진이 색인하지 않게 (S1)
+      ...(access === 'public' ? {} : { 'x-robots-tag': 'noindex' }),
     },
   });
 }

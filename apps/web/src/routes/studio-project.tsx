@@ -5,6 +5,8 @@ import { Alert, Breadcrumb, Button, NativeSelect, useToast } from 'ultima-ds';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
 import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { PublishButton } from '@/components/studio/PublishButton';
+import { VisibilityChoice } from '@/components/studio/VisibilityChoice';
+import { ShareButton } from '@/components/ShareButton';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
@@ -81,7 +83,7 @@ export default function EditProject() {
 
   const title = now.title ?? p.title;
   const card = useMemo(() => ({ id: p.id, title: title || t('Untitled project'), category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
-    cover: draftCover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, updatedAt: p.updatedAt }), [p, draftCover, title, now.category, now.kind, viewer, t]);
+    cover: draftCover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, visibility: p.visibility, updatedAt: p.updatedAt }), [p, draftCover, title, now.category, now.kind, viewer, t]);
 
   return (
     <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
@@ -90,7 +92,7 @@ export default function EditProject() {
       {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: t('Projects'), href: '/studio/projects' }, { label: p.title }]} />
-        <div className="lf-row"><StatusTag status={p.status} />{pending && <Tag color="warning" dot>{t.plural(pending.count, 'unpublished change')}</Tag>}<LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>{t('Import to this project')}</LinkButton><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></div>
+        <div className="lf-row"><StatusTag status={p.status} visibility={p.visibility} />{pending && <Tag color="warning" dot>{t.plural(pending.count, 'unpublished change')}</Tag>}<LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>{t('Import to this project')}</LinkButton><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></div>
       </div>
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample project')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
       {created && <Alert tone="success" title={t('Project created')}>{t('Add photos and upload your model below. It stays a draft until you publish.')}</Alert>}
@@ -186,7 +188,7 @@ export default function EditProject() {
             <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Publishing')}</h2>
             <dl className="lf-se__facts">
               <dt>{t('Status')}</dt><dd data-tone={p.status === 'published' ? 'success' : undefined}>{t(p.status[0]!.toUpperCase() + p.status.slice(1))}</dd>
-              <dt>{t('Visible to')}</dt><dd>{VISIBLE[p.status] && t(VISIBLE[p.status]!)}</dd>
+              <dt>{t('Visible to')}</dt><dd>{p.status === 'published' && p.visibility === 'unlisted' ? t('Anyone with the link') : VISIBLE[p.status] && t(VISIBLE[p.status]!)}</dd>
               <dt><Term k="pins">{t('3D comments')}</Term></dt><dd>{t('{n} open', { n: openPins })}</dd>
               <dt>{t('Last saved')}</dt><dd>{agoText(t, p.updatedAt)}</dd>
               {pending && <><dt>{t('Not published')}</dt><dd data-tone="warning">{t.plural(pending.count, 'change')}</dd></>}
@@ -203,10 +205,12 @@ export default function EditProject() {
                 <span className="lf-caption"><Term k="draft">{t('Drafts are private until you publish.')}</Term></span>
               </div>
             )}
+            <VisibilityChoice id={p.id} status={p.status} visibility={p.visibility} />
             <div className="lf-row lf-row--wrap">
               {p.status === 'published'
                 ? <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>{t('Unpublish…')}</ActionButton>
-                : <PublishButton id={p.id} needsRights={!p.rights && !p.publishedAt} />}
+                : <PublishButton id={p.id} needsRights={!p.rights && !p.publishedAt} visibility={p.visibility} />}
+              {p.status === 'published' && p.visibility !== 'private' && <ShareButton path={`/projects/${p.id}`} label={t('Copy link')} variant="secondary" />}
               {p.status !== 'archived' && <ActionButton variant="ghost" icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>{t('Archive project')}</ActionButton>}
             </div>
           </section>

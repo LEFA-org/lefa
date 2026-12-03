@@ -75,7 +75,7 @@ export default function StudioProjects() {
                 <tr key={p.id} data-selected={sel.has(p.id) || undefined}>
                   <td className="lf-sp__check"><Checkbox aria-label={t('Select {title}', { title: p.title })} checked={sel.has(p.id)} onChange={(e) => toggle(p.id, e.currentTarget.checked)} /></td>
                   <td><Link href={edit} className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{p.cover && <img src={p.cover} alt="" />}</span><span className="lf-sp__name"><b className="lf-clamp1" style={{ fontWeight: 500 }}>{p.title}</b><span className="lf-caption">{p.category ? t(p.category) : p.kind === 'buildable' ? t('Buildable') : t('Showcase')}</span></span></Link></td>
-                  <td><StatusTag status={p.status} /></td>
+                  <td><span className="lf-row" style={{ gap: 4 }}><StatusTag status={p.status} visibility={p.visibility} /></span></td>
                   <td><ModelCell p={p} /></td>
                   <td>{p.open + p.review > 0 ? <Link href={`/studio/feedback?project=${p.id}`}>{t('{n} open', { n: p.open })}{p.review ? <span className="lf-warning-text"> · {t('{n} to review', { n: p.review })}</span> : null}</Link> : <span className="lf-caption">—</span>}</td>
                   <td className="lf-caption">{recent(t, p.updatedAt)}</td>

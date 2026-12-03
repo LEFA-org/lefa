@@ -9,6 +9,7 @@ import { threads } from '@api/lib/queries/comments';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { postById } from '@api/lib/queries/posts';
 import { galleryProjects } from '@api/lib/queries/projects';
+import { postPublic } from '@api/lib/visibility';
 import { revisionAccess } from '@api/lib/queries/revisions';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -17,7 +18,7 @@ export async function load({ params, sp }: LoadArgs) {
   const viewer = await getViewer();
   const p = await postById(viewer?.id ?? null, params.id!);
   if (!p) notFound();
-  const [comments, modelThreads, access, author, more, project, hidden] = await Promise.all([
+  const [comments, modelThreads, access, author, more, project, hidden, , pub] = await Promise.all([
     threads(viewer?.id ?? null, 'post', p.id),
     // 3D 댓글은 모델의 것 — 이 게시물이 보여 주는 프로젝트에 모인다
     p.project && p.revision ? threads(viewer?.id ?? null, 'project', p.project.id) : [],
@@ -27,6 +28,8 @@ export async function load({ params, sp }: LoadArgs) {
     p.project ? db.execute(sql`select tags, current_revision_id from projects where id = ${p.project.id}`).then((r) => (r as unknown as { tags: string[]; current_revision_id: string | null }[])[0] ?? null) : null,
     hiddenNotice('post', p.id, viewer?.id),
     recordView('post', p.id, p.author.id, viewer?.id ?? null),
+    // 검색엔진: 누구에게나 공개된 글만 색인 (팔로워 · 비공개 · 초안 · 숨김은 noindex)
+    db.execute(sql`select ${postPublic()} as ok from posts po where po.id = ${p.id}`).then((r) => !!(r as unknown as { ok: boolean }[])[0]?.ok),
   ]);
   const mode = (sp.mode === '3d' || p.media.length === 0) && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
   // 태그: 본문의 #태그, 없으면 연결된 프로젝트의 태그
@@ -37,7 +40,7 @@ export async function load({ params, sp }: LoadArgs) {
     p, comments, modelThreads, pins: p.revision ? pinsFor(modelThreads, p.revision.id) : [], access, mode, tags,
     // 이 모델 버전에 달린 3D 댓글 수 (글 아래에서 "3D 댓글 N개 → 3D로 보기")
     modelPins: p.revision ? modelThreads.filter((th) => th.annotation?.revisionId === p.revision!.id || th.replies.some((r) => r.annotation?.revisionId === p.revision!.id)).length : 0,
-    signedIn: !!viewer, viewerId: viewer?.id ?? null, mine: viewer?.id === p.author.id,
+    signedIn: !!viewer, viewerId: viewer?.id ?? null, mine: viewer?.id === p.author.id, indexable: pub,
     // 핀을 해결할 수 있는 사람: 프로젝트 주인 (+ 댓글 작성자 본인)
     resolverId: access?.ownerId ?? p.author.id,
     author: author && { bio: author.bio, followers: author.followers, projects: author.projects, topCategory: author.topCategory },

@@ -302,6 +302,13 @@
       "when": 1796288968602,
       "tag": "0042_analytics_events",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796297183390,
+      "tag": "0043_project_visibility",
+      "breakpoints": true
     }
   ]
 }

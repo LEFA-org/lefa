@@ -22,7 +22,7 @@ export function toMedia(r: RawMedia | null | undefined): MediaRef | null {
 }
 
 // 공개 판단은 lib/visibility 한 곳 — 기존 import가 그대로 되도록 다시 내보낸다
-export { suspended, postLive, projectLive, commentLive, postPublic, projectPublic, postVisible, blockedBetween, projectVisible } from '../visibility';
+export { suspended, postLive, projectLive, commentLive, postPublic, projectPublic, projectReachable, postVisible, blockedBetween, projectVisible, projectListedFor } from '../visibility';
 
 /**
  * 남에게 Buildable로 보이는 프로젝트 (04-03, projects 별칭): 주인이 Buildable을 골랐고, 현재 버전이 부품 목록이 있는 3D 모델이고,

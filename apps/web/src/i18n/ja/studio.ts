@@ -294,4 +294,11 @@ export const studio: Catalog = {
   'Published {n}': '{n}件を公開しました', 'Published {n} · {m} couldn’t be published': '{n}件を公開し、{m}件は公開できませんでした', '{m} couldn’t be published': '{m}件を公開できませんでした',
   'Add a photo or a 3D model before publishing.': '公開する前に写真か3Dモデルを追加してください。',
   'Open the project and press Publish to confirm that you made it or have the right to share it.': 'プロジェクトを開いて公開ボタンを押し、自分で作ったか共有する権利があることを確認してください。',
+  // リンク限定公開 (S1)
+  'Link-only': 'リンク限定', 'When you publish': '公開したときに見られる人', 'Anyone with the link': 'リンクを知っている人',
+  'Listed in Explore, search and your profile.': '見つける・検索・プロフィールに表示されます。',
+  'Only people with the link can open it. It isn’t listed anywhere, and search engines don’t index it.': 'リンクを知っている人だけが開けます。一覧には表示されず、検索エンジンにも載りません。',
+  'Only you. This unpublishes the project.': '自分だけが見られます。プロジェクトの公開をやめます。',
+  'Only people with the link can see it. Showing it on Lefa is the only thing this allows — downloads and building copies follow your Rights & permissions.': 'リンクを知っている人だけが見られます。許可されるのは Lefa で見せることだけです — ダウンロードや組み立ては「権利と権限」の設定に従います。',
+  'Now link-only': 'リンクを知っている人だけが見られるようになりました', 'Now public': '全体に公開しました', 'Moved to drafts': '下書きに戻しました', 'Choose who can see it.': '公開範囲を選んでください。',
 };

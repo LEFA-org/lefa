@@ -7,7 +7,7 @@ import { latestExport } from '@api/lib/data-export';
 import { hasPassword } from '@api/lib/google';
 import { prefsOf } from '@api/lib/queries/notifications';
 import { creatorJson, toCreator } from '@api/lib/queries/shared';
-import { projectPublished } from '@api/lib/visibility';
+import { projectListed } from '@api/lib/visibility';
 import { mediaUrl } from '@api/lib/storage';
 import { myRequests, SUPPORT_TOPICS } from '@api/lib/support';
 import { notFound } from '@api/request';
@@ -26,9 +26,9 @@ export async function load({ params }: LoadArgs) {
     const ids = [p!.avatarMediaId, p!.coverMediaId].filter((x): x is string => !!x);
     const keys = new Map(ids.length ? (await db.select({ id: media.id, key: media.storageKey }).from(media).where(inArray(media.id, ids))).map((m) => [m.id, mediaUrl(m.key)]) : []);
     const img = (id: string | null) => (id ? keys.get(id) ?? null : null);
-    // 프로필에 고정할 수 있는 것: 공개한 내 프로젝트
+    // 프로필에 고정할 수 있는 것: 목록에 공개한 내 프로젝트 (링크 공개는 빠진다)
     const projects = await db.execute(sql`select pr.id, pr.title, (select m.storage_key from media m where m.id = pr.cover_media_id) as cover
-      from projects pr where pr.owner_id = ${v.id} and ${projectPublished()} order by coalesce(pr.published_at, pr.updated_at) desc limit 60`) as unknown as { id: string; title: string; cover: string | null }[];
+      from projects pr where pr.owner_id = ${v.id} and ${projectListed()} order by coalesce(pr.published_at, pr.updated_at) desc limit 60`) as unknown as { id: string; title: string; cover: string | null }[];
     return {
       section, email: v.email,
       profile: { displayName: p!.displayName, handle: p!.handle, bio: p!.bio, location: p!.location, country: p!.country, links: p!.links, avatarUrl: img(p!.avatarMediaId), coverUrl: img(p!.coverMediaId), featured: p!.featuredProjectIds },

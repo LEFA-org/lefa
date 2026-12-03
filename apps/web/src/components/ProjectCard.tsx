@@ -16,6 +16,7 @@ export function ProjectCard({ p, showStatus }: { p: ProjectCardData; showStatus?
           {p.has3d && <span className="lf-pill" style={{ position: 'static' }}><Box size={12} />3D</span>}
           <Tag color={p.kind === 'buildable' ? 'success' : 'neutral'} dot>{p.kind === 'buildable' ? t('Buildable') : t('Showcase')}</Tag>
           {showStatus && p.status !== 'published' && <Tag color="neutral">{t.ctx(p.status, 'status')}</Tag>}
+          {showStatus && p.status === 'published' && p.visibility === 'unlisted' && <Tag color="info" dot={false}>{t('Link-only')}</Tag>}
         </div>
         <div className="lf-pcard__title">{p.title}</div>
       </Link>

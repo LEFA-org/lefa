@@ -40,8 +40,9 @@ type Data = Awaited<ReturnType<typeof load>>;
 type Project = NonNullable<Awaited<ReturnType<typeof projectById>>>;
 type Bom = NonNullable<Awaited<ReturnType<typeof bom>>>;
 
+// 링크 공개 · 초안 · 비공개는 검색엔진이 색인하지 않는다 (S1)
 export const meta = ({ loaderData: d }: { loaderData?: Data }) => d
-  ? title(`${d.p.title} by ${d.p.owner.displayName}`, { description: d.p.description.slice(0, 160), image: d.p.cover?.url })
+  ? [...title(`${d.p.title} by ${d.p.owner.displayName}`, { description: d.p.description.slice(0, 160), image: d.p.cover?.url }), ...(d.p.listed ? [] : [{ name: 'robots', content: 'noindex' }])]
   : title('Project');
 
 // 날짜는 서버 · 브라우저가 같게 (UTC)
@@ -88,7 +89,7 @@ export default function ProjectPage() {
         <div className="lf-proj-info">
           <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>
             <Tag color={p.shownKind === 'buildable' ? 'success' : 'neutral'} dot={p.shownKind === 'buildable'}>{t(p.shownKind === 'buildable' ? 'Buildable' : 'Showcase')}</Tag>
-            <Tag color={p.status === 'published' ? 'neutral' : 'warning'} dot={false}>{t(STATUS[p.status] ?? p.status)}</Tag>
+            <Tag color={p.status === 'published' ? 'neutral' : 'warning'} dot={false}>{t(p.status === 'published' && p.visibility === 'unlisted' ? 'Link-only' : STATUS[p.status] ?? p.status)}</Tag>
             {has3d && <Tag color="neutral" dot={false}>3D</Tag>}
           </div>
           <h1 className="lf-proj-info__title">{p.title}</h1>

@@ -4,12 +4,12 @@ import { db } from '../db';
 import type { ProjectCardData } from '../view';
 import { liveCover } from '../published-media';
 import { interestFactor, interestsOf } from './posts';
-import { blockedBetween, buildableReady, creatorJson, mediaJson, projectPublic, projectVisible, toCreator, toMedia } from './shared';
+import { blockedBetween, buildableReady, creatorJson, mediaJson, projectListedFor, projectPublic, projectReachable, toCreator, toMedia } from './shared';
 
 export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string };
 
 const cardSelect = (viewerId: string | null) => sql`
-  select pr.id, pr.title, pr.category, case when ${buildableReady()} then 'buildable' else 'showcase' end as kind, pr.status, pr.updated_at,
+  select pr.id, pr.title, pr.category, case when ${buildableReady()} then 'buildable' else 'showcase' end as kind, pr.status, pr.visibility, pr.updated_at,
     ${mediaJson(liveCover())} as cover, ${creatorJson(sql`pr.owner_id`)} as owner,
     coalesce((select rv.status = 'ready' and (rv.capabilities->>'view3d')::boolean from revisions rv where rv.id = pr.current_revision_id), false) as has3d,
     ${viewerId ? sql`exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${viewerId})` : sql`false`} as saved
@@ -17,14 +17,15 @@ const cardSelect = (viewerId: string | null) => sql`
 
 type Row = Record<string, unknown>;
 const toCard = (r: Row): ProjectCardData => ({
-  id: r.id as string, title: r.title as string, category: r.category as string, kind: r.kind as ProjectCardData['kind'], status: r.status as string,
+  id: r.id as string, title: r.title as string, category: r.category as string, kind: r.kind as ProjectCardData['kind'], status: r.status as string, visibility: r.visibility as ProjectCardData['visibility'],
   updatedAt: new Date(r.updated_at as string).toISOString(),
   cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), owner: toCreator(r.owner as Parameters<typeof toCreator>[0]),
   has3d: r.has3d as boolean, saved: r.saved as boolean,
 });
 
 export async function galleryProjects(viewerId: string | null, f: GalleryFilters, limit = 30): Promise<{ items: ProjectCardData[]; total: number }> {
-  const where = [f.ownerId ? projectVisible(viewerId) : projectPublic()];
+  // 한 사람의 목록(프로필)은 주인에게 자기 것 전부, 저장한 것(내 Library)은 링크 공개도 — 주소를 받아 저장한 것이다. 나머지 목록은 public만
+  const where = [f.ownerId ? projectListedFor(viewerId) : f.savedBy ? projectReachable() : projectPublic()];
   if (f.ownerId) where.push(sql`pr.owner_id = ${f.ownerId}`);
   if (viewerId && !f.ownerId) where.push(sql`not ${blockedBetween(viewerId, sql`pr.owner_id`)}`);
   // 추천 · 인기 목록 (03-09): 검토를 기다리는 신고가 3건 이상이거나 내가 신고한 프로젝트는 빼고 보여 준다

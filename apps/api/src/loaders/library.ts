@@ -1,4 +1,4 @@
-import { projectPublic } from '@api/lib/queries/shared';
+import { projectReachable } from '@api/lib/queries/shared';
 import { sql } from 'drizzle-orm';
 import { requireViewer } from '@api/lib/auth';
 import { collectionsOf } from '@api/lib/collections';
@@ -16,7 +16,7 @@ export type LibrarySort = 'saved' | 'updated' | 'title';
 /** 탭 옆 숫자 */
 async function counts(userId: string) {
   const [c] = await db.execute(sql`select
-    (select count(*) from saves s join projects pr on pr.id = s.target_id where s.user_id = ${userId} and s.target_kind = 'project' and ${projectPublic()})::int as projects,
+    (select count(*) from saves s join projects pr on pr.id = s.target_id where s.user_id = ${userId} and s.target_kind = 'project' and ${projectReachable()})::int as projects,
     (select count(*) from saves s join posts po on po.id = s.target_id where s.user_id = ${userId} and s.target_kind = 'post')::int as posts,
     (select count(*) from (select distinct part, color from inventory_items where user_id = ${userId}) k)::int as parts,
     (select count(*) from wanted_lists where owner_id = ${userId})::int as wanted`) as unknown as { projects: number; posts: number; parts: number; wanted: number }[];
