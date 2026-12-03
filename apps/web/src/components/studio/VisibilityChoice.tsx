@@ -27,7 +27,8 @@ export function VisibilityChoice({ id, status, visibility }: { id: string; statu
   const label = published ? t('Who can see it') : t('When you publish');
   return (
     <fieldset className="lf-stack" style={{ gap: 10, border: 0, padding: 0, margin: 0 }} role="radiogroup" aria-label={label} aria-busy={pending || undefined}>
-      <legend className="lf-caption" style={{ padding: 0, marginBottom: 4 }}>{label}</legend>
+      {/* 공개한 뒤에는 카드 제목(Who can see it)이 같은 말이라 화면에서는 숨긴다 */}
+      <legend className={published ? 'lf-visually-hidden' : 'lf-caption'} style={{ padding: 0, marginBottom: 4 }}>{label}</legend>
       {CHOICES.filter(([k]) => published || k !== 'private').map(([k, l, hint, Icon]) => (
         <div key={k} className="lf-vis" data-on={visibility === k || undefined}>
           <Radio name={`visibility-${id}`} value={k} label={<span className="lf-row" style={{ gap: 6 }}><Icon size={16} aria-hidden />{t(l)}</span>} checked={visibility === k} disabled={pending} onChange={() => pick(k)} />

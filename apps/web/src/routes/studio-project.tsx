@@ -390,7 +390,6 @@ export default function EditProject() {
               <ul className="lf-gs-list" aria-label={t('Before you publish')}>
                 {checklist.map(([l, ok]) => <li key={l} data-ok={ok || undefined}>{ok ? <CircleCheck size={16} /> : <Circle size={16} />}{l}</li>)}
               </ul>
-              <div className="lf-se__sep" />
               <RightsCheck rights={p.rights} published={!!p.publishedAt} form={FORM} onToggle={setRightsOk} />
             </section>
             {!published && !hasBody && (

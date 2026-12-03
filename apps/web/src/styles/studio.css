@@ -315,7 +315,6 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 /* ── 편집기를 D1 프레임에 맞춘 부분 (WE01 ~ WE06 · WEM01 ~ 03) */
 .lf-se__grid--wide { grid-template-columns: minmax(0, 1fr) 360px; }
 .lf-se__side { display: flex; flex-direction: column; gap: 16px; }
-.lf-se__sep { height: 1px; background: var(--color-border-subtle); }
 .lf-se__note { display: flex; gap: 12px; padding: 16px 20px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
 .lf-se__note > svg { flex: none; margin-top: 2px; color: var(--color-text-secondary); }
 .lf-se__note b { display: block; margin-bottom: 2px; font-size: 16px; font-weight: 600; }

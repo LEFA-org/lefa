@@ -279,6 +279,7 @@ h1, h2, h3, p { margin: 0; }
   /* 휴대폰 (SM01 · SM02): 위 막대(☰ · Studio · 알림) + 왼쪽에서 나오는 서랍 */
   .lf-studio__bar { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 30; padding: 8px 12px; border-bottom: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
   .lf-studio__bar .lf-iconlink { position: relative; }
+  .lf-studio__bar .lf-count { position: absolute; top: 0; right: -2px; }
   .lf-studio__side { position: fixed; z-index: 50; inset: 0 auto 0 0; width: min(300px, 85vw); height: 100dvh; overflow-y: auto; transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
   .lf-studio[data-menu] .lf-studio__side { transform: none; visibility: visible; }
   .lf-studio__scrim { display: block; position: fixed; inset: 0; z-index: 40; border: 0; background: rgb(0 0 0 / .5); }
