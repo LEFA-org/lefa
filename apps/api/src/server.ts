@@ -26,6 +26,7 @@ import * as missing from './routes/missing';
 import * as revisionFiles from './routes/revision-files';
 import * as events from './routes/events';
 import * as search from './routes/search';
+import * as seo from './routes/seo';
 import * as sourceFile from './routes/source-file';
 import * as instructionsPdf from './routes/instructions';
 import * as wantedExport from './routes/wanted-export';
@@ -176,6 +177,9 @@ app.post('/api/litor/v1/projects/:id/pin-impact', route(litorImpact.POST));
 app.post('/api/litor/v1/wanted', route(litorWanted.STANDALONE));
 app.post('/api/import/:id/archive', (c) => (c.req.header('x-lefa-rpc') === '1' ? route(importArchive.POST)(c) : c.text('Forbidden', 403)));
 app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
+// 검색엔진 (S1): 웹이 이 두 주소를 그대로 넘긴다
+app.get('/robots.txt', route(seo.ROBOTS));
+app.get('/sitemap.xml', route(seo.SITEMAP));
 
 // ── Google 로그인 (routes/google.ts)
 googleRoutes(app);

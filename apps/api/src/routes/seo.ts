@@ -1,0 +1,43 @@
+// 검색엔진 (S1 · GLB-05): GET /robots.txt · GET /sitemap.xml — 웹 서버(server.mjs · Vite)가 이 두 주소를 API로 넘긴다
+// sitemap에는 목록에 나오는 것만: 링크 공개 · 초안 · 비공개 · 숨김 · 정지된 사람의 것은 빠진다 (lib/visibility의 projectPublic)
+import { sql } from 'drizzle-orm';
+import { db } from '@api/lib/db';
+import { lefaEnv } from '@api/lib/env';
+import { projectPublic, suspended } from '@api/lib/visibility';
+
+/** 한 파일에 50,000개까지 (sitemap 규격). 넘치면 최근 것부터 */
+export const SITEMAP_LIMITS = { projects: 40_000, profiles: 9_000 } as const;
+const STATIC_PAGES = ['/', '/explore', '/creators', '/parts', '/about', '/help', '/terms', '/privacy', '/copyright'];
+// 로그인해야 보는 곳 · 개인 화면 · 끝없이 늘어나는 검색 결과는 읽지 않게
+const PRIVATE_PATHS = ['/studio', '/settings', '/library', '/notifications', '/orders', '/checkout', '/get-parts', '/connect', '/ops', '/welcome', '/reset', '/verify-email', '/search', '/api/'];
+
+/** 사이트 주소 — APP_URL이 있으면 그것, 없으면 브라우저가 본 주소 (routes/google과 같다) */
+const origin = (req: Request) => (process.env.APP_URL ?? `${req.headers.get('x-forwarded-proto') ?? 'http'}://${req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? 'localhost:3000'}`).replace(/\/$/, '');
+const xml = (s: string) => s.replace(/[&<>"']/g, (c) => `&${({ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot', "'": 'apos' } as Record<string, string>)[c]};`);
+const day = (d: string | Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+
+export function ROBOTS(req: Request) {
+  // 시험 서버(staging)는 아무것도 색인하지 않는다
+  const body = lefaEnv() === 'staging' ? 'User-agent: *\nDisallow: /\n'
+    : ['User-agent: *', 'Allow: /', ...PRIVATE_PATHS.map((p) => `Disallow: ${p}`), '', `Sitemap: ${origin(req)}/sitemap.xml`, ''].join('\n');
+  return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+}
+
+export async function SITEMAP(req: Request) {
+  const base = origin(req);
+  const [projects, profiles] = await Promise.all([
+    db.execute(sql`select pr.id, pr.updated_at from projects pr where ${projectPublic()}
+      order by coalesce(pr.published_at, pr.updated_at) desc limit ${SITEMAP_LIMITS.projects}`) as unknown as Promise<{ id: string; updated_at: string }[]>,
+    // 공개 프로필: 핸들이 있고 정지되지 않았고 목록에 나오는 작품이 있는 사람 (Creators 목록과 같은 기준)
+    db.execute(sql`select p.handle, (select max(pr.updated_at) from projects pr where pr.owner_id = p.user_id and ${projectPublic()}) as updated_at
+      from profiles p where p.handle is not null and not ${suspended(sql`p.user_id`)} and exists (select 1 from projects pr where pr.owner_id = p.user_id and ${projectPublic()})
+      order by updated_at desc limit ${SITEMAP_LIMITS.profiles}`) as unknown as Promise<{ handle: string; updated_at: string | null }[]>,
+  ]);
+  const url = (path: string, lastmod: string | null = null) => `<url><loc>${xml(base + path)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
+  const body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...STATIC_PAGES.map((p) => url(p)),
+    ...profiles.map((p) => url(`/@${encodeURIComponent(p.handle)}`, day(p.updated_at))),
+    ...projects.map((p) => url(`/projects/${p.id}`, day(p.updated_at))),
+    '</urlset>', ''].join('\n');
+  return new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+}

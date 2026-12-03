@@ -17,6 +17,6 @@ export default defineConfig({
     },
   },
   optimizeDeps: { include: ['lucide-react', 'superjson', 'ultima-ds'] },
-  server: { proxy: { '/api': api, '/files': api } },
+  server: { proxy: { '/api': api, '/files': api, '/robots.txt': api, '/sitemap.xml': api } },
   ssr: { noExternal: ['ultima-ds', '@lefa/viewer', '@lefa/model-package'] },
 });
