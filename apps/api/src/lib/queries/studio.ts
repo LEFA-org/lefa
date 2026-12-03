@@ -7,7 +7,7 @@ import type { RevisionUnmatched } from '@lefa/db';
 import type { SavedCamera } from '../camera';
 import { db } from '../db';
 import { exists, mediaUrl, storagePath } from '../storage';
-import { toneFor, type CreatorRef, type MediaRef } from '../view';
+import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
 import { mediaJson, toMedia } from './shared';
 
 type Row = Record<string, unknown>;
@@ -23,7 +23,7 @@ export type Progress = { stage: 'submit' | 'parse' | 'convert' | 'map' | 'previe
 export type LatestRevision = { id: string; number: number; status: 'uploaded' | 'converting' | 'ready' | 'failed'; progress: Progress | null; partSelection: boolean | null; isCurrent: boolean };
 
 export type StudioProject = {
-  id: string; title: string; status: string; kind: string; category: string; cover: string | null; updatedAt: string; current: number | null; versions: number;
+  id: string; title: string; status: string; visibility: ProjectVisibility; kind: string; category: string; cover: string | null; updatedAt: string; current: number | null; versions: number;
   converting: number; failed: number; open: number; review: number; saves: number; latest: LatestRevision | null; currentPartCount: number | null;
   /** 처음 공개 — 공개할 때 권리 확인이 필요하다 */
   needsRights: boolean;
@@ -31,7 +31,7 @@ export type StudioProject = {
 
 export async function studioProjects(ownerId: string): Promise<StudioProject[]> {
   const rows = await db.execute(sql`
-    select pr.id, pr.title, pr.status, pr.kind, pr.category, pr.updated_at, (pr.rights is null and pr.published_at is null) as needs_rights, (select storage_key from media where id = pr.cover_media_id) as cover,
+    select pr.id, pr.title, pr.status, pr.visibility, pr.kind, pr.category, pr.updated_at, (pr.rights is null and pr.published_at is null) as needs_rights, (select storage_key from media where id = pr.cover_media_id) as cover,
       (select number from revisions where id = pr.current_revision_id) as current,
       (select part_count from revisions where id = pr.current_revision_id) as current_parts,
       (select count(*)::int from revisions where project_id = pr.id) as versions,
@@ -44,7 +44,7 @@ export async function studioProjects(ownerId: string): Promise<StudioProject[]> 
         from revisions rv where rv.project_id = pr.id order by rv.number desc limit 1) as latest
     from projects pr where pr.owner_id = ${ownerId} order by pr.updated_at desc`) as unknown as Row[];
   return rows.map((r) => ({
-    id: r.id as string, title: r.title as string, status: r.status as string, kind: r.kind as string, category: r.category as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
+    id: r.id as string, title: r.title as string, status: r.status as string, visibility: r.visibility as ProjectVisibility, kind: r.kind as string, category: r.category as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
     updatedAt: iso(r.updated_at), current: r.current as number | null, versions: r.versions as number, converting: r.converting as number, failed: r.failed as number,
     open: r.open as number, review: r.review as number, saves: r.saves as number, latest: (r.latest as LatestRevision | null) ?? null, currentPartCount: r.current_parts as number | null, needsRights: r.needs_rights as boolean,
   }));

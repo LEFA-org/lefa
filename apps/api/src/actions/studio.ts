@@ -22,6 +22,8 @@ import { repoRoot } from '@api/lib/env';
 import { SAMPLE_TAG } from '@api/lib/getting-started';
 import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
+import { recordEvent } from '@api/lib/analytics-events';
+import type { ProjectVisibility } from '@api/lib/view';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 const str = (f: FormData, k: string, n = 10_000) => String(f.get(k) ?? '').trim().slice(0, n);
@@ -85,10 +87,14 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   return { ok: true, message: 'Saved' };
 }
 
-/** confirmRights: 처음 공개할 때 Publish 대화상자의 권리 확인 체크 (13-06) */
-export async function setProjectStatus(id: string, status: 'draft' | 'published' | 'private' | 'archived', confirmRights = false): Promise<ActionState> {
+/** 남이 열 수 있는 공개 범위 — Studio에서 고를 수 있는 것 (private는 공개를 내리는 것) */
+const shareable = (x: unknown): x is 'public' | 'unlisted' => x === 'public' || x === 'unlisted';
+/** confirmRights: 처음 공개할 때 Publish 대화상자의 권리 확인 체크 (13-06).
+ *  visibility: 공개할 때 누가 찾을 수 있는지 (S1) — 주지 않으면 지금 고른 값 그대로. 여러 개를 한 번에 공개할 때는 'public' */
+export async function setProjectStatus(id: string, status: 'draft' | 'published' | 'private' | 'archived', confirmRights = false, visibility?: ProjectVisibility): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
+  if (visibility !== undefined && !shareable(visibility)) return { error: 'Choose who can see it.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
   // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
   if (status === 'published' && !p.rights && !p.publishedAt) {
@@ -97,12 +103,29 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
     await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   }
   await db.transaction(async (tx) => {
-    await tx.update(projects).set(statusChange(p, status)).where(eq(projects.id, id));
+    await tx.update(projects).set({ ...statusChange(p, status), ...(status === 'published' && visibility ? { visibility } : {}) }).where(eq(projects.id, id));
     if (status === 'published') await publishMedia(id, tx); // 다시 공개할 때도 지금 사진 · 표지 · 설명서로
-    await audit(v.id, 'project.status', 'project', id, { from: p.status, to: status }, tx);
+    await audit(v.id, 'project.status', 'project', id, { from: p.status, to: status, ...(status === 'published' ? { visibility: visibility ?? p.visibility } : {}) }, tx);
   });
+  // 분석 (S0 이벤트): 공개로 바뀐 순간만 — 공개 범위는 detail에
+  if (status === 'published' && p.status !== 'published') await recordEvent({ kind: 'work_published', target: { kind: 'project', id }, ownerId: v.id, viewerId: v.id, detail: visibility ?? p.visibility });
   revalidatePath(`/studio/projects/${id}`); revalidatePath('/explore');
   return { ok: true, message: status === 'published' ? 'Published' : status === 'draft' ? 'Moved to drafts' : status === 'private' ? 'Now private' : 'Archived' };
+}
+
+/** 공개 범위 (S1): public = 목록 · 검색 · 프로필에도, unlisted = 주소를 아는 사람만. 공개 전이면 공개할 때 쓸 값으로 남는다.
+ *  "비공개"는 공개를 내리는 것이라 setProjectStatus로 한다 */
+export async function setProjectVisibility(id: string, visibility: 'public' | 'unlisted'): Promise<ActionState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.' };
+  if (!shareable(visibility)) return { error: 'Choose who can see it.' };
+  if (p.visibility !== visibility) {
+    await db.update(projects).set({ visibility, updatedAt: new Date() }).where(eq(projects.id, id));
+    await audit(v.id, 'project.visibility', 'project', id, { from: p.visibility, to: visibility });
+  }
+  revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`); revalidatePath('/explore');
+  if (p.status !== 'published') return { ok: true, message: 'Saved' };
+  return { ok: true, message: visibility === 'unlisted' ? 'Now link-only' : 'Now public' };
 }
 
 /** 공개된 프로젝트의 사진 · 표지 · 설명서 변경을 공개한다 */

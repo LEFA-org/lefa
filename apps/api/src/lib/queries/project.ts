@@ -5,12 +5,15 @@ import type { ProjectPermissions } from '@lefa/db';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { db } from '../db';
 import { storagePath } from '../storage';
-import type { CreatorRef, MediaRef, RevisionRef } from '../view';
+import type { CreatorRef, MediaRef, ProjectVisibility, RevisionRef } from '../view';
+import { isListedProject } from '../visibility';
 import { liveCover, liveGallery } from '../published-media';
 import { blockedBetween, buildableReady, commentLive, creatorJson, mediaJson, postPublic, postVisible, projectVisible, toCreator, toMedia } from './shared';
 
 export type ProjectDetail = {
   id: string; title: string; description: string; category: string; tags: string[]; kind: 'showcase' | 'buildable'; status: string;
+  /** 공개 범위 (S1) · 목록 · 검색엔진에 나오는지 (링크 공개 · 초안 · 비공개는 noindex) */
+  visibility: ProjectVisibility; listed: boolean;
   publishedAt: string | null; updatedAt: string; owner: CreatorRef & { followers: number }; following: boolean; saved: boolean; saves: number;
   cover: MediaRef | null; media: MediaRef[]; permissions: ProjectPermissions; revisions: (RevisionRef & { partCount: number | null; createdAt: string; failure: { step: string; message: string } | null })[];
   current: ProjectDetail['revisions'][number] | null; isOwner: boolean;
@@ -54,6 +57,7 @@ export async function projectById(viewerId: string | null, id: string): Promise<
   const revisions = (r.revisions as (ProjectDetail['revisions'][number] & { published?: boolean })[]).filter((x) => r.owner_id === viewerId || (x.status === 'ready' && x.published));
   return {
     id: r.id as string, title: r.title as string, description: r.description as string, category: r.category as string, tags: r.tags as string[], kind: r.kind as ProjectDetail['kind'], status: r.status as string,
+    visibility: r.visibility as ProjectVisibility, listed: isListedProject(r.status as string, r.visibility as string),
     publishedAt: r.published_at ? new Date(r.published_at as string).toISOString() : null, updatedAt: new Date(r.updated_at as string).toISOString(),
     owner: { ...toCreator(r.owner as Parameters<typeof toCreator>[0]), followers: r.followers as number }, following: r.following as boolean, saved: r.saved as boolean, saves: r.saves as number,
     cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), media: (r.media as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean),
