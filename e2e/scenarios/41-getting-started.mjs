@@ -32,7 +32,7 @@ export default {
       await p.fill('input[name=title]', 'First tutorial build'); await p.selectOption('select[name=category]', 'Castle');
       await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
       // 공개 전 확인 목록 (Publish 탭 — 빠진 것이 있으면 탭에 표시)
-      expect(await p.getByRole('tab', { name: 'Publish · Needs attention' }).count() === 1, 'the Publish tab does not say the checklist needs attention');
+      await p.getByRole('tab', { name: 'Publish · Needs attention' }).waitFor({ timeout: 8000 }); // 빠진 것(표지)이 있으면 Publish 탭에 표시
       await editorTab(p, 'Publish');
       await p.getByRole('list', { name: 'Before you publish' }).waitFor({ timeout: 8000 });
       expect(await p.getByRole('list', { name: 'Before you publish' }).locator('li[data-ok]').count() === 2, 'the publish checklist should have a title and a category done');

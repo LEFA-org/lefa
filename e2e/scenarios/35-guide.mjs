@@ -54,6 +54,7 @@ export default {
     await p.getByRole('region', { name: 'Unpublished changes' }).getByRole('button', { name: 'Publish changes' }).click();
     await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ state: 'detached', timeout: 10000 });
     // 두 번째 버전
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.waitForFunction(() => document.querySelectorAll('.lf-guide-studio .lf-se__pdf').length === 2, null, { timeout: 60000 });

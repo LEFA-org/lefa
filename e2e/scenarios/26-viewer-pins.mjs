@@ -18,7 +18,7 @@ export default {
     await p.getByRole('button', { name: 'Set as default view' }).click();
     await p.getByText('Default view saved').waitFor({ timeout: 5000 });
     // 맞추지 못한 부품 (05-07): 새 litor-pack이면 센 그대로, 예전 것이면 "셀 수 없음" — 둘 다 임의 숫자를 만들지 않는다
-    await p.getByText(/of \d+ parts mapped|weren’t counted for this version/).waitFor({ timeout: 5000 });
+    await p.locator('#se-panel-showcase').getByText(/of \d+ parts mapped|weren’t counted for this version/).waitFor({ timeout: 5000 });
     await p.getByRole('button', { name: 'Use automatic view' }).waitFor({ timeout: 5000 });
     await shot('default-view');
 

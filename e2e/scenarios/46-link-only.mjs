@@ -70,7 +70,7 @@ export default {
     await p.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 8000 });
     const status = async () => (await anon.request.get(page)).status();
     expect(await status() === 404, 'the unpublished page is still there');
-    await p.goto(`${base}/studio/projects/${id}`);
+    await p.goto(`${base}/studio/projects/${id}?tab=publish`);
     await p.getByRole('region', { name: 'Delete project' }).getByRole('button', { name: 'Delete' }).click();
     await Promise.all([p.waitForURL(/\/studio\/projects\?deleted=1/, { timeout: 10000 }), confirmDialog(p)]);
     expect(await status() === 404, 'the deleted page is still there');

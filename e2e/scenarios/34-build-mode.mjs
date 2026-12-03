@@ -81,7 +81,7 @@ export default {
     await other.c.close();
 
     // ── v2: 같은 모델을 새 버전으로 — v1의 진행은 v2에 쓰이지 않는다
-    await p.goto(editor);
+    await p.goto(`${editor}?tab=showcase`);
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     for (let n = 0; n < 40; n++) { await p.goto(editor); if (await p.locator('select[aria-label=Version] option', { hasText: /^v2/ }).count()) break; await p.waitForTimeout(2000); }
@@ -125,7 +125,7 @@ export default {
     await third.c.close();
 
     // ── 단계 이미지: 붙인 단계만 이미지, 나머지는 3D
-    await p.goto(editor);
+    await p.goto(`${editor}?tab=showcase`);
     await p.getByText('Step pictures').click();
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add a picture to step 2' }).click({ timeout: 10000 })]);
     await chooser.setFiles(photo);

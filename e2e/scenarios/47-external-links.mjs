@@ -81,7 +81,7 @@ export default {
     const seen = await visitor.request.get(`${base}${out}`, { maxRedirects: 0 });
     expect(seen.status() === 302, 'a visitor is not redirected');
     await visitor.close();
-    await p.goto(`${base}/studio/projects/${projectId}`);
+    await p.goto(`${base}/studio/projects/${projectId}?tab=links`);
     await links.getByRole('listitem', { name: 'Rebrickable' }).getByText('1 click').waitFor({ timeout: 8000 });
     expect(await links.getByRole('listitem', { name: gumroad }).getByText('0 clicks').count() === 1, 'the untouched link has clicks');
 
@@ -104,7 +104,7 @@ export default {
     await fan.q.goto(`${base}/projects/${projectId}`, { waitUntil: 'networkidle' });
     await fan.q.getByRole('region', { name: 'Get this build' }).waitFor({ timeout: 8000 });
     expect(!(await fan.q.getByText(gumroad).count()), 'the hidden link still shows on the project page');
-    await p.goto(`${base}/studio/projects/${projectId}`);
+    await p.goto(`${base}/studio/projects/${projectId}?tab=links`);
     await links.getByRole('listitem', { name: gumroad }).getByText('Hidden by Lefa — Spam or advertising').waitFor({ timeout: 8000 });
     await staff.ctx.close(); await fan.ctx.close();
 
