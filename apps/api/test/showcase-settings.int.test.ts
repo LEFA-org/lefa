@@ -1,4 +1,4 @@
-// 3D 전시 설정 (S1 · SHW-07, lefa_test DB, 실제 웹 경로): 천천히 돌기는 처음에 켜져 있고, 편집기 폼(updateProject)의 autoRotate on · off로 저장된다.
+// 3D 전시 설정 (S1 · SHW-07 · D1 WE02 빠르기 · 배경, lefa_test DB, 실제 웹 경로): 천천히 돌기는 처음에 켜져 있고, 편집기 폼(updateProject)의 autoRotate on · off로 저장된다.
 // 그 칸이 없는 폼은 설정을 건드리지 않는다. 주인의 편집 화면과 공개 페이지(로그인 안 한 사람 · 남) 로더가 같은 값을 준다. 남은 바꿀 수 없다
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
@@ -13,6 +13,7 @@ describe.skipIf(!url)('showcase settings: auto-rotate', () => {
   type Who = { id: string; cookie: string };
   const stamp = Date.now(); const who: Record<'owner' | 'stranger', Who> = {} as never;
   let project = '';
+  const D = { autoRotate: true, speed: 'medium', background: 'studio_light' };
 
   const web = (path: string, as: Who | null, init: RequestInit = {}) => { const h = new Headers(init.headers); if (as) h.set('cookie', `lefa_session=${as.cookie}`); return app.request(`http://lefa.local${path}`, { ...init, headers: h }); };
   const load = async (name: string, path: string, params: Record<string, string>, as: Who | null) =>
@@ -43,25 +44,33 @@ describe.skipIf(!url)('showcase settings: auto-rotate', () => {
 
   it('is on by default, for the owner and for visitors', async () => {
     expect(await stored()).toEqual({});
-    expect(await editor()).toEqual({ autoRotate: true });
-    expect(await shown(null)).toEqual({ autoRotate: true });
-    expect(await shown(who.stranger)).toEqual({ autoRotate: true });
+    expect(await editor()).toEqual(D);
+    expect(await shown(null)).toEqual(D);
+    expect(await shown(who.stranger)).toEqual(D);
   });
 
   it('the editor form turns it off and on, and every loader follows', async () => {
     expect((await save(who.owner, { autoRotate: 'off' }))?.ok).toBe(true);
     expect(await stored()).toEqual({ autoRotate: false });
-    expect(await editor()).toEqual({ autoRotate: false });
-    expect(await shown(null)).toEqual({ autoRotate: false });
-    expect(await shown(who.stranger)).toEqual({ autoRotate: false });
+    expect(await editor()).toEqual({ ...D, autoRotate: false });
+    expect(await shown(null)).toEqual({ ...D, autoRotate: false });
+    expect(await shown(who.stranger)).toEqual({ ...D, autoRotate: false });
     expect((await save(who.owner, { autoRotate: 'on' }))?.ok).toBe(true);
-    expect(await shown(null)).toEqual({ autoRotate: true });
+    expect(await shown(null)).toEqual(D);
+  });
+
+  it('saves the speed and background, and ignores values it does not know', async () => {
+    expect((await save(who.owner, { autoRotate: 'on', rotateSpeed: 'fast', background: 'studio_dark' }))?.ok).toBe(true);
+    expect(await shown(null)).toEqual({ autoRotate: true, speed: 'fast', background: 'studio_dark' });
+    await save(who.owner, { rotateSpeed: 'warp', background: '#ff00ff' });
+    expect(await shown(who.stranger)).toEqual({ autoRotate: true, speed: 'fast', background: 'studio_dark' });
+    await save(who.owner, { rotateSpeed: 'medium', background: 'studio_light' });
   });
 
   it('a form without the field leaves it alone', async () => {
     await save(who.owner, { autoRotate: 'off' });
     expect((await save(who.owner, { description: 'No showcase field here' }))?.ok).toBe(true);
-    expect(await stored()).toEqual({ autoRotate: false });
+    expect(await stored()).toEqual({ autoRotate: false, speed: 'medium', background: 'studio_light' });
     const [row] = await db.select({ d: t.projects.description }).from(t.projects).where(o.eq(t.projects.id, project));
     expect(row!.d).toBe('No showcase field here');
   });
@@ -69,6 +78,6 @@ describe.skipIf(!url)('showcase settings: auto-rotate', () => {
   it('someone else cannot change it', async () => {
     const r = await save(who.stranger, { autoRotate: 'on' });
     expect(r?.error).toBe('Project not found.');
-    expect(await stored()).toEqual({ autoRotate: false });
+    expect(await stored()).toEqual({ autoRotate: false, speed: 'medium', background: 'studio_light' });
   });
 });

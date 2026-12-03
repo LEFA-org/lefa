@@ -134,8 +134,8 @@ export type ProjectPermissions = {
 /** 이 작품을 만들었거나 공유할 권리가 있다는 확인 (13-06) — 웹에서 처음 공개할 때 받는다. via: 웹 편집 화면 · Litor의 Publish */
 export type RightsConfirmation = { by: string; at: string; via: 'studio' | 'litor' };
 
-/** 3D 전시 설정 (S1 · SHW-07): 공개 뷰어가 처음에 천천히 돌지 — 없으면 켠다. 기본 시점은 버전마다 (revisions.camera) */
-export type ShowcaseSettings = { autoRotate?: boolean };
+/** 3D 전시 설정 (S1 · SHW-07 · D1 WE02): 공개 뷰어가 처음에 천천히 돌지(없으면 켠다) · 그 빠르기 · 배경. 기본 시점은 버전마다 (revisions.camera) */
+export type ShowcaseSettings = { autoRotate?: boolean; speed?: 'slow' | 'medium' | 'fast'; background?: 'studio_light' | 'studio_dark' | 'transparent' };
 
 export const DEFAULT_PERMISSIONS: ProjectPermissions = { viewModel: 'everyone', viewParts: 'everyone', sourceFile: 'not_shared', allowDownloads: false, allowComments: true, allow3dComments: true, license: 'All rights reserved' };
 

@@ -51,7 +51,11 @@ type Props = {
   initialPart?: string;
   /** 주인이 켠 천천히 돌기 (S1 · SHW-07). 동작 줄이기 설정 · 공유한 시점 · 핀으로 열면 돌지 않고, 보는 사람은 늘 멈출 수 있다 */
   autoRotate?: boolean;
+  /** 돌기 빠르기 · 배경 (D1 WE02). 밝은 배경은 지금 무대 그대로 */
+  rotateSpeed?: 'slow' | 'medium' | 'fast';
+  background?: 'studio_light' | 'studio_dark' | 'transparent';
 };
+const STAGE_BG = { studio_light: undefined, studio_dark: '#1c1b19', transparent: 'transparent' } as const;
 
 // 아래 영어 문구는 그릴 때 t()로 옮긴다
 const BALANCE = { stable: 'Stands on its own', marginal: 'Barely balances', unstable: 'Tips over' } as const;
@@ -68,7 +72,7 @@ const decodeView = (s?: string): CameraState | null => {
 /** 댓글을 달 자리: 부품 하나, 또는 부품 id가 없는 모델의 표면 점 */
 type Spot = { kind: 'part'; hit: Hit } | { kind: 'surface'; point: Vec3 };
 
-export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart, autoRotate }: Props) {
+export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart, autoRotate, rotateSpeed = 'medium', background = 'studio_light' }: Props) {
   const readOnly = step !== undefined;
   const canAnnotate = canAnnotateProp && !readOnly;
   const host = useRef<HTMLDivElement>(null);
@@ -128,6 +132,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         const view = decodeView(initialView); if (view) v.setCamera(view); else v.resetCamera(0);
         // 처음 열 때만 돈다: 정한 곳(시점 · 핀 · 부품 · 투어 · 댓글 · 단계)으로 열었거나 동작 줄이기를 켰으면 가만히
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(view || pin || initialShot || initialPart || startInComment) || step !== undefined;
+        v.rotateSpeed = rotateSpeed;
         if (autoRotate && !calm) { v.autoRotate = true; setSpinning(true); } else setSpinning(false);
         setPkg({ manifest, parts, rig, poses, connections, shots, analysis, diff });
       } catch (e) { if (!cancelled) { const m = (e as Error).message; setError(m === 'The owner has not shared this 3D model.' ? m : 'Check your connection and try again.'); } }
@@ -314,7 +319,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
 
   const loadingOrFailed = !pkg;
   return (
-    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
+    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
       <div ref={host} className="lf-stage__canvas" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)}
         aria-label={t('3D model. Drag to rotate, scroll to zoom, click a part to inspect it.')} role="img" />
 
