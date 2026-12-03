@@ -279,4 +279,12 @@ export const studio: Catalog = {
   'Saved as a draft': '초안으로 저장했어요',
   'Post updated': '게시물을 고쳤어요',
   'Your post is published': '게시물이 게시되었어요',
+  'Art': '예술',
+  'Dioramas': '디오라마',
+  'Fantasy': '판타지',
+  'Historical': '역사',
+  'Minifigures': '미니피규어',
+  'Nature': '자연',
+  'Pop culture': '대중문화',
+  'Technic': '테크닉',
 };

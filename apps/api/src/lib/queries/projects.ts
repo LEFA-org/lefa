@@ -1,3 +1,4 @@
+import { INTEREST_CATEGORIES } from '../categories';
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import type { ProjectCardData } from '../view';
@@ -51,8 +52,10 @@ export async function galleryProjects(viewerId: string | null, f: GalleryFilters
 }
 
 export async function categories(): Promise<{ name: string; count: number }[]> {
-  const rows = await db.execute(sql`select category as name, count(*)::int as count from projects pr where ${projectPublic()} and category <> '' group by category order by count desc, category`);
-  return rows as unknown as { name: string; count: number }[];
+  const rows = await db.execute(sql`select category as name, count(*)::int as count from projects pr where ${projectPublic()} and category <> '' group by category order by count desc, category`) as unknown as { name: string; count: number }[];
+  // 작품이 모자라도 고를 수 있게: 쓰인 분류가 앞(많은 순), 기본 분류 중 아직 안 쓰인 것을 뒤에 (수 0)
+  const used = new Set(rows.map((r) => r.name));
+  return [...rows, ...INTEREST_CATEGORIES.filter((c) => !used.has(c)).map((name) => ({ name, count: 0 }))];
 }
 
 /** 고른 순서대로 카드 (프로필의 Featured). 볼 수 없는 것은 빠진다 */

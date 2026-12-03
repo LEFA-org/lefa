@@ -266,4 +266,5 @@ export const importing: Catalog = {
   'Want its parts too?': '부품 목록도 가져올까요?',
   'Rebrickable doesn’t share MOC details with other sites, so Lefa keeps only the link. On the MOC’s page, download its parts list as a CSV, then import it in My parts — Lefa shows what you have and what’s missing.': 'Rebrickable은 MOC 정보를 다른 사이트와 나누지 않아서, Lefa는 링크만 남겨요. MOC 페이지에서 부품 목록을 CSV로 내려받아 내 부품에 가져오면, 가진 것과 모자란 것을 Lefa가 보여 줘요.',
   'Instagram archive, your own photos and folders, or a link.': 'Instagram 압축 파일, 내 사진과 폴더, 또는 링크.',
+  'How it works: pick a source, select the posts and group them by build, then review the drafts. Projects are created as drafts — publish them from Studio when you’re ready.': '이렇게 해요: 출처를 고르고, 게시물을 골라 작품별로 묶은 다음, 초안을 검토해요. 프로젝트는 초안으로 만들어지니 준비되면 스튜디오에서 공개하세요.',
 };

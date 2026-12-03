@@ -19,6 +19,9 @@ export default {
       expect(await card.getByText('1. Make your first project').count() === 1, 'step 1 is missing');
       expect(await card.getByRole('region', { name: 'What is Studio?' }).count() === 1, 'the first visit shows no short intro');
       expect(await p.getByText('Open feedback').count() === 0, 'the empty dashboard numbers are shown to a brand-new account');
+      // 이어서 작업하기는 오른쪽 패널이 접혀 있는 동안 가로로 끝까지
+      const cw = await p.getByRole('region', { name: 'Continue working' }).boundingBox(), mw = await p.locator('main').boundingBox();
+      expect(cw && mw && cw.width > mw.width * 0.85, `the Continue working panel is only ${cw && mw ? Math.round((cw.width / mw.width) * 100) : '?'}% of the width`);
       await shot('start');
       await card.getByRole('button', { name: 'Got it' }).click();
       await card.getByRole('region', { name: 'What is Studio?' }).waitFor({ state: 'detached', timeout: 8000 });

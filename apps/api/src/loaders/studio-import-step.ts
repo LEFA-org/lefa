@@ -1,6 +1,7 @@
 import { requireViewer } from '@api/lib/auth';
 import { notFound, redirect } from '@api/request';
 import { importJobDetail, myProjectChoices } from '@api/lib/queries/imports';
+import { INTEREST_CATEGORIES } from '@api/lib/categories';
 import { categories } from '@api/lib/queries/projects';
 import { importPath } from '@api/lib/import/steps';
 import { aiProvider } from '@api/lib/ai/provider';
@@ -16,5 +17,5 @@ export async function load({ params, url }: LoadArgs) {
   const ok = s === 'ready' ? ['select', 'organize', 'review'].includes(step) : s === 'processing' ? step === 'processing' : step === 'complete';
   if (!ok) redirect(importPath(d.job));
   const [projects, cats] = await Promise.all([['organize', 'review', 'processing', 'complete'].includes(step) ? myProjectChoices(v.id) : [], step === 'review' ? categories() : []]);
-  return { ...d, ai: !!aiProvider(), projects, categories: [...new Set(['Vehicles', 'Architecture', 'Castle', 'Space', 'Creatures', 'Mecha', 'Games', ...cats.map((c) => c.name)])] };
+  return { ...d, ai: !!aiProvider(), projects, categories: [...new Set([...INTEREST_CATEGORIES, ...cats.map((c) => c.name)])] };
 }

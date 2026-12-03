@@ -279,4 +279,12 @@ export const studio: Catalog = {
   'Saved as a draft': '下書きとして保存しました',
   'Post updated': '投稿を更新しました',
   'Your post is published': '投稿が公開されました',
+  'Art': 'アート',
+  'Dioramas': 'ジオラマ',
+  'Fantasy': 'ファンタジー',
+  'Historical': '歴史',
+  'Minifigures': 'ミニフィグ',
+  'Nature': '自然',
+  'Pop culture': 'ポップカルチャー',
+  'Technic': 'テクニック',
 };

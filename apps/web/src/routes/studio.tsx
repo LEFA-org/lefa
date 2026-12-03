@@ -52,7 +52,7 @@ export default function StudioHome() {
         <div key={l} className="lf-panel lf-sd__kpi"><div className="lf-caption">{TERMS[i] ? <Term k={TERMS[i]!}>{l}</Term> : l}</div><div className="lf-sd__num">{n}</div><div className="lf-caption" data-tone={tone ?? undefined}>{sub}</div></div>
       ))}</div>}
 
-      <div className="lf-sd__grid">
+      <div className="lf-sd__grid" style={calm ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
         <div className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack" aria-label={t('Continue working')} style={{ gap: 12 }}>
             <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Continue working')}</h2><Link href="/studio/projects" className="lf-row lf-caption" style={{ gap: 4 }}>{t('All projects')} <ArrowRight size={14} /></Link></div>

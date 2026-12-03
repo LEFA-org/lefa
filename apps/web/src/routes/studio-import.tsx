@@ -38,13 +38,7 @@ export default function ImportOverview() {
         <h2 className="lf-h2">{t('Import from')}</h2>
         <div className="lf-im-sources">{SOURCES.map(([k, title, s, to, soon]) => <SourceCard key={k} source={k} title={t(title)} sub={t(s)} soon={soon} href={to} />)}</div>
       </section>
-      {!total && (
-        <ol className="lf-im-how">
-        {[['Pick a source', 'Instagram archive, your own photos and folders, or a link.'], ['Choose and group', 'Select posts and group them into creations. We suggest groups for you.'], ['Review drafts', 'Projects are created as drafts. Publish them from Studio when you’re ready.']].map(([h, s], i) => (
-          <li key={h} className="lf-panel"><span className="lf-im-num">{i + 1}</span><b>{t(h!)}</b><span className="lf-caption">{t(s!)}</span></li>
-        ))}
-        </ol>
-      )}
+      {!total && <p className="lf-caption" style={{ lineHeight: 1.6 }}>{t('How it works: pick a source, select the posts and group them by build, then review the drafts. Projects are created as drafts — publish them from Studio when you’re ready.')}</p>}
       {active.length > 0 && (
         <section className="lf-panel lf-im-list" aria-label={t('In progress')}>
           <div className="lf-row lf-row--between lf-im-list__head"><h2 className="lf-h2">{t('In progress')}</h2><span className="lf-caption">{t('You can leave — we keep working.')}</span></div>

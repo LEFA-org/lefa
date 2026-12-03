@@ -33,6 +33,7 @@ export default {
       await p.goto(`${base}/studio/import`, { waitUntil: 'networkidle' });
       const names = await p.locator('.lf-im-source b').allInnerTexts();
       expect(['Instagram', 'Local files', 'Rebrickable', 'External link', 'Flickr'].every((n) => names.includes(n)), `the import sources are ${names}`);
+      expect(await p.getByText(/How it works: pick a source/).count() === 1 || (await p.locator('.lf-im-how').count()) === 0, 'the import page still shows the three step cards');
       await shot('import');
       await p.locator('a.lf-im-source', { hasText: 'External link' }).click();
       await p.waitForURL(/\/studio\/import\/link/, { timeout: 8000 });
