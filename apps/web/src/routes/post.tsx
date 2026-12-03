@@ -29,7 +29,8 @@ export const meta = ({ loaderData: d }: { loaderData?: Data }) => {
   if (!d) return title('Post');
   const p = d.p;
   const t = p.project ? `${p.project.title} by ${p.author.displayName}` : `Post by ${p.author.displayName}`;
-  return [...title(t, { description: p.body.slice(0, 160), image: p.media[0]?.url }), { property: 'og:title', content: t }, { property: 'og:description', content: p.body.slice(0, 160) }];
+  return [...title(t, { description: p.body.slice(0, 160), image: p.media[0]?.url }), { property: 'og:title', content: t }, { property: 'og:description', content: p.body.slice(0, 160) },
+    ...(d.indexable ? [] : [{ name: 'robots', content: 'noindex' }])]; // 누구에게나 공개된 글만 색인 (S1)
 };
 
 export default function PostPage() {

@@ -294,4 +294,11 @@ export const studio: Catalog = {
   'Published {n}': '{n}개를 공개했어요', 'Published {n} · {m} couldn’t be published': '{n}개를 공개했고, {m}개는 공개하지 못했어요', '{m} couldn’t be published': '{m}개를 공개하지 못했어요',
   'Add a photo or a 3D model before publishing.': '공개하기 전에 사진이나 3D 모델을 추가해 주세요.',
   'Open the project and press Publish to confirm that you made it or have the right to share it.': '프로젝트를 열어 공개 버튼을 눌러, 직접 만들었거나 공유할 권리가 있다는 것을 확인해 주세요.',
+  // 링크 공개 (S1)
+  'Link-only': '링크 공개', 'When you publish': '공개하면 볼 수 있는 사람', 'Anyone with the link': '링크가 있는 사람',
+  'Listed in Explore, search and your profile.': '둘러보기, 검색, 내 프로필에 나와요.',
+  'Only people with the link can open it. It isn’t listed anywhere, and search engines don’t index it.': '링크가 있는 사람만 열 수 있어요. 어디에도 목록으로 나오지 않고, 검색엔진에도 나오지 않아요.',
+  'Only you. This unpublishes the project.': '나만 볼 수 있어요. 프로젝트 공개를 내려요.',
+  'Only people with the link can see it. Showing it on Lefa is the only thing this allows — downloads and building copies follow your Rights & permissions.': '링크가 있는 사람만 볼 수 있어요. Lefa에 보여 주는 것만 허락해요 — 내려받기와 따라 조립하기는 권리와 권한 설정을 따라요.',
+  'Now link-only': '이제 링크가 있는 사람만 볼 수 있어요', 'Now public': '이제 모든 사람에게 공개돼요', 'Moved to drafts': '초안으로 옮겼어요', 'Choose who can see it.': '볼 수 있는 사람을 골라 주세요.',
 };

@@ -15,7 +15,7 @@ export function PublishSelected({ list, onDone }: { list: Pick[]; onDone: (faile
     const bad: { id: string; title: string; error: string }[] = [];
     let done = 0;
     for (const p of list) { // 하나씩 — 서버가 프로젝트마다 사진 · 모델과 권리를 확인한다
-      const r = await setProjectStatus(p.id, 'published', needsRights && ok);
+      const r = await setProjectStatus(p.id, 'published', needsRights && ok, 'public'); // 한 번에 공개는 늘 public (링크 공개는 프로젝트마다 고른다)
       if (r?.error) bad.push({ id: p.id, title: p.title, error: r.error }); else done++;
     }
     router.refresh();
