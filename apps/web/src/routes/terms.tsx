@@ -23,7 +23,7 @@ export default function Terms() {
       <p>{t('Each project says what others may do with it — view it, download the model file, use the instructions or parts list, build it. Respect what its creator chose. Being public isn’t permission to sell or copy it.')}</p>
 
       <h2>{t('Importing from other sites')}</h2>
-      <p>{t('Import only posts and photos you made or have the right to share. You confirm that before anything is created, and imported items stay drafts until you publish them.')}</p>
+      <p>{t('Import only posts and photos you made or have the right to share. You confirm that before anything is created. Imported projects stay drafts until you publish them, but posts imported from Instagram are published as soon as they are created, and you can hide or delete them any time in Studio › Posts.')}</p>
 
       <h2>{t('Be decent')}</h2>
       <p>{t('Don’t do any of these on Lefa:')}</p>

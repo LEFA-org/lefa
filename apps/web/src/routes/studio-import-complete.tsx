@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { deleteImport, retryImport } from '@/actions/imports';
 import { StepHead } from '@/components/import/Bits';
+import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -39,7 +40,7 @@ export default function ImportComplete() {
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 20 }}>
       <StepHead step={5} title={job.status === 'failed' ? t('Import failed') : job.status === 'partial' ? t('Import partly done') : t('Import complete')}
-        sub={job.status === 'failed' ? t('None of the drafts could be created.') : t('Your creations are ready to edit.')} />
+        sub={job.status === 'failed' ? (job.source === 'instagram' ? t('Nothing could be created.') : t('None of the drafts could be created.')) : t('Your creations are ready to edit.')} />
       {failed.length > 0 && <Alert tone={job.status === 'failed' ? 'danger' : 'warning'} title={t('{n} of {total} couldn’t be created', { n: failed.length, total: groups.length })}>{failed.map((g) => `“${g.title}”: ${g.error ?? t('failed')}`).join(' · ')}</Alert>}
       <section className="lf-panel lf-im-summary">
         <div className="lf-im-nums">
@@ -50,20 +51,21 @@ export default function ImportComplete() {
             const its = items.filter((i) => i.groupId === g.id); const n = its.reduce((a, i) => a + i.media.length, 0); const logs = g.mode !== 'post' && its.some((i) => i.role === 'build_log' || i.alsoBuildLog) ? 1 : 0;
             const cover = its.flatMap((i) => i.media).find((m) => m.key === g.coverKey) ?? its[0]?.media[0];
             const dest = projects.find((p) => p.id === g.targetProjectId)?.title;
-            const meta = g.status === 'failed' ? g.error ?? t('Failed') : g.mode === 'existing' ? t('Added {photos} to your project', { photos: t.plural(n, 'photo') }) : g.mode === 'post' ? `${t('Post draft')} · ${t.plural(n, 'photo')}` : `${t('New project · draft')} · ${t.plural(n, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`;
+            const meta = g.status === 'failed' ? g.error ?? t('Failed') : g.mode === 'existing' ? t('Added {photos} to your project', { photos: t.plural(n, 'photo') }) : g.mode === 'post' ? `${job.source === 'instagram' ? t('Published post') : t('Post draft')} · ${t.plural(n, 'photo')}` : `${t('New project · draft')} · ${t.plural(n, 'photo')}${logs ? ` · ${t.plural(logs, 'build log post')}` : ''}`;
             const href = g.postId && g.mode === 'post' ? `/studio/posts/${g.postId}` : g.projectId ? `/studio/projects/${g.projectId}` : null;
             return (
               <li key={g.id}>
                 <span className="lf-im-item__thumb">{cover && !job.stats.tempCleared && <img src={cover.url} alt="" />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{g.mode === 'existing' ? dest ?? g.title : g.title}</b><span className="lf-caption">{meta}</span></span>
-                {g.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : g.status === 'done' ? <Tag color={g.mode === 'existing' ? 'success' : 'warning'} dot>{g.mode === 'existing' ? t('Updated') : t('Draft')}</Tag> : <Tag color="neutral">{t('Not created')}</Tag>}
+                {g.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : g.status === 'done' ? <Tag color={g.mode === 'existing' ? 'success' : 'warning'} dot>{g.mode === 'existing' ? t('Updated') : g.mode === 'post' && job.source === 'instagram' ? t('Published') : t('Draft')}</Tag> : <Tag color="neutral">{t('Not created')}</Tag>}
                 {href && <LinkButton href={href} size="sm">{g.mode === 'existing' ? t('Open') : t('Edit')}</LinkButton>}
               </li>
             );
           })}
         </ul>
       </section>
-      {job.status !== 'failed' && <Alert tone="info" title={t('Drafts aren’t public yet')}>{t('Open each project in Studio to add a 3D model or parts list if you have one, then publish.')}</Alert>}
+      {job.status !== 'failed' && job.source === 'instagram' && (s.posts ?? nItems) > 0 && <Alert tone="success" title={t('Your Instagram posts are public now')}>{t('Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your projects are still drafts.')} <Link className="lf-link" href="/studio/posts">{t('Go to my posts')}</Link></Alert>}
+      {job.status !== 'failed' && <Alert tone="info" title={job.source === 'instagram' ? t('Your projects aren’t public yet') : t('Drafts aren’t public yet')}>{t('Open each project in Studio to add a 3D model or parts list if you have one, then publish.')}</Alert>}
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
         {failed.length > 0 && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void retry()}>{t('Retry failed')}</Button>}
         <LinkButton href="/studio/projects?status=draft" variant={failed.length ? 'secondary' : 'primary'}>{t('View drafts')}</LinkButton>

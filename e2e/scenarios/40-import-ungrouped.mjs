@@ -61,15 +61,17 @@ export default {
     await p.getByRole('tab').first().waitFor({ timeout: 15000 });
     expect(await p.getByRole('tab').count() === 3, `the review shows ${await p.getByRole('tab').count()} projects instead of 3`);
     expect(await p.getByText(/shown in the project’s Build log tab/).count() >= 1, 'the review does not list the posts that will be created');
+    expect(await p.getByText('Your posts will be public right away').count() === 1, 'the review does not warn that Instagram posts are published right away');
     await p.getByText('I own these photos').click();
-    await p.getByRole('button', { name: /^Create 3 drafts$/ }).click();
+    await p.getByRole('button', { name: 'Create and publish' }).click();
     // 오른쪽 아래 토스트 (화면 오른쪽 · 아래쪽에 떠 있다)
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Creating your drafts' });
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Creating and publishing your posts' });
     await toast.waitFor({ timeout: 8000 });
     const box = await toast.boundingBox(); const vp = p.viewportSize();
     expect(box && box.x + box.width > vp.width * 0.6 && box.y > vp.height * 0.4, `the toast is not at the bottom right: ${JSON.stringify(box)}`);
     await shot('toast');
     await p.waitForURL(/\/complete$/, { timeout: 60000 });
+    await p.getByText('Your Instagram posts are public now').waitFor({ timeout: 8000 });
 
     // 프로젝트 셋이 초안으로 생겼고, 각 프로젝트에 게시물 초안이 하나 이상
     await p.goto(`${base}/studio/projects`);
@@ -77,6 +79,9 @@ export default {
     for (const name of ['Alpha castle', 'Beta tower', 'Gamma ship']) expect(await p.getByText(name).count() >= 1, `no project draft named ${name}`);
     await p.goto(`${base}/studio/posts`);
     await p.waitForLoadState('networkidle');
-    for (const body of ['Alpha castle', 'Beta tower', 'Gamma ship']) expect(await p.getByText(body).count() >= 1, `no draft post for ${body}`);
+    for (const body of ['Alpha castle', 'Beta tower', 'Gamma ship']) expect(await p.getByText(body).count() >= 1, `no post for ${body}`);
+    // 인스타그램의 게시물은 초안이 아니라 공개로 올라간다
+    await p.goto(`${base}/studio/posts?status=draft`, { waitUntil: 'networkidle' });
+    expect(await p.locator('tbody tr').count() === 0, 'an Instagram post was left as a draft');
   },
 };

@@ -16,8 +16,8 @@ describe.skipIf(!url)('imported posts become posts of the project', () => {
 
   type Role = 'post' | 'gallery' | 'build_log' | 'cover';
   /** 묶음 하나: 완성 · 중간 · 처음(가장 일찍) 게시물 3개, 사진 1장씩. 역할은 a b c 차례로 (기본: Post · Post · 제작 기록), coverIndex로 표지를 고른다 */
-  const job = async (mode: 'project' | 'existing', roles: [Role, Role, Role] = ['post', 'post', 'build_log'], targetProjectId: string | null = null, coverIndex?: number) => {
-    const [j] = await db.insert(t.importJobs).values({ userId: me, source: 'instagram', title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
+  const job = async (mode: 'project' | 'existing', roles: [Role, Role, Role] = ['post', 'post', 'build_log'], targetProjectId: string | null = null, coverIndex?: number, source: 'instagram' | 'files' = 'instagram') => {
+    const [j] = await db.insert(t.importJobs).values({ userId: me, source, title: 'IG', status: 'ready', stats: { account: 'brickfox' } }).returning();
     const [g] = await db.insert(t.importGroups).values({ jobId: j!.id, title: 'Castle', mode, targetProjectId, position: 0 }).returning();
     const rows = [['a', 'Finished castle #medieval', D3, roles[0]], ['b', 'Walls going up', D2, roles[1]], ['c', 'Day one', D1, roles[2]]] as const;
     const keys: string[] = [];
@@ -38,13 +38,28 @@ describe.skipIf(!url)('imported posts become posts of the project', () => {
     await db.insert(t.profiles).values({ userId: u!.id, displayName: 'Poster' }); me = u!.id;
   });
 
-  it('a new project gets one draft post per Post item, plus one for the build log entry; photos are shared with the gallery', async () => {
+  it('posts imported from your files stay drafts, and an Instagram post hides its project card until the project is published', async () => {
+    const files = await job('project', ['post', 'post', 'build_log'], null, undefined, 'files');
+    await run.processImport(files.jobId);
+    const [fg] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, files.groupId));
+    expect((await postsOf(fg!.projectId!)).every((p) => p.visibility === 'draft')).toBe(true);
+    const { jobId, groupId } = await job('project');
+    await run.processImport(jobId);
+    const [g] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, groupId));
+    const [post] = await postsOf(g!.projectId!);
+    const { postById } = await import('../src/lib/queries/posts');
+    expect((await postById(null, post!.id))?.project).toBeNull(); // 프로젝트가 아직 초안이라 남에게는 카드도 링크도 없다
+    await db.update(t.projects).set({ status: 'published' }).where(o.eq(t.projects.id, g!.projectId!));
+    expect((await postById(null, post!.id))?.project).toMatchObject({ id: g!.projectId });
+  });
+
+  it('a new project gets one post per Post item, plus one for the build log entry — public, since they come from Instagram; photos are shared with the gallery', async () => {
     const { jobId, groupId } = await job('project');
     await run.processImport(jobId);
     const [g] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, groupId));
     const posts = await postsOf(g!.projectId!);
     expect(posts).toHaveLength(3);
-    expect(posts.every((p) => p.kind === 'progress' && p.visibility === 'draft')).toBe(true);
+    expect(posts.every((p) => p.kind === 'progress' && p.visibility === 'public')).toBe(true);
     expect(new Set(posts.map((p) => p.body))).toEqual(new Set(['Finished castle #medieval', 'Walls going up', 'Day one']));
     // 원래 올린 날짜는 글마다 그 게시물의 것
     const byBody = new Map(posts.map((p) => [p.body, p]));

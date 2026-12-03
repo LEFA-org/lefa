@@ -75,9 +75,9 @@ export default {
     await p.getByRole('button', { name: 'Review projects' }).click();
     await p.waitForURL(/\/review$/, { timeout: 15000 });
     await p.getByRole('tab').first().waitFor({ timeout: 15000 });
-    expect(await p.getByText(/^1 draft post · shown in the project’s Build log tab$/).count() === 1, 'the review does not show exactly one draft post');
+    expect(await p.getByText(/^1 post · public right away · shown in the project’s Build log tab$/).count() === 1, 'the review does not show exactly one public post');
     await p.getByText('I own these photos').click();
-    await p.getByRole('button', { name: /^Create 1 draft$/ }).click();
+    await p.getByRole('button', { name: 'Create and publish' }).click();
     await p.waitForURL(/\/complete$/, { timeout: 60000 });
 
     // 프로젝트의 게시물: Post 하나(첫째)와 제작 기록 글 하나(셋째) — Gallery인 둘째는 글이 없다

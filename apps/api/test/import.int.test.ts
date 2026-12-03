@@ -76,7 +76,7 @@ describe.skipIf(!url)('external import: Instagram archive → project drafts', (
     // 갤러리 = 완성 게시물 사진 2장 + WIP 사진 (제작 기록 게시물은 기본으로 사진이 갤러리에도 들어간다), WIP는 제작 기록 게시물로. 원래 날짜는 origin에만, 만든 날짜는 가져온 때 (06-18)
     expect(await db.select().from(t.projectMedia).where(o.eq(t.projectMedia.projectId, castle.id))).toHaveLength(3);
     const log = await db.select().from(t.posts).where(o.eq(t.posts.projectId, castle.id));
-    expect(log.map((p) => [p.kind, p.visibility])).toEqual([['progress', 'draft']]);
+    expect(log.map((p) => [p.kind, p.visibility])).toEqual([['progress', 'public']]);
     expect(log[0]!.origin).toMatchObject({ provider: 'instagram', postedAt: new Date(T1 * 1000).toISOString(), account: 'brickfox' });
     expect(Date.now() - log[0]!.createdAt.getTime()).toBeLessThan(60_000);
     expect(await db.select().from(t.postMedia).where(o.eq(t.postMedia.postId, log[0]!.id))).toHaveLength(1);
@@ -84,7 +84,7 @@ describe.skipIf(!url)('external import: Instagram archive → project drafts', (
     expect(src).toMatchObject({ provider: 'instagram', label: '@brickfox', url: 'https://www.instagram.com/brickfox/' });
     expect(src!.sharedAt!.getTime()).toBe(T1 * 1000);
     const [n] = await db.select().from(t.notifications).where(o.eq(t.notifications.userId, userId));
-    expect(n).toMatchObject({ kind: 'import_done', data: { jobId, projects: 2, posts: 3, failed: 0 } });
+    expect(n).toMatchObject({ kind: 'import_done', data: { jobId, projects: 2, posts: 3, failed: 0, publicPosts: 3 } });
     // 알림 목록이 새 종류를 그린다 (Lefa가 보낸 것, 결과 화면으로)
     const { notificationList } = await import('../src/lib/queries/notifications');
     const [item] = await notificationList(userId);

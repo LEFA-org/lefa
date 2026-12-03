@@ -54,8 +54,8 @@ export default {
     await p.getByRole('tab').first().waitFor({ timeout: 30000 });
     await p.getByText('I own these photos').click();
     // 검토에서 "Fix … first"로 막히지 않고 만들 수 있다
-    expect(await p.getByRole('button', { name: /^Create .*drafts?$/ }).count() === 1, 'the review is blocked (a group is too big)');
-    await p.getByRole('button', { name: /^Create .*drafts?$/ }).click();
+    expect(await p.getByRole('button', { name: /^Create (and publish|.*drafts?)$/ }).count() === 1, 'the review is blocked (a group is too big)');
+    await p.getByRole('button', { name: /^Create (and publish|.*drafts?)$/ }).click();
     await p.waitForURL(/\/complete$/, { timeout: 120000 });
   },
 };

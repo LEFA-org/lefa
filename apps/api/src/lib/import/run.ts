@@ -181,7 +181,7 @@ export async function processImport(jobId: string): Promise<void> {
   const images = imported.reduce((n, i) => n + i.media.length, 0);
   const status = failed === 0 ? 'complete' : failed === all.length ? 'failed' : 'partial';
   await setStats(jobId, { projects: projectsN, posts: postsN, images, failed, progress: 100, stage: 'Done' }, { status, completedAt: new Date(), error: failed ? `${failed} of ${all.length} couldn’t be created.` : null });
-  await db.insert(notifications).values({ userId: j.userId, kind: status === 'failed' ? 'import_failed' : 'import_done', data: { jobId, jobTitle: j.title, projects: projectsN, posts: postsN, failed } });
+  await db.insert(notifications).values({ userId: j.userId, kind: status === 'failed' ? 'import_failed' : 'import_done', data: { jobId, jobTitle: j.title, projects: projectsN, posts: postsN, failed, publicPosts: importedPostVisibility(j) === 'public' ? postsN : 0 } });
 }
 
 type Group = typeof importGroups.$inferSelect;
@@ -290,10 +290,12 @@ async function copyForLog(ownerId: string, logs: Item[]): Promise<Map<string, Co
   for (const it of logs) { const take = it.media.slice(0, room); room -= take.length; out.set(it.id, await copyAll(ownerId, intoGallery(it) ? it.media : take)); }
   return out;
 }
-/** role이 'post'인 항목 하나를 프로젝트의 게시물(초안)로도 — 제목 없는 글 하나, 본문은 원래 글, 사진은 갤러리와 같은 사진 기록. 원래 올린 날짜가 글에 남는다.
+/** role이 'post'인 항목 하나를 프로젝트의 게시물(인스타그램은 공개, 그 밖은 초안)로도 — 제목 없는 글 하나, 본문은 원래 글, 사진은 갤러리와 같은 사진 기록. 원래 올린 날짜가 글에 남는다.
  *  프로젝트 페이지에서는 제작 기록 타임라인에 한 줄로 보인다 (제작 기록으로 합친 게시물은 아래 logEntry 글 하나) */
+/** 인스타그램에서 가져온 게시물은 만들자마자 공개로 올린다 (가져오기 검토 화면에서 먼저 알리고 권리 확인을 받는다). 프로젝트는 그대로 초안 — 공개한 글에서는 프로젝트가 공개될 때까지 카드가 보이지 않는다 */
+export const importedPostVisibility = (j: Pick<Job, 'source'>): 'draft' | 'public' => (j.source === 'instagram' ? 'public' : 'draft');
 async function ownPost(tx: Tx, j: Job, it: Item, projectId: string, mediaIds: string[]): Promise<string> {
-  return insertDraftPost(j.userId, { kind: 'progress', body: it.caption.slice(0, 10_000), projectId, origin: originOf(j, it) }, mediaIds.slice(0, 20), tx);
+  return insertDraftPost(j.userId, { kind: 'progress', body: it.caption.slice(0, 10_000), projectId, origin: originOf(j, it), visibility: importedPostVisibility(j) }, mediaIds.slice(0, 20), tx);
 }
 /** 제작 기록 글 하나 (초안). 묶음 안에서 제작 기록으로 고른 게시물은 글 하나로 합친다 — 글은 이어 붙이고, 사진은 20장까지, 원래 날짜는 가장 늦은 게시물.
  *  "갤러리에도"를 켠 게시물의 사진은 같은 사진 기록으로 프로젝트 갤러리에도 들어간다 (파일을 두 번 저장하지 않는다) */
@@ -308,7 +310,7 @@ async function logEntry(tx: Tx, j: Job, its: Item[], projectId: string, copied: 
     if (!coverId && isCover?.(it, c)) coverId = id;
   }
   const body = its.map((i) => i.caption).filter(Boolean).join('\n\n');
-  const postId = await insertDraftPost(j.userId, { kind: 'progress', body, projectId, origin: originOf(j, its.at(-1)!) }, ids, tx);
+  const postId = await insertDraftPost(j.userId, { kind: 'progress', body, projectId, origin: originOf(j, its.at(-1)!), visibility: importedPostVisibility(j) }, ids, tx);
   for (const it of its) await markImported(tx, j.userId, it, { projectId, postId });
   return coverId;
 }
@@ -329,7 +331,7 @@ async function asPost(j: Job, g: Group, list: Item[]) {
   for (const it of list) for (const m of it.media) { if (parts.length >= 20) break; parts.push([it, await copyToMine(j.userId, m)]); }
   await db.transaction(async (tx) => {
     const ids: string[] = []; for (const [it, c] of parts) ids.push(await recordMedia(tx, c, originOf(j, it)));
-    const postId = await insertDraftPost(j.userId, { kind: 'general', body, projectId: null, origin: originOf(j, list.at(-1)!) }, ids, tx);
+    const postId = await insertDraftPost(j.userId, { kind: 'general', body, projectId: null, origin: originOf(j, list.at(-1)!), visibility: importedPostVisibility(j) }, ids, tx);
     for (const it of list) await markImported(tx, j.userId, it, { postId });
     await tx.update(importGroups).set({ postId }).where(eq(importGroups.id, g.id));
   });

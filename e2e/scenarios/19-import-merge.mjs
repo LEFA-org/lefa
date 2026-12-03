@@ -71,12 +71,12 @@ export default {
     const added = p.getByRole('region', { name: 'What gets added' });
     await added.waitFor({ timeout: 5000 });
     expect(await added.getByText('+2 photos · 1 → 3 of 100').count(), 'gallery change missing from the summary');
-    expect(await added.getByText(/\+1 draft post · Sep 18, 2023/).count(), 'build log change missing from the summary');
+    expect(await added.getByText(/\+1 post · public right away · Sep 18, 2023/).count(), 'build log change missing from the summary');
     expect(await p.getByRole('region', { name: 'Stays as it is' }).getByText('Cover photo').count(), 'what stays is not listed');
     expect(await p.getByText(/E2E Alpine is published\. The new photos stay hidden/).count(), 'published note missing');
     await shot('summary');
     await p.getByText('I own these photos, or have permission to post them on Lefa.').click();
-    await p.getByRole('button', { name: 'Create 1 draft' }).click();
+    await p.getByRole('button', { name: 'Create and publish' }).click();
     await p.waitForURL(/\/complete$/, { timeout: 30000 });
 
     // 작품: 제목은 그대로, 출처가 붙고, 제작 기록 초안은 원래 날짜를 따로 보인다
