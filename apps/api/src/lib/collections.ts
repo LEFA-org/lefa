@@ -27,6 +27,12 @@ export async function collectionsOf(ownerId: string, o: { viewerId?: string | nu
   return rows.map((r) => ({ id: r.id, name: r.name, description: r.description, visibility: r.visibility, count: r.count, covers: r.covers.map((k) => `/files/${k}`), updatedAt: new Date(r.updated_at).toISOString(), ...(r.has !== undefined ? { has: r.has } : {}) }));
 }
 
+/** 프로필에 보이는 순서 (Studio › Portfolio의 collection_order): 정한 순서대로, 순서에 없는 것은 뒤에 원래 순서(최근 고친 순)대로 */
+export function byOrder<T extends { id: string }>(list: T[], ids: string[]): T[] {
+  const at = new Map(ids.map((id, i) => [id, i]));
+  return list.map((x, i) => ({ x, k: at.get(x.id) ?? ids.length + i })).sort((a, b) => a.k - b.k).map((r) => r.x);
+}
+
 /** 컬렉션 하나: 비공개면 주인만. 프로젝트는 보는 사람이 볼 수 있는 것만 */
 export async function collectionView(viewerId: string | null, id: string) {
   if (!isUuid(id)) return null;

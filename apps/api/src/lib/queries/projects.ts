@@ -6,7 +6,7 @@ import { liveCover } from '../published-media';
 import { interestFactor, interestsOf } from './posts';
 import { blockedBetween, buildableReady, creatorJson, mediaJson, projectListedFor, projectPublic, projectReachable, toCreator, toMedia } from './shared';
 
-export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string };
+export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string; order?: string[] };
 
 const cardSelect = (viewerId: string | null) => sql`
   select pr.id, pr.title, pr.category, case when ${buildableReady()} then 'buildable' else 'showcase' end as kind, pr.status, pr.visibility, pr.updated_at,
@@ -42,6 +42,8 @@ export async function galleryProjects(viewerId: string | null, f: GalleryFilters
   const popularity = sql`((select count(*) from saves s where s.target_kind = 'project' and s.target_id = pr.id) * 2 + (select count(*) from posts po join likes l on l.post_id = po.id where po.project_id = pr.id))`;
   const order = f.collectionId ? sql`(select added_at from collection_items ci where ci.collection_id = ${f.collectionId} and ci.project_id = pr.id) desc`
     : f.savedBy ? sql`(select created_at from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${f.savedBy}) desc`
+    // 프로필 주인이 정한 작품 순서 (Studio › Portfolio): 순서에 없는 것(고정한 것 · 새로 공개한 것)이 앞에 최신순, 그 뒤로 정한 순서
+    : f.sort === 'recent' && f.ownerId && f.order?.length ? sql`array_position(${sql`array[${sql.join(f.order.map((id) => sql`${id}::uuid`), sql`, `)}]`}, pr.id) nulls first, coalesce(pr.published_at, pr.updated_at) desc`
     : f.sort === 'recent' ? sql`coalesce(pr.published_at, pr.updated_at) desc`
     : f.sort === 'popular' ? sql`${popularity} desc, pr.published_at desc`
     : sql`(${popularity} + 1) / power(extract(epoch from (now() - coalesce(pr.published_at, pr.updated_at))) / 86400 + 2, 0.8) * ${interestFactor(viewerId ? await interestsOf(viewerId) : [], sql`pr.category`)} desc`;
