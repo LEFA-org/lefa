@@ -1,6 +1,7 @@
 // 10-02 ~ 10-05 · 조립 진행은 계정에 저장돼 다른 기기에서도 이어지고, 버전마다 따로이며, 조립 모드는 휴대폰에서도 쓸 수 있다.
 // 단계 부품 목록은 모델의 단계 데이터와 같고, 단계 이미지가 있는 단계만 이미지가 보이고 나머지는 3D 단계가 그대로다
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { editorTab } from '../lib.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,9 +24,11 @@ export default {
     await p.selectOption('select[name=category]', 'Vehicles');
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
     const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 60000 });
+    await editorTab(p, 'Parts');
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });

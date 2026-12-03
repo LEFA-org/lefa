@@ -1,5 +1,6 @@
 // 05-06 · 05-08 · 05-09: Studio에서 기본 시점을 정하고 · 샘플 게시물 3D에서 핀 #1 스레드에 답하며 부품에 핀을 달고("Replying to #1") ·
 // 그 핀을 3D 안에서 고친다("edited"). 웹에는 포즈 편집 버튼이 없다
+import { editorTab } from '../lib.mjs';
 export default {
   name: 'set a default view, pin a reply to a thread in 3D and edit it there',
   tags: ['3d', 'studio'],
@@ -10,6 +11,7 @@ export default {
     await p.fill('input[name=title]', 'E2E Default View');
     await p.selectOption('select[name=category]', 'Vehicles');
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByRole('button', { name: 'Set as default view' }).waitFor({ timeout: 30000 });

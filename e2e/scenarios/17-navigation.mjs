@@ -19,7 +19,7 @@ export default {
       expect(await p.locator(`.lf-header [aria-current="page"][aria-label^="${label}"]`).count() === 1, `${path} does not mark ${label}`);
     }
     // Studio 옆 메뉴
-    for (const [path, label] of [['/studio', 'Dashboard'], ['/studio/projects', 'Projects'], ['/studio/projects/new', 'Projects'], ['/studio/posts', 'Posts'], ['/studio/feedback', 'Feedback'], ['/studio/import', 'Import'], ['/studio/import/history', 'Import']]) {
+    for (const [path, label] of [['/studio', 'Dashboard'], ['/studio/projects', 'Projects'], ['/studio/projects/new', 'Projects'], ['/studio/posts', 'Posts'], ['/studio/feedback', 'Feedback'], ['/studio/import', 'Import'], ['/studio/import/history', 'Import'], ['/studio/stats', 'Analytics']]) {
       await open(path);
       const on = await current('nav', path);
       expect(on.startsWith(label), `${path}: ${on}`);

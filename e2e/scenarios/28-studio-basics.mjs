@@ -1,5 +1,6 @@
 // 04-04 · 04-03: 저장 안 한 변경이 있으면 다른 화면으로 가기 전에 묻는다(프로젝트 · 게시물 편집기) →
 // Buildable을 고르면 남에게 Buildable로 보이는 데 무엇이 빠졌는지 체크리스트
+import { editorTab } from '../lib.mjs';
 export default {
   name: 'leaving an editor with unsaved changes asks first, and Buildable shows what it still needs',
   tags: ['studio', 'unsaved', 'buildable'],
@@ -26,7 +27,7 @@ export default {
     await p.fill('input[name=title]', 'E2E Guard Tower');
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
     const editor = p.url().split('?')[0];
-    await p.getByRole('region', { name: 'Visibility and permissions' }).waitFor({ timeout: 8000 });
+    await p.getByRole('tablist', { name: 'Project sections' }).waitFor({ timeout: 8000 });
     await p.locator('input[name=title]').fill('E2E Guard Tower, renamed');
     await p.getByRole('region', { name: 'Unsaved changes' }).waitFor({ timeout: 5000 });
     await p.getByRole('link', { name: 'Projects', exact: true }).first().click();
@@ -42,14 +43,14 @@ export default {
 
     // Buildable 체크리스트
     await p.goto(editor, { waitUntil: 'networkidle' });
-    await p.getByRole('region', { name: 'Visibility and permissions' }).waitFor({ timeout: 8000 });
+    await editorTab(p, 'Parts');
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     const check = p.getByRole('status', { name: 'Buildable checklist' });
     await check.getByText('Until both are here, others see it as a Showcase.').waitFor({ timeout: 5000 });
     await check.getByText('3D model with a parts list').waitFor();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
-    await shots(new URL(editor).pathname, 'buildable');
+    await shots(`${new URL(editor).pathname}?tab=parts`, 'buildable');
 
     // 게시물 편집기: 글을 쓰다 떠나려 하면 묻고, Leave면 간다
     await p.goto(`${base}/studio/posts/new`, { waitUntil: 'networkidle' });

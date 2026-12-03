@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { confirmDialog, publishProject } from '../lib.mjs';
+import { confirmDialog, editorTab, publishProject } from '../lib.mjs';
 
 // 시드 사진 (JPEG)
 const PHOTO = fileURLToPath(new URL('../../apps/worker/seed/photos/03.jpg', import.meta.url));
@@ -41,10 +41,11 @@ export default {
 
     // ── 만든 사람(E2E 사용자): Buildable로 · v1에 PDF를 붙이고 공개 → 두 번째 버전을 올려 현재로
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });
-    await p.getByRole('region', { name: 'Visibility and permissions' }).waitFor({ timeout: 8000 });
+    await editorTab(p, 'Parts');
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    await editorTab(p, 'Overview');
     const rows = p.locator('.lf-guide-studio .lf-se__pdf');
     await rows.first().waitFor({ timeout: 5000 });
     expect(await rows.count() === 1, 'one model version → one PDF row');

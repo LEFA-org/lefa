@@ -57,3 +57,9 @@ export async function finishWelcome(p, pick = [], handle = uniqueHandle()) {
 
 /** 가입 칸의 @핸들 — 시나리오마다 새 값 (같은 DB에서 겹치지 않게) */
 export const uniqueHandle = () => `e2e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Studio 프로젝트 편집기의 탭 (S1): Overview · Showcase · Parts · Links · Publish. 이름 뒤에 표시(· Needs attention)가 붙을 수 있다 */
+export async function editorTab(p, name) {
+  await p.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: new RegExp(`^${name}\\b`) }).click();
+  await p.locator(`#se-panel-${name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
+}

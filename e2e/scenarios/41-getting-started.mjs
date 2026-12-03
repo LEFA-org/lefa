@@ -1,4 +1,4 @@
-import { finishWelcome } from '../lib.mjs';
+import { editorTab, finishWelcome } from '../lib.mjs';
 // 처음 보는 사람의 Studio: 시작하기 카드(0/5)와 소개 · 숫자 카드는 접힘 → 프로젝트를 만들면 1/5 → 예시 프로젝트는 세지 않음 → 접고 사이드바에서 다시 열기 · 30초 소개
 export default {
   name: 'a first-time Studio visitor gets a getting-started card, a sample project and a short tour',
@@ -31,7 +31,9 @@ export default {
       await p.waitForURL(/\/studio\/projects\/new/);
       await p.fill('input[name=title]', 'First tutorial build'); await p.selectOption('select[name=category]', 'Castle');
       await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
-      // 공개 전 확인 목록
+      // 공개 전 확인 목록 (Publish 탭 — 빠진 것이 있으면 탭에 표시)
+      expect(await p.getByRole('tab', { name: 'Publish · Needs attention' }).count() === 1, 'the Publish tab does not say the checklist needs attention');
+      await editorTab(p, 'Publish');
       await p.getByRole('list', { name: 'Before you publish' }).waitFor({ timeout: 8000 });
       expect(await p.getByRole('list', { name: 'Before you publish' }).locator('li[data-ok]').count() === 2, 'the publish checklist should have a title and a category done');
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });

@@ -1,4 +1,5 @@
 // 04-08 · 04-09 · 04-10: 두 번째 버전을 올려 비교(색 바꾼 부품 · 움직인 부품) → 샘플 계정의 핀 두 개를 한꺼번에 해결하고 다시 열기 → 통계
+import { editorTab } from '../lib.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 export default {
   name: 'compare two versions, resolve pins in bulk, and see stats',
@@ -21,6 +22,7 @@ export default {
     await p.selectOption('select[name=category]', 'Vehicles');
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
     const project = p.url().split('?')[0];
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
@@ -66,7 +68,7 @@ export default {
 
     // 통계: 방문자가 샘플 프로젝트를 열면 조회가 하나 는다
     await q.goto(`${base}/studio/stats?days=7`, { waitUntil: 'networkidle' });
-    await q.getByRole('heading', { name: 'Stats' }).waitFor();
+    await q.getByRole('heading', { name: 'Analytics' }).waitFor();
     await q.getByText('How we count').waitFor();
     await shot(q, 'stats');
     await ctx.close();

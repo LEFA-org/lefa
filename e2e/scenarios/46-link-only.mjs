@@ -1,7 +1,7 @@
 // 링크 공개 (S1): Studio에서 Link-only를 골라 공개 → 주소로는 누구나 열리고(noindex) Explore · 검색 · sitemap에는 없다 →
 // Public으로 바꾸면 나온다 → Private(공개 내리기)와 지운 뒤에는 주소도 404 (SHW-04)
 import { fileURLToPath } from 'node:url';
-import { confirmDialog, publishProject } from '../lib.mjs';
+import { confirmDialog, editorTab, publishProject } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
 const shot = async (p, n) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${process.env.E2E_ARTIFACTS ?? '.e2e-artifacts'}/46-${n}.png` }); };
 export default {
@@ -22,6 +22,7 @@ export default {
       await pick(group, name);
       await p.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).and(p.locator(':checked')).waitFor({ state: 'attached', timeout: 8000 });
     };
+    await editorTab(p, 'Publish');
     await choose('When you publish', 'Link-only');
     await publishProject(p);
     await p.getByRole('radiogroup', { name: 'Who can see it' }).waitFor({ timeout: 8000 });
@@ -56,7 +57,7 @@ export default {
     expect(txt.includes('Sitemap: ') && txt.includes('Disallow: /studio'), 'robots.txt is missing the sitemap or the private paths');
 
     // Public으로 바꾸면 목록 · 검색 · sitemap에 나오고 색인된다
-    await p.goto(`${base}/studio/projects/${id}`);
+    await p.goto(`${base}/studio/projects/${id}?tab=publish`);
     await choose('Who can see it', 'Public');
     await p.getByText('Now public').first().waitFor({ timeout: 5000 });
     expect(JSON.stringify(await listed()) === JSON.stringify({ inGallery: true, inSearch: true, inSitemap: true }), 'public work is missing from a list or the sitemap');
@@ -64,7 +65,7 @@ export default {
     expect(await robots() === null, 'the public page says noindex');
 
     // Private = 공개 내리기: 주소도 없는 것처럼. 지워도 404
-    await p.goto(`${base}/studio/projects/${id}`);
+    await p.goto(`${base}/studio/projects/${id}?tab=publish`);
     await pick('Who can see it', 'Private'); // 공개를 내리면 고르기가 "When you publish"로 돌아간다
     await p.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 8000 });
     const status = async () => (await anon.request.get(page)).status();
