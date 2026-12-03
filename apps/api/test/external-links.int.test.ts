@@ -47,7 +47,7 @@ describe.skipIf(!url)('external links', () => {
   });
 
   it('lets only the owner add links, and checks every address with the link policy', async () => {
-    expect(await add(proj.pub, { kind: 'free', url: 'https://rebrickable.com/mocs/MOC-1/', label: 'Rebrickable' }, who.fan)).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect(await add(proj.pub, { kind: 'free', url: 'https://rebrickable.com/mocs/MOC-1/', label: 'Rebrickable' }, who.fan)).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect(await add(proj.pub, { kind: 'free', url: 'https://rebrickable.com/mocs/MOC-1/' }, null)).toEqual({ error: 'Log in first.' });
     for (const [bad, error] of [
       ['http://gumroad.com/l/x', 'Links need to start with https://.'],
@@ -83,17 +83,17 @@ describe.skipIf(!url)('external links', () => {
 
   it('edits, reorders and removes, but only for the owner and only with the full set', async () => {
     const [a, b, c] = await linksOf(proj.pub);
-    expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'https://gumroad.com/l/castle', label: 'Gumroad', saleStatus: 'available' }], who.fan)).data).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'https://gumroad.com/l/castle', label: 'Gumroad', saleStatus: 'available' }], who.fan)).data).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'ftp://gumroad.com' }], who.owner)).data).toEqual({ error: 'Links need to start with https://.' });
     expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'https://gumroad.com/l/castle', label: 'Gumroad', saleStatus: 'available' }], who.owner)).data).toMatchObject({ ok: true });
-    expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, b!.id]], who.fan)).data).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, b!.id]], who.fan)).data).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id]], who.owner)).data).toEqual({ error: 'The links changed while you were editing. Reload and try again.' });
     const other = (await linksOf(proj.draft))[0]!.id;
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, other]], who.owner)).data).toMatchObject({ error: expect.any(String) });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, a!.id]], who.owner)).data).toMatchObject({ error: expect.any(String) });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, b!.id]], who.owner)).data).toMatchObject({ ok: true });
     expect((await linksOf(proj.pub)).map((l) => l.label)).toEqual(['Photos', 'Rebrickable', 'Gumroad']);
-    expect((await rpc('external-links', 'removeExternalLink', [c!.id], who.fan)).data).toEqual({ error: 'This project isn’t yours, or it was deleted.' });
+    expect((await rpc('external-links', 'removeExternalLink', [c!.id], who.fan)).data).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
     expect(await linksOf(proj.pub)).toHaveLength(3);
   });
 
