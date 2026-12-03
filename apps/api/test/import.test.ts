@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { fixText, openZip } from '../src/lib/import/archive';
 import { files as filesProvider, instagram, instagramCandidates } from '../src/lib/import/providers';
-import { firstLine, hashtags, suggestGroups } from '../src/lib/import/group';
+import { firstLine, hashtags, MAX_GROUP_PHOTOS, MAX_GROUP_SPAN_DAYS, suggestGroups } from '../src/lib/import/group';
 
 // 1×1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
@@ -25,6 +25,20 @@ describe('smart grouping', () => {
     expect(castle.title).toBe('Medieval Castle finished!');
     expect(castle.category).toBe('Castle');
     expect(castle.tags).toEqual(['medievalcastle', 'castlemoc']);
+  });
+
+  it('never builds a group bigger than a project can hold, or one that chains posts over years', () => {
+    // 같은 고유 태그를 단 게시물 20개 (10장씩, 3주마다) — 한 줄로 이어 붙으면 200장 · 1년이 넘는 묶음이 된다
+    const posts = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, caption: `Veloster N build part ${i} #velosterbuild #velostern`, takenAt: new Date(Date.UTC(2022, 0, 1 + i * 21)), photos: 10 }));
+    const g = suggestGroups(posts);
+    expect(g.length).toBeGreaterThan(1);
+    const photos = (x: (typeof g)[number]) => x.items.reduce((n, it) => n + posts.find((p) => p.id === it.id)!.photos, 0);
+    for (const x of g) {
+      expect(photos(x)).toBeLessThanOrEqual(MAX_GROUP_PHOTOS);
+      const ts = x.items.map((it) => posts.find((p) => p.id === it.id)!.takenAt.getTime());
+      expect(Math.max(...ts) - Math.min(...ts)).toBeLessThanOrEqual(MAX_GROUP_SPAN_DAYS * 86400_000);
+    }
+    expect(g.flatMap((x) => x.items).length).toBe(20); // 빠지는 게시물은 없다
   });
 
   it('keeps posts apart when only generic tags match or they are months apart', () => {

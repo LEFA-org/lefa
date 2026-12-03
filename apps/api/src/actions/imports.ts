@@ -99,7 +99,7 @@ async function autoGroupInner(jobId: string, targetProjectId: string | null) {
   // 프로젝트에 더하려고 시작했으면 전부 그 프로젝트로 한 묶음
   const sug = targetProjectId
     ? [{ title: 'Add to project', category: '', tags: [] as string[], items: items.map((i) => ({ id: i.id, role: 'gallery' as const })) }]
-    : suggestGroups(items.map((i) => ({ id: i.id, caption: i.caption, takenAt: i.takenAt, folder: i.folder })));
+    : suggestGroups(items.map((i) => ({ id: i.id, caption: i.caption, takenAt: i.takenAt, folder: i.folder, photos: i.media.length })));
   for (const [position, s] of sug.entries()) {
     const id = randomUUID();
     const cover = items.find((i) => i.id === s.items.find((x) => x.role === 'cover')?.id);
