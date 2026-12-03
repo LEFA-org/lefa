@@ -92,6 +92,9 @@ export async function runAiSuggestions(jobId: string, step: 'classify' | 'organi
       return;
     }
     const { groups, ungrouped } = decideGroups(await provider.organize(posts), posts);
+    // 표지는 역할이 아니라 묶음의 coverKey, 나머지는 게시물 (폴더째 올린 사진은 글이 없어서 갤러리 사진)
+    const [{ source } = { source: 'instagram' }] = await db.select({ source: importJobs.source }).from(importJobs).where(eq(importJobs.id, jobId));
+    const plain = source === 'files' ? 'gallery' as const : 'post' as const;
     await db.transaction(async (tx) => {
       // 지금 묶음(아직 만들지 않은 것)을 AI 묶음으로 바꾼다
       await tx.delete(importGroups).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
@@ -99,7 +102,7 @@ export async function runAiSuggestions(jobId: string, step: 'classify' | 'organi
       for (const [position, g] of groups.entries()) {
         const id = randomUUID();
         await tx.insert(importGroups).values({ id, jobId, title: g.title, description: g.description, tags: g.tags, position, suggested: true, ai: true, mode: 'project', coverKey: byRef.get(g.cover)!.media[0]?.key ?? null });
-        for (const r of g.refs) await tx.update(importItems).set({ groupId: id, role: r === g.cover ? 'cover' : g.buildLog.includes(r) ? 'build_log' : 'gallery' }).where(eq(importItems.id, byRef.get(r)!.id));
+        for (const r of g.refs) await tx.update(importItems).set({ groupId: id, role: g.buildLog.includes(r) && r !== g.cover ? 'build_log' : plain }).where(eq(importItems.id, byRef.get(r)!.id));
       }
     });
     await setAi(jobId, { step, status: 'done', at: at(), groups: groups.length, grouped: posts.length - ungrouped.length, unsure: ungrouped.length });

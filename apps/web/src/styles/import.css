@@ -202,6 +202,13 @@ a.lf-im-job__main:hover b { text-decoration: underline; }
 .lf-im-mergeopt__thumb { width: 36px; height: 36px; flex: none; border-radius: 6px; overflow: hidden; background: var(--color-bg-surface-3); }
 .lf-im-mergeopt__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+/* 표지 고르기: 썸네일을 누르면 그 게시물이 표지 — 표지는 테두리와 작은 "Cover" 이름표로 보인다 */
+.lf-im-item__thumb--pick { position: relative; padding: 0; border: 2px solid transparent; cursor: pointer; font: inherit; color: inherit; }
+.lf-im-item__thumb--pick:hover { border-color: var(--color-border-strong); }
+.lf-im-item__thumb--pick:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-im-item__thumb--pick[data-cover] { border-color: var(--color-action-primary); cursor: default; box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-action-primary) 30%, transparent); }
+.lf-im-item__badge { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; text-align: center; font-size: 10px; font-weight: 600; line-height: 14px; letter-spacing: 0; color: var(--color-text-on-action); background: var(--color-action-primary); }
+
 /* 제작 기록으로 쓰는 게시물 */
 .lf-im-item[data-role='build_log'] { background: color-mix(in srgb, var(--color-border-focus) 9%, var(--color-bg-surface-2)); box-shadow: inset 3px 0 0 var(--color-border-focus); }
 .lf-im-item > button { flex: none; }

@@ -28,7 +28,7 @@ export default function ImportReview() {
   const pending = groups.filter((g) => g.status === 'pending');
   const byGroup = useMemo(() => new Map(pending.map((g) => [g.id, (items.filter((i) => i.groupId === g.id && i.selected) as ImportItemView[]).sort((a, b) => (a.takenAt ?? '').localeCompare(b.takenAt ?? ''))])), [items, pending]);
   const [edits, setEdits] = useState<Record<string, Edit>>(() => Object.fromEntries(pending.map((g) => {
-    const its = byGroup.get(g.id) ?? []; const cover = its.find((i) => i.role === 'cover') ?? its.at(-1);
+    const its = byGroup.get(g.id) ?? []; const cover = its.find((i) => i.media.some((m) => m.key === g.coverKey)) ?? its.find((i) => i.role === 'cover') ?? [...its].reverse().find((i) => i.role !== 'build_log') ?? its.at(-1);
     const text = (cover?.caption ?? '').replace(/#[\p{L}\p{N}_]+/gu, '').trim();
     return [g.id, { title: g.title, description: g.description || (g.mode === 'post' ? its.map((i) => i.caption).join('\n\n') : text), category: g.category, tags: g.tags.length ? g.tags : [...new Set(its.flatMap((i) => hashtags(i.caption)))].filter((t) => !/^(lego|legos|moc|afol)$/.test(t)).slice(0, 6) }];
   })));
@@ -70,12 +70,12 @@ export default function ImportReview() {
       </Tabs>
       {pending.filter((g) => g.id === tab).map((g) => {
         const its = byGroup.get(g.id) ?? []; const e = edits[g.id]!;
-        const cover = its.find((i) => i.media.some((m) => m.key === g.coverKey)) ?? its.find((i) => i.role === 'cover') ?? its.at(-1);
+        const cover = its.find((i) => i.media.some((m) => m.key === g.coverKey)) ?? its.find((i) => i.role === 'cover') ?? [...its].reverse().find((i) => i.role !== 'build_log') ?? its.at(-1);
         const coverMedia = cover?.media.find((m) => m.key === g.coverKey) ?? cover?.media[0];
         const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
         const log = its.filter((i) => i.role === 'build_log' || i.alsoBuildLog);
-        const posts = its.filter((i) => i.role !== 'build_log' && !i.alsoBuildLog); // 게시물마다 프로젝트의 초안 글 하나 (제작 기록으로 합친 것은 아래 글 하나)
-        if (g.mode === 'existing') return <MergeSummary key={g.id} its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} postEach={g.postEach} />;
+        const posts = its.filter((i) => i.role === 'post' && !i.alsoBuildLog); // 역할이 Post인 항목마다 프로젝트의 초안 글 하나 (제작 기록으로 합친 것은 아래 글 하나)
+        if (g.mode === 'existing') return <MergeSummary key={g.id} its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} />;
         return (
           <div key={g.id} className="lf-im-review">
             <div className="lf-stack" style={{ gap: 8, minWidth: 0 }}>
@@ -99,7 +99,7 @@ export default function ImportReview() {
                 <b>{g.mode === 'post' ? t('Post content') : t('Project content')}</b>
                 {((g.mode === 'post'
                   ? [['Photos', t.plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
-                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', g.postEach && posts.length ? `${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), g.postEach && posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
+                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', posts.length ? `${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
                     ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
                 ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
@@ -121,11 +121,11 @@ export default function ImportReview() {
 
 // 기존 프로젝트에 더하기 전 요약 (06-17, Figma IMP-08 · Add to a project): 무엇이 더해지고 무엇이 그대로인지
 type Dest = { id: string; title: string; status: string; photos: number; logs: number; version: number | null; coverUrl: string | null };
-function MergeSummary({ its, dest, room, source, account, postEach }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null; postEach: boolean }) {
+function MergeSummary({ its, dest, room, source, account }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null }) {
   const t = useT();
   const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
   const log = its.filter((i) => i.role === 'build_log' || i.alsoBuildLog);
-  const posts = its.filter((i) => i.role !== 'build_log' && !i.alsoBuildLog);
+  const posts = its.filter((i) => i.role === 'post' && !i.alsoBuildLog);
   const dated = its.filter((i) => i.takenAt).map((i) => i.takenAt!);
   const span = dated.length ? (dated[0] === dated.at(-1) ? day(t, dated[0]!) : `${day(t, dated[0]!)} – ${day(t, dated.at(-1)!)}`) : null;
   const full = gallery.length > room;
@@ -133,7 +133,7 @@ function MergeSummary({ its, dest, room, source, account, postEach }: { its: Imp
   const ig = source === 'instagram';
   const added: [string, string, boolean][] = [
     ['Gallery', gallery.length ? `+${t.plural(gallery.length, 'photo')} · ${t('{from} → {to} of {max}', { from: dest?.photos ?? 0, to: (dest?.photos ?? 0) + gallery.length, max: MAX_GALLERY })}` : t('Nothing'), full],
-    ['Posts', postEach && posts.length ? `+${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), false],
+    ['Posts', posts.length ? `+${t.plural(posts.length, 'draft post')} · ${t('shown in the project’s Build log tab')}` : t('Nothing'), false],
     ['Build log', log.length ? `+${t.plural(1, 'draft post')} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
     ...(ig ? [['Original sources', `Instagram${account ? ` @${account}` : ''}`, false] as [string, string, boolean]] : []),
   ];

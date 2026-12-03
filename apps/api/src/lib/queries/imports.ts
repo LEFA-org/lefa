@@ -37,12 +37,12 @@ export async function ownImportJob(userId: string, id: string): Promise<ImportJo
 
 export type ImportItemView = {
   id: string; caption: string; takenAt: string | null; folder: string | null; selected: boolean; status: string; error: string | null;
-  groupId: string | null; role: 'cover' | 'gallery' | 'build_log'; alsoGallery: boolean; alsoBuildLog: boolean; media: { key: string; url: string; video: boolean; width: number | null; height: number | null }[];
+  groupId: string | null; role: 'cover' | 'gallery' | 'build_log' | 'post'; alsoGallery: boolean; alsoBuildLog: boolean; media: { key: string; url: string; video: boolean; width: number | null; height: number | null }[];
   duplicateOf: { projectId: string | null; postId: string | null } | null; projectId: string | null; postId: string | null;
   ai: ImportItemAi | null;
 };
 export type ImportGroupView = {
-  id: string; title: string; description: string; category: string; tags: string[]; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null; postEach: boolean;
+  id: string; title: string; description: string; category: string; tags: string[]; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null;
   coverKey: string | null; suggested: boolean; ai: boolean; status: string; error: string | null; projectId: string | null; postId: string | null;
 };
 
@@ -64,7 +64,7 @@ export async function importJobDetail(userId: string, id: string) {
       duplicateOf: dup.get(i.externalId) ?? null, projectId: i.projectId, postId: i.postId, ai: i.ai ?? null,
     })),
     groups: groups.map((g): ImportGroupView => ({
-      id: g.id, title: g.title, description: g.description, category: g.category, tags: g.tags, mode: g.mode as ImportGroupView['mode'], targetProjectId: g.targetProjectId, postEach: g.postEach,
+      id: g.id, title: g.title, description: g.description, category: g.category, tags: g.tags, mode: g.mode as ImportGroupView['mode'], targetProjectId: g.targetProjectId,
       coverKey: g.coverKey, suggested: g.suggested, ai: g.ai, status: g.status, error: g.error, projectId: g.projectId, postId: g.postId,
     })),
   };

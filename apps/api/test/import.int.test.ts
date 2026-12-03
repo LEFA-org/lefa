@@ -59,7 +59,7 @@ describe.skipIf(!url)('external import: Instagram archive → project drafts', (
     expect(sug.map((g) => g.items.length).sort()).toEqual([1, 2]);
     for (const [position, g] of sug.entries()) {
       const cover = items.find((i) => i.id === g.items.find((x) => x.role === 'cover')!.id)!;
-      const [row] = await db.insert(t.importGroups).values({ postEach: false, jobId, title: g.title, category: g.category, tags: g.tags, position, coverKey: cover.media[0]!.key }).returning();
+      const [row] = await db.insert(t.importGroups).values({ jobId, title: g.title, category: g.category, tags: g.tags, position, coverKey: cover.media[0]!.key }).returning();
       for (const it of g.items) await db.update(t.importItems).set({ groupId: row!.id, role: it.role }).where(o.eq(t.importItems.id, it.id));
     }
     await run.processImport(jobId);
