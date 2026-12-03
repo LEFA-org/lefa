@@ -376,6 +376,8 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         <div className="lf-stage__coach" role="note"><Scan size={14} aria-hidden /><span>{t('Click a brick to attach your comment')}</span><kbd>esc</kbd><button type="button" className="lf-textbtn" onClick={() => setMode('rotate')}>{t('Cancel')}</button></div>
       )}
 
+      {spinning && !fullscreen && <div className="lf-stage__spinchip" role="status"><Rotate3d size={14} aria-hidden /><span>{t('Auto-rotating · drag to take over')}</span></div>}
+
       {pkg && (
         <div className="lf-stage__bar">
           {!readOnly && pkg.poses && pkg.poses.poses.length > 0 && (

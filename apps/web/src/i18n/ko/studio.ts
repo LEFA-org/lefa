@@ -304,6 +304,7 @@ export const studio: Catalog = {
   // 편집기 탭 · 3D 전시 설정 · 사이드바 (S1)
   'Showcase settings': '전시 설정', 'How the 3D model first appears on the project page.': '프로젝트 페이지에서 3D 모델이 처음 어떻게 보일지 정해요.',
   'Rotate slowly': '천천히 회전', 'Auto-rotate': '자동 회전', 'Stop rotating': '회전 멈추기',
+  'Auto-rotating · drag to take over': '자동 회전 중 · 끌어서 직접 돌려 보세요',
   'On the project page the model turns until someone touches it. Visitors can always pause it, and it stays still for people who ask their device for less motion.': '프로젝트 페이지에서 누군가 만지기 전까지 모델이 천천히 돌아요. 보는 사람은 언제든 멈출 수 있고, 기기에서 동작 줄이기를 켠 사람에게는 돌지 않아요.',
   'Default view': '기본 시점', 'Automatic': '자동', 'Reset to default view': '기본 시점으로 되돌리기',
   'Turn the model below and press Set as default view. Each version keeps its own.': '아래 모델을 돌린 뒤 기본 시점으로 설정을 누르세요. 버전마다 따로 저장돼요.',
