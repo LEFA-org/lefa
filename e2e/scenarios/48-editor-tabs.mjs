@@ -123,7 +123,7 @@ export default {
     // 사이드바: Portfolio(설정의 프로필로) · Analytics(주소는 /studio/stats), Media는 아직 없다
     await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
     const nav = p.getByRole('navigation', { name: 'Studio' });
-    expect(await nav.getByRole('link', { name: /^Portfolio/ }).getAttribute('href') === '/settings/profile', 'Portfolio does not lead to the profile settings');
+    expect(await nav.getByRole('link', { name: /^Portfolio/ }).getAttribute('href') === '/studio/portfolio', 'Portfolio does not lead to the portfolio page');
     expect(await nav.getByRole('link', { name: 'Analytics' }).getAttribute('href') === '/studio/stats', 'Analytics does not lead to /studio/stats');
     expect(!(await nav.getByRole('link', { name: /^(Stats|Media|Import|Getting started)/ }).count()), 'the sidebar still has Stats, Import, Getting started or Media');
     expect(await nav.getByRole('link', { name: 'Works' }).getAttribute('href') === '/studio/projects', 'Works does not lead to the list');
