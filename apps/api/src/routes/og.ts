@@ -6,11 +6,14 @@ import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
 import { cachedCard, defaultCard, OgBusy, ogTag, profileCard, workCard } from '@api/lib/og-image';
 import { exists, read } from '@api/lib/storage';
+import { buildableReady } from '@api/lib/queries/shared';
 import { projectPublic, projectReachable, suspended } from '@api/lib/visibility';
 
 const DAY = 86400;
 const MAX_SOURCE = 40 * 1024 * 1024; // 표지 · 얼굴 사진을 읽는 한도
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** 카드에 적는 사이트 주소 (https:// 없이) — APP_URL, 없으면 브라우저가 본 주소 (routes/seo와 같다) */
+const host = (req: Request) => { try { return new URL(process.env.APP_URL || `http://${req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? 'localhost'}`).host; } catch { return 'lefa'; } };
 /** 주소 끝의 .png를 뗀다 (없으면 null) */
 const stem = (file: string) => (file.toLowerCase().endsWith('.png') ? file.slice(0, -4) : null);
 
@@ -40,11 +43,17 @@ export const DEFAULT = (req: Request) => fallback(req, DAY);
 export async function PROJECT(req: Request, { params }: { params: Promise<{ file: string }> }) {
   const id = stem((await params).file);
   if (!id || !UUID.test(id)) return fallback(req);
-  const rows = await db.execute(sql`select pr.title, p.display_name as by, (select m.storage_key from media m where m.id = pr.published_cover_media_id and m.kind = 'image') as cover
-    from projects pr join profiles p on p.user_id = pr.owner_id where pr.id = ${id} and ${projectReachable()}`) as unknown as { title: string; by: string; cover: string | null }[];
+  // 배지는 작품 화면과 같은 기준: Buildable은 남에게 Buildable로 보일 때만, 3D · 부품 수는 현재 버전이 준비됐을 때만
+  const rows = await db.execute(sql`select pr.title, p.display_name as by, (select storage_key from media where id = p.avatar_media_id and kind = 'image') as avatar,
+      (select m.storage_key from media m where m.id = pr.published_cover_media_id and m.kind = 'image') as cover, ${buildableReady()} as buildable,
+      coalesce((rv.capabilities->>'view3d')::boolean, false) and rv.status = 'ready' as has3d, case when rv.status = 'ready' then rv.part_count end as pieces
+    from projects pr join profiles p on p.user_id = pr.owner_id left join revisions rv on rv.id = pr.current_revision_id
+    where pr.id = ${id} and ${projectReachable()}`) as unknown as { title: string; by: string; avatar: string | null; cover: string | null; buildable: boolean; has3d: boolean | null; pieces: number | null }[];
   const r = rows[0];
   if (!r) return fallback(req);
-  return send(req, ['project', id, r.title, r.by, r.cover].join('\n'), async () => workCard({ title: r.title, by: `by ${r.by}`, cover: await source(r.cover) }), DAY);
+  const url = `${host(req)}/projects/${id}`;
+  return send(req, ['project', id, r.title, r.by, r.avatar, r.cover, r.buildable, r.has3d, r.pieces, url].join('\n'),
+    async () => workCard({ title: r.title, by: r.by, avatar: await source(r.avatar), cover: await source(r.cover), buildable: !!r.buildable, has3d: !!r.has3d, pieces: r.pieces, url }), DAY);
 }
 
 export async function PROFILE(req: Request, { params }: { params: Promise<{ file: string }> }) {
@@ -54,13 +63,16 @@ export async function PROFILE(req: Request, { params }: { params: Promise<{ file
   const isId = handle.startsWith('~');
   if (isId && !UUID.test(handle.slice(1))) return fallback(req);
   const by = isId ? sql`p.user_id = ${handle.slice(1)}::uuid` : sql`lower(p.handle) = lower(${handle})`;
-  // 배너가 없으면 화면처럼 최근에 공개한 작품의 표지 (목록에 나오는 것만)
-  const rows = await db.execute(sql`select p.handle, p.display_name as name, (select storage_key from media where id = p.avatar_media_id and kind = 'image') as avatar,
-      coalesce((select storage_key from media where id = p.cover_media_id and kind = 'image'),
-        (select m.storage_key from projects pr join media m on m.id = pr.published_cover_media_id and m.kind = 'image' where pr.owner_id = p.user_id and ${projectPublic()} order by pr.published_at desc nulls last limit 1)) as banner
-    from profiles p where ${by} and not ${suspended(sql`p.user_id`)} limit 1`) as unknown as { handle: string | null; name: string; avatar: string | null; banner: string | null }[];
+  // 오른쪽은 목록에 나오는 작품의 표지 (최근 공개 순, 6장까지). 작품 수도 목록에 나오는 것만
+  const rows = await db.execute(sql`select p.user_id as id, p.handle, p.display_name as name, p.bio, p.country, p.location, (select storage_key from media where id = p.avatar_media_id and kind = 'image') as avatar,
+      (select count(*)::int from projects pr where pr.owner_id = p.user_id and ${projectPublic()}) as works,
+      array(select m.storage_key from projects pr join media m on m.id = pr.published_cover_media_id and m.kind = 'image' where pr.owner_id = p.user_id and ${projectPublic()} order by pr.published_at desc nulls last limit 6) as covers
+    from profiles p where ${by} and not ${suspended(sql`p.user_id`)} limit 1`) as unknown as { id: string; handle: string | null; name: string; bio: string; country: string | null; location: string; avatar: string | null; works: number; covers: string[] }[];
   const r = rows[0];
   if (!r) return fallback(req);
-  return send(req, ['profile', handle, r.name, r.handle, r.avatar, r.banner].join('\n'),
-    async () => profileCard({ name: r.name, handle: r.handle, initial: [...r.name.trim()][0] ?? '', avatar: await source(r.avatar), banner: await source(r.banner) }), DAY);
+  const place = r.country ? new Intl.DisplayNames(['en'], { type: 'region' }).of(r.country) ?? null : r.location.trim() || null;
+  const url = `${host(req)}/${r.handle ? `@${r.handle}` : `u/~${r.id}`}`;
+  return send(req, ['profile', handle, r.name, r.handle, place, r.bio, r.avatar, r.works, ...r.covers, url].join('\n'),
+    async () => profileCard({ name: r.name, handle: r.handle, place, bio: r.bio, avatar: await source(r.avatar), works: r.works,
+      covers: (await Promise.all(r.covers.map(source))).filter((b): b is Buffer => !!b), url }), DAY);
 }

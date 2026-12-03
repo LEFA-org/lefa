@@ -93,6 +93,16 @@ describe.skipIf(!url)('share cards', () => {
     expect(after.headers.get('etag')).not.toBe(before);
   }, 30_000);
 
+  it('the profile card follows the listed works: hiding one changes it, a link-only one never shows', async () => {
+    const before = (await get(`/og/u/${tag}-owner.png`)).headers.get('etag');
+    await db.update(t.projects).set({ hiddenAt: new Date() }).where((await import('drizzle-orm')).eq(t.projects.id, proj.nocover!));
+    const after = (await get(`/og/u/${tag}-owner.png`)).headers.get('etag');
+    expect(after).not.toBe(before); // 작품 수가 줄었다
+    await db.update(t.projects).set({ visibility: 'unlisted' }).where((await import('drizzle-orm')).eq(t.projects.id, proj.nocover!));
+    await db.update(t.projects).set({ hiddenAt: null }).where((await import('drizzle-orm')).eq(t.projects.id, proj.nocover!));
+    expect((await get(`/og/u/${tag}-owner.png`)).headers.get('etag')).toBe(after); // 링크 공개는 프로필 카드에 세지 않는다
+  }, 30_000);
+
   it('a profile card by handle or ~id; suspended and unknown people get the site card', async () => {
     for (const path of [`/og/u/${tag}-owner.png`, `/og/u/${tag.toUpperCase()}-OWNER.png`, `/og/u/~${user.owner}.png`]) {
       const r = await get(path);
