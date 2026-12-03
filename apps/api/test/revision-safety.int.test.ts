@@ -77,6 +77,20 @@ describe.skipIf(!url)('revision safety', () => {
     expect((await access.revisionAccess(other, v2.id))!.canView).toBe(true);
   });
 
+  it('hides the model of a project that moderation hid or whose owner is suspended — from everyone but the owner', async () => {
+    const p = await project('published');
+    const v1 = await ready(p.id, 1); await pipe.setCurrentRevision(db, p.id, v1.id);
+    expect((await access.revisionAccess(other, v1.id))!.canView).toBe(true);
+    await db.update(t.projects).set({ hiddenAt: new Date() }).where(o.eq(t.projects.id, p.id));
+    expect((await access.revisionAccess(other, v1.id))!.canView).toBe(false);
+    expect((await access.revisionAccess(me, v1.id))!.canView).toBe(true);
+    await db.update(t.projects).set({ hiddenAt: null }).where(o.eq(t.projects.id, p.id));
+    expect((await access.revisionAccess(other, v1.id))!.canView).toBe(true);
+    await db.update(t.users).set({ suspendedUntil: new Date(Date.now() + 3600_000) }).where(o.eq(t.users.id, me));
+    expect((await access.revisionAccess(other, v1.id))!.canView).toBe(false);
+    await db.update(t.users).set({ suspendedUntil: null }).where(o.eq(t.users.id, me));
+  });
+
   it("doesn't let an older conversion that finishes late replace a newer current", async () => {
     const p = await project('published');
     const v2 = await ready(p.id, 2); const v3 = await ready(p.id, 3);
