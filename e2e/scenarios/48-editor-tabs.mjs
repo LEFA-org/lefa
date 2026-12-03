@@ -1,0 +1,128 @@
+// 편집기 탭 (S1 · D1): Overview · Showcase · Parts · Links · Publish를 눌러서 · 화살표로 오가고, 주소의 ?tab=이 따라간다 →
+// 새로 고침 · 뒤로 가기도 그 탭 → 탭을 바꿔도 고치던 칸이 남고 그 탭에 점이 붙는다 → 공개 전 점검이 남으면 Publish 탭에 표시 →
+// Showcase의 천천히 돌기: 공개 페이지 3D가 돌고(동작 줄이기면 가만히), 만지면 멈추고, 끄면 단추도 없다 → 사이드바 Portfolio · Analytics → 휴대폰 390px
+import { editorTab } from '../lib.mjs';
+export default {
+  name: 'the project editor is split into tabs that keep the URL, the form and the attention marks, and Showcase sets auto-rotate',
+  tags: ['studio', 'tabs', '3d', 'mobile'],
+  async run({ p, b, base, model, expect, artifacts }) {
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/48-${n}.png`, fullPage: true }); };
+    const tabs = p.getByRole('tablist', { name: 'Project sections' });
+    const selected = async () => (await tabs.getByRole('tab', { selected: true }).innerText()).trim();
+    const param = () => new URL(p.url()).searchParams.get('tab');
+
+    await p.goto(`${base}/studio/projects/new`);
+    await p.fill('input[name=title]', 'E2E Tabs'); await p.selectOption('select[name=category]', 'Vehicles');
+    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create project' }).click()]);
+    const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
+    expect((await selected()).startsWith('Overview') && param() === null, 'the editor does not open on Overview');
+    expect(await tabs.getByRole('tab').count() === 5, 'the editor does not have five tabs');
+    // 표지가 없다 → Publish 탭에 할 일 표시
+    expect(await tabs.getByRole('tab', { name: 'Publish · Needs attention' }).count() === 1, 'the Publish tab is not marked while the checklist is incomplete');
+
+    // 누르기: 주소가 따라가고 다른 패널은 숨는다. 고치던 칸은 남고 그 탭에 점
+    await p.locator('textarea[name=description]').fill('Typed before switching tabs');
+    await editorTab(p, 'Showcase');
+    expect(param() === 'showcase', `clicking Showcase set ?tab=${param()}`);
+    expect(!(await p.locator('textarea[name=description]').isVisible()), 'the Overview panel is still showing');
+    expect(await tabs.getByRole('tab', { name: 'Overview · Unsaved changes' }).count() === 1, 'the Overview tab does not show its unsaved change');
+    await p.getByRole('region', { name: 'Unsaved changes' }).waitFor({ timeout: 5000 });
+    await editorTab(p, 'Overview');
+    expect(await p.locator('textarea[name=description]').inputValue() === 'Typed before switching tabs', 'switching tabs lost the typed description');
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    expect(await tabs.getByRole('tab', { name: 'Overview', exact: true }).count() === 1, 'the Overview tab is still marked after saving');
+
+    // 키보드: → · End · Home (고르면 바로 열린다)
+    await tabs.getByRole('tab', { selected: true }).focus();
+    await p.keyboard.press('ArrowRight');
+    await p.waitForURL((u) => u.searchParams.get('tab') === 'showcase');
+    await p.keyboard.press('ArrowRight');
+    await p.waitForURL((u) => u.searchParams.get('tab') === 'parts');
+    expect((await selected()) === 'Parts' && await p.evaluate(() => document.activeElement?.getAttribute('role')) === 'tab', 'the arrow keys did not move to Parts');
+    await p.getByRole('region', { name: 'Parts' }).getByText('Project type').waitFor();
+    await p.keyboard.press('End');
+    await p.waitForURL((u) => u.searchParams.get('tab') === 'publish');
+    await p.getByRole('list', { name: 'Before you publish' }).waitFor();
+    await p.keyboard.press('Home');
+    await p.waitForURL((u) => !u.searchParams.has('tab'));
+
+    // 뒤로 가기 → 앞의 탭, 새로 고침 → 그 탭 그대로
+    await editorTab(p, 'Links');
+    await p.getByRole('region', { name: 'Sales and download links' }).waitFor();
+    await editorTab(p, 'Publish');
+    await p.goBack();
+    await p.waitForURL((u) => u.searchParams.get('tab') === 'links');
+    await p.getByRole('region', { name: 'Sales and download links' }).waitFor({ timeout: 5000 });
+    expect((await selected()) === 'Links', `back went to ${await selected()}`);
+    await p.reload();
+    expect((await selected()) === 'Links' && await p.getByRole('region', { name: 'Sales and download links' }).isVisible(), 'reload lost the tab');
+    // 탭 주소를 바로 열어도
+    await p.goto(`${editor}?tab=publish`);
+    await p.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 5000 });
+
+    // Showcase: 모델을 올리고, 천천히 돌기는 처음부터 켜져 있다
+    await editorTab(p, 'Showcase');
+    const rotate = p.getByRole('region', { name: 'Showcase settings' }).getByRole('switch', { name: 'Rotate slowly' });
+    expect(await rotate.isChecked(), 'auto-rotate is not on by default');
+    await p.setInputFiles('input[name=model]', model);
+    await p.getByRole('button', { name: 'Upload' }).click();
+    await p.getByRole('button', { name: 'Set as default view' }).waitFor({ timeout: 60000 });
+    await p.getByRole('button', { name: 'Reset to default view' }).click();
+    expect(param() === 'showcase', 'the upload moved away from Showcase');
+    await shot(p, 'showcase');
+
+    // 공개 페이지(주인이 보는 초안)의 3D: 돈다 → 캔버스를 만지면 멈춘다 → 단추로 다시
+    const spinButton = (page) => page.getByRole('button', { name: 'Auto-rotate' });
+    await p.goto(`${base}/projects/${id}?tab=3d`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+    expect(await spinButton(p).getAttribute('aria-pressed') === 'true', 'the public 3D view does not rotate by default');
+    await p.locator('.lf-stage__canvas').scrollIntoViewIfNeeded();
+    const box = await p.locator('.lf-stage__canvas').boundingBox();
+    await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5); await p.mouse.down(); await p.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5); await p.mouse.up();
+    expect(await spinButton(p).getAttribute('aria-pressed') === 'false', 'touching the model did not stop the rotation');
+    await spinButton(p).click();
+    expect(await spinButton(p).getAttribute('aria-pressed') === 'true', 'the button did not start the rotation again');
+    // 동작 줄이기: 처음부터 가만히 (단추로는 돌릴 수 있다)
+    const calm = await b.newContext({ storageState: await p.context().storageState(), viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const q = await calm.newPage();
+    await q.goto(`${base}/projects/${id}?tab=3d`, { waitUntil: 'networkidle' });
+    await q.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+    expect(await spinButton(q).getAttribute('aria-pressed') === 'false', 'the 3D view rotates for someone who asked for less motion');
+    await calm.close();
+
+    // 주인이 끄면 저장 막대 → 저장 → 다시 열어도 꺼져 있고, 공개 3D에는 단추도 돌기도 없다
+    await p.goto(`${editor}?tab=showcase`);
+    await rotate.click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
+    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Rotate slowly/).waitFor({ timeout: 5000 });
+    expect(await tabs.getByRole('tab', { name: 'Showcase · Unsaved changes' }).count() === 1, 'the Showcase tab does not show its unsaved change');
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    await p.reload();
+    expect(!(await rotate.isChecked()), 'auto-rotate came back on after saving it off');
+    await p.goto(`${base}/projects/${id}?tab=3d`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+    expect(!(await spinButton(p).count()), 'the public 3D view still offers auto-rotate after the owner turned it off');
+    await p.getByRole('button', { name: 'Full screen' }).waitFor();
+
+    // 사이드바: Portfolio(설정의 프로필로) · Analytics(주소는 /studio/stats), Media는 아직 없다
+    await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
+    const nav = p.getByRole('navigation', { name: 'Studio' });
+    expect(await nav.getByRole('link', { name: /^Portfolio/ }).getAttribute('href') === '/settings/profile', 'Portfolio does not lead to the profile settings');
+    expect(await nav.getByRole('link', { name: 'Analytics' }).getAttribute('href') === '/studio/stats', 'Analytics does not lead to /studio/stats');
+    expect(!(await nav.getByRole('link', { name: /^(Stats|Media)$/ }).count()), 'the sidebar still says Stats or shows Media');
+
+    // 휴대폰 390px: 넘치지 않고, 탭을 눌러 오간다
+    const phone = await b.newContext({ storageState: await p.context().storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const m = await phone.newPage();
+    await m.goto(`${editor}?tab=publish`, { waitUntil: 'networkidle' });
+    await m.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 8000 });
+    const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over <= 1, `the editor is ${over}px wider than a phone`);
+    await m.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: /^Links/ }).tap();
+    await m.waitForURL((u) => u.searchParams.get('tab') === 'links');
+    await m.getByRole('region', { name: 'Sales and download links' }).waitFor({ timeout: 5000 });
+    await shot(m, 'mobile');
+    await phone.close();
+  },
+};
