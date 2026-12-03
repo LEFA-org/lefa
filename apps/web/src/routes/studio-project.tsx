@@ -88,9 +88,18 @@ export default function EditProject() {
     const q = new URLSearchParams(sp); if (k === 'overview') q.delete('tab'); else q.set('tab', k);
     router.push(`${path}${q.size ? `?${q}` : ''}`, { scroll: false });
   };
-  // 3D 미리보기는 Showcase를 처음 열 때 불러온다
+  // 3D 미리보기는 Showcase를 처음 열 때 불러온다. 고른 탭은 (좁은 화면에서) 탭 줄 안으로 보이게
   const [seen, setSeen] = useState<ReadonlySet<TabKey>>(() => new Set([tab]));
   useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
+  useEffect(() => { document.getElementById(`se-tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab]);
+  // 저장하려는데 다른 탭의 칸이 비었으면 (제목) 그 탭을 열고 브라우저의 안내를 보여 준다 — 숨은 칸은 안내를 띄우지 못한다
+  const recheck = useRef(false);
+  useEffect(() => { if (recheck.current) { recheck.current = false; form.current?.reportValidity(); } }, [tab]);
+  const saveClick = (e: React.MouseEvent) => {
+    const bad = [...(form.current?.elements ?? [])].find((el) => (el as HTMLInputElement).validity && !(el as HTMLInputElement).validity.valid);
+    const k = bad?.closest('[role=tabpanel]')?.id.replace('se-panel-', '');
+    if (k && k !== tab) { e.preventDefault(); recheck.current = true; goTab(k); }
+  };
 
   // ── 저장 안 한 바뀐 것: 폼의 처음 값과 지금 값을 견준다
   const form = useRef<HTMLFormElement>(null);
@@ -111,10 +120,10 @@ export default function EditProject() {
   const title = now.title ?? p.title;
   const checklist: [string, boolean][] = [[t('A title'), !!title.trim()], [t('A category'), !!(now.category ?? p.category)], [t('A cover photo'), !!draftCover], [t('A 3D model (optional)'), !!p.current]];
   // 탭의 점: 할 일이 남았거나(공개 전 점검 · 멈춘 업로드) 저장 안 한 칸이 그 탭에 있다
-  const attention: Partial<Record<TabKey, string>> = {};
-  for (const k of changed) attention[FIELD_TAB[k] ?? 'overview'] = t('Unsaved changes');
-  if (latest?.status === 'failed') attention.showcase = t('Needs attention');
-  if (p.status !== 'published' && checklist.slice(0, 3).some(([, ok]) => !ok)) attention.publish = t('Needs attention');
+  const attention: Partial<Record<TabKey, 'todo' | 'unsaved'>> = {};
+  for (const k of changed) attention[FIELD_TAB[k] ?? 'overview'] = 'unsaved';
+  if (latest?.status === 'failed') attention.showcase = 'todo';
+  if (p.status !== 'published' && checklist.slice(0, 3).some(([, ok]) => !ok)) attention.publish = 'todo';
   const panel = (k: TabKey) => ({ role: 'tabpanel', id: `se-panel-${k}`, 'aria-labelledby': `se-tab-${k}`, hidden: tab !== k, className: 'lf-stack lf-se__panel' } as const);
   const card = useMemo(() => ({ id: p.id, title: title || t('Untitled project'), category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
     cover: draftCover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, visibility: p.visibility, updatedAt: p.updatedAt }), [p, draftCover, title, now.category, now.kind, viewer, t]);
@@ -137,7 +146,7 @@ export default function EditProject() {
         <TabList aria-label={t('Project sections')}>
           {TABS.map(([k, l]) => (
             <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k}`}>
-              {t(l)}{attention[k] && <span className="lf-se__tabdot" data-tone={attention[k] === t('Unsaved changes') ? 'unsaved' : undefined}><span className="lf-visually-hidden"> · {attention[k]}</span></span>}
+              {t(l)}{attention[k] && <span className="lf-se__tabdot" data-tone={attention[k]}><span className="lf-visually-hidden"> · {t(attention[k] === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
             </Tab>
           ))}
         </TabList>
@@ -236,7 +245,7 @@ export default function EditProject() {
           </div>
 
           <div {...panel('publish')}>
-            <section className="lf-panel lf-stack lf-se__card" aria-label={t('Who can see it')}>
+            <section className="lf-panel lf-stack lf-se__card" aria-label={t('Visibility')}>
               <div><h2 className="lf-h2">{t('Visibility')}</h2><p className="lf-caption">{t('Choose who can find and open this project.')}</p></div>
               <VisibilityChoice id={p.id} status={p.status} visibility={p.visibility} />
               {p.status !== 'published' && (
@@ -290,7 +299,7 @@ export default function EditProject() {
       {changed.length > 0 && (
         <div className="lf-se__savebar" role="region" aria-label={t('Unsaved changes')}>
           <span className="lf-row" style={{ gap: 8 }}><span className="lf-se__dot" />{t('Unsaved changes · {fields}', { fields: changed.map((k) => t(LABEL[k]!)).join(', ') })}</span>
-          <div className="lf-row"><Button variant="ghost" onClick={() => setGen((g) => g + 1)}>{t('Discard')}</Button><Button variant="primary" type="submit" form={FORM} loading={saving}>{t('Save changes')}</Button></div>
+          <div className="lf-row"><Button variant="ghost" onClick={() => setGen((g) => g + 1)}>{t('Discard')}</Button><Button variant="primary" type="submit" form={FORM} loading={saving} onClick={saveClick}>{t('Save changes')}</Button></div>
         </div>
       )}
     </div>

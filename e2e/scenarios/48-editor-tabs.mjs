@@ -33,6 +33,15 @@ export default {
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
     expect(await tabs.getByRole('tab', { name: 'Overview', exact: true }).count() === 1, 'the Overview tab is still marked after saving');
 
+    // 다른 탭에서 저장하는데 제목이 비었다 → Overview로 돌아가 그 칸을 보여 준다 (숨은 칸은 브라우저 안내를 띄우지 못한다)
+    await editorTab(p, 'Links');
+    await p.evaluate(() => { const i = document.querySelector('input[name=title]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.waitForURL((u) => !u.searchParams.has('tab'));
+    await p.locator('input[name=title]').waitFor({ state: 'visible', timeout: 5000 });
+    await p.getByRole('button', { name: 'Discard' }).click();
+    await p.waitForFunction(() => document.querySelector('input[name=title]')?.value === 'E2E Tabs', null, { timeout: 5000 });
+
     // 키보드: → · End · Home (고르면 바로 열린다)
     await tabs.getByRole('tab', { selected: true }).focus();
     await p.keyboard.press('ArrowRight');
