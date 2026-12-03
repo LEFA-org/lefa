@@ -48,7 +48,8 @@ export async function PROJECT(req: Request, { params }: { params: Promise<{ file
 }
 
 export async function PROFILE(req: Request, { params }: { params: Promise<{ file: string }> }) {
-  const handle = stem(decodeURIComponent((await params).file));
+  let handle: string | null;
+  try { handle = stem(decodeURIComponent((await params).file)); } catch { return fallback(req); } // 깨진 %인코딩
   if (!handle || handle.length > 64) return fallback(req);
   const isId = handle.startsWith('~');
   if (isId && !UUID.test(handle.slice(1))) return fallback(req);

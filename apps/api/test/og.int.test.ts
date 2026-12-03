@@ -101,7 +101,7 @@ describe.skipIf(!url)('share cards', () => {
       expect(imageSize(png), path).toMatchObject({ width: 1200, height: 630 });
       expect(png.equals(fallback), `${path} got the site card`).toBe(false);
     }
-    for (const path of [`/og/u/${tag}-gone.png`, `/og/u/~${user.gone}.png`, `/og/u/${tag}-nobody.png`, '/og/u/~not-a-uuid.png', `/og/u/${tag}-owner`]) {
+    for (const path of [`/og/u/${tag}-gone.png`, `/og/u/~${user.gone}.png`, `/og/u/${tag}-nobody.png`, '/og/u/~not-a-uuid.png', '/og/u/%E0%A4%A.png', `/og/u/${tag}-owner`]) {
       expect((await bytes(await get(path))).equals(fallback), path).toBe(true);
     }
   }, 30_000);
