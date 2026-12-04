@@ -46,6 +46,10 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   collections: () => import('./actions/collections'),
   comments: () => import('./actions/comments'),
   'external-links': () => import('./actions/external-links'),
+  // S2: Founding Creators · 혜택(Ops) · 창작자 피드백
+  founding: () => import('./actions/founding'),
+  entitlements: () => import('./actions/entitlements'),
+  'creator-feedback': () => import('./actions/creator-feedback'),
   commerce: () => (commerceOn() ? import('./actions/commerce') : Promise.resolve({})), // 직접 판매가 꺼져 있으면 액션도 없다
   notifications: () => import('./actions/notifications'),
   parts: () => import('./actions/parts'),

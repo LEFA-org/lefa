@@ -2,7 +2,7 @@
 //   공개: 프로필 사진 · 공개된 프로젝트(링크 공개 포함 — 주소를 아는 사람이 보는 화면의 사진이다)의 공개본(사진 · 표지 — 공개 안 된 변경은 아니다). 공개 게시물 → 누구나 (짧게 캐시)
 //   설명서 PDF는 여기서 공개하지 않는다 — /api/projects/:id/instructions가 버전을 확인하고 내준다 (10-06). 여기서는 올린 사람만
 //   공개된 버전의 단계 이미지(10-04)도 같다
-//   팔로워 게시물 → 팔로워만, 그 밖(초안 · 비공개 · Import 임시 파일) → 올린 사람만  (캐시하지 않는다)
+//   팔로워 게시물 → 팔로워만, 그 밖(초안 · 비공개 · Import 임시 파일) → 올린 사람만  (캐시하지 않는다). 창작자 피드백의 스크린샷 → 올린 사람과 운영자
 import { sql } from 'drizzle-orm';
 import { db } from './db';
 import { postLive, postPublic, projectReachable, suspended } from './queries/shared';
@@ -32,5 +32,10 @@ export async function mediaAccess(viewerId: string | null, key: string): Promise
   if (!r) return null;
   if (r.public) return 'public';
   if (r.follower || (viewerId && r.owner_id === viewerId)) return 'private';
+  // 창작자 피드백의 스크린샷 (S2 · FND-05): 올린 사람과 운영자만
+  if (viewerId) {
+    const [s] = await db.execute(sql`select 1 from creator_feedback cf join media m on m.id = cf.screenshot_media_id join users u on u.id = ${viewerId} and u.role = 'staff' where m.storage_key = ${key} limit 1`) as unknown as unknown[];
+    if (s) return 'private';
+  }
   return null;
 }
