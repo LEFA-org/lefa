@@ -121,7 +121,8 @@ export function PartsEditor({ projectId, title, parts, version, prices, hidden, 
   const checks = lines.filter((l) => l.status === 'check');
   // 확인 패널: 연 줄 · "몇 번째 중 몇 번째"는 확인이 필요한 줄 안에서
   const current = lines.find((l) => l.key === open) ?? null; const idx = checks.findIndex((l) => l.key === open);
-  const next = () => { const after = checks.slice(idx + 1).find((l) => l.key !== open) ?? null; setOpen(after?.key ?? null); };
+  // 다음: 확인할 줄에서 열었으면 다음 확인할 줄로, 다른 줄(못 찾음 · 고른 줄)에서 열었으면 닫는다
+  const next = () => setOpen(idx >= 0 ? checks[idx + 1]?.key ?? null : null);
   const rare = useMemo(() => new Set(parts?.estimate.hard.map((h) => `${h.part}:${h.color}`) ?? []), [parts]);
   const litor = version?.source === 'litor';
   const from = parts && version ? t(litor ? 'From Litor · version {v}, synced {date}. {pieces} · {unique}.' : 'From your upload · version {v}, read {date}. {pieces} · {unique}.', { v: parts.number, date: t.date(parts.readAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), pieces: t.plural(parts.pieces, 'piece'), unique: t('{n} different parts', { n: t.num(parts.unique) }) }) : null;
