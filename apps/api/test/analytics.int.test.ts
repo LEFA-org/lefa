@@ -153,14 +153,14 @@ describe.skipIf(!url)('studio analytics', () => {
       expect(s.countries.total).toBe(23);
       expect(named(s.countries.rows)).toBe(true);
       // 사이트: 같은 모양, 미확인은 Direct와 따로
-      expect(s.sources.rows.map((r: { key: string }) => r.key)).toEqual(['instagram.com', 'google.com']);
+      expect(s.sources.rows.map((r: { key: string }) => r.key)).toEqual(['instagram', 'google']); // instagram.com → instagram (Tag a link와 같은 이름)
       expect(s.sources.grouped).toEqual({ n: 8, count: 3 });
       expect(s.sources.unknown).toEqual({ n: 2, prev: 0 });
       const raw = JSON.stringify(s);
-      for (const small of ['JP', 'DE', 'FR', 'reddit.com', 'x.com', 'flickr.com']) expect(raw).not.toContain(`"${small}"`);
+      for (const small of ['JP', 'DE', 'FR', 'reddit', 'x', 'flickr.com']) expect(raw).not.toContain(`"${small}"`);
       // 캠페인도: tiny(4)는 묶음, 그 묶음도 5 미만이라 빠진다
       const c = (await stats(who.other, { tab: 'sources' })).data.sources.campaigns;
-      expect(c.rows).toMatchObject([{ campaign: 'big', source: 'google.com', medium: 'social', n: 6 }]);
+      expect(c.rows).toMatchObject([{ campaign: 'big', source: 'google', medium: 'social', n: 6 }]);
       expect(c.grouped).toBeNull(); expect(c.hidden).toBe(true);
       expect(JSON.stringify(c)).not.toContain('tiny');
 

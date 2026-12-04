@@ -78,9 +78,20 @@ async function buckets(ownerId: string, p: Period, key: SQL, project?: string): 
   return await db.execute(sql`select ${key} as key, ${pairCols(p, sql`true`)} from analytics_events e where ${scope(ownerId, p, project)} and ${VIEW} group by 1`) as unknown as Bucket[];
 }
 
+/**
+ * 같은 곳의 여러 이름을 하나로 (화면에서 합쳐 셀 때만 — 저장한 값은 그대로): utm_source=instagram과 instagram.com · l.instagram.com은 모두 instagram.
+ * Tag a link가 쓰는 utm_source 이름(instagram · youtube · reddit · x · facebook · rebrickable)에 맞춘다
+ */
+const SOURCE_KEY = (c: SQL) => sql`case
+  when ${c} ~ '(^|\.)instagram\.com$' then 'instagram' when ${c} ~ '(^|\.)google\.[a-z.]+$' then 'google'
+  when ${c} ~ '(^|\.)(youtube\.com|youtu\.be)$' then 'youtube' when ${c} ~ '(^|\.)reddit\.com$' then 'reddit'
+  when ${c} ~ '(^|\.)(x\.com|twitter\.com|t\.co)$' then 'x' when ${c} ~ '(^|\.)facebook\.com$' then 'facebook'
+  when ${c} ~ '(^|\.)rebrickable\.com$' then 'rebrickable' when ${c} ~ '(^|\.)(pinterest\.[a-z.]+|pin\.it)$' then 'pinterest'
+  else ${c} end`;
+
 /** 유입처: 사이트 · utm_source는 보호, Direct와 미확인(null)은 따로 */
 export async function sources(ownerId: string, p: Period, project?: string) {
-  const all = await buckets(ownerId, p, sql`e.source`, project);
+  const all = await buckets(ownerId, p, SOURCE_KEY(sql`e.source`), project);
   const pick = (k: string | null): Pair => { const r = all.find((x) => x.key === k); return { n: r?.n ?? 0, prev: r?.prev ?? 0 }; };
   const named = protect(all.filter((r) => r.key !== null && r.key !== 'direct'));
   const direct = pick('direct'); const unknown = pick(null);
@@ -97,7 +108,7 @@ export async function countries(ownerId: string, p: Period) {
 
 /** 캠페인(utm_campaign · 유입처 · utm_medium)도 이름이 있는 칸이라 보호. 태그 없는 방문은 한 줄 */
 export async function campaigns(ownerId: string, p: Period) {
-  const all = await db.execute(sql`select e.campaign, e.source, e.medium, ${pairCols(p, sql`true`)} from analytics_events e where ${scope(ownerId, p)} and ${VIEW} group by 1, 2, 3`) as unknown as { campaign: string | null; source: string | null; medium: string | null; n: number; prev: number }[];
+  const all = await db.execute(sql`select e.campaign, ${SOURCE_KEY(sql`e.source`)} as source, e.medium, ${pairCols(p, sql`true`)} from analytics_events e where ${scope(ownerId, p)} and ${VIEW} group by 1, 2, 3`) as unknown as { campaign: string | null; source: string | null; medium: string | null; n: number; prev: number }[];
   const tagged = protect(all.filter((r) => r.campaign).map((r) => ({ key: JSON.stringify([r.campaign, r.source, r.medium]), n: r.n, prev: r.prev })));
   const none = all.filter((r) => !r.campaign);
   return {

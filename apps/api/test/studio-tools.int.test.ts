@@ -106,7 +106,7 @@ describe.skipIf(!url)('studio tools: compare, bulk feedback, stats', () => {
     expect(s.totals).toMatchObject({ views: 3, likes: 1, saves: 1, followers: 1 });
     expect(s.change.views).toBe(200); // 1 → 3
     expect(s.series).toHaveLength(30);
-    expect(s.series.at(-1).views).toBe(3);
+    expect(s.series.at(-1)!.views).toBe(3);
     expect(s.items[0]).toMatchObject({ kind: 'project', id: project, views: 3, saves: 1, likes: 1 });
   });
 });
