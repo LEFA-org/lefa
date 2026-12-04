@@ -286,7 +286,18 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | S3-A | Done | Studio › Analytics(`/studio/stats`, AN01 ~ AN09 · ANM01, 0049: kind CHECK에 `post_view` · `parts_viewed`, 링크 클릭의 `link_id`): Overview · Works · 작품 하나 · Sources · Link clicks · Countries · Parts, 기간 견줌, 소량 집계 보호. AN02 · AN06의 "확인이 필요한 줄"은 s3-parts의 `linesNeedingCheck`. E2E 53 (`docs/analytics-events.md`) |
 | S3-P | Done | 편집기 Parts 탭 다시 만듦(PT01 ~ PT06 · PTM01, 0050 `part_overrides` · `part_override_events`): 줄마다 BrickLink 번호 · 색 확인 · 되돌리기 · 기록, 내보내기 대화상자(XML · CSV, 확인 안 된 줄에 메모), 어림값, Litor 버전 상태. 공개 Parts 탭의 Unconfirmed(PT07), 공개 내려받기를 `parts_exported`(xml · csv)로 셈. E2E 54 |
 | 개인정보 | Human | 안내 초안 v0.4(게시물 방문 · Parts 탭 열기 · 내보내기 · Media Lab 이벤트를 적음) — **법무 검토 전**. 보관 기간 · 수신 거부는 그대로 "Still to decide" |
-| S2/S3 남은 것 | Partial | Analytics 보고서 내보내기(CSV)는 "Soon", AN07 초대 링크 없음, Fix in Litor · Open in Litor 버튼은 Litor 딥 링크가 생길 때까지 비활성(`docs/litor-api.md` 바람 목록), Founding 다른 혜택 · 배지 회수 조건 · 모든 한도 숫자는 TBD(사람이 정함), Media Lab 결과 보관(MED-12) 미정 |
+| S2/S3 남은 것 | Partial | (보고서 내보내기 · 초대 링크는 아래 `s3-invites`) Fix in Litor · Open in Litor 버튼은 Litor 딥 링크가 생길 때까지 비활성(`docs/litor-api.md` 바람 목록), Founding 다른 혜택 · 배지 회수 조건 · 모든 한도 숫자는 TBD(사람이 정함), Media Lab 결과 보관(MED-12) 미정 |
+
+## Creator Growth (S3 · 초대 링크 · 보고서) — 브랜치 `s3-invites` (2026-12-04, 아직 main 아님)
+
+마이그레이션 0051 `invite_links` · `invite_signups`, kind CHECK에 `invite_opened`, 하루 한 번 인덱스에 `link_id`, 혜택 종류 `invite_links` (journal 시각 1796377540000 — 같은 때 만든 다른 브랜치는 0052부터).
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| S3-6 (FND-06) | Done | Analytics › Invites(AN07): 이름 붙인 `/i/<10자>` 링크 만들기 · 복사 · 이름 바꾸기 · 멈추기 · 다시 켜기 · 지우기(주인만). 열면 `invite_opened`(링크마다 하루 한 번 · IP 미저장)를 남기고 `utm_source=invite`로 프로필 · 작품에, 로그인 안 한 브라우저에는 `lefa_invite` 쿠키(코드만). 메일 · Google 가입이 그 링크로 붙는다(같은 브라우저 · 같은 날 한 번, 링크당 50, 되풀이 3번이면 Lefa가 멈춤). 창작자는 연 수 · 가입 · 첫 작품 공개만, 1 ~ 4는 "<5". 한 번에 켜 둘 수 = `getLimits('invite_links')`(무료 5, TBD), 나머지 숫자는 `INVITES`(TBD). 멈춤 · 끝남 · 지움은 보통 방문. API `invites.int.test.ts`, E2E 56 |
+| S3-8 (ANL-08) | Done | Export report = 지금 탭 · 기간의 CSV(`GET /api/analytics/export`, 화면과 같은 로더 → 숨긴 숫자 없음, UTF-8 BOM, 주인만). 휴대폰은 아이콘만(ANM01) |
+| 개인정보 | Human | 안내 초안 **v0.5**: 초대 링크 열기 · 가입 귀속 · `lefa_invite` 쿠키를 더함 — 법무 검토 전. 초대 쿠키가 동의가 필요한 쿠키인지도 법무가 본다 |
+| 남은 것 | Partial | Lefa가 멈춘(review) 링크를 Ops에서 보는 화면 없음(주인은 지우고 새로 만든다), 초대 숫자(5 · 50 · 90일 · 3 · 7일)는 사람이 정함, CSV 머리 · 항목 이름은 영어만 |
 
 ## 테스트 기반 (0단계에서 바꾼 것)
 

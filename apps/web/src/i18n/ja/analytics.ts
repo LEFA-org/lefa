@@ -5,7 +5,7 @@ export const analytics: Catalog = {
   // 머리 · 기간
   'Only you can see these numbers.': 'この数字はあなただけが見られます。', 'How people found your work on Lefa. Only you can see these numbers.': 'Lefaであなたの作品がどう見つけられたか。この数字はあなただけが見られます。',
   '{n} days': '{n}日', Compare: '比較', 'Compare: previous {n} days': '比較: 前の{n}日', 'No comparison': '比較しない',
-  'Export report': 'レポートを書き出す', 'A CSV of the period you pick is coming later. For now, numbers stay on this page.': '選んだ期間のCSVは後日対応します。今はこの画面でのみ数字を見られます。',
+  'Export report': 'レポートを書き出す',
   'compared with {from} – {to}': '{from} – {to}と比較', 'days in UTC': '日付はUTC', 'Analytics sections': '分析の項目',
   'published {date}': '{date}に公開', 'Loading your numbers': '数字を読み込み中',
   Sources: '流入元', 'Link clicks': 'リンクのクリック', Countries: '国', Shares: '共有',

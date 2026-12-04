@@ -33,7 +33,8 @@ export type Limits = {
   entitlementId: string | null;
 };
 
-const isMetered = (k: unknown): k is MeteredKind => (METERED_KINDS as readonly unknown[]).includes(k);
+/** 한도가 있는 종류: Media Lab 둘 + invite_links (무료 한도가 있는 것) */
+const isMetered = (k: unknown): k is MeteredKind => typeof k === 'string' && Object.hasOwn(FREE_LIMITS, k);
 export const isEntitlementKind = (k: unknown): k is EntitlementKind => (ENTITLEMENT_KINDS as readonly unknown[]).includes(k);
 
 /** 살아 있는 혜택 (별칭 e): 시작했고 · 끝나지 않았고 · 거두지 않았다 */
@@ -66,7 +67,7 @@ export async function getLimits(userId: string, kind: MeteredKind, opts: { count
   return limits;
 }
 
-const KIND_WORD: Record<MeteredKind, [string, string]> = { media_video_monthly: ['video', 'videos'], media_image_monthly: ['image', 'images'] };
+const KIND_WORD: Record<MeteredKind, [string, string]> = { media_video_monthly: ['video', 'videos'], media_image_monthly: ['image', 'images'], invite_links: ['invite link', 'invite links'] };
 
 /**
  * 한도 안인지 서버에서 확인한다 (need: 이번에 쓸 수, 기본 1). tx를 넘기면 그 트랜잭션이 끝날 때까지 이 계정 · 종류를 잠근다 —

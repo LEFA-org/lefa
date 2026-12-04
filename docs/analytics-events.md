@@ -30,6 +30,7 @@
 | `profile_view` | 프로필을 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버) | profile | — |
 | `post_view` | 게시물을 연 방문자 (하루 한 사람 한 번, S3) | 예 | 아니오 (서버) | post | — |
 | `parts_viewed` | 작품의 Parts 탭을 연 방문자 (하루 한 사람 · 작품 하나에 한 번, S3) | 예 | 아니오 (서버) | project | — |
+| `invite_opened` | 창작자의 초대 링크(`/i/:code`)를 연 방문자 (하루 한 사람 · 링크 하나에 한 번, S3 · FND-06) | 예 | 아니오 (서버 — `routes/invite.ts`) | profile · project (링크가 여는 곳) | — (`link_id` = `invite_links.id`) |
 
 ## 연결 현황 (S1)
 
@@ -47,7 +48,7 @@
 
 - `external_link_clicked` 연결 (S1): 작품의 판매 · 받기 링크는 서버의 `GET /out/:id`(`apps/api/src/routes/out.ts`)가 넘기기 전에 남기고, 남겼으면 그 링크의 `external_links.clicks`도 하나 올린다 (같은 곳에서 1분 120번을 넘으면 넘기기만 하고 세지 않는다). 프로필 링크는 브라우저가 `POST /api/events`(target profile)로 보낸다.
 - **방문자 이벤트**는 창작자 본인(`viewerId == ownerId`)의 것은 세지 않고, 브라우저 정보가 없거나 봇이면 버린다. 나머지는 창작자가 한 일이라 본인의 것도 센다.
-- `landing_view` · `work_view` · `profile_view` · `post_view` · `parts_viewed`는 DB의 부분 유일 인덱스(`analytics_events_daily_once_idx`)로 한 사람이 같은 대상을 하루에 한 번만 남는다. 클릭류(`share_clicked` 등)는 누를 때마다 센다.
+- `landing_view` · `work_view` · `profile_view` · `post_view` · `parts_viewed` · `invite_opened`는 DB의 부분 유일 인덱스(`analytics_events_daily_once_idx`, 0051부터 `link_id`까지 — 초대 링크는 링크마다)로 한 사람이 같은 대상을 하루에 한 번만 남는다. 클릭류(`share_clicked` 등)는 누를 때마다 센다.
 - 브라우저가 "공개했다 · 가입했다"고 말하게 두지 않는다 — `work_published` · `signup_completed` · `import_completed` · `work_view` · `profile_view`는 서버가 일이 끝난 자리에서 직접 `recordEvent`를 부른다.
 
 ## 연결 현황 (S3 · Studio › Analytics)
@@ -82,7 +83,7 @@
 | 열 | 뜻 |
 | --- | --- |
 | `id` | 증가 번호 |
-| `kind` | 위 목록의 13가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
+| `kind` | 위 목록의 14가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
 | `target_kind` · `target_id` | 대상 (`project` · `post` · `profile`), 없을 수 있다. 지워진 대상의 숫자가 남도록 FK는 없다 |
 | `owner_id` | 이 이벤트가 누구의 것에 관한 것인지(창작자). 계정을 지우면 함께 지운다 (`ON DELETE CASCADE`) |
 | `day` | UTC `YYYY-MM-DD` |
@@ -91,7 +92,7 @@
 | `medium` · `campaign` | `utm_medium` · `utm_campaign` 정리한 것, 없으면 null |
 | `country` | `CF-IPCountry` 헤더의 ISO-2 (`XX` · `T1` · 모르는 값은 null) |
 | `detail` | 짧은 보충 (위 표) |
-| `link_id` | 작품 외부 링크를 누른 것이면 그 `external_links.id` (S3). 링크를 지워도 숫자가 남도록 FK 없음 |
+| `link_id` | 작품 외부 링크를 누른 것이면 그 `external_links.id` (S3), `invite_opened`면 그 `invite_links.id`. 링크를 지워도 숫자가 남도록 FK 없음 |
 | `created_at` | 시각 |
 
 인덱스: `(owner_id, day, kind)` — 창작자별 · 날별 집계, `(kind, day)` — 전체 퍼널, `(target_kind, target_id, day)` — 작품별.
@@ -131,5 +132,26 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S
 7. `CF-IPCountry`는 운영 서버까지 도착하는지 확인 후 국가 항목을 켠다 (S0 `CF-IPCountry` 확인 작업). 도착하지 않으면 `country`는 계속 null이고 이벤트 수집에는 영향이 없다.
 8. **S3 · Studio › Analytics의 Views = 작품 + 게시물 + 프로필 방문** (`work_view` + `post_view` + `profile_view`). `post_view`는 S3에서 더했다 — 같은 규칙(하루 한 사람 한 번 · 익명 키 · IP 미저장 · 본인 · 봇 제외). 개인정보 안내 **v0.4**(S2/S3를 합칠 때)에서 게시물 방문 · Parts 탭 열기 · 부품 목록 내보내기(XML · CSV) · Media Lab 완성 · 내려받기(형식만)를 목록에 낱낱이 적었다 — 여전히 법무 검토 전이다.
 9. 창작자에게 보이는 집계는 서버가 소량 집계 보호를 마친 것만 나간다 (위 "Studio › Analytics 집계"). 5 미만 묶음의 크기는 창작자에게도 주지 않는다.
+
+## 초대 링크 (S3 · FND-06 · Figma AN07)
+
+코드: `apps/api/src/lib/invites.ts`(규칙 · 집계), `routes/invite.ts`(`GET /i/:code`), `actions/invites.ts`(주인의 만들기 · 이름 · 멈춤 · 다시 켜기 · 지우기), 표는 `invite_links` · `invite_signups` (마이그레이션 `0051_invites`). 화면은 Analytics › Invites (`?tab=invites`, 기간 없이 전체).
+
+- **코드**: 영문 대소문자 · 숫자 10자, `crypto.randomInt`로 고른다 (62^10). 지운 링크의 코드도 다시 쓰지 않는다 (유일 인덱스).
+- **열기** `GET /i/:code` → 늘 302. 켜 둔 링크(또는 가입 수가 다 찬 링크)면 `invite_opened`를 남기고(방문자 이벤트 규칙 그대로 — 본인 · 봇 · 브라우저 정보 없음은 세지 않고, 같은 사람 · 같은 링크는 하루 한 번), 여는 곳(프로필 또는 고른 작품)에 `?utm_source=invite&utm_medium=invite-link`를 붙여 보낸다 — 그 뒤의 조회는 Sources에서 "Invite links"로 센다. 로그인하지 않은 브라우저에는 **초대 쿠키** `lefa_invite`(코드만, HttpOnly · SameSite=Lax · `INVITES.cookieDays`일)를 둔다. 멈춤 · 끝남 · Lefa가 멈춤은 세지도 쿠키를 두지도 않고 태그 없이 여는 곳으로, 지움 · 없음 · 형식이 틀린 코드 · 정지된 주인은 첫 화면(`/`)으로 보낸다 — 보통 방문. 같은 곳에서 1분 120번(`LIMITS.eventsPerIp`)을 넘으면 보내기만 한다.
+- **가입 귀속** (`claimInvite`): 메일 가입(`actions/auth.ts`)과 Google 새 계정(`lib/google.ts`)이 끝난 자리에서. 쿠키를 읽고 늘 지운다. 링크가 켜져 있고 · 끝나지 않았고 · 가입이 `INVITES.signupsPerLink` 미만이고 · 주인 본인이 아니면 `invite_signups`에 (계정, 링크, 날, 그날의 브라우저 해시)를 넣는다. **같은 브라우저 · 같은 날**(IP+브라우저의 그날 해시, 원문은 남지 않는다)은 한 번만 — 되풀이는 세지 않고 `repeats`를 올리며, `INVITES.reviewAfterRepeats`번이면 링크를 `review`(Lefa가 멈춤)로 둔다. 주인은 `review`를 다시 켤 수 없다 (지우고 새로 만든다 — Ops 확인 화면은 아직 없다). 던지지 않는다 (세지 못해도 가입은 그대로).
+- **한도**: 한 번에 켜 둘 수 있는 수는 `entitlements.getLimits(userId, 'invite_links')` — 무료 값은 `founding-config`의 `FREE_LIMITS.invite_links`(TBD 5), Ops가 `invite_links` 혜택을 주면 그 한도가 대신한다. "쓴 양"은 기간이 아니라 지금 켜 둔 링크 수(멈추지 않았고 · 끝나지 않았고 · 지우지 않은 것). 만들기 · 다시 켜기는 계정마다 잠그고 센다. 나머지 숫자(`signupsPerLink` 50 · `expiresDays` 90 · `reviewAfterRepeats` 3 · `cookieDays` 7)는 `INVITES` — 모두 디자인의 임시값(TBD).
+- **창작자에게 보이는 것** (`invitesTab`): 링크마다 연 수(`invite_opened`) · 가입 수 · 그중 작품을 하나라도 공개한 사람 수, 전체 기간. **누가 가입했는지는 없다.** 소량 보호는 Analytics와 같은 5: 링크마다 1 ~ 4는 숫자를 빼고(`null`, 화면은 "<5"), 뺀 칸의 합이 5 이상일 때만 합계에 넣는다(아니면 `hidden`). 0은 그대로. 지운 링크는 목록 · 합계 어디에도 없다.
+- **주인만**: 모든 쿼리가 `owner_id = 로그인한 사람`으로 좁힌다 — 남의 링크 id는 "없는 링크"와 같은 답이다. 로더는 `requireViewer`.
+
+## 보고서 내보내기 (S3 · ANL-08)
+
+`GET /api/analytics/export?tab=&days=&compare=&work=` (웹의 Export report가 지금 주소의 검색어를 그대로 넘긴다). 코드: `routes/analytics-export.ts` · `lib/analytics-export.ts`.
+
+- 화면과 **같은 로더**(`loaders/studio-stats`)를 같은 검색어로 부르고 그 결과만 CSV로 옮긴다 — 서버가 이미 5 미만을 묶고 뺀 숫자라 화면이 숨기는 숫자는 파일에도 없다. 숨긴 칸은 "Fewer than 5 — not shown"(초대 링크) · 묶음 줄 · `Note` 줄로만 나온다. 방문자 키 · IP · 계정 id는 로더 결과에도 파일에도 없다.
+- 주인만: 로그인하지 않았으면 401, 남의 · 없는 작품(`?work=`)은 404.
+- 모양: `section,item,detail,value[,previous_period]` 한 표 (견줌을 끄면 마지막 열이 없다). 첫 줄들은 `Report`(탭 · 기간(UTC) · 견준 기간 · 만든 날). 날은 UTC `YYYY-MM-DD`.
+- UTF-8 BOM과 CRLF — Excel이 한국어 · 일본어 제목을 깨뜨리지 않게. `= + - @`로 시작하는 글(작품 제목 등)은 앞에 `'`를 붙여 수식으로 읽히지 않게 한다.
+- 파일 이름: `lefa-analytics-<탭>-<from>_<to>.csv` (작품 하나는 `work`, 초대 링크는 `lefa-analytics-invites-all-time-<오늘>.csv`).
 
 운영 설정: 운영 `.env`의 `STATS_SALT`는 비밀 값이어야 한다 (기본값 `lefa-stats`이면 소금을 아는 사람이 해시를 되짚을 수 있다).

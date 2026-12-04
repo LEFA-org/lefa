@@ -7,7 +7,7 @@ export const meta = () => title('Privacy');
 export default function Privacy() {
   const t = useT();
   return (
-    <DocPage title={t('Privacy')} note={t('Draft v0.4 (2026-12-04) — how Lefa handles your data today. It hasn’t been through legal review yet: items under “Still to decide” aren’t settled, and the full policy will be published after that review.')}>
+    <DocPage title={t('Privacy')} note={t('Draft v0.5 (2026-12-04) — how Lefa handles your data today. It hasn’t been through legal review yet: items under “Still to decide” aren’t settled, and the full policy will be published after that review.')}>
       <h2>{t('About this policy')}</h2>
       <p>{t('This explains what personal information Lefa handles, why, for how long, who else touches it, and how you stay in control. It describes the service as it works now; if that changes in a way that matters, we update this page and tell you before it takes effect.')}</p>
 
@@ -44,6 +44,7 @@ export default function Privacy() {
         <li>{t('Sign-ups, finished imports and works being published.')}</li>
         <li>{t('Clicks on share buttons, and on links that lead to other sites, such as a creator’s shop.')}</li>
         <li>{t('Downloads of a work’s parts list, as a BrickLink Wanted List (XML) or a CSV file.')}</li>
+        <li>{t('Opening a creator’s invite link, and which invite link a new account was made through. The creator sees only how many people opened it, signed up and published a first work — never who.')}</li>
         <li>{t('In Media Lab, when an image or video you make is finished and when you download it — only that it happened and the file format, never the file itself, which stays in your browser.')}</li>
         <li>{t('Where a visit came from: the website that sent you (only its name, never the full address) or the campaign named in the link you followed (its utm tags).')}</li>
         <li>{t('Your country, as a two-letter code that Cloudflare works out from your IP address. We don’t store the IP address.')}</li>
@@ -55,6 +56,7 @@ export default function Privacy() {
         <li>{t('lefa_session keeps you signed in.')}</li>
         <li>{t('lefa_lang remembers your language, and lefa_theme your light or dark choice.')}</li>
         <li>{t('lefa_oauth is set only while you sign in with Google, to make sure the answer comes back to you.')}</li>
+        <li>{t('lefa_invite is set when you open a creator’s invite link while signed out. It holds only the link’s code, for up to 7 days, so your sign-up can be counted for that link, and it’s removed when you sign up.')}</li>
       </ul>
       <p>{t('You can block or delete cookies in your browser. Without lefa_session you can browse but not sign in. Counting visits doesn’t use a cookie.')}</p>
 
