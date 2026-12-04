@@ -23,6 +23,7 @@ const p = ready(await (await b.newContext({ viewport: { width: 1440, height: 900
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[34]/.test(m.text()) && errors.push(m.text().slice(0, 200)));
+mkdirSync(artifacts, { recursive: true }); // 시나리오가 실패 전에도 여기에 파일을 쓴다 (25의 v2 모델)
 const ctx = { p, b, base, model, email: `e2e-${Date.now()}@lefa.local`, ready, expect, expectCount, artifacts, state: {} };
 
 // --only: 고른 시나리오 + 그것이 기대는 앞 시나리오(가입 · 계정 준비는 늘)
