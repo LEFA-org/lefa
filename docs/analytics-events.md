@@ -120,7 +120,7 @@
 
 ## 개인정보 — 수집을 켜기 전에 바꿔야 할 것
 
-S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3 · ko/ja `legal.ts` · `docs/policies/privacy.md` 표)에 "Counting visits, sign-ups and shares" 절을 넣었다 — 아래 1 · 2 · 4 · 6은 반영, 3 · 5 · 7은 "Still to decide"에 남겼다. **법무 검토 전이다** (출시 게이트).
+S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S3에서 v0.4 · ko/ja `legal.ts` · `docs/policies/privacy.md` 표)에 "Counting visits, sign-ups and shares" 절을 넣었다 — 아래 1 · 2 · 4 · 6은 반영, 3 · 5 · 7은 "Still to decide"에 남겼다. **법무 검토 전이다** (출시 게이트).
 
 1. 모으는 것 목록: 공개 페이지 방문(작품 · 게시물 · 프로필 · 작품의 Parts 탭 — S3의 `work_view` · `post_view` · `profile_view` · `parts_viewed`) · 가입 · 가져오기 · 공개 · 공유 · 외부 링크 · 부품 내보내기 · 미디어 생성 같은 **이용 이벤트**, **유입처**(어느 사이트 · 캠페인에서 왔는지 — 주소의 경로 · 검색어는 저장하지 않음), **나라**(IP로 짐작한 ISO 국가 코드만, IP는 저장하지 않음).
 2. 목적: 창작자에게 "누가 어디서 와서 무엇을 눌렀는지" 집계를 보여 주고 서비스를 개선. 광고 · 판매 · 제3자 제공 없음.
@@ -129,7 +129,7 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3 · ko
 5. 거부(옵트아웃) 방법을 둘지 정한다 (예: Do Not Track · `Sec-GPC` 존중, 또는 Settings의 끄기). 방문자 이벤트에서 `DNT: 1` · `Sec-GPC: 1`을 존중하려면 `recordEvent`에서 거르면 된다 — 정책 결정 후에 넣는다.
 6. 처리방침 표(`docs/policies/privacy.md`)에 "이벤트" 줄을 추가: 목적 · 항목 · 보존 · "IP · 브라우저 정보 저장 안 함".
 7. `CF-IPCountry`는 운영 서버까지 도착하는지 확인 후 국가 항목을 켠다 (S0 `CF-IPCountry` 확인 작업). 도착하지 않으면 `country`는 계속 null이고 이벤트 수집에는 영향이 없다.
-8. **S3 · Studio › Analytics의 Views = 작품 + 게시물 + 프로필 방문** (`work_view` + `post_view` + `profile_view`). `post_view`는 S3에서 더했다 — 같은 규칙(하루 한 사람 한 번 · 익명 키 · IP 미저장 · 본인 · 봇 제외)이고, 개인정보 안내 v0.3의 "Visits to public pages, such as the home page, works and profiles"에 게시물 · Parts 탭 방문도 든다고 본다. 다만 안내 글은 게시물 · 부품 목록 열람 · 내보내기를 낱낱이 적지 않았다 — 법무 검토 때 목록에 적을지 정한다.
+8. **S3 · Studio › Analytics의 Views = 작품 + 게시물 + 프로필 방문** (`work_view` + `post_view` + `profile_view`). `post_view`는 S3에서 더했다 — 같은 규칙(하루 한 사람 한 번 · 익명 키 · IP 미저장 · 본인 · 봇 제외). 개인정보 안내 **v0.4**(S2/S3를 합칠 때)에서 게시물 방문 · Parts 탭 열기 · 부품 목록 내보내기(XML · CSV) · Media Lab 완성 · 내려받기(형식만)를 목록에 낱낱이 적었다 — 여전히 법무 검토 전이다.
 9. 창작자에게 보이는 집계는 서버가 소량 집계 보호를 마친 것만 나간다 (위 "Studio › Analytics 집계"). 5 미만 묶음의 크기는 창작자에게도 주지 않는다.
 
 운영 설정: 운영 `.env`의 `STATS_SALT`는 비밀 값이어야 한다 (기본값 `lefa-stats`이면 소금을 아는 사람이 해시를 되짚을 수 있다).

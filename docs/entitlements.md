@@ -45,7 +45,9 @@ assertWithinLimit(userId, kind: MeteredKind, countUsed: UsageCounter, opts?: { t
 - 작업 행을 넣는 **같은 트랜잭션**을 `tx`로 넘긴다. 그러면 계정 · 종류마다 잠금(`pg_advisory_xact_lock`)을 잡고 세므로, 동시에 온 두 시작이 둘 다 마지막 한 자리를 쓰지 못한다 (테스트: 6개를 동시에 시작해 한도 2만 통과).
 - `need`는 이번에 쓸 수 (기본 1, 1보다 작으면 1).
 - 세지 않는 종류(`founding_badge`) · 모르는 종류로 `getLimits`를 부르면 던진다.
-- Settings › Benefits의 "이번 달 n / N"은 `entitlement-usage.ts`의 `USAGE_COUNTERS`에 세는 함수를 꽂으면 보인다 (없으면 한도만).
+- Settings › Benefits의 "이번 달 n / N"은 `entitlement-usage.ts`의 `USAGE_COUNTERS`로 센다 — 두 Media Lab 종류에 `lib/media-limits.ts`의 `countMediaJobs()`가 꽂혀 있다 (그 기간에 시작해 ready이거나 아직 소식이 끊기지 않은 작업).
+- Media Lab은 작업을 시작할 때 `lib/media-limits.ts`의 `mediaUsage`로 `getLimits(userId, kind, { countUsed: countMediaJobs(tx), tx })`를 부른다. `assertWithinLimit` 대신 계정마다 하나의 잠금(`media:<userId>`, 종류와 "한 번에 하나"를 함께 지킨다)을 잡은 같은 트랜잭션에서 세고 작업 행을 넣는다 — 동시에 눌러도 마지막 한 자리는 하나만 쓴다 (테스트: `media-lab.int.test.ts`).
+- 무료 한도와 로그인 없는 샘플 횟수(`SIGNED_OUT_SAMPLE_TRIES_PER_DAY`, IP마다 · 로그인했으면 계정마다 하루)는 `founding-config.ts`에만 있다. `media-config.ts`의 `free` · `sample.triesPerDay`는 이 값을 가리킨다.
 
 ## 주고 거두기 (Ops)
 

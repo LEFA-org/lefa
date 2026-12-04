@@ -56,7 +56,7 @@ export const legal: Catalog = {
   'An address for rights holders who don’t have a Lefa account.': 'Lefaのアカウントがない権利者が通報できる宛先。',
   'The exact wording and steps the law requires where Lefa is offered.': 'Lefaを提供する地域の法律が求める正確な文言と手順。',
   // 개인정보 · 약관 v0.2 (2026-12-03)
-  'Draft v0.3 (2026-12-03) — how Lefa handles your data today. Items under “Still to decide” aren’t settled yet, and the full policy will be published after legal review.': 'ドラフト v0.3（2026-12-03）— 現在 Lefa がデータをどう扱っているかをまとめました。「まだ決めていないこと」は確定しておらず、正式な方針は法務確認の後に公開します。',
+  'Draft v0.4 (2026-12-04) — how Lefa handles your data today. It hasn’t been through legal review yet: items under “Still to decide” aren’t settled, and the full policy will be published after that review.': 'ドラフト v0.4（2026-12-04）— 現在 Lefa がデータをどう扱っているかをまとめました。まだ法務確認を受けていません。「まだ決めていないこと」は確定しておらず、正式な方針はその確認の後に公開します。',
   'About this policy': 'このポリシーについて',
   'This explains what personal information Lefa handles, why, for how long, who else touches it, and how you stay in control. It describes the service as it works now; if that changes in a way that matters, we update this page and tell you before it takes effect.': 'Lefa がどんな個人情報を、なぜ、どのくらいの期間扱うのか、ほかに誰が関わるのか、そしてあなたがどう管理できるのかを説明します。現在のサービスの動きに沿った内容で、重要な点が変わるときはこのページを更新し、適用前にお知らせします。',
   'What we keep, and why': '保管する情報とその理由',
@@ -134,9 +134,11 @@ export const legal: Catalog = {
   // 방문 · 가입 · 공유 집계 (S1 이벤트)
   'Counting visits, sign-ups and shares': '訪問・登録・共有の集計',
   'We count a few things people do on Lefa ourselves, on our own servers — no outside analytics or advertising service sees them:': 'Lefa で行われるいくつかのことを、外部の分析・広告サービスを使わずに自社のサーバーで数えています。',
-  'Visits to public pages, such as the home page, works and profiles.': 'ホーム、作品、プロフィールなど公開ページへの訪問。',
+  'Visits to public pages, such as the home page, works, posts and profiles, and opening a work’s Parts tab.': 'ホーム、作品、投稿、プロフィールなど公開ページへの訪問と、作品の Parts タブを開いたこと。',
   'Sign-ups, finished imports and works being published.': '新規登録、完了したインポート、作品の公開。',
   'Clicks on share buttons, and on links that lead to other sites, such as a creator’s shop.': '共有ボタンのクリックと、クリエイターのショップなど他のサイトへ移動するリンクのクリック。',
+  'Downloads of a work’s parts list, as a BrickLink Wanted List (XML) or a CSV file.': '作品の部品リストのダウンロード（BrickLink Wanted List（XML）または CSV ファイル）。',
+  'In Media Lab, when an image or video you make is finished and when you download it — only that it happened and the file format, never the file itself, which stays in your browser.': 'Media Lab で作った画像・動画ができあがったときと、それをダウンロードしたとき — その出来事とファイル形式だけを記録し、ファイルそのものは記録しません（ファイルはあなたのブラウザにだけあります）。',
   'Where a visit came from: the website that sent you (only its name, never the full address) or the campaign named in the link you followed (its utm tags).': '訪問の流入元：あなたを送ってきたウェブサイト（完全なアドレスではなくサイト名のみ）、またはたどったリンクに書かれたキャンペーン（utm タグ）。',
   'Your country, as a two-letter code that Cloudflare works out from your IP address. We don’t store the IP address.': 'Cloudflare が IP アドレスから推定した国（2文字のコード）。IP アドレスは保存しません。',
   'To tell visitors apart without a cookie, each visit is marked with a one-way hash that changes every day, so one day’s visits can’t be linked to the next. No IP address or browser details are stored with it, and your own visits to your own work aren’t counted. We use these counts to show creators how people find their work and to improve Lefa — never for advertising, and we don’t sell or share them. When we show them to creators, countries and sources with only a few visitors are left out. Deleting your account deletes the counts about your work.': 'Cookie を使わずに訪問者を区別するため、訪問ごとに毎日変わる一方向ハッシュを付けます。そのため、ある日の訪問を翌日の訪問と結び付けることはできません。IP アドレスやブラウザー情報は一緒に保存せず、自分の作品を自分で見た分は数えません。この集計は、作品がどう見つけられているかをクリエイターに示し、Lefa を改善するためだけに使います。広告には使わず、販売も提供もしません。クリエイターに表示するときは、訪問者がごく少ない国や流入元は除きます。アカウントを削除すると、あなたの作品に関する集計も削除されます。',

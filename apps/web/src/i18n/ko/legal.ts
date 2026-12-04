@@ -56,7 +56,7 @@ export const legal: Catalog = {
   'An address for rights holders who don’t have a Lefa account.': 'Lefa 계정이 없는 권리자가 신고할 수 있는 주소.',
   'The exact wording and steps the law requires where Lefa is offered.': 'Lefa를 제공하는 지역의 법이 요구하는 정확한 문구와 절차.',
   // 개인정보 · 약관 v0.2 (2026-12-03)
-  'Draft v0.3 (2026-12-03) — how Lefa handles your data today. Items under “Still to decide” aren’t settled yet, and the full policy will be published after legal review.': '초안 v0.3 (2026-12-03) — Lefa가 지금 데이터를 어떻게 다루는지 적었어요. “아직 정하지 않은 것”은 확정되지 않았고, 정식 방침은 법무 검토 뒤에 게시해요.',
+  'Draft v0.4 (2026-12-04) — how Lefa handles your data today. It hasn’t been through legal review yet: items under “Still to decide” aren’t settled, and the full policy will be published after that review.': '초안 v0.4 (2026-12-04) — Lefa가 지금 데이터를 어떻게 다루는지 적었어요. 아직 법무 검토를 거치지 않았어요: “아직 정하지 않은 것”은 확정되지 않았고, 정식 방침은 그 검토 뒤에 게시해요.',
   'About this policy': '이 방침에 대해',
   'This explains what personal information Lefa handles, why, for how long, who else touches it, and how you stay in control. It describes the service as it works now; if that changes in a way that matters, we update this page and tell you before it takes effect.': 'Lefa가 어떤 개인정보를, 왜, 얼마나 오래 다루는지, 또 누가 함께 다루는지, 그리고 내가 어떻게 통제할 수 있는지를 설명해요. 지금 서비스가 돌아가는 방식을 적었고, 중요한 부분이 바뀌면 이 페이지를 고치고 적용 전에 알려요.',
   'What we keep, and why': '무엇을 보관하고, 왜 보관하나요',
@@ -134,9 +134,11 @@ export const legal: Catalog = {
   // 방문 · 가입 · 공유 집계 (S1 이벤트)
   'Counting visits, sign-ups and shares': '방문 · 가입 · 공유 집계',
   'We count a few things people do on Lefa ourselves, on our own servers — no outside analytics or advertising service sees them:': 'Lefa에서 일어나는 몇 가지 일을 외부 분석 · 광고 서비스 없이 우리 서버에서 직접 세요:',
-  'Visits to public pages, such as the home page, works and profiles.': '홈 화면, 작품, 프로필 같은 공개 페이지 방문.',
+  'Visits to public pages, such as the home page, works, posts and profiles, and opening a work’s Parts tab.': '홈 화면, 작품, 게시물, 프로필 같은 공개 페이지 방문과 작품의 Parts 탭 열기.',
   'Sign-ups, finished imports and works being published.': '가입, 끝난 가져오기, 작품 공개.',
   'Clicks on share buttons, and on links that lead to other sites, such as a creator’s shop.': '공유 버튼 클릭, 그리고 창작자의 쇼핑몰처럼 다른 사이트로 가는 링크 클릭.',
+  'Downloads of a work’s parts list, as a BrickLink Wanted List (XML) or a CSV file.': '작품의 부품 목록 내려받기 (BrickLink Wanted List(XML) 또는 CSV 파일).',
+  'In Media Lab, when an image or video you make is finished and when you download it — only that it happened and the file format, never the file itself, which stays in your browser.': 'Media Lab에서 내가 만든 이미지 · 영상이 다 만들어졌을 때와 그것을 내려받을 때 — 그런 일이 있었다는 것과 파일 형식만 남기고, 파일 자체는 남기지 않아요(파일은 내 브라우저에만 있어요).',
   'Where a visit came from: the website that sent you (only its name, never the full address) or the campaign named in the link you followed (its utm tags).': '방문이 어디서 왔는지: 나를 보낸 웹사이트(전체 주소가 아니라 사이트 이름만) 또는 따라온 링크에 적힌 캠페인(utm 태그).',
   'Your country, as a two-letter code that Cloudflare works out from your IP address. We don’t store the IP address.': 'Cloudflare가 IP 주소로 짐작한 나라(두 글자 코드). IP 주소는 저장하지 않아요.',
   'To tell visitors apart without a cookie, each visit is marked with a one-way hash that changes every day, so one day’s visits can’t be linked to the next. No IP address or browser details are stored with it, and your own visits to your own work aren’t counted. We use these counts to show creators how people find their work and to improve Lefa — never for advertising, and we don’t sell or share them. When we show them to creators, countries and sources with only a few visitors are left out. Deleting your account deletes the counts about your work.': '쿠키 없이 방문자를 구분하려고, 방문마다 날마다 바뀌는 한 방향 해시를 붙여요. 그래서 하루의 방문을 다음 날과 이어 볼 수 없어요. IP 주소나 브라우저 정보는 함께 저장하지 않고, 내 작품을 내가 본 것은 세지 않아요. 이 집계는 사람들이 작품을 어떻게 찾는지 창작자에게 보여 주고 Lefa를 개선하는 데만 써요 — 광고에는 쓰지 않고, 팔거나 넘기지 않아요. 창작자에게 보여 줄 때 방문자가 몇 명 안 되는 나라와 유입처는 빼요. 계정을 삭제하면 내 작품에 대한 집계도 지워져요.',
