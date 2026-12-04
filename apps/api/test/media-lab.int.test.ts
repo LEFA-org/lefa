@@ -140,6 +140,25 @@ describe.skipIf(!url)('media lab', () => {
     expect((await usage(who.a)).video.used).toBe(lim);
   });
 
+  it('a live benefit replaces the free limit, revoking it brings the free limit back, and Settings › Benefits shows the same usage', async () => {
+    const lim = MEDIA_CONFIG.free.videosPerMonth;
+    await db.insert(t.mediaJobs).values(Array.from({ length: lim }, () => ({ userId: who.a.id, projectId: proj.model, kind: 'video' as const, format: 'mp4', aspect: '9:16', status: 'ready' as const, tokenHash: randomBytes(16).toString('hex') })));
+    expect(await start(who.a, proj.model, 'video')).toMatchObject({ code: 'limit' });
+    const [g] = await db.insert(t.entitlements).values({ userId: who.a.id, kind: 'media_video_monthly', limit: lim + 1, period: 'month', source: 'grant', note: 'media-lab test' }).returning();
+    try {
+      expect((await usage(who.a)).video).toMatchObject({ used: lim, limit: lim + 1, source: 'benefit' });
+      const s = await start(who.a, proj.model, 'video');
+      expect(s).toMatchObject({ ok: true, usage: { used: lim + 1, limit: lim + 1 } });
+      expect(await finish(who.a, s.token, 'mp4')).toEqual({ ok: true });
+      const meters = (await load('settings', '/settings/benefits', { section: 'benefits' }, who.a)).data.benefits.meters as { kind: string; used: number | null; limit: number; source: string }[];
+      expect(meters.find((m) => m.kind === 'media_video_monthly')).toMatchObject({ used: lim + 1, limit: lim + 1, source: 'grant' });
+      expect(meters.find((m) => m.kind === 'media_image_monthly')).toMatchObject({ used: 0, limit: MEDIA_CONFIG.free.imagesPerMonth, source: 'free' });
+      await db.update(t.entitlements).set({ revokedAt: new Date() }).where(o.eq(t.entitlements.id, g!.id));
+      expect((await usage(who.a)).video).toMatchObject({ used: lim + 1, limit: lim, source: 'free' });
+      expect(await start(who.a, proj.model, 'video')).toMatchObject({ code: 'limit' });
+    } finally { await db.delete(t.entitlements).where(o.eq(t.entitlements.id, g!.id)); }
+  });
+
   it('only your own works with a 3D model, and only valid settings', async () => {
     expect(await start(who.a, proj.bModel)).toMatchObject({ code: 'not_found' }); // 남의 작품
     expect(await start(who.a, proj.notSample)).toMatchObject({ code: 'not_found' }); // 공개된 남의 작품도

@@ -1,6 +1,7 @@
 // Media Lab 숫자를 모두 여기 한 곳에 둔다 (S2 · MED-01 ~ 07 · GLB-07). 웹도 이 파일을 그대로 읽는다 — DB · node 모듈을 들이지 않는다.
 // "TBD"가 붙은 값은 아직 사람이 정하지 않은 임시값이다 (LEFA_D2_D3_Review "임시값", docs/media-lab-spike.md의 측정이 근거).
-// 정해지면 이 파일만 바꾼다. 무료 한도는 lib/media-limits.ts를 거쳐 읽는다 (혜택 · Founding이 들어오면 그쪽이 바뀐다)
+// 정해지면 이 파일만 바꾼다. 무료 한도 · 로그인 없는 샘플 횟수는 founding-config(혜택과 같은 곳)에 있고, 한도는 lib/media-limits.ts를 거쳐 읽는다
+import { FREE_LIMITS, SIGNED_OUT_SAMPLE_TRIES_PER_DAY } from './founding-config';
 
 export const MEDIA_ASPECTS = ['1:1', '4:5', '9:16', '16:9'] as const;
 export type MediaAspect = (typeof MEDIA_ASPECTS)[number];
@@ -31,11 +32,11 @@ export const MEDIA_CONFIG = {
     /** 한 바퀴에 걸리는 초 = 영상 길이. TBD (프레임의 "[N] s") */
     turnSeconds: { slow: 8, medium: 5, fast: 3 } as Record<MediaSpeed, number>,
   },
-  /** 무료 계정의 한 달 한도. TBD — 프레임의 "[N] videos and [N] images a month" */
-  free: { videosPerMonth: 5, imagesPerMonth: 30 },
+  /** 무료 계정의 한 달 한도 — 값은 founding-config의 FREE_LIMITS (프레임의 "[N] videos and [N] images a month") */
+  free: { videosPerMonth: FREE_LIMITS.media_video_monthly.limit, imagesPerMonth: FREE_LIMITS.media_image_monthly.limit },
   sample: {
-    /** 로그인 없이 샘플로 해 보는 횟수: 한 곳(IP, 로그인했으면 계정)에서 하루 (UTC). TBD */
-    triesPerDay: 5,
+    /** 로그인 없이 샘플로 해 보는 횟수: 한 곳(IP, 로그인했으면 계정)에서 하루 (UTC). 값은 founding-config */
+    triesPerDay: SIGNED_OUT_SAMPLE_TRIES_PER_DAY,
     /** 샘플이 되는 작품: 이 핸들의 계정이 공개한, 3D 모델이 있는 작품. TBD — 창작자 동의를 받은 작품을 넣는 방법은 정하지 않았다 */
     ownerHandles: ['samples'] as readonly string[],
   },

@@ -56,7 +56,7 @@ export default function OpsEntitlements() {
           <dl className="lf-fnd-dl">
             <dt>Media Lab videos</dt><dd>{FREE_LIMITS.media_video_monthly.limit} a month</dd>
             <dt>Media Lab images</dt><dd>{FREE_LIMITS.media_image_monthly.limit} a month</dd>
-            <dt>Sample tries, signed out</dt><dd>{SIGNED_OUT_SAMPLE_TRIES_PER_DAY} a day per browser</dd>
+            <dt>Sample tries, signed out</dt><dd>{SIGNED_OUT_SAMPLE_TRIES_PER_DAY} a day per IP address or account</dd>
           </dl>
         </section>
         <section className="lf-panel lf-stack" style={{ gap: 6 }} aria-labelledby="ops-how">

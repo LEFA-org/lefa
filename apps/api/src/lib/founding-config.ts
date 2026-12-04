@@ -16,7 +16,7 @@ export const FREE_LIMITS: Record<MeteredKind, { limit: number; period: 'month' }
 /** "곧 끝남"으로 보이는 때 (일): 본인 화면(FND10) · Ops 거르기(OPS-E1) */
 export const ENDS_SOON_DAYS = { user: 14, ops: 30 } as const;
 
-/** 로그인하지 않은 사람이 샘플 모델로 해 보는 횟수 (브라우저마다 하루) — Media Lab이 센다, Ops에는 보이기만 */
+/** 로그인하지 않은 사람이 샘플 모델로 해 보는 횟수 (IP마다, 로그인했으면 계정마다 하루 · UTC) — Media Lab이 센다 (media-config가 이 값을 쓴다), Ops에는 보이기만 */
 export const SIGNED_OUT_SAMPLE_TRIES_PER_DAY = 3; // TBD
 
 export const FOUNDING = {
