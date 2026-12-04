@@ -67,6 +67,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     // 내 초대 링크(가입 귀속 · 숫자도 함께)와, 내가 누군가의 초대 링크로 가입했다는 기록 (S3 · FND-06)
     await tx.execute(sql`delete from invite_links where owner_id = ${userId}`);
     await tx.execute(sql`delete from invite_signups where user_id = ${userId}`);
+    // 거절된 Litor Sync 기록 (PT05): 작품에 붙은 것은 작품을 따라 지워졌고, 작품 없이 계정에 붙은 not_found가 남는다
+    await tx.execute(sql`delete from refused_syncs where user_id = ${userId}`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);
