@@ -43,7 +43,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
     await q.getByRole('button', { name: 'Copy profile link' }).waitFor();
     expect((await q.getByText('Nothing to compare yet').count()) === 4, 'the empty KPIs do not say there is nothing to compare');
     await q.getByRole('heading', { name: 'How we count' }).waitFor();
-    expect(await q.getByRole('button', { name: 'Export report' }).isDisabled(), 'Export report is not a disabled placeholder');
+    expect((await q.getByRole('link', { name: 'Export report' }).getAttribute('href')) === '/api/analytics/export', 'Export report does not download this view (ANL-08 · 56-invites checks the file)');
     await shot(q, 'new-creator');
     await c.close();
   }
