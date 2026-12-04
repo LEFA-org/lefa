@@ -8,6 +8,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { ExternalLinkKind, ExternalLinkSaleStatus, ProfileLink } from '@lefa/db';
 import { dayKey, hostOf, suppressSmall } from './analytics-normalize';
 import { db } from './db';
+import { linesNeedingCheck } from './queries/part-checks';
 import { totals } from './stats';
 import { mediaUrl } from './storage';
 
@@ -218,10 +219,12 @@ export async function works(ownerId: string, p: Period) {
 export async function workDetail(ownerId: string, p: Period, projectId: string) {
   const [w] = await db.execute(sql`select pr.id, pr.title, pr.status, pr.visibility, pr.published_at from projects pr where pr.id = ${projectId} and pr.owner_id = ${ownerId}`) as unknown as { id: string; title: string; status: string; visibility: string; published_at: string | Date | null }[];
   if (!w) return null;
-  const [k, s, links, shares, src, first] = await Promise.all([kpis(ownerId, p, w.id), series(ownerId, p, VIEW, w.id), linkRows(ownerId, p, w.id), sharesByMethod(ownerId, p, w.id), sources(ownerId, p, w.id), firstView(ownerId, w.id)]);
+  const [k, s, links, shares, src, first, check] = await Promise.all([kpis(ownerId, p, w.id), series(ownerId, p, VIEW, w.id), linkRows(ownerId, p, w.id), sharesByMethod(ownerId, p, w.id), sources(ownerId, p, w.id), firstView(ownerId, w.id), linesNeedingCheck(w.id)]);
   return {
     work: { id: w.id, title: w.title, status: w.status, visibility: w.visibility, publishedAt: w.published_at ? new Date(w.published_at).toISOString() : null },
     kpis: k, series: s, links, shares, sources: src, firstView: first,
+    // Lines that need a check: 확인하지 않은 줄 수 / 전체 줄 (부품 목록이 없으면 null)
+    check,
   };
 }
 
@@ -246,7 +249,10 @@ export async function partsStats(ownerId: string, p: Period) {
     order by coalesce(ev.opened, 0) desc, pr.title`)]);
   const works = (rows as unknown as { id: string; title: string; thumb: string | null; opened: number; xml: number; csv: number; n: number; prev: number }[])
     .map((r) => ({ id: r.id, title: r.title, thumb: r.thumb ? mediaUrl(r.thumb) : null, opened: r.opened, xml: r.xml, csv: r.csv, exports: { n: r.n, prev: r.prev } }));
-  return { kpis: k, works };
+  // Make the list easier to buy from: 공개 부품 목록에 아직 확인하지 않은 줄이 있는 작품 (많은 순)
+  const checks = await Promise.all(works.map(async (w) => ({ id: w.id, title: w.title, check: await linesNeedingCheck(w.id) })));
+  const toCheck = checks.flatMap((c) => (c.check && c.check.need > 0 ? [{ id: c.id, title: c.title, need: c.check.need, total: c.check.total }] : [])).sort((a, b) => b.need - a.need);
+  return { kpis: k, works, toCheck };
 }
 
 export async function sourcesTab(ownerId: string, p: Period) {

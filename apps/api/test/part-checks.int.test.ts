@@ -84,6 +84,10 @@ describe.skipIf(!url)('part checks and overrides', () => {
     expect(d.partsVersion).toMatchObject({ source: 'litor', current: { number: 1 }, newer: null });
     const { linesNeedingCheck } = await import('../src/lib/queries/part-checks');
     expect(await linesNeedingCheck(project)).toEqual({ need: 3, total: 5 });
+    // Analytics (AN02 · AN06)가 같은 수를 쓴다
+    const an = await import('../src/lib/analytics'); const p = an.periodOf(7);
+    expect((await an.workDetail(who.maker.id, p, project))?.check).toEqual({ need: 3, total: 5 });
+    expect((await an.partsStats(who.maker.id, p)).toCheck).toContainEqual({ id: project, title: 'Steampunk Elephant', need: 3, total: 5 });
   });
 
   it('only the owner can check or undo a part; a visitor or a logged-out person changes nothing', async () => {

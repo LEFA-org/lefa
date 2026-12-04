@@ -101,6 +101,8 @@
 .lf-an-facts { display: flex; gap: 32px; margin: 0; flex-wrap: wrap; }
 .lf-an-facts dt { font-size: 13px; color: var(--color-text-secondary); }
 .lf-an-facts dd { margin: 4px 0 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.lf-an-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.lf-an-checklist li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* 안내 · 오류 */
 .lf-an-note, .lf-an-error { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 10px; background: var(--color-feedback-info-bg); color: var(--color-text-primary); font-size: 14px; line-height: 20px; }

@@ -90,4 +90,8 @@ export const analytics: Catalog = {
   'Lefa counts this itself — no third-party trackers or ad cookies. A visitor is one browser on one day, known only by an anonymous key that changes every day, so the same person on two days counts twice. IP addresses aren’t stored. Your own visits and bots aren’t counted. Days are in UTC.': 'Lefa가 직접 세요 — 외부 추적 도구나 광고 쿠키는 없어요. 방문자는 하루 동안의 브라우저 하나로, 매일 바뀌는 익명 키로만 구분해요. 그래서 같은 사람이 이틀 오면 두 번이에요. IP 주소는 저장하지 않아요. 내 방문과 봇은 세지 않아요. 날짜는 UTC 기준이에요.',
   'Counted by Lefa only. One browser a day, no IP stored; you and bots aren’t counted.': 'Lefa만 세요. 하루에 브라우저 하나, IP는 저장하지 않고 나와 봇은 세지 않아요.',
   'unit:visit': '방문 {n}회',
+  // 부품 확인 (s3-parts linesNeedingCheck)
+  'Lines that need a check': '확인이 필요한 줄', 'Visitors see these lines as “Unconfirmed”. Check them so the list is easier to buy from.': '방문자에게는 이 줄이 “미확인”으로 보여요. 확인하면 목록으로 사기가 더 쉬워져요.',
+  'Make the list easier to buy from': '목록으로 사기 쉽게 만들기', 'Lines you haven’t checked show as “Unconfirmed” to visitors': '확인하지 않은 줄은 방문자에게 “미확인”으로 보여요',
+  '{n} of {total} lines need a check': '{total}줄 중 {n}줄 확인 필요', 'Every line on your public parts lists is checked.': '공개한 부품 목록의 모든 줄을 확인했어요.',
 };

@@ -303,7 +303,9 @@ function WorkDetail({ d, w }: { d: Data; w: NonNullable<Data['work']> }) {
               <div><dt>{t('Opened the list')}</dt><dd>{t.num(k.partsOpened.n)}</dd></div>
               <div><dt>{t('Wanted List (XML)')}</dt><dd>{t.num(k.partsXml.n)}</dd></div>
               <div><dt>{t('CSV')}</dt><dd>{t.num(k.partsCsv.n)}</dd></div>
+              {w.check && <div><dt>{t('Lines that need a check')}</dt><dd>{t('{n} of {total}', { n: t.num(w.check.need), total: t.num(w.check.total) })}</dd></div>}
             </dl>
+            {w.check && w.check.need > 0 && <p className="lf-caption">{t('Visitors see these lines as “Unconfirmed”. Check them so the list is easier to buy from.')}</p>}
             <p className="lf-caption">{t('An export isn’t a purchase. Visitors take the list to BrickLink or another store; Lefa can’t see what they buy.')}</p>
           </section>
         </div>
@@ -528,6 +530,14 @@ function PartsTab({ d }: { d: Data }) {
           ) : <p className="lf-caption">{t('No public work has a parts list yet.')}</p>}
         </section>
         <aside className="lf-stack" style={{ gap: 16 }} aria-label={t('About parts exports')}>
+          <section className="lf-panel lf-an-card" aria-labelledby="lf-an-pcheck">
+            <PanelHead id="lf-an-pcheck" title={t('Make the list easier to buy from')} sub={t('Lines you haven’t checked show as “Unconfirmed” to visitors')} />
+            {p.toCheck.length ? (
+              <ul className="lf-an-checklist">{p.toCheck.map((w) => (
+                <li key={w.id}><Link href={`/studio/projects/${w.id}?tab=parts`} className="lf-clamp1">{w.title}</Link><span className="lf-caption">{t('{n} of {total} lines need a check', { n: t.num(w.need), total: t.num(w.total) })}</span></li>
+              ))}</ul>
+            ) : <p className="lf-caption">{t('Every line on your public parts lists is checked.')}</p>}
+          </section>
           <div className="lf-panel lf-an-card"><InfoBox title={t('An export isn’t a purchase')}>{t('Visitors take the list to BrickLink or another store. Lefa doesn’t sell parts and can’t see what they buy.')}</InfoBox></div>
         </aside>
       </div>
