@@ -210,6 +210,6 @@ export async function invitesTab(ownerId: string, now = new Date()) {
   return {
     since, links, works,
     kpis: { opened: { n: opened.total, hidden: opened.hidden }, signedUp: { n: signed.total, hidden: signed.hidden }, firstWork: { n: first.total, hidden: first.hidden } },
-    limits: { running: limit.running, max: limit.max, signupsPerLink: INVITES.signupsPerLink, expiresDays: INVITES.expiresDays },
+    limits: { running: limit.running, max: limit.max, signupsPerLink: INVITES.signupsPerLink, expiresDays: INVITES.expiresDays, cookieDays: INVITES.cookieDays },
   };
 }

@@ -222,6 +222,9 @@ describe.skipIf(!url)('invite links and the analytics report', () => {
       expect(text).toContain('Invite links,Big club,Opened,7');
       expect(text).toContain('Invite links,One friend,Opened,Fewer than 5 — not shown');
       expect(text).not.toMatch(/One friend,Opened,2|Signed up,1\r/);
+      // 가입한 사람이 계정을 지우면 그 귀속도, 링크 주인이 지우면 링크도 사라진다
+      await (await import('../src/lib/account-delete')).deleteAccount(people[0]!.id);
+      expect(await db.select().from(t.inviteSignups).where(o.eq(t.inviteSignups.userId, people[0]!.id))).toEqual([]);
       await db.delete(t.users).where(o.inArray(t.users.id, people.map((u) => u.id)));
     });
 
@@ -251,6 +254,12 @@ describe.skipIf(!url)('invite links and the analytics report', () => {
       expect((await web('/api/analytics/export', null)).status).toBe(401);
       const theirs = await (await web('/api/analytics/export?tab=countries', who.other)).text();
       expect(theirs).not.toContain('KR');
+      // 링크 주인이 계정을 지우면 링크도 없다
+      const gone = await person('gone');
+      const l = (await rpc('createInviteLink', [{ name: 'Leaving' }], gone)).data;
+      await (await import('../src/lib/account-delete')).deleteAccount(gone.id);
+      expect(await db.select().from(t.inviteLinks).where(o.eq(t.inviteLinks.id, l.id))).toEqual([]);
+      expect((await web(`/i/${l.code}`, null)).headers.get('location')).toBe('/');
     });
   });
 });
