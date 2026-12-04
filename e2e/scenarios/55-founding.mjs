@@ -109,7 +109,7 @@ export default {
     await p.getByText('Thanks — the Lefa team has it').waitFor({ timeout: 10000 });
     await p.locator('tr', { hasText: text }).getByText('Sent', { exact: true }).waitFor({ timeout: 8000 });
     await shot(p, 'feedback');
-    await staff.q.goto(`${base}/ops/feedback?q=${encodeURIComponent(`@${handle}`)}`);
+    await staff.q.goto(`${base}/ops/feedback?s=all&q=${encodeURIComponent(`@${handle}`)}`);
     const row = staff.q.locator('tr', { hasText: text });
     await row.waitFor({ timeout: 10000 });
     await shot(staff.q, 'ops-feedback');

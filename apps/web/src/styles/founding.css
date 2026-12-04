@@ -115,7 +115,7 @@
 .lf-fb-msg { min-width: 240px; max-width: 520px; overflow-wrap: anywhere; }
 
 /* Ops (OPS-A · E · F) */
-.lf-ops-search { width: min(320px, 100%); }
+.lf-ops-search { width: 320px; max-width: 100%; }
 .lf-ops-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 6px; font-size: 13px; background: var(--color-bg-surface-3); }
 .lf-ops-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .lf-ops-links a { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
