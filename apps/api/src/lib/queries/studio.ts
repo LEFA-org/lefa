@@ -11,8 +11,6 @@ import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from 
 import { mediaJson, toMedia } from './shared';
 import { liveCover } from '../published-media';
 import { projectPublic } from '../visibility';
-import { catalog, toBrickLink } from '../parts/catalog';
-import { bom } from './project';
 
 type Row = Record<string, unknown>;
 const iso = (v: unknown) => new Date(v as string).toISOString();
@@ -308,20 +306,3 @@ export async function sampleWorks(viewerId: string): Promise<SampleWork[]> {
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: mediaUrl(r.cover as string), by: r.by as string }));
 }
 
-/** 편집기 Parts 탭 (D1 · WE03): 지금 버전의 부품 목록을 BrickLink에 맞춰 본다 — 맞음 · 확인 필요(색 · 번호가 불확실) · 못 찾음(LDraw 목록에 없다) */
-export type PartsLine = { part: string; name: string; colour: string; rgb: string; qty: number; bricklink: string | null; status: 'matched' | 'check' | 'missing'; note: string | null };
-export type PartsOverview = { number: number; readAt: string; pieces: number; unique: number; matched: number; check: number; missing: number; lines: PartsLine[] };
-export async function partsOverview(revisionId: string | null): Promise<PartsOverview | null> {
-  if (!revisionId) return null;
-  const [rv] = await db.execute(sql`select number, created_at from revisions where id = ${revisionId} and status = 'ready'`) as unknown as Row[];
-  const b = rv ? await bom(revisionId).catch(() => null) : null;
-  if (!rv || !b) return null;
-  const cat = await catalog();
-  const lines = b.lines.map((l): PartsLine => {
-    const m = toBrickLink(cat, l.designation, l.color.code);
-    const missing = !cat.parts[l.designation.toLowerCase()];
-    return { part: l.designation, name: l.name, colour: l.color.name, rgb: l.color.rgb, qty: l.count, bricklink: missing ? null : m.itemId, status: missing ? 'missing' : m.check ? 'check' : 'matched', note: m.check };
-  });
-  const count = (st: PartsLine['status']) => lines.filter((l) => l.status === st).length;
-  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: lines.length, matched: count('matched'), check: count('check'), missing: count('missing'), lines };
-}

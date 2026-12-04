@@ -2,7 +2,9 @@ import { notFound } from '@api/request';
 import { requireViewer } from '@api/lib/auth';
 import { projectById } from '@api/lib/queries/project';
 import { mediaChanges } from '@api/lib/published-media';
-import { partsOverview, projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
+import { projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
+import { partsEditor, versionState } from '@api/lib/queries/part-checks';
+import { marketSource } from '@api/lib/parts/market';
 import { sourcesFor } from '@api/lib/queries/imports';
 import { ownerLinks } from '@api/lib/external-links';
 import type { LoadArgs } from '@api/wire';
@@ -14,6 +16,8 @@ export async function load({ params, sp }: LoadArgs) {
   if (!p || !p.isOwner) notFound();
   const [own, extras, versions, changes, links] = await Promise.all([projectPhotos(p.id), projectEditExtras(p.id), versionsFor(v.id, p.id), mediaChanges(p.id), sourcesFor(p.id)]);
   const externalLinks = await ownerLinks(p.id); // 판매 · 받기 링크 (S1 · components/studio/ExternalLinks)
-  const parts = await partsOverview(p.current?.id ?? null); // Parts 탭 (D1 · WE03)
-  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  // Parts 탭 (D3 · PT01 ~ PT06): 부품 확인 · 어림값 · 버전 상태. prices: 시세가 연결돼 있는지 (아니면 어림값 대신 그렇다고 말한다)
+  const [parts, partsVersion] = await Promise.all([partsEditor(v.id, p.id, p.current?.id ?? null), versionState(p.id, p.current?.id ?? null)]);
+  const prices = marketSource() !== null;
+  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, prices, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }

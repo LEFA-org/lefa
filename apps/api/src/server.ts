@@ -50,6 +50,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   notifications: () => import('./actions/notifications'),
   parts: () => import('./actions/parts'),
   'part-colors': () => import('./actions/part-colors'),
+  'part-checks': () => import('./actions/part-checks'),
   plans: () => import('./actions/plans'),
   'plan-edits': () => import('./actions/plan-edits'),
   settings: () => import('./actions/settings'),
