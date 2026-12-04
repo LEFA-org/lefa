@@ -69,7 +69,7 @@ export default {
     // 통계: 방문자가 샘플 프로젝트를 열면 조회가 하나 는다
     await q.goto(`${base}/studio/stats?days=7`, { waitUntil: 'networkidle' });
     await q.getByRole('heading', { name: 'Analytics' }).waitFor();
-    await q.getByText('How we count').waitFor();
+    await q.getByRole('heading', { name: 'How we count' }).waitFor();
     await shot(q, 'stats');
     await ctx.close();
   },
