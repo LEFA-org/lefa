@@ -3,7 +3,9 @@ export default {
   name: 'import parts and see them in Build this',
   tags: ['parts'],
   async run({ p, b, base, expect }) {
-    await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' });
+    // 앞 시나리오의 이동이 막 끝난 자리라 가끔 이 이동이 끊긴다(ERR_ABORTED) — 가라앉기를 기다리고, 끊기면 한 번 더
+    await p.waitForLoadState('networkidle').catch(() => {});
+    await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' }).catch(async (e) => { if (!/ERR_ABORTED/.test(String(e))) throw e; await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' }); });
     await p.getByRole('button', { name: 'Import' }).click();
     await p.fill('textarea[name=text]', '<INVENTORY><ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>3641</ITEMID><COLOR>11</COLOR><QTY>4</QTY></ITEM><ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>3004</ITEMID><COLOR>5</COLOR><QTY>2</QTY></ITEM></INVENTORY>');
     await p.getByRole('dialog').getByRole('button', { name: 'Import' }).click();

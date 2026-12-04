@@ -239,6 +239,7 @@ export const account: Catalog = {
   // 보관함
   'Things you saved': '저장한 것',
   Works: '작품',
+  'We couldn’t create an account with these details. If you already have one, log in or reset your password.': '이 정보로는 계정을 만들 수 없어요. 이미 계정이 있다면 로그인하거나 비밀번호를 재설정해 주세요.',
   Posts: '게시물',
   'My parts': '내 부품',
   'Wanted lists': 'Wanted List',

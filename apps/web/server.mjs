@@ -3,10 +3,20 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { createRequestHandler } from 'react-router';
+import { withClientIp } from './client-ip.mjs';
+import { securityHeaders } from './security-headers.mjs';
 
 const api = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
 const handler = createRequestHandler(() => import('./build/server/index.js'), 'production');
 const app = new Hono();
+const SECURITY = securityHeaders();
+// 모든 응답에 보안 헤더 (API가 이미 정한 값은 그대로 둔다)
+app.use('*', async (c, next) => {
+  await next();
+  const res = c.res; const h = new Headers(res.headers);
+  for (const [k, v] of Object.entries(SECURITY)) if (!h.has(k)) h.set(k, v);
+  c.res = new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+});
 
 const proxy = (c) => {
   const u = new URL(c.req.url);
@@ -14,8 +24,8 @@ const proxy = (c) => {
   // 브라우저가 본 주소 (Google 로그인 돌아올 주소 등). 앞에 프록시가 이미 붙였으면 그대로 둔다
   if (!headers.has('x-forwarded-host')) headers.set('x-forwarded-host', u.host);
   if (!headers.has('x-forwarded-proto')) headers.set('x-forwarded-proto', u.protocol.replace(':', ''));
-  // 요청한 사람의 IP (API의 횟수 제한이 쓴다). 앞에 다른 프록시가 있으면 그 값을 그대로 넘긴다
-  if (!headers.has('x-forwarded-for')) { const ip = c.env?.incoming?.socket?.remoteAddress; if (ip) headers.set('x-forwarded-for', ip); }
+  // 요청한 사람의 IP (API의 횟수 제한 · 방문자 키가 쓴다). 요청에 적혀 온 x-forwarded-for는 믿지 않고 client-ip.mjs가 정한 값 하나만 넘긴다
+  const safe = withClientIp(c.env?.incoming?.socket?.remoteAddress, headers); headers.set('x-forwarded-for', safe.get('x-forwarded-for')); for (const h of ['x-real-ip', 'forwarded', 'true-client-ip', 'cf-connecting-ip']) headers.delete(h);
   return fetch(api + u.pathname + u.search, { method: c.req.method, headers, body: c.req.raw.body, duplex: 'half', redirect: 'manual' });
 };
 app.all('/api/*', proxy);
@@ -26,7 +36,8 @@ app.get('/out/*', proxy); // 작품의 외부 링크로 나가는 문 (API가 �
 app.get('/og/*', proxy); // 공유 카드 PNG (API가 그린다)
 app.use('/assets/*', serveStatic({ root: './build/client', onFound: (_, c) => c.header('cache-control', 'public, max-age=31536000, immutable') }));
 app.use('*', serveStatic({ root: './build/client' }));
-app.all('*', (c) => handler(c.req.raw));
+// 화면(SSR)은 API를 부를 때 요청의 헤더를 넘긴다 — 같은 이유로 IP 헤더는 우리가 정한 값으로 바꾼다
+app.all('*', (c) => handler(new Request(c.req.raw, { headers: withClientIp(c.env?.incoming?.socket?.remoteAddress, c.req.raw.headers), duplex: 'half' })));
 
 const port = Number(process.env.PORT ?? 3000);
 serve({ fetch: app.fetch, port }, () => console.log(`[web] http://localhost:${port}`));

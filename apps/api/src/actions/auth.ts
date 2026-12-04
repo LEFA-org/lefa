@@ -25,7 +25,11 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   if (form.get('agree') !== 'on') return { error: 'Please agree to the Terms and Privacy Policy.', fields };
   if (await rateLimited(`signup:${await requestIp()}`, ...LIMITS.signupPerIp)) return { error: SLOW_DOWN, fields };
   const taken = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
-  if (taken.length) return { error: 'An account with this email already exists.', fields };
+  if (taken.length) {
+    // 이미 있는 메일인지 응답 문구 · 시간으로 드러내지 않는다: 문구는 일반적으로, 해시 시간은 새 계정을 만들 때와 같게
+    await hashPassword(password);
+    return { error: 'We couldn’t create an account with these details. If you already have one, log in or reset your password.', fields };
+  }
   // 핸들은 가입 직후 안내(welcome)의 첫 단계에서 정한다 — 이름에서 짐작한 빈 핸들을 미리 채워 준다
   const userId = await db.transaction(async (tx) => {
     const [u] = await tx.insert(users).values({ email, passwordHash: await hashPassword(password) }).returning({ id: users.id });

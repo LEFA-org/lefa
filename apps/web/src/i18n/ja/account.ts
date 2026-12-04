@@ -238,6 +238,7 @@ export const account: Catalog = {
   // ライブラリ
   'Things you saved': '保存したもの',
   Works: '作品',
+  'We couldn’t create an account with these details. If you already have one, log in or reset your password.': 'この情報ではアカウントを作成できませんでした。すでにアカウントをお持ちの場合は、ログインするかパスワードを再設定してください。',
   Posts: '投稿',
   'My parts': 'マイパーツ',
   'Wanted lists': 'Wanted List',
