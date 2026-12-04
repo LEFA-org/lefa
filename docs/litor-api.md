@@ -137,3 +137,16 @@ New codes may be added; a client treats one it doesn't know by its status.
 - **OpenAPI:** `docs/litor-openapi.json` (written from `apps/api/src/routes/litor/openapi.ts`) describes every route, status and response shape. Response objects are closed: a field the document doesn't list is a contract change.
 - **Contract test:** `apps/api/test/litor-contract.int.test.ts` calls every route on the real server, checks each answer against the OpenAPI document, and keeps it in `contracts/litor/*.json` (ids and times made stable). A changed answer fails CI until the snapshots are rewritten (`UPDATE_CONTRACT=1`). The `litor-contract` CI job then has Litor's real client read every snapshot (`crates/litor_lefa/tests/contract.rs` in LEFA-org/litor), so a server change Litor can't read can't be merged.
 - **Part ids** are u64 decimal strings end to end; LEFA stores them as two's-complement `bigint` and reads them back whole (`u64_text`).
+
+## Wishlist (not built — needs Litor)
+
+Things the web already has a place for but can't do until Litor does its part. Nothing here is served yet; v1 is unchanged.
+
+- **Open a Lefa work in Litor ("Fix in Litor" · "Open in Litor").** The Studio's Parts tab (D3 PT01 · PT02 · PT05) shows these buttons disabled with the tooltip "Coming with Litor". The contract they need:
+  - Litor registers a URL scheme and the web links to `litor://lefa/open?project=<Lefa project uuid>&revision=<number>` with optional `&part=<LDraw part number, lower case, no .dat>&color=<LDraw colour code>`.
+  - Litor finds its local project linked to that Lefa project id (it stores the id after `POST /projects` or a Sync). If none is linked on that computer, it offers to download the version's source with `GET /projects/:id/revisions/:number/source` and link it.
+  - With `part` and `color`, Litor selects every instance of that part in that colour, so the creator can fix the model line that the Parts tab flagged (an unknown colour, a renamed part).
+  - A wrong account (the project belongs to another Lefa user than the signed-in token) → Litor says so and doesn't open it; the web learns nothing back.
+  - The web needs to know the scheme is there before it enables the buttons: `GET /me` → `api.features` can't tell (that describes the server), so `POST /connect/exchange` would take a new optional field, e.g. `client: { features: ["open_from_web"] }`, kept on the token, and the web shows the buttons to creators whose connected Litor says so.
+- **"Someone was ahead" and "Not your project" on the web (PT05).** Litor already gets these as answers (`409 base_conflict`; another account's project is `404 not_found`), but nothing is stored, so the web can't show them afterwards. To show them, LEFA would keep the last refused Sync per project (`{ at, base, latest, reason: "base_conflict" | "not_found", device }`) and the Parts tab would read it; Litor needs no change for that.
+- **Part checks in Litor.** The creator's BrickLink choices per part line (`part_overrides`, keyed by LDraw part number + LDraw colour, kept across versions) could be read by Litor so its own parts list and Wanted export match the web: `GET /projects/:id/part-checks` → `{ checks: [{ part, color, item, bl_color, decided_at }] }`. Not exposed yet.

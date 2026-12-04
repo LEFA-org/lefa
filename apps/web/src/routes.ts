@@ -28,6 +28,10 @@ export default [
     route('u/:handle', 'routes/profile.tsx'),
     route(':at', 'routes/profile.tsx', { id: 'profile-at' }), // /@handle (@로 시작하지 않으면 404)
     route('parts', 'routes/parts.tsx'),
+    // 도구 (S2 · TL01): Media Lab 소개 · 로그인 없이 샘플로 해 보기
+    route('tools', 'routes/tools.tsx'),
+    route('tools/media', 'routes/tools-media.tsx'),
+    route('tools/media/try', 'routes/tools-media-try.tsx'),
     route('parts/:id', 'routes/part.tsx'),
     route('about', 'routes/about.tsx'),
     route('help', 'routes/help.tsx'),
@@ -35,6 +39,10 @@ export default [
     route('privacy', 'routes/privacy.tsx'),
     route('copyright', 'routes/copyright.tsx'),
     route('account-deleted', 'routes/account-deleted.tsx'),
+    // Founding Creators (S2 · FND01 ~ 05): 안내는 공개(SSR), 신청 · 내 신청은 로그인해서
+    route('founding-creators', 'routes/founding-creators.tsx'),
+    route('founding-creators/apply', 'routes/founding-apply.tsx'),
+    route('founding-creators/application', 'routes/founding-application.tsx'),
 
     // 로그인한 사람만
     route('library', 'routes/library.tsx'),
@@ -54,6 +62,10 @@ export default [
       index('routes/ops-index.tsx'),
       route('reports', 'routes/ops-reports.tsx'),
       route('reports/:kind/:id', 'routes/ops-report.tsx'),
+      route('applications', 'routes/ops-applications.tsx'),
+      route('applications/:id', 'routes/ops-application.tsx'),
+      route('entitlements', 'routes/ops-entitlements.tsx'),
+      route('feedback', 'routes/ops-feedback.tsx'),
       route('support', 'routes/ops-support.tsx'),
       route('support/:id', 'routes/ops-support-request.tsx'),
       route('audit', 'routes/ops-audit.tsx'),
@@ -83,6 +95,9 @@ export default [
       route('feedback', 'routes/studio-feedback.tsx'),
       route('instruction-reports', 'routes/studio-instruction-reports.tsx'),
       route('portfolio', 'routes/studio-portfolio.tsx'), // STUDIO_PORTFOLIO_PATH (lib/paths)
+      route('media', 'routes/studio-media.tsx'),
+      route('media/new', 'routes/studio-media-new.tsx'),
+      route('media/:jobId', 'routes/studio-media-job.tsx'),
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),
       route('import/new/:provider', 'routes/studio-import-source.tsx'),

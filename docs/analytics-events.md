@@ -28,6 +28,8 @@
 | `parts_exported` | 작품의 부품 목록을 내보낸 사람 | 예 | 예 | project | 형식 (`csv` · `xml` …) |
 | `work_view` | 작품 페이지를 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버가 화면 데이터를 읽을 때) | project | — |
 | `profile_view` | 프로필을 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버) | profile | — |
+| `post_view` | 게시물을 연 방문자 (하루 한 사람 한 번, S3) | 예 | 아니오 (서버) | post | — |
+| `parts_viewed` | 작품의 Parts 탭을 연 방문자 (하루 한 사람 · 작품 하나에 한 번, S3) | 예 | 아니오 (서버) | project | — |
 
 ## 연결 현황 (S1)
 
@@ -45,15 +47,42 @@
 
 - `external_link_clicked` 연결 (S1): 작품의 판매 · 받기 링크는 서버의 `GET /out/:id`(`apps/api/src/routes/out.ts`)가 넘기기 전에 남기고, 남겼으면 그 링크의 `external_links.clicks`도 하나 올린다 (같은 곳에서 1분 120번을 넘으면 넘기기만 하고 세지 않는다). 프로필 링크는 브라우저가 `POST /api/events`(target profile)로 보낸다.
 - **방문자 이벤트**는 창작자 본인(`viewerId == ownerId`)의 것은 세지 않고, 브라우저 정보가 없거나 봇이면 버린다. 나머지는 창작자가 한 일이라 본인의 것도 센다.
-- `landing_view` · `work_view` · `profile_view`는 DB의 부분 유일 인덱스(`analytics_events_daily_once_idx`)로 한 사람이 같은 대상을 하루에 한 번만 남는다. 클릭류(`share_clicked` 등)는 누를 때마다 센다.
+- `landing_view` · `work_view` · `profile_view` · `post_view` · `parts_viewed`는 DB의 부분 유일 인덱스(`analytics_events_daily_once_idx`)로 한 사람이 같은 대상을 하루에 한 번만 남는다. 클릭류(`share_clicked` 등)는 누를 때마다 센다.
 - 브라우저가 "공개했다 · 가입했다"고 말하게 두지 않는다 — `work_published` · `signup_completed` · `import_completed` · `work_view` · `profile_view`는 서버가 일이 끝난 자리에서 직접 `recordEvent`를 부른다.
+
+## 연결 현황 (S3 · Studio › Analytics)
+
+| kind | 어디서 | 유입처 · 나라 |
+| --- | --- | --- |
+| `work_view` | `loaders/project.ts` — 공개(`published`)한 작품을 열 때 (`recordPageView`, 기다리지 않는다). 초안은 주인만 봐서 세지 않는다 | 화면을 부른 요청의 `referer`(SSR `apiFetch`가 넘긴다) · 주소의 `utm_*` · `cf-ipcountry` |
+| `post_view` | `loaders/post.ts` | 같음 |
+| `profile_view` | `loaders/profile.ts` (탭 · 정렬을 바꿔 다시 읽어도 하루 한 번) | 같음 |
+| `parts_viewed` | `loaders/project.ts` — `?tab=parts`이고 볼 버전이 있을 때 (= Parts 탭이 있을 때) | 같음 |
+| `external_link_clicked` | `/out/:id`가 이제 `link_id`(마이그레이션 0049)도 남긴다 — 링크별 · 기간별 클릭. `external_links.clicks`는 누적 그대로 | — |
+| `parts_exported` | **아직 아무 데서도 보내지 않는다.** 공개 Parts 탭의 내보내기(S3 Parts)가 `detail`을 `xml` · `csv`로 보내면 Analytics › Parts가 센다 | |
+
+- SSR `FORWARD`(`apps/web/src/lib/api.server.ts`)에 `cf-ipcountry` · `referer`를 더했다. IP는 그대로 `client-ip.mjs`가 정한 값 하나만 간다.
+- 사이트 안에서 옮겨 다닌 조회의 referer는 우리 주소라 `lefa`("From Lefa")로 센다 — Direct와 섞지 않는다. 이름이 있는 칸과 같이 5 미만이면 묶인다.
+- **Views**(Analytics) = `work_view` + `post_view` + `profile_view`. 예전 `page_views`는 그대로 두고, 이 기간의 두 수(작품 · 게시물만)가 10 이상 · 20% 이상 다르면 Overview에 짧은 메모만 보인다.
+
+### Studio › Analytics 집계 (`apps/api/src/lib/analytics.ts`, 로더 `studio-stats`)
+
+- 기간: 오늘(UTC)까지 7 · 30 · 90일, 견줌은 바로 앞 같은 길이만. 날은 `day`(UTC) 그대로.
+- 주인만: `requireViewer`로 그 사람의 `owner_id`만 읽고, 작품 하나(`?work=`)는 주인 것이 아니면 404.
+- **소량 집계 보호(서버)**: 이름이 있는 칸(나라 · 사이트/utm_source · 캠페인)은 5 미만이면 API 응답에 없다. 모은 한 줄(`grouped: {n, count}`)로만 오고, 그 줄도 5 미만이면 줄 · 합계에서 빠지고 `hidden: true`만 온다(몇인지는 주지 않는다). 앞 기간 값도 5 미만이면 `null`("New"). Direct · 미확인 유입 · 나라 모름은 장소 · 사이트를 가리키지 않아 그대로 준다.
+- 같은 곳의 여러 이름은 셀 때 하나로 합친다 (`instagram.com` · `l.instagram.com` · `utm_source=instagram` → `instagram` 등 — Tag a link의 이름). 저장한 값은 그대로.
+
+### 알려진 한계 (Known limits)
+
+- **미리 읽기도 조회로 센다.** 링크 위에 마우스를 올리면 React Router가 다음 화면 데이터를 미리 읽고(`prefetch="intent"`), 그때 로더가 돌아 조회가 남는다 — 누르지 않아도. 예전 `page_views`와 같은 한계이고, 미리 읽은 응답을 브라우저가 클릭 때 다시 쓰므로 미리 읽기를 빼면 데스크톱의 실제 방문 대부분을 놓친다.
+- **빼 보기로 작은 수를 짐작할 수 있다.** 소량 집계 보호는 목록(기간 · 작품 · 나라 · 유입처)마다 따로 하므로, 기간이나 작품을 바꿔 가며 빼 보면 5 미만인 칸의 수를 짐작할 수 있다 (나라는 작품별 목록이 없어 범위가 좁다). 완전히 막으려면 잡음(noise)을 더해야 한다 — 지금은 받아들인다.
 
 ## 필드 (`analytics_events`)
 
 | 열 | 뜻 |
 | --- | --- |
 | `id` | 증가 번호 |
-| `kind` | 위 목록의 11가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
+| `kind` | 위 목록의 13가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
 | `target_kind` · `target_id` | 대상 (`project` · `post` · `profile`), 없을 수 있다. 지워진 대상의 숫자가 남도록 FK는 없다 |
 | `owner_id` | 이 이벤트가 누구의 것에 관한 것인지(창작자). 계정을 지우면 함께 지운다 (`ON DELETE CASCADE`) |
 | `day` | UTC `YYYY-MM-DD` |
@@ -62,6 +91,7 @@
 | `medium` · `campaign` | `utm_medium` · `utm_campaign` 정리한 것, 없으면 null |
 | `country` | `CF-IPCountry` 헤더의 ISO-2 (`XX` · `T1` · 모르는 값은 null) |
 | `detail` | 짧은 보충 (위 표) |
+| `link_id` | 작품 외부 링크를 누른 것이면 그 `external_links.id` (S3). 링크를 지워도 숫자가 남도록 FK 없음 |
 | `created_at` | 시각 |
 
 인덱스: `(owner_id, day, kind)` — 창작자별 · 날별 집계, `(kind, day)` — 전체 퍼널, `(target_kind, target_id, day)` — 작품별.
@@ -70,7 +100,7 @@
 
 1. `utm_source`가 있으면 그것 (소문자 · 공백은 `-` · 글자 숫자 `. _ -` 만 · 64자까지).
 2. 없으면 `referrer`의 **호스트만** (소문자 · `www.` · 포트 · 경로 · 검색어 · 계정 정보를 버림 · 100자까지).
-3. referrer가 비었거나 우리 사이트(`APP_URL`의 호스트와 그 하위)에서 온 것이면 `'direct'`.
+3. referrer가 비었으면 `'direct'`. 우리 사이트(`APP_URL`의 호스트와 그 하위)에서 온 것이면 `'lefa'` — Analytics의 "From Lefa" (S3부터. 그 전 행은 `'direct'`로 남아 있다).
 4. referrer가 있는데 읽을 수 없으면(`javascript:` · 깨진 값) `source = null` — **미확인 유입**. direct와 섞지 않는다.
 
 `medium` · `campaign`은 같은 방식으로 정리한 `utm_medium` · `utm_campaign`.
@@ -90,14 +120,16 @@
 
 ## 개인정보 — 수집을 켜기 전에 바꿔야 할 것
 
-S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3 · ko/ja `legal.ts` · `docs/policies/privacy.md` 표)에 "Counting visits, sign-ups and shares" 절을 넣었다 — 아래 1 · 2 · 4 · 6은 반영, 3 · 5 · 7은 "Still to decide"에 남겼다. **법무 검토 전이다** (출시 게이트).
+S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S3에서 v0.4 · ko/ja `legal.ts` · `docs/policies/privacy.md` 표)에 "Counting visits, sign-ups and shares" 절을 넣었다 — 아래 1 · 2 · 4 · 6은 반영, 3 · 5 · 7은 "Still to decide"에 남겼다. **법무 검토 전이다** (출시 게이트).
 
-1. 모으는 것 목록: 가입 · 가져오기 · 공개 · 공유 · 외부 링크 · 부품 내보내기 · 미디어 생성 같은 **이용 이벤트**, **유입처**(어느 사이트 · 캠페인에서 왔는지 — 주소의 경로 · 검색어는 저장하지 않음), **나라**(IP로 짐작한 ISO 국가 코드만, IP는 저장하지 않음).
+1. 모으는 것 목록: 공개 페이지 방문(작품 · 게시물 · 프로필 · 작품의 Parts 탭 — S3의 `work_view` · `post_view` · `profile_view` · `parts_viewed`) · 가입 · 가져오기 · 공개 · 공유 · 외부 링크 · 부품 내보내기 · 미디어 생성 같은 **이용 이벤트**, **유입처**(어느 사이트 · 캠페인에서 왔는지 — 주소의 경로 · 검색어는 저장하지 않음), **나라**(IP로 짐작한 ISO 국가 코드만, IP는 저장하지 않음).
 2. 목적: 창작자에게 "누가 어디서 와서 무엇을 눌렀는지" 집계를 보여 주고 서비스를 개선. 광고 · 판매 · 제3자 제공 없음.
 3. 보존 기간을 정한다 (이 기반에는 정리 작업이 없다 — 기간이 정해지면 워커의 정리 작업으로 지운다. 지금은 계정 삭제 시 `owner_id`로 함께 지워지는 것만 있다).
 4. 소량 집계 보호: 사람 수가 적은 나라 · 유입처는 창작자에게도 보이지 않는다.
 5. 거부(옵트아웃) 방법을 둘지 정한다 (예: Do Not Track · `Sec-GPC` 존중, 또는 Settings의 끄기). 방문자 이벤트에서 `DNT: 1` · `Sec-GPC: 1`을 존중하려면 `recordEvent`에서 거르면 된다 — 정책 결정 후에 넣는다.
 6. 처리방침 표(`docs/policies/privacy.md`)에 "이벤트" 줄을 추가: 목적 · 항목 · 보존 · "IP · 브라우저 정보 저장 안 함".
 7. `CF-IPCountry`는 운영 서버까지 도착하는지 확인 후 국가 항목을 켠다 (S0 `CF-IPCountry` 확인 작업). 도착하지 않으면 `country`는 계속 null이고 이벤트 수집에는 영향이 없다.
+8. **S3 · Studio › Analytics의 Views = 작품 + 게시물 + 프로필 방문** (`work_view` + `post_view` + `profile_view`). `post_view`는 S3에서 더했다 — 같은 규칙(하루 한 사람 한 번 · 익명 키 · IP 미저장 · 본인 · 봇 제외). 개인정보 안내 **v0.4**(S2/S3를 합칠 때)에서 게시물 방문 · Parts 탭 열기 · 부품 목록 내보내기(XML · CSV) · Media Lab 완성 · 내려받기(형식만)를 목록에 낱낱이 적었다 — 여전히 법무 검토 전이다.
+9. 창작자에게 보이는 집계는 서버가 소량 집계 보호를 마친 것만 나간다 (위 "Studio › Analytics 집계"). 5 미만 묶음의 크기는 창작자에게도 주지 않는다.
 
 운영 설정: 운영 `.env`의 `STATS_SALT`는 비밀 값이어야 한다 (기본값 `lefa-stats`이면 소금을 아는 사람이 해시를 되짚을 수 있다).

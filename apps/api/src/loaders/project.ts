@@ -1,11 +1,13 @@
 import { getViewer } from '@api/lib/auth';
 import { hiddenNotice } from '@api/lib/moderation';
+import { recordPageView } from '@api/lib/analytics-events';
 import { recordView } from '@api/lib/stats';
 import type { Status } from '@api/lib/parts/compare';
 import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
 import type { ColourIssue } from '@api/lib/parts/colour-choice';
 import { colourPanel } from '@api/lib/queries/part-colors';
+import { publicChecks } from '@api/lib/queries/part-checks';
 import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
 import { buildReady, type BuildReady } from '@api/lib/parts/ready';
 import { postsForProject } from '@api/lib/queries/posts';
@@ -28,8 +30,11 @@ export async function load({ params, sp }: LoadArgs) {
   const p = await projectById(viewerId, params.id!);
   if (!p) notFound();
   void recordView('project', p.id, p.owner.id, viewerId); // 통계 (04-10) — 기다리지 않는다
+  const live = p.status === 'published'; // Analytics (S3): 공개한 작품을 연 방문자 (초안을 본 사람은 주인뿐이라 세지 않는다)
+  if (live) void recordPageView('work_view', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp);
   const sel = sp.v ? p.revisions.find((r) => String(r.number) === sp.v && r.status === 'ready') ?? p.current : p.current;
   const access = sel ? await revisionAccess(viewerId, sel.id) : null;
+  if (live && sel && sp.tab === 'parts') void recordPageView('parts_viewed', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp); // 부품 목록을 연 방문자 (하루 한 번) — Parts 탭은 볼 버전이 있으면 있다
   const has3d = !!(sel && sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);
   const [parts, posts, guide, pinCount, size, sources] = await Promise.all([
     sel && access?.canParts ? bom(sel.id) : null,
@@ -68,6 +73,8 @@ export async function load({ params, sp }: LoadArgs) {
   }
   // 색을 정해야 하는 줄과 내가 고른 색 (09-06) — 로그인했을 때만
   const colour = tab === 'parts' && parts && sel ? await colourPanel(viewerId, sel.id, parts.lines) : null;
+  // 창작자가 확인하지 않은 부품 (PT07): 방문자에게는 결과(Unconfirmed · 못 찾음 · 창작자가 확인함)와 어림값만
+  const checks = tab === 'parts' && parts ? await publicChecks(p.id, parts.lines) : null;
   let threeD: { comments: Awaited<ReturnType<typeof threads>>; pins: ReturnType<typeof pinsFor> } | null = null;
   if (tab === '3d' && sel) {
     const comments = await threads(viewerId, 'project', p.id);
@@ -77,7 +84,7 @@ export async function load({ params, sp }: LoadArgs) {
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, guide: { ...guide, ...(await guideTab(viewerId, p, tab)) }, pinCount, topParts, sources,
-    build, log, discussion, comments, partsTab, colour, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    build, log, discussion, comments, partsTab, colour, checks, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
   };

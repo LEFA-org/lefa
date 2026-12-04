@@ -1,7 +1,8 @@
 // 브라우저가 남기는 분석 이벤트 (POST /api/events · docs/analytics-events.md). 유입처는 지금 주소의 utm_* 와 document.referrer —
 // 서버가 호스트만 남기고 정리한다. 세지 못해도 화면은 그대로: 기다리지도, 던지지도 않는다 (봇 · 본인 · 하루 한 번은 서버가 거른다)
 export type ShareTarget = { kind: 'project' | 'post' | 'profile'; id: string };
-type ClientEvent = { kind: 'landing_view' } | { kind: 'share_clicked'; target: ShareTarget; detail: 'copy-link' | 'native' | 'card' };
+// parts_exported: 공개 작품 페이지 Parts의 내려받기 (PT07) — detail은 'xml'(BrickLink Wanted List) · 'csv'
+type ClientEvent = { kind: 'landing_view' } | { kind: 'share_clicked'; target: ShareTarget; detail: 'copy-link' | 'native' | 'card' } | { kind: 'parts_exported'; target: ShareTarget; detail: 'xml' | 'csv' };
 
 export function sendEvent(e: ClientEvent) {
   try {

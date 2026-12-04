@@ -13,12 +13,16 @@ import { mediaUrl } from '@api/lib/storage';
 import { myRequests, SUPPORT_TOPICS } from '@api/lib/support';
 import { notFound } from '@api/request';
 import { INTEREST_CATEGORIES } from '@api/lib/categories';
+import { benefitsOf } from '@api/lib/entitlements';
+import { USAGE_COUNTERS } from '@api/lib/entitlement-usage';
+import { myApplication } from '@api/lib/founding';
+import { myFeedback, sentToday } from '@api/lib/creator-feedback';
 import type { LoadArgs } from '@api/wire';
 
-const SECTIONS = ['profile', 'account', 'notifications', 'blocked', 'connections', 'help'] as const;
+const SECTIONS = ['profile', 'account', 'notifications', 'blocked', 'benefits', 'connections', 'help'] as const;
 
 // 설정 한 칸에 필요한 것만
-export async function load({ params }: LoadArgs) {
+export async function load({ params, sp }: LoadArgs) {
   const section = SECTIONS.find((k) => k === params.section);
   if (!section) notFound();
   const v = await requireViewer(`/settings/${section}`);
@@ -39,7 +43,21 @@ export async function load({ params }: LoadArgs) {
   }
   if (section === 'notifications') return { section, email: v.email, prefs: await prefsOf(v.id) };
   // 도움말 · 문의 (13-11)
-  if (section === 'help') return { section, email: v.email, requests: await myRequests(v.id), topics: SUPPORT_TOPICS.map(([value, label]) => ({ value, label })) };
+  // 도움말 · 문의 (13-11) · Send feedback (S2 · FND11 ~ 13, ?tab=feedback)
+  if (section === 'help') {
+    const tab = sp.tab === 'feedback' ? 'feedback' as const : 'contact' as const;
+    const works = tab === 'feedback' ? await db.execute(sql`select id, title from projects where owner_id = ${v.id} and status <> 'archived' order by updated_at desc limit 100`) as unknown as { id: string; title: string }[] : [];
+    return {
+      section, email: v.email, tab, requests: await myRequests(v.id), topics: SUPPORT_TOPICS.map(([value, label]) => ({ value, label })),
+      feedback: tab === 'feedback' ? { list: await myFeedback(v.id), sentToday: await sentToday(v.id), works } : null,
+    };
+  }
+  // 혜택 (S2 · FND09 · 10): Founding · 이번 달 쓴 양 · 무료 한도 · 기록
+  if (section === 'benefits') {
+    const [b, mine] = await Promise.all([benefitsOf(v.id, new Date(), USAGE_COUNTERS), myApplication(v.id)]);
+    const app = mine.app ? { status: mine.app.status, sentAt: mine.app.sentAt, decidedAt: mine.app.decidedAt } : null;
+    return { section, email: v.email, benefits: b, application: app };
+  }
   if (section === 'blocked') {
     const blocked = await db.execute(sql`select b.blocked_id, b.created_at, ${creatorJson(sql`b.blocked_id`)} as who from blocks b where b.blocker_id = ${v.id} order by b.created_at desc`) as unknown as { blocked_id: string; created_at: string; who: Parameters<typeof toCreator>[0] | null }[];
     const reports = await db.execute(sql`select r.id, r.target_kind, r.target_id, r.reason, r.status, r.created_at,

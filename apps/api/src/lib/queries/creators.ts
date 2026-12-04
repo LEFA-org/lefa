@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { ProfileLink } from '@lefa/db';
 import { db } from '../db';
+import { foundingBadgeSql } from '../founding-badge';
 import { profileLinksFrom } from '../link-policy';
 import { mediaUrl } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef } from '../view';
@@ -62,9 +63,10 @@ export async function profileByHandle(viewerId: string | null, handle: string): 
       (select count(*)::int from posts po where po.author_id = s.id and ${postPublic()}) as posts,
       (select count(*)::int from follows f where f.follower_id = s.id) as following_count,
       ${viewerId ? sql`exists (select 1 from blocks b where b.blocker_id = ${viewerId} and b.blocked_id = s.id)` : sql`false`} as blocked_by_me,
-      ${viewerId ? sql`exists (select 1 from blocks b where b.blocker_id = s.id and b.blocked_id = ${viewerId})` : sql`false`} as blocks_me
+      ${viewerId ? sql`exists (select 1 from blocks b where b.blocker_id = s.id and b.blocked_id = ${viewerId})` : sql`false`} as blocks_me,
+      ${foundingBadgeSql(sql`s.id`)} as founding
     from (${summarySelect(viewerId)} where ${cond}) s join profiles p2 on p2.user_id = s.id limit 1`);
   const r = (rows as unknown as Row[])[0];
   if (!r) return null;
-  return { ...toSummary(r), location: r.location as string, country: (r.country as string | null) ?? null, links: profileLinksFrom(r.links, true), cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id, featuredIds: (r.featured_project_ids as string[] | null) ?? [], blockedByMe: r.blocked_by_me as boolean, blocksMe: r.blocks_me as boolean };
+  return { ...toSummary(r), location: r.location as string, country: (r.country as string | null) ?? null, links: profileLinksFrom(r.links, true), cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), posts: r.posts as number, followingCount: r.following_count as number, isMe: viewerId === r.id, featuredIds: (r.featured_project_ids as string[] | null) ?? [], blockedByMe: r.blocked_by_me as boolean, blocksMe: r.blocks_me as boolean, ...(r.founding ? { founding: true } : {}) };
 }

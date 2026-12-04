@@ -4,6 +4,7 @@ import { Tag } from '@/ui';
 import { useT } from '@/lib/i18n';
 import type { ProjectCardData } from '@api/lib/view';
 import { CreatorLink } from './CreatorChip';
+import { FoundingIcon } from './FoundingBadge';
 import { SaveButton } from './SocialButtons';
 
 export function ProjectCard({ p, showStatus }: { p: ProjectCardData; showStatus?: boolean }) {
@@ -22,7 +23,7 @@ export function ProjectCard({ p, showStatus }: { p: ProjectCardData; showStatus?
       </Link>
       <SaveButton kind="project" id={p.id} saved={p.saved} overlay />
       <div className="lf-pcard__meta">
-        <CreatorLink c={p.owner} />
+        <span className="lf-row" style={{ gap: 4, minWidth: 0 }}><CreatorLink c={p.owner} />{p.owner.founding && <FoundingIcon />}</span>
         {p.category && <span className="lf-caption">{p.category}</span>}
       </div>
     </article>

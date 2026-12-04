@@ -7,7 +7,7 @@ export const meta = () => title('Privacy');
 export default function Privacy() {
   const t = useT();
   return (
-    <DocPage title={t('Privacy')} note={t('Draft v0.3 (2026-12-03) — how Lefa handles your data today. Items under “Still to decide” aren’t settled yet, and the full policy will be published after legal review.')}>
+    <DocPage title={t('Privacy')} note={t('Draft v0.4 (2026-12-04) — how Lefa handles your data today. It hasn’t been through legal review yet: items under “Still to decide” aren’t settled, and the full policy will be published after that review.')}>
       <h2>{t('About this policy')}</h2>
       <p>{t('This explains what personal information Lefa handles, why, for how long, who else touches it, and how you stay in control. It describes the service as it works now; if that changes in a way that matters, we update this page and tell you before it takes effect.')}</p>
 
@@ -40,9 +40,11 @@ export default function Privacy() {
       <h2>{t('Counting visits, sign-ups and shares')}</h2>
       <p>{t('We count a few things people do on Lefa ourselves, on our own servers — no outside analytics or advertising service sees them:')}</p>
       <ul>
-        <li>{t('Visits to public pages, such as the home page, works and profiles.')}</li>
+        <li>{t('Visits to public pages, such as the home page, works, posts and profiles, and opening a work’s Parts tab.')}</li>
         <li>{t('Sign-ups, finished imports and works being published.')}</li>
         <li>{t('Clicks on share buttons, and on links that lead to other sites, such as a creator’s shop.')}</li>
+        <li>{t('Downloads of a work’s parts list, as a BrickLink Wanted List (XML) or a CSV file.')}</li>
+        <li>{t('In Media Lab, when an image or video you make is finished and when you download it — only that it happened and the file format, never the file itself, which stays in your browser.')}</li>
         <li>{t('Where a visit came from: the website that sent you (only its name, never the full address) or the campaign named in the link you followed (its utm tags).')}</li>
         <li>{t('Your country, as a two-letter code that Cloudflare works out from your IP address. We don’t store the IP address.')}</li>
       </ul>

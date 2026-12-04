@@ -120,7 +120,7 @@ export default function Landing() {
           <p>{t('We’re inviting the first builders to shape Lefa with us. Benefits and conditions are listed on the application page, so you can decide before you apply.')}</p>
         </div>
         <div className="lf-land-cta">
-          <LinkButton href={FOUNDING_CREATORS_URL} variant="primary" trailing={<ArrowRight size={16} />}>{t('Apply as a Founding Creator')}</LinkButton>
+          <LinkButton href={`${FOUNDING_CREATORS_URL}/apply`} variant="primary" trailing={<ArrowRight size={16} />}>{t('Apply as a Founding Creator')}</LinkButton>
           <LinkButton href={FOUNDING_CREATORS_URL} variant="ghost">{t('See the details')}</LinkButton>
         </div>
       </section>

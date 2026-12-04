@@ -8,7 +8,8 @@ import { CURRENCIES, cachedMarket, marketSource, type Currency, type Source } fr
 import { toBrickLink } from './lookup';
 import { rarityOf, type Rarity } from './optimize';
 
-export type EstimateLine = { part: string; color: number; qty: number; cond?: 'new' | 'used' | 'any' | null };
+/** bl: 창작자가 정한 BrickLink 번호 · 색 (부품 확인, PT02) — 있으면 카탈로그로 맞추지 않고 그것으로 값을 본다 */
+export type EstimateLine = { part: string; color: number; qty: number; cond?: 'new' | 'used' | 'any' | null; bl?: { itemId: string; color: number | null } };
 /** 구하기 어려운 줄 (09-08): 캐시에 있는 판매 중 재고에서만 나온다 — 재고가 적거나 없다는 뜻이지 단종이라는 뜻이 아니다 */
 export type HardLine = { part: string; name: string; color: number; colorName: string; qty: number; rarity: Extract<Rarity, 'scarce' | 'rare' | 'unavailable'>; supply: number | null; lots: number | null; checkedAt: string | null };
 export type Estimate = {
@@ -38,7 +39,7 @@ export async function quickEstimate(lines: EstimateLine[], currency: Currency): 
   const source = marketSource(); const cat = await catalog();
   const e: Estimate = { currency, source, total: null, lines: lines.length, pieces: lines.reduce((s, l) => s + l.qty, 0), priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard: [] };
   if (!source) { e.unknown = lines.length; e.unknownPieces = e.pieces; return e; }
-  const keyed = lines.map((l) => ({ l, bl: toBrickLink(cat, l.part, l.color) }));
+  const keyed = lines.map((l) => ({ l, bl: l.bl ?? toBrickLink(cat, l.part, l.color) }));
   const m = await cachedMarket(source, currency, keyed.map((x) => x.bl.itemId), true);
   let total = 0; const seen: number[] = [];
   for (const { l, bl } of keyed) {

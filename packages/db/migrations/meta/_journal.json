@@ -330,6 +330,34 @@
       "when": 1796300300000,
       "tag": "0046_profile_portfolio_order",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796376476236,
+      "tag": "0047_founding_entitlements_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796377482007,
+      "tag": "0048_media_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796377500000,
+      "tag": "0049_analytics_s3",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796377520000,
+      "tag": "0050_part_overrides",
+      "breakpoints": true
     }
   ]
 }

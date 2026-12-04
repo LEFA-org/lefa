@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { hiddenNotice } from '@api/lib/moderation';
+import { recordPageView } from '@api/lib/analytics-events';
 import { recordView } from '@api/lib/stats';
 import { stepCount } from '@api/lib/part-labels';
 import { pinsFor } from '@api/lib/pins';
@@ -18,7 +19,7 @@ export async function load({ params, sp }: LoadArgs) {
   const viewer = await getViewer();
   const p = await postById(viewer?.id ?? null, params.id!);
   if (!p) notFound();
-  const [comments, modelThreads, access, author, more, project, hidden, , pub] = await Promise.all([
+  const [comments, modelThreads, access, author, more, project, hidden, , , pub] = await Promise.all([
     threads(viewer?.id ?? null, 'post', p.id),
     // 3D 댓글은 모델의 것 — 이 게시물이 보여 주는 프로젝트에 모인다
     p.project && p.revision ? threads(viewer?.id ?? null, 'project', p.project.id) : [],
@@ -28,6 +29,7 @@ export async function load({ params, sp }: LoadArgs) {
     p.project ? db.execute(sql`select tags, current_revision_id from projects where id = ${p.project.id}`).then((r) => (r as unknown as { tags: string[]; current_revision_id: string | null }[])[0] ?? null) : null,
     hiddenNotice('post', p.id, viewer?.id),
     recordView('post', p.id, p.author.id, viewer?.id ?? null),
+    recordPageView('post_view', { kind: 'post', id: p.id }, p.author.id, viewer?.id ?? null, sp), // Analytics (S3) — 초안은 쓴 사람만 보고, 쓴 사람은 세지 않는다
     // 검색엔진: 누구에게나 공개된 글만 색인 (팔로워 · 비공개 · 초안 · 숨김은 noindex)
     db.execute(sql`select ${postPublic()} as ok from posts po where po.id = ${p.id}`).then((r) => !!(r as unknown as { ok: boolean }[])[0]?.ok),
   ]);

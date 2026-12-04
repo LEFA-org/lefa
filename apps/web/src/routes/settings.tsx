@@ -1,4 +1,4 @@
-import { Ban, Bell, Blocks, Camera, ChevronDown, Images, LifeBuoy, Link2, Lock, User } from 'lucide-react';
+import { Ban, Bell, Blocks, Camera, ChevronDown, Gift, Images, LifeBuoy, Link2, Lock, User } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
 import { logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
@@ -6,6 +6,8 @@ import Link from '@/components/Link';
 import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
 import { ContactForm, RequestList } from '@/components/Support';
+import { Benefits } from '@/components/Benefits';
+import { FeedbackForm, FeedbackList, FeedbackNote } from '@/components/SendFeedback';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { InterestSettings } from '@/components/InterestPicker';
 import { LanguageSwitch } from '@/components/LanguageControls';
@@ -24,7 +26,7 @@ export { HydrateFallback } from '@/components/PageLoading';
 // Figma A01: 왼쪽 세로 메뉴. Connections = 가져오기용 외부 계정(IMP-13) + Litor 토큰 (로그인과는 따로)
 const SECTIONS = [
   ['profile', 'Profile', User], ['account', 'Account & privacy', Lock], ['notifications', 'Notifications', Bell],
-  ['blocked', 'Blocked & reports', Ban], ['connections', 'Connections', Link2], ['help', 'Help & support', LifeBuoy],
+  ['blocked', 'Blocked & reports', Ban], ['benefits', 'Benefits', Gift], ['connections', 'Connections', Link2], ['help', 'Help & support', LifeBuoy],
 ] as const;
 export const meta = ({ params }: { params: { section?: string } }) => {
   const s = SECTIONS.find(([k]) => k === params.section);
@@ -75,11 +77,26 @@ export default function SettingsPage() {
           </>
         )}
         {d.section === 'help' && (
+          // Contact Lefa (13-11) · Send feedback (S2 · FND11 ~ 13)
+          <nav className="lf-cm-opstabs lf-help-tabs" aria-label={t('Help & support')}>
+            <Link href="/settings/help" aria-current={d.tab === 'contact' ? 'page' : undefined}>{t('Contact Lefa')}</Link>
+            <Link href="/settings/help?tab=feedback" aria-current={d.tab === 'feedback' ? 'page' : undefined}>{t('Send feedback')}</Link>
+          </nav>
+        )}
+        {d.section === 'help' && d.tab === 'contact' && (
           <>
             <section className="lf-panel"><FormSection title={t('Contact Lefa')} description={t('Hidden content? Open it and press Appeal — that goes straight to review.')}><ContactForm topics={d.topics} /></FormSection></section>
             <section className="lf-panel"><FormSection title={t('Your requests')} description={t('Only Lefa staff who handle your request read it.')}><RequestList rows={d.requests} /></FormSection></section>
           </>
         )}
+        {d.section === 'help' && d.tab === 'feedback' && d.feedback && (
+          <>
+            <FeedbackNote />
+            <section className="lf-panel"><FormSection title={t('Send feedback to Lefa')} description={t('Ideas, things that feel off, things you miss. The Lefa team reads all of it — you won’t always get a reply.')}><FeedbackForm works={d.feedback.works} sentToday={d.feedback.sentToday} /></FormSection></section>
+            <section className="lf-panel"><FormSection title={t('Your feedback')} description={t('Only you and the Lefa team see it.')}><FeedbackList rows={d.feedback.list} /></FormSection></section>
+          </>
+        )}
+        {d.section === 'benefits' && <Benefits d={d} />}
         {d.section === 'connections' && (
           <>
             <ConnectedAccounts />

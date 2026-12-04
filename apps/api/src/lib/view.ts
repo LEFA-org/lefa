@@ -1,6 +1,7 @@
 // 화면이 쓰는 모양 (서버 → 클라이언트로 넘어가므로 직렬화 가능한 값만)
 export type Tone = 'neutral' | 'brand' | 'success' | 'info';
-export type CreatorRef = { id: string; handle: string | null; displayName: string; avatarUrl: string | null; tone: Tone };
+/** founding: Founding Creator 배지 (S2 · FND-03) — 프로필 머리 · 작품 페이지 · 작품 카드만 그린다 (댓글 · 알림에는 그리지 않는다) */
+export type CreatorRef = { id: string; handle: string | null; displayName: string; avatarUrl: string | null; tone: Tone; founding?: boolean };
 export type MediaRef = { id: string; url: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null };
 /** 공개했을 때 누가 찾을 수 있는지 (projects.visibility) */
 export type ProjectVisibility = 'public' | 'unlisted' | 'private';

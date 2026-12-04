@@ -120,12 +120,13 @@ export default {
     expect(!(await spinButton(p).count()), 'the public 3D view still offers auto-rotate after the owner turned it off');
     await p.getByRole('button', { name: 'Full screen' }).waitFor();
 
-    // 사이드바: Portfolio(설정의 프로필로) · Analytics(주소는 /studio/stats), Media는 아직 없다
+    // 사이드바: Portfolio · Analytics(주소는 /studio/stats) · Media(Media Lab, S2)
     await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
     const nav = p.getByRole('navigation', { name: 'Studio' });
     expect(await nav.getByRole('link', { name: /^Portfolio/ }).getAttribute('href') === '/studio/portfolio', 'Portfolio does not lead to the portfolio page');
     expect(await nav.getByRole('link', { name: 'Analytics' }).getAttribute('href') === '/studio/stats', 'Analytics does not lead to /studio/stats');
-    expect(!(await nav.getByRole('link', { name: /^(Stats|Media|Import|Getting started)/ }).count()), 'the sidebar still has Stats, Import, Getting started or Media');
+    expect(await nav.getByRole('link', { name: 'Media' }).getAttribute('href') === '/studio/media', 'Media does not lead to /studio/media');
+    expect(!(await nav.getByRole('link', { name: /^(Stats|Import|Getting started)/ }).count()), 'the sidebar still has Stats, Import or Getting started');
     expect(await nav.getByRole('link', { name: 'Works' }).getAttribute('href') === '/studio/projects', 'Works does not lead to the list');
     expect(await nav.getByRole('group', { name: 'Community' }).getByRole('link').count() === 3, 'the Community group is not Posts, Feedback and Instruction reports');
     expect(await p.getByRole('link', { name: 'Settings' }).first().getAttribute('href') === '/settings', 'no Settings link at the bottom of the sidebar');

@@ -1,0 +1,124 @@
+// Media Lab 작업 실행기 (MED15 · MED19): 서버가 자리를 내준 작업(토큰)을 이 탭에서 끝까지 만든다 — 한 번에 하나.
+// 화면을 옮겨도(같은 탭 안) 계속 돈다: 뷰어는 화면 밖 상자에 두고, 진행은 구독으로 알린다. 새로 고치거나 탭을 닫으면 멈춘다
+// (그 탭의 sessionStorage에 남은 토큰으로 다음에 interrupted로 알린다 — 한도에 세지 않는다).
+// 만드는 동안 MEDIA_CONFIG.heartbeatMs마다 서버에 진행률을 알리고, 끝나면 파일 머리를 확인한 뒤 finish (맞지 않으면 fail)
+import { failMedia, finishMedia, interruptMedia, mediaProgress } from '@/actions/media';
+import { MEDIA_CONFIG, type MediaAspect, type MediaFormat } from '@api/lib/media-config';
+import type { MediaSettings } from '@api/lib/media-jobs';
+import { outputSize, turntable } from '@api/lib/media-layout';
+import { loadModel } from './model';
+import type { Labels } from './render';
+import { saveResult, thumbOf } from './store';
+
+export type RunJob = { id: string; token: string; kind: 'image' | 'video'; aspect: MediaAspect; format: MediaFormat; revisionId: string; settings: MediaSettings; labels: Labels; title: string };
+export type RunState = {
+  stage: 'loading' | 'frames' | 'encoding' | 'ready' | 'failed' | 'cancelled';
+  frame: number; frames: number; startedAt: number; error: string | null;
+  blob: Blob | null; format: MediaFormat; codec: string | null; width: number; height: number;
+  /** 지금 그리는 프레임 (출력 크기) — 화면에 붙여 진행을 보인다 */
+  canvas: HTMLCanvasElement;
+};
+/** keep: 다 됐는데 이 기기 저장소에 넣지 못했다 (사생활 보호 모드 등) — 이 탭이 살아 있는 동안 파일을 쥐고 있는다 */
+type Run = { job: RunJob; state: RunState; listeners: Set<(s: RunState) => void>; abort: AbortController; keep: boolean };
+
+const runs = new Map<string, Run>();
+const KEY = (id: string) => `lefa:media-token:${id}`;
+
+export const runOf = (id: string) => runs.get(id) ?? null;
+/** 다른 화면에서 시작한 실행이 끝나기 전에 탭이 다시 열렸는지: 토큰은 있는데 실행이 없다 */
+export const orphanToken = (id: string) => (runs.has(id) ? null : sessionStorage.getItem(KEY(id)));
+export function subscribe(id: string, f: (s: RunState) => void): () => void {
+  const r = runs.get(id); if (!r) return () => undefined;
+  r.listeners.add(f); f(r.state);
+  return () => { r.listeners.delete(f); release(r); };
+}
+/** 끝났고 보는 화면이 없으면 놓는다 (결과는 이 기기 저장소에서 다시 읽는다) */
+function release(r: Run) {
+  if (r.listeners.size || r.keep || !['ready', 'failed', 'cancelled'].includes(r.state.stage)) return;
+  runs.delete(r.job.id);
+}
+export function cancelRun(id: string) { runs.get(id)?.abort.abort(); }
+
+/** 새로 고침으로 잃은 작업을 서버에 알린다 (토큰이 있을 때만) */
+export async function reportOrphan(id: string): Promise<boolean> {
+  const token = orphanToken(id); if (!token) return false;
+  sessionStorage.removeItem(KEY(id));
+  await interruptMedia(token).catch(() => undefined);
+  return true;
+}
+
+/** 0 ~ 100: 불러오기 10, 프레임 85, 인코딩 마무리 5 */
+export const percent = (s: RunState) => (s.stage === 'ready' ? 100 : s.stage === 'loading' ? 5 : s.stage === 'encoding' ? 95 : Math.round(10 + (s.frame / Math.max(1, s.frames)) * 85));
+
+export function startRun(job: RunJob): Run {
+  const existing = runs.get(job.id); if (existing) return existing;
+  sessionStorage.setItem(KEY(job.id), job.token);
+  const size = outputSize(job.kind, job.aspect, job.settings.smaller);
+  const canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
+  const frames = job.kind === 'video' ? turntable(job.settings.speed).frames : 1;
+  const run: Run = { job, listeners: new Set(), abort: new AbortController(), state: { stage: 'loading', frame: 0, frames, startedAt: Date.now(), error: null, blob: null, format: job.format, codec: null, width: size.width, height: size.height, canvas }, keep: false };
+  runs.set(job.id, run);
+  void execute(run);
+  return run;
+}
+
+function emit(run: Run, patch: Partial<RunState>) {
+  run.state = { ...run.state, ...patch };
+  for (const f of run.listeners) f(run.state);
+}
+
+async function execute(run: Run) {
+  const { job } = run; const signal = run.abort.signal;
+  const size = { width: run.state.width, height: run.state.height };
+  // 화면 밖 상자 (미리보기와 같은 비율) — 뷰어의 첫 화면 구도가 미리보기와 같게
+  const host = document.createElement('div');
+  const w = 360; host.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;height:${Math.round((w * size.height) / size.width)}px;pointer-events:none`;
+  host.setAttribute('aria-hidden', 'true'); document.body.append(host);
+  let beat: ReturnType<typeof setInterval> | null = null;
+  const done = () => { if (beat) clearInterval(beat); sessionStorage.removeItem(KEY(job.id)); };
+  let model: Awaited<ReturnType<typeof loadModel>> | null = null;
+  try {
+    beat = setInterval(() => { void mediaProgress(job.token, percent(run.state)).then((r) => { if ('code' in r && r.code === 'interrupted') run.abort.abort(); }).catch(() => undefined); }, MEDIA_CONFIG.heartbeatMs);
+    // 렌더 · 인코딩 코드는 여기서야 받는다 (lib/media/render · video)
+    const [r, v] = await Promise.all([import('./render'), job.kind === 'video' ? import('./video') : null]);
+    model = await loadModel(host, job.revisionId, { camera: job.settings.camera, signal });
+    const { viewer, bounds } = model;
+    if (job.settings.camera) viewer.setCamera(job.settings.camera);
+    r.applyViewShift(viewer, size, job.settings.text);
+    const base = { bounds, size, background: job.settings.background, text: job.settings.text, labels: job.labels };
+    let blob: Blob; let format = job.format; let codec: string | null = null;
+    if (job.kind === 'image') {
+      emit(run, { stage: 'frames', frame: 0 });
+      blob = await r.renderImage(viewer, { ...base, format: job.format as 'png' | 'jpg' });
+      const img = await createImageBitmap(blob); const c = run.state.canvas.getContext('2d')!; c.drawImage(img, 0, 0); img.close();
+    } else {
+      const path = await v!.videoPath(size);
+      if (!path) throw new Error('This browser can’t make videos. Try a recent Chrome, Edge or Safari, or make an image instead.');
+      emit(run, { stage: 'frames', frame: 0, format: path.format });
+      const out = await v!.renderTurntable(viewer, { ...base, speed: job.settings.speed, clockwise: job.settings.clockwise, path, start: viewer.getCamera(), canvas: run.state.canvas },
+        (p) => emit(run, { stage: p.stage, frame: p.frame }), signal);
+      blob = out.blob; format = out.format; codec = out.codec;
+    }
+    const bad = await r.checkFile(blob, { format, size, seconds: job.kind === 'video' ? turntable(job.settings.speed).seconds : undefined });
+    if (bad) throw new Error(bad);
+    const fin = await finishMedia(job.token, { format, width: size.width, height: size.height, bytes: blob.size });
+    if ('error' in fin) throw new Error(fin.error);
+    run.keep = (await saveResult({ jobId: job.id, blob, name: job.title, thumb: thumbOf(run.state.canvas, size.width, size.height), at: Date.now() })) === null;
+    emit(run, { stage: 'ready', blob, format, codec, frame: run.state.frames });
+  } catch (e) {
+    if ((e instanceof Error && e.name === 'Cancelled') || signal.aborted) { emit(run, { stage: 'cancelled' }); }
+    else {
+      const message = e instanceof Error ? e.message : String(e);
+      // 메모리가 모자라 인코더 · 그래픽이 죽은 경우를 알아듣게 (MED17)
+      const reason = /memory|allocation|context lost|OOM/i.test(message) ? 'This device ran out of memory while encoding.' : message;
+      await failMedia(job.token, reason).catch(() => undefined);
+      emit(run, { stage: 'failed', error: reason });
+    }
+  } finally {
+    done();
+    // GPU를 바로 돌려준다 (작업마다 WebGL 문맥을 새로 만든다). 다 됐으면 화면은 파일을 보이니 출력 크기 캔버스도 (실패는 마지막 프레임을 흐리게 남긴다 — MED17)
+    model?.viewer.renderer.forceContextLoss(); model?.viewer.dispose(); host.remove();
+    if (run.state.stage === 'ready') run.state.canvas.width = run.state.canvas.height = 0;
+    release(run);
+  }
+}
