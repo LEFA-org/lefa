@@ -35,11 +35,13 @@ export function resolveLine(cat: Catalog, part: string, color: number, o?: Overr
   return o ? { item: o.item, blColor: o.blColor, status: 'checked', reasons: m.reasons } : m;
 }
 
+/** 카탈로그가 아는 BrickLink 번호: LDraw가 적어 둔 번호, 없으면 숫자로만 된 LDraw 번호(BrickLink와 같다 — toBrickLink와 같은 규칙) */
+const blNumber = (cat: Catalog, ldraw: string) => { const p = cat.parts[ldraw]; return p ? p[1] ?? (/^\d+$/.test(ldraw) && !p[0].startsWith('~') ? ldraw : null) : null; };
 const families = new WeakMap<Catalog, Map<string, string[]>>();
 function familyIndex(cat: Catalog): Map<string, string[]> {
   let f = families.get(cat); if (f) return f;
   f = new Map();
-  for (const [id, [name, bl]] of Object.entries(cat.parts)) if (bl && !name.startsWith('~')) { const k = family(id); f.set(k, [...(f.get(k) ?? []), id]); }
+  for (const [id, [name]] of Object.entries(cat.parts)) if (blNumber(cat, id) && !name.startsWith('~')) { const k = family(id); f.set(k, [...(f.get(k) ?? []), id]); }
   families.set(cat, f); return f;
 }
 
@@ -50,9 +52,9 @@ export type PartOption = { item: string; name: string; likely: boolean };
  */
 export function partOptions(cat: Catalog, part: string): PartOption[] {
   const id = part.toLowerCase(); const out = new Map<string, PartOption>();
-  const add = (ldraw: string, likely = false) => { const p = cat.parts[ldraw]; const item = p?.[1]; if (item && !out.has(item)) out.set(item, { item, name: p![0].replace(/^~/, ''), likely }); };
+  const add = (ldraw: string, likely = false) => { const item = blNumber(cat, ldraw); if (item && !out.has(item)) out.set(item, { item, name: cat.parts[ldraw]![0].replace(/^~/, ''), likely }); };
   const own = cat.parts[id];
-  if (own?.[1] && !own[0].startsWith('~')) add(id, true);
+  if (own && !own[0].startsWith('~')) add(id, true);
   let cur = id; let p = own;
   for (let i = 0; i < 4 && p?.[2]; i++) { cur = p[2]; p = cat.parts[cur]; }
   if (cur !== id) add(cur, out.size === 0);
