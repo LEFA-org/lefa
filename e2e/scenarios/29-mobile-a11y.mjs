@@ -11,7 +11,7 @@ export default {
     const project = await p.locator('a[href^="/projects/"]', { hasText: 'Himeji Castle' }).first().getAttribute('href');
     await p.goto(`${base}/studio/projects`, { waitUntil: 'networkidle' });
     const mine = await p.locator('a[href^="/studio/projects/"]').filter({ hasNotText: 'New' }).first().getAttribute('href').catch(() => null);
-    const pages = ['/explore', '/explore?view=gallery', '/search?q=castle', project, '/@sana', '/creators', '/library', '/notifications', '/studio', mine, '/settings/profile', '/founding-creators', '/founding-creators/apply', '/settings/benefits', '/settings/help?tab=feedback', '/', '/login'].filter(Boolean);
+    const pages = ['/explore', '/explore?view=gallery', '/search?q=castle', project, '/@sana', '/creators', '/library', '/notifications', '/studio', mine, '/settings/profile', '/founding-creators', '/founding-creators/apply', '/settings/benefits', '/settings/help?tab=feedback', '/', '/login', '/tools', '/tools/media', '/tools/media/try', '/studio/media', '/studio/media/new'].filter(Boolean);
     const storageState = await p.context().storageState();
     const problems = [];
 

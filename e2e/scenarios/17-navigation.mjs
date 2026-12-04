@@ -10,7 +10,7 @@ export default {
     const current = async (nav, path) => (await p.locator(`${nav} [aria-current="page"]`).allInnerTexts()).map((t) => t.trim()).join(' | ') || `nothing current on ${path}`;
 
     // 사이트 머리 · 아이콘
-    for (const [path, label] of [['/explore', 'Explore'], ['/creators', 'Creators']]) {
+    for (const [path, label] of [['/explore', 'Explore'], ['/tools', 'Tools'], ['/tools/media', 'Tools'], ['/creators', 'Creators']]) {
       await open(path);
       expect(await current('nav[aria-label="Main"]', path) === label, `${path}: ${await current('nav[aria-label="Main"]', path)}`);
     }
@@ -19,7 +19,7 @@ export default {
       expect(await p.locator(`.lf-header [aria-current="page"][aria-label^="${label}"]`).count() === 1, `${path} does not mark ${label}`);
     }
     // Studio 옆 메뉴
-    for (const [path, label] of [['/studio', 'Dashboard'], ['/studio/projects', 'Works'], ['/studio/projects/new', 'Works'], ['/studio/posts', 'Posts'], ['/studio/feedback', 'Feedback'], ['/studio/stats', 'Analytics']]) {
+    for (const [path, label] of [['/studio', 'Dashboard'], ['/studio/projects', 'Works'], ['/studio/projects/new', 'Works'], ['/studio/media', 'Media'], ['/studio/media/new', 'Media'], ['/studio/posts', 'Posts'], ['/studio/feedback', 'Feedback'], ['/studio/stats', 'Analytics']]) {
       await open(path);
       const on = await current('nav', path);
       expect(on.startsWith(label), `${path}: ${on}`);

@@ -1,0 +1,259 @@
+/* Media Lab (Figma D2: TL01 · MED01 ~ 03 · MED10 ~ 19 · MEDM01 ~ 05 · MO01 · MO02) — routes/tools* · routes/studio-media* · components/media */
+.lf-mcrumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-secondary); min-width: 0; }
+.lf-mcrumbs a:hover { color: var(--color-text-primary); }
+.lf-mcrumbs [aria-current] { color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-mcrumbs__back { display: none; }
+.lf-ok { color: var(--color-feedback-success); }
+.lf-brand-icon { color: var(--color-brand-fg); }
+.lf-warn-icon { color: var(--color-feedback-warning); flex: none; }
+.lf-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.lf-checks li { display: flex; gap: 10px; align-items: flex-start; }
+.lf-checks svg { flex: none; margin-top: 2px; color: var(--color-feedback-success); }
+.lf-checks .lf-warn-icon { color: var(--color-feedback-warning); }
+
+/* ── 미리보기 무대: 합성한 캔버스가 보이고, 투명한 뷰어가 위에서 끌기를 받는다 */
+.lf-mstage { position: relative; display: grid; place-items: center; min-height: 420px; height: min(calc(100vh - 230px), 760px); padding: 40px 16px; border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-mstage__box { position: relative; overflow: hidden; border-radius: 2px; box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
+.lf-mstage__shown, .lf-mstage__gl { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lf-mstage__gl { opacity: 0; cursor: grab; }
+.lf-mstage__gl:active { cursor: grabbing; }
+.lf-mstage__cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; font-size: 13px; color: #fff; background: rgb(20 20 22 / .72); }
+.lf-mstage__badge, .lf-mstage__hint { position: absolute; top: 12px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12px; color: var(--color-text-primary); background: var(--color-bg-surface-2); }
+.lf-mstage__badge { right: 12px; }
+.lf-mstage__hint { left: 12px; }
+
+/* ── 편집 화면: 가운데 미리보기 · 오른쪽 설정 · 아래 만들기 막대 */
+.lf-medit { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "kind kind" "main side" "bar bar"; gap: 16px 24px; align-items: start; }
+.lf-medit__kind { grid-area: kind; justify-self: end; }
+.lf-medit__main { grid-area: main; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lf-medit__side { grid-area: side; display: flex; flex-direction: column; gap: 12px; }
+.lf-mpanel { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-mpanel__title { margin: 0; font-size: 16px; font-weight: 600; line-height: 24px; }
+.lf-mpanel[data-row] { padding: 0; gap: 0; }
+.lf-mpanel[data-row] > div { padding: 0 16px 16px; }
+.lf-mpanel__toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.lf-mpanel__toggle:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: 12px; }
+.lf-mpanel__toggle > span:first-child { white-space: nowrap; }
+.lf-mpanel__sum { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; font-size: 13px; font-weight: 400; color: var(--color-text-secondary); white-space: nowrap; text-overflow: ellipsis; }
+/* 휴대폰: 접는 줄들을 한 카드로 이어 붙인다 (MEDM02) */
+.lf-mpanel[data-row] + .lf-mpanel[data-row] { margin-top: -12px; border-top: 1px solid var(--color-border-subtle); border-top-left-radius: 0; border-top-right-radius: 0; }
+.lf-mpanel[data-row]:has(+ .lf-mpanel[data-row]) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.lf-mpanel__sum svg[data-open] { transform: rotate(180deg); }
+.lf-mworkcard__img { display: grid; place-items: center; flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-mworkcard__img img { width: 100%; height: 100%; object-fit: cover; }
+
+.lf-maspects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lf-maspect { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "shape ratio" "name name" "use use"; gap: 6px 8px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 10px; cursor: pointer; }
+.lf-maspect:hover { border-color: var(--color-border-hover); }
+.lf-maspect[data-on] { border: 2px solid var(--color-text-primary); padding: 11px; }
+.lf-maspect:has(input:focus-visible), .lf-mswatch:has(input:focus-visible), .lf-mwork:has(input:focus-visible), .lf-mtry__sample:has(input:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-maspect__shape { grid-area: shape; width: 22px; height: 22px; border: 1.5px solid currentColor; border-radius: 3px; color: var(--color-text-secondary); }
+.lf-maspect__shape[data-aspect="4:5"] { width: 18px; height: 22px; }
+.lf-maspect__shape[data-aspect="9:16"] { width: 13px; height: 22px; }
+.lf-maspect__shape[data-aspect="16:9"] { width: 24px; height: 14px; margin-top: 4px; }
+.lf-maspect__ratio { grid-area: ratio; justify-self: end; font-size: 15px; }
+.lf-maspect__name { grid-area: name; font-size: 14px; }
+.lf-maspect__use { grid-area: use; font-size: 12px; color: var(--color-text-secondary); }
+.lf-mswatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lf-mswatch { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--color-border-subtle); border-radius: 10px; font-size: 12px; cursor: pointer; }
+.lf-mswatch[data-on] { border: 2px solid var(--color-text-primary); padding: 5px; }
+.lf-mswatch__chip { height: 40px; border-radius: 6px; border: 1px solid rgb(0 0 0 / .06); }
+.lf-mswatch__dot { display: inline-block; width: 12px; height: 12px; border-radius: 99px; border: 1px solid var(--color-border-default); }
+.lf-mplay { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg-surface-1); }
+.lf-mplay__btn { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.lf-mplay__btn:hover:not(:disabled) { background: var(--color-state-hover); }
+.lf-mplay__btn:focus-visible { outline: 2px solid var(--color-border-focus); }
+.lf-mplay__track { flex: 1; height: 4px; border-radius: 99px; background: var(--color-bg-surface-3); overflow: hidden; }
+.lf-mplay__track > span { display: block; height: 100%; background: var(--color-text-primary); }
+.lf-mbar { grid-area: bar; position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0 -24px; padding: 14px 24px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+.lf-mbar__sum { font-size: 16px; }
+.lf-mbar--pick { margin-top: 8px; }
+.lf-caption[data-tone="danger"] { color: var(--color-feedback-danger); }
+
+/* ── 작품 고르기 */
+.lf-mworks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 16px; }
+.lf-mwork { display: flex; flex-direction: column; gap: 4px; min-width: 0; cursor: pointer; }
+.lf-mwork__img { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 2; overflow: hidden; border: 2px solid transparent; border-radius: 10px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-mwork__img img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mwork[data-on] .lf-mwork__img { border-color: var(--color-text-primary); }
+.lf-mwork[data-off] { cursor: not-allowed; }
+.lf-mwork[data-off] .lf-mwork__img img, .lf-mwork[data-off] b { opacity: .55; }
+.lf-mwork__tag { position: absolute; top: 10px; left: 10px; }
+
+/* ── 작업 화면 */
+.lf-mjob__grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+.lf-mjob__stage { position: relative; display: grid; place-items: center; min-height: 420px; padding: 40px 16px; border-radius: 12px; background: var(--color-bg-surface-1); container-type: inline-size; }
+.lf-mjob__media, .lf-mjob__live, .lf-mjob__empty { display: block; max-width: 100%; max-height: min(68vh, 720px); width: auto; border-radius: 2px; }
+/* 높이는 칸 넓이(비율 --ar)를 넘지 않게 — 16:9 · 휴대폰에서 옆으로 넘치지 않는다 */
+.lf-mjob__live { height: min(68vh, 720px, calc((100cqw - 32px) / var(--ar, 1))); }
+.lf-mjob__live .lf-mjob__canvas { display: block; width: 100%; height: 100%; }
+.lf-mjob__empty { height: min(60vh, 640px, calc((100cqw - 32px) / var(--ar, 1))); background: var(--color-bg-surface-3); overflow: hidden; }
+.lf-mjob__empty img { width: 100%; height: 100%; object-fit: cover; opacity: .4; }
+.lf-mjob__stage[data-dim] .lf-mjob__live { filter: saturate(.6) brightness(.82); }
+.lf-mjob__pct { font-size: 40px; line-height: 48px; font-weight: 600; }
+.lf-msteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--color-text-secondary); }
+.lf-mstep { display: flex; align-items: center; gap: 8px; }
+.lf-mstep[data-done] { color: var(--color-text-primary); }
+.lf-mstep[data-done] svg { color: var(--color-feedback-success); }
+.lf-mstep[data-now] { color: var(--color-text-primary); }
+.lf-mfacts { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 0; font-size: 14px; }
+.lf-mfacts dt { color: var(--color-text-secondary); }
+.lf-mfacts dd { margin: 0; text-align: right; }
+.lf-mtech { width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--color-border-subtle); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+
+/* ── 목록 */
+.lf-mmeters { display: grid; grid-template-columns: 1fr 1fr auto; gap: 24px; align-items: center; padding: 16px 20px; }
+.lf-mmeter { display: flex; flex-direction: column; gap: 8px; }
+.lf-mmeter__n { font-size: 16px; }
+.lf-mmeter[data-full] .lf-mmeter__n { color: var(--color-feedback-danger); }
+.lf-mtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-mtabs a { padding: 8px 12px; color: var(--color-text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.lf-mtabs a[aria-current] { color: var(--color-text-primary); border-color: var(--color-text-primary); }
+.lf-mgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.lf-mcard { display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-mcard__thumb { position: relative; display: grid; place-items: center; height: 200px; padding: 16px; background: var(--color-bg-surface-2); color: var(--color-text-tertiary); }
+.lf-mcard__frame { display: grid; place-items: center; max-width: 100%; max-height: 100%; height: 100%; overflow: hidden; border-radius: 2px; background: var(--color-bg-surface-3); }
+.lf-mcard__frame img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mcard[data-status="interrupted"] .lf-mcard__frame, .lf-mcard[data-status="cancelled"] .lf-mcard__frame, .lf-mcard[data-status="failed"] .lf-mcard__frame { opacity: .55; }
+.lf-mcard__len { top: 10px; left: 10px; }
+.lf-mcard__body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; }
+.lf-mcard__open { padding: 4px 8px; font-size: 13px; }
+.lf-mempty { align-items: center; text-align: center; padding: 40px 24px; }
+.lf-mempty p { max-width: 560px; }
+.lf-mempty__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--color-bg-surface-2); }
+.lf-msizes { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+.lf-msizes li { display: flex; flex-direction: column; gap: 8px; }
+.lf-msizes__box { display: block; height: 180px; border-radius: 4px; background: radial-gradient(circle at 50% 40%, #fbfaf7, #e2ded6); }
+.lf-msizes li:nth-child(3) .lf-msizes__box { height: 240px; }
+.lf-msizes li:nth-child(4) .lf-msizes__box { height: 140px; }
+.lf-mlist__cta { position: sticky; bottom: 0; padding: 12px 0; background: var(--color-bg-canvas); }
+
+/* ── 세 장 겹친 그림 · 카드 */
+.lf-mshow { position: relative; height: 340px; }
+.lf-mshow__card { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 12px; border-radius: 10px; box-shadow: 0 14px 40px rgb(0 0 0 / .35); color: #161616; }
+.lf-mshow__card[data-dark] { color: #fff; }
+.lf-mshow__model { position: absolute; inset: 10% 8% 26%; display: grid; place-items: center; }
+.lf-mshow__model img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; mix-blend-mode: multiply; opacity: .92; }
+.lf-mshow__card[data-dark] .lf-mshow__model img { mix-blend-mode: normal; }
+.lf-mshow__text { position: relative; display: flex; flex-direction: column; }
+.lf-mshow__text b { font-size: 14px; line-height: 18px; }
+.lf-mshow__text small { font-size: 9px; opacity: .7; }
+.lf-mshow__video { top: 10px; left: 10px; }
+.lf-mshow__a { left: 0; top: 30px; height: 240px; z-index: 1; }
+.lf-mshow__b { left: 30%; top: 0; height: 300px; z-index: 2; }
+.lf-mshow__c { left: 58%; top: 150px; height: 180px; z-index: 3; }
+.lf-mshow .lf-mshow__card { aspect-ratio: auto; }
+.lf-mshow__a { width: 192px; } .lf-mshow__b { width: 169px; } .lf-mshow__c { width: 180px; }
+
+/* ── Tools (TL01) */
+.lf-tools { display: flex; flex-direction: column; gap: 40px; padding-top: 48px; }
+.lf-tools__title, .lf-mlab__title { margin: 0; font-size: 36px; line-height: 44px; font-weight: 600; letter-spacing: -0.01em; }
+.lf-tools__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.lf-tool { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-bg-surface-1); }
+.lf-tool__art { display: grid; place-items: center; height: 340px; padding: 20px; background: var(--color-bg-surface-2); }
+.lf-tool__art .lf-mshow { width: 440px; max-width: 100%; height: 300px; }
+.lf-tool__body { display: flex; flex-direction: column; gap: 14px; padding: 28px; }
+.lf-tool__chip { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--color-border-subtle); border-radius: 999px; font-size: 13px; }
+.lf-tool__h { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
+.lf-tool__parts { display: flex; flex-direction: column; gap: 10px; width: 420px; max-width: 100%; }
+.lf-tool__parts ul { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-tool__parts li { display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--color-border-subtle); font-size: 14px; }
+.lf-tool__parts li:last-child { border-bottom: 0; }
+.lf-tool__parts li > span:first-child { width: 20px; height: 20px; border-radius: 4px; }
+.lf-tool__parts small, .lf-tool__file small { display: block; font-size: 12px; color: var(--color-text-secondary); }
+.lf-tool__file { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--color-border-subtle); border-radius: 8px; font-size: 13px; }
+.lf-tools__founding { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 32px; border: 1px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-bg-surface-1); }
+
+/* ── Media Lab 소개 (MED01) */
+.lf-mlab { display: flex; flex-direction: column; gap: 72px; padding-top: 48px; }
+.lf-mlab__hero { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 40px; align-items: center; }
+.lf-mlab__title { font-size: 44px; line-height: 52px; }
+.lf-mlab__lead { max-width: 520px; font-size: 16px; line-height: 24px; }
+.lf-mlab__sec { gap: 8px; }
+.lf-mlab__h { margin: 0 0 16px; font-size: 28px; line-height: 36px; font-weight: 600; }
+.lf-mlab__two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lf-mlab__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--color-bg-surface-2); }
+.lf-mlab__sizes { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+.lf-mlab__sizes li { display: flex; flex-direction: column; gap: 6px; }
+.lf-mlab__sizes .lf-mshow__card { position: relative; height: 240px; box-shadow: none; }
+.lf-mlab__sizes li:nth-child(3) .lf-mshow__card { height: 320px; }
+.lf-mlab__sizes li:nth-child(4) .lf-mshow__card { height: 170px; }
+.lf-mlab__steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.lf-mlab__steps li { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.lf-mlab__n { position: absolute; top: 20px; right: 20px; font-size: 24px; color: var(--color-text-secondary); }
+.lf-mlab__free { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding: 28px; }
+.lf-mlab__faq { max-width: 760px; }
+
+/* ── 샘플 체험 (MED02) */
+.lf-mtry { display: flex; flex-direction: column; gap: 16px; max-width: 1440px; margin: 0 auto; padding: 20px 40px 0; }
+.lf-mtry__banner { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; border-radius: 8px; font-size: 14px; background: var(--color-feedback-warning-bg); color: var(--color-text-primary); }
+.lf-mtry__banner svg { flex: none; color: var(--color-brand-fg); }
+.lf-mtry__banner a { white-space: nowrap; }
+.lf-mtry__grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.lf-mtry__samples { display: flex; flex-direction: column; gap: 10px; }
+.lf-mtry__list { display: flex; flex-direction: column; gap: 8px; }
+.lf-mtry__sample { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--color-border-subtle); border-radius: 10px; cursor: pointer; }
+.lf-mtry__sample[data-on] { border: 2px solid var(--color-text-primary); padding: 7px; }
+.lf-mtry__thumb { display: grid; place-items: center; flex: none; width: 64px; height: 48px; overflow: hidden; border-radius: 6px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-mtry__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mtry .lf-medit { grid-template-columns: minmax(0, 1fr) 360px; }
+.lf-mtry .lf-mstage { height: min(calc(100vh - 300px), 720px); } /* 안내 띠 · 경로만큼 낮춰 한 화면에 */
+.lf-mtry .lf-mbar { margin: 0; padding: 14px 0; }
+
+@media (max-width: 1100px) {
+  .lf-mworks, .lf-mgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lf-mtry__grid { grid-template-columns: minmax(0, 1fr); }
+  .lf-mtry__list { flex-direction: row; flex-wrap: wrap; }
+  .lf-mlab__hero { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .lf-medit, .lf-mtry .lf-medit { grid-template-columns: minmax(0, 1fr); grid-template-areas: "kind" "main" "side" "bar"; }
+  .lf-medit__kind { justify-self: stretch; }
+  .lf-mjob__grid { grid-template-columns: minmax(0, 1fr); }
+  .lf-mmeters { grid-template-columns: 1fr; gap: 14px; }
+  .lf-tools__grid, .lf-mlab__two, .lf-mlab__steps { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .lf-mcrumbs__back { display: inline-grid; }
+  .lf-mstage { min-height: 0; height: auto; aspect-ratio: auto; padding: 36px 12px 12px; }
+  .lf-mstage__box { max-width: 100%; }
+  .lf-mstage__hint { display: none; }
+  .lf-mstage__badge { left: 12px; right: auto; }
+  .lf-mbar { margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .lf-mbar > .ult-button { flex: 1 1 100%; }
+  /* Studio 본문은 휴대폰에서 스크롤 상자가 아니어서 sticky가 붙지 않는다 — 저장 막대(.lf-se__savebar)처럼 화면 아래에 고정 */
+  .lf-mnew .lf-mbar, .lf-mlist__cta { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; }
+  .lf-mlist__cta { z-index: 5; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-subtle); }
+  .lf-mnew { padding-bottom: 132px; }
+  .lf-mlist { padding-bottom: 80px; }
+  .lf-mbar__sum { font-size: 14px; }
+  .lf-mbar--pick > a[data-variant="ghost"] { display: none; } /* 휴대폰은 위의 ‹ 로 돌아간다 */
+  .lf-maspects { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lf-maspect { grid-template-columns: 1fr; grid-template-areas: "shape" "ratio" "name"; justify-items: center; text-align: center; padding: 10px 4px; }
+  .lf-maspect[data-on] { padding: 9px 3px; }
+  .lf-maspect__ratio { justify-self: center; }
+  .lf-maspect__use { display: none; }
+  .lf-mworks, .lf-mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .lf-mcard__thumb { height: 150px; padding: 10px; }
+  .lf-mjob__stage { min-height: 0; padding: 12px; }
+  .lf-mjob__live, .lf-mjob__empty { height: min(56vh, calc((100cqw - 24px) / var(--ar, 1))); }
+  .lf-tools, .lf-mlab { padding-top: 16px; gap: 40px; }
+  .lf-tools__title, .lf-mlab__title { font-size: 28px; line-height: 36px; }
+  .lf-tool__art { height: 260px; }
+  .lf-tool__art .lf-mshow { transform: scale(.8); transform-origin: center; }
+  .lf-tools__founding { flex-direction: column; align-items: flex-start; padding: 20px; }
+  .lf-mshow { height: 300px; }
+  .lf-mtry { padding: 12px 16px 0; }
+  .lf-mtry__banner { justify-content: flex-start; font-size: 13px; }
+  /* 사이트 아래 탭 막대 위에 만들기 막대를 얹는다 */
+  .lf-mtry .lf-mbar { bottom: calc(61px + env(safe-area-inset-bottom)); margin: 0 -16px; padding: 12px 16px; }
+  .lf-mtry__sample { padding: 0 12px; height: 36px; border-radius: 999px; gap: 6px; }
+  .lf-mtry__sample[data-on] { padding: 0 11px; }
+  .lf-mtry__sample .lf-caption { display: none; }
+  .lf-mtry__thumb { display: none; }
+  .lf-mtry__list { gap: 6px; }
+  .lf-mlab__sizes { gap: 12px; }
+  .lf-mlab__sizes .lf-mshow__card { height: 150px; }
+  .lf-mlab__sizes li:nth-child(3) .lf-mshow__card { height: 200px; }
+  .lf-mlab__sizes li:nth-child(4) .lf-mshow__card { height: 110px; }
+}

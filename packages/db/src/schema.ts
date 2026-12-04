@@ -1268,3 +1268,37 @@ export const creatorFeedback = pgTable('creator_feedback', {
   index('creator_feedback_user_idx').on(t.userId, t.createdAt),
   index('creator_feedback_status_idx').on(t.status, t.createdAt),
 ]);
+
+// ── Media Lab 작업 (S2 · MED-01 ~ 07): 브라우저가 이미지 · 회전 영상을 만들기 전에 서버에 자리를 잡고(한도 확인) 끝나면 알린다.
+// 파일은 서버에 두지 않는다(만든 기기의 브라우저에만) — 이 표는 목록 · 이번 달 사용량 · 상태만. 한도 규칙은 apps/api/src/lib/media-jobs.ts
+// 사용량에 세는 것: ready, 그리고 소식이 끊기지 않은 rendering. failed · cancelled · interrupted는 세지 않는다
+export const MEDIA_JOB_STATUSES = ['rendering', 'ready', 'failed', 'cancelled', 'interrupted'] as const;
+export type MediaJobStatus = (typeof MEDIA_JOB_STATUSES)[number];
+export const mediaJobs = pgTable('media_jobs', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // 작품을 지워도 이번 달 사용량은 남는다
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<'image' | 'video'>().notNull(),
+  format: text('format').notNull(), // png · jpg · mp4 · webm (끝날 때 실제 형식으로)
+  aspect: text('aspect').notNull(), // 1:1 · 4:5 · 9:16 · 16:9
+  // 같은 설정으로 다시 만들기(Try again · Make another)에 쓰는 화면 설정: 배경 · 글자 · 카메라 · 속도 · 방향 · 크기
+  settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
+  status: text('status').$type<MediaJobStatus>().notNull().default('rendering'),
+  // 작업을 연 브라우저만 아는 값의 해시 — 끝 · 실패 · 진행 알림은 이것이 있어야 한다 (원문은 저장하지 않는다)
+  tokenHash: text('token_hash').notNull(),
+  progress: integer('progress').notNull().default(0), // 0 ~ 100
+  error: text('error'),
+  width: integer('width'),
+  height: integer('height'),
+  bytes: integer('bytes'),
+  heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  check('media_jobs_kind_check', sql`${t.kind} in ('image', 'video')`),
+  check('media_jobs_status_check', sql`${t.status} in (${sql.raw(MEDIA_JOB_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+  uniqueIndex('media_jobs_token_key').on(t.tokenHash),
+  index('media_jobs_user_idx').on(t.userId, t.createdAt),
+]);
