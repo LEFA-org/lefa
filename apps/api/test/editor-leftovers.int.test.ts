@@ -110,7 +110,7 @@ describe.skipIf(!url)('editor leftovers: links saved as one list, videos in the 
   });
 
   it('adds a video to the gallery: metadata stripped, size read from the file, poster kept, never the cover', async () => {
-    const r = await upload([['photos', new Blob([withGps(mp4)], { type: 'video/mp4' }), 'clip.mp4']], [['poster:0', new Blob([jpg], { type: 'image/jpeg' }), 'poster.jpg'], ['duration:0', '0.5']]);
+    const r = await upload([['photos', new Blob([new Uint8Array(withGps(mp4))], { type: 'video/mp4' }), 'clip.mp4']], [['poster:0', new Blob([jpg], { type: 'image/jpeg' }), 'poster.jpg'], ['duration:0', '0.5']]);
     expect(r).toMatchObject({ ok: true, message: 'Video added' });
     const [id] = await gallery();
     const [v] = await db.select().from(t.media).where(o.eq(t.media.id, id!));
