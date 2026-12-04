@@ -1,8 +1,9 @@
 import { AlertTriangle, Archive, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
-import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
-import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject, type ActionState } from '@/actions/studio';
+import { saveExternalLinks } from '@/actions/external-links';
+import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
 import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { VisibilityChoice } from '@/components/studio/VisibilityChoice';
 import { ShareButton } from '@/components/ShareButton';
@@ -15,7 +16,7 @@ import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPrevi
 import { InstructionsVersions } from '@/components/guide/InstructionsVersions';
 import { PartsEditor } from '@/components/parts/PartsEditor';
 import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
-import { ExternalLinks, linkIcon } from '@/components/studio/ExternalLinks';
+import { ExternalLinks, linkIcon, rowError, rowInput, rowsOf, sameRows, type LinkRow } from '@/components/studio/ExternalLinks';
 import { BackgroundField, KindField, PermissionFields, ProjectFields, RightsCheck, RotateFields, WhoSelect } from '@/components/studio/ProjectFields';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
@@ -39,9 +40,13 @@ const LABEL: Record<string, string> = { title: 'Title', description: 'Descriptio
 // 편집기 탭 (S1 · D1): 주소는 그대로 두고 ?tab=으로 고른다 (처음 탭은 주소에 적지 않는다)
 const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
 type TabKey = (typeof TABS)[number][0];
-// 저장 막대의 칸이 어느 탭에 있는지 — 다른 탭에서 고친 것도 그 탭에 점으로 보인다
-const FIELD_TAB: Record<string, TabKey> = { title: 'overview', description: 'overview', category: 'overview', tags: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
+// 저장 막대의 칸이 어느 탭에 있는지 — 다른 탭에서 고친 것도 그 탭에 점으로 보인다 (links = Links 탭의 줄들, 폼 칸이 아니다)
+const FIELD_TAB: Record<string, TabKey> = { links: 'links',  title: 'overview', description: 'overview', category: 'overview', tags: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
 const VISIBLE: Record<string, string> = { published: 'Everyone', draft: 'Only you', private: 'Only you', archived: 'Only you' };
+// 휴대폰에서 저장 막대가 늘 아래에 있는 탭 (WEM02 · WEM03). Parts · Publish는 그 탭의 막대(내보내기 · 공개)가 있다
+const PHONE_BAR: TabKey[] = ['overview', 'showcase', 'links'];
+/** 저장하지 못했을 때 (WE06): 링크 한 줄이 틀림 · 서버가 칸을 거절 · 연결이 끊김. 어느 경우든 고치던 값은 그대로 둔다 */
+type SaveFail = { kind: 'links'; error: string; row: string | null; name: string } | { kind: 'fields'; error: string } | { kind: 'network' };
 
 function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
   if (!form) return {};
@@ -107,12 +112,68 @@ export default function EditProject() {
   const [gen, setGen] = useState(0); // 버리기 · 저장 뒤 필드를 처음 값으로 다시 그린다
   useEffect(() => { const s = snapshotOf(form.current); setBase(s); setNow(s); }, [gen, p.updatedAt]);
   const touch = () => requestAnimationFrame(() => setNow(snapshotOf(form.current)));
-  const changed = Object.keys(LABEL).filter((k) => base[k] !== undefined && now[k] !== base[k]);
-  const [state, save, saving] = useActionState(async (s: ActionState, f: FormData) => {
-    const r = await updateProject(p.id, s, f);
-    if (r?.ok) { toast({ title: t('Changes saved'), tone: 'success' }); setGen((g) => g + 1); }
-    return r;
-  }, undefined);
+  const fields = Object.keys(LABEL).filter((k) => base[k] !== undefined && now[k] !== base[k]);
+
+  // ── Links 탭의 줄 (WE04): 저장 막대로 한 번에 저장한다. 저장한 뒤 다시 읽으면 서버 값으로 맞춘다 (고치는 중이면 그대로)
+  const linkBase = useMemo(() => rowsOf(externalLinks), [externalLinks]);
+  const [linkRows, setLinkRows] = useState(linkBase);
+  const prevBase = useRef(linkBase); const syncLinks = useRef(false);
+  useEffect(() => {
+    const sync = syncLinks.current; const prev = prevBase.current; // 갱신 함수는 나중에 돈다 — 지금 값을 잡아 둔다
+    setLinkRows((cur) => (sync || sameRows(cur, prev) ? linkBase : cur));
+    prevBase.current = linkBase; syncLinks.current = false;
+  }, [linkBase]);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set()); // 칸을 떠난 줄 — 그때부터 틀린 것을 보여 준다
+  const [showAll, setShowAll] = useState(false); // 저장을 누른 뒤에는 모든 줄
+  const [fail, setFail] = useState<SaveFail | null>(null);
+  const linksChanged = !sameRows(linkRows, linkBase);
+  const linkErrors: Record<string, string> = {};
+  for (const r of linkRows) {
+    const e = fail?.kind === 'links' && fail.row === r.key ? fail.error : showAll || (touched.has(r.key) && r.url.trim()) ? rowError(r) : null;
+    if (e) linkErrors[r.key] = e;
+  }
+  const badLinks = Object.keys(linkErrors).length;
+  const changeRows = (next: LinkRow[]) => {
+    setLinkRows(next);
+    // 서버가 돌려보낸 줄의 주소를 고치면 그 오류는 내린다
+    if (fail?.kind === 'links' && fail.row && next.find((r) => r.key === fail.row)?.url !== linkRows.find((r) => r.key === fail.row)?.url) setFail(null);
+  };
+  const changed = linksChanged ? [...fields, 'links'] : fields;
+
+  // ── 저장 (WE01 · WE04 · WE06): 링크 줄 → 폼 칸 순서로. 실패하면 고치던 값을 그대로 두고 무엇이 왜 안 됐는지와 다시 해 보기를 보여 준다
+  const [saving, startSave] = useTransition();
+  const firstBadLink = () => document.querySelector<HTMLInputElement>(`#se-panel-links [aria-invalid="true"], #se-panel-links li[data-invalid] input[data-link-url]`);
+  const saveAll = () => {
+    if (linksChanged && linkRows.some((r) => rowError(r))) {
+      setShowAll(true); setFail(null); goTab('links');
+      requestAnimationFrame(() => firstBadLink()?.focus());
+      return;
+    }
+    startSave(async () => {
+      try {
+        if (linksChanged) {
+          // 저장하면서 다시 읽은 줄(서버가 정리한 이름 · 새 id)로 맞춘다 — 다시 읽기가 이 함수보다 먼저 끝날 수도, 나중에 끝날 수도 있다
+          syncLinks.current = true;
+          const r = await saveExternalLinks(p.id, linkRows.map(rowInput)).catch((e) => { syncLinks.current = false; throw e; });
+          if (!r?.ok) {
+            syncLinks.current = false;
+            const row = r?.row != null ? linkRows[r.row] ?? null : null;
+            setFail({ kind: 'links', error: r?.error ?? 'Couldn’t save your links.', row: row?.key ?? null, name: row ? row.label.trim() || row.url.trim() : '' });
+            goTab('links'); return;
+          }
+        }
+        if (fields.length) {
+          const r = await updateProject(p.id, undefined, new FormData(form.current!));
+          if (!r?.ok) { setFail({ kind: 'fields', error: r?.error ?? 'Couldn’t save your changes.' }); return; }
+          setGen((g) => g + 1);
+        }
+        setFail(null); setShowAll(false); setTouched(new Set());
+        toast({ title: t('Changes saved'), tone: 'success' });
+      } catch { setFail({ kind: 'network' }); } // 연결이 끊겼거나 서버 오류 — 아무것도 잃지 않는다
+    });
+  };
+  const retry = () => form.current?.requestSubmit();
+  const discard = () => { setGen((g) => g + 1); setLinkRows(linkBase); setFail(null); setShowAll(false); setTouched(new Set()); };
   // 창을 닫거나 다른 화면으로 가기 전에 묻는다 (04-04)
   const guard = useUnsavedGuard(changed.length > 0);
 
@@ -129,9 +190,12 @@ export default function EditProject() {
   const hasBody = !!draftCover || !!p.current; // 공개하려면 사진(표지)이나 3D 모델 하나
   const checklist: [string, boolean][] = [[t('A title'), !!title.trim()], [t('A cover photo'), !!draftCover], [t('A category'), !!(now.category ?? p.category)], [t('A 3D model (optional)'), !!p.current]];
   const liveLinks = externalLinks.filter((l) => !l.hidden);
+  // Links 탭 오른쪽 미리보기 (WE04): 고치는 중인 줄 가운데 저장될 수 있는 것 그대로 (숨겨진 것 빼고)
+  const draftLinks = linkRows.filter((r) => !r.saved?.hidden && !rowError(r)).map((r) => ({ key: r.key, kind: r.kind, label: r.label.trim() || r.url.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]! }));
   // 탭의 점: 할 일이 남았거나(공개 전 점검 · 멈춘 업로드) 저장 안 한 칸이 그 탭에 있다
   const attention: Partial<Record<TabKey, 'todo' | 'unsaved'>> = {};
   for (const k of changed) attention[FIELD_TAB[k] ?? 'overview'] = 'unsaved';
+  if (fail?.kind === 'links' || badLinks) attention.links = 'todo';
   if (latest?.status === 'failed') attention.showcase = 'todo';
   if (!published && checklist.slice(0, 3).some(([, ok]) => !ok)) attention.publish = 'todo';
   const panel = (k: TabKey) => ({ role: 'tabpanel', id: `se-panel-${k}`, 'aria-labelledby': `se-tab-${k}`, hidden: tab !== k, className: 'lf-stack lf-se__panel' } as const);
@@ -150,7 +214,7 @@ export default function EditProject() {
   return (
     <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
       <RefreshWhile active={busy} ms={3000} />
-      <form id={FORM} ref={form} action={save} hidden />
+      <form id={FORM} ref={form} onSubmit={(e) => { e.preventDefault(); saveAll(); }} hidden />
       {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title }]} />
@@ -164,7 +228,14 @@ export default function EditProject() {
       </div>
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
       {created && <Alert tone="success" title={t('Work created')}>{t('Add photos below. Upload your 3D model in Showcase. It stays a draft until you publish.')}</Alert>}
-      {state?.error && <Alert tone="danger" title={state.error} />}
+      {(fail?.kind === 'fields' || fail?.kind === 'network') && (
+        <Alert tone="danger" title={t('Couldn’t save your changes')}>
+          <span className="lf-stack" style={{ gap: 8 }}>
+            <span>{fail.kind === 'fields' ? t(fail.error) : t('Check your connection and try again. Your edits are still here.')}</span>
+            <span className="lf-row" style={{ gap: 8 }}><Button size="sm" variant="secondary" onClick={retry} loading={saving}>{t('Try again')}</Button></span>
+          </span>
+        </Alert>
+      )}
       {pending && <UnpublishedChanges projectId={p.id} changes={pending} />}
 
       <Tabs value={tab} defaultValue="overview" onValueChange={goTab} className="lf-se__tabs">
@@ -316,19 +387,32 @@ export default function EditProject() {
 
       {/* ── Links (WE04): 어디서 더 구할 수 있는지 | 작품 페이지에서 보이는 모습 · 판매 상태 뜻 */}
       <div {...panel('links')}>
-        <div className={liveLinks.length ? 'lf-se__grid' : undefined}>
+        <div className={draftLinks.length ? 'lf-se__grid' : undefined}>
           <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
             <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Where else can people get this?')}</b><p className="lf-caption">{t('Add your store, Rebrickable page or any page. Lefa doesn’t sell or take payment — visitors leave Lefa and go to your page.')}</p></div></div>
-            <ExternalLinks projectId={p.id} links={externalLinks} />
+            {/* 저장하지 못했을 때 (WE06 Links · couldn’t save): 다른 줄은 그대로이고, 고치던 값도 남아 있다 */}
+            {fail?.kind === 'links' && (
+              <Alert tone="danger" title={t('Couldn’t save your links')}>
+                <span className="lf-stack" style={{ gap: 8 }}>
+                  <span>{fail.row ? t('“{name}”: {reason} Fix it and save again. Your other links are unchanged.', { name: fail.name || t('Link'), reason: t(fail.error) }) : `${t(fail.error)} ${t('Your links are unchanged.')}`}</span>
+                  <span className="lf-row" style={{ gap: 8 }}>
+                    {fail.row ? <Button size="sm" variant="secondary" onClick={() => document.querySelector<HTMLInputElement>(`#se-panel-links [data-link-url="${fail.row}"]`)?.focus()}>{t('Fix the link')}</Button>
+                      : <Button size="sm" variant="secondary" onClick={retry} loading={saving}>{t('Try again')}</Button>}
+                    <Button size="sm" variant="ghost" onClick={() => { setLinkRows(linkBase); setFail(null); setShowAll(false); }}>{t('Discard')}</Button>
+                  </span>
+                </span>
+              </Alert>
+            )}
+            <ExternalLinks rows={linkRows} onChange={changeRows} errors={linkErrors} onBlurRow={(k) => setTouched((s) => (s.has(k) ? s : new Set([...s, k])))} />
           </div>
-          {liveLinks.length > 0 && (
+          {draftLinks.length > 0 && (
             <aside className="lf-stack lf-se__rail" style={{ gap: 16 }}>
               <section className="lf-panel lf-stack" aria-label={t('How it looks on your work page')} style={{ gap: 12 }}>
                 <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('How it looks on your work page')}</h2>
                 <div className="lf-se__elsewhere">
                   <b>{t('Elsewhere')}</b>
-                  {liveLinks.map((l) => { const I = linkIcon(l.kind); return (
-                    <span key={l.id} className="lf-row" style={{ gap: 8 }}><I size={14} aria-hidden /><span className="lf-grow lf-clamp1">{l.label}</span>
+                  {draftLinks.map((l) => { const I = linkIcon(l.kind); return (
+                    <span key={l.key} className="lf-row" style={{ gap: 8 }}><I size={14} aria-hidden /><span className="lf-grow lf-clamp1">{l.label}</span>
                       <Tag color={l.kind === 'free' ? 'success' : l.kind === 'paid' ? 'warning' : 'neutral'}>{l.kind === 'free' ? t('Free') : l.kind === 'paid' ? t('Paid') : t.ctx('Not for sale', 'link')}</Tag></span>); })}
                   <span className="lf-caption">{t('Opens another site. Lefa isn’t involved in what happens there.')}</span>
                 </div>
@@ -402,10 +486,20 @@ export default function EditProject() {
         </div>
       </div>
 
-      {changed.length > 0 && (
-        <div className="lf-se__savebar" role="region" aria-label={t('Unsaved changes')}>
-          <span className="lf-row" style={{ gap: 8 }}><span className="lf-se__dot" />{t('Unsaved changes · {fields}', { fields: changed.map((k) => t(LABEL[k]!)).join(', ') })}</span>
-          <div className="lf-row"><Button variant="ghost" onClick={() => setGen((g) => g + 1)}>{t('Discard')}</Button><Button variant="primary" type="submit" form={FORM} loading={saving} onClick={saveClick}>{t('Save changes')}</Button></div>
+      {/* 저장 막대 (WE01 · WE04): 바뀐 칸 · 고칠 링크 수 · 저장 중 · 저장하지 못함(다시 해 보기). 휴대폰(WEM02 · 03)은 Overview · Showcase · Links에 늘 있다 */}
+      {(changed.length > 0 || fail || PHONE_BAR.includes(tab)) && (
+        <div className="lf-se__savebar" role="region" aria-label={changed.length ? t('Unsaved changes') : t('Save changes')}
+          data-idle={!changed.length && !fail ? true : undefined} data-phone={PHONE_BAR.includes(tab) ? true : undefined}>
+          {fail ? <span className="lf-se__savestate lf-se__savefail" data-failed role="alert"><AlertTriangle size={16} aria-hidden />{t('Couldn’t save')} · <button type="button" className="lf-link" onClick={retry}>{t('Retry')}</button></span>
+            : <span className="lf-row lf-se__savestate" style={{ gap: 8 }} role="status">
+              {saving ? t('Saving…') : changed.length > 0 && <><span className="lf-se__dot" />{[t('Unsaved changes · {fields}', { fields: changed.map((k) => t(k === 'links' ? 'Links' : LABEL[k]!)).join(', ') }), badLinks ? t.plural(badLinks, 'link needs fixing', 'links need fixing') : ''].filter(Boolean).join(' · ')}</>}
+            </span>}
+          <div className="lf-row">
+            <Button variant="ghost" onClick={discard} disabled={!changed.length || saving}>{t('Discard')}</Button>
+            <Button variant="primary" type="submit" form={FORM} loading={saving} disabled={!changed.length} onClick={saveClick}>
+              <span className="lf-se__savewide">{t('Save changes')}</span><span className="lf-se__savenarrow">{tab === 'links' ? t('Save links') : t('Save')}</span>
+            </Button>
+          </div>
         </div>
       )}
     </div>

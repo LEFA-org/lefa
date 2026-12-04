@@ -49,6 +49,7 @@ h1, h2, h3, p { margin: 0; }
 .lf-h2 { font-size: 18px; line-height: 28px; font-weight: 600; }
 .lf-panel { background: var(--color-bg-surface-1); border-radius: 12px; padding: 20px; }
 .lf-link { text-decoration: underline; text-underline-offset: 2px; }
+button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; } /* 글 속 단추도 링크처럼 */
 .lf-grow { flex: 1; min-width: 0; }
 .lf-two-col { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start; }
 @media (max-width: 1000px) { .lf-two-col { grid-template-columns: minmax(0, 1fr); gap: 24px; } }

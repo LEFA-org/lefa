@@ -70,6 +70,7 @@
 /* 저장 줄 (화면 아래에 붙는다) */
 .lf-pf-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 8px; margin: 0 -40px -80px; padding: 12px 40px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
 .lf-pf-bar__state { flex: 1; display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; color: var(--color-text-secondary); }
+.lf-pf-bar__state[data-failed] { color: var(--color-feedback-danger); } /* 저장하지 못함 (WE06): 다시 해 보기 */
 .lf-pf-bar__dot { width: 8px; height: 8px; flex: none; border-radius: 99px; background: var(--color-feedback-warning); }
 
 @media (max-width: 1100px) {
@@ -102,5 +103,7 @@
   .lf-pf-feat--add .lf-pf-pick { flex-direction: row; aspect-ratio: auto; height: 40px; border-style: solid; }
   .lf-pf-bar { margin: 0 -16px -80px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .lf-pf-bar__state, .lf-pf-bar > .ult-button[data-variant="ghost"] { display: none; }
+  .lf-pf-bar { flex-wrap: wrap; }
+  .lf-pf-bar__state[data-failed] { display: inline-flex; flex: 1 1 100%; }
   .lf-pf-bar > .ult-button[data-variant="primary"] { flex: 1; }
 }

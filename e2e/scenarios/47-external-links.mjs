@@ -1,4 +1,4 @@
-// 작품의 판매 · 받기 링크 (S1 · EXT): Studio에서 더하고(https만) 순서 · 상태를 바꾸고 → 공개 페이지의 "Elsewhere"가 /out을 거쳐 나간다 →
+// 작품의 판매 · 받기 링크 (S1 · EXT · WE04): Studio의 줄에서 더하고(https만) 순서 · 상태를 바꿔 저장 막대로 저장하고 → 공개 페이지의 "Elsewhere"가 /out을 거쳐 나간다 →
 // 사람이 누른 것만 Studio에 센다 → 다른 사람이 링크를 신고하고 운영자가 숨기면 공개 페이지에서 사라진다 → 프로필 링크는 이름 붙은 줄로 저장된다
 import { fileURLToPath } from 'node:url';
 import { editorTab, publishProject } from '../lib.mjs';
@@ -26,35 +26,35 @@ export default {
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
 
-    // Studio › Sales and download links: http는 받지 않는다 → https로 고쳐 추가
+    // Studio › Links (WE04): 줄을 더해 그 자리에서 고친다. http는 받지 않는다 → https로 고쳐 저장 막대로 한 번에
     await editorTab(p, 'Links');
     const links = p.getByRole('region', { name: 'Sales and download links' });
-    const addLink = async (type, name, url) => {
-      await links.getByRole('button', { name: 'Add a link' }).click();
-      const form = links.getByRole('form', { name: 'Add link' });
-      await form.getByLabel('Type').selectOption({ label: type });
-      await form.getByLabel('Name').fill(name);
-      await form.getByLabel('Link').fill(url);
-      await form.getByRole('button', { name: 'Add link' }).click();
-      return form;
+    const rows = links.getByRole('list', { name: 'Your links' }).locator(':scope > li');
+    const addLink = async (status, name, url) => {
+      await links.getByRole('button', { name: /^Add (a )?link$/ }).first().click();
+      const row = rows.last();
+      await row.getByLabel('Sale status').selectOption({ label: status });
+      await row.getByLabel('Name').fill(name);
+      await row.getByLabel('Link').fill(url);
+      await row.getByLabel('Name').focus(); // 칸을 떠나면 알려 준다
+      return row;
     };
-    const form = await addLink('Paid', gumroad, 'http://gumroad.com/l/e2e-castle');
-    await form.getByText('Links need to start with https://.').waitFor({ timeout: 5000 });
-    await form.getByLabel('Link').fill('https://gumroad.com/l/e2e-castle');
-    await form.getByRole('button', { name: 'Add link' }).click();
-    await links.getByRole('listitem', { name: gumroad }).waitFor({ timeout: 8000 });
-    await addLink('Free download', 'Rebrickable', 'rebrickable.com/mocs/MOC-47/');
+    const first = await addLink('Paid', gumroad, 'http://gumroad.com/l/e2e-castle');
+    await first.getByText('Links need to start with https://.').waitFor({ timeout: 5000 });
+    await first.getByLabel('Link').fill('https://gumroad.com/l/e2e-castle');
+    await addLink('Free', 'Rebrickable', 'rebrickable.com/mocs/MOC-47/');
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Changes saved').waitFor({ timeout: 8000 });
     await links.getByRole('listitem', { name: 'Rebrickable' }).waitFor({ timeout: 8000 });
-    expect((await links.getByRole('listitem', { name: 'Rebrickable' }).innerText()).includes('rebrickable.com · Free download'), 'the free link does not show its host and type');
+    expect(await links.getByRole('listitem', { name: 'Rebrickable' }).getByLabel('Link').inputValue() === 'https://rebrickable.com/mocs/MOC-47/', 'the free link was not saved as https');
 
-    // 순서: Rebrickable을 위로, Gumroad는 품절로
-    await links.getByRole('button', { name: 'Move Rebrickable up' }).click();
+    // 순서: Rebrickable을 위로(손잡이 + ↑), Gumroad는 품절로
+    await links.getByRole('button', { name: 'Move Rebrickable', exact: true }).focus();
+    await p.keyboard.press('ArrowUp');
+    await links.getByRole('listitem', { name: gumroad }).getByLabel('Sale status').selectOption({ label: 'Sold out' });
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Changes saved').waitFor({ timeout: 8000 });
     await p.waitForFunction((g) => [...document.querySelectorAll('[aria-label="Your links"] > li')].map((li) => li.getAttribute('aria-label'))[1] === g, gumroad, { timeout: 8000 });
-    await links.getByRole('button', { name: `Edit ${gumroad}` }).click();
-    const edit = links.getByRole('form', { name: 'Save link' });
-    await edit.getByLabel('Status').selectOption({ label: 'Sold out' });
-    await edit.getByRole('button', { name: 'Save link' }).click();
-    await links.getByRole('listitem', { name: gumroad }).getByText('Paid · Sold out').waitFor({ timeout: 8000 });
     await shot(p, 'studio');
     await publishProject(p);
     await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 10000 });
@@ -83,7 +83,7 @@ export default {
     await visitor.close();
     await p.goto(`${base}/studio/projects/${projectId}?tab=links`);
     await links.getByRole('listitem', { name: 'Rebrickable' }).getByText('1 click').waitFor({ timeout: 8000 });
-    expect(await links.getByRole('listitem', { name: gumroad }).getByText('0 clicks').count() === 1, 'the untouched link has clicks');
+    expect(!(await links.getByRole('listitem', { name: gumroad }).getByText(/clicks?$/).count()), 'the untouched link has clicks');
 
     // 다른 사람이 Gumroad 링크를 신고 → 운영자가 숨긴다 → 공개 페이지에서 사라지고, 주인은 Studio에서 사유를 본다
     const fan = await signIn('theo@lefa.local');
