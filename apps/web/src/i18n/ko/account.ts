@@ -98,6 +98,10 @@ export const account: Catalog = {
   'Last used': '마지막 사용',
   'Read only': '읽기 전용',
   'Never|used': '쓴 적 없음',
+  // 거절된 Sync (PT05 "Not your project")
+  'Not your project': '내 프로젝트가 아니에요',
+  'A Litor project isn’t in this account': '이 계정에 없는 Litor 프로젝트예요',
+  '{device} tried to sync it on {date}. It belongs to another account, or it was deleted. Sign in to Litor with the account that owns it, or save a copy as a new project in Litor.': '{device}이(가) {date}에 동기화하려 했어요. 다른 계정의 것이거나 삭제된 프로젝트예요. 그 프로젝트의 계정으로 Litor에 로그인하거나, Litor에서 사본을 새 프로젝트로 저장하세요.',
   'Revoke “{name}”? Anything using it stops working.': '“{name}” 토큰을 폐기할까요? 이 토큰을 쓰는 곳은 더 이상 작동하지 않아요.',
   Revoke: '폐기',
   'API reference': 'API 참고',

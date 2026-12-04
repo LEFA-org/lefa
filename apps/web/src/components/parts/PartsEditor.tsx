@@ -1,7 +1,7 @@
 import { Box, CircleCheck, Download, Info, RefreshCw, Tag as TagIcon } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, Button, Chip, Progress, SearchInput } from 'ultima-ds';
-import { undoPart } from '@/actions/part-checks';
+import { dismissRefusedSync, undoPart } from '@/actions/part-checks';
 import { cancelUpload, makeCurrent, retryRevision } from '@/actions/studio';
 import { CheckPanel, EstimatePanel, EstimateSummary, ExportDialog, History, LitorSoon, reasonShort } from '@/components/parts/PartChecks';
 import Link from '@/components/Link';
@@ -11,6 +11,7 @@ import { useT } from '@/lib/i18n';
 import { Tag } from '@/ui';
 import type { CheckStatus } from '@api/lib/parts/check';
 import type { EditorLine, PartsEditor as Data, VersionState } from '@api/lib/queries/part-checks';
+import type { ProjectRefusedSync } from '@api/lib/refused-syncs';
 import '@/styles/parts-check.css';
 
 // Studio › Work › Parts (D3 · PT01 · PT05 · PT06 · PTM01): BrickLink에 맞춘 부품 목록, 줄마다 확인 · 바꾸기 · 되돌리기(PT02),
@@ -83,6 +84,21 @@ function VersionCards({ v, projectId }: { v: VersionState; projectId: string }) 
   );
 }
 
+/** PT05 "Someone was ahead": Litor가 오래된 버전에서 보낸 Sync가 거절됐다 — 다음 Sync가 받아들여지거나 닫으면 사라진다 (lib/refused-syncs) */
+function RefusedSync({ r, projectId }: { r: ProjectRefusedSync; projectId: string }) {
+  const t = useT();
+  return (
+    <section className="lf-panel lf-stack lf-pc__card" aria-label={t('Someone was ahead')}>
+      <Alert tone="warning" title={t('Litor sent changes made from version {v}', { v: r.base })}>{t('Version {v} is newer, so nothing was replaced. In Litor, sync again to get version {v} first, or send yours as a new version.', { v: r.latest })}</Alert>
+      <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+        <LitorSoon label={t('Open in Litor')} />
+        <ActionButton variant="ghost" action={dismissRefusedSync.bind(null, projectId)}>{t('Dismiss')}</ActionButton>
+        <span className="lf-caption">{t('From {device} · {date}', { device: r.device, date: t.date(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}</span>
+      </div>
+    </section>
+  );
+}
+
 /** 표가 없는 상태 (PT06): 모델 없음 · 처음 읽는 중 · 목록을 못 만듦 */
 function NoList({ v, onShowcase }: { v: VersionState | null; onShowcase: () => void }) {
   const t = useT();
@@ -106,8 +122,9 @@ function NoList({ v, onShowcase }: { v: VersionState | null; onShowcase: () => v
   return null;
 }
 
-export function PartsEditor({ projectId, title, parts, version, prices, hidden, who, onShowcase }: {
+export function PartsEditor({ projectId, title, parts, version, refused, prices, hidden, who, onShowcase }: {
   projectId: string; title: string; parts: Data | null; version: VersionState | null; prices: boolean;
+  /** Litor의 마지막 거절된 Sync (오래된 base) */ refused: ProjectRefusedSync | null;
   /** 방문자에게 부품 목록이 보이지 않는다 (Publish › Rights) */ hidden: boolean;
   /** Who can see the parts list (저장 막대 폼의 칸) */ who: ReactNode; onShowcase: () => void;
 }) {
@@ -142,6 +159,7 @@ export function PartsEditor({ projectId, title, parts, version, prices, hidden, 
           </div>
         )}
       </div>
+      {refused && <RefusedSync r={refused} projectId={projectId} />}
       {version && <VersionCards v={version} projectId={projectId} />}
       {!parts ? <NoList v={version} onShowcase={onShowcase} /> : <>
         <div className="lf-pc__kpis">

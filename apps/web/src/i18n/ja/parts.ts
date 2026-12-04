@@ -88,6 +88,11 @@ export const parts: Catalog = {
   'This colour has no BrickLink match. Pick the BrickLink colour to buy.': 'この色はBrickLinkに対応する色がありません。購入するBrickLinkの色を選んでください。',
   'This part isn’t in the LDraw library, so Lefa can’t find its BrickLink number. Enter it if you know it.': 'このパーツはLDrawライブラリにないため、LefaはBrickLink番号を見つけられません。わかる場合は入力してください。',
   'Coming with Litor': 'Litorの対応とともに提供予定',
+  // 거절된 Sync (PT05 "Someone was ahead")
+  'Someone was ahead': '先に新しいバージョンがありました',
+  'Litor sent changes made from version {v}': 'Litorがバージョン{v}をもとにした変更を送りました',
+  'Version {v} is newer, so nothing was replaced. In Litor, sync again to get version {v} first, or send yours as a new version.': 'バージョン{v}のほうが新しいため、何も置き換えていません。Litorでもう一度同期してバージョン{v}を先に受け取るか、手元のものを新しいバージョンとして送ってください。',
+  'From {device} · {date}': '{device}・{date}',
   'Your earlier choices were kept for parts that are still in the model.': 'モデルに残っているパーツは、以前の選択がそのまま使われます。',
   'You undid your choice for {name}': '{name}の選択を取り消しました',
   'Was {was}.': '以前：{was}。',

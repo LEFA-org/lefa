@@ -38,8 +38,10 @@ export function clearRefusedSync(projectId: string): void {
   quietly('clear', db.delete(refusedSyncs).where(eq(refusedSyncs.projectId, projectId)));
 }
 
+export type ProjectRefusedSync = { at: string; base: number; latest: number; device: string };
+
 /** Parts 탭 (주인만): 이 작품에 남은 거절 — 지금 주인이 보낸 것만, 보관 기간 안 */
-export async function projectRefusedSync(ownerId: string, projectId: string) {
+export async function projectRefusedSync(ownerId: string, projectId: string): Promise<ProjectRefusedSync | null> {
   const [r] = await db.select({ at: refusedSyncs.at, base: refusedSyncs.base, latest: refusedSyncs.latest, device: refusedSyncs.device }).from(refusedSyncs)
     .where(and(eq(refusedSyncs.projectId, projectId), eq(refusedSyncs.userId, ownerId), gt(refusedSyncs.at, since())));
   return r ? { at: r.at.toISOString(), base: r.base ?? 0, latest: r.latest ?? 0, device: r.device } : null;
