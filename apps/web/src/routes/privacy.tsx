@@ -22,6 +22,7 @@ export default function Privacy() {
         <li>{t('The parts you add to My parts and your Wanted Lists, visible only to you.')}</li>
         <li>{t('Reports you send, appeals and support requests, with the email you give us. People you report never see who reported them.')}</li>
         <li>{t('Tokens that connect Litor or scripts to your account, stored only as hashes.')}</li>
+        <li>{t('When a Sync from Litor is refused — someone was ahead on your work, or the work isn’t yours — the last refusal and the name of the connection that sent it (such as “Litor on …”), so we can show it to you. It’s removed after 30 days, when a Sync goes through, or when you dismiss it.')}</li>
         <li>{t('A record of staff actions on reports, rights checks and accounts (an audit log), so that decisions can be traced.')}</li>
         <li>{t('Server logs of requests and errors — time, the address requested, your browser type and error details, but no IP address (requests reach our servers through Cloudflare) — to fix problems and spot abuse.')}</li>
         <li>{t('Notification mail about activity on your work, only the kinds you leave on in Settings › Notifications. Mail about an action taken on your account or work is always sent.')}</li>
@@ -33,7 +34,7 @@ export default function Privacy() {
         <li>{t('Your IP address isn’t stored with your account or your sessions.')}</li>
         <li>{t('To limit abuse (sign-in attempts, sign-ups, comments) your IP address is held in short-lived counters, which are cleared after about a day.')}</li>
         <li>{t('Views are counted once per visitor per day using a one-way hash that changes every day. We store no IP address or browser details for it, and your own views of your work aren’t counted.')}</li>
-        <li>{t('Photos you upload lose their location and camera details (EXIF and similar) before they are saved.')}</li>
+        <li>{t('Photos and videos you upload lose their location, camera details and dates (EXIF and similar) before they are saved.')}</li>
         <li>{t('We don’t use advertising cookies or third-party analytics.')}</li>
       </ul>
 
@@ -106,6 +107,7 @@ export default function Privacy() {
         <li>{t('Your data download: 7 days.')}</li>
         <li>{t('Rate-limit counters: about a day.')}</li>
         <li>{t('Visit, sign-up and share counts: not decided yet (see below).')}</li>
+        <li>{t('Refused Litor Syncs: 30 days at most.')}</li>
         <li>{t('Your account data: until you delete your account, then removed right away (see above).')}</li>
         <li>{t('Backups: until they are replaced by newer ones.')}</li>
         <li>{t('Server logs: the request log is kept 14 days; error logs aren’t limited by time yet (see below).')}</li>
