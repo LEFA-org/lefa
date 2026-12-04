@@ -28,6 +28,10 @@ export default [
     route('u/:handle', 'routes/profile.tsx'),
     route(':at', 'routes/profile.tsx', { id: 'profile-at' }), // /@handle (@로 시작하지 않으면 404)
     route('parts', 'routes/parts.tsx'),
+    // 도구 (S2 · TL01): Media Lab 소개 · 로그인 없이 샘플로 해 보기
+    route('tools', 'routes/tools.tsx'),
+    route('tools/media', 'routes/tools-media.tsx'),
+    route('tools/media/try', 'routes/tools-media-try.tsx'),
     route('parts/:id', 'routes/part.tsx'),
     route('about', 'routes/about.tsx'),
     route('help', 'routes/help.tsx'),
@@ -83,6 +87,9 @@ export default [
       route('feedback', 'routes/studio-feedback.tsx'),
       route('instruction-reports', 'routes/studio-instruction-reports.tsx'),
       route('portfolio', 'routes/studio-portfolio.tsx'), // STUDIO_PORTFOLIO_PATH (lib/paths)
+      route('media', 'routes/studio-media.tsx'),
+      route('media/new', 'routes/studio-media-new.tsx'),
+      route('media/:jobId', 'routes/studio-media-job.tsx'),
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),
       route('import/new/:provider', 'routes/studio-import-source.tsx'),
