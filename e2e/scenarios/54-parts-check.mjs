@@ -57,7 +57,8 @@ export default {
     await checkBtn.focus(); await p.keyboard.press('Enter');
     const drawer = p.getByRole('dialog', { name: 'Check a part' });
     await drawer.waitFor({ timeout: 5000 });
-    expect(await drawer.evaluate((d) => d.contains(document.activeElement)), 'the focus is not inside the check panel');
+    // Drawer는 열린 다음 프레임(requestAnimationFrame)에 포커스를 옮긴다 — 그 한 프레임을 기다린다
+    expect(await p.waitForFunction(() => document.querySelector('[role=dialog]')?.contains(document.activeElement), null, { timeout: 3000 }).then(() => true, () => false), 'the focus is not inside the check panel');
     await drawer.getByText('Needs a check 1 of 2').or(drawer.getByText(/Needs a check \d of 2/)).first().waitFor();
     await drawer.getByText('Why it needs a check').waitFor();
     await p.keyboard.press('Escape');
