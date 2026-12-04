@@ -45,6 +45,7 @@ export default {
     await addLink('Free', 'Rebrickable', 'rebrickable.com/mocs/MOC-47/');
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 8000 });
+    await p.waitForFunction(() => !document.querySelector('.lf-se__savebar:not([data-idle])'), null, { timeout: 8000 }); // 저장한 줄로 맞춰졌다
     await links.getByRole('listitem', { name: 'Rebrickable' }).waitFor({ timeout: 8000 });
     expect(await links.getByRole('listitem', { name: 'Rebrickable' }).getByLabel('Link').inputValue() === 'https://rebrickable.com/mocs/MOC-47/', 'the free link was not saved as https');
 
