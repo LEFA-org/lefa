@@ -124,7 +124,7 @@ export type ApplicationTab = 'received' | 'approved' | 'rejected' | 'duplicate' 
 export const APPLICATION_TABS: ApplicationTab[] = ['received', 'approved', 'rejected', 'duplicate', 'all'];
 
 export async function opsApplications(tab: ApplicationTab, q = '') {
-  const search = q.trim().replace(/^@/, '').replace(/[%_]/g, '');
+  const search = q.trim().replace(/^@/, '').replace(/[\\%_]/g, (c) => `\\${c}`);
   const where = [tab === 'all' ? sql`true` : sql`a.status = ${tab}`];
   if (search) where.push(sql`(p.handle ilike ${`%${search}%`} or p.display_name ilike ${`%${search}%`} or exists (select 1 from unnest(a.links) l where l ilike ${`%${search}%`}))`);
   const rows = await db.execute(sql`select a.id, a.number, a.status, a.builds, a.links, a.created_at, p.handle, p.display_name, p.location, u.created_at as joined, ap.display_name as assignee,

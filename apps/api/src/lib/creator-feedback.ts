@@ -66,7 +66,7 @@ export type FeedbackTab = 'new' | 'read' | 'all';
 export async function opsFeedback(tab: FeedbackTab, kind?: string, q = '') {
   const where = [tab === 'new' ? sql`f.status = 'sent'` : tab === 'read' ? sql`f.status = 'read'` : sql`true`];
   if (kind && (CREATOR_FEEDBACK_KINDS as readonly string[]).includes(kind)) where.push(sql`f.kind = ${kind}`);
-  const search = q.trim().replace(/[%_]/g, '');
+  const search = q.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
   if (search) where.push(sql`(f.message ilike ${`%${search}%`} or p.handle ilike ${`%${search.replace(/^@/, '')}%`})`);
   const rows = await db.execute(sql`select f.id, f.kind, f.message, f.status, f.created_at, f.may_email, p.handle, p.display_name, pr.title as work, pr.id as work_id,
       (select storage_key from media where id = f.screenshot_media_id) as shot, ${foundingBadgeSql(sql`f.user_id`)} as founding

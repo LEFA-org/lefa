@@ -18,6 +18,9 @@
 .lf-fnd-faq { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
 .lf-fnd-faq__a { font-size: 14px; line-height: 21px; color: var(--color-text-secondary); }
 .lf-fnd-end { margin-bottom: 64px; }
+.lf-fnd .lf-land-cards li:first-child .lf-land-card__icon { color: var(--color-brand-fg); }
+/* 휴대폰 (FNDM01): 예시 카드 · 진행 단계는 줄인다 */
+@media (max-width: 759px) { .lf-fnd .lf-land-hero__art, .lf-fnd-howsec { display: none; } }
 
 /* 배지가 보이는 모습 (FND01 오른쪽 · FND04) */
 .lf-fnd-card { margin: 0; overflow: hidden; border-radius: 16px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }

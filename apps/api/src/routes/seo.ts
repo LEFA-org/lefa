@@ -7,7 +7,7 @@ import { projectPublic, suspended } from '@api/lib/visibility';
 
 /** 한 파일에 50,000개까지 (sitemap 규격). 넘치면 최근 것부터 */
 export const SITEMAP_LIMITS = { projects: 40_000, profiles: 9_000 } as const;
-const STATIC_PAGES = ['/', '/explore', '/creators', '/parts', '/about', '/help', '/terms', '/privacy', '/copyright'];
+const STATIC_PAGES = ['/', '/explore', '/creators', '/founding-creators', '/parts', '/about', '/help', '/terms', '/privacy', '/copyright'];
 // 로그인해야 보는 곳 · 개인 화면 · 끝없이 늘어나는 검색 결과는 읽지 않게
 const PRIVATE_PATHS = ['/studio', '/settings', '/library', '/notifications', '/orders', '/checkout', '/get-parts', '/connect', '/ops', '/welcome', '/reset', '/verify-email', '/search', '/api/'];
 

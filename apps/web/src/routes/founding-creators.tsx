@@ -56,7 +56,7 @@ export default function FoundingCreators() {
         <ul className="lf-fnd-cond__list">{conditionLines(t).map((c) => <li key={c}><CircleCheck size={16} aria-hidden />{c}</li>)}</ul>
       </section>
 
-      <section className="lf-land-sec" aria-labelledby="fnd-how">
+      <section className="lf-land-sec lf-fnd-howsec" aria-labelledby="fnd-how">
         <div className="lf-land-head"><span className="lf-land-eyebrow">{t('How it works')}</span><h2 id="fnd-how" className="lf-land-h2">{t('From applying to your first benefits.')}</h2></div>
         <ol className="lf-land-cards lf-fnd-how">
           {[['Apply', t('About 2 minutes. Tell us where we can see your builds.')], ['We review', t('The Lefa team reads every application. {n} days or less.', { n: FOUNDING.reviewDays })],

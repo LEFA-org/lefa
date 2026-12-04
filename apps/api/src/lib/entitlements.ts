@@ -193,7 +193,7 @@ const TAB_WHERE = (tab: OpsEntitlementTab, now: Date): SQL => {
 
 /** Ops › Entitlements 목록 (OPS-E1): 거르기 · @핸들 찾기 · 개수 */
 export async function opsEntitlements(tab: OpsEntitlementTab, q = '', now = new Date()) {
-  const search = q.trim().replace(/^@/, '').replace(/[%_]/g, '');
+  const search = q.trim().replace(/^@/, '').replace(/[\\%_]/g, (c) => `\\${c}`);
   const rows = await db.execute(sql`select e.id, e.user_id, e.kind, e.limit, e.period, e.source, e.starts_at, e.ends_at, e.revoked_at, e.note, e.revoke_reason,
       p.handle, p.display_name, a.number as app_number, cp.display_name as created_by_name
     from entitlements e join profiles p on p.user_id = e.user_id left join creator_applications a on a.id = e.application_id left join profiles cp on cp.user_id = e.created_by

@@ -37,7 +37,7 @@ describe.skipIf(!url)('founding creators, entitlements and feedback', () => {
     ent = await import('../src/lib/entitlements'); cfg = await import('../src/lib/founding-config');
     for (const name of ['ana', 'ben', 'cy', 'dee', 'staff', 'staff2'] as const) {
       const [u] = await db.insert(t.users).values({ email: `fnd-${name}-${stamp}@t.local`, passwordHash: 'x', role: name.startsWith('staff') ? 'staff' : 'member' }).returning();
-      const handle = `fnd-${name}-${stamp}`;
+      const handle = `fnd_${name}_${stamp}`; // 밑줄: Ops 찾기가 _ · %를 글자 그대로 찾는지
       await db.insert(t.profiles).values({ userId: u!.id, displayName: `Fnd ${name}`, handle });
       const cookie = randomBytes(24).toString('base64url');
       await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
@@ -174,6 +174,8 @@ describe.skipIf(!url)('founding creators, entitlements and feedback', () => {
       const list = (await load('ops-applications', '/ops/applications', {}, who.staff, { s: 'received', q: who.cy.handle })).data;
       expect(list.rows.map((r: { id: string }) => r.id)).toEqual([app.id]);
       expect((await load('ops-applications', '/ops/applications', {}, who.staff, { q: 'flickr.com/photos/cy' })).data.rows.map((r: { id: string }) => r.id)).toContain(app.id);
+      // 찾는 말의 % · _는 글자 그대로 (모두 맞추는 와일드카드가 아니다)
+      expect((await load('ops-applications', '/ops/applications', {}, who.staff, { q: '%' })).data.rows).toEqual([]);
       const d = (await load('ops-application', `/ops/applications/${app.id}`, { id: app.id }, who.staff)).data.a;
       expect(d).toMatchObject({ status: 'received', who: { handle: who.cy.handle } });
       expect((await rpc('founding', 'assignApplication', [app.id], who.staff)).data).toEqual({ ok: true });
