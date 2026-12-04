@@ -1112,7 +1112,10 @@ export const buildRecordMedia = pgTable('build_record_media', {
 export const ANALYTICS_EVENT_KINDS = [
   'landing_view', 'signup_completed', 'import_completed', 'work_published', 'media_rendered', 'media_downloaded',
   'share_clicked', 'external_link_clicked', 'parts_exported', 'work_view', 'profile_view',
+  'post_view', 'parts_viewed', // S3 · Analytics: 게시물을 연 방문자, 작품의 Parts 탭을 연 방문자 (둘 다 하루 한 사람 한 번)
 ] as const;
+/** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049가 이 목록을 쓴다 */
+export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed'] as const;
 export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
 export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile'] as const;
 export type AnalyticsTargetKind = (typeof ANALYTICS_TARGET_KINDS)[number];
@@ -1130,6 +1133,8 @@ export const analyticsEvents = pgTable('analytics_events', {
   campaign: text('campaign'),
   country: text('country'), // ISO-2 (CF-IPCountry), 모르면 null
   detail: text('detail'), // 짧은 보충: 외부 링크는 도착지 호스트, 공유는 방법, 내보내기는 형식
+  // 작품 외부 링크를 누른 것이면 그 링크 (S3 · 링크별 · 기간별 클릭). 링크를 지워도 숫자는 남도록 FK 없음 — external_links.clicks는 누적 그대로
+  linkId: uuid('link_id'),
   createdAt: createdAt(),
 }, (t) => [
   check('analytics_events_kind_check', sql`${t.kind} in (${sql.raw(ANALYTICS_EVENT_KINDS.map((k) => `'${k}'`).join(', '))})`),
@@ -1138,7 +1143,7 @@ export const analyticsEvents = pgTable('analytics_events', {
   index('analytics_events_target_idx').on(t.targetKind, t.targetId, t.day),
   // 조회류는 한 사람이 그날 한 번 (page_views의 기본키와 같은 뜻). visitor가 없으면 거르지 않는다
   uniqueIndex('analytics_events_daily_once_idx').on(t.kind, t.day, t.visitor, sql`coalesce(${t.targetId}, '00000000-0000-0000-0000-000000000000'::uuid)`)
-    .where(sql`${t.kind} in ('landing_view', 'work_view', 'profile_view') and ${t.visitor} is not null`),
+    .where(sql`${t.kind} in (${sql.raw(ANALYTICS_DAILY_ONCE_KINDS.map((k) => `'${k}'`).join(', '))}) and ${t.visitor} is not null`),
 ]);
 
 // ── 외부 링크 (S1 · EXT-01 ~ 07): 작품을 받거나 살 수 있는 다른 곳 (Rebrickable · Gumroad …). 판매는 LEFA 밖에서 — 우리는 링크만 건다.
