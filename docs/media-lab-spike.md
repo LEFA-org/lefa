@@ -1,0 +1,80 @@
+# Media Lab 사전 시험 (S2-00, 2026-12-04)
+
+Media Lab의 이미지 · 회전 영상을 **브라우저에서** 만들 수 있는지, 얼마나 걸리고 얼마나 큰지 실제 Chromium으로 잰 기록이다. 결론부터:
+
+- **된다.** GPU가 있는 기기에서 1080×1350 PNG는 0.1초 안팎, 1080×1920 · 5초 · 30fps H.264 MP4는 1초 안팎(실시간의 6배쯤 빠름)이다. 가장 큰 샘플(Voltron, 2,317부품)도 같다.
+- **MP4는 WebCodecs(H.264) + mediabunny로 만든다.** 헤드리스 Playwright Chromium에서도 H.264 인코더가 있다(E2E가 MP4 경로를 실제로 돈다).
+- **WebM 대체는 두 단계다.** WebCodecs VP9 → WebM이 1순위(MP4보다 조금 느리고 파일은 작다), 그것도 없으면 MediaRecorder. **MediaRecorder는 그리기가 실시간보다 느리면 깨진 파일을 만든다**(아래 소프트웨어 GL: 5초짜리가 0.2 ~ 0.6초로 기록됨). 그래서 앱은 만든 파일의 머리를 브라우저에서 읽어 길이 · 크기 · 코덱을 확인하고, 맞지 않으면 실패로 처리한다(한도에 세지 않음).
+- **GPU가 없는 기기(소프트웨어 GL)는 영상이 매우 느리다**: Voltron 5초 MP4에 174초, 720p로 줄여도 136초. 이미지는 1초 안팎이라 괜찮다. 서버에서 헤드리스로 그리면 바로 이 경우다(운영 서버는 GPU 없는 2 vCPU) — **서버 렌더는 하지 않는다**는 결정을 숫자가 받친다.
+- 실제 휴대폰은 재지 못했다. 아래 "모바일"은 이 Mac의 GPU · 하드웨어 인코더에 CPU만 4배 느리게 한 흉내다. **출시 게이트의 "모바일 기기 3종에서 MP4 생성 확인"은 남아 있다.**
+
+```
+node scripts/media-spike.mjs [--only gpu|mobile|software] [--model car|voltron]
+```
+
+- **모델:** 시드의 3D 샘플 두 개를 그 자리에서 litor-pack으로 변환한다 — Sample Car(61부품, 삼각형 20,317개, glb 0.9MB)와 Litor 샘플 Voltron(2,317부품, 파일의 삼각형 936,752개, glb 10.8MB). Voltron이 가장 큰 샘플이다.
+- **측정 페이지:** `apps/web/perf/media-harness.ts`를 esbuild로 묶는다. **앱과 같은 코드**(`apps/web/src/lib/media/render.ts` — 배경 · 그림자 · 글자 합성, WebCodecs · MediaRecorder 경로)와 같은 뷰어(`@lefa/viewer`)를 쓴다. 측정 서버는 사이트와 같은 CSP를 붙인다(로컬 http라 `upgrade-insecure-requests`만 뺌) — CSP에 걸리면 page errors에 찍힌다. **모든 측정에서 page errors 0.**
+- **확인:** 만든 파일은 `.perf/media/out/`에 남고, `apps/api/src/lib/media-files.ts`로 머리를 읽어 형식 · 크기 · 코덱 · 프레임 수 · 길이를 확인했다(아래 표의 값이 그 결과).
+- **브라우저:** Playwright Chromium 156.0.8078.4.
+  - gpu: `--use-angle=metal`, GPU `ANGLE Metal Renderer: Apple M5`, 1440×900 · 배율 2
+  - mobile: iPhone 13 흉내(390×664, 배율 3, 터치) + CPU 4배 느리게. GPU · 인코더는 이 Mac 그대로
+  - software: `--use-angle=swiftshader` (GPU 없는 기기 · 헤드리스 서버와 같은 소프트웨어 GL)
+- **메모리:** 이 스크립트가 띄운 Chromium 프로세스 전체의 RSS를 150ms마다 잰 최고값(GPU 프로세스 포함), JS 힙은 CDP `Performance.getMetrics`.
+
+## 결과
+
+시간은 ms. 영상은 9:16, 한 바퀴 5초 · 30fps(150프레임), "studio light" 배경 + 작품 이름 · 창작자 이름. 이미지 시간은 출력 크기로 그리기 + 합성 + 인코딩(toBlob)까지.
+
+### Voltron (2,317부품, 가장 큰 샘플)
+
+| | gpu | mobile (CPU ×4) | software GL |
+| --- | --- | --- | --- |
+| 모델 불러오기 (로컬, 네트워크 제외) | 98 | 290 | 877 |
+| PNG 4:5 1080×1350 | 55 (1.05MB) | 151 | 837 |
+| JPG 4:5 1080×1350 | 48 (0.15MB) | 78 | 1,205 |
+| PNG 9:16 1080×1920 | 82 (1.36MB) | 191 | 1,327 |
+| **MP4 H.264 1080×1920** | **737** (8.28MB) | **943** (9.15MB) | **173,911** (10.04MB) |
+| MP4 H.264 720×1280 ("Try a smaller size") | 553 (5.06MB) | 1,169 (5.56MB) | 135,796 (6.19MB) |
+| WebM VP9 (WebCodecs) 1080×1920 | 1,099 (5.61MB) | 1,463 (5.61MB) | 162,354 (6.94MB) |
+| WebM MediaRecorder 1080×1920 | 5,037 (3.78MB, 4.97초) | 5,115 (3.78MB) | 93,506 → **0.17초짜리 깨진 파일** |
+| 브라우저 RSS 영상 전 → 최고 (MP4 / VP9) | 775 → 794 / 793 → 968MB | 770 → 772 / 707 → 882MB | 2,198 → 2,477 / 1,397 → 1,766MB |
+| JS 힙 (MP4 전 → 후) | 12.9 → 10.1MB | 14.1 → 10.1MB | 9.7 → 9.9MB |
+
+### Sample Car (61부품)
+
+| | gpu | mobile (CPU ×4) | software GL |
+| --- | --- | --- | --- |
+| PNG 4:5 1080×1350 | 61 (0.85MB) | 161 | 901 |
+| **MP4 H.264 1080×1920** | **858** (4.27MB) | **868** (4.95MB) | **49,971** (4.99MB) |
+| MP4 720×1280 | 550 (2.70MB) | 587 | 22,259 |
+| WebM VP9 (WebCodecs) | 956 (2.86MB) | 1,016 | 48,475 |
+| WebM MediaRecorder | 5,041 (3.31MB, 4.97초) | 5,060 | 29,458 → **0.64초짜리 깨진 파일** |
+| 브라우저 RSS 영상 전 → 최고 (MP4) | 526 → 547MB | 527 → 549MB | 707 → 969MB |
+
+### 파일 머리 (모든 프로필 공통)
+
+- MP4: `ftyp isom`, moov가 mdat 앞(fast start — 받자마자 재생), 영상 트랙 `avc1` 1080×1920 · 150프레임 · 5.0초, H.264 레벨 4.0(1080p) / 3.1(720p). 프로필은 High(100), 모바일 흉내에서는 Baseline(66) — 인코더가 고른다.
+- WebM: DocType `webm`, `V_VP9` 1080×1920, 길이 5.0초 (MediaRecorder는 4.97초, 소프트웨어 GL에서는 깨짐).
+- PNG: 1080×1350 · 1080×1920, IEND까지 온전. JPG: SOF의 크기 1080×1350.
+
+## 정한 것 (이 숫자를 근거로)
+
+| 항목 | 값 | 이유 |
+| --- | --- | --- |
+| 그리는 곳 | 브라우저 | 서버(GPU 없는 2 vCPU)는 소프트웨어 GL — 영상 하나에 수 분, 메모리 2GB 이상 |
+| 영상 1순위 | WebCodecs H.264 → MP4 (mediabunny, fast start) | 가장 빠르고 모든 앱이 받는다 |
+| 영상 2순위 | WebCodecs VP9 → WebM, 그다음 VP8 | 실시간에 묶이지 않는다 |
+| 영상 3순위 | MediaRecorder WebM (실시간) | WebCodecs가 아예 없는 브라우저만. 그리기가 느리면 깨지므로 머리를 확인해 실패로 돌린다 |
+| 영상 크기 (TBD) | 짧은 변 1080 (9:16 → 1080×1920), "Try a smaller size"는 720 | GPU 기기에서 실시간보다 6배 빠름 |
+| fps · 길이 (TBD) | 30fps, 한 바퀴 느리게 8초 · 보통 5초 · 빠르게 3초 | 5초 · 30fps를 쟀다. 8초는 같은 비율로 1.2초 남짓 |
+| 이미지 | 1080 폭(16:9는 1920×1080), PNG · JPG | 0.1초 안팎. 투명 배경은 PNG만 |
+| 결과 보관 | 서버에 올리지 않음 — 만든 기기의 브라우저(IndexedDB)에 며칠(TBD) | MED-12 라이브러리는 미정 |
+| 큰 모델 안내 | 2,000부품 넘으면 "This model is large" | Voltron(2,317)이 GPU에선 문제없지만 GPU 없는 기기에선 수 분 |
+
+숫자는 모두 `apps/api/src/lib/media-config.ts` 한 곳에 TBD 주석과 함께 있다.
+
+## 남은 것 · 모르는 것
+
+- **실제 휴대폰**(iPhone Safari · 중급 Android Chrome · 저가 Android)에서의 MP4 생성 시간 · 메모리 · 발열. Safari의 WebCodecs H.264 인코더는 지원하지만 이 측정은 Chromium뿐이다.
+- Firefox: WebCodecs는 있지만 H.264 인코딩 지원은 플랫폼마다 다르다 — 없으면 VP9 WebM으로 간다(코드 경로는 위와 같음, Firefox로 재지는 않았다).
+- 백그라운드 탭: 탭이 가려지면 브라우저가 타이머를 늦춘다. 앱은 5초마다 진행을 알리고 60초 넘게 소식이 없으면 "끊김"으로 본다(`staleAfterMs`). 휴대폰은 화면이 꺼지면 멈춘다 — 화면은 "Keep this screen on"으로 알린다.
