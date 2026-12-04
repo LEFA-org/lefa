@@ -72,7 +72,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, prices } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT();
   const latest = versions[0] ?? null;
@@ -378,7 +378,7 @@ export default function EditProject() {
 
       {/* ── Parts (D3 · PT01 ~ PT06): 부품 확인 · 내보내기 · 어림값 · Litor 버전 상태 | 누가 보는지 · 쇼케이스 / 조립 가능 */}
       <div {...panel('parts')}>
-        <PartsEditor projectId={p.id} title={p.title} parts={parts} version={partsVersion} prices={prices} hidden={p.permissions.viewParts !== 'everyone'} onShowcase={() => goTab('showcase')}
+        <PartsEditor projectId={p.id} title={p.title} parts={parts} version={partsVersion} refused={refusedSync} prices={prices} hidden={p.permissions.viewParts !== 'everyone'} onShowcase={() => goTab('showcase')}
           who={<WhoSelect name="viewParts" value={p.permissions.viewParts} label="Who can see the parts list" form={FORM} />} />
         <section className="lf-panel lf-stack lf-se__card" aria-label={t('Work type')}>
           <KindField initial={p.kind} form={FORM} onChange={touch} ready={p.buildable} />

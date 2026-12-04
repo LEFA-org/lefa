@@ -372,6 +372,13 @@
       "when": 1796395018008,
       "tag": "0052_video_posters",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796395100000,
+      "tag": "0053_refused_syncs",
+      "breakpoints": true
     }
   ]
 }

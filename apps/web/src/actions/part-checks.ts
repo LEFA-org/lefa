@@ -2,4 +2,4 @@
 import type * as M from '@api/actions/part-checks';
 import { rpc } from '@/lib/api';
 export type { CheckState } from '@api/actions/part-checks';
-export const { checkPart, undoPart } = rpc<typeof M>('part-checks');
+export const { checkPart, undoPart, dismissRefusedSync } = rpc<typeof M>('part-checks');

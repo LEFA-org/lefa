@@ -7,6 +7,7 @@ import { db } from '@api/lib/db';
 import { catalog } from '@api/lib/parts/catalog';
 import { BL_COLOURS, BL_ITEM, catalogMatch } from '@api/lib/parts/check';
 import { bom } from '@api/lib/queries/project';
+import { dismissRefusedSync as dismissRefused } from '@api/lib/refused-syncs';
 
 export type CheckState = { ok?: boolean; error?: string; message?: string } | undefined;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,4 +59,13 @@ export async function undoPart(projectId: string, part: string, color: number): 
   });
   done(projectId);
   return { ok: true, message: 'Your choice was undone.' };
+}
+
+/** Parts 탭의 "Someone was ahead"(PT05)를 닫는다. 작품의 주인만, 자기가 보낸 것만 */
+export async function dismissRefusedSync(projectId: string): Promise<CheckState> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  if (!(await ownWork(v.id, projectId))) return { error: 'Only the creator can do this.' };
+  await dismissRefused(v.id, projectId);
+  revalidatePath(`/studio/projects/${projectId}`);
+  return { ok: true };
 }

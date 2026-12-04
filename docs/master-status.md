@@ -302,6 +302,13 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 개인정보 | Human | 안내 초안 **v0.5**: 초대 링크 열기 · 가입 귀속 · `lefa_invite` 쿠키를 더함 — 법무 검토 전. 초대 쿠키가 동의가 필요한 쿠키인지도 법무가 본다 |
 | 남은 것 | Partial | Lefa가 멈춘(review) 링크를 Ops에서 보는 화면 없음(주인은 지우고 새로 만든다), 초대 숫자(5 · 50 · 90일 · 3 · 7일)는 사람이 정함, CSV 머리 · 항목 이름은 영어만 |
 
+## PT05 거절된 Sync — 브랜치 `pt05-refused-sync` (아직 main 아님)
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| PT05-R | Done | Litor의 Sync가 거절되면 마지막 하나를 남긴다(0053 `refused_syncs`, `lib/refused-syncs.ts`). 409 `base_conflict`는 작품마다 하나 → 편집기 Parts 탭 "Someone was ahead"(기기 이름 · 시각 · 닫기). 404 `not_found`는 작품이 아니라 보낸 계정에 하나(작품 id · 주인 없이) → Settings › Connections "Not your project". device는 토큰 이름, IP 없음, 30일 보관(워커 sweep), 받아들여진 Sync · 닫기로 지움. 응답을 정한 뒤 기다리지 않고 쓰며 실패해도 응답은 그대로, Idempotency-Key로 다시 보낸 요청은 기록을 늘리지 않는다. Litor 계약(openapi · contracts/litor) 그대로. 통합 `refused-sync.int.test.ts`, E2E 58 (`docs/litor-api.md` "Refused Syncs") |
+| PT05-R 다름 | Human | 프레임의 "It's linked to @brickdan on Lefa"는 만들지 않음(주인을 알려 줌), "Not your project"는 Parts 탭이 아니라 Settings › Connections에 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.
