@@ -30,6 +30,7 @@ import { ShareMenu, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
 import { UrlPagination } from '@/components/UrlPagination';
 import { apiLoader } from '@/lib/api.server';
+import { sendEvent } from '@/lib/events';
 import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Alert, Button, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
@@ -501,8 +502,9 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
   const [view, setView] = useState<PartsView>('all'); const [estimating, setEstimating] = useState(false); const t = useT();
   const file = (format: string) => `/api/projects/${projectId}/missing?all=1&format=${format}&rev=${revisionId}`;
+  // 내려받으면 창작자의 Analytics › Parts가 센다 (parts_exported — 본인 · 봇은 서버가 거른다)
   const dl = (format: string, label: ReactNode) => (
-    <a className="ult-button" data-variant="secondary" data-size="sm" href={file(format)} download><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{label}</span></a>
+    <a className="ult-button" data-variant="secondary" data-size="sm" href={file(format)} download onClick={() => sendEvent({ kind: 'parts_exported', target: { kind: 'project', id: projectId }, detail: format === 'bricklink' ? 'xml' : 'csv' })}><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{label}</span></a>
   );
   const e = checks?.estimate; const about = e && e.total !== null ? usd(t, e) : null;
   return (

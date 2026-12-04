@@ -82,6 +82,8 @@ describe.skipIf(!url)('part checks and overrides', () => {
     // 확인할 줄이 먼저
     expect(d.parts.lines.map((l: { status: string }) => l.status)).toEqual(['check', 'check', 'check', 'missing', 'matched']);
     expect(d.partsVersion).toMatchObject({ source: 'litor', current: { number: 1 }, newer: null });
+    const { linesNeedingCheck } = await import('../src/lib/queries/part-checks');
+    expect(await linesNeedingCheck(project)).toEqual({ need: 3, total: 5 });
   });
 
   it('only the owner can check or undo a part; a visitor or a logged-out person changes nothing', async () => {

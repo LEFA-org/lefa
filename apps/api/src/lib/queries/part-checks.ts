@@ -1,7 +1,7 @@
 // 부품 확인 (S3 · PT01 ~ PT07) — 읽기. 쓰기는 actions/part-checks.ts
 // 줄 키는 모델의 LDraw 부품 · 원래 색(lineKey)이라 버전이 바뀌어도 같은 줄이면 창작자가 고른 것이 그대로 다시 쓰인다
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
-import { analyticsEvents, partOverrideEvents, partOverrides, revisions } from '@lefa/db';
+import { analyticsEvents, partOverrideEvents, partOverrides, projects, revisions } from '@lefa/db';
 import type { Catalog } from '@lefa/pipeline/catalog';
 import { db } from '../db';
 import { catalog, colorInfo, partInfo } from '../parts/catalog';
@@ -161,4 +161,13 @@ export async function publicChecks(projectId: string, bomLines: BomLine[]): Prom
     out[l.key] = { state, reasons: state === 'checked' ? [] : l.reasons, could: state === 'unconfirmed' && partUnsure ? partOptions(cat, l.part).map((o) => o.item) : [] };
   }
   return { lines: out, unconfirmed, missing, checked, estimate: await costEstimate(lines) };
+}
+
+/** 지금 버전에서 창작자가 아직 확인하지 않은 줄 수와 전체 줄 수 (Analytics AN02 · AN06 "Lines that need a check: 4 of 318"). 목록이 없으면 null */
+export async function linesNeedingCheck(projectId: string): Promise<{ need: number; total: number } | null> {
+  const [p] = await db.select({ rev: projects.currentRevisionId }).from(projects).where(eq(projects.id, projectId));
+  const b = p?.rev ? await bom(p.rev).catch(() => null) : null;
+  if (!b) return null;
+  const { lines } = await checkedLines(projectId, b.lines);
+  return { need: lines.filter((l) => l.status === 'check').length, total: lines.length };
 }
