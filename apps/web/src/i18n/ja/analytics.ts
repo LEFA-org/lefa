@@ -29,6 +29,7 @@ export const analytics: Catalog = {
   'Where visitors came from': '訪問者の流入元', 'Visits to your works, posts and profile, by source': '作品・投稿・プロフィールへの訪問(流入元別)',
   'Guessed from the network, as a country code only': 'ネットワークから推定した国コードのみ', 'All countries': 'すべての国', Reactions: '反応', 'Works and posts': '作品と投稿',
   'Link clicks are people leaving Lefa through your links — not sales.': 'リンクのクリックは、あなたのリンクからLefaの外へ出た人です — 販売ではありません。',
+  'From Lefa': 'Lefa内から', 'Explore, search, feeds and other pages on Lefa': '探す・検索・フィードなどLefaのほかの画面',
   Direct: '直接', 'Other sites · {n}': 'その他のサイト · {n}', 'No visits from a known source in this period.': 'この期間、わかる流入元からの訪問はありません。',
   'Some visits aren’t shown: they came from sites too few to show even as a group.': '一部の訪問は表示していません: まとめても少なすぎるサイトからの訪問です。',
   'Unknown source': '不明な流入元', 'The visit had a source we couldn’t read. It isn’t mixed into Direct.': '読み取れない流入元が付いた訪問です。直接には混ぜていません。',

@@ -62,7 +62,7 @@
 | `parts_exported` | **아직 아무 데서도 보내지 않는다.** 공개 Parts 탭의 내보내기(S3 Parts)가 `detail`을 `xml` · `csv`로 보내면 Analytics › Parts가 센다 | |
 
 - SSR `FORWARD`(`apps/web/src/lib/api.server.ts`)에 `cf-ipcountry` · `referer`를 더했다. IP는 그대로 `client-ip.mjs`가 정한 값 하나만 간다.
-- 사이트 안에서 옮겨 다닌 조회의 referer는 우리 주소라 `direct`로 센다 (`APP_URL`의 호스트). 링크 위에 마우스를 올려 다음 화면을 미리 읽어도(React Router `prefetch="intent"`) 로더가 돌아 조회로 센다 — 예전 `page_views`와 같은 한계다.
+- 사이트 안에서 옮겨 다닌 조회의 referer는 우리 주소라 `lefa`("From Lefa")로 센다 — Direct와 섞지 않는다. 이름이 있는 칸과 같이 5 미만이면 묶인다.
 - **Views**(Analytics) = `work_view` + `post_view` + `profile_view`. 예전 `page_views`는 그대로 두고, 이 기간의 두 수(작품 · 게시물만)가 10 이상 · 20% 이상 다르면 Overview에 짧은 메모만 보인다.
 
 ### Studio › Analytics 집계 (`apps/api/src/lib/analytics.ts`, 로더 `studio-stats`)
@@ -71,7 +71,11 @@
 - 주인만: `requireViewer`로 그 사람의 `owner_id`만 읽고, 작품 하나(`?work=`)는 주인 것이 아니면 404.
 - **소량 집계 보호(서버)**: 이름이 있는 칸(나라 · 사이트/utm_source · 캠페인)은 5 미만이면 API 응답에 없다. 모은 한 줄(`grouped: {n, count}`)로만 오고, 그 줄도 5 미만이면 줄 · 합계에서 빠지고 `hidden: true`만 온다(몇인지는 주지 않는다). 앞 기간 값도 5 미만이면 `null`("New"). Direct · 미확인 유입 · 나라 모름은 장소 · 사이트를 가리키지 않아 그대로 준다.
 - 같은 곳의 여러 이름은 셀 때 하나로 합친다 (`instagram.com` · `l.instagram.com` · `utm_source=instagram` → `instagram` 등 — Tag a link의 이름). 저장한 값은 그대로.
-- 남은 위험: 목록마다 따로 거르므로, 기간 · 작품을 바꿔 가며 빼 보면 작은 수를 짐작할 수 있다 (나라는 전체 기간 목록만 있어 줄어든다). 더 막으려면 잡음(noise)이 필요하다.
+
+### 알려진 한계 (Known limits)
+
+- **미리 읽기도 조회로 센다.** 링크 위에 마우스를 올리면 React Router가 다음 화면 데이터를 미리 읽고(`prefetch="intent"`), 그때 로더가 돌아 조회가 남는다 — 누르지 않아도. 예전 `page_views`와 같은 한계이고, 미리 읽은 응답을 브라우저가 클릭 때 다시 쓰므로 미리 읽기를 빼면 데스크톱의 실제 방문 대부분을 놓친다.
+- **빼 보기로 작은 수를 짐작할 수 있다.** 소량 집계 보호는 목록(기간 · 작품 · 나라 · 유입처)마다 따로 하므로, 기간이나 작품을 바꿔 가며 빼 보면 5 미만인 칸의 수를 짐작할 수 있다 (나라는 작품별 목록이 없어 범위가 좁다). 완전히 막으려면 잡음(noise)을 더해야 한다 — 지금은 받아들인다.
 
 ## 필드 (`analytics_events`)
 
@@ -96,7 +100,7 @@
 
 1. `utm_source`가 있으면 그것 (소문자 · 공백은 `-` · 글자 숫자 `. _ -` 만 · 64자까지).
 2. 없으면 `referrer`의 **호스트만** (소문자 · `www.` · 포트 · 경로 · 검색어 · 계정 정보를 버림 · 100자까지).
-3. referrer가 비었거나 우리 사이트(`APP_URL`의 호스트와 그 하위)에서 온 것이면 `'direct'`.
+3. referrer가 비었으면 `'direct'`. 우리 사이트(`APP_URL`의 호스트와 그 하위)에서 온 것이면 `'lefa'` — Analytics의 "From Lefa" (S3부터. 그 전 행은 `'direct'`로 남아 있다).
 4. referrer가 있는데 읽을 수 없으면(`javascript:` · 깨진 값) `source = null` — **미확인 유입**. direct와 섞지 않는다.
 
 `medium` · `campaign`은 같은 방식으로 정리한 `utm_medium` · `utm_campaign`.

@@ -29,6 +29,7 @@ export const analytics: Catalog = {
   'Where visitors came from': '방문자가 온 곳', 'Visits to your works, posts and profile, by source': '내 작품 · 게시물 · 프로필 방문, 유입 경로별',
   'Guessed from the network, as a country code only': '네트워크로 짐작한 국가 코드만', 'All countries': '모든 국가', Reactions: '반응', 'Works and posts': '작품과 게시물',
   'Link clicks are people leaving Lefa through your links — not sales.': '링크 클릭은 내 링크로 Lefa 밖으로 나간 사람이에요 — 판매가 아니에요.',
+  'From Lefa': 'Lefa 안에서', 'Explore, search, feeds and other pages on Lefa': '둘러보기 · 검색 · 피드 등 Lefa의 다른 화면',
   Direct: '직접', 'Other sites · {n}': '그 밖의 사이트 · {n}곳', 'No visits from a known source in this period.': '이 기간에는 알 수 있는 유입 경로의 방문이 없어요.',
   'Some visits aren’t shown: they came from sites too few to show even as a group.': '일부 방문은 보여 주지 않아요: 묶어도 너무 적은 사이트에서 온 방문이에요.',
   'Unknown source': '알 수 없는 유입 경로', 'The visit had a source we couldn’t read. It isn’t mixed into Direct.': '읽을 수 없는 유입 경로가 붙은 방문이에요. 직접 방문에 섞지 않아요.',

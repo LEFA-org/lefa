@@ -9,7 +9,7 @@ describe.skipIf(!url)('studio analytics', () => {
   let wire: typeof import('../src/wire'); let an: typeof import('../src/lib/analytics'); let norm: typeof import('../src/lib/analytics-normalize');
   type Who = { id: string; cookie: string; handle: string };
   const stamp = Date.now();
-  const who: Record<'owner' | 'fan' | 'other' | 'quiet', Who> = {} as never;
+  const who: Record<'owner' | 'fan' | 'other' | 'quiet' | 'inner', Who> = {} as never;
   let work = ''; let draft = ''; let postId = ''; let linkId = '';
   type Opt = { ua?: string; ip?: string; headers?: Record<string, string> };
   const web = (path: string, as: Who | null, o2: Opt = {}) => {
@@ -40,7 +40,7 @@ describe.skipIf(!url)('studio analytics', () => {
   beforeAll(async () => {
     o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
     wire = await import('../src/wire'); an = await import('../src/lib/analytics'); norm = await import('../src/lib/analytics-normalize');
-    for (const n of ['owner', 'fan', 'other', 'quiet'] as const) who[n] = await person(n);
+    for (const n of ['owner', 'fan', 'other', 'quiet', 'inner'] as const) who[n] = await person(n);
     const mk = async (title: string, status: 'published' | 'draft') => (await db.insert(t.projects).values({ ownerId: who.owner.id, title, slug: `an-${title.replace(/\s/g, '-')}-${stamp}`, status, publishedAt: status === 'published' ? new Date() : null, permissions: t.DEFAULT_PERMISSIONS }).returning())[0]!.id;
     work = await mk('Steam Elephant', 'published'); draft = await mk('Secret draft', 'draft');
     const [rv] = await db.insert(t.revisions).values({ projectId: work, number: 1, source: 'litor', sourceFileKey: 'x', sourceFileName: 'a.litor', status: 'ready', packageKey: 'none', partCount: 12, publishedAt: new Date() }).returning();
@@ -91,6 +91,25 @@ describe.skipIf(!url)('studio analytics', () => {
       const clicks = (await events(who.owner.id)).filter((e) => e.kind === 'external_link_clicked');
       expect(clicks).toMatchObject([{ linkId, targetKind: 'project', targetId: work, detail: 'rebrickable.com' }]);
       expect((await db.select().from(t.externalLinks).where(o.eq(t.externalLinks.id, linkId)))[0]!.clicks).toBe(1);
+    });
+
+    it('counts a visit that came from another Lefa page as From Lefa, not Direct, under the same small-number rule', async () => {
+      const [w] = await db.insert(t.projects).values({ ownerId: who.inner.id, title: 'Inner work', slug: `an-inner-${stamp}`, status: 'published', publishedAt: new Date(), permissions: t.DEFAULT_PERMISSIONS }).returning();
+      const before = process.env.APP_URL; process.env.APP_URL = 'https://lefa.example';
+      try {
+        const from = (i: number) => ({ ip: `203.0.113.${100 + i}`, headers: { referer: 'https://lefa.example/explore?view=gallery' } });
+        for (let i = 0; i < 3; i++) await load('project', `/projects/${w!.id}`, { id: w!.id }, null, {}, from(i));
+        await settle(who.inner.id, 3);
+        expect((await events(who.inner.id)).map((e) => e.source)).toEqual(['lefa', 'lefa', 'lefa']);
+        let s = (await stats(who.inner)).data.overview.sources;
+        expect(s.direct.n).toBe(0); // Direct에 섞이지 않는다
+        expect(s.rows).toEqual([]); expect(s.hidden).toBe(true); // 3 < 5: 이름이 있는 칸과 같이 숨는다
+        for (let i = 3; i < 6; i++) await load('project', `/projects/${w!.id}`, { id: w!.id }, null, {}, from(i));
+        await settle(who.inner.id, 6);
+        s = (await stats(who.inner)).data.overview.sources;
+        expect(s.rows).toEqual([{ key: 'lefa', n: 6, prev: null }]);
+        expect(s.total).toBe(6);
+      } finally { if (before === undefined) delete process.env.APP_URL; else process.env.APP_URL = before; }
     });
 
     it('refuses a link id on anything but a link click', async () => {

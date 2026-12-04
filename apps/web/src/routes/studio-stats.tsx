@@ -1,4 +1,4 @@
-import { BarChart3, ChevronRight, Download, Eye, FileText, FolderOpen, Layers, MapPin, MousePointerClick, RefreshCw, Share2, UserRound, Globe, Link2, Search, CircleHelp, Copy, CircleX } from 'lucide-react';
+import { BarChart3, ChevronRight, Compass, Download, Eye, FileText, FolderOpen, Layers, MapPin, MousePointerClick, RefreshCw, Share2, UserRound, Globe, Link2, Search, CircleHelp, Copy, CircleX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isRouteErrorResponse, useLoaderData, useNavigation, useRouteError } from 'react-router';
 import { Button, EmptyState, NativeSelect, SegmentedControl, Skeleton, useToast } from 'ultima-ds';
@@ -193,7 +193,7 @@ function PanelHead({ id, title, sub, more }: { id: string; title: string; sub?: 
 }
 
 /** 유입처 이름: direct · 사이트 · utm_source */
-const SOURCE_NAMES: Record<string, string> = { instagram: 'Instagram', google: 'Google', youtube: 'YouTube', reddit: 'Reddit', x: 'X', facebook: 'Facebook', rebrickable: 'Rebrickable', pinterest: 'Pinterest' };
+const SOURCE_NAMES: Record<string, string> = { lefa: 'From Lefa', instagram: 'Instagram', google: 'Google', youtube: 'YouTube', reddit: 'Reddit', x: 'X', facebook: 'Facebook', rebrickable: 'Rebrickable', pinterest: 'Pinterest' };
 const sourceName = (t: T, key: string) => (key === 'direct' ? t('Direct') : SOURCE_NAMES[key] ? t(SOURCE_NAMES[key]) : key);
 
 function SourceBars({ s, top }: { s: Sources; top: number }) {
@@ -351,13 +351,13 @@ function LinkTable({ d, rows, withOn }: { d: Data; rows: LinkRowT[]; withOn?: bo
 }
 
 // ── Sources (AN03) ──
-const SOURCE_ICON: Record<string, ReactNode> = { direct: <Link2 size={16} />, google: <Search size={16} /> };
+const SOURCE_ICON: Record<string, ReactNode> = { direct: <Link2 size={16} />, google: <Search size={16} />, lefa: <Compass size={16} /> };
 function SourcesTab({ d }: { d: Data }) {
   const t = useT(); const s = d.sources!.sources; const c = d.sources!.campaigns;
   const max = Math.max(1, s.direct.n, ...s.rows.map((r) => r.n), s.grouped?.n ?? 0);
   const rows = [
     ...(s.direct.n > 0 ? [{ key: 'direct', name: t('Direct'), sub: t('Typed in, a bookmark, or an app that hides the source'), n: s.direct.n, prev: s.direct.prev as number | null, icon: SOURCE_ICON.direct }] : []),
-    ...s.rows.map((r) => ({ key: r.key, name: sourceName(t, r.key), sub: undefined as string | undefined, n: r.n, prev: r.prev, icon: SOURCE_ICON[r.key] ?? <Globe size={16} /> })),
+    ...s.rows.map((r) => ({ key: r.key, name: sourceName(t, r.key), sub: r.key === 'lefa' ? t('Explore, search, feeds and other pages on Lefa') : undefined, n: r.n, prev: r.prev, icon: SOURCE_ICON[r.key] ?? <Globe size={16} /> })),
   ].sort((a, b) => b.n - a.n);
   const profileUrl = typeof location === 'undefined' ? '' : new URL(profileHref({ handle: d.handle, id: d.viewerId }), location.origin).toString();
   return (

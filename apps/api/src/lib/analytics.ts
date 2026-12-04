@@ -89,7 +89,7 @@ const SOURCE_KEY = (c: SQL) => sql`case
   when ${c} ~ '(^|\.)rebrickable\.com$' then 'rebrickable' when ${c} ~ '(^|\.)(pinterest\.[a-z.]+|pin\.it)$' then 'pinterest'
   else ${c} end`;
 
-/** 유입처: 사이트 · utm_source는 보호, Direct와 미확인(null)은 따로 */
+/** 유입처: 사이트 · utm_source · From Lefa(lefa)는 이름이 있는 칸이라 보호, Direct와 미확인(null)은 따로 */
 export async function sources(ownerId: string, p: Period, project?: string) {
   const all = await buckets(ownerId, p, SOURCE_KEY(sql`e.source`), project);
   const pick = (k: string | null): Pair => { const r = all.find((x) => x.key === k); return { n: r?.n ?? 0, prev: r?.prev ?? 0 }; };
