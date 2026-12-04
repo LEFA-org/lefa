@@ -273,7 +273,10 @@
 | S1-C | Done | 작품 편집기 탭(Overview · Showcase · Parts · Links · Publish, `?tab=`), 쇼케이스 설정(자동 회전 · 속도 · 배경, 0045), Studio 사이드바(Works · Portfolio · Analytics · Community), 첫 작품 대시보드, My Works |
 | S1-D | Done | 영어 우선 랜딩 `/`, 공유 카드 `/og/*`(sharp), 작품 공유 메뉴, `landing_view` · `signup_completed` · `import_completed` · `share_clicked` 연결, 개인정보 초안 v0.3(법무 검토 전) |
 | S1-E | Done | Studio › Portfolio(`/studio/portfolio`): 배너 · 링크 · 대표 작품 · 작품 순서 · 컬렉션 순서(0046) · 공개 미리보기 |
-| S1 남은 것 | Partial | WE03 줄별 Change, WE04 인라인 링크 행, WE06 상태 일부, 모바일 sticky 저장 바, 작품 공유 메뉴의 QR, 3D 정보 문구. 운영에서 확인: CF-IPCountry · 방문자 IP · 공유 카드 일본어 글꼴. 사람: 개인정보 법무 검토 · 보관 기간 · 수신 거부, Founding Creators 신청 페이지 · 혜택, 허용 도메인 |
+| CG-S1-01 | Done | WE03 줄별 Change: S3 Parts 탭(PT01 ~ PT06, 0050)이 이미 한다 — 줄마다 Check · Change · Undo와 확인 패널, 내보내기 · 어림값. WE03보다 나중에 승인된 D3 프레임을 따르므로 따로 만들지 않았다 |
+| CG-S1-02 | Done | Links 탭을 줄 편집으로(WE04 · WEM02): 이름 · 주소 · 판매 상태(Free · Paid · Sold out · Not for sale) · 손잡이(끌기 · ↑ ↓), 저장 막대로 한 번에(`saveExternalLinks` — 한 줄이라도 틀리면 아무것도 바꾸지 않고 그 줄을 돌려줌, 규칙은 `lib/link-policy`). 저장 실패(WE06): 서버가 줄을 거절 · 서버 오류 · 연결 끊김 모두 고치던 값을 그대로 두고 무엇을 고칠지 · Retry. 편집기 저장은 폼 action을 쓰지 않는다(React가 폼을 비우지 않게). Portfolio 막대도 같은 실패 표시. 휴대폰 저장 막대: Studio 본문의 `overflow-x: hidden`이 sticky를 막던 것을 `clip`으로 고치고(Media Lab의 fixed 우회도 sticky로 되돌림), 편집기 저장 막대를 sticky로 — 휴대폰에서는 Overview · Showcase · Links에 늘 있다(Save · Save links). 같이 고친 것: 휴대폰 Studio 본문 여백이 "동작 줄이기"일 때만 적용되던 CSS. E2E 57 · 47 · 53 |
+| CG-S1-09 | Done | IMP-02 갤러리 동영상: MP4 · WebM 100MB(기존 `MAX_VIDEO_BYTES`), 위치 · 기기 · 찍은 때를 크기 그대로 지움(`lib/strip-video` — MP4 udta · meta → free, WebM Tags → Void, 가져오기 영상도), 크기 · 길이는 파일 머리에서, 포스터는 브라우저가 그린 JPEG(0052 `media.poster_media_id`, 동영상을 볼 수 있는 사람만), 서버 트랜스코딩 없음. 동영상은 표지가 되지 않는다(올리기 · 표지 지정 · 다음 표지 · 가져오기). 순서 ← → 단추가 키보드로 닿는다(전에는 display: none이라 Tab이 건너뜀). 공개 페이지: 포스터, 스스로 틀지 않음(라이트박스의 autoplay 뺌), `/files`가 Range(206 · 416)를 받는다(Safari 재생). CSP는 그대로 |
+| S1 남은 것 | Partial | 작품 공유 메뉴의 QR, 3D 정보 문구. 운영에서 확인: CF-IPCountry · 방문자 IP · 공유 카드 일본어 글꼴. 사람: 개인정보 법무 검토 · 보관 기간 · 수신 거부, Founding Creators 신청 페이지 · 혜택, 허용 도메인 |
 
 ## Creator Growth (S2 · S3) — 브랜치 `s23-integration`에 합침 (2026-12-04, 아직 main 아님)
 
