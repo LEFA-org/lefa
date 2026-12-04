@@ -53,7 +53,7 @@ export default {
     await shot('chosen');
 
     // 5. 부족한 부품 내려받기에는 고른 색이 아니라 안 가진 것만: 빨강 2×2 플레이트 하나
-    const missingUrl = async (format) => new URL(await p.locator('a[download]').first().getAttribute('href'), base).toString().replace('all=1&format=csv', `format=${format}`);
+    const missingUrl = async (format) => new URL(await p.locator('a[download]').first().getAttribute('href'), base).toString().replace(/all=1&format=[\w-]+/, `format=${format}`); // 부품 탭의 첫 내려받기(Wanted List XML · PT07)에서 모자란 부품 주소로
     const csv = await (await p.request.get(await missingUrl('csv'))).text();
     expect(csv.trim() === 'Part,Color,Quantity\n3022,4,1', `the missing-parts CSV is “${csv.trim()}”`);
 

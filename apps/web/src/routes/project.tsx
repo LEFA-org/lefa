@@ -1,5 +1,5 @@
-import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Globe, Images, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight, Hammer } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Globe, Images, Info, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight, Hammer, Tag as TagIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
 import { BuiltByOthers } from '@/components/guide/BuiltByOthers';
@@ -22,6 +22,8 @@ import { StepParts } from '@/components/assembly/StepParts';
 import { StepStage } from '@/components/assembly/StepStage';
 import { useBuildProgress } from '@/components/assembly/useBuildProgress';
 import { BuildReady } from '@/components/parts/BuildReady';
+import { EstimatePanel, usd } from '@/components/parts/PartChecks';
+import { stamp } from '@/components/plan/format';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ProjectLinks } from '@/components/ProjectLinks';
 import { ShareMenu, shareLink } from '@/components/ShareButton';
@@ -30,7 +32,7 @@ import { UrlPagination } from '@/components/UrlPagination';
 import { apiLoader } from '@/lib/api.server';
 import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { Alert, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
+import { Alert, Button, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
 import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
@@ -145,7 +147,7 @@ export default function ProjectPage() {
       {tab === 'overview' && <Overview d={d} href={href} />}
       {tab === 'gallery' && <Gallery media={p.media} onOpen={(m) => setLightbox(p.media.indexOf(m))} />}
       {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} />}
-      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} has3d={has3d} href={href} />
+      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
       {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
       {tab === 'builds' && <BuiltByOthers />}
@@ -494,22 +496,35 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
   );
 }
 
-// Parts 탭: 머리(종류 · 개수 · BOM CSV) + Build this(로그인) + 부품 표. Build this의 보기 전환이 표를 거른다
-function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, has3d, href }: { projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
+// Parts 탭: 머리(종류 · 개수 · 내려받기 · 어림값) + 창작자가 확인하지 않은 부품 안내(PT07) + Build this(로그인) + 부품 표. Build this의 보기 전환이 표를 거른다
+function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks, has3d, href }: { projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
-  const [view, setView] = useState<PartsView>('all'); const t = useT();
+  const [view, setView] = useState<PartsView>('all'); const [estimating, setEstimating] = useState(false); const t = useT();
+  const file = (format: string) => `/api/projects/${projectId}/missing?all=1&format=${format}&rev=${revisionId}`;
+  const dl = (format: string, label: ReactNode) => (
+    <a className="ult-button" data-variant="secondary" data-size="sm" href={file(format)} download><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{label}</span></a>
+  );
+  const e = checks?.estimate; const about = e && e.total !== null ? usd(t, e) : null;
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Parts')}</h2><span className="lf-caption">{t.plural(parts.lines.length, 'kind')} · {t.plural(parts.total, 'piece')}</span></div>
-        <a className="ult-button" data-variant="secondary" data-size="sm" href={`/api/projects/${projectId}/missing?all=1&format=csv&rev=${revisionId}`} download>
-          <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label"><span className="lf-hide-mobile">{t('Download BOM')} · </span>CSV</span>
-        </a>
+        <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+          {dl('bricklink', t('Wanted List (XML)'))}{dl('bl-csv', 'CSV')}
+          {e?.source && <Button size="sm" variant="secondary" leadingIcon={<TagIcon size={16} />} onClick={() => setEstimating(true)}>{t('Estimate cost')}</Button>}
+        </div>
       </div>
+      {checks && checks.unconfirmed > 0 && (
+        <Alert tone="warning" title={t.plural(checks.unconfirmed, 'part isn’t confirmed yet', 'parts aren’t confirmed yet')}>{t('The creator hasn’t checked their BrickLink ID or colour. They’re marked below and carry a note in the downloads — check them before you buy.')}</Alert>
+      )}
       <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
       <BuildReady projectId={projectId} revisionId={revisionId} ready={data?.ready ?? null} signedIn={!!viewerId} />
-      <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined}
+      <PartsTable lines={parts.lines} status={status} view={view} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} checks={checks && checks.unconfirmed + checks.missing + checks.checked > 0 ? checks.lines : undefined}
         extra={colour ? (l) => { const c = colour.lines[`${l.designation.toLowerCase()}:${l.color.code}`]; return c ? <ColourChoice revisionId={revisionId} line={l} state={c} palette={colour.palette} /> : null; } : undefined} />
+      <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Lefa doesn’t sell parts')}</b><p className="lf-caption">
+        {t('Downloads use BrickLink part and colour numbers.')} {about && e?.newest ? t('Estimated cost about {amount} — an estimate from BrickLink’s current stock on {date}, without shipping, fees or taxes.', { amount: about.main, date: stamp(t, e.newest) }) : t('You buy from BrickLink sellers yourself.')}
+      </p></div></div>
+      {e && <EstimatePanel open={estimating} onClose={() => setEstimating(false)} e={e} projectId={projectId} revisionId={revisionId} signedIn={!!viewerId} />}
     </div>
   );
 }
