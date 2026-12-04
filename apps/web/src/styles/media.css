@@ -221,11 +221,8 @@
   .lf-mstage__badge { left: 12px; right: auto; }
   .lf-mbar { margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
   .lf-mbar > .ult-button { flex: 1 1 100%; }
-  /* Studio 본문은 휴대폰에서 스크롤 상자가 아니어서 sticky가 붙지 않는다 — 저장 막대(.lf-se__savebar)처럼 화면 아래에 고정 */
-  .lf-mnew .lf-mbar, .lf-mlist__cta { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; }
-  .lf-mlist__cta { z-index: 5; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-subtle); }
-  .lf-mnew { padding-bottom: 132px; }
-  .lf-mlist { padding-bottom: 80px; }
+  /* 아래 막대는 sticky 그대로 붙는다 (Studio 본문은 overflow-x: clip — globals.css) */
+  .lf-mlist__cta { z-index: 5; margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-subtle); }
   .lf-mbar__sum { font-size: 14px; }
   .lf-mbar--pick > a[data-variant="ghost"] { display: none; } /* 휴대폰은 위의 ‹ 로 돌아간다 */
   .lf-maspects { grid-template-columns: repeat(4, minmax(0, 1fr)); }
