@@ -13,9 +13,13 @@ export const limitKindOf = (k: MediaKind): MediaLimitKind => (k === 'video' ? 'm
 export type MediaLimit = { limit: number | null; source: 'free' | 'benefit' };
 export type MediaUsage = MediaLimit & { kind: MediaKind; used: number; resetsAt: string };
 
+/** 무료 계정의 한 달 한도 — 로그인 없는 소개 · 샘플 화면도 여기서 읽는다 ("[N] videos and [N] images a month") */
+export const freeLimits = () => ({ videos: MEDIA_CONFIG.free.videosPerMonth, images: MEDIA_CONFIG.free.imagesPerMonth });
+
 /** lib/entitlements.ts의 getLimits 자리 — 지금은 무료 기본값 */
 async function getLimits(_userId: string, kind: MediaLimitKind): Promise<MediaLimit> {
-  return { limit: kind === 'media_video_monthly' ? MEDIA_CONFIG.free.videosPerMonth : MEDIA_CONFIG.free.imagesPerMonth, source: 'free' };
+  const free = freeLimits();
+  return { limit: kind === 'media_video_monthly' ? free.videos : free.images, source: 'free' };
 }
 
 type Exec = Pick<typeof db, 'execute'>;
