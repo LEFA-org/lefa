@@ -1166,3 +1166,35 @@ export const externalLinks = pgTable('external_links', {
   check('external_links_sale_status_check', sql`${t.saleStatus} in (${sql.raw(EXTERNAL_LINK_SALE_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   index('external_links_project_idx').on(t.projectId, t.position),
 ]);
+
+// ── 부품 확인 (S3 · PT01 · PT02): 창작자가 작품의 부품 줄마다 정한 BrickLink 번호 · 색. 줄 키는 모델의 LDraw 부품 번호 + 원래 색 —
+// 버전이 아니라 작품에 붙어서 Litor에서 새 버전이 와도 같은 줄이면 그대로 다시 쓰인다(모델에서 사라진 줄은 "더 이상 모델에 없음"으로 남는다). 모델 파일은 바꾸지 않는다
+export const partOverrides = pgTable('part_overrides', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(), // 모델의 LDraw 부품 번호(소문자)
+  color: integer('color').notNull(), // 모델의 LDraw 색 코드
+  originalItem: text('original_item'), // 고를 때 카탈로그가 맞춘 BrickLink 번호 (없었으면 null)
+  originalColor: integer('original_color'), // 그때의 BrickLink 색 번호 (없었으면 null)
+  item: text('item').notNull(), // 고른 BrickLink 번호
+  blColor: integer('bl_color').notNull(), // 고른 BrickLink 색 번호
+  note: text('note').notNull().default(''),
+  decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.projectId, t.part, t.color] })]);
+
+// 부품 확인 기록 (PT02 "Changes to this list"): 누가 · 언제 · 무엇에서 무엇으로. 확인을 되돌려도 기록은 남는다
+export const PART_OVERRIDE_ACTIONS = ['set', 'undo'] as const;
+export const partOverrideEvents = pgTable('part_override_events', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(),
+  color: integer('color').notNull(),
+  action: text('action').$type<(typeof PART_OVERRIDE_ACTIONS)[number]>().notNull(),
+  fromItem: text('from_item'), fromColor: integer('from_color'),
+  toItem: text('to_item'), toColor: integer('to_color'),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (t) => [
+  check('part_override_events_action_check', sql`${t.action} in (${sql.raw(PART_OVERRIDE_ACTIONS.map((k) => `'${k}'`).join(', '))})`),
+  index('part_override_events_project_idx').on(t.projectId, t.createdAt),
+]);
