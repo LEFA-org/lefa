@@ -1339,3 +1339,24 @@ export const partOverrideEvents = pgTable('part_override_events', {
   check('part_override_events_action_check', sql`${t.action} in (${sql.raw(PART_OVERRIDE_ACTIONS.map((k) => `'${k}'`).join(', '))})`),
   index('part_override_events_project_idx').on(t.projectId, t.createdAt),
 ]);
+
+// ── 거절된 Sync (PT05 "Someone was ahead" · "Not your project", docs/litor-api.md "Refused Syncs"): Litor가 받은 409 base_conflict · 404 not_found를
+// 웹이 나중에 보여 줄 수 있게 마지막 하나만 남긴다. 주인만 읽는다 — 공개 화면 · Litor 응답에는 나가지 않는다. 30일 지나면 워커가 지운다.
+// base_conflict는 작품마다 하나(project_id). not_found는 그 id가 남의 것인지 없는 것인지 드러내지 않으려고 작품에 붙이지 않고 보낸 계정에 하나(project_id · base · latest 없음).
+// device는 요청한 토큰의 이름 그대로("Litor on …") — 새로 받는 것은 없고 IP도 남기지 않는다
+export const REFUSED_SYNC_REASONS = ['base_conflict', 'not_found'] as const;
+export const refusedSyncs = pgTable('refused_syncs', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  reason: text('reason').$type<(typeof REFUSED_SYNC_REASONS)[number]>().notNull(),
+  base: integer('base'), // Litor가 보낸 base (base_conflict만)
+  latest: integer('latest'), // 그때 가장 새 버전 번호 (base_conflict만)
+  device: text('device').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('refused_syncs_reason_check', sql`${t.reason} in (${sql.raw(REFUSED_SYNC_REASONS.map((k) => `'${k}'`).join(', '))})`),
+  check('refused_syncs_shape_check', sql`(${t.reason} = 'base_conflict') = (${t.projectId} is not null)`),
+  uniqueIndex('refused_syncs_project_uq').on(t.projectId),
+  uniqueIndex('refused_syncs_account_uq').on(t.userId).where(sql`project_id is null`),
+]);
