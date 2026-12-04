@@ -10,6 +10,7 @@ import { LOGIN_LIMIT, loginFailed, loginLocked, loginSucceeded, sendVerification
 import { LIMITS, rateLimited, requestIp, SLOW_DOWN } from '@api/lib/limits';
 import { checkHandle, type HandleCheck } from '@api/lib/handles';
 import { recordEvent } from '@api/lib/analytics-events';
+import { claimInvite } from '@api/lib/invites';
 
 export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string } } | undefined;
 
@@ -40,6 +41,7 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   await startSession(userId);
   // 분석 (S1): 가입을 마친 자리에서 서버가 남긴다. 유입처는 가입 화면 주소의 utm_* (랜딩의 버튼이 넘겨준다)
   await recordEvent({ kind: 'signup_completed', ownerId: userId, viewerId: userId, detail: 'email', utmSource: str(form, 'utm_source'), utmMedium: str(form, 'utm_medium'), utmCampaign: str(form, 'utm_campaign') });
+  await claimInvite(userId); // 초대 링크로 왔으면 그 링크에 가입을 붙인다 (S3 · FND-06, 던지지 않는다)
   redirect(`/welcome?next=${encodeURIComponent(safeNext(form.get('next')))}`);
 }
 

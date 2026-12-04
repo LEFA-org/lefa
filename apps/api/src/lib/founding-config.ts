@@ -3,15 +3,32 @@
 // 웹도 이 파일을 읽는다 (공개 페이지 · 설정 화면의 숫자): 서버 전용 import를 하지 않는다
 import type { EntitlementKind } from '@lefa/db';
 
-/** 세는 혜택 (기간마다 몇 번) */
+/** 한도가 있는 혜택 (getLimits가 계산한다) */
 export type MeteredKind = Exclude<EntitlementKind, 'founding_badge'>;
+/** 그중 Media Lab (기간마다 몇 번) — Founding이 주고 Settings › Benefits가 이번 달 쓴 양을 보여 준다. invite_links는 따로 (INVITES) */
 export const METERED_KINDS = ['media_video_monthly', 'media_image_monthly'] as const satisfies readonly MeteredKind[];
+export type MediaMeteredKind = (typeof METERED_KINDS)[number];
 
 /** 모두가 받는 무료 한도. 혜택이 살아 있으면 그 종류는 혜택의 한도를 쓴다 (더하지 않고 대신한다) */
 export const FREE_LIMITS: Record<MeteredKind, { limit: number; period: 'month' }> = {
   media_video_monthly: { limit: 3, period: 'month' }, // TBD: 무료 회전 영상 수 / 달
   media_image_monthly: { limit: 20, period: 'month' }, // TBD: 무료 이미지 수 / 달
+  // TBD (S3 · FND-06 자리 값 — 디자인 AN07의 임시값 "5", 사람이 정한다): 한 번에 켜 둘 수 있는 초대 링크 수. 기간과 상관없이 "지금 켜 둔 것"을 센다
+  invite_links: { limit: 5, period: 'month' },
 };
+
+/** 초대 링크 (S3 · FND-06 · AN07). 모두 TBD — 디자인의 임시값이다 (~/Downloads/LEFA_D2_D3_Review.md "d) 초대 링크 한도"). 한 번에 몇 개는 위 FREE_LIMITS.invite_links */
+export const INVITES = {
+  /** 링크 하나로 세는 가입 수 — 넘으면 링크는 그대로 열리지만 더 세지 않는다 */
+  signupsPerLink: 50, // TBD
+  /** 만든 뒤 이 기간이 지나면 끝난다 (열면 보통 방문) */
+  expiresDays: 90, // TBD
+  /** 같은 브라우저 · 같은 날 되풀이된 가입이 이만큼이면 링크를 멈추고 Lefa가 본다 */
+  reviewAfterRepeats: 3, // TBD
+  /** 링크를 연 브라우저를 가입까지 기억하는 기간 (초대 쿠키, 일) */
+  cookieDays: 7, // TBD
+  maxName: 60,
+} as const;
 
 /** "곧 끝남"으로 보이는 때 (일): 본인 화면(FND10) · Ops 거르기(OPS-E1) */
 export const ENDS_SOON_DAYS = { user: 14, ops: 30 } as const;
@@ -31,7 +48,7 @@ export const FOUNDING = {
   /** 승인 뒤 혜택(Media Lab 한도)이 이어지는 기간 (일) */
   benefitDays: 180, // TBD
   /** 혜택 기간의 Media Lab 한도 (달마다) */
-  mediaLimits: { media_video_monthly: 20, media_image_monthly: 100 } as Record<MeteredKind, number>, // TBD
+  mediaLimits: { media_video_monthly: 20, media_image_monthly: 100 } as Record<MediaMeteredKind, number>, // TBD
   /** 승인 뒤 이 기간 안에 이만큼 공개한다 (조건 — 지금은 보여 주기만, 지키지 않았다고 자동으로 거두지 않는다) */
   publishWorks: 3, // TBD
   publishWithinDays: 60, // TBD
