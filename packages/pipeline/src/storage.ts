@@ -33,7 +33,8 @@ export async function exists(key: string): Promise<number | null> {
   try { return (await stat(storagePath(key))).size; } catch { return null; }
 }
 
-export const stream = (key: string) => createReadStream(storagePath(key));
+/** range: 바이트 start ~ end (끝 포함) — 동영상 이어 보기 (HTTP Range) */
+export const stream = (key: string, range?: { start: number; end: number }) => createReadStream(storagePath(key), range);
 
 export const remove = (key: string) => rm(storagePath(key), { recursive: true, force: true });
 /** 폴더 바로 아래 이름들 (없으면 빈 목록) */

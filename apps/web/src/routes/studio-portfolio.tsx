@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Eye, ImagePlus, Share2 } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Eye, ImagePlus, Share2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, Field, IconButton, Input, NativeSelect, Textarea, useToast } from 'ultima-ds';
@@ -70,6 +70,7 @@ export default function StudioPortfolio() {
   const avatarInput = useRef<HTMLInputElement>(null); const coverInput = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<'main' | 'links'>('main');
   const [pending, start] = useTransition();
+  const [failed, setFailed] = useState<string | null>(null); // 저장하지 못한 이유 (WE06) — 고치던 값은 그대로, 막대에서 다시 해 본다
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((x) => ({ ...x, [k]: v }));
 
   const changed = [...new Set([...SECTION_OF.filter(([k]) => JSON.stringify(draft[k]) !== JSON.stringify(saved[k])).map(([, s]) => s), ...(avatar.file || cover.file ? ['Profile'] : [])])];
@@ -85,7 +86,7 @@ export default function StudioPortfolio() {
   const publicPath = profileHref({ id: d.me.id, handle: saved.handle || null });
   const host = typeof location === 'undefined' ? 'lefa.pics' : location.host;
 
-  const discard = () => { setDraft(saved); setErrors({}); avatar.setFile(null); cover.setFile(null); };
+  const discard = () => { setDraft(saved); setErrors({}); setFailed(null); avatar.setFile(null); cover.setFile(null); };
   const save = () => {
     if (!draft.displayName.trim()) { toast({ title: t('Enter your name.'), tone: 'danger' }); setView('main'); return; }
     const bad: Record<number, string> = {};
@@ -104,7 +105,8 @@ export default function StudioPortfolio() {
     start(async () => {
       const r: SettingsState = await saveProfile(undefined, f).catch(() => ({ error: 'Couldn’t save. Check your connection and try again.' }));
       guard.done();
-      if (!r?.ok) { toast({ title: t(r?.error ?? 'Couldn’t save. Check your connection and try again.'), tone: 'danger' }); return; }
+      if (!r?.ok) { const why = r?.error ?? 'Couldn’t save. Check your connection and try again.'; setFailed(why); toast({ title: t(why), tone: 'danger' }); return; }
+      setFailed(null);
       const next = { ...draft, handle, collectionOrder: collections.map((c) => c.id) };
       setSaved(next); setDraft(next); avatar.setFile(null); cover.setFile(null);
       toast({ title: t('Portfolio saved'), tone: 'success' });
@@ -189,7 +191,8 @@ export default function StudioPortfolio() {
       </div>
 
       <div className="lf-pf-bar" role="region" aria-label={t('Save portfolio')}>
-        <span className="lf-pf-bar__state" role="status">{dirty && <><span className="lf-pf-bar__dot" aria-hidden />{t('Unsaved changes · {what}', { what: changed.map((s) => t(s)).join(', ') })}</>}</span>
+        {failed && dirty ? <span className="lf-pf-bar__state lf-se__savefail" data-failed role="alert"><AlertTriangle size={16} aria-hidden />{t('Couldn’t save')} · {t(failed)} <button type="button" className="lf-link" onClick={save}>{t('Retry')}</button></span>
+          : <span className="lf-pf-bar__state" role="status">{dirty && <><span className="lf-pf-bar__dot" aria-hidden />{t('Unsaved changes · {what}', { what: changed.map((s) => t(s)).join(', ') })}</>}</span>}
         <Button variant="ghost" onClick={discard} disabled={!dirty || pending}>{t('Discard')}</Button>
         <Button variant="primary" onClick={save} loading={pending} disabled={!dirty}>{t('Save changes')}</Button>
       </div>

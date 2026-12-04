@@ -9,17 +9,18 @@ import { toneFor, type CreatorRef, type MediaRef } from '../view';
 export const creatorJson = (userIdCol: SQL) => sql`(select jsonb_build_object('id', p.user_id, 'handle', p.handle, 'displayName', p.display_name,
   'avatarKey', (select storage_key from media where id = p.avatar_media_id), 'founding', ${foundingBadgeSql(sql`p.user_id`)}) from profiles p where p.user_id = ${userIdCol})`;
 
-export const mediaJson = (mediaIdCol: SQL) => sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit, 'durationS', m.duration_s) from media m where m.id = ${mediaIdCol})`;
+export const mediaJson = (mediaIdCol: SQL) => sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit, 'durationS', m.duration_s,
+  'posterKey', (select mp.storage_key from media mp where mp.id = m.poster_media_id)) from media m where m.id = ${mediaIdCol})`;
 
 type RawCreator = { id: string; handle: string | null; displayName: string; avatarKey: string | null; founding?: boolean };
-type RawMedia = { id: string; key: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null };
+type RawMedia = { id: string; key: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null; posterKey?: string | null };
 
 export function toCreator(r: RawCreator): CreatorRef {
   return { id: r.id, handle: r.handle, displayName: r.displayName, avatarUrl: r.avatarKey ? mediaUrl(r.avatarKey) : null, tone: toneFor(r.id), ...(r.founding ? { founding: true } : {}) };
 }
 
 export function toMedia(r: RawMedia | null | undefined): MediaRef | null {
-  return r ? { id: r.id, url: mediaUrl(r.key), width: r.width, height: r.height, kind: r.kind, credit: r.credit, durationS: r.durationS ?? null } : null;
+  return r ? { id: r.id, url: mediaUrl(r.key), width: r.width, height: r.height, kind: r.kind, credit: r.credit, durationS: r.durationS ?? null, ...(r.posterKey ? { poster: mediaUrl(r.posterKey) } : {}) } : null;
 }
 
 // 공개 판단은 lib/visibility 한 곳 — 기존 import가 그대로 되도록 다시 내보낸다

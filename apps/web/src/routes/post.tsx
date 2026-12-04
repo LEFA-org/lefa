@@ -161,7 +161,7 @@ function PostGallery({ media, alt, view3d }: { media: MediaRef[]; alt: string; v
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(false); if (e.key === 'ArrowRight') setI((x) => Math.min(media.length - 1, x + 1)); if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1)); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [zoom, media.length]);
-  const show = (x: MediaRef, cls?: string) => x.kind === 'video' ? <video src={x.url} controls className={cls} /> : <img src={x.url} alt={alt} className={cls} />;
+  const show = (x: MediaRef, cls?: string) => x.kind === 'video' ? <video src={x.url} poster={x.poster ?? undefined} controls playsInline preload="metadata" className={cls} /> : <img src={x.url} alt={alt} className={cls} />;
   return (
     <div className="lf-pgal">
       <div className="lf-pgal__main" style={m.width && m.height ? { aspectRatio: `${m.width} / ${m.height}` } : undefined}>

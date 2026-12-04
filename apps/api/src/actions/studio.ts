@@ -11,7 +11,7 @@ import { db } from '@api/lib/db';
 import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { discardMediaChanges, publishMedia } from '@api/lib/published-media';
-import { appendToGallery, galleryFull, galleryRoom } from '@api/lib/project-media';
+import { appendToGallery, firstStill, galleryFull, galleryRoom } from '@api/lib/project-media';
 import { removeInstructions as removePdf, retireInstructions as retirePdf, setInstructions } from '@api/lib/guide/pdfs';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
@@ -167,18 +167,25 @@ export async function deleteProject(id: string): Promise<void> {
 export async function addProjectPhotos(id: string, form: FormData): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
-  const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
+  const all = form.getAll('photos');
+  const files = all.filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
   const full = galleryFull(await galleryRoom(id), files.length);
   if (full) return { error: full };
-  const ids: string[] = []; const errors: string[] = [];
-  for (const f of files) {
-    const r = await saveImage(v.id, f);
-    if (r.ok) ids.push(r.id); else errors.push(r.error);
+  // 동영상(IMP-02)도 갤러리에: MP4 · WebM, 100 MB까지. poster:<i> = 브라우저가 그린 첫 화면, duration:<i> = 브라우저가 읽은 길이 (i는 받은 순서)
+  const ids: string[] = []; const errors: string[] = []; let videos = 0;
+  for (const [i, f] of files.entries()) {
+    const video = f.type.startsWith('video/');
+    if (form.get('cover') === 'on' && video) { errors.push(`${f.name} is a video. Choose a photo for the cover.`); continue; }
+    const poster = form.get(`poster:${i}`);
+    const r = video ? await saveMedia(v.id, f, Number(form.get(`duration:${i}`)) || null, poster instanceof File ? poster : null) : await saveImage(v.id, f);
+    if (r.ok) { ids.push(r.id); if (video) videos++; } else errors.push(r.error);
   }
-  // 표지 바꾸기(cover=on)면 첫 사진을 표지로, 표지가 없으면 첫 사진이 표지
+  // 표지 바꾸기(cover=on)면 첫 사진을 표지로, 표지가 없으면 첫 사진이 표지 (동영상은 표지가 되지 않는다)
   await appendToGallery(p, ids, form.get('cover') === 'on');
   revalidatePath(`/studio/projects/${id}`);
-  return errors.length ? { error: errors.join(' ') } : { ok: true, message: `${files.length} photo${files.length === 1 ? '' : 's'} added` };
+  if (errors.length) return { error: errors.join(' ') };
+  const photos = ids.length - videos;
+  return { ok: true, message: !videos ? `${photos} photo${photos === 1 ? '' : 's'} added` : !photos ? (videos === 1 ? 'Video added' : `${videos} videos added`) : `${ids.length} files added` };
 }
 
 export async function removeProjectPhoto(id: string, mediaId: string): Promise<ActionState> {
@@ -186,8 +193,9 @@ export async function removeProjectPhoto(id: string, mediaId: string): Promise<A
   if (!p) return { error: 'Project not found.' };
   await db.delete(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
   if (p.coverMediaId === mediaId) {
-    const [next] = await db.select().from(projectMedia).where(eq(projectMedia.projectId, id)).orderBy(projectMedia.position).limit(1);
-    await db.update(projects).set({ coverMediaId: next?.mediaId ?? null }).where(eq(projects.id, id));
+    // 다음 표지는 갤러리에서 동영상이 아닌 첫 장
+    const rest = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, id)).orderBy(projectMedia.position);
+    await db.update(projects).set({ coverMediaId: await firstStill(rest.map((r) => r.m)) }).where(eq(projects.id, id));
   }
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true };
@@ -237,6 +245,7 @@ export async function setCover(id: string, mediaId: string): Promise<ActionState
   // 이 프로젝트 갤러리에 있는 사진만 표지로
   const [inGallery] = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
   if (!inGallery) return { error: 'That photo isn’t in this project.' };
+  if (!(await firstStill([mediaId]))) return { error: 'A video can’t be the cover. Choose a photo.' };
   await db.update(projects).set({ coverMediaId: mediaId, updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Cover updated' };

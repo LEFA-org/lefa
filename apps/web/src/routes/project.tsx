@@ -354,7 +354,7 @@ function Gallery({ media, onOpen }: { media: MediaRef[]; onOpen: (m: MediaRef) =
       <div className="lf-proj-gallery">
         {shown.map((m) => (
           <button key={m.id} type="button" className="lf-thumb lf-proj-gallery__item" onClick={() => onOpen(m)} aria-label={t(m.kind === 'video' ? 'Open video' : 'Open photo')}>
-            {m.kind === 'video' ? <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" /> : <img src={m.url} alt="" loading="lazy" />}
+            {m.kind === 'video' ? (m.poster ? <img src={m.poster} alt="" loading="lazy" /> : <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden />) : <img src={m.url} alt="" loading="lazy" />}
             {m.kind === 'video' && <span className="lf-proj-gallery__play" aria-hidden><Play size={20} fill="currentColor" /></span>}
             {m.kind !== 'image' && <span className="lf-proj-badge">{m.kind === 'video' ? <><Play size={12} />{t('Video')}{m.durationS ? ` · ${duration(m.durationS)}` : ''}</> : m.kind === 'snapshot' ? <><Box size={12} />{t('3D snapshot')}</> : <><Sparkles size={12} />{t('Render')}</>}</span>}
             {m.credit && <span className="lf-credit">{m.credit}</span>}

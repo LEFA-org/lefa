@@ -1,7 +1,7 @@
 // 프로젝트 사진 · 표지 · 설명서 PDF · 초안 게시물 — Studio 액션, 외부 가져오기, Litor API가 같이 쓴다.
 // 주인 확인은 부르는 쪽이 한다 (여기 함수는 ownerId를 믿는다)
-import { eq, max, sql } from 'drizzle-orm';
-import { postMedia, posts, projectMedia, projects, type ImportOrigin } from '@lefa/db';
+import { and, eq, inArray, max, ne, sql } from 'drizzle-orm';
+import { media, postMedia, posts, projectMedia, projects, type ImportOrigin } from '@lefa/db';
 import { db } from './db';
 
 /** 프로젝트 하나의 갤러리 사진 한도 (06-05) — 직접 올리기 · Litor 모두 */
@@ -12,15 +12,24 @@ export async function galleryRoom(projectId: string): Promise<number> {
 }
 export const galleryFull = (room: number, adding: number) => adding > room ? (room ? `This project has room for ${room} more photo${room === 1 ? '' : 's'} (up to ${MAX_GALLERY}).` : `This project already has ${MAX_GALLERY} photos. Remove some to add more.`) : null;
 
-/** 갤러리 끝에 붙인다. asCover면 첫 장이 표지, 표지가 없던 프로젝트도 첫 장이 표지가 된다. 표지가 된 id를 돌려준다 */
+/** 표지가 될 수 있는 것 (사진 · 렌더 — 동영상은 아니다) 가운데 ids 순서로 처음 것 */
+export async function firstStill(ids: string[]): Promise<string | null> {
+  if (!ids.length) return null;
+  const ok = new Set((await db.select({ id: media.id }).from(media).where(and(inArray(media.id, ids), ne(media.kind, 'video')))).map((r) => r.id));
+  return ids.find((id) => ok.has(id)) ?? null;
+}
+
+/** 갤러리 끝에 붙인다. asCover면 첫 사진이 표지, 표지가 없던 프로젝트도 첫 사진이 표지가 된다 (동영상은 표지가 되지 않는다). 표지가 된 id를 돌려준다 */
 export async function appendToGallery(project: { id: string; coverMediaId: string | null }, mediaIds: string[], asCover = false): Promise<string | null> {
   if (!mediaIds.length) return null;
   const [{ n }] = await db.select({ n: max(projectMedia.position) }).from(projectMedia).where(eq(projectMedia.projectId, project.id)) as [{ n: number | null }];
   let pos = (n ?? -1) + 1;
   for (const mediaId of mediaIds) await db.insert(projectMedia).values({ projectId: project.id, mediaId, position: pos++ });
   if (!asCover && project.coverMediaId) return null;
-  await db.update(projects).set({ coverMediaId: mediaIds[0]!, updatedAt: new Date() }).where(eq(projects.id, project.id));
-  return mediaIds[0]!;
+  const cover = await firstStill(mediaIds);
+  if (!cover) return null;
+  await db.update(projects).set({ coverMediaId: cover, updatedAt: new Date() }).where(eq(projects.id, project.id));
+  return cover;
 }
 
 // 설명서 PDF는 버전마다 하나다 (10-06) — lib/guide/pdfs

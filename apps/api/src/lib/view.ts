@@ -2,7 +2,8 @@
 export type Tone = 'neutral' | 'brand' | 'success' | 'info';
 /** founding: Founding Creator 배지 (S2 · FND-03) — 프로필 머리 · 작품 페이지 · 작품 카드만 그린다 (댓글 · 알림에는 그리지 않는다) */
 export type CreatorRef = { id: string; handle: string | null; displayName: string; avatarUrl: string | null; tone: Tone; founding?: boolean };
-export type MediaRef = { id: string; url: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null };
+/** poster: 동영상의 첫 화면 이미지 (올릴 때 브라우저가 그린 것, 0052) — 없으면 영상의 첫 장면을 쓴다 */
+export type MediaRef = { id: string; url: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null; poster?: string | null };
 /** 공개했을 때 누가 찾을 수 있는지 (projects.visibility) */
 export type ProjectVisibility = 'public' | 'unlisted' | 'private';
 export type Capabilities = { view3d: boolean; partSelection: boolean; poses: boolean };

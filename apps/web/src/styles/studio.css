@@ -50,7 +50,8 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-sp__converting { color: var(--color-feedback-warning); }
 
 /* ── 프로젝트 편집 */
-.lf-se { display: flex; flex-direction: column; gap: 16px; padding-bottom: 72px; }
+/* 적어도 화면 높이만큼 — 짧은 탭에서도 저장 막대(margin-top: auto)가 화면 아래에 온다 (본문 위아래 여백 32 + 80) */
+.lf-se { display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - 112px); }
 .lf-se__grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .lf-se__rail { position: sticky; top: 24px; }
 .lf-se__card { gap: 16px; }
@@ -61,8 +62,9 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__cover { aspect-ratio: 16 / 10; display: grid; place-items: center; }
 .lf-se__strip { display: flex; flex-wrap: wrap; gap: 8px; }
 .lf-se__shot { position: relative; width: 88px; aspect-ratio: 4 / 3; border-radius: 8px; margin: 0; }
-.lf-se__shot .lf-photo__tools { position: absolute; right: 4px; bottom: 4px; display: none; gap: 4px; }
-.lf-se__shot:hover .lf-photo__tools, .lf-se__shot:focus-within .lf-photo__tools { display: flex; }
+.lf-se__shot .lf-photo__tools { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 4px; }
+.lf-se__shot video { width: 100%; height: 100%; object-fit: cover; }
+.lf-se__vid { height: 20px; padding: 0 6px; font-size: 11px; }
 .lf-se__shot--gone img { opacity: .4; }
 /* 공개 안 된 변경 (08-07) */
 .lf-se__pending { gap: 12px; border: 1px solid var(--color-feedback-warning); }
@@ -91,7 +93,10 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__facts dd[data-tone="success"] { color: var(--color-feedback-success); }
 .lf-se__facts dd[data-tone="warning"] { color: var(--color-feedback-warning); }
 .lf-se__preview .lf-pcard { pointer-events: none; }
-.lf-se__savebar { position: fixed; z-index: 20; left: 240px; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 40px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); font-size: 14px; }
+/* 저장 막대 (WE01 · WE04 · WEM02 · WEM03): 본문 아래에 sticky로 붙는다 (Portfolio의 막대와 같다). 휴대폰에서는 Overview · Showcase · Links에 늘 있다 */
+.lf-se__savebar { position: sticky; z-index: 20; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: auto -40px -80px; padding: 12px 40px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); font-size: 14px; }
+.lf-se__savebar[data-idle] { display: none; }
+.lf-se__savebar .lf-se__savenarrow { display: none; }
 .lf-se__dot { width: 8px; height: 8px; border-radius: 99px; background: var(--color-feedback-warning); }
 /* 편집기 탭 (S1): 패널은 다 그려 두고 숨긴다. 점 = 할 일 (경고색) · 저장 안 한 칸 (보조색) */
 .lf-se__tabs .ult-tab-list { overflow-x: auto; scrollbar-width: none; }
@@ -175,8 +180,14 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 @media (max-width: 760px) {
   .lf-studio__create { width: auto; }
   .lf-se__media { grid-template-columns: minmax(0, 1fr); }
-  .lf-se__savebar { left: 0; padding: 12px 16px; }
-  .lf-se__savebar > span { font-size: 13px; }
+  .lf-se { min-height: calc(100dvh - 100px); } /* 위 막대만큼 더 길어 저장 막대는 늘 화면 아래에 붙는다 */
+  .lf-se__savebar { margin: auto -16px -80px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .lf-se__savebar[data-idle][data-phone] { display: flex; }
+  .lf-se__savebar > .lf-se__savestate:not([data-failed]), .lf-se__savebar > .lf-row .ult-button[data-variant="ghost"] { display: none; }
+  .lf-se__savebar > .lf-row { flex: 1; }
+  .lf-se__savebar .ult-button[data-variant="primary"] { flex: 1; }
+  .lf-se__savebar .lf-se__savewide { display: none; }
+  .lf-se__savebar .lf-se__savenarrow { display: inline; }
   .lf-sv__impact { grid-template-columns: minmax(0, 1fr); }
   .lf-se__row { flex-wrap: wrap; }
   .lf-se__ver { width: 100%; }
@@ -245,8 +256,11 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-buildable-check .lf-ok { color: var(--color-feedback-success); flex: none; margin-top: 2px; }
 .lf-buildable-check .lf-muted { flex: none; margin-top: 2px; }
 /* 04-05: 사진 순서 버튼 (올렸을 때 · 키보드 초점) */
-.lf-se__shot .lf-photo__order { position: absolute; left: 4px; bottom: 4px; display: none; gap: 4px; }
-.lf-se__shot:hover .lf-photo__order, .lf-se__shot:focus-within .lf-photo__order { display: flex; }
+.lf-se__shot .lf-photo__order { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 4px; }
+/* 도구는 숨겨도 Tab으로 닿게 (display: none이면 키보드가 건너뛴다) — 마우스를 올리거나 포커스가 들어오면, 터치 화면은 늘 보인다 */
+.lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { opacity: 0; transition: opacity .15s; }
+.lf-se__shot:hover :is(.lf-photo__tools, .lf-photo__order), .lf-se__shot:focus-within :is(.lf-photo__tools, .lf-photo__order) { opacity: 1; }
+@media (hover: none) { .lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { opacity: 1; } }
 .lf-se__shot[draggable] { cursor: grab; }
 /* 터치 화면에는 올리기가 없다 — 사진 도구를 늘 보인다 */
 @media (hover: none) { .lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { display: flex; } }
@@ -308,10 +322,26 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 .lf-gs-list li[data-ok] { color: var(--color-text-secondary); }
 .lf-gs-list svg { flex: none; color: var(--color-text-tertiary); }
 .lf-gs-list li[data-ok] svg { color: var(--color-brand-fg); }
-/* 판매 · 받기 링크 (S1 · components/studio/ExternalLinks) */
-.lf-se__xl-form { padding: 14px; border-radius: 10px; background: var(--color-bg-surface-2); }
-.lf-se__xl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+/* 판매 · 받기 링크 (S1 · components/studio/ExternalLinks, WE04 · WEM02): 손잡이 · 이름 · 주소 · 판매 상태 · 빼기 한 줄 */
+.lf-se__xl-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lf-se__xl-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.6fr) 150px 28px; grid-template-areas: "grip name link sale x" ". note note note ."; gap: 4px 10px; align-items: start; padding: 12px; border: 1px solid transparent; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-se__xl-row[data-invalid] { border-color: var(--color-feedback-danger); }
+.lf-se__xl-row > :nth-child(1) { grid-area: grip; margin-top: 26px; }
+.lf-se__xl-row > :nth-child(2) { grid-area: name; }
+.lf-se__xl-row > :nth-child(3) { grid-area: link; }
+.lf-se__xl-row > :nth-child(4) { grid-area: sale; }
+.lf-se__xl-row > :nth-child(5) { grid-area: x; margin-top: 24px; }
+.lf-se__xl-note { grid-area: note; }
 .lf-se__xl-hidden { color: var(--color-text-warning, var(--color-text-secondary)); white-space: normal; }
+.lf-se__xl-addm { display: none; }
+@media (max-width: 760px) {
+  .lf-se__xl-add { display: none; }
+  .lf-se__xl-addm { display: block; }
+  .lf-se__xl-row { grid-template-columns: 24px minmax(0, 1fr) 28px; grid-template-areas: "grip . x" "name name name" "link link link" "sale sale sale" "note note note"; gap: 8px; }
+  .lf-se__xl-row > :nth-child(1), .lf-se__xl-row > :nth-child(5) { margin-top: 0; }
+}
+/* 저장하지 못했을 때 (WE06): 고치던 값은 그대로, 무엇을 고칠지와 다시 해 보기 */
+.lf-se__savefail { display: inline-flex; align-items: center; gap: 6px; color: var(--color-feedback-danger); }
 /* ── 편집기를 D1 프레임에 맞춘 부분 (WE01 ~ WE06 · WEM01 ~ 03) */
 .lf-se__grid--wide { grid-template-columns: minmax(0, 1fr) 360px; }
 .lf-se__side { display: flex; flex-direction: column; gap: 16px; }

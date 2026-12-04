@@ -1,7 +1,7 @@
 // 가져오기 작업 (워커가 돌린다): 압축에서 게시물 꺼내기(fetch) · 묶음을 프로젝트/게시물 초안으로 만들기(process)
 // 워커도 이 파일을 쓰므로 상대 경로만 쓴다 (@api 별칭 없음)
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, max, ne, sql } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, importSeen, media, notifications, projectMedia, projects, projectSources, type ImportMedia, type ImportOrigin, type ImportStats } from '@lefa/db';
 import { recordEvent } from '../analytics-events';
 import { db } from '../db';
@@ -10,6 +10,7 @@ import { imageSize } from '../image';
 import { uniqueSlug } from '../projects';
 import { children, put, read, remove, storagePath } from '../storage';
 import { stripImageMetadata } from '../strip-meta';
+import { stripVideoMetadata } from '../strip-video';
 import { openZip, resolveEntry, ZIP_LIMITS, type Zip } from './archive';
 import { stripHashtags } from './group';
 import { PROVIDERS, type Candidate } from './providers';
@@ -36,6 +37,7 @@ export async function stashMedia(jobId: string, bytes: Buffer): Promise<ImportMe
   const webm = bytes.length > 4 && bytes.readUInt32BE(0) === 0x1a45dfa3;
   if (!mp4 && !webm) return null;
   const key = `media/imports/${jobId}/${randomUUID()}.${mp4 ? 'mp4' : 'webm'}`;
+  stripVideoMetadata(bytes, mp4 ? 'mp4' : 'webm'); // 사진처럼 위치 · 기기 · 찍은 때를 뺀다 (크기는 그대로)
   await put(key, bytes);
   return { key, mime: mp4 ? 'video/mp4' : 'video/webm', width: null, height: null, bytes: bytes.length };
 }
@@ -244,7 +246,9 @@ async function asProject(j: Job, g: Group, list: Item[]) {
   // 표지: 고른 것, 없으면(다시 돌아 앞에서 이미 넣었으면) 갤러리 첫 장
   const [p] = await db.select({ cover: projects.coverMediaId }).from(projects).where(eq(projects.id, projectId!));
   if (coverId || !p?.cover) {
-    const [first] = coverId ? [{ id: coverId }] : await db.select({ id: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, projectId!)).orderBy(asc(projectMedia.position)).limit(1);
+    // 갤러리 첫 장은 동영상이 아닌 것 (동영상은 표지가 되지 않는다)
+    const [first] = coverId ? [{ id: coverId }] : await db.select({ id: projectMedia.mediaId }).from(projectMedia).innerJoin(media, eq(media.id, projectMedia.mediaId))
+      .where(and(eq(projectMedia.projectId, projectId!), ne(media.kind, 'video'))).orderBy(asc(projectMedia.position)).limit(1);
     if (first) await db.update(projects).set({ coverMediaId: first.id }).where(eq(projects.id, projectId!));
   }
   await db.transaction(async (tx) => { await addSource(tx, j, projectId!, list); });
