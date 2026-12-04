@@ -103,7 +103,12 @@ app.get('/api/load/:name', async (c) => {
   const name = c.req.param('name');
   if (!/^[a-z0-9-]+$/.test(name) || !existsSync(`${LOADERS_DIR}${name}.ts`)) return reply(c, { notFound: true }, 404);
   const q = new URL(c.req.url).searchParams;
-  const params = JSON.parse(q.get('__p') ?? '{}') as Record<string, string>;
+  let params: Record<string, string>;
+  try {
+    const raw: unknown = JSON.parse(q.get('__p') ?? '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.values(raw).some((v) => typeof v !== 'string' && v !== undefined)) return reply(c, { error: 'Bad request.' }, 400);
+    params = raw as Record<string, string>;
+  } catch { return reply(c, { error: 'Bad request.' }, 400); }
   const url = new URL(q.get('__path') ?? '/', 'http://lefa.local');
   q.delete('__p'); q.delete('__path');
   url.search = q.toString();
@@ -112,14 +117,20 @@ app.get('/api/load/:name', async (c) => {
   return settle(c, () => mod.load({ params, sp, url }));
 });
 
+const MAX_RPC_ARGS = 16;
 // ── 액션: POST /api/rpc/:module/:fn  본문은 인자 배열 (superjson). 파일이 있으면 multipart
 app.post('/api/rpc/:mod/:fn', async (c) => {
   if (c.req.header(RPC_HEADER) !== '1') return c.text('Forbidden', 403);
-  const load = ACTIONS[c.req.param('mod')];
+  const modName = c.req.param('mod'), fnName = c.req.param('fn');
+  // 이름이 모양부터 맞지 않으면 모듈을 찾아보지도 않는다
+  if (!/^[a-z0-9-]{1,40}$/.test(modName) || !/^[A-Za-z][A-Za-z0-9]{0,60}$/.test(fnName)) return reply(c, { notFound: true }, 404);
+  const load = Object.hasOwn(ACTIONS, modName) ? ACTIONS[modName] : undefined;
   const mod = load ? await load() : null;
-  const fn = mod?.[c.req.param('fn')];
+  const fn = mod?.[fnName];
   if (typeof fn !== 'function') return reply(c, { notFound: true }, 404);
-  const args = await readArgs(c.req.raw);
+  // 인자는 배열이고 개수가 정해진 한도 안이어야 한다 (아니면 실행하지 않고 400)
+  const args = await readArgs(c.req.raw).catch(() => null);
+  if (!Array.isArray(args) || args.length > MAX_RPC_ARGS) return reply(c, { error: 'Bad request.' }, 400);
   return settle(c, () => (fn as (...a: unknown[]) => Promise<unknown>)(...args));
 });
 

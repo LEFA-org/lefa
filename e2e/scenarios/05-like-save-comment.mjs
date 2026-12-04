@@ -20,6 +20,6 @@ export default {
     const mine = p.locator('.lf-comment:visible', { hasText: 'Great build — how long did it take?' }).first();
     await mine.getByRole('button', { name: /^Like comment/ }).click();
     await mine.getByRole('button', { name: 'Unlike comment, 1 like' }).waitFor({ timeout: 5000 });
-    await p.goto(`${base}/library?tab=posts`); expect(await p.locator('article.lf-post').count() === 1, 'saved post not in library');
+    await p.goto(`${base}/library?tab=posts`, { waitUntil: 'networkidle' }); expect(await p.locator('article.lf-post').count() === 1, 'saved post not in library');
   },
 };
