@@ -107,16 +107,16 @@ export default {
     await msg.fill(text);
     await p.getByRole('button', { name: 'Send feedback' }).click();
     await p.getByText('Thanks — the Lefa team has it').waitFor({ timeout: 10000 });
-    await p.getByRole('row', { name: new RegExp(text.slice(0, 20)) }).getByText('Sent').waitFor({ timeout: 8000 });
+    await p.locator('tr', { hasText: text }).getByText('Sent', { exact: true }).waitFor({ timeout: 8000 });
     await shot(p, 'feedback');
     await staff.q.goto(`${base}/ops/feedback?q=${encodeURIComponent(`@${handle}`)}`);
-    const row = staff.q.getByRole('row', { name: new RegExp(text.slice(0, 20)) });
+    const row = staff.q.locator('tr', { hasText: text });
     await row.waitFor({ timeout: 10000 });
     await shot(staff.q, 'ops-feedback');
     await row.getByRole('button', { name: 'Mark as read' }).click();
     await row.getByRole('button', { name: 'Mark as new' }).waitFor({ timeout: 8000 });
     await p.reload();
-    await p.getByRole('row', { name: new RegExp(text.slice(0, 20)) }).getByText('Read').waitFor({ timeout: 8000 });
+    await p.locator('tr', { hasText: text }).getByText('Read', { exact: true }).waitFor({ timeout: 8000 });
 
     // 6. 운영자: 혜택 주기 · 배지 거두기 (다른 Founding 혜택도 함께)
     await staff.q.goto(`${base}/ops/entitlements?q=${handle}`);

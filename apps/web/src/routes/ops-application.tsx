@@ -112,8 +112,8 @@ function Decide({ a, reasons, pending, start, done, assign, assigning }: { a: A;
   return (
     <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-labelledby="ops-decide">
       <h2 id="ops-decide" className="lf-h2">Decide</h2>
-      {err?.code === 'conflict' && <Alert tone="danger" title="Decision not saved" actions={<Button size="sm" leadingIcon={<RotateCw size={14} />} onClick={() => router.refresh()}>Reload</Button>}>{err.error}</Alert>}
-      {(err?.code === 'round_full' || (full && action === 'approve')) && <Alert tone="warning" title={`${a.round_.approved} of ${a.round_.spots} spots taken`} actions={<><Button size="sm" loading={pending} onClick={() => start(async () => { await closeFoundingRound(); done('Round closed'); })}>Close round</Button><Button size="sm" variant="ghost" onClick={() => setErr(null)}>Keep open</Button></>}>Approving more goes over this round’s limit. Close the round or raise the limit first (admin).</Alert>}
+      {err?.code === 'conflict' && <Alert tone="danger" title="Decision not saved" actions={<Button variant="secondary" size="sm" leadingIcon={<RotateCw size={14} />} onClick={() => router.refresh()}>Reload</Button>}>{err.error}</Alert>}
+      {(err?.code === 'round_full' || (full && action === 'approve')) && <Alert tone="warning" title={`${a.round_.approved} of ${a.round_.spots} spots taken`} actions={<><Button variant="secondary" size="sm" loading={pending} onClick={() => start(async () => { await closeFoundingRound(); done('Round closed'); })}>Close round</Button><Button size="sm" variant="ghost" onClick={() => setErr(null)}>Keep open</Button></>}>Approving more goes over this round’s limit. Close the round or raise the limit first (admin).</Alert>}
       {err && !['conflict', 'round_full'].includes(err.code ?? '') && <Alert tone="danger" title={err.error} />}
       <div className="lf-stack" role="radiogroup" aria-label="Decision" style={{ gap: 8 }}>
         <Radio name="decision" label="Approve — make them a Founding Creator" checked={action === 'approve'} onChange={() => setAction('approve')} />

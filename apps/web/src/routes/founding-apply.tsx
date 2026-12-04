@@ -116,7 +116,7 @@ function ApplyForm({ me, works }: { me: Data['me']; works: Data['works'] }) {
         {links.length < FOUNDING.maxLinks && <div><Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setLinks((x) => [...x, ''])}>{t('Add a link')}</Button></div>}
       </fieldset>
       <div className="lf-stack" style={{ gap: 8 }}>
-        <div className="lf-row lf-row--between"><span className="lf-fnd-legend">{t('Works on Lefa · optional')}</span>{works.length > 0 && <Button size="sm" onClick={() => setPicking(true)}>{t('Pick works')}</Button>}</div>
+        <div className="lf-row lf-row--between"><span className="lf-fnd-legend">{t('Works on Lefa · optional')}</span>{works.length > 0 && <Button variant="secondary" size="sm" onClick={() => setPicking(true)}>{t('Pick works')}</Button>}</div>
         {works.length === 0 && <p className="lf-caption">{t('Works you publish on Lefa show up here.')}</p>}
         {chosen.length > 0 && <ul className="lf-fnd-works">{chosen.map((w) => (
           <li key={w.id}>{w.coverUrl ? <img src={w.coverUrl} alt="" /> : <span className="lf-fnd-works__ph" aria-hidden />}<span className="lf-clamp1">{w.title}</span>

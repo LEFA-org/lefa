@@ -35,11 +35,11 @@ export function FeedbackForm({ works, sentToday }: { works: { id: string; title:
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       {sent && <Alert tone="success" title={t('Thanks — the Lefa team has it')} onClose={() => setSent(false)}>{t('You’ll see below when someone reads it. We email you only because you allowed it.')}</Alert>}
-      {error?.code === 'offline' && <Alert tone="danger" title={t('Your feedback wasn’t sent')} actions={<Button size="sm" leadingIcon={<RotateCw size={14} />} onClick={send}>{t('Try again')}</Button>}>{t('Lefa couldn’t be reached. What you wrote is kept — try again in a moment.')}</Alert>}
+      {error?.code === 'offline' && <Alert tone="danger" title={t('Your feedback wasn’t sent')} actions={<Button variant="secondary" size="sm" leadingIcon={<RotateCw size={14} />} onClick={send}>{t('Try again')}</Button>}>{t('Lefa couldn’t be reached. What you wrote is kept — try again in a moment.')}</Alert>}
       {atLimit && <Alert tone="info" title={t('You’ve sent {n} today — thank you', { n: FEEDBACK.perDay })}>{t('You can send more tomorrow. For something urgent, use Contact Lefa.')}</Alert>}
       {error && !['offline', 'daily_limit', 'too_short', 'screenshot'].includes(error.code ?? '') && <Alert tone="danger" title={t(error.error)} />}
       <fieldset className="lf-fnd-fieldset">
-        <legend className="lf-fnd-label">{t('What kind?')}</legend>
+        <legend className="ult-field__label">{t('What kind?')}</legend>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>{KINDS.map(([k, l]) => <Chip key={k} selected={kind === k} onClick={() => setKind(k)}>{t.ctx(l, 'feedback kind')}</Chip>)}</div>
       </fieldset>
       <Field label={t('Message')} helper={t('{min} to {max} characters.', { min: FEEDBACK.minChars, max: FEEDBACK.maxChars.toLocaleString(t.locale) })} error={shortError}>
@@ -50,7 +50,7 @@ export function FeedbackForm({ works, sentToday }: { works: { id: string; title:
           <NativeSelect value={work} onChange={(e) => setWork(e.target.value)}><option value="">{t('None')}</option>{works.map((w) => <option key={w.id} value={w.id}>{w.title}</option>)}</NativeSelect>
         </Field>
         <div className="lf-stack" style={{ gap: 6 }}>
-          <span className="lf-fnd-label" id="fb-shot">{t('Screenshot')} <span className="lf-caption">{t('(optional)')}</span></span>
+          <span className="ult-field__label" id="fb-shot">{t('Screenshot')}<span className="ult-field__optional">{t('(optional)')}</span></span>
           <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-labelledby="fb-shot" onChange={(e) => { setShot(e.target.files?.[0] ?? null); if (error?.code === 'screenshot') setError(null); e.target.value = ''; }} />
           {shot ? (
             <div className="lf-fb-file" data-bad={big || error?.code === 'screenshot' || undefined}>
@@ -61,7 +61,7 @@ export function FeedbackForm({ works, sentToday }: { works: { id: string; title:
                   : <span className="lf-caption">{shot.size >= MB ? `${(shot.size / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(shot.size / 1024))} KB`}</span>}</span>
               <Button variant="ghost" size="sm" aria-label={t('Remove screenshot')} onClick={() => setShot(null)}><X size={14} aria-hidden /></Button>
             </div>
-          ) : <div><Button size="sm" leadingIcon={<Upload size={14} />} aria-describedby="fb-shot" onClick={() => file.current?.click()}>{t('Add a screenshot')}</Button></div>}
+          ) : <div><Button variant="secondary" size="sm" leadingIcon={<Upload size={14} />} aria-describedby="fb-shot" onClick={() => file.current?.click()}>{t('Add a screenshot')}</Button></div>}
         </div>
       </div>
       <Checkbox label={t('Lefa may email me about this')} checked={mayEmail} onChange={(e) => setMayEmail(e.target.checked)} />

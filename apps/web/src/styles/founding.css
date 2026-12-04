@@ -53,6 +53,7 @@
 .lf-fnd-h1 { font-size: 24px; line-height: 30px; }
 .lf-fnd-me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--color-bg-surface-2); }
 .lf-fnd-fieldset { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lf-fnd-fieldset legend { padding: 0; }
 .lf-fnd-legend, .lf-fnd-label { padding: 0; font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
 .lf-fnd-error { font-size: 12px; color: var(--color-feedback-danger); }
 .lf-fnd-works { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
