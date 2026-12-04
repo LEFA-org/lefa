@@ -288,6 +288,13 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 개인정보 | Human | 안내 초안 v0.4(게시물 방문 · Parts 탭 열기 · 내보내기 · Media Lab 이벤트를 적음) — **법무 검토 전**. 보관 기간 · 수신 거부는 그대로 "Still to decide" |
 | S2/S3 남은 것 | Partial | Analytics 보고서 내보내기(CSV)는 "Soon", AN07 초대 링크 없음, Fix in Litor · Open in Litor 버튼은 Litor 딥 링크가 생길 때까지 비활성(`docs/litor-api.md` 바람 목록), Founding 다른 혜택 · 배지 회수 조건 · 모든 한도 숫자는 TBD(사람이 정함), Media Lab 결과 보관(MED-12) 미정 |
 
+## PT05 거절된 Sync — 브랜치 `pt05-refused-sync` (아직 main 아님)
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| PT05-R | Done | Litor의 Sync가 거절되면 마지막 하나를 남긴다(0053 `refused_syncs`, `lib/refused-syncs.ts`). 409 `base_conflict`는 작품마다 하나 → 편집기 Parts 탭 "Someone was ahead"(기기 이름 · 시각 · 닫기). 404 `not_found`는 작품이 아니라 보낸 계정에 하나(작품 id · 주인 없이) → Settings › Connections "Not your project". device는 토큰 이름, IP 없음, 30일 보관(워커 sweep), 받아들여진 Sync · 닫기로 지움. 응답을 정한 뒤 기다리지 않고 쓰며 실패해도 응답은 그대로, Idempotency-Key로 다시 보낸 요청은 기록을 늘리지 않는다. Litor 계약(openapi · contracts/litor) 그대로. 통합 `refused-sync.int.test.ts`, E2E 58 (`docs/litor-api.md` "Refused Syncs") |
+| PT05-R 다름 | Human | 프레임의 "It's linked to @brickdan on Lefa"는 만들지 않음(주인을 알려 줌), "Not your project"는 Parts 탭이 아니라 Settings › Connections에 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.
