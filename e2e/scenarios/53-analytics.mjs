@@ -4,7 +4,9 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { editorTab, finishWelcome, ready } from '../lib.mjs';
 
-const UA = (i) => `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_${i}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.${i}.0 Safari/537.36`;
+// 방문자 키는 IP · 브라우저 · 날짜로 정해진다 — 같은 날 다시 돌려도 새 방문자가 되게 실행마다 브라우저 문자열을 바꾼다
+const RUN = Date.now() % 100000;
+const UA = (i) => `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_${i}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.${i}.${RUN} Safari/537.36`;
 
 export default {
   name: 'see where visits came from in Studio Analytics, with small numbers grouped, on desktop and phone',
@@ -89,7 +91,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   }
   // 링크 누르기 (/out → 302), 공유 · 부품 내보내기 (POST /api/events)
   const html = await (await fetch(`${base}${work}`, { headers: { 'user-agent': UA(201) } })).text();
-  const outId = [...html.matchAll(/\/out\/([0-9a-f-]{36})/g)].map((m) => m[1])[0];
+  const outId = [...html.matchAll(/\/out\/([0-9a-f-]{36})/g)].map((m) => m[1]).at(-1); // 방금 건 링크 (새 링크는 맨 뒤에 붙는다)
   expect(outId, 'the work page has no /out link');
   for (let i = 0; i < 3; i++) { const r = await fetch(`${base}/out/${outId}`, { headers: { 'user-agent': UA(210 + i) }, redirect: 'manual' }); expect(r.status === 302, `/out answered ${r.status}`); }
   const event = (body, i) => fetch(`${base}/api/events`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': UA(i) }, body: JSON.stringify(body) });
@@ -118,15 +120,18 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const ctable = p.getByRole('table', { name: 'Country' });
   await ctable.getByRole('rowheader', { name: 'South Korea' }).waitFor();
   const kr = await ctable.getByRole('row').filter({ has: p.getByRole('rowheader', { name: 'South Korea' }) }).innerText();
-  expect(/\b9\b/.test(kr), `South Korea row is ${kr}`); // 작품 7 + 프로필 1 + Parts 탭 방문 1
-  for (const hidden of ['Japan', 'Germany']) expect(!(await p.getByText(hidden, { exact: true }).count()), `${hidden} (under 5 visits) is shown`);
-  await p.getByText('Some visits aren’t shown: they came from countries too few to show even as a group.').waitFor();
+  expect(Number(kr.split(/\s+/).find((x) => /^\d+$/.test(x))) >= 9, `South Korea row is ${kr}`); // 작품 7 + 프로필 1 + Parts 탭 방문 1 (E2E_REUSE면 앞 실행 것까지)
+  // 작은 칸의 이름이 없는지는 새로 시드한 DB에서만 본다 (E2E_REUSE로 같은 날 여러 번 돌리면 2 · 1이 쌓여 5를 넘는다)
+  const fresh = process.env.E2E_REUSE !== '1';
+  if (fresh) for (const hidden of ['Japan', 'Germany']) expect(!(await p.getByText(hidden, { exact: true }).count()), `${hidden} (under 5 visits) is shown`);
+  // JP 2 + DE 1 = 3 → 묶음도 5 미만이라 줄 · 합계에서 빠지고 안내만 남는다
+  if (fresh) await p.getByText('Some visits aren’t shown: they came from countries too few to show even as a group.').waitFor();
   expect(await p.locator('.ult-tab[aria-current=page]').innerText() === 'Countries', 'the Countries tab is not selected from the URL');
   await shot(p, 'countries');
   await p.goto(`${base}/studio/stats?tab=sources`);
   const stable = p.getByRole('table', { name: 'Source' }).first();
   await stable.getByRole('rowheader', { name: /Instagram/ }).waitFor();
-  for (const hidden of ['Reddit', 'X', 'reddit.com', 'x.com']) expect(!(await stable.getByRole('rowheader', { name: hidden, exact: true }).count()), `${hidden} (under 5 visits) is shown`);
+  if (fresh) for (const hidden of ['Reddit', 'X', 'reddit.com', 'x.com']) expect(!(await stable.getByRole('rowheader', { name: hidden, exact: true }).count()), `${hidden} (under 5 visits) is shown`);
   await p.getByRole('region', { name: 'Unknown source' }).getByRole('rowheader', { name: 'Unknown source' }).waitFor();
   await p.getByRole('table', { name: 'Campaigns' }).getByRole('rowheader', { name: camp }).waitFor();
   // Tag a link: 고른 곳 · 캠페인이 주소에 붙는다
@@ -176,6 +181,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
     for (const path of ['/studio/stats', '/studio/stats?tab=sources', '/studio/stats?tab=links', '/studio/stats?tab=countries', '/studio/stats?tab=parts', `/studio/stats?tab=works&work=${workId}`]) {
       await q.goto(base + path, { waitUntil: 'networkidle' });
       const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      if (theme === 'dark' && ['/studio/stats', '/studio/stats?tab=countries'].includes(path)) await shot(q, `dark-${path.includes('countries') ? 'countries' : 'overview'}`);
       for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme} ${path}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join(' | ')}`);
     }
     await c.close();
