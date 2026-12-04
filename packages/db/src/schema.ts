@@ -333,10 +333,12 @@ export const annotations = pgTable('annotations', {
   originPostId: uuid('origin_post_id').references(() => posts.id, { onDelete: 'set null' }),
 }, (t) => [index('annotations_revision_idx').on(t.revisionId), index('annotations_part_idx').on(t.revisionId, t.partId)]);
 
+/** Founding 신청 · 혜택 알림이 담는 것 (S2 · FND-02 · 04): 무슨 일인지와 Lefa가 쓴 말 (누가 정했는지는 담지 않는다) */
+export type FoundingNotice = { action: 'received' | 'approved' | 'rejected' | 'duplicate' | 'granted' | 'revoked'; message?: string; applyAgainAfter?: string; kind?: string; limit?: number | null; endsAt?: string | null };
 // 설명서 신고 · 완성 기록 알림이 담는 것 (guide)
 export type GuideNotice = { reportId?: string; buildId?: string; reportKind?: string; step?: number | null; pdfPage?: number | null; revision?: number | null; status?: string; note?: string };
 // ── 알림
-export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation', 'support', 'instructions_report', 'instructions_report_update', 'build_record']); // guide: 설명서 신고 · 완성 기록
+export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation', 'support', 'instructions_report', 'instructions_report_update', 'build_record', 'founding']); // guide: 설명서 신고 · 완성 기록 · S2: Founding 신청 결과 · 혜택
 export const notifications = pgTable('notifications', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -346,7 +348,7 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user' | 'build' | 'link'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice }>().notNull().default({}),
+  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user' | 'build' | 'link'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice; founding?: FoundingNotice }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
@@ -1165,4 +1167,104 @@ export const externalLinks = pgTable('external_links', {
   check('external_links_kind_check', sql`${t.kind} in (${sql.raw(EXTERNAL_LINK_KINDS.map((k) => `'${k}'`).join(', '))})`),
   check('external_links_sale_status_check', sql`${t.saleStatus} in (${sql.raw(EXTERNAL_LINK_SALE_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   index('external_links_project_idx').on(t.projectId, t.position),
+]);
+
+// ── Founding Creators · 혜택 · 피드백 (S2 · FND-01 ~ 05). 숫자(한도 · 기간 · 자리 수)는 여기 말고 apps/api/src/lib/founding-config.ts 한 곳
+// 신청 (FND-02): received → approved · rejected · duplicate, 또는 신청한 사람이 withdrawn. 한 계정에 열린(received) 신청은 하나
+export const CREATOR_APPLICATION_STATUSES = ['received', 'approved', 'rejected', 'duplicate', 'withdrawn'] as const;
+export type CreatorApplicationStatus = (typeof CREATOR_APPLICATION_STATUSES)[number];
+export const creatorApplications = pgTable('creator_applications', {
+  id: id(),
+  // 화면에 보이는 번호 (A-0142)
+  number: integer('number').notNull().generatedAlwaysAsIdentity(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  round: integer('round').notNull(),
+  status: text('status').$type<CreatorApplicationStatus>().notNull().default('received'),
+  builds: text('builds').array().notNull().default(sql`'{}'::text[]`), // 만드는 것 (분류 이름)
+  links: text('links').array().notNull().default(sql`'{}'::text[]`), // https 주소, 정리한 것
+  workIds: uuid('work_ids').array().notNull().default(sql`'{}'::uuid[]`), // 보여 줄 Lefa 작품
+  message: text('message').notNull().default(''),
+  ownBuilds: boolean('own_builds').notNull().default(false),
+  emailNews: boolean('email_news').notNull().default(false),
+  assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+  decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  reason: text('reason'), // 반려 · 중복 사유 코드 (기록용 — 신청한 사람에게는 보이지 않는다)
+  messageToApplicant: text('message_to_applicant'), // 알림 · 메일 · 신청 화면에 그대로
+  applyAgainAfter: timestamp('apply_again_after', { withTimezone: true }), // 반려된 사람이 이 날부터 다시 신청한다
+  duplicateOf: uuid('duplicate_of'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('creator_applications_status_check', sql`${t.status} in (${sql.raw(CREATOR_APPLICATION_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+  uniqueIndex('creator_applications_number_key').on(t.number),
+  index('creator_applications_user_idx').on(t.userId, t.createdAt),
+  index('creator_applications_status_idx').on(t.status, t.createdAt),
+  // 한 계정에 열린 신청은 하나 (동시에 두 번 눌러도)
+  uniqueIndex('creator_applications_open_key').on(t.userId).where(sql`${t.status} = 'received'`),
+]);
+
+// 라운드 (FND-01): 자리 수는 설정에서, 닫은 때만 여기. 다음 라운드 알림을 바라는 사람은 founding_watchers
+export const foundingRounds = pgTable('founding_rounds', {
+  round: integer('round').primaryKey(),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  closedBy: uuid('closed_by').references(() => users.id, { onDelete: 'set null' }),
+});
+export const foundingWatchers = pgTable('founding_watchers', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+});
+
+// 혜택 (FND-04): 계정마다 종류 하나의 한도 · 기간. 살아 있는 것(시작했고 · 끝나지 않았고 · 거두지 않은 것)이 그 종류의 무료 한도를 대신한다 — 더하지 않는다.
+// 계산은 apps/api/src/lib/entitlements.ts 한 곳. founding_badge는 세지 않는 혜택 (limit · period 없음) — 살아 있으면 배지가 보인다
+export const ENTITLEMENT_KINDS = ['media_video_monthly', 'media_image_monthly', 'founding_badge'] as const;
+export type EntitlementKind = (typeof ENTITLEMENT_KINDS)[number];
+export const ENTITLEMENT_SOURCES = ['free', 'founding', 'grant'] as const;
+export type EntitlementSource = (typeof ENTITLEMENT_SOURCES)[number];
+export const entitlements = pgTable('entitlements', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<EntitlementKind>().notNull(),
+  limit: integer('limit'), // 기간 안에 쓸 수 있는 수 (세지 않는 것은 null)
+  period: text('period').$type<'month' | 'once'>(), // month: 달마다 (UTC 1일), once: 시작 ~ 끝 동안 한 번
+  source: text('source').$type<EntitlementSource>().notNull(),
+  applicationId: uuid('application_id').references(() => creatorApplications.id, { onDelete: 'set null' }),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull().defaultNow(),
+  endsAt: timestamp('ends_at', { withTimezone: true }), // 없으면 끝나지 않는다
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' }),
+  revokeReason: text('revoke_reason'), // 기록용 사유 코드
+  revokeMessage: text('revoke_message'), // 주인에게 보이는 말
+  note: text('note').notNull().default(''), // 준 까닭 (Ops가 적는다)
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (t) => [
+  check('entitlements_kind_check', sql`${t.kind} in (${sql.raw(ENTITLEMENT_KINDS.map((k) => `'${k}'`).join(', '))})`),
+  check('entitlements_source_check', sql`${t.source} in (${sql.raw(ENTITLEMENT_SOURCES.map((k) => `'${k}'`).join(', '))})`),
+  check('entitlements_period_check', sql`${t.period} is null or ${t.period} in ('month', 'once')`),
+  check('entitlements_limit_check', sql`${t.limit} is null or ${t.limit} >= 0`),
+  index('entitlements_user_kind_idx').on(t.userId, t.kind),
+  index('entitlements_created_idx').on(t.createdAt),
+]);
+
+// Settings › Help › Send feedback (FND-05): 창작자가 Lefa에 보내는 의견. 답장을 약속하지 않는다 — 상태는 sent · read 뿐
+export const CREATOR_FEEDBACK_KINDS = ['idea', 'broken', 'missing', 'other'] as const;
+export type CreatorFeedbackKind = (typeof CREATOR_FEEDBACK_KINDS)[number];
+export const creatorFeedback = pgTable('creator_feedback', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<CreatorFeedbackKind>().notNull(),
+  message: text('message').notNull(),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  screenshotMediaId: uuid('screenshot_media_id').references(() => media.id, { onDelete: 'set null' }),
+  mayEmail: boolean('may_email').notNull().default(false),
+  status: text('status').$type<'sent' | 'read'>().notNull().default('sent'),
+  readBy: uuid('read_by').references(() => users.id, { onDelete: 'set null' }),
+  readAt: timestamp('read_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  check('creator_feedback_kind_check', sql`${t.kind} in (${sql.raw(CREATOR_FEEDBACK_KINDS.map((k) => `'${k}'`).join(', '))})`),
+  check('creator_feedback_status_check', sql`${t.status} in ('sent', 'read')`),
+  index('creator_feedback_user_idx').on(t.userId, t.createdAt),
+  index('creator_feedback_status_idx').on(t.status, t.createdAt),
 ]);
