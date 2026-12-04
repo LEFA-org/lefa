@@ -1,7 +1,7 @@
 // LEFA 데이터 모델 (IA V3). 3D와 관련된 모든 참조는 리비전 + 안정 부품 ID(Litor PartInstanceId)로 한다.
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -108,6 +108,8 @@ export const media = pgTable('media', {
   bytes: bigint('bytes', { mode: 'number' }).notNull(),
   // 동영상 길이 (초)
   durationS: real('duration_s'),
+  // 동영상의 포스터 (첫 화면): 올릴 때 브라우저가 한 장면을 그려 함께 보낸 이미지 (0052). 서버는 영상을 다시 만들지 않는다
+  posterMediaId: uuid('poster_media_id').references((): AnyPgColumn => media.id, { onDelete: 'set null' }),
   // CC BY 등 표기가 필요한 자료의 출처 (화면에 그대로 보인다)
   credit: text('credit'),
   // 다른 곳에서 가져온 사진이면 원래 올린 곳 (06-18)
