@@ -40,6 +40,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   annotations: () => import('./actions/annotations'),
   guide: () => import('./actions/guide'),
   imports: () => import('./actions/imports'),
+  media: () => import('./actions/media'),
   moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
   build: () => import('./actions/build'),

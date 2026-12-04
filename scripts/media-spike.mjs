@@ -1,5 +1,6 @@
 // Media Lab 사전 시험 (S2-00): 브라우저에서 이미지 · 회전 영상을 만드는 비용을 실제 Chromium으로 잰다. 결과 → docs/media-lab-spike.md
 //   node scripts/media-spike.mjs [--only gpu|mobile|software] [--model car|voltron]
+//   node scripts/media-spike.mjs --fixtures   (테스트용 작은 실제 파일만 다시 만든다 → apps/api/test/fixtures/media)
 // 모델은 litor-pack으로 그 자리에서 만든다 (Sample Car · Litor 샘플 Voltron — 시드의 3D 샘플 두 개, Voltron이 가장 크다).
 // 측정 페이지는 앱과 같은 렌더 코드(apps/web/src/lib/media/render.ts)를 esbuild로 묶고, 사이트와 같은 CSP를 붙여 띄운다 (CSP에 걸리면 page errors).
 // 만든 파일은 .perf/media/out에 남기고, 파일 머리(apps/api/src/lib/media-files.ts)로 형식 · 크기 · 코덱을 확인한다
@@ -17,6 +18,23 @@ const root = new URL('..', import.meta.url).pathname;
 const arg = (k) => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1]; };
 const out = join(root, '.perf/media'); const files = join(out, 'out');
 mkdirSync(files, { recursive: true });
+
+// 0. --fixtures: 파일 머리 테스트(apps/api/test/media-files.test.ts)용 작은 실제 파일 — Chromium의 인코더가 만든 그대로
+if (process.argv.includes('--fixtures')) {
+  const dir = join(root, 'apps/api/test/fixtures/media'); mkdirSync(dir, { recursive: true });
+  await build({ entryPoints: [join(root, 'apps/web/perf/media-fixtures.ts')], bundle: true, format: 'esm', outfile: join(out, 'fixtures.js'), logLevel: 'warning' });
+  const srv = createServer((req, res) => {
+    if (req.method === 'POST') { const ch = []; req.on('data', (c) => ch.push(c)); req.on('end', () => { writeFileSync(join(dir, req.url.slice(8).replace(/[^\w.-]/g, '')), Buffer.concat(ch)); res.writeHead(204).end(); }); return; }
+    if (req.url === '/fixtures.js') { res.writeHead(200, { 'content-type': 'text/javascript' }).end(readFileSync(join(out, 'fixtures.js'))); return; }
+    res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><script type="module" src="/fixtures.js"></script>');
+  }).listen(0);
+  const b = await chromium.launch(); const p = await b.newPage();
+  await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForSelector('html[data-ready]', { state: 'attached' });
+  await p.evaluate(() => window.fixtures());
+  await b.close(); srv.close();
+  console.log('fixtures written to', dir);
+  process.exit(0);
+}
 
 // 1. 모델
 const bin = process.env.LITOR_PACK_BIN ?? resolve(root, '../litor/target/release/litor-pack');
