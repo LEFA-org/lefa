@@ -1,4 +1,4 @@
-// 배포용 웹 서버: 빌드한 React Router 앱 + /api · /files · /out · /og는 API 서버로 넘긴다 (개발 중에는 Vite가 같은 일을 한다)
+// 배포용 웹 서버: 빌드한 React Router 앱 + /api · /files · /out · /og · /i는 API 서버로 넘긴다 (개발 중에는 Vite가 같은 일을 한다)
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
@@ -34,6 +34,7 @@ app.get('/robots.txt', proxy); // 검색엔진 (S1) — API가 만든다
 app.get('/sitemap.xml', proxy);
 app.get('/out/*', proxy); // 작품의 외부 링크로 나가는 문 (API가 세고 302)
 app.get('/og/*', proxy); // 공유 카드 PNG (API가 그린다)
+app.get('/i/*', proxy); // 초대 링크 (S3 · FND-06 — API가 세고 302)
 app.use('/assets/*', serveStatic({ root: './build/client', onFound: (_, c) => c.header('cache-control', 'public, max-age=31536000, immutable') }));
 app.use('*', serveStatic({ root: './build/client' }));
 // 화면(SSR)은 API를 부를 때 요청의 헤더를 넘긴다 — 같은 이유로 IP 헤더는 우리가 정한 값으로 바꾼다

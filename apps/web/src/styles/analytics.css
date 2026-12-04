@@ -8,8 +8,7 @@
 .lf-an-sub { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
 .lf-an-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lf-an-compare { width: auto; min-width: 220px; }
-.lf-an-export { gap: 6px; }
-.lf-an-soon { padding: 2px 8px; border-radius: 6px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); font-size: 12px; line-height: 20px; }
+.lf-an-export { text-decoration: none; }
 .lf-an-dates { margin: 0; }
 .lf-an-tabs .ult-tab-list { overflow-x: auto; scrollbar-width: none; }
 .lf-an-tabs .lf-urltabs { margin-bottom: 8px; }
@@ -20,6 +19,7 @@
 /* 숫자 카드 */
 .lf-an-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .lf-an-kpis--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lf-an-kpis--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .lf-an-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .lf-an-kpi__label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
 .lf-an-kpi__icon { display: inline-flex; color: var(--color-icon-secondary); }
@@ -98,6 +98,16 @@
 .lf-an-status[data-status="free"] { background: var(--color-feedback-success-bg); color: var(--color-feedback-success); }
 .lf-an-status[data-status="paid"] { background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning); }
 .lf-an-status[data-status="profile"], .lf-an-status[data-status="removed"] { background: none; padding: 0; }
+.lf-an-status[data-status="active"] { background: var(--color-feedback-success-bg); color: var(--color-feedback-success); }
+.lf-an-status[data-status="review"] { background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning); }
+
+/* 초대 링크 (AN07) */
+.lf-an-invnew { gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.lf-an-invurl { word-break: break-all; }
+.lf-an-invacts { gap: 2px; justify-content: flex-end; }
+.lf-an-invites td:last-child { width: 1%; }
+.lf-an-invrules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-an-invrules b { font-weight: 400; color: var(--color-text-primary); }
 .lf-an-facts { display: flex; gap: 32px; margin: 0; flex-wrap: wrap; }
 .lf-an-facts dt { font-size: 13px; color: var(--color-text-secondary); }
 .lf-an-facts dd { margin: 4px 0 0; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -125,13 +135,16 @@
 }
 @media (max-width: 900px) {
   .lf-an-two, .lf-an-three { grid-template-columns: minmax(0, 1fr); }
-  .lf-an-kpis, .lf-an-kpis--five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-an-kpis, .lf-an-kpis--five, .lf-an-kpis--three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* 휴대폰 (ANM01) */
 @media (max-width: 640px) {
   .lf-an-controls { width: 100%; }
   .lf-an-controls > .ult-segmented, .lf-an-compare { flex: 1 1 100%; width: 100%; min-width: 0; }
-  .lf-an-export { display: none; }
+  .lf-an-export .ult-button__label { display: none; } /* ANM01: 휴대폰은 내려받기 아이콘만 */
+  .lf-an-head { position: relative; }
+  .lf-an-head > .lf-stack { padding-right: 48px; }
+  .lf-an-controls > .lf-an-export { position: absolute; top: 0; right: 0; }
   .lf-an-kpi__num { font-size: 26px; line-height: 32px; }
   .lf-an-kpi .lf-caption { display: none; }
   .lf-an-mnote { display: block; }
