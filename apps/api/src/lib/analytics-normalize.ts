@@ -36,8 +36,10 @@ export function hostOf(raw: unknown): string | null {
   } catch { return null; }
 }
 export type Attribution = { source: string | null; medium: string | null; campaign: string | null };
+/** 우리 사이트(APP_URL의 호스트와 그 하위) 안에서 옮겨 온 방문의 유입처 (S3 · Analytics의 "From Lefa") — Direct와 섞지 않는다 */
+export const FROM_LEFA = 'lefa';
 /**
- * 유입처: utm_source가 있으면 그것, 없으면 referrer 호스트. 아무것도 없거나 우리 사이트에서 온 것이면 'direct'(직접 · 알 수 없는 출처).
+ * 유입처: utm_source가 있으면 그것, 없으면 referrer 호스트. 아무것도 없으면 'direct'(주소 입력 · 북마크 · 출처를 지우는 앱), 우리 사이트에서 온 것이면 'lefa'.
  * referrer가 있는데 읽을 수 없으면 source = null — "direct"와 섞지 않고 미확인으로 따로 센다
  */
 export function attribution(a: { referrer?: unknown; utmSource?: unknown; utmMedium?: unknown; utmCampaign?: unknown }, ownHosts: readonly string[] = []): Attribution {
@@ -49,7 +51,7 @@ export function attribution(a: { referrer?: unknown; utmSource?: unknown; utmMed
   const host = hostOf(raw);
   if (!host) return { source: null, medium, campaign };
   const own = ownHosts.some((o) => host === o || host.endsWith(`.${o}`));
-  return { source: own ? 'direct' : host, medium, campaign };
+  return { source: own ? FROM_LEFA : host, medium, campaign };
 }
 /** CF-IPCountry 같은 헤더 값 → ISO-2. 모르는 값(XX · T1 · 빈 값)은 null */
 export const countryOf = (v: string | null | undefined): string | null => cleanCountry(v?.trim());

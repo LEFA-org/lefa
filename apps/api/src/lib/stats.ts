@@ -23,9 +23,10 @@ export async function recordView(kind: 'post' | 'project', targetId: string, own
 }
 
 export type StatsPeriod = 7 | 30 | 90;
-type Totals = { views: number; saves: number; likes: number; comments: number; followers: number };
+export type Totals = { views: number; saves: number; likes: number; comments: number; followers: number };
 
-async function totals(ownerId: string, from: string, to: string): Promise<Totals> {
+/** 기간 [from, to)의 합계 — Analytics(S3)도 반응(저장 · 좋아요 · 댓글 · 새 팔로워)과 예전 조회 수(page_views) 견줌에 쓴다 */
+export async function totals(ownerId: string, from: string, to: string): Promise<Totals> {
   const [r] = await db.execute(sql`select
     (select count(*)::int from page_views where owner_id = ${ownerId} and day >= ${from.slice(0, 10)} and day < ${to.slice(0, 10)}) as views,
     (select count(*)::int from saves s where s.user_id <> ${ownerId} and s.created_at >= ${from} and s.created_at < ${to}

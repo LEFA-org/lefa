@@ -22,7 +22,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const [limit, win] = LIMITS.eventsPerIp;
   const who = createHash('sha256').update(`${dayKey()}:${await requestIp()}`).digest('hex').slice(0, 16);
   if (!(await rateLimited(`out:${who}`, limit, win))) {
-    const counted = await recordEvent({ kind: 'external_link_clicked', target: { kind: 'project', id: t.projectId }, ownerId: t.ownerId, viewerId: viewer?.id ?? null, referrer: req.headers.get('referer'), detail: u.url }, await eventContext(req.headers));
+    const counted = await recordEvent({ kind: 'external_link_clicked', target: { kind: 'project', id: t.projectId }, ownerId: t.ownerId, viewerId: viewer?.id ?? null, referrer: req.headers.get('referer'), detail: u.url, linkId: id }, await eventContext(req.headers));
     if (counted) await countClick(id).catch(() => undefined); // 세지 못해도 넘긴다
   }
   return new Response(null, { status: 302, headers: { ...ROBOTS, location: u.url, 'referrer-policy': 'no-referrer' } });

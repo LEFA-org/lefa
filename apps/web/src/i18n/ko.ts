@@ -16,5 +16,6 @@ import { landing } from './ko/landing';
 import { portfolio } from './ko/portfolio';
 import { founding } from './ko/founding';
 import { media } from './ko/media';
+import { analytics } from './ko/analytics';
 
-export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media };
+export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics };

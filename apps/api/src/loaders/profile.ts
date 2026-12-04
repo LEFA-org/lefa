@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { profiles } from '@lefa/db';
+import { recordPageView } from '@api/lib/analytics-events';
 import { getViewer } from '@api/lib/auth';
 import { collectionsOf } from '@api/lib/collections';
 import { byOrder } from '@api/lib/order';
@@ -18,6 +19,7 @@ export async function load({ params, sp }: LoadArgs) {
   const p = await profileByHandle(vid, handle);
   // 나를 차단한 사람의 프로필은 없는 것처럼, 내가 차단한 사람은 머리만 보이고 작품 · 글은 숨긴다 (02-06)
   if (!p || p.blocksMe) notFound();
+  void recordPageView('profile_view', { kind: 'profile', id: p.id }, p.id, vid, sp); // Analytics (S3): 기다리지 않는다
   if (p.blockedByMe) return { p, tab: 'projects' as const, projects: null, posts: null, featured: [], banner: p.cover, cats: null, viewerId: vid, collections: [], blocked: true };
   const tab = sp.tab === 'posts' ? 'posts' as const : 'projects' as const;
   const sort = (['recommended', 'popular'] as const).find((s) => s === sp.sort) ?? 'recent';

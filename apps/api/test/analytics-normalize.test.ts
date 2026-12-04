@@ -43,9 +43,9 @@ describe('attribution', () => {
     expect(attribution({}, own)).toEqual({ source: 'direct', medium: null, campaign: null });
     expect(attribution({ referrer: '' }, own).source).toBe('direct');
   });
-  it('treats our own site as direct, subdomains included', () => {
-    expect(attribution({ referrer: 'https://lefa.example/explore' }, own).source).toBe('direct');
-    expect(attribution({ referrer: 'https://www.lefa.example/' }, own).source).toBe('direct');
+  it('keeps visits from our own site apart as lefa (not direct), subdomains included', () => {
+    expect(attribution({ referrer: 'https://lefa.example/explore' }, own).source).toBe('lefa');
+    expect(attribution({ referrer: 'https://www.lefa.example/' }, own).source).toBe('lefa');
     expect(attribution({ referrer: 'https://notlefa.example/' }, own).source).toBe('notlefa.example');
   });
   it('keeps an unreadable referrer apart from direct: it is unattributed (null)', () => {

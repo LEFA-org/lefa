@@ -4,7 +4,8 @@ import { decode, type Envelope, type LoadFn } from '@api/wire';
 import { loadUrl, unwrap, type Loaded } from './api';
 
 export const API_ORIGIN = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
-const FORWARD = ['cookie', 'user-agent', 'accept-language', 'x-forwarded-for'];
+// cf-ipcountry · referer: Analytics(S3)의 조회 이벤트가 나라 · 유입처를 정리한다 (호스트 · ISO 국가 코드만 남는다 — docs/analytics-events.md). utm_*는 주소에 실려 간다
+const FORWARD = ['cookie', 'user-agent', 'accept-language', 'x-forwarded-for', 'cf-ipcountry', 'referer'];
 
 export async function apiFetch<T>(name: string, request: Request, params: Record<string, string | undefined> = {}): Promise<T> {
   const headers = new Headers();

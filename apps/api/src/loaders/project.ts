@@ -1,5 +1,6 @@
 import { getViewer } from '@api/lib/auth';
 import { hiddenNotice } from '@api/lib/moderation';
+import { recordPageView } from '@api/lib/analytics-events';
 import { recordView } from '@api/lib/stats';
 import type { Status } from '@api/lib/parts/compare';
 import { pinsFor } from '@api/lib/pins';
@@ -28,8 +29,11 @@ export async function load({ params, sp }: LoadArgs) {
   const p = await projectById(viewerId, params.id!);
   if (!p) notFound();
   void recordView('project', p.id, p.owner.id, viewerId); // 통계 (04-10) — 기다리지 않는다
+  const live = p.status === 'published'; // Analytics (S3): 공개한 작품을 연 방문자 (초안을 본 사람은 주인뿐이라 세지 않는다)
+  if (live) void recordPageView('work_view', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp);
   const sel = sp.v ? p.revisions.find((r) => String(r.number) === sp.v && r.status === 'ready') ?? p.current : p.current;
   const access = sel ? await revisionAccess(viewerId, sel.id) : null;
+  if (live && sel && sp.tab === 'parts') void recordPageView('parts_viewed', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp); // 부품 목록을 연 방문자 (하루 한 번) — Parts 탭은 볼 버전이 있으면 있다
   const has3d = !!(sel && sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);
   const [parts, posts, guide, pinCount, size, sources] = await Promise.all([
     sel && access?.canParts ? bom(sel.id) : null,
