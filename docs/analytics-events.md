@@ -28,6 +28,8 @@
 | `parts_exported` | 작품의 부품 목록을 내보낸 사람 | 예 | 예 | project | 형식 (`csv` · `xml` …) |
 | `work_view` | 작품 페이지를 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버가 화면 데이터를 읽을 때) | project | — |
 | `profile_view` | 프로필을 연 방문자 (하루 한 사람 한 번) | 예 | 아니오 (서버) | profile | — |
+| `post_view` | 게시물을 연 방문자 (하루 한 사람 한 번, S3) | 예 | 아니오 (서버) | post | — |
+| `parts_viewed` | 작품의 Parts 탭을 연 방문자 (하루 한 사람 · 작품 하나에 한 번, S3) | 예 | 아니오 (서버) | project | — |
 
 ## 연결 현황 (S1)
 
@@ -45,15 +47,38 @@
 
 - `external_link_clicked` 연결 (S1): 작품의 판매 · 받기 링크는 서버의 `GET /out/:id`(`apps/api/src/routes/out.ts`)가 넘기기 전에 남기고, 남겼으면 그 링크의 `external_links.clicks`도 하나 올린다 (같은 곳에서 1분 120번을 넘으면 넘기기만 하고 세지 않는다). 프로필 링크는 브라우저가 `POST /api/events`(target profile)로 보낸다.
 - **방문자 이벤트**는 창작자 본인(`viewerId == ownerId`)의 것은 세지 않고, 브라우저 정보가 없거나 봇이면 버린다. 나머지는 창작자가 한 일이라 본인의 것도 센다.
-- `landing_view` · `work_view` · `profile_view`는 DB의 부분 유일 인덱스(`analytics_events_daily_once_idx`)로 한 사람이 같은 대상을 하루에 한 번만 남는다. 클릭류(`share_clicked` 등)는 누를 때마다 센다.
+- `landing_view` · `work_view` · `profile_view` · `post_view` · `parts_viewed`는 DB의 부분 유일 인덱스(`analytics_events_daily_once_idx`)로 한 사람이 같은 대상을 하루에 한 번만 남는다. 클릭류(`share_clicked` 등)는 누를 때마다 센다.
 - 브라우저가 "공개했다 · 가입했다"고 말하게 두지 않는다 — `work_published` · `signup_completed` · `import_completed` · `work_view` · `profile_view`는 서버가 일이 끝난 자리에서 직접 `recordEvent`를 부른다.
+
+## 연결 현황 (S3 · Studio › Analytics)
+
+| kind | 어디서 | 유입처 · 나라 |
+| --- | --- | --- |
+| `work_view` | `loaders/project.ts` — 공개(`published`)한 작품을 열 때 (`recordPageView`, 기다리지 않는다). 초안은 주인만 봐서 세지 않는다 | 화면을 부른 요청의 `referer`(SSR `apiFetch`가 넘긴다) · 주소의 `utm_*` · `cf-ipcountry` |
+| `post_view` | `loaders/post.ts` | 같음 |
+| `profile_view` | `loaders/profile.ts` (탭 · 정렬을 바꿔 다시 읽어도 하루 한 번) | 같음 |
+| `parts_viewed` | `loaders/project.ts` — `?tab=parts`이고 볼 버전이 있을 때 (= Parts 탭이 있을 때) | 같음 |
+| `external_link_clicked` | `/out/:id`가 이제 `link_id`(마이그레이션 0049)도 남긴다 — 링크별 · 기간별 클릭. `external_links.clicks`는 누적 그대로 | — |
+| `parts_exported` | **아직 아무 데서도 보내지 않는다.** 공개 Parts 탭의 내보내기(S3 Parts)가 `detail`을 `xml` · `csv`로 보내면 Analytics › Parts가 센다 | |
+
+- SSR `FORWARD`(`apps/web/src/lib/api.server.ts`)에 `cf-ipcountry` · `referer`를 더했다. IP는 그대로 `client-ip.mjs`가 정한 값 하나만 간다.
+- 사이트 안에서 옮겨 다닌 조회의 referer는 우리 주소라 `direct`로 센다 (`APP_URL`의 호스트). 링크 위에 마우스를 올려 다음 화면을 미리 읽어도(React Router `prefetch="intent"`) 로더가 돌아 조회로 센다 — 예전 `page_views`와 같은 한계다.
+- **Views**(Analytics) = `work_view` + `post_view` + `profile_view`. 예전 `page_views`는 그대로 두고, 이 기간의 두 수(작품 · 게시물만)가 10 이상 · 20% 이상 다르면 Overview에 짧은 메모만 보인다.
+
+### Studio › Analytics 집계 (`apps/api/src/lib/analytics.ts`, 로더 `studio-stats`)
+
+- 기간: 오늘(UTC)까지 7 · 30 · 90일, 견줌은 바로 앞 같은 길이만. 날은 `day`(UTC) 그대로.
+- 주인만: `requireViewer`로 그 사람의 `owner_id`만 읽고, 작품 하나(`?work=`)는 주인 것이 아니면 404.
+- **소량 집계 보호(서버)**: 이름이 있는 칸(나라 · 사이트/utm_source · 캠페인)은 5 미만이면 API 응답에 없다. 모은 한 줄(`grouped: {n, count}`)로만 오고, 그 줄도 5 미만이면 줄 · 합계에서 빠지고 `hidden: true`만 온다(몇인지는 주지 않는다). 앞 기간 값도 5 미만이면 `null`("New"). Direct · 미확인 유입 · 나라 모름은 장소 · 사이트를 가리키지 않아 그대로 준다.
+- 같은 곳의 여러 이름은 셀 때 하나로 합친다 (`instagram.com` · `l.instagram.com` · `utm_source=instagram` → `instagram` 등 — Tag a link의 이름). 저장한 값은 그대로.
+- 남은 위험: 목록마다 따로 거르므로, 기간 · 작품을 바꿔 가며 빼 보면 작은 수를 짐작할 수 있다 (나라는 전체 기간 목록만 있어 줄어든다). 더 막으려면 잡음(noise)이 필요하다.
 
 ## 필드 (`analytics_events`)
 
 | 열 | 뜻 |
 | --- | --- |
 | `id` | 증가 번호 |
-| `kind` | 위 목록의 11가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
+| `kind` | 위 목록의 13가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
 | `target_kind` · `target_id` | 대상 (`project` · `post` · `profile`), 없을 수 있다. 지워진 대상의 숫자가 남도록 FK는 없다 |
 | `owner_id` | 이 이벤트가 누구의 것에 관한 것인지(창작자). 계정을 지우면 함께 지운다 (`ON DELETE CASCADE`) |
 | `day` | UTC `YYYY-MM-DD` |
@@ -62,6 +87,7 @@
 | `medium` · `campaign` | `utm_medium` · `utm_campaign` 정리한 것, 없으면 null |
 | `country` | `CF-IPCountry` 헤더의 ISO-2 (`XX` · `T1` · 모르는 값은 null) |
 | `detail` | 짧은 보충 (위 표) |
+| `link_id` | 작품 외부 링크를 누른 것이면 그 `external_links.id` (S3). 링크를 지워도 숫자가 남도록 FK 없음 |
 | `created_at` | 시각 |
 
 인덱스: `(owner_id, day, kind)` — 창작자별 · 날별 집계, `(kind, day)` — 전체 퍼널, `(target_kind, target_id, day)` — 작품별.
