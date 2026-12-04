@@ -53,7 +53,7 @@ export default {
     await links.getByRole('button', { name: 'Move Rebrickable', exact: true }).focus();
     await p.keyboard.press('ArrowUp');
     await links.getByRole('listitem', { name: gumroad }).getByLabel('Sale status').selectOption({ label: 'Sold out' });
-    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByRole('button', { name: 'Save changes' }).focus(); await p.keyboard.press('Enter'); // 앞 저장의 알림이 단추 위에 떠 있다
     await p.getByText('Changes saved').waitFor({ timeout: 8000 });
     await p.waitForFunction((g) => [...document.querySelectorAll('[aria-label="Your links"] > li')].map((li) => li.getAttribute('aria-label'))[1] === g, gumroad, { timeout: 8000 });
     await shot(p, 'studio');
