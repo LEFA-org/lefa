@@ -1,6 +1,7 @@
 // 초대 링크 (S3 · FND-06 · AN07) · 보고서 내보내기 (S3 · ANL-08): 새 창작자가 Analytics › Invites에서 링크를 만든다 → 로그인하지 않은 사람이 /i/<코드>로
 // 프로필에 들어와 가입한다 → 창작자는 숫자만 본다(1은 "<5") → 이름 바꾸기 · 멈추기(멈춘 링크는 보통 방문) · 다시 켜기 → 보고서 CSV(탭 · 기간 · BOM) →
 // 접근성(밝게 · 어둡게) · 휴대폰(390) → 지우기
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { confirmDialog, finishWelcome, ready } from '../lib.mjs';
@@ -31,6 +32,9 @@ async function scenario({ b, base, expect, artifacts, pages }) {
     await q.getByText('I agree to the Terms').click(); await q.click('button[type=submit]');
     await finishWelcome(q);
   };
+
+  // 이 시나리오는 두 번 가입한다. 전체 실행에서는 앞 시나리오들이 같은 IP(127.0.0.1)로 이미 가입 한도(한 시간 10번) 가까이 가입했으므로 가입 횟수 기록만 비운다 (30처럼 E2E DB에 직접)
+  execFileSync('psql', [process.env.DATABASE_URL, '-c', "delete from rate_hits where key like 'signup:%'"], { stdio: 'ignore' });
 
   // 1. 새 창작자: Invites 탭은 비어 있고, 한도 · 볼 수 있는 것 안내가 있다 (AN07)
   const { c: owner, q: p } = await open();
