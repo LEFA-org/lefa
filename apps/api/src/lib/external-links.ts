@@ -2,7 +2,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { appeals, externalLinks, projects, type ExternalLinkKind, type ExternalLinkSaleStatus } from '@lefa/db';
 import { db } from './db';
-import { checkExternalLink, MAX_EXTERNAL_LINKS, type ExternalLinkInput } from './link-policy';
+import { checkExternalLink, MAX_EXTERNAL_LINKS, type ExternalLinkInput, type ExternalLinkValues } from './link-policy';
 import { reasonLabel } from './reports';
 import { projectVisible } from './visibility';
 
@@ -79,6 +79,44 @@ export async function reorderLinks(userId: string, projectId: string, ids: strin
   if (want.length !== have.length || new Set(want).size !== want.length || want.some((id) => !have.includes(id))) return { error: 'The links changed while you were editing. Reload and try again.' };
   await db.transaction(async (tx) => { for (const [i, id] of want.entries()) await tx.update(externalLinks).set({ position: i }).where(eq(externalLinks.id, id)); });
   return { ok: true, id: projectId };
+}
+
+/** 한 번에 저장할 줄 (WE04): 있던 링크면 id, 새 줄이면 id 없이 */
+export type LinkRowInput = ExternalLinkInput & { id?: unknown };
+export type SaveLinksResult = { ok: true; ids: string[] } | { error: string; row?: number };
+
+/**
+ * 편집기 Links 탭의 줄 전부를 한 번에 (WE04 · WE06): 목록에 없는 링크는 지우고, 있던 것은 고치고, 새 줄은 더하고, 순서는 받은 그대로.
+ * 한 줄이라도 틀리면 아무것도 바꾸지 않고 그 줄(0부터)과 이유를 돌려준다 — 화면은 고치던 값을 그대로 둔다
+ */
+export async function saveLinks(userId: string, projectId: string, rows: LinkRowInput[]): Promise<SaveLinksResult> {
+  if (!UUID.test(String(projectId)) || !(await isOwner(userId, projectId))) return { error: NOT_YOURS };
+  if (!Array.isArray(rows)) return { error: 'Bad request.' };
+  if (rows.length > MAX_EXTERNAL_LINKS) return { error: `A project can have up to ${MAX_EXTERNAL_LINKS} sales and download links.` };
+  const values: (ExternalLinkValues & { id: string | null })[] = [];
+  for (const [i, r] of rows.entries()) {
+    const c = checkExternalLink(r ?? {});
+    if (!c.ok) return { error: c.error, row: i };
+    const id = r?.id == null || r.id === '' ? null : String(r.id);
+    if (id !== null && !UUID.test(id)) return { error: 'The links changed while you were editing. Reload and try again.', row: i };
+    values.push({ id, ...c.value });
+  }
+  const kept = values.flatMap((v) => (v.id ? [v.id] : []));
+  if (new Set(kept).size !== kept.length) return { error: 'The links changed while you were editing. Reload and try again.' };
+  return db.transaction(async (tx) => {
+    // addLink과 같이 프로젝트 줄을 잠근다 — 두 창에서 동시에 저장해도 8개를 넘지 않는다
+    await tx.execute(sql`select 1 from projects where id = ${projectId} for update`);
+    const have = new Set((await tx.select({ id: externalLinks.id }).from(externalLinks).where(eq(externalLinks.projectId, projectId))).map((r) => r.id));
+    if (kept.some((id) => !have.has(id))) return { error: 'The links changed while you were editing. Reload and try again.' };
+    for (const id of have) if (!kept.includes(id)) await tx.delete(externalLinks).where(eq(externalLinks.id, id));
+    const ids: string[] = [];
+    for (const [position, { id, ...v }] of values.entries()) {
+      if (id) { await tx.update(externalLinks).set({ ...v, position }).where(eq(externalLinks.id, id)); ids.push(id); continue; } // 숨긴 링크는 고쳐도 숨긴 채로
+      const [row] = await tx.insert(externalLinks).values({ projectId, ...v, position }).returning({ id: externalLinks.id });
+      ids.push(row!.id);
+    }
+    return { ok: true as const, ids };
+  });
 }
 
 /** /out/:id가 넘길 곳: 숨기지 않은 링크이고 이 사람이 프로젝트를 볼 수 있을 때만 (projectVisible — 공개 규칙은 visibility 한 곳) */
