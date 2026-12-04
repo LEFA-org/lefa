@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { foundingBadgeSql } from '../founding-badge';
 import { mediaUrl } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef } from '../view';
 
@@ -6,15 +7,15 @@ import { toneFor, type CreatorRef, type MediaRef } from '../view';
 
 /** 사용자 하나를 jsonb로 (alias.user_id 같은 컬럼을 넣는다) */
 export const creatorJson = (userIdCol: SQL) => sql`(select jsonb_build_object('id', p.user_id, 'handle', p.handle, 'displayName', p.display_name,
-  'avatarKey', (select storage_key from media where id = p.avatar_media_id)) from profiles p where p.user_id = ${userIdCol})`;
+  'avatarKey', (select storage_key from media where id = p.avatar_media_id), 'founding', ${foundingBadgeSql(sql`p.user_id`)}) from profiles p where p.user_id = ${userIdCol})`;
 
 export const mediaJson = (mediaIdCol: SQL) => sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit, 'durationS', m.duration_s) from media m where m.id = ${mediaIdCol})`;
 
-type RawCreator = { id: string; handle: string | null; displayName: string; avatarKey: string | null };
+type RawCreator = { id: string; handle: string | null; displayName: string; avatarKey: string | null; founding?: boolean };
 type RawMedia = { id: string; key: string; width: number | null; height: number | null; kind: string; credit: string | null; durationS?: number | null };
 
 export function toCreator(r: RawCreator): CreatorRef {
-  return { id: r.id, handle: r.handle, displayName: r.displayName, avatarUrl: r.avatarKey ? mediaUrl(r.avatarKey) : null, tone: toneFor(r.id) };
+  return { id: r.id, handle: r.handle, displayName: r.displayName, avatarUrl: r.avatarKey ? mediaUrl(r.avatarKey) : null, tone: toneFor(r.id), ...(r.founding ? { founding: true } : {}) };
 }
 
 export function toMedia(r: RawMedia | null | undefined): MediaRef | null {

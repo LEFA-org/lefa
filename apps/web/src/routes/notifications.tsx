@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Check, CheckCircle2, EyeOff, Import, RefreshCw, Settings, ShoppingBag, CircleSlash, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Award, Bell, Check, CheckCircle2, EyeOff, Import, RefreshCw, Settings, ShoppingBag, CircleSlash, TriangleAlert } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { dismiss, markAllRead, markRead } from '@/actions/notifications';
@@ -93,6 +93,7 @@ function Icon({ n }: { n: NotificationItem }) {
   if (n.kind === 'quote_rejected') return box(<CircleSlash size={18} />);
   if (n.kind === 'import_done') return box(<Import size={18} />);
   if (n.kind === 'import_failed') return box(<TriangleAlert size={18} />);
+  if (n.kind === 'founding') return box(<Award size={18} />);
   return n.actor ? <CreatorAvatar c={n.actor} size="md" /> : box(<Bell size={18} />);
 }
 
@@ -104,6 +105,8 @@ function Row({ n }: { n: NotificationItem }) {
     ? <>{n.kind === 'annotation' || n.kind === 'resolved' ? t('A 3D comment you were mentioned in is no longer available. The post was deleted or made private.') : n.kind === 'like' ? t('A post you were notified about is no longer available. The post was deleted or made private.') : t('A comment you were notified about is no longer available. The post was deleted or made private.')}</>
     : n.kind === 'moderation' || n.kind === 'support'
       ? <>{n.verb}{n.subject && <> <b>{n.subject}</b></>}</>
+    : n.kind === 'founding'
+      ? <>{t(n.verb)}</>
     : n.kind === 'project_update'
       ? <><b>{n.subject}</b>{n.version ? t(', a work you saved, was updated to v{version}', { version: n.version }) : t(', a work you saved, was updated')}</>
       : <>{who}{n.others > 0 && <> {t.ctx('and', 'others')} <b>{t.plural(n.others, 'other')}</b></>} {n.kind.startsWith('instructions_') || n.kind === 'build_record' ? t(n.verb) : n.verb}{n.subject && <> <b>{n.subject}</b></>}</>;
@@ -113,7 +116,7 @@ function Row({ n }: { n: NotificationItem }) {
       <Icon n={n} />
       <span className="lf-notifs__body">
         <span className="lf-notifs__text">{text}</span>
-        {n.excerpt && !n.unavailable && <span className="lf-notifs__excerpt">{n.kind === 'like' || n.kind.startsWith('import_') ? n.excerpt : `“${n.excerpt}”`}</span>}
+        {n.excerpt && !n.unavailable && <span className="lf-notifs__excerpt">{n.kind === 'like' || n.kind.startsWith('import_') ? n.excerpt : n.kind === 'founding' ? <>{t(n.excerpt)}{n.note && <> “{n.note}”</>}</> : `“${n.excerpt}”`}</span>}
         <span className="lf-notifs__meta">
           <span>{t.ago(n.createdAt)}</span>
           {n.pin != null && !n.unavailable && <span className="lf-notifs__pin" aria-label={t('Pin {n}', { n: n.pin })}>{n.pin}</span>}

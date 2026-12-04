@@ -35,6 +35,10 @@ export default [
     route('privacy', 'routes/privacy.tsx'),
     route('copyright', 'routes/copyright.tsx'),
     route('account-deleted', 'routes/account-deleted.tsx'),
+    // Founding Creators (S2 · FND01 ~ 05): 안내는 공개(SSR), 신청 · 내 신청은 로그인해서
+    route('founding-creators', 'routes/founding-creators.tsx'),
+    route('founding-creators/apply', 'routes/founding-apply.tsx'),
+    route('founding-creators/application', 'routes/founding-application.tsx'),
 
     // 로그인한 사람만
     route('library', 'routes/library.tsx'),
@@ -54,6 +58,10 @@ export default [
       index('routes/ops-index.tsx'),
       route('reports', 'routes/ops-reports.tsx'),
       route('reports/:kind/:id', 'routes/ops-report.tsx'),
+      route('applications', 'routes/ops-applications.tsx'),
+      route('applications/:id', 'routes/ops-application.tsx'),
+      route('entitlements', 'routes/ops-entitlements.tsx'),
+      route('feedback', 'routes/ops-feedback.tsx'),
       route('support', 'routes/ops-support.tsx'),
       route('support/:id', 'routes/ops-support-request.tsx'),
       route('audit', 'routes/ops-audit.tsx'),

@@ -24,6 +24,7 @@ import { useRoot } from '@/lib/root';
 import { CollectionsStrip } from '@/components/Collections';
 import { compact, profileHref } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
+import { FoundingTag } from '@/components/FoundingBadge';
 import type { load } from '@api/loaders/profile';
 
 export const loader = apiLoader<typeof load>('profile');
@@ -46,7 +47,7 @@ export default function ProfilePage() {
         <header className="lf-profile-head">
           <CreatorAvatar c={p} size="xl" />
           <div className="lf-stack lf-profile-head__name" style={{ gap: 4, minWidth: 0 }}>
-            <h1 className="lf-title">{p.displayName}</h1>
+            <div className="lf-row lf-row--wrap" style={{ gap: 10, alignItems: 'center' }}><h1 className="lf-title">{p.displayName}</h1>{p.founding && <FoundingTag />}</div>
             <div className="lf-caption lf-row lf-row--wrap" style={{ gap: 4 }}>
               {p.handle && <span>@{p.handle}</span>}
               {p.country

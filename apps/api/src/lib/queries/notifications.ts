@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { eq, sql, type SQL } from 'drizzle-orm';
-import { notifications, users, type GuideNotice } from '@lefa/db';
+import { notifications, users, type FoundingNotice, type GuideNotice } from '@lefa/db';
 import { db } from '../db';
 import { hiddenKinds, resolvePrefs, type ResolvedPrefs } from '../notify-prefs';
 import { storagePath } from '../storage';
@@ -10,6 +10,7 @@ import { liveCover } from '../published-media';
 import { reportKindLabel } from '../guide/kinds';
 import { creatorJson, toCreator } from './shared';
 import { projectPublished } from '../visibility';
+import { FOUNDING_LINE } from '../founding-notice';
 
 export async function prefsOf(userId: string): Promise<ResolvedPrefs> {
   const [u] = await db.select({ p: users.notificationPrefs }).from(users).where(eq(users.id, userId));
@@ -49,6 +50,8 @@ export type NotificationItem = {
   action: { label: string; href: string } | null;
   /** @deprecated 예전 화면 호환 — verb + subject */
   text: string;
+  /** Lefa가 쓴 말 (Founding 결정 · 혜택 거둠) — 그대로 보인다 */
+  note?: string | null;
   /** 한 줄로 묶을 때의 키 (댓글 좋아요는 댓글마다) */
   groupKey?: string;
 };
@@ -83,7 +86,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   return m.get(instanceId) || null;
 }
 
-type Raw = Record<string, unknown> & { data: { supportId?: string; moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice } };
+type Raw = Record<string, unknown> & { data: { supportId?: string; moderation?: { action: string; kind: string; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice; founding?: FoundingNotice } };
 
 export async function notificationList(userId: string, limit = 80): Promise<NotificationItem[]> {
   const p = await prefsOf(userId);
@@ -128,6 +131,11 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     if (kind === 'support') {
       return { ...base, category: 'other', actor: null, href: data.supportId ? `/settings/help/${data.supportId}` : '/settings/help', unavailable: false, verb: 'Lefa replied to your request', subject: null,
         excerpt: data.excerpt ?? null, thumb: null, pin: null, part: null, version: null, followBack: false, action: null, text: 'Lefa replied to your request' };
+    }
+    // Founding 신청 결과 · 혜택 (S2 · FND-02 · 04): Lefa가 보낸다. 누가 정했는지는 보이지 않는다
+    if (kind === 'founding' && data.founding) {
+      const [verb, line, href] = FOUNDING_LINE[data.founding.action] ?? FOUNDING_LINE.received;
+      return { ...base, category: 'other', actor: null, href, unavailable: false, verb, subject: null, excerpt: line, note: data.founding.message ?? null, thumb: null, pin: null, part: null, version: null, followBack: false, action: null, text: verb };
     }
     if (kind === 'moderation' && data.moderation) {
       const m = data.moderation;

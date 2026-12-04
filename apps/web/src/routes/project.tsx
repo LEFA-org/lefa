@@ -34,6 +34,7 @@ import { Alert, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSele
 import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
+import { FoundingTag } from '@/components/FoundingBadge';
 import type { load, Tab } from '@api/loaders/project';
 
 export const loader = apiLoader<typeof load>('project');
@@ -108,7 +109,7 @@ export default function ProjectPage() {
           <div className="lf-proj-owner">
             <Link href={profileHref(p.owner)}><CreatorAvatar c={p.owner} size="sm" /></Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
-              <Link href={profileHref(p.owner)} className="lf-proj-owner__name">{p.owner.displayName}</Link>
+              <span className="lf-row lf-row--wrap" style={{ gap: 8, alignItems: 'center' }}><Link href={profileHref(p.owner)} className="lf-proj-owner__name">{p.owner.displayName}</Link>{p.owner.founding && <FoundingTag />}</span>
               <div className="lf-caption">{[p.owner.handle && `@${p.owner.handle}`, t(p.owner.followers === 1 ? '{n} follower' : '{n} followers', { n: compact(p.owner.followers) })].filter(Boolean).join(' · ')}</div>
             </div>
             {p.isOwner ? <LinkButton href={`/studio/projects/${p.id}`} variant="secondary" size="sm" icon={<Pencil size={14} />}>{t('Edit')}</LinkButton> : <FollowButton userId={p.owner.id} following={p.following} />}
