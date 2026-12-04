@@ -1,13 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { requireViewer } from '@api/lib/auth';
+import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { canApply, myApplication } from '@api/lib/founding';
 import { mediaUrl } from '@api/lib/storage';
 import { projectListed } from '@api/lib/visibility';
 
-// /founding-creators/apply (FND02 · 05): 로그인한 사람만. 신청할 수 없으면 그 상태(이미 신청함 · 이미 Founding · 마감 · 다시 신청할 날 전)를 보인다
+// /founding-creators/apply (FND02 · 05): 로그인 안 했으면 "Log in to apply". 신청할 수 없으면 그 상태(이미 신청함 · 이미 Founding · 마감 · 다시 신청할 날 전)를 보인다
 export async function load() {
-  const v = await requireViewer('/founding-creators/apply');
+  const v = await getViewer();
+  if (!v) return { signedOut: true as const };
   const [can, mine, works] = await Promise.all([
     canApply(v.id), myApplication(v.id),
     // 고를 수 있는 작품: 내가 목록에 공개한 것

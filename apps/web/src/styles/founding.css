@@ -1,0 +1,121 @@
+/* Founding Creators · Settings › Benefits · Send feedback · Ops(Applications · Entitlements · Feedback) — S2 · Figma FND01 ~ 13 · FNDM01 ~ 03 · OPS-A · E · F.
+   색은 Ultima 토큰만 (라이트 · 다크 둘 다). 모바일 먼저: 넓어지면 두 칸 */
+.lf-fnd__brand { color: var(--color-brand-fg); }
+.lf-fnd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 배지: 머리의 태그 · 카드의 아이콘 (FND06 ~ 08) */
+.lf-founding-tag { flex: none; }
+.lf-founding-icon { display: inline-grid; place-items: center; flex: none; color: var(--color-brand-fg); border-radius: 4px; }
+.lf-founding-icon:focus-visible { outline: 2px solid var(--color-border-focus, var(--color-brand-fg)); outline-offset: 2px; }
+
+/* 공개 페이지 (FND01 · FNDM01) — 랜딩의 lf-land-* 위에 */
+.lf-fnd-cond { display: grid; gap: 24px; scroll-margin-top: 80px; }
+.lf-fnd-cond__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-fnd-cond__list li { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--color-border-subtle); font-size: 15px; line-height: 22px; }
+.lf-fnd-cond__list svg { flex: none; margin-top: 3px; color: var(--color-icon-secondary); }
+@media (min-width: 900px) { .lf-fnd-cond { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; } }
+@media (min-width: 900px) { .lf-fnd-how { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; } }
+.lf-fnd-faq { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.lf-fnd-faq__a { font-size: 14px; line-height: 21px; color: var(--color-text-secondary); }
+.lf-fnd-end { margin-bottom: 64px; }
+
+/* 배지가 보이는 모습 (FND01 오른쪽 · FND04) */
+.lf-fnd-card { margin: 0; overflow: hidden; border-radius: 16px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-fnd-card__cover { aspect-ratio: 440 / 120; background: var(--color-bg-surface-3); }
+.lf-fnd-card__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-fnd-card__body { display: flex; flex-direction: column; gap: 16px; padding: 16px 20px 20px; }
+.lf-fnd-card__avatar { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; font-weight: 600; color: var(--color-brand-fg); background: var(--color-brand-tint); }
+.lf-fnd-card__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.lf-fnd-card__name { font-size: 17px; font-weight: 600; }
+.lf-fnd-card__works { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lf-fnd-card__works a { aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-fnd-card__works img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 신청 · 내 신청 (FND02 ~ 05) */
+.lf-fnd-page { display: flex; flex-direction: column; gap: 20px; }
+.lf-fnd-crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-fnd-crumbs a:hover { color: var(--color-text-primary); }
+.lf-fnd-crumbs [aria-current] { color: var(--color-text-primary); }
+.lf-fnd-back { display: none; }
+@media (max-width: 759px) {
+  .lf-fnd-crumbs { font-size: 17px; font-weight: 600; color: var(--color-text-primary); }
+  .lf-fnd-crumbs > :not(.lf-fnd-back):not([aria-current]) { display: none; }
+  .lf-fnd-back { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: -12px; }
+}
+.lf-fnd-grid { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1000px) { .lf-fnd-grid { grid-template-columns: minmax(0, 1fr) 384px; gap: 32px; } }
+.lf-fnd-grid2 { display: grid; gap: 12px; }
+@media (min-width: 760px) { .lf-fnd-grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; } }
+.lf-fnd-narrow { max-width: 560px; }
+.lf-fnd-h1 { font-size: 24px; line-height: 30px; }
+.lf-fnd-me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-fnd-fieldset { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lf-fnd-legend, .lf-fnd-label { padding: 0; font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+.lf-fnd-error { font-size: 12px; color: var(--color-feedback-danger); }
+.lf-fnd-works { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-fnd-works li { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 6px 6px 8px; border-radius: 8px; background: var(--color-bg-surface-2); font-size: 13px; }
+.lf-fnd-works img, .lf-fnd-works__ph { width: 40px; height: 30px; flex: none; border-radius: 4px; object-fit: cover; background: var(--color-bg-surface-3); }
+.lf-fnd-works__x { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; padding: 0; border: 0; border-radius: 6px; color: var(--color-icon-secondary); background: none; cursor: pointer; }
+.lf-fnd-works__x:hover { background: var(--color-state-hover); color: var(--color-text-primary); }
+.lf-fnd-pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow: auto; }
+.lf-fnd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
+@media (max-width: 759px) {
+  .lf-fnd-form .lf-fnd-foot { flex-direction: column; align-items: stretch; }
+  .lf-fnd-form .lf-fnd-foot .lf-row { flex-direction: column-reverse; }
+  .lf-fnd-form .lf-fnd-foot .ult-button { width: 100%; justify-content: center; }
+}
+.lf-fnd-glance { display: flex; flex-direction: column; gap: 16px; }
+.lf-fnd-glance__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.lf-fnd-glance__list li { display: flex; gap: 10px; }
+.lf-fnd-glance__list li > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.lf-fnd-glance__icon { flex: none; margin-top: 2px; color: var(--color-icon-secondary); }
+.lf-fnd-glance__list li:first-child .lf-fnd-glance__icon { color: var(--color-brand-fg); }
+.lf-fnd-glance__cond { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--color-border-subtle); }
+.lf-fnd-steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--color-text-secondary); }
+.lf-fnd-steps li { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.lf-fnd-steps li:last-child { flex: none; }
+.lf-fnd-steps li:not(:last-child)::after { content: ''; flex: 1; height: 1px; background: var(--color-border-default); }
+.lf-fnd-steps li[data-done], .lf-fnd-steps li[aria-current] { color: var(--color-text-primary); }
+.lf-fnd-steps__dot { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; border: 1px solid var(--color-border-default); }
+.lf-fnd-steps li[data-done] .lf-fnd-steps__dot { color: var(--color-bg-canvas, var(--color-bg-surface-1)); background: var(--color-text-primary); border-color: transparent; }
+.lf-fnd-steps li[aria-current] .lf-fnd-steps__dot { border-color: var(--color-text-primary); }
+.lf-fnd-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; margin: 0; font-size: 14px; }
+.lf-fnd-dl dt { color: var(--color-text-secondary); }
+.lf-fnd-dl dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.lf-fnd-rows, .lf-ben-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-fnd-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border-radius: 8px; background: var(--color-bg-surface-2); font-size: 14px; }
+.lf-fnd-rows li + li { margin-top: 8px; }
+.lf-fnd-scroll { overflow-x: auto; }
+
+/* Settings › Benefits (FND09 · 10) */
+.lf-ben-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid var(--color-border-subtle); font-size: 14px; }
+.lf-ben-icon { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
+.lf-ben-icon.lf-fnd__brand { color: var(--color-brand-fg); }
+.lf-ben-meter__bar { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; max-width: 100%; }
+@media (min-width: 900px) { .lf-ben-meter__bar { flex: 0 0 320px; } }
+.lf-ben-full { color: var(--color-feedback-danger); }
+.lf-ben-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.lf-ben-history li { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; }
+.lf-ben-history li::before { content: ''; flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--color-icon-secondary); }
+.lf-ben-history li[data-on]::before { background: var(--color-feedback-success); }
+
+/* Settings › Help › Send feedback (FND11 ~ 13) */
+.lf-help-tabs { margin-bottom: 0; }
+.lf-fb-note { display: flex; gap: 12px; align-items: flex-start; }
+.lf-fb-note svg { flex: none; margin-top: 2px; color: var(--color-icon-secondary); }
+.lf-fb-two { display: grid; gap: 16px; }
+@media (min-width: 760px) { .lf-fb-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.lf-fb-file { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-radius: 10px; border: 1px solid var(--color-border-default); font-size: 14px; }
+.lf-fb-file[data-bad] { border-color: var(--color-feedback-danger); }
+.lf-fb-table td { vertical-align: middle; }
+.lf-fb-msg { min-width: 240px; max-width: 520px; overflow-wrap: anywhere; }
+
+/* Ops (OPS-A · E · F) */
+.lf-ops-search { width: min(320px, 100%); }
+.lf-ops-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 6px; font-size: 13px; background: var(--color-bg-surface-3); }
+.lf-ops-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.lf-ops-links a { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.lf-ops-works { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.lf-ops-works a { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.lf-ops-works img, .lf-ops-works .lf-fnd-works__ph { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 8px; object-fit: cover; }
+.lf-ops-grants { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; background: var(--color-bg-surface-2); font-size: 13px; }

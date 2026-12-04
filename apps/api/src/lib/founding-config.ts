@@ -39,6 +39,8 @@ export const FOUNDING = {
   badgeEndsWithBenefits: false, // TBD
   /** 다른 혜택 — 정해지면 이름과 한 줄 설명. null이면 공개 페이지에 "정해지면 여기에 적는다" 칸이 보인다 */
   otherBenefit: null as { title: string; body: string } | null, // TBD
+  /** 배지를 거둘 수 있는 조건 (공개 페이지 조건 목록의 마지막 줄) — 정해지면 한 문장. null이면 그 줄이 보이지 않는다 */
+  badgeRemovedIf: null as string | null, // TBD
   /** 반려된 사람이 다시 신청할 수 있게 되는 기본 날짜 (일) — 심사자가 바꿀 수 있다 */
   applyAgainDays: 90, // TBD
   /** 신청서 링크 수 */
