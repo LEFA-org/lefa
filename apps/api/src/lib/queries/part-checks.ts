@@ -84,7 +84,7 @@ export type PartsEditor = {
   counts: Record<CheckStatus, number>;
   lines: EditorLine[]; gone: GoneLine[]; history: HistoryItem[]; colours: BlColour[];
   estimate: CostEstimate;
-  /** 방문자가 지난 30일에 이 목록을 내려받은 수 (parts_exported) */
+  /** 방문자가 지난 30일(UTC 날짜 — Analytics와 같은 기준)에 이 목록을 내려받은 수 (parts_exported) */
   exports30d: number;
 };
 
@@ -121,7 +121,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
     checkedLines(projectId, b.lines), buildThis(ownerId, revisionId).catch(() => null),
     db.select().from(partOverrideEvents).where(eq(partOverrideEvents.projectId, projectId)).orderBy(desc(partOverrideEvents.createdAt)).limit(20),
     db.select({ number: revisions.number, source: revisions.source, at: revisions.createdAt }).from(revisions).where(and(eq(revisions.projectId, projectId), eq(revisions.status, 'ready'), gt(revisions.number, 1))).orderBy(desc(revisions.createdAt)).limit(5),
-    db.select({ n: sql<number>`count(*)::int` }).from(analyticsEvents).where(and(eq(analyticsEvents.kind, 'parts_exported'), eq(analyticsEvents.targetKind, 'project'), eq(analyticsEvents.targetId, projectId), gt(analyticsEvents.createdAt, sql`now() - interval '30 days'`))),
+    db.select({ n: sql<number>`count(*)::int` }).from(analyticsEvents).where(and(eq(analyticsEvents.kind, 'parts_exported'), eq(analyticsEvents.targetKind, 'project'), eq(analyticsEvents.targetId, projectId), sql`${analyticsEvents.day} > to_char((now() at time zone 'utc') - interval '30 days', 'YYYY-MM-DD')`)),
   ]);
   const rgb = new Map(b.lines.map((l) => [lineKey(l.designation, l.color.code), l.color.rgb]));
   const out: EditorLine[] = lines.map((l) => {
