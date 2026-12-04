@@ -17,7 +17,7 @@ export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID
  * 방문한 사람이 만드는 이벤트 — 창작자 본인의 것과 봇은 세지 않고, 브라우저 정보가 없으면 버린다.
  * 나머지(가입 · 가져오기 · 공개 · Media Lab)는 창작자 본인이 한 일이라 본인의 것도 센다
  */
-export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'work_view', 'profile_view', 'share_clicked', 'external_link_clicked', 'parts_exported']);
+export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'share_clicked', 'external_link_clicked', 'parts_exported']);
 /** 브라우저가 POST /api/events로 보낼 수 있는 것. 나머지는 서버가 일이 끝난 자리에서 직접 남긴다 (브라우저가 "공개했다"고 말하게 두지 않는다) */
 export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_rendered', 'media_downloaded']);
 
@@ -31,6 +31,8 @@ export type EventInput = {
   referrer?: unknown; utmSource?: unknown; utmMedium?: unknown; utmCampaign?: unknown;
   /** 보충 한 마디: 외부 링크는 도착지 주소(호스트만 남긴다), 그 밖은 짧은 이름 (copy_link · csv …) */
   detail?: unknown;
+  /** 작품 외부 링크(external_links)를 누른 것이면 그 링크 id — 링크별 · 기간별 클릭 (S3) */
+  linkId?: string | null;
 };
 export type EventContext = { ua: string; ip: string | null; country: string | null };
 
@@ -50,6 +52,8 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
     if (target && (!TARGETS.has(target.kind) || !isUuid(target.id))) return false;
     const ownerId = input.ownerId ?? null;
     if (ownerId && !isUuid(ownerId)) return false;
+    const linkId = input.linkId ?? null;
+    if (linkId && (input.kind !== 'external_link_clicked' || !isUuid(linkId))) return false;
     const audience = AUDIENCE_KINDS.has(input.kind);
     if (audience && ownerId && input.viewerId === ownerId) return false;
     const c = ctx ?? await eventContext();
@@ -59,9 +63,20 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
     const a = attribution({ referrer: input.referrer, utmSource: input.utmSource, utmMedium: input.utmMedium, utmCampaign: input.utmCampaign }, ownHosts());
     const detail = input.kind === 'external_link_clicked' ? hostOf(input.detail) : cleanLabel(input.detail);
     const rows = await db.insert(analyticsEvents).values({
-      kind: input.kind, targetKind: target?.kind ?? null, targetId: target?.id ?? null, ownerId, day, visitor, ...a, country: c.country, detail,
+      kind: input.kind, targetKind: target?.kind ?? null, targetId: target?.id ?? null, ownerId, day, visitor, ...a, country: c.country, detail, linkId,
     }).onConflictDoNothing().returning({ id: analyticsEvents.id }); // 조회류는 한 사람이 그날 한 번 — 이미 있으면 거른다
     return rows.length > 0;
+  } catch { return false; }
+}
+
+/**
+ * 화면 데이터를 읽을 때 남기는 조회 (S3: work_view · post_view · profile_view · parts_viewed — 하루 한 사람 한 번은 DB가 거른다).
+ * 유입처는 그 화면을 부른 요청의 referer(SSR이 넘긴다)와 주소의 utm_*. 기다리지 않아도 되게 던지지 않는다
+ */
+export async function recordPageView(kind: 'work_view' | 'post_view' | 'profile_view' | 'parts_viewed', target: { kind: AnalyticsTargetKind; id: string }, ownerId: string, viewerId: string | null, sp: Record<string, string | undefined>): Promise<boolean> {
+  try {
+    const h = await headers();
+    return await recordEvent({ kind, target, ownerId, viewerId, referrer: h.get('referer') ?? '', utmSource: sp.utm_source, utmMedium: sp.utm_medium, utmCampaign: sp.utm_campaign }, await eventContext(h));
   } catch { return false; }
 }
 

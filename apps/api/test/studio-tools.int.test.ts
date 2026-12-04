@@ -101,7 +101,8 @@ describe.skipIf(!url)('studio tools: compare, bulk feedback, stats', () => {
     // 앞 기간: 40일 전의 조회 하나
     await db.insert(t.pageViews).values({ targetKind: 'project', targetId: project, ownerId: who.owner.id, day: new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10), visitor: 'old-visitor-000000000' });
     expect((await load('studio-stats', '/studio/stats', {}, null)).redirect).toBeTruthy();
-    const s = (await load('studio-stats', '/studio/stats', {}, who.owner, { days: '30' })).data.stats;
+    // 예전 Stats의 집계(page_views)는 그대로 — Studio › Analytics(S3)는 새 이벤트를 읽고, 이 수는 견줌 메모에만 쓴다 (analytics.int.test)
+    const s = await (await import('../src/lib/stats')).creatorStats(who.owner.id, 30);
     expect(s.totals).toMatchObject({ views: 3, likes: 1, saves: 1, followers: 1 });
     expect(s.change.views).toBe(200); // 1 → 3
     expect(s.series).toHaveLength(30);
