@@ -13,7 +13,7 @@ node scripts/media-spike.mjs [--only gpu|mobile|software] [--model car|voltron]
 ```
 
 - **모델:** 시드의 3D 샘플 두 개를 그 자리에서 litor-pack으로 변환한다 — Sample Car(61부품, 삼각형 20,317개, glb 0.9MB)와 Litor 샘플 Voltron(2,317부품, 파일의 삼각형 936,752개, glb 10.8MB). Voltron이 가장 큰 샘플이다.
-- **측정 페이지:** `apps/web/perf/media-harness.ts`를 esbuild로 묶는다. **앱과 같은 코드**(`apps/web/src/lib/media/render.ts` — 배경 · 그림자 · 글자 합성, WebCodecs · MediaRecorder 경로)와 같은 뷰어(`@lefa/viewer`)를 쓴다. 측정 서버는 사이트와 같은 CSP를 붙인다(로컬 http라 `upgrade-insecure-requests`만 뺌) — CSP에 걸리면 page errors에 찍힌다. **모든 측정에서 page errors 0.**
+- **측정 페이지:** `apps/web/perf/media-harness.ts`를 esbuild로 묶는다. **앱과 같은 코드**(`apps/web/src/lib/media/render.ts` — 배경 · 그림자 · 글자 합성, `video.ts` — WebCodecs · MediaRecorder 경로)와 같은 뷰어(`@lefa/viewer`)를 쓴다. 측정 서버는 사이트와 같은 CSP를 붙인다(로컬 http라 `upgrade-insecure-requests`만 뺌) — CSP에 걸리면 page errors에 찍힌다. **모든 측정에서 page errors 0.**
 - **확인:** 만든 파일은 `.perf/media/out/`에 남고, `apps/api/src/lib/media-files.ts`로 머리를 읽어 형식 · 크기 · 코덱 · 프레임 수 · 길이를 확인했다(아래 표의 값이 그 결과).
 - **브라우저:** Playwright Chromium 156.0.8078.4.
   - gpu: `--use-angle=metal`, GPU `ANGLE Metal Renderer: Apple M5`, 1440×900 · 배율 2
@@ -78,3 +78,16 @@ node scripts/media-spike.mjs [--only gpu|mobile|software] [--model car|voltron]
 - **실제 휴대폰**(iPhone Safari · 중급 Android Chrome · 저가 Android)에서의 MP4 생성 시간 · 메모리 · 발열. Safari의 WebCodecs H.264 인코더는 지원하지만 이 측정은 Chromium뿐이다.
 - Firefox: WebCodecs는 있지만 H.264 인코딩 지원은 플랫폼마다 다르다 — 없으면 VP9 WebM으로 간다(코드 경로는 위와 같음, Firefox로 재지는 않았다).
 - 백그라운드 탭: 탭이 가려지면 브라우저가 타이머를 늦춘다. 앱은 5초마다 진행을 알리고 60초 넘게 소식이 없으면 "끊김"으로 본다(`staleAfterMs`). 휴대폰은 화면이 꺼지면 멈춘다 — 화면은 "Keep this screen on"으로 알린다.
+
+## 앱에 붙인 방식 (S2-A)
+
+- **번들:** 렌더 코드는 화면이 쓸 때 `import()`로 받는다. `lib/media/render.ts`(합성 · 이미지 · 파일 확인, three)는 미리보기 모델과 함께, `lib/media/video.ts`(mediabunny, 약 240kB)는 회전 영상을 고를 때만. Tools · 소개 · 목록 · 작업 화면의 첫 번들에는 둘 다 없다(소개 그림은 `lib/media/labels.ts`만 쓴다).
+- **자원:** 작업마다 화면 밖 뷰어를 새로 만들고, 끝나면 WebGL 문맥을 바로 놓고(`forceContextLoss` + `dispose`) 출력 크기 캔버스를 0으로 줄인다. 끝난 실행은 보는 화면이 없으면 메모리에서 빠진다(파일은 IndexedDB에서 다시 읽는다 — 저장소에 넣지 못했을 때만 탭이 쥐고 있는다). 객체 URL은 쓰고 나서 되돌린다.
+- **화면 멈춤:** 영상 프레임 사이에 30ms쯤마다 MessageChannel로 한 번 쉰다(입력 · 진행 표시가 그려지게, 숨은 탭에서도 setTimeout처럼 1초로 늘지 않는다). 입력 크기는 출력 크기(최대 1920px)와 `largeModelParts` 안내로 묶는다.
+- **움직임 줄이기:** 미리보기의 시점 이동(Front · Side · Top)은 `prefers-reduced-motion`이면 바로 옮긴다. 회전 미리보기는 누를 때만 돈다.
+
+## 다른 브랜치와 맞물리는 곳
+
+- **한도 (s2-founding):** 한도는 `apps/api/src/lib/media-limits.ts`만 읽는다. 그 안의 `getLimits(userId, kind)`(kind: `media_video_monthly` · `media_image_monthly`, 돌려주는 값 `{ limit: number | null, source: 'free' | 'benefit' }`)가 s2-founding의 `lib/entitlements.ts getLimits`가 들어올 자리다 — 합칠 때 이 함수 몸통만 그쪽을 부르게 바꾼다. 로그인 없는 화면(소개 · 샘플)의 무료 숫자는 같은 파일의 `freeLimits()`에서 읽는다. 숫자 자체는 `media-config.ts`(TBD).
+- **분석 (s3-analytics):** `media_rendered`(파일을 다 만들어 서버가 ready로 받을 때)와 `media_downloaded`(내려받기)는 서버가 `recordEvent`로 남긴다(`lib/media-jobs.ts`의 `finishJob` · `downloaded`). 두 이름은 main의 0042 `analytics_events` kind CHECK와 `CLIENT_KINDS`에 이미 있다 — s3-analytics의 0049가 CHECK를 다시 만들 때 둘을 남겨야 한다. 이 브랜치는 분석 마이그레이션을 더하지 않는다.
+- **마이그레이션:** `0048_media_jobs` 하나(journal idx 47, 스냅샷 prevId는 0046). s2-founding의 0047이 먼저 들어가면 0048 스냅샷의 prevId를 0047로 이어 다시 만든다(`pnpm db:generate`로 다시 뽑는 것이 가장 쉽다).
