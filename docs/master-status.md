@@ -275,6 +275,19 @@
 | S1-E | Done | Studio › Portfolio(`/studio/portfolio`): 배너 · 링크 · 대표 작품 · 작품 순서 · 컬렉션 순서(0046) · 공개 미리보기 |
 | S1 남은 것 | Partial | WE03 줄별 Change, WE04 인라인 링크 행, WE06 상태 일부, 모바일 sticky 저장 바, 작품 공유 메뉴의 QR, 3D 정보 문구. 운영에서 확인: CF-IPCountry · 방문자 IP · 공유 카드 일본어 글꼴. 사람: 개인정보 법무 검토 · 보관 기간 · 수신 거부, Founding Creators 신청 페이지 · 혜택, 허용 도메인 |
 
+## Creator Growth (S2 · S3) — 브랜치 `s23-integration`에 합침 (2026-12-04, 아직 main 아님)
+
+s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마이그레이션은 0047 → 0048 → 0049 → 0050 (스냅샷 prevId 사슬 · journal 시각을 다시 맞춤, `drizzle-kit generate`가 "No schema changes", 빈 DB와 main 스키마 DB 모두 51개까지 올라감).
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| S2-F | Done | Founding Creators(0047 `creator_applications` · `founding_rounds` · `founding_watchers` · `entitlements` · `creator_feedback`): 공개 페이지 · 신청 · 내 신청, Settings › Benefits(FND09 · FND10), Settings › Help › Send feedback, 프로필 · 작품 페이지 · 카드의 배지, Ops Applications · Entitlements · Feedback. 한도 계약 `lib/entitlements.ts`(`docs/entitlements.md`), 숫자는 `founding-config.ts` 한 곳 (TBD). E2E 55 |
+| S2-M | Done | Media Lab(0048 `media_jobs`): Tools · Media Lab 소개 · 로그인 없는 샘플 체험, Studio › Media(목록 · 새 이미지 · 회전 영상 · 진행 · 완료 · 실패). 렌더는 브라우저(파일은 서버에 올리지 않음), 서버는 자리 잡기 · 한도 · 상태만. 한도는 `lib/media-limits.ts` → `entitlements.getLimits`(혜택이 무료 한도를 대신함), 무료 한도 · 샘플 횟수는 `founding-config.ts`. Settings › Benefits가 이번 달 이미지 · 영상 사용량을 media_jobs로 센다. E2E 52 (`docs/media-lab-spike.md`) |
+| S3-A | Done | Studio › Analytics(`/studio/stats`, AN01 ~ AN09 · ANM01, 0049: kind CHECK에 `post_view` · `parts_viewed`, 링크 클릭의 `link_id`): Overview · Works · 작품 하나 · Sources · Link clicks · Countries · Parts, 기간 견줌, 소량 집계 보호. AN02 · AN06의 "확인이 필요한 줄"은 s3-parts의 `linesNeedingCheck`. E2E 53 (`docs/analytics-events.md`) |
+| S3-P | Done | 편집기 Parts 탭 다시 만듦(PT01 ~ PT06 · PTM01, 0050 `part_overrides` · `part_override_events`): 줄마다 BrickLink 번호 · 색 확인 · 되돌리기 · 기록, 내보내기 대화상자(XML · CSV, 확인 안 된 줄에 메모), 어림값, Litor 버전 상태. 공개 Parts 탭의 Unconfirmed(PT07), 공개 내려받기를 `parts_exported`(xml · csv)로 셈. E2E 54 |
+| 개인정보 | Human | 안내 초안 v0.4(게시물 방문 · Parts 탭 열기 · 내보내기 · Media Lab 이벤트를 적음) — **법무 검토 전**. 보관 기간 · 수신 거부는 그대로 "Still to decide" |
+| S2/S3 남은 것 | Partial | Analytics 보고서 내보내기(CSV)는 "Soon", AN07 초대 링크 없음, Fix in Litor · Open in Litor 버튼은 Litor 딥 링크가 생길 때까지 비활성(`docs/litor-api.md` 바람 목록), Founding 다른 혜택 · 배지 회수 조건 · 모든 한도 숫자는 TBD(사람이 정함), Media Lab 결과 보관(MED-12) 미정 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.
