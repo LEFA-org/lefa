@@ -7,6 +7,7 @@ import { pinsFor } from '@api/lib/pins';
 import { threads } from '@api/lib/queries/comments';
 import type { ColourIssue } from '@api/lib/parts/colour-choice';
 import { colourPanel } from '@api/lib/queries/part-colors';
+import { publicChecks } from '@api/lib/queries/part-checks';
 import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
 import { buildReady, type BuildReady } from '@api/lib/parts/ready';
 import { postsForProject } from '@api/lib/queries/posts';
@@ -72,6 +73,8 @@ export async function load({ params, sp }: LoadArgs) {
   }
   // 색을 정해야 하는 줄과 내가 고른 색 (09-06) — 로그인했을 때만
   const colour = tab === 'parts' && parts && sel ? await colourPanel(viewerId, sel.id, parts.lines) : null;
+  // 창작자가 확인하지 않은 부품 (PT07): 방문자에게는 결과(Unconfirmed · 못 찾음 · 창작자가 확인함)와 어림값만
+  const checks = tab === 'parts' && parts ? await publicChecks(p.id, parts.lines) : null;
   let threeD: { comments: Awaited<ReturnType<typeof threads>>; pins: ReturnType<typeof pinsFor> } | null = null;
   if (tab === '3d' && sel) {
     const comments = await threads(viewerId, 'project', p.id);
@@ -81,7 +84,7 @@ export async function load({ params, sp }: LoadArgs) {
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, guide: { ...guide, ...(await guideTab(viewerId, p, tab)) }, pinCount, topParts, sources,
-    build, log, discussion, comments, partsTab, colour, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    build, log, discussion, comments, partsTab, colour, checks, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
   };

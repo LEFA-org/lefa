@@ -1,4 +1,4 @@
-import { AlertTriangle, Archive, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, Download, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { Alert, Breadcrumb, Button, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
@@ -13,6 +13,7 @@ import { ActionButton } from '@/components/studio/ActionButton';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import { InstructionsVersions } from '@/components/guide/InstructionsVersions';
+import { PartsEditor } from '@/components/parts/PartsEditor';
 import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
 import { ExternalLinks, linkIcon } from '@/components/studio/ExternalLinks';
 import { BackgroundField, KindField, PermissionFields, ProjectFields, RightsCheck, RotateFields, WhoSelect } from '@/components/studio/ProjectFields';
@@ -66,7 +67,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, prices } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT();
   const latest = versions[0] ?? null;
@@ -304,46 +305,13 @@ export default function EditProject() {
         </div>
       </div>
 
-      {/* ── Parts (WE03): BrickLink에 맞춘 부품 목록 · 내보내기 · 누가 보는지 · 쇼케이스 / 조립 가능 */}
+      {/* ── Parts (D3 · PT01 ~ PT06): 부품 확인 · 내보내기 · 어림값 · Litor 버전 상태 | 누가 보는지 · 쇼케이스 / 조립 가능 */}
       <div {...panel('parts')}>
-        <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12, alignItems: 'flex-end' }}>
-          <div className="lf-stack" style={{ gap: 4 }}>
-            <h2 className="lf-title" style={{ fontSize: 24 }}>{t('Parts list')}</h2>
-            <span className="lf-caption">{parts ? t('From your model, v{v} · read {date}. {pieces} · {unique}.', { v: parts.number, date: t.date(parts.readAt), pieces: t.plural(parts.pieces, 'piece'), unique: t('{n} different parts', { n: t.num(parts.unique) }) }) : t('Upload a 3D model in Showcase to get a parts list.')}</span>
-          </div>
-          {parts && p.current && (
-            <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-              <a className="ult-button" data-variant="secondary" data-size="sm" href={`/api/projects/${p.id}/missing?all=1&format=bricklink&rev=${p.current.id}`} download><span className="ult-button__icon" aria-hidden><Download size={14} /></span><span className="ult-button__label">{t('Wanted List (XML)')}</span></a>
-              <a className="ult-button" data-variant="secondary" data-size="sm" href={`/api/projects/${p.id}/missing?all=1&rev=${p.current.id}`} download><span className="ult-button__icon" aria-hidden><Download size={14} /></span><span className="ult-button__label">CSV</span></a>
-              <LinkButton href={`/projects/${p.id}?tab=parts`} size="sm" icon={<Plus size={14} />}>{t('Estimate cost')}</LinkButton>
-            </div>
-          )}
-        </div>
-        <div className="lf-se__kpis">
-          {parts && ([[t('Matched to BrickLink'), parts.matched, t('Ready to export')], [t('Needs a check'), parts.check, t('Colour or ID is unsure')], [t('Not found'), parts.missing, t('Not in the LDraw library')]] as const).map(([l, n, sub]) => (
-            <div key={l} className="lf-panel lf-se__kpi"><span className="lf-caption">{l}</span><b className="lf-sd__num">{t.num(n)}</b><span className="lf-caption">{sub}</span></div>
-          ))}
-          <div className="lf-panel lf-se__kpi"><span className="lf-caption">{t('Who can see the parts list')}</span><WhoSelect name="viewParts" value={p.permissions.viewParts} label="Who can see the parts list" form={FORM} /><span className="lf-caption">{t('If hidden, the model still shows but part names and numbers don’t.')}</span></div>
-        </div>
-        {parts && (
-          <div className="lf-sp__tablewrap">
-            <table className="lf-table lf-se__parts" aria-label={t('Parts list')}>
-              <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th style={{ textAlign: 'right' }}>{t('Qty')}</th><th>{t('BrickLink ID')}</th><th>{t('Status')}</th></tr></thead>
-              <tbody>{parts.lines.slice(0, 300).map((l) => (
-                <tr key={`${l.part}:${l.colour}`}>
-                  <td><span className="lf-row" style={{ gap: 10 }}><span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden /><span><span className="lf-clamp1">{l.name}</span><span className="lf-caption">{l.part}</span></span></span></td>
-                  <td>{l.colour}</td><td style={{ textAlign: 'right' }}>{t.num(l.qty)}</td><td>{l.bricklink ?? '—'}</td>
-                  <td>{l.status === 'matched' ? <Tag color="success">{t('Matched')}</Tag> : l.status === 'check' ? <Tag color="warning" title={l.note ?? undefined}>{t('Check')}</Tag> : <Tag color="danger">{t('Not found')}</Tag>}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-            {parts.lines.length > 300 && <p className="lf-caption" style={{ padding: 12 }}>{t('Showing the 300 most used parts. The exports have all {n}.', { n: parts.lines.length })}</p>}
-          </div>
-        )}
+        <PartsEditor projectId={p.id} title={p.title} parts={parts} version={partsVersion} prices={prices} hidden={p.permissions.viewParts !== 'everyone'} onShowcase={() => goTab('showcase')}
+          who={<WhoSelect name="viewParts" value={p.permissions.viewParts} label="Who can see the parts list" form={FORM} />} />
         <section className="lf-panel lf-stack lf-se__card" aria-label={t('Work type')}>
           <KindField initial={p.kind} form={FORM} onChange={touch} ready={p.buildable} />
         </section>
-        <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Lefa doesn’t sell parts')}</b><p className="lf-caption">{t('Exports use BrickLink part and colour numbers. Lines that need a check carry a note in the file. You buy from BrickLink sellers yourself.')}</p></div></div>
       </div>
 
       {/* ── Links (WE04): 어디서 더 구할 수 있는지 | 작품 페이지에서 보이는 모습 · 판매 상태 뜻 */}
