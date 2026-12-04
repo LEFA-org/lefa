@@ -3,8 +3,9 @@ import { revisions } from '@lefa/db';
 import { db } from '@api/lib/db';
 import { cancelConversion, retryConversion, type ConversionResult } from '@api/lib/conversions';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
+import { clearRefusedSync, recordBaseConflict, recordNotFound } from '@api/lib/refused-syncs';
 import { read } from '@api/lib/storage';
-import { authed, json, problem } from './auth';
+import { authed, authedToken, json, problem } from './auth';
 import { ownProject, toRevision } from './shape';
 
 const MAX = 64 * 1024 * 1024;
@@ -15,10 +16,12 @@ const MAX = 64 * 1024 * 1024;
  * base? (Litor가 마지막으로 맞춘 버전 번호), force? ("true"면 base 확인을 건너뛴다)
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await authed(req);
-  if (user instanceof Response) return user;
+  const token = await authedToken(req);
+  if (token instanceof Response) return token;
+  const user = token.userId;
   const p = await ownProject(user, (await params).id);
-  if (!p) return problem(404, 'Project not found.');
+  // 거절된 Sync는 응답을 정한 뒤 기다리지 않고 남긴다 (lib/refused-syncs) — not_found는 작품이 아니라 보낸 계정에
+  if (!p) { recordNotFound({ userId: user, device: token.name }); return problem(404, 'Project not found.'); }
   const id = p.id;
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
@@ -37,8 +40,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const r = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: String(form!.get('label') ?? ''), source: 'litor', base, force: form!.get('force') === 'true', job: { makeCurrent, sync: !makeCurrent } });
   if (r.kind === 'conflict') {
     const n = r.latest.number;
+    recordBaseConflict({ userId: user, projectId: id, device: token.name, base: base!, latest: n });
     return problem(409, `Version ${n} was uploaded after version ${base}, which this file is based on. Download it first, or upload anyway to make this version ${n + 1}.`, 'base_conflict', { conflict: { latest: toRevision(r.latest, p.currentRevisionId) } });
   }
+  clearRefusedSync(id);
   return json({ revision: { id: r.id, number: r.number, status: 'uploaded' }, status_url: `/api/litor/v1/projects/${id}/revisions?id=${r.id}`, page: `/projects/${id}?tab=3d&v=${r.number}` }, 202);
 }
 

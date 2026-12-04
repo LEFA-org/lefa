@@ -21,7 +21,7 @@ export const MAX_FEATURED = 3;
  * 줄 순서 바꾸기: 손잡이를 끌어 다른 줄에 놓거나(마우스), 손잡이를 누른 채 움직이거나(터치), 손잡이에 포커스하고 ↑ ↓ (← →).
  * 줄 전체를 늘 draggable로 두면 안의 입력 칸에서 글자를 고르기 어려워서 손잡이를 누를 때만 끌 수 있게 한다
  */
-function useSortable<T>(group: string, items: T[], onChange: (next: T[]) => void) {
+export function useSortable<T>(group: string, items: T[], onChange: (next: T[]) => void) {
   const from = useRef<number | null>(null); const touch = useRef<number | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
   const move = (i: number, j: number) => {

@@ -43,7 +43,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
     await q.getByRole('button', { name: 'Copy profile link' }).waitFor();
     expect((await q.getByText('Nothing to compare yet').count()) === 4, 'the empty KPIs do not say there is nothing to compare');
     await q.getByRole('heading', { name: 'How we count' }).waitFor();
-    expect(await q.getByRole('button', { name: 'Export report' }).isDisabled(), 'Export report is not a disabled placeholder');
+    expect((await q.getByRole('link', { name: 'Export report' }).getAttribute('href')) === '/api/analytics/export', 'Export report does not download this view (ANL-08 · 56-invites checks the file)');
     await shot(q, 'new-creator');
     await c.close();
   }
@@ -60,10 +60,12 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await editorTab(p, 'Links');
   const links = p.getByRole('region', { name: 'Sales and download links' });
   const label = `Instructions ${stamp}`;
-  await links.getByRole('button', { name: 'Add a link' }).click();
-  const form = links.getByRole('form', { name: 'Add link' });
-  await form.getByLabel('Type').selectOption({ label: 'Free download' }); await form.getByLabel('Name').fill(label); await form.getByLabel('Link').fill(`https://rebrickable.com/mocs/e2e-${stamp}/`);
-  await form.getByRole('button', { name: 'Add link' }).click();
+  // Links 탭의 줄 (WE04): 줄을 더해 고치고 저장 막대로 저장
+  await links.getByRole('button', { name: /^Add (a )?link$/ }).first().click();
+  const row = links.getByRole('list', { name: 'Your links' }).locator(':scope > li').last();
+  await row.getByLabel('Sale status').selectOption({ label: 'Free' }); await row.getByLabel('Name').fill(label); await row.getByLabel('Link').fill(`https://rebrickable.com/mocs/e2e-${stamp}/`);
+  await p.getByRole('button', { name: 'Save changes' }).click();
+  await p.getByText('Changes saved').waitFor({ timeout: 8000 });
   await links.getByRole('listitem', { name: label }).waitFor({ timeout: 8000 });
 
   // 3. 방문 남기기: 진짜 화면 요청(SSR) — 웹 서버가 referer · cf-ipcountry를 API로 넘기고, utm은 주소에 실려 간다. 사람마다 IP · 브라우저가 다르다

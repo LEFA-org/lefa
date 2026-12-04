@@ -2,6 +2,7 @@
 //   공개: 프로필 사진 · 공개된 프로젝트(링크 공개 포함 — 주소를 아는 사람이 보는 화면의 사진이다)의 공개본(사진 · 표지 — 공개 안 된 변경은 아니다). 공개 게시물 → 누구나 (짧게 캐시)
 //   설명서 PDF는 여기서 공개하지 않는다 — /api/projects/:id/instructions가 버전을 확인하고 내준다 (10-06). 여기서는 올린 사람만
 //   공개된 버전의 단계 이미지(10-04)도 같다
+//   동영상의 포스터 이미지 → 그 동영상과 같게
 //   팔로워 게시물 → 팔로워만, 그 밖(초안 · 비공개 · Import 임시 파일) → 올린 사람만  (캐시하지 않는다). 창작자 피드백의 스크린샷 → 올린 사람과 운영자
 import { sql } from 'drizzle-orm';
 import { db } from './db';
@@ -27,10 +28,13 @@ export async function mediaAccess(viewerId: string | null, key: string): Promise
         where bm.media_id = m.id and br.is_public and br.hidden_at is null and not ${suspended(sql`br.user_id`)} and ${projectReachable()})
       or exists (select 1 from post_media pom join posts po on po.id = pom.post_id where pom.media_id = m.id and ${postPublic()}) as public,
       ${viewerId ? sql`exists (select 1 from post_media pom join posts po on po.id = pom.post_id join follows f on f.followee_id = po.author_id and f.follower_id = ${viewerId}
-        where pom.media_id = m.id and po.visibility = 'followers' and ${postLive()})` : sql`false`} as follower
-    from media m where m.storage_key = ${key} limit 1`) as unknown as { owner_id: string; public: boolean; follower: boolean }[];
+        where pom.media_id = m.id and po.visibility = 'followers' and ${postLive()})` : sql`false`} as follower,
+      (select v.storage_key from media v where v.poster_media_id = m.id limit 1) as video_key
+    from media m where m.storage_key = ${key} limit 1`) as unknown as { owner_id: string; public: boolean; follower: boolean; video_key: string | null }[];
   if (!r) return null;
   if (r.public) return 'public';
+  // 동영상의 포스터(0052)는 그 동영상을 볼 수 있는 사람에게
+  if (r.video_key) { const via = await mediaAccess(viewerId, r.video_key); if (via) return via; }
   if (r.follower || (viewerId && r.owner_id === viewerId)) return 'private';
   // 창작자 피드백의 스크린샷 (S2 · FND-05): 올린 사람과 운영자만
   if (viewerId) {

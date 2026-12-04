@@ -6,15 +6,16 @@ import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectL
 import type { MediaChanges } from '@api/lib/published-media';
 import type { MediaRef } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
+import { videoStill } from '@/lib/video-still';
 import { bytes } from './Bits';
 
 type Result = ActionState | undefined | void;
 
 function useAct() {
-  const [pending, start] = useTransition(); const { toast } = useToast(); const router = useRouter();
+  const [pending, start] = useTransition(); const { toast } = useToast(); const router = useRouter(); const t = useT();
   const run = (fn: () => Promise<Result>, ok?: string) => start(async () => {
     const r = await fn();
-    if (r?.error) toast({ title: r.error, tone: 'danger' }); else if (r?.message || ok) toast({ title: r?.message ?? ok!, tone: 'success' });
+    if (r?.error) toast({ title: t(r.error), tone: 'danger' }); else if (r?.message || ok) toast({ title: r?.message ? t(r.message) : ok!, tone: 'success' });
     router.refresh();
   });
   return [pending, run] as const;
@@ -58,7 +59,12 @@ export function UnpublishedChanges({ projectId, changes }: { projectId: string; 
   );
 }
 
-/** 표지(크게) + 갤러리 줄 — 사진을 올리고, 표지로 정하고, 지운다 */
+// 갤러리 동영상 (IMP-02): lib/media의 MAX_VIDEO_BYTES와 같은 한도 — 올리기 전에 알려 준다 (서버가 다시 본다)
+const MAX_VIDEO_MB = 100;
+const VIDEO_TYPES = ['video/mp4', 'video/webm'];
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+/** 표지(크게) + 갤러리 줄 — 사진 · 동영상을 올리고, 표지로 정하고(사진만), 순서를 바꾸고, 지운다 */
 export function CoverGallery({ projectId, media, coverId, changes = null }: { projectId: string; media: MediaRef[]; coverId: string | null; changes?: MediaChanges | null }) {
   const t = useT();
   const fresh = new Set(changes?.added ?? []); const gone = changes?.removed ?? [];
@@ -75,12 +81,38 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
     const next = [...order]; const [x] = next.splice(from, 1); next.splice(to, 0, x!);
     setOrder(next); run(() => reorderProjectPhotos(projectId, next));
   };
+  const { toast } = useToast();
   const upload = (files: FileList | null, asCover = false) => {
     if (!files?.length) return;
-    const f = new FormData(); for (const x of files) f.append('photos', x);
-    if (asCover) f.set('cover', 'on');
-    run(() => addProjectPhotos(projectId, f));
+    const list = [...files];
+    const photos = list.filter((x) => !x.type.startsWith('video/'));
+    // 동영상은 하나씩 따로 보낸다 (요청 하나가 커지지 않게), 포스터 · 길이는 브라우저가 읽어 함께
+    const videos = list.filter((x) => x.type.startsWith('video/') && !asCover);
+    const wrong = list.find((x) => x.type.startsWith('video/') && (asCover || !VIDEO_TYPES.includes(x.type) || x.size > MAX_VIDEO_MB * 1024 * 1024));
+    if (wrong) toast({ title: asCover ? t('A video can’t be the cover. Choose a photo.') : t('{name}: videos can be MP4 or WebM, up to {mb} MB.', { name: wrong.name, mb: MAX_VIDEO_MB }), tone: 'danger' });
+    const ok = videos.filter((x) => x !== wrong);
     if (input.current) input.current.value = ''; if (replace.current) replace.current.value = '';
+    if (!photos.length && !ok.length) return;
+    run(async () => {
+      try {
+        let last: Result;
+        if (photos.length) {
+          const f = new FormData(); for (const x of photos) f.append('photos', x);
+          if (asCover) f.set('cover', 'on');
+          last = await addProjectPhotos(projectId, f);
+          if (last?.error) return last;
+        }
+        for (const v of ok) {
+          const { poster, duration } = await videoStill(v);
+          const f = new FormData(); f.append('photos', v);
+          if (poster) f.append('poster:0', poster, 'poster.jpg');
+          if (duration) f.set('duration:0', String(duration));
+          last = await addProjectPhotos(projectId, f);
+          if (last?.error) return last;
+        }
+        return last;
+      } catch { return { error: t('Couldn’t upload. Check your connection and try again.') }; }
+    });
   };
   return (
     <div className="lf-se__media">
@@ -93,21 +125,26 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
       <div className="lf-stack" style={{ gap: 6, minWidth: 0 }}>
         <span className="lf-se__label">{t('Gallery · {n}', { n: media.length })}{fresh.size || gone.length ? ` · ${[fresh.size && t('{n} new', { n: fresh.size }), gone.length && t('{n} removed', { n: gone.length })].filter(Boolean).join(', ')} — ${t('not published')}` : ''}</span>
         <div className="lf-se__strip">
-          {shown.map((m, n) => (
-            <figure key={m.id} className="lf-thumb lf-se__shot" draggable onDragStart={() => { drag.current = n; }} onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); if (drag.current !== null) moveTo(drag.current, n); drag.current = null; }}>
-              <img src={m.url} alt="" />
-              {m.id === coverId ? <span className="lf-pill" style={{ left: 6, top: 6 }}>{t('Cover')}</span> : fresh.has(m.id) && <span className="lf-pill lf-pill--new" style={{ left: 6, top: 6 }}>{t('New')}</span>}
-              <div className="lf-photo__tools">
-                {m.id !== coverId && <Tooltip content={t('Make cover')}><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Star size={14} />} aria-label={t('Make cover')} onClick={() => run(() => setCover(projectId, m.id))} /></Tooltip>}
-                <Tooltip content={t('Remove')}><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Trash2 size={14} />} aria-label={t('Remove photo')} onClick={() => run(() => removeProjectPhoto(projectId, m.id), t('Photo removed'))} /></Tooltip>
-              </div>
-              {shown.length > 1 && <div className="lf-photo__order">
-                <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronLeft size={14} />} aria-label={t('Move photo {n} earlier', { n: n + 1 })} disabled={n === 0 || pending} onClick={() => moveTo(n, n - 1)} />
-                <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronRight size={14} />} aria-label={t('Move photo {n} later', { n: n + 1 })} disabled={n === shown.length - 1 || pending} onClick={() => moveTo(n, n + 1)} />
-              </div>}
-            </figure>
-          ))}
+          {shown.map((m, n) => {
+            const video = m.kind === 'video';
+            return (
+              <figure key={m.id} className="lf-thumb lf-se__shot" draggable onDragStart={() => { drag.current = n; }} onDragOver={(e) => e.preventDefault()} data-kind={m.kind}
+                onDrop={(e) => { e.preventDefault(); if (drag.current !== null) moveTo(drag.current, n); drag.current = null; }}>
+                {video ? (m.poster ? <img src={m.poster} alt="" /> : <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden />) : <img src={m.url} alt="" />}
+                {video && <span className="lf-pill lf-se__vid" style={{ right: 6, top: 6 }}><Play size={10} aria-hidden />{m.durationS ? clock(m.durationS) : t('Video')}</span>}
+                {m.id === coverId ? <span className="lf-pill" style={{ left: 6, top: 6 }}>{t('Cover')}</span> : fresh.has(m.id) && <span className="lf-pill lf-pill--new" style={{ left: 6, top: 6 }}>{t('New')}</span>}
+                <div className="lf-photo__tools">
+                  {m.id !== coverId && !video && <Tooltip content={t('Make cover')}><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Star size={14} />} aria-label={t('Make cover')} onClick={() => run(() => setCover(projectId, m.id))} /></Tooltip>}
+                  <Tooltip content={t('Remove')}><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Trash2 size={14} />} aria-label={video ? t('Remove video') : t('Remove photo')} onClick={() => run(() => removeProjectPhoto(projectId, m.id), video ? t('Video removed') : t('Photo removed'))} /></Tooltip>
+                </div>
+                {/* 순서 (04-05 · IMP-02): 끌어 놓기 말고도 ← → 단추 — 키보드로 닿는다 (손을 대지 않아도 Tab으로 보인다) */}
+                {shown.length > 1 && <div className="lf-photo__order">
+                  <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronLeft size={14} />} aria-label={t(video ? 'Move video {n} earlier' : 'Move photo {n} earlier', { n: n + 1 })} disabled={n === 0 || pending} onClick={() => moveTo(n, n - 1)} />
+                  <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronRight size={14} />} aria-label={t(video ? 'Move video {n} later' : 'Move photo {n} later', { n: n + 1 })} disabled={n === shown.length - 1 || pending} onClick={() => moveTo(n, n + 1)} />
+                </div>}
+              </figure>
+            );
+          })}
           {gone.map((m) => (
             <figure key={m.id} className="lf-thumb lf-se__shot lf-se__shot--gone" title={t('Removed — still shown to visitors until you publish changes')}>
               <img src={m.url} alt="" /><span className="lf-pill" style={{ left: 6, bottom: 6 }}>{t('Removed')}</span>
@@ -118,8 +155,8 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
             <Plus size={16} /><span>{pending ? t('Uploading…') : t('Add')}</span>
           </button>
         </div>
-        <span className="lf-caption">{t('JPEG, PNG, WebP · up to 20 MB each. Drop files on Add · drag photos to change their order.')}</span>
-        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => upload(e.target.files)} />
+        <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4 or WebM up to {mb} MB. Drop files on Add · drag, or use the arrows, to change the order.', { mb: MAX_VIDEO_MB })}</span>
+        <input ref={input} type="file" accept={`image/jpeg,image/png,image/webp,image/gif,${VIDEO_TYPES.join(',')}`} multiple hidden aria-label={t('Add photos or videos')} onChange={(e) => upload(e.target.files)} />
       </div>
     </div>
   );

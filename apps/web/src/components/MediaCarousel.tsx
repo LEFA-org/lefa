@@ -13,7 +13,7 @@ export function MediaCarousel({ media, alt, children, onOpen }: { media: MediaRe
   return (
     <div className="lf-carousel" role="region" aria-roledescription={t('carousel')} aria-label={alt}
       onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); }}>
-      {m.kind === 'video' ? <video src={m.url} controls playsInline /> : onOpen ? <button type="button" className="lf-carousel__open" aria-label={t('View larger')} onClick={() => onOpen(i)}>{img}</button> : img}
+      {m.kind === 'video' ? <video key={m.id} src={m.url} poster={m.poster ?? undefined} controls playsInline preload="metadata" aria-label={media.length > 1 ? t('{alt} — {i} of {n}', { alt, i: i + 1, n: media.length }) : alt} /> : onOpen ? <button type="button" className="lf-carousel__open" aria-label={t('View larger')} onClick={() => onOpen(i)}>{img}</button> : img}
       {m.credit && <span className="lf-credit">{m.credit}</span>}
       {media.length > 1 && (
         <>

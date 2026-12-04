@@ -27,7 +27,8 @@ export function MediaLightbox({ media, index, onIndex, onClose, alt }: { media: 
         <button ref={close} type="button" className="lf-lightbox__btn" aria-label={t('Close')} onClick={onClose}><X size={20} /></button>
       </div>
       <figure className="lf-lightbox__media">
-        {m.kind === 'video' ? <video key={m.id} src={m.url} controls autoPlay playsInline /> : <img key={m.id} src={m.url} alt={t('{alt} — {i} of {n}', { alt, i: index + 1, n: media.length })} />}
+        {/* 동영상은 스스로 틀지 않는다 (소리 · 움직임 — 누르면 튼다). 포스터는 올릴 때 그린 장면 */}
+        {m.kind === 'video' ? <video key={m.id} src={m.url} poster={m.poster ?? undefined} controls playsInline preload="metadata" aria-label={t('{alt} — {i} of {n}', { alt, i: index + 1, n: media.length })} /> : <img key={m.id} src={m.url} alt={t('{alt} — {i} of {n}', { alt, i: index + 1, n: media.length })} />}
         {m.credit && <figcaption>{m.credit}</figcaption>}
       </figure>
       {media.length > 1 && <>

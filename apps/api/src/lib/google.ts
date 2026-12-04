@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { profiles, sessions, users } from '@lefa/db';
 import { recordEvent } from './analytics-events';
+import { claimInvite } from './invites';
 import { db } from './db';
 
 export const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -62,5 +63,6 @@ export async function googleUser(g: GoogleProfile): Promise<string> {
   const [u] = await db.insert(users).values({ email: g.email, passwordHash: `${NO_PASSWORD}${randomBytes(16).toString('hex')}`, googleSub: g.sub, emailVerifiedAt: g.emailVerified ? new Date() : null }).returning({ id: users.id });
   await db.insert(profiles).values({ userId: u!.id, displayName: g.name.slice(0, 60) });
   await recordEvent({ kind: 'signup_completed', ownerId: u!.id, viewerId: u!.id, detail: 'google' }); // 분석 (S1): 새 계정일 때만
+  await claimInvite(u!.id); // 초대 링크로 왔으면 (S3 · FND-06)
   return u!.id;
 }

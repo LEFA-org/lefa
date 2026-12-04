@@ -1,7 +1,7 @@
 // LEFA 데이터 모델 (IA V3). 3D와 관련된 모든 참조는 리비전 + 안정 부품 ID(Litor PartInstanceId)로 한다.
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -108,6 +108,8 @@ export const media = pgTable('media', {
   bytes: bigint('bytes', { mode: 'number' }).notNull(),
   // 동영상 길이 (초)
   durationS: real('duration_s'),
+  // 동영상의 포스터 (첫 화면): 올릴 때 브라우저가 한 장면을 그려 함께 보낸 이미지 (0052). 서버는 영상을 다시 만들지 않는다
+  posterMediaId: uuid('poster_media_id').references((): AnyPgColumn => media.id, { onDelete: 'set null' }),
   // CC BY 등 표기가 필요한 자료의 출처 (화면에 그대로 보인다)
   credit: text('credit'),
   // 다른 곳에서 가져온 사진이면 원래 올린 곳 (06-18)
@@ -1115,9 +1117,10 @@ export const ANALYTICS_EVENT_KINDS = [
   'landing_view', 'signup_completed', 'import_completed', 'work_published', 'media_rendered', 'media_downloaded',
   'share_clicked', 'external_link_clicked', 'parts_exported', 'work_view', 'profile_view',
   'post_view', 'parts_viewed', // S3 · Analytics: 게시물을 연 방문자, 작품의 Parts 탭을 연 방문자 (둘 다 하루 한 사람 한 번)
+  'invite_opened', // S3 · FND-06: 초대 링크(/i/:code)를 연 방문자 — 링크(link_id)마다 하루 한 사람 한 번
 ] as const;
-/** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049가 이 목록을 쓴다 */
-export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed'] as const;
+/** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049 · 0051이 이 목록을 쓴다 */
+export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened'] as const;
 export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
 export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile'] as const;
 export type AnalyticsTargetKind = (typeof ANALYTICS_TARGET_KINDS)[number];
@@ -1135,7 +1138,7 @@ export const analyticsEvents = pgTable('analytics_events', {
   campaign: text('campaign'),
   country: text('country'), // ISO-2 (CF-IPCountry), 모르면 null
   detail: text('detail'), // 짧은 보충: 외부 링크는 도착지 호스트, 공유는 방법, 내보내기는 형식
-  // 작품 외부 링크를 누른 것이면 그 링크 (S3 · 링크별 · 기간별 클릭). 링크를 지워도 숫자는 남도록 FK 없음 — external_links.clicks는 누적 그대로
+  // 작품 외부 링크를 누른 것이면 그 링크 (S3 · 링크별 · 기간별 클릭), invite_opened면 그 초대 링크(invite_links.id). 링크를 지워도 숫자는 남도록 FK 없음 — external_links.clicks는 누적 그대로
   linkId: uuid('link_id'),
   createdAt: createdAt(),
 }, (t) => [
@@ -1143,8 +1146,8 @@ export const analyticsEvents = pgTable('analytics_events', {
   index('analytics_events_owner_day_idx').on(t.ownerId, t.day, t.kind),
   index('analytics_events_kind_day_idx').on(t.kind, t.day),
   index('analytics_events_target_idx').on(t.targetKind, t.targetId, t.day),
-  // 조회류는 한 사람이 그날 한 번 (page_views의 기본키와 같은 뜻). visitor가 없으면 거르지 않는다
-  uniqueIndex('analytics_events_daily_once_idx').on(t.kind, t.day, t.visitor, sql`coalesce(${t.targetId}, '00000000-0000-0000-0000-000000000000'::uuid)`)
+  // 조회류는 한 사람이 그날 한 번 (page_views의 기본키와 같은 뜻). visitor가 없으면 거르지 않는다. 초대 링크는 링크마다 (0051에서 link_id를 더했다 — 다른 종류는 link_id가 없어 그대로)
+  uniqueIndex('analytics_events_daily_once_idx').on(t.kind, t.day, t.visitor, sql`coalesce(${t.targetId}, '00000000-0000-0000-0000-000000000000'::uuid)`, sql`coalesce(${t.linkId}, '00000000-0000-0000-0000-000000000000'::uuid)`)
     .where(sql`${t.kind} in (${sql.raw(ANALYTICS_DAILY_ONCE_KINDS.map((k) => `'${k}'`).join(', '))}) and ${t.visitor} is not null`),
 ]);
 
@@ -1222,7 +1225,8 @@ export const foundingWatchers = pgTable('founding_watchers', {
 
 // 혜택 (FND-04): 계정마다 종류 하나의 한도 · 기간. 살아 있는 것(시작했고 · 끝나지 않았고 · 거두지 않은 것)이 그 종류의 무료 한도를 대신한다 — 더하지 않는다.
 // 계산은 apps/api/src/lib/entitlements.ts 한 곳. founding_badge는 세지 않는 혜택 (limit · period 없음) — 살아 있으면 배지가 보인다
-export const ENTITLEMENT_KINDS = ['media_video_monthly', 'media_image_monthly', 'founding_badge'] as const;
+// invite_links (S3 · FND-06): 한 번에 돌릴 수 있는 초대 링크 수 — 기간이 아니라 "지금 켜 둔 것"을 센다 (lib/invites)
+export const ENTITLEMENT_KINDS = ['media_video_monthly', 'media_image_monthly', 'founding_badge', 'invite_links'] as const;
 export type EntitlementKind = (typeof ENTITLEMENT_KINDS)[number];
 export const ENTITLEMENT_SOURCES = ['free', 'founding', 'grant'] as const;
 export type EntitlementSource = (typeof ENTITLEMENT_SOURCES)[number];
@@ -1338,4 +1342,56 @@ export const partOverrideEvents = pgTable('part_override_events', {
 }, (t) => [
   check('part_override_events_action_check', sql`${t.action} in (${sql.raw(PART_OVERRIDE_ACTIONS.map((k) => `'${k}'`).join(', '))})`),
   index('part_override_events_project_idx').on(t.projectId, t.createdAt),
+]);
+
+// 초대 링크 (S3 · FND-06 · Figma AN07): 창작자가 이름을 붙여 만드는 /i/:code — 아는 사람을 Lefa(내 프로필 · 공개 작품)로 부른다.
+// 창작자는 숫자만 본다 (누가 가입했는지는 보이지 않는다). 규칙 · 한도는 apps/api/src/lib/invites.ts, 숫자는 founding-config의 INVITES
+export const INVITE_STATUSES = ['active', 'paused', 'review'] as const; // 켜 둠 · 주인이 멈춤 · 같은 곳에서 가입이 되풀이돼 Lefa가 멈춤
+export type InviteStatus = (typeof INVITE_STATUSES)[number];
+export const inviteLinks = pgTable('invite_links', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  code: text('code').notNull(), // 추측할 수 없는 10자 (영문 대소문자 · 숫자). 지운 링크의 코드도 다시 쓰지 않는다
+  name: text('name').notNull(),
+  // 여는 곳: 작품 하나, 없으면 주인의 프로필 (작품을 지우면 프로필로)
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  status: text('status').$type<InviteStatus>().notNull().default('active'),
+  repeats: integer('repeats').notNull().default(0), // 같은 브라우저 · 같은 날 되풀이된 가입 (세지 않은 것)
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }), // 지운 링크: 목록 · 숫자에서 빠지고, 열면 보통 방문
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('invite_links_code_key').on(t.code),
+  index('invite_links_owner_idx').on(t.ownerId, t.createdAt),
+  check('invite_links_status_check', sql`${t.status} in (${sql.raw(INVITE_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+]);
+// 초대 링크로 가입한 계정 (가입 귀속). 계정 하나는 링크 하나에만. visitor는 그날의 익명 키(IP · 브라우저의 해시) — 같은 브라우저 · 같은 날은 한 번만 센다
+export const inviteSignups = pgTable('invite_signups', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  inviteId: uuid('invite_id').notNull().references(() => inviteLinks.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(), // UTC YYYY-MM-DD
+  visitor: text('visitor').notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('invite_signups_once_key').on(t.inviteId, t.day, t.visitor),
+]);
+// ── 거절된 Sync (PT05 "Someone was ahead" · "Not your project", docs/litor-api.md "Refused Syncs"): Litor가 받은 409 base_conflict · 404 not_found를
+// 웹이 나중에 보여 줄 수 있게 마지막 하나만 남긴다. 주인만 읽는다 — 공개 화면 · Litor 응답에는 나가지 않는다. 30일 지나면 워커가 지운다.
+// base_conflict는 작품마다 하나(project_id). not_found는 그 id가 남의 것인지 없는 것인지 드러내지 않으려고 작품에 붙이지 않고 보낸 계정에 하나(project_id · base · latest 없음).
+// device는 요청한 토큰의 이름 그대로("Litor on …") — 새로 받는 것은 없고 IP도 남기지 않는다
+export const REFUSED_SYNC_REASONS = ['base_conflict', 'not_found'] as const;
+export const refusedSyncs = pgTable('refused_syncs', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  reason: text('reason').$type<(typeof REFUSED_SYNC_REASONS)[number]>().notNull(),
+  base: integer('base'), // Litor가 보낸 base (base_conflict만)
+  latest: integer('latest'), // 그때 가장 새 버전 번호 (base_conflict만)
+  device: text('device').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('refused_syncs_reason_check', sql`${t.reason} in (${sql.raw(REFUSED_SYNC_REASONS.map((k) => `'${k}'`).join(', '))})`),
+  check('refused_syncs_shape_check', sql`(${t.reason} = 'base_conflict') = (${t.projectId} is not null)`),
+  uniqueIndex('refused_syncs_project_uq').on(t.projectId),
+  uniqueIndex('refused_syncs_account_uq').on(t.userId).where(sql`project_id is null`),
 ]);

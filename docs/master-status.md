@@ -273,7 +273,7 @@
 | S1-C | Done | 작품 편집기 탭(Overview · Showcase · Parts · Links · Publish, `?tab=`), 쇼케이스 설정(자동 회전 · 속도 · 배경, 0045), Studio 사이드바(Works · Portfolio · Analytics · Community), 첫 작품 대시보드, My Works |
 | S1-D | Done | 영어 우선 랜딩 `/`, 공유 카드 `/og/*`(sharp), 작품 공유 메뉴, `landing_view` · `signup_completed` · `import_completed` · `share_clicked` 연결, 개인정보 초안 v0.3(법무 검토 전) |
 | S1-E | Done | Studio › Portfolio(`/studio/portfolio`): 배너 · 링크 · 대표 작품 · 작품 순서 · 컬렉션 순서(0046) · 공개 미리보기 |
-| S1 남은 것 | Partial | WE03 줄별 Change, WE04 인라인 링크 행, WE06 상태 일부, 모바일 sticky 저장 바, 작품 공유 메뉴의 QR, 3D 정보 문구. 운영에서 확인: CF-IPCountry · 방문자 IP · 공유 카드 일본어 글꼴. 사람: 개인정보 법무 검토 · 보관 기간 · 수신 거부, Founding Creators 신청 페이지 · 혜택, 허용 도메인 |
+| S1 남은 것 | Partial | 작품 공유 메뉴의 QR, 3D 정보 문구. 운영에서 확인: CF-IPCountry · 방문자 IP · 공유 카드 일본어 글꼴. 사람: 개인정보 법무 검토 · 보관 기간 · 수신 거부, Founding Creators 신청 페이지 · 혜택, 허용 도메인 |
 
 ## Creator Growth (S2 · S3) — 브랜치 `s23-integration`에 합침 (2026-12-04, 아직 main 아님)
 
@@ -286,7 +286,23 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | S3-A | Done | Studio › Analytics(`/studio/stats`, AN01 ~ AN09 · ANM01, 0049: kind CHECK에 `post_view` · `parts_viewed`, 링크 클릭의 `link_id`): Overview · Works · 작품 하나 · Sources · Link clicks · Countries · Parts, 기간 견줌, 소량 집계 보호. AN02 · AN06의 "확인이 필요한 줄"은 s3-parts의 `linesNeedingCheck`. E2E 53 (`docs/analytics-events.md`) |
 | S3-P | Done | 편집기 Parts 탭 다시 만듦(PT01 ~ PT06 · PTM01, 0050 `part_overrides` · `part_override_events`): 줄마다 BrickLink 번호 · 색 확인 · 되돌리기 · 기록, 내보내기 대화상자(XML · CSV, 확인 안 된 줄에 메모), 어림값, Litor 버전 상태. 공개 Parts 탭의 Unconfirmed(PT07), 공개 내려받기를 `parts_exported`(xml · csv)로 셈. E2E 54 |
 | 개인정보 | Human | 안내 초안 v0.4(게시물 방문 · Parts 탭 열기 · 내보내기 · Media Lab 이벤트를 적음) — **법무 검토 전**. 보관 기간 · 수신 거부는 그대로 "Still to decide" |
-| S2/S3 남은 것 | Partial | Analytics 보고서 내보내기(CSV)는 "Soon", AN07 초대 링크 없음, Fix in Litor · Open in Litor 버튼은 Litor 딥 링크가 생길 때까지 비활성(`docs/litor-api.md` 바람 목록), Founding 다른 혜택 · 배지 회수 조건 · 모든 한도 숫자는 TBD(사람이 정함), Media Lab 결과 보관(MED-12) 미정 |
+| S2/S3 남은 것 | Partial | (보고서 내보내기 · 초대 링크는 아래 `rem-integration` 절) Fix in Litor · Open in Litor 버튼은 Litor 딥 링크가 생길 때까지 비활성(`docs/litor-api.md` 바람 목록), Founding 다른 혜택 · 배지 회수 조건 · 모든 한도 숫자는 TBD(사람이 정함), Media Lab 결과 보관(MED-12) 미정 |
+
+## Creator Growth 남은 것 (S1 leftovers · S3 초대 링크 · PT05) — 브랜치 `rem-integration`에 합침 (2026-12-05, 아직 main 아님)
+
+`s3-invites` → `s1-leftovers` → `pt05-refused-sync` 순으로 합쳤다. 마이그레이션은 0051 `invite_links` · `invite_signups`(kind CHECK에 `invite_opened`, 하루 한 번 인덱스에 `link_id`, 혜택 종류 `invite_links`) → 0052 `media.poster_media_id` → 0053 `refused_syncs`. journal 시각은 번호 순으로 늘고(0053은 합칠 때 1796395100000으로 올림), 스냅숏 prevId도 0050 → 0051 → 0052 → 0053으로 이어진다(`drizzle-kit generate` 변경 없음). 계정을 지우면 초대 링크 · 초대 가입 귀속 · 거절된 Sync 기록 · 동영상과 포스터도 지운다(`account-delete.int.test.ts`).
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| CG-S1-01 | Done | WE03 줄별 Change: S3 Parts 탭(PT01 ~ PT06, 0050)이 이미 한다 — 줄마다 Check · Change · Undo와 확인 패널, 내보내기 · 어림값. WE03보다 나중에 승인된 D3 프레임을 따르므로 따로 만들지 않았다 |
+| CG-S1-02 | Done | Links 탭을 줄 편집으로(WE04 · WEM02): 이름 · 주소 · 판매 상태(Free · Paid · Sold out · Not for sale) · 손잡이(끌기 · ↑ ↓), 저장 막대로 한 번에(`saveExternalLinks` — 한 줄이라도 틀리면 아무것도 바꾸지 않고 그 줄을 돌려줌, 규칙은 `lib/link-policy`). 저장 실패(WE06): 서버가 줄을 거절 · 서버 오류 · 연결 끊김 모두 고치던 값을 그대로 두고 무엇을 고칠지 · Retry. 편집기 저장은 폼 action을 쓰지 않는다(React가 폼을 비우지 않게). Portfolio 막대도 같은 실패 표시. 휴대폰 저장 막대: Studio 본문의 `overflow-x: hidden`이 sticky를 막던 것을 `clip`으로 고치고(Media Lab의 fixed 우회도 sticky로 되돌림), 편집기 저장 막대를 sticky로 — 휴대폰에서는 Overview · Showcase · Links에 늘 있다(Save · Save links). 같이 고친 것: 휴대폰 Studio 본문 여백이 "동작 줄이기"일 때만 적용되던 CSS. E2E 57 · 47 · 53 |
+| CG-S1-09 | Done | IMP-02 갤러리 동영상: MP4 · WebM 100MB(기존 `MAX_VIDEO_BYTES`), 위치 · 기기 · 찍은 때를 크기 그대로 지움(`lib/strip-video` — MP4 udta · meta → free, WebM Tags → Void, 가져오기 영상도), 크기 · 길이는 파일 머리에서, 포스터는 브라우저가 그린 JPEG(0052 `media.poster_media_id`, 동영상을 볼 수 있는 사람만), 서버 트랜스코딩 없음. 동영상은 표지가 되지 않는다(올리기 · 표지 지정 · 다음 표지 · 가져오기). 순서 ← → 단추가 키보드로 닿는다(전에는 display: none이라 Tab이 건너뜀). 공개 페이지: 포스터, 스스로 틀지 않음(라이트박스의 autoplay 뺌), `/files`가 Range(206 · 416)를 받는다(Safari 재생). CSP는 그대로 |
+| S3-6 (FND-06) | Done | Analytics › Invites(AN07): 이름 붙인 `/i/<10자>` 링크 만들기 · 복사 · 이름 바꾸기 · 멈추기 · 다시 켜기 · 지우기(주인만). 열면 `invite_opened`(링크마다 하루 한 번 · IP 미저장)를 남기고 `utm_source=invite`로 프로필 · 작품에, 로그인 안 한 브라우저에는 `lefa_invite` 쿠키(코드만). 메일 · Google 가입이 그 링크로 붙는다(같은 브라우저 · 같은 날 한 번, 링크당 50, 되풀이 3번이면 Lefa가 멈춤). 창작자는 연 수 · 가입 · 첫 작품 공개만, 1 ~ 4는 "<5". 한 번에 켜 둘 수 = `getLimits('invite_links')`(무료 5, TBD), 나머지 숫자는 `INVITES`(TBD). 멈춤 · 끝남 · 지움은 보통 방문. API `invites.int.test.ts`, E2E 56 |
+| S3-8 (ANL-08) | Done | Export report = 지금 탭 · 기간의 CSV(`GET /api/analytics/export`, 화면과 같은 로더 → 숨긴 숫자 없음, UTF-8 BOM, 주인만). 휴대폰은 아이콘만(ANM01) |
+| PT05-R | Done | Litor의 Sync가 거절되면 마지막 하나를 남긴다(0053 `refused_syncs`, `lib/refused-syncs.ts`). 409 `base_conflict`는 작품마다 하나 → 편집기 Parts 탭 "Someone was ahead"(기기 이름 · 시각 · 닫기). 404 `not_found`는 작품이 아니라 보낸 계정에 하나(작품 id · 주인 없이) → Settings › Connections "Not your project". device는 토큰 이름, IP 없음, 30일 보관(워커 sweep), 받아들여진 Sync · 닫기로 지움. 응답을 정한 뒤 기다리지 않고 쓰며 실패해도 응답은 그대로, Idempotency-Key로 다시 보낸 요청은 기록을 늘리지 않는다. Litor 계약(openapi · contracts/litor) 그대로. 통합 `refused-sync.int.test.ts`, E2E 58 (`docs/litor-api.md` "Refused Syncs") |
+| 개인정보 | Human | 안내 초안 **v0.5** — 초대 링크 열기 · 가입 귀속 · `lefa_invite` 쿠키, 사진과 동영상의 위치 · 카메라 · 날짜 제거, 거절된 Litor Sync 기록(연결 이름 · 30일)을 적음. **법무 검토 전**. 초대 쿠키가 동의가 필요한 쿠키인지도 법무가 본다 |
+| PT05-R 다름 | Human | 프레임의 "It's linked to @brickdan on Lefa"는 만들지 않음(주인을 알려 줌), "Not your project"는 Parts 탭이 아니라 Settings › Connections에 |
+| 남은 것 | Partial | Lefa가 멈춘(review) 초대 링크를 Ops에서 보는 화면 없음(주인은 지우고 새로 만든다), 초대 숫자(5 · 50 · 90일 · 3 · 7일)는 사람이 정함, CSV 머리 · 항목 이름은 영어만 |
 
 ## 테스트 기반 (0단계에서 바꾼 것)
 

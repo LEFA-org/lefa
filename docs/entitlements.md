@@ -19,9 +19,10 @@
 | --- | --- | --- |
 | `media_video_monthly` | 예 | Media Lab 회전 영상 |
 | `media_image_monthly` | 예 | Media Lab 이미지 |
+| `invite_links` | 예 — 단, 기간이 아니라 **지금 켜 둔 초대 링크 수**를 센다 (S3 · FND-06, `lib/invites.ts`의 `inviteLimit`). 무료 값 `FREE_LIMITS.invite_links`(TBD 5). Founding이 주지 않고 Settings › Benefits의 "이번 달" 막대에도 없다 — Ops가 주면 "Granted by Lefa"에 "한 번에 n개까지"로 보인다 | Analytics › Invites의 초대 링크 |
 | `founding_badge` | 아니오 (`limit` · `period` 없음) | Founding Creator 배지 — 살아 있으면 프로필 머리 · 작품 페이지 · 작품 카드에 보인다 (`lib/founding-badge.ts`) |
 
-새 종류는 `packages/db`의 `ENTITLEMENT_KINDS`와 마이그레이션(검사 제약 교체), `founding-config`의 `METERED_KINDS` · `FREE_LIMITS`가 함께 바뀐다.
+새 종류는 `packages/db`의 `ENTITLEMENT_KINDS`와 마이그레이션(검사 제약 교체), `founding-config`의 `FREE_LIMITS`(한도가 있는 종류 = 여기 있는 것)가 함께 바뀐다. `METERED_KINDS`는 그중 Media Lab 둘(Founding이 주고 Benefits가 이번 달 쓴 양을 보이는 것)만이다.
 
 `source`: `founding`(신청 승인으로 받은 것) · `grant`(Ops에서 손으로 준 것) · `free`(예약 — 지금은 무료 한도를 표에 적지 않는다).
 

@@ -74,6 +74,18 @@ describe.skipIf(!url)('deleting an account', () => {
     const archive = `imports/${job!.id}/archive-1.zip`; await storage.put(archive, Buffer.from('PK dms inside'));
     const pulled = `media/imports/${job!.id}/a.jpg`; await storage.put(pulled, Buffer.from('jpeg'));
     const done = await order(ana.id, 'delivered'); const unpaid = await order(ana.id, 'awaiting_payment');
+    // 갤러리 동영상과 그 포스터 (0052)
+    const clip = `media/${ana.id}/clip.mp4`; await storage.put(clip, Buffer.from('mp4'));
+    const still = `media/${ana.id}/clip-poster.png`; await storage.put(still, Buffer.from('png'));
+    const [poster] = await db.insert(t.media).values({ ownerId: ana.id, kind: 'image', storageKey: still, mime: 'image/png', bytes: 3 }).returning();
+    await db.insert(t.media).values({ ownerId: ana.id, kind: 'video', storageKey: clip, mime: 'video/mp4', bytes: 3, posterMediaId: poster!.id });
+    // 내 초대 링크 · 내가 남의 초대 링크로 가입한 기록 (0051)
+    const [mine] = await db.insert(t.inviteLinks).values({ ownerId: ana.id, code: randomBytes(5).toString('hex'), name: 'Club', expiresAt: new Date(Date.now() + 86_400_000) }).returning();
+    const [bens] = await db.insert(t.inviteLinks).values({ ownerId: ben.id, code: randomBytes(5).toString('hex'), name: 'Forum', expiresAt: new Date(Date.now() + 86_400_000) }).returning();
+    await db.insert(t.inviteSignups).values({ userId: ana.id, inviteId: bens!.id, day: '2026-12-01', visitor: `del-${stamp}` });
+    // 거절된 Sync: 내 작품에 붙은 것 · 계정에 붙은 것 (0053)
+    await db.insert(t.refusedSyncs).values([{ userId: ana.id, projectId: p!.id, reason: 'base_conflict', base: 1, latest: 2, device: 'Litor on Ana' },
+      { userId: ana.id, reason: 'not_found', device: 'Litor on Ana' }]);
 
     expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', true])).toMatchObject({ ok: true });
 
@@ -93,6 +105,11 @@ describe.skipIf(!url)('deleting an account', () => {
     expect(await storage.exists(key)).toBeNull();
     expect(await storage.exists(archive)).toBeNull(); // 압축도 남지 않는다
     expect(await storage.exists(pulled)).toBeNull();
+    expect(await storage.exists(clip)).toBeNull(); expect(await storage.exists(still)).toBeNull(); // 동영상 · 포스터
+    expect(await db.select().from(t.inviteLinks).where(o.eq(t.inviteLinks.id, mine!.id))).toHaveLength(0);
+    expect(await db.select().from(t.inviteSignups).where(o.eq(t.inviteSignups.userId, ana.id))).toHaveLength(0);
+    expect(await db.select().from(t.inviteLinks).where(o.eq(t.inviteLinks.id, bens!.id))).toHaveLength(1); // 남의 링크는 남는다
+    expect(await db.select().from(t.refusedSyncs).where(o.eq(t.refusedSyncs.userId, ana.id))).toHaveLength(0);
     // 주문: 남지만 받는 사람 · 연락처 · 주소는 가린다. 결제 전 주문은 취소
     const orders = await db.select().from(t.customerOrders).where(o.eq(t.customerOrders.buyerId, ana.id));
     expect(orders.find((x) => x.id === done.id)).toMatchObject({ state: 'delivered', shipName: 'Deleted account', shipPhone: '', shipAddress: '', totalKrw: 4000 });

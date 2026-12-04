@@ -1,4 +1,4 @@
-import { Award, Image, Plus, Video } from 'lucide-react';
+import { Award, Image, Link2, Plus, Video } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { grantBenefit, revokeBenefit } from '@/actions/entitlements';
@@ -16,7 +16,7 @@ export const clientLoader = apiClientLoader<typeof load>('ops-entitlements');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Entitlements · Ops');
 
-const KIND: Record<string, [string, typeof Video]> = { founding_badge: ['Founding Creator badge', Award], media_video_monthly: ['Media Lab videos', Video], media_image_monthly: ['Media Lab images', Image] };
+const KIND: Record<string, [string, typeof Video]> = { founding_badge: ['Founding Creator badge', Award], media_video_monthly: ['Media Lab videos', Video], media_image_monthly: ['Media Lab images', Image], invite_links: ['Invite links at a time', Link2] };
 type Row = Awaited<ReturnType<typeof load>>['rows'][number];
 
 // Ops › Entitlements (S2 · Figma OPS-E1 · E2 · E3): 혜택 목록 · 주기 · 거두기 · 무료 한도(보기만 — 바꾸는 것은 founding-config, 코드 리뷰로)
@@ -56,6 +56,7 @@ export default function OpsEntitlements() {
           <dl className="lf-fnd-dl">
             <dt>Media Lab videos</dt><dd>{FREE_LIMITS.media_video_monthly.limit} a month</dd>
             <dt>Media Lab images</dt><dd>{FREE_LIMITS.media_image_monthly.limit} a month</dd>
+            <dt>Invite links</dt><dd>{FREE_LIMITS.invite_links.limit} at a time</dd>
             <dt>Sample tries, signed out</dt><dd>{SIGNED_OUT_SAMPLE_TRIES_PER_DAY} a day per IP address or account</dd>
           </dl>
         </section>

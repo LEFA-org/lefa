@@ -27,6 +27,8 @@ import * as revisionFiles from './routes/revision-files';
 import * as events from './routes/events';
 import * as og from './routes/og';
 import * as out from './routes/out';
+import * as invite from './routes/invite';
+import * as analyticsExport from './routes/analytics-export';
 import * as search from './routes/search';
 import * as seo from './routes/seo';
 import * as sourceFile from './routes/source-file';
@@ -47,6 +49,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   collections: () => import('./actions/collections'),
   comments: () => import('./actions/comments'),
   'external-links': () => import('./actions/external-links'),
+  invites: () => import('./actions/invites'), // S3: Analytics › Invites (초대 링크)
   // S2: Founding Creators · 혜택(Ops) · 창작자 피드백
   founding: () => import('./actions/founding'),
   entitlements: () => import('./actions/entitlements'),
@@ -170,6 +173,7 @@ app.get('/api/revisions/:id/*', route(revisionFiles.GET, (c) => ({ id: c.req.par
 app.get('/api/wanted/:id/export', route(wantedExport.GET));
 app.get('/api/wanted/:id/plan.xml', route(wantedExport.PLAN));
 app.get('/api/account/exports/:id', route(dataExport.GET));
+app.get('/api/analytics/export', route(analyticsExport.GET)); // Studio › Analytics 보고서 CSV (S3 · ANL-08)
 app.get('/api/ops/quotes/:id/bricklink.xml', route(opsBricklink.QUOTE));
 app.get('/api/ops/po/:id/bricklink.xml', route(opsBricklink.PO));
 app.get('/api/litor/v1/projects', route(litorProjects.GET));
@@ -202,6 +206,8 @@ app.get('/robots.txt', route(seo.ROBOTS));
 app.get('/sitemap.xml', route(seo.SITEMAP));
 // 작품의 판매 · 받기 링크로 나가는 문: 세고 302 (S1 · routes/out.ts). 웹 서버가 /out을 이리로 넘긴다
 app.get('/out/:id', route(out.GET));
+// 초대 링크: 세고 302 (S3 · FND-06 · routes/invite.ts). 웹 서버가 /i를 이리로 넘긴다
+app.get('/i/:code', route(invite.GET));
 // 공유 카드 1200×630 PNG (S1 · routes/og.ts). 웹 서버가 /og를 이리로 넘긴다
 app.get('/og/default.png', route(og.DEFAULT));
 app.get('/og/projects/:file', route(og.PROJECT));

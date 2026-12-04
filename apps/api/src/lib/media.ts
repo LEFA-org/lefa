@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { media } from '@lefa/db';
 import { db } from './db';
 import { imageSize } from './image';
+import { readMedia } from './media-files';
 import { stripImageMetadata } from './strip-meta';
+import { stripVideoMetadata } from './strip-video';
 import { put } from './storage';
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -45,18 +47,29 @@ export function dataUrlFile(dataUrl: string, name: string): File | null {
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 export const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
-/** 사진이나 동영상 (MP4 · WebM). 동영상은 바이트로 형식을 확인하고 길이(초)는 브라우저가 읽어 보낸 값을 쓴다 */
-export async function saveMedia(ownerId: string, file: File, durationS: number | null = null): Promise<SaveResult> {
+/**
+ * 사진이나 동영상 (MP4 · WebM). 동영상은 바이트로 형식을 확인하고, 크기 · 길이는 파일 머리에서 읽는다 (못 읽으면 브라우저가 보낸 길이).
+ * 위치 · 기기 · 찍은 때는 사진처럼 지운다(strip-video). 서버는 영상을 다시 만들지 않는다 — poster는 브라우저가 그려 보낸 첫 화면 이미지
+ */
+export async function saveMedia(ownerId: string, file: File, durationS: number | null = null, poster: File | null = null): Promise<SaveResult> {
   if (!file.type.startsWith('video/')) return saveImage(ownerId, file);
   if (file.size > MAX_VIDEO_BYTES) return { ok: false, error: `${file.name} is larger than 100 MB.` };
   const bytes = Buffer.from(await file.arrayBuffer());
   const mp4 = bytes.subarray(4, 8).toString('latin1') === 'ftyp';
-  const webm = bytes.readUInt32BE(0) === 0x1a45dfa3;
+  const webm = bytes.length >= 4 && bytes.readUInt32BE(0) === 0x1a45dfa3;
   if (!mp4 && !webm) return { ok: false, error: `${file.name} isn’t an MP4 or WebM video.` };
   const ext = mp4 ? 'mp4' : 'webm';
+  const info = readMedia(bytes);
+  const size = info?.format === 'mp4' ? info.video : info?.format === 'webm' ? info : null;
+  const seconds = (info?.format === 'mp4' || info?.format === 'webm') && info.durationSec ? info.durationSec : durationS;
+  // 포스터가 이미지가 아니면 포스터 없이 올린다 (영상은 그대로 받는다)
+  const still = poster && poster.size ? await checkImage(poster) : null;
+  const posterId = still?.ok ? (await storeImage(ownerId, still.image)).id : null;
+  stripVideoMetadata(bytes, ext);
   const key = `media/${ownerId}/${randomUUID()}.${ext}`;
   await put(key, bytes);
-  const [m] = await db.insert(media).values({ ownerId, kind: 'video', storageKey: key, mime: `video/${ext}`, bytes: bytes.length, durationS: durationS && durationS > 0 ? durationS : null }).returning({ id: media.id });
+  const [m] = await db.insert(media).values({ ownerId, kind: 'video', storageKey: key, mime: `video/${ext}`, bytes: bytes.length, width: size?.width || null, height: size?.height || null,
+    durationS: seconds && seconds > 0 ? seconds : null, posterMediaId: posterId }).returning({ id: media.id });
   return { ok: true, id: m!.id, key };
 }
 

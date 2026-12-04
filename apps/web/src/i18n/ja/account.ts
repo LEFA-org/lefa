@@ -97,6 +97,10 @@ export const account: Catalog = {
   'Last used': '最終使用',
   'Read only': '読み取り専用',
   'Never|used': '未使用',
+  // 거절된 Sync (PT05 "Not your project")
+  'Not your project': '自分のプロジェクトではありません',
+  'A Litor project isn’t in this account': 'このアカウントにないLitorプロジェクトです',
+  '{device} tried to sync it on {date}. It belongs to another account, or it was deleted. Sign in to Litor with the account that owns it, or save a copy as a new project in Litor.': '{device}が{date}に同期しようとしました。別のアカウントのものか、削除されたプロジェクトです。そのプロジェクトのアカウントでLitorにサインインするか、Litorでコピーを新しいプロジェクトとして保存してください。',
   'Revoke “{name}”? Anything using it stops working.': '「{name}」を無効にしますか？このトークンを使っているものは動かなくなります。',
   Revoke: '無効にする',
   'API reference': 'API リファレンス',

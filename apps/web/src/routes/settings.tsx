@@ -1,7 +1,7 @@
 import { Ban, Bell, Blocks, Camera, ChevronDown, Gift, Images, LifeBuoy, Link2, Lock, User } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
-import { logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
+import { dismissNotYourProject, logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
 import Link from '@/components/Link';
 import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
@@ -15,7 +15,7 @@ import { ThemeSwitch } from '@/components/ThemeControls';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { useRoot } from '@/lib/root';
-import { Button, FormSection, Tag } from '@/ui';
+import { Alert, Button, FormSection, Tag } from '@/ui';
 import { reasonLabel } from '@api/lib/reports';
 import { useT } from '@/lib/i18n';
 import { STUDIO_PORTFOLIO_PATH } from '@/lib/paths';
@@ -34,6 +34,7 @@ export const meta = ({ params }: { params: { section?: string } }) => {
 };
 type Data = Loaded<typeof load>;
 type Tokens = Extract<Data, { section: 'connections' }>['tokens'];
+type Refused = Extract<Data, { section: 'connections' }>['refusedSync'];
 type Reports = Extract<Data, { section: 'blocked' }>['reports'];
 
 export default function SettingsPage() {
@@ -100,7 +101,7 @@ export default function SettingsPage() {
         {d.section === 'connections' && (
           <>
             <ConnectedAccounts />
-            <section className="lf-panel"><Connections tokens={d.tokens} /></section>
+            <section className="lf-panel"><Connections tokens={d.tokens} refused={d.refusedSync} /></section>
           </>
         )}
       </div>
@@ -154,12 +155,21 @@ function ConnectedAccounts() {
   );
 }
 
-function Connections({ tokens }: { tokens: Tokens }) {
+function Connections({ tokens, refused }: { tokens: Tokens; refused: Refused }) {
   // 이 화면은 브라우저에서만 그린다 — 보이는 주소 그대로 (프록시 뒤의 API 주소가 아니라)
   const origin = window.location.origin; const t = useT();
   return (
     <FormSection title="Litor" description={t('Publish new versions straight from Litor, and bring pinned comments back into it. Create a personal token, then use it from Litor or the lefa command.')}>
       <div className="lf-stack" style={{ gap: 20 }}>
+        {/* PT05 "Not your project": 이 계정의 Litor가 남의 작품 · 없는 작품에 Sync하려다 거절됐다. 어느 작품인지 · 누구 것인지는 남기지 않는다 (lib/refused-syncs) */}
+        {refused && (
+          <section className="lf-stack" style={{ gap: 8 }} aria-label={t('Not your project')}>
+            <Alert tone="danger" title={t('A Litor project isn’t in this account')}>
+              {t('{device} tried to sync it on {date}. It belongs to another account, or it was deleted. Sign in to Litor with the account that owns it, or save a copy as a new project in Litor.', { device: refused.device, date: t.date(refused.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}
+            </Alert>
+            <div><ActionButton variant="ghost" action={dismissNotYourProject}>{t('Dismiss')}</ActionButton></div>
+          </section>
+        )}
         <TokenForm origin={origin} />
         {tokens.length > 0 && (
           <table className="lf-table">

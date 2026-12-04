@@ -1,11 +1,12 @@
 import { requireViewer } from '@api/lib/auth';
 import { isUuid } from '@api/lib/analytics-events';
 import { linkClicks, overview, partsStats, periodOf, PERIODS, sourcesTab, workDetail, works, countries } from '@api/lib/analytics';
+import { invitesTab } from '@api/lib/invites';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
-/** Analytics 탭 (AN07 Invites는 아직 만들지 않는다) */
-export const ANALYTICS_TABS = ['overview', 'works', 'sources', 'links', 'countries', 'parts'] as const;
+/** Analytics 탭 (Invites는 AN07 · 초대 링크 — 기간과 상관없이 전체) */
+export const ANALYTICS_TABS = ['overview', 'works', 'sources', 'links', 'countries', 'parts', 'invites'] as const;
 export type AnalyticsTab = (typeof ANALYTICS_TABS)[number];
 
 // Studio › Analytics (S3 · AN01 ~ AN09 · ANM01, 주소는 예전 Stats 그대로 /studio/stats): ?tab= · ?days=7|30|90 · ?compare=off · ?work=<id>. 주인만 본다
@@ -27,5 +28,6 @@ export async function load({ sp }: LoadArgs) {
     links: tab === 'links' ? await linkClicks(v.id, p) : null,
     countries: tab === 'countries' ? await countries(v.id, p) : null,
     parts: tab === 'parts' ? await partsStats(v.id, p) : null,
+    invites: tab === 'invites' ? await invitesTab(v.id) : null,
   };
 }

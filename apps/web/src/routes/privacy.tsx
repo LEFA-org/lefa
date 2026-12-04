@@ -7,7 +7,7 @@ export const meta = () => title('Privacy');
 export default function Privacy() {
   const t = useT();
   return (
-    <DocPage title={t('Privacy')} note={t('Draft v0.4 (2026-12-04) — how Lefa handles your data today. It hasn’t been through legal review yet: items under “Still to decide” aren’t settled, and the full policy will be published after that review.')}>
+    <DocPage title={t('Privacy')} note={t('Draft v0.5 (2026-12-04) — how Lefa handles your data today. It hasn’t been through legal review yet: items under “Still to decide” aren’t settled, and the full policy will be published after that review.')}>
       <h2>{t('About this policy')}</h2>
       <p>{t('This explains what personal information Lefa handles, why, for how long, who else touches it, and how you stay in control. It describes the service as it works now; if that changes in a way that matters, we update this page and tell you before it takes effect.')}</p>
 
@@ -22,6 +22,7 @@ export default function Privacy() {
         <li>{t('The parts you add to My parts and your Wanted Lists, visible only to you.')}</li>
         <li>{t('Reports you send, appeals and support requests, with the email you give us. People you report never see who reported them.')}</li>
         <li>{t('Tokens that connect Litor or scripts to your account, stored only as hashes.')}</li>
+        <li>{t('When a Sync from Litor is refused — someone was ahead on your work, or the work isn’t yours — the last refusal and the name of the connection that sent it (such as “Litor on …”), so we can show it to you. It’s removed after 30 days, when a Sync goes through, or when you dismiss it.')}</li>
         <li>{t('A record of staff actions on reports, rights checks and accounts (an audit log), so that decisions can be traced.')}</li>
         <li>{t('Server logs of requests and errors — time, the address requested, your browser type and error details, but no IP address (requests reach our servers through Cloudflare) — to fix problems and spot abuse.')}</li>
         <li>{t('Notification mail about activity on your work, only the kinds you leave on in Settings › Notifications. Mail about an action taken on your account or work is always sent.')}</li>
@@ -33,7 +34,7 @@ export default function Privacy() {
         <li>{t('Your IP address isn’t stored with your account or your sessions.')}</li>
         <li>{t('To limit abuse (sign-in attempts, sign-ups, comments) your IP address is held in short-lived counters, which are cleared after about a day.')}</li>
         <li>{t('Views are counted once per visitor per day using a one-way hash that changes every day. We store no IP address or browser details for it, and your own views of your work aren’t counted.')}</li>
-        <li>{t('Photos you upload lose their location and camera details (EXIF and similar) before they are saved.')}</li>
+        <li>{t('Photos and videos you upload lose their location, camera details and dates (EXIF and similar) before they are saved.')}</li>
         <li>{t('We don’t use advertising cookies or third-party analytics.')}</li>
       </ul>
 
@@ -44,6 +45,7 @@ export default function Privacy() {
         <li>{t('Sign-ups, finished imports and works being published.')}</li>
         <li>{t('Clicks on share buttons, and on links that lead to other sites, such as a creator’s shop.')}</li>
         <li>{t('Downloads of a work’s parts list, as a BrickLink Wanted List (XML) or a CSV file.')}</li>
+        <li>{t('Opening a creator’s invite link, and which invite link a new account was made through. The creator sees only how many people opened it, signed up and published a first work — never who.')}</li>
         <li>{t('In Media Lab, when an image or video you make is finished and when you download it — only that it happened and the file format, never the file itself, which stays in your browser.')}</li>
         <li>{t('Where a visit came from: the website that sent you (only its name, never the full address) or the campaign named in the link you followed (its utm tags).')}</li>
         <li>{t('Your country, as a two-letter code that Cloudflare works out from your IP address. We don’t store the IP address.')}</li>
@@ -55,6 +57,7 @@ export default function Privacy() {
         <li>{t('lefa_session keeps you signed in.')}</li>
         <li>{t('lefa_lang remembers your language, and lefa_theme your light or dark choice.')}</li>
         <li>{t('lefa_oauth is set only while you sign in with Google, to make sure the answer comes back to you.')}</li>
+        <li>{t('lefa_invite is set when you open a creator’s invite link while signed out. It holds only the link’s code, for up to 7 days, so your sign-up can be counted for that link, and it’s removed when you sign up.')}</li>
       </ul>
       <p>{t('You can block or delete cookies in your browser. Without lefa_session you can browse but not sign in. Counting visits doesn’t use a cookie.')}</p>
 
@@ -104,6 +107,7 @@ export default function Privacy() {
         <li>{t('Your data download: 7 days.')}</li>
         <li>{t('Rate-limit counters: about a day.')}</li>
         <li>{t('Visit, sign-up and share counts: not decided yet (see below).')}</li>
+        <li>{t('Refused Litor Syncs: 30 days at most.')}</li>
         <li>{t('Your account data: until you delete your account, then removed right away (see above).')}</li>
         <li>{t('Backups: until they are replaced by newer ones.')}</li>
         <li>{t('Server logs: the request log is kept 14 days; error logs aren’t limited by time yet (see below).')}</li>

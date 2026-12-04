@@ -9,6 +9,7 @@ import { profileLinksFrom } from '@api/lib/link-policy';
 import { prefsOf } from '@api/lib/queries/notifications';
 import { creatorJson, toCreator } from '@api/lib/queries/shared';
 import { projectListed } from '@api/lib/visibility';
+import { accountRefusedSync } from '@api/lib/refused-syncs';
 import { mediaUrl } from '@api/lib/storage';
 import { myRequests, SUPPORT_TOPICS } from '@api/lib/support';
 import { notFound } from '@api/request';
@@ -79,7 +80,8 @@ export async function load({ params, sp }: LoadArgs) {
   }
   if (section === 'connections') {
     const tokens = await db.select({ id: apiTokens.id, name: apiTokens.name, prefix: apiTokens.prefix, scope: apiTokens.scope, lastUsedAt: apiTokens.lastUsedAt }).from(apiTokens).where(and(eq(apiTokens.userId, v.id))).orderBy(desc(apiTokens.createdAt));
-    return { section, email: v.email, tokens };
+    // 이 계정의 토큰이 남의 작품 · 없는 작품에 Sync하려다 거절된 마지막 것 ("Not your project", lib/refused-syncs)
+    return { section, email: v.email, tokens, refusedSync: await accountRefusedSync(v.id) };
   }
   const [u] = await db.select({ googleSub: users.googleSub, hash: users.passwordHash, verified: users.emailVerifiedAt }).from(users).where(eq(users.id, v.id));
   // 탈퇴: 결제가 끝나 진행 중인 주문이 있으면 막는다 (lib/account-delete)

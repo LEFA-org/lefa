@@ -17,10 +17,16 @@ export const json = (body: unknown, status = 200, headers?: Record<string, strin
 export const problem = (status: number, message: string, code: ErrorCode = BY_STATUS[status] ?? 'internal', extra?: Record<string, unknown>) =>
   json({ error: message, code, ...extra }, status);
 
-/** 토큰의 사용자 id. 읽기 전용 토큰(08-09)으로 쓰기를 하면 403 forbidden */
-export async function authed(req: Request): Promise<string | Response> {
+/** 요청한 토큰 (이름이 기기 — 거절된 Sync를 남길 때). 읽기 전용 토큰(08-09)으로 쓰기를 하면 403 forbidden */
+export async function authedToken(req: Request): Promise<NonNullable<Awaited<ReturnType<typeof requestToken>>> | Response> {
   const t = await requestToken(req);
   if (!t) return problem(401, 'Missing or invalid token. Create one in Lefa → Settings → Connections.');
   if (t.scope === 'read' && req.method !== 'GET' && req.method !== 'HEAD') return problem(403, 'This token can only read. Use a token with full access to make changes.', 'forbidden');
-  return t.userId;
+  return t;
+}
+
+/** 토큰의 사용자 id */
+export async function authed(req: Request): Promise<string | Response> {
+  const t = await authedToken(req);
+  return t instanceof Response ? t : t.userId;
 }

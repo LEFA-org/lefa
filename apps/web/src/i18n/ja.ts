@@ -17,5 +17,7 @@ import { portfolio } from './ja/portfolio';
 import { founding } from './ja/founding';
 import { media } from './ja/media';
 import { analytics } from './ja/analytics';
+import { invites } from './ja/invites';
+import { editor } from './ja/editor';
 
-export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics };
+export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor };

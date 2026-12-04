@@ -6,6 +6,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { shareLink } from '@/components/ShareButton';
 import { BarList, ClickNote, DayChart, Delta, HowWeCount, InfoBox, Kpi, Meter, SaleStatus, TagLink, day, pct, useCountryName, type BarRow, type Pair } from '@/components/studio/Analytics';
+import { InvitesTab } from '@/components/studio/Invites';
 import { UrlTabs } from '@/components/UrlTabs';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
@@ -24,7 +25,7 @@ type Countries = NonNullable<Data['countries']>;
 type Item = NonNullable<Data['overview']>['items'][number];
 type LinkRowT = NonNullable<Data['links']>['links'][number];
 
-const TABS = [['overview', 'Overview'], ['works', 'Works'], ['sources', 'Sources'], ['links', 'Link clicks'], ['countries', 'Countries'], ['parts', 'Parts']] as const;
+const TABS = [['overview', 'Overview'], ['works', 'Works'], ['sources', 'Sources'], ['links', 'Link clicks'], ['countries', 'Countries'], ['parts', 'Parts'], ['invites', 'Invites']] as const;
 
 /** 지금 주소에서 몇 개만 바꾼 주소 (기간 · 견줌은 탭을 옮겨도 그대로) */
 function useHref() {
@@ -37,9 +38,9 @@ function useHref() {
 }
 
 /**
- * Studio › Analytics (S3 · Figma AN01 ~ AN06 · AN08 · AN09 · ANM01, 주소는 예전 Stats 그대로 /studio/stats):
- * 기간(7 · 30 · 90일, UTC)과 앞 기간 견줌, 탭은 ?tab= (Overview · Works › 작품 하나 · Sources · Link clicks · Countries · Parts). Invites(AN07)는 아직 없다.
- * 숫자는 주인만 보고, 적은 나라 · 사이트는 서버가 이미 묶어서 보낸다 (lib/analytics)
+ * Studio › Analytics (S3 · Figma AN01 ~ AN09 · ANM01, 주소는 예전 Stats 그대로 /studio/stats):
+ * 기간(7 · 30 · 90일, UTC)과 앞 기간 견줌, 탭은 ?tab= (Overview · Works › 작품 하나 · Sources · Link clicks · Countries · Parts · Invites — Invites는 기간 없이 전체).
+ * 숫자는 주인만 보고, 적은 나라 · 사이트 · 초대 링크는 서버가 이미 묶어서 보낸다 (lib/analytics · lib/invites). Export report는 지금 탭 · 기간의 CSV (ANL-08)
  */
 export default function Analytics() {
   const d = useLoaderData<typeof clientLoader>();
@@ -49,7 +50,9 @@ export default function Analytics() {
   const setDays = (v: string) => router.replace(href({ days: v === '30' ? null : v }), { scroll: false });
   const setCompare = (v: string) => router.replace(href({ compare: v === 'on' ? null : 'off' }), { scroll: false });
   const tabs = TABS.map(([key, label]) => ({ key, label: t(label), href: href({ tab: key === 'overview' ? null : key, work: null }) }));
-  const w = d.work;
+  const w = d.work; const all = d.tab === 'invites';
+  // 보고서 CSV: 지금 주소의 검색어 그대로 (탭 · 기간 · 견줌 · 작품) — 서버가 같은 로더로 만든다
+  const exportHref = `/api/analytics/export${(() => { const q = href({}); const i = q.indexOf('?'); return i < 0 ? '' : q.slice(i); })()}`;
   return (
     <div className="lf-an" aria-busy={loading || undefined}>
       {w && (
@@ -65,23 +68,28 @@ export default function Analytics() {
           <p className="lf-an-sub">{w ? `${workLine(t, w.work)} ${t('Only you can see these numbers.')}` : t('How people found your work on Lefa. Only you can see these numbers.')}</p>
         </div>
         <div className="lf-an-controls">
-          <SegmentedControl aria-label={t('Period')} value={String(days)} onValueChange={setDays} options={[7, 30, 90].map((n) => ({ value: String(n), label: t('{n} days', { n }) }))} />
-          <NativeSelect aria-label={t('Compare')} value={d.compare ? 'on' : 'off'} onChange={(e) => setCompare(e.target.value)} className="lf-an-compare">
-            <option value="on">{t('Compare: previous {n} days', { n: days })}</option>
-            <option value="off">{t('No comparison')}</option>
-          </NativeSelect>
-          <span className="lf-row lf-an-export">
-            <Button variant="secondary" disabled leadingIcon={<Download size={16} />} aria-describedby="lf-an-export-soon">{t('Export report')}</Button>
-            <span className="lf-an-soon">{t('Soon')}</span>
-            <span id="lf-an-export-soon" className="lf-visually-hidden">{t('A CSV of the period you pick is coming later. For now, numbers stay on this page.')}</span>
-          </span>
+          {!all && <>
+            <SegmentedControl aria-label={t('Period')} value={String(days)} onValueChange={setDays} options={[7, 30, 90].map((n) => ({ value: String(n), label: t('{n} days', { n }) }))} />
+            <NativeSelect aria-label={t('Compare')} value={d.compare ? 'on' : 'off'} onChange={(e) => setCompare(e.target.value)} className="lf-an-compare">
+              <option value="on">{t('Compare: previous {n} days', { n: days })}</option>
+              <option value="off">{t('No comparison')}</option>
+            </NativeSelect>
+          </>}
+          <a className="ult-button lf-an-export" data-variant="secondary" data-size="md" href={exportHref} download aria-label={t('Export report')} aria-describedby="lf-an-export-what">
+            <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Export report')}</span>
+          </a>
+          <span id="lf-an-export-what" className="lf-visually-hidden">{all ? t('A CSV of your invite links. Counts under 5 stay hidden, as on this page.') : t('A CSV of this tab for the period you picked, days in UTC. Small numbers stay grouped, as on this page.')}</span>
         </div>
       </header>
-      <p className="lf-caption lf-an-dates">
-        {day(t, p.from)} – {day(t, p.to, true)}
-        {d.compare && <> · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })}</>}
-        {' · '}{t('days in UTC')}
-      </p>
+      {all ? (
+        <p className="lf-caption lf-an-dates">{d.invites?.since ? t('All time · since you made your first invite link on {date}', { date: t.date(d.invites.since, { month: 'short', day: 'numeric', timeZone: 'UTC' }) }) : t('All time')}</p>
+      ) : (
+        <p className="lf-caption lf-an-dates">
+          {day(t, p.from)} – {day(t, p.to, true)}
+          {d.compare && <> · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })}</>}
+          {' · '}{t('days in UTC')}
+        </p>
+      )}
       <div className="lf-an-tabs"><UrlTabs tabs={tabs} current={d.tab} label={t('Analytics sections')} /></div>
       {loading ? <Loading /> : <Body d={d} />}
     </div>
@@ -101,6 +109,7 @@ function Body({ d }: { d: Data }) {
   if (d.links) return <LinksTab d={d} />;
   if (d.countries) return <CountriesTab d={d} c={d.countries} />;
   if (d.parts) return <PartsTab d={d} />;
+  if (d.invites) return <InvitesTab v={d.invites} />;
   return null;
 }
 
@@ -193,7 +202,7 @@ function PanelHead({ id, title, sub, more }: { id: string; title: string; sub?: 
 }
 
 /** 유입처 이름: direct · 사이트 · utm_source */
-const SOURCE_NAMES: Record<string, string> = { lefa: 'From Lefa', instagram: 'Instagram', google: 'Google', youtube: 'YouTube', reddit: 'Reddit', x: 'X', facebook: 'Facebook', rebrickable: 'Rebrickable', pinterest: 'Pinterest' };
+const SOURCE_NAMES: Record<string, string> = { lefa: 'From Lefa', invite: 'Invite links', instagram: 'Instagram', google: 'Google', youtube: 'YouTube', reddit: 'Reddit', x: 'X', facebook: 'Facebook', rebrickable: 'Rebrickable', pinterest: 'Pinterest' };
 const sourceName = (t: T, key: string) => (key === 'direct' ? t('Direct') : SOURCE_NAMES[key] ? t(SOURCE_NAMES[key]) : key);
 
 function SourceBars({ s, top }: { s: Sources; top: number }) {

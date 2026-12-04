@@ -49,6 +49,7 @@ h1, h2, h3, p { margin: 0; }
 .lf-h2 { font-size: 18px; line-height: 28px; font-weight: 600; }
 .lf-panel { background: var(--color-bg-surface-1); border-radius: 12px; padding: 20px; }
 .lf-link { text-decoration: underline; text-underline-offset: 2px; }
+button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; } /* 글 속 단추도 링크처럼 */
 .lf-grow { flex: 1; min-width: 0; }
 .lf-two-col { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start; }
 @media (max-width: 1000px) { .lf-two-col { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
@@ -286,6 +287,8 @@ h1, h2, h3, p { margin: 0; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .lf-studio__side { transition: none; }
+}
+@media (max-width: 760px) {
   .lf-studio__main { padding: 20px 16px 80px; }
   .lf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lf-table { display: block; overflow-x: auto; }
@@ -313,7 +316,8 @@ h1, h2, h3, p { margin: 0; }
   .lf-viewnav .ult-button { padding: 0 10px; }
   .lf-explore-bar .lf-tabs:first-child .ult-button { padding: 0 10px; }
   .lf-suggest { padding: 16px; }
-  .lf-studio__main { overflow-x: hidden; }
+  /* clip: 옆으로 넘치는 것만 자른다. hidden은 본문을 스크롤 상자로 만들어 안의 position: sticky(저장 막대 · 공개 막대)가 붙지 않는다 */
+  .lf-studio__main { overflow-x: clip; }
 }
 .lf-notfound { min-height: 60dvh; display: grid; place-items: center; }
 .lf-notfound__bar { height: 64px; display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid var(--color-border-subtle); }

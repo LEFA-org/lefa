@@ -16,6 +16,7 @@ import { cleanCountry } from '@api/lib/countries';
 import { checkProfileLinks } from '@api/lib/link-policy';
 import { projectListed } from '@api/lib/visibility';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
+import { dismissRefusedSync } from '@api/lib/refused-syncs';
 import { checkHandle, cleanHandle, isHandleConflict } from '@api/lib/handles';
 import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallenge } from '@api/lib/tokens';
 
@@ -160,6 +161,15 @@ export async function revokeToken(id: string): Promise<SettingsState> {
   await db.delete(apiTokens).where(and(eq(apiTokens.id, id), eq(apiTokens.userId, v.id)));
   revalidatePath('/settings/connections');
   return { ok: true, message: 'Token revoked' };
+}
+
+/** Connections의 "Not your project"(PT05)를 닫는다 — 이 계정의 것만 */
+export async function dismissNotYourProject(): Promise<SettingsState> {
+  const v = await getViewer();
+  if (!v) return { error: 'Log in first.' };
+  await dismissRefusedSync(v.id, null);
+  revalidatePath('/settings/connections');
+  return { ok: true };
 }
 
 /**

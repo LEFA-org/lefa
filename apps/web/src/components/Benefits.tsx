@@ -1,4 +1,4 @@
-import { ArrowRight, Award, Gift, Image, Video } from 'lucide-react';
+import { ArrowRight, Award, Gift, Image, Link2, Video } from 'lucide-react';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
@@ -15,6 +15,7 @@ const KIND: Record<string, [string, string, typeof Video]> = {
   media_video_monthly: ['Media Lab videos', 'Turntable videos you make in Studio › Media.', Video],
   media_image_monthly: ['Media Lab images', 'Still images in any of the 4 sizes.', Image],
   founding_badge: ['Founding Creator badge', 'On your profile and next to your name on your works.', Award],
+  invite_links: ['Invite links', 'How many invite links you can have running at a time (Analytics › Invites).', Link2],
 };
 const STATE: Record<string, [string, 'success' | 'warning' | 'neutral' | 'danger']> = { active: ['Active', 'success'], ends_soon: ['Ends soon', 'warning'], scheduled: ['Starts soon', 'neutral'], expired: ['Ended', 'neutral'], revoked: ['Removed by Lefa', 'danger'] };
 const stateTag = (t: T, s: string) => { const [l, c] = STATE[s] ?? STATE.active!; return <Tag color={c} dot>{t.ctx(l, 'benefit')}</Tag>; };
@@ -52,7 +53,7 @@ export function Benefits({ d }: { d: B }) {
           <h3 id="ben-grants" className="lf-h2">{t('Granted by Lefa')}</h3>
           <ul className="lf-ben-rows">{b.grants.map((g) => {
             const [name] = KIND[g.kind] ?? [g.kind];
-            const what = g.limit === null ? t(name) : g.period === 'once'
+            const what = g.limit === null ? t(name) : g.kind === 'invite_links' ? t('Up to {n} links at a time · from Lefa', { n: g.limit }) : g.period === 'once'
               ? t('{n} more until {date} · from Lefa', { n: g.limit, date: g.endsAt ? t.date(g.endsAt) : '' })
               : g.endsAt ? t('{n} a month until {date} · from Lefa', { n: g.limit, date: t.date(g.endsAt) }) : t('{n} a month · from Lefa', { n: g.limit });
             return <li key={g.id}><span className="lf-ben-icon"><Gift size={16} aria-hidden /></span><span className="lf-grow lf-stack" style={{ gap: 2 }}><b>{t(name)}</b><span className="lf-caption">{what}</span></span>{stateTag(t, g.state)}</li>;
