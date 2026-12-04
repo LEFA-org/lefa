@@ -1,39 +1,21 @@
-// Media Lab 렌더 (S2 · MED-01 ~ 07): 작품의 3D 뷰어 화면에 배경 · 바닥 그림자 · 글자를 얹어 이미지 · 회전 영상을 만든다. 브라우저 전용.
+// Media Lab 렌더 (S2 · MED-01 ~ 07): 작품의 3D 뷰어 화면에 배경 · 바닥 그림자 · 글자를 얹어 이미지를 만든다. 브라우저 전용.
 // 미리보기와 파일은 같은 compose()를 쓴다 — 미리보기는 같은 그림을 작은 캔버스에 (미리보기 = 파일, MED-04).
-// 영상: WebCodecs H.264 → MP4, 안 되면 WebCodecs VP9/VP8 → WebM, 그것도 안 되면 MediaRecorder WebM (실시간). 측정은 docs/media-lab-spike.md
-import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeVideo, type VideoCodec } from 'mediabunny';
+// 화면 코드는 이 파일을 늘 import()로 불러온다 (three를 첫 번들에 넣지 않는다). 영상 인코딩은 ./video (mediabunny)
 import { Vector3 } from 'three';
-import type { CameraState, ModelViewer, Vec3 } from '@lefa/viewer';
-import type { MediaBackground, MediaFormat, MediaSpeed, TextPosition } from '@api/lib/media-config';
+import type { ModelViewer, Vec3 } from '@lefa/viewer';
+import type { MediaBackground, MediaFormat, TextPosition } from '@api/lib/media-config';
+import { BACKGROUNDS } from './labels';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { readMedia } from '@api/lib/media-files';
-import { frameTime, textLayout, turntable, turntableAngle, viewShift, type Size } from '@api/lib/media-layout';
+import { textLayout, viewShift, type Size } from '@api/lib/media-layout';
 
 export type Bounds = { min: Vec3; max: Vec3 };
 export type TextSettings = { title: boolean; byline: boolean; position: TextPosition };
 export type Labels = { title: string; byline: string };
-export type VideoPath = { format: 'mp4' | 'webm'; codec: VideoCodec | 'recorder' };
 
 const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, sans-serif';
 
-/** 배경 프리셋의 색 (MO02 "Colours here are output colours" — 테마와 상관없이 파일 그대로) */
-export const BACKGROUNDS: Record<MediaBackground, { swatch: string; dark: boolean; paint: (c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: Size) => void }> = {
-  studio_light: { swatch: 'radial-gradient(circle at 50% 40%, #fbfaf7, #e2ded6)', dark: false, paint: (c, s) => radial(c, s, '#fbfaf7', '#e2ded6') },
-  studio_dark: { swatch: 'radial-gradient(circle at 50% 40%, #34343a, #0c0c0e)', dark: true, paint: (c, s) => radial(c, s, '#34343a', '#0c0c0e') },
-  warm_paper: { swatch: '#f1e8d6', dark: false, paint: (c, s) => flat(c, s, '#f1e8d6') },
-  brick_red: { swatch: 'linear-gradient(#cf3a2c, #8e1d16)', dark: true, paint: (c, s) => linear(c, s, '#cf3a2c', '#8e1d16') },
-  sky: { swatch: 'linear-gradient(#eef4fb, #b8cbe4)', dark: false, paint: (c, s) => linear(c, s, '#eef4fb', '#b8cbe4') },
-  transparent: { swatch: 'repeating-conic-gradient(#d9d9d9 0 25%, #ffffff 0 50%) 50% / 12px 12px', dark: false, paint: () => undefined },
-};
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-function radial(c: Ctx, s: Size, inner: string, outer: string) {
-  const g = c.createRadialGradient(s.width / 2, s.height * 0.42, 0, s.width / 2, s.height * 0.42, Math.hypot(s.width, s.height) * 0.62);
-  g.addColorStop(0, inner); g.addColorStop(1, outer); c.fillStyle = g; c.fillRect(0, 0, s.width, s.height);
-}
-function linear(c: Ctx, s: Size, top: string, bottom: string) {
-  const g = c.createLinearGradient(0, 0, 0, s.height); g.addColorStop(0, top); g.addColorStop(1, bottom); c.fillStyle = g; c.fillRect(0, 0, s.width, s.height);
-}
-function flat(c: Ctx, _s: Size, color: string) { c.fillStyle = color; c.fillRect(0, 0, _s.width, _s.height); }
 
 /** 모델 바닥(상자 아랫면)이 화면에 놓인 자리 — 부드러운 그림자 타원. 출력 크기 기준 px */
 export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size): { x: number; y: number; rx: number; ry: number } | null {
@@ -111,7 +93,7 @@ export async function atOutputSize<T>(viewer: ModelViewer, s: Size, run: () => P
   }
 }
 
-const canvasOf = (s: Size) => { const c = document.createElement('canvas'); c.width = s.width; c.height = s.height; return c; };
+export const canvasOf = (s: Size) => { const c = document.createElement('canvas'); c.width = s.width; c.height = s.height; return c; };
 
 export type Still = { bounds: Bounds; size: Size; background: MediaBackground; text: TextSettings; labels: Labels; format: 'png' | 'jpg' };
 /** 이미지 한 장 */
@@ -123,62 +105,11 @@ export async function renderImage(viewer: ModelViewer, o: Still): Promise<Blob> 
     if (o.background === 'transparent' && o.format !== 'png') throw new Error('A transparent background needs PNG.');
     const out = canvasOf(o.size); const c = out.getContext('2d', { alpha: o.background === 'transparent' })!;
     compose(c, o.size, viewer.renderer.domElement, o.background, floorEllipse(viewer, o.bounds, o.size), o.text, o.labels);
-    return blobOf(out, o.format === 'png' ? 'image/png' : 'image/jpeg', MEDIA_CONFIG.image.jpgQuality);
+    try { return await blobOf(out, o.format === 'png' ? 'image/png' : 'image/jpeg', MEDIA_CONFIG.image.jpgQuality); }
+    finally { out.width = out.height = 0; } // 출력 크기 캔버스의 메모리를 바로 돌려준다
   });
 }
 const blobOf = (c: HTMLCanvasElement, type: string, q?: number) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('The browser couldn’t make the image.'))), type, q));
-
-/** 이 브라우저가 이 크기의 영상을 어떻게 만들 수 있는지. 아무것도 안 되면 null */
-export async function videoPath(s: Size): Promise<VideoPath | null> {
-  if (typeof VideoEncoder !== 'undefined') {
-    for (const [codec, format] of [['avc', 'mp4'], ['vp9', 'webm'], ['vp8', 'webm']] as const) {
-      try { if (await canEncodeVideo(codec, { width: s.width, height: s.height, bitrate: QUALITY_HIGH })) return { format, codec }; } catch { /* 다음 */ }
-    }
-  }
-  if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/webm') && typeof HTMLCanvasElement.prototype.captureStream === 'function') return { format: 'webm', codec: 'recorder' };
-  return null;
-}
-
-export type Turntable = Omit<Still, 'format'> & { speed: MediaSpeed; clockwise: boolean; path: VideoPath; start: CameraState };
-export type Progress = { stage: 'frames' | 'encoding'; frame: number; frames: number };
-export class Cancelled extends Error { constructor() { super('Cancelled'); this.name = 'Cancelled'; } }
-
-/** 한 바퀴 영상. 시작 시점(start)에서 위쪽(+y) 축으로 한 바퀴 돈다. signal로 멈추면 Cancelled */
-export async function renderTurntable(viewer: ModelViewer, o: Turntable, onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<{ blob: Blob; format: MediaFormat; codec: string }> {
-  await loadFonts(o.labels);
-  const { frames, fps } = turntable(o.speed);
-  const target = new Vector3(...o.start.target); const arm = new Vector3(...o.start.position).sub(target);
-  const out = canvasOf(o.size); const c = out.getContext('2d', { alpha: false })!;
-  const frame = (i: number) => {
-    const p = arm.clone().applyAxisAngle(new Vector3(0, 1, 0), turntableAngle(i, frames, o.clockwise)).add(target);
-    viewer.setCamera({ position: p.toArray() as Vec3, target: o.start.target, fov: o.start.fov });
-    viewer.renderer.render(viewer.scene, viewer.camera);
-    compose(c, o.size, viewer.renderer.domElement, o.background, floorEllipse(viewer, o.bounds, o.size), o.text, o.labels);
-  };
-  const check = () => { if (signal?.aborted) throw new Cancelled(); };
-  try {
-    return await atOutputSize(viewer, o.size, async () => {
-      if (o.path.codec === 'recorder') return await recordRealtime(out, frame, frames, fps, onProgress, check);
-      const output = new Output({ format: o.path.format === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target: new BufferTarget() });
-      const source = new CanvasSource(out, { codec: o.path.codec as VideoCodec, bitrate: QUALITY_HIGH, keyFrameInterval: 2 });
-      output.addVideoTrack(source, { frameRate: fps });
-      await output.start();
-      try {
-        for (let i = 0; i < frames; i++) {
-          check();
-          frame(i);
-          await source.add(frameTime(i, fps), 1 / fps);
-          onProgress({ stage: 'frames', frame: i + 1, frames });
-        }
-        check();
-        onProgress({ stage: 'encoding', frame: frames, frames });
-        await output.finalize();
-      } catch (e) { await output.cancel().catch(() => undefined); throw e; }
-      const type = o.path.format === 'mp4' ? 'video/mp4' : 'video/webm';
-      return { blob: new Blob([output.target.buffer!], { type }), format: o.path.format, codec: o.path.codec };
-    });
-  } finally { viewer.setCamera(o.start); }
-}
 
 /**
  * 만든 파일이 정말 그 형식 · 크기 · 길이인지 머리를 읽어 확인한다. 맞지 않으면 사유(실패로 돌린다 — 한도에 세지 않는다).
@@ -195,26 +126,4 @@ export async function checkFile(blob: Blob, want: { format: MediaFormat; size: S
   const sec = info.format === 'mp4' ? info.durationSec : info.format === 'webm' ? info.durationSec : null;
   if (want.seconds && sec !== null && Math.abs(sec - want.seconds) > want.seconds * 0.15) return `This device couldn’t keep up — the video came out ${sec.toFixed(1)} s long instead of ${want.seconds} s.`;
   return null;
-}
-
-/** WebCodecs가 없는 브라우저: 캔버스를 실시간으로 녹화한다 (프레임마다 제 시각까지 기다린다) */
-async function recordRealtime(out: HTMLCanvasElement, frame: (i: number) => void, frames: number, fps: number, onProgress: (p: Progress) => void, check: () => void) {
-  const stream = out.captureStream(0); const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
-  const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t))!;
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
-  const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const stopped = new Promise<void>((res) => (rec.onstop = () => res()));
-  rec.start();
-  const t0 = performance.now();
-  try {
-    for (let i = 0; i < frames; i++) {
-      check();
-      frame(i); track.requestFrame();
-      onProgress({ stage: 'frames', frame: i + 1, frames });
-      const wait = t0 + ((i + 1) * 1000) / fps - performance.now();
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    }
-  } finally { rec.stop(); stream.getTracks().forEach((t) => t.stop()); }
-  await stopped; check();
-  return { blob: new Blob(chunks, { type: 'video/webm' }), format: 'webm' as const, codec: 'recorder' };
 }

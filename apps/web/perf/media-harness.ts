@@ -1,10 +1,11 @@
 // Media Lab 사전 시험 (S2-00) — scripts/media-spike.mjs가 번들해서 브라우저에 띄우고 window.spike를 부른다.
-// 앱과 같은 렌더 코드(src/lib/media/render.ts)와 같은 뷰어로 이미지 · 영상을 만들어 시간을 재고, 파일을 측정 서버에 올린다
+// 앱과 같은 렌더 코드(src/lib/media/render.ts · video.ts)와 같은 뷰어로 이미지 · 영상을 만들어 시간을 재고, 파일을 측정 서버에 올린다
 import type { Manifest, PartsFile } from '@lefa/model-package';
 import { ModelViewer } from '@lefa/viewer';
 import { outputSize } from '../../api/src/lib/media-layout';
 import type { MediaAspect } from '../../api/src/lib/media-config';
-import { renderImage, renderTurntable, videoPath, type Bounds, type VideoPath } from '../src/lib/media/render';
+import { renderImage, type Bounds } from '../src/lib/media/render';
+import { renderTurntable, videoPath, type VideoPath } from '../src/lib/media/video';
 
 const host = document.getElementById('stage')!;
 let v: ModelViewer | null = null; let bounds: Bounds;
