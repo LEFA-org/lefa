@@ -1,0 +1,222 @@
+/* /for-creators — 창작자 모집 페이지. 색은 Ultima 토큰만 (라이트 · 다크). 로고의 빨강(red-600)은 아껴서: Sample 표시 · 단계 번호 · 체크 · 아바타 한 곳.
+   모든 블록이 같은 1200px 틀을 쓴다 (한 줄로 맞는다). 무늬는 하나 — 3D가 놓이는 바닥의 스터드 점(베이스플레이트) */
+.lf-fc {
+  --fc-red: var(--lefa-red-600); /* 글자 · 아이콘으로 쓰는 빨강 (라이트 바탕에서 4.5:1 이상) */
+  --fc-stud: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+  --fc-ease: cubic-bezier(.2, .7, .2, 1);
+  max-width: 1200px; margin: 0 auto; padding: 32px 16px 0; display: flex; flex-direction: column; gap: 96px;
+}
+[data-theme="dark"] .lf-fc { --fc-red: var(--lefa-red-400); }
+.lf-fc :where(h1, h2, h3, p) { margin: 0; }
+.lf-fc-link { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-primary); font-weight: 600; text-decoration: underline; text-decoration-color: var(--color-border-default); text-underline-offset: 3px; }
+.lf-fc-link:hover { text-decoration-color: currentColor; }
+.lf-fc :where(a, button):focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* ── 머리: 글 왼쪽 · 샘플 3D 오른쪽 (폰은 글 → 버튼 → 3D) */
+.lf-fc-hero { display: grid; gap: 32px; }
+.lf-fc-hero__text { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.lf-fc-badge { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: var(--color-text-secondary); background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-fc-hero__title { font-size: 40px; line-height: 1.06; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
+.lf-fc-hero__title > span { display: block; } /* 문장마다 한 줄 */
+.lf-fc-hero__lead { font-size: 17px; line-height: 26px; color: var(--color-text-secondary); text-wrap: pretty; max-width: 34em; }
+.lf-fc-hero__note { font-size: 13px; line-height: 20px; color: var(--color-text-tertiary); }
+.lf-fc-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.lf-fc-hero__art { margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-fc-hero__cap { font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
+
+/* 3D 무대: 스터드 점 바닥 위에 샘플이 천천히 돈다 */
+.lf-fc-stage { position: relative; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 24px; border: 1px solid var(--color-border-subtle);
+  background-color: var(--color-bg-surface-3); background-image: radial-gradient(circle, var(--fc-stud) 0 2px, transparent 2.5px); background-size: 24px 24px; background-position: center; }
+.lf-fc-stage__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity .6s var(--fc-ease); cursor: grab; }
+.lf-fc-stage__canvas:active { cursor: grabbing; }
+.lf-fc-stage[data-state="ready"] .lf-fc-stage__canvas { opacity: 1; }
+.lf-fc-stage__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.lf-fc-stage__tag { position: absolute; top: 16px; right: 16px; display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; background: var(--lefa-red-600); pointer-events: none; }
+.lf-fc-stage__hint { position: absolute; top: 16px; left: 16px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: #fff; background: rgb(0 0 0 / .72); pointer-events: none; }
+.lf-fc-stage__state { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 14px; color: var(--color-text-secondary); pointer-events: none; }
+.lf-fc-stage__spin { position: absolute; right: 16px; bottom: 16px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 999px; cursor: pointer;
+  color: var(--color-icon-primary); background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); transition: background-color .15s var(--fc-ease); }
+.lf-fc-stage__spin:hover { background: var(--color-state-hover-raised); }
+
+/* ── 섹션 머리 */
+.lf-fc-sec { display: flex; flex-direction: column; gap: 32px; }
+.lf-fc-head { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.lf-fc-eyebrow { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--color-text-secondary); }
+.lf-fc-h2 { font-size: 30px; line-height: 1.12; font-weight: 700; letter-spacing: -0.025em; text-wrap: balance; }
+.lf-fc-sub { font-size: 16px; line-height: 24px; color: var(--color-text-secondary); text-wrap: pretty; }
+
+/* ── 받는 것: 4칸 (넓은 칸 · 좁은 칸이 엇갈린다). 칸마다 글 위, 실제 화면 조각 아래 */
+.lf-fc-bento { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.lf-fc-tile { display: flex; flex-direction: column; gap: 24px; min-width: 0; overflow: hidden; padding: 20px; border-radius: 24px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-fc-tile__text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.lf-fc-tile__text h3 { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.015em; }
+.lf-fc-tile__text p { font-size: 15px; line-height: 24px; color: var(--color-text-secondary); max-width: 36em; text-wrap: pretty; }
+.lf-fc-tile__text .lf-fc-link { margin-top: 4px; min-height: 44px; font-size: 15px; }
+.lf-fc-art { margin-top: auto; min-width: 0; }
+.lf-fc-art img { display: block; }
+
+/* 포트폴리오: 배너 · 아바타 · 링크 · 작품 줄 */
+.lf-fc-pf { position: relative; overflow: hidden; border-radius: 16px; background: var(--color-bg-canvas); border: 1px solid var(--color-border-subtle); }
+.lf-fc-pf__banner { height: 72px; background-color: var(--color-bg-surface-3); background-image: radial-gradient(circle, var(--fc-stud) 0 2px, transparent 2.5px); background-size: 16px 16px; }
+.lf-fc-pf__who { display: flex; align-items: flex-end; gap: 12px; margin: -28px 16px 0; }
+.lf-fc-pf__who > span:last-child { display: flex; flex-direction: column; padding-bottom: 2px; }
+.lf-fc-pf__who b { font-size: 15px; line-height: 20px; }
+.lf-fc-pf__who small { font-size: 13px; line-height: 18px; color: var(--color-text-tertiary); }
+.lf-fc-pf__av { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: 999px; font-size: 22px; font-weight: 700; color: #fff; background: var(--lefa-red-600); border: 3px solid var(--color-bg-canvas); }
+.lf-fc-pf__links { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 16px 0; }
+.lf-fc-pf__links span { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-fc-pf__links svg { color: var(--color-icon-secondary); }
+.lf-fc-pf__works { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 16px; }
+.lf-fc-pf__work { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; background: var(--color-bg-surface-3); color: var(--color-icon-secondary); }
+.lf-fc-pf__work img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Media Lab: 같은 샘플을 Media Lab 배경 위에 세 비율로 */
+.lf-fc-frames { display: flex; align-items: flex-end; justify-content: center; gap: 8px; height: 152px; }
+.lf-fc-frame { position: relative; display: grid; place-items: center; flex: none; height: 100%; overflow: hidden; border-radius: 10px; color: #161616; }
+.lf-fc-frame[data-dark] { color: #fff; }
+.lf-fc-frame[data-ar="4:5"] { height: 120px; aspect-ratio: 4 / 5; }
+.lf-fc-frame[data-ar="9:16"] { height: 152px; aspect-ratio: 9 / 16; }
+.lf-fc-frame[data-ar="1:1"] { height: 96px; aspect-ratio: 1 / 1; }
+.lf-fc-frame img { position: absolute; inset: 12% 8% 24%; width: 84%; height: 64%; object-fit: contain; }
+.lf-fc-frame > svg { opacity: .6; }
+.lf-fc-frame b { position: absolute; left: 8px; bottom: 6px; right: 8px; overflow: hidden; font-size: 10px; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.lf-fc-frame__pill { position: absolute; top: 6px; left: 6px; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 600; color: #fff; background: rgb(0 0 0 / .45); }
+
+/* 3D 칸: 작품 화면의 무대 · 탭 */
+.lf-fc-view { display: flex; flex-direction: column; gap: 12px; }
+.lf-fc-view__stage { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 16px; color: var(--color-icon-secondary);
+  background-color: var(--color-bg-surface-3); background-image: radial-gradient(circle, var(--fc-stud) 0 2px, transparent 2.5px); background-size: 16px 16px; background-position: center; }
+.lf-fc-view__stage img { width: 80%; height: 80%; object-fit: contain; }
+.lf-fc-view__hint { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; color: #fff; background: rgb(0 0 0 / .72); }
+.lf-fc-view__tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-fc-view__tabs span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: var(--color-text-secondary); border: 1px solid var(--color-border-subtle); }
+.lf-fc-view__tabs span[data-on] { color: var(--color-text-on-action); background: var(--color-action-primary); border-color: transparent; }
+
+/* 가게 링크: 작품 화면의 Elsewhere 블록 */
+.lf-fc-store { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 16px; background: var(--color-bg-canvas); border: 1px solid var(--color-border-subtle); }
+.lf-fc-store__title { font-size: 14px; line-height: 20px; }
+.lf-fc-store ul { list-style: none; margin: 0; padding: 0; }
+.lf-fc-store li { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-fc-store li > svg { flex: none; color: var(--color-icon-secondary); }
+.lf-fc-store li > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lf-fc-store small { font-size: 12px; line-height: 18px; color: var(--color-text-tertiary); }
+
+/* ── 지금 vs Lefa */
+.lf-fc-vs { display: grid; gap: 16px; }
+.lf-fc-vs__col { display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 24px; border: 1px dashed var(--color-border-default); }
+.lf-fc-vs__col--lefa { border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
+.lf-fc-vs__h { font-size: 20px; line-height: 28px; font-weight: 700; }
+.lf-fc-vs__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-fc-vs__list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; font-size: 15px; line-height: 22px; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border-subtle); }
+.lf-fc-vs__list li:last-child { border-bottom: 0; }
+.lf-fc-vs__col:not(.lf-fc-vs__col--lefa) .lf-fc-vs__list li::before { content: ""; flex: none; width: 12px; height: 1px; margin-top: 11px; background: var(--color-text-tertiary); }
+.lf-fc-vs__list--out li { color: var(--color-text-primary); }
+.lf-fc-vs__list--out svg { flex: none; margin-top: 3px; color: var(--fc-red); }
+.lf-fc-vs__in { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 14px; font-size: 16px; font-weight: 600; background: var(--color-bg-surface-3); }
+.lf-fc-vs__in svg { color: var(--fc-red); }
+.lf-fc-vs__arrow { margin: -4px 0 -4px 16px; color: var(--color-icon-secondary); }
+.lf-fc-vs__foot { margin-top: auto; font-size: 15px; line-height: 22px; font-weight: 600; }
+.lf-fc-vs__col:not(.lf-fc-vs__col--lefa) .lf-fc-vs__foot { color: var(--color-text-secondary); }
+
+/* ── 이렇게 써요: 번호(빨강) · 선 하나 */
+.lf-fc-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 32px; }
+.lf-fc-steps li { display: flex; flex-direction: column; gap: 8px; padding-top: 20px; border-top: 2px solid var(--color-border-default); }
+.lf-fc-steps__n { font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--fc-red); margin-bottom: 8px; }
+.lf-fc-steps h3 { font-size: 20px; line-height: 28px; font-weight: 700; }
+.lf-fc-steps p { font-size: 15px; line-height: 24px; color: var(--color-text-secondary); }
+
+/* ── 하던 것은 그대로: 4칸, 위에 가는 선 */
+.lf-fc-keep { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; }
+.lf-fc-keep li { display: flex; flex-direction: column; gap: 8px; padding-top: 20px; border-top: 1px solid var(--color-border-subtle); }
+.lf-fc-keep__icon { color: var(--color-icon-secondary); margin-bottom: 4px; }
+.lf-fc-keep h3 { font-size: 17px; line-height: 24px; font-weight: 700; }
+.lf-fc-keep p { font-size: 15px; line-height: 24px; color: var(--color-text-secondary); }
+
+/* ── Founding Creators: 브랜드 틴트의 큰 띠 (글 · 지금 되는 것 · 정해지지 않은 것) */
+.lf-fc-founding { display: grid; gap: 32px; padding: 24px; border-radius: 32px; background: var(--color-brand-tint); border: 1px solid var(--color-brand-bg); }
+.lf-fc-founding__text { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.lf-fc-founding__title { font-size: 36px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; }
+.lf-fc-founding__sub { font-size: 19px; line-height: 28px; font-weight: 500; text-wrap: balance; }
+.lf-fc-founding__body { font-size: 15px; line-height: 24px; color: var(--color-text-secondary); max-width: 32em; }
+.lf-fc-founding .lf-fc-cta { margin-top: 8px; }
+.lf-fc-founding__lists { display: grid; gap: 12px; align-content: start; }
+.lf-fc-perks { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 20px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-fc-perks h3 { font-size: 15px; line-height: 20px; font-weight: 700; }
+.lf-fc-perks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lf-fc-perks li { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 22px; color: var(--color-text-secondary); }
+.lf-fc-perks li b { color: var(--color-text-primary); font-weight: 600; }
+.lf-fc-perks li svg { flex: none; margin-top: 3px; color: var(--fc-red); }
+.lf-fc-perks--maybe { background: transparent; border-style: dashed; border-color: var(--color-border-default); }
+.lf-fc-perks--maybe li svg { color: var(--color-icon-secondary); }
+
+/* ── 질문 */
+.lf-fc-faq { display: grid; gap: 24px; }
+.lf-fc-faq__a { font-size: 15px; line-height: 24px; color: var(--color-text-secondary); max-width: 40em; }
+
+/* ── 시작하기 · 바닥 */
+.lf-fc-end { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 8px 0 48px; }
+.lf-fc-end__title { font-size: 36px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; }
+.lf-fc-end p { color: var(--color-text-secondary); font-size: 16px; line-height: 24px; }
+.lf-fc-foot { display: flex; flex-direction: column; gap: 12px; margin: 0 -16px; padding: 24px 16px 32px; border-top: 1px solid var(--color-border-subtle); }
+.lf-fc-foot__links { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-fc-foot__links a { display: inline-flex; align-items: center; min-height: 32px; }
+.lf-fc-foot__links a:hover { color: var(--color-text-primary); }
+
+/* ── 폰: 버튼은 꽉 차게(누르기 쉽게) */
+@media (max-width: 759px) {
+  .lf-fc-cta { flex-direction: column; align-self: stretch; }
+  .lf-fc-cta .ult-button { width: 100%; justify-content: center; min-height: 48px; }
+}
+
+/* ── 태블릿 이상 */
+@media (min-width: 760px) {
+  .lf-fc { padding: 48px 24px 0; gap: 128px; }
+  .lf-fc-hero__title { font-size: 52px; }
+  .lf-fc-h2 { font-size: 38px; }
+  .lf-fc-tile { padding: 28px; }
+  .lf-fc-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-fc-vs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-fc-vs__col { padding: 32px; }
+  .lf-fc-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lf-fc-keep { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+  .lf-fc-founding { padding: 40px; }
+  .lf-fc-founding__title { font-size: 48px; }
+  .lf-fc-end { align-items: center; text-align: center; padding: 24px 0 72px; }
+  .lf-fc-end__title { font-size: 48px; }
+  .lf-fc-foot { margin: 0 -24px; padding: 24px 24px 32px; }
+}
+
+/* ── 데스크톱: 12칸 틀 */
+@media (min-width: 1024px) {
+  .lf-fc { padding-top: 72px; }
+  .lf-fc-hero { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; gap: 56px; }
+  .lf-fc-hero__title { font-size: 60px; }
+  .lf-fc-hero__lead { font-size: 19px; line-height: 30px; }
+  .lf-fc-h2 { font-size: 44px; }
+  .lf-fc-sub { font-size: 18px; line-height: 28px; }
+  .lf-fc-bento { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .lf-fc-tile { grid-column: span 5; min-height: 440px; }
+  .lf-fc-tile--wide { grid-column: span 7; }
+  .lf-fc-keep { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lf-fc-frames { height: 224px; }
+  .lf-fc-frame[data-ar="4:5"] { height: 176px; } .lf-fc-frame[data-ar="9:16"] { height: 224px; } .lf-fc-frame[data-ar="1:1"] { height: 140px; }
+  .lf-fc-founding { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; padding: 56px; }
+  .lf-fc-founding__title { font-size: 56px; }
+  .lf-fc-faq { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; align-items: start; }
+  .lf-fc-end__title { font-size: 64px; }
+  .lf-fc-foot { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+
+/* ── 들어올 때 한 번: 머리 글이 차례로 (움직임 줄이기면 없음) */
+@media (prefers-reduced-motion: no-preference) {
+  .lf-fc-hero__text > * { animation: lf-fc-rise .6s var(--fc-ease) both; }
+  .lf-fc-hero__text > :nth-child(2) { animation-delay: .06s; }
+  .lf-fc-hero__text > :nth-child(3) { animation-delay: .12s; }
+  .lf-fc-hero__text > :nth-child(n + 4) { animation-delay: .18s; }
+  .lf-fc-hero__art { animation: lf-fc-fade .8s var(--fc-ease) .1s both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-fc-stage__canvas { transition: none; }
+}
+@keyframes lf-fc-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes lf-fc-fade { from { opacity: 0; } }

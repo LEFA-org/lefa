@@ -36,7 +36,7 @@
 
 | kind | 어디서 | 유입처 · 나라 |
 | --- | --- | --- |
-| `landing_view` | 랜딩(`/`, `routes/home.tsx`)을 그린 뒤 브라우저가 한 번 보낸다 (`lib/events.ts`의 `sendEvent`). 로그인한 사람은 `/`에서 Explore로 가므로 보내지 않는다. 같은 사람 · 같은 날은 DB가 한 번만 남긴다 | 지금 주소의 `utm_*`, `document.referrer` |
+| `landing_view` | 창작자 랜딩(`/for-creators`, `routes/for-creators.tsx` — 2026-12 `/`에서 옮김, `/`는 누구든 Explore로)을 그린 뒤 브라우저가 한 번 보낸다 (`lib/events.ts`의 `sendEvent`). 로그인한 사람도 보낸다. 같은 사람 · 같은 날은 DB가 한 번만 남긴다 | 지금 주소의 `utm_*`, `document.referrer` |
 | `signup_completed` | 메일 가입: `actions/auth.ts`의 `signup`이 세션을 만든 뒤. Google 가입: `lib/google.ts`의 `googleUser`가 **새 계정을 만들 때만** (기존 계정에 잇거나 로그인하는 것은 세지 않는다) | 메일 가입은 가입 화면 주소의 `utm_*`(랜딩의 "Share your first build"가 넘겨준다 — `withUtm`), Google 가입은 없음(`direct`) |
 | `import_completed` | 워커의 `lib/import/run.ts` `processImport`가 작업을 처음 `complete` · `partial`로 끝냈을 때 (다시 시도해서 끝난 것 · 실패는 세지 않는다) | 요청 밖이라 없음 (`direct`, 나라 null) |
 | `work_published` | S0 그대로: `actions/studio.ts`가 공개로 바뀐 순간 한 번 (여기서 더 부르지 않는다) | — |

@@ -13,6 +13,7 @@ import './styles/import.css';
 import './styles/parts.css';
 import './styles/guide.css';
 import './styles/landing.css';
+import './styles/for-creators.css';
 import './styles/portfolio.css';
 import './styles/founding.css';
 import './styles/media.css';

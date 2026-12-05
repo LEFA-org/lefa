@@ -1,5 +1,5 @@
 // GLB-10 · Ops › Funnel: 운영자(ops@lefa.local)가 Ops 탭에서 퍼널을 연다 → 네 단계 · 정의 · "한 사람의 경로가 아니다" 문구 →
-// 로그인하지 않은 브라우저가 랜딩을 열면(진짜 landing_view) 랜딩 방문이 하나 는다 · 작은 유입처 이름은 화면에 없다 → 기간 7 · 30 · 90 →
+// 로그인하지 않은 브라우저가 창작자 랜딩(/for-creators)을 열면(진짜 landing_view) 랜딩 방문이 하나 는다 · 작은 유입처 이름은 화면에 없다 → 기간 7 · 30 · 90 →
 // 일반 회원(samples)은 404 → axe(라이트 · 다크, 심각 · 치명 0) → 휴대폰 390px에서 가로로 넘치지 않는다
 import { AxeBuilder } from '@axe-core/playwright';
 
@@ -50,7 +50,7 @@ export default {
     // 2. 로그인하지 않은 방문자가 랜딩을 연다 → 브라우저가 landing_view를 보낸다 → 랜딩 방문이 하나 는다 (작은 유입처 이름은 보이지 않는다)
     const anon = await b.newContext({ viewport: { width: 1440, height: 900 }, userAgent: UA }); const v = ready(await anon.newPage());
     const sent = v.waitForResponse((r) => r.url().endsWith('/api/events') && r.request().method() === 'POST' && (r.request().postData() ?? '').includes('landing_view'), { timeout: 15000 });
-    await v.goto(`${base}/?utm_source=e2e-funnel-${RUN}`);
+    await v.goto(`${base}/for-creators?utm_source=e2e-funnel-${RUN}`);
     expect((await sent).status() === 204, 'the landing view was not accepted');
     await anon.close();
     let after = before;
