@@ -169,7 +169,7 @@ describe.skipIf(!url)('link-only projects', () => {
     for (const n of ['unlisted', 'draftu', 'hiddenu', 'goneu', 'lonely']) expect(xml).not.toContain(proj[n]!);
     expect(xml).toContain(`<loc>https://lefa.example/@${tag}-owner</loc>`);
     for (const n of ['hush', 'gone', 'stranger']) expect(xml).not.toContain(`/@${tag}-${n}<`);
-    for (const p of ['/', '/explore', '/creators', '/about', '/terms', '/privacy']) expect(xml).toContain(`<loc>https://lefa.example${p}</loc>`);
+    for (const p of ['/explore', '/creators', '/about', '/terms', '/privacy']) expect(xml).toContain(`<loc>https://lefa.example${p}</loc>`);
     const robots = await web('/robots.txt', null, { headers: { 'x-forwarded-host': 'lefa.example', 'x-forwarded-proto': 'https' } });
     expect(robots.headers.get('content-type')).toContain('text/plain');
     const txt = await robots.text();

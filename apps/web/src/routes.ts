@@ -18,8 +18,9 @@ export default [
   ]),
 
   layout('routes/site.tsx', [
-    // 공개 — /는 처음 온 사람의 랜딩 (로그인했으면 Explore로)
+    // 공개 — /는 모두 Explore로. 창작자 랜딩은 /for-creators (어디에 걸지 아직 정하지 않았다: 링크 없음 · noindex · sitemap에 없음)
     index('routes/home.tsx'),
+    route('for-creators', 'routes/for-creators.tsx'),
     route('explore', 'routes/explore.tsx'),
     route('search', 'routes/search.tsx'),
     route('creators', 'routes/creators.tsx'),
