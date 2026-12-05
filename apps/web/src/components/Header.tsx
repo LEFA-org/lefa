@@ -17,17 +17,17 @@ export function Header() {
     <>
       <header className="lf-header">
         <div className="lf-header__bar">
-          {/* D1: 로고만 왼쪽, 검색 · 메뉴(알약) · 구분선 · 계정은 오른쪽에 모은다 */}
+          {/* 로고 옆에 메뉴(알약), 가운데 검색, 오른쪽에 구분선 · 계정 */}
           <div className="lf-header__left">
             <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
+            <nav className="lf-header__nav" aria-label={t('Main')}>
+              <NavLink href="/explore" match="/explore">{t('Explore')}</NavLink>
+              <NavLink href="/tools" match="/tools">{t('Tools')}</NavLink>
+              <NavLink href="/creators" match="/creators">{t('Creators')}</NavLink>
+              <NavLink href="/studio" match="/studio">{t('Studio')}</NavLink>
+            </nav>
           </div>
           <div className="lf-header__search"><HeaderSearch /></div>
-          <nav className="lf-header__nav" aria-label={t('Main')}>
-            <NavLink href="/explore" match="/explore">{t('Explore')}</NavLink>
-            <NavLink href="/tools" match="/tools">{t('Tools')}</NavLink>
-            <NavLink href="/creators" match="/creators">{t('Creators')}</NavLink>
-            <NavLink href="/studio" match="/studio">{t('Studio')}</NavLink>
-          </nav>
           <div className="lf-header__right">
             <span className="lf-header__divider" />
             {viewer ? (
