@@ -134,4 +134,18 @@ export const media: Catalog = {
   'The browser couldn’t make the image.': 'ブラウザーで画像を作れませんでした。',
   'This browser can’t make videos. Try a recent Chrome, Edge or Safari, or make an image instead.': 'このブラウザでは動画を作れません。最新のChrome · Edge · Safariを使うか、画像を作ってください。',
   'Couldn’t load the 3D model. Check your connection and try again.': '3Dモデルを読み込めませんでした。接続を確認してもう一度お試しください。', 'A transparent background needs PNG.': '透明背景にはPNGが必要です。', 'The image file is incomplete.': '画像ファイルが不完全です。',
+  // やり直し · キュー (MED-02)
+  Queue: 'キュー', '{n} of {max} waiting': '{max}件中{n}件が待機中', 'Waiting in the queue': 'キューで待機中',
+  '{n} queued videos were removed from the queue.': 'キューの動画{n}件を外しました。', '{n} queued images were removed from the queue.': 'キューの画像{n}件を外しました。',
+  '“{title}” couldn’t start': '「{title}」を開始できませんでした', 'It was removed from the queue.': 'キューから外しました。',
+  'Started “{title}” from the queue.': 'キューから「{title}」を開始しました。', 'Next up': '次に開始', '#{n} in line': '{n}番目',
+  'Remove {title} from the queue': '{title}をキューから外す', 'Remove|queue': '外す',
+  'The queue runs while this tab stays open — everything is made on this device, one at a time.': 'キューはこのタブを開いている間だけ動きます — すべてこの端末で1つずつ作ります。',
+  'These were waiting when the tab closed. Start them here; they run while this tab stays open.': 'タブを閉じたときに待機していたものです。ここで開始すると、このタブを開いている間に動きます。',
+  'Start the queue': 'キューを開始', 'Clear the queue': 'キューを空にする', 'Add to queue': 'キューに追加',
+  '“{title} · {aspect}” is still rendering ({pct}%). Add this one to the queue and it starts when that one is done.': '「{title} · {aspect}」をまだ作成中です（{pct}%）。これをキューに追加すると、それが終わってから開始します。',
+  '“{title} · {aspect}” is still rendering ({pct}%), and the queue is full ({max}). Remove one from the queue or wait.': '「{title} · {aspect}」をまだ作成中で（{pct}%）、キューもいっぱいです（{max}件）。キューから1つ外すか、お待ちください。',
+  'Added to the queue': 'キューに追加しました', 'The queue is full': 'キューがいっぱいです', 'It starts when “{title}” is done.': '「{title}」が終わると開始します。',
+  'Try again: {title}': 'もう一度: {title}', 'Try again starts a new one with the same work and settings.': 'もう一度試すと、同じ作品・同じ設定で新しく作ります。',
+  'That media job wasn’t found.': 'そのメディア作業が見つかりません。', 'Only a stopped or failed one can be tried again.': '止まったか失敗したものだけをもう一度試せます。',
 };

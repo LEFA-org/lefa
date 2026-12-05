@@ -86,6 +86,12 @@ node scripts/media-spike.mjs [--only gpu|mobile|software] [--model car|voltron]
 - **화면 멈춤:** 영상 프레임 사이에 30ms쯤마다 MessageChannel로 한 번 쉰다(입력 · 진행 표시가 그려지게, 숨은 탭에서도 setTimeout처럼 1초로 늘지 않는다). 입력 크기는 출력 크기(최대 1920px)와 `largeModelParts` 안내로 묶는다.
 - **움직임 줄이기:** 미리보기의 시점 이동(Front · Side · Top)은 `prefers-reduced-motion`이면 바로 옮긴다. 회전 미리보기는 누를 때만 돈다.
 
+## 다시 하기 · 대기열 (MED-02)
+
+- **Try again:** 실패 · 끊김 · 취소된 작업은 목록 카드와 작업 화면에서 한 번에 다시 만든다. `retryMedia(jobId)`(`lib/media-jobs.ts retryJob`)가 그 작업의 작품 · 종류 · 비율 · 형식 · 설정을 읽어 `startJob`을 그대로 거친다 — 한도 · 혜택 · "한 번에 하나" · 작품 확인이 다시 걸리고, 두 번 눌러도 계정 잠금 때문에 하나만 시작한다(둘째는 busy). 실패 · 끊김은 여전히 한도에 세지 않는다. "Try a smaller size"는 설정이 달라지므로 보통 시작(`startMedia`)이다.
+- **대기열:** 서버는 그대로 한 사람에 하나만 받는다. 다른 것을 만드는 중에 시작하면(busy) "Add to queue"로 브라우저가 최대 3개를 걸어 두고(`lib/media/queue.ts`, 계정 id와 함께 localStorage — 다른 계정이면 버리고, 로그아웃 때 비운다), 이 탭의 렌더가 끝나면(다 됨 · 실패 · 취소, `runner.onRunEnd`) 다음 것을 보통 시작 길로 시작한다. 다른 탭 · 기기가 만드는 중이면 5초마다 다시 묻는다. 시작할 때 `limit`이면 같은 종류의 남은 것을 빼고 알린다(다른 종류는 계속), 작품이 없어졌으면 그것만 뺀다.
+- **탭이 열려 있는 동안만:** 그리기가 브라우저에서 일어나므로 대기열도 그 탭(페이지 수명) 안에서만 돈다. 새로 고치거나 탭을 닫았다 열면 걸어 둔 것은 "These were waiting when the tab closed"로 보이고 사람이 "Start the queue"를 눌러야 시작한다 — 다른 기기에서는 보이지 않는다.
+
 ## 다른 브랜치와 맞물리는 곳
 
 - **한도 (s2-founding, 합쳐짐):** 한도는 `apps/api/src/lib/media-limits.ts`만 읽는다. `mediaUsage(userId, kind)`가 `lib/entitlements.ts getLimits(userId, kind)`(kind: `media_video_monthly` · `media_image_monthly`)를 부르고, 쓴 양은 같은 파일의 `countMediaJobs()`(`UsageCounter`)가 혜택의 기간 — month면 이번 달(UTC), once면 혜택의 시작 ~ 끝 — 안에 시작한 작업을 센다. 살아 있는 혜택(Founding · Ops가 준 것)이 무료 한도를 대신하고(`source: 'benefit'`), 끝나거나 거두면 무료 한도로 돌아간다. 작업 시작은 계정마다 잠금(`media:<userId>`)을 잡은 트랜잭션 안에서 세므로 동시에 눌러도 한도를 넘지 않는다. Settings › Benefits(FND10)의 "이번 달 n / N"은 `entitlement-usage.ts`의 `USAGE_COUNTERS`에 꽂힌 같은 함수로 센다. 무료 한도와 로그인 없는 샘플 횟수의 숫자는 `founding-config.ts`(`FREE_LIMITS` · `SIGNED_OUT_SAMPLE_TRIES_PER_DAY`, TBD) 한 곳 — `media-config.ts`의 `free` · `sample.triesPerDay`는 그 값을 그대로 가리킨다. 로그인 없는 화면(소개 · 샘플)은 `freeLimits()`로 읽는다.

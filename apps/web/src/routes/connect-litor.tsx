@@ -2,6 +2,7 @@ import { Boxes, KeyRound, MessageSquare, Upload } from 'lucide-react';
 import { Fragment, useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { logout } from '@/actions/auth';
+import { clearMediaQueue } from '@/lib/media/queue';
 import { connectLitor } from '@/actions/settings';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
@@ -71,7 +72,7 @@ export default function ConnectLitorPage() {
             <b style={{ fontSize: 14, fontWeight: 500 }}>{d.viewer.displayName}</b>
             {d.viewer.handle && <span className="lf-caption">@{d.viewer.handle}</span>}
           </span>
-          <Button size="sm" variant="ghost" onClick={async () => { await logout(); window.location.assign(`/login?next=${encodeURIComponent(next)}`); }}>{t('Not you?')}</Button>
+          <Button size="sm" variant="ghost" onClick={async () => { await logout(); clearMediaQueue(); window.location.assign(`/login?next=${encodeURIComponent(next)}`); }}>{t('Not you?')}</Button>
         </div>
         <ul className="lf-accounts__list" aria-label={t('Litor will be able to')}>{CAN.map(([Icon, text]) => (
           <li key={text} className="lf-row" style={{ gap: 12 }}>

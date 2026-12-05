@@ -1,6 +1,6 @@
 // Media Lab 편집 화면 (MED13 Image · MED14 Turntable video · MED02 샘플 · MEDM02 · MEDM05): 가운데 미리보기, 오른쪽 설정, 아래 만들기 막대.
 // 휴대폰은 미리보기가 위, 설정은 한 번에 하나만 펼치는 줄 (미리보기가 화면에 남게). 미리보기 = 파일 (같은 compose)
-import { ChevronDown, Download, Info, Pause, Play, RotateCcw, Video } from 'lucide-react';
+import { ChevronDown, Download, Info, ListPlus, Pause, Play, RotateCcw, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Alert, Button, NativeSelect, SegmentedControl, Slider, Switch } from 'ultima-ds';
 import type { CameraState } from '@lefa/viewer';
@@ -26,6 +26,8 @@ type Props = {
   /** 아래 막대의 사용량 한 줄 */
   usage: ReactNode;
   busy: boolean; disabled?: boolean;
+  /** 다른 것을 만드는 중: 만들기 버튼이 "Add to queue"가 된다 (누르면 onMake — 부르는 쪽이 대기열에 넣는다) */
+  queue?: boolean;
   onMake: (m: MakeInput) => void | Promise<void>; onCancel?: () => void;
 };
 
@@ -86,7 +88,7 @@ function TurnPreview({ stage, seconds, clockwise, ready }: { stage: RefObject<St
   );
 }
 
-export function Editor({ mode, kind, onKind, work, creator, initial, workPanel, notices, usage, busy, disabled, onMake, onCancel }: Props) {
+export function Editor({ mode, kind, onKind, work, creator, initial, workPanel, notices, usage, busy, disabled, queue, onMake, onCancel }: Props) {
   const t = useT(); const narrow = useNarrow(); const sample = mode === 'sample';
   const stage = useRef<StageHandle>(null);
   const [aspect, setAspect] = useState<MediaAspect>(initial?.aspect ?? (kind === 'video' ? '9:16' : '4:5'));
@@ -131,8 +133,8 @@ export function Editor({ mode, kind, onKind, work, creator, initial, workPanel, 
   const bgs = MEDIA_BACKGROUNDS.filter((b) => b !== 'transparent' || transparentOk);
   const makeButton = (
     <Button variant="primary" loading={busy} disabled={!loaded || disabled || noVideo || (kind === 'video' && path === undefined)} onClick={make} fullWidth={sample}
-      leadingIcon={kind === 'image' ? <Download size={16} /> : <Video size={16} />} data-testid="media-make">
-      {kind === 'image' ? t('Download {format}', { format: fmt }) : path?.format === 'webm' ? t('Make WebM video') : t('Make video')}
+      leadingIcon={queue ? <ListPlus size={16} /> : kind === 'image' ? <Download size={16} /> : <Video size={16} />} data-testid="media-make">
+      {queue ? t('Add to queue') : kind === 'image' ? t('Download {format}', { format: fmt }) : path?.format === 'webm' ? t('Make WebM video') : t('Make video')}
     </Button>
   );
 

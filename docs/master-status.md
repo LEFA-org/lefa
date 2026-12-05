@@ -304,6 +304,16 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | PT05-R 다름 | Human | 프레임의 "It's linked to @brickdan on Lefa"는 만들지 않음(주인을 알려 줌), "Not your project"는 Parts 탭이 아니라 Settings › Connections에 |
 | 남은 것 | Partial | Lefa가 멈춘(review) 초대 링크를 Ops에서 보는 화면 없음(주인은 지우고 새로 만든다), 초대 숫자(5 · 50 · 90일 · 3 · 7일)는 사람이 정함, CSV 머리 · 항목 이름은 영어만 |
 
+## Creator Growth P0 빈 곳 (PRD 대조 2026-12-05: IMP-06 · SHW-10 · GLB-10 · MED-02 · EXT-04) — 브랜치 `p0-integration` (아직 main 아님)
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| GLB-10 | Done | Ops › Funnel(`/ops/funnel`, staff만 · 404): 랜딩 방문 → 가입 → 첫 작품 공개(기록상 처음) → 작품 공유(남이 공유한 작품의 주인), 7 · 30 · 90일(UTC) · 앞 기간 견줌 · 단계 비율(앞 단계 0이면 "—") · 유입처별(랜딩 · 가입, 둘 다 5 미만은 묶음). "Counts per day, not a path of one person." 합계만, 마이그레이션 없음(`(kind, day)` 인덱스). 정의 `docs/analytics-events.md` "Ops › Funnel". 통합 `ops-funnel.int.test.ts`, E2E 61 |
+| IMP-06 | Done | 가져오기 검토에서 새 작품마다 "Original source" 링크를 고치거나 비운다(Instagram은 첫 게시물 · 계정 주소가 먼저 들어 있다, 내 파일은 비어 있다). 마이그레이션 없음 — 고친 값은 `import_jobs.stats.sources`(묶음 id → 주소 · null), 만들 때 `project_sources` 한 줄. 서버가 `lib/link-policy` `checkLinkUrl`(https만 · IP · 내부망 · 계정 정보 거절) + `normalizeUrl`로 확인, 틀리면 그 칸에 알리고 아무것도 만들지 않는다. 게시물 묶음 · 기존 작품에 더하기는 원래 출처 그대로. 권리 확인 · "Instagram 게시물은 바로 공개"는 그대로. 테스트 `import-source.int.test.ts`, E2E 59 |
+| SHW-10 | Done | 원본 파일 막기는 이미 서버(`routes/source-file.ts`). 고지만 더함: 편집기 Publish 탭의 "Download the model file" 아래 한 줄(브라우저에서 보이는 3D는 마음먹은 사람이 복사할 수 있다), 공개 작품 페이지 License & use 카드에 한 줄 — 방문자가 3D를 볼 수 있고 `viewModel`이 `nobody`가 아닐 때만. "완전히 막을 수 없다"까지만, 법적 약속 없음. E2E 59 |
+| MED-02 | Done | (브랜치 `p0-media-queue-retry`) 실패 · 끊김 · 취소된 작업에 한 번 누르는 "Try again"(목록 카드 · 실패 화면): `retryMedia(jobId)`가 그 작업의 작품 · 종류 · 비율 · 형식 · 설정으로 `startJob`을 다시 거친다(한도 · 한 번에 하나 그대로, 두 번 눌러도 잠금으로 하나). 브라우저 대기열(`lib/media/queue`): 만드는 중에 시작하면(busy) "Add to queue"(최대 3, 계정별 localStorage, 로그아웃 때 비움), 지금 것이 끝나면 다음 것을 보통 시작 길로 — `limit`이면 같은 종류를 빼고 알림. 대기열은 **이 탭이 열려 있는 동안만** 돈다(새 탭 · 새로 고침은 "Start the queue"를 눌러야 함). 마이그레이션 없음. E2E 60 |
+| EXT-04 | Done | 코드 읽기로 확인만(바꾼 것 없음): 설명서 PDF는 `routes/instructions.ts` → `lookupPdf` + `projectById`가 보는 사람의 공개 범위를 서버에서 검사하고, 내려받기(attachment)는 만든 사람이 허락했을 때(`allowDownloads`)나 주인만. PRD의 "사용자 권한 확인"을 이렇게 읽었다 — 다르게 뜻한 것이면 알려 주세요 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

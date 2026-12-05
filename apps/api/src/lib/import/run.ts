@@ -7,6 +7,7 @@ import { recordEvent } from '../analytics-events';
 import { db } from '../db';
 import { galleryFull, insertDraftPost, MAX_GALLERY } from '../project-media';
 import { imageSize } from '../image';
+import { classify } from '../links';
 import { uniqueSlug } from '../projects';
 import { children, put, read, remove, storagePath } from '../storage';
 import { stripImageMetadata } from '../strip-meta';
@@ -139,7 +140,16 @@ const PROVIDER = { instagram: 'instagram', files: 'files', flickr: 'flickr', reb
 /** 원래 올린 곳 (06-18) — 원래 날짜는 여기만 둔다. Lefa의 만든 날짜 · 좋아요 · 댓글과 섞지 않는다 */
 const originOf = (j: Job, it: Item): ImportOrigin => ({ provider: PROVIDER[j.source], externalId: it.externalId, url: it.sourceUrl, postedAt: it.takenAt?.toISOString() ?? null, account: j.stats.account ?? null });
 /** 프로젝트 출처 링크: 게시물 주소가 없으면(Instagram 내보내기에는 없다) 계정 주소 */
-const accountUrl = (j: Job) => (j.source === 'instagram' && j.stats.account && /^[\w.]{1,30}$/.test(j.stats.account) ? `https://www.instagram.com/${j.stats.account}/` : null);
+type SourceJob = { source: string; stats: { account?: string | null; sources?: Record<string, string | null> } };
+const accountUrl = (j: SourceJob) => (j.source === 'instagram' && j.stats.account && /^[\w.]{1,30}$/.test(j.stats.account) ? `https://www.instagram.com/${j.stats.account}/` : null);
+const earliest = <I extends { takenAt: Date | null }>(list: I[]) => list.reduce((a, b) => ((a.takenAt?.getTime() ?? 0) <= (b.takenAt?.getTime() ?? 0) ? a : b));
+/** 묶음의 원본 출처 (IMP-06): 검토에서 고쳤으면 그 주소(뺐으면 null), 아니면 가장 먼저 올린 게시물 주소 → 계정 주소. 내 파일에서 온 것은 기본값이 없다 */
+export function groupSource(j: SourceJob, groupId: string, list: { takenAt: Date | null; sourceUrl: string | null }[]): string | null {
+  const own = j.stats.sources?.[groupId];
+  if (own !== undefined) return own;
+  if (j.source === 'files' || !list.length) return null;
+  return earliest(list).sourceUrl ?? accountUrl(j);
+}
 /** 프로젝트 갤러리로 가는 사진 수: 제작 기록 게시물은 "갤러리에도"를 켠 것만 센다 */
 const intoGallery = (i: Item) => i.role !== 'build_log' || i.alsoGallery;
 /** 제작 기록 글에 들어가는 게시물: 제작 기록으로 고른 것, 그리고 (예전 작업의) 표지 · 갤러리여도 "제작 기록에도"를 켠 것 */
@@ -251,7 +261,7 @@ async function asProject(j: Job, g: Group, list: Item[]) {
       .where(and(eq(projectMedia.projectId, projectId!), ne(media.kind, 'video'))).orderBy(asc(projectMedia.position)).limit(1);
     if (first) await db.update(projects).set({ coverMediaId: first.id }).where(eq(projects.id, projectId!));
   }
-  await db.transaction(async (tx) => { await addSource(tx, j, projectId!, list); });
+  await db.transaction(async (tx) => { await addSource(tx, j, g, projectId!, list); });
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId!));
   await db.update(importGroups).set({ projectId }).where(eq(importGroups.id, g.id));
 }
@@ -282,7 +292,7 @@ async function mergeInto(j: Job, g: Group, list: Item[]) {
       }
       const logs = todo.filter(isLog);
       if (logs.length) await logEntry(tx, j, logs, projectId, copied, { next: position });
-      await addSource(tx, j, projectId, list);
+      await addSource(tx, j, g, projectId, list);
       await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId));
       await tx.update(importGroups).set({ projectId }).where(eq(importGroups.id, g.id));
     });
@@ -328,13 +338,21 @@ async function logEntry(tx: Tx, j: Job, its: Item[], projectId: string, copied: 
   for (const it of its) await markImported(tx, j.userId, it, { projectId, postId });
   return coverId;
 }
-/** 원본 출처 (외부 플랫폼에서 온 것만, 다시 돌아도 하나) */
-async function addSource(tx: Tx, j: Job, projectId: string, list: Item[]) {
+/** 원본 출처 (외부 플랫폼에서 온 것만, 다시 돌아도 하나). 검토에서 고친 주소가 있으면 그 주소로 — 내 파일에서 온 것도, 뺐으면 아무것도 */
+async function addSource(tx: Tx, j: Job, g: Group, projectId: string, list: Item[]) {
+  const first = earliest(list);
+  const own = j.stats.sources?.[g.id];
+  if (own !== undefined) {
+    if (!own) return;
+    const provider = classify(own).provider;
+    const fromIg = j.source === 'instagram' && provider === 'instagram';
+    await tx.insert(projectSources).values({ projectId, provider, url: own, label: fromIg && j.stats.account ? `@${j.stats.account}` : '', sharedAt: j.source === 'files' ? null : first.takenAt }).onConflictDoNothing();
+    return;
+  }
   if (j.source === 'files') return;
   const [has] = await tx.select({ id: projectSources.id }).from(projectSources).where(and(eq(projectSources.projectId, projectId), eq(projectSources.provider, PROVIDER[j.source])));
   if (has) return;
-  const first = list.reduce((a, b) => ((a.takenAt?.getTime() ?? 0) <= (b.takenAt?.getTime() ?? 0) ? a : b));
-  await tx.insert(projectSources).values({ projectId, provider: PROVIDER[j.source], url: first.sourceUrl ?? accountUrl(j), label: j.stats.account ? `@${j.stats.account}` : '', sharedAt: first.takenAt });
+  await tx.insert(projectSources).values({ projectId, provider: PROVIDER[j.source], url: groupSource(j, g.id, list), label: j.stats.account ? `@${j.stats.account}` : '', sharedAt: first.takenAt });
 }
 
 /** 게시물 초안 하나 (여러 원본 글을 합칠 수 있다). 원래 날짜는 가장 늦게 올린 글 */

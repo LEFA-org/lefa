@@ -24,7 +24,7 @@ export type MediaSettings = {
 export type StartInput = { projectId: string; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown };
 export type ActiveJob = { id: string; kind: MediaKind; aspect: string; title: string; progress: number };
 export type StartResult =
-  | { ok: true; jobId: string; token: string; usage: MediaUsage }
+  | { ok: true; jobId: string; token: string; revisionId: string; usage: MediaUsage }
   | { error: string; code: 'not_found' | 'no_model' | 'bad_input' | 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
 export type JobResult = { ok: true } | { error: string; code: 'gone' | 'interrupted' | 'bad_input' };
 
@@ -82,8 +82,20 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
     if (active && MEDIA_CONFIG.activeJobsPerUser <= 1) return { error: 'Another one is still being made. Wait for it or cancel it to start this one.', code: 'busy' as const, active, usage };
     if (usage.limit !== null && usage.used >= usage.limit) return { error: kind === 'video' ? 'You’ve made all your videos for this month.' : 'You’ve made all your images for this month.', code: 'limit' as const, usage };
     const [job] = await tx.insert(mediaJobs).values({ userId, projectId, revisionId: work.revisionId, kind, format, aspect, settings, tokenHash: hash(token) }).returning({ id: mediaJobs.id });
-    return { ok: true as const, jobId: job!.id, token, usage: { ...usage, used: usage.used + 1 } };
+    return { ok: true as const, jobId: job!.id, token, revisionId: work.revisionId!, usage: { ...usage, used: usage.used + 1 } };
   });
+}
+
+/** "Try again": 실패 · 끊김 · 취소된 작업과 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업을 시작한다.
+ *  startJob을 그대로 거친다 — 한도 · 한 번에 하나 · 작품 확인이 다시 걸리고, 두 번 눌러도 잠금 때문에 하나만 시작한다 (둘째는 busy) */
+export async function retryJob(userId: string, jobId: unknown): Promise<StartResult> {
+  if (!isUuid(jobId)) return { error: 'That media job wasn’t found.', code: 'not_found' };
+  await sweep(userId);
+  const [j] = await db.execute(sql`select project_id, kind, aspect, format, settings, status from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
+    { project_id: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: MediaJobStatus }[];
+  if (!j || !j.project_id) return { error: 'That media job wasn’t found.', code: 'not_found' };
+  if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
+  return startJob(userId, { projectId: j.project_id, kind: j.kind, aspect: j.aspect, format: j.format, settings: j.settings });
 }
 
 /** 토큰이 가리키는, 아직 만드는 중인 작업 (이 사람 것만) — 소식이 끊겼으면 interrupted로 바꾸고 null */

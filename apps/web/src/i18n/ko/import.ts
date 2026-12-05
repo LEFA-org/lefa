@@ -274,4 +274,9 @@ export const importing: Catalog = {
   'Published post': '공개한 게시물', 'Nothing could be created.': '아무것도 만들지 못했어요.',
   'Your Instagram posts are public now': '인스타그램 게시물이 공개됐어요', 'Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your works are still drafts.': 'Lefa에서 누구나 볼 수 있어요. Studio › 게시물에서 숨기거나 지울 수 있고, 작품은 아직 초안이에요.',
   'Go to my posts': '내 게시물로 가기', 'Your works aren’t public yet': '작품은 아직 공개되지 않았어요',
+  // 검토 · 원본 출처 (IMP-06)
+  'Original source': '원본 출처',
+  'Where these photos were first shared, shown on the work page. We filled in your Instagram link — change it to the exact post, or clear it to leave it off.': '이 사진을 처음 올린 곳이에요. 작품 페이지에 보여요. 인스타그램 링크를 미리 넣어 두었어요 — 정확한 게시물 주소로 바꾸거나, 지우면 표시하지 않아요.',
+  'A link to where you first shared this work, shown on the work page.': '이 작품을 처음 올린 곳의 링크예요. 작품 페이지에 보여요.',
+  'Check the original source of {title}: {error}': '{title}의 원본 출처를 확인해 주세요: {error}',
 };

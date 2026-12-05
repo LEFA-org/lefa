@@ -377,6 +377,7 @@ export const project: Catalog = {
   'Allowed, with credit': '출처를 밝히면 가능',
   'The creator confirmed they made this or may share it.': '창작자가 직접 만들었거나 공유해도 된다고 확인했어요.',
   'Showing a work on Lefa doesn’t let anyone sell copies, instructions or parts lists.': 'Lefa에 작품을 보여 준다고 해서 누구도 복제품 · 설명서 · 부품 목록을 팔 수 있는 건 아니에요.',
+  'The 3D view is sent to your browser, so copying it can’t be fully prevented. The license still applies.': '3D 보기는 브라우저로 전송되기 때문에 복사를 완전히 막을 수는 없어요. 그래도 라이선스는 그대로 적용돼요.',
   'All rights reserved': '모든 권리 보유',
   'CC0 (public domain)': 'CC0 (퍼블릭 도메인)',
   // 3D 댓글은 작품(작품)에 모인다

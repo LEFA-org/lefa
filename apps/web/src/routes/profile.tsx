@@ -19,6 +19,7 @@ import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { Button, DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
 import { logout } from '@/actions/auth';
+import { clearMediaQueue } from '@/lib/media/queue';
 import { unblockUser } from '@/actions/settings';
 import { useRoot } from '@/lib/root';
 import { CollectionsStrip } from '@/components/Collections';
@@ -126,7 +127,7 @@ function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userI
           {viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>{t('Ops')}</MenuItem>}
           <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>{t('Settings')}</MenuItem>
           <MenuSeparator />
-          <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
+          <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); clearMediaQueue(); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
         </> : <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report profile')}</MenuItem>}
       </DropdownMenu>
       {!isMe && <ReportDialog kind="user" targetId={userId} userId={userId} name={name} open={reporting} onOpenChange={setReporting} />}

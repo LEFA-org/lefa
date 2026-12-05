@@ -83,7 +83,7 @@ async function buckets(ownerId: string, p: Period, key: SQL, project?: string): 
  * 같은 곳의 여러 이름을 하나로 (화면에서 합쳐 셀 때만 — 저장한 값은 그대로): utm_source=instagram과 instagram.com · l.instagram.com은 모두 instagram.
  * Tag a link가 쓰는 utm_source 이름(instagram · youtube · reddit · x · facebook · rebrickable)에 맞춘다
  */
-const SOURCE_KEY = (c: SQL) => sql`case
+export const SOURCE_KEY = (c: SQL) => sql`case
   when ${c} ~ '(^|\.)instagram\.com$' then 'instagram' when ${c} ~ '(^|\.)google\.[a-z.]+$' then 'google'
   when ${c} ~ '(^|\.)(youtube\.com|youtu\.be)$' then 'youtube' when ${c} ~ '(^|\.)reddit\.com$' then 'reddit'
   when ${c} ~ '(^|\.)(x\.com|twitter\.com|t\.co)$' then 'x' when ${c} ~ '(^|\.)facebook\.com$' then 'facebook'

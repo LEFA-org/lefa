@@ -155,3 +155,19 @@
   .lf-an-table th[scope="row"] { min-width: 120px; }
   .lf-an-chart__plot { height: 160px; }
 }
+
+/* Ops › Funnel (GLB-10) — routes/ops-funnel. 숫자 카드 · 막대 · 표는 위의 Analytics 것을 그대로 */
+.lf-fun-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--color-border-subtle); font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.lf-fun-note b { color: var(--color-text-primary); font-weight: 600; }
+.lf-fun-note svg { flex: none; margin-top: 1px; color: var(--color-icon-secondary); }
+.lf-fun-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lf-fun-step { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-fun-step .lf-an-h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.lf-fun-step__n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-bg-surface-3); font-size: 12px; font-weight: 600; flex: none; }
+.lf-fun-rate { margin: 0; font-size: 13px; line-height: 18px; font-weight: 500; }
+.lf-fun-def { margin: 0; }
+.lf-fun-table { padding: 0; }
+.lf-fun-table td { vertical-align: top; }
+.lf-fun-was { display: block; font-size: 12px; }
+@media (max-width: 900px) { .lf-fun-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .lf-fun-steps { grid-template-columns: minmax(0, 1fr); } }

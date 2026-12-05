@@ -23,8 +23,14 @@ type Run = { job: RunJob; state: RunState; listeners: Set<(s: RunState) => void>
 
 const runs = new Map<string, Run>();
 const KEY = (id: string) => `lefa:media-token:${id}`;
+const ended = new Set<() => void>();
+const DONE = ['ready', 'failed', 'cancelled'];
 
 export const runOf = (id: string) => runs.get(id) ?? null;
+/** 이 탭이 지금 무언가를 만드는 중인지 (대기열은 끝나기를 기다린다) */
+export const activeHere = () => [...runs.values()].some((r) => !DONE.includes(r.state.stage));
+/** 이 탭의 실행이 끝날 때마다 (다 됨 · 실패 · 취소) — 대기열의 다음 것을 시작한다 (lib/media/queue) */
+export function onRunEnd(f: () => void): () => void { ended.add(f); return () => { ended.delete(f); }; }
 /** 다른 화면에서 시작한 실행이 끝나기 전에 탭이 다시 열렸는지: 토큰은 있는데 실행이 없다 */
 export const orphanToken = (id: string) => (runs.has(id) ? null : sessionStorage.getItem(KEY(id)));
 export function subscribe(id: string, f: (s: RunState) => void): () => void {
@@ -34,7 +40,7 @@ export function subscribe(id: string, f: (s: RunState) => void): () => void {
 }
 /** 끝났고 보는 화면이 없으면 놓는다 (결과는 이 기기 저장소에서 다시 읽는다) */
 function release(r: Run) {
-  if (r.listeners.size || r.keep || !['ready', 'failed', 'cancelled'].includes(r.state.stage)) return;
+  if (r.listeners.size || r.keep || !DONE.includes(r.state.stage)) return;
   runs.delete(r.job.id);
 }
 export function cancelRun(id: string) { runs.get(id)?.abort.abort(); }
@@ -120,5 +126,6 @@ async function execute(run: Run) {
     model?.viewer.renderer.forceContextLoss(); model?.viewer.dispose(); host.remove();
     if (run.state.stage === 'ready') run.state.canvas.width = run.state.canvas.height = 0;
     release(run);
+    for (const f of ended) f();
   }
 }

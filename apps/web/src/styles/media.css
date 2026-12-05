@@ -128,6 +128,13 @@
 .lf-msizes li:nth-child(4) .lf-msizes__box { height: 140px; }
 .lf-mlist__cta { position: sticky; bottom: 0; padding: 12px 0; background: var(--color-bg-canvas); }
 
+/* ── 대기열 (MED-02): 기다리는 것 · 순서 · 빼기 */
+.lf-mqueue__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-mqueue__item { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-mqueue__item:first-child { padding-top: 0; border-top: 0; }
+.lf-mqueue__n { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--color-bg-surface-3); }
+.lf-mqueue__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+
 /* ── 세 장 겹친 그림 · 카드 */
 .lf-mshow { position: relative; height: 340px; }
 .lf-mshow__card { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 12px; border-radius: 10px; box-shadow: 0 14px 40px rgb(0 0 0 / .35); color: #161616; }

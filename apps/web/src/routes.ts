@@ -68,6 +68,7 @@ export default [
       route('feedback', 'routes/ops-feedback.tsx'),
       route('support', 'routes/ops-support.tsx'),
       route('support/:id', 'routes/ops-support-request.tsx'),
+      route('funnel', 'routes/ops-funnel.tsx'),
       route('audit', 'routes/ops-audit.tsx'),
       route('quotes', 'routes/ops-quotes.tsx'),
       route('quotes/:id', 'routes/ops-quote.tsx'),

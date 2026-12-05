@@ -87,6 +87,8 @@ export const studio: Catalog = {
   'If hidden, the model still shows but part names and numbers don’t.': '숨기면 모델은 보이지만 부품 이름과 번호는 보이지 않아요.',
   Followers: '팔로워', 'Followers only': '팔로워만', 'Only me': '나만',
   'Download the model file': '모델 파일 내려받기', 'The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.': '내가 올린 원본 파일이에요. 다른 사람이 Studio나 Litor에서 열 수 있어요. 보기와는 따로예요.',
+  // SHW-10 원본 파일 · 브라우저 3D 고지
+  'This limits who can download the original file. A 3D model that people can view in a browser can still be copied by someone determined, so only publish what you are comfortable showing.': '원본 파일을 누가 내려받을 수 있는지 정해요. 브라우저에서 볼 수 있는 3D 모델은 마음먹은 사람이 복사할 수도 있으니, 보여 줘도 괜찮은 것만 공개하세요.',
   'Not shared': '공유 안 함', 'Anyone can download': '누구나 내려받기',
   'Download instructions and parts list': '설명서와 부품 목록 내려받기', 'The PDF and a CSV of the parts': 'PDF와 부품 CSV', 'Allow downloads': '내려받기 허용',
   'Others may build and show it': '다른 사람이 조립해 보여 줘도 돼요', 'A copy built from your instructions, shown with credit': '내 설명서로 조립한 작품을 출처와 함께 보여 줘요',

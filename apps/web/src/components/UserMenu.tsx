@@ -3,6 +3,7 @@ import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
 import { DropdownMenu, MenuItem, MenuSeparator } from 'ultima-ds';
 import { logout } from '@/actions/auth';
+import { clearMediaQueue } from '@/lib/media/queue';
 import type { Viewer } from '@api/lib/auth';
 import type { ThemePref } from '@api/lib/theme';
 import { viewerRef } from '@api/lib/view';
@@ -26,7 +27,7 @@ export function UserMenu({ viewer, theme }: { viewer: Viewer; theme: ThemePref }
       <div className="lf-menu-label">{t('Language')}</div>
       <LanguageMenuItems />
       <MenuSeparator />
-      <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
+      <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); clearMediaQueue(); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
     </DropdownMenu>
   );
 }
