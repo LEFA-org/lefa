@@ -1,4 +1,4 @@
-// 랜딩 · 이벤트 연결 (S1 · LND01 · GLB-10, lefa_test DB): 랜딩은 목록에 나오는 실제 작품만 보이고 로그인했으면 Explore로,
+// 랜딩 · 이벤트 연결 (S1 · LND01 · GLB-10, lefa_test DB): /는 누구든 Explore로, 창작자 랜딩(/for-creators)은 Media Lab의 샘플 하나만 싣고 sitemap에 없다,
 // landing_view는 한 사람 하루 한 번 · 봇은 안 셈, 가입(메일 · Google 새 계정)과 가져오기 완료는 서버가 한 번씩 남긴다. 정책은 docs/analytics-events.md
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
@@ -19,7 +19,8 @@ describe.skipIf(!url)('landing and event wiring', () => {
     if (init.as) h.set('cookie', `lefa_session=${init.as}`);
     return app.request(`http://lefa.local${path}`, { ...init, headers: h });
   };
-  const load = async (as?: string) => wire.decode<{ data?: Awaited<ReturnType<typeof import('../src/loaders/home')['load']>>; redirect?: string }>(await (await web(`/api/load/home?${new URLSearchParams({ __p: '{}', __path: '/' })}`, { as })).text());
+  const load = async <D,>(name: string, path: string, as?: string) => wire.decode<{ data?: D; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: '{}', __path: path })}`, { as })).text());
+  type Creators = Awaited<ReturnType<typeof import('../src/loaders/for-creators')['load']>>;
   const events = (kind: string, where = o.sql`true`) => db.select().from(t.analyticsEvents).where(o.and(o.eq(t.analyticsEvents.kind, kind as 'landing_view'), where));
 
   beforeAll(async () => {
@@ -40,20 +41,24 @@ describe.skipIf(!url)('landing and event wiring', () => {
     await mk('public', 'published', 'public'); await mk('unlisted', 'published', 'unlisted'); await mk('draft', 'draft', 'public'); await mk('bare', 'published', 'public', false);
   });
 
-  it('the landing shows only listed works with a photo, and sends signed-in people to Explore', async () => {
-    const r = await load();
-    const ids = r.data!.works.map((w) => w.id);
-    expect(ids.length).toBeGreaterThan(0); // 이 시험의 public 작품이 있으니 적어도 하나 (테스트 DB에 쌓인 다른 작품이 앞설 수 있어 어느 것인지는 보지 않는다)
-    expect(r.data!.hero).not.toBeNull();
-    for (const n of ['unlisted', 'draft', 'bare']) expect(ids, n).not.toContain(proj[n]);
-    expect(r.data!.works.every((w) => w.cover?.kind === 'image' && w.visibility === 'public' && w.status === 'published')).toBe(true);
-    expect(r.data!.works.length).toBeLessThanOrEqual(6);
-    expect((await load(cookie)).redirect).toBe('/explore');
+  it('/ sends everyone to Explore, and the creators page carries only the Media Lab sample', async () => {
+    expect((await load('home', '/')).redirect).toBe('/explore');
+    expect((await load('home', '/', cookie)).redirect).toBe('/explore');
+    const { sampleWorks } = await import('../src/lib/media-jobs');
+    const [first] = await sampleWorks();
+    for (const as of [undefined, cookie]) {
+      const r = await load<Creators>('for-creators', '/for-creators', as);
+      expect(r.redirect).toBeUndefined();
+      expect(r.data!.sample?.id ?? null).toBe(first?.id ?? null); // 데모 작품이 아니라 샘플 계정의 작품 (없으면 null — 화면이 그 자리를 비운다)
+      expect(Object.keys(r.data!.sample ?? {})).not.toContain('creator');
+    }
   });
 
-  it('the sitemap lists the landing page', async () => {
+  it('the sitemap leaves out / (a redirect) and the unplaced creators page', async () => {
     const xml = await (await web('/sitemap.xml', { headers: { 'x-forwarded-host': 'lefa.example', 'x-forwarded-proto': 'https' } })).text();
-    expect(xml).toContain('<loc>https://lefa.example/</loc>');
+    expect(xml).toContain('<loc>https://lefa.example/explore</loc>');
+    expect(xml).not.toContain('<loc>https://lefa.example/</loc>');
+    expect(xml).not.toContain('/for-creators');
   });
 
   it('a landing view counts once per visitor per day, never for bots, and keeps the campaign and country', async () => {
