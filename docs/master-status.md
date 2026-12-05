@@ -304,6 +304,12 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | PT05-R 다름 | Human | 프레임의 "It's linked to @brickdan on Lefa"는 만들지 않음(주인을 알려 줌), "Not your project"는 Parts 탭이 아니라 Settings › Connections에 |
 | 남은 것 | Partial | Lefa가 멈춘(review) 초대 링크를 Ops에서 보는 화면 없음(주인은 지우고 새로 만든다), 초대 숫자(5 · 50 · 90일 · 3 · 7일)는 사람이 정함, CSV 머리 · 항목 이름은 영어만 |
 
+## Creator Growth P0 — 브랜치 `p0-ops-funnel` (2026-12-05, 아직 main 아님)
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| GLB-10 | Done | Ops › Funnel(`/ops/funnel`, staff만 · 404): 랜딩 방문 → 가입 → 첫 작품 공개(기록상 처음) → 작품 공유(남이 공유한 작품의 주인), 7 · 30 · 90일(UTC) · 앞 기간 견줌 · 단계 비율(앞 단계 0이면 "—") · 유입처별(랜딩 · 가입, 둘 다 5 미만은 묶음). "Counts per day, not a path of one person." 합계만, 마이그레이션 없음(`(kind, day)` 인덱스). 정의 `docs/analytics-events.md` "Ops › Funnel". 통합 `ops-funnel.int.test.ts`, E2E 61 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.
