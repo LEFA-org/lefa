@@ -14,6 +14,14 @@ export async function startMedia(input: m.StartInput): Promise<m.StartResult> {
   return r;
 }
 
+/** "Try again": 멈춘 · 실패한 작업과 같은 설정으로 새로 시작 (서버가 그 작업의 설정을 읽어 startMedia와 같은 확인을 거친다) */
+export async function retryMedia(jobId: string): Promise<m.StartResult> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.', code: 'not_found' };
+  const r = await m.retryJob(v.id, jobId);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
 export async function mediaProgress(token: string, progress: number): Promise<m.JobResult> {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   return m.heartbeat(v.id, token, progress);

@@ -134,4 +134,18 @@ export const media: Catalog = {
   'The browser couldn’t make the image.': '브라우저가 이미지를 만들지 못했어요.',
   'This browser can’t make videos. Try a recent Chrome, Edge or Safari, or make an image instead.': '이 브라우저는 영상을 못 만들어요. 최신 Chrome · Edge · Safari를 쓰거나 이미지를 만들어 보세요.',
   'Couldn’t load the 3D model. Check your connection and try again.': '3D 모델을 불러오지 못했어요. 연결을 확인하고 다시 해 보세요.', 'A transparent background needs PNG.': '투명 배경은 PNG여야 해요.', 'The image file is incomplete.': '이미지 파일이 온전하지 않아요.',
+  // 다시 하기 · 대기열 (MED-02)
+  Queue: '대기열', '{n} of {max} waiting': '{max}개 중 {n}개 대기 중', 'Waiting in the queue': '대기열에서 기다리는 것',
+  '{n} queued videos were removed from the queue.': '대기열에 있던 영상 {n}개를 뺐어요.', '{n} queued images were removed from the queue.': '대기열에 있던 이미지 {n}개를 뺐어요.',
+  '“{title}” couldn’t start': '“{title}”을(를) 시작하지 못했어요', 'It was removed from the queue.': '대기열에서 뺐어요.',
+  'Started “{title}” from the queue.': '대기열에서 “{title}”을(를) 시작했어요.', 'Next up': '다음 차례', '#{n} in line': '{n}번째',
+  'Remove {title} from the queue': '대기열에서 {title} 빼기', 'Remove|queue': '빼기',
+  'The queue runs while this tab stays open — everything is made on this device, one at a time.': '대기열은 이 탭이 열려 있는 동안만 돌아요 — 모두 이 기기에서 하나씩 만들어요.',
+  'These were waiting when the tab closed. Start them here; they run while this tab stays open.': '탭을 닫을 때 기다리던 것들이에요. 여기서 시작하면 이 탭이 열려 있는 동안 돌아요.',
+  'Start the queue': '대기열 시작', 'Clear the queue': '대기열 비우기', 'Add to queue': '대기열에 넣기',
+  '“{title} · {aspect}” is still rendering ({pct}%). Add this one to the queue and it starts when that one is done.': '“{title} · {aspect}”을(를) 아직 만들고 있어요({pct}%). 이것을 대기열에 넣으면 그게 끝난 뒤 시작해요.',
+  '“{title} · {aspect}” is still rendering ({pct}%), and the queue is full ({max}). Remove one from the queue or wait.': '“{title} · {aspect}”을(를) 아직 만들고 있고({pct}%), 대기열도 가득 찼어요({max}개). 대기열에서 하나를 빼거나 기다려 주세요.',
+  'Added to the queue': '대기열에 넣었어요', 'The queue is full': '대기열이 가득 찼어요', 'It starts when “{title}” is done.': '“{title}”이(가) 끝나면 시작해요.',
+  'Try again: {title}': '다시 시도: {title}', 'Try again starts a new one with the same work and settings.': '다시 시도하면 같은 작품 · 같은 설정으로 새로 만들어요.',
+  'That media job wasn’t found.': '그 미디어 작업을 찾을 수 없어요.', 'Only a stopped or failed one can be tried again.': '멈췄거나 실패한 것만 다시 시도할 수 있어요.',
 };

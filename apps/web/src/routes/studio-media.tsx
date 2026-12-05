@@ -1,19 +1,24 @@
 // Studio › Media (MED10 목록 · MED11 빈 화면 · MED18 무료 한도 · MEDM01): 만든 이미지 · 회전 영상, 이번 달 사용량.
-// 파일은 서버에 없다 — 작은 그림 · 내려받기는 이 기기의 브라우저 저장소(lib/media/store)에서. 만드는 중이면 몇 초마다 진행을 다시 읽는다
+// 파일은 서버에 없다 — 작은 그림 · 내려받기는 이 기기의 브라우저 저장소(lib/media/store)에서. 만드는 중이면 몇 초마다 진행을 다시 읽는다.
+// 실패 · 끊김 · 취소된 것은 카드에서 바로 "Try again"(같은 설정, retryMedia) — 다른 것을 만드는 중이면 대기열에 넣을 수 있다 (lib/media/queue)
 import { Award, Box, Clapperboard, Clock, Download, Image as ImageIcon, MoreHorizontal, Play, Plus, RefreshCw, Video } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
-import { Alert, DropdownMenu, IconButton, MenuItem, Progress, Tag } from 'ultima-ds';
-import { mediaDownloaded } from '@/actions/media';
+import { Alert, Button, DropdownMenu, IconButton, MenuItem, Progress, Tag, useToast } from 'ultima-ds';
+import { mediaDownloaded, retryMedia } from '@/actions/media';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { QueueOffer, QueuePanel } from '@/components/media/Queue';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
+import { enqueue } from '@/lib/media/queue';
+import { startRun } from '@/lib/media/runner';
 import { fileName, getResult, localResults, saveFile } from '@/lib/media/store';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { MEDIA_ASPECTS, MEDIA_CONFIG } from '@api/lib/media-config';
-import type { MediaJobRow } from '@api/lib/media-jobs';
+import { useRoot } from '@/lib/root';
+import { MEDIA_ASPECTS, MEDIA_CONFIG, type MediaFormat } from '@api/lib/media-config';
+import type { ActiveJob, MediaJobRow } from '@api/lib/media-jobs';
 import type { MediaUsage } from '@api/lib/media-limits';
 import { turntable } from '@api/lib/media-layout';
 import type { load } from '@api/loaders/studio-media';
@@ -38,8 +43,10 @@ const statusOf = (t: T, j: MediaJobRow) => j.status === 'rendering' ? <Tag color
   : j.status === 'ready' ? <Tag color="success" dot>{t('Ready')}</Tag> : j.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : <Tag color="neutral" dot>{t('Stopped')}</Tag>;
 
 export default function StudioMedia() {
-  const { jobs, usage } = useLoaderData<typeof clientLoader>();
-  const t = useT(); const router = useRouter(); const sp = useSearchParams();
+  const { jobs, usage, creator } = useLoaderData<typeof clientLoader>();
+  const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast(); const { viewer } = useRoot();
+  const [retrying, setRetrying] = useState<string | null>(null); const inflight = useRef(false);
+  const [offer, setOffer] = useState<{ job: MediaJobRow; active: ActiveJob } | null>(null);
   const [local, setLocal] = useState<Map<string, { thumb: string | null; at: number }>>(new Map());
   useEffect(() => { void localResults().then(setLocal); }, [jobs]);
   // 만드는 중인 것이 있으면 진행을 다시 읽는다
@@ -54,6 +61,28 @@ export default function StudioMedia() {
   const download = async (j: MediaJobRow) => {
     const r = await getResult(j.id); if (!r) return;
     saveFile(r.blob, fileName(j.work?.title ?? 'lefa-media', j.aspect, j.format)); void mediaDownloaded(j.id);
+  };
+  const labelsOf = (title: string) => ({ title, byline: t('by {name}', { name: creator }) });
+  /** Try again: 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업 (서버가 다시 확인한다). 누르는 동안 버튼을 막는다 — 두 번 눌려도 서버가 하나만 시작한다 */
+  const retry = async (j: MediaJobRow) => {
+    if (!j.work || inflight.current) return;
+    inflight.current = true; setRetrying(j.id); setOffer(null);
+    try {
+      const r = await retryMedia(j.id);
+      if ('error' in r) {
+        if (r.code === 'busy' && r.active) setOffer({ job: j, active: r.active });
+        else toast({ title: t(r.error), tone: 'danger' });
+        return;
+      }
+      startRun({ id: r.jobId, token: r.token, kind: j.kind, aspect: j.aspect, format: j.format as MediaFormat, revisionId: r.revisionId, settings: j.settings, labels: labelsOf(j.work.title), title: j.work.title });
+      router.push(`/studio/media/${r.jobId}`);
+    } finally { inflight.current = false; setRetrying(null); }
+  };
+  const queueOffer = () => {
+    const j = offer?.job; setOffer(null);
+    if (!j?.work || !viewer) return;
+    const ok = enqueue(viewer.id, { projectId: j.work.id, kind: j.kind, aspect: j.aspect, format: j.format as MediaFormat, settings: j.settings, title: j.work.title, labels: labelsOf(j.work.title) });
+    toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
   const tabs: [string, string][] = [['', 'All'], ['images', 'Images'], ['videos', 'Videos']];
   return (
@@ -94,6 +123,9 @@ export default function StudioMedia() {
         </section>
       )}
 
+      {offer && <QueueOffer active={offer.active} onAdd={queueOffer} onClose={() => setOffer(null)} />}
+      <QueuePanel />
+
       {jobs.length === 0 ? <Empty /> : <>
         <div className="lf-row lf-row--between lf-row--wrap">
           <nav className="lf-mtabs" aria-label={t('Filter')}>
@@ -119,7 +151,6 @@ export default function StudioMedia() {
                     <span className="lf-row" style={{ gap: 2 }}>
                       {j.status === 'rendering' && <Link href={href} className="lf-mcard__open">{t('Open')}</Link>}
                       {j.status === 'ready' && <IconButton variant="ghost" size="sm" icon={<Download size={16} />} aria-label={l ? t('Download') : t('Not on this device')} disabled={!l} onClick={() => download(j)} />}
-                      {j.status === 'failed' && j.work && <LinkButton href={`/studio/media/new?work=${j.work.id}&from=${j.id}&kind=${j.kind}`} size="sm" icon={<RefreshCw size={14} />}>{t('Retry')}</LinkButton>}
                       {j.work && (
                         <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: j.work.title })} />}>
                           <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
@@ -129,6 +160,10 @@ export default function StudioMedia() {
                     </span>
                   </div>
                   {j.status === 'rendering' && <Progress value={j.progress} label={t('Progress')} />}
+                  {(j.status === 'failed' || j.status === 'interrupted' || j.status === 'cancelled') && j.work && (
+                    <Button size="sm" variant="secondary" fullWidth leadingIcon={<RefreshCw size={14} />} loading={retrying === j.id} disabled={!!retrying} onClick={() => retry(j)}
+                      aria-label={t('Try again: {title}', { title: `${j.work.title} · ${j.kind === 'video' ? t('Turntable') : t('Image')} ${j.aspect}` })}>{t('Try again')}</Button>
+                  )}
                   <span className="lf-caption">{j.status === 'failed' ? t(j.error ?? 'Something went wrong.') : j.status === 'interrupted' ? t('The tab was closed before it finished') : j.status === 'cancelled' ? t('Cancelled') : t.ago(j.createdAt)}</span>
                 </div>
               </li>
