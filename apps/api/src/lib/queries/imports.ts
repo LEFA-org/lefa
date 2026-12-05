@@ -2,11 +2,12 @@
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { importGroups, importItems, importJobs, projects, projectSources, type ImportAiState, type ImportItemAi } from '@lefa/db';
 import { db } from '../db';
+import { groupSource } from '../import/run';
 import { mediaUrl } from '../storage';
 
 export type ImportJobRow = {
   id: string; source: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; title: string; status: string; step: string;
-  stats: { ai?: ImportAiState; found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; account?: string | null; tempCleared?: boolean };
+  stats: { ai?: ImportAiState; found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; account?: string | null; tempCleared?: boolean; sources?: Record<string, string | null> };
   error: string | null; createdAt: string; completedAt: string | null; targetProjectId: string | null;
 };
 const toJob = (j: typeof importJobs.$inferSelect): ImportJobRow => ({
@@ -44,6 +45,8 @@ export type ImportItemView = {
 export type ImportGroupView = {
   id: string; title: string; description: string; category: string; tags: string[]; mode: 'project' | 'post' | 'existing'; targetProjectId: string | null;
   coverKey: string | null; suggested: boolean; ai: boolean; status: string; error: string | null; projectId: string | null; postId: string | null;
+  /** 원본 출처 링크 (IMP-06): 검토에서 고친 것, 아니면 기본값(Instagram 게시물 · 계정 주소). 없으면 null */
+  source: string | null;
 };
 
 export async function importJobDetail(userId: string, id: string) {
@@ -66,6 +69,7 @@ export async function importJobDetail(userId: string, id: string) {
     groups: groups.map((g): ImportGroupView => ({
       id: g.id, title: g.title, description: g.description, category: g.category, tags: g.tags, mode: g.mode as ImportGroupView['mode'], targetProjectId: g.targetProjectId,
       coverKey: g.coverKey, suggested: g.suggested, ai: g.ai, status: g.status, error: g.error, projectId: g.projectId, postId: g.postId,
+      source: groupSource(job, g.id, items.filter((i) => i.groupId === g.id && i.selected)),
     })),
   };
 }

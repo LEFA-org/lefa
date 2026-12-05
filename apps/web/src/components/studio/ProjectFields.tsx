@@ -135,6 +135,8 @@ export function PermissionFields({ p, form }: { p: ProjectPermissions; form?: st
       <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.">
         <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label={t('Download the model file')}><option value="not_shared">{t('Not shared')}</option><option value="everyone">{t('Anyone can download')}</option></NativeSelect>
       </Row>
+      {/* SHW-10: 원본 내려받기는 막아도, 브라우저에서 보이는 3D는 완전히 막을 수 없다 */}
+      <p className="lf-caption">{t('This limits who can download the original file. A 3D model that people can view in a browser can still be copied by someone determined, so only publish what you are comfortable showing.')}</p>
       <Row title="Download instructions and parts list" help="The PDF and a CSV of the parts"><Switch name="allowDownloads" form={form} defaultChecked={p.allowDownloads} aria-label={t('Allow downloads')} /></Row>
       <Row title="Others may build and show it" help="A copy built from your instructions, shown with credit"><Switch name="allowBuilds" form={form} defaultChecked={p.allowBuilds !== false} aria-label={t('Others may build and show it')} /></Row>
       <Row title="Sell instructions or parts" help="Not available yet. Uploading photos or a model never lets anyone sell them."><Tag color="neutral">{t('Off')}</Tag></Row>

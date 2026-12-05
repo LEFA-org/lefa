@@ -304,6 +304,13 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | PT05-R 다름 | Human | 프레임의 "It's linked to @brickdan on Lefa"는 만들지 않음(주인을 알려 줌), "Not your project"는 Parts 탭이 아니라 Settings › Connections에 |
 | 남은 것 | Partial | Lefa가 멈춘(review) 초대 링크를 Ops에서 보는 화면 없음(주인은 지우고 새로 만든다), 초대 숫자(5 · 50 · 90일 · 3 · 7일)는 사람이 정함, CSV 머리 · 항목 이름은 영어만 |
 
+## Creator Growth P0 빈 곳 (IMP-06 · SHW-10) — 브랜치 `p0-import-source-notice` (2026-12-05, 아직 main 아님)
+
+| ID | 상태 | 내용 |
+| --- | --- | --- |
+| IMP-06 | Done | 가져오기 검토에서 새 작품마다 "Original source" 링크를 고치거나 비운다(Instagram은 첫 게시물 · 계정 주소가 먼저 들어 있다, 내 파일은 비어 있다). 마이그레이션 없음 — 고친 값은 `import_jobs.stats.sources`(묶음 id → 주소 · null), 만들 때 `project_sources` 한 줄. 서버가 `lib/link-policy` `checkLinkUrl`(https만 · IP · 내부망 · 계정 정보 거절) + `normalizeUrl`로 확인, 틀리면 그 칸에 알리고 아무것도 만들지 않는다. 게시물 묶음 · 기존 작품에 더하기는 원래 출처 그대로. 권리 확인 · "Instagram 게시물은 바로 공개"는 그대로. 테스트 `import-source.int.test.ts`, E2E 59 |
+| SHW-10 | Done | 원본 파일 막기는 이미 서버(`routes/source-file.ts`). 고지만 더함: 편집기 Publish 탭의 "Download the model file" 아래 한 줄(브라우저에서 보이는 3D는 마음먹은 사람이 복사할 수 있다), 공개 작품 페이지 License & use 카드에 한 줄 — 방문자가 3D를 볼 수 있고 `viewModel`이 `nobody`가 아닐 때만. "완전히 막을 수 없다"까지만, 법적 약속 없음. E2E 59 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

@@ -892,7 +892,9 @@ export const importStatus = pgEnum('import_status', ['created', 'fetching', 'rea
 export type ImportAiState = { step: 'classify' | 'organize'; status: 'running' | 'done' | 'failed'; at: string; error?: string | null; groups?: number; grouped?: number; unsure?: number };
 /** 항목 하나의 AI 판단: lego가 null이면 확실하지 않음 */
 export type ImportItemAi = { lego: boolean | null; confidence: number; stage: 'finished' | 'wip' | 'other' };
-export type ImportStats = { ai?: ImportAiState; found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; archives?: string[]; account?: string | null; tempCleared?: boolean };
+export type ImportStats = { ai?: ImportAiState; found?: number; fetchFailed?: number; duplicates?: number; projects?: number; posts?: number; images?: number; failed?: number; progress?: number; stage?: string; archives?: string[]; account?: string | null; tempCleared?: boolean;
+  /** 검토(IMP-06)에서 고친 묶음의 원본 출처 — 묶음 id → 정리한 https 주소, null이면 뺐다. 없는 묶음은 기본값(첫 게시물 · 계정 주소) */
+  sources?: Record<string, string | null> };
 
 export const importJobs = pgTable('import_jobs', {
   id: id(),

@@ -274,4 +274,9 @@ export const importing: Catalog = {
   'Published post': '公開した投稿', 'Nothing could be created.': '何も作成できませんでした。',
   'Your Instagram posts are public now': 'Instagram の投稿が公開されました', 'Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your works are still drafts.': 'Lefa で誰でも見られます。Studio › 投稿 から非表示や削除ができます。作品はまだ下書きです。',
   'Go to my posts': '自分の投稿へ', 'Your works aren’t public yet': '作品はまだ公開されていません',
+  // レビュー · 元の投稿 (IMP-06)
+  'Original source': '元の投稿',
+  'Where these photos were first shared, shown on the work page. We filled in your Instagram link — change it to the exact post, or clear it to leave it off.': 'この写真を最初に公開した場所です。作品ページに表示されます。Instagram のリンクを入れてあります — 正確な投稿のリンクに変えるか、消すと表示しません。',
+  'A link to where you first shared this work, shown on the work page.': 'この作品を最初に公開した場所のリンクです。作品ページに表示されます。',
+  'Check the original source of {title}: {error}': '「{title}」の元の投稿を確認してください: {error}',
 };
