@@ -1,21 +1,26 @@
 // Studio › Media › 작업 (MED15 만드는 중 · MED16 다 됨 · MED17 실패 · MED19 끊김 · 비공개면 공유 끔 · MEDM03 · MEDM04).
 // 그리기는 시작한 탭이 한다(lib/media/runner) — 이 탭에 실행이 있으면 그 진행을, 없으면 서버의 상태를 보인다.
-// 같은 탭을 새로 고쳤다면(토큰은 남고 실행은 없다) 서버에 "끊김"을 알리고 다시 시작하게 한다 — 한도에 세지 않는다
+// 같은 탭을 새로 고쳤다면(토큰은 남고 실행은 없다) 서버에 "끊김"을 알리고 다시 시작하게 한다 — 한도에 세지 않는다.
+// "Try again"은 같은 설정으로 새 작업(retryMedia), 다른 것을 만드는 중이면 대기열에 넣을 수 있다 (lib/media/queue · components/media/Queue)
 import { AlertTriangle, CheckCircle2, Circle, CircleX, Clock, Download, Link2, Loader2, RefreshCw, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Collapsible, Progress, Tag, useToast } from 'ultima-ds';
-import { cancelMedia, mediaDownloaded, startMedia } from '@/actions/media';
+import { cancelMedia, mediaDownloaded, retryMedia, startMedia } from '@/actions/media';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { QueueOffer, QueuePanel } from '@/components/media/Queue';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
+import { enqueue } from '@/lib/media/queue';
 import { cancelRun, percent, reportOrphan, runOf, startRun, subscribe, type RunState } from '@/lib/media/runner';
 import { fileName, getResult, saveFile } from '@/lib/media/store';
 import { useRouter } from '@/lib/navigation';
-import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { useRoot } from '@/lib/root';
+import { MEDIA_CONFIG, type MediaFormat } from '@api/lib/media-config';
+import type { ActiveJob } from '@api/lib/media-jobs';
 import { turntable } from '@api/lib/media-layout';
 import type { load } from '@api/loaders/studio-media-job';
 
@@ -27,8 +32,10 @@ const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); re
 
 export default function MediaJob() {
   const d = useLoaderData<typeof clientLoader>();
-  const { job, work } = d;
-  const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm();
+  const { job } = d;
+  const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm(); const { viewer } = useRoot();
+  const [pending, setPending] = useState(false); const inflight = useRef(false);
+  const [offer, setOffer] = useState<{ active: ActiveJob; smaller: boolean } | null>(null);
   const [run, setRun] = useState<RunState | null>(null);
   const [orphan, setOrphan] = useState(false);
   const [file, setFile] = useState<{ blob: Blob; url: string } | null>(null);
@@ -78,13 +85,29 @@ export default function MediaJob() {
     if (!(await confirm({ title: t('Stop making this video?'), description: t('What’s rendered so far is discarded. It doesn’t count toward your limit.'), confirmLabel: t('Stop'), cancelLabel: t('Keep rendering') }))) return;
     cancelRun(job.id); await cancelMedia(job.id); router.refresh();
   };
-  /** 같은 설정으로 다시 (smaller: 짧은 변 720) */
+  /** Try again: 같은 설정으로 새 작업 (retryMedia — 서버가 이 작업의 설정을 읽는다). smaller: 짧은 변 720으로 바꿔 새로 시작 */
+  const settingsFor = (smaller: boolean) => ({ ...job.settings, smaller: smaller || job.settings.smaller });
+  const labels = { title, byline: t('by {name}', { name: d.creator }) };
   const again = async (smaller = false) => {
-    if (!job.work || !job.revisionId || !work?.revisionId) { router.push('/studio/media/new'); return; }
-    const r = await startMedia({ projectId: job.work.id, kind: job.kind, aspect: job.aspect, format: job.format as never, settings: { ...job.settings, smaller: smaller || job.settings.smaller } });
-    if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); if (r.code === 'busy' && r.active) router.push(`/studio/media/${r.active.id}`); return; }
-    startRun({ id: r.jobId, token: r.token, kind: job.kind, aspect: job.aspect, format: job.format as never, revisionId: work.revisionId, settings: { ...job.settings, smaller: smaller || job.settings.smaller }, labels: { title, byline: t('by {name}', { name: d.creator }) }, title });
-    router.push(`/studio/media/${r.jobId}`);
+    if (!job.work) { router.push('/studio/media/new'); return; }
+    if (inflight.current) return;
+    inflight.current = true; setPending(true); setOffer(null);
+    try {
+      const r = smaller ? await startMedia({ projectId: job.work.id, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(true) }) : await retryMedia(job.id);
+      if ('error' in r) {
+        if (r.code === 'busy' && r.active) setOffer({ active: r.active, smaller });
+        else toast({ title: t(r.error), tone: 'danger' });
+        return;
+      }
+      startRun({ id: r.jobId, token: r.token, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, revisionId: r.revisionId, settings: settingsFor(smaller), labels, title });
+      router.push(`/studio/media/${r.jobId}`);
+    } finally { inflight.current = false; setPending(false); }
+  };
+  const queueOffer = () => {
+    const smaller = offer?.smaller ?? false; setOffer(null);
+    if (!job.work || !viewer) return;
+    const ok = enqueue(viewer.id, { projectId: job.work.id, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(smaller), title, labels });
+    toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
 
   const status = run && !['ready', 'failed', 'cancelled'].includes(run.stage) ? 'rendering' : job.status;
@@ -111,6 +134,7 @@ export default function MediaJob() {
         </div>
 
         <aside className="lf-stack lf-mjob__side" style={{ gap: 12 }}>
+          {offer && <QueueOffer active={offer.active} onAdd={queueOffer} onClose={() => setOffer(null)} />}
           {status === 'rendering' && (run ? <>
             <section className="lf-mpanel" aria-live="polite">
               <h1 className="lf-h2">{job.kind === 'video' ? t('Making your video') : t('Making your image')}</h1>
@@ -181,8 +205,8 @@ export default function MediaJob() {
             </Alert>
             <section className="lf-mpanel">
               <h2 className="lf-mpanel__title">{t('What you can do')}</h2>
-              <Button variant="primary" fullWidth leadingIcon={<RefreshCw size={16} />} onClick={() => again()}>{t('Try again')}</Button>
-              {job.kind === 'video' && !job.settings.smaller && <Button variant="secondary" fullWidth onClick={() => again(true)}>{t('Try a smaller size')}</Button>}
+              <Button variant="primary" fullWidth leadingIcon={<RefreshCw size={16} />} loading={pending} disabled={pending} onClick={() => again()} data-testid="media-retry">{t('Try again')}</Button>
+              {job.kind === 'video' && !job.settings.smaller && <Button variant="secondary" fullWidth disabled={pending} onClick={() => again(true)}>{t('Try a smaller size')}</Button>}
               {job.kind === 'video' && job.work && <LinkButton href={editHref('&kind=image')} variant="ghost" full>{t('Make an image instead')}</LinkButton>}
               <p className="lf-caption">{t('Closing other tabs and apps helps. A smaller size uses less memory.')}</p>
             </section>
@@ -196,8 +220,10 @@ export default function MediaJob() {
               {status === 'cancelled' ? t('You stopped this one. Nothing was saved and it didn’t count toward your limit.') : t('The tab was closed while it was rendering. Nothing was saved and it didn’t count toward your limit.')}
             </Alert>
             {orphan && <p className="lf-caption">{t('This tab was reloaded, so the render stopped.')}</p>}
-            <div className="lf-row"><Button variant="secondary" leadingIcon={<RefreshCw size={16} />} onClick={() => again()}>{t('Start again')}</Button>{job.work && <LinkButton href={editHref(`&kind=${job.kind}`)} variant="ghost">{t('Edit settings')}</LinkButton>}</div>
+            <div className="lf-row lf-row--wrap"><Button variant="primary" leadingIcon={<RefreshCw size={16} />} loading={pending} disabled={pending} onClick={() => again()} data-testid="media-retry">{t('Try again')}</Button>{job.work && <LinkButton href={editHref(`&kind=${job.kind}`)} variant="ghost">{t('Edit settings')}</LinkButton>}</div>
+            <p className="lf-caption">{t('Try again starts a new one with the same work and settings.')}</p>
           </>}
+          <QueuePanel />
         </aside>
       </div>
     </div>

@@ -1,5 +1,6 @@
 // Studio › Media › New media: 작품 고르기 (MED12) → 이미지 · 회전 영상 (MED13 · MED14 · MEDM02).
-// 이미지는 이 화면의 미리보기 뷰어로 바로 만들어 내려받고, 영상은 서버에 자리를 잡은 뒤 작업 화면(/studio/media/:id)에서 만든다
+// 이미지는 이 화면의 미리보기 뷰어로 바로 만들어 내려받고, 영상은 서버에 자리를 잡은 뒤 작업 화면(/studio/media/:id)에서 만든다.
+// 다른 것을 만드는 중이면(busy) 만들기 버튼이 "Add to queue"가 된다 — 걸어 둔 것은 그것이 끝나면 차례로 시작한다 (lib/media/queue)
 import { ArrowRight, Box, ChevronLeft, Loader2, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLoaderData } from 'react-router';
@@ -8,12 +9,15 @@ import { cancelMedia, failMedia, finishMedia, mediaDownloaded, startMedia } from
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { Editor, type MakeInput } from '@/components/media/Editor';
+import { QueuePanel } from '@/components/media/Queue';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
+import { QUEUE_MAX, enqueue, useMediaQueue } from '@/lib/media/queue';
 import { startRun } from '@/lib/media/runner';
 import { fileName, saveFile, saveResult, thumbOf } from '@/lib/media/store';
 import { useRouter, useSearchParams } from '@/lib/navigation';
+import { useRoot } from '@/lib/root';
 import type { ActiveJob, MediaWork } from '@api/lib/media-jobs';
 import type { MediaKind } from '@api/lib/media-config';
 import { outputSize } from '@api/lib/media-layout';
@@ -87,8 +91,9 @@ function Pick({ d }: { d: Data }) {
 }
 
 function Edit({ d }: { d: Data & { work: MediaWork } }) {
-  const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
+  const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast(); const { viewer } = useRoot();
   const w = d.work; const usage = d.usage!;
+  const queueFull = useMediaQueue(viewer?.id ?? null).items.length >= QUEUE_MAX;
   const kind: MediaKind = sp.get('kind') === 'video' || (!sp.get('kind') && d.from?.kind === 'video') ? 'video' : 'image';
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<ActiveJob | null>(d.active);
@@ -108,18 +113,26 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
   );
 
   const make = async (m: MakeInput) => {
+    // 다른 것을 만드는 중인 걸 이미 알고 눌렀다 = "Add to queue". 그래도 먼저 시작해 본다 (그 사이 끝났으면 바로 만든다)
+    const queueing = !!active;
     setBusy(true); setLimitHit(false);
+    const labels = { title: w.title, byline: t('by {name}', { name: d.creator }) };
     try {
       const r = await startMedia({ projectId: w.id, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings });
       if ('error' in r) {
-        if (r.code === 'busy' && r.active) setActive(r.active);
-        else if (r.code === 'limit') setLimitHit(true);
+        if (r.code === 'busy' && r.active) {
+          setActive(r.active);
+          if (queueing && viewer) {
+            const ok = enqueue(viewer.id, { projectId: w.id, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, title: w.title, labels });
+            toast(ok ? { title: t('Added to the queue'), description: t('It starts when “{title}” is done.', { title: r.active.title }), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
+          }
+        } else if (r.code === 'limit') setLimitHit(true);
         else toast({ title: t(r.error), tone: 'danger' });
         return;
       }
-      const labels = { title: w.title, byline: t('by {name}', { name: d.creator }) };
+      setActive(null);
       if (m.kind === 'video') {
-        startRun({ id: r.jobId, token: r.token, kind: 'video', aspect: m.aspect, format: m.format, revisionId: w.revisionId!, settings: m.settings, labels, title: w.title });
+        startRun({ id: r.jobId, token: r.token, kind: 'video', aspect: m.aspect, format: m.format, revisionId: r.revisionId, settings: m.settings, labels, title: w.title });
         router.push(`/studio/media/${r.jobId}`);
         return;
       }
@@ -150,9 +163,11 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
   const notices = <>
     {active && (
       <Alert tone="info" title={t('One at a time')} actions={<><LinkButton href={`/studio/media/${active.id}`} size="sm">{t('Open it')}</LinkButton><Button size="sm" variant="ghost" onClick={stopActive}>{t('Cancel it and start')}</Button></>}>
-        {t('“{title} · {aspect}” is still rendering ({pct}%). Wait for it or cancel it to start this one.', { title: active.title, aspect: active.aspect, pct: active.progress })}
+        {queueFull ? t('“{title} · {aspect}” is still rendering ({pct}%), and the queue is full ({max}). Remove one from the queue or wait.', { title: active.title, aspect: active.aspect, pct: active.progress, max: QUEUE_MAX })
+          : t('“{title} · {aspect}” is still rendering ({pct}%). Add this one to the queue and it starts when that one is done.', { title: active.title, aspect: active.aspect, pct: active.progress })}
       </Alert>
     )}
+    <QueuePanel />
     {(over || limitHit) && (
       <Alert tone="warning" title={kind === 'video' ? t('You’ve made all {n} videos for this month', { n: u.limit ?? 0 }) : t('You’ve made all {n} images for this month', { n: u.limit ?? 0 })}>
         {t('Your limit resets on {date}. Downloads of what you already made still work.', { date: t.date(u.resetsAt, { month: 'short', day: 'numeric' }) })}
@@ -184,7 +199,7 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
         {busy && <Loader2 size={16} className="lf-spin" aria-label={t('Working…')} />}
       </div>
       <Editor key={w.id} mode="studio" kind={kind} onKind={setKind} work={{ id: w.id, title: w.title, revisionId: w.revisionId!, camera: w.camera, parts: w.parts }} creator={d.creator}
-        initial={initial} workPanel={workPanel} notices={notices} usage={usageLine} busy={busy} disabled={over || !!active}
+        initial={initial} workPanel={workPanel} notices={notices} usage={usageLine} busy={busy} disabled={over || (!!active && queueFull)} queue={!!active}
         onMake={make} onCancel={() => router.push('/studio/media')} />
     </div>
   );

@@ -1,5 +1,6 @@
 // Media Lab (S2 · MED-01 ~ 07 · GLB-07) 통합 테스트 (lefa_test DB, 실제 웹 경로 /api/rpc/media · /api/load):
 // 시작 → 끝 = 이번 달에 셈, 실패 · 취소 · 끊김은 세지 않음, 같은 토큰 다시 쓰기 · 동시에 여러 번 시작 · 남의 작업 · 남의 작품 · 한도 넘기기를 서버가 막는다,
+// "Try again"(retryMedia)은 같은 설정으로 새 작업 — 두 번 눌러도 하나, 한도는 그대로,
 // 로그인 없는 샘플 체험은 샘플 작품만 · 하루 횟수, media_rendered · media_downloaded는 서버가 한 번씩 남긴다
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
@@ -118,6 +119,74 @@ describe.skipIf(!url)('media lab', () => {
     expect(many.filter((r) => r.ok)).toHaveLength(1);
     expect(many.filter((r) => r.code === 'busy')).toHaveLength(5);
     expect(await jobs(who.a)).toHaveLength(1);
+  });
+
+  it('Try again starts a new job with the same work, kind, aspect, format and settings — only for failed, interrupted or cancelled ones', async () => {
+    const settings = { background: 'studio_dark', text: { title: false, byline: true, position: 'top_left' }, camera: { position: [1, 2, 3], target: [0, 0, 0], fov: 40 }, speed: 'fast', clockwise: false, smaller: true };
+    const first = await start(who.a, proj.model, 'video', { aspect: '16:9', format: 'webm', settings });
+    expect(first).toMatchObject({ ok: true, revisionId: expect.any(String) });
+    // 아직 만드는 중 · 다 된 것은 다시 할 것이 없다
+    expect(await rpc('retryMedia', [first.jobId], who.a)).toMatchObject({ code: 'bad_input' });
+    expect(await rpc('failMedia', [first.token, 'This device ran out of memory while encoding.'], who.a)).toEqual({ ok: true });
+    const again = await rpc('retryMedia', [first.jobId], who.a);
+    expect(again).toMatchObject({ ok: true, revisionId: first.revisionId, usage: { kind: 'video', used: 1 } });
+    expect(again.jobId).not.toBe(first.jobId);
+    expect(again.token).not.toBe(first.token);
+    const rows = Object.fromEntries((await jobs(who.a)).map((j) => [j.id, j]));
+    const [was, now] = [rows[first.jobId]!, rows[again.jobId]!];
+    expect(now).toMatchObject({ projectId: was.projectId, revisionId: was.revisionId, kind: 'video', aspect: '16:9', format: 'webm', status: 'rendering', progress: 0, error: null });
+    expect(now.settings).toEqual(was.settings);
+    expect(now.settings).toEqual(settings);
+    expect(was.status).toBe('failed'); // 실패한 것은 그대로 남는다
+    // 새 작업은 보통 작업처럼 끝낸다
+    expect(await finish(who.a, again.token, 'webm')).toEqual({ ok: true });
+    expect(await rpc('retryMedia', [again.jobId], who.a)).toMatchObject({ code: 'bad_input' }); // 다 된 것
+    // 취소한 것 · 탭을 닫아 끊긴 것(소식이 끊긴 rendering)도 다시 할 수 있다
+    const c = await start(who.a); await rpc('cancelMedia', [c.jobId], who.a);
+    const c2 = await rpc('retryMedia', [c.jobId], who.a);
+    expect(c2).toMatchObject({ ok: true });
+    await db.update(t.mediaJobs).set({ heartbeatAt: new Date(Date.now() - MEDIA_CONFIG.staleAfterMs - 5_000) }).where(o.eq(t.mediaJobs.id, c2.jobId));
+    expect(await rpc('retryMedia', [c2.jobId], who.a)).toMatchObject({ ok: true });
+    expect((await jobs(who.a)).find((j) => j.id === c2.jobId)!.status).toBe('interrupted');
+    // 남의 작업 · 엉뚱한 id · 로그인 없이는 안 된다
+    expect(await rpc('retryMedia', [first.jobId], who.b)).toMatchObject({ code: 'not_found' });
+    expect(await rpc('retryMedia', ['not-a-uuid'], who.a)).toMatchObject({ code: 'not_found' });
+    expect(await rpc('retryMedia', [first.jobId], null)).toMatchObject({ error: 'Log in first.' });
+    expect(await jobs(who.b)).toEqual([]);
+  });
+
+  it('Try again is safe against double clicks: parallel retries start exactly one job', async () => {
+    const f = await start(who.a, proj.model, 'video');
+    await rpc('failMedia', [f.token, 'x'], who.a);
+    const many = await Promise.all(Array.from({ length: 5 }, () => rpc('retryMedia', [f.jobId], who.a)));
+    const won = many.filter((r) => r.ok);
+    expect(won).toHaveLength(1);
+    expect(many.filter((r) => r.code === 'busy')).toHaveLength(4);
+    expect(many.find((r) => r.code === 'busy')).toMatchObject({ active: { id: won[0].jobId, kind: 'video' } });
+    const all = await jobs(who.a);
+    expect(all).toHaveLength(2);
+    expect(all.filter((j) => j.status === 'rendering')).toHaveLength(1);
+    // 그 사이에 다른 작업이 만드는 중이어도 busy — 대기열은 브라우저가 이 답을 보고 기다린다
+    expect(await rpc('retryMedia', [f.jobId], who.a)).toMatchObject({ code: 'busy', active: { id: won[0].jobId } });
+  });
+
+  it('Try again still respects the monthly limit, and failed or interrupted tries never count', async () => {
+    const lim = MEDIA_CONFIG.free.videosPerMonth;
+    await db.insert(t.mediaJobs).values(Array.from({ length: lim - 1 }, () => ({ userId: who.a.id, projectId: proj.model, kind: 'video' as const, format: 'mp4', aspect: '9:16', status: 'ready' as const, tokenHash: randomBytes(16).toString('hex') })));
+    const f = await start(who.a, proj.model, 'video');
+    await rpc('failMedia', [f.token, 'x'], who.a);
+    const i = await start(who.a, proj.model, 'video');
+    expect(await rpc('interruptMedia', [i.token], who.a)).toEqual({ ok: true });
+    expect((await usage(who.a)).video.used).toBe(lim - 1); // 실패 · 끊김은 세지 않는다
+    const r = await rpc('retryMedia', [f.jobId], who.a);
+    expect(r).toMatchObject({ ok: true, usage: { used: lim, limit: lim } });
+    expect(await finish(who.a, r.token, 'mp4')).toEqual({ ok: true });
+    expect((await usage(who.a)).video.used).toBe(lim);
+    // 한도를 다 쓴 뒤의 다시 하기는 막힌다 (새 작업도 생기지 않는다)
+    const count = (await jobs(who.a)).length;
+    expect(await rpc('retryMedia', [i.jobId], who.a)).toMatchObject({ code: 'limit', usage: { used: lim, limit: lim } });
+    expect(await rpc('retryMedia', [f.jobId], who.a)).toMatchObject({ code: 'limit' });
+    expect(await jobs(who.a)).toHaveLength(count);
   });
 
   it('the monthly limit holds: at the limit no start, parallel starts at limit−1 let one through, last month doesn’t count', async () => {
