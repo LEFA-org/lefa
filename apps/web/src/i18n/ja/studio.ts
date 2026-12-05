@@ -87,6 +87,8 @@ export const studio: Catalog = {
   'If hidden, the model still shows but part names and numbers don’t.': '非表示にしても、モデルは表示されますがパーツ名と番号は表示されません。',
   Followers: 'フォロワー', 'Followers only': 'フォロワーのみ', 'Only me': '自分のみ',
   'Download the model file': 'モデルファイルのダウンロード', 'The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.': 'アップロードした元のファイルです。ほかの人が Studio や Litor で開けます。表示とは別の設定です。',
+  // SHW-10 元のファイル · ブラウザの 3D についての注意
+  'This limits who can download the original file. A 3D model that people can view in a browser can still be copied by someone determined, so only publish what you are comfortable showing.': '元のファイルを誰がダウンロードできるかを決めます。ブラウザで見られる 3D モデルは、その気になればコピーされることがあります。見せてもよいものだけを公開してください。',
   'Not shared': '共有しない', 'Anyone can download': '誰でもダウンロード可',
   'Download instructions and parts list': '説明書とパーツリストのダウンロード', 'The PDF and a CSV of the parts': 'PDF とパーツの CSV', 'Allow downloads': 'ダウンロードを許可',
   'Others may build and show it': 'ほかの人が組み立てて見せてもよい', 'A copy built from your instructions, shown with credit': 'あなたの説明書で組み立てた作品を、クレジット付きで見せられます',

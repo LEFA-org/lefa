@@ -8,7 +8,7 @@ import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { Alert, Button, Checkbox, Field, Input, NativeSelect, Tab, TabList, Tabs, Tag, TagInput, Textarea, useToast } from '@/ui';
+import { Alert, Button, Checkbox, Field, Input, NativeSelect, Tab, TabList, TabPanel, Tabs, Tag, TagInput, Textarea, useToast } from '@/ui';
 import type { ImportItemView } from '@api/lib/queries/imports';
 import type { load } from '@api/loaders/studio-import-step';
 
@@ -18,10 +18,10 @@ export const clientLoader = apiClientLoader<typeof load>('studio-import-step');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Review');
 
-type Edit = { title: string; description: string; category: string; tags: string[] };
+type Edit = { title: string; description: string; category: string; tags: string[]; source: string };
 const hashtags = (s: string) => [...s.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) => m[1]!.toLowerCase());
 
-// IMP-08 검토 — 묶음마다 제목 · 설명 · 분류 · 태그. 3D · 부품 · 설명서가 없어도 된다
+// IMP-08 검토 — 묶음마다 제목 · 설명 · 분류 · 태그 · 원본 출처(새 작품만, IMP-06). 3D · 부품 · 설명서가 없어도 된다
 export default function ImportReview() {
   const { job, items, groups, categories, projects } = useLoaderData<typeof clientLoader>();
   const router = useRouter(); const t = useT(); const { toast } = useToast();
@@ -31,12 +31,13 @@ export default function ImportReview() {
   const [edits, setEdits] = useState<Record<string, Edit>>(() => Object.fromEntries(pending.map((g) => {
     const its = byGroup.get(g.id) ?? []; const cover = its.find((i) => i.media.some((m) => m.key === g.coverKey)) ?? its.find((i) => i.role === 'cover') ?? [...its].reverse().find((i) => i.role !== 'build_log') ?? its.at(-1);
     const text = (cover?.caption ?? '').replace(/#[\p{L}\p{N}_]+/gu, '').trim();
-    return [g.id, { title: g.title, description: g.description || (g.mode === 'post' ? its.map((i) => i.caption).join('\n\n') : text), category: g.category, tags: g.tags.length ? g.tags : [...new Set(its.flatMap((i) => hashtags(i.caption)))].filter((t) => !/^(lego|legos|moc|afol)$/.test(t)).slice(0, 6) }];
+    return [g.id, { title: g.title, description: g.description || (g.mode === 'post' ? its.map((i) => i.caption).join('\n\n') : text), category: g.category, tags: g.tags.length ? g.tags : [...new Set(its.flatMap((i) => hashtags(i.caption)))].filter((t) => !/^(lego|legos|moc|afol)$/.test(t)).slice(0, 6), source: g.source ?? '' }];
   })));
   const [tab, setTab] = useState(pending[0]?.id ?? '');
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
-  const set = (id: string, p: Partial<Edit>) => setEdits((e) => ({ ...e, [id]: { ...e[id]!, ...p } }));
+  const [sourceError, setSourceError] = useState<{ id: string; msg: string } | null>(null);
+  const set = (id: string, p: Partial<Edit>) => { setEdits((e) => ({ ...e, [id]: { ...e[id]!, ...p } })); if (p.source !== undefined && sourceError?.id === id) setSourceError(null); };
   const nProjects = pending.filter((g) => g.mode === 'project').length, nExisting = pending.filter((g) => g.mode === 'existing').length, nPosts = pending.filter((g) => g.mode === 'post').length;
   const allItems = pending.flatMap((g) => byGroup.get(g.id) ?? []);
   const photos = allItems.reduce((n, i) => n + i.media.length, 0), logs = allItems.filter((i) => i.role === 'build_log').length;
@@ -50,9 +51,15 @@ export default function ImportReview() {
     const fail = (msg: string) => { setError(msg); toast({ title: msg, tone: 'danger' }); };
     if (!rights) { fail(t('Confirm that you own or have permission to post these photos.')); return; }
     if (pending.some((g) => g.mode !== 'existing' && !edits[g.id]!.title.trim())) { fail(t('Every work needs a title.')); return; }
-    setBusy(true); setError(null);
-    const r = await createDrafts(job.id, pending.map((g) => ({ id: g.id, ...edits[g.id]! })), rights);
-    if (r?.error) { fail(r.error); setBusy(false); return; }
+    setBusy(true); setError(null); setSourceError(null);
+    // 원본 출처는 새 작품 묶음만 보낸다 (게시물 · 기존 작품에 더하기는 원래 출처 그대로)
+    const r = await createDrafts(job.id, pending.map((g) => { const { source, ...e } = edits[g.id]!; return { id: g.id, ...e, ...(g.mode === 'project' ? { source } : {}) }; }), rights);
+    if (r?.error) {
+      // 출처가 틀렸으면 그 작품 탭으로 가서 칸 아래에 알린다
+      if (r.field === 'source' && r.group) { setTab(r.group); setSourceError({ id: r.group, msg: t(r.error) }); fail(t('Check the original source of {title}: {error}', { title: edits[r.group]?.title || t('Untitled'), error: t(r.error) })); }
+      else fail(t(r.error));
+      setBusy(false); return;
+    }
     toast({ title: ig ? t('Creating and publishing your posts') : t('Creating your drafts'), description: t('You can leave this page — we’ll notify you when it’s done.'), tone: 'success' });
     router.push(`/studio/import/${job.id}/processing`);
   }
@@ -68,7 +75,6 @@ export default function ImportReview() {
       <StepHead step={3} title={t('Review your works')} sub={ig ? t('Check the details. Works are created as drafts — you publish them from Studio. Your Instagram posts are published right away.') : t('Check the details. Everything is created as a draft — you publish from Studio.')} />
       <Tabs value={tab} defaultValue={pending[0]!.id} onValueChange={setTab}>
         <TabList aria-label={t('Works')}>{pending.map((g) => { const into = projects.find((p) => p.id === g.targetProjectId)?.title; return <Tab key={g.id} value={g.id}>{g.mode === 'existing' ? (into ? t('Adds to {title}', { title: into }) : t('Adds to a work')) : edits[g.id]!.title || t('Untitled')}</Tab>; })}</TabList>
-      </Tabs>
       {pending.filter((g) => g.id === tab).map((g) => {
         const its = byGroup.get(g.id) ?? []; const e = edits[g.id]!;
         const cover = its.find((i) => i.media.some((m) => m.key === g.coverKey)) ?? its.find((i) => i.role === 'cover') ?? [...its].reverse().find((i) => i.role !== 'build_log') ?? its.at(-1);
@@ -76,9 +82,9 @@ export default function ImportReview() {
         const gallery = its.filter((i) => (i.role !== 'build_log' || i.alsoGallery)).flatMap((i) => i.media);
         const log = its.filter((i) => i.role === 'build_log' || i.alsoBuildLog);
         const posts = its.filter((i) => i.role === 'post' && !i.alsoBuildLog); // 역할이 Post인 항목마다 프로젝트의 초안 글 하나 (제작 기록으로 합친 것은 아래 글 하나)
-        if (g.mode === 'existing') return <MergeSummary key={g.id} its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} />;
+        if (g.mode === 'existing') return <TabPanel key={g.id} value={g.id}><MergeSummary its={its} dest={projects.find((p) => p.id === g.targetProjectId) ?? null} room={roomOf(g)} source={job.source} account={job.stats.account ?? null} /></TabPanel>;
         return (
-          <div key={g.id} className="lf-im-review">
+          <TabPanel key={g.id} value={g.id}><div className="lf-im-review">
             <div className="lf-stack" style={{ gap: 8, minWidth: 0 }}>
               <div className="lf-im-review__cover">{coverMedia && (coverMedia.video ? <video src={coverMedia.url} muted controls /> : <img src={coverMedia.url} alt="" />)}</div>
               <div className="lf-im-strip">{(g.mode === 'post' ? its.flatMap((i) => i.media) : gallery).filter((m) => m !== coverMedia).slice(0, 8).map((m) => <span key={m.key}>{m.video ? <video src={m.url} muted /> : <img src={m.url} alt="" />}</span>)}</div>
@@ -104,12 +110,21 @@ export default function ImportReview() {
                     ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
                 ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
+              {g.mode === 'project' && (
+                <Field label={t('Original source')} optional error={sourceError?.id === g.id ? sourceError.msg : undefined}
+                  helper={ig ? t('Where these photos were first shared, shown on the work page. We filled in your Instagram link — change it to the exact post, or clear it to leave it off.') : t('A link to where you first shared this work, shown on the work page.')}>
+                  <Input type="url" inputMode="url" value={e.source} maxLength={2000} placeholder="https://" onChange={(x) => set(g.id, { source: x.currentTarget.value })} />
+                </Field>
+              )}
               <span className="lf-row lf-caption" style={{ gap: 6 }}>{job.source === 'instagram' ? <Camera size={14} /> : <FolderUp size={14} />}
-                {job.source === 'instagram' ? `${t('Original source: Instagram')}${job.stats.account ? ` @${job.stats.account}` : ''} · ${t.plural(its.length, 'post')}${g.mode === 'post' ? '' : ` · ${t('shown on the work page')}`}` : t('From your files · {photos}', { photos: t.plural(its.length, 'photo') })}</span>
+                {job.source === 'instagram'
+                  ? (g.mode === 'post' ? `${t('Original source: Instagram')}${job.stats.account ? ` @${job.stats.account}` : ''} · ${t.plural(its.length, 'post')}` : `${t('From {items}', { items: t.plural(its.length, 'Instagram post') })}${job.stats.account ? ` · @${job.stats.account}` : ''}`)
+                  : t('From your files · {photos}', { photos: t.plural(its.length, 'photo') })}</span>
             </div>
-          </div>
+          </div></TabPanel>
         );
       })}
+      </Tabs>
       {ig && <Alert tone="warning" title={t('Your posts will be public right away')}>{t('Every post you import from Instagram is published on Lefa as soon as it’s created, and anyone can see it. Works stay drafts until you publish them. You can hide or delete any post later in Studio › Posts.')}</Alert>}
       <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own these photos, or have permission to post them on Lefa.')} />
       {error && <Alert tone="danger" title={error} />}

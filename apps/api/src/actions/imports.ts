@@ -9,14 +9,15 @@ import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { suggestGroups } from '@api/lib/import/group';
 import { cleanupImport, importedBefore, stashMedia } from '@api/lib/import/run';
 import { MAX_GALLERY } from '@api/lib/project-media';
-import { checkLink, linkLabel } from '@api/lib/links';
+import { checkLinkUrl } from '@api/lib/link-policy';
+import { checkLink, linkLabel, normalizeUrl } from '@api/lib/links';
 import { aiProvider } from '@api/lib/ai/provider';
 import { AI_RULES } from '@api/lib/ai/suggest';
 import { saveLink } from '@api/lib/project-links';
 import { uniqueSlug } from '@api/lib/projects';
 import { revalidatePath } from '@api/request';
 
-export type ImportResult = { ok?: boolean; error?: string; message?: string; id?: string; added?: number; skipped?: string[] } | undefined;
+export type ImportResult = { ok?: boolean; error?: string; message?: string; id?: string; added?: number; skipped?: string[]; group?: string; field?: 'source' } | undefined;
 type Source = 'instagram' | 'files';
 
 async function own(jobId: string) {
@@ -150,7 +151,8 @@ export async function saveOrganization(jobId: string, groups: GroupInput[], excl
   return { ok: true };
 }
 
-export type ReviewInput = { id: string; title: string; description: string; category: string; tags: string[] };
+/** source: 원본 출처 링크 (새 작품 묶음만). 빈 칸이면 뺀다, 없으면(undefined) 기본값 그대로 */
+export type ReviewInput = { id: string; title: string; description: string; category: string; tags: string[]; source?: string | null };
 
 /** 검토 (IMP-08) → 초안 만들기 시작 (IMP-09). 권한 확인이 있어야 한다 */
 export async function createDrafts(jobId: string, review: ReviewInput[], rightsConfirmed: boolean): Promise<ImportResult> {
@@ -158,6 +160,18 @@ export async function createDrafts(jobId: string, review: ReviewInput[], rightsC
   if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   if (!rightsConfirmed) return { error: 'Confirm that you own or have permission to post this content.' };
   if (o.j.status === 'processing') return { ok: true };
+  // 원본 출처 (IMP-06): 새 작품 묶음만. https · 공개 주소만 받고, 하나라도 틀리면 아무것도 만들지 않는다
+  const projectGroups = new Set((await db.select({ id: importGroups.id }).from(importGroups).where(and(eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending'), eq(importGroups.mode, 'project')))).map((g) => g.id));
+  const sources = { ...o.j.stats.sources };
+  for (const r of review) {
+    if (r.source === undefined || !projectGroups.has(r.id)) continue;
+    const raw = String(r.source ?? '').trim();
+    if (!raw) { sources[r.id] = null; continue; }
+    const c = checkLinkUrl(raw);
+    const url = c.ok ? normalizeUrl(c.url) : null;
+    if (!url) return { error: c.ok ? 'That doesn’t look like a web link.' : c.error, group: r.id, field: 'source' };
+    sources[r.id] = url;
+  }
   const room = await roomProblem(jobId, o.v.id);
   if (room) return { error: room };
   for (const r of review) {
@@ -165,7 +179,7 @@ export async function createDrafts(jobId: string, review: ReviewInput[], rightsC
       tags: [...new Set(r.tags.map((t) => t.toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 12) })
       .where(and(eq(importGroups.id, r.id), eq(importGroups.jobId, jobId), eq(importGroups.status, 'pending')));
   }
-  await db.update(importJobs).set({ status: 'processing', stats: { ...o.j.stats, progress: 0, stage: 'Waiting to start' }, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
+  await db.update(importJobs).set({ status: 'processing', stats: { ...o.j.stats, sources, progress: 0, stage: 'Waiting to start' }, updatedAt: new Date() }).where(eq(importJobs.id, jobId));
   await enqueue(db, 'import_process', { jobId });
   return { ok: true };
 }

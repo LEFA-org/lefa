@@ -232,7 +232,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
           </section>
         )}
         {sources.length > 0 && <OriginalSources sources={sources} has3d={has3d} hasParts={counts.parts > 0} />}
-        <LicenseCard p={p} />
+        <LicenseCard p={p} viewable={has3d && p.permissions.viewModel !== 'nobody'} />
       </aside>
 
       {counts.log > 0 && <section className="lf-proj-ov__log lf-stack" aria-label={t('Build Log')}>
@@ -534,7 +534,8 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
 
 
 /** 이용 허락 (Figma LIC02, 13-06): 보여 주는 것과 내려받기 · 만들어 보이기는 따로. 판매 권한은 주지 않는다 */
-function LicenseCard({ p }: { p: { id: string; permissions: { license: string; sourceFile: string; allowDownloads: boolean; allowBuilds?: boolean }; sourceDownload: boolean; rights: { at: string } | null } }) {
+/** viewable: 남도 3D로 볼 수 있다 — 그러면 브라우저에서 보이는 모델은 완전히 막을 수 없다고 한 줄 (SHW-10) */
+function LicenseCard({ p, viewable }: { p: { id: string; permissions: { license: string; sourceFile: string; allowDownloads: boolean; allowBuilds?: boolean }; sourceDownload: boolean; rights: { at: string } | null }; viewable: boolean }) {
   const t = useT();
   return (
     <section className="lf-panel lf-proj-card" aria-label={t('License and use')}>
@@ -545,6 +546,7 @@ function LicenseCard({ p }: { p: { id: string; permissions: { license: string; s
         <div><dt>{t('Instructions & parts list')}</dt><dd>{t(p.permissions.allowDownloads ? 'Free to download' : 'View only')}</dd></div>
         <div><dt>{t('Build and show your own')}</dt><dd>{t(p.permissions.allowBuilds === false ? 'Ask the creator' : 'Allowed, with credit')}</dd></div>
       </dl>
+      {viewable && <p className="lf-caption">{t('The 3D view is sent to your browser, so copying it can’t be fully prevented. The license still applies.')}</p>}
       <p className="lf-caption">{p.rights ? `${t('The creator confirmed they made this or may share it.')} ` : ''}{t('Showing a work on Lefa doesn’t let anyone sell copies, instructions or parts lists.')}</p>
     </section>
   );
