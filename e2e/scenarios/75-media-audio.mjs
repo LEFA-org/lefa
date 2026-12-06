@@ -2,7 +2,10 @@
 // Audio 패널: 빈 상태 "Add a music file" → 이 시나리오가 만든 2 s 사인파 WAV(외부 파일 없음)를 진짜 UI로 올린다 → 목록에 이름 · 길이 · 크기 →
 // Add(재생 헤드에서) → 타임라인의 음악 줄 · About this file("repeats to fill") → "Repeat to fill the clip" 끄기("plays once") → 저장 · 다시 열어도 꺼져 있다 →
 // 재생하면 미리보기 소리가 시작된다(AudioBufferSourceNode.start를 센다) → 내보내기: 음악 확인 상자 전에는 막힘, 이 브라우저는 음악을 넣을 수 있다 →
-// 3 s MP4를 실제로 만들어 받아 소리 트랙(mp4a · Opus)과 길이를 바이트로 확인 → 다른 계정은 파일을 못 듣는다(404) → axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px
+// 3 s MP4를 실제로 만들어 받아 소리 트랙(mp4a · Opus)과 길이를 바이트로 확인 → 다른 계정은 파일을 못 듣는다(404) → axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px.
+// 이 시나리오만의 새 계정으로 돈다 (앞 시나리오가 같은 계정의 이번 달 영상 한도를 다 쓴다) — e2e-*@lefa.local이라 끝나면 e2e:cleanup이 지운다
+import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
@@ -22,8 +25,16 @@ function sineWav(seconds = 2, rate = 44100) {
 export default {
   name: 'Media Lab v2 music: upload a WAV in the Audio panel, add it at the playhead, repeat switch, preview sound, a real MP4 with an audio track',
   tags: ['media', 'studio', 'a11y', 'mobile'],
-  async run({ p, b, base, expect, ready, artifacts }) {
+  async run({ b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
+    const sqlRun = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
+    const cookie = randomBytes(24).toString('base64url'); const stamp = Date.now();
+    sqlRun(`with u as (insert into users (email, password_hash, email_verified_at) values ('e2e-music-${stamp}@lefa.local', 'x', now()) returning id),
+      pr as (insert into profiles (user_id, display_name, handle) select id, 'Music Tester', 'e2e_mu_${stamp.toString(36)}' from u returning user_id)
+      insert into sessions (id, user_id, expires_at) select '${createHash('sha256').update(cookie).digest('hex')}', user_id, now() + interval '1 hour' from pr`);
+    const mine = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    await mine.addCookies([{ name: 'lefa_session', value: cookie, url: base }, { name: 'lefa_theme', value: 'dark', url: base }]);
+    const p = ready(await mine.newPage());
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/75-${n}.png` }); };
     const a11y = [];
     const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -194,6 +205,7 @@ export default {
     await p.waitForURL(/\/studio\/media$/);
     expect((await p.request.get(`${base}${fileUrl}`)).status() === 404, 'the music file is still there after deleting its only project');
 
-    expect(!a11y.length, `accessibility problems: ${a11y.join(" | ")}`);
+    await mine.close();
+    expect(!a11y.length, `accessibility problems: ${a11y.join(' | ')}`);
   },
 };
