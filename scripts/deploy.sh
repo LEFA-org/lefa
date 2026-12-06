@@ -142,7 +142,7 @@ deploy)
   done
   # LDraw 부품 라이브러리: 변환기(litor-pack)와 부품 카탈로그가 필요로 한다. 없으면 3D 올리기가 "no LDraw parts library"로 실패한다.
   # shared/ldraw에 한 번만 받고(LDRAW_DIR이 .env에 없으면 적는다), 새로 받았거나 카탈로그가 없으면 카탈로그를 만든다
-  LD="$(envget LDRAW_DIR .env)"
+  LD="$(envget LDRAW_DIR .env || true)" # 없으면 grep이 1을 돌려줘 set -e로 멈춘다
   if [ -z "$LD" ]; then LD="$DIR/shared/ldraw"; printf 'LDRAW_DIR=%s\n' "$LD" >> "$DIR/shared/.env"; say "설정: LDRAW_DIR=$LD"; fi
   NEWLD=""
   if [ ! -f "$LD/LDConfig.ldr" ]; then
