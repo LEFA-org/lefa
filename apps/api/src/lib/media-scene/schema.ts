@@ -180,7 +180,8 @@ class Checker {
   err(path: string, code: IssueCode, message: string) { this.issues.push({ path, code, severity: 'error', message }); }
   obj(path: string, x: unknown): x is Obj { if (x && typeof x === 'object' && !Array.isArray(x)) return true; this.err(path, 'type', 'expected an object'); return false; }
   arr(path: string, x: unknown): x is unknown[] { if (Array.isArray(x)) return true; this.err(path, 'type', 'expected an array'); return false; }
-  str(path: string, x: unknown, nonEmpty = false) { if (typeof x === 'string' && (!nonEmpty || x.length > 0)) return true; this.err(path, 'type', nonEmpty ? 'expected a non-empty string' : 'expected a string'); return false; }
+  /** 글자 (NUL은 jsonb가 받지 않는다 — 저장 오류 대신 검증에서 막는다) */
+  str(path: string, x: unknown, nonEmpty = false) { if (typeof x === 'string' && (!nonEmpty || x.length > 0) && !x.includes('\u0000')) return true; this.err(path, 'type', nonEmpty ? 'expected a non-empty string' : 'expected a string'); return false; }
   bool(path: string, x: unknown) { if (typeof x === 'boolean') return true; this.err(path, 'type', 'expected a boolean'); return false; }
   num(path: string, x: unknown, o: { int?: boolean; min?: number; max?: number } = {}) {
     const ok = typeof x === 'number' && Number.isFinite(x) && (!o.int || Number.isInteger(x)) && (o.min === undefined || x >= o.min) && (o.max === undefined || x <= o.max);

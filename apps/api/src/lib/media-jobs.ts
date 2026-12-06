@@ -161,7 +161,7 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
 export async function failJob(userId: string, token: unknown, reason: unknown): Promise<JobResult> {
   const j = await live(userId, token);
   if (j?.status !== 'rendering') return why(j);
-  const msg = typeof reason === 'string' ? reason.replace(/\s+/g, ' ').trim().slice(0, 300) : null;
+  const msg = typeof reason === 'string' ? reason.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : null; // NUL은 DB가 받지 않는다
   await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering'`);
   return { ok: true };
 }
