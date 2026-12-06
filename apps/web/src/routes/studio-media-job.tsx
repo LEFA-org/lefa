@@ -2,7 +2,8 @@
 // 그리기는 시작한 탭이 한다(lib/media/runner) — 이 탭에 실행이 있으면 그 진행을, 없으면 서버의 상태를 보인다.
 // 같은 탭을 새로 고쳤다면(토큰은 남고 실행은 없다) 서버에 "끊김"을 알리고 다시 시작하게 한다 — 한도에 세지 않는다.
 // "Try again"은 같은 설정으로 새 작업(retryMedia), 다른 것을 만드는 중이면 대기열에 넣을 수 있다 (lib/media/queue · components/media/Queue)
-import { AlertTriangle, CheckCircle2, Circle, CircleX, Clock, Download, Link2, Loader2, RefreshCw, Share2 } from 'lucide-react';
+// Media Lab v2가 켜져 있으면: 프로젝트에 붙은 작업은 위에 "Open project", 다 된 회전 영상 옆에 그 작품으로 새 영상 프로젝트 만들기
+import { AlertTriangle, CheckCircle2, Circle, CircleX, Clapperboard, Clock, Download, FolderOpen, Link2, Loader2, RefreshCw, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Collapsible, Progress, Tag, useToast } from 'ultima-ds';
@@ -26,6 +27,7 @@ import type { load } from '@api/loaders/studio-media-job';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-job');
 export { HydrateFallback } from '@/components/PageLoading';
+export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError'; // 없는 것 · 남의 것 · 오프라인 (MLST)
 export const meta = () => studioTitle('Media');
 
 const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -33,7 +35,7 @@ const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); re
 export default function MediaJob() {
   const d = useLoaderData<typeof clientLoader>();
   const { job } = d;
-  const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm(); const { viewer } = useRoot();
+  const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm(); const { viewer, mediaV2 } = useRoot();
   const [pending, setPending] = useState(false); const inflight = useRef(false);
   const [offer, setOffer] = useState<{ active: ActiveJob; smaller: boolean } | null>(null);
   const [run, setRun] = useState<RunState | null>(null);
@@ -122,7 +124,10 @@ export default function MediaJob() {
     <div className="lf-stack lf-mjob" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between">
         <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{label}</span></nav>
-        {tag}
+        <span className="lf-row" style={{ gap: 8 }}>
+          {mediaV2 && job.mediaProjectId && <LinkButton href={`/studio/media/projects/${job.mediaProjectId}`} size="sm" variant="ghost" icon={<FolderOpen size={14} />}>{t('Open project')}</LinkButton>}
+          {tag}
+        </span>
       </div>
       <div className="lf-mjob__grid">
         <div className="lf-mjob__stage" data-dim={status === 'rendering' || status === 'failed' || undefined}>
@@ -135,8 +140,10 @@ export default function MediaJob() {
 
         <aside className="lf-stack lf-mjob__side" style={{ gap: 12 }}>
           {offer && <QueueOffer active={offer.active} onAdd={queueOffer} onClose={() => setOffer(null)} />}
+          {/* 화면 읽기 프로그램에는 상태가 바뀔 때만 알린다 (프레임마다 바뀌는 숫자는 진행 막대가 들고 있다) */}
+          <p className="lf-visually-hidden" role="status">{status === 'rendering' ? (job.kind === 'video' ? t('Making your video') : t('Making your image')) : status === 'ready' ? (job.kind === 'video' ? t('Your video is ready') : t('Your image is ready')) : ''}</p>
           {status === 'rendering' && (run ? <>
-            <section className="lf-mpanel" aria-live="polite">
+            <section className="lf-mpanel">
               <h1 className="lf-h2">{job.kind === 'video' ? t('Making your video') : t('Making your image')}</h1>
               <b className="lf-mjob__pct">{pct}%</b>
               <Progress value={pct} label={t('Progress')} />
@@ -194,6 +201,7 @@ export default function MediaJob() {
                   <LinkButton href={editHref('&kind=video&aspect=16:9')} size="sm">{t('{aspect} video', { aspect: '16:9' })}</LinkButton>
                   <LinkButton href={editHref(`&kind=${job.kind}`)} variant="ghost" size="sm">{t('Edit settings')}</LinkButton>
                 </div>
+                {mediaV2 && !job.mediaProjectId && <LinkButton href={`/studio/media/new?source=work&work=${job.work.id}`} variant="ghost" size="sm" icon={<Clapperboard size={14} />}>{t('Make a video project from this work')}</LinkButton>}
               </section>
             )}
             <p className="lf-caption lf-row"><Clock size={14} aria-hidden />{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p>

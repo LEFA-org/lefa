@@ -40,3 +40,6 @@ Object.assign(ja, mediaW1c);
 // Media Lab v2 ビューポートツール · 照明 (W1A)
 import { mediaW1a } from './ja/media-w1a';
 Object.assign(ja, mediaW1a);
+// Media Lab v2 プロジェクトの状態 · 入口 · エラー画面 (W1D)
+import { mediaW1d } from './ja/media-w1d';
+Object.assign(ja, mediaW1d);

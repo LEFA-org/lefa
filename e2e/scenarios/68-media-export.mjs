@@ -163,7 +163,7 @@ export default {
     await q.goto(`${base}/login`); await q.fill('input[name=email]', 'samples@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
     for (const path of [`${project}/export`, `${project}/exports`, `${project}/exports/${jobId}`, `/studio/media/${jobId}`]) {
-      await q.goto(`${base}${path}`); await q.getByText('Page not found').first().waitFor({ timeout: 10000 });
+      await q.goto(`${base}${path}`); await q.getByText('You can’t open this project').first().waitFor({ timeout: 10000 }); // MLST "No access" (W1D)
       expect(!(await q.locator('main').innerText()).includes(title), `${path} shows the project to another account`);
     }
     await other.close();

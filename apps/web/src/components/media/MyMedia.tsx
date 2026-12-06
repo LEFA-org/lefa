@@ -1,12 +1,13 @@
 // Media Lab v2 · 내 Media (D4 MLS01 Projects · MLS01b Exports · MLS01c 빈 화면 · MLM01 휴대폰). MEDIA_LAB_V2가 켜져 있을 때 /studio/media.
 // Projects: 내 프로젝트(주인만), 검색 · 정렬 · 상태, 카드마다 이 프로젝트로 만드는 중인 것. Exports: 지금까지의 작업 목록(JobGrid) 그대로.
 // 위쪽 줄: 지금 만드는 것(다른 탭 · 기기 포함) · 이번 달 사용량(한도 숫자는 지금 설정값 그대로)
-import { Box, Clock, Image as ImageIcon, Info, Loader2, MoreHorizontal, Play, Plus, Search, Video } from 'lucide-react';
+import { Archive, Box, Clock, Image as ImageIcon, Info, Loader2, MoreHorizontal, Play, Plus, Search, Video } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DropdownMenu, IconButton, Input, MenuItem, NativeSelect, Progress, Tag } from 'ultima-ds';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { JobGrid, Meter } from '@/components/media/JobGrid';
+import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
 import { QueuePanel } from '@/components/media/Queue';
 import { useT, type T } from '@/lib/i18n';
@@ -18,9 +19,6 @@ import type { load } from '@api/loaders/studio-media';
 
 type Data = Extract<Awaited<ReturnType<typeof load>>, { v2: true }>;
 
-export const projectStatusTag = (t: T, p: Pick<ProjectCard, 'status' | 'running'>) => p.running
-  ? <Tag color="info" dot>{t('Rendering · {pct}%', { pct: p.running.progress })}</Tag>
-  : p.status === 'ready' ? <Tag color="success" dot>{t('Ready')}</Tag> : p.status === 'archived' ? <Tag color="neutral" dot>{t('Archived')}</Tag> : <Tag color="neutral" dot>{t('Draft')}</Tag>;
 /** 프로젝트 파일 이름 — 작품에서 가져온 사진에는 이름이 없다 */
 export const assetName = (t: T, a: ProjectAsset, i: number) => a.name || (a.kind === 'video' ? t('Video {n} from the work', { n: i + 1 }) : a.kind === 'audio' ? t('Music') : t('Photo {n} from the work', { n: i + 1 }));
 /** "Video project · 9:16" · 사진만이면 "Photos only · 1:1" */
@@ -89,8 +87,8 @@ export function MyMedia({ d }: { d: Data }) {
           ) : (
             <form role="search" className="lf-row lf-row--wrap lf-mv2__tools" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() || null }); }}>
               <Input type="search" aria-label={t('Search projects')} placeholder={t('Search projects')} leadingIcon={<Search size={16} />} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
-              <NativeSelect aria-label={t('Status')} value={sp.get('status') ?? ''} onChange={(e) => go({ status: e.currentTarget.value || null })}>
-                <option value="">{t('All projects')}</option><option value="draft">{t('Draft')}</option><option value="ready">{t('Ready')}</option><option value="archived">{t('Archived')}</option>
+              <NativeSelect aria-label={t('Status')} value={d.filter ?? ''} onChange={(e) => go({ status: e.currentTarget.value || null })}>
+                <option value="">{t('All projects')}</option><option value="draft">{t('Draft')}</option><option value="attention">{t('Needs attention')}</option><option value="exported">{t('Exported')}</option><option value="archived">{t('Archived')}</option>
               </NativeSelect>
               <NativeSelect aria-label={t('Sort')} value={sp.get('sort') ?? 'edited'} onChange={(e) => go({ sort: e.currentTarget.value === 'edited' ? null : e.currentTarget.value })}>
                 <option value="edited">{t('Last edited')}</option><option value="created">{t('Newest')}</option><option value="name">{t('Name')}</option>
@@ -101,7 +99,7 @@ export function MyMedia({ d }: { d: Data }) {
 
         {exportsTab ? (d.jobs.length ? <JobGrid jobs={d.jobs} creator={d.creator} label={t('Exports')} /> : <p className="lf-caption">{t('Nothing exported yet. Open a project and make an image or video.')}</p>) : (
           <ul className="lf-mgrid lf-mpgrid" aria-label={t('Your projects')}>
-            {!sp.get('q') && !sp.get('status') && (
+            {!sp.get('q') && !d.filter && (
               <li className="lf-mpnew"><Link href="/studio/media/new"><Plus size={20} aria-hidden /><b>{t('New project')}</b><span className="lf-caption">{t('Start from a work, a file or photos')}</span></Link></li>
             )}
             {d.projects.map((p) => {
@@ -115,11 +113,12 @@ export function MyMedia({ d }: { d: Data }) {
                     <Link href={href} className="lf-mpcard__title"><b className="lf-clamp1">{p.title}</b></Link>
                     <span className="lf-caption">{projectKindLine(t, p)} · {t('edited {ago}', { ago: t.ago(p.updatedAt) })}</span>
                     <div className="lf-row lf-row--between">
-                      <span className="lf-row lf-row--wrap" style={{ gap: 6 }}>{projectStatusTag(t, p)}<Tag color="neutral">{p.work ? t('Linked work') : t('Private')}</Tag></span>
+                      <span className="lf-row lf-row--wrap" style={{ gap: 6 }}>{projectStatusTag(t, p.state)}<Tag color="neutral">{p.work ? t('Linked work') : t('Private')}</Tag></span>
                       <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: p.title })} />}>
                         <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
                         <MenuItem onClick={() => actions.rename(p)}>{t('Rename')}</MenuItem>
                         <MenuItem onClick={() => void actions.duplicate(p)}>{t('Duplicate')}</MenuItem>
+                        <MenuItem onClick={() => void actions.archive(p, p.status !== 'archived')}>{p.status === 'archived' ? t('Restore') : t('Archive')}</MenuItem>
                         <MenuItem onClick={() => actions.remove(p)}>{t('Delete')}</MenuItem>
                       </DropdownMenu>
                     </div>
@@ -130,7 +129,9 @@ export function MyMedia({ d }: { d: Data }) {
             })}
           </ul>
         )}
-        {!exportsTab && d.projects.length === 0 && <p className="lf-caption">{t('No projects match.')}</p>}
+        {!exportsTab && d.projects.length === 0 && (!d.filter && !sp.get('q') && d.archived > 0
+          ? <p className="lf-caption lf-row"><Archive size={14} aria-hidden />{t('All your projects are archived.')} <Link href="/studio/media?status=archived" className="lf-link">{t('See archived projects')}</Link></p>
+          : <p className="lf-caption">{t('No projects match.')}</p>)}
       </>}
       {actions.dialogs}
     </div>

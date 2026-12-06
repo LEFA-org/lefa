@@ -40,3 +40,6 @@ Object.assign(ko, mediaW1c);
 // Media Lab v2 뷰포트 도구 · 조명 (W1A)
 import { mediaW1a } from './ko/media-w1a';
 Object.assign(ko, mediaW1a);
+// Media Lab v2 프로젝트 상태 · 진입 · 오류 화면 (W1D)
+import { mediaW1d } from './ko/media-w1d';
+Object.assign(ko, mediaW1d);

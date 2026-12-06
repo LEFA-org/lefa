@@ -45,7 +45,8 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   // 샘플이 없으면 샘플 카드를 숨긴다. 쓸 수 있는 작품도 샘플도 없으면 사진과 동영상으로 시작한다 (첫걸음 안내를 함께)
   const nothing = usable.length === 0 && samples.length === 0;
   const [source, setSource] = useState<Source>(sp.get('source') === 'sample' && samples.length ? 'sample' : sp.get('source') === 'upload' ? 'upload' : sp.get('source') === 'photos' || nothing ? 'photos' : 'work');
-  const [workId, setWorkId] = useState<string | null>(usable[0]?.id ?? null);
+  // ?source=work&work=<작품> (작품 페이지 · Work editor의 "Make a video"): 그 작품을 골라 둔다
+  const [workId, setWorkId] = useState<string | null>(() => usable.find((w) => w.id === sp.get('work'))?.id ?? usable[0]?.id ?? null);
   const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
   const [files, setFiles] = useState<File[]>([]);
   // 모델 파일 하나 (Upload a model). 고르자마자 이름 · 크기 · 파일 머리를 본다 — 안 되면 쉬운 말로, 파일은 담지 않는다

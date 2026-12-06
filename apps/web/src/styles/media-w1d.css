@@ -1,0 +1,24 @@
+/* Media Lab v2 · 상태 · 진입 · 움직임 (W1D). 색은 Ultima 토큰만 (라이트 · 다크 둘 다) */
+
+/* 편집기 위 막대의 프로젝트 상태 배지 (MLE01): 제목이 길어도 줄지 않는다 */
+.lf-mw1d-state { display: inline-flex; flex: none; }
+@media (max-width: 1100px) { .lf-mle-top .lf-mw1d-state { display: none; } }
+
+/* 개요의 "Linked work is private" 같은 한 줄 안내 (MLST) */
+.lf-mw1d-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: var(--color-feedback-warning-bg); color: var(--color-text-primary); }
+.lf-mw1d-note > svg { flex: none; margin-top: 2px; color: var(--color-feedback-warning); }
+
+/* 움직임 줄이기 (PRD 5 접근성 · ML-030 · N-10): Media 화면의 옮겨 가기 · 나타나기를 끄고, 도는 표시는 멈추지 않고 천천히 (Ultima ult-spin과 같은 2.4s).
+   미리보기는 스스로 재생하지 않는다 — 재생은 늘 사람이 누를 때만 (편집기 · Quick · 결과 화면) */
+@media (prefers-reduced-motion: reduce) {
+  :is(.lf-mv2, .lf-mlist, .lf-mnew, .lf-mjob, .lf-mle, .lf-mq, .lf-mlp, .lf-mtry) :is(*, *::before, *::after) {
+    transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+  }
+  :is(.lf-mv2, .lf-mlist, .lf-mnew, .lf-mjob, .lf-mle, .lf-mq, .lf-mlp, .lf-mtry) .lf-spin { animation: lf-spin 2.4s linear infinite; }
+}
+
+/* 손가락으로 누르는 기기: Media 화면의 작은 단추도 44px (WCAG 2.5.8 · 휴대폰 프레임 MLM01 · MLM05) */
+@media (pointer: coarse) {
+  :is(.lf-mv2, .lf-mlist, .lf-mjob) :is(.ult-button, .ult-icon-button)[data-size="sm"] { min-height: 44px; }
+  :is(.lf-mv2, .lf-mlist, .lf-mjob) .ult-icon-button[data-size="sm"] { min-width: 44px; }
+}
