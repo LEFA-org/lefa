@@ -55,9 +55,11 @@ export function initialSnapshot({ project: p, modelAssetId, creator }: SnapshotS
   return { ...s, assets, scenes: [scene] };
 }
 
+/** 처음 모습의 만든 사람: 프로젝트의 3D 모델이 가리키는 버전의 작품 주인(샘플이면 샘플 계정), 모델이 없으면 지금 쓰는 사람 */
 async function seedOf(project: ProjectDetail, ownerId: string, x: Exec): Promise<SnapshotSeed> {
   const [r] = await x.execute(sql`select (select a.id from media_project_assets a where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1) as model_asset,
-    (select display_name from profiles where user_id = ${ownerId}) as creator`) as unknown as Row[];
+    coalesce((select pf.display_name from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id join profiles pf on pf.user_id = pr.owner_id
+      where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1), (select display_name from profiles where user_id = ${ownerId})) as creator`) as unknown as Row[];
   return { project, modelAssetId: (r?.model_asset as string | null) ?? null, creator: (r?.creator as string | null) ?? null };
 }
 
