@@ -10,7 +10,7 @@ import { exists, mediaUrl, storagePath } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
 import { mediaJson, toMedia } from './shared';
 import { liveCover } from '../published-media';
-import { projectPublic } from '../visibility';
+import { projectPublic, studioWork } from '../visibility';
 
 type Row = Record<string, unknown>;
 const iso = (v: unknown) => new Date(v as string).toISOString();
@@ -47,7 +47,7 @@ export async function studioProjects(ownerId: string): Promise<StudioProject[]> 
       (select count(*)::int from external_links el where el.project_id = pr.id and el.hidden_at is null) as links,
       (select jsonb_build_object('id', rv.id, 'number', rv.number, 'status', rv.status, 'progress', rv.progress, 'partSelection', rv.capabilities->'partSelection', 'isCurrent', rv.id = pr.current_revision_id)
         from revisions rv where rv.project_id = pr.id order by rv.number desc limit 1) as latest
-    from projects pr where pr.owner_id = ${ownerId} order by pr.updated_at desc`) as unknown as Row[];
+    from projects pr where pr.owner_id = ${ownerId} and ${studioWork()} order by pr.updated_at desc`) as unknown as Row[];
   return rows.map((r) => ({
     id: r.id as string, title: r.title as string, status: r.status as string, visibility: r.visibility as ProjectVisibility, kind: r.kind as string, category: r.category as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
     updatedAt: iso(r.updated_at), current: r.current as number | null, versions: r.versions as number, converting: r.converting as number, failed: r.failed as number,
@@ -111,7 +111,7 @@ export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise
       (select count(*)::int from comments r where r.parent_id = c.id and r.deleted_at is null) as replies
     from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id
       join profiles p on p.user_id = c.author_id
-    where pr.owner_id = ${ownerId} and c.deleted_at is null and c.hidden_at is null
+    where pr.owner_id = ${ownerId} and ${studioWork()} and c.deleted_at is null and c.hidden_at is null
       ${f.status ? sql`and a.status = ${f.status}` : sql``} ${f.projectId ? sql`and pr.id = ${f.projectId}` : sql``}
       ${f.postId === 'project' ? sql`and c.target_kind = 'project'` : f.postId ? sql`and c.target_kind = 'post' and c.target_id = ${f.postId}` : sql``}
       ${f.revision ? sql`and rv.number = ${f.revision}` : sql``} ${f.author === 'others' ? sql`and c.author_id <> ${ownerId}` : f.author === 'me' ? sql`and c.author_id = ${ownerId}` : sql``}
@@ -128,7 +128,7 @@ export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise
 /** 상태별 개수 (필터 탭) */
 export async function feedbackCounts(ownerId: string): Promise<Record<'open' | 'needs_review' | 'resolved', number>> {
   const rows = await db.execute(sql`select a.status, count(*)::int as n from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id
-    join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and c.deleted_at is null and c.hidden_at is null group by a.status`) as unknown as { status: string; n: number }[];
+    join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and ${studioWork()} and c.deleted_at is null and c.hidden_at is null group by a.status`) as unknown as { status: string; n: number }[];
   const m = Object.fromEntries(rows.map((r) => [r.status, r.n]));
   return { open: m.open ?? 0, needs_review: m.needs_review ?? 0, resolved: m.resolved ?? 0 };
 }
@@ -149,13 +149,13 @@ export async function postsWith3d(ownerId: string): Promise<{ id: string; title:
 
 export async function studioStats(ownerId: string) {
   const [r] = await db.execute(sql`select
-      (select count(*)::int from projects where owner_id = ${ownerId}) as projects,
+      (select count(*)::int from projects where owner_id = ${ownerId} and ${studioWork('projects')}) as projects,
       (select count(*)::int from projects where owner_id = ${ownerId} and status = 'published') as published,
       (select count(*)::int from posts where author_id = ${ownerId}) as posts,
       (select count(*)::int from follows where followee_id = ${ownerId}) as followers,
       (select count(*)::int from follows where followee_id = ${ownerId} and created_at > now() - interval '7 days') as followers7,
       (select count(*)::int from likes l join posts po on po.id = l.post_id where po.author_id = ${ownerId} and l.created_at > now() - interval '30 days') as likes30,
-      (select count(*)::int from projects where owner_id = ${ownerId} and status = 'draft') as draft_projects,
+      (select count(*)::int from projects where owner_id = ${ownerId} and status = 'draft' and ${studioWork('projects')}) as draft_projects,
       (select count(*)::int from posts where author_id = ${ownerId} and visibility = 'draft') as draft_posts,
       (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and a.status = 'open') as open,
       (select count(*)::int from annotations a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and a.status = 'needs_review') as review,
@@ -171,7 +171,7 @@ export type Conversion = {
 export async function currentConversion(ownerId: string): Promise<Conversion | null> {
   const [r] = await db.execute(sql`select rv.id, rv.number, rv.status, rv.progress, rv.created_at, rv.failure, rv.source_file_name, pr.id as project_id, pr.title
     from revisions rv join projects pr on pr.id = rv.project_id
-    where pr.owner_id = ${ownerId} and (rv.status in ('uploaded', 'converting') or (rv.status = 'failed' and rv.created_at > now() - interval '1 day'))
+    where pr.owner_id = ${ownerId} and ${studioWork()} and (rv.status in ('uploaded', 'converting') or (rv.status = 'failed' and rv.created_at > now() - interval '1 day'))
     order by rv.created_at desc limit 1`) as unknown as Row[];
   if (!r) return null;
   return { revisionId: r.id as string, projectId: r.project_id as string, projectTitle: r.title as string, number: r.number as number, fileName: r.source_file_name as string,
@@ -185,7 +185,7 @@ export async function continueWorking(ownerId: string): Promise<WorkItem[]> {
     (select 'project' as kind, pr.id, pr.title, pr.status::text as status, pr.updated_at as at, (select storage_key from media where id = pr.cover_media_id) as thumb,
       (select case when rv.status in ('uploaded', 'converting') then 'v' || rv.number || ' converting' when rv.status = 'failed' then 'v' || rv.number || ' failed' else null end
         from revisions rv where rv.project_id = pr.id order by rv.number desc limit 1) as detail
-      from projects pr where pr.owner_id = ${ownerId} and pr.status <> 'archived' order by pr.updated_at desc limit 3)
+      from projects pr where pr.owner_id = ${ownerId} and pr.status <> 'archived' and ${studioWork()} order by pr.updated_at desc limit 3)
     union all
     (select 'post', po.id, left(po.body, 80), po.visibility::text, coalesce(po.edited_at, po.created_at), (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = po.id order by pm.position limit 1),
       initcap(po.kind::text) from posts po where po.author_id = ${ownerId} and po.visibility = 'draft' order by po.created_at desc limit 3)
@@ -266,7 +266,7 @@ export async function projectsForPosts(ownerId: string) {
       coalesce((select jsonb_agg(jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'partCount', rv.part_count, 'isCurrent', rv.id = pr.current_revision_id) order by rv.number desc)
         from revisions rv where rv.project_id = pr.id and rv.status = 'ready'), '[]') as versions,
       (select storage_key from media where id = pr.cover_media_id) as cover
-    from projects pr where pr.owner_id = ${ownerId} order by pr.updated_at desc`) as unknown as Row[];
+    from projects pr where pr.owner_id = ${ownerId} and ${studioWork()} order by pr.updated_at desc`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
     versions: r.versions as { id: string; number: number; label: string; partCount: number | null; isCurrent: boolean }[], has3d: !!r.current_revision_id }));
 }

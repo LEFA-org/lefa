@@ -46,7 +46,7 @@ export default {
     await p.goto(`${base}/studio/media`);
     await p.getByRole('link', { name: 'New project' }).first().click(); await p.waitForURL(/\/studio\/media\/new$/);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
-    expect(await p.getByRole('radio', { name: /Upload a model/ }).isDisabled(), 'Upload a model should be off (coming soon)');
+    expect(!(await p.getByRole('radio', { name: /Upload a model/ }).isDisabled()), 'Upload a model is off (76-media-model-upload covers the upload)');
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await axe(p, 'dark /studio/media/new (source)');
     await p.getByRole('button', { name: 'Continue' }).click();

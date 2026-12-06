@@ -11,6 +11,7 @@ import { db } from './db';
 import { linesNeedingCheck } from './queries/part-checks';
 import { totals } from './stats';
 import { mediaUrl } from './storage';
+import { studioWork } from './visibility';
 
 export const SMALL = 5;
 export const PERIODS = [7, 30, 90] as const;
@@ -161,7 +162,7 @@ async function linkRows(ownerId: string, p: Period, project?: string): Promise<L
   const work = await db.execute(sql`
     with ev as (select e.link_id, ${pairCols(p, sql`true`)} from analytics_events e where ${scope(ownerId, p, project)} and e.kind = 'external_link_clicked' and e.link_id is not null group by 1)
     select coalesce(l.id, ev.link_id) as id, l.label, l.url, l.kind, l.sale_status, l.clicks, pr.id as project_id, pr.title, coalesce(ev.n, 0) as n, coalesce(ev.prev, 0) as prev
-    from ev full join (select l.* from external_links l join projects pr on pr.id = l.project_id where pr.owner_id = ${ownerId}${project ? sql` and pr.id = ${project}` : sql``}) l on l.id = ev.link_id
+    from ev full join (select l.* from external_links l join projects pr on pr.id = l.project_id where pr.owner_id = ${ownerId} and ${studioWork()}${project ? sql` and pr.id = ${project}` : sql``}) l on l.id = ev.link_id
     left join projects pr on pr.id = l.project_id`) as unknown as { id: string; label: string | null; url: string | null; kind: ExternalLinkKind | null; sale_status: ExternalLinkSaleStatus | null; clicks: number | null; project_id: string | null; title: string | null; n: number; prev: number }[];
   const rows: LinkRow[] = work.map((r) => r.label
     ? { id: r.id, label: r.label, host: hostOf(r.url), on: { kind: 'project', id: r.project_id!, title: r.title }, status: linkStatus(r.kind!, r.sale_status!), n: r.n, prev: r.prev, allTime: r.clicks ?? 0 }

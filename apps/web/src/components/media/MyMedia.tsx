@@ -24,7 +24,7 @@ export const projectStatusTag = (t: T, p: Pick<ProjectCard, 'status' | 'running'
 /** 프로젝트 파일 이름 — 작품에서 가져온 사진에는 이름이 없다 */
 export const assetName = (t: T, a: ProjectAsset, i: number) => a.name || (a.kind === 'video' ? t('Video {n} from the work', { n: i + 1 }) : t('Photo {n} from the work', { n: i + 1 }));
 /** "Video project · 9:16" · 사진만이면 "Photos only · 1:1" */
-export const projectKindLine = (t: T, p: Pick<ProjectCard, 'source' | 'aspect'>) => `${p.source === 'photos' ? t('Photos only') : t('Video project')} · ${p.aspect}`;
+export const projectKindLine = (t: T, p: Pick<ProjectCard, 'source' | 'aspect' | 'hasModel'>) => `${p.source === 'photos' && !p.hasModel ? t('Photos only') : t('Video project')} · ${p.aspect}`;
 
 export function MyMedia({ d }: { d: Data }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams();

@@ -5,17 +5,22 @@
 //  - 수정(이름 · 연결)은 기대한 revision이 맞을 때만. 다르면 REVISION_CONFLICT와 지금 revision을 돌려준다 (덮어쓰지 않는다)
 //  - 이 프로젝트로 만드는 중인 작업(media_jobs.rendering)이 있으면 지우지 않는다 (BUSY)
 //  - 사진 · 동영상은 기존 업로드(lib/media: 파일 머리로 형식 확인, 크기 한도, 위치 정보 지우기)를 그대로 쓴다
+//  - 모델 파일(.io · .ldr · .mpd)은 숨은 비공개 초안 작품(projects.origin 'media_lab')의 첫 버전으로 올린다 — 버전은 작품에 속하고, 변환 · 패키지 · 권한은
+//    Studio 업로드(lib/revision-upload)와 같은 길을 쓴다. 그 작품은 Studio · 공개 목록 · Litor 어디에도 나오지 않고 공개할 수 없다. 그것을 쓰는 마지막 프로젝트를 지우면 함께 지운다
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { mediaProjectAssets, mediaProjects, type RevisionUnmatched } from '@lefa/db';
+import { DEFAULT_PERMISSIONS, mediaProjectAssets, mediaProjects, projects, type RevisionUnmatched } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveMedia } from './media';
 import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
-import { PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
+import { PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
+import { uniqueSlug } from './projects';
+import { createRevision, uploadBlocked } from './revision-upload';
 import { mediaUrl, remove } from './storage';
+import { MEDIA_LAB_ORIGIN, studioWork } from './visibility';
 
 export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT' | 'LIMIT' | 'RATE_LIMITED';
 export type ProjectError = { error: string; code: ProjectErrorCode; revision?: number };
@@ -51,6 +56,8 @@ export type ProjectCard = {
   work: { id: string; title: string; currentRevisionId: string | null } | null; cover: string | null; updatedAt: string; createdAt: string; revision: number;
   /** 이 프로젝트로 지금 만드는 중인 것 */
   running: { jobId: string; progress: number } | null;
+  /** 3D 모델이 있는지 (사진으로 시작해 나중에 모델을 더했을 수도 있다) · 그 모델이 Media Lab에서 올린 파일인지 (지우면 함께 지워진다) */
+  hasModel: boolean; uploadedModel: boolean;
 };
 /** 표지: 프로젝트의 첫 사진 → 첫 동영상의 포스터 → 고정한 모델이 있는 작품의 표지(내 작품이면 지금 표지, 샘플이면 공개 표지) */
 const COVER = sql`coalesce(
@@ -60,13 +67,15 @@ const COVER = sql`coalesce(
     join media cm on cm.id = case when w.owner_id = mp.owner_id then w.cover_media_id else w.published_cover_media_id end where rv.id = mp.model_revision_id))`;
 const RUNNING = sql`(select json_build_object('jobId', j.id, 'progress', j.progress) from media_jobs j
   where j.media_project_id = mp.id and j.status = 'rendering' and j.heartbeat_at > now() - ${STALE()} order by j.created_at desc limit 1)`;
-const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_id as work_current, ${COVER} as cover, ${RUNNING} as running
+const UPLOADED = sql`exists (select 1 from media_project_assets a where a.project_id = mp.id and a.kind = 'model' and a.meta->>'from' = 'upload')`;
+const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_id as work_current, ${COVER} as cover, ${RUNNING} as running, ${UPLOADED} as uploaded_model
   from media_projects mp left join projects w on w.id = mp.work_id and w.owner_id = mp.owner_id`;
 const toCard = (r: Row): ProjectCard => ({
   id: r.id as string, title: r.title as string, status: r.status as MediaProjectStatus, aspect: r.aspect as MediaProjectAspect, durationS: r.duration_s as number,
   template: r.template as string, source: r.source_kind as MediaProjectSource, mode: isProjectMode(r.mode) ? r.mode : null,
   work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string, currentRevisionId: (r.work_current as string | null) ?? null } : null,
   cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), revision: r.revision as number, running: (r.running as ProjectCard['running']) ?? null,
+  hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model,
 });
 
 export type ListOptions = { q?: unknown; sort?: unknown; status?: unknown };
@@ -99,6 +108,12 @@ export type ProjectModel = {
   steps: boolean | null; failure: string | null; sample: boolean;
   /** 샘플 모델의 원작자 표기 (MEDIA_CONFIG.sample.credits, 모델 이름 = 샘플 작품 제목) — 내보낸 파일에 늘 들어간다. 샘플이 아니면 null */
   credit: string | null;
+  /** Media Lab에서 올린 파일인지 (숨은 작품의 버전) — 확인 화면의 "Try another file" */
+  uploaded: boolean;
+  /** 변환 중일 때 지금 단계: waiting = 아직 변환기를 기다린다 (워커가 바쁘다). 아니면 null */
+  stage: 'waiting' | 'parse' | 'convert' | 'map' | 'preview' | 'publish' | null;
+  /** 버전을 올린 때 (오래 걸리는지 보려고) · 올린 파일 이름 · 실패한 단계 */
+  since: string | null; fileName: string | null; failureStep: string | null;
 };
 export type ProjectExport = { id: string; kind: 'image' | 'video'; format: string; aspect: string; status: string; progress: number; width: number | null; height: number | null; bytes: number | null; createdAt: string };
 export type ProjectDetail = ProjectCard & { visibility: 'private'; model: ProjectModel | null; assets: ProjectAsset[]; exports: ProjectExport[] };
@@ -110,9 +125,9 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
   const [assets, [m], exports] = await Promise.all([
     x.execute(sql`select a.*, m.storage_key, m.duration_s as media_duration from media_project_assets a left join media m on m.id = a.media_id
       where a.project_id = ${id} and a.kind <> 'model' order by a.position, a.created_at`) as unknown as Promise<Row[]>,
-    r.model_revision_id || r.source_kind === 'work' || r.source_kind === 'sample'
-      ? x.execute(sql`select a.name, rv.id as revision_id, rv.number, rv.status::text as status, ${READY('rv')} as ready, (rv.progress->>'pct')::int as pct, rv.part_count,
-          rv.unmatched, rv.capabilities, rv.failure, coalesce((a.meta->>'sample')::boolean, false) as sample
+    r.model_revision_id || r.source_kind === 'work' || r.source_kind === 'sample' || r.source_kind === 'upload'
+      ? x.execute(sql`select a.name, rv.id as revision_id, rv.number, rv.status::text as status, ${READY('rv')} as ready, (rv.progress->>'pct')::int as pct, rv.progress->>'stage' as stage, rv.part_count,
+          rv.unmatched, rv.capabilities, rv.failure, coalesce((a.meta->>'sample')::boolean, false) as sample, a.meta->>'from' as origin, rv.created_at as since, rv.source_file_name
           from media_project_assets a left join revisions rv on rv.id = a.revision_id where a.project_id = ${id} and a.kind = 'model' order by a.position limit 1`) as unknown as Promise<Row[]>
       : Promise.resolve([] as Row[]),
     x.execute(sql`select id, kind, format, aspect, status, progress, width, height, bytes, created_at from media_jobs where media_project_id = ${id} and user_id = ${userId} and not coalesce((settings->>'removed')::boolean, false)
@@ -129,6 +144,10 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       steps: state === 'ready' && typeof caps?.steps === 'boolean' ? caps.steps : null,
       failure: state === 'failed' ? ((m.failure as { message?: string } | null)?.message ?? null) : null, sample: !!m.sample,
       credit: m.sample ? sampleCredit(m.name as string) : null,
+      uploaded: m.origin === 'upload',
+      stage: state !== 'converting' ? null : m.status === 'uploaded' ? 'waiting' : ((m.stage as ProjectModel['stage']) ?? 'parse'),
+      since: m.since ? iso(m.since) : null, fileName: (m.source_file_name as string | null) ?? null,
+      failureStep: state === 'failed' ? ((m.failure as { step?: string } | null)?.step ?? null) : null,
     } : null,
     assets: assets.map((a) => ({
       id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: a.status as ProjectAsset['status'],
@@ -151,7 +170,7 @@ export async function wizardWorks(userId: string): Promise<WizardWork[]> {
     from projects pr
     left join lateral (select r.* from revisions r where r.project_id = pr.id
       order by (r.id = pr.current_revision_id and ${READY('r')}) desc, r.number desc limit 1) pin on true
-    where pr.owner_id = ${userId} order by pr.updated_at desc limit 200`) as unknown as Row[];
+    where pr.owner_id = ${userId} and ${studioWork()} order by pr.updated_at desc limit 200`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: url(r.cover), status: r.status as string, visibility: r.visibility as string,
     model: r.rstatus == null ? 'none' : modelState(r.rstatus, r.ready), version: (r.number as number | null) ?? null, photos: r.photos as number }));
 }
@@ -162,7 +181,7 @@ async function workSource(userId: string, workId: string, x: Exec) {
     select pr.id, pr.title, pin.id as revision_id, pin.number, pin.status::text as rstatus, ${READY('pin')} as ready
     from projects pr left join lateral (select r.* from revisions r where r.project_id = pr.id
       order by (r.id = pr.current_revision_id and ${READY('r')}) desc, r.number desc limit 1) pin on true
-    where pr.id = ${workId} and pr.owner_id = ${userId}`) as unknown as Row[];
+    where pr.id = ${workId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as Row[];
   if (!w) return null;
   const photos = await x.execute(sql`select m.id, m.kind::text as kind, m.bytes from project_media pm join media m on m.id = pm.media_id
     where pm.project_id = ${workId} and m.kind in ('image', 'video') order by pm.position limit ${PHOTOS_MAX}`) as unknown as { id: string; kind: 'image' | 'video'; bytes: number }[];
@@ -172,8 +191,67 @@ async function workSource(userId: string, workId: string, x: Exec) {
 type AssetRow = typeof mediaProjectAssets.$inferInsert;
 const assetStatus = (ready: boolean, failed: boolean) => (ready ? 'ready' : failed ? 'failed' : 'pending') as AssetRow['status'];
 
+// ── 모델 파일 올리기: 숨은 작품 (origin 'media_lab') + 첫 버전
+export const UPLOADS_BUSY = 'You already have models getting ready. Wait for one to finish, then upload another.';
+type Uploaded = { workId: string; revisionId: string; title: string; bytes: number; fileName: string };
+
+/** 이 사람의 Media Lab 업로드 중 아직 변환을 기다리거나 변환 중인 것 */
+async function uploadsConverting(userId: string): Promise<number> {
+  const [r] = await db.execute(sql`select count(*)::int as n from revisions rv join projects pr on pr.id = rv.project_id
+    where pr.owner_id = ${userId} and pr.origin = ${MEDIA_LAB_ORIGIN} and rv.status in ('uploaded', 'converting')`) as unknown as { n: number }[];
+  return r?.n ?? 0;
+}
+
 /**
- * 만들기. source: work(내 작품) · sample(정해 둔 샘플) · photos(files의 'files'로 올린 사진 · 동영상). upload(모델 파일)은 아직 없다.
+ * 모델 파일 하나를 받아 숨은 비공개 초안 작품의 첫 버전으로 올린다 (변환은 워커가 — Studio 업로드와 같은 createRevision).
+ * 확인 순서: 이름 · 크기 → 파일 머리 → Media Lab 변환 대기 한도(UPLOADS_CONVERTING_MAX) → Studio 업로드 한도(uploadBlocked: 변환 대기 5개 · 큐 · 한 시간 올리기 횟수)
+ */
+async function uploadModelFile(userId: string, file: unknown): Promise<Uploaded | ProjectError> {
+  if (!(file instanceof File)) return { error: 'Choose a model file.', code: 'BAD_INPUT' };
+  const bad = modelFileError(file);
+  if (bad) return { error: bad, code: 'BAD_INPUT' };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const wrong = modelContentError(file.name, bytes);
+  if (wrong) return { error: wrong, code: 'INVALID_FORMAT' };
+  if ((await uploadsConverting(userId)) >= UPLOADS_CONVERTING_MAX) return { error: UPLOADS_BUSY, code: 'LIMIT' };
+  const blocked = await uploadBlocked(userId);
+  if (blocked) return { error: blocked, code: blocked === SLOW_DOWN ? 'RATE_LIMITED' : 'LIMIT' };
+  const title = modelTitle(file.name);
+  const [w] = await db.insert(projects).values({ ownerId: userId, slug: await uniqueSlug(userId, `media lab ${title}`), title, status: 'draft', visibility: 'private', kind: 'showcase',
+    permissions: DEFAULT_PERMISSIONS, origin: MEDIA_LAB_ORIGIN }).returning({ id: projects.id });
+  try {
+    const rv = await createRevision(w!.id, { bytes, fileName: file.name, label: '', source: 'web_upload', progress: { stage: 'parse', pct: 0, at: new Date().toISOString() }, job: { makeCurrent: true } });
+    if (rv.kind !== 'created') throw new Error('The first version of a new work can’t conflict');
+    return { workId: w!.id, revisionId: rv.id, title, bytes: file.size, fileName: file.name };
+  } catch (e) {
+    await removeHiddenWorks(userId, [w!.id]);
+    throw e;
+  }
+}
+
+/**
+ * 숨은 작품 지우기 (주인 것이고 origin이 media_lab인 것만): 기다리는 변환 작업 · 작품(버전은 함께 지워진다) → 원본 · 패키지 폴더.
+ * x를 주면 그 트랜잭션 안에서 행만 지우고 지울 폴더를 돌려준다 (파일은 커밋한 뒤에 부르는 쪽이 지운다)
+ */
+async function dropHiddenWorks(userId: string, ids: string[], x: Exec): Promise<string[]> {
+  if (!ids.length) return [];
+  const list = sql.join(ids.map((v) => sql`${v}`), sql`, `);
+  const mine = await x.execute(sql`select id from projects where owner_id = ${userId} and origin = ${MEDIA_LAB_ORIGIN} and id in (${list})`) as unknown as { id: string }[];
+  if (!mine.length) return [];
+  const own = sql.join(mine.map((m) => sql`${m.id}`), sql`, `);
+  await x.execute(sql`delete from jobs where kind = 'convert_revision' and status in ('queued', 'failed')
+    and payload->>'revisionId' in (select id::text from revisions where project_id in (${own}))`);
+  await x.execute(sql`delete from comments where target_kind = 'project' and target_id in (${own})`);
+  await x.execute(sql`delete from projects where id in (${own})`);
+  return mine.flatMap((m) => [`sources/${m.id}`, `packages/${m.id}`]);
+}
+async function removeHiddenWorks(userId: string, ids: string[]) {
+  const dirs = await db.transaction((tx) => dropHiddenWorks(userId, ids, tx));
+  for (const d of dirs) await remove(d).catch(() => {});
+}
+
+/**
+ * 만들기. source: work(내 작품) · sample(정해 둔 샘플) · photos(files의 'files'로 올린 사진 · 동영상) · upload(files의 'model'로 올린 모델 파일 — 숨은 작품의 첫 버전).
  * 사진은 하나씩 확인해 저장하고, 안 되는 파일은 "failed" 파일로 남겨 확인 화면에 이유를 보인다. 하나도 안 되면 프로젝트를 만들지 않는다
  */
 export async function createProject(userId: string, raw: CreateInput, files?: FormData | null): Promise<ProjectResult<{ id: string; warnings: string[] }>> {
@@ -181,8 +259,13 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   if ('error' in c) return { error: c.error, code: 'BAD_INPUT' };
   if (await projectsFull(userId, db)) return PROJECTS_LIMIT; // 사진을 올리기 전에 먼저
   const i = c.input; const assets: Omit<AssetRow, 'projectId'>[] = []; const warnings: string[] = [];
-  let workId: string | null = null; let modelRevisionId: string | null = null;
-  if (i.source === 'work') {
+  let workId: string | null = null; let modelRevisionId: string | null = null; let hidden: string | null = null;
+  if (i.source === 'upload') {
+    const up = await uploadModelFile(userId, files?.get('model'));
+    if ('error' in up) return up;
+    hidden = up.workId; modelRevisionId = up.revisionId;
+    assets.push({ kind: 'model', name: up.title, bytes: up.bytes, revisionId: up.revisionId, status: 'pending', meta: { from: 'upload', fileName: up.fileName, version: 1 } });
+  } else if (i.source === 'work') {
     const w = await workSource(userId, i.workId!, db);
     if (!w) return { error: 'That work wasn’t found.', code: 'NOT_FOUND' }; // 남의 작품(공개된 것도)은 고를 수 없다
     workId = i.workId; modelRevisionId = w.revisionId;
@@ -209,12 +292,17 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     }
     if (!assets.some((a) => a.status === 'ready')) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
   }
-  const id = await db.transaction(async (tx) => {
-    if (await projectsFull(userId, tx, true)) return null;
-    const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template) }).returning({ id: mediaProjects.id });
-    if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
-    return p!.id;
-  });
+  let id: string | null = null;
+  try {
+    id = await db.transaction(async (tx) => {
+      if (await projectsFull(userId, tx, true)) return null;
+      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template) }).returning({ id: mediaProjects.id });
+      if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
+      return p!.id;
+    });
+  } finally {
+    if (!id && hidden) await removeHiddenWorks(userId, [hidden]); // 프로젝트를 못 만들었으면 올린 모델도 남기지 않는다
+  }
   return id ? { ok: true, id, warnings } : PROJECTS_LIMIT;
 }
 
@@ -248,7 +336,7 @@ export async function setProjectMode(userId: string, id: unknown, mode: unknown)
 export async function linkWork(userId: string, id: unknown, workId: unknown, expected: unknown) {
   if (workId !== null) {
     if (!isUuid(workId)) return { error: 'That work wasn’t found.', code: 'NOT_FOUND' } as ProjectError;
-    const [w] = await db.execute(sql`select 1 from projects where id = ${workId} and owner_id = ${userId}`) as unknown as unknown[];
+    const [w] = await db.execute(sql`select 1 from projects pr where pr.id = ${workId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as unknown[];
     if (!w) return { error: 'That work wasn’t found.', code: 'NOT_FOUND' } as ProjectError;
   }
   return guardedUpdate(userId, id, expected, sql`work_id = ${workId as string | null}`);
@@ -278,7 +366,10 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
   return typeof copy === 'string' ? { ok: true, id: copy } : copy;
 }
 
-/** 지우기. 만드는 중인 작업이 있으면 BUSY. 이 프로젝트에 올린 파일은 다른 프로젝트(복제본)가 쓰지 않으면 함께 지운다. 작품 · 작품의 사진은 건드리지 않는다 */
+/**
+ * 지우기. 만드는 중인 작업이 있으면 BUSY. 이 프로젝트에 올린 파일은 다른 프로젝트(복제본)가 쓰지 않으면 함께 지운다 — 올린 모델 파일의 숨은 작품도.
+ * 작품 · 작품의 사진은 건드리지 않는다
+ */
 export async function deleteProject(userId: string, id: unknown): Promise<ProjectResult> {
   if (!isUuid(id)) return NOT_FOUND;
   await activeJob(userId); // 끊긴 작업 정리
@@ -289,7 +380,16 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
     const [busy] = await tx.execute(sql`select 1 from media_jobs where media_project_id = ${id} and status = 'rendering' and heartbeat_at > now() - ${STALE()}`) as unknown as unknown[];
     if (busy) return { error: 'This project is still being exported. Wait for it to finish or cancel it, then delete.', code: 'BUSY' } as ProjectError;
     const uploaded = await tx.execute(sql`select distinct media_id from media_project_assets where project_id = ${id} and media_id is not null and (meta->>'uploaded')::boolean`) as unknown as { media_id: string }[];
+    const hidden = await tx.execute(sql`select distinct rv.project_id from media_project_assets a join revisions rv on rv.id = a.revision_id where a.project_id = ${id}
+      union select rv.project_id from media_projects mp join revisions rv on rv.id = mp.model_revision_id where mp.id = ${id}`) as unknown as { project_id: string }[];
     await tx.execute(sql`delete from media_projects where id = ${id}`);
+    if (hidden.length) {
+      // 남은 프로젝트(복제본)가 그 작품의 버전을 쓰지 않을 때만 (dropHiddenWorks가 주인 것 · origin media_lab만 지운다)
+      const unused = await tx.execute(sql`select pr.id from projects pr where pr.id in (${sql.join(hidden.map((h) => sql`${h.project_id}`), sql`, `)})
+        and not exists (select 1 from media_project_assets a join revisions rv on rv.id = a.revision_id where rv.project_id = pr.id)
+        and not exists (select 1 from media_projects mp join revisions rv on rv.id = mp.model_revision_id where rv.project_id = pr.id)`) as unknown as { id: string }[];
+      keys.push(...await dropHiddenWorks(userId, unused.map((u) => u.id), tx));
+    }
     if (uploaded.length) {
       // 남은 프로젝트(복제본)나 작품 갤러리가 쓰지 않는 것만 — 동영상이면 포스터 이미지도
       const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
@@ -303,6 +403,45 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
     return { ok: true } as const;
   });
   for (const k of keys) await remove(k).catch(() => {});
+  return r;
+}
+
+/**
+ * 사진만 있는 프로젝트에 3D 모델 더하기 (개요 "Add a 3D model"): 새 프로젝트의 "Upload a model"과 같은 확인 · 한도로 숨은 작품을 만들고 모델 파일로 붙인다.
+ * 이미 모델이 있으면 BAD_INPUT (바꾸기는 하지 않는다 — 장면 · 부품 강조가 그 모델의 부품을 가리킨다). 기대한 revision일 때만, revision + 1.
+ * 저장된 장면 그래프가 있으면 그 파일 목록(assets)에도 넣는다 — 편집기 · Quick Create가 고를 수 있게
+ */
+export async function addModel(userId: string, id: unknown, files: FormData | null | undefined, expected: unknown): Promise<ProjectResult<{ revision: number }>> {
+  if (!isUuid(id)) return NOT_FOUND;
+  if (typeof expected !== 'number' || !Number.isInteger(expected)) return { error: 'Reload the page and try again.', code: 'BAD_INPUT' };
+  const state = async (x: Exec, lock = false) => (await x.execute(sql`select mp.revision, (mp.model_revision_id is not null or exists (select 1 from media_project_assets a where a.project_id = mp.id and a.kind = 'model')) as has_model
+    from media_projects mp where mp.id = ${id} and mp.owner_id = ${userId} ${lock ? sql`for update` : sql``}`) as unknown as { revision: number; has_model: boolean }[])[0];
+  const CONFLICT = (revision: number): ProjectError => ({ error: 'This project was changed somewhere else. Reload to see the latest, then try again.', code: 'REVISION_CONFLICT', revision });
+  const HAS_MODEL: ProjectError = { error: 'This project already has a 3D model.', code: 'BAD_INPUT' };
+  const before = await state(db);
+  if (!before) return NOT_FOUND;
+  if (before.has_model) return HAS_MODEL;
+  if (before.revision !== expected) return CONFLICT(before.revision);
+  const up = await uploadModelFile(userId, files?.get('model'));
+  if ('error' in up) return up;
+  let r: ProjectResult<{ revision: number }> | null = null;
+  try {
+    r = await db.transaction(async (tx): Promise<ProjectResult<{ revision: number }>> => {
+      const now = await state(tx, true);
+      if (!now) return NOT_FOUND;
+      if (now.has_model) return HAS_MODEL;
+      if (now.revision !== expected) return CONFLICT(now.revision);
+      const [a] = await tx.insert(mediaProjectAssets).values({ projectId: id, kind: 'model', name: up.title, bytes: up.bytes, revisionId: up.revisionId, status: 'pending',
+        meta: { from: 'upload', fileName: up.fileName, version: 1 }, position: 0 }).returning({ id: mediaProjectAssets.id });
+      const ref = JSON.stringify([{ id: a!.id, kind: 'model' }]);
+      const [u] = await tx.execute(sql`update media_projects set model_revision_id = ${up.revisionId}, revision = revision + 1, updated_at = now(),
+        snapshot = case when snapshot is null then null else jsonb_set(snapshot, '{assets}', ${ref}::jsonb || coalesce(snapshot->'assets', '[]'::jsonb)) end
+        where id = ${id} returning revision`) as unknown as { revision: number }[];
+      return { ok: true, revision: u!.revision };
+    });
+  } finally {
+    if (!r || !('ok' in r)) await removeHiddenWorks(userId, [up.workId]); // 붙이지 못했으면 올린 모델도 남기지 않는다
+  }
   return r;
 }
 

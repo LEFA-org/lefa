@@ -2,11 +2,13 @@
 // 자세한 정보 · 파일 목록 · 연결한 작품(내 작품만, 연결 · 풀기) · 이 프로젝트로 만든 것 · 이름 바꾸기 · 복제 · 지우기.
 // 장면 편집(Quick Create · 편집기)은 다음 단계 — 지금 만들 수 있는 것은 기존 이미지 · 회전 영상 만들기(?mp=로 이 프로젝트에 붙는다).
 // 그건 작품의 지금 모델을 쓰므로, 고정한 버전이 작품의 지금 버전과 같을 때만 연다 (고정 = "locked"를 지킨다)
-import { Box, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, SlidersHorizontal, Trash2, Unlink, Upload, Video, Zap } from 'lucide-react';
-import { useState } from 'react';
+// 모델이 없는 프로젝트(사진으로 시작)는 "Add a 3D model"로 모델 파일을 올려 붙인다 (새 프로젝트의 Upload a model과 같은 확인 · 한도). 있는 모델을 바꾸지는 않는다 —
+// 장면 · 카메라 · 부품 강조가 그 모델을 가리키므로 새 프로젝트로 만든다
+import { Box, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, Plus, SlidersHorizontal, Trash2, Unlink, Upload, Video, Zap } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, NativeSelect, Tag, useToast } from 'ultima-ds';
-import { linkMediaProjectWork } from '@/actions/media-projects';
+import { addMediaProjectModel, linkMediaProjectWork } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { assetName, projectKindLine, projectStatusTag } from '@/components/media/MyMedia';
@@ -15,7 +17,7 @@ import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { projectMode, templateOf } from '@api/lib/media-project-config';
+import { MODEL_EXTENSIONS, PROJECTS_MAX, modelContentError, modelFileError, projectMode, templateOf } from '@api/lib/media-project-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import type { load } from '@api/loaders/studio-media-project';
 
@@ -32,6 +34,20 @@ export default function MediaProject() {
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
   const [pick, setPick] = useState(works[0]?.id ?? ''); const [linking, setLinking] = useState(false);
+  const [adding, setAdding] = useState(false); const modelInput = useRef<HTMLInputElement>(null);
+  // 모델 파일 더하기: 고르자마자 이름 · 크기 · 파일 머리를 보고, 올린 뒤에는 파일 확인(변환 상태)으로 간다
+  const addModel = async (f: File | undefined) => {
+    if (!f || adding) return;
+    const bad = modelFileError(f) ?? modelContentError(f.name, new Uint8Array(await f.slice(0, 64 * 1024).arrayBuffer()));
+    if (bad) { toast({ title: t(bad), tone: 'danger' }); return; }
+    setAdding(true);
+    try {
+      const form = new FormData(); form.append('model', f);
+      const r = await addMediaProjectModel(p.id, p.revision, form);
+      if ('error' in r) { toast({ title: t(r.error, { n: PROJECTS_MAX }), tone: 'danger' }); if (r.code === 'REVISION_CONFLICT') router.refresh(); return; }
+      router.push(`/studio/media/projects/${p.id}/check`);
+    } finally { setAdding(false); }
+  };
   const tpl = templateOf(p.template);
   // 프로젝트를 여는 편집기: 마지막으로 연 것(mode), 예전 프로젝트는 템플릿 규칙 (템플릿 → Quick)
   const quick = projectMode(p) === 'quick';
@@ -86,6 +102,14 @@ export default function MediaProject() {
               ))}
               {!p.model && !p.assets.length && <li className="lf-caption">{t('No files.')}</li>}
             </ul>
+            {!p.model && (
+              <div className="lf-stack" style={{ gap: 6 }}>
+                <div><Button size="sm" leadingIcon={<Plus size={14} />} loading={adding} onClick={() => modelInput.current?.click()}>{t('Add a 3D model')}</Button></div>
+                <input ref={modelInput} type="file" accept={MODEL_EXTENSIONS.join(',')} className="lf-visually-hidden" tabIndex={-1} aria-hidden data-testid="mp-model-input"
+                  onChange={(e) => { void addModel(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+                <span className="lf-caption">{t('BrickLink Studio (.io) or LDraw (.ldr, .mpd), up to 64 MB.')}</span>
+              </div>
+            )}
           </section>
         </div>
 
@@ -96,7 +120,7 @@ export default function MediaProject() {
               <dt>{t('Aspect ratio')}</dt><dd>{p.aspect}</dd>
               <dt>{t('Length')}</dt><dd>{t('{n} s', { n: p.durationS })}</dd>
               <dt>{t('Template')}</dt><dd>{t(tpl.name)}</dd>
-              <dt>{t('Started from')}</dt><dd>{projectKindLine(t, p).split(' · ')[0]}{p.source === 'sample' ? ` · ${t('Sample')}` : ''}</dd>
+              <dt>{t('Started from')}</dt><dd>{projectKindLine(t, { ...p, hasModel: false }).split(' · ')[0]}{p.source === 'sample' ? ` · ${t('Sample')}` : p.source === 'upload' ? ` · ${t('Uploaded model')}` : ''}</dd>
               {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}</dd></>}
               <dt>{t('Last edited')}</dt><dd>{t.date(p.updatedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
             </dl>

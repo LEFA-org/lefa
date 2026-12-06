@@ -25,6 +25,7 @@ import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
 import { recordEvent } from '@api/lib/analytics-events';
 import type { ProjectVisibility } from '@api/lib/view';
+import { MEDIA_LAB_ORIGIN } from '@api/lib/visibility';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 const str = (f: FormData, k: string, n = 10_000) => String(f.get(k) ?? '').trim().slice(0, n);
@@ -103,6 +104,8 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   if (visibility !== undefined && !shareable(visibility)) return { error: 'Choose who can see it.' };
+  // Media Lab에 올린 모델 파일을 담는 숨은 작품은 공개할 수 없다 (DB CHECK projects_media_lab_unpublished도 막는다)
+  if (status === 'published' && p.origin === MEDIA_LAB_ORIGIN) return { error: 'This model was uploaded for a Media Lab video and can’t be published. To share it, add it to a new work in Studio.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
   // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
   if (status === 'published' && !p.rights && !p.publishedAt) {

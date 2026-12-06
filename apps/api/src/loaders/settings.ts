@@ -8,7 +8,7 @@ import { hasPassword } from '@api/lib/google';
 import { profileLinksFrom } from '@api/lib/link-policy';
 import { prefsOf } from '@api/lib/queries/notifications';
 import { creatorJson, toCreator } from '@api/lib/queries/shared';
-import { projectListed } from '@api/lib/visibility';
+import { projectListed, studioWork } from '@api/lib/visibility';
 import { accountRefusedSync } from '@api/lib/refused-syncs';
 import { mediaUrl } from '@api/lib/storage';
 import { myRequests, SUPPORT_TOPICS } from '@api/lib/support';
@@ -47,7 +47,7 @@ export async function load({ params, sp }: LoadArgs) {
   // 도움말 · 문의 (13-11) · Send feedback (S2 · FND11 ~ 13, ?tab=feedback)
   if (section === 'help') {
     const tab = sp.tab === 'feedback' ? 'feedback' as const : 'contact' as const;
-    const works = tab === 'feedback' ? await db.execute(sql`select id, title from projects where owner_id = ${v.id} and status <> 'archived' order by updated_at desc limit 100`) as unknown as { id: string; title: string }[] : [];
+    const works = tab === 'feedback' ? await db.execute(sql`select id, title from projects where owner_id = ${v.id} and status <> 'archived' and ${studioWork('projects')} order by updated_at desc limit 100`) as unknown as { id: string; title: string }[] : [];
     return {
       section, email: v.email, tab, requests: await myRequests(v.id), topics: SUPPORT_TOPICS.map(([value, label]) => ({ value, label })),
       feedback: tab === 'feedback' ? { list: await myFeedback(v.id), sentToday: await sentToday(v.id), works } : null,
