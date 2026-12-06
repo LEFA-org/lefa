@@ -6,6 +6,9 @@ import { exportSize, type ExportQuality } from './config';
 import type { Size } from '../media-layout';
 
 export type EncodeCodec = 'avc' | 'vp9' | 'vp8';
+/** 음원 코덱 (mediabunny 이름). 영상 상자마다 넣을 수 있는 것을 이 순서로 고른다 — web lib/media/scene-render가 같은 순서로 인코딩한다 */
+export type AudioEncodeCodec = 'aac' | 'opus' | 'vorbis';
+export const AUDIO_CODEC_ORDER: Record<'mp4' | 'webm', AudioEncodeCodec[]> = { mp4: ['aac', 'opus'], webm: ['opus', 'vorbis'] };
 export type CapabilityReason =
   | 'no_webcodecs' | 'no_avc' | 'no_avc_1080p' | 'no_mp4_mux' | 'no_webm'
   | 'no_webgl2' | 'low_memory' | 'mobile';
@@ -18,6 +21,8 @@ export type ExportCapability = {
   still: true;
   /** 휴대폰 · 태블릿 — 문구가 "This device"가 된다 (iPad도 들어가서 "phone"이라고 하지 않는다) */
   mobile: boolean;
+  /** 음악을 그 형식의 영상에 넣을 수 있는지 (WebCodecs AudioEncoder — Safari 26 전에는 없다). 음악을 쓰는 프로젝트만 본다 */
+  audio: { mp4: boolean; webm: boolean };
   reasons: CapabilityReason[];
 };
 
@@ -32,6 +37,8 @@ export type CapabilityProbe = {
   webmEncode: boolean;
   /** MediaRecorder로 캔버스를 WebM으로 녹화할 수 있는지 (사실만 — v2 내보내기는 이 길을 쓰지 않아 결론에 넣지 않는다) */
   recorderWebm: boolean;
+  /** WebCodecs AudioEncoder로 그 상자의 음원 코덱(AUDIO_CODEC_ORDER 중 하나)을 인코딩할 수 있는지. MediaRecorder 소리는 v2가 쓰지 않는다 */
+  audioEncode: { mp4: boolean; webm: boolean };
   webgl2: boolean;
   /** navigator.deviceMemory (GB, Chrome 계열만). 모르면 null */
   deviceMemoryGB: number | null;
@@ -57,11 +64,14 @@ export function decideCapability(p: CapabilityProbe): ExportCapability {
   // v2 내보내기(web lib/media/scene-render)는 WebCodecs로만 인코딩한다 — MediaRecorder 실시간 녹화(recorderWebm)로는 만들지 않으므로 WebM이 된다고 하지 않는다
   const webm = p.webgl2 && p.webCodecs && p.webmEncode;
   if (!webm) reasons.push('no_webm');
-  return { mp4: { max }, webm, still: true, mobile: p.mobile, reasons };
+  // 음악은 영상을 만들 수 있는 상자에만 (소리만 넣을 수 있어도 영상이 없으면 소용없다)
+  const audio = { mp4: max !== 'none' && p.audioEncode.mp4, webm: webm && p.audioEncode.webm };
+  return { mp4: { max }, webm, still: true, mobile: p.mobile, audio, reasons };
 }
 
 // ── 조사: 전역 대신 env를 받는다
 type EncoderLike = { isConfigSupported(c: { codec: string; width: number; height: number; bitrate?: number; framerate?: number }): Promise<{ supported?: boolean }> };
+type AudioEncoderLike = { isConfigSupported(c: { codec: string; sampleRate: number; numberOfChannels: number; bitrate?: number }): Promise<{ supported?: boolean }> };
 export type CapabilityEnv = {
   VideoEncoder?: EncoderLike;
   MediaRecorder?: { isTypeSupported(type: string): boolean };
@@ -74,10 +84,14 @@ export type CapabilityEnv = {
   mp4Mux?: () => Promise<boolean>;
   /** 코덱 · 크기 검사. 웹은 mediabunny의 canEncodeVideo(지금 영상 만들기와 같은 검사)를 넘긴다. 없으면 VideoEncoder.isConfigSupported를 직접 */
   canEncode?: (codec: EncodeCodec, size: Size) => Promise<boolean>;
+  AudioEncoder?: AudioEncoderLike;
+  /** 음원 코덱 검사. 웹은 mediabunny의 canEncodeAudio(내보내기와 같은 검사 — 2채널 48 kHz)를 넘긴다. 없으면 AudioEncoder.isConfigSupported를 직접 */
+  canEncodeAudio?: (codec: AudioEncodeCodec) => Promise<boolean>;
 };
 
 /** VideoEncoder.isConfigSupported에 넘길 코덱 문자열 — canEncode가 없을 때만 (H.264 High 4.0은 1080×1920까지) */
 const CODEC_STRING: Record<EncodeCodec, string> = { avc: 'avc1.640028', vp9: 'vp09.00.40.08', vp8: 'vp8' };
+const AUDIO_CODEC_STRING: Record<AudioEncodeCodec, string> = { aac: 'mp4a.40.2', opus: 'opus', vorbis: 'vorbis' };
 
 /** 내보내기 전에 미리 알리는 한 줄 (막지 않는다): 휴대폰 · 태블릿은 늘 720p까지 (decideCapability) — 새 프로젝트 마지막 단계도 이 문장을 쓴다 */
 export const DEVICE_720P_NOTE = 'This device can make videos up to 720p.';
@@ -113,13 +127,24 @@ export async function probeCapability(env: CapabilityEnv, aspect: MediaAspect = 
     // MP4 묶기는 우리가 싣는 JS(mediabunny)라 검사를 넘기지 않으면 된다고 본다 — 웹은 그 조각을 불러와 본다
     !webCodecs ? Promise.resolve(false) : env.mp4Mux ? env.mp4Mux().catch(() => false) : Promise.resolve(true),
   ]);
+  // 음원: AudioEncoder가 없으면 (Safari 26 전) 어느 상자에도 음악을 넣을 수 없다
+  const canAudio = async (codec: AudioEncodeCodec): Promise<boolean> => {
+    if (!env.AudioEncoder && !env.canEncodeAudio) return false;
+    try {
+      if (env.canEncodeAudio) return await env.canEncodeAudio(codec);
+      const r = await env.AudioEncoder!.isConfigSupported({ codec: AUDIO_CODEC_STRING[codec], sampleRate: 48000, numberOfChannels: 2 });
+      return r?.supported === true;
+    } catch { return false; }
+  };
+  const anyOf = async (list: AudioEncodeCodec[]) => (await Promise.all(list.map(canAudio))).some(Boolean);
+  const [audioMp4, audioWebm] = await Promise.all([anyOf(AUDIO_CODEC_ORDER.mp4), anyOf(AUDIO_CODEC_ORDER.webm)]);
   let recorderWebm = false;
   try { recorderWebm = !!env.MediaRecorder?.isTypeSupported('video/webm') && env.canvasCaptureStream === true; } catch { /* 없음 */ }
   let webgl2 = false;
   try { webgl2 = env.webgl2 ? env.webgl2() : false; } catch { /* 없음 */ }
   const mem = env.navigator?.deviceMemory;
   return {
-    webCodecs, avc: { '1080p': avc1080, '720p': avc720 || avc1080 }, mp4Mux, webmEncode: vp9 || vp8, recorderWebm, webgl2,
+    webCodecs, avc: { '1080p': avc1080, '720p': avc720 || avc1080 }, mp4Mux, webmEncode: vp9 || vp8, recorderWebm, audioEncode: { mp4: audioMp4, webm: audioWebm }, webgl2,
     deviceMemoryGB: typeof mem === 'number' && Number.isFinite(mem) && mem > 0 ? mem : null, mobile: isMobile(env.navigator),
   };
 }

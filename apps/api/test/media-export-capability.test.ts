@@ -5,6 +5,8 @@ import { DEVICE_720P_NOTE, LOW_MEMORY_GB, decideCapability, isMobile, maxQuality
 type Cfg = { codec: string; width: number; height: number };
 /** 가짜 VideoEncoder: ok(코덱, 크기)가 참인 것만 된다 */
 const encoder = (ok: (c: Cfg) => boolean): NonNullable<CapabilityEnv['VideoEncoder']> => ({ isConfigSupported: async (c) => ({ supported: ok(c) }) });
+/** 가짜 AudioEncoder: ok(코덱 문자열)가 참인 것만 된다 */
+const audioEncoder = (ok: (codec: string) => boolean): NonNullable<CapabilityEnv['AudioEncoder']> => ({ isConfigSupported: async (c) => ({ supported: ok(c.codec) }) });
 const recorder = (webm: boolean) => ({ isTypeSupported: (t: string) => webm && t.startsWith('video/webm') });
 
 const CHROME_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -15,6 +17,7 @@ const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 
 const chrome: CapabilityEnv = {
   VideoEncoder: encoder(() => true), MediaRecorder: recorder(true), canvasCaptureStream: true, webgl2: () => true,
   navigator: { userAgent: CHROME_UA, deviceMemory: 8, maxTouchPoints: 0, userAgentData: { mobile: false } }, mp4Mux: async () => true,
+  AudioEncoder: audioEncoder(() => true),
 };
 // Safari: WebCodecs H.264는 되고 VP9 · VP8 인코딩은 없다. MediaRecorder WebM 없음 (MP4만)
 const safari: CapabilityEnv = {
@@ -33,7 +36,7 @@ const detect = async (env: CapabilityEnv) => decideCapability(await probeCapabil
 
 describe('browser capability', () => {
   it('Chrome-like desktop: 1080p MP4, WebM, still', async () => {
-    expect(await detect(chrome)).toEqual({ mp4: { max: '1080p' }, webm: true, still: true, mobile: false, reasons: [] });
+    expect(await detect(chrome)).toEqual({ mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] });
   });
 
   it('Safari-like desktop: 1080p MP4 but no WebM', async () => {
@@ -112,5 +115,34 @@ describe('browser capability', () => {
     expect(maxQualityNote(await detect(noWebCodecs))).toBeNull();
     // 어떤 문구도 "phone"이라고 하지 않는다 (iPad도 들어간다)
     for (const s of [maxQualityNote(ipad), DEVICE_720P_NOTE]) expect(s).not.toMatch(/phone/i);
+  });
+
+  describe('music (O8: the export needs AudioEncoder for AAC/Opus — checked up front, not mid-export)', () => {
+    it('Safari before 26 (no AudioEncoder): video yes, music no', async () => {
+      const c = await detect(safari);
+      expect(c.mp4.max).toBe('1080p');
+      expect(c.audio).toEqual({ mp4: false, webm: false });
+      expect(c.reasons).toEqual(['no_webm']); // music is its own field, not a reason that changes the video wording
+    });
+
+    it('Safari 26 (AudioEncoder with AAC): music in MP4; no WebM video, so no WebM music either', async () => {
+      const c = await detect({ ...safari, AudioEncoder: audioEncoder((codec) => codec.startsWith('mp4a')) });
+      expect(c.audio).toEqual({ mp4: true, webm: false });
+    });
+
+    it('Opus alone is enough for both boxes; Vorbis alone only for WebM', async () => {
+      expect((await detect({ ...chrome, AudioEncoder: audioEncoder((c) => c === 'opus') })).audio).toEqual({ mp4: true, webm: true });
+      expect((await detect({ ...chrome, AudioEncoder: audioEncoder((c) => c === 'vorbis') })).audio).toEqual({ mp4: false, webm: true });
+    });
+
+    it('no video means no music; probes that throw count as “can’t”; an injected canEncodeAudio (mediabunny) wins', async () => {
+      expect((await detect({ ...chrome, webgl2: () => false })).audio).toEqual({ mp4: false, webm: false });
+      expect((await detect(noWebCodecs)).audio).toEqual({ mp4: false, webm: false });
+      expect((await detect({ ...chrome, AudioEncoder: { isConfigSupported: async () => { throw new TypeError('bad'); } } })).audio).toEqual({ mp4: false, webm: false });
+      const seen: string[] = [];
+      const c = await detect({ ...chrome, canEncodeAudio: async (codec) => { seen.push(codec); return codec === 'aac'; } });
+      expect(c.audio).toEqual({ mp4: true, webm: false });
+      expect(seen.sort()).toEqual(['aac', 'opus', 'opus', 'vorbis']);
+    });
   });
 });

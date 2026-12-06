@@ -1,20 +1,27 @@
 // Media Lab v2 편집기 Audio 패널(MLE05)의 순수 편집 + 소리 일정. 미리보기 재생과 내보내기 믹스가 같은 audioSchedule을 쓴다 —
-// 음원은 클립 길이를 채울 때까지 되풀이한다 (MLE05 "It plays from 0:12 and repeats to fill 20 seconds")
+// 음원은 클립 길이를 채울 때까지 되풀이한다 (MLE05 "It plays from 0:12 and repeats to fill 20 seconds"). 클립의 loop가 false면 한 번만 틀고 파일 끝에서 멈춘다
 import { AUDIO_EDIT_CONFIG } from '../media-editor-text-config';
 import { audioMix } from './evaluate';
 import { createClip, uniqueId, type OpResult } from './ops';
 import { secondsToFrames, type ProjectSnapshot } from './schema';
 import { addClipToFreeTrack } from './text-edit';
 
-/** 프로젝트 파일 중 음원 하나를 영상 전체에 깐다 (스냅샷 자산에 없으면 더한다). 되돌리기 한 단계 */
-export function addAudioAsset(s: ProjectSnapshot, assetId: string): OpResult & { clipId?: string; trackId?: string } {
+/** 음원을 놓을 자리: 재생 헤드부터 영상 끝까지. 끝 1초 안이면 처음부터 (한순간만 나는 음악을 만들지 않게) */
+export function audioSpanAt(s: ProjectSnapshot, frame: number): { startFrame: number; durationFrames: number } {
+  const f = Math.max(0, Math.min(s.durationFrames - 1, Math.round(frame)));
+  const start = s.durationFrames - f < secondsToFrames(1, s.fps) ? 0 : f;
+  return { startFrame: start, durationFrames: s.durationFrames - start };
+}
+
+/** 프로젝트 파일 중 음원 하나를 재생 헤드(frame, 없으면 처음)부터 끝까지 깐다 (스냅샷 자산에 없으면 더한다). 되돌리기 한 단계 */
+export function addAudioAsset(s: ProjectSnapshot, assetId: string, frame = 0): OpResult & { clipId?: string; trackId?: string } {
   const known = s.assets.find((a) => a.id === assetId);
   if (known && known.kind !== 'audio') return { ok: false, reason: 'out-of-range' };
   const withAsset: ProjectSnapshot = known ? s : { ...s, assets: [...s.assets, { id: assetId, kind: 'audio' }] };
-  const dur = s.durationFrames;
+  const span = audioSpanAt(s, frame);
   const clip = createClip({
-    id: uniqueId(withAsset, 'audio'), type: 'audio', startFrame: 0, durationFrames: dur, assetId,
-    audioGain: AUDIO_EDIT_CONFIG.gain, fadeOutFrames: Math.min(secondsToFrames(AUDIO_EDIT_CONFIG.fadeOutSeconds, s.fps), Math.floor(dur / 2)),
+    id: uniqueId(withAsset, 'audio'), type: 'audio', ...span, assetId,
+    audioGain: AUDIO_EDIT_CONFIG.gain, fadeOutFrames: Math.min(secondsToFrames(AUDIO_EDIT_CONFIG.fadeOutSeconds, s.fps), Math.floor(span.durationFrames / 2)),
   });
   return addClipToFreeTrack(withAsset, clip, 'Music');
 }
@@ -54,6 +61,15 @@ export type AudioScheduleItem = {
   gains: GainPoint[];
 };
 
+/**
+ * 소리가 실제로 나는 길이 (초): 되풀이하면 클립 길이 그대로, 끄면 파일 끝(fileS - 시작점)에서 멈춘다. 파일 길이를 모르면 클립 길이.
+ * 패널의 "About this file" 문장 · 일정이 같이 쓴다
+ */
+export function audibleSeconds(p: Pick<AudioPlanItem, 'durationS' | 'offsetS' | 'loop'>, fileS = Infinity): number {
+  if (p.loop || !Number.isFinite(fileS)) return p.durationS;
+  return Math.max(0, Math.min(p.durationS, fileS - p.offsetS));
+}
+
 /** 클립 안 t초의 소리 크기 (페이드 — 내보내기와 미리보기가 같은 모양) */
 export function clipGainAt(p: Pick<AudioPlanItem, 'durationS' | 'gain' | 'fadeInS' | 'fadeOutS'>, t: number): number {
   let k = 1;
@@ -66,12 +82,14 @@ export function clipGainAt(p: Pick<AudioPlanItem, 'durationS' | 'gain' | 'fadeIn
  * 프로젝트 fromS초에서 재생을 시작할 때 클립 하나의 일정 (끝났으면 null). 내보내기는 fromS = 0.
  * fileS = 음원 파일 길이 (모르면 Infinity — 되풀이 없이)
  */
-export function audioSchedule(p: AudioPlanItem, fromS: number, fileS = Infinity): AudioScheduleItem | null {
+export function audioSchedule(item: AudioPlanItem, fromS: number, fileS = Infinity): AudioScheduleItem | null {
+  // 되풀이를 끄면 파일이 끝나는 곳이 소리의 끝 (끝 페이드도 거기서)
+  const p = { ...item, durationS: audibleSeconds(item, fileS) };
   const end = p.startS + p.durationS;
-  if (fromS >= end - 1e-9 || p.durationS <= 0) return null;
+  if (fromS >= end - 1e-9 || p.durationS <= 1e-9) return null;
   const into = Math.max(0, fromS - p.startS);
   const when = Math.max(0, p.startS - fromS);
-  const loop = Number.isFinite(fileS) && fileS > 0;
+  const loop = item.loop && Number.isFinite(fileS) && fileS > 0;
   const raw = p.offsetS + into;
   const offset = loop ? raw % fileS : raw;
   const duration = p.durationS - into;

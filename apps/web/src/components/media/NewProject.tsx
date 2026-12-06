@@ -1,5 +1,5 @@
 // Media Lab v2 · 새 프로젝트 3단계 (D4 MLS02a Source · MLS02b Purpose · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다.
-// Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(아직 없음, "Coming soon") · 사진과 동영상(기존 업로드 확인을 그대로) · 샘플(샘플 작품이 있을 때만).
+// Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(아직 없음, "Coming soon") · 사진과 동영상(기존 업로드 확인을 그대로, 음원도 함께 고를 수 있다 — 첫 음원이 영상에 깔린다) · 샘플(샘플 작품이 있을 때만).
 // 만들면 파일 확인(/studio/media/projects/:id/check)으로 간다. 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
 import { ArrowRight, Box, Check, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,9 +8,10 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { PHOTOS_MAX, PROJECTS_MAX, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, templateOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, templateOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
+import { prepareUpload } from './upload-files';
 
 type Sample = { id: string; title: string; cover: string | null; parts: number | null };
 type Source = 'work' | 'upload' | 'photos' | 'sample';
@@ -61,19 +62,29 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
   const cover = source === 'work' ? work?.cover ?? null : source === 'sample' ? sample?.cover ?? null : fileUrl;
   const sourceName = source === 'work' ? work?.title : source === 'sample' ? sample?.title : t('Photos');
-  const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) : source === 'sample' ? !!sample : source === 'photos' ? files.length > 0 && files.length <= PHOTOS_MAX : false;
+  const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) : source === 'sample' ? !!sample : source === 'photos' ? files.some((f) => !isAudioFile(f)) : false;
   const goStep = (n: 1 | 2 | 3) => {
     if (n === 3 && !touched.current) setTitle(`${sourceName ?? t('Untitled')} · ${t(PURPOSE[purpose][0])}`.slice(0, TITLE_MAX));
     setError(null); setStep(n);
   };
-  const addFiles = (list: FileList | null) => { if (list) setFiles((f) => [...f, ...Array.from(list)].slice(0, PHOTOS_MAX)); };
+  // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const picked = Array.from(list); // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다)
+    setFiles((f) => { const all = [...f, ...picked]; return [...all.filter((x) => !isAudioFile(x)).slice(0, PHOTOS_MAX), ...all.filter(isAudioFile).slice(0, AUDIO_PER_PROJECT)]; });
+  };
 
   const create = async () => {
     if (busy) return;
     setBusy(true); setError(null);
     try {
       let form: FormData | null = null;
-      if (source === 'photos') { form = new FormData(); files.forEach((f) => form!.append('files', f)); }
+      if (source === 'photos') {
+        // 음원은 이 브라우저에서 먼저 풀어 본다 (들을 수 없는 파일은 보내지 않고 알린다)
+        const r = await prepareUpload(t, files);
+        if (r.problems.length) { setError(r.problems.join(' ')); return; }
+        form = r.form;
+      }
       const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
@@ -140,9 +151,10 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
             <b id="mv2-files">{t('Add photos and videos')}</b>
             <label className="lf-mwiz__drop">
               <Upload size={18} aria-hidden /><span>{t('Choose files')}</span>
-              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
+              <input type="file" multiple accept={`image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
             </label>
             <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4 or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
+            <span className="lf-caption">{t('You can add music too. The first music file plays under the video.')} {t(AUDIO_NOTE, { mb: AUDIO_MAX_MB, n: AUDIO_PER_PROJECT })}</span>
             {files.length > 0 && (
               <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>
                 {files.map((f, i) => (

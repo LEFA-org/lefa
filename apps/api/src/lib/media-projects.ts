@@ -4,17 +4,17 @@
 //  - 작품에서 시작하거나 연결할 수 있는 것은 내 작품뿐 (공개된 남의 작품도 안 된다). 작품 · 그 파일은 바꾸지 않는다 — 모델은 버전을 고정해 가리키고, 사진은 media를 가리킨다
 //  - 수정(이름 · 연결)은 기대한 revision이 맞을 때만. 다르면 REVISION_CONFLICT와 지금 revision을 돌려준다 (덮어쓰지 않는다)
 //  - 이 프로젝트로 만드는 중인 작업(media_jobs.rendering)이 있으면 지우지 않는다 (BUSY)
-//  - 사진 · 동영상은 기존 업로드(lib/media: 파일 머리로 형식 확인, 크기 한도, 위치 정보 지우기)를 그대로 쓴다
+//  - 사진 · 동영상은 기존 업로드(lib/media: 파일 머리로 형식 확인, 크기 한도, 위치 정보 지우기)를 그대로 쓴다. 음원은 lib/media saveAudio (확장자 · MIME · 머리, 프로젝트당 AUDIO_PER_PROJECT개)
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { mediaProjectAssets, mediaProjects, type RevisionUnmatched } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
-import { saveMedia } from './media';
+import { saveAudio, saveMedia } from './media';
 import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
-import { PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
+import { AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, isAudioFile, PROJECTS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
 import { mediaUrl, remove } from './storage';
 
 export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT' | 'LIMIT' | 'RATE_LIMITED';
@@ -172,6 +172,74 @@ async function workSource(userId: string, workId: string, x: Exec) {
 type AssetRow = typeof mediaProjectAssets.$inferInsert;
 const assetStatus = (ready: boolean, failed: boolean) => (ready ? 'ready' : failed ? 'failed' : 'pending') as AssetRow['status'];
 
+/** 폼의 'files'(빈 파일은 뺀다)와 같은 순서의 'durations'(브라우저가 풀어 본 음원 길이, 초 — 모르면 빈 값) */
+function uploadList(files: FormData | null | undefined): { list: File[]; durations: (number | null)[] } {
+  const raw = files?.getAll('files') ?? []; const secs = files?.getAll('durations') ?? [];
+  const list: File[] = []; const durations: (number | null)[] = [];
+  raw.forEach((f, i) => {
+    if (!(f instanceof File) || f.size <= 0) return;
+    const n = Number(secs[i]); list.push(f); durations.push(typeof secs[i] === 'string' && secs[i] !== '' && Number.isFinite(n) && n > 0 ? n : null);
+  });
+  return { list, durations };
+}
+
+/** 파일 하나를 종류에 맞게 저장한다: 음원(확장자 · MIME으로 고르고 머리로 확인) · 동영상 · 사진 */
+async function saveProjectFile(userId: string, f: File, durationS: number | null) {
+  const name = f.name.replace(/[\u0000-\u001f]/g, '').slice(0, 200) || 'file';
+  const kind: 'image' | 'video' | 'audio' = isAudioFile(f) ? 'audio' : f.type.startsWith('video/') ? 'video' : 'image';
+  const r = kind === 'audio' ? await saveAudio(userId, f, durationS) : await saveMedia(userId, f);
+  return { ...r, kind, name };
+}
+
+/** 쓰이지 않게 된 내 media 행 · 파일을 지운다 (저장한 뒤 프로젝트에 넣지 못했을 때). 동영상이면 그 포스터 이미지도 */
+async function dropMedia(userId: string, ids: string[]) {
+  if (!ids.length) return;
+  const list = sql.join(ids.map((v) => sql`${v}`), sql`, `);
+  const gone = await db.execute(sql`delete from media where owner_id = ${userId} and (id in (${list}) or id in (select poster_media_id from media where id in (${list})))
+    and not exists (select 1 from media_project_assets a where a.media_id = media.id) returning storage_key`) as unknown as { storage_key: string }[];
+  for (const g of gone) await remove(g.storage_key).catch(() => {});
+}
+
+/**
+ * 있는 프로젝트에 파일 더하기 (개요의 "Add files" · Audio 패널의 "Add a music file"): 사진 · 동영상 · 음원. 주인만, 올리기 한도는 새 프로젝트와 같은 upload:<사람>.
+ * 음원은 프로젝트에 AUDIO_PER_PROJECT개까지 (한 사람이 동시에 올려도 넘지 않게 프로젝트 행을 잠그고 다시 센다). 읽지 못한 파일은 더하지 않고 이유를 돌려준다.
+ * 장면 그래프 · revision은 건드리지 않는다 — 파일은 목록에 생기고, 영상에 넣는 것은 편집기가 한다 (열려 있는 편집기의 저장과 충돌하지 않게)
+ */
+export async function addProjectFiles(userId: string, id: unknown, files: FormData | null | undefined): Promise<ProjectResult<{ added: string[]; warnings: string[] }>> {
+  if (!isUuid(id)) return NOT_FOUND;
+  const [p] = await db.execute(sql`select 1 from media_projects where id = ${id} and owner_id = ${userId}`) as unknown as unknown[];
+  if (!p) return NOT_FOUND;
+  const { list, durations } = uploadList(files);
+  if (!list.length) return { error: 'Choose a file to add.', code: 'BAD_INPUT' };
+  if (list.length > PHOTOS_MAX) return { error: `Add up to ${PHOTOS_MAX} files at a time.`, code: 'BAD_INPUT' };
+  const audioCount = async (x: Exec) => ((await x.execute(sql`select count(*)::int as n from media_project_assets where project_id = ${id} and kind = 'audio' and status <> 'failed'`) as unknown as { n: number }[])[0]?.n ?? 0);
+  // 한도를 넘는 것은 받기 전에 (파일을 저장하지 않는다)
+  if ((await audioCount(db)) + list.filter((f) => isAudioFile(f)).length > AUDIO_PER_PROJECT) return { error: AUDIO_FULL, code: 'LIMIT' };
+  if (await rateLimited(`upload:${userId}`, ...LIMITS.uploadsPerUser)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
+  const saved: (Omit<AssetRow, 'projectId'> & { mediaId: string })[] = []; const warnings: string[] = [];
+  for (const [i, f] of list.entries()) {
+    const r = await saveProjectFile(userId, f, durations[i] ?? null);
+    if (r.ok) saved.push({ kind: r.kind, name: r.name, mediaId: r.id, bytes: f.size, status: 'ready', meta: { uploaded: true } });
+    else warnings.push(r.error);
+  }
+  if (!saved.length) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
+  const r = await db.transaction(async (tx) => {
+    const [own] = await tx.execute(sql`select 1 from media_projects where id = ${id} and owner_id = ${userId} for update`) as unknown as unknown[];
+    if (!own) return null;
+    const room = AUDIO_PER_PROJECT - (await audioCount(tx));
+    let audio = 0;
+    const keep = saved.filter((a) => a.kind !== 'audio' || ++audio <= room);
+    const [pos] = await tx.execute(sql`select coalesce(max(position) + 1, 0)::int as n from media_project_assets where project_id = ${id}`) as unknown as { n: number }[];
+    const rows = keep.length ? await tx.insert(mediaProjectAssets).values(keep.map((a, n) => ({ ...a, projectId: id as string, position: (pos?.n ?? 0) + n }))).returning({ id: mediaProjectAssets.id }) : [];
+    await tx.execute(sql`update media_projects set updated_at = now() where id = ${id}`);
+    return { added: rows.map((x) => x.id), dropped: saved.filter((a) => !keep.includes(a)).map((a) => a.mediaId) };
+  });
+  if (!r) { await dropMedia(userId, saved.map((a) => a.mediaId)); return NOT_FOUND; }
+  if (r.dropped.length) { await dropMedia(userId, r.dropped); warnings.push(AUDIO_FULL); }
+  if (!r.added.length) return { error: AUDIO_FULL, code: 'LIMIT' };
+  return { ok: true, added: r.added, warnings };
+}
+
 /**
  * 만들기. source: work(내 작품) · sample(정해 둔 샘플) · photos(files의 'files'로 올린 사진 · 동영상). upload(모델 파일)은 아직 없다.
  * 사진은 하나씩 확인해 저장하고, 안 되는 파일은 "failed" 파일로 남겨 확인 화면에 이유를 보인다. 하나도 안 되면 프로젝트를 만들지 않는다
@@ -195,19 +263,23 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     modelRevisionId = s.revisionId;
     assets.push({ kind: 'model', name: s.title, revisionId: s.revisionId, status: 'ready', meta: { sample: true, sampleWorkId: s.id } });
   } else {
-    const list = (files?.getAll('files') ?? []).filter((f): f is File => f instanceof File && f.size > 0);
-    if (!list.length) return { error: 'Add at least one photo or video.', code: 'BAD_INPUT' };
-    if (list.length > PHOTOS_MAX) return { error: `Add up to ${PHOTOS_MAX} files at a time.`, code: 'BAD_INPUT' };
+    const { list, durations } = uploadList(files);
+    // 음원은 사진 · 동영상과 함께 고를 수 있다 (영상에 깔 음악) — 그래도 장면이 될 사진 · 동영상이 하나는 있어야 한다
+    const visual = list.filter((f) => !isAudioFile(f)); const audio = list.length - visual.length;
+    if (!visual.length) return { error: 'Add at least one photo or video.', code: 'BAD_INPUT' };
+    if (visual.length > PHOTOS_MAX) return { error: `Add up to ${PHOTOS_MAX} files at a time.`, code: 'BAD_INPUT' };
+    if (audio > AUDIO_PER_PROJECT) return { error: AUDIO_FULL, code: 'LIMIT' };
     // 올리기 횟수는 모델 버전 · 완성 기록 사진과 같은 한도 (한 번에 300 MB까지 받으니 되풀이로 저장소를 채우지 못하게)
     if (await rateLimited(`upload:${userId}`, ...LIMITS.uploadsPerUser)) return { error: SLOW_DOWN, code: 'BAD_INPUT' };
-    for (const f of list) {
-      const name = f.name.replace(/[\u0000-\u001f]/g, '').slice(0, 200) || 'file';
-      const r = await saveMedia(userId, f);
-      const video = f.type.startsWith('video/');
-      if (r.ok) assets.push({ kind: video ? 'video' : 'image', name, mediaId: r.id, bytes: f.size, status: 'ready', meta: { uploaded: true } });
-      else { assets.push({ kind: video ? 'video' : 'image', name, bytes: f.size, status: 'failed', meta: { error: r.error } }); warnings.push(r.error); }
+    for (const [i, f] of list.entries()) {
+      const r = await saveProjectFile(userId, f, durations[i] ?? null);
+      if (r.ok) assets.push({ kind: r.kind, name: r.name, mediaId: r.id, bytes: f.size, status: 'ready', meta: { uploaded: true } });
+      else { assets.push({ kind: r.kind, name: r.name, bytes: f.size, status: 'failed', meta: { error: r.error } }); warnings.push(r.error); }
     }
-    if (!assets.some((a) => a.status === 'ready')) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
+    if (!assets.some((a) => a.status === 'ready' && a.kind !== 'audio')) {
+      await dropMedia(userId, assets.flatMap((a) => (a.mediaId ? [a.mediaId] : []))); // 프로젝트를 만들지 않으니 받아 둔 음원도 지운다
+      return { error: warnings.join(' ') || 'Add at least one photo or video.', code: 'INVALID_FORMAT' };
+    }
   }
   const id = await db.transaction(async (tx) => {
     if (await projectsFull(userId, tx, true)) return null;

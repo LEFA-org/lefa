@@ -14,6 +14,7 @@ import {
   MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, emptySnapshot, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ProjectSnapshot,
 } from './media-scene';
+import { addAudioAsset } from './media-scene/audio-edit';
 
 type Exec = Pick<typeof db, 'execute'>;
 type Row = Record<string, unknown>;
@@ -38,11 +39,13 @@ export const projectTemplateSlug = (slug: string | null): string | null => {
 export function initialSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
   const hasModel = !!modelAssetId && p.model?.state === 'ready';
   const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready').map((a) => a.id);
+  // 만들 때 함께 올린 음원이 있으면 첫 음원을 영상 전체에 깐다 (템플릿 음악과 같은 소리 크기 · 끝 페이드)
+  const music = p.assets.find((a) => a.kind === 'audio' && a.status === 'ready')?.id ?? null;
   const seconds = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
   const slug = sceneTemplateSlug(p.template);
   if (slug) {
     return buildProjectFromTemplate(slug, {
-      aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos,
+      aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, musicAssetId: music,
       title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: p.model?.steps ?? false,
     }).snapshot;
   }
@@ -52,7 +55,9 @@ export function initialSnapshot({ project: p, modelAssetId, creator }: SnapshotS
   const scene = hasModel ? { ...first, assetRefs: [modelAssetId!] }
     : photos[0] ? { ...first, kind: 'media' as const, assetRefs: [photos[0]], cameraTrack: { ...first.cameraTrack, preset: null }, mediaMotion: { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' as const } }
     : first;
-  return { ...s, assets, scenes: [scene] };
+  const base = { ...s, assets, scenes: [scene] };
+  const withMusic = music ? addAudioAsset(base, music) : null;
+  return withMusic?.ok ? withMusic.snapshot : base;
 }
 
 /** 처음 모습의 만든 사람: 프로젝트의 3D 모델이 가리키는 버전의 작품 주인(샘플이면 샘플 계정), 모델이 없으면 지금 쓰는 사람 */

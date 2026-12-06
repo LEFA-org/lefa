@@ -139,6 +139,8 @@ export type Clip = {
   assetId: string | null;
   shape: 'rect' | 'ellipse' | null;
   audioGain: number; muted: boolean;
+  /** 음원: 파일이 클립보다 짧으면 처음부터 되풀이해 채운다. 없으면 true (예전 저장본은 늘 되풀이했다) — false면 한 번 틀고 조용하다 */
+  loop?: boolean;
   locked: boolean;
 };
 export type Track = { id: string; type: TrackType; name: string; zIndex: number; locked: boolean; hidden: boolean; clips: Clip[] };
@@ -301,6 +303,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   c.nullable(x.assetId, () => c.str(`${p}.assetId`, x.assetId, true));
   c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, ['rect', 'ellipse'] as const));
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
+  if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
 }
 
 /** 모양 · 범위 · 규칙을 모두 본다 (저장 전 · 불러온 뒤). ok면 그대로 ProjectSnapshot으로 쓴다 */

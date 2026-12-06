@@ -4,7 +4,8 @@ import { mediaAccess } from '@api/lib/media-access';
 import { exists, stream } from '@api/lib/storage';
 
 // 미디어 (media/...). 누가 볼 수 있는지는 파일이 쓰인 곳을 보고 정한다 (lib/media-access). 3D 패키지는 /api/revisions/... 에서 나간다
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf' };
+const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf',
+  mp3: 'audio/mpeg', aac: 'audio/aac', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg' };
 
 /** Range: bytes=a-b · a- · -n 하나만 (동영상 이어 보기 — Safari는 이것 없이는 영상을 틀지 않는다). 없으면 null, 맞지 않으면 'bad' */
 export function byteRange(header: string | null, size: number): { start: number; end: number } | null | 'bad' {

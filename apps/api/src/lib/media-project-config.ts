@@ -36,6 +36,22 @@ export const PROJECT_DURATIONS = [10, 20, 30] as const;
 export const TITLE_MAX = 120;
 /** 사진 · 동영상으로 시작할 때 한 번에 받는 파일 수 (크기 한도는 lib/media: 사진 20 MB · 동영상 100 MB) */
 export const PHOTOS_MAX = 20;
+/** 음원 (새 프로젝트의 파일 고르기 · Audio 패널 · 개요의 Add files): 파일 하나의 크기 · 한 프로젝트에 둘 수 있는 수. TBD — 사람이 정하지 않은 임시값 */
+export const AUDIO_MAX_MB = 25;
+export const AUDIO_MAX_BYTES = AUDIO_MAX_MB * 1024 * 1024;
+export const AUDIO_PER_PROJECT = 10;
+/** 받는 음원: 확장자 · 브라우저가 보낸 MIME · 파일 머리 셋 다 맞아야 한다 (서버 lib/audio-file) */
+export const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus'] as const;
+/** 파일 고르기의 accept (확장자 + 흔한 MIME) */
+export const AUDIO_ACCEPT = [...AUDIO_EXTENSIONS.map((e) => `.${e}`), 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/opus'].join(',');
+/** 형식 · 크기 안내 (화면은 {mb} · {n}을 채운다) */
+export const AUDIO_NOTE = 'MP3, M4A, WAV or OGG music files up to {mb} MB. Up to {n} in a project.';
+/** 음원 수 한도에 닿았을 때 (화면은 {n}을 채운다) */
+export const AUDIO_FULL = 'A project can have up to {n} music files. Remove one from the project first.';
+const extOf = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '');
+/** 음원으로 다룰 파일인지 (확장자나 MIME으로 — 정말 음원인지는 서버가 파일 머리로 본다) */
+export const isAudioFile = (f: { name: string; type: string }) => f.type.startsWith('audio/') || (AUDIO_EXTENSIONS as readonly string[]).includes(extOf(f.name));
+
 /** 한 사람이 가질 수 있는 프로젝트 수 (만들기 · 복제 · "Keep mine as a copy"가 막는다). 내 Media 목록도 이만큼 보인다 */
 export const PROJECTS_MAX = 100;
 /** 그 한도에 닿았을 때 (화면은 {n}을 채운다) */

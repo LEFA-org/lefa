@@ -28,7 +28,6 @@ export const mediaEditorText: Catalog = {
   'Move text: {text}': '글자 옮기기: {text}',
   // Audio 패널 (MLE05)
   'Music files': '음악 파일', 'Add {name} to the video': '영상에 {name} 넣기', 'No audio yet': '아직 음악이 없어요',
-  'You can’t upload music in the editor yet. When this project has a music file, it shows up here.': '편집기에서는 아직 음악을 올릴 수 없어요. 이 프로젝트에 음악 파일이 생기면 여기에 보여요.',
   'Only use music you own or have permission to use. You confirm this when you export.': '내 음악이거나 쓸 수 있도록 허락받은 음악만 쓰세요. 내보낼 때 이 점을 확인해요.',
   'Read the rules': '규칙 읽기', 'No sound': '소리 없음', 'Take all music out of this video': '이 영상에서 음악을 모두 빼요', 'This video has no sound': '이 영상에는 소리가 없어요',
   Muted: '소리 끔', 'No sound in this video.': '이 영상에는 소리가 없어요.', 'Audio · {from} – {to}': '음악 · {from} – {to}',

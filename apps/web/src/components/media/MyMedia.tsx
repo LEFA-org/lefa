@@ -22,7 +22,7 @@ export const projectStatusTag = (t: T, p: Pick<ProjectCard, 'status' | 'running'
   ? <Tag color="info" dot>{t('Rendering · {pct}%', { pct: p.running.progress })}</Tag>
   : p.status === 'ready' ? <Tag color="success" dot>{t('Ready')}</Tag> : p.status === 'archived' ? <Tag color="neutral" dot>{t('Archived')}</Tag> : <Tag color="neutral" dot>{t('Draft')}</Tag>;
 /** 프로젝트 파일 이름 — 작품에서 가져온 사진에는 이름이 없다 */
-export const assetName = (t: T, a: ProjectAsset, i: number) => a.name || (a.kind === 'video' ? t('Video {n} from the work', { n: i + 1 }) : t('Photo {n} from the work', { n: i + 1 }));
+export const assetName = (t: T, a: ProjectAsset, i: number) => a.name || (a.kind === 'video' ? t('Video {n} from the work', { n: i + 1 }) : a.kind === 'audio' ? t('Music') : t('Photo {n} from the work', { n: i + 1 }));
 /** "Video project · 9:16" · 사진만이면 "Photos only · 1:1" */
 export const projectKindLine = (t: T, p: Pick<ProjectCard, 'source' | 'aspect'>) => `${p.source === 'photos' ? t('Photos only') : t('Video project')} · ${p.aspect}`;
 

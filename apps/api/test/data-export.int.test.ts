@@ -62,13 +62,14 @@ describe.skipIf(!url)('downloading your data', () => {
     expect(await storage.exists(`exports/${ana}/${first.id}.zip`)).toBeNull();
   });
 
-  it('includes Media Lab projects: settings, the scene snapshot, the file list and what was exported (only mine)', async () => {
+  it('includes Media Lab projects: settings, the scene snapshot, the file list (music files too) and what was exported (only mine)', async () => {
     const ben = users.ben!.id; const ana = users.ana!.id;
     const snapshot = { version: 1, scenes: [{ id: 's1', name: 'Orbit' }] };
     const [mp] = await db.insert(t.mediaProjects).values({ ownerId: ben, title: 'Desk reel', template: 'cinematic_reveal', aspect: '4:5', durationS: 20, sourceKind: 'photos', mode: 'quick', snapshot }).returning();
     await db.insert(t.mediaProjectAssets).values([
       { projectId: mp!.id, kind: 'image', name: 'desk.jpg', bytes: 2048, status: 'ready', position: 0 },
       { projectId: mp!.id, kind: 'video', name: 'spin.mp4', bytes: 9_000_000, status: 'failed', position: 1 },
+      { projectId: mp!.id, kind: 'audio', name: 'theme.mp3', bytes: 3_100_000, status: 'ready', position: 2 },
     ]);
     await db.insert(t.mediaJobs).values({ userId: ben, mediaProjectId: mp!.id, kind: 'video', format: 'mp4', aspect: '4:5', status: 'ready', tokenHash: `h-${Date.now()}`, width: 1080, height: 1350, bytes: 4_200_000, finishedAt: new Date() });
     await db.insert(t.mediaProjects).values({ ownerId: ana, title: 'Not Ben’s', sourceKind: 'photos' });
@@ -80,7 +81,7 @@ describe.skipIf(!url)('downloading your data', () => {
     expect(data.mediaProjects).toHaveLength(1);
     expect(data.mediaProjects[0]).toMatchObject({
       title: 'Desk reel', template: 'cinematic_reveal', aspect: '4:5', mode: 'quick', duration_s: 20, source_kind: 'photos', snapshot,
-      files: [{ name: 'desk.jpg', kind: 'image', bytes: 2048, status: 'ready' }, { name: 'spin.mp4', kind: 'video', bytes: 9_000_000, status: 'failed' }],
+      files: [{ name: 'desk.jpg', kind: 'image', bytes: 2048, status: 'ready' }, { name: 'spin.mp4', kind: 'video', bytes: 9_000_000, status: 'failed' }, { name: 'theme.mp3', kind: 'audio', bytes: 3_100_000, status: 'ready' }],
       exports: [{ kind: 'video', format: 'mp4', aspect: '4:5', status: 'ready', width: 1080, height: 1350, bytes: 4_200_000 }],
     });
     expect(strFromU8(files['README.txt']!)).toContain('Media Lab projects');
