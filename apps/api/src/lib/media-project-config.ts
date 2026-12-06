@@ -106,10 +106,10 @@ export function convertSteps(stage: string | null, pct: number): { label: string
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
 export const isPurpose = (v: unknown): v is MediaPurpose => typeof v === 'string' && (PURPOSES as readonly string[]).includes(v);
 
-/** 이름: 앞뒤 공백 · 줄바꿈을 정리하고 길이를 본다. 쓸 수 없으면 null */
+/** 이름: 앞뒤 공백 · 줄바꿈 · 제어 문자(NUL은 DB가 받지 않는다)를 정리하고 길이를 본다. 쓸 수 없으면 null */
 export function cleanTitle(v: unknown): string | null {
   if (typeof v !== 'string') return null;
-  const s = v.replace(/\s+/g, ' ').trim();
+  const s = v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
   return s && s.length <= TITLE_MAX ? s : null;
 }
 
