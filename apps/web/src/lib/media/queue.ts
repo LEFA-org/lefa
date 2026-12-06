@@ -4,8 +4,13 @@
 // 시작은 늘 보통 길(startMedia)로 — 한도 · 혜택은 시작할 때 다시 본다. 'limit'이면 같은 종류의 남은 것을 빼고 알린다. 로그아웃 · 다른 계정이면 비운다
 import { useEffect, useSyncExternalStore } from 'react';
 import { startMedia } from '@/actions/media';
+import { startExport } from '@/actions/media-export';
+import { loadUrl, unwrap, type Loaded } from '@/lib/api';
+import { decode, type Envelope } from '@api/wire';
+import type { load as loadExport } from '@api/loaders/studio-media-project-export';
 import type { MediaAspect, MediaFormat, MediaKind } from '@api/lib/media-config';
 import type { MediaSettings } from '@api/lib/media-jobs';
+import type { ExportQuality } from '@api/lib/media-export/config';
 import type { Labels } from './render';
 
 export const QUEUE_MAX = 3;
@@ -13,7 +18,9 @@ const KEY = 'lefa:media-queue';
 /** 다른 탭 · 기기가 만드는 중일 때(busy) 다시 물어보는 간격 */
 const POLL_MS = 5_000;
 
-export type QueueItem = { id: string; projectId: string; mediaProjectId?: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings; title: string; labels: Labels; at: number };
+/** v2: Media Lab v2 내보내기 — 차례가 되면 프로젝트에서 시작하고(startExport) 그때의 스냅샷을 그린다 (projectId는 쓰지 않는다) */
+export type QueueItem = { id: string; projectId: string; mediaProjectId?: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings; title: string; labels: Labels; at: number;
+  v2?: { quality: ExportQuality; fps: number; frame: number | null } };
 export type QueueNotice = { kind: 'limit'; mediaKind: MediaKind; removed: number } | { kind: 'dropped'; title: string; error: string };
 export type QueueState = { items: QueueItem[]; running: boolean; notice: QueueNotice | null; started: { jobId: string; title: string } | null };
 
@@ -79,6 +86,17 @@ export function clearMediaQueue() {
   emit();
 }
 
+/** v2 내보내기를 차례에 시작한다: 자리 잡기(startExport) → 그때의 프로젝트 스냅샷 · 파일을 읽어 → 이 탭에서 그린다 (lib/media/export-run) */
+async function startV2(it: QueueItem, mediaProjectId: string, v2: NonNullable<QueueItem['v2']>) {
+  const r = await startExport({ mediaProjectId, kind: it.kind, format: it.format, aspect: it.aspect, quality: v2.quality, fps: v2.fps, frame: v2.frame });
+  if (!('ok' in r)) return r;
+  const path = `/studio/media/projects/${mediaProjectId}/export`;
+  const res = await fetch(loadUrl('studio-media-project-export', new URL(path, location.origin), { id: mediaProjectId }), { credentials: 'same-origin' });
+  const src = unwrap(decode<Envelope<Loaded<typeof loadExport>>>(await res.text()));
+  (await import('./export-run')).beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: it.kind, aspect: it.aspect, format: it.format, settings: r.settings }, src.snapshot, src.assets, it.title);
+  return { ...r, v2: true as const };
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pumping = false;
 let hooked = false;
@@ -96,11 +114,12 @@ async function pump(): Promise<void> {
     if (runner.activeHere()) return;
     const [next] = read(user);
     if (!next) { running = false; return; }
-    const r = await startMedia({ projectId: next.projectId, kind: next.kind, aspect: next.aspect, format: next.format, settings: next.settings, mediaProjectId: next.mediaProjectId ?? null });
+    const r = next.v2 && next.mediaProjectId ? await startV2(next, next.mediaProjectId, next.v2)
+      : await startMedia({ projectId: next.projectId, kind: next.kind, aspect: next.aspect, format: next.format, settings: next.settings, mediaProjectId: next.mediaProjectId ?? null });
     if (owner !== user || !running) return; // 그 사이 로그아웃 · 계정이 바뀜
     if ('ok' in r) {
       write(read(user).filter((i) => i.id !== next.id));
-      runner.startRun({ id: r.jobId, token: r.token, kind: next.kind, aspect: next.aspect, format: next.format, revisionId: r.revisionId, settings: next.settings, labels: next.labels, title: next.title });
+      if (!('v2' in r)) runner.startRun({ id: r.jobId, token: r.token, kind: next.kind, aspect: next.aspect, format: next.format, revisionId: r.revisionId, settings: next.settings, labels: next.labels, title: next.title });
       started = { jobId: r.jobId, title: next.title };
     } else if (r.code === 'busy') {
       later(POLL_MS);

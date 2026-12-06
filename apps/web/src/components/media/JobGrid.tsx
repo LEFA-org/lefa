@@ -5,17 +5,19 @@ import { Box, Download, MoreHorizontal, RefreshCw, Video } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, DropdownMenu, IconButton, MenuItem, Progress, Tag, useToast } from 'ultima-ds';
 import { mediaDownloaded, retryMedia } from '@/actions/media';
+import { removeExport } from '@/actions/media-export';
 import Link from '@/components/Link';
 import { QueueOffer } from '@/components/media/Queue';
 import { useT, type T } from '@/lib/i18n';
 import { enqueue } from '@/lib/media/queue';
 import { startRun } from '@/lib/media/runner';
-import { fileName, getResult, localResults, saveFile } from '@/lib/media/store';
+import { fileName, getResult, localResults, removeResult, saveFile } from '@/lib/media/store';
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
 import type { MediaFormat } from '@api/lib/media-config';
 import type { ActiveJob, MediaJobRow } from '@api/lib/media-jobs';
 import type { MediaUsage } from '@api/lib/media-limits';
+import { errorCodeOf, userMessage } from '@api/lib/media-export';
 import { turntable } from '@api/lib/media-layout';
 
 export function Meter({ u, icon, label }: { u: MediaUsage; icon: ReactNode; label: string }) {
@@ -31,6 +33,10 @@ export function Meter({ u, icon, label }: { u: MediaUsage; icon: ReactNode; labe
 const statusOf = (t: T, j: MediaJobRow) => j.status === 'rendering' ? <Tag color="info" dot>{t('Rendering · {pct}%', { pct: j.progress })}</Tag>
   : j.status === 'ready' ? <Tag color="success" dot>{t('Ready')}</Tag> : j.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : <Tag color="neutral" dot>{t('Stopped')}</Tag>;
 
+/** Media Lab v2 내보내기 (settings.v2): 프로젝트 이름 · 길이 · 화질로 보이고, 작업 화면은 그 프로젝트 아래 (MLS01b · MLS06) */
+const v2Of = (j: MediaJobRow) => (j.settings as unknown as { v2?: { seconds: number; quality: string } }).v2 ?? null;
+const mbOf = (n: number | null) => (n ? `${Math.max(0.1, Math.round((n / 1024 / 1024) * 10) / 10)} MB` : null);
+
 export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator: string; label: string }) {
   const t = useT(); const router = useRouter(); const { toast } = useToast(); const { viewer } = useRoot();
   const [retrying, setRetrying] = useState<string | null>(null); const inflight = useRef(false);
@@ -45,6 +51,8 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
   const labelsOf = (title: string) => ({ title, byline: t('by {name}', { name: creator }) });
   /** Try again: 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업 (서버가 다시 확인한다). 누르는 동안 버튼을 막는다 — 두 번 눌려도 서버가 하나만 시작한다 */
   const retry = async (j: MediaJobRow) => {
+    // v2 내보내기의 Try again은 작업 화면에서 (지금 프로젝트 스냅샷으로 다시 그린다)
+    if (v2Of(j) && j.mediaProjectId) { router.push(`/studio/media/projects/${j.mediaProjectId}/exports/${j.id}`); return; }
     if (!j.work || inflight.current) return;
     inflight.current = true; setRetrying(j.id); setOffer(null);
     try {
@@ -58,6 +66,11 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
       router.push(`/studio/media/${r.jobId}`);
     } finally { inflight.current = false; setRetrying(null); }
   };
+  const remove = async (j: MediaJobRow) => {
+    const r = await removeExport(j.id);
+    if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
+    await removeResult(j.id); toast({ title: t('Export deleted'), tone: 'success' }); router.refresh();
+  };
   const queueOffer = () => {
     const j = offer?.job; setOffer(null);
     if (!j?.work || !viewer) return;
@@ -68,23 +81,32 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
     {offer && <QueueOffer active={offer.active} onAdd={queueOffer} onClose={() => setOffer(null)} />}
     <ul className="lf-mgrid" aria-label={label}>
       {jobs.map((j) => {
-        const l = local.get(j.id); const href = `/studio/media/${j.id}`;
+        const v2 = v2Of(j); const name = (v2 ? j.mediaProjectTitle : null) ?? j.work?.title ?? t('Deleted work');
+        const l = local.get(j.id); const href = v2 && j.mediaProjectId ? `/studio/media/projects/${j.mediaProjectId}/exports/${j.id}` : `/studio/media/${j.id}`;
         const thumb = l?.thumb ?? j.work?.cover ?? null;
         return (
           <li key={j.id} className="lf-mcard" data-status={j.status}>
-            <Link href={href} className="lf-mcard__thumb" aria-label={t('Open {title}', { title: j.work?.title ?? t('Deleted work') })}>
+            <Link href={href} className="lf-mcard__thumb" aria-label={t('Open {title}', { title: name })}>
               <span className="lf-mcard__frame" style={{ aspectRatio: j.aspect.replace(':', ' / ') }}>{thumb ? <img src={thumb} alt="" loading="lazy" /> : <Box size={20} aria-hidden />}</span>
-              {j.kind === 'video' && <span className="lf-pill lf-mcard__len"><Video size={12} aria-hidden />{t('{n} s', { n: turntable(j.settings.speed).seconds })}</span>}
+              {j.kind === 'video' && <span className="lf-pill lf-mcard__len"><Video size={12} aria-hidden />{t('{n} s', { n: v2 ? Math.round(v2.seconds) : turntable(j.settings.speed).seconds })}</span>}
             </Link>
             <div className="lf-mcard__body">
-              <b className="lf-clamp1">{j.work?.title ?? t('Deleted work')}</b>
-              <span className="lf-caption">{[j.kind === 'video' ? t('Turntable') : t('Image'), j.aspect, j.status === 'ready' || j.kind === 'image' ? j.format.toUpperCase() : null].filter(Boolean).join(' · ')}</span>
+              <b className="lf-clamp1">{name}</b>
+              <span className="lf-caption">{v2
+                ? [j.kind === 'video' ? t('{format} video', { format: j.format === 'webm' ? 'WebM' : j.format.toUpperCase() }) : t('{format} image', { format: j.format.toUpperCase() }), j.aspect, j.kind === 'video' ? v2.quality : null, j.status === 'ready' ? mbOf(j.bytes) : null].filter(Boolean).join(' · ')
+                : [j.kind === 'video' ? t('Turntable') : t('Image'), j.aspect, j.status === 'ready' || j.kind === 'image' ? j.format.toUpperCase() : null].filter(Boolean).join(' · ')}</span>
               <div className="lf-row lf-row--between">
                 {statusOf(t, j)}
                 <span className="lf-row" style={{ gap: 2 }}>
                   {j.status === 'rendering' && <Link href={href} className="lf-mcard__open">{t('Open')}</Link>}
                   {j.status === 'ready' && <IconButton variant="ghost" size="sm" icon={<Download size={16} />} aria-label={l ? t('Download') : t('Not on this device')} disabled={!l} onClick={() => download(j)} />}
-                  {j.work && (
+                  {v2 && j.mediaProjectId ? (
+                    <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: name })} />}>
+                      <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
+                      <MenuItem onClick={() => router.push(`/studio/media/projects/${j.mediaProjectId}/export`)}>{t('Make another format')}</MenuItem>
+                      {j.status !== 'rendering' && <MenuItem onClick={() => void remove(j)}>{t('Delete')}</MenuItem>}
+                    </DropdownMenu>
+                  ) : j.work && (
                     <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: j.work.title })} />}>
                       <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
                       <MenuItem onClick={() => router.push(`/studio/media/new?work=${j.work!.id}&from=${j.id}&kind=${j.kind}${j.mediaProjectId ? `&mp=${j.mediaProjectId}` : ''}`)}>{t('Make another')}</MenuItem>
@@ -93,11 +115,11 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
                 </span>
               </div>
               {j.status === 'rendering' && <Progress value={j.progress} label={t('Progress')} />}
-              {(j.status === 'failed' || j.status === 'interrupted' || j.status === 'cancelled') && j.work && (
+              {(j.status === 'failed' || j.status === 'interrupted' || j.status === 'cancelled') && (j.work || v2) && (
                 <Button size="sm" variant="secondary" fullWidth leadingIcon={<RefreshCw size={14} />} loading={retrying === j.id} disabled={!!retrying} onClick={() => retry(j)}
-                  aria-label={t('Try again: {title}', { title: `${j.work.title} · ${j.kind === 'video' ? t('Turntable') : t('Image')} ${j.aspect}` })}>{t('Try again')}</Button>
+                  aria-label={t('Try again: {title}', { title: `${name} · ${j.kind === 'video' ? (v2 ? t('Video') : t('Turntable')) : t('Image')} ${j.aspect}` })}>{t('Try again')}</Button>
               )}
-              <span className="lf-caption">{j.status === 'failed' ? t(j.error ?? 'Something went wrong.') : j.status === 'interrupted' ? t('The tab was closed before it finished') : j.status === 'cancelled' ? t('Cancelled') : t.ago(j.createdAt)}</span>
+              <span className="lf-caption">{j.status === 'failed' ? (v2 ? t(userMessage(errorCodeOf(j.error) ?? 'UNKNOWN').title) : t(j.error ?? 'Something went wrong.')) : j.status === 'interrupted' ? t('The tab was closed before it finished') : j.status === 'cancelled' ? t('Cancelled') : t.ago(j.createdAt)}</span>
             </div>
           </li>
         );
