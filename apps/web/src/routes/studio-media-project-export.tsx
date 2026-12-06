@@ -1,0 +1,203 @@
+// Media Lab v2 · 내보내기 (D4 MLX01 Export · MLX02 Needs attention · MLM04 휴대폰 시트, /studio/media/projects/:id/export). 주인만, MEDIA_LAB_V2가 꺼져 있으면 404.
+// 고르기(영상 · 스틸, 비율, 화질 · fps) → 어림(estimateExport) → "Before you export"(runExportChecks — 문제마다 고치러 가는 링크) → 이 브라우저가 만들 수 있는지(detectCapability).
+// Start export: 서버가 자리를 잡고(startExport — 한도 · 한 번에 하나) 이 탭이 프로젝트 스냅샷을 그린다(lib/media/export-run → runner → scene-render) → 작업 화면
+import { AlertTriangle, ArrowLeft, Box, CheckCircle2, CircleX, Gauge, Loader2, Monitor, Upload, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLoaderData } from 'react-router';
+import { Button, Checkbox, SegmentedControl, useToast } from '@/ui';
+import { startExport } from '@/actions/media-export';
+import Link from '@/components/Link';
+import { LinkButton } from '@/components/LinkButton';
+import { QueueOffer, QueuePanel } from '@/components/media/Queue';
+import { apiClientLoader } from '@/lib/api';
+import { useT, type T } from '@/lib/i18n';
+import { detectCapability } from '@/lib/media/capability';
+import { beginExport } from '@/lib/media/export-run';
+import { enqueue } from '@/lib/media/queue';
+import { useRoot } from '@/lib/root';
+import { studioTitle } from '@/lib/meta';
+import { useRouter } from '@/lib/navigation';
+import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
+import { DEFAULT_EXPORT, EXPORT_FPS, checkInput, localRenderNote, runExportChecks, type CheckItem, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
+import type { ActiveJob } from '@api/lib/media-jobs';
+import type { load } from '@api/loaders/studio-media-project-export';
+import '@/styles/media-export.css';
+
+export const clientLoader = apiClientLoader<typeof load>('studio-media-project-export');
+export { HydrateFallback } from '@/components/PageLoading';
+export const meta = () => studioTitle('Export');
+
+type Kind = 'video' | 'image';
+
+export default function MediaProjectExport() {
+  const d = useLoaderData<typeof clientLoader>();
+  const p = d.project;
+  const t = useT(); const router = useRouter(); const { toast } = useToast(); const { viewer } = useRoot();
+  const [kind, setKind] = useState<Kind>(d.kind);
+  const [video, setVideo] = useState<'mp4' | 'webm'>('mp4');
+  const [still, setStill] = useState<'png' | 'jpg'>('png');
+  const [aspect, setAspect] = useState<MediaAspect>(p.aspect);
+  const [quality, setQuality] = useState<ExportQuality>(DEFAULT_EXPORT.quality);
+  const [fps, setFps] = useState<ExportFps>((EXPORT_FPS as readonly number[]).includes(d.snapshot.fps) ? d.snapshot.fps as ExportFps : DEFAULT_EXPORT.fps);
+  const [rights, setRights] = useState(false);
+  // undefined = 아직 조사 중, null = 조사하지 못함 (경고만)
+  const [cap, setCap] = useState<ExportCapability | null | undefined>(undefined);
+  const [busy, setBusy] = useState<ActiveJob | null>(null);
+  const [starting, setStarting] = useState(false); const inflight = useRef(false);
+
+  useEffect(() => {
+    let live = true; setCap(undefined);
+    detectCapability(aspect).then((c) => { if (live) setCap(c); }, () => { if (live) setCap(null); });
+    return () => { live = false; };
+  }, [aspect]);
+
+  const format = kind === 'video' ? video : still;
+  const usage = kind === 'video' ? d.usage.video : d.usage.image;
+  const newer = !!p.work && !!p.model?.revisionId && !!p.work.currentRevisionId && p.work.currentRevisionId !== p.model.revisionId;
+  const result = useMemo(() => runExportChecks(checkInput(d.snapshot, {
+    aspect, requested: { format, quality, fps }, assets: d.assets, model: p.model ? { version: p.model.version, newer } : null,
+    rightsConfirmed: rights, capability: cap ?? null, usage,
+  })), [d.snapshot, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer]);
+  const phone = cap?.mobile ?? false;
+  const note = result.estimate ? localRenderNote(result.estimate, phone) : null;
+  const project = `/studio/media/projects/${p.id}`;
+
+  /** 문제 줄의 동작: 화면 안에서 바꾸기(화질 · 형식 · 음악 확인) 또는 고치러 가는 곳 */
+  const act = (it: CheckItem) => {
+    const a = it.action; if (!a) return null;
+    const label = t(a.label, it.params);
+    if (a.kind === 'set_quality') return <button type="button" className="lf-mx__fix" onClick={() => setQuality(a.value as ExportQuality)}>{label}</button>;
+    if (a.kind === 'set_format') {
+      return <button type="button" className="lf-mx__fix" onClick={() => { if (a.value === 'png' || a.value === 'jpg') { setKind('image'); setStill(a.value); } else { setKind('video'); setVideo(a.value as 'mp4' | 'webm'); } }}>{label}</button>;
+    }
+    if (a.kind === 'reload') return <button type="button" className="lf-mx__fix" onClick={() => location.reload()}>{label}</button>;
+    if (a.kind === 'confirm_rights') return null; // 아래 체크 상자
+    // 파일 바꾸기 · 모델 버전 → 개요(파일 목록), 글자 · 길이 → 편집기
+    const href = a.kind === 'replace_asset' || a.kind === 'switch_model' ? `${project}/check` : `${project}/edit`;
+    return <Link href={href} className="lf-mx__fix">{label}</Link>;
+  };
+
+  /** 다른 것을 만드는 중이면(busy) 대기열에 — 차례가 되면 그때의 스냅샷으로 이 탭에서 시작한다 (lib/media/queue) */
+  const queue = () => {
+    setBusy(null);
+    if (!viewer) return;
+    const ok = enqueue(viewer.id, {
+      projectId: p.work?.id ?? '', mediaProjectId: p.id, kind, aspect, format, title: p.title, labels: { title: p.title, byline: '' },
+      settings: { background: 'studio_light', text: { title: true, byline: true, position: 'bottom_left' }, camera: null, speed: 'medium', clockwise: true, smaller: quality === '720p' },
+      v2: { quality, fps, frame: d.frame },
+    });
+    toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
+  };
+  const start = async () => {
+    if (inflight.current || !result.canStart || (kind === 'video' && cap === undefined)) return;
+    inflight.current = true; setStarting(true); setBusy(null);
+    try {
+      const r = await startExport({ mediaProjectId: p.id, kind, format, aspect, quality, fps, frame: d.frame });
+      if ('error' in r) {
+        if (r.code === 'busy' && r.active) setBusy(r.active);
+        else toast({ title: t(r.error), tone: 'danger' });
+        return;
+      }
+      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind, aspect, format, settings: r.settings }, d.snapshot, d.assets, p.title);
+      router.push(`${project}/exports/${r.jobId}`);
+    } finally { inflight.current = false; setStarting(false); }
+  };
+
+  return (
+    <div className="lf-stack lf-mv2 lf-mx">
+      <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Export')}</span></nav>
+      <div className="lf-mx__phonebar">
+        <Link href={project} className="lf-mx__back" aria-label={t('Back to {title}', { title: p.title })}><ArrowLeft size={20} aria-hidden /></Link>
+        <b className="lf-clamp1">{p.title}</b>
+      </div>
+      <div className="lf-mx__preview" aria-hidden>
+        <span className="lf-mx__frame" style={{ aspectRatio: aspect.replace(':', ' / ') }}>{p.cover ? <img src={p.cover} alt="" /> : <Box size={28} />}</span>
+      </div>
+
+      <section className="lf-mx__sheet" aria-labelledby="mx-title">
+        <div className="lf-row lf-row--between">
+          <h1 id="mx-title" className="lf-mx__title">{t('Export')}</h1>
+          <Link href={project} className="lf-mx__close lf-hide-mobile" aria-label={t('Close')}><X size={20} aria-hidden /></Link>
+        </div>
+        <SegmentedControl<Kind> aria-label={t('What to make')} value={kind} onValueChange={setKind}
+          options={[{ value: 'video', label: video === 'webm' ? t('WebM video') : t('MP4 video') }, { value: 'image', label: t('Still image') }]} />
+
+        <div className="lf-stack lf-mx__group">
+          <h2 className="lf-mx__label" id="mx-format">{t('Format')}</h2>
+          <div role="radiogroup" aria-labelledby="mx-format" className="lf-mx__chips">
+            {MEDIA_ASPECTS.map((a) => (
+              <button key={a} type="button" role="radio" aria-checked={aspect === a} className="lf-mx__chip" data-on={aspect === a || undefined} onClick={() => setAspect(a)}>{a}</button>
+            ))}
+          </div>
+        </div>
+
+        {kind === 'video' ? (
+          <div className="lf-stack lf-mx__group">
+            <h2 className="lf-mx__label">{t('Quality')}</h2>
+            <div className="lf-row lf-row--wrap lf-mx__quality">
+              <SegmentedControl<ExportQuality> aria-label={t('Quality')} value={quality} onValueChange={setQuality} options={[{ value: '720p', label: '720p' }, { value: '1080p', label: '1080p' }]} />
+              <SegmentedControl<string> aria-label={t('Frames per second')} value={String(fps)} onValueChange={(v) => setFps(Number(v) as ExportFps)} options={EXPORT_FPS.map((f) => ({ value: String(f), label: t('{n} fps', { n: f }) }))} />
+              {result.estimate && <span className="lf-mx__size" data-testid="export-estimate">{t('About {n} MB', { n: result.estimate.sizeMB })}</span>}
+            </div>
+          </div>
+        ) : (
+          <div className="lf-stack lf-mx__group">
+            <h2 className="lf-mx__label">{t('File type')}</h2>
+            <SegmentedControl<'png' | 'jpg'> aria-label={t('File type')} value={still} onValueChange={setStill} options={[{ value: 'png', label: 'PNG' }, { value: 'jpg', label: 'JPG' }]} />
+          </div>
+        )}
+
+        <section className="lf-mx__checks" aria-labelledby="mx-checks" data-testid="export-checks">
+          <h2 id="mx-checks" className="lf-mx__label">{t('Before you export')}</h2>
+          <ul>
+            {result.items.map((it) => it.check === 'music_rights' ? (
+              <li key={it.id} data-state={it.state}>
+                <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own this music or have permission to use it.')} />
+                {it.state === 'error' && <span className="lf-caption lf-mx__detail">{t(it.detail ?? '', it.params)}</span>}
+              </li>
+            ) : it.check === 'browser' && cap === undefined ? (
+              <li key={it.id} data-state="ok"><Loader2 size={18} className="lf-spin" aria-hidden /><span className="lf-stack"><span>{t('Checking this browser…')}</span></span></li>
+            ) : (
+              <li key={it.id} data-state={it.state}>
+                {stateIcon(t, it.state)}
+                <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t(it.title, it.params)}</span>{it.detail && <span className="lf-caption lf-mx__detail">{it.check === 'files' && it.counts ? fileSummary(t, it.counts) : t(it.detail, it.params)}</span>}</span>
+                {act(it)}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {kind === 'video' && note && (
+          <div className="lf-mx__device" role="note">
+            <Monitor size={18} aria-hidden />
+            <span className="lf-stack" style={{ gap: 2 }}><b>{t(note.title)}</b><span>{t(note.detail, note.params)}</span></span>
+          </div>
+        )}
+        {kind === 'image' && <p className="lf-caption">{d.frame !== null ? t('The image is made on this device from the frame you picked in the editor. Nothing is uploaded.') : t('The image is made on this device from the last frame of the project. Nothing is uploaded.')}</p>}
+
+        <p className="lf-mx__usage lf-caption"><Gauge size={16} aria-hidden />{kind === 'video'
+          ? (usage.limit === null ? t('Videos this month: {used}', { used: usage.used }) : t('Videos this month: {used} of {limit}', { used: usage.used, limit: usage.limit }))
+          : (usage.limit === null ? t('Images this month: {used}', { used: usage.used }) : t('Images this month: {used} of {limit}', { used: usage.used, limit: usage.limit }))}</p>
+
+        {busy && <QueueOffer active={busy} onAdd={queue} onClose={() => setBusy(null)} />}
+
+        <QueuePanel />
+        <div className="lf-mx__foot">
+          {result.blocker && <span className="lf-mx__blocker" role="status">{t(result.blocker.text, result.blocker.params)}</span>}
+          <span className="lf-hide-mobile"><LinkButton href={project} variant="ghost">{t('Cancel')}</LinkButton></span>
+          <Button variant="primary" leadingIcon={<Upload size={16} />} disabled={!result.canStart || starting || (kind === 'video' && cap === undefined)} loading={starting} onClick={start} data-testid="export-start">{t('Start export')}</Button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** "1 model · 3 photos · 1 music file" — 화면 언어의 단위로 (unit:*) */
+const NOUNS: [ExportAssetKind, string][] = [['model', 'model'], ['image', 'photo'], ['video', 'video clip'], ['audio', 'music file'], ['pdf', 'PDF']];
+const fileSummary = (t: T, c: Partial<Record<ExportAssetKind, number>>) => NOUNS.filter(([k]) => c[k]).map(([k, w]) => t.plural(c[k]!, w)).join(' · ');
+
+function stateIcon(t: T, s: CheckItem['state']) {
+  return s === 'ok' ? <CheckCircle2 size={18} className="lf-mx__ok" aria-label={t('OK')} />
+    : s === 'warn' ? <AlertTriangle size={18} className="lf-mx__warn" aria-label={t('Warning')} />
+    : <CircleX size={18} className="lf-mx__err" aria-label={t('Needs fixing')} />;
+}

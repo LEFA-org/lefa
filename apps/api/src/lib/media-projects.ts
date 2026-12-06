@@ -102,7 +102,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
           rv.unmatched, rv.capabilities, rv.failure, coalesce((a.meta->>'sample')::boolean, false) as sample
           from media_project_assets a left join revisions rv on rv.id = a.revision_id where a.project_id = ${id} and a.kind = 'model' order by a.position limit 1`) as unknown as Promise<Row[]>
       : Promise.resolve([] as Row[]),
-    x.execute(sql`select id, kind, format, aspect, status, progress, width, height, bytes, created_at from media_jobs where media_project_id = ${id} and user_id = ${userId}
+    x.execute(sql`select id, kind, format, aspect, status, progress, width, height, bytes, created_at from media_jobs where media_project_id = ${id} and user_id = ${userId} and not coalesce((settings->>'removed')::boolean, false)
       order by created_at desc limit 30`) as unknown as Promise<Row[]>,
   ]);
   const un = m?.unmatched as RevisionUnmatched | null | undefined; const caps = m?.capabilities as { steps?: boolean } | null | undefined;

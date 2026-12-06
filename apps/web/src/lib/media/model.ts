@@ -3,7 +3,8 @@ import type { Manifest, PartsFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
 import type { Bounds } from './render';
 
-export type LoadedModel = { viewer: ModelViewer; bounds: Bounds; parts: number; home: CameraState };
+/** instances: parts.json의 부품 (Media Lab v2 장면 평가 — 조립 · 분해 순서와 원래 자리) */
+export type LoadedModel = { viewer: ModelViewer; bounds: Bounds; parts: number; home: CameraState; instances: PartsFile['instances'] };
 
 export async function loadModel(host: HTMLElement, revisionId: string, opts: { camera?: CameraState | null; onProgress?: (f: number) => void; signal?: AbortSignal } = {}): Promise<LoadedModel> {
   const base = `/api/revisions/${revisionId}`;
@@ -24,7 +25,7 @@ export async function loadModel(host: HTMLElement, revisionId: string, opts: { c
   // 주인이 Showcase에서 정한 기본 시점 (맞지 않으면 모델 크기로 정한 시점)
   viewer.setHome(opts.camera ?? null);
   viewer.resetCamera(0);
-  return { viewer, bounds: manifest.model.bounds as Bounds, parts: manifest.counts.instances, home: viewer.getCamera() };
+  return { viewer, bounds: manifest.model.bounds as Bounds, parts: manifest.counts.instances, home: viewer.getCamera(), instances: parts.instances };
 }
 
 /** 한 시점에서 같은 거리로 앞 · 옆 · 위 (Camera: Front · Side · Top). 위는 살짝 비스듬히 (OrbitControls가 정확히 위를 싫어한다) */

@@ -3,7 +3,7 @@
 import {
   ACESFilmicToneMapping, Box3, Box3Helper, Color, HemisphereLight, DirectionalLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, type Object3D,
   BufferGeometry, MeshBasicMaterial, PerspectiveCamera, PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
-  FloatType, LinearSRGBColorSpace, UnsignedByteType, type Intersection, type Material, type MeshStandardMaterial, type Side,
+  FloatType, LinearSRGBColorSpace, Quaternion, UnsignedByteType, type Intersection, type Material, type MeshStandardMaterial, type Side,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -23,6 +23,9 @@ export type CameraState = { position: Vec3; target: Vec3; fov: number };
 export type Hit = { index: number; id: string; localPoint: Vec3; localNormal: Vec3 | null; world: Vec3 };
 export type Pin = { number: number; partId: string; localPoint: Vec3; status: 'open' | 'resolved' | 'needs_review' };
 export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: boolean };
+/** Media Lab v2 장면 상태 (media-scene evaluate의 ModelState.instances): 원래 자리에서 옮긴 만큼 (모델 공간 mm) · 부품 원점 기준 회전 · 보임 */
+export type InstanceState = { offset: Vec3; rotation: [number, number, number, number]; visible: boolean };
+export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number };
 
 type Slot = { mesh: InstancedMesh | Mesh; slot: number };
 const HIGHLIGHT = new Color('#ff5a4d');
@@ -436,6 +439,45 @@ export class ModelViewer {
     for (const k of new Set([...old, ...this.hot])) this.repaint(k);
     this.dirty = true;
   }
+  // ── Media Lab v2 장면 상태: 내보내기 · 미리보기가 프레임마다 evaluate()의 결과를 넘긴다
+  private sceneTouched = new Set<number>();
+  private sceneMoved = false;
+  private sceneDim = new Map<number, number>();
+  /**
+   * 부품마다 옮김 · 회전 · 숨김 (null이면 모두 원래대로). highlight: 고른 부품 말고 나머지를 흐리게 (dimOthers × amount).
+   * 바뀐 부품만 다시 쓴다. 조립 단계 · 포즈와 함께 쓰지 않는다 (장면 상태가 그 자리를 덮는다)
+   */
+  setInstanceStates(states: Record<string, InstanceState> | null, highlight: SceneHighlight | null = null) {
+    if (!this.parts) return;
+    const next = new Set<number>();
+    for (const id of Object.keys(states ?? {})) { const k = this.indexOfId.get(id); if (k !== undefined) next.add(k); }
+    const moved = next.size > 0;
+    if (moved !== this.sceneMoved) { this.sceneMoved = moved; this.relayout(); }
+    const q = new Quaternion(); const m = new Matrix4(); const c = new Vector3();
+    for (const k of new Set([...this.sceneTouched, ...next])) {
+      const s = next.has(k) ? states![this.parts.instances[k]!.id]! : null;
+      const rest = this.rest[k]!;
+      if (!s) { this.posed[k] = rest.clone(); this.hidden[k] = false; this.write(k); continue; }
+      c.setFromMatrixPosition(rest);
+      q.set(s.rotation[0], s.rotation[1], s.rotation[2], s.rotation[3]);
+      // 원래 자리 → 부품 원점에서 돌리고 → offset만큼 옮긴다
+      m.makeTranslation(-c.x, -c.y, -c.z).premultiply(new Matrix4().makeRotationFromQuaternion(q)).premultiply(new Matrix4().makeTranslation(c.x + s.offset[0], c.y + s.offset[1], c.z + s.offset[2]));
+      this.posed[k] = m.clone().multiply(rest);
+      this.hidden[k] = !s.visible;
+      this.write(k);
+    }
+    this.sceneTouched = next;
+    this.afterWrite();
+    const dim = new Map<number, number>();
+    if (highlight && highlight.amount > 0 && highlight.dimOthers > 0) {
+      const keep = new Set(highlight.ids.flatMap((id) => { const k = this.indexOfId.get(id); return k === undefined ? [] : [k]; }));
+      const a = Math.max(0, Math.min(1, highlight.dimOthers * highlight.amount));
+      this.parts.instances.forEach((_, k) => { if (!keep.has(k)) dim.set(k, a); });
+    }
+    const old = this.sceneDim; this.sceneDim = dim;
+    for (const k of new Set([...old.keys(), ...dim.keys()])) if (old.get(k) !== dim.get(k)) this.repaint(k);
+    this.dirty = true;
+  }
   private write(k: number) {
     const m = this.hidden[k] ? ZERO : this.posed[k]!;
     for (const s of this.slots[k]!) {
@@ -505,7 +547,7 @@ export class ModelViewer {
   /** 완성 모습(단계 · 포즈 없음)이면 안에 묻힌 복사본을 body로, 아니면 모두 full로 — 그리는 것만 앞에 모은다 */
   private relayout() {
     if (!this.simplified.length) return;
-    const simple = this.stepNow === null && !this.posedNow;
+    const simple = this.stepNow === null && !this.posedNow && !this.sceneMoved;
     const touched = new Set<number>();
     for (const g of this.simplified) {
       const lists: [InstancedMesh, number[]][] = [[g.full, []], [g.body, []]];
@@ -566,6 +608,7 @@ export class ModelViewer {
         if (!this.base.has(key)) { const c = new Color(); s.mesh.getColorAt(s.slot, c); this.base.set(key, c); }
         const c = this.base.get(key)!.clone();
         if (dim) c.lerp(STEP_DIM, STEP_DIM_AMOUNT);
+        const sd = this.sceneDim.get(k); if (sd) c.lerp(STEP_DIM, sd);
         if (t) c.lerp(t, 0.75);
         if (sel) c.lerp(HIGHLIGHT, 0.65);
         s.mesh.setColorAt(s.slot, c); s.mesh.instanceColor.needsUpdate = true;

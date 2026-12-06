@@ -1,0 +1,167 @@
+// Media Lab v2 내보내기 통합 테스트 (lefa_test DB, 실제 웹 경로 /api/rpc/media-export · /api/load):
+// 프로젝트에서 시작(작품 연결 · 사진만 · 샘플처럼 작품이 없어도) — 고정한 모델 버전 · settings.v2 · 한 번에 하나 · 이번 달 한도 ·
+// 변환 중인 모델은 막는다 · 다시 하기(720p로) · 목록에서 지우기(사용량은 그대로) · 남의 프로젝트는 404 · 지금 작업 화면은 v2 작업 화면으로 · 플래그가 꺼지면 404
+import { createHash, randomBytes } from 'node:crypto';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const url = process.env.DATABASE_URL_TEST;
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+
+describe.skipIf(!url)('media lab v2 export', () => {
+  let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
+  let wire: typeof import('../src/wire'); let jobs: typeof import('../src/lib/media-jobs');
+  type Who = { id: string; cookie: string };
+  const stamp = Date.now();
+  const who: Record<'a' | 'b' | 'c', Who> = {} as never;
+  const mp: Record<'work' | 'photos' | 'converting', string> = {} as never;
+  let workId = ''; let revId = '';
+  const web = (path: string, as: Who | null, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
+    headers.set('user-agent', UA); headers.set('x-forwarded-for', `198.51.100.${(stamp + 7) % 200}`);
+    return app.request(`http://lefa.local${path}`, { ...init, headers });
+  };
+  const load = async (name: string, path: string, params: Record<string, string>, as: Who | null, sp: Record<string, string> = {}) =>
+    wire.decode<{ data?: any; notFound?: boolean; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: JSON.stringify(params), __path: path, ...sp })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) => {
+    const res = await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
+    return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  const start = async (as: Who, extra: Record<string, unknown>) => (await rpc('media-export', 'startExport', [{ kind: 'video', format: 'mp4', aspect: '9:16', quality: '1080p', fps: 30, ...extra }], as)).data;
+  const row = async (id: string) => (await db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.id, id)))[0]!;
+  const finish = (as: Who, token: string, format = 'mp4') => jobs.finishJob(as.id, token, { format, width: 1080, height: 1920, bytes: 1234 });
+
+  beforeAll(async () => {
+    process.env.MEDIA_LAB_V2 = '1';
+    o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
+    wire = await import('../src/wire'); jobs = await import('../src/lib/media-jobs');
+    for (const name of ['a', 'b', 'c'] as const) {
+      const [u] = await db.insert(t.users).values({ email: `mx-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
+      await db.insert(t.profiles).values({ userId: u!.id, displayName: `MX ${name}`, handle: `mx_${name}_${stamp}`.slice(0, 30) });
+      const cookie = randomBytes(24).toString('base64url');
+      await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+      who[name] = { id: u!.id, cookie };
+    }
+    const work = async (name: string, status: 'ready' | 'converting') => {
+      const [p] = await db.insert(t.projects).values({ ownerId: who.a.id, title: `MX ${name} ${stamp}`, slug: `mx-${name}-${stamp}`, status: 'published', visibility: 'public', permissions: t.DEFAULT_PERMISSIONS, publishedAt: new Date() }).returning();
+      const [r] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${p!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status,
+        packageKey: status === 'ready' ? `packages/${p!.id}/1` : null, partCount: status === 'ready' ? 61 : null, capabilities: status === 'ready' ? { view3d: true, partSelection: true, poses: false, steps: false } : null }).returning();
+      if (status === 'ready') await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));
+      return { id: p!.id, rev: r!.id };
+    };
+    const w = await work('car', 'ready'); workId = w.id; revId = w.rev;
+    const conv = await work('conv', 'converting');
+    mp.work = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'build', aspect: '9:16', duration: 20, title: `Car reel ${stamp}` }], who.a)).data.id;
+    mp.converting = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: conv.id, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Converting' }], who.a)).data.id;
+    // 사진만 (작품 없음): 사진 한 장
+    const [m] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: `media/${who.a.id}/mx-${stamp}.png`, mime: 'image/png', bytes: 70, width: 1, height: 1 }).returning();
+    const [p] = await db.insert(t.mediaProjects).values({ ownerId: who.a.id, title: 'Beach', aspect: '1:1', durationS: 10, template: 'cinematic_reveal', sourceKind: 'photos' }).returning();
+    await db.insert(t.mediaProjectAssets).values({ projectId: p!.id, kind: 'image', name: 'beach.png', mediaId: m!.id, bytes: 70, status: 'ready', meta: { uploaded: true } });
+    mp.photos = p!.id;
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('starts a video from a project: linked to the project, model version pinned, settings kept, one at a time', async () => {
+    const r = await start(who.a, { mediaProjectId: mp.work });
+    expect(r).toMatchObject({ ok: true, revisionId: revId, settings: { smaller: false, v2: { quality: '1080p', fps: 30, frames: 600, seconds: 20, projectRevision: 1, frame: null } } });
+    expect(await row(r.jobId)).toMatchObject({ userId: who.a.id, mediaProjectId: mp.work, projectId: workId, revisionId: revId, kind: 'video', format: 'mp4', aspect: '9:16', status: 'rendering' });
+    // 두 번째는 기다리라고 (한 번에 하나)
+    const busy = await start(who.a, { mediaProjectId: mp.work, quality: '720p' });
+    expect(busy).toMatchObject({ code: 'busy', active: { id: r.jobId } });
+    // 끝나면 이번 달에 센다
+    const used = await jobs.usedThisMonth(who.a.id, 'video');
+    expect(await finish(who.a, r.token)).toEqual({ ok: true });
+    expect(await jobs.usedThisMonth(who.a.id, 'video')).toBe(used);
+    expect((await row(r.jobId)).status).toBe('ready');
+    // 다 된 것은 다시 할 수 없다
+    expect((await rpc('media-export', 'retryExport', [r.jobId], who.a)).data).toMatchObject({ code: 'bad_input' });
+  });
+
+  it('a photos-only project (no work, no model) exports a still from the last frame or the picked one', async () => {
+    const a = await start(who.a, { mediaProjectId: mp.photos, kind: 'image', format: 'png', aspect: '1:1' });
+    expect(a).toMatchObject({ ok: true, revisionId: null, settings: { v2: { frame: 299, frames: 300 } } });
+    expect(await row(a.jobId)).toMatchObject({ projectId: null, revisionId: null, mediaProjectId: mp.photos, kind: 'image', format: 'png' });
+    expect(await finish(who.a, a.token, 'png')).toEqual({ ok: true });
+    const b = await start(who.a, { mediaProjectId: mp.photos, kind: 'image', format: 'jpg', aspect: '4:5', frame: 12 });
+    expect(b.settings.v2.frame).toBe(12);
+    await jobs.cancelJob(who.a.id, b.jobId);
+  });
+
+  it('refuses bad settings, a model that is still converting, and another account’s project', async () => {
+    expect(await start(who.a, { mediaProjectId: mp.work, fps: 25 })).toMatchObject({ code: 'bad_input' });
+    expect(await start(who.a, { mediaProjectId: mp.work, quality: '4k' })).toMatchObject({ code: 'bad_input' });
+    expect(await start(who.a, { mediaProjectId: mp.work, kind: 'image', format: 'mp4' })).toMatchObject({ code: 'bad_input' });
+    expect(await start(who.a, { mediaProjectId: mp.converting })).toMatchObject({ code: 'no_model' });
+    expect(await start(who.b, { mediaProjectId: mp.work })).toMatchObject({ code: 'not_found' });
+    expect(await db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.userId, who.b.id))).toHaveLength(0);
+  });
+
+  it('a failed video tries again at 720p as a new job; Try again on the old list goes through the project', async () => {
+    const r = await start(who.a, { mediaProjectId: mp.work });
+    expect(await jobs.failJob(who.a.id, r.token, 'This device ran out of memory while saving the file. Stopped at frame 412 of 600.')).toEqual({ ok: true });
+    const again = (await rpc('media-export', 'retryExport', [r.jobId, '720p'], who.a)).data;
+    expect(again).toMatchObject({ ok: true, settings: { smaller: true, v2: { quality: '720p', fps: 30 } } });
+    expect(again.jobId).not.toBe(r.jobId);
+    await jobs.cancelJob(who.a.id, again.jobId);
+    // 지금 Media Lab의 Try again(retryMedia)도 v2 작업이면 프로젝트에서 다시 만든다 (회전 영상이 아니다)
+    const old = (await rpc('media', 'retryMedia', [again.jobId], who.a)).data;
+    expect(old).toMatchObject({ ok: true });
+    expect(await row(old.jobId)).toMatchObject({ mediaProjectId: mp.work, settings: expect.objectContaining({ v2: expect.objectContaining({ quality: '720p' }) }) });
+    await jobs.cancelJob(who.a.id, old.jobId);
+    // B는 A의 작업을 다시 할 수 없다
+    expect((await rpc('media-export', 'retryExport', [r.jobId], who.b)).data).toMatchObject({ code: 'not_found' });
+  });
+
+  it('screens: owner sees export, job and exports; others get 404; the old job page sends v2 jobs to the project', async () => {
+    const id = mp.work;
+    const e = await load('studio-media-project-export', `/studio/media/projects/${id}/export`, { id }, who.a, { kind: 'image', frame: '30' });
+    expect(e.data).toMatchObject({ kind: 'image', frame: 30, stored: false, revision: 1, snapshot: { aspect: '9:16', fps: 30, durationFrames: 600, templateSlug: 'satisfying-build' } });
+    expect(e.data.assets).toEqual([expect.objectContaining({ kind: 'model', revisionId: revId, status: 'ready' })]);
+    expect(e.data.snapshot.assets.map((a: { id: string }) => a.id)).toEqual([e.data.assets[0].id]);
+    const list = await load('studio-media-project-exports', `/studio/media/projects/${id}/exports`, { id }, who.a);
+    const ready = list.data.jobs.find((j: { status: string }) => j.status === 'ready');
+    expect(ready).toMatchObject({ mediaProjectId: id, mediaProjectTitle: `Car reel ${stamp}` });
+    expect(list.data.jobs.every((j: { mediaProjectId: string }) => j.mediaProjectId === id)).toBe(true);
+    const job = await load('studio-media-project-job', `/studio/media/projects/${id}/exports/${ready.id}`, { id, jobId: ready.id }, who.a);
+    expect(job.data).toMatchObject({ job: { id: ready.id }, settings: { frames: 600 } });
+    // 다른 프로젝트 주소로는 404
+    expect((await load('studio-media-project-job', `/studio/media/projects/${mp.photos}/exports/${ready.id}`, { id: mp.photos, jobId: ready.id }, who.a)).notFound).toBe(true);
+    expect((await load('studio-media-job', `/studio/media/${ready.id}`, { jobId: ready.id }, who.a)).redirect).toBe(`/studio/media/projects/${id}/exports/${ready.id}`);
+    for (const [name, path, params] of [
+      ['studio-media-project-export', `/studio/media/projects/${id}/export`, { id }], ['studio-media-project-exports', `/studio/media/projects/${id}/exports`, { id }],
+      ['studio-media-project-job', `/studio/media/projects/${id}/exports/${ready.id}`, { id, jobId: ready.id }],
+    ] as const) expect((await load(name, path, params, who.b)).notFound).toBe(true);
+  });
+
+  it('deleting an export hides it from the lists but it still counts this month; a running one must be canceled first', async () => {
+    const r = await start(who.a, { mediaProjectId: mp.photos, kind: 'image', format: 'png', aspect: '1:1' });
+    expect((await rpc('media-export', 'removeExport', [r.jobId], who.a)).data).toMatchObject({ code: 'busy' });
+    expect(await finish(who.a, r.token, 'png')).toEqual({ ok: true });
+    const used = await jobs.usedThisMonth(who.a.id, 'image');
+    expect((await rpc('media-export', 'removeExport', [r.jobId], who.b)).data).toMatchObject({ code: 'not_found' });
+    expect((await rpc('media-export', 'removeExport', [r.jobId], who.a)).data).toEqual({ ok: true });
+    expect(await jobs.usedThisMonth(who.a.id, 'image')).toBe(used);
+    expect((await jobs.listJobs(who.a.id)).map((j) => j.id)).not.toContain(r.jobId);
+    expect((await jobs.listJobs(who.a.id, 60, mp.photos)).map((j) => j.id)).not.toContain(r.jobId);
+    const ov = await load('studio-media-project', `/studio/media/projects/${mp.photos}`, { id: mp.photos }, who.a);
+    expect(ov.data.project.exports.map((x: { id: string }) => x.id)).not.toContain(r.jobId);
+  });
+
+  it('the monthly limit blocks a new export (and only for that kind)', async () => {
+    const { usedThisMonth } = jobs; const { mediaUsage } = await import('../src/lib/media-limits');
+    const u = await mediaUsage(who.c.id, 'video');
+    if (u.limit === null) return; // 한도가 없는 설정이면 볼 것이 없다
+    const [p] = await db.insert(t.mediaProjects).values({ ownerId: who.c.id, title: 'C', aspect: '1:1', durationS: 10, template: 'blank', sourceKind: 'photos' }).returning();
+    await db.insert(t.mediaJobs).values(Array.from({ length: u.limit }, () => ({ userId: who.c.id, kind: 'video' as const, format: 'mp4', aspect: '1:1', status: 'ready' as const, tokenHash: randomBytes(16).toString('hex'), mediaProjectId: p!.id })));
+    expect(await usedThisMonth(who.c.id, 'video')).toBe(u.limit);
+    expect(await start(who.c, { mediaProjectId: p!.id, aspect: '1:1' })).toMatchObject({ code: 'limit' });
+  });
+
+  it('flag off: the export screens and actions 404', async () => {
+    vi.stubEnv('MEDIA_LAB_V2', '');
+    const id = mp.work;
+    expect((await load('studio-media-project-export', `/studio/media/projects/${id}/export`, { id }, who.a)).notFound).toBe(true);
+    expect((await load('studio-media-project-exports', `/studio/media/projects/${id}/exports`, { id }, who.a)).notFound).toBe(true);
+    const r = await rpc('media-export', 'startExport', [{ mediaProjectId: id, kind: 'video', format: 'mp4', aspect: '9:16', quality: '1080p', fps: 30 }], who.a);
+    expect(r.status).toBe(404);
+  });
+});

@@ -1,0 +1,50 @@
+// 프로젝트 스냅샷 → "Before you export" 확인의 입력 (MLX01 · MLX02 · MLM04). 순수 — 웹의 내보내기 화면이 부른다, 테스트는 apps/api/test/media-export-render-plan.
+// 스냅샷이 실제로 쓰는 자산만 본다 (숨긴 트랙은 빼고). 목록에 없는 자산 = missing (Media에서 지웠다)
+import type { MediaAspect } from '../media-config';
+import type { ProjectSnapshot } from '../media-scene/schema';
+import type { ExportCapability } from './capability';
+import type { ExportAssetKind, ExportAssetStatus, ExportCheckInput, ExportFormatChoice } from './checks';
+import type { ExportQuality } from './config';
+
+/** 서버가 넘기는 프로젝트 파일 (lib/media-export-jobs ExportAsset과 같은 모양) */
+export type SnapshotAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; status: 'ready' | 'pending' | 'failed' };
+export type CheckContext = {
+  aspect: MediaAspect;
+  requested: { format: ExportFormatChoice; quality: ExportQuality; fps: number };
+  assets: SnapshotAsset[];
+  /** 고정한 모델 버전 · 작품의 지금 버전이 다른지 (없으면 null) */
+  model: { version: number | null; newer: boolean } | null;
+  rightsConfirmed: boolean;
+  capability: ExportCapability | null;
+  usage: { used: number; limit: number | null } | null;
+};
+
+/** 스냅샷이 쓰는 자산 id (장면 · 보이는 트랙의 클립) */
+export function usedAssetIds(s: ProjectSnapshot): Set<string> {
+  return new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
+}
+
+const STATUS: Record<SnapshotAsset['status'], ExportAssetStatus> = { ready: 'ready', pending: 'processing', failed: 'failed' };
+
+export function checkInput(s: ProjectSnapshot, c: CheckContext): ExportCheckInput {
+  const byId = new Map(c.assets.map((a) => [a.id, a]));
+  const kindOf = new Map(s.assets.map((a) => [a.id, a.kind]));
+  const used = usedAssetIds(s);
+  // 아직 준비되지 않은 모델은 스냅샷에 들어가지 않는다 (처음 스냅샷은 준비된 모델만 쓴다) — 그래도 내보내기는 그것을 기다린다 (MLST "Model is still converting")
+  for (const a of c.assets) if (a.kind === 'model' && a.status !== 'ready') used.add(a.id);
+  const assets = [...used].map((id) => {
+    const a = byId.get(id);
+    return { id, kind: (a?.kind ?? kindOf.get(id) ?? 'image') as ExportAssetKind, status: a ? STATUS[a.status] : 'missing' as const, name: a?.name ?? '' };
+  });
+  const text = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips.filter((cl) => cl.box).map((cl) => ({
+    id: cl.id, box: { x: cl.box!.x, y: cl.box!.y, width: cl.box!.w, height: cl.box!.h }, label: t.name,
+  })));
+  const audio = s.tracks.some((t) => t.type === 'audio' && !t.hidden && t.clips.some((cl) => cl.assetId && !cl.muted && cl.audioGain > 0));
+  const hasModel = assets.some((a) => a.kind === 'model');
+  return {
+    aspect: c.aspect, durationFrames: s.durationFrames, fps: s.fps, requested: c.requested, assets, text,
+    model: hasModel && c.model && c.model.version != null ? { version: c.model.version, lockedVersion: c.model.version, newerVersionExists: c.model.newer } : null,
+    audio: { present: audio, rightsConfirmed: c.rightsConfirmed }, capability: c.capability,
+    quota: c.usage ? { reached: c.usage.limit !== null && c.usage.used >= c.usage.limit, limit: c.usage.limit } : undefined,
+  };
+}
