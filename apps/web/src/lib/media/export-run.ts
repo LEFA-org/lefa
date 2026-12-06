@@ -4,6 +4,7 @@ import type { ExportAsset, ExportSettingsV2 } from '@api/lib/media-export-jobs';
 import type { MediaAspect, MediaFormat } from '@api/lib/media-config';
 import type { MediaSettings } from '@api/lib/media-jobs';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
+import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { startRun } from './runner';
 import type { ProjectRun } from './scene-render';
 import { makeT } from '@/lib/i18n';
@@ -11,13 +12,13 @@ import { textFormatter } from './text-format';
 
 export type ExportJobInput = { jobId: string; token: string; revisionId: string | null; kind: 'image' | 'video'; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings & { v2: ExportSettingsV2 } };
 
-/** 스냅샷 → 그릴 것. 비율을 바꿔 내보내면 그 비율로 평가한다 (카메라 구도는 비율마다 다시 맞춘다 — 글자 상자는 화면 비율 그대로) */
+/** 스냅샷 → 그릴 것. 비율을 바꿔 내보내면 그 비율로 평가한다 (카메라 구도는 비율마다 다시 맞추고, 글자는 그 비율의 안전영역 안으로 다시 놓는다 — reflow) */
 export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], aspect: MediaAspect, v2: ExportSettingsV2): ProjectRun {
   const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
   const locale = lang.startsWith('ko') ? 'ko' : lang.startsWith('ja') ? 'ja' : 'en';
   return {
     format: textFormatter(makeT(locale)), // 화면 언어로 — 미리보기와 같은 글자
-    snapshot: snapshot.aspect === aspect ? snapshot : { ...snapshot, aspect },
+    snapshot: reflowSnapshot(snapshot, aspect),
     assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId, credit: a.credit ?? null })),
     fps: v2.fps, frames: v2.frames, seconds: v2.seconds, still: v2.frame,
   };

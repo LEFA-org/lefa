@@ -2,9 +2,13 @@
 // ops.ts처럼 새 스냅샷을 돌려주고, 규칙을 어기면 바꾸지 않고 이유를 돌려준다. 사용자의 글자 · 음원은 끄기 전에는 지우지 않는다
 import { MEDIA_CONFIG } from './media-config';
 import {
-  addClip, addTrack, applyTemplate, createClip, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, removeClip, resetHistory, safeZoneRect, sameContent, secondsToFrames, setSceneDuration, sortedScenes, uniqueId,
-  type Box, type History, type MediaAspect, type MediaBackground, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type TemplatePart, type TextBinding, type WorkInfo,
+  addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames,
+  removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, secondsToFrames, setSceneDuration, sizeUnitOf, sortedScenes, uniqueId, updateScene,
+  type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot,
+  type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
+import { reflowSnapshot } from './media-scene/reflow';
+import { fitsOnTrack } from './media-scene/text-edit';
 
 /** Quick Create에서 고르는 배경 (MLQ01 네 칸) */
 export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red'];
@@ -39,13 +43,11 @@ export function setBackground(s: ProjectSnapshot, bg: MediaBackground): OpResult
 }
 export const backgroundOf = (s: ProjectSnapshot): MediaBackground => sortedScenes(s.scenes)[0]?.environment.background ?? 'studio_dark';
 
-/** 비율 바꾸기: 글자 · 그림 상자를 옛 안전영역 안의 같은 자리로 옮긴다 (SNS가 가리는 자리를 피한 채로) */
+/**
+ * 비율 바꾸기: 글자는 새 비율의 안전영역 안으로 다시 놓고(reflow — 다른 비율로 내보낼 때와 같은 함수), 그림 상자는 옛 안전영역 안의 같은 자리로
+ */
 export function setAspect(s: ProjectSnapshot, aspect: MediaAspect): OpResult {
-  if (aspect === s.aspect) return ok(s);
-  const a = safeZoneRect(s.aspect), b = safeZoneRect(aspect);
-  const move = (x: Box): Box => ({ x: b.x + ((x.x - a.x) / a.w) * b.w, y: b.y + ((x.y - a.y) / a.h) * b.h, w: (x.w / a.w) * b.w, h: (x.h / a.h) * b.h });
-  const tracks = s.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.box ? { ...c, box: move(c.box) } : c)) }));
-  return ok({ ...s, aspect, tracks });
+  return ok(reflowSnapshot(s, aspect));
 }
 
 /** 전체 길이: 장면 · 글자 · 음원을 같은 비율로 늘이고 줄인다 (장면 최소 길이 · 전체 한도를 지킨다) */
@@ -140,10 +142,167 @@ export function setMusic(s: ProjectSnapshot, assetId: string | null): OpResult {
 }
 export const musicOf = (s: ProjectSnapshot): string | null => s.tracks.find((t) => t.type === 'audio')?.clips[0]?.assetId ?? null;
 
-/** 템플릿 바꾸기 미리 보기 (MLQ02): 새 스냅샷과 남는 것 · 템플릿 것으로 돌아가는 것 */
-export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug, o: { hasBuildSteps?: boolean } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
+// ── 크기 글자 (ML-019 · N4.4e): 직접 넣는 값과 단위. 값이 없으면 evaluate()가 모델 상자에서 잰다 (sizedWork)
+/** 단위 고르기 (Quick · Text 패널). 이 순서로 보인다 */
+export const SIZE_UNITS: DimensionUnit[] = ['cm', 'mm', 'in', 'studs'];
+const SIZE_MAX = 100_000;
+/**
+ * 직접 넣은 크기. null이면 지우고 모델에서 잰 값으로 돌아간다(단위는 그대로). 빈 칸 · 0은 0으로 둔다 —
+ * 셋이 다 차야 글자에 쓰이고, 그전에는 모델에서 잰 값(있으면)이 보인다
+ */
+export function setSize(s: ProjectSnapshot, d: { length: number; width: number; height: number } | null): OpResult {
+  const unit = sizeUnitOf(s.work);
+  const c = (v: number) => (Number.isFinite(v) && v > 0 ? Math.min(SIZE_MAX, roundSize(v, unit)) : 0);
+  const dimensions = d ? { length: c(d.length), width: c(d.width), height: c(d.height), unit } : { length: 0, width: 0, height: 0, unit };
+  return ok({ ...s, work: { ...s.work, dimensions } });
+}
+/** 단위 바꾸기: 직접 넣은 값이 다 있으면 같은 크기로 바꿔 적는다 */
+export function setSizeUnit(s: ProjectSnapshot, unit: DimensionUnit): OpResult {
+  const d = s.work.dimensions;
+  if (d?.unit === unit) return ok(s);
+  const dimensions = d && hasManualSize(d) ? convertSize(d, unit) :{ length: d?.length ?? 0, width: d?.width ?? 0, height: d?.height ?? 0, unit };
+  return ok({ ...s, work: { ...s.work, dimensions } });
+}
+/** 크기를 직접 넣어 영상에 보이게: 값을 넣고, 셋이 처음 다 찼을 때 크기 글자가 꺼져 있었으면 켠다 (되돌리기 한 단계) */
+export function typeSize(s: ProjectSnapshot, d: { length: number; width: number; height: number }): OpResult {
+  const r = setSize(s, d); if (!r.ok) return r;
+  return hasManualSize(r.snapshot.work.dimensions) && !hasManualSize(s.work.dimensions) && !shownBindings(s).dimensions ? setShown(r.snapshot, 'dimensions', true) : r;
+}
+
+// ── 스토리보드 (IA 4.4 · N4.4c): 장면 더하기 · 복제 · 지우기 · 길이 · 장면마다 기본 설정. 글자 · 음원은 장면을 따라 옮긴다 (지우지 않는다)
+/**
+ * 장면이 바뀐 뒤(더하기 · 지우기 · 길이) 클립을 장면에 붙여 옮긴다: 장면 안의 자리는 같은 비율로, 지운 장면에 있던 클립은 그다음 장면 앞으로
+ * (같은 줄에서 겹치면 다른 줄로). 끝까지 가던 음원은 새 끝까지
+ */
+export function retimeClips(prev: ProjectSnapshot, next: ProjectSnapshot): ProjectSnapshot {
+  const old = sortedScenes(prev.scenes); const now = new Map(next.scenes.map((x) => [x.id, x]));
+  const total = next.durationFrames;
+  const gone = (i: number) => { for (let k = i + 1; k < old.length; k++) { const n = now.get(old[k]!.id); if (n) return n.startFrame; } return total; };
+  /** 옛 프레임 경계 → 새 경계. end면 그 앞 프레임이 있는 장면 기준 (장면 끝이 다음 장면으로 넘어가지 않게) */
+  const map = (f: number, end: boolean): number => {
+    const g = end ? f - 1 : f;
+    let i = old.findIndex((x) => g < x.startFrame + x.durationFrames); if (i < 0) i = old.length - 1;
+    const o = old[i]!; const n = now.get(o.id);
+    if (!n) return gone(i);
+    return n.startFrame + Math.round((f - o.startFrame) * (n.durationFrames / o.durationFrames));
+  };
+  const moved: { trackId: string; clip: Clip }[] = [];
+  for (const t of prev.tracks) for (const c of t.clips) {
+    const end = c.startFrame + c.durationFrames;
+    let a = map(c.startFrame, false); let b = t.type === 'audio' && end >= prev.durationFrames ? total : map(end, true);
+    if (b - a < 1) { const d = Math.min(c.durationFrames, total); a = Math.max(0, Math.min(a, total - d)); b = a + d; }
+    a = Math.min(a, total - 1); b = Math.max(a + 1, Math.min(b, total));
+    const d = b - a;
+    moved.push({ trackId: t.id, clip: { ...c, startFrame: a, durationFrames: d, outFrame: c.inFrame + d, fadeInFrames: Math.min(c.fadeInFrames, d), fadeOutFrames: Math.min(c.fadeOutFrames, d) } });
+  }
+  // 같은 줄에서 겹치면: 들어갈 수 있는 같은 종류의 줄, 없으면 새 줄 (먼저 시작한 클립이 제자리)
+  let tracks: Track[] = prev.tracks.map((t) => ({ ...t, clips: [] }));
+  for (const { trackId, clip } of [...moved].sort((x, y) => x.clip.startFrame - y.clip.startFrame)) {
+    const own = tracks.find((t) => t.id === trackId)!;
+    let to = own.locked || fitsOnTrack(own, clip.startFrame, clip.durationFrames) ? own : tracks.find((t) => t.type === own.type && fitsOnTrack(t, clip.startFrame, clip.durationFrames));
+    if (!to) {
+      to = createTrack({ id: uniqueId({ ...next, tracks }, `track-${own.type}`), type: own.type, name: own.name, zIndex: own.zIndex, hidden: own.hidden });
+      tracks = [...tracks, to];
+    }
+    const target = to;
+    tracks = tracks.map((t) => (t === target ? { ...t, clips: [...t.clips, clip] } : t));
+  }
+  // 줄 안의 클립 순서는 원래대로
+  const rank = new Map(moved.map((m, i) => [m.clip.id, i]));
+  return { ...next, tracks: tracks.map((t) => ({ ...t, clips: [...t.clips].sort((x, y) => rank.get(x.id)! - rank.get(y.id)!) })) };
+}
+/** 장면만 바꾸는 동작을 클립 없이 돌리고(중간에 클립이 잘리지 않게), 클립을 장면에 붙여 옮긴다 */
+function withRetime<R extends OpResult>(s: ProjectSnapshot, op: (x: ProjectSnapshot) => R): R {
+  const r = op({ ...s, tracks: [] });
+  return (r.ok ? { ...r, snapshot: retimeClips(s, r.snapshot) } : r) as R;
+}
+
+/** 장면 더하기: 고른 장면(없으면 마지막) 뒤에, 같은 내용 · 배경으로 3초 */
+export function addQuickScene(s: ProjectSnapshot, after?: string): OpResult & { sceneId?: string } {
+  const last = sortedScenes(s.scenes).at(-1);
+  const at = after ?? last?.id;
+  return withRetime(s, (x) => addScene(x, at ? { after: at } : {}));
+}
+export const duplicateQuickScene = (s: ProjectSnapshot, sceneId: string): OpResult & { sceneId?: string } => withRetime(s, (x) => duplicateScene(x, sceneId));
+/** 장면 지우기. 마지막 하나는 지우지 않는다 — 영상에는 장면이 하나 있어야 한다 */
+export function removeQuickScene(s: ProjectSnapshot, sceneId: string): OpResult {
+  if (!s.scenes.some((x) => x.id === sceneId)) return { ok: false, reason: 'not-found' };
+  if (s.scenes.length <= 1) return { ok: false, reason: 'last-scene' };
+  return withRetime(s, (x) => removeScene(x, sceneId));
+}
+/** 장면 길이 (초, 0.5초 단위로 맞춘다). 전체 길이도 그만큼 바뀐다 */
+export function setQuickSceneLength(s: ProjectSnapshot, sceneId: string, seconds: number): OpResult {
+  if (!Number.isFinite(seconds)) return { ok: false, reason: 'out-of-range' };
+  const sec = Math.round(seconds * 2) / 2;
+  return withRetime(s, (x) => setSceneDuration(x, sceneId, secondsToFrames(sec, s.fps)));
+}
+export const sceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.round((sc.durationFrames / s.fps) * 10) / 10;
+/** 이 장면을 늘릴 수 있는 최대 길이 (초) — 전체 한도 안에서 */
+export const maxSceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.floor(((maxTotalFrames(s.fps) - s.durationFrames + sc.durationFrames) / s.fps) * 2) / 2;
+export const minSceneSeconds = (s: ProjectSnapshot) => Math.ceil((minSceneFrames(s.fps) / s.fps) * 2) / 2;
+
+/** 장면 이름 (비우면 그대로) */
+export function renameQuickScene(s: ProjectSnapshot, sceneId: string, name: string): OpResult {
+  const n = name.replace(/\s+/g, ' ').trimStart().slice(0, 60);
+  return n.trim() ? updateScene(s, sceneId, { name: n }) : ok(s);
+}
+/** 3D 장면의 카메라 프리셋: 고친 키프레임은 버리고 프리셋 경로로 (모델 상자에 맞춰 안전한 화면에서 시작) */
+export function setSceneCamera(s: ProjectSnapshot, sceneId: string, preset: CameraPreset): OpResult {
+  const sc = s.scenes.find((x) => x.id === sceneId); if (!sc) return { ok: false, reason: 'not-found' };
+  if (sc.cameraTrack.preset === preset && !sc.cameraTrack.keyframes.length) return ok(s);
+  return updateScene(s, sceneId, { cameraTrack: { ...sc.cameraTrack, preset, keyframes: [] } });
+}
+/** 사진 장면의 움직임 (MLQ01 "gentle zoom") */
+export const SCENE_MOTIONS = {
+  'zoom-in': { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' }, 'zoom-out': { zoomFrom: 1.08, zoomTo: 1, easing: 'ease-in-out' }, still: null,
+} as const satisfies Record<string, MediaMotion | null>;
+export type SceneMotion = keyof typeof SCENE_MOTIONS;
+export function sceneMotionOf(sc: Pick<Scene, 'mediaMotion'>): SceneMotion {
+  const m = sc.mediaMotion;
+  if (!m || m.zoomFrom === m.zoomTo) return 'still';
+  return m.zoomTo > m.zoomFrom ? 'zoom-in' : 'zoom-out';
+}
+export function setSceneMotion(s: ProjectSnapshot, sceneId: string, motion: SceneMotion): OpResult {
+  const m = SCENE_MOTIONS[motion];
+  return updateScene(s, sceneId, { mediaMotion: m ? { ...m } : null });
+}
+/** 장면이 보여 줄 것: 모델 또는 사진 · 영상 하나 (프로젝트에 있는 파일만) */
+export function setSceneSource(s: ProjectSnapshot, sceneId: string, assetId: string): OpResult {
+  const sc = s.scenes.find((x) => x.id === sceneId); const a = s.assets.find((x) => x.id === assetId);
+  if (!sc || !a || a.kind === 'audio') return { ok: false, reason: 'not-found' };
+  if (sc.assetRefs[0] === assetId) return ok(s);
+  const kind: Scene['kind'] = a.kind === 'model' ? 'model' : 'media';
+  return updateScene(s, sceneId, { kind, assetRefs: [assetId], mediaMotion: kind === 'media' ? sc.mediaMotion ?? { ...SCENE_MOTIONS['zoom-in'] } : null });
+}
+
+/** 템플릿 바꾸기 미리 보기 (MLQ02): 새 스냅샷과 남는 것 · 템플릿 것으로 돌아가는 것. 'blank'는 장면 하나로 (목적 "Blank") */
+export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
+  if (slug === 'blank') return blankSwitch(s);
   const r = applyTemplate(s, slug, 'keep-content', o);
   return { snapshot: r.snapshot, kept: r.kept, reset: r.reset };
+}
+/**
+ * 빈 모습으로: 장면은 전체 길이의 장면 하나(모델이 있으면 모델 · 돌기, 없으면 첫 사진), 템플릿 없음.
+ * 글자 · 음원 · 자산 · 작품 정보 · 비율 · 길이 · 배경은 그대로
+ */
+function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
+  const first = sortedScenes(s.scenes)[0];
+  const model = s.scenes.find((x) => x.kind === 'model' && x.assetRefs[0])?.assetRefs[0] ?? s.assets.find((a) => a.kind === 'model')?.id;
+  const photo = s.assets.find((a) => a.kind === 'image')?.id;
+  const media = !model && !!photo;
+  const scene = createScene({
+    id: 'scene-1', name: 'Scene 1', durationFrames: s.durationFrames, kind: media ? 'media' : 'model', assetRefs: model ? [model] : photo ? [photo] : [],
+    ...(first ? { environment: first.environment } : {}), mediaMotion: media ? { ...SCENE_MOTIONS['zoom-in'] } : null,
+  });
+  const snapshot = layoutScenes({ ...s, scenes: [scene], templateSlug: null });
+  const has = (type: Track['type']) => s.tracks.some((t) => t.type === type && t.clips.length > 0);
+  const kept: TemplatePart[] = [];
+  if (has('text')) kept.push('text');
+  if (has('overlay')) kept.push('overlays');
+  if (has('audio')) kept.push('music');
+  if (s.assets.length) kept.push('assets');
+  kept.push('work-info', 'aspect', 'length', 'background');
+  return { snapshot, kept, reset: ['scenes', 'camera', 'model-animation', 'transitions'] };
 }
 
 /**

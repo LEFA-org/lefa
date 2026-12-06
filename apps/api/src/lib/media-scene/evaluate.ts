@@ -5,7 +5,7 @@ import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
   type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
 } from './schema';
-import { resolveText, type TextFormatter } from './text';
+import { projectModelBounds, resolveText, sizedWork, type TextFormatter } from './text';
 
 /** 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4 */
 export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null };
@@ -281,6 +281,8 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
   }
   const overlays: OverlayState[] = [];
   const audio: AudioState[] = [];
+  // 크기 글자: 직접 넣은 값, 없으면 모델 상자에서 잰 값 (ML-019)
+  const work = sizedWork(snapshot.work, projectModelBounds(snapshot, ctx.models));
   snapshot.tracks.forEach((t, ti) => {
     if (t.hidden) return;
     for (const c of t.clips) {
@@ -293,7 +295,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
       let text: string | null = null;
       if (t.type === 'text') {
         if (!c.text) continue;
-        text = resolveText(c.text, snapshot.work, { assembled: sf.model?.assembled ?? null }, ctx.format);
+        text = resolveText(c.text, work, { assembled: sf.model?.assembled ?? null }, ctx.format);
         if (text === null) continue; // 데이터가 없으면 숨긴다
       }
       overlays.push({

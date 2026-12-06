@@ -4,31 +4,27 @@ import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { PartsFile } from '@lefa/model-package';
 import { IconButton } from '@/ui';
-import { useT, type T } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
+import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { assemblyStep } from '@api/lib/media-quick';
-import { evaluate, safeZoneRect, sceneAt, sortedScenes, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, safeZoneRect, sceneAt, sortedScenes, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 type Render = typeof import('@/lib/media/render');
 export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null };
 export type PreviewHandle = { seek: (frame: number) => void; pause: () => void };
-type Props = { snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean };
-
-export const formatter = (t: T): TextFormatter => (v) => {
-  switch (v.binding) {
-    case 'custom': case 'title': return v.text;
-    case 'creator': return t('by {name}', { name: v.text });
-    case 'part-count': return t('{n} parts', { n: t.num(v.count) });
-    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit}`;
-    case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
-  }
+type Props = {
+  snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean;
+  /** 모델 상자 (불러온 뒤 · 없어지면 null) — 크기 글자를 모델에서 잴 때 */
+  onModel?: (bounds: Bounds | null) => void;
 };
+
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPreview({ snapshot, files, title, safeZone, grid, compact }, ref) {
+export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel }, ref) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState(0); const [playing, setPlaying] = useState(false);
@@ -36,7 +32,9 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
   const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
   const images = useRef(new Map<string, HTMLImageElement>()); const [imgTick, setImgTick] = useState(0);
-  const format = useMemo(() => formatter(t), [t]);
+  // 내보내기와 같은 문구 (lib/media/text-format)
+  const format = useMemo(() => textFormatter(t), [t]);
+  const onModelRef = useRef(onModel); onModelRef.current = onModel;
   const output = useMemo(() => { const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect]; return { width: w, height: h }; }, [snapshot.aspect]);
   const last = Math.max(0, snapshot.durationFrames - 1);
   const f = Math.min(frame, last);
@@ -58,10 +56,10 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
         if (gone) return;
         const m = loaded; m.viewer.controls.enabled = false; m.viewer.autoRotate = false;
         const instances = (parts?.instances ?? []).map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform }));
-        setModel({ m, info: { bounds: m.bounds, instances }, steps: instances.map((i) => i.step), r }); setModelState('ready');
+        setModel({ m, info: { bounds: m.bounds, instances }, steps: instances.map((i) => i.step), r }); setModelState('ready'); onModelRef.current?.(m.bounds);
       } catch { if (!gone) setModelState('error'); }
     })();
-    return () => { gone = true; ac.abort(); loaded?.viewer.dispose(); setModel(null); };
+    return () => { gone = true; ac.abort(); loaded?.viewer.dispose(); setModel(null); onModelRef.current?.(null); };
   }, [revisionId]);
 
   // 사진 장면의 그림

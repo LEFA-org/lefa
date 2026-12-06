@@ -7,7 +7,7 @@ export const textFormatter = (t: T): TextFormatter => (v: BindingValue) => {
     case 'custom': case 'title': return v.text;
     case 'creator': return t('by {name}', { name: v.text });
     case 'part-count': return t.plural(v.count, 'part');
-    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit}`;
+    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit === 'studs' ? t('studs') : v.unit}`;
     case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
   }
 };

@@ -2,6 +2,7 @@
 // 스냅샷이 실제로 쓰는 자산만 본다 (숨긴 트랙은 빼고). 목록에 없는 자산 = missing (Media에서 지웠다)
 import type { MediaAspect } from '../media-config';
 import type { ProjectSnapshot } from '../media-scene/schema';
+import { reflowSnapshot } from '../media-scene/reflow';
 import type { ExportCapability } from './capability';
 import type { ExportAssetKind, ExportAssetStatus, ExportCheckInput, ExportFormatChoice } from './checks';
 import type { ExportQuality } from './config';
@@ -36,7 +37,8 @@ export function checkInput(s: ProjectSnapshot, c: CheckContext): ExportCheckInpu
     const a = byId.get(id);
     return { id, kind: (a?.kind ?? kindOf.get(id) ?? 'image') as ExportAssetKind, status: a ? STATUS[a.status] : 'missing' as const, name: a?.name ?? '' };
   });
-  const text = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips.filter((cl) => cl.box).map((cl) => ({
+  // 다른 비율로 내보내면 글자는 그 비율로 다시 놓인 자리에서 본다 (export-run과 같은 reflow)
+  const text = reflowSnapshot(s, c.aspect).tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips.filter((cl) => cl.box).map((cl) => ({
     id: cl.id, box: { x: cl.box!.x, y: cl.box!.y, width: cl.box!.w, height: cl.box!.h }, label: t.name,
   })));
   const audio = s.tracks.some((t) => t.type === 'audio' && !t.hidden && t.clips.some((cl) => cl.assetId && !cl.muted && cl.audioGain > 0));
