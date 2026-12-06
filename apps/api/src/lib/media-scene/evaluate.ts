@@ -8,6 +8,7 @@ import {
 import { projectModelBounds, resolveText, sizedWork, type TextFormatter } from './text';
 import { mediaClipOf, mediaSourceFrame } from './media-clip';
 import type { MediaFit } from './schema';
+import { lightRig, type LightRig } from './lighting';
 
 /** 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4 */
 export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null };
@@ -20,6 +21,14 @@ export type EvalContext = {
   /** 영상 자산 id → 원본 길이 (프로젝트 fps의 프레임). 있으면 되풀이 · 멈춤을 그 길이로, 없으면 원본이 장면보다 길다고 본다 */
   mediaFrames?: Record<string, number>;
 };
+
+/**
+ * 불러온 모델(parts.json 부품 그대로) → 평가에 쓰는 모델 정보. 편집기 미리보기 · Quick · 내보내기가 모두 이것으로 만든다 —
+ * 같은 부품 · 같은 순서 · 같은 칸이라 같은 프레임이 같은 그림이 된다 (test/media-scene-viewport)
+ */
+export function modelInfoOf(bounds: Bounds, instances: readonly ModelInstanceInfo[]): ModelInfo {
+  return { bounds, instances: instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform ?? null })) };
+}
 
 /** 모델 정보가 없을 때 쓰는 상자 (mm, 32 × 40 × 32 스터드쯤) */
 export const DEFAULT_BOUNDS: Bounds = { min: [-128, 0, -128], max: [128, 320, 128] };
@@ -42,6 +51,8 @@ export type MediaState = { assetId: string | null; zoom: number; fit: MediaFit; 
 export type SceneFrame = {
   sceneId: string; localFrame: number; kind: SceneKind; environment: Environment;
   camera: CameraState | null; model: ModelState | null; media: MediaState | null;
+  /** 3D 장면의 빛 (environment.lighting + 이 프레임의 카메라, ./lighting). 사진 장면은 null */
+  lights: LightRig | null;
 };
 export type OverlayState = {
   clipId: string; trackId: string; kind: 'text' | 'image' | 'shape'; zIndex: number; opacity: number;
@@ -243,7 +254,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
     const isVideo = !!assetId && snapshot.assets.some((a) => a.id === assetId && a.kind === 'video');
     const src = isVideo ? mediaSourceFrame(clip, f, ctx.mediaFrames?.[assetId!]) : 0;
     return { ...base, camera: null, model: null, media: { assetId, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1, fit: clip.fit,
-      video: isVideo ? { sourceFrame: src, seconds: src / snapshot.fps, muted: clip.muted } : null } };
+      video: isVideo ? { sourceFrame: src, seconds: src / snapshot.fps, muted: clip.muted } : null }, lights: null };
   }
   const id = modelAssetId(scene);
   const model = id ? ctx.models?.[id] ?? null : null;
@@ -251,7 +262,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeyframes(scene, bounds, snapshot.aspect);
   const pose = cameraAt(keys, f) ?? cameraAt(cameraPresetKeyframes('orbit', bounds, snapshot.aspect, scene.durationFrames, { turnDeg: 0 }), 0)!;
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
-  return { ...base, camera, model: modelState(scene, model, f), media: null };
+  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */

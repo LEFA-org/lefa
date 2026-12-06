@@ -1,7 +1,7 @@
 // LEFA 3D 뷰어 — model.glb(EXT_mesh_gpu_instancing)를 그리고, 부품을 안정 ID로 고르고, 주석 핀 위치와 포즈를 다룬다.
 // 브라우저 전용. 인스턴스 순서 규칙: 노드 안의 인스턴스는 parts.json 인덱스 오름차순 (= node.extras.instances)
 import {
-  ACESFilmicToneMapping, Box3, Box3Helper, Color, HemisphereLight, DirectionalLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, type Object3D,
+  ACESFilmicToneMapping, Box3, Box3Helper, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MOUSE, TOUCH, type Object3D,
   BufferGeometry, MeshBasicMaterial, PerspectiveCamera, PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
   FloatType, LinearSRGBColorSpace, Quaternion, UnsignedByteType, type Intersection, type Material, type MeshStandardMaterial, type Side,
 } from 'three';
@@ -11,6 +11,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
+import { outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, type LightRig } from './scene-look';
 
 declare module 'three' { interface BufferGeometry { computeBoundsTree: typeof computeBoundsTree; disposeBoundsTree: typeof disposeBoundsTree } }
 // three-mesh-bvh: 부품 형상마다 BVH를 만들어 클릭 · 핀 가림 검사를 빠르게
@@ -26,6 +27,16 @@ export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: 
 /** Media Lab v2 장면 상태 (media-scene evaluate의 ModelState.instances): 원래 자리에서 옮긴 만큼 (모델 공간 mm) · 부품 원점 기준 회전 · 보임 */
 export type InstanceState = { offset: Vec3; rotation: [number, number, number, number]; visible: boolean };
 export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number };
+/** Media Lab v2 한 프레임 (media-scene evaluate의 SceneFrame에서): 카메라 · 빛 · 부품 상태 · 강조. 미리보기와 내보내기가 같은 함수로 그린다 */
+export type SceneFrameView = {
+  camera: CameraState & { near: number; far: number };
+  lights: LightRig | null;
+  instances: Record<string, InstanceState> | null;
+  highlight: SceneHighlight | null;
+};
+/** 끌어서 다루기: 끔 · 돌리기(Orbit) · 옮기기(Move). 휠은 둘 다 가까이 · 멀리 */
+export type Navigation = 'off' | 'orbit' | 'pan';
+export type { LightRig };
 
 type Slot = { mesh: InstancedMesh | Mesh; slot: number };
 const HIGHLIGHT = new Color('#ff5a4d');
@@ -33,6 +44,9 @@ const HIGHLIGHT = new Color('#ff5a4d');
 const STEP_OUTLINE = new Color('#ffc233');
 const STEP_DIM = new Color('#6b7080');
 const STEP_DIM_AMOUNT = 0.62;
+/** 강조(ML-016)한 부품을 살짝 밝게 — 색을 바꾸지 않고 흰색 쪽으로 조금 */
+const EMPHASIS = new Color('#ffffff');
+const EMPHASIS_AMOUNT = 0.16;
 const ZERO = new Matrix4().makeScale(0, 0, 0);
 /** 카메라가 움직이는 동안 핀 가림을 다시 보는 간격 — 멈추면 바로 한 번 더 본다 */
 const OCCLUSION_MS = 100;
@@ -178,9 +192,11 @@ export class ModelViewer {
   private behindOf = new Map<number, boolean>(); // 핀 번호 → 마지막 가림 판정
   private occAt = -Infinity;
   private occPending = false;
+  private lights: SceneLights;
+  private resolutionScale = 1;
 
   constructor(readonly host: HTMLElement) {
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, stencil: true }); // stencil: 강조 외곽선 (scene-look)
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -188,14 +204,13 @@ export class ModelViewer {
     host.appendChild(this.renderer.domElement);
     const pmrem = new PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.7;
-    this.scene.add(new HemisphereLight(0xffffff, 0x404040, 0.6));
-    const sun = new DirectionalLight(0xffffff, 1.4); sun.position.set(1, 2, 1.5); this.scene.add(sun);
+    this.lights = new SceneLights(this.scene);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
     this.controls.autoRotateSpeed = 1.5;
     this.controls.addEventListener('change', () => (this.dirty = true));
+    this.controls.addEventListener('end', () => this.onNavigateEnd?.(this.getCamera()));
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
     this.resize();
@@ -286,6 +301,37 @@ export class ModelViewer {
   set autoRotate(on: boolean) { this.controls.autoRotate = on; this.dirty = true; }
   /** 한 바퀴: 느리게 80초 · 보통 40초 · 빠르게 20초쯤 */
   set rotateSpeed(s: 'slow' | 'medium' | 'fast') { this.controls.autoRotateSpeed = s === 'slow' ? 0.75 : s === 'fast' ? 3 : 1.5; }
+  /**
+   * Media Lab 편집기 뷰포트 도구 (MLE01 Orbit · Move): 끌면 돌리기 또는 옮기기, 휠은 가까이 · 멀리. 끄면 카메라는 부르는 쪽(장면)이 정한다.
+   * 놓는 순간의 카메라를 onNavigateEnd로 알린다 — 미끄러짐(damping)은 끈다 (놓은 자리 = 저장할 자리)
+   */
+  set navigation(n: Navigation) {
+    const c = this.controls;
+    c.enabled = n !== 'off';
+    if (n === 'off') return;
+    c.enableDamping = false; c.autoRotate = false; c.enableRotate = true; c.enablePan = true; c.enableZoom = true;
+    c.mouseButtons = n === 'pan' ? { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE } : { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
+    c.touches = n === 'pan' ? { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE } : { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
+  }
+  /** 끌기 · 휠을 마친 뒤의 카메라 (navigation이 켜져 있을 때) */
+  onNavigateEnd: ((c: CameraState) => void) | null = null;
+  /** 화면 픽셀의 이 비율로 그린다 (0.5 = 미리보기 반 해상도, R-02). 고르기 · 핀 가림은 그대로 CSS 픽셀 */
+  setResolutionScale(k: number) {
+    const v = Math.max(0.25, Math.min(1, k));
+    if (v === this.resolutionScale) return;
+    this.resolutionScale = v;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * v); this.resize();
+  }
+  /** 장면 빛 (ML-018 — media-scene lightRig). null이면 뷰어의 기본 빛 */
+  setLights(rig: LightRig | null) { this.lights.apply(rig); this.dirty = true; }
+  /** Media Lab v2 한 프레임: 카메라(보이는 거리 포함) · 빛 · 부품 상태 · 강조. 편집기 미리보기와 내보내기가 이것 하나로 그린다 */
+  showSceneFrame(f: SceneFrameView) {
+    this.setCamera({ position: f.camera.position, target: f.camera.target, fov: f.camera.fov });
+    this.camera.near = f.camera.near; this.camera.far = f.camera.far; this.camera.updateProjectionMatrix();
+    this.lights.apply(f.lights);
+    this.setInstanceStates(f.instances, f.highlight);
+    this.dirty = true;
+  }
   /** 부품 하나가 화면 가운데 오도록 */
   focus(id: string, ms = 450) {
     const box = this.boxOf(id);
@@ -443,8 +489,13 @@ export class ModelViewer {
   private sceneTouched = new Set<number>();
   private sceneMoved = false;
   private sceneDim = new Map<number, number>();
+  private sceneHot = new Map<number, number>(); // 강조한 부품 → 정도 (외곽선 · 살짝 밝게)
+  private outlines = new Map<Mesh, [Mesh, Mesh]>(); // 그리는 메시 → [실루엣 가리개, 외곽선] 쌍둥이
+  private outlineMat: ReturnType<typeof outlineMaterial> | null = null;
+  private outlineMask: ReturnType<typeof outlineMaskMaterial> | null = null;
   /**
-   * 부품마다 옮김 · 회전 · 숨김 (null이면 모두 원래대로). highlight: 고른 부품 말고 나머지를 흐리게 (dimOthers × amount).
+   * 부품마다 옮김 · 회전 · 숨김 (null이면 모두 원래대로). highlight (ML-016): 고른 부품에 외곽선 + 살짝 밝게, 나머지는 흐리게 (dimOthers × amount).
+   * 원래 재질은 건드리지 않는다 (인스턴스 색 · 외곽선 쌍둥이만).
    * 바뀐 부품만 다시 쓴다. 조립 단계 · 포즈와 함께 쓰지 않는다 (장면 상태가 그 자리를 덮는다)
    */
   setInstanceStates(states: Record<string, InstanceState> | null, highlight: SceneHighlight | null = null) {
@@ -474,9 +525,50 @@ export class ModelViewer {
       const a = Math.max(0, Math.min(1, highlight.dimOthers * highlight.amount));
       this.parts.instances.forEach((_, k) => { if (!keep.has(k)) dim.set(k, a); });
     }
+    const hot = new Map<number, number>();
+    if (highlight && highlight.amount > 0) for (const id of highlight.ids) { const k = this.indexOfId.get(id); if (k !== undefined) hot.set(k, Math.min(1, highlight.amount)); }
     const old = this.sceneDim; this.sceneDim = dim;
-    for (const k of new Set([...old.keys(), ...dim.keys()])) if (old.get(k) !== dim.get(k)) this.repaint(k);
+    const oldHot = this.sceneHot; this.sceneHot = hot;
+    for (const k of new Set([...old.keys(), ...dim.keys(), ...oldHot.keys(), ...hot.keys()])) if (old.get(k) !== dim.get(k) || oldHot.get(k) !== hot.get(k)) this.repaint(k);
+    this.drawOutline();
     this.dirty = true;
+  }
+  /** 강조한 부품의 외곽선: 그 부품이 그려지는 메시마다 쌍둥이 하나 (같은 형상 · 같은 자리 행렬, 강조한 것만) */
+  private drawOutline() {
+    const by = new Map<Mesh, number[]>();
+    let amount = 0;
+    for (const [k, a] of this.sceneHot) {
+      if (this.hidden[k]) continue;
+      amount = Math.max(amount, a);
+      for (const s of this.slots[k] ?? []) { const l = by.get(s.mesh); if (l) l.push(s.slot); else by.set(s.mesh, [s.slot]); }
+    }
+    for (const [mesh, pair] of this.outlines) if (!by.has(mesh)) for (const t of pair) t.visible = false;
+    if (!by.size) return;
+    const mat = this.outlineMat ??= outlineMaterial();
+    const mask = this.outlineMask ??= outlineMaskMaterial();
+    mat.opacity = amount;
+    const m = new Matrix4();
+    for (const [mesh, slots] of by) {
+      let pair = this.outlines.get(mesh);
+      if (!pair) {
+        const make = (material: typeof mat, order: number) => {
+          const t = mesh instanceof InstancedMesh ? new InstancedMesh(mesh.geometry, material, mesh.instanceMatrix.count) : new Mesh(mesh.geometry, material);
+          // 메시의 자식 — 같은 월드 행렬을 그대로 받는다. 고르기 · 가림 검사에는 끼지 않는다
+          t.frustumCulled = false; t.raycast = () => undefined; t.renderOrder = order;
+          mesh.add(t); return t;
+        };
+        pair = [make(mask, 1), make(mat, 2)];
+        pair[1].onBeforeRender = (r) => updateOutline(mat, r);
+        this.outlines.set(mesh, pair);
+      }
+      for (const twin of pair) {
+        if (twin instanceof InstancedMesh && mesh instanceof InstancedMesh) {
+          slots.forEach((slot, i) => { mesh.getMatrixAt(slot, m); twin.setMatrixAt(i, m); });
+          twin.count = slots.length; twin.instanceMatrix.needsUpdate = true;
+        }
+        twin.visible = true;
+      }
+    }
   }
   private write(k: number) {
     const m = this.hidden[k] ? ZERO : this.posed[k]!;
@@ -506,6 +598,8 @@ export class ModelViewer {
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose();
     this.root?.traverse((o) => { if (o instanceof Mesh) { o.geometry.disposeBoundsTree?.(); o.geometry.dispose(); } });
+    for (const pair of this.outlines.values()) for (const t of pair) if (t instanceof InstancedMesh) t.dispose();
+    this.outlineMat?.dispose(); this.outlineMask?.dispose();
     this.ids?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 
@@ -528,7 +622,7 @@ export class ModelViewer {
       body.position.copy(full.position); body.quaternion.copy(full.quaternion); body.scale.copy(full.scale);
       body.frustumCulled = full.frustumCulled; body.userData = { levels, instances: [] };
       full.parent!.add(body);
-      const color = new Map(members.map((k, slot) => [k, full.getColorAt(slot, new Color())]));
+      const color = new Map(members.map((k, slot) => [k, instanceColorAt(full, slot, new Color())]));
       full.userData = { ...full.userData, instances: members };
       this.simplified.push({ full, body, members, color });
     }
@@ -557,7 +651,7 @@ export class ModelViewer {
         mesh.count = list.length; mesh.visible = list.length > 0;
         list.forEach((k, slot) => {
           this.slots[k] = (this.slots[k] ?? []).filter((s) => s.mesh !== g.full && s.mesh !== g.body).concat({ mesh, slot });
-          mesh.setColorAt(slot, g.color.get(k)!);
+          setInstanceColor(mesh, slot, g.color.get(k)!);
           touched.add(k);
         });
         mesh.instanceColor!.needsUpdate = true;
@@ -566,7 +660,8 @@ export class ModelViewer {
     }
     for (const k of touched) this.write(k);
     this.afterWrite();
-    for (const k of touched) if (this.tint.has(k) || this.selected === k || this.dim.has(k) || this.hot.has(k)) this.repaint(k);
+    for (const k of touched) if (this.tint.has(k) || this.selected === k || this.dim.has(k) || this.hot.has(k) || this.sceneDim.has(k) || this.sceneHot.has(k)) this.repaint(k);
+    if (this.sceneHot.size) this.drawOutline();
     if (this.ids) this.ids.fresh = false;
     this.dirty = true;
   }
@@ -605,17 +700,19 @@ export class ModelViewer {
     for (const s of this.slots[k] ?? []) {
       const key = `${s.mesh.uuid}:${s.slot}`;
       if (s.mesh instanceof InstancedMesh && s.mesh.instanceColor) {
-        if (!this.base.has(key)) { const c = new Color(); s.mesh.getColorAt(s.slot, c); this.base.set(key, c); }
+        if (!this.base.has(key)) { this.base.set(key, instanceColorAt(s.mesh, s.slot, new Color())); }
         const c = this.base.get(key)!.clone();
         if (dim) c.lerp(STEP_DIM, STEP_DIM_AMOUNT);
         const sd = this.sceneDim.get(k); if (sd) c.lerp(STEP_DIM, sd);
+        const hot = this.sceneHot.get(k); if (hot) c.lerp(EMPHASIS, EMPHASIS_AMOUNT * hot);
         if (t) c.lerp(t, 0.75);
         if (sel) c.lerp(HIGHLIGHT, 0.65);
-        s.mesh.setColorAt(s.slot, c); s.mesh.instanceColor.needsUpdate = true;
+        setInstanceColor(s.mesh, s.slot, c);
       } else {
         const m = s.mesh.material as MeshStandardMaterial;
         if (!this.base.has(key)) this.base.set(key, m.emissive.clone());
-        m.emissive.copy(sel ? HIGHLIGHT.clone().multiplyScalar(0.5) : t ? t.clone().multiplyScalar(0.45) : this.base.get(key)!);
+        const hot = this.sceneHot.get(k);
+        m.emissive.copy(sel ? HIGHLIGHT.clone().multiplyScalar(0.5) : t ? t.clone().multiplyScalar(0.45) : hot ? EMPHASIS.clone().multiplyScalar(EMPHASIS_AMOUNT * hot) : this.base.get(key)!);
       }
     }
   }
@@ -677,6 +774,17 @@ export class ModelViewer {
     const ray = new Raycaster(this.camera.position, v.clone().sub(this.camera.position).normalize(), 0, toCam.length() - 1.5);
     return ray.intersectObject(this.root, true).some((h) => this.indexOfHit(h.object as Mesh, h.instanceId) !== own);
   }
+}
+
+/**
+ * 인스턴스 색 읽기 · 쓰기. litor-pack의 glb는 인스턴스 색이 RGBA(itemSize 4)라 three의 getColorAt/setColorAt(늘 3칸씩)을 쓰면
+ * 두 번째 복사본부터 옆 칸을 읽어 색이 뒤섞인다 (흐리게 · 강조 · 색 입히기가 엉뚱한 색). itemSize를 따르는 getX/setXYZ로
+ */
+export function instanceColorAt(m: InstancedMesh, i: number, c: Color): Color {
+  const a = m.instanceColor!; return c.setRGB(a.getX(i), a.getY(i), a.getZ(i));
+}
+export function setInstanceColor(m: InstancedMesh, i: number, c: Color) {
+  const a = m.instanceColor!; a.setXYZ(i, c.r, c.g, c.b); a.needsUpdate = true;
 }
 
 const round = (v: Vec3): Vec3 => v.map((x) => Math.round(x * 100) / 100) as Vec3;

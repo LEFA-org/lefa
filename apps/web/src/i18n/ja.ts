@@ -37,3 +37,6 @@ Object.assign(ja, mediaW1b);
 // Media Lab v2 · Quick Create ストーリーボード · サイズ表示 · 再配置 (W1C)
 import { mediaW1c } from './ja/media-w1c';
 Object.assign(ja, mediaW1c);
+// Media Lab v2 ビューポートツール · 照明 (W1A)
+import { mediaW1a } from './ja/media-w1a';
+Object.assign(ja, mediaW1a);

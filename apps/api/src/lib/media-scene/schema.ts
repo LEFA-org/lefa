@@ -63,7 +63,8 @@ export const DEFAULT_CAMERA_OPTIONS: CameraPresetOptions = { fov: 35, easing: 'e
 /** keyframes가 비어 있으면 preset과 실제 모델 상자로 그때그때 경로를 만든다 (모델 버전이 바뀌어도 프레이밍이 맞다). 편집하면 keyframes로 굳힌다 */
 export type CameraTrack = { preset: CameraPreset | null; options: CameraPresetOptions; keyframes: Keyframe[] };
 
-export const LIGHTING_PRESETS = ['studio-3-point', 'soft', 'top', 'dramatic'] as const;
+/** 빛 목록은 ./lighting (ML-018). flat은 나중에 더했다 — 저장된 값은 그대로 읽힌다 */
+export const LIGHTING_PRESETS = ['studio-3-point', 'soft', 'top', 'dramatic', 'flat'] as const;
 export type LightingPreset = (typeof LIGHTING_PRESETS)[number];
 export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number } };
 

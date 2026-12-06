@@ -37,3 +37,6 @@ Object.assign(ko, mediaW1b);
 // Media Lab v2 · Quick Create 스토리보드 · 크기 글자 · 다시 배치 (W1C)
 import { mediaW1c } from './ko/media-w1c';
 Object.assign(ko, mediaW1c);
+// Media Lab v2 뷰포트 도구 · 조명 (W1A)
+import { mediaW1a } from './ko/media-w1a';
+Object.assign(ko, mediaW1a);

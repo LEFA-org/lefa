@@ -8,7 +8,7 @@ import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-c
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { alignX, boxRect, containRect, coverRect, creditLine, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { evaluate, videoAudioPlan, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
 import { loadModel, type LoadedModel } from './model';
@@ -62,7 +62,7 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal): Pr
       m.viewer.autoRotate = false; m.viewer.controls.enabled = false;
       m.viewer.camera.aspect = size.width / size.height; m.viewer.camera.clearViewOffset(); m.viewer.camera.updateProjectionMatrix();
       out.models.set(a.id, m);
-      (out.ctx.models as Record<string, ModelInfo>)[a.id] = { bounds: m.bounds, instances: m.instances };
+      (out.ctx.models as Record<string, ModelInfo>)[a.id] = modelInfoOf(m.bounds, m.instances);
     } else if (a.kind === 'image' && a.url) {
       const blob = await (await fetchOk(a.url, signal)).blob();
       out.images.set(a.id, await createImageBitmap(blob));
@@ -129,9 +129,8 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   const m = f.model?.assetId ? l.models.get(f.model.assetId) : null;
   if (!m || !f.camera) return;
   const v = m.viewer;
-  v.setInstanceStates(f.model!.instances, f.model!.highlight);
-  v.setCamera({ position: f.camera.position, target: f.camera.target, fov: f.camera.fov });
-  v.camera.near = f.camera.near; v.camera.far = f.camera.far; v.camera.updateProjectionMatrix();
+  // 편집기 미리보기와 같은 한 줄 (카메라 · 빛 · 부품 · 강조 외곽선) — sceneFrameView
+  v.showSceneFrame(sceneFrameView(f)!);
   v.renderer.render(v.scene, v.camera);
   const shadow = f.environment.background === 'transparent' ? null : floorEllipse(v, m.bounds, size);
   if (shadow) {
