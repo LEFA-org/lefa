@@ -84,3 +84,7 @@ export type EditorPanelProps = {
 export const EDITOR_PANELS: Record<PanelTab, ComponentType<EditorPanelProps> | null> = {
   scene: null, camera: null, model: null, text: null, audio: null,
 };
+
+// Scene 탭 (MLE01 Inspector · MLM03 카드) — 장면 이름 · 길이 · Source · Look · 전환 · 안전영역
+import { ScenePanel } from './ScenePanel';
+EDITOR_PANELS.scene = ScenePanel;

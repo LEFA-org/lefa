@@ -21,5 +21,6 @@ import { analytics } from './ko/analytics';
 import { invites } from './ko/invites';
 import { editor } from './ko/editor';
 import { ops } from './ko/ops';
+import { mediaEditorScene } from './ko/media-editor-scene';
 
-export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor };
+export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene };

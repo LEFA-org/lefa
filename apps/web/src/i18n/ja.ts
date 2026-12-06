@@ -21,5 +21,6 @@ import { analytics } from './ja/analytics';
 import { invites } from './ja/invites';
 import { editor } from './ja/editor';
 import { ops } from './ja/ops';
+import { mediaEditorScene } from './ja/media-editor-scene';
 
-export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor };
+export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene };
