@@ -161,6 +161,8 @@ export default {
     await ed.goto(`${base}${project}/edit`); await h1(ed).first().waitFor();
     await ed.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
     const scenes = await ed.getByTestId('side-scene').count();
+    // 저장 요청이 서버에 닿지 않게 (오프라인 흉내만으로는 이미 떠난 요청이 닿을 수 있다) + 브라우저도 오프라인
+    await ed.route('**/api/rpc/media-project-save/**', (r) => r.abort('internetdisconnected'));
     await mine.setOffline(true);
     await ed.getByRole('button', { name: 'Add scene' }).first().click();
     await ed.getByTestId('save-banner').waitFor({ timeout: 30000 });
