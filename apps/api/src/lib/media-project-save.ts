@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
+import { templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
   MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, emptySnapshot, validateSnapshot,
@@ -25,6 +26,12 @@ const TEMPLATE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
 export const sceneTemplateSlug = (slug: string): MediaTemplateSlug | null => {
   const s = slug.replace(/_/g, '-');
   return TEMPLATE_SLUGS.has(s) ? (s as MediaTemplateSlug) : null;
+};
+
+/** 반대 방향: 스냅샷의 'cinematic-reveal' → 프로젝트 열의 'cinematic_reveal'. 모르는 것 · null은 null (열을 그대로 둔다) */
+export const projectTemplateSlug = (slug: string | null): string | null => {
+  const s = slug?.replace(/-/g, '_') ?? '';
+  return s && templateOf(s).slug === s && s !== 'blank' ? s : null;
 };
 
 /** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id */
@@ -85,7 +92,7 @@ export async function assetsBelong(projectId: string, assets: AssetRef[], x: Exe
   return assets.every((a) => kinds.get(a.id) === a.kind);
 }
 
-/** 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 열도 스냅샷에 맞춘다 (목록 카드가 같은 값을 보이게) */
+/** 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 · 템플릿 열도 스냅샷에 맞춘다 (목록 카드 · 개요가 같은 값을 보이게 — 템플릿은 알려진 것일 때만) */
 export async function saveProjectSnapshot(userId: string, projectId: unknown, snapshot: unknown, baseRevision: unknown): Promise<SaveResult> {
   if (!isUuid(projectId)) return { ok: false, code: 'not_found' };
   if (typeof baseRevision !== 'number' || !Number.isInteger(baseRevision)) return invalid('Reload the page and try again.', 'baseRevision');
@@ -98,7 +105,8 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   if (!own) return { ok: false, code: 'not_found' };
   if (!(await assetsBelong(projectId, s.assets))) return invalid('Some files aren’t in this project.', 'assets');
   const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));
-  const [u] = await db.execute(sql`update media_projects set snapshot = ${json}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, revision = revision + 1, updated_at = now()
+  const template = projectTemplateSlug(s.templateSlug);
+  const [u] = await db.execute(sql`update media_projects set snapshot = ${json}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
     where id = ${projectId} and owner_id = ${userId} and revision = ${baseRevision} returning revision`) as unknown as { revision: number }[];
   if (u) return { ok: true, revision: u.revision };
   const cur = await loadProjectSnapshot(userId, projectId);

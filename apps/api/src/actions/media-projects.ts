@@ -32,6 +32,12 @@ export async function linkMediaProjectWork(id: string, workId: string | null, re
   return r;
 }
 
+/** 편집기를 열 때 그 편집기(quick | advanced)를 기억한다 — 다음에 프로젝트를 열면 그것으로. revision을 올리지 않는다 */
+export async function setMediaProjectMode(id: string, mode: 'quick' | 'advanced') {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  return p.setProjectMode(v.id, id, mode);
+}
+
 export async function duplicateMediaProject(id: string) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.duplicateProject(v.id, id);

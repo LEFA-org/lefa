@@ -21,6 +21,17 @@ export const templateOf = (slug: string) => {
   return p ? { purpose: p, ...TEMPLATES[p] } : { purpose: 'blank' as const, ...TEMPLATES.blank };
 };
 
+/** 프로젝트를 여는 편집기 (DB media_projects.mode CHECK와 같다). null = 예전 프로젝트 */
+export const PROJECT_MODES = ['quick', 'advanced'] as const;
+export type MediaProjectMode = (typeof PROJECT_MODES)[number];
+export const isProjectMode = (v: unknown): v is MediaProjectMode => typeof v === 'string' && (PROJECT_MODES as readonly string[]).includes(v);
+/** 새 프로젝트의 편집기: 템플릿으로 시작하면 Quick, 빈 프로젝트는 Advanced */
+export const startMode = (template: string): MediaProjectMode => (templateOf(template).purpose === 'blank' ? 'advanced' : 'quick');
+/** 열 편집기: 저장한 mode, 없으면(예전 프로젝트) 템플릿 규칙 */
+export const projectMode = (p: { mode: MediaProjectMode | null; template: string }): MediaProjectMode => p.mode ?? startMode(p.template);
+/** 편집기 주소: /studio/media/projects/:id/quick | /edit */
+export const editorHref = (p: { id: string; mode: MediaProjectMode | null; template: string }) => `/studio/media/projects/${p.id}/${projectMode(p) === 'quick' ? 'quick' : 'edit'}`;
+
 export const PROJECT_DURATIONS = [10, 20, 30] as const;
 export const TITLE_MAX = 120;
 /** 사진 · 동영상으로 시작할 때 한 번에 받는 파일 수 (크기 한도는 lib/media: 사진 20 MB · 동영상 100 MB) */

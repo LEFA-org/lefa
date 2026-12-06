@@ -1323,6 +1323,7 @@ export const mediaJobs = pgTable('media_jobs', {
 export const MEDIA_PROJECT_STATUSES = ['draft', 'ready', 'archived'] as const;
 export const MEDIA_PROJECT_SOURCES = ['work', 'upload', 'photos', 'sample'] as const;
 export const MEDIA_PROJECT_ASPECTS = ['9:16', '16:9', '1:1', '4:5'] as const;
+export const MEDIA_PROJECT_MODES = ['quick', 'advanced'] as const;
 export const mediaProjects = pgTable('media_projects', {
   id: id(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -1340,6 +1341,8 @@ export const mediaProjects = pgTable('media_projects', {
   revision: integer('revision').notNull().default(1),
   // 편집기가 저장한 장면 그래프 (media-scene ProjectSnapshot, 0055). null이면 아직 편집 전 — 템플릿으로 처음 모습을 만든다. 저장은 revision을 맞춰야 한다
   snapshot: jsonb('snapshot').$type<unknown>(),
+  // 이 프로젝트를 여는 편집기 (0056): 새 프로젝트 마법사가 정하고(템플릿 → quick, 빈 프로젝트 → advanced), 편집기를 열 때마다 그것으로. null = 예전 프로젝트 (템플릿 규칙)
+  mode: text('mode').$type<(typeof MEDIA_PROJECT_MODES)[number]>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -1348,6 +1351,7 @@ export const mediaProjects = pgTable('media_projects', {
   check('media_projects_aspect_check', sql`${t.aspect} in (${sql.raw(MEDIA_PROJECT_ASPECTS.map((k) => `'${k}'`).join(', '))})`),
   check('media_projects_visibility_check', sql`${t.visibility} = 'private'`),
   check('media_projects_duration_check', sql`${t.durationS} between 1 and 600`),
+  check('media_projects_mode_check', sql`${t.mode} is null or ${t.mode} in (${sql.raw(MEDIA_PROJECT_MODES.map((k) => `'${k}'`).join(', '))})`),
   index('media_projects_owner_idx').on(t.ownerId, t.updatedAt),
   index('media_projects_work_idx').on(t.workId),
 ]);
