@@ -135,10 +135,10 @@ export default {
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
     expect(await m.getByRole('button', { name: 'Export' }).isVisible(), 'no Export button on the phone');
     await m.getByRole('button', { name: /^Format/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor();
+    const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor(); await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))); // 열리는 동안 색이 섞여 있다 — 끝난 뒤에 잰다
     const box = await sheet.boundingBox();
     expect(box && box.y + box.height >= 844 - 2, 'the phone editor is not a bottom sheet');
-    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a target in the sheet is ${h}px tall`);
+    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the sheet is ${h}px tall`);
     await axe(m, 'phone quick sheet');
     await shot(m, 'phone-sheet');
     await sheet.getByRole('button', { name: /^1:1/ }).click();
