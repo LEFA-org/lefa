@@ -12,7 +12,7 @@ import { checkHandle, type HandleCheck } from '@api/lib/handles';
 import { recordEvent } from '@api/lib/analytics-events';
 import { claimInvite } from '@api/lib/invites';
 
-export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string } } | undefined;
+export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string }; /** 가입이 거절된 이유가 이미 있는 계정일 때 — 화면이 로그인 · 재설정 링크를 붙인다 */ signin?: true } | undefined;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const validPassword = (p: string) => p.length >= 8 && /\d/.test(p);
@@ -29,7 +29,7 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   if (taken.length) {
     // 이미 있는 메일인지 응답 문구 · 시간으로 드러내지 않는다: 문구는 일반적으로, 해시 시간은 새 계정을 만들 때와 같게
     await hashPassword(password);
-    return { error: 'We couldn’t create an account with these details. If you already have one, log in or reset your password.', fields };
+    return { error: 'We couldn’t create an account with these details. If you already have one, log in or reset your password.', fields, signin: true };
   }
   // 핸들은 가입 직후 안내(welcome)의 첫 단계에서 정한다 — 이름에서 짐작한 빈 핸들을 미리 채워 준다
   const userId = await db.transaction(async (tx) => {
