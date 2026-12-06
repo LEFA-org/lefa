@@ -307,9 +307,10 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
 }
 
 /** 내보내기의 오디오 믹스 계획 (초 단위). 소리를 끈 클립 · 숨긴 트랙은 뺀다 — 음원이 없어도 무음으로 정상 출력 (ML-021) */
-export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number }[] {
+export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number; loop: boolean }[] {
   const s = (n: number) => n / snapshot.fps;
   return snapshot.tracks.filter((t) => t.type === 'audio' && !t.hidden).flatMap((t) => t.clips.filter((c) => c.assetId && !c.muted && c.audioGain > 0).map((c) => ({
     clipId: c.id, assetId: c.assetId!, startS: s(c.startFrame), offsetS: s(c.inFrame), durationS: s(c.durationFrames), gain: c.audioGain, fadeInS: s(c.fadeInFrames), fadeOutS: s(c.fadeOutFrames),
+    loop: c.loop !== false,
   })));
 }

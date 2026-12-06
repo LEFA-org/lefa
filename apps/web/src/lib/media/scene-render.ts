@@ -5,6 +5,7 @@
 // 이 파일은 그 상태를 캔버스에 칠한다 (숫자는 @api/lib/media-export/render-plan, 테스트는 apps/api/test/media-export-render-plan)
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
 import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
+import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { alignX, boxRect, coverRect, creditLine, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
 import { evaluate, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
@@ -206,7 +207,8 @@ async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null>
   return ac.startRendering();
 }
 
-const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = { mp4: ['aac', 'opus'], webm: ['opus', 'vorbis'] };
+/** 상자마다 음원 코덱 순서 — 내보내기 전 확인(capability AUDIO_CODEC_ORDER)과 같다 */
+const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = AUDIO_CODEC_ORDER;
 
 /**
  * 프로젝트 → 파일. kind는 서버가 잡은 자리 그대로 (이미지면 still 프레임 하나, 영상이면 frames개).

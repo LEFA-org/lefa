@@ -54,3 +54,7 @@
 .lf-mle-txt-handle:hover { border-color: rgb(255 255 255 / .6); }
 .lf-mle-txt-handle[data-selected] { border: 1.5px solid var(--ed-accent, #e5674f); }
 .lf-mle-txt-sound { grid-area: 1 / 1; align-self: end; justify-self: center; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #f2f2f2; font-size: 12px; z-index: 1; }
+
+/* Audio 패널: 음원 올리기 (Add a music file + 형식 · 크기 안내) */
+.lf-mle-aud-upload { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.lf-mle-txt-empty .ult-button { margin-top: 4px; }

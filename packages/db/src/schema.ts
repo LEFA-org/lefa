@@ -96,7 +96,7 @@ export const follows = pgTable('follows', {
 }, (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follows_followee_idx').on(t.followeeId)]);
 
 // ── 파일
-export const mediaKind = pgEnum('media_kind', ['image', 'video', 'render', 'snapshot', 'document']);
+export const mediaKind = pgEnum('media_kind', ['image', 'video', 'render', 'snapshot', 'document', 'audio']);
 export const media = pgTable('media', {
   id: id(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

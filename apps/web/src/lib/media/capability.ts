@@ -1,5 +1,5 @@
 // 이 브라우저가 무엇을 만들 수 있는지 (ML-026 · MLX02 · MLM04): 진짜 전역을 모아 @api/lib/media-export의 순수한 조사 · 결론에 넘긴다.
-// 코덱 검사는 지금 영상 만들기와 같은 것 — ./video의 canEncodeAt · recorderWebm (mediabunny canEncodeVideo → VideoEncoder.isConfigSupported).
+// 코덱 검사는 지금 영상 만들기와 같은 것 — ./video의 canEncodeAt · canEncodeAudioCodec · recorderWebm (mediabunny canEncodeVideo · canEncodeAudio → VideoEncoder · AudioEncoder.isConfigSupported).
 // ./video는 늘 import()로 (mediabunny · three를 첫 번들에 넣지 않는다). 브라우저 전용
 import type { MediaAspect } from '@api/lib/media-config';
 import { decideCapability, probeCapability, type CapabilityEnv, type ExportCapability } from '@api/lib/media-export';
@@ -25,6 +25,9 @@ export async function browserEnv(): Promise<CapabilityEnv> {
     // MP4 묶기는 ./video와 같이 오는 mediabunny — 그 조각을 받지 못하면 영상은 없다
     mp4Mux: async () => !!v,
     canEncode: v ? v.canEncodeAt : async () => false,
+    // 음악: 내보내기와 같은 mediabunny 검사 (AudioEncoder가 없으면 안 된다 — Safari 26 전)
+    AudioEncoder: typeof AudioEncoder !== 'undefined' ? AudioEncoder as unknown as CapabilityEnv['AudioEncoder'] : undefined,
+    canEncodeAudio: v ? v.canEncodeAudioCodec : async () => false,
   };
 }
 

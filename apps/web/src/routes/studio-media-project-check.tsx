@@ -1,6 +1,6 @@
 // Media Lab v2 · 파일 확인 (D4 MLS03a 변환 중 · MLS03b 경고 · MLS03c 실패). 고정한 모델 버전의 실제 변환 상태를 읽는다 — 숫자는 변환 결과에 있을 때만 보인다(지어내지 않는다).
 // 경고(그려지지 않는 부품 · 조립 단계 없음)는 계속 갈 수 있고, 실패(파일을 못 읽음)는 막는다. 변환 중이면 몇 초마다 다시 읽는다. 주인만, MEDIA_LAB_V2가 꺼져 있으면 404
-import { AlertTriangle, ArrowRight, Box, CheckCircle2, Image as ImageIcon, Loader2, Video, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Box, CheckCircle2, Image as ImageIcon, Loader2, Music, Video, XCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
 import { Progress } from 'ultima-ds';
@@ -24,7 +24,7 @@ export default function MediaProjectCheck() {
   useEffect(() => { if (state !== 'converting') return; const i = setInterval(() => router.refresh(), 3000); return () => clearInterval(i); }, [state, router]);
   const failedFiles = p.assets.filter((a) => a.status === 'failed');
   const notes = m?.state === 'ready' ? (m.unmatched && m.unmatched.undrawn > 0 ? 1 : 0) + (m.steps === false ? 1 : 0) : 0;
-  const blocked = state === 'failed' || state === 'missing' || (!m && !p.assets.some((a) => a.status === 'ready'));
+  const blocked = state === 'failed' || state === 'missing' || (!m && !p.assets.some((a) => a.status === 'ready' && a.kind !== 'audio'));
   const overview = `/studio/media/projects/${p.id}`;
 
   const [title, sub] = state === 'converting' ? [t('Getting your model ready'), t('We’re reading the file. You can leave this page; it keeps going.')]
@@ -58,7 +58,7 @@ export default function MediaProjectCheck() {
             )}
             {p.assets.map((a, i) => (
               <li key={a.id} data-tone={a.status === 'failed' ? 'danger' : 'success'}>
-                {a.status === 'failed' ? <XCircle size={16} aria-hidden /> : a.kind === 'video' ? <Video size={16} aria-hidden /> : <ImageIcon size={16} aria-hidden />}
+                {a.status === 'failed' ? <XCircle size={16} aria-hidden /> : a.kind === 'video' ? <Video size={16} aria-hidden /> : a.kind === 'audio' ? <Music size={16} aria-hidden /> : <ImageIcon size={16} aria-hidden />}
                 <span className="lf-stack" style={{ gap: 2 }}>{assetName(t, a, i)}{a.status === 'failed' && <span className="lf-caption">{t(a.error ?? 'Something went wrong.')}</span>}</span>
               </li>
             ))}

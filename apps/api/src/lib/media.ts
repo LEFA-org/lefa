@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { media } from '@lefa/db';
+import { checkAudio } from './audio-file';
 import { db } from './db';
 import { imageSize } from './image';
+import { AUDIO_MAX_BYTES, AUDIO_MAX_MB } from './media-project-config';
 import { readMedia } from './media-files';
 import { stripImageMetadata } from './strip-meta';
 import { stripVideoMetadata } from './strip-video';
@@ -46,6 +48,7 @@ export function dataUrlFile(dataUrl: string, name: string): File | null {
 
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 export const MAX_PDF_BYTES = 50 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = AUDIO_MAX_BYTES;
 
 /**
  * 사진이나 동영상 (MP4 · WebM). 동영상은 바이트로 형식을 확인하고, 크기 · 길이는 파일 머리에서 읽는다 (못 읽으면 브라우저가 보낸 길이).
@@ -70,6 +73,22 @@ export async function saveMedia(ownerId: string, file: File, durationS: number |
   await put(key, bytes);
   const [m] = await db.insert(media).values({ ownerId, kind: 'video', storageKey: key, mime: `video/${ext}`, bytes: bytes.length, width: size?.width || null, height: size?.height || null,
     durationS: seconds && seconds > 0 ? seconds : null, posterMediaId: posterId }).returning({ id: media.id });
+  return { ok: true, id: m!.id, key };
+}
+
+/**
+ * 음원 (media.kind = audio, Media Lab v2 프로젝트의 음악). 확장자 · MIME · 파일 머리를 모두 본다 (lib/audio-file). 서버는 소리를 다시 만들지 않는다.
+ * 길이는 머리로 알 수 있으면 그것(M4A · WAV), 아니면 브라우저가 풀어 본 길이(durationS)
+ */
+export async function saveAudio(ownerId: string, file: File, durationS: number | null = null): Promise<SaveResult> {
+  if (file.size > MAX_AUDIO_BYTES) return { ok: false, error: `${file.name} is larger than ${AUDIO_MAX_MB} MB.` };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const c = checkAudio(file.name, file.type, bytes);
+  if (!c.ok) return c;
+  const seconds = c.audio.seconds ?? (durationS !== null && Number.isFinite(durationS) && durationS > 0 && durationS < 24 * 3600 ? durationS : null);
+  const key = `media/${ownerId}/${randomUUID()}.${c.audio.ext}`;
+  await put(key, bytes);
+  const [m] = await db.insert(media).values({ ownerId, kind: 'audio', storageKey: key, mime: c.audio.mime, bytes: bytes.length, durationS: seconds }).returning({ id: media.id });
   return { ok: true, id: m!.id, key };
 }
 

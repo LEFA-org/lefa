@@ -28,7 +28,6 @@ export const mediaEditorText: Catalog = {
   'Move text: {text}': 'テキストを移動: {text}',
   // Audio パネル (MLE05)
   'Music files': '音楽ファイル', 'Add {name} to the video': '{name}を動画に追加', 'No audio yet': 'まだ音楽がありません',
-  'You can’t upload music in the editor yet. When this project has a music file, it shows up here.': 'エディターではまだ音楽をアップロードできません。このプロジェクトに音楽ファイルがあると、ここに表示されます。',
   'Only use music you own or have permission to use. You confirm this when you export.': '自分の音楽か、使用の許可を得た音楽だけを使ってください。書き出すときに確認します。',
   'Read the rules': 'ルールを読む', 'No sound': '音なし', 'Take all music out of this video': 'この動画から音楽をすべて外します', 'This video has no sound': 'この動画には音がありません',
   Muted: 'ミュート中', 'No sound in this video.': 'この動画には音がありません。', 'Audio · {from} – {to}': '音楽 · {from} – {to}',

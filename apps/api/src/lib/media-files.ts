@@ -5,6 +5,8 @@ export type JpegInfo = { format: 'jpg'; width: number; height: number };
 export type Mp4Info = {
   format: 'mp4'; brand: string; durationSec: number; fastStart: boolean;
   video: { codec: string; width: number; height: number; frames: number; profile: number | null; level: number | null } | null;
+  /** 첫 소리 트랙 (mp4a · Opus …). frames = 표본(압축 묶음) 수 */
+  audio: { codec: string; channels: number; sampleRate: number; frames: number } | null;
 };
 export type WebmInfo = { format: 'webm'; docType: string; codec: string | null; width: number | null; height: number | null; durationSec: number | null };
 export type MediaInfo = PngInfo | JpegInfo | Mp4Info | WebmInfo;
@@ -93,7 +95,20 @@ export function readMp4(b: Uint8Array): Mp4Info | null {
     };
     break;
   }
-  return { format: 'mp4', brand: ascii(b, ftyp.body, 4), durationSec, fastStart: mdat === -1 || top.indexOf(moov) < mdat, video };
+  // 첫 소리 트랙 (음원 표본: 헤더 8 + 예약 8 → 채널 수 · 표본 크기 · 예약 4 · 표본 빈도 16.16)
+  let audio: Mp4Info['audio'] = null;
+  for (const trak of boxes(b, moov.body, moov.end)) {
+    if (trak.type !== 'trak') continue;
+    const hdlr = path(b, trak, 'mdia', 'hdlr');
+    if (!hdlr || ascii(b, hdlr.body + 8, 4) !== 'soun') continue;
+    const stbl = path(b, trak, 'mdia', 'minf', 'stbl');
+    const stsd = child(b, stbl, 'stsd'); const stsz = child(b, stbl, 'stsz');
+    const entry = stsd ? [...boxes(b, stsd.body + 8, stsd.end)][0] : undefined;
+    if (!entry) continue;
+    audio = { codec: entry.type, channels: d.getUint16(entry.body + 16), sampleRate: d.getUint32(entry.body + 24) >>> 16, frames: stsz ? d.getUint32(stsz.body + 8) : 0 };
+    break;
+  }
+  return { format: 'mp4', brand: ascii(b, ftyp.body, 4), durationSec, fastStart: mdat === -1 || top.indexOf(moov) < mdat, video, audio };
 }
 
 // ── WebM (EBML): 머리 · Info · Tracks만 읽는다. 크기를 모르는 요소(MediaRecorder가 쓴다)는 안으로 들어가고, Cluster에서 멈춘다

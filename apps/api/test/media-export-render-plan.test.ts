@@ -89,7 +89,7 @@ describe('snapshot → export checks', () => {
   const assets: SnapshotAsset[] = [{ id: 'm1', kind: 'model', name: 'Elephant', status: 'ready' }, { id: 'p1', kind: 'image', name: 'beach-02.jpg', status: 'ready' }];
   const ctx = (s: ProjectSnapshot, o: Partial<Parameters<typeof checkInput>[1]> = {}) => checkInput(s, {
     aspect: s.aspect, requested: { format: 'mp4', quality: '1080p', fps: 30 }, assets, model: { version: 4, newer: false }, rightsConfirmed: false,
-    capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, reasons: [] }, usage: { used: 3, limit: 10 }, ...o,
+    capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] }, usage: { used: 3, limit: 10 }, ...o,
   });
 
   it('only looks at the files the snapshot uses', () => {
@@ -142,7 +142,7 @@ describe('snapshot → export checks', () => {
   });
 
   it('a browser that can only make 720p MP4 gets the "Make 720p" fix (MLX02)', () => {
-    const r = runExportChecks(ctx(base(), { capability: { mp4: { max: '720p' }, webm: true, still: true, mobile: false, reasons: ['no_avc_1080p'] } }));
+    const r = runExportChecks(ctx(base(), { capability: { mp4: { max: '720p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: ['no_avc_1080p'] } }));
     expect(r.items.find((x) => x.check === 'browser')).toMatchObject({ state: 'warn', title: 'This browser can’t make 1080p', action: { kind: 'set_quality', value: '720p' } });
   });
 

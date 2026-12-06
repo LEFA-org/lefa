@@ -27,6 +27,7 @@ export type ExportCheckInput = {
   text: { id: string; box: TextBox; aspect?: MediaAspect | null; label?: string }[];
   /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
   model: { version: number; lockedVersion: number | null; newerVersionExists: boolean } | null;
+  /** present = 소리가 나는 음원 클립이 하나라도 있다 (숨긴 트랙 · 끈 클립 · 소리 0은 빼고 — 내보내기 믹스와 같은 기준). 있으면 권리 확인 · 음원 인코딩이 필요하다 */
   audio: { present: boolean; rightsConfirmed: boolean };
   /** detectCapability()의 결과. 아직 모르면 null (경고만) */
   capability: ExportCapability | null;
@@ -140,6 +141,17 @@ function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
   const still = { kind: 'set_format' as const, label: 'Save a still image', value: 'png' };
   if (c.mp4.max === 'none' && !c.webm) {
     return { ...base, state: 'error', title: c.mobile ? 'This device can’t make videos' : 'This browser can’t make videos', detail: 'Save a still image instead, or use Chrome or Edge on a computer.', params: {}, action: still, blocker: 'Save a still image instead.' };
+  }
+  // 음악을 쓰면: 실제로 만들 상자(scene-render와 같은 고르기 — 고른 WebM이 되면 WebM, 아니면 MP4가 되면 MP4)에 소리를 넣을 수 있어야 한다.
+  // 안 되면 만들다가 실패하지 않게 미리 막는다 (O8: Safari 26 전에는 AudioEncoder가 없다)
+  if (i.audio.present) {
+    const out = f === 'webm' && c.webm ? 'webm' : c.mp4.max !== 'none' ? 'mp4' : 'webm';
+    if (!c.audio[out]) {
+      const webmOk = out === 'mp4' && c.webm && c.audio.webm;
+      return webmOk
+        ? { ...base, state: 'error', title: 'This browser can’t add music to an MP4', detail: 'It can make a WebM video with the music instead.', params: {}, action: { kind: 'set_format', label: 'Make WebM', value: 'webm' }, blocker: 'Make a WebM video instead.' }
+        : { ...base, state: 'error', title: c.mobile ? 'This device can’t add music to videos' : 'This browser can’t add music to videos', detail: 'Take the music out in the editor, save a still image, or use Chrome or Edge on a computer.', params: {}, action: still, blocker: 'Take the music out or save a still image first.' };
+    }
   }
   if (f === 'webm' && !c.webm) {
     return { ...base, state: 'warn', title: 'This browser can’t make WebM', detail: 'It can make an MP4 video instead.', params: {}, action: { kind: 'set_format', label: 'Make MP4', value: 'mp4' } };

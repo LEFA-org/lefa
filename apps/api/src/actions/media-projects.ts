@@ -1,4 +1,4 @@
-// Media Lab v2 프로젝트 (slice 1): 만들기 · 이름 바꾸기 · 복제 · 지우기 · 작품 연결. 규칙은 lib/media-projects — 주인만, 수정은 revision을 맞춰야 한다.
+// Media Lab v2 프로젝트 (slice 1): 만들기 · 파일 더하기 · 이름 바꾸기 · 복제 · 지우기 · 작품 연결. 규칙은 lib/media-projects — 주인만, 수정은 revision을 맞춰야 한다.
 // MEDIA_LAB_V2가 꺼져 있으면 server.ts가 이 모듈을 열지 않는다 (액션도 404)
 import { getViewer } from '@api/lib/auth';
 import * as p from '@api/lib/media-projects';
@@ -13,6 +13,14 @@ const SIGNED_OUT: p.ProjectError = { error: 'Log in first.', code: 'NOT_FOUND' }
 export async function createMediaProject(input: CreateInput, files?: FormData | null) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.createProject(v.id, input, files);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 있는 프로젝트에 파일 더하기 (개요의 Add files · Audio 패널): files('files') + 같은 순서의 'durations'(음원이면 브라우저가 풀어 본 길이 초, 모르면 빈 값) */
+export async function addMediaProjectFiles(id: string, files: FormData) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.addProjectFiles(v.id, id, files);
   if ('ok' in r) revalidatePath('/studio/media');
   return r;
 }

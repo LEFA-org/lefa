@@ -28,3 +28,6 @@ export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...im
 // Media Lab v2 Camera · Model 패널 (한 줄씩 덧붙인다)
 import { mediaEditorCamera } from './ko/media-editor-camera';
 Object.assign(ko, mediaEditorCamera);
+// Media Lab v2 음원 올리기 · 되풀이 (한 줄씩 덧붙인다)
+import { mediaAudio } from './ko/media-audio';
+Object.assign(ko, mediaAudio);

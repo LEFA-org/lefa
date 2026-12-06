@@ -19,6 +19,11 @@ export function loadAudio(url: string): Promise<AudioBuffer | null> {
   return p;
 }
 
+/** 올리기 전에 이 브라우저에서 풀어 본다: 길이(초). 풀지 못하면 null (이 브라우저에서 들을 수 없는 파일) */
+export async function decodeAudioFile(file: Blob): Promise<number | null> {
+  try { const b = await ctx().decodeAudioData(await file.arrayBuffer()); return b.duration > 0 ? b.duration : null; } catch { return null; }
+}
+
 /** 재생 중이면 frame부터 소리를 낸다. 반환: 음원을 아직 받는 중인지 */
 export function usePreviewAudio(snapshot: ProjectSnapshot, frame: number, playing: boolean, assets: Pick<ProjectAsset, 'id' | 'url'>[]): { loading: boolean } {
   const [loaded, setLoaded] = useState<Map<string, AudioBuffer>>(() => new Map());
