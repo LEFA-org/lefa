@@ -437,4 +437,8 @@ export const studio: Catalog = {
   '{n} on the page': '페이지에 {n}개',
   'Everyone, including search engines. Shown in Explore, search and on your profile.': '검색엔진을 포함해 누구나 봐요. 둘러보기, 검색, 프로필에 나와요.',
   'Only people with the link. Not in Explore, search or your profile, and not indexed.': '링크가 있는 사람만 봐요. 둘러보기, 검색, 프로필에 나오지 않고 검색엔진에도 실리지 않아요.',
+
+  // 휴대폰으로 연 스튜디오 안내
+  'Studio works best on a computer': '스튜디오는 컴퓨터에서 쓰기 좋아요',
+  'You can look around here, but editing works best on a bigger screen. Open lefa.pics on your computer to upload models, edit works and make videos.': '여기서 둘러볼 수는 있지만, 편집은 큰 화면이 편해요. 모델을 올리고 작품을 고치고 영상을 만들려면 컴퓨터에서 lefa.pics를 열어 주세요.',
 };
