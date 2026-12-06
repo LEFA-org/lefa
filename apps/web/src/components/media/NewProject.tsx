@@ -9,10 +9,11 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, modelContentError, modelFileError, modelTitle, templateOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, modelContentError, modelFileError, modelTitle, templateOf, uploadKindOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
+import { LogoPick } from '@/components/media/LogoPick';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
-import { prepareUpload } from './upload-files';
+import { uploadForm, type Picked } from '@/lib/media/upload';
 
 type Sample = { id: string; title: string; cover: string | null; parts: number | null };
 type Source = 'work' | 'upload' | 'photos' | 'sample';
@@ -33,6 +34,8 @@ const PURPOSE: Record<MediaPurpose, [string, string, string]> = {
 };
 const ASPECT_USE: Record<MediaProjectAspect, string> = { '9:16': 'Reels, Shorts, TikTok', '4:5': 'Instagram feed', '1:1': 'Square', '16:9': 'YouTube, websites' };
 const SHOWN_ASPECTS: MediaProjectAspect[] = ['9:16', '4:5', '1:1', '16:9'];
+/** 보낼 종류: 규칙(uploadKindOf)에 맞으면 그 종류. 맞지 않는 사진 · 영상도 보낸다 — 서버가 이유와 함께 "failed" 줄로 남긴다 (음원은 보내기 전에 막는다) */
+const toPicked = (file: File): Picked => { const k = uploadKindOf(file); return { file, kind: k.ok ? k.kind : file.type.startsWith('video/') ? 'video' : 'image' }; };
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
 export function NewProject({ works, samples }: { works: WizardWork[]; samples: Sample[] }) {
@@ -54,6 +57,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(''); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
+  const [logo, setLogo] = useState<File | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
   // 휴대폰 · 태블릿은 영상을 720p까지 만든다 (내보내기의 capability 결론과 같은 규칙) — 미리 한 줄로. 서버가 그린 HTML과 어긋나지 않게 그린 뒤에 본다
@@ -89,12 +93,15 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
     try {
       let form: FormData | null = null;
       if (source === 'photos') {
-        // 음원은 이 브라우저에서 먼저 풀어 본다 (들을 수 없는 파일은 보내지 않고 알린다)
-        const r = await prepareUpload(t, files);
-        if (r.problems.length) { setError(r.problems.join(' ')); return; }
+        // 음원은 이 브라우저에서 먼저 풀어 본다 (들을 수 없는 파일은 보내지 않고 알린다). 영상은 첫 화면 · 길이를 함께. 형식 · 크기는 서버가 다시 본다
+        const checks = files.map((f) => (isAudioFile(f) ? uploadKindOf(f, 'audio') : null));
+        const r = await uploadForm(files.filter((_, i) => checks[i]?.ok !== false).map(toPicked));
+        const problems = [...checks.flatMap((k) => (k && !k.ok ? [t(k.error, k.params)] : [])), ...r.refused.map((x) => t(x.error, x.params))];
+        if (problems.length) { setError(problems.join(' ')); return; }
         form = r.form;
       }
       if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
+      if (logo) { form ??= new FormData(); form.append('logo', logo); }
       const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
@@ -259,6 +266,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
                 ))}
               </div>
             </fieldset>
+            <LogoPick file={logo} onChange={setLogo} />
             <div className="lf-stack" style={{ gap: 8 }}>
               <b>{t('Template')}</b>
               <div className="lf-mwiz__tpl">

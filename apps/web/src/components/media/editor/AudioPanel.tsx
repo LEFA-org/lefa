@@ -12,7 +12,7 @@ import { secondsToFrames, type Clip, type ProjectSnapshot, type Track } from '@a
 import { addAudioAsset, audibleSeconds, removeAllAudio, setSourceIn } from '@api/lib/media-scene/audio-edit';
 import { clampFades } from '@api/lib/media-scene/text-edit';
 import { useT, type T } from '@/lib/i18n';
-import { useProjectUpload } from '../upload-files';
+import { useAssetUpload } from '../AssetUpload';
 import { NumberField, Row, Section } from './fields';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 import { clock } from './time';
@@ -40,7 +40,7 @@ export function AudioPanel({ snapshot: s, dispatch, selection, select, frame, pr
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const files = project.assets.filter((a) => a.kind === 'audio' && a.status === 'ready');
-  const { busy, upload } = useProjectUpload(project.id, t);
+  const { busy, upload } = useAssetUpload(project.id, { only: 'audio' });
   const picker = useRef<HTMLInputElement>(null);
   const full = files.length >= AUDIO_PER_PROJECT;
   const uploadButton = (

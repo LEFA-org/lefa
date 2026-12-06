@@ -31,3 +31,6 @@ Object.assign(ko, mediaEditorCamera);
 // Media Lab v2 음원 올리기 · 되풀이 (한 줄씩 덧붙인다)
 import { mediaAudio } from './ko/media-audio';
 Object.assign(ko, mediaAudio);
+// Media Lab v2 · 만든 뒤 파일 더하기 · 영상 장면 · Elements (W1B)
+import { mediaW1b } from './ko/media-w1b';
+Object.assign(ko, mediaW1b);

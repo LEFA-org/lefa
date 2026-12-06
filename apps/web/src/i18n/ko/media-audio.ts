@@ -7,7 +7,7 @@ export const mediaAudio: Catalog = {
   'A project can have up to {n} music files. Remove one from the project first.': '한 프로젝트에는 음악 파일을 {n}개까지 넣을 수 있어요. 먼저 하나를 빼 주세요.',
   '{name} is larger than {mb} MB.': '{name} 파일이 {mb} MB보다 커요.',
   '{name} couldn’t be played in this browser. Try an MP3, M4A or WAV file.': '{name} 파일을 이 브라우저에서 재생할 수 없어요. MP3, M4A, WAV 파일로 해 보세요.',
-  'That file wasn’t added': '파일을 넣지 못했어요', 'Added {n}': '{n}을 넣었어요', 'Add files': '파일 추가', 'Choose a file to add.': '넣을 파일을 고르세요.',
+  'Add files': '파일 추가',
   'You can add music too. The first music file plays under the video.': '음악도 넣을 수 있어요. 첫 음악 파일이 영상 내내 흘러요.',
   // Audio 패널
   'Add a music file': '음악 파일 추가', 'Music you add starts at the playhead.': '넣는 음악은 재생 위치에서 시작해요.',

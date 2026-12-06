@@ -17,14 +17,6 @@ export async function createMediaProject(input: CreateInput, files?: FormData | 
   return r;
 }
 
-/** 있는 프로젝트에 파일 더하기 (개요의 Add files · Audio 패널): files('files') + 같은 순서의 'durations'(음원이면 브라우저가 풀어 본 길이 초, 모르면 빈 값) */
-export async function addMediaProjectFiles(id: string, files: FormData) {
-  const v = await getViewer(); if (!v) return SIGNED_OUT;
-  const r = await p.addProjectFiles(v.id, id, files);
-  if ('ok' in r) revalidatePath('/studio/media');
-  return r;
-}
-
 /** 사진만 있는 프로젝트에 3D 모델 더하기 (files('model')). revision = 지금 화면이 본 프로젝트 revision */
 export async function addMediaProjectModel(id: string, revision: number, files: FormData | null) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
@@ -58,6 +50,30 @@ export async function setMediaProjectMode(id: string, mode: 'quick' | 'advanced'
 export async function duplicateMediaProject(id: string, suffix?: string) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.duplicateProject(v.id, id, undefined, suffix);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 있는 프로젝트에 사진 · 영상 · 음원(로고면 role='logo') 더하기 — 폼은 lib/media-projects addProjectAssets ('files' + 같은 순서의 'posters' · 'durations') */
+export async function addMediaProjectAssets(id: string, form: FormData) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.addProjectAssets(v.id, id, form);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 프로젝트에서 파일 하나 빼기 (영상에서 쓰고 있으면 IN_USE) */
+export async function removeMediaProjectAsset(id: string, assetId: string) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.removeProjectAsset(v.id, id, assetId);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 로고 정하기 (assetId) · 풀기 (null) */
+export async function setMediaProjectLogo(id: string, assetId: string | null) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.setProjectLogo(v.id, id, assetId);
   if ('ok' in r) revalidatePath('/studio/media');
   return r;
 }

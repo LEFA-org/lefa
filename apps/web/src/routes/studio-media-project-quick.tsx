@@ -12,6 +12,7 @@ import { renameMediaProject, setMediaProjectMode } from '@/actions/media-project
 import { saveMediaProjectAsCopy } from '@/actions/media-project-save';
 import Link from '@/components/Link';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
+import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { QuickPreview, timecode, type PreviewHandle, type QuickFile } from '@/components/media/quick/QuickPreview';
 import { useQuickProject, type QuickProject } from '@/components/media/quick/useQuickProject';
 import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
@@ -222,7 +223,7 @@ function Storyboard({ t, s, edit, preview }: Pick<P, 't' | 's' | 'edit' | 'previ
       {scenes.map((sc, i) => (
         <li key={sc.id}>
           <button type="button" className="lf-mq-story__scene" onClick={() => preview.current?.seek(sc.startFrame)}>
-            <b>{i + 1}. {t(sc.name)}</b><span className="lf-caption">{timecode(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : t('Photo')}</span>
+            <b>{i + 1}. {t(sc.name)}</b><span className="lf-caption">{timecode(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : s.assets.find((a) => a.id === sc.assetRefs[0])?.kind === 'video' ? t('Video') : t('Photo')}</span>
           </button>
           <span className="lf-mq-story__move">
             <IconButton size="sm" variant="ghost" aria-label={t('Move {name} earlier', { name: t(sc.name) })} icon={<ArrowUp size={16} />} disabled={i === 0} onClick={() => edit((x) => moveScene(x, sc.id, i - 1))} />
@@ -234,9 +235,8 @@ function Storyboard({ t, s, edit, preview }: Pick<P, 't' | 's' | 'edit' | 'previ
   );
 }
 
-function Content({ t, d, files, s }: Pick<P, 't' | 'd' | 'files' | 's'>) {
+function Content({ t, d, files, q }: Pick<P, 't' | 'd' | 'files' | 's' | 'q'>) {
   const m = d.project.model;
-  const photos = s.assets.filter((a) => a.kind === 'image' && files[a.id]?.url);
   return <>
     {m && (
       <div className="lf-mq-content">
@@ -245,10 +245,7 @@ function Content({ t, d, files, s }: Pick<P, 't' | 'd' | 'files' | 's'>) {
           <span className="lf-caption">{[m.version ? t('3D model v{n}', { n: m.version }) : t('3D model'), t('read-only copy')].join(' · ')}</span></span>
       </div>
     )}
-    {photos.length > 0 && <>
-      <h2 className="lf-mq-h">{t('Photos and videos')}</h2>
-      <ul className="lf-mq-photos">{photos.map((a) => <li key={a.id}><img src={files[a.id]!.url!} alt={files[a.id]!.name || t('Photo')} /></li>)}</ul>
-    </>}
+    <QuickMedia projectId={d.project.id} files={files} q={q} />
   </>;
 }
 

@@ -20,8 +20,8 @@ export async function load({ params }: LoadArgs) {
   // 모델이 준비됐는지는 고정한 버전의 지금 상태로 본다 (파일 행의 status는 만들 때의 것 — 변환 중에 만든 프로젝트 · 올린 모델은 'pending'으로 남는다)
   const models = project.model?.state !== 'ready' ? [] : await db.execute(sql`select a.id, a.revision_id from media_project_assets a
     where a.project_id = ${project.id} and a.kind = 'model' and a.revision_id is not null`) as unknown as { id: string; revision_id: string }[];
-  const files: Record<string, { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null }> = {};
+  const files: Record<string, { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null }> = {};
   for (const m of models) files[m.id] = { kind: 'model', name: project.model?.title ?? '', url: null, revisionId: m.revision_id };
-  for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null };
+  for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null, ...(a.kind === 'video' ? { durationS: a.durationS, poster: a.poster ?? null } : {}) };
   return { project, snapshot, revision, files };
 }

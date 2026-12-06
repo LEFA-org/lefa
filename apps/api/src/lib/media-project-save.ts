@@ -11,7 +11,7 @@ import { EDITOR_CONFIG } from './media-editor-config';
 import { templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
-  MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, emptySnapshot, validateSnapshot,
+  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, emptySnapshot, forgetAsset, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
@@ -38,22 +38,26 @@ export const projectTemplateSlug = (slug: string | null): string | null => {
 /** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id */
 export function initialSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
   const hasModel = !!modelAssetId && p.model?.state === 'ready';
-  const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready').map((a) => a.id);
+  // 로고는 장면이 아니라 얹는 그림 (템플릿의 로고 자리). 사진이 없으면 영상이 장면이 된다 — 영상만 있는 프로젝트도 빈 장면이 아니다
+  const logo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role === 'logo')?.id ?? null;
+  const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready' && a.id !== logo).map((a) => a.id);
+  const videos = p.assets.filter((a) => a.kind === 'video' && a.status === 'ready').map((a) => a.id);
   // 만들 때 함께 올린 음원이 있으면 첫 음원을 영상 전체에 깐다 (템플릿 음악과 같은 소리 크기 · 끝 페이드)
   const music = p.assets.find((a) => a.kind === 'audio' && a.status === 'ready')?.id ?? null;
   const seconds = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
   const slug = sceneTemplateSlug(p.template);
   if (slug) {
     return buildProjectFromTemplate(slug, {
-      aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, musicAssetId: music,
+      aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, videos, logoAssetId: logo, musicAssetId: music,
       title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: p.model?.steps ?? false,
     }).snapshot;
   }
   const s = emptySnapshot({ aspect: p.aspect, seconds, work: { title: p.title, creator, partCount: p.model?.parts ?? null } });
-  const assets: AssetRef[] = [...(hasModel ? [{ id: modelAssetId!, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const }))];
+  const assets: AssetRef[] = [...(hasModel ? [{ id: modelAssetId!, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const })), ...videos.map((id) => ({ id, kind: 'video' as const }))];
   const first = s.scenes[0]!;
   const scene = hasModel ? { ...first, assetRefs: [modelAssetId!] }
     : photos[0] ? { ...first, kind: 'media' as const, assetRefs: [photos[0]], cameraTrack: { ...first.cameraTrack, preset: null }, mediaMotion: { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' as const } }
+    : videos[0] ? { ...first, kind: 'media' as const, assetRefs: [videos[0]], cameraTrack: { ...first.cameraTrack, preset: null }, mediaMotion: null }
     : first;
   const base = { ...s, assets, scenes: [scene] };
   const withMusic = music ? addAudioAsset(base, music) : null;
@@ -102,6 +106,14 @@ export async function assetsBelong(projectId: string, assets: AssetRef[], x: Exe
   return assets.every((a) => kinds.get(a.id) === a.kind);
 }
 
+/** 스냅샷 자산 중 이 프로젝트의 파일(종류까지 같은 것)이 아닌 것의 id */
+async function missingAssets(projectId: string, assets: AssetRef[], x: Exec = db): Promise<string[]> {
+  const ok = assets.filter((a) => isUuid(a.id));
+  const have = ok.length ? await x.execute(sql`select id, kind from media_project_assets where project_id = ${projectId} and id in (${sql.join(ok.map((a) => sql`${a.id}`), sql`, `)})`) as unknown as { id: string; kind: string }[] : [];
+  const kinds = new Map(have.map((h) => [h.id, h.kind]));
+  return assets.filter((a) => kinds.get(a.id) !== a.kind).map((a) => a.id);
+}
+
 /** 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 · 템플릿 열도 스냅샷에 맞춘다 (목록 카드 · 개요가 같은 값을 보이게 — 템플릿은 알려진 것일 때만) */
 export async function saveProjectSnapshot(userId: string, projectId: unknown, snapshot: unknown, baseRevision: unknown): Promise<SaveResult> {
   if (!isUuid(projectId)) return { ok: false, code: 'not_found' };
@@ -113,10 +125,14 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   const s = v.snapshot;
   const [own] = await db.execute(sql`select revision, snapshot from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
   if (!own) return { ok: false, code: 'not_found' };
-  if (!(await assetsBelong(projectId, s.assets))) return invalid('Some files aren’t in this project.', 'assets');
+  // 프로젝트에서 뺀 파일이 (쓰이지 않은 채) 목록에만 남아 있으면 조용히 지운다 — 다른 곳(개요)에서 뺀 뒤 열려 있던 편집기의 저장
+  const missing = await missingAssets(projectId, s.assets);
+  if (missing.some((id) => assetInUse(s, id))) return invalid('Some files aren’t in this project.', 'assets');
+  const clean = missing.length ? missing.reduce((x, id) => forgetAsset(x, id), s) : s;
+  const json2 = missing.length ? JSON.stringify(clean) : json;
   const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));
   const template = projectTemplateSlug(s.templateSlug);
-  const [u] = await db.execute(sql`update media_projects set snapshot = ${json}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
+  const [u] = await db.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
     where id = ${projectId} and owner_id = ${userId} and revision = ${baseRevision} returning revision`) as unknown as { revision: number }[];
   if (u) return { ok: true, revision: u.revision };
   const cur = await loadProjectSnapshot(userId, projectId);

@@ -8,6 +8,7 @@ import {
   type ProjectSnapshot, type Scene, type TextBinding, type Track, type TransitionType, type WorkInfo,
 } from './schema';
 import { safeZoneRect } from './text';
+import { elementBox } from './media-clip';
 
 export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light';
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -158,6 +159,10 @@ export type TemplateBuildOptions = {
   hasModel: boolean;
   /** 사진 자산 id (모델이 없을 때의 장면 · 표지) */
   photos?: string[];
+  /** 영상 자산 id — 모델이 없으면 사진과 같이 장면이 된다 (사진 다음 차례로). 표지는 사진이 먼저 */
+  videos?: string[];
+  /** 프로젝트 로고 (사진 자산 id) — 마지막 장면의 안전영역 오른쪽 위에 얹는다 */
+  logoAssetId?: string | null;
   title?: string | null; creator?: string | null;
   /** 아래는 있으면 쓴다 */
   modelAssetId?: string;
@@ -187,9 +192,12 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   const fps = o.fps ?? DEFAULT_FPS; const seed = o.seed ?? 42;
   const totalS = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, o.durationS ?? t.durationS));
   const notes = new Set<TemplateNote>();
-  const photos = o.photos ?? [];
+  const stills = o.photos ?? []; const videos = o.videos ?? [];
+  // 장면이 되는 사진 · 영상 (사진이 먼저). 사진이 없으면 영상이 표지가 된다
+  const photos = [...stills, ...videos];
   const modelId = o.hasModel ? o.modelAssetId ?? 'model' : null;
-  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const }))];
+  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...stills.map((id) => ({ id, kind: 'image' as const })), ...videos.map((id) => ({ id, kind: 'video' as const }))];
+  const isVideo = new Set(videos);
   if (o.musicAssetId) assets.push({ id: o.musicAssetId, kind: 'audio' });
   else notes.add('music-not-included');
   if (!modelId) notes.add(photos.length ? 'photo-scenes-instead-of-model' : 'no-media-yet');
@@ -216,7 +224,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
       environment: { background: t.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
       cameraTrack: { preset: isMedia ? null : plan.preset, options: { ...DEFAULT_CAMERA_OPTIONS, ...plan.camera }, keyframes: [] },
-      mediaMotion: isMedia ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
+      // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
+      mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
       animationTracks: anims,
       transition: { type: plan.transition.type, durationFrames: plan.transition.type === 'cut' ? 0 : Math.min(secondsToFrames(plan.transition.seconds, fps), Math.floor(dur / 2)) },
     });
@@ -240,6 +249,14 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   if (o.musicAssetId) {
     tracks.push(createTrack({ id: 'track-audio-music', type: 'audio', name: 'Music', zIndex: 0, clips: [createClip({ id: 'music-1', type: 'audio', startFrame: 0, durationFrames: at, assetId: o.musicAssetId, audioGain: 0.8, fadeOutFrames: secondsToFrames(1, fps) })] }));
   }
+  if (o.logoAssetId) {
+    if (!assets.some((a) => a.id === o.logoAssetId)) assets.push({ id: o.logoAssetId, kind: 'image' });
+    const last = scenes[scenes.length - 1]!;
+    tracks.push(createTrack({ id: 'track-overlay-logo', type: 'overlay', name: 'Logo', zIndex: 30, clips: [createClip({
+      id: 'logo-1', type: 'overlay', startFrame: last.startFrame, durationFrames: last.durationFrames, box: elementBox(o.aspect, 'top-right'), assetId: o.logoAssetId,
+      fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor(last.durationFrames / 3)),
+    })] }));
+  }
   const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
   return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: slug }, notes: [...notes] };
 }
@@ -257,10 +274,14 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
-  const photos = existing.assets.filter((a) => a.kind === 'image').map((a) => a.id);
+  // 얹은 그림(로고 등)으로만 쓰는 사진은 장면에 넣지 않는다
+  const sceneUse = new Set(existing.scenes.flatMap((sc) => sc.assetRefs));
+  const overlayOnly = new Set(existing.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !sceneUse.has(id)));
+  const photos = existing.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id)).map((a) => a.id);
+  const videos = existing.assets.filter((a) => a.kind === 'video').map((a) => a.id);
   const built = buildProjectFromTemplate(slug, {
     aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
-    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, ...o,
+    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, ...o,
   });
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];

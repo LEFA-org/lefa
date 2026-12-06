@@ -1,5 +1,5 @@
 // Media Lab v2 · 음원 올리기 통합 테스트 (lefa_test DB, 실제 웹 경로 /api/rpc/media-projects · /api/load · /files):
-// 새 프로젝트에 사진과 함께 · 있는 프로젝트에 더하기(addMediaProjectFiles) · 확장자 · MIME · 머리 확인 · 크기 · 프로젝트당 개수 · 올리기 한도(upload:<사람>) ·
+// 새 프로젝트에 사진과 함께 · 있는 프로젝트에 더하기(addMediaProjectAssets) · 확장자 · MIME · 머리 확인 · 크기 · 프로젝트당 개수 · 올리기 한도(upload:<사람>) ·
 // 주인만 듣는다 · 저장(되풀이 끄기)과 자산 종류 · 지우기 · 계정 삭제가 음원 파일까지 지운다
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
@@ -37,7 +37,7 @@ describe.skipIf(!url)('media lab v2 music files', () => {
   };
   const newPhotos = (files: File[], as: Who | null = who.a, durations?: string[]) =>
     form('createMediaProject', [{ source: 'photos', purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Desk reel' }, null], 1, files, as, durations);
-  const addFiles = (id: string, files: File[], as: Who | null = who.a, durations?: string[]) => form('addMediaProjectFiles', [id, null], 1, files, as, durations);
+  const addFiles = (id: string, files: File[], as: Who | null = who.a, durations?: string[]) => form('addMediaProjectAssets', [id, null], 1, files, as, durations);
   const mediaOf = async (ownerId: string) => db.select().from(t.media).where(o.eq(t.media.ownerId, ownerId));
   const assetsOf = async (id: string) => db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, id)).orderBy(t.mediaProjectAssets.position);
 

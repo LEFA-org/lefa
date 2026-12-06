@@ -7,7 +7,7 @@ export const mediaAudio: Catalog = {
   'A project can have up to {n} music files. Remove one from the project first.': '1つのプロジェクトに入れられる音楽ファイルは{n}個までです。先に1つ外してください。',
   '{name} is larger than {mb} MB.': '{name}は{mb} MBを超えています。',
   '{name} couldn’t be played in this browser. Try an MP3, M4A or WAV file.': '{name}はこのブラウザーで再生できません。MP3、M4A、WAVのファイルを試してください。',
-  'That file wasn’t added': 'ファイルを追加できませんでした', 'Added {n}': '{n}を追加しました', 'Add files': 'ファイルを追加', 'Choose a file to add.': '追加するファイルを選んでください。',
+  'Add files': 'ファイルを追加',
   'You can add music too. The first music file plays under the video.': '音楽も追加できます。最初の音楽ファイルが動画の間ずっと流れます。',
   // Audio パネル
   'Add a music file': '音楽ファイルを追加', 'Music you add starts at the playhead.': '追加した音楽は再生位置から始まります。',

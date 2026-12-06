@@ -22,7 +22,7 @@ export type ExportCheckInput = {
   /** 프로젝트 fps */
   fps: number;
   requested: { format: ExportFormatChoice; quality: ExportQuality; fps: number };
-  assets: { id: string; kind: ExportAssetKind; status: ExportAssetStatus; name: string }[];
+  assets: ({ id: string; kind: ExportAssetKind; status: ExportAssetStatus; name: string } & ClipInfo)[];
   /** aspect가 있으면 그 비율의 배치에만 해당 (없으면 모든 비율). label은 "Title" · "CTA"처럼 화면에 보이는 이름 */
   text: { id: string; box: TextBox; aspect?: MediaAspect | null; label?: string }[];
   /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
@@ -34,6 +34,13 @@ export type ExportCheckInput = {
   /** 이번 달 한도에 닿았는지 (서버 mediaUsage). limit은 "[N] videos" 문구에 */
   quota?: { reached: boolean; limit?: number | null };
 };
+
+/** 영상 클립이면 파일 머리에서 읽은 코덱 · 크기 (모르면 없음), trimPastEnd = 장면이 원본 끝보다 뒤에서 시작하게 잘랐다 */
+export type ClipInfo = { codec?: string | null; width?: number | null; height?: number | null; trimPastEnd?: boolean };
+/** 브라우저가 풀 수 있는 영상 코덱 (MP4: H.264 · AV1 · VP9, WebM: VP8 · VP9 · AV1). 모르는 코덱(HEVC · ProRes 등)은 내보낼 때 그릴 수 없다 */
+export const PLAYABLE_CODECS = /^(avc1|avc3|av01|vp08|vp09|V_VP8|V_VP9|V_AV1|V_MPEG4\/ISO\/AVC)$/i;
+/** 이보다 큰 영상은 브라우저가 프레임마다 풀기에 무겁다 (4K). TBD — 사람이 정하지 않은 임시값 */
+export const MAX_CLIP_PIXELS = 3840 * 2160;
 
 export type CheckState = 'ok' | 'warn' | 'error';
 export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
@@ -90,6 +97,15 @@ function fileChecks(i: ExportCheckInput): CheckItem[] {
     else if (a.status === 'failed') out.push({ ...base, title: 'We couldn’t read {name}', detail: 'Replace it or delete the clip. Your original is untouched.', action: { kind: 'replace_asset', label: 'Replace', targetId: a.id }, blocker: 'Replace the file that couldn’t be read first.' });
     else if (a.kind === 'model') out.push({ ...base, title: 'The 3D model is still converting', detail: 'Export unlocks when it’s ready. You can keep editing meanwhile.', blocker: 'Wait for the 3D model to finish converting.' });
     else out.push({ ...base, title: '{name} is still uploading', detail: 'Export unlocks when it’s ready.', blocker: 'Wait for the upload to finish.' });
+  }
+  // 영상 클립: 브라우저가 풀 수 없는 형식 · 너무 큰 화면 · 원본 끝 뒤로 자른 곳
+  for (const a of i.assets) {
+    if (a.kind !== 'video' || a.status !== 'ready') continue;
+    const params: CopyParams = { name: safeText(a.name, 60) || 'A file' };
+    const base = { id: `files:${a.id}`, check: 'files' as const, params, action: { kind: 'replace_asset' as const, label: 'Replace', targetId: a.id } };
+    if (a.codec && !PLAYABLE_CODECS.test(a.codec)) out.push({ ...base, state: 'error', title: 'We can’t use the video clip {name}', detail: 'Its format can’t be played in a browser. Save it as an H.264 MP4 or a WebM and add it again.', blocker: 'Replace the video clip that can’t be played first.' });
+    else if (a.width && a.height && a.width * a.height > MAX_CLIP_PIXELS) out.push({ ...base, state: 'error', title: 'The video clip {name} is too large', detail: 'Clips can be up to 4K (3840 × 2160). Save a smaller copy and add it again.', blocker: 'Replace the video clip that’s too large first.' });
+    else if (a.trimPastEnd) out.push({ ...base, state: 'warn', title: 'The video clip {name} starts after its end', detail: 'The scene shows its last frame. Move the trim start earlier in the Scene panel.' });
   }
   if (out.length) return out;
   const counts: Partial<Record<ExportAssetKind, number>> = {};

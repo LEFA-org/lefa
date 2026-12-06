@@ -143,3 +143,62 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;
 export type ProjectSort = (typeof PROJECT_SORTS)[number];
 export const isProjectSort = (v: unknown): v is ProjectSort => typeof v === 'string' && (PROJECT_SORTS as readonly string[]).includes(v);
+
+// ── 만든 뒤에 파일 더하기 (ML-004 · API-04 · N4.4d): 개요의 "Add files" · 편집기 Media 서랍 "Upload" · Quick의 "+" · 로고.
+// 새 프로젝트와 같은 확인 — 확장자 · 브라우저가 보낸 MIME · 파일 머리(서버 lib/media) 셋 다, 크기 한도(사진 20 MB · 영상 100 MB), 같은 올리기 횟수 한도.
+// 종류마다 규칙을 하나씩 둔다 — 음원도 같은 표에 (크기 AUDIO_MAX_MB · 프로젝트당 AUDIO_PER_PROJECT, 머리 확인은 lib/audio-file). 모델 파일은 각자의 동작(addMediaProjectModel)
+export type UploadKind = 'image' | 'video' | 'audio';
+export const UPLOAD_RULES: Record<UploadKind, { ext: readonly string[]; mime: string; maxMB: number }> = {
+  image: { ext: ['jpg', 'jpeg', 'png', 'webp', 'gif'], mime: 'image/', maxMB: 20 },
+  video: { ext: ['mp4', 'm4v', 'webm'], mime: 'video/', maxMB: 100 },
+  audio: { ext: AUDIO_EXTENSIONS, mime: 'audio/', maxMB: AUDIO_MAX_MB },
+};
+/** 장면이 될 수 있는 것 (편집기 Media 서랍 · Quick "+"가 받는 것) */
+export const VISUAL_KINDS: readonly UploadKind[] = ['image', 'video'];
+/** 한 프로젝트에 둘 수 있는 수 (작품에서 가져온 것 · 처음에 올린 것까지). TBD — 사람이 정하지 않은 임시값 */
+export const ASSETS_PER_PROJECT: Record<UploadKind, number> = { image: 40, video: 20, audio: AUDIO_PER_PROJECT };
+/** 파일 고르기의 accept (여러 종류면 이어 붙인다) */
+export const UPLOAD_ACCEPT: Record<UploadKind, string> = {
+  image: '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif',
+  video: '.mp4,.m4v,.webm,video/mp4,video/webm',
+  audio: AUDIO_ACCEPT,
+};
+export const uploadAccept = (kinds: readonly UploadKind[]) => kinds.map((k) => UPLOAD_ACCEPT[k]).join(',');
+/** 수 한도에 닿았을 때 (화면은 {n}을 채운다) */
+export const ASSETS_FULL: Record<UploadKind, string> = {
+  image: 'A project can have up to {n} photos. Remove one from the project first.',
+  video: 'A project can have up to {n} videos. Remove one from the project first.',
+  audio: AUDIO_FULL,
+};
+/** 한도 문장의 {n} (화면이 채운다): 어느 종류의 한도인지 문장으로 찾는다 */
+export const assetsFullN = (error: string): number | null => {
+  const k = (Object.keys(ASSETS_FULL) as UploadKind[]).find((x) => ASSETS_FULL[x] === error);
+  return k ? ASSETS_PER_PROJECT[k] : null;
+};
+const fileExt = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '');
+/** 받지 않는 종류일 때의 이유 (받는 종류에 맞춰) */
+const notAccepted = (kinds: readonly UploadKind[]) =>
+  kinds.length === 1 && kinds[0] === 'image' ? '{name} isn’t a JPEG, PNG, WebP or GIF image.'
+  : kinds.length === 1 && kinds[0] === 'audio' ? '{name} isn’t an MP3, M4A, WAV or OGG music file.'
+  : kinds.includes('audio') ? '{name} isn’t a photo (JPEG, PNG, WebP, GIF), a video (MP4, WebM) or a music file (MP3, M4A, WAV, OGG).'
+  : '{name} isn’t a photo (JPEG, PNG, WebP, GIF) or a video (MP4, WebM).';
+export type UploadCheck = { ok: true; kind: UploadKind } | { ok: false; error: string; params: Record<string, string | number> };
+/**
+ * 파일 이름 · MIME으로 종류를 고르고 크기를 본다 (둘 다 맞아야 한다 — 정말 그 형식인지는 서버가 파일 머리로 본다).
+ * 음원은 MIME을 모르는 브라우저('' · application/octet-stream)도 받는다 (lib/audio-file과 같은 규칙 — 머리로 다시 본다).
+ * 받을 수 없으면 사람에게 보일 이유 (영어 키 + {name} · {mb}). only = 그 종류(들)만 (로고는 사진만, Audio 패널은 음원만). 없으면 모든 종류
+ */
+export function uploadKindOf(f: { name: string; type: string; size: number }, only?: UploadKind | readonly UploadKind[]): UploadCheck {
+  const ext = fileExt(f.name); const name = f.name.replace(/[\u0000-\u001f]/g, '').slice(0, 80) || 'file';
+  const kinds: readonly UploadKind[] = only === undefined ? (Object.keys(UPLOAD_RULES) as UploadKind[]) : typeof only === 'string' ? [only] : only;
+  const kind = kinds.find((k) => UPLOAD_RULES[k].ext.includes(ext));
+  if (!kind) return { ok: false, error: notAccepted(kinds), params: { name } };
+  const mime = f.type.split(';')[0]!.trim().toLowerCase();
+  if (!mime.startsWith(UPLOAD_RULES[kind].mime) && !(kind === 'audio' && (mime === '' || mime === 'application/octet-stream'))) {
+    return { ok: false, error: '{name} doesn’t look like the kind of file its name says.', params: { name } };
+  }
+  if (f.size > UPLOAD_RULES[kind].maxMB * 1024 * 1024) return { ok: false, error: '{name} is larger than {mb} MB.', params: { name, mb: UPLOAD_RULES[kind].maxMB } };
+  return { ok: true, kind };
+}
+/** 영어 키의 {자리}를 채운 문장 */
+export const fillParams = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in p ? String(p[k]) : m));
