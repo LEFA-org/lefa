@@ -35,8 +35,10 @@ export default {
       expect(await a.getByRole('link', { name: 'Go to Studio' }).getAttribute('href') === '/studio', 'the welcome card does not lead to Studio');
       await a.goto(`${base}/tools`);
       await a.getByRole('link', { name: 'Learn more about Media Lab' }).click(); await a.waitForURL(/\/tools\/media$/);
-      await a.getByRole('heading', { level: 1, name: 'Turn your build into posts and videos.' }).waitFor({ timeout: 15000 });
-      await a.getByRole('link', { name: 'Try with a sample' }).first().click(); await a.waitForURL(/\/tools\/media\/try/);
+      // MEDIA_LAB_V2가 켜져 있으면(E2E 기본) 새 소개(66-media-public)에서 같은 샘플 체험으로 들어간다
+      const v2 = process.env.E2E_MEDIA_V2 !== '0';
+      await a.getByRole('heading', { level: 1, name: v2 ? 'Turn your MOC into a reel.' : 'Turn your build into posts and videos.' }).waitFor({ timeout: 15000 });
+      await a.getByRole('link', { name: v2 ? 'Try the sample' : 'Try with a sample' }).first().click(); await a.waitForURL(/\/tools\/media\/try/);
       await enabled(a);
       const tries = async () => { const m = /Sample tries today: (\d+) of (\d+)/.exec(await a.getByTestId('sample-tries').innerText()); return [Number(m[1]), Number(m[2])]; };
       const [used0, limit] = await tries();

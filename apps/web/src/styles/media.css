@@ -361,4 +361,52 @@
 @media (max-width: 480px) {
   .lf-mgrid.lf-mpgrid { grid-template-columns: minmax(0, 1fr); }
   .lf-mwiz__cards, .lf-mwiz__purposes { grid-template-columns: minmax(0, 1fr); }
+/* ── Media Lab v2 공개 화면 (MLP01 ~ 03, MEDIA_LAB_V2) — 소개 · 템플릿 목록 · 템플릿 상세 */
+.lf-mlp__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 40px; align-items: center; }
+.lf-mlp__stack { display: grid; grid-template-columns: 1.1fr 1fr; grid-template-rows: auto auto; gap: 12px; align-items: start; }
+.lf-mlp__stack img { display: block; width: 100%; height: auto; border-radius: 16px; }
+.lf-mlp__stack .lf-mlp__tall { grid-row: span 2; }
+.lf-mlp__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+.lf-mlp__card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); min-width: 0; }
+.lf-mlp__shot { display: block; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 5; background: var(--color-bg-surface-2); }
+.lf-mlp__shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lf-mlp__name { margin: 6px 0 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+.lf-mlp__name a:hover { text-decoration: underline; }
+.lf-mlp__line { margin: 0; font-size: 14px; }
+.lf-mlp__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-mlp__chips li { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--color-border-subtle); border-radius: 999px; font-size: 13px; color: var(--color-text-primary); white-space: nowrap; }
+.lf-mlp__card > div:last-child { margin-top: auto; padding-top: 4px; }
+.lf-mlp__neutral { color: var(--color-text-secondary) !important; }
+.lf-mlp__before { padding: 24px 28px; gap: 16px; }
+.lf-mlp__end { align-items: center; text-align: center; gap: 16px; padding-bottom: 24px; }
+.lf-mlp--list, .lf-mlp--detail { display: flex; flex-direction: column; gap: 24px; padding-top: 32px; padding-bottom: 48px; }
+.lf-mlp__filters { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-mlp__filter { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--color-border-subtle); border-radius: 999px; font-size: 14px; color: var(--color-text-primary); }
+.lf-mlp__filter:hover { background: var(--color-bg-surface-2); }
+.lf-mlp__filter[aria-current] { border-color: var(--color-text-primary); background: var(--color-bg-surface-2); font-weight: 600; }
+.lf-mlp__note { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; }
+.lf-mlp__note svg { flex: none; margin-top: 2px; }
+.lf-mlp__detail { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 40px; align-items: start; }
+.lf-mlp__figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-mlp__figure img { display: block; width: 100%; height: auto; border-radius: 16px; }
+.lf-mlp__scenes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lf-mlp__scenes li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: baseline; gap: 10px; }
+.lf-mlp__n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--color-bg-surface-2); font-size: 12px; }
+@media (max-width: 1100px) {
+  .lf-mlp__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .lf-mlp__hero, .lf-mlp__detail { grid-template-columns: minmax(0, 1fr); }
+  .lf-mlp__stack { max-width: 440px; }
+  .lf-mlp__figure { max-width: 360px; }
+}
+@media (max-width: 760px) {
+  .lf-mlp--list, .lf-mlp--detail { padding-top: 16px; }
+  .lf-mlp__grid { gap: 10px; }
+  .lf-mlp__card { padding: 8px; }
+  .lf-mlp__before { padding: 18px; }
+  .lf-mlp__figure { max-width: 240px; }
+}
+@media (max-width: 420px) {
+  .lf-mlp__grid { grid-template-columns: minmax(0, 1fr); }
 }
