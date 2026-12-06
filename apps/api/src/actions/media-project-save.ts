@@ -2,15 +2,20 @@
 // MEDIA_LAB_V2가 꺼져 있으면 server.ts가 이 모듈을 열지 않는다 (액션도 404)
 import { getViewer } from '@api/lib/auth';
 import { isUuid } from '@api/lib/analytics-events';
+import { LIMITS, rateLimited } from '@api/lib/limits';
 import { assetsBelong, loadProjectSnapshot, saveProjectSnapshot, tooLarge, type SaveResult } from '@api/lib/media-project-save';
 import { duplicateProject } from '@api/lib/media-projects';
 import { validateSnapshot } from '@api/lib/media-scene';
 
 export type { SaveResult } from '@api/lib/media-project-save';
 
-/** 자동 저장. baseRevision = 마지막으로 받은 revision. 다르면 conflict와 지금 것 (덮어쓰지 않는다) */
+/**
+ * 자동 저장. baseRevision = 마지막으로 받은 revision. 다르면 conflict와 지금 것 (덮어쓰지 않는다).
+ * 너무 잦으면(LIMITS.mediaSavesPerUser) rate_limited — 편집기는 편집을 이 탭에 둔 채 조금 뒤에 다시 보낸다
+ */
 export async function saveMediaProjectSnapshot(id: string, snapshot: unknown, baseRevision: number): Promise<SaveResult> {
   const v = await getViewer(); if (!v) return { ok: false, code: 'not_found' };
+  if (await rateLimited(`media-save:${v.id}`, ...LIMITS.mediaSavesPerUser)) return { ok: false, code: 'rate_limited' };
   return saveProjectSnapshot(v.id, id, snapshot, baseRevision);
 }
 

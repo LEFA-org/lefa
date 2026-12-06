@@ -159,4 +159,11 @@ describe('media quick autosave', () => {
     const h = commit(start(), take(setBackground(base(), 'warm_paper')));
     expect(afterSave(h, h.present, { ok: false, code: 'invalid' }).state).toBe('error');
   });
+
+  it('a rate-limited save keeps the edit unsaved and keeps saving (no error, nothing lost)', () => {
+    const h = commit(start(), take(setBackground(base(), 'warm_paper')));
+    const r = afterSave(h, h.present, { ok: false, code: 'rate_limited' });
+    expect(r).toEqual({ history: h, state: 'saving', latest: null });
+    expect(r.history.present).not.toBe(r.history.saved); // 아직 dirty — 다음 저장이 다시 보낸다
+  });
 });

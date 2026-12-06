@@ -1,6 +1,6 @@
 // Media Lab v2 편집기 상태 (ML-024 · MLST "Autosave failed" · "Edit conflict"): 되돌리기 이력 + 자동 저장 + 충돌.
 // - 편집은 applyOp(순수)로만. 이력은 media-scene/history (불변, 상한)
-// - 마지막 편집 뒤 EDITOR_CONFIG.autosaveMs 조용하면 저장 (revision을 맞춰야 한다). 실패하면 이 탭에 남기고 다시 해 본다 (늘어나는 간격 · 온라인이 되면 바로)
+// - 마지막 편집 뒤 EDITOR_CONFIG.autosaveMs 조용하면 저장 (revision을 맞춰야 한다). 실패하면(서버가 너무 잦다고 해도) 이 탭에 남기고 다시 해 본다 (늘어나는 간격 · 온라인이 되면 바로)
 // - 저장하지 못한 편집은 이 기기에도 둔다 (localStorage) — 탭이 먼저 닫혀도 다음에 열면 되살리기를 묻는다
 // - 서버가 앞서 있으면: 서버 쪽 장면이 마지막 저장과 같으면(이름만 바뀜 등) 새 revision 위에 그대로 저장, 다르면 mergeConflict → 충돌 (덮어쓰지 않는다)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,6 +65,8 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     const sent = cur.present;
     try {
       const r = await saveMediaProjectSnapshot(o.projectId, sent, cur.baseRevision);
+      // 너무 잦다(rate_limited): 실패처럼 늘어나는 간격으로 다시 — "Couldn't save · We'll keep trying", 편집은 이 탭과 기기에 남는다
+      if (!r.ok && r.code === 'rate_limited') { attempt.current += 1; return; }
       attempt.current = 0;
       if (r.ok) {
         const next = markSaved(hr.current, sent, r.revision); hr.current = next; setH(next);
