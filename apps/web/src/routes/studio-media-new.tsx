@@ -9,6 +9,7 @@ import { cancelMedia, failMedia, finishMedia, mediaDownloaded, startMedia } from
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { Editor, type MakeInput } from '@/components/media/Editor';
+import { NewProject } from '@/components/media/NewProject';
 import { QueuePanel } from '@/components/media/Queue';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
@@ -35,6 +36,7 @@ export const workState = (t: T, w: Pick<MediaWork, 'status' | 'visibility' | 've
 
 export default function NewMedia() {
   const d = useLoaderData<typeof clientLoader>();
+  if (d.mode === 'wizard' && d.wizard) return <NewProject works={d.wizard.works} samples={d.wizard.samples} />; // Media Lab v2 (MLS02)
   return d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />;
 }
 
@@ -98,6 +100,8 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<ActiveJob | null>(d.active);
   const [limitHit, setLimitHit] = useState(false);
+  // ?mp=<Media Lab v2 프로젝트>: 그 프로젝트의 "Make an image or video"에서 왔다 — 만든 것이 프로젝트의 Exports에 붙는다 (서버가 내 프로젝트 · 이 작품인지 확인)
+  const mediaProjectId = useRoot().mediaV2 ? sp.get('mp') : null;
   const u = usage[kind]; const over = u.limit !== null && u.used >= u.limit;
   const setKind = (k: MediaKind) => { const q = new URLSearchParams(sp); q.set('kind', k); router.replace(`/studio/media/new?${q}`, { scroll: false }); };
   const initial = useMemo(() => d.from ? { ...d.from, aspect: (sp.get('aspect') as never) ?? d.from.aspect, format: d.from.format as never } : sp.get('aspect') ? { aspect: sp.get('aspect') as never } : undefined, [d.from, sp]);
@@ -118,12 +122,12 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
     setBusy(true); setLimitHit(false);
     const labels = { title: w.title, byline: t('by {name}', { name: d.creator }) };
     try {
-      const r = await startMedia({ projectId: w.id, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings });
+      const r = await startMedia({ projectId: w.id, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, mediaProjectId });
       if ('error' in r) {
         if (r.code === 'busy' && r.active) {
           setActive(r.active);
           if (queueing && viewer) {
-            const ok = enqueue(viewer.id, { projectId: w.id, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, title: w.title, labels });
+            const ok = enqueue(viewer.id, { projectId: w.id, mediaProjectId, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, title: w.title, labels });
             toast(ok ? { title: t('Added to the queue'), description: t('It starts when “{title}” is done.', { title: r.active.title }), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
           }
         } else if (r.code === 'limit') setLimitHit(true);

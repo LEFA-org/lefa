@@ -261,3 +261,104 @@
   .lf-mlab__sizes li:nth-child(3) .lf-mshow__card { height: 200px; }
   .lf-mlab__sizes li:nth-child(4) .lf-mshow__card { height: 110px; }
 }
+
+/* ── Media Lab v2 · slice 1 (D4 MLS01 ~ MLS04, MEDIA_LAB_V2): 내 프로젝트 · 새 프로젝트 3단계 · 파일 확인 · 개요 */
+.lf-mrunning { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; background: var(--color-bg-surface-2); border: 1px solid var(--color-border-subtle); font-size: 14px; }
+.lf-mrunning > span { flex: 1; min-width: 0; }
+.lf-mrunning__open { font-weight: 600; }
+.lf-mv2__tools { gap: 8px; }
+.lf-mv2__tools .ult-input, .lf-mv2__tools input[type="search"] { min-width: 0; }
+.lf-mpgrid { align-items: stretch; }
+.lf-mpnew a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; min-height: 260px; padding: 16px; text-align: center; border: 1px dashed var(--color-border-hover); border-radius: 12px; color: var(--color-text-primary); }
+.lf-mpnew a:hover { background: var(--color-bg-surface-1); }
+.lf-mpcard__thumb { display: grid; place-items: center; height: 168px; overflow: hidden; background: var(--color-bg-surface-2); color: var(--color-text-tertiary); }
+.lf-mpcard__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mpcard__title { color: inherit; min-width: 0; }
+.lf-mpempty { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; align-items: center; padding: 28px; }
+.lf-mpempty__art { display: grid; place-items: center; height: 280px; border-radius: 12px; background: var(--color-bg-surface-2); }
+.lf-mpempty__frame { display: grid; place-items: center; height: 85%; aspect-ratio: 9 / 16; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a3a3e, #17171a); color: #d8d8dc; }
+.lf-mpempty__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lf-mpempty__steps li { display: flex; align-items: center; gap: 10px; }
+.lf-mpempty__steps li > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; font-size: 12px; background: var(--color-bg-surface-3); }
+
+.lf-mwiz__steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--color-text-secondary); }
+.lf-mwiz__steps li { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.lf-mwiz__steps li:not(:last-child)::after { content: ""; flex: 1; height: 1px; background: var(--color-border-subtle); }
+.lf-mwiz__steps li > span { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--color-border-hover); font-size: 12px; }
+.lf-mwiz__steps li[aria-current] { color: var(--color-text-primary); font-weight: 600; }
+.lf-mwiz__steps li[aria-current] > span, .lf-mwiz__steps li[data-done] > span { background: var(--color-text-primary); color: var(--color-bg-canvas); border-color: transparent; }
+.lf-mwiz__cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.lf-mwiz__card, .lf-mwiz__purpose, .lf-mwiz__aspect { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); cursor: pointer; min-width: 0; }
+.lf-mwiz__card[data-on], .lf-mwiz__purpose[data-on], .lf-mwiz__aspect[data-on], .lf-mwiz__row[data-on], .lf-mwiz__len[data-on] { border: 2px solid var(--color-text-primary); padding: 15px; }
+.lf-mwiz__card[data-off] { cursor: not-allowed; opacity: .6; }
+.lf-mwiz__card:has(input:focus-visible), .lf-mwiz__purpose:has(input:focus-visible), .lf-mwiz__aspect:has(input:focus-visible), .lf-mwiz__row:has(input:focus-visible), .lf-mwiz__len:has(input:focus-visible), .lf-mwiz__drop:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
+.lf-mwiz__card .lf-pill { align-self: flex-start; }
+.lf-mwiz__icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-mwiz__list { display: flex; flex-direction: column; gap: 6px; }
+.lf-mwiz__row { display: flex; align-items: center; gap: 12px; padding: 8px 9px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; min-width: 0; }
+.lf-mwiz__row[data-on] { padding: 7px 8px; }
+.lf-mwiz__row[data-off] { cursor: not-allowed; opacity: .55; }
+.lf-mwiz__thumb { display: grid; place-items: center; flex: none; width: 56px; height: 40px; overflow: hidden; border-radius: 6px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-mwiz__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mwiz__drop { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 20px; border: 1px dashed var(--color-border-hover); border-radius: 10px; cursor: pointer; }
+.lf-mwiz__files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-mwiz__files li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--color-border-subtle); min-width: 0; }
+.lf-mwiz__files li > .lf-clamp1 { flex: 1; min-width: 0; }
+.lf-mwiz__purposes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.lf-mwiz__purpose { padding: 12px; }
+.lf-mwiz__purpose[data-on] { padding: 11px; }
+.lf-mwiz__art { display: grid; place-items: center; height: 112px; overflow: hidden; border-radius: 8px; color: #8a8a90; background: #1d1d20; }
+.lf-mwiz__art[data-bg="studio_light"] { background: radial-gradient(circle at 50% 40%, #fbfaf7, #e2ded6); }
+.lf-mwiz__art[data-bg="warm_paper"] { background: #efe6d6; }
+.lf-mwiz__art[data-bg="brick_red"] { background: #b8382c; }
+.lf-mwiz__art img { max-width: 80%; max-height: 90%; object-fit: contain; mix-blend-mode: normal; }
+.lf-mwiz__setup { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
+.lf-mwiz__set { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-mwiz__set legend { font-weight: 600; margin-bottom: 8px; }
+.lf-mwiz__aspects { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lf-mwiz__aspect { padding: 12px; }
+.lf-mwiz__aspect[data-on] { padding: 11px; }
+.lf-mwiz__len { padding: 6px 14px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.lf-mwiz__len[data-on] { padding: 5px 13px; background: var(--color-bg-surface-2); }
+.lf-mwiz__tpl { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: var(--color-bg-surface-1); max-width: 420px; }
+.lf-mwiz__tpl > .lf-stack { flex: 1; min-width: 0; }
+.lf-mwiz__stage, .lf-mproj__stage { display: grid; place-items: center; height: 340px; padding: 12px; border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-mwiz__frame, .lf-mproj__frame { position: relative; display: grid; place-items: center; max-width: 100%; height: 100%; overflow: hidden; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a3a3e, #17171a); color: #8a8a90; }
+.lf-mwiz__frame img, .lf-mproj__frame img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mwiz__caption { position: absolute; left: 10px; right: 10px; bottom: 10px; color: #fff; font-weight: 600; font-size: 13px; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-mwiz__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
+
+.lf-mproj__grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+.lf-mproj__stage { height: 460px; }
+.lf-mproj__files, .lf-mproj__exports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-mproj__files li, .lf-mproj__exports li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border-subtle); min-width: 0; }
+.lf-mproj__files li:first-child, .lf-mproj__exports li:first-child { border-top: 0; padding-top: 0; }
+.lf-mproj__files li > .lf-stack, .lf-mproj__exports li > a { flex: 1; min-width: 0; color: inherit; }
+.lf-mproj__ficon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-mcheck__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.lf-mcheck__stage { display: grid; place-items: center; height: 360px; overflow: hidden; border-radius: 12px; background: var(--color-bg-surface-1); color: var(--color-text-tertiary); }
+.lf-mcheck__stage img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mcheck__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.lf-mcheck__list li { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.lf-mcheck__list li > svg { flex: none; margin-top: 2px; }
+.lf-mcheck__list li[data-tone="success"] > svg { color: var(--color-feedback-success); }
+.lf-mcheck__list li[data-tone="warning"] > svg { color: var(--color-feedback-warning); }
+.lf-mcheck__list li[data-tone="danger"] > svg { color: var(--color-feedback-danger); }
+@media (max-width: 1100px) {
+  .lf-mwiz__cards, .lf-mwiz__purposes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-mproj__grid, .lf-mwiz__setup { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .lf-mpempty, .lf-mcheck__grid { grid-template-columns: minmax(0, 1fr); }
+  .lf-mpempty__art { height: 200px; }
+  .lf-mwiz__steps { gap: 6px; font-size: 13px; }
+  .lf-mwiz__aspects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-mproj__stage, .lf-mwiz__stage { height: 300px; }
+  .lf-mcheck__stage { height: 220px; }
+  .lf-mv2__tools { width: 100%; }
+  .lf-mv2__tools > * { flex: 1 1 140px; }
+}
+@media (max-width: 480px) {
+  .lf-mgrid.lf-mpgrid { grid-template-columns: minmax(0, 1fr); }
+  .lf-mwiz__cards, .lf-mwiz__purposes { grid-template-columns: minmax(0, 1fr); }
+}
