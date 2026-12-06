@@ -135,12 +135,14 @@ export async function seed(url = process.env.DATABASE_URL) {
   await comment('theo', 0, 'Great idea with the chain links on the trunk. Is the weight held by a beam inside?', 1.2);
   await comment('sana', 1, 'Grey with blue accents — that’s pure Classic Space.', 4);
   await comment('mira', 2, 'Love how you did the trees. Which leaf parts did you use?', 20);
-  // 3D 샘플 — 실제 변환 파이프라인(litor-pack)을 그대로 거친다. 모델 파일은 저장소에 복사하지 않고 원래 자리에서 읽는다
+  // 3D 샘플 — 실제 변환 파이프라인(litor-pack)을 그대로 거친다. Car · Voltron은 원래 자리에서 읽고, Gingerbread House만 저장소에 있다 (seed/samples, 출처는 seed/CREDITS.md)
   const ldraw = process.env.LDRAW_DIR ?? join(homedir(), 'ldraw');
   const SAMPLES = [
     { file: join(ldraw, 'models/car.ldr'), title: 'Sample Car', category: 'Vehicles', description: 'The small car that ships with the LDraw parts library. Open the 3D Model tab, click any part, and leave a comment pinned to it.', note: 'LDraw sample model', license: 'LDraw sample model' },
     // Litor가 여는 샘플 (assets/samples/README.md): LDraw OMR 21311-1, Orion Pobursky, CC BY 2.0 — 출처 · 라이선스를 그대로 밝힌다
     { file: resolve(repoRoot, '../litor/assets/samples/voltron-21311.mpd'), title: 'Voltron', category: 'Mecha', description: 'Set 21311-1 as an LDraw file: 2,317 parts in 115 submodels, every one placed off the stud grid. The model Litor opens with, used here to test large models in the browser. LEGO is a trademark of the LEGO Group and Voltron of World Events Productions; neither sponsors or endorses Lefa.', note: 'LDraw Official Model Repository (library.ldraw.org/omr/sets/1188), modelled by Orion Pobursky, shared unmodified under CC BY 2.0', license: 'CC BY 2.0' },
+    // Lefa 공식 샘플 (Media Lab · 뷰어 · 편집기 체험용): LDraw OMR 10267-1, Orion Pobursky · Gerald Lasser, CC BY 2.0 — 맨 뒤에 둬서 앞의 둘의 순서(가장 최근 = Sample Car)를 바꾸지 않는다
+    { file: join(here, '../seed/samples/gingerbread-house-10267.mpd'), title: 'Gingerbread House', category: 'Town', description: 'Set 10267-1 as an LDraw file: a gingerbread house with a brick chimney and candy-cane pillars, a Christmas tree, presents, a toy train and a snowblower, 1,461 parts with the build steps kept. Lefa’s sample for trying the 3D viewer, the build steps and Media Lab. LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse Lefa.', note: 'LDraw Official Model Repository (library.ldraw.org/omr/sets/1375), modelled by Orion Pobursky, with part files by Gerald Lasser, shared unmodified under CC BY 2.0 (creativecommons.org/licenses/by/2.0)', license: 'CC BY 2.0' },
   ].filter((m) => existsSync(m.file));
   const sampleProjects: { id: string; revisionId: string; title: string }[] = [];
   if (SAMPLES.length) {
@@ -160,9 +162,10 @@ export async function seed(url = process.env.DATABASE_URL) {
       console.log(`  ${m.title}: ${r.ok ? 'converted' : `failed — ${r.failure?.message}`} in ${Date.now() - t}ms`);
       if (r.ok) sampleProjects.push({ id: pr!.id, revisionId: rv!.id, title: m.title });
     }
-    for (const sp of sampleProjects) {
+    for (const [n, sp] of sampleProjects.entries()) {
+      // 한 분씩 앞서게 — 같은 시각이면 프로필의 게시물 순서가 정해지지 않는다
       const [po] = await db.insert(s.posts).values({ authorId: ids.samples!, kind: 'showcase', projectId: sp.id, revisionId: sp.revisionId, visibility: 'public',
-        body: `${sp.title} is up in 3D. Rotate it, click a part to see what it is, and pin a comment to the exact spot you mean.`, createdAt: new Date(now - 0.5 * 3600_000) }).returning();
+        body: `${sp.title} is up in 3D. Rotate it, click a part to see what it is, and pin a comment to the exact spot you mean.`, createdAt: new Date(now - 0.5 * 3600_000 - n * 60_000) }).returning();
       postIds.push(po!.id);
       for (const who of ['mira', 'jun', 'alex']) await db.insert(s.likes).values({ userId: ids[who]!, postId: po!.id });
       // 3D 주석 두 개 — 부품에 고정. 3D 댓글은 프로젝트에 모이고, 이 게시물의 3D 화면에서 달린 것으로 남긴다

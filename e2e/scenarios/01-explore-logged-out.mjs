@@ -12,7 +12,8 @@ export default {
     expect(loaded > 0, 'no images loaded at all');
     expect(broken.length === 0, `${broken.length} images didn't load: ${broken.slice(0, 2).join(', ')}`);
     await p.goto(`${base}/explore?view=gallery&3d=1`, { waitUntil: 'networkidle' });
+    // 시드의 3D 샘플 셋: Sample Car · Voltron · Gingerbread House (apps/worker/src/seed.ts SAMPLES)
     const n = await p.locator('article.lf-pcard').count();
-    expect(n === 2, `3D filter shows ${n} projects, expected 2`);
+    expect(n === 3, `3D filter shows ${n} projects, expected 3`);
   },
 };
