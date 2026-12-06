@@ -97,7 +97,7 @@ export default function Analytics() {
 }
 
 function workLine(t: T, w: { status: string; visibility: string; publishedAt: string | null }) {
-  const vis = w.status !== 'published' ? t('Draft') : w.visibility === 'public' ? t('Public') : w.visibility === 'unlisted' ? t('Link only') : t('Private');
+  const vis = w.status !== 'published' ? t('Draft') : w.visibility === 'public' ? t('Public') : w.visibility === 'unlisted' ? t('Link-only') : t('Private');
   return `${t('Work')} · ${vis}${w.publishedAt ? ` · ${t('published {date}', { date: t.date(w.publishedAt, { month: 'short', day: 'numeric', timeZone: 'UTC' }) })}` : ''}.`;
 }
 
@@ -165,7 +165,7 @@ function Overview({ d, o }: { d: Data; o: NonNullable<Data['overview']> }) {
         <DayChart title={t('Views by day')} series={o.series} compare={d.compare} days={days} unit={t('Views')} />
         <div className="lf-an-two">
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-src">
-            <PanelHead id="lf-an-src" title={t('Where visitors came from')} sub={t('Visits to your works, posts and profile, by source')} more={<Link href={href({ tab: 'sources' })}>{t('All sources')}</Link>} />
+            <PanelHead id="lf-an-src" title={t('Where visitors came from')} sub={t('Visits to your works, posts and profile, by source')} more={<Link href={href({ tab: 'sources' })}>{t.ctx('All sources', 'analytics')}</Link>} />
             <SourceBars s={o.sources} top={5} />
           </section>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-ctr">
@@ -378,7 +378,7 @@ function SourcesTab({ d }: { d: Data }) {
           <section className="lf-panel lf-an-card lf-an-flush" aria-labelledby="lf-an-sources">
             <PanelHead id="lf-an-sources" title={t('Sources')} sub={t('The site or tag each visit to your works, posts and profile came from')} more={t.plural(s.total, 'visit')} />
             {rows.length || s.grouped ? (
-              <BreakdownTable d={d} head={t('Source')} total={s.total} max={max} rows={[
+              <BreakdownTable d={d} head={t.ctx('Source', 'analytics')} total={s.total} max={max} rows={[
                 ...rows.map((r) => ({ key: r.key, name: r.name, sub: r.sub, icon: r.icon, n: r.n, prev: r.prev })),
                 ...(s.grouped ? [{ key: '__group', name: t('{n} more sites, combined', { n: s.grouped.count }), sub: t('Each had fewer than 5 visits, so they’re shown together.'), icon: <Layers size={16} />, n: s.grouped.n, prev: undefined, muted: true }] : []),
               ]} />
@@ -387,7 +387,7 @@ function SourcesTab({ d }: { d: Data }) {
           </section>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-unknown">
             <PanelHead id="lf-an-unknown" title={t('Unknown source')} sub={t('Counted apart from Direct visits')} more={<b className="lf-an-big">{t.num(s.unknown.n)} · {pct(s.unknown.n, s.total)}</b>} />
-            <BreakdownTable d={d} head={t('Source')} total={s.total} max={max} rows={[{ key: 'unknown', name: t('Unknown source'), icon: <CircleHelp size={16} />, n: s.unknown.n, prev: s.unknown.prev, muted: true }]} />
+            <BreakdownTable d={d} head={t.ctx('Source', 'analytics')} total={s.total} max={max} rows={[{ key: 'unknown', name: t('Unknown source'), icon: <CircleHelp size={16} />, n: s.unknown.n, prev: s.unknown.prev, muted: true }]} />
             <p className="lf-caption">{t('Direct: the visit didn’t say where it came from. The person typed the address, used a bookmark, or came from an app that hides it.')}<br />{t('Unknown: the visit said where it came from, but we couldn’t read it (the address was broken or hidden). We count these apart so Direct stays accurate.')}</p>
           </section>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-camp">
@@ -453,7 +453,7 @@ function LinksTab({ d }: { d: Data }) {
         <div className="lf-panel lf-an-kpi">
           <span className="lf-an-kpi__label">{t('Clicks per 100 views')}<span aria-hidden className="lf-an-kpi__icon"><BarChart3 size={14} /></span></span>
           <b className="lf-an-kpi__num">{t.num(per100(k.linkClicks.n, k.views.n))}</b>
-          {d.compare && <span className="lf-an-delta">{k.views.prev ? t('Was {n} the {days} days before', { n: t.num(per100(k.linkClicks.prev, k.views.prev)), days }) : t('Nothing to compare yet')}</span>}
+          {d.compare && <span className="lf-an-delta">{k.views.prev ? t('Was {n} in the {days} days before', { n: t.num(per100(k.linkClicks.prev, k.views.prev)), days }) : t('Nothing to compare yet')}</span>}
         </div>
       </div>
       {k.linkClicks.n + k.linkClicks.prev === 0 && l.links.every((x) => !x.allTime) ? <Empty d={d} published /> : <>
@@ -484,7 +484,7 @@ function CountriesTab({ d, c }: { d: Data; c: Countries }) {
     <div className="lf-stack" style={{ gap: 24 }}>
       <div className="lf-an-split lf-an-split--side">
         <section className="lf-panel lf-an-card lf-an-flush" aria-labelledby="lf-an-countries">
-          <PanelHead id="lf-an-countries" title={t('Countries')} sub={t('Where visitors to your works, posts and profile were')} more={t.plural(c.total, 'visit')} />
+          <PanelHead id="lf-an-countries" title={t('Countries')} sub={t('Which countries visits to your works, posts and profile came from')} more={t.plural(c.total, 'visit')} />
           {!c.available && c.total > 0 ? <div className="lf-an-pad"><CountriesUnavailable /></div> : c.total === 0 ? <p className="lf-caption lf-an-pad">{t('No visits in this period.')}</p> : (
             <BreakdownTable d={d} head={t('Country')} total={c.total} max={max} rows={[
               ...c.rows.map((r) => ({ key: r.key, name: name(r.key), icon: <MapPin size={16} />, n: r.n, prev: r.prev })),
