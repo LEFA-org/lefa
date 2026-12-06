@@ -49,6 +49,7 @@ run_remote() {
     printf 'export MODE=%q DIR=%q KEEP=%q SERVICES=%q API_PORT=%q WEB_PORT=%q NO_BACKUP=%q\n' \
       "$mode" "$DIR" "$KEEP" "$SERVICES" "$API_PORT" "$WEB_PORT" "${DEPLOY_NO_BACKUP:-}"
     printf 'export ARG1=%q ARG2=%q\n' "${1:-}" "${2:-}"
+    printf 'export FLAGS=%q\n' "${DEPLOY_FLAGS:-}"
     printf '%s\n' "$REMOTE"
   } | { if [ -n "$HOST" ]; then
           # shellcheck disable=SC2086
@@ -131,6 +132,14 @@ deploy)
   cd "$REL_DIR"
   ln -sfn "$DIR/shared/.env" .env
   for n in DATABASE_URL APP_URL API_ORIGIN STORAGE_DIR; do [ -n "$(envget $n .env)" ] || die "$DIR/shared/.env 에 $n 이 없어요."; done
+  # 기능 스위치: 배포 때 넘어온 NAME=VALUE만 shared/.env에 쓴다 (비밀값이 아닌 0 · 1 스위치만 — 클라이언트 쪽 허용 목록이 거른다)
+  for kv in $FLAGS; do
+    k="${kv%%=*}"; v="${kv#*=}"
+    case "$k" in *[!A-Z0-9_]*|"") die "스위치 이름이 이상해요: $k";; esac
+    case "$v" in *[!A-Za-z0-9_.-]*) die "스위치 값이 이상해요: $k";; esac
+    if grep -qE "^$k=" "$DIR/shared/.env"; then sed -i.bak "s/^$k=.*/$k=$v/" "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"; else printf '%s=%s\n' "$k" "$v" >> "$DIR/shared/.env"; fi
+    say "스위치: $k=$v"
+  done
   BIN="$(envget LITOR_PACK_BIN .env)"; [ -x "${BIN:-}" ] || die "LITOR_PACK_BIN 이 실행 가능한 변환기를 가리키지 않아요: '${BIN:-}'"
   DBURL="$(envget DATABASE_URL .env)"
 
@@ -208,6 +217,10 @@ case "$cmd" in
     # shellcheck disable=SC2086
     rsync -az --delete ${HOST:+-e "ssh $SSH_OPTS"} -- "$ULTIMA/package.json" "$ULTIMA/dist" "$ULTIMA/README.md" "$ULTIMA/LICENSE" "${HOST:+$HOST:}$DIR/ultima/"
     git archive --format=tar "$SHA" | remote "tar -x -C '$DIR/releases/$REL'"
+    # 스위치 허용 목록 — 값이 정해진 것만 서버 .env에 쓴다 (비어 있으면 서버의 지금 값을 그대로 둔다). 끄려면 0
+    DEPLOY_FLAGS=""
+    for f in MEDIA_LAB_V2; do v="$(printenv "DEPLOY_FLAG_$f" || true)"; [ -z "$v" ] || DEPLOY_FLAGS="$DEPLOY_FLAGS $f=$v"; done
+    export DEPLOY_FLAGS
     run_remote deploy "$REL"
     ;;
   -h|--help|help) sed -n '2,15p' "$0" ;;
