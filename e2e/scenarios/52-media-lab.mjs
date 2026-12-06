@@ -20,7 +20,11 @@ export default {
     try {
       await a.goto(`${base}/tools`);
       expect(await a.getByRole('heading', { level: 1 }).innerText() === 'Tools for LEGO builders', 'no Tools heading');
-      expect(await a.locator('nav[aria-label="Main"] [aria-current="page"]').innerText() === 'Tools', 'the header does not mark Tools');
+      expect(!(await a.locator('nav[aria-label="Main"]').getByRole('link', { name: 'Tools', exact: true }).count()), 'the header still has a Tools link');
+      expect(!(await a.getByRole('heading', { name: 'Here are your tools' }).count()), 'the creator welcome card shows on a normal visit');
+      await a.goto(`${base}/tools?welcome=1`); await a.getByRole('heading', { name: 'Here are your tools' }).waitFor({ timeout: 8000 });
+      expect(await a.getByRole('link', { name: 'Go to Studio' }).getAttribute('href') === '/studio', 'the welcome card does not lead to Studio');
+      await a.goto(`${base}/tools`);
       await a.getByRole('link', { name: 'Learn more about Media Lab' }).click(); await a.waitForURL(/\/tools\/media$/);
       await a.getByRole('heading', { level: 1, name: 'Turn your build into posts and videos.' }).waitFor({ timeout: 15000 });
       await a.getByRole('link', { name: 'Try with a sample' }).first().click(); await a.waitForURL(/\/tools\/media\/try/);

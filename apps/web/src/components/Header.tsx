@@ -22,7 +22,6 @@ export function Header() {
             <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
             <nav className="lf-header__nav" aria-label={t('Main')}>
               <NavLink href="/explore" match="/explore">{t('Explore')}</NavLink>
-              <NavLink href="/tools" match="/tools">{t('Tools')}</NavLink>
               <NavLink href="/creators" match="/creators">{t('Creators')}</NavLink>
               <NavLink href="/studio" match="/studio">{t('Studio')}</NavLink>
             </nav>

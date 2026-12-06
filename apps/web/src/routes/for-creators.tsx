@@ -22,7 +22,7 @@ import type { load } from '@api/loaders/for-creators';
 export const loader = apiLoader<typeof load>('for-creators');
 
 const HEADLINE = 'Show your build in 3D. Share it everywhere.';
-const DESCRIPTION = 'One model file becomes a page people can turn around, images and turntable videos for your posts, a parts list, and a portfolio that links to your store.';
+const DESCRIPTION = 'One model file becomes a page people can turn around, images and turntable videos for your posts, visitor stats, and a portfolio that links to your store.';
 export const meta = ({ matches }: { matches: Parameters<typeof originOf>[0] }) => [
   ...title(HEADLINE, { template: 'Lefa for creators — %s', description: DESCRIPTION }),
   { name: 'robots', content: 'noindex' }, // 어디에 걸지 정할 때까지 검색엔진에 올리지 않는다
@@ -92,7 +92,7 @@ export default function ForCreators() {
           <div className="lf-fc-vs__col">
             <h3 className="lf-fc-vs__h">{t('Today')}</h3>
             <ul className="lf-fc-vs__list">
-              {['Render the model yourself', 'Edit a promo video by hand', 'Make each social post', 'Tidy up the parts list', 'Update sale links one by one', 'Keep a portfolio somewhere else'].map((s) => <li key={s}>{t(s)}</li>)}
+              {['Render the model yourself', 'Edit a promo video by hand', 'Make each social post', 'Guess where your visitors come from', 'Update sale links one by one', 'Keep a portfolio somewhere else'].map((s) => <li key={s}>{t(s)}</li>)}
             </ul>
             <p className="lf-fc-vs__foot">{t('Several tools, all by hand.')}</p>
           </div>
@@ -101,7 +101,7 @@ export default function ForCreators() {
             <p className="lf-fc-vs__in"><Upload size={18} aria-hidden />{t('Upload one model file')}</p>
             <ArrowDown size={18} aria-hidden className="lf-fc-vs__arrow" />
             <ul className="lf-fc-vs__list lf-fc-vs__list--out">
-              {['A 3D page people can turn around', 'Images and turntable videos for social posts', 'A parts list, with BrickLink Wanted List and CSV export', 'Sale links and your portfolio'].map((s) => <li key={s}><Check size={16} aria-hidden />{t(s)}</li>)}
+              {['A 3D page people can turn around', 'Images and turntable videos for social posts', 'Stats: views, where visitors come from and link clicks', 'Sale links and your portfolio'].map((s) => <li key={s}><Check size={16} aria-hidden />{t(s)}</li>)}
             </ul>
             <p className="lf-fc-vs__foot">{t('All from one work.')}</p>
           </div>
@@ -125,7 +125,7 @@ export default function ForCreators() {
           {([[Camera, 'Instagram', 'Import an Instagram archive or paste a link. Your posts come over; your works stay drafts until you publish.'],
             [ExternalLink, 'Rebrickable', 'Keep selling instructions there. Link the page from your work with a clear free, paid or sold-out label.'],
             [Store, 'Your own store', 'Link your shop from your works and your portfolio. Visitors go straight there.'],
-            [Download, 'BrickLink', 'Export a BrickLink Wanted List or a CSV from your model, with prices clearly marked as estimates.']] as const).map(([Icon, h, p]) => (
+            [Video, 'YouTube and Vimeo', 'Link a video you already posted. It plays on your work page and isn’t copied.']] as const).map(([Icon, h, p]) => (
             <li key={h}><Icon size={20} aria-hidden className="lf-fc-keep__icon" /><h3>{t(h)}</h3><p>{t(p)}</p></li>
           ))}
         </ul>
