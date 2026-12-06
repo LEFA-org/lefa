@@ -7,6 +7,7 @@ import { money, rateText, stamp } from '@/components/plan/format';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { useRouter } from '@/lib/navigation';
 import { useT, type T } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { Tag, useToast } from '@/ui';
 import type { CheckReason } from '@api/lib/parts/check';
 import type { CostEstimate, EditorLine, HistoryItem, PartsEditor } from '@api/lib/queries/part-checks';
@@ -33,7 +34,8 @@ const reasonLong = (t: T, r: CheckReason) => ({
 
 /** "Fix in Litor" · "Open in Litor": Litor가 Lefa 작품 id로 열어 주는 딥링크가 아직 없다 — 자리만, 끈 채로 이유를 말한다 (docs/litor-api.md › Wishlist) */
 export function LitorSoon({ label }: { label: string }) {
-  const t = useT();
+  const t = useT(); const ui = useRoot().litor;
+  if (!ui) return null; // Litor를 내놓기 전까지는 숨긴다 (LITOR_UI_ENABLED)
   return (
     <Tooltip content={t('Coming with Litor')}>
       <button type="button" className="ult-button" data-variant="ghost" data-size="sm" aria-disabled="true" onClick={(e) => e.preventDefault()}>

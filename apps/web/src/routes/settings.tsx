@@ -39,7 +39,7 @@ type Reports = Extract<Data, { section: 'blocked' }>['reports'];
 
 export default function SettingsPage() {
   const d = useLoaderData<typeof clientLoader>();
-  const { theme } = useRoot(); const t = useT();
+  const { theme, litor } = useRoot(); const t = useT();
   const section = d.section;
   const label = SECTIONS.find(([k]) => k === section)?.[1] ?? 'Settings';
   // 휴대폰에서는 메뉴가 가로로 흐른다 — 고른 칸이 보이게
@@ -101,7 +101,7 @@ export default function SettingsPage() {
         {d.section === 'connections' && (
           <>
             <ConnectedAccounts />
-            <section className="lf-panel"><Connections tokens={d.tokens} refused={d.refusedSync} /></section>
+            {litor && <section className="lf-panel"><Connections tokens={d.tokens} refused={d.refusedSync} /></section>}
           </>
         )}
       </div>

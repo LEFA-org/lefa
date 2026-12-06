@@ -175,7 +175,7 @@ export function ModelUpload({ projectId, first, compact }: { projectId: string; 
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f && file.current) { const dt = new DataTransfer(); dt.items.add(f); file.current.files = dt.files; setName(f.name); } }}>
         <span className="lf-iconbox"><CloudUpload size={18} /></span>
         <span style={{ fontWeight: 500 }}>{name || (first ? t('Upload your model') : t('Upload a new version'))}</span>
-        <span className="lf-caption">{t('Studio (.io), LDraw (.ldr, .mpd) or Litor (.litor) · up to 64 MB · old versions are kept')}</span>
+        <span className="lf-caption">{t('Studio (.io) or LDraw (.ldr, .mpd) · up to 64 MB · old versions are kept')}</span>
         <input ref={file} type="file" name="model" accept=".io,.ldr,.mpd,.litor" required className="lf-visually-hidden" onChange={(e) => setName(e.target.files?.[0]?.name ?? '')} />
       </label>
       {name && <>

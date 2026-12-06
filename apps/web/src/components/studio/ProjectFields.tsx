@@ -132,7 +132,7 @@ export function PermissionFields({ p, form }: { p: ProjectPermissions; form?: st
   return (
     <div className="lf-stack" style={{ gap: 4 }}>
       <Row title="Who can view the 3D model"><WhoSelect name="viewModel" value={p.viewModel} label="Who can view the 3D model" form={form} /></Row>
-      <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. This is separate from who can view the model.">
+      <Row title="Download the model file" help="The original file you uploaded, for others to open in BrickLink Studio. This is separate from who can view the model.">
         <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label={t('Download the model file')}><option value="not_shared">{t('Not shared')}</option><option value="everyone">{t('Anyone can download')}</option></NativeSelect>
       </Row>
       {/* SHW-10: 원본 내려받기는 막아도, 브라우저에서 보이는 3D는 완전히 막을 수 없다 */}

@@ -72,7 +72,7 @@ export default function StudioHome() {
         <div className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack" aria-label={t('Continue working')} style={{ gap: 12 }}>
             <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Continue working')}</h2><Link href="/studio/projects" className="lf-row lf-caption" style={{ gap: 4 }}>{t('All works')} <ArrowRight size={14} /></Link></div>
-            {work.length === 0 ? <EmptyState icon={<Box size={20} />} title={t('Nothing in progress')} description={t('Start a work, add photos, and upload a model from BrickLink Studio, LDraw or Litor.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
+            {work.length === 0 ? <EmptyState icon={<Box size={20} />} title={t('Nothing in progress')} description={t('Start a work, add photos, and upload a model from BrickLink Studio or LDraw.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
               : work.map((w) => (
                 <div key={w.id} className="lf-sd__work">
                   <span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{w.thumb && <img src={w.thumb} alt="" />}</span>

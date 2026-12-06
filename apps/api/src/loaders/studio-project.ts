@@ -8,6 +8,7 @@ import { marketSource } from '@api/lib/parts/market';
 import { sourcesFor } from '@api/lib/queries/imports';
 import { ownerLinks } from '@api/lib/external-links';
 import { projectRefusedSync } from '@api/lib/refused-syncs';
+import { showWorkTour } from '@api/lib/hints';
 import type { LoadArgs } from '@api/wire';
 
 export async function load({ params, sp }: LoadArgs) {
@@ -21,5 +22,6 @@ export async function load({ params, sp }: LoadArgs) {
   // refusedSync: Litor가 오래된 base로 보내 거절된 마지막 Sync ("Someone was ahead", lib/refused-syncs) — 주인이 보낸 것만
   const [parts, partsVersion, refusedSync] = await Promise.all([partsEditor(v.id, p.id, p.current?.id ?? null), versionState(p.id, p.current?.id ?? null), projectRefusedSync(v.id, p.id)]);
   const prices = marketSource() !== null;
-  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
+  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }

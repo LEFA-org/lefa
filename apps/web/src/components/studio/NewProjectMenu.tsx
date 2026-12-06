@@ -13,7 +13,7 @@ export function NewProjectMenu() {
         <span className="ult-button__icon" aria-hidden><Plus size={16} /></span><span className="ult-button__label">{t('New work')}</span><span className="ult-button__icon" aria-hidden><ChevronDown size={16} /></span>
       </button>}>
       <MenuItem icon={<Plus size={16} />} onClick={() => router.push('/studio/projects/new')}>{item(t('Create from scratch'), t('Start a new work'))}</MenuItem>
-      <MenuItem icon={<Box size={16} />} onClick={() => router.push('/studio/projects/new?model=1')}>{item(t('Import 3D model'), 'LDraw · Studio · Litor')}</MenuItem>
+      <MenuItem icon={<Box size={16} />} onClick={() => router.push('/studio/projects/new?model=1')}>{item(t('Import 3D model'), 'LDraw · Studio')}</MenuItem>
       <MenuItem icon={<Import size={16} />} onClick={() => router.push('/studio/import/new')}>{item(t('Import creations'), t('Instagram · photos · folders'))}</MenuItem>
     </DropdownMenu>
   );

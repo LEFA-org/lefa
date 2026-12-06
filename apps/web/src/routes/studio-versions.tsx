@@ -113,7 +113,7 @@ export default function ModelVersions() {
 
       <section className="lf-panel lf-stack" aria-label={t('Versions')} style={{ gap: 12 }}>
         <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Versions')}</h2><span className="lf-caption">{t.plural(versions.length, 'version')}{current ? ` · ${t('v{v} is shown on the work page', { v: current.number })}` : ''}</span></div>
-        {versions.length === 0 ? <p className="lf-caption">{t('No model yet. Upload a BrickLink Studio, LDraw or Litor file below.')}</p> : (
+        {versions.length === 0 ? <p className="lf-caption">{t('No model yet. Upload a BrickLink Studio or LDraw file below.')}</p> : (
           <div className="lf-sp__tablewrap">
             <table className="lf-table lf-sv__table">
               <thead><tr><th>{t('Version')}</th><th>{t('Uploaded')}</th><th>{t('Source file')}</th><th>{t('Status')}</th><th>{t('3D pins')}</th><th aria-label={t('Actions')} /></tr></thead>

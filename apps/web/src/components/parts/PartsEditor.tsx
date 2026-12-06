@@ -8,6 +8,7 @@ import Link from '@/components/Link';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { overall } from '@/components/studio/Bits';
 import { useT } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { Tag } from '@/ui';
 import type { CheckStatus } from '@api/lib/parts/check';
 import type { EditorLine, PartsEditor as Data, VersionState } from '@api/lib/queries/part-checks';
@@ -47,8 +48,8 @@ function UndoButton({ projectId, l }: { projectId: string; l: { part: string; co
 
 /** PT05: Litor(또는 웹)에서 온 새 버전 · 읽는 중 · 실패 — 지금 목록 위에 */
 function VersionCards({ v, projectId }: { v: VersionState; projectId: string }) {
-  const t = useT(); const n = v.newer; if (!n) return null;
-  const litor = n.source === 'litor';
+  const t = useT(); const ui = useRoot().litor; const n = v.newer; if (!n) return null;
+  const litor = n.source === 'litor' && ui;
   if (n.status === 'ready' && v.current) return (
     <section className="lf-panel lf-stack lf-pc__card" aria-label={t('A new version arrived')}>
       <Alert tone="info" title={t(litor ? 'Version {v} arrived from Litor' : 'Version {v} is ready', { v: n.number })}>{t('It’s private until you make it current. The parts list and your work page still show version {v}.', { v: v.current.number })}</Alert>
@@ -104,7 +105,7 @@ function NoList({ v, onShowcase }: { v: VersionState | null; onShowcase: () => v
   const t = useT();
   if (!v) return (
     <div className="lf-panel lf-se__empty" role="region" aria-label={t('No parts list yet')}><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No parts list yet')}</b>
-      <span className="lf-caption">{t('Upload a 3D model in Showcase — or sync from Litor — and Lefa reads its parts.')}</span><Button size="sm" variant="secondary" onClick={onShowcase}>{t('Go to Showcase')}</Button></div>
+      <span className="lf-caption">{t('Upload a 3D model in Showcase and Lefa reads its parts.')}</span><Button size="sm" variant="secondary" onClick={onShowcase}>{t('Go to Showcase')}</Button></div>
   );
   if (v.current) return (
     <section className="lf-panel lf-stack lf-pc__card" aria-label={t('Couldn’t read the parts')}>
@@ -141,7 +142,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
   // 다음: 확인할 줄에서 열었으면 다음 확인할 줄로, 다른 줄(못 찾음 · 고른 줄)에서 열었으면 닫는다
   const next = () => setOpen(idx >= 0 ? checks[idx + 1]?.key ?? null : null);
   const rare = useMemo(() => new Set(parts?.estimate.hard.map((h) => `${h.part}:${h.color}`) ?? []), [parts]);
-  const litor = version?.source === 'litor';
+  const ui = useRoot().litor; const litor = version?.source === 'litor' && ui;
   const from = parts && version ? t(litor ? 'From Litor · version {v}, synced {date}. {pieces} · {unique}.' : 'From your upload · version {v}, read {date}. {pieces} · {unique}.', { v: parts.number, date: t.date(parts.readAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), pieces: t.plural(parts.pieces, 'piece'), unique: t('{n} different parts', { n: t.num(parts.unique) }) }) : null;
   const c = parts?.counts;
 
@@ -159,7 +160,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
           </div>
         )}
       </div>
-      {refused && <RefusedSync r={refused} projectId={projectId} />}
+      {refused && ui && <RefusedSync r={refused} projectId={projectId} />}
       {version && <VersionCards v={version} projectId={projectId} />}
       {!parts ? <NoList v={version} onShowcase={onShowcase} /> : <>
         <div className="lf-pc__kpis">
@@ -230,18 +231,13 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
               <p className="lf-caption">{t('CSV — part, colour, quantity, BrickLink ID and status.')}</p>
               {parts.exports30d > 0 && <p className="lf-caption">{t('Visitors exported this list {n} times in the last 30 days.', { n: t.num(parts.exports30d) })}</p>}
             </section>
-            {version && (litor ? (
+            {version && litor && (
               <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('From Litor')}>
                 <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('From Litor')}</h2>{!version.newer && <Tag color="success" dot>{t('Current')}</Tag>}</div>
                 <p className="lf-caption">{t('Version {v}, synced {date}. If the model itself is wrong, fix it in Litor and sync again.', { v: parts.number, date: t.date(parts.readAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}</p>
                 <div><LitorSoon label={t('Open in Litor')} /></div>
               </section>
-            ) : (
-              <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t('Not from Litor')}>
-                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Not from Litor')}</h2>
-                <p className="lf-caption">{t('From a file you uploaded ({file}). To fix a part in the model, upload a new version in Showcase — or connect Litor in Settings › Connections.', { file: version.fileName })}</p>
-              </section>
-            ))}
+            )}
             <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t('Who can see the parts list')}>
               <h2 className="lf-caption">{t('Who can see the parts list')}</h2>{who}
               <span className="lf-caption">{t('If hidden, the model still shows but part names and numbers don’t.')}</span>

@@ -1,12 +1,14 @@
-import { AlertTriangle, Archive, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, CircleHelp, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
-import { Alert, Breadcrumb, Button, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
+import { Alert, Breadcrumb, Button, IconButton, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
+import { dismissHint } from '@/actions/settings';
 import { saveExternalLinks } from '@/actions/external-links';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
 import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { VisibilityChoice } from '@/components/studio/VisibilityChoice';
 import { ShareButton } from '@/components/ShareButton';
+import { SpotlightTour, type TourStep } from '@/components/SpotlightTour';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
@@ -28,6 +30,7 @@ import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Tag } from '@/ui';
 import { viewerRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import type { load } from '@api/loaders/studio-project';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project');
@@ -72,9 +75,20 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
-  const router = useRouter(); const { toast } = useToast(); const t = useT();
+  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor;
+  // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
+  const [touring, setTouring] = useState(false);
+  useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const tourSteps: TourStep[] = [
+    { target: '#se-tab-overview', title: t('Overview'), body: t('The basics: title, description, cover and photos. This is what people see first.') },
+    { target: '#se-tab-showcase', title: t('Showcase'), body: t('Upload the 3D model and choose how it looks: starting view, background and auto-rotate.') },
+    { target: '#se-tab-parts', title: t('Parts'), body: t('Lefa reads the parts list from your model. Check the lines it isn’t sure about, then export a Wanted list.') },
+    { target: '#se-tab-links', title: t('Links'), body: t('Add where people can get the instructions or buy the build: your shop, Rebrickable or a free download.') },
+    { target: '#se-tab-publish', title: t('Publish'), body: t('Choose who can see this work, then publish it. A draft stays private until you do.') },
+    { target: '.lf-se__savebar', title: t('Save changes'), body: t('Changes in Overview, Showcase and Links are saved together here.') },
+  ];
   const latest = versions[0] ?? null;
   const busy = versions.some((r) => r.status === 'uploaded' || r.status === 'converting');
   const ready = versions.filter((r) => r.status === 'ready');
@@ -214,6 +228,7 @@ export default function EditProject() {
   return (
     <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
       <RefreshWhile active={busy} ms={3000} />
+      <SpotlightTour open={touring} steps={tourSteps} label={t('Work editor tour')} onClose={() => { setTouring(false); void dismissHint('work_tour'); }} />
       <form id={FORM} ref={form} onSubmit={(e) => { e.preventDefault(); saveAll(); }} hidden />
       {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
@@ -221,6 +236,7 @@ export default function EditProject() {
         {/* 휴대폰 (WEM01-03): ← 제목 · 상태 */}
         <div className="lf-se__mhead"><Link href="/studio/projects" aria-label={t('Back to works')} className="lf-iconlink"><ArrowLeft size={20} /></Link><b className="lf-clamp1">{p.title}</b></div>
         <div className="lf-row lf-se__headtools">
+          <IconButton variant="ghost" size="sm" aria-label={t('Tour this page')} title={t('Tour this page')} icon={<CircleHelp size={16} />} onClick={() => setTouring(true)} />
           <StatusTag status={p.status} />{pending && <Tag color="warning" dot>{t.plural(pending.count, 'unpublished change')}</Tag>}
           <Tag color="neutral" dot={false} className="lf-hide-mobile">{published ? t(p.visibility === 'unlisted' ? 'Link-only' : 'Public') : t('Private')}</Tag>
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
@@ -296,7 +312,7 @@ export default function EditProject() {
                 <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. The view you set here is what visitors see first.')}</p>
               </div>
             ) : !sel && !busy && (
-              <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No 3D model yet')}</b><span className="lf-caption">{t('Upload a BrickLink Studio, LDraw or Litor file below. Photos alone are fine too — this tab is only for the 3D view.')}</span></div>
+              <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No 3D model yet')}</b><span className="lf-caption">{t('Upload a BrickLink Studio or LDraw file below. Photos alone are fine too — this tab is only for the 3D view.')}</span></div>
             )}
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
               <div className="lf-row lf-row--between">
@@ -334,10 +350,12 @@ export default function EditProject() {
                 </>
               )}
               <ModelUpload projectId={p.id} first={versions.length === 0} />
-              <div className="lf-se__litor">
-                <div><div className="lf-row" style={{ gap: 8 }}><span className="lf-se__rowtitle">{t('Open in Litor')}</span><Tag color="neutral">{t('Soon')}</Tag></div><div className="lf-caption">{t('Edit this model in the Litor desktop app · compatible models only')}</div></div>
-                <Button size="sm" variant="ghost" disabled>{t('Open in Litor')}</Button>
-              </div>
+              {litorUi && (
+                <div className="lf-se__litor">
+                  <div><div className="lf-row" style={{ gap: 8 }}><span className="lf-se__rowtitle">{t('Open in Litor')}</span><Tag color="neutral">{t('Soon')}</Tag></div><div className="lf-caption">{t('Edit this model in the Litor desktop app · compatible models only')}</div></div>
+                  <Button size="sm" variant="ghost" disabled>{t('Open in Litor')}</Button>
+                </div>
+              )}
             </section>
           </div>
           <aside className="lf-stack lf-se__side" aria-label={t('Showcase settings')} role="region">

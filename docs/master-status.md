@@ -314,6 +314,15 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | MED-02 | Done | (브랜치 `p0-media-queue-retry`) 실패 · 끊김 · 취소된 작업에 한 번 누르는 "Try again"(목록 카드 · 실패 화면): `retryMedia(jobId)`가 그 작업의 작품 · 종류 · 비율 · 형식 · 설정으로 `startJob`을 다시 거친다(한도 · 한 번에 하나 그대로, 두 번 눌러도 잠금으로 하나). 브라우저 대기열(`lib/media/queue`): 만드는 중에 시작하면(busy) "Add to queue"(최대 3, 계정별 localStorage, 로그아웃 때 비움), 지금 것이 끝나면 다음 것을 보통 시작 길로 — `limit`이면 같은 종류를 빼고 알림. 대기열은 **이 탭이 열려 있는 동안만** 돈다(새 탭 · 새로 고침은 "Start the queue"를 눌러야 함). 마이그레이션 없음. E2E 60 |
 | EXT-04 | Done | 코드 읽기로 확인만(바꾼 것 없음): 설명서 PDF는 `routes/instructions.ts` → `lookupPdf` + `projectById`가 보는 사람의 공개 범위를 서버에서 검사하고, 내려받기(attachment)는 만든 사람이 허락했을 때(`allowDownloads`)나 주인만. PRD의 "사용자 권한 확인"을 이렇게 읽었다 — 다르게 뜻한 것이면 알려 주세요 |
 
+## Studio 다듬기 (2026-12-06) — 브랜치 `litor-hide-tour`
+
+| 항목 | 상태 | 내용 |
+| --- | --- | --- |
+| 문구 정리 | Done | Studio 영역(studio · import · media · editor · portfolio · links · analytics · invites) 한 줄씩 읽어 알아보기 어려운 것 187개를 en · ko · ja로 고침(GLTF · parse · snapshot · anchor · "grouped" 같은 속말을 풀어 씀, "Studio"가 둘이라 BrickLink Studio로 구분). 영어 문장이 번역 키라서 코드 · 번역표 · 테스트 · E2E의 같은 문구를 함께 바꿈. 전/후 표는 `~/Downloads/LEFA_Studio_copy_changes.md`. 부분 문자열로 문구를 찾던 E2E 5개(26 · 36 · 39 · 56 · 61)와 API 테스트 3개도 새 문구로 |
+| 컬렉션 → Library | Done | Studio › Portfolio에서 컬렉션 블록을 뺌. 컬렉션은 "저장해 둔 작품 묶음"이라 Library에서만 만들고 고치고, 순서는 Library › Collections의 Reorder(끌기 · 화살표 키 → Save order, `reorderCollections`)로 정함. 공개 컬렉션은 그 순서로 프로필에 보임. 프로필 저장(`saveProfile`)은 더 이상 컬렉션 순서를 받지 않음. 테스트 `portfolio.int.test.ts`, E2E 24 · 50 |
+| Litor 숨기기 | Done | Litor를 내놓기 전까지 화면에서 숨김: `LITOR_UI_ENABLED=1`일 때만 Settings › Connections의 Litor 토큰 · 거절된 Sync 안내 · "Open in Litor"/"Fix in Litor" · 도움말의 Litor 항목이 보임(루트 로더 `litor`, `useRoot().litor`). 이름만 지나가던 문구(업로드 안내 등)는 Litor를 뺌. Parts 탭의 "Not from Litor" 카드는 삭제. **숨기는 것은 화면뿐**: Litor API(`/api/litor/v1`) · `/connect/litor` · 토큰은 그대로. 다시 내놓을 때 할 일: 스위치를 켜고, 빼 둔 문구(업로드 안내 11곳)에 Litor를 다시 넣음. E2E는 스위치를 켜고 돌고(26 · 58), 꺼진 모습은 `E2E_LITOR_UI=0 pnpm e2e:isolated --only 63-litor-hidden` |
+| 둘러보기 컴포넌트 | Done | `components/SpotlightTour.tsx`: 대상 하나만 밝게 비추고 나머지는 어둡게, 설명 카드(이전 · 다음 · 건너뛰기, ← → · Esc · 카드 안 Tab, 닫으면 포커스 복귀, 움직임 줄이기 존중, 휴대폰은 아래 시트). 대상은 CSS 선택자, 없는 칸은 건너뜀. 작품 편집기에 먼저 적용: 탭 5개 + 저장 막대를 하나씩 소개. 처음 한 번(본 적 없고 아직 공개한 작품이 없는 사람) 저절로 열리고 머리줄의 ? 단추로 다시 봄. 본 것은 `work_tour` 안내로 저장. 테스트 `litor-ui-tour.int.test.ts`, E2E 64(`E2E_TOUR_AUTO=1`이면 저절로 열리는 모습까지) |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.
