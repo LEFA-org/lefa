@@ -8,7 +8,7 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { PHOTOS_MAX, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
+import { PHOTOS_MAX, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, templateOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
 
 type Sample = { id: string; title: string; cover: string | null; parts: number | null };
@@ -40,7 +40,8 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   const [workId, setWorkId] = useState<string | null>(usable[0]?.id ?? null);
   const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
   const [files, setFiles] = useState<File[]>([]);
-  const [purpose, setPurpose] = useState<MediaPurpose>('showcase');
+  // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿의 목적을 골라 둔다. 모르는 slug면 Showcase
+  const [purpose, setPurpose] = useState<MediaPurpose>(() => { const p = templateOf((sp.get('template') ?? '').replace(/-/g, '_')).purpose; return p === 'blank' ? 'showcase' : p; });
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(''); const touched = useRef(false);
