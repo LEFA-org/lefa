@@ -16,7 +16,7 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15
 describe('initial snapshot (pure)', () => {
   const project = (o: Partial<Parameters<typeof initialSnapshot>[0]['project']> = {}) => ({
     aspect: '9:16' as const, durationS: 20, template: 'cinematic_reveal', title: 'Reel',
-    model: { revisionId: 'r', version: 1, title: 'Elephant', state: 'ready' as const, pct: null, parts: 61, unmatched: null, steps: false, failure: null, sample: false, credit: null },
+    model: { revisionId: 'r', version: 1, title: 'Elephant', state: 'ready' as const, pct: null, parts: 61, unmatched: null, steps: false, failure: null, sample: false, credit: null, uploaded: false, stage: null, since: null, fileName: null, failureStep: null },
     assets: [], ...o,
   });
   it('maps the stored slug to the scene template and builds a valid project', () => {

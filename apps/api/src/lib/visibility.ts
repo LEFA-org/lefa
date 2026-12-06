@@ -52,7 +52,17 @@ export const projectVisible = (viewerId: string | null) => viewerId
   ? sql`(pr.owner_id = ${viewerId} or (${projectReachable()} and not ${blockedBetween(viewerId, sql`pr.owner_id`)}))`
   : projectReachable();
 
-/** 한 사람의 작품 목록에 보이는 것 (projects 별칭 pr): 내 것은 다 (초안 · 링크 공개 포함), 남의 것은 목록에 나오는 것만. 차단이면 주인 말고는 없다 */
+/** Media Lab에서 올린 모델 파일을 담는 숨은 작품의 origin (0058) */
+export const MEDIA_LAB_ORIGIN = 'media_lab';
+/**
+ * Studio의 작품인가 (projects 별칭 a — drizzle 쿼리는 'projects'): Media Lab 업로드를 담는 숨은 작품(origin 'media_lab')은 빠진다.
+ * 한 사람의 작품을 나열 · 세는 곳(Studio 목록 · 대시보드 · 포트폴리오 · 프로필의 내 초안 · 글에 붙일 작품 · 가져오기 대상 · Litor 목록 · 미디어 마법사)은 이것을 붙인다
+ * (test/media-model-upload-listings.test.ts가 빠뜨린 곳을 찾는다). 남에게 보이는 목록(projectPublic 등)은 따로 볼 필요가 없다 — 숨은 작품은
+ * 공개할 수 없다 (DB CHECK projects_media_lab_unpublished)
+ */
+export const studioWork = (a = 'pr'): SQL => sql`${sql.raw(a)}.origin is distinct from ${MEDIA_LAB_ORIGIN}`;
+
+/** 한 사람의 작품 목록에 보이는 것 (projects 별칭 pr): 내 것은 다 (초안 · 링크 공개 포함, Media Lab 업로드는 빼고), 남의 것은 목록에 나오는 것만. 차단이면 주인 말고는 없다 */
 export const projectListedFor = (viewerId: string | null) => viewerId
-  ? sql`(pr.owner_id = ${viewerId} or (${projectPublic()} and not ${blockedBetween(viewerId, sql`pr.owner_id`)}))`
+  ? sql`((pr.owner_id = ${viewerId} and ${studioWork()}) or (${projectPublic()} and not ${blockedBetween(viewerId, sql`pr.owner_id`)}))`
   : projectPublic();

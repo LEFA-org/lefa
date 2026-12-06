@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { PROJECTS_MAX, TITLE_MAX } from '@api/lib/media-project-config';
 
-type Target = { id: string; title: string; revision: number };
+type Target = { id: string; title: string; revision: number; uploadedModel?: boolean };
 
 export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete?: () => void; afterDuplicate?: (id: string) => void } = {}) {
   const t = useT(); const router = useRouter(); const { toast } = useToast();
@@ -49,7 +49,9 @@ export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete
       </form>
     </Dialog>
     <Dialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} size="sm" title={t('Delete “{title}”?', { title: deleting?.title ?? '' })}
-      description={t('The project and its settings are removed. Your work and its files aren’t changed. Images and videos you already downloaded stay where they are.')}
+      description={deleting?.uploadedModel
+        ? t('The project, its settings and the model file you uploaded for it are removed. Images and videos you already downloaded stay where they are.')
+        : t('The project and its settings are removed. Your work and its files aren’t changed. Images and videos you already downloaded stay where they are.')}
       footer={<><Button variant="ghost" onClick={() => setDeleting(null)}>{t('Cancel')}</Button><Button variant="danger" loading={pending} onClick={remove}>{t('Delete project')}</Button></>} />
   </>;
   return { dialogs, rename, duplicate, remove: (p: Target) => setDeleting(p) };

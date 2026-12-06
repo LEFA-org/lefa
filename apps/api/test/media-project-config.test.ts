@@ -1,6 +1,6 @@
 // Media Lab v2 프로젝트 입력 정리 (DB 없이)
 import { describe, expect, it } from 'vitest';
-import { TITLE_MAX, cleanCreate, cleanTitle, copyTitle, templateOf } from '../src/lib/media-project-config';
+import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERROR, SLOW_CONVERSION_MS, TITLE_MAX, cleanCreate, cleanTitle, convertSteps, copyTitle, modelContentError, modelFileError, modelTitle, slowConversion, templateOf } from '../src/lib/media-project-config';
 
 const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Reel' };
 describe('media project input', () => {
@@ -8,9 +8,11 @@ describe('media project input', () => {
     expect(cleanCreate(base)).toEqual({ ok: true, input: { source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel' } });
     expect(cleanCreate({ ...base, purpose: 'technical', aspect: '4:5', duration: 30 })).toMatchObject({ ok: true, input: { template: 'technical_showcase_light', aspect: '4:5', durationS: 30 } });
     expect(cleanCreate({ ...base, source: 'photos', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'photos', workId: null } });
+    // 모델 파일로 시작 (Upload a model) — 작품 id는 버린다 (파일은 서버가 따로 받는다)
+    expect(cleanCreate({ ...base, source: 'upload', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'upload', workId: null, sampleId: null } });
   });
   it('refuses unknown or missing values instead of guessing', () => {
-    for (const bad of [{ source: 'upload' }, { source: 'nope' }, { workId: 'abc' }, { purpose: 'ad' }, { aspect: '3:2' }, { duration: 15 }, { duration: '20' }, { title: ' ' }, { title: 'x'.repeat(TITLE_MAX + 1) }, { source: 'sample' }])
+    for (const bad of [{ source: 'nope' }, { workId: 'abc' }, { purpose: 'ad' }, { aspect: '3:2' }, { duration: 15 }, { duration: '20' }, { title: ' ' }, { title: 'x'.repeat(TITLE_MAX + 1) }, { source: 'sample' }])
       expect(cleanCreate({ ...base, ...bad })).toHaveProperty('error');
     expect(cleanCreate(null)).toHaveProperty('error');
   });
@@ -24,5 +26,42 @@ describe('media project input', () => {
     const long = copyTitle('x'.repeat(TITLE_MAX)); expect(long.length).toBe(TITLE_MAX); expect(long.endsWith('… (copy)')).toBe(true);
     expect(templateOf('satisfying_build')).toMatchObject({ purpose: 'build', name: 'Satisfying Build' });
     expect(templateOf('unknown')).toMatchObject({ purpose: 'blank' });
+  });
+});
+
+describe('model file upload (Upload a model · Add a 3D model)', () => {
+  const PK = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2]);
+  it('takes .io, .ldr and .mpd up to 64 MB, in any letter case, and says plainly what is wrong otherwise', () => {
+    for (const name of ['car.ldr', 'Car.LDR', 'castle.mpd', 'elephant v2.io']) expect(modelFileError({ name, size: 10 })).toBeNull();
+    expect(modelFileError({ name: 'car.ldr', size: MODEL_MAX_BYTES })).toBeNull();
+    expect(modelFileError({ name: 'car.ldr', size: MODEL_MAX_BYTES + 1 })).toBe(MODEL_SIZE_ERROR);
+    for (const name of ['car.litor', 'car.lxf', 'car.ldr.zip', 'car', 'io', '.io.txt']) expect(modelFileError({ name, size: 10 })).toBe(MODEL_TYPE_ERROR);
+    expect(modelFileError({ name: 'car.ldr', size: 0 })).toBe('This file is empty.');
+  });
+  it('checks the file head: .io is a ZIP, .ldr and .mpd are text', () => {
+    expect(modelContentError('car.io', PK)).toBeNull();
+    expect(modelContentError('car.IO', new TextEncoder().encode('0 FILE car.ldr'))).toBe(MODEL_CONTENT_ERROR);
+    expect(modelContentError('car.ldr', new TextEncoder().encode('0 FILE car.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n'))).toBeNull();
+    expect(modelContentError('car.mpd', PK)).toBeNull(); // 글자는 다 괜찮다 — NUL만 막는다
+    expect(modelContentError('car.ldr', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 13]))).toBe(MODEL_CONTENT_ERROR); // PNG를 이름만 바꾼 것
+  });
+  it('names the hidden work after the file', () => {
+    expect(modelTitle('steam elephant v2.io')).toBe('steam elephant v2');
+    expect(modelTitle('C:\\models\\car.ldr')).toBe('car');
+    expect(modelTitle('  a\tb  .mpd')).toBe('a b');
+    expect(modelTitle('.ldr')).toBe('Uploaded model');
+    expect(modelTitle(`${'x'.repeat(200)}.ldr`)).toHaveLength(TITLE_MAX);
+  });
+  it('turns the worker stages into three honest rows', () => {
+    expect(convertSteps('parse', 40).map((s) => [s.state, s.pct])).toEqual([['now', 40], ['next', 0], ['next', 0]]);
+    expect(convertSteps('convert', 62.4).map((s) => [s.label, s.state, s.pct])).toEqual([['Read and check file', 'done', 100], ['Build 3D view', 'now', 62], ['Match parts', 'next', 0]]);
+    expect(convertSteps('preview', 40).map((s) => s.state)).toEqual(['done', 'done', 'now']);
+    expect(convertSteps(null, 150)[0]).toMatchObject({ state: 'now', pct: 100 });
+  });
+  it('calls a conversion slow only after a while', () => {
+    const now = Date.parse('2026-12-06T12:00:00Z');
+    expect(slowConversion(null, now)).toBe(false);
+    expect(slowConversion(new Date(now - SLOW_CONVERSION_MS + 1000).toISOString(), now)).toBe(false);
+    expect(slowConversion(new Date(now - SLOW_CONVERSION_MS - 1000).toISOString(), now)).toBe(true);
   });
 });

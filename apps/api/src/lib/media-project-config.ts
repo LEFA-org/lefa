@@ -57,6 +57,52 @@ export const PROJECTS_MAX = 100;
 /** 그 한도에 닿았을 때 (화면은 {n}을 채운다) */
 export const PROJECTS_FULL = 'You’ve reached the limit of {n} projects. Delete one to make a new one.';
 
+// ── 모델 파일 올리기 (새 프로젝트 "Upload a model" · 개요 "Add a 3D model"). 파일은 숨은 비공개 초안 작품(projects.origin 'media_lab')의 첫 버전이 된다
+/** 받는 확장자 — Studio 업로드와 같은 변환기. 화면에는 BrickLink Studio(.io) · LDraw(.ldr, .mpd)로 쓴다 */
+export const MODEL_EXTENSIONS = ['.io', '.ldr', '.mpd'] as const;
+/** 모델 파일 크기 한도 — Studio 업로드와 같다 ("up to 64 MB") */
+export const MODEL_MAX_BYTES = 64 * 1024 * 1024;
+/** Media Lab에서 올린 모델이 동시에 변환을 기다릴 수 있는 수 (Studio의 버전 한도 5와 별도로, 그 안에서) */
+export const UPLOADS_CONVERTING_MAX = 2;
+export const MODEL_TYPE_ERROR = 'Use a BrickLink Studio (.io) or LDraw (.ldr, .mpd) file.';
+export const MODEL_SIZE_ERROR = 'Model files can be up to 64 MB.';
+export const MODEL_CONTENT_ERROR = 'This file doesn’t look like a BrickLink Studio or LDraw model. Save it again from Studio or your LDraw editor and try again.';
+
+/** 이름 · 크기만으로 받을 수 있는지 (고를 때 화면이, 받을 때 서버가 같은 규칙으로). 쓸 수 있으면 null */
+export function modelFileError(f: { name: string; size: number }): string | null {
+  if (!f.size) return 'This file is empty.';
+  const ext = /\.[^.]+$/.exec(f.name.toLowerCase())?.[0] ?? '';
+  if (!(MODEL_EXTENSIONS as readonly string[]).includes(ext)) return MODEL_TYPE_ERROR;
+  if (f.size > MODEL_MAX_BYTES) return MODEL_SIZE_ERROR;
+  return null;
+}
+
+/** 파일 머리로 형식 확인: .io는 ZIP(PK), .ldr · .mpd는 글(앞 64 KB에 NUL이 없다). 다른 파일의 이름만 바꾼 것을 변환 전에 걸러 낸다 */
+export function modelContentError(name: string, head: Uint8Array): string | null {
+  if (name.toLowerCase().endsWith('.io')) return head[0] === 0x50 && head[1] === 0x4b ? null : MODEL_CONTENT_ERROR;
+  return head.subarray(0, 64 * 1024).includes(0) ? MODEL_CONTENT_ERROR : null;
+}
+
+/** 파일 이름 → 숨은 작품 · 모델 이름: 확장자를 빼고 공백을 정리한다 ("steam elephant v2.io" → "steam elephant v2") */
+export function modelTitle(fileName: string): string {
+  const s = fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.slice(0, TITLE_MAX) || 'Uploaded model';
+}
+
+// ── 파일 확인 화면 (MLS03a): 변환 단계 · 다시 읽기 간격
+/** 변환 중 다시 읽기: 3초에서 시작해 1.5배씩, 15초까지 (느린 워커에 요청을 쌓지 않게) */
+export const CHECK_POLL = { firstMs: 3000, factor: 1.5, maxMs: 15_000 } as const;
+/** 이보다 오래 변환 중이면 "오래 걸린다"고 말한다 */
+export const SLOW_CONVERSION_MS = 3 * 60_000;
+export const slowConversion = (since: string | null, now: number) => !!since && now - new Date(since).getTime() > SLOW_CONVERSION_MS;
+type Stage = 'parse' | 'convert' | 'map' | 'preview' | 'publish';
+/** 워커의 변환 단계(revisions.progress.stage: parse → convert → map → preview → publish)를 화면의 세 줄로: 다 된 것 · 지금(퍼센트) · 남은 것 */
+export function convertSteps(stage: string | null, pct: number): { label: string; state: 'done' | 'now' | 'next'; pct: number }[] {
+  const rows: [string, Stage[]][] = [['Read and check file', ['parse']], ['Build 3D view', ['convert']], ['Match parts', ['map', 'preview', 'publish']]];
+  const at = Math.max(0, rows.findIndex(([, s]) => (s as string[]).includes(stage ?? 'parse')));
+  return rows.map(([label], i) => ({ label, state: i < at ? 'done' : i === at ? 'now' : 'next', pct: i === at ? Math.max(0, Math.min(100, Math.round(pct))) : i < at ? 100 : 0 }));
+}
+
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
 export const isPurpose = (v: unknown): v is MediaPurpose => typeof v === 'string' && (PURPOSES as readonly string[]).includes(v);
 
@@ -75,14 +121,13 @@ export function copyTitle(title: string, suffix?: unknown): string {
 }
 
 export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; purpose: unknown; aspect: unknown; duration: unknown; title: unknown };
-export type CleanCreate = { source: 'work' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string };
+export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 새 프로젝트 입력 정리. 모르는 값은 받지 않는다(기본값으로 바꾸지 않는다) — 화면이 고른 것과 다른 것이 저장되지 않게 */
 export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; input: CleanCreate } | { error: string } {
   const r = raw ?? ({} as CreateInput);
-  if (r.source === 'upload') return { error: 'Uploading a model file here is coming soon. Add it to a work first, then start from that work.' };
-  if (r.source !== 'work' && r.source !== 'photos' && r.source !== 'sample') return { error: 'Choose what to start from.' };
+  if (r.source !== 'work' && r.source !== 'upload' && r.source !== 'photos' && r.source !== 'sample') return { error: 'Choose what to start from.' };
   const workId = r.source === 'work' ? (typeof r.workId === 'string' && UUID.test(r.workId) ? r.workId : null) : null;
   if (r.source === 'work' && !workId) return { error: 'Choose a work.' };
   const sampleId = r.source === 'sample' ? (typeof r.sampleId === 'string' && UUID.test(r.sampleId) ? r.sampleId : null) : null;

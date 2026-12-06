@@ -9,7 +9,7 @@ export type { ProjectError, ProjectErrorCode } from '@api/lib/media-projects';
 export type { CreateInput } from '@api/lib/media-project-config';
 const SIGNED_OUT: p.ProjectError = { error: 'Log in first.', code: 'NOT_FOUND' };
 
-/** 새 프로젝트. 사진 · 동영상으로 시작하면 files('files')에 파일을 담아 보낸다 */
+/** 새 프로젝트. 사진 · 동영상으로 시작하면 files('files')에, 모델 파일로 시작하면 files('model')에 파일을 담아 보낸다 */
 export async function createMediaProject(input: CreateInput, files?: FormData | null) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.createProject(v.id, input, files);
@@ -21,6 +21,14 @@ export async function createMediaProject(input: CreateInput, files?: FormData | 
 export async function addMediaProjectFiles(id: string, files: FormData) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.addProjectFiles(v.id, id, files);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 사진만 있는 프로젝트에 3D 모델 더하기 (files('model')). revision = 지금 화면이 본 프로젝트 revision */
+export async function addMediaProjectModel(id: string, revision: number, files: FormData | null) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.addModel(v.id, id, files, revision);
   if ('ok' in r) revalidatePath('/studio/media');
   return r;
 }

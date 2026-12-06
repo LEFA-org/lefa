@@ -8,6 +8,7 @@ import { compare, type CompareSummary } from '../parts/compare';
 import { choicesOf, issuesOf } from './part-colors';
 import { bom } from './project';
 import { revisionAccess } from './revisions';
+import { studioWork } from '../visibility';
 
 export type InventoryRow = { id: string; part: string; name: string; known: boolean; color: number; colorName: string; rgb: string; condition: 'new' | 'used'; qty: number; source: string; sourceRef: string | null; needsCheck: string | null; candidates: string[] };
 
@@ -38,7 +39,7 @@ export async function buildThis(userId: string, revisionId: string): Promise<Bui
 export async function canBuild(userId: string, limit = 5): Promise<{ id: string; title: string; owned: number; missing: number }[]> {
   const rows = await db.execute(sql`
     select pr.id, pr.title, pr.current_revision_id from projects pr
-    where pr.current_revision_id is not null and (pr.owner_id = ${userId} or exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${userId}))
+    where pr.current_revision_id is not null and ((pr.owner_id = ${userId} and ${studioWork()}) or exists (select 1 from saves s where s.target_kind = 'project' and s.target_id = pr.id and s.user_id = ${userId}))
     order by pr.updated_at desc limit 12`) as unknown as { id: string; title: string; current_revision_id: string }[];
   const have = await haves(userId); const out = [];
   for (const r of rows) {

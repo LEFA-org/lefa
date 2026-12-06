@@ -3,13 +3,14 @@ import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { projects, revisions } from '@lefa/db';
 import { db } from '@api/lib/db';
 import { mediaUrl } from '@api/lib/storage';
+import { studioWork } from '@api/lib/visibility';
 
 export const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
-/** 내 프로젝트 한 줄 (남의 것 · 없는 것 · 이상한 id는 null — 부르는 쪽이 404로) */
+/** 내 프로젝트 한 줄 (남의 것 · 없는 것 · 이상한 id는 null — 부르는 쪽이 404로). Media Lab 업로드를 담는 숨은 작품은 Litor에 없는 것과 같다 */
 export async function ownProject(user: string, id: string) {
   if (!isUuid(id)) return null;
-  const [p] = await db.select().from(projects).where(and(eq(projects.id, id), eq(projects.ownerId, user)));
+  const [p] = await db.select().from(projects).where(and(eq(projects.id, id), eq(projects.ownerId, user), studioWork('projects')));
   return p ?? null;
 }
 
@@ -46,11 +47,11 @@ export type Project = ReturnType<typeof toProject>;
 const selectProjects = (where: SQL | undefined) => db.select(PROJECT).from(projects).where(where).orderBy(desc(projects.updatedAt), desc(projects.createdAt));
 
 export async function listProjects(user: string): Promise<Project[]> {
-  return (await selectProjects(eq(projects.ownerId, user))).map(toProject);
+  return (await selectProjects(and(eq(projects.ownerId, user), studioWork('projects')))).map(toProject);
 }
 export async function projectOf(user: string, id: string): Promise<Project | null> {
   if (!isUuid(id)) return null;
-  const [r] = await selectProjects(and(eq(projects.id, id), eq(projects.ownerId, user)));
+  const [r] = await selectProjects(and(eq(projects.id, id), eq(projects.ownerId, user), studioWork('projects')));
   return r ? toProject(r) : null;
 }
 

@@ -4,6 +4,7 @@ import { importGroups, importItems, importJobs, projects, projectSources, type I
 import { db } from '../db';
 import { groupSource } from '../import/run';
 import { mediaUrl } from '../storage';
+import { studioWork } from '../visibility';
 
 export type ImportJobRow = {
   id: string; source: 'instagram' | 'files' | 'flickr' | 'rebrickable' | 'url'; title: string; status: string; step: string;
@@ -82,7 +83,7 @@ export async function myProjectChoices(userId: string) {
     logs: sql<number>`(select count(*)::int from posts po where po.project_id = ${projects.id} and po.kind = 'progress')`,
     version: sql<number | null>`(select r.number from revisions r where r.id = ${projects.currentRevisionId})`,
     coverKey: sql<string | null>`(select m.storage_key from media m where m.id = ${projects.coverMediaId})` })
-    .from(projects).where(and(eq(projects.ownerId, userId), ne(projects.status, 'archived'))).orderBy(desc(projects.updatedAt)).limit(100);
+    .from(projects).where(and(eq(projects.ownerId, userId), ne(projects.status, 'archived'), studioWork('projects'))).orderBy(desc(projects.updatedAt)).limit(100);
   return rows.map(({ coverKey, ...r }) => ({ ...r, coverUrl: coverKey ? mediaUrl(coverKey) : null }));
 }
 
