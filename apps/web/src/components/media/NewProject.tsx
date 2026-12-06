@@ -1,5 +1,5 @@
 // Media Lab v2 · 새 프로젝트 3단계 (D4 MLS02a Source · MLS02b Purpose · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다.
-// Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(아직 없음, "Coming soon") · 사진과 동영상(기존 업로드 확인을 그대로) · 샘플.
+// Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(아직 없음, "Coming soon") · 사진과 동영상(기존 업로드 확인을 그대로) · 샘플(샘플 작품이 있을 때만).
 // 만들면 파일 확인(/studio/media/projects/:id/check)으로 간다. 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
 import { ArrowRight, Box, Check, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -36,8 +36,10 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 
 export function NewProject({ works, samples }: { works: WizardWork[]; samples: Sample[] }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [source, setSource] = useState<Source>(sp.get('source') === 'sample' ? 'sample' : sp.get('source') === 'photos' ? 'photos' : 'work');
   const usable = works.filter((w) => w.model !== 'none' || w.photos > 0);
+  // 샘플이 없으면 샘플 카드를 숨긴다. 쓸 수 있는 작품도 샘플도 없으면 사진과 동영상으로 시작한다 (첫걸음 안내를 함께)
+  const nothing = usable.length === 0 && samples.length === 0;
+  const [source, setSource] = useState<Source>(sp.get('source') === 'sample' && samples.length ? 'sample' : sp.get('source') === 'photos' || nothing ? 'photos' : 'work');
   const [workId, setWorkId] = useState<string | null>(usable[0]?.id ?? null);
   const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
   const [files, setFiles] = useState<File[]>([]);
@@ -92,9 +94,14 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
           <h1 className="lf-title" tabIndex={-1} ref={heading}>{t('What do you want to start from?')}</h1>
           <p className="lf-muted">{t('Your original files and works are never changed. The project works on a copy.')}</p>
         </div>
-        <div className="lf-mwiz__cards" role="radiogroup" aria-label={t('Start from')}>
+        {nothing && (
+          <section className="lf-panel lf-row" style={{ alignItems: 'flex-start' }} role="note" data-testid="mv2-first-step">
+            <Info size={18} aria-hidden /><span>{t('You don’t have a work to start from yet. Add photos or videos of your build to begin.')}</span>
+          </section>
+        )}
+        <div className={samples.length ? 'lf-mwiz__cards' : 'lf-mwiz__cards lf-mwiz__cards--3'} role="radiogroup" aria-label={t('Start from')}>
           {([['work', Folder, 'One of my works', 'Use the 3D model and photos from a work in Lefa.'], ['upload', Upload, 'Upload a model', 'BrickLink Studio (.io) or LDraw (.ldr, .mpd) files.'],
-            ['photos', Images, 'Photos and videos', 'Your real build, filmed or photographed. No 3D file needed.'], ['sample', Play, 'Try a sample', 'Start from a ready-made model to see how it works.']] as const).map(([k, Icon, name, desc]) => {
+            ['photos', Images, 'Photos and videos', 'Your real build, filmed or photographed. No 3D file needed.'], ['sample', Play, 'Try a sample', 'Start from a ready-made model to see how it works.']] as const).filter(([k]) => k !== 'sample' || samples.length > 0).map(([k, Icon, name, desc]) => {
             const off = k === 'upload';
             return (
               <label key={k} className="lf-mwiz__card" data-on={source === k || undefined} data-off={off || undefined}>
@@ -111,7 +118,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
         {source === 'work' && (
           <section className="lf-panel lf-stack" aria-labelledby="mv2-works">
             <b id="mv2-works">{t('Choose a work')}</b>
-            {works.length === 0 ? <p className="lf-muted">{t('No works yet. Add a work first, or start from photos or a sample.')}</p> : (
+            {works.length === 0 ? <p className="lf-muted">{samples.length ? t('No works yet. Add a work first, or start from photos or a sample.') : t('No works yet. Add a work first, or start from photos.')}</p> : (
               <div className="lf-mwiz__list" role="radiogroup" aria-labelledby="mv2-works">
                 {works.map((w) => {
                   const off = w.model === 'none' && w.photos === 0;
@@ -149,17 +156,15 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
         {source === 'sample' && (
           <section className="lf-panel lf-stack" aria-labelledby="mv2-samples">
             <b id="mv2-samples">{t('Choose a sample')}</b>
-            {samples.length === 0 ? <p className="lf-muted">{t('No sample is available right now.')}</p> : (
-              <div className="lf-mwiz__list" role="radiogroup" aria-labelledby="mv2-samples">
-                {samples.map((s) => (
-                  <label key={s.id} className="lf-mwiz__row" data-on={sampleId === s.id || undefined}>
-                    <input type="radio" name="mv2-sample" className="lf-visually-hidden" value={s.id} checked={sampleId === s.id} onChange={() => setSampleId(s.id)} />
-                    <span className="lf-mwiz__thumb">{s.cover ? <img src={s.cover} alt="" loading="lazy" /> : <Box size={18} aria-hidden />}</span>
-                    <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{s.title}</b><span className="lf-caption">{s.parts ? t('{n} parts', { n: t.num(s.parts) }) : t('3D model')}</span></span>
-                  </label>
-                ))}
-              </div>
-            )}
+            <div className="lf-mwiz__list" role="radiogroup" aria-labelledby="mv2-samples">
+              {samples.map((s) => (
+                <label key={s.id} className="lf-mwiz__row" data-on={sampleId === s.id || undefined}>
+                  <input type="radio" name="mv2-sample" className="lf-visually-hidden" value={s.id} checked={sampleId === s.id} onChange={() => setSampleId(s.id)} />
+                  <span className="lf-mwiz__thumb">{s.cover ? <img src={s.cover} alt="" loading="lazy" /> : <Box size={18} aria-hidden />}</span>
+                  <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{s.title}</b><span className="lf-caption">{s.parts ? t('{n} parts', { n: t.num(s.parts) }) : t('3D model')}</span></span>
+                </label>
+              ))}
+            </div>
           </section>
         )}
         <div className="lf-mwiz__bar"><span /><Button variant="primary" trailingIcon={<ArrowRight size={16} />} disabled={!ready1} onClick={() => goStep(2)}>{t('Continue')}</Button></div>

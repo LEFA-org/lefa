@@ -72,7 +72,7 @@ export default function ForCreators() {
           </li>
           <li className="lf-fc-tile">
             <TileText title={t('Create once. Share everywhere.')} body={t('Media Lab turns your 3D model into still images and turntable videos in your browser, sized for each app.')}
-              more={<Link href="/tools/media/try" className="lf-fc-link">{t('Try it free with a sample')}<ArrowRight size={14} aria-hidden /></Link>} />
+              more={sample ? <Link href="/tools/media/try" className="lf-fc-link">{t('Try it free with a sample')}<ArrowRight size={14} aria-hidden /></Link> : undefined} />
             <FramesArt still={still} title={sample?.title ?? ''} />
           </li>
           <li className="lf-fc-tile">

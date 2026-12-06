@@ -4,8 +4,9 @@ import { mediaV2On } from '@api/lib/media-v2';
 import { MEDIA_TEMPLATES } from '@api/lib/media-templates-public';
 
 // Media Lab 소개 (MED01): 그림은 샘플 작품 하나로. 무료 한도는 한도 어댑터에서.
-// MEDIA_LAB_V2가 켜져 있으면 새 소개(MLP01)가 템플릿 4종을 함께 싣는다 — 꺼져 있으면 v2는 null이고 화면은 그대로
+// MEDIA_LAB_V2가 켜져 있으면 새 소개(MLP01)가 템플릿 4종을 함께 싣는다 — 꺼져 있으면 v2는 null이고 화면은 그대로.
+// 샘플 작품이 없으면(hasSamples false) 샘플 체험으로 가는 버튼을 숨긴다
 export async function load() {
   const [sample] = await sampleWorks();
-  return { sample: sample ?? null, limits: freeLimits(), v2: mediaV2On() ? { templates: MEDIA_TEMPLATES } : null };
+  return { sample: sample ?? null, hasSamples: !!sample, limits: freeLimits(), v2: mediaV2On() ? { templates: MEDIA_TEMPLATES } : null };
 }

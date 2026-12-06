@@ -44,8 +44,8 @@ export default function Tools() {
               <li><Check size={16} aria-hidden />{t('Made in your browser — the preview is the file')}</li>
             </ul>
             <div className="lf-row lf-row--wrap">
-              <LinkButton href="/tools/media/try" variant="primary" trailing={<ArrowRight size={16} />}>{t('Try with a sample')}</LinkButton>
-              <LinkButton href="/tools/media" variant="ghost" aria-label={t('Learn more about Media Lab')}>{t('Learn more')}</LinkButton>
+              {sample && <LinkButton href="/tools/media/try" variant="primary" trailing={<ArrowRight size={16} />}>{t('Try with a sample')}</LinkButton>}
+              <LinkButton href="/tools/media" variant={sample ? 'ghost' : 'primary'} aria-label={t('Learn more about Media Lab')}>{t('Learn more')}</LinkButton>
             </div>
           </div>
         </article>
