@@ -2,7 +2,7 @@
 // - 기본 비공개. 공개(public)면 프로필과 /collections/:id에 보인다 — 그때도 보는 사람이 볼 수 있는 프로젝트만
 // - 컬렉션에 넣으면 저장도 된다. 저장을 풀면 내 모든 컬렉션에서 빠진다. 컬렉션을 지워도 저장은 그대로
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { collectionItems, collections, saves } from '@lefa/db';
+import { collectionItems, collections, profiles, saves } from '@lefa/db';
 import { db } from './db';
 import { liveCover } from './published-media';
 import { galleryProjects } from './queries/projects';
@@ -92,3 +92,16 @@ export async function dropFromMyCollections(ownerId: string, projectId: string) 
   await db.execute(sql`delete from collection_items ci using collections c where c.id = ci.collection_id and c.owner_id = ${ownerId} and ci.project_id = ${projectId}`);
 }
 
+
+/** 프로필에 보이는 컬렉션 순서 (Library에서 바꾼다). 순서에 없는 컬렉션은 뒤에 (byOrder) */
+export async function collectionOrderOf(userId: string): Promise<string[]> {
+  const [p] = await db.select({ order: profiles.collectionOrder }).from(profiles).where(eq(profiles.userId, userId));
+  return p?.order ?? [];
+}
+
+/** 순서를 저장한다: 내 컬렉션만, 같은 것은 한 번만 */
+export async function setCollectionOrder(userId: string, ids: string[]) {
+  const want = [...new Set(ids.map(String))].filter(isUuid).slice(0, COLLECTION_LIMITS.perUser);
+  const mine = new Set(want.length ? (await db.select({ id: collections.id }).from(collections).where(and(inArray(collections.id, want), eq(collections.ownerId, userId)))).map((r) => r.id) : []);
+  await db.update(profiles).set({ collectionOrder: want.filter((id) => mine.has(id)) }).where(eq(profiles.userId, userId));
+}

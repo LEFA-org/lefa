@@ -36,6 +36,27 @@ export default {
     await anon.context().close();
     expect(project.includes('/projects/'), 'project url');
 
+    // 컬렉션 순서는 Library에서: 둘째를 만들면 앞에 생기고(최근 순) → 순서 바꾸기에서 처음 것을 위로 → 저장 → 다시 열어도 그대로
+    await p.goto(`${base}/library`, { waitUntil: 'networkidle' });
+    const strip = p.getByRole('region', { name: 'Collections' });
+    await strip.getByRole('button', { name: 'New collection' }).first().click();
+    const made = p.getByRole('dialog', { name: 'New collection' });
+    await made.getByLabel('Name').fill('Second shelf'); await made.getByRole('button', { name: 'Create' }).click();
+    await strip.getByText('Second shelf').waitFor({ timeout: 8000 });
+    const names = () => strip.locator('.lf-colcard b').allTextContents();
+    expect((await names()).join('|') === 'Second shelf|Castles to build', `unexpected first order: ${(await names()).join('|')}`);
+    await strip.getByRole('button', { name: 'Reorder' }).click();
+    const order = p.getByRole('dialog', { name: 'Reorder collections' });
+    await order.getByRole('button', { name: 'Move Castles to build', exact: true }).focus();
+    await p.keyboard.press('ArrowUp');
+    await order.getByRole('button', { name: 'Save order' }).click();
+    await p.getByText('Collection order saved').waitFor({ timeout: 8000 });
+    await p.reload({ waitUntil: 'networkidle' });
+    expect((await names()).join('|') === 'Castles to build|Second shelf', `the collection order was not saved: ${(await names()).join('|')}`);
+    // 포트폴리오에는 컬렉션이 없다
+    await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+    expect(!(await p.getByRole('region', { name: /^Collections/ }).count()), 'collections are on the Portfolio page');
+
     // 고객지원
     await p.goto(`${base}/settings/help`, { waitUntil: 'networkidle' });
     await p.getByLabel('What is it about?').selectOption({ label: 'Something isn’t working' });

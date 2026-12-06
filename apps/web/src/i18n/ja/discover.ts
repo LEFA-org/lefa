@@ -42,6 +42,7 @@ export const discover: Catalog = {
   'Use “Add to a collection” on a work to put it here.': '作品の「コレクションに追加」からここに追加できます。', 'Public collections show on your profile': '公開コレクションはプロフィールに表示されます',
   'Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.': '他の人が見られる作品だけが表示されます。コレクションを削除しても保存は解除されず、作品は保存済みに残ります。',
   'New collection': '新しいコレクション', 'Edit collection': 'コレクションを編集', Create: '作成', Name: '名前', 'Castles to build': '作りたいお城', Description: '説明', 'Who can see it': '公開範囲',
+  Reorder: '並べ替え', 'Reorder collections': 'コレクションを並べ替え', 'Public collections show on your profile in this order.': '公開コレクションはこの順番でプロフィールに表示されます。', 'Save order': '順番を保存', 'Collection order saved': 'コレクションの順番を保存しました',
   'Shown on your profile. Only works others can see appear in it.': 'プロフィールに表示されます。他の人が見られる作品だけが表示されます。', 'Only you.': '自分だけ。',
   'Add to a collection': 'コレクションに追加', 'No collections yet.': 'まだコレクションはありません。', 'New collection name': '新しいコレクション名', 'Adding saves it. Unsaving takes it out of every collection.': '追加すると保存もされます。保存を解除すると、すべてのコレクションから外れます。',
   // 作品カード

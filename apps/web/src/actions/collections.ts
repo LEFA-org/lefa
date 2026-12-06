@@ -2,4 +2,4 @@
 import type * as M from '@api/actions/collections';
 import { rpc } from '@/lib/api';
 export type { CollectionState } from '@api/actions/collections';
-export const { createCollection, updateCollection, deleteCollection, projectCollections, setProjectCollections } = rpc<typeof M>('collections');
+export const { createCollection, updateCollection, reorderCollections, deleteCollection, projectCollections, setProjectCollections } = rpc<typeof M>('collections');

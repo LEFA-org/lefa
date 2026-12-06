@@ -42,6 +42,7 @@ export const discover: Catalog = {
   'Use “Add to a collection” on a work to put it here.': '작품에서 “컬렉션에 담기”를 누르면 여기에 담겨요.', 'Public collections show on your profile': '공개 컬렉션은 프로필에 보여요',
   'Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.': '다른 사람이 볼 수 있는 작품만 거기에 나와요. 컬렉션을 삭제해도 저장은 풀리지 않아요. 작품은 저장함에 그대로 남아요.',
   'New collection': '새 컬렉션', 'Edit collection': '컬렉션 편집', Create: '만들기', Name: '이름', 'Castles to build': '만들고 싶은 성', Description: '설명', 'Who can see it': '공개 범위',
+  Reorder: '순서 바꾸기', 'Reorder collections': '컬렉션 순서 바꾸기', 'Public collections show on your profile in this order.': '공개 컬렉션은 이 순서대로 프로필에 보여요.', 'Save order': '순서 저장', 'Collection order saved': '컬렉션 순서를 저장했어요',
   'Shown on your profile. Only works others can see appear in it.': '프로필에 보여요. 다른 사람이 볼 수 있는 작품만 나와요.', 'Only you.': '나만 볼 수 있어요.',
   'Add to a collection': '컬렉션에 담기', 'No collections yet.': '아직 컬렉션이 없어요.', 'New collection name': '새 컬렉션 이름', 'Adding saves it. Unsaving takes it out of every collection.': '담으면 저장도 돼요. 저장을 풀면 모든 컬렉션에서 빠져요.',
   // 작품 카드

@@ -22,6 +22,14 @@ export async function updateCollection(id: string, input: Input): Promise<Collec
   return 'error' in r ? r : { ok: true };
 }
 
+/** Library에서 컬렉션 순서를 바꾼다. 공개 컬렉션은 이 순서대로 프로필에 보인다 */
+export async function reorderCollections(ids: string[]): Promise<CollectionState> {
+  const v = await getViewer(); if (!v) return { needLogin: true };
+  await c.setCollectionOrder(v.id, Array.isArray(ids) ? ids : []);
+  revalidatePath('/library'); revalidatePath('/', 'layout');
+  return { ok: true };
+}
+
 export async function deleteCollection(id: string): Promise<CollectionState> {
   const v = await getViewer(); if (!v) return { needLogin: true };
   const r = await c.deleteCollection(v.id, id); revalidatePath('/library');

@@ -1,7 +1,8 @@
 import { projectReachable } from '@api/lib/queries/shared';
 import { sql } from 'drizzle-orm';
 import { requireViewer } from '@api/lib/auth';
-import { collectionsOf } from '@api/lib/collections';
+import { collectionOrderOf, collectionsOf } from '@api/lib/collections';
+import { byOrder } from '@api/lib/order';
 import { db } from '@api/lib/db';
 import { catalog } from '@api/lib/parts/catalog';
 import { colorChoices } from '@api/lib/parts/colors-list';
@@ -36,7 +37,7 @@ export async function load({ sp }: LoadArgs) {
     if (sort === 'updated') items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     if (sort === 'title') items.sort((a, b) => a.title.localeCompare(b.title));
     const categories = [...new Set(all.map((p) => p.category).filter(Boolean))].sort();
-    return { tab, userId, counts: n, projects: items, categories, sort, filtered: items.length !== all.length, collections: await collectionsOf(userId, { viewerId: userId }) };
+    return { tab, userId, counts: n, projects: items, categories, sort, filtered: items.length !== all.length, collections: byOrder(await collectionsOf(userId, { viewerId: userId }), await collectionOrderOf(userId)) };
   }
   if (tab === 'posts') return { tab, userId, counts: n, posts: await savedPosts(userId) };
   if (tab === 'parts') {

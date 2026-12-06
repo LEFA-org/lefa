@@ -1,10 +1,8 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { media, profiles } from '@lefa/db';
 import { requireViewer } from '@api/lib/auth';
-import { collectionsOf } from '@api/lib/collections';
 import { db } from '@api/lib/db';
 import { profileLinksFrom } from '@api/lib/link-policy';
-import { byOrder } from '@api/lib/order';
 import { latestCover } from '@api/lib/queries/projects';
 import { mediaUrl } from '@api/lib/storage';
 import { projectListed, projectPublished } from '@api/lib/visibility';
@@ -29,7 +27,6 @@ export async function load() {
     state: (r.listed ? 'public' : !r.published ? 'draft' : r.visibility === 'unlisted' ? 'unlisted' : 'private') as WorkState,
   }));
   const banner = img(p!.coverMediaId) ?? (await latestCover(v.id))?.url ?? null;
-  const collections = byOrder(await collectionsOf(v.id, { viewerId: v.id }), p!.collectionOrder);
   return {
     me: { id: v.id, tone: toneFor(v.id) },
     profile: {
@@ -38,6 +35,6 @@ export async function load() {
       featured: p!.featuredProjectIds.filter((id) => works.some((w) => w.id === id && w.state === 'public')),
       worksSort: p!.worksSort, worksOrder: p!.worksOrder,
     },
-    works, collections,
+    works,
   };
 }

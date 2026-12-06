@@ -23,7 +23,6 @@ export const portfolio: Catalog = {
   // 作品の順番 · コレクション
   'Order of works': '作品の順番', 'Featured works always come first. The rest follow this order.': '代表作品が常に先頭で、残りはこの順番に並びます。',
   Custom: 'カスタム', 'Other public works show up here.': 'ほかの公開作品がここに表示されます。', 'Works in order': '作品の並び',
-  'Collections · {n}': 'コレクション · {n}', 'Group works you saved into collections. Public ones show on your profile.': '保存した作品をコレクションにまとめましょう。公開コレクションはプロフィールに表示されます。',
   'Collections in order': 'コレクションの並び', 'Edit {title}': '{title}を編集', 'unit:work': '作品{n}件',
   // Settings › Profile
   'Arrange your portfolio in Studio': 'Studioでポートフォリオを整える',

@@ -1,12 +1,10 @@
 import { GripVertical, ImageIcon, Plus, Search, X } from 'lucide-react';
 import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Button, Checkbox, Dialog, Field, IconButton, Input, NativeSelect, SegmentedControl, Tag } from 'ultima-ds';
-import { CollectionDialog } from '@/components/Collections';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { KIND, ProfileLinkList } from '@/components/ProfileLinks';
 import { useT } from '@/lib/i18n';
 import { checkLinkUrl, MAX_PROFILE_LINKS, PROFILE_KINDS } from '@api/lib/link-policy';
-import type { CollectionSummary } from '@api/lib/collections';
 import type { WorkState } from '@api/loaders/studio-portfolio';
 import type { Tone } from '@api/lib/view';
 import type { ProfileLink } from '@lefa/db';
@@ -198,35 +196,6 @@ export function WorksOrder({ works, sort, onSort, order, onOrder }: { works: Wor
           })}
         </ol>
       )}
-    </section>
-  );
-}
-
-// ── 컬렉션 (PF01): 프로필에 보이는 순서. 고치기 · 새로 만들기는 바로 저장된다 (Collections의 대화상자)
-
-export function CollectionsOrder({ list, onOrder }: { list: CollectionSummary[]; onOrder: (ids: string[]) => void }) {
-  const t = useT(); const [creating, setCreating] = useState(false); const [editing, setEditing] = useState<CollectionSummary | null>(null);
-  const s = useSortable('collections', list, (next) => onOrder(next.map((c) => c.id)));
-  return (
-    <section className="lf-panel lf-pf-card" aria-labelledby="pf-collections" data-pf-view="main">
-      <div className="lf-row lf-row--between">
-        <h2 id="pf-collections" className="lf-pf-card__title">{t('Collections · {n}', { n: list.length })}</h2>
-        <Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('New collection')}</Button>
-      </div>
-      {list.length === 0 ? <p className="lf-caption">{t('Group works you saved into collections. Public ones show on your profile.')}</p> : (
-        <ol className="lf-pf-rows" aria-label={t('Collections in order')}>
-          {list.map((c, i) => (
-            <li key={c.id} {...s.row(i)} className="lf-pf-row" aria-label={c.name}>
-              <button {...s.grip(i, t('Move {title}', { title: c.name }))}><GripVertical size={16} aria-hidden /></button>
-              <span className="lf-grow lf-stack" style={{ gap: 0, minWidth: 0 }}><b className="lf-clamp1 lf-pf-name">{c.name}</b><span className="lf-caption">{t.plural(c.count, 'work')}</span></span>
-              <Tag color="neutral">{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>
-              <Button size="sm" variant="ghost" aria-label={t('Edit {title}', { title: c.name })} onClick={() => setEditing(c)}>{t('Edit')}</Button>
-            </li>
-          ))}
-        </ol>
-      )}
-      <CollectionDialog open={creating} onOpenChange={setCreating} />
-      {editing && <CollectionDialog key={editing.id} open onOpenChange={(o) => { if (!o) setEditing(null); }} edit={editing} />}
     </section>
   );
 }

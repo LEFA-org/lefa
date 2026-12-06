@@ -63,12 +63,6 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
     const mine = new Set(want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectListed('projects')}`))).map((r) => r.id) : []);
     values.worksOrder = want.filter((id) => mine.has(id));
   }
-  // 프로필의 컬렉션 순서: 내 컬렉션만
-  if (form.get('collectionsSent')) {
-    const want = [...new Set(form.getAll('collectionOrder').map(String))].filter(isUuid).slice(0, MAX_ORDERED);
-    const mine = new Set(want.length ? (await db.select({ id: collections.id }).from(collections).where(and(inArray(collections.id, want), eq(collections.ownerId, v.id)))).map((r) => r.id) : []);
-    values.collectionOrder = want.filter((id) => mine.has(id));
-  }
   try { await db.update(profiles).set(values).where(eq(profiles.userId, v.id)); } catch (e) { if (isHandleConflict(e)) return { error: `@${handle} is taken.` }; throw e; }
   revalidatePath('/', 'layout');
   return { ok: true, message: 'Profile saved' };

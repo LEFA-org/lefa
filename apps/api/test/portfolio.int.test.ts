@@ -71,7 +71,7 @@ describe.skipIf(!url)('studio portfolio', () => {
     expect(state).toMatchObject({ [proj.a]: 'public', [proj.b]: 'public', [proj.c]: 'public', [proj.unlisted]: 'unlisted', [proj.private]: 'private', [proj.draft]: 'draft' });
     expect(state[proj.theirs]).toBeUndefined();
     expect(d.works.filter((w: { state: string }) => w.state === 'public').map((w: { id: string }) => w.id).slice(0, 3)).toEqual([proj.hidden, proj.c, proj.b]); // 최신순
-    expect(d.collections.map((c: { id: string }) => c.id).sort()).toEqual([col.one, col.two, col.three].sort());
+    expect(d.collections).toBeUndefined(); // 컬렉션은 Library에서 (순서도 거기서 바꾼다)
   });
 
   it('features only my listed works, up to three, in the order picked', async () => {
@@ -115,14 +115,20 @@ describe.skipIf(!url)('studio portfolio', () => {
     expect((await load('profile', `/@${who.owner.handle}`, { at: `@${who.owner.handle}` }, null)).data.featured.map((x: { id: string }) => x.id)).toEqual([proj.b, proj.a, proj.c]);
   });
 
-  it('orders collections (only mine) on the profile and in Studio', async () => {
-    expect(await save([['collectionsSent', '1'], ...many('collectionOrder', [col.three, col.theirs, col.one, col.two])])).toMatchObject({ ok: true });
-    expect((await stored()).collectionOrder).toEqual([col.three, col.one, col.two]);
-    expect((await load('studio-portfolio', '/studio/portfolio', {}, who.owner)).data.collections.map((c: { id: string }) => c.id)).toEqual([col.three, col.one, col.two]);
+  it('orders collections (only mine) from Library; the profile shows the public ones in that order', async () => {
+    const reorder = async (ids: string[], as: Who | null = who.owner) => wire.decode<{ data?: any }>(await (await web('/api/rpc/collections/reorderCollections', as, { method: 'POST', body: wire.encode([ids]), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()).data;
+    const library = async () => (await load('library', '/library', {}, who.owner)).data;
+    expect(await reorder([col.three, col.theirs, col.one, col.two])).toMatchObject({ ok: true });
+    expect((await stored()).collectionOrder).toEqual([col.three, col.one, col.two]); // 남의 것은 빠진다
+    expect((await library()).collections.map((c: { id: string }) => c.id)).toEqual([col.three, col.one, col.two]);
     // 남에게는 공개 컬렉션만, 그 순서로
     expect((await load('profile', `/@${who.owner.handle}`, { at: `@${who.owner.handle}` }, who.fan)).data.collections.map((c: { id: string }) => c.id)).toEqual([col.one, col.two]);
-    expect(await save([['collectionsSent', '1'], ...many('collectionOrder', [col.two, col.one])])).toMatchObject({ ok: true });
+    expect(await reorder([col.two, col.one])).toMatchObject({ ok: true });
     expect((await load('profile', `/@${who.owner.handle}`, { at: `@${who.owner.handle}` }, null)).data.collections.map((c: { id: string }) => c.id)).toEqual([col.two, col.one]);
+    expect((await library()).collections.map((c: { id: string }) => c.id)).toEqual([col.two, col.one, col.three]); // 순서에 없는 것은 뒤에
+    expect(await reorder([col.one], null)).toMatchObject({ needLogin: true });
+    expect(await reorder([col.one, col.theirs], who.fan)).toMatchObject({ ok: true }); // 남의 컬렉션(col.one)은 내 순서에 안 들어간다
+    expect((await stored(who.fan.id)).collectionOrder).toEqual([col.theirs]);
   });
 
   it('replaces the banner only with a real image, and keeps the old one when the file is wrong', async () => {
