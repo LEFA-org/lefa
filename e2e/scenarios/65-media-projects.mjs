@@ -30,7 +30,7 @@ export default {
     // 1. 빈 내 Media (MLS01c) — 프로젝트가 없다. 앞 시나리오(52 · 60)가 만든 것이 있으면 빈 화면 대신 탭과 "New project" 카드
     await p.goto(`${base}/studio/media`);
     await p.getByRole('heading', { name: 'Make your first video' }).or(p.locator('.lf-mpnew')).first().waitFor({ timeout: 15000 });
-    expect(await p.locator('.lf-mpcard').count() === 0, 'the new account already has projects');
+    const before = await p.locator('.lf-mpcard').count(); // 앞 시나리오(60)가 만든 프로젝트가 이미 있을 수 있다 — 아래 개수는 이 값에서 센다
     expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media', 'the Studio sidebar does not mark Media');
     await axe(p, 'dark /studio/media (empty)');
 
@@ -103,7 +103,7 @@ export default {
     const copyUrl = p.url(); expect(!copyUrl.includes(id), 'Duplicate did not open the copy');
     await p.goto(`${base}/studio/media`);
     await p.getByRole('heading', { name: 'Media', level: 1 }).waitFor();
-    expect(await p.locator('.lf-mpcard').count() === 2, `expected 2 project cards, got ${await p.locator('.lf-mpcard').count()}`);
+    expect(await p.locator('.lf-mpcard').count() === before + 2, `expected ${before + 2} project cards, got ${await p.locator('.lf-mpcard').count()}`);
     await axe(p, 'dark /studio/media (projects)');
     await shot(p, 'list');
 
@@ -136,7 +136,7 @@ export default {
     await p.getByRole('menuitem', { name: 'Delete' }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
     await p.getByText('Project deleted').first().waitFor({ timeout: 10000 });
-    await p.waitForFunction(() => document.querySelectorAll('.lf-mpcard').length === 0, null, { timeout: 10000 });
+    await p.waitForFunction((n) => document.querySelectorAll('.lf-mpcard').length === n, before, { timeout: 10000 });
     await p.goto(`${base}/studio/media/projects/${id}`); await p.getByText('Page not found').first().waitFor({ timeout: 10000 });
 
     expect(!a11y.length, `accessibility problems:\n${a11y.join('\n')}`);

@@ -54,7 +54,7 @@ export default {
     expect(await boxes.nth(0).isChecked() && await boxes.nth(1).isChecked(), 'ticking did not select the comments');
     const bar = q.getByRole('region', { name: 'Selected comments' });
     await bar.getByText('2 selected').waitFor();
-    await bar.getByRole('button', { name: 'Mark resolved' }).click();
+    await bar.getByRole('button', { name: 'Resolve', exact: true }).click();
     await q.getByRole('dialog').getByText('Their authors are told').waitFor();
     await shot(q, 'bulk');
     await q.getByRole('dialog').getByRole('button', { name: 'Resolve 2' }).click();

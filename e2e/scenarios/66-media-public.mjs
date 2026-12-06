@@ -51,6 +51,7 @@ export default {
       for (const n of NAMES) expect(await a.getByRole('heading', { name: n, exact: true }).count() === 1, `the intro has no ${n} card`);
       expect(/Free plan limits: \d+ videos and \d+ images a month/.test(await a.getByTestId('media-free-limits').innerText()), 'no free limits line');
       // 그림은 실제 파일이다 (깨진 그림이 없다), 영상이 없으니 재생 표시도 없다, 가짜 숫자가 없다
+      await a.locator('main img').evaluateAll((xs) => Promise.all(xs.map((x) => { x.loading = 'eager'; return x.decode().catch(() => {}); }))); // 아래쪽 그림은 lazy라 화면에 닿기 전엔 안 읽는다
       const imgs = await a.locator('main img').evaluateAll((xs) => xs.map((x) => ({ src: x.getAttribute('src'), ok: x.complete && x.naturalWidth > 0 })));
       expect(imgs.length >= 7 && imgs.every((x) => x.ok && x.src.startsWith('/media-lab/')), `the pictures did not all load: ${JSON.stringify(imgs.filter((x) => !x.ok))}`);
       expect(await a.locator('main .lf-mlp__card [class*="play"], main .lf-mlp__stack [class*="play"]').count() === 0, 'a still image carries a play badge');

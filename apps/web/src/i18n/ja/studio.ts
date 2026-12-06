@@ -187,14 +187,14 @@ export const studio: Catalog = {
   '{label} 3D view': '{label} の3D表示', 'Loading {label}': '{label} を読み込み中', 'Couldn’t load this version. Check your connection and try again.': 'このバージョンを読み込めませんでした。接続を確認して、もう一度お試しください。',
 
   // フィードバック
-  'Could not reply': '返信できませんでした', 'Could not update': '更新できませんでした', 'Marked resolved': '解決済みにしました', Reopened: '再オープンしました',
+  'Could not reply': '返信できませんでした', 'Could not update': '更新できませんでした', Reopened: '再オープンしました',
   '3D comments on all your works and posts': 'すべての作品と投稿の3Dコメント', 'Open|status': '未対応', Resolved: '解決済み', 'Needs review': '要確認',
   Where: '場所', 'All posts': 'すべての投稿', 'Work 3D tab only': '作品の3Dタブのみ', 'All versions': 'すべてのバージョン', Who: '投稿者', Anyone: 'すべて', Others: 'ほかの人', Me: '自分',
   When: '期間', 'Any time': 'すべての期間', 'Last {n} days': '過去{n}日',
   'Resolved {n} of {total}': '{total}件中{n}件を解決', 'Reopened {n} of {total}': '{total}件中{n}件を再オープン', 'Resolved {n}': '{n}件を解決', 'Reopened {n}': '{n}件を再オープン',
   One: '1件', 'The others are done; the ones left are still selected.': 'ほかは完了しました。残ったものは選択されたままです。',
   'No feedback here': 'ここにはフィードバックがありません', 'When someone pins a comment to a part of your model, it shows up here.': '誰かがあなたのモデルのパーツにコメントをピン留めすると、ここに表示されます。',
-  'Selected comments': '選択したコメント', '{n} selected': '{n}件を選択中', 'Mark resolved': '解決済みにする', Reopen: '再オープン', Clear: '選択解除',
+  'Selected comments': '選択したコメント', '{n} selected': '{n}件を選択中', Reopen: '再オープン', Clear: '選択解除',
   'Select #{n}': '#{n} を選択', 'Spot on the model': 'モデル上の一点', 'On a post': '投稿上', 'Check location': '位置を確認', Thread: 'スレッド',
   'Copy link': 'リンクをコピー', 'Link copied': 'リンクをコピーしました', 'Open post': '投稿を開く', 'Open work': '作品を開く',
   'Check location in 3D': '3Dで位置を確認', 'View location in 3D': '3Dで位置を見る',
