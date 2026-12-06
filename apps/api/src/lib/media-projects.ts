@@ -14,14 +14,22 @@ import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveMedia } from './media';
 import { MEDIA_CONFIG } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
-import { PHOTOS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
+import { PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
 import { mediaUrl, remove } from './storage';
 
-export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT';
+export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT' | 'LIMIT' | 'RATE_LIMITED';
 export type ProjectError = { error: string; code: ProjectErrorCode; revision?: number };
 export type ProjectResult<T extends object = object> = ({ ok: true } & T) | ProjectError;
 
 const NOT_FOUND: ProjectError = { error: 'That project wasn’t found.', code: 'NOT_FOUND' };
+/** 프로젝트 수 한도 (PROJECTS_MAX). 문장의 {n}은 화면이 채운다 */
+export const PROJECTS_LIMIT: ProjectError = { error: PROJECTS_FULL, code: 'LIMIT' };
+/** 한도에 닿았는지. 트랜잭션 안에서 부르면 같은 사람의 만들기 · 복제를 한 번에 하나씩 세운다 (동시에 와도 한도를 넘지 않게) */
+async function projectsFull(userId: string, x: Exec, lock = false) {
+  if (lock) await x.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`media-projects:${userId}`}, 0))`);
+  const [r] = await x.execute(sql`select count(*)::int as n from media_projects where owner_id = ${userId}`) as unknown as { n: number }[];
+  return (r?.n ?? 0) >= PROJECTS_MAX;
+}
 const STALE = () => sql`make_interval(secs => ${MEDIA_CONFIG.staleAfterMs / 1000})`;
 type Row = Record<string, unknown>;
 type Exec = Pick<typeof db, 'execute'>;
@@ -72,7 +80,7 @@ export async function listProjects(userId: string, o: ListOptions = {}): Promise
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const [rows, [n]] = await Promise.all([
     db.execute(sql`${CARD_SELECT} where mp.owner_id = ${userId} ${q ? sql`and mp.title ilike ${like}` : sql``} ${status ? sql`and mp.status = ${status}` : sql``}
-      order by ${ORDER[sort]} limit 200`) as unknown as Promise<Row[]>,
+      order by ${ORDER[sort]} limit ${PROJECTS_MAX}`) as unknown as Promise<Row[]>,
     db.execute(sql`select count(*)::int as n from media_projects where owner_id = ${userId}`) as unknown as Promise<{ n: number }[]>,
   ]);
   return { projects: rows.map(toCard), total: n?.n ?? 0, active };
@@ -168,6 +176,7 @@ const assetStatus = (ready: boolean, failed: boolean) => (ready ? 'ready' : fail
 export async function createProject(userId: string, raw: CreateInput, files?: FormData | null): Promise<ProjectResult<{ id: string; warnings: string[] }>> {
   const c = cleanCreate(raw);
   if ('error' in c) return { error: c.error, code: 'BAD_INPUT' };
+  if (await projectsFull(userId, db)) return PROJECTS_LIMIT; // 사진을 올리기 전에 먼저
   const i = c.input; const assets: Omit<AssetRow, 'projectId'>[] = []; const warnings: string[] = [];
   let workId: string | null = null; let modelRevisionId: string | null = null;
   if (i.source === 'work') {
@@ -198,11 +207,12 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     if (!assets.some((a) => a.status === 'ready')) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
   }
   const id = await db.transaction(async (tx) => {
+    if (await projectsFull(userId, tx, true)) return null;
     const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template) }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
     return p!.id;
   });
-  return { ok: true, id, warnings };
+  return id ? { ok: true, id, warnings } : PROJECTS_LIMIT;
 }
 
 /** 기대한 revision일 때만 바꾸고 revision을 올린다. 없으면 NOT_FOUND, 다르면 REVISION_CONFLICT (지금 revision과 함께) */
@@ -243,13 +253,15 @@ export async function linkWork(userId: string, id: unknown, workId: unknown, exp
 
 /**
  * 복제: 설정과 파일 목록을 그대로 (파일 자체는 같은 것을 가리킨다), 새 초안 · revision 1. 장면 그래프도 — 파일 행 id가 새로 생기니 스냅샷 안의 자산 id를 바꿔 끼운다.
- * snapshot을 주면 저장된 것 대신 그것을 (편집기의 "Keep mine as a copy" — 검증은 부르는 쪽이)
+ * snapshot을 주면 저장된 것 대신 그것을 (편집기의 "Keep mine as a copy" — 검증은 부르는 쪽이). 프로젝트 수 한도 · 한 시간 복제 횟수(LIMITS.mediaCopiesPerUser) 안에서
  */
 export async function duplicateProject(userId: string, id: unknown, snapshot?: unknown, suffix?: unknown): Promise<ProjectResult<{ id: string }>> {
   if (!isUuid(id)) return NOT_FOUND;
-  const copy = await db.transaction(async (tx) => {
+  if (await rateLimited(`media-copy:${userId}`, ...LIMITS.mediaCopiesPerUser)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
+  const copy = await db.transaction(async (tx): Promise<string | ProjectError> => {
     const [p] = await tx.select().from(mediaProjects).where(sql`${mediaProjects.id} = ${id} and ${mediaProjects.ownerId} = ${userId}`);
-    if (!p) return null;
+    if (!p) return NOT_FOUND;
+    if (await projectsFull(userId, tx, true)) return PROJECTS_LIMIT;
     const assets = await tx.select().from(mediaProjectAssets).where(sql`${mediaProjectAssets.projectId} = ${id}`);
     const ids = new Map(assets.map((a) => [a.id, randomUUID()]));
     const src = snapshot === undefined ? p.snapshot : snapshot;
@@ -260,7 +272,7 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;
   });
-  return copy ? { ok: true, id: copy } : NOT_FOUND;
+  return typeof copy === 'string' ? { ok: true, id: copy } : copy;
 }
 
 /** 지우기. 만드는 중인 작업이 있으면 BUSY. 이 프로젝트에 올린 파일은 다른 프로젝트(복제본)가 쓰지 않으면 함께 지운다. 작품 · 작품의 사진은 건드리지 않는다 */

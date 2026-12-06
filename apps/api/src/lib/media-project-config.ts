@@ -36,6 +36,10 @@ export const PROJECT_DURATIONS = [10, 20, 30] as const;
 export const TITLE_MAX = 120;
 /** 사진 · 동영상으로 시작할 때 한 번에 받는 파일 수 (크기 한도는 lib/media: 사진 20 MB · 동영상 100 MB) */
 export const PHOTOS_MAX = 20;
+/** 한 사람이 가질 수 있는 프로젝트 수 (만들기 · 복제 · "Keep mine as a copy"가 막는다). 내 Media 목록도 이만큼 보인다 */
+export const PROJECTS_MAX = 100;
+/** 그 한도에 닿았을 때 (화면은 {n}을 채운다) */
+export const PROJECTS_FULL = 'You’ve reached the limit of {n} projects. Delete one to make a new one.';
 
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
 export const isPurpose = (v: unknown): v is MediaPurpose => typeof v === 'string' && (PURPOSES as readonly string[]).includes(v);

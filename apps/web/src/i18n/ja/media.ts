@@ -178,6 +178,7 @@ export const media: Catalog = {
   'Photos and videos of your real builds work too. No 3D file needed.': '実物の作品の写真や動画でも使えます。3Dファイルは不要です。',
   'Renamed': '名前を変更しました',
   'Copy made': '複製しました',
+  'You’ve reached the limit of {n} projects. Delete one to make a new one.': 'プロジェクトは{n}個までです。新しく作るには、どれかを削除してください。',
   'Project deleted': 'プロジェクトを削除しました',
   'Rename project': 'プロジェクト名を変更',
   'Project name': 'プロジェクト名',

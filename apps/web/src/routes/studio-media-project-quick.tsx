@@ -23,6 +23,7 @@ import { useRouter } from '@/lib/navigation';
 import {
   QUICK_BACKGROUNDS, QUICK_BINDINGS, QUICK_LENGTHS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setLength, setMusic, setShown, setWork, shownBindings, type QuickBinding,
 } from '@api/lib/media-quick';
+import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { MEDIA_TEMPLATES, findTemplate, moveScene, sortedScenes, type MediaAspect, type MediaTemplateSlug, type OpError, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
 import type { load } from '@api/loaders/studio-media-project-quick';
 import '@/styles/media-quick.css';
@@ -80,7 +81,7 @@ export default function QuickCreate() {
   const copyFirst = async (next: ProjectSnapshot) => {
     await q.flush();
     const r = await saveMediaProjectAsCopy(d.project.id, s);
-    if (!r.ok) { toast({ title: t('The copy wasn’t made. Try again.'), tone: 'danger' }); return; }
+    if (!r.ok) { toast({ title: r.error ? t(r.error, { n: PROJECTS_MAX }) : t('The copy wasn’t made. Try again.'), tone: 'danger' }); return; }
     toast({ title: t('Copy saved. You can find it in Media.'), tone: 'success' });
     switchTemplate(next);
   };

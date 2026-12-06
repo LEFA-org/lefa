@@ -54,6 +54,8 @@ export const LIMITS = {
   commentsPerIp: [30, 60_000],
   // 분석 이벤트 (S0): 한 곳에서 1분 120번까지 — 사람이 누르는 속도로는 닿지 않는다
   eventsPerIp: [120, 60_000],
+  // Media Lab v2 프로젝트 복제 · "Keep mine as a copy": 한 사람이 한 시간에 30번 (프로젝트 수 한도는 media-project-config의 PROJECTS_MAX)
+  mediaCopiesPerUser: [30, 3_600_000],
 } as const satisfies Record<string, readonly [number, number]>;
 /** 변환을 기다리는 버전은 한 사람에 이만큼까지 */
 export const MAX_PENDING_CONVERSIONS = 5;

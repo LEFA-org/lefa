@@ -12,6 +12,7 @@ import { QueuePanel } from '@/components/media/Queue';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { PROJECTS_FULL, PROJECTS_MAX } from '@api/lib/media-project-config';
 import type { ProjectAsset, ProjectCard } from '@api/lib/media-projects';
 import type { load } from '@api/loaders/studio-media';
 
@@ -75,6 +76,7 @@ export function MyMedia({ d }: { d: Data }) {
         </section>
       )}
       <QueuePanel />
+      {d.total >= PROJECTS_MAX && <p className="lf-caption lf-row" role="note"><Info size={14} aria-hidden />{t(PROJECTS_FULL, { n: PROJECTS_MAX })}</p>}
 
       {empty ? <Empty hasSamples={d.hasSamples} /> : <>
         <div className="lf-row lf-row--between lf-row--wrap">

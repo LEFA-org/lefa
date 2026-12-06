@@ -14,8 +14,8 @@ export async function saveMediaProjectSnapshot(id: string, snapshot: unknown, ba
   return saveProjectSnapshot(v.id, id, snapshot, baseRevision);
 }
 
-/** 충돌 → "Keep mine as a copy": 내 편집을 새 프로젝트(복제)에 담는다. 원래 프로젝트는 그대로 */
-export async function saveMediaProjectAsCopy(id: string, snapshot: unknown, suffix?: string): Promise<{ ok: true; id: string } | { ok: false; code: 'not_found' | 'invalid' }> {
+/** 충돌 → "Keep mine as a copy": 내 편집을 새 프로젝트(복제)에 담는다. 원래 프로젝트는 그대로. 복제와 같은 한도 (프로젝트 수 limit · 한 시간 횟수 rate_limited — error는 화면에 보일 말) */
+export async function saveMediaProjectAsCopy(id: string, snapshot: unknown, suffix?: string): Promise<{ ok: true; id: string } | { ok: false; code: 'not_found' | 'invalid' | 'limit' | 'rate_limited'; error?: string }> {
   const v = await getViewer(); if (!v) return { ok: false, code: 'not_found' };
   if (tooLarge(JSON.stringify(snapshot ?? null))) return { ok: false, code: 'invalid' }; // 자동 저장과 같은 크기 한도
   const s = validateSnapshot(snapshot);
@@ -23,5 +23,6 @@ export async function saveMediaProjectAsCopy(id: string, snapshot: unknown, suff
   if (!isUuid(id) || !(await loadProjectSnapshot(v.id, id))) return { ok: false, code: 'not_found' };
   if (!(await assetsBelong(id, s.snapshot.assets))) return { ok: false, code: 'invalid' };
   const r = await duplicateProject(v.id, id, s.snapshot, suffix);
-  return 'ok' in r ? { ok: true, id: r.id } : { ok: false, code: 'not_found' };
+  if ('ok' in r) return { ok: true, id: r.id };
+  return r.code === 'LIMIT' ? { ok: false, code: 'limit', error: r.error } : r.code === 'RATE_LIMITED' ? { ok: false, code: 'rate_limited', error: r.error } : { ok: false, code: 'not_found' };
 }

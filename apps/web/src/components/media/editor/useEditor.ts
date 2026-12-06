@@ -137,10 +137,10 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
       writeDraft(o.projectId, null);
       setH((x) => resetHistory(x, c.remote.snapshot, c.remote.revision));
     },
-    /** 충돌 → 내 것을 복제로: 새 프로젝트에 담고 그리로 간다. 원래 프로젝트는 서버 것 그대로 */
-    keepCopy: async () => {
+    /** 충돌 → 내 것을 복제로: 새 프로젝트에 담고 그리로 간다. 원래 프로젝트는 서버 것 그대로. 안 되면 false 또는 보일 말(프로젝트 수 한도 · 횟수) */
+    keepCopy: async (): Promise<boolean | string> => {
       const r = await saveMediaProjectAsCopy(o.projectId, hr.current.present, o.copySuffix);
-      if (!r.ok) return false;
+      if (!r.ok) return r.error ?? false;
       writeDraft(o.projectId, null); conflictRef.current = null; setConflict(null);
       setH((x) => markSaved(x, x.present, x.baseRevision)); // 떠날 때 묻지 않게
       o.onCopied(r.id);
