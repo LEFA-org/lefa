@@ -1338,6 +1338,8 @@ export const mediaProjects = pgTable('media_projects', {
   modelRevisionId: uuid('model_revision_id').references(() => revisions.id, { onDelete: 'set null' }),
   visibility: text('visibility').$type<'private'>().notNull().default('private'),
   revision: integer('revision').notNull().default(1),
+  // 장면 그래프 (media-scene ProjectSnapshot). null이면 아직 저장 전 — 템플릿에서 만든다
+  snapshot: jsonb('snapshot').$type<unknown>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

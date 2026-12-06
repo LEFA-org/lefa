@@ -9,6 +9,9 @@ export default [
   // 조립 모드 (10-05): 화면 전체 (머리 · 바닥 없이)
   route('projects/:id/build', 'routes/project-build.tsx'),
 
+  // Media Lab v2 Quick Create (D4 MLQ01): 화면 전체 (Studio 사이드바 없이). MEDIA_LAB_V2가 꺼져 있으면 404
+  route('studio/media/projects/:id/quick', 'routes/studio-media-project-quick.tsx'),
+
   layout('routes/auth.tsx', [
     route('login', 'routes/login.tsx'),
     route('signup', 'routes/signup.tsx'),

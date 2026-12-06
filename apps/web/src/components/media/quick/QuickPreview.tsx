@@ -1,0 +1,178 @@
+// Quick Create 미리보기 (D4 MLQ01 · MLM02): evaluate(snapshot, frame) 한 프레임을 그린다 — 카메라 · 배경 · 조립 단계는 3D 뷰어(기존 Media Lab의 loadModel · 바닥 그림자),
+// 글자는 출력 비율 상자 위의 HTML (안전영역 상자 기준 0..1). 재생은 실제 속도(fps), 끝에서 멈춘다. 끌어서 돌리기는 끈다 — 카메라는 템플릿이 정한다
+import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import type { PartsFile } from '@lefa/model-package';
+import { IconButton } from '@/ui';
+import { useT, type T } from '@/lib/i18n';
+import { loadModel, type LoadedModel } from '@/lib/media/model';
+import { BACKGROUNDS } from '@/lib/media/labels';
+import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { fitInside, type Size } from '@api/lib/media-layout';
+import { assemblyStep } from '@api/lib/media-quick';
+import { evaluate, safeZoneRect, sceneAt, sortedScenes, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+
+type Render = typeof import('@/lib/media/render');
+export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null };
+export type PreviewHandle = { seek: (frame: number) => void; pause: () => void };
+type Props = { snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean };
+
+export const formatter = (t: T): TextFormatter => (v) => {
+  switch (v.binding) {
+    case 'custom': case 'title': return v.text;
+    case 'creator': return t('by {name}', { name: v.text });
+    case 'part-count': return t('{n} parts', { n: t.num(v.count) });
+    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit}`;
+    case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
+  }
+};
+export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPreview({ snapshot, files, title, safeZone, grid, compact }, ref) {
+  const t = useT();
+  const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
+  const [frame, setFrame] = useState(0); const [playing, setPlaying] = useState(false);
+  const [box, setBox] = useState<Size>({ width: 1, height: 1 });
+  const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
+  const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
+  const images = useRef(new Map<string, HTMLImageElement>()); const [imgTick, setImgTick] = useState(0);
+  const format = useMemo(() => formatter(t), [t]);
+  const output = useMemo(() => { const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect]; return { width: w, height: h }; }, [snapshot.aspect]);
+  const last = Math.max(0, snapshot.durationFrames - 1);
+  const f = Math.min(frame, last);
+
+  // 모델 자산 (장면이 쓰는 첫 모델) → 준비된 버전이 있으면 불러온다
+  const modelId = sortedScenes(snapshot.scenes).find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0] ?? null;
+  const revisionId = modelId ? files[modelId]?.revisionId ?? null : null;
+  useEffect(() => {
+    if (!revisionId) { setModelState('none'); return; }
+    let gone = false; let loaded: LoadedModel | null = null; const ac = new AbortController(); setModelState('loading');
+    (async () => {
+      try {
+        const rp = import('@/lib/media/render');
+        const pp = fetch(`/api/revisions/${revisionId}/parts.json`, { signal: ac.signal }).then((r) => (r.ok ? r.json() as Promise<PartsFile> : null)).catch(() => null);
+        const got = await loadModel(host.current!, revisionId, { signal: ac.signal });
+        if (gone) { got.viewer.dispose(); return; }
+        loaded = got;
+        const [r, parts] = await Promise.all([rp, pp]);
+        if (gone) return;
+        const m = loaded; m.viewer.controls.enabled = false; m.viewer.autoRotate = false;
+        const instances = (parts?.instances ?? []).map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform }));
+        setModel({ m, info: { bounds: m.bounds, instances }, steps: instances.map((i) => i.step), r }); setModelState('ready');
+      } catch { if (!gone) setModelState('error'); }
+    })();
+    return () => { gone = true; ac.abort(); loaded?.viewer.dispose(); setModel(null); };
+  }, [revisionId]);
+
+  // 사진 장면의 그림
+  useEffect(() => {
+    for (const a of snapshot.assets) {
+      const url = files[a.id]?.url; if (a.kind !== 'image' || !url || images.current.has(a.id)) continue;
+      const img = new Image(); img.onload = () => setImgTick((n) => n + 1); img.src = url; images.current.set(a.id, img);
+    }
+  }, [snapshot.assets, files]);
+
+  // 상자 크기: 출력 비율 그대로, 쓸 수 있는 칸 안에서
+  useEffect(() => {
+    const el = wrap.current; if (!el) return;
+    const fit = () => {
+      const cs = getComputedStyle(el); const px = (v: string) => parseFloat(v) || 0;
+      const w = el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight); const h = el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
+      setBox(fitInside(output, { width: Math.max(120, w), height: Math.max(160, h) }));
+    };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, [output]);
+
+  // 이 프레임
+  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format }), [snapshot, f, model, modelId, format]);
+  const evRef = useRef(ev); evRef.current = ev;
+
+  const draw = () => {
+    const c = shown.current; const e = evRef.current; if (!c || !e) return;
+    const gl = model?.m.viewer.renderer.domElement;
+    const s = gl && gl.width && gl.height ? { width: gl.width, height: gl.height } : { width: Math.round(box.width * 2), height: Math.round(box.height * 2) };
+    if (c.width !== s.width || c.height !== s.height) { c.width = s.width; c.height = s.height; }
+    const ctx = c.getContext('2d')!; const bg = BACKGROUNDS[e.environment.background];
+    ctx.clearRect(0, 0, s.width, s.height); bg.paint(ctx, s);
+    if (e.kind === 'media') {
+      const img = e.media?.assetId ? images.current.get(e.media.assetId) : null;
+      if (img?.complete && img.naturalWidth) {
+        const k = Math.max(s.width / img.naturalWidth, s.height / img.naturalHeight) * (e.media?.zoom ?? 1);
+        const w = img.naturalWidth * k, h = img.naturalHeight * k;
+        ctx.drawImage(img, (s.width - w) / 2, (s.height - h) / 2, w, h);
+      }
+    } else if (model && gl) {
+      model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' });
+    }
+  };
+  const drawRef = useRef(draw); drawRef.current = draw;
+
+  // 카메라 · 조립 단계를 뷰어에, 다 그리면 합성
+  useEffect(() => {
+    if (!model || !ev) { draw(); return; }
+    const v = model.m.viewer;
+    v.onFrame = () => drawRef.current();
+    if (ev.kind === 'model' && ev.camera) {
+      v.setCamera({ position: ev.camera.position, target: ev.camera.target, fov: ev.camera.fov }, 0);
+      v.setStep(assemblyStep(model.steps, ev.model));
+    }
+    v.controls.dispatchEvent({ type: 'change' });
+    draw();
+    if (playing) return;
+    // 멈춰 있을 때: 크기가 바뀐 뒤 뷰어가 한 번 더 그린 것으로 다시 합성 (대화상자 · 창 크기 변화)
+    const id = setTimeout(() => { v.controls.dispatchEvent({ type: 'change' }); }, 120);
+    return () => clearTimeout(id);
+  }, [ev, model, box, imgTick, playing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 재생: 실제 속도, 끝에서 멈춘다
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0; const t0 = performance.now(); const from = f >= last ? 0 : f;
+    const step = () => {
+      const n = from + Math.floor(((performance.now() - t0) / 1000) * snapshot.fps);
+      if (n >= last) { setFrame(last); setPlaying(false); return; }
+      setFrame(n); raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
+  }, [playing, snapshot.fps]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useImperativeHandle(ref, () => ({ seek: (n) => { setPlaying(false); setFrame(Math.max(0, Math.round(n))); }, pause: () => setPlaying(false) }), []);
+  const scenes = sortedScenes(snapshot.scenes);
+  const at = sceneAt(snapshot, f)?.index ?? 0;
+  const jump = (d: -1 | 1) => { setPlaying(false); const s = scenes[Math.max(0, Math.min(scenes.length - 1, at + d))]; if (s) setFrame(d < 0 && f > (scenes[at]?.startFrame ?? 0) ? scenes[at]!.startFrame : s.startFrame); };
+  const z = safeZoneRect(snapshot.aspect);
+
+  return (
+    <div className="lf-mq-preview" data-compact={compact || undefined}>
+      <div className="lf-mq-preview__wrap" ref={wrap}>
+        <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
+          data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}>
+          <canvas ref={shown} className="lf-mq-preview__canvas" role="img" aria-label={t('Preview of {title}', { title })} />
+          <div ref={host} className="lf-mq-preview__gl" aria-hidden />
+          {grid && <span className="lf-mq-preview__grid" aria-hidden />}
+          {safeZone && <span className="lf-mq-preview__safe" aria-hidden style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%` }} />}
+          <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
+            {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
+              <li key={o.clipId} style={{
+                left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity,
+                color: o.textStyle?.color, fontWeight: o.textStyle?.weight, textAlign: o.textStyle?.align, fontSize: `calc(${(o.textStyle?.size ?? 40) / 10.8} * 1cqmin)`,
+              }}>{o.text}</li>
+            ))}
+          </ul>
+          {modelState === 'loading' && ev?.kind === 'model' && <div className="lf-mq-preview__cover" role="status"><Loader2 size={20} className="lf-spin" aria-hidden />{t('Loading the 3D model…')}</div>}
+          {modelState === 'error' && ev?.kind === 'model' && <div className="lf-mq-preview__cover" role="alert">{t('Couldn’t load the 3D model. Check your connection and try again.')}</div>}
+          {modelState === 'none' && ev?.kind === 'model' && <div className="lf-mq-preview__cover">{t('The 3D model isn’t ready yet.')}</div>}
+        </div>
+      </div>
+      <div className="lf-mq-transport">
+        <span className="lf-mq-transport__time"><b>{timecode(f, snapshot.fps)}</b> / {timecode(snapshot.durationFrames, snapshot.fps)}<span className="lf-mq-transport__frame"> · {t('frame {n}', { n: f })}</span></span>
+        <span className="lf-mq-transport__buttons">
+          <IconButton aria-label={t('Previous scene')} variant="ghost" icon={<SkipBack size={18} />} onClick={() => jump(-1)} />
+          <IconButton aria-label={playing ? t('Pause') : t('Play')} variant="secondary" icon={playing ? <Pause size={18} /> : <Play size={18} />} onClick={() => setPlaying((p) => !p)} />
+          <IconButton aria-label={t('Next scene')} variant="ghost" icon={<SkipForward size={18} />} onClick={() => jump(1)} />
+        </span>
+        <input className="lf-mq-transport__scrub" type="range" min={0} max={last} value={f} aria-label={t('Position in the video')} onChange={(e) => { setPlaying(false); setFrame(Number(e.currentTarget.value)); }} />
+      </div>
+    </div>
+  );
+});
