@@ -2,7 +2,7 @@
 // 미리보기와 내보내기가 같이 쓰는 evaluate(snapshot, frame)가 부품 수에 따라 얼마나 걸리는지, 자동 저장 크기가 부품 수와 상관없이 작은지.
 // 한도는 넉넉하게 (CI · 느린 노트북에서도 흔들리지 않게) — 실제 수치는 MEDIA_PERF_PRINT=1로 찍고 ~/Downloads/LEFA_MediaLab_perf.md에 적는다.
 // 브라우저(WebGL) 쪽 수치는 scripts/media-perf.mjs가 잰다.
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { EDITOR_CONFIG } from '../src/lib/media-editor-config';
 import { MEDIA_TEMPLATES, buildProjectFromTemplate, evaluate, type MediaTemplateSlug, type ModelInfo } from '../src/lib/media-scene';
 import { rng } from './media-scene-fixture';
@@ -49,7 +49,7 @@ describe('media lab v2 scene evaluation cost (W1-E perf fixtures)', () => {
       }
     });
   }
-  it.runIf(print)('prints the measured numbers', () => {
-    console.log(['| parts | steps | template | first frame ms | play ms/frame | scrub ms/frame | snapshot KB |', '|---|---|---|---|---|---|---|', ...rows].join('\n'));
+  afterAll(() => {
+    if (print) console.log(['| parts | steps | template | first frame ms | play ms/frame | scrub ms/frame | snapshot KB |', '|---|---|---|---|---|---|---|', ...rows].join('\n'));
   });
 });
