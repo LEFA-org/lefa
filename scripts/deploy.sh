@@ -149,7 +149,7 @@ deploy)
     say "LDraw 부품 라이브러리 내려받기 → $LD"
     # 임시 폴더는 대상과 같은 디스크에 둔다 (/tmp는 작을 수 있다). 풀다가 실패하면 치우고 디스크 상태를 보여 준다
     # 앞서 /tmp에서 풀다 멈춘 찌꺼기(complete.zip이 든 폴더)가 있으면 치운다
-    find /tmp -maxdepth 2 -name complete.zip -user "$(id -u)" 2>/dev/null | while read -r z; do rm -rf "$(dirname "$z")"; done
+    find /tmp -maxdepth 2 -name complete.zip -user "$(id -u)" 2>/dev/null | while read -r z; do rm -rf "$(dirname "$z")"; done || true # find가 읽을 수 없는 폴더에서 1을 돌려줘도 멈추지 않는다
     df -h "$DIR/shared" | tail -n 1
     mkdir -p "$DIR/shared"; LDT="$(mktemp -d "$DIR/shared/.ldraw.XXXXXX")"
     ldfail() { echo "디스크 여유:"; df -h "$DIR/shared" | tail -n 1; rm -rf "$LDT"; die "$1"; }
