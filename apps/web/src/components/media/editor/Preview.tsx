@@ -1,0 +1,136 @@
+// Media Lab v2 편집기 미리보기 (MLE01 가운데 · MLM03 위): evaluate(snapshot, frame) 하나로 그린다 — 앞 프레임의 상태가 없으니 어디로 스크럽해도 같은 그림.
+// 3D는 지금의 뷰어(lib/media/model · loadModel)를 그대로 — 카메라는 evaluate가 정하고(끌어서 돌리지 않는다), 배경 · 사진 · 글자는 그 위아래의 HTML.
+// 부품 애니메이션(조립 · 분해 · 강조)은 뷰어의 setInstanceStates가 있으면 그것으로 (내보내기 쪽이 뷰어에 더한다 — 없으면 카메라만 움직인다)
+import { Box, Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { PartsFile } from '@lefa/model-package';
+import { fitInside, type Size } from '@api/lib/media-layout';
+import { MEDIA_CONFIG } from '@api/lib/media-config';
+import type { ProjectDetail } from '@api/lib/media-projects';
+import { evaluate, safeZoneRect, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+import { useT, type T } from '@/lib/i18n';
+import { BACKGROUNDS } from '@/lib/media/labels';
+import type { LoadedModel } from '@/lib/media/model';
+
+type InstanceStates = FrameState extends { model: infer M } ? (M extends { instances: infer I } ? I : never) : never;
+type AnimatedViewer = { setInstanceStates?: (states: InstanceStates | null, highlight?: { ids: string[]; dimOthers: number; amount: number } | null) => void };
+
+/** 글자 바인딩의 화면 문구 (미리보기와 내보내기가 같은 문구를 써야 한다 — 내보내기도 t()로 같은 키를) */
+export const textFormatter = (t: T): TextFormatter => (v: BindingValue) => {
+  switch (v.binding) {
+    case 'custom': case 'title': return v.text;
+    case 'creator': return t('by {name}', { name: v.text });
+    case 'part-count': return t.plural(v.count, 'part');
+    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit}`;
+    case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
+  }
+};
+
+type Props = {
+  snapshot: ProjectSnapshot; frame: number;
+  project: Pick<ProjectDetail, 'title' | 'model' | 'assets'>;
+  /** 모델 파일 id (snapshot.assets의 'model') */
+  modelAssetId: string | null;
+  safeZone: boolean; grid: boolean;
+  /** 휴대폰: 상자 높이를 화면 높이의 이 비율까지 */
+  maxHeightVh?: number;
+  onModel?: (bounds: Bounds | null) => void;
+};
+
+export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid, maxHeightVh, onModel }: Props) {
+  const t = useT();
+  const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Size>({ width: 1, height: 1 });
+  const [model, setModel] = useState<{ loaded: LoadedModel; info: ModelInfo } | null>(null);
+  const loaded = useRef<LoadedModel | null>(null);
+  const [state, setState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
+  const [pct, setPct] = useState(0);
+  const revisionId = project.model?.state === 'ready' ? project.model.revisionId : null;
+  const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect];
+
+  // 상자: 칸 안에서 출력 비율 그대로
+  useEffect(() => {
+    const el = wrap.current; if (!el) return;
+    const fit = () => {
+      const maxH = maxHeightVh ? (innerHeight * maxHeightVh) / 100 : el.clientHeight;
+      setBox(fitInside({ width: w, height: h }, { width: Math.max(80, el.clientWidth - 24), height: Math.max(120, maxH - 24) }));
+    };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, [w, h, maxHeightVh]);
+
+  // 모델: 고정한 버전을 한 번 불러온다 (부품 목록은 애니메이션 순서용)
+  useEffect(() => {
+    if (!revisionId || !host.current) { setState('none'); return; }
+    let gone = false; const ac = new AbortController();
+    setState('loading'); setPct(0);
+    (async () => {
+      try {
+        const { loadModel } = await import('@/lib/media/model');
+        const [m, parts] = await Promise.all([
+          loadModel(host.current!, revisionId, { signal: ac.signal, onProgress: (f) => !gone && setPct(Math.round(f * 100)) }),
+          fetch(`/api/revisions/${revisionId}/parts.json`, { signal: ac.signal }).then((r) => (r.ok ? (r.json() as Promise<PartsFile>) : null)).catch(() => null),
+        ]);
+        if (gone) { m.viewer.dispose(); return; }
+        m.viewer.controls.enabled = false; m.viewer.autoRotate = false; // 카메라는 장면이 정한다
+        const instances = (parts?.instances ?? []).map((i) => ({ id: i.id, step: (i as { step?: number | null }).step ?? null, submodel: (i as { submodel?: number | null }).submodel ?? null, transform: i.transform }));
+        loaded.current = m; setModel({ loaded: m, info: { bounds: m.bounds, instances } }); setState('ready'); onModel?.(m.bounds);
+      } catch (e) {
+        if (!gone && !(e instanceof DOMException && e.name === 'AbortError')) setState('error');
+      }
+    })();
+    return () => { gone = true; ac.abort(); loaded.current?.viewer.dispose(); loaded.current = null; setModel(null); onModel?.(null); };
+  }, [revisionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const format = useMemo(() => textFormatter(t), [t]);
+  const fs = useMemo(() => {
+    const models = model && modelAssetId ? { [modelAssetId]: model.info } : undefined;
+    return evaluate(snapshot, frame, { ...(models ? { models } : {}), format });
+  }, [snapshot, frame, model, modelAssetId, format]);
+
+  // 3D: 이 프레임의 카메라 · 부품 상태
+  useEffect(() => {
+    const v = model?.loaded.viewer; if (!v || !fs?.camera) return;
+    v.setCamera({ position: fs.camera.position, target: fs.camera.target, fov: fs.camera.fov });
+    const anim = v as unknown as AnimatedViewer;
+    anim.setInstanceStates?.(fs.model?.instances ?? null, fs.model?.highlight ?? null);
+  }, [fs, model]);
+
+  if (!fs) return null;
+  const urlOf = (id: string | null) => (id ? project.assets.find((a) => a.id === id)?.url ?? null : null);
+  const scale = Math.min(box.width, box.height) / 1080; // 글자 크기는 짧은 변 1080 기준
+  const tr = fs.transition;
+  const enter = tr ? tr.progress : 1;
+  const content: CSSProperties = !tr ? {} : tr.type === 'slide' ? { transform: `translateX(${(1 - enter) * 100}%)` } : tr.type === 'zoom' ? { opacity: enter, transform: `scale(${0.85 + 0.15 * enter})` } : { opacity: enter };
+  const fromBg = tr?.from ? BACKGROUNDS[tr.from.environment.background].swatch : BACKGROUNDS[fs.environment.background].swatch;
+  const media = fs.media; const mediaUrl = urlOf(media?.assetId ?? null);
+  const z = safeZoneRect(snapshot.aspect);
+  const pctOf = (n: number) => `${n * 100}%`;
+  const label = t('Preview of {title}, frame {frame}', { title: project.title, frame: fs.frame });
+
+  return (
+    <div className="lf-mle-preview" ref={wrap}>
+      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}>
+        <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
+          {fs.kind === 'media' && (mediaUrl
+            ? <img src={mediaUrl} alt="" className="lf-mle-preview__media" style={{ transform: `scale(${media?.zoom ?? 1})` }} />
+            : <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{t('No photo in this scene')}</span>)}
+          <div ref={host} className="lf-mle-preview__gl" hidden={fs.kind !== 'model'} />
+          {fs.kind === 'model' && state === 'none' && <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{project.model?.state === 'converting' ? t('The 3D model is still being prepared.') : t('No 3D model in this project')}</span>}
+          {fs.kind === 'model' && state === 'loading' && <span className="lf-mle-preview__empty" role="status"><Loader2 size={18} className="lf-spin" aria-hidden />{t('Loading the 3D model…')} {pct > 0 && pct < 100 ? `${pct}%` : ''}</span>}
+          {fs.kind === 'model' && state === 'error' && <span className="lf-mle-preview__empty" role="alert">{t('Couldn’t load the 3D model. Check your connection and try again.')}</span>}
+        </div>
+        {fs.overlays.map((ov) => (
+          <div key={ov.clipId} className="lf-mle-preview__overlay" style={{
+            left: pctOf(ov.box?.x ?? 0), top: pctOf(ov.box?.y ?? 0), width: pctOf(ov.box?.w ?? 1), height: pctOf(ov.box?.h ?? 1), opacity: ov.opacity,
+            ...(ov.kind === 'text' && ov.textStyle ? { color: ov.textStyle.color, fontSize: ov.textStyle.size * scale, fontWeight: ov.textStyle.weight, textAlign: ov.textStyle.align } : {}),
+            ...(ov.kind === 'shape' ? { background: 'currentColor', borderRadius: ov.shape === 'ellipse' ? '50%' : 0 } : {}),
+          }}>
+            {ov.kind === 'text' ? ov.text : ov.kind === 'image' && urlOf(ov.assetId) ? <img src={urlOf(ov.assetId)!} alt="" /> : null}
+          </div>
+        ))}
+        {grid && <div className="lf-mle-preview__grid" aria-hidden />}
+        {safeZone && <div className="lf-mle-preview__safe" aria-hidden style={{ left: pctOf(z.x), top: pctOf(z.y), width: pctOf(z.w), height: pctOf(z.h) }} />}
+      </div>
+    </div>
+  );
+}
