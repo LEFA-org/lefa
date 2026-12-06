@@ -96,7 +96,10 @@ describe('media quick create edits', () => {
     expect(r.snapshot.work.title).toBe('My own title');
     expect(musicOf(r.snapshot)).toBe('a1');
     expect(r.snapshot.durationFrames).toBe(s.durationFrames);
-    expect(r.snapshot.tracks).toBe(s.tracks);
+    // 글자는 그대로, 템플릿 글자색만 새 밝은 배경에 맞춘다
+    const plain = (x: ProjectSnapshot) => x.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c, textStyle: c.textStyle && { ...c.textStyle, color: '' } })) }));
+    expect(plain(r.snapshot)).toEqual(plain(s));
+    expect(r.snapshot.tracks.flatMap((t) => t.clips).filter((c) => c.type === 'text').every((c) => c.textStyle!.color === '#161616')).toBe(true);
     expect(r.kept).toEqual(expect.arrayContaining(['text', 'music', 'assets', 'work-info']));
     expect(r.reset).toEqual(expect.arrayContaining(['scenes', 'camera', 'background']));
     valid(r.snapshot);

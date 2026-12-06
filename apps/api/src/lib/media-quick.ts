@@ -2,7 +2,7 @@
 // ops.ts처럼 새 스냅샷을 돌려주고, 규칙을 어기면 바꾸지 않고 이유를 돌려준다. 사용자의 글자 · 음원은 끄기 전에는 지우지 않는다
 import { MEDIA_CONFIG } from './media-config';
 import {
-  addClip, addTrack, applyTemplate, createClip, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, removeClip, resetHistory, safeZoneRect, sameContent, secondsToFrames, setSceneDuration, sortedScenes, uniqueId,
+  addClip, addTrack, applyTemplate, createClip, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, readableOn, removeClip, resetHistory, safeZoneRect, sameContent, secondsToFrames, setSceneDuration, sortedScenes, textColorOn, uniqueId,
   type Box, type History, type MediaAspect, type MediaBackground, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type TemplatePart, type TextBinding, type WorkInfo,
 } from './media-scene';
 
@@ -16,8 +16,6 @@ export type QuickBinding = (typeof QUICK_BINDINGS)[number];
 /** 자동 저장을 기다리는 시간 (ms) */
 export const AUTOSAVE_DELAY_MS = 800;
 
-const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
-const TEXT_ON = { dark: '#ffffff', light: '#161616' } as const;
 const ok = (snapshot: ProjectSnapshot): OpResult => ({ ok: true, snapshot });
 
 /** 작품 이름 · 창작자 이름 (글자는 이 값에 묶여 있어 모든 장면이 같이 바뀐다) */
@@ -31,10 +29,7 @@ export function setWork(s: ProjectSnapshot, patch: Partial<Pick<WorkInfo, 'title
 
 /** 모든 장면의 배경. 템플릿이 정한 글자색(흰색 · 검정)은 배경에 맞춰 같이 바꾼다 — 사용자가 고른 다른 색은 그대로 */
 export function setBackground(s: ProjectSnapshot, bg: MediaBackground): OpResult {
-  const color = DARK.includes(bg) ? TEXT_ON.dark : TEXT_ON.light;
-  const tracks = s.tracks.map((t) => (t.type !== 'text' ? t : {
-    ...t, clips: t.clips.map((c) => (c.textStyle && (c.textStyle.color === TEXT_ON.dark || c.textStyle.color === TEXT_ON.light) ? { ...c, textStyle: { ...c.textStyle, color } } : c)),
-  }));
+  const tracks = s.tracks.map((t) => (t.type !== 'text' ? t : { ...t, clips: t.clips.map((c) => readableOn(c, bg)) }));
   return ok({ ...s, scenes: s.scenes.map((sc) => ({ ...sc, environment: { ...sc.environment, background: bg } })), tracks });
 }
 export const backgroundOf = (s: ProjectSnapshot): MediaBackground => sortedScenes(s.scenes)[0]?.environment.background ?? 'studio_dark';
@@ -118,7 +113,7 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
     id: uniqueId(s, `text-${binding}`), type: 'text', startFrame: start, durationFrames: end - start,
     fadeInFrames: Math.min(secondsToFrames(0.3, s.fps), Math.floor((end - start) / 3)),
     box: slotBox(s.aspect, slot), text: { binding, content: '' },
-    textStyle: { size: st.size, weight: st.weight, color: DARK.includes(backgroundOf(s)) ? TEXT_ON.dark : TEXT_ON.light, align: 'left' },
+    textStyle: { size: st.size, weight: st.weight, color: textColorOn(backgroundOf(s)), align: 'left' },
   });
   const slotTrack = s.tracks.find((t) => t.id === `track-text-${slot}`);
   if (slotTrack) { const r = addClip(s, slotTrack.id, clip); if (r.ok) return r; }
