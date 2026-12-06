@@ -124,7 +124,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
               {MEDIA_TEMPLATES.map((x) => <option key={x.slug} value={x.slug}>{t(x.name)}</option>)}
             </NativeSelect>
             <Button size="sm" variant="secondary" disabled={!look || look === current}
-              onClick={() => { if (look) { replace(applyTemplateLook(s, sc.id, look)); setLook(''); } }}>{t('Apply')}</Button>
+              onClick={() => { if (look) { replace(applyTemplateLook(s, sc.id, look)); setLook(''); } }}>{t.ctx('Apply', 'look')}</Button>
           </span>
         </div>
         <p className="lf-caption lf-mle-scn-note">{t('Uses the template’s background, camera move and transition for this scene only. Text, music and other scenes stay.')}</p>

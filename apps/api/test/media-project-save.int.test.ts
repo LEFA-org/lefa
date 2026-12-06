@@ -87,6 +87,13 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
   describe('flag on', () => {
     beforeAll(() => { process.env.MEDIA_LAB_V2 = '1'; });
 
+    it('credits the owner of the linked work (a sample work, not the person using it)', async () => {
+      const { id } = await create(who.a); // a owns the work; hand the project to b, who is only using the work (like a sample)
+      await db.update(t.mediaProjects).set({ ownerId: who.b.id }).where(o.eq(t.mediaProjects.id, id));
+      const first = await load(id, who.b);
+      expect((first.data.snapshot as ProjectSnapshot).work).toMatchObject({ creator: 'MPS a' }); // b is the viewer, a owns the work
+    });
+
     it('opens with a template snapshot, saves with revision + 1, and loads what was saved', async () => {
       const { id } = await create(who.a);
       const first = await load(id, who.a);

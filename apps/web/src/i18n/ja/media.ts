@@ -210,6 +210,8 @@ export const media: Catalog = {
   'BrickLink Studio (.io) or LDraw (.ldr, .mpd) files.': 'BrickLink Studio(.io)またはLDraw(.ldr、.mpd)ファイルです。',
   'Your real build, filmed or photographed. No 3D file needed.': '実物の作品を撮った写真や動画です。3Dファイルは不要です。',
   'Start from a ready-made model to see how it works.': '用意されたモデルから始めて、使い方を見てみましょう。',
+  'Apply|look': '適用',
+  'No works yet. Add a work first, or start from photos or a sample.': 'まだ作品がありません。先に作品を追加するか、写真かサンプルから始めてください。',
   'No works yet. Add a work first, or start from photos.': 'まだ作品がありません。先に作品を追加するか、写真から始めてください。',
   'You don’t have a work to start from yet. Add photos or videos of your build to begin.': 'まだ始められる作品がありません。作品の写真や動画を追加して始めましょう。',
   'No 3D model or photos yet': 'まだ3Dモデルも写真もありません',
