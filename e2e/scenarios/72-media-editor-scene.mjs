@@ -107,6 +107,9 @@ export default {
     await p.getByTestId('rail-template').filter({ hasText: 'Satisfying Build' }).click();
     const dlg = p.getByRole('dialog', { name: 'Switch to Satisfying Build?' });
     await dlg.waitFor(); await axe(p, 'dark editor (change template)');
+    // 둘째 장면의 Studio light는 내가 고른 것 — 남는다
+    const said = await dlg.innerText();
+    expect(/Kept: .*background/.test(said) && !/Reset: .*background/.test(said), `the dialog does not say my background stays: ${said}`);
     await dlg.getByRole('button', { name: 'Switch template' }).click();
     await dlg.waitFor({ state: 'detached' });
     await rail.getByRole('button', { name: 'Scenes' }).click();
@@ -115,6 +118,11 @@ export default {
     await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent?.includes('Big build'));
     expect(JSON.stringify(await names(p)) === JSON.stringify(['Orbit', 'Big build', 'Reveal']), `after undo: ${await names(p)}`);
+    // Undo: 템플릿 배경(첫 장면)과 내 배경(둘째 장면) 모두 그 전 그대로
+    await sideScenes(p).first().click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio dark"]')?.getAttribute('aria-checked') === 'true');
+    await sideScenes(p).nth(1).click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio light"]')?.getAttribute('aria-checked') === 'true');
     await saved(p);
 
     // 6. 이름 바꾸기 (위 막대 연필): 같은 revision 규칙 — 다음 편집이 충돌 없이 저장된다

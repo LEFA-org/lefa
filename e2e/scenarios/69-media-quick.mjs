@@ -1,5 +1,5 @@
 // Media Lab v2 · Quick Create (D4 MLQ01 · MLQ02 · MLM02, MEDIA_LAB_V2): 내 작품(E2E Car)으로 새 프로젝트 → 개요의 Quick Create →
-// 작품 이름을 고치고(자동 저장) → 템플릿 바꾸기 "keep my content"(글자는 남고 미리보기 · 장면이 바뀐다) → 토스트의 Undo → 새로 고쳐도 저장한 모습.
+// 작품 이름을 고치고(자동 저장) → 템플릿 바꾸기 "keep my content"(글자는 남고 미리보기 · 장면이 바뀐다) → 토스트의 Undo → 내가 고른 배경은 템플릿을 바꿔도 남고 Undo로 그대로 → 새로 고쳐도 저장한 모습.
 // 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px: 가로로 넘치지 않고, 편집은 아래 시트 · 44px.
 // 꺼진 모습: E2E_MEDIA_V2=0 — Quick 경로는 404. 앞 시나리오(60 · 65)가 만든 프로젝트가 있을 수 있어 개수는 세지 않는다
 import { AxeBuilder } from '@axe-core/playwright';
@@ -107,12 +107,30 @@ export default {
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     expect((await story(p)).includes('Orbit'), 'undo did not bring the scenes back');
     await saved(p);
+
+    // 7. 내가 고른 배경은 템플릿을 바꿔도 남는다 → Undo는 그 전 모습 그대로
+    await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
+    await saved(p);
+    await p.getByRole('button', { name: /^Satisfying Build/ }).click();
+    await dlg.waitFor();
+    const said2 = await dlg.innerText();
+    expect(/Kept: .*background/.test(said2) && !/Reset: .*background/.test(said2), `the dialog does not say the background stays: ${said2}`);
+    await dlg.getByRole('button', { name: 'Switch template' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await preview(p).and(p.locator('[data-template="satisfying-build"][data-background="warm_paper"]')).waitFor();
+    await saved(p);
+    await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).last().click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
+    expect((await story(p)).includes('Orbit'), 'undo did not bring the scenes back after the second switch');
+    expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was lost after the second undo');
+    await saved(p);
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor();
-    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was not saved');
     expect(await p.getByRole('button', { name: 'Undo' }).isDisabled(), 'a fresh page should have nothing to undo');
 
-    // 7. 다른 계정은 열 수 없다 (404)
+    // 8. 다른 계정은 열 수 없다 (404)
     const other = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await other.newPage());
     await q.goto(`${base}/login`); await q.fill('input[name=email]', 'samples@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
@@ -120,7 +138,7 @@ export default {
     expect(!(await q.locator('body').innerText()).includes(myTitle), 'another account sees the project');
     await other.close();
 
-    // 8. 라이트 · 휴대폰 390px (MLM02)
+    // 9. 라이트 · 휴대폰 390px (MLM02)
     const storageState = await p.context().storageState();
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
@@ -149,7 +167,7 @@ export default {
     expect(over2 <= 1, `Quick Create is ${over2}px wider than the phone after 1:1`);
     await phone.close();
 
-    // 9. 정리: 지우기
+    // 10. 정리: 지우기
     await p.goto(`${base}/studio/media/projects/${id}`); await h1(p).filter({ hasText: title }).waitFor();
     await p.getByRole('button', { name: 'Delete' }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
