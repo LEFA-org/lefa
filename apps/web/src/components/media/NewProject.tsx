@@ -63,7 +63,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   // 고른 사진의 미리보기 주소 (화면을 떠나면 놓아준다)
   const fileUrl = useMemo(() => { const f = files.find((x) => x.type.startsWith('image/')); return f ? URL.createObjectURL(f) : null; }, [files]);
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
-  const cover = source === 'work' ? work?.cover ?? null : source === 'sample' ? sample?.cover ?? null : fileUrl;
+  const cover = source === 'work' ? work?.cover ?? null : source === 'sample' ? sample?.cover ?? null : source === 'photos' ? fileUrl : null;
   const sourceName = source === 'work' ? work?.title : source === 'sample' ? sample?.title : source === 'upload' ? (model ? modelTitle(model.name) : t('3D model')) : t('Photos');
   const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) : source === 'sample' ? !!sample : source === 'photos' ? files.length > 0 && files.length <= PHOTOS_MAX : !!model;
   const goStep = (n: 1 | 2 | 3) => {

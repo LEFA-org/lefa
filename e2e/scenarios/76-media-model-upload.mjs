@@ -125,9 +125,11 @@ export default {
 
     // 6. 숨은 작품은 어디에도 없다: Studio › Works · 대시보드 · Explore · 검색 · 새 프로젝트의 "내 작품"
     for (const path of ['/studio/projects', '/studio', '/explore', `/search?q=${encodeURIComponent(name)}`]) {
-      await p.goto(`${base}${path}`, { waitUntil: 'networkidle' }); await h1(p).first().waitFor();
+      await p.goto(`${base}${path}`, { waitUntil: 'networkidle' }); await p.locator('main').first().waitFor();
       const text = await p.locator('main').innerText();
-      expect(!text.includes(name) || (path === '/studio' && !text.replace(title, '').includes(name)), `${path} shows the uploaded model as a work`);
+      // 검색 화면은 찾은 말을 그대로 보인다 — 거기서는 결과 카드(작품 링크)로만 본다
+      if (!path.startsWith('/search')) expect(!text.includes(name), `${path} shows the uploaded model as a work`);
+      else expect(await p.locator('main a[href^="/projects/"]').filter({ hasText: name }).count() === 0, 'search finds the uploaded model');
       expect(await p.locator(`a[href*="${workId}"]`).count() === 0, `${path} links to the hidden work`);
     }
     await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
