@@ -1,0 +1,47 @@
+// Media Lab v2 프로젝트 (slice 1): 만들기 · 이름 바꾸기 · 복제 · 지우기 · 작품 연결. 규칙은 lib/media-projects — 주인만, 수정은 revision을 맞춰야 한다.
+// MEDIA_LAB_V2가 꺼져 있으면 server.ts가 이 모듈을 열지 않는다 (액션도 404)
+import { getViewer } from '@api/lib/auth';
+import * as p from '@api/lib/media-projects';
+import type { CreateInput } from '@api/lib/media-project-config';
+import { revalidatePath } from '@api/request';
+
+export type { ProjectError, ProjectErrorCode } from '@api/lib/media-projects';
+export type { CreateInput } from '@api/lib/media-project-config';
+const SIGNED_OUT: p.ProjectError = { error: 'Log in first.', code: 'NOT_FOUND' };
+
+/** 새 프로젝트. 사진 · 동영상으로 시작하면 files('files')에 파일을 담아 보낸다 */
+export async function createMediaProject(input: CreateInput, files?: FormData | null) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.createProject(v.id, input, files);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+export async function renameMediaProject(id: string, title: string, revision: number) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.renameProject(v.id, id, title, revision);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 작품 연결(workId) · 풀기(null) */
+export async function linkMediaProjectWork(id: string, workId: string | null, revision: number) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.linkWork(v.id, id, workId, revision);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+export async function duplicateMediaProject(id: string) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.duplicateProject(v.id, id);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+export async function deleteMediaProject(id: string) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.deleteProject(v.id, id);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}

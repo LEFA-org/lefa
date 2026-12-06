@@ -1,0 +1,96 @@
+// Media Lab v2 공개 화면 (MLP01 ~ 03 · IA-01 ~ 03, lefa_test DB): MEDIA_LAB_V2 스위치, 로그인 없이 열린다, 없는 템플릿은 404,
+// 켜져 있을 때만 sitemap에 소개 · 템플릿 목록 · 템플릿 상세가 들어간다
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const url = process.env.DATABASE_URL_TEST;
+describe.skipIf(!url)('media lab v2 public pages', () => {
+  let app: typeof import('../src/server')['default']; let wire: typeof import('../src/wire');
+  let tpl: typeof import('../src/lib/media-templates-public');
+  let cookie = '';
+  const web = (path: string, init: RequestInit & { as?: string } = {}) => {
+    const h = new Headers(init.headers); if (init.as) h.set('cookie', `lefa_session=${init.as}`);
+    return app.request(`http://lefa.local${path}`, { ...init, headers: h });
+  };
+  const load = async (name: string, path: string, params: Record<string, string> = {}, as?: string) => {
+    const r = await web(`/api/load/${name}?${new URLSearchParams({ __p: JSON.stringify(params), __path: path })}`, { as });
+    return { status: r.status, body: wire.decode<{ data?: any; notFound?: boolean }>(await r.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  const sitemap = async () => (await web('/sitemap.xml', { headers: { 'x-forwarded-host': 'lefa.example', 'x-forwarded-proto': 'https' } })).text();
+
+  beforeAll(async () => {
+    process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-mlp-'));
+    app = (await import('../src/server')).default; wire = await import('../src/wire'); tpl = await import('../src/lib/media-templates-public');
+    const t = await import('@lefa/db'); const { db } = await import('../src/lib/db');
+    const [u] = await db.insert(t.users).values({ email: `mlp${Date.now()}@t.local`, passwordHash: 'x' }).returning();
+    cookie = randomBytes(24).toString('base64url');
+    await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('the switch is off unless MEDIA_LAB_V2=1, and the root data says so', async () => {
+    const { mediaV2On } = await import('../src/lib/media-v2');
+    vi.stubEnv('MEDIA_LAB_V2', ''); expect(mediaV2On()).toBe(false);
+    expect((await load('root', '/')).body.data.mediaV2).toBe(false);
+    vi.stubEnv('MEDIA_LAB_V2', '0'); expect(mediaV2On()).toBe(false);
+    vi.stubEnv('MEDIA_LAB_V2', '1'); expect(mediaV2On()).toBe(true);
+    expect((await load('root', '/')).body.data.mediaV2).toBe(true);
+  });
+
+  it('the four templates have the agreed slugs, purposes and scene lengths', () => {
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.slug)).toEqual(['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light']);
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.purpose)).toEqual(['showcase', 'build', 'instructions', 'technical']);
+    for (const x of tpl.MEDIA_TEMPLATES) {
+      expect(x.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(x.durationS);
+      expect(x.aspects.length).toBeGreaterThan(0);
+      expect(x.needs.some((n) => !n.optional)).toBe(true);
+    }
+  });
+
+  it('flag off: the old intro, no template pages, nothing new in the sitemap', async () => {
+    vi.stubEnv('MEDIA_LAB_V2', '');
+    const intro = await load('tools-media', '/tools/media');
+    expect(intro.status).toBe(200);
+    expect(intro.body.data.v2).toBeNull();
+    expect(intro.body.data.limits).toEqual({ videos: expect.any(Number), images: expect.any(Number) });
+    // 로더는 { notFound: true }로 답하고, 웹이 404 화면으로 바꾼다 (apps/web/src/lib/api.ts)
+    expect((await load('tools-media-templates', '/tools/media/templates')).body).toEqual({ notFound: true });
+    expect((await load('tools-media-template', '/tools/media/templates/cinematic-reveal', { slug: 'cinematic-reveal' })).body).toEqual({ notFound: true });
+    const xml = await sitemap();
+    expect(xml).toContain('<loc>https://lefa.example/explore</loc>');
+    expect(xml).not.toContain('/tools/media');
+  });
+
+  it('flag on: intro, list and detail open signed out and signed in; an unknown slug is not found', async () => {
+    vi.stubEnv('MEDIA_LAB_V2', '1');
+    for (const as of [undefined, cookie]) {
+      const intro = await load('tools-media', '/tools/media', {}, as);
+      expect(intro.status).toBe(200);
+      expect(intro.body.data.v2.templates.map((x: { slug: string }) => x.slug)).toEqual(tpl.MEDIA_TEMPLATES.map((x) => x.slug));
+      const list = await load('tools-media-templates', '/tools/media/templates', {}, as);
+      expect(list.status).toBe(200);
+      expect(list.body.data.templates).toHaveLength(4);
+      for (const x of tpl.MEDIA_TEMPLATES) {
+        const d = await load('tools-media-template', `/tools/media/templates/${x.slug}`, { slug: x.slug }, as);
+        expect(d.status).toBe(200);
+        expect(d.body.data.template).toMatchObject({ slug: x.slug, name: x.name, purpose: x.purpose, durationS: x.durationS });
+        expect(d.body.data.template.scenes).toHaveLength(x.scenes.length);
+      }
+    }
+    for (const slug of ['nope', 'Cinematic-Reveal', '../tools-media']) {
+      const r = await load('tools-media-template', `/tools/media/templates/${slug}`, { slug });
+      expect(r.body).toEqual({ notFound: true });
+    }
+  });
+
+  it('flag on: the sitemap lists the intro, the template list and every template', async () => {
+    vi.stubEnv('MEDIA_LAB_V2', '1');
+    const xml = await sitemap();
+    for (const p of ['/tools/media', '/tools/media/templates', ...tpl.MEDIA_TEMPLATES.map((x) => `/tools/media/templates/${x.slug}`)]) expect(xml).toContain(`<loc>https://lefa.example${p}</loc>`);
+    expect(xml).not.toContain('/tools/media/try');
+    expect(xml).not.toContain('/for-creators');
+  });
+});

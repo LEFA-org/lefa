@@ -69,6 +69,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from invite_signups where user_id = ${userId}`);
     // 거절된 Litor Sync 기록 (PT05): 작품에 붙은 것은 작품을 따라 지워졌고, 작품 없이 계정에 붙은 not_found가 남는다
     await tx.execute(sql`delete from refused_syncs where user_id = ${userId}`);
+    // Media Lab v2 프로젝트와 그 파일 목록 (올린 사진 · 동영상 파일은 아래 media와 함께 지워진다)
+    await tx.execute(sql`delete from media_projects where owner_id = ${userId}`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);

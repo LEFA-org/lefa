@@ -10,7 +10,7 @@ export default {
     const current = async (nav, path) => (await p.locator(`${nav} [aria-current="page"]`).allInnerTexts()).map((t) => t.trim()).join(' | ') || `nothing current on ${path}`;
 
     // 사이트 머리 · 아이콘
-    for (const [path, label] of [['/explore', 'Explore'], ['/tools', 'Tools'], ['/tools/media', 'Tools'], ['/creators', 'Creators']]) {
+    for (const [path, label] of [['/explore', 'Explore'], ['/creators', 'Creators']]) {
       await open(path);
       expect(await current('nav[aria-label="Main"]', path) === label, `${path}: ${await current('nav[aria-label="Main"]', path)}`);
     }

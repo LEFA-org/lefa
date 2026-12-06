@@ -7,6 +7,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { commerceOn } from './lib/commerce/flag';
+import { mediaV2On } from './lib/media-v2';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
 import { assertEnv, lefaEnv, redact } from './lib/env';
@@ -43,6 +44,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   guide: () => import('./actions/guide'),
   imports: () => import('./actions/imports'),
   media: () => import('./actions/media'),
+  'media-projects': () => (mediaV2On() ? import('./actions/media-projects') : Promise.resolve({})), // Media Lab v2가 꺼져 있으면 액션도 없다
   moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
   build: () => import('./actions/build'),

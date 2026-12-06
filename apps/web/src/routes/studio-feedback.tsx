@@ -44,7 +44,7 @@ export default function FeedbackPage() {
   });
   const resolve = (s: 'open' | 'resolved') => selected && start(async () => {
     const r = await setAnnotationStatus(selected.commentId, s);
-    if (!r.ok) toast({ title: r.error ?? t('Could not update'), tone: 'danger' }); else toast({ title: s === 'resolved' ? t('Marked resolved') : t('Reopened'), tone: 'success' });
+    if (!r.ok) toast({ title: r.error ?? t('Could not update'), tone: 'danger' }); else toast({ title: s === 'resolved' ? t('Resolved') : t('Reopened'), tone: 'success' });
     router.refresh();
   });
   return (
@@ -77,7 +77,7 @@ export default function FeedbackPage() {
             <div className="lf-panel lf-sf__bulk" role="region" aria-label={t('Selected comments')}>
               <b>{t('{n} selected', { n: picked.size })}</b>
               <span className="lf-grow" />
-              <Button size="sm" variant="ghost" leadingIcon={<Check size={14} />} onClick={() => setConfirm('resolved')}>{t('Mark resolved')}</Button>
+              <Button size="sm" variant="ghost" leadingIcon={<Check size={14} />} onClick={() => setConfirm('resolved')}>{t('Resolve')}</Button>
               <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => setConfirm('open')}>{t('Reopen')}</Button>
               <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>{t('Clear')}</Button>
             </div>

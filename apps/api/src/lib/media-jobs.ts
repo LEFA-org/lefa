@@ -21,7 +21,8 @@ export type MediaSettings = {
   background: MediaBackground; text: { title: boolean; byline: boolean; position: TextPosition };
   camera: SavedCamera | null; speed: MediaSpeed; clockwise: boolean; smaller: boolean;
 };
-export type StartInput = { projectId: string; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown };
+/** mediaProjectId: Media Lab v2 프로젝트에서 시작했으면 그 프로젝트 (내 것이고 이 작품에 연결된 것만 — 아니면 not_found) */
+export type StartInput = { projectId: string; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; mediaProjectId?: string | null };
 export type ActiveJob = { id: string; kind: MediaKind; aspect: string; title: string; progress: number };
 export type StartResult =
   | { ok: true; jobId: string; token: string; revisionId: string; usage: MediaUsage }
@@ -70,6 +71,11 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
   const work = await workModel(userId, projectId);
   if (!work) return { error: 'That work wasn’t found.', code: 'not_found' };
   if (!work.revisionId) return { error: 'This work has no 3D model yet.', code: 'no_model' };
+  const mediaProjectId = input.mediaProjectId ?? null;
+  if (mediaProjectId !== null) {
+    const [mp] = isUuid(mediaProjectId) ? await db.execute(sql`select 1 from media_projects where id = ${mediaProjectId} and owner_id = ${userId} and work_id = ${projectId}`) as unknown as unknown[] : [];
+    if (!mp) return { error: 'That project wasn’t found.', code: 'not_found' };
+  }
   const token = randomBytes(24).toString('base64url');
   return db.transaction(async (tx) => {
     // 같은 사람의 시작은 한 줄로 — 동시에 눌러도 한도 · "한 번에 하나"를 넘지 않는다
@@ -81,7 +87,7 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
     const usage = await mediaUsage(userId, kind, tx);
     if (active && MEDIA_CONFIG.activeJobsPerUser <= 1) return { error: 'Another one is still being made. Wait for it or cancel it to start this one.', code: 'busy' as const, active, usage };
     if (usage.limit !== null && usage.used >= usage.limit) return { error: kind === 'video' ? 'You’ve made all your videos for this month.' : 'You’ve made all your images for this month.', code: 'limit' as const, usage };
-    const [job] = await tx.insert(mediaJobs).values({ userId, projectId, revisionId: work.revisionId, kind, format, aspect, settings, tokenHash: hash(token) }).returning({ id: mediaJobs.id });
+    const [job] = await tx.insert(mediaJobs).values({ userId, projectId, revisionId: work.revisionId, kind, format, aspect, settings, tokenHash: hash(token), mediaProjectId }).returning({ id: mediaJobs.id });
     return { ok: true as const, jobId: job!.id, token, revisionId: work.revisionId!, usage: { ...usage, used: usage.used + 1 } };
   });
 }
@@ -91,11 +97,11 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
 export async function retryJob(userId: string, jobId: unknown): Promise<StartResult> {
   if (!isUuid(jobId)) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   await sweep(userId);
-  const [j] = await db.execute(sql`select project_id, kind, aspect, format, settings, status from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
-    { project_id: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: MediaJobStatus }[];
+  const [j] = await db.execute(sql`select project_id, kind, aspect, format, settings, status, media_project_id from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
+    { project_id: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: MediaJobStatus; media_project_id: string | null }[];
   if (!j || !j.project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
-  return startJob(userId, { projectId: j.project_id, kind: j.kind, aspect: j.aspect, format: j.format, settings: j.settings });
+  return startJob(userId, { projectId: j.project_id, kind: j.kind, aspect: j.aspect, format: j.format, settings: j.settings, mediaProjectId: j.media_project_id });
 }
 
 /** 토큰이 가리키는, 아직 만드는 중인 작업 (이 사람 것만) — 소식이 끊겼으면 interrupted로 바꾸고 null */
@@ -176,13 +182,15 @@ export type MediaJobRow = {
   work: { id: string; title: string; cover: string | null; visibility: string; status: string; shareable: boolean } | null;
   /** 소식이 끊기지 않은 rendering이면 마지막 소식 시각 */
   heartbeatAt: string;
+  /** Media Lab v2 프로젝트에서 시작했으면 그 id */
+  mediaProjectId: string | null;
 };
 type Row = Record<string, unknown>;
 const toRow = (r: Row): MediaJobRow => ({
   id: r.id as string, kind: r.kind as MediaKind, format: r.format as string, aspect: r.aspect as MediaAspect, status: r.status as MediaJobStatus, progress: r.progress as number,
   error: (r.error as string | null) ?? null, revisionId: (r.revision_id as string | null) ?? null, width: r.width as number | null, height: r.height as number | null, bytes: r.bytes as number | null,
   createdAt: new Date(r.created_at as string).toISOString(), finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null, heartbeatAt: new Date(r.heartbeat_at as string).toISOString(),
-  settings: (r.settings as MediaSettings),
+  settings: (r.settings as MediaSettings), mediaProjectId: (r.media_project_id as string | null) ?? null,
   work: r.project_id ? { id: r.project_id as string, title: r.title as string, cover: r.cover ? mediaUrl(r.cover as string) : null, visibility: r.visibility as string, status: r.pstatus as string, shareable: !!r.shareable } : null,
 });
 const JOB_SELECT = sql`select j.*, pr.title, pr.visibility::text as visibility, pr.status::text as pstatus, ${projectReachable()} as shareable, (select storage_key from media where id = pr.cover_media_id) as cover

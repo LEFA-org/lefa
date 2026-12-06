@@ -33,6 +33,8 @@ export default [
     route('tools', 'routes/tools.tsx'),
     route('tools/media', 'routes/tools-media.tsx'),
     route('tools/media/try', 'routes/tools-media-try.tsx'),
+    route('tools/media/templates', 'routes/tools-media-templates.tsx'),
+    route('tools/media/templates/:slug', 'routes/tools-media-template.tsx'),
     route('parts/:id', 'routes/part.tsx'),
     route('about', 'routes/about.tsx'),
     route('help', 'routes/help.tsx'),
@@ -99,6 +101,8 @@ export default [
       route('portfolio', 'routes/studio-portfolio.tsx'), // STUDIO_PORTFOLIO_PATH (lib/paths)
       route('media', 'routes/studio-media.tsx'),
       route('media/new', 'routes/studio-media-new.tsx'),
+      route('media/projects/:id', 'routes/studio-media-project.tsx'), // Media Lab v2 (MEDIA_LAB_V2) — 꺼져 있으면 404
+      route('media/projects/:id/check', 'routes/studio-media-project-check.tsx'),
       route('media/:jobId', 'routes/studio-media-job.tsx'),
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),

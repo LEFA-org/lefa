@@ -13,7 +13,7 @@ const KEY = 'lefa:media-queue';
 /** 다른 탭 · 기기가 만드는 중일 때(busy) 다시 물어보는 간격 */
 const POLL_MS = 5_000;
 
-export type QueueItem = { id: string; projectId: string; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings; title: string; labels: Labels; at: number };
+export type QueueItem = { id: string; projectId: string; mediaProjectId?: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings; title: string; labels: Labels; at: number };
 export type QueueNotice = { kind: 'limit'; mediaKind: MediaKind; removed: number } | { kind: 'dropped'; title: string; error: string };
 export type QueueState = { items: QueueItem[]; running: boolean; notice: QueueNotice | null; started: { jobId: string; title: string } | null };
 
@@ -96,7 +96,7 @@ async function pump(): Promise<void> {
     if (runner.activeHere()) return;
     const [next] = read(user);
     if (!next) { running = false; return; }
-    const r = await startMedia({ projectId: next.projectId, kind: next.kind, aspect: next.aspect, format: next.format, settings: next.settings });
+    const r = await startMedia({ projectId: next.projectId, kind: next.kind, aspect: next.aspect, format: next.format, settings: next.settings, mediaProjectId: next.mediaProjectId ?? null });
     if (owner !== user || !running) return; // 그 사이 로그아웃 · 계정이 바뀜
     if ('ok' in r) {
       write(read(user).filter((i) => i.id !== next.id));

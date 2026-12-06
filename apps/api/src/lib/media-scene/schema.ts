@@ -1,0 +1,488 @@
+// Media Lab v2 프로젝트 그래프 (PRD 4.1 · 4.2): 타입 · 검증 · 프레임 도우미. 순수 — 웹 에디터와 내보내기가 같이 쓴다 (서버 전용 import 금지).
+// 시간은 모두 정수 프레임. 장면 안의 카메라 · 애니메이션 프레임은 장면 시작 기준(로컬), 트랙의 클립은 프로젝트 기준(전역)
+import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
+import { safeZoneEdges } from './text';
+
+export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
+
+export const SCENE_SCHEMA_VERSION = 1 as const;
+export const SCENE_FPS = [24, 25, 30, 60] as const;
+export const DEFAULT_FPS: number = MEDIA_CONFIG.video.fps;
+
+/** 길이 한도. TBD — 사람이 정하지 않은 임시값 (초 단위로 두고 fps에 맞춰 프레임으로 바꾼다) */
+export const SCENE_LIMITS = {
+  /** 장면 하나의 최소 길이 (ML-010) */
+  minSceneSeconds: 1,
+  /** 프로젝트 전체 최대 길이 (ML-010 · ML-025) */
+  maxTotalSeconds: 60,
+  /** 프로젝트 전체 최소 길이 */
+  minTotalSeconds: 3,
+  maxScenes: 30,
+  /** 전환 효과의 최대 길이 (ML-022 — 장면 길이보다도 짧아야 한다) */
+  maxTransitionSeconds: 2,
+} as const;
+
+export const secondsToFrames = (s: number, fps: number) => Math.round(s * fps);
+export const framesToSeconds = (f: number, fps: number) => f / fps;
+export const minSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.minSceneSeconds, fps);
+export const maxTotalFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTotalSeconds, fps);
+export const maxTransitionFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTransitionSeconds, fps);
+/** '9:16' → 0.5625 (가로 / 세로) */
+export const aspectRatio = (a: MediaAspect) => { const [w, h] = a.split(':').map(Number) as [number, number]; return w / h; };
+
+// ── 기본 타입 ──
+export type Vec3 = [number, number, number];
+export type Quat = [number, number, number, number]; // x, y, z, w
+/** 모델 공간의 상자 (model-package Bounds와 같은 모양 — mm) */
+export type Bounds = { min: Vec3; max: Vec3 };
+export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
+export type Easing = (typeof EASINGS)[number];
+export type CameraPose = { position: Vec3; target: Vec3; fov: number };
+
+export const KEYFRAME_PROPERTIES = ['pose', 'offset', 'rotation', 'visible', 'opacity'] as const;
+/** pose = 카메라(CameraPose) · offset(Vec3, mm) · rotation(Quat) · visible(boolean) · opacity(number) */
+export type KeyframeProperty = (typeof KEYFRAME_PROPERTIES)[number];
+export type KeyframeValue = number | boolean | Vec3 | Quat | CameraPose;
+/** easing은 이 키프레임에서 다음 키프레임으로 가는 구간에 쓴다 */
+export type Keyframe = { targetId: string; property: KeyframeProperty; frame: number; value: KeyframeValue; easing: Easing };
+export const CAMERA_TARGET = 'camera';
+
+// ── 장면 ──
+export const CAMERA_PRESETS = ['orbit', 'zoom', 'dolly', 'pan', 'top', 'fly-through'] as const;
+export type CameraPreset = (typeof CAMERA_PRESETS)[number];
+export type CameraPresetOptions = {
+  /** 세로 시야각 (도) */
+  fov: number; easing: Easing;
+  /** orbit · top · fly-through가 도는 각 (도) */
+  turnDeg: number;
+  elevationDeg: number;
+  /** 안전 프레이밍 여유 (1 = 경계구가 화면에 딱 맞음) */
+  margin: number;
+};
+export const DEFAULT_CAMERA_OPTIONS: CameraPresetOptions = { fov: 35, easing: 'ease-in-out', turnDeg: 180, elevationDeg: 15, margin: 1.15 };
+/** keyframes가 비어 있으면 preset과 실제 모델 상자로 그때그때 경로를 만든다 (모델 버전이 바뀌어도 프레이밍이 맞다). 편집하면 keyframes로 굳힌다 */
+export type CameraTrack = { preset: CameraPreset | null; options: CameraPresetOptions; keyframes: Keyframe[] };
+
+export const LIGHTING_PRESETS = ['studio-3-point', 'soft', 'top', 'dramatic'] as const;
+export type LightingPreset = (typeof LIGHTING_PRESETS)[number];
+export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number } };
+
+export const TRANSITION_TYPES = ['cut', 'fade', 'cross-dissolve', 'slide', 'zoom'] as const;
+export type TransitionType = (typeof TRANSITION_TYPES)[number];
+/** 장면으로 들어오는 전환 (Inspector "Transition in"). 장면 첫 durationFrames 동안 이전 장면의 마지막 프레임에서 넘어온다 */
+export type Transition = { type: TransitionType; durationFrames: number };
+
+export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
+export type AnimationKind = (typeof ANIMATION_KINDS)[number];
+export const ANIMATION_ORDERS = ['build-step', 'seeded', 'bottom-up'] as const;
+export type AnimationOrder = (typeof ANIMATION_ORDERS)[number];
+export const ANIMATION_DIRECTIONS = ['above', 'below', 'left', 'right', 'front', 'back', 'outward'] as const;
+export type AnimationDirection = (typeof ANIMATION_DIRECTIONS)[number];
+/**
+ * 모델 애니메이션 (ML-014 · 015 · 016). frame은 장면 로컬. targetIds가 비면 모델 전체 — 인스턴스 id 또는 'submodel:<n>'.
+ * 트랙이 끝나는 프레임(start + duration - 1)과 그 뒤에는 언제나 원래 transform이다
+ */
+export type AnimationTrack = {
+  id: string; kind: AnimationKind; name: string;
+  startFrame: number; durationFrames: number;
+  targetIds: string[];
+  order: AnimationOrder; unit: 'part' | 'submodel';
+  direction: AnimationDirection; distanceStuds: number;
+  easing: Easing; seed: number; spinDeg: number;
+  /** highlight: 나머지 부품을 흐리게 하는 정도 0..1 */
+  dimOthers: number;
+  /** kind = 'keyframes'일 때만: offset · rotation · visible */
+  keyframes: Keyframe[];
+  locked: boolean;
+};
+
+export type SceneKind = 'model' | 'media';
+/** 사진 · 영상 장면의 느린 확대 (모델이 없을 때의 대체 — "gentle zoom") */
+export type MediaMotion = { zoomFrom: number; zoomTo: number; easing: Easing };
+export type Scene = {
+  id: string; name: string; order: number;
+  startFrame: number; durationFrames: number;
+  kind: SceneKind;
+  /** 프로젝트 assets의 id. model 장면은 모델 자산 하나, media 장면은 사진/영상 하나 */
+  assetRefs: string[];
+  environment: Environment;
+  cameraTrack: CameraTrack;
+  mediaMotion: MediaMotion | null;
+  animationTracks: AnimationTrack[];
+  transition: Transition;
+};
+
+// ── 트랙 · 클립 (전역 프레임) ──
+export const TRACK_TYPES = ['scene', 'text', 'overlay', 'audio', 'model-animation', 'camera'] as const;
+export type TrackType = (typeof TRACK_TYPES)[number];
+/** 저장되는 트랙은 text · overlay · audio. scene · camera · model-animation 줄은 장면에서 만들어 보여 준다 (timelineTracks) */
+export const STORED_TRACK_TYPES = ['text', 'overlay', 'audio'] as const;
+export type StoredTrackType = (typeof STORED_TRACK_TYPES)[number];
+
+export const TEXT_BINDINGS = ['custom', 'title', 'creator', 'part-count', 'dimensions', 'build-progress'] as const;
+export type TextBinding = (typeof TEXT_BINDINGS)[number];
+/** size는 짧은 변 1080 기준 px (media-layout과 같은 단위) */
+export type TextStyle = { size: number; weight: 400 | 500 | 700; color: string; align: 'left' | 'center' | 'right' };
+/** 출력 화면 기준 0..1 상자 */
+export type Box = { x: number; y: number; w: number; h: number };
+export type Clip = {
+  id: string; type: TrackType;
+  startFrame: number; durationFrames: number;
+  /** 원본(음원 · 영상) 안의 시작 · 끝. P0는 속도 1이라 out - in = duration */
+  inFrame: number; outFrame: number;
+  targetIds: string[];
+  opacity: number;
+  fadeInFrames: number; fadeOutFrames: number;
+  box: Box | null;
+  text: { binding: TextBinding; content: string } | null;
+  textStyle: TextStyle | null;
+  assetId: string | null;
+  shape: 'rect' | 'ellipse' | null;
+  audioGain: number; muted: boolean;
+  locked: boolean;
+};
+export type Track = { id: string; type: TrackType; name: string; zIndex: number; locked: boolean; hidden: boolean; clips: Clip[] };
+
+// ── 프로젝트 ──
+export const ASSET_KINDS = ['model', 'image', 'video', 'audio'] as const;
+export type AssetKind = (typeof ASSET_KINDS)[number];
+/** 자산 목록 — 실제 파일 · 버전은 ProjectAsset(DB)이 들고, 스냅샷은 id와 종류만 */
+export type AssetRef = { id: string; kind: AssetKind };
+export const DIMENSION_UNITS = ['studs', 'mm', 'cm', 'in'] as const;
+export type DimensionUnit = (typeof DIMENSION_UNITS)[number];
+/** 작품 정보 (ML-019). 없는 값은 null — 지어내지 않는다 */
+export type WorkInfo = {
+  title: string | null; creator: string | null; partCount: number | null;
+  dimensions: { length: number; width: number; height: number; unit: DimensionUnit } | null;
+};
+export type ProjectSnapshot = {
+  schemaVersion: typeof SCENE_SCHEMA_VERSION;
+  aspect: MediaAspect; fps: number; durationFrames: number;
+  work: WorkInfo;
+  assets: AssetRef[];
+  scenes: Scene[];
+  tracks: Track[];
+  templateSlug: string | null;
+};
+
+// ── 검증 ──
+export type Issue = { path: string; code: IssueCode; severity: 'error' | 'warning'; message: string };
+export type IssueCode =
+  | 'type' | 'duplicate-id' | 'unknown-asset' | 'no-scenes' | 'too-many-scenes'
+  | 'keyframe-order' | 'duplicate-keyframe' | 'keyframe-range'
+  | 'overlapping-clips' | 'clip-range' | 'clip-in-out' | 'clip-type'
+  | 'scene-gap' | 'scene-too-short' | 'total-too-long' | 'total-too-short' | 'duration-mismatch'
+  | 'transition-too-long' | 'animation-range' | 'bad-fps' | 'safe-zone';
+
+type Obj = Record<string, unknown>;
+class Checker {
+  issues: Issue[] = [];
+  err(path: string, code: IssueCode, message: string) { this.issues.push({ path, code, severity: 'error', message }); }
+  obj(path: string, x: unknown): x is Obj { if (x && typeof x === 'object' && !Array.isArray(x)) return true; this.err(path, 'type', 'expected an object'); return false; }
+  arr(path: string, x: unknown): x is unknown[] { if (Array.isArray(x)) return true; this.err(path, 'type', 'expected an array'); return false; }
+  str(path: string, x: unknown, nonEmpty = false) { if (typeof x === 'string' && (!nonEmpty || x.length > 0)) return true; this.err(path, 'type', nonEmpty ? 'expected a non-empty string' : 'expected a string'); return false; }
+  bool(path: string, x: unknown) { if (typeof x === 'boolean') return true; this.err(path, 'type', 'expected a boolean'); return false; }
+  num(path: string, x: unknown, o: { int?: boolean; min?: number; max?: number } = {}) {
+    const ok = typeof x === 'number' && Number.isFinite(x) && (!o.int || Number.isInteger(x)) && (o.min === undefined || x >= o.min) && (o.max === undefined || x <= o.max);
+    if (!ok) this.err(path, 'type', `expected ${o.int ? 'an integer' : 'a number'}${o.min !== undefined ? ` ≥ ${o.min}` : ''}${o.max !== undefined ? ` ≤ ${o.max}` : ''}`);
+    return ok;
+  }
+  frame(path: string, x: unknown, min = 0) { return this.num(path, x, { int: true, min }); }
+  oneOf<T extends string | number>(path: string, x: unknown, list: readonly T[]) { if ((list as readonly unknown[]).includes(x)) return true; this.err(path, 'type', `expected one of ${list.join(', ')}`); return false; }
+  vec(path: string, x: unknown, n = 3) { if (Array.isArray(x) && x.length === n && x.every((v) => typeof v === 'number' && Number.isFinite(v))) return true; this.err(path, 'type', `expected ${n} numbers`); return false; }
+  nullable(x: unknown, f: () => boolean) { return x === null || f(); }
+}
+
+function checkKeyframeValue(c: Checker, path: string, prop: unknown, v: unknown) {
+  switch (prop) {
+    case 'pose': if (c.obj(path, v)) { c.vec(`${path}.position`, v.position); c.vec(`${path}.target`, v.target); c.num(`${path}.fov`, v.fov, { min: 5, max: 120 }); } return;
+    case 'offset': c.vec(path, v); return;
+    case 'rotation': c.vec(path, v, 4); return;
+    case 'visible': c.bool(path, v); return;
+    case 'opacity': c.num(path, v, { min: 0, max: 1 }); return;
+  }
+}
+function checkKeyframes(c: Checker, path: string, list: unknown, maxFrame: number) {
+  if (!c.arr(path, list)) return;
+  list.forEach((k, i) => {
+    const p = `${path}[${i}]`;
+    if (!c.obj(p, k)) return;
+    c.str(`${p}.targetId`, k.targetId, true); c.oneOf(`${p}.property`, k.property, KEYFRAME_PROPERTIES);
+    c.frame(`${p}.frame`, k.frame); c.oneOf(`${p}.easing`, k.easing, EASINGS);
+    checkKeyframeValue(c, `${p}.value`, k.property, k.value);
+    if (typeof k.frame === 'number' && k.frame >= maxFrame) c.err(`${p}.frame`, 'keyframe-range', `frame ${k.frame} is past the end (${maxFrame - 1})`);
+  });
+  for (const x of keyframeOrderIssues(list as Keyframe[])) c.issues.push({ ...x, path: `${path}${x.path}` });
+}
+
+/** 같은 대상 · 속성의 키프레임은 프레임이 엄격히 늘어나야 한다. 같으면 중복, 줄면 순서 오류 */
+export function keyframeOrderIssues(list: Keyframe[]): Issue[] {
+  const out: Issue[] = []; const last = new Map<string, number>();
+  list.forEach((k, i) => {
+    if (!k || typeof k.frame !== 'number') return;
+    const key = `${k.targetId}\u0000${k.property}`; const prev = last.get(key);
+    if (prev !== undefined && k.frame === prev) out.push({ path: `[${i}]`, code: 'duplicate-keyframe', severity: 'error', message: `two ${k.property} keyframes for ${k.targetId} at frame ${k.frame}` });
+    else if (prev !== undefined && k.frame < prev) out.push({ path: `[${i}]`, code: 'keyframe-order', severity: 'error', message: `${k.property} keyframe for ${k.targetId} at frame ${k.frame} comes after frame ${prev}` });
+    last.set(key, Math.max(prev ?? -Infinity, k.frame));
+  });
+  return out;
+}
+
+/** 한 트랙 안의 클립은 겹치지 않는다 (경계가 맞닿는 것은 괜찮다) */
+export function overlappingClips(clips: Pick<Clip, 'id' | 'startFrame' | 'durationFrames'>[]): [string, string][] {
+  const s = [...clips].sort((a, b) => a.startFrame - b.startFrame);
+  const out: [string, string][] = [];
+  for (let i = 1; i < s.length; i++) { const a = s[i - 1]!, b = s[i]!; if (a.startFrame + a.durationFrames > b.startFrame) out.push([a.id, b.id]); }
+  return out;
+}
+
+function checkScene(c: Checker, p: string, s: unknown, fps: number) {
+  if (!c.obj(p, s)) return;
+  c.str(`${p}.id`, s.id, true); c.str(`${p}.name`, s.name); c.num(`${p}.order`, s.order, { int: true, min: 0 });
+  c.frame(`${p}.startFrame`, s.startFrame); c.frame(`${p}.durationFrames`, s.durationFrames, 1);
+  c.oneOf(`${p}.kind`, s.kind, ['model', 'media'] as const);
+  if (c.arr(`${p}.assetRefs`, s.assetRefs)) s.assetRefs.forEach((a, i) => c.str(`${p}.assetRefs[${i}]`, a, true));
+  if (c.obj(`${p}.environment`, s.environment)) {
+    const e = s.environment; c.oneOf(`${p}.environment.background`, e.background, MEDIA_BACKGROUNDS);
+    if (c.obj(`${p}.environment.lighting`, e.lighting)) {
+      c.oneOf(`${p}.environment.lighting.preset`, e.lighting.preset, LIGHTING_PRESETS);
+      c.num(`${p}.environment.lighting.intensity`, e.lighting.intensity, { min: 0, max: 3 }); c.num(`${p}.environment.lighting.azimuthDeg`, e.lighting.azimuthDeg);
+    }
+  }
+  const dur = typeof s.durationFrames === 'number' ? s.durationFrames : 0;
+  if (c.obj(`${p}.cameraTrack`, s.cameraTrack)) {
+    const t = s.cameraTrack; c.nullable(t.preset, () => c.oneOf(`${p}.cameraTrack.preset`, t.preset, CAMERA_PRESETS));
+    if (c.obj(`${p}.cameraTrack.options`, t.options)) {
+      const o = t.options; c.num(`${p}.cameraTrack.options.fov`, o.fov, { min: 10, max: 100 }); c.oneOf(`${p}.cameraTrack.options.easing`, o.easing, EASINGS);
+      c.num(`${p}.cameraTrack.options.turnDeg`, o.turnDeg, { min: -1080, max: 1080 }); c.num(`${p}.cameraTrack.options.elevationDeg`, o.elevationDeg, { min: -89, max: 89 }); c.num(`${p}.cameraTrack.options.margin`, o.margin, { min: 1, max: 4 });
+    }
+    checkKeyframes(c, `${p}.cameraTrack.keyframes`, t.keyframes, dur);
+    if (Array.isArray(t.keyframes)) t.keyframes.forEach((k: Obj, i) => { if (k && (k.targetId !== CAMERA_TARGET || k.property !== 'pose')) c.err(`${p}.cameraTrack.keyframes[${i}]`, 'type', 'camera keyframes are pose keyframes on "camera"'); });
+  }
+  c.nullable(s.mediaMotion, () => {
+    if (!c.obj(`${p}.mediaMotion`, s.mediaMotion)) return false;
+    const m = s.mediaMotion; c.num(`${p}.mediaMotion.zoomFrom`, m.zoomFrom, { min: 0.5, max: 3 }); c.num(`${p}.mediaMotion.zoomTo`, m.zoomTo, { min: 0.5, max: 3 }); c.oneOf(`${p}.mediaMotion.easing`, m.easing, EASINGS);
+    return true;
+  });
+  if (c.arr(`${p}.animationTracks`, s.animationTracks)) s.animationTracks.forEach((a, i) => {
+    const q = `${p}.animationTracks[${i}]`;
+    if (!c.obj(q, a)) return;
+    c.str(`${q}.id`, a.id, true); c.oneOf(`${q}.kind`, a.kind, ANIMATION_KINDS); c.str(`${q}.name`, a.name);
+    c.frame(`${q}.startFrame`, a.startFrame); c.frame(`${q}.durationFrames`, a.durationFrames, 1);
+    if (c.arr(`${q}.targetIds`, a.targetIds)) a.targetIds.forEach((x, j) => c.str(`${q}.targetIds[${j}]`, x, true));
+    c.oneOf(`${q}.order`, a.order, ANIMATION_ORDERS); c.oneOf(`${q}.unit`, a.unit, ['part', 'submodel'] as const);
+    c.oneOf(`${q}.direction`, a.direction, ANIMATION_DIRECTIONS); c.num(`${q}.distanceStuds`, a.distanceStuds, { min: 0, max: 1000 });
+    c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
+    c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);
+    checkKeyframes(c, `${q}.keyframes`, a.keyframes, typeof a.durationFrames === 'number' ? a.durationFrames : 0);
+    if (typeof a.startFrame === 'number' && typeof a.durationFrames === 'number' && a.startFrame + a.durationFrames > dur) c.err(q, 'animation-range', 'the animation runs past the end of its scene');
+  });
+  if (c.obj(`${p}.transition`, s.transition)) {
+    c.oneOf(`${p}.transition.type`, s.transition.type, TRANSITION_TYPES); c.frame(`${p}.transition.durationFrames`, s.transition.durationFrames);
+  }
+  void fps;
+}
+
+function checkClip(c: Checker, p: string, x: unknown) {
+  if (!c.obj(p, x)) return;
+  c.str(`${p}.id`, x.id, true); c.oneOf(`${p}.type`, x.type, TRACK_TYPES);
+  c.frame(`${p}.startFrame`, x.startFrame); c.frame(`${p}.durationFrames`, x.durationFrames, 1);
+  c.frame(`${p}.inFrame`, x.inFrame); c.frame(`${p}.outFrame`, x.outFrame);
+  if (typeof x.inFrame === 'number' && typeof x.outFrame === 'number' && typeof x.durationFrames === 'number' && x.outFrame - x.inFrame !== x.durationFrames) c.err(p, 'clip-in-out', 'out - in must equal the clip length');
+  if (c.arr(`${p}.targetIds`, x.targetIds)) x.targetIds.forEach((t, i) => c.str(`${p}.targetIds[${i}]`, t, true));
+  c.num(`${p}.opacity`, x.opacity, { min: 0, max: 1 }); c.frame(`${p}.fadeInFrames`, x.fadeInFrames); c.frame(`${p}.fadeOutFrames`, x.fadeOutFrames);
+  c.nullable(x.box, () => { if (!c.obj(`${p}.box`, x.box)) return false; for (const k of ['x', 'y', 'w', 'h'] as const) c.num(`${p}.box.${k}`, x.box[k], { min: k === 'w' || k === 'h' ? 0 : -1, max: 2 }); return true; });
+  c.nullable(x.text, () => { if (!c.obj(`${p}.text`, x.text)) return false; c.oneOf(`${p}.text.binding`, x.text.binding, TEXT_BINDINGS); c.str(`${p}.text.content`, x.text.content); return true; });
+  c.nullable(x.textStyle, () => {
+    if (!c.obj(`${p}.textStyle`, x.textStyle)) return false; const t = x.textStyle;
+    c.num(`${p}.textStyle.size`, t.size, { min: 4, max: 400 }); c.oneOf(`${p}.textStyle.weight`, t.weight, [400, 500, 700] as const); c.str(`${p}.textStyle.color`, t.color, true); c.oneOf(`${p}.textStyle.align`, t.align, ['left', 'center', 'right'] as const);
+    return true;
+  });
+  c.nullable(x.assetId, () => c.str(`${p}.assetId`, x.assetId, true));
+  c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, ['rect', 'ellipse'] as const));
+  c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
+}
+
+/** 모양 · 범위 · 규칙을 모두 본다 (저장 전 · 불러온 뒤). ok면 그대로 ProjectSnapshot으로 쓴다 */
+export function validateSnapshot(x: unknown): { ok: true; snapshot: ProjectSnapshot; warnings: Issue[] } | { ok: false; issues: Issue[] } {
+  const c = new Checker();
+  if (!c.obj('', x)) return { ok: false, issues: c.issues };
+  if (x.schemaVersion !== SCENE_SCHEMA_VERSION) c.err('schemaVersion', 'type', `expected schema version ${SCENE_SCHEMA_VERSION}`);
+  c.oneOf('aspect', x.aspect, MEDIA_ASPECTS);
+  if (!(SCENE_FPS as readonly unknown[]).includes(x.fps)) c.err('fps', 'bad-fps', `fps must be one of ${SCENE_FPS.join(', ')}`);
+  const fps = typeof x.fps === 'number' && x.fps > 0 ? x.fps : DEFAULT_FPS;
+  c.frame('durationFrames', x.durationFrames, 1);
+  if (c.obj('work', x.work)) {
+    const w = x.work; c.nullable(w.title, () => c.str('work.title', w.title)); c.nullable(w.creator, () => c.str('work.creator', w.creator));
+    c.nullable(w.partCount, () => c.num('work.partCount', w.partCount, { int: true, min: 0 }));
+    c.nullable(w.dimensions, () => {
+      if (!c.obj('work.dimensions', w.dimensions)) return false; const d = w.dimensions;
+      for (const k of ['length', 'width', 'height'] as const) c.num(`work.dimensions.${k}`, d[k], { min: 0 });
+      return c.oneOf('work.dimensions.unit', d.unit, DIMENSION_UNITS);
+    });
+  }
+  if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); } });
+  if (c.arr('scenes', x.scenes)) x.scenes.forEach((s, i) => checkScene(c, `scenes[${i}]`, s, fps));
+  if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {
+    const p = `tracks[${i}]`;
+    if (!c.obj(p, t)) return;
+    c.str(`${p}.id`, t.id, true); c.oneOf(`${p}.type`, t.type, STORED_TRACK_TYPES); c.str(`${p}.name`, t.name);
+    c.num(`${p}.zIndex`, t.zIndex, { int: true }); c.bool(`${p}.locked`, t.locked); c.bool(`${p}.hidden`, t.hidden);
+    if (c.arr(`${p}.clips`, t.clips)) t.clips.forEach((cl, j) => checkClip(c, `${p}.clips[${j}]`, cl));
+  });
+  c.nullable(x.templateSlug, () => c.str('templateSlug', x.templateSlug));
+  if (c.issues.length) return { ok: false, issues: c.issues };
+  const snapshot = x as unknown as ProjectSnapshot;
+  const rules = checkSnapshot(snapshot);
+  const errors = rules.filter((r) => r.severity === 'error');
+  return errors.length ? { ok: false, issues: rules } : { ok: true, snapshot, warnings: rules };
+}
+
+/** 모양이 맞는 스냅샷의 규칙 검사 — 에디터가 편집할 때마다 불러도 된다 (오류 + 경고) */
+export function checkSnapshot(s: ProjectSnapshot): Issue[] {
+  const out: Issue[] = [];
+  const err = (path: string, code: IssueCode, message: string, severity: Issue['severity'] = 'error') => out.push({ path, code, severity, message });
+  // id는 프로젝트 안에서 하나
+  const seen = new Set<string>();
+  const id = (path: string, v: string) => { if (seen.has(v)) err(path, 'duplicate-id', `id "${v}" is used twice`); seen.add(v); };
+  const assets = new Map(s.assets.map((a) => [a.id, a.kind]));
+  s.assets.forEach((a, i) => id(`assets[${i}].id`, a.id));
+  if (!s.scenes.length) err('scenes', 'no-scenes', 'a project needs at least one scene');
+  if (s.scenes.length > SCENE_LIMITS.maxScenes) err('scenes', 'too-many-scenes', `at most ${SCENE_LIMITS.maxScenes} scenes`);
+  const minScene = minSceneFrames(s.fps);
+  let at = 0;
+  sortedScenes(s.scenes).forEach((sc) => {
+    const i = s.scenes.indexOf(sc); const p = `scenes[${i}]`;
+    id(`${p}.id`, sc.id);
+    if (sc.startFrame !== at) err(`${p}.startFrame`, 'scene-gap', `scene "${sc.name}" should start at frame ${at}`);
+    if (sc.durationFrames < minScene) err(`${p}.durationFrames`, 'scene-too-short', `scenes are at least ${SCENE_LIMITS.minSceneSeconds} s`);
+    for (const a of sc.assetRefs) if (!assets.has(a)) err(`${p}.assetRefs`, 'unknown-asset', `asset "${a}" is not in the project`);
+    const prev = s.scenes.find((o) => o.startFrame + o.durationFrames === sc.startFrame && o !== sc);
+    const t = sc.transition;
+    if (t.type !== 'cut') {
+      const limit = Math.min(maxTransitionFrames(s.fps), sc.durationFrames, prev ? prev.durationFrames : sc.durationFrames);
+      if (t.durationFrames > limit) err(`${p}.transition.durationFrames`, 'transition-too-long', `the transition is longer than ${limit} frames`);
+    }
+    sc.animationTracks.forEach((a, j) => id(`${p}.animationTracks[${j}].id`, a.id));
+    at = sc.startFrame + sc.durationFrames;
+  });
+  if (s.scenes.length && s.durationFrames !== at) err('durationFrames', 'duration-mismatch', `the project is ${at} frames long by its scenes`);
+  if (s.durationFrames > maxTotalFrames(s.fps)) err('durationFrames', 'total-too-long', `videos are at most ${SCENE_LIMITS.maxTotalSeconds} s`);
+  if (s.durationFrames < secondsToFrames(SCENE_LIMITS.minTotalSeconds, s.fps)) err('durationFrames', 'total-too-short', `videos are at least ${SCENE_LIMITS.minTotalSeconds} s`);
+  s.tracks.forEach((t, i) => {
+    const p = `tracks[${i}]`; id(`${p}.id`, t.id);
+    t.clips.forEach((cl, j) => {
+      const q = `${p}.clips[${j}]`; id(`${q}.id`, cl.id);
+      if (cl.type !== t.type) err(`${q}.type`, 'clip-type', `a ${cl.type} clip on a ${t.type} track`);
+      if (cl.startFrame + cl.durationFrames > s.durationFrames) err(q, 'clip-range', 'the clip runs past the end of the project');
+      if (cl.assetId && !assets.has(cl.assetId)) err(`${q}.assetId`, 'unknown-asset', `asset "${cl.assetId}" is not in the project`);
+      if (cl.type === 'text' && !cl.text) err(`${q}.text`, 'type', 'a text clip needs text');
+      if (cl.type === 'audio' && (!cl.assetId || assets.get(cl.assetId) !== 'audio')) err(`${q}.assetId`, 'unknown-asset', 'an audio clip needs an audio asset');
+      if ((cl.type === 'text' || cl.type === 'overlay') && cl.box) {
+        const edges = safeZoneEdges(s.aspect, cl.box);
+        if (edges.length) err(`${q}.box`, 'safe-zone', `outside the safe zone (${edges.join(', ')})`, 'warning');
+      }
+    });
+    for (const [a, b] of overlappingClips(t.clips)) err(p, 'overlapping-clips', `clips "${a}" and "${b}" overlap on track "${t.name}"`);
+  });
+  return out;
+}
+
+/** order 순서 (같으면 startFrame) */
+export function sortedScenes(scenes: Scene[]): Scene[] {
+  return [...scenes].sort((a, b) => a.order - b.order || a.startFrame - b.startFrame);
+}
+
+/** 장면을 order대로 빈틈없이 다시 놓는다 (startFrame · order 재계산, 전체 길이 맞춤) */
+export function layoutScenes(s: ProjectSnapshot): ProjectSnapshot {
+  let at = 0;
+  const scenes = sortedScenes(s.scenes).map((sc, i) => { const n = { ...sc, order: i, startFrame: at }; at += sc.durationFrames; return n; });
+  return { ...s, scenes, durationFrames: at };
+}
+
+// ── fps 바꾸기 (PRD 4.2: 초를 지키고 충돌은 알린다) ──
+export type FpsConflict =
+  | { kind: 'keyframe-collision'; path: string; targetId: string; property: KeyframeProperty; frame: number; dropped: number }
+  | { kind: 'clip-too-short'; path: string; clipId: string }
+  | { kind: 'scene-too-short'; path: string; sceneId: string };
+
+/** 끝점을 반올림해 길이를 정한다 — 이어진 장면 · 클립이 이어진 채로 남는다 */
+const remapSpan = (start: number, dur: number, k: number) => { const s = Math.round(start * k); return { start: s, dur: Math.round((start + dur) * k) - s }; };
+
+/** 키프레임 frame을 바꾸고, 같은 프레임으로 겹치면 나중 것(끝 자세)을 남긴다 */
+export function remapKeyframes(list: Keyframe[], map: (f: number) => number, maxFrame: number, path: string, conflicts: FpsConflict[] | null): Keyframe[] {
+  const out: Keyframe[] = []; const from: number[] = [];
+  const at = new Map<string, number>();
+  for (const k of list) {
+    const frame = Math.min(maxFrame, Math.max(0, map(k.frame)));
+    const key = `${k.targetId}\u0000${k.property}\u0000${frame}`;
+    const prev = at.get(key);
+    if (prev !== undefined) {
+      // dropped = 버린 키프레임의 원래 프레임
+      conflicts?.push({ kind: 'keyframe-collision', path, targetId: k.targetId, property: k.property, frame, dropped: from[prev]! });
+      out[prev] = { ...k, frame }; from[prev] = k.frame;
+      continue;
+    }
+    at.set(key, out.length); out.push({ ...k, frame }); from.push(k.frame);
+  }
+  return out;
+}
+
+export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSnapshot; conflicts: FpsConflict[] } {
+  if (!(SCENE_FPS as readonly number[]).includes(fps)) throw new Error(`fps must be one of ${SCENE_FPS.join(', ')}`);
+  if (fps === s.fps) return { snapshot: s, conflicts: [] };
+  const k = fps / s.fps; const conflicts: FpsConflict[] = [];
+  const scenes = s.scenes.map((sc, i) => {
+    const p = `scenes[${i}]`;
+    const span = remapSpan(sc.startFrame, sc.durationFrames, k);
+    if (span.dur < minSceneFrames(fps)) conflicts.push({ kind: 'scene-too-short', path: p, sceneId: sc.id });
+    const dur = Math.max(1, span.dur);
+    const f = (x: number) => Math.round(x * k);
+    return {
+      ...sc, startFrame: span.start, durationFrames: dur,
+      cameraTrack: { ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, dur - 1, `${p}.cameraTrack.keyframes`, conflicts) },
+      animationTracks: sc.animationTracks.map((a, j) => {
+        const as = remapSpan(a.startFrame, a.durationFrames, k); const ad = Math.max(1, Math.min(as.dur, dur - as.start));
+        return { ...a, startFrame: as.start, durationFrames: ad, keyframes: remapKeyframes(a.keyframes, f, ad - 1, `${p}.animationTracks[${j}].keyframes`, conflicts) };
+      }),
+      transition: { ...sc.transition, durationFrames: Math.round(sc.transition.durationFrames * k) },
+    };
+  });
+  const tracks = s.tracks.map((t, i) => ({
+    ...t,
+    clips: t.clips.map((cl, j) => {
+      const span = remapSpan(cl.startFrame, cl.durationFrames, k);
+      if (span.dur < 1) conflicts.push({ kind: 'clip-too-short', path: `tracks[${i}].clips[${j}]`, clipId: cl.id });
+      const dur = Math.max(1, span.dur); const inFrame = Math.round(cl.inFrame * k);
+      return { ...cl, startFrame: span.start, durationFrames: dur, inFrame, outFrame: inFrame + dur, fadeInFrames: Math.round(cl.fadeInFrames * k), fadeOutFrames: Math.round(cl.fadeOutFrames * k) };
+    }),
+  }));
+  const snapshot = layoutScenes({ ...s, fps, scenes, tracks });
+  return { snapshot, conflicts };
+}
+
+/** 같은 대상 · 속성 · 프레임이면 바꾸고, 아니면 프레임 순서 자리에 넣는다 (검증 규칙을 늘 지킨다) */
+export function upsertKeyframe(list: Keyframe[], k: Keyframe): Keyframe[] {
+  const rest = list.filter((x) => !(x.targetId === k.targetId && x.property === k.property && x.frame === k.frame));
+  const out = [...rest, k];
+  return out.sort((a, b) => a.frame - b.frame);
+}
+export function removeKeyframe(list: Keyframe[], targetId: string, property: KeyframeProperty, frame: number): Keyframe[] {
+  return list.filter((x) => !(x.targetId === targetId && x.property === property && x.frame === frame));
+}
+
+/** 타임라인 줄: 장면에서 만든 scene · camera · model-animation 줄 + 저장된 text · overlay · audio 트랙 (MLE01 순서) */
+export function timelineTracks(s: ProjectSnapshot): Track[] {
+  const base = (id: string, type: TrackType, sceneId: string, start: number, dur: number): Clip => ({
+    id, type, startFrame: start, durationFrames: dur, inFrame: 0, outFrame: dur, targetIds: [sceneId], opacity: 1, fadeInFrames: 0, fadeOutFrames: 0,
+    box: null, text: null, textStyle: null, assetId: null, shape: null, audioGain: 1, muted: false, locked: false,
+  });
+  const scenes = sortedScenes(s.scenes);
+  const sceneRow: Track = { id: 'row:scenes', type: 'scene', name: 'Scenes', zIndex: 0, locked: false, hidden: false, clips: scenes.map((sc) => base(sc.id, 'scene', sc.id, sc.startFrame, sc.durationFrames)) };
+  const cameraRow: Track = { id: 'row:camera', type: 'camera', name: 'Camera', zIndex: 0, locked: false, hidden: false, clips: scenes.filter((sc) => sc.kind === 'model').map((sc) => base(`${sc.id}:camera`, 'camera', sc.id, sc.startFrame, sc.durationFrames)) };
+  const modelRow: Track = {
+    id: 'row:model', type: 'model-animation', name: 'Model', zIndex: 0, locked: false, hidden: false,
+    clips: scenes.flatMap((sc) => sc.animationTracks.map((a) => ({ ...base(a.id, 'model-animation', sc.id, sc.startFrame + a.startFrame, a.durationFrames), targetIds: a.targetIds, locked: a.locked }))),
+  };
+  return [sceneRow, cameraRow, modelRow, ...s.tracks];
+}

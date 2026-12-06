@@ -60,11 +60,11 @@ describe.skipIf(!url)('interests', () => {
     expect((await load('welcome', '/welcome', null)).redirect).toMatch(/^\/login\?next=/);
   });
 
-  it('the three welcome steps save the role, country and interests together, and a builder goes on to Studio', async () => {
+  it('the three welcome steps save the role, country and interests together, and a builder sees the tools once', async () => {
     const me = await person('onb');
-    // 만드는 사람 + 기본 다음 자리 → Studio
+    // 만드는 사람 + 기본 다음 자리 → 도구 소개(한 번) → 거기서 Studio로
     const r = await rpc('settings', 'saveOnboarding', [{ role: 'builder', country: 'jp', interests: ['Trains', 'Nope'] }, '/explore'], me);
-    expect(r.redirect).toBe('/studio');
+    expect(r.redirect).toBe('/tools?welcome=1');
     const [p] = await db.select().from(t.profiles).where(o.eq(t.profiles.userId, me.id));
     expect(p).toMatchObject({ role: 'builder', country: 'JP', interests: ['Trains'] });
     expect(p!.interestsAskedAt).not.toBeNull();

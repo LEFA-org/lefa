@@ -277,5 +277,5 @@ export async function saveOnboarding(input: { role?: string | null; country?: st
   catch (e) { if (isHandleConflict(e)) return { error: `@${handle} is taken.` }; throw e; }
   revalidatePath('/explore');
   const to = safeNext(next);
-  redirect(role === 'builder' && to === '/explore' ? '/studio' : to);
+  redirect(role === 'builder' && to === '/explore' ? '/tools?welcome=1' : to); // 만드는 사람은 도구 소개를 한 번 보고 Studio로 (헤더에는 도구 메뉴가 없다)
 }

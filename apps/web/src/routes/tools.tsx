@@ -5,6 +5,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { MediaStack } from '@/components/media/Showcase';
 import { apiLoader } from '@/lib/api.server';
 import { useT } from '@/lib/i18n';
+import { useSearchParams } from '@/lib/navigation';
 import { title } from '@/lib/meta';
 import type { load } from '@api/loaders/tools';
 
@@ -16,9 +17,16 @@ const PARTS: [string, string, string, string][] = [['Technic Pin with Friction',
 
 export default function Tools() {
   const { sample } = useLoaderData<typeof loader>(); const t = useT();
+  const welcome = useSearchParams().get('welcome') === '1'; // 만드는 사람이 가입 직후 한 번
   const shown = sample ? { title: sample.title, creator: sample.creator, cover: sample.cover } : null;
   return (
     <main className="lf-page lf-tools">
+      {welcome && (
+        <section className="lf-panel lf-row lf-row--between lf-row--wrap" style={{ gap: 16 }} aria-label={t('Your tools')}>
+          <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">{t('Here are your tools')}</h2><p className="lf-muted">{t('Make images and videos of your build, or turn a model file into a parts list. Your works live in Studio.')}</p></div>
+          <LinkButton href="/studio" variant="primary" trailing={<ArrowRight size={16} />}>{t('Go to Studio')}</LinkButton>
+        </section>
+      )}
       <header className="lf-stack" style={{ gap: 8 }}>
         <h1 className="lf-tools__title">{t('Tools for LEGO builders')}</h1>
         <p className="lf-muted">{t('Free tools that work with your builds. Try them with a sample first — no account needed.')}</p>

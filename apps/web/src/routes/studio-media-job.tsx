@@ -93,7 +93,7 @@ export default function MediaJob() {
     if (inflight.current) return;
     inflight.current = true; setPending(true); setOffer(null);
     try {
-      const r = smaller ? await startMedia({ projectId: job.work.id, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(true) }) : await retryMedia(job.id);
+      const r = smaller ? await startMedia({ projectId: job.work.id, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(true), mediaProjectId: job.mediaProjectId }) : await retryMedia(job.id);
       if ('error' in r) {
         if (r.code === 'busy' && r.active) setOffer({ active: r.active, smaller });
         else toast({ title: t(r.error), tone: 'danger' });
@@ -106,7 +106,7 @@ export default function MediaJob() {
   const queueOffer = () => {
     const smaller = offer?.smaller ?? false; setOffer(null);
     if (!job.work || !viewer) return;
-    const ok = enqueue(viewer.id, { projectId: job.work.id, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(smaller), title, labels });
+    const ok = enqueue(viewer.id, { projectId: job.work.id, mediaProjectId: job.mediaProjectId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(smaller), title, labels });
     toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
 

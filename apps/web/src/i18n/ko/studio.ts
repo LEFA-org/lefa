@@ -187,14 +187,14 @@ export const studio: Catalog = {
   '{label} 3D view': '{label} 3D 보기', 'Loading {label}': '{label} 불러오는 중', 'Couldn’t load this version. Check your connection and try again.': '이 버전을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.',
 
   // 피드백
-  'Could not reply': '답글을 달지 못했어요', 'Could not update': '바꾸지 못했어요', 'Marked resolved': '해결로 표시했어요', Reopened: '다시 열었어요',
+  'Could not reply': '답글을 달지 못했어요', 'Could not update': '바꾸지 못했어요', Reopened: '다시 열었어요',
   '3D comments on all your works and posts': '내 모든 작품과 게시물의 3D 댓글', 'Open|status': '열림', Resolved: '해결됨', 'Needs review': '확인 필요',
   Where: '위치', 'All posts': '모든 게시물', 'Work 3D tab only': '작품 3D 탭만', 'All versions': '모든 버전', Who: '작성자', Anyone: '누구나', Others: '다른 사람', Me: '나',
   When: '기간', 'Any time': '전체 기간', 'Last {n} days': '최근 {n}일',
   'Resolved {n} of {total}': '{total}개 중 {n}개 해결', 'Reopened {n} of {total}': '{total}개 중 {n}개 다시 엶', 'Resolved {n}': '{n}개 해결', 'Reopened {n}': '{n}개 다시 엶',
   One: '하나', 'The others are done; the ones left are still selected.': '나머지는 처리했어요. 남은 것은 선택된 채로 있어요.',
   'No feedback here': '여기에는 피드백이 없어요', 'When someone pins a comment to a part of your model, it shows up here.': '누군가 내 모델의 부품에 댓글을 핀으로 달면 여기에 보여요.',
-  'Selected comments': '선택한 댓글', '{n} selected': '{n}개 선택', 'Mark resolved': '해결로 표시', Reopen: '다시 열기', Clear: '선택 해제',
+  'Selected comments': '선택한 댓글', '{n} selected': '{n}개 선택', Reopen: '다시 열기', Clear: '선택 해제',
   'Select #{n}': '#{n} 선택', 'Spot on the model': '모델 위 한 지점', 'On a post': '게시물에서', 'Check location': '위치 확인', Thread: '대화',
   'Copy link': '링크 복사', 'Link copied': '링크를 복사했어요', 'Open post': '게시물 열기', 'Open work': '작품 열기',
   'Check location in 3D': '3D에서 위치 확인', 'View location in 3D': '3D에서 위치 보기',

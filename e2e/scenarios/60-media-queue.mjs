@@ -11,16 +11,45 @@ export default {
   async run({ p, b, base, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/60-${n}.png`, fullPage: true }); };
     const enabled = () => p.waitForSelector('[data-testid=media-make]:not([disabled])', { timeout: 90000 });
+    // Media Lab v2(MEDIA_LAB_V2, E2E 기본 켬): /studio/media는 프로젝트 목록이라 만든 것 목록은 Exports 탭(?tab=exports), /studio/media/new는 새 프로젝트 3단계 —
+    // 지금의 이미지 · 영상 만들기는 ?work=로 연다 (작품 id는 고르기 목록의 값). 꺼져 있으면(E2E_MEDIA_V2=0) 예전 그대로
+    const v2 = process.env.E2E_MEDIA_V2 !== '0'; const LIST = v2 ? '/studio/media?tab=exports' : '/studio/media';
+    const toList = async () => {
+      await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+      if (v2) { await p.getByRole('link', { name: 'Exports', exact: true }).click(); await p.waitForURL(/tab=exports/); }
+    };
+    // v2: E2E Car로 만든 프로젝트 하나 (편집 화면으로 가는 길이 이 프로젝트의 개요를 지난다)
+    const PROJECT = `E2E Car · Queue ${Date.now().toString(36)}`;
+    const makeProject = async () => {
+      await p.goto(`${base}/studio/media/new`);
+      await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true }); await p.getByRole('button', { name: 'Continue' }).click();
+      await p.getByRole('heading', { name: 'What is the video for?' }).waitFor(); await p.getByRole('button', { name: 'Continue' }).click();
+      await p.getByLabel('Project name').fill(PROJECT); await p.getByRole('button', { name: 'Create project' }).click();
+      await p.waitForURL(/\/check$/);
+    };
+    const openCar = async () => {
+      await p.goto(`${base}/studio/media/new`);
+      if (v2) { const id = await p.getByRole('radio', { name: /E2E Car/ }).first().getAttribute('value'); await p.goto(`${base}/studio/media/new?work=${id}`); return; }
+      await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+      await p.getByRole('button', { name: 'Continue' }).click(); await p.waitForURL(/work=/);
+    };
     const queue = p.getByTestId('media-queue');
     const card = (caption, status) => p.locator(`.lf-mcard${status ? `[data-status=${status}]` : ''}`, { hasText: caption });
     // 편집 화면까지 앱 안에서만 옮긴다 (새로 고치면 이 탭의 렌더가 끊긴다)
     // 목록이 새 데이터를 그릴 때까지 기다렸다가 카드 수를 센다 (기대한 수가 안 되면 그때의 수)
     const cardsSettle = async (want) => { try { await p.waitForFunction((n) => document.querySelectorAll('.lf-mcard').length === n, want, { timeout: 10000 }); } catch { /* 아래에서 실제 수로 단언 */ } return p.locator('.lf-mcard').count(); };
     const toEditor = async () => {
-      await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
-      await p.getByRole('link', { name: 'New media' }).first().click(); await p.waitForURL(/\/studio\/media\/new/);
-      await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-      await p.getByRole('button', { name: 'Continue' }).click(); await p.waitForURL(/work=/);
+      // v2: 만드는 탭을 다시 불러오지 않게 화면 안에서만 옮겨 다닌다 — Media › 프로젝트 카드 › "Make an image or video"
+      if (v2) {
+        await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+        await p.getByRole('link', { name: `Open ${PROJECT}` }).click(); await p.waitForURL(/\/studio\/media\/projects\//);
+        await p.getByRole('link', { name: 'Make an image or video' }).click(); await p.waitForURL(/work=/);
+      } else {
+        await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+        await p.getByRole('link', { name: 'New media' }).first().click(); await p.waitForURL(/\/studio\/media\/new/);
+        await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+        await p.getByRole('button', { name: 'Continue' }).click(); await p.waitForURL(/work=/);
+      }
       await enabled();
     };
 
@@ -35,9 +64,8 @@ export default {
 
     try {
       // 1. 회전 영상 하나 (1:1 · 빠르게) — 모델 요청이 붙잡혀 "Loading the 3D model"에 머문다
-      await p.goto(`${base}/studio/media/new`);
-      await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-      await p.getByRole('button', { name: 'Continue' }).click(); await p.waitForURL(/work=/);
+      if (v2) await makeProject();
+      await openCar();
       await p.getByRole('radio', { name: 'Turntable video', exact: true }).click(); await enabled();
       await p.getByRole('radio', { name: /^1:1/ }).check({ force: true });
       await p.getByRole('radio', { name: 'Fast', exact: true }).click();
@@ -80,7 +108,7 @@ export default {
       await queue.locator('.lf-mqueue__item').nth(2).waitFor({ timeout: 10000 });
 
       // 3. 목록: 대기열(순서 · 탭을 열어 두라는 안내)과 만드는 중인 영상
-      await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+      await toList();
       await queue.waitFor();
       const qText = await queue.innerText();
       expect(/Image · 1:1 · Next up/.test(qText) && /Image · 16:9 · #2 in line/.test(qText) && /Image · 9:16 · #3 in line/.test(qText), `queue order: ${qText}`);
@@ -103,7 +131,7 @@ export default {
         return { ctx, q };
       };
       {
-        const { ctx, q } = await audit('light', ['/studio/media'], 'waiting');
+        const { ctx, q } = await audit('light', [LIST], 'waiting');
         const other = q.getByTestId('media-queue');
         await other.getByRole('button', { name: 'Start the queue' }).waitFor({ timeout: 8000 });
         expect((await other.innerText()).includes('These were waiting when the tab closed'), 'another window does not say the items are waiting');
@@ -112,16 +140,16 @@ export default {
         expect(await other.locator('.lf-mqueue__item').count() === 3, 'another window started a queued item by itself');
         await ctx.close();
       }
-      for (const theme of ['light', 'dark']) { const { ctx } = await audit(theme, ['/studio/media', new URL(videoUrl).pathname], 'during'); await ctx.close(); }
+      for (const theme of ['light', 'dark']) { const { ctx } = await audit(theme, [LIST, new URL(videoUrl).pathname], 'during'); await ctx.close(); }
       const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const m = await phone.newPage();
-      for (const path of ['/studio/media', new URL(videoUrl).pathname]) {
+      for (const path of [LIST, new URL(videoUrl).pathname]) {
         await m.goto(base + path, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
         await m.getByTestId('media-queue').waitFor({ timeout: 8000 });
         expect(await m.getByTestId('media-queue').isVisible(), `the queue is hidden on a phone at ${path}`);
         const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(over <= 1, `${path} is ${over}px wider than a phone`);
-        await shot(m, `mobile-${path === '/studio/media' ? 'list' : 'job'}`);
+        await shot(m, `mobile-${path === LIST ? 'list' : 'job'}`);
       }
       await phone.close();
 
@@ -147,7 +175,7 @@ export default {
       await p.getByRole('heading', { name: 'Your image is ready' }).waitFor({ timeout: 120000 });
       const facts = await p.locator('.lf-mfacts').innerText();
       expect(facts.includes('JPG') && facts.includes('16:9 · 1920 × 1080'), `the retried image is not the same size and format: ${facts}`);
-      await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+      await toList();
       await card('Image · 16:9 · JPG', 'ready').first().waitFor({ timeout: 10000 });
       const after1 = await cardsSettle(before + 1);
       expect(after1 === before + 1, `a double click on Try again made ${after1 - before} jobs`);
@@ -162,7 +190,7 @@ export default {
       await p.getByRole('heading', { name: 'Your image is ready' }).waitFor({ timeout: 120000 });
       const facts2 = await p.locator('.lf-mfacts').innerText();
       expect(facts2.includes('PNG') && facts2.includes('9:16 · 1080 × 1920'), `the retried image is not the same size and format: ${facts2}`);
-      await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+      await toList();
       const after2 = await cardsSettle(before + 2);
       expect(after2 === before + 2, `the failure screen’s Try again made ${after2 - before - 1} jobs`);
       await shot(p, 'list-after');
@@ -173,7 +201,7 @@ export default {
         const ctx = await b.newContext({ storageState: end, viewport: { width: 1440, height: 900 } });
         await ctx.addCookies([{ name: 'lefa_theme', value: theme, url: base }]);
         const q = await ctx.newPage();
-        for (const path of ['/studio/media', failedUrl]) {
+        for (const path of [LIST, failedUrl]) {
           await q.goto(base + path, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
           const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze();
           for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme} after ${path}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join(' | ')}`);
@@ -184,17 +212,17 @@ export default {
       expect(!problems.length, `accessibility problems:\n${problems.join('\n')}`);
       const phone2 = await b.newContext({ storageState: end, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const m2 = await phone2.newPage();
-      for (const path of ['/studio/media', failedUrl]) {
+      for (const path of [LIST, failedUrl]) {
         await m2.goto(base + path, { waitUntil: 'networkidle' }); await m2.waitForSelector('html[data-hydrated]', { state: 'attached' });
         const over = await m2.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(over <= 1, `${path} is ${over}px wider than a phone`);
-        if (path === '/studio/media') {
+        if (path === LIST) {
           const btn = m2.locator('.lf-mcard[data-status=failed]').first().getByRole('button', { name: /^Try again/ });
           expect(await btn.isVisible(), 'Try again is hidden on a phone');
           const box = await btn.boundingBox(); const cardBox = await m2.locator('.lf-mcard[data-status=failed]').first().boundingBox();
           expect(box && cardBox && box.x >= cardBox.x - 0.5 && box.x + box.width <= cardBox.x + cardBox.width + 0.5, 'Try again spills out of its card on a phone');
         } else await m2.getByTestId('media-retry').waitFor();
-        await shot(m2, `mobile-after-${path === '/studio/media' ? 'list' : 'failed'}`);
+        await shot(m2, `mobile-after-${path === LIST ? 'list' : 'failed'}`);
       }
       await phone2.close();
     } finally {

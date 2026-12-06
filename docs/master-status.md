@@ -323,6 +323,22 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | Litor 숨기기 | Done | Litor를 내놓기 전까지 화면에서 숨김: `LITOR_UI_ENABLED=1`일 때만 Settings › Connections의 Litor 토큰 · 거절된 Sync 안내 · "Open in Litor"/"Fix in Litor" · 도움말의 Litor 항목이 보임(루트 로더 `litor`, `useRoot().litor`). 이름만 지나가던 문구(업로드 안내 등)는 Litor를 뺌. Parts 탭의 "Not from Litor" 카드는 삭제. **숨기는 것은 화면뿐**: Litor API(`/api/litor/v1`) · `/connect/litor` · 토큰은 그대로. 다시 내놓을 때 할 일: 스위치를 켜고, 빼 둔 문구(업로드 안내 11곳)에 Litor를 다시 넣음. E2E는 스위치를 켜고 돌고(26 · 58), 꺼진 모습은 `E2E_LITOR_UI=0 pnpm e2e:isolated --only 63-litor-hidden` |
 | 둘러보기 컴포넌트 | Done | `components/SpotlightTour.tsx`: 대상 하나만 밝게 비추고 나머지는 어둡게, 설명 카드(이전 · 다음 · 건너뛰기, ← → · Esc · 카드 안 Tab, 닫으면 포커스 복귀, 움직임 줄이기 존중, 휴대폰은 아래 시트). 대상은 CSS 선택자, 없는 칸은 건너뜀. 작품 편집기에 먼저 적용: 탭 5개 + 저장 막대를 하나씩 소개. 처음 한 번(본 적 없고 아직 공개한 작품이 없는 사람) 저절로 열리고 머리줄의 ? 단추로 다시 봄. 본 것은 `work_tour` 안내로 저장. 테스트 `litor-ui-tour.int.test.ts`, E2E 64(`E2E_TOUR_AUTO=1`이면 저절로 열리는 모습까지) |
 
+## Media Lab v2 · slice 1 (2026-12-06) — 브랜치 `media-v2-projects` (아직 main 아님)
+
+근거: `~/Downloads/LEFA_Media_Lab_PRD_v1.md`(ML-001 ~ 006 · 028 · 030) · `LEFA_Media_Lab_IA_v1.md`(IA-04 ~ 07) · Figma D4(MLS01 ~ MLS04). 스위치 `MEDIA_LAB_V2=1`(기본 꺼짐, 루트 로더 `mediaV2`). 꺼져 있으면 /studio/media · /studio/media/new는 예전 그대로이고 새 경로 · `media-projects` 액션은 404.
+
+| 항목 | 상태 | 내용 |
+| --- | --- | --- |
+| 프로젝트 DB | Done | 0054 `media_projects`(주인 · 제목 · draft/ready/archived · 화면비 4종 · 길이 · 템플릿 slug · 시작한 것 work/upload/photos/sample · 연결 작품 · 고정한 모델 버전 · visibility는 private만 · revision) · `media_project_assets`(model/image/video/audio · media 또는 버전을 가리킴 · pending/ready/failed · meta) · `media_jobs.media_project_id`. 계정 삭제가 지움 |
+| 권한 · 비공개 | Done | 주인만 열고 고침. 남의 프로젝트는 없는 것과 같다(404 · NOT_FOUND). 작품에서 시작 · 연결은 내 작품만(공개된 남의 작품도 거절). 작품 · 그 파일은 바꾸지 않음 — 모델은 그때 버전을 고정해 가리키고("v4 · locked"), 사진은 media를 가리킴. 비공개 · 초안 작품으로 만든 프로젝트도 비공개 |
+| 내 Media (MLS01 · 01b · 01c) | Done | Projects / Exports 탭, 검색 · 정렬(마지막 수정 · 최신 · 이름) · 상태, 카드 표지(프로젝트 사진 → 동영상 포스터 → 작품 표지), 이 프로젝트로 만드는 중 표시, 위쪽 "Exporting … Keep this tab open." 줄, 이번 달 사용량(한도 숫자는 지금 설정값), 빈 화면. Exports = 지금의 작업 목록(`components/media/JobGrid`로 뽑아 같이 씀) |
+| 새 프로젝트 (MLS02a · b · c) | Done | Source(내 작품 · 사진과 동영상 · 샘플) → Purpose(Showcase · Build · Instructions · Technical · Blank → 템플릿 slug) → Setup(이름 · 화면비 · 10/20/30초). Back을 눌러도 고른 것이 남음. 사진 · 동영상은 기존 업로드(파일 머리로 형식 확인 · 20 MB / 100 MB · 위치 정보 지우기) — 안 되는 파일은 이유와 함께 failed로 남고, 하나도 안 되면 만들지 않음 |
+| 모델 파일 올리기 | 안 함 | 모델 변환은 작품(revisions)에 붙어 있어 프로젝트에 싸게 붙일 수 없음 → 카드는 "Coming soon"(서버도 거절). 지금은 작품에 올린 뒤 그 작품으로 시작 |
+| 파일 확인 (MLS03a · b · c) | Done | 고정한 버전의 실제 상태: 변환 중(퍼센트, 3초마다 다시 읽음) · 준비됨(부품 수, 그려지지 않는 부품 `revisions.unmatched`, 조립 단계 없음 `capabilities.steps === false` — 정보가 있을 때만) · 실패(진행 막음, "Open the work"). 사진 프로젝트는 파일마다 상태 |
+| 개요 (MLS04) | Done | 자세히(형식 · 템플릿 · 모델 버전 · 마지막 수정) · 파일 목록 · 작품 연결/풀기 · 이 프로젝트로 만든 것 · 이름 바꾸기 · 복제 · 지우기(확인 대화상자, 만드는 중이면 BUSY로 거절, 이 프로젝트에만 올린 파일은 함께 지움). 수정은 revision을 맞춰야 하고 다르면 `REVISION_CONFLICT`(덮어쓰지 않음). "Make an image or video"는 지금의 이미지 · 회전 영상 화면을 `?mp=`로 열어 결과가 프로젝트에 붙음 — 고정한 버전이 작품의 지금 버전과 같을 때만 |
+| Quick Create · 편집기 · 타임라인 · 내보내기 점검 | 안 함 | 다음 slice (MLQ · MLE · MLX · MLS05 · MLS06). 개요에 버튼을 두지 않음 |
+| 테스트 | Done | `media-projects.int.test.ts`(11: 내 작품 · 남의 작품 거절 · 비공개 유지 · 두 계정 목록 분리 · 검색/정렬 · 복제 · 충돌 · 지우기와 BUSY · 사진 업로드 · 변환 중 · 계정 삭제 · 스위치 꺼짐 404), `media-project-config.test.ts`. E2E 65(빈 화면 → 3단계 → 확인 → 개요 → 이름 → 복제 → 지우기, 다른 계정 404, axe · 390px; `E2E_MEDIA_V2=0`이면 꺼진 모습). E2E는 스위치를 켜고 돌므로 52 · 60은 만든 것 목록을 Exports 탭에서, 만들기 화면은 `?work=`로 연다 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

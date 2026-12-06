@@ -1,0 +1,68 @@
+// Media Lab v2 프로젝트의 고정값 · 입력 정리 (slice 1, DB 없이 — 웹도 이 파일을 읽는다)
+// 목적(Purpose)이 시작 템플릿을 정한다. 템플릿 내용(장면)은 다음 단계(Quick Create)에서 만든다 — 지금은 slug와 이름만 저장한다
+// 값은 packages/db 스키마의 CHECK와 같다 (웹 번들에 DB 패키지를 넣지 않으려고 여기 다시 적는다)
+export const PROJECT_ASPECTS = ['9:16', '16:9', '1:1', '4:5'] as const;
+export type MediaProjectAspect = (typeof PROJECT_ASPECTS)[number];
+export type MediaProjectStatus = 'draft' | 'ready' | 'archived';
+export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
+
+export const PURPOSES = ['showcase', 'build', 'instructions', 'technical', 'blank'] as const;
+export type MediaPurpose = (typeof PURPOSES)[number];
+/** 목적 → 시작 템플릿 (PRD ML-009의 4종 + 빈 프로젝트) */
+export const TEMPLATES: Record<MediaPurpose, { slug: string; name: string }> = {
+  showcase: { slug: 'cinematic_reveal', name: 'Cinematic Reveal' },
+  build: { slug: 'satisfying_build', name: 'Satisfying Build' },
+  instructions: { slug: 'instructions_promo_light', name: 'Instructions Promo Light' },
+  technical: { slug: 'technical_showcase_light', name: 'Technical Showcase Light' },
+  blank: { slug: 'blank', name: 'Blank' },
+};
+export const templateOf = (slug: string) => {
+  const p = (Object.keys(TEMPLATES) as MediaPurpose[]).find((k) => TEMPLATES[k].slug === slug);
+  return p ? { purpose: p, ...TEMPLATES[p] } : { purpose: 'blank' as const, ...TEMPLATES.blank };
+};
+
+export const PROJECT_DURATIONS = [10, 20, 30] as const;
+export const TITLE_MAX = 120;
+/** 사진 · 동영상으로 시작할 때 한 번에 받는 파일 수 (크기 한도는 lib/media: 사진 20 MB · 동영상 100 MB) */
+export const PHOTOS_MAX = 20;
+
+export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
+export const isPurpose = (v: unknown): v is MediaPurpose => typeof v === 'string' && (PURPOSES as readonly string[]).includes(v);
+
+/** 이름: 앞뒤 공백 · 줄바꿈을 정리하고 길이를 본다. 쓸 수 없으면 null */
+export function cleanTitle(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const s = v.replace(/\s+/g, ' ').trim();
+  return s && s.length <= TITLE_MAX ? s : null;
+}
+
+/** 복제한 프로젝트의 이름: "<이름> (copy)" — 길면 앞을 줄인다 */
+export function copyTitle(title: string): string {
+  const tail = ' (copy)';
+  return title.length + tail.length <= TITLE_MAX ? `${title}${tail}` : `${title.slice(0, TITLE_MAX - tail.length - 1)}…${tail}`;
+}
+
+export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; purpose: unknown; aspect: unknown; duration: unknown; title: unknown };
+export type CleanCreate = { source: 'work' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 새 프로젝트 입력 정리. 모르는 값은 받지 않는다(기본값으로 바꾸지 않는다) — 화면이 고른 것과 다른 것이 저장되지 않게 */
+export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; input: CleanCreate } | { error: string } {
+  const r = raw ?? ({} as CreateInput);
+  if (r.source === 'upload') return { error: 'Uploading a model file here is coming soon. Add it to a work first, then start from that work.' };
+  if (r.source !== 'work' && r.source !== 'photos' && r.source !== 'sample') return { error: 'Choose what to start from.' };
+  const workId = r.source === 'work' ? (typeof r.workId === 'string' && UUID.test(r.workId) ? r.workId : null) : null;
+  if (r.source === 'work' && !workId) return { error: 'Choose a work.' };
+  const sampleId = r.source === 'sample' ? (typeof r.sampleId === 'string' && UUID.test(r.sampleId) ? r.sampleId : null) : null;
+  if (r.source === 'sample' && !sampleId) return { error: 'Choose a sample.' };
+  if (!isPurpose(r.purpose)) return { error: 'Choose what the video is for.' };
+  if (!isProjectAspect(r.aspect)) return { error: 'Choose a format.' };
+  if (typeof r.duration !== 'number' || !(PROJECT_DURATIONS as readonly number[]).includes(r.duration)) return { error: 'Choose a length.' };
+  const title = cleanTitle(r.title);
+  if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
+  return { ok: true, input: { source: r.source, workId, sampleId, template: TEMPLATES[r.purpose].slug, aspect: r.aspect, durationS: r.duration, title } };
+}
+
+export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;
+export type ProjectSort = (typeof PROJECT_SORTS)[number];
+export const isProjectSort = (v: unknown): v is ProjectSort => typeof v === 'string' && (PROJECT_SORTS as readonly string[]).includes(v);
