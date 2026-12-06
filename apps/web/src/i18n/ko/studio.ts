@@ -206,10 +206,10 @@ export const studio: Catalog = {
   'part removed': '부품 삭제됨', 'part replaced': '부품 교체됨', 'part moved': '부품 이동됨', 'part recoloured': '부품 색 바뀜', 'part not matched': '부품을 맞추지 못함', 'needs a check': '확인 필요',
 
   // 통계
-  'How people found and reacted to your work on Lefa': 'Lefa에서 사람들이 내 작품을 어떻게 찾고 반응했는지', Period: '기간', Views: '조회', Saves: '저장', Likes: '좋아요',
-  'Nothing to compare yet': '아직 비교할 것이 없어요', '{pct} vs the {n} days before': '이전 {n}일 대비 {pct}',
-  'Nothing yet in this period': '이 기간에는 아직 아무것도 없어요', 'When people open, save, like or comment on your published work, it shows up here.': '사람들이 공개한 작품을 열고, 저장하고, 좋아요나 댓글을 남기면 여기에 보여요.',
-  'Views by day': '날짜별 조회', 'Views by day: most {n} on one day': '날짜별 조회: 하루 최대 {n}회', 'By work or post': '작품 · 게시물별', 'Work or post': '작품 또는 게시물',
+  'How people found and reacted to your work on Lefa': 'Lefa에서 사람들이 내 작품을 어떻게 찾고 반응했는지', Period: '기간', Views: '조회수', Saves: '저장', Likes: '좋아요',
+  'Nothing to compare yet': '아직 비교할 기록이 없어요', '{pct} vs the {n} days before': '이전 {n}일 대비 {pct}',
+  'Nothing yet in this period': '이 기간에는 아직 기록이 없어요', 'When people open, save, like or comment on your published work, it shows up here.': '사람들이 공개한 작품을 열고, 저장하고, 좋아요나 댓글을 남기면 여기에 보여요.',
+  'Views by day': '날짜별 조회수', 'Views by day: most {n} on one day': '날짜별 조회: 하루 최대 {n}회', 'By work or post': '작품 · 게시물별', 'Work or post': '작품 또는 게시물',
   'How we count: a view is one person (or browser) opening a page once a day; your own visits and bots aren’t counted. Numbers from Instagram or other sites are never added. Nobody else sees these numbers.': '세는 방법: 한 사람(또는 브라우저)이 하루에 한 번 페이지를 열면 조회 1회예요. 내 방문과 봇은 세지 않아요. Instagram이나 다른 사이트의 숫자는 더하지 않아요. 이 숫자는 나만 볼 수 있어요.',
   'Suggested tags': '추천 태그',
   'Add tag {tag}': '태그 {tag} 추가',

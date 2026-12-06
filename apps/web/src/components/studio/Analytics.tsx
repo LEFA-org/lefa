@@ -13,7 +13,7 @@ export function Delta({ n, prev, days, long, first }: { n: number; prev: number 
   if (prev === null) return <span className="lf-an-delta">{t.ctx('New', 'analytics')}</span>;
   if (prev === 0 && !long) return <span className="lf-an-delta">{n > 0 ? t.ctx('New', 'analytics') : '—'}</span>;
   if (prev === 0) return <span className="lf-an-delta">{n > 0 && first ? t('Nothing to compare yet — first view {date}', { date: day(t, first) }) : t('Nothing to compare yet')}</span>;
-  if (n < 10 && prev < 10) return <span className="lf-an-delta">{long ? t('{n} the {days} days before', { n: prev, days }) : t('was {n}', { n: prev })}</span>;
+  if (n < 10 && prev < 10) return <span className="lf-an-delta">{long ? t('{n} in the {days} days before', { n: prev, days }) : t('was {n}', { n: prev })}</span>;
   const pct = Math.round(((n - prev) / prev) * 100);
   const dir = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
   const Icon = dir === 'up' ? ArrowUpRight : dir === 'down' ? ArrowDownRight : Minus;
@@ -59,7 +59,7 @@ export function DayChart({ title, series, compare, days, unit }: { title: string
     <figure className="lf-panel lf-an-chart">
       <div className="lf-an-panelhead">
         <figcaption className="lf-an-h2">{title}</figcaption>
-        <span className="lf-caption">{compare ? t('{n} this period · {m} the {days} days before', { n: t.num(total), m: t.num(before), days }) : t('{n} this period', { n: t.num(total) })}</span>
+        <span className="lf-caption">{compare ? t('{n} this period · {m} in the {days} days before', { n: t.num(total), m: t.num(before), days }) : t('{n} this period', { n: t.num(total) })}</span>
       </div>
       {compare && (
         <div className="lf-row lf-caption lf-an-legend" aria-hidden>

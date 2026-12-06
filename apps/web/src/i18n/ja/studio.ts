@@ -206,9 +206,9 @@ export const studio: Catalog = {
   'part removed': 'パーツ削除', 'part replaced': 'パーツ置き換え', 'part moved': 'パーツ移動', 'part recoloured': 'パーツの色変更', 'part not matched': 'パーツ照合できず', 'needs a check': '要確認',
 
   // 統計
-  'How people found and reacted to your work on Lefa': 'Lefa であなたの作品がどのように見つけられ、反応されたか', Period: '期間', Views: '閲覧', Saves: '保存', Likes: 'いいね',
-  'Nothing to compare yet': 'まだ比較できるデータがありません', '{pct} vs the {n} days before': '前の{n}日間と比べて{pct}',
-  'Nothing yet in this period': 'この期間にはまだ何もありません', 'When people open, save, like or comment on your published work, it shows up here.': '公開した作品が開かれたり、保存・いいね・コメントされたりすると、ここに表示されます。',
+  'How people found and reacted to your work on Lefa': 'Lefa であなたの作品がどのように見つけられ、反応されたか', Period: '期間', Views: '閲覧数', Saves: '保存', Likes: 'いいね',
+  'Nothing to compare yet': 'まだ比較できる記録がありません', '{pct} vs the {n} days before': '前の{n}日間と比べて{pct}',
+  'Nothing yet in this period': 'この期間にはまだ記録がありません', 'When people open, save, like or comment on your published work, it shows up here.': '公開した作品が開かれたり、保存・いいね・コメントされたりすると、ここに表示されます。',
   'Views by day': '日別の閲覧数', 'Views by day: most {n} on one day': '日別の閲覧数：1日最大{n}回', 'By work or post': '作品・投稿別', 'Work or post': '作品または投稿',
   'How we count: a view is one person (or browser) opening a page once a day; your own visits and bots aren’t counted. Numbers from Instagram or other sites are never added. Nobody else sees these numbers.': '集計方法：1人（または1つのブラウザ）が1日に1回ページを開くと1閲覧です。自分の訪問やボットは数えません。Instagram やほかのサイトの数値は加算しません。この数値はあなただけが見られます。',
   'Suggested tags': 'おすすめのタグ',
