@@ -1350,6 +1350,8 @@ export const mediaProjects = pgTable('media_projects', {
   snapshot: jsonb('snapshot').$type<unknown>(),
   // 이 프로젝트를 여는 편집기 (0056): 새 프로젝트 마법사가 정하고(템플릿 → quick, 빈 프로젝트 → advanced), 편집기를 열 때마다 그것으로. null = 예전 프로젝트 (템플릿 규칙)
   mode: text('mode').$type<(typeof MEDIA_PROJECT_MODES)[number]>(),
+  // 새 프로젝트 마법사에서 고른 브랜드 프리셋 (0062, media-scene brand-data AppliedBrand) — 그때의 값 그대로. 처음 모습(initialSnapshot)이 입힌다. null = 고르지 않음
+  brand: jsonb('brand').$type<unknown>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -1383,6 +1385,23 @@ export const mediaProjectAssets = pgTable('media_project_assets', {
   check('media_project_assets_status_check', sql`${t.status} in (${sql.raw(MEDIA_ASSET_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   index('media_project_assets_project_idx').on(t.projectId, t.position),
   index('media_project_assets_media_idx').on(t.mediaId),
+]);
+
+// ── 브랜드 프리셋 (0062 · ML-105 · IA-14): 이름 · 로고(사진 하나, media) · 색 · 글자 모양 · 손잡이 · 끝맺는 말. 주인만 본다 — 한 사람에 BRAND_LIMITS.perUser개.
+// data는 media-scene brand-data의 BrandData (저장 전에 validateBrandData). 로고 파일을 지우면 로고만 빠진다
+export const brandPresets = pgTable('brand_presets', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+  logoMediaId: uuid('logo_media_id').references(() => media.id, { onDelete: 'set null' }),
+  position: integer('position').notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('brand_presets_name_check', sql`char_length(${t.name}) between 1 and 40`),
+  index('brand_presets_owner_idx').on(t.ownerId, t.position),
+  index('brand_presets_logo_idx').on(t.logoMediaId),
 ]);
 
 // ── 부품 확인 (S3 · PT01 · PT02): 창작자가 작품의 부품 줄마다 정한 BrickLink 번호 · 색. 줄 키는 모델의 LDraw 부품 번호 + 원래 색 —

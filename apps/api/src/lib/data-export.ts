@@ -75,10 +75,17 @@ export async function buildExport(exportId: string): Promise<void> {
       const photos = await q(sql`select m.id, m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = ${p.id} order by pm.position`);
       p.photos = photos.map((m) => { const path = `posts/${String(p.id).slice(0, 8)}/${m.id}.${String(m.storage_key).split('.').pop()}`; files.push({ path, key: String(m.storage_key) }); return path; });
     }
-    const mediaProjects = await q(sql`select id, title, template, aspect, mode, duration_s, source_kind, status, work_id, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
+    const mediaProjects = await q(sql`select id, title, template, aspect, mode, duration_s, source_kind, status, work_id, brand, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
     for (const m of mediaProjects) {
       m.files = await q(sql`select name, kind, bytes::float8 as bytes, status, created_at from media_project_assets where project_id = ${m.id} order by position`);
       m.exports = await q(sql`select kind, format, aspect, status, width, height, bytes, created_at, finished_at from media_jobs where media_project_id = ${m.id} and user_id = ${uid} order by created_at`);
+    }
+    // 브랜드 프리셋 (ML-105): 내용 + 로고 파일 (media-lab-brands/)
+    const brandPresets = await q(sql`select b.id, b.name, b.data, b.created_at, b.updated_at, m.storage_key from brand_presets b left join media m on m.id = b.logo_media_id where b.owner_id = ${uid} order by b.position, b.created_at`);
+    for (const b of brandPresets) {
+      const key = b.storage_key; delete b.storage_key;
+      b.logo = key ? `media-lab-brands/${safe(String(b.name))}-${String(b.id).slice(0, 8)}/logo.${String(key).split('.').pop()}` : null;
+      if (key) files.push({ path: String(b.logo), key: String(key) });
     }
     const data = {
       exportedAt: new Date().toISOString(),
@@ -97,7 +104,7 @@ export async function buildExport(exportId: string): Promise<void> {
       orders: await q(sql`select order_no, state, parts_krw, shipping_krw, total_krw, ship_name, ship_phone, ship_address, created_at, paid_at,
         coalesce((select jsonb_agg(jsonb_build_object('type', ev.type, 'to', ev.to_state, 'at', ev.created_at) order by ev.created_at) from order_events ev where ev.order_id = o.id), '[]') as history
         from customer_orders o where o.buyer_id = ${uid} order by created_at`),
-      mediaProjects, mediaLabUploads,
+      mediaProjects, mediaLabUploads, brandPresets,
     };
 
     const key = `exports/${uid}/${exportId}.zip`;
@@ -108,7 +115,7 @@ export async function buildExport(exportId: string): Promise<void> {
     const zip = new Zip((err, chunk, final) => { if (err) { ws.destroy(err); return; } ws.write(chunk); if (final) ws.end(); });
     const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
     const readme = new ZipPassThrough('README.txt'); zip.add(readme);
-    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files and what you exported; the finished videos and images stay on the device that made them). mediaLabUploads lists the model files you uploaded in Media Lab.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, and media-lab-uploads/ the model files you uploaded in Media Lab.\n'), true);
+    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files and what you exported; the finished videos and images stay on the device that made them). mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab brand presets.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n'), true);
     for (const f of files) {
       const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
       if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다

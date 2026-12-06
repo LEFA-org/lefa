@@ -120,8 +120,9 @@ export function copyTitle(title: string, suffix?: unknown): string {
   return title.length + tail.length <= TITLE_MAX ? `${title}${tail}` : `${title.slice(0, TITLE_MAX - tail.length - 1)}…${tail}`;
 }
 
-export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; purpose: unknown; aspect: unknown; duration: unknown; title: unknown };
-export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string };
+/** brandId: 마지막 단계의 "Use brand" (내 브랜드 프리셋, 고르지 않으면 없음) */
+export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; purpose: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown };
+export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 새 프로젝트 입력 정리. 모르는 값은 받지 않는다(기본값으로 바꾸지 않는다) — 화면이 고른 것과 다른 것이 저장되지 않게 */
@@ -137,7 +138,9 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (typeof r.duration !== 'number' || !(PROJECT_DURATIONS as readonly number[]).includes(r.duration)) return { error: 'Choose a length.' };
   const title = cleanTitle(r.title);
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
-  return { ok: true, input: { source: r.source, workId, sampleId, template: TEMPLATES[r.purpose].slug, aspect: r.aspect, durationS: r.duration, title } };
+  if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
+  const brandId = typeof r.brandId === 'string' ? r.brandId : null;
+  return { ok: true, input: { source: r.source, workId, sampleId, template: TEMPLATES[r.purpose].slug, aspect: r.aspect, durationS: r.duration, title, brandId } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;

@@ -15,12 +15,13 @@ import {
   type AssetRef, type Issue, type MediaTemplateSlug, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
+import { applyBrand } from './media-scene/brand';
 
 type Exec = Pick<typeof db, 'execute'>;
 type Row = Record<string, unknown>;
 
 /** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
-export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets'>; modelAssetId: string | null; creator: string | null };
+export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'>; modelAssetId: string | null; creator: string | null };
 
 const TEMPLATE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
 /** media-project-config의 'cinematic_reveal' → media-scene의 'cinematic-reveal'. 모르는 것 · 'blank'는 null */
@@ -35,8 +36,17 @@ export const projectTemplateSlug = (slug: string | null): string | null => {
   return s && templateOf(s).slug === s && s !== 'blank' ? s : null;
 };
 
-/** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id */
-export function initialSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
+/** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id. 고른 브랜드가 있으면 그것을 입힌다 (ML-105) */
+export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
+  const base = templateSnapshot(seed); const brand = seed.project.brand;
+  if (!brand) return base;
+  // 로고 파일이 프로젝트에 없으면(지운 경우) 로고 없이
+  const logo = brand.logoAssetId && seed.project.assets.some((a) => a.id === brand.logoAssetId && a.status === 'ready') ? brand.logoAssetId : null;
+  const r = applyBrand(base, { ...brand, logoAssetId: logo }, 'all');
+  return r.ok ? r.snapshot : base;
+}
+
+function templateSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
   const hasModel = !!modelAssetId && p.model?.state === 'ready';
   // 로고는 장면이 아니라 얹는 그림 (템플릿의 로고 자리). 사진이 없으면 영상이 장면이 된다 — 영상만 있는 프로젝트도 빈 장면이 아니다
   const logo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role === 'logo')?.id ?? null;

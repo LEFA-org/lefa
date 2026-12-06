@@ -2,6 +2,7 @@
 // 시간은 모두 정수 프레임. 장면 안의 카메라 · 애니메이션 프레임은 장면 시작 기준(로컬), 트랙의 클립은 프로젝트 기준(전역)
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { safeZoneEdges } from './text';
+import { validAppliedBrand, type AppliedBrand } from './brand-data';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
@@ -179,6 +180,8 @@ export type ProjectSnapshot = {
   scenes: Scene[];
   tracks: Track[];
   templateSlug: string | null;
+  /** 마지막으로 적용한 브랜드 프리셋 (ML-105 — ./brand). 없으면 아직 적용하지 않았다 — 예전 스냅샷도 그대로 맞다 */
+  brand?: AppliedBrand | null;
 };
 
 // ── 검증 ──
@@ -356,6 +359,7 @@ export function validateSnapshot(x: unknown): { ok: true; snapshot: ProjectSnaps
     if (c.arr(`${p}.clips`, t.clips)) t.clips.forEach((cl, j) => checkClip(c, `${p}.clips[${j}]`, cl));
   });
   c.nullable(x.templateSlug, () => c.str('templateSlug', x.templateSlug));
+  if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;
   const rules = checkSnapshot(snapshot);

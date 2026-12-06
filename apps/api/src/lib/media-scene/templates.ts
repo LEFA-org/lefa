@@ -301,7 +301,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     const clips = t.clips.map((c) => readableOn(c, bgAt(c.startFrame)));
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });
-  const snapshot: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) ? existing.tracks : tracks };
+  const snapshot: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) ? existing.tracks : tracks,
+    ...(existing.brand !== undefined ? { brand: existing.brand } : {}) }; // 적용한 브랜드(글자 · 로고와 함께 남는다)
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (anyClip('text')) kept.push('text');
