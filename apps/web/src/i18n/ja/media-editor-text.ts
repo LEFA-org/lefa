@@ -1,0 +1,42 @@
+// Media Lab v2 エディター · Text · Audio パネル (ja) — components/media/editor/{TextPanel,AudioPanel,TextLayer}
+import type { Catalog } from '..';
+
+export const mediaEditorText: Catalog = {
+  // Text パネル (MLE04)
+  'Add text': 'テキストを追加', 'New text starts at the playhead.': '新しいテキストは再生位置から始まります。',
+  'In this video': 'この動画にあるもの', 'No text in this video yet.': 'この動画にはまだテキストがありません。',
+  'Text · {from} – {to}': 'テキスト · {from} – {to}', 'Delete this text': 'このテキストを削除', 'Done with this text': 'このテキストを閉じる',
+  'This text is locked. Unlock it on the timeline to change it.': 'このテキストはロックされています。変更するにはタイムラインでロックを解除してください。',
+  'not set': '未設定', Words: '文言',
+  'Your own words, only in this video. Empty text isn’t shown.': 'この動画だけの自分の文言です。空のときは表示されません。',
+  'Counts up while the model builds. It only shows in scenes with a build-up animation.': 'モデルが組み上がるにつれて増えます。組み立てアニメーションのあるシーンでだけ表示されます。',
+  'This isn’t filled in for your work yet, so the text stays hidden. Pick “Your own words” to write it here.': '作品にまだこの情報がないため、テキストは表示されません。ここで書くには「自分で書く」を選んでください。',
+  'Filled in from your work.': '作品の情報から入ります。', 'Change it only for this video': 'この動画だけ変更する',
+  Style: 'スタイル', Font: 'フォント', 'Custom ({hex})': 'カスタム ({hex})',
+  Align: '揃え', Place: '位置', 'Where you put it': '動かした位置', 'From the left': '左から', 'From the top': '上から', Lines: '行数', Opacity: '不透明度',
+  'Text stays inside the safe zone. You can also drag it on the preview.': 'テキストはセーフゾーンの中に収まります。プレビュー上でドラッグして動かすこともできます。',
+  Time: '時間', Appears: '表示開始', 'Fade in': 'フェードイン', 'Fade out': 'フェードアウト',
+  'Work name, big': '作品名を大きく', Subtitle: 'サブタイトル', 'Work info': '作品情報', 'Parts, size, progress': 'パーツ数、サイズ、組み立て進捗',
+  'Call to action': '行動の呼びかけ', 'Your own words and link': '自分の文言とリンク', Caption: 'キャプション', 'Free text': '自由なテキスト', 'Your own words': '自分で書く',
+  'Top centre': '上中央', 'Top right': '右上', 'Middle left': '中央左', Centre: '中央', 'Middle right': '中央右',
+  'Bottom centre': '下中央', 'Bottom right': '右下', Regular: '標準', Bold: '太字', Left: '左', Right: '右',
+  White: '白', Ink: '墨色', Paper: '紙色', Yellow: '黄色', 'Sky blue': '空色',
+  'That would overlap another text on the same row. Move it or make it shorter first.': '同じ行の別のテキストと重なります。先に移動するか短くしてください。',
+  'That doesn’t fit inside the video.': '動画の中に収まりません。', 'That text is locked.': 'ロックされたテキストです。',
+  'Text needs to stay on screen for at least one frame.': 'テキストは少なくとも1フレーム表示する必要があります。',
+  'That change didn’t work. Try again.': '変更できませんでした。もう一度お試しください。',
+  'Move text: {text}': 'テキストを移動: {text}',
+  // Audio パネル (MLE05)
+  'Music files': '音楽ファイル', 'Add {name} to the video': '{name}を動画に追加', 'No audio yet': 'まだ音楽がありません',
+  'You can’t upload music in the editor yet. When this project has a music file, it shows up here.': 'エディターではまだ音楽をアップロードできません。このプロジェクトに音楽ファイルがあると、ここに表示されます。',
+  'Only use music you own or have permission to use. You confirm this when you export.': '自分の音楽か、使用の許可を得た音楽だけを使ってください。書き出すときに確認します。',
+  'Read the rules': 'ルールを読む', 'No sound': '音なし', 'Take all music out of this video': 'この動画から音楽をすべて外します', 'This video has no sound': 'この動画には音がありません',
+  Muted: 'ミュート中', 'No sound in this video.': 'この動画には音がありません。', 'Audio · {from} – {to}': 'オーディオ · {from} – {to}',
+  'Take this music out': 'この音楽を外す', 'Done with this music': 'この音楽を閉じる', Level: 'レベル', Volume: '音量', Mute: 'ミュート', Trim: 'トリミング',
+  'Start at': '開始位置', 's in the file': '秒 (ファイル内)', 'Starts in the video': '動画内の開始', 'About this file': 'このファイルについて',
+  '{n} MB': '{n} MB', 'It plays from {from} and repeats to fill {n} seconds.': '{from}から再生し、{n}秒になるまで繰り返します。',
+  'It plays from {from} for {n} seconds.': '{from}から{n}秒間再生します。',
+  'That would overlap other music on the same row. Move it or make it shorter first.': '同じ行の別の音楽と重なります。先に移動するか短くしてください。',
+  'That music is locked.': 'ロックされた音楽です。', 'Music needs to play for at least one frame.': '音楽は少なくとも1フレーム再生する必要があります。',
+  'Loading the music…': '音楽を読み込んでいます…',
+};

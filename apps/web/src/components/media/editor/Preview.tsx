@@ -12,6 +12,8 @@ import { useT, type T } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import type { LoadedModel } from '@/lib/media/model';
+import { PreviewText, TextHandles, type PreviewEdit } from './TextLayer';
+import { usePreviewAudio } from './usePreviewAudio';
 
 type InstanceStates = FrameState extends { model: infer M } ? (M extends { instances: infer I } ? I : never) : never;
 type AnimatedViewer = { setInstanceStates?: (states: InstanceStates | null, highlight?: { ids: string[]; dimOthers: number; amount: number } | null) => void };
@@ -27,9 +29,13 @@ type Props = {
   /** 휴대폰: 상자 높이를 화면 높이의 이 비율까지 */
   maxHeightVh?: number;
   onModel?: (bounds: Bounds | null) => void;
+  /** 재생 중이면 소리를 낸다 (MLE05) */
+  playing?: boolean;
+  /** 있으면 글자 상자를 끌어 옮긴다 (MLE04) */
+  edit?: PreviewEdit;
 };
 
-export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid, maxHeightVh, onModel }: Props) {
+export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid, maxHeightVh, onModel, playing = false, edit }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -39,6 +45,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   const [pct, setPct] = useState(0);
   const revisionId = project.model?.state === 'ready' ? project.model.revisionId : null;
   const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect];
+  const sound = usePreviewAudio(snapshot, frame, playing, project.assets);
 
   // 상자: 칸 안에서 출력 비율 그대로
   useEffect(() => {
@@ -101,7 +108,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
 
   return (
     <div className="lf-mle-preview" ref={wrap}>
-      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}>
+      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}>
         <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
           {fs.kind === 'media' && (mediaUrl
             ? <img src={mediaUrl} alt="" className="lf-mle-preview__media" style={{ transform: `scale(${media?.zoom ?? 1})` }} />
@@ -117,12 +124,14 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
             ...(ov.kind === 'text' && ov.textStyle ? { color: ov.textStyle.color, fontSize: ov.textStyle.size * scale, fontWeight: ov.textStyle.weight, textAlign: ov.textStyle.align } : {}),
             ...(ov.kind === 'shape' ? { background: 'currentColor', borderRadius: ov.shape === 'ellipse' ? '50%' : 0 } : {}),
           }}>
-            {ov.kind === 'text' ? ov.text : ov.kind === 'image' && urlOf(ov.assetId) ? <img src={urlOf(ov.assetId)!} alt="" /> : null}
+            {ov.kind === 'text' ? <PreviewText ov={ov} box={box} /> : ov.kind === 'image' && urlOf(ov.assetId) ? <img src={urlOf(ov.assetId)!} alt="" /> : null}
           </div>
         ))}
         {grid && <div className="lf-mle-preview__grid" aria-hidden />}
         {safeZone && <div className="lf-mle-preview__safe" aria-hidden style={{ left: pctOf(z.x), top: pctOf(z.y), width: pctOf(z.w), height: pctOf(z.h) }} />}
       </div>
+      {edit && <TextHandles snapshot={snapshot} overlays={fs.overlays} box={box} edit={edit} />}
+      {sound.loading && <span className="lf-mle-txt-sound" role="status">{t('Loading the music…')}</span>}
     </div>
   );
 }
