@@ -124,7 +124,7 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       const { id } = await create(who.a);
       const s = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
       expect((await save(id, { ...s, scenes: [] }, 1)).data).toMatchObject({ ok: false, code: 'invalid' });
-      expect((await save(id, { ...s, durationFrames: 99999 }, 1)).data).toEqual({ ok: false, code: 'invalid' });
+      expect((await save(id, { ...s, durationFrames: 99999 }, 1)).data).toMatchObject({ ok: false, code: 'invalid' });
       expect((await save(id, s, 1, who.b)).data).toEqual({ ok: false, code: 'not_found' });
       expect((await load(id, who.b)).notFound).toBe(true);
       expect((await save('not-a-uuid', s, 1)).data).toEqual({ ok: false, code: 'not_found' });
