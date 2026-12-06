@@ -1,5 +1,6 @@
 // Media Lab › Try with a sample (MED02 · MED03 · MEDM05, GLB-07): 로그인 없이 샘플 작품으로만. 하루 횟수는 서버가 센다(trySample).
-// 결과는 서버 · 작업 목록에 남지 않고 바로 내려받는다. 샘플 이미지에는 창작자 이름이 늘 들어간다
+// 결과는 서버 · 작업 목록에 남지 않고 바로 내려받는다. 샘플 이미지에는 창작자 이름이 늘 들어간다.
+// 샘플 작품이 없으면 어디서도 이리로 링크하지 않는다 — 주소로 바로 열면 짧은 안내와 Media Lab으로 돌아가는 링크
 import { Box, Lock, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
@@ -63,16 +64,19 @@ export default function TryMediaLab() {
 
   return (
     <main className="lf-mtry">
-      {!d.signedIn && (
+      {!d.signedIn && sample && (
         <div className="lf-mtry__banner" role="note"><Sparkles size={16} aria-hidden /><span>{t('You’re trying Media Lab with a sample build. Sign up free to use your own works.')}</span><Link href={signup} className="lf-link">{t('Sign up free')}</Link></div>
       )}
       <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/tools">{t('Tools')}</Link><span aria-hidden>›</span><Link href="/tools/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{t('Try with a sample')}</span></nav>
       <h1 className="lf-visually-hidden">{t('Try Media Lab with a sample')}</h1>
       {!sample ? (
-        <div className="lf-panel lf-stack" style={{ alignItems: 'flex-start' }}>
+        <div className="lf-panel lf-stack" style={{ alignItems: 'flex-start' }} data-testid="no-samples">
           <b>{t('No sample builds right now')}</b>
-          <p className="lf-muted">{t('Sign up free to make images and videos from your own builds.')}</p>
-          <LinkButton href={signup} variant="primary">{t('Sign up free')}</LinkButton>
+          <p className="lf-muted">{d.signedIn ? t('You can still make images and videos from your own builds.') : t('Sign up free to make images and videos from your own builds.')}</p>
+          <div className="lf-row lf-row--wrap">
+            <LinkButton href={signup} variant="primary">{d.signedIn ? t('New project') : t('Sign up free')}</LinkButton>
+            <LinkButton href="/tools/media">{t('Back to Media Lab')}</LinkButton>
+          </div>
         </div>
       ) : (
         <div className="lf-mtry__grid">

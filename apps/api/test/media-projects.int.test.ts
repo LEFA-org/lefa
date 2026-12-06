@@ -146,6 +146,64 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       expect((await assets(r.id))[0]).toMatchObject({ kind: 'image', status: 'ready' });
     });
 
+    it('caps projects per person (create, duplicate, keep mine as a copy) and limits copies per hour', async () => {
+      const { PROJECTS_MAX } = await import('../src/lib/media-project-config');
+      const { LIMITS, resetLimits } = await import('../src/lib/limits');
+      const person = async (name: string): Promise<Who> => {
+        const [u] = await db.insert(t.users).values({ email: `mp-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
+        await db.insert(t.profiles).values({ userId: u!.id, displayName: `MP ${name}`, handle: `mp_${name}_${stamp}`.slice(0, 30) });
+        const cookie = randomBytes(24).toString('base64url');
+        await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+        return { id: u!.id, cookie };
+      };
+      const fill = (ownerId: string, n: number) => db.insert(t.mediaProjects).values(Array.from({ length: n }, (_, i) => ({ ownerId, title: `Filler ${i}`, aspect: '9:16' as const, durationS: 20, template: 'cinematic_reveal', sourceKind: 'photos' as const })));
+      const { loadProjectSnapshot } = await import('../src/lib/media-project-save');
+      const keepCopy = async (id: string, as: Who) => {
+        const snap = (await loadProjectSnapshot(as.id, id))!.snapshot;
+        const res = await web('/api/rpc/media-project-save/saveMediaProjectAsCopy', as, { method: 'POST', body: wire.encode([id, snap]), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
+        return wire.decode<{ data?: any }>(await res.text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+      };
+      // 사진 한 장이 있는 내 작품 (만들기 · 복제로 저장에 쓸 진짜 프로젝트를 만든다)
+      const workOf = async (u: Who, name: string) => {
+        const [w] = await db.insert(t.projects).values({ ownerId: u.id, title: `MP ${name} ${stamp}`, slug: `mp-${name}-${stamp}`, status: 'draft', visibility: 'private', permissions: t.DEFAULT_PERMISSIONS }).returning();
+        const [m] = await db.insert(t.media).values({ ownerId: u.id, kind: 'image', storageKey: `media/${u.id}/${name}-${stamp}.png`, mime: 'image/png', bytes: PNG.length, width: 1, height: 1 }).returning();
+        await db.insert(t.projectMedia).values({ projectId: w!.id, mediaId: m!.id, position: 0 });
+        return w!.id;
+      };
+      const full = { error: 'You’ve reached the limit of {n} projects. Delete one to make a new one.', code: 'LIMIT' };
+
+      // 한도 하나 앞까지 채워 둔다 → 하나는 만들어지고, 그다음부터 만들기 · 복제 · 복제로 저장이 막힌다
+      const c = await person('cap');
+      await fill(c.id, PROJECTS_MAX - 1);
+      const cWork = await workOf(c, 'cap-work');
+      const made = await create(c, { workId: cWork });
+      expect(made).toMatchObject({ ok: true });
+      expect(await create(c, { workId: cWork })).toEqual(full);
+      expect((await rpc('duplicateMediaProject', [made.id], c)).data).toEqual(full);
+      expect(await keepCopy(made.id, c)).toEqual({ ok: false, code: 'limit', error: full.error });
+      const count = async (u: Who) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, u.id))).length;
+      expect(await count(c)).toBe(PROJECTS_MAX);
+      // 내 Media 목록도 한도만큼 (넘게 가진 사람이 있어도 — 한도 전에 만든 것)
+      await fill(c.id, 1);
+      const list = (await load('studio-media', '/studio/media', {}, c)).data;
+      expect(list.projects).toHaveLength(PROJECTS_MAX); expect(list.total).toBe(PROJECTS_MAX + 1);
+      // 둘을 지우면 다시 만들 수 있다
+      for (const p of list.projects.slice(-2)) expect((await rpc('deleteMediaProject', [p.id], c)).data).toEqual({ ok: true });
+      expect(await create(c, { workId: cWork })).toMatchObject({ ok: true });
+
+      // 복제 · 복제로 저장은 한 사람이 한 시간에 LIMITS.mediaCopiesPerUser번까지 (같은 키를 함께 센다)
+      const [per] = LIMITS.mediaCopiesPerUser;
+      const d = await person('copies');
+      const first = await create(d, { workId: await workOf(d, 'copies-work') });
+      for (let i = 0; i < per - 1; i++) expect((await rpc('duplicateMediaProject', [first.id], d)).data).toMatchObject({ ok: true });
+      expect(await keepCopy(first.id, d)).toMatchObject({ ok: true });
+      expect((await rpc('duplicateMediaProject', [first.id], d)).data).toEqual({ error: 'You’re doing that too often — wait a little and try again.', code: 'RATE_LIMITED' });
+      expect(await keepCopy(first.id, d)).toEqual({ ok: false, code: 'rate_limited', error: 'You’re doing that too often — wait a little and try again.' });
+      expect(await count(d)).toBe(per + 1);
+      await resetLimits(`media-copy:${d.id}`);
+      expect((await rpc('duplicateMediaProject', [first.id], d)).data).toMatchObject({ ok: true });
+    });
+
     it('rename and link check the revision: a stale one gets REVISION_CONFLICT and nothing is overwritten', async () => {
       const r = await create(who.a, { workId: work.aPublic, title: 'First' });
       expect((await rpc('renameMediaProject', [r.id, 'Second', 1], who.a)).data).toEqual({ ok: true, revision: 2 });

@@ -24,8 +24,8 @@ export const meta = ({ loaderData: data }: { loaderData?: { v2: unknown } }) => 
 const CARD_BG: MediaBackground[] = ['studio_dark', 'studio_light', 'brick_red', 'sky'];
 
 export default function MediaLabIntro() {
-  const { sample, limits, v2 } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
-  if (v2) return <MediaLabIntroV2 templates={v2.templates} limits={limits} />;
+  const { sample, hasSamples, limits, v2 } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
+  if (v2) return <MediaLabIntroV2 templates={v2.templates} limits={limits} hasSamples={hasSamples} />;
   const shown = sample ? { title: sample.title, creator: sample.creator, cover: sample.cover } : null;
   const v = outputSize('video', '9:16');
   const turn = MEDIA_CONFIG.video.turnSeconds;
@@ -38,10 +38,10 @@ export default function MediaLabIntro() {
           <h1 className="lf-mlab__title">{t('Turn your build into posts and videos.')}</h1>
           <p className="lf-muted lf-mlab__lead">{t('Pick a size for where you post, a background and an angle. Lefa renders a still image or a turntable video in your browser — and the preview is exactly the file you get.')}</p>
           <div className="lf-row lf-row--wrap">
-            <LinkButton href="/tools/media/try" variant="primary" trailing={<ArrowRight size={16} />}>{t('Try with a sample')}</LinkButton>
-            <LinkButton href={viewer ? '/studio/media/new' : '/signup?next=/studio/media/new'}>{t('Use your own work')}</LinkButton>
+            {hasSamples && <LinkButton href="/tools/media/try" variant="primary" trailing={<ArrowRight size={16} />}>{t('Try with a sample')}</LinkButton>}
+            <LinkButton href={viewer ? '/studio/media/new' : '/signup?next=/studio/media/new'} variant={hasSamples ? undefined : 'primary'}>{t('Use your own work')}</LinkButton>
           </div>
-          <p className="lf-caption">{t('Samples need no account. Your own works need a free Lefa account.')}</p>
+          {hasSamples && <p className="lf-caption">{t('Samples need no account. Your own works need a free Lefa account.')}</p>}
         </div>
         <MediaStack sample={shown} />
       </section>
@@ -97,7 +97,7 @@ export default function MediaLabIntro() {
           <p className="lf-caption">{t('Founding Creators get more for the first months. Limits reset on the 1st.')}</p>
         </div>
         <div className="lf-row lf-row--wrap">
-          <LinkButton href="/tools/media/try" variant="primary" trailing={<ArrowRight size={16} />}>{t('Try with a sample')}</LinkButton>
+          {hasSamples && <LinkButton href="/tools/media/try" variant="primary" trailing={<ArrowRight size={16} />}>{t('Try with a sample')}</LinkButton>}
           <LinkButton href="/founding-creators">{t('Founding Creators')}</LinkButton>
         </div>
       </section>

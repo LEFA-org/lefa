@@ -13,6 +13,17 @@ describe('export estimate', () => {
     expect(e.sizeMB).toBeLessThan(100);
   });
 
+  it('size follows the measured MP4s: 0.11 bits a pixel, so 10 s is a few MB', () => {
+    expect(ESTIMATE_HEURISTIC.bitsPerPixel).toBe(0.11);
+    // 600 프레임 × 1080 × 1920 × 0.11 비트 = 17.1 MB
+    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' }).sizeMB).toBe(17);
+    // 측정: 9:16 · 1:1 · 16:9를 720p · 1080p로 10초 = 2.0 ~ 7.6 MB. 어림은 그 언저리(조금 넉넉히)
+    for (const aspect of ['9:16', '1:1', '16:9'] as const) for (const quality of EXPORT_QUALITIES) {
+      const mb = estimateExport({ aspect, durationFrames: 300, fps: 30, quality }).sizeMB;
+      expect(mb).toBeGreaterThanOrEqual(2); expect(mb).toBeLessThanOrEqual(9);
+    }
+  });
+
   it('grows with duration (size and time never go down)', () => {
     for (const aspect of MEDIA_ASPECTS) for (const quality of EXPORT_QUALITIES) {
       let prev = { sizeMB: 0, renderSeconds: -1 };

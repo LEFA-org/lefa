@@ -1,4 +1,4 @@
-// Media Lab › Templates › 상세 (MLP03 · IA-03): 장면 · 필요한 것 · 결과 형식, "Use this template"(Studio의 새 미디어로) · "Try it with the sample"(지금의 샘플 체험).
+// Media Lab › Templates › 상세 (MLP03 · IA-03): 장면 · 필요한 것 · 결과 형식, "Use this template"(Studio의 새 미디어로) · "Try it with the sample"(지금의 샘플 체험 — 샘플 작품이 없으면 숨긴다).
 // 그림은 실제 렌더 정지 화면이고 영상이 아니라서 재생 표시는 없다. 공개 화면 — MEDIA_LAB_V2가 켜져 있을 때만, 없는 slug는 404
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Play } from 'lucide-react';
 import { useLoaderData } from 'react-router';
@@ -19,7 +19,7 @@ export const meta = ({ loaderData: data }: { loaderData?: Awaited<ReturnType<typ
 /** 필요한 것의 이름 — 노트는 템플릿 데이터에 */
 
 export default function MediaTemplate() {
-  const { template: tpl } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
+  const { template: tpl, hasSamples } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
   const img = previewOf(tpl.slug, 'tall');
   return (
     <main className="lf-page lf-mlp lf-mlp--detail">
@@ -67,9 +67,9 @@ export default function MediaTemplate() {
           </div>
           <div className="lf-row lf-row--wrap">
             <LinkButton href={templateHref(tpl.slug, !!viewer)} variant="primary" trailing={<ArrowRight size={16} />}>{t('Use this template')}</LinkButton>
-            <LinkButton href="/tools/media/try" icon={<Play size={16} />}>{t('Try it with the sample')}</LinkButton>
+            {hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />}>{t('Try it with the sample')}</LinkButton>}
           </div>
-          <p className="lf-caption">{t('The sample makes a still image or a turntable video, not this template yet.')}</p>
+          {hasSamples && <p className="lf-caption">{t('The sample makes a still image or a turntable video, not this template yet.')}</p>}
         </div>
       </div>
     </main>

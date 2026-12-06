@@ -28,6 +28,7 @@ import { BACKGROUNDS } from '@/lib/media/labels';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
+import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaTemplateSlug, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
 import type { load } from '@api/loaders/studio-media-project-edit';
 import '@/styles/media-editor.css';
@@ -186,7 +187,7 @@ function MediaEditor({ d }: { d: Data }) {
   const copyFirst = async (next: ProjectSnapshot) => {
     await ed.flush();
     const r = await saveMediaProjectAsCopy(p.id, ed.snapshot);
-    if (!r.ok) { toast({ title: t('The copy wasn’t made. Try again.'), tone: 'danger' }); return; }
+    if (!r.ok) { toast({ title: r.error ? t(r.error, { n: PROJECTS_MAX }) : t('The copy wasn’t made. Try again.'), tone: 'danger' }); return; }
     toast({ title: t('Copy saved. You can find it in Media.'), tone: 'success' });
     switchTemplate(next);
   };
@@ -214,7 +215,7 @@ function MediaEditor({ d }: { d: Data }) {
       description={t('You and another tab both edited “{title}”. Nothing was overwritten.', { title })}
       footer={<>
         <Button variant="secondary" onClick={ed.useLatest}>{t('Use the latest')}</Button>
-        <Button variant="primary" onClick={async () => { if (!(await ed.keepCopy())) toast({ title: t('Couldn’t make the copy. Try again.'), tone: 'danger' }); }}>{t('Keep mine as a copy')}</Button>
+        <Button variant="primary" onClick={async () => { const r = await ed.keepCopy(); if (r !== true) toast({ title: r ? t(r, { n: PROJECTS_MAX }) : t('Couldn’t make the copy. Try again.'), tone: 'danger' }); }}>{t('Keep mine as a copy')}</Button>
       </>}>
       <p className="lf-caption" style={{ margin: 0 }}>{t('“Use the latest” shows the saved version and drops your changes here. “Keep mine as a copy” puts your changes in a new project and leaves this one as it is.')}</p>
     </Dialog>

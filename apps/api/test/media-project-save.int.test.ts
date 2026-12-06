@@ -122,6 +122,24 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       expect(mergeConflict({ baseRevision: 1, snapshot: tabB, dirty: true }, c.current)).toMatchObject({ kind: 'conflict', choices: ['use-latest', 'save-as-copy'] });
     });
 
+    it('autosave is rate-limited per person: past the limit it says rate_limited and keeps what was saved; the edit saves once it clears', async () => {
+      const { LIMITS, resetLimits } = await import('../src/lib/limits');
+      const [per, windowMs] = LIMITS.mediaSavesPerUser;
+      // 편집기는 1.5 s, Quick Create는 0.8 s마다 — 쉬지 않아도 1분에 각각 40 · 75번이라 한도 안이다
+      expect(per).toBeGreaterThanOrEqual(Math.ceil(60_000 / 800) + Math.ceil(60_000 / 1_500));
+      expect(windowMs).toBe(60_000);
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      await resetLimits(`media-save:${who.a.id}`);
+      await db.insert(t.rateHits).values(Array.from({ length: per }, () => ({ key: `media-save:${who.a.id}` })));
+      expect((await save(id, ok(addScene(snap)), 1)).data).toEqual({ ok: false, code: 'rate_limited' });
+      expect(await row(id)).toMatchObject({ revision: 1, snapshot: null });
+      // 다른 사람은 따로 센다 (b에게는 a의 프로젝트가 없는 것과 같다 — 횟수가 아니라 not_found)
+      expect((await save(id, ok(addScene(snap)), 1, who.b)).data).toEqual({ ok: false, code: 'not_found' });
+      await resetLimits(`media-save:${who.a.id}`);
+      expect((await save(id, ok(addScene(snap)), 1)).data).toEqual({ ok: true, revision: 2 });
+    });
+
     it('rename shares the revision: the editor then saves on the new revision without losing anything', async () => {
       const { id } = await create(who.a);
       const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
