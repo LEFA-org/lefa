@@ -1,5 +1,5 @@
 // 템플릿 바꾸기 확인 (D4 MLQ02): 무엇이 남고 무엇이 템플릿 것으로 돌아가는지 (applyTemplate 'keep-content'가 정한 그대로).
-// "Copy the project first"는 지금 모습을 복제본으로 남긴 뒤 이 프로젝트에서 바꾼다
+// "Copy the project first"는 지금 모습을 복제본으로 남긴 뒤 이 프로젝트에서 바꾼다. 'blank'(목적 Blank)는 장면 하나의 빈 모습으로
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Dialog } from '@/ui';
@@ -14,22 +14,23 @@ const PART_NAME: Record<TemplatePart, string> = {
 const list = (t: T, parts: TemplatePart[]) => new Intl.ListFormat(t.locale, { type: 'conjunction' }).format(parts.map((p) => t(PART_NAME[p])));
 
 export function ChangeTemplateDialog({ snapshot, target, changes, hasBuildSteps, onCancel, onSwitch, onCopyFirst }: {
-  snapshot: ProjectSnapshot; target: MediaTemplateSlug | null; changes: number; hasBuildSteps: boolean;
+  snapshot: ProjectSnapshot; target: MediaTemplateSlug | 'blank' | null; changes: number; hasBuildSteps: boolean;
   onCancel: () => void; onSwitch: (next: ProjectSnapshot) => void; onCopyFirst: (next: ProjectSnapshot) => Promise<void>;
 }) {
   const t = useT(); const [copying, setCopying] = useState(false);
   const r = useMemo(() => (target ? previewTemplateSwitch(snapshot, target, { hasBuildSteps }) : null), [snapshot, target, hasBuildSteps]);
-  const tpl = target ? findTemplate(target) : null;
-  if (!r || !tpl) return null;
+  const tpl = target && target !== 'blank' ? findTemplate(target) : null;
+  if (!r || (!tpl && target !== 'blank')) return null;
+  const name = tpl ? t(tpl.name) : '';
   const copy = async () => { setCopying(true); try { await onCopyFirst(r.snapshot); } finally { setCopying(false); } };
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onCancel(); }} size="md" title={t('Switch to {name}?', { name: t(tpl.name) })} closeLabel={t('Close')}
+    <Dialog open onOpenChange={(o) => { if (!o) onCancel(); }} size="md" title={tpl ? t('Switch to {name}?', { name }) : t('Start again from one plain scene?')} closeLabel={t('Close')}
       description={<>{changes === 0 ? t('You haven’t changed anything yet.') : changes === 1 ? t('You changed 1 thing in this video.') : t('You changed {n} things in this video.', { n: changes })}{' '}
-        {t('Switching templates keeps your content, but puts the scenes and camera back to the template’s own.')}</>}
+        {tpl ? t('Switching templates keeps your content, but puts the scenes and camera back to the template’s own.') : t('Starting blank keeps your content, and replaces the scenes with one plain scene.')}</>}
       footer={<>
         <Button variant="ghost" loading={copying} onClick={() => void copy()}>{t('Copy the project first')}</Button>
         <Button variant="secondary" onClick={onCancel}>{t('Cancel')}</Button>
-        <Button variant="primary" disabled={copying} onClick={() => onSwitch(r.snapshot)}>{t('Switch template')}</Button>
+        <Button variant="primary" disabled={copying} onClick={() => onSwitch(r.snapshot)}>{tpl ? t('Switch template') : t('Start blank')}</Button>
       </>}>
       <ul className="lf-mq-switch">
         <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span>{t('Kept: {list}', { list: list(t, r.kept) })}</span></li>

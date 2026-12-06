@@ -34,3 +34,6 @@ Object.assign(ja, mediaAudio);
 // Media Lab v2 · 만든 뒤 파일 더하기 · 영상 장면 · Elements (W1B)
 import { mediaW1b } from './ja/media-w1b';
 Object.assign(ja, mediaW1b);
+// Media Lab v2 · Quick Create ストーリーボード · サイズ表示 · 再配置 (W1C)
+import { mediaW1c } from './ja/media-w1c';
+Object.assign(ja, mediaW1c);

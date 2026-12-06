@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, IconButton, NativeSelect, Textarea } from 'ultima-ds';
 import { TEXT_EDIT_CONFIG, TEXT_PLACES, TEXT_PRESET_IDS, type TextPlace, type TextPresetId } from '@api/lib/media-editor-text-config';
 import {
-  availableBindings, resolveText, sceneAt, secondsToFrames, TEXT_BINDINGS, type Clip, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
+  availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, type Bounds, type Clip, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
 } from '@api/lib/media-scene';
+import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { addTextPreset, boxLines, boxPlace, clampFades, moveTextBox, placeBox, resizeTextBox, setTextLines } from '@api/lib/media-scene/text-edit';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -38,16 +39,16 @@ const MAX_LINES = 4;
 
 const textClips = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => ({ c, t })));
 /** 목록 · 머리의 이름: 지금 보이는 글자, 없으면 바인딩 이름 */
-export function textName(t: T, s: ProjectSnapshot, c: Clip): string {
+export function textName(t: T, s: ProjectSnapshot, c: Clip, bounds: Bounds | null = null): string {
   if (!c.text) return t('Text');
-  const shown = resolveText(c.text, s.work, { assembled: c.text.binding === 'build-progress' ? 0.5 : null }, textFormatter(t));
+  const shown = resolveText(c.text, sizedWork(s.work, bounds), { assembled: c.text.binding === 'build-progress' ? 0.5 : null }, textFormatter(t));
   return c.text.binding === 'build-progress' ? t('Build progress') : shown ?? t(BINDING_LABEL[c.text.binding]);
 }
 const sec = (f: number, fps: number) => Number((f / fps).toFixed(1));
 /** "0:00.5" — 프레임이 기준, 초는 보여 주기만 */
 const stamp = (f: number, fps: number) => `${clock(f, fps)}.${Math.floor(((f / fps) % 1) * 10)}`;
 
-export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact }: EditorPanelProps) {
+export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact, modelBounds }: EditorPanelProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [focusWords, setFocusWords] = useState(false);
@@ -74,7 +75,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
   return (
     <div className="lf-mle-txt" data-testid="panel-text" data-compact={compact || undefined}>
       {error && <p className="lf-mle-txt-error" role="alert">{error}</p>}
-      {sel && <TextInspector key={sel.c.id} s={s} clip={sel.c} track={sel.t} run={run} t={t} onClose={() => select(null)} focusWords={focusWords} onFocused={() => setFocusWords(false)} />}
+      {sel && <TextInspector key={sel.c.id} s={s} clip={sel.c} track={sel.t} run={run} t={t} bounds={modelBounds} compact={compact} onClose={() => select(null)} focusWords={focusWords} onFocused={() => setFocusWords(false)} />}
       <Section id="txt-add" title={t('Add text')}>
         <ul className="lf-mle-txt-presets">
           {TEXT_PRESET_IDS.map((id) => {
@@ -94,7 +95,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
           <ul className="lf-mle-txt-items">
             {[...list].sort((a, b) => a.c.startFrame - b.c.startFrame).map(({ c, t: tr }) => (
               <li key={c.id}><button type="button" className="lf-mle-txt-item" aria-pressed={sel?.c.id === c.id} onClick={() => pick(c, tr)} data-testid="text-item">
-                <span className="lf-clamp1">{textName(t, s, c)}</span>
+                <span className="lf-clamp1">{textName(t, s, c, modelBounds)}</span>
                 <span className="lf-caption">{stamp(c.startFrame, s.fps)} – {stamp(c.startFrame + c.durationFrames, s.fps)}</span>
               </button></li>
             ))}
@@ -114,17 +115,21 @@ function reason(t: T, r: OpOutcome): string | null {
   return t(m[r.reason] ?? 'That change didn’t work. Try again.');
 }
 
-function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocused }: {
+function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocused, bounds, compact }: {
   s: ProjectSnapshot; clip: Clip; track: Track; run: (op: EditorOp) => boolean; t: T; onClose: () => void; focusWords: boolean; onFocused: () => void;
+  bounds: Bounds | null; compact: boolean;
 }) {
   const words = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (focusWords && c.text?.binding === 'custom') { words.current?.focus(); onFocused(); } }, [focusWords]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = c.text ?? { binding: 'custom' as const, content: '' };
   const style: TextStyle = c.textStyle ?? { size: 48, weight: 700, color: '#ffffff', align: 'left' };
   const box = c.box ?? placeBox(s.aspect, { w: 0.6, h: 0.05 }, 'bottom-left');
-  const has = availableBindings(s.work);
+  // 크기는 직접 넣은 값, 없으면 모델 상자에서 잰 값 (미리보기 · 내보내기와 같은 sizedWork)
+  const work = sizedWork(s.work, bounds);
+  const has = availableBindings(work);
   const fmt = textFormatter(t);
-  const shown = resolveText(text, s.work, { assembled: null }, fmt);
+  const shown = resolveText(text, work, { assembled: null }, fmt);
+  const editWork = (op: (x: ProjectSnapshot) => OpResult, key?: string) => { const r = op(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot, ...(key ? { coalesceKey: `text:${key}` } : {}) }); };
   const locked = track.locked || c.locked;
   const id = (k: string) => `txt-${c.id}-${k}`;
   const k = (f: string) => ({ coalesceKey: `text:${c.id}:${f}` });
@@ -145,7 +150,7 @@ function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocus
     <div className="lf-mle-txt-inspector" data-testid="text-inspector">
       <div className="lf-mle-txt-head">
         <div className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
-          <h3 className="lf-mle-txt-title lf-clamp1">{textName(t, s, c)}</h3>
+          <h3 className="lf-mle-txt-title lf-clamp1">{textName(t, s, c, bounds)}</h3>
           <span className="lf-caption">{t('Text · {from} – {to}', { from: stamp(c.startFrame, s.fps), to: stamp(c.startFrame + c.durationFrames, s.fps) })}</span>
         </div>
         <IconButton size="sm" variant="ghost" aria-label={t('Delete this text')} icon={<Trash2 size={16} />} disabled={locked} onClick={() => run({ type: 'remove-clip', clipId: c.id })} data-testid="text-delete" />
@@ -171,9 +176,11 @@ function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocus
           <p id={id('show-hint')} className="lf-caption lf-mle-txt-hint">
             {text.binding === 'custom' ? t('Your own words, only in this video. Empty text isn’t shown.')
               : text.binding === 'build-progress' ? t('Counts up while the model builds. It only shows in scenes with a build-up animation.')
+              : text.binding === 'dimensions' ? (sizeSource(s, bounds) === 'typed' ? t('Typed in for this project. Clear the boxes to use the size from the 3D model.') : sizeSource(s, bounds) === 'model' ? t('Measured from the 3D model. Type it in below to change it.') : t('Type the size in below to show it. Until then the text stays hidden.'))
               : missing ? t('This isn’t filled in for your work yet, so the text stays hidden. Pick “Your own words” to write it here.')
               : t('Filled in from your work.')}
           </p>
+          {text.binding === 'dimensions' && <SizeInput s={s} bounds={bounds} edit={editWork} compact={compact} />}
           {text.binding !== 'custom' && !missing && text.binding !== 'build-progress' && (
             <Button size="sm" variant="secondary" onClick={() => setBinding('custom')}>{t('Change it only for this video')}</Button>
           )}

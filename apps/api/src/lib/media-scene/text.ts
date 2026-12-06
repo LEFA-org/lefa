@@ -1,6 +1,6 @@
 // 글자와 작품 정보 (ML-019 · ML-020 · ML-023): 데이터가 없으면 숨긴다 — 값을 지어내지 않는다. SNS 화면이 가리는 자리(안전영역) 검사
 import { MEDIA_CONFIG } from '../media-config';
-import type { Box, DimensionUnit, MediaAspect, TextBinding, WorkInfo } from './schema';
+import type { Bounds, Box, DimensionUnit, MediaAspect, ProjectSnapshot, TextBinding, WorkInfo } from './schema';
 
 /** 바인딩마다 실제로 쓰는 값. 없으면 그 글자는 숨는다 */
 export type BindingValue =
@@ -46,6 +46,50 @@ export const defaultFormat: TextFormatter = (v) => {
 export function resolveText(text: { binding: TextBinding; content: string }, work: WorkInfo, live?: LiveValues, format: TextFormatter = defaultFormat): string | null {
   const v = bindingValue(text, work, live);
   return v ? format(v) : null;
+}
+
+// ── 크기 (ML-019): 직접 넣은 값이 먼저, 없으면 모델 상자(mm, +y 위)에서 잰다 — 미리보기와 내보내기가 같은 evaluate()에서 같은 값을 쓴다.
+// 단위만 정하고 값은 모델에서 잴 때는 work.dimensions를 0 × 0 × 0 + 단위로 둔다 (스키마 그대로)
+export type Dimensions = NonNullable<WorkInfo['dimensions']>;
+/** 단위를 정하지 않았을 때. TBD — 사람이 정하지 않은 기본값 */
+export const DEFAULT_SIZE_UNIT: DimensionUnit = 'cm';
+/** 단위 하나가 몇 mm (스터드 간격 8 mm) */
+export const MM_PER_UNIT: Record<DimensionUnit, number> = { studs: 8, mm: 1, cm: 10, in: 25.4 };
+const SIZE_DECIMALS: Record<DimensionUnit, number> = { studs: 0, mm: 0, cm: 1, in: 1 };
+/** 단위에 맞춰 반올림 (0이 되지 않게 가장 작은 눈금 이상) */
+export function roundSize(v: number, unit: DimensionUnit): number {
+  const k = 10 ** SIZE_DECIMALS[unit];
+  return Math.max(1 / k, Math.round(v * k) / k);
+}
+/** 직접 넣은 값이 다 있으면 true (0이 하나라도 있으면 "모델에서 잰다") */
+export const hasManualSize = (d: WorkInfo['dimensions']): boolean => !!d && d.length > 0 && d.width > 0 && d.height > 0;
+export const sizeUnitOf = (work: WorkInfo): DimensionUnit => work.dimensions?.unit ?? DEFAULT_SIZE_UNIT;
+
+/** 모델 상자 → 길이(긴 가로) × 폭(짧은 가로) × 높이(y). 상자가 비어 있으면 null */
+export function modelSize(bounds: Bounds, unit: DimensionUnit): Dimensions | null {
+  const [dx, dy, dz] = [0, 1, 2].map((i) => bounds.max[i]! - bounds.min[i]!) as [number, number, number];
+  if (!(dx > 0 && dy > 0 && dz > 0) || ![dx, dy, dz].every(Number.isFinite)) return null;
+  const c = (mm: number) => roundSize(mm / MM_PER_UNIT[unit], unit);
+  return { length: c(Math.max(dx, dz)), width: c(Math.min(dx, dz)), height: c(dy), unit };
+}
+/** 같은 크기를 다른 단위로 (직접 넣은 값의 단위를 바꿀 때) */
+export function convertSize(d: Dimensions, unit: DimensionUnit): Dimensions {
+  if (d.unit === unit) return d;
+  const c = (v: number) => roundSize((v * MM_PER_UNIT[d.unit]) / MM_PER_UNIT[unit], unit);
+  return { length: c(d.length), width: c(d.width), height: c(d.height), unit };
+}
+/** 글자에 쓰는 작품 정보: 직접 넣은 크기가 없으면 모델 상자에서 잰 크기 (모델도 없으면 그대로 — 숨는다) */
+export function sizedWork(work: WorkInfo, bounds: Bounds | null): WorkInfo {
+  if (hasManualSize(work.dimensions) || !bounds) return work;
+  const d = modelSize(bounds, sizeUnitOf(work));
+  return d ? { ...work, dimensions: d } : work;
+}
+/** 프로젝트의 모델 상자: 장면 순서로 처음 쓰는 모델, 없으면 자산 목록의 첫 모델 (모델 정보를 받은 것만) */
+export function projectModelBounds(s: Pick<ProjectSnapshot, 'scenes' | 'assets'>, models?: Record<string, { bounds: Bounds }>): Bounds | null {
+  if (!models) return null;
+  const used = [...s.scenes].sort((a, b) => a.order - b.order).filter((sc) => sc.kind === 'model').map((sc) => sc.assetRefs[0]);
+  for (const id of [...used, ...s.assets.filter((a) => a.kind === 'model').map((a) => a.id)]) if (id && models[id]) return models[id]!.bounds;
+  return null;
 }
 
 /** 작품 정보 중 지금 보여 줄 수 있는 것 (Inspector가 빈 칸을 "직접 입력"으로 보여 줄 때) */

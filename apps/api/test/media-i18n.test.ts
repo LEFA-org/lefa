@@ -8,6 +8,7 @@ import { mediaEditorScene as koScene } from '../../web/src/i18n/ko/media-editor-
 import { mediaEditorText as koText } from '../../web/src/i18n/ko/media-editor-text';
 import { mediaAudio as koAudio } from '../../web/src/i18n/ko/media-audio';
 import { mediaW1b as koW1b } from '../../web/src/i18n/ko/media-w1b';
+import { mediaW1c as koW1c } from '../../web/src/i18n/ko/media-w1c';
 import { media as jaMedia } from '../../web/src/i18n/ja/media';
 import { mediaEditor as jaEditor } from '../../web/src/i18n/ja/media-editor';
 import { mediaEditorCamera as jaCamera } from '../../web/src/i18n/ja/media-editor-camera';
@@ -15,6 +16,7 @@ import { mediaEditorScene as jaScene } from '../../web/src/i18n/ja/media-editor-
 import { mediaEditorText as jaText } from '../../web/src/i18n/ja/media-editor-text';
 import { mediaAudio as jaAudio } from '../../web/src/i18n/ja/media-audio';
 import { mediaW1b as jaW1b } from '../../web/src/i18n/ja/media-w1b';
+import { mediaW1c as jaW1c } from '../../web/src/i18n/ja/media-w1c';
 import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
 import { AUDIO_FULL, AUDIO_NOTE, TEMPLATES } from '../src/lib/media-project-config';
 import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
@@ -22,8 +24,8 @@ import { plural } from '../src/lib/view';
 
 // ko.ts · ja.ts가 한 객체로 펼쳐 합치는 Media Lab 파일들
 const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
-  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b },
-  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b },
+  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c },
+  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c },
 };
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
