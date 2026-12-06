@@ -23,7 +23,7 @@ export function ChangeTemplateDialog({ snapshot, target, changes, hasBuildSteps,
   if (!r || !tpl) return null;
   const copy = async () => { setCopying(true); try { await onCopyFirst(r.snapshot); } finally { setCopying(false); } };
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onCancel(); }} size="md" title={t('Switch to {name}?', { name: tpl.name })} closeLabel={t('Close')}
+    <Dialog open onOpenChange={(o) => { if (!o) onCancel(); }} size="md" title={t('Switch to {name}?', { name: t(tpl.name) })} closeLabel={t('Close')}
       description={<>{changes === 0 ? t('You haven’t changed anything yet.') : changes === 1 ? t('You changed 1 thing in this video.') : t('You changed {n} things in this video.', { n: changes })}{' '}
         {t('Switching templates keeps your content, but puts the scenes and camera back to the template’s own.')}</>}
       footer={<>

@@ -16,7 +16,7 @@ export type ExportCapability = {
   webm: boolean;
   /** 이미지 한 장은 늘 된다 (WebGL2가 없으면 reasons에 no_webgl2 — 그래도 사진 · 글자만의 스틸은 된다) */
   still: true;
-  /** 휴대폰 · 태블릿 — 문구가 "This phone"이 된다 */
+  /** 휴대폰 · 태블릿 — 문구가 "This device"가 된다 (iPad도 들어가서 "phone"이라고 하지 않는다) */
   mobile: boolean;
   reasons: CapabilityReason[];
 };
@@ -78,6 +78,14 @@ export type CapabilityEnv = {
 
 /** VideoEncoder.isConfigSupported에 넘길 코덱 문자열 — canEncode가 없을 때만 (H.264 High 4.0은 1080×1920까지) */
 const CODEC_STRING: Record<EncodeCodec, string> = { avc: 'avc1.640028', vp9: 'vp09.00.40.08', vp8: 'vp8' };
+
+/** 내보내기 전에 미리 알리는 한 줄 (막지 않는다): 휴대폰 · 태블릿은 늘 720p까지 (decideCapability) — 새 프로젝트 마지막 단계도 이 문장을 쓴다 */
+export const DEVICE_720P_NOTE = 'This device can make videos up to 720p.';
+/** 영상이 720p까지만 될 때의 한 줄. 휴대폰 · 태블릿 · 메모리가 적은 기기는 "This device", 그 밖은 브라우저 탓이라 "This browser". 1080p가 되거나 영상이 아예 안 되면 null (그때는 확인 목록이 말한다) */
+export function maxQualityNote(c: ExportCapability): string | null {
+  if (c.mp4.max !== '720p') return null;
+  return c.mobile || c.reasons.includes('low_memory') ? DEVICE_720P_NOTE : 'This browser can make videos up to 720p.';
+}
 
 /** 휴대폰 · 태블릿인지: UA-CH가 있으면 그것, 없으면 UA. 터치되는 "Macintosh"는 iPadOS */
 export function isMobile(nav: CapabilityEnv['navigator']): boolean {

@@ -10,6 +10,7 @@ import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { PHOTOS_MAX, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, templateOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
+import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 
 type Sample = { id: string; title: string; cover: string | null; parts: number | null };
 type Source = 'work' | 'upload' | 'photos' | 'sample';
@@ -48,6 +49,9 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
+  // 휴대폰 · 태블릿은 영상을 720p까지 만든다 (내보내기의 capability 결론과 같은 규칙) — 미리 한 줄로. 서버가 그린 HTML과 어긋나지 않게 그린 뒤에 본다
+  const [only720, setOnly720] = useState(false);
+  useEffect(() => { setOnly720(isMobile(navigator as CapabilityEnv['navigator'])); }, []);
 
   const work = works.find((w) => w.id === workId) ?? null; const sample = samples.find((s) => s.id === sampleId) ?? null;
   // 고른 사진의 미리보기 주소 (화면을 떠나면 놓아준다)
@@ -184,13 +188,13 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
 
       {step === 3 && <>
         <div className="lf-stack" style={{ gap: 4 }}>
-          <h1 className="lf-title" tabIndex={-1} ref={heading}>{t('Name it and pick a format')}</h1>
-          <p className="lf-muted">{t('You can change the format any time.')}</p>
+          <h1 className="lf-title" tabIndex={-1} ref={heading}>{t('Name it and pick an aspect ratio')}</h1>
+          <p className="lf-muted">{t('You can change the aspect ratio any time.')}</p>
         </div>
         <div className="lf-mwiz__setup">
           <div className="lf-stack" style={{ gap: 20 }}>
             <Field label={t('Project name')}><Input value={title} maxLength={TITLE_MAX} onChange={(e) => { touched.current = true; setTitle(e.currentTarget.value); }} /></Field>
-            <fieldset className="lf-mwiz__set"><legend>{t('Format')}</legend>
+            <fieldset className="lf-mwiz__set"><legend>{t('Aspect ratio')}</legend>
               <div className="lf-mwiz__aspects">
                 {SHOWN_ASPECTS.filter((a) => (PROJECT_ASPECTS as readonly string[]).includes(a)).map((a) => (
                   <label key={a} className="lf-mwiz__aspect" data-on={aspect === a || undefined}>
@@ -199,6 +203,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
                   </label>
                 ))}
               </div>
+              {only720 && <p className="lf-caption" data-testid="wizard-max-quality">{t(DEVICE_720P_NOTE)}</p>}
             </fieldset>
             <fieldset className="lf-mwiz__set"><legend>{t('Length')}</legend>
               <div className="lf-row" role="radiogroup" aria-label={t('Length')}>
@@ -213,7 +218,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
               <b>{t('Template')}</b>
               <div className="lf-mwiz__tpl">
                 <span className="lf-mwiz__thumb">{cover ? <img src={cover} alt="" /> : <Box size={18} aria-hidden />}</span>
-                <span className="lf-stack" style={{ gap: 2 }}><b>{TEMPLATES[purpose].name}</b><span className="lf-caption">{t(PURPOSE[purpose][0])} · {t('about {n} s', { n: duration })}</span></span>
+                <span className="lf-stack" style={{ gap: 2 }}><b>{t(TEMPLATES[purpose].name)}</b><span className="lf-caption">{t(PURPOSE[purpose][0])} · {t('about {n} s', { n: duration })}</span></span>
                 <Button size="sm" variant="ghost" onClick={() => goStep(2)}>{t('Change')}</Button>
               </div>
             </div>

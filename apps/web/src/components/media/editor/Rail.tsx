@@ -55,7 +55,7 @@ export function TemplatesDrawer({ snapshot, onPick, compact }: { snapshot: Proje
             <li key={tpl.slug}>
               <button type="button" className="lf-mle-scn-tpl" aria-pressed={on} onClick={() => { if (!on) onPick(tpl.slug); }} data-testid="rail-template">
                 <span className="lf-mle-scn-tpl__shot">{img && <img src={img} alt="" loading="lazy" width={540} height={675} />}</span>
-                <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{tpl.name}</b><span className="lf-caption">{t(tpl.tagline)}</span></span>
+                <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{t(tpl.name)}</b><span className="lf-caption">{t(tpl.tagline)}</span></span>
               </button>
             </li>
           );
@@ -107,7 +107,7 @@ export function EffectsDrawer({ snapshot: s, dispatch }: { snapshot: ProjectSnap
       <ol className="lf-mle-scn-fx">
         {scenes.slice(1).map((sc, i) => (
           <li key={sc.id}>
-            <label htmlFor={`fx-${sc.id}`} className="lf-clamp1">{t('{n}. {name}', { n: i + 2, name: sc.name })}</label>
+            <label htmlFor={`fx-${sc.id}`} className="lf-clamp1">{t('{n}. {name}', { n: i + 2, name: t(sc.name) })}</label>
             <NativeSelect id={`fx-${sc.id}`} value={sc.transition.type} onChange={(e) => set(sc.id, e.currentTarget.value as TransitionType)} data-testid="rail-effect">
               {TRANSITION_TYPES.map((k) => <option key={k} value={k}>{t(TRANSITION_NAME[k])}</option>)}
             </NativeSelect>

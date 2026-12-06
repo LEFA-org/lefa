@@ -224,7 +224,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
           <span className="lf-mle-tl__head">{t('Scenes')}</span>
           <span className="lf-mle-tl__head">{t('Model')}</span>
           <span className="lf-mle-tl__head">{t('Camera')}</span>
-          {s.tracks.map((tr) => <span key={tr.id} className="lf-mle-tl__head">{tr.name || t(TRACK_LABEL[tr.type])}</span>)}
+          {s.tracks.map((tr) => <span key={tr.id} className="lf-mle-tl__head">{t(tr.name || TRACK_LABEL[tr.type])}</span>)}
           <span className="lf-mle-tl__head">{t('Effects')}</span>
         </div>
         <div className="lf-mle-tl__lanes" ref={lanes} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
@@ -235,12 +235,12 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
             <div className="lf-mle-tl__lane" role="listbox" aria-label={t('Scenes')} aria-orientation="horizontal">
               {scenes.map((sc, i) => (
                 <div key={sc.id} role="option" aria-selected={isSel('scene', sc.id)} tabIndex={isSel('scene', sc.id) || (!selScene && i === 0) ? 0 : -1}
-                  aria-label={t('Scene {n}: {name}, {len}', { n: i + 1, name: sc.name, len: seconds(sc.durationFrames) })} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+                  aria-label={t('Scene {n}: {name}, {len}', { n: i + 1, name: t(sc.name), len: seconds(sc.durationFrames) })} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
                   className="lf-mle-tl__clip lf-mle-tl__clip--scene" data-testid="tl-scene" style={{ left: x(sc.startFrame), width: x(sc.durationFrames) }}
                   onPointerDown={(e) => { select({ kind: 'scene', id: sc.id }); start(e, { kind: 'scene-move', id: sc.id, f0: sc.startFrame }); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ kind: 'scene', id: sc.id }); } else keyOnItem(e, 'scene', sc.id); }}
                   onFocus={() => select({ kind: 'scene', id: sc.id })}>
-                  <span className="lf-clamp1">{sc.name}</span>
+                  <span className="lf-clamp1">{t(sc.name)}</span>
                   <span className="lf-mle-tl__grip lf-mle-tl__grip--end" aria-hidden onPointerDown={(e) => { select({ kind: 'scene', id: sc.id }); start(e, { kind: 'scene-end', id: sc.id, f0: sc.durationFrames }); }} />
                 </div>
               ))}
@@ -296,7 +296,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
               })}
             </div>
             {s.tracks.map((tr) => (
-              <div key={tr.id} className="lf-mle-tl__lane" data-type={tr.type} {...(tr.clips.length ? { role: 'listbox', 'aria-label': tr.name || t(TRACK_LABEL[tr.type]), 'aria-orientation': 'horizontal' as const } : {})}>
+              <div key={tr.id} className="lf-mle-tl__lane" data-type={tr.type} {...(tr.clips.length ? { role: 'listbox', 'aria-label': t(tr.name || TRACK_LABEL[tr.type]), 'aria-orientation': 'horizontal' as const } : {})}>
                 {tr.clips.map((c, j) => {
                   const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : 'Build progress')) : t(TRACK_LABEL[tr.type]);
                   const locked = tr.locked || c.locked;

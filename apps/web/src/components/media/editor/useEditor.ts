@@ -32,7 +32,7 @@ function stillThere(s: ProjectSnapshot, sel: EditorSelection): boolean {
   return s.tracks.some((t) => t.id === sel.trackId && t.clips.some((c) => c.id === sel.id));
 }
 
-export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; revision: number; onCopied: (id: string) => void }) {
+export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; revision: number; onCopied: (id: string) => void; copySuffix?: string }) {
   const [h, setH] = useState<History<ProjectSnapshot>>(() => createHistory(o.snapshot, o.revision));
   const hr = useRef(h); hr.current = h;
   const [state, setState] = useState<SaveState>('saved');
@@ -139,7 +139,7 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     },
     /** 충돌 → 내 것을 복제로: 새 프로젝트에 담고 그리로 간다. 원래 프로젝트는 서버 것 그대로 */
     keepCopy: async () => {
-      const r = await saveMediaProjectAsCopy(o.projectId, hr.current.present);
+      const r = await saveMediaProjectAsCopy(o.projectId, hr.current.present, o.copySuffix);
       if (!r.ok) return false;
       writeDraft(o.projectId, null); conflictRef.current = null; setConflict(null);
       setH((x) => markSaved(x, x.present, x.baseRevision)); // 떠날 때 묻지 않게

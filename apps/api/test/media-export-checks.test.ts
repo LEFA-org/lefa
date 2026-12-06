@@ -115,7 +115,7 @@ describe('export checks', () => {
 
   it('browser: phone copy, MP4 → WebM fallback warns, nothing at all blocks with a still option', () => {
     const phone = byCheck(runExportChecks(base({ capability: { ...chrome, mp4: { max: '720p' }, mobile: true, reasons: ['mobile'] } })).items, 'browser')[0]!;
-    expect([phone.state, phone.title, phone.detail]).toEqual(['warn', 'This phone can make 720p', 'For 1080p, use Chrome or Edge on a computer.']);
+    expect([phone.state, phone.title, phone.detail]).toEqual(['warn', 'This device can make up to 720p', 'For 1080p, use Chrome or Edge on a computer.']);
     const webm = byCheck(runExportChecks(base({ capability: { ...chrome, mp4: { max: 'none' }, reasons: ['no_avc'] } })).items, 'browser')[0]!;
     expect([webm.state, webm.title, webm.action?.value]).toEqual(['warn', 'This browser can’t make MP4 here', 'webm']);
     const none = runExportChecks(base({ capability: { ...chrome, mp4: { max: 'none' }, webm: false, reasons: ['no_webcodecs', 'no_webm'] } }));

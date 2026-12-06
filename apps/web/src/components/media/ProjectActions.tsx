@@ -25,7 +25,7 @@ export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete
     } finally { setPending(false); }
   };
   const duplicate = async (p: Target) => {
-    const r = await duplicateMediaProject(p.id);
+    const r = await duplicateMediaProject(p.id, t(' (copy)'));
     if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
     toast({ title: t('Copy made'), tone: 'success' });
     if (afterDuplicate) afterDuplicate(r.id); else router.refresh();

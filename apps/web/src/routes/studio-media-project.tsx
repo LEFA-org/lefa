@@ -93,8 +93,9 @@ export default function MediaProject() {
           <section className="lf-panel lf-stack" aria-labelledby="mp-details">
             <b id="mp-details">{t('Details')}</b>
             <dl className="lf-mfacts">
-              <dt>{t('Format')}</dt><dd>{p.aspect} · {t('{n} s', { n: p.durationS })}</dd>
-              <dt>{t('Template')}</dt><dd>{tpl.name}</dd>
+              <dt>{t('Aspect ratio')}</dt><dd>{p.aspect}</dd>
+              <dt>{t('Length')}</dt><dd>{t('{n} s', { n: p.durationS })}</dd>
+              <dt>{t('Template')}</dt><dd>{t(tpl.name)}</dd>
               <dt>{t('Started from')}</dt><dd>{projectKindLine(t, p).split(' · ')[0]}{p.source === 'sample' ? ` · ${t('Sample')}` : ''}</dd>
               {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}</dd></>}
               <dt>{t('Last edited')}</dt><dd>{t.date(p.updatedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>

@@ -91,7 +91,7 @@ function usePlayback(total: number, fps: number) {
 function MediaEditor({ d }: { d: Data }) {
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const p = d.project;
-  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit`); } });
+  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'), onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit`); } });
   const s = ed.snapshot;
   const play = usePlayback(s.durationFrames, s.fps);
   const phone = usePhone();
@@ -117,7 +117,7 @@ function MediaEditor({ d }: { d: Data }) {
     safeZoneOn: safeAll, safeZone: (id) => safeAll && !safeOff.has(id),
     setSafeZone: (id, on) => setSafeOff((x) => { const n = new Set(x); if (on) n.delete(id); else n.add(id); return n; }),
   };
-  const sceneLabel = t('Scene {n} · {name}', { n: scenes.indexOf(current) + 1, name: current.name });
+  const sceneLabel = t('Scene {n} · {name}', { n: scenes.indexOf(current) + 1, name: t(current.name) });
 
   // 이 편집기로 열었다 — 다음에 프로젝트를 열면 Advanced가 먼저 (revision을 올리지 않는다)
   useEffect(() => { if (p.mode !== 'advanced') void setMediaProjectMode(p.id, 'advanced'); }, [p.id, p.mode]);
@@ -181,7 +181,7 @@ function MediaEditor({ d }: { d: Data }) {
   const switchTemplate = (next: ProjectSnapshot) => {
     ed.dispatch({ type: 'replace', snapshot: next }); setSwitchTo(null);
     const first = sortedScenes(next.scenes)[0]; if (first) { ed.select({ kind: 'scene', id: first.id }); play.seek(0); }
-    toast({ title: t('Switched to {name}', { name: findTemplate(next.templateSlug ?? '')?.name ?? '' }), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
+    toast({ title: t('Switched to {name}', { name: t(findTemplate(next.templateSlug ?? '')?.name ?? '') }), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
   };
   const copyFirst = async (next: ProjectSnapshot) => {
     await ed.flush();
@@ -244,7 +244,7 @@ function MediaEditor({ d }: { d: Data }) {
           {scenes.map((sc, i) => (
             <li key={sc.id}><button type="button" className="lf-mle-strip__item" aria-pressed={sc.id === current.id} onClick={() => ed.select({ kind: 'scene', id: sc.id })} data-testid="phone-scene">
               <span className="lf-mle-strip__swatch" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
-              <span className="lf-clamp1">{i + 1}. {sc.name}</span>
+              <span className="lf-clamp1">{i + 1}. {t(sc.name)}</span>
             </button></li>
           ))}
           <li><button type="button" className="lf-mle-strip__item lf-mle-strip__add" onClick={() => selectionActions({ snapshot: s, selection: { kind: 'scene', id: current.id }, frame: play.frame, dispatch: ed.dispatch, select: ed.select, report }).add()}>
@@ -293,7 +293,7 @@ function MediaEditor({ d }: { d: Data }) {
           <Tooltip content={t('Redo')}><IconButton size="sm" variant="ghost" aria-label={t('Redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" icon={<Redo2 size={16} />} onClick={ed.redo} disabled={!ed.canRedo} /></Tooltip>
         </div>
         <div className="lf-mle-top__end">
-          <span className="lf-mle-scn-aspect" title={t('Format')}><RectangleHorizontal size={16} aria-hidden /><span className="lf-visually-hidden">{t('Format')} </span>{s.aspect}</span>
+          <span className="lf-mle-scn-aspect" title={t('Aspect ratio')}><RectangleHorizontal size={16} aria-hidden /><span className="lf-visually-hidden">{t('Aspect ratio')} </span>{s.aspect}</span>
           <nav className="lf-mle-mode" aria-label={t('Editor mode')}>
             <Link href={`/studio/media/projects/${p.id}/quick`}>{t('Quick')}</Link>
             <span aria-current="page">{t('Advanced')}</span>
@@ -318,7 +318,7 @@ function MediaEditor({ d }: { d: Data }) {
                 <button type="button" className="lf-mle-scene" aria-pressed={sc.id === current.id} onClick={() => ed.select({ kind: 'scene', id: sc.id })} data-testid="side-scene">
                   <span className="lf-mle-scene__thumb" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
                   <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
-                    <b className="lf-clamp1">{i + 1}. {sc.name}</b>
+                    <b className="lf-clamp1">{i + 1}. {t(sc.name)}</b>
                     <span className="lf-caption">{clock(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : t('Photo')}</span>
                   </span>
                 </button>

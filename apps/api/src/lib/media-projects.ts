@@ -245,7 +245,7 @@ export async function linkWork(userId: string, id: unknown, workId: unknown, exp
  * 복제: 설정과 파일 목록을 그대로 (파일 자체는 같은 것을 가리킨다), 새 초안 · revision 1. 장면 그래프도 — 파일 행 id가 새로 생기니 스냅샷 안의 자산 id를 바꿔 끼운다.
  * snapshot을 주면 저장된 것 대신 그것을 (편집기의 "Keep mine as a copy" — 검증은 부르는 쪽이)
  */
-export async function duplicateProject(userId: string, id: unknown, snapshot?: unknown): Promise<ProjectResult<{ id: string }>> {
+export async function duplicateProject(userId: string, id: unknown, snapshot?: unknown, suffix?: unknown): Promise<ProjectResult<{ id: string }>> {
   if (!isUuid(id)) return NOT_FOUND;
   const copy = await db.transaction(async (tx) => {
     const [p] = await tx.select().from(mediaProjects).where(sql`${mediaProjects.id} = ${id} and ${mediaProjects.ownerId} = ${userId}`);
@@ -255,7 +255,7 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     const src = snapshot === undefined ? p.snapshot : snapshot;
     // 파일 id는 uuid라 다른 값과 겹치지 않는다 — JSON 문자열에서 그대로 바꾼다
     const snap = src == null ? null : JSON.parse([...ids].reduce((s, [from, to]) => s.replaceAll(`"${from}"`, `"${to}"`), JSON.stringify(src)));
-    const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
+    const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title, suffix), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
       workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;

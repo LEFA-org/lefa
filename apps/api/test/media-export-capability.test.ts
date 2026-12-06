@@ -1,6 +1,6 @@
 // 이 브라우저가 무엇을 만들 수 있는지 (ML-026 · MLX02 · MLM04) — 가짜 전역으로
 import { describe, expect, it } from 'vitest';
-import { LOW_MEMORY_GB, decideCapability, isMobile, probeCapability, type CapabilityEnv } from '../src/lib/media-export';
+import { DEVICE_720P_NOTE, LOW_MEMORY_GB, decideCapability, isMobile, maxQualityNote, probeCapability, type CapabilityEnv } from '../src/lib/media-export';
 
 type Cfg = { codec: string; width: number; height: number };
 /** 가짜 VideoEncoder: ok(코덱, 크기)가 참인 것만 된다 */
@@ -47,7 +47,7 @@ describe('browser capability', () => {
     const c = await detect(phone);
     expect(c).toMatchObject({ mp4: { max: '720p' }, mobile: true, still: true });
     expect(c.reasons).toContain('no_avc_1080p');
-    // 1080p를 인코딩할 수 있는 휴대폰도 720p로 (MLM04 "This phone can make 720p")
+    // 1080p를 인코딩할 수 있는 휴대폰도 720p로 (MLM04 "This device can make up to 720p")
     const strong = await detect({ ...phone, VideoEncoder: encoder(() => true) });
     expect(strong.mp4.max).toBe('720p');
     expect(strong.reasons).toContain('mobile');
@@ -98,5 +98,19 @@ describe('browser capability', () => {
     expect(isMobile({ userAgent: SAFARI_UA, maxTouchPoints: 0 })).toBe(false);
     expect(isMobile({ userAgent: CHROME_UA, userAgentData: { mobile: false } })).toBe(false);
     expect(isMobile(undefined)).toBe(false);
+  });
+
+  it('says up front when videos stop at 720p: “this device” for phones, tablets and low memory, “this browser” otherwise', async () => {
+    const ipad = await detect({ ...phone, navigator: { userAgent: SAFARI_UA, maxTouchPoints: 5 }, VideoEncoder: encoder(() => true) });
+    expect(ipad.mobile).toBe(true);
+    expect(maxQualityNote(ipad)).toBe('This device can make videos up to 720p.');
+    expect(maxQualityNote(await detect(phone))).toBe(DEVICE_720P_NOTE);
+    expect(maxQualityNote(await detect({ ...chrome, navigator: { ...chrome.navigator, deviceMemory: LOW_MEMORY_GB / 2 } }))).toBe(DEVICE_720P_NOTE);
+    expect(maxQualityNote(await detect({ ...chrome, canEncode: async (codec, s) => codec === 'avc' && s.width <= 720 }))).toBe('This browser can make videos up to 720p.');
+    // 1080p가 되거나 영상이 아예 안 되면 미리 말하지 않는다 (확인 목록이 말한다)
+    expect(maxQualityNote(await detect(chrome))).toBeNull();
+    expect(maxQualityNote(await detect(noWebCodecs))).toBeNull();
+    // 어떤 문구도 "phone"이라고 하지 않는다 (iPad도 들어간다)
+    for (const s of [maxQualityNote(ipad), DEVICE_720P_NOTE]) expect(s).not.toMatch(/phone/i);
   });
 });

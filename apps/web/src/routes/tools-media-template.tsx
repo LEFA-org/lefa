@@ -25,16 +25,16 @@ export default function MediaTemplate() {
     <main className="lf-page lf-mlp lf-mlp--detail">
       <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}>
         <Link href="/tools">{t('Tools')}</Link><span aria-hidden>›</span><Link href="/tools/media">{t('Media Lab')}</Link><span aria-hidden>›</span>
-        <Link href="/tools/media/templates">{t('Templates')}</Link><span aria-hidden>›</span><span aria-current="page">{tpl.name}</span>
+        <Link href="/tools/media/templates">{t('Templates')}</Link><span aria-hidden>›</span><span aria-current="page">{t(tpl.name)}</span>
       </nav>
       <div className="lf-mlp__detail">
         <figure className="lf-mlp__figure">
-          {img && <img src={img} alt={t('A still of the sample model in the {name} look', { name: tpl.name })} width={540} height={960} />}
+          {img && <img src={img} alt={t('A still of the sample model in the {name} look', { name: t(tpl.name) })} width={540} height={960} />}
           <figcaption className="lf-caption">{t(PREVIEW_CREDIT)}</figcaption>
         </figure>
         <div className="lf-stack" style={{ gap: 20 }}>
           <span className="lf-caption">{t(PURPOSE_NAME[tpl.purpose])} · {t('about {n} s', { n: tpl.durationS })}</span>
-          <h1 className="lf-mlab__title" style={{ margin: 0 }}>{tpl.name}</h1>
+          <h1 className="lf-mlab__title" style={{ margin: 0 }}>{t(tpl.name)}</h1>
           <p className="lf-mlab__lead">{t(tpl.description)}</p>
           <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-labelledby="mlp-scenes">
             <h2 className="lf-h2" id="mlp-scenes">{t('Scenes')}</h2>

@@ -38,7 +38,7 @@ export default {
     await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
     await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'Name it and pick a format' }).waitFor();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Editor ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();

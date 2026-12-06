@@ -50,6 +50,6 @@ describe('export estimate', () => {
     const n = localRenderNote(e, false);
     expect(n.title).toBe('Made on this device');
     expect(fillCopy(n.detail, n.params)).toMatch(/^Keep this tab open while it works\. A 20 second video takes about .+ on a recent laptop\.$/);
-    expect(localRenderNote(e, true).detail).toBe('Keep this tab open while it works. It can take a few minutes on a phone.');
+    expect(localRenderNote(e, true).detail).toBe('Keep this tab open while it works. It can take a few minutes on this device.');
   });
 });

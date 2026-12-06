@@ -121,7 +121,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
           <span className="lf-mle-scn-pair">
             <NativeSelect id={id('look')} value={look || current || ''} onChange={(e) => setLook(e.currentTarget.value as MediaTemplateSlug)}>
               {!current && <option value="">{t('Your own')}</option>}
-              {MEDIA_TEMPLATES.map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
+              {MEDIA_TEMPLATES.map((x) => <option key={x.slug} value={x.slug}>{t(x.name)}</option>)}
             </NativeSelect>
             <Button size="sm" variant="secondary" disabled={!look || look === current}
               onClick={() => { if (look) { replace(applyTemplateLook(s, sc.id, look)); setLook(''); } }}>{t('Apply')}</Button>

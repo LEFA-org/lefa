@@ -1,0 +1,91 @@
+// Media Lab 번역 카탈로그 (apps/web/src/i18n — 영어 문장이 키). 웹에는 테스트 러너가 없어서 여기서 읽는다
+import { describe, expect, it } from 'vitest';
+import { CATALOGS, type Catalog } from '../../web/src/i18n';
+import { media as koMedia } from '../../web/src/i18n/ko/media';
+import { mediaEditor as koEditor } from '../../web/src/i18n/ko/media-editor';
+import { mediaEditorCamera as koCamera } from '../../web/src/i18n/ko/media-editor-camera';
+import { mediaEditorScene as koScene } from '../../web/src/i18n/ko/media-editor-scene';
+import { mediaEditorText as koText } from '../../web/src/i18n/ko/media-editor-text';
+import { media as jaMedia } from '../../web/src/i18n/ja/media';
+import { mediaEditor as jaEditor } from '../../web/src/i18n/ja/media-editor';
+import { mediaEditorCamera as jaCamera } from '../../web/src/i18n/ja/media-editor-camera';
+import { mediaEditorScene as jaScene } from '../../web/src/i18n/ja/media-editor-scene';
+import { mediaEditorText as jaText } from '../../web/src/i18n/ja/media-editor-text';
+import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
+import { TEMPLATES } from '../src/lib/media-project-config';
+import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
+import { plural } from '../src/lib/view';
+
+// ko.ts · ja.ts가 한 객체로 펼쳐 합치는 Media Lab 파일들
+const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
+  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText },
+  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText },
+};
+// 웹 useT의 fill과 같은 규칙
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
+
+describe('Media Lab catalogs', () => {
+  it('no key is defined in two Media Lab files — the later spread would silently win', () => {
+    for (const lang of ['ko', 'ja'] as const) {
+      const seen = new Map<string, string>(); const dup: string[] = [];
+      for (const [file, cat] of Object.entries(FILES[lang])) for (const k of Object.keys(cat)) {
+        if (seen.has(k)) dup.push(`${lang}: "${k}" in ${seen.get(k)} and ${file}`); else seen.set(k, file);
+      }
+      expect(dup).toEqual([]);
+    }
+  });
+
+  it('Korean and Japanese have the same Media Lab keys', () => {
+    for (const file of Object.keys(FILES.ko)) expect(Object.keys(FILES.ja[file]!).sort()).toEqual(Object.keys(FILES.ko[file]!).sort());
+  });
+
+  it('“Your model is ready, with {n}” reads right once the note count is filled in', () => {
+    const line = (lang: 'ko' | 'ja', n: number) => fill(CATALOGS[lang]['Your model is ready, with {n}']!, { n: fill(CATALOGS[lang]['unit:note']!, { n }) });
+    expect(fill('Your model is ready, with {n}', { n: plural(3, 'note') })).toBe('Your model is ready, with 3 notes');
+    expect(fill('Your model is ready, with {n}', { n: plural(1, 'note') })).toBe('Your model is ready, with 1 note');
+    expect(line('ko', 3)).toBe('모델이 준비됐어요 · 참고할 점 3개');
+    expect(line('ja', 3)).toBe('モデルの準備ができました · 注意点3件');
+  });
+
+  it('one name for each editor, and “Advanced”, “Details” and “Detail” no longer share a word', () => {
+    expect([CATALOGS.ko.Quick, CATALOGS.ko.Advanced]).toEqual(['빠른 만들기', '고급 편집기']);
+    expect([CATALOGS.ja.Quick, CATALOGS.ja.Advanced]).toEqual(['クイック作成', '詳細エディター']);
+    for (const lang of ['ko', 'ja'] as const) {
+      const c = CATALOGS[lang];
+      expect(new Set([c.Advanced, c.Details, c.Detail]).size).toBe(3);
+    }
+  });
+
+  it('names the code shows are translated: template, scene and track names, the copy suffix and the unnamed file', () => {
+    const names = [
+      ...Object.values(TEMPLATES).map((x) => x.name), ...MEDIA_TEMPLATES.map((x) => x.name), ...MEDIA_TEMPLATES.flatMap((x) => x.scenes.map((s) => s.name)),
+      'Title', 'Second line', 'Details', 'Music', ' (copy)', 'A file', DEVICE_720P_NOTE, 'This browser can make videos up to 720p.',
+    ];
+    for (const lang of ['ko', 'ja'] as const) {
+      const missing = names.filter((n) => !CATALOGS[lang][n]);
+      expect(missing, lang).toEqual([]);
+    }
+  });
+
+  it('device wording: Korean says 이 기기, Japanese says このデバイス, and no Media Lab line calls it a phone', () => {
+    expect(CATALOGS.ko[DEVICE_720P_NOTE]).toContain('이 기기');
+    expect(CATALOGS.ja[DEVICE_720P_NOTE]).toContain('このデバイス');
+    for (const k of ['This device can’t make videos', 'This device can make up to 720p', 'Keep this tab open while it works. It can take a few minutes on this device.']) {
+      expect(CATALOGS.ko[k]).toContain('이 기기'); expect(CATALOGS.ja[k]).toContain('このデバイス');
+    }
+    for (const lang of ['ko', 'ja'] as const) {
+      const phones = Object.entries(FILES[lang]).flatMap(([, cat]) => Object.keys(cat)).filter((k) => /\bphones?\b/i.test(k));
+      expect(phones).toEqual([]);
+    }
+  });
+
+  it('every export-check line the API can show has Korean and Japanese', () => {
+    const r = runExportChecks({
+      aspect: '9:16', durationFrames: 600, fps: 30, requested: { format: 'mp4', quality: '1080p', fps: 30 },
+      assets: [{ id: 'a', kind: 'image', status: 'missing', name: '' }], text: [], model: null, audio: { present: true, rightsConfirmed: false },
+      capability: { mp4: { max: '720p' }, webm: false, still: true, mobile: true, reasons: ['mobile'] }, quota: { reached: false },
+    });
+    const lines = r.items.flatMap((it) => [it.title, it.detail, it.action?.label]).filter((s): s is string => !!s);
+    for (const lang of ['ko', 'ja'] as const) expect(lines.filter((s) => !CATALOGS[lang][s]), lang).toEqual([]);
+  });
+});

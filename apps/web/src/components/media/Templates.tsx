@@ -38,10 +38,10 @@ export function TemplateCard({ tpl, signedIn, headingLevel = 3 }: { tpl: MediaTe
   return (
     <article className="lf-mlp__card" data-purpose={tpl.purpose}>
       <Link href={href} className="lf-mlp__shot" tabIndex={-1} aria-hidden>{img ? <img src={img} alt="" loading="lazy" width={540} height={675} /> : null}</Link>
-      <H className="lf-mlp__name"><Link href={href}>{tpl.name}</Link></H>
+      <H className="lf-mlp__name"><Link href={href}>{t(tpl.name)}</Link></H>
       <p className="lf-muted lf-mlp__line">{t(tpl.description)}</p>
       <TemplateChips tpl={tpl} />
-      <div><LinkButton href={templateHref(tpl.slug, signedIn)} size="sm" trailing={<ArrowRight size={14} aria-hidden />} aria-label={t('Use template: {name}', { name: tpl.name })}>{t('Use template')}</LinkButton></div>
+      <div><LinkButton href={templateHref(tpl.slug, signedIn)} size="sm" trailing={<ArrowRight size={14} aria-hidden />} aria-label={t('Use template: {name}', { name: t(tpl.name) })}>{t('Use template')}</LinkButton></div>
     </article>
   );
 }

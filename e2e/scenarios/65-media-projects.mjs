@@ -53,7 +53,7 @@ export default {
     await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
     await p.getByRole('radio', { name: /^Build/ }).check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'Name it and pick a format' }).waitFor();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const name = p.getByLabel('Project name');
     expect(await name.inputValue() === 'E2E Car · Build', `the name is not filled in: ${await name.inputValue()}`);
     // Back을 눌러도 고른 것은 남는다
@@ -82,7 +82,7 @@ export default {
     // 4. 개요 (MLS04)
     await h1(p).filter({ hasText: title }).waitFor();
     const details = await p.locator('dl.lf-mfacts').innerText();
-    expect(details.includes('4:5 · 10 s') && details.includes('Satisfying Build') && /v\d+ · locked/.test(details), `details: ${details}`);
+    expect(details.includes('4:5') && details.includes('10 s') && details.includes('Satisfying Build') && /v\d+ · locked/.test(details), `details: ${details}`);
     expect((await p.locator('#mp-work').locator('..').innerText()).includes('E2E Car'), 'the linked work is missing');
     expect(await p.getByRole('link', { name: 'Make an image or video' }).count() === 1, 'no way to make an image or video from the project');
     await axe(p, 'dark overview');

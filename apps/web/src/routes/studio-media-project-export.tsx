@@ -18,7 +18,7 @@ import { useRoot } from '@/lib/root';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
-import { DEFAULT_EXPORT, EXPORT_FPS, checkInput, localRenderNote, runExportChecks, type CheckItem, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
+import { DEFAULT_EXPORT, EXPORT_FPS, checkInput, localRenderNote, maxQualityNote, runExportChecks, type CheckItem, type CopyParams, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
 import type { ActiveJob } from '@api/lib/media-jobs';
 import type { load } from '@api/loaders/studio-media-project-export';
 import '@/styles/media-export.css';
@@ -60,12 +60,15 @@ export default function MediaProjectExport() {
   })), [d.snapshot, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer]);
   const phone = cap?.mobile ?? false;
   const note = result.estimate ? localRenderNote(result.estimate, phone) : null;
+  const limit = cap ? maxQualityNote(cap) : null;
+  /** 이름 없는 파일은 API가 영어 'A file'로 채운다 — 화면 언어로 */
+  const tp = (v?: CopyParams) => (v?.name === 'A file' ? { ...v, name: t('A file') } : v);
   const project = `/studio/media/projects/${p.id}`;
 
   /** 문제 줄의 동작: 화면 안에서 바꾸기(화질 · 형식 · 음악 확인) 또는 고치러 가는 곳 */
   const act = (it: CheckItem) => {
     const a = it.action; if (!a) return null;
-    const label = t(a.label, it.params);
+    const label = t(a.label, tp(it.params));
     if (a.kind === 'set_quality') return <button type="button" className="lf-mx__fix" onClick={() => setQuality(a.value as ExportQuality)}>{label}</button>;
     if (a.kind === 'set_format') {
       return <button type="button" className="lf-mx__fix" onClick={() => { if (a.value === 'png' || a.value === 'jpg') { setKind('image'); setStill(a.value); } else { setKind('video'); setVideo(a.value as 'mp4' | 'webm'); } }}>{label}</button>;
@@ -123,7 +126,7 @@ export default function MediaProjectExport() {
           options={[{ value: 'video', label: video === 'webm' ? t('WebM video') : t('MP4 video') }, { value: 'image', label: t('Still image') }]} />
 
         <div className="lf-stack lf-mx__group">
-          <h2 className="lf-mx__label" id="mx-format">{t('Format')}</h2>
+          <h2 className="lf-mx__label" id="mx-format">{t('Aspect ratio')}</h2>
           <div role="radiogroup" aria-labelledby="mx-format" className="lf-mx__chips">
             {MEDIA_ASPECTS.map((a) => (
               <button key={a} type="button" role="radio" aria-checked={aspect === a} className="lf-mx__chip" data-on={aspect === a || undefined} onClick={() => setAspect(a)}>{a}</button>
@@ -139,6 +142,7 @@ export default function MediaProjectExport() {
               <SegmentedControl<string> aria-label={t('Frames per second')} value={String(fps)} onValueChange={(v) => setFps(Number(v) as ExportFps)} options={EXPORT_FPS.map((f) => ({ value: String(f), label: t('{n} fps', { n: f }) }))} />
               {result.estimate && <span className="lf-mx__size" data-testid="export-estimate">{t('About {n} MB', { n: result.estimate.sizeMB })}</span>}
             </div>
+            {limit && <p className="lf-caption" data-testid="export-max-quality">{t(limit)}</p>}
           </div>
         ) : (
           <div className="lf-stack lf-mx__group">
@@ -153,14 +157,14 @@ export default function MediaProjectExport() {
             {result.items.map((it) => it.check === 'music_rights' ? (
               <li key={it.id} data-state={it.state}>
                 <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own this music or have permission to use it.')} />
-                {it.state === 'error' && <span className="lf-caption lf-mx__detail">{t(it.detail ?? '', it.params)}</span>}
+                {it.state === 'error' && <span className="lf-caption lf-mx__detail">{t(it.detail ?? '', tp(it.params))}</span>}
               </li>
             ) : it.check === 'browser' && cap === undefined ? (
               <li key={it.id} data-state="ok"><Loader2 size={18} className="lf-spin" aria-hidden /><span className="lf-stack"><span>{t('Checking this browser…')}</span></span></li>
             ) : (
               <li key={it.id} data-state={it.state}>
                 {stateIcon(t, it.state)}
-                <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t(it.title, it.params)}</span>{it.detail && <span className="lf-caption lf-mx__detail">{it.check === 'files' && it.counts ? fileSummary(t, it.counts) : t(it.detail, it.params)}</span>}</span>
+                <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t(it.title, tp(it.params))}</span>{it.detail && <span className="lf-caption lf-mx__detail">{it.check === 'files' && it.counts ? fileSummary(t, it.counts) : t(it.detail, tp(it.params))}</span>}</span>
                 {act(it)}
               </li>
             ))}
@@ -183,7 +187,7 @@ export default function MediaProjectExport() {
 
         <QueuePanel />
         <div className="lf-mx__foot">
-          {result.blocker && <span className="lf-mx__blocker" role="status">{t(result.blocker.text, result.blocker.params)}</span>}
+          {result.blocker && <span className="lf-mx__blocker" role="status">{t(result.blocker.text, tp(result.blocker.params))}</span>}
           <span className="lf-hide-mobile"><LinkButton href={project} variant="ghost">{t('Cancel')}</LinkButton></span>
           <Button variant="primary" leadingIcon={<Upload size={16} />} disabled={!result.canStart || starting || (kind === 'video' && cap === undefined)} loading={starting} onClick={start} data-testid="export-start">{t('Start export')}</Button>
         </div>

@@ -121,7 +121,7 @@ export default {
     await k.goto(`${base}/tools/media/templates`);
     expect(await h1(k) === '시작할 곳을 고르세요', `the Korean templates headline is “${await h1(k)}”`);
     await k.goto(`${base}/tools/media`);
-    expect(await h1(k) === '내 MOC를 릴 영상으로.', `the Korean intro headline is “${await h1(k)}”`);
+    expect(await h1(k) === '내 MOC를 릴스로.', `the Korean intro headline is “${await h1(k)}”`);
     await ko.close();
 
     // 6. 휴대폰 (390px): 가로로 넘치지 않는다, 필터와 버튼이 보인다
