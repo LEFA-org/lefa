@@ -4,7 +4,7 @@ import type { Viewer } from '@api/lib/auth';
 import type { ThemePref } from '@api/lib/theme';
 import type { Locale } from './i18n';
 
-export type RootData = { viewer: Viewer | null; unread: number; testMode: boolean; commerce: boolean; litor: boolean; theme: ThemePref; lang: Locale; now: number; origin: string };
+export type RootData = { viewer: Viewer | null; unread: number; testMode: boolean; commerce: boolean; litor: boolean; mediaV2: boolean; theme: ThemePref; lang: Locale; now: number; origin: string };
 export function useRoot(): RootData {
-  return useRouteLoaderData('root') as RootData | undefined ?? { viewer: null, unread: 0, testMode: true, commerce: false, litor: false, theme: 'system', lang: 'en', now: 0, origin: '' };
+  return useRouteLoaderData('root') as RootData | undefined ?? { viewer: null, unread: 0, testMode: true, commerce: false, litor: false, mediaV2: false, theme: 'system', lang: 'en', now: 0, origin: '' };
 }

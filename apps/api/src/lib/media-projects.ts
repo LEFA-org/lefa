@@ -35,7 +35,8 @@ const modelState = (status: unknown, ready: unknown): ModelState =>
 // ── 목록 (MLS01)
 export type ProjectCard = {
   id: string; title: string; status: MediaProjectStatus; aspect: MediaProjectAspect; durationS: number; template: string; source: MediaProjectSource;
-  work: { id: string; title: string } | null; cover: string | null; updatedAt: string; createdAt: string;
+  /** 연결한 작품 (내 것만). currentRevisionId = 그 작품의 지금 버전 (고정한 버전과 다를 수 있다) */
+  work: { id: string; title: string; currentRevisionId: string | null } | null; cover: string | null; updatedAt: string; createdAt: string; revision: number;
   /** 이 프로젝트로 지금 만드는 중인 것 */
   running: { jobId: string; progress: number } | null;
 };
@@ -47,13 +48,13 @@ const COVER = sql`coalesce(
     join media cm on cm.id = case when w.owner_id = mp.owner_id then w.cover_media_id else w.published_cover_media_id end where rv.id = mp.model_revision_id))`;
 const RUNNING = sql`(select json_build_object('jobId', j.id, 'progress', j.progress) from media_jobs j
   where j.media_project_id = mp.id and j.status = 'rendering' and j.heartbeat_at > now() - ${STALE()} order by j.created_at desc limit 1)`;
-const CARD_SELECT = sql`select mp.*, w.title as work_title, ${COVER} as cover, ${RUNNING} as running
+const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_id as work_current, ${COVER} as cover, ${RUNNING} as running
   from media_projects mp left join projects w on w.id = mp.work_id and w.owner_id = mp.owner_id`;
 const toCard = (r: Row): ProjectCard => ({
   id: r.id as string, title: r.title as string, status: r.status as MediaProjectStatus, aspect: r.aspect as MediaProjectAspect, durationS: r.duration_s as number,
   template: r.template as string, source: r.source_kind as MediaProjectSource,
-  work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string } : null,
-  cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), running: (r.running as ProjectCard['running']) ?? null,
+  work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string, currentRevisionId: (r.work_current as string | null) ?? null } : null,
+  cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), revision: r.revision as number, running: (r.running as ProjectCard['running']) ?? null,
 });
 
 export type ListOptions = { q?: unknown; sort?: unknown; status?: unknown };
@@ -86,7 +87,7 @@ export type ProjectModel = {
   steps: boolean | null; failure: string | null; sample: boolean;
 };
 export type ProjectExport = { id: string; kind: 'image' | 'video'; format: string; aspect: string; status: string; progress: number; width: number | null; height: number | null; bytes: number | null; createdAt: string };
-export type ProjectDetail = ProjectCard & { revision: number; visibility: 'private'; model: ProjectModel | null; assets: ProjectAsset[]; exports: ProjectExport[] };
+export type ProjectDetail = ProjectCard & { visibility: 'private'; model: ProjectModel | null; assets: ProjectAsset[]; exports: ProjectExport[] };
 
 export async function getProject(userId: string, id: unknown, x: Exec = db): Promise<ProjectDetail | null> {
   if (!isUuid(id)) return null;
@@ -106,7 +107,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
   const un = m?.unmatched as RevisionUnmatched | null | undefined; const caps = m?.capabilities as { steps?: boolean } | null | undefined;
   const state = m ? modelState(m.status, m.ready) : null;
   return {
-    ...toCard(r), revision: r.revision as number, visibility: 'private',
+    ...toCard(r), visibility: 'private',
     model: m ? {
       revisionId: (m.revision_id as string | null) ?? null, version: (m.number as number | null) ?? null, title: m.name as string, state: state!,
       pct: state === 'converting' ? ((m.pct as number | null) ?? 0) : null, parts: state === 'ready' ? ((m.part_count as number | null) ?? null) : null,
