@@ -72,9 +72,11 @@ jobs:
           LITOR_REQUIRE_CONTRACT: '1'
         run: cargo test -p litor_lefa --test contract
 
-  # main에 올라가 위의 두 작업이 통과하면 서버에 배포한다 (deploy.yml)
+  # main에 올라가 위의 두 작업이 통과하면 서버에 배포한다 (deploy.yml) — 저장소 변수 AUTO_DEPLOY가 1일 때만.
+  # 변수가 없거나 1이 아니면 main에 머지만 되고 배포는 안 한다. 배포는 Actions → Deploy → Run workflow (또는 gh workflow run deploy.yml --ref main).
+  # 자동 배포를 다시 켜려면: gh variable set AUTO_DEPLOY --body 1
   deploy:
     needs: [test, litor-contract]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AUTO_DEPLOY == '1'
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
