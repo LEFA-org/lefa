@@ -1,6 +1,6 @@
 // 내 데이터 내보내기 (Figma A01 · Account & privacy, Data download ready).
 // 요청하면 워커가 zip을 만든다: lefa-data.json(계정 · 프로필 · 작품 · 버전 · 게시물 · 댓글 · 팔로우 · 저장 · 부품 목록 · 주문 · Media Lab 프로젝트) + 사진 · 원본 파일.
-// Media Lab 프로젝트는 설정 · 장면 그래프(snapshot) · 파일 목록(이름 · 종류 · 크기) · 내보낸 기록만 — 결과 영상 · 이미지는 서버에 없다 (만든 기기에만)
+// Media Lab 프로젝트는 설정 · 장면 그래프(snapshot) · 파일 목록(이름 · 종류 · 크기 — 사진 · 동영상 · 음원) · 내보낸 기록만 — 결과 영상 · 이미지는 서버에 없다 (만든 기기에만)
 // 다 되면 메일로 알리고 7일 동안 Settings에서 받는다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';

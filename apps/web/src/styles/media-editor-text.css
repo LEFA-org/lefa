@@ -36,7 +36,7 @@
 .lf-mle-txt-row__value { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
 .lf-mle-txt-row__value > * { min-width: 0; flex: 1; }
 .lf-mle-txt-row__value > .ult-switch, .lf-mle-txt-row__value > label { flex: none; }
-.lf-mle-txt-unit { color: var(--color-text-tertiary, var(--color-text-secondary)); font-size: 12px; white-space: nowrap; }
+.lf-mle-txt-unit { color: var(--color-text-secondary); font-size: 12px; white-space: nowrap; } /* tertiary는 라이트 테마의 어두운 편집기에서 대비가 모자란다 (axe) */
 .lf-mle-txt-swatch { flex: none !important; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .35); }
 
 /* 휴대폰 시트 (MLM03 — 44px 목표, 한 줄 배치) */
@@ -58,3 +58,5 @@
 /* Audio 패널: 음원 올리기 (Add a music file + 형식 · 크기 안내) */
 .lf-mle-aud-upload { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .lf-mle-txt-empty .ult-button { margin-top: 4px; }
+/* 휴대폰 시트: 올리기 · 파일 줄의 Add도 44px */
+.lf-mle-txt[data-compact] :is(.lf-mle-aud-upload, .lf-mle-txt-empty, .lf-mle-txt-file) .ult-button { min-height: 44px; }

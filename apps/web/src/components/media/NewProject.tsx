@@ -70,7 +70,8 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    setFiles((f) => { const all = [...f, ...Array.from(list)]; return [...all.filter((x) => !isAudioFile(x)).slice(0, PHOTOS_MAX), ...all.filter(isAudioFile).slice(0, AUDIO_PER_PROJECT)]; });
+    const picked = Array.from(list); // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다)
+    setFiles((f) => { const all = [...f, ...picked]; return [...all.filter((x) => !isAudioFile(x)).slice(0, PHOTOS_MAX), ...all.filter(isAudioFile).slice(0, AUDIO_PER_PROJECT)]; });
   };
 
   const create = async () => {

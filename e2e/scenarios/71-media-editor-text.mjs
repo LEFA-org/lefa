@@ -1,6 +1,6 @@
 // Media Lab v2 편집기 · Text · Audio 패널 (D4 MLE04 · MLE05 · MLM03 시트, MEDIA_LAB_V2): 내 작품(E2E Car)으로 프로젝트 → /edit →
 // Text: 캡션 더하기 · 문구 쓰기(미리보기에 보인다) · 자리 바꾸기 · 미리보기에서 끌어 옮기기 · 되돌리기 · 크기 · 다시 열어도 남는다 · 바인딩(작품 이름) ·
-// Audio: 음원 파일이 없으면 "No audio yet"(올리기가 아직 없다 — E2E가 음원 자산을 더할 API도 없다) · 규칙 링크 · No sound ·
+// Audio: 음원 파일이 없으면 "No audio yet" + Add a music file(올리기 · 되풀이 · 내보내기는 75-media-audio) · 규칙 링크 · No sound ·
 // axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px 시트(넘치지 않음 · 44px)
 import { AxeBuilder } from '@axe-core/playwright';
 
