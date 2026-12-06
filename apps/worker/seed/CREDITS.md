@@ -18,3 +18,15 @@
 | photos/09.jpg | Himeji Castle | Nzquincyma | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Himeji_Castle_Lego.jpg |
 | photos/10.jpg | Custom Chess Set | Noah Wulf | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Custom_Lego_Chess_Set.jpg |
 | photos/11.jpg | Nomad | legoalbert from Hungary | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Nomad_(8571734309).jpg |
+
+# 3D 샘플 모델 출처
+
+`samples/`의 모델은 LDraw Official Model Repository(OMR)에서 받은 그대로다(바이트 하나 바꾸지 않았다 — `.gitattributes`가 줄바꿈도 그대로 둔다). 파일의 모든 구역에 `0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt` 줄이 있고, LDraw.org의 CAreadme.txt는 이것을 Creative Commons Attribution 2.0(CC BY 2.0)으로 읽으라고 한다. 앱은 작품 설명과 라이선스 칸에 출처 · 작가 · 라이선스를 적는다(`apps/worker/src/seed.ts`).
+
+| 파일 | 모델 | 작가 | 라이선스 | 원본 | 받은 날 | 고친 것 |
+|---|---|---|---|---|---|---|
+| samples/gingerbread-house-10267.mpd | Gingerbread House (10267-1) | Orion Pobursky [OrionP] (모델) · Gerald Lasser [GeraldLasser] (파일에 든 비공식 부품 35649 · 20310과 그 하위 부품) | CC BY 2.0 — https://creativecommons.org/licenses/by/2.0/ | https://library.ldraw.org/omr/sets/1375 · 파일 https://library.ldraw.org/media/omr_models/1694/10267-1.mpd (SHA-256 `37887387b550bf1482b79f01b12543d08a034c5b10f0e1b5c717b3af79c000de`, 118,929 bytes) | 2026-12-06 | 없음 |
+
+LEGO는 LEGO Group의 상표이고, LEGO Group은 Lefa를 후원 · 승인 · 보증하지 않는다. 10267은 LEGO Group이 낸 세트이고, LDraw 파일은 팬이 디지털로 다시 만든 것이다 — 파일의 저작권 허락(CC BY 2.0)은 세트의 디자인 · 상표에 대한 허락이 아니다.
+
+시드의 다른 3D 샘플 둘은 저장소 밖에서 읽는다: `~/ldraw/models/car.ldr`(LDraw 라이브러리에 딸린 예제, `0 Author: James Jessiman`, 파일에 `!LICENSE` 줄이 없다)과 `../litor/assets/samples/voltron-21311.mpd`(OMR 21311-1, Orion Pobursky, CC BY 2.0 — 출처는 그 폴더의 README.md).

@@ -1,5 +1,5 @@
 // Media Lab v2 공개 소개 (MLP01 · IA-01 · 4.1): 머리(실제 렌더) · 템플릿 4종 · 세 단계 · Quick vs Advanced · 시작 전에 알 것 · 마지막 버튼.
-// MEDIA_LAB_V2가 켜져 있을 때만 routes/tools-media.tsx가 그린다. 가짜 조회수 · 성과 숫자는 넣지 않는다
+// MEDIA_LAB_V2가 켜져 있을 때만 routes/tools-media.tsx가 그린다. 가짜 조회수 · 성과 숫자는 넣지 않는다. 샘플 작품이 없으면 샘플 체험 버튼을 숨긴다
 import { AlertTriangle, ArrowRight, CheckCircle2, Download, Gauge, Play, SlidersHorizontal, Sparkles, Upload, WandSparkles } from 'lucide-react';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -8,7 +8,7 @@ import { useT } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
 import type { MediaTemplate } from '@api/lib/media-templates-public';
 
-export function MediaLabIntroV2({ templates, limits }: { templates: readonly MediaTemplate[]; limits: { videos: number; images: number } }) {
+export function MediaLabIntroV2({ templates, limits, hasSamples }: { templates: readonly MediaTemplate[]; limits: { videos: number; images: number }; hasSamples: boolean }) {
   const t = useT(); const { viewer } = useRoot();
   const create = viewer ? '/studio/media/new' : `/signup?next=${encodeURIComponent('/studio/media/new')}`;
   const shot = (slug: string, shape: 'card' | 'tall') => previewOf(slug, shape);
@@ -21,9 +21,9 @@ export function MediaLabIntroV2({ templates, limits }: { templates: readonly Med
           <p className="lf-muted lf-mlab__lead">{t('Make a video or image of your build in minutes. Start from a 3D file, a work on Lefa, or just photos and videos. Everything stays private until you decide.')}</p>
           <div className="lf-row lf-row--wrap">
             <LinkButton href={create} variant="primary" trailing={<ArrowRight size={16} />}>{t('Create video')}</LinkButton>
-            <LinkButton href="/tools/media/try" icon={<Play size={16} />}>{t('Try the sample')}</LinkButton>
+            {hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />}>{t('Try the sample')}</LinkButton>}
           </div>
-          <p className="lf-caption">{t('No sign-up for the sample. Your own builds need a free account.')}</p>
+          {hasSamples && <p className="lf-caption">{t('No sign-up for the sample. Your own builds need a free account.')}</p>}
         </div>
         <div className="lf-mlp__stack" aria-hidden>
           {shot('cinematic-reveal', 'tall') && <img className="lf-mlp__tall" src={shot('cinematic-reveal', 'tall')!} alt="" width={540} height={960} />}

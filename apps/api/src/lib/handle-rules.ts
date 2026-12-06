@@ -1,6 +1,8 @@
 // 핸들 규칙 — 데이터베이스를 쓰지 않는 순수한 부분. 가입 칸(웹)과 서버가 같은 규칙을 쓴다.
 const RESERVED = new Set(['admin', 'api', 'explore', 'studio', 'settings', 'login', 'signup', 'search', 'library', 'creators', 'notifications', 'lefa', 'help', 'about',
-  'projects', 'project', 'posts', 'post', 'profile', 'welcome', 'support', 'privacy', 'terms', 'copyright', 'litor', 'official', 'staff', 'moderator', 'root', 'system', 'null', 'undefined']);
+  'projects', 'project', 'posts', 'post', 'profile', 'welcome', 'support', 'privacy', 'terms', 'copyright', 'litor', 'official', 'staff', 'moderator', 'root', 'system', 'null', 'undefined',
+  // Lefa의 공식 샘플 계정 (Media Lab 샘플 = 이 핸들이 공개한 작품, media-config). 하이픈은 규칙상 못 쓰니 lefa_samples까지
+  'samples', 'lefa_samples']);
 export const HANDLE_RULE = 'Handles use 3–30 letters, numbers or underscores.';
 const HANDLE_RE = /^[a-z0-9_]{3,30}$/;
 

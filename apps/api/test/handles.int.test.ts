@@ -40,6 +40,17 @@ describe.skipIf(!url)('handles', () => {
     const mine = `keep_${stamp}`; const id = await user(mine);
     expect(await h.checkHandle(mine, id)).toEqual({ ok: true, handle: mine });
   });
+  it('reserves the official account handles for new picks, but the account that already has one keeps it', async () => {
+    for (const r of ['samples', 'lefa_samples', 'lefa', 'official', 'staff']) expect(rules.handleProblem(r), r).toBe('That handle can’t be used. Try another one.');
+    expect(rules.handleProblem('lefa-samples')).toBe(rules.HANDLE_RULE); // 하이픈은 규칙에서 이미 막힌다
+    const someone = await user(`other_${stamp}`);
+    expect(await h.checkHandle('samples')).toEqual({ ok: false, error: 'That handle can’t be used. Try another one.' });
+    expect(await h.checkHandle('samples', someone)).toEqual({ ok: false, error: 'That handle can’t be used. Try another one.' });
+    // 예약하기 전에 만든 공식 계정: 대문자로 보내도 프로필 저장은 그대로 된다
+    const [row] = await db.select({ id: t.profiles.userId }).from(t.profiles).where(eq(t.profiles.handle, 'samples'));
+    const owner = row?.id ?? await user('samples');
+    expect(await h.checkHandle('@Samples', owner)).toEqual({ ok: true, handle: 'samples' });
+  });
   it('lets only one of two people have a handle at the same time', async () => {
     const same = `race_${stamp}`; const a = await user(null), b = await user(null);
     const set = (id: string) => db.update(t.profiles).set({ handle: same }).where(eq(t.profiles.userId, id));

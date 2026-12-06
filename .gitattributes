@@ -1,0 +1,2 @@
+# Seed sample models are shipped byte for byte as the source publishes them (CRLF included) — see apps/worker/seed/CREDITS.md
+apps/worker/seed/samples/** -text

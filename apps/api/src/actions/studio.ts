@@ -17,6 +17,7 @@ import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { checkLink } from '@api/lib/links';
+import { licenseOf } from '@api/lib/licenses';
 import { cleanCamera } from '@api/lib/camera';
 import { repoRoot } from '@api/lib/env';
 import { SAMPLE_TAG } from '@api/lib/getting-started';
@@ -76,7 +77,7 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   const who = (k: string) => (['everyone', 'followers', 'nobody'].includes(String(form.get(k))) ? String(form.get(k)) : 'everyone') as ProjectPermissions['viewModel'];
   const permissions: ProjectPermissions = {
     viewModel: who('viewModel'), viewParts: who('viewParts'), sourceFile: form.get('sourceFile') === 'everyone' ? 'everyone' : 'not_shared', allowDownloads: form.get('allowDownloads') === 'on',
-    allowComments: form.get('allowComments') === 'on', allow3dComments: form.get('allow3dComments') === 'on', license: str(form, 'license', 80) || 'All rights reserved',
+    allowComments: form.get('allowComments') === 'on', allow3dComments: form.get('allow3dComments') === 'on', license: licenseOf(form.get('license'), p.permissions?.license),
     allowBuilds: form.get('allowBuilds') === 'on',
   };
   // 권리 확인 (13-06): 체크하면 그때를 남기고, 공개한 적이 없으면 체크를 풀 수 있다

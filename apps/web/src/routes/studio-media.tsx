@@ -29,7 +29,7 @@ export default function StudioMedia() {
   return d.v2 ? <MyMedia d={d} /> : <Jobs d={d} />; // Media Lab v2 (MEDIA_LAB_V2): 프로젝트 · Exports 탭
 }
 
-function Jobs({ d: { jobs, usage, creator } }: { d: Data }) {
+function Jobs({ d: { jobs, usage, creator, hasSamples } }: { d: Data }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams();
   // 만드는 중인 것이 있으면 진행을 다시 읽는다
   const live = jobs.some((j) => j.status === 'rendering');
@@ -53,7 +53,7 @@ function Jobs({ d: { jobs, usage, creator } }: { d: Data }) {
             <LinkButton href="/studio/media/new?kind=image" icon={<ImageIcon size={16} />} variant="secondary">{t('New image')}</LinkButton>
             <span className="ult-button" data-variant="primary" data-size="md" aria-disabled="true"><span className="ult-button__label">{t('New video')}</span></span>
           </> : <>
-            {jobs.length > 0 && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
+            {jobs.length > 0 && hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
             <LinkButton href="/studio/media/new" icon={<Plus size={16} />} variant="primary">{t('New media')}</LinkButton>
           </>}
         </div>
@@ -81,7 +81,7 @@ function Jobs({ d: { jobs, usage, creator } }: { d: Data }) {
 
       <QueuePanel />
 
-      {jobs.length === 0 ? <Empty /> : <>
+      {jobs.length === 0 ? <Empty hasSamples={hasSamples} /> : <>
         <div className="lf-row lf-row--between lf-row--wrap">
           <nav className="lf-mtabs" aria-label={t('Filter')}>
             {tabs.map(([k, l]) => <Link key={k} href={k ? `/studio/media?tab=${k}` : '/studio/media'} aria-current={(sp.get('tab') ?? '') === k ? 'page' : undefined} scroll={false}>{t(l)}</Link>)}
@@ -96,7 +96,7 @@ function Jobs({ d: { jobs, usage, creator } }: { d: Data }) {
   );
 }
 
-function Empty() {
+function Empty({ hasSamples }: { hasSamples: boolean }) {
   const t = useT();
   const sizes: [string, string][] = [['1:1', 'Square · feed'], ['4:5', 'Portrait · Instagram'], ['9:16', 'Vertical · Reels, Shorts'], ['16:9', 'Wide · YouTube']];
   return <>
@@ -106,7 +106,7 @@ function Empty() {
       <p className="lf-muted">{t('Make a still image or a turntable video from any work with a 3D model. Pick a size for where you post, a background and an angle — the preview is the file you get.')}</p>
       <div className="lf-row lf-row--wrap" style={{ justifyContent: 'center' }}>
         <LinkButton href="/studio/media/new" variant="primary" icon={<Plus size={16} />}>{t('New media')}</LinkButton>
-        <LinkButton href="/tools/media/try" icon={<Play size={16} />}>{t('Try with a sample')}</LinkButton>
+        {hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />}>{t('Try with a sample')}</LinkButton>}
       </div>
     </section>
     <h2 className="lf-h2">{t('Sizes you can make')}</h2>

@@ -18,7 +18,7 @@ export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], asp
   return {
     format: textFormatter(makeT(locale)), // 화면 언어로 — 미리보기와 같은 글자
     snapshot: snapshot.aspect === aspect ? snapshot : { ...snapshot, aspect },
-    assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId })),
+    assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId, credit: a.credit ?? null })),
     fps: v2.fps, frames: v2.frames, seconds: v2.seconds, still: v2.frame,
   };
 }

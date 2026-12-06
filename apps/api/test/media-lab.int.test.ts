@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 
 const url = process.env.DATABASE_URL_TEST;
@@ -276,6 +276,30 @@ describe.skipIf(!url)('media lab', () => {
     expect((await events(who.a, 'media_downloaded')).at(-1)).toMatchObject({ targetId: proj.model, detail: 'png' });
   });
 
+  it('a sample with a known title carries its original author credit — on the try page and in a v2 project started from it', async () => {
+    const title = `Med sample ${stamp}`;
+    const pick = async () => (await load('tools-media-try', '/tools/media/try', {}, null)).data.samples.find((s: { id: string }) => s.id === proj.sample);
+    expect((await pick()).credit).toBeNull(); // 표기가 없는 제목
+    await db.update(t.projects).set({ title: 'Voltron' }).where(o.eq(t.projects.id, proj.sample));
+    try {
+      expect(await pick()).toMatchObject({ title: 'Voltron', credit: 'Model: Orion Pobursky · CC BY 2.0' });
+      const mp = await import('../src/lib/media-projects'); const ex = await import('../src/lib/media-export-jobs');
+      const made = await mp.createProject(who.b.id, { source: 'sample', sampleId: proj.sample, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'From the sample' });
+      if (!('ok' in made) || !made.ok) throw new Error(JSON.stringify(made));
+      expect((await mp.getProject(who.b.id, made.id))!.model).toMatchObject({ sample: true, credit: 'Model: Orion Pobursky · CC BY 2.0' });
+      const src = (await ex.exportSource(who.b.id, made.id))!;
+      expect(src.assets.filter((a) => a.kind === 'model')).toEqual([expect.objectContaining({ credit: 'Model: Orion Pobursky · CC BY 2.0' })]);
+      // 내 작품으로 시작한 프로젝트는 제목이 같아도 표기가 없다
+      await db.update(t.projects).set({ title: 'Voltron' }).where(o.eq(t.projects.id, proj.bModel));
+      const own = await mp.createProject(who.b.id, { source: 'work', workId: proj.bModel, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'My own' });
+      if (!('ok' in own) || !own.ok) throw new Error(JSON.stringify(own));
+      expect((await mp.getProject(who.b.id, own.id))!.model).toMatchObject({ sample: false, credit: null });
+    } finally {
+      await db.update(t.projects).set({ title }).where(o.eq(t.projects.id, proj.sample));
+      await db.update(t.projects).set({ title: `Med bmodel ${stamp}` }).where(o.eq(t.projects.id, proj.bModel));
+    }
+  });
+
   it('signed out: only sample builds, limited per day per place; signed-in tries are counted per account', async () => {
     const tries = MEDIA_CONFIG.sample.triesPerDay;
     const page = await load('tools-media-try', '/tools/media/try', {}, null);
@@ -312,5 +336,33 @@ describe.skipIf(!url)('media lab', () => {
     const mine = await web(`/api/load/studio-media-new?${new URLSearchParams({ __p: '{}', __path: '/studio/media/new', work: proj.model })}`, who.a);
     expect(wire.decode<{ data: { mode: string; work: { id: string } } }>(await mine.text()).data).toMatchObject({ mode: 'edit', work: { id: proj.model } });
     expect((await load('studio-media', '/studio/media', {}, null)).redirect).toMatch(/^\/login/);
+  });
+
+  it('sample entry points: every loader says whether a sample exists, so a dead “Try a sample” is never shown', async () => {
+    vi.stubEnv('MEDIA_LAB_V2', '1');
+    const { hasSamples } = await import('../src/lib/media-jobs');
+    const look = async () => ({
+      lib: await hasSamples(),
+      intro: (await load('tools-media', '/tools/media', {}, null)).data.hasSamples as boolean,
+      template: (await load('tools-media-template', '/tools/media/templates/cinematic-reveal', { slug: 'cinematic-reveal' }, null)).data.hasSamples as boolean,
+      list: (await load('studio-media', '/studio/media', {}, who.a)).data.hasSamples as boolean,
+      wizard: ((await load('studio-media-new', '/studio/media/new', {}, who.a)).data.wizard.samples as { id: string }[]).map((x) => x.id),
+      tryPage: ((await load('tools-media-try', '/tools/media/try', {}, null)).data.samples as { id: string }[]).map((x) => x.id),
+    });
+    try {
+      const on = await look();
+      expect(on).toMatchObject({ lib: true, intro: true, template: true, list: true });
+      expect(on.wizard).toContain(proj.sample); expect(on.tryPage).toContain(proj.sample);
+      // 샘플 계정이 공개한 3D 작품이 없을 때 (운영의 지금 모습): 핸들을 잠깐 바꿔 둔다
+      const handle = MEDIA_CONFIG.sample.ownerHandles[0]!; const away = `gone_${stamp}`.slice(0, 30);
+      await db.update(t.profiles).set({ handle: away }).where(o.eq(t.profiles.handle, handle));
+      try {
+        expect(await look()).toEqual({ lib: false, intro: false, template: false, list: false, wizard: [], tryPage: [] });
+        expect(await rpc('trySample', [proj.sample, 'image'], null)).toMatchObject({ code: 'not_sample' });
+      } finally {
+        await db.update(t.profiles).set({ handle }).where(o.eq(t.profiles.handle, away));
+      }
+      expect(await hasSamples()).toBe(true);
+    } finally { vi.unstubAllEnvs(); }
   });
 });

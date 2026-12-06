@@ -79,7 +79,7 @@ export async function loadProjectSnapshot(userId: string, projectId: unknown, x:
 
 export type SaveResult =
   | { ok: true; revision: number }
-  | { ok: false; code: 'not_found' | 'invalid' | 'conflict'; current?: { revision: number; snapshot: ProjectSnapshot }; issues?: Issue[] };
+  | { ok: false; code: 'not_found' | 'invalid' | 'conflict' | 'rate_limited'; current?: { revision: number; snapshot: ProjectSnapshot }; issues?: Issue[] };
 
 /** 저장 크기 한도 (UTF-8 바이트 — 한글 · 일본어 글자는 3바이트). 저장 · "Keep mine as a copy"가 같이 쓴다 */
 export const tooLarge = (json: string) => Buffer.byteLength(json) > EDITOR_CONFIG.maxSnapshotBytes;

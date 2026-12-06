@@ -37,13 +37,13 @@ export function analyticsCsv(d: Data, today = new Date().toISOString().slice(0, 
     if (cmp) row('Report', 'Compared with (UTC)', `${d.period.prevFrom} to ${d.period.prevTo}`, null);
   }
   row('Report', 'Made (UTC)', today, null);
-  note('Counted by Lefa only: one browser a day, no IP stored; your own visits and bots aren’t counted. Numbers under 5 for a country, site, campaign or invite link are left out or grouped, as on the screen.');
+  note('Lefa counts these itself. Each browser counts once a day, and IP addresses aren’t stored. Your own visits and bots aren’t counted. As on the screen, numbers under 5 for a country, site, campaign or invite link are combined or left out.');
 
   type Src = NonNullable<Data['overview']>['sources'];
   const sources = (s: Src, section = 'Sources') => {
     if (s.direct.n || s.direct.prev) pair(section, 'Direct', s.direct);
     for (const r of s.rows) pair(section, SOURCE_NAME[r.key] ?? r.key, r);
-    if (s.grouped) row(section, 'Other sites, grouped', `${s.grouped.count} sites with fewer than 5 visits each`, s.grouped.n);
+    if (s.grouped) row(section, 'Other sites, combined', `${s.grouped.count} sites with fewer than 5 visits each`, s.grouped.n);
     if (s.unknown.n || s.unknown.prev) pair(section, 'Unknown source', s.unknown);
     if (s.hidden) note('Some visits aren’t shown. Too few came from those sites to show, even added together.');
   };
@@ -51,7 +51,7 @@ export function analyticsCsv(d: Data, today = new Date().toISOString().slice(0, 
   const countries = (c: Ctr) => {
     if (!c.available && c.total > 0) { note('Countries aren’t available yet.'); return; }
     for (const r of c.rows) pair('Countries', r.key, r, 'ISO country code');
-    if (c.grouped) row('Countries', 'Countries, grouped', `${c.grouped.count} countries with fewer than 5 visits each`, c.grouped.n);
+    if (c.grouped) row('Countries', 'Countries, combined', `${c.grouped.count} countries with fewer than 5 visits each`, c.grouped.n);
     if (c.notKnown.n || c.notKnown.prev) pair('Countries', 'Not known', c.notKnown);
     if (c.hidden) note('Some visits aren’t shown. Too few came from those countries to show, even added together.');
   };
@@ -96,9 +96,9 @@ export function analyticsCsv(d: Data, today = new Date().toISOString().slice(0, 
     sources(d.sources.sources);
     const c = d.sources.campaigns;
     for (const r of c.rows) pair('Campaigns', r.campaign, r, [r.source ?? 'unknown', r.medium].filter(Boolean).join(' · '));
-    if (c.grouped) row('Campaigns', 'Campaigns, grouped', `${c.grouped.count} campaigns with fewer than 5 visits each`, c.grouped.n);
+    if (c.grouped) row('Campaigns', 'Campaigns, combined', `${c.grouped.count} campaigns with fewer than 5 visits each`, c.grouped.n);
     pair('Campaigns', 'No campaign tag', c.untagged);
-    if (c.hidden) note('Some campaigns aren’t shown: too few visits to show even as a group.');
+    if (c.hidden) note('Some campaigns aren’t shown. Too few visits came from them to show, even added together.');
   } else if (d.links) {
     const k = d.links.kpis;
     for (const [key, label] of [['linkClicks', 'Link clicks'], ['linkClicksWork', 'From work pages'], ['linkClicksProfile', 'From your profile'], ['views', 'Views']] as const) pair('Totals', label, k[key]);
@@ -113,7 +113,7 @@ export function analyticsCsv(d: Data, today = new Date().toISOString().slice(0, 
     note('An export isn’t a purchase.');
   } else if (d.invites) {
     const v = d.invites; const k = v.kpis;
-    const total = (label: string, g: { n: number; hidden: boolean }) => row('Totals', label, g.hidden ? 'Links with fewer than 5 aren’t added in' : '', g.n === 0 && g.hidden ? SMALL_NOTE : g.n);
+    const total = (label: string, g: { n: number; hidden: boolean }) => row('Totals', label, g.hidden ? 'Numbers under 5 aren’t added to this total' : '', g.n === 0 && g.hidden ? SMALL_NOTE : g.n);
     total('Opened', k.opened); total('Signed up', k.signedUp); total('Published a first work', k.firstWork);
     const num = (x: number | null) => (x === null ? SMALL_NOTE : x);
     for (const l of v.links) {

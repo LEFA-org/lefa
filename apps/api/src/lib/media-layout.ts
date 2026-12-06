@@ -19,21 +19,24 @@ export function fitInside(out: Size, max: Size): Size {
   return { width: Math.max(1, Math.floor(out.width * s)), height: Math.max(1, Math.floor(out.height * s)) };
 }
 
-export type TextLine = { role: 'title' | 'byline'; x: number; y: number; size: number; weight: number; align: 'left' | 'center'; maxWidth: number };
+export type TextLine = { role: 'title' | 'byline' | 'credit'; x: number; y: number; size: number; weight: number; align: 'left' | 'center'; maxWidth: number };
+
+/** 글자 켜기 · 자리. credit: 샘플 작품의 원작자 표기 줄 (창작자 이름 아래, 끌 수 없다) */
+export type TextOpts = { title: boolean; byline: boolean; credit?: boolean; position: TextPosition };
 
 /**
- * 작품 이름 · 창작자 이름의 자리 (MO02). 글자 크기와 여백은 짧은 변 1080 기준 값에 비례한다.
- * y는 글자의 기준선(alphabetic). 둘 다 끄면 빈 목록
+ * 작품 이름 · 창작자 이름 · (샘플이면) 원작자 표기의 자리 (MO02). 글자 크기와 여백은 짧은 변 1080 기준 값에 비례한다.
+ * y는 글자의 기준선(alphabetic). 모두 끄면 빈 목록
  */
-export function textLayout(size: Size, opts: { title: boolean; byline: boolean; position: TextPosition }): TextLine[] {
+export function textLayout(size: Size, opts: TextOpts): TextLine[] {
   const u = Math.min(size.width, size.height) / 1080;
   const pad = MEDIA_CONFIG.safeArea * u;
-  const titleSize = 72 * u, bylineSize = 36 * u, gap = 14 * u;
+  const titleSize = 72 * u, bylineSize = 36 * u, creditSize = 26 * u, gap = 14 * u;
   const align = opts.position === 'bottom_center' ? 'center' : 'left';
   const x = align === 'center' ? size.width / 2 : pad;
   const maxWidth = size.width - pad * 2;
-  const roles = [opts.title && 'title', opts.byline && 'byline'].filter(Boolean) as TextLine['role'][];
-  const sizeOf = (r: TextLine['role']) => (r === 'title' ? titleSize : bylineSize);
+  const roles = [opts.title && 'title', opts.byline && 'byline', opts.credit && 'credit'].filter(Boolean) as TextLine['role'][];
+  const sizeOf = (r: TextLine['role']) => (r === 'title' ? titleSize : r === 'byline' ? bylineSize : creditSize);
   const line = (role: TextLine['role'], y: number): TextLine => ({ role, x, y, size: sizeOf(role), weight: role === 'title' ? 700 : 500, align, maxWidth });
   const out: TextLine[] = [];
   if (opts.position === 'top_left') {
@@ -52,7 +55,7 @@ export function textLayout(size: Size, opts: { title: boolean; byline: boolean; 
  * 글자가 있는 쪽을 비워 주도록 3D 화면을 위 · 아래로 미는 정도 (화면 높이에 대한 비율, +면 모델이 위로).
  * 글자 덩어리 높이의 절반만큼 — 모델이 글자에 덜 겹치고, 글자가 없으면 가운데 그대로
  */
-export function viewShift(size: Size, opts: { title: boolean; byline: boolean; position: TextPosition }): number {
+export function viewShift(size: Size, opts: TextOpts): number {
   const lines = textLayout(size, opts);
   if (!lines.length) return 0;
   const u = Math.min(size.width, size.height) / 1080;

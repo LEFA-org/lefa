@@ -2,7 +2,7 @@
 // 충돌이면 덮어쓰지 않고 멈춘다 — 사용자가 "최신 불러오기"를 누른다 (afterSave · takeLatest)
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { saveMediaProjectSnapshot } from '@/actions/media-project-save';
-import { AUTOSAVE_DELAY_MS, afterSave, takeLatest, type SaveState } from '@api/lib/media-quick';
+import { AUTOSAVE_DELAY_MS, SAVE_RETRY_MS, afterSave, takeLatest, type SaveState } from '@api/lib/media-quick';
 import { canRedo, canUndo, commit, createHistory, isDirty, redo, undo, type History, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
 
 export type QuickProject = ReturnType<typeof useQuickProject>;
@@ -13,6 +13,7 @@ export function useQuickProject(projectId: string, initial: ProjectSnapshot, rev
   const [latest, setLatest] = useState<{ revision: number; snapshot: ProjectSnapshot } | null>(null);
   const hRef = useRef(h); hRef.current = h;
   const busy = useRef(false);
+  const slow = useRef(false); // 서버가 저장이 너무 잦다고 했다 — 다음 저장을 조금 늦춘다
   const [tick, setTick] = useState(0); // 저장이 끝난 뒤 다시 살펴보게
 
   /** 편집 하나. 규칙을 어기면 바꾸지 않고 이유를 돌려준다 */
@@ -29,6 +30,7 @@ export function useQuickProject(projectId: string, initial: ProjectSnapshot, rev
     const sent = cur.present;
     try {
       const r = await saveMediaProjectSnapshot(projectId, sent, cur.baseRevision);
+      slow.current = !r.ok && r.code === 'rate_limited';
       const next = afterSave(hRef.current, sent, r);
       setH(next.history); hRef.current = next.history;
       setState(next.state); setLatest(next.latest);
@@ -40,7 +42,7 @@ export function useQuickProject(projectId: string, initial: ProjectSnapshot, rev
   const dirty = isDirty(h);
   useEffect(() => {
     if (!dirty || state === 'conflict' || state === 'error') return;
-    const id = setTimeout(() => void save(), AUTOSAVE_DELAY_MS);
+    const id = setTimeout(() => void save(), slow.current ? SAVE_RETRY_MS : AUTOSAVE_DELAY_MS);
     return () => clearTimeout(id);
   }, [h.present, dirty, state, tick, save]);
 
@@ -55,7 +57,7 @@ export function useQuickProject(projectId: string, initial: ProjectSnapshot, rev
   const flush = useCallback(async () => {
     for (let i = 0; i < 50 && (busy.current || isDirty(hRef.current)); i++) {
       if (!busy.current) await save(); else await new Promise((r) => setTimeout(r, 100));
-      if (state === 'conflict') break;
+      if (state === 'conflict' || slow.current) break;
     }
     return !isDirty(hRef.current);
   }, [save, state]);

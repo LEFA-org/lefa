@@ -21,8 +21,8 @@ export const EXPORT_LIMITS = {
   maxSeconds: 60,
   /** 영상 최소 길이 (초). 이보다 짧으면 막는다 */
   minSeconds: 1,
-  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 50초 남짓) */
-  warnAboveMB: 80,
+  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓 · 60초는 51 MB) */
+  warnAboveMB: 40,
 } as const;
 
 /**
@@ -46,8 +46,8 @@ export const SNS_SAFE_ZONES: { placeholder: true } & Record<MediaAspect, Insets>
  */
 export const ESTIMATE_HEURISTIC = {
   placeholder: true,
-  /** 인코딩된 비트 / 픽셀 / 프레임 (스파이크 0.10 ~ 0.21) */
-  bitsPerPixel: 0.2,
+  /** 인코딩된 비트 / 픽셀 / 프레임. 측정(2026-12): MP4 9:16 · 1:1 · 16:9를 720p · 1080p로 10초 = 2.0 ~ 7.6 MB → 0.11 (스파이크 0.10 ~ 0.21) */
+  bitsPerPixel: 0.11,
   /** 최근 노트북에서 메가픽셀 프레임 하나를 그리고 인코딩하는 ms (스파이크 ≈ 3 ~ 4ms의 약 5배) */
   msPerMegapixelFrame: 20,
   /** 모델 불러오기 · 파일 마무리에 드는 고정 초 */

@@ -161,14 +161,17 @@ export function assemblyStep(steps: (number | null | undefined)[], model: { asse
 
 // ── 자동 저장
 export type SaveState = 'saved' | 'saving' | 'conflict' | 'error';
-export type SaveResult = { ok: true; revision: number } | { ok: false; code: 'not_found' | 'invalid' | 'conflict'; current?: { revision: number; snapshot: ProjectSnapshot } };
+export type SaveResult = { ok: true; revision: number } | { ok: false; code: 'not_found' | 'invalid' | 'conflict' | 'rate_limited'; current?: { revision: number; snapshot: ProjectSnapshot } };
+/** 저장이 너무 잦다고(rate_limited) 하면 이만큼 기다렸다가 다시 보낸다 — 그동안 "Saving…", 편집은 그대로 남는다 */
+export const SAVE_RETRY_MS = 5_000;
 
 /**
  * 저장 응답을 받은 뒤: 받아들여졌으면 보낸 상태를 저장된 것으로 (그 사이 고친 것은 dirty로 남아 다시 저장된다).
- * 충돌이면 mergeConflict로 — 내용이 같으면 서버 revision만 받고, 다르면 conflict (덮어쓰지 않는다)
+ * 충돌이면 mergeConflict로 — 내용이 같으면 서버 revision만 받고, 다르면 conflict (덮어쓰지 않는다). 너무 잦으면(rate_limited) 그대로 두고 다시 저장
  */
 export function afterSave(h: History<ProjectSnapshot>, sent: ProjectSnapshot, r: SaveResult): { history: History<ProjectSnapshot>; state: SaveState; latest: { revision: number; snapshot: ProjectSnapshot } | null } {
   if (r.ok) return { history: markSaved(h, sent, r.revision), state: 'saved', latest: null };
+  if (r.code === 'rate_limited') return { history: h, state: 'saving', latest: null }; // 고친 것은 그대로 (dirty) — 조금 뒤 다시 저장
   if (r.code !== 'conflict' || !r.current) return { history: h, state: 'error', latest: null };
   const m = mergeConflict({ baseRevision: h.baseRevision, snapshot: h.present, dirty: h.present !== h.saved }, r.current);
   if (m.kind === 'clean' && m.action === 'take-remote') {

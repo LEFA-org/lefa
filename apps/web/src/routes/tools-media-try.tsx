@@ -1,5 +1,6 @@
 // Media Lab › Try with a sample (MED02 · MED03 · MEDM05, GLB-07): 로그인 없이 샘플 작품으로만. 하루 횟수는 서버가 센다(trySample).
-// 결과는 서버 · 작업 목록에 남지 않고 바로 내려받는다. 샘플 이미지에는 창작자 이름이 늘 들어간다
+// 결과는 서버 · 작업 목록에 남지 않고 바로 내려받는다. 샘플 이미지에는 창작자 이름이 늘 들어가고, 원작자 표기(credit)가 있으면 그 아래 줄에 늘 들어간다
+// 샘플 작품이 없으면 어디서도 이리로 링크하지 않는다 — 주소로 바로 열면 짧은 안내와 Media Lab으로 돌아가는 링크
 import { Box, Lock, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
@@ -38,9 +39,9 @@ export default function TryMediaLab() {
       const r = await trySample(sample.id, m.kind);
       if (r.tries) setTries(r.tries);
       if ('error' in r) { if (r.code === 'limit') setLimitOpen(true); else setError(r.error); return; }
-      const labels = { title: m.settings.text.title ? sample.title : '', byline: t('by {name}', { name: sample.creator }) };
+      const labels = { title: m.settings.text.title ? sample.title : '', byline: t('by {name}', { name: sample.creator }), credit: sample.credit ?? '' };
       const { checkFile, renderImage } = await import('@/lib/media/render');
-      const base = { bounds: m.model.bounds, background: m.settings.background, text: { ...m.settings.text, byline: true }, labels };
+      const base = { bounds: m.model.bounds, background: m.settings.background, text: { ...m.settings.text, byline: true, credit: !!sample.credit }, labels };
       if (m.kind === 'image') {
         const size = outputSize('image', m.aspect);
         const blob = await renderImage(m.model.viewer, { ...base, size, format: 'png' });
@@ -63,16 +64,19 @@ export default function TryMediaLab() {
 
   return (
     <main className="lf-mtry">
-      {!d.signedIn && (
+      {!d.signedIn && sample && (
         <div className="lf-mtry__banner" role="note"><Sparkles size={16} aria-hidden /><span>{t('You’re trying Media Lab with a sample build. Sign up free to use your own works.')}</span><Link href={signup} className="lf-link">{t('Sign up free')}</Link></div>
       )}
       <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/tools">{t('Tools')}</Link><span aria-hidden>›</span><Link href="/tools/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{t('Try with a sample')}</span></nav>
       <h1 className="lf-visually-hidden">{t('Try Media Lab with a sample')}</h1>
       {!sample ? (
-        <div className="lf-panel lf-stack" style={{ alignItems: 'flex-start' }}>
+        <div className="lf-panel lf-stack" style={{ alignItems: 'flex-start' }} data-testid="no-samples">
           <b>{t('No sample builds right now')}</b>
-          <p className="lf-muted">{t('Sign up free to make images and videos from your own builds.')}</p>
-          <LinkButton href={signup} variant="primary">{t('Sign up free')}</LinkButton>
+          <p className="lf-muted">{d.signedIn ? t('You can still make images and videos from your own builds.') : t('Sign up free to make images and videos from your own builds.')}</p>
+          <div className="lf-row lf-row--wrap">
+            <LinkButton href={signup} variant="primary">{d.signedIn ? t('New project') : t('Sign up free')}</LinkButton>
+            <LinkButton href="/tools/media">{t('Back to Media Lab')}</LinkButton>
+          </div>
         </div>
       ) : (
         <div className="lf-mtry__grid">
@@ -84,7 +88,7 @@ export default function TryMediaLab() {
                 <label key={s.id} className="lf-mtry__sample" data-on={s.id === sample.id || undefined}>
                   <input type="radio" name="media-sample" className="lf-visually-hidden" checked={s.id === sample.id} onChange={() => nav({ sample: s.id })} />
                   <span className="lf-mtry__thumb">{s.cover ? <img src={s.cover} alt="" loading="lazy" /> : <Box size={18} aria-hidden />}</span>
-                  <span className="lf-stack" style={{ gap: 0 }}><b className="lf-clamp1">{s.title}</b><span className="lf-caption">{t('by {name}', { name: s.creator })}</span></span>
+                  <span className="lf-stack" style={{ gap: 0 }}><b className="lf-clamp1">{s.title}</b><span className="lf-caption">{t('by {name}', { name: s.creator })}</span>{s.credit && <span className="lf-caption" data-testid="sample-credit">{s.credit}</span>}</span>
                 </label>
               ))}
             </div>
@@ -96,7 +100,7 @@ export default function TryMediaLab() {
               </div>
             )}
           </aside>
-          <Editor key={sample.id} mode="sample" kind={kind} onKind={(k) => nav({ kind: k })} creator={sample.creator}
+          <Editor key={sample.id} mode="sample" kind={kind} onKind={(k) => nav({ kind: k })} creator={sample.creator} credit={sample.credit}
             work={{ id: sample.id, title: sample.title, revisionId: sample.revisionId, camera: sample.camera, parts: sample.parts }}
             notices={error ? <p className="lf-caption" role="alert" data-tone="danger">{t(error)}</p> : null}
             usage={<span data-testid="sample-tries">{t('Sample tries today: {used} of {limit}', { used: tries.used, limit: tries.limit })}</span>}

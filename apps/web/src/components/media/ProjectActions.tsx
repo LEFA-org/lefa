@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Input, useToast } from 'ultima-ds';
 import { deleteMediaProject, duplicateMediaProject, renameMediaProject } from '@/actions/media-projects';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
-import { TITLE_MAX } from '@api/lib/media-project-config';
+import { PROJECTS_MAX, TITLE_MAX } from '@api/lib/media-project-config';
 
 type Target = { id: string; title: string; revision: number };
 
@@ -26,7 +26,7 @@ export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete
   };
   const duplicate = async (p: Target) => {
     const r = await duplicateMediaProject(p.id, t(' (copy)'));
-    if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
+    if ('error' in r) { toast({ title: t(r.error, { n: PROJECTS_MAX }), tone: 'danger' }); return; }
     toast({ title: t('Copy made'), tone: 'success' });
     if (afterDuplicate) afterDuplicate(r.id); else router.refresh();
   };

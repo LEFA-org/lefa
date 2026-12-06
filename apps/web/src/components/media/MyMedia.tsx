@@ -12,6 +12,7 @@ import { QueuePanel } from '@/components/media/Queue';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { PROJECTS_FULL, PROJECTS_MAX } from '@api/lib/media-project-config';
 import type { ProjectAsset, ProjectCard } from '@api/lib/media-projects';
 import type { load } from '@api/loaders/studio-media';
 
@@ -54,7 +55,7 @@ export function MyMedia({ d }: { d: Data }) {
           <p className="lf-muted">{exportsTab ? t('Finished videos and images. Download them or open the project to change them.') : t('Turn your builds into reels, build videos and images. Everything stays private until you choose to share.')}</p>
         </div>
         <div className="lf-row">
-          <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>
+          {d.hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
           <LinkButton href="/studio/media/new" icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>
         </div>
       </div>
@@ -75,8 +76,9 @@ export function MyMedia({ d }: { d: Data }) {
         </section>
       )}
       <QueuePanel />
+      {d.total >= PROJECTS_MAX && <p className="lf-caption lf-row" role="note"><Info size={14} aria-hidden />{t(PROJECTS_FULL, { n: PROJECTS_MAX })}</p>}
 
-      {empty ? <Empty /> : <>
+      {empty ? <Empty hasSamples={d.hasSamples} /> : <>
         <div className="lf-row lf-row--between lf-row--wrap">
           <nav className="lf-mtabs" aria-label={t('Media')}>
             <Link href={`/studio/media${sp.get('q') ? `?q=${encodeURIComponent(sp.get('q')!)}` : ''}`} aria-current={!exportsTab ? 'page' : undefined} scroll={false}>{t('Projects')}</Link>
@@ -135,7 +137,7 @@ export function MyMedia({ d }: { d: Data }) {
   );
 }
 
-function Empty() {
+function Empty({ hasSamples }: { hasSamples: boolean }) {
   const t = useT();
   return <>
     <section className="lf-panel lf-mpempty">
@@ -150,7 +152,7 @@ function Empty() {
         </ol>
         <div className="lf-row lf-row--wrap">
           <LinkButton href="/studio/media/new" variant="primary" icon={<Plus size={16} />}>{t('New project')}</LinkButton>
-          <LinkButton href="/studio/media/new?source=sample" icon={<Play size={16} />}>{t('Start from a sample')}</LinkButton>
+          {hasSamples && <LinkButton href="/studio/media/new?source=sample" icon={<Play size={16} />}>{t('Start from a sample')}</LinkButton>}
         </div>
       </div>
     </section>

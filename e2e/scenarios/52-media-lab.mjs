@@ -45,6 +45,9 @@ export default {
       expect(limit > 0, 'no daily sample limit shown');
       // 샘플은 창작자 이름이 늘 들어간다 (끌 수 없다)
       expect(await a.getByLabel('Creator name · always on for samples').isDisabled(), 'the creator name can be switched off on a sample');
+      // 시드 샘플(Sample Car · Voltron)은 원작자 표기를 단다 (MEDIA_CONFIG.sample.credits)
+      const credits = await a.getByTestId('sample-credit').allInnerTexts();
+      expect(credits.includes('Model: James Jessiman · LDraw sample model') && credits.every((c) => c.startsWith('Model: ')), `sample credits: ${JSON.stringify(credits)}`);
       if (used0 < limit) {
         const png = await got(a, () => make(a).click());
         expect(png.info?.format === 'png' && png.info.width === 1080 && png.info.height === 1350 && png.info.complete, `sample PNG: ${JSON.stringify(png.info)} (${png.name})`);
