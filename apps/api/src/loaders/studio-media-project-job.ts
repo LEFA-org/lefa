@@ -1,0 +1,19 @@
+import { requireViewer } from '@api/lib/auth';
+import { exportSettingsOf, exportSource } from '@api/lib/media-export-jobs';
+import { getJob } from '@api/lib/media-jobs';
+import { mediaV2On } from '@api/lib/media-v2';
+import { notFound } from '@api/request';
+import type { LoadArgs } from '@api/wire';
+
+// Media Lab v2 · 내보내기 작업 (D4 MLS06a 그리는 중 · b 인코딩 · c 실패 · d 다 됨 · MLM05 휴대폰). 주인만, 그 프로젝트의 v2 작업만 (아니면 404).
+// 그리기는 시작한 탭이 한다 — 화면은 그 탭의 진행을 보이거나 서버 상태(fromDbJob)를 보인다. Try again은 지금 스냅샷으로 이 탭에서 다시 그린다
+export async function load({ params }: LoadArgs) {
+  if (!mediaV2On()) notFound();
+  const v = await requireViewer(`/studio/media/projects/${params.id ?? ''}/exports/${params.jobId ?? ''}`);
+  const job = await getJob(v.id, params.jobId ?? '');
+  const settings = exportSettingsOf(job?.settings);
+  if (!job || !settings || job.mediaProjectId !== params.id) notFound();
+  const src = await exportSource(v.id, params.id);
+  if (!src) notFound();
+  return { job: job!, settings: settings!, source: src! };
+}

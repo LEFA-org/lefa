@@ -6,3 +6,5 @@ export * from './checks';
 export * from './errors';
 export * from './estimate';
 export * from './job-state';
+export * from './render-plan';
+export * from './from-snapshot';

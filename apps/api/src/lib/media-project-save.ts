@@ -1,0 +1,106 @@
+// Media Lab v2 편집기 저장 (MLE01 · MLM03 · MLST "Edit conflict"): 장면 그래프(ProjectSnapshot)를 media_projects.snapshot에 둔다.
+// 규칙
+//  - 주인만. 남의 프로젝트 · 없는 프로젝트는 똑같이 not_found
+//  - 저장 전에 validateSnapshot (모양 · 범위 · 규칙). 스냅샷의 자산 id는 이 프로젝트의 파일(media_project_assets.id)이어야 한다
+//  - revision은 이름 바꾸기 · 작품 연결과 같은 media_projects.revision. 기대한 revision일 때만 쓰고 올린다. 다르면 conflict + 지금 것(덮어쓰지 않는다)
+//  - 저장된 것이 없으면(null) 템플릿으로 처음 모습을 만든다 — initialSnapshot. 내보내기 · Quick Create도 loadProjectSnapshot 하나로 읽는다
+import { sql } from 'drizzle-orm';
+import { isUuid } from './analytics-events';
+import { db } from './db';
+import { EDITOR_CONFIG } from './media-editor-config';
+import { getProject, type ProjectDetail } from './media-projects';
+import {
+  MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, emptySnapshot, validateSnapshot,
+  type AssetRef, type Issue, type MediaTemplateSlug, type ProjectSnapshot,
+} from './media-scene';
+
+type Exec = Pick<typeof db, 'execute'>;
+type Row = Record<string, unknown>;
+
+/** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
+export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets'>; modelAssetId: string | null; creator: string | null };
+
+const TEMPLATE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
+/** media-project-config의 'cinematic_reveal' → media-scene의 'cinematic-reveal'. 모르는 것 · 'blank'는 null */
+export const sceneTemplateSlug = (slug: string): MediaTemplateSlug | null => {
+  const s = slug.replace(/_/g, '-');
+  return TEMPLATE_SLUGS.has(s) ? (s as MediaTemplateSlug) : null;
+};
+
+/** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id */
+export function initialSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
+  const hasModel = !!modelAssetId && p.model?.state === 'ready';
+  const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready').map((a) => a.id);
+  const seconds = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
+  const slug = sceneTemplateSlug(p.template);
+  if (slug) {
+    return buildProjectFromTemplate(slug, {
+      aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos,
+      title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: p.model?.steps ?? false,
+    }).snapshot;
+  }
+  const s = emptySnapshot({ aspect: p.aspect, seconds, work: { title: p.title, creator, partCount: p.model?.parts ?? null } });
+  const assets: AssetRef[] = [...(hasModel ? [{ id: modelAssetId!, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const }))];
+  const first = s.scenes[0]!;
+  const scene = hasModel ? { ...first, assetRefs: [modelAssetId!] }
+    : photos[0] ? { ...first, kind: 'media' as const, assetRefs: [photos[0]], cameraTrack: { ...first.cameraTrack, preset: null }, mediaMotion: { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' as const } }
+    : first;
+  return { ...s, assets, scenes: [scene] };
+}
+
+async function seedOf(project: ProjectDetail, ownerId: string, x: Exec): Promise<SnapshotSeed> {
+  const [r] = await x.execute(sql`select (select a.id from media_project_assets a where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1) as model_asset,
+    (select display_name from profiles where user_id = ${ownerId}) as creator`) as unknown as Row[];
+  return { project, modelAssetId: (r?.model_asset as string | null) ?? null, creator: (r?.creator as string | null) ?? null };
+}
+
+export type LoadedSnapshot = { project: ProjectDetail; snapshot: ProjectSnapshot; revision: number; stored: boolean;
+  /** 저장된 것이 지금 규칙에 맞지 않을 때(한도가 바뀐 경우 등) 그 이유 — 스냅샷은 그대로 돌려준다 */
+  issues: Issue[] };
+
+/** 편집기 · 내보내기 · Quick Create가 읽는 한 곳. 주인만 (아니면 null) */
+export async function loadProjectSnapshot(userId: string, projectId: unknown, x: Exec = db): Promise<LoadedSnapshot | null> {
+  const project = await getProject(userId, projectId, x);
+  if (!project) return null;
+  const [r] = await x.execute(sql`select snapshot, revision from media_projects where id = ${project.id} and owner_id = ${userId}`) as unknown as Row[];
+  if (!r) return null;
+  const revision = r.revision as number;
+  if (r.snapshot == null) return { project, snapshot: initialSnapshot(await seedOf(project, userId, x)), revision, stored: false, issues: [] };
+  const v = validateSnapshot(r.snapshot);
+  return { project, snapshot: r.snapshot as ProjectSnapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
+}
+
+export type SaveResult =
+  | { ok: true; revision: number }
+  | { ok: false; code: 'not_found' | 'invalid' | 'conflict'; current?: { revision: number; snapshot: ProjectSnapshot }; issues?: Issue[] };
+
+const invalid = (message: string, path = ''): SaveResult => ({ ok: false, code: 'invalid', issues: [{ path, code: 'type', severity: 'error', message }] });
+
+/** 자산 id는 이 프로젝트의 파일(종류까지 같은 것)만 — 남의 파일을 가리키는 스냅샷은 받지 않는다 */
+export async function assetsBelong(projectId: string, assets: AssetRef[], x: Exec = db): Promise<boolean> {
+  if (!assets.length) return true;
+  if (!assets.every((a) => isUuid(a.id))) return false;
+  const have = await x.execute(sql`select id, kind from media_project_assets where project_id = ${projectId} and id in (${sql.join(assets.map((a) => sql`${a.id}`), sql`, `)})`) as unknown as { id: string; kind: string }[];
+  const kinds = new Map(have.map((h) => [h.id, h.kind]));
+  return assets.every((a) => kinds.get(a.id) === a.kind);
+}
+
+/** 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 열도 스냅샷에 맞춘다 (목록 카드가 같은 값을 보이게) */
+export async function saveProjectSnapshot(userId: string, projectId: unknown, snapshot: unknown, baseRevision: unknown): Promise<SaveResult> {
+  if (!isUuid(projectId)) return { ok: false, code: 'not_found' };
+  if (typeof baseRevision !== 'number' || !Number.isInteger(baseRevision)) return invalid('Reload the page and try again.', 'baseRevision');
+  const json = JSON.stringify(snapshot ?? null);
+  if (json.length > EDITOR_CONFIG.maxSnapshotBytes) return invalid('This project is too large to save.');
+  const v = validateSnapshot(snapshot);
+  if (!v.ok) return { ok: false, code: 'invalid', issues: v.issues };
+  const s = v.snapshot;
+  const [own] = await db.execute(sql`select revision, snapshot from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
+  if (!own) return { ok: false, code: 'not_found' };
+  if (!(await assetsBelong(projectId, s.assets))) return invalid('Some files aren’t in this project.', 'assets');
+  const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));
+  const [u] = await db.execute(sql`update media_projects set snapshot = ${json}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, revision = revision + 1, updated_at = now()
+    where id = ${projectId} and owner_id = ${userId} and revision = ${baseRevision} returning revision`) as unknown as { revision: number }[];
+  if (u) return { ok: true, revision: u.revision };
+  const cur = await loadProjectSnapshot(userId, projectId);
+  return cur ? { ok: false, code: 'conflict', current: { revision: cur.revision, snapshot: cur.snapshot } } : { ok: false, code: 'not_found' };
+}

@@ -4,13 +4,16 @@
 // 만드는 동안 MEDIA_CONFIG.heartbeatMs마다 서버에 진행률을 알리고, 끝나면 파일 머리를 확인한 뒤 finish (맞지 않으면 fail)
 import { failMedia, finishMedia, interruptMedia, mediaProgress } from '@/actions/media';
 import { MEDIA_CONFIG, type MediaAspect, type MediaFormat } from '@api/lib/media-config';
+import { stoppedAtNote } from '@api/lib/media-export/render-plan';
 import type { MediaSettings } from '@api/lib/media-jobs';
 import { outputSize, turntable } from '@api/lib/media-layout';
 import { loadModel } from './model';
 import type { Labels } from './render';
+import type { ProjectRun } from './scene-render';
 import { saveResult, thumbOf } from './store';
 
-export type RunJob = { id: string; token: string; kind: 'image' | 'video'; aspect: MediaAspect; format: MediaFormat; revisionId: string; settings: MediaSettings; labels: Labels; title: string };
+/** project: Media Lab v2 내보내기 — 회전 영상 대신 프로젝트 스냅샷을 그린다 (./scene-render). 나머지(진행 알림 · 끝 · 실패 · 저장 · 대기열)는 같다 */
+export type RunJob = { id: string; token: string; kind: 'image' | 'video'; aspect: MediaAspect; format: MediaFormat; revisionId: string; settings: MediaSettings; labels: Labels; title: string; project?: ProjectRun };
 export type RunState = {
   stage: 'loading' | 'frames' | 'encoding' | 'ready' | 'failed' | 'cancelled';
   frame: number; frames: number; startedAt: number; error: string | null;
@@ -61,7 +64,7 @@ export function startRun(job: RunJob): Run {
   sessionStorage.setItem(KEY(job.id), job.token);
   const size = outputSize(job.kind, job.aspect, job.settings.smaller);
   const canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
-  const frames = job.kind === 'video' ? turntable(job.settings.speed).frames : 1;
+  const frames = job.kind === 'video' ? (job.project ? job.project.frames : turntable(job.settings.speed).frames) : 1;
   const run: Run = { job, listeners: new Set(), abort: new AbortController(), state: { stage: 'loading', frame: 0, frames, startedAt: Date.now(), error: null, blob: null, format: job.format, codec: null, width: size.width, height: size.height, canvas }, keep: false };
   runs.set(job.id, run);
   void execute(run);
@@ -85,27 +88,35 @@ async function execute(run: Run) {
   let model: Awaited<ReturnType<typeof loadModel>> | null = null;
   try {
     beat = setInterval(() => { void mediaProgress(job.token, percent(run.state)).then((r) => { if ('code' in r && r.code === 'interrupted') run.abort.abort(); }).catch(() => undefined); }, MEDIA_CONFIG.heartbeatMs);
-    // 렌더 · 인코딩 코드는 여기서야 받는다 (lib/media/render · video)
-    const [r, v] = await Promise.all([import('./render'), job.kind === 'video' ? import('./video') : null]);
-    model = await loadModel(host, job.revisionId, { camera: job.settings.camera, signal });
-    const { viewer, bounds } = model;
-    if (job.settings.camera) viewer.setCamera(job.settings.camera);
-    r.applyViewShift(viewer, size, job.settings.text);
-    const base = { bounds, size, background: job.settings.background, text: job.settings.text, labels: job.labels };
     let blob: Blob; let format = job.format; let codec: string | null = null;
-    if (job.kind === 'image') {
-      emit(run, { stage: 'frames', frame: 0 });
-      blob = await r.renderImage(viewer, { ...base, format: job.format as 'png' | 'jpg' });
-      const img = await createImageBitmap(blob); const c = run.state.canvas.getContext('2d')!; c.drawImage(img, 0, 0); img.close();
-    } else {
-      const path = await v!.videoPath(size);
-      if (!path) throw new Error('This browser can’t make videos. Try a recent Chrome, Edge or Safari, or make an image instead.');
-      emit(run, { stage: 'frames', frame: 0, format: path.format });
-      const out = await v!.renderTurntable(viewer, { ...base, speed: job.settings.speed, clockwise: job.settings.clockwise, path, start: viewer.getCamera(), canvas: run.state.canvas },
-        (p) => emit(run, { stage: p.stage, frame: p.frame }), signal);
+    // 렌더 · 인코딩 코드는 여기서야 받는다 (lib/media/render · video · scene-render)
+    const r = await import('./render');
+    if (job.project) {
+      const sr = await import('./scene-render');
+      const out = await sr.renderProject(job.project, { kind: job.kind, format: job.format, size, canvas: run.state.canvas, signal,
+        onProgress: (p) => emit(run, { stage: p.stage, frame: p.frame, ...(p.format ? { format: p.format } : {}) }) });
       blob = out.blob; format = out.format; codec = out.codec;
+    } else {
+      const v = job.kind === 'video' ? await import('./video') : null;
+      model = await loadModel(host, job.revisionId, { camera: job.settings.camera, signal });
+      const { viewer, bounds } = model;
+      if (job.settings.camera) viewer.setCamera(job.settings.camera);
+      r.applyViewShift(viewer, size, job.settings.text);
+      const base = { bounds, size, background: job.settings.background, text: job.settings.text, labels: job.labels };
+      if (job.kind === 'image') {
+        emit(run, { stage: 'frames', frame: 0 });
+        blob = await r.renderImage(viewer, { ...base, format: job.format as 'png' | 'jpg' });
+        const img = await createImageBitmap(blob); const c = run.state.canvas.getContext('2d')!; c.drawImage(img, 0, 0); img.close();
+      } else {
+        const path = await v!.videoPath(size);
+        if (!path) throw new Error('This browser can’t make videos. Try a recent Chrome, Edge or Safari, or make an image instead.');
+        emit(run, { stage: 'frames', frame: 0, format: path.format });
+        const out = await v!.renderTurntable(viewer, { ...base, speed: job.settings.speed, clockwise: job.settings.clockwise, path, start: viewer.getCamera(), canvas: run.state.canvas },
+          (p) => emit(run, { stage: p.stage, frame: p.frame }), signal);
+        blob = out.blob; format = out.format; codec = out.codec;
+      }
     }
-    const bad = await r.checkFile(blob, { format, size, seconds: job.kind === 'video' ? turntable(job.settings.speed).seconds : undefined });
+    const bad = await r.checkFile(blob, { format, size, seconds: job.kind === 'video' ? (job.project ? job.project.seconds : turntable(job.settings.speed).seconds) : undefined });
     if (bad) throw new Error(bad);
     const fin = await finishMedia(job.token, { format, width: size.width, height: size.height, bytes: blob.size });
     if ('error' in fin) throw new Error(fin.error);
@@ -116,7 +127,10 @@ async function execute(run: Run) {
     else {
       const message = e instanceof Error ? e.message : String(e);
       // 메모리가 모자라 인코더 · 그래픽이 죽은 경우를 알아듣게 (MED17)
-      const reason = /memory|allocation|context lost|OOM/i.test(message) ? 'This device ran out of memory while saving the file.' : message;
+      const oom = /memory|allocation|context lost|OOM/i.test(message);
+      // v2 내보내기는 멈춘 프레임을 덧붙인다 (MLS06c "The video stopped at frame 412 of 600") — 화면이 다시 읽는다
+      const at = job.project && job.kind === 'video' && run.state.stage === 'frames' && run.state.frame > 0 ? stoppedAtNote(run.state.frame, run.state.frames) : '';
+      const reason = (oom ? 'This device ran out of memory while saving the file.' : message) + at;
       await failMedia(job.token, reason).catch(() => undefined);
       emit(run, { stage: 'failed', error: reason });
     }

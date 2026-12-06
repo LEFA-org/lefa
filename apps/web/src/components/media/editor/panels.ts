@@ -1,0 +1,86 @@
+// Media Lab v2 편집기 · 오른쪽 패널(Inspector) 계약 (MLE01 ~ MLE05). 편집기 껍데기는 이 모양만 안다 — 패널은 스냅샷을 읽고 dispatch(op)로만 바꾼다.
+// 바꾸는 법은 모두 media-scene/ops의 순수 함수(EditorOp → applyOp). 규칙을 어기면 바꾸지 않고 { ok: false, reason }을 돌려준다 (편집기가 알림을 띄운다)
+import type { ComponentType } from 'react';
+import {
+  addClip, addScene, addTrack, duplicateScene, materializeCamera, moveClip, moveScene, removeClip, removeScene, setSceneDuration, splitClip, trimClip, updateClip, updateScene,
+  type Bounds, type Clip, type OpError, type ProjectSnapshot, type Scene, type SceneKind, type Track,
+} from '@api/lib/media-scene';
+import type { ProjectDetail } from '@api/lib/media-projects';
+
+/** 편집 하나 (되돌리기 한 단계). coalesceKey가 같은 편집이 이어지면(슬라이더 끌기) 한 단계로 묶는다 */
+export type EditorOp = { coalesceKey?: string } & (
+  | { type: 'add-scene'; after?: string; kind?: SceneKind; durationFrames?: number; name?: string; assetRefs?: string[] }
+  | { type: 'duplicate-scene'; sceneId: string }
+  | { type: 'remove-scene'; sceneId: string }
+  | { type: 'move-scene'; sceneId: string; toIndex: number }
+  | { type: 'set-scene-duration'; sceneId: string; durationFrames: number }
+  | { type: 'update-scene'; sceneId: string; patch: Partial<Omit<Scene, 'id' | 'order' | 'startFrame' | 'durationFrames'>> }
+  | { type: 'materialize-camera'; sceneId: string; bounds?: Bounds }
+  | { type: 'add-track'; trackType: Track['type']; name?: string }
+  | { type: 'add-clip'; trackId: string; clip: Clip }
+  | { type: 'remove-clip'; clipId: string }
+  | { type: 'move-clip'; clipId: string; startFrame: number }
+  | { type: 'trim-clip'; clipId: string; edge: 'start' | 'end'; frame: number }
+  | { type: 'split-clip'; clipId: string; frame: number }
+  | { type: 'update-clip'; clipId: string; patch: Parameters<typeof updateClip>[2] }
+  /** ops에 없는 순수 변환(remapFps · applyTemplate 등)의 결과를 통째로. 부르는 쪽이 validateSnapshot을 지킨다 */
+  | { type: 'replace'; snapshot: ProjectSnapshot }
+);
+
+/** 새로 만든 것의 id (장면 · 트랙 · 나눈 클립) — 편집기가 그것을 고른다 */
+export type OpOutcome = { ok: true; snapshot: ProjectSnapshot; created?: string } | { ok: false; reason: OpError; ids?: string[] };
+
+export function applyOp(s: ProjectSnapshot, op: EditorOp): OpOutcome {
+  switch (op.type) {
+    case 'add-scene': { const r = addScene(s, op); return r.ok ? { ...r, created: r.sceneId } : r; }
+    case 'duplicate-scene': { const r = duplicateScene(s, op.sceneId); return r.ok ? { ...r, created: r.sceneId } : r; }
+    case 'remove-scene': return removeScene(s, op.sceneId);
+    case 'move-scene': return moveScene(s, op.sceneId, op.toIndex);
+    case 'set-scene-duration': return setSceneDuration(s, op.sceneId, op.durationFrames);
+    case 'update-scene': return updateScene(s, op.sceneId, op.patch);
+    case 'materialize-camera': return materializeCamera(s, op.sceneId, op.bounds);
+    case 'add-track': { const r = addTrack(s, op.trackType, op.name); return r.ok ? { ...r, created: r.trackId } : r; }
+    case 'add-clip': { const r = addClip(s, op.trackId, op.clip); return r.ok ? { ...r, created: op.clip.id } : r; }
+    case 'remove-clip': return removeClip(s, op.clipId);
+    case 'move-clip': return moveClip(s, op.clipId, op.startFrame);
+    case 'trim-clip': return trimClip(s, op.clipId, op.edge, op.frame);
+    case 'split-clip': { const r = splitClip(s, op.clipId, op.frame); return r.ok ? { ...r, created: r.newClipId } : r; }
+    case 'update-clip': return updateClip(s, op.clipId, op.patch);
+    case 'replace': return { ok: true, snapshot: op.snapshot };
+  }
+}
+
+/** 고른 것: 장면 · 저장된 트랙의 클립 · 장면의 모델 애니메이션 */
+export type EditorSelection =
+  | { kind: 'scene'; id: string }
+  | { kind: 'clip'; id: string; trackId: string }
+  | { kind: 'animation'; id: string; sceneId: string }
+  | null;
+
+export const PANEL_TABS = ['scene', 'camera', 'model', 'text', 'audio'] as const;
+export type PanelTab = (typeof PANEL_TABS)[number];
+export const PANEL_LABEL: Record<PanelTab, string> = { scene: 'Scene', camera: 'Camera', model: 'Model', text: 'Text', audio: 'Audio' };
+
+/** 패널이 받는 것 — 이 계약만 지키면 편집기 · 휴대폰 시트 어디에서든 그대로 들어간다 */
+export type EditorPanelProps = {
+  /** 지금 상태 (불변 — 바꾸지 말고 dispatch) */
+  snapshot: ProjectSnapshot;
+  /** 편집 하나 (되돌리기 한 단계, 자동 저장). 거절되면 { ok: false, reason } — 편집기가 이유를 알린다 */
+  dispatch: (op: EditorOp) => OpOutcome;
+  selection: EditorSelection;
+  select: (s: EditorSelection) => void;
+  /** 재생 헤드 (프로젝트 전역 프레임) — 키프레임 · "재생 헤드에서" 동작용 */
+  frame: number;
+  seek: (frame: number) => void;
+  /** 프로젝트 파일 (이름 · 주소 · 모델 버전) — 스냅샷의 자산 id = 이 파일들의 id. 모델 파일의 id는 snapshot.assets의 'model' */
+  project: Pick<ProjectDetail, 'id' | 'title' | 'aspect' | 'model' | 'assets'>;
+  /** 모델 상자 (불러온 뒤에만 — 카메라 키프레임을 굳힐 때) */
+  modelBounds: Bounds | null;
+  /** 휴대폰 시트 안이면 true (44px 목표 · 한 줄 배치) */
+  compact: boolean;
+};
+
+/** 탭마다 들어갈 패널. null이면 편집기가 비어 있는 자리(EditorPanel placeholder)를 그린다 — 다음 단계가 채운다 */
+export const EDITOR_PANELS: Record<PanelTab, ComponentType<EditorPanelProps> | null> = {
+  scene: null, camera: null, model: null, text: null, audio: null,
+};

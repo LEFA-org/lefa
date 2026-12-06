@@ -1,0 +1,40 @@
+// Media Lab v2 エディター (ja) — routes/studio-media-project-edit · components/media/editor
+import type { Catalog } from '..';
+
+export const mediaEditor: Catalog = {
+  'Media editor': '動画エディター', Editor: 'エディター', 'Editor mode': '編集モード', Quick: 'かんたん', Advanced: '詳細',
+  'Back to the project': 'プロジェクトに戻る', 'Scene {n} · {name}': 'シーン{n} · {name}', 'Scene {n}: {name}, {len}': 'シーン{n}: {name}、{len}',
+  '3D': '3D', 'Add scene': 'シーンを追加', 'Duplicate scene': 'シーンを複製', 'Delete scene': 'シーンを削除', 'Delete selected': '選んだものを削除',
+  'Move earlier': '前へ', 'Move later': '後ろへ', 'More settings': 'その他の設定',
+  Scene: 'シーン', Audio: '音楽', Effects: 'エフェクト', Elements: '要素', Tracks: 'トラック', Timeline: 'タイムライン', Playhead: '再生位置',
+  Grid: 'グリッド', 'Safe zone': 'セーフゾーン', Snap: 'スナップ', 'Zoom in': '拡大', 'Zoom out': '縮小',
+  'Split at playhead': '再生位置で分割', 'Split at playhead · S': '再生位置で分割 · S', 'Split at playhead (S)': '再生位置で分割 (S)',
+  Play: '再生', Pause: '一時停止', 'Previous scene': '前のシーン', 'Next scene': '次のシーン',
+  'frame {n}': '{n}フレーム', '{time}, frame {n}': '{time}、{n}フレーム', 'Preview of {title}, frame {frame}': '{title}のプレビュー、{frame}フレーム',
+  'Transition in': '入りのトランジション', Cut: 'カット', Fade: 'フェード', Dissolve: 'ディゾルブ', Slide: 'スライド',
+  'Part count': 'パーツ数', 'Build progress': '組み立ての進み具合', '{pct}% built': '{pct}%組み立て',
+  'No 3D model in this project': 'このプロジェクトには3Dモデルがありません', 'No photo in this scene': 'このシーンには写真がありません',
+  'The 3D model is still being prepared.': '3Dモデルはまだ準備中です。', 'Loading the 3D model…': '3Dモデルを読み込み中…',
+  '{panel} settings aren’t here yet': '{panel}の設定はまだありません',
+  'This part of the editor is still being built. You can arrange scenes and change their length on the timeline.': 'エディターのこの部分は準備中です。シーンの順番と長さはタイムラインで変えられます。',
+  'Timeline and keyframes need a bigger screen': 'タイムラインとキーフレームは大きい画面で',
+  'You can reorder scenes, change lengths and text here. Open the project on a computer for the full editor.': 'ここではシーンの順番、長さ、テキストを変えられます。すべての編集はパソコンでプロジェクトを開いてください。',
+  // 保存 · 競合 (MLST)
+  'Offline · kept in this tab': 'オフライン · このタブに保管中', 'Not saved · edit conflict': '未保存 · 編集の競合',
+  'Couldn’t save. We’ll keep trying. Your changes are kept in this tab.': '保存できませんでした。このまま再試行します。変更はこのタブに残っています。',
+  'Try now': '今すぐ再試行', 'Some changes from your last visit weren’t saved.': '前回の変更の一部が保存されていません。', 'Restore them': '元に戻す',
+  'This project changed somewhere else': 'このプロジェクトは別の場所で変更されました',
+  'You and another tab both edited “{title}”. Nothing was overwritten.': 'このタブと別のタブの両方で「{title}」を編集しました。上書きはしていません。',
+  '“Use the latest” shows the saved version and drops your changes here. “Keep mine as a copy” puts your changes in a new project and leaves this one as it is.': '「最新を使う」は保存された内容を表示し、ここでの変更は破棄します。「自分の分をコピーで残す」は変更を新しいプロジェクトに入れ、このプロジェクトはそのままにします。',
+  'Use the latest': '最新を使う', 'Keep mine as a copy': '自分の分をコピーで残す', 'Your changes were saved as a copy': '変更をコピーとして保存しました',
+  'Couldn’t make the copy. Try again.': 'コピーを作れませんでした。もう一度お試しください。',
+  'Save your changes first. Exporting uses the saved project.': '先に保存してください。書き出しは保存されたプロジェクトから作ります。',
+  'This project was deleted, or you can no longer open it.': 'このプロジェクトは削除されたか、開けなくなりました。',
+  'Some changes don’t fit the rules for a video, so they weren’t saved. Undo the last change and try again.': '動画のルールに合わない変更があり、保存できませんでした。最後の変更を取り消してもう一度お試しください。',
+  // 編集できなかった理由
+  'That item is gone. It may have been undone.': 'その項目はありません。取り消しでなくなった可能性があります。', 'That item is locked.': 'ロックされた項目です。',
+  'That would overlap another clip on the same track.': '同じトラックの別のクリップと重なります。', 'Scenes are at least {min} s long.': 'シーンは{min}秒以上必要です。',
+  'Videos are at most {max} s long, with up to {scenes} scenes.': '動画は{max}秒、シーン{scenes}個までです。', 'That doesn’t fit there.': 'そこには入りません。',
+  'Some text or music would end up past the end of the video. Move or shorten it first.': 'テキストや音楽が動画の終わりを超えます。先に移動するか短くしてください。',
+  'A video needs at least one scene.': '動画にはシーンが1つ以上必要です。',
+};

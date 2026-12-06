@@ -5,6 +5,7 @@
 //  - 수정(이름 · 연결)은 기대한 revision이 맞을 때만. 다르면 REVISION_CONFLICT와 지금 revision을 돌려준다 (덮어쓰지 않는다)
 //  - 이 프로젝트로 만드는 중인 작업(media_jobs.rendering)이 있으면 지우지 않는다 (BUSY)
 //  - 사진 · 동영상은 기존 업로드(lib/media: 파일 머리로 형식 확인, 크기 한도, 위치 정보 지우기)를 그대로 쓴다
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { mediaProjectAssets, mediaProjects, type RevisionUnmatched } from '@lefa/db';
 import { isUuid } from './analytics-events';
@@ -101,7 +102,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
           rv.unmatched, rv.capabilities, rv.failure, coalesce((a.meta->>'sample')::boolean, false) as sample
           from media_project_assets a left join revisions rv on rv.id = a.revision_id where a.project_id = ${id} and a.kind = 'model' order by a.position limit 1`) as unknown as Promise<Row[]>
       : Promise.resolve([] as Row[]),
-    x.execute(sql`select id, kind, format, aspect, status, progress, width, height, bytes, created_at from media_jobs where media_project_id = ${id} and user_id = ${userId}
+    x.execute(sql`select id, kind, format, aspect, status, progress, width, height, bytes, created_at from media_jobs where media_project_id = ${id} and user_id = ${userId} and not coalesce((settings->>'removed')::boolean, false)
       order by created_at desc limit 30`) as unknown as Promise<Row[]>,
   ]);
   const un = m?.unmatched as RevisionUnmatched | null | undefined; const caps = m?.capabilities as { steps?: boolean } | null | undefined;
@@ -226,16 +227,23 @@ export async function linkWork(userId: string, id: unknown, workId: unknown, exp
   return guardedUpdate(userId, id, expected, sql`work_id = ${workId as string | null}`);
 }
 
-/** 복제: 설정과 파일 목록을 그대로 (파일 자체는 같은 것을 가리킨다), 새 초안 · revision 1 */
-export async function duplicateProject(userId: string, id: unknown): Promise<ProjectResult<{ id: string }>> {
+/**
+ * 복제: 설정과 파일 목록을 그대로 (파일 자체는 같은 것을 가리킨다), 새 초안 · revision 1. 장면 그래프도 — 파일 행 id가 새로 생기니 스냅샷 안의 자산 id를 바꿔 끼운다.
+ * snapshot을 주면 저장된 것 대신 그것을 (편집기의 "Keep mine as a copy" — 검증은 부르는 쪽이)
+ */
+export async function duplicateProject(userId: string, id: unknown, snapshot?: unknown): Promise<ProjectResult<{ id: string }>> {
   if (!isUuid(id)) return NOT_FOUND;
   const copy = await db.transaction(async (tx) => {
     const [p] = await tx.select().from(mediaProjects).where(sql`${mediaProjects.id} = ${id} and ${mediaProjects.ownerId} = ${userId}`);
     if (!p) return null;
+    const assets = await tx.select().from(mediaProjectAssets).where(sql`${mediaProjectAssets.projectId} = ${id}`);
+    const ids = new Map(assets.map((a) => [a.id, randomUUID()]));
+    const src = snapshot === undefined ? p.snapshot : snapshot;
+    // 파일 id는 uuid라 다른 값과 겹치지 않는다 — JSON 문자열에서 그대로 바꾼다
+    const snap = src == null ? null : JSON.parse([...ids].reduce((s, [from, to]) => s.replaceAll(`"${from}"`, `"${to}"`), JSON.stringify(src)));
     const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
-      workId: p.workId, modelRevisionId: p.modelRevisionId }).returning({ id: mediaProjects.id });
-    await tx.execute(sql`insert into media_project_assets (project_id, kind, name, bytes, media_id, revision_id, status, meta, position)
-      select ${n!.id}, kind, name, bytes, media_id, revision_id, status, meta, position from media_project_assets where project_id = ${id}`);
+      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap }).returning({ id: mediaProjects.id });
+    if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;
   });
   return copy ? { ok: true, id: copy } : NOT_FOUND;

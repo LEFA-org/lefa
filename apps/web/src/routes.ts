@@ -9,6 +9,11 @@ export default [
   // 조립 모드 (10-05): 화면 전체 (머리 · 바닥 없이)
   route('projects/:id/build', 'routes/project-build.tsx'),
 
+  // Media Lab v2 편집기 (MLE01 · MLM03): 화면 전체 — Studio 사이드바 없이. MEDIA_LAB_V2가 꺼져 있으면 404
+  route('studio/media/projects/:id/edit', 'routes/studio-media-project-edit.tsx'),
+  // Media Lab v2 Quick Create (D4 MLQ01): 화면 전체 (Studio 사이드바 없이). MEDIA_LAB_V2가 꺼져 있으면 404
+  route('studio/media/projects/:id/quick', 'routes/studio-media-project-quick.tsx'),
+
   layout('routes/auth.tsx', [
     route('login', 'routes/login.tsx'),
     route('signup', 'routes/signup.tsx'),
@@ -103,6 +108,9 @@ export default [
       route('media/new', 'routes/studio-media-new.tsx'),
       route('media/projects/:id', 'routes/studio-media-project.tsx'), // Media Lab v2 (MEDIA_LAB_V2) — 꺼져 있으면 404
       route('media/projects/:id/check', 'routes/studio-media-project-check.tsx'),
+      route('media/projects/:id/export', 'routes/studio-media-project-export.tsx'), // Media Lab v2 내보내기 (MLX01 · MLX02 · MLM04)
+      route('media/projects/:id/exports', 'routes/studio-media-project-exports.tsx'), // 이 프로젝트의 결과물 (MLS05)
+      route('media/projects/:id/exports/:jobId', 'routes/studio-media-project-job.tsx'), // 작업 (MLS06a ~ d · MLM05)
       route('media/:jobId', 'routes/studio-media-job.tsx'),
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),

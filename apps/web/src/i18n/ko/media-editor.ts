@@ -1,0 +1,40 @@
+// Media Lab v2 편집기 (ko) — routes/studio-media-project-edit · components/media/editor
+import type { Catalog } from '..';
+
+export const mediaEditor: Catalog = {
+  'Media editor': '영상 편집기', Editor: '편집기', 'Editor mode': '편집 방식', Quick: '빠르게', Advanced: '자세히',
+  'Back to the project': '프로젝트로 돌아가기', 'Scene {n} · {name}': '장면 {n} · {name}', 'Scene {n}: {name}, {len}': '장면 {n}: {name}, {len}',
+  '3D': '3D', 'Add scene': '장면 더하기', 'Duplicate scene': '장면 복제', 'Delete scene': '장면 지우기', 'Delete selected': '고른 것 지우기',
+  'Move earlier': '앞으로', 'Move later': '뒤로', 'More settings': '설정 더 보기',
+  Scene: '장면', Audio: '음악', Effects: '효과', Elements: '요소', Tracks: '트랙', Timeline: '타임라인', Playhead: '재생 위치',
+  Grid: '격자', 'Safe zone': '안전영역', Snap: '붙이기', 'Zoom in': '확대', 'Zoom out': '축소',
+  'Split at playhead': '재생 위치에서 나누기', 'Split at playhead · S': '재생 위치에서 나누기 · S', 'Split at playhead (S)': '재생 위치에서 나누기 (S)',
+  Play: '재생', Pause: '일시 정지', 'Previous scene': '이전 장면', 'Next scene': '다음 장면',
+  'frame {n}': '{n}프레임', '{time}, frame {n}': '{time}, {n}프레임', 'Preview of {title}, frame {frame}': '{title} 미리보기, {frame}프레임',
+  'Transition in': '들어오는 전환', Cut: '바로 넘김', Fade: '페이드', Dissolve: '디졸브', Slide: '밀기',
+  'Part count': '부품 수', 'Build progress': '조립 진행률', '{pct}% built': '{pct}% 조립',
+  'No 3D model in this project': '이 프로젝트에는 3D 모델이 없어요', 'No photo in this scene': '이 장면에는 사진이 없어요',
+  'The 3D model is still being prepared.': '3D 모델을 아직 준비하고 있어요.', 'Loading the 3D model…': '3D 모델을 불러오는 중…',
+  '{panel} settings aren’t here yet': '{panel} 설정은 아직 없어요',
+  'This part of the editor is still being built. You can arrange scenes and change their length on the timeline.': '편집기의 이 부분은 아직 만들고 있어요. 장면 순서와 길이는 타임라인에서 바꿀 수 있어요.',
+  'Timeline and keyframes need a bigger screen': '타임라인과 키프레임은 큰 화면에서',
+  'You can reorder scenes, change lengths and text here. Open the project on a computer for the full editor.': '여기서는 장면 순서, 길이, 글자를 바꿀 수 있어요. 모든 편집은 컴퓨터에서 프로젝트를 열어 하세요.',
+  // 저장 · 충돌 (MLST)
+  'Offline · kept in this tab': '오프라인 · 이 탭에 보관 중', 'Not saved · edit conflict': '저장 안 됨 · 수정 충돌',
+  'Couldn’t save. We’ll keep trying. Your changes are kept in this tab.': '저장하지 못했어요. 계속 다시 해 볼게요. 바꾼 내용은 이 탭에 남아 있어요.',
+  'Try now': '지금 다시', 'Some changes from your last visit weren’t saved.': '지난번에 바꾼 내용 중 저장되지 않은 것이 있어요.', 'Restore them': '되살리기',
+  'This project changed somewhere else': '다른 곳에서 이 프로젝트가 바뀌었어요',
+  'You and another tab both edited “{title}”. Nothing was overwritten.': '이 탭과 다른 탭에서 모두 “{title}”을 고쳤어요. 덮어쓴 것은 없어요.',
+  '“Use the latest” shows the saved version and drops your changes here. “Keep mine as a copy” puts your changes in a new project and leaves this one as it is.': '“최신 것 쓰기”는 저장된 것을 보여 주고 여기서 바꾼 내용은 버려요. “내 것은 복제로 남기기”는 바꾼 내용을 새 프로젝트에 담고 이 프로젝트는 그대로 둬요.',
+  'Use the latest': '최신 것 쓰기', 'Keep mine as a copy': '내 것은 복제로 남기기', 'Your changes were saved as a copy': '바꾼 내용을 복제본으로 저장했어요',
+  'Couldn’t make the copy. Try again.': '복제본을 만들지 못했어요. 다시 해 보세요.',
+  'Save your changes first. Exporting uses the saved project.': '먼저 저장해 주세요. 내보내기는 저장된 프로젝트로 만들어요.',
+  'This project was deleted, or you can no longer open it.': '이 프로젝트는 지워졌거나 더 이상 열 수 없어요.',
+  'Some changes don’t fit the rules for a video, so they weren’t saved. Undo the last change and try again.': '영상 규칙에 맞지 않는 내용이 있어 저장하지 못했어요. 마지막으로 바꾼 것을 되돌리고 다시 해 보세요.',
+  // 편집이 거절된 이유
+  'That item is gone. It may have been undone.': '그 항목이 없어요. 되돌리기로 사라졌을 수 있어요.', 'That item is locked.': '잠긴 항목이에요.',
+  'That would overlap another clip on the same track.': '같은 트랙의 다른 클립과 겹쳐요.', 'Scenes are at least {min} s long.': '장면은 {min}초 이상이어야 해요.',
+  'Videos are at most {max} s long, with up to {scenes} scenes.': '영상은 {max}초, 장면 {scenes}개까지예요.', 'That doesn’t fit there.': '거기에는 들어가지 않아요.',
+  'Some text or music would end up past the end of the video. Move or shorten it first.': '글자나 음악이 영상 끝을 넘어가요. 먼저 옮기거나 줄여 주세요.',
+  'A video needs at least one scene.': '영상에는 장면이 하나 이상 있어야 해요.',
+};

@@ -76,19 +76,26 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
     const [mp] = isUuid(mediaProjectId) ? await db.execute(sql`select 1 from media_projects where id = ${mediaProjectId} and owner_id = ${userId} and work_id = ${projectId}`) as unknown as unknown[] : [];
     if (!mp) return { error: 'That project wasn’t found.', code: 'not_found' };
   }
+  const r = await reserveJob(userId, { projectId, revisionId: work.revisionId, kind, format, aspect, settings, mediaProjectId });
+  return 'ok' in r ? { ...r, revisionId: work.revisionId } : r;
+}
+
+export type ReserveResult = { ok: true; jobId: string; token: string; usage: MediaUsage } | { error: string; code: 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
+/** 자리 잡기 (startJob · Media Lab v2 내보내기가 같이 쓴다): 잠금 → 끊긴 것 정리 → 한 번에 하나 · 이번 달 한도 → 줄 + 일회용 토큰 */
+export async function reserveJob(userId: string, v: { projectId: string | null; revisionId: string | null; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; settings: Record<string, unknown>; mediaProjectId: string | null }): Promise<ReserveResult> {
   const token = randomBytes(24).toString('base64url');
   return db.transaction(async (tx) => {
     // 같은 사람의 시작은 한 줄로 — 동시에 눌러도 한도 · "한 번에 하나"를 넘지 않는다
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`media:${userId}`}, 0))`);
     await sweep(userId, tx);
     const [active] = await tx.execute(sql`
-      select j.id, j.kind, j.aspect, j.progress, coalesce(pr.title, '') as title from media_jobs j left join projects pr on pr.id = j.project_id
+      select j.id, j.kind, j.aspect, j.progress, coalesce(pr.title, mp.title, '') as title from media_jobs j left join projects pr on pr.id = j.project_id left join media_projects mp on mp.id = j.media_project_id
       where j.user_id = ${userId} and j.status = 'rendering' order by j.created_at desc limit ${MEDIA_CONFIG.activeJobsPerUser}`) as unknown as ActiveJob[];
-    const usage = await mediaUsage(userId, kind, tx);
+    const usage = await mediaUsage(userId, v.kind, tx);
     if (active && MEDIA_CONFIG.activeJobsPerUser <= 1) return { error: 'Another one is still being made. Wait for it or cancel it to start this one.', code: 'busy' as const, active, usage };
-    if (usage.limit !== null && usage.used >= usage.limit) return { error: kind === 'video' ? 'You’ve made all your videos for this month.' : 'You’ve made all your images for this month.', code: 'limit' as const, usage };
-    const [job] = await tx.insert(mediaJobs).values({ userId, projectId, revisionId: work.revisionId, kind, format, aspect, settings, tokenHash: hash(token), mediaProjectId }).returning({ id: mediaJobs.id });
-    return { ok: true as const, jobId: job!.id, token, revisionId: work.revisionId!, usage: { ...usage, used: usage.used + 1 } };
+    if (usage.limit !== null && usage.used >= usage.limit) return { error: v.kind === 'video' ? 'You’ve made all your videos for this month.' : 'You’ve made all your images for this month.', code: 'limit' as const, usage };
+    const [job] = await tx.insert(mediaJobs).values({ userId, projectId: v.projectId, revisionId: v.revisionId, kind: v.kind, format: v.format, aspect: v.aspect, settings: v.settings, tokenHash: hash(token), mediaProjectId: v.mediaProjectId }).returning({ id: mediaJobs.id });
+    return { ok: true as const, jobId: job!.id, token, usage: { ...usage, used: usage.used + 1 } };
   });
 }
 
@@ -99,6 +106,11 @@ export async function retryJob(userId: string, jobId: unknown): Promise<StartRes
   await sweep(userId);
   const [j] = await db.execute(sql`select project_id, kind, aspect, format, settings, status, media_project_id from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
     { project_id: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: MediaJobStatus; media_project_id: string | null }[];
+  // Media Lab v2 내보내기는 프로젝트에서 다시 만든다 (작품의 회전 영상이 아니다) — lib/media-export-jobs
+  if (j && (j.settings as { v2?: unknown } | null)?.v2) {
+    const r = await (await import('./media-export-jobs')).retryProjectExport(userId, jobId);
+    return 'ok' in r ? { ...r, revisionId: r.revisionId ?? '' } : r;
+  }
   if (!j || !j.project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
   return startJob(userId, { projectId: j.project_id, kind: j.kind, aspect: j.aspect, format: j.format, settings: j.settings, mediaProjectId: j.media_project_id });
@@ -182,23 +194,28 @@ export type MediaJobRow = {
   work: { id: string; title: string; cover: string | null; visibility: string; status: string; shareable: boolean } | null;
   /** 소식이 끊기지 않은 rendering이면 마지막 소식 시각 */
   heartbeatAt: string;
-  /** Media Lab v2 프로젝트에서 시작했으면 그 id */
+  /** Media Lab v2 프로젝트에서 시작했으면 그 id · 이름 (지운 프로젝트면 이름 null) */
   mediaProjectId: string | null;
+  mediaProjectTitle: string | null;
 };
 type Row = Record<string, unknown>;
 const toRow = (r: Row): MediaJobRow => ({
   id: r.id as string, kind: r.kind as MediaKind, format: r.format as string, aspect: r.aspect as MediaAspect, status: r.status as MediaJobStatus, progress: r.progress as number,
   error: (r.error as string | null) ?? null, revisionId: (r.revision_id as string | null) ?? null, width: r.width as number | null, height: r.height as number | null, bytes: r.bytes as number | null,
   createdAt: new Date(r.created_at as string).toISOString(), finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null, heartbeatAt: new Date(r.heartbeat_at as string).toISOString(),
-  settings: (r.settings as MediaSettings), mediaProjectId: (r.media_project_id as string | null) ?? null,
+  settings: (r.settings as MediaSettings), mediaProjectId: (r.media_project_id as string | null) ?? null, mediaProjectTitle: (r.mp_title as string | null) ?? null,
   work: r.project_id ? { id: r.project_id as string, title: r.title as string, cover: r.cover ? mediaUrl(r.cover as string) : null, visibility: r.visibility as string, status: r.pstatus as string, shareable: !!r.shareable } : null,
 });
-const JOB_SELECT = sql`select j.*, pr.title, pr.visibility::text as visibility, pr.status::text as pstatus, ${projectReachable()} as shareable, (select storage_key from media where id = pr.cover_media_id) as cover
+const JOB_SELECT = sql`select j.*, pr.title, pr.visibility::text as visibility, pr.status::text as pstatus, ${projectReachable()} as shareable, (select storage_key from media where id = pr.cover_media_id) as cover,
+  (select title from media_projects where id = j.media_project_id and owner_id = j.user_id) as mp_title
   from media_jobs j left join projects pr on pr.id = j.project_id`;
 
-export async function listJobs(userId: string, limit = 60): Promise<MediaJobRow[]> {
+/** mediaProjectId: 그 Media Lab v2 프로젝트에서 만든 것만 (MLS05 Outputs) */
+export async function listJobs(userId: string, limit = 60, mediaProjectId?: string): Promise<MediaJobRow[]> {
+  if (mediaProjectId !== undefined && !isUuid(mediaProjectId)) return [];
   await sweep(userId);
-  const rows = await db.execute(sql`${JOB_SELECT} where j.user_id = ${userId} order by j.created_at desc limit ${limit}`) as unknown as Row[];
+  // 지운 내보내기(settings.removed — 이번 달 사용량에는 남는다)는 목록에서 뺀다
+  const rows = await db.execute(sql`${JOB_SELECT} where j.user_id = ${userId} ${mediaProjectId ? sql`and j.media_project_id = ${mediaProjectId}` : sql``} and not coalesce((j.settings->>'removed')::boolean, false) order by j.created_at desc limit ${limit}`) as unknown as Row[];
   return rows.map(toRow);
 }
 

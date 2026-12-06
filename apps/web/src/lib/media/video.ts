@@ -20,8 +20,9 @@ export const recorderWebm = () =>
   typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/webm') && typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
 
 /** 이 브라우저가 이 크기의 영상을 어떻게 만들 수 있는지. 아무것도 안 되면 null */
-export async function videoPath(s: Size): Promise<VideoPath | null> {
-  for (const [codec, format] of VIDEO_CODEC_ORDER) if (await canEncodeAt(codec, s)) return { format, codec };
+export async function videoPath(s: Size, only?: 'mp4' | 'webm'): Promise<VideoPath | null> {
+  for (const [codec, format] of VIDEO_CODEC_ORDER) if ((!only || only === format) && await canEncodeAt(codec, s)) return { format, codec };
+  if (only === 'mp4') return null;
   if (recorderWebm()) return { format: 'webm', codec: 'recorder' };
   return null;
 }

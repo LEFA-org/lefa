@@ -1,0 +1,31 @@
+// Media Lab v2 내보내기를 이 탭에서 시작한다 (MLX01 Start export · MLS06c Try again): 서버가 잡은 자리(토큰) + 프로젝트 스냅샷 → lib/media/runner.
+// 진행 · 끝 · 실패 · 끊김 · 대기열은 지금 Media Lab의 실행기를 그대로 쓴다. 가벼운 파일 — 그리기 코드(three · mediabunny)는 실행기가 import()로 받는다
+import type { ExportAsset, ExportSettingsV2 } from '@api/lib/media-export-jobs';
+import type { MediaAspect, MediaFormat } from '@api/lib/media-config';
+import type { MediaSettings } from '@api/lib/media-jobs';
+import type { ProjectSnapshot } from '@api/lib/media-scene';
+import { startRun } from './runner';
+import type { ProjectRun } from './scene-render';
+import { makeT } from '@/lib/i18n';
+import { textFormatter } from './text-format';
+
+export type ExportJobInput = { jobId: string; token: string; revisionId: string | null; kind: 'image' | 'video'; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings & { v2: ExportSettingsV2 } };
+
+/** 스냅샷 → 그릴 것. 비율을 바꿔 내보내면 그 비율로 평가한다 (카메라 구도는 비율마다 다시 맞춘다 — 글자 상자는 화면 비율 그대로) */
+export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], aspect: MediaAspect, v2: ExportSettingsV2): ProjectRun {
+  const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
+  const locale = lang.startsWith('ko') ? 'ko' : lang.startsWith('ja') ? 'ja' : 'en';
+  return {
+    format: textFormatter(makeT(locale)), // 화면 언어로 — 미리보기와 같은 글자
+    snapshot: snapshot.aspect === aspect ? snapshot : { ...snapshot, aspect },
+    assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId })),
+    fps: v2.fps, frames: v2.frames, seconds: v2.seconds, still: v2.frame,
+  };
+}
+
+export function beginExport(j: ExportJobInput, snapshot: ProjectSnapshot, assets: ExportAsset[], title: string) {
+  return startRun({
+    id: j.jobId, token: j.token, kind: j.kind, aspect: j.aspect, format: j.format, revisionId: j.revisionId ?? '', settings: j.settings,
+    labels: { title, byline: '' }, title, project: projectRun(snapshot, assets, j.aspect, j.settings.v2),
+  });
+}

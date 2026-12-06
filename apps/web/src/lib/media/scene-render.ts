@@ -1,0 +1,264 @@
+// Media Lab v2 내보내기 어댑터 (MLX01 · MLS06): 프로젝트 스냅샷 → 진짜 이미지 · 영상 파일. 브라우저 전용 — 늘 import()로 (three · mediabunny).
+// 지금 Media Lab의 엔진을 그대로 쓴다: 3D는 lib/media/model loadModel(같은 뷰어 · 같은 /api/revisions 권한), 바닥 그림자 · 배경 색은 ./render · ./labels,
+// 인코딩은 ./video와 같은 mediabunny 길(H.264 → MP4, 안 되면 VP9/VP8 → WebM — videoPath), 파일 확인은 ./render checkFile.
+// 새로 더한 것은 "프레임마다 evaluate(snapshot, frame, ctx)"뿐이다 — 에디터 미리보기와 같은 함수가 카메라 · 부품 움직임 · 글자 · 전환을 정하고,
+// 이 파일은 그 상태를 캔버스에 칠한다 (숫자는 @api/lib/media-export/render-plan, 테스트는 apps/api/test/media-export-render-plan)
+import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
+import type { MediaBackground, MediaFormat } from '@api/lib/media-config';
+import { alignX, boxRect, coverRect, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
+import type { Size } from '@api/lib/media-layout';
+import { audioMix, evaluate, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
+import { BACKGROUNDS } from './labels';
+import { loadModel, type LoadedModel } from './model';
+import { canvasOf, floorEllipse } from './render';
+import { Cancelled, videoPath, type VideoPath } from './video';
+
+export type SceneAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; url: string | null; revisionId: string | null };
+/** 내보내기 하나: 스냅샷과 그 자산, 출력 fps · 프레임 수 (서버 settings.v2와 같은 값), 스틸이면 그 프레임 */
+export type ProjectRun = { snapshot: ProjectSnapshot; assets: SceneAsset[]; fps: number; frames: number; seconds: number; still: number | null; format?: TextFormatter };
+export type SceneProgress = { stage: 'frames' | 'encoding'; frame: number; frames: number; format?: MediaFormat };
+
+const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, sans-serif';
+type Ctx = CanvasRenderingContext2D;
+type Loaded = {
+  models: Map<string, LoadedModel>;
+  images: Map<string, ImageBitmap | HTMLImageElement>;
+  videos: Map<string, HTMLVideoElement>;
+  audio: Map<string, AudioBuffer>;
+  ctx: EvalContext;
+  hosts: HTMLElement[];
+};
+
+/** 프레임 사이에 잠깐 쉬어 화면 · 입력에 차례를 준다 (./video와 같은 방법 — 숨은 탭에서도 느려지지 않게) */
+const breathe = () => new Promise<void>((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); r(); }; ch.port2.postMessage(0); });
+
+async function fetchOk(url: string, signal?: AbortSignal) {
+  const r = await fetch(url, { signal, credentials: 'same-origin' });
+  if (!r.ok) throw new Error(r.status === 403 || r.status === 404 ? 'EXPIRED_ASSET: a file in this project is no longer available.' : 'Couldn’t load a file. Check your connection and try again.');
+  return r;
+}
+
+/** 스냅샷이 쓰는 자산만 불러온다: 모델은 출력 크기의 화면 밖 상자에 뷰어 하나씩, 사진은 ImageBitmap, 영상은 video 요소, 음원은 AudioBuffer */
+async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal): Promise<Loaded> {
+  const s = run.snapshot;
+  const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
+  const out: Loaded = { models: new Map(), images: new Map(), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format }, hosts: [] };
+  for (const a of run.assets) {
+    if (!used.has(a.id)) continue;
+    if (signal?.aborted) throw new Cancelled();
+    if (a.kind === 'model') {
+      if (!a.revisionId) throw new Error('MISSING_PARTS: the 3D model of this project is missing.');
+      const host = document.createElement('div');
+      host.style.cssText = `position:fixed;left:-10000px;top:0;width:${size.width}px;height:${size.height}px;pointer-events:none`;
+      host.setAttribute('aria-hidden', 'true'); document.body.append(host); out.hosts.push(host);
+      const m = await loadModel(host, a.revisionId, { signal });
+      const r = m.viewer.renderer; r.setPixelRatio(1); r.setSize(size.width, size.height, false);
+      m.viewer.autoRotate = false; m.viewer.controls.enabled = false;
+      m.viewer.camera.aspect = size.width / size.height; m.viewer.camera.clearViewOffset(); m.viewer.camera.updateProjectionMatrix();
+      out.models.set(a.id, m);
+      (out.ctx.models as Record<string, ModelInfo>)[a.id] = { bounds: m.bounds, instances: m.instances };
+    } else if (a.kind === 'image' && a.url) {
+      const blob = await (await fetchOk(a.url, signal)).blob();
+      out.images.set(a.id, await createImageBitmap(blob));
+    } else if (a.kind === 'video' && a.url) {
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = a.url;
+      await new Promise<void>((res, rej) => { v.onloadeddata = () => res(); v.onerror = () => rej(new Error('INVALID_FORMAT: a video clip couldn’t be read.')); });
+      out.videos.set(a.id, v);
+    } else if (a.kind === 'audio' && a.url) {
+      const data = await (await fetchOk(a.url, signal)).arrayBuffer();
+      const ac = new OfflineAudioContext(2, 48000, 48000);
+      out.audio.set(a.id, await ac.decodeAudioData(data));
+    }
+  }
+  return out;
+}
+
+function release(l: Loaded) {
+  for (const m of l.models.values()) { m.viewer.renderer.forceContextLoss(); m.viewer.dispose(); }
+  for (const h of l.hosts) h.remove();
+  for (const i of l.images.values()) if ('close' in i) i.close();
+  for (const v of l.videos.values()) { v.removeAttribute('src'); v.load(); }
+}
+
+const seek = (v: HTMLVideoElement, t: number) => new Promise<void>((res) => {
+  const to = Math.max(0, Math.min((v.duration || 0) - 0.001, t));
+  if (Math.abs(v.currentTime - to) < 1 / 120) { res(); return; }
+  const done = () => { v.removeEventListener('seeked', done); res(); };
+  v.addEventListener('seeked', done); v.currentTime = to;
+});
+
+function paintBackground(c: Ctx, size: Size, bg: MediaBackground, keepAlpha: boolean) {
+  c.clearRect(0, 0, size.width, size.height);
+  // 투명 배경은 PNG에서만 — 영상 · JPG는 밝은 스튜디오로 (확인 목록이 PNG만 고르게 한다)
+  const preset = bg === 'transparent' && !keepAlpha ? BACKGROUNDS.studio_light : BACKGROUNDS[bg];
+  preset.paint(c, size);
+}
+
+/** 장면 하나 (전환이 없을 때는 이것이 곧 그 프레임): 배경 → (사진 · 영상 | 그림자 + 3D) */
+async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: number, keepAlpha: boolean) {
+  paintBackground(c, size, f.environment.background, keepAlpha);
+  const full = { x: 0, y: 0, w: size.width, h: size.height };
+  if (f.kind === 'media' && f.media?.assetId) {
+    const img = l.images.get(f.media.assetId); const vid = l.videos.get(f.media.assetId);
+    if (vid) await seek(vid, f.localFrame / fps);
+    const src = img ?? vid;
+    if (src) {
+      const dims = img ? { width: img.width, height: img.height } : { width: vid!.videoWidth, height: vid!.videoHeight };
+      const r = coverRect(dims, full, f.media.zoom);
+      c.drawImage(src, r.x, r.y, r.w, r.h);
+    }
+    return;
+  }
+  const m = f.model?.assetId ? l.models.get(f.model.assetId) : null;
+  if (!m || !f.camera) return;
+  const v = m.viewer;
+  v.setInstanceStates(f.model!.instances, f.model!.highlight);
+  v.setCamera({ position: f.camera.position, target: f.camera.target, fov: f.camera.fov });
+  v.camera.near = f.camera.near; v.camera.far = f.camera.far; v.camera.updateProjectionMatrix();
+  v.renderer.render(v.scene, v.camera);
+  const shadow = f.environment.background === 'transparent' ? null : floorEllipse(v, m.bounds, size);
+  if (shadow) {
+    const dark = BACKGROUNDS[f.environment.background].dark;
+    c.save(); c.translate(shadow.x, shadow.y); c.scale(1, shadow.ry / shadow.rx);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, shadow.rx); const a = dark ? 0.5 : 0.22;
+    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, shadow.rx, 0, Math.PI * 2); c.fill(); c.restore();
+  }
+  c.drawImage(v.renderer.domElement, 0, 0, size.width, size.height);
+}
+
+function paintOverlay(c: Ctx, size: Size, o: OverlayState, l: Loaded) {
+  if (!o.box || o.opacity <= 0) return;
+  const r = boxRect(o.box, size);
+  c.save(); c.globalAlpha = Math.max(0, Math.min(1, o.opacity));
+  if (o.kind === 'text' && o.text) {
+    const st = o.textStyle ?? { size: 48, weight: 700 as const, color: '#ffffff', align: 'left' as const };
+    const px = textPx(st, size);
+    c.font = `${st.weight} ${px}px ${FONT}`; c.fillStyle = st.color; c.textAlign = st.align; c.textBaseline = 'top';
+    const lines = wrapText(o.text, r.w, (s) => c.measureText(s).width, Math.max(1, Math.floor(r.h / (px * LINE_HEIGHT) + 0.5)) || 1);
+    lines.forEach((line, i) => c.fillText(line, alignX(r, st.align), r.y + ((LINE_HEIGHT - 1) / 2) * px + i * px * LINE_HEIGHT));
+  } else if (o.kind === 'image' && o.assetId) {
+    const img = l.images.get(o.assetId);
+    if (img) { c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip(); const q = coverRect({ width: img.width, height: img.height }, r); c.drawImage(img, q.x, q.y, q.w, q.h); }
+  } else if (o.kind === 'shape') {
+    c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath();
+    if (o.shape === 'ellipse') c.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2); else c.rect(r.x, r.y, r.w, r.h);
+    c.fill();
+  }
+  c.restore();
+}
+
+/**
+ * 프레임 하나를 칠한다: evaluate()의 장면(전환이면 이전 장면과 섞어) → 글자 · 덧붙인 그림. scratch는 전환용 캔버스 둘 (출력 크기)
+ */
+export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, fps: number, scratch: [HTMLCanvasElement, HTMLCanvasElement], keepAlpha = false) {
+  const t = fs.transition;
+  if (!t) await paintScene(c, size, fs, l, fps, keepAlpha);
+  else {
+    const mix = transitionMix(t.type, t.progress);
+    const [a, b] = scratch.map((x) => x.getContext('2d')!) as [Ctx, Ctx];
+    // 이전 장면 (첫 장면이면 이번 장면의 배경)
+    if (t.from) await paintScene(a, size, t.from, l, fps, keepAlpha); else paintBackground(a, size, fs.environment.background, keepAlpha);
+    await paintScene(b, size, fs, l, fps, keepAlpha);
+    paintBackground(c, size, fs.environment.background, keepAlpha);
+    if (mix.from > 0) { c.globalAlpha = mix.from; c.drawImage(scratch[0], 0, 0); }
+    if (mix.to > 0) {
+      c.globalAlpha = mix.to;
+      const w = size.width * mix.scale, h = size.height * mix.scale;
+      c.drawImage(scratch[1], (size.width - w) / 2 + mix.shiftX * size.width, (size.height - h) / 2, w, h);
+    }
+    c.globalAlpha = 1;
+  }
+  for (const o of fs.overlays) paintOverlay(c, size, o, l);
+}
+
+/** 음원 믹스 (audioMix 계획대로 — 끄거나 숨긴 클립은 빠진다). 음원이 없으면 null */
+async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null> {
+  const plan = audioMix(run.snapshot).filter((p) => l.audio.has(p.assetId));
+  if (!plan.length) return null;
+  const rate = 48000; const ac = new OfflineAudioContext(2, Math.max(1, Math.ceil(run.seconds * rate)), rate);
+  for (const p of plan) {
+    const src = ac.createBufferSource(); src.buffer = l.audio.get(p.assetId)!;
+    const g = ac.createGain(); src.connect(g).connect(ac.destination);
+    const end = p.startS + p.durationS;
+    g.gain.setValueAtTime(p.fadeInS > 0 ? 0 : p.gain, p.startS);
+    if (p.fadeInS > 0) g.gain.linearRampToValueAtTime(p.gain, p.startS + p.fadeInS);
+    if (p.fadeOutS > 0) { g.gain.setValueAtTime(p.gain, Math.max(p.startS, end - p.fadeOutS)); g.gain.linearRampToValueAtTime(0, end); }
+    src.start(p.startS, p.offsetS, p.durationS);
+  }
+  return ac.startRendering();
+}
+
+const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = { mp4: ['aac', 'opus'], webm: ['opus', 'vorbis'] };
+
+/**
+ * 프로젝트 → 파일. kind는 서버가 잡은 자리 그대로 (이미지면 still 프레임 하나, 영상이면 frames개).
+ * canvas: 지금 그리는 프레임 (화면에 붙여 진행을 보인다). 영상의 형식은 이 브라우저가 만들 수 있는 첫 길 (H.264 MP4 → WebM) — 고른 형식이 안 되면 ./video와 같이 WebM
+ */
+export async function renderProject(run: ProjectRun, o: { kind: 'image' | 'video'; format: MediaFormat; size: Size; canvas: HTMLCanvasElement; signal?: AbortSignal; onProgress: (p: SceneProgress) => void }):
+  Promise<{ blob: Blob; format: MediaFormat; codec: string | null }> {
+  const { size, signal } = o; const check = () => { if (signal?.aborted) throw new Cancelled(); };
+  try { await document.fonts.load(`700 72px ${FONT}`); } catch { /* 대체 글꼴로 */ }
+  const keepAlpha = o.kind === 'image' && o.format === 'png';
+  const out = o.canvas; out.width = size.width; out.height = size.height;
+  const c = out.getContext('2d', { alpha: keepAlpha })!;
+  const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
+  const l = await loadAssets(run, size, signal);
+  const s = run.snapshot; const sfps = s.fps;
+  const frameAt = (projectFrame: number) => evaluate(s, projectFrame, l.ctx);
+  try {
+    check();
+    if (o.kind === 'image') {
+      o.onProgress({ stage: 'frames', frame: 0, frames: 1 });
+      const fs = frameAt(stillFrame(s, run.still));
+      if (!fs) throw new Error('This project has no scenes.');
+      await paintFrame(c, size, fs, l, sfps, scratch, keepAlpha);
+      o.onProgress({ stage: 'frames', frame: 1, frames: 1 });
+      const type = o.format === 'png' ? 'image/png' : 'image/jpeg';
+      const blob = await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error('The browser couldn’t make the image.'))), type, 0.92));
+      return { blob, format: o.format, codec: null };
+    }
+    const path: VideoPath | null = await videoPath(size);
+    if (!path || path.codec === 'recorder') throw new Error('UNSUPPORTED_CODEC: This browser can’t make videos. Try a recent Chrome, Edge or Safari, or make an image instead.');
+    // 고른 형식이 WebM이면 WebM 길을 먼저 (MP4만 될 때는 MP4로 — finishJob이 실제 형식을 받는다)
+    const webm = o.format === 'webm' && path.format === 'mp4' ? await videoPath(size, 'webm') : null;
+    const want = webm && webm.codec !== 'recorder' ? webm : path;
+    o.onProgress({ stage: 'frames', frame: 0, frames: run.frames, format: want.format });
+    const audio = await mixAudio(run, l);
+    const output = new Output({ format: want.format === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target: new BufferTarget() });
+    const source = new CanvasSource(out, { codec: want.codec as VideoCodec, bitrate: QUALITY_HIGH, keyFrameInterval: 2 });
+    output.addVideoTrack(source, { frameRate: run.fps });
+    let audioSource: AudioBufferSource | null = null;
+    if (audio) {
+      let codec: AudioCodec | null = null;
+      for (const a of AUDIO_CODECS[want.format]) if (await canEncodeAudio(a, { numberOfChannels: 2, sampleRate: 48000 }).catch(() => false)) { codec = a; break; }
+      // 음원을 넣을 수 없으면 소리 없는 파일을 몰래 만들지 않는다 — 실패로 알린다
+      if (!codec) throw new Error('UNSUPPORTED_CODEC: This browser can’t add the music to the video.');
+      audioSource = new AudioBufferSource({ codec, quality: QUALITY_HIGH });
+      output.addAudioTrack(audioSource);
+    }
+    await output.start();
+    try {
+      let rest = performance.now();
+      for (let i = 0; i < run.frames; i++) {
+        check();
+        const fs = frameAt(sourceFrame(i, s, run.fps));
+        if (!fs) throw new Error('This project has no scenes.');
+        await paintFrame(c, size, fs, l, sfps, scratch);
+        await source.add(i / run.fps, 1 / run.fps);
+        o.onProgress({ stage: 'frames', frame: i + 1, frames: run.frames, format: want.format });
+        if (performance.now() - rest > 32) { await breathe(); rest = performance.now(); }
+      }
+      check();
+      if (audioSource && audio) await audioSource.add(audio);
+      o.onProgress({ stage: 'encoding', frame: run.frames, frames: run.frames, format: want.format });
+      await output.finalize();
+    } catch (e) { await output.cancel().catch(() => undefined); throw e; }
+    const type = want.format === 'mp4' ? 'video/mp4' : 'video/webm';
+    return { blob: new Blob([output.target.buffer!], { type }), format: want.format, codec: want.codec };
+  } finally {
+    release(l);
+    for (const x of scratch) x.width = x.height = 0;
+  }
+}

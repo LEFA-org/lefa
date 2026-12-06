@@ -1,0 +1,26 @@
+// Media Lab v2 편집기 저장 (MLE01 · MLM03): 장면 그래프 저장 · 충돌 때 "복제로 저장". 규칙은 lib/media-project-save — 주인만, revision을 맞춰야 한다.
+// MEDIA_LAB_V2가 꺼져 있으면 server.ts가 이 모듈을 열지 않는다 (액션도 404)
+import { getViewer } from '@api/lib/auth';
+import { isUuid } from '@api/lib/analytics-events';
+import { assetsBelong, loadProjectSnapshot, saveProjectSnapshot, type SaveResult } from '@api/lib/media-project-save';
+import { duplicateProject } from '@api/lib/media-projects';
+import { validateSnapshot } from '@api/lib/media-scene';
+
+export type { SaveResult } from '@api/lib/media-project-save';
+
+/** 자동 저장. baseRevision = 마지막으로 받은 revision. 다르면 conflict와 지금 것 (덮어쓰지 않는다) */
+export async function saveMediaProjectSnapshot(id: string, snapshot: unknown, baseRevision: number): Promise<SaveResult> {
+  const v = await getViewer(); if (!v) return { ok: false, code: 'not_found' };
+  return saveProjectSnapshot(v.id, id, snapshot, baseRevision);
+}
+
+/** 충돌 → "Keep mine as a copy": 내 편집을 새 프로젝트(복제)에 담는다. 원래 프로젝트는 그대로 */
+export async function saveMediaProjectAsCopy(id: string, snapshot: unknown): Promise<{ ok: true; id: string } | { ok: false; code: 'not_found' | 'invalid' }> {
+  const v = await getViewer(); if (!v) return { ok: false, code: 'not_found' };
+  const s = validateSnapshot(snapshot);
+  if (!s.ok) return { ok: false, code: 'invalid' };
+  if (!isUuid(id) || !(await loadProjectSnapshot(v.id, id))) return { ok: false, code: 'not_found' };
+  if (!(await assetsBelong(id, s.snapshot.assets))) return { ok: false, code: 'invalid' };
+  const r = await duplicateProject(v.id, id, s.snapshot);
+  return 'ok' in r ? { ok: true, id: r.id } : { ok: false, code: 'not_found' };
+}

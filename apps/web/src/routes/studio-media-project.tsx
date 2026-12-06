@@ -2,7 +2,7 @@
 // 자세한 정보 · 파일 목록 · 연결한 작품(내 작품만, 연결 · 풀기) · 이 프로젝트로 만든 것 · 이름 바꾸기 · 복제 · 지우기.
 // 장면 편집(Quick Create · 편집기)은 다음 단계 — 지금 만들 수 있는 것은 기존 이미지 · 회전 영상 만들기(?mp=로 이 프로젝트에 붙는다).
 // 그건 작품의 지금 모델을 쓰므로, 고정한 버전이 작품의 지금 버전과 같을 때만 연다 (고정 = "locked"를 지킨다)
-import { Box, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, Trash2, Unlink, Video } from 'lucide-react';
+import { Box, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, Trash2, Unlink, Upload, Video, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, NativeSelect, Tag, useToast } from 'ultima-ds';
@@ -33,7 +33,8 @@ export default function MediaProject() {
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
   const [pick, setPick] = useState(works[0]?.id ?? ''); const [linking, setLinking] = useState(false);
   const tpl = templateOf(p.template);
-  const canMake = !!p.work && p.model?.state === 'ready' && !!p.model.revisionId && p.model.revisionId === p.work.currentRevisionId;
+  const quick = tpl.purpose !== 'blank';
+  const canMake =!!p.work && p.model?.state === 'ready' && !!p.model.revisionId && p.model.revisionId === p.work.currentRevisionId;
   const link = async (workId: string | null) => {
     setLinking(true);
     try {
@@ -53,7 +54,10 @@ export default function MediaProject() {
         </div>
         <div className="lf-row lf-row--wrap">
           <LinkButton href={`/studio/media/projects/${p.id}/check`} icon={<FileCheck2 size={16} />} variant="secondary">{t('Check files')}</LinkButton>
-          {canMake && <LinkButton href={`/studio/media/new?work=${p.work!.id}&mp=${p.id}&aspect=${encodeURIComponent(p.aspect)}`} icon={<Clapperboard size={16} />} variant="primary">{t('Make an image or video')}</LinkButton>}
+          <LinkButton href={`/studio/media/projects/${p.id}/export`} icon={<Upload size={16} />} variant="secondary">{t('Export')}</LinkButton>
+          {canMake && <LinkButton href={`/studio/media/new?work=${p.work!.id}&mp=${p.id}&aspect=${encodeURIComponent(p.aspect)}`} icon={<Clapperboard size={16} />} variant={quick ? 'secondary' : 'primary'}>{t('Make an image or video')}</LinkButton>}
+          {/* 템플릿으로 시작한 프로젝트는 Quick Create가 먼저 (빈 프로젝트는 편집기에서) */}
+          {quick && <LinkButton href={`/studio/media/projects/${p.id}/quick`} icon={<Zap size={16} />} variant="primary">{t('Quick Create')}</LinkButton>}
         </div>
       </div>
 
@@ -112,7 +116,7 @@ export default function MediaProject() {
             </>}
           </section>
           <section className="lf-panel lf-stack" aria-labelledby="mp-exports">
-            <b id="mp-exports">{t('Exports')}</b>
+            <div className="lf-row lf-row--between"><b id="mp-exports">{t('Exports')}</b>{p.exports.length > 0 && <Link href={`/studio/media/projects/${p.id}/exports`} className="lf-caption">{t('See all')}</Link>}</div>
             {p.exports.length === 0 ? <span className="lf-caption">{t('Nothing exported from this project yet.')}</span> : (
               <ul className="lf-mproj__exports">
                 {p.exports.map((e) => (
