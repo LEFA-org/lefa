@@ -38,7 +38,7 @@ const v2Of = (j: MediaJobRow) => (j.settings as unknown as { v2?: { seconds: num
 const mbOf = (n: number | null) => (n ? `${Math.max(0.1, Math.round((n / 1024 / 1024) * 10) / 10)} MB` : null);
 
 export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator: string; label: string }) {
-  const t = useT(); const router = useRouter(); const { toast } = useToast(); const { viewer } = useRoot();
+  const t = useT(); const router = useRouter(); const { toast } = useToast(); const { viewer, mediaV2 } = useRoot();
   const [retrying, setRetrying] = useState<string | null>(null); const inflight = useRef(false);
   const [offer, setOffer] = useState<{ job: MediaJobRow; active: ActiveJob } | null>(null);
   const [local, setLocal] = useState<Map<string, { thumb: string | null; at: number }>>(new Map());
@@ -52,7 +52,7 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
   /** Try again: 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업 (서버가 다시 확인한다). 누르는 동안 버튼을 막는다 — 두 번 눌려도 서버가 하나만 시작한다 */
   const retry = async (j: MediaJobRow) => {
     // v2 내보내기의 Try again은 작업 화면에서 (지금 프로젝트 스냅샷으로 다시 그린다)
-    if (v2Of(j) && j.mediaProjectId) { router.push(`/studio/media/projects/${j.mediaProjectId}/exports/${j.id}`); return; }
+    if (mediaV2 && v2Of(j) && j.mediaProjectId) { router.push(`/studio/media/projects/${j.mediaProjectId}/exports/${j.id}`); return; }
     if (!j.work || inflight.current) return;
     inflight.current = true; setRetrying(j.id); setOffer(null);
     try {
@@ -82,7 +82,9 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
     <ul className="lf-mgrid" aria-label={label}>
       {jobs.map((j) => {
         const v2 = v2Of(j); const name = (v2 ? j.mediaProjectTitle : null) ?? j.work?.title ?? t('Deleted work');
-        const l = local.get(j.id); const href = v2 && j.mediaProjectId ? `/studio/media/projects/${j.mediaProjectId}/exports/${j.id}` : `/studio/media/${j.id}`;
+        // Media Lab v2를 끈 뒤(되돌리기)에는 v2 내보내기도 지금 화면으로 연다 — 프로젝트 화면 · 액션은 404
+        const inProject = mediaV2 && v2 && j.mediaProjectId;
+        const l = local.get(j.id); const href = inProject ? `/studio/media/projects/${j.mediaProjectId}/exports/${j.id}` : `/studio/media/${j.id}`;
         const thumb = l?.thumb ?? j.work?.cover ?? null;
         return (
           <li key={j.id} className="lf-mcard" data-status={j.status}>
@@ -100,7 +102,7 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
                 <span className="lf-row" style={{ gap: 2 }}>
                   {j.status === 'rendering' && <Link href={href} className="lf-mcard__open">{t('Open')}</Link>}
                   {j.status === 'ready' && <IconButton variant="ghost" size="sm" icon={<Download size={16} />} aria-label={l ? t('Download') : t('Not on this device')} disabled={!l} onClick={() => download(j)} />}
-                  {v2 && j.mediaProjectId ? (
+                  {inProject ? (
                     <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: name })} />}>
                       <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
                       <MenuItem onClick={() => router.push(`/studio/media/projects/${j.mediaProjectId}/export`)}>{t('Make another format')}</MenuItem>

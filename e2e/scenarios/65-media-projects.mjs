@@ -34,7 +34,16 @@ export default {
     expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media', 'the Studio sidebar does not mark Media');
     await axe(p, 'dark /studio/media (empty)');
 
+    // 템플릿 화면의 "Use template"(?template=)은 그 템플릿의 목적을 골라 둔다
+    await p.goto(`${base}/studio/media/new?template=technical-showcase-light`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
+    expect(await p.getByRole('radio', { name: /^Technical/ }).isChecked(), '“Use template: Technical Showcase Light” did not pick Technical');
+
     // 2. 새 프로젝트: Source → Purpose → Setup (MLS02)
+    await p.goto(`${base}/studio/media`);
     await p.getByRole('link', { name: 'New project' }).first().click(); await p.waitForURL(/\/studio\/media\/new$/);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isDisabled(), 'Upload a model should be off (coming soon)');

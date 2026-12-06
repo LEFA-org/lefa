@@ -7,12 +7,12 @@ import type { Size } from '../media-layout';
 
 export type EncodeCodec = 'avc' | 'vp9' | 'vp8';
 export type CapabilityReason =
-  | 'no_webcodecs' | 'no_avc' | 'no_avc_1080p' | 'no_mp4_mux' | 'no_webm' | 'webm_realtime_only'
+  | 'no_webcodecs' | 'no_avc' | 'no_avc_1080p' | 'no_mp4_mux' | 'no_webm'
   | 'no_webgl2' | 'low_memory' | 'mobile';
 
 export type ExportCapability = {
   mp4: { max: ExportQuality | 'none' };
-  /** WebM으로는 만들 수 있다 (WebCodecs VP9/VP8, 또는 MediaRecorder 실시간) */
+  /** WebM으로는 만들 수 있다 (WebCodecs VP9/VP8) */
   webm: boolean;
   /** 이미지 한 장은 늘 된다 (WebGL2가 없으면 reasons에 no_webgl2 — 그래도 사진 · 글자만의 스틸은 된다) */
   still: true;
@@ -30,7 +30,7 @@ export type CapabilityProbe = {
   mp4Mux: boolean;
   /** WebCodecs로 VP9 · VP8을 (720p 이상) 인코딩할 수 있는지 */
   webmEncode: boolean;
-  /** MediaRecorder로 캔버스를 WebM으로 녹화할 수 있는지 (실시간 — 느린 기기에서 깨진다) */
+  /** MediaRecorder로 캔버스를 WebM으로 녹화할 수 있는지 (사실만 — v2 내보내기는 이 길을 쓰지 않아 결론에 넣지 않는다) */
   recorderWebm: boolean;
   webgl2: boolean;
   /** navigator.deviceMemory (GB, Chrome 계열만). 모르면 null */
@@ -54,10 +54,9 @@ export function decideCapability(p: CapabilityProbe): ExportCapability {
   if (!p.webgl2) max = 'none';
   if (max === '1080p' && p.mobile) { max = p.avc['720p'] ? '720p' : 'none'; reasons.push('mobile'); }
   if (max === '1080p' && p.deviceMemoryGB !== null && p.deviceMemoryGB < LOW_MEMORY_GB) { max = p.avc['720p'] ? '720p' : 'none'; reasons.push('low_memory'); }
-  const viaCodecs = p.webCodecs && p.webmEncode;
-  const webm = p.webgl2 && (viaCodecs || p.recorderWebm);
+  // v2 내보내기(web lib/media/scene-render)는 WebCodecs로만 인코딩한다 — MediaRecorder 실시간 녹화(recorderWebm)로는 만들지 않으므로 WebM이 된다고 하지 않는다
+  const webm = p.webgl2 && p.webCodecs && p.webmEncode;
   if (!webm) reasons.push('no_webm');
-  else if (!viaCodecs) reasons.push('webm_realtime_only');
   return { mp4: { max }, webm, still: true, mobile: p.mobile, reasons };
 }
 

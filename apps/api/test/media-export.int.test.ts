@@ -109,6 +109,12 @@ describe.skipIf(!url)('media lab v2 export', () => {
     await jobs.cancelJob(who.a.id, old.jobId);
     // B는 A의 작업을 다시 할 수 없다
     expect((await rpc('media-export', 'retryExport', [r.jobId], who.b)).data).toMatchObject({ code: 'not_found' });
+    // 플래그를 끈 뒤(되돌리기)에는 지금 Media Lab의 Try again이 v2 작업을 다시 만들지 않는다 (회전 영상으로 잘못 만들고 한도를 쓰지 않게)
+    vi.stubEnv('MEDIA_LAB_V2', '');
+    const count = (await db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.userId, who.a.id))).length;
+    expect((await rpc('media', 'retryMedia', [old.jobId], who.a)).data).toMatchObject({ code: 'not_found' });
+    expect(await db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.userId, who.a.id))).toHaveLength(count);
+    vi.unstubAllEnvs();
   });
 
   it('screens: owner sees export, job and exports; others get 404; the old job page sends v2 jobs to the project', async () => {

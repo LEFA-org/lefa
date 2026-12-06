@@ -14,6 +14,7 @@ import { db } from './db';
 import { rateLimited, requestIp } from './limits';
 import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
 import { countsTowardLimit, mediaUsage, usedThisMonth, type MediaUsage } from './media-limits';
+import { mediaV2On } from './media-v2';
 import { mediaUrl } from './storage';
 import { projectPublic, projectReachable } from './visibility';
 
@@ -108,6 +109,8 @@ export async function retryJob(userId: string, jobId: unknown): Promise<StartRes
     { project_id: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: MediaJobStatus; media_project_id: string | null }[];
   // Media Lab v2 내보내기는 프로젝트에서 다시 만든다 (작품의 회전 영상이 아니다) — lib/media-export-jobs
   if (j && (j.settings as { v2?: unknown } | null)?.v2) {
+    // Media Lab v2를 끈 뒤(되돌리기)에는 v2 내보내기를 다시 만들지 않는다 — 지금 화면은 프로젝트를 그리지 못하고 회전 영상을 대신 만든다
+    if (!mediaV2On()) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
     const r = await (await import('./media-export-jobs')).retryProjectExport(userId, jobId);
     return 'ok' in r ? { ...r, revisionId: r.revisionId ?? '' } : r;
   }

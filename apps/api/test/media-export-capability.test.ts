@@ -53,10 +53,10 @@ describe('browser capability', () => {
     expect(strong.reasons).toContain('mobile');
   });
 
-  it('no WebCodecs: no MP4; WebM only by real-time recording', async () => {
+  it('no WebCodecs: no video — MediaRecorder alone is not offered (the v2 export encodes with WebCodecs only)', async () => {
     const c = await detect(noWebCodecs);
-    expect(c).toMatchObject({ mp4: { max: 'none' }, webm: true, still: true });
-    expect(c.reasons).toEqual(['no_webcodecs', 'webm_realtime_only']);
+    expect(c).toMatchObject({ mp4: { max: 'none' }, webm: false, still: true });
+    expect(c.reasons).toEqual(['no_webcodecs', 'no_webm']);
     const nothing = await detect({ ...noWebCodecs, MediaRecorder: undefined });
     expect(nothing).toMatchObject({ mp4: { max: 'none' }, webm: false, still: true });
     expect(nothing.reasons).toEqual(['no_webcodecs', 'no_webm']);

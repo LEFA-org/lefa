@@ -81,6 +81,9 @@ export type SaveResult =
   | { ok: true; revision: number }
   | { ok: false; code: 'not_found' | 'invalid' | 'conflict'; current?: { revision: number; snapshot: ProjectSnapshot }; issues?: Issue[] };
 
+/** 저장 크기 한도 (UTF-8 바이트 — 한글 · 일본어 글자는 3바이트). 저장 · "Keep mine as a copy"가 같이 쓴다 */
+export const tooLarge = (json: string) => Buffer.byteLength(json) > EDITOR_CONFIG.maxSnapshotBytes;
+
 const invalid = (message: string, path = ''): SaveResult => ({ ok: false, code: 'invalid', issues: [{ path, code: 'type', severity: 'error', message }] });
 
 /** 자산 id는 이 프로젝트의 파일(종류까지 같은 것)만 — 남의 파일을 가리키는 스냅샷은 받지 않는다 */
@@ -97,7 +100,7 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   if (!isUuid(projectId)) return { ok: false, code: 'not_found' };
   if (typeof baseRevision !== 'number' || !Number.isInteger(baseRevision)) return invalid('Reload the page and try again.', 'baseRevision');
   const json = JSON.stringify(snapshot ?? null);
-  if (json.length > EDITOR_CONFIG.maxSnapshotBytes) return invalid('This project is too large to save.');
+  if (tooLarge(json)) return invalid('This project is too large to save.');
   const v = validateSnapshot(snapshot);
   if (!v.ok) return { ok: false, code: 'invalid', issues: v.issues };
   const s = v.snapshot;

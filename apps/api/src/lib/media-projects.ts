@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 import { mediaProjectAssets, mediaProjects, type RevisionUnmatched } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
+import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveMedia } from './media';
 import { MEDIA_CONFIG } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
@@ -185,6 +186,8 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     const list = (files?.getAll('files') ?? []).filter((f): f is File => f instanceof File && f.size > 0);
     if (!list.length) return { error: 'Add at least one photo or video.', code: 'BAD_INPUT' };
     if (list.length > PHOTOS_MAX) return { error: `Add up to ${PHOTOS_MAX} files at a time.`, code: 'BAD_INPUT' };
+    // 올리기 횟수는 모델 버전 · 완성 기록 사진과 같은 한도 (한 번에 300 MB까지 받으니 되풀이로 저장소를 채우지 못하게)
+    if (await rateLimited(`upload:${userId}`, ...LIMITS.uploadsPerUser)) return { error: SLOW_DOWN, code: 'BAD_INPUT' };
     for (const f of list) {
       const name = f.name.replace(/[\u0000-\u001f]/g, '').slice(0, 200) || 'file';
       const r = await saveMedia(userId, f);

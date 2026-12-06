@@ -206,6 +206,14 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       expect(await db.select().from(t.media).where(o.eq(t.media.id, mediaId))).toHaveLength(1);
       await rpc('deleteMediaProject', [copy.id], who.a);
       expect(await db.select().from(t.media).where(o.eq(t.media.id, mediaId))).toHaveLength(0);
+      // 올리기 횟수 한도 (모델 버전 · 완성 기록 사진과 같은 upload:<사람> 한도): 다 쓰면 파일을 받지 않는다
+      const { LIMITS, SLOW_DOWN } = await import('../src/lib/limits');
+      const [max] = LIMITS.uploadsPerUser;
+      await db.insert(t.rateHits).values(Array.from({ length: max }, () => ({ key: `upload:${who.a.id}` })));
+      const before = (await db.select().from(t.media).where(o.eq(t.media.ownerId, who.a.id))).length;
+      expect(await send([new File([PNG], 'again.png', { type: 'image/png' })])).toEqual({ error: SLOW_DOWN, code: 'BAD_INPUT' });
+      expect(await db.select().from(t.media).where(o.eq(t.media.ownerId, who.a.id))).toHaveLength(before);
+      await db.delete(t.rateHits).where(o.eq(t.rateHits.key, `upload:${who.a.id}`));
     });
 
     it('a work still converting gives a converting check; refuses bad input', async () => {
