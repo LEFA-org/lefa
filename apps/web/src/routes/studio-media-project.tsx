@@ -37,6 +37,7 @@ export default function MediaProject() {
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
   const [pick, setPick] = useState(works[0]?.id ?? ''); const [linking, setLinking] = useState(false);
   const tpl = templateOf(p.template);
+  const lastDone = p.exports.find((e) => e.status !== 'rendering'); // Needs attention · export_failed가 가리키는 것 (healthOf와 같은 규칙)
   // 프로젝트를 여는 편집기: 마지막으로 연 것(mode), 예전 프로젝트는 템플릿 규칙 (템플릿 → Quick)
   const quick = projectMode(p) === 'quick';
   const canMake =!!p.work && p.model?.state === 'ready' && !!p.model.revisionId && p.model.revisionId === p.work.currentRevisionId;
@@ -69,8 +70,8 @@ export default function MediaProject() {
 
       {state.key === 'attention' && (
         <Alert tone="warning" icon={<AlertTriangle size={16} />} title={t(ATTENTION[state.reason][0])} data-testid="project-attention"
-          actions={state.reason === 'export_failed' && p.exports[0]
-            ? <LinkButton href={`/studio/media/projects/${p.id}/exports/${p.exports[0].id}`} size="sm">{t('See what happened')}</LinkButton>
+          actions={state.reason === 'export_failed' && lastDone
+            ? <LinkButton href={`/studio/media/projects/${p.id}/exports/${lastDone.id}`} size="sm">{t('See what happened')}</LinkButton>
             : <LinkButton href={`/studio/media/projects/${p.id}/check`} size="sm">{t('Check files')}</LinkButton>}>
           {t(ATTENTION[state.reason][1])}
         </Alert>
