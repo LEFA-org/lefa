@@ -72,11 +72,11 @@ describe('scene source (model or photo)', () => {
     expect(scene(m, 0).cameraTrack.preset).toBe('orbit');
   });
 
-  it('lists the ready model (by its snapshot id) and ready photos only', () => {
+  it('lists the ready model (by its snapshot id) and ready photos and videos only', () => {
     const asset = (id: string, kind: ProjectAsset['kind'], status: ProjectAsset['status'] = 'ready'): ProjectAsset => ({ id, kind, name: id.slice(0, 4), bytes: 1, status, url: `/files/${id}`, durationS: null, error: null, fromWork: false });
     const model = { revisionId: 'r', version: 4, title: 'Elephant', state: 'ready' } as ProjectModel;
     const list = assetChoices(base(), [asset(P1, 'image'), asset(P2, 'image', 'failed'), asset('v', 'video'), asset('a', 'audio')], model);
-    expect(list.map((a) => [a.kind, a.id])).toEqual([['model', M], ['image', P1]]);
+    expect(list.map((a) => [a.kind, a.id])).toEqual([['model', M], ['image', P1], ['video', 'v']]);
     expect(list[0]).toMatchObject({ name: 'Elephant', version: 4 });
     expect(assetChoices(base(), [], { ...model, state: 'converting' })).toEqual([]);
   });

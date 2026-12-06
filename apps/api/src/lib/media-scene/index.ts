@@ -7,3 +7,6 @@ export * from './ops';
 export * from './templates';
 export * from './history';
 export * from './motion-edit';
+export * from './media-clip';
+export * from './lighting';
+export * from './viewport';

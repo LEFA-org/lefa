@@ -5,9 +5,10 @@
 // 이 파일은 그 상태를 캔버스에 칠한다 (숫자는 @api/lib/media-export/render-plan, 테스트는 apps/api/test/media-export-render-plan)
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
 import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
-import { alignX, boxRect, coverRect, creditLine, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
+import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
+import { alignX, boxRect, containRect, coverRect, creditLine, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { evaluate, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
 import { loadModel, type LoadedModel } from './model';
@@ -61,7 +62,7 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal): Pr
       m.viewer.autoRotate = false; m.viewer.controls.enabled = false;
       m.viewer.camera.aspect = size.width / size.height; m.viewer.camera.clearViewOffset(); m.viewer.camera.updateProjectionMatrix();
       out.models.set(a.id, m);
-      (out.ctx.models as Record<string, ModelInfo>)[a.id] = { bounds: m.bounds, instances: m.instances };
+      (out.ctx.models as Record<string, ModelInfo>)[a.id] = modelInfoOf(m.bounds, m.instances);
     } else if (a.kind === 'image' && a.url) {
       const blob = await (await fetchOk(a.url, signal)).blob();
       out.images.set(a.id, await createImageBitmap(blob));
@@ -70,6 +71,16 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal): Pr
       v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = a.url;
       await new Promise<void>((res, rej) => { v.onloadeddata = () => res(); v.onerror = () => rej(new Error('INVALID_FORMAT: a video clip couldn’t be read.')); });
       out.videos.set(a.id, v);
+      // 되풀이 · 멈춤은 원본 길이로 (evaluate의 mediaFrames). 브라우저로 녹화한 WebM은 길이가 머리에 없다 — 끝으로 한 번 옮겨 길이를 알아낸다
+      if (!Number.isFinite(v.duration)) {
+        await new Promise<void>((res) => { const done = () => { clearTimeout(tm); res(); }; const tm = setTimeout(done, 5000); v.addEventListener('durationchange', done, { once: true }); v.currentTime = 1e101; });
+        v.currentTime = 0;
+      }
+      if (Number.isFinite(v.duration) && v.duration > 0) (out.ctx.mediaFrames ??= {})[a.id] = v.duration * s.fps;
+      // 소리를 켠 영상 장면이 있으면 그 소리를 믹스에 (소리가 없는 영상이면 건너뛴다)
+      if (videoAudioPlan(s, () => null).some((p) => p.assetId === a.id)) {
+        try { out.audio.set(a.id, await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(await (await fetchOk(a.url, signal)).arrayBuffer())); } catch (e) { if (e instanceof Cancelled) throw e; }
+      }
     } else if (a.kind === 'audio' && a.url) {
       const data = await (await fetchOk(a.url, signal)).arrayBuffer();
       const ac = new OfflineAudioContext(2, 48000, 48000);
@@ -106,11 +117,11 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   const full = { x: 0, y: 0, w: size.width, h: size.height };
   if (f.kind === 'media' && f.media?.assetId) {
     const img = l.images.get(f.media.assetId); const vid = l.videos.get(f.media.assetId);
-    if (vid) await seek(vid, f.localFrame / fps);
+    if (vid) await seek(vid, f.media.video ? f.media.video.seconds : f.localFrame / fps);
     const src = img ?? vid;
     if (src) {
       const dims = img ? { width: img.width, height: img.height } : { width: vid!.videoWidth, height: vid!.videoHeight };
-      const r = coverRect(dims, full, f.media.zoom);
+      const r = (f.media.fit === 'fit' ? containRect : coverRect)(dims, full, f.media.zoom);
       c.drawImage(src, r.x, r.y, r.w, r.h);
     }
     return;
@@ -118,9 +129,8 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   const m = f.model?.assetId ? l.models.get(f.model.assetId) : null;
   if (!m || !f.camera) return;
   const v = m.viewer;
-  v.setInstanceStates(f.model!.instances, f.model!.highlight);
-  v.setCamera({ position: f.camera.position, target: f.camera.target, fov: f.camera.fov });
-  v.camera.near = f.camera.near; v.camera.far = f.camera.far; v.camera.updateProjectionMatrix();
+  // 편집기 미리보기와 같은 한 줄 (카메라 · 빛 · 부품 · 강조 외곽선) — sceneFrameView
+  v.showSceneFrame(sceneFrameView(f)!);
   v.renderer.render(v.scene, v.camera);
   const shadow = f.environment.background === 'transparent' ? null : floorEllipse(v, m.bounds, size);
   if (shadow) {
@@ -145,7 +155,8 @@ function paintOverlay(c: Ctx, size: Size, o: OverlayState, l: Loaded) {
     lines.forEach((line, i) => c.fillText(line, alignX(r, st.align), r.y + ((LINE_HEIGHT - 1) / 2) * px + i * px * LINE_HEIGHT));
   } else if (o.kind === 'image' && o.assetId) {
     const img = l.images.get(o.assetId);
-    if (img) { c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip(); const q = coverRect({ width: img.width, height: img.height }, r); c.drawImage(img, q.x, q.y, q.w, q.h); }
+    // 로고 · 그림은 자르지 않고 상자 안에 다 보이게 (미리보기 object-fit: contain과 같다)
+    if (img) { const q = containRect({ width: img.width, height: img.height }, r); c.drawImage(img, q.x, q.y, q.w, q.h); }
   } else if (o.kind === 'shape') {
     c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath();
     if (o.shape === 'ellipse') c.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2); else c.rect(r.x, r.y, r.w, r.h);
@@ -195,8 +206,11 @@ function paintCredit(c: Ctx, size: Size, credit: string, bg: MediaBackground, as
 /** 음원 믹스 (audioMix 계획 → audioSchedule — 편집기 미리보기와 같은 일정 · 페이드 · 되풀이). 음원이 없으면 null */
 async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null> {
   const plan = projectAudioSchedule(run.snapshot, 0, (id) => l.audio.get(id)?.duration).filter((p) => l.audio.has(p.assetId));
-  if (!plan.length) return null;
+  // 소리를 켠 영상 장면 (되풀이면 조각마다)
+  const clips = videoAudioPlan(run.snapshot, (id) => l.videos.get(id)?.duration).filter((p) => l.audio.has(p.assetId));
+  if (!plan.length && !clips.length) return null;
   const rate = 48000; const ac = new OfflineAudioContext(2, Math.max(1, Math.ceil(run.seconds * rate)), rate);
+  for (const p of clips) { const src = ac.createBufferSource(); src.buffer = l.audio.get(p.assetId)!; src.connect(ac.destination); src.start(p.when, p.offset, p.duration); }
   for (const p of plan) {
     const src = ac.createBufferSource(); src.buffer = l.audio.get(p.assetId)!; src.loop = p.loop;
     const g = ac.createGain(); src.connect(g).connect(ac.destination);
@@ -206,7 +220,8 @@ async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null>
   return ac.startRendering();
 }
 
-const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = { mp4: ['aac', 'opus'], webm: ['opus', 'vorbis'] };
+/** 상자마다 음원 코덱 순서 — 내보내기 전 확인(capability AUDIO_CODEC_ORDER)과 같다 */
+const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = AUDIO_CODEC_ORDER;
 
 /**
  * 프로젝트 → 파일. kind는 서버가 잡은 자리 그대로 (이미지면 still 프레임 하나, 영상이면 frames개).

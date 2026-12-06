@@ -1,11 +1,11 @@
 // Media Lab 회전 영상 (S2 · MED-01 ~ 07): ./render의 compose로 그린 프레임을 인코딩한다. 브라우저 전용 — 늘 import()로 (mediabunny는 영상을 고를 때만 받는다).
 // WebCodecs H.264 → MP4, 안 되면 WebCodecs VP9/VP8 → WebM, 그것도 안 되면 MediaRecorder WebM (실시간). 측정은 docs/media-lab-spike.md
-import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeVideo, type VideoCodec } from 'mediabunny';
+import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, canEncodeVideo, type VideoCodec } from 'mediabunny';
 import { Vector3 } from 'three';
 import type { CameraState, ModelViewer, Vec3 } from '@lefa/viewer';
 import type { MediaFormat, MediaSpeed } from '@api/lib/media-config';
 import { frameTime, turntable, turntableAngle, type Size } from '@api/lib/media-layout';
-import { VIDEO_CODEC_ORDER, type EncodeCodec } from '@api/lib/media-export/capability';
+import { VIDEO_CODEC_ORDER, type AudioEncodeCodec, type EncodeCodec } from '@api/lib/media-export/capability';
 import { atOutputSize, canvasOf, compose, floorEllipse, loadFonts, type Still } from './render';
 
 export type VideoPath = { format: 'mp4' | 'webm'; codec: VideoCodec | 'recorder' };
@@ -14,6 +14,11 @@ export type VideoPath = { format: 'mp4' | 'webm'; codec: VideoCodec | 'recorder'
 export async function canEncodeAt(codec: EncodeCodec, s: Size): Promise<boolean> {
   if (typeof VideoEncoder === 'undefined') return false;
   try { return await canEncodeVideo(codec, { width: s.width, height: s.height, bitrate: QUALITY_HIGH }); } catch { return false; }
+}
+/** WebCodecs로 이 음원 코덱을 인코딩할 수 있는지 — 내보내기(./scene-render)가 음악을 넣을 때와 같은 검사 (2채널 48 kHz). AudioEncoder가 없으면 false */
+export async function canEncodeAudioCodec(codec: AudioEncodeCodec): Promise<boolean> {
+  if (typeof AudioEncoder === 'undefined') return false;
+  try { return await canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: 48000 }); } catch { return false; }
 }
 /** WebCodecs가 없을 때의 마지막 길: MediaRecorder로 캔버스를 WebM으로 (실시간) */
 export const recorderWebm = () =>

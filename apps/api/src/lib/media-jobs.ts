@@ -16,7 +16,7 @@ import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFi
 import { countsTowardLimit, mediaUsage, usedThisMonth, type MediaUsage } from './media-limits';
 import { mediaV2On } from './media-v2';
 import { mediaUrl } from './storage';
-import { projectPublic, projectReachable } from './visibility';
+import { projectPublic, projectReachable, studioWork } from './visibility';
 
 export type MediaSettings = {
   background: MediaBackground; text: { title: boolean; byline: boolean; position: TextPosition };
@@ -161,7 +161,7 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
 export async function failJob(userId: string, token: unknown, reason: unknown): Promise<JobResult> {
   const j = await live(userId, token);
   if (j?.status !== 'rendering') return why(j);
-  const msg = typeof reason === 'string' ? reason.replace(/\s+/g, ' ').trim().slice(0, 300) : null;
+  const msg = typeof reason === 'string' ? reason.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : null; // NUL은 DB가 받지 않는다
   await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering'`);
   return { ok: true };
 }
@@ -253,7 +253,7 @@ export async function mediaWorks(userId: string, onlyId?: string): Promise<Media
     from projects pr
     left join revisions cur on cur.id = pr.current_revision_id
     left join lateral (select status, progress from revisions where project_id = pr.id order by number desc limit 1) lt on true
-    where pr.owner_id = ${userId} ${onlyId ? sql`and pr.id = ${onlyId}` : sql``}
+    where pr.owner_id = ${userId} and ${studioWork()} ${onlyId ? sql`and pr.id = ${onlyId}` : sql``}
     order by pr.updated_at desc limit 200`) as unknown as Row[];
   return rows.map((r) => {
     const ready = !!r.ready; const converting = !ready && (r.latest_status === 'uploaded' || r.latest_status === 'converting');

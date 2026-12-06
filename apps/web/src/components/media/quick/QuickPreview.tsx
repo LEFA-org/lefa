@@ -4,31 +4,29 @@ import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { PartsFile } from '@lefa/model-package';
 import { IconButton } from '@/ui';
-import { useT, type T } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
+import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { assemblyStep } from '@api/lib/media-quick';
-import { evaluate, safeZoneRect, sceneAt, sortedScenes, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, safeZoneRect, sceneAt, sortedScenes, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+
+import '@/styles/media-w1b.css';
 
 type Render = typeof import('@/lib/media/render');
-export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null };
+export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null };
 export type PreviewHandle = { seek: (frame: number) => void; pause: () => void };
-type Props = { snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean };
-
-export const formatter = (t: T): TextFormatter => (v) => {
-  switch (v.binding) {
-    case 'custom': case 'title': return v.text;
-    case 'creator': return t('by {name}', { name: v.text });
-    case 'part-count': return t('{n} parts', { n: t.num(v.count) });
-    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit}`;
-    case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
-  }
+type Props = {
+  snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean;
+  /** 모델 상자 (불러온 뒤 · 없어지면 null) — 크기 글자를 모델에서 잴 때 */
+  onModel?: (bounds: Bounds | null) => void;
 };
+
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPreview({ snapshot, files, title, safeZone, grid, compact }, ref) {
+export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel }, ref) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState(0); const [playing, setPlaying] = useState(false);
@@ -36,7 +34,10 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
   const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
   const images = useRef(new Map<string, HTMLImageElement>()); const [imgTick, setImgTick] = useState(0);
-  const format = useMemo(() => formatter(t), [t]);
+  const videos = useRef(new Map<string, HTMLVideoElement>());
+  // 내보내기와 같은 문구 (lib/media/text-format)
+  const format = useMemo(() => textFormatter(t), [t]);
+  const onModelRef = useRef(onModel); onModelRef.current = onModel;
   const output = useMemo(() => { const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect]; return { width: w, height: h }; }, [snapshot.aspect]);
   const last = Math.max(0, snapshot.durationFrames - 1);
   const f = Math.min(frame, last);
@@ -58,10 +59,10 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
         if (gone) return;
         const m = loaded; m.viewer.controls.enabled = false; m.viewer.autoRotate = false;
         const instances = (parts?.instances ?? []).map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform }));
-        setModel({ m, info: { bounds: m.bounds, instances }, steps: instances.map((i) => i.step), r }); setModelState('ready');
+        setModel({ m, info: { bounds: m.bounds, instances }, steps: instances.map((i) => i.step), r }); setModelState('ready'); onModelRef.current?.(m.bounds);
       } catch { if (!gone) setModelState('error'); }
     })();
-    return () => { gone = true; ac.abort(); loaded?.viewer.dispose(); setModel(null); };
+    return () => { gone = true; ac.abort(); loaded?.viewer.dispose(); setModel(null); onModelRef.current?.(null); };
   }, [revisionId]);
 
   // 사진 장면의 그림
@@ -70,7 +71,14 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
       const url = files[a.id]?.url; if (a.kind !== 'image' || !url || images.current.has(a.id)) continue;
       const img = new Image(); img.onload = () => setImgTick((n) => n + 1); img.src = url; images.current.set(a.id, img);
     }
+    // 영상 장면: 화면 밖 video 요소 — 프레임마다 evaluate가 정한 원본 시각으로 옮기고, 옮겨지면 다시 그린다
+    for (const a of snapshot.assets) {
+      const url = files[a.id]?.url; if (a.kind !== 'video' || !url || videos.current.has(a.id)) continue;
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onloadeddata = v.onseeked = () => setImgTick((n) => n + 1); v.src = url; videos.current.set(a.id, v);
+    }
   }, [snapshot.assets, files]);
+  useEffect(() => () => { for (const v of videos.current.values()) { v.removeAttribute('src'); v.load(); } }, []);
 
   // 상자 크기: 출력 비율 그대로, 쓸 수 있는 칸 안에서
   useEffect(() => {
@@ -84,7 +92,8 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   }, [output]);
 
   // 이 프레임
-  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format }), [snapshot, f, model, modelId, format]);
+  const mediaFrames = useMemo(() => Object.fromEntries(Object.entries(files).filter(([, x]) => x.kind === 'video' && x.durationS).map(([id, x]) => [id, x.durationS! * snapshot.fps])), [files, snapshot.fps]);
+  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames }), [snapshot, f, model, modelId, format, mediaFrames]);
   const evRef = useRef(ev); evRef.current = ev;
 
   const draw = () => {
@@ -96,10 +105,13 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
     ctx.clearRect(0, 0, s.width, s.height); bg.paint(ctx, s);
     if (e.kind === 'media') {
       const img = e.media?.assetId ? images.current.get(e.media.assetId) : null;
-      if (img?.complete && img.naturalWidth) {
-        const k = Math.max(s.width / img.naturalWidth, s.height / img.naturalHeight) * (e.media?.zoom ?? 1);
-        const w = img.naturalWidth * k, h = img.naturalHeight * k;
-        ctx.drawImage(img, (s.width - w) / 2, (s.height - h) / 2, w, h);
+      const vid = e.media?.assetId && e.media.video ? videos.current.get(e.media.assetId) : null;
+      if (vid && e.media?.video && Math.abs(vid.currentTime - e.media.video.seconds) > 1 / 60 && !vid.seeking) vid.currentTime = e.media.video.seconds;
+      const src = img?.complete && img.naturalWidth ? { el: img, w: img.naturalWidth, h: img.naturalHeight } : vid && vid.readyState >= 2 && vid.videoWidth ? { el: vid, w: vid.videoWidth, h: vid.videoHeight } : null;
+      if (src) {
+        const k = (e.media?.fit === 'fit' ? Math.min : Math.max)(s.width / src.w, s.height / src.h) * (e.media?.zoom ?? 1);
+        const w = src.w * k, h = src.h * k;
+        ctx.drawImage(src.el, (s.width - w) / 2, (s.height - h) / 2, w, h);
       }
     } else if (model && gl) {
       model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' });
@@ -114,6 +126,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
     v.onFrame = () => drawRef.current();
     if (ev.kind === 'model' && ev.camera) {
       v.setCamera({ position: ev.camera.position, target: ev.camera.target, fov: ev.camera.fov }, 0);
+      v.setLights(ev.lights); // 장면 조명 (ML-018) — 편집기 미리보기 · 내보내기와 같은 빛
       v.setStep(assemblyStep(model.steps, ev.model));
     }
     v.controls.dispatchEvent({ type: 'change' });
@@ -151,6 +164,12 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
           <div ref={host} className="lf-mq-preview__gl" aria-hidden />
           {grid && <span className="lf-mq-preview__grid" aria-hidden />}
           {safeZone && <span className="lf-mq-preview__safe" aria-hidden style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%` }} />}
+          {ev?.overlays.filter((o) => o.kind !== 'text' && o.box).map((o) => (
+            <span key={o.clipId} className="lf-mw1b-qel" data-shape={o.kind === 'shape' ? o.shape ?? 'rect' : undefined} aria-hidden
+              style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity }}>
+              {o.kind === 'image' && o.assetId && files[o.assetId]?.url && <img src={files[o.assetId]!.url!} alt="" />}
+            </span>
+          ))}
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
               <li key={o.clipId} style={{

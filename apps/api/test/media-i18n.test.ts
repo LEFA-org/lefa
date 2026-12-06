@@ -6,20 +6,30 @@ import { mediaEditor as koEditor } from '../../web/src/i18n/ko/media-editor';
 import { mediaEditorCamera as koCamera } from '../../web/src/i18n/ko/media-editor-camera';
 import { mediaEditorScene as koScene } from '../../web/src/i18n/ko/media-editor-scene';
 import { mediaEditorText as koText } from '../../web/src/i18n/ko/media-editor-text';
+import { mediaAudio as koAudio } from '../../web/src/i18n/ko/media-audio';
+import { mediaW1b as koW1b } from '../../web/src/i18n/ko/media-w1b';
+import { mediaW1c as koW1c } from '../../web/src/i18n/ko/media-w1c';
+import { mediaW1a as koW1a } from '../../web/src/i18n/ko/media-w1a';
+import { mediaW1d as koW1d } from '../../web/src/i18n/ko/media-w1d';
 import { media as jaMedia } from '../../web/src/i18n/ja/media';
 import { mediaEditor as jaEditor } from '../../web/src/i18n/ja/media-editor';
 import { mediaEditorCamera as jaCamera } from '../../web/src/i18n/ja/media-editor-camera';
 import { mediaEditorScene as jaScene } from '../../web/src/i18n/ja/media-editor-scene';
 import { mediaEditorText as jaText } from '../../web/src/i18n/ja/media-editor-text';
+import { mediaAudio as jaAudio } from '../../web/src/i18n/ja/media-audio';
+import { mediaW1b as jaW1b } from '../../web/src/i18n/ja/media-w1b';
+import { mediaW1c as jaW1c } from '../../web/src/i18n/ja/media-w1c';
+import { mediaW1a as jaW1a } from '../../web/src/i18n/ja/media-w1a';
+import { mediaW1d as jaW1d } from '../../web/src/i18n/ja/media-w1d';
 import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
-import { TEMPLATES } from '../src/lib/media-project-config';
+import { AUDIO_FULL, AUDIO_NOTE, TEMPLATES } from '../src/lib/media-project-config';
 import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
 import { plural } from '../src/lib/view';
 
 // ko.ts · ja.ts가 한 객체로 펼쳐 합치는 Media Lab 파일들
 const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
-  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText },
-  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText },
+  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d },
+  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d },
 };
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
@@ -83,9 +93,24 @@ describe('Media Lab catalogs', () => {
     const r = runExportChecks({
       aspect: '9:16', durationFrames: 600, fps: 30, requested: { format: 'mp4', quality: '1080p', fps: 30 },
       assets: [{ id: 'a', kind: 'image', status: 'missing', name: '' }], text: [], model: null, audio: { present: true, rightsConfirmed: false },
-      capability: { mp4: { max: '720p' }, webm: false, still: true, mobile: true, reasons: ['mobile'] }, quota: { reached: false },
+      capability: { mp4: { max: '720p' }, webm: false, still: true, mobile: true, audio: { mp4: true, webm: false }, reasons: ['mobile'] }, quota: { reached: false },
     });
     const lines = r.items.flatMap((it) => [it.title, it.detail, it.action?.label]).filter((s): s is string => !!s);
     for (const lang of ['ko', 'ja'] as const) expect(lines.filter((s) => !CATALOGS[lang][s]), lang).toEqual([]);
+  });
+
+  it('every music line has Korean and Japanese: the “can’t add music” checks, the format note and the per-project limit', () => {
+    const noAudio = { mp4: false, webm: false };
+    const run = (format: 'mp4' | 'webm', mobile: boolean, audio: { mp4: boolean; webm: boolean }) => runExportChecks({
+      aspect: '9:16', durationFrames: 600, fps: 30, requested: { format, quality: '1080p', fps: 30 }, assets: [], text: [], model: null, audio: { present: true, rightsConfirmed: true },
+      capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile, audio, reasons: [] },
+    });
+    const items = [run('mp4', false, noAudio), run('mp4', true, noAudio), run('mp4', false, { mp4: false, webm: true })].flatMap((r) => r.items.filter((it) => it.check === 'browser'));
+    expect(items.every((it) => it.state === 'error')).toBe(true);
+    const lines = [...items.flatMap((it) => [it.title, it.detail, it.action?.label, it.blocker]), AUDIO_NOTE, AUDIO_FULL].filter((s): s is string => !!s);
+    for (const lang of ['ko', 'ja'] as const) expect(lines.filter((s) => !CATALOGS[lang][s]), lang).toEqual([]);
+    // “this device” wording follows the 720p note
+    expect(CATALOGS.ko['This device can’t add music to videos']).toContain('이 기기');
+    expect(CATALOGS.ja['This device can’t add music to videos']).toContain('このデバイス');
   });
 });

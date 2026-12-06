@@ -203,7 +203,7 @@ describe('media-scene frame state', () => {
   it('gives photo scenes a gentle zoom and no camera', () => {
     const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '4:5', hasModel: false, photos: ['p1', 'p2'] }).snapshot;
     const first = evaluate(s, 0, {})!, last = evaluate(s, s.scenes[0]!.durationFrames - 1, {})!;
-    expect(first.camera).toBeNull(); expect(first.media).toEqual({ assetId: 'p1', zoom: 1 });
+    expect(first.camera).toBeNull(); expect(first.media).toEqual({ assetId: 'p1', zoom: 1, fit: 'fill', video: null });
     expect(last.media!.zoom).toBeCloseTo(1.08);
     expect(evaluate(s, s.scenes[1]!.startFrame, {})!.media!.assetId).toBe('p2');
   });

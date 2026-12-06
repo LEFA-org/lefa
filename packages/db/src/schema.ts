@@ -96,7 +96,7 @@ export const follows = pgTable('follows', {
 }, (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follows_followee_idx').on(t.followeeId)]);
 
 // ── 파일
-export const mediaKind = pgEnum('media_kind', ['image', 'video', 'render', 'snapshot', 'document']);
+export const mediaKind = pgEnum('media_kind', ['image', 'video', 'render', 'snapshot', 'document', 'audio']);
 export const media = pgTable('media', {
   id: id(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -146,6 +146,8 @@ export type ShowcaseSettings = { autoRotate?: boolean; speed?: 'slow' | 'medium'
 
 export const DEFAULT_PERMISSIONS: ProjectPermissions = { viewModel: 'everyone', viewParts: 'everyone', sourceFile: 'not_shared', allowDownloads: false, allowComments: true, allow3dComments: true, license: 'All rights reserved' };
 
+/** projects.origin 값 (null = 보통 작품) */
+export const PROJECT_ORIGINS = ['media_lab'] as const;
 export const projects = pgTable('projects', {
   id: id(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -173,9 +175,14 @@ export const projects = pgTable('projects', {
   // 운영자가 숨겼으면 (13-04): 주인 말고는 아무 데서도 보이지 않는다. 사유 · 메시지는 moderation
   hiddenAt: timestamp('hidden_at', { withTimezone: true }),
   moderation: jsonb('moderation').$type<Moderation>(),
+  // 어디서 생긴 작품인지 (0058). null = 보통 작품. 'media_lab' = Media Lab 새 프로젝트에서 올린 모델 파일을 담는 숨은 비공개 초안 —
+  // Studio 목록 · 대시보드 · 프로필 · Litor 목록 어디에도 나오지 않고(visibility의 studioWork), 공개할 수 없다(아래 CHECK)
+  origin: text('origin').$type<(typeof PROJECT_ORIGINS)[number]>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex('projects_owner_slug_key').on(t.ownerId, t.slug), index('projects_status_idx').on(t.status, t.publishedAt)]);
+}, (t) => [uniqueIndex('projects_owner_slug_key').on(t.ownerId, t.slug), index('projects_status_idx').on(t.status, t.publishedAt),
+  check('projects_origin_check', sql`${t.origin} is null or ${t.origin} in (${sql.raw(PROJECT_ORIGINS.map((k) => `'${k}'`).join(', '))})`),
+  check('projects_media_lab_unpublished', sql`${t.origin} is null or (${t.status} <> 'published' and ${t.publishedAt} is null)`)]);
 
 export const projectMedia = pgTable('project_media', {
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),

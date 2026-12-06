@@ -1,4 +1,4 @@
-import { BookOpen, Box, ChevronRight, Download, ExternalLink, Flag, FolderUp, Globe, Images, Info, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight, Hammer, Tag as TagIcon } from 'lucide-react';
+import { BookOpen, Box, ChevronRight, Clapperboard, Download, ExternalLink, Flag, FolderUp, Globe, Images, Info, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight, Hammer, Tag as TagIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
@@ -33,6 +33,7 @@ import { apiLoader } from '@/lib/api.server';
 import { sendEvent } from '@/lib/events';
 import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
+import { useRoot } from '@/lib/root';
 import { Alert, Button, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
 import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
@@ -170,13 +171,15 @@ function HeroActions({ href, pinCount }: { href: (t: Tab, extra?: string) => str
 }
 
 function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; revisionId: string | null }) {
-  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const t = useT();
+  const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const t = useT(); const { mediaV2 } = useRoot();
   return (
     <>
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label={t('More')} />}>
         <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast, t('Link copied'), { kind: 'project', id: p.id })}>{t('Copy link')}</MenuItem>
         {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>{t('Download BOM · CSV')}</MenuItem>}
         {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit work')}</MenuItem>}
+        {/* Media Lab v2 (켜져 있을 때): 이 작품으로 새 영상 프로젝트 — 이미 연결한 프로젝트가 있으면 새 프로젝트 화면이 그것을 먼저 알린다 */}
+        {p.isOwner && mediaV2 && <MenuItem icon={<Clapperboard size={16} />} onClick={() => router.push(`/studio/media/new?source=work&work=${p.id}`)}>{t('Make a video')}</MenuItem>}
         {/* 13-02: 프로젝트 신고 */}
         {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report work')}</MenuItem>}
       </DropdownMenu>

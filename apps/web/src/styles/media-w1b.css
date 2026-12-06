@@ -1,0 +1,46 @@
+/* Media Lab v2 · 만든 뒤 파일 더하기 · 영상 장면 · Elements (W1B). 편집기(어두운 테마)와 Studio 화면이 같이 쓴다 — 색은 테마 토큰만 */
+
+/* 올리기 단추 + 진행 막대 */
+.lf-mw1b-upload { display: inline-flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-mw1b-progress { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+.lf-mw1b-plus {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 6px; cursor: pointer;
+  border: 1px dashed var(--color-border-strong, currentColor); background: transparent; color: var(--color-text-secondary);
+}
+.lf-mw1b-plus:hover:not(:disabled) { color: var(--color-text-primary); border-style: solid; }
+.lf-mw1b-plus:focus-visible { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
+.lf-mw1b-plus:disabled { opacity: 0.5; cursor: progress; }
+
+/* Quick: 사진 · 영상 줄 (영상은 첫 화면 + 작은 재생 표시) */
+.lf-mw1b-qphotos li { position: relative; }
+.lf-mw1b-qvid { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 6px; background: #111113; color: #fff; }
+.lf-mw1b-qbadge { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; }
+
+/* Quick 미리보기: 얹은 그림 · 도형 (내보내기 scene-render paintOverlay와 같은 자리 · 맞춤) */
+.lf-mw1b-qel { position: absolute; pointer-events: none; display: block; }
+.lf-mw1b-qel > img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.lf-mw1b-qel[data-shape] { background: rgba(255, 255, 255, 0.9); }
+.lf-mw1b-qel[data-shape="ellipse"] { border-radius: 50%; }
+
+/* 편집기 미리보기의 도형 (글자 · 그림이 없는 얹은 것) — 내보내기와 같은 흰색 */
+.lf-mle-preview__overlay:empty { color: rgba(255, 255, 255, 0.9); }
+
+/* Scene 패널: 영상 자르기 · 맞춤 */
+.lf-mw1b-clip { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+/* Elements 서랍 */
+.lf-mw1b-el-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-mw1b-el { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: var(--ed-raise, transparent); border: 1px solid transparent; }
+.lf-mw1b-el[data-selected] { border-color: var(--ed-accent, currentColor); }
+.lf-mw1b-el__pick { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.lf-mw1b-el__pick:focus-visible { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; border-radius: 6px; }
+.lf-mw1b-el .lf-mle-scn-row { flex-wrap: wrap; row-gap: 6px; }
+.lf-mw1b-el input[type="range"] { width: 140px; accent-color: var(--ed-accent, currentColor); }
+.lf-mw1b-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--color-text-warning, inherit); }
+
+/* 새 프로젝트: 로고 */
+.lf-mw1b-logo__img { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; background: var(--color-surface-sunken, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-mw1b-plus { transition: none; }
+}

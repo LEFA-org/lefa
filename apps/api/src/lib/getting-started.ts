@@ -2,6 +2,7 @@
 // 저장하는 것은 안내를 닫았는지(users.dismissed_hints)뿐이다. 예시 프로젝트(태그 sample)는 진행에 세지 않는다.
 import { sql } from 'drizzle-orm';
 import { db } from './db';
+import { studioWork } from './visibility';
 
 export const SAMPLE_TAG = 'sample';
 export const GS_STEPS = ['project', 'photos', 'model', 'story', 'publish'] as const;
@@ -32,7 +33,7 @@ export function gettingStartedFrom(r: { project: boolean; photos: boolean; model
 
 export async function gettingStarted(userId: string): Promise<GettingStarted> {
   const [r] = await db.execute(sql`
-    with mine as (select id, status, created_at from projects where owner_id = ${userId} and status <> 'archived' and not (${SAMPLE_TAG} = any(tags)))
+    with mine as (select id, status, created_at from projects where owner_id = ${userId} and status <> 'archived' and not (${SAMPLE_TAG} = any(tags)) and ${studioWork('projects')})
     select
       exists (select 1 from mine) as project,
       exists (select 1 from project_media pm join mine on mine.id = pm.project_id) as photos,

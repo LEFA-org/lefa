@@ -25,6 +25,7 @@ import '@/styles/media-export.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-export');
 export { HydrateFallback } from '@/components/PageLoading';
+export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError'; // 없는 것 · 남의 것 · 오프라인 (MLST)
 export const meta = () => studioTitle('Export');
 
 type Kind = 'video' | 'image';

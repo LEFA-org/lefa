@@ -5,7 +5,10 @@ import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
   type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
 } from './schema';
-import { resolveText, type TextFormatter } from './text';
+import { projectModelBounds, resolveText, sizedWork, type TextFormatter } from './text';
+import { mediaClipOf, mediaSourceFrame } from './media-clip';
+import type { MediaFit } from './schema';
+import { lightRig, type LightRig } from './lighting';
 
 /** 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4 */
 export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null };
@@ -15,7 +18,17 @@ export type EvalContext = {
   models?: Record<string, ModelInfo>;
   /** 글자 문구 (웹은 t()). 미리보기와 내보내기가 같은 것을 넘긴다 */
   format?: TextFormatter;
+  /** 영상 자산 id → 원본 길이 (프로젝트 fps의 프레임). 있으면 되풀이 · 멈춤을 그 길이로, 없으면 원본이 장면보다 길다고 본다 */
+  mediaFrames?: Record<string, number>;
 };
+
+/**
+ * 불러온 모델(parts.json 부품 그대로) → 평가에 쓰는 모델 정보. 편집기 미리보기 · Quick · 내보내기가 모두 이것으로 만든다 —
+ * 같은 부품 · 같은 순서 · 같은 칸이라 같은 프레임이 같은 그림이 된다 (test/media-scene-viewport)
+ */
+export function modelInfoOf(bounds: Bounds, instances: readonly ModelInstanceInfo[]): ModelInfo {
+  return { bounds, instances: instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform ?? null })) };
+}
 
 /** 모델 정보가 없을 때 쓰는 상자 (mm, 32 × 40 × 32 스터드쯤) */
 export const DEFAULT_BOUNDS: Bounds = { min: [-128, 0, -128], max: [128, 320, 128] };
@@ -33,10 +46,13 @@ export type ModelState = {
   /** 조립 · 분해 순서를 실제로 정한 것 (build-step을 골랐어도 단계 정보가 없으면 seeded) */
   orderSource: AnimationOrder | null;
 };
-export type MediaState = { assetId: string | null; zoom: number };
+/** video: 영상 장면이면 그 프레임에 보일 원본 위치 (프로젝트 fps의 프레임 · 초)와 소리 끔 */
+export type MediaState = { assetId: string | null; zoom: number; fit: MediaFit; video: { sourceFrame: number; seconds: number; muted: boolean } | null };
 export type SceneFrame = {
   sceneId: string; localFrame: number; kind: SceneKind; environment: Environment;
   camera: CameraState | null; model: ModelState | null; media: MediaState | null;
+  /** 3D 장면의 빛 (environment.lighting + 이 프레임의 카메라, ./lighting). 사진 장면은 null */
+  lights: LightRig | null;
 };
 export type OverlayState = {
   clipId: string; trackId: string; kind: 'text' | 'image' | 'shape'; zIndex: number; opacity: number;
@@ -234,7 +250,11 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   if (scene.kind === 'media') {
     const m = scene.mediaMotion;
     const t = scene.durationFrames <= 1 ? 1 : f / (scene.durationFrames - 1);
-    return { ...base, camera: null, model: null, media: { assetId: scene.assetRefs[0] ?? null, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1 } };
+    const assetId = scene.assetRefs[0] ?? null; const clip = mediaClipOf(scene);
+    const isVideo = !!assetId && snapshot.assets.some((a) => a.id === assetId && a.kind === 'video');
+    const src = isVideo ? mediaSourceFrame(clip, f, ctx.mediaFrames?.[assetId!]) : 0;
+    return { ...base, camera: null, model: null, media: { assetId, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1, fit: clip.fit,
+      video: isVideo ? { sourceFrame: src, seconds: src / snapshot.fps, muted: clip.muted } : null }, lights: null };
   }
   const id = modelAssetId(scene);
   const model = id ? ctx.models?.[id] ?? null : null;
@@ -242,7 +262,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeyframes(scene, bounds, snapshot.aspect);
   const pose = cameraAt(keys, f) ?? cameraAt(cameraPresetKeyframes('orbit', bounds, snapshot.aspect, scene.durationFrames, { turnDeg: 0 }), 0)!;
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
-  return { ...base, camera, model: modelState(scene, model, f), media: null };
+  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */
@@ -281,6 +301,8 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
   }
   const overlays: OverlayState[] = [];
   const audio: AudioState[] = [];
+  // 크기 글자: 직접 넣은 값, 없으면 모델 상자에서 잰 값 (ML-019)
+  const work = sizedWork(snapshot.work, projectModelBounds(snapshot, ctx.models));
   snapshot.tracks.forEach((t, ti) => {
     if (t.hidden) return;
     for (const c of t.clips) {
@@ -293,7 +315,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
       let text: string | null = null;
       if (t.type === 'text') {
         if (!c.text) continue;
-        text = resolveText(c.text, snapshot.work, { assembled: sf.model?.assembled ?? null }, ctx.format);
+        text = resolveText(c.text, work, { assembled: sf.model?.assembled ?? null }, ctx.format);
         if (text === null) continue; // 데이터가 없으면 숨긴다
       }
       overlays.push({
@@ -307,9 +329,10 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
 }
 
 /** 내보내기의 오디오 믹스 계획 (초 단위). 소리를 끈 클립 · 숨긴 트랙은 뺀다 — 음원이 없어도 무음으로 정상 출력 (ML-021) */
-export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number }[] {
+export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number; loop: boolean }[] {
   const s = (n: number) => n / snapshot.fps;
   return snapshot.tracks.filter((t) => t.type === 'audio' && !t.hidden).flatMap((t) => t.clips.filter((c) => c.assetId && !c.muted && c.audioGain > 0).map((c) => ({
     clipId: c.id, assetId: c.assetId!, startS: s(c.startFrame), offsetS: s(c.inFrame), durationS: s(c.durationFrames), gain: c.audioGain, fadeInS: s(c.fadeInFrames), fadeOutS: s(c.fadeOutFrames),
+    loop: c.loop !== false,
   })));
 }

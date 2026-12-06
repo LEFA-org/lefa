@@ -1,9 +1,9 @@
 // Media Lab v2 · Quick Create (D4 MLQ01 · MLQ02 · MLM02, /studio/media/projects/:id/quick). 주인만 (남의 것 · 없는 것은 404). MEDIA_LAB_V2가 꺼져 있으면 404.
-// 미리보기(evaluate) 옆에 짧은 편집 목록: 템플릿 · 비율 · 길이 · 작품 정보 글자 · 배경 · 음원 · 장면 순서. 편집은 스냅샷 동작(media-quick · ops),
+// 미리보기(evaluate) 옆에 짧은 편집 목록: 템플릿 · 목적(Blank 포함) · 비율 · 길이 · 작품 정보 글자(크기 직접 입력) · 배경 · 음원 · 스토리보드(장면 더하기 · 지우기 · 길이 · 설정). 편집은 스냅샷 동작(media-quick · ops),
 // 되돌리기 · 다시 하기는 history, 저장은 자동(Saved · Saving · Conflict). 화면 전체 — Studio 사이드바 없이 (편집기와 같은 자리)
-// 휴대폰(≤ 760px, MLM02): 미리보기 · 템플릿 줄 · Format · Length · Text · Music 줄(아래 시트) · 아래 고정 Export
+// 휴대폰(≤ 760px, MLM02): 미리보기 · 템플릿 줄 · Format · Length · Scenes · Text · Music 줄(아래 시트) · 아래 고정 Export
 import {
-  ArrowDown, ArrowLeft, ArrowUp, Box as BoxIcon, ChevronRight, Cloud, CloudAlert, Grid3x3, Info, Loader2, Pencil, Redo2, SlidersHorizontal, Undo2, Upload, Scan,
+  ArrowLeft, Box as BoxIcon, ChevronRight, Cloud, CloudAlert, Grid3x3, Info, Loader2, Pencil, Redo2, SlidersHorizontal, Undo2, Upload, Scan,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
@@ -12,7 +12,10 @@ import { renameMediaProject, setMediaProjectMode } from '@/actions/media-project
 import { saveMediaProjectAsCopy } from '@/actions/media-project-save';
 import Link from '@/components/Link';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
-import { QuickPreview, timecode, type PreviewHandle, type QuickFile } from '@/components/media/quick/QuickPreview';
+import { QuickMedia } from '@/components/media/quick/QuickMedia';
+import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
+import { Storyboard } from '@/components/media/quick/Storyboard';
+import { QuickPreview, type PreviewHandle, type QuickFile } from '@/components/media/quick/QuickPreview';
 import { useQuickProject, type QuickProject } from '@/components/media/quick/useQuickProject';
 import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
 import { apiClientLoader } from '@/lib/api';
@@ -24,7 +27,7 @@ import {
   QUICK_BACKGROUNDS, QUICK_BINDINGS, QUICK_LENGTHS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setLength, setMusic, setShown, setWork, shownBindings, type QuickBinding,
 } from '@api/lib/media-quick';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
-import { MEDIA_TEMPLATES, findTemplate, moveScene, sortedScenes, type MediaAspect, type MediaTemplateSlug, type OpError, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
+import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type OpError, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
 import type { load } from '@api/loaders/studio-media-project-quick';
 import '@/styles/media-quick.css';
 
@@ -56,7 +59,8 @@ export default function QuickCreate() {
   const narrow = useNarrow();
   const preview = useRef<PreviewHandle>(null);
   const [title, setTitle] = useState(d.project.title);
-  const [switchTo, setSwitchTo] = useState<MediaTemplateSlug | null>(null);
+  const [switchTo, setSwitchTo] = useState<MediaTemplateSlug | 'blank' | null>(null);
+  const [bounds, setBounds] = useState<Bounds | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [view, setView] = useState({ safeZone: true, grid: false });
   const files = d.files as Record<string, QuickFile>;
@@ -73,10 +77,10 @@ export default function QuickCreate() {
   const leave = async (href: string) => { await q.flush(); router.push(href); };
 
   const switchTemplate = (next: ProjectSnapshot) => {
-    const name = t(findTemplate(next.templateSlug ?? '')?.name ?? '');
+    const tpl = findTemplate(next.templateSlug ?? '');
     q.apply(() => ({ ok: true, snapshot: next }));
     setSwitchTo(null); preview.current?.seek(0);
-    toast({ title: t('Switched to {name}', { name }), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
+    toast({ title: tpl ? t('Switched to {name}', { name: t(tpl.name) }) : t('Started again from one plain scene'), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
   };
   const copyFirst = async (next: ProjectSnapshot) => {
     await q.flush();
@@ -86,7 +90,10 @@ export default function QuickCreate() {
     switchTemplate(next);
   };
 
-  const p = { t, q, s, d, files, edit, leave, base, title, preview, view, setView, pick: (slug: MediaTemplateSlug) => { if (slug !== s.templateSlug) setSwitchTo(slug); }, rename: () => setRenaming(true) };
+  const p = {
+    t, q, s, d, files, edit, leave, base, title, preview, view, setView, bounds, setBounds, rename: () => setRenaming(true),
+    pick: (slug: MediaTemplateSlug | 'blank') => { if (slug !== (s.templateSlug ?? 'blank')) setSwitchTo(slug); },
+  };
   return (
     <div className="lf-mq" data-narrow={narrow || undefined}>
       {narrow ? <Phone {...p} /> : <Desktop {...p} />}
@@ -113,7 +120,7 @@ type P = {
   t: T; q: QuickProject; s: ProjectSnapshot; d: ReturnType<typeof useLoaderData<typeof clientLoader>>; files: Record<string, QuickFile>;
   edit: (op: (x: ProjectSnapshot) => OpResult, key?: string) => void; leave: (href: string) => Promise<void>; base: string; title: string;
   preview: React.RefObject<PreviewHandle | null>; view: { safeZone: boolean; grid: boolean }; setView: (v: { safeZone: boolean; grid: boolean }) => void;
-  pick: (slug: MediaTemplateSlug) => void; rename: () => void;
+  pick: (slug: MediaTemplateSlug | 'blank') => void; rename: () => void; bounds: Bounds | null; setBounds: (b: Bounds | null) => void;
 };
 
 function SaveState({ t, q }: Pick<P, 't' | 'q'>) {
@@ -172,9 +179,9 @@ function LengthPicker({ t, s, edit }: Pick<P, 't' | 's' | 'edit'>) {
 }
 
 /** 작품 정보 글자: 이름 · 창작자 이름 고치기 + 영상에 보일지 */
-function TextFields({ t, s, edit, d }: Pick<P, 't' | 's' | 'edit' | 'd'>) {
+function TextFields({ t, s, edit, d, bounds, compact }: Pick<P, 't' | 's' | 'edit' | 'd' | 'bounds'> & { compact?: boolean }) {
   const shown = shownBindings(s);
-  const has = { title: !!s.work.title, creator: !!s.work.creator, 'part-count': !!s.work.partCount, dimensions: !!s.work.dimensions } satisfies Record<QuickBinding, boolean>;
+  const has = { title: !!s.work.title, creator: !!s.work.creator, 'part-count': !!s.work.partCount, dimensions: sizeSource(s, bounds) !== 'none' } satisfies Record<QuickBinding, boolean>;
   return (
     <div className="lf-stack" style={{ gap: 10 }}>
       <Field label={t('Work name')}><Input value={s.work.title ?? ''} maxLength={120} onChange={(e) => { const v = e.currentTarget.value; edit((x) => setWork(x, { title: v }), 'work-title'); }} placeholder={d.project.model?.title ?? ''} /></Field>
@@ -183,7 +190,8 @@ function TextFields({ t, s, edit, d }: Pick<P, 't' | 's' | 'edit' | 'd'>) {
         {QUICK_BINDINGS.map((b) => (
           <li key={b}>
             <Switch label={t(BINDING_NAME[b])} checked={shown[b]} onChange={(e) => { const on = e.currentTarget.checked; edit((x) => setShown(x, b, on)); }} />
-            {!has[b] && <span className="lf-caption">{b === 'dimensions' ? t('Not in your file. Add it in the Advanced editor to show it.') : b === 'part-count' ? t('Not known for this file.') : t('Empty. Type it in above to show it.')}</span>}
+            {b === 'dimensions' ? <SizeInput s={s} bounds={bounds} edit={edit} {...(compact ? { compact } : {})} />
+              : !has[b] && <span className="lf-caption">{b === 'part-count' ? t('Not known for this file.') : t('Empty. Type it in above to show it.')}</span>}
           </li>
         ))}
       </ul>
@@ -215,28 +223,8 @@ function Backgrounds({ t, s, edit }: Pick<P, 't' | 's' | 'edit'>) {
   );
 }
 
-function Storyboard({ t, s, edit, preview }: Pick<P, 't' | 's' | 'edit' | 'preview'>) {
-  const scenes = sortedScenes(s.scenes);
-  return (
-    <ol className="lf-mq-story" aria-label={t('Storyboard')}>
-      {scenes.map((sc, i) => (
-        <li key={sc.id}>
-          <button type="button" className="lf-mq-story__scene" onClick={() => preview.current?.seek(sc.startFrame)}>
-            <b>{i + 1}. {t(sc.name)}</b><span className="lf-caption">{timecode(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : t('Photo')}</span>
-          </button>
-          <span className="lf-mq-story__move">
-            <IconButton size="sm" variant="ghost" aria-label={t('Move {name} earlier', { name: t(sc.name) })} icon={<ArrowUp size={16} />} disabled={i === 0} onClick={() => edit((x) => moveScene(x, sc.id, i - 1))} />
-            <IconButton size="sm" variant="ghost" aria-label={t('Move {name} later', { name: t(sc.name) })} icon={<ArrowDown size={16} />} disabled={i === scenes.length - 1} onClick={() => edit((x) => moveScene(x, sc.id, i + 1))} />
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Content({ t, d, files, s }: Pick<P, 't' | 'd' | 'files' | 's'>) {
+function Content({ t, d, files, q }: Pick<P, 't' | 'd' | 'files' | 'q'>) {
   const m = d.project.model;
-  const photos = s.assets.filter((a) => a.kind === 'image' && files[a.id]?.url);
   return <>
     {m && (
       <div className="lf-mq-content">
@@ -245,10 +233,7 @@ function Content({ t, d, files, s }: Pick<P, 't' | 'd' | 'files' | 's'>) {
           <span className="lf-caption">{[m.version ? t('3D model v{n}', { n: m.version }) : t('3D model'), t('read-only copy')].join(' · ')}</span></span>
       </div>
     )}
-    {photos.length > 0 && <>
-      <h2 className="lf-mq-h">{t('Photos and videos')}</h2>
-      <ul className="lf-mq-photos">{photos.map((a) => <li key={a.id}><img src={files[a.id]!.url!} alt={files[a.id]!.name || t('Photo')} /></li>)}</ul>
-    </>}
+    <QuickMedia projectId={d.project.id} files={files} q={q} />
   </>;
 }
 
@@ -281,8 +266,9 @@ function Desktop(p: P) {
         <TemplateCards {...p} />
         <p className="lf-caption">{t('Your edits stay when you change the template. You’ll be asked first.')}</p>
         <h2 className="lf-mq-h">{t('What is it for?')}</h2>
-        <div className="lf-mq-chips">
+        <div className="lf-mq-chips" role="group" aria-label={t('What is it for?')}>
           {MEDIA_TEMPLATES.map((x) => <Chip key={x.slug} selected={tpl?.purpose === x.purpose} aria-pressed={tpl?.purpose === x.purpose} onClick={() => p.pick(x.slug)}>{t(PURPOSE_NAME[x.purpose])}</Chip>)}
+          <Chip selected={!s.templateSlug} aria-pressed={!s.templateSlug} onClick={() => p.pick('blank')}>{t('Blank')}</Chip>
         </div>
         <h2 className="lf-mq-h">{t('Aspect ratio')}</h2>
         <AspectPicker {...p} />
@@ -294,7 +280,7 @@ function Desktop(p: P) {
           <Button size="sm" variant={view.grid ? 'soft' : 'ghost'} aria-pressed={view.grid} leadingIcon={<Grid3x3 size={14} />} onClick={() => setView({ ...view, grid: !view.grid })}>{t('Grid')}</Button>
           <Button size="sm" variant={view.safeZone ? 'soft' : 'ghost'} aria-pressed={view.safeZone} leadingIcon={<Scan size={14} />} onClick={() => setView({ ...view, safeZone: !view.safeZone })}>{t('Safe zone')}</Button>
         </div>
-        <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={view.safeZone} grid={view.grid} />
+        <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={view.safeZone} grid={view.grid} onModel={p.setBounds} />
       </main>
       <aside className="lf-mq-side lf-mq-side--right" aria-label={t('Content')}>
         <h2 className="lf-mq-h">{t('Content')}</h2>
@@ -306,7 +292,7 @@ function Desktop(p: P) {
         <h2 className="lf-mq-h">{t('Music')}</h2>
         <MusicPicker {...p} />
         <h2 className="lf-mq-h">{t('Storyboard')}</h2>
-        <Storyboard {...p} />
+        <Storyboard s={s} edit={p.edit} preview={preview} files={p.files} cover={p.d.project.cover} />
         <Link href={`${base}/edit`} className="ult-button lf-mq-advanced" data-variant="secondary" data-size="md" onClick={(e) => { e.preventDefault(); void leave(`${base}/edit`); }}>
           <span className="ult-button__icon" aria-hidden><SlidersHorizontal size={16} /></span><span className="ult-button__label">{t('Customize in Advanced editor')}</span>
         </Link>
@@ -315,7 +301,7 @@ function Desktop(p: P) {
   </>;
 }
 
-type Sheet = 'format' | 'length' | 'text' | 'music' | null;
+type Sheet = 'format' | 'length' | 'scenes' | 'text' | 'music' | null;
 function Phone(p: P) {
   const { t, q, s, leave, base, title, preview } = p;
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -324,10 +310,12 @@ function Phone(p: P) {
   const music = musicOf(s);
   const rows: [Exclude<Sheet, null>, string, string][] = [
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
+    ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
     ['text', t('Text'), textLine], ['music', t('Music'), music ? p.files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<Exclude<Sheet, null>, ReactNode> = {
-    format: <AspectPicker {...p} />, length: <LengthPicker {...p} />, text: <TextFields {...p} />,
+    format: <AspectPicker {...p} />, length: <LengthPicker {...p} />, text: <TextFields {...p} compact />,
+    scenes: <Storyboard s={s} edit={p.edit} preview={preview} files={p.files} cover={p.d.project.cover} compact />,
     music: <><MusicPicker {...p} /><h3 className="lf-mq-h">{t('Background')}</h3><Backgrounds {...p} /></>,
   };
   return <>
@@ -337,7 +325,7 @@ function Phone(p: P) {
       <IconButton aria-label={t('Undo')} variant="ghost" icon={<Undo2 size={20} />} disabled={!q.canUndo} onClick={q.undo} />
     </header>
     <div className="lf-mq-phone">
-      <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={false} grid={false} compact />
+      <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={false} grid={false} compact onModel={p.setBounds} />
       <SaveState t={t} q={q} />
       <h2 className="lf-mq-h">{t('Template')}</h2>
       <TemplateCards {...p} row />

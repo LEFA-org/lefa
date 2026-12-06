@@ -5,7 +5,7 @@
 // 위 막대: 이름 바꾸기(저장과 같은 revision 규칙 — flush 뒤 rename, rebase) · 비율 · Export(+ 메뉴: 영상 · 지금 프레임 스틸 → /export?kind=image&frame=).
 // 이 편집기를 열면 프로젝트의 mode를 'advanced'로 기억한다 (다음에 개요에서 이 편집기가 먼저)
 // 휴대폰(EDITOR_CONFIG.phoneMaxWidth 아래): 미리보기 · 장면 줄 · 고른 장면의 길이 · 배경 · 전환 · 아래 시트(Text · Audio · Templates · Media) — 타임라인 · 키프레임은 "컴퓨터에서" 안내
-import { ArrowLeft, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, Copy, Grid3x3, Loader2, Pause, Pencil, Play, Plus, Redo2, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Undo2, Upload, X, Monitor, RectangleHorizontal } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, Copy, Grid3x3, Link2, Loader2, Pause, Pencil, Play, Plus, Redo2, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Undo2, Upload, X, Monitor, RectangleHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, Dialog, IconButton, Tab, TabList, TabPanel, Tabs, Tooltip, useToast } from 'ultima-ds';
@@ -14,7 +14,10 @@ import { saveMediaProjectAsCopy } from '@/actions/media-project-save';
 import Link from '@/components/Link';
 import { EditorPanel } from '@/components/media/editor/EditorPanel';
 import { ExportMenu, RenameDialog } from '@/components/media/editor/ProjectBar';
+import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { EditorRail, EffectsDrawer, MediaDrawer, TemplatesDrawer, type RailDrawer } from '@/components/media/editor/Rail';
+import { ElementsDrawer } from '@/components/media/editor/ElementsDrawer';
+import '@/styles/media-w1b.css';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
 import { PANEL_LABEL, PANEL_TABS, type EditorOp, type EditorPanelProps, type OpOutcome, type PanelTab } from '@/components/media/editor/panels';
@@ -127,7 +130,7 @@ function MediaEditor({ d }: { d: Data }) {
   useEffect(() => {
     const sel = ed.selection;
     if (sel?.kind === 'animation') setTab('model');
-    else if (sel?.kind === 'clip') { const type = s.tracks.find((x) => x.id === sel.trackId)?.type; if (type === 'text' || type === 'audio') setTab(type); }
+    else if (sel?.kind === 'clip') { const type = s.tracks.find((x) => x.id === sel.trackId)?.type; if (type === 'text' || type === 'audio') setTab(type); else if (type === 'overlay') setDrawer('elements'); }
   }, [ed.selection]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 고른 장면이 바뀌면 재생 헤드를 그 장면으로 (이미 그 안이면 그대로)
@@ -225,7 +228,7 @@ function MediaEditor({ d }: { d: Data }) {
     <ChangeTemplateDialog snapshot={s} target={switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
     {renaming && <RenameDialog title={title} onClose={() => setRenaming(false)} onSave={rename} />}
   </>;
-  const media = (compact?: boolean) => <MediaDrawer snapshot={s} project={panelProps.project} sceneId={current.id} sceneLabel={sceneLabel} dispatch={panelDispatch} {...(compact ? { compact } : {})} />;
+  const media = (compact?: boolean) => <MediaDrawer snapshot={s} project={panelProps.project} sceneId={current.id} sceneLabel={sceneLabel} dispatch={panelDispatch} flush={ed.flush} {...(compact ? { compact } : {})} />;
 
   if (phone) return (
     <div className="lf-mle lf-mle--phone" data-theme="dark">
@@ -262,6 +265,7 @@ function MediaEditor({ d }: { d: Data }) {
             <PhoneSheet t={t} panel={panelProps} extra={{
               templates: (close) => <TemplatesDrawer snapshot={s} compact onPick={(slug) => { close(); setSwitchTo(slug); }} />,
               media: () => media(true),
+              elements: () => <ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} />,
             }} />
           </div>
         </section>
@@ -270,6 +274,10 @@ function MediaEditor({ d }: { d: Data }) {
           <div className="lf-stack" style={{ gap: 4 }}>
             <b>{t('Timeline and keyframes need a bigger screen')}</b>
             <span className="lf-caption">{t('You can reorder scenes, change lengths and text here. Open the project on a computer for the full editor.')}</span>
+            {/* MLST "Feature not on phones": 컴퓨터에서 열 주소를 복사한다 (공유가 아니다 — 주인만 열린다) */}
+            <div><Button size="sm" variant="secondary" leadingIcon={<Link2 size={14} />} data-testid="copy-editor-link"
+              onClick={() => { void navigator.clipboard?.writeText(`${location.origin}/studio/media/projects/${p.id}/edit`).then(() => toast({ title: t('Link copied'), tone: 'success' }), () => toast({ title: t('Couldn’t copy the link. Open Media on your computer instead.'), tone: 'info' })); }}>
+              {t('Copy a link to open on my computer')}</Button></div>
           </div>
         </div>
       </main>
@@ -288,6 +296,7 @@ function MediaEditor({ d }: { d: Data }) {
         <nav aria-label={t('Breadcrumb')} className="lf-mle-crumbs"><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>/</span></nav>
         <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
         <Tooltip content={t('Rename')}><IconButton size="sm" variant="ghost" aria-label={t('Rename')} icon={<Pencil size={14} />} onClick={() => setRenaming(true)} /></Tooltip>
+        <span className="lf-mw1d-state" data-testid="project-state">{projectStatusTag(t, d.state)}</span>
         <div className="lf-mle-top__mid">
           <SaveBadge state={ed.state} t={t} />
           <Tooltip content={t('Undo')}><IconButton size="sm" variant="ghost" aria-label={t('Undo')} aria-keyshortcuts="Control+Z Meta+Z" icon={<Undo2 size={16} />} onClick={ed.undo} disabled={!ed.canUndo} /></Tooltip>
@@ -310,6 +319,7 @@ function MediaEditor({ d }: { d: Data }) {
         <EditorRail drawer={drawer} onDrawer={setDrawer} onTab={setTab} />
         {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} onPick={setSwitchTo} /></aside>}
         {drawer === 'media' && <aside className="lf-mle-side" aria-label={t('Media')}>{media()}</aside>}
+        {drawer === 'elements' && <aside className="lf-mle-side" aria-label={t('Elements')}><ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} /></aside>}
         {drawer === 'effects' && <aside className="lf-mle-side" aria-label={t('Effects')}><EffectsDrawer snapshot={s} dispatch={panelDispatch} /></aside>}
         {drawer === 'scenes' && <aside className="lf-mle-side" aria-labelledby="ed-scenes">
           <h2 id="ed-scenes" className="lf-mle-h2">{t('Scenes')}</h2>
@@ -320,7 +330,7 @@ function MediaEditor({ d }: { d: Data }) {
                   <span className="lf-mle-scene__thumb" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
                   <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
                     <b className="lf-clamp1">{i + 1}. {t(sc.name)}</b>
-                    <span className="lf-caption">{clock(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : t('Photo')}</span>
+                    <span className="lf-caption">{clock(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : s.assets.find((a) => a.id === sc.assetRefs[0])?.kind === 'video' ? t('Video') : t('Photo')}</span>
                   </span>
                 </button>
               </li>
@@ -392,8 +402,8 @@ function Banners({ ed, t }: { ed: EditorStore; t: T }) {
 /** 휴대폰: 패널과 레일 항목을 아래 시트로 (Text · Audio · Camera · Model · Templates · Media). Esc · 바깥 누르기로 닫는다, 닫으면 연 버튼으로 초점을 돌린다 */
 /** 휴대폰에서 고치는 것: 장면(위 카드) · 글자 · 음악 · 템플릿 · 장면에 넣을 사진 · 카메라 · 모델 애니메이션 (MLM03 — 타임라인은 컴퓨터에서) */
 const PHONE_TABS: PanelTab[] = ['text', 'audio', 'camera', 'model'];
-type PhoneExtra = 'templates' | 'media';
-const PHONE_EXTRA: [PhoneExtra, string][] = [['templates', 'Templates'], ['media', 'Media']];
+type PhoneExtra = 'templates' | 'media' | 'elements';
+const PHONE_EXTRA: [PhoneExtra, string][] = [['templates', 'Templates'], ['media', 'Media'], ['elements', 'Elements']];
 function PhoneSheet({ t, panel, extra }: { t: T; panel: Omit<EditorPanelProps, 'compact'>; extra: Record<PhoneExtra, (close: () => void) => ReactNode> }) {
   const [open, setOpen] = useState(false); const [tab, setTab] = useState<PanelTab | PhoneExtra>('text');
   const opener = useRef<HTMLButtonElement>(null); const sheet = useRef<HTMLDivElement>(null);

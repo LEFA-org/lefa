@@ -1,6 +1,6 @@
 // 내 데이터 내보내기 (Figma A01 · Account & privacy, Data download ready).
 // 요청하면 워커가 zip을 만든다: lefa-data.json(계정 · 프로필 · 작품 · 버전 · 게시물 · 댓글 · 팔로우 · 저장 · 부품 목록 · 주문 · Media Lab 프로젝트) + 사진 · 원본 파일.
-// Media Lab 프로젝트는 설정 · 장면 그래프(snapshot) · 파일 목록(이름 · 종류 · 크기) · 내보낸 기록만 — 결과 영상 · 이미지는 서버에 없다 (만든 기기에만)
+// Media Lab 프로젝트는 설정 · 장면 그래프(snapshot) · 파일 목록(이름 · 종류 · 크기 — 사진 · 동영상 · 음원) · 내보낸 기록만 — 결과 영상 · 이미지는 서버에 없다 (만든 기기에만)
 // 다 되면 메일로 알리고 7일 동안 Settings에서 받는다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';
@@ -11,6 +11,7 @@ import { dataExports, jobs, users } from '@lefa/db';
 import { db } from './db';
 import { sendMailSoft } from './outbox';
 import { remove, storagePath } from './storage';
+import { MEDIA_LAB_ORIGIN } from './visibility';
 
 export const EXPORT_DAYS = 7;
 type Row = Record<string, unknown>;
@@ -58,14 +59,17 @@ export async function buildExport(exportId: string): Promise<void> {
   try {
     const files: { path: string; key: string }[] = [];
     const [profile] = await q(sql`select handle, display_name, bio, location, links from profiles where user_id = ${uid}`);
-    const projects = await q(sql`select id, title, description, category, tags, kind, status, created_at, published_at from projects where owner_id = ${uid} order by created_at`);
-    for (const p of projects) {
-      const dir = `projects/${safe(String(p.title))}-${String(p.id).slice(0, 8)}`;
+    // Media Lab에 올린 모델 파일(숨은 작품, origin media_lab)은 작품과 따로 — mediaLabUploads · media-lab-uploads/ 폴더
+    const all = await q(sql`select id, title, description, category, tags, kind, status, origin, created_at, published_at from projects where owner_id = ${uid} order by created_at`);
+    for (const p of all) {
+      const dir = `${p.origin === MEDIA_LAB_ORIGIN ? 'media-lab-uploads' : 'projects'}/${safe(String(p.title))}-${String(p.id).slice(0, 8)}`;
       const revs = await q(sql`select number, label, status, created_at, source_file_key, source_file_name from revisions where project_id = ${p.id} order by number`);
       p.versions = revs.map((r) => { const path = `${dir}/v${r.number}-${safe(String(r.source_file_name ?? 'model'))}`; files.push({ path, key: String(r.source_file_key) }); return { number: r.number, label: r.label, status: r.status, createdAt: r.created_at, file: path }; });
       const photos = await q(sql`select m.id, m.storage_key from project_media pm join media m on m.id = pm.media_id where pm.project_id = ${p.id} order by pm.position`);
       p.photos = photos.map((m) => { const path = `${dir}/photos/${m.id}.${String(m.storage_key).split('.').pop()}`; files.push({ path, key: String(m.storage_key) }); return path; });
     }
+    const projects = all.filter((p) => p.origin !== MEDIA_LAB_ORIGIN).map(({ origin: _o, ...p }) => p);
+    const mediaLabUploads = all.filter((p) => p.origin === MEDIA_LAB_ORIGIN).map(({ id, title, versions, created_at }) => ({ id, title, versions, created_at }));
     const posts = await q(sql`select id, kind, body, visibility, project_id, created_at from posts where author_id = ${uid} order by created_at`);
     for (const p of posts) {
       const photos = await q(sql`select m.id, m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = ${p.id} order by pm.position`);
@@ -93,7 +97,7 @@ export async function buildExport(exportId: string): Promise<void> {
       orders: await q(sql`select order_no, state, parts_krw, shipping_krw, total_krw, ship_name, ship_phone, ship_address, created_at, paid_at,
         coalesce((select jsonb_agg(jsonb_build_object('type', ev.type, 'to', ev.to_state, 'at', ev.created_at) order by ev.created_at) from order_events ev where ev.order_id = o.id), '[]') as history
         from customer_orders o where o.buyer_id = ${uid} order by created_at`),
-      mediaProjects,
+      mediaProjects, mediaLabUploads,
     };
 
     const key = `exports/${uid}/${exportId}.zip`;
@@ -104,7 +108,7 @@ export async function buildExport(exportId: string): Promise<void> {
     const zip = new Zip((err, chunk, final) => { if (err) { ws.destroy(err); return; } ws.write(chunk); if (final) ws.end(); });
     const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
     const readme = new ZipPassThrough('README.txt'); zip.add(readme);
-    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files and what you exported; the finished videos and images stay on the device that made them).\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, and photos/ the pictures.\n'), true);
+    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files and what you exported; the finished videos and images stay on the device that made them). mediaLabUploads lists the model files you uploaded in Media Lab.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, and media-lab-uploads/ the model files you uploaded in Media Lab.\n'), true);
     for (const f of files) {
       const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
       if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다

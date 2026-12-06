@@ -28,3 +28,18 @@ export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...im
 // Media Lab v2 Camera · Model 패널 (한 줄씩 덧붙인다)
 import { mediaEditorCamera } from './ko/media-editor-camera';
 Object.assign(ko, mediaEditorCamera);
+// Media Lab v2 음원 올리기 · 되풀이 (한 줄씩 덧붙인다)
+import { mediaAudio } from './ko/media-audio';
+Object.assign(ko, mediaAudio);
+// Media Lab v2 · 만든 뒤 파일 더하기 · 영상 장면 · Elements (W1B)
+import { mediaW1b } from './ko/media-w1b';
+Object.assign(ko, mediaW1b);
+// Media Lab v2 · Quick Create 스토리보드 · 크기 글자 · 다시 배치 (W1C)
+import { mediaW1c } from './ko/media-w1c';
+Object.assign(ko, mediaW1c);
+// Media Lab v2 뷰포트 도구 · 조명 (W1A)
+import { mediaW1a } from './ko/media-w1a';
+Object.assign(ko, mediaW1a);
+// Media Lab v2 프로젝트 상태 · 진입 · 오류 화면 (W1D)
+import { mediaW1d } from './ko/media-w1d';
+Object.assign(ko, mediaW1d);

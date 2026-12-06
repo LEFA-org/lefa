@@ -28,3 +28,18 @@ export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...im
 // Media Lab v2 Camera · Model パネル (1行ずつ追加)
 import { mediaEditorCamera } from './ja/media-editor-camera';
 Object.assign(ja, mediaEditorCamera);
+// Media Lab v2 音楽のアップロード · 繰り返し (1行ずつ追加)
+import { mediaAudio } from './ja/media-audio';
+Object.assign(ja, mediaAudio);
+// Media Lab v2 · 만든 뒤 파일 더하기 · 영상 장면 · Elements (W1B)
+import { mediaW1b } from './ja/media-w1b';
+Object.assign(ja, mediaW1b);
+// Media Lab v2 · Quick Create ストーリーボード · サイズ表示 · 再配置 (W1C)
+import { mediaW1c } from './ja/media-w1c';
+Object.assign(ja, mediaW1c);
+// Media Lab v2 ビューポートツール · 照明 (W1A)
+import { mediaW1a } from './ja/media-w1a';
+Object.assign(ja, mediaW1a);
+// Media Lab v2 プロジェクトの状態 · 入口 · エラー画面 (W1D)
+import { mediaW1d } from './ja/media-w1d';
+Object.assign(ja, mediaW1d);

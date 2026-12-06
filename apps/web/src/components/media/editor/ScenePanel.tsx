@@ -1,6 +1,6 @@
 // 편집기 Inspector "Scene" 탭 (D4 MLE01 오른쪽 · MLM03 휴대폰 카드): 고른 장면의 이름 · 길이(Timing) · 보이는 것(Source: 모델 · 사진) · 배경과 템플릿 모습(Look) · 들어오는 전환 · 이 장면의 안전영역.
 // 바꾸는 것은 모두 dispatch(op) — 한 번이 되돌리기 한 단계, 자동 저장. 규칙(길이 · 전환 한도 · 자산)은 media-scene ops · media-editor-scene이 지킨다.
-// compact(휴대폰 시트 · 카드): MLM03처럼 길이 · 배경 · 전환 세 줄, 44px 목표. 조명(Lighting)은 그리는 곳이 아직 없어 넣지 않는다 (바꿔도 화면이 같은 설정은 보이지 않는다)
+// compact(휴대폰 시트 · 카드): MLM03처럼 길이 · 배경 · 조명 · 전환, 44px 목표. 조명(ML-018)은 프리셋 · 밝기 · 방향 · 초기화 — 미리보기 · 내보내기가 같은 빛(media-scene lighting)으로 그린다
 import { createContext, useContext, useId, useState } from 'react';
 import { Button, Field, Input, NativeSelect, Switch } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
@@ -12,6 +12,8 @@ import {
   type MediaBackground, type MediaTemplateSlug, type ProjectSnapshot, type Scene, type TransitionType,
 } from '@api/lib/media-scene';
 import { clock } from './time';
+import { MediaClipFields } from './MediaClipFields';
+import { LightingRows, LightingSelect } from './LightingControls';
 import type { EditorOp, EditorPanelProps, EditorSelection } from './panels';
 
 export const TRANSITION_NAME: Record<TransitionType, string> = { cut: 'Cut', fade: 'Fade', 'cross-dissolve': 'Dissolve', slide: 'Slide', zoom: 'Zoom' };
@@ -31,7 +33,7 @@ export function panelScene(s: ProjectSnapshot, sel: EditorSelection, frame: numb
 /** "Elephant v4" · 사진 이름 (작품에서 가져온 사진은 이름이 없다 → "Photo 2") */
 export const choiceName = (t: T, c: AssetChoice, all: AssetChoice[]) => c.kind === 'model'
   ? (c.version ? t('{name} v{n}', { name: c.name, n: c.version }) : c.name)
-  : c.name || t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 });
+  : c.name || (c.kind === 'video' ? t('Video {n}', { n: all.filter((x) => x.kind === 'video').indexOf(c) + 1 }) : t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 }));
 
 export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, compact }: EditorPanelProps) {
   const t = useT(); const uid = useId(); const view = useContext(SceneViewContext);
@@ -67,6 +69,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
       <dd><NativeSelect id={id('bg')} value={sc.environment.background} onChange={(e) => setBackground(e.currentTarget.value as MediaBackground)}>
         {SCENE_BACKGROUNDS.map((b) => <option key={b} value={b}>{t(BG_NAME[b])}</option>)}
       </NativeSelect></dd>
+      <dt><label htmlFor={id('light')}>{t('Lighting')}</label></dt><dd><LightingSelect id={id('light')} scene={sc} update={update} /></dd>
       <dt><label htmlFor={id('tr')}>{t('Transition in')}</label></dt><dd>{transitionType}</dd>
     </dl>
   );
@@ -104,6 +107,8 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
           </div>
           {sourceItem?.kind === 'model' && <p className="lf-caption lf-mle-scn-note">{sourceItem.version ? t('A read-only copy of v{n}. Your work isn’t changed.', { n: sourceItem.version }) : t('A read-only copy. Your work isn’t changed.')}</p>}
           {sourceItem?.kind === 'image' && sourceItem.url && <img className="lf-mle-scn-thumb" src={sourceItem.url} alt="" />}
+          {sourceItem?.kind === 'video' && sourceItem.poster && <img className="lf-mle-scn-thumb" src={sourceItem.poster} alt="" />}
+          {sc.kind === 'media' && sourceItem && sourceItem.kind !== 'model' && <MediaClipFields snapshot={s} scene={sc} video={sourceItem.kind === 'video'} durationS={sourceItem.durationS ?? null} dispatch={dispatch} />}
         </> : <p className="lf-caption lf-mle-scn-note">{t('This project has no 3D model or photos ready yet.')}</p>}
       </section>
 
@@ -117,6 +122,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
             ))}
           </div>
         </div>
+        <LightingRows id={id('light')} scene={sc} update={update} />
         <div className="lf-mle-scn-row"><label htmlFor={id('look')}>{t('Template look')}</label>
           <span className="lf-mle-scn-pair">
             <NativeSelect id={id('look')} value={look || current || ''} onChange={(e) => setLook(e.currentTarget.value as MediaTemplateSlug)}>

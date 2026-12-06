@@ -1,4 +1,4 @@
-import { AlertTriangle, Archive, CircleHelp, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, CircleHelp, Clapperboard, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { Alert, Breadcrumb, Button, IconButton, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
@@ -77,7 +77,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 export default function EditProject() {
   const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
-  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor;
+  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2;
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
   const [touring, setTouring] = useState(false);
   useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -240,6 +240,8 @@ export default function EditProject() {
           <StatusTag status={p.status} />{pending && <Tag color="warning" dot>{t.plural(pending.count, 'unpublished change')}</Tag>}
           <Tag color="neutral" dot={false} className="lf-hide-mobile">{published ? t(p.visibility === 'unlisted' ? 'Link-only' : 'Public') : t('Private')}</Tag>
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
+          {/* Media Lab v2 (켜져 있을 때): 이 작품으로 영상 프로젝트 만들기 (?source=work&work=) */}
+          {mediaV2 && <span className="lf-hide-mobile"><LinkButton href={`/studio/media/new?source=work&work=${p.id}`} size="sm" icon={<Clapperboard size={16} />}>{t('Make a video')}</LinkButton></span>}
         </div>
       </div>
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}

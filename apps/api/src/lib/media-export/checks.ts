@@ -22,17 +22,25 @@ export type ExportCheckInput = {
   /** 프로젝트 fps */
   fps: number;
   requested: { format: ExportFormatChoice; quality: ExportQuality; fps: number };
-  assets: { id: string; kind: ExportAssetKind; status: ExportAssetStatus; name: string }[];
+  assets: ({ id: string; kind: ExportAssetKind; status: ExportAssetStatus; name: string } & ClipInfo)[];
   /** aspect가 있으면 그 비율의 배치에만 해당 (없으면 모든 비율). label은 "Title" · "CTA"처럼 화면에 보이는 이름 */
   text: { id: string; box: TextBox; aspect?: MediaAspect | null; label?: string }[];
   /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
   model: { version: number; lockedVersion: number | null; newerVersionExists: boolean } | null;
+  /** present = 소리가 나는 음원 클립이 하나라도 있다 (숨긴 트랙 · 끈 클립 · 소리 0은 빼고 — 내보내기 믹스와 같은 기준). 있으면 권리 확인 · 음원 인코딩이 필요하다 */
   audio: { present: boolean; rightsConfirmed: boolean };
   /** detectCapability()의 결과. 아직 모르면 null (경고만) */
   capability: ExportCapability | null;
   /** 이번 달 한도에 닿았는지 (서버 mediaUsage). limit은 "[N] videos" 문구에 */
   quota?: { reached: boolean; limit?: number | null };
 };
+
+/** 영상 클립이면 파일 머리에서 읽은 코덱 · 크기 (모르면 없음), trimPastEnd = 장면이 원본 끝보다 뒤에서 시작하게 잘랐다 */
+export type ClipInfo = { codec?: string | null; width?: number | null; height?: number | null; trimPastEnd?: boolean };
+/** 브라우저가 풀 수 있는 영상 코덱 (MP4: H.264 · AV1 · VP9, WebM: VP8 · VP9 · AV1). 모르는 코덱(HEVC · ProRes 등)은 내보낼 때 그릴 수 없다 */
+export const PLAYABLE_CODECS = /^(avc1|avc3|av01|vp08|vp09|V_VP8|V_VP9|V_AV1|V_MPEG4\/ISO\/AVC)$/i;
+/** 이보다 큰 영상은 브라우저가 프레임마다 풀기에 무겁다 (4K). TBD — 사람이 정하지 않은 임시값 */
+export const MAX_CLIP_PIXELS = 3840 * 2160;
 
 export type CheckState = 'ok' | 'warn' | 'error';
 export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
@@ -90,6 +98,15 @@ function fileChecks(i: ExportCheckInput): CheckItem[] {
     else if (a.kind === 'model') out.push({ ...base, title: 'The 3D model is still converting', detail: 'Export unlocks when it’s ready. You can keep editing meanwhile.', blocker: 'Wait for the 3D model to finish converting.' });
     else out.push({ ...base, title: '{name} is still uploading', detail: 'Export unlocks when it’s ready.', blocker: 'Wait for the upload to finish.' });
   }
+  // 영상 클립: 브라우저가 풀 수 없는 형식 · 너무 큰 화면 · 원본 끝 뒤로 자른 곳
+  for (const a of i.assets) {
+    if (a.kind !== 'video' || a.status !== 'ready') continue;
+    const params: CopyParams = { name: safeText(a.name, 60) || 'A file' };
+    const base = { id: `files:${a.id}`, check: 'files' as const, params, action: { kind: 'replace_asset' as const, label: 'Replace', targetId: a.id } };
+    if (a.codec && !PLAYABLE_CODECS.test(a.codec)) out.push({ ...base, state: 'error', title: 'We can’t use the video clip {name}', detail: 'Its format can’t be played in a browser. Save it as an H.264 MP4 or a WebM and add it again.', blocker: 'Replace the video clip that can’t be played first.' });
+    else if (a.width && a.height && a.width * a.height > MAX_CLIP_PIXELS) out.push({ ...base, state: 'error', title: 'The video clip {name} is too large', detail: 'Clips can be up to 4K (3840 × 2160). Save a smaller copy and add it again.', blocker: 'Replace the video clip that’s too large first.' });
+    else if (a.trimPastEnd) out.push({ ...base, state: 'warn', title: 'The video clip {name} starts after its end', detail: 'The scene shows its last frame. Move the trim start earlier in the Scene panel.' });
+  }
   if (out.length) return out;
   const counts: Partial<Record<ExportAssetKind, number>> = {};
   for (const a of i.assets) counts[a.kind] = (counts[a.kind] ?? 0) + 1;
@@ -140,6 +157,17 @@ function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
   const still = { kind: 'set_format' as const, label: 'Save a still image', value: 'png' };
   if (c.mp4.max === 'none' && !c.webm) {
     return { ...base, state: 'error', title: c.mobile ? 'This device can’t make videos' : 'This browser can’t make videos', detail: 'Save a still image instead, or use Chrome or Edge on a computer.', params: {}, action: still, blocker: 'Save a still image instead.' };
+  }
+  // 음악을 쓰면: 실제로 만들 상자(scene-render와 같은 고르기 — 고른 WebM이 되면 WebM, 아니면 MP4가 되면 MP4)에 소리를 넣을 수 있어야 한다.
+  // 안 되면 만들다가 실패하지 않게 미리 막는다 (O8: Safari 26 전에는 AudioEncoder가 없다)
+  if (i.audio.present) {
+    const out = f === 'webm' && c.webm ? 'webm' : c.mp4.max !== 'none' ? 'mp4' : 'webm';
+    if (!c.audio[out]) {
+      const webmOk = out === 'mp4' && c.webm && c.audio.webm;
+      return webmOk
+        ? { ...base, state: 'error', title: 'This browser can’t add music to an MP4', detail: 'It can make a WebM video with the music instead.', params: {}, action: { kind: 'set_format', label: 'Make WebM', value: 'webm' }, blocker: 'Make a WebM video instead.' }
+        : { ...base, state: 'error', title: c.mobile ? 'This device can’t add music to videos' : 'This browser can’t add music to videos', detail: 'Take the music out in the editor, save a still image, or use Chrome or Edge on a computer.', params: {}, action: still, blocker: 'Take the music out or save a still image first.' };
+    }
   }
   if (f === 'webm' && !c.webm) {
     return { ...base, state: 'warn', title: 'This browser can’t make WebM', detail: 'It can make an MP4 video instead.', params: {}, action: { kind: 'set_format', label: 'Make MP4', value: 'mp4' } };

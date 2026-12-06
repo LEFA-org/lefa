@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MEDIA_ASPECTS } from '../src/lib/media-config';
 import { EXPORT_LIMITS, SNS_SAFE_ZONES, fillCopy, outsideEdges, runExportChecks, type CheckItem, type ExportCapability, type ExportCheckInput } from '../src/lib/media-export';
 
-const chrome: ExportCapability = { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, reasons: [] };
+const chrome: ExportCapability = { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] };
 const base = (over: Partial<ExportCheckInput> = {}): ExportCheckInput => ({
   aspect: '9:16', durationFrames: 600, fps: 30,
   requested: { format: 'mp4', quality: '1080p', fps: 30 },
@@ -101,6 +101,32 @@ describe('export checks', () => {
     expect(detail(byCheck(still.items, 'browser')[0]!)).toBe('PNG, 1080 × 1920');
   });
 
+  it('music needs a browser that can encode it into the box it will make — refused up front with a way out', () => {
+    const noMusic: ExportCapability = { ...chrome, audio: { mp4: false, webm: false } };
+    // Safari before 26: video yes, music no → error with “save a still image”; without music the same browser is fine
+    const safari = byCheck(runExportChecks(base({ capability: { ...noMusic, webm: false } })).items, 'browser')[0]!;
+    expect([safari.state, safari.title, safari.action?.kind, safari.action?.value]).toEqual(['error', 'This browser can’t add music to videos', 'set_format', 'png']);
+    expect(safari.detail).toBe('Take the music out in the editor, save a still image, or use Chrome or Edge on a computer.');
+    expect(byCheck(runExportChecks(base({ capability: { ...noMusic, webm: false }, audio: { present: false, rightsConfirmed: false } })).items, 'browser')[0]!.state).toBe('ok');
+    const blocked = runExportChecks(base({ capability: noMusic }));
+    expect(blocked.canStart).toBe(false);
+    expect(fillCopy(blocked.blocker!.text)).toBe('Take the music out or save a still image first.');
+    // a phone or tablet says “this device”
+    expect(text(byCheck(runExportChecks(base({ capability: { ...noMusic, mobile: true, mp4: { max: '720p' } } })).items, 'browser')[0]!)).toBe('This device can’t add music to videos');
+    // music only in WebM: MP4 is refused with “Make WebM”, WebM goes through
+    const webmOnly: ExportCapability = { ...chrome, audio: { mp4: false, webm: true } };
+    const mp4 = byCheck(runExportChecks(base({ capability: webmOnly })).items, 'browser')[0]!;
+    expect([mp4.state, mp4.title, mp4.action?.label, mp4.action?.value]).toEqual(['error', 'This browser can’t add music to an MP4', 'Make WebM', 'webm']);
+    expect(byCheck(runExportChecks(base({ capability: webmOnly, requested: { format: 'webm', quality: '1080p', fps: 30 } })).items, 'browser')[0]!.state).toBe('ok');
+    // WebM picked but not possible: the export falls back to MP4 — so MP4 music is what counts
+    const fallback = runExportChecks(base({ capability: { ...chrome, webm: false, audio: { mp4: false, webm: false } }, requested: { format: 'webm', quality: '1080p', fps: 30 } }));
+    expect(byCheck(fallback.items, 'browser')[0]!.state).toBe('error');
+    // MP4 not possible here: the export makes WebM — WebM music is enough
+    expect(byCheck(runExportChecks(base({ capability: { ...webmOnly, mp4: { max: 'none' } } })).items, 'browser')[0]!.state).toBe('warn');
+    // stills never need music encoding
+    expect(byCheck(runExportChecks(base({ capability: noMusic, requested: { format: 'png', quality: '1080p', fps: 30 } })).items, 'browser')[0]!.state).toBe('ok');
+  });
+
   it('model version: locked is ok; a newer version is information, not a warning', () => {
     const r = runExportChecks(base({ model: { version: 5, lockedVersion: 4, newerVersionExists: true } }));
     const [m] = byCheck(r.items, 'model_version');
@@ -127,7 +153,7 @@ describe('export checks', () => {
     // 아직 모른다 → 경고만
     expect(byCheck(runExportChecks(base({ capability: null })).items, 'browser')[0]!.state).toBe('warn');
     // WebGL2가 없으면 3D가 있는 프로젝트는 막는다
-    const gl = runExportChecks(base({ capability: { mp4: { max: 'none' }, webm: false, still: true, mobile: false, reasons: ['no_webgl2'] } }));
+    const gl = runExportChecks(base({ capability: { mp4: { max: 'none' }, webm: false, still: true, mobile: false, audio: { mp4: false, webm: false }, reasons: ['no_webgl2'] } }));
     expect(byCheck(gl.items, 'browser')[0]!.state).toBe('error');
     expect(fillCopy(gl.blocker!.text)).toBe('Turn on 3D graphics first.');
   });

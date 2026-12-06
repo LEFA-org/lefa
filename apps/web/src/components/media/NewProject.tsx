@@ -1,5 +1,6 @@
 // Media Lab v2 · 새 프로젝트 3단계 (D4 MLS02a Source · MLS02b Purpose · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다.
-// Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(아직 없음, "Coming soon") · 사진과 동영상(기존 업로드 확인을 그대로) · 샘플(샘플 작품이 있을 때만).
+// Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(.io · .ldr · .mpd, 64 MB까지 — 이름 · 크기 · 파일 머리를 고를 때 보고 서버가 다시 본다. 숨은 비공개 작품의 첫 버전이 된다)
+//   · 사진과 동영상(기존 업로드 확인을 그대로, 음원도 함께 고를 수 있다 — 첫 음원이 영상에 깔린다) · 샘플(샘플 작품이 있을 때만).
 // 만들면 파일 확인(/studio/media/projects/:id/check)으로 간다. 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
 import { ArrowRight, Box, Check, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,9 +9,11 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { PHOTOS_MAX, PROJECTS_MAX, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, templateOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, modelContentError, modelFileError, modelTitle, templateOf, uploadKindOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
+import { LogoPick } from '@/components/media/LogoPick';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
+import { uploadForm, type Picked } from '@/lib/media/upload';
 
 type Sample = { id: string; title: string; cover: string | null; parts: number | null };
 type Source = 'work' | 'upload' | 'photos' | 'sample';
@@ -31,6 +34,8 @@ const PURPOSE: Record<MediaPurpose, [string, string, string]> = {
 };
 const ASPECT_USE: Record<MediaProjectAspect, string> = { '9:16': 'Reels, Shorts, TikTok', '4:5': 'Instagram feed', '1:1': 'Square', '16:9': 'YouTube, websites' };
 const SHOWN_ASPECTS: MediaProjectAspect[] = ['9:16', '4:5', '1:1', '16:9'];
+/** 보낼 종류: 규칙(uploadKindOf)에 맞으면 그 종류. 맞지 않는 사진 · 영상도 보낸다 — 서버가 이유와 함께 "failed" 줄로 남긴다 (음원은 보내기 전에 막는다) */
+const toPicked = (file: File): Picked => { const k = uploadKindOf(file); return { file, kind: k.ok ? k.kind : file.type.startsWith('video/') ? 'video' : 'image' }; };
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
 export function NewProject({ works, samples }: { works: WizardWork[]; samples: Sample[] }) {
@@ -39,16 +44,21 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   const usable = works.filter((w) => w.model !== 'none' || w.photos > 0);
   // 샘플이 없으면 샘플 카드를 숨긴다. 쓸 수 있는 작품도 샘플도 없으면 사진과 동영상으로 시작한다 (첫걸음 안내를 함께)
   const nothing = usable.length === 0 && samples.length === 0;
-  const [source, setSource] = useState<Source>(sp.get('source') === 'sample' && samples.length ? 'sample' : sp.get('source') === 'photos' || nothing ? 'photos' : 'work');
-  const [workId, setWorkId] = useState<string | null>(usable[0]?.id ?? null);
+  const [source, setSource] = useState<Source>(sp.get('source') === 'sample' && samples.length ? 'sample' : sp.get('source') === 'upload' ? 'upload' : sp.get('source') === 'photos' || nothing ? 'photos' : 'work');
+  // ?source=work&work=<작품> (작품 페이지 · Work editor의 "Make a video"): 그 작품을 골라 둔다
+  const [workId, setWorkId] = useState<string | null>(() => usable.find((w) => w.id === sp.get('work'))?.id ?? usable[0]?.id ?? null);
   const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
   const [files, setFiles] = useState<File[]>([]);
+  // 모델 파일 하나 (Upload a model). 고르자마자 이름 · 크기 · 파일 머리를 본다 — 안 되면 쉬운 말로, 파일은 담지 않는다
+  const [model, setModel] = useState<File | null>(null); const [modelError, setModelError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿의 목적을 골라 둔다. 모르는 slug면 Showcase
   const [purpose, setPurpose] = useState<MediaPurpose>(() => { const p = templateOf((sp.get('template') ?? '').replace(/-/g, '_')).purpose; return p === 'blank' ? 'showcase' : p; });
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(''); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
+  const [logo, setLogo] = useState<File | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
   // 휴대폰 · 태블릿은 영상을 720p까지 만든다 (내보내기의 capability 결론과 같은 규칙) — 미리 한 줄로. 서버가 그린 HTML과 어긋나지 않게 그린 뒤에 본다
@@ -59,21 +69,40 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   // 고른 사진의 미리보기 주소 (화면을 떠나면 놓아준다)
   const fileUrl = useMemo(() => { const f = files.find((x) => x.type.startsWith('image/')); return f ? URL.createObjectURL(f) : null; }, [files]);
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
-  const cover = source === 'work' ? work?.cover ?? null : source === 'sample' ? sample?.cover ?? null : fileUrl;
-  const sourceName = source === 'work' ? work?.title : source === 'sample' ? sample?.title : t('Photos');
-  const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) : source === 'sample' ? !!sample : source === 'photos' ? files.length > 0 && files.length <= PHOTOS_MAX : false;
+  const cover = source === 'work' ? work?.cover ?? null : source === 'sample' ? sample?.cover ?? null : source === 'photos' ? fileUrl : null;
+  const sourceName = source === 'work' ? work?.title : source === 'sample' ? sample?.title : source === 'upload' ? (model ? modelTitle(model.name) : t('3D model')) : t('Photos');
+  const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) : source === 'sample' ? !!sample : source === 'photos' ? files.some((f) => !isAudioFile(f)) : !!model;
   const goStep = (n: 1 | 2 | 3) => {
     if (n === 3 && !touched.current) setTitle(`${sourceName ?? t('Untitled')} · ${t(PURPOSE[purpose][0])}`.slice(0, TITLE_MAX));
     setError(null); setStep(n);
   };
-  const addFiles = (list: FileList | null) => { if (list) setFiles((f) => [...f, ...Array.from(list)].slice(0, PHOTOS_MAX)); };
+  // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const picked = Array.from(list); // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다)
+    setFiles((f) => { const all = [...f, ...picked]; return [...all.filter((x) => !isAudioFile(x)).slice(0, PHOTOS_MAX), ...all.filter(isAudioFile).slice(0, AUDIO_PER_PROJECT)]; });
+  };
+  const pickModel = async (f: File | null | undefined) => {
+    if (!f) return;
+    const bad = modelFileError(f) ?? modelContentError(f.name, new Uint8Array(await f.slice(0, 64 * 1024).arrayBuffer()));
+    setModelError(bad); setModel(bad ? null : f);
+  };
 
   const create = async () => {
     if (busy) return;
     setBusy(true); setError(null);
     try {
       let form: FormData | null = null;
-      if (source === 'photos') { form = new FormData(); files.forEach((f) => form!.append('files', f)); }
+      if (source === 'photos') {
+        // 음원은 이 브라우저에서 먼저 풀어 본다 (들을 수 없는 파일은 보내지 않고 알린다). 영상은 첫 화면 · 길이를 함께. 형식 · 크기는 서버가 다시 본다
+        const checks = files.map((f) => (isAudioFile(f) ? uploadKindOf(f, 'audio') : null));
+        const r = await uploadForm(files.filter((_, i) => checks[i]?.ok !== false).map(toPicked));
+        const problems = [...checks.flatMap((k) => (k && !k.ok ? [t(k.error, k.params)] : [])), ...r.refused.map((x) => t(x.error, x.params))];
+        if (problems.length) { setError(problems.join(' ')); return; }
+        form = r.form;
+      }
+      if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
+      if (logo) { form ??= new FormData(); form.append('logo', logo); }
       const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
@@ -102,14 +131,12 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
         <div className={samples.length ? 'lf-mwiz__cards' : 'lf-mwiz__cards lf-mwiz__cards--3'} role="radiogroup" aria-label={t('Start from')}>
           {([['work', Folder, 'One of my works', 'Use the 3D model and photos from a work in Lefa.'], ['upload', Upload, 'Upload a model', 'BrickLink Studio (.io) or LDraw (.ldr, .mpd) files.'],
             ['photos', Images, 'Photos and videos', 'Your real build, filmed or photographed. No 3D file needed.'], ['sample', Play, 'Try a sample', 'Start from a ready-made model to see how it works.']] as const).filter(([k]) => k !== 'sample' || samples.length > 0).map(([k, Icon, name, desc]) => {
-            const off = k === 'upload';
             return (
-              <label key={k} className="lf-mwiz__card" data-on={source === k || undefined} data-off={off || undefined}>
-                <input type="radio" name="mv2-source" className="lf-visually-hidden" value={k} checked={source === k} disabled={off} onChange={() => setSource(k)} />
+              <label key={k} className="lf-mwiz__card" data-on={source === k || undefined}>
+                <input type="radio" name="mv2-source" className="lf-visually-hidden" value={k} checked={source === k} onChange={() => setSource(k)} />
                 <span className="lf-mwiz__icon" aria-hidden><Icon size={18} /></span>
                 <b>{t(name)}</b>
                 <span className="lf-caption">{t(desc)}</span>
-                {off && <span className="lf-pill">{t('Coming soon')}</span>}
               </label>
             );
           })}
@@ -135,14 +162,35 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
             <p className="lf-caption">{t('Only your own works are listed. A private work stays private: the video isn’t shared unless you choose to.')}</p>
           </section>
         )}
+        {source === 'upload' && (
+          <section className="lf-panel lf-stack" aria-labelledby="mv2-model">
+            <b id="mv2-model">{t('Add a model file')}</b>
+            <label className="lf-mwiz__drop" data-drag={dragging || undefined}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); void pickModel(e.dataTransfer.files[0]); }}>
+              <Upload size={18} aria-hidden /><span>{t('Choose a file or drop it here')}</span>
+              <input type="file" accept={MODEL_EXTENSIONS.join(',')} className="lf-visually-hidden" data-testid="mv2-model-input" onChange={(e) => { void pickModel(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+            </label>
+            <span className="lf-caption">{t('BrickLink Studio (.io) or LDraw (.ldr, .mpd), up to 64 MB.')}</span>
+            {model && (
+              <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>
+                <li><Box size={16} aria-hidden /><span className="lf-clamp1">{model.name}</span><span className="lf-caption">{mb(model.size)}</span>
+                  <IconButton variant="ghost" size="sm" icon={<X size={14} />} aria-label={t('Remove {name}', { name: model.name })} onClick={() => setModel(null)} /></li>
+              </ul>
+            )}
+            {modelError && <p className="lf-field-error" role="alert">{t(modelError)}</p>}
+            <p className="lf-caption">{t('The file stays private to you. It isn’t added to your works, and we read it after you create the project.')}</p>
+          </section>
+        )}
         {source === 'photos' && (
           <section className="lf-panel lf-stack" aria-labelledby="mv2-files">
             <b id="mv2-files">{t('Add photos and videos')}</b>
             <label className="lf-mwiz__drop">
               <Upload size={18} aria-hidden /><span>{t('Choose files')}</span>
-              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
+              <input type="file" multiple accept={`image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
             </label>
             <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4 or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
+            <span className="lf-caption">{t('You can add music too. The first music file plays under the video.')} {t(AUDIO_NOTE, { mb: AUDIO_MAX_MB, n: AUDIO_PER_PROJECT })}</span>
             {files.length > 0 && (
               <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>
                 {files.map((f, i) => (
@@ -219,6 +267,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
                 ))}
               </div>
             </fieldset>
+            <LogoPick file={logo} onChange={setLogo} />
             <div className="lf-stack" style={{ gap: 8 }}>
               <b>{t('Template')}</b>
               <div className="lf-mwiz__tpl">

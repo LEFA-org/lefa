@@ -63,7 +63,8 @@ export const DEFAULT_CAMERA_OPTIONS: CameraPresetOptions = { fov: 35, easing: 'e
 /** keyframes가 비어 있으면 preset과 실제 모델 상자로 그때그때 경로를 만든다 (모델 버전이 바뀌어도 프레이밍이 맞다). 편집하면 keyframes로 굳힌다 */
 export type CameraTrack = { preset: CameraPreset | null; options: CameraPresetOptions; keyframes: Keyframe[] };
 
-export const LIGHTING_PRESETS = ['studio-3-point', 'soft', 'top', 'dramatic'] as const;
+/** 빛 목록은 ./lighting (ML-018). flat은 나중에 더했다 — 저장된 값은 그대로 읽힌다 */
+export const LIGHTING_PRESETS = ['studio-3-point', 'soft', 'top', 'dramatic', 'flat'] as const;
 export type LightingPreset = (typeof LIGHTING_PRESETS)[number];
 export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number } };
 
@@ -99,6 +100,17 @@ export type AnimationTrack = {
 export type SceneKind = 'model' | 'media';
 /** 사진 · 영상 장면의 느린 확대 (모델이 없을 때의 대체 — "gentle zoom") */
 export type MediaMotion = { zoomFrom: number; zoomTo: number; easing: Easing };
+/** 사진 · 영상을 화면에 놓는 법: fill = 화면을 채우고 넘치는 곳을 자른다, fit = 다 보이게 (남는 곳은 배경) */
+export const MEDIA_FITS = ['fill', 'fit'] as const;
+export type MediaFit = (typeof MEDIA_FITS)[number];
+/** 영상이 장면보다 짧을 때: loop = 처음부터 되풀이, hold = 마지막 화면에서 멈춘다 */
+export const MEDIA_ENDS = ['loop', 'hold'] as const;
+export type MediaEnd = (typeof MEDIA_ENDS)[number];
+/**
+ * 사진 · 영상 장면의 놓는 법과 영상 자르기 (ML-004 · N4.5d). 없으면 기본값(fill · 처음부터 끝까지 · loop · 소리 끔) — 예전 스냅샷도 그대로 맞다.
+ * inFrame · outFrame은 원본 안의 프레임(프로젝트 fps). outFrame null = 원본 끝까지
+ */
+export type MediaClip = { fit: MediaFit; inFrame: number; outFrame: number | null; end: MediaEnd; muted: boolean };
 export type Scene = {
   id: string; name: string; order: number;
   startFrame: number; durationFrames: number;
@@ -108,6 +120,8 @@ export type Scene = {
   environment: Environment;
   cameraTrack: CameraTrack;
   mediaMotion: MediaMotion | null;
+  /** media 장면만 (없으면 기본값 — media-clip DEFAULT_MEDIA_CLIP) */
+  mediaClip?: MediaClip | null;
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
@@ -139,6 +153,8 @@ export type Clip = {
   assetId: string | null;
   shape: 'rect' | 'ellipse' | null;
   audioGain: number; muted: boolean;
+  /** 음원: 파일이 클립보다 짧으면 처음부터 되풀이해 채운다. 없으면 true (예전 저장본은 늘 되풀이했다) — false면 한 번 틀고 조용하다 */
+  loop?: boolean;
   locked: boolean;
 };
 export type Track = { id: string; type: TrackType; name: string; zIndex: number; locked: boolean; hidden: boolean; clips: Clip[] };
@@ -180,7 +196,8 @@ class Checker {
   err(path: string, code: IssueCode, message: string) { this.issues.push({ path, code, severity: 'error', message }); }
   obj(path: string, x: unknown): x is Obj { if (x && typeof x === 'object' && !Array.isArray(x)) return true; this.err(path, 'type', 'expected an object'); return false; }
   arr(path: string, x: unknown): x is unknown[] { if (Array.isArray(x)) return true; this.err(path, 'type', 'expected an array'); return false; }
-  str(path: string, x: unknown, nonEmpty = false) { if (typeof x === 'string' && (!nonEmpty || x.length > 0)) return true; this.err(path, 'type', nonEmpty ? 'expected a non-empty string' : 'expected a string'); return false; }
+  /** 글자 (NUL은 jsonb가 받지 않는다 — 저장 오류 대신 검증에서 막는다) */
+  str(path: string, x: unknown, nonEmpty = false) { if (typeof x === 'string' && (!nonEmpty || x.length > 0) && !x.includes('\u0000')) return true; this.err(path, 'type', nonEmpty ? 'expected a non-empty string' : 'expected a string'); return false; }
   bool(path: string, x: unknown) { if (typeof x === 'boolean') return true; this.err(path, 'type', 'expected a boolean'); return false; }
   num(path: string, x: unknown, o: { int?: boolean; min?: number; max?: number } = {}) {
     const ok = typeof x === 'number' && Number.isFinite(x) && (!o.int || Number.isInteger(x)) && (o.min === undefined || x >= o.min) && (o.max === undefined || x <= o.max);
@@ -264,6 +281,13 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     const m = s.mediaMotion; c.num(`${p}.mediaMotion.zoomFrom`, m.zoomFrom, { min: 0.5, max: 3 }); c.num(`${p}.mediaMotion.zoomTo`, m.zoomTo, { min: 0.5, max: 3 }); c.oneOf(`${p}.mediaMotion.easing`, m.easing, EASINGS);
     return true;
   });
+  if (s.mediaClip !== undefined) c.nullable(s.mediaClip, () => {
+    if (!c.obj(`${p}.mediaClip`, s.mediaClip)) return false;
+    const m = s.mediaClip; c.oneOf(`${p}.mediaClip.fit`, m.fit, MEDIA_FITS); c.frame(`${p}.mediaClip.inFrame`, m.inFrame);
+    c.nullable(m.outFrame, () => c.frame(`${p}.mediaClip.outFrame`, m.outFrame, typeof m.inFrame === 'number' ? m.inFrame + 1 : 1));
+    c.oneOf(`${p}.mediaClip.end`, m.end, MEDIA_ENDS); c.bool(`${p}.mediaClip.muted`, m.muted);
+    return true;
+  });
   if (c.arr(`${p}.animationTracks`, s.animationTracks)) s.animationTracks.forEach((a, i) => {
     const q = `${p}.animationTracks[${i}]`;
     if (!c.obj(q, a)) return;
@@ -301,6 +325,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   c.nullable(x.assetId, () => c.str(`${p}.assetId`, x.assetId, true));
   c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, ['rect', 'ellipse'] as const));
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
+  if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
 }
 
 /** 모양 · 범위 · 규칙을 모두 본다 (저장 전 · 불러온 뒤). ok면 그대로 ProjectSnapshot으로 쓴다 */
@@ -446,6 +471,7 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
         return { ...a, startFrame: as.start, durationFrames: ad, keyframes: remapKeyframes(a.keyframes, f, ad - 1, `${p}.animationTracks[${j}].keyframes`, conflicts) };
       }),
       transition: { ...sc.transition, durationFrames: Math.round(sc.transition.durationFrames * k) },
+      ...(sc.mediaClip ? { mediaClip: { ...sc.mediaClip, inFrame: f(sc.mediaClip.inFrame), outFrame: sc.mediaClip.outFrame === null ? null : Math.max(f(sc.mediaClip.inFrame) + 1, f(sc.mediaClip.outFrame)) } } : {}),
     };
   });
   const tracks = s.tracks.map((t, i) => ({

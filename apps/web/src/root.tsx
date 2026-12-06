@@ -18,6 +18,7 @@ import './styles/portfolio.css';
 import './styles/founding.css';
 import './styles/media.css';
 import './styles/analytics.css';
+import './styles/media-w1d.css'; // Media Lab v2 상태 · 움직임 줄이기 (W1D)
 import { Providers } from '@/components/Providers';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';

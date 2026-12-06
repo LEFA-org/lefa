@@ -51,7 +51,7 @@ export default {
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await saved(p);
     const rail = p.getByRole('navigation', { name: 'Tools' });
-    expect(JSON.stringify(await rail.getByRole('button').allInnerTexts()) === JSON.stringify(['Templates', 'Media', 'Scenes', 'Text', 'Audio', 'Effects']), `rail items: ${await rail.getByRole('button').allInnerTexts()}`);
+    expect(JSON.stringify(await rail.getByRole('button').allInnerTexts()) === JSON.stringify(['Templates', 'Media', 'Scenes', 'Text', 'Audio', 'Elements', 'Effects']), `rail items: ${await rail.getByRole('button').allInnerTexts()}`);
     expect((await p.locator('.lf-mle-scn-aspect').innerText()).includes('9:16'), 'the aspect is not shown in the top bar');
     const panel = p.getByTestId('panel-scene');
     expect(await panel.count() === 1 && !(await panel.getAttribute('data-empty')), 'the Scene panel is still the empty slot');
@@ -107,6 +107,9 @@ export default {
     await p.getByTestId('rail-template').filter({ hasText: 'Satisfying Build' }).click();
     const dlg = p.getByRole('dialog', { name: 'Switch to Satisfying Build?' });
     await dlg.waitFor(); await axe(p, 'dark editor (change template)');
+    // 둘째 장면의 Studio light는 내가 고른 것 — 남는다
+    const said = await dlg.innerText();
+    expect(/Kept: .*background/.test(said) && !/Reset: .*background/.test(said), `the dialog does not say my background stays: ${said}`);
     await dlg.getByRole('button', { name: 'Switch template' }).click();
     await dlg.waitFor({ state: 'detached' });
     await rail.getByRole('button', { name: 'Scenes' }).click();
@@ -115,6 +118,11 @@ export default {
     await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent?.includes('Big build'));
     expect(JSON.stringify(await names(p)) === JSON.stringify(['Orbit', 'Big build', 'Reveal']), `after undo: ${await names(p)}`);
+    // Undo: 템플릿 배경(첫 장면)과 내 배경(둘째 장면) 모두 그 전 그대로
+    await sideScenes(p).first().click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio dark"]')?.getAttribute('aria-checked') === 'true');
+    await sideScenes(p).nth(1).click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio light"]')?.getAttribute('aria-checked') === 'true');
     await saved(p);
 
     // 6. 이름 바꾸기 (위 막대 연필): 같은 revision 규칙 — 다음 편집이 충돌 없이 저장된다
@@ -163,7 +171,7 @@ export default {
     expect(await m.getByTestId('panel-scene').getByLabel('Length').inputValue() === '5', 'the phone scene card does not show the scene length');
     await m.getByRole('button', { name: 'More settings' }).click();
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();
-    expect(JSON.stringify(await sheet.getByRole('tab').allInnerTexts()) === JSON.stringify(['Text', 'Audio', 'Camera', 'Model', 'Templates', 'Media']), `sheet tabs: ${await sheet.getByRole('tab').allInnerTexts()}`);
+    expect(JSON.stringify(await sheet.getByRole('tab').allInnerTexts()) === JSON.stringify(['Text', 'Audio', 'Camera', 'Model', 'Templates', 'Media', 'Elements']), `sheet tabs: ${await sheet.getByRole('tab').allInnerTexts()}`);
     await sheet.getByRole('tab', { name: 'Templates' }).click();
     await sheet.getByTestId('rail-template').first().waitFor();
     const small = await m.evaluate(() => [...document.querySelectorAll('.lf-mle-sheet button, .lf-mle-sheet select, .lf-mle-sheet [role="tab"]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 44 || r.width < 44); }).map((e) => e.getAttribute('aria-label') || e.textContent?.trim()).slice(0, 5));

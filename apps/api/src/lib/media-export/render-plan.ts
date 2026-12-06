@@ -27,6 +27,14 @@ export function coverRect(src: Size, dst: Rect, zoom = 1): Rect {
   return { x: dst.x + (dst.w - w) / 2, y: dst.y + (dst.h - h) / 2, w, h };
 }
 
+/** 다 보이게 상자 안에 (남는 곳은 비운다) — 사진 · 영상의 "fit", 로고 · 그림 얹기. zoom은 coverRect와 같다 */
+export function containRect(src: Size, dst: Rect, zoom = 1): Rect {
+  if (src.width <= 0 || src.height <= 0) return { ...dst };
+  const k = Math.min(dst.w / src.width, dst.h / src.height) * Math.max(0.01, zoom);
+  const w = src.width * k, h = src.height * k;
+  return { x: dst.x + (dst.w - w) / 2, y: dst.y + (dst.h - h) / 2, w, h };
+}
+
 /** 0..1 상자 → 출력 px */
 export const boxRect = (b: Box, s: Size): Rect => ({ x: b.x * s.width, y: b.y * s.height, w: b.w * s.width, h: b.h * s.height });
 

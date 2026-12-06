@@ -19,6 +19,7 @@ import type { load } from '@api/loaders/studio-media';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media');
 export { HydrateFallback } from '@/components/PageLoading';
+export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError'; // 없는 것 · 남의 것 · 오프라인 (MLST)
 export const meta = () => studioTitle('Media');
 
 const FOUNDING = '/founding-creators';

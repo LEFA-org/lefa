@@ -3,11 +3,12 @@
 import { MEDIA_CONFIG } from '../media-config';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK } from './ops';
 import {
-  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames,
+  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
   type AnimationTrack, type AssetRef, type Box, type CameraPreset, type CameraPresetOptions, type Clip, type MediaAspect, type MediaBackground,
   type ProjectSnapshot, type Scene, type TextBinding, type Track, type TransitionType, type WorkInfo,
 } from './schema';
 import { safeZoneRect } from './text';
+import { elementBox } from './media-clip';
 
 export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light';
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -130,6 +131,16 @@ const PLANS: Record<MediaTemplateSlug, ScenePlan[]> = {
 // 글자 자리: 안전영역 안 — 제목 · 둘째 줄은 아래, 세부(부품 수 · 진행률)는 위
 const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
 const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
+/** 템플릿이 정한 글자색: 어두운 배경엔 흰색, 밝은 배경엔 검정 */
+export const TEMPLATE_TEXT_COLOR = { dark: '#ffffff', light: '#161616' } as const;
+export const textColorOn = (bg: MediaBackground): string => (DARK.includes(bg) ? TEMPLATE_TEXT_COLOR.dark : TEMPLATE_TEXT_COLOR.light);
+/** 배경이 바뀌면 템플릿 글자색(흰색 · 검정)만 배경에 맞춰 바꾼다 — 사용자가 고른 다른 색은 그대로 (Quick Create 배경 · 템플릿 바꾸기) */
+export function readableOn(c: Clip, bg: MediaBackground): Clip {
+  const color = c.textStyle?.color;
+  if (!c.textStyle || (color !== TEMPLATE_TEXT_COLOR.dark && color !== TEMPLATE_TEXT_COLOR.light)) return c;
+  const next = textColorOn(bg);
+  return color === next ? c : { ...c, textStyle: { ...c.textStyle, color: next } };
+}
 function slotBox(aspect: MediaAspect, slot: Slot): Box {
   const z = safeZoneRect(aspect); const [w, h] = MEDIA_CONFIG.image.size[aspect];
   const u = Math.min(w, h) / 1080; const lh = (px: number) => (px * 1.3 * u) / h;
@@ -148,6 +159,10 @@ export type TemplateBuildOptions = {
   hasModel: boolean;
   /** 사진 자산 id (모델이 없을 때의 장면 · 표지) */
   photos?: string[];
+  /** 영상 자산 id — 모델이 없으면 사진과 같이 장면이 된다 (사진 다음 차례로). 표지는 사진이 먼저 */
+  videos?: string[];
+  /** 프로젝트 로고 (사진 자산 id) — 마지막 장면의 안전영역 오른쪽 위에 얹는다 */
+  logoAssetId?: string | null;
   title?: string | null; creator?: string | null;
   /** 아래는 있으면 쓴다 */
   modelAssetId?: string;
@@ -177,15 +192,17 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   const fps = o.fps ?? DEFAULT_FPS; const seed = o.seed ?? 42;
   const totalS = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, o.durationS ?? t.durationS));
   const notes = new Set<TemplateNote>();
-  const photos = o.photos ?? [];
+  const stills = o.photos ?? []; const videos = o.videos ?? [];
+  // 장면이 되는 사진 · 영상 (사진이 먼저). 사진이 없으면 영상이 표지가 된다
+  const photos = [...stills, ...videos];
   const modelId = o.hasModel ? o.modelAssetId ?? 'model' : null;
-  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const }))];
+  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...stills.map((id) => ({ id, kind: 'image' as const })), ...videos.map((id) => ({ id, kind: 'video' as const }))];
+  const isVideo = new Set(videos);
   if (o.musicAssetId) assets.push({ id: o.musicAssetId, kind: 'audio' });
   else notes.add('music-not-included');
   if (!modelId) notes.add(photos.length ? 'photo-scenes-instead-of-model' : 'no-media-yet');
 
   const frames = sceneFrames(t, totalS, fps);
-  const dark = DARK.includes(t.background);
   const texts: Record<Slot, Clip[]> = { title: [], sub: [], detail: [] };
   let at = 0; let photoAt = 0;
   const scenes: Scene[] = PLANS[slug].map((plan, i) => {
@@ -207,7 +224,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
       environment: { background: t.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
       cameraTrack: { preset: isMedia ? null : plan.preset, options: { ...DEFAULT_CAMERA_OPTIONS, ...plan.camera }, keyframes: [] },
-      mediaMotion: isMedia ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
+      // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
+      mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
       animationTracks: anims,
       transition: { type: plan.transition.type, durationFrames: plan.transition.type === 'cut' ? 0 : Math.min(secondsToFrames(plan.transition.seconds, fps), Math.floor(dur / 2)) },
     });
@@ -220,7 +238,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         id: `text-${tx.slot}-${texts[tx.slot].length + 1}`, type: 'text', startFrame: start, durationFrames: end - start,
         fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
         box: slotBox(o.aspect, tx.slot), text: { binding: tx.binding, content: tx.content === 'cta' ? o.cta?.trim() ?? '' : '' },
-        textStyle: { size: st.size, weight: st.weight, color: dark ? '#ffffff' : '#161616', align: 'left' },
+        textStyle: { size: st.size, weight: st.weight, color: textColorOn(t.background), align: 'left' },
       }));
     }
     at += dur;
@@ -231,6 +249,14 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   if (o.musicAssetId) {
     tracks.push(createTrack({ id: 'track-audio-music', type: 'audio', name: 'Music', zIndex: 0, clips: [createClip({ id: 'music-1', type: 'audio', startFrame: 0, durationFrames: at, assetId: o.musicAssetId, audioGain: 0.8, fadeOutFrames: secondsToFrames(1, fps) })] }));
   }
+  if (o.logoAssetId) {
+    if (!assets.some((a) => a.id === o.logoAssetId)) assets.push({ id: o.logoAssetId, kind: 'image' });
+    const last = scenes[scenes.length - 1]!;
+    tracks.push(createTrack({ id: 'track-overlay-logo', type: 'overlay', name: 'Logo', zIndex: 30, clips: [createClip({
+      id: 'logo-1', type: 'overlay', startFrame: last.startFrame, durationFrames: last.durationFrames, box: elementBox(o.aspect, 'top-right'), assetId: o.logoAssetId,
+      fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor(last.durationFrames / 3)),
+    })] }));
+  }
   const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
   return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: slug }, notes: [...notes] };
 }
@@ -238,28 +264,53 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
 export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transitions' | 'background' | 'text' | 'overlays' | 'music' | 'assets' | 'work-info' | 'aspect' | 'length';
 
 /**
- * 다른 템플릿으로 바꾸기 — 글자 · 오버레이 · 음원 · 자산 · 작품 정보 · 비율 · 길이는 그대로, 장면 · 카메라 · 애니메이션 · 전환 · 배경만 새로.
+ * 다른 템플릿으로 바꾸기 — 글자 · 오버레이 · 음원 · 자산 · 작품 정보 · 비율 · 길이는 그대로, 장면 · 카메라 · 애니메이션 · 전환은 새로.
+ * 배경: 지금 템플릿이 그 장면에 줬을 배경과 다르면 사람이 고른 것이라 남긴다 (템플릿이 없거나 모르는 것이면 모두 사람 것).
+ * 새 장면은 같은 순번의 옛 장면을 따르고, 옛 장면보다 많으면 마지막 옛 장면을 따른다. 그 밖의 장면은 새 템플릿의 배경.
+ * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
 export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
-  const photos = existing.assets.filter((a) => a.kind === 'image').map((a) => a.id);
+  // 얹은 그림(로고 등)으로만 쓰는 사진은 장면에 넣지 않는다
+  const sceneUse = new Set(existing.scenes.flatMap((sc) => sc.assetRefs));
+  const overlayOnly = new Set(existing.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !sceneUse.has(id)));
+  const photos = existing.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id)).map((a) => a.id);
+  const videos = existing.assets.filter((a) => a.kind === 'video').map((a) => a.id);
   const built = buildProjectFromTemplate(slug, {
     aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
-    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, ...o,
+    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, ...o,
   });
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
-  const snapshot: ProjectSnapshot = { ...built.snapshot, work: existing.work, assets, tracks: existing.tracks };
+  // 사람이 고른 배경은 남긴다
+  const templateBg = findTemplate(existing.templateSlug ?? '')?.background ?? null;
+  const old = sortedScenes(existing.scenes);
+  let keptBackground = false;
+  const scenes = sortedScenes(built.snapshot.scenes).map((sc, i) => {
+    const mine = old[Math.min(i, old.length - 1)]?.environment.background;
+    if (!mine || mine === templateBg) return sc;
+    keptBackground = true;
+    return { ...sc, environment: { ...sc.environment, background: mine } };
+  });
+  const bgAt = (frame: number) => (scenes.find((sc) => frame < sc.startFrame + sc.durationFrames) ?? scenes.at(-1)!).environment.background;
+  const tracks = existing.tracks.map((t) => {
+    if (t.type !== 'text') return t;
+    const clips = t.clips.map((c) => readableOn(c, bgAt(c.startFrame)));
+    return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
+  });
+  const snapshot: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) ? existing.tracks : tracks };
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (anyClip('text')) kept.push('text');
   if (anyClip('overlay')) kept.push('overlays');
   if (anyClip('audio')) kept.push('music');
   if (existing.assets.length) kept.push('assets');
+  if (keptBackground) kept.push('background');
   kept.push('work-info', 'aspect', 'length');
+  const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const])];
   const notes = built.notes.filter((n) => n !== 'music-not-included' || !anyClip('audio')).filter((n) => n !== 'add-link-text');
-  return { snapshot, kept, reset: ['scenes', 'camera', 'model-animation', 'transitions', 'background'], notes };
+  return { snapshot, kept, reset, notes };
 }

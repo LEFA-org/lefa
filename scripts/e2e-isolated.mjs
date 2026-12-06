@@ -2,6 +2,7 @@
 // 여럿이 함께 돌릴 때는 E2E_DB_NAME(lefa_e2e_<이름>) · E2E_API_PORT · E2E_WEB_PORT를 따로 준다.
 // 매번 마이그레이션 + 시드로 같은 데이터에서 시작한다 (E2E_REUSE=1이면 시드를 건너뛴다).
 //   pnpm e2e:isolated [--only <이름 일부 또는 태그>]
+//   E2E_ACCEPTANCE_FULL=1 — 아직 합치지 않은 기능(모델 올리기 · 음원 · 동영상 장면 · 움직임 줄이기)의 최종 수용 시나리오(84-w1e-acceptance)도 돈다. 값은 그대로 run.mjs로 넘어간다
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 

@@ -1,0 +1,119 @@
+// Media Lab v2 · 템플릿 바꾸기 (MLQ02, 순수): 사람이 고른 배경은 남고, 템플릿 배경은 새 템플릿 것으로. 글자색은 배경에 맞춘다
+import { describe, expect, it } from 'vitest';
+import { setBackground } from '../src/lib/media-quick';
+import {
+  addClip, addTrack, applyTemplate, buildProjectFromTemplate, commit, createClip, createHistory, emptySnapshot, sortedScenes, undo, updateClip, updateScene, validateSnapshot,
+  type OpResult, type ProjectSnapshot,
+} from '../src/lib/media-scene';
+
+const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
+const cinematic = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira' }).snapshot;
+const bgs = (s: ProjectSnapshot) => sortedScenes(s.scenes).map((sc) => sc.environment.background);
+const colors = (s: ProjectSnapshot) => Object.fromEntries(s.tracks.flatMap((t) => t.clips).filter((c) => c.textStyle).map((c) => [c.id, c.textStyle!.color]));
+const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); if (!v.ok) throw new Error(JSON.stringify(v.issues.slice(0, 3))); };
+
+describe('switching templates and the background', () => {
+  it('a background still set by the template moves to the new template’s, and the text turns readable', () => {
+    const s = cinematic();
+    expect(bgs(s)).toEqual(['studio_dark', 'studio_dark', 'studio_dark']);
+    const r = applyTemplate(s, 'satisfying-build', 'keep-content');
+    valid(r.snapshot);
+    expect(bgs(r.snapshot)).toEqual(['studio_light', 'studio_light', 'studio_light']);
+    expect(r.kept).not.toContain('background');
+    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'background']);
+    // 흰 글자가 밝은 배경에 남지 않는다
+    expect(Object.values(colors(r.snapshot))).toEqual(['#161616', '#161616', '#161616']);
+    // 글자 자체는 그대로
+    expect(r.snapshot.tracks.flatMap((t) => t.clips.map((c) => c.id))).toEqual(s.tracks.flatMap((t) => t.clips.map((c) => c.id)));
+  });
+
+  it('keeps a background the person picked in Quick Create, on every scene', () => {
+    const s = take(setBackground(cinematic(), 'warm_paper'));
+    const r = applyTemplate(s, 'technical-showcase-light', 'keep-content');
+    valid(r.snapshot);
+    expect(bgs(r.snapshot)).toEqual(['warm_paper', 'warm_paper', 'warm_paper']);
+    expect(r.kept).toEqual(['text', 'assets', 'background', 'work-info', 'aspect', 'length']);
+    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions']);
+    // 밝은 배경이 남았으니 글자는 검정 그대로 (새 템플릿은 어두운 배경이지만)
+    expect(Object.values(colors(r.snapshot)).every((c) => c === '#161616')).toBe(true);
+    expect(r.snapshot.tracks).toBe(s.tracks);
+    // 다시 바꿔도 그 배경 — 새 템플릿의 배경과 비교한다
+    const again = applyTemplate(r.snapshot, 'cinematic-reveal', 'keep-content');
+    expect(bgs(again.snapshot)).toEqual(['warm_paper', 'warm_paper', 'warm_paper']);
+    expect(again.kept).toContain('background');
+  });
+
+  it('keeps a kept dark background readable when the new template is light, and the other way round', () => {
+    const dark = take(setBackground(cinematic(), 'brick_red'));
+    expect(Object.values(colors(dark)).every((c) => c === '#ffffff')).toBe(true);
+    const toLight = applyTemplate(dark, 'satisfying-build', 'keep-content');
+    expect(bgs(toLight.snapshot)).toEqual(['brick_red', 'brick_red', 'brick_red']);
+    expect(Object.values(colors(toLight.snapshot)).every((c) => c === '#ffffff')).toBe(true);
+
+    const light = buildProjectFromTemplate('satisfying-build', { aspect: '1:1', hasModel: true, title: 'Moon base' }).snapshot;
+    const mine = take(setBackground(light, 'studio_dark'));
+    const toPaper = applyTemplate(mine, 'instructions-promo-light', 'keep-content');
+    expect(bgs(toPaper.snapshot)).toEqual(['studio_dark', 'studio_dark', 'studio_dark']);
+    expect(Object.values(colors(toPaper.snapshot)).every((c) => c === '#ffffff')).toBe(true);
+  });
+
+  it('leaves a text colour the person picked alone', () => {
+    const s = take(updateClip(cinematic(), 'text-title-1', { textStyle: { size: 72, weight: 700, color: '#ffcc00', align: 'left' } }));
+    const r = applyTemplate(s, 'satisfying-build', 'keep-content');
+    expect(colors(r.snapshot)['text-title-1']).toBe('#ffcc00');
+    expect(colors(r.snapshot)['text-title-2']).toBe('#161616');
+  });
+
+  it('keeps only the scenes the person changed in a multi-scene project, and matches each text to its scene', () => {
+    // 편집기 Scene 패널에서 두 번째 장면만 밝게
+    const s = take(updateScene(cinematic(), 'scene-2', { environment: { ...cinematic().scenes[1]!.environment, background: 'studio_light' } }));
+    const r = applyTemplate(s, 'technical-showcase-light', 'keep-content');
+    valid(r.snapshot);
+    expect(bgs(r.snapshot)).toEqual(['brick_red', 'studio_light', 'brick_red']);
+    expect(r.kept).toContain('background');
+    expect(r.reset).not.toContain('background');
+    // 둘째 장면에서 시작하는 글자는 검정, 나머지는 흰색
+    const [, second] = sortedScenes(r.snapshot.scenes);
+    const t = addTrack(r.snapshot, 'text', 'Mine');
+    const withText = take(addClip(take(t), t.trackId!, createClip({ id: 'mine-1', type: 'text', startFrame: second!.startFrame + 1, durationFrames: 10, text: { binding: 'custom', content: 'Hi' }, textStyle: { size: 40, weight: 500, color: '#ffffff', align: 'left' } })));
+    const back = applyTemplate(withText, 'technical-showcase-light', 'keep-content');
+    expect(bgs(back.snapshot)).toEqual(['brick_red', 'studio_light', 'brick_red']);
+    expect(colors(back.snapshot)['mine-1']).toBe('#161616');
+    expect(colors(back.snapshot)['text-title-1']).toBe('#ffffff');
+  });
+
+  it('uses the last scene’s choice when the new template has more scenes than before', () => {
+    const s = cinematic();
+    const two = { ...s, scenes: s.scenes.slice(0, 2), durationFrames: s.scenes[1]!.startFrame + s.scenes[1]!.durationFrames, tracks: [] };
+    valid(two);
+    const withSky = take(updateScene(two, 'scene-2', { environment: { ...two.scenes[1]!.environment, background: 'sky' } }));
+    const r = applyTemplate(withSky, 'satisfying-build', 'keep-content');
+    expect(bgs(r.snapshot)).toEqual(['studio_light', 'sky', 'sky']);
+  });
+
+  it('treats any background as the person’s when the project has no template or one we do not know', () => {
+    const blank = emptySnapshot({ aspect: '16:9', seconds: 10 });
+    expect(bgs(blank)).toEqual(['studio_dark']);
+    const r = applyTemplate(blank, 'satisfying-build', 'keep-content');
+    valid(r.snapshot);
+    expect(bgs(r.snapshot)).toEqual(['studio_dark', 'studio_dark', 'studio_dark']);
+    expect(r.kept).toContain('background');
+    expect(r.reset).not.toContain('background');
+
+    const unknown = applyTemplate({ ...cinematic(), templateSlug: 'retired-template' }, 'satisfying-build', 'keep-content');
+    expect(bgs(unknown.snapshot)).toEqual(['studio_dark', 'studio_dark', 'studio_dark']);
+    expect(Object.values(colors(unknown.snapshot)).every((c) => c === '#ffffff')).toBe(true);
+    expect(unknown.kept).toContain('background');
+  });
+
+  it('one Undo puts back everything from before the switch, the person’s background included', () => {
+    const before = take(setBackground(cinematic(), 'warm_paper'));
+    let h = createHistory(before);
+    h = commit(h, applyTemplate(before, 'satisfying-build', 'keep-content').snapshot);
+    expect(h.present.templateSlug).toBe('satisfying-build');
+    h = undo(h);
+    expect(h.present).toBe(before);
+    expect(bgs(h.present)).toEqual(['warm_paper', 'warm_paper', 'warm_paper']);
+    expect(h.present.templateSlug).toBe('cinematic-reveal');
+  });
+});

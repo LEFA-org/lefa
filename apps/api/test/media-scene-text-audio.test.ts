@@ -4,7 +4,8 @@ import { TEXT_PLACES, TEXT_PRESET_IDS, TEXT_PRESETS, TEXT_EDIT_CONFIG } from '..
 import { LINE_HEIGHT } from '../src/lib/media-export/render-plan';
 import { MEDIA_ASPECTS } from '../src/lib/media-config';
 import { audioMix, buildProjectFromTemplate, checkSnapshot, emptySnapshot, evaluate, safeZoneEdges, safeZoneRect, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
-import { addAudioAsset, audioSchedule, clipGainAt, projectAudioSchedule, removeAllAudio, setSourceIn } from '../src/lib/media-scene/audio-edit';
+import { addAudioAsset, audibleSeconds, audioSchedule, audioSpanAt, clipGainAt, projectAudioSchedule, removeAllAudio, setSourceIn } from '../src/lib/media-scene/audio-edit';
+import { updateClip } from '../src/lib/media-scene/ops';
 import {
   addTextPreset, boxLines, boxPlace, clampFades, clampToSafe, lineHeightFrac, moveTextBox, placeBox, resizeTextBox, setTextLines, spanAt, textBox,
 } from '../src/lib/media-scene/text-edit';
@@ -137,7 +138,7 @@ describe('audio clips', () => {
     expect(validateSnapshot(n.snapshot).ok).toBe(true);
   });
 
-  const item = { clipId: 'c', assetId: 'a', startS: 2, offsetS: 12, durationS: 10, gain: 0.8, fadeInS: 1, fadeOutS: 2 };
+  const item = { clipId: 'c', assetId: 'a', startS: 2, offsetS: 12, durationS: 10, gain: 0.8, fadeInS: 1, fadeOutS: 2, loop: true };
   it('export schedule (from 0): starts at the clip, fades in, holds, fades out to 0 at the end', () => {
     const p = audioSchedule(item, 0, 48)!;
     expect([p.when, p.offset, p.duration, p.loop]).toEqual([2, 12, 10, true]);
@@ -160,6 +161,55 @@ describe('audio clips', () => {
     expect(audioSchedule(item, 0)!.loop).toBe(false); // unknown length: no repeat
     for (const t of [0, 0.5, 1, 5, 8, 9, 10]) expect(clipGainAt(item, t)).toBeGreaterThanOrEqual(0);
     close(clipGainAt(item, 9), 0.4);
+  });
+
+  it('repeat off: plays the file once from the start point, then stops — the fade-out moves to where the file ends', () => {
+    const once = { ...item, loop: false };
+    // 12 s into a 15 s file: 3 s of sound in a 10 s clip
+    expect(audibleSeconds(once, 15)).toBe(3);
+    expect(audibleSeconds(item, 15)).toBe(10); // repeat on: the whole clip
+    expect(audibleSeconds(once, Infinity)).toBe(10); // unknown length: the whole clip
+    const p = audioSchedule(once, 0, 15)!;
+    expect([p.when, p.offset, p.duration, p.loop]).toEqual([2, 12, 3, false]);
+    expect(p.gains).toEqual([{ at: 2, value: 0, ramp: false }, { at: 3, value: 0.8, ramp: true }, { at: 3, value: 0.8, ramp: false }, { at: 5, value: 0, ramp: true }]);
+    // from the middle of the one play-through: no folding into the file
+    const mid = audioSchedule(once, 4, 15)!;
+    expect(mid.when).toBe(0); close(mid.offset, 14); close(mid.duration, 1);
+    // after the file has ended there is nothing left to play, even though the clip goes on
+    expect(audioSchedule(once, 5.5, 15)).toBeNull();
+    // the start point is past the end of the file: silent
+    expect(audioSchedule({ ...once, offsetS: 20 }, 0, 15)).toBeNull();
+    // a file long enough for the clip plays the same with repeat on or off
+    const long = audioSchedule(once, 0, 60)!; const on = audioSchedule(item, 0, 60)!;
+    expect([long.when, long.offset, long.duration, long.gains]).toEqual([on.when, on.offset, on.duration, on.gains]);
+  });
+
+  it('repeat is on unless a clip says otherwise: saved projects keep repeating, the switch is saved and validated', () => {
+    const r = withMusic();
+    const c = r.snapshot.tracks.flatMap((t) => t.clips).find((x) => x.id === r.clipId)!;
+    expect(c.loop).toBeUndefined();
+    expect(audioMix(r.snapshot)[0]!.loop).toBe(true);
+    const off = updateClip(r.snapshot, r.clipId!, { loop: false }); if (!off.ok) throw new Error('update failed');
+    expect(audioMix(off.snapshot)[0]!.loop).toBe(false);
+    expect(validateSnapshot(off.snapshot).ok).toBe(true);
+    // preview and export share the schedule: a 4 s file under a 20 s clip stops after 4 s with repeat off
+    expect(projectAudioSchedule(off.snapshot, 0, () => 4)[0]!.duration).toBe(4);
+    close(projectAudioSchedule(r.snapshot, 0, () => 4)[0]!.duration, r.snapshot.durationFrames / r.snapshot.fps);
+    const bad = JSON.parse(JSON.stringify(off.snapshot)); bad.tracks.find((t: { type: string }) => t.type === 'audio').clips[0].loop = 'yes';
+    const v = validateSnapshot(bad); expect(v.ok).toBe(false);
+    if (!v.ok) expect(v.issues.some((i) => i.path.endsWith('.loop'))).toBe(true);
+  });
+
+  it('“Add” puts the music at the playhead and runs it to the end (from the start when the playhead is in the last second)', () => {
+    const s = project(); const fps = s.fps; const end = s.durationFrames;
+    expect(audioSpanAt(s, 90)).toEqual({ startFrame: 90, durationFrames: end - 90 });
+    expect(audioSpanAt(s, end - Math.floor(fps / 2))).toEqual({ startFrame: 0, durationFrames: end });
+    expect(audioSpanAt(s, -5)).toEqual({ startFrame: 0, durationFrames: end });
+    const r = addAudioAsset(s, 'song', 90); if (!r.ok) throw new Error('add failed');
+    const c = r.snapshot.tracks.flatMap((t) => t.clips).find((x) => x.id === r.clipId)!;
+    expect([c.startFrame, c.durationFrames, c.inFrame, c.audioGain]).toEqual([90, end - 90, 0, 0.8]);
+    expect(c.fadeOutFrames).toBe(fps); // 1 s fade-out (AUDIO_EDIT_CONFIG)
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
   });
 
   it('the project schedule skips muted clips and matches audioMix', () => {
