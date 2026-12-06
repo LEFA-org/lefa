@@ -1,6 +1,8 @@
 // Media Lab v2 내보내기의 그리기 계산 (순수 — 웹 lib/media/scene-render가 캔버스에 옮긴다, 테스트는 여기서).
 // 장면 상태는 media-scene evaluate()가 정한다 — 이 파일은 "그 상태를 출력 픽셀로" 옮기는 숫자만: 출력 프레임 ↔ 프로젝트 프레임, 사진 채우기, 글자 상자, 전환 섞기, 줄 나누기
+import type { MediaAspect } from '../media-config';
 import type { Box, ProjectSnapshot, TextStyle, TransitionType } from '../media-scene/schema';
+import { safeZoneRect } from '../media-scene/text';
 import type { Size } from '../media-layout';
 import { codeFromError, isMediaErrorCode, type MediaErrorCode } from './errors';
 
@@ -31,6 +33,15 @@ export const boxRect = (b: Box, s: Size): Rect => ({ x: b.x * s.width, y: b.y * 
 /** 글자 크기 (짧은 변 1080 기준 px → 출력 px) */
 export const textPx = (style: Pick<TextStyle, 'size'>, s: Size) => (style.size * Math.min(s.width, s.height)) / 1080;
 export const LINE_HEIGHT = 1.3;
+
+/**
+ * 샘플 모델의 원작자 표기 줄 (끌 수 없다): 안전영역 바로 아래, 왼쪽 맞춤 — 템플릿의 창작자 이름(둘째 줄 자리)이 안전영역 아래 끝에 있으니 그 밑 줄이 된다.
+ * 글자 크기는 짧은 변 1080 기준 24px. y는 기준선(alphabetic)
+ */
+export function creditLine(s: Size, aspect: MediaAspect): { x: number; y: number; px: number; maxWidth: number } {
+  const z = safeZoneRect(aspect); const u = Math.min(s.width, s.height) / 1080; const px = 24 * u;
+  return { x: z.x * s.width, y: (z.y + z.h) * s.height + 8 * u + px * 0.8, px, maxWidth: z.w * s.width };
+}
 
 /**
  * 전환 섞기 (장면 첫 durationFrames 동안, progress 0 → 1).

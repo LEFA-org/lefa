@@ -4,8 +4,8 @@
 // 새로 더한 것은 "프레임마다 evaluate(snapshot, frame, ctx)"뿐이다 — 에디터 미리보기와 같은 함수가 카메라 · 부품 움직임 · 글자 · 전환을 정하고,
 // 이 파일은 그 상태를 캔버스에 칠한다 (숫자는 @api/lib/media-export/render-plan, 테스트는 apps/api/test/media-export-render-plan)
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
-import type { MediaBackground, MediaFormat } from '@api/lib/media-config';
-import { alignX, boxRect, coverRect, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
+import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
+import { alignX, boxRect, coverRect, creditLine, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
 import { evaluate, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
@@ -14,7 +14,8 @@ import { loadModel, type LoadedModel } from './model';
 import { canvasOf, floorEllipse } from './render';
 import { Cancelled, videoPath, type VideoPath } from './video';
 
-export type SceneAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; url: string | null; revisionId: string | null };
+/** credit: 샘플 모델의 원작자 표기 — 스냅샷이 이 모델을 쓰면 모든 프레임에 그린다 (끌 수 없다) */
+export type SceneAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; url: string | null; revisionId: string | null; credit?: string | null };
 /** 내보내기 하나: 스냅샷과 그 자산, 출력 fps · 프레임 수 (서버 settings.v2와 같은 값), 스틸이면 그 프레임 */
 export type ProjectRun = { snapshot: ProjectSnapshot; assets: SceneAsset[]; fps: number; frames: number; seconds: number; still: number | null; format?: TextFormatter };
 export type SceneProgress = { stage: 'frames' | 'encoding'; frame: number; frames: number; format?: MediaFormat };
@@ -28,6 +29,8 @@ type Loaded = {
   audio: Map<string, AudioBuffer>;
   ctx: EvalContext;
   hosts: HTMLElement[];
+  /** 그릴 원작자 표기 (쓰는 샘플 모델의 것, 없으면 null) · 그 자리를 정하는 출력 비율 */
+  credit: string | null; aspect: MediaAspect;
 };
 
 /** 프레임 사이에 잠깐 쉬어 화면 · 입력에 차례를 준다 (./video와 같은 방법 — 숨은 탭에서도 느려지지 않게) */
@@ -43,7 +46,8 @@ async function fetchOk(url: string, signal?: AbortSignal) {
 async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal): Promise<Loaded> {
   const s = run.snapshot;
   const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
-  const out: Loaded = { models: new Map(), images: new Map(), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format }, hosts: [] };
+  const out: Loaded = { models: new Map(), images: new Map(), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format }, hosts: [],
+    credit: run.assets.find((a) => used.has(a.id) && a.credit)?.credit ?? null, aspect: s.aspect };
   for (const a of run.assets) {
     if (!used.has(a.id)) continue;
     if (signal?.aborted) throw new Cancelled();
@@ -172,6 +176,20 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
     c.globalAlpha = 1;
   }
   for (const o of fs.overlays) paintOverlay(c, size, o, l);
+  if (l.credit) paintCredit(c, size, l.credit, fs.environment.background, l.aspect);
+}
+
+/** 원작자 표기 줄: 창작자 이름 자리(안전영역 아래 끝) 밑에 작게 (@api/lib/media-export/render-plan creditLine) */
+function paintCredit(c: Ctx, size: Size, credit: string, bg: MediaBackground, aspect: MediaAspect) {
+  const line = creditLine(size, aspect); const dark = BACKGROUNDS[bg].dark;
+  c.save(); c.globalAlpha = 1;
+  c.font = `500 ${line.px}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  // 사진 · 영상 장면 위에서도 읽히게 옅은 그림자
+  c.shadowColor = dark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)'; c.shadowBlur = line.px * 0.25;
+  c.fillStyle = dark ? 'rgba(255,255,255,0.78)' : 'rgba(22,22,22,0.66)';
+  const lines = wrapText(credit, line.maxWidth, (s) => c.measureText(s).width, 1);
+  c.fillText(lines[0] ?? '', line.x, line.y);
+  c.restore();
 }
 
 /** 음원 믹스 (audioMix 계획 → audioSchedule — 편집기 미리보기와 같은 일정 · 페이드 · 되풀이). 음원이 없으면 null */

@@ -78,8 +78,8 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ revisionId,
   }, [revisionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 설정이 바뀌면 다시 합성 · 글자 쪽을 비우도록 다시 민다
-  useEffect(() => { const m = model.current; if (m) render.current?.applyViewShift(m.viewer, output, text); redraw(); }, [output.width, output.height, text.title, text.byline, text.position]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { void render.current?.loadFonts(labels).then(redraw); }, [background, labels.title, labels.byline]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const m = model.current; if (m) render.current?.applyViewShift(m.viewer, output, text); redraw(); }, [output.width, output.height, text.title, text.byline, text.credit, text.position]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void render.current?.loadFonts(labels).then(redraw); }, [background, labels.title, labels.byline, labels.credit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="lf-mstage" ref={wrap}>

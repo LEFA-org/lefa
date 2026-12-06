@@ -39,6 +39,15 @@ export const MEDIA_CONFIG = {
     triesPerDay: SIGNED_OUT_SAMPLE_TRIES_PER_DAY,
     /** 샘플이 되는 작품: 이 핸들의 계정이 공개한, 3D 모델이 있는 작품. TBD — 창작자 동의를 받은 작품을 넣는 방법은 정하지 않았다 */
     ownerHandles: ['samples'] as readonly string[],
+    /**
+     * 샘플 작품의 원작자 표기 — 작품 제목으로 찾는다. 샘플로 만든 이미지 · 영상에 "by {계정}" 아래 둘째 줄로 늘 들어가고, 샘플 고르는 화면에도 보인다.
+     * 번역하지 않는 데이터다 (출처 · 라이선스 표기). 근거: apps/worker/seed/CREDITS.md
+     */
+    credits: {
+      'Gingerbread House': 'Model: Orion Pobursky · CC BY 2.0',
+      Voltron: 'Model: Orion Pobursky · CC BY 2.0',
+      'Sample Car': 'Model: James Jessiman · LDraw sample model',
+    } as Readonly<Record<string, string>>,
   },
   /** 결과 파일은 서버에 올리지 않는다 — 만든 기기의 브라우저 저장소에 이 날수만큼 둔다. TBD (MED-12 라이브러리는 미정) */
   keepDays: 7,
@@ -52,6 +61,9 @@ export const MEDIA_CONFIG = {
   /** 글자는 가장자리에서 짧은 변 1080 기준 64px 안쪽 (MO01 "Safe area") */
   safeArea: 64,
 } as const;
+
+/** 샘플 작품의 원작자 표기 (없으면 null) */
+export const sampleCredit = (title: string | null | undefined): string | null => (title && Object.hasOwn(MEDIA_CONFIG.sample.credits, title) ? MEDIA_CONFIG.sample.credits[title]! : null);
 
 export const isAspect = (v: unknown): v is MediaAspect => typeof v === 'string' && (MEDIA_ASPECTS as readonly string[]).includes(v);
 export const isKind = (v: unknown): v is MediaKind => v === 'image' || v === 'video';

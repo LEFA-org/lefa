@@ -12,7 +12,7 @@ import { dayKey } from './analytics-normalize';
 import type { SavedCamera } from './camera';
 import { db } from './db';
 import { rateLimited, requestIp } from './limits';
-import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
+import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, sampleCredit, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
 import { countsTowardLimit, mediaUsage, usedThisMonth, type MediaUsage } from './media-limits';
 import { mediaV2On } from './media-v2';
 import { mediaUrl } from './storage';
@@ -274,7 +274,9 @@ export async function activeJob(userId: string): Promise<ActiveJob | null> {
 }
 
 // ── 샘플 체험 (GLB-07)
-export type SampleWork = { id: string; title: string; creator: string; handle: string | null; revisionId: string; cover: string | null; parts: number | null; camera: SavedCamera | null };
+export type SampleWork = { id: string; title: string; creator: string; handle: string | null; revisionId: string; cover: string | null; parts: number | null; camera: SavedCamera | null;
+  /** 원작자 표기 (MEDIA_CONFIG.sample.credits) — 만든 파일에 둘째 줄로 */
+  credit: string | null };
 /** 샘플이 되는 작품: 정해 둔 계정(핸들)이 공개한, 모델 보기가 누구에게나 열린, 3D가 준비된 작품 */
 export async function sampleWorks(onlyId?: string): Promise<SampleWork[]> {
   const handles = [...MEDIA_CONFIG.sample.ownerHandles];
@@ -288,7 +290,7 @@ export async function sampleWorks(onlyId?: string): Promise<SampleWork[]> {
       ${onlyId ? sql`and pr.id = ${onlyId}` : sql``}
     order by pr.published_at desc nulls last limit 6`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, creator: r.display_name as string, handle: (r.handle as string | null) ?? null, revisionId: r.revision_id as string,
-    cover: r.cover ? mediaUrl(r.cover as string) : null, parts: (r.part_count as number | null) ?? null, camera: (r.camera as SavedCamera | null) ?? null }));
+    cover: r.cover ? mediaUrl(r.cover as string) : null, parts: (r.part_count as number | null) ?? null, camera: (r.camera as SavedCamera | null) ?? null, credit: sampleCredit(r.title as string) }));
 }
 
 /** 하루 횟수를 세는 키: 로그인했으면 계정, 아니면 그날의 소금으로 만든 IP 해시 (IP 원문은 남기지 않는다). 날짜가 들어 있어 UTC 자정에 새로 시작한다 */
