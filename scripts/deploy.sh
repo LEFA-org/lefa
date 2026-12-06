@@ -140,11 +140,29 @@ deploy)
     if grep -qE "^$k=" "$DIR/shared/.env"; then sed -i.bak "s/^$k=.*/$k=$v/" "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"; else printf '%s=%s\n' "$k" "$v" >> "$DIR/shared/.env"; fi
     say "스위치: $k=$v"
   done
+  # LDraw 부품 라이브러리: 변환기(litor-pack)와 부품 카탈로그가 필요로 한다. 없으면 3D 올리기가 "no LDraw parts library"로 실패한다.
+  # shared/ldraw에 한 번만 받고(LDRAW_DIR이 .env에 없으면 적는다), 새로 받았거나 카탈로그가 없으면 카탈로그를 만든다
+  LD="$(envget LDRAW_DIR .env)"
+  if [ -z "$LD" ]; then LD="$DIR/shared/ldraw"; printf 'LDRAW_DIR=%s\n' "$LD" >> "$DIR/shared/.env"; say "설정: LDRAW_DIR=$LD"; fi
+  NEWLD=""
+  if [ ! -f "$LD/LDConfig.ldr" ]; then
+    say "LDraw 부품 라이브러리 내려받기 → $LD"
+    LDT="$(mktemp -d)"
+    curl -fsSL -o "$LDT/complete.zip" https://library.ldraw.org/library/updates/complete.zip || die "LDraw 라이브러리를 받지 못했어요."
+    if command -v unzip >/dev/null 2>&1; then unzip -q "$LDT/complete.zip" -d "$LDT"; else python3 -m zipfile -e "$LDT/complete.zip" "$LDT"; fi
+    [ -f "$LDT/ldraw/LDConfig.ldr" ] || die "받은 LDraw 라이브러리가 이상해요."
+    mkdir -p "$(dirname "$LD")"; rm -rf "$LD"; mv "$LDT/ldraw" "$LD"; rm -rf "$LDT"; NEWLD=1
+  fi
   BIN="$(envget LITOR_PACK_BIN .env)"; [ -x "${BIN:-}" ] || die "LITOR_PACK_BIN 이 실행 가능한 변환기를 가리키지 않아요: '${BIN:-}'"
   DBURL="$(envget DATABASE_URL .env)"
 
   say "의존성 설치"; $PNPM install --frozen-lockfile
   say "빌드";        $PNPM build
+  STO="$(envget STORAGE_DIR .env)"
+  if [ -n "$NEWLD" ] || [ ! -f "$STO/catalog/ldraw.json" ]; then
+    say "부품 카탈로그 만들기"
+    (cd apps/worker && LDRAW_DIR="$LD" $PNPM exec tsx --env-file=../../.env -e "import('@lefa/pipeline').then(async (m) => console.log('catalog', await m.writeCatalog()))") || die "부품 카탈로그를 만들지 못했어요."
+  fi
 
   if [ -z "$NO_BACKUP" ]; then
     command -v pg_dump >/dev/null 2>&1 || die "pg_dump가 없어요 (DB를 백업하고 올려요). 건너뛰려면 DEPLOY_NO_BACKUP=1."
