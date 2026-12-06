@@ -1,0 +1,42 @@
+// Media Lab v2 편집기 · Text · Audio 패널 (ko) — components/media/editor/{TextPanel,AudioPanel,TextLayer}
+import type { Catalog } from '..';
+
+export const mediaEditorText: Catalog = {
+  // Text 패널 (MLE04)
+  'Add text': '글자 더하기', 'New text starts at the playhead.': '새 글자는 재생 위치에서 시작해요.',
+  'In this video': '이 영상에 있는 것', 'No text in this video yet.': '이 영상에는 아직 글자가 없어요.',
+  'Text · {from} – {to}': '글자 · {from} – {to}', 'Delete this text': '이 글자 지우기', 'Done with this text': '이 글자 닫기',
+  'This text is locked. Unlock it on the timeline to change it.': '이 글자는 잠겨 있어요. 바꾸려면 타임라인에서 잠금을 푸세요.',
+  'not set': '없음', Words: '문구',
+  'Your own words, only in this video. Empty text isn’t shown.': '이 영상에만 쓰는 내 문구예요. 비어 있으면 보이지 않아요.',
+  'Counts up while the model builds. It only shows in scenes with a build-up animation.': '모델이 조립되는 동안 올라가요. 조립 애니메이션이 있는 장면에서만 보여요.',
+  'This isn’t filled in for your work yet, so the text stays hidden. Pick “Your own words” to write it here.': '작품에 아직 이 정보가 없어서 글자가 숨겨져 있어요. 여기서 쓰려면 “직접 쓰기”를 고르세요.',
+  'Filled in from your work.': '작품 정보에서 가져와요.', 'Change it only for this video': '이 영상에서만 바꾸기',
+  Style: '모양', Font: '글꼴', 'Custom ({hex})': '직접 고른 색 ({hex})',
+  Align: '정렬', Place: '자리', 'Where you put it': '직접 옮긴 자리', 'From the left': '왼쪽에서', 'From the top': '위에서', Lines: '줄 수', Opacity: '불투명도',
+  'Text stays inside the safe zone. You can also drag it on the preview.': '글자는 안전영역 안에 머물러요. 미리보기에서 끌어 옮길 수도 있어요.',
+  Time: '시간', Appears: '나타나는 때', 'Fade in': '페이드 인', 'Fade out': '페이드 아웃',
+  'Work name, big': '작품 이름, 크게', Subtitle: '부제목', 'Work info': '작품 정보', 'Parts, size, progress': '부품 수, 크기, 조립 진행률',
+  'Call to action': '행동 유도', 'Your own words and link': '내 문구와 링크', Caption: '캡션', 'Free text': '자유 문구', 'Your own words': '직접 쓰기',
+  'Top centre': '위 가운데', 'Top right': '위 오른쪽', 'Middle left': '가운데 왼쪽', Centre: '가운데', 'Middle right': '가운데 오른쪽',
+  'Bottom centre': '아래 가운데', 'Bottom right': '아래 오른쪽', Regular: '기본', Bold: '굵게', Left: '왼쪽', Right: '오른쪽',
+  White: '흰색', Ink: '먹색', Paper: '종이색', Yellow: '노란색', 'Sky blue': '하늘색',
+  'That would overlap another text on the same row. Move it or make it shorter first.': '같은 줄의 다른 글자와 겹쳐요. 먼저 옮기거나 짧게 하세요.',
+  'That doesn’t fit inside the video.': '영상 안에 들어가지 않아요.', 'That text is locked.': '잠긴 글자예요.',
+  'Text needs to stay on screen for at least one frame.': '글자는 적어도 한 프레임은 보여야 해요.',
+  'That change didn’t work. Try again.': '바꾸지 못했어요. 다시 해 보세요.',
+  'Move text: {text}': '글자 옮기기: {text}',
+  // Audio 패널 (MLE05)
+  'Music files': '음악 파일', 'Add {name} to the video': '영상에 {name} 넣기', 'No audio yet': '아직 음악이 없어요',
+  'You can’t upload music in the editor yet. When this project has a music file, it shows up here.': '편집기에서는 아직 음악을 올릴 수 없어요. 이 프로젝트에 음악 파일이 생기면 여기에 보여요.',
+  'Only use music you own or have permission to use. You confirm this when you export.': '내 음악이거나 쓸 수 있도록 허락받은 음악만 쓰세요. 내보낼 때 이 점을 확인해요.',
+  'Read the rules': '규칙 읽기', 'No sound': '소리 없음', 'Take all music out of this video': '이 영상에서 음악을 모두 빼요', 'This video has no sound': '이 영상에는 소리가 없어요',
+  Muted: '소리 끔', 'No sound in this video.': '이 영상에는 소리가 없어요.', 'Audio · {from} – {to}': '음악 · {from} – {to}',
+  'Take this music out': '이 음악 빼기', 'Done with this music': '이 음악 닫기', Level: '크기', Volume: '소리 크기', Mute: '소리 끄기', Trim: '자르기',
+  'Start at': '시작 위치', 's in the file': '초 (파일 안)', 'Starts in the video': '영상에서 시작', 'About this file': '이 파일',
+  '{n} MB': '{n}MB', 'It plays from {from} and repeats to fill {n} seconds.': '{from}부터 재생하고, {n}초를 채울 때까지 되풀이해요.',
+  'It plays from {from} for {n} seconds.': '{from}부터 {n}초 동안 재생해요.',
+  'That would overlap other music on the same row. Move it or make it shorter first.': '같은 줄의 다른 음악과 겹쳐요. 먼저 옮기거나 짧게 하세요.',
+  'That music is locked.': '잠긴 음악이에요.', 'Music needs to play for at least one frame.': '음악은 적어도 한 프레임은 재생돼야 해요.',
+  'Loading the music…': '음악을 불러오는 중…',
+};

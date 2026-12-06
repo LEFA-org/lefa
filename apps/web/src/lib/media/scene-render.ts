@@ -7,7 +7,8 @@ import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output,
 import type { MediaBackground, MediaFormat } from '@api/lib/media-config';
 import { alignX, boxRect, coverRect, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { audioMix, evaluate, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
+import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
 import { loadModel, type LoadedModel } from './model';
 import { canvasOf, floorEllipse } from './render';
@@ -173,19 +174,16 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
   for (const o of fs.overlays) paintOverlay(c, size, o, l);
 }
 
-/** 음원 믹스 (audioMix 계획대로 — 끄거나 숨긴 클립은 빠진다). 음원이 없으면 null */
+/** 음원 믹스 (audioMix 계획 → audioSchedule — 편집기 미리보기와 같은 일정 · 페이드 · 되풀이). 음원이 없으면 null */
 async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null> {
-  const plan = audioMix(run.snapshot).filter((p) => l.audio.has(p.assetId));
+  const plan = projectAudioSchedule(run.snapshot, 0, (id) => l.audio.get(id)?.duration).filter((p) => l.audio.has(p.assetId));
   if (!plan.length) return null;
   const rate = 48000; const ac = new OfflineAudioContext(2, Math.max(1, Math.ceil(run.seconds * rate)), rate);
   for (const p of plan) {
-    const src = ac.createBufferSource(); src.buffer = l.audio.get(p.assetId)!;
+    const src = ac.createBufferSource(); src.buffer = l.audio.get(p.assetId)!; src.loop = p.loop;
     const g = ac.createGain(); src.connect(g).connect(ac.destination);
-    const end = p.startS + p.durationS;
-    g.gain.setValueAtTime(p.fadeInS > 0 ? 0 : p.gain, p.startS);
-    if (p.fadeInS > 0) g.gain.linearRampToValueAtTime(p.gain, p.startS + p.fadeInS);
-    if (p.fadeOutS > 0) { g.gain.setValueAtTime(p.gain, Math.max(p.startS, end - p.fadeOutS)); g.gain.linearRampToValueAtTime(0, end); }
-    src.start(p.startS, p.offsetS, p.durationS);
+    for (const k of p.gains) { if (k.ramp) g.gain.linearRampToValueAtTime(k.value, k.at); else g.gain.setValueAtTime(k.value, k.at); }
+    src.start(p.when, p.offset, p.duration);
   }
   return ac.startRendering();
 }

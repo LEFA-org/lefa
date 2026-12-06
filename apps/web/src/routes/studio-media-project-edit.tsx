@@ -139,7 +139,7 @@ function MediaEditor({ d }: { d: Data }) {
     snapshot: s, dispatch: ed.dispatch, selection: ed.selection, select: ed.select, frame: play.frame, seek: play.seek,
     project: { id: p.id, title: p.title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds,
   };
-  const preview = (vh?: number) => <Preview snapshot={s} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={setBounds} {...(vh ? { maxHeightVh: vh } : {})} />;
+  const preview = (vh?: number) => <Preview snapshot={s} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={setBounds} {...(vh ? { maxHeightVh: vh } : { edit: { selection: ed.selection, select: ed.select, dispatch: ed.dispatch } })} playing={play.playing} />;
   const transport = (
     <div className="lf-mle-transport">
       <span className="lf-mle-transport__time"><b>{clock(play.frame, s.fps)}</b> / {clock(s.durationFrames, s.fps)} · {t('frame {n}', { n: play.frame })}</span>

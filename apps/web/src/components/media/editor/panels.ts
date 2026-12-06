@@ -6,6 +6,8 @@ import {
   type Bounds, type Clip, type OpError, type ProjectSnapshot, type Scene, type SceneKind, type Track,
 } from '@api/lib/media-scene';
 import type { ProjectDetail } from '@api/lib/media-projects';
+import { AudioPanel } from './AudioPanel';
+import { TextPanel } from './TextPanel';
 
 /** 편집 하나 (되돌리기 한 단계). coalesceKey가 같은 편집이 이어지면(슬라이더 끌기) 한 단계로 묶는다 */
 export type EditorOp = { coalesceKey?: string } & (
@@ -82,5 +84,7 @@ export type EditorPanelProps = {
 
 /** 탭마다 들어갈 패널. null이면 편집기가 비어 있는 자리(EditorPanel placeholder)를 그린다 — 다음 단계가 채운다 */
 export const EDITOR_PANELS: Record<PanelTab, ComponentType<EditorPanelProps> | null> = {
-  scene: null, camera: null, model: null, text: null, audio: null,
+  scene: null, camera: null, model: null,
+  text: TextPanel,
+  audio: AudioPanel,
 };
