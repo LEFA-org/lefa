@@ -1,0 +1,314 @@
+// 장면 평가기 (PRD 4.2): evaluate(snapshot, frame) 하나를 미리보기와 내보내기가 같이 쓴다.
+// 프레임만으로 결과가 정해진다 — 앞 프레임의 상태를 들고 있지 않으니 어디로 스크럽해도 처음부터 재생한 것과 같다. 무작위는 seed로만
+import { add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, ease, isIdentityQuat, lerp, normalize, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply, scale, slerpQuat, sub } from './camera';
+import {
+  sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
+  type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
+} from './schema';
+import { resolveText, type TextFormatter } from './text';
+
+/** 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4 */
+export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null };
+export type ModelInfo = { bounds: Bounds; instances: ModelInstanceInfo[] };
+export type EvalContext = {
+  /** 모델 자산 id → 모델 정보. 없으면 카메라는 기본 상자로, 부품 애니메이션은 없음 */
+  models?: Record<string, ModelInfo>;
+  /** 글자 문구 (웹은 t()). 미리보기와 내보내기가 같은 것을 넘긴다 */
+  format?: TextFormatter;
+};
+
+/** 모델 정보가 없을 때 쓰는 상자 (mm, 32 × 40 × 32 스터드쯤) */
+export const DEFAULT_BOUNDS: Bounds = { min: [-128, 0, -128], max: [128, 320, 128] };
+export const STUD_MM = 8;
+
+export type CameraState = CameraPose & { near: number; far: number; framing: 'model' | 'default-bounds' };
+export type InstanceState = { offset: Vec3; rotation: Quat; visible: boolean };
+export type ModelState = {
+  assetId: string | null;
+  /** 원래 transform과 다른 인스턴스만 — 빈 객체면 원래 모습 그대로. offset은 모델 상자와 같은 공간(mm, y 위) */
+  instances: Record<string, InstanceState>;
+  /** 조립 애니메이션이 있는 장면에서 놓인 비율 0..1 (없으면 null — "62% placed") */
+  assembled: number | null;
+  highlight: { ids: string[]; amount: number; dimOthers: number } | null;
+  /** 조립 · 분해 순서를 실제로 정한 것 (build-step을 골랐어도 단계 정보가 없으면 seeded) */
+  orderSource: AnimationOrder | null;
+};
+export type MediaState = { assetId: string | null; zoom: number };
+export type SceneFrame = {
+  sceneId: string; localFrame: number; kind: SceneKind; environment: Environment;
+  camera: CameraState | null; model: ModelState | null; media: MediaState | null;
+};
+export type OverlayState = {
+  clipId: string; trackId: string; kind: 'text' | 'image' | 'shape'; zIndex: number; opacity: number;
+  box: Box | null; text: string | null; textStyle: TextStyle | null; assetId: string | null; shape: 'rect' | 'ellipse' | null;
+};
+export type AudioState = { clipId: string; trackId: string; assetId: string; gain: number; sourceFrame: number };
+export type TransitionState = { type: TransitionType; progress: number; from: SceneFrame | null };
+export type FrameState = SceneFrame & {
+  frame: number; seconds: number; sceneIndex: number;
+  overlays: OverlayState[]; audio: AudioState[]; transition: TransitionState | null;
+};
+
+// ── seed ──
+/** 문자열 + seed → [0, 1). 배열 순서와 상관없이 같은 키는 같은 값 */
+export function seededUnit(seed: number, key: string): number {
+  let h = (2166136261 ^ seed) >>> 0;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  // mulberry32 한 번
+  let t = (h + 0x6d2b79f5) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// ── 모델 애니메이션 ──
+type Unit = { key: string; ids: string[]; center: Vec3 | null; step: number; low: number };
+type Plan = { units: Unit[]; rank: Map<string, number>; source: AnimationOrder; targetCount: number };
+const plans = new WeakMap<ModelInfo, Map<string, Plan>>();
+
+const position = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
+
+/** 대상 → 인스턴스 (빈 목록 = 전체, 'submodel:<n>' = 그 서브모델) */
+export function resolveTargets(model: ModelInfo, targetIds: string[]): ModelInstanceInfo[] {
+  if (!targetIds.length) return model.instances;
+  const ids = new Set(targetIds);
+  const subs = new Set(targetIds.filter((t) => t.startsWith('submodel:')).map((t) => Number(t.slice(9))));
+  return model.instances.filter((i) => ids.has(i.id) || (i.submodel != null && subs.has(i.submodel)));
+}
+
+/** 움직이는 단위와 순서. 같은 입력이면 늘 같은 결과 (모델 객체마다 기억) */
+function planFor(model: ModelInfo, a: AnimationTrack): Plan {
+  const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.targetIds.join(',')}`;
+  let byModel = plans.get(model); if (!byModel) { byModel = new Map(); plans.set(model, byModel); }
+  const hit = byModel.get(key); if (hit) return hit;
+  const targets = resolveTargets(model, a.targetIds);
+  const groups = new Map<string, ModelInstanceInfo[]>();
+  for (const i of targets) {
+    const k = a.unit === 'submodel' && i.submodel != null ? `submodel:${i.submodel}` : i.id;
+    const g = groups.get(k); if (g) g.push(i); else groups.set(k, [i]);
+  }
+  const units: Unit[] = [...groups].map(([k, list]) => {
+    const ps = list.map(position).filter((p): p is Vec3 => !!p);
+    const center = ps.length ? scale(ps.reduce((s, p) => add(s, p), [0, 0, 0] as Vec3), 1 / ps.length) : null;
+    const steps = list.map((i) => i.step).filter((s): s is number => typeof s === 'number');
+    return { key: k, ids: list.map((i) => i.id), center, step: steps.length ? Math.min(...steps) : Infinity, low: ps.length ? Math.min(...ps.map((p) => p[1])) : 0 };
+  });
+  let source: AnimationOrder = 'seeded';
+  if (a.order === 'build-step' && units.some((u) => u.step !== Infinity)) source = 'build-step';
+  if (a.order === 'bottom-up' && units.some((u) => u.center)) source = 'bottom-up';
+  const r = (u: Unit) => seededUnit(a.seed, u.key);
+  units.sort((x, y) => (source === 'build-step' ? x.step - y.step : source === 'bottom-up' ? x.low - y.low : 0) || r(x) - r(y) || (x.key < y.key ? -1 : 1));
+  const plan: Plan = { units, rank: new Map(units.map((u, i) => [u.key, i])), source, targetCount: targets.length };
+  byModel.set(key, plan);
+  return plan;
+}
+
+const DIRS: Record<Exclude<AnimationTrack['direction'], 'outward'>, Vec3> = { above: [0, 1, 0], below: [0, -1, 0], left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1] };
+function unitDir(a: AnimationTrack, u: Unit, modelCenter: Vec3): Vec3 {
+  if (a.direction !== 'outward') return DIRS[a.direction];
+  if (!u.center) return DIRS.above;
+  const d = normalize(sub(u.center, modelCenter));
+  return d[0] === 0 && d[1] === 0 && d[2] === 0 ? DIRS.above : d;
+}
+
+/** 트랙 안의 진행 0..1. 마지막 프레임(start + duration - 1)에서 정확히 1 — 여기서 모든 부품이 원래 자리 */
+export function trackProgress(a: Pick<AnimationTrack, 'startFrame' | 'durationFrames'>, localFrame: number): number {
+  return a.durationFrames <= 1 ? (localFrame >= a.startFrame ? 1 : -1) : (localFrame - a.startFrame) / (a.durationFrames - 1);
+}
+
+type Acc = Map<string, InstanceState>;
+function touch(acc: Acc, id: string): InstanceState {
+  let s = acc.get(id); if (!s) { s = { offset: [0, 0, 0], rotation: [...QUAT_IDENTITY], visible: true }; acc.set(id, s); }
+  return s;
+}
+function move(acc: Acc, ids: string[], offset: Vec3, rotation: Quat | null, visible: boolean) {
+  for (const id of ids) {
+    const s = touch(acc, id);
+    s.offset = add(s.offset, offset);
+    if (rotation) s.rotation = quatMultiply(rotation, s.rotation);
+    if (!visible) s.visible = false;
+  }
+}
+
+/** 키프레임 값 (offset · rotation · visible · opacity) — 처음 앞 · 끝 뒤는 붙잡는다 */
+function keyValue(ks: Keyframe[], frame: number): Keyframe['value'] | null {
+  if (!ks.length) return null;
+  if (frame <= ks[0]!.frame) return ks[0]!.value;
+  for (let i = 0; i < ks.length - 1; i++) {
+    const a = ks[i]!, b = ks[i + 1]!;
+    if (frame >= a.frame && frame < b.frame) {
+      const t = ease(a.easing, (frame - a.frame) / (b.frame - a.frame));
+      if (typeof a.value === 'boolean') return a.value;
+      if (typeof a.value === 'number' && typeof b.value === 'number') return lerp(a.value, b.value, t);
+      if (Array.isArray(a.value) && Array.isArray(b.value) && a.value.length === 4) return slerpQuat(a.value as Quat, b.value as Quat, t);
+      if (Array.isArray(a.value) && Array.isArray(b.value)) return [lerp(a.value[0]!, b.value[0]!, t), lerp(a.value[1]!, b.value[1]!, t), lerp(a.value[2]!, b.value[2]!, t)] as Vec3;
+      return a.value;
+    }
+  }
+  return ks[ks.length - 1]!.value;
+}
+
+function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
+  const p = trackProgress(a, localFrame);
+  if (a.kind === 'highlight') {
+    if (p < 0 || p >= 1 || !a.targetIds.length) return;
+    const ramp = 0.15; const amount = p < ramp ? ease(a.easing, p / ramp) : p > 1 - ramp ? ease(a.easing, (1 - p) / ramp) : 1;
+    if (amount > 0) out.highlight = { ids: resolveTargets(model, a.targetIds).map((i) => i.id), amount, dimOthers: a.dimOthers };
+    return;
+  }
+  if (a.kind === 'keyframes') {
+    if (p < 0 || p >= 1) return; // 끝에서는 원래 transform
+    const local = localFrame - a.startFrame;
+    const byTarget = new Map<string, Keyframe[]>();
+    for (const k of a.keyframes) { const l = byTarget.get(k.targetId); if (l) l.push(k); else byTarget.set(k.targetId, [k]); }
+    for (const [target, ks] of byTarget) {
+      const ids = resolveTargets(model, [target]).map((i) => i.id);
+      const off = keyValue(ks.filter((k) => k.property === 'offset'), local) as Vec3 | null;
+      const rot = keyValue(ks.filter((k) => k.property === 'rotation'), local) as Quat | null;
+      const vis = keyValue(ks.filter((k) => k.property === 'visible'), local) as boolean | null;
+      move(acc, ids, off ?? [0, 0, 0], rot, vis ?? true);
+    }
+    return;
+  }
+  const plan = planFor(model, a);
+  out.source = plan.source;
+  const n = plan.units.length;
+  if (!n) { if (a.kind === 'assemble') out.assembled = 1; return; }
+  const dist = a.distanceStuds * STUD_MM;
+  const center = boundsSphere(model.bounds).center;
+  const spin = (u: Unit, amount: number): Quat | null =>
+    a.spinDeg && amount > 0 ? quatFromAxisAngle([0, 1, 0], ((seededUnit(a.seed + 1, u.key) < 0.5 ? -1 : 1) * a.spinDeg * amount * Math.PI) / 180) : null;
+  if (a.kind === 'assemble') {
+    if (p >= 1) { out.assembled = 1; return; }
+    const fall = n === 1 ? 1 : 0.25;
+    let placed = 0;
+    for (const u of plan.units) {
+      const start = n === 1 ? 0 : (plan.rank.get(u.key)! / (n - 1)) * (1 - fall);
+      const q = (p - start) / fall;
+      if (p < 0 || q < 0) { move(acc, u.ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
+      if (q >= 1) { placed += u.ids.length; continue; }
+      const left = 1 - ease(a.easing, q);
+      move(acc, u.ids, scale(unitDir(a, u, center), dist * left), spin(u, left), true);
+    }
+    out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
+    return;
+  }
+  // explode: 나갔다가 멈추고 돌아온다. 순서대로 조금씩 늦게 (최대 0.15) — p = 1에서 모두 원래 자리
+  if (p < 0 || p >= 1) return;
+  for (const u of plan.units) {
+    const d = n === 1 ? 0 : (plan.rank.get(u.key)! / (n - 1)) * 0.15;
+    const amount = ease(a.easing, (p - d) / 0.3) * (1 - ease(a.easing, (p - 0.55 - d) / 0.3));
+    if (amount > 0) move(acc, u.ids, scale(unitDir(a, u, center), dist * amount), spin(u, amount), true);
+  }
+}
+
+function modelState(scene: Scene, model: ModelInfo | null, localFrame: number): ModelState {
+  const out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null } = { assembled: null, highlight: null, source: null };
+  const acc: Acc = new Map();
+  // 모델 정보가 없으면 부품을 움직이지 않고 진행률도 모른다 (null — 진행률 글자는 숨는다)
+  if (model) for (const a of scene.animationTracks) applyTrack(model, a, localFrame, acc, out);
+  const instances: Record<string, InstanceState> = {};
+  for (const [id, s] of acc) {
+    if (!s.visible || s.offset[0] !== 0 || s.offset[1] !== 0 || s.offset[2] !== 0 || !isIdentityQuat(s.rotation)) instances[id] = s;
+  }
+  return { assetId: modelAssetId(scene), instances, assembled: out.assembled, highlight: out.highlight, orderSource: out.source };
+}
+
+const modelAssetId = (scene: Scene) => (scene.kind === 'model' ? scene.assetRefs[0] ?? null : null);
+
+// ── 장면 · 카메라 ──
+const presetCache = new WeakMap<Scene, Map<string, Keyframe[]>>();
+/** 장면의 카메라 키프레임: 저장된 것, 없으면 프리셋 + 실제 모델 상자 */
+export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect']): Keyframe[] {
+  if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}`;
+  let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
+  let ks = m.get(key);
+  if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options); m.set(key, ks); }
+  return ks;
+}
+
+export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFrame: number, ctx: EvalContext = {}): SceneFrame {
+  const f = Math.max(0, Math.min(scene.durationFrames - 1, Math.floor(localFrame)));
+  const base = { sceneId: scene.id, localFrame: f, kind: scene.kind, environment: scene.environment };
+  if (scene.kind === 'media') {
+    const m = scene.mediaMotion;
+    const t = scene.durationFrames <= 1 ? 1 : f / (scene.durationFrames - 1);
+    return { ...base, camera: null, model: null, media: { assetId: scene.assetRefs[0] ?? null, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1 } };
+  }
+  const id = modelAssetId(scene);
+  const model = id ? ctx.models?.[id] ?? null : null;
+  const bounds = model?.bounds ?? DEFAULT_BOUNDS;
+  const keys = sceneCameraKeyframes(scene, bounds, snapshot.aspect);
+  const pose = cameraAt(keys, f) ?? cameraAt(cameraPresetKeyframes('orbit', bounds, snapshot.aspect, scene.durationFrames, { turnDeg: 0 }), 0)!;
+  const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
+  return { ...base, camera, model: modelState(scene, model, f), media: null };
+}
+
+/** 그 프레임의 장면 (끝 뒤는 마지막 장면) */
+export function sceneAt(snapshot: ProjectSnapshot, frame: number): { scene: Scene; index: number } | null {
+  const scenes = sortedScenes(snapshot.scenes);
+  if (!scenes.length) return null;
+  for (let i = 0; i < scenes.length; i++) { const s = scenes[i]!; if (frame < s.startFrame + s.durationFrames) return { scene: s, index: i }; }
+  return { scene: scenes[scenes.length - 1]!, index: scenes.length - 1 };
+}
+
+// ── 클립 ──
+const fadeFactor = (c: Clip, frame: number) => {
+  const into = frame - c.startFrame, left = c.startFrame + c.durationFrames - 1 - frame;
+  let k = 1;
+  if (c.fadeInFrames > 0 && into < c.fadeInFrames) k = Math.min(k, (into + 1) / (c.fadeInFrames + 1));
+  if (c.fadeOutFrames > 0 && left < c.fadeOutFrames) k = Math.min(k, (left + 1) / (c.fadeOutFrames + 1));
+  return k;
+};
+const active = (c: Clip, frame: number) => frame >= c.startFrame && frame < c.startFrame + c.durationFrames;
+
+/**
+ * 프로젝트의 한 프레임 (전역, 0부터). 범위를 넘으면 처음 · 끝으로. 장면이 없으면 null
+ */
+export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalContext = {}): FrameState | null {
+  const f = Math.max(0, Math.min(snapshot.durationFrames - 1, Math.floor(frame)));
+  const at = sceneAt(snapshot, f);
+  if (!at) return null;
+  const { scene, index } = at;
+  const sf = evaluateScene(snapshot, scene, f - scene.startFrame, ctx);
+  // 전환: 장면 첫 durationFrames 동안. 이전 장면은 마지막 프레임 그대로 (첫 장면이면 배경에서)
+  let transition: TransitionState | null = null;
+  const tr = scene.transition;
+  if (tr.type !== 'cut' && tr.durationFrames > 0 && sf.localFrame < tr.durationFrames) {
+    const prev = index > 0 ? sortedScenes(snapshot.scenes)[index - 1]! : null;
+    transition = { type: tr.type, progress: sf.localFrame / tr.durationFrames, from: prev ? evaluateScene(snapshot, prev, prev.durationFrames - 1, ctx) : null };
+  }
+  const overlays: OverlayState[] = [];
+  const audio: AudioState[] = [];
+  snapshot.tracks.forEach((t, ti) => {
+    if (t.hidden) return;
+    for (const c of t.clips) {
+      if (!active(c, f)) continue;
+      if (t.type === 'audio') {
+        if (!c.assetId) continue;
+        audio.push({ clipId: c.id, trackId: t.id, assetId: c.assetId, gain: c.muted ? 0 : c.audioGain * fadeFactor(c, f), sourceFrame: c.inFrame + (f - c.startFrame) });
+        continue;
+      }
+      let text: string | null = null;
+      if (t.type === 'text') {
+        if (!c.text) continue;
+        text = resolveText(c.text, snapshot.work, { assembled: sf.model?.assembled ?? null }, ctx.format);
+        if (text === null) continue; // 데이터가 없으면 숨긴다
+      }
+      overlays.push({
+        clipId: c.id, trackId: t.id, kind: t.type === 'text' ? 'text' : c.assetId ? 'image' : 'shape', zIndex: t.zIndex * 1000 + ti,
+        opacity: c.opacity * fadeFactor(c, f), box: c.box, text, textStyle: c.textStyle, assetId: c.assetId, shape: c.shape,
+      });
+    }
+  });
+  overlays.sort((a, b) => a.zIndex - b.zIndex);
+  return { ...sf, frame: f, seconds: f / snapshot.fps, sceneIndex: index, overlays, audio, transition };
+}
+
+/** 내보내기의 오디오 믹스 계획 (초 단위). 소리를 끈 클립 · 숨긴 트랙은 뺀다 — 음원이 없어도 무음으로 정상 출력 (ML-021) */
+export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number }[] {
+  const s = (n: number) => n / snapshot.fps;
+  return snapshot.tracks.filter((t) => t.type === 'audio' && !t.hidden).flatMap((t) => t.clips.filter((c) => c.assetId && !c.muted && c.audioGain > 0).map((c) => ({
+    clipId: c.id, assetId: c.assetId!, startS: s(c.startFrame), offsetS: s(c.inFrame), durationS: s(c.durationFrames), gain: c.audioGain, fadeInS: s(c.fadeInFrames), fadeOutS: s(c.fadeOutFrames),
+  })));
+}

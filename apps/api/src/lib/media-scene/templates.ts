@@ -1,0 +1,265 @@
+// 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
+// 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
+import { MEDIA_CONFIG } from '../media-config';
+import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK } from './ops';
+import {
+  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames,
+  type AnimationTrack, type AssetRef, type Box, type CameraPreset, type CameraPresetOptions, type Clip, type MediaAspect, type MediaBackground,
+  type ProjectSnapshot, type Scene, type TextBinding, type Track, type TransitionType, type WorkInfo,
+} from './schema';
+import { safeZoneRect } from './text';
+
+export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light';
+export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
+export type MediaTemplateNeedKind = 'model-or-media' | 'model' | 'work-info' | 'build-steps' | 'cover-image' | 'link-text' | 'music';
+export type MediaTemplate = {
+  slug: MediaTemplateSlug; name: string;
+  /** 카드의 한 줄 (MLP02) */
+  tagline: string;
+  /** 상세의 설명 (MLP03) */
+  description: string;
+  purpose: MediaTemplatePurpose;
+  /** 고를 수 있는 비율 — 첫 번째가 추천 */
+  aspects: MediaAspect[];
+  durationS: number;
+  background: MediaBackground;
+  scenes: { name: string; seconds: number; summary: string }[];
+  /** 필요한 것 (MLP03 "What it needs"). optional이면 없어도 만들어진다 */
+  needs: { kind: MediaTemplateNeedKind; label: string; optional: boolean; note: string }[];
+};
+
+const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: true, note: 'Add music you own or have permission to use.' } as const;
+const WORK_NEED = { kind: 'work-info', label: 'Your work name and creator name', optional: true, note: 'Filled in for you. Change them any time.' } as const;
+
+export const MEDIA_TEMPLATES: MediaTemplate[] = [
+  {
+    slug: 'cinematic-reveal', name: 'Cinematic Reveal', tagline: 'Slow orbit and a clean reveal.',
+    description: 'A slow orbit around the model, a short build-up, and a clean reveal with your name. Good for a first reel.',
+    purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: 20, background: 'studio_dark',
+    scenes: [
+      { name: 'Orbit', seconds: 5, summary: 'slow turn around the model' },
+      { name: 'Assembly', seconds: 7, summary: 'bricks build up' },
+      { name: 'Reveal', seconds: 8, summary: 'final spin with title and your name' },
+    ],
+    needs: [
+      { kind: 'model-or-media', label: 'A 3D model, or photos and videos', optional: false, note: 'With photos only, the orbit is replaced by a gentle zoom.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    slug: 'satisfying-build', name: 'Satisfying Build', tagline: 'Bricks assemble, then a spin.',
+    description: 'Every brick lands in build order, then the finished model turns once with its part count.',
+    purpose: 'build', aspects: ['9:16', '1:1', '4:5', '16:9'], durationS: 20, background: 'studio_light',
+    scenes: [
+      { name: 'Start', seconds: 2, summary: 'the stage and your title' },
+      { name: 'Build', seconds: 13, summary: 'bricks land one after another' },
+      { name: 'Spin', seconds: 5, summary: 'one full turn with the part count' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, each photo gets a gentle zoom instead of the build.' },
+      { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, bricks land bottom to top. It shows the look, not the real build order.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    slug: 'instructions-promo-light', name: 'Instructions Promo Light', tagline: 'Cover, facts and where to get it.',
+    description: 'Your cover image, the part count and size, and a line on where to get the instructions. Uses your cover and details only, not PDF pages.',
+    purpose: 'instructions', aspects: ['4:5', '9:16', '1:1', '16:9'], durationS: 20, background: 'warm_paper',
+    scenes: [
+      { name: 'Cover', seconds: 6, summary: 'your cover with the title' },
+      { name: 'Facts', seconds: 8, summary: 'part count and size over a slow turn' },
+      { name: 'Where to get it', seconds: 6, summary: 'your link text and name' },
+    ],
+    needs: [
+      { kind: 'cover-image', label: 'A cover image', optional: true, note: 'Without one, the first scene shows the model.' },
+      { kind: 'model-or-media', label: 'A 3D model, or photos', optional: false, note: 'The facts scene turns the model, or zooms slowly on a photo.' },
+      { kind: 'link-text', label: 'Where people can get it', optional: true, note: 'Your own words, like the shop name. Nothing is added for you.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    slug: 'technical-showcase-light', name: 'Technical Showcase Light', tagline: 'Explode and highlight parts.',
+    description: 'A steady look, the parts moving apart and back, then one part group highlighted while the rest dims. It shows the parts, not how a mechanism moves.',
+    purpose: 'technical', aspects: ['16:9', '1:1', '4:5', '9:16'], durationS: 20, background: 'brick_red',
+    scenes: [
+      { name: 'Overview', seconds: 5, summary: 'a steady three-quarter view' },
+      { name: 'Explode', seconds: 9, summary: 'parts move apart and come back' },
+      { name: 'Detail', seconds: 6, summary: 'one part group highlighted, the rest dimmed' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, each photo gets a gentle zoom instead.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
+];
+
+export const findTemplate = (slug: string): MediaTemplate | null => MEDIA_TEMPLATES.find((t) => t.slug === slug) ?? null;
+
+// ── 장면 만드는 법 (공개 데이터와 따로) ──
+type Slot = 'title' | 'sub' | 'detail';
+type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; content?: 'cta' };
+type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'easing' | 'spinDeg' | 'dimOthers'> & { from: number; to: number };
+type ScenePlan = {
+  preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
+  transition: { type: TransitionType; seconds: number }; texts: TextPlan[]; cover?: boolean;
+};
+const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceStuds: 40, easing: 'ease-out', spinDeg: 0, dimOthers: 0.6, from: 0, to: 0.9, ...o });
+const PLANS: Record<MediaTemplateSlug, ScenePlan[]> = {
+  'cinematic-reveal': [
+    { preset: 'orbit', camera: { turnDeg: 120 }, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', camera: { turnDeg: 60, easing: 'linear' }, anim: assemble(), transition: { type: 'cross-dissolve', seconds: 0.5 }, texts: [] },
+    { preset: 'orbit', camera: { turnDeg: 360 }, transition: { type: 'fade', seconds: 0.5 }, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+  ],
+  'satisfying-build': [
+    { preset: 'dolly', transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', camera: { turnDeg: 90, easing: 'linear' }, anim: assemble({ distanceStuds: 30, to: 1 }), transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1 }] },
+    { preset: 'orbit', camera: { turnDeg: 360 }, transition: { type: 'cross-dissolve', seconds: 0.4 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'part-count', slot: 'sub', from: 0.2, to: 1 }] },
+  ],
+  'instructions-promo-light': [
+    { preset: 'dolly', cover: true, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'orbit', camera: { turnDeg: 180 }, transition: { type: 'cross-dissolve', seconds: 0.5 }, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }, { binding: 'dimensions', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'zoom', transition: { type: 'fade', seconds: 0.5 }, texts: [{ binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+  ],
+  'technical-showcase-light': [
+    { preset: 'orbit', camera: { turnDeg: 60 }, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', camera: { turnDeg: 90, easing: 'linear' }, anim: { ...assemble(), kind: 'explode', direction: 'outward', distanceStuds: 24, easing: 'ease-in-out', from: 0.05, to: 0.95 }, transition: { type: 'cross-dissolve', seconds: 0.5 }, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }] },
+    { preset: 'zoom', anim: { ...assemble(), kind: 'highlight', dimOthers: 0.7, easing: 'ease-in-out', from: 0.1, to: 1 }, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+  ],
+};
+
+// 글자 자리: 안전영역 안 — 제목 · 둘째 줄은 아래, 세부(부품 수 · 진행률)는 위
+const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
+const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
+function slotBox(aspect: MediaAspect, slot: Slot): Box {
+  const z = safeZoneRect(aspect); const [w, h] = MEDIA_CONFIG.image.size[aspect];
+  const u = Math.min(w, h) / 1080; const lh = (px: number) => (px * 1.3 * u) / h;
+  const sub = lh(SLOT_STYLE.sub.size), title = lh(SLOT_STYLE.title.size), detail = lh(SLOT_STYLE.detail.size);
+  if (slot === 'detail') return { x: z.x, y: z.y, w: z.w, h: detail };
+  if (slot === 'sub') return { x: z.x, y: z.y + z.h - sub, w: z.w, h: sub };
+  return { x: z.x, y: z.y + z.h - sub - title, w: z.w, h: title };
+}
+
+export type TemplateNote =
+  | 'photo-scenes-instead-of-model' | 'visual-only-assembly' | 'no-media-yet' | 'music-not-included'
+  | 'cover-from-model' | 'add-link-text' | 'pick-highlight-part';
+export type TemplateBuildOptions = {
+  aspect: MediaAspect;
+  durationS?: number;
+  hasModel: boolean;
+  /** 사진 자산 id (모델이 없을 때의 장면 · 표지) */
+  photos?: string[];
+  title?: string | null; creator?: string | null;
+  /** 아래는 있으면 쓴다 */
+  modelAssetId?: string;
+  hasBuildSteps?: boolean;
+  partCount?: number | null;
+  dimensions?: WorkInfo['dimensions'];
+  /** "Where to get it" 문구 — 없으면 그 글자는 숨는다 (지어내지 않는다) */
+  cta?: string | null;
+  musicAssetId?: string | null;
+  fps?: number; seed?: number;
+};
+
+/** 장면 길이 (프레임): 템플릿 비율대로 나누고 끝점을 반올림해 합이 정확히 맞게. 최소 길이를 지킨다 */
+function sceneFrames(t: MediaTemplate, totalS: number, fps: number): number[] {
+  const min = minSceneFrames(fps);
+  const total = Math.max(secondsToFrames(totalS, fps), min * t.scenes.length);
+  let acc = 0; const ends = t.scenes.map((s) => { acc += s.seconds; return Math.round((acc / t.durationS) * total); });
+  const out = ends.map((e, i) => e - (i ? ends[i - 1]! : 0));
+  // 최소보다 짧은 장면은 가장 긴 장면에서 빌린다
+  for (let i = 0; i < out.length; i++) while (out[i]! < min) { const j = out.indexOf(Math.max(...out)); out[j]!--; out[i]!++; }
+  return out;
+}
+
+/** 템플릿으로 편집할 수 있는 프로젝트를 만든다 (Quick Create · New project). notes는 대체 장면 · 빠진 것 안내 */
+export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
+  const t = findTemplate(slug); if (!t) throw new Error(`unknown template ${slug}`);
+  const fps = o.fps ?? DEFAULT_FPS; const seed = o.seed ?? 42;
+  const totalS = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, o.durationS ?? t.durationS));
+  const notes = new Set<TemplateNote>();
+  const photos = o.photos ?? [];
+  const modelId = o.hasModel ? o.modelAssetId ?? 'model' : null;
+  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const }))];
+  if (o.musicAssetId) assets.push({ id: o.musicAssetId, kind: 'audio' });
+  else notes.add('music-not-included');
+  if (!modelId) notes.add(photos.length ? 'photo-scenes-instead-of-model' : 'no-media-yet');
+
+  const frames = sceneFrames(t, totalS, fps);
+  const dark = DARK.includes(t.background);
+  const texts: Record<Slot, Clip[]> = { title: [], sub: [], detail: [] };
+  let at = 0; let photoAt = 0;
+  const scenes: Scene[] = PLANS[slug].map((plan, i) => {
+    const meta = t.scenes[i]!; const dur = frames[i]!; const id = `scene-${i + 1}`;
+    const cover = plan.cover && photos.length ? photos[0]! : null;
+    if (plan.cover && !cover && modelId) notes.add('cover-from-model');
+    const media = cover ?? (!modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : null);
+    const isMedia = !!cover || !modelId;
+    const anims: AnimationTrack[] = [];
+    if (!isMedia && plan.anim) {
+      const a = plan.anim; const start = Math.round(a.from * (dur - 1)); const end = Math.round(a.to * (dur - 1));
+      const order = a.kind === 'assemble' && !o.hasBuildSteps ? 'bottom-up' : a.order;
+      if (a.kind === 'assemble' && !o.hasBuildSteps) notes.add('visual-only-assembly');
+      if (a.kind === 'highlight') notes.add('pick-highlight-part');
+      anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1 }));
+    }
+    const scene = createScene({
+      id, name: meta.name, order: i, startFrame: at, durationFrames: dur,
+      kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
+      environment: { background: t.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
+      cameraTrack: { preset: isMedia ? null : plan.preset, options: { ...DEFAULT_CAMERA_OPTIONS, ...plan.camera }, keyframes: [] },
+      mediaMotion: isMedia ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
+      animationTracks: anims,
+      transition: { type: plan.transition.type, durationFrames: plan.transition.type === 'cut' ? 0 : Math.min(secondsToFrames(plan.transition.seconds, fps), Math.floor(dur / 2)) },
+    });
+    for (const tx of plan.texts) {
+      if (tx.binding === 'build-progress' && isMedia) continue; // 사진에는 조립 진행률이 없다
+      if (tx.content === 'cta' && !o.cta?.trim()) notes.add('add-link-text');
+      const start = at + Math.round(tx.from * dur); const end = at + Math.round(tx.to * dur);
+      const st = SLOT_STYLE[tx.slot];
+      texts[tx.slot].push(createClip({
+        id: `text-${tx.slot}-${texts[tx.slot].length + 1}`, type: 'text', startFrame: start, durationFrames: end - start,
+        fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
+        box: slotBox(o.aspect, tx.slot), text: { binding: tx.binding, content: tx.content === 'cta' ? o.cta?.trim() ?? '' : '' },
+        textStyle: { size: st.size, weight: st.weight, color: dark ? '#ffffff' : '#161616', align: 'left' },
+      }));
+    }
+    at += dur;
+    return scene;
+  });
+  const names: Record<Slot, string> = { title: 'Title', sub: 'Second line', detail: 'Details' };
+  const tracks: Track[] = (['title', 'sub', 'detail'] as Slot[]).filter((s) => texts[s].length).map((s, i) => createTrack({ id: `track-text-${s}`, type: 'text', name: names[s], zIndex: 10 + i, clips: texts[s] }));
+  if (o.musicAssetId) {
+    tracks.push(createTrack({ id: 'track-audio-music', type: 'audio', name: 'Music', zIndex: 0, clips: [createClip({ id: 'music-1', type: 'audio', startFrame: 0, durationFrames: at, assetId: o.musicAssetId, audioGain: 0.8, fadeOutFrames: secondsToFrames(1, fps) })] }));
+  }
+  const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
+  return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: slug }, notes: [...notes] };
+}
+
+export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transitions' | 'background' | 'text' | 'overlays' | 'music' | 'assets' | 'work-info' | 'aspect' | 'length';
+
+/**
+ * 다른 템플릿으로 바꾸기 — 글자 · 오버레이 · 음원 · 자산 · 작품 정보 · 비율 · 길이는 그대로, 장면 · 카메라 · 애니메이션 · 전환 · 배경만 새로.
+ * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
+ */
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+  void mode;
+  const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
+  const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
+  const photos = existing.assets.filter((a) => a.kind === 'image').map((a) => a.id);
+  const built = buildProjectFromTemplate(slug, {
+    aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
+    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, ...o,
+  });
+  const have = new Set(existing.assets.map((a) => a.id));
+  const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
+  const snapshot: ProjectSnapshot = { ...built.snapshot, work: existing.work, assets, tracks: existing.tracks };
+  const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
+  const kept: TemplatePart[] = [];
+  if (anyClip('text')) kept.push('text');
+  if (anyClip('overlay')) kept.push('overlays');
+  if (anyClip('audio')) kept.push('music');
+  if (existing.assets.length) kept.push('assets');
+  kept.push('work-info', 'aspect', 'length');
+  const notes = built.notes.filter((n) => n !== 'music-not-included' || !anyClip('audio')).filter((n) => n !== 'add-link-text');
+  return { snapshot, kept, reset: ['scenes', 'camera', 'model-animation', 'transitions', 'background'], notes };
+}

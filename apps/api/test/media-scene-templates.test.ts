@@ -1,0 +1,157 @@
+// Media Lab v2 템플릿 · 이력 · 글자 (순수, DB 없음)
+import { describe, expect, it } from 'vitest';
+import {
+  MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, availableBindings, buildProjectFromTemplate, canRedo, canUndo, checkSnapshot, commit, createHistory, isDirty,
+  markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type WorkInfo,
+} from '../src/lib/media-scene';
+
+describe('media-scene templates', () => {
+  it('lists the four templates as plain JSON data', () => {
+    expect(MEDIA_TEMPLATES.map((t) => [t.slug, t.name])).toEqual([
+      ['cinematic-reveal', 'Cinematic Reveal'], ['satisfying-build', 'Satisfying Build'],
+      ['instructions-promo-light', 'Instructions Promo Light'], ['technical-showcase-light', 'Technical Showcase Light'],
+    ]);
+    expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
+    expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Orbit', 5], ['Assembly', 7], ['Reveal', 8]]);
+    for (const t of MEDIA_TEMPLATES) {
+      expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);
+      expect([...t.aspects].sort()).toEqual([...MEDIA_ASPECTS].sort());
+      expect(t.needs.some((n) => n.kind === 'music' && n.optional)).toBe(true);
+    }
+  });
+
+  it('builds a valid, editable project for every template × aspect, with and without a model', () => {
+    for (const t of MEDIA_TEMPLATES) for (const aspect of MEDIA_ASPECTS) for (const hasModel of [true, false]) {
+      const { snapshot, notes } = buildProjectFromTemplate(t.slug, { aspect, hasModel, photos: ['p1', 'p2'], title: 'Moon base', creator: 'mira', hasBuildSteps: true, cta: 'Instructions on Rebrickable' });
+      const r = validateSnapshot(snapshot);
+      expect(r.ok, `${t.slug} ${aspect} ${hasModel}: ${JSON.stringify(r.ok ? [] : r.issues)}`).toBe(true);
+      expect(checkSnapshot(snapshot).filter((i) => i.code === 'safe-zone'), `${t.slug} ${aspect}`).toEqual([]);
+      expect(snapshot.durationFrames).toBe(t.durationS * 30);
+      expect(snapshot.scenes.map((s) => s.name)).toEqual(t.scenes.map((s) => s.name));
+      expect(snapshot.scenes.map((s) => s.durationFrames)).toEqual(t.scenes.map((s) => s.seconds * 30));
+      expect(snapshot.templateSlug).toBe(t.slug);
+      expect(notes).toContain('music-not-included');
+      if (!hasModel) { expect(notes).toContain('photo-scenes-instead-of-model'); expect(snapshot.scenes.every((s) => s.kind === 'media' && s.mediaMotion)).toBe(true); }
+    }
+  });
+
+  it('flags a visual-only assembly when the model has no build steps', () => {
+    const no = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true });
+    expect(no.notes).toContain('visual-only-assembly');
+    expect(no.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('bottom-up');
+    const yes = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, hasBuildSteps: true });
+    expect(yes.notes).not.toContain('visual-only-assembly');
+    expect(yes.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('build-step');
+  });
+
+  it('uses the cover photo when there is one, otherwise the model, and never invents link text', () => {
+    const cover = buildProjectFromTemplate('instructions-promo-light', { aspect: '4:5', hasModel: true, photos: ['cover'] });
+    expect(cover.snapshot.scenes[0]!).toMatchObject({ kind: 'media', assetRefs: ['cover'] });
+    expect(cover.snapshot.scenes[1]!.kind).toBe('model');
+    expect(cover.notes).toContain('add-link-text');
+    const noCover = buildProjectFromTemplate('instructions-promo-light', { aspect: '4:5', hasModel: true });
+    expect(noCover.notes).toContain('cover-from-model');
+    expect(noCover.snapshot.scenes[0]!.kind).toBe('model');
+  });
+
+  it('scales scenes to the chosen length within the limits', () => {
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 30 }).snapshot;
+    expect(s.scenes.map((x) => x.durationFrames)).toEqual([225, 315, 360]);
+    const short = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 1 }).snapshot;
+    expect(validateSnapshot(short).ok).toBe(true);
+    expect(short.scenes.every((x) => x.durationFrames >= 30)).toBe(true);
+    expect(buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 600 }).snapshot.durationFrames).toBe(60 * 30);
+  });
+
+  it('applyTemplate keeps text, assets and music, and resets scenes and camera', () => {
+    const start = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', photos: ['p'], title: 'Moon base', musicAssetId: 'song' }).snapshot;
+    // 사용자가 글자를 고쳤다
+    const edited = updateClip(start, 'text-title-1', { text: { binding: 'custom', content: 'My own words' } });
+    expect(edited.ok).toBe(true);
+    const mine = edited.ok ? edited.snapshot : start;
+    const r = applyTemplate(mine, 'technical-showcase-light', 'keep-content');
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+    expect(r.snapshot.tracks).toBe(mine.tracks);
+    expect(r.snapshot.work).toBe(mine.work);
+    expect(r.snapshot.assets).toEqual(mine.assets);
+    expect(r.snapshot.durationFrames).toBe(mine.durationFrames);
+    expect(r.snapshot.scenes.map((s) => s.name)).toEqual(['Overview', 'Explode', 'Detail']);
+    expect(r.snapshot.scenes[0]!.assetRefs).toEqual(['m']);
+    expect(r.snapshot.templateSlug).toBe('technical-showcase-light');
+    expect(r.kept).toEqual(['text', 'music', 'assets', 'work-info', 'aspect', 'length']);
+    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'background']);
+    expect(r.notes).not.toContain('music-not-included');
+    // 바뀐 글자는 그대로
+    expect(r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!.text!.content).toBe('My own words');
+  });
+});
+
+describe('media-scene history', () => {
+  const a = { v: 1 }, b = { v: 2 }, c = { v: 3 }, d = { v: 4 };
+
+  it('undoes and redoes, and a new edit clears redo', () => {
+    let h = createHistory(a);
+    h = commit(commit(h, b), c);
+    expect(canUndo(h)).toBe(true); expect(canRedo(h)).toBe(false);
+    h = undo(h); expect(h.present).toBe(b);
+    h = undo(h); expect(h.present).toBe(a); expect(canUndo(h)).toBe(false);
+    expect(undo(h)).toBe(h);
+    h = redo(h); expect(h.present).toBe(b);
+    h = commit(h, d); expect(canRedo(h)).toBe(false); expect(h.past).toEqual([a, b]);
+  });
+
+  it('is bounded and coalesces repeated edits of one control', () => {
+    let h = createHistory({ v: 0 }, 0, 3);
+    for (let i = 1; i <= 10; i++) h = commit(h, { v: i });
+    expect(h.past.map((x) => x.v)).toEqual([7, 8, 9]);
+    let k = createHistory(a);
+    k = commit(k, b, { coalesceKey: 'fov' }); k = commit(k, c, { coalesceKey: 'fov' }); k = commit(k, d, { coalesceKey: 'fov' });
+    expect(k.past).toEqual([a]); expect(k.present).toBe(d);
+    expect(undo(k).present).toBe(a);
+  });
+
+  it('tracks dirty state against the last save', () => {
+    let h = createHistory(a, 5);
+    expect(isDirty(h)).toBe(false);
+    h = commit(h, b); expect(isDirty(h)).toBe(true);
+    h = undo(h); expect(isDirty(h)).toBe(false);
+    h = markSaved(redo(h), b, 6); expect(isDirty(h)).toBe(false); expect(h.baseRevision).toBe(6);
+  });
+
+  it('never overwrites: a newer server revision with local edits is a conflict', () => {
+    expect(mergeConflict({ baseRevision: 3, snapshot: a, dirty: true }, { revision: 3, snapshot: a })).toEqual({ kind: 'clean', action: 'save', ifMatch: 3 });
+    expect(mergeConflict({ baseRevision: 3, snapshot: a, dirty: false }, { revision: 3, snapshot: a })).toEqual({ kind: 'clean', action: 'none' });
+    expect(mergeConflict({ baseRevision: 3, snapshot: a, dirty: false }, { revision: 4, snapshot: b })).toEqual({ kind: 'clean', action: 'take-remote', revision: 4 });
+    expect(mergeConflict({ baseRevision: 3, snapshot: { x: [1, { y: 2 }] }, dirty: true }, { revision: 4, snapshot: { x: [1, { y: 2 }] } })).toMatchObject({ kind: 'clean', action: 'take-remote' });
+    expect(mergeConflict({ baseRevision: 3, snapshot: a, dirty: true }, { revision: 4, snapshot: b })).toEqual({ kind: 'conflict', localBase: 3, remoteRevision: 4, choices: ['use-latest', 'save-as-copy'] });
+    expect(mergeConflict({ baseRevision: 5, snapshot: a, dirty: true }, { revision: 4, snapshot: a }).kind).toBe('conflict');
+  });
+});
+
+describe('media-scene text', () => {
+  const none: WorkInfo = { title: null, creator: '  ', partCount: 0, dimensions: null };
+  const full: WorkInfo = { title: 'Moon base', creator: 'mira', partCount: 1234, dimensions: { length: 32, width: 16, height: 20.5, unit: 'studs' } };
+
+  it('hides missing work info instead of inventing it, and always shows units', () => {
+    for (const b of ['title', 'creator', 'part-count', 'dimensions', 'build-progress'] as const) expect(resolveText({ binding: b, content: '' }, none)).toBeNull();
+    expect(resolveText({ binding: 'custom', content: '' }, full)).toBeNull();
+    expect(resolveText({ binding: 'dimensions', content: '' }, full)).toBe('32 × 16 × 20.5 studs');
+    expect(resolveText({ binding: 'part-count', content: '' }, full)).toBe('1,234 parts');
+    expect(resolveText({ binding: 'creator', content: '' }, full)).toBe('by mira');
+    expect(resolveText({ binding: 'build-progress', content: '' }, full, { assembled: 0.625 })).toBe('62% built');
+    expect(resolveText({ binding: 'title', content: '' }, full, undefined, (v) => (v.binding === 'title' ? `«${v.text}»` : ''))).toBe('«Moon base»');
+    expect(availableBindings(none)).toEqual({ title: false, creator: false, 'part-count': false, dimensions: false });
+    expect(availableBindings(full)).toEqual({ title: true, creator: true, 'part-count': true, dimensions: true });
+  });
+
+  it('checks text against the SNS safe zone for each aspect', () => {
+    const z = safeZoneRect('9:16');
+    expect(textOutsideSafeZone('9:16', { x: z.x, y: z.y, w: z.w, h: z.h })).toBe(false);
+    expect(safeZoneEdges('9:16', { x: 0.1, y: 0.85, w: 0.5, h: 0.08 })).toEqual(['bottom']);
+    expect(safeZoneEdges('9:16', { x: 0.1, y: 0.4, w: 0.8, h: 0.08 })).toEqual(['right']);
+    expect(safeZoneEdges('9:16', { x: 0.1, y: 0.05, w: 0.5, h: 0.05 })).toEqual(['top']);
+    // 같은 상자가 1:1에서는 안전 (오른쪽 버튼 줄이 없다)
+    expect(textOutsideSafeZone('1:1', { x: 0.1, y: 0.4, w: 0.8, h: 0.08 })).toBe(false);
+    expect(safeZoneEdges('16:9', { x: 0.1, y: 0.82, w: 0.5, h: 0.1 })).toEqual(['bottom']);
+  });
+});
