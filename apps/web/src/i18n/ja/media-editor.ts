@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const mediaEditor: Catalog = {
-  'Media editor': '動画エディター', Editor: 'エディター', 'Editor mode': '編集モード', Quick: 'かんたん', Advanced: '詳細',
+  'Media editor': '動画エディター', Editor: 'エディター', 'Editor mode': '編集モード', Quick: 'クイック作成', Advanced: '詳細エディター',
   'Back to the project': 'プロジェクトに戻る', 'Scene {n} · {name}': 'シーン{n} · {name}', 'Scene {n}: {name}, {len}': 'シーン{n}: {name}、{len}',
   '3D': '3D', 'Add scene': 'シーンを追加', 'Duplicate scene': 'シーンを複製', 'Delete scene': 'シーンを削除', 'Delete selected': '選んだものを削除',
   'Move earlier': '前へ', 'Move later': '後ろへ', 'More settings': 'その他の設定',
@@ -11,18 +11,18 @@ export const mediaEditor: Catalog = {
   'Split at playhead': '再生位置で分割', 'Split at playhead · S': '再生位置で分割 · S', 'Split at playhead (S)': '再生位置で分割 (S)',
   Play: '再生', Pause: '一時停止', 'Previous scene': '前のシーン', 'Next scene': '次のシーン',
   'frame {n}': '{n}フレーム', '{time}, frame {n}': '{time}、{n}フレーム', 'Preview of {title}, frame {frame}': '{title}のプレビュー、{frame}フレーム',
-  'Transition in': '入りのトランジション', Cut: 'カット', Fade: 'フェード', Dissolve: 'ディゾルブ', Slide: 'スライド',
+  'Transition in': '入り方', Cut: 'カット', Fade: 'フェード', Dissolve: 'ディゾルブ', Slide: 'スライド',
   'Part count': 'パーツ数', 'Build progress': '組み立ての進み具合', '{pct}% built': '{pct}%組み立て',
   'No 3D model in this project': 'このプロジェクトには3Dモデルがありません', 'No photo in this scene': 'このシーンには写真がありません',
   'The 3D model is still being prepared.': '3Dモデルはまだ準備中です。', 'Loading the 3D model…': '3Dモデルを読み込み中…',
   '{panel} settings aren’t here yet': '{panel}の設定はまだありません',
   'This part of the editor is still being built. You can arrange scenes and change their length on the timeline.': 'エディターのこの部分は準備中です。シーンの順番と長さはタイムラインで変えられます。',
   'Timeline and keyframes need a bigger screen': 'タイムラインとキーフレームは大きい画面で',
-  'You can reorder scenes, change lengths and text here. Open the project on a computer for the full editor.': 'ここではシーンの順番、長さ、テキストを変えられます。すべての編集はパソコンでプロジェクトを開いてください。',
+  'You can reorder scenes, change lengths and text here. Open the project on a computer for the full editor.': 'ここではシーンの順番、長さ、テキストを変えられます。すべての機能を使うには、パソコンでプロジェクトを開いてください。',
   // 保存 · 競合 (MLST)
-  'Offline · kept in this tab': 'オフライン · このタブに保管中', 'Not saved · edit conflict': '未保存 · 編集の競合',
+  'Offline · kept in this tab': 'オフライン · このタブに保管中', 'Not saved · edit conflict': '未保存 · 別の場所で変更',
   'Couldn’t save. We’ll keep trying. Your changes are kept in this tab.': '保存できませんでした。このまま再試行します。変更はこのタブに残っています。',
-  'Try now': '今すぐ再試行', 'Some changes from your last visit weren’t saved.': '前回の変更の一部が保存されていません。', 'Restore them': '元に戻す',
+  'Try now': '今すぐ再試行', 'Some changes from your last visit weren’t saved.': '前回の変更の一部が保存されていません。', 'Restore them': '復元する',
   'This project changed somewhere else': 'このプロジェクトは別の場所で変更されました',
   'You and another tab both edited “{title}”. Nothing was overwritten.': 'このタブと別のタブの両方で「{title}」を編集しました。上書きはしていません。',
   '“Use the latest” shows the saved version and drops your changes here. “Keep mine as a copy” puts your changes in a new project and leaves this one as it is.': '「最新を使う」は保存された内容を表示し、ここでの変更は破棄します。「自分の分をコピーで残す」は変更を新しいプロジェクトに入れ、このプロジェクトはそのままにします。',

@@ -142,10 +142,10 @@ function Empty() {
       <div className="lf-mpempty__art" aria-hidden><span className="lf-mpempty__frame"><Video size={28} /></span></div>
       <div className="lf-stack" style={{ gap: 12 }}>
         <h2 className="lf-h2">{t('Make your first video')}</h2>
-        <p className="lf-muted">{t('Pick a work or drop in photos, choose what the video is for and a format, and Lefa keeps it as a private project you can come back to.')}</p>
+        <p className="lf-muted">{t('Pick a work or drop in photos, choose what the video is for and an aspect ratio, and Lefa keeps it as a private project you can come back to.')}</p>
         <ol className="lf-mpempty__steps">
           <li><span aria-hidden>1</span>{t('Choose what to start from')}</li>
-          <li><span aria-hidden>2</span>{t('Pick what it’s for and a format')}</li>
+          <li><span aria-hidden>2</span>{t('Pick what it’s for and an aspect ratio')}</li>
           <li><span aria-hidden>3</span>{t('Check the files, then make an image or video')}</li>
         </ol>
         <div className="lf-row lf-row--wrap">

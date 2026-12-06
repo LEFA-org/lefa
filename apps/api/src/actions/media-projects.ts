@@ -38,9 +38,10 @@ export async function setMediaProjectMode(id: string, mode: 'quick' | 'advanced'
   return p.setProjectMode(v.id, id, mode);
 }
 
-export async function duplicateMediaProject(id: string) {
+/** suffix: 이름 뒤에 붙일 화면 언어의 " (copy)" */
+export async function duplicateMediaProject(id: string, suffix?: string) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
-  const r = await p.duplicateProject(v.id, id);
+  const r = await p.duplicateProject(v.id, id, undefined, suffix);
   if ('ok' in r) revalidatePath('/studio/media');
   return r;
 }

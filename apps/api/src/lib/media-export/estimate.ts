@@ -61,7 +61,7 @@ export function timeCopy(sec: number): { text: string; params: CopyParams } {
 
 /** "Made on this device" 상자 (MLX01 · MLM04). 휴대폰은 시간을 말하지 않는다 — 어림이 더 틀린다 */
 export function localRenderNote(e: ExportEstimate, phone: boolean): { title: string; detail: string; params: CopyParams } {
-  if (phone) return { title: 'Made on this device', detail: 'Keep this tab open while it works. It can take a few minutes on a phone.', params: {} };
+  if (phone) return { title: 'Made on this device', detail: 'Keep this tab open while it works. It can take a few minutes on this device.', params: {} };
   const { b, n } = bucket(e.renderSeconds);
   return { title: 'Made on this device', detail: NOTE[b], params: { seconds: Math.round(e.seconds), ...(b === 'seconds' || b === 'minutes' ? { n } : {}) } };
 }

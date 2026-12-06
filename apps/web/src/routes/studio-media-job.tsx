@@ -151,7 +151,7 @@ export default function MediaJob() {
             </section>
             <Alert tone="warning" icon={<AlertTriangle size={16} />} title={<><span className="lf-hide-mobile">{t('Keep this tab open')}</span><span className="lf-show-mobile">{t('Keep this screen on')}</span></>}>
               <span className="lf-hide-mobile">{t('The video is made on this device. Closing or reloading the tab stops it — you can start again from Media.')}</span>
-              <span className="lf-show-mobile">{t('Phones stop the video when the screen locks or you switch apps. You can start again from Media.')}</span>
+              <span className="lf-show-mobile">{t('This device stops the video when the screen locks or you switch apps. You can start again from Media.')}</span>
             </Alert>
             <div><Button variant="secondary" onClick={stop}>{t('Cancel')}</Button></div>
             <p className="lf-caption">{t('Cancelled and failed videos don’t count toward your monthly limit.')}</p>

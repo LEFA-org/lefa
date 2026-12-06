@@ -3,7 +3,7 @@ import type { Catalog } from '..';
 
 export const mediaEditorText: Catalog = {
   // Text 패널 (MLE04)
-  'Add text': '글자 더하기', 'New text starts at the playhead.': '새 글자는 재생 위치에서 시작해요.',
+  'Add text': '글자 추가', 'New text starts at the playhead.': '새 글자는 재생 위치에서 시작해요.',
   'In this video': '이 영상에 있는 것', 'No text in this video yet.': '이 영상에는 아직 글자가 없어요.',
   'Text · {from} – {to}': '글자 · {from} – {to}', 'Delete this text': '이 글자 지우기', 'Done with this text': '이 글자 닫기',
   'This text is locked. Unlock it on the timeline to change it.': '이 글자는 잠겨 있어요. 바꾸려면 타임라인에서 잠금을 푸세요.',
@@ -14,7 +14,7 @@ export const mediaEditorText: Catalog = {
   'Filled in from your work.': '작품 정보에서 가져와요.', 'Change it only for this video': '이 영상에서만 바꾸기',
   Style: '모양', Font: '글꼴', 'Custom ({hex})': '직접 고른 색 ({hex})',
   Align: '정렬', Place: '자리', 'Where you put it': '직접 옮긴 자리', 'From the left': '왼쪽에서', 'From the top': '위에서', Lines: '줄 수', Opacity: '불투명도',
-  'Text stays inside the safe zone. You can also drag it on the preview.': '글자는 안전영역 안에 머물러요. 미리보기에서 끌어 옮길 수도 있어요.',
+  'Text stays inside the safe zone. You can also drag it on the preview.': '글자는 안전 영역 안에 머물러요. 미리보기에서 끌어 옮길 수도 있어요.',
   Time: '시간', Appears: '나타나는 때', 'Fade in': '페이드 인', 'Fade out': '페이드 아웃',
   'Work name, big': '작품 이름, 크게', Subtitle: '부제목', 'Work info': '작품 정보', 'Parts, size, progress': '부품 수, 크기, 조립 진행률',
   'Call to action': '행동 유도', 'Your own words and link': '내 문구와 링크', Caption: '캡션', 'Free text': '자유 문구', 'Your own words': '직접 쓰기',
@@ -33,7 +33,7 @@ export const mediaEditorText: Catalog = {
   'Read the rules': '규칙 읽기', 'No sound': '소리 없음', 'Take all music out of this video': '이 영상에서 음악을 모두 빼요', 'This video has no sound': '이 영상에는 소리가 없어요',
   Muted: '소리 끔', 'No sound in this video.': '이 영상에는 소리가 없어요.', 'Audio · {from} – {to}': '음악 · {from} – {to}',
   'Take this music out': '이 음악 빼기', 'Done with this music': '이 음악 닫기', Level: '크기', Volume: '소리 크기', Mute: '소리 끄기', Trim: '자르기',
-  'Start at': '시작 위치', 's in the file': '초 (파일 안)', 'Starts in the video': '영상에서 시작', 'About this file': '이 파일',
+  'Start at': '시작 위치', 's in the file': '초 (파일 안)', 'Starts in the video': '영상에서 시작', 'About this file': '파일 정보',
   '{n} MB': '{n}MB', 'It plays from {from} and repeats to fill {n} seconds.': '{from}부터 재생하고, {n}초를 채울 때까지 되풀이해요.',
   'It plays from {from} for {n} seconds.': '{from}부터 {n}초 동안 재생해요.',
   'That would overlap other music on the same row. Move it or make it shorter first.': '같은 줄의 다른 음악과 겹쳐요. 먼저 옮기거나 짧게 하세요.',

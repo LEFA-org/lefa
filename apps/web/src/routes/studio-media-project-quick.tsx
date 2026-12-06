@@ -72,7 +72,7 @@ export default function QuickCreate() {
   const leave = async (href: string) => { await q.flush(); router.push(href); };
 
   const switchTemplate = (next: ProjectSnapshot) => {
-    const name = findTemplate(next.templateSlug ?? '')?.name ?? '';
+    const name = t(findTemplate(next.templateSlug ?? '')?.name ?? '');
     q.apply(() => ({ ok: true, snapshot: next }));
     setSwitchTo(null); preview.current?.seek(0);
     toast({ title: t('Switched to {name}', { name }), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
@@ -144,7 +144,7 @@ function TemplateCards({ t, s, pick, row }: Pick<P, 't' | 's' | 'pick'> & { row?
           <li key={tpl.slug}>
             <button type="button" className="lf-mq-tpl" aria-pressed={on} onClick={() => pick(tpl.slug)}>
               <span className="lf-mq-tpl__shot">{img && <img src={img} alt="" loading="lazy" width={540} height={675} />}</span>
-              <b>{tpl.name}</b>{!row && <span className="lf-caption">{t(tpl.tagline)}</span>}
+              <b>{t(tpl.name)}</b>{!row && <span className="lf-caption">{t(tpl.tagline)}</span>}
             </button>
           </li>
         );
@@ -155,7 +155,7 @@ function TemplateCards({ t, s, pick, row }: Pick<P, 't' | 's' | 'pick'> & { row?
 
 function AspectPicker({ t, s, edit }: Pick<P, 't' | 's' | 'edit'>) {
   return (
-    <div className="lf-mq-chips" role="group" aria-label={t('Format')}>
+    <div className="lf-mq-chips" role="group" aria-label={t('Aspect ratio')}>
       {ASPECTS.map((a) => <Chip key={a} selected={s.aspect === a} onClick={() => edit((x) => setAspect(x, a))}>{a} · {t(ASPECT_INFO[a].name)}</Chip>)}
     </div>
   );
@@ -264,7 +264,7 @@ function Desktop(p: P) {
       </div>
       <div className="lf-row"><SaveState t={t} q={q} /><UndoRedo t={t} q={q} /></div>
       <div className="lf-row">
-        <NativeSelect aria-label={t('Format')} value={s.aspect} onChange={(e) => { const a = e.currentTarget.value as MediaAspect; p.edit((x) => setAspect(x, a)); }}>
+        <NativeSelect aria-label={t('Aspect ratio')} value={s.aspect} onChange={(e) => { const a = e.currentTarget.value as MediaAspect; p.edit((x) => setAspect(x, a)); }}>
           {ASPECTS.map((a) => <option key={a} value={a}>{a}</option>)}
         </NativeSelect>
         <nav className="lf-mq-modes" aria-label={t('Editor mode')}>
@@ -283,7 +283,7 @@ function Desktop(p: P) {
         <div className="lf-mq-chips">
           {MEDIA_TEMPLATES.map((x) => <Chip key={x.slug} selected={tpl?.purpose === x.purpose} aria-pressed={tpl?.purpose === x.purpose} onClick={() => p.pick(x.slug)}>{t(PURPOSE_NAME[x.purpose])}</Chip>)}
         </div>
-        <h2 className="lf-mq-h">{t('Format')}</h2>
+        <h2 className="lf-mq-h">{t('Aspect ratio')}</h2>
         <AspectPicker {...p} />
         <h2 className="lf-mq-h">{t('Length')}</h2>
         <LengthPicker {...p} />
@@ -322,7 +322,7 @@ function Phone(p: P) {
   const textLine = QUICK_BINDINGS.filter((b) => shown[b]).map((b) => t(BINDING_NAME[b])).join(', ') || t('None');
   const music = musicOf(s);
   const rows: [Exclude<Sheet, null>, string, string][] = [
-    ['format', t('Format'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
+    ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
     ['text', t('Text'), textLine], ['music', t('Music'), music ? p.files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<Exclude<Sheet, null>, ReactNode> = {

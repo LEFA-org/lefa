@@ -17,6 +17,10 @@ describe('media project input', () => {
   it('tidies names and makes copy names that still fit', () => {
     expect(cleanTitle('  a \n  b ')).toBe('a b'); expect(cleanTitle(3)).toBeNull();
     expect(copyTitle('Reel')).toBe('Reel (copy)');
+    // 화면 언어의 꼬리 (웹이 t(' (copy)')로 넘긴다) — 비었거나 길거나 문자열이 아니면 영어
+    expect(copyTitle('Reel', ' (사본)')).toBe('Reel (사본)'); expect(copyTitle('Reel', ' (コピー)')).toBe('Reel (コピー)');
+    for (const bad of [undefined, '', '  ', 'x'.repeat(21), 3]) expect(copyTitle('Reel', bad)).toBe('Reel (copy)');
+    expect(copyTitle('x'.repeat(TITLE_MAX), ' (사본)').endsWith('… (사본)')).toBe(true);
     const long = copyTitle('x'.repeat(TITLE_MAX)); expect(long.length).toBe(TITLE_MAX); expect(long.endsWith('… (copy)')).toBe(true);
     expect(templateOf('satisfying_build')).toMatchObject({ purpose: 'build', name: 'Satisfying Build' });
     expect(templateOf('unknown')).toMatchObject({ purpose: 'blank' });

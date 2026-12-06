@@ -139,7 +139,7 @@ function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
   const want = i.requested.quality;
   const still = { kind: 'set_format' as const, label: 'Save a still image', value: 'png' };
   if (c.mp4.max === 'none' && !c.webm) {
-    return { ...base, state: 'error', title: c.mobile ? 'This phone can’t make videos' : 'This browser can’t make videos', detail: 'Save a still image instead, or use Chrome or Edge on a computer.', params: {}, action: still, blocker: 'Save a still image instead.' };
+    return { ...base, state: 'error', title: c.mobile ? 'This device can’t make videos' : 'This browser can’t make videos', detail: 'Save a still image instead, or use Chrome or Edge on a computer.', params: {}, action: still, blocker: 'Save a still image instead.' };
   }
   if (f === 'webm' && !c.webm) {
     return { ...base, state: 'warn', title: 'This browser can’t make WebM', detail: 'It can make an MP4 video instead.', params: {}, action: { kind: 'set_format', label: 'Make MP4', value: 'mp4' } };
@@ -149,7 +149,7 @@ function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
   }
   if (f === 'mp4' && want === '1080p' && c.mp4.max === '720p') {
     return c.mobile
-      ? { ...base, state: 'warn', title: 'This phone can make 720p', detail: 'For 1080p, use Chrome or Edge on a computer.', params: {}, action: { kind: 'set_quality', label: 'Make 720p', value: '720p' } }
+      ? { ...base, state: 'warn', title: 'This device can make up to 720p', detail: 'For 1080p, use Chrome or Edge on a computer.', params: {}, action: { kind: 'set_quality', label: 'Make 720p', value: '720p' } }
       : { ...base, state: 'warn', title: 'This browser can’t make 1080p', detail: 'It can make 720p MP4. For 1080p, try Chrome or Edge on a computer.', params: {}, action: { kind: 'set_quality', label: 'Make 720p', value: '720p' } };
   }
   const s = outputSize('video', i.aspect, want === '720p');

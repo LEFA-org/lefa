@@ -36,7 +36,7 @@ export default {
     await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
     await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'Name it and pick a format' }).waitFor();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Quick ${RUN}`;
@@ -134,8 +134,8 @@ export default {
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
     expect(await m.getByRole('button', { name: 'Export' }).isVisible(), 'no Export button on the phone');
-    await m.getByRole('button', { name: /^Format/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor(); await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))); // 열리는 동안 색이 섞여 있다 — 끝난 뒤에 잰다
+    await m.getByRole('button', { name: /^Aspect ratio/ }).click();
+    const sheet = m.getByRole('dialog', { name: 'Aspect ratio' }); await sheet.waitFor(); await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))); // 열리는 동안 색이 섞여 있다 — 끝난 뒤에 잰다
     const box = await sheet.boundingBox();
     expect(box && box.y + box.height >= 844 - 2, 'the phone editor is not a bottom sheet');
     for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the sheet is ${h}px tall`);

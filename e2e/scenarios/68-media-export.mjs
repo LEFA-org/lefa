@@ -9,6 +9,8 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 
 const RUN = Date.now().toString(36);
+// 휴대폰 문맥은 iPhone UA로 — capability가 "이 기기"(mobile)로 본다
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 export default {
   name: 'Media Lab v2 export: a real still and a real video from a project, recovery after reload, outputs, others get 404',
   tags: ['media', 'studio', 'a11y', 'mobile'],
@@ -177,7 +179,7 @@ export default {
       await axe(l, `light ${path}`);
     }
     await light.close();
-    const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: IPHONE_UA });
     const m = ready(await phone.newPage());
     for (const path of [`${project}/export`, videoJob.replace(base, ''), `${project}/exports`]) {
       await m.goto(`${base}${path}`, { waitUntil: 'networkidle' }); await h1(m).first().waitFor();
@@ -189,6 +191,12 @@ export default {
       if (path.endsWith('/export')) {
         const small = await m.evaluate(() => [...document.querySelectorAll('.lf-mx__chip, [data-testid=export-start]')].filter((e) => e.getBoundingClientRect().height < 44).length);
         expect(small === 0, `${small} export controls are shorter than 44px on a phone`);
+        // 휴대폰 · 태블릿은 "this device" — 720p까지라면 시작 전에 한 줄로 미리 말한다
+        const checks = await m.getByTestId('export-checks').innerText();
+        expect(!/phone/i.test(checks), `the export checks still say “phone”: ${checks}`);
+        const line = await m.getByTestId('export-max-quality').count() ? await m.getByTestId('export-max-quality').innerText() : null;
+        if (checks.includes('This device can make up to 720p')) expect(line === 'This device can make videos up to 720p.', `the up-front 720p line is “${line}”`);
+        else expect(line === null || line === 'This device can make videos up to 720p.', `the up-front 720p line is “${line}”`);
         await shot(m, 'mobile-export');
       }
     }

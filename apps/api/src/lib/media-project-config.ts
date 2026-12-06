@@ -47,9 +47,10 @@ export function cleanTitle(v: unknown): string | null {
   return s && s.length <= TITLE_MAX ? s : null;
 }
 
-/** 복제한 프로젝트의 이름: "<이름> (copy)" — 길면 앞을 줄인다 */
-export function copyTitle(title: string): string {
-  const tail = ' (copy)';
+/** 복제한 프로젝트의 이름: "<이름> (copy)" — 길면 앞을 줄인다. suffix = 화면 언어의 꼬리(웹 t(' (copy)'), 예: " (사본)"). 쓸 수 없으면 영어 */
+export function copyTitle(title: string, suffix?: unknown): string {
+  const s = typeof suffix === 'string' ? suffix.replace(/\s+/g, ' ') : '';
+  const tail = s.trim() && s.length <= 20 ? s : ' (copy)';
   return title.length + tail.length <= TITLE_MAX ? `${title}${tail}` : `${title.slice(0, TITLE_MAX - tail.length - 1)}…${tail}`;
 }
 
@@ -67,7 +68,7 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   const sampleId = r.source === 'sample' ? (typeof r.sampleId === 'string' && UUID.test(r.sampleId) ? r.sampleId : null) : null;
   if (r.source === 'sample' && !sampleId) return { error: 'Choose a sample.' };
   if (!isPurpose(r.purpose)) return { error: 'Choose what the video is for.' };
-  if (!isProjectAspect(r.aspect)) return { error: 'Choose a format.' };
+  if (!isProjectAspect(r.aspect)) return { error: 'Choose an aspect ratio.' };
   if (typeof r.duration !== 'number' || !(PROJECT_DURATIONS as readonly number[]).includes(r.duration)) return { error: 'Choose a length.' };
   const title = cleanTitle(r.title);
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };

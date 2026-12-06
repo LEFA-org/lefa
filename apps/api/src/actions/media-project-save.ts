@@ -15,13 +15,13 @@ export async function saveMediaProjectSnapshot(id: string, snapshot: unknown, ba
 }
 
 /** 충돌 → "Keep mine as a copy": 내 편집을 새 프로젝트(복제)에 담는다. 원래 프로젝트는 그대로 */
-export async function saveMediaProjectAsCopy(id: string, snapshot: unknown): Promise<{ ok: true; id: string } | { ok: false; code: 'not_found' | 'invalid' }> {
+export async function saveMediaProjectAsCopy(id: string, snapshot: unknown, suffix?: string): Promise<{ ok: true; id: string } | { ok: false; code: 'not_found' | 'invalid' }> {
   const v = await getViewer(); if (!v) return { ok: false, code: 'not_found' };
   if (tooLarge(JSON.stringify(snapshot ?? null))) return { ok: false, code: 'invalid' }; // 자동 저장과 같은 크기 한도
   const s = validateSnapshot(snapshot);
   if (!s.ok) return { ok: false, code: 'invalid' };
   if (!isUuid(id) || !(await loadProjectSnapshot(v.id, id))) return { ok: false, code: 'not_found' };
   if (!(await assetsBelong(id, s.snapshot.assets))) return { ok: false, code: 'invalid' };
-  const r = await duplicateProject(v.id, id, s.snapshot);
+  const r = await duplicateProject(v.id, id, s.snapshot, suffix);
   return 'ok' in r ? { ok: true, id: r.id } : { ok: false, code: 'not_found' };
 }
