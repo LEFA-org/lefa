@@ -147,10 +147,16 @@ deploy)
   NEWLD=""
   if [ ! -f "$LD/LDConfig.ldr" ]; then
     say "LDraw 부품 라이브러리 내려받기 → $LD"
-    LDT="$(mktemp -d)"
-    curl -fsSL -o "$LDT/complete.zip" https://library.ldraw.org/library/updates/complete.zip || die "LDraw 라이브러리를 받지 못했어요."
-    if command -v unzip >/dev/null 2>&1; then unzip -q "$LDT/complete.zip" -d "$LDT"; else python3 -m zipfile -e "$LDT/complete.zip" "$LDT"; fi
-    [ -f "$LDT/ldraw/LDConfig.ldr" ] || die "받은 LDraw 라이브러리가 이상해요."
+    # 임시 폴더는 대상과 같은 디스크에 둔다 (/tmp는 작을 수 있다). 풀다가 실패하면 치우고 디스크 상태를 보여 준다
+    # 앞서 /tmp에서 풀다 멈춘 찌꺼기(complete.zip이 든 폴더)가 있으면 치운다
+    find /tmp -maxdepth 2 -name complete.zip -user "$(id -u)" 2>/dev/null | while read -r z; do rm -rf "$(dirname "$z")"; done
+    df -h "$DIR/shared" | tail -n 1
+    mkdir -p "$DIR/shared"; LDT="$(mktemp -d "$DIR/shared/.ldraw.XXXXXX")"
+    ldfail() { echo "디스크 여유:"; df -h "$DIR/shared" | tail -n 1; rm -rf "$LDT"; die "$1"; }
+    curl -fsSL -o "$LDT/complete.zip" https://library.ldraw.org/library/updates/complete.zip || ldfail "LDraw 라이브러리를 받지 못했어요."
+    if command -v unzip >/dev/null 2>&1; then unzip -q "$LDT/complete.zip" -d "$LDT" || ldfail "LDraw 라이브러리를 풀지 못했어요."; else python3 -m zipfile -e "$LDT/complete.zip" "$LDT" || ldfail "LDraw 라이브러리를 풀지 못했어요."; fi
+    rm -f "$LDT/complete.zip"
+    [ -f "$LDT/ldraw/LDConfig.ldr" ] || ldfail "받은 LDraw 라이브러리가 이상해요."
     mkdir -p "$(dirname "$LD")"; rm -rf "$LD"; mv "$LDT/ldraw" "$LD"; rm -rf "$LDT"; NEWLD=1
   fi
   BIN="$(envget LITOR_PACK_BIN .env)"; [ -x "${BIN:-}" ] || die "LITOR_PACK_BIN 이 실행 가능한 변환기를 가리키지 않아요: '${BIN:-}'"
