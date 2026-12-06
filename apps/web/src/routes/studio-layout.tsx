@@ -7,6 +7,7 @@ import Link from '@/components/Link';
 import { LoginPromptProvider } from '@/components/LoginPrompt';
 import { Logo } from '@/components/Logo';
 import { NavLink } from '@/components/NavLink';
+import { StudioPhoneNotice } from '@/components/studio/StudioPhoneNotice';
 import { StudioTour } from '@/components/studio/StudioTour';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
@@ -79,7 +80,7 @@ export default function StudioLayout() {
               </Link>
             </div>
           </aside>
-          <main className="lf-studio__main"><Outlet /></main>
+          <main className="lf-studio__main"><StudioPhoneNotice /><Outlet /></main>
           <StudioTour open={tour} onClose={() => setTour(false)} />
         </div>
       </LoginPromptProvider>
