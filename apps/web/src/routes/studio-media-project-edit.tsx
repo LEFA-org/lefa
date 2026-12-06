@@ -5,7 +5,7 @@
 // 위 막대: 이름 바꾸기(저장과 같은 revision 규칙 — flush 뒤 rename, rebase) · 비율 · Export(+ 메뉴: 영상 · 지금 프레임 스틸 → /export?kind=image&frame=).
 // 이 편집기를 열면 프로젝트의 mode를 'advanced'로 기억한다 (다음에 개요에서 이 편집기가 먼저)
 // 휴대폰(EDITOR_CONFIG.phoneMaxWidth 아래): 미리보기 · 장면 줄 · 고른 장면의 길이 · 배경 · 전환 · 아래 시트(Text · Audio · Templates · Media) — 타임라인 · 키프레임은 "컴퓨터에서" 안내
-import { ArrowLeft, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, Copy, Grid3x3, Loader2, Pause, Pencil, Play, Plus, Redo2, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Undo2, Upload, X, Monitor, RectangleHorizontal } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, Copy, Grid3x3, Link2, Loader2, Pause, Pencil, Play, Plus, Redo2, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Undo2, Upload, X, Monitor, RectangleHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, Dialog, IconButton, Tab, TabList, TabPanel, Tabs, Tooltip, useToast } from 'ultima-ds';
@@ -14,6 +14,7 @@ import { saveMediaProjectAsCopy } from '@/actions/media-project-save';
 import Link from '@/components/Link';
 import { EditorPanel } from '@/components/media/editor/EditorPanel';
 import { ExportMenu, RenameDialog } from '@/components/media/editor/ProjectBar';
+import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { EditorRail, EffectsDrawer, MediaDrawer, TemplatesDrawer, type RailDrawer } from '@/components/media/editor/Rail';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
@@ -270,6 +271,10 @@ function MediaEditor({ d }: { d: Data }) {
           <div className="lf-stack" style={{ gap: 4 }}>
             <b>{t('Timeline and keyframes need a bigger screen')}</b>
             <span className="lf-caption">{t('You can reorder scenes, change lengths and text here. Open the project on a computer for the full editor.')}</span>
+            {/* MLST "Feature not on phones": 컴퓨터에서 열 주소를 복사한다 (공유가 아니다 — 주인만 열린다) */}
+            <div><Button size="sm" variant="secondary" leadingIcon={<Link2 size={14} />} data-testid="copy-editor-link"
+              onClick={() => { void navigator.clipboard?.writeText(`${location.origin}/studio/media/projects/${p.id}/edit`).then(() => toast({ title: t('Link copied'), tone: 'success' }), () => toast({ title: t('Couldn’t copy the link. Open Media on your computer instead.'), tone: 'info' })); }}>
+              {t('Copy a link to open on my computer')}</Button></div>
           </div>
         </div>
       </main>
@@ -288,6 +293,7 @@ function MediaEditor({ d }: { d: Data }) {
         <nav aria-label={t('Breadcrumb')} className="lf-mle-crumbs"><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>/</span></nav>
         <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
         <Tooltip content={t('Rename')}><IconButton size="sm" variant="ghost" aria-label={t('Rename')} icon={<Pencil size={14} />} onClick={() => setRenaming(true)} /></Tooltip>
+        <span className="lf-mw1d-state" data-testid="project-state">{projectStatusTag(t, d.state)}</span>
         <div className="lf-mle-top__mid">
           <SaveBadge state={ed.state} t={t} />
           <Tooltip content={t('Undo')}><IconButton size="sm" variant="ghost" aria-label={t('Undo')} aria-keyshortcuts="Control+Z Meta+Z" icon={<Undo2 size={16} />} onClick={ed.undo} disabled={!ed.canUndo} /></Tooltip>

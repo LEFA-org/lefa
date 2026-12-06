@@ -28,6 +28,7 @@ import '@/styles/media-export.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-job');
 export { HydrateFallback } from '@/components/PageLoading';
+export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError'; // 없는 것 · 남의 것 · 오프라인 (MLST)
 export const meta = () => studioTitle('Export');
 
 const clock = (sec: number) => { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -165,8 +166,10 @@ function MediaProjectJob() {
         </div>
 
         <aside className="lf-stack lf-mjob__side" style={{ gap: 12 }}>
+          {/* 화면 읽기 프로그램에는 단계가 바뀔 때만 알린다 (프레임마다 바뀌는 숫자는 진행 막대가 들고 있다). 실패는 아래 role="alert"가 알린다 */}
+          <p className="lf-visually-hidden" role="status" data-testid="export-announce">{phase === 'failed' && !state.failure?.interrupted ? '' : t(jobHeadline(state, still))}</p>
           {run && keepTabOpen(state) && <>
-            <section className="lf-mpanel" aria-live="polite">
+            <section className="lf-mpanel">
               <h1 className="lf-h2">{t(jobHeadline(state, still))}</h1>
               <b className="lf-mjob__pct" data-testid="export-pct">{state.progress}%</b>
               <Progress value={state.progress} label={t('Progress')} />

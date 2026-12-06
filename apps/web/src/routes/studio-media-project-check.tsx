@@ -15,6 +15,7 @@ import type { load } from '@api/loaders/studio-media-project-check';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-check');
 export { HydrateFallback } from '@/components/PageLoading';
+export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError'; // 없는 것 · 남의 것 · 오프라인 (MLST)
 export const meta = () => studioTitle('Checking your files');
 
 export default function MediaProjectCheck() {

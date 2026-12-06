@@ -99,7 +99,7 @@ export default {
     await q.goto(`${base}/login`); await q.fill('input[name=email]', 'samples@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
     for (const path of [`/studio/media/projects/${id}`, `/studio/media/projects/${id}/check`]) {
-      await q.goto(`${base}${path}`); await q.getByText('Page not found').first().waitFor({ timeout: 10000 });
+      await q.goto(`${base}${path}`); await q.getByText('You can’t open this project').first().waitFor({ timeout: 10000 }); // MLST "No access" (W1D)
       expect(!(await q.locator('main').innerText()).includes(renamed), `${path} shows the project to another account`);
     }
     await q.goto(`${base}/studio/media`, { waitUntil: 'networkidle' });
@@ -146,7 +146,7 @@ export default {
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
     await p.getByText('Project deleted').first().waitFor({ timeout: 10000 });
     await p.waitForFunction((n) => document.querySelectorAll('.lf-mpcard').length === n, before, { timeout: 10000 });
-    await p.goto(`${base}/studio/media/projects/${id}`); await p.getByText('Page not found').first().waitFor({ timeout: 10000 });
+    await p.goto(`${base}/studio/media/projects/${id}`); await p.getByText('You can’t open this project').first().waitFor({ timeout: 10000 });
 
     expect(!a11y.length, `accessibility problems:\n${a11y.join('\n')}`);
   },

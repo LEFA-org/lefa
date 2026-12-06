@@ -1,8 +1,8 @@
 // Studio › Media › New media: 작품 고르기 (MED12) → 이미지 · 회전 영상 (MED13 · MED14 · MEDM02).
 // 이미지는 이 화면의 미리보기 뷰어로 바로 만들어 내려받고, 영상은 서버에 자리를 잡은 뒤 작업 화면(/studio/media/:id)에서 만든다.
 // 다른 것을 만드는 중이면(busy) 만들기 버튼이 "Add to queue"가 된다 — 걸어 둔 것은 그것이 끝나면 차례로 시작한다 (lib/media/queue)
-import { ArrowRight, Box, ChevronLeft, Loader2, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowRight, Box, ChevronLeft, Clapperboard, Loader2, Search } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Input, Tag, useToast } from 'ultima-ds';
 import { cancelMedia, failMedia, finishMedia, mediaDownloaded, startMedia } from '@/actions/media';
@@ -26,6 +26,7 @@ import type { load } from '@api/loaders/studio-media-new';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-new');
 export { HydrateFallback } from '@/components/PageLoading';
+export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError'; // 없는 것 · 남의 것 · 오프라인 (MLST)
 export const meta = () => studioTitle('New media');
 
 type Data = Awaited<ReturnType<typeof load>>;
@@ -36,8 +37,36 @@ export const workState = (t: T, w: Pick<MediaWork, 'status' | 'visibility' | 've
 
 export default function NewMedia() {
   const d = useLoaderData<typeof clientLoader>();
-  if (d.mode === 'wizard' && d.wizard) return <NewProject works={d.wizard.works} samples={d.wizard.samples} />; // Media Lab v2 (MLS02)
+  if (d.mode === 'wizard' && d.wizard) return <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} /></ForWork>; // Media Lab v2 (MLS02)
   return d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />;
+}
+
+/**
+ * 작품에서 왔을 때(?source=work&work=, "Make a video"): 그 작품에 이미 연결한 프로젝트를 먼저 알린다 (새로 만들지 않고 열 수 있게).
+ * 그 작품이 아직 쓸 수 없으면(모델 · 사진이 없다) 왜 다른 것이 골라져 있는지 알린다
+ */
+function ForWork({ d, children }: { d: NonNullable<Data['wizard']>; children: ReactNode }) {
+  const t = useT(); const sp = useSearchParams();
+  const id = sp.get('source') === 'work' ? sp.get('work') : null;
+  const work = id ? d.works.find((w) => w.id === id) : undefined;
+  if (!work) return children;
+  const usable = work.model !== 'none' || work.photos > 0;
+  return (
+    <div className="lf-stack">
+      {d.linked.length > 0 && (
+        <Alert tone="info" icon={<Clapperboard size={16} />} title={t('You already have a video project for {title}', { title: work.title })} data-testid="linked-projects"
+          actions={<>{d.linked.map((p) => <LinkButton key={p.id} href={`/studio/media/projects/${p.id}`} size="sm">{t('Open {title}', { title: p.title })}</LinkButton>)}</>}>
+          {t('Open it to keep going, or make a new one below.')}
+        </Alert>
+      )}
+      {!usable && (
+        <Alert tone="warning" title={t('{title} has no 3D model or photos yet', { title: work.title })}>
+          {t('Add a model or photos to the work first, or start from something else below.')}
+        </Alert>
+      )}
+      {children}
+    </div>
+  );
 }
 
 function Pick({ d }: { d: Data }) {

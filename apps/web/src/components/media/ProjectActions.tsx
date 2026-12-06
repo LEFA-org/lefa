@@ -1,8 +1,10 @@
 // Media Lab v2 프로젝트의 이름 바꾸기 · 복제 · 지우기 (D4 MLS01 카드 메뉴 · MLS04 개요 아래 버튼). 서버가 주인 · revision을 확인한다 —
-// 다른 탭에서 먼저 바뀌었으면(REVISION_CONFLICT) 덮어쓰지 않고 알린 뒤 최신을 다시 읽는다. 지우기는 확인 대화상자를 거친다
+// 다른 탭에서 먼저 바뀌었으면(REVISION_CONFLICT) 덮어쓰지 않고 알린 뒤 최신을 다시 읽는다. 지우기는 확인 대화상자를 거친다.
+// 보관 · 되돌리기(lib/media-project-status)는 확인 없이 — 언제든 되돌릴 수 있고, 알림에 "Undo"가 있다
 import { useState } from 'react';
 import { Button, Dialog, Field, Input, useToast } from 'ultima-ds';
 import { deleteMediaProject, duplicateMediaProject, renameMediaProject } from '@/actions/media-projects';
+import { archiveMediaProject } from '@/actions/media-project-status';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { PROJECTS_MAX, TITLE_MAX } from '@api/lib/media-project-config';
@@ -30,6 +32,12 @@ export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete
     toast({ title: t('Copy made'), tone: 'success' });
     if (afterDuplicate) afterDuplicate(r.id); else router.refresh();
   };
+  const archive = async (p: Target, on: boolean) => {
+    const r = await archiveMediaProject(p.id, on);
+    if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
+    toast({ title: on ? t('Project archived') : t('Project restored'), tone: 'success', ...(on ? { action: { label: t('Undo'), onClick: () => void archive(p, false) } } : {}) });
+    router.refresh();
+  };
   const remove = async () => {
     if (!deleting || pending) return;
     setPending(true);
@@ -52,5 +60,5 @@ export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete
       description={t('The project and its settings are removed. Your work and its files aren’t changed. Images and videos you already downloaded stay where they are.')}
       footer={<><Button variant="ghost" onClick={() => setDeleting(null)}>{t('Cancel')}</Button><Button variant="danger" loading={pending} onClick={remove}>{t('Delete project')}</Button></>} />
   </>;
-  return { dialogs, rename, duplicate, remove: (p: Target) => setDeleting(p) };
+  return { dialogs, rename, duplicate, archive, remove: (p: Target) => setDeleting(p) };
 }

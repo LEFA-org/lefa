@@ -28,3 +28,6 @@ export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...im
 // Media Lab v2 Camera · Model パネル (1行ずつ追加)
 import { mediaEditorCamera } from './ja/media-editor-camera';
 Object.assign(ja, mediaEditorCamera);
+// Media Lab v2 プロジェクトの状態 · 入口 · エラー画面 (W1D)
+import { mediaW1d } from './ja/media-w1d';
+Object.assign(ja, mediaW1d);
