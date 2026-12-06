@@ -1338,6 +1338,8 @@ export const mediaProjects = pgTable('media_projects', {
   modelRevisionId: uuid('model_revision_id').references(() => revisions.id, { onDelete: 'set null' }),
   visibility: text('visibility').$type<'private'>().notNull().default('private'),
   revision: integer('revision').notNull().default(1),
+  // 편집기가 저장한 장면 그래프 (media-scene ProjectSnapshot, 0055). null이면 아직 편집 전 — 템플릿으로 처음 모습을 만든다. 저장은 revision을 맞춰야 한다
+  snapshot: jsonb('snapshot').$type<unknown>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

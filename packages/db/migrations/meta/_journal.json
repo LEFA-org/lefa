@@ -386,6 +386,13 @@
       "when": 1796532585784,
       "tag": "0054_media_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796536599752,
+      "tag": "0055_media_project_snapshot",
+      "breakpoints": true
     }
   ]
 }

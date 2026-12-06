@@ -1,0 +1,196 @@
+// Media Lab v2 편집기 저장 통합 테스트 (lefa_test DB, 실제 웹 경로 /api/rpc/media-project-save · /api/load/studio-media-project-edit):
+// 처음 열면 템플릿으로 만든 스냅샷(저장 전) · 저장하면 revision + 1 · 같은 revision으로 두 번 저장하면 충돌(지금 것을 돌려준다, 덮어쓰지 않음) ·
+// 규칙에 어긋난 스냅샷 · 남의 파일 id는 invalid · 남의 프로젝트는 not_found(로더 404) · 이름 바꾸기와 revision을 같이 쓴다 · 복제가 스냅샷을 새 파일 id로 옮긴다 ·
+// "Keep mine as a copy" · 플래그가 꺼지면 404
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { addScene, mergeConflict, setSceneDuration, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
+import { initialSnapshot, sceneTemplateSlug } from '../src/lib/media-project-save';
+
+const url = process.env.DATABASE_URL_TEST;
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+
+describe('initial snapshot (pure)', () => {
+  const project = (o: Partial<Parameters<typeof initialSnapshot>[0]['project']> = {}) => ({
+    aspect: '9:16' as const, durationS: 20, template: 'cinematic_reveal', title: 'Reel',
+    model: { revisionId: 'r', version: 1, title: 'Elephant', state: 'ready' as const, pct: null, parts: 61, unmatched: null, steps: false, failure: null, sample: false },
+    assets: [], ...o,
+  });
+  it('maps the stored slug to the scene template and builds a valid project', () => {
+    expect(sceneTemplateSlug('satisfying_build')).toBe('satisfying-build');
+    expect(sceneTemplateSlug('blank')).toBeNull();
+    const s = initialSnapshot({ project: project(), modelAssetId: '00000000-0000-4000-8000-000000000001', creator: 'Mira' });
+    expect(validateSnapshot(s).ok).toBe(true);
+    expect(s.templateSlug).toBe('cinematic-reveal');
+    expect(s.scenes.map((x) => x.name)).toEqual(['Orbit', 'Assembly', 'Reveal']);
+    expect(s.work).toMatchObject({ title: 'Elephant', creator: 'Mira', partCount: 61 });
+    expect(s.durationFrames).toBe(20 * s.fps);
+  });
+  it('blank or photo-only projects still get one valid scene', () => {
+    const blank = initialSnapshot({ project: project({ template: 'blank', durationS: 10 }), modelAssetId: '00000000-0000-4000-8000-000000000001', creator: null });
+    expect(validateSnapshot(blank).ok).toBe(true);
+    expect(blank.scenes).toHaveLength(1); expect(blank.scenes[0]).toMatchObject({ kind: 'model', assetRefs: ['00000000-0000-4000-8000-000000000001'] });
+    const photo = { id: '00000000-0000-4000-8000-000000000002', kind: 'image' as const, name: '', bytes: 1, status: 'ready' as const, url: null, durationS: null, error: null, fromWork: false };
+    const photos = initialSnapshot({ project: project({ template: 'blank', model: null, assets: [photo] }), modelAssetId: null, creator: null });
+    expect(validateSnapshot(photos).ok).toBe(true);
+    expect(photos.scenes[0]).toMatchObject({ kind: 'media', assetRefs: [photo.id] });
+    // 60 s 한도보다 긴 프로젝트도 한도 안에서 시작한다
+    expect(validateSnapshot(initialSnapshot({ project: project({ durationS: 300 }), modelAssetId: null, creator: null })).ok).toBe(true);
+  });
+});
+
+describe.skipIf(!url)('media lab v2 editor save', () => {
+  let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
+  let wire: typeof import('../src/wire');
+  type Who = { id: string; cookie: string };
+  const stamp = Date.now();
+  const who: Record<'a' | 'b', Who> = {} as never;
+  let workId = '';
+  const web = (path: string, as: Who | null, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
+    headers.set('user-agent', UA); headers.set('x-forwarded-for', `198.51.100.${(stamp + 7) % 200}`);
+    return app.request(`http://lefa.local${path}`, { ...init, headers });
+  };
+  const load = async (id: string, as: Who | null) =>
+    wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/load/studio-media-project-edit?${new URLSearchParams({ __p: JSON.stringify({ id }), __path: `/studio/media/projects/${id}/edit` })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) => {
+    const res = await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
+    return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  const save = (id: string, s: unknown, base: number, as: Who = who.a) => rpc('media-project-save', 'saveMediaProjectSnapshot', [id, s, base], as);
+  const create = async (as: Who) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Reel' }], as)).data as { id: string };
+  const row = async (id: string) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!;
+  const ok = <T>(r: { ok: true; snapshot: T } | { ok: false }) => { if (!r.ok) throw new Error('op failed'); return r.snapshot; };
+
+  beforeAll(async () => {
+    process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-mps-'));
+    o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
+    wire = await import('../src/wire');
+    for (const name of ['a', 'b'] as const) {
+      const [u] = await db.insert(t.users).values({ email: `mps-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
+      await db.insert(t.profiles).values({ userId: u!.id, displayName: `MPS ${name}`, handle: `mps_${name}_${stamp}`.slice(0, 30) });
+      const cookie = randomBytes(24).toString('base64url');
+      await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+      who[name] = { id: u!.id, cookie };
+    }
+    const [p] = await db.insert(t.projects).values({ ownerId: who.a.id, title: `MPS ${stamp}`, slug: `mps-${stamp}`, status: 'published', visibility: 'public', permissions: t.DEFAULT_PERMISSIONS, publishedAt: new Date() }).returning();
+    const [r] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${p!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status: 'ready',
+      packageKey: `packages/${p!.id}/1`, partCount: 42, capabilities: { view3d: true, partSelection: true, poses: false, steps: true } }).returning();
+    await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));
+    workId = p!.id;
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  describe('flag on', () => {
+    beforeAll(() => { process.env.MEDIA_LAB_V2 = '1'; });
+
+    it('opens with a template snapshot, saves with revision + 1, and loads what was saved', async () => {
+      const { id } = await create(who.a);
+      const first = await load(id, who.a);
+      expect(first.data).toMatchObject({ revision: 1, stored: false, issues: [] });
+      const snap = first.data.snapshot as ProjectSnapshot;
+      expect(validateSnapshot(snap).ok).toBe(true);
+      const model = snap.assets.find((a) => a.kind === 'model')!;
+      const assetRow = (await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, id))).find((a) => a.kind === 'model')!;
+      expect(model.id).toBe(assetRow.id); // 자산 id = 프로젝트 파일 행 id
+      expect(snap.work).toMatchObject({ creator: 'MPS a', partCount: 42 });
+
+      const edited = ok(addScene(snap));
+      const r = await save(id, edited, 1);
+      expect(r.data).toEqual({ ok: true, revision: 2 });
+      const back = await load(id, who.a);
+      expect(back.data).toMatchObject({ revision: 2, stored: true });
+      expect(back.data.snapshot.scenes).toHaveLength(4);
+      // 목록 카드가 같은 값을 보이게 길이 열도 맞춘다 (20 s + 3 s)
+      expect((await row(id)).durationS).toBe(23);
+    });
+
+    it('a second save with the old revision is a conflict and returns the current one (nothing overwritten)', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const tabA = ok(addScene(snap));
+      const tabB = ok(setSceneDuration(snap, snap.scenes[0]!.id, snap.scenes[0]!.durationFrames + 30));
+      expect((await save(id, tabA, 1)).data).toEqual({ ok: true, revision: 2 });
+      const c = (await save(id, tabB, 1)).data;
+      expect(c).toMatchObject({ ok: false, code: 'conflict', current: { revision: 2 } });
+      expect(c.current.snapshot.scenes).toHaveLength(4);
+      expect((await row(id)).snapshot).toEqual(tabA);
+      // 편집기의 판단: 내용이 다르면 충돌(최신 받기 / 복제로)
+      expect(mergeConflict({ baseRevision: 1, snapshot: tabB, dirty: true }, c.current)).toMatchObject({ kind: 'conflict', choices: ['use-latest', 'save-as-copy'] });
+    });
+
+    it('rename shares the revision: the editor then saves on the new revision without losing anything', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      expect((await rpc('media-projects', 'renameMediaProject', [id, 'New name', 1], who.a)).data).toEqual({ ok: true, revision: 2 });
+      const c = (await save(id, ok(addScene(snap)), 1)).data;
+      expect(c).toMatchObject({ code: 'conflict', current: { revision: 2 } });
+      // 서버 쪽 장면은 그대로라 "최신 받기"가 아니라 내 편집을 새 revision에 다시 저장하면 된다
+      expect(mergeConflict({ baseRevision: 1, snapshot: snap, dirty: false }, c.current)).toMatchObject({ kind: 'clean', action: 'take-remote' });
+      expect((await save(id, ok(addScene(snap)), 2)).data).toEqual({ ok: true, revision: 3 });
+      expect((await row(id)).title).toBe('New name');
+    });
+
+    it('refuses invalid snapshots and files from another project', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const tooShort = { ...snap, scenes: snap.scenes.map((s, i) => (i === 0 ? { ...s, durationFrames: 5 } : s)) };
+      const r1 = (await save(id, tooShort, 1)).data;
+      expect(r1).toMatchObject({ ok: false, code: 'invalid' });
+      expect(r1.issues.map((i: { code: string }) => i.code)).toContain('scene-too-short');
+      expect((await save(id, { nope: true }, 1)).data).toMatchObject({ ok: false, code: 'invalid' });
+      expect((await save(id, snap, 'x' as unknown as number)).data).toMatchObject({ ok: false, code: 'invalid' });
+      // 다른 프로젝트의 파일 id로 바꿔 끼운 스냅샷
+      const other = await create(who.a);
+      const theirs = (await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, other.id)))[0]!;
+      const mine = snap.assets.find((a) => a.kind === 'model')!.id;
+      const swapped = JSON.parse(JSON.stringify(snap).replaceAll(mine, theirs.id));
+      expect((await save(id, swapped, 1)).data).toMatchObject({ ok: false, code: 'invalid' });
+      expect((await row(id))).toMatchObject({ revision: 1, snapshot: null });
+    });
+
+    it('only the owner: someone else gets not_found and a 404 page', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot;
+      expect((await load(id, who.b)).notFound).toBe(true);
+      expect((await save(id, snap, 1, who.b)).data).toEqual({ ok: false, code: 'not_found' });
+      expect((await rpc('media-project-save', 'saveMediaProjectAsCopy', [id, snap], who.b)).data).toEqual({ ok: false, code: 'not_found' });
+      expect((await save('not-a-uuid', snap, 1)).data).toEqual({ ok: false, code: 'not_found' });
+      expect((await row(id))).toMatchObject({ revision: 1, snapshot: null });
+      // 로그인하지 않으면 로그인으로 (404가 아님)
+      expect((await load(id, null)).notFound).toBeUndefined();
+    });
+
+    it('duplicate carries the snapshot over to the new file ids; "keep mine as a copy" saves my edits to a new project', async () => {
+      const { id } = await create(who.a);
+      const snap = ok(addScene((await load(id, who.a)).data.snapshot as ProjectSnapshot));
+      expect((await save(id, snap, 1)).data).toMatchObject({ ok: true });
+      const dup = (await rpc('media-projects', 'duplicateMediaProject', [id], who.a)).data;
+      const copy = await load(dup.id, who.a);
+      expect(copy.data).toMatchObject({ stored: true, revision: 1 });
+      const copyModel = (await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, dup.id))).find((a) => a.kind === 'model')!;
+      expect(copy.data.snapshot.assets.find((a: { kind: string }) => a.kind === 'model').id).toBe(copyModel.id);
+      expect(copy.data.snapshot.scenes[0].assetRefs).toEqual([copyModel.id]);
+      expect(validateSnapshot(copy.data.snapshot).ok).toBe(true);
+
+      const mine = ok(addScene(snap));
+      const kept = (await rpc('media-project-save', 'saveMediaProjectAsCopy', [id, mine], who.a)).data;
+      expect(kept).toMatchObject({ ok: true });
+      const k = await load(kept.id, who.a);
+      expect(k.data.snapshot.scenes).toHaveLength(mine.scenes.length);
+      expect((await row(id)).snapshot).toEqual(snap); // 원래 프로젝트는 그대로
+    });
+  });
+
+  it('flag off: the editor page and the save action are 404', async () => {
+    vi.stubEnv('MEDIA_LAB_V2', '1');
+    const { id } = await create(who.a);
+    vi.stubEnv('MEDIA_LAB_V2', '');
+    expect((await load(id, who.a)).notFound).toBe(true);
+    const r = await save(id, {}, 1);
+    expect(r.status).toBe(404);
+  });
+});
