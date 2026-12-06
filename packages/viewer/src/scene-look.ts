@@ -1,0 +1,99 @@
+// Media Lab v2의 빛과 강조 외곽선 (ML-018 · ML-016). 장면 평가기(evaluate)가 정한 빛 목록을 그대로 놓고, 강조할 부품 둘레에 화면 두께가 같은 외곽선을 그린다.
+// 미리보기 · 내보내기가 같은 뷰어로 그리니 여기만 맞으면 화면과 파일이 같다
+import { AlwaysStencilFunc, BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, KeepStencilOp, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector2, type Scene, type WebGLRenderer } from 'three';
+import type { Vec3 } from './viewer';
+
+/** media-scene/lighting의 LightRig와 같은 모양 (뷰어는 앱 코드를 모른다) */
+export type LightRig = {
+  hemisphere: { sky: string; ground: string; intensity: number };
+  environment: number;
+  lights: { color: string; intensity: number; direction: Vec3 }[];
+};
+
+/** 뷰어의 기본 빛 (작품 화면 · 스튜디오). setLights(null)이면 이것으로 돌아간다 */
+export const DEFAULT_LOOK = { hemisphere: { sky: 0xffffff, ground: 0x404040, intensity: 0.6 }, sun: { intensity: 1.4, position: [1, 2, 1.5] as Vec3 }, environment: 0.7 };
+
+/** 반구광 하나 + 방향광 여럿. 방향광은 모자라면 더 만들고 남으면 끈다 (지우고 다시 만들면 셰이더를 다시 짠다) */
+export class SceneLights {
+  readonly hemisphere: HemisphereLight;
+  readonly directional: DirectionalLight[] = [];
+  constructor(private scene: Scene) {
+    const d = DEFAULT_LOOK;
+    this.hemisphere = new HemisphereLight(d.hemisphere.sky, d.hemisphere.ground, d.hemisphere.intensity);
+    scene.add(this.hemisphere);
+    this.sun(0);
+    this.apply(null);
+  }
+  private sun(i: number): DirectionalLight {
+    let l = this.directional[i];
+    if (!l) { l = new DirectionalLight(0xffffff, 0); this.directional[i] = l; this.scene.add(l); }
+    return l;
+  }
+  apply(rig: LightRig | null) {
+    const d = DEFAULT_LOOK;
+    if (!rig) {
+      this.hemisphere.color.set(d.hemisphere.sky); this.hemisphere.groundColor.set(d.hemisphere.ground); this.hemisphere.intensity = d.hemisphere.intensity;
+      const s = this.sun(0); s.color.set(0xffffff); s.intensity = d.sun.intensity; s.position.set(...d.sun.position); s.visible = true;
+      for (const l of this.directional.slice(1)) { l.visible = false; l.intensity = 0; }
+      this.scene.environmentIntensity = d.environment;
+      return;
+    }
+    this.hemisphere.color.set(rig.hemisphere.sky); this.hemisphere.groundColor.set(rig.hemisphere.ground); this.hemisphere.intensity = rig.hemisphere.intensity;
+    // 방향광의 방향 = position → target(원점). target을 장면에 넣지 않아도 원점이다
+    rig.lights.forEach((spec, i) => { const l = this.sun(i); l.color.set(spec.color); l.intensity = spec.intensity; l.position.set(...spec.direction); l.visible = true; });
+    for (const l of this.directional.slice(rig.lights.length)) { l.visible = false; l.intensity = 0; }
+    this.scene.environmentIntensity = rig.environment;
+  }
+}
+
+/** 외곽선 색 · 두께 (짧은 변의 이 비율 — 1080px 출력에서 5px쯤, 미리보기도 같은 비율이라 같아 보인다. 아주 작은 미리보기도 2px은) */
+export const OUTLINE_COLOR = new Color('#ffc233');
+export const OUTLINE_WIDTH = 0.005;
+export const OUTLINE_MIN_PX = 2;
+export const outlinePx = (width: number, height: number) => Math.max(OUTLINE_MIN_PX, Math.min(width, height) * OUTLINE_WIDTH);
+
+/** 스텐실 값: 강조한 부품의 실루엣 (외곽선은 그 밖에만 — 유리처럼 비치는 부품도 속이 칠해지지 않는다). 렌더러는 stencil: true */
+export const OUTLINE_STENCIL = 1;
+/** 실루엣 가리개: 색 · 깊이는 쓰지 않고 스텐실만 (가려진 부분도 — 외곽선 자체는 깊이 검사를 받는다). 불투명 차례라 외곽선보다 먼저 그려진다 */
+export function outlineMaskMaterial(): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    colorWrite: false, depthWrite: false, depthTest: false, side: DoubleSide,
+    stencilWrite: true, stencilRef: OUTLINE_STENCIL, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp, stencilZFail: ReplaceStencilOp, stencilFail: ReplaceStencilOp,
+  });
+}
+
+/**
+ * 뒤집은 껍질 외곽선: 부품의 뒷면만, 화면에서 법선 방향으로 outlinePx만큼 밀어 그리고, 실루엣(스텐실) 밖에만 남긴다.
+ * 인스턴싱이든 아니든 같은 재질. 두께는 그리기 직전에 렌더러 크기로 맞춘다 (updateOutline)
+ */
+export function outlineMaterial(): MeshBasicMaterial {
+  const m = new MeshBasicMaterial({
+    color: OUTLINE_COLOR, side: BackSide, toneMapped: false, transparent: true, opacity: 1,
+    stencilWrite: true, stencilWriteMask: 0, stencilRef: OUTLINE_STENCIL, stencilFunc: NotEqualStencilFunc, stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
+  });
+  const uniforms = { uOutlinePx: { value: 3 }, uViewport: { value: new Vector2(1, 1) } };
+  m.userData.outline = uniforms;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float uOutlinePx;\nuniform vec2 uViewport;\nvoid main() {').replace('#include <project_vertex>', [
+      '#include <project_vertex>',
+      '  vec3 oN = normal;',
+      '  #ifdef USE_INSTANCING',
+      '    oN = mat3( instanceMatrix ) * oN;',
+      '  #endif',
+      '  vec4 cN = projectionMatrix * vec4( normalMatrix * oN, 0.0 );',
+      '  float oL = length( cN.xy );',
+      '  if ( oL > 1e-6 ) gl_Position.xy += cN.xy / oL * uOutlinePx * 2.0 / uViewport * gl_Position.w;',
+    ].join('\n'));
+  };
+  return m;
+}
+
+const size = new Vector2();
+/** 렌더러가 그리는 크기에 맞춰 두께를 정한다 (픽셀 비율을 바꾸거나 출력 크기가 달라도 같은 비율) */
+export function updateOutline(m: MeshBasicMaterial, r: WebGLRenderer) {
+  const u = m.userData.outline as { uOutlinePx: { value: number }; uViewport: { value: Vector2 } };
+  r.getDrawingBufferSize(size);
+  u.uViewport.value.set(Math.max(1, size.x), Math.max(1, size.y));
+  u.uOutlinePx.value = outlinePx(size.x, size.y);
+}

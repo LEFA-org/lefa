@@ -114,6 +114,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
     v.onFrame = () => drawRef.current();
     if (ev.kind === 'model' && ev.camera) {
       v.setCamera({ position: ev.camera.position, target: ev.camera.target, fov: ev.camera.fov }, 0);
+      v.setLights(ev.lights); // 장면 조명 (ML-018) — 편집기 미리보기 · 내보내기와 같은 빛
       v.setStep(assemblyStep(model.steps, ev.model));
     }
     v.controls.dispatchEvent({ type: 'change' });

@@ -1,22 +1,20 @@
 // Media Lab v2 편집기 미리보기 (MLE01 가운데 · MLM03 위): evaluate(snapshot, frame) 하나로 그린다 — 앞 프레임의 상태가 없으니 어디로 스크럽해도 같은 그림.
-// 3D는 지금의 뷰어(lib/media/model · loadModel)를 그대로 — 카메라는 evaluate가 정하고(끌어서 돌리지 않는다), 배경 · 사진 · 글자는 그 위아래의 HTML.
-// 부품 애니메이션(조립 · 분해 · 강조)은 뷰어의 setInstanceStates가 있으면 그것으로 (내보내기 쪽이 뷰어에 더한다 — 없으면 카메라만 움직인다)
+// 3D는 지금의 뷰어(lib/media/model · loadModel)를 그대로 — 카메라 · 빛 · 부품 · 강조 외곽선은 내보내기와 같은 한 줄(viewer.showSceneFrame(sceneFrameView(fs))), 배경 · 사진 · 글자는 그 위아래의 HTML.
+// 편집기(edit)에서는 뷰포트 도구(ViewportTools: Orbit · Select · Move · Fit · 미리보기 해상도 · 머리표)를 위아래 줄에 — 손으로 옮긴 카메라는 재생 헤드의 키프레임이 된다
 import { Box, Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { PartsFile } from '@lefa/model-package';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
-import { evaluate, safeZoneRect, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, safeZoneRect, sceneFrameView, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
 import { useT, type T } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import type { LoadedModel } from '@/lib/media/model';
 import { PreviewText, TextHandles, type PreviewEdit } from './TextLayer';
 import { usePreviewAudio } from './usePreviewAudio';
-
-type InstanceStates = FrameState extends { model: infer M } ? (M extends { instances: infer I } ? I : never) : never;
-type AnimatedViewer = { setInstanceStates?: (states: InstanceStates | null, highlight?: { ids: string[]; dimOthers: number; amount: number } | null) => void };
+import { useViewport, ViewportBadge, ViewportFooter, ViewportToolbar } from './ViewportTools';
 
 export { textFormatter };
 
@@ -39,7 +37,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
-  const [model, setModel] = useState<{ loaded: LoadedModel; info: ModelInfo } | null>(null);
+  const [model, setModel] = useState<{ loaded: LoadedModel; info: ModelInfo; names: Map<string, string> } | null>(null);
   const loaded = useRef<LoadedModel | null>(null);
   const [state, setState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
   const [pct, setPct] = useState(0);
@@ -70,9 +68,10 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
           fetch(`/api/revisions/${revisionId}/parts.json`, { signal: ac.signal }).then((r) => (r.ok ? (r.json() as Promise<PartsFile>) : null)).catch(() => null),
         ]);
         if (gone) { m.viewer.dispose(); return; }
-        m.viewer.controls.enabled = false; m.viewer.autoRotate = false; // 카메라는 장면이 정한다
-        const instances = (parts?.instances ?? []).map((i) => ({ id: i.id, step: (i as { step?: number | null }).step ?? null, submodel: (i as { submodel?: number | null }).submodel ?? null, transform: i.transform }));
-        loaded.current = m; setModel({ loaded: m, info: { bounds: m.bounds, instances } }); setState('ready'); onModel?.(m.bounds);
+        m.viewer.controls.enabled = false; m.viewer.autoRotate = false; // 카메라는 장면이 정한다 (뷰포트 도구가 켤 때만 끈다)
+        // 내보내기와 같은 모델 정보 (modelInfoOf) — 같은 프레임 = 같은 그림. 부품 이름은 고른 부품 표시용
+        const names = new Map((parts?.instances ?? []).map((i) => [i.id, parts?.parts?.[i.part]?.name ?? '']));
+        loaded.current = m; setModel({ loaded: m, info: modelInfoOf(m.bounds, parts?.instances ?? []), names }); setState('ready'); onModel?.(m.bounds);
       } catch (e) {
         if (!gone && !(e instanceof DOMException && e.name === 'AbortError')) setState('error');
       }
@@ -86,13 +85,12 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
     return evaluate(snapshot, frame, { ...(models ? { models } : {}), format });
   }, [snapshot, frame, model, modelAssetId, format]);
 
-  // 3D: 이 프레임의 카메라 · 부품 상태
+  // 3D: 이 프레임의 카메라 · 빛 · 부품 상태 · 강조 (내보내기 scene-render와 같은 줄)
   useEffect(() => {
-    const v = model?.loaded.viewer; if (!v || !fs?.camera) return;
-    v.setCamera({ position: fs.camera.position, target: fs.camera.target, fov: fs.camera.fov });
-    const anim = v as unknown as AnimatedViewer;
-    anim.setInstanceStates?.(fs.model?.instances ?? null, fs.model?.highlight ?? null);
+    const v = model?.loaded.viewer; const view = fs ? sceneFrameView(fs) : null;
+    if (v && view) v.showSceneFrame(view);
   }, [fs, model]);
+  const vp = useViewport({ viewer: model?.loaded.viewer ?? null, host, snapshot, fs, bounds: model?.info.bounds ?? null, ...(edit ? { edit } : {}), playing });
 
   if (!fs) return null;
   const urlOf = (id: string | null) => (id ? project.assets.find((a) => a.id === id)?.url ?? null : null);
@@ -106,7 +104,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   const pctOf = (n: number) => `${n * 100}%`;
   const label = t('Preview of {title}, frame {frame}', { title: project.title, frame: fs.frame });
 
-  return (
+  const body = (
     <div className="lf-mle-preview" ref={wrap}>
       <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}>
         <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
@@ -132,6 +130,15 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
       </div>
       {edit && <TextHandles snapshot={snapshot} overlays={fs.overlays} box={box} edit={edit} />}
       {sound.loading && <span className="lf-mle-txt-sound" role="status">{t('Loading the music…')}</span>}
+      {edit && <ViewportBadge vp={vp} fps={snapshot.fps} />}
+    </div>
+  );
+  if (!edit) return body;
+  return (
+    <div className="lf-mlv">
+      <ViewportToolbar vp={vp} playing={playing} />
+      {body}
+      <ViewportFooter vp={vp} partName={vp.picked ? model?.names.get(vp.picked) || null : null} />
     </div>
   );
 }

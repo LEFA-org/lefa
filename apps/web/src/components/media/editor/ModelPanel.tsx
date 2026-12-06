@@ -63,8 +63,10 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
     if (put(r) && r.ok && r.id) select({ kind: 'animation', id: r.id, sceneId: sc.id });
   };
   const targetValue = a ? (a.targetIds.length === 1 ? a.targetIds[0]! : a.targetIds.length ? 'custom' : '') : '';
+  // 부품 하나 (미리보기에서 Select로 고른 것 — ML-016)
+  const onePart = !!targetValue && targetValue !== 'custom' && !targetValue.startsWith('submodel:') && !targetValue.startsWith('step:');
   const kindCaption = (x: AnimationTrack): string => {
-    if (x.kind === 'highlight') return x.targetIds.length ? t('The chosen parts stay bright while the rest dims.') : t('Pick which parts to highlight.');
+    if (x.kind === 'highlight') return x.targetIds.length ? t('The chosen parts get an outline and stay bright while the rest dims.') : t('Pick which parts to highlight.');
     if (x.kind === 'explode') return t('Parts move apart and come back.');
     if (x.order === 'build-step') return stepCount ? t('Uses your model’s build steps: {n} steps found.', { n: stepCount }) : stepCount === 0 ? t('This file has no build steps, so bricks land in a random order.') : t('Uses your model’s build steps.');
     return x.order === 'bottom-up' ? t('Bricks land from the bottom up.') : t('Bricks land in a random order. Change the seed for another order.');
@@ -120,8 +122,10 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
               {structure?.submodels.map((m) => <option key={m.id} value={`submodel:${m.id}`}>{t('Sub-model: {name}', { name: m.name })}</option>)}
               {structure?.steps.map((st, i) => <option key={st} value={`step:${st}`}>{t('Parts from step {n}', { n: i + 1 })}</option>)}
               {targetValue === 'custom' && <option value="custom" disabled>{t('Chosen parts')}</option>}
-              {targetValue && targetValue !== 'custom' && !structure && <option value={targetValue}>{t('Chosen parts')}</option>}
+              {onePart && <option value={targetValue}>{t('The part you picked')}</option>}
+              {targetValue && targetValue !== 'custom' && !onePart && !structure && <option value={targetValue}>{t('Chosen parts')}</option>}
             </NativeSelect>
+            {a.kind === 'highlight' && <span className="lf-caption lf-mle-cam__help" data-testid="model-pick-hint">{t('To highlight one part, choose Select above the preview and click the part.')}</span>}
             {a.kind !== 'highlight' && <>
               <label htmlFor={id('order')}>{t('Order')}</label>
               <NativeSelect id={id('order')} value={a.order} size={compact ? 'lg' : 'md'} onChange={(e) => patch({ order: e.currentTarget.value as AnimationOrder })}>
