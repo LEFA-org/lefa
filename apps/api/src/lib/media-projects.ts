@@ -13,7 +13,7 @@ import { db } from './db';
 import { saveMedia } from './media';
 import { MEDIA_CONFIG } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
-import { PHOTOS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectSort, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
+import { PHOTOS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
 import { mediaUrl, remove } from './storage';
 
 export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT';
@@ -36,6 +36,8 @@ const modelState = (status: unknown, ready: unknown): ModelState =>
 // ── 목록 (MLS01)
 export type ProjectCard = {
   id: string; title: string; status: MediaProjectStatus; aspect: MediaProjectAspect; durationS: number; template: string; source: MediaProjectSource;
+  /** 여는 편집기 (null = 예전 프로젝트 — projectMode가 템플릿 규칙으로) */
+  mode: MediaProjectMode | null;
   /** 연결한 작품 (내 것만). currentRevisionId = 그 작품의 지금 버전 (고정한 버전과 다를 수 있다) */
   work: { id: string; title: string; currentRevisionId: string | null } | null; cover: string | null; updatedAt: string; createdAt: string; revision: number;
   /** 이 프로젝트로 지금 만드는 중인 것 */
@@ -53,7 +55,7 @@ const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_i
   from media_projects mp left join projects w on w.id = mp.work_id and w.owner_id = mp.owner_id`;
 const toCard = (r: Row): ProjectCard => ({
   id: r.id as string, title: r.title as string, status: r.status as MediaProjectStatus, aspect: r.aspect as MediaProjectAspect, durationS: r.duration_s as number,
-  template: r.template as string, source: r.source_kind as MediaProjectSource,
+  template: r.template as string, source: r.source_kind as MediaProjectSource, mode: isProjectMode(r.mode) ? r.mode : null,
   work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string, currentRevisionId: (r.work_current as string | null) ?? null } : null,
   cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), revision: r.revision as number, running: (r.running as ProjectCard['running']) ?? null,
 });
@@ -193,7 +195,7 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     if (!assets.some((a) => a.status === 'ready')) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
   }
   const id = await db.transaction(async (tx) => {
-    const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId }).returning({ id: mediaProjects.id });
+    const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template) }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
     return p!.id;
   });
@@ -215,6 +217,15 @@ export async function renameProject(userId: string, id: unknown, title: unknown,
   const t = cleanTitle(title);
   if (!t) return { error: 'Give the project a name (up to 120 characters).', code: 'BAD_INPUT' } as ProjectError;
   return guardedUpdate(userId, id, expected, sql`title = ${t}`);
+}
+
+/**
+ * 여는 편집기를 기억한다 (편집기를 열 때). 장면 · 이름이 아니라 화면 고르기라 revision · updated_at을 올리지 않는다 — 열려 있는 다른 탭의 저장과 충돌하지 않는다
+ */
+export async function setProjectMode(userId: string, id: unknown, mode: unknown): Promise<ProjectResult> {
+  if (!isUuid(id) || !isProjectMode(mode)) return NOT_FOUND;
+  const [u] = await db.execute(sql`update media_projects set mode = ${mode} where id = ${id} and owner_id = ${userId} returning id`) as unknown as unknown[];
+  return u ? { ok: true } : NOT_FOUND;
 }
 
 /** 작품 연결 · 풀기. 연결은 내 작품만. 고정한 모델 · 파일은 그대로 (작품을 바꾸지도 않는다) */
@@ -242,7 +253,7 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     // 파일 id는 uuid라 다른 값과 겹치지 않는다 — JSON 문자열에서 그대로 바꾼다
     const snap = src == null ? null : JSON.parse([...ids].reduce((s, [from, to]) => s.replaceAll(`"${from}"`, `"${to}"`), JSON.stringify(src)));
     const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
-      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap }).returning({ id: mediaProjects.id });
+      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;
   });

@@ -2,7 +2,7 @@
 // 자세한 정보 · 파일 목록 · 연결한 작품(내 작품만, 연결 · 풀기) · 이 프로젝트로 만든 것 · 이름 바꾸기 · 복제 · 지우기.
 // 장면 편집(Quick Create · 편집기)은 다음 단계 — 지금 만들 수 있는 것은 기존 이미지 · 회전 영상 만들기(?mp=로 이 프로젝트에 붙는다).
 // 그건 작품의 지금 모델을 쓰므로, 고정한 버전이 작품의 지금 버전과 같을 때만 연다 (고정 = "locked"를 지킨다)
-import { Box, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, Trash2, Unlink, Upload, Video, Zap } from 'lucide-react';
+import { Box, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, SlidersHorizontal, Trash2, Unlink, Upload, Video, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, NativeSelect, Tag, useToast } from 'ultima-ds';
@@ -15,7 +15,7 @@ import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { templateOf } from '@api/lib/media-project-config';
+import { projectMode, templateOf } from '@api/lib/media-project-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import type { load } from '@api/loaders/studio-media-project';
 
@@ -33,7 +33,8 @@ export default function MediaProject() {
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
   const [pick, setPick] = useState(works[0]?.id ?? ''); const [linking, setLinking] = useState(false);
   const tpl = templateOf(p.template);
-  const quick = tpl.purpose !== 'blank';
+  // 프로젝트를 여는 편집기: 마지막으로 연 것(mode), 예전 프로젝트는 템플릿 규칙 (템플릿 → Quick)
+  const quick = projectMode(p) === 'quick';
   const canMake =!!p.work && p.model?.state === 'ready' && !!p.model.revisionId && p.model.revisionId === p.work.currentRevisionId;
   const link = async (workId: string | null) => {
     setLinking(true);
@@ -55,9 +56,10 @@ export default function MediaProject() {
         <div className="lf-row lf-row--wrap">
           <LinkButton href={`/studio/media/projects/${p.id}/check`} icon={<FileCheck2 size={16} />} variant="secondary">{t('Check files')}</LinkButton>
           <LinkButton href={`/studio/media/projects/${p.id}/export`} icon={<Upload size={16} />} variant="secondary">{t('Export')}</LinkButton>
-          {canMake && <LinkButton href={`/studio/media/new?work=${p.work!.id}&mp=${p.id}&aspect=${encodeURIComponent(p.aspect)}`} icon={<Clapperboard size={16} />} variant={quick ? 'secondary' : 'primary'}>{t('Make an image or video')}</LinkButton>}
-          {/* 템플릿으로 시작한 프로젝트는 Quick Create가 먼저 (빈 프로젝트는 편집기에서) */}
-          {quick && <LinkButton href={`/studio/media/projects/${p.id}/quick`} icon={<Zap size={16} />} variant="primary">{t('Quick Create')}</LinkButton>}
+          {canMake && <LinkButton href={`/studio/media/new?work=${p.work!.id}&mp=${p.id}&aspect=${encodeURIComponent(p.aspect)}`} icon={<Clapperboard size={16} />} variant="secondary">{t('Make an image or video')}</LinkButton>}
+          {/* MLS04: Quick Create · Open editor 둘 다, 이 프로젝트가 쓰던 쪽이 먼저(primary) */}
+          <LinkButton href={`/studio/media/projects/${p.id}/quick`} icon={<Zap size={16} />} variant={quick ? 'primary' : 'secondary'}>{t('Quick Create')}</LinkButton>
+          <LinkButton href={`/studio/media/projects/${p.id}/edit`} icon={<SlidersHorizontal size={16} />} variant={quick ? 'secondary' : 'primary'}>{t('Open editor')}</LinkButton>
         </div>
       </div>
 

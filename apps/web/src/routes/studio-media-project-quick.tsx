@@ -8,7 +8,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, Chip, Dialog, Field, IconButton, Input, NativeSelect, Switch, useToast } from '@/ui';
-import { renameMediaProject } from '@/actions/media-projects';
+import { renameMediaProject, setMediaProjectMode } from '@/actions/media-projects';
 import { saveMediaProjectAsCopy } from '@/actions/media-project-save';
 import Link from '@/components/Link';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
@@ -60,6 +60,8 @@ export default function QuickCreate() {
   const [view, setView] = useState({ safeZone: true, grid: false });
   const files = d.files as Record<string, QuickFile>;
   const base = `/studio/media/projects/${d.project.id}`;
+  // Quick으로 열었다 — 다음에 프로젝트를 열면 Quick이 먼저 (revision을 올리지 않는다)
+  useEffect(() => { if (d.project.mode !== 'quick') void setMediaProjectMode(d.project.id, 'quick'); }, [d.project.id, d.project.mode]);
 
   /** 편집 하나 — 안 되면 이유를 알린다 */
   const edit = (op: (x: ProjectSnapshot) => OpResult, key?: string) => {

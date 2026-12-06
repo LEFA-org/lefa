@@ -1,0 +1,56 @@
+/* Media Lab v2 편집기 · Scene 패널 · 왼쪽 레일 · 위 막대 이름/내보내기 (D4 MLE01 · MLM03). 어두운 작업 테마(media-editor.css의 --ed-* 값)를 쓴다.
+   라우트가 직접 불러온다 (routes/studio-media-project-edit.tsx) */
+
+/* ── 레일 + 서랍 + 가운데 + Inspector */
+.lf-mle-scn-main { grid-template-columns: 64px 250px minmax(0, 1fr) 320px; }
+.lf-mle-scn-rail { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 6px; background: var(--ed-bg); border-right: 1px solid var(--ed-line); overflow-y: auto; min-height: 0; }
+.lf-mle-scn-rail__item { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; padding: 6px 2px; border: 0; border-radius: 10px; background: none;
+  color: var(--color-text-secondary); font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; }
+.lf-mle-scn-rail__item:hover { color: var(--color-text-primary); background: var(--ed-raise); }
+.lf-mle-scn-rail__item[aria-pressed="true"] { color: var(--color-text-primary); background: var(--ed-raise); }
+
+.lf-mle-scn-drawer { gap: 12px; }
+.lf-mle-scn-tpls, .lf-mle-scn-assets, .lf-mle-scn-fx { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-mle-scn-tpl { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 8px; border-radius: 10px; border: 1px solid transparent; background: var(--ed-raise);
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-mle-scn-tpl:hover { border-color: var(--ed-line); }
+.lf-mle-scn-tpl[aria-pressed="true"] { border-color: var(--ed-accent); cursor: default; }
+.lf-mle-scn-tpl__shot { flex: none; width: 48px; aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden; background: #111113; }
+.lf-mle-scn-tpl__shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-mle-scn-assets li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: var(--ed-raise); min-width: 0; }
+.lf-mle-scn-assets__thumb { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; overflow: hidden; background: #111113; color: var(--color-text-secondary); }
+.lf-mle-scn-assets__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mle-scn-fx li { display: grid; grid-template-columns: minmax(0, 1fr) 130px; align-items: center; gap: 8px; }
+
+/* ── Scene 패널 (Inspector) */
+.lf-mle-scn-panel { display: flex; flex-direction: column; margin-top: 8px; }
+.lf-mle-scn-sec { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--ed-line); }
+.lf-mle-scn-sec:first-child { border-top: 0; padding-top: 4px; }
+.lf-mle-scn-h { margin: 0; font-size: 15px; font-weight: 600; }
+.lf-mle-scn-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; color: var(--color-text-secondary); }
+.lf-mle-scn-row > :last-child { color: var(--color-text-primary); }
+.lf-mle-scn-row--top { align-items: flex-start; }
+.lf-mle-scn-row select { max-width: 180px; }
+.lf-mle-scn-value { font-variant-numeric: tabular-nums; }
+.lf-mle-scn-pair { display: inline-flex; align-items: center; gap: 6px; }
+.lf-mle-scn-pair select { max-width: 132px; }
+.lf-mle-scn-note { margin: 0; }
+.lf-mle-scn-thumb { width: 96px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; align-self: flex-end; }
+.lf-mle-scn-swatches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.lf-mle-scn-swatch { width: 30px; height: 26px; border-radius: 6px; border: 1px solid rgb(255 255 255 / .18); cursor: pointer; padding: 0; }
+.lf-mle-scn-swatch[aria-checked="true"] { outline: 2px solid var(--ed-accent); outline-offset: 2px; }
+
+/* ── 위 막대: 비율 · Export + 메뉴 */
+.lf-mle-scn-aspect { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 8px; background: var(--ed-raise); font-variant-numeric: tabular-nums; }
+.lf-mle-scn-export { display: inline-flex; align-items: center; gap: 4px; }
+.lf-mle-scn-menu { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ── 휴대폰 (MLM03): 시트 탭은 넘치면 옆으로 밀고, 서랍 단추는 44px */
+.lf-mle-scn-sheet-tabs { overflow-x: auto; max-width: 100%; }
+.lf-mle--phone .lf-mle-scn-basics { margin: 0; }
+.lf-mle--phone .lf-mle-scn-tpl, .lf-mle--phone .lf-mle-scn-assets li { min-height: 56px; }
+.lf-mle--phone .lf-mle-scn-swatch { width: 44px; height: 44px; }
+
+@media (max-width: 1180px) {
+  .lf-mle-scn-main { grid-template-columns: 64px 220px minmax(0, 1fr) 300px; }
+}

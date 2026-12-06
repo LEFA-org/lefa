@@ -1,0 +1,116 @@
+// Media Lab v2 편집기 · Scene 패널과 왼쪽 레일(Media · Effects)의 순수 동작 (D4 MLE01 · MLM03). 웹이 읽는다 — DB · node 모듈 금지.
+// 모두 스냅샷을 바꾸지 않고 새 스냅샷(OpResult)을 돌려준다. 규칙(전환 길이 · 자산)은 media-scene ops · validateSnapshot과 같다
+import type { ProjectAsset, ProjectModel } from './media-projects';
+import {
+  MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, maxTransitionFrames, secondsToFrames, sortedScenes, updateScene,
+  type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type Scene, type Transition, type TransitionType,
+} from './media-scene';
+
+/** 화면 값 (TBD — 사람이 정하지 않은 임시값) */
+export const SCENE_PANEL_CONFIG = {
+  /** 전환을 처음 켤 때의 길이 (초) */
+  transitionSeconds: 0.5,
+  /** 전환 길이 고르기 (초). 한도(SCENE_LIMITS.maxTransitionSeconds · 이 장면 · 앞 장면)를 넘는 것은 빠진다 */
+  transitionChoices: [0.25, 0.5, 0.75, 1, 1.5, 2] as readonly number[],
+  /** 사진 장면의 느린 확대 (템플릿의 사진 장면과 같다) */
+  mediaMotion: { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } as MediaMotion,
+} as const;
+
+const sceneAt = (s: ProjectSnapshot, sceneId: string) => { const list = sortedScenes(s.scenes); const i = list.findIndex((x) => x.id === sceneId); return { list, i, sc: list[i] }; };
+
+/** 이 장면으로 들어오는 전환의 최대 길이 (프레임): 전체 한도 · 이 장면 · 앞 장면 중 가장 짧은 것 */
+export function transitionLimit(s: ProjectSnapshot, sceneId: string): number {
+  const { list, i, sc } = sceneAt(s, sceneId); if (!sc) return 0;
+  const prev = list[i - 1];
+  return Math.min(maxTransitionFrames(s.fps), sc.durationFrames, prev?.durationFrames ?? sc.durationFrames);
+}
+
+/**
+ * 전환 고르기 → update-scene의 transition. cut이면 0. seconds를 주면 그 길이, 아니면 지금 길이(처음 켜면 기본 길이) — 한도 안으로.
+ * 장면이 없으면 null
+ */
+export function transitionFor(s: ProjectSnapshot, sceneId: string, type: TransitionType, seconds?: number): Transition | null {
+  const { sc } = sceneAt(s, sceneId); if (!sc) return null;
+  if (type === 'cut') return { type, durationFrames: 0 };
+  const base = seconds !== undefined ? secondsToFrames(seconds, s.fps)
+    : sc.transition.type === 'cut' || !sc.transition.durationFrames ? secondsToFrames(SCENE_PANEL_CONFIG.transitionSeconds, s.fps) : sc.transition.durationFrames;
+  const d = Math.max(1, Math.min(transitionLimit(s, sceneId), base));
+  return { type, durationFrames: d };
+}
+
+/** 전환 길이 목록 (초): 한도 안의 것 + 지금 값 (목록에 없어도 보이게) */
+export function transitionChoices(s: ProjectSnapshot, sceneId: string): number[] {
+  const { sc } = sceneAt(s, sceneId); if (!sc) return [];
+  const limit = transitionLimit(s, sceneId) / s.fps;
+  const now = sc.transition.type === 'cut' ? null : Number((sc.transition.durationFrames / s.fps).toFixed(2));
+  const list = SCENE_PANEL_CONFIG.transitionChoices.filter((n) => n <= limit + 1e-9 && n <= SCENE_LIMITS.maxTransitionSeconds);
+  return [...new Set([...list, ...(now !== null ? [now] : [])])].sort((a, b) => a - b);
+}
+
+// ── 장면이 쓰는 것 (Source: 모델 · 사진) ──
+export type SceneSource = { kind: 'model'; assetId: string } | { kind: 'image'; assetId: string };
+
+/** 지금 장면이 쓰는 것. 사진 장면이 아직 비어 있으면 null */
+export function sceneSource(s: ProjectSnapshot, sceneId: string): SceneSource | null {
+  const { sc } = sceneAt(s, sceneId); const id = sc?.assetRefs[0]; if (!sc || !id) return null;
+  return sc.kind === 'model' ? { kind: 'model', assetId: id } : { kind: 'image', assetId: id };
+}
+
+/**
+ * 장면에 모델 · 사진을 넣는다 (Inspector "Source" · 레일 Media의 "Add to scene"). 자산이 스냅샷 목록에 없으면 더한다 (프로젝트 파일이어야 한다 — 저장할 때 서버가 확인).
+ * 사진으로 바꿔도 카메라 설정은 남겨 둔다 (다시 모델로 돌아오면 그대로). 모델 장면에 프리셋이 없으면 orbit
+ */
+export function setSceneSource(s: ProjectSnapshot, sceneId: string, src: SceneSource): OpResult {
+  const { sc } = sceneAt(s, sceneId); if (!sc) return { ok: false, reason: 'not-found' };
+  const have = s.assets.find((a) => a.id === src.assetId);
+  if (have && have.kind !== src.kind) return { ok: false, reason: 'out-of-range' };
+  const base = have ? s : { ...s, assets: [...s.assets, { id: src.assetId, kind: src.kind }] };
+  const patch: Partial<Scene> = src.kind === 'model'
+    ? { kind: 'model', assetRefs: [src.assetId], cameraTrack: { ...sc.cameraTrack, preset: sc.cameraTrack.preset ?? (sc.cameraTrack.keyframes.length ? null : 'orbit') }, mediaMotion: null }
+    : { kind: 'media', assetRefs: [src.assetId], mediaMotion: sc.mediaMotion ?? { ...SCENE_PANEL_CONFIG.mediaMotion } };
+  return updateScene(base, sceneId, patch);
+}
+
+/** 레일 Media · Source 목록에 보일 것: 고정한 3D 모델(준비됐을 때 — id는 스냅샷의 모델 자산) + 준비된 사진 */
+export type AssetChoice = { id: string; kind: 'model' | 'image'; name: string; url: string | null; version: number | null };
+export function assetChoices(s: ProjectSnapshot, assets: ProjectAsset[], model: ProjectModel | null): AssetChoice[] {
+  const modelId = s.assets.find((a) => a.kind === 'model')?.id;
+  const out: AssetChoice[] = [];
+  if (modelId && model?.state === 'ready') out.push({ id: modelId, kind: 'model', name: model.title, url: null, version: model.version });
+  for (const a of assets) if (a.kind === 'image' && a.status === 'ready') out.push({ id: a.id, kind: 'image', name: a.name, url: a.url, version: null });
+  return out;
+}
+
+// ── 템플릿의 모습 (이 장면만) ──
+/** 템플릿이 이 자리(같은 순번, 장면이 더 많으면 돌아가며)에 쓰는 장면 — 배경 · 카메라 움직임 · 전환의 출처 */
+function templateScene(s: ProjectSnapshot, index: number, slug: MediaTemplateSlug): Scene {
+  const built = buildProjectFromTemplate(slug, { aspect: s.aspect, fps: s.fps, hasModel: true, modelAssetId: 'model' }).snapshot;
+  const list = sortedScenes(built.scenes);
+  return list[index % list.length]!;
+}
+
+/**
+ * 이 장면에 템플릿의 모습을 입힌다: 배경 · 카메라 움직임(모델 장면만 — 손으로 둔 키프레임은 프리셋으로 돌아간다) · 들어오는 전환(한도 안).
+ * 글자 · 음악 · 모델 애니메이션 · 길이 · 다른 장면은 그대로. 프로젝트 전체를 바꾸려면 레일의 Templates(applyTemplate 'keep-content')
+ */
+export function applyTemplateLook(s: ProjectSnapshot, sceneId: string, slug: MediaTemplateSlug): OpResult {
+  const { i, sc } = sceneAt(s, sceneId); if (!sc) return { ok: false, reason: 'not-found' };
+  const ref = templateScene(s, i, slug);
+  const limit = transitionLimit(s, sceneId);
+  const transition: Transition = ref.transition.type === 'cut' || limit < 1 ? { type: 'cut', durationFrames: 0 } : { type: ref.transition.type, durationFrames: Math.min(limit, ref.transition.durationFrames) };
+  const patch: Partial<Scene> = { environment: { ...sc.environment, background: ref.environment.background }, transition };
+  if (sc.kind === 'model') patch.cameraTrack = { preset: ref.cameraTrack.preset, options: { ...ref.cameraTrack.options }, keyframes: [] };
+  return updateScene(s, sceneId, patch);
+}
+
+/** 이 장면이 지금 어느 템플릿의 모습 그대로인지 (applyTemplateLook과 같은 비교). 손댔으면 null */
+export function templateLookOf(s: ProjectSnapshot, sceneId: string): MediaTemplateSlug | null {
+  const { sc } = sceneAt(s, sceneId); if (!sc) return null;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const hit = MEDIA_TEMPLATES.find((t) => {
+    const r = applyTemplateLook(s, sceneId, t.slug); if (!r.ok) return false;
+    const next = r.snapshot.scenes.find((x) => x.id === sceneId)!;
+    return same(next.environment, sc.environment) && same(next.transition, sc.transition) && same(next.cameraTrack, sc.cameraTrack);
+  });
+  return hit?.slug ?? null;
+}

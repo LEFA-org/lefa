@@ -1,0 +1,56 @@
+/* Media Lab v2 편집기 · Text · Audio 패널 (D4 MLE04 · MLE05) · 미리보기의 글자 줄 · 끌기 손잡이 · 소리 받는 중. 어두운 편집기 테마(media-editor.css의 --ed-*) 안에서 쓴다.
+   TextPanel · AudioPanel · TextLayer가 직접 불러온다 */
+
+.lf-mle-txt { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; min-width: 0; }
+.lf-mle-txt-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lf-mle-txt-h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.lf-mle-txt-title { margin: 0; font-size: 17px; font-weight: 600; }
+.lf-mle-txt-label { color: var(--color-text-secondary); font-size: 13px; }
+.lf-mle-txt-hint { margin: 0; }
+.lf-mle-txt-hint a { color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 2px; }
+.lf-mle-txt-error { margin: 0; padding: 8px 10px; border-radius: 8px; background: #3a1d19; color: #ffc9bf; font-size: 13px; }
+
+/* 목록 (MLE04 왼쪽 프리셋 · 이 영상의 글자 · 음원) */
+.lf-mle-txt-presets, .lf-mle-txt-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lf-mle-txt-preset, .lf-mle-txt-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 10px; border: 1px solid transparent;
+  background: var(--ed-raise, #1c1c1f); color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+.lf-mle-txt-preset b, .lf-mle-txt-item b { font-weight: 600; }
+.lf-mle-txt-preset:hover:not(:disabled), .lf-mle-txt-item:hover { border-color: var(--ed-line, #26262a); }
+.lf-mle-txt-preset > svg { flex: none; color: var(--color-text-secondary); }
+.lf-mle-txt-preset:disabled { cursor: default; }
+.lf-mle-txt-preset[aria-pressed="true"], .lf-mle-txt-item[aria-pressed="true"] { border-color: var(--ed-accent, #e5674f); }
+.lf-mle-txt-item { min-height: 44px; justify-content: space-between; }
+.lf-mle-txt-item > .lf-caption { flex: none; font-variant-numeric: tabular-nums; }
+.lf-mle-txt-file { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px 6px 12px; border-radius: 10px; background: var(--ed-raise, #1c1c1f); }
+.lf-mle-txt-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border: 1px dashed var(--ed-line, #26262a); border-radius: 10px; text-align: center; color: var(--color-text-secondary); }
+.lf-mle-txt-empty b { color: var(--color-text-primary); font-weight: 600; }
+
+/* 고른 글자 · 음원 (MLE04 · MLE05 오른쪽) */
+.lf-mle-txt-inspector { display: flex; flex-direction: column; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--ed-line, #26262a); min-width: 0; }
+.lf-mle-txt-head { display: flex; align-items: flex-start; gap: 4px; }
+.lf-mle-txt-head > .lf-stack { flex: 1; }
+.lf-mle-txt-fields { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-mle-txt-fields > .lf-mle-txt-section + .lf-mle-txt-section { padding-top: 16px; border-top: 1px solid var(--ed-line, #26262a); }
+.lf-mle-txt-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); align-items: center; gap: 8px; }
+.lf-mle-txt-row > label, .lf-mle-txt-row > span { color: var(--color-text-secondary); }
+.lf-mle-txt-row__value { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.lf-mle-txt-row__value > * { min-width: 0; flex: 1; }
+.lf-mle-txt-row__value > .ult-switch, .lf-mle-txt-row__value > label { flex: none; }
+.lf-mle-txt-unit { color: var(--color-text-tertiary, var(--color-text-secondary)); font-size: 12px; white-space: nowrap; }
+.lf-mle-txt-swatch { flex: none !important; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .35); }
+
+/* 휴대폰 시트 (MLM03 — 44px 목표, 한 줄 배치) */
+.lf-mle-txt[data-compact] .lf-mle-txt-row { grid-template-columns: minmax(0, 1fr) minmax(0, 170px); }
+.lf-mle-txt[data-compact] :is(.ult-input, .ult-select) { height: auto; }
+.lf-mle-txt[data-compact] :is(.ult-input__control, .ult-select__control) { min-height: 44px; }
+.lf-mle-txt[data-compact] .lf-mle-txt-item, .lf-mle-txt[data-compact] .lf-mle-txt-preset { min-height: 52px; }
+
+/* 미리보기 글자 줄: 내보내기처럼 상자 위에서부터, 줄 높이 1.3 */
+.lf-mle-txt-lines { align-self: flex-start; width: 100%; white-space: pre; }
+
+/* 끌기 손잡이: 미리보기 상자와 같은 칸에 겹친다 (Preview의 상자도 grid-area 1 / 1) */
+.lf-mle-txt-handles { grid-area: 1 / 1; position: relative; pointer-events: none; }
+.lf-mle-txt-handle { position: absolute; padding: 0; margin: 0; border: 1px dashed transparent; border-radius: 2px; background: transparent; cursor: move; pointer-events: auto; touch-action: none; }
+.lf-mle-txt-handle:hover { border-color: rgb(255 255 255 / .6); }
+.lf-mle-txt-handle[data-selected] { border: 1.5px solid var(--ed-accent, #e5674f); }
+.lf-mle-txt-sound { grid-area: 1 / 1; align-self: end; justify-self: center; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #f2f2f2; font-size: 12px; z-index: 1; }

@@ -183,6 +183,49 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       expect(k.data.snapshot.scenes).toHaveLength(mine.scenes.length);
       expect((await row(id)).snapshot).toEqual(snap); // 원래 프로젝트는 그대로
     });
+
+    it('remembers which editor opens the project without touching the revision; copies keep it', async () => {
+      const { id } = await create(who.a);
+      expect(await row(id)).toMatchObject({ mode: 'quick', revision: 1 }); // 템플릿으로 시작 → Quick
+      const blank = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'blank', aspect: '1:1', duration: 10, title: 'Blank' }], who.a)).data as { id: string };
+      expect((await row(blank.id)).mode).toBe('advanced');
+      const before = (await row(id)).updatedAt;
+      expect((await rpc('media-projects', 'setMediaProjectMode', [id, 'advanced'], who.a)).data).toEqual({ ok: true });
+      expect(await row(id)).toMatchObject({ mode: 'advanced', revision: 1, updatedAt: before });
+      // 그 사이 열린 편집기의 저장은 충돌하지 않는다
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      expect((await save(id, ok(addScene(snap)), 1)).data).toEqual({ ok: true, revision: 2 });
+      expect((await rpc('media-projects', 'setMediaProjectMode', [id, 'sideways'], who.a)).data).toMatchObject({ code: 'NOT_FOUND' });
+      expect((await rpc('media-projects', 'setMediaProjectMode', [id, 'quick'], who.b)).data).toMatchObject({ code: 'NOT_FOUND' });
+      expect((await row(id)).mode).toBe('advanced');
+      const dup = (await rpc('media-projects', 'duplicateMediaProject', [id], who.a)).data;
+      expect((await row(dup.id)).mode).toBe('advanced');
+      // 개요 로더 · 목록 카드에도 실린다
+      const card = (await load(id, who.a)).data.project;
+      expect(card.mode).toBe('advanced');
+    });
+
+    it('a template switch in the snapshot moves the project’s template column (cards and overview follow)', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const switched = (await import('../src/lib/media-scene')).applyTemplate(snap, 'technical-showcase-light', 'keep-content').snapshot;
+      expect((await save(id, { ...switched, aspect: '16:9' }, 1)).data).toEqual({ ok: true, revision: 2 });
+      expect(await row(id)).toMatchObject({ template: 'technical_showcase_light', aspect: '16:9' });
+      // 템플릿이 없는 스냅샷은 열을 그대로 둔다
+      expect((await save(id, { ...switched, templateSlug: null }, 2)).data).toEqual({ ok: true, revision: 3 });
+      expect((await row(id)).template).toBe('technical_showcase_light');
+    });
+
+    it('rename from the editor: flush, rename on the saved revision, then the next save goes on the new one (no conflict)', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const first = ok(addScene(snap));
+      expect((await save(id, first, 1)).data).toEqual({ ok: true, revision: 2 }); // flush
+      const r = (await rpc('media-projects', 'renameMediaProject', [id, 'Renamed in the editor', 2], who.a)).data;
+      expect(r).toEqual({ ok: true, revision: 3 });
+      expect((await save(id, ok(addScene(first)), r.revision)).data).toEqual({ ok: true, revision: 4 }); // rebase
+      expect(await row(id)).toMatchObject({ title: 'Renamed in the editor', revision: 4 });
+    });
   });
 
   it('flag off: the editor page and the save action are 404', async () => {

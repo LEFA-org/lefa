@@ -163,6 +163,12 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
   return {
     snapshot: present, revision: h.baseRevision, dirty: isDirty(h),
     canUndo: canUndo(h), canRedo: canRedo(h), undo: () => step(undo), redo: () => step(redo),
+    /** 이 세션에서 한 편집 수 (템플릿 바꾸기 확인 — MLQ02 "You changed n things") */
+    changes: h.past.length,
+    /** 지금 기준 revision (렌더 사이에 저장이 끝났어도 최신) */
+    revisionNow: () => hr.current.baseRevision,
+    /** 다른 곳(이름 바꾸기)에서 revision이 올랐다 — 장면 그래프는 그대로라 기준만 옮긴다 (다음 저장이 충돌하지 않게) */
+    rebase: (rev: number) => { const next = { ...hr.current, baseRevision: rev }; hr.current = next; setH(next); },
     dispatch, selection, select: setSelection,
     // 렌더 순간의 상태 (효과가 돌기 전에도 편집 직후는 "저장 안 됨")
     state: state === 'saved' && isDirty(h) ? 'unsaved' as const : state === 'unsaved' && !isDirty(h) ? 'saved' as const : state,
