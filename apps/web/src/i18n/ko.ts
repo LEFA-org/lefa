@@ -25,3 +25,6 @@ import { ops } from './ko/ops';
 import { mediaEditorScene } from './ko/media-editor-scene';
 
 export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText };
+// Media Lab v2 Camera · Model 패널 (한 줄씩 덧붙인다)
+import { mediaEditorCamera } from './ko/media-editor-camera';
+Object.assign(ko, mediaEditorCamera);

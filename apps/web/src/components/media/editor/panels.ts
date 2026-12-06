@@ -92,3 +92,7 @@ export const EDITOR_PANELS: Record<PanelTab, ComponentType<EditorPanelProps> | n
 // Scene 탭 (MLE01 Inspector · MLM03 카드) — 장면 이름 · 길이 · Source · Look · 전환 · 안전영역
 import { ScenePanel } from './ScenePanel';
 EDITOR_PANELS.scene = ScenePanel;
+// MLE02 Camera · MLE03 Model (import는 여기 — 패널마다 한 줄씩 덧붙인다)
+import { CameraPanel } from './CameraPanel';
+import { ModelPanel } from './ModelPanel';
+EDITOR_PANELS.camera = CameraPanel; EDITOR_PANELS.model = ModelPanel;

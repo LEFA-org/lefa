@@ -25,3 +25,6 @@ import { ops } from './ja/ops';
 import { mediaEditorScene } from './ja/media-editor-scene';
 
 export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText };
+// Media Lab v2 Camera · Model パネル (1行ずつ追加)
+import { mediaEditorCamera } from './ja/media-editor-camera';
+Object.assign(ja, mediaEditorCamera);

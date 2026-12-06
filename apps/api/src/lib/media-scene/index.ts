@@ -6,3 +6,4 @@ export * from './text';
 export * from './ops';
 export * from './templates';
 export * from './history';
+export * from './motion-edit';

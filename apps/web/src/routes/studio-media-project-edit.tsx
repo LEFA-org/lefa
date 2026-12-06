@@ -349,7 +349,7 @@ function MediaEditor({ d }: { d: Data }) {
           </Tabs>
         </aside>
       </div>
-      <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} />
+      <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} modelBounds={bounds} />
       {dialogs}
     </div>
     </SceneViewContext.Provider>
@@ -388,9 +388,9 @@ function Banners({ ed, t }: { ed: EditorStore; t: T }) {
   </>;
 }
 
-/** 휴대폰: 패널과 레일 항목을 아래 시트로 (Text · Audio · Templates · Media). Esc · 바깥 누르기로 닫는다, 닫으면 연 버튼으로 초점을 돌린다 */
-/** 휴대폰에서 고치는 것: 장면(위 카드) · 글자 · 음악 · 템플릿 · 장면에 넣을 사진 (MLM03 — 카메라 · 모델 애니메이션은 컴퓨터에서) */
-const PHONE_TABS: PanelTab[] = ['text', 'audio'];
+/** 휴대폰: 패널과 레일 항목을 아래 시트로 (Text · Audio · Camera · Model · Templates · Media). Esc · 바깥 누르기로 닫는다, 닫으면 연 버튼으로 초점을 돌린다 */
+/** 휴대폰에서 고치는 것: 장면(위 카드) · 글자 · 음악 · 템플릿 · 장면에 넣을 사진 · 카메라 · 모델 애니메이션 (MLM03 — 타임라인은 컴퓨터에서) */
+const PHONE_TABS: PanelTab[] = ['text', 'audio', 'camera', 'model'];
 type PhoneExtra = 'templates' | 'media';
 const PHONE_EXTRA: [PhoneExtra, string][] = [['templates', 'Templates'], ['media', 'Media']];
 function PhoneSheet({ t, panel, extra }: { t: T; panel: Omit<EditorPanelProps, 'compact'>; extra: Record<PhoneExtra, (close: () => void) => ReactNode> }) {
