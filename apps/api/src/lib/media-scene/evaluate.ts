@@ -67,12 +67,13 @@ const plans = new WeakMap<ModelInfo, Map<string, Plan>>();
 
 const position = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
 
-/** 대상 → 인스턴스 (빈 목록 = 전체, 'submodel:<n>' = 그 서브모델) */
+/** 대상 → 인스턴스 (빈 목록 = 전체, 'submodel:<n>' = 그 서브모델, 'step:<n>' = 그 조립 단계의 부품) */
 export function resolveTargets(model: ModelInfo, targetIds: string[]): ModelInstanceInfo[] {
   if (!targetIds.length) return model.instances;
   const ids = new Set(targetIds);
   const subs = new Set(targetIds.filter((t) => t.startsWith('submodel:')).map((t) => Number(t.slice(9))));
-  return model.instances.filter((i) => ids.has(i.id) || (i.submodel != null && subs.has(i.submodel)));
+  const steps = new Set(targetIds.filter((t) => t.startsWith('step:')).map((t) => Number(t.slice(5))));
+  return model.instances.filter((i) => ids.has(i.id) || (i.submodel != null && subs.has(i.submodel)) || (i.step != null && steps.has(i.step)));
 }
 
 /** 움직이는 단위와 순서. 같은 입력이면 늘 같은 결과 (모델 객체마다 기억) */

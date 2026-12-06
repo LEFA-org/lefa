@@ -1,0 +1,44 @@
+/* Media Lab v2 편집기 · Camera · Model 패널과 타임라인 Camera · Model 줄 (D4 MLE02 · MLE03). 어두운 작업 테마 (--ed-* 는 media-editor.css) */
+.lf-mle-cam { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; min-width: 0; }
+.lf-mle-cam > .lf-caption { margin: 0; }
+.lf-mle-cam__note { margin: 0; padding: 12px; border: 1px dashed var(--ed-line); border-radius: 10px; }
+.lf-mle-cam__sec { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--ed-line); min-width: 0; }
+.lf-mle-cam__sec:last-child { border-bottom: 0; }
+.lf-mle-cam__sec > .lf-caption { margin: 0; }
+.lf-mle-cam__sec > .ult-button { align-self: flex-start; }
+.lf-mle-cam__h { margin: 0; font-size: 15px; font-weight: 600; }
+.lf-mle-cam__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-mle-cam__rows { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+.lf-mle-cam__rows > label { color: var(--color-text-secondary); }
+.lf-mle-cam__help { grid-column: 2; margin-top: -4px; }
+.lf-mle-cam__num { min-width: 0; }
+.lf-mle-cam__warn { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 8px; background: rgb(240 185 80 / .12); color: #f2c46d; font-size: 13px; }
+.lf-mle-cam__warn svg { flex: none; margin-top: 2px; }
+.lf-mle-cam__keys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lf-mle-cam__key { display: flex; align-items: center; gap: 4px; padding-right: 4px; border-radius: 8px; border: 1px solid transparent; background: var(--ed-raise); }
+.lf-mle-cam__key[aria-current] { border-color: var(--ed-accent); }
+.lf-mle-cam__keybtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-mle-cam__keybtn b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.lf-mle-cam__keybtn span { color: var(--color-text-secondary); }
+.lf-mle-cam__keybtn:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: -2px; }
+.lf-mle-cam__keybtn[aria-pressed="true"] b { color: var(--color-text-primary); }
+.lf-mle-cam__diamond { flex: none; }
+.lf-mle-cam__seg { max-width: 100%; }
+
+/* 휴대폰 시트 (compact): 손가락 44px */
+.lf-mle-cam[data-compact] input, .lf-mle-cam[data-compact] select, .lf-mle-cam[data-compact] .lf-mle-cam__keybtn,
+.lf-mle-cam[data-compact] [role="radio"], .lf-mle-cam[data-compact] button { min-height: 44px; }
+.lf-mle-cam[data-compact] .lf-mle-cam__rows { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.lf-mle-cam[data-compact] .lf-mle-cam__help { grid-column: 1; margin-top: 0; }
+.lf-mle-cam[data-compact] .lf-mle-cam__rows > label { margin-top: 6px; }
+
+/* 타임라인: Camera 줄의 키프레임 다이아몬드 · Model 줄의 시작 · 끝 다이아몬드 */
+.lf-mle-cam-bar { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: center; padding: 0 10px; border-radius: 6px; border: 1px solid #33333a; background: #232327; color: var(--color-text-primary); font-size: 12px; white-space: nowrap; overflow: visible; cursor: pointer; user-select: none; }
+.lf-mle-cam-bar[aria-selected="true"] { border-color: var(--ed-accent); box-shadow: inset 0 0 0 1px var(--ed-accent); }
+.lf-mle-cam-bar > .lf-clamp1 { overflow: hidden; }
+.lf-mle-cam-key { position: absolute; top: 50%; z-index: 1; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; border: 0; background: none; cursor: ew-resize; touch-action: none; }
+.lf-mle-cam-key::before { content: ""; position: absolute; inset: 5px; transform: rotate(45deg); border-radius: 2px; background: #f4f4f5; box-shadow: 0 0 0 1px #0c0c0d; }
+.lf-mle-cam-key[aria-current]::before, .lf-mle-cam-key:hover::before { background: var(--ed-accent); }
+.lf-mle-cam-key:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 0; border-radius: 4px; }
+.lf-mle-cam-anim { cursor: grab; }
+.lf-mle-cam-anim:focus-visible, .lf-mle-cam-bar:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 1px; }

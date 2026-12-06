@@ -84,3 +84,7 @@ export type EditorPanelProps = {
 export const EDITOR_PANELS: Record<PanelTab, ComponentType<EditorPanelProps> | null> = {
   scene: null, camera: null, model: null, text: null, audio: null,
 };
+// MLE02 Camera · MLE03 Model (import는 여기 — 패널마다 한 줄씩 덧붙인다)
+import { CameraPanel } from './CameraPanel';
+import { ModelPanel } from './ModelPanel';
+EDITOR_PANELS.camera = CameraPanel; EDITOR_PANELS.model = ModelPanel;
