@@ -2,7 +2,7 @@
 // MEDIA_LAB_V2가 꺼져 있으면 server.ts가 이 모듈을 열지 않는다 (액션도 404)
 import { getViewer } from '@api/lib/auth';
 import { isUuid } from '@api/lib/analytics-events';
-import { assetsBelong, loadProjectSnapshot, saveProjectSnapshot, type SaveResult } from '@api/lib/media-project-save';
+import { assetsBelong, loadProjectSnapshot, saveProjectSnapshot, tooLarge, type SaveResult } from '@api/lib/media-project-save';
 import { duplicateProject } from '@api/lib/media-projects';
 import { validateSnapshot } from '@api/lib/media-scene';
 
@@ -17,6 +17,7 @@ export async function saveMediaProjectSnapshot(id: string, snapshot: unknown, ba
 /** 충돌 → "Keep mine as a copy": 내 편집을 새 프로젝트(복제)에 담는다. 원래 프로젝트는 그대로 */
 export async function saveMediaProjectAsCopy(id: string, snapshot: unknown): Promise<{ ok: true; id: string } | { ok: false; code: 'not_found' | 'invalid' }> {
   const v = await getViewer(); if (!v) return { ok: false, code: 'not_found' };
+  if (tooLarge(JSON.stringify(snapshot ?? null))) return { ok: false, code: 'invalid' }; // 자동 저장과 같은 크기 한도
   const s = validateSnapshot(snapshot);
   if (!s.ok) return { ok: false, code: 'invalid' };
   if (!isUuid(id) || !(await loadProjectSnapshot(v.id, id))) return { ok: false, code: 'not_found' };

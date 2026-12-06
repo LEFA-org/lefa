@@ -164,6 +164,17 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       expect((await load(id, null)).notFound).toBeUndefined();
     });
 
+    it('the size cap counts UTF-8 bytes and also holds for "keep mine as a copy"', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const big = { ...snap, work: { ...snap.work, title: '가'.repeat(400_000) } }; // 40만 자 = UTF-8 1.2 MB
+      expect((await save(id, big, 1)).data).toMatchObject({ ok: false, code: 'invalid' });
+      const projects = (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, who.a.id))).length;
+      expect((await rpc('media-project-save', 'saveMediaProjectAsCopy', [id, big], who.a)).data).toEqual({ ok: false, code: 'invalid' });
+      expect(await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, who.a.id))).toHaveLength(projects);
+      expect((await row(id))).toMatchObject({ revision: 1, snapshot: null });
+    });
+
     it('duplicate carries the snapshot over to the new file ids; "keep mine as a copy" saves my edits to a new project', async () => {
       const { id } = await create(who.a);
       const snap = ok(addScene((await load(id, who.a)).data.snapshot as ProjectSnapshot));
