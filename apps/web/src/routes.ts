@@ -11,6 +11,8 @@ export default [
 
   // Media Lab v2 편집기 (MLE01 · MLM03): 화면 전체 — Studio 사이드바 없이. MEDIA_LAB_V2가 꺼져 있으면 404
   route('studio/media/projects/:id/edit', 'routes/studio-media-project-edit.tsx'),
+  // Media Lab v2 Quick Create (D4 MLQ01): 화면 전체 (Studio 사이드바 없이). MEDIA_LAB_V2가 꺼져 있으면 404
+  route('studio/media/projects/:id/quick', 'routes/studio-media-project-quick.tsx'),
 
   layout('routes/auth.tsx', [
     route('login', 'routes/login.tsx'),
