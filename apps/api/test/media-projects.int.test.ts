@@ -1,0 +1,252 @@
+// Media Lab v2 · slice 1 프로젝트 통합 테스트 (lefa_test DB, 실제 웹 경로 /api/rpc/media-projects · /api/load):
+// 내 작품으로 만들기(모델 버전 고정 · 작품은 그대로) · 남의 작품(공개된 것도) 거절 · 비공개 작품은 비공개로 · 두 계정의 목록이 섞이지 않음 ·
+// 남의 프로젝트는 404 · 복제 · 지우기(만드는 중이면 거절, 올린 파일 정리) · 수정 충돌(REVISION_CONFLICT) · 사진으로 만들기(파일 머리 확인) · 플래그가 꺼지면 404 · 계정 삭제
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const url = process.env.DATABASE_URL_TEST;
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+describe.skipIf(!url)('media lab v2 projects', () => {
+  let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
+  let wire: typeof import('../src/wire');
+  type Who = { id: string; cookie: string };
+  const stamp = Date.now();
+  const who: Record<'a' | 'b' | 'gone', Who> = {} as never;
+  const work: Record<'aPublic' | 'aPrivate' | 'aDraft' | 'aConverting' | 'aPhotosOnly' | 'bPublic', string> = {} as never;
+  const rev: Record<string, string> = {};
+  const web = (path: string, as: Who | null, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
+    headers.set('user-agent', UA); headers.set('x-forwarded-for', `198.51.100.${stamp % 200}`);
+    return app.request(`http://lefa.local${path}`, { ...init, headers });
+  };
+  const load = async (name: string, path: string, params: Record<string, string>, as: Who | null, sp: Record<string, string> = {}) =>
+    wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: JSON.stringify(params), __path: path, ...sp })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const rpc = async (fn: string, args: unknown[], as: Who | null) => {
+    const res = await web(`/api/rpc/media-projects/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
+    return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  const create = async (as: Who, extra: Record<string, unknown>) => (await rpc('createMediaProject', [{ source: 'work', purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Reel', ...extra }], as)).data;
+  const rowOf = async (id: string) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0];
+
+  beforeAll(async () => {
+    process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-mp-'));
+    o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
+    wire = await import('../src/wire');
+    for (const name of ['a', 'b', 'gone'] as const) {
+      const [u] = await db.insert(t.users).values({ email: `mp-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
+      await db.insert(t.profiles).values({ userId: u!.id, displayName: `MP ${name}`, handle: `mp_${name}_${stamp}`.slice(0, 30) });
+      const cookie = randomBytes(24).toString('base64url');
+      await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+      who[name] = { id: u!.id, cookie };
+    }
+    const mk = async (ownerId: string, name: string, o2: { status?: 'draft' | 'published'; visibility?: 'public' | 'private'; model?: 'ready' | 'converting' | null } = {}) => {
+      const status = o2.status ?? 'published';
+      const [p] = await db.insert(t.projects).values({ ownerId, title: `MP ${name} ${stamp}`, slug: `mp-${name}-${stamp}`, status, visibility: o2.visibility ?? 'public', permissions: t.DEFAULT_PERMISSIONS, publishedAt: status === 'published' ? new Date() : null }).returning();
+      const model = o2.model === undefined ? 'ready' : o2.model;
+      if (model) {
+        const [r] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${p!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status: model,
+          packageKey: model === 'ready' ? `packages/${p!.id}/1` : null, partCount: model === 'ready' ? 61 : null, progress: model === 'converting' ? { stage: 'convert', pct: 40, at: new Date().toISOString() } : null,
+          capabilities: model === 'ready' ? { view3d: true, partSelection: true, poses: false, steps: false } : null,
+          unmatched: model === 'ready' ? { undrawn: 3, undrawnIds: ['1', '2', '3'], skipped: [{ designation: '970c00', count: 3 }] } : null }).returning();
+        if (model === 'ready') await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));
+        rev[name] = r!.id;
+      }
+      return p!.id;
+    };
+    work.aPublic = await mk(who.a.id, 'a-public');
+    work.aPrivate = await mk(who.a.id, 'a-private', { visibility: 'private' });
+    work.aDraft = await mk(who.a.id, 'a-draft', { status: 'draft' });
+    work.aConverting = await mk(who.a.id, 'a-converting', { model: 'converting' });
+    work.aPhotosOnly = await mk(who.a.id, 'a-photos', { model: null });
+    work.bPublic = await mk(who.b.id, 'b-public');
+    // 사진 한 장이 있는 작품 (사진만)
+    const [m] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: `media/${who.a.id}/mp-${stamp}.png`, mime: 'image/png', bytes: PNG.length, width: 1, height: 1 }).returning();
+    await db.insert(t.projectMedia).values({ projectId: work.aPhotosOnly, mediaId: m!.id, position: 0 });
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  describe('flag on', () => {
+    beforeAll(() => { process.env.MEDIA_LAB_V2 = '1'; });
+
+    it('makes a project from my own work: model version pinned, private, the work is not changed', async () => {
+      const before = (await db.select().from(t.projects).where(o.eq(t.projects.id, work.aPublic)))[0]!;
+      const r = await create(who.a, { workId: work.aPublic, title: '  Elephant ·   Reel ' });
+      expect(r).toMatchObject({ ok: true, warnings: [] });
+      const p = await rowOf(r.id);
+      expect(p).toMatchObject({ ownerId: who.a.id, title: 'Elephant · Reel', status: 'draft', visibility: 'private', aspect: '9:16', durationS: 20, template: 'cinematic_reveal', sourceKind: 'work', workId: work.aPublic, modelRevisionId: rev['a-public'], revision: 1 });
+      const after = (await db.select().from(t.projects).where(o.eq(t.projects.id, work.aPublic)))[0]!;
+      expect(after.updatedAt).toEqual(before.updatedAt); expect(after.currentRevisionId).toBe(before.currentRevisionId);
+      // 개요 · 파일 확인: 고정한 버전의 실제 상태와 경고 (그려지지 않는 부품 3개, 조립 단계 없음)
+      const d = await load('studio-media-project', `/studio/media/projects/${r.id}`, { id: r.id }, who.a);
+      expect(d.data.project.model).toMatchObject({ revisionId: rev['a-public'], version: 1, state: 'ready', parts: 61, steps: false, unmatched: { undrawn: 3 } });
+      expect(d.data.works.map((w: { id: string }) => w.id)).toEqual(expect.arrayContaining([work.aPublic, work.aPrivate]));
+      expect(d.data.works.map((w: { id: string }) => w.id)).not.toContain(work.bPublic);
+    });
+
+    it('refuses a work I don’t own, even a public one', async () => {
+      const r = await create(who.a, { workId: work.bPublic });
+      expect(r).toMatchObject({ code: 'NOT_FOUND' });
+      expect(await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.workId, work.bPublic))).toHaveLength(0);
+      // 남의 작품에 연결하는 것도 안 된다
+      const mine = await create(who.a, { workId: work.aPublic });
+      expect((await rpc('linkMediaProjectWork', [mine.id, work.bPublic, 1], who.a)).data).toMatchObject({ code: 'NOT_FOUND' });
+      expect((await rowOf(mine.id))!.workId).toBe(work.aPublic);
+    });
+
+    it('a project from a private or draft work stays private, and nobody else can open it', async () => {
+      for (const w of [work.aPrivate, work.aDraft]) {
+        const r = await create(who.a, { workId: w, title: 'Secret' });
+        expect((await rowOf(r.id))!.visibility).toBe('private');
+        // B: 개요 · 확인 화면 모두 404 (있는지도 드러나지 않는다), 액션도 NOT_FOUND
+        expect((await load('studio-media-project', `/studio/media/projects/${r.id}`, { id: r.id }, who.b)).notFound).toBe(true);
+        expect((await load('studio-media-project-check', `/studio/media/projects/${r.id}/check`, { id: r.id }, who.b)).notFound).toBe(true);
+        for (const [fn, args] of [['renameMediaProject', [r.id, 'Mine now', 1]], ['duplicateMediaProject', [r.id]], ['deleteMediaProject', [r.id]], ['linkMediaProjectWork', [r.id, null, 1]]] as const) {
+          expect((await rpc(fn, [...args], who.b)).data).toMatchObject({ code: 'NOT_FOUND' });
+        }
+        const bList = await load('studio-media', '/studio/media', {}, who.b);
+        expect(bList.data.projects.map((p: { id: string }) => p.id)).not.toContain(r.id);
+        expect(JSON.stringify(bList.data)).not.toContain(w);
+        // 로그인하지 않은 사람은 로그인으로
+        expect((await load('studio-media-project', `/studio/media/projects/${r.id}`, { id: r.id }, null)).notFound).toBeUndefined();
+        expect((await rowOf(r.id))!.title).toBe('Secret');
+      }
+    });
+
+    it('keeps the two accounts’ lists apart; search, sort and status filter', async () => {
+      const a1 = await create(who.a, { workId: work.aPublic, title: `Zebra ${stamp}` });
+      const a2 = await create(who.a, { workId: work.aPublic, title: `Apple ${stamp}` });
+      const b1 = await create(who.b, { workId: work.bPublic, title: `B only ${stamp}` });
+      const ids = async (as: Who, sp: Record<string, string> = {}) => (await load('studio-media', '/studio/media', {}, as, sp)).data.projects.map((p: { id: string }) => p.id) as string[];
+      const aIds = await ids(who.a);
+      expect(aIds).toEqual(expect.arrayContaining([a1.id, a2.id])); expect(aIds).not.toContain(b1.id);
+      expect(await ids(who.b)).toEqual([b1.id]);
+      expect(aIds.indexOf(a2.id)).toBeLessThan(aIds.indexOf(a1.id)); // 마지막 수정 순
+      expect(await ids(who.a, { q: `apple ${stamp}` })).toEqual([a2.id]);
+      expect(await ids(who.a, { q: '%' })).toEqual([]); // 와일드카드는 글자 그대로
+      const byName = await ids(who.a, { q: String(stamp), sort: 'name' });
+      expect(byName).toEqual([a2.id, a1.id]);
+      expect(await ids(who.a, { status: 'archived' })).toEqual([]);
+      const d = await load('studio-media', '/studio/media', {}, who.a, { tab: 'exports' });
+      expect(d.data).toMatchObject({ v2: true, tab: 'exports' }); expect(Array.isArray(d.data.jobs)).toBe(true);
+    });
+
+    it('duplicates with the same files and a new name; the copy starts at revision 1', async () => {
+      const r = await create(who.a, { workId: work.aPhotosOnly, title: 'Desk photos', purpose: 'build', aspect: '1:1', duration: 10 });
+      const d = (await rpc('duplicateMediaProject', [r.id], who.a)).data;
+      expect(d).toMatchObject({ ok: true }); expect(d.id).not.toBe(r.id);
+      const c = await rowOf(d.id);
+      expect(c).toMatchObject({ title: 'Desk photos (copy)', aspect: '1:1', durationS: 10, template: 'satisfying_build', workId: work.aPhotosOnly, revision: 1, status: 'draft' });
+      const assets = (id: string) => db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, id));
+      expect((await assets(d.id)).map((a) => a.mediaId)).toEqual((await assets(r.id)).map((a) => a.mediaId));
+      expect((await assets(r.id))[0]).toMatchObject({ kind: 'image', status: 'ready' });
+    });
+
+    it('rename and link check the revision: a stale one gets REVISION_CONFLICT and nothing is overwritten', async () => {
+      const r = await create(who.a, { workId: work.aPublic, title: 'First' });
+      expect((await rpc('renameMediaProject', [r.id, 'Second', 1], who.a)).data).toEqual({ ok: true, revision: 2 });
+      const stale = (await rpc('renameMediaProject', [r.id, 'From the other tab', 1], who.a)).data;
+      expect(stale).toMatchObject({ code: 'REVISION_CONFLICT', revision: 2 });
+      expect(await rowOf(r.id)).toMatchObject({ title: 'Second', revision: 2 });
+      expect((await rpc('linkMediaProjectWork', [r.id, null, 1], who.a)).data).toMatchObject({ code: 'REVISION_CONFLICT' });
+      expect((await rpc('linkMediaProjectWork', [r.id, null, 2], who.a)).data).toEqual({ ok: true, revision: 3 });
+      expect(await rowOf(r.id)).toMatchObject({ workId: null, modelRevisionId: rev['a-public'] }); // 풀어도 고정한 모델은 남는다
+      expect((await rpc('renameMediaProject', [r.id, '   ', 3], who.a)).data).toMatchObject({ code: 'BAD_INPUT' });
+    });
+
+    it('deletes after confirmation, but not while an export of it is running', async () => {
+      const r = await create(who.a, { workId: work.aPublic });
+      const job = (await (await web('/api/rpc/media/startMedia', who.a, { method: 'POST', headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' },
+        body: wire.encode([{ projectId: work.aPublic, kind: 'image', aspect: '9:16', format: 'png', settings: {}, mediaProjectId: r.id }]) })).text());
+      const s = wire.decode<{ data: { ok: true; jobId: string; token: string } }>(job).data;
+      expect(s).toMatchObject({ ok: true });
+      const list = await load('studio-media', '/studio/media', {}, who.a);
+      expect(list.data.projects.find((p: { id: string }) => p.id === r.id).running).toMatchObject({ jobId: s.jobId, progress: 0 });
+      expect((await rpc('deleteMediaProject', [r.id], who.a)).data).toMatchObject({ code: 'BUSY' });
+      await db.update(t.mediaJobs).set({ status: 'ready', finishedAt: new Date() }).where(o.eq(t.mediaJobs.id, s.jobId));
+      const ov = await load('studio-media-project', `/studio/media/projects/${r.id}`, { id: r.id }, who.a);
+      expect(ov.data.project.exports.map((e: { id: string }) => e.id)).toEqual([s.jobId]);
+      expect((await rpc('deleteMediaProject', [r.id], who.a)).data).toEqual({ ok: true });
+      expect(await rowOf(r.id)).toBeUndefined();
+      // 작업 기록(이번 달 사용량)은 남고 프로젝트만 떨어진다, 작품은 그대로
+      expect((await db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.id, s.jobId)))[0]).toMatchObject({ mediaProjectId: null, status: 'ready' });
+      expect(await db.select().from(t.projects).where(o.eq(t.projects.id, work.aPublic))).toHaveLength(1);
+      // 남의 작품에 연결된 프로젝트로는 시작할 수 없다
+      const other = await create(who.a, { workId: work.aDraft });
+      const bad = wire.decode<{ data: { code: string } }>(await (await web('/api/rpc/media/startMedia', who.a, { method: 'POST', headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' },
+        body: wire.encode([{ projectId: work.aPublic, kind: 'image', aspect: '9:16', format: 'png', settings: {}, mediaProjectId: other.id }]) })).text()).data;
+      expect(bad).toMatchObject({ code: 'not_found' });
+    });
+
+    it('photos and videos: checks the real file type, keeps a failed file with its reason, cleans up uploads on delete', async () => {
+      const send = async (files: File[]) => {
+        const body = new FormData();
+        body.set('__args', wire.encode([{ source: 'photos', purpose: 'showcase', aspect: '4:5', duration: 20, title: 'Desk photos' }, { __form: 0 }]));
+        for (const f of files) body.append('__0:files', f);
+        return wire.decode<{ data: any }>(await (await web('/api/rpc/media-projects/createMediaProject', who.a, { method: 'POST', body, headers: { 'x-lefa-rpc': '1' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+      };
+      const none = await send([new File([Buffer.from('not an image')], 'fake.png', { type: 'image/png' })]);
+      expect(none).toMatchObject({ code: 'INVALID_FORMAT' });
+      const r = await send([new File([PNG], 'desk.png', { type: 'image/png' }), new File([Buffer.from('nope')], 'clip.mp4', { type: 'video/mp4' })]);
+      expect(r).toMatchObject({ ok: true }); expect(r.warnings).toHaveLength(1);
+      const p = await rowOf(r.id);
+      expect(p).toMatchObject({ sourceKind: 'photos', workId: null, modelRevisionId: null, visibility: 'private' });
+      const ck = await load('studio-media-project-check', `/studio/media/projects/${r.id}/check`, { id: r.id }, who.a);
+      expect(ck.data.project.model).toBeNull();
+      expect(ck.data.project.assets.map((a: { name: string; status: string }) => [a.name, a.status])).toEqual([['desk.png', 'ready'], ['clip.mp4', 'failed']]);
+      const mediaId = ck.data.project.assets[0].url ? (await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, r.id)))[0]!.mediaId! : '';
+      expect(ck.data.project.cover).toMatch(/\/files\/media\//);
+      // 복제본이 쓰는 동안은 파일을 남기고, 마지막 프로젝트를 지우면 파일도 지운다
+      const copy = (await rpc('duplicateMediaProject', [r.id], who.a)).data;
+      await rpc('deleteMediaProject', [r.id], who.a);
+      expect(await db.select().from(t.media).where(o.eq(t.media.id, mediaId))).toHaveLength(1);
+      await rpc('deleteMediaProject', [copy.id], who.a);
+      expect(await db.select().from(t.media).where(o.eq(t.media.id, mediaId))).toHaveLength(0);
+    });
+
+    it('a work still converting gives a converting check; refuses bad input', async () => {
+      const r = await create(who.a, { workId: work.aConverting });
+      const ck = await load('studio-media-project-check', `/studio/media/projects/${r.id}/check`, { id: r.id }, who.a);
+      expect(ck.data.project.model).toMatchObject({ state: 'converting', pct: 40, parts: null, unmatched: null, steps: null });
+      expect(await create(who.a, { workId: work.aPublic, aspect: '3:2' })).toMatchObject({ code: 'BAD_INPUT' });
+      expect(await create(who.a, { workId: work.aPublic, duration: 99 })).toMatchObject({ code: 'BAD_INPUT' });
+      expect(await create(who.a, { source: 'upload' })).toMatchObject({ code: 'BAD_INPUT' });
+      expect(await create(who.a, { workId: 'x' })).toMatchObject({ code: 'BAD_INPUT' });
+      expect((await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'x' }], null)).data).toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('account deletion removes the projects and their file lists', async () => {
+      const [w] = await db.insert(t.projects).values({ ownerId: who.gone.id, title: 'Gone', slug: `mp-gone-${stamp}`, permissions: t.DEFAULT_PERMISSIONS }).returning();
+      await db.insert(t.media).values({ ownerId: who.gone.id, kind: 'image', storageKey: `media/${who.gone.id}/g-${stamp}.png`, mime: 'image/png', bytes: 1 }).returning()
+        .then(([m]) => db.insert(t.projectMedia).values({ projectId: w!.id, mediaId: m!.id, position: 0 }));
+      const r = await create(who.gone, { workId: w!.id });
+      expect(r).toMatchObject({ ok: true });
+      const { deleteAccount } = await import('../src/lib/account-delete');
+      expect(await deleteAccount(who.gone.id)).toMatchObject({ ok: true });
+      expect(await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, who.gone.id))).toHaveLength(0);
+      expect(await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, r.id))).toHaveLength(0);
+    });
+  });
+
+  describe('flag off', () => {
+    it('the new routes and actions 404, /studio/media and /studio/media/new stay as they were', async () => {
+      vi.stubEnv('MEDIA_LAB_V2', '');
+      const id = (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, who.a.id)))[0]!.id;
+      expect((await load('studio-media-project', `/studio/media/projects/${id}`, { id }, who.a)).notFound).toBe(true);
+      expect((await load('studio-media-project-check', `/studio/media/projects/${id}/check`, { id }, who.a)).notFound).toBe(true);
+      const r = await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'x' }], who.a);
+      expect(r.notFound).toBe(true); expect(r.status).toBe(404);
+      const list = await load('studio-media', '/studio/media', {}, who.a);
+      expect(list.data.v2).toBe(false); expect(list.data.projects).toBeUndefined();
+      expect((await load('studio-media-new', '/studio/media/new', {}, who.a)).data.mode).toBe('pick');
+      expect((await load('root', '/', {}, who.a)).data.mediaV2).toBe(false);
+      vi.stubEnv('MEDIA_LAB_V2', '1');
+      expect((await load('studio-media-new', '/studio/media/new', {}, who.a)).data.mode).toBe('wizard');
+      expect((await load('root', '/', {}, who.a)).data.mediaV2).toBe(true);
+    });
+  });
+});

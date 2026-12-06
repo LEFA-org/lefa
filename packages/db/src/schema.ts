@@ -1306,12 +1306,70 @@ export const mediaJobs = pgTable('media_jobs', {
   bytes: integer('bytes'),
   heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }).notNull().defaultNow(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
+  // Media Lab v2 프로젝트에서 시작한 작업 (0054) — 프로젝트를 지워도 이번 달 사용량은 남는다
+  mediaProjectId: uuid('media_project_id').references((): AnyPgColumn => mediaProjects.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
 }, (t) => [
   check('media_jobs_kind_check', sql`${t.kind} in ('image', 'video')`),
   check('media_jobs_status_check', sql`${t.status} in (${sql.raw(MEDIA_JOB_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   uniqueIndex('media_jobs_token_key').on(t.tokenHash),
   index('media_jobs_user_idx').on(t.userId, t.createdAt),
+  index('media_jobs_media_project_idx').on(t.mediaProjectId),
+]);
+
+// ── Media Lab v2 프로젝트 (slice 1 · ML-002 · ML-005 · ML-028): 영상 · 이미지를 만드는 작업 단위. 작품(projects)과 따로 산다 — 비공개만(visibility 'private'),
+// 작품에서 시작해도 작품 · 그 파일은 바꾸지 않고 "읽기 전용 복사본"으로 가리킨다: 모델은 그때의 버전을 고정(model_revision_id), 사진은 media를 가리킨다.
+// 이름 바꾸기 · 작품 연결 같은 수정은 revision을 맞춰야 한다 (다르면 REVISION_CONFLICT — 덮어쓰지 않는다). 규칙은 apps/api/src/lib/media-projects.ts
+export const MEDIA_PROJECT_STATUSES = ['draft', 'ready', 'archived'] as const;
+export const MEDIA_PROJECT_SOURCES = ['work', 'upload', 'photos', 'sample'] as const;
+export const MEDIA_PROJECT_ASPECTS = ['9:16', '16:9', '1:1', '4:5'] as const;
+export const mediaProjects = pgTable('media_projects', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  status: text('status').$type<(typeof MEDIA_PROJECT_STATUSES)[number]>().notNull().default('draft'),
+  aspect: text('aspect').$type<(typeof MEDIA_PROJECT_ASPECTS)[number]>().notNull().default('9:16'),
+  durationS: integer('duration_s').notNull().default(20),
+  template: text('template').notNull().default('blank'), // 템플릿 slug (media-project-config의 TEMPLATES)
+  sourceKind: text('source_kind').$type<(typeof MEDIA_PROJECT_SOURCES)[number]>().notNull(),
+  // 연결한 내 작품 (선택). 작품을 지우면 연결만 풀린다
+  workId: uuid('work_id').references(() => projects.id, { onDelete: 'set null' }),
+  // 고정한 모델 버전 ("locked") — 작품에 새 버전이 와도 이 프로젝트는 이 버전을 쓴다
+  modelRevisionId: uuid('model_revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  visibility: text('visibility').$type<'private'>().notNull().default('private'),
+  revision: integer('revision').notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('media_projects_status_check', sql`${t.status} in (${sql.raw(MEDIA_PROJECT_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+  check('media_projects_source_check', sql`${t.sourceKind} in (${sql.raw(MEDIA_PROJECT_SOURCES.map((k) => `'${k}'`).join(', '))})`),
+  check('media_projects_aspect_check', sql`${t.aspect} in (${sql.raw(MEDIA_PROJECT_ASPECTS.map((k) => `'${k}'`).join(', '))})`),
+  check('media_projects_visibility_check', sql`${t.visibility} = 'private'`),
+  check('media_projects_duration_check', sql`${t.durationS} between 1 and 600`),
+  index('media_projects_owner_idx').on(t.ownerId, t.updatedAt),
+  index('media_projects_work_idx').on(t.workId),
+]);
+
+// 프로젝트의 파일: 모델(고정한 버전) · 사진 · 동영상 · 음원. 올린 파일은 media 행을 가리킨다 (meta.uploaded = 이 프로젝트에 올린 것 — 마지막 프로젝트를 지우면 파일도 지운다)
+export const MEDIA_ASSET_KINDS = ['model', 'image', 'video', 'audio'] as const;
+export const MEDIA_ASSET_STATUSES = ['pending', 'ready', 'failed'] as const;
+export const mediaProjectAssets = pgTable('media_project_assets', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => mediaProjects.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<(typeof MEDIA_ASSET_KINDS)[number]>().notNull(),
+  name: text('name').notNull(),
+  bytes: bigint('bytes', { mode: 'number' }),
+  mediaId: uuid('media_id').references(() => media.id, { onDelete: 'set null' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  status: text('status').$type<(typeof MEDIA_ASSET_STATUSES)[number]>().notNull().default('pending'),
+  meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
+  position: integer('position').notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [
+  check('media_project_assets_kind_check', sql`${t.kind} in (${sql.raw(MEDIA_ASSET_KINDS.map((k) => `'${k}'`).join(', '))})`),
+  check('media_project_assets_status_check', sql`${t.status} in (${sql.raw(MEDIA_ASSET_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+  index('media_project_assets_project_idx').on(t.projectId, t.position),
+  index('media_project_assets_media_idx').on(t.mediaId),
 ]);
 
 // ── 부품 확인 (S3 · PT01 · PT02): 창작자가 작품의 부품 줄마다 정한 BrickLink 번호 · 색. 줄 키는 모델의 LDraw 부품 번호 + 원래 색 —
