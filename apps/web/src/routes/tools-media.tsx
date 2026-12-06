@@ -6,6 +6,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ASPECT_INFO } from '@/lib/media/labels';
 import { MediaCard, MediaStack } from '@/components/media/Showcase';
+import { MediaLabIntroV2 } from '@/components/media/IntroV2';
 import { apiLoader } from '@/lib/api.server';
 import { useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
@@ -15,12 +16,16 @@ import { outputSize } from '@api/lib/media-layout';
 import type { load } from '@api/loaders/tools-media';
 
 export const loader = apiLoader<typeof load>('tools-media');
-export const meta = () => title('Media Lab', { description: 'Turn your LEGO build into posts and videos: four sizes, backgrounds and angles, rendered in your browser.' });
+// MEDIA_LAB_V2가 켜져 있으면 새 소개 (MLP01 — components/media/IntroV2)
+export const meta = ({ loaderData: data }: { loaderData?: { v2: unknown } }) => (data?.v2
+  ? title('Media Lab', { description: 'Turn your MOC into a reel: pick a template, change anything, and export an MP4 or image made on your device.' })
+  : title('Media Lab', { description: 'Turn your LEGO build into posts and videos: four sizes, backgrounds and angles, rendered in your browser.' }));
 
 const CARD_BG: MediaBackground[] = ['studio_dark', 'studio_light', 'brick_red', 'sky'];
 
 export default function MediaLabIntro() {
-  const { sample, limits } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
+  const { sample, limits, v2 } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
+  if (v2) return <MediaLabIntroV2 templates={v2.templates} limits={limits} />;
   const shown = sample ? { title: sample.title, creator: sample.creator, cover: sample.cover } : null;
   const v = outputSize('video', '9:16');
   const turn = MEDIA_CONFIG.video.turnSeconds;

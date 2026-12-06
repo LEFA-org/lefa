@@ -33,6 +33,8 @@ export default [
     route('tools', 'routes/tools.tsx'),
     route('tools/media', 'routes/tools-media.tsx'),
     route('tools/media/try', 'routes/tools-media-try.tsx'),
+    route('tools/media/templates', 'routes/tools-media-templates.tsx'),
+    route('tools/media/templates/:slug', 'routes/tools-media-template.tsx'),
     route('parts/:id', 'routes/part.tsx'),
     route('about', 'routes/about.tsx'),
     route('help', 'routes/help.tsx'),

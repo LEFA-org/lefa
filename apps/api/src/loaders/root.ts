@@ -1,11 +1,12 @@
 import { getViewer } from '@api/lib/auth';
 import { commerceOn } from '@api/lib/commerce/flag';
 import { litorUiOn } from '@api/lib/litor-ui';
+import { mediaV2On } from '@api/lib/media-v2';
 import { TEST_MODE } from '@api/lib/commerce/payments';
 import { unreadCount } from '@api/lib/queries/notifications';
 
-// 모든 화면 위: 로그인한 사람 · 안 읽은 알림 수 · 결제 테스트 모드 · 직접 판매가 켜져 있는지 · Litor 화면을 보여 줄지
+// 모든 화면 위: 로그인한 사람 · 안 읽은 알림 수 · 결제 테스트 모드 · 직접 판매가 켜져 있는지 · Litor 화면을 보여 줄지 · Media Lab v2를 켰는지
 export async function load() {
   const viewer = await getViewer();
-  return { viewer, unread: viewer ? await unreadCount(viewer.id) : 0, testMode: TEST_MODE, commerce: commerceOn(), litor: litorUiOn() };
+  return { viewer, unread: viewer ? await unreadCount(viewer.id) : 0, testMode: TEST_MODE, commerce: commerceOn(), litor: litorUiOn(), mediaV2: mediaV2On() };
 }
