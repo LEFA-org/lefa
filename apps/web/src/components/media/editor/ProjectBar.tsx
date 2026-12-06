@@ -14,7 +14,7 @@ export function RenameDialog({ title, onClose, onSave }: { title: string; onClos
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t('Rename project')} closeLabel={t('Close')}
       footer={<><Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" loading={busy} disabled={!name || name === title} onClick={() => void save()}>{t('Save')}</Button></>}>
-      <Field label={t('Project name')}><Input value={v} maxLength={TITLE_MAX} autoFocus onChange={(e) => setV(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); }} /></Field>
+      <Field label={t('Project name')}><Input value={v} maxLength={TITLE_MAX} onChange={(e) => setV(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); }} /></Field>
     </Dialog>
   );
 }

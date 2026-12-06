@@ -45,7 +45,7 @@ export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete
     <Dialog open={!!renaming} onOpenChange={(o) => !o && setRenaming(null)} size="sm" title={t('Rename project')}
       footer={<><Button variant="ghost" onClick={() => setRenaming(null)}>{t('Cancel')}</Button><Button variant="primary" loading={pending} disabled={!name.trim()} onClick={saveName}>{t('Save')}</Button></>}>
       <form onSubmit={(e) => { e.preventDefault(); void saveName(); }}>
-        <Field label={t('Project name')}><Input value={name} maxLength={TITLE_MAX} onChange={(e) => setName(e.currentTarget.value)} autoFocus /></Field>
+        <Field label={t('Project name')}><Input value={name} maxLength={TITLE_MAX} onChange={(e) => setName(e.currentTarget.value)} /></Field>
       </form>
     </Dialog>
     <Dialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} size="sm" title={t('Delete “{title}”?', { title: deleting?.title ?? '' })}
