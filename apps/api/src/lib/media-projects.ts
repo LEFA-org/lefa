@@ -172,7 +172,6 @@ async function workSource(userId: string, workId: string, x: Exec) {
 type AssetRow = typeof mediaProjectAssets.$inferInsert;
 const assetStatus = (ready: boolean, failed: boolean) => (ready ? 'ready' : failed ? 'failed' : 'pending') as AssetRow['status'];
 
-
 /** 폼의 'files'(빈 파일은 뺀다)와 같은 순서의 'durations'(브라우저가 풀어 본 음원 길이, 초 — 모르면 빈 값) */
 function uploadList(files: FormData | null | undefined): { list: File[]; durations: (number | null)[] } {
   const raw = files?.getAll('files') ?? []; const secs = files?.getAll('durations') ?? [];
@@ -192,10 +191,11 @@ async function saveProjectFile(userId: string, f: File, durationS: number | null
   return { ...r, kind, name };
 }
 
-/** 쓰이지 않게 된 내 media 행 · 파일을 지운다 (저장한 뒤 프로젝트에 넣지 못했을 때) */
+/** 쓰이지 않게 된 내 media 행 · 파일을 지운다 (저장한 뒤 프로젝트에 넣지 못했을 때). 동영상이면 그 포스터 이미지도 */
 async function dropMedia(userId: string, ids: string[]) {
   if (!ids.length) return;
-  const gone = await db.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})
+  const list = sql.join(ids.map((v) => sql`${v}`), sql`, `);
+  const gone = await db.execute(sql`delete from media where owner_id = ${userId} and (id in (${list}) or id in (select poster_media_id from media where id in (${list})))
     and not exists (select 1 from media_project_assets a where a.media_id = media.id) returning storage_key`) as unknown as { storage_key: string }[];
   for (const g of gone) await remove(g.storage_key).catch(() => {});
 }
