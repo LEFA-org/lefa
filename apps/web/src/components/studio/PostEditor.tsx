@@ -131,7 +131,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
             </div>
             <div className="lf-two-col" style={{ gap: 16 }}>
               <Field label={<span className="lf-pe__step"><b>1</b>{t('Work')}</span>}>
-                <NativeSelect value={projectId} onChange={(e) => pickProject(e.target.value)} aria-label={t('Work for the 3D model')}><option value="">{t('Choose a work')}</option>{projects.filter((p) => p.versions.length).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
+                <NativeSelect value={projectId} onChange={(e) => pickProject(e.target.value)} aria-label={t('Work that has the model')}><option value="">{t('Choose a work')}</option>{projects.filter((p) => p.versions.length).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
               </Field>
               <Field label={<span className="lf-pe__step"><b>2</b>{t('Model version')}</span>}>
                 <NativeSelect name="revisionId" value={revisionId} onChange={(e) => { setRevisionId(e.target.value); setCamera(null); }} disabled={!project?.versions.length} aria-label={t('Model version')}>
@@ -142,16 +142,16 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
             <div className="lf-pe__loaded" data-on={!!version || undefined}>
               <span className="lf-pe__step"><b>3</b></span>
               {version ? <CheckCircle2 size={16} className="lf-success-text" /> : <Box size={16} className="lf-muted" />}
-              <div><div className="lf-se__rowtitle">{version ? t('Model loaded · {parts} · you can show it', { parts: t.plural(version.partCount ?? 0, 'part') }) : project && !project.versions.length ? t('This work has no converted model yet') : t('No model attached')}</div>
+              <div><div className="lf-se__rowtitle">{version ? t('Model loaded · {parts} · you can show it', { parts: t.plural(version.partCount ?? 0, 'part') }) : project && !project.versions.length ? t('This work has no 3D model ready yet') : t('No model attached')}</div>
                 <div className="lf-caption">{t('Showing the model does not share the source file. Downloads follow the work settings.')}</div></div>
             </div>
           </section>
 
           {version && (
-            <section className="lf-panel lf-stack lf-se__card" aria-label={t('3D preset')}>
-              <div><h2 className="lf-h2">{t('3D preset')}</h2><p className="lf-caption">{t('How the model opens in the feed and in 3D focus.')}</p></div>
+            <section className="lf-panel lf-stack lf-se__card" aria-label={t('3D settings')}>
+              <div><h2 className="lf-h2">{t('3D settings')}</h2><p className="lf-caption">{t('How the model opens in the feed and in 3D focus.')}</p></div>
               <ModelPreview key={version.id} revisionId={version.id} background={background} camera={camera} handle={stage} height={300}>
-                <button type="button" className="lf-mp__btn" onClick={() => { const c = stage.current?.camera(); if (c) setCamera(c as Camera); }}><Maximize2 size={14} />{camera ? t('Default view saved · update') : t('Use this view as default')}</button>
+                <button type="button" className="lf-mp__btn" onClick={() => { const c = stage.current?.camera(); if (c) setCamera(c as Camera); }}><Maximize2 size={14} />{camera ? t('Update default view') : t('Use this view as default')}</button>
               </ModelPreview>
               <input type="hidden" name="camera" value={camera ? JSON.stringify(camera) : ''} />
               <div className="lf-row lf-row--between lf-row--wrap">
@@ -159,7 +159,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
                   <span className="lf-thumb lf-pe__poster">{poster ? <img src={poster.url} alt={t('Poster')} /> : <ImagePlus size={16} className="lf-muted" />}</span>
                   <div><div className="lf-se__rowtitle">{t('Poster image')}</div><div className="lf-caption">{t('Shown in the feed until someone opens 3D')}</div></div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => { const d = stage.current?.snapshot(); if (d) setPoster({ url: d, data: d }); }}>{t('Make from view')}</Button>
+                <Button size="sm" variant="secondary" onClick={() => { const d = stage.current?.snapshot(); if (d) setPoster({ url: d, data: d }); }}>{t('Use current view')}</Button>
                 <input type="hidden" name="poster" value={poster?.data ?? ''} />
                 <input type="hidden" name="posterMediaId" value={poster?.id ?? ''} />
               </div>
@@ -191,12 +191,12 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
             )}
             {tab === 'focus' && (
               <div className="lf-pe__focus" data-bg={background}>
-                {poster ? <img src={poster.url} alt="" /> : <span className="lf-caption">{version ? t('Use “Make from view” to set what people see first') : t('Attach a 3D model to preview 3D focus')}</span>}
+                {poster ? <img src={poster.url} alt="" /> : <span className="lf-caption">{version ? t('Use “Use current view” to set what people see first') : t('Attach a 3D model to preview 3D focus')}</span>}
                 {version && <span className="lf-pill lf-pe__focuspill"><Box size={12} />v{version.number} · {allow3d ? t('3D comments on') : t('3D comments off')}</span>}
               </div>
             )}
           </div>
-          <p className="lf-caption">{t('Switch the context to check Post detail and 3D focus.')}</p>
+          <p className="lf-caption">{t('Switch the preview to check Post detail and 3D focus.')}</p>
         </aside>
       </div>
     </form>

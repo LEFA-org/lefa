@@ -1,4 +1,4 @@
-// Studio › Portfolio (S1 · PF01 · PF02 · PFM01 · PFM02): 프로필 · 배너 · 링크(https만, 끌어서 순서) · 대표 작품(공개한 것만) · 작품 순서 · 컬렉션 순서를
+// Studio › Portfolio (S1 · PF01 · PF02 · PFM01 · PFM02): 프로필 · 배너 · 링크(https만, 끌어서 순서) · 대표 작품(공개한 것만) · 작품 순서를
 // 한 번에 저장 → 미리보기는 저장 전 값으로 바로 → 공개 프로필이 그대로 보인다 → 휴대폰(390)에서는 링크 · 대표 작품이 다음 화면, 가로로 넘치지 않는다 · 접근성
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -101,21 +101,8 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await p.keyboard.press('ArrowUp');
   const wantOrder = [rest[1], rest[0]];
 
-  // 컬렉션: 둘을 만들고(바로 저장된다) 순서를 바꾼다
-  const cols = p.getByRole('region', { name: /^Collections · / });
-  for (const name of [`E2E shelf A ${stamp}`, `E2E shelf B ${stamp}`]) {
-    await cols.getByRole('button', { name: 'New collection' }).click();
-    const d = p.getByRole('dialog', { name: 'New collection' });
-    await d.getByLabel('Name').fill(name);
-    await d.getByRole('button', { name: 'Create' }).click();
-    await cols.getByRole('listitem', { name }).waitFor({ timeout: 8000 });
-  }
-  // 만들어도 고치던 것은 그대로 남는다
-  expect(await p.getByLabel('Bio').inputValue() === bio, 'creating a collection threw away unsaved edits');
-  // 새 컬렉션은 앞에 생긴다 (B · A) — A를 위로
-  await cols.getByRole('button', { name: `Move E2E shelf A ${stamp}`, exact: true }).focus();
-  await p.keyboard.press('ArrowUp');
-  await bar.getByText(/Unsaved changes · Profile, Links, Featured works, Order of works, Collections/).waitFor();
+  await bar.getByText(/Unsaved changes · Profile, Links, Featured works, Order of works/).waitFor();
+  expect(!(await p.getByRole('region', { name: /^Collections/ }).count()), 'collections are still on the Portfolio page (they live in Library now)');
   await shot(p, 'desktop');
 
   // 저장 → 다시 열어도 그대로
@@ -127,8 +114,6 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   expect(await p.getByLabel('Bio').inputValue() === bio, 'the bio was not saved');
   expect((await featuredOrder()).join('|') === 'Egg Fighter|Nomad Rover', 'the featured order was not saved');
   expect(await order.getByRole('radio', { name: 'Custom' }).isChecked(), 'the custom order was not saved');
-  const colNames = await cols.locator('li[aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  expect(colNames.indexOf(`E2E shelf A ${stamp}`) < colNames.indexOf(`E2E shelf B ${stamp}`), `the collection order was not saved: ${colNames.join('|')}`);
   const banner = await p.locator('.lf-pf-banner img').getAttribute('src');
   expect(banner.startsWith('/files/'), `the banner was not saved: ${banner}`);
 
@@ -144,10 +129,6 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const grid = await anon.locator('main .lf-grid').last().locator('a[href^="/projects/"]').evaluateAll((els) => [...new Set(els.map((a) => a.getAttribute('href')))].length);
   const titles = await anon.locator('main .lf-grid').last().evaluate((g) => g.textContent);
   expect(grid === 4 && titles.indexOf(wantOrder[0]) < titles.indexOf(wantOrder[1]) && !titles.includes('E2E draft'), `the works order is wrong on the profile: ${titles}`);
-  // 주인에게는 컬렉션이 정한 순서로 (비어 있는 컬렉션은 남에게 보이지 않는다)
-  await p.goto(`${base}/@jun`, { waitUntil: 'networkidle' });
-  const strip = await p.getByRole('region', { name: 'Collections' }).textContent();
-  expect(strip.indexOf(`E2E shelf A ${stamp}`) < strip.indexOf(`E2E shelf B ${stamp}`), 'the collections are not in the saved order on the profile');
   await shot(anon, 'public');
   await anon.context().close();
 
@@ -185,7 +166,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   expect(await save.isVisible(), 'the save button is not on the phone screen');
   await shot(m, 'phone');
   await m.getByRole('button', { name: /^Links and featured/ }).click();
-  await m.getByRole('heading', { name: 'Links and featured', level: 1 }).waitFor();
+  await m.getByRole('heading', { name: 'Links and featured works', level: 1 }).waitFor();
   await m.getByRole('region', { name: /^Links · 2 of 8/ }).waitFor();
   await m.getByRole('region', { name: /^Featured works · 2 of 3/ }).waitFor();
   expect(!(await m.getByRole('region', { name: 'Profile' }).isVisible()), 'the profile still shows on the links screen');

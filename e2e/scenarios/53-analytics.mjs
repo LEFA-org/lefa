@@ -127,7 +127,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const fresh = process.env.E2E_REUSE !== '1';
   if (fresh) for (const hidden of ['Japan', 'Germany']) expect(!(await p.getByText(hidden, { exact: true }).count()), `${hidden} (under 5 visits) is shown`);
   // JP 2 + DE 1 = 3 → 묶음도 5 미만이라 줄 · 합계에서 빠지고 안내만 남는다
-  if (fresh) await p.getByText('Some visits aren’t shown: they came from countries too few to show even as a group.').waitFor();
+  if (fresh) await p.getByText('Some visits aren’t shown. Too few came from those countries to show, even added together.').waitFor();
   expect(await p.locator('.ult-tab[aria-current=page]').innerText() === 'Countries', 'the Countries tab is not selected from the URL');
   await shot(p, 'countries');
   await p.goto(`${base}/studio/stats?tab=sources`);
@@ -198,7 +198,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
     expect(over <= 1, `${path} is ${over}px wider than a phone screen`);
   }
   await m.goto(`${base}/studio/stats`, { waitUntil: 'networkidle' });
-  await m.getByText('Counted by Lefa only. One browser a day, no IP stored; you and bots aren’t counted.').waitFor();
+  await m.getByText('Lefa counts these itself. Each browser counts once a day. IP addresses aren’t stored, and your visits and bots don’t count.').waitFor();
   await m.getByText('Link clicks are people leaving Lefa through your links — not sales.').waitFor();
   await shot(m, 'phone');
   await phone.close();

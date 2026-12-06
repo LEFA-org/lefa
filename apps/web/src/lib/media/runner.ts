@@ -116,7 +116,7 @@ async function execute(run: Run) {
     else {
       const message = e instanceof Error ? e.message : String(e);
       // 메모리가 모자라 인코더 · 그래픽이 죽은 경우를 알아듣게 (MED17)
-      const reason = /memory|allocation|context lost|OOM/i.test(message) ? 'This device ran out of memory while encoding.' : message;
+      const reason = /memory|allocation|context lost|OOM/i.test(message) ? 'This device ran out of memory while saving the file.' : message;
       await failMedia(job.token, reason).catch(() => undefined);
       emit(run, { stage: 'failed', error: reason });
     }

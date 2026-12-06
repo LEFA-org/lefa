@@ -51,7 +51,7 @@ export async function addLink(userId: string, projectId: string, input: External
     // 한 프로젝트의 추가는 한 번에 하나씩 — 동시에 눌러도 8개를 넘지 않게
     await tx.execute(sql`select 1 from projects where id = ${projectId} for update`);
     const [n] = await tx.execute(sql`select count(*)::int as n, coalesce(max(position), -1)::int as last from external_links where project_id = ${projectId}`) as unknown as { n: number; last: number }[];
-    if ((n?.n ?? 0) >= MAX_EXTERNAL_LINKS) return { error: `A project can have up to ${MAX_EXTERNAL_LINKS} sales and download links.` };
+    if ((n?.n ?? 0) >= MAX_EXTERNAL_LINKS) return { error: `A work can have up to ${MAX_EXTERNAL_LINKS} sales and download links.` };
     const [row] = await tx.insert(externalLinks).values({ projectId, ...c.value, position: (n?.last ?? -1) + 1 }).returning({ id: externalLinks.id });
     return { ok: true as const, id: row!.id };
   });
@@ -76,7 +76,7 @@ export async function reorderLinks(userId: string, projectId: string, ids: strin
   if (!UUID.test(String(projectId)) || !(await isOwner(userId, projectId))) return { error: NOT_YOURS };
   const have = (await db.select({ id: externalLinks.id }).from(externalLinks).where(eq(externalLinks.projectId, projectId))).map((r) => r.id);
   const want = Array.isArray(ids) ? ids.map(String) : [];
-  if (want.length !== have.length || new Set(want).size !== want.length || want.some((id) => !have.includes(id))) return { error: 'The links changed while you were editing. Reload and try again.' };
+  if (want.length !== have.length || new Set(want).size !== want.length || want.some((id) => !have.includes(id))) return { error: 'The links changed while you were editing. Reload the page and try again.' };
   await db.transaction(async (tx) => { for (const [i, id] of want.entries()) await tx.update(externalLinks).set({ position: i }).where(eq(externalLinks.id, id)); });
   return { ok: true, id: projectId };
 }
@@ -92,22 +92,22 @@ export type SaveLinksResult = { ok: true; ids: string[] } | { error: string; row
 export async function saveLinks(userId: string, projectId: string, rows: LinkRowInput[]): Promise<SaveLinksResult> {
   if (!UUID.test(String(projectId)) || !(await isOwner(userId, projectId))) return { error: NOT_YOURS };
   if (!Array.isArray(rows)) return { error: 'Bad request.' };
-  if (rows.length > MAX_EXTERNAL_LINKS) return { error: `A project can have up to ${MAX_EXTERNAL_LINKS} sales and download links.` };
+  if (rows.length > MAX_EXTERNAL_LINKS) return { error: `A work can have up to ${MAX_EXTERNAL_LINKS} sales and download links.` };
   const values: (ExternalLinkValues & { id: string | null })[] = [];
   for (const [i, r] of rows.entries()) {
     const c = checkExternalLink(r ?? {});
     if (!c.ok) return { error: c.error, row: i };
     const id = r?.id == null || r.id === '' ? null : String(r.id);
-    if (id !== null && !UUID.test(id)) return { error: 'The links changed while you were editing. Reload and try again.', row: i };
+    if (id !== null && !UUID.test(id)) return { error: 'The links changed while you were editing. Reload the page and try again.', row: i };
     values.push({ id, ...c.value });
   }
   const kept = values.flatMap((v) => (v.id ? [v.id] : []));
-  if (new Set(kept).size !== kept.length) return { error: 'The links changed while you were editing. Reload and try again.' };
+  if (new Set(kept).size !== kept.length) return { error: 'The links changed while you were editing. Reload the page and try again.' };
   return db.transaction(async (tx) => {
     // addLink과 같이 프로젝트 줄을 잠근다 — 두 창에서 동시에 저장해도 8개를 넘지 않는다
     await tx.execute(sql`select 1 from projects where id = ${projectId} for update`);
     const have = new Set((await tx.select({ id: externalLinks.id }).from(externalLinks).where(eq(externalLinks.projectId, projectId))).map((r) => r.id));
-    if (kept.some((id) => !have.has(id))) return { error: 'The links changed while you were editing. Reload and try again.' };
+    if (kept.some((id) => !have.has(id))) return { error: 'The links changed while you were editing. Reload the page and try again.' };
     for (const id of have) if (!kept.includes(id)) await tx.delete(externalLinks).where(eq(externalLinks.id, id));
     const ids: string[] = [];
     for (const [position, { id, ...v }] of values.entries()) {

@@ -48,7 +48,7 @@ export default function OpsFunnel() {
         </div>
       </header>
       <p className="lf-caption lf-an-dates">
-        {day(t, p.from)} – {day(t, p.to, true)} · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })} · {t('days in UTC')}
+        {day(t, p.from)} – {day(t, p.to, true)} · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })} · {t('days start at midnight UTC')}
       </p>
       <p className="lf-fun-note" role="note">
         <Info size={16} aria-hidden />

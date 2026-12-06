@@ -41,7 +41,7 @@ export default {
     await s.getByText(/^Accounts whose work someone else shared from its page/).waitFor();
     await s.getByRole('heading', { name: 'How these are counted' }).waitFor();
     await s.getByRole('heading', { name: 'By source' }).waitFor();
-    expect(await s.getByText(/days in UTC/).count() === 1, 'the dates do not say UTC');
+    expect(await s.getByText(/days start at midnight UTC/).count() === 1, 'the dates do not say UTC');
     expect(await s.getByRole('radio', { name: '30 days' }).getAttribute('aria-checked') === 'true', '30 days is not the default');
     expect(!(await s.getByText(/NaN|Infinity/).count()), 'the funnel shows NaN');
     const before = await landing(s);
@@ -61,7 +61,7 @@ export default {
     // 3. 기간: 90일 · 7일 (주소에 남는다), 30일은 기본 주소
     await s.getByRole('radio', { name: '90 days' }).click();
     await s.waitForURL((u) => u.searchParams.get('days') === '90');
-    await s.getByText(/compared with .* days in UTC/).waitFor();
+    await s.getByText(/compared with .* days start at midnight UTC/).waitFor();
     expect(await s.getByText('vs previous 90 days').count() + await s.getByText('Nothing to compare yet').count() + await s.locator('.lf-an-delta').count() >= 4, 'the 90-day comparison is missing');
     await s.getByRole('radio', { name: '7 days' }).click();
     await s.waitForURL((u) => u.searchParams.get('days') === '7');

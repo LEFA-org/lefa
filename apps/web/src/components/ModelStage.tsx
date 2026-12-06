@@ -566,7 +566,7 @@ function PinBody({ pin }: { pin: StagePin }) {
 function SpotChip({ label, surface }: { label: { name: string; designation: string; color: string; rgb: string; alpha: number; k: number; n: number } | null; surface: boolean }) {
   const t = useT();
   if (surface || !label) return (
-    <div className="lf-spotchip"><Scan size={16} className="lf-muted" aria-hidden /><div><div style={{ fontSize: 13, fontWeight: 500 }}>{t('Surface point')}</div><div className="lf-caption">{t('No part ID in this model')}</div></div></div>
+    <div className="lf-spotchip"><Scan size={16} className="lf-muted" aria-hidden /><div><div style={{ fontSize: 13, fontWeight: 500 }}>{t('Spot on the model')}</div><div className="lf-caption">{t('No part ID in this model')}</div></div></div>
   );
   return (
     <div className="lf-spotchip">

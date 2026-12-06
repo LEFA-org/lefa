@@ -91,7 +91,7 @@ export default function TryMediaLab() {
             {!d.signedIn && (
               <div className="lf-panel lf-stack lf-hide-mobile" style={{ gap: 6, padding: 14 }}>
                 <b className="lf-row"><Lock size={14} aria-hidden />{t('Your own work')}</b>
-                <span className="lf-caption">{t('Sign up free to render your own builds.')}</span>
+                <span className="lf-caption">{t('Sign up free to use your own builds.')}</span>
                 <div><LinkButton href={signup} size="sm">{t('Sign up free')}</LinkButton></div>
               </div>
             )}

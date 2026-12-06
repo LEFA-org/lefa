@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useT } from '@/lib/i18n';
+import { Button } from '@/ui';
+import '@/styles/spotlight.css';
+
+/**
+ * 한 번에 하나씩 화면의 한 곳을 밝게 비추고 설명하는 둘러보기. 나머지는 어둡게 가리고, 설명 카드로 포커스가 간다.
+ * - 대상은 CSS 선택자로 가리킨다. 찾지 못하는 단계(그 화면에 없는 칸)는 건너뛴다. before()로 먼저 탭을 열 수도 있다
+ * - 키보드: Tab은 카드 안에서만 돌고, Esc는 닫기, ← →는 이전 · 다음. 닫으면 열기 전에 있던 곳으로 포커스가 돌아간다
+ * - 움직임 줄이기를 켠 사람에게는 비추는 곳이 미끄러지지 않고 바로 옮겨 간다
+ */
+export type TourStep = { target: string; title: string; body: string; before?: () => void };
+
+type Box = { top: number; left: number; width: number; height: number };
+const PAD = 6;
+const find = (sel: string) => { try { return document.querySelector<HTMLElement>(sel); } catch { return null; } };
+const measure = (el: HTMLElement): Box => { const r = el.getBoundingClientRect(); return { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 }; };
+
+export function SpotlightTour({ steps, open, onClose, label }: { steps: TourStep[]; open: boolean; onClose: (finished: boolean) => void; label: string }) {
+  const t = useT(); const id = useId();
+  const [i, setI] = useState(0); const [box, setBox] = useState<Box | null>(null);
+  const card = useRef<HTMLDivElement>(null); const back = useRef<HTMLElement | null>(null);
+  const step = steps[i];
+
+  // 열 때 어디에 있었는지 기억해 닫을 때 돌려준다. 카드로 포커스를 옮기는 아래 효과보다 먼저 돌아야 해서 layout 효과다
+  useLayoutEffect(() => {
+    if (!open) return;
+    back.current = document.activeElement as HTMLElement | null; setI(0);
+    return () => { back.current?.focus?.(); };
+  }, [open]);
+
+  // 단계가 바뀌면: 먼저 열 것(탭)을 열고, 대상이 그려질 때까지 잠깐 기다렸다가 화면 안으로 가져와 잰다. 끝내 없으면 다음으로
+  useLayoutEffect(() => {
+    if (!open || !step) return;
+    let alive = true; let tries = 0; let frame = 0;
+    step.before?.();
+    const place = () => {
+      if (!alive) return;
+      const el = find(step.target);
+      if (!el || !el.getClientRects().length) {
+        if (++tries < 30) { frame = requestAnimationFrame(place); return; }
+        setI((n) => (n < steps.length - 1 ? n + 1 : n)); if (i >= steps.length - 1) onClose(true); return; // 없는 칸은 건너뛴다
+      }
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' as ScrollBehavior });
+      setBox(measure(el));
+      card.current?.querySelector<HTMLElement>('[data-tour-next]')?.focus();
+    };
+    place();
+    return () => { alive = false; cancelAnimationFrame(frame); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, i]);
+
+  // 창 크기 · 스크롤이 바뀌면 다시 잰다
+  const remeasure = useCallback(() => { const el = step && find(step.target); if (el) setBox(measure(el)); }, [step]);
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener('resize', remeasure); window.addEventListener('scroll', remeasure, true);
+    const el = step && find(step.target); const ro = el ? new ResizeObserver(remeasure) : null; if (el) ro?.observe(el);
+    return () => { window.removeEventListener('resize', remeasure); window.removeEventListener('scroll', remeasure, true); ro?.disconnect(); };
+  }, [open, step, remeasure]);
+
+  if (!open || !step || typeof document === 'undefined') return null;
+  const last = i === steps.length - 1;
+  const next = () => (last ? onClose(true) : setI(i + 1));
+  const prev = () => setI(Math.max(0, i - 1));
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose(false); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); next(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...card.current!.querySelectorAll<HTMLElement>('button:not([disabled])')];
+    if (!f.length) return;
+    const a = document.activeElement;
+    if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1]!.focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0]!.focus(); }
+  };
+
+  // 카드는 대상 아래에(자리가 없으면 위에). 좁은 화면에서는 아래에 붙인다 (CSS)
+  const vw = window.innerWidth, vh = window.innerHeight; const W = Math.min(340, vw - 32);
+  const below = box ? box.top + box.height + 12 + 200 < vh : true;
+  const style: React.CSSProperties = box ? {
+    width: W, left: Math.min(Math.max(16, box.left + box.width / 2 - W / 2), vw - W - 16),
+    ...(below ? { top: box.top + box.height + 12 } : { bottom: vh - box.top + 12 }),
+  } : { width: W, left: 16, top: 16 };
+
+  return createPortal(
+    <div className="lf-spot" onKeyDown={onKey}>
+      <div className="lf-spot__shield" aria-hidden />
+      {box && <div className="lf-spot__hole" style={{ top: box.top, left: box.left, width: box.width, height: box.height }} aria-hidden />}
+      <div ref={card} className="lf-spot__card" style={style} role="dialog" aria-modal="true" aria-label={label} aria-describedby={`${id}-b`}>
+        <span className="lf-caption" aria-live="polite">{t('{n} of {total}', { n: i + 1, total: steps.length })}</span>
+        <h2 className="lf-h2" style={{ fontSize: 16 }}>{step.title}</h2>
+        <p id={`${id}-b`} className="lf-spot__body">{step.body}</p>
+        <div className="lf-row lf-spot__foot">
+          <Button variant="ghost" size="sm" onClick={() => onClose(false)}>{t('Skip tour')}</Button>
+          <span className="lf-grow" />
+          {i > 0 && <Button variant="secondary" size="sm" onClick={prev}>{t('Back')}</Button>}
+          <Button variant="primary" size="sm" data-tour-next onClick={next}>{last ? t('Done') : t('Next')}</Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

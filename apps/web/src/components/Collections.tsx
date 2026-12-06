@@ -1,9 +1,10 @@
-import { FolderPlus, Plus } from 'lucide-react';
+import { ArrowUpDown, FolderPlus, GripVertical, Plus } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { Button, Checkbox, Dialog, Field, IconButton, Input, Popover, SegmentedControl, Tag, Textarea, useToast } from 'ultima-ds';
-import { createCollection, projectCollections, setProjectCollections, updateCollection } from '@/actions/collections';
+import { createCollection, projectCollections, reorderCollections, setProjectCollections, updateCollection } from '@/actions/collections';
 import Link from '@/components/Link';
 import { useLoginPrompt } from '@/components/LoginPrompt';
+import { useSortable } from '@/components/studio/Portfolio';
 import { useRouter } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
 import type { CollectionSummary } from '@api/lib/collections';
@@ -15,7 +16,7 @@ export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mi
   if (!list.length && !mine) return null;
   return (
     <section className="lf-stack lf-colstrip" style={{ gap: 12 }} aria-label={t('Collections')}>
-      <div className="lf-row lf-row--between"><h2 className="lf-h2">{t('Collections')}</h2>{mine && <Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('New collection')}</Button>}</div>
+      <div className="lf-row lf-row--between"><h2 className="lf-h2">{t('Collections')}</h2>{mine && <span className="lf-row" style={{ gap: 4 }}>{list.length > 1 && <CollectionsReorder list={list} />}<Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('New collection')}</Button></span>}</div>
       <div className="lf-colstrip__row">
         {list.map((c) => (
           <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard">
@@ -28,6 +29,38 @@ export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mi
       </div>
       <CollectionDialog open={creating} onOpenChange={setCreating} />
     </section>
+  );
+}
+
+/** 컬렉션 순서 (프로필에 보이는 순서). 끌거나 화살표 키로 옮기고 "Save order"로 저장한다 */
+export function CollectionsReorder({ list }: { list: CollectionSummary[] }) {
+  const [open, setOpen] = useState(false); const [order, setOrder] = useState(list);
+  const [pending, start] = useTransition(); const { toast } = useToast(); const router = useRouter(); const t = useT();
+  const s = useSortable('collections', order, setOrder);
+  const save = () => start(async () => {
+    const r = await reorderCollections(order.map((c) => c.id));
+    if (r?.error) { toast({ title: r.error, tone: 'danger' }); return; }
+    setOpen(false); toast({ title: t('Collection order saved'), tone: 'success' }); router.refresh();
+  });
+  return (
+    <>
+      <Button variant="ghost" size="sm" leadingIcon={<ArrowUpDown size={14} />} onClick={() => { setOrder(list); setOpen(true); }}>{t('Reorder')}</Button>
+      <Dialog open={open} onOpenChange={setOpen} size="md" title={t('Reorder collections')}
+        footer={<><Button variant="ghost" onClick={() => setOpen(false)}>{t('Cancel')}</Button><Button variant="primary" loading={pending} onClick={save}>{t('Save order')}</Button></>}>
+        <div className="lf-stack" style={{ gap: 12 }}>
+          <p className="lf-caption">{t('Public collections show on your profile in this order.')}</p>
+          <ol className="lf-pf-rows" aria-label={t('Collections in order')}>
+            {order.map((c, i) => (
+              <li key={c.id} {...s.row(i)} className="lf-pf-row" aria-label={c.name}>
+                <button {...s.grip(i, t('Move {title}', { title: c.name }))}><GripVertical size={16} aria-hidden /></button>
+                <span className="lf-grow lf-stack" style={{ gap: 0, minWidth: 0 }}><b className="lf-clamp1 lf-pf-name">{c.name}</b><span className="lf-caption">{t.plural(c.count, 'work')}</span></span>
+                <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Dialog>
+    </>
   );
 }
 

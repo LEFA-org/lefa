@@ -7,9 +7,9 @@ import type { Progress as ConvProgress } from '@api/lib/queries/studio';
 
 // ── 변환 단계 (워커가 revisions.progress에 남긴다)
 const ORDER = ['submit', 'parse', 'convert', 'map', 'preview', 'publish'] as const;
-const LONG = ['Submit', 'Parse & check', 'Convert to GLTF', 'Map parts', 'Preview', 'Publish'];
+const LONG = ['Upload file', 'Read and check file', 'Build 3D view', 'Match parts', 'Preview', 'Publish'];
 // 대시보드 카드는 다섯 단계: 올리기 · 읽기 · 변환 · 부품 맞추기 · 공개
-const SHORT: [string, (typeof ORDER)[number][]][] = [['Upload', ['submit']], ['Parse', ['parse']], ['Convert', ['convert']], ['Map parts', ['map', 'preview']], ['Publish', ['publish']]];
+const SHORT: [string, (typeof ORDER)[number][]][] = [['Upload', ['submit']], ['Read file', ['parse']], ['Build 3D', ['convert']], ['Match parts', ['map', 'preview']], ['Publish', ['publish']]];
 
 export type Conv = { status: 'uploaded' | 'converting' | 'ready' | 'failed'; progress: ConvProgress | null; createdAt: string; failure?: { step: string; message: string } | null };
 

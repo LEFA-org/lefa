@@ -28,13 +28,13 @@ export default {
     await p.waitForURL(/\/select$/, { timeout: 30000 });
 
     // 동의 창: 무엇을 보내는지 보여 주고, 취소하면 아무 일도 없다
-    await p.getByRole('button', { name: 'Sort with AI' }).click();
+    await p.getByRole('button', { name: 'Find non-LEGO with AI' }).click();
     const dialog = p.getByRole('dialog');
     await dialog.getByText('Sent to Google Gemini').waitFor({ timeout: 5000 });
     expect(await dialog.getByText('Captions of the 5 posts you selected').count(), 'consent does not say what is sent');
     await p.waitForTimeout(500); // 열리는 움직임이 끝난 뒤
     await shot('consent', false); // 대화상자는 화면 크기로만 찍힌다
-    await dialog.getByRole('button', { name: 'Sort with AI' }).click();
+    await dialog.getByRole('button', { name: 'Find non-LEGO with AI' }).click();
     await p.getByText('AI marked 1 post as not LEGO and unselected it').waitFor({ timeout: 30000 });
     expect(await p.getByText('Not LEGO · 95%').count(), 'the coffee post is not marked');
     expect(await p.getByText('Unsure', { exact: true }).count(), 'the unsure post is not marked');
@@ -44,7 +44,7 @@ export default {
     await p.waitForURL(/\/organize$/, { timeout: 10000 });
 
     // 묶기: AI 묶음 — 성 세 글은 한 작품, 확실하지 않은 글은 묶지 않는다
-    await p.getByRole('button', { name: 'Suggest with AI' }).click();
+    await p.getByRole('button', { name: 'Suggest groups with AI' }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Group with AI' }).click();
     await p.getByText('AI grouped 3 posts into 1 work').waitFor({ timeout: 30000 });
     expect(await p.getByText('AI suggested', { exact: true }).count() === 1, 'expected one AI group');

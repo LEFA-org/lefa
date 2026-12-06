@@ -27,7 +27,7 @@ export function PublishSelected({ list, onDone }: { list: Pick[]; onDone: (faile
     <>
       <Button size="sm" variant="primary" disabled={!list.length} onClick={() => { setFailed([]); setOpen(true); }}>{t('Publish selected ({n})', { n: list.length })}</Button>
       <Dialog open={open} onOpenChange={(o) => !pending && setOpen(o)} size="md" title={t('Publish the selected works?')}
-        description={t('Everyone can see them. Showing them on Lefa is the only thing this allows — downloads and building copies follow each work’s Rights & permissions.')}
+        description={t('Everyone can see them. Publishing only lets people view them on Lefa. Downloading and building them still follow each work’s Rights & permissions.')}
         footer={<><Button variant="ghost" disabled={pending} onClick={() => setOpen(false)}>{failed.length ? t('Close') : t('Cancel')}</Button>{(!failed.length) && <Button variant="primary" disabled={needsRights && !ok} loading={pending} onClick={go}>{t('Publish selected ({n})', { n: list.length })}</Button>}</>}>
         <div className="lf-stack" style={{ gap: 12 }}>
           {!failed.length && <ul className="lf-sp__bulklist">{list.slice(0, 6).map((p) => <li key={p.id} className="lf-clamp1">{p.title}</li>)}{list.length > 6 && <li className="lf-caption">{t('and {n} more', { n: list.length - 6 })}</li>}</ul>}

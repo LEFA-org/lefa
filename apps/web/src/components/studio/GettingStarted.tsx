@@ -57,8 +57,8 @@ export function GettingStarted({ gs, first, samples, conversion: c, onTour }: { 
           <div className="lf-fw__conv">
             <span className="lf-se__file"><FileBox size={16} /><span><b>{c.fileName}</b></span></span>
             <div className="lf-stack lf-grow" style={{ gap: 8, minWidth: 0 }}>
-              <b>{t('Converting to 3D · {pct}%', { pct })}</b>
-              <Progress value={pct} label={t('Converting to 3D · {pct}%', { pct })} />
+              <b>{t('Preparing the 3D view · {pct}%', { pct })}</b>
+              <Progress value={pct} label={t('Preparing the 3D view · {pct}%', { pct })} />
             </div>
           </div>
           <p className="lf-caption">{t('You can leave this page — we’ll notify you when the 3D view is ready.')}</p>

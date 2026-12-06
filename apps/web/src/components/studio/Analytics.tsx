@@ -119,8 +119,8 @@ export function HowWeCount({ extra, short }: { extra?: string; short?: boolean }
       <ShieldCheck size={18} aria-hidden />
       <div className="lf-stack" style={{ gap: 4 }}>
         <h2 id="lf-an-how" className="lf-an-h3">{t('How we count')}</h2>
-        <p className="lf-caption lf-an-how__long">{t('Lefa counts this itself — no third-party trackers or ad cookies. A visitor is one browser on one day, known only by an anonymous key that changes every day, so the same person on two days counts twice. IP addresses aren’t stored. Your own visits and bots aren’t counted. Days are in UTC.')}{extra && ` ${extra}`}</p>
-        {short && <p className="lf-caption lf-an-how__short">{t('Counted by Lefa only. One browser a day, no IP stored; you and bots aren’t counted.')}</p>}
+        <p className="lf-caption lf-an-how__long">{t('Lefa counts this itself, with no outside trackers or ad cookies. Each browser counts as one visitor a day. We tell browsers apart with a random code that changes daily, so one person on two days counts twice. IP addresses aren’t stored. Your own visits and bots aren’t counted. Days start at midnight UTC.')}{extra && ` ${extra}`}</p>
+        {short && <p className="lf-caption lf-an-how__short">{t('Lefa counts these itself. Each browser counts once a day. IP addresses aren’t stored, and your visits and bots don’t count.')}</p>}
       </div>
     </section>
   );

@@ -17,7 +17,7 @@ import type { load } from '@api/loaders/studio-feedback';
 export const clientLoader = apiClientLoader<typeof load>('studio-feedback');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Feedback');
-const REASON: Record<string, string> = { removed: 'part removed', replaced: 'part replaced', moved: 'part moved', recolored: 'part recoloured', no_stable_id: 'part re-map failed' };
+const REASON: Record<string, string> = { removed: 'part removed', replaced: 'part replaced', moved: 'part moved', recolored: 'part recoloured', no_stable_id: 'part not matched' };
 const STATUS: [('open' | 'needs_review' | 'resolved'), string][] = [['open', 'Open'], ['needs_review', 'Needs review'], ['resolved', 'Resolved']];
 
 type Item = Awaited<ReturnType<typeof load>>['items'][number];
@@ -89,12 +89,12 @@ export default function FeedbackPage() {
                 <button type="button" className="lf-sf__item" aria-current={selected?.commentId === f.commentId || undefined} onClick={() => go({ c: f.commentId })}>
                   <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
                   <span className="lf-grow lf-stack" style={{ gap: 3, minWidth: 0 }}>
-                    <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span style={{ flex: 'none' }}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1">{f.partName ?? t('Surface point')}</b></span>
+                    <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span style={{ flex: 'none' }}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1">{f.partName ?? t('Spot on the model')}</b></span>
                     <span className="lf-clamp2" style={{ fontSize: 14 }}>{f.body}</span>
                     <span className="lf-caption lf-row lf-row--wrap" style={{ gap: 6 }}>{f.author.displayName} · {t.ago(f.createdAt)} · {t.plural(f.replies, 'reply', 'replies')}
                       {f.status === 'needs_review' ? <Tag color="warning" dot>v{f.revision} · {t(REASON[f.rebase?.reason ?? ''] ?? 'needs a check')}</Tag> : <Tag color="neutral">v{f.revision}</Tag>}{f.targetKind === 'post' && <Tag color="neutral">{t('On a post')}</Tag>}</span>
                   </span>
-                  <span className="lf-sf__go">{f.status === 'needs_review' ? <><AlertTriangle size={14} />{t('Review anchor')}</> : <><Box size={14} />{t('View in 3D')}</>}</span>
+                  <span className="lf-sf__go">{f.status === 'needs_review' ? <><AlertTriangle size={14} />{t('Check location')}</> : <><Box size={14} />{t('View in 3D')}</>}</span>
                 </button>
               </li>
             ))}
@@ -104,14 +104,14 @@ export default function FeedbackPage() {
             <aside className="lf-panel lf-sf__thread" aria-label={t('Thread')}>
               <div className="lf-row" style={{ gap: 10, alignItems: 'flex-start' }}>
                 <span className="lf-pin lf-pin--static" data-status={selected.status}>{selected.number}</span>
-                <div className="lf-grow" style={{ minWidth: 0 }}><b style={{ fontWeight: 500 }}>{selected.partName?.split(' · ')[0] ?? t('Surface point')}</b><div className="lf-caption">{selected.projectTitle}{selected.partName ? ` · ${selected.partName}` : ''} · v{selected.revision}</div></div>
+                <div className="lf-grow" style={{ minWidth: 0 }}><b style={{ fontWeight: 500 }}>{selected.partName?.split(' · ')[0] ?? t('Spot on the model')}</b><div className="lf-caption">{selected.projectTitle}{selected.partName ? ` · ${selected.partName}` : ''} · v{selected.revision}</div></div>
                 <IconButton size="sm" variant="ghost" icon={<Link2 size={16} />} aria-label={t('Copy link')} onClick={() => { void navigator.clipboard?.writeText(location.origin + where(selected)); toast({ title: t('Link copied'), tone: 'success' }); }} />
                 <DropdownMenu aria-label={t('More')} width={200} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More')} />}>
                   <MenuItem onClick={() => router.push(selected.targetKind === 'post' ? `/posts/${selected.targetId}` : `/projects/${selected.projectId}`)}>{selected.targetKind === 'post' ? t('Open post') : t('Open work')}</MenuItem>
                   <MenuItem onClick={() => router.push(`/studio/projects/${selected.projectId}/versions`)}>{t('Model versions')}</MenuItem>
                 </DropdownMenu>
               </div>
-              <LinkButton href={where(selected)} size="sm" full icon={<MapPin size={14} />}>{selected.status === 'needs_review' ? t('Review anchor in 3D') : t('View location in 3D')}</LinkButton>
+              <LinkButton href={where(selected)} size="sm" full icon={<MapPin size={14} />}>{selected.status === 'needs_review' ? t('Check location in 3D') : t('View location in 3D')}</LinkButton>
               {selected.status === 'needs_review' && <p className="lf-caption lf-warning-text">{t('The model changed here in a newer version ({reason}). Check whether the comment still applies.', { reason: t(REASON[selected.rebase?.reason ?? ''] ?? 'changed') })}</p>}
               <div className="lf-sf__msgs">
                 <div className="lf-sf__msg"><CreatorAvatar c={selected.author} size="xs" /><div><div className="lf-row" style={{ gap: 6 }}><b>{selected.author.displayName}</b><span className="lf-caption">{t.ago(selected.createdAt)}</span></div><p>{selected.body}</p></div></div>

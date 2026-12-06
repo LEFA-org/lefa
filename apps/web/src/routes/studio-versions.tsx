@@ -21,7 +21,7 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Model versions');
 
 const STEP: Record<string, string> = { read: 'reading the file', library: 'finding the parts library', parse: 'reading the model', geometry: 'building the 3D shapes', write: 'saving', validate: 'checking the result', timeout: 'converting', start: 'starting the converter', convert: 'converting', internal: 'converting' };
-const STOPPED: Record<string, string> = { parse: 'parsing', convert: 'conversion', map: 'part mapping', preview: 'preview', publish: 'publishing', submit: 'upload' };
+const STOPPED: Record<string, string> = { parse: 'reading', convert: 'conversion', map: 'part matching', preview: 'preview', publish: 'publishing', submit: 'upload' };
 const REASON: Record<string, string> = { removed: 'removed', replaced: 'replaced', moved: 'moved', recolored: 'recoloured', no_stable_id: 'not matched' };
 
 /** 실패 기록을 파일로 내려받기 (지원에 보낼 때) */
@@ -59,7 +59,7 @@ export default function ModelVersions() {
         <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title, href: `/studio/projects/${p.id}` }, { label: t('Model versions') }]} />
         <div className="lf-row">{versions.filter((v) => v.status === 'ready').length > 1 && <LinkButton size="sm" variant="ghost" href={`/studio/projects/${p.id}/versions/compare`}>{t('Compare versions')}</LinkButton>}<Button size="sm" variant="primary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>{t('Upload new version')}</Button></div>
       </div>
-      <Alert tone="info" icon={<Info size={16} />} title={t('Old versions are never overwritten')}>{t('Each upload becomes a new snapshot, so comments pinned on it stay where they were.')}</Alert>
+      <Alert tone="info" icon={<Info size={16} />} title={t('Old versions are never overwritten')}>{t('Each upload is kept as its own version, so comments pinned to it stay where they were.')}</Alert>
 
       {live && (
         <section className="lf-panel lf-stack" aria-label={live.status === 'failed' ? t('Upload stopped') : t('Upload in progress')} style={{ gap: 14 }}>
@@ -77,7 +77,7 @@ export default function ModelVersions() {
               <div className="lf-row lf-row--between lf-row--wrap">
                 <span className="lf-caption">{current ? `${t('v{v} stays current.', { v: current.number })} ` : ''}{t('Nothing is published until you choose.')}</span>
                 <div className="lf-row lf-row--wrap">
-                  <Button size="sm" variant="ghost" leadingIcon={<Download size={14} />} onClick={() => downloadLog(`v${live.number}-log.json`, { version: live.number, file: live.fileName, failure: live.failure, progress: live.progress })}>{t('Download log')}</Button>
+                  <Button size="sm" variant="ghost" leadingIcon={<Download size={14} />} onClick={() => downloadLog(`v${live.number}-log.json`, { version: live.number, file: live.fileName, failure: live.failure, progress: live.progress })}>{t('Download details')}</Button>
                   <Button size="sm" variant="secondary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>{t('Upload fixed file')}</Button>
                   <ActionButton size="sm" icon={<RefreshCw size={14} />} action={retryRevision.bind(null, live.id)}>{t('Try again')}</ActionButton>
                   <ActionButton size="sm" variant="ghost" confirm={t('Remove v{v}? The uploaded file is deleted.', { v: live.number })} action={cancelUpload.bind(null, live.id)}>{t('Remove')}</ActionButton>
@@ -86,7 +86,7 @@ export default function ModelVersions() {
             </>
           ) : (
             <div className="lf-row lf-row--between lf-row--wrap">
-              <span className="lf-caption">{t('After mapping you can check the preview before it goes public.')}{current ? ` ${t('v{v} stays current until then.', { v: current.number })}` : ''}</span>
+              <span className="lf-caption">{t('Once parts are matched, you can check the preview before it goes public.')}{current ? ` ${t('v{v} stays current until then.', { v: current.number })}` : ''}</span>
               <ActionButton size="sm" variant="ghost" confirm={t('Cancel uploading v{v}?', { v: live.number })} action={cancelUpload.bind(null, live.id)}>{t('Cancel upload')}</ActionButton>
             </div>
           )}
@@ -94,7 +94,7 @@ export default function ModelVersions() {
       )}
 
       {unmatched && (
-        <section className="lf-panel lf-stack" aria-label={t('Part mapping')} style={{ gap: 12 }}>
+        <section className="lf-panel lf-stack" aria-label={t('Part matching')} style={{ gap: 12 }}>
           <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('v{v} is converted, but some bricks couldn’t be matched', { v: unmatched.number })}</h2><Tag color="warning" dot>{t('Needs a choice')}</Tag></div>
           <Alert tone="warning" icon={<FileWarning size={16} />} title={unmatched.unmatched ? t('{n} of {total} bricks have no shape in the parts library', { n: unmatched.unmatched.undrawn, total: unmatched.partCount ?? 0 }) : t('Some bricks could not be matched to parts')}>
             {unmatched.unmatched ? t('They’re in the parts list but not drawn, so they can’t be selected or get 3D comments.') : t('The 3D view still works, but some bricks in {file} can’t be selected or get 3D comments. This version was converted before Lefa counted them.', { file: unmatched.fileName })}
@@ -103,7 +103,7 @@ export default function ModelVersions() {
           <div className="lf-row lf-row--between lf-row--wrap">
             <span className="lf-caption">{current ? t('v{v} stays current.', { v: current.number }) : ''} {t('Nothing is published until you choose.')}</span>
             <div className="lf-row lf-row--wrap">
-              <Button size="sm" variant="ghost" leadingIcon={<Download size={14} />} onClick={() => downloadLog(`v${unmatched.number}-log.json`, { version: unmatched.number, file: unmatched.fileName, capabilities: unmatched.capabilities, parts: unmatched.partCount, unmatched: unmatched.unmatched ?? 'not counted for this version' })}>{t('Download log')}</Button>
+              <Button size="sm" variant="ghost" leadingIcon={<Download size={14} />} onClick={() => downloadLog(`v${unmatched.number}-log.json`, { version: unmatched.number, file: unmatched.fileName, capabilities: unmatched.capabilities, parts: unmatched.partCount, unmatched: unmatched.unmatched ?? 'not counted for this version' })}>{t('Download details')}</Button>
               <Button size="sm" variant="secondary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>{t('Upload fixed file')}</Button>
               <ActionButton size="sm" variant="primary" action={makeCurrent.bind(null, unmatched.id)}>{t('Publish without part selection')}</ActionButton>
             </div>
@@ -113,7 +113,7 @@ export default function ModelVersions() {
 
       <section className="lf-panel lf-stack" aria-label={t('Versions')} style={{ gap: 12 }}>
         <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Versions')}</h2><span className="lf-caption">{t.plural(versions.length, 'version')}{current ? ` · ${t('v{v} is shown on the work page', { v: current.number })}` : ''}</span></div>
-        {versions.length === 0 ? <p className="lf-caption">{t('No model yet. Upload a Studio, LDraw or Litor file below.')}</p> : (
+        {versions.length === 0 ? <p className="lf-caption">{t('No model yet. Upload a BrickLink Studio or LDraw file below.')}</p> : (
           <div className="lf-sp__tablewrap">
             <table className="lf-table lf-sv__table">
               <thead><tr><th>{t('Version')}</th><th>{t('Uploaded')}</th><th>{t('Source file')}</th><th>{t('Status')}</th><th>{t('3D pins')}</th><th aria-label={t('Actions')} /></tr></thead>
@@ -123,7 +123,7 @@ export default function ModelVersions() {
                     <span><b style={{ fontWeight: 500 }}>v{v.number}</b>{v.isCurrent && <Star size={12} className="lf-sv__star" aria-label={t('Current')} />}<span className="lf-caption" style={{ display: 'block' }}>{v.label || (v.number === 1 ? t('First version') : '—')}</span></span></span></td>
                   <td className="lf-caption">{shortDate(t, v.createdAt)}</td>
                   <td><span className="lf-clamp1" style={{ maxWidth: 200 }}>{v.fileName}</span></td>
-                  <td>{v.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : v.status !== 'ready' ? <Tag color="warning" dot>{t('Converting')}</Tag> : v.isCurrent ? <Tag color="success" dot>{t('Current')}</Tag> : <Tag color="neutral">{t('Snapshot')}</Tag>}</td>
+                  <td>{v.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : v.status !== 'ready' ? <Tag color="warning" dot>{t('Converting')}</Tag> : v.isCurrent ? <Tag color="success" dot>{t('Current')}</Tag> : <Tag color="neutral">{t('Not current')}</Tag>}</td>
                   <td>{v.status !== 'ready' ? <span className="lf-caption">—</span> : <span>{v.pins}{v.review ? <span className="lf-warning-text"> · {t('{n} to review', { n: v.review })}</span> : null}</span>}</td>
                   <td className="lf-sp__actions">
                     {v.status === 'ready' && !v.isCurrent && <ActionButton action={makeCurrent.bind(null, v.id)}>{t('Set as current')}</ActionButton>}
@@ -144,15 +144,15 @@ export default function ModelVersions() {
       </section>
 
       {impact && candidate && (
-        <section className="lf-panel lf-stack" aria-label={t('Comment impact')} style={{ gap: 14 }}>
+        <section className="lf-panel lf-stack" aria-label={t('Effect on 3D comments')} style={{ gap: 14 }}>
           <div className="lf-row lf-row--between" style={{ alignItems: 'flex-start' }}>
-            <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Comment impact')}</h2><span className="lf-caption">{t('What happens to pins when v{v} becomes current', { v: impact.candidate })}</span></div>
-            {impact.review.length > 0 && <LinkButton href={`/studio/feedback?project=${p.id}&status=needs_review`} size="sm">{t('Review anchors · {n}', { n: impact.review.length })}</LinkButton>}
+            <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Effect on 3D comments')}</h2><span className="lf-caption">{t('What happens to pins when v{v} becomes current', { v: impact.candidate })}</span></div>
+            {impact.review.length > 0 && <LinkButton href={`/studio/feedback?project=${p.id}&status=needs_review`} size="sm">{t('Check pins · {n}', { n: impact.review.length })}</LinkButton>}
           </div>
           <div className="lf-sv__impact">
-            <div className="lf-panel"><div className="lf-caption">{t('Follow to v{v}', { v: impact.candidate })}</div><div className="lf-sd__num">{impact.follow}</div><div className="lf-caption" data-tone="success">{impact.ready ? t('Same part found in v{v}', { v: impact.candidate }) : t('Checked when the conversion finishes')}</div></div>
+            <div className="lf-panel"><div className="lf-caption">{t('Move to v{v}', { v: impact.candidate })}</div><div className="lf-sd__num">{impact.follow}</div><div className="lf-caption" data-tone="success">{impact.ready ? t('Same part found in v{v}', { v: impact.candidate }) : t('Checked when the conversion finishes')}</div></div>
             <div className="lf-panel"><div className="lf-caption">{t('Need review')}</div><div className="lf-sd__num">{impact.ready ? impact.review.length : '—'}</div><div className="lf-caption" data-tone="warning">{t('Part moved or removed')}</div></div>
-            <div className="lf-panel"><div className="lf-caption">{t('Stay on old versions')}</div><div className="lf-sd__num">{impact.stay}</div><div className="lf-caption">{impact.stayVersions.length ? t('{versions} pins keep their snapshot', { versions: impact.stayVersions.map((n) => `v${n}`).join(' · ') }) : t('Post pins keep their own version')}</div></div>
+            <div className="lf-panel"><div className="lf-caption">{t('Stay on old versions')}</div><div className="lf-sd__num">{impact.stay}</div><div className="lf-caption">{impact.stayVersions.length ? t('{versions} pins stay on those versions', { versions: impact.stayVersions.map((n) => `v${n}`).join(' · ') }) : t('Post pins keep their own version')}</div></div>
           </div>
           {impact.review.map((f) => (
             <div key={f.commentId} className="lf-sd__pin">

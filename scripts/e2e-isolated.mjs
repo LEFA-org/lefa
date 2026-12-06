@@ -24,6 +24,11 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_POR
   SHOWCASE_MIN_REAL: '999',
   // 직접 판매는 기본으로 꺼져 있지만, 남겨 둔 코드가 깨지지 않게 E2E(07 · 08)는 켜고 돈다
   COMMERCE_ENABLED: '1',
+  // Litor 화면(설정의 토큰 · Open in Litor · 거절된 Sync 안내)은 기본으로 숨기지만, 그걸 다루는 시나리오(26 · 58)가 있어 E2E는 켜고 돈다.
+  // 숨은 모습은 E2E_LITOR_UI=0으로 63 시나리오만 돌려 본다
+  LITOR_UI_ENABLED: env.E2E_LITOR_UI === '0' ? '' : '1',
+  // 작품 편집기 둘러보기는 처음 한 번 저절로 열려 뒤의 화면을 가리므로 E2E는 끄고 돈다. 저절로 열리는 모습은 E2E_TOUR_AUTO=1로 64 시나리오만 돌려 본다
+  WORK_TOUR_AUTO: env.E2E_TOUR_AUTO === '1' ? '' : '0',
   // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다). 실제 시세로 확인할 때만 E2E_MARKET_PROVIDER=bricklink —
   // 이 DB의 호출 수는 개발 DB와 따로 세므로 한 번 실행에 300회까지만 (E2E_MARKET_BUDGET)
   MARKET_PROVIDER: env.E2E_MARKET_PROVIDER ?? 'fake', MARKET_DAILY_BUDGET: env.E2E_MARKET_BUDGET ?? '300' };

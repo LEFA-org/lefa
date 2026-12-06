@@ -67,7 +67,7 @@ export default function ImportComplete() {
       {job.status !== 'failed' && job.source === 'instagram' && (s.posts ?? nItems) > 0 && <Alert tone="success" title={t('Your Instagram posts are public now')}>{t('Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your works are still drafts.')} <Link className="lf-link" href="/studio/posts">{t('Go to my posts')}</Link></Alert>}
       {job.status !== 'failed' && <Alert tone="info" title={job.source === 'instagram' ? t('Your works aren’t public yet') : t('Drafts aren’t public yet')}>{t('Open each work in Studio to add a 3D model or parts list if you have one, then publish.')}</Alert>}
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-        {failed.length > 0 && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void retry()}>{t('Retry failed')}</Button>}
+        {failed.length > 0 && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void retry()}>{t('Retry failed items')}</Button>}
         <LinkButton href="/studio/projects?status=draft" variant={failed.length ? 'secondary' : 'primary'}>{t('View drafts')}</LinkButton>
         <LinkButton href="/studio/import/new">{t('Import more creations')}</LinkButton>
       </div>

@@ -53,7 +53,7 @@ export function Benefits({ d }: { d: B }) {
           <h3 id="ben-grants" className="lf-h2">{t('Granted by Lefa')}</h3>
           <ul className="lf-ben-rows">{b.grants.map((g) => {
             const [name] = KIND[g.kind] ?? [g.kind];
-            const what = g.limit === null ? t(name) : g.kind === 'invite_links' ? t('Up to {n} links at a time · from Lefa', { n: g.limit }) : g.period === 'once'
+            const what = g.limit === null ? t(name) : g.kind === 'invite_links' ? t('Up to {n} links at a time · set by Lefa', { n: g.limit }) : g.period === 'once'
               ? t('{n} more until {date} · from Lefa', { n: g.limit, date: g.endsAt ? t.date(g.endsAt) : '' })
               : g.endsAt ? t('{n} a month until {date} · from Lefa', { n: g.limit, date: t.date(g.endsAt) }) : t('{n} a month · from Lefa', { n: g.limit });
             return <li key={g.id}><span className="lf-ben-icon"><Gift size={16} aria-hidden /></span><span className="lf-grow lf-stack" style={{ gap: 2 }}><b>{t(name)}</b><span className="lf-caption">{what}</span></span>{stateTag(t, g.state)}</li>;

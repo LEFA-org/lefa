@@ -31,7 +31,7 @@ export default function StudioPosts() {
     if ((!saved && !deleted) || told.current) return;
     told.current = true;
     if (deleted) toast({ title: t('Post deleted'), tone: 'success' });
-    else toast({ title: saved === 'draft' ? t('Saved as a draft') : saved === 'updated' ? t('Post updated') : t('Your post is published'), tone: 'success',
+    else toast({ title: saved === 'draft' ? t('Saved as a draft') : saved === 'updated' ? t('Post updated') : t('Post published'), tone: 'success',
       action: post && saved !== 'draft' ? { label: t('View post'), onClick: () => router.push(`/posts/${post}`) } : undefined });
     // 주소만 깨끗하게 — router.replace는 목록을 한 번 더 읽어 와서 느리고 깜빡인다
     window.history.replaceState(window.history.state, '', '/studio/posts');

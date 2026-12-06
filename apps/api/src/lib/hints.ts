@@ -2,8 +2,8 @@
 import { sql } from 'drizzle-orm';
 import { db } from './db';
 
-// welcome_import: 가입 직후 가져오기 안내 · studio_tour: Studio 소개를 봤다 · gs_hide: 시작하기 카드를 접었다 · gs_skip_model: 3D 모델 단계를 건너뛰었다
-export const HINTS = ['welcome_import', 'studio_tour', 'gs_hide', 'gs_skip_model'] as const;
+// welcome_import: 가입 직후 가져오기 안내 · studio_tour: Studio 소개를 봤다 · gs_hide: 시작하기 카드를 접었다 · gs_skip_model: 3D 모델 단계를 건너뛰었다 · work_tour: 작품 편집기 둘러보기를 봤다
+export const HINTS = ['welcome_import', 'studio_tour', 'gs_hide', 'gs_skip_model', 'work_tour'] as const;
 export type Hint = (typeof HINTS)[number];
 const NEW_ACCOUNT_DAYS = 14;
 
@@ -11,6 +11,15 @@ const NEW_ACCOUNT_DAYS = 14;
 export async function showWelcomeImport(userId: string): Promise<boolean> {
   const [r] = await db.execute(sql`select u.created_at > now() - make_interval(days => ${NEW_ACCOUNT_DAYS}) and not ('welcome_import' = any(u.dismissed_hints))
       and not exists (select 1 from projects p where p.owner_id = u.id) as show
+    from users u where u.id = ${userId}`) as unknown as { show: boolean }[];
+  return !!r?.show;
+}
+
+/** 작품 편집기 둘러보기: 처음 한 번만 저절로 열린다 — 본 적이 없고 아직 공개한 작품이 없는 사람에게. 언제든 "Tour this page"로 다시 본다 */
+export async function showWorkTour(userId: string): Promise<boolean> {
+  if (process.env.WORK_TOUR_AUTO === '0') return false; // E2E는 화면을 가리지 않게 끄고 돈다 (scripts/e2e-isolated)
+  const [r] = await db.execute(sql`select not ('work_tour' = any(u.dismissed_hints))
+      and not exists (select 1 from projects p where p.owner_id = u.id and p.status = 'published') as show
     from users u where u.id = ${userId}`) as unknown as { show: boolean }[];
   return !!r?.show;
 }

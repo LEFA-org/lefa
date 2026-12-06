@@ -82,7 +82,7 @@ export default function MediaJob() {
     toast({ title: t('Link copied'), description: t('This browser can’t share files. Download the file and post it with the link.'), tone: 'success' });
   };
   const stop = async () => {
-    if (!(await confirm({ title: t('Stop making this video?'), description: t('What’s rendered so far is discarded. It doesn’t count toward your limit.'), confirmLabel: t('Stop'), cancelLabel: t('Keep rendering') }))) return;
+    if (!(await confirm({ title: t('Stop making this video?'), description: t('What’s made so far is thrown away. It won’t count toward your limit.'), confirmLabel: t('Stop'), cancelLabel: t('Keep rendering') }))) return;
     cancelRun(job.id); await cancelMedia(job.id); router.refresh();
   };
   /** Try again: 같은 설정으로 새 작업 (retryMedia — 서버가 이 작업의 설정을 읽는다). smaller: 짧은 변 720으로 바꿔 새로 시작 */
@@ -143,7 +143,7 @@ export default function MediaJob() {
               <ol className="lf-msteps">
                 <Step done={run.stage !== 'loading'} now={run.stage === 'loading'}>{t('Loading the 3D model')}</Step>
                 <Step done={run.stage === 'encoding'} now={run.stage === 'frames'}>{job.kind === 'video' ? t('Rendering frames · {n} of {total}', { n: run.frame, total: run.frames }) : t('Rendering the image')}</Step>
-                {job.kind === 'video' && <Step done={false} now={run.stage === 'encoding'}>{t('Encoding {format}', { format: run.format.toUpperCase() })}</Step>}
+                {job.kind === 'video' && <Step done={false} now={run.stage === 'encoding'}>{t('Saving as {format}', { format: run.format.toUpperCase() })}</Step>}
                 <Step done={false} now={false}>{t('Ready to download')}</Step>
               </ol>
               <div className="lf-row lf-row--between lf-caption"><span>{t('Time so far')}</span><b>{clock(now - run.startedAt)}</b></div>
@@ -178,7 +178,7 @@ export default function MediaJob() {
               <Button variant="secondary" fullWidth leadingIcon={<Share2 size={16} />} disabled={!file || !job.work?.shareable} onClick={share}>{t('Share')}</Button>
               {job.work?.shareable
                 ? <p className="lf-caption">{job.work.visibility === 'unlisted'
-                  ? <><Link2 size={12} aria-hidden /> {t('{title} is link-only. Share works: the link opens the work page, but it isn’t listed in Explore or search.', { title })}</>
+                  ? <><Link2 size={12} aria-hidden /> {t('{title} is link-only. Anyone with the link can open the work page, but it won’t show in Explore or search.', { title })}</>
                   : t('Share sends the file with a link to the work page. Sharing is on because the work is public.')}</p>
                 : <div className="lf-stack" style={{ gap: 6 }}>
                   <p className="lf-caption">{t('{title} is private. Publish it to share with a link — you can still download the file and post it yourself.', { title })}</p>

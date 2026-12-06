@@ -80,11 +80,11 @@ export function InvitesTab({ v }: { v: V }) {
                       <Tooltip content={t('Copy link')}><IconButton size="sm" variant="ghost" icon={<Copy size={16} />} aria-label={t('Copy {name}', { name: r.name })} onClick={() => void copy(r)} /></Tooltip>
                       <Tooltip content={t('Rename')}><IconButton size="sm" variant="ghost" icon={<Pencil size={16} />} aria-label={t('Rename {name}', { name: r.name })} onClick={() => setDialog({ kind: 'rename', row: r })} /></Tooltip>
                       <Tooltip content={t('Stop link')}><IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Stop {name}', { name: r.name })} disabled={pending}
-                        onClick={async () => { if (await ask({ title: t('Stop “{name}”?', { name: r.name }), description: t('People who open it go to Lefa as a normal visit and aren’t counted. You can turn it back on later.'), confirmLabel: t('Stop link'), tone: 'primary' })) run(() => stopInviteLink(r.id)); }} /></Tooltip>
+                        onClick={async () => { if (await ask({ title: t('Stop “{name}”?', { name: r.name }), description: t('People who open it still reach Lefa, but they aren’t counted. You can turn it back on later.'), confirmLabel: t('Stop link'), tone: 'primary' })) run(() => stopInviteLink(r.id)); }} /></Tooltip>
                     </> : <>
                       {r.state === 'paused' && <Tooltip content={t('Turn back on')}><IconButton size="sm" variant="ghost" icon={<Play size={16} />} aria-label={t('Turn {name} back on', { name: r.name })} disabled={pending || atLimit} onClick={() => run(() => resumeInviteLink(r.id))} /></Tooltip>}
                       <Button size="sm" variant="ghost" disabled={pending}
-                        onClick={async () => { if (await ask({ title: t('Delete “{name}”?', { name: r.name }), description: t('The link stops being an invite and its numbers leave this page. People who signed up keep their accounts.'), confirmLabel: t('Delete') })) run(() => deleteInviteLink(r.id)); }}
+                        onClick={async () => { if (await ask({ title: t('Delete “{name}”?', { name: r.name }), description: t('The link stops counting sign-ups and its numbers are removed from this page. People who signed up keep their accounts.'), confirmLabel: t('Delete') })) run(() => deleteInviteLink(r.id)); }}
                         aria-label={t('Delete {name}', { name: r.name })}>{t('Delete')}</Button>
                     </>}
                   </span></td>
@@ -94,7 +94,7 @@ export function InvitesTab({ v }: { v: V }) {
           </table>
         </div>
       )}
-      {(k.opened.hidden || k.signedUp.hidden || k.firstWork.hidden) && <p className="lf-caption">{t('Links with fewer than 5 show “<5” and aren’t added to the totals, so nobody can be picked out.')}</p>}
+      {(k.opened.hidden || k.signedUp.hidden || k.firstWork.hidden) && <p className="lf-caption">{t('Numbers under 5 show as “<5” and aren’t added to the totals, so no one can be identified.')}</p>}
       <div className="lf-an-two">
         <section className="lf-panel lf-an-card" aria-labelledby="lf-an-invlimits">
           <h2 id="lf-an-invlimits" className="lf-an-h2">{t('Limits that keep invites fair')}</h2>
@@ -102,7 +102,7 @@ export function InvitesTab({ v }: { v: V }) {
             <li><b>{t('Up to {n} links at a time.', { n: l.max })}</b> {t('Stop one to make another.')}</li>
             <li><b>{t('Up to {n} sign-ups per link.', { n: l.signupsPerLink })}</b> {t('After that the link still opens Lefa but no longer counts.')}</li>
             <li><b>{t('Links expire after {n} days.', { n: l.expiresDays })}</b></li>
-            <li><b>{t('One sign-up per browser per day.')}</b> {t('Repeated sign-ups from the same place aren’t counted, and a link with many of them is paused for review.')}</li>
+            <li><b>{t('Only one sign-up a day counts from each browser.')}</b> {t('Repeated sign-ups from the same place aren’t counted. If a link gets many of them, Lefa pauses it to check.')}</li>
           </ul>
         </section>
         <section className="lf-panel lf-an-card" aria-labelledby="lf-an-invsee">
@@ -110,7 +110,7 @@ export function InvitesTab({ v }: { v: V }) {
           <p className="lf-caption">{t('Only counts. You don’t see who signed up through your link unless they follow you or make their own profile public.')}</p>
         </section>
       </div>
-      <HowWeCount extra={t('An invite counts a sign-up only from a browser that opened your link, for up to {n} days.', { n: l.cookieDays })} />
+      <HowWeCount extra={t('A sign-up counts only if it happens in the browser that opened your link, within {n} days.', { n: l.cookieDays })} />
       {dialog?.kind === 'new' && <InviteDialog t={t} works={v.works} pending={pending} onClose={() => setDialog(null)}
         onSave={(name, projectId) => run(() => createInviteLink({ name, projectId }), () => setDialog(null))} />}
       {dialog?.kind === 'rename' && <InviteDialog t={t} row={dialog.row} pending={pending} onClose={() => setDialog(null)} onSave={(name) => run(() => renameInviteLink(dialog.row.id, name), () => setDialog(null))} />}
@@ -140,7 +140,7 @@ function InviteDialog({ t, row, works, pending, onClose, onSave }: { t: T; row?:
       <form className="lf-stack" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (ok) onSave(name, to || null); }}>
         <Field label={t('Name')}><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} placeholder={t('Brick club Seoul')} autoComplete="off" /></Field>
         {!row && (
-          <Field label={t('Opens')}>
+          <Field label={t('Where the link goes')}>
             <NativeSelect value={to} onChange={(e) => setTo(e.target.value)}>
               <option value="">{t('Your profile')}</option>
               {(works ?? []).map((w) => <option key={w.id} value={w.id}>{w.title}</option>)}

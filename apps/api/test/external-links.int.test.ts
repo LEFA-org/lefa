@@ -55,7 +55,7 @@ describe.skipIf(!url)('external links', () => {
       ['https://admin:hunter2@gumroad.com/', 'Links can’t have a username or password in them.'],
       ['https://169.254.169.254/latest/meta-data/', 'Use the site’s name, not an IP address.'],
       ['https://localhost:3100/api', 'This address is on a private network, so it can’t be added.'],
-      ['https://gumroad.com:8443/', 'Links can’t use a custom port.'],
+      ['https://gumroad.com:8443/', 'Links can’t include a port number, like :8080. Remove it and try again.'],
       [`https://gumroad.com/${'x'.repeat(2100)}`, 'That link is too long.'],
     ] as const) expect(await add(proj.pub, { kind: 'paid', url: bad }), bad).toEqual({ error });
     expect(await add(proj.pub, { kind: 'bogus', url: 'https://gumroad.com' })).toEqual({ error: 'Choose what kind of link this is.' });
@@ -76,7 +76,7 @@ describe.skipIf(!url)('external links', () => {
     // 동시에 눌러도 8개를 넘지 않는다
     const burst = await Promise.all([0, 1, 2, 3].map((i) => add(proj.draft, { kind: 'free', url: `https://burst${i}.example.com/` })));
     expect(burst.filter((r) => r.ok)).toHaveLength(3);
-    expect(burst.filter((r) => r.error)).toEqual([{ error: 'A project can have up to 8 sales and download links.' }]);
+    expect(burst.filter((r) => r.error)).toEqual([{ error: 'A work can have up to 8 sales and download links.' }]);
     expect(await linksOf(proj.draft)).toHaveLength(8);
     expect(new Set((await linksOf(proj.draft)).map((l) => l.position)).size).toBe(8);
   });
@@ -87,7 +87,7 @@ describe.skipIf(!url)('external links', () => {
     expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'ftp://gumroad.com' }], who.owner)).data).toEqual({ error: 'Links need to start with https://.' });
     expect((await rpc('external-links', 'updateExternalLink', [b!.id, { kind: 'paid', url: 'https://gumroad.com/l/castle', label: 'Gumroad', saleStatus: 'available' }], who.owner)).data).toMatchObject({ ok: true });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, b!.id]], who.fan)).data).toEqual({ error: 'This work isn’t yours, or it was deleted.' });
-    expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id]], who.owner)).data).toEqual({ error: 'The links changed while you were editing. Reload and try again.' });
+    expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id]], who.owner)).data).toEqual({ error: 'The links changed while you were editing. Reload the page and try again.' });
     const other = (await linksOf(proj.draft))[0]!.id;
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, other]], who.owner)).data).toMatchObject({ error: expect.any(String) });
     expect((await rpc('external-links', 'reorderExternalLinks', [proj.pub, [c!.id, a!.id, a!.id]], who.owner)).data).toMatchObject({ error: expect.any(String) });

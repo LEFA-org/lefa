@@ -19,7 +19,7 @@ describe.skipIf(!url)('handles', () => {
     expect(rules.handleProblem('ab')).toBe(rules.HANDLE_RULE);
     expect(rules.handleProblem('has space')).toBe(rules.HANDLE_RULE);
     expect(rules.handleProblem('한글핸들')).toBe(rules.HANDLE_RULE);
-    expect(rules.handleProblem('admin')).toBe('That handle is reserved.');
+    expect(rules.handleProblem('admin')).toBe('That handle can’t be used. Try another one.');
     expect(rules.handleProblem('brick_fan_9')).toBeNull();
     expect(rules.cleanHandle('  @Brick_Fan ')).toBe('brick_fan');
   });

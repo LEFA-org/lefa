@@ -3,14 +3,14 @@ import type { Catalog } from '..';
 
 export const portfolio: Catalog = {
   Portfolio: 'ポートフォリオ', 'Your public page · {url}': 'あなたの公開ページ · {url}', 'View public page': '公開ページを見る', 'Share portfolio': 'ポートフォリオを共有',
-  'Back to Studio': 'Studioに戻る', 'Back to Portfolio': 'ポートフォリオに戻る', 'Links and featured': 'リンクと代表作品',
+  'Back to Studio': 'Studioに戻る', 'Back to Portfolio': 'ポートフォリオに戻る', 'Links and featured works': 'リンクと代表作品',
   'Public preview': '公開プレビュー', 'This is what visitors see at the top of your page.': '訪問者があなたのページの一番上で見る内容です。',
   'Replace banner': 'バナーを変更', 'Add banner': 'バナーを追加', 'Banner image': 'バナー画像', 'Change photo': '写真を変更',
   '{links} links · {featured} featured': 'リンク{links}件 · 代表作品{featured}件',
   'Save portfolio': 'ポートフォリオを保存', 'Unsaved changes · {what}': '未保存の変更 · {what}', 'Portfolio saved': 'ポートフォリオを保存しました',
   'Enter your name.': '名前を入力してください。', 'Fix the highlighted links first.': '強調表示されたリンクを先に直してください。', 'Couldn’t save. Check your connection and try again.': '保存できませんでした。接続を確認してもう一度お試しください。',
   // リンク
-  'Links · {n} of {max}': 'リンク · {n}/{max}', 'Shown on your profile in this order. https only.': 'この順番でプロフィールに表示されます。https のみ使えます。',
+  'Links · {n} of {max}': 'リンク · {n}/{max}', 'Shown on your profile in this order. Links must start with https://.': 'この順番でプロフィールに表示されます。リンクは https:// で始まる必要があります。',
   'No links yet. Add your website, shop or social pages.': 'まだリンクがありません。ウェブサイト · ショップ · SNS を追加しましょう。', 'Your profile links': 'プロフィールのリンク',
   'Move link {n}': 'リンク{n}を移動', Kind: '種類', Label: '名前',
   // 代表作品
@@ -23,7 +23,6 @@ export const portfolio: Catalog = {
   // 作品の順番 · コレクション
   'Order of works': '作品の順番', 'Featured works always come first. The rest follow this order.': '代表作品が常に先頭で、残りはこの順番に並びます。',
   Custom: 'カスタム', 'Other public works show up here.': 'ほかの公開作品がここに表示されます。', 'Works in order': '作品の並び',
-  'Collections · {n}': 'コレクション · {n}', 'Group works you saved into collections. Public ones show on your profile.': '保存した作品をコレクションにまとめましょう。公開コレクションはプロフィールに表示されます。',
   'Collections in order': 'コレクションの並び', 'Edit {title}': '{title}を編集', 'unit:work': '作品{n}件',
   // Settings › Profile
   'Arrange your portfolio in Studio': 'Studioでポートフォリオを整える',

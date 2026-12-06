@@ -58,7 +58,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await make.click();
   const name = `Brick club ${stamp}`;
   await dlg.getByLabel('Name').fill(name);
-  expect(await dlg.getByLabel('Opens').inputValue() === '', 'a new invite link does not open the profile by default');
+  expect(await dlg.getByLabel('Where the link goes').inputValue() === '', 'a new invite link does not open the profile by default');
   await dlg.getByRole('button', { name: 'Make link' }).click();
   await dlg.waitFor({ state: 'detached' });
   const table = p.getByRole('table', { name: 'Invite links' });
@@ -83,7 +83,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const cells = await row.getByRole('cell').allInnerTexts();
   expect(cells.filter((x) => /^<5/.test(x)).length >= 2, `the row shows ${cells.join(' | ')}`);
   expect(!(await p.getByText('E2E Invited').count()), 'the invited person’s name is shown');
-  await p.getByText('Links with fewer than 5 show “<5” and aren’t added to the totals, so nobody can be picked out.').waitFor();
+  await p.getByText('Numbers under 5 show as “<5” and aren’t added to the totals, so no one can be identified.').waitFor();
 
   // 5. 이름 바꾸기 · 멈추기(멈춘 링크는 보통 방문) · 다시 켜기
   const renamed = `Instagram bio ${stamp}`;
@@ -93,7 +93,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const row2 = table.getByRole('row').filter({ has: p.getByRole('rowheader', { name: new RegExp(renamed) }) });
   await row2.waitFor();
   await row2.getByRole('button', { name: `Stop ${renamed}` }).click();
-  expect((await confirmDialog(p)).includes('normal visit'), 'stopping does not explain what happens');
+  expect((await confirmDialog(p)).includes('aren’t counted'), 'stopping does not explain what happens');
   await row2.getByText('Stopped by you').waitFor();
   const plain = await fetch(`${base}/i/${code}`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (E2E) Chrome/131.0' } });
   expect(plain.status === 302 && !plain.headers.get('location').includes('utm_') && !plain.headers.get('set-cookie'), `a stopped link answered ${plain.status} ${plain.headers.get('location')}`);

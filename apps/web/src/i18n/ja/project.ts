@@ -166,7 +166,7 @@ export const project: Catalog = {
   'No open comments on the model. Use Comment to pin one to a brick.': 'モデル上の未解決のコメントはありません。「コメント」でブロックにピン留めできます。',
   'Nothing resolved yet.': 'まだ解決済みのものはありません。',
   'No comments yet.': 'まだコメントはありません。',
-  'Surface point': '表面の点',
+  'Spot on the model': 'モデル上の一点',
   'Copy link to this pin': 'このピンのリンクをコピー',
   'Collapse thread': 'スレッドを折りたたむ',
   'Written on an earlier model': '以前のモデルへのコメント',

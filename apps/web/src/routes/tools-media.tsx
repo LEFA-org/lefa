@@ -100,7 +100,7 @@ export default function MediaLabIntro() {
       <section className="lf-stack lf-mlab__faq">
         <h2 className="lf-mlab__h" style={{ fontSize: 24 }}>{t('Questions')}</h2>
         <Accordion type="single" collapsible defaultValue="upload">
-          <AccordionItem value="upload" headingLevel={3} title={t('Is my model uploaded somewhere to be rendered?')}>
+          <AccordionItem value="upload" headingLevel={3} title={t('Is my model uploaded anywhere to make these?')}>
             <p className="lf-muted">{t('No. Your browser renders it from the same 3D model visitors already see on Lefa. The finished file stays in that browser for {n} days so you can download it again from Studio › Media.', { n: MEDIA_CONFIG.keepDays })}</p>
           </AccordionItem>
           <AccordionItem value="webm" headingLevel={3} title={t('Why did I get a WebM video instead of MP4?')}>

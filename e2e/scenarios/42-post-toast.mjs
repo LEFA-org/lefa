@@ -14,7 +14,7 @@ export default {
     const t0 = Date.now();
     await p.getByRole('button', { name: /^(Publish|Post)( post)?$/ }).first().click();
     await p.waitForURL(/\/studio\/posts(\?|$)/, { timeout: 15000 });
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Your post is published' });
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Post published' });
     await toast.waitFor({ timeout: 8000 });
     console.log(`  publish → toast: ${Date.now() - t0} ms`);
     expect(!/\/posts\/[0-9a-f-]{36}$/.test(p.url()), 'saving a post opened the post page');

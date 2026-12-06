@@ -45,7 +45,7 @@ export default function ImportDetail() {
         </div>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
           {active && job.status !== 'processing' && <LinkButton href={importPath(job)} variant="primary">{t('Continue')}</LinkButton>}
-          {(failed.length > 0 || (job.status === 'failed' && !groups.length)) && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void act(() => retryImport(job.id), undefined, groups.length ? `/studio/import/${job.id}/processing` : `/studio/import/${job.id}`)}>{t('Retry failed')}</Button>}
+          {(failed.length > 0 || (job.status === 'failed' && !groups.length)) && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void act(() => retryImport(job.id), undefined, groups.length ? `/studio/import/${job.id}/processing` : `/studio/import/${job.id}`)}>{t('Retry failed items')}</Button>}
           {!active && <Button variant="secondary" loading={busy} onClick={() => void act(() => clearImportFiles(job.id), t('Temporary files deleted'))}>{t('Delete temporary files')}</Button>}
           <DropdownMenu aria-label={t('Import actions')} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More')} />}>
             {active && <MenuItem onClick={async () => { if (await ask({ title: t('Cancel this import? Nothing more is created.'), confirmLabel: t('Cancel import'), cancelLabel: t('Back') })) void act(() => cancelImport(job.id), t('Import cancelled')); }}>{t('Cancel import')}</MenuItem>}

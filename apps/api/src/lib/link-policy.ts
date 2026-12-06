@@ -46,7 +46,7 @@ export function checkLinkUrl(raw: unknown): UrlCheck {
   if (!host || host.startsWith('[') || IPV4.test(host)) return { ok: false, error: 'Use the site’s name, not an IP address.' };
   const tld = host.split('.').pop()!;
   if (!host.includes('.') || PRIVATE_TLDS.has(tld)) return { ok: false, error: 'This address is on a private network, so it can’t be added.' };
-  if (u.port) return { ok: false, error: 'Links can’t use a custom port.' };
+  if (u.port) return { ok: false, error: 'Links can’t include a port number, like :8080. Remove it and try again.' };
   const denied = linkDenied(host);
   if (denied) return { ok: false, error: denied };
   u.hostname = host;

@@ -189,7 +189,7 @@ function Organize() {
         right={<div className="lf-row" style={{ gap: 8 }}>
           <IconButton size="sm" variant="ghost" icon={<Undo2 size={16} />} aria-label={t('Undo')} title={`${t('Undo')} (${mac ? '⌘Z' : 'Ctrl+Z'})`} disabled={!past.current.length || busy} onClick={undo} />
           <IconButton size="sm" variant="ghost" icon={<Redo2 size={16} />} aria-label={t('Redo')} title={`${t('Redo')} (${mac ? '⌘⇧Z' : 'Ctrl+Shift+Z'})`} disabled={!future.current.length || busy} onClick={redo} />
-          {ai && !job.targetProjectId && <Button size="sm" variant="secondary" leadingIcon={<Sparkles size={14} />} loading={aiRunning} disabled={busy} onClick={() => setAskAi(true)}>{aiRunning ? t('Grouping with AI…') : t('Suggest with AI')}</Button>}
+          {ai && !job.targetProjectId && <Button size="sm" variant="secondary" leadingIcon={<Sparkles size={14} />} loading={aiRunning} disabled={busy} onClick={() => setAskAi(true)}>{aiRunning ? t('Grouping with AI…') : t('Suggest groups with AI')}</Button>}
           <Button size="sm" variant="secondary" loading={busy} disabled={aiRunning} onClick={() => void suggest()}>{t('Suggest groups again')}</Button>
         </div>} />
       <RefreshWhile active={aiRunning} ms={1500} />
@@ -226,7 +226,7 @@ function Organize() {
                     </div>
                     <span className="lf-caption">{word === 'post' ? `${t.plural(its.length, word)} · ` : ''}{t.plural(photos, 'photo')}{g.mode !== 'post' && g.items.some((x) => x.role === 'build_log') ? ` · ${t.plural(1, 'build log')}` : ''}{dates.length ? ` · ${day(t, dates[0]!)}${dates.length > 1 && day(t, dates[0]!) !== day(t, dates.at(-1)!) ? ` – ${day(t, dates.at(-1)!)}` : ''}` : ''}</span>
                   </div>
-                  <NativeSelect aria-label={t('Make this')} value={g.mode} onChange={(e) => { const m = e.currentTarget.value; if (m === 'existing') { setPickLog(false); setPicking(g.id); } else if (m === 'buildlog') { setPickLog(true); setPicking(g.id); } else patch(g.id, { mode: m as Mode }); }} className="lf-im-mode">
+                  <NativeSelect aria-label={t('What to make from this group')} value={g.mode} onChange={(e) => { const m = e.currentTarget.value; if (m === 'existing') { setPickLog(false); setPicking(g.id); } else if (m === 'buildlog') { setPickLog(true); setPicking(g.id); } else patch(g.id, { mode: m as Mode }); }} className="lf-im-mode">
                     <option value="project">{t('New work')}</option>
                     <option value="post">{t('Make it a post')}</option>
                     <option value="existing">{g.mode === 'existing' && target(g.targetProjectId) ? (g.items.length > 0 && g.items.every((x) => x.role === 'build_log') ? t('Build log of “{title}”', { title: short(target(g.targetProjectId)!.title) }) : t('Add to “{title}”', { title: short(target(g.targetProjectId)!.title) })) : t('Add to a work…')}</option>
@@ -269,7 +269,7 @@ function Organize() {
                         <span className="lf-im-item__ctl">
                         {g.mode !== 'post' && (
                           <Button size="sm" variant={x.role === 'build_log' ? 'secondary' : 'ghost'} aria-pressed={x.role === 'build_log'} leadingIcon={x.role === 'build_log' ? <Check size={14} /> : <BookOpen size={14} />}
-                            title={t('Put this post in the group’s build log entry — one draft post on the work — instead of adding its photos to the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? plain : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>)}
+                            title={t('Put this post in the work’s build log entry instead of the gallery')} onClick={() => setRole(g.id, x.id, x.role === 'build_log' ? plain : 'build_log')}>{x.role === 'build_log' ? t('Used as build log') : t('Use as build log')}</Button>)}
                         {g.mode !== 'post' && (
                           <NativeSelect className="lf-im-role" aria-label={t('Role')} value={x.role} onChange={(e) => setRole(g.id, x.id, e.currentTarget.value as Role)}>
                             {(['post', 'gallery', 'build_log'] as Role[]).map((r) => <option key={r} value={r}>{t(ROLE[r])}</option>)}
@@ -302,7 +302,7 @@ function Organize() {
           </section>
           <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('Roles')}>
             <b>{t('What each role does')}</b>
-            {[['Post', 'Its photos go to the work gallery, and it also becomes a draft post on the work (see its Build log tab).'], ['Gallery', 'Photos added to the work gallery only.'], ['Build log', 'All of a group’s build log posts become one draft post on the work.']].map(([r, d]) => <div key={r} className="lf-stack" style={{ gap: 2 }}><span style={{ fontSize: 14 }}>{t(r!)}</span><span className="lf-caption">{t(d!)}</span></div>)}
+            {[['Post', 'Its photos go into the gallery, and the post also becomes its own draft in the work’s Build log tab.'], ['Gallery', 'Photos added to the work gallery only.'], ['Build log', 'All of a group’s build log posts become one draft post on the work.']].map(([r, d]) => <div key={r} className="lf-stack" style={{ gap: 2 }}><span style={{ fontSize: 14 }}>{t(r!)}</span><span className="lf-caption">{t(d!)}</span></div>)}
             <p className="lf-caption"><Check size={12} style={{ verticalAlign: -2 }} /> {t('Click a photo in a group to make it the work’s cover. The cover has a coloured border.')}</p>
             <p className="lf-caption"><FileText size={12} style={{ verticalAlign: -2 }} /> {t('“Make it a post” keeps the photos together as one post draft instead of a work.')}</p>
           </section>
@@ -342,7 +342,7 @@ function PickProject({ open, asLog, projects, current, onClose, onPick }: { open
       footer={<><Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button><Button variant="primary" disabled={!sel} onClick={() => sel && onPick(sel)}>{asLog ? t('Add as build log') : t('Add to work')}</Button></>}>
       <div className="lf-stack" style={{ gap: 10 }}>
         <SearchInput value={q} onChange={(e) => setQ(e.currentTarget.value)} placeholder={t('Search your works')} showHotkey={false} aria-label={t('Search your works')} />
-        {projects.length === 0 ? <p className="lf-caption">{t('You don’t have a work yet. Keep “New work” instead.')}</p> : (
+        {projects.length === 0 ? <p className="lf-caption">{t('You don’t have any works yet. Choose “New work” instead.')}</p> : (
           <div role="radiogroup" className="lf-stack lf-im-picklist" style={{ gap: 4 }}>
             {list.map((p) => <label key={p.id} className="lf-im-pick" data-on={sel === p.id || undefined}><Radio name="target" checked={sel === p.id} onChange={() => setSel(p.id)} /><span className="lf-stack" style={{ gap: 2 }}><b>{p.title}</b><span className="lf-caption">{t(p.status[0]!.toUpperCase() + p.status.slice(1))}</span></span></label>)}
             {list.length === 0 && <p className="lf-caption">{t('No works match.')}</p>}

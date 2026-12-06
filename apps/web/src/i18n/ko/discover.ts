@@ -42,6 +42,7 @@ export const discover: Catalog = {
   'Use “Add to a collection” on a work to put it here.': '작품에서 “컬렉션에 담기”를 누르면 여기에 담겨요.', 'Public collections show on your profile': '공개 컬렉션은 프로필에 보여요',
   'Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.': '다른 사람이 볼 수 있는 작품만 거기에 나와요. 컬렉션을 삭제해도 저장은 풀리지 않아요. 작품은 저장함에 그대로 남아요.',
   'New collection': '새 컬렉션', 'Edit collection': '컬렉션 편집', Create: '만들기', Name: '이름', 'Castles to build': '만들고 싶은 성', Description: '설명', 'Who can see it': '공개 범위',
+  Reorder: '순서 바꾸기', 'Reorder collections': '컬렉션 순서 바꾸기', 'Public collections show on your profile in this order.': '공개 컬렉션은 이 순서대로 프로필에 보여요.', 'Save order': '순서 저장', 'Collection order saved': '컬렉션 순서를 저장했어요',
   'Shown on your profile. Only works others can see appear in it.': '프로필에 보여요. 다른 사람이 볼 수 있는 작품만 나와요.', 'Only you.': '나만 볼 수 있어요.',
   'Add to a collection': '컬렉션에 담기', 'No collections yet.': '아직 컬렉션이 없어요.', 'New collection name': '새 컬렉션 이름', 'Adding saves it. Unsaving takes it out of every collection.': '담으면 저장도 돼요. 저장을 풀면 모든 컬렉션에서 빠져요.',
   // 작품 카드
@@ -76,12 +77,12 @@ export const discover: Catalog = {
   'Back to Lefa': 'Lefa로 돌아가기',
   // 소개
   'About Lefa': 'Lefa 소개', 'Lefa is where people share LEGO® builds in 3D. Rotate a model, click any part to see what it is, change its pose, and pin a comment to the exact part you mean.': 'Lefa는 LEGO® 작품을 3D로 공유하는 곳이에요. 모델을 돌려 보고, 부품을 눌러 무엇인지 확인하고, 자세를 바꾸고, 말하고 싶은 부품에 정확히 댓글을 고정할 수 있어요.',
-  'What you can do': '할 수 있는 것', 'Post progress and finished builds, with photos or a 3D model from Studio, LDraw or Litor.': '만드는 과정과 완성작을 사진이나 Studio · LDraw · Litor의 3D 모델과 함께 올려요.',
+  'What you can do': '할 수 있는 것', 'Post progress and finished builds, with photos or a 3D model from BrickLink Studio or LDraw.': '만드는 과정과 완성작을 사진이나 BrickLink Studio · LDraw의 3D 모델과 함께 올려요.',
   'Leave comments pinned to parts. They follow the part through poses and new versions.': '부품에 핀 댓글을 남겨요. 자세가 바뀌거나 새 버전이 나와도 댓글은 그 부품을 따라가요.',
   'Keep the parts you own in <0>My parts</0>, see what you’re missing for any build, and export a Wanted List for BrickLink or Rebrickable.': '가진 부품을 <0>내 부품</0>에 모아 두고, 어떤 작품이든 모자란 부품을 확인하고, BrickLink나 Rebrickable용 Wanted List로 내보내요.',
   'Lefa isn’t affiliated with the LEGO Group. LEGO® is a trademark of the LEGO Group. Part data comes from the <0>LDraw parts library</0> (CC BY 4.0).': 'Lefa는 LEGO Group과 관계가 없어요. LEGO®는 LEGO Group의 상표예요. 부품 데이터는 <0>LDraw 부품 라이브러리</0>(CC BY 4.0)에서 가져와요.',
   // 도움말
-  'Which files can I upload?': '어떤 파일을 올릴 수 있나요?', 'Studio (.io), LDraw (.ldr, .mpd) and Litor (.litor), up to 64 MB. Open your work in <0>Studio</0> and upload the model; it’s converted in a few seconds.': 'Studio(.io), LDraw(.ldr, .mpd), Litor(.litor) 파일을 64MB까지 올릴 수 있어요. <0>스튜디오</0>에서 작품을 열고 모델을 올리면 몇 초 안에 변환돼요.',
+  'Which files can I upload?': '어떤 파일을 올릴 수 있나요?', 'Studio (.io) and LDraw (.ldr, .mpd), up to 64 MB. Open your work in <0>Studio</0> and upload the model; it’s converted in a few seconds.': 'Studio(.io), LDraw(.ldr, .mpd) 파일을 64MB까지 올릴 수 있어요. <0>스튜디오</0>에서 작품을 열고 모델을 올리면 몇 초 안에 변환돼요.',
   'How do pinned comments work?': '핀 댓글은 어떻게 작동하나요?', 'On the 3D model, click a part and choose “Comment here”. The pin stays on that part when the pose changes. When the creator posts a new version, pins on parts that changed are marked “Needs a check”.': '3D 모델에서 부품을 누르고 “여기에 댓글”을 고르세요. 자세가 바뀌어도 핀은 그 부품에 남아요. 창작자가 새 버전을 올리면 바뀐 부품의 핀에는 “확인 필요” 표시가 붙어요.',
   'How does “Build this” know what I have?': '“이 작품 만들기”는 내가 가진 부품을 어떻게 알까요?', 'It compares a work’s parts list with <0>My parts</0>. Import a BrickLink or Rebrickable list, add parts by hand, or use “I built this”. Lines we can’t match to one part for sure aren’t counted until you confirm them.': '작품의 부품 목록을 <0>내 부품</0>과 비교해요. BrickLink나 Rebrickable 목록을 가져오거나, 직접 부품을 추가하거나, “만들었어요”를 쓰세요. 한 부품으로 확실히 맞출 수 없는 줄은 확인하기 전까지 세지 않아요.',
   'Publishing from Litor': 'Litor에서 공개하기', 'Create a token in <0>Settings › Connections</0>, then publish new versions and read pinned feedback from Litor or the lefa command.': '<0>설정 › 연결</0>에서 토큰을 만든 뒤, Litor나 lefa 명령으로 새 버전을 공개하고 핀 피드백을 읽어요.',

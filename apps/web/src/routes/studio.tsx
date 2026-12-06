@@ -28,7 +28,7 @@ export default function StudioHome() {
   const calm = gs.show && gs.newbie;
   const busy = !!c && (c.status === 'uploaded' || c.status === 'converting');
   const kpis: [string, string, string | null, 'warning' | null][] = [
-    [t('Open feedback'), String(s.open + s.review), s.review ? t('{n} need review', { n: s.review }) : s.open ? t('Pinned on your models') : t('All caught up'), s.review ? 'warning' : null],
+    [t('Unresolved feedback'), String(s.open + s.review), s.review ? t('{n} need review', { n: s.review }) : s.open ? t('Pinned on your models') : t('All caught up'), s.review ? 'warning' : null],
     [t('Model conversion'), c && busy ? '1' : '0', c ? (busy ? t('v{v} converting · {pct}%', { v: c.number, pct: overall(c, true) }) : c.status === 'failed' ? t('v{v} failed', { v: c.number }) : t('Nothing converting')) : t('Nothing converting'), c?.status === 'failed' ? 'warning' : null],
     [t('Drafts'), String(s.draft_projects + s.draft_posts), `${t.plural(s.draft_projects, 'work')} · ${t.plural(s.draft_posts, 'post')}`, null],
     [t('New followers'), `${s.followers7 > 0 ? '+' : ''}${t.num(s.followers7)}`, t('this week'), null],
@@ -45,7 +45,7 @@ export default function StudioHome() {
         <RefreshWhile active={busy} ms={3000} />
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title">{t('Welcome, {name}', { name })}</h1>
-          <span className="lf-caption">{converting ? t('Your draft is saved. Fill in the rest while the model converts.') : t('Let’s put your first work online. It takes about 3 minutes, and nothing is public until you publish.')}</span>
+          <span className="lf-caption">{converting ? t('Your draft is saved. Fill in the rest while the 3D view gets ready.') : t('Let’s put your first work online. It takes about 3 minutes, and nothing is public until you publish.')}</span>
         </div>
         <GettingStarted gs={gs} first={first} samples={samples} conversion={c} onTour={tour} />
       </div>
@@ -72,7 +72,7 @@ export default function StudioHome() {
         <div className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-stack" aria-label={t('Continue working')} style={{ gap: 12 }}>
             <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Continue working')}</h2><Link href="/studio/projects" className="lf-row lf-caption" style={{ gap: 4 }}>{t('All works')} <ArrowRight size={14} /></Link></div>
-            {work.length === 0 ? <EmptyState icon={<Box size={20} />} title={t('Nothing in progress')} description={t('Start a work, add photos, and upload a model from Studio, LDraw or Litor.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
+            {work.length === 0 ? <EmptyState icon={<Box size={20} />} title={t('Nothing in progress')} description={t('Start a work, add photos, and upload a model from BrickLink Studio or LDraw.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
               : work.map((w) => (
                 <div key={w.id} className="lf-sd__work">
                   <span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{w.thumb && <img src={w.thumb} alt="" />}</span>
@@ -94,14 +94,14 @@ export default function StudioHome() {
               <ConversionSteps c={c} short />
               {c.status === 'failed' && c.failure && <Alert tone="danger" title={c.failure.message} />}
               <div className="lf-row lf-row--between"><span className="lf-caption">{c.status === 'failed' ? t('Nothing was published. Your current version stays as it is.') : t('{eta} · you can leave this page', { eta: eta(c, t) ?? t('Almost there') })}</span>
-                <Link href={`/studio/projects/${c.projectId}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>{t('Open versions')} <ArrowRight size={14} /></Link></div>
+                <Link href={`/studio/projects/${c.projectId}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>{t('See versions')} <ArrowRight size={14} /></Link></div>
             </section>
           )}
         </div>
 
         <section className="lf-panel lf-stack" aria-label={t('Recent 3D comments')} style={{ gap: 14, alignSelf: 'flex-start' }}>
           <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Recent 3D comments')}</h2><span className="lf-caption">{review ? t('{n} need review after a model update', { n: review }) : t('Comments pinned to parts of your models')}</span></div>
-          {recent.length === 0 ? <p className="lf-caption">{t('Nothing open. Pinned 3D comments on your works show up here.')}</p> : recent.map((f) => (
+          {recent.length === 0 ? <p className="lf-caption">{t('Nothing to resolve. 3D comments pinned on your works show up here.')}</p> : recent.map((f) => (
             <Link key={f.commentId} href={`/studio/feedback?c=${f.commentId}${f.status === 'needs_review' ? '&status=needs_review' : ''}`} className="lf-sd__pin">
               <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
               <div className="lf-grow lf-stack" style={{ gap: 4, minWidth: 0 }}>
@@ -111,7 +111,7 @@ export default function StudioHome() {
               </div>
             </Link>
           ))}
-          <LinkButton href="/studio/feedback" full trailing={<ArrowRight size={16} />}>{t('Open Feedback Manager')}</LinkButton>
+          <LinkButton href="/studio/feedback" full trailing={<ArrowRight size={16} />}>{t('Go to Feedback')}</LinkButton>
         </section>
       </div>
     </div>

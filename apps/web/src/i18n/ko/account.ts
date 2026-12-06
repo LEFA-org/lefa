@@ -366,7 +366,7 @@ export const account: Catalog = {
   'Lefa can see which parts are hidden inside ({pieces}), so it can plan them in any colour.': 'Lefa가 안쪽에 숨은 부품({pieces})을 알 수 있어서, 그 부품은 아무 색으로나 계획해요.',
   'This model version can’t show hidden parts yet': '이 모델 버전은 아직 숨은 부품을 보여 주지 못해요',
   'Not linked to a 3D model': '3D 모델과 연결되지 않음',
-  'Upload the model again from Litor to find parts hidden inside.': 'Litor에서 모델을 다시 올리면 안쪽에 숨은 부품을 찾아요.',
+  'Upload the model again to find parts hidden inside.': '모델을 다시 올리면 안쪽에 숨은 부품을 찾아요.',
   'Lists made from a work’s parts can plan hidden parts in any colour.': '작품 부품으로 만든 목록은 숨은 부품을 아무 색으로나 계획할 수 있어요.',
   'This list is planned by part and colour.': '이 목록은 부품과 색 그대로 계획해요.',
   'Make a plan': '계획 만들기',

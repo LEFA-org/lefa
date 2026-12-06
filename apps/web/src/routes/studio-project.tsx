@@ -1,12 +1,14 @@
-import { AlertTriangle, Archive, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, CircleHelp, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
-import { Alert, Breadcrumb, Button, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
+import { Alert, Breadcrumb, Button, IconButton, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
+import { dismissHint } from '@/actions/settings';
 import { saveExternalLinks } from '@/actions/external-links';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
 import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { VisibilityChoice } from '@/components/studio/VisibilityChoice';
 import { ShareButton } from '@/components/ShareButton';
+import { SpotlightTour, type TourStep } from '@/components/SpotlightTour';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
@@ -28,6 +30,7 @@ import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Tag } from '@/ui';
 import { viewerRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import type { load } from '@api/loaders/studio-project';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project');
@@ -65,16 +68,27 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
 /** 부품 맞추기 줄 (05-07): litor-pack이 센 그대로. 셀 수 없는 예전 변환본이면 그렇다고 말한다 */
 function matchLine(t: T, v: { partCount: number | null; capabilities: { partSelection: boolean } | null; unmatched: { undrawn: number; skipped: { count: number }[] } | null }) {
   const n = v.partCount ?? 0; const u = v.unmatched;
-  if (!u) return v.capabilities?.partSelection ? t('{parts} · unmatched parts weren’t counted for this version', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched · not counted for this version');
+  if (!u) return v.capabilities?.partSelection ? t('{parts} · converted before Lefa counted bricks without a 3D shape', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched to parts · this version didn’t count how many');
   const skipped = u.skipped.reduce((a, s) => a + s.count, 0);
   const left = skipped ? ` · ${t('{parts} left out', { parts: t.plural(skipped, 'unknown part') })}` : '';
-  return `${t('{done} of {n} parts mapped', { done: n - u.undrawn, n })}${left}`;
+  return `${t('{done} of {n} parts can be selected', { done: n - u.undrawn, n })}${left}`;
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
-  const router = useRouter(); const { toast } = useToast(); const t = useT();
+  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor;
+  // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
+  const [touring, setTouring] = useState(false);
+  useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const tourSteps: TourStep[] = [
+    { target: '#se-tab-overview', title: t('Overview'), body: t('The basics: title, description, cover and photos. This is what people see first.') },
+    { target: '#se-tab-showcase', title: t('Showcase'), body: t('Upload the 3D model and choose how it looks: starting view, background and auto-rotate.') },
+    { target: '#se-tab-parts', title: t('Parts'), body: t('Lefa reads the parts list from your model. Check the lines it isn’t sure about, then export a Wanted list.') },
+    { target: '#se-tab-links', title: t('Links'), body: t('Add where people can get the instructions or buy the build: your shop, Rebrickable or a free download.') },
+    { target: '#se-tab-publish', title: t('Publish'), body: t('Choose who can see this work, then publish it. A draft stays private until you do.') },
+    { target: '.lf-se__savebar', title: t('Save changes'), body: t('Changes in Overview, Showcase and Links are saved together here.') },
+  ];
   const latest = versions[0] ?? null;
   const busy = versions.some((r) => r.status === 'uploaded' || r.status === 'converting');
   const ready = versions.filter((r) => r.status === 'ready');
@@ -214,6 +228,7 @@ export default function EditProject() {
   return (
     <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
       <RefreshWhile active={busy} ms={3000} />
+      <SpotlightTour open={touring} steps={tourSteps} label={t('Work editor tour')} onClose={() => { setTouring(false); void dismissHint('work_tour'); }} />
       <form id={FORM} ref={form} onSubmit={(e) => { e.preventDefault(); saveAll(); }} hidden />
       {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
@@ -221,6 +236,7 @@ export default function EditProject() {
         {/* 휴대폰 (WEM01-03): ← 제목 · 상태 */}
         <div className="lf-se__mhead"><Link href="/studio/projects" aria-label={t('Back to works')} className="lf-iconlink"><ArrowLeft size={20} /></Link><b className="lf-clamp1">{p.title}</b></div>
         <div className="lf-row lf-se__headtools">
+          <IconButton variant="ghost" size="sm" aria-label={t('Tour this page')} title={t('Tour this page')} icon={<CircleHelp size={16} />} onClick={() => setTouring(true)} />
           <StatusTag status={p.status} />{pending && <Tag color="warning" dot>{t.plural(pending.count, 'unpublished change')}</Tag>}
           <Tag color="neutral" dot={false} className="lf-hide-mobile">{published ? t(p.visibility === 'unlisted' ? 'Link-only' : 'Public') : t('Private')}</Tag>
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
@@ -273,7 +289,7 @@ export default function EditProject() {
                 <dt>{t('Last saved')}</dt><dd>{agoText(t, p.updatedAt)}</dd>
                 {pending && <><dt>{t('Not published')}</dt><dd data-tone="warning">{t.plural(pending.count, 'change')}</dd></>}
               </dl>
-              {published && <p className="lf-caption">{t('Photos, the cover and the instructions PDF go live when you publish changes. Text fields and settings save with Save changes.')}</p>}
+              {published && <p className="lf-caption">{t('New photos, the cover and the instructions PDF reach visitors when you publish changes. Text and settings are saved when you press Save changes.')}</p>}
               <Button fullWidth onClick={() => goTab('publish')}>{t('Go to Publish')}</Button>
             </section>
           </aside>
@@ -296,11 +312,11 @@ export default function EditProject() {
                 <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. The view you set here is what visitors see first.')}</p>
               </div>
             ) : !sel && !busy && (
-              <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No 3D model yet')}</b><span className="lf-caption">{t('Upload a Studio, LDraw or Litor file below. Photos alone are fine too — this tab is only for the 3D view.')}</span></div>
+              <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No 3D model yet')}</b><span className="lf-caption">{t('Upload a BrickLink Studio or LDraw file below. Photos alone are fine too — this tab is only for the 3D view.')}</span></div>
             )}
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
               <div className="lf-row lf-row--between">
-                <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2><p className="lf-caption">{t('3D view and part selection come from the conversion result.')}</p></div>
+                <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2><p className="lf-caption">{t('What works in 3D depends on how well we could read your file.')}</p></div>
                 <Link href={`/studio/projects/${p.id}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>{t('Manage versions')} <ArrowRight size={14} /></Link>
               </div>
               {latest && (latest.status === 'uploaded' || latest.status === 'converting' || latest.status === 'failed') && (
@@ -318,13 +334,13 @@ export default function EditProject() {
                     <Term k="version">{''}</Term><NativeSelect aria-label={t('Version')} value={sel.id} onChange={(e) => setShown(e.target.value)} className="lf-se__ver">
                       {ready.map((r) => <option key={r.id} value={r.id}>v{r.number}{r.isCurrent ? ` · ${t('current')}` : ''}{r.label ? ` — ${r.label}` : ''}</option>)}
                     </NativeSelect>
-                    {sel.isCurrent ? <Tag color="success" dot>{published ? t('Published') : t('Ready')}</Tag> : <Tag color="neutral">{t('Snapshot')}</Tag>}
+                    {sel.isCurrent ? <Tag color="success" dot>{published ? t('Published') : t('Ready')}</Tag> : <Tag color="neutral">{t('Not current')}</Tag>}
                   </div>
                   <div className="lf-se__caps">
                     {([
-                      [t('3D view'), sel.capabilities?.view3d ? t('Converted to GLTF') : t('Not available for this file'), !!sel.capabilities?.view3d],
+                      [t('3D view'), sel.capabilities?.view3d ? t('Viewable in the browser') : t('Not available for this file'), !!sel.capabilities?.view3d],
                       [t('Part selection'), matchLine(t, sel), !!sel.capabilities?.partSelection],
-                      [t('3D comments'), !p.permissions.allow3dComments ? t('Turned off in Publish') : sel.capabilities?.partSelection ? t('Pins attach to parts') : t('Needs part selection'), !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
+                      [t('3D comments'), !p.permissions.allow3dComments ? t('Turned off in Publish') : sel.capabilities?.partSelection ? t('Comments can be pinned to single parts') : t('Works only when parts can be selected'), !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
                     ] as const).map(([name, d, on]) => (
                       <div key={name} className="lf-se__cap"><div><div className="lf-se__rowtitle">{name}</div><div className="lf-caption">{d}</div></div>{on ? <Tag color="success" dot>{t('Available')}</Tag> : <Tag color="neutral" dot>{t('Off')}</Tag>}</div>
                     ))}
@@ -334,10 +350,12 @@ export default function EditProject() {
                 </>
               )}
               <ModelUpload projectId={p.id} first={versions.length === 0} />
-              <div className="lf-se__litor">
-                <div><div className="lf-row" style={{ gap: 8 }}><span className="lf-se__rowtitle">{t('Open in Litor')}</span><Tag color="neutral">{t('Soon')}</Tag></div><div className="lf-caption">{t('Edit this model in the Litor desktop app · compatible models only')}</div></div>
-                <Button size="sm" variant="ghost" disabled>{t('Open in Litor')}</Button>
-              </div>
+              {litorUi && (
+                <div className="lf-se__litor">
+                  <div><div className="lf-row" style={{ gap: 8 }}><span className="lf-se__rowtitle">{t('Open in Litor')}</span><Tag color="neutral">{t('Soon')}</Tag></div><div className="lf-caption">{t('Edit this model in the Litor desktop app · compatible models only')}</div></div>
+                  <Button size="sm" variant="ghost" disabled>{t('Open in Litor')}</Button>
+                </div>
+              )}
             </section>
           </div>
           <aside className="lf-stack lf-se__side" aria-label={t('Showcase settings')} role="region">
@@ -421,7 +439,7 @@ export default function EditProject() {
                 <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Sale status')}</h2>
                 <p className="lf-caption"><b>{t('Free.')}</b> {t('The page gives the files or instructions away.')}</p>
                 <p className="lf-caption"><b>{t('Paid.')}</b> {t('The seller charges for it.')}</p>
-                <p className="lf-caption"><b>{t('Not for sale.')}</b> {t('You only show the build; the link is for reading or following.')}</p>
+                <p className="lf-caption"><b>{t('Not for sale.')}</b> {t('You only show the build here. The link is for reading more or following you.')}</p>
               </section>
             </aside>
           )}
@@ -458,7 +476,7 @@ export default function EditProject() {
               </>}
             </div>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Visibility and permissions')}>
-              <div><h2 className="lf-h2">{t('Rights & permissions')}</h2><p className="lf-caption">{t('Showing your work on Lefa is the only thing it allows by default. Everything else is your choice, one by one.')}</p></div>
+              <div><h2 className="lf-h2">{t('Rights & permissions')}</h2><p className="lf-caption">{t('By default, people can only view your work on Lefa. You choose everything else, one setting at a time.')}</p></div>
               <PermissionFields p={p.permissions} form={FORM} />
             </section>
             <section className="lf-se__danger" aria-label={t('Delete work')}>

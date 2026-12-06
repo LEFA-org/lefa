@@ -25,7 +25,7 @@ describe('checkLinkUrl', () => {
       expect(err(raw), raw).toBe('Use the site’s name, not an IP address.');
     for (const raw of ['https://localhost/', 'https://foo.localhost/', 'https://printer.local/', 'https://intranet/', 'https://db.internal/', 'https://router.lan', 'https://x.home.arpa/'])
       expect(err(raw), raw).toBe('This address is on a private network, so it can’t be added.');
-    expect(err('https://gumroad.com:8443/l/x')).toBe('Links can’t use a custom port.');
+    expect(err('https://gumroad.com:8443/l/x')).toBe('Links can’t include a port number, like :8080. Remove it and try again.');
     expect(checkLinkUrl('https://gumroad.com:443/l/x')).toMatchObject({ ok: true, url: 'https://gumroad.com/l/x' }); // 기본 포트는 지운다
   });
 

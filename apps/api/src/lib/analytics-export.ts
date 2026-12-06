@@ -45,7 +45,7 @@ export function analyticsCsv(d: Data, today = new Date().toISOString().slice(0, 
     for (const r of s.rows) pair(section, SOURCE_NAME[r.key] ?? r.key, r);
     if (s.grouped) row(section, 'Other sites, grouped', `${s.grouped.count} sites with fewer than 5 visits each`, s.grouped.n);
     if (s.unknown.n || s.unknown.prev) pair(section, 'Unknown source', s.unknown);
-    if (s.hidden) note('Some visits aren’t shown: they came from sites too few to show even as a group.');
+    if (s.hidden) note('Some visits aren’t shown. Too few came from those sites to show, even added together.');
   };
   type Ctr = NonNullable<Data['countries']>;
   const countries = (c: Ctr) => {
@@ -53,7 +53,7 @@ export function analyticsCsv(d: Data, today = new Date().toISOString().slice(0, 
     for (const r of c.rows) pair('Countries', r.key, r, 'ISO country code');
     if (c.grouped) row('Countries', 'Countries, grouped', `${c.grouped.count} countries with fewer than 5 visits each`, c.grouped.n);
     if (c.notKnown.n || c.notKnown.prev) pair('Countries', 'Not known', c.notKnown);
-    if (c.hidden) note('Some visits aren’t shown: they came from countries too few to show even as a group.');
+    if (c.hidden) note('Some visits aren’t shown. Too few came from those countries to show, even added together.');
   };
   const series = (section: string, s: { day: string; n: number; prev: number }[]) => { for (const x of s) row(section, x.day, '', x.n, x.prev); };
   type Items = NonNullable<Data['works']>['items'];

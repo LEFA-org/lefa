@@ -1,0 +1,14 @@
+/* 둘러보기 (components/SpotlightTour): 어둡게 가리고 한 곳만 비춘다 + 설명 카드 */
+.lf-spot { position: fixed; inset: 0; z-index: 1000; }
+.lf-spot__shield { position: absolute; inset: 0; background: transparent; } /* 뒤의 화면을 누르지 못하게 */
+.lf-spot__hole { position: fixed; border-radius: 10px; pointer-events: none; box-shadow: 0 0 0 100vmax rgba(8, 8, 10, 0.62); outline: 2px solid var(--color-border-focus); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .lf-spot__hole { transition: top .22s ease, left .22s ease, width .22s ease, height .22s ease; }
+}
+.lf-spot__card { position: fixed; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; background: var(--color-bg-surface-1); color: var(--color-text-primary); border: 1px solid var(--color-border-default); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+.lf-spot__body { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-text-secondary); }
+.lf-spot__foot { gap: 8px; margin-top: 4px; }
+/* 휴대폰: 카드는 아래에 붙은 시트로 (비추는 곳이 카드에 가리지 않게 위로 올려 둔다) */
+@media (max-width: 640px) {
+  .lf-spot__card { left: 12px !important; right: 12px; width: auto !important; top: auto !important; bottom: 12px !important; }
+}

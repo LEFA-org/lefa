@@ -7,13 +7,12 @@ import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
 import { countryOptions } from '@/components/SettingsForms';
 import { shareLink } from '@/components/ShareButton';
-import { CollectionsOrder, FeaturedEditor, LinksEditor, PortfolioPreview, WorksOrder, type LinkRow } from '@/components/studio/Portfolio';
+import { FeaturedEditor, LinksEditor, PortfolioPreview, WorksOrder, type LinkRow } from '@/components/studio/Portfolio';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
-import { byOrder } from '@api/lib/order';
 import { flagOf } from '@api/lib/countries';
 import { checkLinkUrl } from '@api/lib/link-policy';
 import { profileHref } from '@api/lib/view';
@@ -24,7 +23,7 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Portfolio');
 
 type Data = Awaited<ReturnType<typeof load>>;
-type Draft = { displayName: string; handle: string; bio: string; country: string; links: LinkRow[]; featured: string[]; worksSort: 'recent' | 'custom'; worksOrder: string[]; collectionOrder: string[] };
+type Draft = { displayName: string; handle: string; bio: string; country: string; links: LinkRow[]; featured: string[]; worksSort: 'recent' | 'custom'; worksOrder: string[] };
 
 /**
  * 작품 순서: 공개 작품 전부를 들고 있고, 목록에는 고정하지 않은 것만 보인다 (고정을 풀면 제자리로 돌아온다).
@@ -41,7 +40,7 @@ function draftOf(d: Data): Draft {
   return {
     displayName: d.profile.displayName, handle: d.profile.handle ?? '', bio: d.profile.bio, country: d.profile.country ?? '',
     links: d.profile.links.map((l, i) => ({ ...l, key: i })), featured: d.profile.featured,
-    worksSort: d.profile.worksSort, worksOrder: initialOrder(d), collectionOrder: d.collections.map((c) => c.id),
+    worksSort: d.profile.worksSort, worksOrder: initialOrder(d),
   };
 }
 
@@ -53,7 +52,7 @@ function useImageFile() {
   return { file, url, setFile };
 }
 
-const SECTION_OF: [keyof Draft, string][] = [['displayName', 'Profile'], ['handle', 'Profile'], ['bio', 'Profile'], ['country', 'Profile'], ['links', 'Links'], ['featured', 'Featured works'], ['worksSort', 'Order of works'], ['worksOrder', 'Order of works'], ['collectionOrder', 'Collections']];
+const SECTION_OF: [keyof Draft, string][] = [['displayName', 'Profile'], ['handle', 'Profile'], ['bio', 'Profile'], ['country', 'Profile'], ['links', 'Links'], ['featured', 'Featured works'], ['worksSort', 'Order of works'], ['worksOrder', 'Order of works']];
 
 /**
  * Studio › Portfolio (Figma PF01 · PF02 · PFM01 · PFM02): 공개 프로필에 보이는 것을 한 화면에서 고치고 한 번에 저장한다 (actions/settings의 saveProfile).
@@ -80,7 +79,6 @@ export default function StudioPortfolio() {
   const works = d.works;
   const byId = new Map(works.map((w) => [w.id, w]));
   const order = draft.worksOrder.filter((id) => !draft.featured.includes(id));
-  const collections = byOrder(d.collections, draft.collectionOrder);
   const validLinks = draft.links.flatMap((l) => { const c = checkLinkUrl(l.url); return c.ok ? [{ kind: l.kind, label: l.label.trim() || c.host.replace(/^www\./, ''), url: c.url }] : []; });
   const handle = draft.handle.trim().replace(/^@/, '');
   const publicPath = profileHref({ id: d.me.id, handle: saved.handle || null });
@@ -100,14 +98,13 @@ export default function StudioPortfolio() {
     if (cover.file) f.set('cover', cover.file);
     f.set('featuredSent', '1'); for (const id of draft.featured) f.append('featured', id);
     f.set('worksSent', '1'); f.set('worksSort', draft.worksSort); for (const id of order) f.append('worksOrder', id);
-    f.set('collectionsSent', '1'); for (const c of collections) f.append('collectionOrder', c.id);
     guard.markSaving();
     start(async () => {
       const r: SettingsState = await saveProfile(undefined, f).catch(() => ({ error: 'Couldn’t save. Check your connection and try again.' }));
       guard.done();
       if (!r?.ok) { const why = r?.error ?? 'Couldn’t save. Check your connection and try again.'; setFailed(why); toast({ title: t(why), tone: 'danger' }); return; }
       setFailed(null);
-      const next = { ...draft, handle, collectionOrder: collections.map((c) => c.id) };
+      const next = { ...draft, handle };
       setSaved(next); setDraft(next); avatar.setFile(null); cover.setFile(null);
       toast({ title: t('Portfolio saved'), tone: 'success' });
       router.refresh();
@@ -127,7 +124,7 @@ export default function StudioPortfolio() {
         {view === 'links'
           ? <IconButton variant="ghost" size="md" icon={<ChevronLeft size={20} />} aria-label={t('Back to Portfolio')} onClick={() => setView('main')} />
           : <Link href="/studio" className="lf-pf-mhead__back" aria-label={t('Back to Studio')}><ChevronLeft size={20} /></Link>}
-        <h1 className="lf-pf-mhead__title">{view === 'links' ? t('Links and featured') : t('Portfolio')}</h1>
+        <h1 className="lf-pf-mhead__title">{view === 'links' ? t('Links and featured works') : t('Portfolio')}</h1>
         <Link href={publicPath} className="lf-pf-mhead__eye" aria-label={t('View public page')}><Eye size={20} /></Link>
       </div>
       <header className="lf-row lf-row--between lf-row--wrap lf-pf-head" style={{ alignItems: 'flex-end' }}>
@@ -179,14 +176,13 @@ export default function StudioPortfolio() {
 
           {/* 휴대폰: 링크 · 대표 작품은 다음 화면 */}
           <button type="button" className="lf-pf-next" data-pf-view="main" onClick={() => { setView('links'); scrollTo({ top: 0 }); }}>
-            <span className="lf-stack" style={{ gap: 2, alignItems: 'flex-start' }}><b>{t('Links and featured')}</b><span className="lf-caption">{t('{links} links · {featured} featured', { links: draft.links.length, featured: draft.featured.length })}</span></span>
+            <span className="lf-stack" style={{ gap: 2, alignItems: 'flex-start' }}><b>{t('Links and featured works')}</b><span className="lf-caption">{t('{links} links · {featured} featured', { links: draft.links.length, featured: draft.featured.length })}</span></span>
             <ChevronRight size={18} aria-hidden />
           </button>
 
           <LinksEditor rows={draft.links} onChange={(r) => set('links', r)} errors={errors} onErrors={setErrors} nextKey={() => keys.current++} />
           <FeaturedEditor works={works} featured={draft.featured} onChange={(ids) => set('featured', ids)} />
           <WorksOrder works={works} sort={draft.worksSort} onSort={(s) => set('worksSort', s)} order={order} onOrder={(ids) => set('worksOrder', [...ids, ...draft.worksOrder.filter((id) => draft.featured.includes(id))])} />
-          <CollectionsOrder list={collections} onOrder={(ids) => set('collectionOrder', ids)} />
         </div>
       </div>
 

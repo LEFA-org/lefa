@@ -17,7 +17,7 @@ export const meta = () => studioTitle('Link one post');
 
 const WORKS: [typeof Play, string, string][] = [
   [Play, 'YouTube · Vimeo', 'Play on your work page'], [Camera, 'Instagram · Flickr', 'Shown as a link to the post'],
-  [Blocks, 'Rebrickable', 'Shown as a link to the MOC; its parts list comes from a CSV'], [Globe, 'Other pages', 'Shown as a link with the page title'],
+  [Blocks, 'Rebrickable', 'Shown as a link to the MOC. You can add its parts list from a CSV file.'], [Globe, 'Other pages', 'Shown as a link with the page title'],
 ];
 
 // IMP-15 링크 하나 (06-22, WORKS의 문장은 그릴 때 t()로): 링크만 남긴다 — 새 초안이나 내 작품의 출처로. 사진 · 영상은 복제하지 않는다
@@ -87,11 +87,11 @@ export default function ImportLink() {
             {mode === 'existing' && projects.length > 0 && (
               <NativeSelect aria-label={t('Work')} value={projectId} onChange={(e) => setProjectId(e.currentTarget.value)}>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NativeSelect>
             )}
-            {mode === 'new' && <span className="lf-caption">{t('The draft takes the link’s title. Add photos and details in Studio.')}</span>}
+            {mode === 'new' && <span className="lf-caption">{t('The draft is named after the linked page. Add photos and details in Studio.')}</span>}
           </section>
         </div>
-        <aside className="lf-panel lf-stack" style={{ gap: 12, padding: 20, alignSelf: 'start' }} aria-label={t('What links do')}>
-          <b>{t('What links do')}</b>
+        <aside className="lf-panel lf-stack" style={{ gap: 12, padding: 20, alignSelf: 'start' }} aria-label={t('How links show up')}>
+          <b>{t('How links show up')}</b>
           {WORKS.map(([Icon, k, s]) => <div key={k} className="lf-row" style={{ gap: 10, alignItems: 'flex-start', flexWrap: 'nowrap' }}><Icon size={16} className="lf-muted" style={{ marginTop: 2 }} /><span className="lf-stack" style={{ gap: 2 }}><span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-caption">{t(s)}</span></span></div>)}
           <span className="lf-caption" style={{ color: 'var(--color-text-tertiary)' }}>{t('To bring photos over, upload your Instagram archive or the photo files instead.')}</span>
         </aside>
