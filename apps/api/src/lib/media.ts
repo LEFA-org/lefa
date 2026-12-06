@@ -9,7 +9,8 @@ import { put } from './storage';
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-export type SaveResult = { ok: true; id: string; key: string } | { ok: false; error: string };
+/** info: 동영상이면 파일 머리에서 읽은 코덱 · 크기 · 길이 (Media Lab의 내보내기 확인이 쓴다) */
+export type SaveResult = { ok: true; id: string; key: string; info?: { codec: string | null; width: number | null; height: number | null; durationS: number | null } } | { ok: false; error: string };
 
 export type CheckedImage = { name: string; bytes: Buffer; width: number; height: number; mime: string; ext: string };
 
@@ -70,7 +71,8 @@ export async function saveMedia(ownerId: string, file: File, durationS: number |
   await put(key, bytes);
   const [m] = await db.insert(media).values({ ownerId, kind: 'video', storageKey: key, mime: `video/${ext}`, bytes: bytes.length, width: size?.width || null, height: size?.height || null,
     durationS: seconds && seconds > 0 ? seconds : null, posterMediaId: posterId }).returning({ id: media.id });
-  return { ok: true, id: m!.id, key };
+  const codec = info?.format === 'mp4' ? info.video?.codec ?? null : info?.format === 'webm' ? info.codec : null;
+  return { ok: true, id: m!.id, key, info: { codec, width: size?.width || null, height: size?.height || null, durationS: seconds && seconds > 0 ? seconds : null } };
 }
 
 /** 설명서 PDF (media.kind = document) */

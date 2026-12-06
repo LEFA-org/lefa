@@ -46,6 +46,30 @@ export async function duplicateMediaProject(id: string, suffix?: string) {
   return r;
 }
 
+/** 있는 프로젝트에 사진 · 영상(로고면 role='logo') 더하기 — 폼은 lib/media-projects addProjectAssets */
+export async function addMediaProjectAssets(id: string, form: FormData) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.addProjectAssets(v.id, id, form);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 프로젝트에서 파일 하나 빼기 (영상에서 쓰고 있으면 IN_USE) */
+export async function removeMediaProjectAsset(id: string, assetId: string) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.removeProjectAsset(v.id, id, assetId);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 로고 정하기 (assetId) · 풀기 (null) */
+export async function setMediaProjectLogo(id: string, assetId: string | null) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.setProjectLogo(v.id, id, assetId);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
 export async function deleteMediaProject(id: string) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.deleteProject(v.id, id);

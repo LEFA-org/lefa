@@ -12,8 +12,10 @@ import { fitInside, type Size } from '@api/lib/media-layout';
 import { assemblyStep } from '@api/lib/media-quick';
 import { evaluate, safeZoneRect, sceneAt, sortedScenes, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
 
+import '@/styles/media-w1b.css';
+
 type Render = typeof import('@/lib/media/render');
-export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null };
+export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null };
 export type PreviewHandle = { seek: (frame: number) => void; pause: () => void };
 type Props = { snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean };
 
@@ -36,6 +38,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
   const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
   const images = useRef(new Map<string, HTMLImageElement>()); const [imgTick, setImgTick] = useState(0);
+  const videos = useRef(new Map<string, HTMLVideoElement>());
   const format = useMemo(() => formatter(t), [t]);
   const output = useMemo(() => { const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect]; return { width: w, height: h }; }, [snapshot.aspect]);
   const last = Math.max(0, snapshot.durationFrames - 1);
@@ -70,7 +73,14 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
       const url = files[a.id]?.url; if (a.kind !== 'image' || !url || images.current.has(a.id)) continue;
       const img = new Image(); img.onload = () => setImgTick((n) => n + 1); img.src = url; images.current.set(a.id, img);
     }
+    // 영상 장면: 화면 밖 video 요소 — 프레임마다 evaluate가 정한 원본 시각으로 옮기고, 옮겨지면 다시 그린다
+    for (const a of snapshot.assets) {
+      const url = files[a.id]?.url; if (a.kind !== 'video' || !url || videos.current.has(a.id)) continue;
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onloadeddata = v.onseeked = () => setImgTick((n) => n + 1); v.src = url; videos.current.set(a.id, v);
+    }
   }, [snapshot.assets, files]);
+  useEffect(() => () => { for (const v of videos.current.values()) { v.removeAttribute('src'); v.load(); } }, []);
 
   // 상자 크기: 출력 비율 그대로, 쓸 수 있는 칸 안에서
   useEffect(() => {
@@ -84,7 +94,8 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   }, [output]);
 
   // 이 프레임
-  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format }), [snapshot, f, model, modelId, format]);
+  const mediaFrames = useMemo(() => Object.fromEntries(Object.entries(files).filter(([, x]) => x.kind === 'video' && x.durationS).map(([id, x]) => [id, x.durationS! * snapshot.fps])), [files, snapshot.fps]);
+  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames }), [snapshot, f, model, modelId, format, mediaFrames]);
   const evRef = useRef(ev); evRef.current = ev;
 
   const draw = () => {
@@ -96,10 +107,13 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
     ctx.clearRect(0, 0, s.width, s.height); bg.paint(ctx, s);
     if (e.kind === 'media') {
       const img = e.media?.assetId ? images.current.get(e.media.assetId) : null;
-      if (img?.complete && img.naturalWidth) {
-        const k = Math.max(s.width / img.naturalWidth, s.height / img.naturalHeight) * (e.media?.zoom ?? 1);
-        const w = img.naturalWidth * k, h = img.naturalHeight * k;
-        ctx.drawImage(img, (s.width - w) / 2, (s.height - h) / 2, w, h);
+      const vid = e.media?.assetId && e.media.video ? videos.current.get(e.media.assetId) : null;
+      if (vid && e.media?.video && Math.abs(vid.currentTime - e.media.video.seconds) > 1 / 60 && !vid.seeking) vid.currentTime = e.media.video.seconds;
+      const src = img?.complete && img.naturalWidth ? { el: img, w: img.naturalWidth, h: img.naturalHeight } : vid && vid.readyState >= 2 && vid.videoWidth ? { el: vid, w: vid.videoWidth, h: vid.videoHeight } : null;
+      if (src) {
+        const k = (e.media?.fit === 'fit' ? Math.min : Math.max)(s.width / src.w, s.height / src.h) * (e.media?.zoom ?? 1);
+        const w = src.w * k, h = src.h * k;
+        ctx.drawImage(src.el, (s.width - w) / 2, (s.height - h) / 2, w, h);
       }
     } else if (model && gl) {
       model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' });
@@ -151,6 +165,12 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
           <div ref={host} className="lf-mq-preview__gl" aria-hidden />
           {grid && <span className="lf-mq-preview__grid" aria-hidden />}
           {safeZone && <span className="lf-mq-preview__safe" aria-hidden style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%` }} />}
+          {ev?.overlays.filter((o) => o.kind !== 'text' && o.box).map((o) => (
+            <span key={o.clipId} className="lf-mw1b-qel" data-shape={o.kind === 'shape' ? o.shape ?? 'rect' : undefined} aria-hidden
+              style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity }}>
+              {o.kind === 'image' && o.assetId && files[o.assetId]?.url && <img src={files[o.assetId]!.url!} alt="" />}
+            </span>
+          ))}
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
               <li key={o.clipId} style={{

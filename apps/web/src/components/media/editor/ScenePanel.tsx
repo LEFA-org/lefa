@@ -12,6 +12,7 @@ import {
   type MediaBackground, type MediaTemplateSlug, type ProjectSnapshot, type Scene, type TransitionType,
 } from '@api/lib/media-scene';
 import { clock } from './time';
+import { MediaClipFields } from './MediaClipFields';
 import type { EditorOp, EditorPanelProps, EditorSelection } from './panels';
 
 export const TRANSITION_NAME: Record<TransitionType, string> = { cut: 'Cut', fade: 'Fade', 'cross-dissolve': 'Dissolve', slide: 'Slide', zoom: 'Zoom' };
@@ -31,7 +32,7 @@ export function panelScene(s: ProjectSnapshot, sel: EditorSelection, frame: numb
 /** "Elephant v4" · 사진 이름 (작품에서 가져온 사진은 이름이 없다 → "Photo 2") */
 export const choiceName = (t: T, c: AssetChoice, all: AssetChoice[]) => c.kind === 'model'
   ? (c.version ? t('{name} v{n}', { name: c.name, n: c.version }) : c.name)
-  : c.name || t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 });
+  : c.name || (c.kind === 'video' ? t('Video {n}', { n: all.filter((x) => x.kind === 'video').indexOf(c) + 1 }) : t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 }));
 
 export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, compact }: EditorPanelProps) {
   const t = useT(); const uid = useId(); const view = useContext(SceneViewContext);
@@ -104,6 +105,8 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
           </div>
           {sourceItem?.kind === 'model' && <p className="lf-caption lf-mle-scn-note">{sourceItem.version ? t('A read-only copy of v{n}. Your work isn’t changed.', { n: sourceItem.version }) : t('A read-only copy. Your work isn’t changed.')}</p>}
           {sourceItem?.kind === 'image' && sourceItem.url && <img className="lf-mle-scn-thumb" src={sourceItem.url} alt="" />}
+          {sourceItem?.kind === 'video' && sourceItem.poster && <img className="lf-mle-scn-thumb" src={sourceItem.poster} alt="" />}
+          {sc.kind === 'media' && sourceItem && sourceItem.kind !== 'model' && <MediaClipFields snapshot={s} scene={sc} video={sourceItem.kind === 'video'} durationS={sourceItem.durationS ?? null} dispatch={dispatch} />}
         </> : <p className="lf-caption lf-mle-scn-note">{t('This project has no 3D model or photos ready yet.')}</p>}
       </section>
 

@@ -3,11 +3,14 @@
 import type { MediaAspect } from '../media-config';
 import type { ProjectSnapshot } from '../media-scene/schema';
 import type { ExportCapability } from './capability';
-import type { ExportAssetKind, ExportAssetStatus, ExportCheckInput, ExportFormatChoice } from './checks';
+import type { ClipInfo, ExportAssetKind, ExportAssetStatus, ExportCheckInput, ExportFormatChoice } from './checks';
+import { mediaClipOf } from '../media-scene/media-clip';
 import type { ExportQuality } from './config';
 
 /** 서버가 넘기는 프로젝트 파일 (lib/media-export-jobs ExportAsset과 같은 모양) */
-export type SnapshotAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; status: 'ready' | 'pending' | 'failed' };
+export type SnapshotAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; status: 'ready' | 'pending' | 'failed';
+  /** 영상이면 (알 때만) 코덱 · 크기 · 길이(초) */
+  codec?: string | null; width?: number | null; height?: number | null; durationS?: number | null };
 export type CheckContext = {
   aspect: MediaAspect;
   requested: { format: ExportFormatChoice; quality: ExportQuality; fps: number };
@@ -34,7 +37,11 @@ export function checkInput(s: ProjectSnapshot, c: CheckContext): ExportCheckInpu
   for (const a of c.assets) if (a.kind === 'model' && a.status !== 'ready') used.add(a.id);
   const assets = [...used].map((id) => {
     const a = byId.get(id);
-    return { id, kind: (a?.kind ?? kindOf.get(id) ?? 'image') as ExportAssetKind, status: a ? STATUS[a.status] : 'missing' as const, name: a?.name ?? '' };
+    const clip: ClipInfo = a?.kind === 'video' ? {
+      codec: a.codec ?? null, width: a.width ?? null, height: a.height ?? null,
+      trimPastEnd: !!a.durationS && s.scenes.some((sc) => sc.kind === 'media' && sc.assetRefs[0] === id && mediaClipOf(sc).inFrame / s.fps >= a.durationS!),
+    } : {};
+    return { id, kind: (a?.kind ?? kindOf.get(id) ?? 'image') as ExportAssetKind, status: a ? STATUS[a.status] : 'missing' as const, name: a?.name ?? '', ...clip };
   });
   const text = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips.filter((cl) => cl.box).map((cl) => ({
     id: cl.id, box: { x: cl.box!.x, y: cl.box!.y, width: cl.box!.w, height: cl.box!.h }, label: t.name,

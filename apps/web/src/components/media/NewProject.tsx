@@ -10,6 +10,7 @@ import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { PHOTOS_MAX, PROJECTS_MAX, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, templateOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
+import { LogoPick } from '@/components/media/LogoPick';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 
 type Sample = { id: string; title: string; cover: string | null; parts: number | null };
@@ -49,6 +50,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(''); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
+  const [logo, setLogo] = useState<File | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
   // 휴대폰 · 태블릿은 영상을 720p까지 만든다 (내보내기의 capability 결론과 같은 규칙) — 미리 한 줄로. 서버가 그린 HTML과 어긋나지 않게 그린 뒤에 본다
@@ -74,6 +76,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
     try {
       let form: FormData | null = null;
       if (source === 'photos') { form = new FormData(); files.forEach((f) => form!.append('files', f)); }
+      if (logo) { form ??= new FormData(); form.append('logo', logo); }
       const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
@@ -219,6 +222,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
                 ))}
               </div>
             </fieldset>
+            <LogoPick file={logo} onChange={setLogo} />
             <div className="lf-stack" style={{ gap: 8 }}>
               <b>{t('Template')}</b>
               <div className="lf-mwiz__tpl">

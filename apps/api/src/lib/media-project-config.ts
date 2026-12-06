@@ -82,3 +82,43 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;
 export type ProjectSort = (typeof PROJECT_SORTS)[number];
 export const isProjectSort = (v: unknown): v is ProjectSort => typeof v === 'string' && (PROJECT_SORTS as readonly string[]).includes(v);
+
+// ── 만든 뒤에 파일 더하기 (ML-004 · API-04 · N4.4d): 개요의 "Add files" · 편집기 Media 서랍 "Upload" · Quick의 "+" · 로고.
+// 새 프로젝트와 같은 확인 — 확장자 · 브라우저가 보낸 MIME · 파일 머리(서버 lib/media) 셋 다, 크기 한도(사진 20 MB · 영상 100 MB), 같은 올리기 횟수 한도.
+// 종류마다 규칙을 하나씩 둔다 — 음원 · 모델 파일은 각자의 동작이 같은 모양으로 더한다
+export type UploadKind = 'image' | 'video';
+export const UPLOAD_RULES: Record<UploadKind, { ext: readonly string[]; mime: string; maxMB: number }> = {
+  image: { ext: ['jpg', 'jpeg', 'png', 'webp', 'gif'], mime: 'image/', maxMB: 20 },
+  video: { ext: ['mp4', 'm4v', 'webm'], mime: 'video/', maxMB: 100 },
+};
+/** 한 프로젝트에 둘 수 있는 수 (작품에서 가져온 것 · 처음에 올린 것까지). TBD — 사람이 정하지 않은 임시값 */
+export const ASSETS_PER_PROJECT: Record<UploadKind, number> = { image: 40, video: 20 };
+/** 파일 고르기의 accept */
+export const UPLOAD_ACCEPT: Record<UploadKind | 'visual', string> = {
+  image: '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif',
+  video: '.mp4,.m4v,.webm,video/mp4,video/webm',
+  visual: '.jpg,.jpeg,.png,.webp,.gif,.mp4,.m4v,.webm,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm',
+};
+/** 수 한도에 닿았을 때 (화면은 {n}을 채운다) */
+export const ASSETS_FULL: Record<UploadKind, string> = {
+  image: 'A project can have up to {n} photos. Remove one from the project first.',
+  video: 'A project can have up to {n} videos. Remove one from the project first.',
+};
+const fileExt = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '');
+export type UploadCheck = { ok: true; kind: UploadKind } | { ok: false; error: string; params: Record<string, string | number> };
+/**
+ * 파일 이름 · MIME으로 종류를 고르고 크기를 본다 (둘 다 맞아야 한다 — 정말 그 형식인지는 서버가 파일 머리로 본다).
+ * 받을 수 없으면 사람에게 보일 이유 (영어 키 + {name} · {mb}). only = 그 종류만 (로고는 사진만)
+ */
+export function uploadKindOf(f: { name: string; type: string; size: number }, only?: UploadKind): UploadCheck {
+  const ext = fileExt(f.name); const name = f.name.replace(/[\u0000-\u001f]/g, '').slice(0, 80) || 'file';
+  const kind = (Object.keys(UPLOAD_RULES) as UploadKind[]).find((k) => UPLOAD_RULES[k].ext.includes(ext));
+  if (!kind || (only && kind !== only)) {
+    return { ok: false, error: only === 'image' ? '{name} isn’t a JPEG, PNG, WebP or GIF image.' : '{name} isn’t a photo (JPEG, PNG, WebP, GIF) or a video (MP4, WebM).', params: { name } };
+  }
+  if (!f.type.startsWith(UPLOAD_RULES[kind].mime)) return { ok: false, error: '{name} doesn’t look like the kind of file its name says.', params: { name } };
+  if (f.size > UPLOAD_RULES[kind].maxMB * 1024 * 1024) return { ok: false, error: '{name} is larger than {mb} MB.', params: { name, mb: UPLOAD_RULES[kind].maxMB } };
+  return { ok: true, kind };
+}
+/** 영어 키의 {자리}를 채운 문장 */
+export const fillParams = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in p ? String(p[k]) : m));

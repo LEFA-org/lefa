@@ -1,19 +1,24 @@
 // 편집기 왼쪽 아이콘 레일 + 서랍 (D4 MLE01 Templates · Media · Scenes · Text · Audio · Effects). 휴대폰(MLM03)에서는 아래 시트의 항목이 된다.
 // - Templates: 프로젝트 템플릿 바꾸기 (Quick Create와 같은 확인 대화상자 · applyTemplate 'keep-content', 되돌리기 한 단계)
-// - Media: 프로젝트 파일(모델 · 사진) — 고른 장면에 넣기. Scenes: 장면 목록(편집기가 그린다)
+// - Media: 프로젝트 파일(모델 · 사진 · 영상) — 고른 장면에 넣기, 올리기(Upload), 쓰지 않는 파일 빼기. Scenes: 장면 목록(편집기가 그린다)
 // - Text · Audio: 오른쪽 Inspector의 그 탭을 연다. Effects: 장면마다 들어오는 전환
-// - Elements(그림 · 도형 얹기)는 아직 만드는 기능이 없어 레일에 두지 않는다 (누를 수 없는 단추를 보이지 않는다)
-import { AudioLines, Box, Clapperboard, Image as ImageIcon, LayoutTemplate, Sparkles, Type } from 'lucide-react';
+// - Elements: 로고 · 그림 · 도형 얹기 (ElementsDrawer — 별도 파일)
+import { AudioLines, Box, Clapperboard, Image as ImageIcon, LayoutTemplate, Shapes, Sparkles, Trash2, Type, Video } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, NativeSelect, Tag } from '@/ui';
+import { Button, IconButton, NativeSelect, Tag } from '@/ui';
+import { useToast } from 'ultima-ds';
+import { removeMediaProjectAsset } from '@/actions/media-projects';
+import { AssetUploadButton } from '@/components/media/AssetUpload';
+import { useRouter } from '@/lib/navigation';
 import { previewOf } from '@/components/media/Templates';
 import { useT } from '@/lib/i18n';
 import { assetChoices, sceneSource, setSceneSource, transitionFor } from '@api/lib/media-editor-scene';
-import { MEDIA_TEMPLATES, TRANSITION_TYPES, sortedScenes, type MediaTemplateSlug, type ProjectSnapshot, type TransitionType } from '@api/lib/media-scene';
+import { MEDIA_TEMPLATES, TRANSITION_TYPES, assetInUse, forgetAsset, sortedScenes, type MediaTemplateSlug, type ProjectSnapshot, type TransitionType } from '@api/lib/media-scene';
 import { choiceName, TRANSITION_NAME } from './ScenePanel';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 
-export type RailDrawer = 'templates' | 'media' | 'scenes' | 'effects';
+export type RailDrawer = 'templates' | 'media' | 'scenes' | 'elements' | 'effects';
 type RailItem = { key: RailDrawer | 'text' | 'audio'; label: string; icon: ReactNode };
 const ITEMS: RailItem[] = [
   { key: 'templates', label: 'Templates', icon: <LayoutTemplate size={18} /> },
@@ -21,6 +26,7 @@ const ITEMS: RailItem[] = [
   { key: 'scenes', label: 'Scenes', icon: <Clapperboard size={18} /> },
   { key: 'text', label: 'Text', icon: <Type size={18} /> },
   { key: 'audio', label: 'Audio', icon: <AudioLines size={18} /> },
+  { key: 'elements', label: 'Elements', icon: <Shapes size={18} /> },
   { key: 'effects', label: 'Effects', icon: <Sparkles size={18} /> },
 ];
 
@@ -66,31 +72,50 @@ export function TemplatesDrawer({ snapshot, onPick, compact }: { snapshot: Proje
   );
 }
 
-/** Media 서랍: 프로젝트의 모델 · 사진 — "Add to scene"은 고른 장면이 그것을 보이게 한다 (되돌리기 한 단계) */
-export function MediaDrawer({ snapshot: s, project, sceneId, sceneLabel, dispatch, compact }: Pick<EditorPanelProps, 'snapshot' | 'project' | 'dispatch'> & { sceneId: string; sceneLabel: string; compact?: boolean }) {
-  const t = useT();
-  const list = assetChoices(s, project.assets, project.model);
+/**
+ * Media 서랍: 프로젝트의 모델 · 사진 · 영상 — "Add to scene"은 고른 장면이 그것을 보이게 한다 (되돌리기 한 단계).
+ * "Upload"는 개요의 Add files와 같은 올리기. 빼기는 이 영상이 쓰지 않는 파일만 (저장을 끝낸 뒤 서버가 다시 확인한다)
+ */
+export function MediaDrawer({ snapshot: s, project, sceneId, sceneLabel, dispatch, compact, flush }: Pick<EditorPanelProps, 'snapshot' | 'project' | 'dispatch'> & { sceneId: string; sceneLabel: string; compact?: boolean; flush?: () => Promise<boolean> }) {
+  const t = useT(); const { toast } = useToast(); const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const list = assetChoices(s, project.assets, project.model).filter((a) => !a.logo);
   const using = sceneSource(s, sceneId)?.assetId;
-  const add = (kind: 'model' | 'image', assetId: string) => { const r = setSceneSource(s, sceneId, { kind, assetId }); if (r.ok) dispatch({ type: 'replace', snapshot: r.snapshot }); };
+  const add = (kind: 'model' | 'image' | 'video', assetId: string) => { const r = setSceneSource(s, sceneId, { kind, assetId }); if (r.ok) dispatch({ type: 'replace', snapshot: r.snapshot }); };
+  const remove = async (id: string) => {
+    if (busy) return; setBusy(id);
+    try {
+      if (flush && !(await flush())) { toast({ title: t('Save your changes first, then remove the file.'), tone: 'info' }); return; }
+      const r = await removeMediaProjectAsset(project.id, id);
+      if ('error' in r) { toast({ title: t(r.error), tone: r.code === 'IN_USE' ? 'info' : 'danger' }); return; }
+      const next = forgetAsset(s, id); if (next !== s) dispatch({ type: 'replace', snapshot: next });
+      toast({ title: t('Removed from the project'), tone: 'success' }); router.refresh();
+    } finally { setBusy(null); }
+  };
+  const kindLine = (k: 'model' | 'image' | 'video') => (k === 'model' ? t('3D model · read-only copy') : k === 'video' ? t('Video') : t('Photo'));
   return (
     <div className="lf-stack lf-mle-scn-drawer">
       {!compact && <h2 className="lf-mle-h2">{t('Media')}</h2>}
+      <AssetUploadButton projectId={project.id} label={t('Upload photos or videos')} testId="rail-upload" />
       <p className="lf-caption">{t('Adding puts it in {scene}.', { scene: sceneLabel })}</p>
       {list.length ? (
         <ul className="lf-mle-scn-assets" aria-label={t('Files in this project')}>
           {list.map((a) => {
-            const name = choiceName(t, a, list);
+            const name = choiceName(t, a, list); const thumb = a.kind === 'video' ? a.poster : a.url;
+            const inUse = assetInUse(s, a.id);
             return (
-              <li key={a.id} data-testid="rail-asset">
-                <span className="lf-mle-scn-assets__thumb" aria-hidden>{a.url ? <img src={a.url} alt="" loading="lazy" /> : <Box size={18} />}</span>
-                <span className="lf-stack" style={{ gap: 2, minWidth: 0, flex: 1 }}><b className="lf-clamp1">{name}</b><span className="lf-caption">{a.kind === 'model' ? t('3D model · read-only copy') : t('Photo')}</span></span>
+              <li key={a.id} data-testid="rail-asset" data-kind={a.kind}>
+                <span className="lf-mle-scn-assets__thumb" aria-hidden>{thumb ? <img src={thumb} alt="" loading="lazy" /> : a.kind === 'video' ? <Video size={18} /> : <Box size={18} />}</span>
+                <span className="lf-stack" style={{ gap: 2, minWidth: 0, flex: 1 }}><b className="lf-clamp1">{name}</b>
+                  <span className="lf-caption">{a.kind === 'video' && a.durationS ? `${kindLine(a.kind)} · ${t('{n} s', { n: Math.round(a.durationS * 10) / 10 })}` : kindLine(a.kind)}</span></span>
                 {using === a.id ? <Tag color="neutral">{t('In this scene')}</Tag>
                   : <Button size="sm" variant="secondary" aria-label={t('Add {name} to {scene}', { name, scene: sceneLabel })} onClick={() => add(a.kind, a.id)}>{t('Add to scene')}</Button>}
+                {a.kind !== 'model' && !inUse && <IconButton size="sm" variant="ghost" icon={<Trash2 size={14} />} aria-label={t('Remove {name} from the project', { name })} disabled={busy === a.id} onClick={() => void remove(a.id)} data-testid="rail-asset-remove" />}
               </li>
             );
           })}
         </ul>
-      ) : <p className="lf-caption">{t('This project has no 3D model or photos ready yet.')}</p>}
+      ) : <p className="lf-caption">{t('This project has no 3D model, photos or videos ready yet.')}</p>}
     </div>
   );
 }

@@ -6,6 +6,8 @@ import {
   type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
 } from './schema';
 import { resolveText, type TextFormatter } from './text';
+import { mediaClipOf, mediaSourceFrame } from './media-clip';
+import type { MediaFit } from './schema';
 
 /** 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4 */
 export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null };
@@ -15,6 +17,8 @@ export type EvalContext = {
   models?: Record<string, ModelInfo>;
   /** 글자 문구 (웹은 t()). 미리보기와 내보내기가 같은 것을 넘긴다 */
   format?: TextFormatter;
+  /** 영상 자산 id → 원본 길이 (프로젝트 fps의 프레임). 있으면 되풀이 · 멈춤을 그 길이로, 없으면 원본이 장면보다 길다고 본다 */
+  mediaFrames?: Record<string, number>;
 };
 
 /** 모델 정보가 없을 때 쓰는 상자 (mm, 32 × 40 × 32 스터드쯤) */
@@ -33,7 +37,8 @@ export type ModelState = {
   /** 조립 · 분해 순서를 실제로 정한 것 (build-step을 골랐어도 단계 정보가 없으면 seeded) */
   orderSource: AnimationOrder | null;
 };
-export type MediaState = { assetId: string | null; zoom: number };
+/** video: 영상 장면이면 그 프레임에 보일 원본 위치 (프로젝트 fps의 프레임 · 초)와 소리 끔 */
+export type MediaState = { assetId: string | null; zoom: number; fit: MediaFit; video: { sourceFrame: number; seconds: number; muted: boolean } | null };
 export type SceneFrame = {
   sceneId: string; localFrame: number; kind: SceneKind; environment: Environment;
   camera: CameraState | null; model: ModelState | null; media: MediaState | null;
@@ -234,7 +239,11 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   if (scene.kind === 'media') {
     const m = scene.mediaMotion;
     const t = scene.durationFrames <= 1 ? 1 : f / (scene.durationFrames - 1);
-    return { ...base, camera: null, model: null, media: { assetId: scene.assetRefs[0] ?? null, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1 } };
+    const assetId = scene.assetRefs[0] ?? null; const clip = mediaClipOf(scene);
+    const isVideo = !!assetId && snapshot.assets.some((a) => a.id === assetId && a.kind === 'video');
+    const src = isVideo ? mediaSourceFrame(clip, f, ctx.mediaFrames?.[assetId!]) : 0;
+    return { ...base, camera: null, model: null, media: { assetId, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1, fit: clip.fit,
+      video: isVideo ? { sourceFrame: src, seconds: src / snapshot.fps, muted: clip.muted } : null } };
   }
   const id = modelAssetId(scene);
   const model = id ? ctx.models?.[id] ?? null : null;

@@ -14,6 +14,7 @@ import { BACKGROUNDS } from '@/lib/media/labels';
 import type { LoadedModel } from '@/lib/media/model';
 import { PreviewText, TextHandles, type PreviewEdit } from './TextLayer';
 import { usePreviewAudio } from './usePreviewAudio';
+import { mediaFramesOf, PreviewMedia } from './PreviewMedia';
 
 type InstanceStates = FrameState extends { model: infer M } ? (M extends { instances: infer I } ? I : never) : never;
 type AnimatedViewer = { setInstanceStates?: (states: InstanceStates | null, highlight?: { ids: string[]; dimOthers: number; amount: number } | null) => void };
@@ -83,8 +84,8 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   const format = useMemo(() => textFormatter(t), [t]);
   const fs = useMemo(() => {
     const models = model && modelAssetId ? { [modelAssetId]: model.info } : undefined;
-    return evaluate(snapshot, frame, { ...(models ? { models } : {}), format });
-  }, [snapshot, frame, model, modelAssetId, format]);
+    return evaluate(snapshot, frame, { ...(models ? { models } : {}), format, mediaFrames: mediaFramesOf(project.assets, snapshot.fps) });
+  }, [snapshot, frame, model, modelAssetId, format, project.assets]);
 
   // 3D: 이 프레임의 카메라 · 부품 상태
   useEffect(() => {
@@ -110,9 +111,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
     <div className="lf-mle-preview" ref={wrap}>
       <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}>
         <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
-          {fs.kind === 'media' && (mediaUrl
-            ? <img src={mediaUrl} alt="" className="lf-mle-preview__media" style={{ transform: `scale(${media?.zoom ?? 1})` }} />
-            : <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{t('No photo in this scene')}</span>)}
+          {fs.kind === 'media' && <PreviewMedia media={media} asset={mediaUrl ? project.assets.find((a) => a.id === media?.assetId) ?? null : null} playing={playing} fps={snapshot.fps} />}
           <div ref={host} className="lf-mle-preview__gl" hidden={fs.kind !== 'model'} />
           {fs.kind === 'model' && state === 'none' && <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{project.model?.state === 'converting' ? t('The 3D model is still being prepared.') : t('No 3D model in this project')}</span>}
           {fs.kind === 'model' && state === 'loading' && <span className="lf-mle-preview__empty" role="status"><Loader2 size={18} className="lf-spin" aria-hidden />{t('Loading the 3D model…')} {pct > 0 && pct < 100 ? `${pct}%` : ''}</span>}

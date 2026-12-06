@@ -99,6 +99,17 @@ export type AnimationTrack = {
 export type SceneKind = 'model' | 'media';
 /** 사진 · 영상 장면의 느린 확대 (모델이 없을 때의 대체 — "gentle zoom") */
 export type MediaMotion = { zoomFrom: number; zoomTo: number; easing: Easing };
+/** 사진 · 영상을 화면에 놓는 법: fill = 화면을 채우고 넘치는 곳을 자른다, fit = 다 보이게 (남는 곳은 배경) */
+export const MEDIA_FITS = ['fill', 'fit'] as const;
+export type MediaFit = (typeof MEDIA_FITS)[number];
+/** 영상이 장면보다 짧을 때: loop = 처음부터 되풀이, hold = 마지막 화면에서 멈춘다 */
+export const MEDIA_ENDS = ['loop', 'hold'] as const;
+export type MediaEnd = (typeof MEDIA_ENDS)[number];
+/**
+ * 사진 · 영상 장면의 놓는 법과 영상 자르기 (ML-004 · N4.5d). 없으면 기본값(fill · 처음부터 끝까지 · loop · 소리 끔) — 예전 스냅샷도 그대로 맞다.
+ * inFrame · outFrame은 원본 안의 프레임(프로젝트 fps). outFrame null = 원본 끝까지
+ */
+export type MediaClip = { fit: MediaFit; inFrame: number; outFrame: number | null; end: MediaEnd; muted: boolean };
 export type Scene = {
   id: string; name: string; order: number;
   startFrame: number; durationFrames: number;
@@ -108,6 +119,8 @@ export type Scene = {
   environment: Environment;
   cameraTrack: CameraTrack;
   mediaMotion: MediaMotion | null;
+  /** media 장면만 (없으면 기본값 — media-clip DEFAULT_MEDIA_CLIP) */
+  mediaClip?: MediaClip | null;
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
@@ -262,6 +275,13 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   c.nullable(s.mediaMotion, () => {
     if (!c.obj(`${p}.mediaMotion`, s.mediaMotion)) return false;
     const m = s.mediaMotion; c.num(`${p}.mediaMotion.zoomFrom`, m.zoomFrom, { min: 0.5, max: 3 }); c.num(`${p}.mediaMotion.zoomTo`, m.zoomTo, { min: 0.5, max: 3 }); c.oneOf(`${p}.mediaMotion.easing`, m.easing, EASINGS);
+    return true;
+  });
+  if (s.mediaClip !== undefined) c.nullable(s.mediaClip, () => {
+    if (!c.obj(`${p}.mediaClip`, s.mediaClip)) return false;
+    const m = s.mediaClip; c.oneOf(`${p}.mediaClip.fit`, m.fit, MEDIA_FITS); c.frame(`${p}.mediaClip.inFrame`, m.inFrame);
+    c.nullable(m.outFrame, () => c.frame(`${p}.mediaClip.outFrame`, m.outFrame, typeof m.inFrame === 'number' ? m.inFrame + 1 : 1));
+    c.oneOf(`${p}.mediaClip.end`, m.end, MEDIA_ENDS); c.bool(`${p}.mediaClip.muted`, m.muted);
     return true;
   });
   if (c.arr(`${p}.animationTracks`, s.animationTracks)) s.animationTracks.forEach((a, i) => {
@@ -446,6 +466,7 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
         return { ...a, startFrame: as.start, durationFrames: ad, keyframes: remapKeyframes(a.keyframes, f, ad - 1, `${p}.animationTracks[${j}].keyframes`, conflicts) };
       }),
       transition: { ...sc.transition, durationFrames: Math.round(sc.transition.durationFrames * k) },
+      ...(sc.mediaClip ? { mediaClip: { ...sc.mediaClip, inFrame: f(sc.mediaClip.inFrame), outFrame: sc.mediaClip.outFrame === null ? null : Math.max(f(sc.mediaClip.inFrame) + 1, f(sc.mediaClip.outFrame)) } } : {}),
     };
   });
   const tracks = s.tracks.map((t, i) => ({

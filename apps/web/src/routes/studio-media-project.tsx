@@ -2,15 +2,16 @@
 // 자세한 정보 · 파일 목록 · 연결한 작품(내 작품만, 연결 · 풀기) · 이 프로젝트로 만든 것 · 이름 바꾸기 · 복제 · 지우기.
 // 장면 편집(Quick Create · 편집기)은 다음 단계 — 지금 만들 수 있는 것은 기존 이미지 · 회전 영상 만들기(?mp=로 이 프로젝트에 붙는다).
 // 그건 작품의 지금 모델을 쓰므로, 고정한 버전이 작품의 지금 버전과 같을 때만 연다 (고정 = "locked"를 지킨다)
-import { Box, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, SlidersHorizontal, Trash2, Unlink, Upload, Video, Zap } from 'lucide-react';
+import { Box, Clapperboard, Copy, Download, FileCheck2, Link2, Pencil, SlidersHorizontal, Trash2, Unlink, Upload, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, NativeSelect, Tag, useToast } from 'ultima-ds';
 import { linkMediaProjectWork } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
-import { assetName, projectKindLine, projectStatusTag } from '@/components/media/MyMedia';
+import { projectKindLine, projectStatusTag } from '@/components/media/MyMedia';
 import { useProjectActions } from '@/components/media/ProjectActions';
+import { ProjectFiles } from '@/components/media/ProjectFiles';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
@@ -23,7 +24,6 @@ export const clientLoader = apiClientLoader<typeof load>('studio-media-project')
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Media project');
 
-const size = (n: number | null) => (n ? `${(n / 1024 / 1024).toFixed(1)} MB` : null);
 const modelLine = (t: T, p: ProjectDetail) => !p.model ? null
   : p.model.sample ? t('Sample model') : p.model.version ? t('v{n} · locked', { n: p.model.version }) : t('Locked');
 
@@ -69,24 +69,7 @@ export default function MediaProject() {
             {p.cover ? <img src={p.cover} alt="" /> : <Box size={28} aria-hidden />}
             <span className="lf-mwiz__caption">{p.model?.title ?? p.title}</span>
           </span></div>
-          <section className="lf-panel lf-stack" aria-labelledby="mp-files">
-            <b id="mp-files">{t('Files in this project')}</b>
-            <ul className="lf-mproj__files">
-              {p.model && (
-                <li><span className="lf-mproj__ficon" aria-hidden><Box size={16} /></span>
-                  <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{p.model.version ? `${p.model.title} v${p.model.version}` : p.model.title}</b>
-                    <span className="lf-caption">{[t('3D model'), p.model.parts ? t('{n} parts', { n: t.num(p.model.parts) }) : null, t('read-only copy')].filter(Boolean).join(' · ')}</span></span>
-                  {fileTag(t, p.model.state === 'ready' ? 'ready' : p.model.state === 'converting' ? 'pending' : 'failed')}</li>
-              )}
-              {p.assets.map((a, i) => (
-                <li key={a.id}><span className="lf-mproj__ficon" aria-hidden>{a.kind === 'video' ? <Video size={16} /> : <ImageIcon size={16} />}</span>
-                  <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{assetName(t, a, i)}</b>
-                    <span className="lf-caption">{a.status === 'failed' ? t(a.error ?? 'Something went wrong.') : [a.kind === 'video' ? t('Video') : t('Photo'), a.fromWork ? t('from the work') : null, size(a.bytes)].filter(Boolean).join(' · ')}</span></span>
-                  {fileTag(t, a.status)}</li>
-              ))}
-              {!p.model && !p.assets.length && <li className="lf-caption">{t('No files.')}</li>}
-            </ul>
-          </section>
+          <ProjectFiles project={p} />
         </div>
 
         <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
@@ -146,4 +129,3 @@ export default function MediaProject() {
   );
 }
 
-const fileTag = (t: T, s: 'pending' | 'ready' | 'failed') => s === 'ready' ? <Tag color="success" dot>{t('Ready')}</Tag> : s === 'pending' ? <Tag color="info" dot>{t('Preparing')}</Tag> : <Tag color="danger" dot>{t('Failed')}</Tag>;

@@ -14,10 +14,12 @@ import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveMedia } from './media';
 import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
+import { ASSETS_FULL, ASSETS_PER_PROJECT, fillParams, uploadKindOf, type UploadKind } from './media-project-config';
+import { assetInUse, forgetAsset, type ProjectSnapshot } from './media-scene';
 import { PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
 import { mediaUrl, remove } from './storage';
 
-export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT' | 'LIMIT' | 'RATE_LIMITED';
+export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT' | 'LIMIT' | 'RATE_LIMITED' | 'IN_USE';
 export type ProjectError = { error: string; code: ProjectErrorCode; revision?: number };
 export type ProjectResult<T extends object = object> = ({ ok: true } & T) | ProjectError;
 
@@ -52,9 +54,9 @@ export type ProjectCard = {
   /** 이 프로젝트로 지금 만드는 중인 것 */
   running: { jobId: string; progress: number } | null;
 };
-/** 표지: 프로젝트의 첫 사진 → 첫 동영상의 포스터 → 고정한 모델이 있는 작품의 표지(내 작품이면 지금 표지, 샘플이면 공개 표지) */
+/** 표지: 프로젝트의 첫 사진(로고는 빼고) → 첫 동영상의 포스터 → 고정한 모델이 있는 작품의 표지(내 작품이면 지금 표지, 샘플이면 공개 표지) */
 const COVER = sql`coalesce(
-  (select m.storage_key from media_project_assets a join media m on m.id = a.media_id where a.project_id = mp.id and a.kind = 'image' and a.status = 'ready' order by a.position limit 1),
+  (select m.storage_key from media_project_assets a join media m on m.id = a.media_id where a.project_id = mp.id and a.kind = 'image' and a.status = 'ready' and coalesce(a.meta->>'role', '') <> 'logo' order by a.position limit 1),
   (select pm.storage_key from media_project_assets a join media m on m.id = a.media_id join media pm on pm.id = m.poster_media_id where a.project_id = mp.id and a.kind = 'video' and a.status = 'ready' order by a.position limit 1),
   (select cm.storage_key from revisions rv join projects w on w.id = rv.project_id
     join media cm on cm.id = case when w.owner_id = mp.owner_id then w.cover_media_id else w.published_cover_media_id end where rv.id = mp.model_revision_id))`;
@@ -90,6 +92,10 @@ export async function listProjects(userId: string, o: ListOptions = {}): Promise
 export type ProjectAsset = {
   id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; bytes: number | null; status: 'pending' | 'ready' | 'failed';
   url: string | null; durationS: number | null; error: string | null; fromWork: boolean;
+  /** 영상의 첫 화면 그림 (올릴 때 브라우저가 그린 것, 없으면 null) · 크기 · 코덱(파일 머리에서 읽은 것 — 모르면 null) */
+  poster?: string | null; width?: number | null; height?: number | null; codec?: string | null;
+  /** 'logo' = 이 프로젝트의 로고 (사진 하나) */
+  role?: 'logo' | null;
 };
 export type ProjectModel = {
   revisionId: string | null; version: number | null; title: string; state: ModelState; pct: number | null; parts: number | null;
@@ -108,7 +114,8 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
   const [r] = await x.execute(sql`${CARD_SELECT} where mp.id = ${id} and mp.owner_id = ${userId}`) as unknown as Row[];
   if (!r) return null;
   const [assets, [m], exports] = await Promise.all([
-    x.execute(sql`select a.*, m.storage_key, m.duration_s as media_duration from media_project_assets a left join media m on m.id = a.media_id
+    x.execute(sql`select a.*, m.storage_key, m.duration_s as media_duration, m.width as media_width, m.height as media_height, pm.storage_key as poster_key
+      from media_project_assets a left join media m on m.id = a.media_id left join media pm on pm.id = m.poster_media_id
       where a.project_id = ${id} and a.kind <> 'model' order by a.position, a.created_at`) as unknown as Promise<Row[]>,
     r.model_revision_id || r.source_kind === 'work' || r.source_kind === 'sample'
       ? x.execute(sql`select a.name, rv.id as revision_id, rv.number, rv.status::text as status, ${READY('rv')} as ready, (rv.progress->>'pct')::int as pct, rv.part_count,
@@ -134,6 +141,8 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: a.status as ProjectAsset['status'],
       url: a.status === 'ready' ? url(a.storage_key) : null, durationS: (a.media_duration as number | null) ?? null,
       error: ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work',
+      poster: a.status === 'ready' ? url(a.poster_key) : null, width: (a.media_width as number | null) ?? null, height: (a.media_height as number | null) ?? null,
+      codec: ((a.meta as Record<string, unknown>)?.codec as string | undefined) ?? null, role: (a.meta as Record<string, unknown>)?.role === 'logo' ? 'logo' : null,
     })),
     exports: exports.map((e) => ({ id: e.id as string, kind: e.kind as 'image' | 'video', format: e.format as string, aspect: e.aspect as string, status: e.status as string, progress: e.progress as number,
       width: (e.width as number | null) ?? null, height: (e.height as number | null) ?? null, bytes: (e.bytes as number | null) ?? null, createdAt: iso(e.created_at) })),
@@ -204,10 +213,20 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
       const name = f.name.replace(/[\u0000-\u001f]/g, '').slice(0, 200) || 'file';
       const r = await saveMedia(userId, f);
       const video = f.type.startsWith('video/');
-      if (r.ok) assets.push({ kind: video ? 'video' : 'image', name, mediaId: r.id, bytes: f.size, status: 'ready', meta: { uploaded: true } });
+      if (r.ok) assets.push({ kind: video ? 'video' : 'image', name, mediaId: r.id, bytes: f.size, status: 'ready', meta: { uploaded: true, ...(r.info?.codec ? { codec: r.info.codec } : {}) } });
       else { assets.push({ kind: video ? 'video' : 'image', name, bytes: f.size, status: 'failed', meta: { error: r.error } }); warnings.push(r.error); }
     }
     if (!assets.some((a) => a.status === 'ready')) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
+  }
+  // 로고 (어느 출발점이든, 하나): 사진만. 안 되면 프로젝트는 만들고 이유를 알린다
+  const logo = files?.get('logo');
+  if (logo instanceof File && logo.size > 0) {
+    if (i.source !== 'photos' && await rateLimited(`upload:${userId}`, ...LIMITS.uploadsPerUser)) warnings.push(SLOW_DOWN);
+    else {
+      const k = uploadKindOf(logo, 'image'); const r = k.ok ? await saveMedia(userId, logo) : null;
+      if (r?.ok) assets.push({ kind: 'image', name: cleanName(logo.name), mediaId: r.id, bytes: logo.size, status: 'ready', meta: { uploaded: true, role: 'logo' } });
+      else warnings.push(k.ok ? (r as { error: string }).error : fillParams(k.error, k.params));
+    }
   }
   const id = await db.transaction(async (tx) => {
     if (await projectsFull(userId, tx, true)) return null;
@@ -311,6 +330,151 @@ export async function projectForJob(userId: string, mediaProjectId: unknown, wor
   if (!isUuid(mediaProjectId)) return false;
   const [r] = await db.execute(sql`select 1 from media_projects where id = ${mediaProjectId} and owner_id = ${userId} and work_id = ${workId}`) as unknown as unknown[];
   return !!r;
+}
+
+// ── 만든 뒤에 파일 더하기 · 빼기 · 로고 (ML-004 · ML-020 · API-04 · N4.4d) ──
+const cleanName = (n: string) => n.replace(/[\u0000-\u001f]/g, '').slice(0, 200) || 'file';
+
+/** 종류마다 저장하는 법 (음원 · 모델 파일은 같은 모양으로 여기에 더한다). poster · durationS는 브라우저가 보낸 영상의 첫 화면 · 길이 */
+const SAVERS: Record<UploadKind, (userId: string, f: File, extra: { poster: File | null; durationS: number | null }) => ReturnType<typeof saveMedia>> = {
+  image: (userId, f) => saveMedia(userId, f),
+  video: (userId, f, e) => saveMedia(userId, f, e.durationS, e.poster),
+};
+
+/** 폼: 'files'(여러 개) · 같은 순서의 'posters'(영상의 첫 화면 이미지, 없으면 빈 값) · 'durations'(초, 모르면 빈 값) · 'role'('logo'면 사진 하나를 로고로) */
+function uploadForm(form: FormData | null | undefined) {
+  const raw = form?.getAll('files') ?? []; const posters = form?.getAll('posters') ?? []; const secs = form?.getAll('durations') ?? [];
+  const list: { file: File; poster: File | null; durationS: number | null }[] = [];
+  raw.forEach((f, i) => {
+    if (!(f instanceof File) || f.size <= 0) return;
+    const p = posters[i]; const n = Number(secs[i]);
+    list.push({ file: f, poster: p instanceof File && p.size > 0 ? p : null, durationS: typeof secs[i] === 'string' && secs[i] !== '' && Number.isFinite(n) && n > 0 ? n : null });
+  });
+  return { list, logo: form?.get('role') === 'logo' };
+}
+
+/** 지금 프로젝트에 있는 종류별 수 (실패한 것은 세지 않는다) */
+async function assetCounts(id: string, x: Exec): Promise<Record<UploadKind, number>> {
+  const rows = await x.execute(sql`select kind, count(*)::int as n from media_project_assets where project_id = ${id} and status <> 'failed' group by kind`) as unknown as { kind: string; n: number }[];
+  return { image: rows.find((r) => r.kind === 'image')?.n ?? 0, video: rows.find((r) => r.kind === 'video')?.n ?? 0 };
+}
+
+/** 쓰이지 않게 된 내 media 행 · 파일(영상이면 포스터도)을 지운다 — 다른 프로젝트 · 작품 갤러리가 쓰면 남긴다 */
+async function dropUnusedMedia(userId: string, ids: string[]) {
+  if (!ids.length) return;
+  const keys: string[] = [];
+  await db.transaction(async (tx) => {
+    const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
+      where m.owner_id = ${userId} and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})
+      and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)`) as unknown as
+      { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
+    const del = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
+    if (del.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(del.map((v) => sql`${v}`), sql`, `)})`);
+    for (const g of gone) { keys.push(g.storage_key); if (g.poster_key) keys.push(g.poster_key); }
+  });
+  for (const k of keys) await remove(k).catch(() => {});
+}
+
+export type AddedAsset = { id: string; kind: UploadKind; name: string };
+/**
+ * 있는 프로젝트에 사진 · 영상 더하기 (개요 "Add files" · 편집기 Media "Upload" · Quick "+" · 로고). 주인만.
+ * 파일마다 확장자 · MIME · 크기를 먼저 보고(uploadKindOf), 저장할 때 파일 머리로 형식을 다시 본다(lib/media). 올리기 횟수는 새 프로젝트와 같은 upload:<사람>.
+ * 종류별 수 한도(ASSETS_PER_PROJECT)는 받기 전에, 그리고 넣을 때 프로젝트 행을 잠그고 다시 센다 (동시에 올려도 넘지 않게).
+ * 안 되는 파일은 더하지 않고 이유를 warnings로 (하나도 안 되면 오류). role 'logo'면 사진 하나를 이 프로젝트의 로고로 (전의 로고는 보통 사진이 된다).
+ * 장면 그래프 · revision은 건드리지 않는다 — 열려 있는 편집기의 저장과 충돌하지 않게. 장면에 넣는 것은 편집기가 한다
+ */
+export async function addProjectAssets(userId: string, id: unknown, form: FormData | null | undefined): Promise<ProjectResult<{ added: AddedAsset[]; warnings: string[] }>> {
+  if (!isUuid(id)) return NOT_FOUND;
+  const [p] = await db.execute(sql`select 1 from media_projects where id = ${id} and owner_id = ${userId}`) as unknown as unknown[];
+  if (!p) return NOT_FOUND;
+  const { list, logo } = uploadForm(form);
+  if (!list.length) return { error: 'Choose a file to add.', code: 'BAD_INPUT' };
+  if (logo && list.length > 1) return { error: 'Choose one image for the logo.', code: 'BAD_INPUT' };
+  if (list.length > PHOTOS_MAX) return { error: `Add up to ${PHOTOS_MAX} files at a time.`, code: 'BAD_INPUT' };
+  const warnings: string[] = []; const checked: { file: File; kind: UploadKind; poster: File | null; durationS: number | null }[] = [];
+  for (const it of list) {
+    const k = uploadKindOf(it.file, logo ? 'image' : undefined);
+    if (k.ok) checked.push({ ...it, kind: k.kind }); else warnings.push(fillParams(k.error, k.params));
+  }
+  if (!checked.length) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
+  const have = await assetCounts(id, db);
+  for (const kind of Object.keys(ASSETS_PER_PROJECT) as UploadKind[]) {
+    if (checked.some((c) => c.kind === kind) && have[kind] + checked.filter((c) => c.kind === kind).length > ASSETS_PER_PROJECT[kind]) {
+      return { error: ASSETS_FULL[kind], code: 'LIMIT' }; // {n}은 화면이 채운다 (ASSETS_PER_PROJECT)
+    }
+  }
+  if (await rateLimited(`upload:${userId}`, ...LIMITS.uploadsPerUser)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
+  const saved: { kind: UploadKind; name: string; mediaId: string; bytes: number; meta: Record<string, unknown> }[] = [];
+  for (const c of checked) {
+    const r = await SAVERS[c.kind](userId, c.file, { poster: c.poster, durationS: c.durationS });
+    if (!r.ok) { warnings.push(r.error); continue; }
+    const meta: Record<string, unknown> = { uploaded: true };
+    if (r.info?.codec) meta.codec = r.info.codec;
+    if (logo) meta.role = 'logo';
+    saved.push({ kind: c.kind, name: cleanName(c.file.name), mediaId: r.id, bytes: c.file.size, meta });
+  }
+  if (!saved.length) return { error: warnings.join(' '), code: 'INVALID_FORMAT' };
+  const r = await db.transaction(async (tx) => {
+    const [own] = await tx.execute(sql`select 1 from media_projects where id = ${id} and owner_id = ${userId} for update`) as unknown as unknown[];
+    if (!own) return null;
+    const now = await assetCounts(id as string, tx);
+    const full = (Object.keys(ASSETS_PER_PROJECT) as UploadKind[]).find((k) => now[k] + saved.filter((a) => a.kind === k).length > ASSETS_PER_PROJECT[k]);
+    if (full) return { full };
+    if (logo) await tx.execute(sql`update media_project_assets set meta = meta - 'role' where project_id = ${id} and meta->>'role' = 'logo'`);
+    const [pos] = await tx.execute(sql`select coalesce(max(position) + 1, 0)::int as n from media_project_assets where project_id = ${id}`) as unknown as { n: number }[];
+    const rows = await tx.insert(mediaProjectAssets).values(saved.map((a, n) => ({ projectId: id as string, kind: a.kind, name: a.name, mediaId: a.mediaId, bytes: a.bytes, status: 'ready' as const, meta: a.meta, position: (pos?.n ?? 0) + n })))
+      .returning({ id: mediaProjectAssets.id });
+    await tx.execute(sql`update media_projects set updated_at = now() where id = ${id}`);
+    return { ids: rows.map((x) => x.id) };
+  });
+  if (!r || 'full' in r) {
+    await dropUnusedMedia(userId, saved.map((a) => a.mediaId));
+    return r ? { error: ASSETS_FULL[r.full!], code: 'LIMIT' } : NOT_FOUND;
+  }
+  return { ok: true, added: r.ids.map((aid, n) => ({ id: aid, kind: saved[n]!.kind, name: saved[n]!.name })), warnings };
+}
+
+/**
+ * 프로젝트에서 파일 하나 빼기 (모델은 아니다). 저장된 장면이 그 파일을 쓰면 빼지 않는다 (IN_USE — 장면 · 얹은 것에서 먼저 뺀다).
+ * 쓰지 않으면 스냅샷의 자산 목록에서도 지운다(revision은 그대로 — 열린 편집기와 충돌하지 않게, 편집기도 같은 것을 지운다).
+ * 이 프로젝트에 올린 파일은 다른 프로젝트(복제본) · 작품 갤러리가 쓰지 않으면 함께 지운다. 작품에서 가져온 사진은 작품에 그대로 남는다
+ */
+export async function removeProjectAsset(userId: string, id: unknown, assetId: unknown): Promise<ProjectResult> {
+  if (!isUuid(id) || !isUuid(assetId)) return NOT_FOUND;
+  const r = await db.transaction(async (tx): Promise<ProjectError | { mediaId: string | null }> => {
+    const [p] = await tx.execute(sql`select snapshot from media_projects where id = ${id} and owner_id = ${userId} for update`) as unknown as { snapshot: ProjectSnapshot | null }[];
+    if (!p) return NOT_FOUND;
+    const [a] = await tx.execute(sql`select id, kind, media_id, (meta->>'uploaded')::boolean as uploaded from media_project_assets where id = ${assetId} and project_id = ${id}`) as unknown as
+      { id: string; kind: string; media_id: string | null; uploaded: boolean | null }[];
+    if (!a || a.kind === 'model') return { error: 'That file wasn’t found.', code: 'NOT_FOUND' };
+    if (p.snapshot && Array.isArray(p.snapshot.scenes) && assetInUse(p.snapshot, a.id)) {
+      return { error: 'This file is used in the video. Take it out of the scenes and elements first.', code: 'IN_USE' };
+    }
+    await tx.execute(sql`delete from media_project_assets where id = ${a.id}`);
+    if (p.snapshot && Array.isArray(p.snapshot.assets)) await tx.execute(sql`update media_projects set snapshot = ${JSON.stringify(forgetAsset(p.snapshot, a.id))}::jsonb, updated_at = now() where id = ${id}`);
+    else await tx.execute(sql`update media_projects set updated_at = now() where id = ${id}`);
+    return { mediaId: a.uploaded ? a.media_id : null };
+  });
+  if ('error' in r) return r;
+  if (r.mediaId) await dropUnusedMedia(userId, [r.mediaId]);
+  return { ok: true };
+}
+
+/** 로고 정하기 · 풀기: 이 프로젝트의 사진 하나(assetId) 또는 null. 장면 그래프는 그대로 — 얹는 것은 Elements에서 */
+export async function setProjectLogo(userId: string, id: unknown, assetId: unknown): Promise<ProjectResult> {
+  if (!isUuid(id) || (assetId !== null && !isUuid(assetId))) return NOT_FOUND;
+  return db.transaction(async (tx): Promise<ProjectResult> => {
+    const [p] = await tx.execute(sql`select 1 from media_projects where id = ${id} and owner_id = ${userId} for update`) as unknown as unknown[];
+    if (!p) return NOT_FOUND;
+    if (assetId !== null) {
+      const [a] = await tx.execute(sql`select 1 from media_project_assets where id = ${assetId} and project_id = ${id} and kind = 'image' and status = 'ready'`) as unknown as unknown[];
+      if (!a) return { error: 'Choose a photo from this project for the logo.', code: 'BAD_INPUT' };
+    }
+    await tx.execute(sql`update media_project_assets set meta = meta - 'role' where project_id = ${id} and meta->>'role' = 'logo'`);
+    if (assetId !== null) await tx.execute(sql`update media_project_assets set meta = meta || '{"role":"logo"}'::jsonb where id = ${assetId}`);
+    await tx.execute(sql`update media_projects set updated_at = now() where id = ${id}`);
+    return { ok: true };
+  });
 }
 
 export { templateOf };

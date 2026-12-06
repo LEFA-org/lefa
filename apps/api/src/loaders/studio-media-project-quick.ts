@@ -19,8 +19,8 @@ export async function load({ params }: LoadArgs) {
   if (!stored && !snapshot.work.creator) snapshot = { ...snapshot, work: { ...snapshot.work, creator: v.displayName } };
   const models = await db.execute(sql`select a.id, a.revision_id from media_project_assets a
     where a.project_id = ${project.id} and a.kind = 'model' and a.status = 'ready' and a.revision_id is not null`) as unknown as { id: string; revision_id: string }[];
-  const files: Record<string, { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null }> = {};
+  const files: Record<string, { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null }> = {};
   for (const m of models) files[m.id] = { kind: 'model', name: project.model?.title ?? '', url: null, revisionId: project.model?.state === 'ready' ? m.revision_id : null };
-  for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null };
+  for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null, ...(a.kind === 'video' ? { durationS: a.durationS, poster: a.poster ?? null } : {}) };
   return { project, snapshot, revision, files };
 }

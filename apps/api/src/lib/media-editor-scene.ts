@@ -2,7 +2,7 @@
 // 모두 스냅샷을 바꾸지 않고 새 스냅샷(OpResult)을 돌려준다. 규칙(전환 길이 · 자산)은 media-scene ops · validateSnapshot과 같다
 import type { ProjectAsset, ProjectModel } from './media-projects';
 import {
-  MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, maxTransitionFrames, secondsToFrames, sortedScenes, updateScene,
+  DEFAULT_MEDIA_CLIP, MEDIA_TEMPLATES, SCENE_LIMITS, addScene, mediaClipOf, buildProjectFromTemplate, maxTotalFrames, maxTransitionFrames, secondsToFrames, sortedScenes, updateScene,
   type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type Scene, type Transition, type TransitionType,
 } from './media-scene';
 
@@ -47,13 +47,13 @@ export function transitionChoices(s: ProjectSnapshot, sceneId: string): number[]
   return [...new Set([...list, ...(now !== null ? [now] : [])])].sort((a, b) => a - b);
 }
 
-// ── 장면이 쓰는 것 (Source: 모델 · 사진) ──
-export type SceneSource = { kind: 'model'; assetId: string } | { kind: 'image'; assetId: string };
+// ── 장면이 쓰는 것 (Source: 모델 · 사진 · 영상) ──
+export type SceneSource = { kind: 'model' | 'image' | 'video'; assetId: string };
 
-/** 지금 장면이 쓰는 것. 사진 장면이 아직 비어 있으면 null */
+/** 지금 장면이 쓰는 것. 사진 · 영상 장면이 아직 비어 있으면 null */
 export function sceneSource(s: ProjectSnapshot, sceneId: string): SceneSource | null {
   const { sc } = sceneAt(s, sceneId); const id = sc?.assetRefs[0]; if (!sc || !id) return null;
-  return sc.kind === 'model' ? { kind: 'model', assetId: id } : { kind: 'image', assetId: id };
+  return sc.kind === 'model' ? { kind: 'model', assetId: id } : { kind: s.assets.find((a) => a.id === id)?.kind === 'video' ? 'video' : 'image', assetId: id };
 }
 
 /**
@@ -67,18 +67,48 @@ export function setSceneSource(s: ProjectSnapshot, sceneId: string, src: SceneSo
   const base = have ? s : { ...s, assets: [...s.assets, { id: src.assetId, kind: src.kind }] };
   const patch: Partial<Scene> = src.kind === 'model'
     ? { kind: 'model', assetRefs: [src.assetId], cameraTrack: { ...sc.cameraTrack, preset: sc.cameraTrack.preset ?? (sc.cameraTrack.keyframes.length ? null : 'orbit') }, mediaMotion: null }
+    // 영상은 느린 확대 없이, 사진은 있던 확대(없으면 기본). 영상으로 바꾸면 자르기는 처음부터 (다른 파일의 자른 곳을 쓰지 않는다)
+    : src.kind === 'video' ? { kind: 'media', assetRefs: [src.assetId], mediaMotion: null, mediaClip: sc.assetRefs[0] === src.assetId ? sc.mediaClip ?? null : { ...DEFAULT_MEDIA_CLIP, fit: mediaClipOf(sc).fit } }
     : { kind: 'media', assetRefs: [src.assetId], mediaMotion: sc.mediaMotion ?? { ...SCENE_PANEL_CONFIG.mediaMotion } };
   return updateScene(base, sceneId, patch);
 }
 
-/** 레일 Media · Source 목록에 보일 것: 고정한 3D 모델(준비됐을 때 — id는 스냅샷의 모델 자산) + 준비된 사진 */
-export type AssetChoice = { id: string; kind: 'model' | 'image'; name: string; url: string | null; version: number | null };
+/** 레일 Media · Source 목록에 보일 것: 고정한 3D 모델(준비됐을 때 — id는 스냅샷의 모델 자산) + 준비된 사진 · 영상. poster = 영상의 첫 화면 그림 */
+export type AssetChoice = { id: string; kind: 'model' | 'image' | 'video'; name: string; url: string | null; version: number | null; poster?: string | null; durationS?: number | null; logo?: boolean };
 export function assetChoices(s: ProjectSnapshot, assets: ProjectAsset[], model: ProjectModel | null): AssetChoice[] {
   const modelId = s.assets.find((a) => a.kind === 'model')?.id;
   const out: AssetChoice[] = [];
   if (modelId && model?.state === 'ready') out.push({ id: modelId, kind: 'model', name: model.title, url: null, version: model.version });
-  for (const a of assets) if (a.kind === 'image' && a.status === 'ready') out.push({ id: a.id, kind: 'image', name: a.name, url: a.url, version: null });
+  for (const a of assets) {
+    if ((a.kind === 'image' || a.kind === 'video') && a.status === 'ready') {
+      out.push({ id: a.id, kind: a.kind, name: a.name, url: a.url, version: null, poster: a.poster ?? null, durationS: a.durationS, logo: a.role === 'logo' });
+    }
+  }
   return out;
+}
+
+/**
+ * 새로 올린 사진 · 영상을 영상에 놓는다 (Quick Create의 "+"): 비어 있는 사진 · 영상 장면을 먼저 채우고, 남은 것은 끝에 3초 장면으로 (전체 한도 안에서).
+ * placed = 장면에 들어간 것의 수 (나머지는 프로젝트 파일로만 남는다)
+ */
+export function placeNewMedia(s: ProjectSnapshot, list: { id: string; kind: 'image' | 'video' }[], seconds = 3): { snapshot: ProjectSnapshot; placed: number } {
+  let snap = s; let placed = 0;
+  for (const a of list) {
+    const empty = sortedScenes(snap.scenes).find((sc) => sc.kind === 'media' && !sc.assetRefs.length);
+    if (empty) {
+      const r = setSceneSource(snap, empty.id, { kind: a.kind, assetId: a.id });
+      if (r.ok) { snap = r.snapshot; placed++; }
+      continue;
+    }
+    const dur = secondsToFrames(seconds, snap.fps);
+    if (snap.durationFrames + dur > maxTotalFrames(snap.fps)) continue;
+    const last = sortedScenes(snap.scenes).at(-1);
+    const add = addScene(snap, { kind: 'media', durationFrames: dur, assetRefs: [], ...(last ? { after: last.id } : {}) });
+    if (!add.ok || !add.sceneId) continue;
+    const r = setSceneSource(add.snapshot, add.sceneId, { kind: a.kind, assetId: a.id });
+    if (r.ok) { snap = r.snapshot; placed++; }
+  }
+  return { snapshot: snap, placed };
 }
 
 // ── 템플릿의 모습 (이 장면만) ──

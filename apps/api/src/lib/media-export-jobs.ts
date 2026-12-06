@@ -18,7 +18,9 @@ type Exec = Pick<typeof db, 'execute'>;
 /** 그리는 쪽이 알아야 할 파일: 스냅샷의 자산 id(= media_project_assets 줄 id) → 모델 버전 · 파일 주소 */
 export type ExportAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; status: 'ready' | 'pending' | 'failed'; revisionId: string | null; url: string | null;
   /** 샘플 모델의 원작자 표기 — 이 모델이 나오는 파일에 늘 그린다 (scene-render) */
-  credit?: string | null };
+  credit?: string | null;
+  /** 영상이면 코덱 · 크기 · 길이(초) — 내보내기 확인 · 되풀이 계산 */
+  codec?: string | null; width?: number | null; height?: number | null; durationS?: number | null };
 export type ExportSource = { project: ProjectDetail; snapshot: ProjectSnapshot; revision: number; stored: boolean; assets: ExportAsset[]; creator: string | null };
 
 /** 내보낼 프로젝트 · 스냅샷 · 파일. 주인 것만 (아니면 null) */
@@ -33,7 +35,8 @@ export async function exportSource(userId: string, id: unknown, x: Exec = db): P
   const creator = who?.display_name ?? null;
   const model: ExportAsset[] = m && project.model ? [{ id: m.id, kind: 'model', name: project.model.title, revisionId: project.model.revisionId,
     status: project.model.state === 'ready' ? 'ready' : project.model.state === 'converting' ? 'pending' : 'failed', url: null, credit: project.model.credit }] : [];
-  const assets: ExportAsset[] = [...model, ...project.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, status: a.status, revisionId: null, url: a.url }))];
+  const assets: ExportAsset[] = [...model, ...project.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, status: a.status, revisionId: null, url: a.url,
+    ...(a.kind === 'video' ? { codec: a.codec ?? null, width: a.width ?? null, height: a.height ?? null, durationS: a.durationS } : {}) }))];
   return { project, snapshot: loaded.snapshot, revision: loaded.revision, stored: loaded.stored, assets, creator };
 }
 
