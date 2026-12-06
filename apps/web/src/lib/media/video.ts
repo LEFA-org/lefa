@@ -5,18 +5,24 @@ import { Vector3 } from 'three';
 import type { CameraState, ModelViewer, Vec3 } from '@lefa/viewer';
 import type { MediaFormat, MediaSpeed } from '@api/lib/media-config';
 import { frameTime, turntable, turntableAngle, type Size } from '@api/lib/media-layout';
+import { VIDEO_CODEC_ORDER, type EncodeCodec } from '@api/lib/media-export/capability';
 import { atOutputSize, canvasOf, compose, floorEllipse, loadFonts, type Still } from './render';
 
 export type VideoPath = { format: 'mp4' | 'webm'; codec: VideoCodec | 'recorder' };
 
+/** WebCodecs로 이 코덱 · 크기를 인코딩할 수 있는지. 내보내기 확인(./capability)도 이것을 쓴다 — "Your browser can make this video"와 실제 만들기가 어긋나지 않게 */
+export async function canEncodeAt(codec: EncodeCodec, s: Size): Promise<boolean> {
+  if (typeof VideoEncoder === 'undefined') return false;
+  try { return await canEncodeVideo(codec, { width: s.width, height: s.height, bitrate: QUALITY_HIGH }); } catch { return false; }
+}
+/** WebCodecs가 없을 때의 마지막 길: MediaRecorder로 캔버스를 WebM으로 (실시간) */
+export const recorderWebm = () =>
+  typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/webm') && typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+
 /** 이 브라우저가 이 크기의 영상을 어떻게 만들 수 있는지. 아무것도 안 되면 null */
 export async function videoPath(s: Size): Promise<VideoPath | null> {
-  if (typeof VideoEncoder !== 'undefined') {
-    for (const [codec, format] of [['avc', 'mp4'], ['vp9', 'webm'], ['vp8', 'webm']] as const) {
-      try { if (await canEncodeVideo(codec, { width: s.width, height: s.height, bitrate: QUALITY_HIGH })) return { format, codec }; } catch { /* 다음 */ }
-    }
-  }
-  if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/webm') && typeof HTMLCanvasElement.prototype.captureStream === 'function') return { format: 'webm', codec: 'recorder' };
+  for (const [codec, format] of VIDEO_CODEC_ORDER) if (await canEncodeAt(codec, s)) return { format, codec };
+  if (recorderWebm()) return { format: 'webm', codec: 'recorder' };
   return null;
 }
 

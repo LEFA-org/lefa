@@ -1,0 +1,219 @@
+// "Before you export" (ML-025 · IA 4.6 Validate · MLX01 · MLX02 · MLM04): 내보내기 전에 확인할 것들을 순서대로.
+// error는 시작을 막고(canStart false), warn은 알리기만 한다. 화면 문구는 영어 키 + params (copy.ts) — 웹은 t(item.title, item.params)
+// 입력은 화면이 이미 가진 값만 담는 작은 구조다 (프로젝트 모델 전체를 받지 않는다)
+import { outputSize } from '../media-layout';
+import type { MediaAspect } from '../media-config';
+import type { ExportCapability } from './capability';
+import { safeText, type CopyParams } from './copy';
+import { EXPORT_LIMITS, SNS_SAFE_ZONES, type ExportQuality } from './config';
+import { estimateExport, type ExportEstimate } from './estimate';
+
+export type ExportAssetKind = 'model' | 'image' | 'video' | 'audio' | 'pdf';
+/** ready 말고는 모두 문제: processing(변환 · 올리는 중) · missing(Media에서 지웠다) · expired(링크가 끝났다) · failed(읽지 못했다) */
+export type ExportAssetStatus = 'ready' | 'processing' | 'missing' | 'expired' | 'failed';
+/** 글자 상자: 화면에 대한 비율 (0 ~ 1, 왼쪽 위가 0) */
+export type TextBox = { x: number; y: number; width: number; height: number };
+export type ExportFormatChoice = 'mp4' | 'webm' | 'png' | 'jpg';
+
+export type ExportCheckInput = {
+  aspect: MediaAspect;
+  /** 프로젝트 길이 (프로젝트 fps의 프레임) */
+  durationFrames: number;
+  /** 프로젝트 fps */
+  fps: number;
+  requested: { format: ExportFormatChoice; quality: ExportQuality; fps: number };
+  assets: { id: string; kind: ExportAssetKind; status: ExportAssetStatus; name: string }[];
+  /** aspect가 있으면 그 비율의 배치에만 해당 (없으면 모든 비율). label은 "Title" · "CTA"처럼 화면에 보이는 이름 */
+  text: { id: string; box: TextBox; aspect?: MediaAspect | null; label?: string }[];
+  /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
+  model: { version: number; lockedVersion: number | null; newerVersionExists: boolean } | null;
+  audio: { present: boolean; rightsConfirmed: boolean };
+  /** detectCapability()의 결과. 아직 모르면 null (경고만) */
+  capability: ExportCapability | null;
+  /** 이번 달 한도에 닿았는지 (서버 mediaUsage). limit은 "[N] videos" 문구에 */
+  quota?: { reached: boolean; limit?: number | null };
+};
+
+export type CheckState = 'ok' | 'warn' | 'error';
+export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
+export type CheckAction = { kind: CheckActionKind; label: string; targetId?: string; value?: string };
+export type CheckId = 'files' | 'safe_zone' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
+export type CheckItem = {
+  /** 'files' · 'safe_zone'은 대상마다 하나씩이라 'files:<assetId>' · 'safe_zone:<textId>' */
+  id: string;
+  check: CheckId;
+  state: CheckState;
+  title: string;
+  detail?: string;
+  /** title · detail · action.label · blocker의 {자리} 값 */
+  params: CopyParams;
+  action?: CheckAction;
+  /** error일 때 시작 버튼 옆 문구 (MLX02 "Fix the missing photo first.") */
+  blocker?: string;
+  /** files ok: 종류별 개수 ("1 model · 3 photos · 1 music file" — 화면이 t.plural로 다시 쓸 수 있게) */
+  counts?: Partial<Record<ExportAssetKind, number>>;
+};
+export type ExportCheckResult = {
+  items: CheckItem[];
+  /** error가 없으면 시작할 수 있다 (warn은 막지 않는다) */
+  canStart: boolean;
+  /** 첫 error의 blocker 문구 (없으면 null) */
+  blocker: { text: string; params: CopyParams } | null;
+  /** 영상이면 어림 (MLX01 "About 24 MB"), 스틸이면 null */
+  estimate: ExportEstimate | null;
+};
+
+const isVideo = (f: ExportFormatChoice) => f === 'mp4' || f === 'webm';
+const px = (n: number) => String(n); // 1080을 "1,080"으로 바꾸지 않게 문자열로
+
+const MISSING: Record<ExportAssetKind, { title: string; blocker: string }> = {
+  model: { title: 'The 3D model is missing', blocker: 'Fix the missing model first.' },
+  image: { title: 'A photo is missing', blocker: 'Fix the missing photo first.' },
+  video: { title: 'A video clip is missing', blocker: 'Fix the missing video clip first.' },
+  audio: { title: 'The music file is missing', blocker: 'Fix the missing music first.' },
+  pdf: { title: 'A PDF is missing', blocker: 'Fix the missing PDF first.' },
+};
+const NOUN: Record<ExportAssetKind, [string, string]> = {
+  model: ['model', 'models'], image: ['photo', 'photos'], video: ['video clip', 'video clips'], audio: ['music file', 'music files'], pdf: ['PDF', 'PDFs'],
+};
+const KIND_ORDER: ExportAssetKind[] = ['model', 'image', 'video', 'audio', 'pdf'];
+
+function fileChecks(i: ExportCheckInput): CheckItem[] {
+  const out: CheckItem[] = [];
+  for (const a of i.assets) {
+    if (a.status === 'ready') continue;
+    const params: CopyParams = { name: safeText(a.name, 60) || 'A file' };
+    const base = { id: `files:${a.id}`, check: 'files' as const, state: 'error' as const, params };
+    if (a.status === 'missing') out.push({ ...base, title: MISSING[a.kind].title, detail: '{name} was removed from Media. Replace it or delete the clip.', action: { kind: 'replace_asset', label: 'Replace', targetId: a.id }, blocker: MISSING[a.kind].blocker });
+    else if (a.status === 'expired') out.push({ ...base, title: '{name} is no longer available', detail: 'Its link expired. Reload the page to get a fresh copy, or replace it.', action: { kind: 'reload', label: 'Reload', targetId: a.id }, blocker: 'Reload or replace the file first.' });
+    else if (a.status === 'failed') out.push({ ...base, title: 'We couldn’t read {name}', detail: 'Replace it or delete the clip. Your original is untouched.', action: { kind: 'replace_asset', label: 'Replace', targetId: a.id }, blocker: 'Replace the file that couldn’t be read first.' });
+    else if (a.kind === 'model') out.push({ ...base, title: 'The 3D model is still converting', detail: 'Export unlocks when it’s ready. You can keep editing meanwhile.', blocker: 'Wait for the 3D model to finish converting.' });
+    else out.push({ ...base, title: '{name} is still uploading', detail: 'Export unlocks when it’s ready.', blocker: 'Wait for the upload to finish.' });
+  }
+  if (out.length) return out;
+  const counts: Partial<Record<ExportAssetKind, number>> = {};
+  for (const a of i.assets) counts[a.kind] = (counts[a.kind] ?? 0) + 1;
+  const summary = KIND_ORDER.filter((k) => counts[k]).map((k) => `${counts[k]} ${NOUN[k][counts[k] === 1 ? 0 : 1]}`).join(' · ');
+  return [{ id: 'files', check: 'files', state: 'ok', title: 'All files are here', ...(summary ? { detail: '{summary}' } : {}), params: summary ? { summary } : {}, counts }];
+}
+
+/** 이 글자 상자가 넘은 쪽 (안전 영역 밖). 넘지 않았으면 빈 목록 */
+export function outsideEdges(box: TextBox, aspect: MediaAspect): ('top' | 'right' | 'bottom' | 'left')[] {
+  const z = SNS_SAFE_ZONES[aspect]; const e = 1e-3; const out: ('top' | 'right' | 'bottom' | 'left')[] = [];
+  if (box.y + box.height > 1 - z.bottom + e) out.push('bottom');
+  if (box.x + box.width > 1 - z.right + e) out.push('right');
+  if (box.y < z.top - e) out.push('top');
+  if (box.x < z.left - e) out.push('left');
+  return out;
+}
+
+function safeZoneChecks(i: ExportCheckInput): CheckItem[] {
+  const out: CheckItem[] = [];
+  const vertical = i.aspect === '9:16';
+  for (const t of i.text) {
+    if (t.aspect && t.aspect !== i.aspect) continue;
+    const edges = outsideEdges(t.box, i.aspect);
+    if (!edges.length) continue;
+    const label = safeText(t.label ?? '', 40);
+    const detail = !vertical ? 'Some apps crop the edges of the picture.'
+      : edges[0] === 'bottom' ? 'Some apps cover the lower part of a vertical video.'
+      : edges[0] === 'right' ? 'Some apps put their buttons along the right side of a vertical video.'
+      : edges[0] === 'top' ? 'Some apps cover the top of a vertical video.'
+      : 'Some apps crop the edges of the picture.';
+    out.push({ id: `safe_zone:${t.id}`, check: 'safe_zone', state: 'warn', title: label ? '{label} is outside the safe zone' : 'Text is outside the safe zone', detail, params: label ? { label } : {}, action: { kind: 'fix_text', label: 'Fix', targetId: t.id } });
+  }
+  return out.length ? out : [{ id: 'safe_zone', check: 'safe_zone', state: 'ok', title: 'Text stays inside the safe zone', params: {} }];
+}
+
+function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
+  const c = i.capability; const f = i.requested.format;
+  const base = { id: 'browser', check: 'browser' as const };
+  if (c && hasModel && c.reasons.includes('no_webgl2')) {
+    return { ...base, state: 'error', title: '3D graphics aren’t available in this browser', detail: 'Turn on hardware acceleration in your browser settings, or use Chrome or Edge on a computer.', params: {}, blocker: 'Turn on 3D graphics first.' };
+  }
+  if (!isVideo(f)) {
+    const s = outputSize('image', i.aspect);
+    return { ...base, state: 'ok', title: 'Your browser can make this image', detail: '{format}, {width} × {height}', params: { format: f.toUpperCase(), width: px(s.width), height: px(s.height) } };
+  }
+  if (!c) return { ...base, state: 'warn', title: 'We couldn’t check this browser', detail: 'The video may come out as WebM, or not at all. A still image always works.', params: {} };
+  const want = i.requested.quality;
+  const still = { kind: 'set_format' as const, label: 'Save a still image', value: 'png' };
+  if (c.mp4.max === 'none' && !c.webm) {
+    return { ...base, state: 'error', title: c.mobile ? 'This phone can’t make videos' : 'This browser can’t make videos', detail: 'Save a still image instead, or use Chrome or Edge on a computer.', params: {}, action: still, blocker: 'Save a still image instead.' };
+  }
+  if (f === 'webm' && !c.webm) {
+    return { ...base, state: 'warn', title: 'This browser can’t make WebM', detail: 'It can make an MP4 video instead.', params: {}, action: { kind: 'set_format', label: 'Make MP4', value: 'mp4' } };
+  }
+  if (f === 'mp4' && c.mp4.max === 'none') {
+    return { ...base, state: 'warn', title: 'This browser can’t make MP4 here', detail: 'It can make a WebM video or a still image. For MP4, use Chrome or Edge on a computer.', params: {}, action: { kind: 'set_format', label: 'Make WebM', value: 'webm' } };
+  }
+  if (f === 'mp4' && want === '1080p' && c.mp4.max === '720p') {
+    return c.mobile
+      ? { ...base, state: 'warn', title: 'This phone can make 720p', detail: 'For 1080p, use Chrome or Edge on a computer.', params: {}, action: { kind: 'set_quality', label: 'Make 720p', value: '720p' } }
+      : { ...base, state: 'warn', title: 'This browser can’t make 1080p', detail: 'It can make 720p MP4. For 1080p, try Chrome or Edge on a computer.', params: {}, action: { kind: 'set_quality', label: 'Make 720p', value: '720p' } };
+  }
+  const s = outputSize('video', i.aspect, want === '720p');
+  return { ...base, state: 'ok', title: 'Your browser can make this video', detail: f === 'mp4' ? 'MP4 (H.264), {width} × {height}, {fps} fps' : 'WebM, {width} × {height}, {fps} fps', params: { width: px(s.width), height: px(s.height), fps: i.requested.fps } };
+}
+
+function modelCheck(m: NonNullable<ExportCheckInput['model']>): CheckItem {
+  const version = m.lockedVersion ?? m.version;
+  const params: CopyParams = { version };
+  const title = m.lockedVersion != null ? 'Model version v{version} is locked for this video' : 'Model version v{version} will be locked for this video';
+  if (!m.newerVersionExists) return { id: 'model_version', check: 'model_version', state: 'ok', title, params };
+  // 새 버전이 있다는 것은 알림일 뿐 (MLST "Model version changed") — 막지 않고, 바꾸기는 사람이 고른다
+  const newer = m.version > version ? m.version : null;
+  if (newer !== null) params.newer = newer;
+  return {
+    id: 'model_version', check: 'model_version', state: 'ok', title, params,
+    detail: newer !== null ? 'The work has a newer model: v{newer}. This video keeps v{version} until you switch.' : 'The work has a newer model. This video keeps v{version} until you switch.',
+    action: { kind: 'switch_model', label: newer !== null ? 'Switch to v{newer}…' : 'Switch…' },
+  };
+}
+
+function musicCheck(a: ExportCheckInput['audio']): CheckItem | null {
+  if (!a.present) return null;
+  const action: CheckAction = { kind: 'confirm_rights', label: 'I own this music or have permission to use it.' };
+  return a.rightsConfirmed
+    ? { id: 'music_rights', check: 'music_rights', state: 'ok', title: 'I own this music or have permission to use it.', params: {}, action }
+    : { id: 'music_rights', check: 'music_rights', state: 'error', title: 'Confirm the music before exporting', detail: 'Only use music you own or have permission to use. We can’t check this for you.', params: {}, action, blocker: 'Confirm the music first.' };
+}
+
+function limitChecks(i: ExportCheckInput, e: ExportEstimate | null): CheckItem[] {
+  const out: CheckItem[] = [];
+  if (e) {
+    const seconds = Math.round(e.seconds * 10) / 10;
+    if (e.seconds > EXPORT_LIMITS.maxSeconds) out.push({ id: 'length', check: 'length', state: 'error', title: 'This video is too long', detail: 'Videos can be up to {max} seconds. This one is {seconds} seconds. Shorten a scene to export it.', params: { max: EXPORT_LIMITS.maxSeconds, seconds }, action: { kind: 'shorten', label: 'Shorten' }, blocker: 'Shorten the video first.' });
+    else if (e.seconds < EXPORT_LIMITS.minSeconds) out.push({ id: 'length', check: 'length', state: 'error', title: 'This video is too short', detail: 'Videos need to be at least {min} s long. Add a scene or make one longer.', params: { min: EXPORT_LIMITS.minSeconds }, action: { kind: 'lengthen', label: 'Add a scene' }, blocker: 'Make the video longer first.' });
+    if (e.sizeMB > EXPORT_LIMITS.warnAboveMB) {
+      out.push({ id: 'size', check: 'size', state: 'warn', title: 'This file will be large', detail: i.requested.quality === '1080p' ? 'About {mb} MB. Some apps limit upload size. 720p makes it smaller.' : 'About {mb} MB. Some apps limit upload size. A shorter video makes it smaller.', params: { mb: e.sizeMB },
+        ...(i.requested.quality === '1080p' ? { action: { kind: 'set_quality' as const, label: 'Make 720p', value: '720p' } } : {}) });
+    }
+  }
+  if (i.quota?.reached) {
+    const video = isVideo(i.requested.format); const n = i.quota.limit;
+    out.push({ id: 'limit', check: 'limit', state: 'error', params: n != null ? { limit: n } : {},
+      title: n != null ? (video ? 'You’ve used all {limit} videos this month' : 'You’ve used all {limit} images this month') : (video ? 'You’ve used all your videos this month' : 'You’ve used all your images this month'),
+      detail: video ? 'Images and editing still work. The limit resets on the first of the month. Founding Creators get more.' : 'Videos and editing still work. The limit resets on the first of the month. Founding Creators get more.',
+      blocker: 'You’ve reached this month’s limit.' });
+  }
+  return out;
+}
+
+/** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
+export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
+  const video = isVideo(i.requested.format);
+  const seconds = i.fps > 0 ? Math.max(0, i.durationFrames) / i.fps : 0;
+  const estimate = video ? estimateExport({ aspect: i.aspect, durationFrames: Math.round(seconds * i.requested.fps), fps: i.requested.fps, quality: i.requested.quality }) : null;
+  const hasModel = !!i.model || i.assets.some((a) => a.kind === 'model');
+  const items: CheckItem[] = [
+    ...fileChecks(i),
+    ...safeZoneChecks(i),
+    browserCheck(i, hasModel),
+    ...(i.model ? [modelCheck(i.model)] : []),
+    ...(video ? [musicCheck(i.audio)].filter((x): x is CheckItem => !!x) : []),
+    ...limitChecks(i, estimate),
+  ];
+  const first = items.find((x) => x.state === 'error');
+  return { items, canStart: !first, blocker: first ? { text: first.blocker ?? 'Fix the problems above first.', params: first.params } : null, estimate };
+}
