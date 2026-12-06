@@ -2,6 +2,7 @@
 // 그리기는 지금 Media Lab처럼 브라우저가 한다 (apps/web lib/media/scene-render) — 서버는 한도 · 한 번에 하나 · 상태만 (lib/media-jobs reserveJob을 그대로 쓴다).
 // 작품의 회전 영상(startJob)과 다른 점: 작품이 없어도 된다(샘플 · 사진만), 모델은 프로젝트가 고정한 버전, 설정은 settings.v2 (화질 · fps · 길이 · 프로젝트 revision).
 // 지우기는 목록에서만 뺀다 (settings.removed) — 이번 달 사용량은 그대로 (지워서 한도를 돌려받지 않는다). 파일은 서버에 없다
+import { loadProjectSnapshot } from './media-project-save';
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
 import { db } from './db';
@@ -9,8 +10,8 @@ import { EXPORT_FPS, EXPORT_LIMITS, EXPORT_QUALITIES, type ExportQuality } from 
 import { cleanSettings, reserveJob, type ActiveJob, type MediaSettings } from './media-jobs';
 import type { MediaUsage } from './media-limits';
 import { formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaFormat, type MediaKind } from './media-config';
-import { getProject, type ProjectDetail } from './media-projects';
-import { MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, emptySnapshot, type MediaTemplateSlug, type ProjectSnapshot } from './media-scene';
+import type { ProjectDetail } from './media-projects';
+import type { ProjectSnapshot } from './media-scene';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -18,35 +19,11 @@ type Exec = Pick<typeof db, 'execute'>;
 export type ExportAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; status: 'ready' | 'pending' | 'failed'; revisionId: string | null; url: string | null };
 export type ExportSource = { project: ProjectDetail; snapshot: ProjectSnapshot; revision: number; stored: boolean; assets: ExportAsset[]; creator: string | null };
 
-const SCENE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
-const sceneSlug = (slug: string): MediaTemplateSlug | null => { const s = slug.replace(/_/g, '-'); return SCENE_SLUGS.has(s) ? (s as MediaTemplateSlug) : null; };
-
-/**
- * 저장된 스냅샷이 없을 때의 처음 모습 — 에디터(lib/media-project-save initialSnapshot)와 같은 규칙: 템플릿 slug → 장면 템플릿, blank면 빈 장면 하나.
- * 합칠 때: 에디터의 저장(media_projects.snapshot · lib/media-project-save loadProjectSnapshot)이 들어오면 exportSource의 스냅샷은 그것으로 — 둘이 같은 스냅샷을 보도록
- */
-function initialSnapshot(p: ProjectDetail, modelAssetId: string | null, creator: string | null): ProjectSnapshot {
-  const hasModel = !!modelAssetId && p.model?.state === 'ready';
-  const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready').map((a) => a.id);
-  const seconds = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
-  const slug = sceneSlug(p.template);
-  if (slug) {
-    return buildProjectFromTemplate(slug, { aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos,
-      title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: p.model?.steps ?? false }).snapshot;
-  }
-  const s = emptySnapshot({ aspect: p.aspect, seconds, work: { title: p.title, creator, partCount: p.model?.parts ?? null } });
-  const assets = [...(hasModel ? [{ id: modelAssetId!, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const }))];
-  const first = s.scenes[0]!;
-  const scene = hasModel ? { ...first, assetRefs: [modelAssetId!] }
-    : photos[0] ? { ...first, kind: 'media' as const, assetRefs: [photos[0]], cameraTrack: { ...first.cameraTrack, preset: null }, mediaMotion: { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' as const } }
-    : first;
-  return { ...s, assets, scenes: [scene] };
-}
-
 /** 내보낼 프로젝트 · 스냅샷 · 파일. 주인 것만 (아니면 null) */
 export async function exportSource(userId: string, id: unknown, x: Exec = db): Promise<ExportSource | null> {
-  const project = await getProject(userId, id, x);
-  if (!project) return null;
+  const loaded = await loadProjectSnapshot(userId, id, x); // 편집기와 같은 스냅샷 (저장된 것, 없으면 처음 모습)
+  if (!loaded) return null;
+  const project = loaded.project;
   const [[m], [who]] = await Promise.all([
     x.execute(sql`select a.id, a.revision_id from media_project_assets a where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1`) as unknown as Promise<{ id: string; revision_id: string | null }[]>,
     x.execute(sql`select display_name from profiles where user_id = ${userId}`) as unknown as Promise<{ display_name: string | null }[]>,
@@ -55,7 +32,7 @@ export async function exportSource(userId: string, id: unknown, x: Exec = db): P
   const model: ExportAsset[] = m && project.model ? [{ id: m.id, kind: 'model', name: project.model.title, revisionId: project.model.revisionId,
     status: project.model.state === 'ready' ? 'ready' : project.model.state === 'converting' ? 'pending' : 'failed', url: null }] : [];
   const assets: ExportAsset[] = [...model, ...project.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, status: a.status, revisionId: null, url: a.url }))];
-  return { project, snapshot: initialSnapshot(project, m?.id ?? null, creator), revision: project.revision, stored: false, assets, creator };
+  return { project, snapshot: loaded.snapshot, revision: loaded.revision, stored: loaded.stored, assets, creator };
 }
 
 /** settings.v2: 이 내보내기를 만든 설정 (Try again · "This export" 표) */

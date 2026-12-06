@@ -9,22 +9,14 @@ import { MEDIA_CONFIG } from '@api/lib/media-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import { evaluate, safeZoneRect, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
 import { useT, type T } from '@/lib/i18n';
+import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import type { LoadedModel } from '@/lib/media/model';
 
 type InstanceStates = FrameState extends { model: infer M } ? (M extends { instances: infer I } ? I : never) : never;
 type AnimatedViewer = { setInstanceStates?: (states: InstanceStates | null, highlight?: { ids: string[]; dimOthers: number; amount: number } | null) => void };
 
-/** 글자 바인딩의 화면 문구 (미리보기와 내보내기가 같은 문구를 써야 한다 — 내보내기도 t()로 같은 키를) */
-export const textFormatter = (t: T): TextFormatter => (v: BindingValue) => {
-  switch (v.binding) {
-    case 'custom': case 'title': return v.text;
-    case 'creator': return t('by {name}', { name: v.text });
-    case 'part-count': return t.plural(v.count, 'part');
-    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit}`;
-    case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
-  }
-};
+export { textFormatter };
 
 type Props = {
   snapshot: ProjectSnapshot; frame: number;

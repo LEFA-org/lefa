@@ -1,0 +1,13 @@
+// 글자 바인딩의 화면 문구 — 편집기 미리보기와 내보내기가 같은 문구(t() 키)를 쓴다
+import type { BindingValue, TextFormatter } from '@api/lib/media-scene';
+import type { T } from '@/lib/i18n';
+
+export const textFormatter = (t: T): TextFormatter => (v: BindingValue) => {
+  switch (v.binding) {
+    case 'custom': case 'title': return v.text;
+    case 'creator': return t('by {name}', { name: v.text });
+    case 'part-count': return t.plural(v.count, 'part');
+    case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit}`;
+    case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
+  }
+};
