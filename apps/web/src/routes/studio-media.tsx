@@ -90,7 +90,7 @@ export default function StudioMedia() {
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title">{t('Media')}</h1>
-          <p className="lf-muted">{t('Images and turntable videos made from your works. Rendered on your device.')}</p>
+          <p className="lf-muted">{t('Images and turntable videos made from your works. They’re made on your device.')}</p>
         </div>
         <div className="lf-row lf-hide-mobile">
           {videoFull ? <>

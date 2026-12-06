@@ -35,7 +35,7 @@ export function VisibilityChoice({ id, status, visibility }: { id: string; statu
           <span className="lf-caption" style={{ paddingLeft: 28 }}>{t(hint)}</span>
         </div>
       ))}
-      {!published && <div className="lf-vis lf-vis--off"><span className="lf-row" style={{ gap: 6, paddingLeft: 28 }}><Lock size={16} aria-hidden />{t('Private')}</span><span className="lf-caption" style={{ paddingLeft: 28 }}>{t('Only you. That’s how it is now — drafts stay private until you publish.')}</span></div>}
+      {!published && <div className="lf-vis lf-vis--off"><span className="lf-row" style={{ gap: 6, paddingLeft: 28 }}><Lock size={16} aria-hidden />{t('Private')}</span><span className="lf-caption" style={{ paddingLeft: 28 }}>{t('Only you, for now. Drafts stay private until you publish.')}</span></div>}
     </fieldset>
   );
 }

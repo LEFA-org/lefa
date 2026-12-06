@@ -166,7 +166,7 @@ export const project: Catalog = {
   'No open comments on the model. Use Comment to pin one to a brick.': '모델에 열린 댓글이 없어요. 댓글 도구로 브릭에 핀을 달아 보세요.',
   'Nothing resolved yet.': '아직 해결된 게 없어요.',
   'No comments yet.': '아직 댓글이 없어요.',
-  'Surface point': '표면 지점',
+  'Spot on the model': '모델 위 한 지점',
   'Copy link to this pin': '이 핀 링크 복사',
   'Collapse thread': '스레드 접기',
   'Written on an earlier model': '이전 모델에 단 댓글',

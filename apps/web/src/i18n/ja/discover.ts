@@ -77,7 +77,7 @@ export const discover: Catalog = {
   'Back to Lefa': 'Lefa に戻る',
   // Lefa について
   'About Lefa': 'Lefa について', 'Lefa is where people share LEGO® builds in 3D. Rotate a model, click any part to see what it is, change its pose, and pin a comment to the exact part you mean.': 'Lefa は LEGO® 作品を3Dで共有する場所です。モデルを回し、パーツをクリックして何か確かめ、ポーズを変え、伝えたいパーツにぴったりコメントをピン留めできます。',
-  'What you can do': 'できること', 'Post progress and finished builds, with photos or a 3D model from Studio, LDraw or Litor.': '制作途中や完成した作品を、写真や Studio・LDraw・Litor の3Dモデルと一緒に投稿できます。',
+  'What you can do': 'できること', 'Post progress and finished builds, with photos or a 3D model from BrickLink Studio, LDraw or Litor.': '制作途中や完成した作品を、写真や BrickLink Studio・LDraw・Litor の3Dモデルと一緒に投稿できます。',
   'Leave comments pinned to parts. They follow the part through poses and new versions.': 'パーツにピン留めしたコメントを残せます。ポーズが変わっても、新しいバージョンになっても、コメントはそのパーツについていきます。',
   'Keep the parts you own in <0>My parts</0>, see what you’re missing for any build, and export a Wanted List for BrickLink or Rebrickable.': '持っているパーツを<0>マイパーツ</0>にまとめ、どの作品でも足りないパーツを確認し、BrickLink や Rebrickable 用の Wanted List を書き出せます。',
   'Lefa isn’t affiliated with the LEGO Group. LEGO® is a trademark of the LEGO Group. Part data comes from the <0>LDraw parts library</0> (CC BY 4.0).': 'Lefa は LEGO Group とは関係ありません。LEGO® は LEGO Group の商標です。パーツデータは <0>LDraw パーツライブラリ</0>（CC BY 4.0）のものです。',

@@ -199,7 +199,7 @@ export function Editor({ mode, kind, onKind, work, creator, initial, workPanel, 
 
         {kind === 'video' && (
           <Panel id="motion" title={t('Motion')} summary={`${t(SPEED_NAME[speed])} · ${turn.seconds} s`} narrow={narrow} open={open === 'motion'} onToggle={() => toggle('motion')}>
-            <p className="lf-caption">{t('Speed changes how long one turn takes, within the allowed length.')}</p>
+            <p className="lf-caption">{t('Speed sets how many seconds one full turn takes.')}</p>
             <span className="lf-caption" id="media-speed">{t('Speed')}</span>
             <SegmentedControl aria-label={t('Speed')} size="sm" value={speed} onValueChange={(v) => setSpeed(v as MediaSpeed)} options={(['slow', 'medium', 'fast'] as const).map((s) => ({ value: s, label: t(SPEED_NAME[s]) }))} />
             <span className="lf-caption">{t('Direction')}</span>

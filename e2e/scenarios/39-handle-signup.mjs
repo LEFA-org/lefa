@@ -33,7 +33,7 @@ export default {
       await p.fill('input[name=handle]', 'ab');
       await p.getByRole('alert').filter({ hasText: '3–30 letters' }).waitFor({ timeout: 5000 });
       await p.fill('input[name=handle]', 'admin');
-      await p.getByRole('alert').filter({ hasText: 'reserved' }).waitFor({ timeout: 5000 });
+      await p.getByRole('alert').filter({ hasText: 'can’t be used' }).waitFor({ timeout: 5000 });
       await p.fill('input[name=handle]', mine);
       await p.getByRole('button', { name: /^Use @/ }).click();
       const picked = await p.inputValue('input[name=handle]');

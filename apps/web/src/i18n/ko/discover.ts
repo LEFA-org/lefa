@@ -77,7 +77,7 @@ export const discover: Catalog = {
   'Back to Lefa': 'Lefa로 돌아가기',
   // 소개
   'About Lefa': 'Lefa 소개', 'Lefa is where people share LEGO® builds in 3D. Rotate a model, click any part to see what it is, change its pose, and pin a comment to the exact part you mean.': 'Lefa는 LEGO® 작품을 3D로 공유하는 곳이에요. 모델을 돌려 보고, 부품을 눌러 무엇인지 확인하고, 자세를 바꾸고, 말하고 싶은 부품에 정확히 댓글을 고정할 수 있어요.',
-  'What you can do': '할 수 있는 것', 'Post progress and finished builds, with photos or a 3D model from Studio, LDraw or Litor.': '만드는 과정과 완성작을 사진이나 Studio · LDraw · Litor의 3D 모델과 함께 올려요.',
+  'What you can do': '할 수 있는 것', 'Post progress and finished builds, with photos or a 3D model from BrickLink Studio, LDraw or Litor.': '만드는 과정과 완성작을 사진이나 BrickLink Studio · LDraw · Litor의 3D 모델과 함께 올려요.',
   'Leave comments pinned to parts. They follow the part through poses and new versions.': '부품에 핀 댓글을 남겨요. 자세가 바뀌거나 새 버전이 나와도 댓글은 그 부품을 따라가요.',
   'Keep the parts you own in <0>My parts</0>, see what you’re missing for any build, and export a Wanted List for BrickLink or Rebrickable.': '가진 부품을 <0>내 부품</0>에 모아 두고, 어떤 작품이든 모자란 부품을 확인하고, BrickLink나 Rebrickable용 Wanted List로 내보내요.',
   'Lefa isn’t affiliated with the LEGO Group. LEGO® is a trademark of the LEGO Group. Part data comes from the <0>LDraw parts library</0> (CC BY 4.0).': 'Lefa는 LEGO Group과 관계가 없어요. LEGO®는 LEGO Group의 상표예요. 부품 데이터는 <0>LDraw 부품 라이브러리</0>(CC BY 4.0)에서 가져와요.',

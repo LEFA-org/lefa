@@ -155,7 +155,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
             <Plus size={16} /><span>{pending ? t('Uploading…') : t('Add')}</span>
           </button>
         </div>
-        <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4 or WebM up to {mb} MB. Drop files on Add · drag, or use the arrows, to change the order.', { mb: MAX_VIDEO_MB })}</span>
+        <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4 or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.', { mb: MAX_VIDEO_MB })}</span>
         <input ref={input} type="file" accept={`image/jpeg,image/png,image/webp,image/gif,${VIDEO_TYPES.join(',')}`} multiple hidden aria-label={t('Add photos or videos')} onChange={(e) => upload(e.target.files)} />
       </div>
     </div>
@@ -203,7 +203,7 @@ export function LinksField({ projectId, links }: { projectId: string; links: Lin
   });
   return (
     <section className="lf-panel lf-stack lf-se__card" aria-label={t('Links and videos')}>
-      <div><h2 className="lf-h2">{t('Links and videos')}</h2><p className="lf-caption">{t('Point to where this build lives elsewhere. Nothing is copied — videos play from YouTube or Vimeo.')}</p></div>
+      <div><h2 className="lf-h2">{t('Links and videos')}</h2><p className="lf-caption">{t('Link to this build on other sites. Nothing is copied — videos play from YouTube or Vimeo.')}</p></div>
       <form className="lf-row lf-se__linkadd" style={{ gap: 8, alignItems: 'flex-start' }} onSubmit={(e) => { e.preventDefault(); add(); }}>
         <div className="lf-grow" style={{ minWidth: 0 }}>
           <Field label={t('Link')} error={error ?? undefined}><Input type="url" inputMode="url" value={raw} onChange={(e) => { setRaw(e.currentTarget.value); if (error) setError(null); }} placeholder={t('Paste a link — YouTube, Vimeo, Instagram, Flickr, Rebrickable or any page')} leadingIcon={<Link2 size={16} />} /></Field>

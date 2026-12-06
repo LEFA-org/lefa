@@ -3,14 +3,14 @@ import type { Catalog } from '..';
 
 export const portfolio: Catalog = {
   Portfolio: '포트폴리오', 'Your public page · {url}': '내 공개 페이지 · {url}', 'View public page': '공개 페이지 보기', 'Share portfolio': '포트폴리오 공유',
-  'Back to Studio': 'Studio로 돌아가기', 'Back to Portfolio': '포트폴리오로 돌아가기', 'Links and featured': '링크와 대표 작품',
+  'Back to Studio': 'Studio로 돌아가기', 'Back to Portfolio': '포트폴리오로 돌아가기', 'Links and featured works': '링크와 대표 작품',
   'Public preview': '공개 미리보기', 'This is what visitors see at the top of your page.': '방문자가 내 페이지 맨 위에서 보는 모습이에요.',
   'Replace banner': '배너 바꾸기', 'Add banner': '배너 추가', 'Banner image': '배너 이미지', 'Change photo': '사진 바꾸기',
   '{links} links · {featured} featured': '링크 {links}개 · 대표 작품 {featured}개',
   'Save portfolio': '포트폴리오 저장', 'Unsaved changes · {what}': '저장하지 않은 변경 · {what}', 'Portfolio saved': '포트폴리오를 저장했어요',
   'Enter your name.': '이름을 입력하세요.', 'Fix the highlighted links first.': '표시된 링크를 먼저 고쳐 주세요.', 'Couldn’t save. Check your connection and try again.': '저장하지 못했어요. 연결을 확인하고 다시 시도하세요.',
   // 링크
-  'Links · {n} of {max}': '링크 · {max}개 중 {n}개', 'Shown on your profile in this order. https only.': '이 순서로 프로필에 보여요. https 주소만 돼요.',
+  'Links · {n} of {max}': '링크 · {max}개 중 {n}개', 'Shown on your profile in this order. Links must start with https://.': '이 순서대로 프로필에 보여요. 링크는 https://로 시작해야 해요.',
   'No links yet. Add your website, shop or social pages.': '아직 링크가 없어요. 웹사이트 · 쇼핑몰 · SNS를 추가하세요.', 'Your profile links': '내 프로필 링크',
   'Move link {n}': '링크 {n} 옮기기', Kind: '종류', Label: '이름',
   // 대표 작품

@@ -17,12 +17,12 @@ const ALL: [string, string, string, boolean?][] = [
   ['files', 'Local files', 'Photos, folders and ZIP files from your computer.'],
   ['flickr', 'Flickr', 'Import your LEGO photography.', true],
   ['rebrickable', 'Rebrickable', 'Link your existing MOCs.'],
-  ['url', 'External link', 'Attach a post, video or portfolio page.'],
+  ['url', 'External link', 'Link a post, video or portfolio page.'],
 ];
 const WAYS: Record<string, [string, string, boolean][]> = {
-  instagram: [['Upload an archive', 'Download your information from Instagram (JSON) and upload the ZIP.', false], ['Connect your account', 'Read posts directly from Instagram.', true], ['Link one post', 'Paste a post link. Only the link is kept.', false]],
-  files: [['Photos and folders', 'Each folder becomes a suggested work.', false], ['A ZIP of photos', 'Folders inside the ZIP are kept.', false]],
-  rebrickable: [['Link a MOC', 'Paste the MOC page address. Instructions you sell there stay there.', false]],
+  instagram: [['Upload an archive', 'Download your information from Instagram (JSON) and upload the ZIP.', false], ['Connect your account', 'Bring posts straight from Instagram.', true], ['Link one post', 'Paste a post link. Only the link is kept.', false]],
+  files: [['Photos and folders', 'We suggest one work per folder.', false], ['A ZIP of photos', 'We suggest one work per folder in the ZIP.', false]],
+  rebrickable: [['Link a MOC', 'Paste the MOC page link. Instructions you sell there stay on that site.', false]],
   url: [['Link one page', 'A post, a video or a portfolio page. Only the link is kept.', false]],
 };
 type Src = 'instagram' | 'files' | 'rebrickable' | 'url';

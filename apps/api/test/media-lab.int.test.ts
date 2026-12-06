@@ -127,7 +127,7 @@ describe.skipIf(!url)('media lab', () => {
     expect(first).toMatchObject({ ok: true, revisionId: expect.any(String) });
     // 아직 만드는 중 · 다 된 것은 다시 할 것이 없다
     expect(await rpc('retryMedia', [first.jobId], who.a)).toMatchObject({ code: 'bad_input' });
-    expect(await rpc('failMedia', [first.token, 'This device ran out of memory while encoding.'], who.a)).toEqual({ ok: true });
+    expect(await rpc('failMedia', [first.token, 'This device ran out of memory while saving the file.'], who.a)).toEqual({ ok: true });
     const again = await rpc('retryMedia', [first.jobId], who.a);
     expect(again).toMatchObject({ ok: true, revisionId: first.revisionId, usage: { kind: 'video', used: 1 } });
     expect(again.jobId).not.toBe(first.jobId);

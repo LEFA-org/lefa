@@ -105,7 +105,7 @@ export function RotateFields({ autoRotate, speed, form, onChange }: { autoRotate
         <div><SegmentedControl aria-label={t('Speed')} value={v} onValueChange={(x) => { setV(x); onChange?.(); }} options={[{ value: 'slow', label: t('Slow') }, { value: 'medium', label: t('Medium') }, { value: 'fast', label: t('Fast') }]} /></div>
       </Field>
       <input type="hidden" name="rotateSpeed" value={v} form={form} />
-      <p className="lf-caption">{t('Visitors can pause it any time. It stops as soon as they touch the model, and it stays still for people who ask their device for less motion.')}</p>
+      <p className="lf-caption">{t('Visitors can pause it any time. It stops as soon as they touch the model, and stays still for people who turned on reduced motion on their device.')}</p>
     </div>
   );
 }
@@ -132,7 +132,7 @@ export function PermissionFields({ p, form }: { p: ProjectPermissions; form?: st
   return (
     <div className="lf-stack" style={{ gap: 4 }}>
       <Row title="Who can view the 3D model"><WhoSelect name="viewModel" value={p.viewModel} label="Who can view the 3D model" form={form} /></Row>
-      <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. Separate from viewing it.">
+      <Row title="Download the model file" help="The original file you uploaded, for others to open in Studio or Litor. This is separate from who can view the model.">
         <NativeSelect name="sourceFile" form={form} defaultValue={p.sourceFile} aria-label={t('Download the model file')}><option value="not_shared">{t('Not shared')}</option><option value="everyone">{t('Anyone can download')}</option></NativeSelect>
       </Row>
       {/* SHW-10: 원본 내려받기는 막아도, 브라우저에서 보이는 3D는 완전히 막을 수 없다 */}

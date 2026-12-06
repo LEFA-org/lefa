@@ -72,7 +72,7 @@ export function LinksEditor({ rows, onChange, errors, onErrors, nextKey }: { row
       <div className="lf-row lf-row--between" style={{ alignItems: 'flex-start' }}>
         <div className="lf-stack" style={{ gap: 2 }}>
           <h2 id="pf-links" className="lf-pf-card__title">{t('Links · {n} of {max}', { n: rows.length, max: MAX_PROFILE_LINKS })}</h2>
-          <p className="lf-caption">{t('Shown on your profile in this order. https only.')}</p>
+          <p className="lf-caption">{t('Shown on your profile in this order. Links must start with https://.')}</p>
         </div>
         <Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} disabled={rows.length >= MAX_PROFILE_LINKS} onClick={() => onChange([...rows, { kind: 'website', label: '', url: '', key: nextKey() }])}>{t('Add link')}</Button>
       </div>

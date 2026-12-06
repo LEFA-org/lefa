@@ -52,7 +52,7 @@ function Pick({ d }: { d: Data }) {
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title">{t('Pick a work')}</h1>
-          <p className="lf-muted">{t('Media is rendered from a work’s 3D model. The work can be public, link-only or private — the media stays yours until you share it.')}</p>
+          <p className="lf-muted">{t('Images and videos are made from a work’s 3D model. The work can be public, link-only or private. Only you see them until you share them.')}</p>
         </div>
         <Input type="search" aria-label={t('Search your works')} placeholder={t('Search your works')} leadingIcon={<Search size={16} />} value={q} onChange={(e) => setQ(e.currentTarget.value)} style={{ width: 280 }} />
       </div>
@@ -70,10 +70,10 @@ function Pick({ d }: { d: Data }) {
                 <input type="radio" name="media-work" value={w.id} className="lf-visually-hidden" disabled={!ok} checked={chosen === w.id} onChange={() => setChosen(w.id)} onDoubleClick={() => ok && go(w.id)} />
                 <span className="lf-mwork__img">
                   {w.cover ? <img src={w.cover} alt="" loading="lazy" /> : <Box size={22} aria-hidden />}
-                  <span className="lf-mwork__tag">{ok ? <Tag color="success">{t('3D ready')}</Tag> : w.model === 'converting' ? <Tag color="info">{t('Converting · {pct}%', { pct: w.progress ?? 0 })}</Tag> : <Tag color="neutral">{t('Photos only')}</Tag>}</span>
+                  <span className="lf-mwork__tag">{ok ? <Tag color="success">{t('3D ready')}</Tag> : w.model === 'converting' ? <Tag color="info">{t('Preparing 3D · {pct}%', { pct: w.progress ?? 0 })}</Tag> : <Tag color="neutral">{t('Photos only')}</Tag>}</span>
                 </span>
                 <b className="lf-clamp1">{w.title}</b>
-                <span className="lf-caption">{ok ? workState(t, w) : w.model === 'converting' ? t('Ready when the 3D conversion finishes') : t('No 3D model — add one in Work editor')}</span>
+                <span className="lf-caption">{ok ? workState(t, w) : w.model === 'converting' ? t('Ready once its 3D model is prepared') : t('No 3D model — add one in Work editor')}</span>
               </label>
             );
           })}
@@ -107,7 +107,7 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
       <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href="/studio/media/new">{t('New media')}</Link><span aria-hidden>›</span><span aria-current="page">{w.title}</span></nav>
       <Alert tone="info" title={t('{title} has no 3D model yet', { title: w.title })}
         actions={<><LinkButton href="/studio/media/new" variant="primary" size="sm">{t('Pick another work')}</LinkButton><LinkButton href={`/studio/projects/${w.id}`} size="sm">{t('Open Work editor')}</LinkButton></>}>
-        {w.model === 'converting' ? t('It’s still converting. Come back when the 3D conversion finishes.') : t('Add a model in Work editor › Overview, or pick another work.')}
+        {w.model === 'converting' ? t('Its 3D model is still being prepared. Come back when it’s ready.') : t('Add a model in Work editor › Overview, or pick another work.')}
       </Alert>
     </div>
   );
@@ -162,7 +162,7 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
   };
   const notices = <>
     {active && (
-      <Alert tone="info" title={t('One at a time')} actions={<><LinkButton href={`/studio/media/${active.id}`} size="sm">{t('Open it')}</LinkButton><Button size="sm" variant="ghost" onClick={stopActive}>{t('Cancel it and start')}</Button></>}>
+      <Alert tone="info" title={t('One at a time')} actions={<><LinkButton href={`/studio/media/${active.id}`} size="sm">{t('Open it')}</LinkButton><Button size="sm" variant="ghost" onClick={stopActive}>{t('Cancel that one and start')}</Button></>}>
         {queueFull ? t('“{title} · {aspect}” is still rendering ({pct}%), and the queue is full ({max}). Remove one from the queue or wait.', { title: active.title, aspect: active.aspect, pct: active.progress, max: QUEUE_MAX })
           : t('“{title} · {aspect}” is still rendering ({pct}%). Add this one to the queue and it starts when that one is done.', { title: active.title, aspect: active.aspect, pct: active.progress })}
       </Alert>

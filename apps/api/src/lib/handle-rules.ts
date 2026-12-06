@@ -11,7 +11,7 @@ export const cleanHandle = (raw: unknown): string => String(raw ?? '').trim().re
 export function handleProblem(h: string): string | null {
   if (!h) return 'Pick a handle.';
   if (!HANDLE_RE.test(h)) return HANDLE_RULE;
-  if (RESERVED.has(h)) return 'That handle is reserved.';
+  if (RESERVED.has(h)) return 'That handle can’t be used. Try another one.';
   return null;
 }
 

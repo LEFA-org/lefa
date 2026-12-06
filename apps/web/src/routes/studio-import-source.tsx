@@ -101,7 +101,7 @@ export default function ImportSource() {
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 20 }}>
       <StepHead step={0} title={ig ? t('Upload your Instagram archive') : t('Upload your photos')}
-        sub={ig ? t('We read your posts, captions and photos from the archive. Nothing is posted automatically.') : t('Add photos, whole folders or ZIP files. Each folder becomes a suggested work.')} />
+        sub={ig ? t('We read your posts, captions and photos from the archive. Nothing is posted automatically.') : t('Add photos, whole folders or ZIP files. We suggest one work per folder.')} />
       {target && <Alert tone="info" title={t('Adding to “{title}”', { title: target.title })} />}
       {error && <Alert tone="danger" title={error} />}
       <div className={ig ? 'lf-im-cols' : 'lf-stack'} style={{ gap: 16 }}>
@@ -109,7 +109,7 @@ export default function ImportSource() {
           <Dropzone multiple={!ig} accept={ig ? '.zip,application/zip' : 'image/*,video/mp4,video/webm,.zip'} disabled={ig && uploading}
             title={ig ? t('Drop your ZIP here, or browse files') : t('Drop photos, folders or ZIP files')}
             hint={ig ? t('instagram-…zip · JSON format · up to 4 GB') : t('JPEG · PNG · WebP · GIF · MP4 · up to 100 MB each')} onFiles={(f) => void addFiles(f)}
-            onReject={(fs, why) => setSkipped((s) => [...s, ...fs.map((f) => why === 'size' ? (ig ? t('{name} is larger than 4 GB, the most one Instagram ZIP can be. Download your information again for a shorter date range, and leave out messages.', { name: f.name }) : t('{name} is larger than 100 MB, the most one photo or video can be.', { name: f.name })) : ig ? t('{name} isn’t a ZIP file. Upload the .zip Instagram sent you, without unpacking it.', { name: f.name }) : t('{name} isn’t a photo, video or ZIP. We take JPEG, PNG, WebP, GIF, MP4, WebM and ZIP.', { name: f.name }))])} />
+            onReject={(fs, why) => setSkipped((s) => [...s, ...fs.map((f) => why === 'size' ? (ig ? t('{name} is over 4 GB, the largest Instagram ZIP we can take. Download your information again with a shorter date range, and leave out messages.', { name: f.name }) : t('{name} is over 100 MB. Each photo or video can be up to 100 MB.', { name: f.name })) : ig ? t('{name} isn’t a ZIP file. Upload the .zip Instagram sent you, without unpacking it.', { name: f.name }) : t('{name} isn’t a photo, video or ZIP. We take JPEG, PNG, WebP, GIF, MP4, WebM and ZIP.', { name: f.name }))])} />
           {!ig && (
             <div className="lf-row" style={{ gap: 8 }}>
               <Button size="sm" variant="secondary" leadingIcon={<FolderUp size={14} />} onClick={() => folderInput.current?.click()}>{t('Choose a folder')}</Button>
@@ -125,7 +125,7 @@ export default function ImportSource() {
               <ul>{ups.map((u) => (
                 <li key={u.key} className="lf-im-job">
                   <span className="lf-im-iconbox" aria-hidden>{u.kind === 'folder' ? <Folder size={16} /> : u.kind === 'zip' ? <FolderUp size={16} /> : <ImageIcon size={16} />}</span>
-                  <span className="lf-im-job__main"><b className="lf-clamp1">{u.name}</b><span className="lf-caption">{u.kind === 'zip' ? t('ZIP · read after you continue') : t.plural(u.count, 'photo')}{u.error ? ` · ${u.error}` : ''}</span></span>
+                  <span className="lf-im-job__main"><b className="lf-clamp1">{u.name}</b><span className="lf-caption">{u.kind === 'zip' ? t('ZIP · unpacked when you continue') : t.plural(u.count, 'photo')}{u.error ? ` · ${u.error}` : ''}</span></span>
                   {u.status === 'done' ? <Tag color="success" dot>{t('Uploaded')}</Tag> : u.status === 'error' ? <Button size="sm" variant="secondary" onClick={() => jobId && void run(u, jobId)}>{t('Retry')}</Button> : <Tag color="info" dot>{u.progress}%</Tag>}
                   {u.status === 'error' && <IconButton size="sm" variant="ghost" icon={<X size={14} />} aria-label={t('Remove {name} from the list', { name: u.name })} onClick={() => setUps((l) => l.filter((x) => x.key !== u.key))} />}
                 </li>

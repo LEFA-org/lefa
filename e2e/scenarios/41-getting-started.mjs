@@ -22,7 +22,7 @@ export default {
       expect((await step()).includes('Add your build'), `the first step is ${await step()}`);
       for (const l of ['Upload 3D file', 'Add photos', 'Choose a source']) expect(await card.getByRole('link', { name: l }).count() === 1, `no ${l} card`);
       expect(await p.getByRole('region', { name: 'What visitors will see' }).locator('a[href^="/projects/"]').count() > 0, 'no sample of a public work');
-      expect(await p.getByText('Open feedback').count() === 0, 'the empty dashboard numbers are shown to a brand-new account');
+      expect(await p.getByText('Unresolved feedback').count() === 0, 'the empty dashboard numbers are shown to a brand-new account');
       expect(!(await p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: /Import|Getting started/ }).count()), 'Import or Getting started is still in the sidebar');
       await shot('start');
 
@@ -59,7 +59,7 @@ export default {
       // 접기 → 숫자 카드가 돌아온다 → 머리의 "Your first work"로 다시 열기
       await p.getByRole('button', { name: 'Hide getting started' }).click();
       await p.getByRole('region', { name: 'Getting started' }).waitFor({ state: 'detached', timeout: 8000 });
-      await p.getByText('Open feedback').first().waitFor({ timeout: 8000 });
+      await p.getByText('Unresolved feedback').first().waitFor({ timeout: 8000 });
       await p.getByRole('link', { name: 'Your first work' }).click();
       await p.getByRole('region', { name: 'Getting started' }).waitFor({ timeout: 8000 });
 

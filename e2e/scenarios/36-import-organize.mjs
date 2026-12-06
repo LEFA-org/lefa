@@ -120,7 +120,7 @@ export default {
 
     // '게시물로 만들기' 묶음도 내 프로젝트의 제작 기록으로: 프로젝트를 고르면 묶음 전체가 제작 기록이 된다
     const post = groups.nth(2);
-    await post.locator('select[aria-label="Make this"]').selectOption('post');
+    await post.locator('select[aria-label="What to make from this group"]').selectOption('post');
     await p.waitForTimeout(200);
     await post.getByRole('button', { name: 'Use as build log' }).click();
     const dlg = p.getByRole('dialog');
@@ -128,11 +128,11 @@ export default {
     await dlg.getByText('E2E Log Target').click();
     await dlg.getByRole('button', { name: 'Add as build log' }).click();
     await p.waitForTimeout(300);
-    expect((await post.locator('select[aria-label="Make this"] option:checked').innerText()).includes('Build log of “E2E Log Target”'), 'the post group was not turned into a build log of the project');
+    expect((await post.locator('select[aria-label="What to make from this group"] option:checked').innerText()).includes('Build log of “E2E Log Target”'), 'the post group was not turned into a build log of the project');
     expect(await post.locator('.lf-im-item[data-role="build_log"]').count() === 1, 'its post is not marked as a build log');
     await shot('post-as-build-log');
     await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
-    expect(await post.locator('select[aria-label="Make this"]').inputValue() === 'post', 'Ctrl+Z did not put the group back to a post');
+    expect(await post.locator('select[aria-label="What to make from this group"]').inputValue() === 'post', 'Ctrl+Z did not put the group back to a post');
 
     // 묶음 없애기도 되돌린다
     await groups.nth(2).getByRole('button', { name: 'Group actions' }).click();

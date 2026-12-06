@@ -8,7 +8,7 @@ import { Button, Dialog } from '@/ui';
 export function StudioTour({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT(); const [i, setI] = useState(0);
   const pages: { icon: ReactNode; title: string; body: string }[] = [
-    { icon: <FolderOpen size={28} />, title: t('Works are the home of a build'), body: t('One work holds the photos, the 3D model and its versions, the parts, the instructions and the feedback people pin on it.') },
+    { icon: <FolderOpen size={28} />, title: t('A work keeps one build together'), body: t('One work holds the photos, the 3D model and its versions, the parts, the instructions and the feedback people pin on it.') },
     { icon: <FileText size={28} />, title: t('Posts are updates'), body: t('Share a work in progress, a finished shot or a question. A post can point to a work, and shows up in the feed.') },
     { icon: <Box size={28} />, title: t('Versions keep your model safe'), body: t('Each time you upload the model it becomes a new version. Older versions stay as they were, so comments on them never get lost.') },
     { icon: <Rocket size={28} />, title: t('Drafts are private'), body: t('Nothing is shown to anyone until you publish. Publish when you’re happy — and unpublish any time.') },

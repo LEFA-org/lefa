@@ -93,7 +93,7 @@ export async function setInvitePaused(ownerId: string, id: string, paused: boole
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`invites:${ownerId}`}, 0))`);
     const [l] = await tx.select().from(inviteLinks).where(mine(ownerId, id)).for('update');
     if (!l) return GONE;
-    if (l.status === 'review') return { error: 'Lefa paused this link to check repeated sign-ups. You can delete it and make another.' };
+    if (l.status === 'review') return { error: 'Lefa paused this link because many sign-ups came from the same place. You can delete it and make another.' };
     if (paused) {
       if (l.status !== 'paused') await tx.update(inviteLinks).set({ status: 'paused' }).where(eq(inviteLinks.id, id));
       return { ok: true as const, id };

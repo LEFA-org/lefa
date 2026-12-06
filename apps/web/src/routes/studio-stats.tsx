@@ -78,7 +78,7 @@ export default function Analytics() {
           <a className="ult-button lf-an-export" data-variant="secondary" data-size="md" href={exportHref} download aria-label={t('Export report')} aria-describedby="lf-an-export-what">
             <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Export report')}</span>
           </a>
-          <span id="lf-an-export-what" className="lf-visually-hidden">{all ? t('A CSV of your invite links. Counts under 5 stay hidden, as on this page.') : t('A CSV of this tab for the period you picked, days in UTC. Small numbers stay grouped, as on this page.')}</span>
+          <span id="lf-an-export-what" className="lf-visually-hidden">{all ? t('Downloads your invite links as a CSV file. As on this page, numbers under 5 aren’t shown.') : t('Downloads this tab as a CSV file for the period you picked. As on this page, days start at midnight UTC and very small numbers are combined.')}</span>
         </div>
       </header>
       {all ? (
@@ -87,7 +87,7 @@ export default function Analytics() {
         <p className="lf-caption lf-an-dates">
           {day(t, p.from)} – {day(t, p.to, true)}
           {d.compare && <> · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })}</>}
-          {' · '}{t('days in UTC')}
+          {' · '}{t('days start at midnight UTC')}
         </p>
       )}
       <div className="lf-an-tabs"><UrlTabs tabs={tabs} current={d.tab} label={t('Analytics sections')} /></div>
@@ -142,7 +142,7 @@ function Empty({ d, published }: { d: Data; published: boolean }) {
   return (
     <div className="lf-panel lf-an-empty">
       <EmptyState icon={<BarChart3 size={20} />} title={<h2 className="lf-an-empty__h">{t('Nothing yet in this period')}</h2>} description={t('When people open, share or click links on your published work, it shows up here.')}
-        actions={d.period.days < 90 ? <LinkButton href={href({ days: '90' })} variant="secondary">{t('Look at 90 days')}</LinkButton> : undefined} />
+        actions={d.period.days < 90 ? <LinkButton href={href({ days: '90' })} variant="secondary">{t('See the last 90 days')}</LinkButton> : undefined} />
     </div>
   );
 }
@@ -160,7 +160,7 @@ function Overview({ d, o }: { d: Data; o: NonNullable<Data['overview']> }) {
         <Kpi label={t('Shares')} icon={<Share2 size={14} />} value={k.shares.n} delta={cmp(d, k.shares, true)} />
         <Kpi label={t('Parts list exports')} icon={<Download size={14} />} value={k.partsExports.n} delta={cmp(d, k.partsExports, true)} note={t('Wanted List and CSV downloads by visitors')} />
       </div>
-      {o.legacy && <InfoBox title={t('Views now come from a new count')}>{t('The older view counter shows {old} views of your works and posts for these days, the new count {now}. The new count started {date} and also counts your profile, so the two differ for a while.', { old: t.num(o.legacy.legacy), now: t.num(o.legacy.current), date: o.legacy.since ? day(t, o.legacy.since, true) : '—' })}</InfoBox>}
+      {o.legacy && <InfoBox title={t('We changed how views are counted')}>{t('For these days, the old way counted {old} views of your works and posts, and the new way counts {now}. The new way started {date} and also counts profile visits, so the two differ for a while.', { old: t.num(o.legacy.legacy), now: t.num(o.legacy.current), date: o.legacy.since ? day(t, o.legacy.since, true) : '—' })}</InfoBox>}
       {nothing ? <Empty d={d} published={o.published} /> : <>
         <DayChart title={t('Views by day')} series={o.series} compare={d.compare} days={days} unit={t('Views')} />
         <div className="lf-an-two">
@@ -169,7 +169,7 @@ function Overview({ d, o }: { d: Data; o: NonNullable<Data['overview']> }) {
             <SourceBars s={o.sources} top={5} />
           </section>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-ctr">
-            <PanelHead id="lf-an-ctr" title={t('Countries')} sub={t('Guessed from the network, as a country code only')} more={<Link href={href({ tab: 'countries' })}>{t('All countries')}</Link>} />
+            <PanelHead id="lf-an-ctr" title={t('Countries')} sub={t('Worked out from the visitor’s internet connection. Country only.')} more={<Link href={href({ tab: 'countries' })}>{t('All countries')}</Link>} />
             <CountryBars c={o.countries} name={name} />
           </section>
         </div>
@@ -214,8 +214,8 @@ function SourceBars({ s, top }: { s: Sources; top: number }) {
   return (
     <div className="lf-stack" style={{ gap: 12 }}>
       {rows.length > 0 ? <BarList rows={rows} total={s.total} share label={t('Sources')} /> : <p className="lf-caption">{t('No visits from a known source in this period.')}</p>}
-      {s.hidden && <p className="lf-caption">{t('Some visits aren’t shown: they came from sites too few to show even as a group.')}</p>}
-      {s.unknown.n > 0 && <div className="lf-an-apart"><BarList rows={[{ key: 'unknown', label: t('Unknown source'), n: s.unknown.n, muted: true, note: t('The visit had a source we couldn’t read. It isn’t mixed into Direct.') }]} total={s.total} share label={t('Unknown source')} /></div>}
+      {s.hidden && <p className="lf-caption">{t('Some visits aren’t shown. Too few came from those sites to show, even added together.')}</p>}
+      {s.unknown.n > 0 && <div className="lf-an-apart"><BarList rows={[{ key: 'unknown', label: t('Unknown source'), n: s.unknown.n, muted: true, note: t('The visit said where it came from, but we couldn’t read it. It’s counted apart from Direct.') }]} total={s.total} share label={t('Unknown source')} /></div>}
     </div>
   );
 }
@@ -226,19 +226,19 @@ function CountryBars({ c, name }: { c: Countries; name: (code: string) => string
   const shown = c.rows.slice(0, 5); const rest = c.rows.slice(5);
   const otherN = rest.reduce((x, r) => x + r.n, 0) + (c.grouped?.n ?? 0); const otherCount = rest.length + (c.grouped?.count ?? 0);
   const rows: BarRow[] = [...shown.map((r) => ({ key: r.key, label: name(r.key), n: r.n })),
-    ...(otherN > 0 ? [{ key: '__other', label: t('Other countries · {n}', { n: otherCount }), n: otherN, muted: true, note: c.grouped ? t('Includes {n} countries grouped together because each had fewer than 5 visits.', { n: c.grouped.count }) : undefined }] : [])];
+    ...(otherN > 0 ? [{ key: '__other', label: t('Other countries · {n}', { n: otherCount }), n: otherN, muted: true, note: c.grouped ? t('Includes {n} countries with fewer than 5 visits each, added together.', { n: c.grouped.count }) : undefined }] : [])];
   return (
     <div className="lf-stack" style={{ gap: 12 }}>
       {rows.length > 0 ? <BarList rows={rows} total={c.total} label={t('Countries')} /> : <p className="lf-caption">{t('Too few visits to show countries yet.')}</p>}
-      {c.hidden && <p className="lf-caption">{t('Some visits aren’t shown: they came from countries too few to show even as a group.')}</p>}
-      {c.notKnown.n > 0 && <div className="lf-an-apart"><BarList rows={[{ key: 'unknown', label: t('Not known'), n: c.notKnown.n, muted: true, note: t('The network didn’t say where the visitor was.') }]} total={c.total} label={t('Not known')} /></div>}
+      {c.hidden && <p className="lf-caption">{t('Some visits aren’t shown. Too few came from those countries to show, even added together.')}</p>}
+      {c.notKnown.n > 0 && <div className="lf-an-apart"><BarList rows={[{ key: 'unknown', label: t('Not known'), n: c.notKnown.n, muted: true, note: t('We couldn’t tell which country this visit came from.') }]} total={c.total} label={t('Not known')} /></div>}
     </div>
   );
 }
 
 function CountriesUnavailable() {
   const t = useT();
-  return <InfoBox title={t('Countries aren’t available yet')}>{t('Lefa shows countries once our network tells us where visits come from. Your other numbers aren’t affected.')}</InfoBox>;
+  return <InfoBox title={t('Countries aren’t available yet')}>{t('Lefa can’t tell where visits come from yet. Countries will show once it can. Your other numbers aren’t affected.')}</InfoBox>;
 }
 
 /** 작품 · 게시물 표 (AN01 아래 · Works 탭) */
@@ -301,7 +301,7 @@ function WorkDetail({ d, w }: { d: Data; w: NonNullable<Data['work']> }) {
       <div className="lf-an-split">
         <div className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-wlinks">
-            <PanelHead id="lf-an-wlinks" title={t('Links on this work')} sub={t('From the Elsewhere block on the work page')} />
+            <PanelHead id="lf-an-wlinks" title={t('Links on this work')} sub={t('From the Elsewhere links on the work page')} />
             <ClickNote />
             {w.links.length ? <LinkTable d={d} rows={w.links} /> : <p className="lf-caption">{t('This work has no links yet. Add them in Work › Links.')}</p>}
           </section>
@@ -320,7 +320,7 @@ function WorkDetail({ d, w }: { d: Data; w: NonNullable<Data['work']> }) {
         </div>
         <div className="lf-stack" style={{ gap: 16 }}>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-wshares">
-            <PanelHead id="lf-an-wshares" title={t('Shares by method')} sub={t('What people used to pass it on')} />
+            <PanelHead id="lf-an-wshares" title={t('Shares by method')} sub={t('How people shared it')} />
             {w.shares.length ? <BarList rows={w.shares.map((s) => ({ key: s.method, label: shareLabel[s.method] ?? s.method, n: s.n }))} total={0} label={t('Shares by method')} /> : <p className="lf-caption">{t('No shares in this period.')}</p>}
           </section>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-wsrc">
@@ -380,25 +380,25 @@ function SourcesTab({ d }: { d: Data }) {
             {rows.length || s.grouped ? (
               <BreakdownTable d={d} head={t('Source')} total={s.total} max={max} rows={[
                 ...rows.map((r) => ({ key: r.key, name: r.name, sub: r.sub, icon: r.icon, n: r.n, prev: r.prev })),
-                ...(s.grouped ? [{ key: '__group', name: t('{n} more sites, grouped', { n: s.grouped.count }), sub: t('Each had fewer than 5 visits, so they’re shown together.'), icon: <Layers size={16} />, n: s.grouped.n, prev: undefined, muted: true }] : []),
+                ...(s.grouped ? [{ key: '__group', name: t('{n} more sites, combined', { n: s.grouped.count }), sub: t('Each had fewer than 5 visits, so they’re shown together.'), icon: <Layers size={16} />, n: s.grouped.n, prev: undefined, muted: true }] : []),
               ]} />
             ) : <p className="lf-caption lf-an-pad">{t('No visits from a known source in this period.')}</p>}
-            {s.hidden && <p className="lf-caption lf-an-pad">{t('Some visits aren’t shown: they came from sites too few to show even as a group.')}</p>}
+            {s.hidden && <p className="lf-caption lf-an-pad">{t('Some visits aren’t shown. Too few came from those sites to show, even added together.')}</p>}
           </section>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-unknown">
-            <PanelHead id="lf-an-unknown" title={t('Unknown source')} sub={t('Counted apart so it doesn’t blur Direct')} more={<b className="lf-an-big">{t.num(s.unknown.n)} · {pct(s.unknown.n, s.total)}</b>} />
+            <PanelHead id="lf-an-unknown" title={t('Unknown source')} sub={t('Counted apart from Direct visits')} more={<b className="lf-an-big">{t.num(s.unknown.n)} · {pct(s.unknown.n, s.total)}</b>} />
             <BreakdownTable d={d} head={t('Source')} total={s.total} max={max} rows={[{ key: 'unknown', name: t('Unknown source'), icon: <CircleHelp size={16} />, n: s.unknown.n, prev: s.unknown.prev, muted: true }]} />
-            <p className="lf-caption">{t('Direct — the visit said it came from nowhere: a typed address, a bookmark, or an app that strips the source.')}<br />{t('Unknown — the visit named a source, but it couldn’t be read (a broken or hidden address). We keep it out of Direct so Direct stays honest.')}</p>
+            <p className="lf-caption">{t('Direct: the visit didn’t say where it came from. The person typed the address, used a bookmark, or came from an app that hides it.')}<br />{t('Unknown: the visit said where it came from, but we couldn’t read it (the address was broken or hidden). We count these apart so Direct stays accurate.')}</p>
           </section>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-camp">
-            <PanelHead id="lf-an-camp" title={t('Campaigns')} sub={t('From utm_campaign and utm_medium in your links')} />
+            <PanelHead id="lf-an-camp" title={t('Campaigns')} sub={t('From the campaign tags you add to your links (utm_campaign, utm_medium)')} />
             <div className="lf-an-tablewrap">
               <table className="lf-an-table">
                 <caption className="lf-visually-hidden">{t('Campaigns')}</caption>
                 <thead><tr><th scope="col">{t('Campaign')}</th><th scope="col" className="lf-an-left">{t('Source · medium')}</th><th scope="col">{t('Visits')}</th>{d.compare && <th scope="col">{t('vs before')}</th>}</tr></thead>
                 <tbody>
                   {c.rows.map((r) => <tr key={`${r.campaign}|${r.source}|${r.medium}`}><th scope="row">{r.campaign}</th><td className="lf-an-left">{[r.source ?? t('unknown'), r.medium].filter(Boolean).join(' · ')}</td><td>{t.num(r.n)}</td>{d.compare && <td><Delta n={r.n} prev={r.prev} days={d.period.days} /></td>}</tr>)}
-                  {c.grouped && <tr><th scope="row">{t('{n} more campaigns, grouped', { n: c.grouped.count })}</th><td className="lf-an-left">{t('fewer than 5 visits each')}</td><td>{t.num(c.grouped.n)}</td>{d.compare && <td>—</td>}</tr>}
+                  {c.grouped && <tr><th scope="row">{t('{n} more campaigns, combined', { n: c.grouped.count })}</th><td className="lf-an-left">{t('fewer than 5 visits each')}</td><td>{t.num(c.grouped.n)}</td>{d.compare && <td>—</td>}</tr>}
                   <tr><th scope="row" className="lf-an-dim">{t('No campaign tag')}</th><td className="lf-an-left">{t('all other visits')}</td><td>{t.num(c.untagged.n)}</td>{d.compare && <td><Delta n={c.untagged.n} prev={c.untagged.prev} days={d.period.days} /></td>}</tr>
                 </tbody>
               </table>
@@ -410,7 +410,7 @@ function SourcesTab({ d }: { d: Data }) {
           <div className="lf-panel lf-an-card"><InfoBox title={t('Only the site name')}>{t('For a visit from another site we keep its name (like reddit.com) — never the page address or search words.')}</InfoBox></div>
         </aside>
       </div>
-      <HowWeCount extra={t('Sources with fewer than 5 visits are grouped.')} />
+      <HowWeCount extra={t('Sources with fewer than 5 visits are combined into one line.')} />
     </div>
   );
 }
@@ -488,20 +488,20 @@ function CountriesTab({ d, c }: { d: Data; c: Countries }) {
           {!c.available && c.total > 0 ? <div className="lf-an-pad"><CountriesUnavailable /></div> : c.total === 0 ? <p className="lf-caption lf-an-pad">{t('No visits in this period.')}</p> : (
             <BreakdownTable d={d} head={t('Country')} total={c.total} max={max} rows={[
               ...c.rows.map((r) => ({ key: r.key, name: name(r.key), icon: <MapPin size={16} />, n: r.n, prev: r.prev })),
-              ...(c.grouped ? [{ key: '__group', name: t('{n} countries, grouped', { n: c.grouped.count }), sub: t('Fewer than 5 visits each — shown only as a group'), icon: <Layers size={16} />, n: c.grouped.n, prev: undefined, muted: true }] : []),
-              ...(c.notKnown.n ? [{ key: '__unknown', name: t('Not known'), sub: t('The network didn’t say where the visitor was'), icon: <CircleHelp size={16} />, n: c.notKnown.n, prev: undefined, muted: true }] : []),
+              ...(c.grouped ? [{ key: '__group', name: t('{n} countries, combined', { n: c.grouped.count }), sub: t('Fewer than 5 visits each, so shown only combined'), icon: <Layers size={16} />, n: c.grouped.n, prev: undefined, muted: true }] : []),
+              ...(c.notKnown.n ? [{ key: '__unknown', name: t('Not known'), sub: t('We couldn’t tell which country these visits came from'), icon: <CircleHelp size={16} />, n: c.notKnown.n, prev: undefined, muted: true }] : []),
             ]} />
           )}
-          {c.hidden && <p className="lf-caption lf-an-pad">{t('Some visits aren’t shown: they came from countries too few to show even as a group.')}</p>}
+          {c.hidden && <p className="lf-caption lf-an-pad">{t('Some visits aren’t shown. Too few came from those countries to show, even added together.')}</p>}
         </section>
         <aside className="lf-stack" style={{ gap: 16 }} aria-label={t('About countries')}>
           <section className="lf-panel lf-an-card" aria-labelledby="lf-an-small">
-            <h2 id="lf-an-small" className="lf-an-h2">{t('Small numbers are grouped')}</h2>
-            <p className="lf-caption">{t('A country with fewer than 5 visits in the period is never shown on its own, so nobody can be picked out — not even by you. Those countries are added up into one grouped line.')}</p>
-            <div className="lf-an-inset"><span className="lf-row lf-row--between"><span>{t('Fewer than 5 visits — grouped')}</span><b>{c.grouped ? t.num(c.grouped.n) : '—'}</b></span><span className="lf-caption">{t('If the grouped line itself is under 5, it’s left out of the list and the totals.')}</span></div>
+            <h2 id="lf-an-small" className="lf-an-h2">{t('Small numbers are combined')}</h2>
+            <p className="lf-caption">{t('A country with fewer than 5 visits in the period is never shown on its own, so no one can be identified, not even by you. Those countries are added together into one line.')}</p>
+            <div className="lf-an-inset"><span className="lf-row lf-row--between"><span>{t('Fewer than 5 visits each, combined')}</span><b>{c.grouped ? t.num(c.grouped.n) : '—'}</b></span><span className="lf-caption">{t('If that combined line is still under 5, it’s left out of the list and the totals.')}</span></div>
           </section>
-          <div className="lf-panel lf-an-card"><InfoBox title={t('Country only, no IP')}>{t('The country comes from the network the visitor uses, as a two-letter code. Lefa never stores IP addresses or cities.')}</InfoBox></div>
-          {d.compare && <div className="lf-panel lf-an-card"><InfoBox title={t('Changes are against the {n} days before', { n: d.period.days })}>{t('“New” means the country had too few visits to show in the previous period.')}</InfoBox></div>}
+          <div className="lf-panel lf-an-card"><InfoBox title={t('Country only, no IP')}>{t('We work out the country from the visitor’s internet connection and keep only a two-letter code, like KR. Lefa never stores IP addresses or cities.')}</InfoBox></div>
+          {d.compare && <div className="lf-panel lf-an-card"><InfoBox title={t('Changes compare with the {n} days before', { n: d.period.days })}>{t('“New” means the country had too few visits to show in the previous period.')}</InfoBox></div>}
         </aside>
       </div>
       <HowWeCount />
@@ -566,7 +566,7 @@ export function ErrorBoundary() {
       <h1 className="lf-title">{t('Analytics')}</h1>
       <div className="lf-an-error" role="alert">
         <CircleX size={18} aria-hidden />
-        <div><b>{t('Couldn’t load your numbers')}</b><p>{t('Nothing is lost — counting carries on. Try again in a moment.')}</p></div>
+        <div><b>{t('Couldn’t load your numbers')}</b><p>{t('Your numbers are safe and still being counted. Try again in a moment.')}</p></div>
       </div>
       <div><Button variant="secondary" leadingIcon={<RefreshCw size={16} />} onClick={() => router.refresh()}>{t('Try again')}</Button></div>
     </div>

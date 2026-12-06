@@ -25,7 +25,7 @@ export default function ImportHistory() {
     <div className="lf-stack" style={{ gap: 20 }}>
       <Crumbs items={[[t('Import'), '/studio/import'], [t('History')]]} />
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12, alignItems: 'flex-end' }}>
-        <div className="lf-stack" style={{ gap: 6 }}><h1 className="lf-title">{t('Import history')}</h1><p className="lf-caption lf-im-sub">{t('Deleting an import removes its temporary files only. Works it created stay. Temporary copies go 7 days after an import finishes, and imports left unfinished for 30 days are cancelled.')}</p></div>
+        <div className="lf-stack" style={{ gap: 6 }}><h1 className="lf-title">{t('Import history')}</h1><p className="lf-caption lf-im-sub">{t('Deleting an import only removes its temporary files. The works it made stay. Temporary files are removed 7 days after an import finishes. Imports left unfinished for 30 days are cancelled.')}</p></div>
         <LinkButton href="/studio/import/new" variant="primary" icon={<Plus size={16} />}>{t('New import')}</LinkButton>
       </div>
       <div className="lf-im-stats lf-im-stats--4">{[['All imports', counts.all], ['In progress', counts.active], ['Completed', counts.complete], ['Failed', counts.failed]].map(([l, n]) => <div key={l as string} className="lf-panel lf-im-stat"><span className="lf-caption">{t(l as string)}</span><b>{n}</b></div>)}</div>

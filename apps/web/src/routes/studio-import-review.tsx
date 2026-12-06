@@ -92,7 +92,7 @@ export default function ImportReview() {
             </div>
             <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
               {g.mode === 'project' && gallery.length > MAX_GALLERY && <Alert tone="danger" title={t('This group has {n} photos', { n: gallery.length })}>{t('A work holds up to {max}. Go back to Organize and split it into two works.', { max: MAX_GALLERY })}</Alert>}
-              <Field label={g.mode === 'post' ? t('Post title (for your list only)') : t('Work title')} required><Input value={e.title} maxLength={120} onChange={(x) => set(g.id, { title: x.currentTarget.value })} /></Field>
+              <Field label={g.mode === 'post' ? t('Post title (only shown in your Studio list)') : t('Work title')} required><Input value={e.title} maxLength={120} onChange={(x) => set(g.id, { title: x.currentTarget.value })} /></Field>
               <Field label={g.mode === 'post' ? t('Post text') : t('Description')} helper={g.mode === 'post' ? undefined : t('From the latest post’s caption. Edit freely.')}>
                 <Textarea value={e.description} rows={5} maxLength={10000} onChange={(x) => set(g.id, { description: x.currentTarget.value })} />
               </Field>
@@ -112,7 +112,7 @@ export default function ImportReview() {
               </section>
               {g.mode === 'project' && (
                 <Field label={t('Original source')} optional error={sourceError?.id === g.id ? sourceError.msg : undefined}
-                  helper={ig ? t('Where these photos were first shared, shown on the work page. We filled in your Instagram link — change it to the exact post, or clear it to leave it off.') : t('A link to where you first shared this work, shown on the work page.')}>
+                  helper={ig ? t('Where you first shared these photos. It shows on the work page. We added your Instagram link — change it to the exact post, or clear it to hide it.') : t('A link to where you first shared this work, shown on the work page.')}>
                   <Input type="url" inputMode="url" value={e.source} maxLength={2000} placeholder="https://" onChange={(x) => set(g.id, { source: x.currentTarget.value })} />
                 </Field>
               )}

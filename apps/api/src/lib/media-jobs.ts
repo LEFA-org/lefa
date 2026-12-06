@@ -64,7 +64,7 @@ const sweep = (userId: string, x: Pick<typeof db, 'execute'> = db) =>
 
 export async function startJob(userId: string, input: StartInput): Promise<StartResult> {
   const { projectId, kind, aspect, format } = input ?? ({} as StartInput);
-  if (!isUuid(projectId) || !isKind(kind) || !isAspect(aspect) || !isFormat(format) || !formatFits(kind, format)) return { error: 'Those media settings aren’t valid.', code: 'bad_input' };
+  if (!isUuid(projectId) || !isKind(kind) || !isAspect(aspect) || !isFormat(format) || !formatFits(kind, format)) return { error: 'Some of those settings can’t be used. Check them and try again.', code: 'bad_input' };
   const settings = cleanSettings(input.settings, kind, format);
   if (!settings) return { error: 'A transparent background is only for PNG images.', code: 'bad_input' };
   const work = await workModel(userId, projectId);
@@ -89,11 +89,11 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
 /** "Try again": 실패 · 끊김 · 취소된 작업과 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업을 시작한다.
  *  startJob을 그대로 거친다 — 한도 · 한 번에 하나 · 작품 확인이 다시 걸리고, 두 번 눌러도 잠금 때문에 하나만 시작한다 (둘째는 busy) */
 export async function retryJob(userId: string, jobId: unknown): Promise<StartResult> {
-  if (!isUuid(jobId)) return { error: 'That media job wasn’t found.', code: 'not_found' };
+  if (!isUuid(jobId)) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   await sweep(userId);
   const [j] = await db.execute(sql`select project_id, kind, aspect, format, settings, status from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
     { project_id: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: MediaJobStatus }[];
-  if (!j || !j.project_id) return { error: 'That media job wasn’t found.', code: 'not_found' };
+  if (!j || !j.project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
   return startJob(userId, { projectId: j.project_id, kind: j.kind, aspect: j.aspect, format: j.format, settings: j.settings });
 }
@@ -107,7 +107,7 @@ async function live(userId: string, token: unknown): Promise<{ id: string; statu
 }
 const why = (j: { status: MediaJobStatus } | null): JobResult => (j?.status === 'interrupted'
   ? { error: 'This one stopped because the tab was closed or the device slept. It didn’t count toward your limit.', code: 'interrupted' }
-  : { error: 'That media job isn’t running any more.', code: 'gone' });
+  : { error: 'That image or video isn’t being made any more.', code: 'gone' });
 
 /** 만드는 중: 진행률 (0 ~ 100) */
 export async function heartbeat(userId: string, token: unknown, progress: unknown): Promise<JobResult> {
@@ -127,7 +127,7 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
   const [job] = await db.execute(sql`select kind, format, project_id from media_jobs where id = ${j.id}`) as unknown as { kind: MediaKind; format: MediaFormat; project_id: string | null }[];
   // 영상은 시작할 때 고른 MP4 대신 WebM이 나올 수 있다 (이 브라우저가 MP4를 못 만들 때) — 같은 종류의 형식만 받는다
   const format = isFormat(out?.format) && formatFits(job!.kind, out.format) ? out.format : null;
-  if (!format) return { error: 'That file type doesn’t match this media job.', code: 'bad_input' };
+  if (!format) return { error: 'That file type doesn’t match what you’re making.', code: 'bad_input' };
   const r = await db.execute(sql`
     update media_jobs set status = 'ready', progress = 100, finished_at = now(), format = ${format}, width = ${int(out.width, 8192)}, height = ${int(out.height, 8192)}, bytes = ${int(out.bytes, 2_000_000_000)}
     where id = ${j.id} and status = 'rendering' and heartbeat_at > now() - ${STALE()} returning id`) as unknown as unknown[];
@@ -277,7 +277,7 @@ export async function sampleTries(viewerId: string | null): Promise<SampleTries>
 export type SampleResult = ({ ok: true } | { error: string; code: 'not_sample' | 'bad_input' | 'limit' }) & { tries?: SampleTries };
 /** 샘플로 한 번 만든다 — 샘플 작품만, 하루 횟수 안에서 */
 export async function startSampleTry(viewerId: string | null, projectId: unknown, kind: unknown): Promise<SampleResult> {
-  if (!isUuid(projectId) || !isKind(kind)) return { error: 'Those media settings aren’t valid.', code: 'bad_input' };
+  if (!isUuid(projectId) || !isKind(kind)) return { error: 'Some of those settings can’t be used. Check them and try again.', code: 'bad_input' };
   if (!(await sampleWorks(projectId)).length) return { error: 'Only the sample builds can be tried without an account.', code: 'not_sample' };
   const key = await sampleKey(viewerId);
   if (await rateLimited(key, MEDIA_CONFIG.sample.triesPerDay, 86_400_000)) return { error: 'You’ve used today’s sample tries.', code: 'limit', tries: await sampleTries(viewerId) };

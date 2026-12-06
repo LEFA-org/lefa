@@ -124,7 +124,7 @@ export default function StudioPortfolio() {
         {view === 'links'
           ? <IconButton variant="ghost" size="md" icon={<ChevronLeft size={20} />} aria-label={t('Back to Portfolio')} onClick={() => setView('main')} />
           : <Link href="/studio" className="lf-pf-mhead__back" aria-label={t('Back to Studio')}><ChevronLeft size={20} /></Link>}
-        <h1 className="lf-pf-mhead__title">{view === 'links' ? t('Links and featured') : t('Portfolio')}</h1>
+        <h1 className="lf-pf-mhead__title">{view === 'links' ? t('Links and featured works') : t('Portfolio')}</h1>
         <Link href={publicPath} className="lf-pf-mhead__eye" aria-label={t('View public page')}><Eye size={20} /></Link>
       </div>
       <header className="lf-row lf-row--between lf-row--wrap lf-pf-head" style={{ alignItems: 'flex-end' }}>
@@ -176,7 +176,7 @@ export default function StudioPortfolio() {
 
           {/* 휴대폰: 링크 · 대표 작품은 다음 화면 */}
           <button type="button" className="lf-pf-next" data-pf-view="main" onClick={() => { setView('links'); scrollTo({ top: 0 }); }}>
-            <span className="lf-stack" style={{ gap: 2, alignItems: 'flex-start' }}><b>{t('Links and featured')}</b><span className="lf-caption">{t('{links} links · {featured} featured', { links: draft.links.length, featured: draft.featured.length })}</span></span>
+            <span className="lf-stack" style={{ gap: 2, alignItems: 'flex-start' }}><b>{t('Links and featured works')}</b><span className="lf-caption">{t('{links} links · {featured} featured', { links: draft.links.length, featured: draft.featured.length })}</span></span>
             <ChevronRight size={18} aria-hidden />
           </button>
 

@@ -292,7 +292,7 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
                 <div className="lf-row lf-tcard__title">
                   <span className="lf-pin lf-pin--static" data-status={a.status}>{a.number}</span>
                   <div className="lf-grow" style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 500 }}>{a.part?.name ?? (a.anchorKind === 'surface' ? t('Surface point') : t('Pin #{n}', { n: a.number }))}</div>
+                    <div style={{ fontSize: 14, fontWeight: 500 }}>{a.part?.name ?? (a.anchorKind === 'surface' ? t('Spot on the model') : t('Pin #{n}', { n: a.number }))}</div>
                     {a.part && <div className="lf-caption">{[a.part.color, a.part.designation].filter(Boolean).join(' · ')}</div>}
                   </div>
                   <IconButton size="sm" variant="ghost" icon={<Link2 size={15} />} aria-label={t('Copy link to this pin')} onClick={() => { void navigator.clipboard?.writeText(pinLink(a.number)); toast({ title: t('Link copied') }); }} />

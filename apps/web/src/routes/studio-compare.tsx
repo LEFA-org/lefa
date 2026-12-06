@@ -96,7 +96,7 @@ export default function CompareVersions() {
           <section className="lf-panel lf-stack" aria-label={t('3D comments')} style={{ gap: 10 }}>
             <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D comments if v{v} becomes current', { v: result.b.number })}</h2><span className="lf-caption">{t('From the pins on v{v}', { v: result.a.number })}</span></div>
             <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>
-              <Tag color="success" dot>{t('{n} go along', { n: result.pins.stay })}</Tag>
+              <Tag color="success" dot>{t('{n} move over', { n: result.pins.stay })}</Tag>
               {result.pins.move > 0 && <Tag color="warning" dot>{t('{n} need a look', { n: result.pins.move })}</Tag>}
               {result.pins.orphaned > 0 && <Tag color="danger" dot>{t('{n} lose their part', { n: result.pins.orphaned })}</Tag>}
             </div>

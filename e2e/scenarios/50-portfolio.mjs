@@ -166,7 +166,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   expect(await save.isVisible(), 'the save button is not on the phone screen');
   await shot(m, 'phone');
   await m.getByRole('button', { name: /^Links and featured/ }).click();
-  await m.getByRole('heading', { name: 'Links and featured', level: 1 }).waitFor();
+  await m.getByRole('heading', { name: 'Links and featured works', level: 1 }).waitFor();
   await m.getByRole('region', { name: /^Links · 2 of 8/ }).waitFor();
   await m.getByRole('region', { name: /^Featured works · 2 of 3/ }).waitFor();
   expect(!(await m.getByRole('region', { name: 'Profile' }).isVisible()), 'the profile still shows on the links screen');

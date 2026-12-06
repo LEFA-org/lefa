@@ -65,10 +65,10 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
 /** 부품 맞추기 줄 (05-07): litor-pack이 센 그대로. 셀 수 없는 예전 변환본이면 그렇다고 말한다 */
 function matchLine(t: T, v: { partCount: number | null; capabilities: { partSelection: boolean } | null; unmatched: { undrawn: number; skipped: { count: number }[] } | null }) {
   const n = v.partCount ?? 0; const u = v.unmatched;
-  if (!u) return v.capabilities?.partSelection ? t('{parts} · unmatched parts weren’t counted for this version', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched · not counted for this version');
+  if (!u) return v.capabilities?.partSelection ? t('{parts} · converted before Lefa counted bricks without a 3D shape', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched to parts · this version didn’t count how many');
   const skipped = u.skipped.reduce((a, s) => a + s.count, 0);
   const left = skipped ? ` · ${t('{parts} left out', { parts: t.plural(skipped, 'unknown part') })}` : '';
-  return `${t('{done} of {n} parts mapped', { done: n - u.undrawn, n })}${left}`;
+  return `${t('{done} of {n} parts can be selected', { done: n - u.undrawn, n })}${left}`;
 }
 
 export default function EditProject() {
@@ -273,7 +273,7 @@ export default function EditProject() {
                 <dt>{t('Last saved')}</dt><dd>{agoText(t, p.updatedAt)}</dd>
                 {pending && <><dt>{t('Not published')}</dt><dd data-tone="warning">{t.plural(pending.count, 'change')}</dd></>}
               </dl>
-              {published && <p className="lf-caption">{t('Photos, the cover and the instructions PDF go live when you publish changes. Text fields and settings save with Save changes.')}</p>}
+              {published && <p className="lf-caption">{t('New photos, the cover and the instructions PDF reach visitors when you publish changes. Text and settings are saved when you press Save changes.')}</p>}
               <Button fullWidth onClick={() => goTab('publish')}>{t('Go to Publish')}</Button>
             </section>
           </aside>
@@ -296,11 +296,11 @@ export default function EditProject() {
                 <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. The view you set here is what visitors see first.')}</p>
               </div>
             ) : !sel && !busy && (
-              <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No 3D model yet')}</b><span className="lf-caption">{t('Upload a Studio, LDraw or Litor file below. Photos alone are fine too — this tab is only for the 3D view.')}</span></div>
+              <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No 3D model yet')}</b><span className="lf-caption">{t('Upload a BrickLink Studio, LDraw or Litor file below. Photos alone are fine too — this tab is only for the 3D view.')}</span></div>
             )}
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
               <div className="lf-row lf-row--between">
-                <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2><p className="lf-caption">{t('3D view and part selection come from the conversion result.')}</p></div>
+                <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2><p className="lf-caption">{t('What works in 3D depends on how well we could read your file.')}</p></div>
                 <Link href={`/studio/projects/${p.id}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>{t('Manage versions')} <ArrowRight size={14} /></Link>
               </div>
               {latest && (latest.status === 'uploaded' || latest.status === 'converting' || latest.status === 'failed') && (
@@ -318,13 +318,13 @@ export default function EditProject() {
                     <Term k="version">{''}</Term><NativeSelect aria-label={t('Version')} value={sel.id} onChange={(e) => setShown(e.target.value)} className="lf-se__ver">
                       {ready.map((r) => <option key={r.id} value={r.id}>v{r.number}{r.isCurrent ? ` · ${t('current')}` : ''}{r.label ? ` — ${r.label}` : ''}</option>)}
                     </NativeSelect>
-                    {sel.isCurrent ? <Tag color="success" dot>{published ? t('Published') : t('Ready')}</Tag> : <Tag color="neutral">{t('Snapshot')}</Tag>}
+                    {sel.isCurrent ? <Tag color="success" dot>{published ? t('Published') : t('Ready')}</Tag> : <Tag color="neutral">{t('Not current')}</Tag>}
                   </div>
                   <div className="lf-se__caps">
                     {([
-                      [t('3D view'), sel.capabilities?.view3d ? t('Converted to GLTF') : t('Not available for this file'), !!sel.capabilities?.view3d],
+                      [t('3D view'), sel.capabilities?.view3d ? t('Viewable in the browser') : t('Not available for this file'), !!sel.capabilities?.view3d],
                       [t('Part selection'), matchLine(t, sel), !!sel.capabilities?.partSelection],
-                      [t('3D comments'), !p.permissions.allow3dComments ? t('Turned off in Publish') : sel.capabilities?.partSelection ? t('Pins attach to parts') : t('Needs part selection'), !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
+                      [t('3D comments'), !p.permissions.allow3dComments ? t('Turned off in Publish') : sel.capabilities?.partSelection ? t('Comments can be pinned to single parts') : t('Works only when parts can be selected'), !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
                     ] as const).map(([name, d, on]) => (
                       <div key={name} className="lf-se__cap"><div><div className="lf-se__rowtitle">{name}</div><div className="lf-caption">{d}</div></div>{on ? <Tag color="success" dot>{t('Available')}</Tag> : <Tag color="neutral" dot>{t('Off')}</Tag>}</div>
                     ))}
@@ -421,7 +421,7 @@ export default function EditProject() {
                 <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Sale status')}</h2>
                 <p className="lf-caption"><b>{t('Free.')}</b> {t('The page gives the files or instructions away.')}</p>
                 <p className="lf-caption"><b>{t('Paid.')}</b> {t('The seller charges for it.')}</p>
-                <p className="lf-caption"><b>{t('Not for sale.')}</b> {t('You only show the build; the link is for reading or following.')}</p>
+                <p className="lf-caption"><b>{t('Not for sale.')}</b> {t('You only show the build here. The link is for reading more or following you.')}</p>
               </section>
             </aside>
           )}
@@ -458,7 +458,7 @@ export default function EditProject() {
               </>}
             </div>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Visibility and permissions')}>
-              <div><h2 className="lf-h2">{t('Rights & permissions')}</h2><p className="lf-caption">{t('Showing your work on Lefa is the only thing it allows by default. Everything else is your choice, one by one.')}</p></div>
+              <div><h2 className="lf-h2">{t('Rights & permissions')}</h2><p className="lf-caption">{t('By default, people can only view your work on Lefa. You choose everything else, one setting at a time.')}</p></div>
               <PermissionFields p={p.permissions} form={FORM} />
             </section>
             <section className="lf-se__danger" aria-label={t('Delete work')}>

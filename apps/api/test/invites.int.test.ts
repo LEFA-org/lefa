@@ -239,7 +239,7 @@ describe.skipIf(!url)('invite links and the analytics report', () => {
       expect(c.split('\r\n')[0]).toBe('section,item,detail,value,previous_period');
       expect(c).toMatch(/\r\nCountries,KR,ISO country code,6,\r\n/);
       expect(c).not.toMatch(/JP|DE/); // 2 · 1인 나라는 이름도 숫자도 없다
-      expect(c).toContain('too few to show even as a group');
+      expect(c).toContain('Too few came from those countries to show, even added together.');
       const off = await (await web('/api/analytics/export?tab=sources&compare=off', who.owner)).text();
       expect(off.split('\r\n')[0]).toBe('section,item,detail,value');
       expect(off).toContain('Sources,instagram,,6');

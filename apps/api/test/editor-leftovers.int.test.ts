@@ -93,9 +93,9 @@ describe.skipIf(!url)('editor leftovers: links saved as one list, videos in the 
     // 다른 작품의 링크 id · 같은 id 두 번 · 9개
     const [other] = await db.insert(t.projects).values({ ownerId: who.fan.id, title: 'Other', slug: `s1l-o-${stamp}`, status: 'draft', permissions: t.DEFAULT_PERMISSIONS }).returning();
     const [foreign] = await db.insert(t.externalLinks).values({ projectId: other!.id, kind: 'free', label: 'x', url: 'https://example.org/x' }).returning();
-    expect(await save([{ id: foreign!.id, kind: 'free', url: 'https://example.org/x' }])).toEqual({ error: 'The links changed while you were editing. Reload and try again.' });
-    expect(await save([{ id: before[0]!.id, kind: 'free', url: 'https://a.example.org' }, { id: before[0]!.id, kind: 'free', url: 'https://b.example.org' }])).toEqual({ error: 'The links changed while you were editing. Reload and try again.' });
-    expect(await save(Array.from({ length: 9 }, (_, i) => ({ kind: 'free', url: `https://example.org/${i}` })))).toEqual({ error: 'A project can have up to 8 sales and download links.' });
+    expect(await save([{ id: foreign!.id, kind: 'free', url: 'https://example.org/x' }])).toEqual({ error: 'The links changed while you were editing. Reload the page and try again.' });
+    expect(await save([{ id: before[0]!.id, kind: 'free', url: 'https://a.example.org' }, { id: before[0]!.id, kind: 'free', url: 'https://b.example.org' }])).toEqual({ error: 'The links changed while you were editing. Reload the page and try again.' });
+    expect(await save(Array.from({ length: 9 }, (_, i) => ({ kind: 'free', url: `https://example.org/${i}` })))).toEqual({ error: 'A work can have up to 8 sales and download links.' });
     expect(await linksOf()).toEqual(before);
     expect((await db.select().from(t.externalLinks).where(o.eq(t.externalLinks.id, foreign!.id))).length).toBe(1);
   });
