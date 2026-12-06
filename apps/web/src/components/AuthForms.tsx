@@ -24,7 +24,7 @@ function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormStat
   );
 }
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, email }: { next: string; email?: string }) {
   const [state, action, pending] = useActionState(login, undefined);
   const [pw, setPw] = useState(''); const t = useT();
   if (state?.suspended) return <Suspended s={state.suspended} email={state.fields?.email ?? ''} password={pw} />;
@@ -32,7 +32,7 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
       <input type="hidden" name="next" value={next} />
-      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
+      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email ?? email} required size="lg" /></Field>
       <Field label={t('Password')}><Input name="password" type="password" autoComplete="current-password" required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">{t('Forgot password?')}</Link></div>
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Log in')}</Button>
@@ -48,9 +48,16 @@ export function SignupForm({ next, utm = {} }: { next: string; utm?: Record<stri
   // 문장 안의 링크 두 개: 번역문의 {terms} · {privacy} 자리에 끼운다
   const googleNote = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
     part === '{terms}' ? <Link key={i} className="lf-link" href="/terms">{t('Terms')}</Link> : part === '{privacy}' ? <Link key={i} className="lf-link" href="/privacy">{t('Privacy Policy')}</Link> : part);
+  const mail = state?.fields?.email ? `email=${encodeURIComponent(state.fields.email)}` : '';
   return (
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
+      {state?.signin && (
+        <div className="lf-row" style={{ gap: 16 }}>
+          <Link className="lf-link" href={`/login?next=${encodeURIComponent(next)}${mail && `&${mail}`}`}>{t('Log in')}</Link>
+          <Link className="lf-link" href={`/reset${mail && `?${mail}`}`}>{t('Forgot password?')}</Link>
+        </div>
+      )}
       <input type="hidden" name="next" value={next} />
       {Object.entries(utm).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <Field label={t('Name')}><Input name="name" autoComplete="name" defaultValue={state?.fields?.name} required size="lg" /></Field>
@@ -65,12 +72,12 @@ export function SignupForm({ next, utm = {} }: { next: string; utm?: Record<stri
   );
 }
 
-export function ResetRequestForm() {
+export function ResetRequestForm({ email }: { email?: string }) {
   const [state, action, pending] = useActionState(requestReset, undefined); const t = useT();
   return (
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state)}
-      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" required size="lg" /></Field>
+      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={email} required size="lg" /></Field>
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Send reset link')}</Button>
     </form>
   );

@@ -6,6 +6,7 @@ import { Alert } from '@/ui';
 import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import { useT } from '@/lib/i18n';
+import { useSearchParams } from '@/lib/navigation';
 import type { load } from '@api/loaders/login';
 
 export const loader = apiLoader<typeof load>('login');
@@ -13,6 +14,7 @@ export const meta = () => title('Log in');
 
 export default function LoginPage() {
   const { next, ctx, error } = useLoaderData<typeof loader>(); const t = useT();
+  const email = useSearchParams().get('email') ?? ''; // 가입이 "이미 있는 계정"으로 막혔을 때 넘어온 메일
   return (
     <div className="lf-auth__card">
       <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
@@ -24,7 +26,7 @@ export default function LoginPage() {
         </div>
       )}
       {error && <Alert tone={/set up/.test(error) ? 'info' : 'danger'} title={error} />}
-      <LoginForm next={next} />
+      <LoginForm next={next} email={/^\S+@\S+\.\S+$/.test(email) && email.length <= 254 ? email : undefined} />
     </div>
   );
 }

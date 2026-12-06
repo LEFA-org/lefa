@@ -10,7 +10,8 @@ import { useSearchParams } from '@/lib/navigation';
 export const meta = () => title('Reset password');
 
 export default function ResetPage() {
-  const sent = useSearchParams().get('sent'); const t = useT();
+  const search = useSearchParams(); const sent = search.get('sent'); const t = useT();
+  const email = search.get('email') ?? '';
   return (
     <div className="lf-auth__card">
       <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
@@ -26,7 +27,7 @@ export default function ResetPage() {
         <>
           <h1 className="lf-title" style={{ fontSize: 24 }}>{t('Reset your password')}</h1>
           <p className="lf-muted" style={{ fontSize: 14 }}>{t('We’ll email you a link to set a new one.')}</p>
-          <ResetRequestForm />
+          <ResetRequestForm email={/^\S+@\S+\.\S+$/.test(email) && email.length <= 254 ? email : undefined} />
         </>
       )}
     </div>

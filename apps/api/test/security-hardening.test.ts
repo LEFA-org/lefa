@@ -81,9 +81,10 @@ describe.skipIf(!url)('input shape (RPC and screen data)', () => {
     const wire = await import('../src/wire');
     const body = new FormData(); body.set('__args', wire.encode([undefined, { __form: 0 }] as never)); for (const [k, v] of form) body.append(`__0:${k}`, v);
     const res = await app.request('http://lefa.local/api/rpc/auth/signup', { method: 'POST', body, headers: { 'x-lefa-rpc': '1', 'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 200) + 1}` } });
-    const out = wire.decode<{ data?: { error?: string } }>(await res.text());
+    const out = wire.decode<{ data?: { error?: string; signin?: boolean } }>(await res.text());
     expect(out.data?.error).toBeTruthy();
     expect(out.data?.error).not.toMatch(/already exists|taken|registered/i);
     expect(out.data?.error).toContain('log in or reset your password');
+    expect(out.data?.signin).toBe(true); // 화면이 로그인 · 재설정 링크를 붙인다
   });
 });
