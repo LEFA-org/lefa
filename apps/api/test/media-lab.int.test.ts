@@ -276,6 +276,30 @@ describe.skipIf(!url)('media lab', () => {
     expect((await events(who.a, 'media_downloaded')).at(-1)).toMatchObject({ targetId: proj.model, detail: 'png' });
   });
 
+  it('a sample with a known title carries its original author credit — on the try page and in a v2 project started from it', async () => {
+    const title = `Med sample ${stamp}`;
+    const pick = async () => (await load('tools-media-try', '/tools/media/try', {}, null)).data.samples.find((s: { id: string }) => s.id === proj.sample);
+    expect((await pick()).credit).toBeNull(); // 표기가 없는 제목
+    await db.update(t.projects).set({ title: 'Voltron' }).where(o.eq(t.projects.id, proj.sample));
+    try {
+      expect(await pick()).toMatchObject({ title: 'Voltron', credit: 'Model: Orion Pobursky · CC BY 2.0' });
+      const mp = await import('../src/lib/media-projects'); const ex = await import('../src/lib/media-export-jobs');
+      const made = await mp.createProject(who.b.id, { source: 'sample', sampleId: proj.sample, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'From the sample' });
+      if (!('ok' in made) || !made.ok) throw new Error(JSON.stringify(made));
+      expect((await mp.getProject(who.b.id, made.id))!.model).toMatchObject({ sample: true, credit: 'Model: Orion Pobursky · CC BY 2.0' });
+      const src = (await ex.exportSource(who.b.id, made.id))!;
+      expect(src.assets.filter((a) => a.kind === 'model')).toEqual([expect.objectContaining({ credit: 'Model: Orion Pobursky · CC BY 2.0' })]);
+      // 내 작품으로 시작한 프로젝트는 제목이 같아도 표기가 없다
+      await db.update(t.projects).set({ title: 'Voltron' }).where(o.eq(t.projects.id, proj.bModel));
+      const own = await mp.createProject(who.b.id, { source: 'work', workId: proj.bModel, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'My own' });
+      if (!('ok' in own) || !own.ok) throw new Error(JSON.stringify(own));
+      expect((await mp.getProject(who.b.id, own.id))!.model).toMatchObject({ sample: false, credit: null });
+    } finally {
+      await db.update(t.projects).set({ title }).where(o.eq(t.projects.id, proj.sample));
+      await db.update(t.projects).set({ title: `Med bmodel ${stamp}` }).where(o.eq(t.projects.id, proj.bModel));
+    }
+  });
+
   it('signed out: only sample builds, limited per day per place; signed-in tries are counted per account', async () => {
     const tries = MEDIA_CONFIG.sample.triesPerDay;
     const page = await load('tools-media-try', '/tools/media/try', {}, null);

@@ -12,7 +12,7 @@ import { isUuid } from './analytics-events';
 import { db } from './db';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveMedia } from './media';
-import { MEDIA_CONFIG } from './media-config';
+import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, cleanCreate, cleanTitle, copyTitle, isProjectMode, isProjectSort, startMode, templateOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort } from './media-project-config';
 import { mediaUrl, remove } from './storage';
@@ -97,6 +97,8 @@ export type ProjectModel = {
   unmatched: { undrawn: number; ids: string[]; skipped: { designation: string; count: number }[] } | null;
   /** 조립 단계가 있는지 (변환 결과가 알려 줄 때만, 모르면 null) */
   steps: boolean | null; failure: string | null; sample: boolean;
+  /** 샘플 모델의 원작자 표기 (MEDIA_CONFIG.sample.credits, 모델 이름 = 샘플 작품 제목) — 내보낸 파일에 늘 들어간다. 샘플이 아니면 null */
+  credit: string | null;
 };
 export type ProjectExport = { id: string; kind: 'image' | 'video'; format: string; aspect: string; status: string; progress: number; width: number | null; height: number | null; bytes: number | null; createdAt: string };
 export type ProjectDetail = ProjectCard & { visibility: 'private'; model: ProjectModel | null; assets: ProjectAsset[]; exports: ProjectExport[] };
@@ -126,6 +128,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       unmatched: state === 'ready' && un ? { undrawn: un.undrawn ?? 0, ids: (un.undrawnIds ?? []).slice(0, 12), skipped: (un.skipped ?? []).slice(0, 12) } : null,
       steps: state === 'ready' && typeof caps?.steps === 'boolean' ? caps.steps : null,
       failure: state === 'failed' ? ((m.failure as { message?: string } | null)?.message ?? null) : null, sample: !!m.sample,
+      credit: m.sample ? sampleCredit(m.name as string) : null,
     } : null,
     assets: assets.map((a) => ({
       id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: a.status as ProjectAsset['status'],

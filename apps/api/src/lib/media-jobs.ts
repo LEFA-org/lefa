@@ -12,7 +12,7 @@ import { dayKey } from './analytics-normalize';
 import type { SavedCamera } from './camera';
 import { db } from './db';
 import { rateLimited, requestIp } from './limits';
-import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
+import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, sampleCredit, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
 import { countsTowardLimit, mediaUsage, usedThisMonth, type MediaUsage } from './media-limits';
 import { mediaV2On } from './media-v2';
 import { mediaUrl } from './storage';
@@ -274,7 +274,9 @@ export async function activeJob(userId: string): Promise<ActiveJob | null> {
 }
 
 // ── 샘플 체험 (GLB-07)
-export type SampleWork = { id: string; title: string; creator: string; handle: string | null; revisionId: string; cover: string | null; parts: number | null; camera: SavedCamera | null };
+export type SampleWork = { id: string; title: string; creator: string; handle: string | null; revisionId: string; cover: string | null; parts: number | null; camera: SavedCamera | null;
+  /** 원작자 표기 (MEDIA_CONFIG.sample.credits) — 만든 파일에 둘째 줄로 */
+  credit: string | null };
 /** 샘플이 되는 작품의 조건: 정해 둔 계정(핸들)이 공개한, 모델 보기가 누구에게나 열린, 3D가 준비된 작품 (별칭 pr · p · r) */
 const SAMPLE_FROM = (handles: string[]) => sql`from projects pr join profiles p on p.user_id = pr.owner_id
     join revisions r on r.id = pr.current_revision_id and r.status = 'ready' and r.package_key is not null and r.published_at is not null
@@ -289,7 +291,7 @@ export async function sampleWorks(onlyId?: string): Promise<SampleWork[]> {
     ${SAMPLE_FROM(handles)} ${onlyId ? sql`and pr.id = ${onlyId}` : sql``}
     order by pr.published_at desc nulls last limit 6`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, creator: r.display_name as string, handle: (r.handle as string | null) ?? null, revisionId: r.revision_id as string,
-    cover: r.cover ? mediaUrl(r.cover as string) : null, parts: (r.part_count as number | null) ?? null, camera: (r.camera as SavedCamera | null) ?? null }));
+    cover: r.cover ? mediaUrl(r.cover as string) : null, parts: (r.part_count as number | null) ?? null, camera: (r.camera as SavedCamera | null) ?? null, credit: sampleCredit(r.title as string) }));
 }
 /** 샘플이 하나라도 있는지 — 없으면 샘플로 가는 버튼 · 링크를 모두 숨긴다 (운영에는 아직 샘플 작품이 없을 수 있다) */
 export async function hasSamples(): Promise<boolean> {

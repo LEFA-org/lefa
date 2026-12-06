@@ -10,8 +10,9 @@ import { readMedia } from '@api/lib/media-files';
 import { textLayout, viewShift, type Size } from '@api/lib/media-layout';
 
 export type Bounds = { min: Vec3; max: Vec3 };
-export type TextSettings = { title: boolean; byline: boolean; position: TextPosition };
-export type Labels = { title: string; byline: string };
+/** credit: 샘플 작품의 원작자 표기 줄을 그린다 (창작자 이름 아래 — labels.credit) */
+export type TextSettings = { title: boolean; byline: boolean; credit?: boolean; position: TextPosition };
+export type Labels = { title: string; byline: string; credit?: string };
 
 const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, sans-serif';
 
@@ -46,7 +47,7 @@ export function compose(c: Ctx, s: Size, gl: CanvasImageSource, bg: MediaBackgro
   }
   c.drawImage(gl, 0, 0, s.width, s.height);
   for (const l of textLayout(s, text)) {
-    const value = l.role === 'title' ? labels.title : labels.byline;
+    const value = l.role === 'title' ? labels.title : l.role === 'byline' ? labels.byline : labels.credit;
     if (!value) continue;
     c.font = `${l.weight} ${l.size}px ${FONT}`;
     c.textAlign = l.align; c.textBaseline = 'alphabetic';
@@ -72,7 +73,7 @@ export function applyViewShift(viewer: ModelViewer, s: Size, text: TextSettings)
 
 /** 글자를 그리기 전에 글꼴을 읽어 둔다 (첫 파일이 대체 글꼴로 나오지 않게) */
 export async function loadFonts(labels: Labels) {
-  try { await Promise.all([document.fonts.load(`700 72px ${FONT}`, labels.title || 'A'), document.fonts.load(`500 36px ${FONT}`, labels.byline || 'A')]); } catch { /* 대체 글꼴로 */ }
+  try { await Promise.all([document.fonts.load(`700 72px ${FONT}`, labels.title || 'A'), document.fonts.load(`500 36px ${FONT}`, `${labels.byline}${labels.credit ?? ''}` || 'A')]); } catch { /* 대체 글꼴로 */ }
 }
 
 /**

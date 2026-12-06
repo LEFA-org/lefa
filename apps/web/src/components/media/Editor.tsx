@@ -20,6 +20,8 @@ export type EditorWork = { id: string; title: string; revisionId: string; camera
 type Props = {
   mode: 'studio' | 'sample'; kind: MediaKind; onKind: (k: MediaKind) => void;
   work: EditorWork; creator: string;
+  /** 샘플 작품의 원작자 표기 — 창작자 이름 아래 둘째 줄로 미리보기 · 파일에 늘 (끌 수 없다) */
+  credit?: string | null;
   initial?: Partial<MediaSettings> & { aspect?: MediaAspect; format?: MediaFormat };
   /** 설정 위 (Work 카드) · 알림 (한 번에 하나 · 한도 · 큰 모델) */
   workPanel?: ReactNode; notices?: ReactNode;
@@ -88,7 +90,7 @@ function TurnPreview({ stage, seconds, clockwise, ready }: { stage: RefObject<St
   );
 }
 
-export function Editor({ mode, kind, onKind, work, creator, initial, workPanel, notices, usage, busy, disabled, queue, onMake, onCancel }: Props) {
+export function Editor({ mode, kind, onKind, work, creator, credit, initial, workPanel, notices, usage, busy, disabled, queue, onMake, onCancel }: Props) {
   const t = useT(); const narrow = useNarrow(); const sample = mode === 'sample';
   const stage = useRef<StageHandle>(null);
   const [aspect, setAspect] = useState<MediaAspect>(initial?.aspect ?? (kind === 'video' ? '9:16' : '4:5'));
@@ -111,8 +113,8 @@ export function Editor({ mode, kind, onKind, work, creator, initial, workPanel, 
   const output = useMemo(() => outputSize(kind, aspect, initial?.smaller === true && kind === 'video'), [kind, aspect, initial?.smaller]);
   useEffect(() => { if (kind !== 'video') return; let live = true; setPath(undefined); void import('@/lib/media/video').then((v) => v.videoPath(output)).then((p) => live && setPath(p), () => live && setPath(null)); return () => { live = false; }; }, [kind, output]);
   const format: MediaFormat = kind === 'image' ? (sample ? 'png' : imageFormat) : path?.format ?? 'mp4';
-  const text = { title, byline, position };
-  const labels = useMemo(() => ({ title: work.title, byline: t('by {name}', { name: creator }) }), [work.title, creator, t]);
+  const text = { title, byline, position, credit: !!credit };
+  const labels = useMemo(() => ({ title: work.title, byline: t('by {name}', { name: creator }), credit: credit ?? '' }), [work.title, creator, credit, t]);
   const turn = turntable(speed);
 
   const camera = (p: Preset) => {

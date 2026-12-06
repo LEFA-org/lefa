@@ -1,5 +1,5 @@
 // @핸들: 가입 때 정한다. 규칙 · 예약어 · 중복 확인을 한곳에 — 가입, 첫 로그인 뒤 안내(welcome), 설정이 같은 규칙을 쓴다.
-import { and, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { profiles } from '@lefa/db';
 import { db } from './db';
 import { cleanHandle, handleProblem } from './handle-rules';
@@ -11,12 +11,19 @@ export async function handleTaken(h: string, exceptUserId?: string): Promise<boo
   return !!row;
 }
 
+async function ownsHandle(h: string, userId: string): Promise<boolean> {
+  if (!h) return false;
+  const [row] = await db.select({ id: profiles.userId }).from(profiles).where(and(sql`lower(${profiles.handle}) = ${h}`, eq(profiles.userId, userId))).limit(1);
+  return !!row;
+}
+
 /** 규칙 → 중복 순으로 보고, 쓸 수 없으면 이유와 비슷한 빈 핸들 하나를 같이 돌려준다 */
 export type HandleCheck = { ok: true; handle: string } | { ok: false; error: string; suggestion?: string };
 export async function checkHandle(raw: unknown, exceptUserId?: string): Promise<HandleCheck> {
   const handle = cleanHandle(raw);
   const bad = handleProblem(handle);
-  if (bad) return { ok: false, error: bad };
+  // 예약어는 새로 고르는 것만 막는다 — 예약하기 전부터 그 핸들을 가진 계정(공식 계정 등)은 프로필을 저장해도 그대로 둔다
+  if (bad && !(exceptUserId && await ownsHandle(handle, exceptUserId))) return { ok: false, error: bad };
   if (await handleTaken(handle, exceptUserId)) return { ok: false, error: `@${handle} is taken.`, suggestion: await freeHandle(handle, exceptUserId) };
   return { ok: true, handle };
 }

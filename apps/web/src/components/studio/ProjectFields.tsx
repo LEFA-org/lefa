@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n';
 export { CATEGORIES } from '@api/lib/categories';
 import { CATEGORIES } from '@api/lib/categories';
 import { suggestTags } from '@api/lib/default-tags';
-export const LICENSES = ['All rights reserved', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-NC 4.0', 'CC BY-NC-SA 4.0', 'CC0 (public domain)'];
+import { LICENSES } from '@api/lib/licenses';
 
 const cleanTag = (raw: string) => { const t = raw.toLowerCase().replace(/^#/, '').replace(/[^a-z0-9-]/g, ''); return t || null; };
 
