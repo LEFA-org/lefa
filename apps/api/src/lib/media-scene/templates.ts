@@ -309,12 +309,15 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   const plans: { scene: Scene; texts: TextPlan[] }[] = [];
   let direction: ProjectSnapshot['direction'] | undefined;
   let used: MediaTemplateSlug = slug;
+  let bg: MediaBackground = t.background;
   if (t.director) {
     // 디렉터 (계획 3.2): 사실 → 샷 계획 → 장면. 디테일 컷에는 글자가 없다
     const facts = modelId ? modelFacts(o.model ?? null, { partCount: o.partCount ?? null }) : null;
     const plan = planShots(facts, PURPOSE_OF[slug as DirectorRecipe], o.style ?? null, o.aspect, totalS, { fps, ...(o.spots ? { spots: o.spots } : {}) });
     if (modelId) for (const n of plan.notes) if (n === 'no-detail-spots' || n === 'build-steps-needed') notes.add(n);
-    const built = compileScenes(plan, { aspect: o.aspect, fps, background: t.background, modelId, photos, videos: new Set(videos), facts, frontYawDeg: o.frontYawDeg ?? null, seed });
+    // 조립 소개가 작품 공개로 바뀌면 배경도 바뀐 템플릿의 것 (스냅샷의 templateSlug와 같은 템플릿)
+    bg = findTemplate(plan.recipe)?.background ?? t.background;
+    const built = compileScenes(plan, { aspect: o.aspect, fps, background: bg, modelId, photos, videos: new Set(videos), facts, frontYawDeg: o.frontYawDeg ?? null, seed });
     built.forEach((scene, i) => plans.push({ scene, texts: plan.shots[i]!.overlay.map((x, k) => ({ binding: x.binding, slot: x.slot, from: 0.1 + 0.08 * k, to: 1 })) }));
     direction = { frontYawDeg: o.frontYawDeg ?? null, shots: plan.shots, poi: plan.spots };
     used = plan.recipe; // 조립 소개를 골랐어도 실제 단계가 없으면 작품 공개로 만든다 — 스냅샷도 그렇게 적는다
@@ -338,7 +341,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       const scene = createScene({
         id, name: meta.name, order: i, startFrame: begin, durationFrames: dur,
         kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
-        environment: { background: t.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
+        environment: { background: bg, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
         cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
         // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
         mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
@@ -361,7 +364,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         id: `text-${tx.slot}-${texts[tx.slot].length + 1}`, type: 'text', startFrame: start, durationFrames: end - start,
         fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
         box: slotBox(o.aspect, tx.slot), text: { binding: tx.binding, content: tx.content === 'cta' ? o.cta?.trim() ?? '' : '' },
-        textStyle: { size: st.size, weight: st.weight, color: textColorOn(t.background), align: 'left' },
+        textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
       }));
     }
     at += dur;

@@ -191,7 +191,8 @@ type Ctx = { s: ProjectSnapshot; view: ProjectSnapshot; aspect: MediaAspect; bou
 const sceneNo = (c: Ctx, sceneId: string) => c.scenes.findIndex((x) => x.id === sceneId) + 1;
 const modelScenes = (c: Ctx) => c.scenes.filter((sc) => sc.kind === 'model' && sc.assetRefs[0]);
 /** 전체 모델 컷인지 — 지금의 프리셋 · 키프레임 장면은 모두 전체 모델을 본다 (디테일 컷 프리셋이 생기면 여기서 뺀다) */
-export const isFullModelShot = (sc: Scene) => sc.kind === 'model';
+/** 디테일 컷(focus)은 일부러 부품 묶음에 다가가므로 모델 전체가 화면 안일 필요가 없다 */
+export const isFullModelShot = (sc: Scene) => sc.kind === 'model' && sc.cameraTrack.preset !== 'focus';
 
 /** 장면의 표본 프레임에서 모델 상자 전체가 화면 안인지. 처음으로 나간 프레임 (전역), 없으면 null */
 function firstClippedFrame(view: ProjectSnapshot, sc: Scene, bounds: Bounds): number | null {
