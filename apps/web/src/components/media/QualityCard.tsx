@@ -24,9 +24,11 @@ type Props = {
   /** 고친 뒤 되돌리기 줄 등 */
   footer?: ReactNode;
   headingLevel?: 'h2' | 'h3';
+  /** false = 둘레(대화상자)가 이미 같은 제목을 보인다 */
+  showTitle?: boolean;
 };
 
-export function QualityCard({ report, frames, onFix, onFixAll, busy = false, manual, footer, headingLevel = 'h2' }: Props) {
+export function QualityCard({ report, frames, onFix, onFixAll, busy = false, manual, footer, headingLevel = 'h2', showTitle = true }: Props) {
   const t = useT();
   const H = headingLevel;
   const rework = report.items.filter((x) => x.severity === 'rework');
@@ -41,9 +43,9 @@ export function QualityCard({ report, frames, onFix, onFixAll, busy = false, man
     </li>
   );
   return (
-    <section className="lf-mx__checks lf-mqc" aria-labelledby="mqc-title" data-testid="quality-check">
+    <section className="lf-mx__checks lf-mqc" {...(showTitle ? { 'aria-labelledby': 'mqc-title' } : { 'aria-label': t('Quality check') })} data-testid="quality-check">
       <div className="lf-mqc__head">
-        <H id="mqc-title" className="lf-mx__label">{t('Quality check')}</H>
+        {showTitle && <H id="mqc-title" className="lf-mx__label">{t('Quality check')}</H>}
         {fixable > 0 && <Button size="sm" variant="secondary" leadingIcon={<Wand2 size={14} />} loading={busy} disabled={busy} onClick={onFixAll} data-testid="quality-fix-all">{t('Fix all that can be fixed')}</Button>}
       </div>
       <p className="lf-mqc__score" data-testid="quality-score" data-points={report.score.points} data-possible={report.score.possible}>

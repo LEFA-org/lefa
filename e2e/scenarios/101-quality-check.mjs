@@ -89,7 +89,7 @@ export default {
     expect(!!headline, `the editor check does not list the small headline: ${inEditor.join(', ')}`);
     expect(inEditor.some((x) => x.includes('ending:length')), `the editor check does not list the short ending: ${inEditor.join(', ')}`);
     await axe(p, 'dark editor quality dialog');
-    await dlg.locator(`[data-id="${headline}"]`).getByRole('button', { name: 'Fix', exact: true }).click();
+    await dlg.locator(`[data-id="${headline}"]`).locator('button.lf-mx__fix').click();
     await p.waitForFunction((x) => !document.querySelector(`[role=dialog] [data-id="${x}"]`), headline);
     await p.keyboard.press('Escape'); await dlg.waitFor({ state: 'detached' });
     await p.getByRole('button', { name: 'Undo' }).first().click();

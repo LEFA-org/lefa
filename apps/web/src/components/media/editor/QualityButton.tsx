@@ -33,7 +33,7 @@ export function QualityButton({ snapshot, aspect, bounds, dispatch, select, seek
     <>
       <Button size="sm" variant="ghost" leadingIcon={<Gauge size={14} />} onClick={() => setOpen(true)} data-testid="editor-quality">{t('Quality check')}</Button>
       <Dialog open={open} onOpenChange={setOpen} title={t('Quality check')} description={t('Advice for this video. It never stops an export.')}>
-        {result && <QualityCard report={result} frames={{ state: 'idle' }} onFix={fix} onFixAll={() => replace(fixAllQuality({ snapshot, aspect, bounds, format }).snapshot)} headingLevel="h3"
+        {result && <QualityCard report={result} frames={{ state: 'idle' }} onFix={fix} onFixAll={() => replace(fixAllQuality({ snapshot, aspect, bounds, format }).snapshot)} headingLevel="h3" showTitle={false}
           manual={(it) => (it.targetId ? <button type="button" className="lf-mx__fix" onClick={() => show(it)}>{t('Show')}</button> : null)} />}
       </Dialog>
     </>
