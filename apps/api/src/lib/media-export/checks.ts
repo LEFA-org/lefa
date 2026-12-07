@@ -25,6 +25,8 @@ export type ExportCheckInput = {
   assets: ({ id: string; kind: ExportAssetKind; status: ExportAssetStatus; name: string } & ClipInfo)[];
   /** aspect가 있으면 그 비율의 배치에만 해당 (없으면 모든 비율). label은 "Title" · "CTA"처럼 화면에 보이는 이름 */
   text: { id: string; box: TextBox; aspect?: MediaAspect | null; label?: string }[];
+  /** 모델을 덮는 글자 (media-scene composition textModelOverlaps — 모델 상자를 알 때만). 없으면 이 점검을 건너뛴다 */
+  textOverModel?: { id: string; label?: string }[];
   /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
   model: { version: number; lockedVersion: number | null; newerVersionExists: boolean } | null;
   /** present = 소리가 나는 음원 클립이 하나라도 있다 (숨긴 트랙 · 끈 클립 · 소리 0은 빼고 — 내보내기 믹스와 같은 기준). 있으면 권리 확인 · 음원 인코딩이 필요하다 */
@@ -45,7 +47,7 @@ export const MAX_CLIP_PIXELS = 3840 * 2160;
 export type CheckState = 'ok' | 'warn' | 'error';
 export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
 export type CheckAction = { kind: CheckActionKind; label: string; targetId?: string; value?: string };
-export type CheckId = 'files' | 'safe_zone' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
+export type CheckId = 'files' | 'safe_zone' | 'text_over_model' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
 export type CheckItem = {
   /** 'files' · 'safe_zone'은 대상마다 하나씩이라 'files:<assetId>' · 'safe_zone:<textId>' */
   id: string;
@@ -142,6 +144,15 @@ function safeZoneChecks(i: ExportCheckInput): CheckItem[] {
   return out.length ? out : [{ id: 'safe_zone', check: 'safe_zone', state: 'ok', title: 'Text stays inside the safe zone', params: {} }];
 }
 
+/** 글자가 모델을 덮는다 (계획 3.1-4): 알리기만 한다. Fix는 안전영역과 같은 편집기 링크 — 글자를 옮기거나 카메라를 바꾼다 */
+function overlapChecks(i: ExportCheckInput): CheckItem[] {
+  return (i.textOverModel ?? []).map((t): CheckItem => {
+    const label = safeText(t.label ?? '', 40); const params: CopyParams = label ? { label } : {};
+    return { id: `text_over_model:${t.id}`, check: 'text_over_model' as const, state: 'warn' as const, title: label ? '{label} covers the model' : 'Text covers the model',
+      detail: 'Part of the model is behind this text. Move the text, or change the camera so the model sits beside it.', params, action: { kind: 'fix_text' as const, label: 'Fix', targetId: t.id } };
+  });
+}
+
 function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
   const c = i.capability; const f = i.requested.format;
   const base = { id: 'browser', check: 'browser' as const };
@@ -228,7 +239,7 @@ function limitChecks(i: ExportCheckInput, e: ExportEstimate | null): CheckItem[]
   return out;
 }
 
-/** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
+/** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 글자-모델 겹침 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
 export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
   const video = isVideo(i.requested.format);
   const seconds = i.fps > 0 ? Math.max(0, i.durationFrames) / i.fps : 0;
@@ -237,6 +248,7 @@ export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
   const items: CheckItem[] = [
     ...fileChecks(i),
     ...safeZoneChecks(i),
+    ...overlapChecks(i),
     browserCheck(i, hasModel),
     ...(i.model ? [modelCheck(i.model)] : []),
     ...(video ? [musicCheck(i.audio)].filter((x): x is CheckItem => !!x) : []),

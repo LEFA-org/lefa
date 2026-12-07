@@ -2,6 +2,7 @@ import { requireViewer } from '@api/lib/auth';
 import { exportSource } from '@api/lib/media-export-jobs';
 import { isAspect } from '@api/lib/media-config';
 import { usageFor } from '@api/lib/media-jobs';
+import { swapModelOf } from '@api/lib/media-model-versions';
 import { mediaV2On } from '@api/lib/media-v2';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -15,5 +16,7 @@ export async function load({ params, sp }: LoadArgs) {
   const src = await exportSource(v.id, params.id ?? '');
   if (!src) notFound();
   const frame = sp.frame && /^\d{1,6}$/.test(sp.frame) ? Number(sp.frame) : null;
-  return { ...src!, usage: await usageFor(v.id), frame, kind: sp.kind === 'image' ? 'image' as const : 'video' as const, aspect: isAspect(sp.aspect) ? sp.aspect : null };
+  // 모델 상자 (글자-모델 겹침 점검 — 계획 3.1-4). 못 읽으면 null: 그 점검만 건너뛴다
+  const model = src!.project.model?.state === 'ready' ? await swapModelOf(src!.project.model.revisionId ?? null) : null;
+  return { ...src!, usage: await usageFor(v.id), modelBounds: model?.bounds ?? null, frame, kind: sp.kind === 'image' ? 'image' as const : 'video' as const, aspect: isAspect(sp.aspect) ? sp.aspect : null };
 }

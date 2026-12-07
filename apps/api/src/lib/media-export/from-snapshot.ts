@@ -1,7 +1,8 @@
 // 프로젝트 스냅샷 → "Before you export" 확인의 입력 (MLX01 · MLX02 · MLM04). 순수 — 웹의 내보내기 화면이 부른다, 테스트는 apps/api/test/media-export-render-plan.
 // 스냅샷이 실제로 쓰는 자산만 본다 (숨긴 트랙은 빼고). 목록에 없는 자산 = missing (Media에서 지웠다)
 import type { MediaAspect } from '../media-config';
-import type { ProjectSnapshot } from '../media-scene/schema';
+import type { Bounds, ProjectSnapshot } from '../media-scene/schema';
+import { textModelOverlaps } from '../media-scene/composition';
 import { reflowSnapshot } from '../media-scene/reflow';
 import type { ExportCapability } from './capability';
 import type { ClipInfo, ExportAssetKind, ExportAssetStatus, ExportCheckInput, ExportFormatChoice } from './checks';
@@ -21,6 +22,8 @@ export type CheckContext = {
   rightsConfirmed: boolean;
   capability: ExportCapability | null;
   usage: { used: number; limit: number | null } | null;
+  /** 프로젝트 모델의 상자 (서버가 패키지에서 읽은 것). 있으면 글자-모델 겹침을 본다, 없으면(모름 · 모델 없음) 건너뛴다 */
+  modelBounds?: Bounds | null;
 };
 
 /** 스냅샷이 쓰는 자산 id (장면 · 보이는 트랙의 클립) */
@@ -45,13 +48,16 @@ export function checkInput(s: ProjectSnapshot, c: CheckContext): ExportCheckInpu
     return { id, kind: (a?.kind ?? kindOf.get(id) ?? 'image') as ExportAssetKind, status: a ? STATUS[a.status] : 'missing' as const, name: a?.name ?? '', ...clip };
   });
   // 다른 비율로 내보내면 글자는 그 비율로 다시 놓인 자리에서 본다 (export-run과 같은 reflow)
-  const text = reflowSnapshot(s, c.aspect).tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips.filter((cl) => cl.box).map((cl) => ({
+  const view = reflowSnapshot(s, c.aspect);
+  const names = new Map(view.tracks.map((t) => [t.id, t.name]));
+  const textOverModel = c.modelBounds ? textModelOverlaps(view, c.modelBounds).map((o) => ({ id: o.clipId, label: names.get(o.trackId) ?? '' })) : undefined;
+  const text = view.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips.filter((cl) => cl.box).map((cl) => ({
     id: cl.id, box: { x: cl.box!.x, y: cl.box!.y, width: cl.box!.w, height: cl.box!.h }, label: t.name,
   })));
   const audio = s.tracks.some((t) => t.type === 'audio' && !t.hidden && t.clips.some((cl) => cl.assetId && !cl.muted && cl.audioGain > 0));
   const hasModel = assets.some((a) => a.kind === 'model');
   return {
-    aspect: c.aspect, durationFrames: s.durationFrames, fps: s.fps, requested: c.requested, assets, text,
+    aspect: c.aspect, durationFrames: s.durationFrames, fps: s.fps, requested: c.requested, assets, text, ...(textOverModel ? { textOverModel } : {}),
     model: hasModel && c.model && c.model.version != null ? { version: c.model.version, lockedVersion: c.model.version, newerVersionExists: c.model.newer } : null,
     audio: { present: audio, rightsConfirmed: c.rightsConfirmed }, capability: c.capability,
     quota: c.usage ? { reached: c.usage.limit !== null && c.usage.used >= c.usage.limit, limit: c.usage.limit } : undefined,
