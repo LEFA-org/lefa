@@ -2,6 +2,7 @@
 // placeholder: true가 붙은 값은 아직 사람이 정하지 않은 임시값이다 (PRD 5 "수치는 제안 목표이며 실측값이 아니다"). 정해지면 이 파일만 바꾼다
 import { MEDIA_CONFIG, type MediaAspect } from '../media-config';
 import { outputSize, type Size } from '../media-layout';
+import { SAFE_ZONE_PX } from '../media-scene/text';
 
 /** 화질 — 짧은 변 기준. 1080p · 720p는 MEDIA_CONFIG.video.shortSide · smallerShortSide (지금 회전 영상과 같은 크기) */
 export const EXPORT_QUALITIES = ['720p', '1080p'] as const;
@@ -27,16 +28,14 @@ export const EXPORT_LIMITS = {
 
 /**
  * SNS 앱이 버튼 · 캡션으로 가리는 가장자리 (화면 비율, 0 ~ 1). TBD — 앱마다 다르고 자주 바뀐다.
- * 세로(9:16)는 Reels · Shorts · TikTok이 아래(캡션)와 오른쪽(버튼)을 덮는다. 나머지는 MEDIA_CONFIG.safeArea(짧은 변 1080 기준 64px)와 같은 바닥값
+ * 값은 장면의 안전영역(media-scene/text SAFE_ZONE_PX)에서 바로 계산한다 — 템플릿 · Quick Create · 편집기 Fix가 놓는 선과 점검의 선이 하나여야
+ * "Fix"를 눌러도 경고가 남는 일이 없다. 세로(9:16)는 Reels · Shorts · TikTok이 위(계정줄) · 아래(캡션) · 오른쪽(버튼)을 덮는다
  */
-const EDGE = MEDIA_CONFIG.safeArea / 1080;
 export type Insets = { top: number; right: number; bottom: number; left: number };
+const insetsOf = (a: MediaAspect): Insets => { const [w, h] = MEDIA_CONFIG.image.size[a]; const z = SAFE_ZONE_PX[a]; return { top: z.top / h, right: z.right / w, bottom: z.bottom / h, left: z.left / w }; };
 export const SNS_SAFE_ZONES: { placeholder: true } & Record<MediaAspect, Insets> = {
   placeholder: true,
-  '9:16': { top: 0.12, right: 0.12, bottom: 0.2, left: EDGE },
-  '4:5': { top: EDGE, right: EDGE, bottom: 0.1, left: EDGE },
-  '1:1': { top: EDGE, right: EDGE, bottom: EDGE, left: EDGE },
-  '16:9': { top: EDGE, right: EDGE, bottom: EDGE, left: EDGE },
+  '9:16': insetsOf('9:16'), '4:5': insetsOf('4:5'), '1:1': insetsOf('1:1'), '16:9': insetsOf('16:9'),
 };
 
 /**
