@@ -50,6 +50,9 @@
 .lf-mw3a-pick__row:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
 
 @media (max-width: 760px) {
+  /* 휴대폰: 누르는 곳 44px */
+  .lf-mw3a :is(button, select) { min-height: 44px; }
+  .lf-mw3a button { min-width: 44px; }
   .lf-mw3a-editor__grid { grid-template-columns: minmax(0, 1fr); }
   .lf-mw3a-editor__preview { position: static; }
   .lf-mw3a-editor__preview .lf-mw3a-preview { max-width: 180px; }
