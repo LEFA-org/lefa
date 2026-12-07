@@ -199,7 +199,9 @@ describe('new templates', () => {
     const old = build('satisfying-build', '9:16');
     const moved: ProjectSnapshot = { ...old, tracks: old.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.box ? { ...c, box: { ...c.box, y: c.box.y - 0.01 } } : c)) })) };
     const r = applyTemplate(moved, 'cinematic-reveal', 'keep-content');
+    // 사람이 옮긴 글자는 템플릿 글자가 아니다 — 그대로 남는다
     expect(r.snapshot.tracks.map((t) => t.clips.map((c) => [c.id, c.box, c.text]))).toEqual(moved.tracks.map((t) => t.clips.map((c) => [c.id, c.box, c.text])));
+    expect(r.kept).toContain('text');
     expect(r.snapshot.scenes.every((sc) => sc.cameraTrack.options.fill === DIRECTION_CONFIG.fill.target)).toBe(true);
   });
 });

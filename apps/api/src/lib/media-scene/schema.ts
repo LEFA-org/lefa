@@ -110,6 +110,11 @@ export type AnimationTrack = {
   targetIds: string[];
   order: AnimationOrder; unit: 'part' | 'submodel';
   direction: AnimationDirection; distanceStuds: number;
+  /**
+   * 템플릿이 넣는 선택 필드 (판을 올리지 않고 더함): 움직이는 거리를 모델 상자 대각선의 이 비율까지로 줄인다 — 작은 모델이 분해 장면에서 점이 되지 않게.
+   * 없으면 distanceStuds 그대로 (예전 장면). 사람이 거리를 고치면 빠진다 (motion-edit)
+   */
+  distanceFit?: number;
   easing: Easing; seed: number; spinDeg: number;
   /** highlight: 나머지 부품을 흐리게 하는 정도 0..1 */
   dimOthers: number;
@@ -356,6 +361,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (c.arr(`${q}.targetIds`, a.targetIds)) a.targetIds.forEach((x, j) => c.str(`${q}.targetIds[${j}]`, x, true));
     c.oneOf(`${q}.order`, a.order, ANIMATION_ORDERS); c.oneOf(`${q}.unit`, a.unit, ['part', 'submodel'] as const);
     c.oneOf(`${q}.direction`, a.direction, ANIMATION_DIRECTIONS); c.num(`${q}.distanceStuds`, a.distanceStuds, { min: 0, max: 1000 });
+    if (a.distanceFit !== undefined) c.num(`${q}.distanceFit`, a.distanceFit, { min: 0.01, max: 4 });
     c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
     c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);
     checkKeyframes(c, `${q}.keyframes`, a.keyframes, typeof a.durationFrames === 'number' ? a.durationFrames : 0);
