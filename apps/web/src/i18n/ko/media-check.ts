@@ -23,6 +23,7 @@ export const mediaCheck: Catalog = {
   'Fixed. You can undo it here.': '고쳤어요. 여기서 되돌릴 수 있어요.',
   'Fixed what could be fixed. You can undo it here.': '고칠 수 있는 것을 고쳤어요. 여기서 되돌릴 수 있어요.',
   'Couldn’t fix this automatically. Change it in the editor.': '자동으로 고치지 못했어요. 편집기에서 바꿔 주세요.',
+  'This one can’t be fixed automatically.': '자동으로 고칠 수 없는 항목이에요.',
   'Couldn’t save the fix. Try again.': '고친 내용을 저장하지 못했어요. 다시 해 주세요.',
   'This project changed somewhere else. Reload the page to see the latest.': '다른 곳에서 이 프로젝트가 바뀌었어요. 페이지를 새로 고쳐 최신 상태를 보세요.',
   // 배점 칸 (문서 8장)

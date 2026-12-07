@@ -74,6 +74,10 @@ describe('rules', () => {
     const r = check(s, { samples: [{ frame: 10, sceneId: sc.id, blank: false, edges: ['left'] }] });
     expect(r.items.find((x) => x.rule === 'model_clipped')).toMatchObject({ severity: 'rework', frame: 10 });
     expect(rules(s, { samples: [{ frame: 10, sceneId: sc.id, blank: false, edges: [] }] })).not.toContain('model_clipped');
+    // 조립 중인 프레임(부품이 화면 밖에서 들어온다)은 연출이라 잘림으로 보지 않는다
+    const build2 = sortedScenes(s.scenes)[1]!; const a = build2.animationTracks[0]!;
+    expect(a.kind).toBe('assemble');
+    expect(rules(s, { samples: [{ frame: build2.startFrame + a.startFrame + 5, sceneId: build2.id, blank: false, edges: ['top'] }] })).not.toContain('model_clipped');
   });
 
   it('text outside the safe zone is rework (same edges as “Before you export”); the clamp fix clears it, also in another aspect', () => {

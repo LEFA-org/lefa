@@ -23,6 +23,7 @@ export const mediaCheck: Catalog = {
   'Fixed. You can undo it here.': '直しました。ここで元に戻せます。',
   'Fixed what could be fixed. You can undo it here.': '直せるものを直しました。ここで元に戻せます。',
   'Couldn’t fix this automatically. Change it in the editor.': '自動では直せませんでした。エディターで変更してください。',
+  'This one can’t be fixed automatically.': 'これは自動では直せません。',
   'Couldn’t save the fix. Try again.': '修正を保存できませんでした。もう一度お試しください。',
   'This project changed somewhere else. Reload the page to see the latest.': 'このプロジェクトはほかの場所で変更されました。ページを再読み込みして最新の状態を表示してください。',
   // 配点 (文書8章)

@@ -2,7 +2,7 @@
 // "Fix all that can be fixed"도 한 단계. 고침이 없는 항목은 "Show"로 그 글자 · 장면을 고르고 그 프레임으로 옮긴다. 표본 프레임은 내보내기 화면에서만 그린다
 import { Gauge } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button, Dialog } from 'ultima-ds';
+import { Button, Dialog, useToast } from 'ultima-ds';
 import { QualityCard } from '@/components/media/QualityCard';
 import { useT } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
@@ -17,11 +17,11 @@ type Props = {
 };
 
 export function QualityButton({ snapshot, aspect, bounds, dispatch, select, seek, report }: Props) {
-  const t = useT(); const [open, setOpen] = useState(false);
+  const t = useT(); const { toast } = useToast(); const [open, setOpen] = useState(false);
   const format = useMemo(() => textFormatter(t), [t]);
   const result = useMemo(() => (open ? runQualityCheck({ snapshot, aspect, bounds, format }) : null), [open, snapshot, aspect, bounds, format]);
-  const replace = (next: ProjectSnapshot) => { if (next !== snapshot) report(dispatch({ type: 'replace', snapshot: next })); else report({ ok: false, reason: 'out-of-range' }); };
-  const fix = (it: QualityItem) => { const r = applyQualityFix(snapshot, it.fix!, { aspect, bounds, format }); if (r.ok) replace(r.snapshot); else report(r); };
+  const replace = (next: ProjectSnapshot) => { if (next !== snapshot) report(dispatch({ type: 'replace', snapshot: next })); else toast({ title: t('This one can’t be fixed automatically.'), tone: 'info' }); };
+  const fix = (it: QualityItem) => { const r = applyQualityFix(snapshot, it.fix!, { aspect, bounds, format }); replace(r.ok ? r.snapshot : snapshot); };
   const show = (it: QualityItem) => {
     const track = snapshot.tracks.find((x) => x.clips.some((c) => c.id === it.targetId));
     if (track) select({ kind: 'clip', id: it.targetId!, trackId: track.id });

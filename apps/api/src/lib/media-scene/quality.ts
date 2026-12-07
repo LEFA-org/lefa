@@ -215,9 +215,11 @@ function clippedItems(c: Ctx, samples: FrameSample[] | null | undefined): Qualit
     const f = firstClippedFrame(c.view, sc, c.bounds);
     if (f !== null) out.set(sc.id, item(sc, f));
   }
+  // 진짜 픽셀: 부품이 움직이는 동안(조립은 밖에서 들어오고 분해는 밖으로 나간다)의 프레임은 연출이라 보지 않는다
+  const moving = (sc: Scene, frame: number) => sc.animationTracks.some((a) => a.kind !== 'highlight' && frame - sc.startFrame >= a.startFrame && frame - sc.startFrame < a.startFrame + a.durationFrames);
   for (const x of samples ?? []) {
     const sc = c.scenes.find((y) => y.id === x.sceneId);
-    if (sc && isFullModelShot(sc) && x.edges?.length && !out.has(sc.id)) out.set(sc.id, item(sc, x.frame));
+    if (sc && isFullModelShot(sc) && x.edges?.length && !out.has(sc.id) && !moving(sc, x.frame)) out.set(sc.id, item(sc, x.frame));
   }
   return [...out.values()];
 }
