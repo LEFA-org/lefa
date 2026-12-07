@@ -13,8 +13,8 @@ export const SITEMAP_LIMITS = { projects: 40_000, profiles: 9_000 } as const;
 const STATIC_PAGES = ['/explore', '/creators', '/founding-creators', '/parts', '/about', '/help', '/terms', '/privacy', '/copyright'];
 // Media Lab v2의 공개 화면(소개 · 템플릿 목록 · 템플릿 상세)은 MEDIA_LAB_V2가 켜져 있을 때만
 const mediaV2Pages = () => (mediaV2On() ? ['/tools/media', '/tools/media/templates', ...MEDIA_TEMPLATES.map((t) => `/tools/media/templates/${t.slug}`)] : []);
-// 로그인해야 보는 곳 · 개인 화면 · 끝없이 늘어나는 검색 결과는 읽지 않게
-const PRIVATE_PATHS = ['/studio', '/settings', '/library', '/notifications', '/orders', '/checkout', '/get-parts', '/connect', '/ops', '/welcome', '/reset', '/verify-email', '/search', '/api/'];
+// 로그인해야 보는 곳 · 개인 화면 · 끝없이 늘어나는 검색 결과는 읽지 않게. /r/은 영상 엔딩의 짧은 주소 (작품 화면으로 보내기만 한다 — 색인은 작품 주소로)
+const PRIVATE_PATHS = ['/studio', '/settings', '/library', '/notifications', '/orders', '/checkout', '/get-parts', '/connect', '/ops', '/welcome', '/reset', '/verify-email', '/search', '/api/', '/r/'];
 
 /** 사이트 주소 — APP_URL이 있으면 그것, 없으면 브라우저가 본 주소 (routes/google과 같다) */
 const origin = (req: Request) => (process.env.APP_URL ?? `${req.headers.get('x-forwarded-proto') ?? 'http'}://${req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? 'localhost:3000'}`).replace(/\/$/, '');

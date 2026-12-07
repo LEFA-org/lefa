@@ -200,7 +200,7 @@ export type WorkInfo = {
   title: string | null; creator: string | null; partCount: number | null;
   dimensions: { length: number; width: number; height: number; unit: DimensionUnit } | null;
   /**
-   * 모델 뒤의 공개 작품 페이지 주소 (https:// 없이 — "lefa.pics/projects/<id>", 판을 올리지 않고 더한 선택 필드 · 계획 3.5). 저장하지 않는다:
+   * 모델 뒤의 공개 작품 페이지 주소 (https:// 없이 — 짧은 주소 "lefa.pics/r/<slug>" (ML-106), 판을 올리지 않고 더한 선택 필드 · 계획 3.5). 저장하지 않는다:
    * 불러올 때(loadProjectSnapshot) 서버가 실제 공개 상태로 넣고, 저장할 때 뺀다 — 비공개 · 초안 · 샘플 · 올린 모델 · 사진만이면 없다
    */
   link?: string | null;

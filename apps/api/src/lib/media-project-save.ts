@@ -19,7 +19,8 @@ import { addAudioAsset } from './media-scene/audio-edit';
 import { applyBrand } from './media-scene/brand';
 import { directorModelOf } from './media-director-model';
 import { withWorkLink } from './media-scene/ending';
-import { siteHost, workAddress } from './site-host';
+import { ensureShortLink } from './short-links';
+import { shortAddress, siteHost, workAddress } from './site-host';
 import { projectPublic } from './visibility';
 import { headers } from '../request';
 
@@ -102,13 +103,17 @@ export type LoadedSnapshot = { project: ProjectDetail; snapshot: ProjectSnapshot
 
 /**
  * 모델 뒤의 공개 작품 주소 (엔딩 카드의 work-link — 계획 3.5): 프로젝트의 3D 모델(첫 모델 파일)이 이 사람의 작품 버전이고 그 작품이 목록에 나오는 공개일 때만.
- * 비공개 · 초안 · 링크 공개 · 숨김 · 정지 · 샘플(남의 작품) · Media Lab에 올린 모델(숨은 작품 — 공개할 수 없다) · 모델 없음(사진만)은 null — 지어내지 않는다
+ * 비공개 · 초안 · 링크 공개 · 숨김 · 정지 · 샘플(남의 작품) · Media Lab에 올린 모델(숨은 작품 — 공개할 수 없다) · 모델 없음(사진만)은 null — 지어내지 않는다.
+ * 주소는 짧은 주소 <호스트>/r/<slug> (ML-106): 이 작품의 줄이 없으면 여기서 만든다 (주인이 자기 프로젝트를 열 때만 오는 곳). slug를 끝내 못 만들면 긴 작품 주소
  */
 export async function publicWorkLink(projectId: string, userId: string, x: Exec = db): Promise<string | null> {
   const [r] = await x.execute(sql`select w.id from (select a.revision_id, a.meta from media_project_assets a where a.project_id = ${projectId} and a.kind = 'model' order by a.position limit 1) m
     join revisions rv on rv.id = m.revision_id join projects w on w.id = rv.project_id
     where w.owner_id = ${userId} and not coalesce((m.meta->>'sample')::boolean, false) and ${projectPublic('w')}`) as unknown as { id: string }[];
-  return r ? workAddress(siteHost(await headers()), r.id) : null;
+  if (!r) return null;
+  const host = siteHost(await headers());
+  const slug = await ensureShortLink(r.id, userId, x);
+  return slug ? shortAddress(host, slug) : workAddress(host, r.id);
 }
 
 /** 편집기 · 내보내기 · Quick Create가 읽는 한 곳. 주인만 (아니면 null). 작품 페이지 주소(work.link)는 저장하지 않고 읽을 때마다 지금 공개 상태로 넣는다 */

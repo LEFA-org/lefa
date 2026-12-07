@@ -48,6 +48,8 @@ import { mediaCheck as koCheck } from '../../web/src/i18n/ko/media-check';
 import { mediaCheck as jaCheck } from '../../web/src/i18n/ja/media-check';
 import { mediaEnding as koEnding } from '../../web/src/i18n/ko/media-ending';
 import { mediaEnding as jaEnding } from '../../web/src/i18n/ja/media-ending';
+import { mediaSunny as koSunny } from '../../web/src/i18n/ko/media-sunny';
+import { mediaSunny as jaSunny } from '../../web/src/i18n/ja/media-sunny';
 import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
 import { AUDIO_FULL, AUDIO_NOTE, TEMPLATES } from '../src/lib/media-project-config';
 import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
@@ -55,8 +57,8 @@ import { plural } from '../src/lib/view';
 
 // ko.ts · ja.ts가 한 객체로 펼쳐 합치는 Media Lab 파일들
 const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
-  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d, 'media-w2a': koW2a, 'media-w2b': koW2b, 'media-w2c': koW2c, 'media-w3a': koW3a, 'media-w2d': koW2d, 'media-w3e': koW3e, 'media-w3h': koW3h, 'media-direction': koDirection, 'media-frame': koFrame, 'media-director': koDirector, 'media-style': koStyle, 'media-check': koCheck, 'media-ending': koEnding },
-  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d, 'media-w2a': jaW2a, 'media-w2b': jaW2b, 'media-w2c': jaW2c, 'media-w3a': jaW3a, 'media-w2d': jaW2d, 'media-w3e': jaW3e, 'media-w3h': jaW3h, 'media-direction': jaDirection, 'media-frame': jaFrame, 'media-director': jaDirector, 'media-style': jaStyle, 'media-check': jaCheck, 'media-ending': jaEnding },
+  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d, 'media-w2a': koW2a, 'media-w2b': koW2b, 'media-w2c': koW2c, 'media-w3a': koW3a, 'media-w2d': koW2d, 'media-w3e': koW3e, 'media-w3h': koW3h, 'media-direction': koDirection, 'media-frame': koFrame, 'media-director': koDirector, 'media-style': koStyle, 'media-check': koCheck, 'media-ending': koEnding, 'media-sunny': koSunny },
+  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d, 'media-w2a': jaW2a, 'media-w2b': jaW2b, 'media-w2c': jaW2c, 'media-w3a': jaW3a, 'media-w2d': jaW2d, 'media-w3e': jaW3e, 'media-w3h': jaW3h, 'media-direction': jaDirection, 'media-frame': jaFrame, 'media-director': jaDirector, 'media-style': jaStyle, 'media-check': jaCheck, 'media-ending': jaEnding, 'media-sunny': jaSunny },
 };
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
@@ -141,11 +143,36 @@ describe('Media Lab catalogs', () => {
     expect(CATALOGS.ja['This device can’t add music to videos']).toContain('このデバイス');
   });
 
-  it('every style description has Korean and Japanese; style names stay in English', () => {
+  it('every style name and description has Korean and Japanese, and no two styles or templates share a translated name', () => {
     for (const lang of ['ko', 'ja'] as const) {
       expect(STYLES.filter((x) => !CATALOGS[lang][x.description]).map((x) => x.slug), lang).toEqual([]);
+      expect(STYLES.filter((x) => !CATALOGS[lang][x.name]).map((x) => x.slug), lang).toEqual([]);
       expect(CATALOGS[lang]['Style|video']).toBeTruthy();
-      for (const x of STYLES) expect(CATALOGS[lang][x.name], `${lang} ${x.name}`).toBeUndefined();
+      // 화면에 같이 보이는 이름들이라 번역도 서로 달라야 한다 (예: 템플릿 “간단 구조 쇼케이스”와 스타일)
+      const names = [...STYLES.map((x) => x.name), ...MEDIA_TEMPLATES.map((x) => x.name)].map((n) => CATALOGS[lang][n]);
+      expect(new Set(names).size, lang).toBe(names.length);
+    }
+    expect(STYLES.map((x) => CATALOGS.ko[x.name])).toEqual(['프리미엄 제품', '건축 갤러리', '엔지니어링 쇼케이스', '경쾌한 작품', '시네마틱 디오라마', '설명서 미리보기']);
+    expect(STYLES.map((x) => CATALOGS.ja[x.name])).toEqual(['プレミアム製品', '建築ギャラリー', 'エンジニアリング・ショーケース', 'ポップな作品', 'シネマティック・ジオラマ', '説明書プレビュー']);
+  });
+
+  it('director template names read like the classic four, and the camera keeps its own “Focus shot” key', () => {
+    const director = MEDIA_TEMPLATES.filter((x) => x.director).map((x) => x.name);
+    expect(director.map((n) => CATALOGS.ko[n])).toEqual(['주인공 등장', '디테일 쇼츠', '갤러리 둘러보기', '조립 미리보기']);
+    expect(director.map((n) => CATALOGS.ja[n])).toEqual(['主役のお披露目', 'ディテール・ショート', 'ギャラリー巡り', '組み立てプレビュー']);
+    for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]['Focus shot'], lang).toBeTruthy();
+  });
+
+  it('the Media Lab public pages carry the LEGO trademark line in Korean and Japanese, and their descriptions do not use LEGO as an adjective', () => {
+    const tm = 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.';
+    for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang][tm], lang).toBeTruthy();
+    const descriptions = [
+      'Turn your brick build into posts and videos: four sizes, backgrounds and angles, rendered in your browser.',
+      'Video templates for showing a brick build, sorted by purpose: showcase, build steps, instructions and technical details.',
+    ];
+    for (const lang of ['ko', 'ja'] as const) {
+      expect(descriptions.filter((d) => !CATALOGS[lang][d]), lang).toEqual([]);
+      expect(Object.keys(CATALOGS[lang]).filter((k) => /^(Turn your LEGO build|Four templates for showing)/.test(k)), lang).toEqual([]);
     }
   });
 });

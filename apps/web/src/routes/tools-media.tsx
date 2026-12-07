@@ -19,7 +19,7 @@ export const loader = apiLoader<typeof load>('tools-media');
 // MEDIA_LAB_V2가 켜져 있으면 새 소개 (MLP01 — components/media/IntroV2)
 export const meta = ({ loaderData: data }: { loaderData?: { v2: unknown } }) => (data?.v2
   ? title('Media Lab', { description: 'Turn your MOC into a reel: pick a template, change anything, and export an MP4 or image made on your device.' })
-  : title('Media Lab', { description: 'Turn your LEGO build into posts and videos: four sizes, backgrounds and angles, rendered in your browser.' }));
+  : title('Media Lab', { description: 'Turn your brick build into posts and videos: four sizes, backgrounds and angles, rendered in your browser.' }));
 
 const CARD_BG: MediaBackground[] = ['studio_dark', 'studio_light', 'brick_red', 'sky'];
 
@@ -119,6 +119,7 @@ export default function MediaLabIntro() {
           </AccordionItem>
         </Accordion>
       </section>
+      <p className="lf-caption" data-testid="lego-trademark">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
     </main>
   );
 }

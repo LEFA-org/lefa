@@ -3,7 +3,7 @@ import type { Catalog } from '..';
 
 export const mediaDirector: Catalog = {
   // 템플릿
-  'Hero Reveal': '히어로 공개',
+  'Hero Reveal': '주인공 등장',
   'The model first, two details, then the other side.': '모델을 먼저 보여 주고, 디테일 두 곳을 거쳐 반대쪽으로 넘어가요.',
   'Opens on the finished model at its best angle, shows its name on a low silhouette, cuts close to two details, then returns to the other side and ends on your name. Hard cuts, small camera moves.':
     '완성된 모델을 가장 좋은 각도에서 보여 주며 시작해요. 낮은 각도의 실루엣 위에 작품 이름을 띄우고, 디테일 두 곳을 가까이 보여 준 뒤 반대쪽으로 돌아가 내 이름으로 끝나요. 장면은 바로 넘어가고 카메라는 조금만 움직여요.',
@@ -11,7 +11,7 @@ export const mediaDirector: Catalog = {
   'Three details, then the whole model.': '디테일 세 곳을 보여 준 뒤 모델 전체를 보여 줘요.',
   'Three quick close-ups of the details that stand out, then the whole model with its part count, and an ending with your name. Made for short vertical videos.':
     '눈에 띄는 디테일 세 곳을 빠르게 가까이 보여 주고, 부품 수와 함께 모델 전체를 보여 준 뒤 내 이름으로 끝나요. 짧은 세로 영상에 맞춘 템플릿이에요.',
-  'Gallery Walk': '갤러리 워크',
+  'Gallery Walk': '갤러리 둘러보기',
   'Front, sides and details of a building.': '건물의 앞면과 옆면, 디테일을 차례로 보여 줘요.',
   'For buildings and dioramas: the whole silhouette, the front and its size, a main area, the far side, a close detail and a wide view, then the work name and your name.':
     '건물과 디오라마에 맞춘 템플릿이에요. 전체 실루엣으로 시작해 앞면과 크기, 주요 부분, 반대쪽을 차례로 보여 주고, 디테일을 가까이 본 다음 넓게 물러나 작품 이름과 내 이름으로 끝나요.',

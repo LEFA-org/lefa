@@ -1537,3 +1537,18 @@ export const refusedSyncs = pgTable('refused_syncs', {
   uniqueIndex('refused_syncs_project_uq').on(t.projectId),
   uniqueIndex('refused_syncs_account_uq').on(t.userId).where(sql`project_id is null`),
 ]);
+
+// ── 짧은 주소 (ML-106): 영상 엔딩의 "View on Lefa" 줄이 /projects/<uuid> 대신 /r/<slug>를 적는다. 작품 하나에 줄 하나(같은 작품은 늘 같은 slug).
+// 작품 주인이 자기 Media Lab 프로젝트를 열 때(목록에 나오는 공개 작품일 때만) 만든다 — apps/api/src/lib/short-links.ts.
+// /r/<slug>는 지금 목록에 나오는 공개 작품일 때만 작품 화면으로 302, 아니면 Page not found. 누르기 · 방문 수 · IP · 브라우저는 남기지 않는다
+export const shortLinks = pgTable('short_links', {
+  id: id(),
+  slug: text('slug').notNull(),
+  workId: uuid('work_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('short_links_slug_key').on(t.slug),
+  uniqueIndex('short_links_work_key').on(t.workId),
+  index('short_links_owner_idx').on(t.ownerId),
+]);

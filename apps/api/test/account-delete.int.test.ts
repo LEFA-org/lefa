@@ -89,6 +89,9 @@ describe.skipIf(!url)('deleting an account', () => {
     // Media Lab 퍼널 이벤트 (0059): 내가 한 일은 지우고, 남이 내 작품을 본 조회 같은 것은 이 단계에서 건드리지 않는다
     await db.insert(t.analyticsEvents).values([{ kind: 'media_opened', ownerId: ana.id, day: '2026-12-01', visitor: `del-mo-${stamp}` }, { kind: 'render_failed', ownerId: ana.id, day: '2026-12-01', detail: 'render_oom', client: 'phone-safari' },
       { kind: 'media_opened', ownerId: ben.id, day: '2026-12-01', visitor: `del-mo-ben-${stamp}` }]);
+    // 영상 엔딩의 짧은 주소 (ML-106): 내 것은 지우고 남의 것은 남는다
+    const { newSlug } = await import('../src/lib/short-links');
+    await db.insert(t.shortLinks).values([{ slug: newSlug(7), workId: p!.id, ownerId: ana.id }, { slug: newSlug(7), workId: benP!.id, ownerId: ben.id }]);
 
     expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', true])).toMatchObject({ ok: true });
 
@@ -116,6 +119,8 @@ describe.skipIf(!url)('deleting an account', () => {
     const mediaEvents = (id: string) => db.select().from(t.analyticsEvents).where(o.and(o.eq(t.analyticsEvents.ownerId, id), o.inArray(t.analyticsEvents.kind, [...t.MEDIA_LAB_EVENT_KINDS])));
     expect(await mediaEvents(ana.id)).toHaveLength(0);
     expect(await mediaEvents(ben.id)).toHaveLength(1);
+    expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.ownerId, ana.id))).toHaveLength(0);
+    expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.ownerId, ben.id))).toHaveLength(1);
     // 주문: 남지만 받는 사람 · 연락처 · 주소는 가린다. 결제 전 주문은 취소
     const orders = await db.select().from(t.customerOrders).where(o.eq(t.customerOrders.buyerId, ana.id));
     expect(orders.find((x) => x.id === done.id)).toMatchObject({ state: 'delivered', shipName: 'Deleted account', shipPhone: '', shipAddress: '', totalKrw: 4000 });

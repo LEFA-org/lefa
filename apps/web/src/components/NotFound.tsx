@@ -2,6 +2,7 @@ import { Compass } from 'lucide-react';
 import { EmptyState } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { LinkButton } from './LinkButton';
+import '@/styles/media-short-link.css';
 
 /** 없는 주소 · 지워졌거나 볼 수 없는 것 */
 export function NotFound() {

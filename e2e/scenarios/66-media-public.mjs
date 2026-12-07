@@ -6,6 +6,16 @@ import { AxeBuilder } from '@axe-core/playwright';
 const SLUGS = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light'];
 const NAMES = ['Cinematic Reveal', 'Satisfying Build', 'Instructions Promo Light', 'Technical Showcase Light'];
 const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates/cinematic-reveal'];
+// 템플릿 여덟 개의 한국어 · 일본어 이름 (기본 4종 + 디렉터 4종, 목록 순서)
+const LOCAL_NAMES = {
+  ko: ['시네마틱 등장', '차곡차곡 조립', '간단 설명서 홍보', '간단 구조 쇼케이스', '주인공 등장', '디테일 쇼츠', '갤러리 둘러보기', '조립 미리보기'],
+  ja: ['シネマティックなお披露目', 'コツコツ組み立て', 'シンプル説明書PR', 'シンプル構造ショーケース', '主役のお披露目', 'ディテール・ショート', 'ギャラリー巡り', '組み立てプレビュー'],
+};
+const TRADEMARK = {
+  en: 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.',
+  ko: 'LEGO®는 LEGO Group의 상표이며, LEGO Group은 Lefa를 후원하거나 보증하지 않아요.',
+  ja: 'LEGO® は LEGO Group の商標です。LEGO Group は Lefa を後援・推奨していません。',
+};
 
 export default {
   name: 'Media Lab v2 public pages: intro, templates with a purpose filter, a template, signed out',
@@ -24,6 +34,8 @@ export default {
     const heading = (page, name) => page.getByRole('heading', { level: 1, name, exact: true }).waitFor({ timeout: 15000 }).then(() => true, () => false);
     const href = (loc) => loc.getAttribute('href');
     const sitemap = async (page) => page.evaluate(async () => (await fetch('/sitemap.xml')).text());
+    const trademark = async (page, lang) => (await page.getByTestId('lego-trademark').innerText()).trim() === TRADEMARK[lang];
+    const description = (page) => page.locator('meta[name="description"]').getAttribute('content');
 
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
     await ctx.addCookies([{ name: 'lefa_theme', value: 'dark', url: base }]);
@@ -58,6 +70,7 @@ export default {
       const text = await a.locator('main').innerText();
       for (const bad of [/\d+\s*(views|likes|followers)/i, /coming soon/i]) expect(!bad.test(text), `the intro shows ${bad}`);
       expect(await a.locator('meta[name="robots"][content*="noindex"]').count() === 0, 'the intro is noindex');
+      expect(await trademark(a, 'en'), 'the intro has no LEGO trademark line');
       await axe(a, 'dark /tools/media'); await shot(a, 'intro-dark');
 
       // 2. 템플릿 목록 (MLP02) → 목적 필터
@@ -82,6 +95,9 @@ export default {
       await a.goto(`${base}/tools/media/templates?purpose=instructions`);
       expect(await cards.count() === 1 && await cards.first().getByRole('heading').innerText() === 'Instructions Promo Light', 'opening ?purpose=instructions does not filter');
       await a.goto(`${base}/tools/media/templates`, { waitUntil: 'networkidle' });
+      expect(await trademark(a, 'en'), 'the templates page has no LEGO trademark line');
+      const desc = await description(a);
+      expect(!/LEGO|four/i.test(desc ?? ''), `the templates description says “${desc}”`);
       await axe(a, 'dark /tools/media/templates'); await shot(a, 'templates-dark');
 
       // 3. 템플릿 상세 (MLP03)
@@ -96,6 +112,7 @@ export default {
       expect(await href(a.getByRole('link', { name: 'Try it with the sample' })) === '/tools/media/try', 'Try it with the sample does not open the try-out');
       expect(await a.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Templates' }).count() === 1, 'no way back to the templates');
       expect(/Cinematic Reveal/.test(await a.title()), `the page title is ${await a.title()}`);
+      expect(await trademark(a, 'en'), 'the template page has no LEGO trademark line');
       await axe(a, 'dark /tools/media/templates/cinematic-reveal'); await shot(a, 'detail-dark');
       // 샘플 체험이 실제로 열린다
       await a.getByRole('link', { name: 'Try it with the sample' }).click(); await a.waitForURL(/\/tools\/media\/try/);
@@ -125,7 +142,25 @@ export default {
     expect(await h1(k) === '내 MOC를 릴스로.', `the Korean intro headline is “${await h1(k)}”`);
     await ko.close();
 
-    // 6. 휴대폰 (390px): 가로로 넘치지 않는다, 필터와 버튼이 보인다
+    // 6. 한국어 · 일본어: 템플릿 이름이 옮겨져 있고(목록 · 상세 · 소개 카드), 세 화면 모두 상표 문구가 그 언어로 있다
+    for (const lang of ['ko', 'ja']) {
+      const c = await b.newContext({ viewport: { width: 1440, height: 900 } });
+      await c.addCookies([{ name: 'lefa_lang', value: lang, url: base }]);
+      const x = ready(await c.newPage());
+      await x.goto(`${base}/tools/media/templates`, { waitUntil: 'networkidle' });
+      const shownNames = await x.getByTestId('media-templates').locator('article h2').allInnerTexts();
+      expect(JSON.stringify(shownNames.map((n) => n.trim())) === JSON.stringify(LOCAL_NAMES[lang]), `${lang} template names: ${shownNames.join(', ')}`);
+      expect(await trademark(x, lang), `${lang} templates page has no translated trademark line`);
+      await x.goto(`${base}/tools/media/templates/hero-reveal`, { waitUntil: 'networkidle' });
+      expect(await h1(x) === LOCAL_NAMES[lang][4], `${lang} Hero Reveal headline is “${await h1(x)}”`);
+      expect(await trademark(x, lang), `${lang} template page has no translated trademark line`);
+      await x.goto(`${base}/tools/media`, { waitUntil: 'networkidle' });
+      for (const n of LOCAL_NAMES[lang].slice(0, 4)) expect(await x.getByRole('heading', { name: n, exact: true }).count() === 1, `${lang} intro has no ${n} card`);
+      expect(await trademark(x, lang), `${lang} intro has no translated trademark line`);
+      await c.close();
+    }
+
+    // 7. 휴대폰 (390px): 가로로 넘치지 않는다, 필터와 버튼이 보인다
     const phone = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     const over = {};

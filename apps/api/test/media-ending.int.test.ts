@@ -1,6 +1,6 @@
 // 엔딩 카드의 작품 페이지 주소 (영상 연출 3.5, 통합 — lefa_test DB, 실제 웹 경로): 프로젝트 로더(Quick · 편집기 · 내보내기)는 모델 뒤의 작품이
 // 목록에 나오는 공개일 때만 주소를 넣는다. 비공개 · 링크 공개 · 초안 · 숨김 · 샘플 · 남의 작품 · 모델 없음은 없다. 주소는 저장하지 않는다 (지어낸 주소를 저장해도 남지 않는다).
-// 주인만 — 남은 404 그대로
+// 주인만 — 남은 404 그대로. 주소는 짧은 주소 <호스트>/r/<slug> (ML-106 — test/short-links.int.test.ts)
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +34,8 @@ describe.skipIf(!url)('ending card: the public work address', () => {
   const create = async () => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Ending' }], who.a)) as { id: string };
   const quickLink = async (id: string) => ((await load('studio-media-project-quick', id, who.a)).data.snapshot as ProjectSnapshot).work.link;
   const setWork = (patch: Record<string, unknown>) => db.update(t.projects).set(patch).where(o.eq(t.projects.id, workId));
+  /** 이 작품의 짧은 주소 (처음 불러올 때 만든 줄) */
+  const address = async () => `${host()}/r/${(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.workId, workId)))[0]!.slug}`;
 
   beforeAll(async () => {
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-ending-'));
@@ -60,8 +62,10 @@ describe.skipIf(!url)('ending card: the public work address', () => {
 
   it('Quick Create, the editor and the export page load the address of a public work, and the ending shows it', async () => {
     const { id } = await create();
-    const want = `${host()}/projects/${workId}`;
-    expect(await quickLink(id)).toBe(want);
+    const link = await quickLink(id);
+    const want = await address();
+    expect(link).toBe(want);
+    expect(want).toMatch(/\/r\/[a-z2-9]{6,7}$/);
     expect((await load('studio-media-project-edit', id, who.a, 'edit')).data.snapshot.work.link).toBe(want);
     const ex = (await load('studio-media-project-export', id, who.a, 'export')).data;
     expect(ex.snapshot.work.link).toBe(want);
@@ -81,7 +85,7 @@ describe.skipIf(!url)('ending card: the public work address', () => {
     expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [id, fake, 1], who.a)).toEqual({ ok: true, revision: 2 });
     const [row] = await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id));
     expect('link' in (row!.snapshot as ProjectSnapshot).work).toBe(false);
-    expect(await quickLink(id)).toBe(`${host()}/projects/${workId}`);
+    expect(await quickLink(id)).toBe(await address());
     // 남은 저장할 수 없다 (그대로)
     expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [id, fake, 2], who.b)).toMatchObject({ ok: false, code: 'not_found' });
   });
@@ -94,7 +98,7 @@ describe.skipIf(!url)('ending card: the public work address', () => {
         expect(await quickLink(id), JSON.stringify(patch)).toBeUndefined();
       }
     } finally { await setWork({ status: 'published', visibility: 'public', hiddenAt: null }); }
-    expect(await quickLink(id)).toBe(`${host()}/projects/${workId}`);
+    expect(await quickLink(id)).toBe(await address());
   });
 
   it('no address for a sample model, someone else’s work or a project without a 3D model', async () => {

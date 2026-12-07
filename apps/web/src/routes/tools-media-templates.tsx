@@ -12,7 +12,7 @@ import { MEDIA_TEMPLATE_PURPOSES, type MediaTemplatePurpose } from '@api/lib/med
 import type { load } from '@api/loaders/tools-media-templates';
 
 export const loader = apiLoader<typeof load>('tools-media-templates');
-export const meta = () => title('Media Lab templates', { description: 'Four templates for showing a LEGO build: a cinematic reveal, a build-up, an instructions promo and a technical showcase.' });
+export const meta = () => title('Media Lab templates', { description: 'Video templates for showing a brick build, sorted by purpose: showcase, build steps, instructions and technical details.' });
 
 export default function MediaTemplates() {
   const { templates } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot(); const sp = useSearchParams();
@@ -43,6 +43,7 @@ export default function MediaTemplates() {
         </div>
       </aside>
       <p className="lf-caption">{t(PREVIEW_CREDIT)}</p>
+      <p className="lf-caption" data-testid="lego-trademark">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
     </main>
   );
 }

@@ -1,5 +1,5 @@
 // Media Lab 엔딩 카드와 정직 규칙 (영상 연출 3.5, MEDIA_LAB_V2): 내 작품(E2E Car — 10번에서 공개)으로 9:16 새 프로젝트(Cinematic Reveal) → Quick Create 미리보기의
-// 마지막 프레임(evaluate한 글자 그대로)에 작품 이름 · 만든 이 · "View on Lefa" + 작품 공개 주소(이 사이트 호스트/projects/<id>)가 보이고, 글자끼리 · 모델과 겹치지 않고
+// 마지막 프레임(evaluate한 글자 그대로)에 작품 이름 · 만든 이 · "View on Lefa" + 작품의 짧은 주소(이 사이트 호스트/r/<slug> — ML-106, 103 시나리오)가 보이고, 글자끼리 · 모델과 겹치지 않고
 // 주소가 잘리지 않는다 → 그 주소를 열면 E2E Car 작품 화면 → 16:9로 바꿔도 같다 → 마지막 프레임 스틸 PNG의 가장자리에 모델이 닿지 않는다 →
 // 조립 단계가 없는 모델(E2E Car 파일에서 STEP 줄을 뺀 것을 Media Lab에 올린다 — E2E Car는 단계가 있다)은 조립 장면이 외관 몽타주("Exterior"),
 // "Show a visual build"를 켜면 "Assembly"(아래 → 위), Undo로 다시 몽타주. 단계가 있는 E2E Car에는 스위치가 없다 →
@@ -33,7 +33,7 @@ export default {
     const box = (s) => { const [x, y, w, h] = s.split(',').map(Number); return { x, y, w, h }; };
     const overlap = (a, c) => Math.max(0, Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y));
     const host = new URL(base).host;
-    const ADDRESS = new RegExp(`^${host.replace(/[.]/g, '\\.')}/projects/([0-9a-f-]{36})$`);
+    const ADDRESS = new RegExp(`^${host.replace(/[.]/g, '\\.')}/r/([a-km-np-z2-9]{6,7})$`);
 
     /** 마지막 프레임: 미리보기가 evaluate()한 글자 (줄 나눈 그대로) · 상자 · 모델 상자 · 안전영역 */
     const ending = async (page) => {
@@ -71,7 +71,7 @@ export default {
       }
       for (let i = 0; i < e.texts.length; i++) for (let j = i + 1; j < e.texts.length; j++) expect(overlap(e.texts[i], e.texts[j]) < 1e-6, `${label}: "${e.texts[i].text}" overlaps "${e.texts[j].text}"`);
       expect(e.model.x >= 0 && e.model.y >= 0 && e.model.x + e.model.w <= 1 && e.model.y + e.model.h <= 1, `${label}: the model leaves the frame`);
-      return { ...e, address, workId: ADDRESS.exec(address)[1], name, by };
+      return { ...e, address, name, by };
     };
 
     // 1. 프로젝트: E2E Car · Showcase · 9:16 · 20 s → Quick Create (모델을 다 불러온 뒤)
@@ -105,9 +105,10 @@ export default {
     await shot(p, 'ending-9x16');
     await axe(p, 'dark quick 9:16 ending');
 
-    // 3. 그 주소가 실제 작품 화면 (영상의 주소 = 공유 카드와 같은 주소)
+    // 3. 그 짧은 주소가 실제 작품 화면으로 보낸다
     const anon = await b.newContext({ viewport: { width: 1280, height: 900 } }); const a = ready(await anon.newPage());
     await a.goto(`http://${tall.address}`); await h1(a).filter({ hasText: 'E2E Car' }).first().waitFor({ timeout: 15000 });
+    const workId = /\/projects\/([0-9a-f-]{36})$/.exec(new URL(a.url()).pathname)?.[1]; expect(!!workId, `the short address opened ${a.url()}`);
     await anon.close();
 
     // 4. 16:9로 바꿔도 이름 · 만든 이 · 같은 주소, 겹치지 않는다
@@ -194,7 +195,7 @@ export default {
     const flatQuick = `${base}/studio/media/projects/${flatId}/quick`;
 
     // 7. 작품을 비공개로 내리면 주소 줄이 사라진다 (이름 · 만든 이는 그대로). 다시 공개하면 돌아온다
-    const workUrl = `${base}/studio/projects/${tall.workId}?tab=publish`;
+    const workUrl = `${base}/studio/projects/${workId}?tab=publish`;
     const pick = (group, name) => p.getByRole('radiogroup', { name: group }).locator('label.ult-choice').filter({ has: p.getByRole('radio', { name, exact: true }) }).click();
     await p.goto(workUrl);
     await p.getByRole('radiogroup', { name: 'Who can see it' }).waitFor({ timeout: 10000 });

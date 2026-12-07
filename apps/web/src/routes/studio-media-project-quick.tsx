@@ -110,7 +110,7 @@ export default function QuickCreate() {
     title: d.project.model?.title ?? s.work.title, purpose: findTemplate(s.templateSlug ?? '')?.purpose ?? null })?.style ?? null;
   const style = useStylePick(s, (op) => q.apply(op), (slug) => {
     preview.current?.seek(0);
-    toast({ title: slug ? t('Style: {name}', { name: findStyle(slug)!.name }) : t('Style removed'), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
+    toast({ title: slug ? t('Style: {name}', { name: t(findStyle(slug)!.name) }) : t('Style removed'), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
   });
 
   const onModel = (b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setInfo(i ?? null); };
@@ -403,7 +403,7 @@ function Phone(p: P) {
     ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
     ...(spots.length ? [['spots', t('Detail spots'), spots.filter((x) => x.on).map((x) => x.chosen?.name ?? t('Detail {n}', { n: x.spot + 1 })).join(', ') || t('None')] as [Exclude<Sheet, null>, string, string]] : []),
     ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [Exclude<Sheet, null>, string, string]] : []),
-    ['style', t.ctx('Style', 'video'), findStyle(styleOf(s))?.name ?? t('None')],
+    ['style', t.ctx('Style', 'video'), t(findStyle(styleOf(s))?.name ?? 'None')],
     ['text', t('Text'), textLine], ['music', t('Music'), music ? p.files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<Exclude<Sheet, null>, ReactNode> = {

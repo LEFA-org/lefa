@@ -82,3 +82,6 @@ Object.assign(ja, mediaCheck);
 // Media Lab v2 エンディングカード・正直さのルール
 import { mediaEnding } from './ja/media-ending';
 Object.assign(ja, mediaEnding);
+// Media Lab 背景「Sunny」(Playful Build)
+import { mediaSunny } from './ja/media-sunny';
+Object.assign(ja, mediaSunny);
