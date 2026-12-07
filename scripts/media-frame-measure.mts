@@ -21,7 +21,8 @@ const ASPECTS = ['16:9', '9:16', '4:5', '1:1'] as const;
 const TEMPLATES = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light'] as const;
 const MODELS: Record<string, Bounds> = {
   default: { min: [-128, 0, -128], max: [128, 320, 128] },
-  wide: { min: [-156, 0, -105.5], max: [156, 243, 105.5] }, // 312 × 243 × 211 mm (Gingerbread House 크기)
+  wide: { min: [-156, 0, -105.5], max: [156, 243, 105.5] }, // 312 × 243 × 211 mm
+  gingerbread: { min: [-176, 0, -246.1], max: [136, 210.68, -3.57] }, // 시드 Gingerbread House 패키지의 manifest 상자 그대로 (가운데가 원점이 아니다)
 };
 const SAMPLES = 8;
 
