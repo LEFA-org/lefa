@@ -69,7 +69,9 @@ export default {
     // 2. Stuck만 → 끊김으로 표시 (확인 창, 감사 로그)
     await s.getByLabel('Status').selectOption('stuck');
     await s.waitForURL((u) => u.searchParams.get('status') === 'stuck' && u.searchParams.get('q') === `@${handle}`);
-    await row(stuck).waitFor(); expect(await row(live).count() === 0, 'the stuck filter shows a live job');
+    // 주소가 바뀐 뒤에도 새 목록이 그려지기 전까지는 앞 목록이 남아 있다 — 살아 있는 작업 줄이 빠지기를 기다린다
+    await row(stuck).waitFor(); await row(live).waitFor({ state: 'detached', timeout: 10000 }).catch(() => undefined);
+    expect(await row(live).count() === 0, 'the stuck filter shows a live job');
     await row(stuck).getByRole('button', { name: /^Mark interrupted/ }).click();
     const dlg = s.getByRole('dialog');
     await dlg.getByText('Its browser stopped checking in').waitFor();
