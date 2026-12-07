@@ -15,6 +15,7 @@ import { mediaClipOf, mediaSourceFrame } from './media-clip';
 import type { MediaFit } from './schema';
 import { lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
+import { yieldedLinks } from './ending';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -326,8 +327,9 @@ export function sceneTextBoxes(snapshot: ProjectSnapshot, scene: Scene, bounds: 
   const work = sizedWork(snapshot.work, bounds);
   const live = { assembled: scene.animationTracks.some((a) => a.kind === 'assemble') ? 0 : null };
   const end = scene.startFrame + scene.durationFrames;
+  const yielded = yieldedLinks(snapshot);
   return snapshot.tracks.flatMap((t) => (t.type !== 'text' || t.hidden ? [] : t.clips
-    .filter((c) => c.box && c.text && !c.targetIds.length && c.startFrame < end && c.startFrame + c.durationFrames > scene.startFrame && resolveText(c.text, work, live) !== null)
+    .filter((c) => c.box && c.text && !c.targetIds.length && c.startFrame < end && c.startFrame + c.durationFrames > scene.startFrame && !yielded.has(c.id) && resolveText(c.text, work, live) !== null)
     .map((c) => ({ clipId: c.id, trackId: t.id, box: c.box! }))));
 }
 
@@ -441,6 +443,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
       let text: string | null = null;
       if (t.type === 'text') {
         if (!c.text) continue;
+        if (c.text.binding === 'work-link' && yieldedLinks(snapshot).has(c.id)) continue; // 사람이 쓴 행동 유도가 같은 때 있으면 주소 줄은 물러난다 (./ending)
         text = resolveText(c.text, work, { assembled: sf.model?.assembled ?? null }, ctx.format);
         if (text === null) continue; // 데이터가 없으면 숨긴다
       }

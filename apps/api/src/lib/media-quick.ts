@@ -9,6 +9,8 @@ import {
 } from './media-scene';
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
+import { protectLast } from './media-scene/ending';
+import { endingFrames, fitEndingLink } from './media-scene/templates';
 
 /** Quick Create에서 고르는 배경 (MLQ01 네 칸) */
 export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red'];
@@ -55,8 +57,12 @@ export function setLength(s: ProjectSnapshot, seconds: number): OpResult {
   const k = total / s.durationFrames;
   // 끝점을 반올림해 합이 정확히 total. 최소보다 짧으면 가장 긴 장면에서 빌린다
   const ends = scenes.map((sc) => Math.round((sc.startFrame + sc.durationFrames) * k)); ends[ends.length - 1] = total;
-  const durs = ends.map((e, i) => e - (i ? ends[i - 1]! : 0));
-  for (let i = 0; i < durs.length; i++) while (durs[i]! < min) { const j = durs.indexOf(Math.max(...durs)); durs[j]!--; durs[i]!++; }
+  const durs0 = ends.map((e, i) => e - (i ? ends[i - 1]! : 0));
+  for (let i = 0; i < durs0.length; i++) while (durs0[i]! < min) { const j = durs0.indexOf(Math.max(...durs0)); durs0[j]!--; durs0[i]!++; }
+  // 엔딩 카드 (계획 3.5): 짧게 줄여도 마지막 장면은 목표 길이(지금이 더 짧으면 지금 길이) 아래로 줄이지 않는다 — 다른 장면에서 빌린다
+  const lastNow = scenes.at(-1)!.durationFrames;
+  const durs = protectLast(durs0, min, Math.min(lastNow, endingFrames(s.fps)));
+  const keptEnding = durs !== durs0;
   // 장면부터 (클립 없이 — 중간 길이에서 클립이 잘리지 않게), 그다음 클립을 같은 비율로 옮긴다
   let base: ProjectSnapshot = { ...s, tracks: [] };
   for (let i = 0; i < scenes.length; i++) {
@@ -64,6 +70,8 @@ export function setLength(s: ProjectSnapshot, seconds: number): OpResult {
     if (!r.ok) return r;
     base = r.snapshot;
   }
+  // 엔딩을 지켰으면 글자 · 음원은 장면에 붙여 옮긴다 (엔딩 글자가 엔딩과 같이 길어진다)
+  if (keptEnding) return ok(retimeClips(s, layoutScenes(base)));
   const span = (start: number, dur: number) => { const a = Math.min(total - 1, Math.round(start * k)); return { start: a, dur: Math.max(1, Math.min(total, Math.round((start + dur) * k)) - a) }; };
   const tracks = s.tracks.map((t) => ({
     ...t,
@@ -106,7 +114,7 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
     for (const t of s.tracks) for (const c of t.clips) if (t.type === 'text' && c.text?.binding === binding) {
       const r = removeClip(cur, c.id); if (!r.ok) return r; cur = r.snapshot;
     }
-    return ok(cur);
+    return ok(fitEndingLink(cur));
   }
   const last = sortedScenes(s.scenes).at(-1)!;
   const slot = SLOT_OF[binding]; const st = SLOT_STYLE[slot];
@@ -118,12 +126,14 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
     textStyle: { size: st.size, weight: st.weight, color: textColorOn(backgroundOf(s)), align: 'left' },
   });
   const slotTrack = s.tracks.find((t) => t.id === `track-text-${slot}`);
-  if (slotTrack) { const r = addClip(s, slotTrack.id, clip); if (r.ok) return r; }
+  if (slotTrack) { const r = addClip(s, slotTrack.id, clip); if (r.ok) return fitted(r); }
   const names: Record<Slot, string> = { title: 'Title', sub: 'Second line', detail: 'Details' };
   const t = addTrack(s, 'text', names[slot]);
   if (!t.ok) return t;
-  return addClip(t.snapshot, t.trackId!, { ...clip, id: uniqueId(t.snapshot, `text-${binding}`) });
+  return fitted(addClip(t.snapshot, t.trackId!, { ...clip, id: uniqueId(t.snapshot, `text-${binding}`) }));
 }
+/** 엔딩의 작품 이름이 생기거나 없어지면 주소 줄 자리를 맞춘다 (계획 3.5 — 겹치지 않게) */
+const fitted = (r: OpResult): OpResult => (r.ok ? ok(fitEndingLink(r.snapshot)) : r);
 
 /** "Which side is the front?" 네 면 — 모델 자신의 축 기준 나침반 각도 (camera.ts orbit 방위각과 같은 방향: 0 = +Z 앞, 90 = +X 오른쪽) */
 export const FRONT_SIDES = ['front', 'right', 'back', 'left'] as const;

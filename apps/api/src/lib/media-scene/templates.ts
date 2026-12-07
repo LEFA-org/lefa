@@ -1,7 +1,7 @@
 // 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01) + 디렉터 레시피 4종 (계획 3.2 — director.ts). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
 import { MEDIA_CONFIG } from '../media-config';
-import { DIRECTION_CONFIG } from '../media-direction-config';
+import { DIRECTION_CONFIG, ENDING_CONFIG, STYLE_CONFIG, type StyleSlug } from '../media-direction-config';
 import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, planShots, type DirectorRecipe } from './director';
 import type { DirectorSpot } from './director-data';
 import type { ModelInfo } from './evaluate';
@@ -13,6 +13,8 @@ import {
 } from './schema';
 import { safeZoneRect } from './text';
 import { elementBox } from './media-clip';
+import { CTA_TRACK, protectLast } from './ending';
+import { lineHeightFrac } from './text-edit';
 
 export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light' | DirectorRecipe;
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -37,6 +39,8 @@ export type MediaTemplate = {
 
 const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: true, note: 'Add music you own or have permission to use.' } as const;
 const PART_GROUPS_NEED = { kind: 'part-groups', label: 'Submodels or build steps', optional: true, note: 'Details are picked from them. Without them, the video shows the whole model.' } as const;
+/** 조립 장면이 있는 템플릿 (계획 3.5): 단계가 없으면 지어낸 조립 대신 외관 — 보여주기용 조립은 Quick Create에서 켠다 */
+const BUILD_STEPS_NEED = { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, this part shows the outside of the model instead. You can turn on a visual build, which shows the look, not the real order.' } as const;
 const WORK_NEED = { kind: 'work-info', label: 'Your work name and creator name', optional: true, note: 'Filled in for you. Change them any time.' } as const;
 
 export const MEDIA_TEMPLATES: MediaTemplate[] = [
@@ -51,7 +55,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     ],
     needs: [
       { kind: 'model-or-media', label: 'A 3D model, or photos and videos', optional: false, note: 'With photos only, the orbit is replaced by a gentle zoom.' },
-      WORK_NEED, MUSIC_NEED,
+      BUILD_STEPS_NEED, WORK_NEED, MUSIC_NEED,
     ],
   },
   {
@@ -65,7 +69,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     ],
     needs: [
       { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, each photo gets a gentle zoom instead of the build.' },
-      { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, bricks land bottom to top. It shows the look, not the real build order.' },
+      BUILD_STEPS_NEED,
       WORK_NEED, MUSIC_NEED,
     ],
   },
@@ -247,9 +251,42 @@ function slotBox(aspect: MediaAspect, slot: Slot): Box {
   return { x: z.x, y: z.y + z.h - sub - title, w: z.w, h: title };
 }
 
+/**
+ * 엔딩 카드의 주소 줄 자리 (계획 3.5): 둘째 줄 크기 × ENDING_CONFIG.linkLines줄, 안전영역 아래쪽 — 엔딩에 제목이 있으면 제목 바로 위(above 'title'),
+ * 없으면 둘째 줄 바로 위('sub'). 제목 · 둘째 줄은 다른 장면과 같은 자리에 둔다 (컷마다 제목이 움직이지 않게). text = 스타일의 글자 크기 (없으면 템플릿 것)
+ */
+export function linkBox(aspect: MediaAspect, above: 'title' | 'sub', text: { title: { size: number }; sub: { size: number } } = SLOT_STYLE): Box {
+  const z = safeZoneRect(aspect);
+  const sub = lineHeightFrac(aspect, text.sub.size), title = lineHeightFrac(aspect, text.title.size);
+  const h = sub * ENDING_CONFIG.linkLines;
+  return { x: z.x, y: z.y + z.h - sub - (above === 'title' ? title : 0) - h, w: z.w, h };
+}
+
+/**
+ * 엔딩의 글자가 바뀐 뒤(Quick "Show in the video"로 작품 이름을 켜고 끔) 주소 줄을 맞는 자리로: 엔딩에 작품 이름이 있으면 그 위, 없으면 둘째 줄 위.
+ * 템플릿 · 스타일이 둔 자리 그대로인 주소 줄만 옮긴다 (사람이 옮긴 것은 그대로)
+ */
+export function fitEndingLink(s: ProjectSnapshot): ProjectSnapshot {
+  const last = sortedScenes(s.scenes).at(-1); if (!last) return s;
+  const style = s.direction?.style as StyleSlug | null | undefined;
+  const text = style && STYLE_CONFIG.styles[style] ? STYLE_CONFIG.styles[style].text : SLOT_STYLE;
+  const inLast = (c: Clip) => c.startFrame < last.startFrame + last.durationFrames && c.startFrame + c.durationFrames > last.startFrame;
+  const above = s.tracks.some((t) => t.type === 'text' && !t.hidden && t.clips.some((c) => c.text?.binding === 'title' && inLast(c))) ? 'title' : 'sub';
+  const want = linkBox(s.aspect, above, text); const other = linkBox(s.aspect, above === 'title' ? 'sub' : 'title', text);
+  const same = (a: Box, b: Box) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.w - b.w) < 1e-6 && Math.abs(a.h - b.h) < 1e-6;
+  let changed = false;
+  const tracks = s.tracks.map((t) => (t.id !== CTA_TRACK || t.locked ? t : { ...t, clips: t.clips.map((c) => {
+    if (c.locked || !c.box || !inLast(c) || !same(c.box, other)) return c;
+    changed = true; return { ...c, box: want };
+  }) }));
+  return changed ? { ...s, tracks } : s;
+}
+
 export type TemplateNote =
   | 'photo-scenes-instead-of-model' | 'visual-only-assembly' | 'no-media-yet' | 'music-not-included'
   | 'cover-from-model' | 'add-link-text' | 'pick-highlight-part'
+  /** 실제 조립 단계가 없어 조립 장면 대신 외관 몽타주 (계획 3.5 — "Show a visual build"를 켜면 아래 → 위로 쌓는다) */
+  | 'exterior-instead-of-build'
   /** 디렉터: 디테일로 고를 부품 묶음이 없어 전체 모델 컷만 · 실제 조립 단계가 없어 조립 소개 대신 작품 공개 */
   | 'no-detail-spots' | 'build-steps-needed';
 export type TemplateBuildOptions = {
@@ -266,6 +303,8 @@ export type TemplateBuildOptions = {
   /** 아래는 있으면 쓴다 */
   modelAssetId?: string;
   hasBuildSteps?: boolean;
+  /** 실제 조립 단계가 없을 때 보여주기용 조립(아래 → 위)을 켠다 (계획 3.5 — 기본은 끔: 조립 장면 대신 외관 몽타주). 단계가 있으면 보지 않는다 */
+  visualBuild?: boolean;
   partCount?: number | null;
   dimensions?: WorkInfo['dimensions'];
   /** "Where to get it" 문구 — 없으면 그 글자는 숨는다 (지어내지 않는다) */
@@ -278,6 +317,14 @@ export type TemplateBuildOptions = {
   spots?: DirectorSpot[]; style?: string | null; frontYawDeg?: number | null;
 };
 
+/** 엔딩 카드의 글자 (계획 3.5): 템플릿 엔딩의 글자에서 "Where to get it"은 행동 유도 자리로 빼고, 작품 이름 · 만든 이가 없으면 더하고, 그 밖의 사실은 세부 자리(위)로 */
+function endingTexts(plan: TextPlan[]): TextPlan[] {
+  const out = plan.filter((x) => x.content !== 'cta').map((x): TextPlan => (x.binding === 'title' ? { ...x, slot: 'title' } : x.binding === 'creator' ? { ...x, slot: 'sub' } : { ...x, slot: 'detail' }));
+  if (!out.some((x) => x.binding === 'title')) out.push({ binding: 'title', slot: 'title', from: 0.1, to: 1 });
+  if (!out.some((x) => x.binding === 'creator')) out.push({ binding: 'creator', slot: 'sub', from: 0.2, to: 1 });
+  return out;
+}
+
 /** 장면 길이 (프레임): 템플릿 비율대로 나누고 끝점을 반올림해 합이 정확히 맞게. 최소 길이를 지킨다 */
 export function sceneFrames(t: MediaTemplate, totalS: number, fps: number): number[] {
   const min = minSceneFrames(fps);
@@ -286,7 +333,47 @@ export function sceneFrames(t: MediaTemplate, totalS: number, fps: number): numb
   const out = ends.map((e, i) => e - (i ? ends[i - 1]! : 0));
   // 최소보다 짧은 장면은 가장 긴 장면에서 빌린다
   for (let i = 0; i < out.length; i++) while (out[i]! < min) { const j = out.indexOf(Math.max(...out)); out[j]!--; out[i]!++; }
-  return out;
+  // 엔딩 카드는 적어도 ENDING_CONFIG 목표 길이까지 (계획 3.5) — 다른 장면 최소 길이는 지킨다
+  return protectLast(out, min, endingFrames(fps));
+}
+/** 엔딩 카드의 목표 길이 (프레임) */
+export const endingFrames = (fps: number) => secondsToFrames(ENDING_CONFIG.targetSeconds, fps);
+
+// ── 조립 장면 (계획 3.5 · 6장 결정 1): 실제 단계가 있으면 그 순서로 쌓고, 없으면 기본은 외관 몽타주 — "Show a visual build"를 켜면 아래 → 위로 쌓는다(순서를 말하지 않는다)
+/** 기본 템플릿에서 조립하는 장면의 순번 */
+export const ASSEMBLY_SCENE: Partial<Record<MediaTemplateSlug, number>> = { 'cinematic-reveal': 1, 'satisfying-build': 1 };
+/** 몽타주 컷의 장면 id: 첫 컷은 조립 장면의 id 그대로, 다음 컷은 <id>-m2 · -m3 … */
+export const montageId = (id: string, k: number) => (k ? `${id}-m${k + 1}` : id);
+export const MONTAGE_NAME = 'Exterior';
+type RegionInput = { slug: MediaTemplateSlug; id: string; name: string; startFrame: number; durationFrames: number; fps: number; modelId: string; environment: Scene['environment']; seed: number; hasBuildSteps: boolean; visualBuild: boolean };
+/**
+ * 조립 장면 자리의 장면들: 단계가 있거나 보여주기용 조립을 켰으면 템플릿의 조립 장면 하나 (단계가 없으면 아래 → 위),
+ * 아니면 외관 몽타주 — 같은 시간을 ENDING_CONFIG.montage.maxShotSeconds 이하의 컷으로 나누고 컷마다 다른 쪽 · 고도의 작은 orbit (조립 애니메이션 없음)
+ */
+export function assemblyScenes(r: RegionInput): Scene[] {
+  const k = ASSEMBLY_SCENE[r.slug]; const plan = k === undefined ? undefined : PLANS[r.slug as ClassicSlug]?.[k];
+  if (!plan?.anim) throw new Error(`no assembly scene in ${r.slug}`);
+  const base = { order: 0, kind: 'model' as const, assetRefs: [r.modelId], environment: r.environment, mediaMotion: null, transition: { type: 'cut' as const, durationFrames: 0 } };
+  if (r.hasBuildSteps || r.visualBuild) {
+    const a = plan.anim; const dur = r.durationFrames;
+    const start = Math.round(a.from * (dur - 1)); const end = Math.round(a.to * (dur - 1));
+    const order = r.hasBuildSteps ? a.order : 'bottom-up';
+    return [createScene({ ...base, id: r.id, name: r.name, startFrame: r.startFrame, durationFrames: dur,
+      cameraTrack: { preset: plan.preset, options: planCamera(plan, dur / r.fps), keyframes: [] },
+      animationTracks: [createAnimationTrack({ ...a, id: `${r.id}-anim-1`, order, seed: r.seed, startFrame: start, durationFrames: end - start + 1 })] })];
+  }
+  const M = ENDING_CONFIG.montage;
+  const n = Math.max(1, Math.ceil(r.durationFrames / r.fps / M.maxShotSeconds - 1e-9));
+  const ends = Array.from({ length: n }, (_, i) => Math.round(((i + 1) / n) * r.durationFrames));
+  let at = r.startFrame;
+  return ends.map((e, i) => {
+    const dur = e - (i ? ends[i - 1]! : 0); const shot = M.shots[i % M.shots.length]!;
+    const sc = createScene({ ...base, id: montageId(r.id, i), name: MONTAGE_NAME, startFrame: at, durationFrames: dur,
+      cameraTrack: { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, elevationDeg: shot.elevationDeg, turnDeg: orbitSweepDeg(dur / r.fps, shot.turn as 1 | -1),
+        ...(shot.yaw ? { yawOffsetDeg: shot.yaw } : {}) }, keyframes: [] } });
+    at += dur;
+    return sc;
+  });
 }
 
 /** 템플릿으로 편집할 수 있는 프로젝트를 만든다 (Quick Create · New project). notes는 대체 장면 · 빠진 것 안내 */
@@ -330,18 +417,27 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       if (plan.cover && !cover && modelId) notes.add('cover-from-model');
       const media = cover ?? (!modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : null);
       const isMedia = !!cover || !modelId;
+      const environment: Scene['environment'] = { background: bg, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
+      if (!isMedia && plan.anim?.kind === 'assemble') {
+        // 조립 장면 (계획 3.5): 실제 단계 → 그 순서, 없으면 외관 몽타주(기본) 또는 보여주기용 조립. 단계가 없으면 진행률 글자도 두지 않는다 — 순서를 말하지 않는다
+        const steps = !!o.hasBuildSteps; const visual = !steps && !!o.visualBuild;
+        if (!steps) notes.add(visual ? 'visual-only-assembly' : 'exterior-instead-of-build');
+        const region = assemblyScenes({ slug, id, name: meta.name, startFrame: begin, durationFrames: dur, fps, modelId: modelId!, environment, seed, hasBuildSteps: steps, visualBuild: visual });
+        region.forEach((scene, k) => plans.push({ scene: { ...scene, order: plans.length }, texts: k ? [] : plan.texts.filter((x) => steps || x.binding !== 'build-progress') }));
+        begin += dur;
+        return;
+      }
       const anims: AnimationTrack[] = [];
       if (!isMedia && plan.anim) {
         const a = plan.anim; const start = Math.round(a.from * (dur - 1)); const end = Math.round(a.to * (dur - 1));
-        const order = a.kind === 'assemble' && !o.hasBuildSteps ? 'bottom-up' : a.order;
-        if (a.kind === 'assemble' && !o.hasBuildSteps) notes.add('visual-only-assembly');
+        const order = a.order;
         if (a.kind === 'highlight') notes.add('pick-highlight-part');
         anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1 }));
       }
       const scene = createScene({
-        id, name: meta.name, order: i, startFrame: begin, durationFrames: dur,
+        id, name: meta.name, order: plans.length, startFrame: begin, durationFrames: dur,
         kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
-        environment: { background: bg, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
+        environment,
         cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
         // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
         mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
@@ -353,17 +449,37 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
     });
   }
   let at = 0;
-  const scenes: Scene[] = plans.map(({ scene, texts: list }) => {
+  const ctas: Clip[] = [];
+  const cta = o.cta?.trim() ?? '';
+  const minText = secondsToFrames(ENDING_CONFIG.minSeconds, fps);
+  const scenes: Scene[] = plans.map(({ scene, texts: plan }, index) => {
     const dur = scene.durationFrames; const isMedia = scene.kind === 'media';
+    // 엔딩 카드 (계획 3.5): 모든 템플릿의 마지막 장면은 작품 이름(제목 자리) · 만든 이(둘째 줄) · 행동 유도 하나(제목 바로 위). 템플릿이 엔딩에 둔
+    // 다른 사실(부품 수)은 세부 자리(위)로. 글자는 적어도 ENDING_CONFIG.minSeconds초 보이게 시작을 당긴다.
+    // 행동 유도 = 사람이 쓴 "Where to get it"이 있으면 그것, 없으면 작품 페이지 주소 줄 (모델이 있을 때 — 공개한 작품이 없으면 숨는다)
+    const ending = index === plans.length - 1;
+    if (plan.some((x) => x.content === 'cta') && !cta) notes.add('add-link-text');
+    const list = ending ? endingTexts(plan) : plan;
+    const startOf = (from: number) => at + (ending ? Math.min(Math.round(from * dur), Math.max(0, dur - minText)) : Math.round(from * dur));
     for (const tx of list) {
       if (tx.binding === 'build-progress' && isMedia) continue; // 사진에는 조립 진행률이 없다
-      if (tx.content === 'cta' && !o.cta?.trim()) notes.add('add-link-text');
-      const start = at + Math.round(tx.from * dur); const end = at + Math.round(tx.to * dur);
+      const start = startOf(tx.from); const end = at + Math.round(tx.to * dur);
       const st = SLOT_STYLE[tx.slot];
       texts[tx.slot].push(createClip({
         id: `text-${tx.slot}-${texts[tx.slot].length + 1}`, type: 'text', startFrame: start, durationFrames: end - start,
         fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
-        box: slotBox(o.aspect, tx.slot), text: { binding: tx.binding, content: tx.content === 'cta' ? o.cta?.trim() ?? '' : '' },
+        box: slotBox(o.aspect, tx.slot), text: { binding: tx.binding, content: tx.content === 'cta' ? cta : '' },
+        textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
+      }));
+    }
+    // 사람이 쓴 "Where to get it"은 그 자리가 있는 템플릿(설명서 홍보)만
+    const own = plan.some((x) => x.content === 'cta') ? cta : '';
+    if (ending && (own || modelId)) {
+      const start = startOf(0.1); const end = at + dur;
+      const st = SLOT_STYLE.sub;
+      ctas.push(createClip({
+        id: 'text-cta-1', type: 'text', startFrame: start, durationFrames: end - start, fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
+        box: linkBox(o.aspect, 'title'), text: own ? { binding: 'custom', content: own } : { binding: 'work-link', content: '' },
         textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
       }));
     }
@@ -372,6 +488,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   });
   const names: Record<Slot, string> = { title: 'Title', sub: 'Second line', detail: 'Details' };
   const tracks: Track[] = (['title', 'sub', 'detail'] as Slot[]).filter((s) => texts[s].length).map((s, i) => createTrack({ id: `track-text-${s}`, type: 'text', name: names[s], zIndex: 10 + i, clips: texts[s] }));
+  if (ctas.length) tracks.push(createTrack({ id: CTA_TRACK, type: 'text', name: 'Call to action', zIndex: 13, clips: ctas }));
   if (o.musicAssetId) {
     tracks.push(createTrack({ id: 'track-audio-music', type: 'audio', name: 'Music', zIndex: 0, clips: [createClip({ id: 'music-1', type: 'audio', startFrame: 0, durationFrames: at, assetId: o.musicAssetId, audioGain: 0.8, fadeOutFrames: secondsToFrames(1, fps) })] }));
   }
@@ -384,6 +501,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
     })] }));
   }
   const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
+  // 보여주기용 조립을 켠 것은 남긴다 (끈 것이 기본이라 적지 않는다 — 예전 스냅샷과 같은 모양)
+  if (!t.director && o.visualBuild && !o.hasBuildSteps && modelId && ASSEMBLY_SCENE[slug] !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, visualBuild: true };
   return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}) }, notes: [...notes] };
 }
 
@@ -396,7 +515,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; visualBuild?: boolean } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -407,7 +526,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const videos = existing.assets.filter((a) => a.kind === 'video').map((a) => a.id);
   const built = buildProjectFromTemplate(slug, {
     aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
-    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...o,
+    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
+    visualBuild: visualBuildOf(existing), ...o,
   });
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
@@ -451,5 +571,16 @@ function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<
   if (!existing.direction && !built.direction) return {};
   const { shots: _s, poi: _p, ...mine } = existing.direction ?? { frontYawDeg: null };
   void _s; void _p;
-  return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}) } };
+  return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
+    ...(built.direction?.visualBuild !== undefined ? { visualBuild: built.direction.visualBuild } : {}) } };
+}
+
+/**
+ * 보여주기용 조립이 켜져 있는지 (Quick Create 스위치): 고른 값, 고른 적이 없으면 템플릿 조립 장면이 아래 → 위로 쌓는지 —
+ * 예전 프로젝트(단계 없는 모델을 아래 → 위로 쌓던 것)는 켜진 것으로 보인다
+ */
+export function visualBuildOf(s: ProjectSnapshot): boolean {
+  if (typeof s.direction?.visualBuild === 'boolean') return s.direction.visualBuild;
+  const k = ASSEMBLY_SCENE[s.templateSlug as MediaTemplateSlug]; if (k === undefined) return false;
+  return s.scenes.some((sc) => sc.id === `scene-${k + 1}` && sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'bottom-up'));
 }

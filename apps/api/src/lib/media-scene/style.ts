@@ -12,7 +12,8 @@ import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { SLOT_STYLE, findTemplate, readableOn, sceneFrames, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
+import { SLOT_STYLE, findTemplate, linkBox, readableOn, sceneFrames, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
+import { CTA_TRACK } from './ending';
 import { safeZoneRect } from './text';
 import { lineHeightFrac } from './text-edit';
 
@@ -23,8 +24,8 @@ export const STYLES: MediaStyle[] = [
   { slug: 'premium-product', name: 'Premium Product', description: 'A dark studio, rim light and a slow turn. For cars, bikes and product-like builds.' },
   { slug: 'architectural-gallery', name: 'Architectural Gallery', description: 'Soft daylight, a low steady camera that keeps walls upright. For buildings and modular streets.' },
   { slug: 'engineering-showcase', name: 'Engineering Showcase', description: 'Even light, a calm side view and bigger facts. For Technic, robots and machines.' },
-  { slug: 'playful-build', name: 'Playful Build', description: 'A bright background, a bigger title and quicker moves. For small builds and characters.' },
-  { slug: 'cinematic-diorama', name: 'Cinematic Diorama', description: 'Deep light, a low slow camera and a short dissolve into the last scene. For spaceships, dioramas and big builds.' },
+  { slug: 'playful-build', name: 'Playful Build', description: 'A bold red background, a bigger title and quicker moves. For small builds and characters.' },
+  { slug: 'cinematic-diorama', name: 'Cinematic Diorama', description: 'Deep side light, a high slow camera and a short dissolve into the last scene. For spaceships, dioramas and big builds.' },
   { slug: 'instruction-preview', name: 'Instruction Preview', description: 'Flat light that keeps colours true, a steady camera and clear facts. For instructions you share or sell.' },
 ];
 export const findStyle = (slug: string | null | undefined): MediaStyle | null => STYLES.find((x) => x.slug === slug) ?? null;
@@ -77,6 +78,13 @@ const near = (a: Box, b: Box) => Math.abs(a.x - b.x) <= BOX_SLACK && Math.abs(a.
 function placedBy(c: Clip, aspect: MediaAspect, slot: Slot, text: TextRule): boolean {
   const st = c.textStyle; const r = text[slot];
   return !!st && !!c.box && st.size === r.size && st.weight === r.weight && near(c.box, styleSlotBox(aspect, slot, text));
+}
+
+/** 주소 줄이 이 규칙이 둔 그대로면 어느 글자 위인지 (아니면 null — 사람이 옮기거나 고친 것) */
+function linkPlacedBy(c: Clip, aspect: MediaAspect, text: TextRule): 'title' | 'sub' | null {
+  const st = c.textStyle;
+  if (!st || !c.box || st.size !== text.sub.size || st.weight !== text.sub.weight) return null;
+  return (['title', 'sub'] as const).find((a) => near(c.box!, linkBox(aspect, a, text))) ?? null;
 }
 
 // ── 컷 리듬: 템플릿의 장면 길이(같은 전체 길이)에 무게를 곱하고 전체 길이를 정확히 지킨다 (끝점 반올림, 최소 길이는 가장 긴 장면에서 빌린다)
@@ -181,6 +189,9 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
         const r = next.text[slot];
         x = { ...c, textStyle: { ...c.textStyle, size: r.size, weight: r.weight }, box: styleSlotBox(s.aspect, slot, next.text) };
       }
+      // 엔딩 카드의 주소 줄 (계획 3.5): 둘째 줄 크기 · 제목(또는 둘째 줄) 바로 위 — 템플릿 · 지금 스타일이 둔 그대로면 새 크기 · 자리로
+      const above = t.id === CTA_TRACK && c.textStyle ? linkPlacedBy(c, s.aspect, cur.text) ?? linkPlacedBy(c, s.aspect, SLOT_STYLE) : null;
+      if (above && c.textStyle) x = { ...c, textStyle: { ...c.textStyle, size: next.text.sub.size, weight: next.text.sub.weight }, box: linkBox(s.aspect, above, next.text) };
       return readableOn(x, bgAt(x.startFrame));
     });
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
@@ -206,12 +217,13 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   const r = previewTemplateSwitch(from, slug, o);
   // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
   let snapshot: ProjectSnapshot = { ...r.snapshot };
-  const { shots, poi } = r.snapshot.direction ?? {};
-  if (from.direction || shots || poi) {
+  const { shots, poi, visualBuild } = r.snapshot.direction ?? {};
+  if (from.direction || shots || poi || visualBuild !== undefined) {
     const dir: NonNullable<ProjectSnapshot['direction']> = { frontYawDeg: from.direction?.frontYawDeg ?? null };
     if (from.direction?.style !== undefined) dir.style = from.direction.style;
     if (shots) dir.shots = shots;
     if (poi) dir.poi = poi;
+    if (visualBuild !== undefined) dir.visualBuild = visualBuild;
     snapshot.direction = dir;
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }

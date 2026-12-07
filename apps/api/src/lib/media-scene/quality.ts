@@ -6,6 +6,7 @@ import type { MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView, projectBox } from './camera';
+import { isCallToAction, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
 import { evaluate, modelInfoOf, type EvalContext } from './evaluate';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
@@ -84,9 +85,9 @@ const outside = (b: Box, aspect: MediaAspect) => outsideEdges({ x: b.x, y: b.y, 
 
 /** 보이는 글자 클립 (숨긴 트랙 · 상자 없는 것 · 데이터가 없어 숨는 것 · 라벨은 빼고) — 비율로 다시 놓은 view에서 */
 function visibleTexts(view: ProjectSnapshot, bounds: Bounds | null, format: TextFormatter) {
-  const work = sizedWork(view.work, bounds);
+  const work = sizedWork(view.work, bounds); const yielded = yieldedLinks(view);
   return view.tracks.flatMap((t) => (t.type !== 'text' || t.hidden ? [] : t.clips.flatMap((c) => {
-    if (!c.box || !c.text || c.targetIds.length || c.text.binding === 'build-progress') return [];
+    if (!c.box || !c.text || c.targetIds.length || c.text.binding === 'build-progress' || yielded.has(c.id)) return [];
     const text = resolveText(c.text, work, { assembled: null }, format);
     return text === null ? [] : [{ track: t, clip: c, box: c.box, text }];
   })));
@@ -139,9 +140,28 @@ export function unverifiedClaims(text: string, work: ProjectSnapshot['work']): s
   }
   return out;
 }
-/** 행동을 부르는 글자 (엔딩의 CTA 개수): 주소 · @이름 · 흔한 동사 */
-const CTA = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|pics|net|org|io|co|kr|jp)\b|@\w|\b(view|visit|follow|subscribe|shop|buy|order|download|watch|see more|learn more|check out|get it|link in bio)\b|보러|구독|팔로우|링크|구매|フォロー|リンク|チェック|購入)/i;
-export const isCallToAction = (text: string) => CTA.test(text);
+/** 행동을 부르는 글자 (엔딩의 CTA 개수) — 주소 줄이 물러날지와 같은 판단이라 ./ending에 있다 */
+export { isCallToAction };
+
+/**
+ * 작품 정보와 어긋나는 수치 (계획 3.5 "검증된 값만"): 사람이 쓴 글(제목 · 맞춤 글)이 부품 수 · 크기를 말하는데 작품 정보의 값과 다르면 그 조각과 실제 값.
+ * 부품 수는 알 때만, 크기는 같은 단위일 때만 (작품 정보에 없는 수치는 unverifiedClaims가 본다)
+ */
+export function claimConflicts(text: string, work: ProjectSnapshot['work']): { claim: string; kind: 'parts' | 'size'; value: string }[] {
+  const out: { claim: string; kind: 'parts' | 'size'; value: string }[] = [];
+  for (const m of text.matchAll(CLAIM)) {
+    const n = Number(m[1]!.replace(/,/g, '')); const word = m[2]!.toLowerCase();
+    if (!Number.isFinite(n)) continue;
+    if (PARTS_WORDS.test(word) && work.partCount != null && work.partCount > 0 && n !== work.partCount) out.push({ claim: m[0].trim(), kind: 'parts', value: work.partCount.toLocaleString('en-US') });
+    const d = work.dimensions;
+    if (SIZE_WORDS.test(word) && d && d.length > 0 && sameUnit(word, d.unit) && ![d.length, d.width, d.height].some((v) => Math.abs(v - n) < 0.05)) {
+      out.push({ claim: m[0].trim(), kind: 'size', value: `${d.length} × ${d.width} × ${d.height} ${d.unit}` });
+    }
+  }
+  return out;
+}
+const UNIT_WORDS: Record<string, RegExp> = { cm: /^(cm|センチ)$/i, mm: /^mm$/i, in: /^(in|inch(es)?)$/i, studs: /^(studs?|스터드)$/i };
+const sameUnit = (word: string, unit: string) => !!UNIT_WORDS[unit]?.test(word);
 
 // ── 표본 프레임 (브라우저) ──
 /**
@@ -321,7 +341,8 @@ function endingItems(c: Ctx): QualityItem[] {
       title: 'The ending is too short', detail: 'The last scene lasts {have} s. Give it at least {min} s so people have time to act.', params: { have: sec(last.durationFrames, c.s.fps), min: C.ending.minSeconds },
       ...(room ? { fix: { kind: 'lengthen_scene' as const, sceneId: last.id, durationFrames: min } } : {}) });
   }
-  const ctas = c.texts.filter((x) => overlapsScene(x.clip, last) && x.clip.text?.binding === 'custom' && isCallToAction(x.text));
+  // 작품 페이지 주소 줄(work-link)은 늘 행동 유도다. 사람이 쓴 행동 유도가 같은 때 있으면 주소 줄은 물러나 있다 (visibleTexts가 뺀다)
+  const ctas = c.texts.filter((x) => overlapsScene(x.clip, last) && (x.clip.text?.binding === 'work-link' || (x.clip.text?.binding === 'custom' && isCallToAction(x.text))));
   if (ctas.length > C.ending.maxCta) {
     out.push({ id: 'ending:cta', rule: 'ending', severity: 'advice', targetId: last.id, frame: last.startFrame,
       title: 'The ending asks for too many things', detail: 'The last scene has {n} calls to action. Keep one.', params: { n: ctas.length } });
@@ -358,8 +379,22 @@ function lightingItems(c: Ctx): QualityItem[] {
 }
 
 function claimItems(c: Ctx): QualityItem[] {
+  const work = sizedWork(c.s.work, c.bounds);
   return c.texts.flatMap((x) => {
-    if (x.clip.text?.binding !== 'custom') return []; // 작품 정보에 묶인 글자는 검증된 값이다
+    const binding = x.clip.text?.binding;
+    // 사람이 쓴 글(맞춤 글 · 작품 이름)이 작품 정보와 다른 수치를 말하면 — 권고만 (계획 3.5)
+    if (binding === 'custom' || binding === 'title') {
+      const bad = claimConflicts(x.text, work)[0];
+      if (bad) {
+        const label = labelOf(x.track);
+        return [{ id: `unverified_claim:${x.clip.id}`, rule: 'unverified_claim' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+          title: withLabel(label, '{label} doesn’t match the work’s details', 'Text doesn’t match the work’s details'),
+          detail: bad.kind === 'parts' ? '“{claim}” differs from the part count in the work’s details ({value}). Use the real number, or show the part count instead.'
+            : '“{claim}” differs from the size in the work’s details ({value}). Use the real size, or show the size instead.',
+          params: { claim: safeText(bad.claim, 40), value: bad.value, ...(label ? { label } : {}) } }];
+      }
+    }
+    if (binding !== 'custom') return []; // 작품 정보에 묶인 글자는 검증된 값이다
     const claims = unverifiedClaims(x.text, c.s.work); if (!claims.length) return [];
     const label = labelOf(x.track);
     return [{ id: `unverified_claim:${x.clip.id}`, rule: 'unverified_claim' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,

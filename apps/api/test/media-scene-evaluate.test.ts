@@ -63,7 +63,8 @@ describe('media-scene evaluate', () => {
   });
 
   it('falls back to a visual order without build steps and says so', () => {
-    const s = project('cinematic-reveal', false);
+    // 보여주기용 조립을 켠 것 (기본은 외관 몽타주 — 영상 연출 3.5)
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, visualBuild: true, title: 'Steampunk Elephant' }).snapshot;
     const st = evaluate(s, 150 + 50, ctxFor(false))!;
     expect(st.model!.orderSource).toBe('bottom-up');
     expect(st.model!.assembled!).toBeGreaterThan(0);

@@ -8,12 +8,13 @@ import { cachedCard, defaultCard, OgBusy, ogTag, profileCard, workCard } from '@
 import { exists, read } from '@api/lib/storage';
 import { buildableReady } from '@api/lib/queries/shared';
 import { projectPublic, projectReachable, suspended } from '@api/lib/visibility';
+import { siteHost, workAddress } from '@api/lib/site-host';
 
 const DAY = 86400;
 const MAX_SOURCE = 40 * 1024 * 1024; // 표지 · 얼굴 사진을 읽는 한도
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** 카드에 적는 사이트 주소 (https:// 없이) — APP_URL, 없으면 브라우저가 본 주소 (routes/seo와 같다) */
-const host = (req: Request) => { try { return new URL(process.env.APP_URL || `http://${req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? 'localhost'}`).host; } catch { return 'lefa'; } };
+/** 카드에 적는 사이트 주소 (https:// 없이) — APP_URL, 없으면 브라우저가 본 주소 (lib/site-host — 영상 엔딩의 주소 줄과 같다) */
+const host = (req: Request) => siteHost(req.headers);
 /** 주소 끝의 .png를 뗀다 (없으면 null) */
 const stem = (file: string) => (file.toLowerCase().endsWith('.png') ? file.slice(0, -4) : null);
 
@@ -51,7 +52,7 @@ export async function PROJECT(req: Request, { params }: { params: Promise<{ file
     where pr.id = ${id} and ${projectReachable()}`) as unknown as { title: string; by: string; avatar: string | null; cover: string | null; buildable: boolean; has3d: boolean | null; pieces: number | null }[];
   const r = rows[0];
   if (!r) return fallback(req);
-  const url = `${host(req)}/projects/${id}`;
+  const url = workAddress(host(req), id);
   return send(req, ['project', id, r.title, r.by, r.avatar, r.cover, r.buildable, r.has3d, r.pieces, url].join('\n'),
     async () => workCard({ title: r.title, by: r.by, avatar: await source(r.avatar), cover: await source(r.cover), buildable: !!r.buildable, has3d: !!r.has3d, pieces: r.pieces, url }), DAY);
 }

@@ -76,9 +76,10 @@ export function wrapText(text: string, maxWidth: number, measure: (s: string) =>
       const next = line + word;
       if (!line.trim() || measure(next.trimEnd()) <= maxWidth) line = next.trimStart();
       else { lines.push(line.trimEnd()); line = word.trimStart(); }
-      // 한 낱말이 한 줄보다 넓으면 글자로 자른다
+      // 한 낱말이 한 줄보다 넓으면 글자로 자른다 — 주소처럼 '/'가 있으면 들어가는 마지막 '/' 뒤에서 (엔딩 카드의 작품 주소)
       while (line && measure(line) > maxWidth && line.length > 1) {
         let n = line.length - 1; while (n > 1 && measure(line.slice(0, n)) > maxWidth) n--;
+        const slash = line.lastIndexOf('/', n - 1); if (slash > 0 && slash + 1 < n) n = slash + 1;
         lines.push(line.slice(0, n)); line = line.slice(n);
       }
     }

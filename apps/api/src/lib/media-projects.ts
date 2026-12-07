@@ -22,6 +22,7 @@ import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_
 import { assetInUse, forgetAsset, type ProjectSnapshot } from './media-scene';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
 import { parseAudioBeats, type AudioBeats } from './media-scene/beats';
+import { withWorkLink } from './media-scene/ending';
 import { uniqueSlug } from './projects';
 import { createRevision, uploadBlocked } from './revision-upload';
 import { mediaUrl, remove } from './storage';
@@ -407,7 +408,9 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     const src = snapshot === undefined ? p.snapshot : snapshot;
     // 파일 id는 uuid라 다른 값과 겹치지 않는다 — JSON 문자열에서 그대로 바꾼다
     const swap = (v: unknown) => (v == null ? null : JSON.parse([...ids].reduce((s, [from, to]) => s.replaceAll(`"${from}"`, `"${to}"`), JSON.stringify(v))));
-    const snap = swap(src);
+    // 작품 페이지 주소(work.link)는 저장하지 않는다 — 열 때 지금 공개 상태로 다시 넣는다
+    const snap0 = swap(src) as { work?: object } | null;
+    const snap = snap0 && typeof snap0 === 'object' && snap0.work && typeof snap0.work === 'object' ? withWorkLink(snap0 as { work: ProjectSnapshot['work'] }, null) : snap0;
     // 고른 브랜드도 (로고 파일 id를 새 것으로 — 아직 열지 않은 복제본의 처음 모습이 입힌다)
     const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title, suffix), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
       workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, brand: swap(p.brand) }).returning({ id: mediaProjects.id });

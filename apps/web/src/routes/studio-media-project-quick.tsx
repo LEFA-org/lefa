@@ -36,8 +36,11 @@ import {
   MEDIA_TEMPLATES, detailSlots, findTemplate, modelFacts, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelFacts, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import { findStyle, styleOf, suggestStyle, type StyleSlug } from '@api/lib/media-scene/style';
+import { assemblyRegion, canSetVisualBuild, setVisualBuild } from '@api/lib/media-scene/visual-build';
+import { visualBuildOf } from '@api/lib/media-scene/templates';
 import type { load } from '@api/loaders/studio-media-project-quick';
 import '@/styles/media-quick.css';
+import '@/styles/media-ending.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-quick');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -197,6 +200,28 @@ function TemplateCards({ t, s, d, pick, row }: Pick<P, 't' | 's' | 'd' | 'pick'>
   );
 }
 
+/**
+ * "Show a visual build (not the real order)" (영상 연출 3.5): 실제 조립 단계가 없는 모델의 조립 장면 — 끄면(기본) 외관 몽타주, 켜면 아래 → 위로 쌓기.
+ * 바꾸면 미리보기를 그 자리 처음으로 + 되돌리기 토스트. 단계가 있는 파일 · 조립 장면이 없는 템플릿에는 보이지 않는다
+ */
+function VisualBuild({ t, s, d, edit, preview, q }: Pick<P, 't' | 's' | 'd' | 'edit' | 'preview' | 'q'>) {
+  const { toast } = useToast();
+  if (!d.project.model || !canSetVisualBuild(s, !!d.project.model.steps)) return null;
+  const on = visualBuildOf(s);
+  return (
+    <div className="lf-stack lf-mq-visual" style={{ gap: 4 }}>
+      <Switch label={t('Show a visual build (not the real order)')} checked={on} aria-describedby="mq-visual-why" data-testid="visual-build" onChange={(e) => {
+        const next = e.currentTarget.checked;
+        edit((x) => setVisualBuild(x, next));
+        const at = assemblyRegion(s)?.scenes[0]; if (at) preview.current?.seek(at.startFrame);
+        toast({ title: next ? t('Visual build on') : t('Visual build off'), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
+      }} />
+      <span className="lf-caption" id="mq-visual-why">{on ? t('Bricks land from the bottom up. Your file has no build steps, so this shows the look, not the real order.')
+        : t('Your file has no build steps, so this part shows the outside of the model instead of a made-up build.')}</span>
+    </div>
+  );
+}
+
 /** 디테일 칸 (디렉터 템플릿만) — 고르면 미리보기를 그 장면 처음으로 */
 function Spots({ s, facts, modelLoading, applyResult, preview }: Pick<P, 's' | 'facts' | 'modelLoading' | 'applyResult' | 'preview'>) {
   return <DetailSpots s={s} facts={facts} loading={modelLoading} apply={applyResult} onScene={(f) => preview.current?.seek(f)} />;
@@ -324,6 +349,7 @@ function Desktop(p: P) {
         <h2 className="lf-mq-h">{t('Template')}</h2>
         <TemplateCards {...p} />
         <p className="lf-caption">{t('Your edits stay when you change the template. You’ll be asked first.')}</p>
+        <VisualBuild {...p} />
         {detailSlots(s).length > 0 && <><h2 className="lf-mq-h">{t('Detail spots')}</h2><Spots {...p} /></>}
         <h2 className="lf-mq-h">{t('What is it for?')}</h2>
         <div className="lf-mq-chips" role="group" aria-label={t('What is it for?')}>
@@ -398,6 +424,7 @@ function Phone(p: P) {
       <SaveState t={t} q={q} />
       <h2 className="lf-mq-h">{t('Template')}</h2>
       <TemplateCards {...p} row />
+      <VisualBuild {...p} />
       <ul className="lf-mq-rows">
         {rows.map(([k, label, value]) => (
           <li key={k}><button type="button" onClick={() => setSheet(k)} aria-haspopup="dialog">

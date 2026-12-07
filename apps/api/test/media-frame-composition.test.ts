@@ -1,6 +1,7 @@
 // 구도 엔진 (계획 3.1 · 3.2): 상자 기준 맞춤 · 글자를 피한 모델 자리 · 경로 전체 맞춤 · 글자-모델 겹침 · 새 템플릿 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
-import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
+import { DIRECTION_CONFIG, ENDING_CONFIG } from '../src/lib/media-direction-config';
+import { CTA_TRACK } from '../src/lib/media-scene/ending';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, boundsSphere, boxInView, buildProjectFromTemplate, cameraAt, cameraFraming, cameraPresetKeyframes, checkSnapshot, clipPlanes,
   evaluate, fillOf, fitToBox, length, modelInfoOf, projectBox, regionAvoiding, safeDistance, safeZoneRect, sceneCameraKeys, sceneTextBoxes, setFrontYaw, sortedScenes, sub,
@@ -158,7 +159,9 @@ describe('new templates', () => {
           const fs = evaluate(s, sc.startFrame + Math.round((i / 7) * (sc.durationFrames - 1)), ctxFor(b))!;
           const box = projectBox(fs.camera!, b, aspect, fs.camera!.near)!;
           expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= 1 && box.y + box.h <= 1).toBe(true);
-          if (!explode) expect(fillOf(box, S), `${t.slug} ${aspect} ${sc.name}`).toBeGreaterThanOrEqual(DIRECTION_CONFIG.fill.min - 0.005);
+          // 엔딩 카드에 행동 유도가 보이면(설명서 홍보의 "Where to get it") 글자가 아래를 더 차지한다 — 엔딩의 기준 (영상 연출 3.5)
+          const card = sc === last && sceneTextBoxes(s, sc, b).some((x) => x.trackId === CTA_TRACK);
+          if (!explode) expect(fillOf(box, S), `${t.slug} ${aspect} ${sc.name}`).toBeGreaterThanOrEqual((card ? ENDING_CONFIG.minFill : DIRECTION_CONFIG.fill.min) - 0.005);
         }
       }
     }

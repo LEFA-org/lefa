@@ -38,8 +38,12 @@ describe('media-scene templates', () => {
     }
   });
 
-  it('flags a visual-only assembly when the model has no build steps', () => {
-    const no = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true });
+  // 영상 연출 3.5: 단계가 없으면 기본은 지어낸 조립 대신 외관 몽타주 — 보여주기용 조립을 켰을 때만 아래 → 위 (test/media-ending.test.ts)
+  it('without build steps shows the exterior by default, and flags a visual-only assembly when the visual build is on', () => {
+    const none = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true });
+    expect(none.notes).toContain('exterior-instead-of-build');
+    expect(none.snapshot.scenes.every((sc) => !sc.animationTracks.length)).toBe(true);
+    const no = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, visualBuild: true });
     expect(no.notes).toContain('visual-only-assembly');
     expect(no.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('bottom-up');
     const yes = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, hasBuildSteps: true });
@@ -58,7 +62,7 @@ describe('media-scene templates', () => {
   });
 
   it('scales scenes to the chosen length within the limits', () => {
-    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 30 }).snapshot;
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, hasBuildSteps: true, durationS: 30 }).snapshot;
     expect(s.scenes.map((x) => x.durationFrames)).toEqual([225, 315, 360]);
     const short = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 1 }).snapshot;
     expect(validateSnapshot(short).ok).toBe(true);
@@ -143,8 +147,9 @@ describe('media-scene text', () => {
     expect(resolveText({ binding: 'creator', content: '' }, full)).toBe('by mira');
     expect(resolveText({ binding: 'build-progress', content: '' }, full, { assembled: 0.625 })).toBe('62% built');
     expect(resolveText({ binding: 'title', content: '' }, full, undefined, (v) => (v.binding === 'title' ? `«${v.text}»` : ''))).toBe('«Moon base»');
-    expect(availableBindings(none)).toEqual({ title: false, creator: false, 'part-count': false, dimensions: false });
-    expect(availableBindings(full)).toEqual({ title: true, creator: true, 'part-count': true, dimensions: true });
+    expect(availableBindings(none)).toEqual({ title: false, creator: false, 'part-count': false, dimensions: false, 'work-link': false });
+    expect(availableBindings(full)).toEqual({ title: true, creator: true, 'part-count': true, dimensions: true, 'work-link': false });
+    expect(availableBindings({ ...full, link: 'lefa.pics/projects/x' })['work-link']).toBe(true);
   });
 
   it('checks text against the SNS safe zone for each aspect', () => {

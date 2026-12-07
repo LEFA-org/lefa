@@ -46,45 +46,58 @@ export const STYLE_CONFIG: {
   suggest: { smallParts: number; largeParts: number };
   /** 장면 길이가 스타일(또는 템플릿)이 정한 값에서 이 프레임 수 안이면 "손대지 않은 길이"로 본다 (전체 길이 바꾸기의 반올림) */
   lengthToleranceFrames: number;
+  /**
+   * 두 스타일이 서로 달라 보이는 그림 거리의 최소 (E2E 100의 측정: 샘플 Gingerbread House 16:9의 첫 · 마지막 프레임을 64×36 칸 평균으로 줄여
+   * 픽셀마다 RGB 거리 / (255·√3)의 평균). 예전 값은 None · Premium Product 0.025, Architectural · Instruction 0.030, Premium · Cinematic 0.046이었다.
+   * 배경이 같은 두 스타일은 모델 자리(화면의 약 1/5)만 달라 0.07 안팎이 위 끝이다 — 렌더 차이를 견디게 지금 가장 가까운 쌍(0.062)보다 조금 낮게. TBD
+   */
+  minPairDistance: number;
+  /**
+   * 브라우저 없이 보는 규칙 비교 (media-style 테스트): 배경도 조명 프리셋도 같은 두 스타일은 (빛 방향 · 밝기 · orbit 배수 · 고도)를 scale로 나눈
+   * 거리가 min 이상이어야 한다. 예전 Premium Product와 None은 0.8이었다. TBD
+   */
+  ruleDistance: { min: number; scale: { azimuthDeg: number; intensity: number; orbit: number; elevationDeg: number } };
 } = {
   suggest: { smallParts: 300, largeParts: 2000 },
   lengthToleranceFrames: 2,
+  minPairDistance: 0.055,
+  ruleDistance: { min: 1, scale: { azimuthDeg: 60, intensity: 0.3, orbit: 0.5, elevationDeg: 8 } },
   styles: {
-  // 느린 orbit, 어두운 스튜디오, 림라이트(키 라이트를 옆뒤로)
+  // 느린 orbit, 어두운 스튜디오, 림라이트: 키 라이트를 왼쪽 앞에 세게 두어 림(키 + 150°)이 오른쪽 뒤에서 테두리를 그린다 (None의 빛과 반대쪽). 낮은 카메라, 큰 모델 · 큰 제목
   'premium-product': {
-    background: 'studio_dark', lighting: { preset: 'studio-3-point', intensity: 1.1, azimuthDeg: 60 },
-    text: { title: { size: 80, weight: 700 }, sub: { size: 34, weight: 400 }, detail: { size: 36, weight: 400 } },
-    camera: { orbit: 0.7, push: 0.8, elevationDeg: 0, fill: 0.82 }, moodWeight: 0.9, lastDissolveS: null,
+    background: 'studio_dark', lighting: { preset: 'studio-3-point', intensity: 1.6, azimuthDeg: -40 },
+    text: { title: { size: 96, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 36, weight: 400 } },
+    camera: { orbit: 0.4, push: 0.6, elevationDeg: -14, fill: 0.85 }, moodWeight: 0.9, lastDissolveS: null,
   },
-  // 정면 · 사선, 수직을 지키는 낮은 고도, 부드러운 주광
+  // 정면 · 사선, 수직을 지키는 낮은 고도, 부드러운 주광 (앞에서), 거의 돌지 않는 카메라, 중간 제목
   'architectural-gallery': {
-    background: 'studio_light', lighting: { preset: 'soft', intensity: 1, azimuthDeg: 20 },
-    text: { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 38, weight: 400 } },
-    camera: { orbit: 0.8, push: 0.9, elevationDeg: -6, fill: 0.8 }, moodWeight: 0.85, lastDissolveS: null,
+    background: 'studio_light', lighting: { preset: 'soft', intensity: 1, azimuthDeg: 0 },
+    text: { title: { size: 76, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 38, weight: 400 } },
+    camera: { orbit: 0.4, push: 0.8, elevationDeg: -10, fill: 0.8 }, moodWeight: 0.85, lastDissolveS: null,
   },
   // 정적인 측면, 고른 빛, 수치(세부)를 크게
   'engineering-showcase': {
-    background: 'sky', lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 15 },
+    background: 'sky', lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: -20 },
     text: { title: { size: 68, weight: 700 }, sub: { size: 34, weight: 500 }, detail: { size: 44, weight: 500 } },
-    camera: { orbit: 0.5, push: 0.7, elevationDeg: 0, fill: 0.8 }, moodWeight: 1.15, lastDissolveS: null,
+    camera: { orbit: 0.35, push: 1.3, elevationDeg: -4, fill: 0.84 }, moodWeight: 1.15, lastDissolveS: null,
   },
-  // 밝은 배경, 빠른 컷, 절제된 경쾌한 움직임, 큰 제목
+  // 또렷한 색 배경(벽돌 빨강), 빠른 컷, 절제된 경쾌한 움직임, 큰 제목
   'playful-build': {
-    background: 'warm_paper', lighting: { preset: 'soft', intensity: 1.15, azimuthDeg: 35 },
+    background: 'brick_red', lighting: { preset: 'soft', intensity: 1.2, azimuthDeg: 35 },
     text: { title: { size: 84, weight: 700 }, sub: { size: 40, weight: 500 }, detail: { size: 40, weight: 500 } },
-    camera: { orbit: 1.25, push: 1.2, elevationDeg: 5, fill: 0.84 }, moodWeight: 0.75, lastDissolveS: null,
+    camera: { orbit: 1.3, push: 1.2, elevationDeg: 6, fill: 0.84 }, moodWeight: 0.75, lastDissolveS: null,
   },
-  // 깊이감 있는 빛, 느린 reveal, 낮은 고도로 규모 대비, 마지막 장면만 짧은 디졸브
+  // 깊이감 있는 옆빛(dramatic), 높은 카메라와 넓은 밀기로 규모 대비, 작은 모델 · 작은 제목, 길어진 reveal, 마지막 장면만 짧은 디졸브
   'cinematic-diorama': {
-    background: 'studio_dark', lighting: { preset: 'dramatic', intensity: 1, azimuthDeg: 45 },
-    text: { title: { size: 88, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 36, weight: 400 } },
-    camera: { orbit: 0.6, push: 0.65, elevationDeg: -5, fill: 0.74 }, moodWeight: 1.2, lastDissolveS: 0.5,
+    background: 'studio_dark', lighting: { preset: 'dramatic', intensity: 1.3, azimuthDeg: 45 },
+    text: { title: { size: 64, weight: 700 }, sub: { size: 34, weight: 400 }, detail: { size: 34, weight: 400 } },
+    camera: { orbit: 0.6, push: 1.4, elevationDeg: 18, fill: 0.78 }, moodWeight: 1.3, lastDissolveS: 0.5,
   },
-  // 안정적 시점(위에서 조금 더), 색이 그대로 보이는 고른 빛, 또렷한 둘째 줄 · 세부
+  // 단계별 · 안정적 시점(거의 돌지 않고 밀지 않는다, 위에서 조금 더), 색이 그대로 보이는 고른 빛, 크림색 종이 배경, 작고 또렷한 제목 · 큰 정보
   'instruction-preview': {
-    background: 'studio_light', lighting: { preset: 'flat', intensity: 1, azimuthDeg: 0 },
-    text: { title: { size: 72, weight: 700 }, sub: { size: 44, weight: 500 }, detail: { size: 48, weight: 500 } },
-    camera: { orbit: 0.5, push: 0.75, elevationDeg: 8, fill: 0.8 }, moodWeight: 0.8, lastDissolveS: null,
+    background: 'warm_paper', lighting: { preset: 'flat', intensity: 1, azimuthDeg: 0 },
+    text: { title: { size: 64, weight: 700 }, sub: { size: 44, weight: 500 }, detail: { size: 48, weight: 500 } },
+    camera: { orbit: 0.25, push: 0.25, elevationDeg: 16, fill: 0.8 }, moodWeight: 1.1, lastDissolveS: null,
   },
   },
 };
@@ -142,4 +155,28 @@ export const CHECK_CONFIG = {
   lighting: { maxBackgroundJump: 0.45, maxIntensityRatio: 1.75 },
   /** 브라우저 표본 프레임 (내보내기 화면): 최대 장수 · 너비(px) · 같은 색으로 보는 차이(0..255) · 모델이 있다고 보는 알파. TBD */
   sample: { maxFrames: 6, width: 160, blankTolerance: 4, alphaMin: 24 },
+} as const;
+
+// 엔딩 카드와 정직 규칙 (계획 3.5 · 문서 3장 "엔딩 2~3초 이상, CTA 한 개" · 6장 결정 1 — media-scene/ending.ts · templates.ts). 모두 TBD = 사람이 정하지 않은 임시값
+export const ENDING_CONFIG = {
+  /** 마지막 장면(엔딩 카드)의 길이 (초): 적어도 min, 전체 길이가 허락하면 target까지 다른 장면에서 빌린다 (장면 최소 길이는 그대로). 엔딩 글자도 적어도 min초 보인다. TBD */
+  minSeconds: CHECK_CONFIG.ending.minSeconds, targetSeconds: 2.5,
+  /** 작품 페이지 주소 줄의 줄 수 ("View on Lefa" 한 줄 + 주소 — 좁은 비율은 주소가 두 줄). 둘째 줄 글자 크기로. TBD */
+  linkLines: 3,
+  /**
+   * 행동 유도가 보이는 엔딩 카드에서 모델이 안전영역을 채우는 비율의 아래 기준 (점검 · 측정). 이름 · 만든 이 · 주소 줄(다섯 줄)이 아래를 차지해
+   * 16:9 · 1:1에서는 DIRECTION_CONFIG.fill.min(0.70)까지 키울 수 없다 — 잰 값 0.55~0.65. TBD (사람이 보고 정할 것)
+   */
+  minFill: 0.5,
+  /** 실제 조립 단계가 없을 때 조립 장면 대신 보이는 외관 몽타주: 컷 하나의 최대 길이 (초 — 점검의 "글자 없는 장면" 기준과 같다), 컷마다 보는 쪽 · 고도 (도). TBD */
+  montage: {
+    maxShotSeconds: CHECK_CONFIG.rhythm.moodMaxSeconds,
+    /** yaw = 영웅 각도에서 돌리는 각 (정면 3/4 · 반대쪽 3/4 · 뒤쪽 3/4 · 영웅), elevationDeg = 고도, turn = 도는 쪽 */
+    shots: [
+      { yaw: -DIRECTION_CONFIG.heroOffsetDeg, elevationDeg: 8, turn: 1 },
+      { yaw: -2 * DIRECTION_CONFIG.heroOffsetDeg, elevationDeg: 32, turn: -1 },
+      { yaw: 180 - 2 * DIRECTION_CONFIG.heroOffsetDeg, elevationDeg: 14, turn: 1 },
+      { yaw: 0, elevationDeg: 38, turn: -1 },
+    ],
+  },
 } as const;

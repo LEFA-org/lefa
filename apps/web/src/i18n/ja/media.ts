@@ -405,7 +405,6 @@ export const media: Catalog = {
   'bricks land one after another': 'ブロックが1つずつ降りてきます',
   'one full turn with the part count': 'パーツ数と一緒にひと回り',
   'With photos only, each photo gets a gentle zoom instead of the build.': '写真だけの場合は、組み立ての代わりに写真ごとにゆるやかに拡大します。',
-  'Without steps, bricks land bottom to top. It shows the look, not the real build order.': '組み立て手順がない場合は下から上へ積みます。見た目だけで、実際の組み立て順ではありません。',
   'Cover, facts and where to get it.': '表紙・情報・入手先を見せます。',
   'Your cover image, the part count and size, and a line on where to get the instructions. Uses your cover and details only, not PDF pages.': '表紙画像、パーツ数とサイズ、説明書の入手先の一行を入れます。表紙と情報だけを使い、PDFのページは使いません。',
   'your cover with the title': '表紙とタイトル',

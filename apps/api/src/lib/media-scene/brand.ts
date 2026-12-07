@@ -83,7 +83,12 @@ export function applyBrand(s: ProjectSnapshot, brand: AppliedBrand, mode: BrandM
   const ids = new Set<string>();
   const freshId = (prefix: string) => { let id = uniqueId({ ...s, tracks }, prefix); let n = 2; while (ids.has(id)) id = `${prefix}-${n++}`; ids.add(id); return id; };
   const zTop = () => Math.max(9, ...tracks.map((t) => t.zIndex)) + 1;
+  // 마지막 장면 안전영역 맨 위에 이미 있는 글자(엔딩 카드의 세부 — 부품 수, 계획 3.5) 밑에서 시작한다 — 겹치지 않게
+  const top = safeZoneRect(s.aspect).y;
   let above: Box | null = null;
+  for (const t of tracks) if (t.type === 'text' && !t.hidden && t.id !== BRAND_TRACKS.outro && t.id !== BRAND_TRACKS.handle) for (const c of t.clips) {
+    if (c.box && c.box.y <= top + 1e-6 && c.startFrame < last.startFrame + last.durationFrames && c.startFrame + c.durationFrames > last.startFrame && (!above || c.box.y + c.box.h > above.y + above.h)) above = c.box;
+  }
   for (const which of ['outro', 'handle'] as const) {
     const trackId = BRAND_TRACKS[which]; const value = d[which]; const before = prev ? prev[which] : null;
     const role: BrandRole = which === 'outro' ? 'outro' : 'body';

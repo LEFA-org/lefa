@@ -313,7 +313,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
               <div key={tr.id} className="lf-mle-tl__lane" data-type={tr.type} {...(tr.clips.length ? { role: 'listbox', 'aria-label': t(tr.name || TRACK_LABEL[tr.type]), 'aria-orientation': 'horizontal' as const } : {})}>
                 {tr.clips.map((c, j) => {
                   // 얹은 것(overlay)은 그 종류로 — 그림 · 동그라미 · 네모 (ML-020)
-                  const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : 'Build progress'))
+                  const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : c.text.binding === 'work-link' ? 'Work page' : 'Build progress'))
                     : tr.type === 'overlay' ? (c.assetId ? t(tr.name || 'Image') : c.shape === 'ellipse' ? t('Circle') : t('Rectangle')) : t(TRACK_LABEL[tr.type]);
                   const locked = tr.locked || c.locked;
                   return (

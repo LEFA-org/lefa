@@ -15,6 +15,7 @@ import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sortedScenes,
 
 import '@/styles/media-w1b.css';
 import { LabelLeaders } from '../editor/LabelLeaders';
+import { PreviewText } from '../editor/TextLayer';
 import '@/styles/media-w3h.css';
 
 type Render = typeof import('@/lib/media/render');
@@ -181,12 +182,13 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
             </span>
           ))}
           <LabelLeaders overlays={ev?.overlays ?? []} box={box} />
+          {/* 여러 줄 글자(엔딩 카드의 주소 줄 — "View on Lefa" + 주소)는 내보내기와 같은 줄 나누기(wrapText)로 */}
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
               <li key={o.clipId} style={{
                 left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity,
                 color: o.textStyle?.color, fontWeight: o.textStyle?.weight, textAlign: o.textStyle?.align, fontSize: `calc(${(o.textStyle?.size ?? 40) / 10.8} * 1cqmin)`,
-              }}>{o.text}</li>
+              }}>{o.text!.includes('\n') ? <PreviewText ov={o} box={box} /> : o.text}</li>
             ))}
           </ul>
           {modelState === 'loading' && ev?.kind === 'model' && <div className="lf-mq-preview__cover" role="status"><Loader2 size={20} className="lf-spin" aria-hidden />{t('Loading the 3D model…')}</div>}

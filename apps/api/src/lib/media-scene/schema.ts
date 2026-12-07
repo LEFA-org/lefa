@@ -154,7 +154,8 @@ export type TrackType = (typeof TRACK_TYPES)[number];
 export const STORED_TRACK_TYPES = ['text', 'overlay', 'audio'] as const;
 export type StoredTrackType = (typeof STORED_TRACK_TYPES)[number];
 
-export const TEXT_BINDINGS = ['custom', 'title', 'creator', 'part-count', 'dimensions', 'build-progress'] as const;
+/** work-link = 작품 페이지 주소 (엔딩 카드의 행동 유도 — 계획 3.5). 불러올 때 서버가 work.link에 넣는다 — 공개한 작품이 없으면 숨는다 */
+export const TEXT_BINDINGS = ['custom', 'title', 'creator', 'part-count', 'dimensions', 'build-progress', 'work-link'] as const;
 export type TextBinding = (typeof TEXT_BINDINGS)[number];
 /** size는 짧은 변 1080 기준 px (media-layout과 같은 단위) */
 export type TextStyle = { size: number; weight: 400 | 500 | 700; color: string; align: 'left' | 'center' | 'right' };
@@ -198,6 +199,11 @@ export type DimensionUnit = (typeof DIMENSION_UNITS)[number];
 export type WorkInfo = {
   title: string | null; creator: string | null; partCount: number | null;
   dimensions: { length: number; width: number; height: number; unit: DimensionUnit } | null;
+  /**
+   * 모델 뒤의 공개 작품 페이지 주소 (https:// 없이 — "lefa.pics/projects/<id>", 판을 올리지 않고 더한 선택 필드 · 계획 3.5). 저장하지 않는다:
+   * 불러올 때(loadProjectSnapshot) 서버가 실제 공개 상태로 넣고, 저장할 때 뺀다 — 비공개 · 초안 · 샘플 · 올린 모델 · 사진만이면 없다
+   */
+  link?: string | null;
 };
 export type ProjectSnapshot = {
   schemaVersion: typeof SCENE_SCHEMA_VERSION;
@@ -223,6 +229,11 @@ export type ProjectDirection = {
   shots?: DirectorShot[];
   /** 디테일 칸마다 고른 부품 묶음 (Quick Create "Detail spots") */
   poi?: DirectorSpot[];
+  /**
+   * 실제 조립 단계가 없는 모델의 "보여주기용 조립" (계획 3.5 · 6장 결정 1 — Quick Create 스위치). true = 아래 → 위로 쌓는다(순서를 말하지 않는다),
+   * false = 조립 장면 대신 외관 몽타주. 없으면 새로 만든 프로젝트는 false, 예전 프로젝트는 장면 그대로
+   */
+  visualBuild?: boolean;
 };
 
 // ── 검증 ──
@@ -412,6 +423,11 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
       for (const k of ['length', 'width', 'height'] as const) c.num(`work.dimensions.${k}`, d[k], { min: 0 });
       return c.oneOf('work.dimensions.unit', d.unit, DIMENSION_UNITS);
     });
+    // 주소: 한 줄, 빈칸 없이, 길이 한도 (서버가 넣는 값 — 모양만 본다)
+    if (w.link !== undefined) c.nullable(w.link, () => {
+      if (typeof w.link === 'string' && w.link.length > 0 && w.link.length <= 300 && !/[\s\u0000-\u001f]/.test(w.link)) return true;
+      c.err('work.link', 'type', 'expected a work page address'); return false;
+    });
   }
   if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); } });
   if (c.arr('scenes', x.scenes)) x.scenes.forEach((s, i) => checkScene(c, `scenes[${i}]`, s, fps));
@@ -430,6 +446,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.style !== undefined) c.nullable(d.style, () => c.oneOf('direction.style', d.style, STYLE_SLUGS));
     if (d.shots !== undefined && !validShots(d.shots)) c.err('direction.shots', 'type', 'expected a shot plan');
     if (d.poi !== undefined && !validSpots(d.poi)) c.err('direction.poi', 'type', 'expected detail spots');
+    if (d.visualBuild !== undefined) c.bool('direction.visualBuild', d.visualBuild);
   }
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;
