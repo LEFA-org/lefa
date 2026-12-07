@@ -13,3 +13,4 @@ export * from './viewport';
 export * from './part-labels';
 export * from './part-effects';
 export * from './model-swap';
+export * from './direction';
