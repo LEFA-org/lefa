@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, availableBindings, buildProjectFromTemplate, canRedo, canUndo, checkSnapshot, commit, createHistory, isDirty,
-  markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type WorkInfo,
+  markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type ProjectSnapshot, type WorkInfo,
 } from '../src/lib/media-scene';
 
 describe('media-scene templates', () => {
@@ -30,8 +30,18 @@ describe('media-scene templates', () => {
       expect(r.ok, `${t.slug} ${aspect} ${hasModel}: ${JSON.stringify(r.ok ? [] : r.issues)}`).toBe(true);
       expect(checkSnapshot(snapshot).filter((i) => i.code === 'safe-zone'), `${t.slug} ${aspect}`).toEqual([]);
       expect(snapshot.durationFrames).toBe(t.durationS * 30);
-      expect(snapshot.scenes.map((s) => s.name)).toEqual(t.scenes.map((s) => s.name));
-      expect(snapshot.scenes.map((s) => s.durationFrames)).toEqual(t.scenes.map((s) => s.seconds * 30));
+      if (hasModel) {
+        expect(snapshot.scenes.map((s) => s.name)).toEqual(t.scenes.map((s) => s.name));
+        expect(snapshot.scenes.map((s) => s.durationFrames)).toEqual(t.scenes.map((s) => s.seconds * 30));
+      } else {
+        // 사진만: 글자 없는 긴 장면은 4초 이하 컷으로 나뉘어 사진을 번갈아 쓴다 (템플릿 점검 tp1) — 장면 이름 · 템플릿 장면의 길이는 그대로
+        const names = snapshot.scenes.map((s) => s.name);
+        expect(names.filter((n, i) => n !== names[i - 1])).toEqual(t.scenes.map((s) => s.name));
+        expect(t.scenes.map((x) => snapshot.scenes.filter((s) => s.name === x.name).reduce((n, s) => n + s.durationFrames, 0))).toEqual(t.scenes.map((s) => s.seconds * 30));
+        const cuts = snapshot.scenes.filter((s, i, all) => s.name === all[i - 1]?.name || s.name === all[i + 1]?.name);
+        expect(cuts.every((s) => s.durationFrames <= 4 * 30)).toBe(true);
+        expect(cuts.every((s, i) => i === 0 || s.name !== cuts[i - 1]!.name || s.assetRefs[0] !== cuts[i - 1]!.assetRefs[0])).toBe(true);
+      }
       expect(snapshot.templateSlug).toBe(t.slug);
       expect(notes).toContain('music-not-included');
       if (!hasModel) { expect(notes).toContain('photo-scenes-instead-of-model'); expect(snapshot.scenes.every((s) => s.kind === 'media' && s.mediaMotion)).toBe(true); }
@@ -78,7 +88,13 @@ describe('media-scene templates', () => {
     const mine = edited.ok ? edited.snapshot : start;
     const r = applyTemplate(mine, 'technical-showcase-light', 'keep-content');
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
-    expect(r.snapshot.tracks).toBe(mine.tracks);
+    // 고친 글자 · 음원은 그대로, 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로
+    const mineEdited = mine.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!;
+    expect(r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')).toEqual(mineEdited);
+    expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual(mine.tracks.find((t) => t.type === 'audio'));
+    const fresh = buildProjectFromTemplate('technical-showcase-light', { aspect: '9:16', hasModel: true, modelAssetId: 'm', photos: ['p'], title: 'Moon base', musicAssetId: 'song' }).snapshot;
+    const others = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c !== mineEdited).map((c) => [c.text?.binding, c.startFrame, c.durationFrames]).sort();
+    expect(others({ ...r.snapshot, tracks: r.snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== 'text-title-1') })) })).toEqual(others(fresh));
     expect(r.snapshot.work).toBe(mine.work);
     expect(r.snapshot.assets).toEqual(mine.assets);
     expect(r.snapshot.durationFrames).toBe(mine.durationFrames);

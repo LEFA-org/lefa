@@ -18,6 +18,8 @@ export const DIRECTION_CONFIG = {
   finalTurnDeg: 70,
   /** 영웅 장면의 작은 dolly-in (거리 비율). 문서: 5~12%. TBD */
   push: { min: 0.05, max: 0.12, hero: 0.08, detail: 0.1 },
+  /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
+  explodeFit: 0.35,
   /** 글자-모델 겹침 점검: 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 경고. TBD */
   overlap: { samplesPerScene: 8, minFraction: 0.02 },
 } as const;
@@ -112,9 +114,15 @@ export const DIRECTOR_CONFIG = {
    * focus(디테일) 카메라: 컷 동안 도는 각 (도, 문서 15~35°)과 밀고 들어가는 정도 (5~12%). fill = 가장 가까운 끝에서 묶음이 안전영역을 채우는 비율 —
    * 멀리서 시작하는 첫 프레임도 fill.min(0.70) 아래로 내려가지 않게 전체 컷 목표(0.80)보다 조금 크게
    */
-  focus: { degPerSecond: 7, minDeg: 15, maxDeg: 35, push: 0.08, elevationDeg: 22, fill: 0.83 },
-  /** 부품 묶음 상자는 부품 원점으로 잰다 — 부품 크기만큼 넓힌다 (mm, 1.5스터드쯤 · 작은 모델은 모델 대각선의 padFraction까지) */
-  groupPadMm: 12, padFraction: 0.05,
+  focus: { degPerSecond: 7, minDeg: 15, maxDeg: 35, push: 0.08, elevationDeg: 22, fill: 0.83,
+    /** 고도를 올려도 카메라가 모델 상자 안이면 묶음 상자를 이 배수로 넓혀(물러나) 본다 — 큰 모델 가운데쯤의 작은 묶음. TBD */
+    growBox: [1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32] },
+  /**
+   * 부품 묶음 상자는 부품 원점으로 잰다 — 부품 크기만큼 넓힌다 (mm, 1.5스터드쯤 · 작은 모델은 모델 대각선의 padFraction까지).
+   * 작은 묶음(원점이 몇 스터드 안에 모인 것)은 그 묶음 크기의 groupPadShare까지만, 적어도 groupPadMinMm (반 스터드 — 원점에서 부품 가장자리까지) — 12mm 여백이 작은 묶음 상자를 두 배로 키워
+   * 디테일이 화면의 1/4 안팎으로 작게 보였다 (Gingerbread의 Lorry · Train). TBD
+   */
+  groupPadMm: 12, padFraction: 0.05, groupPadShare: 0.25, groupPadMinMm: 4,
   /** 디테일 후보: 이보다 부품이 적거나, 모델의 이 비율보다 많거나, 묶음 상자 대각선이 모델의 이 비율보다 크거나, 가시성(알 때)이 이보다 낮으면(안에 숨은 부품) 디테일이 아니다 */
   candidate: { minParts: 3, maxShare: 0.4, maxSize: 0.6, minVisibility: 0.2 },
   /** 조립 단계 묶음은 서로 가까운 부품끼리 나눈다: 원점 사이가 모델 대각선의 이 비율 안이면 같은 곳 */

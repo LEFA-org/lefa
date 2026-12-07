@@ -21,11 +21,14 @@ describe('switching templates and the background', () => {
     valid(r.snapshot);
     expect(bgs(r.snapshot)).toEqual(['studio_light', 'studio_light', 'studio_light']);
     expect(r.kept).not.toContain('background');
-    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'background']);
+    // 아무도 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로 (옛 장면 시간에 남으면 새 장면 위에 얹힌다)
+    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'background', 'text']);
+    expect(r.kept).not.toContain('text');
+    const fresh = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira', visualBuild: true }).snapshot;
+    const timing = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => [t.id, c.id, c.text?.binding, c.startFrame, c.durationFrames, c.box]));
+    expect(timing(r.snapshot)).toEqual(timing(fresh));
     // 흰 글자가 밝은 배경에 남지 않는다
-    expect(Object.values(colors(r.snapshot))).toEqual(['#161616', '#161616', '#161616', '#161616']); // 제목 둘 · 둘째 줄 · 엔딩의 작품 주소 줄
-    // 글자 자체는 그대로
-    expect(r.snapshot.tracks.flatMap((t) => t.clips.map((c) => c.id))).toEqual(s.tracks.flatMap((t) => t.clips.map((c) => c.id)));
+    expect(new Set(Object.values(colors(r.snapshot)))).toEqual(new Set(['#161616']));
   });
 
   it('keeps a background the person picked in Quick Create, on every scene', () => {
@@ -33,11 +36,10 @@ describe('switching templates and the background', () => {
     const r = applyTemplate(s, 'technical-showcase-light', 'keep-content');
     valid(r.snapshot);
     expect(bgs(r.snapshot)).toEqual(['warm_paper', 'warm_paper', 'warm_paper']);
-    expect(r.kept).toEqual(['text', 'assets', 'background', 'work-info', 'aspect', 'length']);
-    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions']);
+    expect(r.kept).toEqual(['assets', 'background', 'work-info', 'aspect', 'length']);
+    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'text']);
     // 밝은 배경이 남았으니 글자는 검정 그대로 (새 템플릿은 어두운 배경이지만)
     expect(Object.values(colors(r.snapshot)).every((c) => c === '#161616')).toBe(true);
-    expect(r.snapshot.tracks).toBe(s.tracks);
     // 다시 바꿔도 그 배경 — 새 템플릿의 배경과 비교한다
     const again = applyTemplate(r.snapshot, 'cinematic-reveal', 'keep-content');
     expect(bgs(again.snapshot)).toEqual(['warm_paper', 'warm_paper', 'warm_paper']);
@@ -61,6 +63,7 @@ describe('switching templates and the background', () => {
   it('leaves a text colour the person picked alone', () => {
     const s = take(updateClip(cinematic(), 'text-title-1', { textStyle: { size: 72, weight: 700, color: '#ffcc00', align: 'left' } }));
     const r = applyTemplate(s, 'satisfying-build', 'keep-content');
+    // 새 템플릿의 첫 제목이 사람이 고른 색을, 둘째 제목이 템플릿 색(밝은 배경에 맞춘 검정)을 이어받는다
     expect(colors(r.snapshot)['text-title-1']).toBe('#ffcc00');
     expect(colors(r.snapshot)['text-title-2']).toBe('#161616');
   });

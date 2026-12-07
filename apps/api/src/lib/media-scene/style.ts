@@ -3,17 +3,17 @@
 // 규칙: 스타일은 모델 · 자산 · 사람이 쓴 글 · 음원을 바꾸지 않는다. 사람이 고친 값(배경 · 조명 · 글자 크기 · 장면 길이 · 고친 카메라)은 남긴다 —
 // "지금 스타일(없으면 템플릿)이 정한 값과 같은 것"만 새 스타일 값으로 바꾼다. 그래서 다른 스타일이나 "None"을 고르면 되돌아간다 (되돌리기 한 단계).
 // AI는 부르지 않는다: 작품에서 고르기(suggestStyle)와 말에서 고르기(styleFromWords)는 표로 정한다
-import { DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { previewTemplateSwitch, retimeClips } from '../media-quick';
-import type { ModelInfo } from './evaluate';
+import { sceneTextBoxes, type ModelInfo } from './evaluate';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
 import { setSceneDuration, type OpResult } from './ops';
 import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { SLOT_STYLE, findTemplate, linkBox, readableOn, sceneFrames, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
-import { CTA_TRACK } from './ending';
+import { SLOT_STYLE, endingFrames, findTemplate, linkBox, readableOn, sceneFrames, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
+import { CTA_TRACK, protectInfo } from './ending';
 import { safeZoneRect } from './text';
 import { lineHeightFrac } from './text-edit';
 
@@ -88,19 +88,21 @@ function linkPlacedBy(c: Clip, aspect: MediaAspect, text: TextRule): 'title' | '
 }
 
 // ── 컷 리듬: 템플릿의 장면 길이(같은 전체 길이)에 무게를 곱하고 전체 길이를 정확히 지킨다 (끝점 반올림, 최소 길이는 가장 긴 장면에서 빌린다)
-function baseFrames(s: ProjectSnapshot): number[] | null {
+/** 장면마다 보이는 글자가 있는지 (템플릿이 장면 길이를 정할 때와 같은 판단 — 짧은 영상의 글자 장면 최소 길이) */
+const textScenes = (s: ProjectSnapshot) => sortedScenes(s.scenes).map((sc) => sceneTextBoxes(s, sc, null).length > 0);
+function baseFrames(s: ProjectSnapshot, info: boolean[]): number[] | null {
   const t = findTemplate(s.templateSlug ?? '');
   if (!t || s.scenes.length !== t.scenes.length) return null;
-  const out = sceneFrames(t, s.durationFrames / s.fps, s.fps);
+  const out = sceneFrames(t, s.durationFrames / s.fps, s.fps, info);
   return out.reduce((a, b) => a + b, 0) === s.durationFrames ? out : null;
 }
-function rhythmFrames(base: number[], mood: number[], weight: number, fps: number): number[] {
+function rhythmFrames(base: number[], mood: number[], weight: number, fps: number, info: boolean[]): number[] {
   const total = base.reduce((a, b) => a + b, 0); const min = minSceneFrames(fps);
   const w = base.map((f, i) => f * (mood.includes(i) ? weight : 1)); const sum = w.reduce((a, b) => a + b, 0);
   let acc = 0; const ends = w.map((x) => { acc += x; return Math.round((acc / sum) * total); });
   const out = ends.map((e, i) => e - (i ? ends[i - 1]! : 0));
   for (let i = 0; i < out.length; i++) while (out[i]! < min) { const j = out.indexOf(Math.max(...out)); out[j]!--; out[i]!++; }
-  return out;
+  return protectInfo(out, info, min, secondsToFrames(CHECK_CONFIG.rhythm.infoMinSeconds, fps), endingFrames(fps));
 }
 
 const sameLighting = (a: Lighting, b: Lighting) => a.preset === b.preset && a.intensity === b.intensity && a.azimuthDeg === b.azimuthDeg;
@@ -131,12 +133,12 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
 
   // 1. 장면 길이: 지금 길이가 지금 스타일(또는 템플릿)의 리듬 그대로일 때만
   let timed = s;
-  const base = baseFrames(s); const scenes0 = sortedScenes(s.scenes);
+  const info = textScenes(s); const base = baseFrames(s, info); const scenes0 = sortedScenes(s.scenes);
   if (base) {
     const mood = MOOD_SCENES[s.templateSlug as MediaTemplateSlug] ?? [];
-    const want = rhythmFrames(base, mood, cur.moodWeight, s.fps);
+    const want = rhythmFrames(base, mood, cur.moodWeight, s.fps, info);
     const untouched = scenes0.every((sc, i) => Math.abs(sc.durationFrames - want[i]!) <= STYLE_CONFIG.lengthToleranceFrames);
-    const to = rhythmFrames(base, mood, next.moodWeight, s.fps);
+    const to = rhythmFrames(base, mood, next.moodWeight, s.fps, info);
     if (untouched && scenes0.some((sc, i) => sc.durationFrames !== to[i])) {
       // 장면 길이 바꾸기(애니메이션 · 키프레임도 같은 비율로)를 클립 없이 — 줄이는 장면부터 (중간에 전체 한도를 넘지 않게). 클립은 장면에 붙여 옮긴다
       let x: ProjectSnapshot = { ...s, tracks: [] }; let fits = true;
@@ -163,7 +165,8 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
       const options = {
         ...op,
         turnDeg: clamp(op.turnDeg * (next.camera.orbit / cur.camera.orbit) * k, -1080, 1080),
-        elevationDeg: clamp(op.elevationDeg - cur.camera.elevationDeg + next.camera.elevationDeg, -89, 89),
+        // 디테일(focus) 컷의 고도는 카메라가 모델 밖에 있도록 디렉터가 올려 둔 값이다 — 스타일이 낮추면 모델 안으로 들어간다 (그대로 둔다)
+        elevationDeg: sc.cameraTrack.preset === 'focus' ? op.elevationDeg : clamp(op.elevationDeg - cur.camera.elevationDeg + next.camera.elevationDeg, -89, 89),
         ...(op.push !== undefined ? { push: clamp(op.push * (next.camera.push / cur.camera.push), 0, 1) } : {}),
         ...(op.fill !== undefined && (o.replaceCustom || Math.abs(op.fill - cur.camera.fill) < 1e-9) ? { fill: next.camera.fill } : {}),
       };

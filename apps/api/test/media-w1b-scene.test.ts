@@ -108,7 +108,8 @@ describe('templates and the starting look use videos', () => {
     const { snapshot: s, notes } = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: false, videos: ['v1', 'v2'] });
     expect(validateSnapshot(s).ok).toBe(true);
     expect(s.scenes.every((sc) => sc.kind === 'media' && sc.assetRefs.length === 1)).toBe(true);
-    expect(sortedScenes(s.scenes).map((sc) => sc.assetRefs[0])).toEqual(['v1', 'v2', 'v1']);
+    // 글자 없는 긴 장면은 4초 이하 컷으로 나뉘어 영상을 번갈아 (템플릿 점검 tp1)
+    expect(sortedScenes(s.scenes).map((sc) => sc.assetRefs[0])).toEqual(['v1', 'v2', 'v1', 'v2', 'v1']);
     expect(s.scenes.every((sc) => sc.mediaMotion === null)).toBe(true);
     expect(s.assets).toEqual([{ id: 'v1', kind: 'video' }, { id: 'v2', kind: 'video' }]);
     expect(notes).toContain('photo-scenes-instead-of-model');
@@ -118,8 +119,9 @@ describe('templates and the starting look use videos', () => {
   it('photos and videos mixed: photos first, the cover is a photo', () => {
     const { snapshot: s } = buildProjectFromTemplate('instructions-promo-light', { aspect: '4:5', hasModel: false, photos: ['p1'], videos: ['v1'] });
     expect(validateSnapshot(s).ok).toBe(true);
-    expect(sortedScenes(s.scenes).map((sc) => sc.assetRefs[0])).toEqual(['p1', 'p1', 'v1']);
-    expect(sortedScenes(s.scenes)[2]!.mediaMotion).toBeNull();
+    // 표지는 사진, 다음 장면은 다음 파일 (같은 사진이 두 장면 이어 나오지 않는다) — 글자 없는 긴 장면은 컷으로 나뉜다
+    expect(sortedScenes(s.scenes).map((sc) => sc.assetRefs[0])).toEqual(['p1', 'v1', 'p1', 'v1', 'p1']);
+    expect(sortedScenes(s.scenes).filter((sc) => sc.assetRefs[0] === 'v1').every((sc) => sc.mediaMotion === null)).toBe(true);
   });
 
   it('a logo goes on the last scene, top right, inside the safe zone, and stays when the template changes', () => {

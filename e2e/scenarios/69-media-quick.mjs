@@ -79,13 +79,14 @@ export default {
     await toEnd(p);
     await p.waitForFunction((s) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(s), myTitle, { timeout: 5000 });
 
-    // 5. 템플릿 바꾸기 (MLQ02): 묻고, 남는 것 · 돌아가는 것을 보여 주고, 글자는 남는다
+    // 5. 템플릿 바꾸기 (MLQ02): 묻고, 남는 것 · 돌아가는 것을 보여 주고, 작품 이름은 남는다.
+    // 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로 옮겨 가므로 "Reset"에 text가 있다 (템플릿 점검 tp1 — 옛 장면 시간에 남으면 새 장면 위에 얹힌다)
     const shotBefore = await preview(p).screenshot();
     await p.getByRole('button', { name: /^Satisfying Build/ }).click();
     const dlg = p.getByRole('dialog', { name: 'Switch to Satisfying Build?' });
     await dlg.waitFor();
     const said = await dlg.innerText();
-    expect(/Kept: .*text/.test(said) && /Reset: .*scene order and lengths/.test(said), `the dialog does not say what stays: ${said}`);
+    expect(/Kept: .*work name and creator/.test(said) && /Reset: .*scene order and lengths.*text/.test(said), `the dialog does not say what stays: ${said}`);
     await p.waitForTimeout(400); // 대화상자가 다 뜬 뒤 (나타나는 동안의 반투명은 대비 검사를 틀리게 한다)
     await axe(p, 'dark change template');
     await shot(p, 'switch');

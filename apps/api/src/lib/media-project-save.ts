@@ -56,7 +56,9 @@ export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
 }
 
 function templateSnapshot({ project: p, modelAssetId, creator, model }: SnapshotSeed): ProjectSnapshot {
-  const hasModel = !!modelAssetId && p.model?.state === 'ready';
+  // 변환 중인 모델도 템플릿의 3D 장면에 넣는다 — 미리보기는 "아직 준비되지 않았어요"를 보이고 내보내기는 변환을 기다린다. 넣지 않으면 그동안 고쳐 저장한
+  // 프로젝트는 변환이 끝나도 모델 장면이 없다 (사진 · 빈 장면으로 굳는다). 변환에 실패한 모델만 뺀다
+  const hasModel = !!modelAssetId && (p.model?.state === 'ready' || p.model?.state === 'converting');
   // 로고는 장면이 아니라 얹는 그림 (템플릿의 로고 자리). 사진이 없으면 영상이 장면이 된다 — 영상만 있는 프로젝트도 빈 장면이 아니다
   const logo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role === 'logo')?.id ?? null;
   const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready' && a.id !== logo).map((a) => a.id);
@@ -90,9 +92,9 @@ async function seedOf(project: ProjectDetail, ownerId: string, x: Exec): Promise
     coalesce((select pf.display_name from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id join profiles pf on pf.user_id = pr.owner_id
       where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1), (select display_name from profiles where user_id = ${ownerId})) as creator`) as unknown as Row[];
   const modelAssetId = (r?.model_asset as string | null) ?? null;
-  // 디렉터 템플릿은 디테일을 고르려고 모델 패키지를 읽는다 (다른 템플릿은 읽지 않는다)
+  // 디렉터 템플릿은 디테일을, Technical Showcase는 강조할 묶음을 고르려고 모델 패키지를 읽는다 (다른 템플릿은 읽지 않는다)
   const slug = sceneTemplateSlug(project.template);
-  const director = !!slug && !!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director && project.model?.state === 'ready';
+  const director = !!slug && (!!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director || slug === 'technical-showcase-light') && project.model?.state === 'ready';
   const model = director ? await directorModelOf(project.model?.revisionId ?? null, x) : null;
   return { project, modelAssetId, creator: (r?.creator as string | null) ?? null, ...(model ? { model } : {}) };
 }

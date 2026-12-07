@@ -1,20 +1,21 @@
 // 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01) + 디렉터 레시피 4종 (계획 3.2 — director.ts). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
 import { MEDIA_CONFIG } from '../media-config';
-import { DIRECTION_CONFIG, ENDING_CONFIG, STYLE_CONFIG, type StyleSlug } from '../media-direction-config';
-import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, planShots, type DirectorRecipe } from './director';
+import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, STYLE_CONFIG, type StyleSlug } from '../media-direction-config';
+import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, type DirectorRecipe } from './director';
 import type { DirectorSpot } from './director-data';
 import type { ModelInfo } from './evaluate';
-import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK } from './ops';
+import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import {
-  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
+  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
   type AnimationTrack, type AssetRef, type Box, type CameraPreset, type CameraPresetOptions, type Clip, type MediaAspect, type MediaBackground,
-  type ProjectSnapshot, type Scene, type TextBinding, type Track, type TransitionType, type WorkInfo,
+  type ProjectSnapshot, type Scene, type TextBinding, type TextStyle, type Track, type TransitionType, type WorkInfo,
 } from './schema';
-import { safeZoneRect } from './text';
+import { hasManualSize, safeZoneRect } from './text';
 import { elementBox } from './media-clip';
-import { CTA_TRACK, protectLast } from './ending';
-import { lineHeightFrac } from './text-edit';
+import { reflowSnapshot } from './reflow';
+import { CTA_TRACK, protectInfo, protectLast } from './ending';
+import { fitsOnTrack, lineHeightFrac } from './text-edit';
 
 export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light' | DirectorRecipe;
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -180,7 +181,7 @@ export const findTemplate = (slug: string): MediaTemplate | null => MEDIA_TEMPLA
 // ── 장면 만드는 법 (공개 데이터와 따로) ──
 type Slot = 'title' | 'sub' | 'detail';
 type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; content?: 'cta' };
-type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'easing' | 'spinDeg' | 'dimOthers'> & { from: number; to: number };
+type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'distanceFit' | 'easing' | 'spinDeg' | 'dimOthers'> & { from: number; to: number };
 type ScenePlan = {
   preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
   /** orbit 각도를 장면 길이로 정한다 (부호 = 도는 쪽) */
@@ -214,7 +215,7 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   ],
   'technical-showcase-light': [
     { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
-    { preset: 'orbit', sweep: 1, camera: { elevationDeg: 20, easing: 'linear' }, anim: { ...assemble(), kind: 'explode', direction: 'outward', distanceStuds: 24, easing: 'ease-in-out', from: 0.05, to: 0.95 }, transition: CUT, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }] },
+    { preset: 'orbit', sweep: 1, camera: { elevationDeg: 20, easing: 'linear' }, anim: { ...assemble(), kind: 'explode', direction: 'outward', distanceStuds: 24, distanceFit: D.explodeFit, easing: 'ease-in-out', from: 0.05, to: 0.95 }, transition: CUT, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }] },
     { preset: 'dolly', camera: { push: D.push.detail }, anim: { ...assemble(), kind: 'highlight', dimOthers: 0.7, easing: 'ease-in-out', from: 0.1, to: 1 }, transition: CUT, texts: [{ binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
   ],
 };
@@ -325,8 +326,11 @@ function endingTexts(plan: TextPlan[]): TextPlan[] {
   return out;
 }
 
-/** 장면 길이 (프레임): 템플릿 비율대로 나누고 끝점을 반올림해 합이 정확히 맞게. 최소 길이를 지킨다 */
-export function sceneFrames(t: MediaTemplate, totalS: number, fps: number): number[] {
+/**
+ * 장면 길이 (프레임): 템플릿 비율대로 나누고 끝점을 반올림해 합이 정확히 맞게. 최소 길이를 지킨다.
+ * info(장면마다 글자가 보이는지)를 주면 글자 장면은 점검 rhythm의 최소(2초)까지 글자 없는 장면에서 빌린다 (protectInfo — 20 · 30초는 그대로)
+ */
+export function sceneFrames(t: MediaTemplate, totalS: number, fps: number, info?: readonly boolean[]): number[] {
   const min = minSceneFrames(fps);
   const total = Math.max(secondsToFrames(totalS, fps), min * t.scenes.length);
   let acc = 0; const ends = t.scenes.map((s) => { acc += s.seconds; return Math.round((acc / t.durationS) * total); });
@@ -334,7 +338,8 @@ export function sceneFrames(t: MediaTemplate, totalS: number, fps: number): numb
   // 최소보다 짧은 장면은 가장 긴 장면에서 빌린다
   for (let i = 0; i < out.length; i++) while (out[i]! < min) { const j = out.indexOf(Math.max(...out)); out[j]!--; out[i]!++; }
   // 엔딩 카드는 적어도 ENDING_CONFIG 목표 길이까지 (계획 3.5) — 다른 장면 최소 길이는 지킨다
-  return protectLast(out, min, endingFrames(fps));
+  const ended = protectLast(out, min, endingFrames(fps));
+  return info ? protectInfo(ended, info, min, secondsToFrames(CHECK_CONFIG.rhythm.infoMinSeconds, fps), endingFrames(fps)) : ended;
 }
 /** 엔딩 카드의 목표 길이 (프레임) */
 export const endingFrames = (fps: number) => secondsToFrames(ENDING_CONFIG.targetSeconds, fps);
@@ -392,6 +397,19 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   else notes.add('music-not-included');
   if (!modelId) notes.add(photos.length ? 'photo-scenes-instead-of-model' : 'no-media-yet');
 
+  const cta = o.cta?.trim() ?? '';
+  // 화면에 실제로 보일 글자인지 (데이터가 없으면 숨는다 — 장면 길이를 정할 때 글자 장면인지 본다). 주소 줄은 공개한 작품이 있어야 보여 세지 않는다
+  const shows = (b: TextBinding, content?: 'cta'): boolean => {
+    if (content === 'cta') return !!cta;
+    switch (b) {
+      case 'title': return !!o.title?.trim();
+      case 'creator': return !!o.creator?.trim();
+      case 'part-count': return !!modelId && !!o.partCount && o.partCount > 0;
+      case 'dimensions': return !!modelId || hasManualSize(o.dimensions ?? null);
+      case 'build-progress': return !!modelId && !!o.hasBuildSteps;
+      default: return false;
+    }
+  };
   const texts: Record<Slot, Clip[]> = { title: [], sub: [], detail: [] };
   const plans: { scene: Scene; texts: TextPlan[] }[] = [];
   let direction: ProjectSnapshot['direction'] | undefined;
@@ -400,7 +418,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   if (t.director) {
     // 디렉터 (계획 3.2): 사실 → 샷 계획 → 장면. 디테일 컷에는 글자가 없다
     const facts = modelId ? modelFacts(o.model ?? null, { partCount: o.partCount ?? null }) : null;
-    const plan = planShots(facts, PURPOSE_OF[slug as DirectorRecipe], o.style ?? null, o.aspect, totalS, { fps, ...(o.spots ? { spots: o.spots } : {}) });
+    const plan = planShots(facts, PURPOSE_OF[slug as DirectorRecipe], o.style ?? null, o.aspect, totalS, { fps, ...(o.spots ? { spots: o.spots } : {}), shows: (b) => shows(b) });
     if (modelId) for (const n of plan.notes) if (n === 'no-detail-spots' || n === 'build-steps-needed') notes.add(n);
     // 조립 소개가 작품 공개로 바뀌면 배경도 바뀐 템플릿의 것 (스냅샷의 templateSlug와 같은 템플릿)
     bg = findTemplate(plan.recipe)?.background ?? t.background;
@@ -409,15 +427,33 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
     direction = { frontYawDeg: o.frontYawDeg ?? null, shots: plan.shots, poi: plan.spots };
     used = plan.recipe; // 조립 소개를 골랐어도 실제 단계가 없으면 작품 공개로 만든다 — 스냅샷도 그렇게 적는다
   } else {
-    const frames = sceneFrames(t, totalS, fps);
+    const list = PLANS[slug as ClassicSlug];
+    const info = list.map((p, i) => (i === list.length - 1 ? endingTexts(p.texts) : p.texts).some((x) => shows(x.binding, x.content)));
+    const frames = sceneFrames(t, totalS, fps, info);
+    const maxShot = secondsToFrames(ENDING_CONFIG.montage.maxShotSeconds, fps);
     let begin = 0; let photoAt = 0;
     PLANS[slug as ClassicSlug].forEach((plan, i) => {
       const meta = t.scenes[i]!; const dur = frames[i]!; const id = `scene-${i + 1}`;
       const cover = plan.cover && photos.length ? photos[0]! : null;
       if (plan.cover && !cover && modelId) notes.add('cover-from-model');
-      const media = cover ?? (!modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : null);
+      // 사진만인 프로젝트는 장면마다 다음 사진 (표지 장면도 첫 사진을 쓰고 넘어간다 — 같은 사진이 두 장면 이어 나오지 않게)
+      const media = !modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : cover;
       const isMedia = !!cover || !modelId;
       const environment: Scene['environment'] = { background: bg, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
+      const zoom = (pic: string | null, k = 0): Scene['mediaMotion'] => (pic && isVideo.has(pic) ? null : k % 2 ? { zoomFrom: 1.08, zoomTo: 1, easing: 'ease-in-out' } : { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' });
+      if (!modelId && photos.length > 1 && !info[i] && i < list.length - 1 && dur > maxShot) {
+        // 사진이 여럿인 프로젝트의 글자 없는 긴 장면(조립 · 분해 자리): 한 사진에 13초 확대 대신 4초 이하 컷으로 나눠 다음 사진들을 (확대 · 축소를 번갈아)
+        const n = Math.ceil(dur / maxShot - 1e-9); const ends = Array.from({ length: n }, (_, k) => Math.round(((k + 1) / n) * dur));
+        let start = begin;
+        ends.forEach((e, k) => {
+          const d = e - (k ? ends[k - 1]! : 0); const pic = k ? photos[photoAt++ % photos.length]! : media;
+          plans.push({ scene: createScene({ id: montageId(id, k), name: meta.name, order: plans.length, startFrame: start, durationFrames: d, kind: 'media', assetRefs: pic ? [pic] : [], environment,
+            cameraTrack: { preset: null, options: planCamera(plan, d / fps), keyframes: [] }, mediaMotion: zoom(pic, k) }), texts: k ? [] : plan.texts });
+          start += d;
+        });
+        begin += dur;
+        return;
+      }
       if (!isMedia && plan.anim?.kind === 'assemble') {
         // 조립 장면 (계획 3.5): 실제 단계 → 그 순서, 없으면 외관 몽타주(기본) 또는 보여주기용 조립. 단계가 없으면 진행률 글자도 두지 않는다 — 순서를 말하지 않는다
         const steps = !!o.hasBuildSteps; const visual = !steps && !!o.visualBuild;
@@ -431,8 +467,10 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       if (!isMedia && plan.anim) {
         const a = plan.anim; const start = Math.round(a.from * (dur - 1)); const end = Math.round(a.to * (dur - 1));
         const order = a.order;
-        if (a.kind === 'highlight') notes.add('pick-highlight-part');
-        anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1 }));
+        // 강조할 부품 묶음: 모델 정보가 있으면 디렉터가 디테일로 고르는 첫 묶음 (없으면 사람이 고른다 — 그때까지 강조 장면은 모델만 보인다)
+        const spot = a.kind === 'highlight' && o.model ? pickSpots(modelFacts(o.model), 1)[0] ?? null : null;
+        if (a.kind === 'highlight' && !spot) notes.add('pick-highlight-part');
+        anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1, ...(spot ? { targetIds: [...spot.targetIds] } : {}) }));
       }
       const scene = createScene({
         id, name: meta.name, order: plans.length, startFrame: begin, durationFrames: dur,
@@ -440,7 +478,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         environment,
         cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
         // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
-        mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
+        mediaMotion: isMedia ? zoom(media) : null,
         animationTracks: anims,
         transition: { type: plan.transition.type, durationFrames: plan.transition.type === 'cut' ? 0 : Math.min(secondsToFrames(plan.transition.seconds, fps), Math.floor(dur / 2)) },
       });
@@ -450,7 +488,6 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   }
   let at = 0;
   const ctas: Clip[] = [];
-  const cta = o.cta?.trim() ?? '';
   const minText = secondsToFrames(ENDING_CONFIG.minSeconds, fps);
   const scenes: Scene[] = plans.map(({ scene, texts: plan }, index) => {
     const dur = scene.durationFrames; const isMedia = scene.kind === 'media';
@@ -524,11 +561,19 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const overlayOnly = new Set(existing.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !sceneUse.has(id)));
   const photos = existing.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id)).map((a) => a.id);
   const videos = existing.assets.filter((a) => a.kind === 'video').map((a) => a.id);
-  const built = buildProjectFromTemplate(slug, {
+  const input: TemplateBuildOptions = {
     aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
     hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
+    // 작품 정보는 새 스냅샷에 그대로 남는다 (아래) — 여기서는 어떤 글자가 보일지(장면 길이)를 새로 만든 것과 같게 정하려고 넘긴다
+    title: existing.work.title, creator: existing.work.creator, dimensions: existing.work.dimensions,
     visualBuild: visualBuildOf(existing), ...o,
-  });
+  };
+  const built = buildProjectFromTemplate(slug, input);
+  // 옛 템플릿이 둔 그대로인 글자는 새 템플릿의 글자로 바꾼다 — 옛 장면 시간에 남으면 새 디테일 컷 · 다른 장면 위에 얹힌다. 사람이 고친 글자는 그대로
+  // 옛 템플릿을 지금 비율로, 그리고 다른 비율로 만든 뒤 지금 비율로 다시 놓은 것 (Quick에서 비율을 한 번 바꾼 프로젝트도 알아본다)
+  const was = existing.templateSlug as MediaTemplateSlug;
+  const before = findTemplate(was ?? '') ? MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(was, input).snapshot : reflowSnapshot(buildProjectFromTemplate(was, { ...input, aspect: a }).snapshot, existing.aspect))) : [];
+  const texts = swapTemplateTexts(existing, before, built.snapshot);
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
   // 사람이 고른 배경은 남긴다
@@ -542,25 +587,75 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     return { ...sc, environment: { ...sc.environment, background: mine } };
   });
   const bgAt = (frame: number) => (scenes.find((sc) => frame < sc.startFrame + sc.durationFrames) ?? scenes.at(-1)!).environment.background;
-  const tracks = existing.tracks.map((t) => {
+  const tracks = texts.tracks.map((t) => {
     if (t.type !== 'text') return t;
     const clips = t.clips.map((c) => readableOn(c, bgAt(c.startFrame)));
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });
-  const snapshot: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) ? existing.tracks : tracks,
+  const placed: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) && tracks.length === existing.tracks.length ? existing.tracks : tracks,
     ...(existing.brand !== undefined ? { brand: existing.brand } : {}), // 적용한 브랜드(글자 · 로고와 함께 남는다)
     ...keptDirection(existing, built.snapshot) };
+  const snapshot = texts.replaced ? fitEndingLink(placed) : placed;
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
-  if (anyClip('text')) kept.push('text');
+  if (texts.mine) kept.push('text');
   if (anyClip('overlay')) kept.push('overlays');
   if (anyClip('audio')) kept.push('music');
   if (existing.assets.length) kept.push('assets');
   if (keptBackground) kept.push('background');
   kept.push('work-info', 'aspect', 'length');
-  const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const])];
+  const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const]), ...(texts.replaced && !texts.mine ? ['text' as const] : [])];
   const notes = built.notes.filter((n) => n !== 'music-not-included' || !anyClip('audio')).filter((n) => n !== 'add-link-text');
   return { snapshot, kept, reset, notes };
+}
+
+/** 글자가 옛 템플릿이 둔 그대로인지 볼 때의 여유: 때(프레임 — 전체 길이를 바꾼 뒤의 반올림) · 자리(화면 비율 — 계산 오차만. 사람이 조금 옮긴 것도 사람 것) */
+const SAME_TEXT = { frames: 2, box: 1e-3 } as const;
+/**
+ * 템플릿 바꾸기의 글자 (계획 3.1 — 글자가 모델 · 디테일 컷을 덮지 않게): 옛 템플릿이 둔 그대로인 글자(같은 입력으로 다시 만든 옛 템플릿에 같은 id · 줄 · 글 ·
+ * 크기 · 자리 · 때로 있는 것 — 색 · 굵기 · 정렬은 브랜드 · 배경이 바꾸므로 보지 않는다)는 빼고 새 템플릿의 글자를 넣는다. 새 글자는 같은 바인딩의 옛 글자의
+ * 색 · 굵기 · 정렬을 이어받는다. 사람이 끈 정보(옛 템플릿에는 있는데 지금 없는 바인딩)는 다시 켜지 않는다. 사람이 고치거나 더한 글자 · 잠근 줄은 그대로.
+ * 옛 템플릿을 모르면(빈 프로젝트 · 모르는 slug) 모두 사람 것으로 본다 (예전과 같다)
+ */
+function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[], built: ProjectSnapshot): { tracks: Track[]; replaced: boolean; mine: boolean } {
+  const isText = (t: Track) => t.type === 'text';
+  const all = existing.tracks.filter(isText).flatMap((t) => t.clips);
+  if (!before.length) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
+  const refs = before.map((b) => new Map(b.tracks.filter(isText).flatMap((t) => t.clips.map((c) => [`${t.id}\u0000${c.id}`, c] as const))));
+  const near = (a: Box | null, b: Box | null) => !!a && !!b && Math.abs(a.x - b.x) <= SAME_TEXT.box && Math.abs(a.y - b.y) <= SAME_TEXT.box && Math.abs(a.w - b.w) <= SAME_TEXT.box && Math.abs(a.h - b.h) <= SAME_TEXT.box;
+  const same = (t: Track, c: Clip) => refs.some((ref) => {
+    const b = ref.get(`${t.id}\u0000${c.id}`);
+    return !!b && !t.locked && !c.locked && !!c.text && !!b.text && c.text.binding === b.text.binding && c.text.content === b.text.content && c.textStyle?.size === b.textStyle?.size && near(c.box, b.box)
+      && Math.abs(c.startFrame - b.startFrame) <= SAME_TEXT.frames && Math.abs(c.startFrame + c.durationFrames - b.startFrame - b.durationFrames) <= SAME_TEXT.frames;
+  });
+  // 빼는 글자의 색 · 굵기 · 정렬: 바인딩마다 시간 순서로 — 새 템플릿의 같은 바인딩 n번째 글자가 n번째(없으면 마지막) 것을 이어받는다
+  const gone = new Set<string>(); const look = new Map<string, Pick<TextStyle, 'color' | 'weight' | 'align'>[]>();
+  for (const t of existing.tracks) if (isText(t)) for (const c of [...t.clips].sort((x, y) => x.startFrame - y.startFrame)) if (same(t, c)) {
+    gone.add(c.id);
+    if (c.textStyle) look.set(c.text!.binding, [...(look.get(c.text!.binding) ?? []), { color: c.textStyle.color, weight: c.textStyle.weight, align: c.textStyle.align }]);
+  }
+  if (!gone.size) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
+  const has = new Set(all.map((c) => c.text?.binding));
+  const off = new Set(before[0]!.tracks.filter(isText).flatMap((t) => t.clips.map((c) => c.text?.binding)).filter((b) => !has.has(b)));
+  // 옛 글자를 빼고, 그래서 빈 줄은 없앤다 (처음부터 빈 줄 · 다른 종류 줄은 그대로)
+  let tracks: Track[] = existing.tracks.flatMap((t) => {
+    if (!isText(t) || !t.clips.some((c) => gone.has(c.id))) return [t];
+    const clips = t.clips.filter((c) => !gone.has(c.id));
+    return clips.length ? [{ ...t, clips }] : [];
+  });
+  const free = (id: string) => (tracks.some((t) => t.id === id || t.clips.some((c) => c.id === id)) ? uniqueId({ ...existing, tracks }, id) : id);
+  const nth = new Map<string, number>();
+  for (const nt of built.tracks.filter(isText)) for (const nc of nt.clips) {
+    if (nc.text && off.has(nc.text.binding)) continue;
+    const list = nc.text ? look.get(nc.text.binding) ?? [] : []; const k = nth.get(nc.text?.binding ?? '') ?? 0; nth.set(nc.text?.binding ?? '', k + 1);
+    const st = list[Math.min(k, list.length - 1)];
+    const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st } } : {}) };
+    const own = tracks.find((t) => t.id === nt.id);
+    if (!own) { tracks = [...tracks, { ...nt, clips: [clip] }]; continue; }
+    if (own.type === 'text' && fitsOnTrack(own, clip.startFrame, clip.durationFrames)) { tracks = tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)); continue; }
+    tracks = [...tracks, { ...nt, id: free(nt.id), clips: [clip] }];
+  }
+  return { tracks, replaced: true, mine: all.some((c) => !gone.has(c.id)) };
 }
 
 /**
