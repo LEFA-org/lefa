@@ -73,6 +73,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   studio: () => import('./actions/studio'),
   support: () => import('./actions/support'),
   'media-outputs': () => (mediaV2On() ? import('./actions/media-outputs') : Promise.resolve({})), // Media Lab 결과를 계정에 보관 (꺼져 있으면 없다)
+  'ops-media': () => import('./actions/ops-media'), // Ops › Media (IA-22): staff만 — 작업 취소 · 끊김 · 변환 취소
 };
 
 const app = new Hono();

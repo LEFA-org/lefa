@@ -55,3 +55,6 @@ Object.assign(ja, mediaW2c);
 // Media Lab v2 ブランドプリセット (W3A)
 import { mediaW3a } from './ja/media-w3a';
 Object.assign(ja, mediaW3a);
+// Media Lab v2 · Ops › Media · 変換キャンセル (W2D)
+import { mediaW2d } from './ja/media-w2d';
+Object.assign(ja, mediaW2d);

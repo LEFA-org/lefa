@@ -41,6 +41,8 @@ ORDER.push('91-media-outputs'); Object.assign(NEEDS, { '91-media-outputs': ['03-
 ORDER.push('92-w2c-aspect-snapshot'); Object.assign(NEEDS, { '92-w2c-aspect-snapshot': ['03-signup', '10-upload-publish'] });
 // W3-A 브랜드 프리셋 (ML-105)
 ORDER.push('94-w3a-brand-presets'); NEEDS['94-w3a-brand-presets'] = [];
+// W2D · Ops › Media (IA-22 · N-13 · S-1)
+ORDER.push('93-w2d-ops-media'); NEEDS['93-w2d-ops-media'] = ['03-signup', '04-handle'];
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

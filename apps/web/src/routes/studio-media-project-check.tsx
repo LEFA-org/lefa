@@ -2,9 +2,10 @@
 // 경고(그려지지 않는 부품 · 조립 단계 없음 · 큰 모델)는 계속 갈 수 있고, 실패(파일을 못 읽음)는 막는다. 변환 중이면 다시 읽는다 — 3초에서 시작해 15초까지 늘리고,
 // 탭이 가려져 있으면 쉬고, 화면을 떠나면 멈춘다. 워커가 바빠 아직 시작하지 않았으면(waiting) 그렇다고 말한다. 주인만, MEDIA_LAB_V2가 꺼져 있으면 404
 import { AlertTriangle, ArrowRight, Box, CheckCircle2, Circle, FileX2, Image as ImageIcon, Info, Loader2, Music, Video, XCircle } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { Progress } from 'ultima-ds';
+import { cancelMediaProjectConversion } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { assetName } from '@/components/media/MyMedia';
@@ -12,9 +13,11 @@ import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
+import { Alert, Button, Dialog, useToast } from '@/ui';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { CHECK_POLL, convertSteps, slowConversion } from '@api/lib/media-project-config';
 import type { load } from '@api/loaders/studio-media-project-check';
+import '@/styles/media-w2d.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-check');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -45,10 +48,13 @@ export default function MediaProjectCheck() {
   const blocked = state === 'failed' || state === 'missing' || (!m && !p.assets.some((a) => a.status === 'ready' && a.kind !== 'audio'));
   const overview = `/studio/media/projects/${p.id}`;
   const uploaded = !!m?.uploaded;
+  // 올린 파일의 변환을 창작자가 멈췄다 (S-1) — 실패와 다른 말로
+  const cancelled = state === 'failed' && uploaded && m!.failureStep === 'cancelled';
   const slow = state === 'converting' && slowConversion(m!.since, Date.now());
   const photosReady = p.assets.some((a) => a.status === 'ready' && a.kind !== 'audio');
 
   const [title, sub] = state === 'converting' ? [t('Getting your model ready'), t('We’re reading the file. You can leave this page; it keeps going.')]
+    : cancelled ? [t('You cancelled reading this file'), t('Nothing was kept from it. Your original file wasn’t changed.')]
     : state === 'failed' && uploaded ? [t('We couldn’t read this file'), t('Nothing was changed. Your original file is still safe.')]
     : state === 'failed' ? [t('We couldn’t read this model'), t('The file may be damaged or use something we can’t read yet. Your work isn’t changed.')]
     : state === 'missing' ? [t('The model version this project used is gone'), t('It was deleted from the work. Start a new project from the work to use its current model.')]
@@ -79,7 +85,8 @@ export default function MediaProjectCheck() {
                   <span className="lf-stack" style={{ gap: 6, flex: 1 }}>{s.state === 'now' ? t('{step} · {pct}%', { step: t(s.label), pct: s.pct }) : t(s.label)}{s.state === 'now' && <Progress value={s.pct} label={t('Progress')} />}</span>
                 </li>
               ))}
-              {state === 'failed' && <li data-tone="danger"><XCircle size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{t('The model file couldn’t be read')}{m!.failure && <span className="lf-caption">{m!.failure}</span>}</span></li>}
+              {cancelled && <li data-tone="warning"><XCircle size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{t('Reading the file was cancelled')}<span className="lf-caption">{t('Try another file, or upload this one again to start over.')}</span></span></li>}
+              {state === 'failed' && !cancelled && <li data-tone="danger"><XCircle size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{t('The model file couldn’t be read')}{m!.failure && <span className="lf-caption">{m!.failure}</span>}</span></li>}
               {state === 'missing' && <li data-tone="danger"><XCircle size={16} aria-hidden />{t('The model version was deleted')}</li>}
               {state === 'ready' && <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{m!.parts ? t('Model read: {n} parts', { n: t.num(m!.parts) }) : t('Model read')}{facts1 && <span className="lf-caption" data-testid="mc-facts">{[m!.title, facts1].join(' · ')}</span>}</span></li>}
               {state === 'ready' && m!.unmatched && m!.unmatched.undrawn > 0 && (
@@ -116,6 +123,7 @@ export default function MediaProjectCheck() {
       <div className="lf-mwiz__bar">
         <span />
         <span className="lf-row lf-row--wrap">
+          {state === 'converting' && uploaded && <CancelConversion projectId={p.id} />}
           {state === 'failed' && p.work && <LinkButton href={`/studio/projects/${p.work.id}`}>{t('Open the work')}</LinkButton>}
           {state === 'failed' && uploaded ? <>
             <LinkButton href="/studio/media">{t('Back')}</LinkButton>
@@ -126,5 +134,28 @@ export default function MediaProjectCheck() {
         </span>
       </div>
     </div>
+  );
+}
+
+/** 올린 모델 파일의 변환 멈추기 (MLST "Model is still converting → Cancel conversion · Keep going"). 멈추면 화면을 다시 읽는다 — 취소된 파일로 보인다 */
+function CancelConversion({ projectId }: { projectId: string }) {
+  const t = useT(); const router = useRouter(); const { toast } = useToast(); const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false); const [error, setError] = useState<string | null>(null);
+  const submit = () => start(async () => {
+    const r = await cancelMediaProjectConversion(projectId);
+    if (r && 'ok' in r) { setOpen(false); toast({ title: t('Stopped reading the file'), tone: 'success' }); router.refresh(); return; }
+    setError(r?.error ?? 'Something went wrong.');
+  });
+  return (
+    <>
+      <Button className="lf-mw2d-cancel" onClick={() => { setError(null); setOpen(true); }}>{t('Cancel')}</Button>
+      {open && (
+        <Dialog open onOpenChange={(o) => { if (!o) setOpen(false); }} title={t('Stop reading this file?')} dismissible={false}
+          description={t('We stop getting the model ready and keep nothing from it. Your original file isn’t changed, and photos or music you added stay.')}
+          footer={<><Button variant="ghost" onClick={() => setOpen(false)}>{t('Keep going')}</Button><Button variant="danger" loading={pending} onClick={submit}>{t('Cancel conversion')}</Button></>}>
+          {error ? <Alert tone="danger" title={t(error)} /> : null}
+        </Dialog>
+      )}
+    </>
   );
 }

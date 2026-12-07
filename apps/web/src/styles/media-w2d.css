@@ -1,0 +1,27 @@
+/* Ops › Media (IA-22 · N-13) · 파일 확인의 변환 취소 (S-1) — W2D. 다른 Ops 화면(commerce.css의 lf-cm-*)과 분석 화면(analytics.css의 lf-an-*)을 그대로 쓰고 모자란 것만 */
+.lf-mw2d { min-width: 0; }
+.lf-mw2d-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-mw2d-views a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--color-border-default); border-radius: 999px; font-size: 14px; color: var(--color-text-secondary); }
+.lf-mw2d-views a:hover { background: var(--color-state-hover); color: var(--color-text-primary); }
+.lf-mw2d-views a[aria-current='page'] { background: var(--color-state-selected); border-color: transparent; color: var(--color-text-primary); font-weight: 500; }
+.lf-mw2d-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lf-mw2d-filters > * { min-width: 0; }
+.lf-mw2d-table td, .lf-mw2d-table th { vertical-align: middle; }
+.lf-mw2d-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-border-strong, currentColor); }
+.lf-mw2d-grid { display: grid; gap: 12px; }
+@media (min-width: 860px) { .lf-mw2d-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+.lf-mw2d-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; }
+.lf-mw2d-dl dt { color: var(--color-text-secondary); }
+.lf-mw2d-dl dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.lf-mw2d-msg { margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; color: var(--color-text-primary); }
+
+/* 휴대폰: 거르기 칸은 한 줄에 하나, 누르는 것은 44px */
+@media (max-width: 640px) {
+  .lf-mw2d-filters > * { flex: 1 1 100%; }
+  .lf-mw2d-views a, .lf-mw2d .lf-mw2d-act, .lf-mw2d-filters select, .lf-mw2d-filters input { min-height: 44px; }
+  .lf-mw2d-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .lf-mw2d-dl dd { text-align: left; margin-bottom: 8px; }
+}
+
+/* 파일 확인 (MLS03a · MLST "Model is still converting"): 변환 취소 확인 */
+.lf-mcheck .lf-mw2d-cancel { min-height: 44px; }

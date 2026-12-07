@@ -78,6 +78,8 @@ export default [
       route('support/:id', 'routes/ops-support-request.tsx'),
       route('funnel', 'routes/ops-funnel.tsx'),
       route('audit', 'routes/ops-audit.tsx'),
+      route('media', 'routes/ops-media.tsx'), // Ops › Media (IA-22)
+      route('media/jobs/:id', 'routes/ops-media-job.tsx'),
       route('quotes', 'routes/ops-quotes.tsx'),
       route('quotes/:id', 'routes/ops-quote.tsx'),
       route('orders', 'routes/ops-orders.tsx'),

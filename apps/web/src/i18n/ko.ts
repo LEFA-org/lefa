@@ -55,3 +55,6 @@ Object.assign(ko, mediaW2c);
 // Media Lab v2 브랜드 프리셋 (W3A)
 import { mediaW3a } from './ko/media-w3a';
 Object.assign(ko, mediaW3a);
+// Media Lab v2 · Ops › Media · 변환 취소 (W2D)
+import { mediaW2d } from './ko/media-w2d';
+Object.assign(ko, mediaW2d);
