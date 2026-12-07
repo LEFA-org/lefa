@@ -161,3 +161,17 @@ describe('applying a brand', () => {
     expect(applyBrand({ ...project(), scenes: [] }, applied()).ok).toBe(false);
   });
 });
+
+describe('brand wording', () => {
+  it('every message the brand API can show, and the brand track names, have Korean and Japanese', async () => {
+    const { CATALOGS } = await import('../../web/src/i18n');
+    const { BRANDS_FULL, BRAND_NAME_ERROR } = await import('../src/lib/media-brands');
+    const bad = (x: Record<string, unknown>) => { const v = validateBrandData({ ...data(), ...x }); return v.ok ? [] : v.issues.map((i) => i.error); };
+    const lines = new Set([
+      BRANDS_FULL, BRAND_NAME_ERROR, 'That brand preset wasn’t found.',
+      ...bad({ colors: [], font: 'x', titleWeight: 1, align: 'x', handle: 'x'.repeat(99), outro: 'x'.repeat(99) }), ...bad({ handle: 1, outro: 1 }), ...(validateBrandData(null).ok ? [] : ['Reload the page and try again.']),
+      'Closing line', 'Handle', 'Logo',
+    ]);
+    for (const lang of ['ko', 'ja'] as const) expect([...lines].filter((s) => !CATALOGS[lang][s]), lang).toEqual([]);
+  });
+});

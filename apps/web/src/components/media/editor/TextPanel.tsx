@@ -2,7 +2,7 @@
 // 고른 글자의 Content(바인딩 · 직접 쓴 글) · Style(굵기 · 크기 · 색 · 정렬) · Place(자리 · X/Y · 줄 수 · 불투명도) · Time(나타나는 때 · 길이 · 페이드).
 // 모두 dispatch(op) — 되돌리기 한 단계 · 자동 저장. 글자는 evaluate()가 정하니 미리보기와 내보내기가 같다
 import { Heading1, Heading2, List, Megaphone, Trash2, Type, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Button, IconButton, NativeSelect, Textarea } from 'ultima-ds';
 import { TEXT_EDIT_CONFIG, TEXT_PLACES, TEXT_PRESET_IDS, type TextPlace, type TextPresetId } from '@api/lib/media-editor-text-config';
 import {
@@ -15,6 +15,7 @@ import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { NumberField, Row, Section } from './fields';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
+import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import { clock } from './time';
 import '@/styles/media-editor-text.css';
 
@@ -52,6 +53,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [focusWords, setFocusWords] = useState(false);
+  const brands = useContext(BrandContext);
   const list = textClips(s);
   const sel = selection?.kind === 'clip' ? list.find((x) => x.c.id === selection.id) ?? null : null;
   // 거절된 편집은 편집기가 알린다 (dispatch가 알림을 띄운다) — 여기서는 dispatch 밖에서 계산한 것(더하기)만 알린다
@@ -102,6 +104,11 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
           </ul>
         ) : <p className="lf-caption" style={{ margin: 0 }}>{t('No text in this video yet.')}</p>}
       </Section>
+      {brands && (
+        <Section id="txt-brand" title={t('Brand')}>
+          <BrandApply snapshot={s} compact={compact} run={(f) => { const r = f(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot }); return r; }} />
+        </Section>
+      )}
     </div>
   );
 }

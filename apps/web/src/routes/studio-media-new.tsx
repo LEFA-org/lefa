@@ -37,7 +37,7 @@ export const workState = (t: T, w: Pick<MediaWork, 'status' | 'visibility' | 've
 
 export default function NewMedia() {
   const d = useLoaderData<typeof clientLoader>();
-  if (d.mode === 'wizard' && d.wizard) return <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} /></ForWork>; // Media Lab v2 (MLS02)
+  if (d.mode === 'wizard' && d.wizard) return <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} /></ForWork>; // Media Lab v2 (MLS02)
   return d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />;
 }
 

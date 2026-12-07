@@ -12,6 +12,8 @@ import { useRouter, useSearchParams } from '@/lib/navigation';
 import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, modelContentError, modelFileError, modelTitle, templateOf, uploadKindOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { LogoPick } from '@/components/media/LogoPick';
+import { BrandPick } from '@/components/media/BrandPresets';
+import type { BrandPreset } from '@api/lib/media-brands';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 import { uploadForm, type Picked } from '@/lib/media/upload';
 
@@ -38,7 +40,7 @@ const SHOWN_ASPECTS: MediaProjectAspect[] = ['9:16', '4:5', '1:1', '16:9'];
 const toPicked = (file: File): Picked => { const k = uploadKindOf(file); return { file, kind: k.ok ? k.kind : file.type.startsWith('video/') ? 'video' : 'image' }; };
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
-export function NewProject({ works, samples }: { works: WizardWork[]; samples: Sample[] }) {
+export function NewProject({ works, samples, brands = [] }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[] }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const usable = works.filter((w) => w.model !== 'none' || w.photos > 0);
@@ -59,6 +61,8 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
   const [title, setTitle] = useState(''); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [logo, setLogo] = useState<File | null>(null);
+  // "Use brand" (ML-105): 고르지 않음('') 또는 내 프리셋
+  const [brandId, setBrandId] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
   // 휴대폰 · 태블릿은 영상을 720p까지 만든다 (내보내기의 capability 결론과 같은 규칙) — 미리 한 줄로. 서버가 그린 HTML과 어긋나지 않게 그린 뒤에 본다
@@ -103,7 +107,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
       }
       if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
       if (logo) { form ??= new FormData(); form.append('logo', logo); }
-      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title }, form);
+      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title, ...(brandId ? { brandId } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
       router.push(`/studio/media/projects/${r.id}/check`);
@@ -268,6 +272,7 @@ export function NewProject({ works, samples }: { works: WizardWork[]; samples: S
               </div>
             </fieldset>
             <LogoPick file={logo} onChange={setLogo} />
+            <BrandPick brands={brands} value={brandId} onChange={setBrandId} logoPicked={!!logo} />
             <div className="lf-stack" style={{ gap: 8 }}>
               <b>{t('Template')}</b>
               <div className="lf-mwiz__tpl">

@@ -111,6 +111,7 @@ export default [
       route('media/projects/:id/export', 'routes/studio-media-project-export.tsx'), // Media Lab v2 내보내기 (MLX01 · MLX02 · MLM04)
       route('media/projects/:id/exports', 'routes/studio-media-project-exports.tsx'), // 이 프로젝트의 결과물 (MLS05)
       route('media/projects/:id/exports/:jobId', 'routes/studio-media-project-job.tsx'), // 작업 (MLS06a ~ d · MLM05)
+      route('media/brands', 'routes/studio-media-brands.tsx'), // 브랜드 프리셋 (ML-105 · IA-14)
       route('media/:jobId', 'routes/studio-media-job.tsx'),
       route('import', 'routes/studio-import.tsx'),
       route('import/new', 'routes/studio-import-new.tsx'),
