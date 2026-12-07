@@ -59,6 +59,8 @@ ORDER.push('99-director'); Object.assign(NEEDS, { '99-director': ['03-signup', '
 ORDER.push('101-quality-check'); Object.assign(NEEDS, { '101-quality-check': ['03-signup', '10-upload-publish'] });
 // Media Lab 엔딩 카드와 정직 규칙 (영상 연출 3.5)
 ORDER.push('102-ending'); Object.assign(NEEDS, { '102-ending': ['03-signup', '10-upload-publish'] });
+// 영상 엔딩의 짧은 주소 /r/<slug> (ML-106)
+ORDER.push('103-short-link'); Object.assign(NEEDS, { '103-short-link': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

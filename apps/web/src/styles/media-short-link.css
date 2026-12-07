@@ -1,0 +1,2 @@
+/* Page not found (영상 엔딩의 짧은 주소 /r/<slug>를 휴대폰에서 친 사람이 내린 작품에서 만나는 화면 — ML-106): 손가락으로 누르는 버튼은 44px */
+@media (pointer: coarse) { .lf-notfound .ult-button { min-height: 44px; } }

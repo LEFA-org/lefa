@@ -110,6 +110,8 @@ export async function buildExport(exportId: string): Promise<void> {
       // Media Lab 퍼널 이벤트 (0059): 내가 한 일의 기록 — 종류 · 날(UTC) · 짧은 보충(형식 · 코드 · 들어온 곳) · 기기/브라우저 묶음. 익명 키 · 유입처는 넣지 않는다
       mediaLabActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       mediaOutputs: await q(sql`select file_name as name, kind, format, bytes::float8 as bytes, created_at, expires_at from media_outputs where owner_id = ${uid} and deleted_at is null and expires_at > now() order by created_at`),
+      // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
+      shortLinks: await q(sql`select sl.slug, sl.work_id, w.title as work_title, sl.created_at from short_links sl join projects w on w.id = sl.work_id where sl.owner_id = ${uid} order by sl.created_at`),
     };
 
     const key = `exports/${uid}/${exportId}.zip`;
@@ -121,7 +123,8 @@ export async function buildExport(exportId: string): Promise<void> {
     const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
     const readme = new ZipPassThrough('README.txt'); zip.add(readme);
     readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab brand presets.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
-      'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n'), true);
+      'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
+      'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n'), true);
     for (const f of files) {
       const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
       if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다

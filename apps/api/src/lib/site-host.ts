@@ -6,5 +6,8 @@ export function siteHost(h: Headers): string {
   try { return new URL(process.env.APP_URL || `http://${h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost'}`).host; } catch { return 'lefa'; }
 }
 
-/** 작품 공개 화면의 주소 (https:// 없이) — 공유 카드와 영상 엔딩이 같은 모양 */
+/** 작품 공개 화면의 주소 (https:// 없이) — 공유 카드 */
 export const workAddress = (host: string, workId: string) => `${host}/projects/${workId}`;
+
+/** 작품의 짧은 주소 (https:// 없이, ML-106) — 영상 엔딩의 주소 줄. /r/<slug>가 작품 화면으로 보낸다 (lib/short-links) */
+export const shortAddress = (host: string, slug: string) => `${host}/r/${slug}`;

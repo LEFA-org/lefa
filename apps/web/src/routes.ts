@@ -41,6 +41,8 @@ export default [
     route('tools/media/templates', 'routes/tools-media-templates.tsx'),
     route('tools/media/templates/:slug', 'routes/tools-media-template.tsx'),
     route('parts/:id', 'routes/part.tsx'),
+    // 영상 엔딩의 짧은 주소 (ML-106): 공개 작품 화면으로 302, 아니면 404
+    route('r/:slug', 'routes/short-link.tsx'),
     route('about', 'routes/about.tsx'),
     route('help', 'routes/help.tsx'),
     route('terms', 'routes/terms.tsx'),
