@@ -70,6 +70,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   social: () => import('./actions/social'),
   studio: () => import('./actions/studio'),
   support: () => import('./actions/support'),
+  'ops-media': () => import('./actions/ops-media'), // Ops › Media (IA-22): staff만 — 작업 취소 · 끊김 · 변환 취소
 };
 
 const app = new Hono();
