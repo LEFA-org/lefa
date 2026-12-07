@@ -53,6 +53,8 @@ ORDER.push('97-frame-composition'); Object.assign(NEEDS, { '97-frame-composition
 ORDER.push('98-front-picker'); Object.assign(NEEDS, { '98-front-picker': ['03-signup', '10-upload-publish'] });
 // 영상 연출: 스타일 여섯 개 (Quick Create Style 줄 · 편집기 Scene 패널)
 ORDER.push('100-style'); Object.assign(NEEDS, { '100-style': ['03-signup', '10-upload-publish'] });
+// 영상 연출: 디렉터 (샷 계획 · 디테일 고르기 — 계획 3.2)
+ORDER.push('99-director'); Object.assign(NEEDS, { '99-director': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

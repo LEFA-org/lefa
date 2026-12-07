@@ -88,3 +88,32 @@ export const STYLE_CONFIG: {
   },
   },
 };
+/**
+ * 디렉터 (계획 3.2 — media-scene/director.ts): 샷 계획 · 관심 영역(디테일) 고르기 · focus 카메라. 모두 TBD — 사람이 정하지 않은 임시값.
+ * 레시피의 초는 문서 5장 그대로(A 18 · D 15 · E 25 · C 22초)이고 director.ts에 있다 — 길이가 다르면 같은 비율로 늘이고 줄인다
+ */
+export const DIRECTOR_CONFIG = {
+  /** 전체 컷의 orbit: 초당 각도, 컷 하나의 최소 · 최대 (도). 문서: 2~4초에 15~35° */
+  orbit: { degPerSecond: 7, minDeg: 15, maxDeg: 35 },
+  /**
+   * focus(디테일) 카메라: 컷 동안 도는 각 (도, 문서 15~35°)과 밀고 들어가는 정도 (5~12%). fill = 가장 가까운 끝에서 묶음이 안전영역을 채우는 비율 —
+   * 멀리서 시작하는 첫 프레임도 fill.min(0.70) 아래로 내려가지 않게 전체 컷 목표(0.80)보다 조금 크게
+   */
+  focus: { degPerSecond: 7, minDeg: 15, maxDeg: 35, push: 0.08, elevationDeg: 22, fill: 0.83 },
+  /** 부품 묶음 상자는 부품 원점으로 잰다 — 부품 크기만큼 넓힌다 (mm, 1.5스터드쯤 · 작은 모델은 모델 대각선의 padFraction까지) */
+  groupPadMm: 12, padFraction: 0.05,
+  /** 디테일 후보: 이보다 부품이 적거나, 모델의 이 비율보다 많거나, 묶음 상자 대각선이 모델의 이 비율보다 크거나, 가시성(알 때)이 이보다 낮으면(안에 숨은 부품) 디테일이 아니다 */
+  candidate: { minParts: 3, maxShare: 0.4, maxSize: 0.6, minVisibility: 0.2 },
+  /** 조립 단계 묶음은 서로 가까운 부품끼리 나눈다: 원점 사이가 모델 대각선의 이 비율 안이면 같은 곳 */
+  clusterGap: 0.15,
+  /** 점수의 무게 (합 1): 바깥쪽(실루엣 — analysis.json 가시성, 없으면 가운데에서 떨어진 정도) · 높이 끝 · 색 대비(모델의 주된 색과) · 부품 밀도 */
+  weights: { outer: 0.35, height: 0.2, contrast: 0.25, density: 0.2 },
+  /** 고른 디테일끼리 떨어진 거리의 최소 (모델 상자 대각선에 대한 비율) */
+  minSeparation: 0.25,
+  /** 디테일을 정면 쪽 3/4에서 보는 경우: 묶음이 모델 가운데에서 가로로 이 비율(모델 폭의)보다 가까울 때 */
+  centreYawFraction: 0.1,
+  /** 카메라가 모델 상자 안으로 들어가면 고도를 이만큼씩 올려 본다 (도, 최대) */
+  liftDeg: { step: 12, max: 70 },
+  /** 마지막 컷(엔딩)의 짧은 dolly-in */
+  endingPush: 0.05,
+} as const;

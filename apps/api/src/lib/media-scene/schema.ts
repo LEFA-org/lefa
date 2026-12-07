@@ -4,6 +4,7 @@ import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type 
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { safeZoneEdges } from './text';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
+import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
@@ -53,7 +54,7 @@ export type Keyframe = { targetId: string; property: KeyframeProperty; frame: nu
 export const CAMERA_TARGET = 'camera';
 
 // ── 장면 ──
-export const CAMERA_PRESETS = ['orbit', 'zoom', 'dolly', 'pan', 'top', 'fly-through'] as const;
+export const CAMERA_PRESETS = ['orbit', 'zoom', 'dolly', 'pan', 'top', 'fly-through', 'focus'] as const;
 export type CameraPreset = (typeof CAMERA_PRESETS)[number];
 export type CameraPresetOptions = {
   /** 세로 시야각 (도) */
@@ -70,7 +71,15 @@ export type CameraPresetOptions = {
   fill?: number;
   /** dolly · zoom이 밀고 들어가는 정도 (0.08 = 8%) — 선택 필드. 없으면 예전 값 (dolly 1.5배 거리 → 1, zoom 1.35배 FOV → 1) */
   push?: number;
+  /**
+   * focus 프리셋이 바라보는 부품 묶음 (선택 필드 — 계획 3.2 디렉터): targetIds(인스턴스 id · 'submodel:<n>' · 'step:<n>'), 그 묶음의 상자(부품 원점 + 여유, mm),
+   * 보는 방위각(도 — null이면 영웅 각도). 상자는 만들 때 모델에서 잰 값이다. 없으면 focus는 모델 전체를 본다
+   */
+  focus?: CameraFocus;
+  /** 시작 방위각을 영웅 각도(heroAzimuth)에서 이만큼 돌린다 (도, 선택 필드 — 디렉터의 정면 · 반대쪽 3/4 컷). 정면을 바꾸면 같이 돈다 */
+  yawOffsetDeg?: number;
 };
+export type CameraFocus = { targetIds: string[]; box: Bounds; yawDeg: number | null };
 export const DEFAULT_CAMERA_OPTIONS: CameraPresetOptions = { fov: 35, easing: 'ease-in-out', turnDeg: 180, elevationDeg: 15, margin: 1.15 };
 /** keyframes가 비어 있으면 preset과 실제 모델 상자로 그때그때 경로를 만든다 (모델 버전이 바뀌어도 프레이밍이 맞다). 편집하면 keyframes로 굳힌다 */
 export type CameraTrack = { preset: CameraPreset | null; options: CameraPresetOptions; keyframes: Keyframe[] };
@@ -207,7 +216,14 @@ export type ProjectSnapshot = {
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
  * style = 고른 스타일 (계획 3.3 — ./style). 없거나 null = 스타일 없음 (템플릿 모습 그대로)
  */
-export type ProjectDirection = { frontYawDeg: number | null; style?: StyleSlug | null };
+export type ProjectDirection = {
+  frontYawDeg: number | null;
+  style?: StyleSlug | null;
+  /** 디렉터의 샷 계획 (계획 3.2 — ./director). 디렉터 템플릿으로 만든 프로젝트만. 장면을 고쳐도 기록으로 남는다 */
+  shots?: DirectorShot[];
+  /** 디테일 칸마다 고른 부품 묶음 (Quick Create "Detail spots") */
+  poi?: DirectorSpot[];
+};
 
 // ── 검증 ──
 export type Issue = { path: string; code: IssueCode; severity: 'error' | 'warning'; message: string };
@@ -303,6 +319,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       c.num(`${p}.cameraTrack.options.turnDeg`, o.turnDeg, { min: -1080, max: 1080 }); c.num(`${p}.cameraTrack.options.elevationDeg`, o.elevationDeg, { min: -89, max: 89 }); c.num(`${p}.cameraTrack.options.margin`, o.margin, { min: 1, max: 4 });
       if (o.fill !== undefined) c.num(`${p}.cameraTrack.options.fill`, o.fill, { min: 0.3, max: 0.95 });
       if (o.push !== undefined) c.num(`${p}.cameraTrack.options.push`, o.push, { min: 0, max: 1 });
+      if (o.yawOffsetDeg !== undefined) c.num(`${p}.cameraTrack.options.yawOffsetDeg`, o.yawOffsetDeg, { min: -360, max: 360 });
+      if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
     }
     checkKeyframes(c, `${p}.cameraTrack.keyframes`, t.keyframes, dur);
     if (Array.isArray(t.keyframes)) t.keyframes.forEach((k: Obj, i) => { if (k && (k.targetId !== CAMERA_TARGET || k.property !== 'pose')) c.err(`${p}.cameraTrack.keyframes[${i}]`, 'type', 'camera keyframes are pose keyframes on "camera"'); });
@@ -410,6 +428,8 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     const d = x.direction;
     c.nullable(d.frontYawDeg, () => c.num('direction.frontYawDeg', d.frontYawDeg, { min: -180, max: 180 }));
     if (d.style !== undefined) c.nullable(d.style, () => c.oneOf('direction.style', d.style, STYLE_SLUGS));
+    if (d.shots !== undefined && !validShots(d.shots)) c.err('direction.shots', 'type', 'expected a shot plan');
+    if (d.poi !== undefined && !validSpots(d.poi)) c.err('direction.poi', 'type', 'expected detail spots');
   }
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;

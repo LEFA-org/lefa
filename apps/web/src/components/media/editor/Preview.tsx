@@ -29,7 +29,8 @@ type Props = {
   safeZone: boolean; grid: boolean;
   /** 휴대폰: 상자 높이를 화면 높이의 이 비율까지 */
   maxHeightVh?: number;
-  onModel?: (bounds: Bounds | null) => void;
+  /** 모델 상자와 모델 정보 (불러온 뒤 · 없어지면 null) — 템플릿 바꾸기가 디렉터 템플릿의 디테일을 고를 때 */
+  onModel?: (bounds: Bounds | null, info?: ModelInfo | null) => void;
   /** 재생 중이면 소리를 낸다 (MLE05) */
   playing?: boolean;
   /** 있으면 글자 상자를 끌어 옮긴다 (MLE04) */
@@ -74,7 +75,8 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         m.viewer.controls.enabled = false; m.viewer.autoRotate = false; // 카메라는 장면이 정한다 (뷰포트 도구가 켤 때만 끈다)
         // 내보내기와 같은 모델 정보 (modelInfoOf) — 같은 프레임 = 같은 그림. 부품 이름은 고른 부품 표시용
         const names = new Map((parts?.instances ?? []).map((i) => [i.id, parts?.parts?.[i.part]?.name ?? '']));
-        loaded.current = m; setModel({ loaded: m, info: modelInfoOf(m.bounds, parts?.instances ?? []), names }); setState('ready'); onModel?.(m.bounds);
+        const info = modelInfoOf(m.bounds, parts?.instances ?? [], m.extras);
+        loaded.current = m; setModel({ loaded: m, info, names }); setState('ready'); onModel?.(m.bounds, info);
       } catch (e) {
         if (!gone && !(e instanceof DOMException && e.name === 'AbortError')) setState('error');
       }

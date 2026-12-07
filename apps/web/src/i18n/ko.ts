@@ -73,3 +73,6 @@ Object.assign(ko, mediaDirection);
 // Media Lab v2 영상 연출: 스타일
 import { mediaStyle } from './ko/media-style';
 Object.assign(ko, mediaStyle);
+// Media Lab v2 영상 연출: 디렉터 템플릿 · 디테일 고르기
+import { mediaDirector } from './ko/media-director';
+Object.assign(ko, mediaDirector);

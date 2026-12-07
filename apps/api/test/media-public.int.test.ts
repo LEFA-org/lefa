@@ -40,9 +40,9 @@ describe.skipIf(!url)('media lab v2 public pages', () => {
     expect((await load('root', '/')).body.data.mediaV2).toBe(true);
   });
 
-  it('the four templates have the agreed slugs, purposes and scene lengths', () => {
-    expect(tpl.MEDIA_TEMPLATES.map((x) => x.slug)).toEqual(['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light']);
-    expect(tpl.MEDIA_TEMPLATES.map((x) => x.purpose)).toEqual(['showcase', 'build', 'instructions', 'technical']);
+  it('the four templates and the four director recipes have the agreed slugs, purposes and scene lengths', () => {
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.slug)).toEqual(['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview']);
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.purpose)).toEqual(['showcase', 'build', 'instructions', 'technical', 'showcase', 'showcase', 'showcase', 'build']);
     for (const x of tpl.MEDIA_TEMPLATES) {
       expect(x.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(x.durationS);
       expect(x.aspects.length).toBeGreaterThan(0);
@@ -72,7 +72,7 @@ describe.skipIf(!url)('media lab v2 public pages', () => {
       expect(intro.body.data.v2.templates.map((x: { slug: string }) => x.slug)).toEqual(tpl.MEDIA_TEMPLATES.map((x) => x.slug));
       const list = await load('tools-media-templates', '/tools/media/templates', {}, as);
       expect(list.status).toBe(200);
-      expect(list.body.data.templates).toHaveLength(4);
+      expect(list.body.data.templates).toHaveLength(tpl.MEDIA_TEMPLATES.length);
       for (const x of tpl.MEDIA_TEMPLATES) {
         const d = await load('tools-media-template', `/tools/media/templates/${x.slug}`, { slug: x.slug }, as);
         expect(d.status).toBe(200);

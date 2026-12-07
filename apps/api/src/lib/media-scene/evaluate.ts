@@ -16,9 +16,16 @@ import type { MediaFit } from './schema';
 import { lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 
-/** 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4 */
-export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null };
-export type ModelInfo = { bounds: Bounds; instances: ModelInstanceInfo[] };
+/**
+ * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
+ * color = LDraw 색 코드 (ModelInfo.colors), part = ModelInfo.parts의 칸 — 디렉터의 디테일 고르기(./director)만 읽는다
+ */
+export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null; color?: number | null; part?: number | null };
+/** parts.json의 색 · 부품 종류 · 서브모델 표와 analysis.json의 가시성 (인스턴스 id → 0..1). 모두 선택 — 없으면 디렉터가 그 점수를 건너뛴다 */
+export type ModelColorInfo = { code: number; name: string; rgb: string; alpha?: number | null };
+export type ModelPartInfo = { designation: string; name: string; category?: string };
+export type ModelExtras = { colors?: readonly ModelColorInfo[]; parts?: readonly ModelPartInfo[]; submodels?: readonly { id: number; name: string }[]; visibility?: Readonly<Record<string, number>> | null };
+export type ModelInfo = { bounds: Bounds; instances: ModelInstanceInfo[] } & ModelExtras;
 export type EvalContext = {
   /** 모델 자산 id → 모델 정보. 없으면 카메라는 기본 상자로, 부품 애니메이션은 없음 */
   models?: Record<string, ModelInfo>;
@@ -32,8 +39,12 @@ export type EvalContext = {
  * 불러온 모델(parts.json 부품 그대로) → 평가에 쓰는 모델 정보. 편집기 미리보기 · Quick · 내보내기가 모두 이것으로 만든다 —
  * 같은 부품 · 같은 순서 · 같은 칸이라 같은 프레임이 같은 그림이 된다 (test/media-scene-viewport)
  */
-export function modelInfoOf(bounds: Bounds, instances: readonly ModelInstanceInfo[]): ModelInfo {
-  return { bounds, instances: instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform ?? null })) };
+export function modelInfoOf(bounds: Bounds, instances: readonly ModelInstanceInfo[], extras: ModelExtras = {}): ModelInfo {
+  return {
+    bounds, instances: instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform ?? null, color: i.color ?? null, part: i.part ?? null })),
+    ...(extras.colors ? { colors: extras.colors } : {}), ...(extras.parts ? { parts: extras.parts } : {}), ...(extras.submodels ? { submodels: extras.submodels } : {}),
+    ...(extras.visibility ? { visibility: extras.visibility } : {}),
+  };
 }
 
 /** 모델 정보가 없을 때 쓰는 상자 (mm, 32 × 40 × 32 스터드쯤) */
@@ -95,9 +106,20 @@ const position = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transf
 /** 모델 전체를 가리키는 대상 id (X-ray 키프레임처럼 대상이 꼭 있어야 하는 곳에서 — ML-102) */
 export const ALL_PARTS = '*';
 
+const single = new WeakMap<ModelInfo, Map<string, ModelInstanceInfo[]>>();
 /** 대상 → 인스턴스 (빈 목록 · ALL_PARTS = 전체, 'submodel:<n>' = 그 서브모델, 'step:<n>' = 그 조립 단계의 부품) */
 export function resolveTargets(model: ModelInfo, targetIds: string[]): ModelInstanceInfo[] {
   if (!targetIds.length || targetIds.includes(ALL_PARTS)) return model.instances;
+  // 대상 하나(숨기기 키프레임 하나 = 단계 하나)는 프레임마다 불린다 — 모델마다 기억한다
+  if (targetIds.length === 1) {
+    let m = single.get(model); if (!m) { m = new Map(); single.set(model, m); }
+    const hit = m.get(targetIds[0]!); if (hit) return hit;
+    const list = matchTargets(model, targetIds); m.set(targetIds[0]!, list);
+    return list;
+  }
+  return matchTargets(model, targetIds);
+}
+function matchTargets(model: ModelInfo, targetIds: string[]): ModelInstanceInfo[] {
   const ids = new Set(targetIds);
   const subs = new Set(targetIds.filter((t) => t.startsWith('submodel:')).map((t) => Number(t.slice(9))));
   const steps = new Set(targetIds.filter((t) => t.startsWith('step:')).map((t) => Number(t.slice(5))));
@@ -321,10 +343,12 @@ function motionBounds(scene: Scene, bounds: Bounds): Bounds {
  * 예전 장면은 방위각만 (정면을 고르지 않았으면 예전과 같은 35°)
  */
 export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraFraming {
-  const azimuthDeg = heroAzimuth(snapshot);
   const o = scene.cameraTrack.options;
-  if (o.fill === undefined || scene.kind !== 'model') return { azimuthDeg };
-  const fitBounds = motionBounds(scene, bounds);
+  // focus(디테일): 그 묶음의 상자를 그 묶음 쪽에서 — 채우는 비율은 fill(없으면 기본 목표)
+  const focus = scene.cameraTrack.preset === 'focus' && scene.kind === 'model' ? o.focus ?? null : null;
+  const azimuthDeg = focus?.yawDeg ?? heroAzimuth(snapshot) + (o.yawOffsetDeg ?? 0);
+  if ((o.fill === undefined && scene.cameraTrack.preset !== 'focus') || scene.kind !== 'model') return { azimuthDeg };
+  const fitBounds = focus ? focus.box : motionBounds(scene, bounds);
   const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds).map((x) => x.box), projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg)));
   return { azimuthDeg, region, fitBounds };
 }

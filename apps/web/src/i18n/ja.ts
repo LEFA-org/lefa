@@ -73,3 +73,6 @@ Object.assign(ja, mediaDirection);
 // Media Lab v2 映像の演出: スタイル
 import { mediaStyle } from './ja/media-style';
 Object.assign(ja, mediaStyle);
+// Media Lab v2 映像の演出: ディレクターテンプレート · ディテールの選択
+import { mediaDirector } from './ja/media-director';
+Object.assign(ja, mediaDirector);

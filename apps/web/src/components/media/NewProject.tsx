@@ -9,7 +9,7 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, TEMPLATES, TITLE_MAX, modelContentError, modelFileError, modelTitle, templateOf, uploadKindOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, DIRECTOR_TEMPLATES, TEMPLATES, TITLE_MAX, modelContentError, modelFileError, modelTitle, templateOf, uploadKindOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { LogoPick } from '@/components/media/LogoPick';
 import { BrandPick } from '@/components/media/BrandPresets';
@@ -56,6 +56,9 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
   const [dragging, setDragging] = useState(false);
   // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿의 목적을 골라 둔다. 모르는 slug면 Showcase
   const [purpose, setPurpose] = useState<MediaPurpose>(() => { const p = templateOf((sp.get('template') ?? '').replace(/-/g, '_')).purpose; return p === 'blank' ? 'showcase' : p; });
+  // 디렉터 템플릿(Hero Reveal 등)을 골라 왔으면 그 목적일 때만 그 템플릿으로 만든다 — 목적을 바꾸면 목적의 기본 템플릿
+  const urlTemplate = (sp.get('template') ?? '').replace(/-/g, '_');
+  const director = Object.hasOwn(DIRECTOR_TEMPLATES, urlTemplate) && DIRECTOR_TEMPLATES[urlTemplate]!.purpose === purpose ? { slug: urlTemplate, ...DIRECTOR_TEMPLATES[urlTemplate]! } : null;
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(''); const touched = useRef(false);
@@ -107,7 +110,7 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
       }
       if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
       if (logo) { form ??= new FormData(); form.append('logo', logo); }
-      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title, ...(brandId ? { brandId } : {}) }, form);
+      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title, ...(brandId ? { brandId } : {}), ...(director ? { template: director.slug } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
       router.push(`/studio/media/projects/${r.id}/check`);
@@ -277,7 +280,7 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
               <b>{t('Template')}</b>
               <div className="lf-mwiz__tpl">
                 <span className="lf-mwiz__thumb">{cover ? <img src={cover} alt="" /> : <Box size={18} aria-hidden />}</span>
-                <span className="lf-stack" style={{ gap: 2 }}><b>{t(TEMPLATES[purpose].name)}</b><span className="lf-caption">{t(PURPOSE[purpose][0])} · {t('about {n} s', { n: duration })}</span></span>
+                <span className="lf-stack" style={{ gap: 2 }}><b>{t(director?.name ?? TEMPLATES[purpose].name)}</b><span className="lf-caption">{t(PURPOSE[purpose][0])} · {t('about {n} s', { n: duration })}</span></span>
                 <Button size="sm" variant="ghost" onClick={() => goStep(2)}>{t('Change')}</Button>
               </div>
             </div>

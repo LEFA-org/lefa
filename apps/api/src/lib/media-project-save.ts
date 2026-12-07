@@ -13,16 +13,19 @@ import { templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
   MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, emptySnapshot, forgetAsset, migrateSnapshot, validateSnapshot,
-  type AssetRef, type Issue, type MediaTemplateSlug, type ProjectSnapshot,
+  type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
 import { applyBrand } from './media-scene/brand';
+import { directorModelOf } from './media-director-model';
 
 type Exec = Pick<typeof db, 'execute'>;
 type Row = Record<string, unknown>;
 
 /** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
-export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'>; modelAssetId: string | null; creator: string | null };
+export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'>; modelAssetId: string | null; creator: string | null;
+  /** 디렉터 템플릿만: 모델 버전 패키지에서 읽은 모델 정보 (디테일 고르기). 없으면 디테일 없이 */
+  model?: ModelInfo | null };
 
 const TEMPLATE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
 /** media-project-config의 'cinematic_reveal' → media-scene의 'cinematic-reveal'. 모르는 것 · 'blank'는 null */
@@ -47,7 +50,7 @@ export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
   return r.ok ? r.snapshot : base;
 }
 
-function templateSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
+function templateSnapshot({ project: p, modelAssetId, creator, model }: SnapshotSeed): ProjectSnapshot {
   const hasModel = !!modelAssetId && p.model?.state === 'ready';
   // 로고는 장면이 아니라 얹는 그림 (템플릿의 로고 자리). 사진이 없으면 영상이 장면이 된다 — 영상만 있는 프로젝트도 빈 장면이 아니다
   const logo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role === 'logo')?.id ?? null;
@@ -61,6 +64,7 @@ function templateSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): 
     return buildProjectFromTemplate(slug, {
       aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, videos, logoAssetId: logo, musicAssetId: music,
       title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: p.model?.steps ?? false,
+      ...(hasModel && model ? { model } : {}),
     }).snapshot;
   }
   const s = emptySnapshot({ aspect: p.aspect, seconds, work: { title: p.title, creator, partCount: p.model?.parts ?? null } });
@@ -80,7 +84,12 @@ async function seedOf(project: ProjectDetail, ownerId: string, x: Exec): Promise
   const [r] = await x.execute(sql`select (select a.id from media_project_assets a where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1) as model_asset,
     coalesce((select pf.display_name from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id join profiles pf on pf.user_id = pr.owner_id
       where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1), (select display_name from profiles where user_id = ${ownerId})) as creator`) as unknown as Row[];
-  return { project, modelAssetId: (r?.model_asset as string | null) ?? null, creator: (r?.creator as string | null) ?? null };
+  const modelAssetId = (r?.model_asset as string | null) ?? null;
+  // 디렉터 템플릿은 디테일을 고르려고 모델 패키지를 읽는다 (다른 템플릿은 읽지 않는다)
+  const slug = sceneTemplateSlug(project.template);
+  const director = !!slug && !!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director && project.model?.state === 'ready';
+  const model = director ? await directorModelOf(project.model?.revisionId ?? null, x) : null;
+  return { project, modelAssetId, creator: (r?.creator as string | null) ?? null, ...(model ? { model } : {}) };
 }
 
 export type LoadedSnapshot = { project: ProjectDetail; snapshot: ProjectSnapshot; revision: number; stored: boolean;

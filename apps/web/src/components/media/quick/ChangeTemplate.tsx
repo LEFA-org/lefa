@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Button, Dialog } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
 import { findStyle, previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
-import { findTemplate, type MediaTemplateSlug, type ProjectSnapshot, type TemplatePart } from '@api/lib/media-scene';
+import { findTemplate, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot, type TemplatePart } from '@api/lib/media-scene';
 
 const PART_NAME: Record<TemplatePart, string> = {
   text: 'text', overlays: 'pictures on top', music: 'music', assets: 'photos and model', 'work-info': 'work name and creator', aspect: 'format', length: 'length',
@@ -13,12 +13,14 @@ const PART_NAME: Record<TemplatePart, string> = {
 };
 const list = (t: T, parts: TemplatePart[]) => new Intl.ListFormat(t.locale, { type: 'conjunction' }).format(parts.map((p) => t(PART_NAME[p])));
 
-export function ChangeTemplateDialog({ snapshot, target, changes, hasBuildSteps, onCancel, onSwitch, onCopyFirst }: {
+export function ChangeTemplateDialog({ snapshot, target, changes, hasBuildSteps, model = null, onCancel, onSwitch, onCopyFirst }: {
   snapshot: ProjectSnapshot; target: MediaTemplateSlug | 'blank' | null; changes: number; hasBuildSteps: boolean;
+  /** 불러온 모델 정보 — 디렉터 템플릿은 이것으로 디테일을 고른다 (없으면 디테일 없이) */
+  model?: ModelInfo | null;
   onCancel: () => void; onSwitch: (next: ProjectSnapshot) => void; onCopyFirst: (next: ProjectSnapshot) => Promise<void>;
 }) {
   const t = useT(); const [copying, setCopying] = useState(false);
-  const r = useMemo(() => (target ? previewTemplateSwitchStyled(snapshot, target, { hasBuildSteps }) : null), [snapshot, target, hasBuildSteps]);
+  const r = useMemo(() => (target ? previewTemplateSwitchStyled(snapshot, target, { hasBuildSteps, model }) : null), [snapshot, target, hasBuildSteps, model]);
   const tpl = target && target !== 'blank' ? findTemplate(target) : null;
   if (!r || (!tpl && target !== 'blank')) return null;
   const name = tpl ? t(tpl.name) : '';
