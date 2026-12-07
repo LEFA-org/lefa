@@ -149,7 +149,7 @@ function planCamera(plan: ScenePlan, seconds: number): CameraPresetOptions {
 }
 
 // 글자 자리: 안전영역 안 — 제목 · 둘째 줄은 아래, 세부(부품 수 · 진행률)는 위
-const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
+export const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
 const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
 /** 템플릿이 정한 글자색: 어두운 배경엔 흰색, 밝은 배경엔 검정 */
 export const TEMPLATE_TEXT_COLOR = { dark: '#ffffff', light: '#161616' } as const;
@@ -196,7 +196,7 @@ export type TemplateBuildOptions = {
 };
 
 /** 장면 길이 (프레임): 템플릿 비율대로 나누고 끝점을 반올림해 합이 정확히 맞게. 최소 길이를 지킨다 */
-function sceneFrames(t: MediaTemplate, totalS: number, fps: number): number[] {
+export function sceneFrames(t: MediaTemplate, totalS: number, fps: number): number[] {
   const min = minSceneFrames(fps);
   const total = Math.max(secondsToFrames(totalS, fps), min * t.scenes.length);
   let acc = 0; const ends = t.scenes.map((s) => { acc += s.seconds; return Math.round((acc / t.durationS) * total); });

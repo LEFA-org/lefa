@@ -1,6 +1,7 @@
 // Media Lab v2 프로젝트 그래프 (PRD 4.1 · 4.2): 타입 · 검증 · 프레임 도우미. 순수 — 웹 에디터와 내보내기가 같이 쓴다 (서버 전용 import 금지).
 // 시간은 모두 정수 프레임. 장면 안의 카메라 · 애니메이션 프레임은 장면 시작 기준(로컬), 트랙의 클립은 프로젝트 기준(전역)
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
+import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { safeZoneEdges } from './text';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
 
@@ -202,8 +203,11 @@ export type ProjectSnapshot = {
   /** 연출 (계획 3.1 — ./direction). 없으면 정면을 고르지 않았다 — 예전 스냅샷도 그대로 맞다 (판은 그대로) */
   direction?: ProjectDirection;
 };
-/** frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음 */
-export type ProjectDirection = { frontYawDeg: number | null };
+/**
+ * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
+ * style = 고른 스타일 (계획 3.3 — ./style). 없거나 null = 스타일 없음 (템플릿 모습 그대로)
+ */
+export type ProjectDirection = { frontYawDeg: number | null; style?: StyleSlug | null };
 
 // ── 검증 ──
 export type Issue = { path: string; code: IssueCode; severity: 'error' | 'warning'; message: string };
@@ -402,7 +406,11 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   });
   c.nullable(x.templateSlug, () => c.str('templateSlug', x.templateSlug));
   if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
-  if (x.direction !== undefined && c.obj('direction', x.direction)) c.nullable(x.direction.frontYawDeg, () => c.num('direction.frontYawDeg', (x.direction as Obj).frontYawDeg, { min: -180, max: 180 }));
+  if (x.direction !== undefined && c.obj('direction', x.direction)) {
+    const d = x.direction;
+    c.nullable(d.frontYawDeg, () => c.num('direction.frontYawDeg', d.frontYawDeg, { min: -180, max: 180 }));
+    if (d.style !== undefined) c.nullable(d.style, () => c.oneOf('direction.style', d.style, STYLE_SLUGS));
+  }
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;
   const rules = checkSnapshot(snapshot);

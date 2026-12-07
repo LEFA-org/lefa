@@ -21,3 +21,70 @@ export const DIRECTION_CONFIG = {
   /** 글자-모델 겹침 점검: 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 경고. TBD */
   overlap: { samplesPerScene: 8, minFraction: 0.02 },
 } as const;
+
+// ── 스타일 (계획 3.3, 문서 4장): 목적(템플릿)과 따로, 조명 · 배경 · 글자 · 카메라 · 컷 리듬을 함께 바꾸는 규칙 세트. 이름 · 설명 · 적용은 media-scene/style.ts
+/** 스타일 slug (스냅샷 direction.style에 저장되는 값). 이름은 문서의 영어 여섯 개 그대로 (계획 6장 결정 7 — 기본값) */
+export const STYLE_SLUGS = ['premium-product', 'architectural-gallery', 'engineering-showcase', 'playful-build', 'cinematic-diorama', 'instruction-preview'] as const;
+export type StyleSlug = (typeof STYLE_SLUGS)[number];
+type StyleNumbers = {
+  /** 배경 프리셋 (MEDIA_BACKGROUNDS) · 조명 프리셋 (lighting.ts) · 밝기 · 키 라이트 방향 (도, 카메라 기준) */
+  background: 'studio_light' | 'studio_dark' | 'warm_paper' | 'brick_red' | 'sky';
+  lighting: { preset: 'studio-3-point' | 'soft' | 'top' | 'dramatic' | 'flat'; intensity: number; azimuthDeg: number };
+  /** 글자 크기(짧은 변 1080 기준 px) · 굵기. 제목 64–96, 둘째 줄 · 세부 32–48 (문서 3장). 제목 굵기는 브랜드 규칙(brand.ts)과 맞춰 늘 700 */
+  text: { title: { size: number; weight: 700 }; sub: { size: number; weight: 400 | 500 }; detail: { size: number; weight: 400 | 500 } };
+  /** 카메라: orbit 각도 배수 (초당 도), dolly · zoom 밀기 배수, 고도 더하기 (도), 모델이 안전영역을 채우는 비율 (DIRECTION_CONFIG.fill 0.70–0.85 안) */
+  camera: { orbit: number; push: number; elevationDeg: number; fill: number };
+  /** 컷 리듬: 분위기 장면(템플릿에서 모델이 움직이는 조립 · 분해 장면 — style.ts MOOD_SCENES) 길이의 무게, 정보 장면 = 1. 전체 길이 · 장면 최소 길이는 그대로 */
+  moodWeight: number;
+  /** 마지막 장면으로 들어가는 짧은 디졸브 (초). null = 모두 하드 컷 */
+  lastDissolveS: number | null;
+};
+/** 스타일 숫자. 모두 TBD — 사람이 보고 정하지 않은 첫 값 */
+export const STYLE_CONFIG: {
+  styles: Record<StyleSlug, StyleNumbers>;
+  /** 작품으로 스타일 고르기 (suggestStyle): 부품 수가 이보다 적으면 "작은 작품", 이 이상이면 "큰 작품" */
+  suggest: { smallParts: number; largeParts: number };
+  /** 장면 길이가 스타일(또는 템플릿)이 정한 값에서 이 프레임 수 안이면 "손대지 않은 길이"로 본다 (전체 길이 바꾸기의 반올림) */
+  lengthToleranceFrames: number;
+} = {
+  suggest: { smallParts: 300, largeParts: 2000 },
+  lengthToleranceFrames: 2,
+  styles: {
+  // 느린 orbit, 어두운 스튜디오, 림라이트(키 라이트를 옆뒤로)
+  'premium-product': {
+    background: 'studio_dark', lighting: { preset: 'studio-3-point', intensity: 1.1, azimuthDeg: 60 },
+    text: { title: { size: 80, weight: 700 }, sub: { size: 34, weight: 400 }, detail: { size: 36, weight: 400 } },
+    camera: { orbit: 0.7, push: 0.8, elevationDeg: 0, fill: 0.82 }, moodWeight: 0.9, lastDissolveS: null,
+  },
+  // 정면 · 사선, 수직을 지키는 낮은 고도, 부드러운 주광
+  'architectural-gallery': {
+    background: 'studio_light', lighting: { preset: 'soft', intensity: 1, azimuthDeg: 20 },
+    text: { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 38, weight: 400 } },
+    camera: { orbit: 0.8, push: 0.9, elevationDeg: -6, fill: 0.8 }, moodWeight: 0.85, lastDissolveS: null,
+  },
+  // 정적인 측면, 고른 빛, 수치(세부)를 크게
+  'engineering-showcase': {
+    background: 'sky', lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 15 },
+    text: { title: { size: 68, weight: 700 }, sub: { size: 34, weight: 500 }, detail: { size: 44, weight: 500 } },
+    camera: { orbit: 0.5, push: 0.7, elevationDeg: 0, fill: 0.8 }, moodWeight: 1.15, lastDissolveS: null,
+  },
+  // 밝은 배경, 빠른 컷, 절제된 경쾌한 움직임, 큰 제목
+  'playful-build': {
+    background: 'warm_paper', lighting: { preset: 'soft', intensity: 1.15, azimuthDeg: 35 },
+    text: { title: { size: 84, weight: 700 }, sub: { size: 40, weight: 500 }, detail: { size: 40, weight: 500 } },
+    camera: { orbit: 1.25, push: 1.2, elevationDeg: 5, fill: 0.84 }, moodWeight: 0.75, lastDissolveS: null,
+  },
+  // 깊이감 있는 빛, 느린 reveal, 낮은 고도로 규모 대비, 마지막 장면만 짧은 디졸브
+  'cinematic-diorama': {
+    background: 'studio_dark', lighting: { preset: 'dramatic', intensity: 1, azimuthDeg: 45 },
+    text: { title: { size: 88, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 36, weight: 400 } },
+    camera: { orbit: 0.6, push: 0.65, elevationDeg: -5, fill: 0.74 }, moodWeight: 1.2, lastDissolveS: 0.5,
+  },
+  // 안정적 시점(위에서 조금 더), 색이 그대로 보이는 고른 빛, 또렷한 둘째 줄 · 세부
+  'instruction-preview': {
+    background: 'studio_light', lighting: { preset: 'flat', intensity: 1, azimuthDeg: 0 },
+    text: { title: { size: 72, weight: 700 }, sub: { size: 44, weight: 500 }, detail: { size: 48, weight: 500 } },
+    camera: { orbit: 0.5, push: 0.75, elevationDeg: 8, fill: 0.8 }, moodWeight: 0.8, lastDissolveS: null,
+  },
+  },
+};
