@@ -1,6 +1,6 @@
 // Media Lab v2의 빛과 강조 외곽선 (ML-018 · ML-016). 장면 평가기(evaluate)가 정한 빛 목록을 그대로 놓고, 강조할 부품 둘레에 화면 두께가 같은 외곽선을 그린다.
 // 미리보기 · 내보내기가 같은 뷰어로 그리니 여기만 맞으면 화면과 파일이 같다
-import { AlwaysStencilFunc, BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, KeepStencilOp, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector2, type Scene, type WebGLRenderer } from 'three';
+import { AlwaysStencilFunc, BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, KeepStencilOp, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector2, type Material, type Scene, type WebGLRenderer } from 'three';
 import type { Vec3 } from './viewer';
 
 /** media-scene/lighting의 LightRig와 같은 모양 (뷰어는 앱 코드를 모른다) */
@@ -54,11 +54,14 @@ export const outlinePx = (width: number, height: number) => Math.max(OUTLINE_MIN
 
 /** 스텐실 값: 강조한 부품의 실루엣 (외곽선은 그 밖에만 — 유리처럼 비치는 부품도 속이 칠해지지 않는다). 렌더러는 stencil: true */
 export const OUTLINE_STENCIL = 1;
+/** X-ray(ML-102) 부품의 가장자리: 강조 외곽선과 같은 방법, 다른 색 · 다른 스텐실 값 (둘이 함께 있어도 서로 지우지 않는다) */
+export const XRAY_EDGE = new Color('#8fd0ff');
+export const XRAY_STENCIL = 2;
 /** 실루엣 가리개: 색 · 깊이는 쓰지 않고 스텐실만 (가려진 부분도 — 외곽선 자체는 깊이 검사를 받는다). 불투명 차례라 외곽선보다 먼저 그려진다 */
-export function outlineMaskMaterial(): MeshBasicMaterial {
+export function outlineMaskMaterial(stencil = OUTLINE_STENCIL): MeshBasicMaterial {
   return new MeshBasicMaterial({
     colorWrite: false, depthWrite: false, depthTest: false, side: DoubleSide,
-    stencilWrite: true, stencilRef: OUTLINE_STENCIL, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp, stencilZFail: ReplaceStencilOp, stencilFail: ReplaceStencilOp,
+    stencilWrite: true, stencilRef: stencil, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp, stencilZFail: ReplaceStencilOp, stencilFail: ReplaceStencilOp,
   });
 }
 
@@ -66,10 +69,10 @@ export function outlineMaskMaterial(): MeshBasicMaterial {
  * 뒤집은 껍질 외곽선: 부품의 뒷면만, 화면에서 법선 방향으로 outlinePx만큼 밀어 그리고, 실루엣(스텐실) 밖에만 남긴다.
  * 인스턴싱이든 아니든 같은 재질. 두께는 그리기 직전에 렌더러 크기로 맞춘다 (updateOutline)
  */
-export function outlineMaterial(): MeshBasicMaterial {
+export function outlineMaterial(color: Color = OUTLINE_COLOR, stencil = OUTLINE_STENCIL): MeshBasicMaterial {
   const m = new MeshBasicMaterial({
-    color: OUTLINE_COLOR, side: BackSide, toneMapped: false, transparent: true, opacity: 1,
-    stencilWrite: true, stencilWriteMask: 0, stencilRef: OUTLINE_STENCIL, stencilFunc: NotEqualStencilFunc, stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
+    color, side: BackSide, toneMapped: false, transparent: true, opacity: 1,
+    stencilWrite: true, stencilWriteMask: 0, stencilRef: stencil, stencilFunc: NotEqualStencilFunc, stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
   });
   const uniforms = { uOutlinePx: { value: 3 }, uViewport: { value: new Vector2(1, 1) } };
   m.userData.outline = uniforms;
@@ -96,4 +99,14 @@ export function updateOutline(m: MeshBasicMaterial, r: WebGLRenderer) {
   r.getDrawingBufferSize(size);
   u.uViewport.value.set(Math.max(1, size.x), Math.max(1, size.y));
   u.uOutlinePx.value = outlinePx(size.x, size.y);
+}
+
+/**
+ * X-ray 부품의 몸: 원래 재질(색 · 빛 받는 법)을 그대로 복사해 비치게 — 깊이는 쓰지 않아 뒤의 부품이 보인다. 불투명도는 그리는 쪽이 opacity로 정한다.
+ * 인스턴스 색(instanceColor)은 원래처럼 쓴다 (W1A 색 고침: 인스턴스 색 읽기 · 쓰기는 viewer instanceColorAt · setInstanceColor)
+ */
+export function xrayMaterial(base: Material): Material {
+  const m = base.clone();
+  m.transparent = true; m.depthWrite = false; m.opacity = 1;
+  return m;
 }

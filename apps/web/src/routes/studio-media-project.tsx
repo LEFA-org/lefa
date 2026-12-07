@@ -18,6 +18,7 @@ import { ProjectFiles } from '@/components/media/ProjectFiles';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
+import { versionSwitchable } from '@/lib/media/model-version';
 import { useRouter } from '@/lib/navigation';
 import { projectMode, templateOf } from '@api/lib/media-project-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
@@ -100,7 +101,7 @@ export default function MediaProject() {
               <dt>{t('Length')}</dt><dd>{t('{n} s', { n: p.durationS })}</dd>
               <dt>{t('Template')}</dt><dd>{t(tpl.name)}</dd>
               <dt>{t('Started from')}</dt><dd>{projectKindLine(t, { ...p, hasModel: false }).split(' · ')[0]}{p.source === 'sample' ? ` · ${t('Sample')}` : p.source === 'upload' ? ` · ${t('Uploaded model')}` : ''}</dd>
-              {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}</dd></>}
+              {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}{versionSwitchable(p) && <> · <Link href={`/studio/media/projects/${p.id}/model`} className="lf-link" data-testid="use-another-version">{t('Use another version')}</Link></>}</dd></>}
               <dt>{t('Last edited')}</dt><dd>{t.date(p.updatedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
             </dl>
           </section>

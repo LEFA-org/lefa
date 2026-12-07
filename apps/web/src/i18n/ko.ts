@@ -43,3 +43,6 @@ Object.assign(ko, mediaW1a);
 // Media Lab v2 프로젝트 상태 · 진입 · 오류 화면 (W1D)
 import { mediaW1d } from './ko/media-w1d';
 Object.assign(ko, mediaW1d);
+// Media Lab v2 부품 숨기기 · X-ray · 라벨 · 모델 버전 바꾸기 (W3H)
+import { mediaW3h } from './ko/media-w3h';
+Object.assign(ko, mediaW3h);

@@ -43,3 +43,6 @@ Object.assign(ja, mediaW1a);
 // Media Lab v2 プロジェクトの状態 · 入口 · エラー画面 (W1D)
 import { mediaW1d } from './ja/media-w1d';
 Object.assign(ja, mediaW1d);
+// Media Lab v2 パーツを隠す · X線 · ラベル · モデルのバージョン切り替え (W3H)
+import { mediaW3h } from './ja/media-w3h';
+Object.assign(ja, mediaW3h);

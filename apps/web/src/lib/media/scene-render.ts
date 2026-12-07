@@ -8,7 +8,7 @@ import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-c
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { alignX, boxRect, containRect, coverRect, creditLine, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { evaluate, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
 import { loadModel, type LoadedModel } from './model';
@@ -149,6 +149,7 @@ function paintOverlay(c: Ctx, size: Size, o: OverlayState, l: Loaded) {
   c.save(); c.globalAlpha = Math.max(0, Math.min(1, o.opacity));
   if (o.kind === 'text' && o.text) {
     const st = o.textStyle ?? { size: 48, weight: 700 as const, color: '#ffffff', align: 'left' as const };
+    if (o.leader) paintLeader(c, size, o.leader, st.color);
     const px = textPx(st, size);
     c.font = `${st.weight} ${px}px ${FONT}`; c.fillStyle = st.color; c.textAlign = st.align; c.textBaseline = 'top';
     const lines = wrapText(o.text, r.w, (s) => c.measureText(s).width, Math.max(1, Math.floor(r.h / (px * LINE_HEIGHT) + 0.5)) || 1);
@@ -162,6 +163,15 @@ function paintOverlay(c: Ctx, size: Size, o: OverlayState, l: Loaded) {
     if (o.shape === 'ellipse') c.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2); else c.rect(r.x, r.y, r.w, r.h);
     c.fill();
   }
+  c.restore();
+}
+
+/** 라벨의 선 (ML-102): 상자 테두리 → 부품 자리, 끝에 점. 미리보기 LabelLeaders와 같은 점 · 두께(leaderPx) · 글자 색 */
+function paintLeader(c: Ctx, size: Size, l: Leader, color: string) {
+  const px = leaderPx(size); const x = l.to.x * size.width, y = l.to.y * size.height;
+  c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = px.width; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(l.from.x * size.width, l.from.y * size.height); c.lineTo(x, y); c.stroke();
+  c.beginPath(); c.arc(x, y, px.dot, 0, Math.PI * 2); c.fill();
   c.restore();
 }
 
