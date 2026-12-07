@@ -25,7 +25,9 @@ describe('scene transitions', () => {
   });
 
   it('turns a transition on with the default length, keeps the current one, and clamps a picked length', () => {
-    const s = base();
+    // 새 템플릿은 하드 컷 — 지금 길이를 지키는지 보려고 둘째 장면에 디졸브를 넣는다
+    const b0 = base();
+    const s = { ...b0, scenes: b0.scenes.map((x) => (x.id === 'scene-2' ? { ...x, transition: { type: 'cross-dissolve' as const, durationFrames: 15 } } : x)) };
     expect(scene(s, 0).transition.type).toBe('cut');
     expect(transitionFor(s, 'scene-1', 'fade')).toEqual({ type: 'fade', durationFrames: SCENE_PANEL_CONFIG.transitionSeconds * 30 });
     expect(transitionFor(s, 'scene-2', 'slide')).toEqual({ type: 'slide', durationFrames: scene(s, 1).transition.durationFrames });
