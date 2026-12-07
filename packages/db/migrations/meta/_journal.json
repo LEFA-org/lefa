@@ -421,6 +421,13 @@
       "when": 1796601078149,
       "tag": "0059_analytics_media",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796601138149,
+      "tag": "0060_media_outputs",
+      "breakpoints": true
     }
   ]
 }

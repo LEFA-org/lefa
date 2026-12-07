@@ -1400,6 +1400,37 @@ export const mediaProjectAssets = pgTable('media_project_assets', {
   index('media_project_assets_media_idx').on(t.mediaId),
 ]);
 
+// ── Media Lab 결과의 계정 보관 사본 (0060 · ML-027 · API-10 · D-07): 내보낸 파일은 기본으로 만든 기기에만 있고, 주인이 "Save to my account"를 누른 것만 여기 올린다.
+// 주인만 받는다 (GET /api/media/outputs/:id/download). expires_at이 지나면 워커가 줄 · 파일을 지운다. deleted_at = 주인이 지웠다(파일은 바로 지우고, 줄은 워커가 치운다).
+// 프로젝트를 지워도 사본은 기한까지 남는다(media_project_id만 비운다). 한도 · 보관 일수는 apps/api/src/lib/media-outputs-config.ts, 규칙은 lib/media-outputs.ts
+export const mediaOutputs = pgTable('media_outputs', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  mediaProjectId: uuid('media_project_id').references(() => mediaProjects.id, { onDelete: 'set null' }),
+  jobId: uuid('job_id').references(() => mediaJobs.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<'image' | 'video'>().notNull(),
+  format: text('format').notNull(), // png · jpg · mp4 · webm (파일 머리로 확인한 것)
+  aspect: text('aspect').notNull(),
+  width: integer('width'),
+  height: integer('height'),
+  durationMs: integer('duration_ms'), // 영상만
+  bytes: bigint('bytes', { mode: 'number' }).notNull(),
+  // 받을 때의 파일 이름 (프로젝트 이름에서 — 프로젝트를 지워도 남는다)
+  fileName: text('file_name').notNull(),
+  storageKey: text('storage_key').notNull(),
+  sha256: text('sha256').notNull(),
+  createdAt: createdAt(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+}, (t) => [
+  check('media_outputs_kind_check', sql`${t.kind} in ('image', 'video')`),
+  check('media_outputs_bytes_check', sql`${t.bytes} > 0`),
+  index('media_outputs_owner_idx').on(t.ownerId, t.createdAt),
+  index('media_outputs_expires_idx').on(t.expiresAt),
+  // 한 내보내기에 살아 있는 사본은 하나 (지운 뒤에는 다시 올릴 수 있다)
+  uniqueIndex('media_outputs_job_key').on(t.jobId).where(sql`${t.deletedAt} is null`),
+]);
+
 // ── 부품 확인 (S3 · PT01 · PT02): 창작자가 작품의 부품 줄마다 정한 BrickLink 번호 · 색. 줄 키는 모델의 LDraw 부품 번호 + 원래 색 —
 // 버전이 아니라 작품에 붙어서 Litor에서 새 버전이 와도 같은 줄이면 그대로 다시 쓰인다(모델에서 사라진 줄은 "더 이상 모델에 없음"으로 남는다). 모델 파일은 바꾸지 않는다
 export const partOverrides = pgTable('part_overrides', {

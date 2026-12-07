@@ -1,6 +1,7 @@
 // Media Lab v2 · 이 프로젝트의 내보내기 (D4 MLS05 Outputs, /studio/media/projects/:id/exports). 주인만, MEDIA_LAB_V2가 꺼져 있으면 404.
 // 왼쪽은 만든 것 목록(종류 · 비율 · 길이 · 화질 · 날짜), 오른쪽은 고른 것의 미리보기 · 내려받기 · 지우기 · "About this export".
-// 파일은 서버에 없다 — 만든 기기의 브라우저 저장소(lib/media/store)에 MEDIA_CONFIG.keepDays 동안. 지우기는 목록과 이 기기의 파일을 지운다 (이번 달 사용량은 그대로)
+// 파일은 기본으로 만든 기기의 브라우저 저장소(lib/media/store)에 MEDIA_CONFIG.keepDays 동안. 주인이 계정에 보관한 것(saved, ML-027)은 어느 기기에서나 보고 받는다.
+// 지우기는 목록 · 이 기기의 파일 · 계정 사본을 지운다 (이번 달 사용량은 그대로)
 import { Box, Clapperboard, Download, Image as ImageIcon, Pencil, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
@@ -9,6 +10,7 @@ import { mediaDownloaded } from '@/actions/media';
 import { removeExport } from '@/actions/media-export';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
+import { SaveToAccount, downloadSaved, previewUrl, savedLine, whereLine } from '@/components/media/SavedOutput';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
@@ -50,7 +52,7 @@ const statusTag = (t: T, j: MediaJobRow) => j.status === 'ready' ? null : j.stat
   : j.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : <Tag color="neutral" dot>{t('Stopped')}</Tag>;
 
 export default function MediaProjectExports() {
-  const { project: p, jobs } = useLoaderData<typeof clientLoader>();
+  const { project: p, jobs, saved, space } = useLoaderData<typeof clientLoader>();
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast(); const confirm = useConfirm();
   const [local, setLocal] = useState<Map<string, { thumb: string | null; at: number }>>(new Map());
   const [file, setFile] = useState<{ id: string; blob: Blob; url: string } | null>(null);
@@ -70,10 +72,12 @@ export default function MediaProjectExports() {
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
   }, [sel?.id, sel?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const download = () => { if (!sel || !file) return; saveFile(file.blob, fileName(p.title, sel.aspect, sel.format)); void mediaDownloaded(sel.id); };
+  const kept = sel ? saved[sel.id] ?? null : null;
+  const download = () => { if (!sel) return; if (file) saveFile(file.blob, fileName(p.title, sel.aspect, sel.format)); else if (kept) downloadSaved(kept); else return; void mediaDownloaded(sel.id); };
+  const remote = sel && !file && loaded === sel.id && kept ? previewUrl(kept) : null;
   const remove = async () => {
     if (!sel) return;
-    if (!(await confirm({ title: t('Delete this export?'), description: t('It’s removed from this list and from this device. It still counts toward this month’s limit.'), confirmLabel: t('Delete'), cancelLabel: t('Keep it') }))) return;
+    if (!(await confirm({ title: t('Delete this export?'), description: kept ? t('It’s removed from this list, from this device and from your account. It still counts toward this month’s limit.') : t('It’s removed from this list and from this device. It still counts toward this month’s limit.'), confirmLabel: t('Delete'), cancelLabel: t('Keep it') }))) return;
     const r = await removeExport(sel.id);
     if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
     await removeResult(sel.id);
@@ -109,6 +113,7 @@ export default function MediaProjectExports() {
                       <b>{exportKindName(t, j)}</b>
                       <span className="lf-caption lf-clamp1">{[exportLine(j), when(t, j.createdAt)].filter(Boolean).join(' · ')}</span>
                       {j.status !== 'ready' && <span className="lf-row">{statusTag(t, j)}</span>}
+                      {saved[j.id] && <span className="lf-caption lf-clamp1" data-testid="exports-saved">{savedLine(t, saved[j.id]!)}</span>}
                     </span>
                   </Link>
                 </li>
@@ -119,13 +124,15 @@ export default function MediaProjectExports() {
           {sel && (
             <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
               <div className="lf-mxo__stage">
-                {file && sel.kind === 'video' ? <video className="lf-mxo__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
+                {remote && sel.kind === 'video' ? <video className="lf-mxo__media" src={remote} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
+                  : remote ? <img className="lf-mxo__media" src={remote} alt={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
+                  : file && sel.kind === 'video' ? <video className="lf-mxo__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
                   : file ? <img className="lf-mxo__media" src={file.url} alt={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
                   : <span className="lf-mxo__empty" style={{ aspectRatio: sel.aspect.replace(':', ' / ') }}>{local.get(sel.id)?.thumb ?? p.cover ? <img src={(local.get(sel.id)?.thumb ?? p.cover)!} alt="" /> : <Box size={24} aria-hidden />}</span>}
               </div>
-              {sel.status === 'ready' && loaded === sel.id && !file && <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert>}
+              {sel.status === 'ready' && loaded === sel.id && !file && !kept && <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert>}
               <div className="lf-row lf-row--wrap">
-                <Button variant="primary" leadingIcon={<Download size={16} />} disabled={!file} onClick={download} data-testid="exports-download">{t('Download {format}', { format: fmtName(sel.format) })}</Button>
+                <Button variant="primary" leadingIcon={<Download size={16} />} disabled={!file && !kept} onClick={download} data-testid="exports-download">{t('Download {format}', { format: fmtName(sel.format) })}</Button>
                 <LinkButton href={`${project}/edit`} icon={<Pencil size={16} />}>{t('Edit again')}</LinkButton>
                 <Button variant="ghost" leadingIcon={<Trash2 size={16} />} disabled={sel.status === 'rendering'} onClick={remove} data-testid="exports-delete">{t('Delete')}</Button>
               </div>
@@ -135,9 +142,10 @@ export default function MediaProjectExports() {
                   {v2Of(sel).projectRevision != null && <><dt>{t('Made from')}</dt><dd>{t('Project revision {n}', { n: v2Of(sel).projectRevision! })}</dd></>}
                   <dt>{t('Format')}</dt><dd>{[sel.width && sel.height ? `${sel.width} × ${sel.height}` : sel.aspect, sel.kind === 'video' && v2Of(sel).fps ? t('{n} fps', { n: v2Of(sel).fps! }) : null, sel.format === 'mp4' ? 'MP4 (H.264)' : fmtName(sel.format)].filter(Boolean).join(' · ')}</dd>
                   <dt>{sel.kind === 'video' ? t('Length and size') : t('Size')}</dt><dd>{[sel.kind === 'video' && v2Of(sel).seconds != null ? clock(v2Of(sel).seconds!) : null, mb(sel.bytes)].filter(Boolean).join(' · ') || '—'}</dd>
-                  <dt>{t('Where it is')}</dt><dd>{local.has(sel.id) ? t('On this device · kept for {n} days', { n: MEDIA_CONFIG.keepDays }) : t('Not on this device')}</dd>
+                  <dt>{t('Where it is')}</dt><dd data-testid="exports-where">{kept ? whereLine(t, local.has(sel.id), kept) : local.has(sel.id) ? t('On this device · kept for {n} days', { n: MEDIA_CONFIG.keepDays }) : t('Not on this device')}</dd>
                 </dl>
               </section>
+              {sel.status === 'ready' && loaded === sel.id && <SaveToAccount key={sel.id} jobId={sel.id} blob={file?.id === sel.id ? file.blob : null} name={fileName(p.title, sel.aspect, sel.format)} saved={kept} space={space} />}
             </div>
           )}
         </div>

@@ -47,6 +47,7 @@ try {
     });
     for (const id of projectIds) { await remove(`sources/${id}`); await remove(`packages/${id}`); files += 2; }
     for (const key of mediaKeys) { await remove(key); files++; }
+    for (const id of testers) { await remove(`outputs/${id}`); files++; } // 계정에 보관한 Media Lab 결과 (줄은 사용자와 함께 지워졌다)
   }
   let unread = 0; let signedOut = 0;
   if (since) {

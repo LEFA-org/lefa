@@ -1,4 +1,5 @@
-// Media Lab 결과 파일은 서버에 올리지 않는다 — 만든 기기의 브라우저(IndexedDB)에 MEDIA_CONFIG.keepDays 동안 둔다 (MED-12 라이브러리는 미정).
+// Media Lab 결과 파일은 기본으로 서버에 올리지 않는다 — 만든 기기의 브라우저(IndexedDB)에 MEDIA_CONFIG.keepDays 동안 둔다.
+// 주인이 "Save to my account"를 누른 것만 계정에 사본이 생긴다 (components/media/SavedOutput · api lib/media-outputs).
 // 목록의 내려받기 · 작은 그림은 여기서. 다른 기기 · 지운 브라우저에서는 "이 기기에 없음"
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 
@@ -50,6 +51,5 @@ export function saveFile(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-/** 파일 이름: 작품 이름-비율.확장자 */
-export const fileName = (title: string, aspect: string, format: string) =>
-  `${title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'lefa-media'}-${aspect.replace(':', 'x')}.${format}`;
+/** 파일 이름: 작품 이름-비율.확장자 (계정에 보관한 사본도 같은 이름 — media-outputs-config) */
+export { mediaFileName as fileName } from '@api/lib/media-outputs-config';

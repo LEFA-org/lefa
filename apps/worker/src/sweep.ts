@@ -9,6 +9,7 @@ import { sweepImports } from '../../api/src/lib/import/run';
 import { sweepIdempotencyKeys } from '../../api/src/lib/idempotency';
 import { sweepRateHits } from '../../api/src/lib/limits';
 import { sweepRefusedSyncs } from '../../api/src/lib/refused-syncs';
+import { sweepOutputs } from '../../api/src/lib/media-outputs';
 
 const QUIET_MS = 15 * 60_000; // 이보다 오래 그대로면 멈춘 것으로 본다
 
@@ -39,6 +40,7 @@ export async function sweep(db: Db, now = Date.now()): Promise<{ requeued: numbe
   await sweepExports();
   await sweepImports(); // 가져오기 임시 파일 보존 기간
   await sweepRefusedSyncs(); // 30일 지난 거절된 Sync 기록 (PT05)
+  await sweepOutputs(); // 기한이 지났거나 주인이 지운 Media Lab 보관 사본 (줄 · 파일)
   await backfillSteps(db);
   return { requeued: stuck.length, removed };
 }

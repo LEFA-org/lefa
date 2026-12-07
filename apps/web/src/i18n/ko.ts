@@ -46,3 +46,6 @@ Object.assign(ko, mediaW1d);
 // Ops › Funnel · Media Lab (W2-1)
 import { mediaW2a } from './ko/media-w2a';
 Object.assign(ko, mediaW2a);
+// Media Lab · 결과를 계정에 보관하기 (W2B)
+import { mediaW2b } from './ko/media-w2b';
+Object.assign(ko, mediaW2b);

@@ -30,6 +30,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_POR
   LITOR_UI_ENABLED: env.E2E_LITOR_UI === '0' ? '' : '1',
   // Media Lab v2(프로젝트 · MEDIA_LAB_V2)는 기본으로 숨기지만 E2E는 켜고 돈다 (65). 꺼진 모습은 E2E_MEDIA_V2=0으로 65 시나리오만 돌려 본다
   MEDIA_LAB_V2: env.E2E_MEDIA_V2 === '0' ? '' : '1',
+  // 계정에 보관하는 Media Lab 결과의 한 사람 전체 크기 (기본 1 GB → E2E는 낮춰서 "공간이 모자라요"를 보인다 — 91 시나리오)
+  MEDIA_OUTPUTS_MAX_TOTAL_BYTES: env.E2E_OUTPUTS_MAX_TOTAL_BYTES ?? String(64 * 1024 * 1024),
   // 작품 편집기 둘러보기는 처음 한 번 저절로 열려 뒤의 화면을 가리므로 E2E는 끄고 돈다. 저절로 열리는 모습은 E2E_TOUR_AUTO=1로 64 시나리오만 돌려 본다
   WORK_TOUR_AUTO: env.E2E_TOUR_AUTO === '1' ? '' : '0',
   // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다). 실제 시세로 확인할 때만 E2E_MARKET_PROVIDER=bricklink —

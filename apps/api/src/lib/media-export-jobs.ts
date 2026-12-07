@@ -1,7 +1,7 @@
 // Media Lab v2 내보내기 (D4 MLX01 · MLX02 · MLS06a ~ d · MLS05): 프로젝트 스냅샷으로 만드는 이미지 · 영상의 자리(media_jobs) · 다시 하기 · 지우기.
 // 그리기는 지금 Media Lab처럼 브라우저가 한다 (apps/web lib/media/scene-render) — 서버는 한도 · 한 번에 하나 · 상태만 (lib/media-jobs reserveJob을 그대로 쓴다).
 // 작품의 회전 영상(startJob)과 다른 점: 작품이 없어도 된다(샘플 · 사진만), 모델은 프로젝트가 고정한 버전, 설정은 settings.v2 (화질 · fps · 길이 · 프로젝트 revision).
-// 지우기는 목록에서만 뺀다 (settings.removed) — 이번 달 사용량은 그대로 (지워서 한도를 돌려받지 않는다). 파일은 서버에 없다
+// 지우기는 목록에서만 뺀다 (settings.removed) — 이번 달 사용량은 그대로 (지워서 한도를 돌려받지 않는다). 파일은 기본으로 서버에 없고, 계정에 보관한 사본(lib/media-outputs)은 함께 지운다
 import { loadProjectSnapshot } from './media-project-save';
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
@@ -9,6 +9,7 @@ import { db } from './db';
 import { EXPORT_FPS, EXPORT_LIMITS, EXPORT_QUALITIES, type ExportQuality } from './media-export/config';
 import { cleanSettings, reserveJob, type ActiveJob, type MediaSettings } from './media-jobs';
 import type { MediaUsage } from './media-limits';
+import { dropJobOutputs } from './media-outputs';
 import { formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaFormat, type MediaKind } from './media-config';
 import type { ProjectDetail } from './media-projects';
 import type { ProjectSnapshot } from './media-scene';
@@ -99,7 +100,7 @@ export async function retryProjectExport(userId: string, jobId: unknown, o: { qu
 export async function removeExport(userId: string, jobId: unknown): Promise<{ ok: true } | { error: string; code: 'not_found' | 'busy' }> {
   if (!isUuid(jobId)) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   const r = await db.execute(sql`update media_jobs set settings = settings || '{"removed": true}'::jsonb where id = ${jobId} and user_id = ${userId} and status <> 'rendering' returning id`) as unknown as unknown[];
-  if (r.length) return { ok: true };
+  if (r.length) { await dropJobOutputs(userId, jobId); return { ok: true }; } // 계정에 보관한 사본도 함께
   const [busy] = await db.execute(sql`select 1 from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as unknown[];
   return busy ? { error: 'This one is still being made. Cancel it first.', code: 'busy' } : { error: 'We couldn’t find that image or video.', code: 'not_found' };
 }

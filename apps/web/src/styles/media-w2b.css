@@ -1,0 +1,6 @@
+/* Media Lab · 결과를 계정에 보관하기 (W2B · ML-027): components/media/SavedOutput — 틀은 media.css의 lf-mpanel, 토큰은 Ultima(--color-*) */
+.lf-mout__where { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lf-mout__where li { display: flex; align-items: center; gap: 8px; color: var(--color-text-secondary); min-width: 0; overflow-wrap: anywhere; }
+.lf-mout__where svg { flex: none; }
+.lf-mout .ult-button { min-height: 44px; }
+.lf-mcard__saved { display: inline-flex; align-items: center; gap: 4px; }

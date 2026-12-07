@@ -10,6 +10,7 @@ import { cancelMedia, mediaDownloaded } from '@/actions/media';
 import { retryExport } from '@/actions/media-export';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
+import { SaveToAccount, downloadSaved, previewUrl } from '@/components/media/SavedOutput';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -55,7 +56,7 @@ export default function MediaProjectJobRoute() {
 }
 
 function MediaProjectJob() {
-  const { job, settings: v2, source } = useLoaderData<typeof clientLoader>();
+  const { job, settings: v2, source, saved, space } = useLoaderData<typeof clientLoader>();
   const p = source.project;
   const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm();
   const [run, setRun] = useState<RunState | null>(() => runOf(job.id)?.state ?? null);
@@ -100,7 +101,9 @@ function MediaProjectJob() {
   const format = (run?.format ?? job.format);
   const fmt = format === 'webm' ? 'WebM' : format.toUpperCase();
   const name = fileName(p.title, job.aspect, format);
-  const download = () => { if (!file) return; saveFile(file.blob, name); void mediaDownloaded(job.id); };
+  // 이 기기의 파일, 없으면 계정에 보관한 사본 (ML-027)
+  const download = () => { if (file) saveFile(file.blob, name); else if (saved) downloadSaved(saved); else return; void mediaDownloaded(job.id); };
+  const remote = !file && missing && saved ? previewUrl(saved) : null;
   const saveFrame = async () => {
     const v = player.current; if (!v || !v.videoWidth) return;
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d')!.drawImage(v, 0, 0);
@@ -159,7 +162,9 @@ function MediaProjectJob() {
         <div className="lf-mjob__stage" data-dim={failed || undefined}>
           {run && phase === 'rendering' && !still && <span className="lf-mstage__badge lf-mxj__badge">{t('Rendering frame {n} of {total}', { n: state.frame, total: state.frames })}</span>}
           {run && phase === 'encoding' && <span className="lf-mstage__badge lf-mxj__badge">{t('All {n} frames drawn. Putting the video together…', { n: state.frames })}</span>}
-          {file && !still ? <video ref={player} className="lf-mjob__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
+          {remote && !still ? <video ref={player} className="lf-mjob__media" src={remote} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
+            : remote ? <img className="lf-mjob__media" src={remote} alt={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
+            : file && !still ? <video ref={player} className="lf-mjob__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
             : file ? <img className="lf-mjob__media" src={file.url} alt={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
             : run && run.canvas.width > 0 ? <div ref={shown} className="lf-mjob__live" style={{ aspectRatio: `${run.width} / ${run.height}`, '--ar': run.width / run.height } as CSSProperties} />
             : <div className="lf-mjob__empty" style={{ aspectRatio: job.aspect.replace(':', ' / '), '--ar': ar } as CSSProperties}>{p.cover ? <img src={p.cover} alt="" /> : null}</div>}
@@ -210,14 +215,15 @@ function MediaProjectJob() {
           {phase === 'succeeded' && <>
             <section className="lf-mpanel">
               <h1 className="lf-h2">{t(jobHeadline(state, still))}</h1>
-              <p className="lf-muted">{[still ? null : clock(v2.seconds), size, mb(job.bytes ?? file?.blob.size)].filter(Boolean).join(' · ')}. {t('It’s saved on this device. Nothing was uploaded or shared.')}</p>
-              {file ? (
+              <p className="lf-muted">{[still ? null : clock(v2.seconds), size, mb(job.bytes ?? file?.blob.size)].filter(Boolean).join(' · ')}. {saved ? t('A copy is saved to your account until {date}. Only you can download it.', { date: t.date(saved.expiresAt, { month: 'short', day: 'numeric' }) }) : t('It’s saved on this device. Nothing was uploaded or shared.')}</p>
+              {file || saved ? (
                 <div className="lf-row lf-row--wrap">
                   <Button variant="primary" leadingIcon={<Download size={16} />} onClick={download} data-testid="export-download">{t('Download {format}', { format: fmt })}</Button>
-                  {!still && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
+                  {!still && file && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
                 </div>
               ) : missing ? <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert> : null}
             </section>
+            {(file || missing) && <SaveToAccount jobId={job.id} blob={file?.blob ?? null} name={name} saved={saved} space={space} />}
             <section className="lf-mpanel" aria-labelledby="mj-next">
               <h2 id="mj-next" className="lf-mpanel__title">{t('What next?')}</h2>
               <div className="lf-stack lf-mxj__next">
