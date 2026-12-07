@@ -1,6 +1,10 @@
 // 장면 평가기 (PRD 4.2): evaluate(snapshot, frame) 하나를 미리보기와 내보내기가 같이 쓴다.
 // 프레임만으로 결과가 정해진다 — 앞 프레임의 상태를 들고 있지 않으니 어디로 스크럽해도 처음부터 재생한 것과 같다. 무작위는 seed로만
-import { add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, cross, ease, isIdentityQuat, lerp, normalize, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply, scale, slerpQuat, sub } from './camera';
+import {
+  add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, cross, ease, isIdentityQuat, lerp, normalize, projectedAspect, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply,
+  regionAvoiding, scale, slerpQuat, sub, viewDir, type CameraFraming,
+} from './camera';
+import { heroAzimuth } from './direction';
 import { groupRotationOf, rotationAxisVector, type GroupRotation } from './group-rotation';
 import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
@@ -281,15 +285,55 @@ const modelAssetId = (scene: Scene) => (scene.kind === 'model' ? scene.assetRefs
 
 // ── 장면 · 카메라 ──
 const presetCache = new WeakMap<Scene, Map<string, Keyframe[]>>();
-/** 장면의 카메라 키프레임: 저장된 것, 없으면 프리셋 + 실제 모델 상자 */
-export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect']): Keyframe[] {
+/**
+ * 장면의 카메라 키프레임: 저장된 것, 없으면 프리셋 + 실제 모델 상자. framing(시작 방위각 · 모델 자리)은 cameraFraming(snapshot, scene, bounds) —
+ * 스냅샷이 있는 곳은 늘 sceneCameraKeys를 쓴다 (미리보기 · 내보내기 · 키프레임 굳히기가 같은 경로)
+ */
+export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}`;
+  const r = framing.region, fb = framing.fitBounds;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${framing.azimuthDeg ?? ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
-  if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options); m.set(key, ks); }
+  if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options, framing); m.set(key, ks); }
   return ks;
 }
+
+/** 이 장면에서 보이는 글자 상자 (모델 자리를 정할 때 · 겹침 점검). 데이터가 없어 숨는 글자 · 라벨(부품을 가리키는 글자)은 뺀다 */
+export function sceneTextBoxes(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds | null): { clipId: string; trackId: string; box: Box }[] {
+  const work = sizedWork(snapshot.work, bounds);
+  const live = { assembled: scene.animationTracks.some((a) => a.kind === 'assemble') ? 0 : null };
+  const end = scene.startFrame + scene.durationFrames;
+  return snapshot.tracks.flatMap((t) => (t.type !== 'text' || t.hidden ? [] : t.clips
+    .filter((c) => c.box && c.text && !c.targetIds.length && c.startFrame < end && c.startFrame + c.durationFrames > scene.startFrame && resolveText(c.text, work, live) !== null)
+    .map((c) => ({ clipId: c.id, trackId: t.id, box: c.box! }))));
+}
+
+/** 부품이 움직여 모델 상자 밖으로 나가는 장면(분해)은 그만큼 넓힌 상자로 맞춘다 — 조립은 부품이 밖에서 들어오는 것이 연출이라 넓히지 않는다 */
+function motionBounds(scene: Scene, bounds: Bounds): Bounds {
+  let grow = 0;
+  for (const a of scene.animationTracks) if (a.kind === 'explode') grow = Math.max(grow, a.distanceStuds * STUD_MM);
+  return grow ? { min: [bounds.min[0] - grow, bounds.min[1] - grow, bounds.min[2] - grow], max: [bounds.max[0] + grow, bounds.max[1] + grow, bounds.max[2] + grow] } : bounds;
+}
+
+/**
+ * 프리셋 카메라의 구도 입력 (계획 3.1): 시작 방위각 = heroAzimuth(정면 + 3/4). options.fill이 있는 장면만 모델 자리(글자를 피한 안전영역)와 맞출 상자를 더한다 —
+ * 예전 장면은 방위각만 (정면을 고르지 않았으면 예전과 같은 35°)
+ */
+export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraFraming {
+  const azimuthDeg = heroAzimuth(snapshot);
+  const o = scene.cameraTrack.options;
+  if (o.fill === undefined || scene.kind !== 'model') return { azimuthDeg };
+  const fitBounds = motionBounds(scene, bounds);
+  const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds).map((x) => x.box), projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg)));
+  return { azimuthDeg, region, fitBounds };
+}
+
+/** 스냅샷 안 장면의 카메라 키프레임 (framing까지) — evaluate · 키프레임 편집 · 뷰포트가 같이 쓴다 */
+export const sceneCameraKeys = (snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): Keyframe[] => sceneCameraKeyframes(scene, bounds, snapshot.aspect, cameraFraming(snapshot, scene, bounds));
+/** 키프레임도 프리셋도 없는 장면의 자세 (영웅 각도에서 멈춘 orbit) */
+export const restingPose = (snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraPose =>
+  cameraAt(cameraPresetKeyframes('orbit', bounds, snapshot.aspect, scene.durationFrames, { turnDeg: 0 }, { azimuthDeg: heroAzimuth(snapshot) }), 0)!;
 
 export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFrame: number, ctx: EvalContext = {}): SceneFrame {
   const f = Math.max(0, Math.min(scene.durationFrames - 1, Math.floor(localFrame)));
@@ -306,8 +350,8 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const id = modelAssetId(scene);
   const model = id ? ctx.models?.[id] ?? null : null;
   const bounds = model?.bounds ?? DEFAULT_BOUNDS;
-  const keys = sceneCameraKeyframes(scene, bounds, snapshot.aspect);
-  const pose = cameraAt(keys, f) ?? cameraAt(cameraPresetKeyframes('orbit', bounds, snapshot.aspect, scene.durationFrames, { turnDeg: 0 }), 0)!;
+  const keys = sceneCameraKeys(snapshot, scene, bounds);
+  const pose = cameraAt(keys, f) ?? restingPose(snapshot, scene, bounds);
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
   return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose) };
 }

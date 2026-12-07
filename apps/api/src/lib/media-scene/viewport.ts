@@ -1,6 +1,6 @@
 // 편집기 미리보기의 뷰포트 도구 (D4 MLE01 · ML-007 · ML-016 · R-02): Orbit/Move로 옮긴 카메라 · Fit · 부품 하나 강조를 장면 값으로 바꾸고,
 // 미리보기 머리표("Keyframe 2 of 3 · 0:08.5" · "Assemble · 62% placed")와 미리보기 해상도 낮추기를 정한다. 순수 — 편집기는 결과를 update-scene 한 번(되돌리기 한 단계)으로 넣는다
-import { DEFAULT_BOUNDS, sceneCameraKeyframes, trackProgress, type FrameState, type ModelState, type SceneFrame } from './evaluate';
+import { DEFAULT_BOUNDS, sceneCameraKeys, trackProgress, type FrameState, type ModelState, type SceneFrame } from './evaluate';
 import type { LightRig } from './lighting';
 import { addAnimation, cameraPoseAt, fitPose, setCameraKeyframe, updateAnimation, type MotionResult } from './motion-edit';
 import { partEffectOf } from './part-effects';
@@ -75,7 +75,7 @@ export type PreviewBadge =
 export function previewBadge(snapshot: ProjectSnapshot, fs: FrameState, bounds: Bounds | null): PreviewBadge | null {
   const sc = snapshot.scenes.find((x) => x.id === fs.sceneId);
   if (!sc || sc.kind !== 'model' || fs.transition) return null;
-  const keys = sceneCameraKeyframes(sc, bounds ?? DEFAULT_BOUNDS, snapshot.aspect);
+  const keys = sceneCameraKeys(snapshot, sc, bounds ?? DEFAULT_BOUNDS);
   const at = keys.findIndex((k) => k.frame === fs.localFrame);
   if (at >= 0) return { kind: 'keyframe', index: at + 1, count: keys.length, frame: sc.startFrame + keys[at]!.frame };
   const running = sc.animationTracks.find((a) => { const p = trackProgress(a, fs.localFrame); return p >= 0 && p < 1; });
