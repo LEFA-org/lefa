@@ -11,6 +11,7 @@
 .lf-mw3a-apply .lf-caption { margin: 0; }
 .lf-mw3a-apply[data-compact] .lf-mw3a-apply__row { flex-wrap: wrap; }
 .lf-mw3a-apply[data-compact] .lf-mw3a-apply__row > * { min-height: 44px; }
+.lf-mw3a-apply[data-compact] a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* 프리셋 미리보기: 9:16 마지막 장면 (글자 크기는 화면 폭에 비례) */
 .lf-mw3a-preview { position: relative; container-type: inline-size; width: 100%; max-width: 240px; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; background: #161616; color: #fff; line-height: 1.25; }
