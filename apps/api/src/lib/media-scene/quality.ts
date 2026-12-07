@@ -1,0 +1,542 @@
+// 영상 품질 점검과 자동 고침 (계획 3.4 · 문서 8장): 규칙마다 항목(고칠 것 rework · 권고 advice), 점수(판단할 수 있는 규칙만), 되돌릴 수 있는 고침.
+// 순수 — 내보내기 화면 · 편집기 · 로더가 같이 쓴다. 아무것도 저장하지 않는다 (그때그때 계산). 점수와 항목은 내보내기를 막지 않는다 (막는 것은 media-export/checks 그대로).
+// 화면 문구는 영어 키 + params (media-export/copy와 같은 규칙) — 웹은 t(item.title, item.params). 숫자는 media-direction-config CHECK_CONFIG (TBD)
+import { CHECK_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
+import type { MediaBackground } from '../media-config';
+import { safeText, type CopyParams } from '../media-export/copy';
+import { outsideEdges } from '../media-export/checks';
+import { boxInView, projectBox } from './camera';
+import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
+import { evaluate, modelInfoOf, type EvalContext } from './evaluate';
+import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
+import { reflowSnapshot, setAspectBox } from './reflow';
+import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
+import { defaultFormat, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
+import { boxPlace, clampToSafe, placeBox, resizeTextBox } from './text-edit';
+
+export const QUALITY_RULES = [
+  'model_clipped', 'blank_frame', 'text_over_model', 'text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast',
+  'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights',
+] as const;
+export type QualityRule = (typeof QUALITY_RULES)[number];
+export const QUALITY_CATEGORIES = ['visibility', 'delivery', 'composition', 'editing', 'mobile', 'cta'] as const;
+export type QualityCategory = (typeof QUALITY_CATEGORIES)[number];
+/** 문서 8장 배점표의 칸 (화면 이름) */
+export const CATEGORY_LABEL: Record<QualityCategory, string> = {
+  visibility: 'Model visibility', delivery: 'Clear message', composition: 'Composition and light', editing: 'Editing and motion', mobile: 'Small-screen legibility', cta: 'Call to action and ending',
+};
+/** 규칙 → 배점 칸. 음악 권리는 문서의 "즉시 재작업" 목록이지만 배점표에는 없다 — 점수에 넣지 않는다 */
+export const RULE_CATEGORY: Record<QualityRule, QualityCategory | null> = {
+  model_clipped: 'visibility', blank_frame: 'visibility', text_over_model: 'visibility',
+  unverified_claim: 'delivery', text_reading_time: 'delivery',
+  text_contrast: 'composition', lighting_jump: 'composition',
+  rhythm: 'editing',
+  text_safe_zone: 'mobile', text_size: 'mobile',
+  ending: 'cta',
+  music_rights: null,
+};
+
+/** 되돌릴 수 있는 고침 (applyQualityFix). 편집기는 결과를 replace 한 번으로 넣는다 — 되돌리기 한 단계 */
+export type QualityFix =
+  | { kind: 'clamp_text'; clipId: string }
+  | { kind: 'clear_model'; clipId: string; sceneId: string }
+  | { kind: 'fit_model'; sceneId: string }
+  | { kind: 'lengthen_text'; clipId: string; endFrame: number }
+  | { kind: 'raise_text_size'; clipId: string; size: number }
+  | { kind: 'lengthen_scene'; sceneId: string; durationFrames: number };
+export type QualitySeverity = 'rework' | 'advice';
+export type QualityItem = {
+  /** '<rule>:<대상 id>' — 같은 스냅샷이면 늘 같다 */
+  id: string; rule: QualityRule; severity: QualitySeverity;
+  title: string; detail: string; params: CopyParams;
+  fix?: QualityFix;
+  /** 고치러 갈 곳 (클립 · 장면 id) · 문제가 보이는 프레임 (전역) */
+  targetId?: string; frame?: number;
+};
+/** 브라우저가 실제로 그린 저해상도 프레임 하나의 결과 (lib/media/frame-check). edges = 모델 픽셀이 닿은 가장자리 (모델이 없는 프레임이면 null) */
+export type FrameSample = { frame: number; sceneId: string; blank: boolean; edges: Edge[] | null };
+export type Edge = 'top' | 'right' | 'bottom' | 'left';
+export type QualityInput = {
+  /** 프로젝트 스냅샷 (그대로 — 비율은 aspect로 다시 놓아 본다) */
+  snapshot: ProjectSnapshot;
+  aspect: MediaAspect;
+  /** 프로젝트 모델 상자. 모르면 null — 잘림 · 겹침은 "확인 못 함" */
+  bounds: Bounds | null;
+  /** 내보내기 화면의 음악 확인 상자 (저장하지 않는다) */
+  rightsConfirmed?: boolean;
+  /** 표본 프레임 결과. 없으면(아직 · 이 브라우저에서 못 함) 빈 프레임은 "확인 못 함" */
+  samples?: FrameSample[] | null;
+  format?: TextFormatter;
+};
+export type CategoryScore = { id: QualityCategory; weight: number; points: number; checked: boolean };
+export type QualityScore = { points: number; possible: number; total: number; categories: CategoryScore[] };
+export type QualityReport = { items: QualityItem[]; checked: QualityRule[]; notChecked: QualityRule[]; score: QualityScore };
+
+const C = CHECK_CONFIG;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const sec = (frames: number, fps: number) => r1(frames / fps);
+const labelOf = (t: Track) => safeText(t.name ?? '', 40);
+const withLabel = (label: string, withIt: string, without: string) => (label ? withIt : without);
+const sceneEnd = (sc: Scene) => sc.startFrame + sc.durationFrames;
+const overlapsScene = (c: Pick<Clip, 'startFrame' | 'durationFrames'>, sc: Scene) => c.startFrame < sceneEnd(sc) && c.startFrame + c.durationFrames > sc.startFrame;
+/** 안전영역 밖인지 — "Before you export"와 같은 함수 (media-export/checks outsideEdges) */
+const outside = (b: Box, aspect: MediaAspect) => outsideEdges({ x: b.x, y: b.y, width: b.w, height: b.h }, aspect).length > 0;
+
+/** 보이는 글자 클립 (숨긴 트랙 · 상자 없는 것 · 데이터가 없어 숨는 것 · 라벨은 빼고) — 비율로 다시 놓은 view에서 */
+function visibleTexts(view: ProjectSnapshot, bounds: Bounds | null, format: TextFormatter) {
+  const work = sizedWork(view.work, bounds);
+  return view.tracks.flatMap((t) => (t.type !== 'text' || t.hidden ? [] : t.clips.flatMap((c) => {
+    if (!c.box || !c.text || c.targetIds.length || c.text.binding === 'build-progress') return [];
+    const text = resolveText(c.text, work, { assembled: null }, format);
+    return text === null ? [] : [{ track: t, clip: c, box: c.box, text }];
+  })));
+}
+
+// ── 색 ──
+/** 배경 프리셋의 색 (web lib/media/labels BACKGROUNDS와 같은 값 — 테스트가 맞춰 본다). 투명은 영상에서 studio_light로 그린다 */
+export const BACKGROUND_STOPS: Record<MediaBackground, string[]> = {
+  studio_light: ['#fbfaf7', '#e2ded6'], studio_dark: ['#34343a', '#0c0c0e'], warm_paper: ['#f1e8d6'],
+  brick_red: ['#cf3a2c', '#8e1d16'], sky: ['#eef4fb', '#b8cbe4'], transparent: ['#fbfaf7', '#e2ded6'],
+};
+export function parseHex(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return null;
+  const h = m[1]!.length === 3 ? m[1]!.split('').map((x) => x + x).join('') : m[1]!;
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+}
+/** WCAG 상대 휘도 (0..1) */
+export function luminance(rgb: [number, number, number]): number {
+  const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** WCAG 명암비 (1..21) */
+export function contrastRatio(a: string, b: string): number | null {
+  const x = parseHex(a), y = parseHex(b); if (!x || !y) return null;
+  const [hi, lo] = [luminance(x), luminance(y)].sort((p, q) => q - p) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+const backgroundLuminance = (bg: MediaBackground) => { const s = BACKGROUND_STOPS[bg]; return s.reduce((n, h) => n + luminance(parseHex(h)!), 0) / s.length; };
+
+// ── 읽는 시간 · 확인되지 않은 수치 ──
+const CJK = /[぀-ヿ㐀-䶿一-鿿가-힯ｦ-ﾟ]/g;
+/** 읽는 데 드는 초: baseSeconds + 낱말 / wordsPerSecond + 한중일 글자 / cjkCharsPerSecond */
+export function readingSeconds(text: string): number {
+  const cjk = (text.match(CJK) ?? []).length;
+  const words = text.replace(CJK, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return C.reading.baseSeconds + words / C.reading.wordsPerSecond + cjk / C.reading.cjkCharsPerSecond;
+}
+const PARTS_WORDS = /^(parts?|pieces?|pcs|bricks?|elements?|부품|피스|개|パーツ|ピース|個)$/i;
+const SIZE_WORDS = /^(cm|mm|m|in|inch(es)?|studs?|스터드|センチ)$/i;
+/** 숫자 + 단위 · 주장 낱말 (문서 3장: 부품 수 · 크기 · 판매량 · 수상 · 리뷰). 숫자 뒤 한 낱말 */
+const CLAIM = /(\d[\d,.]*)\s*(%|k\b|parts?|pieces?|pcs|bricks?|elements?|cm|mm|m\b|in\b|inch(?:es)?|studs?|sold|copies|units|awards?|reviews?|stars?|ratings?|likes|views|downloads|부품|피스|개|판매|리뷰|수상|별점|パーツ|ピース|個|販売|レビュー|受賞)/giu;
+/** 맞춤 글자 속의 확인되지 않은 수치: 작품 정보(부품 수 · 크기)와 같은 수가 아니면 그 조각들 */
+export function unverifiedClaims(text: string, work: ProjectSnapshot['work']): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(CLAIM)) {
+    const n = Number(m[1]!.replace(/,/g, '')); const word = m[2]!.toLowerCase();
+    if (PARTS_WORDS.test(word) && work.partCount != null && n === work.partCount) continue;
+    if (SIZE_WORDS.test(word) && work.dimensions && [work.dimensions.length, work.dimensions.width, work.dimensions.height].some((v) => Math.abs(v - n) < 0.05)) continue;
+    out.push(m[0].trim());
+  }
+  return out;
+}
+/** 행동을 부르는 글자 (엔딩의 CTA 개수): 주소 · @이름 · 흔한 동사 */
+const CTA = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|pics|net|org|io|co|kr|jp)\b|@\w|\b(view|visit|follow|subscribe|shop|buy|order|download|watch|see more|learn more|check out|get it|link in bio)\b|보러|구독|팔로우|링크|구매|フォロー|リンク|チェック|購入)/i;
+export const isCallToAction = (text: string) => CTA.test(text);
+
+// ── 표본 프레임 (브라우저) ──
+/**
+ * 브라우저가 그릴 표본 프레임: 장면마다 가운데 하나, 가장 짧은 장면은 처음 · 가운데 · 끝. 최대 max장 (넘으면 고르게 덜어 낸다). skip = 그리지 않을 장면 (영상 장면)
+ */
+export function sampleFramePlan(s: ProjectSnapshot, max: number = C.sample.maxFrames, skip: (sc: Scene) => boolean = () => false): { frame: number; sceneId: string }[] {
+  const scenes = sortedScenes(s.scenes).filter((sc) => !skip(sc));
+  if (!scenes.length || max < 1) return [];
+  const shortest = scenes.reduce((a, b) => (b.durationFrames < a.durationFrames ? b : a));
+  const mid = (sc: Scene) => sc.startFrame + Math.floor((sc.durationFrames - 1) / 2);
+  const want = new Map<number, string>();
+  for (const sc of scenes) want.set(mid(sc), sc.id);
+  for (const f of [shortest.startFrame, sceneEnd(shortest) - 1]) want.set(f, shortest.id);
+  let list = [...want].sort((a, b) => a[0] - b[0]).map(([frame, sceneId]) => ({ frame, sceneId }));
+  if (list.length > max) list = Array.from({ length: max }, (_, i) => list[Math.round((i * (list.length - 1)) / Math.max(1, max - 1))]!);
+  return [...new Map(list.map((x) => [x.frame, x])).values()];
+}
+/** RGBA 픽셀이 모두 같은 색인지 (차이 tolerance 이하 — 투명도 포함) */
+export function isBlankPixels(rgba: ArrayLike<number>, tolerance: number = C.sample.blankTolerance): boolean {
+  if (rgba.length < 4) return true;
+  const r = rgba[0]!, g = rgba[1]!, b = rgba[2]!, a = rgba[3]!;
+  for (let i = 4; i < rgba.length; i += 4) {
+    // 완전히 투명한 픽셀끼리는 색이 달라도 같다
+    if (a === 0 && rgba[i + 3] === 0) continue;
+    if (Math.abs(rgba[i]! - r) > tolerance || Math.abs(rgba[i + 1]! - g) > tolerance || Math.abs(rgba[i + 2]! - b) > tolerance || Math.abs(rgba[i + 3]! - a) > tolerance) return false;
+  }
+  return true;
+}
+/** 3D 캔버스(배경 없이 그린 모델)의 알파에서 모델이 닿은 가장자리. 모델 픽셀이 하나도 없으면 null */
+export function modelEdges(rgba: ArrayLike<number>, width: number, height: number, alphaMin: number = C.sample.alphaMin): Edge[] | null {
+  const on = (x: number, y: number) => rgba[(y * width + x) * 4 + 3]! >= alphaMin;
+  let any = false;
+  for (let i = 3; i < rgba.length && !any; i += 4) if (rgba[i]! >= alphaMin) any = true;
+  if (!any) return null;
+  const out: Edge[] = [];
+  const row = (y: number) => { for (let x = 0; x < width; x++) if (on(x, y)) return true; return false; };
+  const col = (x: number) => { for (let y = 0; y < height; y++) if (on(x, y)) return true; return false; };
+  if (row(0)) out.push('top');
+  if (col(width - 1)) out.push('right');
+  if (row(height - 1)) out.push('bottom');
+  if (col(0)) out.push('left');
+  return out;
+}
+
+// ── 규칙 ──
+type Ctx = { s: ProjectSnapshot; view: ProjectSnapshot; aspect: MediaAspect; bounds: Bounds | null; format: TextFormatter; scenes: Scene[]; overlaps: TextModelOverlap[] | null; texts: ReturnType<typeof visibleTexts> };
+const sceneNo = (c: Ctx, sceneId: string) => c.scenes.findIndex((x) => x.id === sceneId) + 1;
+const modelScenes = (c: Ctx) => c.scenes.filter((sc) => sc.kind === 'model' && sc.assetRefs[0]);
+/** 전체 모델 컷인지 — 지금의 프리셋 · 키프레임 장면은 모두 전체 모델을 본다 (디테일 컷 프리셋이 생기면 여기서 뺀다) */
+export const isFullModelShot = (sc: Scene) => sc.kind === 'model';
+
+/** 장면의 표본 프레임에서 모델 상자 전체가 화면 안인지. 처음으로 나간 프레임 (전역), 없으면 null */
+function firstClippedFrame(view: ProjectSnapshot, sc: Scene, bounds: Bounds): number | null {
+  const ctx: EvalContext = { models: { [sc.assetRefs[0]!]: modelInfoOf(bounds, []) } };
+  for (const lf of sampleFrames(sc.durationFrames, C.clipSamplesPerScene)) {
+    const fs = evaluate(view, sc.startFrame + lf, ctx);
+    if (fs?.camera && !boxInView(fs.camera, bounds, view.aspect, fs.camera.near).inView) return fs.frame;
+  }
+  return null;
+}
+
+function clippedItems(c: Ctx, samples: FrameSample[] | null | undefined): QualityItem[] {
+  const out = new Map<string, QualityItem>();
+  const item = (sc: Scene, frame: number): QualityItem => ({
+    id: `model_clipped:${sc.id}`, rule: 'model_clipped', severity: 'rework', targetId: sc.id, frame,
+    title: 'The model is cut off in scene {n}', detail: 'Part of the model leaves the frame in a full-model shot. Move the camera back so all of it shows.',
+    params: { n: sceneNo(c, sc.id) }, fix: { kind: 'fit_model', sceneId: sc.id },
+  });
+  if (c.bounds) for (const sc of modelScenes(c)) {
+    if (!isFullModelShot(sc)) continue;
+    const f = firstClippedFrame(c.view, sc, c.bounds);
+    if (f !== null) out.set(sc.id, item(sc, f));
+  }
+  for (const x of samples ?? []) {
+    const sc = c.scenes.find((y) => y.id === x.sceneId);
+    if (sc && isFullModelShot(sc) && x.edges?.length && !out.has(sc.id)) out.set(sc.id, item(sc, x.frame));
+  }
+  return [...out.values()];
+}
+
+function blankItems(c: Ctx, samples: FrameSample[]): QualityItem[] {
+  const seen = new Set<string>();
+  return samples.filter((x) => x.blank && !seen.has(x.sceneId) && seen.add(x.sceneId)).map((x) => ({
+    id: `blank_frame:${x.sceneId}`, rule: 'blank_frame' as const, severity: 'rework' as const, targetId: x.sceneId, frame: x.frame,
+    title: 'A frame in scene {n} is empty', detail: 'At {time} s the picture is a single colour. Add the model, a photo or text, or shorten the scene.',
+    params: { n: sceneNo(c, x.sceneId), time: sec(x.frame, c.s.fps) },
+  }));
+}
+
+function overModelItems(c: Ctx): QualityItem[] {
+  const names = new Map(c.view.tracks.map((t) => [t.id, t]));
+  return (c.overlaps ?? []).map((o): QualityItem => {
+    const t = names.get(o.trackId); const label = t ? labelOf(t) : '';
+    return { id: `text_over_model:${o.clipId}`, rule: 'text_over_model' as const, severity: 'rework' as const, targetId: o.clipId, frame: o.frame,
+      title: withLabel(label, '{label} covers the model', 'Text covers the model'), detail: 'Part of the model is behind this text. Move the text, or change the camera so the model sits beside it.',
+      params: label ? { label } : {}, fix: { kind: 'clear_model' as const, clipId: o.clipId, sceneId: o.sceneId } };
+  });
+}
+
+function safeZoneItems(c: Ctx): QualityItem[] {
+  return c.texts.filter((x) => outside(x.box, c.aspect)).map((x): QualityItem => {
+    const label = labelOf(x.track);
+    return { id: `text_safe_zone:${x.clip.id}`, rule: 'text_safe_zone' as const, severity: 'rework' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+      title: withLabel(label, '{label} is outside the safe zone', 'Text is outside the safe zone'), detail: 'Some apps crop the edges of the picture.',
+      params: label ? { label } : {}, fix: { kind: 'clamp_text' as const, clipId: x.clip.id } };
+  });
+}
+
+function sizeItems(c: Ctx): QualityItem[] {
+  const safe = safeZoneRect(c.aspect);
+  return c.texts.flatMap((x) => {
+    const size = x.clip.textStyle?.size; if (!size) return [];
+    const headline = x.clip.text?.binding === 'title';
+    const min = headline ? C.textSize.headline : C.textSize.secondary;
+    if (size >= min) return [];
+    const label = labelOf(x.track); const params: CopyParams = { min, size, ...(label ? { label } : {}) };
+    // 고침: 최소 크기로 — 줄 수는 그대로 두고 커진 상자가 안전영역에 들어갈 때만
+    const grown = resizeTextBox(c.aspect, x.box, size, min);
+    const fits = grown.h <= safe.h + 1e-9 && !outside(grown, c.aspect);
+    return [{ id: `text_size:${x.clip.id}`, rule: 'text_size' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+      title: withLabel(label, '{label} is too small to read on a small screen', 'Text is too small to read on a small screen'),
+      detail: headline ? 'Headlines need at least {min} px at 1080 px. This one is {size} px.' : 'Text needs at least {min} px at 1080 px. This one is {size} px.',
+      params, ...(fits ? { fix: { kind: 'raise_text_size' as const, clipId: x.clip.id, size: min } } : {}) }];
+  });
+}
+
+/** 글자가 늘어날 수 있는 끝: 그 글자가 시작하는 장면의 끝, 같은 트랙의 다음 클립, 영상 끝 중 가까운 것 */
+function roomEnd(c: Ctx, track: Track, clip: Clip): number {
+  const sc = c.scenes.find((x) => clip.startFrame >= x.startFrame && clip.startFrame < sceneEnd(x));
+  const next = track.clips.filter((y) => y.id !== clip.id && y.startFrame >= clip.startFrame + clip.durationFrames).reduce((m, y) => Math.min(m, y.startFrame), Infinity);
+  return Math.min(sc ? sceneEnd(sc) : c.s.durationFrames, next, c.s.durationFrames);
+}
+
+function readingItems(c: Ctx): QualityItem[] {
+  // 시간은 프로젝트 스냅샷의 클립 (비율과 상관없다)
+  const own = new Map(c.s.tracks.flatMap((t) => t.clips.map((cl) => [cl.id, t] as const)));
+  return c.texts.flatMap((x) => {
+    const need = readingSeconds(x.text); const have = x.clip.durationFrames / c.s.fps;
+    if (have + 1e-9 >= need) return [];
+    const label = labelOf(x.track); const params: CopyParams = { need: r1(need), have: r1(have), ...(label ? { label } : {}) };
+    const track = own.get(x.clip.id)!; const clip = track.clips.find((y) => y.id === x.clip.id)!;
+    const endFrame = clip.startFrame + Math.ceil(need * c.s.fps - 1e-9);
+    const fix = !track.locked && !clip.locked && endFrame <= roomEnd(c, track, clip) ? { fix: { kind: 'lengthen_text' as const, clipId: clip.id, endFrame } } : {};
+    return [{ id: `text_reading_time:${x.clip.id}`, rule: 'text_reading_time' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+      title: withLabel(label, '{label} is on screen too briefly', 'Text is on screen too briefly'), detail: 'It needs about {need} s to read and shows for {have} s.', params, ...fix }];
+  });
+}
+
+function contrastItems(c: Ctx): QualityItem[] {
+  const covered = new Set((c.overlaps ?? []).map((o) => o.clipId));
+  return c.texts.flatMap((x) => {
+    const color = x.clip.textStyle?.color; if (!color || covered.has(x.clip.id)) return []; // 모델 위의 글자는 배경을 모른다
+    let worst: number | null = null;
+    for (const sc of c.scenes) {
+      if (!overlapsScene(x.clip, sc) || sc.kind === 'media' || sc.environment.background === 'transparent') continue; // 사진 · 투명 배경은 모른다
+      for (const stop of BACKGROUND_STOPS[sc.environment.background]) { const r = contrastRatio(color, stop); if (r !== null && (worst === null || r < worst)) worst = r; }
+    }
+    const size = x.clip.textStyle?.size ?? 0; const min = size >= C.contrast.largeSize ? C.contrast.large : C.contrast.normal;
+    if (worst === null || worst >= min) return [];
+    const label = labelOf(x.track);
+    return [{ id: `text_contrast:${x.clip.id}`, rule: 'text_contrast' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+      title: withLabel(label, '{label} is hard to read on this background', 'Text is hard to read on this background'),
+      detail: 'The contrast is {ratio}:1. Aim for at least {min}:1, or pick another text colour.', params: { ratio: r1(worst), min, ...(label ? { label } : {}) } }];
+  });
+}
+
+function endingItems(c: Ctx): QualityItem[] {
+  const last = c.scenes[c.scenes.length - 1]; if (!last) return [];
+  const out: QualityItem[] = [];
+  const min = Math.round(C.ending.minSeconds * c.s.fps);
+  if (last.durationFrames < min) {
+    const room = c.s.durationFrames - last.durationFrames + min <= Math.round(60 * c.s.fps);
+    out.push({ id: `ending:length`, rule: 'ending', severity: 'advice', targetId: last.id, frame: last.startFrame,
+      title: 'The ending is too short', detail: 'The last scene lasts {have} s. Give it at least {min} s so people have time to act.', params: { have: sec(last.durationFrames, c.s.fps), min: C.ending.minSeconds },
+      ...(room ? { fix: { kind: 'lengthen_scene' as const, sceneId: last.id, durationFrames: min } } : {}) });
+  }
+  const ctas = c.texts.filter((x) => overlapsScene(x.clip, last) && x.clip.text?.binding === 'custom' && isCallToAction(x.text));
+  if (ctas.length > C.ending.maxCta) {
+    out.push({ id: 'ending:cta', rule: 'ending', severity: 'advice', targetId: last.id, frame: last.startFrame,
+      title: 'The ending asks for too many things', detail: 'The last scene has {n} calls to action. Keep one.', params: { n: ctas.length } });
+  }
+  return out;
+}
+
+function rhythmItems(c: Ctx): QualityItem[] {
+  return c.scenes.flatMap((sc, i): QualityItem[] => {
+    // 정보 컷 = 글자가 있는 장면 (조립 진행률처럼 그때그때 바뀌는 글자도 정보다)
+    const s = sc.durationFrames / c.s.fps;
+    const info = c.texts.some((x) => overlapsScene(x.clip, sc)) || c.view.tracks.some((t) => t.type === 'text' && !t.hidden && t.clips.some((cl) => cl.text?.binding === 'build-progress' && overlapsScene(cl, sc)));
+    const n = i + 1;
+    if (info && s < C.rhythm.infoMinSeconds - 1e-9) return [{ id: `rhythm:${sc.id}`, rule: 'rhythm' as const, severity: 'advice' as const, targetId: sc.id, frame: sc.startFrame,
+      title: 'Scene {n} is short for its text', detail: 'Scenes with text read best at {min} s or longer. This one is {have} s.', params: { n, min: C.rhythm.infoMinSeconds, have: r1(s) } }];
+    if (!info && i < c.scenes.length - 1 && s > C.rhythm.moodMaxSeconds + 1e-9) return [{ id: `rhythm:${sc.id}`, rule: 'rhythm' as const, severity: 'advice' as const, targetId: sc.id, frame: sc.startFrame,
+      title: 'Scene {n} runs long without text', detail: 'Scenes without text work best at {max} s or shorter. This one is {have} s.', params: { n, max: C.rhythm.moodMaxSeconds, have: r1(s) } }];
+    return [];
+  });
+}
+
+function lightingItems(c: Ctx): QualityItem[] {
+  const out: QualityItem[] = [];
+  for (let i = 1; i < c.scenes.length; i++) {
+    const a = c.scenes[i - 1]!, b = c.scenes[i]!;
+    if (a.kind !== 'model' || b.kind !== 'model') continue; // 사진 · 영상 장면은 그 그림이 빛이다
+    const bg = Math.abs(backgroundLuminance(a.environment.background) - backgroundLuminance(b.environment.background));
+    const ia = Math.max(0.05, a.environment.lighting.intensity), ib = Math.max(0.05, b.environment.lighting.intensity);
+    if (bg <= C.lighting.maxBackgroundJump && Math.max(ia, ib) / Math.min(ia, ib) <= C.lighting.maxIntensityRatio) continue;
+    out.push({ id: `lighting_jump:${b.id}`, rule: 'lighting_jump', severity: 'advice', targetId: b.id, frame: b.startFrame,
+      title: 'The light changes sharply into scene {n}', detail: 'The background or light jumps between scene {from} and scene {n}. If it isn’t on purpose, match them.', params: { n: i + 1, from: i } });
+  }
+  return out;
+}
+
+function claimItems(c: Ctx): QualityItem[] {
+  return c.texts.flatMap((x) => {
+    if (x.clip.text?.binding !== 'custom') return []; // 작품 정보에 묶인 글자는 검증된 값이다
+    const claims = unverifiedClaims(x.text, c.s.work); if (!claims.length) return [];
+    const label = labelOf(x.track);
+    return [{ id: `unverified_claim:${x.clip.id}`, rule: 'unverified_claim' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+      title: withLabel(label, '{label} has a number we can’t check', 'Text has a number we can’t check'),
+      detail: '“{claim}” isn’t in the work’s details. Only use numbers you can back up.', params: { claim: safeText(claims[0], 40), ...(label ? { label } : {}) } }];
+  });
+}
+
+function musicItems(c: Ctx, confirmed: boolean): QualityItem[] {
+  const present = c.s.tracks.some((t) => t.type === 'audio' && !t.hidden && t.clips.some((cl) => cl.assetId && !cl.muted && cl.audioGain > 0));
+  if (!present || confirmed) return [];
+  return [{ id: 'music_rights', rule: 'music_rights', severity: 'advice', title: 'Confirm the music rights',
+    detail: 'Only use music you own or have permission to use. Tick the music box before you export.', params: {} }];
+}
+
+/** 점검 전체. 같은 입력이면 같은 결과 */
+export function runQualityCheck(i: QualityInput): QualityReport {
+  const s = i.snapshot; const view = reflowSnapshot(s, i.aspect); const format = i.format ?? defaultFormat;
+  const scenes = sortedScenes(view.scenes);
+  const hasModelScenes = scenes.some((sc) => sc.kind === 'model' && sc.assetRefs[0]);
+  const overlaps = i.bounds ? textModelOverlaps(view, i.bounds, { format }) : null;
+  const c: Ctx = { s, view, aspect: i.aspect, bounds: i.bounds, format, scenes, overlaps, texts: visibleTexts(view, i.bounds, format) };
+  const samples = i.samples ?? null;
+  const checked = new Set<QualityRule>(['text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast', 'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights']);
+  // 모델이 없는 프로젝트는 잘림 · 겹침이 없다 (판단할 수 있다). 모델은 있는데 상자를 모르면 확인 못 함
+  if (!hasModelScenes || i.bounds) { checked.add('text_over_model'); checked.add('model_clipped'); }
+  else if (samples?.some((x) => x.edges !== null)) checked.add('model_clipped');
+  if (samples) checked.add('blank_frame');
+  const items: QualityItem[] = [
+    ...(checked.has('model_clipped') ? clippedItems(c, samples) : []),
+    ...(samples ? blankItems(c, samples) : []),
+    ...overModelItems(c),
+    ...safeZoneItems(c),
+    ...sizeItems(c),
+    ...readingItems(c),
+    ...contrastItems(c),
+    ...endingItems(c),
+    ...rhythmItems(c),
+    ...lightingItems(c),
+    ...claimItems(c),
+    ...musicItems(c, !!i.rightsConfirmed),
+  ];
+  const checkedList = QUALITY_RULES.filter((r) => checked.has(r));
+  return { items, checked: checkedList, notChecked: QUALITY_RULES.filter((r) => !checked.has(r)), score: qualityScore(items, checkedList) };
+}
+
+/**
+ * 점수 (문서 8장 배점): 판단한 규칙이 하나도 없는 칸은 빼고(possible에서도), 칸 안에서는 판단한 규칙이 배점을 똑같이 나눈다.
+ * 규칙 몫: 문제가 없으면 전부, 권고만 있으면 adviceShare, 고칠 것이 있으면 0. 칸 점수는 반올림하지 않고 합친 뒤 정수로
+ */
+export function qualityScore(items: Pick<QualityItem, 'rule' | 'severity'>[], checked: readonly QualityRule[]): QualityScore {
+  const categories = QUALITY_CATEGORIES.map((id): CategoryScore => {
+    const weight = C.weights[id];
+    const rules = checked.filter((r) => RULE_CATEGORY[r] === id);
+    if (!rules.length) return { id, weight, points: 0, checked: false };
+    const share = weight / rules.length;
+    const points = rules.reduce((sum, r) => {
+      const mine = items.filter((x) => x.rule === r);
+      return sum + (mine.some((x) => x.severity === 'rework') ? 0 : mine.length ? share * C.adviceShare : share);
+    }, 0);
+    return { id, weight, points, checked: true };
+  });
+  const on = categories.filter((x) => x.checked);
+  return { points: Math.round(on.reduce((n, x) => n + x.points, 0)), possible: on.reduce((n, x) => n + x.weight, 0), total: 100, categories };
+}
+
+// ── 고침 ──
+export type FixContext = { aspect: MediaAspect; bounds: Bounds | null; format?: TextFormatter };
+const findClip = (s: ProjectSnapshot, id: string) => { for (const t of s.tracks) for (const c of t.clips) if (c.id === id) return { track: t, clip: c }; return null; };
+/** 그 비율에서 보이는 글자 상자 */
+const boxIn = (s: ProjectSnapshot, aspect: MediaAspect, id: string): Box | null => findClip(reflowSnapshot(s, aspect), id)?.clip.box ?? null;
+/** 그 비율의 자리 고치기 (프로젝트 비율이면 box, 아니면 그 비율에 따로 둔 자리) */
+const setBoxIn = (s: ProjectSnapshot, aspect: MediaAspect, id: string, box: Box): OpResult => setAspectBox(s, id, aspect, box);
+const clearOf = (s: ProjectSnapshot, ctx: FixContext, clipId: string) =>
+  !textModelOverlaps(reflowSnapshot(s, ctx.aspect), ctx.bounds!, ctx.format ? { format: ctx.format } : {}).some((o) => o.clipId === clipId);
+const clippedIn = (s: ProjectSnapshot, ctx: FixContext, sceneId: string) => {
+  const view = reflowSnapshot(s, ctx.aspect); const sc = view.scenes.find((x) => x.id === sceneId);
+  return !!sc && firstClippedFrame(view, sc, ctx.bounds!) !== null;
+};
+
+/** 글자를 모델 반대쪽(위 · 아래 끝)으로: 가로 자리는 그대로 (아홉 자리면 그 열, 아니면 가까운 열) */
+function moveToFreeSide(s: ProjectSnapshot, ctx: FixContext, clipId: string, sceneId: string): OpResult | null {
+  const box = boxIn(s, ctx.aspect, clipId); if (!box) return null;
+  const view = reflowSnapshot(s, ctx.aspect); const sc = view.scenes.find((x) => x.id === sceneId);
+  const z = safeZoneRect(ctx.aspect);
+  // 모델이 화면 위쪽에 있으면 글자는 아래, 아니면 위 (모델 상자는 가장 많이 겹친 프레임의 카메라로)
+  let modelMidY = 0.5;
+  if (sc && ctx.bounds && sc.kind === 'model' && sc.assetRefs[0]) {
+    const at = textModelOverlaps(view, ctx.bounds).find((o) => o.clipId === clipId)?.frame ?? sc.startFrame + Math.floor(sc.durationFrames / 2);
+    const fs = evaluate(view, at, { models: { [sc.assetRefs[0]]: modelInfoOf(ctx.bounds, []) } });
+    const m = fs?.camera ? projectBox(fs.camera, ctx.bounds, ctx.aspect, fs.camera.near) : null;
+    if (m) modelMidY = m.y + m.h / 2;
+  }
+  const textMid = box.y + box.h / 2;
+  const place = boxPlace(ctx.aspect, box);
+  const col = place ? place.split('-')[1]! : box.x + box.w / 2 < z.x + z.w / 3 ? 'left' : box.x + box.w / 2 > z.x + (2 * z.w) / 3 ? 'right' : 'center';
+  const tries = (textMid >= modelMidY ? ['bottom', 'top'] : ['top', 'bottom']) as ('top' | 'bottom')[];
+  for (const row of tries) {
+    const r = setBoxIn(s, ctx.aspect, clipId, placeBox(ctx.aspect, box, `${row}-${col}` as Parameters<typeof placeBox>[2]));
+    if (r.ok && clearOf(r.snapshot, ctx, clipId)) return r;
+  }
+  return null;
+}
+
+/** 고침 하나. 고칠 수 없으면(이미 바뀌었거나 잠김 · 자리가 없음) ok: false — 스냅샷은 그대로 */
+export function applyQualityFix(s: ProjectSnapshot, fix: QualityFix, ctx: FixContext): OpResult {
+  switch (fix.kind) {
+    case 'clamp_text': {
+      const box = boxIn(s, ctx.aspect, fix.clipId); if (!box) return { ok: false, reason: 'not-found' };
+      return setBoxIn(s, ctx.aspect, fix.clipId, clampToSafe(ctx.aspect, box));
+    }
+    case 'raise_text_size': {
+      const at = findClip(s, fix.clipId); if (!at?.clip.textStyle || !at.clip.box) return { ok: false, reason: 'not-found' };
+      const from = at.clip.textStyle.size; if (from >= fix.size) return { ok: true, snapshot: s };
+      // 줄 수를 지키며 상자를 키운다 — 프로젝트 비율의 상자와 따로 둔 비율의 자리 모두
+      const boxes = at.clip.boxes ? Object.fromEntries(Object.entries(at.clip.boxes).map(([a, b]) => [a, resizeTextBox(a as MediaAspect, b!, from, fix.size)])) : undefined;
+      return updateClip(s, fix.clipId, { textStyle: { ...at.clip.textStyle, size: fix.size }, box: resizeTextBox(s.aspect, at.clip.box, from, fix.size), ...(boxes ? { boxes } : {}) });
+    }
+    case 'lengthen_text': {
+      const at = findClip(s, fix.clipId); if (!at) return { ok: false, reason: 'not-found' };
+      if (at.clip.startFrame + at.clip.durationFrames >= fix.endFrame) return { ok: true, snapshot: s };
+      return trimClip(s, fix.clipId, 'end', fix.endFrame);
+    }
+    case 'lengthen_scene': {
+      const sc = s.scenes.find((x) => x.id === fix.sceneId); if (!sc) return { ok: false, reason: 'not-found' };
+      return sc.durationFrames >= fix.durationFrames ? { ok: true, snapshot: s } : setSceneDuration(s, fix.sceneId, fix.durationFrames);
+    }
+    case 'clear_model': {
+      if (!ctx.bounds) return { ok: false, reason: 'out-of-range' };
+      if (clearOf(s, ctx, fix.clipId)) return { ok: true, snapshot: s };
+      const sc = s.scenes.find((x) => x.id === fix.sceneId);
+      // 1) 프리셋 카메라: 상자 맞춤(fill)을 켜면 모델이 글자를 피한 자리로 간다 (wave A regionAvoiding)
+      if (sc && !sc.cameraTrack.keyframes.length && sc.cameraTrack.preset && sc.cameraTrack.options.fill === undefined) {
+        const r = updateScene(s, sc.id, { cameraTrack: { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, fill: DIRECTION_CONFIG.fill.target } } });
+        if (r.ok && clearOf(r.snapshot, ctx, fix.clipId)) return r;
+        if (r.ok) { const m = moveToFreeSide(r.snapshot, ctx, fix.clipId, fix.sceneId); if (m) return m; }
+      }
+      // 2) 글자를 모델 반대쪽 끝으로
+      return moveToFreeSide(s, ctx, fix.clipId, fix.sceneId) ?? { ok: false, reason: 'out-of-range' };
+    }
+    case 'fit_model': {
+      if (!ctx.bounds) return { ok: false, reason: 'out-of-range' };
+      const sc = s.scenes.find((x) => x.id === fix.sceneId); if (!sc) return { ok: false, reason: 'not-found' };
+      if (!clippedIn(s, ctx, sc.id)) return { ok: true, snapshot: s };
+      const tr = sc.cameraTrack;
+      for (let k = 1.1; k <= 4 + 1e-9; k *= 1.1) {
+        let next: Scene['cameraTrack'];
+        if (tr.keyframes.length) {
+          // 사람이 둔 키프레임: 바라보는 점은 그대로, 거리만 k배 (모든 키프레임 — 보간한 사이도 같이 멀어진다)
+          next = { ...tr, keyframes: tr.keyframes.map((kf) => {
+            const p = kf.value as { position: [number, number, number]; target: [number, number, number]; fov: number };
+            return { ...kf, value: { ...p, position: [0, 1, 2].map((j) => p.target[j]! + (p.position[j]! - p.target[j]!) * k) as [number, number, number] } };
+          }) };
+        } else if (tr.options.fill !== undefined) next = { ...tr, options: { ...tr.options, fill: Math.max(0.3, tr.options.fill / k) } };
+        else next = { ...tr, options: { ...tr.options, margin: Math.min(4, tr.options.margin * k) } };
+        const r = updateScene(s, sc.id, { cameraTrack: next });
+        if (r.ok && !clippedIn(r.snapshot, ctx, sc.id)) return r;
+      }
+      return { ok: false, reason: 'out-of-range' };
+    }
+  }
+}
+
+/**
+ * "Fix all that can be fixed": 고칠 수 있는 항목을 차례로 고치고 다시 점검하기를 바뀌지 않을 때까지 (최대 4번). 결과는 스냅샷 하나 — 편집기는 replace 한 번(되돌리기 한 단계).
+ * 표본 프레임은 고친 뒤에는 맞지 않으니 두 번째부터는 쓰지 않는다
+ */
+export function fixAllQuality(i: QualityInput): { snapshot: ProjectSnapshot; fixed: string[] } {
+  let s = i.snapshot; const fixed = new Set<string>(); const ctx: FixContext = { aspect: i.aspect, bounds: i.bounds, ...(i.format ? { format: i.format } : {}) };
+  const tried = new Set<string>();
+  for (let pass = 0; pass < 4; pass++) {
+    const report = runQualityCheck({ ...i, snapshot: s, samples: pass === 0 ? i.samples ?? null : null });
+    let changed = false;
+    for (const it of report.items) {
+      if (!it.fix || tried.has(it.id)) continue;
+      const r = applyQualityFix(s, it.fix, ctx);
+      if (!r.ok) { tried.add(it.id); continue; }
+      if (r.snapshot !== s) { s = r.snapshot; changed = true; fixed.add(it.id); }
+    }
+    if (!changed) break;
+  }
+  return { snapshot: s, fixed: [...fixed] };
+}

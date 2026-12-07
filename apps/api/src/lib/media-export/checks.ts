@@ -239,6 +239,12 @@ function limitChecks(i: ExportCheckInput, e: ExportEstimate | null): CheckItem[]
   return out;
 }
 
+/**
+ * 품질 점검 카드(media-scene/quality — 계획 3.4)가 같은 함수(outsideEdges · textModelOverlaps)로 보이고 고치는 항목.
+ * 내보내기 화면은 이 목록의 줄을 "Before you export"에서 빼고 카드에 한 번만 보인다 (둘 다 warn — 시작을 막지 않는 것은 그대로)
+ */
+export const QUALITY_CARD_CHECKS: readonly CheckId[] = ['safe_zone', 'text_over_model'];
+
 /** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 글자-모델 겹침 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
 export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
   const video = isVideo(i.requested.format);

@@ -39,6 +39,8 @@ import { mediaW3h as jaW3h } from '../../web/src/i18n/ja/media-w3h';
 import { mediaFrame as jaFrame } from '../../web/src/i18n/ja/media-frame';
 import { mediaDirection as koDirection } from '../../web/src/i18n/ko/media-direction';
 import { mediaDirection as jaDirection } from '../../web/src/i18n/ja/media-direction';
+import { mediaCheck as koCheck } from '../../web/src/i18n/ko/media-check';
+import { mediaCheck as jaCheck } from '../../web/src/i18n/ja/media-check';
 import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
 import { AUDIO_FULL, AUDIO_NOTE, TEMPLATES } from '../src/lib/media-project-config';
 import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
@@ -46,8 +48,8 @@ import { plural } from '../src/lib/view';
 
 // ko.ts · ja.ts가 한 객체로 펼쳐 합치는 Media Lab 파일들
 const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
-  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d, 'media-w2a': koW2a, 'media-w2b': koW2b, 'media-w2c': koW2c, 'media-w3a': koW3a, 'media-w2d': koW2d, 'media-w3e': koW3e, 'media-w3h': koW3h, 'media-direction': koDirection, 'media-frame': koFrame },
-  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d, 'media-w2a': jaW2a, 'media-w2b': jaW2b, 'media-w2c': jaW2c, 'media-w3a': jaW3a, 'media-w2d': jaW2d, 'media-w3e': jaW3e, 'media-w3h': jaW3h, 'media-direction': jaDirection, 'media-frame': jaFrame },
+  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d, 'media-w2a': koW2a, 'media-w2b': koW2b, 'media-w2c': koW2c, 'media-w3a': koW3a, 'media-w2d': koW2d, 'media-w3e': koW3e, 'media-w3h': koW3h, 'media-direction': koDirection, 'media-frame': koFrame, 'media-check': koCheck },
+  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d, 'media-w2a': jaW2a, 'media-w2b': jaW2b, 'media-w2c': jaW2c, 'media-w3a': jaW3a, 'media-w2d': jaW2d, 'media-w3e': jaW3e, 'media-w3h': jaW3h, 'media-direction': jaDirection, 'media-frame': jaFrame, 'media-check': jaCheck },
 };
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
