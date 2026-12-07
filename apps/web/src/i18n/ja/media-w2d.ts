@@ -16,7 +16,7 @@ export const mediaW2d: Catalog = {
   'Jobs, projects and model uploads. Accounts show only their handle; projects show ids, states, sizes and counts, never their scenes, text or files.': 'ジョブ · プロジェクト · モデルのアップロード。アカウントはハンドルのみ、プロジェクトは ID · 状態 · サイズ · 数のみで、シーン · 文字 · ファイルは表示しません。',
   'Media views': 'メディアの表示', Jobs: 'ジョブ', 'Model uploads': 'モデルのアップロード', Usage: '使用量',
   'Showing the newest {n}. Narrow the filters to see older ones.': '新しい順に{n}件を表示しています。古いものは絞り込んで表示してください。',
-  'No handle': 'ハンドルなし', 'Any status': 'すべての状態', 'Error code': 'エラーコード', 'Any error': 'すべてのエラー', 'Videos and images': '動画と画像',
+  'No handle': 'ハンドルなし', 'Any status': 'すべての状態', 'Any error': 'すべてのエラー', 'Videos and images': '動画と画像',
   'Search @handle': '@ハンドルを検索', 'When edited': '編集日', 'Today only': '今日のみ', 'Last 7 days': '過去7日', 'Last 30 days': '過去30日', 'Last 90 days': '過去90日',
   'Rendering happens in the creator’s browser, so there is no server queue. Stuck means the browser hasn’t checked in for {n} seconds — usually a closed tab.': '書き出しはクリエイターのブラウザで行うため、サーバーのキューはありません。停止中は、ブラウザから{n}秒以上連絡がないものです — たいていはタブを閉じた場合です。',
   'Started (UTC)': '開始 (UTC)', What: '内容', Took: 'かかった時間', 'Job {id}': 'ジョブ {id}', Project: 'プロジェクト',

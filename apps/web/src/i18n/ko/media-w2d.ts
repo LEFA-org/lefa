@@ -16,7 +16,7 @@ export const mediaW2d: Catalog = {
   'Jobs, projects and model uploads. Accounts show only their handle; projects show ids, states, sizes and counts, never their scenes, text or files.': '작업 · 프로젝트 · 모델 올리기. 계정은 핸들만, 프로젝트는 id · 상태 · 크기 · 개수만 보이고 장면 · 글자 · 파일은 보이지 않아요.',
   'Media views': '미디어 보기', Jobs: '작업', 'Model uploads': '모델 올리기', Usage: '사용량',
   'Showing the newest {n}. Narrow the filters to see older ones.': '가장 최근 {n}개만 보여요. 더 오래된 것은 거르기를 좁혀서 보세요.',
-  'No handle': '핸들 없음', 'Any status': '모든 상태', 'Error code': '오류 코드', 'Any error': '모든 오류', 'Videos and images': '영상과 이미지',
+  'No handle': '핸들 없음', 'Any status': '모든 상태', 'Any error': '모든 오류', 'Videos and images': '영상과 이미지',
   'Search @handle': '@핸들 찾기', 'When edited': '수정한 때', 'Today only': '오늘만', 'Last 7 days': '최근 7일', 'Last 30 days': '최근 30일', 'Last 90 days': '최근 90일',
   'Rendering happens in the creator’s browser, so there is no server queue. Stuck means the browser hasn’t checked in for {n} seconds — usually a closed tab.': '그리기는 창작자의 브라우저에서 해서 서버 대기열이 없어요. 멈춤은 브라우저가 {n}초 넘게 소식을 보내지 않은 것이에요 — 대개 탭을 닫은 경우예요.',
   'Started (UTC)': '시작 (UTC)', What: '무엇', Took: '걸린 시간', 'Job {id}': '작업 {id}', Project: '프로젝트',
