@@ -2,11 +2,13 @@
 // 목록에 나오는 공개일 때만 주소를 넣는다. 비공개 · 링크 공개 · 초안 · 숨김 · 샘플 · 남의 작품 · 모델 없음은 없다. 주소는 저장하지 않는다 (지어낸 주소를 저장해도 남지 않는다).
 // 주인만 — 남은 404 그대로
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { strFromU8, unzipSync } from 'fflate';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { evaluate, type ProjectSnapshot } from '../src/lib/media-scene';
+import { setVisualBuild } from '../src/lib/media-scene/visual-build';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
@@ -104,5 +106,22 @@ describe.skipIf(!url)('ending card: the public work address', () => {
     expect(await quickLink(id)).toBeUndefined();
     await db.delete(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.id, model.id));
     expect(await quickLink(id)).toBeUndefined();
+  });
+
+  it('the visual build choice is saved in the project (data download carries it, the address is not in it) and account deletion removes the project', async () => {
+    const { id } = await create();
+    const s = (await load('studio-media-project-quick', id, who.a)).data.snapshot as ProjectSnapshot;
+    const r = setVisualBuild(s, true); if (!r.ok) throw new Error(r.reason);
+    expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [id, r.snapshot, 1], who.a)).toEqual({ ok: true, revision: 2 });
+    expect((await load('studio-media-project-quick', id, who.a)).data.snapshot.direction).toMatchObject({ visualBuild: true });
+    const ex = await import('../src/lib/data-export'); const storage = await import('../src/lib/storage');
+    const req = await ex.requestExport(who.a.id); await ex.buildExport(req.id);
+    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.a.id}/${req.id}.zip`))));
+    const mine = JSON.parse(strFromU8(files['lefa-data.json']!)).mediaProjects.find((x: { id: string }) => x.id === id);
+    expect(mine.snapshot.direction.visualBuild).toBe(true);
+    expect('link' in mine.snapshot.work).toBe(false);
+    const { deleteAccount } = await import('../src/lib/account-delete');
+    expect(await deleteAccount(who.a.id)).toMatchObject({ ok: true });
+    expect(await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id))).toHaveLength(0);
   });
 });

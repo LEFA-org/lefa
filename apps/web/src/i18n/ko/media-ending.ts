@@ -9,6 +9,7 @@ export const mediaEnding: Catalog = {
   'Shows the address of your work page once the work is public. Until then the text stays hidden.': '작품을 공개하면 작품 페이지 주소가 보여요. 그 전에는 이 글자가 숨어 있어요.',
   'The address of your public work page. A video can’t hold a link, so it shows as text.': '공개한 작품 페이지의 주소예요. 영상에는 링크를 걸 수 없어서 글자로 보여요.',
   // 조립 단계가 없는 모델: 외관 몽타주 · 보여주기용 조립
+  'Without steps, this part shows the outside of the model instead. You can turn on a visual build, which shows the look, not the real order.': '조립 단계가 없으면 이 부분은 모델의 겉모습을 보여 줘요. 조립하는 모습을 켤 수도 있지만, 실제 순서가 아니라 모습만 보여 줘요.',
   Exterior: '외관',
   'Show a visual build (not the real order)': '조립하는 모습 보여 주기 (실제 순서는 아니에요)',
   'Visual build on': '조립하는 모습을 켰어요',

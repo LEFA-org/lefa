@@ -405,7 +405,6 @@ export const media: Catalog = {
   'bricks land one after another': '브릭이 하나씩 내려앉아요',
   'one full turn with the part count': '부품 수와 함께 한 바퀴',
   'With photos only, each photo gets a gentle zoom instead of the build.': '사진만 있으면 조립 대신 사진마다 부드럽게 확대해요.',
-  'Without steps, bricks land bottom to top. It shows the look, not the real build order.': '조립 단계가 없으면 아래에서 위로 쌓아요. 모습만 보여 주고 실제 조립 순서는 아니에요.',
   'Cover, facts and where to get it.': '표지, 정보, 구할 수 있는 곳을 보여 줘요.',
   'Your cover image, the part count and size, and a line on where to get the instructions. Uses your cover and details only, not PDF pages.': '표지 이미지, 부품 수와 크기, 설명서를 구할 수 있는 곳 한 줄을 담아요. 표지와 정보만 쓰고 PDF 페이지는 쓰지 않아요.',
   'your cover with the title': '표지와 제목',

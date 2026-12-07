@@ -1,0 +1,250 @@
+// Media Lab 엔딩 카드와 정직 규칙 (영상 연출 3.5, MEDIA_LAB_V2): 내 작품(E2E Car — 10번에서 공개)으로 9:16 새 프로젝트(Cinematic Reveal) → Quick Create 미리보기의
+// 마지막 프레임(evaluate한 글자 그대로)에 작품 이름 · 만든 이 · "View on Lefa" + 작품 공개 주소(이 사이트 호스트/projects/<id>)가 보이고, 글자끼리 · 모델과 겹치지 않고
+// 주소가 잘리지 않는다 → 그 주소를 열면 E2E Car 작품 화면 → 16:9로 바꿔도 같다 → 마지막 프레임 스틸 PNG의 가장자리에 모델이 닿지 않는다 →
+// 조립 단계가 없는 모델(E2E Car 파일에서 STEP 줄을 뺀 것을 Media Lab에 올린다 — E2E Car는 단계가 있다)은 조립 장면이 외관 몽타주("Exterior"),
+// "Show a visual build"를 켜면 "Assembly"(아래 → 위), Undo로 다시 몽타주. 단계가 있는 E2E Car에는 스위치가 없다 →
+// 작품을 비공개로 내리면 주소 줄이 사라지고(이름 · 만든 이는 그대로), 다시 공개하면 돌아온다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · 스위치 44px). 끝나면 지운다
+import { readFile, writeFile } from 'node:fs/promises';
+import { AxeBuilder } from '@axe-core/playwright';
+import { publishProject } from '../lib.mjs';
+
+const RUN = Date.now().toString(36);
+const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
+const VISUAL = 'Show a visual build (not the real order)';
+export default {
+  name: 'Media Lab ending card: the work name, the creator and the public work address end the video; unpublishing hides the address; the visual build switch is honest and undoable',
+  tags: ['media', 'studio', 'a11y', 'mobile'],
+  async run({ p, b, base, model, expect, ready, artifacts }) {
+    if (process.env.E2E_MEDIA_V2 === '0') return;
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/102-${n}.png` }); };
+    const a11y = [];
+    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    const axe = async (page, label) => {
+      await settle(page);
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) a11y.push(`${label}: ${v.id} (${v.impact}) — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+    };
+    const h1 = (page) => page.getByRole('heading', { level: 1 });
+    const preview = (page) => page.getByTestId('quick-preview');
+    const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
+    const seek = (page, f) => page.locator('.lf-mq-transport__scrub').evaluate((el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, f);
+    const box = (s) => { const [x, y, w, h] = s.split(',').map(Number); return { x, y, w, h }; };
+    const overlap = (a, c) => Math.max(0, Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y));
+    const host = new URL(base).host;
+    const ADDRESS = new RegExp(`^${host.replace(/[.]/g, '\\.')}/projects/([0-9a-f-]{36})$`);
+
+    /** 마지막 프레임: 미리보기가 evaluate()한 글자 (줄 나눈 그대로) · 상자 · 모델 상자 · 안전영역 */
+    const ending = async (page) => {
+      const last = Number(await page.locator('.lf-mq-transport__scrub').getAttribute('max'));
+      await seek(page, last);
+      await page.waitForFunction((n) => { const el = document.querySelector('[data-testid="quick-preview"]'); return el?.getAttribute('data-frame') === String(n) && el.hasAttribute('data-model-box'); }, last, { timeout: 15000 });
+      await page.evaluate(() => document.fonts?.ready);
+      const el = preview(page);
+      const texts = await page.locator('.lf-mq-preview__texts li').evaluateAll((els) => els.map((e) => ({
+        text: e.innerText, lines: [...e.querySelectorAll('.lf-mle-txt-lines > div')].map((d) => d.textContent),
+        x: parseFloat(e.style.left) / 100, y: parseFloat(e.style.top) / 100, w: parseFloat(e.style.width) / 100, h: parseFloat(e.style.height) / 100,
+      })));
+      return { last, texts, model: box(await el.getAttribute('data-model-box')), safe: box(await el.getAttribute('data-safe-box')), scene: await el.getAttribute('data-scene') };
+    };
+    const workName = async () => p.getByRole('textbox', { name: 'Work name' }).inputValue();
+    const creator = async () => p.getByRole('textbox', { name: 'Creator name' }).inputValue();
+
+    /** 엔딩 카드 점검: 이름 · 만든 이 · 주소 줄 하나, 겹치지 않고, 안전영역 안, 주소가 잘리지 않는다 */
+    const checkCard = async (label) => {
+      const e = await ending(p);
+      const name = await workName(); const by = `by ${await creator()}`;
+      const all = e.texts.map((t) => t.text.replace(/\n/g, ' '));
+      expect(all.includes(name), `${label}: the work name is not on the ending (${all.join(' | ')})`);
+      expect(all.includes(by), `${label}: the creator is not on the ending (${all.join(' | ')})`);
+      const ctas = e.texts.filter((t) => t.text.startsWith('View on Lefa'));
+      expect(ctas.length === 1, `${label}: expected one address line, got ${ctas.length}`);
+      const cta = ctas[0];
+      const address = cta.lines.slice(1).join('');
+      expect(cta.lines[0] === 'View on Lefa' && ADDRESS.test(address), `${label}: the address line reads ${JSON.stringify(cta.lines)}`);
+      expect(!cta.lines.some((l) => l.includes('…')), `${label}: the address is cut off: ${JSON.stringify(cta.lines)}`);
+      for (const t of e.texts) {
+        expect(t.x >= e.safe.x - 1e-3 && t.y >= e.safe.y - 1e-3 && t.x + t.w <= e.safe.x + e.safe.w + 1e-3 && t.y + t.h <= e.safe.y + e.safe.h + 1e-3, `${label}: "${t.text}" leaves the safe zone`);
+        const k = overlap(e.model, t) / (t.w * t.h);
+        expect(k <= 0.02, `${label}: "${t.text}" covers ${(k * 100).toFixed(1)}% of the model box`);
+      }
+      for (let i = 0; i < e.texts.length; i++) for (let j = i + 1; j < e.texts.length; j++) expect(overlap(e.texts[i], e.texts[j]) < 1e-6, `${label}: "${e.texts[i].text}" overlaps "${e.texts[j].text}"`);
+      expect(e.model.x >= 0 && e.model.y >= 0 && e.model.x + e.model.w <= 1 && e.model.y + e.model.h <= 1, `${label}: the model leaves the frame`);
+      return { ...e, address, workId: ADDRESS.exec(address)[1], name, by };
+    };
+
+    // 1. 프로젝트: E2E Car · Showcase · 9:16 · 20 s → Quick Create (모델을 다 불러온 뒤)
+    await p.goto(`${base}/studio/media/new`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
+    const title = `E2E Car · Ending ${RUN}`;
+    await p.getByLabel('Project name').fill(title);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    const quickUrl = `${base}/studio/media/projects/${id}/quick`;
+    const openQuick = async (page = p) => {
+      await page.goto(quickUrl); await h1(page).filter({ hasText: title }).waitFor();
+      await preview(page).and(page.locator('[data-template="cinematic-reveal"]')).waitFor();
+      await page.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    };
+    await openQuick();
+    // 스틸에서 모델 픽셀을 가려내려고 무늬 없는 Warm paper
+    await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
+    await saved(p);
+
+    // 2. 9:16 엔딩 카드
+    const tall = await checkCard('9:16');
+    await shot(p, 'ending-9x16');
+    await axe(p, 'dark quick 9:16 ending');
+
+    // 3. 그 주소가 실제 작품 화면 (영상의 주소 = 공유 카드와 같은 주소)
+    const anon = await b.newContext({ viewport: { width: 1280, height: 900 } }); const a = ready(await anon.newPage());
+    await a.goto(`http://${tall.address}`); await h1(a).filter({ hasText: 'E2E Car' }).first().waitFor({ timeout: 15000 });
+    await anon.close();
+
+    // 4. 16:9로 바꿔도 이름 · 만든 이 · 같은 주소, 겹치지 않는다
+    await p.getByRole('combobox', { name: 'Aspect ratio' }).selectOption('16:9');
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="quick-preview"]'); return !!el && el.getBoundingClientRect().width > el.getBoundingClientRect().height * 1.5; });
+    await saved(p);
+    const wide = await checkCard('16:9');
+    expect(wide.address === tall.address, `16:9 shows another address (${wide.address})`);
+    await shot(p, 'ending-16x9');
+
+    // 5. 마지막 프레임 스틸 PNG — 모델이 가장자리에 닿지 않는다(잘리지 않았다), 가운데에는 모델이 있다
+    const project = `/studio/media/projects/${id}`;
+    await p.goto(`${base}${project}/export?kind=image&frame=${wide.last}`);
+    await h1(p).filter({ hasText: 'Export' }).waitFor();
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    const checks = await p.getByTestId('export-checks').innerText();
+    expect(!/covers the model/.test(checks), `the export checks warn about text over the model: ${checks}`);
+    await p.getByRole('radio', { name: 'PNG' }).click();
+    await p.getByTestId('export-start').click();
+    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
+    const px = await p.getByTestId('export-result').evaluate(async (el, bg) => {
+      await el.decode();
+      const w = el.naturalWidth, h = el.naturalHeight; const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(el, 0, 0); const d = g.getImageData(0, 0, w, h).data;
+      const off = (x, y) => { const i = (y * w + x) * 4; return Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 60; };
+      let edge = 0; const band = 3;
+      for (let x = 0; x < w; x++) for (let k = 0; k < band; k++) { if (off(x, k)) edge++; if (off(x, h - 1 - k)) edge++; }
+      for (let y = 0; y < h; y++) for (let k = 0; k < band; k++) { if (off(k, y)) edge++; if (off(w - 1 - k, y)) edge++; }
+      let n = 0; for (let y = Math.floor(h * 0.1); y < Math.floor(h * 0.5); y++) for (let x = Math.floor(w * 0.3); x < Math.floor(w * 0.7); x++) if (off(x, y)) n++;
+      return { w, h, edge, n };
+    }, PAPER);
+    expect(px.w === 1920 && px.h === 1080, `the 16:9 still is ${px.w}×${px.h}`);
+    expect(px.edge === 0, `${px.edge} pixels touch the edge of the still`);
+    expect(px.n > 20000, `the model is missing from the middle of the still: ${JSON.stringify(px)}`);
+
+    // 6. 단계가 있는 E2E Car에는 스위치가 없다 (실제 순서 그대로). 단계를 뺀 같은 차를 올린 프로젝트: 조립 장면은 외관 몽타주, 스위치로 보여주기용 조립을 켜고 Undo로 끈다
+    await openQuick();
+    expect(await p.locator('.lf-mq-visual').count() === 0, 'the visual build switch shows for a model with real steps');
+    const flat = `${artifacts}/E2E No Steps ${RUN}.ldr`;
+    // 변환기는 낱말 STEP이 든 메타 줄(주석 포함)을 모두 단계로 센다 — 그런 줄을 다 뺀다
+    await writeFile(flat, (await readFile(model, 'utf8')).split(/\r?\n/).filter((l) => !/^\s*0\b.*\b(step|rotstep)\b/i.test(l)).join('\n'));
+    await p.goto(`${base}/studio/media/new`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /Upload a model/ }).check({ force: true });
+    await p.getByTestId('mv2-model-input').setInputFiles(flat);
+    await p.locator('.lf-mwiz__files').getByText(`E2E No Steps ${RUN}.ldr`).waitFor();
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
+    const flatTitle = `E2E No Steps ${RUN} · Reel`;
+    await p.getByLabel('Project name').fill(flatTitle);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    const flatId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 120000 });
+    await p.goto(`${base}/studio/media/projects/${flatId}/quick`); await h1(p).filter({ hasText: flatTitle }).waitFor();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    const visual = p.locator('.lf-mq-visual');
+    await visual.waitFor();
+    // 올린 모델은 공개 작품이 없다 — 엔딩에 주소 줄이 없다 (이름 · 만든 이는 있다)
+    const flatEnd = (await ending(p)).texts.map((t) => t.text.replace(/\n/g, ' '));
+    expect(!flatEnd.some((x) => x.startsWith('View on Lefa')) && flatEnd.some((x) => x.startsWith('by ')), `the uploaded model's ending: ${flatEnd.join(' | ')}`);
+    await seek(p, 0);
+    const sw = p.getByRole('switch', { name: VISUAL });
+    expect(!(await sw.isChecked()), 'the visual build is on by default');
+    expect((await visual.innerText()).includes('instead of a made-up build'), 'the switch does not say why the build is replaced');
+    const sceneAt = (name) => p.waitForFunction((n) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-scene') === n, name, { timeout: 10000 });
+    await visual.getByText(VISUAL).click();
+    expect(await sw.isChecked(), 'the switch did not turn on');
+    await sceneAt('Assembly'); // 미리보기가 그 자리로 간다
+    await shot(p, 'visual-on');
+    await axe(p, 'dark quick · visual build on');
+    await p.locator('.lf-mq-top').getByRole('button', { name: 'Undo' }).click();
+    await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.checked);
+    await sceneAt('Exterior');
+    await saved(p);
+    await p.reload(); await h1(p).filter({ hasText: flatTitle }).waitFor(); await visual.waitFor();
+    expect(!(await sw.isChecked()), 'after undo and reload the visual build is on');
+    const flatQuick = `${base}/studio/media/projects/${flatId}/quick`;
+
+    // 7. 작품을 비공개로 내리면 주소 줄이 사라진다 (이름 · 만든 이는 그대로). 다시 공개하면 돌아온다
+    const workUrl = `${base}/studio/projects/${tall.workId}?tab=publish`;
+    const pick = (group, name) => p.getByRole('radiogroup', { name: group }).locator('label.ult-choice').filter({ has: p.getByRole('radio', { name, exact: true }) }).click();
+    await p.goto(workUrl);
+    await p.getByRole('radiogroup', { name: 'Who can see it' }).waitFor({ timeout: 10000 });
+    await pick('Who can see it', 'Private');
+    await p.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 10000 });
+    try {
+      await openQuick();
+      const e = await ending(p);
+      const all = e.texts.map((t) => t.text.replace(/\n/g, ' '));
+      expect(!all.some((x) => x.startsWith('View on Lefa')), `the address line is still there after unpublishing: ${all.join(' | ')}`);
+      expect(all.includes(tall.name) && all.includes(tall.by), `the name or creator went missing after unpublishing: ${all.join(' | ')}`);
+      await shot(p, 'unpublished');
+    } finally {
+      await p.goto(workUrl);
+      await p.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 10000 });
+      await pick('When you publish', 'Public');
+      await publishProject(p);
+    }
+    await openQuick();
+    expect((await checkCard('republished')).address === tall.address, 'the address did not come back after publishing again');
+
+    // 8. 라이트 테마 axe · 휴대폰 390px (넘치지 않음 · 스위치 44px)
+    const storageState = await p.context().storageState();
+    const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
+    await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
+    const l = ready(await light.newPage());
+    await openQuick(l); await axe(l, 'light quick · ending project');
+    await l.goto(flatQuick); await h1(l).filter({ hasText: flatTitle }).waitFor(); await l.locator('.lf-mq-visual').waitFor();
+    await axe(l, 'light quick · visual build switch');
+    await light.close();
+    const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const m = ready(await phone.newPage());
+    await m.goto(flatQuick); await h1(m).filter({ hasText: flatTitle }).waitFor(); await preview(m).waitFor();
+    await settle(m);
+    const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
+    const target = await m.locator('.lf-mq-visual .ult-choice').evaluate((e) => e.getBoundingClientRect().height);
+    expect(target >= 44, `the visual build switch is ${target}px tall on the phone`);
+    await axe(m, 'phone quick');
+    await shot(m, 'phone');
+    await phone.close();
+
+    // 9. 정리 (올린 모델의 숨은 작품도 함께 지워진다)
+    for (const [pid, name] of [[id, title], [flatId, flatTitle]]) {
+      await p.goto(`${base}/studio/media/projects/${pid}`); await h1(p).filter({ hasText: name }).waitFor();
+      await p.getByRole('button', { name: 'Delete' }).click();
+      await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+      await p.waitForURL(/\/studio\/media$/);
+    }
+
+    expect(!a11y.length, `accessibility problems:\n${a11y.join('\n')}`);
+  },
+};

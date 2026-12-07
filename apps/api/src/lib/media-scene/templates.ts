@@ -39,6 +39,8 @@ export type MediaTemplate = {
 
 const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: true, note: 'Add music you own or have permission to use.' } as const;
 const PART_GROUPS_NEED = { kind: 'part-groups', label: 'Submodels or build steps', optional: true, note: 'Details are picked from them. Without them, the video shows the whole model.' } as const;
+/** 조립 장면이 있는 템플릿 (계획 3.5): 단계가 없으면 지어낸 조립 대신 외관 — 보여주기용 조립은 Quick Create에서 켠다 */
+const BUILD_STEPS_NEED = { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, this part shows the outside of the model instead. You can turn on a visual build, which shows the look, not the real order.' } as const;
 const WORK_NEED = { kind: 'work-info', label: 'Your work name and creator name', optional: true, note: 'Filled in for you. Change them any time.' } as const;
 
 export const MEDIA_TEMPLATES: MediaTemplate[] = [
@@ -53,7 +55,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     ],
     needs: [
       { kind: 'model-or-media', label: 'A 3D model, or photos and videos', optional: false, note: 'With photos only, the orbit is replaced by a gentle zoom.' },
-      WORK_NEED, MUSIC_NEED,
+      BUILD_STEPS_NEED, WORK_NEED, MUSIC_NEED,
     ],
   },
   {
@@ -67,7 +69,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     ],
     needs: [
       { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, each photo gets a gentle zoom instead of the build.' },
-      { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, bricks land bottom to top. It shows the look, not the real build order.' },
+      BUILD_STEPS_NEED,
       WORK_NEED, MUSIC_NEED,
     ],
   },
