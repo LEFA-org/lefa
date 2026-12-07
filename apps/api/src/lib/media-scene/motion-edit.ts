@@ -1,7 +1,7 @@
 // 카메라 키프레임 (MLE02) · 모델 애니메이션 (MLE03) 편집. 순수 — 장면의 cameraTrack · animationTracks 새 값을 돌려주고, 편집기는 그것을 update-scene 한 번(되돌리기 한 단계)으로 넣는다.
 // 키프레임 프레임 · 애니메이션 시간은 장면 로컬. 프리셋 경로(keyframes가 빈 것)를 손대면 그 자리에서 키프레임으로 굳힌 뒤 바꾼다 — 미리보기 · 내보내기가 같은 evaluate()로 그린다
-import { DEFAULT_BOUNDS, STUD_MM, sceneCameraKeyframes } from './evaluate';
-import { add, boundsSphere, boxInView, cameraAt, cameraPresetKeyframes, clipPlanes, length, normalize, safeDistance, scale, sub } from './camera';
+import { DEFAULT_BOUNDS, STUD_MM, restingPose, sceneCameraKeys } from './evaluate';
+import { add, boundsSphere, boxInView, cameraAt, clipPlanes, length, normalize, safeDistance, scale, sub } from './camera';
 import { createAnimationTrack, uniqueId, type OpError } from './ops';
 import {
   CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, secondsToFrames, upsertKeyframe,
@@ -26,7 +26,7 @@ const clampInt = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi
 // ── 카메라 ──
 /** 손댈 수 있는 키프레임: 저장된 것, 없으면 프리셋 경로를 그 모델 상자로 굳힌 복사본 (프레임 순) */
 export function editableCameraKeyframes(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds | null): Keyframe[] {
-  return sceneCameraKeyframes(scene, bounds ?? DEFAULT_BOUNDS, snapshot.aspect).map((k) => ({ ...k, value: clonePose(k.value as CameraPose) }));
+  return sceneCameraKeys(snapshot, scene, bounds ?? DEFAULT_BOUNDS).map((k) => ({ ...k, value: clonePose(k.value as CameraPose) }));
 }
 const clonePose = (p: CameraPose): CameraPose => ({ position: [...p.position], target: [...p.target], fov: p.fov });
 
@@ -34,7 +34,7 @@ const clonePose = (p: CameraPose): CameraPose => ({ position: [...p.position], t
 export function cameraPoseAt(snapshot: ProjectSnapshot, scene: Scene, localFrame: number, bounds: Bounds | null): CameraPose {
   const b = bounds ?? DEFAULT_BOUNDS;
   const f = clampInt(localFrame, 0, scene.durationFrames - 1);
-  return cameraAt(sceneCameraKeyframes(scene, b, snapshot.aspect), f) ?? cameraAt(cameraPresetKeyframes('orbit', b, snapshot.aspect, scene.durationFrames, { turnDeg: 0 }), 0)!;
+  return cameraAt(sceneCameraKeys(snapshot, scene, b), f) ?? restingPose(snapshot, scene, b);
 }
 
 /** 그 프레임이 든 구간의 easing (앞 키프레임의 것). 첫 키프레임 앞이면 첫 것, 없으면 프리셋 옵션 */

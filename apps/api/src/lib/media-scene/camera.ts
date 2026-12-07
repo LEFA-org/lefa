@@ -1,6 +1,9 @@
 // 카메라 (ML-012 · ML-013 · PRD 4.2): 프리셋 경로를 모델 상자로 만들고(안전 프레이밍), 키프레임 사이를 보간한다.
 // 방향은 quaternion slerp와 같은 구면 보간, 바라보는 점(target)과 거리 · FOV는 선형 — easing은 구간마다. 좌표는 모델 상자와 같은 공간, y가 위
-import { CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, aspectRatio, type Bounds, type CameraPose, type CameraPreset, type CameraPresetOptions, type Easing, type Keyframe, type MediaAspect, type Quat, type Vec3 } from './schema';
+import { DIRECTION_CONFIG } from '../media-direction-config';
+import { MEDIA_CONFIG } from '../media-config';
+import { CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, aspectRatio, type Bounds, type Box, type CameraPose, type CameraPreset, type CameraPresetOptions, type Easing, type Keyframe, type MediaAspect, type Quat, type Vec3 } from './schema';
+import { safeZoneRect } from './text';
 
 // ── easing · 벡터 · quaternion ──
 export function ease(e: Easing, t: number): number {
@@ -74,19 +77,24 @@ export function halfFov(fovDeg: number, aspect: MediaAspect): number {
 export function safeDistance(radius: number, fovDeg: number, aspect: MediaAspect, margin = DEFAULT_CAMERA_OPTIONS.margin): number {
   return (radius * margin) / Math.sin(halfFov(fovDeg, aspect));
 }
+/** 방위각 · 고도(도) → 바라보는 점에서 카메라 쪽 단위 벡터 (y 위, 방위 0 = +z) */
+export const viewDir = (azDeg: number, elDeg: number): Vec3 => dirFrom(azDeg, elDeg);
 const dirFrom = (azDeg: number, elDeg: number): Vec3 => {
   const az = (azDeg * Math.PI) / 180, el = (elDeg * Math.PI) / 180;
   return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
 };
-/** 기본 방향: 앞쪽 3/4 */
-const AZ0 = 35;
+/** 기본 방향: 앞쪽 3/4 — 정면을 고르지 않은 프로젝트의 영웅 각도(direction.ts heroAzimuth)와 같다 */
+const LEGACY_AZ0 = 35;
 
 /**
  * 프리셋 키프레임 (ML-012). 어느 프레임에서도 모델 상자 전체가 화면 안 — 거리는 모두 safeDistance 이상.
+ * 시작 방위각은 framing.azimuthDeg (= heroAzimuth, 없으면 35°). options.fill이 있으면 상자 기준 맞춤(fittedKeyframes), 없으면 예전 경계구 맞춤 그대로.
  * 도는 경로(orbit · top · fly-through)는 45°마다 키프레임을 두고 전체 easing을 키프레임 자리로 나눠 담는다 (구간은 linear)
  */
-export function cameraPresetKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspect, durationFrames: number, options: Partial<CameraPresetOptions> = {}): Keyframe[] {
+export function cameraPresetKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspect, durationFrames: number, options: Partial<CameraPresetOptions> = {}, framing: CameraFraming = {}): Keyframe[] {
   const o = { ...DEFAULT_CAMERA_OPTIONS, ...options };
+  if (o.fill !== undefined) return fittedKeyframes(preset, bounds, aspect, durationFrames, { ...o, fill: o.fill }, framing);
+  const AZ0 = framing.azimuthDeg ?? LEGACY_AZ0;
   const { center: c, radius: r } = boundsSphere(bounds);
   const d = safeDistance(r, o.fov, aspect, o.margin);
   const last = Math.max(0, durationFrames - 1);
@@ -168,4 +176,153 @@ export function boxInView(pose: CameraPose, bounds: Bounds, aspect: MediaAspect,
     margin = Math.min(margin, 1 - Math.max(Math.abs(dot(v, r) / z) / th, Math.abs(dot(v, u) / z) / tv));
   }
   return { inView: margin >= -1e-9, margin };
+}
+
+// ── 상자 기준 맞춤 (계획 3.1 — 선택 필드 options.fill이 있는 장면만) ──
+/** 프리셋 경로를 만들 때 장면에서 오는 것: 시작 방위각(heroAzimuth), 모델 자리(글자를 피한 안전영역), 맞출 상자(분해처럼 부품이 나가는 장면은 넓힌 상자) */
+export type CameraFraming = { azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null };
+
+const corners = (b: Bounds): Vec3[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]] as Vec3);
+/** 카메라 기준 축 (boxInView · projectPoint와 같은 것): f = 앞, r = 오른쪽, u = 위 */
+function basis(f: Vec3): { r: Vec3; u: Vec3 } {
+  let r = cross(f, [0, 1, 0]); if (length(r) < 1e-6) r = [1, 0, 0]; r = normalize(r);
+  return { r, u: cross(r, f) };
+}
+
+/** 모델 상자의 여덟 꼭짓점을 화면(0..1, 왼쪽 위 0)에 투영한 상자. 꼭짓점이 카메라 뒤나 near 앞이면 null */
+export function projectBox(pose: CameraPose, bounds: Bounds, aspect: MediaAspect, near = 0): Box | null {
+  const f = normalize(sub(pose.target, pose.position)); const { r, u } = basis(f);
+  const tv = Math.tan((pose.fov * Math.PI) / 360), th = tv * aspectRatio(aspect);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of corners(bounds)) {
+    const v = sub(p, pose.position); const z = dot(v, f);
+    if (z <= Math.max(near, 1e-9)) return null;
+    const x = (dot(v, r) / z / th + 1) / 2, y = (1 - dot(v, u) / z / tv) / 2;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** 상자가 자리를 채우는 비율: 가로 · 세로 중 먼저 닿는 쪽 (1 = 딱 맞음) */
+export const fillOf = (box: Box, region: Box) => Math.max(box.w / region.w, box.h / region.h);
+
+/** 그 방향에서 본 모델 상자의 가로 : 세로 (원근 없이, 장면 길이의 비율) */
+export function projectedAspect(bounds: Bounds, dir: Vec3): number {
+  const { r, u } = basis(scale(normalize(dir), -1));
+  const cs = corners(bounds); const xs = cs.map((p) => dot(p, r)), ys = cs.map((p) => dot(p, u));
+  const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+  return h > 1e-9 ? w / h : 1;
+}
+
+/**
+ * 상자 기준 맞춤: 방향(dir: 바라보는 점 → 카메라)과 FOV가 정해졌을 때, 모델 상자의 여덟 꼭짓점을 실제 자세 · 비율 · FOV로 투영해
+ * 그 상자가 reference(없으면 region)의 fill만큼을 채우고(가로 · 세로 중 먼저 닿는 쪽 — 보통 reference = 안전영역) region(0..1, 없으면 안전영역) 가운데에 오게
+ * 거리와 바라보는 점을 푼다. region이 reference보다 좁으면(글자 띠를 뺀 자리) 상자는 region의 fill.regionMax를 넘지 않는다.
+ * 바라보는 점은 화면과 나란히만 옮긴다(카메라가 같이 평행 이동) — 모델이 화면 가운데가 아니라 region 가운데에 놓인다.
+ * distance를 주면 거리는 그대로 두고 가운데만 맞춘다. 카메라는 늘 모델 경계구 밖
+ */
+export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAspect, o: { fill: number; region?: Box | null; reference?: Box | null; distance?: number }): { pose: CameraPose; distance: number; box: Box } {
+  const R = o.region ?? safeZoneRect(aspect); const S = o.reference ?? R; const cap = Math.max(o.fill, DIRECTION_CONFIG.fill.regionMax);
+  const { center: c, radius } = boundsSphere(bounds);
+  const d0 = normalize(dir); const f = scale(d0, -1); const { r, u } = basis(f);
+  const pts = corners(bounds).map((p) => { const v = sub(p, c); return [dot(v, r), dot(v, u), dot(v, f)] as const; });
+  const tv = Math.tan((fov * Math.PI) / 360), th = tv * aspectRatio(aspect);
+  const minD = radius * 1.02 + 1;
+  const bbox = (d: number, a: number, b: number): Box => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [X, Y, Z] of pts) {
+      const z = Z + d; const x = 0.5 + (0.5 * (X - a)) / (z * th), y = 0.5 - (0.5 * (Y - b)) / (z * tv);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  let d = Math.max(minD, o.distance ?? safeDistance(radius, fov, aspect, 1)); let a = 0, b = 0;
+  const rcx = R.x + R.w / 2, rcy = R.y + R.h / 2;
+  for (let i = 0; i < 100; i++) {
+    const bb = bbox(d, a, b);
+    const da = (bb.x + bb.w / 2 - rcx) * 2 * d * th, db = (rcy - (bb.y + bb.h / 2)) * 2 * d * tv;
+    a += da; b += db;
+    let k = 1;
+    if (o.distance === undefined) { k = Math.max(fillOf(bb, S) / o.fill, fillOf(bb, R) / cap); d = Math.max(minD, d * k); }
+    if (Math.abs(k - 1) < 1e-7 && Math.abs(da) + Math.abs(db) < radius * 1e-7) break;
+  }
+  const t = add(c, add(scale(r, a), scale(u, b)));
+  return { pose: { position: add(t, scale(d0, d)), target: t, fov }, distance: d, box: bbox(d, a, b) };
+}
+
+/**
+ * 모델 자리 (0..1): 안전영역에서 글자 상자가 차지하는 띠를 뺀 곳. 글자마다 위 · 아래 · 왼쪽 · 오른쪽 중 모델(가로 : 세로 = modelAspect)을
+ * 가장 크게 그릴 수 있는 쪽을 남긴다 — 세로형은 보통 제목 띠 위, 가로형은 띠 위 또는 옆. 남은 곳이 너무 좁으면 안전영역 전체 (글자를 피할 수 없다)
+ */
+export function regionAvoiding(aspect: MediaAspect, textBoxes: Box[], modelAspect: number): Box {
+  const safe = safeZoneRect(aspect); const [W, H] = MEDIA_CONFIG.image.size[aspect];
+  const gy = DIRECTION_CONFIG.textGap, gx = gy * (H / W); // 틈은 가로 · 세로 같은 px
+  const size = (b: Box) => Math.min((b.w * W) / Math.max(1e-6, modelAspect), b.h * H);
+  let R = safe;
+  for (const t of [...textBoxes].sort((p, q) => q.w * q.h - p.w * p.h)) {
+    if (t.x >= R.x + R.w || t.x + t.w <= R.x || t.y >= R.y + R.h || t.y + t.h <= R.y) continue;
+    const cands: Box[] = [
+      { x: R.x, y: R.y, w: R.w, h: t.y - gy - R.y },
+      { x: R.x, y: t.y + t.h + gy, w: R.w, h: R.y + R.h - (t.y + t.h + gy) },
+      { x: R.x, y: R.y, w: t.x - gx - R.x, h: R.h },
+      { x: t.x + t.w + gx, y: R.y, w: R.x + R.w - (t.x + t.w + gx), h: R.h },
+    ].filter((b) => b.w > 0 && b.h > 0);
+    if (!cands.length) return safe;
+    R = cands.reduce((best, b) => (size(b) > size(best) ? b : best));
+  }
+  const m = DIRECTION_CONFIG.minRegionFraction;
+  return R.w < safe.w * m || R.h < safe.h * m ? safe : R;
+}
+
+/**
+ * fill이 있는 장면의 프리셋 경로. 채우는 비율은 안전영역 기준, 모델은 글자를 피한 자리(region) 안.
+ * 밀기 · 당기기(dolly · zoom · pan)는 거리 하나: 양 끝을 맞춰 보고 먼 쪽. 도는 경로(orbit · top · fly-through)는 10°마다 키프레임을 두고,
+ * 키프레임마다 그 둘레(앞뒤 키프레임과의 가운데까지)를 1°쯤마다 맞춰 본 가장 먼 거리 — 방향에 따라 모델 폭이 달라도 채우는 비율이 고르고, 어느 프레임에서도 fill · 자리를 넘지 않는다.
+ * 키프레임마다 바라보는 점은 그 방향에서 자리 가운데로 다시 맞춘다
+ */
+function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspect, durationFrames: number, o: CameraPresetOptions & { fill: number }, framing: CameraFraming): Keyframe[] {
+  const az0 = framing.azimuthDeg ?? LEGACY_AZ0;
+  const fb = framing.fitBounds ?? bounds;
+  const R = framing.region ?? safeZoneRect(aspect);
+  const last = Math.max(0, durationFrames - 1);
+  type Step = { az: number; el: number; fov: number; k: number; region: Box };
+  const at = (az: number, el: number, more: Partial<Step> = {}): Step => ({ az, el, fov: o.fov, k: 1, region: R, ...more });
+  let sweep = 0; let path: (p: number) => Step;
+  switch (preset) {
+    case 'orbit': sweep = o.turnDeg; path = (p) => at(az0 + o.turnDeg * p, o.elevationDeg); break;
+    case 'top': sweep = o.turnDeg / 2; path = (p) => at(az0 + sweep * p, 80); break;
+    case 'fly-through': sweep = 140; path = (p) => at(az0 - 70 + 140 * p, lerp(5, 30, p), { k: lerp(1, 1.2, p) }); break;
+    case 'dolly': { const push = o.push ?? 0.5; path = (p) => at(az0, o.elevationDeg, { k: lerp(1 + push, 1, p) }); break; }
+    case 'zoom': { const push = o.push ?? 0.35; path = (p) => at(az0, o.elevationDeg, { fov: lerp(Math.min(100, o.fov * (1 + push)), o.fov, p) }); break; }
+    case 'pan': {
+      // 자리 안에서 모델이 옆으로 지나간다: 자리 폭의 push만큼 (없으면 15%)
+      const push = Math.min(0.5, o.push ?? 0.15);
+      path = (p) => at(az0, o.elevationDeg, { region: { ...R, x: R.x + R.w * push * p, w: R.w * (1 - push) } });
+      break;
+    }
+  }
+  const S = safeZoneRect(aspect);
+  const dist = (s: Step) => fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance / s.k;
+  /** p0..p1 사이 (경로 1°쯤마다)에서 가장 먼 거리 */
+  const farthest = (p0: number, p1: number) => {
+    const m = Math.max(1, Math.ceil(Math.abs(sweep * (p1 - p0)))); let D = 0;
+    for (let i = 0; i <= m; i++) D = Math.max(D, dist(path(lerp(p0, p1, i / m))));
+    return D;
+  };
+  const pose = (p: number, D: number): CameraPose => { const s = path(p); return fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k }).pose; };
+  const kf = (frame: number, v: CameraPose, easing: Easing): Keyframe => ({ targetId: CAMERA_TARGET, property: 'pose', frame, value: v, easing });
+  if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
+  // 도는 경로: 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)
+  const n = Math.min(Math.max(2, Math.ceil(Math.abs(sweep) / 10) + 1), last + 1);
+  if (n < 2) return [kf(0, pose(0, farthest(0, 0)), 'linear')];
+  const frameOf = (p: number) => { let lo = 0, hi = 1; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (ease(o.easing, m) < p) lo = m; else hi = m; } return Math.round(((lo + hi) / 2) * last); };
+  const ps: number[] = []; const frames: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = i / (n - 1); const f = i === n - 1 ? last : frameOf(p);
+    // 같은 프레임에 둘은 두지 않는다 (끝은 늘 남긴다)
+    if (frames.length && f <= frames[frames.length - 1]!) { if (i < n - 1) continue; ps.pop(); frames.pop(); }
+    ps.push(p); frames.push(f);
+  }
+  const m = ps.length;
+  return ps.map((p, i) => kf(frames[i]!, pose(p, farthest(i ? (ps[i - 1]! + p) / 2 : p, i < m - 1 ? (p + ps[i + 1]!) / 2 : p)), 'linear'));
 }

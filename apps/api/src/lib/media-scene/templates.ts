@@ -1,6 +1,7 @@
 // 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
 import { MEDIA_CONFIG } from '../media-config';
+import { DIRECTION_CONFIG } from '../media-direction-config';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK } from './ops';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -40,7 +41,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     scenes: [
       { name: 'Orbit', seconds: 5, summary: 'slow turn around the model' },
       { name: 'Assembly', seconds: 7, summary: 'bricks build up' },
-      { name: 'Reveal', seconds: 8, summary: 'final spin with title and your name' },
+      { name: 'Reveal', seconds: 8, summary: 'a last turn with title and your name' },
     ],
     needs: [
       { kind: 'model-or-media', label: 'A 3D model, or photos and videos', optional: false, note: 'With photos only, the orbit is replaced by a gentle zoom.' },
@@ -49,12 +50,12 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
   },
   {
     slug: 'satisfying-build', name: 'Satisfying Build', tagline: 'Bricks assemble, then a spin.',
-    description: 'Every brick lands in build order, then the finished model turns once with its part count.',
+    description: 'Every brick lands in build order, then the finished model turns to its other side with its part count.',
     purpose: 'build', aspects: ['9:16', '1:1', '4:5', '16:9'], durationS: 20, background: 'studio_light',
     scenes: [
       { name: 'Start', seconds: 2, summary: 'the stage and your title' },
       { name: 'Build', seconds: 13, summary: 'bricks land one after another' },
-      { name: 'Spin', seconds: 5, summary: 'one full turn with the part count' },
+      { name: 'Spin', seconds: 5, summary: 'a quarter turn with the part count' },
     ],
     needs: [
       { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, each photo gets a gentle zoom instead of the build.' },
@@ -102,31 +103,50 @@ type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; co
 type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'easing' | 'spinDeg' | 'dimOthers'> & { from: number; to: number };
 type ScenePlan = {
   preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
+  /** orbit 각도를 장면 길이로 정한다 (부호 = 도는 쪽) */
+  sweep?: 1 | -1;
+  /** 마지막 장면: 영웅 각도에서 반대쪽 3/4까지 */
+  final?: true;
   transition: { type: TransitionType; seconds: number }; texts: TextPlan[]; cover?: boolean;
 };
 const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceStuds: 40, easing: 'ease-out', spinDeg: 0, dimOthers: 0.6, from: 0, to: 0.9, ...o });
+// 카메라 (계획 3.1 · 3.2, media-direction-config): 모든 모델 장면이 상자 기준 맞춤(fill)으로 글자를 피한 자리를 채우고 영웅 각도(heroAzimuth)에서 시작한다.
+// 움직임은 작게: orbit은 장면 길이 × 초당 각도(sweep의 부호 = 도는 쪽), 영웅 · 디테일 장면은 작은 dolly-in(push), 마지막 장면은 반대쪽 3/4까지(final).
+// 전환은 모두 하드 컷 — 템플릿 네 개 모두 같은 모델의 각도만 바뀌어 디졸브가 필요한 곳이 없다 (계획 6장 결정 2)
+const CUT = { type: 'cut', seconds: 0 } as const;
+const D = DIRECTION_CONFIG;
 const PLANS: Record<MediaTemplateSlug, ScenePlan[]> = {
   'cinematic-reveal': [
-    { preset: 'orbit', camera: { turnDeg: 120 }, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
-    { preset: 'orbit', camera: { turnDeg: 60, easing: 'linear' }, anim: assemble(), transition: { type: 'cross-dissolve', seconds: 0.5 }, texts: [] },
-    { preset: 'orbit', camera: { turnDeg: 360 }, transition: { type: 'fade', seconds: 0.5 }, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+    { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [] },
+    { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
   ],
   'satisfying-build': [
-    { preset: 'dolly', transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
-    { preset: 'orbit', camera: { turnDeg: 90, easing: 'linear' }, anim: assemble({ distanceStuds: 30, to: 1 }), transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1 }] },
-    { preset: 'orbit', camera: { turnDeg: 360 }, transition: { type: 'cross-dissolve', seconds: 0.4 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'part-count', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'dolly', camera: { push: D.push.hero }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble({ distanceStuds: 30, to: 1 }), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1 }] },
+    { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'part-count', slot: 'sub', from: 0.2, to: 1 }] },
   ],
   'instructions-promo-light': [
-    { preset: 'dolly', cover: true, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
-    { preset: 'orbit', camera: { turnDeg: 180 }, transition: { type: 'cross-dissolve', seconds: 0.5 }, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }, { binding: 'dimensions', slot: 'sub', from: 0.2, to: 1 }] },
-    { preset: 'zoom', transition: { type: 'fade', seconds: 0.5 }, texts: [{ binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'dolly', camera: { push: D.push.hero }, cover: true, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'orbit', sweep: -1, camera: { elevationDeg: 20 }, transition: CUT, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }, { binding: 'dimensions', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'dolly', camera: { push: D.push.detail }, transition: CUT, texts: [{ binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
   ],
   'technical-showcase-light': [
-    { preset: 'orbit', camera: { turnDeg: 60 }, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
-    { preset: 'orbit', camera: { turnDeg: 90, easing: 'linear' }, anim: { ...assemble(), kind: 'explode', direction: 'outward', distanceStuds: 24, easing: 'ease-in-out', from: 0.05, to: 0.95 }, transition: { type: 'cross-dissolve', seconds: 0.5 }, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }] },
-    { preset: 'zoom', anim: { ...assemble(), kind: 'highlight', dimOthers: 0.7, easing: 'ease-in-out', from: 0.1, to: 1 }, transition: { type: 'cut', seconds: 0 }, texts: [{ binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', sweep: 1, camera: { elevationDeg: 20, easing: 'linear' }, anim: { ...assemble(), kind: 'explode', direction: 'outward', distanceStuds: 24, easing: 'ease-in-out', from: 0.05, to: 0.95 }, transition: CUT, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }] },
+    { preset: 'dolly', camera: { push: D.push.detail }, anim: { ...assemble(), kind: 'highlight', dimOthers: 0.7, easing: 'ease-in-out', from: 0.1, to: 1 }, transition: CUT, texts: [{ binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
   ],
 };
+/** 장면 길이(초)에 맞춘 orbit 각도 (도, 부호 = 도는 쪽) */
+export function orbitSweepDeg(seconds: number, sign: 1 | -1): number {
+  const o = DIRECTION_CONFIG.orbit;
+  return sign * Math.round(Math.min(o.maxDeg, Math.max(o.minDeg, seconds * o.degPerSecond)));
+}
+/** 템플릿 장면의 카메라 옵션: 상자 맞춤 + 장면 길이에 맞춘 각도 (마지막 장면은 반대쪽 3/4까지 ease-in-out) */
+function planCamera(plan: ScenePlan, seconds: number): CameraPresetOptions {
+  const turn = plan.final ? { turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: 'ease-in-out' as const } : plan.sweep ? { turnDeg: orbitSweepDeg(seconds, plan.sweep) } : {};
+  return { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, ...plan.camera, ...turn };
+}
 
 // 글자 자리: 안전영역 안 — 제목 · 둘째 줄은 아래, 세부(부품 수 · 진행률)는 위
 const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
@@ -223,7 +243,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       id, name: meta.name, order: i, startFrame: at, durationFrames: dur,
       kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
       environment: { background: t.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
-      cameraTrack: { preset: isMedia ? null : plan.preset, options: { ...DEFAULT_CAMERA_OPTIONS, ...plan.camera }, keyframes: [] },
+      cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
       // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
       mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
       animationTracks: anims,

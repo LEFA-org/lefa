@@ -12,7 +12,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { assemblyStep } from '@api/lib/media-quick';
-import { evaluate, safeZoneRect, sceneAt, sortedScenes, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { evaluate, projectBox, safeZoneRect, sceneAt, sortedScenes, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 import '@/styles/media-w1b.css';
 import { LabelLeaders } from '../editor/LabelLeaders';
@@ -158,12 +158,16 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   const at = sceneAt(snapshot, f)?.index ?? 0;
   const jump = (d: -1 | 1) => { setPlaying(false); const s = scenes[Math.max(0, Math.min(scenes.length - 1, at + d))]; if (s) setFrame(d < 0 && f > (scenes[at]?.startFrame ?? 0) ? scenes[at]!.startFrame : s.startFrame); };
   const z = safeZoneRect(snapshot.aspect);
+  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다
+  const modelBox = ev?.kind === 'model' && ev.camera && model ? projectBox(ev.camera, model.info.bounds, snapshot.aspect) : null;
+  const boxAttr = (b: Box | null) => (b ? [b.x, b.y, b.w, b.h].map((v) => v.toFixed(4)).join(',') : undefined);
 
   return (
     <div className="lf-mq-preview" data-compact={compact || undefined}>
       <div className="lf-mq-preview__wrap" ref={wrap}>
         <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
-          data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}>
+          data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
+          data-model-box={boxAttr(modelBox)} data-safe-box={boxAttr(z)}>
           <canvas ref={shown} className="lf-mq-preview__canvas" role="img" aria-label={t('Preview of {title}', { title })} />
           <div ref={host} className="lf-mq-preview__gl" aria-hidden />
           {grid && <span className="lf-mq-preview__grid" aria-hidden />}

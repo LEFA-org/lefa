@@ -173,7 +173,9 @@ describe('viewport tools', () => {
   });
 
   it('the preview badge names the keyframe under the playhead, or how much of the model is placed', () => {
-    const s = project(); const sc = s.scenes[1]!;
+    // 새 템플릿은 하드 컷 — 전환 중의 머리표를 보려고 디졸브를 넣는다
+    const base = project();
+    const s = { ...base, scenes: base.scenes.map((x, i) => (i === 1 ? { ...x, transition: { type: 'cross-dissolve' as const, durationFrames: 15 } } : x)) }; const sc = s.scenes[1]!;
     // 장면 첫 프레임은 전환 중이라 머리표가 없다 — 마지막 키프레임(장면 끝)에서
     expect(evaluate(s, sc.startFrame, ctx)!.transition).not.toBeNull();
     expect(previewBadge(s, evaluate(s, sc.startFrame, ctx)!, model.bounds)).toBeNull();

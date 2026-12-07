@@ -60,8 +60,15 @@ export type CameraPresetOptions = {
   /** orbit · top · fly-through가 도는 각 (도) */
   turnDeg: number;
   elevationDeg: number;
-  /** 안전 프레이밍 여유 (1 = 경계구가 화면에 딱 맞음) */
+  /** 안전 프레이밍 여유 (1 = 경계구가 화면에 딱 맞음) — fill이 없을 때 */
   margin: number;
+  /**
+   * 상자 기준 맞춤 (판을 올리지 않고 더한 선택 필드 — 계획 3.1): 있으면 모델을 투영한 상자가 "장면의 글자를 피한 안전영역 자리"의 이 비율을 채운다
+   * (camera.ts fitToBox — 가로 · 세로 중 먼저 닿는 쪽). 없으면 예전대로 경계구 + margin. 새로 만든 템플릿 프로젝트만 넣는다
+   */
+  fill?: number;
+  /** dolly · zoom이 밀고 들어가는 정도 (0.08 = 8%) — 선택 필드. 없으면 예전 값 (dolly 1.5배 거리 → 1, zoom 1.35배 FOV → 1) */
+  push?: number;
 };
 export const DEFAULT_CAMERA_OPTIONS: CameraPresetOptions = { fov: 35, easing: 'ease-in-out', turnDeg: 180, elevationDeg: 15, margin: 1.15 };
 /** keyframes가 비어 있으면 preset과 실제 모델 상자로 그때그때 경로를 만든다 (모델 버전이 바뀌어도 프레이밍이 맞다). 편집하면 keyframes로 굳힌다 */
@@ -192,7 +199,11 @@ export type ProjectSnapshot = {
   templateSlug: string | null;
   /** 마지막으로 적용한 브랜드 프리셋 (ML-105 — ./brand). 없으면 아직 적용하지 않았다 — 예전 스냅샷도 그대로 맞다 */
   brand?: AppliedBrand | null;
+  /** 연출 (계획 3.1 — ./direction). 없으면 정면을 고르지 않았다 — 예전 스냅샷도 그대로 맞다 (판은 그대로) */
+  direction?: ProjectDirection;
 };
+/** frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음 */
+export type ProjectDirection = { frontYawDeg: number | null };
 
 // ── 검증 ──
 export type Issue = { path: string; code: IssueCode; severity: 'error' | 'warning'; message: string };
@@ -286,6 +297,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (c.obj(`${p}.cameraTrack.options`, t.options)) {
       const o = t.options; c.num(`${p}.cameraTrack.options.fov`, o.fov, { min: 10, max: 100 }); c.oneOf(`${p}.cameraTrack.options.easing`, o.easing, EASINGS);
       c.num(`${p}.cameraTrack.options.turnDeg`, o.turnDeg, { min: -1080, max: 1080 }); c.num(`${p}.cameraTrack.options.elevationDeg`, o.elevationDeg, { min: -89, max: 89 }); c.num(`${p}.cameraTrack.options.margin`, o.margin, { min: 1, max: 4 });
+      if (o.fill !== undefined) c.num(`${p}.cameraTrack.options.fill`, o.fill, { min: 0.3, max: 0.95 });
+      if (o.push !== undefined) c.num(`${p}.cameraTrack.options.push`, o.push, { min: 0, max: 1 });
     }
     checkKeyframes(c, `${p}.cameraTrack.keyframes`, t.keyframes, dur);
     if (Array.isArray(t.keyframes)) t.keyframes.forEach((k: Obj, i) => { if (k && (k.targetId !== CAMERA_TARGET || k.property !== 'pose')) c.err(`${p}.cameraTrack.keyframes[${i}]`, 'type', 'camera keyframes are pose keyframes on "camera"'); });
@@ -349,6 +362,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
 /**
  * 저장된 스냅샷을 지금 판으로 (v1 → v2). 순수 · 멱등: 이미 지금 판이거나 스냅샷 모양이 아니면 같은 객체를 그대로 (모르는 것은 검증이 막는다).
  * v2는 더하기만 했다(Clip.boxes — 없으면 프로젝트 비율의 box에서 다시 놓는다) — v1의 값은 하나도 버리거나 바꾸지 않는다.
+ * 판을 올리지 않고 더한 선택 필드(brand · direction · 카메라 옵션 fill · push)는 없어도 · 있어도 그대로 둔다 (검증이 값을 본다).
  * 읽을 때(loadProjectSnapshot · validateSnapshot) 올리고, DB에는 다음 저장 때 지금 판으로 쓴다
  */
 export function migrateSnapshot(x: unknown): unknown {
@@ -388,6 +402,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   });
   c.nullable(x.templateSlug, () => c.str('templateSlug', x.templateSlug));
   if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
+  if (x.direction !== undefined && c.obj('direction', x.direction)) c.nullable(x.direction.frontYawDeg, () => c.num('direction.frontYawDeg', (x.direction as Obj).frontYawDeg, { min: -180, max: 180 }));
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;
   const rules = checkSnapshot(snapshot);

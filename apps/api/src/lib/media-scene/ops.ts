@@ -1,6 +1,6 @@
 // 편집 동작 (ML-010 장면 CRUD · ML-011 타임라인): 스냅샷을 바꾸지 않고 새 스냅샷을 돌려준다. 규칙을 어기면 바꾸지 않고 이유를 돌려준다.
 // 사용자의 글자 · 음원 클립은 조용히 지우지 않는다 — 길이를 줄여 클립이 끝 밖으로 밀리면 거절한다
-import { DEFAULT_BOUNDS, sceneCameraKeyframes } from './evaluate';
+import { DEFAULT_BOUNDS, sceneCameraKeys } from './evaluate';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
@@ -163,7 +163,7 @@ export function setSceneDuration(s: ProjectSnapshot, sceneId: string, durationFr
 export function materializeCamera(s: ProjectSnapshot, sceneId: string, bounds: Bounds = DEFAULT_BOUNDS): OpResult {
   const sc = findScene(s, sceneId); if (!sc) return fail('not-found');
   if (sc.cameraTrack.keyframes.length) return { ok: true, snapshot: s };
-  const keyframes = sceneCameraKeyframes(sc, bounds, s.aspect).map((k) => ({ ...k }));
+  const keyframes = sceneCameraKeys(s, sc, bounds).map((k) => ({ ...k }));
   return updateScene(s, sceneId, { cameraTrack: { ...sc.cameraTrack, keyframes } });
 }
 

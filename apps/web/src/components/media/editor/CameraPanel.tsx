@@ -9,6 +9,8 @@ import {
   type CameraAim, type CameraPose, type CameraPreset, type CameraTrack, type Easing, type MotionResult,
 } from '@api/lib/media-scene';
 import { useT } from '@/lib/i18n';
+import { setFrontSide } from '@api/lib/media-quick';
+import { FrontPicker } from '../FrontPicker';
 import { EASING_LABEL, NumberField, PRESET_LABEL, clockTenths, currentScene, useMotionReport } from './motion-ui';
 import type { EditorPanelProps } from './panels';
 import '@/styles/media-editor-camera.css';
@@ -22,6 +24,22 @@ export function keyframeName(i: number, n: number): string {
   return n === 3 ? 'Middle' : 'Keyframe {n}';
 }
 
+/** 모델의 앞 (영상 연출 3.1-3 — Quick Create와 같은 것): 프로젝트 전체 값. 고르면 재생 헤드를 첫 3D 장면의 처음으로 */
+function FrontSection({ snapshot: s, dispatch, seek, edited }: Pick<EditorPanelProps, 'snapshot' | 'dispatch' | 'seek'> & { edited: boolean }) {
+  const t = useT(); const first = sortedScenes(s.scenes).find((x) => x.kind === 'model');
+  if (!first) return null;
+  return (
+    <section className="lf-mle-cam__sec" aria-labelledby="cam-front">
+      <h3 id="cam-front" className="lf-mle-cam__h">{t('Which side is the front?')}</h3>
+      <FrontPicker snapshot={s} labelledBy="cam-front" className="lf-mle-cam__chips" onPick={(side) => {
+        const r = setFrontSide(s, side);
+        if (r.ok && dispatch({ type: 'replace', snapshot: r.snapshot }).ok) seek(first.startFrame);
+      }} />
+      <p className="lf-caption">{edited ? t('This scene has edited keyframes, so its camera stays as it is.') : t('The video opens on this side, seen at an angle.')}</p>
+    </section>
+  );
+}
+
 export function CameraPanel({ snapshot: s, dispatch, selection, frame, seek, modelBounds, compact }: EditorPanelProps) {
   const t = useT(); const report = useMotionReport();
   const sc = currentScene(s, selection, frame);
@@ -29,6 +47,7 @@ export function CameraPanel({ snapshot: s, dispatch, selection, frame, seek, mod
   if (sc.kind !== 'model') return (
     <div className="lf-mle-cam" data-testid="panel-camera" data-compact={compact || undefined}>
       <p className="lf-caption lf-mle-cam__note">{t('Scene {n} is a photo scene. Photos get a gentle zoom instead of a camera move.', { n })}</p>
+      <FrontSection snapshot={s} dispatch={dispatch} seek={seek} edited={false} />
     </div>
   );
   const local = Math.max(0, Math.min(sc.durationFrames - 1, frame - sc.startFrame));
@@ -69,6 +88,8 @@ export function CameraPanel({ snapshot: s, dispatch, selection, frame, seek, mod
       <p className="lf-caption" data-testid="camera-where">
         {at >= 0 ? t('Scene {n} · keyframe {i} of {count}', { n, i: at + 1, count: keys.length }) : t('Scene {n} · {count} keyframes', { n, count: keys.length })}
       </p>
+
+      <FrontSection snapshot={s} dispatch={dispatch} seek={seek} edited={edited} />
 
       <section className="lf-mle-cam__sec" aria-labelledby={id('preset')}>
         <h3 id={id('preset')} className="lf-mle-cam__h">{t('Preset')}</h3>

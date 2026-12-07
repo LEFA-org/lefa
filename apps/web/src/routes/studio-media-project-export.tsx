@@ -57,8 +57,8 @@ export default function MediaProjectExport() {
   const newer = !!p.work && !!p.model?.revisionId && !!p.work.currentRevisionId && p.work.currentRevisionId !== p.model.revisionId;
   const result = useMemo(() => runExportChecks(checkInput(d.snapshot, {
     aspect, requested: { format, quality, fps }, assets: d.assets, model: p.model ? { version: p.model.version, newer } : null,
-    rightsConfirmed: rights, capability: cap ?? null, usage,
-  })), [d.snapshot, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer]);
+    rightsConfirmed: rights, capability: cap ?? null, usage, modelBounds: d.modelBounds,
+  })), [d.snapshot, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer, d.modelBounds]);
   const phone = cap?.mobile ?? false;
   const note = result.estimate ? localRenderNote(result.estimate, phone) : null;
   const limit = cap ? maxQualityNote(cap) : null;

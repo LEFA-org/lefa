@@ -181,7 +181,9 @@ describe('media-scene frame state', () => {
   });
 
   it('reports transitions with the previous scene frozen on its last frame', () => {
-    const s = project(); const ctx = ctxFor();
+    // 새 템플릿은 하드 컷 (계획 3.2) — 전환 동작을 보려고 디졸브를 넣는다
+    const base = project(); const ctx = ctxFor();
+    const s = { ...base, scenes: base.scenes.map((x, i) => (i === 1 ? { ...x, transition: { type: 'cross-dissolve' as const, durationFrames: 15 } } : x)) };
     const sc = s.scenes[1]!;
     const st = evaluate(s, sc.startFrame, ctx)!;
     expect(st.transition).toMatchObject({ type: 'cross-dissolve', progress: 0 });

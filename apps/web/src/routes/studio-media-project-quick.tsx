@@ -19,6 +19,7 @@ import { QuickPreview, type PreviewHandle, type QuickFile } from '@/components/m
 import { useQuickProject, type QuickProject } from '@/components/media/quick/useQuickProject';
 import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
+import { FrontPicker, frontSideName } from '@/components/media/FrontPicker';
 import { apiClientLoader } from '@/lib/api';
 import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
@@ -26,7 +27,7 @@ import { ASPECT_INFO, BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import {
-  QUICK_BACKGROUNDS, QUICK_BINDINGS, QUICK_LENGTHS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setLength, setMusic, setShown, setWork, shownBindings, type QuickBinding,
+  QUICK_BACKGROUNDS, QUICK_BINDINGS, QUICK_LENGTHS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setFrontSide, setLength, setMusic, setShown, setWork, shownBindings, type QuickBinding,
 } from '@api/lib/media-quick';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type OpError, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
@@ -230,6 +231,22 @@ function Backgrounds({ t, s, edit }: Pick<P, 't' | 's' | 'edit'>) {
   );
 }
 
+/** 모델의 앞 (영상 연출 3.1-3): 고르면 미리보기를 첫 3D 장면의 처음으로 — 시작 각도가 바로 보인다 */
+const hasModelScene = (s: ProjectSnapshot) => s.scenes.some((sc) => sc.kind === 'model');
+function Front({ t, s, edit, preview, compact }: Pick<P, 't' | 's' | 'edit' | 'preview'> & { compact?: boolean }) {
+  const id = compact ? 'mq-front-sheet' : 'mq-front';
+  return (
+    <div className="lf-stack" style={{ gap: 6 }}>
+      {compact ? <h3 id={id} className="lf-mq-h">{t('Which side is the front?')}</h3> : null}
+      <FrontPicker snapshot={s} labelledBy={id} onPick={(side) => {
+        edit((x) => setFrontSide(x, side));
+        const first = sortedScenes(s.scenes).find((sc) => sc.kind === 'model'); if (first) preview.current?.seek(first.startFrame);
+      }} />
+      <span className="lf-caption">{t('The video opens on this side, seen at an angle.')}</span>
+    </div>
+  );
+}
+
 function Content({ t, d, files, q }: Pick<P, 't' | 'd' | 'files' | 'q'>) {
   const m = d.project.model;
   return <>
@@ -292,6 +309,7 @@ function Desktop(p: P) {
       <aside className="lf-mq-side lf-mq-side--right" aria-label={t('Content')}>
         <h2 className="lf-mq-h">{t('Content')}</h2>
         <Content {...p} />
+        {hasModelScene(s) && <><h2 className="lf-mq-h" id="mq-front">{t('Which side is the front?')}</h2><Front {...p} /></>}
         <h2 className="lf-mq-h">{t('Show in the video')}</h2>
         <TextFields {...p} />
         <h2 className="lf-mq-h">{t('Background')}</h2>
@@ -308,7 +326,7 @@ function Desktop(p: P) {
   </>;
 }
 
-type Sheet = 'format' | 'length' | 'scenes' | 'text' | 'music' | null;
+type Sheet = 'format' | 'length' | 'scenes' | 'front' | 'text' | 'music' | null;
 function Phone(p: P) {
   const { t, q, s, leave, base, title, preview } = p;
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -318,11 +336,13 @@ function Phone(p: P) {
   const rows: [Exclude<Sheet, null>, string, string][] = [
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
     ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
+    ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [Exclude<Sheet, null>, string, string]] : []),
     ['text', t('Text'), textLine], ['music', t('Music'), music ? p.files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<Exclude<Sheet, null>, ReactNode> = {
     format: <AspectPicker {...p} />, length: <LengthPicker {...p} />, text: <TextFields {...p} compact />,
     scenes: <Storyboard s={s} edit={p.edit} preview={preview} files={p.files} cover={p.d.project.cover} compact />,
+    front: <Front {...p} compact />,
     music: <><MusicPicker {...p} /><h3 className="lf-mq-h">{t('Background')}</h3><Backgrounds {...p} /></>,
   };
   return <>
