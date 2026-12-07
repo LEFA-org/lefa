@@ -93,7 +93,7 @@ export default {
     // 5. Quick에서 재생 → preview_played (이 프로젝트가 대상)
     await q.goto(`${base}${project}/quick`); await q.getByTestId('quick-preview').waitFor({ timeout: 20000 });
     const played = event(q, 'preview_played');
-    await q.getByRole('button', { name: 'Play' }).click();
+    await q.getByRole('button', { name: 'Play', exact: true }).click();
     const playReq = await played;
     expect(playReq.status() === 204 && playReq.request().postData().includes(id), 'the preview play was not sent for this project');
     await q.getByRole('button', { name: 'Pause' }).click().catch(() => undefined);

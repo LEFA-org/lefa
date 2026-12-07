@@ -16,9 +16,18 @@ export const TEMPLATES: Record<MediaPurpose, { slug: string; name: string }> = {
   technical: { slug: 'technical_showcase_light', name: 'Technical Showcase Light' },
   blank: { slug: 'blank', name: 'Blank' },
 };
+/** 디렉터 레시피 템플릿 (영상 연출 3.2 — media-scene/director): 목적 고르기와 따로, 템플릿 화면의 "Use this template"으로 고른다 */
+export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
+  hero_reveal: { purpose: 'showcase', name: 'Hero Reveal' },
+  detail_shorts: { purpose: 'showcase', name: 'Detail Shorts' },
+  gallery_walk: { purpose: 'showcase', name: 'Gallery Walk' },
+  assembly_preview: { purpose: 'build', name: 'Assembly Preview' },
+};
 export const templateOf = (slug: string) => {
   const p = (Object.keys(TEMPLATES) as MediaPurpose[]).find((k) => TEMPLATES[k].slug === slug);
-  return p ? { purpose: p, ...TEMPLATES[p] } : { purpose: 'blank' as const, ...TEMPLATES.blank };
+  if (p) return { purpose: p, ...TEMPLATES[p] };
+  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : null;
+  return d ? { slug, ...d } : { purpose: 'blank' as const, ...TEMPLATES.blank };
 };
 
 /** 프로젝트를 여는 편집기 (DB media_projects.mode CHECK와 같다). null = 예전 프로젝트 */
@@ -121,7 +130,9 @@ export function copyTitle(title: string, suffix?: unknown): string {
 }
 
 /** brandId: 마지막 단계의 "Use brand" (내 브랜드 프리셋, 고르지 않으면 없음) */
-export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; purpose: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown };
+export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; purpose: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown;
+  /** 디렉터 템플릿 (DIRECTOR_TEMPLATES의 slug, 고른 목적과 같은 것만). 없으면 목적의 기본 템플릿 */
+  template?: unknown };
 export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -140,7 +151,9 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
   if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
   const brandId = typeof r.brandId === 'string' ? r.brandId : null;
-  return { ok: true, input: { source: r.source, workId, sampleId, template: TEMPLATES[r.purpose].slug, aspect: r.aspect, durationS: r.duration, title, brandId } };
+  const pick = typeof r.template === 'string' && Object.hasOwn(DIRECTOR_TEMPLATES, r.template) && DIRECTOR_TEMPLATES[r.template]!.purpose === r.purpose ? r.template : null;
+  if (r.template != null && !pick) return { error: 'That template isn’t available for this purpose.' };
+  return { ok: true, input: { source: r.source, workId, sampleId, template: pick ?? TEMPLATES[r.purpose].slug, aspect: r.aspect, durationS: r.duration, title, brandId } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;

@@ -6,11 +6,13 @@ import {
 } from '../src/lib/media-scene';
 
 describe('media-scene templates', () => {
-  it('lists the four templates as plain JSON data', () => {
+  it('lists the four templates and the four director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.map((t) => [t.slug, t.name])).toEqual([
       ['cinematic-reveal', 'Cinematic Reveal'], ['satisfying-build', 'Satisfying Build'],
       ['instructions-promo-light', 'Instructions Promo Light'], ['technical-showcase-light', 'Technical Showcase Light'],
+      ['hero-reveal', 'Hero Reveal'], ['detail-shorts', 'Detail Shorts'], ['gallery-walk', 'Gallery Walk'], ['assembly-preview', 'Assembly Preview'],
     ]);
+    expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['detail-shorts', 15], ['gallery-walk', 25], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
     expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Orbit', 5], ['Assembly', 7], ['Reveal', 8]]);
     for (const t of MEDIA_TEMPLATES) {
@@ -20,8 +22,9 @@ describe('media-scene templates', () => {
     }
   });
 
+  // 디렉터 레시피는 모델 사실(디테일 묶음)에 따라 장면이 달라진다 — test/media-director.test.ts
   it('builds a valid, editable project for every template × aspect, with and without a model', () => {
-    for (const t of MEDIA_TEMPLATES) for (const aspect of MEDIA_ASPECTS) for (const hasModel of [true, false]) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.director)) for (const aspect of MEDIA_ASPECTS) for (const hasModel of [true, false]) {
       const { snapshot, notes } = buildProjectFromTemplate(t.slug, { aspect, hasModel, photos: ['p1', 'p2'], title: 'Moon base', creator: 'mira', hasBuildSteps: true, cta: 'Instructions on Rebrickable' });
       const r = validateSnapshot(snapshot);
       expect(r.ok, `${t.slug} ${aspect} ${hasModel}: ${JSON.stringify(r.ok ? [] : r.issues)}`).toBe(true);

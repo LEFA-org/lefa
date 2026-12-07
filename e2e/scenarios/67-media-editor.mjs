@@ -54,7 +54,7 @@ export default {
     await saved(p);
     expect(await p.getByTestId('panel-scene').count() === 1, 'the Scene panel slot is missing');
     expect(await p.getByRole('link', { name: 'Export' }).getAttribute('href') === `/studio/media/projects/${id}/export`, 'Export does not go to the export page');
-    expect(await p.getByRole('link', { name: 'Quick' }).getAttribute('href') === `/studio/media/projects/${id}/quick`, 'Quick does not go to Quick Create');
+    expect(await p.getByRole('link', { name: 'Quick', exact: true }).getAttribute('href') === `/studio/media/projects/${id}/quick`, 'Quick does not go to Quick Create');
     await axe(p, 'dark editor');
     await shot(p, 'editor');
 

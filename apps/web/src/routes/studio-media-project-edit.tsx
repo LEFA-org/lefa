@@ -19,6 +19,7 @@ import { ExportMenu, RenameDialog } from '@/components/media/editor/ProjectBar';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { EditorRail, EffectsDrawer, MediaDrawer, TemplatesDrawer, type RailDrawer } from '@/components/media/editor/Rail';
 import { ElementsDrawer } from '@/components/media/editor/ElementsDrawer';
+import { QualityButton } from '@/components/media/editor/QualityButton';
 import '@/styles/media-w1b.css';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
 import { BrandContext } from '@/components/media/BrandApply';
@@ -38,7 +39,7 @@ import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
-import { MEDIA_ASPECTS, SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
+import { MEDIA_ASPECTS, SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
 import { hasAspectBox, reflowSnapshot } from '@api/lib/media-scene/reflow';
 import type { load } from '@api/loaders/studio-media-project-edit';
 import '@/styles/media-editor.css';
@@ -117,6 +118,9 @@ function MediaEditor({ d }: { d: Data }) {
   const [title, setTitle] = useState(p.title); const [renaming, setRenaming] = useState(false);
   const [switchTo, setSwitchTo] = useState<MediaTemplateSlug | null>(null);
   const [bounds, setBounds] = useState<Bounds | null>(null);
+  // 불러온 모델 정보 — 디렉터 템플릿으로 바꿀 때 디테일을 고른다
+  const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+  const onModel = (b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setModelInfo(i ?? null); };
   const modelAssetId = s.assets.find((a) => a.kind === 'model')?.id ?? null;
   const scenes = sortedScenes(s.scenes);
   const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason), tone: 'info' }); }, [t, toast]);
@@ -216,7 +220,7 @@ function MediaEditor({ d }: { d: Data }) {
     snapshot: s, dispatch: panelDispatch, selection: ed.selection, select: ed.select, frame: play.frame, seek: play.seek,
     project: { id: p.id, title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds, aspect: view,
   };
-  const preview = (vh?: number) => <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={setBounds} {...(vh ? { maxHeightVh: vh } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
+  const preview = (vh?: number) => <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel} {...(vh ? { maxHeightVh: vh } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
   const shapeNote = other && (
     <div className="lf-mw2c-shape" data-testid="shape-note">
       <span>{t('You’re looking at the {aspect} version. Text and elements you move here change only in {aspect}.', { aspect: view })}</span>
@@ -252,7 +256,7 @@ function MediaEditor({ d }: { d: Data }) {
   );
   const dialogs = <>
     {conflict}
-    <ChangeTemplateDialog snapshot={s} target={switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
+    <ChangeTemplateDialog snapshot={s} target={switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} model={modelInfo} onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
     {renaming && <RenameDialog title={title} onClose={() => setRenaming(false)} onSave={rename} />}
   </>;
   const elements = <ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} aspect={view} />;
@@ -291,7 +295,7 @@ function MediaEditor({ d }: { d: Data }) {
             <IconButton variant="secondary" aria-label={t('Duplicate scene')} icon={<Copy size={18} />} onClick={() => report(ed.dispatch({ type: 'duplicate-scene', sceneId: current.id }))} />
             <IconButton variant="secondary" aria-label={t('Delete scene')} icon={<Trash2 size={18} />} onClick={() => report(ed.dispatch({ type: 'remove-scene', sceneId: current.id }))} />
             <PhoneSheet t={t} panel={panelProps} extra={{
-              templates: (close) => <TemplatesDrawer snapshot={s} compact onPick={(slug) => { close(); setSwitchTo(slug); }} />,
+              templates: (close) => <TemplatesDrawer snapshot={s} compact hasBuildSteps={!!p.model?.steps} onPick={(slug) => { close(); setSwitchTo(slug); }} />,
               media: () => media(true),
               elements: () => elements,
             }} />
@@ -349,7 +353,7 @@ function MediaEditor({ d }: { d: Data }) {
       {banners}
       <div className="lf-mle-main lf-mle-scn-main">
         <EditorRail drawer={drawer} onDrawer={setDrawer} onTab={setTab} />
-        {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} onPick={setSwitchTo} /></aside>}
+        {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} hasBuildSteps={!!p.model?.steps} onPick={setSwitchTo} /></aside>}
         {drawer === 'media' && <aside className="lf-mle-side" aria-label={t('Media')}>{media()}</aside>}
         {drawer === 'elements' && <aside className="lf-mle-side" aria-label={t('Elements')}>{elements}</aside>}
         {drawer === 'effects' && <aside className="lf-mle-side" aria-label={t('Effects')}><EffectsDrawer snapshot={s} dispatch={panelDispatch} /></aside>}
@@ -376,6 +380,7 @@ function MediaEditor({ d }: { d: Data }) {
             <div className="lf-row" style={{ gap: 4 }}>
               <Button size="sm" variant={grid ? 'soft' : 'ghost'} aria-pressed={grid} leadingIcon={<Grid3x3 size={14} />} onClick={() => setGrid((g) => !g)}>{t('Grid')}</Button>
               <Button size="sm" variant={safeAll ? 'soft' : 'ghost'} aria-pressed={safeAll} leadingIcon={<Scan size={14} />} onClick={() => setSafe((v) => !v)}>{t('Safe zone')}</Button>
+              <QualityButton snapshot={s} aspect={view} bounds={bounds} dispatch={ed.dispatch} select={ed.select} seek={play.seek} report={report} />
             </div>
           </div>
           {shapeNote}

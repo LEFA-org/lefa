@@ -15,3 +15,5 @@ export * from './part-effects';
 export * from './model-swap';
 export * from './direction';
 export * from './composition';
+export * from './director-data';
+export * from './director';

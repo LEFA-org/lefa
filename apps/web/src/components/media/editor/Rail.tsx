@@ -17,6 +17,7 @@ import { assetChoices, sceneSource, setSceneSource, transitionFor } from '@api/l
 import { MEDIA_TEMPLATES, TRANSITION_TYPES, assetInUse, forgetAsset, sortedScenes, type MediaTemplateSlug, type ProjectSnapshot, type TransitionType } from '@api/lib/media-scene';
 import { choiceName, TRANSITION_NAME } from './ScenePanel';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
+import '@/styles/media-director.css';
 
 export type RailDrawer = 'templates' | 'media' | 'scenes' | 'elements' | 'effects';
 type RailItem = { key: RailDrawer | 'text' | 'audio'; label: string; icon: ReactNode };
@@ -49,7 +50,9 @@ export function EditorRail({ drawer, onDrawer, onTab }: { drawer: RailDrawer; on
 }
 
 /** Templates 서랍: 네 템플릿 (그림은 실제 렌더 — Quick Create와 같은 것). 지금 것은 눌린 상태, 다른 것을 누르면 확인 대화상자 */
-export function TemplatesDrawer({ snapshot, onPick, compact }: { snapshot: ProjectSnapshot; onPick: (slug: MediaTemplateSlug) => void; compact?: boolean }) {
+export function TemplatesDrawer({ snapshot, onPick, compact, hasBuildSteps = true }: { snapshot: ProjectSnapshot; onPick: (slug: MediaTemplateSlug) => void; compact?: boolean;
+  /** 파일에 실제 조립 단계가 있는지 — 없으면 조립 단계가 꼭 필요한 템플릿(Assembly Preview)은 고를 수 없고 이유를 적는다 */
+  hasBuildSteps?: boolean }) {
   const t = useT();
   return (
     <div className="lf-stack lf-mle-scn-drawer">
@@ -57,11 +60,12 @@ export function TemplatesDrawer({ snapshot, onPick, compact }: { snapshot: Proje
       <ul className="lf-mle-scn-tpls" aria-label={t('Templates')}>
         {MEDIA_TEMPLATES.map((tpl) => {
           const on = snapshot.templateSlug === tpl.slug; const img = previewOf(tpl.slug, 'card');
+          const off = !on && !hasBuildSteps && tpl.needs.some((n) => n.kind === 'build-steps' && !n.optional);
           return (
             <li key={tpl.slug}>
-              <button type="button" className="lf-mle-scn-tpl" aria-pressed={on} onClick={() => { if (!on) onPick(tpl.slug); }} data-testid="rail-template">
+              <button type="button" className="lf-mle-scn-tpl" aria-pressed={on} disabled={off} onClick={() => { if (!on) onPick(tpl.slug); }} data-testid="rail-template">
                 <span className="lf-mle-scn-tpl__shot">{img && <img src={img} alt="" loading="lazy" width={540} height={675} />}</span>
-                <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{t(tpl.name)}</b><span className="lf-caption">{t(tpl.tagline)}</span></span>
+                <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{t(tpl.name)}</b><span className="lf-caption">{t(off ? 'Needs build steps in the file' : tpl.tagline)}</span></span>
               </button>
             </li>
           );

@@ -64,17 +64,18 @@ export default {
       await a.getByRole('link', { name: 'See all templates' }).click(); await a.waitForURL(/\/tools\/media\/templates$/);
       expect(await heading(a, 'Pick a place to start'), `the templates headline is “${await h1(a)}”`);
       const cards = a.getByTestId('media-templates').locator('article');
-      expect(await cards.count() === 4, `${await cards.count()} template cards`);
+      expect(await cards.count() === 8, `${await cards.count()} template cards`); // 기본 4종 + 디렉터 레시피 4종 (영상 연출 3.2)
       const filters = a.getByRole('navigation', { name: 'Filter by purpose' });
       expect(await filters.getByRole('link', { name: 'All', exact: true }).getAttribute('aria-current') === 'true', 'All is not marked');
       await filters.getByRole('link', { name: 'Build', exact: true }).click(); await a.waitForURL(/purpose=build/);
-      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 1);
+      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 2);
       expect(await cards.first().getByRole('heading').innerText() === 'Satisfying Build', 'the Build filter does not show Satisfying Build');
+      expect(await cards.nth(1).getByRole('heading').innerText() === 'Assembly Preview', 'the Build filter does not show Assembly Preview');
       expect(await filters.getByRole('link', { name: 'Build', exact: true }).getAttribute('aria-current') === 'true', 'the Build chip is not marked');
       await filters.getByRole('link', { name: 'Technical', exact: true }).click(); await a.waitForURL(/purpose=technical/);
       await a.waitForFunction(() => document.querySelector('[data-testid=media-templates] article h2')?.textContent === 'Technical Showcase Light');
       await filters.getByRole('link', { name: 'All', exact: true }).click(); await a.waitForURL(/\/templates$/);
-      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 4);
+      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 8);
       const use = await href(a.getByRole('link', { name: 'Use template: Instructions Promo Light' }));
       expect(use === `/signup?next=${encodeURIComponent('/studio/media/new?template=instructions-promo-light')}`, `Use template goes to ${use}`);
       // 주소로 바로 열어도 필터가 걸려 있다 (서버가 그린 첫 화면)

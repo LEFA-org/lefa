@@ -21,3 +21,125 @@ export const DIRECTION_CONFIG = {
   /** 글자-모델 겹침 점검: 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 경고. TBD */
   overlap: { samplesPerScene: 8, minFraction: 0.02 },
 } as const;
+
+// ── 스타일 (계획 3.3, 문서 4장): 목적(템플릿)과 따로, 조명 · 배경 · 글자 · 카메라 · 컷 리듬을 함께 바꾸는 규칙 세트. 이름 · 설명 · 적용은 media-scene/style.ts
+/** 스타일 slug (스냅샷 direction.style에 저장되는 값). 이름은 문서의 영어 여섯 개 그대로 (계획 6장 결정 7 — 기본값) */
+export const STYLE_SLUGS = ['premium-product', 'architectural-gallery', 'engineering-showcase', 'playful-build', 'cinematic-diorama', 'instruction-preview'] as const;
+export type StyleSlug = (typeof STYLE_SLUGS)[number];
+type StyleNumbers = {
+  /** 배경 프리셋 (MEDIA_BACKGROUNDS) · 조명 프리셋 (lighting.ts) · 밝기 · 키 라이트 방향 (도, 카메라 기준) */
+  background: 'studio_light' | 'studio_dark' | 'warm_paper' | 'brick_red' | 'sky';
+  lighting: { preset: 'studio-3-point' | 'soft' | 'top' | 'dramatic' | 'flat'; intensity: number; azimuthDeg: number };
+  /** 글자 크기(짧은 변 1080 기준 px) · 굵기. 제목 64–96, 둘째 줄 · 세부 32–48 (문서 3장). 제목 굵기는 브랜드 규칙(brand.ts)과 맞춰 늘 700 */
+  text: { title: { size: number; weight: 700 }; sub: { size: number; weight: 400 | 500 }; detail: { size: number; weight: 400 | 500 } };
+  /** 카메라: orbit 각도 배수 (초당 도), dolly · zoom 밀기 배수, 고도 더하기 (도), 모델이 안전영역을 채우는 비율 (DIRECTION_CONFIG.fill 0.70–0.85 안) */
+  camera: { orbit: number; push: number; elevationDeg: number; fill: number };
+  /** 컷 리듬: 분위기 장면(템플릿에서 모델이 움직이는 조립 · 분해 장면 — style.ts MOOD_SCENES) 길이의 무게, 정보 장면 = 1. 전체 길이 · 장면 최소 길이는 그대로 */
+  moodWeight: number;
+  /** 마지막 장면으로 들어가는 짧은 디졸브 (초). null = 모두 하드 컷 */
+  lastDissolveS: number | null;
+};
+/** 스타일 숫자. 모두 TBD — 사람이 보고 정하지 않은 첫 값 */
+export const STYLE_CONFIG: {
+  styles: Record<StyleSlug, StyleNumbers>;
+  /** 작품으로 스타일 고르기 (suggestStyle): 부품 수가 이보다 적으면 "작은 작품", 이 이상이면 "큰 작품" */
+  suggest: { smallParts: number; largeParts: number };
+  /** 장면 길이가 스타일(또는 템플릿)이 정한 값에서 이 프레임 수 안이면 "손대지 않은 길이"로 본다 (전체 길이 바꾸기의 반올림) */
+  lengthToleranceFrames: number;
+} = {
+  suggest: { smallParts: 300, largeParts: 2000 },
+  lengthToleranceFrames: 2,
+  styles: {
+  // 느린 orbit, 어두운 스튜디오, 림라이트(키 라이트를 옆뒤로)
+  'premium-product': {
+    background: 'studio_dark', lighting: { preset: 'studio-3-point', intensity: 1.1, azimuthDeg: 60 },
+    text: { title: { size: 80, weight: 700 }, sub: { size: 34, weight: 400 }, detail: { size: 36, weight: 400 } },
+    camera: { orbit: 0.7, push: 0.8, elevationDeg: 0, fill: 0.82 }, moodWeight: 0.9, lastDissolveS: null,
+  },
+  // 정면 · 사선, 수직을 지키는 낮은 고도, 부드러운 주광
+  'architectural-gallery': {
+    background: 'studio_light', lighting: { preset: 'soft', intensity: 1, azimuthDeg: 20 },
+    text: { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 38, weight: 400 } },
+    camera: { orbit: 0.8, push: 0.9, elevationDeg: -6, fill: 0.8 }, moodWeight: 0.85, lastDissolveS: null,
+  },
+  // 정적인 측면, 고른 빛, 수치(세부)를 크게
+  'engineering-showcase': {
+    background: 'sky', lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 15 },
+    text: { title: { size: 68, weight: 700 }, sub: { size: 34, weight: 500 }, detail: { size: 44, weight: 500 } },
+    camera: { orbit: 0.5, push: 0.7, elevationDeg: 0, fill: 0.8 }, moodWeight: 1.15, lastDissolveS: null,
+  },
+  // 밝은 배경, 빠른 컷, 절제된 경쾌한 움직임, 큰 제목
+  'playful-build': {
+    background: 'warm_paper', lighting: { preset: 'soft', intensity: 1.15, azimuthDeg: 35 },
+    text: { title: { size: 84, weight: 700 }, sub: { size: 40, weight: 500 }, detail: { size: 40, weight: 500 } },
+    camera: { orbit: 1.25, push: 1.2, elevationDeg: 5, fill: 0.84 }, moodWeight: 0.75, lastDissolveS: null,
+  },
+  // 깊이감 있는 빛, 느린 reveal, 낮은 고도로 규모 대비, 마지막 장면만 짧은 디졸브
+  'cinematic-diorama': {
+    background: 'studio_dark', lighting: { preset: 'dramatic', intensity: 1, azimuthDeg: 45 },
+    text: { title: { size: 88, weight: 700 }, sub: { size: 36, weight: 400 }, detail: { size: 36, weight: 400 } },
+    camera: { orbit: 0.6, push: 0.65, elevationDeg: -5, fill: 0.74 }, moodWeight: 1.2, lastDissolveS: 0.5,
+  },
+  // 안정적 시점(위에서 조금 더), 색이 그대로 보이는 고른 빛, 또렷한 둘째 줄 · 세부
+  'instruction-preview': {
+    background: 'studio_light', lighting: { preset: 'flat', intensity: 1, azimuthDeg: 0 },
+    text: { title: { size: 72, weight: 700 }, sub: { size: 44, weight: 500 }, detail: { size: 48, weight: 500 } },
+    camera: { orbit: 0.5, push: 0.75, elevationDeg: 8, fill: 0.8 }, moodWeight: 0.8, lastDissolveS: null,
+  },
+  },
+};
+/**
+ * 디렉터 (계획 3.2 — media-scene/director.ts): 샷 계획 · 관심 영역(디테일) 고르기 · focus 카메라. 모두 TBD — 사람이 정하지 않은 임시값.
+ * 레시피의 초는 문서 5장 그대로(A 18 · D 15 · E 25 · C 22초)이고 director.ts에 있다 — 길이가 다르면 같은 비율로 늘이고 줄인다
+ */
+export const DIRECTOR_CONFIG = {
+  /** 전체 컷의 orbit: 초당 각도, 컷 하나의 최소 · 최대 (도). 문서: 2~4초에 15~35° */
+  orbit: { degPerSecond: 7, minDeg: 15, maxDeg: 35 },
+  /**
+   * focus(디테일) 카메라: 컷 동안 도는 각 (도, 문서 15~35°)과 밀고 들어가는 정도 (5~12%). fill = 가장 가까운 끝에서 묶음이 안전영역을 채우는 비율 —
+   * 멀리서 시작하는 첫 프레임도 fill.min(0.70) 아래로 내려가지 않게 전체 컷 목표(0.80)보다 조금 크게
+   */
+  focus: { degPerSecond: 7, minDeg: 15, maxDeg: 35, push: 0.08, elevationDeg: 22, fill: 0.83 },
+  /** 부품 묶음 상자는 부품 원점으로 잰다 — 부품 크기만큼 넓힌다 (mm, 1.5스터드쯤 · 작은 모델은 모델 대각선의 padFraction까지) */
+  groupPadMm: 12, padFraction: 0.05,
+  /** 디테일 후보: 이보다 부품이 적거나, 모델의 이 비율보다 많거나, 묶음 상자 대각선이 모델의 이 비율보다 크거나, 가시성(알 때)이 이보다 낮으면(안에 숨은 부품) 디테일이 아니다 */
+  candidate: { minParts: 3, maxShare: 0.4, maxSize: 0.6, minVisibility: 0.2 },
+  /** 조립 단계 묶음은 서로 가까운 부품끼리 나눈다: 원점 사이가 모델 대각선의 이 비율 안이면 같은 곳 */
+  clusterGap: 0.15,
+  /** 점수의 무게 (합 1): 바깥쪽(실루엣 — analysis.json 가시성, 없으면 가운데에서 떨어진 정도) · 높이 끝 · 색 대비(모델의 주된 색과) · 부품 밀도 */
+  weights: { outer: 0.35, height: 0.2, contrast: 0.25, density: 0.2 },
+  /** 고른 디테일끼리 떨어진 거리의 최소 (모델 상자 대각선에 대한 비율) */
+  minSeparation: 0.25,
+  /** 디테일을 정면 쪽 3/4에서 보는 경우: 묶음이 모델 가운데에서 가로로 이 비율(모델 폭의)보다 가까울 때 */
+  centreYawFraction: 0.1,
+  /** 카메라가 모델 상자 안으로 들어가면 고도를 이만큼씩 올려 본다 (도, 최대) */
+  liftDeg: { step: 12, max: 70 },
+  /** 마지막 컷(엔딩)의 짧은 dolly-in */
+  endingPush: 0.05,
+} as const;
+
+// 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값
+export const CHECK_CONFIG = {
+  /** 문서 8장의 배점 (내부 제안 — 유저 테스트 전). 합 100. TBD */
+  weights: { visibility: 25, delivery: 20, composition: 20, editing: 15, mobile: 15, cta: 5 },
+  /** 문서의 "출력 승인 기본값" — 화면에 기준으로만 보인다 (막지 않는다). TBD */
+  passMark: 80,
+  /** 권고만 있는 규칙이 받는 몫 (0..1). 고칠 것(rework)이 있으면 0. TBD */
+  adviceShare: 0.5,
+  /** 모델 잘림: 장면마다 보는 프레임 수 (처음 · 끝 포함). TBD */
+  clipSamplesPerScene: 6,
+  /** 읽는 시간: 화면에 있어야 하는 시간 = baseSeconds + 낱말 수 / wordsPerSecond (한중일 글자는 글자 수 / cjkCharsPerSecond). TBD */
+  reading: { baseSeconds: 0.5, wordsPerSecond: 3, cjkCharsPerSecond: 6 },
+  /** 글자 크기 아래 기준 (짧은 변 1080 기준 px — 문서 3장: 제목 64~96, 보조 32~48). TBD */
+  textSize: { headline: 64, secondary: 32 },
+  /** 글자 · 배경 명암비 (WCAG: 보통 4.5, 큰 글자 3 — largeSize px 이상이면 큰 글자로 본다). TBD */
+  contrast: { normal: 4.5, large: 3, largeSize: 48 },
+  /** 엔딩: 마지막 장면 최소 길이 (초) · 행동 문구 최대 개수 (문서 3장 "2~3초 이상, CTA 한 개"). TBD */
+  ending: { minSeconds: 2, maxCta: 1 },
+  /** 컷 길이 (문서 3장: 정보 컷 2~4초, 분위기 컷 1~2초): 글자가 있는 장면이 이보다 짧거나, 글자 없는 장면(마지막 빼고)이 이보다 길면 권고. TBD */
+  rhythm: { infoMinSeconds: 2, moodMaxSeconds: 4 },
+  /** 조명 급변: 붙은 두 장면의 배경 밝기(상대 휘도) 차이 · 빛 세기 비가 이보다 크면 권고. TBD */
+  lighting: { maxBackgroundJump: 0.45, maxIntensityRatio: 1.75 },
+  /** 브라우저 표본 프레임 (내보내기 화면): 최대 장수 · 너비(px) · 같은 색으로 보는 차이(0..255) · 모델이 있다고 보는 알파. TBD */
+  sample: { maxFrames: 6, width: 160, blankTolerance: 4, alphaMin: 24 },
+} as const;

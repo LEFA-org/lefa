@@ -1,7 +1,10 @@
-// 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
+// 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01) + 디렉터 레시피 4종 (계획 3.2 — director.ts). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
 import { MEDIA_CONFIG } from '../media-config';
 import { DIRECTION_CONFIG } from '../media-direction-config';
+import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, planShots, type DirectorRecipe } from './director';
+import type { DirectorSpot } from './director-data';
+import type { ModelInfo } from './evaluate';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK } from './ops';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -11,9 +14,9 @@ import {
 import { safeZoneRect } from './text';
 import { elementBox } from './media-clip';
 
-export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light';
+export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light' | DirectorRecipe;
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
-export type MediaTemplateNeedKind = 'model-or-media' | 'model' | 'work-info' | 'build-steps' | 'cover-image' | 'link-text' | 'music';
+export type MediaTemplateNeedKind = 'model-or-media' | 'model' | 'work-info' | 'build-steps' | 'cover-image' | 'link-text' | 'music' | 'part-groups';
 export type MediaTemplate = {
   slug: MediaTemplateSlug; name: string;
   /** 카드의 한 줄 (MLP02) */
@@ -28,9 +31,12 @@ export type MediaTemplate = {
   scenes: { name: string; seconds: number; summary: string }[];
   /** 필요한 것 (MLP03 "What it needs"). optional이면 없어도 만들어진다 */
   needs: { kind: MediaTemplateNeedKind; label: string; optional: boolean; note: string }[];
+  /** 디렉터 레시피 (director.ts): 장면을 샷 계획으로 만든다. 목적 고르기 칩에는 나오지 않는다 (기본 4종만) */
+  director?: true;
 };
 
 const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: true, note: 'Add music you own or have permission to use.' } as const;
+const PART_GROUPS_NEED = { kind: 'part-groups', label: 'Submodels or build steps', optional: true, note: 'Details are picked from them. Without them, the video shows the whole model.' } as const;
 const WORK_NEED = { kind: 'work-info', label: 'Your work name and creator name', optional: true, note: 'Filled in for you. Change them any time.' } as const;
 
 export const MEDIA_TEMPLATES: MediaTemplate[] = [
@@ -93,6 +99,76 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       WORK_NEED, MUSIC_NEED,
     ],
   },
+  // ── 디렉터 레시피 (문서 5장 A · D · E · C). 장면은 director.ts RECIPES — 여기 장면 목록은 공개 화면용 요약
+  {
+    slug: 'hero-reveal', name: 'Hero Reveal', tagline: 'The model first, two details, then the other side.', director: true,
+    description: 'Opens on the finished model at its best angle, shows its name on a low silhouette, cuts close to two details, then returns to the other side and ends on your name. Hard cuts, small camera moves.',
+    purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: RECIPES['hero-reveal'].seconds, background: 'studio_dark',
+    scenes: [
+      { name: 'Hero', seconds: 2, summary: 'the finished model at a three-quarter angle' },
+      { name: 'Silhouette', seconds: 3, summary: 'a low angle with the work name' },
+      { name: 'Detail 1', seconds: 3, summary: 'close on the first detail' },
+      { name: 'Detail 2', seconds: 3, summary: 'close on a second detail' },
+      { name: 'Other side', seconds: 4, summary: 'the opposite three-quarter with the part count' },
+      { name: 'Ending', seconds: 3, summary: 'the whole model, the work name and your name' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
+      PART_GROUPS_NEED, WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    slug: 'detail-shorts', name: 'Detail Shorts', tagline: 'Three details, then the whole model.', director: true,
+    description: 'Three quick close-ups of the details that stand out, then the whole model with its part count, and an ending with your name. Made for short vertical videos.',
+    purpose: 'showcase', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: RECIPES['detail-shorts'].seconds, background: 'studio_dark',
+    scenes: [
+      { name: 'Detail 1', seconds: 2, summary: 'the detail that stands out most' },
+      { name: 'Detail 2', seconds: 3, summary: 'a second detail' },
+      { name: 'Detail 3', seconds: 3, summary: 'a third detail' },
+      { name: 'Other side', seconds: 4, summary: 'back to the whole model with the part count' },
+      { name: 'Ending', seconds: 3, summary: 'the work name and your name' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
+      PART_GROUPS_NEED, WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    slug: 'gallery-walk', name: 'Gallery Walk', tagline: 'Front, sides and details of a building.', director: true,
+    description: 'For buildings and dioramas: the whole silhouette, the front and its size, a main area, the far side, a close detail and a wide view, then the work name and your name.',
+    purpose: 'showcase', aspects: ['16:9', '1:1', '4:5', '9:16'], durationS: RECIPES['gallery-walk'].seconds, background: 'studio_light',
+    scenes: [
+      { name: 'Silhouette', seconds: 3, summary: 'the whole model from the front' },
+      { name: 'Front and size', seconds: 4, summary: 'a straight front view with the name and size' },
+      { name: 'Detail 1', seconds: 4, summary: 'a main area up close' },
+      { name: 'Far side', seconds: 4, summary: 'the back of the model' },
+      { name: 'Detail 2', seconds: 4, summary: 'a second area up close' },
+      { name: 'Wide view', seconds: 3, summary: 'the whole model from higher up' },
+      { name: 'Ending', seconds: 3, summary: 'the work name and your name' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
+      PART_GROUPS_NEED, WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    slug: 'assembly-preview', name: 'Assembly Preview', tagline: 'The real build steps, start to finish.', director: true,
+    description: 'The finished model, then its base, the middle steps and the last steps in the real build order from your file, and the finished model again. Only for files with build steps.',
+    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: RECIPES['assembly-preview'].seconds, background: 'studio_light',
+    scenes: [
+      { name: 'Finished model', seconds: 3, summary: 'the finished model with the work name' },
+      { name: 'Base', seconds: 3, summary: 'the first steps' },
+      { name: 'Build steps', seconds: 6, summary: 'the middle steps in order' },
+      { name: 'Last steps', seconds: 4, summary: 'the last steps' },
+      { name: 'Finished model', seconds: 3, summary: 'the other side with the part count' },
+      { name: 'Ending', seconds: 3, summary: 'the work name and your name' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t show build steps.' },
+      { kind: 'build-steps', label: 'Build steps in the file', optional: false, note: 'Only offered when the file has real build steps. The order is never made up.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
 ];
 
 export const findTemplate = (slug: string): MediaTemplate | null => MEDIA_TEMPLATES.find((t) => t.slug === slug) ?? null;
@@ -115,7 +191,8 @@ const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', o
 // 전환은 모두 하드 컷 — 템플릿 네 개 모두 같은 모델의 각도만 바뀌어 디졸브가 필요한 곳이 없다 (계획 6장 결정 2)
 const CUT = { type: 'cut', seconds: 0 } as const;
 const D = DIRECTION_CONFIG;
-const PLANS: Record<MediaTemplateSlug, ScenePlan[]> = {
+type ClassicSlug = Exclude<MediaTemplateSlug, DirectorRecipe>;
+const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   'cinematic-reveal': [
     { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
     { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [] },
@@ -149,7 +226,7 @@ function planCamera(plan: ScenePlan, seconds: number): CameraPresetOptions {
 }
 
 // 글자 자리: 안전영역 안 — 제목 · 둘째 줄은 아래, 세부(부품 수 · 진행률)는 위
-const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
+export const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
 const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
 /** 템플릿이 정한 글자색: 어두운 배경엔 흰색, 밝은 배경엔 검정 */
 export const TEMPLATE_TEXT_COLOR = { dark: '#ffffff', light: '#161616' } as const;
@@ -172,7 +249,9 @@ function slotBox(aspect: MediaAspect, slot: Slot): Box {
 
 export type TemplateNote =
   | 'photo-scenes-instead-of-model' | 'visual-only-assembly' | 'no-media-yet' | 'music-not-included'
-  | 'cover-from-model' | 'add-link-text' | 'pick-highlight-part';
+  | 'cover-from-model' | 'add-link-text' | 'pick-highlight-part'
+  /** 디렉터: 디테일로 고를 부품 묶음이 없어 전체 모델 컷만 · 실제 조립 단계가 없어 조립 소개 대신 작품 공개 */
+  | 'no-detail-spots' | 'build-steps-needed';
 export type TemplateBuildOptions = {
   aspect: MediaAspect;
   durationS?: number;
@@ -193,10 +272,14 @@ export type TemplateBuildOptions = {
   cta?: string | null;
   musicAssetId?: string | null;
   fps?: number; seed?: number;
+  /** 디렉터 템플릿: 불러온 모델 정보 (modelInfoOf — 서브모델 · 색 · 가시성까지). 없으면 디테일 없이 */
+  model?: ModelInfo | null;
+  /** 디렉터 템플릿: 디테일 칸에 넣을 것 (없으면 점수로 고른다) · 스타일 slug · 고른 정면 (디테일 카메라가 모델 안으로 들어가는지 볼 때) */
+  spots?: DirectorSpot[]; style?: string | null; frontYawDeg?: number | null;
 };
 
 /** 장면 길이 (프레임): 템플릿 비율대로 나누고 끝점을 반올림해 합이 정확히 맞게. 최소 길이를 지킨다 */
-function sceneFrames(t: MediaTemplate, totalS: number, fps: number): number[] {
+export function sceneFrames(t: MediaTemplate, totalS: number, fps: number): number[] {
   const min = minSceneFrames(fps);
   const total = Math.max(secondsToFrames(totalS, fps), min * t.scenes.length);
   let acc = 0; const ends = t.scenes.map((s) => { acc += s.seconds; return Math.round((acc / t.durationS) * total); });
@@ -222,34 +305,57 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   else notes.add('music-not-included');
   if (!modelId) notes.add(photos.length ? 'photo-scenes-instead-of-model' : 'no-media-yet');
 
-  const frames = sceneFrames(t, totalS, fps);
   const texts: Record<Slot, Clip[]> = { title: [], sub: [], detail: [] };
-  let at = 0; let photoAt = 0;
-  const scenes: Scene[] = PLANS[slug].map((plan, i) => {
-    const meta = t.scenes[i]!; const dur = frames[i]!; const id = `scene-${i + 1}`;
-    const cover = plan.cover && photos.length ? photos[0]! : null;
-    if (plan.cover && !cover && modelId) notes.add('cover-from-model');
-    const media = cover ?? (!modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : null);
-    const isMedia = !!cover || !modelId;
-    const anims: AnimationTrack[] = [];
-    if (!isMedia && plan.anim) {
-      const a = plan.anim; const start = Math.round(a.from * (dur - 1)); const end = Math.round(a.to * (dur - 1));
-      const order = a.kind === 'assemble' && !o.hasBuildSteps ? 'bottom-up' : a.order;
-      if (a.kind === 'assemble' && !o.hasBuildSteps) notes.add('visual-only-assembly');
-      if (a.kind === 'highlight') notes.add('pick-highlight-part');
-      anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1 }));
-    }
-    const scene = createScene({
-      id, name: meta.name, order: i, startFrame: at, durationFrames: dur,
-      kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
-      environment: { background: t.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
-      cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
-      // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
-      mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
-      animationTracks: anims,
-      transition: { type: plan.transition.type, durationFrames: plan.transition.type === 'cut' ? 0 : Math.min(secondsToFrames(plan.transition.seconds, fps), Math.floor(dur / 2)) },
+  const plans: { scene: Scene; texts: TextPlan[] }[] = [];
+  let direction: ProjectSnapshot['direction'] | undefined;
+  let used: MediaTemplateSlug = slug;
+  let bg: MediaBackground = t.background;
+  if (t.director) {
+    // 디렉터 (계획 3.2): 사실 → 샷 계획 → 장면. 디테일 컷에는 글자가 없다
+    const facts = modelId ? modelFacts(o.model ?? null, { partCount: o.partCount ?? null }) : null;
+    const plan = planShots(facts, PURPOSE_OF[slug as DirectorRecipe], o.style ?? null, o.aspect, totalS, { fps, ...(o.spots ? { spots: o.spots } : {}) });
+    if (modelId) for (const n of plan.notes) if (n === 'no-detail-spots' || n === 'build-steps-needed') notes.add(n);
+    // 조립 소개가 작품 공개로 바뀌면 배경도 바뀐 템플릿의 것 (스냅샷의 templateSlug와 같은 템플릿)
+    bg = findTemplate(plan.recipe)?.background ?? t.background;
+    const built = compileScenes(plan, { aspect: o.aspect, fps, background: bg, modelId, photos, videos: new Set(videos), facts, frontYawDeg: o.frontYawDeg ?? null, seed });
+    built.forEach((scene, i) => plans.push({ scene, texts: plan.shots[i]!.overlay.map((x, k) => ({ binding: x.binding, slot: x.slot, from: 0.1 + 0.08 * k, to: 1 })) }));
+    direction = { frontYawDeg: o.frontYawDeg ?? null, shots: plan.shots, poi: plan.spots };
+    used = plan.recipe; // 조립 소개를 골랐어도 실제 단계가 없으면 작품 공개로 만든다 — 스냅샷도 그렇게 적는다
+  } else {
+    const frames = sceneFrames(t, totalS, fps);
+    let begin = 0; let photoAt = 0;
+    PLANS[slug as ClassicSlug].forEach((plan, i) => {
+      const meta = t.scenes[i]!; const dur = frames[i]!; const id = `scene-${i + 1}`;
+      const cover = plan.cover && photos.length ? photos[0]! : null;
+      if (plan.cover && !cover && modelId) notes.add('cover-from-model');
+      const media = cover ?? (!modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : null);
+      const isMedia = !!cover || !modelId;
+      const anims: AnimationTrack[] = [];
+      if (!isMedia && plan.anim) {
+        const a = plan.anim; const start = Math.round(a.from * (dur - 1)); const end = Math.round(a.to * (dur - 1));
+        const order = a.kind === 'assemble' && !o.hasBuildSteps ? 'bottom-up' : a.order;
+        if (a.kind === 'assemble' && !o.hasBuildSteps) notes.add('visual-only-assembly');
+        if (a.kind === 'highlight') notes.add('pick-highlight-part');
+        anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1 }));
+      }
+      const scene = createScene({
+        id, name: meta.name, order: i, startFrame: begin, durationFrames: dur,
+        kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
+        environment: { background: bg, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
+        cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
+        // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
+        mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
+        animationTracks: anims,
+        transition: { type: plan.transition.type, durationFrames: plan.transition.type === 'cut' ? 0 : Math.min(secondsToFrames(plan.transition.seconds, fps), Math.floor(dur / 2)) },
+      });
+      plans.push({ scene, texts: plan.texts });
+      begin += dur;
     });
-    for (const tx of plan.texts) {
+  }
+  let at = 0;
+  const scenes: Scene[] = plans.map(({ scene, texts: list }) => {
+    const dur = scene.durationFrames; const isMedia = scene.kind === 'media';
+    for (const tx of list) {
       if (tx.binding === 'build-progress' && isMedia) continue; // 사진에는 조립 진행률이 없다
       if (tx.content === 'cta' && !o.cta?.trim()) notes.add('add-link-text');
       const start = at + Math.round(tx.from * dur); const end = at + Math.round(tx.to * dur);
@@ -258,7 +364,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         id: `text-${tx.slot}-${texts[tx.slot].length + 1}`, type: 'text', startFrame: start, durationFrames: end - start,
         fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
         box: slotBox(o.aspect, tx.slot), text: { binding: tx.binding, content: tx.content === 'cta' ? o.cta?.trim() ?? '' : '' },
-        textStyle: { size: st.size, weight: st.weight, color: textColorOn(t.background), align: 'left' },
+        textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
       }));
     }
     at += dur;
@@ -278,7 +384,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
     })] }));
   }
   const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
-  return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: slug }, notes: [...notes] };
+  return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}) }, notes: [...notes] };
 }
 
 export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transitions' | 'background' | 'text' | 'overlays' | 'music' | 'assets' | 'work-info' | 'aspect' | 'length';
@@ -290,7 +396,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -301,7 +407,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const videos = existing.assets.filter((a) => a.kind === 'video').map((a) => a.id);
   const built = buildProjectFromTemplate(slug, {
     aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
-    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, ...o,
+    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...o,
   });
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
@@ -322,7 +428,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });
   const snapshot: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) ? existing.tracks : tracks,
-    ...(existing.brand !== undefined ? { brand: existing.brand } : {}) }; // 적용한 브랜드(글자 · 로고와 함께 남는다)
+    ...(existing.brand !== undefined ? { brand: existing.brand } : {}), // 적용한 브랜드(글자 · 로고와 함께 남는다)
+    ...keptDirection(existing, built.snapshot) };
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (anyClip('text')) kept.push('text');
@@ -334,4 +441,15 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const])];
   const notes = built.notes.filter((n) => n !== 'music-not-included' || !anyClip('audio')).filter((n) => n !== 'add-link-text');
   return { snapshot, kept, reset, notes };
+}
+
+/**
+ * 템플릿을 바꿔도 연출의 사람 선택(정면 · 스타일 등)은 남긴다. 샷 계획 · 디테일은 새 템플릿의 것 (기본 템플릿이면 없앤다).
+ * 둘 다 없으면 direction을 넣지 않는다 (예전 스냅샷 그대로)
+ */
+function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<ProjectSnapshot, 'direction'> | Record<string, never> {
+  if (!existing.direction && !built.direction) return {};
+  const { shots: _s, poi: _p, ...mine } = existing.direction ?? { frontYawDeg: null };
+  void _s; void _p;
+  return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}) } };
 }

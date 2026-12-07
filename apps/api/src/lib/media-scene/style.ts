@@ -1,0 +1,310 @@
+// 스타일 (계획 3.3, 문서 4장 · 9장): 목적(템플릿)과 따로 조명 · 배경 · 글자 크기 · 카메라 진폭 · 컷 리듬을 함께 바꾸는 규칙 세트 여섯 개.
+// 순수 — Quick Create · 편집기 · 테스트가 같이 쓴다 (서버 전용 import 금지). 숫자는 media-direction-config STYLE_CONFIG (TBD).
+// 규칙: 스타일은 모델 · 자산 · 사람이 쓴 글 · 음원을 바꾸지 않는다. 사람이 고친 값(배경 · 조명 · 글자 크기 · 장면 길이 · 고친 카메라)은 남긴다 —
+// "지금 스타일(없으면 템플릿)이 정한 값과 같은 것"만 새 스타일 값으로 바꾼다. 그래서 다른 스타일이나 "None"을 고르면 되돌아간다 (되돌리기 한 단계).
+// AI는 부르지 않는다: 작품에서 고르기(suggestStyle)와 말에서 고르기(styleFromWords)는 표로 정한다
+import { DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { previewTemplateSwitch, retimeClips } from '../media-quick';
+import type { ModelInfo } from './evaluate';
+import { DEFAULT_LIGHTING, type Lighting } from './lighting';
+import { setSceneDuration, type OpResult } from './ops';
+import {
+  maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
+  type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
+} from './schema';
+import { SLOT_STYLE, findTemplate, readableOn, sceneFrames, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
+import { safeZoneRect } from './text';
+import { lineHeightFrac } from './text-edit';
+
+export { STYLE_SLUGS, type StyleSlug };
+export type MediaStyle = { slug: StyleSlug; name: string; description: string };
+/** 고르는 화면의 순서 · 이름 · 한 줄 설명 (영어 — 화면이 t()로 옮긴다) */
+export const STYLES: MediaStyle[] = [
+  { slug: 'premium-product', name: 'Premium Product', description: 'A dark studio, rim light and a slow turn. For cars, bikes and product-like builds.' },
+  { slug: 'architectural-gallery', name: 'Architectural Gallery', description: 'Soft daylight, a low steady camera that keeps walls upright. For buildings and modular streets.' },
+  { slug: 'engineering-showcase', name: 'Engineering Showcase', description: 'Even light, a calm side view and bigger facts. For Technic, robots and machines.' },
+  { slug: 'playful-build', name: 'Playful Build', description: 'A bright background, a bigger title and quicker moves. For small builds and characters.' },
+  { slug: 'cinematic-diorama', name: 'Cinematic Diorama', description: 'Deep light, a low slow camera and a short dissolve into the last scene. For spaceships, dioramas and big builds.' },
+  { slug: 'instruction-preview', name: 'Instruction Preview', description: 'Flat light that keeps colours true, a steady camera and clear facts. For instructions you share or sell.' },
+];
+export const findStyle = (slug: string | null | undefined): MediaStyle | null => STYLES.find((x) => x.slug === slug) ?? null;
+export const isStyleSlug = (x: unknown): x is StyleSlug => (STYLE_SLUGS as readonly unknown[]).includes(x);
+/** 지금 고른 스타일 (없으면 null) */
+export const styleOf = (s: Pick<ProjectSnapshot, 'direction'>): StyleSlug | null => (isStyleSlug(s.direction?.style) ? s.direction!.style! : null);
+
+type Slot = keyof typeof SLOT_STYLE;
+const SLOTS: Slot[] = ['title', 'sub', 'detail'];
+type TextRule = Record<Slot, { size: number; weight: 400 | 500 | 700 }>;
+/** 스타일(없으면 템플릿)이 정하는 값 한 벌 */
+type Rules = {
+  background: MediaBackground; lighting: Lighting; text: TextRule;
+  camera: { orbit: number; push: number; elevationDeg: number; fill: number };
+  moodWeight: number; lastDissolveS: number | null;
+};
+/** 템플릿에서 분위기 장면(모델이 움직이는 조립 · 분해 장면)의 순번 — 나머지는 정보 장면 */
+const MOOD_SCENES: Record<MediaTemplateSlug, number[]> = {
+  'cinematic-reveal': [1], 'satisfying-build': [1], 'instructions-promo-light': [], 'technical-showcase-light': [1],
+  // 디렉터 템플릿: 모델이 움직이는 장면은 조립 미리보기의 단계 장면뿐 (나머지는 전부 정보 장면)
+  'hero-reveal': [], 'detail-shorts': [], 'gallery-walk': [], 'assembly-preview': [1, 2, 3],
+};
+/** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
+const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
+
+function rulesOf(s: Pick<ProjectSnapshot, 'templateSlug'>, slug: StyleSlug | null): Rules {
+  if (slug) { const c = STYLE_CONFIG.styles[slug]; return { ...c, lighting: { ...c.lighting } }; }
+  return {
+    background: findTemplate(s.templateSlug ?? '')?.background ?? BLANK_BACKGROUND, lighting: { ...DEFAULT_LIGHTING }, text: SLOT_STYLE,
+    camera: { orbit: 1, push: 1, elevationDeg: 0, fill: DIRECTION_CONFIG.fill.target }, moodWeight: 1, lastDissolveS: null,
+  };
+}
+
+// ── 글자 자리: 템플릿과 같은 규칙 (제목 · 둘째 줄은 안전영역 아래, 세부는 위), 크기만 스타일 것
+export function styleSlotBox(aspect: MediaAspect, slot: Slot, text: TextRule): Box {
+  const z = safeZoneRect(aspect);
+  const sub = lineHeightFrac(aspect, text.sub.size), title = lineHeightFrac(aspect, text.title.size), detail = lineHeightFrac(aspect, text.detail.size);
+  if (slot === 'detail') return { x: z.x, y: z.y, w: z.w, h: detail };
+  if (slot === 'sub') return { x: z.x, y: z.y + z.h - sub, w: z.w, h: sub };
+  return { x: z.x, y: z.y + z.h - sub - title, w: z.w, h: title };
+}
+const TRACK_SLOT: Record<string, Slot> = { 'track-text-title': 'title', 'track-text-sub': 'sub', 'track-text-detail': 'detail' };
+const NAME_SLOT: Record<string, Slot> = { Title: 'title', 'Second line': 'sub', Details: 'detail' };
+/** 템플릿 · Quick의 "Show in the video"가 만든 글자 줄이면 그 자리 */
+const slotOf = (t: Track): Slot | null => TRACK_SLOT[t.id] ?? (/^track-text-\d+$/.test(t.id) ? NAME_SLOT[t.name] ?? null : null);
+/** 상자 비교의 여유 (비율을 바꾼 뒤 다시 놓은 자리도 같은 자리로 본다) */
+const BOX_SLACK = 0.03;
+const near = (a: Box, b: Box) => Math.abs(a.x - b.x) <= BOX_SLACK && Math.abs(a.y - b.y) <= BOX_SLACK && Math.abs(a.w - b.w) <= BOX_SLACK && Math.abs(a.h - b.h) <= BOX_SLACK;
+/** 이 규칙이 둔 그대로인 글자 (크기 · 굵기 · 자리) — 사람이 고친 글자는 아니다 */
+function placedBy(c: Clip, aspect: MediaAspect, slot: Slot, text: TextRule): boolean {
+  const st = c.textStyle; const r = text[slot];
+  return !!st && !!c.box && st.size === r.size && st.weight === r.weight && near(c.box, styleSlotBox(aspect, slot, text));
+}
+
+// ── 컷 리듬: 템플릿의 장면 길이(같은 전체 길이)에 무게를 곱하고 전체 길이를 정확히 지킨다 (끝점 반올림, 최소 길이는 가장 긴 장면에서 빌린다)
+function baseFrames(s: ProjectSnapshot): number[] | null {
+  const t = findTemplate(s.templateSlug ?? '');
+  if (!t || s.scenes.length !== t.scenes.length) return null;
+  const out = sceneFrames(t, s.durationFrames / s.fps, s.fps);
+  return out.reduce((a, b) => a + b, 0) === s.durationFrames ? out : null;
+}
+function rhythmFrames(base: number[], mood: number[], weight: number, fps: number): number[] {
+  const total = base.reduce((a, b) => a + b, 0); const min = minSceneFrames(fps);
+  const w = base.map((f, i) => f * (mood.includes(i) ? weight : 1)); const sum = w.reduce((a, b) => a + b, 0);
+  let acc = 0; const ends = w.map((x) => { acc += x; return Math.round((acc / sum) * total); });
+  const out = ends.map((e, i) => e - (i ? ends[i - 1]! : 0));
+  for (let i = 0; i < out.length; i++) while (out[i]! < min) { const j = out.indexOf(Math.max(...out)); out[j]!--; out[i]!++; }
+  return out;
+}
+
+const sameLighting = (a: Lighting, b: Lighting) => a.preset === b.preset && a.intensity === b.intensity && a.azimuthDeg === b.azimuthDeg;
+const lastTransition = (r: Rules, fps: number): Transition => (r.lastDissolveS ? { type: 'cross-dissolve', durationFrames: secondsToFrames(r.lastDissolveS, fps) } : { type: 'cut', durationFrames: 0 });
+const sameTransition = (a: Transition, b: Transition) => a.type === b.type && a.durationFrames === b.durationFrames;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** 사람이 스타일 · 템플릿 값에서 바꿔 둔 것 중 이 스타일이 바꾸려는 것 — 화면은 이것이 있을 때만 먼저 묻는다 */
+export type StyleConflict = 'background' | 'lighting';
+export function styleConflicts(s: ProjectSnapshot, slug: StyleSlug | null): StyleConflict[] {
+  const cur = rulesOf(s, styleOf(s)); const next = rulesOf(s, slug);
+  const out: StyleConflict[] = [];
+  if (s.scenes.some((sc) => sc.environment.background !== cur.background && sc.environment.background !== next.background)) out.push('background');
+  if (s.scenes.some((sc) => !sameLighting(sc.environment.lighting, cur.lighting) && !sameLighting(sc.environment.lighting, next.lighting))) out.push('lighting');
+  return out;
+}
+
+/**
+ * 스타일 고르기 (null = None: 템플릿 모습으로). 한 번이 되돌리기 한 단계. replaceCustom이면 사람이 고른 배경 · 조명도 스타일 것으로 (화면이 물은 뒤).
+ * 바꾸는 것: 장면마다 배경 · 조명, 템플릿 글자 자리의 크기 · 굵기 · 상자(글자색은 배경에 맞춘 흰색 · 검정만), 프리셋 카메라의 orbit 각도 · 밀기 · 고도 · 채우는 비율,
+ * 템플릿 그대로인 장면 길이(전체 길이 그대로), 마지막 장면으로 들어가는 전환(스타일이 정했을 때만, 나머지는 하드 컷 그대로). direction.style에 slug를 남긴다
+ */
+export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { replaceCustom?: boolean } = {}): OpResult {
+  if (slug !== null && !isStyleSlug(slug)) return { ok: false, reason: 'out-of-range' };
+  const was = styleOf(s);
+  if (was === slug && !o.replaceCustom) return { ok: true, snapshot: s };
+  const cur = rulesOf(s, was); const next = rulesOf(s, slug);
+
+  // 1. 장면 길이: 지금 길이가 지금 스타일(또는 템플릿)의 리듬 그대로일 때만
+  let timed = s;
+  const base = baseFrames(s); const scenes0 = sortedScenes(s.scenes);
+  if (base) {
+    const mood = MOOD_SCENES[s.templateSlug as MediaTemplateSlug] ?? [];
+    const want = rhythmFrames(base, mood, cur.moodWeight, s.fps);
+    const untouched = scenes0.every((sc, i) => Math.abs(sc.durationFrames - want[i]!) <= STYLE_CONFIG.lengthToleranceFrames);
+    const to = rhythmFrames(base, mood, next.moodWeight, s.fps);
+    if (untouched && scenes0.some((sc, i) => sc.durationFrames !== to[i])) {
+      // 장면 길이 바꾸기(애니메이션 · 키프레임도 같은 비율로)를 클립 없이 — 줄이는 장면부터 (중간에 전체 한도를 넘지 않게). 클립은 장면에 붙여 옮긴다
+      let x: ProjectSnapshot = { ...s, tracks: [] }; let fits = true;
+      for (const i of scenes0.map((_, j) => j).sort((a, b) => (to[a]! - scenes0[a]!.durationFrames) - (to[b]! - scenes0[b]!.durationFrames))) {
+        const r = setSceneDuration(x, scenes0[i]!.id, to[i]!);
+        if (!r.ok) { fits = false; break; }
+        x = r.snapshot;
+      }
+      if (fits) timed = retimeClips(s, x);
+    }
+  }
+  const oldDur = new Map(s.scenes.map((sc) => [sc.id, sc.durationFrames]));
+
+  // 2. 장면마다: 배경 · 조명 · 카메라 · 마지막 전환
+  const ordered = sortedScenes(timed.scenes); const lastId = ordered.length > 1 ? ordered.at(-1)!.id : null;
+  const prevOfLast = ordered.length > 1 ? ordered.at(-2)! : null;
+  const scenes = timed.scenes.map((sc): Scene => {
+    const env = sc.environment;
+    const background = o.replaceCustom || env.background === cur.background ? next.background : env.background;
+    const lighting = o.replaceCustom || sameLighting(env.lighting, cur.lighting) ? { ...next.lighting } : env.lighting;
+    let cameraTrack = sc.cameraTrack;
+    if (sc.kind === 'model' && sc.cameraTrack.preset && !sc.cameraTrack.keyframes.length) {
+      const op = sc.cameraTrack.options; const k = sc.durationFrames / (oldDur.get(sc.id) ?? sc.durationFrames);
+      const options = {
+        ...op,
+        turnDeg: clamp(op.turnDeg * (next.camera.orbit / cur.camera.orbit) * k, -1080, 1080),
+        elevationDeg: clamp(op.elevationDeg - cur.camera.elevationDeg + next.camera.elevationDeg, -89, 89),
+        ...(op.push !== undefined ? { push: clamp(op.push * (next.camera.push / cur.camera.push), 0, 1) } : {}),
+        ...(op.fill !== undefined && (o.replaceCustom || Math.abs(op.fill - cur.camera.fill) < 1e-9) ? { fill: next.camera.fill } : {}),
+      };
+      cameraTrack = { ...sc.cameraTrack, options };
+    }
+    let transition = sc.transition;
+    if (sc.id === lastId && sameTransition(sc.transition, lastTransition(cur, s.fps))) {
+      const t = lastTransition(next, s.fps);
+      transition = t.type === 'cut' ? t : { ...t, durationFrames: Math.min(t.durationFrames, maxTransitionFrames(s.fps), sc.durationFrames, prevOfLast!.durationFrames) };
+    }
+    return { ...sc, environment: { background, lighting }, cameraTrack, transition };
+  });
+
+  // 3. 글자: 템플릿 · 지금 스타일이 둔 그대로인 글자만 크기 · 굵기 · 자리를 새 스타일 것으로. 글자색은 시작하는 장면의 배경에 맞춘다 (템플릿 흰색 · 검정만)
+  const bgAt = (frame: number) => (sortedScenes(scenes).find((sc) => frame < sc.startFrame + sc.durationFrames) ?? sortedScenes(scenes).at(-1)!).environment.background;
+  const tracks = timed.tracks.map((t) => {
+    if (t.type !== 'text' || t.locked) return t;
+    const slot = slotOf(t);
+    const clips = t.clips.map((c) => {
+      if (c.locked) return c;
+      let x = c;
+      if (slot && c.textStyle && (placedBy(c, s.aspect, slot, cur.text) || placedBy(c, s.aspect, slot, SLOT_STYLE))) {
+        const r = next.text[slot];
+        x = { ...c, textStyle: { ...c.textStyle, size: r.size, weight: r.weight }, box: styleSlotBox(s.aspect, slot, next.text) };
+      }
+      return readableOn(x, bgAt(x.startFrame));
+    });
+    return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
+  });
+
+  return { ok: true, snapshot: { ...timed, scenes, tracks, direction: withStyle(s.direction, slug) } };
+}
+/** direction에 스타일을 넣거나 뺀다. 빼서 아무것도 남지 않으면(정면도 고르지 않음) direction을 지운다 — 스타일을 고르기 전과 같게 */
+function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): ProjectDirection | undefined {
+  const rest: ProjectDirection = { ...(d ?? { frontYawDeg: null }) }; delete rest.style;
+  if (slug) return { ...rest, style: slug };
+  return Object.keys(rest).length === 1 && rest.frontYawDeg === null ? undefined : rest;
+}
+
+/**
+ * 템플릿 바꾸기 (Quick · 편집기 레일의 확인 대화상자): 스타일과 정면은 남긴다. 지금 스타일을 먼저 벗기고(템플릿 모습 — 사람이 고른 배경만 남는다)
+ * 템플릿을 바꾼 다음 같은 스타일을 다시 입힌다. kept · reset은 media-quick previewTemplateSwitch 그대로
+ */
+export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
+  const style = styleOf(s);
+  const bare = style ? applyStyle(s, null) : null;
+  const from = bare?.ok ? bare.snapshot : s;
+  const r = previewTemplateSwitch(from, slug, o);
+  // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
+  let snapshot: ProjectSnapshot = { ...r.snapshot };
+  const { shots, poi } = r.snapshot.direction ?? {};
+  if (from.direction || shots || poi) {
+    const dir: NonNullable<ProjectSnapshot['direction']> = { frontYawDeg: from.direction?.frontYawDeg ?? null };
+    if (from.direction?.style !== undefined) dir.style = from.direction.style;
+    if (shots) dir.shots = shots;
+    if (poi) dir.poi = poi;
+    snapshot.direction = dir;
+  } else delete snapshot.direction;
+  if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }
+  return { ...r, snapshot, style };
+}
+
+// ── "What this changes": 스타일이 실제로 바꾸는 설정 (문서 9장 — 추상 요청을 카메라 · 배경 · 조명 · 글자 · 템포 설정으로)
+export type StyleChange =
+  | { kind: 'background'; background: MediaBackground }
+  | { kind: 'lighting'; preset: Lighting['preset']; intensity: number }
+  | { kind: 'text'; title: number; sub: number; detail: number }
+  | { kind: 'camera'; orbit: number; push: number; elevationDeg: number; fill: number }
+  | { kind: 'rhythm'; moodWeight: number }
+  | { kind: 'transition'; lastDissolveS: number | null };
+export function styleChanges(slug: StyleSlug): StyleChange[] {
+  const c = STYLE_CONFIG.styles[slug];
+  return [
+    { kind: 'background', background: c.background },
+    { kind: 'lighting', preset: c.lighting.preset, intensity: c.lighting.intensity },
+    { kind: 'text', title: c.text.title.size, sub: c.text.sub.size, detail: c.text.detail.size },
+    { kind: 'camera', ...c.camera },
+    { kind: 'rhythm', moodWeight: c.moodWeight },
+    { kind: 'transition', lastDissolveS: c.lastDissolveS },
+  ];
+}
+
+// ── 작품에서 스타일 고르기 (규칙 — AI 없음)
+export type StyleHints = {
+  category?: string | null; tags?: readonly string[] | null; hasSteps?: boolean | null; partCount?: number | null; title?: string | null;
+  /** 템플릿의 목적 — 설명서(instructions)면 Instruction Preview */
+  purpose?: MediaTemplatePurpose | null;
+};
+export type StyleSuggestion = { style: StyleSlug; because: 'purpose' | 'category' | 'tag' | 'title' | 'size' | 'steps' };
+/** 작품 분류 (categories.ts) → 스타일. 없는 분류(Art · Games · Nature · Pop culture · Other)는 태그 · 이름 · 크기로 */
+export const CATEGORY_STYLE: Record<string, StyleSlug> = {
+  Vehicles: 'premium-product', Trains: 'premium-product',
+  Architecture: 'architectural-gallery', Town: 'architectural-gallery', Castle: 'architectural-gallery',
+  Technic: 'engineering-showcase', Mecha: 'engineering-showcase',
+  Minifigures: 'playful-build', Creatures: 'playful-build',
+  Space: 'cinematic-diorama', Dioramas: 'cinematic-diorama', Fantasy: 'cinematic-diorama', Historical: 'cinematic-diorama',
+};
+/** 태그 · 작품 이름의 낱말 → 스타일 (소문자, 하이픈 · 띄어쓰기 같이 본다) */
+const WORK_WORDS: [StyleSlug, string[]][] = [
+  ['engineering-showcase', ['technic', 'robot', 'mecha', 'machine', 'gearbox', 'gear', 'crane', 'motorized', 'pneumatic', 'walker', 'exosuit', 'excavator', 'power functions']],
+  ['premium-product', ['car', 'supercar', 'sports car', 'motorcycle', 'motorbike', 'bike', 'truck', 'vehicle', 'racing', 'race car', 'f1', 'hot rod', 'locomotive', 'train']],
+  ['architectural-gallery', ['architecture', 'building', 'modular', 'modular building', 'city', 'town', 'house', 'skyscraper', 'landmark', 'street', 'tower', 'castle', 'temple', 'cathedral', 'bridge']],
+  ['cinematic-diorama', ['spaceship', 'starship', 'starfighter', 'space station', 'space', 'diorama', 'landscape', 'battle', 'miniland', 'ucs', 'vignette']],
+  ['playful-build', ['character', 'minifig', 'minifigure', 'brickheadz', 'chibi', 'cute', 'animal', 'creature', 'mascot', 'figure']],
+];
+const words = (x: string) => ` ${x.toLowerCase().replace(/[-_/]+/g, ' ').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim()} `;
+function wordStyle(text: string): StyleSlug | null {
+  const w = words(text);
+  for (const [style, list] of WORK_WORDS) if (list.some((k) => w.includes(` ${k} `) || w.includes(` ${k}s `))) return style;
+  return null;
+}
+
+/**
+ * 작품으로 고르는 스타일 (Quick Create의 "Suggested"). 순서: 설명서 목적 → 분류 → 태그 → 작품 이름 → 크기(부품 수) → 실제 조립 단계가 있는 조립 영상. 모르면 null (지어내지 않는다)
+ */
+export function suggestStyle(h: StyleHints): StyleSuggestion | null {
+  if (h.purpose === 'instructions') return { style: 'instruction-preview', because: 'purpose' };
+  const cat = h.category ? CATEGORY_STYLE[h.category] : undefined;
+  if (cat) return { style: cat, because: 'category' };
+  for (const tag of h.tags ?? []) { const x = wordStyle(tag); if (x) return { style: x, because: 'tag' }; }
+  const fromTitle = h.title ? wordStyle(h.title) : null;
+  if (fromTitle) return { style: fromTitle, because: 'title' };
+  const n = h.partCount ?? null; const sz = STYLE_CONFIG.suggest;
+  if (n !== null && n >= sz.largeParts) return { style: 'cinematic-diorama', because: 'size' };
+  if (n !== null && n > 0 && n < sz.smallParts) return { style: 'playful-build', because: 'size' };
+  if (h.purpose === 'build' && h.hasSteps) return { style: 'instruction-preview', because: 'steps' };
+  return null;
+}
+
+// ── 말에서 스타일 고르기 ("고급스럽게" 같은 추상 요청 → 스타일과 그 스타일이 바꾸는 설정). 영어 · 한국어 · 일본어 낱말표
+const STYLE_WORDS: Record<StyleSlug, string[]> = {
+  'premium-product': ['luxury', 'luxurious', 'premium', 'elegant', 'sleek', 'glossy', 'high-end', 'classy', 'refined', '고급', '럭셔리', '세련', '우아', '프리미엄', '高級', 'ラグジュアリー', '上品', 'エレガント', 'プレミアム'],
+  'architectural-gallery': ['architecture', 'architectural', 'gallery', 'clean', 'minimal', 'calm', 'tidy', '건축', '갤러리', '깔끔', '미니멀', '차분', '정갈', '建築', 'ギャラリー', 'シンプル', 'ミニマル', '落ち着'],
+  'engineering-showcase': ['technical', 'engineering', 'mechanical', 'precise', 'industrial', 'machine', '기계', '공학', '정밀', '테크니컬', '기술적', '技術', 'メカ', '機械', '精密', 'エンジニア'],
+  'playful-build': ['cute', 'fun', 'playful', 'bright', 'cheerful', 'colorful', 'colourful', 'happy', 'bouncy', '귀여', '귀엽', '재미', '발랄', '밝게', '밝은', '경쾌', '신나', 'かわいい', '可愛', '楽しい', 'ポップ', '明るい'],
+  'cinematic-diorama': ['dramatic', 'cinematic', 'epic', 'moody', 'atmospheric', 'movie', 'film', 'grand', '드라마틱', '웅장', '영화', '시네마틱', '분위기', '장엄', '壮大', 'ドラマチック', 'シネマ', '映画', '迫力'],
+  'instruction-preview': ['instructions', 'instruction', 'tutorial', 'step by step', 'how to build', 'clear', '설명서', '조립법', '인스트럭션', '단계별', '説明書', '組み立て', 'インストラクション', '手順'],
+};
+const ascii = (k: string) => /^[\x20-\x7e]+$/.test(k);
+/**
+ * 추상 요청 → 스타일과 그 스타일이 바꾸는 설정 (styleChanges). 맞는 낱말이 가장 많은 스타일, 같으면 STYLES 순서. 없으면 null.
+ * 영어 낱말은 낱말 단위로(fun ≠ function), 한국어 · 일본어는 글자 이어짐으로 본다 ("고급스럽게" ⊃ "고급")
+ */
+export function styleFromWords(text: string): { style: StyleSlug; matched: string[]; changes: StyleChange[] } | null {
+  const w = words(text.normalize('NFKC'));
+  let best: { style: StyleSlug; matched: string[] } | null = null;
+  for (const st of STYLES) {
+    const matched = STYLE_WORDS[st.slug].filter((k) => (ascii(k) ? w.includes(` ${words(k).trim()} `) : w.includes(k)));
+    if (matched.length && (!best || matched.length > best.matched.length)) best = { style: st.slug, matched };
+  }
+  return best ? { ...best, changes: styleChanges(best.style) } : null;
+}

@@ -5,13 +5,14 @@
 import {
   ArrowLeft, Box as BoxIcon, ChevronRight, Cloud, CloudAlert, Grid3x3, Info, Loader2, Pencil, Redo2, SlidersHorizontal, Undo2, Upload, Scan,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, Chip, Dialog, Field, IconButton, Input, NativeSelect, Switch, useToast } from '@/ui';
 import { renameMediaProject, setMediaProjectMode } from '@/actions/media-projects';
 import { saveMediaProjectAsCopy } from '@/actions/media-project-save';
 import Link from '@/components/Link';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
+import { DetailSpots } from '@/components/media/quick/DetailSpots';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { Storyboard } from '@/components/media/quick/Storyboard';
@@ -20,6 +21,7 @@ import { useQuickProject, type QuickProject } from '@/components/media/quick/use
 import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import { FrontPicker, frontSideName } from '@/components/media/FrontPicker';
+import { StylePicker, useStylePick } from '@/components/media/StylePicker';
 import { apiClientLoader } from '@/lib/api';
 import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
@@ -30,7 +32,10 @@ import {
   QUICK_BACKGROUNDS, QUICK_BINDINGS, QUICK_LENGTHS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setFrontSide, setLength, setMusic, setShown, setWork, shownBindings, type QuickBinding,
 } from '@api/lib/media-quick';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
-import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type OpError, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
+import {
+  MEDIA_TEMPLATES, detailSlots, findTemplate, modelFacts, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelFacts, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot,
+} from '@api/lib/media-scene';
+import { findStyle, styleOf, suggestStyle, type StyleSlug } from '@api/lib/media-scene/style';
 import type { load } from '@api/loaders/studio-media-project-quick';
 import '@/styles/media-quick.css';
 
@@ -65,6 +70,9 @@ export default function QuickCreate() {
   const [title, setTitle] = useState(d.project.title);
   const [switchTo, setSwitchTo] = useState<MediaTemplateSlug | 'blank' | null>(null);
   const [bounds, setBounds] = useState<Bounds | null>(null);
+  // 불러온 모델 정보 (디렉터 템플릿의 디테일 고르기 · 템플릿 바꾸기) — 미리보기가 불러온 것 그대로
+  const [info, setInfo] = useState<ModelInfo | null>(null);
+  const facts = useMemo(() => modelFacts(info), [info]);
   const [renaming, setRenaming] = useState(false);
   const [view, setView] = useState({ safeZone: true, grid: false });
   const files = d.files as Record<string, QuickFile>;
@@ -94,15 +102,28 @@ export default function QuickCreate() {
     switchTemplate(next);
   };
 
+  // 스타일 (영상 연출 3.3): 작품 분류 · 태그 · 부품 수 · 목적에서 고른 제안, 고르면 미리보기를 처음으로 + 되돌리기 토스트
+  const suggested = suggestStyle({ ...d.styleHints, partCount: d.project.model?.parts ?? s.work.partCount, hasSteps: d.project.model?.steps ?? null,
+    title: d.project.model?.title ?? s.work.title, purpose: findTemplate(s.templateSlug ?? '')?.purpose ?? null })?.style ?? null;
+  const style = useStylePick(s, (op) => q.apply(op), (slug) => {
+    preview.current?.seek(0);
+    toast({ title: slug ? t('Style: {name}', { name: findStyle(slug)!.name }) : t('Style removed'), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
+  });
+
+  const onModel = (b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setInfo(i ?? null); };
+  /** 디테일 켜기 · 끄기 · 바꾸기: 이미 계산한 결과 하나 (되돌리기 한 단계) */
+  const applyResult = (r: OpResult) => edit(() => r);
   const p = {
-    t, q, s, d, files, edit, leave, base, title, preview, view, setView, bounds, setBounds, rename: () => setRenaming(true),
+    t, q, s, d, files, edit, leave, base, title, preview, view, setView, bounds, onModel, facts, applyResult, modelLoading: !!d.project.model && d.project.model.state === 'ready' && !info, rename: () => setRenaming(true),
     pick: (slug: MediaTemplateSlug | 'blank') => { if (slug !== (s.templateSlug ?? 'blank')) setSwitchTo(slug); },
+    suggested, pickStyle: style.pick,
   };
   return (
     <BrandContext.Provider value={{ projectId: d.project.id, presets: d.brands }}>
     <div className="lf-mq" data-narrow={narrow || undefined}>
       {narrow ? <Phone {...p} /> : <Desktop {...p} />}
-      <ChangeTemplateDialog snapshot={s} target={switchTo} changes={q.changes} hasBuildSteps={!!d.project.model?.steps}
+      {style.dialog}
+      <ChangeTemplateDialog snapshot={s} target={switchTo} changes={q.changes} hasBuildSteps={!!d.project.model?.steps} model={info}
         onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
       {renaming && <RenameDialog t={t} title={title} onClose={() => setRenaming(false)} onSave={async (name) => {
         await q.flush();
@@ -126,7 +147,9 @@ type P = {
   t: T; q: QuickProject; s: ProjectSnapshot; d: ReturnType<typeof useLoaderData<typeof clientLoader>>; files: Record<string, QuickFile>;
   edit: (op: (x: ProjectSnapshot) => OpResult, key?: string) => void; leave: (href: string) => Promise<void>; base: string; title: string;
   preview: React.RefObject<PreviewHandle | null>; view: { safeZone: boolean; grid: boolean }; setView: (v: { safeZone: boolean; grid: boolean }) => void;
-  pick: (slug: MediaTemplateSlug | 'blank') => void; rename: () => void; bounds: Bounds | null; setBounds: (b: Bounds | null) => void;
+  pick: (slug: MediaTemplateSlug | 'blank') => void; rename: () => void; bounds: Bounds | null; onModel: (b: Bounds | null, i?: ModelInfo | null) => void;
+  suggested: StyleSlug | null; pickStyle: (slug: StyleSlug | null) => void;
+  facts: ModelFacts | null; applyResult: (r: OpResult) => void; modelLoading: boolean;
 };
 
 function SaveState({ t, q }: Pick<P, 't' | 'q'>) {
@@ -148,23 +171,35 @@ function UndoRedo({ t, q }: Pick<P, 't' | 'q'>) {
   </>;
 }
 
-/** 템플릿 카드 (그림은 실제 렌더 — Templates.tsx와 같은 것) */
-function TemplateCards({ t, s, pick, row }: Pick<P, 't' | 's' | 'pick'> & { row?: boolean }) {
+/**
+ * 템플릿 카드 (그림은 실제 렌더 — Templates.tsx와 같은 것). 조립 소개(Assembly Preview)는 파일에 실제 조립 단계가 있을 때만 고를 수 있다 —
+ * 없으면 누를 수 없고 이유를 적는다 (순서를 만들지 않는다)
+ */
+function TemplateCards({ t, s, d, pick, row }: Pick<P, 't' | 's' | 'd' | 'pick'> & { row?: boolean }) {
+  const noSteps = !d.project.model?.steps;
   return (
     <ul className="lf-mq-tpls" data-row={row || undefined} aria-label={t('Templates')}>
       {MEDIA_TEMPLATES.map((tpl) => {
         const img = previewOf(tpl.slug, 'card'); const on = s.templateSlug === tpl.slug;
+        const off = !on && tpl.needs.some((n) => n.kind === 'build-steps' && !n.optional) && noSteps;
+        const why = `mq-tpl-why-${tpl.slug}`;
         return (
           <li key={tpl.slug}>
-            <button type="button" className="lf-mq-tpl" aria-pressed={on} onClick={() => pick(tpl.slug)}>
+            <button type="button" className="lf-mq-tpl" aria-pressed={on} disabled={off} aria-describedby={off ? why : undefined} data-slug={tpl.slug} onClick={() => pick(tpl.slug)}>
               <span className="lf-mq-tpl__shot">{img && <img src={img} alt="" loading="lazy" width={540} height={675} />}</span>
-              <b>{t(tpl.name)}</b>{!row && <span className="lf-caption">{t(tpl.tagline)}</span>}
+              <b>{t(tpl.name)}</b>
+              {off ? <span className="lf-caption" id={why}>{t('Needs build steps in the file')}</span> : !row && <span className="lf-caption">{t(tpl.tagline)}</span>}
             </button>
           </li>
         );
       })}
     </ul>
   );
+}
+
+/** 디테일 칸 (디렉터 템플릿만) — 고르면 미리보기를 그 장면 처음으로 */
+function Spots({ s, facts, modelLoading, applyResult, preview }: Pick<P, 's' | 'facts' | 'modelLoading' | 'applyResult' | 'preview'>) {
+  return <DetailSpots s={s} facts={facts} loading={modelLoading} apply={applyResult} onScene={(f) => preview.current?.seek(f)} />;
 }
 
 function AspectPicker({ t, s, edit }: Pick<P, 't' | 's' | 'edit'>) {
@@ -289,11 +324,14 @@ function Desktop(p: P) {
         <h2 className="lf-mq-h">{t('Template')}</h2>
         <TemplateCards {...p} />
         <p className="lf-caption">{t('Your edits stay when you change the template. You’ll be asked first.')}</p>
+        {detailSlots(s).length > 0 && <><h2 className="lf-mq-h">{t('Detail spots')}</h2><Spots {...p} /></>}
         <h2 className="lf-mq-h">{t('What is it for?')}</h2>
         <div className="lf-mq-chips" role="group" aria-label={t('What is it for?')}>
-          {MEDIA_TEMPLATES.map((x) => <Chip key={x.slug} selected={tpl?.purpose === x.purpose} aria-pressed={tpl?.purpose === x.purpose} onClick={() => p.pick(x.slug)}>{t(PURPOSE_NAME[x.purpose])}</Chip>)}
+          {MEDIA_TEMPLATES.filter((x) => !x.director).map((x) => <Chip key={x.slug} selected={!tpl?.director && tpl?.purpose === x.purpose} aria-pressed={!tpl?.director && tpl?.purpose === x.purpose} onClick={() => p.pick(x.slug)}>{t(PURPOSE_NAME[x.purpose])}</Chip>)}
           <Chip selected={!s.templateSlug} aria-pressed={!s.templateSlug} onClick={() => p.pick('blank')}>{t('Blank')}</Chip>
         </div>
+        <h2 className="lf-mq-h" id="mq-style">{t.ctx('Style', 'video')}</h2>
+        <StylePicker snapshot={s} suggested={p.suggested} onPick={p.pickStyle} labelledBy="mq-style" />
         <h2 className="lf-mq-h">{t('Aspect ratio')}</h2>
         <AspectPicker {...p} />
         <h2 className="lf-mq-h">{t('Length')}</h2>
@@ -304,7 +342,7 @@ function Desktop(p: P) {
           <Button size="sm" variant={view.grid ? 'soft' : 'ghost'} aria-pressed={view.grid} leadingIcon={<Grid3x3 size={14} />} onClick={() => setView({ ...view, grid: !view.grid })}>{t('Grid')}</Button>
           <Button size="sm" variant={view.safeZone ? 'soft' : 'ghost'} aria-pressed={view.safeZone} leadingIcon={<Scan size={14} />} onClick={() => setView({ ...view, safeZone: !view.safeZone })}>{t('Safe zone')}</Button>
         </div>
-        <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={view.safeZone} grid={view.grid} onModel={p.setBounds} />
+        <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={view.safeZone} grid={view.grid} onModel={p.onModel} />
       </main>
       <aside className="lf-mq-side lf-mq-side--right" aria-label={t('Content')}>
         <h2 className="lf-mq-h">{t('Content')}</h2>
@@ -326,23 +364,27 @@ function Desktop(p: P) {
   </>;
 }
 
-type Sheet = 'format' | 'length' | 'scenes' | 'front' | 'text' | 'music' | null;
+type Sheet = 'format' | 'length' | 'scenes' | 'spots' | 'front' | 'style' | 'text' | 'music' | null;
 function Phone(p: P) {
   const { t, q, s, leave, base, title, preview } = p;
   const [sheet, setSheet] = useState<Sheet>(null);
   const shown = shownBindings(s);
   const textLine = QUICK_BINDINGS.filter((b) => shown[b]).map((b) => t(BINDING_NAME[b])).join(', ') || t('None');
   const music = musicOf(s);
+  const spots = detailSlots(s);
   const rows: [Exclude<Sheet, null>, string, string][] = [
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
     ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
+    ...(spots.length ? [['spots', t('Detail spots'), spots.filter((x) => x.on).map((x) => x.chosen?.name ?? t('Detail {n}', { n: x.spot + 1 })).join(', ') || t('None')] as [Exclude<Sheet, null>, string, string]] : []),
     ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [Exclude<Sheet, null>, string, string]] : []),
+    ['style', t.ctx('Style', 'video'), findStyle(styleOf(s))?.name ?? t('None')],
     ['text', t('Text'), textLine], ['music', t('Music'), music ? p.files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<Exclude<Sheet, null>, ReactNode> = {
     format: <AspectPicker {...p} />, length: <LengthPicker {...p} />, text: <TextFields {...p} compact />,
     scenes: <Storyboard s={s} edit={p.edit} preview={preview} files={p.files} cover={p.d.project.cover} compact />,
-    front: <Front {...p} compact />,
+    front: <Front {...p} compact />, spots: <Spots {...p} />,
+    style: <StylePicker snapshot={s} suggested={p.suggested} onPick={p.pickStyle} />,
     music: <><MusicPicker {...p} /><h3 className="lf-mq-h">{t('Background')}</h3><Backgrounds {...p} /></>,
   };
   return <>
@@ -352,7 +394,7 @@ function Phone(p: P) {
       <IconButton aria-label={t('Undo')} variant="ghost" icon={<Undo2 size={20} />} disabled={!q.canUndo} onClick={q.undo} />
     </header>
     <div className="lf-mq-phone">
-      <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={false} grid={false} compact onModel={p.setBounds} />
+      <QuickPreview ref={preview} snapshot={s} files={p.files} title={title} safeZone={false} grid={false} compact onModel={p.onModel} />
       <SaveState t={t} q={q} />
       <h2 className="lf-mq-h">{t('Template')}</h2>
       <TemplateCards {...p} row />

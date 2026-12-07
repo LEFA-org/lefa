@@ -1,0 +1,11 @@
+/* 스타일 고르기 (영상 연출 3.3 — components/media/StylePicker): 칩은 줄을 넘겨 감싼다 (휴대폰 시트에서는 44px — media-quick.css의 시트 규칙) */
+.lf-style { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-style__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-style__tag { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); font-size: 11px; font-weight: 600; }
+.lf-style__desc { margin: 0; }
+.lf-style__changes { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-1); }
+.lf-style__h { font-size: 13px; }
+.lf-style__changes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-mq-sheet .lf-style__chips .ult-chip { min-height: 44px; }
+/* 편집기 Scene 패널: 고른 스타일 (읽기만) */
+.lf-style-row__value { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }

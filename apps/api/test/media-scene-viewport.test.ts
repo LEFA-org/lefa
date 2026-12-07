@@ -116,8 +116,8 @@ describe('preview and export agree', () => {
   it('modelInfoOf keeps only what the scene needs, in the same order', () => {
     const m: ModelInfo = modelInfoOf(model.bounds, partsJson);
     expect(m.instances.map((i) => i.id)).toEqual(model.instances.map((i) => i.id));
-    expect(Object.keys(m.instances[0]!).sort()).toEqual(['id', 'step', 'submodel', 'transform']);
-    expect(modelInfoOf(model.bounds, [{ id: 'x' }]).instances[0]).toEqual({ id: 'x', step: null, submodel: null, transform: null });
+    expect(Object.keys(m.instances[0]!).sort()).toEqual(['color', 'id', 'part', 'step', 'submodel', 'transform']);
+    expect(modelInfoOf(model.bounds, [{ id: 'x' }]).instances[0]).toEqual({ id: 'x', step: null, submodel: null, transform: null, color: null, part: null });
   });
 });
 

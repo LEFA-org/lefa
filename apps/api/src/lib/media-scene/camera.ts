@@ -1,6 +1,6 @@
 // 카메라 (ML-012 · ML-013 · PRD 4.2): 프리셋 경로를 모델 상자로 만들고(안전 프레이밍), 키프레임 사이를 보간한다.
 // 방향은 quaternion slerp와 같은 구면 보간, 바라보는 점(target)과 거리 · FOV는 선형 — easing은 구간마다. 좌표는 모델 상자와 같은 공간, y가 위
-import { DIRECTION_CONFIG } from '../media-direction-config';
+import { DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
 import { CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, aspectRatio, type Bounds, type Box, type CameraPose, type CameraPreset, type CameraPresetOptions, type Easing, type Keyframe, type MediaAspect, type Quat, type Vec3 } from './schema';
 import { safeZoneRect } from './text';
@@ -125,6 +125,8 @@ export function cameraPresetKeyframes(preset: CameraPreset, bounds: Bounds, aspe
       const at = (k: number): CameraPose => { const t = add(c, scale(right, s * k)); return { position: add(t, scale(dir, dist)), target: t, fov: o.fov }; };
       return two(at(-1), at(1));
     }
+    // focus는 늘 상자 기준 맞춤 (예전 경계구 경로가 없다)
+    case 'focus': return fittedKeyframes(preset, bounds, aspect, durationFrames, { ...o, fill: DIRECTION_CONFIG.fill.target }, framing);
   }
 }
 
@@ -294,6 +296,14 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     case 'fly-through': sweep = 140; path = (p) => at(az0 - 70 + 140 * p, lerp(5, 30, p), { k: lerp(1, 1.2, p) }); break;
     case 'dolly': { const push = o.push ?? 0.5; path = (p) => at(az0, o.elevationDeg, { k: lerp(1 + push, 1, p) }); break; }
     case 'zoom': { const push = o.push ?? 0.35; path = (p) => at(az0, o.elevationDeg, { fov: lerp(Math.min(100, o.fov * (1 + push)), o.fov, p) }); break; }
+    case 'focus': {
+      // 디테일 (계획 3.2): 묶음(framing.fitBounds) 쪽 방위각을 가운데로 작게 돌며(15~35°) 조금 다가간다(5~12%) — 둘 다 DIRECTOR_CONFIG 범위 안으로
+      const f = DIRECTOR_CONFIG.focus;
+      sweep = Math.sign(o.turnDeg || 1) * Math.min(f.maxDeg, Math.max(f.minDeg, Math.abs(o.turnDeg)));
+      const push = Math.min(DIRECTION_CONFIG.push.max, Math.max(DIRECTION_CONFIG.push.min, o.push ?? f.push));
+      path = (p) => at(az0 + sweep * (p - 0.5), o.elevationDeg, { k: lerp(1 + push, 1, p) });
+      break;
+    }
     case 'pan': {
       // 자리 안에서 모델이 옆으로 지나간다: 자리 폭의 push만큼 (없으면 15%)
       const push = Math.min(0.5, o.push ?? 0.15);
@@ -302,7 +312,8 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     }
   }
   const S = safeZoneRect(aspect);
-  const dist = (s: Step) => fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance / s.k;
+  // k(멀리서 시작하는 비율): focus는 가장 가까운 끝(k = 1)을 맞추고 나머지는 그만큼 멀리 — 다가가는 정도가 그대로 남는다. 다른 경로는 예전 그대로
+  const dist = (s: Step) => fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance / (preset === 'focus' ? 1 : s.k);
   /** p0..p1 사이 (경로 1°쯤마다)에서 가장 먼 거리 */
   const farthest = (p0: number, p1: number) => {
     const m = Math.max(1, Math.ceil(Math.abs(sweep * (p1 - p0)))); let D = 0;

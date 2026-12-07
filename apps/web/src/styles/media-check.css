@@ -1,0 +1,23 @@
+/* Media Lab 품질 점검 카드 (계획 3.4 — components/media/QualityCard). 내보내기 화면의 lf-mx__checks 목록을 그대로 쓰고 머리 · 점수 · 묶음 제목만 더한다 */
+.lf-mqc__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.lf-mqc__score { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+.lf-mqc__frames { display: flex; align-items: center; gap: 6px; margin: 0; }
+.lf-mqc__group { gap: 8px; }
+.lf-mqc__sub { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--color-text-secondary); }
+.lf-mqc__none { margin: 0; font-size: 14px; }
+.lf-mqc .lf-mx__fix:disabled { opacity: .5; cursor: default; }
+.lf-mqc .lf-caption { margin: 0; }
+.lf-mqc__undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.lf-mqc .lf-spin { animation: lf-spin 1s linear infinite; }
+/* 움직임 줄이기: 프레임 확인은 몇 초 걸릴 수 있다 — 도는 아이콘 대신 멈춘 아이콘 (E2E 85: 끝없이 도는 애니메이션이 없다) */
+@media (prefers-reduced-motion: reduce) {
+  .lf-mx .lf-mqc .lf-spin { animation: none; }
+}
+
+/* 휴대폰: 카드는 위아래로 쌓이고 누르는 곳은 44px. "Before you export"처럼 배경을 빼지만 제목은 남긴다 */
+@media (max-width: 760px) {
+  .lf-mqc { padding: 16px 0 0; border-top: 1px solid var(--color-border-subtle); border-radius: 0; }
+  .lf-mqc__head { flex-direction: column; align-items: stretch; }
+  .lf-mqc__head .ult-button, .lf-mqc__undo .ult-button { min-height: 44px; }
+  .lf-mqc .lf-mx__fix { min-height: 44px; min-width: 44px; justify-content: center; }
+}
