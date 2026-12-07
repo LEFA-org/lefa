@@ -72,7 +72,8 @@ export default {
     await titles.nth(1).click(); await insp.waitFor();
     await panel.getByTestId('text-size').fill('40'); await panel.getByTestId('text-size').press('Enter');
     await panel.getByTestId('text-start').fill('12'); await panel.getByTestId('text-start').press('Enter');
-    const byline = panel.getByTestId('text-item').filter({ hasNotText: 'E2E Car' }).first();
+    // 만든 이 줄 (엔딩 카드의 작품 주소 줄 "View on Lefa …"은 빼고 — 영상 연출 3.5)
+    const byline = panel.getByTestId('text-item').filter({ hasNotText: 'E2E Car' }).filter({ hasNotText: 'View on Lefa' }).first();
     if (await byline.count()) { await byline.click(); await insp.waitFor(); await panel.getByTestId('text-start').fill('12'); await panel.getByTestId('text-start').press('Enter'); }
     // 3c. 마지막 장면 1초
     await p.getByTestId('side-scene').nth(2).click();
