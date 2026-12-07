@@ -58,3 +58,6 @@ Object.assign(ko, mediaW3a);
 // Media Lab v2 · Ops › Media · 변환 취소 (W2D)
 import { mediaW2d } from './ko/media-w2d';
 Object.assign(ko, mediaW2d);
+// Media Lab v2 음악 비트 · 부품 묶음 회전 (W3-E)
+import { mediaW3e } from './ko/media-w3e';
+Object.assign(ko, mediaW3e);

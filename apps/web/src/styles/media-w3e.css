@@ -1,0 +1,6 @@
+/* Media Lab v2 · 음악 비트 (ML-109) — 타임라인 Audio 줄의 비트 표시 · Audio 패널 Beats 칸 */
+.lf-mw3e-beat { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgb(150 226 186 / .55); pointer-events: none; }
+.lf-mw3e-beats { display: flex; flex-direction: column; gap: 8px; }
+.lf-mw3e-beats__busy { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.lf-mw3e-beats__busy > .ult-progress, .lf-mw3e-beats__busy > [role="progressbar"] { align-self: stretch; }
+.lf-mw3e-beats__acts { display: flex; flex-wrap: wrap; gap: 8px; }

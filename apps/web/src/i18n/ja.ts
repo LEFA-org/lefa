@@ -58,3 +58,6 @@ Object.assign(ja, mediaW3a);
 // Media Lab v2 · Ops › Media · 変換キャンセル (W2D)
 import { mediaW2d } from './ja/media-w2d';
 Object.assign(ja, mediaW2d);
+// Media Lab v2 音楽のビート · パーツの回転 (W3-E)
+import { mediaW3e } from './ja/media-w3e';
+Object.assign(ja, mediaW3e);

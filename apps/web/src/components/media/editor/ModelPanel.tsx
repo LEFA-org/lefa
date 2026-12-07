@@ -8,12 +8,18 @@ import {
   ANIMATION_DIRECTIONS, ANIMATION_ORDERS, EASINGS, MODEL_ANIMATION_KINDS, addAnimation, animationKindPatch, buildStepCount, framesToSeconds, removeAnimation, secondsToFrames, sortedScenes, updateAnimation,
   type AnimationDirection, type AnimationOrder, type AnimationTrack, type Easing, type ModelAnimationKind, type MotionResult,
 } from '@api/lib/media-scene';
+import { GROUP_ROTATION_MAX_DEG, ROTATION_AXES, groupRotationOf, leaveGroupRotationPatch, setGroupRotation, type RotationAxis } from '@api/lib/media-scene/group-rotation';
 import { useT } from '@/lib/i18n';
 import { EASING_LABEL, NumberField, clockTenths, currentScene, useMotionReport } from './motion-ui';
 import type { EditorPanelProps } from './panels';
 import '@/styles/media-editor-camera.css';
 
 export const KIND_LABEL: Record<ModelAnimationKind, string> = { assemble: 'Assemble', explode: 'Explode', highlight: 'Highlight' };
+/** 종류 고르기의 칸: 저장 종류 + 부품 묶음 회전 (ML-117 — media-scene/group-rotation 어댑터) */
+type KindChoice = ModelAnimationKind | 'rotate';
+const KIND_CHOICES: KindChoice[] = [...MODEL_ANIMATION_KINDS, 'rotate'];
+const CHOICE_LABEL: Record<KindChoice, string> = { ...KIND_LABEL, rotate: 'Rotate' };
+const AXIS_LABEL: Record<RotationAxis, string> = { y: 'Spin around (upright axis)', x: 'Tip forward (side-to-side axis)', z: 'Tilt sideways (front-to-back axis)' };
 const ORDER_LABEL: Record<AnimationOrder, string> = { 'build-step': 'By build step', seeded: 'Random', 'bottom-up': 'Bottom to top' };
 const DIRECTION_LABEL: Record<AnimationDirection, string> = { above: 'From above', below: 'From below', left: 'From the left', right: 'From the right', front: 'From the front', back: 'From the back', outward: 'Outward' };
 
@@ -58,6 +64,13 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
     return out.ok;
   };
   const patch = (p: Parameters<typeof updateAnimation>[3]) => (a ? put(updateAnimation(s, sc.id, a.id, p)) : false);
+  const turn = a ? groupRotationOf(a) : null;
+  const rotate = (p: Parameters<typeof setGroupRotation>[3]) => (a ? put(setGroupRotation(s, sc.id, a.id, p)) : false);
+  const pickKind = (k: KindChoice) => {
+    if (!a) return;
+    if (k === 'rotate') rotate({});
+    else patch({ ...animationKindPatch(a, k, firstTarget), ...leaveGroupRotationPatch(a, k) });
+  };
   const add = () => {
     const r = addAnimation(s, sc.id, 'assemble', frame - sc.startFrame);
     if (put(r) && r.ok && r.id) select({ kind: 'animation', id: r.id, sceneId: sc.id });
@@ -66,6 +79,7 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
   // 부품 하나 (미리보기에서 Select로 고른 것 — ML-016)
   const onePart = !!targetValue && targetValue !== 'custom' && !targetValue.startsWith('submodel:') && !targetValue.startsWith('step:');
   const kindCaption = (x: AnimationTrack): string => {
+    if (groupRotationOf(x)) return x.targetIds.length ? t('The chosen parts turn together around their centre, like one piece.') : t('The whole model turns around its centre. Pick a sub-model or a part to turn just that.');
     if (x.kind === 'highlight') return x.targetIds.length ? t('The chosen parts get an outline and stay bright while the rest dims.') : t('Pick which parts to highlight.');
     if (x.kind === 'explode') return t('Parts move apart and come back.');
     if (x.order === 'build-step') return stepCount ? t('Uses your model’s build steps: {n} steps found.', { n: stepCount }) : stepCount === 0 ? t('This file has no build steps, so bricks land in a random order.') : t('Uses your model’s build steps.');
@@ -94,9 +108,9 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
         <p className="lf-caption" data-testid="model-where">{t(a.name)} · {range(a)}</p>
         <section className="lf-mle-cam__sec" aria-labelledby={id('type')}>
           <h3 id={id('type')} className="lf-mle-cam__h">{t('Type')}</h3>
-          <SegmentedControl<ModelAnimationKind> aria-label={t('Type')} fullWidth size="md" value={a.kind === 'keyframes' ? undefined : a.kind} className="lf-mle-cam__seg"
-            options={MODEL_ANIMATION_KINDS.map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
-            onValueChange={(k) => patch(animationKindPatch(a, k, firstTarget))} />
+          <SegmentedControl<KindChoice> aria-label={t('Type')} fullWidth size="md" value={turn ? 'rotate' : a.kind === 'keyframes' ? undefined : a.kind} className="lf-mle-cam__seg"
+            options={KIND_CHOICES.map((k) => ({ value: k, label: t(CHOICE_LABEL[k]) }))}
+            onValueChange={pickKind} />
           <p className="lf-caption">{kindCaption(a)}</p>
         </section>
 
@@ -126,7 +140,7 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
               {targetValue && targetValue !== 'custom' && !onePart && !structure && <option value={targetValue}>{t('Chosen parts')}</option>}
             </NativeSelect>
             {a.kind === 'highlight' && <span className="lf-caption lf-mle-cam__help" data-testid="model-pick-hint">{t('To highlight one part, choose Select above the preview and click the part.')}</span>}
-            {a.kind !== 'highlight' && <>
+            {a.kind !== 'highlight' && !turn && <>
               <label htmlFor={id('order')}>{t('Order')}</label>
               <NativeSelect id={id('order')} value={a.order} size={compact ? 'lg' : 'md'} onChange={(e) => patch({ order: e.currentTarget.value as AnimationOrder })}>
                 {ANIMATION_ORDERS.map((o) => <option key={o} value={o}>{t(ORDER_LABEL[o])}</option>)}
@@ -138,7 +152,16 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
         <section className="lf-mle-cam__sec" aria-labelledby={id('motion')}>
           <h3 id={id('motion')} className="lf-mle-cam__h">{t('Motion')}</h3>
           <div className="lf-mle-cam__rows">
-            {a.kind !== 'highlight' ? <>
+            {turn ? <>
+              <label htmlFor={id('axis')}>{t('Turn')}</label>
+              <NativeSelect id={id('axis')} value={turn.axis} size={compact ? 'lg' : 'md'} onChange={(e) => rotate({ axis: e.currentTarget.value as RotationAxis })} data-testid="model-rotate-axis">
+                {ROTATION_AXES.map((x) => <option key={x} value={x}>{t(AXIS_LABEL[x])}</option>)}
+              </NativeSelect>
+              <label htmlFor={id('angle')}>{t('Angle')}</label>
+              <NumberField id={id('angle')} value={turn.degrees} min={-GROUP_ROTATION_MAX_DEG} max={GROUP_ROTATION_MAX_DEG} step={15} suffix="°" compact={compact}
+                onCommit={(v) => Math.abs(v) <= GROUP_ROTATION_MAX_DEG && rotate({ degrees: v })} describedBy={id('angle-help')} />
+              <span id={id('angle-help')} className="lf-caption lf-mle-cam__help">{t('360° is one full turn. A negative angle turns the other way.')}</span>
+            </> : a.kind !== 'highlight' ? <>
               <label htmlFor={id('dir')}>{t('Direction')}</label>
               <NativeSelect id={id('dir')} value={a.direction} size={compact ? 'lg' : 'md'} onChange={(e) => patch({ direction: e.currentTarget.value as AnimationDirection })}>
                 {ANIMATION_DIRECTIONS.map((d) => <option key={d} value={d}>{t(DIRECTION_LABEL[d])}</option>)}
@@ -153,7 +176,7 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
             <NativeSelect id={id('ease')} value={a.easing} size={compact ? 'lg' : 'md'} onChange={(e) => patch({ easing: e.currentTarget.value as Easing })}>
               {EASINGS.map((k) => <option key={k} value={k}>{t(EASING_LABEL[k])}</option>)}
             </NativeSelect>
-            {a.kind !== 'highlight' && <>
+            {a.kind !== 'highlight' && !turn && <>
               <label htmlFor={id('seed')}>{t('Random seed')}</label>
               <NumberField id={id('seed')} value={a.seed} step={1} compact={compact} onCommit={(v) => Number.isInteger(v) && patch({ seed: v })} />
             </>}

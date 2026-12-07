@@ -27,6 +27,8 @@ import { PANEL_LABEL, PANEL_TABS, type EditorOp, type EditorPanelProps, type OpO
 import { Preview } from '@/components/media/editor/Preview';
 import { clock, seconds } from '@/components/media/editor/time';
 import { selectionActions, Timeline } from '@/components/media/editor/Timeline';
+import { beatsByAsset } from '@/components/media/editor/BeatMarkers';
+import { clipBeatFrames } from '@api/lib/media-scene/beats';
 import { useEditor, type EditorStore, type SaveState } from '@/components/media/editor/useEditor';
 import { apiClientLoader } from '@/lib/api';
 import { sendMediaEvent, useMediaOpened } from '@/lib/events';
@@ -391,7 +393,7 @@ function MediaEditor({ d }: { d: Data }) {
           </Tabs>
         </aside>
       </div>
-      <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} modelBounds={bounds} />
+      <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} modelBounds={bounds} beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} />
       {dialogs}
     </div>
     </SceneViewContext.Provider>

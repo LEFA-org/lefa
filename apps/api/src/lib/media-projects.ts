@@ -21,6 +21,7 @@ import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, type ProjectSnapshot } from './media-scene';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
+import { parseAudioBeats, type AudioBeats } from './media-scene/beats';
 import { uniqueSlug } from './projects';
 import { createRevision, uploadBlocked } from './revision-upload';
 import { mediaUrl, remove } from './storage';
@@ -107,6 +108,8 @@ export type ProjectAsset = {
   poster?: string | null; width?: number | null; height?: number | null; codec?: string | null;
   /** 'logo' = 이 프로젝트의 로고 (사진 하나) */
   role?: 'logo' | null;
+  /** 음원: 브라우저가 찾은 비트 (ML-109, meta.beats — lib/media-beats). 없거나 모양이 틀리면 null */
+  beats?: AudioBeats | null;
 };
 export type ProjectModel = {
   revisionId: string | null; version: number | null; title: string; state: ModelState; pct: number | null; parts: number | null;
@@ -165,6 +168,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       error: ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work',
       poster: a.status === 'ready' ? url(a.poster_key) : null, width: (a.media_width as number | null) ?? null, height: (a.media_height as number | null) ?? null,
       codec: ((a.meta as Record<string, unknown>)?.codec as string | undefined) ?? null, role: (a.meta as Record<string, unknown>)?.role === 'logo' ? 'logo' : null,
+      ...(a.kind === 'audio' ? { beats: parseAudioBeats((a.meta as Record<string, unknown>)?.beats) } : {}),
     })),
     exports: exports.map((e) => ({ id: e.id as string, kind: e.kind as 'image' | 'video', format: e.format as string, aspect: e.aspect as string, status: e.status as string, progress: e.progress as number,
       width: (e.width as number | null) ?? null, height: (e.height as number | null) ?? null, bytes: (e.bytes as number | null) ?? null, createdAt: iso(e.created_at) })),
