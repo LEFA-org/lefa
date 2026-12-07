@@ -5,8 +5,6 @@
 
 /* 고른 부품 줄의 단추들 (Highlight · Hide · X-ray · Label) */
 .lf-mw3h-picked-acts { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.lf-mw3h-label-form { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.lf-mw3h-label-form input { min-width: 0; width: 14ch; min-height: 32px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--ed-line); background: var(--ed-raise); color: var(--color-text-primary); font: inherit; font-size: 13px; }
 
 /* Model 패널: 보이기 · 숨기기 단추 · 라벨 줄 */
 .lf-mw3h-acts { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -33,3 +31,8 @@
 .lf-mw3h-facts > div { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border-default); min-width: 0; }
 .lf-mw3h-facts dt { font-size: 13px; color: var(--color-text-secondary); }
 .lf-mw3h-facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* 손가락 기기: 아래 막대 단추 · 알림 단추도 44px */
+@media (pointer: coarse) {
+  .lf-mw3h-page .lf-mwiz__bar :is(a, button), .lf-mw3h-page [data-testid="model-switched"] :is(a, button) { min-height: 44px; }
+}

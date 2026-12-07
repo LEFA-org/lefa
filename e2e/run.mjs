@@ -33,6 +33,8 @@ const NEEDS = { '05-like-save-comment': ['03-signup'], '06-import-parts': ['03-s
 ORDER.push('86-w1e-acceptance-main', '85-w1e-a11y-sweep');
 Object.assign(NEEDS, { '85-w1e-a11y-sweep': ['03-signup', '10-upload-publish'], '86-w1e-acceptance-main': [], '84-w1e-acceptance': [] });
 if (process.env.E2E_ACCEPTANCE_FULL === '1') ORDER.push('84-w1e-acceptance');
+// W3-H: 부품 숨기기 · X-ray · 라벨 (ML-102) · 모델 버전 바꾸기 (ML-119)
+ORDER.push('96-w3h-hide-xray-label-version'); Object.assign(NEEDS, { '96-w3h-hide-xray-label-version': ['03-signup'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

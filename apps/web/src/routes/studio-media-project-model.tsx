@@ -77,7 +77,7 @@ export default function MediaProjectModel() {
   };
 
   return (
-    <div className="lf-stack lf-mv2 lf-mcheck" data-testid="model-version-page">
+    <div className="lf-stack lf-mv2 lf-mcheck lf-mw3h-page" data-testid="model-version-page">
       <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={overview}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Use another version')}</span></nav>
       <div className="lf-stack" style={{ gap: 4 }}>
         <h1 className="lf-title">{t('Use another version of the model')}</h1>
@@ -105,9 +105,9 @@ export default function MediaProjectModel() {
         <div className="lf-mcheck__grid">
           <section className="lf-panel lf-stack" aria-labelledby="mv-versions">
             <b id="mv-versions">{t('Versions of {work}', { work: versions.work.title })}</b>
-            <ul className="lf-mw3h-versions" role="radiogroup" aria-labelledby="mv-versions">
+            <div className="lf-mw3h-versions" role="radiogroup" aria-labelledby="mv-versions">
               {versions.versions.map((x) => (
-                <li key={x.revisionId}>
+                <div key={x.revisionId}>
                   <label className="lf-mw3h-version" data-testid="model-version">
                     <input type="radio" name="version" value={x.revisionId} checked={x.pinned ? false : x.revisionId === to} disabled={x.pinned}
                       onChange={() => { setAgree(false); router.replace(`${overview}/model?to=${x.revisionId}`, { scroll: false }); }} />
@@ -116,9 +116,9 @@ export default function MediaProjectModel() {
                       <span className="lf-caption">{[x.parts !== null ? t('{n} parts', { n: t.num(x.parts) }) : null, x.pinned ? t('Used by this project') : null, x.workCurrent ? t('The work’s current version') : null, t.date(x.createdAt, { year: 'numeric', month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}</span>
                     </span>
                   </label>
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
             {versions.versions.filter((x) => !x.pinned).length === 0 && <p className="lf-caption" data-testid="model-version-none">{t('The work has no other ready version yet. Upload a new version in Studio, then come back.')}</p>}
           </section>
 

@@ -73,6 +73,8 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
   const range = (x: AnimationTrack) => `${clockTenths(sc.startFrame + x.startFrame, s.fps)} – ${clockTenths(sc.startFrame + x.startFrame + x.durationFrames, s.fps)}`;
   const stepCount = structure ? structure.steps.length : null;
   const firstTarget = structure?.submodels[0] ? [`submodel:${structure.submodels[0].id}`] : structure?.steps.length ? [`step:${structure.steps[structure.steps.length - 1]}`] : [];
+  // 숨기기 · 라벨의 처음 대상: 서브모델이 둘 이상일 때만 첫 서브모델 (하나뿐이면 그것이 모델 전체다), 아니면 마지막 조립 단계
+  const partTarget = structure && structure.submodels.length > 1 ? [`submodel:${structure.submodels[0]!.id}`] : structure?.steps.length ? [`step:${structure.steps[structure.steps.length - 1]}`] : [];
 
   const put = (r: MotionResult<AnimationTrack[]>): boolean => {
     if (!r.ok) { report(r); return false; }
@@ -87,7 +89,7 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
   };
   // 숨기기 · X-ray (ML-102): 숨기기는 첫 서브모델 · 마지막 단계부터 (모델 전체를 숨기면 장면이 빈다), X-ray는 모델 전체부터
   const addEffect = (e: PartEffect) => {
-    const r = addPartEffect(s, sc.id, e, frame - sc.startFrame, e === 'hide' ? firstTarget : []);
+    const r = addPartEffect(s, sc.id, e, frame - sc.startFrame, e === 'hide' ? partTarget : []);
     if (!r.ok) { report(r, e === 'hide' ? 'To hide one part, choose Select above the preview and click the part.' : undefined); return; }
     if (put(r) && r.id) select({ kind: 'animation', id: r.id, sceneId: sc.id });
   };
@@ -99,7 +101,7 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
   const addLabel = () => {
     const color = BACKGROUNDS[sc.environment.background].dark ? TEXT_EDIT_CONFIG.colours[0]!.hex : TEXT_EDIT_CONFIG.colours[1]!.hex;
     const at = frame >= sc.startFrame && frame < sceneEnd ? frame : sc.startFrame;
-    const r = addPartLabel(s, at, firstTarget, t('Label'), { color });
+    const r = addPartLabel(s, at, partTarget, t('Label'), { color });
     if (!r.ok || !r.clipId || !r.trackId) { report(r, 'To label one part, choose Select above the preview and click the part.'); return; }
     if (putSnapshot(r)) select({ kind: 'clip', id: r.clipId, trackId: r.trackId });
   };
@@ -153,9 +155,9 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
         <h3 id={id('show')} className="lf-mle-cam__h">{t('Hide, see through, label')}</h3>
         <p className="lf-caption">{t('For one part, choose Select above the preview and click it. Here you start with a sub-model or a build step.')}</p>
         <div className="lf-mw3h-acts">
-          <Button size={compact ? 'lg' : 'sm'} variant="secondary" leadingIcon={<EyeOff size={14} />} onClick={() => addEffect('hide')} disabled={!firstTarget.length} data-testid="model-add-hide">{t('Hide parts')}</Button>
+          <Button size={compact ? 'lg' : 'sm'} variant="secondary" leadingIcon={<EyeOff size={14} />} onClick={() => addEffect('hide')} disabled={!partTarget.length} data-testid="model-add-hide">{t('Hide parts')}</Button>
           <Button size={compact ? 'lg' : 'sm'} variant="secondary" leadingIcon={<ScanEye size={14} />} onClick={() => addEffect('xray')} data-testid="model-add-xray">{t('X-ray')}</Button>
-          <Button size={compact ? 'lg' : 'sm'} variant="secondary" leadingIcon={<Tag size={14} />} onClick={addLabel} disabled={!firstTarget.length} data-testid="model-add-label">{t('Add a label')}</Button>
+          <Button size={compact ? 'lg' : 'sm'} variant="secondary" leadingIcon={<Tag size={14} />} onClick={addLabel} disabled={!partTarget.length} data-testid="model-add-label">{t('Add a label')}</Button>
         </div>
       </section>
 
