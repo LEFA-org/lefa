@@ -159,6 +159,9 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   const z = safeZoneRect(snapshot.aspect);
   // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다
   const modelBox = ev?.kind === 'model' && ev.camera && model ? projectBox(ev.camera, model.info.bounds, snapshot.aspect) : null;
+  // 디테일 장면(focus): 그 부품 묶음 상자가 놓인 자리 (E2E 99가 읽는다)
+  const focus = ev?.kind === 'model' && ev.camera ? scenes[ev.sceneIndex]?.cameraTrack.options.focus ?? null : null;
+  const focusBox = focus && ev?.camera && scenes[ev.sceneIndex]?.cameraTrack.preset === 'focus' ? projectBox(ev.camera, focus.box, snapshot.aspect) : null;
   const boxAttr = (b: Box | null) => (b ? [b.x, b.y, b.w, b.h].map((v) => v.toFixed(4)).join(',') : undefined);
 
   return (
@@ -166,7 +169,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
       <div className="lf-mq-preview__wrap" ref={wrap}>
         <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
           data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
-          data-model-box={boxAttr(modelBox)} data-safe-box={boxAttr(z)}>
+          data-model-box={boxAttr(modelBox)} data-focus-box={boxAttr(focusBox)} data-safe-box={boxAttr(z)}>
           <canvas ref={shown} className="lf-mq-preview__canvas" role="img" aria-label={t('Preview of {title}', { title })} />
           <div ref={host} className="lf-mq-preview__gl" aria-hidden />
           {grid && <span className="lf-mq-preview__grid" aria-hidden />}

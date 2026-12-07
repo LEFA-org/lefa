@@ -12,3 +12,5 @@
 .lf-mq-tpl:disabled:hover { border-color: var(--color-border-subtle); }
 .lf-mq-sheet .lf-mq-spot { min-height: 44px; }
 .lf-mq-sheet .lf-mq-spot .ult-button { min-height: 44px; }
+.lf-mle-scn-tpl:disabled { cursor: default; opacity: 0.6; }
+.lf-mle-scn-tpl:disabled:hover { border-color: transparent; }

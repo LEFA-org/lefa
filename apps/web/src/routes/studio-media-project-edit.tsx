@@ -294,7 +294,7 @@ function MediaEditor({ d }: { d: Data }) {
             <IconButton variant="secondary" aria-label={t('Duplicate scene')} icon={<Copy size={18} />} onClick={() => report(ed.dispatch({ type: 'duplicate-scene', sceneId: current.id }))} />
             <IconButton variant="secondary" aria-label={t('Delete scene')} icon={<Trash2 size={18} />} onClick={() => report(ed.dispatch({ type: 'remove-scene', sceneId: current.id }))} />
             <PhoneSheet t={t} panel={panelProps} extra={{
-              templates: (close) => <TemplatesDrawer snapshot={s} compact onPick={(slug) => { close(); setSwitchTo(slug); }} />,
+              templates: (close) => <TemplatesDrawer snapshot={s} compact hasBuildSteps={!!p.model?.steps} onPick={(slug) => { close(); setSwitchTo(slug); }} />,
               media: () => media(true),
               elements: () => elements,
             }} />
@@ -352,7 +352,7 @@ function MediaEditor({ d }: { d: Data }) {
       {banners}
       <div className="lf-mle-main lf-mle-scn-main">
         <EditorRail drawer={drawer} onDrawer={setDrawer} onTab={setTab} />
-        {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} onPick={setSwitchTo} /></aside>}
+        {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} hasBuildSteps={!!p.model?.steps} onPick={setSwitchTo} /></aside>}
         {drawer === 'media' && <aside className="lf-mle-side" aria-label={t('Media')}>{media()}</aside>}
         {drawer === 'elements' && <aside className="lf-mle-side" aria-label={t('Elements')}>{elements}</aside>}
         {drawer === 'effects' && <aside className="lf-mle-side" aria-label={t('Effects')}><EffectsDrawer snapshot={s} dispatch={panelDispatch} /></aside>}
