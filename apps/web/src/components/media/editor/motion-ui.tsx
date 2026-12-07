@@ -19,7 +19,7 @@ export function currentScene(s: ProjectSnapshot, selection: EditorSelection, fra
   return scenes.find((x) => x.id === id) ?? scenes.find((x) => frame >= x.startFrame && frame < x.startFrame + x.durationFrames) ?? scenes[0]!;
 }
 
-export const PRESET_LABEL: Record<CameraPreset, string> = { orbit: 'Orbit', zoom: 'Zoom', dolly: 'Dolly', pan: 'Pan', top: 'Top', 'fly-through': 'Fly-through', focus: 'Focus' };
+export const PRESET_LABEL: Record<CameraPreset, string> = { orbit: 'Orbit', zoom: 'Zoom', dolly: 'Dolly', pan: 'Pan', top: 'Top', 'fly-through': 'Fly-through', focus: 'Focus shot' };
 export const EASING_LABEL: Record<Easing, string> = { linear: 'Linear', 'ease-in': 'Ease in', 'ease-out': 'Ease out', 'ease-in-out': 'Ease in-out' };
 
 /** 타임라인 Camera 줄의 이름 ("Orbit 360°") */

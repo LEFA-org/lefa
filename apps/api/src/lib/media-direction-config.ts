@@ -89,9 +89,9 @@ export const STYLE_CONFIG: {
   },
   // 깊이감 있는 옆빛(dramatic), 높은 카메라와 넓은 밀기로 규모 대비, 작은 모델 · 작은 제목, 길어진 reveal, 마지막 장면만 짧은 디졸브
   'cinematic-diorama': {
-    background: 'studio_dark', lighting: { preset: 'dramatic', intensity: 0.9, azimuthDeg: 45 },
+    background: 'studio_dark', lighting: { preset: 'dramatic', intensity: 1.3, azimuthDeg: 45 },
     text: { title: { size: 64, weight: 700 }, sub: { size: 34, weight: 400 }, detail: { size: 34, weight: 400 } },
-    camera: { orbit: 0.6, push: 1.4, elevationDeg: 18, fill: 0.74 }, moodWeight: 1.3, lastDissolveS: 0.5,
+    camera: { orbit: 0.6, push: 1.4, elevationDeg: 18, fill: 0.78 }, moodWeight: 1.3, lastDissolveS: 0.5,
   },
   // 단계별 · 안정적 시점(거의 돌지 않고 밀지 않는다, 위에서 조금 더), 색이 그대로 보이는 고른 빛, 크림색 종이 배경, 작고 또렷한 제목 · 큰 정보
   'instruction-preview': {

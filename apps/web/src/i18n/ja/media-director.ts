@@ -51,8 +51,8 @@ export const mediaDirector: Catalog = {
   'Photos alone can’t show build steps.': '写真だけでは組み立て手順を見せられません。',
   'Only offered when the file has real build steps. The order is never made up.': 'ファイルに実際の組み立て手順があるときだけ選べます。順番を勝手に作ることはありません。',
   'That template isn’t available for this purpose.': 'この目的ではそのテンプレートを使えません。',
-  // カメラ — 'Focus' は project.ts(3Dビューアのパーツ「Focus」ボタン)と同じキーで、この値が上書きする: どちらにも合う語にする
-  Focus: 'フォーカス',
+  // カメラプリセット (3Dビューアのパーツ「Focus」ボタンとはキーを分ける)
+  'Focus shot': 'ディテールカット',
   // Quick Create · ディテールの選択
   'Detail spots': 'ディテールのシーン',
   'Detail {n}': 'ディテール{n}',
