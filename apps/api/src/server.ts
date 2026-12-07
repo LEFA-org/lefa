@@ -37,6 +37,7 @@ import * as instructionsPdf from './routes/instructions';
 import * as wantedExport from './routes/wanted-export';
 import * as dataExport from './routes/data-export';
 import * as opsBricklink from './routes/ops-bricklink';
+import * as mediaOutput from './routes/media-output';
 
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
@@ -70,6 +71,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   social: () => import('./actions/social'),
   studio: () => import('./actions/studio'),
   support: () => import('./actions/support'),
+  'media-outputs': () => (mediaV2On() ? import('./actions/media-outputs') : Promise.resolve({})), // Media Lab 결과를 계정에 보관 (꺼져 있으면 없다)
 };
 
 const app = new Hono();
@@ -181,6 +183,7 @@ app.get('/api/account/exports/:id', route(dataExport.GET));
 app.get('/api/analytics/export', route(analyticsExport.GET)); // Studio › Analytics 보고서 CSV (S3 · ANL-08)
 app.get('/api/ops/quotes/:id/bricklink.xml', route(opsBricklink.QUOTE));
 app.get('/api/ops/po/:id/bricklink.xml', route(opsBricklink.PO));
+app.get('/api/media/outputs/:id/download', route(mediaOutput.GET)); // 계정에 보관한 Media Lab 결과 — 주인만 (ML-027 · API-10)
 app.get('/api/litor/v1/projects', route(litorProjects.GET));
 app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));
 app.get('/api/litor/v1/projects/:id/revisions', route(litorRevisions.GET));

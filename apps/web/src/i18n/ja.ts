@@ -43,3 +43,6 @@ Object.assign(ja, mediaW1a);
 // Media Lab v2 プロジェクトの状態 · 入口 · エラー画面 (W1D)
 import { mediaW1d } from './ja/media-w1d';
 Object.assign(ja, mediaW1d);
+// Media Lab · 결과를 계정에 보관하기 (W2B)
+import { mediaW2b } from './ja/media-w2b';
+Object.assign(ja, mediaW2b);

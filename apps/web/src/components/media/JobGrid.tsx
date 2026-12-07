@@ -1,5 +1,5 @@
 // 만든 이미지 · 회전 영상 카드 목록 (MED10 · D4 MLS01b Exports)과 이번 달 사용량 막대 — Studio › Media의 지금 화면과 Media Lab v2의 Exports 탭이 같이 쓴다.
-// 파일은 서버에 없다 — 작은 그림 · 내려받기는 이 기기의 브라우저 저장소(lib/media/store)에서.
+// 파일은 기본으로 서버에 없다 — 작은 그림 · 내려받기는 이 기기의 브라우저 저장소(lib/media/store)에서. saved(계정에 보관한 사본, ML-027)가 있으면 어느 기기에서나 받는다.
 // 실패 · 끊김 · 취소된 것은 카드에서 바로 "Try again"(같은 설정, retryMedia) — 다른 것을 만드는 중이면 대기열에 넣을 수 있다 (lib/media/queue)
 import { Box, Download, MoreHorizontal, RefreshCw, Video } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -14,6 +14,9 @@ import { startRun } from '@/lib/media/runner';
 import { fileName, getResult, localResults, removeResult, saveFile } from '@/lib/media/store';
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
+import { deleteOutput } from '@/actions/media-outputs';
+import { downloadSaved, savedLine } from '@/components/media/SavedOutput';
+import type { SavedOutput } from '@api/lib/media-outputs';
 import type { MediaFormat } from '@api/lib/media-config';
 import type { ActiveJob, MediaJobRow } from '@api/lib/media-jobs';
 import type { MediaUsage } from '@api/lib/media-limits';
@@ -37,7 +40,7 @@ const statusOf = (t: T, j: MediaJobRow) => j.status === 'rendering' ? <Tag color
 const v2Of = (j: MediaJobRow) => (j.settings as unknown as { v2?: { seconds: number; quality: string } }).v2 ?? null;
 const mbOf = (n: number | null) => (n ? `${Math.max(0.1, Math.round((n / 1024 / 1024) * 10) / 10)} MB` : null);
 
-export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator: string; label: string }) {
+export function JobGrid({ jobs, creator, label, saved = {} }: { jobs: MediaJobRow[]; creator: string; label: string; saved?: Record<string, SavedOutput> }) {
   const t = useT(); const router = useRouter(); const { toast } = useToast(); const { viewer, mediaV2 } = useRoot();
   const [retrying, setRetrying] = useState<string | null>(null); const inflight = useRef(false);
   const [offer, setOffer] = useState<{ job: MediaJobRow; active: ActiveJob } | null>(null);
@@ -45,8 +48,14 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
   useEffect(() => { void localResults().then(setLocal); }, [jobs]);
 
   const download = async (j: MediaJobRow) => {
-    const r = await getResult(j.id); if (!r) return;
-    saveFile(r.blob, fileName(j.work?.title ?? 'lefa-media', j.aspect, j.format)); void mediaDownloaded(j.id);
+    const r = await getResult(j.id); const s = saved[j.id];
+    if (r) saveFile(r.blob, fileName(j.work?.title ?? 'lefa-media', j.aspect, j.format)); else if (s) downloadSaved(s); else return;
+    void mediaDownloaded(j.id);
+  };
+  const dropSaved = async (s: SavedOutput) => {
+    const r = await deleteOutput(s.id);
+    if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
+    toast({ title: t('Deleted from your account'), tone: 'success' }); router.refresh();
   };
   const labelsOf = (title: string) => ({ title, byline: t('by {name}', { name: creator }) });
   /** Try again: 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업 (서버가 다시 확인한다). 누르는 동안 버튼을 막는다 — 두 번 눌려도 서버가 하나만 시작한다 */
@@ -84,7 +93,7 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
         const v2 = v2Of(j); const name = (v2 ? j.mediaProjectTitle : null) ?? j.work?.title ?? t('Deleted work');
         // Media Lab v2를 끈 뒤(되돌리기)에는 v2 내보내기도 지금 화면으로 연다 — 프로젝트 화면 · 액션은 404
         const inProject = mediaV2 && v2 && j.mediaProjectId;
-        const l = local.get(j.id); const href = inProject ? `/studio/media/projects/${j.mediaProjectId}/exports/${j.id}` : `/studio/media/${j.id}`;
+        const l = local.get(j.id); const s = saved[j.id]; const href = inProject ? `/studio/media/projects/${j.mediaProjectId}/exports/${j.id}` : `/studio/media/${j.id}`;
         const thumb = l?.thumb ?? j.work?.cover ?? null;
         return (
           <li key={j.id} className="lf-mcard" data-status={j.status}>
@@ -101,22 +110,29 @@ export function JobGrid({ jobs, creator, label }: { jobs: MediaJobRow[]; creator
                 {statusOf(t, j)}
                 <span className="lf-row" style={{ gap: 2 }}>
                   {j.status === 'rendering' && <Link href={href} className="lf-mcard__open">{t('Open')}</Link>}
-                  {j.status === 'ready' && <IconButton variant="ghost" size="sm" icon={<Download size={16} />} aria-label={l ? t('Download') : t('Not on this device')} disabled={!l} onClick={() => download(j)} />}
+                  {j.status === 'ready' && <IconButton variant="ghost" size="sm" icon={<Download size={16} />} aria-label={l || s ? t('Download') : t('Not on this device')} disabled={!l && !s} onClick={() => download(j)} />}
                   {inProject ? (
                     <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: name })} />}>
                       <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
                       <MenuItem onClick={() => router.push(`/studio/media/projects/${j.mediaProjectId}/export`)}>{t('Make another format')}</MenuItem>
+                      {s && <MenuItem onClick={() => void dropSaved(s)}>{t('Delete from my account')}</MenuItem>}
                       {j.status !== 'rendering' && <MenuItem onClick={() => void remove(j)}>{t('Delete')}</MenuItem>}
+                    </DropdownMenu>
+                  ) : !j.work && s ? (
+                    <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: name })} />}>
+                      <MenuItem onClick={() => void dropSaved(s)}>{t('Delete from my account')}</MenuItem>
                     </DropdownMenu>
                   ) : j.work && (
                     <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: j.work.title })} />}>
                       <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
                       <MenuItem onClick={() => router.push(`/studio/media/new?work=${j.work!.id}&from=${j.id}&kind=${j.kind}${j.mediaProjectId ? `&mp=${j.mediaProjectId}` : ''}`)}>{t('Make another')}</MenuItem>
+                      {s && <MenuItem onClick={() => void dropSaved(s)}>{t('Delete from my account')}</MenuItem>}
                     </DropdownMenu>
                   )}
                 </span>
               </div>
               {j.status === 'rendering' && <Progress value={j.progress} label={t('Progress')} />}
+              {s && <span className="lf-caption lf-mcard__saved" data-testid="job-saved">{savedLine(t, s)}</span>}
               {(j.status === 'failed' || j.status === 'interrupted' || j.status === 'cancelled') && (j.work || v2) && (
                 <Button size="sm" variant="secondary" fullWidth leadingIcon={<RefreshCw size={14} />} loading={retrying === j.id} disabled={!!retrying} onClick={() => retry(j)}
                   aria-label={t('Try again: {title}', { title: `${name} · ${j.kind === 'video' ? (v2 ? t('Video') : t('Turntable')) : t('Image')} ${j.aspect}` })}>{t('Try again')}</Button>

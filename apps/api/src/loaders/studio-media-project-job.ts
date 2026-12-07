@@ -1,6 +1,7 @@
 import { requireViewer } from '@api/lib/auth';
 import { exportSettingsOf, exportSource } from '@api/lib/media-export-jobs';
 import { getJob } from '@api/lib/media-jobs';
+import { outputSpace, savedOutputs } from '@api/lib/media-outputs';
 import { mediaV2On } from '@api/lib/media-v2';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -15,5 +16,6 @@ export async function load({ params }: LoadArgs) {
   if (!job || !settings || job.mediaProjectId !== params.id) notFound();
   const src = await exportSource(v.id, params.id);
   if (!src) notFound();
-  return { job: job!, settings: settings!, source: src! };
+  // saved: 계정에 보관한 사본 (없으면 null — 기본은 이 기기에만), space: 보관 공간 (ML-027)
+  return { job: job!, settings: settings!, source: src!, saved: (await savedOutputs(v.id, [job!.id]))[job!.id] ?? null, space: await outputSpace(v.id) };
 }

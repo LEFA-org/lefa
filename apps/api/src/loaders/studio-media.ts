@@ -2,6 +2,7 @@ import { requireViewer } from '@api/lib/auth';
 import { hasSamples, listJobs, usageFor } from '@api/lib/media-jobs';
 import { NO_HEALTH, isStateFilter, matchesFilter, projectHealth, projectState } from '@api/lib/media-project-status';
 import { listProjects } from '@api/lib/media-projects';
+import { outputSpace, savedOutputs } from '@api/lib/media-outputs';
 import { mediaV2On } from '@api/lib/media-v2';
 import type { LoadArgs } from '@api/wire';
 
@@ -19,5 +20,6 @@ export async function load({ sp }: LoadArgs) {
   const cards = all.map((p) => ({ ...p, state: projectState(p, health.get(p.id) ?? NO_HEALTH) }));
   const projects = cards.filter((p) => matchesFilter(p, filter));
   const archived = cards.filter((p) => p.status === 'archived').length;
-  return { v2: true as const, jobs, usage, creator: v.displayName, hasSamples: samples, projects, total, archived, filter, active, tab: sp.tab === 'exports' ? 'exports' as const : 'projects' as const };
+  const saved = await savedOutputs(v.id, jobs.map((j) => j.id)); const space = await outputSpace(v.id); // 계정에 보관한 사본 (ML-027)
+  return { v2: true as const, saved, space, jobs, usage, creator: v.displayName, hasSamples: samples, projects, total, archived, filter, active, tab: sp.tab === 'exports' ? 'exports' as const : 'projects' as const };
 }

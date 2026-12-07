@@ -7,6 +7,7 @@ import { DropdownMenu, IconButton, Input, MenuItem, NativeSelect, Progress, Tag 
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { JobGrid, Meter } from '@/components/media/JobGrid';
+import { spaceLine } from '@/components/media/SavedOutput';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
 import { QueuePanel } from '@/components/media/Queue';
@@ -83,7 +84,10 @@ export function MyMedia({ d }: { d: Data }) {
             <Link href="/studio/media?tab=exports" aria-current={exportsTab ? 'page' : undefined} scroll={false}>{t('Exports')}</Link>
           </nav>
           {exportsTab ? (
-            <span className="lf-caption lf-row"><Clock size={14} aria-hidden />{t('Files are kept on this device for {n} days, then removed. Download what you want to keep.', { n: MEDIA_CONFIG.keepDays })}</span>
+            <span className="lf-stack" style={{ gap: 2 }}>
+              <span className="lf-caption lf-row"><Clock size={14} aria-hidden />{t('Files are kept on this device for {n} days, then removed. Download what you want to keep.', { n: MEDIA_CONFIG.keepDays })}</span>
+              <span className="lf-caption" data-testid="media-space">{t('Copies you save to your account are kept for {n} days.', { n: d.space.keepDays })} {spaceLine(t, d.space)}</span>
+            </span>
           ) : (
             <form role="search" className="lf-row lf-row--wrap lf-mv2__tools" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() || null }); }}>
               <Input type="search" aria-label={t('Search projects')} placeholder={t('Search projects')} leadingIcon={<Search size={16} />} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
@@ -97,7 +101,7 @@ export function MyMedia({ d }: { d: Data }) {
           )}
         </div>
 
-        {exportsTab ? (d.jobs.length ? <JobGrid jobs={d.jobs} creator={d.creator} label={t('Exports')} /> : <p className="lf-caption">{t('Nothing exported yet. Open a project and make an image or video.')}</p>) : (
+        {exportsTab ? (d.jobs.length ? <JobGrid jobs={d.jobs} creator={d.creator} label={t('Exports')} saved={d.saved} /> : <p className="lf-caption">{t('Nothing exported yet. Open a project and make an image or video.')}</p>) : (
           <ul className="lf-mgrid lf-mpgrid" aria-label={t('Your projects')}>
             {!sp.get('q') && !d.filter && (
               <li className="lf-mpnew"><Link href="/studio/media/new"><Plus size={20} aria-hidden /><b>{t('New project')}</b><span className="lf-caption">{t('Start from a work, a file or photos')}</span></Link></li>

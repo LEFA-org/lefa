@@ -43,3 +43,6 @@ Object.assign(ko, mediaW1a);
 // Media Lab v2 프로젝트 상태 · 진입 · 오류 화면 (W1D)
 import { mediaW1d } from './ko/media-w1d';
 Object.assign(ko, mediaW1d);
+// Media Lab · 결과를 계정에 보관하기 (W2B)
+import { mediaW2b } from './ko/media-w2b';
+Object.assign(ko, mediaW2b);
