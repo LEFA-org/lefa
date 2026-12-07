@@ -4,7 +4,7 @@ import { MEDIA_CONFIG } from './media-config';
 import {
   addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, readableOn,
   removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, secondsToFrames, setFrontYaw, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
-  type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot,
+  type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
 import { reflowSnapshot } from './media-scene/reflow';
@@ -284,7 +284,7 @@ export function setSceneSource(s: ProjectSnapshot, sceneId: string, assetId: str
 }
 
 /** 템플릿 바꾸기 미리 보기 (MLQ02): 새 스냅샷과 남는 것 · 템플릿 것으로 돌아가는 것. 'blank'는 장면 하나로 (목적 "Blank") */
-export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
+export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
   if (slug === 'blank') return blankSwitch(s);
   const r = applyTemplate(s, slug, 'keep-content', o);
   return { snapshot: r.snapshot, kept: r.kept, reset: r.reset };
@@ -318,10 +318,12 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
  * 단계 정보가 없거나 조립 중이 아니면 null (완성 모습)
  */
 export function assemblyStep(steps: (number | null | undefined)[], model: { assembled: number | null; instances: Record<string, { visible: boolean }> } | null): number | null {
-  if (!model || model.assembled === null || model.assembled >= 1) return null;
+  if (!model || model.assembled === null) return null;
   const known = steps.filter((x): x is number => typeof x === 'number').sort((a, b) => a - b);
   if (!known.length) return null;
+  // 조립이 끝나도 뒤 단계를 숨긴 장면(디렉터의 조립 소개)은 그 단계까지
   const hidden = Object.values(model.instances).filter((i) => !i.visible).length;
+  if (model.assembled >= 1 && !hidden) return null;
   const placed = Math.max(0, steps.length - hidden);
   return placed === 0 ? known[0]! - 1 : known[Math.min(placed, known.length) - 1]!;
 }
