@@ -67,3 +67,6 @@ Object.assign(ja, mediaW3h);
 // Media Lab 構図 · 文字とモデルの重なり (frame)
 import { mediaFrame } from './ja/media-frame';
 Object.assign(ja, mediaFrame);
+// Media Lab v2 映像の演出: 正面を選ぶ
+import { mediaDirection } from './ja/media-direction';
+Object.assign(ja, mediaDirection);

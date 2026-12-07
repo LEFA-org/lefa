@@ -49,6 +49,8 @@ ORDER.push('95-w3e-beats-rotate'); Object.assign(NEEDS, { '95-w3e-beats-rotate':
 ORDER.push('96-w3h-hide-xray-label-version'); Object.assign(NEEDS, { '96-w3h-hide-xray-label-version': ['03-signup'] });
 // 구도: 모델 크기 · 글자 자리 (계획 3.1 · 3.2)
 ORDER.push('97-frame-composition'); Object.assign(NEEDS, { '97-frame-composition': ['03-signup', '10-upload-publish'] });
+// 영상 연출: 모델의 앞 고르기 (Quick Create · 편집기 Camera)
+ORDER.push('98-front-picker'); Object.assign(NEEDS, { '98-front-picker': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

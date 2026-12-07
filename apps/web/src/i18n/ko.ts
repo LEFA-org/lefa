@@ -67,3 +67,6 @@ Object.assign(ko, mediaW3h);
 // Media Lab 구도 · 글자-모델 겹침 점검 (frame)
 import { mediaFrame } from './ko/media-frame';
 Object.assign(ko, mediaFrame);
+// Media Lab v2 영상 연출: 정면 고르기
+import { mediaDirection } from './ko/media-direction';
+Object.assign(ko, mediaDirection);

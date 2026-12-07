@@ -206,7 +206,7 @@ describe('SNS safe zones', () => {
     expect(outsideEdges(caption, '9:16')).toEqual(['bottom']);
     expect(outsideEdges(caption, '1:1')).toEqual([]);
     expect(outsideEdges(caption, '16:9')).toEqual([]);
-    expect(outsideEdges({ x: 0.1, y: 0.86, width: 0.5, height: 0.08 }, '4:5')).toEqual(['bottom']);
+    expect(outsideEdges({ x: 0.1, y: 0.9, width: 0.5, height: 0.08 }, '4:5')).toEqual(['bottom']); // 4:5 아래 여백은 장면 안전영역과 같은 64px (4.7%)
     expect(outsideEdges({ x: 0.5, y: 0.5, width: 0.45, height: 0.05 }, '9:16')).toEqual(['right']);
     expect(outsideEdges({ x: 0.2, y: 0.02, width: 0.5, height: 0.05 }, '9:16')).toEqual(['top']);
     expect(outsideEdges({ x: 0, y: 0.4, width: 0.5, height: 0.05 }, '16:9')).toEqual(['left']);
