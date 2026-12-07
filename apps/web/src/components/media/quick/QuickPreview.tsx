@@ -10,8 +10,7 @@ import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
-import { assemblyStep } from '@api/lib/media-quick';
-import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sortedScenes, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 import '@/styles/media-w1b.css';
 import { LabelLeaders } from '../editor/LabelLeaders';
@@ -128,11 +127,9 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
     if (!model || !ev) { draw(); return; }
     const v = model.m.viewer;
     v.onFrame = () => drawRef.current();
-    if (ev.kind === 'model' && ev.camera) {
-      v.setCamera({ position: ev.camera.position, target: ev.camera.target, fov: ev.camera.fov }, 0);
-      v.setLights(ev.lights); // 장면 조명 (ML-018) — 편집기 미리보기 · 내보내기와 같은 빛
-      v.setStep(assemblyStep(model.steps, ev.model));
-    }
+    // 편집기 미리보기 · 내보내기와 같은 한 줄 (카메라 · 보이는 거리 · 빛 · 부품 움직임 · 강조) — 예전에는 조립 "단계"만 보여 분해 · 강조 · 아래에서 위로 쌓기가 움직이지 않았다
+    const view = ev.kind === 'model' ? sceneFrameView(ev) : null;
+    if (view) v.showSceneFrame(view);
     v.controls.dispatchEvent({ type: 'change' });
     draw();
     if (playing) return;
