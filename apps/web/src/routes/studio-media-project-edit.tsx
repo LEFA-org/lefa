@@ -19,6 +19,7 @@ import { ExportMenu, RenameDialog } from '@/components/media/editor/ProjectBar';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { EditorRail, EffectsDrawer, MediaDrawer, TemplatesDrawer, type RailDrawer } from '@/components/media/editor/Rail';
 import { ElementsDrawer } from '@/components/media/editor/ElementsDrawer';
+import { QualityButton } from '@/components/media/editor/QualityButton';
 import '@/styles/media-w1b.css';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
 import { BrandContext } from '@/components/media/BrandApply';
@@ -379,6 +380,7 @@ function MediaEditor({ d }: { d: Data }) {
             <div className="lf-row" style={{ gap: 4 }}>
               <Button size="sm" variant={grid ? 'soft' : 'ghost'} aria-pressed={grid} leadingIcon={<Grid3x3 size={14} />} onClick={() => setGrid((g) => !g)}>{t('Grid')}</Button>
               <Button size="sm" variant={safeAll ? 'soft' : 'ghost'} aria-pressed={safeAll} leadingIcon={<Scan size={14} />} onClick={() => setSafe((v) => !v)}>{t('Safe zone')}</Button>
+              <QualityButton snapshot={s} aspect={view} bounds={bounds} dispatch={ed.dispatch} select={ed.select} seek={play.seek} report={report} />
             </div>
           </div>
           {shapeNote}

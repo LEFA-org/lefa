@@ -44,13 +44,13 @@ async function fetchOk(url: string, signal?: AbortSignal) {
 }
 
 /** 스냅샷이 쓰는 자산만 불러온다: 모델은 출력 크기의 화면 밖 상자에 뷰어 하나씩, 사진은 ImageBitmap, 영상은 video 요소, 음원은 AudioBuffer */
-async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal): Promise<Loaded> {
+async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, skip: ReadonlySet<SceneAsset['kind']> = new Set()): Promise<Loaded> {
   const s = run.snapshot;
   const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
   const out: Loaded = { models: new Map(), images: new Map(), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format }, hosts: [],
     credit: run.assets.find((a) => used.has(a.id) && a.credit)?.credit ?? null, aspect: s.aspect };
   for (const a of run.assets) {
-    if (!used.has(a.id)) continue;
+    if (!used.has(a.id) || skip.has(a.kind)) continue;
     if (signal?.aborted) throw new Cancelled();
     if (a.kind === 'model') {
       if (!a.revisionId) throw new Error('MISSING_PARTS: the 3D model of this project is missing.');
@@ -228,6 +228,37 @@ async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null>
     src.start(p.when, p.offset, p.duration);
   }
   return ac.startRendering();
+}
+
+/** 표본 프레임 하나 (품질 점검 — ./frame-check): 칠한 그림(투명 배경은 투명 그대로)과 그 프레임의 3D 캔버스(모델만, 배경 없음 — 모델 장면이 아니면 null) */
+export type RenderedSample = { frame: number; pixels: ImageData; model: ImageData | null };
+/**
+ * 품질 점검용 저해상도 프레임 몇 장 (계획 3.4): 내보내기와 같은 loadAssets · evaluate() · paintFrame으로 그린다. 음원 · 영상은 불러오지 않는다 (영상 장면 프레임은 부르는 쪽이 빼고 준다).
+ * 서버에 아무것도 보내지 않는다 — 모델 파일은 편집기 · 내보내기와 같은 /api/revisions 주소 (브라우저 캐시)
+ */
+export async function renderSamples(run: ProjectRun, frames: number[], size: Size, signal?: AbortSignal): Promise<RenderedSample[]> {
+  const check = () => { if (signal?.aborted) throw new Cancelled(); };
+  const out = canvasOf(size); const c = out.getContext('2d', { willReadFrequently: true })!;
+  const model = canvasOf(size); const mc = model.getContext('2d', { willReadFrequently: true })!;
+  const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
+  const l = await loadAssets(run, size, signal, new Set(['audio', 'video']));
+  try {
+    const res: RenderedSample[] = [];
+    for (const f of frames) {
+      check();
+      const fs = evaluate(run.snapshot, f, l.ctx); if (!fs) continue;
+      await paintFrame(c, size, fs, l, run.snapshot.fps, scratch, true);
+      const m = fs.kind === 'model' && fs.model?.assetId ? l.models.get(fs.model.assetId) : null;
+      let alpha: ImageData | null = null;
+      if (m) { mc.clearRect(0, 0, size.width, size.height); mc.drawImage(m.viewer.renderer.domElement, 0, 0, size.width, size.height); alpha = mc.getImageData(0, 0, size.width, size.height); }
+      res.push({ frame: fs.frame, pixels: c.getImageData(0, 0, size.width, size.height), model: alpha });
+      await breathe();
+    }
+    return res;
+  } finally {
+    release(l);
+    for (const x of [out, model, ...scratch]) x.width = x.height = 0;
+  }
 }
 
 /** 상자마다 음원 코덱 순서 — 내보내기 전 확인(capability AUDIO_CODEC_ORDER)과 같다 */
