@@ -18,6 +18,7 @@ import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { CHECK_POLL, convertSteps, slowConversion } from '@api/lib/media-project-config';
 import type { load } from '@api/loaders/studio-media-project-check';
 import '@/styles/media-w2d.css';
+import { versionSwitchable } from '@/lib/media/model-version';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-check');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -125,6 +126,7 @@ export default function MediaProjectCheck() {
         <span className="lf-row lf-row--wrap">
           {state === 'converting' && uploaded && <CancelConversion projectId={p.id} />}
           {state === 'failed' && p.work && <LinkButton href={`/studio/projects/${p.work.id}`}>{t('Open the work')}</LinkButton>}
+          {versionSwitchable(p) && <LinkButton href={`${overview}/model`} data-testid="check-use-another-version">{t('Use another version')}</LinkButton>}
           {state === 'failed' && uploaded ? <>
             <LinkButton href="/studio/media">{t('Back')}</LinkButton>
             <LinkButton href="/studio/media/new?source=upload" variant="primary">{t('Try another file')}</LinkButton>

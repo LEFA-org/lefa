@@ -11,7 +11,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
-import { outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, type LightRig } from './scene-look';
+import { OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
 
 declare module 'three' { interface BufferGeometry { computeBoundsTree: typeof computeBoundsTree; disposeBoundsTree: typeof disposeBoundsTree } }
 // three-mesh-bvh: 부품 형상마다 BVH를 만들어 클릭 · 핀 가림 검사를 빠르게
@@ -24,8 +24,8 @@ export type CameraState = { position: Vec3; target: Vec3; fov: number };
 export type Hit = { index: number; id: string; localPoint: Vec3; localNormal: Vec3 | null; world: Vec3 };
 export type Pin = { number: number; partId: string; localPoint: Vec3; status: 'open' | 'resolved' | 'needs_review' };
 export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: boolean };
-/** Media Lab v2 장면 상태 (media-scene evaluate의 ModelState.instances): 원래 자리에서 옮긴 만큼 (모델 공간 mm) · 부품 원점 기준 회전 · 보임 */
-export type InstanceState = { offset: Vec3; rotation: [number, number, number, number]; visible: boolean };
+/** Media Lab v2 장면 상태 (media-scene evaluate의 ModelState.instances): 원래 자리에서 옮긴 만큼 (모델 공간 mm) · 부품 원점 기준 회전 · 보임 · 비치는 정도(X-ray, 없으면 그대로) */
+export type InstanceState = { offset: Vec3; rotation: [number, number, number, number]; visible: boolean; opacity?: number };
 export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number };
 /** Media Lab v2 한 프레임 (media-scene evaluate의 SceneFrame에서): 카메라 · 빛 · 부품 상태 · 강조. 미리보기와 내보내기가 같은 함수로 그린다 */
 export type SceneFrameView = {
@@ -48,6 +48,31 @@ const STEP_DIM_AMOUNT = 0.62;
 const EMPHASIS = new Color('#ffffff');
 const EMPHASIS_AMOUNT = 0.16;
 const ZERO = new Matrix4().makeScale(0, 0, 0);
+
+/** 부품 상태 → 그리는 법 (ML-102): 숨김이 먼저, 보이는데 opacity < 1이면 비치게(alpha 0..1), 아니면 그대로 */
+export function partLook(s: InstanceState | null | undefined): { hidden: boolean; alpha: number | null } {
+  if (!s) return { hidden: false, alpha: null };
+  if (!s.visible) return { hidden: true, alpha: null };
+  return { hidden: false, alpha: s.opacity !== undefined && s.opacity < 1 ? Math.max(0, s.opacity) : null };
+}
+
+/**
+ * 비치게 그릴 부품을 메시 · 정도별로 묶는다: 메시마다 [alpha, (부품, 자리)[]] — alpha는 0.01 단위 (한 메시에 묶음이 많아지지 않게), 진한 것부터.
+ * 묶음마다 투명 쌍둥이 하나 — 원래 메시의 그 자리는 크기 0으로 비운다
+ */
+export function ghostGroups<M>(ghost: ReadonlyMap<number, number>, slotsOf: (k: number) => readonly { mesh: M; slot: number }[]): Map<M, [number, { k: number; slot: number }[]][]> {
+  const by = new Map<M, Map<number, { k: number; slot: number }[]>>();
+  for (const [k, a] of ghost) {
+    const alpha = Math.round(a * 100) / 100;
+    for (const s of slotsOf(k)) {
+      let m = by.get(s.mesh); if (!m) { m = new Map(); by.set(s.mesh, m); }
+      const l = m.get(alpha); if (l) l.push({ k, slot: s.slot }); else m.set(alpha, [{ k, slot: s.slot }]);
+    }
+  }
+  return new Map([...by].map(([mesh, m]) => [mesh, [...m].sort((x, y) => y[0] - x[0])]));
+}
+/** 외곽선 한 벌 (강조 · X-ray 가장자리): 그리는 메시마다 [실루엣 가리개, 외곽선] 쌍둥이 · 재질 · 색 · 스텐실 값 */
+type Silhouette = { twins: Map<Mesh, [Mesh, Mesh]>; mat: MeshBasicMaterial | null; mask: MeshBasicMaterial | null; color: Color; stencil: number };
 /** 카메라가 움직이는 동안 핀 가림을 다시 보는 간격 — 멈추면 바로 한 번 더 본다 */
 const OCCLUSION_MS = 100;
 /** 이보다 삼각형이 많으면 보이는 부품도 밑면 튜브를 빼고 그린다 (안에 묻힌 부품은 몸통만 그린 뒤로 센다) */
@@ -490,11 +515,14 @@ export class ModelViewer {
   private sceneMoved = false;
   private sceneDim = new Map<number, number>();
   private sceneHot = new Map<number, number>(); // 강조한 부품 → 정도 (외곽선 · 살짝 밝게)
-  private outlines = new Map<Mesh, [Mesh, Mesh]>(); // 그리는 메시 → [실루엣 가리개, 외곽선] 쌍둥이
-  private outlineMat: ReturnType<typeof outlineMaterial> | null = null;
-  private outlineMask: ReturnType<typeof outlineMaskMaterial> | null = null;
+  private hotLine: Silhouette = { twins: new Map(), mat: null, mask: null, color: OUTLINE_COLOR, stencil: OUTLINE_STENCIL };
+  // X-ray (ML-102): 비치는 부품 → 정도. 원래 메시의 자리는 비우고 투명 재질 쌍둥이로 그린다 (인스턴싱이 아닌 메시는 재질을 잠깐 바꾼다) + 가장자리 외곽선
+  private ghost = new Map<number, number>();
+  private ghosts = new Map<Mesh, InstancedMesh[]>();
+  private swapped = new Map<Mesh, Material>();
+  private xrayLine: Silhouette = { twins: new Map(), mat: null, mask: null, color: XRAY_EDGE, stencil: XRAY_STENCIL };
   /**
-   * 부품마다 옮김 · 회전 · 숨김 (null이면 모두 원래대로). highlight (ML-016): 고른 부품에 외곽선 + 살짝 밝게, 나머지는 흐리게 (dimOthers × amount).
+   * 부품마다 옮김 · 회전 · 숨김 · X-ray (null이면 모두 원래대로). highlight (ML-016): 고른 부품에 외곽선 + 살짝 밝게, 나머지는 흐리게 (dimOthers × amount).
    * 원래 재질은 건드리지 않는다 (인스턴스 색 · 외곽선 쌍둥이만).
    * 바뀐 부품만 다시 쓴다. 조립 단계 · 포즈와 함께 쓰지 않는다 (장면 상태가 그 자리를 덮는다)
    */
@@ -503,6 +531,10 @@ export class ModelViewer {
     const next = new Set<number>();
     for (const id of Object.keys(states ?? {})) { const k = this.indexOfId.get(id); if (k !== undefined) next.add(k); }
     const moved = next.size > 0;
+    // 비치는 부품을 먼저 정한다 (write가 그 자리를 비운다)
+    const ghost = new Map<number, number>();
+    for (const k of next) { const a = partLook(states![this.parts.instances[k]!.id]).alpha; if (a !== null) ghost.set(k, a); }
+    this.ghost = ghost;
     if (moved !== this.sceneMoved) { this.sceneMoved = moved; this.relayout(); }
     const q = new Quaternion(); const m = new Matrix4(); const c = new Vector3();
     for (const k of new Set([...this.sceneTouched, ...next])) {
@@ -531,25 +563,58 @@ export class ModelViewer {
     const oldHot = this.sceneHot; this.sceneHot = hot;
     for (const k of new Set([...old.keys(), ...dim.keys(), ...oldHot.keys(), ...hot.keys()])) if (old.get(k) !== dim.get(k) || oldHot.get(k) !== hot.get(k)) this.repaint(k);
     this.drawOutline();
+    this.drawXray();
     this.dirty = true;
   }
-  /** 강조한 부품의 외곽선: 그 부품이 그려지는 메시마다 쌍둥이 하나 (같은 형상 · 같은 자리 행렬, 강조한 것만) */
-  private drawOutline() {
+  /** X-ray 부품: 메시 · 정도마다 투명 쌍둥이 (같은 형상, 그 부품의 지금 색 · 자리), 인스턴싱이 아닌 메시는 투명 재질로 바꿔 끼운다. 가장자리는 외곽선으로 */
+  private drawXray() {
+    const by = ghostGroups(this.ghost, (k) => this.slots[k] ?? []);
+    for (const [mesh, pool] of this.ghosts) { const n = by.get(mesh)?.length ?? 0; pool.forEach((t, i) => { if (i >= n) t.visible = false; }); }
+    const c = new Color();
+    const flat = new Map<Mesh, number>();
+    for (const [mesh, groups] of by) {
+      if (!(mesh instanceof InstancedMesh)) { flat.set(mesh, groups[0]![0]); continue; }
+      let pool = this.ghosts.get(mesh); if (!pool) { pool = []; this.ghosts.set(mesh, pool); }
+      groups.forEach(([alpha, list], i) => {
+        let t = pool[i];
+        if (!t) {
+          t = new InstancedMesh(mesh.geometry, xrayMaterial(mesh.material as Material), mesh.instanceMatrix.count);
+          t.instanceColor = new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
+          // 메시의 자식 — 같은 월드 행렬. 고르기 · 가림 검사에는 끼지 않는다 (비친 부품 뒤의 부품을 고를 수 있다)
+          t.frustumCulled = false; t.raycast = () => undefined; t.renderOrder = 3;
+          mesh.add(t); pool.push(t);
+        }
+        const g = t;
+        (g.material as Material).opacity = alpha;
+        list.forEach(({ k, slot }, j) => { g.setMatrixAt(j, this.posed[k]!); setInstanceColor(g, j, mesh.instanceColor ? instanceColorAt(mesh, slot, c) : c.set(0xffffff)); });
+        g.count = list.length; g.instanceMatrix.needsUpdate = true; g.visible = true;
+      });
+    }
+    for (const [mesh, orig] of [...this.swapped]) if (!flat.has(mesh)) { (mesh.material as Material).dispose(); mesh.material = orig; this.swapped.delete(mesh); }
+    for (const [mesh, alpha] of flat) {
+      if (!this.swapped.has(mesh)) { this.swapped.set(mesh, mesh.material as Material); mesh.material = xrayMaterial(mesh.material as Material); }
+      (mesh.material as Material).opacity = alpha;
+    }
+    this.drawSilhouette(this.xrayLine, new Map([...this.ghost.keys()].map((k) => [k, 1])));
+  }
+  /** 강조한 부품의 외곽선 */
+  private drawOutline() { this.drawSilhouette(this.hotLine, this.sceneHot); }
+  /** 부품들의 외곽선: 그 부품이 그려지는 메시마다 쌍둥이 하나 (같은 형상 · 그 부품의 자리 행렬, 고른 것만). 숨긴 부품은 빼고, 정도는 가장 큰 것 */
+  private drawSilhouette(line: Silhouette, parts: ReadonlyMap<number, number>) {
     const by = new Map<Mesh, number[]>();
     let amount = 0;
-    for (const [k, a] of this.sceneHot) {
+    for (const [k, a] of parts) {
       if (this.hidden[k]) continue;
       amount = Math.max(amount, a);
-      for (const s of this.slots[k] ?? []) { const l = by.get(s.mesh); if (l) l.push(s.slot); else by.set(s.mesh, [s.slot]); }
+      for (const s of this.slots[k] ?? []) { const l = by.get(s.mesh); if (l) l.push(k); else by.set(s.mesh, [k]); }
     }
-    for (const [mesh, pair] of this.outlines) if (!by.has(mesh)) for (const t of pair) t.visible = false;
+    for (const [mesh, pair] of line.twins) if (!by.has(mesh)) for (const t of pair) t.visible = false;
     if (!by.size) return;
-    const mat = this.outlineMat ??= outlineMaterial();
-    const mask = this.outlineMask ??= outlineMaskMaterial();
+    const mat = line.mat ??= outlineMaterial(line.color, line.stencil);
+    const mask = line.mask ??= outlineMaskMaterial(line.stencil);
     mat.opacity = amount;
-    const m = new Matrix4();
-    for (const [mesh, slots] of by) {
-      let pair = this.outlines.get(mesh);
+    for (const [mesh, ks] of by) {
+      let pair = line.twins.get(mesh);
       if (!pair) {
         const make = (material: typeof mat, order: number) => {
           const t = mesh instanceof InstancedMesh ? new InstancedMesh(mesh.geometry, material, mesh.instanceMatrix.count) : new Mesh(mesh.geometry, material);
@@ -559,19 +624,20 @@ export class ModelViewer {
         };
         pair = [make(mask, 1), make(mat, 2)];
         pair[1].onBeforeRender = (r) => updateOutline(mat, r);
-        this.outlines.set(mesh, pair);
+        line.twins.set(mesh, pair);
       }
       for (const twin of pair) {
         if (twin instanceof InstancedMesh && mesh instanceof InstancedMesh) {
-          slots.forEach((slot, i) => { mesh.getMatrixAt(slot, m); twin.setMatrixAt(i, m); });
-          twin.count = slots.length; twin.instanceMatrix.needsUpdate = true;
+          // 그 부품의 지금 자리 (X-ray 부품은 원래 메시에서 비워 두었으니 메시의 행렬이 아니라)
+          ks.forEach((k, i) => twin.setMatrixAt(i, this.posed[k]!));
+          twin.count = ks.length; twin.instanceMatrix.needsUpdate = true;
         }
         twin.visible = true;
       }
     }
   }
   private write(k: number) {
-    const m = this.hidden[k] ? ZERO : this.posed[k]!;
+    const m = this.hidden[k] || this.ghost.has(k) ? ZERO : this.posed[k]!;
     for (const s of this.slots[k]!) {
       if (s.mesh instanceof InstancedMesh) { s.mesh.setMatrixAt(s.slot, m); s.mesh.instanceMatrix.needsUpdate = true; }
       else { s.mesh.matrixAutoUpdate = false; s.mesh.matrix.copy(this.posed[k]!); s.mesh.visible = !this.hidden[k]; s.mesh.matrixWorldNeedsUpdate = true; }
@@ -598,8 +664,12 @@ export class ModelViewer {
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose();
     this.root?.traverse((o) => { if (o instanceof Mesh) { o.geometry.disposeBoundsTree?.(); o.geometry.dispose(); } });
-    for (const pair of this.outlines.values()) for (const t of pair) if (t instanceof InstancedMesh) t.dispose();
-    this.outlineMat?.dispose(); this.outlineMask?.dispose();
+    for (const line of [this.hotLine, this.xrayLine]) {
+      for (const pair of line.twins.values()) for (const t of pair) if (t instanceof InstancedMesh) t.dispose();
+      line.mat?.dispose(); line.mask?.dispose();
+    }
+    for (const pool of this.ghosts.values()) for (const t of pool) { (t.material as Material).dispose(); t.dispose(); }
+    for (const [mesh, orig] of this.swapped) { (mesh.material as Material).dispose(); mesh.material = orig; }
     this.ids?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 
@@ -662,6 +732,7 @@ export class ModelViewer {
     this.afterWrite();
     for (const k of touched) if (this.tint.has(k) || this.selected === k || this.dim.has(k) || this.hot.has(k) || this.sceneDim.has(k) || this.sceneHot.has(k)) this.repaint(k);
     if (this.sceneHot.size) this.drawOutline();
+    if (this.ghost.size) this.drawXray();
     if (this.ids) this.ids.fresh = false;
     this.dirty = true;
   }

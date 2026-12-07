@@ -61,3 +61,6 @@ Object.assign(ko, mediaW2d);
 // Media Lab v2 음악 비트 · 부품 묶음 회전 (W3-E)
 import { mediaW3e } from './ko/media-w3e';
 Object.assign(ko, mediaW3e);
+// Media Lab v2 부품 숨기기 · X-ray · 라벨 · 모델 버전 바꾸기 (W3H)
+import { mediaW3h } from './ko/media-w3h';
+Object.assign(ko, mediaW3h);

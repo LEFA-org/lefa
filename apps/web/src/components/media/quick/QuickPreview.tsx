@@ -15,6 +15,8 @@ import { assemblyStep } from '@api/lib/media-quick';
 import { evaluate, safeZoneRect, sceneAt, sortedScenes, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 import '@/styles/media-w1b.css';
+import { LabelLeaders } from '../editor/LabelLeaders';
+import '@/styles/media-w3h.css';
 
 type Render = typeof import('@/lib/media/render');
 export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null };
@@ -172,6 +174,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
               {o.kind === 'image' && o.assetId && files[o.assetId]?.url && <img src={files[o.assetId]!.url!} alt="" />}
             </span>
           ))}
+          <LabelLeaders overlays={ev?.overlays ?? []} box={box} />
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
               <li key={o.clipId} style={{

@@ -110,6 +110,7 @@ export default [
       route('media/new', 'routes/studio-media-new.tsx'),
       route('media/projects/:id', 'routes/studio-media-project.tsx'), // Media Lab v2 (MEDIA_LAB_V2) — 꺼져 있으면 404
       route('media/projects/:id/check', 'routes/studio-media-project-check.tsx'),
+      route('media/projects/:id/model', 'routes/studio-media-project-model.tsx'), // 모델 버전 바꾸기 (ML-119)
       route('media/projects/:id/export', 'routes/studio-media-project-export.tsx'), // Media Lab v2 내보내기 (MLX01 · MLX02 · MLM04)
       route('media/projects/:id/exports', 'routes/studio-media-project-exports.tsx'), // 이 프로젝트의 결과물 (MLS05)
       route('media/projects/:id/exports/:jobId', 'routes/studio-media-project-job.tsx'), // 작업 (MLS06a ~ d · MLM05)

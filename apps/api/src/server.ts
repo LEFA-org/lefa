@@ -51,6 +51,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-project-status': () => (mediaV2On() ? import('./actions/media-project-status') : Promise.resolve({})), // Media Lab v2 프로젝트 보관 (꺼져 있으면 없다)
   'media-brands': () => (mediaV2On() ? import('./actions/media-brands') : Promise.resolve({})), // Media Lab v2 브랜드 프리셋 (꺼져 있으면 없다)
   'media-beats': () => (mediaV2On() ? import('./actions/media-beats') : Promise.resolve({})), // Media Lab v2 음원 비트 (ML-109, 꺼져 있으면 없다)
+  'media-model-versions': () => (mediaV2On() ? import('./actions/media-model-versions') : Promise.resolve({})), // Media Lab v2 모델 버전 바꾸기 (꺼져 있으면 없다)
   moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
   build: () => import('./actions/build'),

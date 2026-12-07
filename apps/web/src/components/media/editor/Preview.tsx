@@ -13,6 +13,8 @@ import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import type { LoadedModel } from '@/lib/media/model';
 import { PreviewText, TextHandles, type PreviewEdit } from './TextLayer';
+import { LabelLeaders } from './LabelLeaders';
+import '@/styles/media-w3h.css';
 import { usePreviewAudio } from './usePreviewAudio';
 import { mediaFramesOf, PreviewMedia } from './PreviewMedia';
 import { useViewport, ViewportBadge, ViewportFooter, ViewportToolbar } from './ViewportTools';
@@ -115,6 +117,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
           {fs.kind === 'model' && state === 'loading' && <span className="lf-mle-preview__empty" role="status"><Loader2 size={18} className="lf-spin" aria-hidden />{t('Loading the 3D model…')} {pct > 0 && pct < 100 ? `${pct}%` : ''}</span>}
           {fs.kind === 'model' && state === 'error' && <span className="lf-mle-preview__empty" role="alert">{t('Couldn’t load the 3D model. Check your connection and try again.')}</span>}
         </div>
+        <LabelLeaders overlays={fs.overlays} box={box} />
         {fs.overlays.map((ov) => (
           <div key={ov.clipId} className="lf-mle-preview__overlay" style={{
             left: pctOf(ov.box?.x ?? 0), top: pctOf(ov.box?.y ?? 0), width: pctOf(ov.box?.w ?? 1), height: pctOf(ov.box?.h ?? 1), opacity: ov.opacity,

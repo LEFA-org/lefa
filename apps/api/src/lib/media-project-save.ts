@@ -126,8 +126,11 @@ async function missingAssets(projectId: string, assets: AssetRef[], x: Exec = db
   return assets.filter((a) => kinds.get(a.id) !== a.kind).map((a) => a.id);
 }
 
-/** 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 · 템플릿 열도 스냅샷에 맞춘다 (목록 카드 · 개요가 같은 값을 보이게 — 템플릿은 알려진 것일 때만) */
-export async function saveProjectSnapshot(userId: string, projectId: unknown, snapshot: unknown, baseRevision: unknown): Promise<SaveResult> {
+/**
+ * 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 · 템플릿 열도 스냅샷에 맞춘다 (목록 카드 · 개요가 같은 값을 보이게 — 템플릿은 알려진 것일 때만).
+ * x: 트랜잭션 안에서 부를 때 (모델 버전 바꾸기 — 파일 행과 함께 한 번에)
+ */
+export async function saveProjectSnapshot(userId: string, projectId: unknown, snapshot: unknown, baseRevision: unknown, x: Exec = db): Promise<SaveResult> {
   if (!isUuid(projectId)) return { ok: false, code: 'not_found' };
   if (typeof baseRevision !== 'number' || !Number.isInteger(baseRevision)) return invalid('Reload the page and try again.', 'baseRevision');
   const json = JSON.stringify(snapshot ?? null);
@@ -137,22 +140,22 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   // 예전 판으로 보냈으면(열려 있던 옛 탭) 지금 판으로 올린 것을 쓴다
   const s = v.snapshot;
   const json1 = s === snapshot ? json : JSON.stringify(s);
-  const [own] = await db.execute(sql`select revision, snapshot, template from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
+  const [own] = await x.execute(sql`select revision, snapshot, template from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
   if (!own) return { ok: false, code: 'not_found' };
   // 프로젝트에서 뺀 파일이 (쓰이지 않은 채) 목록에만 남아 있으면 조용히 지운다 — 다른 곳(개요)에서 뺀 뒤 열려 있던 편집기의 저장
-  const missing = await missingAssets(projectId, s.assets);
+  const missing = await missingAssets(projectId, s.assets, x);
   if (missing.some((id) => assetInUse(s, id))) return invalid('Some files aren’t in this project.', 'assets');
   const clean = missing.length ? missing.reduce((x, id) => forgetAsset(x, id), s) : s;
   const json2 = missing.length ? JSON.stringify(clean) : json1;
   const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));
   const template = projectTemplateSlug(s.templateSlug);
-  const [u] = await db.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
+  const [u] = await x.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
     where id = ${projectId} and owner_id = ${userId} and revision = ${baseRevision} returning revision`) as unknown as { revision: number }[];
   if (u) {
     // template_applied (E-04): 편집기 · Quick Create에서 다른 템플릿으로 바꿔 저장했다 (template 열은 마지막으로 고른 템플릿)
     if (template && template !== own.template) await recordMedia(userId, 'template_applied', { project: projectId, detail: template });
     return { ok: true, revision: u.revision };
   }
-  const cur = await loadProjectSnapshot(userId, projectId);
+  const cur = await loadProjectSnapshot(userId, projectId, x);
   return cur ? { ok: false, code: 'conflict', current: { revision: cur.revision, snapshot: cur.snapshot } } : { ok: false, code: 'not_found' };
 }
