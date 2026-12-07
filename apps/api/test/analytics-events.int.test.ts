@@ -145,15 +145,18 @@ describe.skipIf(!url)('analytics events', () => {
     it('records Media Lab events for a signed-in creator only, with their own project as the target', async () => {
       await clear();
       const tag = { utm_campaign: camp };
-      expect((await post({ kind: 'media_rendered', target: { kind: 'project', id: proj.public }, ...tag })).status).toBe(204); // 로그인하지 않았다
+      expect((await post({ kind: 'media_downloaded', target: { kind: 'project', id: proj.public }, ...tag })).status).toBe(204); // 로그인하지 않았다
       expect(await rows()).toHaveLength(0);
-      expect((await post({ kind: 'media_rendered', target: { kind: 'project', id: proj.public }, detail: 'png', ...tag }, who.owner!)).status).toBe(204);
+      expect((await post({ kind: 'media_downloaded', target: { kind: 'project', id: proj.public }, detail: 'png', ...tag }, who.owner!)).status).toBe(204);
       expect((await post({ kind: 'media_downloaded', target: { kind: 'project', id: proj.public }, ...tag }, who.fan!)).status).toBe(204); // 남의 프로젝트는 대상으로 붙이지 않는다
       const got = await rows();
       expect(got.map((r) => [r.kind, r.ownerId, r.targetId, r.detail])).toEqual(expect.arrayContaining([
-        ['media_rendered', who.owner!.id, proj.public, 'png'], ['media_downloaded', who.fan!.id, null, null],
+        ['media_downloaded', who.owner!.id, proj.public, 'png'], ['media_downloaded', who.fan!.id, null, null],
       ]));
       expect(got).toHaveLength(2);
+      // 0059부터 렌더 완성은 서버만 남긴다 (render_succeeded) — 브라우저가 "만들었다"고 말할 수 없다
+      expect((await post({ kind: 'media_rendered', target: { kind: 'project', id: proj.public }, detail: 'png', ...tag }, who.owner!)).status).toBe(400);
+      for (const kind of ['render_succeeded', 'render_requested', 'media_project_created']) expect((await post({ kind, ...tag }, who.owner!)).status, kind).toBe(400);
     });
 
     it('slows down a flood from one place with 429, and counts a hashed key rather than the address', async () => {

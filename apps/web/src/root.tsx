@@ -19,6 +19,7 @@ import './styles/founding.css';
 import './styles/media.css';
 import './styles/analytics.css';
 import './styles/media-w1d.css'; // Media Lab v2 상태 · 움직임 줄이기 (W1D)
+import './styles/media-w2a.css'; // Ops › Funnel · Media Lab (W2-1)
 import { Providers } from '@/components/Providers';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';

@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, mediaProjectAssets, mediaProjects, projects, type RevisionUnmatched } from '@lefa/db';
 import { isUuid } from './analytics-events';
+import { recordMedia } from './media-events';
 import { db } from './db';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveAudio, saveMedia } from './media';
@@ -325,7 +326,12 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   } finally {
     if (!id && hidden) await removeHiddenWorks(userId, [hidden]); // 프로젝트를 못 만들었으면 올린 모델도 남기지 않는다
   }
-  return id ? { ok: true, id, warnings } : PROJECTS_LIMIT;
+  if (!id) return PROJECTS_LIMIT;
+  // 퍼널 (E-02 · E-03 · E-04): 만들었다 · 고른 템플릿 · 담긴 파일의 종류마다 (작품 · 샘플에서 가져온 모델 · 사진도 "가져온 파일"이다). 로고는 logo
+  await recordMedia(userId, 'media_project_created', { project: id, detail: i.source });
+  if (i.template !== 'blank') await recordMedia(userId, 'template_applied', { project: id, detail: i.template }); // Blank는 템플릿이 아니다
+  for (const k of new Set(assets.filter((a) => a.status !== 'failed').map((a) => ((a.meta as { role?: string }).role === 'logo' ? 'logo' : a.kind)))) await recordMedia(userId, 'asset_imported', { project: id, detail: k });
+  return { ok: true, id, warnings };
 }
 
 /** 기대한 revision일 때만 바꾸고 revision을 올린다. 없으면 NOT_FOUND, 다르면 REVISION_CONFLICT (지금 revision과 함께) */
@@ -464,6 +470,7 @@ export async function addModel(userId: string, id: unknown, files: FormData | nu
   } finally {
     if (!r || !('ok' in r)) await removeHiddenWorks(userId, [up.workId]); // 붙이지 못했으면 올린 모델도 남기지 않는다
   }
+  if (r && 'ok' in r) await recordMedia(userId, 'asset_imported', { project: id as string, detail: 'model' });
   return r;
 }
 
@@ -583,6 +590,7 @@ export async function addProjectAssets(userId: string, id: unknown, form: FormDa
     await dropUnusedMedia(userId, saved.map((a) => a.mediaId));
     return r ? { error: ASSETS_FULL[r.full!], code: 'LIMIT' } : NOT_FOUND;
   }
+  for (const k of new Set(saved.map((a) => (logo ? 'logo' : a.kind)))) await recordMedia(userId, 'asset_imported', { project: id, detail: k });
   return { ok: true, added: r.ids.map((aid, n) => ({ id: aid, kind: saved[n]!.kind, name: saved[n]!.name })), warnings };
 }
 

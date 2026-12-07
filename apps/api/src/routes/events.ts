@@ -5,10 +5,12 @@ import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { CLIENT_KINDS, eventContext, isUuid, publicTargetOwner, recordEvent } from '@api/lib/analytics-events';
 import { dayKey } from '@api/lib/analytics-normalize';
+import { isMediaClientKind, ownMediaProject, parseMediaClientEvent } from '@api/lib/media-events';
 import { LIMITS, rateLimited, requestIp } from '@api/lib/limits';
 
-// POST /api/events — 브라우저가 남기는 이벤트 (landing_view · share_clicked · external_link_clicked · parts_exported · media_rendered · media_downloaded).
-// 본문 JSON: { kind, target?: { kind: 'project' | 'post' | 'profile', id }, detail?, referrer?, utm_source?, utm_medium?, utm_campaign? }
+// POST /api/events — 브라우저가 남기는 이벤트 (landing_view · share_clicked · external_link_clicked · parts_exported · media_downloaded ·
+// Media Lab의 media_opened · media_entry_clicked · preview_played · project_reopened — lib/media-events).
+// 본문 JSON: { kind, target?: { kind: 'project' | 'post' | 'profile' | 'media_project', id }, detail?, referrer?, utm_source?, utm_medium?, utm_campaign? }
 // 받아도 안 받아도 답은 같다(204) — 봇이 어떤 것이 세어지는지 더듬어 볼 수 없게. 잘못된 본문(400) · 너무 잦음(429)만 다르다
 const MAX_BODY = 2048;
 const done = () => new Response(null, { status: 204 });
@@ -28,7 +30,9 @@ export async function POST(req: Request) {
   const kind = body.kind as AnalyticsEventKind;
   if (typeof kind !== 'string' || !CLIENT_KINDS.has(kind)) return bad('That event kind isn’t accepted here.');
   const t = body.target;
-  if (t != null && (typeof t !== 'object' || !['project', 'post', 'profile'].includes(String(t.kind)) || !isUuid(t.id))) return bad('That target isn’t valid.');
+  const media = isMediaClientKind(kind) ? parseMediaClientEvent(body) : null;
+  if (media && 'error' in media) return bad(media.error);
+  if (!media && t != null && (typeof t !== 'object' || !['project', 'post', 'profile'].includes(String(t.kind)) || !isUuid(t.id))) return bad('That target isn’t valid.');
 
   // 같은 곳에서 너무 자주 보내면 거절 — IP 원문은 키에 남기지 않고, 그날의 소금으로 만든 해시만 (1일 뒤 정리되는 횟수 기록)
   const [limit, win] = LIMITS.eventsPerIp;
@@ -41,7 +45,15 @@ export async function POST(req: Request) {
   const target = t ? { kind: t.kind as AnalyticsTargetKind, id: t.id as string } : null;
 
   if (kind === 'landing_view') { await recordEvent(common, ctx); return done(); }
-  if (kind === 'media_rendered' || kind === 'media_downloaded') {
+  if (media) {
+    // Media Lab: 로그인한 창작자 본인의 일만. 프로젝트는 본인 것일 때만 (다시 열기는 만든 날이 오늘보다 앞일 때만) — 아니면 받은 척 204
+    if (!viewer) return done();
+    const project = 'projectId' in media ? media.projectId : null;
+    if (project && !(await ownMediaProject(viewer.id, project, media.kind === 'project_reopened'))) return done();
+    await recordEvent({ kind, ownerId: viewer.id, viewerId: viewer.id, target: project ? { kind: 'media_project', id: project } : null, detail: 'detail' in media ? media.detail : null }, ctx);
+    return done();
+  }
+  if (kind === 'media_downloaded') {
     // Media Lab은 로그인한 창작자의 일 — 주인은 본인, 대상은 본인 프로젝트일 때만 붙인다
     if (!viewer) return done();
     const mine = target?.kind === 'project' ? (await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, target.id), eq(projects.ownerId, viewer.id))))[0] : undefined;

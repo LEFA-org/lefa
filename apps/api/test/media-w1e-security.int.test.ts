@@ -313,9 +313,9 @@ describe.skipIf(!url)('media lab v2 security and privacy (W1-E)', () => {
     expect(ok).toHaveLength(1);
     expect(starts.filter((r) => r.data?.code === 'busy')).toHaveLength(5);
     const first = ok[0]!.data;
-    // 같은 토큰으로 동시에 끝내도 하나만 받는다 (사용량 · media_rendered도 한 번)
+    // 같은 토큰으로 동시에 끝내도 하나만 받는다 (사용량 · render_succeeded도 한 번)
     const used = await jobs.usedThisMonth(who.a.id, 'video');
-    const rendered = () => db.select().from(t.analyticsEvents).where(o.and(o.eq(t.analyticsEvents.kind, 'media_rendered'), o.eq(t.analyticsEvents.ownerId, who.a.id))).then((r) => r.length);
+    const rendered = () => db.select().from(t.analyticsEvents).where(o.and(o.eq(t.analyticsEvents.kind, 'render_succeeded'), o.eq(t.analyticsEvents.ownerId, who.a.id))).then((r) => r.length);
     const eventsBefore = await rendered();
     const fin = await Promise.all(Array.from({ length: 4 }, () => rpc('media', 'finishMedia', [first.token, { format: 'mp4', width: 720, height: 1280, bytes: 1000 }], who.a)));
     expect(fin.filter((r) => r.data?.ok)).toHaveLength(1);

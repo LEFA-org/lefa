@@ -4,6 +4,7 @@
 // 주문이 users를 가리키므로 users 행은 빈 껍데기로 남는다 (메일은 풀어 줘서 같은 메일로 다시 가입할 수 있다)
 import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { MEDIA_LAB_EVENT_KINDS } from '@lefa/db';
 import { db } from './db';
 import { NO_PASSWORD } from './google';
 import { remove } from './storage';
@@ -71,6 +72,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from refused_syncs where user_id = ${userId}`);
     // Media Lab v2 프로젝트와 그 파일 목록 (올린 사진 · 동영상 · 음원 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from media_projects where owner_id = ${userId}`);
+    // Media Lab에서 내가 한 일의 기록 (0059 퍼널 이벤트) — 계정은 지운 표시만 남아 FK cascade가 돌지 않으니 직접
+    await tx.execute(sql`delete from analytics_events where owner_id = ${userId} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)})`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);

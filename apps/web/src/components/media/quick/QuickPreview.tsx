@@ -4,6 +4,7 @@ import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { PartsFile } from '@lefa/model-package';
 import { IconButton } from '@/ui';
+import { sendMediaEvent } from '@/lib/events';
 import { useT } from '@/lib/i18n';
 import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -30,6 +31,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState(0); const [playing, setPlaying] = useState(false);
+  useEffect(() => { if (playing) sendMediaEvent('preview_played'); }, [playing]); // 퍼널: 미리보기 재생 (프로젝트는 주소에서)
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
   const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
   const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');

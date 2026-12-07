@@ -1127,11 +1127,24 @@ export const ANALYTICS_EVENT_KINDS = [
   'share_clicked', 'external_link_clicked', 'parts_exported', 'work_view', 'profile_view',
   'post_view', 'parts_viewed', // S3 · Analytics: 게시물을 연 방문자, 작품의 Parts 탭을 연 방문자 (둘 다 하루 한 사람 한 번)
   'invite_opened', // S3 · FND-06: 초대 링크(/i/:code)를 연 방문자 — 링크(link_id)마다 하루 한 사람 한 번
+  // Media Lab 퍼널 (0059 · PRD 6 · E-01 ~ 08 · E-15): 창작자 본인이 한 일 — 서버가 일이 끝난 자리에서, 브라우저에만 있는 것(열기 · 다시 열기 · 미리보기 재생 · 들어온 곳)만 브라우저가.
+  // media_rendered는 예전 이름 (0059부터 서버는 render_succeeded를 남긴다 — 지난 행은 그대로, 퍼널이 둘을 같이 센다)
+  'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
+  'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived',
 ] as const;
+/** Media Lab에서 창작자 본인이 한 일 (내 데이터 내보내기의 mediaLabActivity) */
+export const MEDIA_LAB_EVENT_KINDS = ['media_rendered', 'media_downloaded', 'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
+  'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
 /** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049 · 0051이 이 목록을 쓴다 */
-export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened'] as const;
+export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened', 'media_opened', 'preview_played', 'project_reopened'] as const;
 export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
-export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile'] as const;
+/** media_project: Media Lab v2 프로젝트 (media_projects.id — 0059, 대상 종류는 DB 제약이 없다) */
+export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile', 'media_project'] as const;
+/** 렌더 이벤트의 기기 · 브라우저 묶음 (0059 · N-13): 기기 3 × 브라우저 6 — 브라우저 정보 원문 · 버전은 남기지 않는다 */
+export const ANALYTICS_DEVICES = ['desktop', 'phone', 'tablet'] as const;
+export const ANALYTICS_BROWSERS = ['chrome', 'safari', 'firefox', 'edge', 'samsung', 'other'] as const;
+export const ANALYTICS_CLIENTS = ANALYTICS_DEVICES.flatMap((d) => ANALYTICS_BROWSERS.map((b) => `${d}-${b}` as const));
+export type AnalyticsClient = (typeof ANALYTICS_CLIENTS)[number];
 export type AnalyticsTargetKind = (typeof ANALYTICS_TARGET_KINDS)[number];
 export const analyticsEvents = pgTable('analytics_events', {
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -1148,9 +1161,11 @@ export const analyticsEvents = pgTable('analytics_events', {
   country: text('country'), // ISO-2 (CF-IPCountry), 모르면 null
   detail: text('detail'), // 짧은 보충: 외부 링크는 도착지 호스트, 공유는 방법, 내보내기는 형식
   // 작품 외부 링크를 누른 것이면 그 링크 (S3 · 링크별 · 기간별 클릭), invite_opened면 그 초대 링크(invite_links.id). 링크를 지워도 숫자는 남도록 FK 없음 — external_links.clicks는 누적 그대로
-  linkId: uuid('link_id'),
+  linkId: uuid('link_id'), // 렌더 이벤트(render_*)면 그 작업(media_jobs.id, 0059) — 걸린 시간을 읽는다
+  client: text('client').$type<AnalyticsClient>(), // 렌더 · 미리보기 이벤트의 기기 · 브라우저 묶음 (0059, ANALYTICS_CLIENTS). 그 밖은 null
   createdAt: createdAt(),
 }, (t) => [
+  check('analytics_events_client_check', sql`${t.client} is null or ${t.client} in (${sql.raw(ANALYTICS_CLIENTS.map((k) => `'${k}'`).join(', '))})`),
   check('analytics_events_kind_check', sql`${t.kind} in (${sql.raw(ANALYTICS_EVENT_KINDS.map((k) => `'${k}'`).join(', '))})`),
   index('analytics_events_owner_day_idx').on(t.ownerId, t.day, t.kind),
   index('analytics_events_kind_day_idx').on(t.kind, t.day),

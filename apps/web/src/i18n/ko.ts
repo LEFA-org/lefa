@@ -43,3 +43,6 @@ Object.assign(ko, mediaW1a);
 // Media Lab v2 프로젝트 상태 · 진입 · 오류 화면 (W1D)
 import { mediaW1d } from './ko/media-w1d';
 Object.assign(ko, mediaW1d);
+// Ops › Funnel · Media Lab (W2-1)
+import { mediaW2a } from './ko/media-w2a';
+Object.assign(ko, mediaW2a);

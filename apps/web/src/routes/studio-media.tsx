@@ -11,6 +11,7 @@ import { JobGrid, Meter } from '@/components/media/JobGrid';
 import { MyMedia } from '@/components/media/MyMedia';
 import { QueuePanel } from '@/components/media/Queue';
 import { apiClientLoader } from '@/lib/api';
+import { useMediaOpened } from '@/lib/events';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
@@ -27,6 +28,7 @@ type Data = Awaited<ReturnType<typeof load>>;
 
 export default function StudioMedia() {
   const d = useLoaderData<typeof clientLoader>();
+  useMediaOpened(); // 퍼널: Media Lab을 열었다 (하루 한 번)
   return d.v2 ? <MyMedia d={d} /> : <Jobs d={d} />; // Media Lab v2 (MEDIA_LAB_V2): 프로젝트 · Exports 탭
 }
 

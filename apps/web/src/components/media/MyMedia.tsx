@@ -10,6 +10,7 @@ import { JobGrid, Meter } from '@/components/media/JobGrid';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
 import { QueuePanel } from '@/components/media/Queue';
+import { sendMediaEvent } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
@@ -17,6 +18,8 @@ import { PROJECTS_FULL, PROJECTS_MAX } from '@api/lib/media-project-config';
 import type { ProjectAsset, ProjectCard } from '@api/lib/media-projects';
 import type { load } from '@api/loaders/studio-media';
 
+/** 퍼널: 내 Media(허브)에서 New project를 눌렀다 */
+const hub = () => sendMediaEvent('media_entry_clicked', { entry: 'hub' });
 type Data = Extract<Awaited<ReturnType<typeof load>>, { v2: true }>;
 
 /** 프로젝트 파일 이름 — 작품에서 가져온 사진에는 이름이 없다 */
@@ -54,7 +57,7 @@ export function MyMedia({ d }: { d: Data }) {
         </div>
         <div className="lf-row">
           {d.hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
-          <LinkButton href="/studio/media/new" icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>
+          <LinkButton href="/studio/media/new" onClick={hub} icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>
         </div>
       </div>
 
@@ -100,7 +103,7 @@ export function MyMedia({ d }: { d: Data }) {
         {exportsTab ? (d.jobs.length ? <JobGrid jobs={d.jobs} creator={d.creator} label={t('Exports')} /> : <p className="lf-caption">{t('Nothing exported yet. Open a project and make an image or video.')}</p>) : (
           <ul className="lf-mgrid lf-mpgrid" aria-label={t('Your projects')}>
             {!sp.get('q') && !d.filter && (
-              <li className="lf-mpnew"><Link href="/studio/media/new"><Plus size={20} aria-hidden /><b>{t('New project')}</b><span className="lf-caption">{t('Start from a work, a file or photos')}</span></Link></li>
+              <li className="lf-mpnew"><Link href="/studio/media/new" onClick={hub}><Plus size={20} aria-hidden /><b>{t('New project')}</b><span className="lf-caption">{t('Start from a work, a file or photos')}</span></Link></li>
             )}
             {d.projects.map((p) => {
               const href = `/studio/media/projects/${p.id}`;
@@ -152,7 +155,7 @@ function Empty({ hasSamples }: { hasSamples: boolean }) {
           <li><span aria-hidden>3</span>{t('Check the files, then make an image or video')}</li>
         </ol>
         <div className="lf-row lf-row--wrap">
-          <LinkButton href="/studio/media/new" variant="primary" icon={<Plus size={16} />}>{t('New project')}</LinkButton>
+          <LinkButton href="/studio/media/new" onClick={hub} variant="primary" icon={<Plus size={16} />}>{t('New project')}</LinkButton>
           {hasSamples && <LinkButton href="/studio/media/new?source=sample" icon={<Play size={16} />}>{t('Start from a sample')}</LinkButton>}
         </div>
       </div>

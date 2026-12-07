@@ -26,6 +26,7 @@ import { clock, seconds } from '@/components/media/editor/time';
 import { selectionActions, Timeline } from '@/components/media/editor/Timeline';
 import { useEditor, type EditorStore, type SaveState } from '@/components/media/editor/useEditor';
 import { apiClientLoader } from '@/lib/api';
+import { sendMediaEvent, useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { studioTitle } from '@/lib/meta';
@@ -48,6 +49,7 @@ type Data = Awaited<ReturnType<typeof clientLoader>>;
 
 export default function MediaEditorRoute() {
   const d = useLoaderData<typeof clientLoader>();
+  useMediaOpened(d.project.id); // 퍼널: 열기 · 다시 열기
   // 다른 프로젝트(복제본)로 가면 상태를 새로
   return <MediaEditor key={d.project.id} d={d} />;
 }
@@ -98,6 +100,7 @@ function MediaEditor({ d }: { d: Data }) {
   const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'), onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit`); } });
   const s = ed.snapshot;
   const play = usePlayback(s.durationFrames, s.fps);
+  useEffect(() => { if (play.playing) sendMediaEvent('preview_played', { project: p.id }); }, [play.playing, p.id]); // 퍼널: 미리보기 재생
   const phone = usePhone();
   const [safeAll, setSafe] = useState(true); const [grid, setGrid] = useState(false);
   /** 안전영역을 끈 장면 (보기 설정 — 저장하지 않는다) */

@@ -19,6 +19,7 @@ import { QuickPreview, type PreviewHandle, type QuickFile } from '@/components/m
 import { useQuickProject, type QuickProject } from '@/components/media/quick/useQuickProject';
 import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
 import { apiClientLoader } from '@/lib/api';
+import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { ASPECT_INFO, BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { studioTitle } from '@/lib/meta';
@@ -53,6 +54,7 @@ function useNarrow() {
 
 export default function QuickCreate() {
   const d = useLoaderData<typeof clientLoader>();
+  useMediaOpened(d.project.id); // 퍼널: 열기 · 다시 열기
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const q = useQuickProject(d.project.id, d.snapshot, d.revision);
   const s = q.snapshot;
