@@ -2,9 +2,11 @@
 // "Suggested"는 Premium Product (이름에 car) → Cinematic Diorama, 그다음 Playful Build → 미리보기 첫 프레임의 배경 · 픽셀이 매번 바뀐다 →
 // Undo는 Cinematic Diorama로 → 새로 고쳐도 그대로 → 템플릿을 바꿔도 스타일은 남는다 → 직접 바꾼 배경은 먼저 묻는다(Keep mine) →
 // 편집기 Scene 패널은 이름만 보이고 Quick Create로 가는 링크. 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 44px).
-// E2E_STYLE_SHEET=<폴더>면 샘플 Gingerbread House(16:9)를 여섯 스타일 + None으로 두 프레임씩 찍어 PNG와 한 장 모음(styles.png)을 남긴다 (사람이 보는 측정)
+// 끝으로 샘플 Gingerbread House(16:9)를 None + 여섯 스타일로 찍어 스타일끼리 그림 거리가 STYLE_CONFIG.minPairDistance 이상인지 잰다.
+// E2E_STYLE_SHEET=<폴더>면 PNG · 한 장 모음(styles.png) · 거리표(styles.json)를 남긴다 (사람이 보는 측정)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
+import { STYLE_CONFIG } from '../../apps/api/src/lib/media-direction-config.ts';
 
 const RUN = Date.now().toString(36);
 const STYLES = [['premium-product', 'Premium Product'], ['architectural-gallery', 'Architectural Gallery'], ['engineering-showcase', 'Engineering Showcase'],
@@ -79,7 +81,7 @@ export default {
     await shot(p, 'cinematic');
     await group(p).getByRole('button', { name: /^Playful Build/ }).click();
     await styleIs(p, 'playful-build'); await atStart(p);
-    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'warm_paper');
+    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'brick_red');
     const hPlay = await still(p, hCine);
     expect(new Set([h0, hCine, hPlay]).size === 3, `the start frame did not change (${h0}, ${hCine}, ${hPlay})`);
     expect(bg0 === 'studio_dark', `the template background was ${bg0}`);
@@ -169,7 +171,7 @@ export default {
     await m.waitForFunction(() => document.querySelector('[data-testid="style-picker"]')?.getAttribute('data-style') === 'instruction-preview');
     await sheet.getByRole('button', { name: 'Done' }).click();
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
-    expect(await m.getByTestId('quick-preview').getAttribute('data-background') === 'studio_light', 'Use the style’s did not replace my background');
+    expect(await m.getByTestId('quick-preview').getAttribute('data-background') === 'warm_paper', 'Use the style’s did not replace my background');
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over2 <= 1, `Quick Create is ${over2}px wider than the phone after the sheet`);
     await phone.close();
@@ -180,10 +182,12 @@ export default {
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
     await p.waitForURL(/\/studio\/media$/);
 
-    // 12. (측정, 선택) 샘플 Gingerbread House를 여섯 스타일로
+    // 12. (측정) 샘플 Gingerbread House(16:9)를 None + 여섯 스타일로 두 프레임씩 찍고, 스타일끼리 그림이 충분히 다른지 잰다:
+    // 64×36으로 칸 평균을 낸 두 그림의 픽셀마다 RGB 거리 / (255·√3)의 평균, 첫 프레임 · 마지막 프레임의 평균. 여섯 스타일의 모든 쌍이 STYLE_CONFIG.minPairDistance 이상.
+    // E2E_STYLE_SHEET=<폴더>면 PNG · 한 장 모음(styles.png) · 거리표(styles.json)를 남긴다 (사람이 보는 측정)
     const sheetDir = process.env.E2E_STYLE_SHEET;
-    if (sheetDir) {
-      mkdirSync(sheetDir, { recursive: true });
+    {
+      if (sheetDir) mkdirSync(sheetDir, { recursive: true });
       await p.goto(`${base}/studio/media/new?source=sample`);
       await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
       await p.getByRole('radio', { name: /Gingerbread House/ }).first().check({ force: true });
@@ -212,19 +216,47 @@ export default {
           await scrub.fill(String(f));
           await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === String(x), f);
           await still(p);
-          const file = `${sheetDir}/style-${slug}-${k ? 'end' : 'start'}.png`;
-          const png = await preview(p).screenshot({ path: file });
-          cells.push({ name: `${name}${sug === slug ? ' (suggested)' : ''}`, k, src: `data:image/png;base64,${png.toString('base64')}` });
+          const png = await preview(p).screenshot(sheetDir ? { path: `${sheetDir}/style-${slug}-${k ? 'end' : 'start'}.png` } : {});
+          cells.push({ slug, name: `${name}${sug === slug ? ' (suggested)' : ''}`, k, src: `data:image/png;base64,${png.toString('base64')}` });
         }
       }
-      const html = `<html><body style="margin:0;background:#222;color:#eee;font:14px system-ui"><div style="display:grid;grid-template-columns:repeat(2,640px);gap:8px;padding:8px">${cells.map((c) => `<figure style="margin:0"><img src="${c.src}" style="width:640px;display:block"><figcaption>${c.name} · ${c.k ? 'last scene' : 'first scene'}</figcaption></figure>`).join('')}</div></body></html>`;
       const sheetPage = await p.context().newPage(); await sheetPage.setViewportSize({ width: 1304, height: 800 });
-      await sheetPage.setContent(html); await sheetPage.screenshot({ path: `${sheetDir}/styles.png`, fullPage: true }); await sheetPage.close();
-      writeFileSync(`${sheetDir}/styles.json`, JSON.stringify({ suggested: sug, frames }, null, 2));
+      // 거리표: 그림마다 64×36 칸 평균 → 쌍마다 두 프레임 거리의 평균
+      const slugs = ['none', ...STYLES.map(([s]) => s)];
+      const matrix = await sheetPage.evaluate(async ({ cells, slugs }) => {
+        const W = 64, H = 36;
+        const small = async (src) => {
+          const img = new Image(); img.src = src; await img.decode();
+          const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
+          const out = new Float64Array(W * H * 3);
+          for (let gy = 0; gy < H; gy++) for (let gx = 0; gx < W; gx++) {
+            const x0 = Math.floor((gx * c.width) / W), x1 = Math.floor(((gx + 1) * c.width) / W), y0 = Math.floor((gy * c.height) / H), y1 = Math.floor(((gy + 1) * c.height) / H);
+            let r = 0, g = 0, b = 0, n = 0;
+            for (let y = y0; y < y1; y++) for (let xx = x0; xx < x1; xx++) { const i = (y * c.width + xx) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+            const o = (gy * W + gx) * 3; out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n;
+          }
+          return out;
+        };
+        const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 3) s += Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]); return s / (a.length / 3) / (255 * Math.sqrt(3)); };
+        const img = {};
+        for (const c of cells) (img[c.slug] ??= [])[c.k] = await small(c.src);
+        return slugs.map((a) => slugs.map((b) => Math.round(((dist(img[a][0], img[b][0]) + dist(img[a][1], img[b][1])) / 2) * 1000) / 1000));
+      }, { cells: cells.map(({ slug, k, src }) => ({ slug, k, src })), slugs });
+      console.log(`  style distance (${STYLE_CONFIG.minPairDistance} or more between styles)\n${['', ...slugs].map((x) => x.slice(0, 6).padStart(7)).join('')}\n${matrix.map((row, i) => [slugs[i].slice(0, 6), ...row.map((v) => v.toFixed(3))].map((x) => x.padStart(7)).join('')).join('\n')}`);
+      const alike = [];
+      for (let i = 1; i < slugs.length; i++) for (let j = i + 1; j < slugs.length; j++) if (matrix[i][j] < STYLE_CONFIG.minPairDistance) alike.push(`${slugs[i]} · ${slugs[j]} ${matrix[i][j]}`);
+      if (sheetDir) {
+        const html = `<html><body style="margin:0;background:#222;color:#eee;font:14px system-ui"><div style="display:grid;grid-template-columns:repeat(2,640px);gap:8px;padding:8px">${cells.map((c) => `<figure style="margin:0"><img src="${c.src}" style="width:640px;display:block"><figcaption>${c.name} · ${c.k ? 'last scene' : 'first scene'}</figcaption></figure>`).join('')}</div></body></html>`;
+        await sheetPage.setContent(html); await sheetPage.screenshot({ path: `${sheetDir}/styles.png`, fullPage: true });
+        writeFileSync(`${sheetDir}/styles.json`, JSON.stringify({ suggested: sug, frames, slugs, distance: matrix, minPairDistance: STYLE_CONFIG.minPairDistance }, null, 2));
+      }
+      await sheetPage.close();
       await p.goto(`${base}/studio/media/projects/${gid}`); await h1(p).filter({ hasText: gTitle }).waitFor();
       await p.getByRole('button', { name: 'Delete' }).click();
       await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
       await p.waitForURL(/\/studio\/media$/);
+      expect(!alike.length, `styles look alike (distance under ${STYLE_CONFIG.minPairDistance}): ${alike.join(', ')}`);
     }
 
     expect(!a11y.length, `accessibility problems:\n${a11y.join('\n')}`);

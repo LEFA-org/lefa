@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DIRECTION_CONFIG, STYLE_CONFIG } from '../src/lib/media-direction-config';
 import { setBackground, setLength, setShown } from '../src/lib/media-quick';
 import {
-  MEDIA_ASPECTS, MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, checkSnapshot, commit, createHistory, minSceneFrames, safeZoneEdges,
-  setFrontYaw, setSceneDuration, sortedScenes, textModelOverlaps, undo, validateSnapshot, type Bounds, type ProjectSnapshot,
+  DEFAULT_LIGHTING, MEDIA_ASPECTS, MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, checkSnapshot, commit, createHistory, minSceneFrames, safeZoneEdges,
+  setFrontYaw, setSceneDuration, sortedScenes, textModelOverlaps, undo, validateSnapshot, type Bounds, type Lighting, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import {
   STYLES, STYLE_SLUGS, applyStyle, previewTemplateSwitchStyled, styleChanges, styleConflicts, styleFromWords, styleOf, styleSlotBox, suggestStyle, type StyleSlug,
@@ -51,6 +51,24 @@ describe('STYLES data', () => {
     }
     // 하드 컷이 기본, 디졸브는 Cinematic Diorama의 마지막 장면만
     expect(STYLE_SLUGS.filter((x) => STYLE_CONFIG.styles[x].lastDissolveS !== null)).toEqual(['cinematic-diorama']);
+  });
+
+  // 그림으로 잰 거리(E2E 100, STYLE_CONFIG.minPairDistance)는 브라우저(WebGL)가 있어야 한다. 여기서는 규칙 세트를 숫자로 비교한다:
+  // 배경이 다르거나, 조명 프리셋이 다르거나, (빛 방향 · 밝기 · orbit 배수 · 고도)를 ruleDistance.scale로 나눈 거리가 ruleDistance.min 이상
+  const NONE_RULES = (background: string) => ({ background, lighting: { ...DEFAULT_LIGHTING } as Lighting, camera: { orbit: 1, elevationDeg: 0 } });
+  type R = ReturnType<typeof NONE_RULES>;
+  const apart = (a: R, b: R) => {
+    const k = STYLE_CONFIG.ruleDistance.scale;
+    const d = Math.hypot((a.lighting.azimuthDeg - b.lighting.azimuthDeg) / k.azimuthDeg, (a.lighting.intensity - b.lighting.intensity) / k.intensity,
+      (a.camera.orbit - b.camera.orbit) / k.orbit, (a.camera.elevationDeg - b.camera.elevationDeg) / k.elevationDeg);
+    return a.background !== b.background || a.lighting.preset !== b.lighting.preset || d >= STYLE_CONFIG.ruleDistance.min;
+  };
+  it('every two styles, and every style and the template look (None), differ in background, light preset or enough light and camera', () => {
+    const rules = STYLE_SLUGS.map((slug) => [slug, STYLE_CONFIG.styles[slug] as R] as const);
+    for (const [a, ra] of rules) for (const [b, rb] of rules) if (a < b) expect(apart(ra, rb), `${a} · ${b}`).toBe(true);
+    for (const tpl of MEDIA_TEMPLATES) for (const [a, ra] of rules) expect(apart(ra, NONE_RULES(tpl.background)), `${a} · None on ${tpl.slug}`).toBe(true);
+    // 같은 잣대로 예전 Premium Product(None과 그림 거리 0.025)는 None과 같다고 본다
+    expect(apart({ background: 'studio_dark', lighting: { preset: 'studio-3-point', intensity: 1.1, azimuthDeg: 60 }, camera: { orbit: 0.7, elevationDeg: 0 } }, NONE_RULES('studio_dark'))).toBe(false);
   });
 });
 
