@@ -5,7 +5,7 @@
 //  - 조립 소개(C)는 실제 단계가 있을 때만 — 순서를 만들지 않는다. 기능 시연(B)은 관절 데이터가 없어 작품 공개(A)로 대신한다
 //  - 계획은 direction.shots, 고른 디테일은 direction.poi로 스냅샷에 남는다 — 장면은 늘 그렇듯 고칠 수 있고, 디테일 켜기 · 끄기 · 바꾸기는 그 장면만 다시 만든다
 import { DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
-import { boundsSphere, cameraPresetKeyframes, length, sub } from './camera';
+import { boundsSphere, cameraAt, cameraPresetKeyframes, length, sub } from './camera';
 import { heroAzimuth, normalizeYaw } from './direction';
 import type { DirectorShot, DirectorSpot, ShotBinding, ShotCheck, ShotIntent, ShotMotion, ShotSlot, ShotYaw } from './director-data';
 import type { ModelInfo, ModelInstanceInfo } from './evaluate';
@@ -283,7 +283,7 @@ const YAW_OFFSET: Record<Exclude<ShotYaw, 'spot'>, number> = {
 export function focusOptions(facts: Pick<ModelFacts, 'bounds'>, group: Pick<DetailGroup, 'targetIds' | 'box' | 'center'>, shot: Pick<DirectorShot, 'camera'>, aspect: MediaAspect, durationFrames: number, frontYawDeg: number | null): CameraPresetOptions {
   const yawDeg = spotYaw(facts.bounds, group.center);
   const base: CameraPresetOptions = {
-    ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, turnDeg: shot.camera.yawDeltaDeg || DIRECTOR_CONFIG.focus.minDeg, push: shot.camera.push || DIRECTOR_CONFIG.focus.push,
+    ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTOR_CONFIG.focus.fill, turnDeg: shot.camera.yawDeltaDeg || DIRECTOR_CONFIG.focus.minDeg, push: shot.camera.push || DIRECTOR_CONFIG.focus.push,
     elevationDeg: shot.camera.elevationDeg, focus: { targetIds: [...group.targetIds], box: group.box, yawDeg },
   };
   const az = yawDeg ?? heroAzimuth({ direction: { frontYawDeg } });
@@ -293,7 +293,9 @@ export function focusOptions(facts: Pick<ModelFacts, 'bounds'>, group: Pick<Deta
   for (let el = base.elevationDeg; el <= L.max; el += L.step) {
     const o = { ...base, elevationDeg: el };
     const keys: Keyframe[] = cameraPresetKeyframes('focus', b, aspect, durationFrames, o, { azimuthDeg: az, fitBounds: group.box });
-    if (!keys.some((k) => inside((k.value as CameraPose).position))) return o;
+    // 키프레임 사이(보간한 자리)도 본다
+    const poses = Array.from({ length: 13 }, (_, i) => cameraAt(keys, Math.round((i / 12) * Math.max(0, durationFrames - 1))));
+    if (!poses.some((p) => p && inside(p.position))) return o;
   }
   return base;
 }
