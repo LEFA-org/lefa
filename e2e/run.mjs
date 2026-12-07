@@ -33,6 +33,8 @@ const NEEDS = { '05-like-save-comment': ['03-signup'], '06-import-parts': ['03-s
 ORDER.push('86-w1e-acceptance-main', '85-w1e-a11y-sweep');
 Object.assign(NEEDS, { '85-w1e-a11y-sweep': ['03-signup', '10-upload-publish'], '86-w1e-acceptance-main': [], '84-w1e-acceptance': [] });
 if (process.env.E2E_ACCEPTANCE_FULL === '1') ORDER.push('84-w1e-acceptance');
+// W2-3: 비율별 글자 자리 · 얼린 내보내기 판
+ORDER.push('92-w2c-aspect-snapshot'); Object.assign(NEEDS, { '92-w2c-aspect-snapshot': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

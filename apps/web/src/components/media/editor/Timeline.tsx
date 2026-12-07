@@ -298,11 +298,13 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
             {s.tracks.map((tr) => (
               <div key={tr.id} className="lf-mle-tl__lane" data-type={tr.type} {...(tr.clips.length ? { role: 'listbox', 'aria-label': t(tr.name || TRACK_LABEL[tr.type]), 'aria-orientation': 'horizontal' as const } : {})}>
                 {tr.clips.map((c, j) => {
-                  const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : 'Build progress')) : t(TRACK_LABEL[tr.type]);
+                  // 얹은 것(overlay)은 그 종류로 — 그림 · 동그라미 · 네모 (ML-020)
+                  const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : 'Build progress'))
+                    : tr.type === 'overlay' ? (c.assetId ? t(tr.name || 'Image') : c.shape === 'ellipse' ? t('Circle') : t('Rectangle')) : t(TRACK_LABEL[tr.type]);
                   const locked = tr.locked || c.locked;
                   return (
                     <div key={c.id} role="option" aria-selected={isSel('clip', c.id)} tabIndex={isSel('clip', c.id) || (j === 0 && !tr.clips.some((x2) => isSel('clip', x2.id))) ? 0 : -1} aria-label={`${name}, ${clock(c.startFrame, s.fps)}, ${seconds(c.durationFrames)}`}
-                      className="lf-mle-tl__clip" data-type={tr.type} style={{ left: x(c.startFrame), width: x(c.durationFrames) }}
+                      className="lf-mle-tl__clip" data-type={tr.type} data-testid={tr.type === 'overlay' ? 'tl-element' : undefined} style={{ left: x(c.startFrame), width: x(c.durationFrames) }}
                       onPointerDown={(e) => { select({ kind: 'clip', id: c.id, trackId: tr.id }); if (!locked) start(e, { kind: 'clip-move', id: c.id, f0: c.startFrame }); }}
                       onKeyDown={(e) => keyOnItem(e, 'clip', c.id)} onFocus={() => select({ kind: 'clip', id: c.id, trackId: tr.id })}>
                       {!locked && <span className="lf-mle-tl__grip lf-mle-tl__grip--start" aria-hidden onPointerDown={(e) => { select({ kind: 'clip', id: c.id, trackId: tr.id }); start(e, { kind: 'clip-start', id: c.id, f0: c.startFrame }); }} />}

@@ -1,7 +1,8 @@
 // Media Lab v2 · 내보내기 작업 (D4 MLS06a Rendering · MLS06b Encoding · MLS06c Failed · MLS06d Ready · MLM05 휴대폰, /studio/media/projects/:id/exports/:jobId).
 // 화면 상태는 job-state의 nextJobState가 정한다: 이 탭이 그리는 중이면 실행기(lib/media/runner)의 진행을 사건(start · loaded · frame · encode · succeed · fail · cancel)으로 넘기고,
 // 아니면 서버 줄(fromDbJob). 진행률은 실제 프레임 수 그대로 — 인코딩은 끝을 알 수 없어 "Almost done"에 머문다.
-// 새로 고친 탭(토큰은 있는데 실행이 없다)은 서버에 "끊김"을 알리고 Try again을 건넨다 (한도에 세지 않는다). Try again은 지금 스냅샷으로 이 탭에서 다시 그린다
+// 새로 고친 탭(토큰은 있는데 실행이 없다)은 서버에 "끊김"을 알리고 Try again을 건넨다 (한도에 세지 않는다).
+// Try again은 이 작업에 얼린 스냅샷(로더의 frozen — API-08)으로 이 탭에서 다시 그린다: 프로젝트가 그 뒤에 바뀌어도 그때의 판. 얼린 것이 없는 예전 작업은 서버가 그때의 프로젝트를 얼려 돌려준 것으로
 import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, Download, Image as ImageIcon, Lightbulb, Loader2, Pencil, Plus, RefreshCw, Settings2, Undo2 } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { useLoaderData } from 'react-router';
@@ -25,6 +26,7 @@ import {
 } from '@api/lib/media-export';
 import type { load } from '@api/loaders/studio-media-project-job';
 import '@/styles/media-export.css';
+import '@/styles/media-w2c.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-job');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -55,7 +57,7 @@ export default function MediaProjectJobRoute() {
 }
 
 function MediaProjectJob() {
-  const { job, settings: v2, source } = useLoaderData<typeof clientLoader>();
+  const { job, settings: v2, source, frozen } = useLoaderData<typeof clientLoader>();
   const p = source.project;
   const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm();
   const [run, setRun] = useState<RunState | null>(() => runOf(job.id)?.state ?? null);
@@ -117,7 +119,7 @@ function MediaProjectJob() {
     try {
       const r = await retryExport(job.id, quality);
       if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
-      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: r.settings }, source.snapshot, source.assets, p.title);
+      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: r.settings }, frozen ?? r.snapshot, source.assets, p.title);
       router.push(`${project}/exports/${r.jobId}`);
     } finally { inflight.current = false; setPending(false); }
   };
@@ -137,6 +139,15 @@ function MediaProjectJob() {
   const size = job.width && job.height ? `${job.width} × ${job.height}` : null;
   const ar = Number(job.aspect.split(':')[0]) / Number(job.aspect.split(':')[1]);
 
+  // 얼린 판 (API-08): 어느 판으로 만들었는지 · 프로젝트가 그 뒤에 바뀌었는지 · 지금 프로젝트 열기
+  const changed = source.revision > v2.projectRevision;
+  const version = frozen && (
+    <section className="lf-mpanel lf-mw2c-version" data-testid="export-version">
+      <span>{t('Made from version {n} of this project', { n: v2.projectRevision })}</span>
+      {changed && <span className="lf-caption">{failed ? t('The project has changed since then. Try again makes this version again.') : t('The project has changed since then.')}</span>}
+      <div><LinkButton href={`${project}/edit`} size="sm" icon={<Pencil size={14} />} data-testid="export-open-now">{t('Open the project as it is now')}</LinkButton></div>
+    </section>
+  );
   const facts = (
     <section className="lf-mpanel lf-hide-mobile" aria-labelledby="mj-this">
       <h2 id="mj-this" className="lf-mpanel__title">{t('This export')}</h2>
@@ -256,6 +267,7 @@ function MediaProjectJob() {
               <LinkButton href={`${project}/export`} icon={<Settings2 size={16} />}>{t('Change settings')}</LinkButton>
             </div>
           </>}
+          {version}
           {facts}
         </aside>
       </div>

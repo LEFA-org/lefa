@@ -4,9 +4,11 @@
 // 왼쪽: 아이콘 레일(Templates · Media · Scenes · Text · Audio · Effects — components/media/editor/Rail) + 서랍. 오른쪽: Scene · Camera · Model · Text · Audio 패널(EDITOR_PANELS). 아래: 타임라인.
 // 위 막대: 이름 바꾸기(저장과 같은 revision 규칙 — flush 뒤 rename, rebase) · 비율 · Export(+ 메뉴: 영상 · 지금 프레임 스틸 → /export?kind=image&frame=).
 // 이 편집기를 열면 프로젝트의 mode를 'advanced'로 기억한다 (다음에 개요에서 이 편집기가 먼저)
+// 비율(Shape, ML-023): 위 막대에서 다른 비율을 고르면 미리보기는 그 비율로 다시 놓인 모습(reflowSnapshot — 내보내기와 같은 것)이고, 그때 옮긴 글자 · 얹은 것은
+// 그 비율의 따로 둔 자리(Clip.boxes)가 된다 (update-clip-in). "Reset for this shape"로 지운다. 프로젝트 비율 자체는 바꾸지 않는다 (Quick Create가 바꾼다)
 // 휴대폰(EDITOR_CONFIG.phoneMaxWidth 아래): 미리보기 · 장면 줄 · 고른 장면의 길이 · 배경 · 전환 · 아래 시트(Text · Audio · Templates · Media) — 타임라인 · 키프레임은 "컴퓨터에서" 안내
-import { ArrowLeft, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, Copy, Grid3x3, Link2, Loader2, Pause, Pencil, Play, Plus, Redo2, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Undo2, Upload, X, Monitor, RectangleHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, Copy, Grid3x3, Link2, Loader2, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Undo2, Upload, X, Monitor, RectangleHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, Dialog, IconButton, Tab, TabList, TabPanel, Tabs, Tooltip, useToast } from 'ultima-ds';
 import { renameMediaProject, setMediaProjectMode } from '@/actions/media-projects';
@@ -32,11 +34,13 @@ import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
-import { SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaTemplateSlug, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
+import { MEDIA_ASPECTS, SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
+import { hasAspectBox, reflowSnapshot } from '@api/lib/media-scene/reflow';
 import type { load } from '@api/loaders/studio-media-project-edit';
 import '@/styles/media-editor.css';
 import '@/styles/media-quick.css';
 import '@/styles/media-editor-scene.css';
+import '@/styles/media-w2c.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-edit');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -111,11 +115,18 @@ function MediaEditor({ d }: { d: Data }) {
   const scenes = sortedScenes(s.scenes);
   const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason), tone: 'info' }); }, [t, toast]);
   /** 패널 · 레일의 편집: 거절되면 편집기가 이유를 알린다 (EditorPanelProps 계약) */
-  const { dispatch } = ed;
+  // 보며 고치는 비율 (보기 설정 — 저장하지 않는다). 프로젝트 비율이 아니면 자리 고치기는 그 비율의 따로 둔 자리로
+  const [view, setView] = useState<MediaAspect>(s.aspect);
+  const other = view !== s.aspect;
+  const shown = useMemo(() => reflowSnapshot(s, view), [s, view]);
+  const { dispatch: rawDispatch } = ed;
+  const dispatch = useCallback((op: EditorOp) => (op.type === 'update-clip' && op.patch.box && view !== ed.snapshot.aspect
+    ? rawDispatch({ ...op, type: 'update-clip-in', aspect: view }) : rawDispatch(op)), [rawDispatch, view, ed.snapshot.aspect]);
   const panelDispatch = useCallback((op: EditorOp) => { const r = dispatch(op); report(r); return r; }, [dispatch, report]);
+  const selClip = ed.selection?.kind === 'clip' ? s.tracks.flatMap((x) => x.clips).find((c) => c.id === (ed.selection as { id: string }).id) ?? null : null;
   const sceneOf = ed.selection?.kind === 'scene' ? ed.selection.id : ed.selection?.kind === 'animation' ? ed.selection.sceneId : null;
   const current = scenes.find((x) => x.id === sceneOf) ?? scenes.find((x) => play.frame >= x.startFrame && play.frame < x.startFrame + x.durationFrames) ?? scenes[0]!;
-  const exportHref = `/studio/media/projects/${p.id}/export`;
+  const exportHref = `/studio/media/projects/${p.id}/export${other ? `?aspect=${encodeURIComponent(view)}` : ''}`;
   const safe = safeAll && !safeOff.has(current.id);
   const sceneView: SceneView = {
     safeZoneOn: safeAll, safeZone: (id) => safeAll && !safeOff.has(id),
@@ -170,7 +181,7 @@ function MediaEditor({ d }: { d: Data }) {
     else toast({ title: t('Save your changes first. Exporting uses the saved project.'), tone: 'info' });
   };
   const goExport = (e: RMouseEvent) => { if (!ed.dirty) return; e.preventDefault(); void exportTo(exportHref); };
-  const frameHref = `${exportHref}?kind=image&frame=${play.frame}`;
+  const frameHref = `${exportHref}${other ? '&' : '?'}kind=image&frame=${play.frame}`;
 
   // 이름 바꾸기: 저장을 끝낸 뒤 그 revision으로 → 돌아온 revision으로 기준을 옮긴다 (다음 자동 저장이 충돌하지 않는다)
   const rename = async (name: string) => {
@@ -197,9 +208,19 @@ function MediaEditor({ d }: { d: Data }) {
 
   const panelProps: Omit<EditorPanelProps, 'compact'> = {
     snapshot: s, dispatch: panelDispatch, selection: ed.selection, select: ed.select, frame: play.frame, seek: play.seek,
-    project: { id: p.id, title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds,
+    project: { id: p.id, title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds, aspect: view,
   };
-  const preview = (vh?: number) => <Preview snapshot={s} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={setBounds} {...(vh ? { maxHeightVh: vh } : { edit: { selection: ed.selection, select: ed.select, dispatch: ed.dispatch } })} playing={play.playing} />;
+  const preview = (vh?: number) => <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={setBounds} {...(vh ? { maxHeightVh: vh } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
+  const shapeNote = other && (
+    <div className="lf-mw2c-shape" data-testid="shape-note">
+      <span>{t('You’re looking at the {aspect} version. Text and elements you move here change only in {aspect}.', { aspect: view })}</span>
+      <span className="lf-row" style={{ gap: 4 }}>
+        {selClip && hasAspectBox(selClip, view) && <Button size="sm" variant="secondary" leadingIcon={<RotateCcw size={14} />} data-testid="shape-reset"
+          onClick={() => report(rawDispatch({ type: 'set-aspect-box', clipId: selClip.id, aspect: view, box: null }))}>{t('Reset for this shape')}</Button>}
+        <Button size="sm" variant="ghost" onClick={() => setView(s.aspect)}>{t('Back to {aspect}', { aspect: s.aspect })}</Button>
+      </span>
+    </div>
+  );
   const transport = (
     <div className="lf-mle-transport">
       <span className="lf-mle-transport__time"><b>{clock(play.frame, s.fps)}</b> / {clock(s.durationFrames, s.fps)} · {t('frame {n}', { n: play.frame })}</span>
@@ -228,6 +249,7 @@ function MediaEditor({ d }: { d: Data }) {
     <ChangeTemplateDialog snapshot={s} target={switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
     {renaming && <RenameDialog title={title} onClose={() => setRenaming(false)} onSave={rename} />}
   </>;
+  const elements = <ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} aspect={view} />;
   const media = (compact?: boolean) => <MediaDrawer snapshot={s} project={panelProps.project} sceneId={current.id} sceneLabel={sceneLabel} dispatch={panelDispatch} flush={ed.flush} {...(compact ? { compact } : {})} />;
 
   if (phone) return (
@@ -265,7 +287,7 @@ function MediaEditor({ d }: { d: Data }) {
             <PhoneSheet t={t} panel={panelProps} extra={{
               templates: (close) => <TemplatesDrawer snapshot={s} compact onPick={(slug) => { close(); setSwitchTo(slug); }} />,
               media: () => media(true),
-              elements: () => <ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} />,
+              elements: () => elements,
             }} />
           </div>
         </section>
@@ -303,7 +325,11 @@ function MediaEditor({ d }: { d: Data }) {
           <Tooltip content={t('Redo')}><IconButton size="sm" variant="ghost" aria-label={t('Redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" icon={<Redo2 size={16} />} onClick={ed.redo} disabled={!ed.canRedo} /></Tooltip>
         </div>
         <div className="lf-mle-top__end">
-          <span className="lf-mle-scn-aspect" title={t('Aspect ratio')}><RectangleHorizontal size={16} aria-hidden /><span className="lf-visually-hidden">{t('Aspect ratio')} </span>{s.aspect}</span>
+          <label className="lf-mle-scn-aspect lf-mw2c-aspect" title={t('Shape to preview')}><RectangleHorizontal size={16} aria-hidden />
+            <select value={view} onChange={(e) => setView(e.currentTarget.value as MediaAspect)} aria-label={t('Shape to preview')} data-testid="editor-aspect">
+              {MEDIA_ASPECTS.map((a) => <option key={a} value={a}>{a === s.aspect ? t('{aspect} (project)', { aspect: a }) : a}</option>)}
+            </select>
+          </label>
           <nav className="lf-mle-mode" aria-label={t('Editor mode')}>
             <Link href={`/studio/media/projects/${p.id}/quick`}>{t('Quick')}</Link>
             <span aria-current="page">{t('Advanced')}</span>
@@ -319,7 +345,7 @@ function MediaEditor({ d }: { d: Data }) {
         <EditorRail drawer={drawer} onDrawer={setDrawer} onTab={setTab} />
         {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} onPick={setSwitchTo} /></aside>}
         {drawer === 'media' && <aside className="lf-mle-side" aria-label={t('Media')}>{media()}</aside>}
-        {drawer === 'elements' && <aside className="lf-mle-side" aria-label={t('Elements')}><ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} /></aside>}
+        {drawer === 'elements' && <aside className="lf-mle-side" aria-label={t('Elements')}>{elements}</aside>}
         {drawer === 'effects' && <aside className="lf-mle-side" aria-label={t('Effects')}><EffectsDrawer snapshot={s} dispatch={panelDispatch} /></aside>}
         {drawer === 'scenes' && <aside className="lf-mle-side" aria-labelledby="ed-scenes">
           <h2 id="ed-scenes" className="lf-mle-h2">{t('Scenes')}</h2>
@@ -346,6 +372,7 @@ function MediaEditor({ d }: { d: Data }) {
               <Button size="sm" variant={safeAll ? 'soft' : 'ghost'} aria-pressed={safeAll} leadingIcon={<Scan size={14} />} onClick={() => setSafe((v) => !v)}>{t('Safe zone')}</Button>
             </div>
           </div>
+          {shapeNote}
           {preview()}
           {transport}
         </main>

@@ -43,3 +43,6 @@ Object.assign(ja, mediaW1a);
 // Media Lab v2 プロジェクトの状態 · 入口 · エラー画面 (W1D)
 import { mediaW1d } from './ja/media-w1d';
 Object.assign(ja, mediaW1d);
+// Media Lab v2 比率ごとの文字位置 · 固定した書き出し版 (W2-3)
+import { mediaW2c } from './ja/media-w2c';
+Object.assign(ja, mediaW2c);

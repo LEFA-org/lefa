@@ -2,10 +2,12 @@
 // Quick Create의 비율 바꾸기(setAspect)와 내보내기(export-run · 내보내기 점검)가 이 함수 하나를 쓴다 — 미리보기와 결과가 같은 자리.
 // 규칙: 가로는 안전영역 안의 같은 비율 자리 · 같은 비율 폭. 세로는 가까운 쪽 가장자리(위 · 아래 · 가운데)에서 같은 비율 거리.
 // 높이는 줄 수 × 새 비율의 줄 높이 (글자 크기는 짧은 변 기준이라 비율마다 화면 비율이 다르다). 같이 보이던 글자의 위아래 순서는 지키고 겹치지 않게 —
-// 다 들어가지 않으면 안전영역 안에 두는 것이 먼저다 (글자가 안전영역 밖으로 나가는 일은 없다)
+// 다 들어가지 않으면 안전영역 안에 두는 것이 먼저다 (글자가 안전영역 밖으로 나가는 일은 없다).
+// 스냅샷 v2: 사람이 그 비율에서 옮긴 자리(Clip.boxes[비율])가 있으면 다시 놓지 않고 그 자리를 쓴다 — 편집기 미리보기 · 내보내기 · 점검이 모두 reflowSnapshot 하나로 본다
+import type { OpResult } from './ops';
 import { safeZoneRect } from './text';
 import { boxLines, lineHeightFrac } from './text-edit';
-import type { Box, Clip, MediaAspect, ProjectSnapshot } from './schema';
+import type { AspectBoxes, Box, Clip, MediaAspect, ProjectSnapshot } from './schema';
 
 /** textStyle이 없을 때 그리는 크기 (scene-render와 같은 값) */
 export const REFLOW_DEFAULT_TEXT_SIZE = 48;
@@ -69,20 +71,67 @@ export function reflowTextBoxes(items: ReflowItem[], from: MediaAspect, to: Medi
   return next.map((b) => clampInto(z, b));
 }
 
+/** 그 비율의 따로 둔 자리를 뺀 클립 (남은 것이 없으면 boxes 자체를 뺀다) */
+function dropAspectBox(c: Clip, a: MediaAspect): Clip {
+  if (!c.boxes || !(a in c.boxes)) return c;
+  const { [a]: _gone, ...rest } = c.boxes; void _gone;
+  const { boxes: _old, ...clip } = c; void _old;
+  return Object.keys(rest).length ? { ...clip, boxes: rest } : clip;
+}
+
 /**
- * 스냅샷을 다른 비율로: 글자 상자는 reflowTextBoxes, 그림 · 도형 상자는 같은 비율 자리. 상자가 없는 클립 · 오디오는 그대로.
- * 같은 비율이면 같은 객체를 돌려준다
+ * 스냅샷을 다른 비율로: 그 비율에서 따로 둔 자리(boxes[to])가 있으면 그것, 없으면 글자 상자는 reflowTextBoxes(따로 둔 것은 빼고), 그림 · 도형 상자는
+ * 같은 비율 자리. 상자가 없는 클립 · 오디오는 그대로. 새 비율의 자리는 box가 되고 boxes에서는 빠진다 (다른 비율의 따로 둔 자리는 그대로 남는다 —
+ * Quick Create가 프로젝트 비율을 바꿔도 사람이 놓은 자리를 잃지 않는다). 같은 비율이면 같은 객체를 돌려준다
  */
 export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
   if (s.aspect === to) return s;
   const texts: (ReflowItem & { clip: Clip })[] = [];
-  for (const t of s.tracks) if (t.type === 'text') for (const c of t.clips) if (c.box) {
+  for (const t of s.tracks) if (t.type === 'text') for (const c of t.clips) if (c.box && !c.boxes?.[to]) {
     texts.push({ id: c.id, box: c.box, size: c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE, startFrame: c.startFrame, durationFrames: c.durationFrames, clip: c });
   }
   const boxes = reflowTextBoxes(texts, s.aspect, to);
   const moved = new Map(texts.map((x, k) => [x.clip, boxes[k]!]));
   const tracks = s.tracks.map((t) => ({
-    ...t, clips: t.clips.map((c) => (!c.box ? c : { ...c, box: moved.get(c) ?? mapBox(c.box, s.aspect, to) })),
+    ...t, clips: t.clips.map((c) => {
+      const own = c.boxes?.[to];
+      if (own) return dropAspectBox({ ...c, box: own }, to);
+      return !c.box ? c : { ...c, box: moved.get(c) ?? mapBox(c.box, s.aspect, to) };
+    }),
   }));
   return { ...s, aspect: to, tracks };
+}
+
+/** 그 비율에서 보이는 자리 (편집기 · 점검): 프로젝트 비율이면 box, 따로 둔 자리가 있으면 그것, 아니면 다시 놓은 자리. 클립이 없으면 null */
+export function aspectBoxOf(s: ProjectSnapshot, clipId: string, aspect: MediaAspect): Box | null {
+  const view = reflowSnapshot(s, aspect);
+  for (const t of view.tracks) for (const c of t.clips) if (c.id === clipId) return c.box;
+  return null;
+}
+
+/** 이 클립이 그 비율에서 따로 둔 자리를 가졌는지 ("Reset for this shape"를 보일지) */
+export const hasAspectBox = (c: Pick<Clip, 'boxes'>, aspect: MediaAspect) => !!c.boxes?.[aspect];
+
+/**
+ * 비율별 자리 고치기 (ML-023): 프로젝트 비율이면 기본 상자(box)를, 다른 비율이면 그 비율의 따로 둔 자리(boxes[aspect])를 쓴다.
+ * box = null이면 그 비율의 따로 둔 자리를 지운다 — "Reset for this shape" (다시 box에서 놓인다). 글자 · 얹은 것만, 잠긴 것은 거절
+ */
+export function setAspectBox(s: ProjectSnapshot, clipId: string, aspect: MediaAspect, box: Box | null): OpResult {
+  const track = s.tracks.find((t) => t.clips.some((c) => c.id === clipId));
+  const c = track?.clips.find((x) => x.id === clipId);
+  if (!track || !c) return { ok: false, reason: 'not-found' };
+  if (track.locked || c.locked) return { ok: false, reason: 'locked' };
+  if (c.type !== 'text' && c.type !== 'overlay') return { ok: false, reason: 'out-of-range' };
+  let next: Clip;
+  if (aspect === s.aspect) {
+    if (!box) return { ok: false, reason: 'out-of-range' };
+    next = { ...c, box };
+  } else if (!box) {
+    next = dropAspectBox(c, aspect);
+    if (next === c) return { ok: true, snapshot: s };
+  } else {
+    const boxes: AspectBoxes = { ...c.boxes, [aspect]: box };
+    next = { ...c, boxes };
+  }
+  return { ok: true, snapshot: { ...s, tracks: s.tracks.map((t) => (t === track ? { ...t, clips: t.clips.map((x) => (x === c ? next : x)) } : t)) } };
 }

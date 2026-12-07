@@ -2,7 +2,10 @@
 // 그리기는 지금 Media Lab처럼 브라우저가 한다 (apps/web lib/media/scene-render) — 서버는 한도 · 한 번에 하나 · 상태만 (lib/media-jobs reserveJob을 그대로 쓴다).
 // 작품의 회전 영상(startJob)과 다른 점: 작품이 없어도 된다(샘플 · 사진만), 모델은 프로젝트가 고정한 버전, 설정은 settings.v2 (화질 · fps · 길이 · 프로젝트 revision).
 // 지우기는 목록에서만 뺀다 (settings.removed) — 이번 달 사용량은 그대로 (지워서 한도를 돌려받지 않는다). 파일은 서버에 없다
-import { loadProjectSnapshot } from './media-project-save';
+// 얼린 스냅샷 (API-08 · D-06): 시작할 때 그릴 스냅샷(검증 · 크기 한도)을 작업 줄의 snapshot 열에 그대로 둔다 — 그리는 탭은 결과로 받은 그 스냅샷을 그리고,
+// Try again은 지금 프로젝트가 아니라 그 스냅샷으로 다시 그린다. 얼린 것이 없는 예전 작업은 지금 프로젝트로 (예전과 같다)
+import { createHash } from 'node:crypto';
+import { loadProjectSnapshot, tooLarge } from './media-project-save';
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
 import { db } from './db';
@@ -11,7 +14,7 @@ import { cleanSettings, reserveJob, type ActiveJob, type MediaSettings } from '.
 import type { MediaUsage } from './media-limits';
 import { formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaFormat, type MediaKind } from './media-config';
 import type { ProjectDetail } from './media-projects';
-import type { ProjectSnapshot } from './media-scene';
+import { validateSnapshot, type ProjectSnapshot } from './media-scene';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -50,19 +53,35 @@ export const exportSettingsOf = (s: unknown): ExportSettingsV2 | null => {
 
 export type ExportStartInput = { mediaProjectId: string; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; quality: ExportQuality; fps: number; frame?: number | null };
 export type ExportStartResult =
-  | { ok: true; jobId: string; token: string; revisionId: string | null; usage: MediaUsage; settings: ExportJobSettings }
+  | { ok: true; jobId: string; token: string; revisionId: string | null; usage: MediaUsage; settings: ExportJobSettings;
+      /** 이 작업에 얼린 스냅샷 — 그리는 탭은 이것을 그린다 (편집기 · 화면이 들고 있던 것이 아니라) */
+      snapshot: ProjectSnapshot }
   | { error: string; code: 'not_found' | 'no_model' | 'bad_input' | 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
 
 const BAD: ExportStartResult = { error: 'Some of those settings can’t be used. Check them and try again.', code: 'bad_input' };
 
-/** 시작: 내 프로젝트 · 쓰는 파일이 모두 준비됐는지 · 길이 한도 → 자리 잡기 (한 번에 하나 · 이번 달 한도는 reserveJob) */
-export async function startProjectExport(userId: string, i: ExportStartInput): Promise<ExportStartResult> {
+/** 얼릴 스냅샷: 검증(예전 판은 지금 판으로) · 크기 한도(편집기 저장과 같은 EDITOR_CONFIG.maxSnapshotBytes) · 해시. 안 되면 사람에게 보일 말 */
+export function freezeSnapshot(x: unknown): { ok: true; snapshot: ProjectSnapshot; json: string; hash: string } | { ok: false; error: string } {
+  const v = validateSnapshot(x);
+  if (!v.ok) return { ok: false, error: 'Something in this project can’t be exported. Open it in the editor and check it.' };
+  const json = JSON.stringify(v.snapshot);
+  if (tooLarge(json)) return { ok: false, error: 'This project is too large to export.' };
+  return { ok: true, snapshot: v.snapshot, json, hash: createHash('sha256').update(json).digest('hex') };
+}
+
+/** 얼린 스냅샷으로 다시 (Try again): 그 스냅샷과 그때의 프로젝트 revision */
+type Frozen = { snapshot: unknown; projectRevision: number };
+
+/** 시작: 내 프로젝트 · 쓰는 파일이 모두 준비됐는지 · 길이 한도 → 스냅샷 얼리기 → 자리 잡기 (한 번에 하나 · 이번 달 한도는 reserveJob) */
+export async function startProjectExport(userId: string, i: ExportStartInput, frozen: Frozen | null = null): Promise<ExportStartResult> {
   if (!i || !isUuid(i.mediaProjectId) || !isKind(i.kind) || !isFormat(i.format) || !formatFits(i.kind, i.format) || !isAspect(i.aspect)) return BAD;
   if (!(EXPORT_QUALITIES as readonly string[]).includes(i.quality)) return BAD;
   if (i.kind === 'video' && !(EXPORT_FPS as readonly number[]).includes(i.fps)) return BAD;
   const src = await exportSource(userId, i.mediaProjectId);
   if (!src) return { error: 'That project wasn’t found.', code: 'not_found' };
-  const s = src.snapshot;
+  const fz = freezeSnapshot(frozen ? frozen.snapshot : src.snapshot);
+  if (!fz.ok) return { error: fz.error, code: 'bad_input' };
+  const s = fz.snapshot;
   // 스냅샷이 쓰는 파일이 모두 준비됐는지 (화면의 확인 목록과 같은 규칙 — 서버도 다시 본다)
   const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => t.clips.map((c) => c.assetId).filter((a): a is string => !!a))]);
   // 준비되지 않은 모델은 스냅샷에 없어도 기다린다 (확인 목록 checkInput과 같은 규칙)
@@ -76,23 +95,34 @@ export async function startProjectExport(userId: string, i: ExportStartInput): P
   const fps = i.kind === 'video' ? i.fps : s.fps;
   if (i.kind === 'video' && (seconds > EXPORT_LIMITS.maxSeconds || seconds < EXPORT_LIMITS.minSeconds)) return { error: 'This video is too long or too short to export.', code: 'bad_input' };
   const frame = i.kind === 'image' ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
-  const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: src.revision, frame };
+  const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: frozen ? frozen.projectRevision : src.revision, frame };
   const settings: ExportJobSettings = { ...cleanSettings({}, i.kind, i.format)!, smaller: i.quality === '720p', v2 };
   const modelRevisionId = src.assets.find((a) => a.kind === 'model' && used.has(a.id))?.revisionId ?? null;
-  const r = await reserveJob(userId, { projectId: src.project.work?.id ?? null, revisionId: modelRevisionId, kind: i.kind, format: i.format, aspect: i.aspect, settings, mediaProjectId: src.project.id });
-  return 'ok' in r ? { ...r, revisionId: modelRevisionId, settings } : r;
+  const r = await reserveJob(userId, { projectId: src.project.work?.id ?? null, revisionId: modelRevisionId, kind: i.kind, format: i.format, aspect: i.aspect, settings, mediaProjectId: src.project.id,
+    frozen: { json: fz.json, hash: fz.hash } });
+  return 'ok' in r ? { ...r, revisionId: modelRevisionId, settings, snapshot: s } : r;
 }
 
-/** "Try again" (MLS06c): 같은 프로젝트 · 설정으로 새 자리. quality를 주면 그 화질로 ("Try again at 720p") */
+/** 작업에 얼린 스냅샷 (주인 것만). 얼린 것이 없는 예전 작업 · 남의 것은 null */
+export async function frozenSnapshot(userId: string, jobId: unknown): Promise<ProjectSnapshot | null> {
+  if (!isUuid(jobId)) return null;
+  const [j] = await db.execute(sql`select snapshot from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as { snapshot: unknown }[];
+  if (!j?.snapshot) return null;
+  const v = validateSnapshot(j.snapshot);
+  return v.ok ? v.snapshot : null;
+}
+
+/** "Try again" (MLS06c): 같은 설정으로 새 자리 — 얼린 스냅샷이 있으면 그것으로 (프로젝트가 그 뒤에 바뀌었어도), 없으면 지금 프로젝트로. quality를 주면 그 화질로 ("Try again at 720p") */
 export async function retryProjectExport(userId: string, jobId: unknown, o: { quality?: unknown } = {}): Promise<ExportStartResult> {
   if (!isUuid(jobId)) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
-  const [j] = await db.execute(sql`select kind, aspect, format, settings, status, media_project_id from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
-    { kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: string; media_project_id: string | null }[];
+  const [j] = await db.execute(sql`select kind, aspect, format, settings, status, media_project_id, snapshot from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
+    { kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: string; media_project_id: string | null; snapshot: unknown }[];
   const v2 = exportSettingsOf(j?.settings);
   if (!j || !v2 || !j.media_project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
   const quality = (EXPORT_QUALITIES as readonly unknown[]).includes(o.quality) ? o.quality as ExportQuality : v2.quality;
-  return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame });
+  return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame },
+    j.snapshot ? { snapshot: j.snapshot, projectRevision: v2.projectRevision } : null);
 }
 
 /** 목록에서 지운다 (MLS05 Delete). 만드는 중인 것은 먼저 멈춰야 한다. 이번 달 사용량은 그대로 */

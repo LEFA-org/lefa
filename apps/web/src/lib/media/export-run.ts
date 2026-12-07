@@ -12,7 +12,7 @@ import { textFormatter } from './text-format';
 
 export type ExportJobInput = { jobId: string; token: string; revisionId: string | null; kind: 'image' | 'video'; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings & { v2: ExportSettingsV2 } };
 
-/** 스냅샷 → 그릴 것. 비율을 바꿔 내보내면 그 비율로 평가한다 (카메라 구도는 비율마다 다시 맞추고, 글자는 그 비율의 안전영역 안으로 다시 놓는다 — reflow) */
+/** 스냅샷 → 그릴 것. 비율을 바꿔 내보내면 그 비율로 평가한다 (카메라 구도는 비율마다 다시 맞추고, 글자 · 얹은 것은 그 비율에서 따로 둔 자리 — 없으면 그 비율의 안전영역 안으로 다시 놓는다: reflowSnapshot, 편집기 미리보기와 같은 것) */
 export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], aspect: MediaAspect, v2: ExportSettingsV2): ProjectRun {
   const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
   const locale = lang.startsWith('ko') ? 'ko' : lang.startsWith('ja') ? 'ja' : 'en';
@@ -24,6 +24,7 @@ export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], asp
   };
 }
 
+/** snapshot = 이 작업에 얼린 것 (startExport · retryExport 결과의 snapshot, 작업 화면 로더의 frozen) — 편집기가 들고 있던 것이 아니다 */
 export function beginExport(j: ExportJobInput, snapshot: ProjectSnapshot, assets: ExportAsset[], title: string) {
   return startRun({
     id: j.jobId, token: j.token, kind: j.kind, aspect: j.aspect, format: j.format, revisionId: j.revisionId ?? '', settings: j.settings,
