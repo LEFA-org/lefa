@@ -81,6 +81,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`update media_jobs set snapshot = null, snapshot_hash = null where user_id = ${userId}`);
     // 브랜드 프리셋 (ML-105 — 로고 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from brand_presets where owner_id = ${userId}`);
+    // 영상 엔딩의 짧은 주소 (ML-106 — 작품을 지우면 함께 지워지지만, 남는 줄이 없게 직접)
+    await tx.execute(sql`delete from short_links where owner_id = ${userId}`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);

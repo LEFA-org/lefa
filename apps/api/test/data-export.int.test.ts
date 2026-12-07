@@ -35,6 +35,10 @@ describe.skipIf(!url)('downloading your data', () => {
     const [m] = await db.insert(t.media).values({ ownerId: ana, kind: 'image', storageKey: photoKey, mime: 'image/jpeg', bytes: 10 }).returning();
     await db.insert(t.projectMedia).values({ projectId: p!.id, mediaId: m!.id, position: 0 });
     await db.insert(t.follows).values({ followerId: ana, followeeId: users.ben!.id });
+    // 영상 엔딩의 짧은 주소 (ML-106): 내 것만
+    const [benP] = await db.insert(t.projects).values({ ownerId: users.ben!.id, title: 'Not Ana’s', slug: `na-${Date.now()}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const { newSlug } = await import('../src/lib/short-links'); const slug = newSlug(7);
+    await db.insert(t.shortLinks).values([{ slug, workId: p!.id, ownerId: ana }, { slug: newSlug(7), workId: benP!.id, ownerId: users.ben!.id }]);
 
     const first = await ex.requestExport(ana);
     expect(first.status).toBe('preparing');
@@ -49,6 +53,8 @@ describe.skipIf(!url)('downloading your data', () => {
     expect(data.following[0].display_name).toBe('ben');
     expect(strFromU8(files[data.projects[0].versions[0].file]!)).toBe('0 FILE base.ldr\n');
     expect(strFromU8(files[data.projects[0].photos[0]]!)).toBe('jpeg-bytes');
+    expect(data.shortLinks).toEqual([{ slug, work_id: p!.id, work_title: 'Moon Base', created_at: expect.any(String) }]);
+    expect(strFromU8(files['README.txt']!)).toContain('shortLinks');
 
     const mine = await get(`/api/account/exports/${first.id}`, 'ana');
     expect(mine.status).toBe(200);
