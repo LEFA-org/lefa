@@ -76,6 +76,8 @@ function MediaProjectJob() {
   // 이 탭의 실행을 구독한다 (없으면 새로 고친 탭인지 본다)
   useEffect(() => {
     if (runOf(job.id)) return subscribe(job.id, (r) => { setRun(r); dispatch({ events: eventsOf(r) }); });
+    // 첫 그림 때는 있던 실행이 구독 전에 끝나 놓였다 (바로 실패한 스틸 등): 서버 줄은 이미 끝났으니 다시 읽는다 — 그대로 두면 "Rendering"에 멈춘다
+    if (run) { setRun(null); router.refresh(); return undefined; }
     if (job.status === 'rendering') void reportOrphan(job.id).then((was) => { if (was) { setOrphan(true); router.refresh(); } });
     return undefined;
   }, [job.id]); // eslint-disable-line react-hooks/exhaustive-deps
