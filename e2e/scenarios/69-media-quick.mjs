@@ -58,14 +58,14 @@ export default {
     await h1(p).filter({ hasText: title }).waitFor();
     expect(await p.locator('.lf-studio__nav').count() === 0, 'the Studio sidebar shows on Quick Create');
     // 미리보기 · 재생 막대가 한 화면에 (1440 × 900)
-    const tb = await p.getByRole('button', { name: 'Play' }).boundingBox();
+    const tb = await p.getByRole('button', { name: 'Play', exact: true }).boundingBox();
     expect(tb && tb.y + tb.height <= 900, `the play button is off screen (${tb?.y})`);
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
     expect(await p.getByRole('button', { name: /^Cinematic Reveal/ }).getAttribute('aria-pressed') === 'true', 'the current template is not marked');
     expect((await story(p)).includes('Orbit') && (await story(p)).includes('Reveal'), `storyboard: ${await story(p)}`);
     expect(await p.getByRole('link', { name: 'Advanced', exact: true }).getAttribute('href') === `/studio/media/projects/${id}/edit`, 'Advanced does not lead to the editor');
     // 재생하면 프레임이 움직인다
-    await p.getByRole('button', { name: 'Play' }).click();
+    await p.getByRole('button', { name: 'Play', exact: true }).click();
     await p.waitForFunction(() => Number(document.querySelector('[data-testid="quick-preview"]').dataset.frame) > 10, null, { timeout: 10000 });
     await p.getByRole('button', { name: 'Pause' }).click();
     await saved(p);

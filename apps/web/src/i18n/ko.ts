@@ -70,3 +70,6 @@ Object.assign(ko, mediaFrame);
 // Media Lab v2 영상 연출: 정면 고르기
 import { mediaDirection } from './ko/media-direction';
 Object.assign(ko, mediaDirection);
+// Media Lab v2 영상 연출: 스타일
+import { mediaStyle } from './ko/media-style';
+Object.assign(ko, mediaStyle);

@@ -51,6 +51,8 @@ ORDER.push('96-w3h-hide-xray-label-version'); Object.assign(NEEDS, { '96-w3h-hid
 ORDER.push('97-frame-composition'); Object.assign(NEEDS, { '97-frame-composition': ['03-signup', '10-upload-publish'] });
 // 영상 연출: 모델의 앞 고르기 (Quick Create · 편집기 Camera)
 ORDER.push('98-front-picker'); Object.assign(NEEDS, { '98-front-picker': ['03-signup', '10-upload-publish'] });
+// 영상 연출: 스타일 여섯 개 (Quick Create Style 줄 · 편집기 Scene 패널)
+ORDER.push('100-style'); Object.assign(NEEDS, { '100-style': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

@@ -20,6 +20,7 @@ import { useQuickProject, type QuickProject } from '@/components/media/quick/use
 import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import { FrontPicker, frontSideName } from '@/components/media/FrontPicker';
+import { StylePicker, useStylePick } from '@/components/media/StylePicker';
 import { apiClientLoader } from '@/lib/api';
 import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
@@ -31,6 +32,7 @@ import {
 } from '@api/lib/media-quick';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type OpError, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
+import { findStyle, styleOf, suggestStyle, type StyleSlug } from '@api/lib/media-scene/style';
 import type { load } from '@api/loaders/studio-media-project-quick';
 import '@/styles/media-quick.css';
 
@@ -94,14 +96,24 @@ export default function QuickCreate() {
     switchTemplate(next);
   };
 
+  // 스타일 (영상 연출 3.3): 작품 분류 · 태그 · 부품 수 · 목적에서 고른 제안, 고르면 미리보기를 처음으로 + 되돌리기 토스트
+  const suggested = suggestStyle({ ...d.styleHints, partCount: d.project.model?.parts ?? s.work.partCount, hasSteps: d.project.model?.steps ?? null,
+    title: d.project.model?.title ?? s.work.title, purpose: findTemplate(s.templateSlug ?? '')?.purpose ?? null })?.style ?? null;
+  const style = useStylePick(s, (op) => q.apply(op), (slug) => {
+    preview.current?.seek(0);
+    toast({ title: slug ? t('Style: {name}', { name: findStyle(slug)!.name }) : t('Style removed'), tone: 'success', action: { label: t('Undo'), onClick: () => q.undo() } });
+  });
+
   const p = {
     t, q, s, d, files, edit, leave, base, title, preview, view, setView, bounds, setBounds, rename: () => setRenaming(true),
     pick: (slug: MediaTemplateSlug | 'blank') => { if (slug !== (s.templateSlug ?? 'blank')) setSwitchTo(slug); },
+    suggested, pickStyle: style.pick,
   };
   return (
     <BrandContext.Provider value={{ projectId: d.project.id, presets: d.brands }}>
     <div className="lf-mq" data-narrow={narrow || undefined}>
       {narrow ? <Phone {...p} /> : <Desktop {...p} />}
+      {style.dialog}
       <ChangeTemplateDialog snapshot={s} target={switchTo} changes={q.changes} hasBuildSteps={!!d.project.model?.steps}
         onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
       {renaming && <RenameDialog t={t} title={title} onClose={() => setRenaming(false)} onSave={async (name) => {
@@ -127,6 +139,7 @@ type P = {
   edit: (op: (x: ProjectSnapshot) => OpResult, key?: string) => void; leave: (href: string) => Promise<void>; base: string; title: string;
   preview: React.RefObject<PreviewHandle | null>; view: { safeZone: boolean; grid: boolean }; setView: (v: { safeZone: boolean; grid: boolean }) => void;
   pick: (slug: MediaTemplateSlug | 'blank') => void; rename: () => void; bounds: Bounds | null; setBounds: (b: Bounds | null) => void;
+  suggested: StyleSlug | null; pickStyle: (slug: StyleSlug | null) => void;
 };
 
 function SaveState({ t, q }: Pick<P, 't' | 'q'>) {
@@ -294,6 +307,8 @@ function Desktop(p: P) {
           {MEDIA_TEMPLATES.map((x) => <Chip key={x.slug} selected={tpl?.purpose === x.purpose} aria-pressed={tpl?.purpose === x.purpose} onClick={() => p.pick(x.slug)}>{t(PURPOSE_NAME[x.purpose])}</Chip>)}
           <Chip selected={!s.templateSlug} aria-pressed={!s.templateSlug} onClick={() => p.pick('blank')}>{t('Blank')}</Chip>
         </div>
+        <h2 className="lf-mq-h" id="mq-style">{t.ctx('Style', 'video')}</h2>
+        <StylePicker snapshot={s} suggested={p.suggested} onPick={p.pickStyle} labelledBy="mq-style" />
         <h2 className="lf-mq-h">{t('Aspect ratio')}</h2>
         <AspectPicker {...p} />
         <h2 className="lf-mq-h">{t('Length')}</h2>
@@ -326,7 +341,7 @@ function Desktop(p: P) {
   </>;
 }
 
-type Sheet = 'format' | 'length' | 'scenes' | 'front' | 'text' | 'music' | null;
+type Sheet = 'format' | 'length' | 'scenes' | 'front' | 'style' | 'text' | 'music' | null;
 function Phone(p: P) {
   const { t, q, s, leave, base, title, preview } = p;
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -337,12 +352,14 @@ function Phone(p: P) {
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
     ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
     ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [Exclude<Sheet, null>, string, string]] : []),
+    ['style', t.ctx('Style', 'video'), findStyle(styleOf(s))?.name ?? t('None')],
     ['text', t('Text'), textLine], ['music', t('Music'), music ? p.files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<Exclude<Sheet, null>, ReactNode> = {
     format: <AspectPicker {...p} />, length: <LengthPicker {...p} />, text: <TextFields {...p} compact />,
     scenes: <Storyboard s={s} edit={p.edit} preview={preview} files={p.files} cover={p.d.project.cover} compact />,
     front: <Front {...p} compact />,
+    style: <StylePicker snapshot={s} suggested={p.suggested} onPick={p.pickStyle} />,
     music: <><MusicPicker {...p} /><h3 className="lf-mq-h">{t('Background')}</h3><Backgrounds {...p} /></>,
   };
   return <>

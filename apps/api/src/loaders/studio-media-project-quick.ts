@@ -24,6 +24,10 @@ export async function load({ params }: LoadArgs) {
   const files: Record<string, { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null }> = {};
   for (const m of models) files[m.id] = { kind: 'model', name: project.model?.title ?? '', url: null, revisionId: m.revision_id };
   for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null, ...(a.kind === 'video' ? { durationS: a.durationS, poster: a.poster ?? null } : {}) };
+  // 스타일 제안 (영상 연출 3.3): 모델이 나온 작품의 분류 · 태그 — 내 작품이거나 공개 샘플이다 (프로젝트에 붙은 모델 버전으로만 찾는다)
+  const [work] = await db.execute(sql`select pr.category, pr.tags from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id
+    where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1`) as unknown as { category: string; tags: string[] }[];
+  const styleHints = { category: work?.category || null, tags: work?.tags ?? [] };
   // brands: "Show in the video"의 브랜드 고르기 (내 프리셋)
-  return { project, snapshot, revision, files, brands: await listBrands(v.id) };
+  return { project, snapshot, revision, files, brands: await listBrands(v.id), styleHints };
 }
