@@ -428,6 +428,13 @@
       "when": 1796601138149,
       "tag": "0060_media_outputs",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796601198149,
+      "tag": "0061_media_job_snapshot",
+      "breakpoints": true
     }
   ]
 }

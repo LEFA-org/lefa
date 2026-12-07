@@ -1,5 +1,6 @@
 import { requireViewer } from '@api/lib/auth';
 import { exportSource } from '@api/lib/media-export-jobs';
+import { isAspect } from '@api/lib/media-config';
 import { usageFor } from '@api/lib/media-jobs';
 import { mediaV2On } from '@api/lib/media-v2';
 import { notFound } from '@api/request';
@@ -7,12 +8,12 @@ import type { LoadArgs } from '@api/wire';
 
 // Media Lab v2 · 내보내기 (D4 MLX01 · MLX02 · MLM04). 주인만 — 남의 · 없는 프로젝트는 404. 꺼져 있으면 경로 자체가 없다(404).
 // 확인 목록 · 어림 · 브라우저 능력은 화면이 순수 함수(media-export)로 계산한다 — 여기서는 스냅샷 · 파일 · 이번 달 사용량만.
-// ?kind=image면 스틸로 시작, ?frame=은 스틸로 쓸 프레임 (에디터의 재생 위치)
+// ?kind=image면 스틸로 시작, ?frame=은 스틸로 쓸 프레임 (에디터의 재생 위치), ?aspect=는 처음 고른 비율 (편집기에서 보던 비율)
 export async function load({ params, sp }: LoadArgs) {
   if (!mediaV2On()) notFound();
   const v = await requireViewer(`/studio/media/projects/${params.id ?? ''}/export`);
   const src = await exportSource(v.id, params.id ?? '');
   if (!src) notFound();
   const frame = sp.frame && /^\d{1,6}$/.test(sp.frame) ? Number(sp.frame) : null;
-  return { ...src!, usage: await usageFor(v.id), frame, kind: sp.kind === 'image' ? 'image' as const : 'video' as const };
+  return { ...src!, usage: await usageFor(v.id), frame, kind: sp.kind === 'image' ? 'image' as const : 'video' as const, aspect: isAspect(sp.aspect) ? sp.aspect : null };
 }

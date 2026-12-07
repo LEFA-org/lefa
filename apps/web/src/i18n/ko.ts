@@ -49,3 +49,6 @@ Object.assign(ko, mediaW2a);
 // Media Lab · 결과를 계정에 보관하기 (W2B)
 import { mediaW2b } from './ko/media-w2b';
 Object.assign(ko, mediaW2b);
+// Media Lab v2 비율별 글자 자리 · 얼린 내보내기 판 (W2-3)
+import { mediaW2c } from './ko/media-w2c';
+Object.assign(ko, mediaW2c);

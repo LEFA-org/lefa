@@ -79,7 +79,8 @@ export async function buildExport(exportId: string): Promise<void> {
     const mediaProjects = await q(sql`select id, title, template, aspect, mode, duration_s, source_kind, status, work_id, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
     for (const m of mediaProjects) {
       m.files = await q(sql`select name, kind, bytes::float8 as bytes, status, created_at from media_project_assets where project_id = ${m.id} order by position`);
-      m.exports = await q(sql`select kind, format, aspect, status, width, height, bytes, created_at, finished_at from media_jobs where media_project_id = ${m.id} and user_id = ${uid} order by created_at`);
+      // snapshot = 그 내보내기에 얼린 프로젝트 판 (0061 — 예전 작업은 null)
+      m.exports = await q(sql`select kind, format, aspect, status, width, height, bytes, created_at, finished_at, snapshot from media_jobs where media_project_id = ${m.id} and user_id = ${uid} order by created_at`);
     }
     const data = {
       exportedAt: new Date().toISOString(),
@@ -112,7 +113,7 @@ export async function buildExport(exportId: string): Promise<void> {
     const zip = new Zip((err, chunk, final) => { if (err) { ws.destroy(err); return; } ws.write(chunk); if (final) ws.end(); });
     const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
     const readme = new ZipPassThrough('README.txt'); zip.add(readme);
-    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files and what you exported; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, and media-lab-uploads/ the model files you uploaded in Media Lab.\n') +
+    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, and media-lab-uploads/ the model files you uploaded in Media Lab.\n' +
       'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n'), true);
     for (const f of files) {
       const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);

@@ -84,7 +84,9 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
 
 export type ReserveResult = { ok: true; jobId: string; token: string; usage: MediaUsage } | { error: string; code: 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
 /** 자리 잡기 (startJob · Media Lab v2 내보내기가 같이 쓴다): 잠금 → 끊긴 것 정리 → 한 번에 하나 · 이번 달 한도 → 줄 + 일회용 토큰 */
-export async function reserveJob(userId: string, v: { projectId: string | null; revisionId: string | null; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; settings: Record<string, unknown>; mediaProjectId: string | null }): Promise<ReserveResult> {
+export async function reserveJob(userId: string, v: { projectId: string | null; revisionId: string | null; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; settings: Record<string, unknown>; mediaProjectId: string | null;
+  /** Media Lab v2 내보내기: 그릴 스냅샷(JSON 글자 · sha256) — 작업 줄에 얼린다 (media-export-jobs) */
+  frozen?: { json: string; hash: string } }): Promise<ReserveResult> {
   const token = randomBytes(24).toString('base64url');
   const r = await db.transaction(async (tx) => {
     // 같은 사람의 시작은 한 줄로 — 동시에 눌러도 한도 · "한 번에 하나"를 넘지 않는다
@@ -96,7 +98,8 @@ export async function reserveJob(userId: string, v: { projectId: string | null; 
     const usage = await mediaUsage(userId, v.kind, tx);
     if (active && MEDIA_CONFIG.activeJobsPerUser <= 1) return { error: 'Another one is still being made. Wait for it or cancel it to start this one.', code: 'busy' as const, active, usage };
     if (usage.limit !== null && usage.used >= usage.limit) return { error: v.kind === 'video' ? 'You’ve made all your videos for this month.' : 'You’ve made all your images for this month.', code: 'limit' as const, usage };
-    const [job] = await tx.insert(mediaJobs).values({ userId, projectId: v.projectId, revisionId: v.revisionId, kind: v.kind, format: v.format, aspect: v.aspect, settings: v.settings, tokenHash: hash(token), mediaProjectId: v.mediaProjectId }).returning({ id: mediaJobs.id });
+    const [job] = await tx.insert(mediaJobs).values({ userId, projectId: v.projectId, revisionId: v.revisionId, kind: v.kind, format: v.format, aspect: v.aspect, settings: v.settings, tokenHash: hash(token), mediaProjectId: v.mediaProjectId,
+      ...(v.frozen ? { snapshot: sql`${v.frozen.json}::jsonb`, snapshotHash: v.frozen.hash } : {}) }).returning({ id: mediaJobs.id });
     return { ok: true as const, jobId: job!.id, token, usage: { ...usage, used: usage.used + 1 } };
   });
   // render_requested (E-06): 자리를 잡은 것 — 다시 하기(Try again)도 새 요청이다. 형식 · 작업 id · 기기 묶음만
@@ -207,6 +210,8 @@ export type MediaJobRow = {
   /** Media Lab v2 프로젝트에서 시작했으면 그 id · 이름 (지운 프로젝트면 이름 null) */
   mediaProjectId: string | null;
   mediaProjectTitle: string | null;
+  /** Media Lab v2 내보내기에 얼린 스냅샷이 있는지 (0061 — 예전 작업은 false). 스냅샷 자체는 목록에 싣지 않는다 (media-export-jobs frozenSnapshot) */
+  frozen: boolean;
 };
 type Row = Record<string, unknown>;
 const toRow = (r: Row): MediaJobRow => ({
@@ -214,9 +219,12 @@ const toRow = (r: Row): MediaJobRow => ({
   error: (r.error as string | null) ?? null, revisionId: (r.revision_id as string | null) ?? null, width: r.width as number | null, height: r.height as number | null, bytes: r.bytes as number | null,
   createdAt: new Date(r.created_at as string).toISOString(), finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null, heartbeatAt: new Date(r.heartbeat_at as string).toISOString(),
   settings: (r.settings as MediaSettings), mediaProjectId: (r.media_project_id as string | null) ?? null, mediaProjectTitle: (r.mp_title as string | null) ?? null,
+  frozen: !!r.snapshot_hash,
   work: r.project_id ? { id: r.project_id as string, title: r.title as string, cover: r.cover ? mediaUrl(r.cover as string) : null, visibility: r.visibility as string, status: r.pstatus as string, shareable: !!r.shareable } : null,
 });
-const JOB_SELECT = sql`select j.*, pr.title, pr.visibility::text as visibility, pr.status::text as pstatus, ${projectReachable()} as shareable, (select storage_key from media where id = pr.cover_media_id) as cover,
+// 얼린 스냅샷(j.snapshot — 클 수 있다)과 토큰 해시는 읽지 않는다
+const JOB_SELECT = sql`select j.id, j.user_id, j.project_id, j.revision_id, j.kind, j.format, j.aspect, j.settings, j.status, j.progress, j.error, j.width, j.height, j.bytes,
+  j.heartbeat_at, j.finished_at, j.media_project_id, j.created_at, j.snapshot_hash, pr.title, pr.visibility::text as visibility, pr.status::text as pstatus, ${projectReachable()} as shareable, (select storage_key from media where id = pr.cover_media_id) as cover,
   (select title from media_projects where id = j.media_project_id and owner_id = j.user_id) as mp_title
   from media_jobs j left join projects pr on pr.id = j.project_id`;
 

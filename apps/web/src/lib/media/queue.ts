@@ -86,14 +86,14 @@ export function clearMediaQueue() {
   emit();
 }
 
-/** v2 내보내기를 차례에 시작한다: 자리 잡기(startExport) → 그때의 프로젝트 스냅샷 · 파일을 읽어 → 이 탭에서 그린다 (lib/media/export-run) */
+/** v2 내보내기를 차례에 시작한다: 자리 잡기(startExport — 그때의 프로젝트 스냅샷을 작업에 얼려 돌려준다) → 파일을 읽어 → 이 탭에서 그린다 (lib/media/export-run) */
 async function startV2(it: QueueItem, mediaProjectId: string, v2: NonNullable<QueueItem['v2']>) {
   const r = await startExport({ mediaProjectId, kind: it.kind, format: it.format, aspect: it.aspect, quality: v2.quality, fps: v2.fps, frame: v2.frame });
   if (!('ok' in r)) return r;
   const path = `/studio/media/projects/${mediaProjectId}/export`;
   const res = await fetch(loadUrl('studio-media-project-export', new URL(path, location.origin), { id: mediaProjectId }), { credentials: 'same-origin' });
   const src = unwrap(decode<Envelope<Loaded<typeof loadExport>>>(await res.text()));
-  (await import('./export-run')).beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: it.kind, aspect: it.aspect, format: it.format, settings: r.settings }, src.snapshot, src.assets, it.title);
+  (await import('./export-run')).beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: it.kind, aspect: it.aspect, format: it.format, settings: r.settings }, r.snapshot, src.assets, it.title);
   return { ...r, v2: true as const };
 }
 

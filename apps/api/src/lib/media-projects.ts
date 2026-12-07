@@ -410,6 +410,8 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
     const uploaded = await tx.execute(sql`select distinct media_id from media_project_assets where project_id = ${id} and media_id is not null and (meta->>'uploaded')::boolean`) as unknown as { media_id: string }[];
     const hidden = await tx.execute(sql`select distinct rv.project_id from media_project_assets a join revisions rv on rv.id = a.revision_id where a.project_id = ${id}
       union select rv.project_id from media_projects mp join revisions rv on rv.id = mp.model_revision_id where mp.id = ${id}`) as unknown as { project_id: string }[];
+    // 내보내기 작업에 얼린 스냅샷(글자 · 장면)도 프로젝트와 함께 지운다 — 작업 줄은 이번 달 사용량으로 남는다 (0061)
+    await tx.execute(sql`update media_jobs set snapshot = null, snapshot_hash = null where media_project_id = ${id} and user_id = ${userId}`);
     await tx.execute(sql`delete from media_projects where id = ${id}`);
     if (hidden.length) {
       // 남은 프로젝트(복제본)가 그 작품의 버전을 쓰지 않을 때만 (dropHiddenWorks가 주인 것 · origin media_lab만 지운다)

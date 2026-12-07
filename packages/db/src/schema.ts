@@ -1330,6 +1330,10 @@ export const mediaJobs = pgTable('media_jobs', {
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   // Media Lab v2 프로젝트에서 시작한 작업 (0054) — 프로젝트를 지워도 이번 달 사용량은 남는다
   mediaProjectId: uuid('media_project_id').references((): AnyPgColumn => mediaProjects.id, { onDelete: 'set null' }),
+  // Media Lab v2 내보내기가 그린 프로젝트 스냅샷 그대로 (0061 · API-08 · D-06) — Try again은 이것으로 다시 그린다 (프로젝트가 바뀌어도). 예전 작업 · 회전 영상은 null
+  snapshot: jsonb('snapshot').$type<Record<string, unknown>>(),
+  // 위 스냅샷 JSON의 sha256 (같은 판인지 보기 · 로그용)
+  snapshotHash: text('snapshot_hash'),
   createdAt: createdAt(),
 }, (t) => [
   check('media_jobs_kind_check', sql`${t.kind} in ('image', 'video')`),

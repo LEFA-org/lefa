@@ -5,7 +5,10 @@ import { safeZoneEdges } from './text';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
-export const SCENE_SCHEMA_VERSION = 1 as const;
+/** 스냅샷 판. 1 = 처음, 2 = 비율별 상자(Clip.boxes)를 더했다 — 읽을 때 migrateSnapshot으로 올린다 (DB 열은 그대로 JSON) */
+export const SCENE_SCHEMA_VERSION = 2 as const;
+/** 읽을 수 있는 판 (예전 것은 migrateSnapshot이 지금 판으로) */
+export const SCENE_SCHEMA_VERSIONS = [1, 2] as const;
 export const SCENE_FPS = [24, 25, 30, 60] as const;
 export const DEFAULT_FPS: number = MEDIA_CONFIG.video.fps;
 
@@ -139,6 +142,11 @@ export type TextBinding = (typeof TEXT_BINDINGS)[number];
 export type TextStyle = { size: number; weight: 400 | 500 | 700; color: string; align: 'left' | 'center' | 'right' };
 /** 출력 화면 기준 0..1 상자 */
 export type Box = { x: number; y: number; w: number; h: number };
+/**
+ * 비율별 자리 (v2 · ML-023): 프로젝트 비율이 아닌 비율에서 사람이 옮긴 상자. 프로젝트 비율의 자리는 늘 Clip.box —
+ * 여기에 없는 비율은 box에서 다시 놓는다 (reflow.ts reflowSnapshot). 글자 · 얹은 것(overlay)만
+ */
+export type AspectBoxes = Partial<Record<MediaAspect, Box>>;
 export type Clip = {
   id: string; type: TrackType;
   startFrame: number; durationFrames: number;
@@ -148,6 +156,8 @@ export type Clip = {
   opacity: number;
   fadeInFrames: number; fadeOutFrames: number;
   box: Box | null;
+  /** v2: 다른 비율에서 따로 둔 자리 (없으면 box에서 다시 놓는다). 프로젝트 비율 자신은 들어가지 않는다 */
+  boxes?: AspectBoxes;
   text: { binding: TextBinding; content: string } | null;
   textStyle: TextStyle | null;
   assetId: string | null;
@@ -188,7 +198,7 @@ export type IssueCode =
   | 'keyframe-order' | 'duplicate-keyframe' | 'keyframe-range'
   | 'overlapping-clips' | 'clip-range' | 'clip-in-out' | 'clip-type'
   | 'scene-gap' | 'scene-too-short' | 'total-too-long' | 'total-too-short' | 'duration-mismatch'
-  | 'transition-too-long' | 'animation-range' | 'bad-fps' | 'safe-zone';
+  | 'transition-too-long' | 'animation-range' | 'bad-fps' | 'safe-zone' | 'aspect-box';
 
 type Obj = Record<string, unknown>;
 class Checker {
@@ -206,6 +216,7 @@ class Checker {
   }
   frame(path: string, x: unknown, min = 0) { return this.num(path, x, { int: true, min }); }
   oneOf<T extends string | number>(path: string, x: unknown, list: readonly T[]) { if ((list as readonly unknown[]).includes(x)) return true; this.err(path, 'type', `expected one of ${list.join(', ')}`); return false; }
+  box(path: string, x: unknown) { if (!this.obj(path, x)) return false; for (const k of ['x', 'y', 'w', 'h'] as const) this.num(`${path}.${k}`, x[k], { min: k === 'w' || k === 'h' ? 0 : -1, max: 2 }); return true; }
   vec(path: string, x: unknown, n = 3) { if (Array.isArray(x) && x.length === n && x.every((v) => typeof v === 'number' && Number.isFinite(v))) return true; this.err(path, 'type', `expected ${n} numbers`); return false; }
   nullable(x: unknown, f: () => boolean) { return x === null || f(); }
 }
@@ -315,7 +326,10 @@ function checkClip(c: Checker, p: string, x: unknown) {
   if (typeof x.inFrame === 'number' && typeof x.outFrame === 'number' && typeof x.durationFrames === 'number' && x.outFrame - x.inFrame !== x.durationFrames) c.err(p, 'clip-in-out', 'out - in must equal the clip length');
   if (c.arr(`${p}.targetIds`, x.targetIds)) x.targetIds.forEach((t, i) => c.str(`${p}.targetIds[${i}]`, t, true));
   c.num(`${p}.opacity`, x.opacity, { min: 0, max: 1 }); c.frame(`${p}.fadeInFrames`, x.fadeInFrames); c.frame(`${p}.fadeOutFrames`, x.fadeOutFrames);
-  c.nullable(x.box, () => { if (!c.obj(`${p}.box`, x.box)) return false; for (const k of ['x', 'y', 'w', 'h'] as const) c.num(`${p}.box.${k}`, x.box[k], { min: k === 'w' || k === 'h' ? 0 : -1, max: 2 }); return true; });
+  c.nullable(x.box, () => c.box(`${p}.box`, x.box));
+  if (x.boxes !== undefined && c.obj(`${p}.boxes`, x.boxes)) {
+    for (const [k, b] of Object.entries(x.boxes)) if (c.oneOf(`${p}.boxes`, k, MEDIA_ASPECTS)) c.box(`${p}.boxes.${k}`, b);
+  }
   c.nullable(x.text, () => { if (!c.obj(`${p}.text`, x.text)) return false; c.oneOf(`${p}.text.binding`, x.text.binding, TEXT_BINDINGS); c.str(`${p}.text.content`, x.text.content); return true; });
   c.nullable(x.textStyle, () => {
     if (!c.obj(`${p}.textStyle`, x.textStyle)) return false; const t = x.textStyle;
@@ -328,11 +342,25 @@ function checkClip(c: Checker, p: string, x: unknown) {
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
 }
 
-/** 모양 · 범위 · 규칙을 모두 본다 (저장 전 · 불러온 뒤). ok면 그대로 ProjectSnapshot으로 쓴다 */
-export function validateSnapshot(x: unknown): { ok: true; snapshot: ProjectSnapshot; warnings: Issue[] } | { ok: false; issues: Issue[] } {
+// ── 판 올리기 ──
+/**
+ * 저장된 스냅샷을 지금 판으로 (v1 → v2). 순수 · 멱등: 이미 지금 판이거나 스냅샷 모양이 아니면 같은 객체를 그대로 (모르는 것은 검증이 막는다).
+ * v2는 더하기만 했다(Clip.boxes — 없으면 프로젝트 비율의 box에서 다시 놓는다) — v1의 값은 하나도 버리거나 바꾸지 않는다.
+ * 읽을 때(loadProjectSnapshot · validateSnapshot) 올리고, DB에는 다음 저장 때 지금 판으로 쓴다
+ */
+export function migrateSnapshot(x: unknown): unknown {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
+  const o = x as Obj;
+  if (o.schemaVersion === 1) return { ...o, schemaVersion: 2 };
+  return x;
+}
+
+/** 모양 · 범위 · 규칙을 모두 본다 (저장 전 · 불러온 뒤). 예전 판(SCENE_SCHEMA_VERSIONS)도 받아 지금 판으로 올린 것을 돌려준다 — ok면 그 snapshot을 쓴다 */
+export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectSnapshot; warnings: Issue[] } | { ok: false; issues: Issue[] } {
   const c = new Checker();
+  const x = migrateSnapshot(input);
   if (!c.obj('', x)) return { ok: false, issues: c.issues };
-  if (x.schemaVersion !== SCENE_SCHEMA_VERSION) c.err('schemaVersion', 'type', `expected schema version ${SCENE_SCHEMA_VERSION}`);
+  if (x.schemaVersion !== SCENE_SCHEMA_VERSION) c.err('schemaVersion', 'type', `expected schema version ${SCENE_SCHEMA_VERSIONS.join(' or ')}`);
   c.oneOf('aspect', x.aspect, MEDIA_ASPECTS);
   if (!(SCENE_FPS as readonly unknown[]).includes(x.fps)) c.err('fps', 'bad-fps', `fps must be one of ${SCENE_FPS.join(', ')}`);
   const fps = typeof x.fps === 'number' && x.fps > 0 ? x.fps : DEFAULT_FPS;
@@ -406,6 +434,12 @@ export function checkSnapshot(s: ProjectSnapshot): Issue[] {
       if ((cl.type === 'text' || cl.type === 'overlay') && cl.box) {
         const edges = safeZoneEdges(s.aspect, cl.box);
         if (edges.length) err(`${q}.box`, 'safe-zone', `outside the safe zone (${edges.join(', ')})`, 'warning');
+      }
+      if (cl.boxes) for (const [a, b] of Object.entries(cl.boxes) as [MediaAspect, Box][]) {
+        if (cl.type !== 'text' && cl.type !== 'overlay') { err(`${q}.boxes`, 'aspect-box', 'only text and elements have a place per shape'); break; }
+        if (a === s.aspect) { err(`${q}.boxes.${a}`, 'aspect-box', `the project is ${a} — its place is the clip box`); continue; }
+        const edges = safeZoneEdges(a, b);
+        if (edges.length) err(`${q}.boxes.${a}`, 'safe-zone', `outside the ${a} safe zone (${edges.join(', ')})`, 'warning');
       }
     });
     for (const [a, b] of overlappingClips(t.clips)) err(p, 'overlapping-clips', `clips "${a}" and "${b}" overlap on track "${t.name}"`);

@@ -12,7 +12,7 @@ import { EDITOR_CONFIG } from './media-editor-config';
 import { templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
-  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, emptySnapshot, forgetAsset, validateSnapshot,
+  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, emptySnapshot, forgetAsset, migrateSnapshot, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
@@ -85,8 +85,9 @@ export async function loadProjectSnapshot(userId: string, projectId: unknown, x:
   if (!r) return null;
   const revision = r.revision as number;
   if (r.snapshot == null) return { project, snapshot: initialSnapshot(await seedOf(project, userId, x)), revision, stored: false, issues: [] };
+  // 예전 판(v1)은 지금 판으로 올려서 돌려준다 (DB에는 다음 저장 때 쓴다)
   const v = validateSnapshot(r.snapshot);
-  return { project, snapshot: r.snapshot as ProjectSnapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
+  return { project, snapshot: v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
 }
 
 export type SaveResult =
@@ -123,14 +124,16 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   if (tooLarge(json)) return invalid('This project is too large to save.');
   const v = validateSnapshot(snapshot);
   if (!v.ok) return { ok: false, code: 'invalid', issues: v.issues };
+  // 예전 판으로 보냈으면(열려 있던 옛 탭) 지금 판으로 올린 것을 쓴다
   const s = v.snapshot;
+  const json1 = s === snapshot ? json : JSON.stringify(s);
   const [own] = await db.execute(sql`select revision, snapshot, template from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
   if (!own) return { ok: false, code: 'not_found' };
   // 프로젝트에서 뺀 파일이 (쓰이지 않은 채) 목록에만 남아 있으면 조용히 지운다 — 다른 곳(개요)에서 뺀 뒤 열려 있던 편집기의 저장
   const missing = await missingAssets(projectId, s.assets);
   if (missing.some((id) => assetInUse(s, id))) return invalid('Some files aren’t in this project.', 'assets');
   const clean = missing.length ? missing.reduce((x, id) => forgetAsset(x, id), s) : s;
-  const json2 = missing.length ? JSON.stringify(clean) : json;
+  const json2 = missing.length ? JSON.stringify(clean) : json1;
   const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));
   const template = projectTemplateSlug(s.templateSlug);
   const [u] = await db.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()

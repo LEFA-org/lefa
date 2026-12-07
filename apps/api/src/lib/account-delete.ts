@@ -77,6 +77,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from analytics_events where owner_id = ${userId} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)})`);
     // 계정에 보관한 Media Lab 결과 (파일은 위의 outputs/<사람> 폴더째)
     await tx.execute(sql`delete from media_outputs where owner_id = ${userId}`);
+    // 내보내기 작업 줄은 남지만(이번 달 사용량 · 통계) 얼린 스냅샷(글자 · 장면 — 0061)은 지운다
+    await tx.execute(sql`update media_jobs set snapshot = null, snapshot_hash = null where user_id = ${userId}`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);

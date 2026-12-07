@@ -3,8 +3,9 @@
 import type { ComponentType } from 'react';
 import {
   addClip, addScene, addTrack, duplicateScene, materializeCamera, moveClip, moveScene, removeClip, removeScene, setSceneDuration, splitClip, trimClip, updateClip, updateScene,
-  type Bounds, type Clip, type OpError, type ProjectSnapshot, type Scene, type SceneKind, type Track,
+  type Bounds, type Box, type Clip, type MediaAspect, type OpError, type ProjectSnapshot, type Scene, type SceneKind, type Track,
 } from '@api/lib/media-scene';
+import { setAspectBox } from '@api/lib/media-scene/reflow';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import { AudioPanel } from './AudioPanel';
 import { TextPanel } from './TextPanel';
@@ -25,6 +26,10 @@ export type EditorOp = { coalesceKey?: string } & (
   | { type: 'trim-clip'; clipId: string; edge: 'start' | 'end'; frame: number }
   | { type: 'split-clip'; clipId: string; frame: number }
   | { type: 'update-clip'; clipId: string; patch: Parameters<typeof updateClip>[2] }
+  /** 다른 비율을 보며 고친 클립 (ML-023): box는 그 비율의 따로 둔 자리로, 나머지는 클립에 (프로젝트 비율이면 update-clip과 같다) */
+  | { type: 'update-clip-in'; clipId: string; aspect: MediaAspect; patch: Parameters<typeof updateClip>[2] }
+  /** 그 비율의 자리 정하기 · 지우기(box = null — "Reset for this shape") */
+  | { type: 'set-aspect-box'; clipId: string; aspect: MediaAspect; box: Box | null }
   /** ops에 없는 순수 변환(remapFps · applyTemplate 등)의 결과를 통째로. 부르는 쪽이 validateSnapshot을 지킨다 */
   | { type: 'replace'; snapshot: ProjectSnapshot }
 );
@@ -48,6 +53,13 @@ export function applyOp(s: ProjectSnapshot, op: EditorOp): OpOutcome {
     case 'trim-clip': return trimClip(s, op.clipId, op.edge, op.frame);
     case 'split-clip': { const r = splitClip(s, op.clipId, op.frame); return r.ok ? { ...r, created: r.newClipId } : r; }
     case 'update-clip': return updateClip(s, op.clipId, op.patch);
+    case 'update-clip-in': {
+      if (op.aspect === s.aspect || !op.patch.box) return updateClip(s, op.clipId, op.patch);
+      const { box, ...rest } = op.patch;
+      const r = Object.keys(rest).length ? updateClip(s, op.clipId, rest) : { ok: true as const, snapshot: s };
+      return r.ok ? setAspectBox(r.snapshot, op.clipId, op.aspect, box) : r;
+    }
+    case 'set-aspect-box': return setAspectBox(s, op.clipId, op.aspect, op.box);
     case 'replace': return { ok: true, snapshot: op.snapshot };
   }
 }
@@ -80,6 +92,8 @@ export type EditorPanelProps = {
   modelBounds: Bounds | null;
   /** 휴대폰 시트 안이면 true (44px 목표 · 한 줄 배치) */
   compact: boolean;
+  /** 보며 고치는 비율 (편집기 위 막대 Shape). 없으면 프로젝트 비율 — 다르면 글자 · 얹은 것의 자리는 그 비율의 따로 둔 자리로 간다 (update-clip-in) */
+  aspect?: MediaAspect;
 };
 
 /** 탭마다 들어갈 패널. null이면 편집기가 비어 있는 자리(EditorPanel placeholder)를 그린다 — 다음 단계가 채운다 */

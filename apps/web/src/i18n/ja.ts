@@ -49,3 +49,6 @@ Object.assign(ja, mediaW2a);
 // Media Lab · 결과를 계정에 보관하기 (W2B)
 import { mediaW2b } from './ja/media-w2b';
 Object.assign(ja, mediaW2b);
+// Media Lab v2 比率ごとの文字位置 · 固定した書き出し版 (W2-3)
+import { mediaW2c } from './ja/media-w2c';
+Object.assign(ja, mediaW2c);
