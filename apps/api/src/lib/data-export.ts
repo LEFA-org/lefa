@@ -7,7 +7,7 @@ import { mkdir, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { Zip, ZipPassThrough, strToU8 } from 'fflate';
-import { dataExports, jobs, users } from '@lefa/db';
+import { MEDIA_LAB_EVENT_KINDS, dataExports, jobs, users } from '@lefa/db';
 import { db } from './db';
 import { sendMailSoft } from './outbox';
 import { remove, storagePath } from './storage';
@@ -98,6 +98,8 @@ export async function buildExport(exportId: string): Promise<void> {
         coalesce((select jsonb_agg(jsonb_build_object('type', ev.type, 'to', ev.to_state, 'at', ev.created_at) order by ev.created_at) from order_events ev where ev.order_id = o.id), '[]') as history
         from customer_orders o where o.buyer_id = ${uid} order by created_at`),
       mediaProjects, mediaLabUploads,
+      // Media Lab 퍼널 이벤트 (0059): 내가 한 일의 기록 — 종류 · 날(UTC) · 짧은 보충(형식 · 코드 · 들어온 곳) · 기기/브라우저 묶음. 익명 키 · 유입처는 넣지 않는다
+      mediaLabActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
     };
 
     const key = `exports/${uid}/${exportId}.zip`;
@@ -108,7 +110,8 @@ export async function buildExport(exportId: string): Promise<void> {
     const zip = new Zip((err, chunk, final) => { if (err) { ws.destroy(err); return; } ws.write(chunk); if (final) ws.end(); });
     const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
     const readme = new ZipPassThrough('README.txt'); zip.add(readme);
-    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files and what you exported; the finished videos and images stay on the device that made them). mediaLabUploads lists the model files you uploaded in Media Lab.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, and media-lab-uploads/ the model files you uploaded in Media Lab.\n'), true);
+    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files and what you exported; the finished videos and images stay on the device that made them). mediaLabUploads lists the model files you uploaded in Media Lab.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, and media-lab-uploads/ the model files you uploaded in Media Lab.\n' +
+      'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n'), true);
     for (const f of files) {
       const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
       if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다

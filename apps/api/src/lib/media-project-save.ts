@@ -6,6 +6,7 @@
 //  - 저장된 것이 없으면(null) 템플릿으로 처음 모습을 만든다 — initialSnapshot. 내보내기 · Quick Create도 loadProjectSnapshot 하나로 읽는다
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
+import { recordMedia } from './media-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
 import { templateOf } from './media-project-config';
@@ -123,7 +124,7 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   const v = validateSnapshot(snapshot);
   if (!v.ok) return { ok: false, code: 'invalid', issues: v.issues };
   const s = v.snapshot;
-  const [own] = await db.execute(sql`select revision, snapshot from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
+  const [own] = await db.execute(sql`select revision, snapshot, template from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
   if (!own) return { ok: false, code: 'not_found' };
   // 프로젝트에서 뺀 파일이 (쓰이지 않은 채) 목록에만 남아 있으면 조용히 지운다 — 다른 곳(개요)에서 뺀 뒤 열려 있던 편집기의 저장
   const missing = await missingAssets(projectId, s.assets);
@@ -134,7 +135,11 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   const template = projectTemplateSlug(s.templateSlug);
   const [u] = await db.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
     where id = ${projectId} and owner_id = ${userId} and revision = ${baseRevision} returning revision`) as unknown as { revision: number }[];
-  if (u) return { ok: true, revision: u.revision };
+  if (u) {
+    // template_applied (E-04): 편집기 · Quick Create에서 다른 템플릿으로 바꿔 저장했다 (template 열은 마지막으로 고른 템플릿)
+    if (template && template !== own.template) await recordMedia(userId, 'template_applied', { project: projectId, detail: template });
+    return { ok: true, revision: u.revision };
+  }
   const cur = await loadProjectSnapshot(userId, projectId);
   return cur ? { ok: false, code: 'conflict', current: { revision: cur.revision, snapshot: cur.snapshot } } : { ok: false, code: 'not_found' };
 }

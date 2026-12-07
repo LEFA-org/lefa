@@ -16,6 +16,7 @@ import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
 import { ProjectFiles } from '@/components/media/ProjectFiles';
 import { apiClientLoader } from '@/lib/api';
+import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -34,6 +35,7 @@ const modelLine = (t: T, p: ProjectDetail) => !p.model ? null
 
 export default function MediaProject() {
   const { project: p, state, works, workShared } = useLoaderData<typeof clientLoader>();
+  useMediaOpened(p.id); // 퍼널: 열기 · 다시 열기
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
   const [pick, setPick] = useState(works[0]?.id ?? ''); const [linking, setLinking] = useState(false);

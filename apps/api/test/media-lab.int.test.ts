@@ -1,7 +1,7 @@
 // Media Lab (S2 · MED-01 ~ 07 · GLB-07) 통합 테스트 (lefa_test DB, 실제 웹 경로 /api/rpc/media · /api/load):
 // 시작 → 끝 = 이번 달에 셈, 실패 · 취소 · 끊김은 세지 않음, 같은 토큰 다시 쓰기 · 동시에 여러 번 시작 · 남의 작업 · 남의 작품 · 한도 넘기기를 서버가 막는다,
 // "Try again"(retryMedia)은 같은 설정으로 새 작업 — 두 번 눌러도 하나, 한도는 그대로,
-// 로그인 없는 샘플 체험은 샘플 작품만 · 하루 횟수, media_rendered · media_downloaded는 서버가 한 번씩 남긴다
+// 로그인 없는 샘플 체험은 샘플 작품만 · 하루 횟수, render_requested · render_succeeded(0059 전 media_rendered) · render_failed · media_downloaded는 서버가 한 번씩 남긴다
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,7 +34,7 @@ describe.skipIf(!url)('media lab', () => {
   const finish = (as: Who, token: string, format = 'png') => rpc('finishMedia', [token, { format, width: 1080, height: 1350, bytes: 123456 }], as);
   const jobs = (u: Who) => db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.userId, u.id));
   const usage = async (u: Who) => (await load('studio-media', '/studio/media', {}, u)).data.usage as { image: { used: number; limit: number }; video: { used: number; limit: number } };
-  const events = (u: Who, kind: 'media_rendered' | 'media_downloaded') => db.select().from(t.analyticsEvents).where(o.and(o.eq(t.analyticsEvents.kind, kind), o.eq(t.analyticsEvents.ownerId, u.id)));
+  const events = (u: Who, kind: 'render_requested' | 'render_succeeded' | 'render_failed' | 'media_downloaded') => db.select().from(t.analyticsEvents).where(o.and(o.eq(t.analyticsEvents.kind, kind), o.eq(t.analyticsEvents.ownerId, u.id))).orderBy(t.analyticsEvents.id); // .at(-1) = 마지막에 남긴 것
 
   beforeAll(async () => {
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-media-'));
@@ -262,15 +262,17 @@ describe.skipIf(!url)('media lab', () => {
     expect((await load('studio-media', '/studio/media', {}, who.b)).data.jobs).toEqual([]);
   });
 
-  it('records media_rendered when a job finishes and media_downloaded on download — not for failures', async () => {
-    const before = (await events(who.a, 'media_rendered')).length;
+  it('records render_requested on start, render_succeeded when a job finishes, render_failed with a code, and media_downloaded on download', async () => {
+    const before = (await events(who.a, 'render_succeeded')).length; const asked = (await events(who.a, 'render_requested')).length;
     const s = await start(who.a);
     await finish(who.a, s.token);
     const f = await start(who.a);
     await rpc('failMedia', [f.token, 'x'], who.a);
-    const rendered = await events(who.a, 'media_rendered');
+    const rendered = await events(who.a, 'render_succeeded');
     expect(rendered).toHaveLength(before + 1);
-    expect(rendered.at(-1)).toMatchObject({ targetKind: 'project', targetId: proj.model, detail: 'png' });
+    expect(rendered.at(-1)).toMatchObject({ targetKind: 'project', targetId: proj.model, detail: 'png', linkId: s.jobId });
+    expect(await events(who.a, 'render_requested')).toHaveLength(asked + 2);
+    expect((await events(who.a, 'render_failed')).at(-1)).toMatchObject({ targetId: proj.model, detail: 'other', linkId: f.jobId });
     expect(await rpc('mediaDownloaded', [s.jobId], who.a)).toEqual({ ok: true });
     expect(await rpc('mediaDownloaded', [f.jobId], who.a)).toMatchObject({ code: 'gone' }); // 실패한 것은 내려받을 것이 없다
     expect((await events(who.a, 'media_downloaded')).at(-1)).toMatchObject({ targetId: proj.model, detail: 'png' });

@@ -1,5 +1,6 @@
 import { Info } from 'lucide-react';
 import { useLoaderData, useNavigation } from 'react-router';
+import { OpsMediaFunnel } from '@/components/media/OpsMediaFunnel';
 import { Delta, Meter, day } from '@/components/studio/Analytics';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -70,6 +71,7 @@ export default function OpsFunnel() {
         ); })}
       </ol>
       <Sources d={d} />
+      <OpsMediaFunnel m={d.media} days={p.days} />
       <section className="lf-panel lf-stack" style={{ gap: 6 }} aria-labelledby="lf-fun-how">
         <h3 id="lf-fun-how" className="lf-an-h3">{t('How these are counted')}</h3>
         <p className="lf-caption">{t('Lefa counts this itself, with no third-party trackers. IP addresses aren’t stored, and there are no rows about single people here — only totals. Days are in UTC; the comparison is the {n} days just before.', { n: p.days })}</p>

@@ -1,6 +1,7 @@
 // 분석 이벤트에 쓰는 순수 함수 (DB 없음): 봇 판별 · 일 단위 익명 키 · 유입처 정리 · 소량 집계 보호. 정책은 docs/analytics-events.md
 // stats.ts(page_views)와 같은 봇 정규식 · 소금을 쓴다 — 두 곳이 어긋나 같은 방문을 다르게 세는 일이 없게 여기 한 곳에 둔다
 import { createHash } from 'node:crypto';
+import type { AnalyticsClient } from '@lefa/db';
 import { cleanCountry } from './countries';
 
 /** 사람이 아닌 방문: 봇 · 크롤러 · 링크 미리보기 · 헤드리스 브라우저 */
@@ -55,6 +56,19 @@ export function attribution(a: { referrer?: unknown; utmSource?: unknown; utmMed
 }
 /** CF-IPCountry 같은 헤더 값 → ISO-2. 모르는 값(XX · T1 · 빈 값)은 null */
 export const countryOf = (v: string | null | undefined): string | null => cleanCountry(v?.trim());
+
+// ── 기기 · 브라우저 묶음 (0059 · N-13) ──
+/**
+ * 브라우저 정보 → 거친 묶음 하나 (기기 3 × 브라우저 6 = 18가지, ANALYTICS_CLIENTS). 버전 · 운영체제 · 화면 크기는 보지 않는다 — 사람을 가려내는 데 쓸 수 없을 만큼 거칠게.
+ * 렌더 · 미리보기 이벤트에만 남는다 (어떤 브라우저에서 내보내기가 실패하는지). 원문은 저장하지 않는다. iPad의 데스크톱 모드는 Mac Safari와 같아 desktop으로 묶인다
+ */
+export function clientClass(ua: string | null | undefined): AnalyticsClient | null {
+  if (!ua) return null;
+  const device = /iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ? 'tablet' : /Mobi|iPhone|iPod|Android/i.test(ua) ? 'phone' : 'desktop';
+  const browser = /Edg(e|A|iOS)?\//.test(ua) ? 'edge' : /SamsungBrowser\//.test(ua) ? 'samsung' : /Firefox\/|FxiOS\//.test(ua) ? 'firefox'
+    : /Chrome\/|CriOS\/|Chromium\//.test(ua) ? 'chrome' : /Safari\//.test(ua) ? 'safari' : 'other';
+  return `${device}-${browser}`;
+}
 
 // ── 소량 집계 보호 ──
 /**

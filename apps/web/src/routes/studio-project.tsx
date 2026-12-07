@@ -29,6 +29,7 @@ import { studioTitle } from '@/lib/meta';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Tag } from '@/ui';
 import { viewerRef } from '@api/lib/view';
+import { sendMediaEvent } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
 import type { load } from '@api/loaders/studio-project';
@@ -241,7 +242,7 @@ export default function EditProject() {
           <Tag color="neutral" dot={false} className="lf-hide-mobile">{published ? t(p.visibility === 'unlisted' ? 'Link-only' : 'Public') : t('Private')}</Tag>
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
           {/* Media Lab v2 (켜져 있을 때): 이 작품으로 영상 프로젝트 만들기 (?source=work&work=) */}
-          {mediaV2 && <span className="lf-hide-mobile"><LinkButton href={`/studio/media/new?source=work&work=${p.id}`} size="sm" icon={<Clapperboard size={16} />}>{t('Make a video')}</LinkButton></span>}
+          {mediaV2 && <span className="lf-hide-mobile"><LinkButton href={`/studio/media/new?source=work&work=${p.id}`} onClick={() => sendMediaEvent('media_entry_clicked', { entry: 'work_editor' })} size="sm" icon={<Clapperboard size={16} />}>{t('Make a video')}</LinkButton></span>}
         </div>
       </div>
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}

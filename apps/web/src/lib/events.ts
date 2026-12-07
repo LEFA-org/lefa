@@ -1,5 +1,7 @@
 // 브라우저가 남기는 분석 이벤트 (POST /api/events · docs/analytics-events.md). 유입처는 지금 주소의 utm_* 와 document.referrer —
 // 서버가 호스트만 남기고 정리한다. 세지 못해도 화면은 그대로: 기다리지도, 던지지도 않는다 (봇 · 본인 · 하루 한 번은 서버가 거른다)
+import { useEffect } from 'react';
+
 export type ShareTarget = { kind: 'project' | 'post' | 'profile'; id: string };
 // parts_exported: 공개 작품 페이지 Parts의 내려받기 (PT07) — detail은 'xml'(BrickLink Wanted List) · 'csv'
 type ClientEvent = { kind: 'landing_view' } | { kind: 'share_clicked'; target: ShareTarget; detail: 'copy-link' | 'native' | 'card' } | { kind: 'parts_exported'; target: ShareTarget; detail: 'xml' | 'csv' };
@@ -11,6 +13,31 @@ export function sendEvent(e: ClientEvent) {
     const body = { ...e, referrer: document.referrer || undefined, utm_source: utm('source'), utm_medium: utm('medium'), utm_campaign: utm('campaign') };
     void fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
   } catch { /* 세지 못해도 간다 */ }
+}
+
+// ── Media Lab 퍼널 (0059 · lib/media-events): 브라우저에만 있는 일만 — 열기 · "Make a video"를 누른 곳 · 미리보기 재생 · 다시 열기.
+// 만들기 · 파일 · 템플릿 · 렌더는 서버가 남긴다. 프로젝트는 주어지지 않으면 지금 주소(/studio/media/projects/:id/…)에서 읽는다.
+// 하루 한 번만 세는 것(열기 · 미리보기 · 다시 열기)은 이 탭에서도 한 번만 보낸다 — 재생을 누를 때마다 요청하지 않게
+export type MediaEntry = 'work_page' | 'work_editor' | 'hub';
+type MediaBeacon = 'media_opened' | 'preview_played' | 'project_reopened' | 'media_entry_clicked';
+const sentToday = new Set<string>();
+const projectInPath = () => /^\/studio\/media\/projects\/([0-9a-f-]{36})(\/|$)/i.exec(typeof location === 'undefined' ? '' : location.pathname)?.[1] ?? null;
+export function sendMediaEvent(kind: MediaBeacon, o: { project?: string | null; entry?: MediaEntry } = {}) {
+  try {
+    const project = kind === 'preview_played' || kind === 'project_reopened' ? o.project ?? projectInPath() : null;
+    if ((kind === 'preview_played' || kind === 'project_reopened') && !project) return;
+    if (kind !== 'media_entry_clicked') {
+      const key = `${new Date().toISOString().slice(0, 10)}:${kind}:${project ?? ''}`;
+      if (sentToday.has(key)) return;
+      sentToday.add(key);
+    }
+    const body = { kind, ...(project ? { target: { kind: 'media_project', id: project } } : {}), ...(kind === 'media_entry_clicked' ? { detail: o.entry } : {}) };
+    void fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
+  } catch { /* 세지 못해도 간다 */ }
+}
+/** Media Lab 화면을 열었다 (하루 한 번) — 프로젝트 화면이면 다시 열기도 (만든 날이 오늘보다 앞인지는 서버가 본다) */
+export function useMediaOpened(project?: string | null) {
+  useEffect(() => { sendMediaEvent('media_opened'); if (project) sendMediaEvent('project_reopened', { project }); }, [project]);
 }
 
 /** 지금 주소의 utm_* 를 다른 주소(가입 화면)로 넘긴다 — 가입이 어디서 왔는지 세게 */

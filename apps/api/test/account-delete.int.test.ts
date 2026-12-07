@@ -86,6 +86,9 @@ describe.skipIf(!url)('deleting an account', () => {
     // 거절된 Sync: 내 작품에 붙은 것 · 계정에 붙은 것 (0053)
     await db.insert(t.refusedSyncs).values([{ userId: ana.id, projectId: p!.id, reason: 'base_conflict', base: 1, latest: 2, device: 'Litor on Ana' },
       { userId: ana.id, reason: 'not_found', device: 'Litor on Ana' }]);
+    // Media Lab 퍼널 이벤트 (0059): 내가 한 일은 지우고, 남이 내 작품을 본 조회 같은 것은 이 단계에서 건드리지 않는다
+    await db.insert(t.analyticsEvents).values([{ kind: 'media_opened', ownerId: ana.id, day: '2026-12-01', visitor: `del-mo-${stamp}` }, { kind: 'render_failed', ownerId: ana.id, day: '2026-12-01', detail: 'render_oom', client: 'phone-safari' },
+      { kind: 'media_opened', ownerId: ben.id, day: '2026-12-01', visitor: `del-mo-ben-${stamp}` }]);
 
     expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', true])).toMatchObject({ ok: true });
 
@@ -110,6 +113,9 @@ describe.skipIf(!url)('deleting an account', () => {
     expect(await db.select().from(t.inviteSignups).where(o.eq(t.inviteSignups.userId, ana.id))).toHaveLength(0);
     expect(await db.select().from(t.inviteLinks).where(o.eq(t.inviteLinks.id, bens!.id))).toHaveLength(1); // 남의 링크는 남는다
     expect(await db.select().from(t.refusedSyncs).where(o.eq(t.refusedSyncs.userId, ana.id))).toHaveLength(0);
+    const mediaEvents = (id: string) => db.select().from(t.analyticsEvents).where(o.and(o.eq(t.analyticsEvents.ownerId, id), o.inArray(t.analyticsEvents.kind, [...t.MEDIA_LAB_EVENT_KINDS])));
+    expect(await mediaEvents(ana.id)).toHaveLength(0);
+    expect(await mediaEvents(ben.id)).toHaveLength(1);
     // 주문: 남지만 받는 사람 · 연락처 · 주소는 가린다. 결제 전 주문은 취소
     const orders = await db.select().from(t.customerOrders).where(o.eq(t.customerOrders.buyerId, ana.id));
     expect(orders.find((x) => x.id === done.id)).toMatchObject({ state: 'delivered', shipName: 'Deleted account', shipPhone: '', shipAddress: '', totalKrw: 4000 });

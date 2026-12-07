@@ -1,0 +1,16 @@
+/* Ops › Funnel · Media Lab (W2-1 · E-18 · N-13). 색은 Ultima 토큰만 (라이트 · 다크 둘 다). 사이트 퍼널(.lf-fun-*)의 모양을 그대로 쓰고 칸 수만 바꾼다 */
+.lf-fw2a { gap: 16px; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
+.lf-fw2a-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.lf-fw2a-title { font-size: 17px; line-height: 24px; }
+.lf-fw2a-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lf-fw2a-num { font-size: 26px; line-height: 32px; }
+.lf-fw2a-drop { margin: 0; }
+.lf-fw2a-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.lf-fw2a-kpis .lf-an-kpi__num { font-size: 24px; line-height: 30px; }
+.lf-fw2a-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.lf-fw2a-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .lf-fw2a-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .lf-fw2a-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lf-fw2a-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .lf-fw2a-steps, .lf-fw2a-kpis { grid-template-columns: minmax(0, 1fr); } }
+/* 손가락으로 누르는 화면: 날/주 고르기도 44px */
+@media (pointer: coarse) { .lf-fw2a .ult-segmented button { min-height: 44px; } }

@@ -14,6 +14,7 @@ import { db } from './db';
 import { rateLimited, requestIp } from './limits';
 import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, sampleCredit, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
 import { countsTowardLimit, mediaUsage, usedThisMonth, type MediaUsage } from './media-limits';
+import { recordMedia, renderFailCode } from './media-events';
 import { mediaV2On } from './media-v2';
 import { mediaUrl } from './storage';
 import { projectPublic, projectReachable, studioWork } from './visibility';
@@ -85,7 +86,7 @@ export type ReserveResult = { ok: true; jobId: string; token: string; usage: Med
 /** 자리 잡기 (startJob · Media Lab v2 내보내기가 같이 쓴다): 잠금 → 끊긴 것 정리 → 한 번에 하나 · 이번 달 한도 → 줄 + 일회용 토큰 */
 export async function reserveJob(userId: string, v: { projectId: string | null; revisionId: string | null; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; settings: Record<string, unknown>; mediaProjectId: string | null }): Promise<ReserveResult> {
   const token = randomBytes(24).toString('base64url');
-  return db.transaction(async (tx) => {
+  const r = await db.transaction(async (tx) => {
     // 같은 사람의 시작은 한 줄로 — 동시에 눌러도 한도 · "한 번에 하나"를 넘지 않는다
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`media:${userId}`}, 0))`);
     await sweep(userId, tx);
@@ -98,6 +99,9 @@ export async function reserveJob(userId: string, v: { projectId: string | null; 
     const [job] = await tx.insert(mediaJobs).values({ userId, projectId: v.projectId, revisionId: v.revisionId, kind: v.kind, format: v.format, aspect: v.aspect, settings: v.settings, tokenHash: hash(token), mediaProjectId: v.mediaProjectId }).returning({ id: mediaJobs.id });
     return { ok: true as const, jobId: job!.id, token, usage: { ...usage, used: usage.used + 1 } };
   });
+  // render_requested (E-06): 자리를 잡은 것 — 다시 하기(Try again)도 새 요청이다. 형식 · 작업 id · 기기 묶음만
+  if ('ok' in r) await recordMedia(userId, 'render_requested', { project: v.mediaProjectId, work: v.projectId, detail: v.format, jobId: r.jobId });
+  return r;
 }
 
 /** "Try again": 실패 · 끊김 · 취소된 작업과 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업을 시작한다.
@@ -145,7 +149,7 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
   const j = await live(userId, token);
   if (j?.status !== 'rendering') return why(j);
   const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= max ? v : null);
-  const [job] = await db.execute(sql`select kind, format, project_id from media_jobs where id = ${j.id}`) as unknown as { kind: MediaKind; format: MediaFormat; project_id: string | null }[];
+  const [job] = await db.execute(sql`select kind, format, project_id, media_project_id from media_jobs where id = ${j.id}`) as unknown as { kind: MediaKind; format: MediaFormat; project_id: string | null; media_project_id: string | null }[];
   // 영상은 시작할 때 고른 MP4 대신 WebM이 나올 수 있다 (이 브라우저가 MP4를 못 만들 때) — 같은 종류의 형식만 받는다
   const format = isFormat(out?.format) && formatFits(job!.kind, out.format) ? out.format : null;
   if (!format) return { error: 'That file type doesn’t match what you’re making.', code: 'bad_input' };
@@ -153,7 +157,8 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
     update media_jobs set status = 'ready', progress = 100, finished_at = now(), format = ${format}, width = ${int(out.width, 8192)}, height = ${int(out.height, 8192)}, bytes = ${int(out.bytes, 2_000_000_000)}
     where id = ${j.id} and status = 'rendering' and heartbeat_at > now() - ${STALE()} returning id`) as unknown as unknown[];
   if (!r.length) return why(await live(userId, token));
-  await recordEvent({ kind: 'media_rendered', ownerId: userId, viewerId: userId, target: job!.project_id ? { kind: 'project', id: job!.project_id } : null, detail: format });
+  // render_succeeded (E-07, 0059 전에는 media_rendered — 퍼널이 둘을 같이 센다)
+  await recordMedia(userId, 'render_succeeded', { project: job!.media_project_id, work: job!.project_id, detail: format, jobId: j.id });
   return { ok: true };
 }
 
@@ -162,7 +167,9 @@ export async function failJob(userId: string, token: unknown, reason: unknown): 
   const j = await live(userId, token);
   if (j?.status !== 'rendering') return why(j);
   const msg = typeof reason === 'string' ? reason.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : null; // NUL은 DB가 받지 않는다
-  await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering'`);
+  const [f] = await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering' returning project_id, media_project_id`) as unknown as { project_id: string | null; media_project_id: string | null }[];
+  // render_failed (E-08): 사유 원문이 아니라 묶은 코드만 (UNSUPPORTED_CODEC · RENDER_OOM … 아니면 other)
+  if (f) await recordMedia(userId, 'render_failed', { project: f.media_project_id, work: f.project_id, detail: renderFailCode(msg), jobId: j.id });
   return { ok: true };
 }
 

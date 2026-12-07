@@ -414,6 +414,13 @@
       "when": 1796563946417,
       "tag": "0058_media_lab_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796601078149,
+      "tag": "0059_analytics_media",
+      "breakpoints": true
     }
   ]
 }
