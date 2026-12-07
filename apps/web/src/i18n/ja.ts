@@ -79,3 +79,6 @@ Object.assign(ja, mediaDirector);
 // Media Lab v2 映像の品質チェック
 import { mediaCheck } from './ja/media-check';
 Object.assign(ja, mediaCheck);
+// Media Lab v2 エンディングカード・正直さのルール
+import { mediaEnding } from './ja/media-ending';
+Object.assign(ja, mediaEnding);

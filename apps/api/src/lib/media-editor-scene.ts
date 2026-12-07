@@ -114,7 +114,8 @@ export function placeNewMedia(s: ProjectSnapshot, list: { id: string; kind: 'ima
 // ── 템플릿의 모습 (이 장면만) ──
 /** 템플릿이 이 자리(같은 순번, 장면이 더 많으면 돌아가며)에 쓰는 장면 — 배경 · 카메라 움직임 · 전환의 출처 */
 function templateScene(s: ProjectSnapshot, index: number, slug: MediaTemplateSlug): Scene {
-  const built = buildProjectFromTemplate(slug, { aspect: s.aspect, fps: s.fps, hasModel: true, modelAssetId: 'model' }).snapshot;
+  // 템플릿 본래의 장면 목록 (조립 장면 하나 — 단계가 없을 때의 외관 몽타주 컷으로 나뉘지 않게)
+  const built = buildProjectFromTemplate(slug, { aspect: s.aspect, fps: s.fps, hasModel: true, modelAssetId: 'model', hasBuildSteps: true }).snapshot;
   const list = sortedScenes(built.scenes);
   return list[index % list.length]!;
 }

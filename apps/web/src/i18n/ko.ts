@@ -79,3 +79,6 @@ Object.assign(ko, mediaDirector);
 // Media Lab v2 영상 품질 점검
 import { mediaCheck } from './ko/media-check';
 Object.assign(ko, mediaCheck);
+// Media Lab v2 엔딩 카드 · 정직 규칙
+import { mediaEnding } from './ko/media-ending';
+Object.assign(ko, mediaEnding);

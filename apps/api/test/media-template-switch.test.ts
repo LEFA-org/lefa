@@ -7,7 +7,8 @@ import {
 } from '../src/lib/media-scene';
 
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
-const cinematic = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira' }).snapshot;
+// 단계 없는 모델의 조립 장면은 기본이 외관 몽타주(장면 수가 바뀐다) — 배경 규칙만 보려고 보여주기용 조립(장면 셋)으로
+const cinematic = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira', visualBuild: true }).snapshot;
 const bgs = (s: ProjectSnapshot) => sortedScenes(s.scenes).map((sc) => sc.environment.background);
 const colors = (s: ProjectSnapshot) => Object.fromEntries(s.tracks.flatMap((t) => t.clips).filter((c) => c.textStyle).map((c) => [c.id, c.textStyle!.color]));
 const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); if (!v.ok) throw new Error(JSON.stringify(v.issues.slice(0, 3))); };
@@ -22,7 +23,7 @@ describe('switching templates and the background', () => {
     expect(r.kept).not.toContain('background');
     expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'background']);
     // 흰 글자가 밝은 배경에 남지 않는다
-    expect(Object.values(colors(r.snapshot))).toEqual(['#161616', '#161616', '#161616']);
+    expect(Object.values(colors(r.snapshot))).toEqual(['#161616', '#161616', '#161616', '#161616']); // 제목 둘 · 둘째 줄 · 엔딩의 작품 주소 줄
     // 글자 자체는 그대로
     expect(r.snapshot.tracks.flatMap((t) => t.clips.map((c) => c.id))).toEqual(s.tracks.flatMap((t) => t.clips.map((c) => c.id)));
   });
@@ -50,7 +51,7 @@ describe('switching templates and the background', () => {
     expect(bgs(toLight.snapshot)).toEqual(['brick_red', 'brick_red', 'brick_red']);
     expect(Object.values(colors(toLight.snapshot)).every((c) => c === '#ffffff')).toBe(true);
 
-    const light = buildProjectFromTemplate('satisfying-build', { aspect: '1:1', hasModel: true, title: 'Moon base' }).snapshot;
+    const light = buildProjectFromTemplate('satisfying-build', { aspect: '1:1', hasModel: true, title: 'Moon base', visualBuild: true }).snapshot;
     const mine = take(setBackground(light, 'studio_dark'));
     const toPaper = applyTemplate(mine, 'instructions-promo-light', 'keep-content');
     expect(bgs(toPaper.snapshot)).toEqual(['studio_dark', 'studio_dark', 'studio_dark']);

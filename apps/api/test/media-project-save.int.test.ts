@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { addScene, mergeConflict, setSceneDuration, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
+import { withWorkLink } from '../src/lib/media-scene/ending';
 import { initialSnapshot, sceneTemplateSlug } from '../src/lib/media-project-save';
 
 const url = process.env.DATABASE_URL_TEST;
@@ -25,7 +26,8 @@ describe('initial snapshot (pure)', () => {
     const s = initialSnapshot({ project: project(), modelAssetId: '00000000-0000-4000-8000-000000000001', creator: 'Mira' });
     expect(validateSnapshot(s).ok).toBe(true);
     expect(s.templateSlug).toBe('cinematic-reveal');
-    expect(s.scenes.map((x) => x.name)).toEqual(['Orbit', 'Assembly', 'Reveal']);
+    // 단계 없는 모델: 조립 장면 대신 외관 몽타주 (영상 연출 3.5 — 7초를 4초 이하 두 컷으로)
+    expect(s.scenes.map((x) => x.name)).toEqual(['Orbit', 'Exterior', 'Exterior', 'Reveal']);
     expect(s.work).toMatchObject({ title: 'Elephant', creator: 'Mira', partCount: 61 });
     expect(s.durationFrames).toBe(20 * s.fps);
   });
@@ -124,7 +126,7 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       const c = (await save(id, tabB, 1)).data;
       expect(c).toMatchObject({ ok: false, code: 'conflict', current: { revision: 2 } });
       expect(c.current.snapshot.scenes).toHaveLength(4);
-      expect((await row(id)).snapshot).toEqual(tabA);
+      expect((await row(id)).snapshot).toEqual(withWorkLink(tabA, null)); // 작품 페이지 주소는 저장하지 않는다 (불러올 때 넣는다)
       // 편집기의 판단: 내용이 다르면 충돌(최신 받기 / 복제로)
       expect(mergeConflict({ baseRevision: 1, snapshot: tabB, dirty: true }, c.current)).toMatchObject({ kind: 'conflict', choices: ['use-latest', 'save-as-copy'] });
     });
@@ -217,7 +219,7 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       expect(kept).toMatchObject({ ok: true });
       const k = await load(kept.id, who.a);
       expect(k.data.snapshot.scenes).toHaveLength(mine.scenes.length);
-      expect((await row(id)).snapshot).toEqual(snap); // 원래 프로젝트는 그대로
+      expect((await row(id)).snapshot).toEqual(withWorkLink(snap, null)); // 원래 프로젝트는 그대로 (작품 페이지 주소는 저장하지 않는다)
     });
 
     it('remembers which editor opens the project without touching the revision; copies keep it', async () => {

@@ -4,7 +4,8 @@
 //  - 컷마다 목적(intent) 하나 · 카메라 움직임 하나 · 하드 컷. 디테일 컷에는 글자를 올리지 않는다 (문서 2장)
 //  - 조립 소개(C)는 실제 단계가 있을 때만 — 순서를 만들지 않는다. 기능 시연(B)은 관절 데이터가 없어 작품 공개(A)로 대신한다
 //  - 계획은 direction.shots, 고른 디테일은 direction.poi로 스냅샷에 남는다 — 장면은 늘 그렇듯 고칠 수 있고, 디테일 켜기 · 끄기 · 바꾸기는 그 장면만 다시 만든다
-import { DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
+import { DIRECTION_CONFIG, DIRECTOR_CONFIG, ENDING_CONFIG } from '../media-direction-config';
+import { protectLast } from './ending';
 import { boundsSphere, cameraAt, cameraPresetKeyframes, length, sub } from './camera';
 import { heroAzimuth, normalizeYaw } from './direction';
 import type { DirectorShot, DirectorSpot, ShotBinding, ShotCheck, ShotIntent, ShotMotion, ShotSlot, ShotYaw } from './director-data';
@@ -252,7 +253,10 @@ export function planShots(facts: ModelFacts | null, purpose: DirectorPurpose, st
   let beats = def.beats.filter((b) => b.spot === undefined || !!spots[b.spot]);
   if (want && !beats.some((b) => b.spot !== undefined)) { beats = FALLBACK; notes.push('no-detail-spots'); }
   const total = secondsToFrames(seconds, o.fps);
-  const lens = split(beats.map((b) => b.seconds), total, minSceneFrames(o.fps));
+  const min = minSceneFrames(o.fps);
+  // 엔딩 카드는 적어도 ENDING_CONFIG 목표 길이까지 (계획 3.5 — 짧은 영상에서도). 다른 컷 최소 길이는 지킨다
+  const split0 = split(beats.map((b) => b.seconds), total, min);
+  const lens = beats.at(-1)?.intent === 'ending' ? protectLast(split0, min, secondsToFrames(ENDING_CONFIG.targetSeconds, o.fps)) : split0;
   let at = 0;
   const shots = beats.map((b, i): DirectorShot => {
     const startFrame = at; at += lens[i]!;

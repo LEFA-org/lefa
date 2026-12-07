@@ -85,7 +85,11 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       expect(d.revision).toBe(3);
       expect(s.templateSlug).toBe('satisfying-build');
       expect(s.work.title).toBe('My own title');
-      expect(s.scenes.map((x) => x.name)).toEqual(['Start', 'Build', 'Spin']);
+      // 단계 없는 모델: 조립 대신 외관 몽타주 (영상 연출 3.5)
+      const names = s.scenes.map((x) => x.name);
+      expect([names[0], names.at(-1)]).toEqual(['Start', 'Spin']);
+      expect(names.slice(1, -1).length).toBeGreaterThan(0);
+      expect(names.slice(1, -1).every((n) => n === 'Exterior')).toBe(true);
       expect(s.scenes[0]!.environment.background).toBe('studio_light');
       // 개요의 revision도 같이 오른다 (이름 바꾸기와 같은 열)
       expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!.revision).toBe(3);

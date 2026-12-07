@@ -18,6 +18,10 @@ import {
 import { addAudioAsset } from './media-scene/audio-edit';
 import { applyBrand } from './media-scene/brand';
 import { directorModelOf } from './media-director-model';
+import { withWorkLink } from './media-scene/ending';
+import { siteHost, workAddress } from './site-host';
+import { projectPublic } from './visibility';
+import { headers } from '../request';
 
 type Exec = Pick<typeof db, 'execute'>;
 type Row = Record<string, unknown>;
@@ -96,17 +100,30 @@ export type LoadedSnapshot = { project: ProjectDetail; snapshot: ProjectSnapshot
   /** 저장된 것이 지금 규칙에 맞지 않을 때(한도가 바뀐 경우 등) 그 이유 — 스냅샷은 그대로 돌려준다 */
   issues: Issue[] };
 
-/** 편집기 · 내보내기 · Quick Create가 읽는 한 곳. 주인만 (아니면 null) */
+/**
+ * 모델 뒤의 공개 작품 주소 (엔딩 카드의 work-link — 계획 3.5): 프로젝트의 3D 모델(첫 모델 파일)이 이 사람의 작품 버전이고 그 작품이 목록에 나오는 공개일 때만.
+ * 비공개 · 초안 · 링크 공개 · 숨김 · 정지 · 샘플(남의 작품) · Media Lab에 올린 모델(숨은 작품 — 공개할 수 없다) · 모델 없음(사진만)은 null — 지어내지 않는다
+ */
+export async function publicWorkLink(projectId: string, userId: string, x: Exec = db): Promise<string | null> {
+  const [r] = await x.execute(sql`select w.id from (select a.revision_id, a.meta from media_project_assets a where a.project_id = ${projectId} and a.kind = 'model' order by a.position limit 1) m
+    join revisions rv on rv.id = m.revision_id join projects w on w.id = rv.project_id
+    where w.owner_id = ${userId} and not coalesce((m.meta->>'sample')::boolean, false) and ${projectPublic('w')}`) as unknown as { id: string }[];
+  return r ? workAddress(siteHost(await headers()), r.id) : null;
+}
+
+/** 편집기 · 내보내기 · Quick Create가 읽는 한 곳. 주인만 (아니면 null). 작품 페이지 주소(work.link)는 저장하지 않고 읽을 때마다 지금 공개 상태로 넣는다 */
 export async function loadProjectSnapshot(userId: string, projectId: unknown, x: Exec = db): Promise<LoadedSnapshot | null> {
   const project = await getProject(userId, projectId, x);
   if (!project) return null;
   const [r] = await x.execute(sql`select snapshot, revision from media_projects where id = ${project.id} and owner_id = ${userId}`) as unknown as Row[];
   if (!r) return null;
   const revision = r.revision as number;
-  if (r.snapshot == null) return { project, snapshot: initialSnapshot(await seedOf(project, userId, x)), revision, stored: false, issues: [] };
+  const link = await publicWorkLink(project.id, userId, x);
+  if (r.snapshot == null) return { project, snapshot: withWorkLink(initialSnapshot(await seedOf(project, userId, x)), link), revision, stored: false, issues: [] };
   // 예전 판(v1)은 지금 판으로 올려서 돌려준다 (DB에는 다음 저장 때 쓴다)
   const v = validateSnapshot(r.snapshot);
-  return { project, snapshot: v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
+  const snapshot = v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot;
+  return { project, snapshot: snapshot?.work ? withWorkLink(snapshot, link) : snapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
 }
 
 export type SaveResult =
@@ -146,8 +163,8 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   if (tooLarge(json)) return invalid('This project is too large to save.');
   const v = validateSnapshot(snapshot);
   if (!v.ok) return { ok: false, code: 'invalid', issues: v.issues };
-  // 예전 판으로 보냈으면(열려 있던 옛 탭) 지금 판으로 올린 것을 쓴다
-  const s = v.snapshot;
+  // 예전 판으로 보냈으면(열려 있던 옛 탭) 지금 판으로 올린 것을 쓴다. 작품 페이지 주소는 저장하지 않는다 (불러올 때 지금 공개 상태로 다시 넣는다)
+  const s = withWorkLink(v.snapshot, null);
   const json1 = s === snapshot ? json : JSON.stringify(s);
   const [own] = await x.execute(sql`select revision, snapshot, template from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
   if (!own) return { ok: false, code: 'not_found' };

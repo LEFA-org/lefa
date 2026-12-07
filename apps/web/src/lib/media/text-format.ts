@@ -9,5 +9,7 @@ export const textFormatter = (t: T): TextFormatter => (v: BindingValue) => {
     case 'part-count': return t.plural(v.count, 'part');
     case 'dimensions': return `${t.num(v.length)} × ${t.num(v.width)} × ${t.num(v.height)} ${v.unit === 'studs' ? t('studs') : v.unit}`;
     case 'build-progress': return t('{pct}% built', { pct: Math.floor(v.fraction * 100) });
+    // 엔딩 카드의 행동 유도 (계획 3.5): 영상은 링크를 걸 수 없어 주소를 글자로 — 다음 줄에
+    case 'work-link': return `${t('View on Lefa')}\n${v.address}`;
   }
 };

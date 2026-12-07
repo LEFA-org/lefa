@@ -28,9 +28,9 @@ const PRESET: Record<TextPresetId, { label: string; hint: string; icon: typeof T
   caption: { label: 'Caption', hint: 'Free text', icon: Type },
 };
 export const BINDING_LABEL: Record<TextBinding, string> = {
-  title: 'Work name', creator: 'Creator name', 'part-count': 'Part count', dimensions: 'Size', 'build-progress': 'Build progress', custom: 'Your own words',
+  title: 'Work name', creator: 'Creator name', 'part-count': 'Part count', dimensions: 'Size', 'build-progress': 'Build progress', 'work-link': 'Work page address', custom: 'Your own words',
 };
-const BINDING_ORDER: TextBinding[] = ['title', 'creator', 'part-count', 'dimensions', 'build-progress', 'custom'];
+const BINDING_ORDER: TextBinding[] = ['title', 'creator', 'part-count', 'dimensions', 'build-progress', 'work-link', 'custom'];
 const PLACE_LABEL: Record<TextPlace, string> = {
   'top-left': 'Top left', 'top-center': 'Top centre', 'top-right': 'Top right', 'middle-left': 'Middle left', 'middle-center': 'Centre', 'middle-right': 'Middle right',
   'bottom-left': 'Bottom left', 'bottom-center': 'Bottom centre', 'bottom-right': 'Bottom right',
@@ -185,6 +185,7 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
           <p id={id('show-hint')} className="lf-caption lf-mle-txt-hint">
             {text.binding === 'custom' ? t('Your own words, only in this video. Empty text isn’t shown.')
               : text.binding === 'build-progress' ? t('Counts up while the model builds. It only shows in scenes with a build-up animation.')
+              : text.binding === 'work-link' ? (missing ? t('Shows the address of your work page once the work is public. Until then the text stays hidden.') : t('The address of your public work page. A video can’t hold a link, so it shows as text.'))
               : text.binding === 'dimensions' ? (sizeSource(s, bounds) === 'typed' ? t('Typed in for this project. Clear the boxes to use the size from the 3D model.') : sizeSource(s, bounds) === 'model' ? t('Measured from the 3D model. Type it in below to change it.') : t('Type the size in below to show it. Until then the text stays hidden.'))
               : missing ? t('This isn’t filled in for your work yet, so the text stays hidden. Pick “Your own words” to write it here.')
               : t('Filled in from your work.')}

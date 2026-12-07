@@ -8,7 +8,7 @@ import {
 } from '../src/lib/media-scene';
 import { gridModel } from './media-scene-fixture';
 
-const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: ['p1'], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812 }).snapshot;
+const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: ['p1'], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812, visualBuild: true }).snapshot; // 보여주기용 조립(장면 셋) — 단계 없는 모델의 기본은 외관 몽타주 (영상 연출 3.5)
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
 const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); if (!v.ok) throw new Error(JSON.stringify(v.issues.slice(0, 3))); return v; };
 const textAt = (s: ProjectSnapshot, frame: number) => evaluate(s, frame)!.overlays.map((o) => o.text);

@@ -9,7 +9,9 @@ export type BindingValue =
   | { binding: 'creator'; text: string }
   | { binding: 'part-count'; count: number }
   | { binding: 'dimensions'; length: number; width: number; height: number; unit: DimensionUnit }
-  | { binding: 'build-progress'; fraction: number };
+  | { binding: 'build-progress'; fraction: number }
+  /** 작품 페이지 주소 (https:// 없이). 영상은 링크를 걸 수 없어 글자로 보인다 — "View on Lefa" 다음 줄에 */
+  | { binding: 'work-link'; address: string };
 /** 화면 언어로 바꾸는 함수 (웹은 t()로 감싼다). 내보내기와 미리보기가 같은 것을 넘겨야 같은 글자가 나온다 */
 export type TextFormatter = (v: BindingValue) => string;
 
@@ -28,6 +30,7 @@ export function bindingValue(text: { binding: TextBinding; content: string }, wo
       return d && d.length > 0 && d.width > 0 && d.height > 0 ? { binding: 'dimensions', length: d.length, width: d.width, height: d.height, unit: d.unit } : null;
     }
     case 'build-progress': return live.assembled === null ? null : { binding: 'build-progress', fraction: Math.max(0, Math.min(1, live.assembled)) };
+    case 'work-link': { const a = s(work.link); return a ? { binding: 'work-link', address: a } : null; }
   }
 }
 
@@ -40,6 +43,7 @@ export const defaultFormat: TextFormatter = (v) => {
     case 'part-count': return `${num(v.count)} ${v.count === 1 ? 'part' : 'parts'}`;
     case 'dimensions': return `${num(v.length)} × ${num(v.width)} × ${num(v.height)} ${v.unit}`;
     case 'build-progress': return `${Math.floor(v.fraction * 100)}% built`;
+    case 'work-link': return `View on Lefa\n${v.address}`;
   }
 };
 
@@ -95,7 +99,7 @@ export function projectModelBounds(s: Pick<ProjectSnapshot, 'scenes' | 'assets'>
 /** 작품 정보 중 지금 보여 줄 수 있는 것 (Inspector가 빈 칸을 "직접 입력"으로 보여 줄 때) */
 export function availableBindings(work: WorkInfo): Record<Exclude<TextBinding, 'custom' | 'build-progress'>, boolean> {
   const has = (b: TextBinding) => bindingValue({ binding: b, content: '' }, work) !== null;
-  return { title: has('title'), creator: has('creator'), 'part-count': has('part-count'), dimensions: has('dimensions') };
+  return { title: has('title'), creator: has('creator'), 'part-count': has('part-count'), dimensions: has('dimensions'), 'work-link': has('work-link') };
 }
 
 /**

@@ -1,0 +1,56 @@
+// 엔딩 카드 (계획 3.5 · 문서 3장 "엔딩 2~3초 이상, CTA 한 개" · 5장 레시피의 마지막 컷): 작품 이름 · 만든 이 · 행동 유도 하나.
+// 행동 유도는 작품 페이지 주소(work-link 바인딩 — 영상은 링크를 걸 수 없어 글자로)이고, 사람이 쓴 행동 유도("Where to get it" · 브랜드의 끝맺는 말)가
+// 같은 때 보이면 주소 줄이 물러난다 — 한 화면에 행동 유도는 하나 (품질 점검 ending 규칙과 같은 판단). 순수 — 미리보기 · 내보내기 · 점검이 같이 쓴다
+import type { ProjectSnapshot, Track } from './schema';
+
+/** 템플릿이 만든 엔딩의 행동 유도 트랙 (작품 페이지 주소 줄 또는 사람이 쓴 "Where to get it") */
+export const CTA_TRACK = 'track-text-cta';
+
+/** 행동을 부르는 글자 (엔딩의 CTA 개수 · 주소 줄이 물러날지): 주소 · @이름 · 흔한 동사 */
+const CTA = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|pics|net|org|io|co|kr|jp)\b|@\w|\b(view|visit|follow|subscribe|shop|buy|order|download|watch|see more|learn more|check out|get it|link in bio)\b|보러|구독|팔로우|링크|구매|フォロー|リンク|チェック|購入)/i;
+export const isCallToAction = (text: string) => CTA.test(text);
+
+const yielded = new WeakMap<Track[], Set<string>>();
+/**
+ * 물러나는 주소 줄 (클립 id): 숨기지 않은 글자 트랙에서 같은 때 보이는 "직접 쓴 글"이 행동 유도이면 주소 줄은 보이지 않는다.
+ * 사람이 쓴 말이 이긴다 — 템플릿의 "Where to get it" · 브랜드의 끝맺는 말 · 손잡이(@이름). 같은 tracks면 같은 결과 (기억한다)
+ */
+export function yieldedLinks(s: Pick<ProjectSnapshot, 'tracks'>): Set<string> {
+  const hit = yielded.get(s.tracks); if (hit) return hit;
+  const out = new Set<string>();
+  const texts = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips);
+  const links = texts.filter((c) => c.text?.binding === 'work-link');
+  if (links.length) {
+    const ctas = texts.filter((c) => c.text?.binding === 'custom' && !!c.text.content.trim() && isCallToAction(c.text.content));
+    for (const l of links) if (ctas.some((c) => c.startFrame < l.startFrame + l.durationFrames && l.startFrame < c.startFrame + c.durationFrames)) out.add(l.id);
+  }
+  yielded.set(s.tracks, out);
+  return out;
+}
+
+/**
+ * 작품 페이지 주소를 넣거나(공개한 작품이 있을 때 — 서버가 불러올 때) 뺀다(null — 저장할 때 · 공개하지 않은 작품).
+ * 바뀌는 것이 없으면 같은 객체 — 주소가 없는 예전 스냅샷은 그대로다
+ */
+export function withWorkLink<S extends Pick<ProjectSnapshot, 'work'>>(s: S, link: string | null): S {
+  if (link) return s.work.link === link ? s : { ...s, work: { ...s.work, link } };
+  if (!('link' in s.work)) return s;
+  const { link: _gone, ...work } = s.work; void _gone;
+  return { ...s, work };
+}
+
+/**
+ * 장면 길이(프레임) 목록에서 마지막 장면을 want 프레임까지 늘린다 — 다른 장면 중 가장 긴 것에서 한 프레임씩, 장면 최소 길이(min)는 지킨다.
+ * 합은 그대로. 이미 길면 그대로 (같은 배열)
+ */
+export function protectLast(frames: number[], min: number, want: number): number[] {
+  if (frames.length < 2 || frames.at(-1)! >= want) return frames;
+  const out = [...frames]; const last = out.length - 1;
+  while (out[last]! < want) {
+    let j = -1;
+    for (let i = 0; i < last; i++) if (out[i]! > min && (j < 0 || out[i]! > out[j]!)) j = i;
+    if (j < 0) break;
+    out[j]!--; out[last]!++;
+  }
+  return out;
+}

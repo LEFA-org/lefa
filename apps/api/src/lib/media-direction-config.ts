@@ -143,3 +143,27 @@ export const CHECK_CONFIG = {
   /** 브라우저 표본 프레임 (내보내기 화면): 최대 장수 · 너비(px) · 같은 색으로 보는 차이(0..255) · 모델이 있다고 보는 알파. TBD */
   sample: { maxFrames: 6, width: 160, blankTolerance: 4, alphaMin: 24 },
 } as const;
+
+// 엔딩 카드와 정직 규칙 (계획 3.5 · 문서 3장 "엔딩 2~3초 이상, CTA 한 개" · 6장 결정 1 — media-scene/ending.ts · templates.ts). 모두 TBD = 사람이 정하지 않은 임시값
+export const ENDING_CONFIG = {
+  /** 마지막 장면(엔딩 카드)의 길이 (초): 적어도 min, 전체 길이가 허락하면 target까지 다른 장면에서 빌린다 (장면 최소 길이는 그대로). 엔딩 글자도 적어도 min초 보인다. TBD */
+  minSeconds: CHECK_CONFIG.ending.minSeconds, targetSeconds: 2.5,
+  /** 작품 페이지 주소 줄의 줄 수 ("View on Lefa" 한 줄 + 주소 — 좁은 비율은 주소가 두 줄). 둘째 줄 글자 크기로. TBD */
+  linkLines: 3,
+  /**
+   * 행동 유도가 보이는 엔딩 카드에서 모델이 안전영역을 채우는 비율의 아래 기준 (점검 · 측정). 이름 · 만든 이 · 주소 줄(다섯 줄)이 아래를 차지해
+   * 16:9 · 1:1에서는 DIRECTION_CONFIG.fill.min(0.70)까지 키울 수 없다 — 잰 값 0.55~0.65. TBD (사람이 보고 정할 것)
+   */
+  minFill: 0.5,
+  /** 실제 조립 단계가 없을 때 조립 장면 대신 보이는 외관 몽타주: 컷 하나의 최대 길이 (초 — 점검의 "글자 없는 장면" 기준과 같다), 컷마다 보는 쪽 · 고도 (도). TBD */
+  montage: {
+    maxShotSeconds: CHECK_CONFIG.rhythm.moodMaxSeconds,
+    /** yaw = 영웅 각도에서 돌리는 각 (정면 3/4 · 반대쪽 3/4 · 뒤쪽 3/4 · 영웅), elevationDeg = 고도, turn = 도는 쪽 */
+    shots: [
+      { yaw: -DIRECTION_CONFIG.heroOffsetDeg, elevationDeg: 8, turn: 1 },
+      { yaw: -2 * DIRECTION_CONFIG.heroOffsetDeg, elevationDeg: 32, turn: -1 },
+      { yaw: 180 - 2 * DIRECTION_CONFIG.heroOffsetDeg, elevationDeg: 14, turn: 1 },
+      { yaw: 0, elevationDeg: 38, turn: -1 },
+    ],
+  },
+} as const;
