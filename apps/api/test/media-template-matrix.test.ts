@@ -225,6 +225,18 @@ describe('template matrix', () => {
     }
   });
 
+  it('photo-only projects cut long scenes into more of the photos and never show one photo twice in a row', () => {
+    for (const slug of SLUGS.filter((x) => !MEDIA_TEMPLATES.find((t) => t.slug === x)!.director)) for (const k of [KINDS[10]!, KINDS[11]!]) {
+      const s = build(slug, k, '9:16', 20).snapshot;
+      const refs = sortedScenes(s.scenes).map((sc) => sc.assetRefs[0]);
+      expect(refs.every((r, i) => !i || r !== refs[i - 1]), `${slug} ${k.id} ${refs.join(' ')}`).toBe(true);
+      sortedScenes(s.scenes).slice(0, -1).forEach((sc) => { if (!sceneTextBoxes(s, sc, null).length) expect(sc.durationFrames, `${slug} ${k.id} ${sc.name}`).toBeLessThanOrEqual(4 * FPS); });
+    }
+    expect(new Set(build('satisfying-build', KINDS[10]!, '9:16', 20).snapshot.scenes.map((sc) => sc.assetRefs[0])).size).toBeGreaterThanOrEqual(6);
+    // 사진 한 장이면 나누지 않는다 (같은 사진을 잘라 붙이지 않는다)
+    expect(build('satisfying-build', KINDS[9]!, '9:16', 20).snapshot.scenes).toHaveLength(3);
+  });
+
   it('a director recipe shorter than its cuts still gives every cut one second', () => {
     for (const slug of ['hero-reveal', 'gallery-walk', 'assembly-preview', 'detail-shorts'] as const) {
       const s = build(slug, KINDS[0]!, '9:16', 3).snapshot;

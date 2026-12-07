@@ -55,7 +55,9 @@ export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
 }
 
 function templateSnapshot({ project: p, modelAssetId, creator, model }: SnapshotSeed): ProjectSnapshot {
-  const hasModel = !!modelAssetId && p.model?.state === 'ready';
+  // 변환 중인 모델도 템플릿의 3D 장면에 넣는다 — 미리보기는 "아직 준비되지 않았어요"를 보이고 내보내기는 변환을 기다린다. 넣지 않으면 그동안 고쳐 저장한
+  // 프로젝트는 변환이 끝나도 모델 장면이 없다 (사진 · 빈 장면으로 굳는다). 변환에 실패한 모델만 뺀다
+  const hasModel = !!modelAssetId && (p.model?.state === 'ready' || p.model?.state === 'converting');
   // 로고는 장면이 아니라 얹는 그림 (템플릿의 로고 자리). 사진이 없으면 영상이 장면이 된다 — 영상만 있는 프로젝트도 빈 장면이 아니다
   const logo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role === 'logo')?.id ?? null;
   const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready' && a.id !== logo).map((a) => a.id);

@@ -428,15 +428,32 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
     used = plan.recipe; // 조립 소개를 골랐어도 실제 단계가 없으면 작품 공개로 만든다 — 스냅샷도 그렇게 적는다
   } else {
     const list = PLANS[slug as ClassicSlug];
-    const frames = sceneFrames(t, totalS, fps, list.map((p, i) => (i === list.length - 1 ? endingTexts(p.texts) : p.texts).some((x) => shows(x.binding, x.content))));
+    const info = list.map((p, i) => (i === list.length - 1 ? endingTexts(p.texts) : p.texts).some((x) => shows(x.binding, x.content)));
+    const frames = sceneFrames(t, totalS, fps, info);
+    const maxShot = secondsToFrames(ENDING_CONFIG.montage.maxShotSeconds, fps);
     let begin = 0; let photoAt = 0;
     PLANS[slug as ClassicSlug].forEach((plan, i) => {
       const meta = t.scenes[i]!; const dur = frames[i]!; const id = `scene-${i + 1}`;
       const cover = plan.cover && photos.length ? photos[0]! : null;
       if (plan.cover && !cover && modelId) notes.add('cover-from-model');
-      const media = cover ?? (!modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : null);
+      // 사진만인 프로젝트는 장면마다 다음 사진 (표지 장면도 첫 사진을 쓰고 넘어간다 — 같은 사진이 두 장면 이어 나오지 않게)
+      const media = !modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : cover;
       const isMedia = !!cover || !modelId;
       const environment: Scene['environment'] = { background: bg, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
+      const zoom = (pic: string | null, k = 0): Scene['mediaMotion'] => (pic && isVideo.has(pic) ? null : k % 2 ? { zoomFrom: 1.08, zoomTo: 1, easing: 'ease-in-out' } : { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' });
+      if (!modelId && photos.length > 1 && !info[i] && i < list.length - 1 && dur > maxShot) {
+        // 사진이 여럿인 프로젝트의 글자 없는 긴 장면(조립 · 분해 자리): 한 사진에 13초 확대 대신 4초 이하 컷으로 나눠 다음 사진들을 (확대 · 축소를 번갈아)
+        const n = Math.ceil(dur / maxShot - 1e-9); const ends = Array.from({ length: n }, (_, k) => Math.round(((k + 1) / n) * dur));
+        let start = begin;
+        ends.forEach((e, k) => {
+          const d = e - (k ? ends[k - 1]! : 0); const pic = k ? photos[photoAt++ % photos.length]! : media;
+          plans.push({ scene: createScene({ id: montageId(id, k), name: meta.name, order: plans.length, startFrame: start, durationFrames: d, kind: 'media', assetRefs: pic ? [pic] : [], environment,
+            cameraTrack: { preset: null, options: planCamera(plan, d / fps), keyframes: [] }, mediaMotion: zoom(pic, k) }), texts: k ? [] : plan.texts });
+          start += d;
+        });
+        begin += dur;
+        return;
+      }
       if (!isMedia && plan.anim?.kind === 'assemble') {
         // 조립 장면 (계획 3.5): 실제 단계 → 그 순서, 없으면 외관 몽타주(기본) 또는 보여주기용 조립. 단계가 없으면 진행률 글자도 두지 않는다 — 순서를 말하지 않는다
         const steps = !!o.hasBuildSteps; const visual = !steps && !!o.visualBuild;
@@ -459,7 +476,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         environment,
         cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
         // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
-        mediaMotion: isMedia && !(media && isVideo.has(media)) ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
+        mediaMotion: isMedia ? zoom(media) : null,
         animationTracks: anims,
         transition: { type: plan.transition.type, durationFrames: plan.transition.type === 'cut' ? 0 : Math.min(secondsToFrames(plan.transition.seconds, fps), Math.floor(dur / 2)) },
       });

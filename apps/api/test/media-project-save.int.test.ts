@@ -42,6 +42,20 @@ describe('initial snapshot (pure)', () => {
     // 60 s 한도보다 긴 프로젝트도 한도 안에서 시작한다
     expect(validateSnapshot(initialSnapshot({ project: project({ durationS: 300 }), modelAssetId: null, creator: null })).ok).toBe(true);
   });
+  it('a template built while the model still converts keeps its 3D scenes (they show the model once it is ready); a failed model falls back to photos', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const photo = { id: '00000000-0000-4000-8000-000000000002', kind: 'image' as const, name: '', bytes: 1, status: 'ready' as const, url: null, durationS: null, error: null, fromWork: false };
+    const converting = { revisionId: 'r', version: 1, title: 'Elephant', state: 'converting' as const, pct: 40, parts: null, unmatched: null, steps: null, failure: null, sample: false, credit: null, uploaded: false, stage: null, since: null, fileName: null, failureStep: null };
+    for (const template of ['cinematic_reveal', 'hero_reveal', 'technical_showcase_light']) {
+      const s = initialSnapshot({ project: project({ template, model: converting, assets: [photo] }), modelAssetId: id, creator: null });
+      expect(validateSnapshot(s).ok, template).toBe(true);
+      expect(s.assets.find((a) => a.id === id)?.kind, template).toBe('model');
+      expect(s.scenes.filter((x) => x.kind === 'model').every((x) => x.assetRefs[0] === id), template).toBe(true);
+      expect(s.scenes.some((x) => x.kind === 'model'), template).toBe(true);
+    }
+    const failed = initialSnapshot({ project: project({ model: { ...converting, state: 'failed' as const }, assets: [photo] }), modelAssetId: id, creator: null });
+    expect(failed.scenes.every((x) => x.kind === 'media' && x.assetRefs[0] === photo.id)).toBe(true);
+  });
 });
 
 describe.skipIf(!url)('media lab v2 editor save', () => {
