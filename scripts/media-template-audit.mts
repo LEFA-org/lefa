@@ -189,8 +189,8 @@ export function audit(s: any, c: Ctx, o: { notes?: string[]; requestedS?: number
   const safe: Box = M.safeZoneRect(aspect);
   for (const sc of scenes) {
     const focus = sc.kind === 'model' && sc.cameraTrack.preset === 'focus' ? sc.cameraTrack.options.focus ?? null : null;
-    // 분해 장면은 나간 부품까지 담는 상자로 맞춘다 (evaluate의 motionBounds와 같다) — 그 상자로 잰다
-    const grow = Math.max(0, ...sc.animationTracks.filter((a: any) => a.kind === 'explode').map((a: any) => M.travelMm(a, b)));
+    // 분해 장면은 나간 부품까지 담는 상자로 맞춘다 (evaluate의 motionBounds와 같다) — 그 상자로 잰다 (travelMm이 없는 예전 코드는 distanceStuds 그대로)
+    const grow = Math.max(0, ...sc.animationTracks.filter((a: any) => a.kind === 'explode').map((a: any) => (M.travelMm ? M.travelMm(a, b) : a.distanceStuds * 8)));
     const target: Bounds = focus?.box ?? (grow ? { min: b.min.map((v) => v - grow) as Vec3, max: b.max.map((v) => v + grow) as Vec3 } : b);
     let fillMin = Infinity; let clipped = 0; let insideN = 0; let nan = 0; let visFirst = -1; let visLast = -1; let assembledFirst: number | null = null; let assembledLast: number | null = null;
     const ending = sc === scenes.at(-1);

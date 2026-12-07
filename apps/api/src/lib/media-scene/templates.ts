@@ -2,7 +2,7 @@
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
 import { MEDIA_CONFIG } from '../media-config';
 import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, STYLE_CONFIG, type StyleSlug } from '../media-direction-config';
-import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, planShots, type DirectorRecipe } from './director';
+import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, type DirectorRecipe } from './director';
 import type { DirectorSpot } from './director-data';
 import type { ModelInfo } from './evaluate';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -467,8 +467,10 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       if (!isMedia && plan.anim) {
         const a = plan.anim; const start = Math.round(a.from * (dur - 1)); const end = Math.round(a.to * (dur - 1));
         const order = a.order;
-        if (a.kind === 'highlight') notes.add('pick-highlight-part');
-        anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1 }));
+        // 강조할 부품 묶음: 모델 정보가 있으면 디렉터가 디테일로 고르는 첫 묶음 (없으면 사람이 고른다 — 그때까지 강조 장면은 모델만 보인다)
+        const spot = a.kind === 'highlight' && o.model ? pickSpots(modelFacts(o.model), 1)[0] ?? null : null;
+        if (a.kind === 'highlight' && !spot) notes.add('pick-highlight-part');
+        anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1, ...(spot ? { targetIds: [...spot.targetIds] } : {}) }));
       }
       const scene = createScene({
         id, name: meta.name, order: plans.length, startFrame: begin, durationFrames: dur,

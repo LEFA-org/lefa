@@ -237,6 +237,30 @@ describe('template matrix', () => {
     expect(build('satisfying-build', KINDS[9]!, '9:16', 20).snapshot.scenes).toHaveLength(3);
   });
 
+  it('Technical Showcase highlights a real part group when the model is known, and asks for one when it is not', () => {
+    const k = KINDS[0]!;
+    const r = build('technical-showcase-light', k, '16:9', 20);
+    const sc = sortedScenes(r.snapshot.scenes).at(-1)!; const a = sc.animationTracks.find((x) => x.kind === 'highlight')!;
+    expect(a.targetIds.length).toBeGreaterThan(0);
+    expect(r.notes).not.toContain('pick-highlight-part');
+    const mid = evaluate(r.snapshot, sc.startFrame + Math.floor(sc.durationFrames / 2), { models: { model: k.model! } })!;
+    expect(mid.model!.highlight!.ids.length).toBeGreaterThan(0);
+    const blind = build('technical-showcase-light', { ...k, model: null }, '16:9', 20);
+    expect(blind.notes).toContain('pick-highlight-part');
+  });
+
+  it('small detail groups pad by their own size, so the detail fills the frame', () => {
+    // 원점이 한 곳에 모인 작은 묶음 (Gingerbread의 Lorry: 7개, 원점 11mm 안) — 예전 12mm 여백은 상자를 세 배로 키웠다
+    const s = build('hero-reveal', KINDS[0]!, '16:9', 20).snapshot;
+    for (const sc of s.scenes.filter((x) => x.cameraTrack.preset === 'focus')) {
+      const b = sc.cameraTrack.options.focus!.box; const ids = new Set(sc.cameraTrack.options.focus!.targetIds);
+      const ps = KINDS[0]!.model!.instances.filter((i) => ids.has(`submodel:${i.submodel}`)).map((i) => i.transform!.slice(12, 15));
+      const span = Math.hypot(...[0, 1, 2].map((a) => Math.max(...ps.map((p) => p[a]!)) - Math.min(...ps.map((p) => p[a]!))));
+      const pad = b.max[0] - Math.max(...ps.map((p) => p[0]!));
+      expect(pad, sc.name).toBeLessThanOrEqual(Math.max(4, span * 0.25) + 1e-6);
+    }
+  });
+
   it('a director recipe shorter than its cuts still gives every cut one second', () => {
     for (const slug of ['hero-reveal', 'gallery-walk', 'assembly-preview', 'detail-shorts'] as const) {
       const s = build(slug, KINDS[0]!, '9:16', 3).snapshot;
