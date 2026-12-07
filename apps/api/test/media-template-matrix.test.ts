@@ -215,6 +215,16 @@ describe('template matrix', () => {
     expect(sortedScenes(build('satisfying-build', KINDS[0]!, '9:16', 20).snapshot.scenes).map((sc) => sc.durationFrames)).toEqual([60, 390, 150]);
   });
 
+  it('director cuts without text stay at four seconds or less on long videos; the extra time goes to cuts with text', () => {
+    const max = secondsToFrames(CHECK_CONFIG.rhythm.moodMaxSeconds, FPS);
+    for (const slug of ['hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview'] as const) for (const k of [KINDS[0]!, KINDS[2]!]) {
+      const s = build(slug, k, '9:16', 30).snapshot;
+      const scenes = sortedScenes(s.scenes);
+      scenes.slice(0, -1).forEach((sc) => { if (!sceneTextBoxes(s, sc, null).length) expect(sc.durationFrames, `${slug} ${k.id} ${sc.name}`).toBeLessThanOrEqual(max); });
+      expect(s.durationFrames).toBe(secondsToFrames(30, FPS));
+    }
+  });
+
   it('a director recipe shorter than its cuts still gives every cut one second', () => {
     for (const slug of ['hero-reveal', 'gallery-walk', 'assembly-preview', 'detail-shorts'] as const) {
       const s = build(slug, KINDS[0]!, '9:16', 3).snapshot;

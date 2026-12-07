@@ -5,7 +5,7 @@
 //  - 조립 소개(C)는 실제 단계가 있을 때만 — 순서를 만들지 않는다. 기능 시연(B)은 관절 데이터가 없어 작품 공개(A)로 대신한다
 //  - 계획은 direction.shots, 고른 디테일은 direction.poi로 스냅샷에 남는다 — 장면은 늘 그렇듯 고칠 수 있고, 디테일 켜기 · 끄기 · 바꾸기는 그 장면만 다시 만든다
 import { CHECK_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG, ENDING_CONFIG } from '../media-direction-config';
-import { protectInfo, protectLast } from './ending';
+import { capMood, protectInfo, protectLast } from './ending';
 import { boundsSphere, cameraAt, cameraPresetKeyframes, length, sub } from './camera';
 import { heroAzimuth, normalizeYaw } from './direction';
 import type { DirectorShot, DirectorSpot, ShotBinding, ShotCheck, ShotIntent, ShotMotion, ShotSlot, ShotYaw } from './director-data';
@@ -108,7 +108,8 @@ function groupsOf(model: ModelInfo, kind: 'submodel' | 'step', modelDominant: Ve
   for (const { k, list, ids } of buckets) {
     const ps = list.map(posOf).filter((p): p is Vec3 => !!p);
     if (list.length < C.candidate.minParts || list.length > total * C.candidate.maxShare || !ps.length) continue;
-    const pad = Math.min(C.groupPadMm, diag(b) * C.padFraction);
+    const span = Math.hypot(...[0, 1, 2].map((a) => Math.max(...ps.map((p) => p[a]!)) - Math.min(...ps.map((p) => p[a]!))));
+    const pad = Math.min(C.groupPadMm, diag(b) * C.padFraction, Math.max(C.groupPadMinMm, span * C.groupPadShare));
     const box: Bounds = {
       min: [0, 1, 2].map((a) => Math.min(...ps.map((p) => p[a]!)) - pad) as Vec3,
       max: [0, 1, 2].map((a) => Math.max(...ps.map((p) => p[a]!)) + pad) as Vec3,
@@ -261,7 +262,9 @@ export function planShots(facts: ModelFacts | null, purpose: DirectorPurpose, st
   const lens0 = beats.at(-1)?.intent === 'ending' ? protectLast(split0, min, ending) : split0;
   // 글자가 보이는 컷은 읽을 만큼 (점검 rhythm 2초) — 글자 없는 컷에서 빌린다
   const shows = o.shows ?? (() => true);
-  const lens = protectInfo(lens0, beats.map((b) => (b.overlay ?? []).some((x) => shows(x.binding))), min, secondsToFrames(CHECK_CONFIG.rhythm.infoMinSeconds, o.fps), ending);
+  const info = beats.map((b) => (b.overlay ?? []).some((x) => shows(x.binding)));
+  // 글자 없는 컷은 4초까지 (긴 영상에서 디테일 · 조립 컷이 늘어지지 않게) — 남는 시간은 글자 컷에
+  const lens = capMood(protectInfo(lens0, info, min, secondsToFrames(CHECK_CONFIG.rhythm.infoMinSeconds, o.fps), ending), info, secondsToFrames(CHECK_CONFIG.rhythm.moodMaxSeconds, o.fps));
   let at = 0;
   const shots = beats.map((b, i): DirectorShot => {
     const startFrame = at; at += lens[i]!;
@@ -296,21 +299,26 @@ export function focusOptions(facts: Pick<ModelFacts, 'bounds'>, group: Pick<Deta
     elevationDeg: shot.camera.elevationDeg, focus: { targetIds: [...group.targetIds], box: group.box, yawDeg },
   };
   const az = yawDeg ?? heroAzimuth({ direction: { frontYawDeg } });
+  // 모델 상자에서 적어도 1mm 떨어져야 밖이다 (겉면에 붙은 카메라는 near 면이 모델을 자른다)
   const b = facts.bounds; const eps = 1;
-  const inside = (p: Vec3) => p.every((v, k) => v > b.min[k]! + eps && v < b.max[k]! - eps);
+  const inside = (p: Vec3) => p.every((v, k) => v > b.min[k]! - eps && v < b.max[k]! + eps);
   const L = DIRECTOR_CONFIG.liftDeg;
   const outside = (o: CameraPresetOptions) => {
-    const keys: Keyframe[] = cameraPresetKeyframes('focus', b, aspect, durationFrames, o, { azimuthDeg: az, fitBounds: group.box });
+    const keys: Keyframe[] = cameraPresetKeyframes('focus', b, aspect, durationFrames, o, { azimuthDeg: az, fitBounds: o.focus!.box });
     // 키프레임 사이(보간한 자리)도 본다
     const poses = Array.from({ length: 13 }, (_, i) => cameraAt(keys, Math.round((i / 12) * Math.max(0, durationFrames - 1))));
     return !poses.some((p) => p && inside(p.position));
   };
   for (let el = base.elevationDeg; el <= L.max; el += L.step) { const o = { ...base, elevationDeg: el }; if (outside(o)) return o; }
-  // 올려도 모델 안이면(길고 납작한 모델의 가운데쯤 묶음) 물러난다: 묶음을 덜 채우는 거리로, 낮은 고도부터. 그래도 안이면 가장 먼 것
-  for (const fill of DIRECTOR_CONFIG.focus.fallbackFill) for (let el = base.elevationDeg; el <= L.max; el += L.step) {
-    const o = { ...base, fill, elevationDeg: el }; if (outside(o)) return o;
+  // 올려도 모델 안이면(길고 납작한 모델 · 큰 모델의 작은 묶음) 묶음 둘레를 넓혀 물러난다 — 묶음 가운데는 그대로, 낮은 고도부터. 그래도 안이면 가장 넓게 · 가장 높이
+  const c = boundsSphere(group.box).center;
+  const grown = (g: number): Bounds => ({ min: group.box.min.map((v, k) => c[k]! + (v - c[k]!) * g) as Vec3, max: group.box.max.map((v, k) => c[k]! + (v - c[k]!) * g) as Vec3 });
+  let last = base;
+  for (const g of DIRECTOR_CONFIG.focus.growBox) for (let el = base.elevationDeg; el <= L.max; el += L.step) {
+    last = { ...base, elevationDeg: el, focus: { ...base.focus!, box: grown(g) } };
+    if (outside(last)) return last;
   }
-  return { ...base, fill: DIRECTOR_CONFIG.focus.fallbackFill.at(-1)!, elevationDeg: L.max - ((L.max - base.elevationDeg) % L.step) };
+  return last;
 }
 
 export type CompileInput = {

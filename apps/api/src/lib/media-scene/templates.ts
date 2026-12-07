@@ -545,6 +545,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const input: TemplateBuildOptions = {
     aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
     hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
+    // 작품 정보는 새 스냅샷에 그대로 남는다 (아래) — 여기서는 어떤 글자가 보일지(장면 길이)를 새로 만든 것과 같게 정하려고 넘긴다
+    title: existing.work.title, creator: existing.work.creator, dimensions: existing.work.dimensions,
     visualBuild: visualBuildOf(existing), ...o,
   };
   const built = buildProjectFromTemplate(slug, input);
