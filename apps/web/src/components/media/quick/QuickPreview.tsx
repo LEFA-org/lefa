@@ -4,6 +4,7 @@ import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { PartsFile } from '@lefa/model-package';
 import { IconButton } from '@/ui';
+import { sendMediaEvent } from '@/lib/events';
 import { useT } from '@/lib/i18n';
 import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -14,6 +15,8 @@ import { assemblyStep } from '@api/lib/media-quick';
 import { evaluate, safeZoneRect, sceneAt, sortedScenes, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 import '@/styles/media-w1b.css';
+import { LabelLeaders } from '../editor/LabelLeaders';
+import '@/styles/media-w3h.css';
 
 type Render = typeof import('@/lib/media/render');
 export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null };
@@ -30,6 +33,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState(0); const [playing, setPlaying] = useState(false);
+  useEffect(() => { if (playing) sendMediaEvent('preview_played'); }, [playing]); // 퍼널: 미리보기 재생 (프로젝트는 주소에서)
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
   const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
   const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
@@ -170,6 +174,7 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
               {o.kind === 'image' && o.assetId && files[o.assetId]?.url && <img src={files[o.assetId]!.url!} alt="" />}
             </span>
           ))}
+          <LabelLeaders overlays={ev?.overlays ?? []} box={box} />
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
               <li key={o.clipId} style={{

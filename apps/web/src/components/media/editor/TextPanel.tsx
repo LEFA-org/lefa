@@ -2,19 +2,21 @@
 // 고른 글자의 Content(바인딩 · 직접 쓴 글) · Style(굵기 · 크기 · 색 · 정렬) · Place(자리 · X/Y · 줄 수 · 불투명도) · Time(나타나는 때 · 길이 · 페이드).
 // 모두 dispatch(op) — 되돌리기 한 단계 · 자동 저장. 글자는 evaluate()가 정하니 미리보기와 내보내기가 같다
 import { Heading1, Heading2, List, Megaphone, Trash2, Type, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Button, IconButton, NativeSelect, Textarea } from 'ultima-ds';
 import { TEXT_EDIT_CONFIG, TEXT_PLACES, TEXT_PRESET_IDS, type TextPlace, type TextPresetId } from '@api/lib/media-editor-text-config';
 import {
-  availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, type Bounds, type Clip, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
+  availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, type Bounds, type Clip, type MediaAspect, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
 } from '@api/lib/media-scene';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { addTextPreset, boxLines, boxPlace, clampFades, moveTextBox, placeBox, resizeTextBox, setTextLines } from '@api/lib/media-scene/text-edit';
+import { aspectBoxOf } from '@api/lib/media-scene/reflow';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { NumberField, Row, Section } from './fields';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
+import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import { clock } from './time';
 import '@/styles/media-editor-text.css';
 
@@ -48,10 +50,11 @@ const sec = (f: number, fps: number) => Number((f / fps).toFixed(1));
 /** "0:00.5" — 프레임이 기준, 초는 보여 주기만 */
 const stamp = (f: number, fps: number) => `${clock(f, fps)}.${Math.floor(((f / fps) % 1) * 10)}`;
 
-export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact, modelBounds }: EditorPanelProps) {
+export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact, modelBounds, aspect }: EditorPanelProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [focusWords, setFocusWords] = useState(false);
+  const brands = useContext(BrandContext);
   const list = textClips(s);
   const sel = selection?.kind === 'clip' ? list.find((x) => x.c.id === selection.id) ?? null : null;
   // 거절된 편집은 편집기가 알린다 (dispatch가 알림을 띄운다) — 여기서는 dispatch 밖에서 계산한 것(더하기)만 알린다
@@ -75,7 +78,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
   return (
     <div className="lf-mle-txt" data-testid="panel-text" data-compact={compact || undefined}>
       {error && <p className="lf-mle-txt-error" role="alert">{error}</p>}
-      {sel && <TextInspector key={sel.c.id} s={s} clip={sel.c} track={sel.t} run={run} t={t} bounds={modelBounds} compact={compact} onClose={() => select(null)} focusWords={focusWords} onFocused={() => setFocusWords(false)} />}
+      {sel && <TextInspector key={sel.c.id} s={s} aspect={aspect ?? s.aspect} clip={sel.c} track={sel.t} run={run} t={t} bounds={modelBounds} compact={compact} onClose={() => select(null)} focusWords={focusWords} onFocused={() => setFocusWords(false)} />}
       <Section id="txt-add" title={t('Add text')}>
         <ul className="lf-mle-txt-presets">
           {TEXT_PRESET_IDS.map((id) => {
@@ -102,6 +105,11 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
           </ul>
         ) : <p className="lf-caption" style={{ margin: 0 }}>{t('No text in this video yet.')}</p>}
       </Section>
+      {brands && (
+        <Section id="txt-brand" title={t('Brand')}>
+          <BrandApply snapshot={s} compact={compact} run={(f) => { const r = f(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot }); return r; }} />
+        </Section>
+      )}
     </div>
   );
 }
@@ -115,15 +123,16 @@ function reason(t: T, r: OpOutcome): string | null {
   return t(m[r.reason] ?? 'That change didn’t work. Try again.');
 }
 
-function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocused, bounds, compact }: {
-  s: ProjectSnapshot; clip: Clip; track: Track; run: (op: EditorOp) => boolean; t: T; onClose: () => void; focusWords: boolean; onFocused: () => void;
+function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWords, onFocused, bounds, compact }: {
+  s: ProjectSnapshot; aspect: MediaAspect; clip: Clip; track: Track; run: (op: EditorOp) => boolean; t: T; onClose: () => void; focusWords: boolean; onFocused: () => void;
   bounds: Bounds | null; compact: boolean;
 }) {
   const words = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (focusWords && c.text?.binding === 'custom') { words.current?.focus(); onFocused(); } }, [focusWords]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = c.text ?? { binding: 'custom' as const, content: '' };
   const style: TextStyle = c.textStyle ?? { size: 48, weight: 700, color: '#ffffff', align: 'left' };
-  const box = c.box ?? placeBox(s.aspect, { w: 0.6, h: 0.05 }, 'bottom-left');
+  // 자리는 보고 있는 비율에서 (다른 비율이면 따로 둔 자리 · 없으면 다시 놓인 자리 — 고치면 편집기가 그 비율의 자리로 둔다)
+  const box = (a === s.aspect ? c.box : aspectBoxOf(s, c.id, a)) ?? placeBox(a, { w: 0.6, h: 0.05 }, 'bottom-left');
   // 크기는 직접 넣은 값, 없으면 모델 상자에서 잰 값 (미리보기 · 내보내기와 같은 sizedWork)
   const work = sizedWork(s.work, bounds);
   const has = availableBindings(work);
@@ -134,8 +143,8 @@ function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocus
   const id = (k: string) => `txt-${c.id}-${k}`;
   const k = (f: string) => ({ coalesceKey: `text:${c.id}:${f}` });
   const patch = (p: Partial<Clip>, f?: string) => run({ type: 'update-clip', clipId: c.id, patch: p, ...(f ? k(f) : {}) });
-  const place = boxPlace(s.aspect, box);
-  const lines = boxLines(s.aspect, box, style.size);
+  const place = boxPlace(a, box);
+  const lines = boxLines(a, box, style.size);
   const colours = TEXT_EDIT_CONFIG.colours;
   const known = colours.some((x) => x.hex.toLowerCase() === style.color.toLowerCase());
   const missing = text.binding !== 'custom' && text.binding !== 'build-progress' && !has[text.binding];
@@ -193,7 +202,7 @@ function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocus
           </Row>
           <Row id={id('size')} label={t('Size')}>
             <NumberField id={id('size')} value={style.size} min={TEXT_EDIT_CONFIG.size.min} max={TEXT_EDIT_CONFIG.size.max} testId="text-size"
-              onCommit={(n) => patch({ textStyle: { ...style, size: n }, box: resizeTextBox(s.aspect, box, style.size, n) }, 'size')} />
+              onCommit={(n) => patch({ textStyle: { ...style, size: n }, box: resizeTextBox(a, box, style.size, n) }, 'size')} />
           </Row>
           <Row id={id('colour')} label={t('Colour')}>
             <NativeSelect id={id('colour')} value={known ? colours.find((x) => x.hex.toLowerCase() === style.color.toLowerCase())!.hex : style.color} onChange={(e) => patch({ textStyle: { ...style, color: e.currentTarget.value } })}>
@@ -210,21 +219,21 @@ function TextInspector({ s, clip: c, track, run, t, onClose, focusWords, onFocus
         </Section>
         <Section id={id('place')} title={t('Place')}>
           <Row id={id('position')} label={t('Position')}>
-            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (v) patch({ box: placeBox(s.aspect, box, v) }); }} data-testid="text-position">
+            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (v) patch({ box: placeBox(a, box, v) }); }} data-testid="text-position">
               {!place && <option value="">{t('Where you put it')}</option>}
               {TEXT_PLACES.map((p) => <option key={p} value={p}>{t(PLACE_LABEL[p])}</option>)}
             </NativeSelect>
           </Row>
           <Row id={id('x')} label={t('From the left')}>
             <NumberField id={id('x')} value={box.x * 100} min={0} max={100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-x"
-              onCommit={(n) => patch({ box: moveTextBox(s.aspect, box, n / 100, box.y) }, 'x')} />
+              onCommit={(n) => patch({ box: moveTextBox(a, box, n / 100, box.y) }, 'x')} />
           </Row>
           <Row id={id('y')} label={t('From the top')}>
             <NumberField id={id('y')} value={box.y * 100} min={0} max={100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-y"
-              onCommit={(n) => patch({ box: moveTextBox(s.aspect, box, box.x, n / 100) }, 'y')} />
+              onCommit={(n) => patch({ box: moveTextBox(a, box, box.x, n / 100) }, 'y')} />
           </Row>
           <Row id={id('lines')} label={t('Lines')}>
-            <NativeSelect id={id('lines')} value={String(Math.min(lines, MAX_LINES))} onChange={(e) => patch({ box: setTextLines(s.aspect, box, style.size, Number(e.currentTarget.value)) })}>
+            <NativeSelect id={id('lines')} value={String(Math.min(lines, MAX_LINES))} onChange={(e) => patch({ box: setTextLines(a, box, style.size, Number(e.currentTarget.value)) })}>
               {Array.from({ length: MAX_LINES }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
             </NativeSelect>
           </Row>

@@ -1,4 +1,5 @@
 import { requireViewer } from '@api/lib/auth';
+import { listBrands } from '@api/lib/media-brands';
 import { loadProjectSnapshot } from '@api/lib/media-project-save';
 import { healthOf, projectState } from '@api/lib/media-project-status';
 import { mediaV2On } from '@api/lib/media-v2';
@@ -13,5 +14,6 @@ export async function load({ params }: LoadArgs) {
   const r = await loadProjectSnapshot(v.id, params.id ?? '');
   if (!r) notFound();
   const { project, snapshot, revision, stored, issues } = r!;
-  return { project, state: projectState(project, healthOf(project)), snapshot, revision, stored, issues };
+  // brands: Scene · Text 패널의 "Apply brand" (내 프리셋)
+  return { project, state: projectState(project, healthOf(project)), snapshot, revision, stored, issues, brands: await listBrands(v.id) };
 }

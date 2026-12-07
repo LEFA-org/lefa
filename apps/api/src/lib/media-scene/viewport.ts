@@ -3,6 +3,7 @@
 import { DEFAULT_BOUNDS, sceneCameraKeyframes, trackProgress, type FrameState, type ModelState, type SceneFrame } from './evaluate';
 import type { LightRig } from './lighting';
 import { addAnimation, cameraPoseAt, fitPose, setCameraKeyframe, updateAnimation, type MotionResult } from './motion-edit';
+import { partEffectOf } from './part-effects';
 import type { AnimationTrack, Bounds, CameraPose, CameraTrack, ProjectSnapshot } from './schema';
 
 export const VIEWPORT_CONFIG = {
@@ -68,7 +69,9 @@ export type PreviewBadge =
   | { kind: 'keyframe'; index: number; count: number; frame: number }
   | { kind: 'assemble'; placed: number }
   | { kind: 'explode' }
-  | { kind: 'highlight'; parts: number };
+  | { kind: 'highlight'; parts: number }
+  /** 숨기기 · X-ray (ML-102): 이 프레임에 숨은 · 비치는 부품 수 */
+  | { kind: 'hide' | 'xray'; parts: number };
 export function previewBadge(snapshot: ProjectSnapshot, fs: FrameState, bounds: Bounds | null): PreviewBadge | null {
   const sc = snapshot.scenes.find((x) => x.id === fs.sceneId);
   if (!sc || sc.kind !== 'model' || fs.transition) return null;
@@ -80,6 +83,11 @@ export function previewBadge(snapshot: ProjectSnapshot, fs: FrameState, bounds: 
   if (running.kind === 'assemble' && fs.model?.assembled != null) return { kind: 'assemble', placed: Math.floor(fs.model.assembled * 100) };
   if (running.kind === 'explode') return { kind: 'explode' };
   if (running.kind === 'highlight' && fs.model?.highlight) return { kind: 'highlight', parts: fs.model.highlight.ids.length };
+  const effect = partEffectOf(running);
+  if (effect && fs.model) {
+    const states = Object.values(fs.model.instances);
+    return { kind: effect, parts: states.filter((x) => (effect === 'hide' ? !x.visible : x.visible && x.opacity !== undefined && x.opacity < 1)).length };
+  }
   return null;
 }
 

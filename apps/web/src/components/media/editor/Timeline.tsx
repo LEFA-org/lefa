@@ -10,11 +10,13 @@ import {
   duplicateScene, editableCameraKeyframes, minSceneFrames, moveAnimation, moveCameraKeyframe, removeAnimation, removeCameraKeyframe, setSceneDuration, sortedScenes, trimAnimation, updateScene,
   type Bounds, type MotionResult, type ProjectSnapshot, type Scene, type Track,
 } from '@api/lib/media-scene';
+import { beatSnapFrames } from '@api/lib/media-scene/beats';
 import { useT } from '@/lib/i18n';
 import { cameraLabel, clockTenths } from './motion-ui';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import { clock } from './time';
 import '@/styles/media-editor-camera.css';
+import '@/styles/media-w3e.css';
 
 type Props = {
   snapshot: ProjectSnapshot; frame: number; seek: (f: number) => void;
@@ -24,6 +26,8 @@ type Props = {
   report: (r: OpOutcome) => void;
   /** 모델 상자 (불러온 뒤) — 프리셋 카메라의 키프레임을 끌 때 그 자리에서 굳힌다. 없으면 기본 상자 (evaluate와 같다) */
   modelBounds?: Bounds | null;
+  /** 음원 클립마다 비트가 놓인 프로젝트 프레임 (ML-109 — media-scene/beats clipBeatFrames). Audio 줄에 표시 · "Snap to beats" */
+  beatMarks?: Record<string, number[]>;
 };
 
 const TRACK_LABEL: Record<Track['type'], string> = { text: 'Text', overlay: 'Elements', audio: 'Audio', scene: 'Scenes', camera: 'Camera', 'model-animation': 'Model' };
@@ -78,10 +82,12 @@ type Drag = {
   sceneId?: string; index?: number; from?: ProjectSnapshot; last?: number;
 };
 
-export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch, report, modelBounds = null }: Props) {
+export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch, report, modelBounds = null, beatMarks = {} }: Props) {
   const t = useT();
   const [pps, setPps] = useState<number>(EDITOR_CONFIG.zoom.initial); // 픽셀 / 초
   const [snap, setSnap] = useState(true);
+  const [beatSnap, setBeatSnap] = useState(true);
+  const beats = beatSnapFrames(beatMarks);
   const lanes = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const fpx = pps / s.fps; // 픽셀 / 프레임
@@ -93,9 +99,16 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
   // 붙기: 장면 경계 · 재생 헤드 · 클립 끝 (8px 안)
   const snapTo = (f: number, skip?: string) => {
     if (!snap) return f;
-    const pts = [0, total, frame, ...scenes.map((sc) => sc.startFrame), ...s.tracks.flatMap((tr) => tr.clips.filter((c) => c.id !== skip).flatMap((c) => [c.startFrame, c.startFrame + c.durationFrames]))];
+    const pts = [0, total, frame, ...scenes.map((sc) => sc.startFrame), ...s.tracks.flatMap((tr) => tr.clips.filter((c) => c.id !== skip).flatMap((c) => [c.startFrame, c.startFrame + c.durationFrames])), ...(beatSnap ? Object.entries(beatMarks).filter(([k]) => k !== skip).flatMap(([, v]) => v) : [])]; // 끄는 음악 클립 자신의 비트는 빼고
     let best = f; let bd = 8 / fpx;
     for (const p of pts) { const d = Math.abs(p - f); if (d < bd) { bd = d; best = p; } }
+    return best;
+  };
+  // 장면 끝은 비트에만 붙는다 (장면 경계에 붙이면 끄는 동안 제 끝에 붙어 버린다)
+  const snapEndToBeat = (f: number) => {
+    if (!snap || !beatSnap) return f;
+    let best = f; let bd = 8 / fpx;
+    for (const p of beats) { const d = Math.abs(p - f); if (d < bd) { bd = d; best = p; } }
     return best;
   };
   const frameAt = (clientX: number) => {
@@ -124,7 +137,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
     if (!d.moved && Math.abs(e.clientX - d.x0) < 4) return;
     d.moved = true;
     const k = { coalesceKey: d.key };
-    if (d.kind === 'scene-end') dispatch({ type: 'set-scene-duration', sceneId: d.id, durationFrames: Math.max(1, d.f0 + df), ...k });
+    if (d.kind === 'scene-end') { const at = s.scenes.find((x) => x.id === d.id)?.startFrame ?? 0; dispatch({ type: 'set-scene-duration', sceneId: d.id, durationFrames: Math.max(1, snapEndToBeat(at + d.f0 + df) - at), ...k }); }
     else if (d.kind === 'clip-move') dispatch({ type: 'move-clip', clipId: d.id, startFrame: snapTo(d.f0 + df, d.id), ...k });
     else if (d.kind === 'clip-start') dispatch({ type: 'trim-clip', clipId: d.id, edge: 'start', frame: snapTo(d.f0 + df, d.id), ...k });
     else if (d.kind === 'clip-end') dispatch({ type: 'trim-clip', clipId: d.id, edge: 'end', frame: snapTo(d.f0 + df, d.id), ...k });
@@ -213,6 +226,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
         </div>
         <div className="lf-row" style={{ gap: 8 }}>
           <Switch checked={snap} onChange={(e) => setSnap(e.currentTarget.checked)} label={t('Snap')} />
+          {beats.length > 0 && <Switch checked={beatSnap} disabled={!snap} onChange={(e) => setBeatSnap(e.currentTarget.checked)} label={t('Snap to beats')} data-testid="tl-beat-snap" />}
           <IconButton size="sm" variant="ghost" aria-label={t('Zoom out')} icon={<ZoomOut size={16} />} onClick={() => zoom(1 / 1.5)} disabled={pps <= EDITOR_CONFIG.zoom.min} />
           <span className="lf-caption" aria-live="polite" style={{ minWidth: 40, textAlign: 'center' }}>{Math.round((pps / EDITOR_CONFIG.zoom.initial) * 100)}%</span>
           <IconButton size="sm" variant="ghost" aria-label={t('Zoom in')} icon={<ZoomIn size={16} />} onClick={() => zoom(1.5)} disabled={pps >= EDITOR_CONFIG.zoom.max} />
@@ -298,15 +312,18 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
             {s.tracks.map((tr) => (
               <div key={tr.id} className="lf-mle-tl__lane" data-type={tr.type} {...(tr.clips.length ? { role: 'listbox', 'aria-label': t(tr.name || TRACK_LABEL[tr.type]), 'aria-orientation': 'horizontal' as const } : {})}>
                 {tr.clips.map((c, j) => {
-                  const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : 'Build progress')) : t(TRACK_LABEL[tr.type]);
+                  // 얹은 것(overlay)은 그 종류로 — 그림 · 동그라미 · 네모 (ML-020)
+                  const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : 'Build progress'))
+                    : tr.type === 'overlay' ? (c.assetId ? t(tr.name || 'Image') : c.shape === 'ellipse' ? t('Circle') : t('Rectangle')) : t(TRACK_LABEL[tr.type]);
                   const locked = tr.locked || c.locked;
                   return (
                     <div key={c.id} role="option" aria-selected={isSel('clip', c.id)} tabIndex={isSel('clip', c.id) || (j === 0 && !tr.clips.some((x2) => isSel('clip', x2.id))) ? 0 : -1} aria-label={`${name}, ${clock(c.startFrame, s.fps)}, ${seconds(c.durationFrames)}`}
-                      className="lf-mle-tl__clip" data-type={tr.type} style={{ left: x(c.startFrame), width: x(c.durationFrames) }}
+                      className="lf-mle-tl__clip" data-type={tr.type} data-testid={tr.type === 'overlay' ? 'tl-element' : undefined} style={{ left: x(c.startFrame), width: x(c.durationFrames) }}
                       onPointerDown={(e) => { select({ kind: 'clip', id: c.id, trackId: tr.id }); if (!locked) start(e, { kind: 'clip-move', id: c.id, f0: c.startFrame }); }}
                       onKeyDown={(e) => keyOnItem(e, 'clip', c.id)} onFocus={() => select({ kind: 'clip', id: c.id, trackId: tr.id })}>
                       {!locked && <span className="lf-mle-tl__grip lf-mle-tl__grip--start" aria-hidden onPointerDown={(e) => { select({ kind: 'clip', id: c.id, trackId: tr.id }); start(e, { kind: 'clip-start', id: c.id, f0: c.startFrame }); }} />}
                       <span className="lf-clamp1">{name}</span>
+                      {beatMarks[c.id]?.map((f) => <span key={f} className="lf-mw3e-beat" aria-hidden style={{ left: x(f - c.startFrame) }} data-testid="tl-beat" />)}
                       {!locked && <span className="lf-mle-tl__grip lf-mle-tl__grip--end" aria-hidden onPointerDown={(e) => { select({ kind: 'clip', id: c.id, trackId: tr.id }); start(e, { kind: 'clip-end', id: c.id, f0: c.startFrame + c.durationFrames }); }} />}
                     </div>
                   );

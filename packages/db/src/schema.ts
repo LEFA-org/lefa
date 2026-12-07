@@ -1127,11 +1127,24 @@ export const ANALYTICS_EVENT_KINDS = [
   'share_clicked', 'external_link_clicked', 'parts_exported', 'work_view', 'profile_view',
   'post_view', 'parts_viewed', // S3 · Analytics: 게시물을 연 방문자, 작품의 Parts 탭을 연 방문자 (둘 다 하루 한 사람 한 번)
   'invite_opened', // S3 · FND-06: 초대 링크(/i/:code)를 연 방문자 — 링크(link_id)마다 하루 한 사람 한 번
+  // Media Lab 퍼널 (0059 · PRD 6 · E-01 ~ 08 · E-15): 창작자 본인이 한 일 — 서버가 일이 끝난 자리에서, 브라우저에만 있는 것(열기 · 다시 열기 · 미리보기 재생 · 들어온 곳)만 브라우저가.
+  // media_rendered는 예전 이름 (0059부터 서버는 render_succeeded를 남긴다 — 지난 행은 그대로, 퍼널이 둘을 같이 센다)
+  'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
+  'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived',
 ] as const;
+/** Media Lab에서 창작자 본인이 한 일 (내 데이터 내보내기의 mediaLabActivity) */
+export const MEDIA_LAB_EVENT_KINDS = ['media_rendered', 'media_downloaded', 'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
+  'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
 /** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049 · 0051이 이 목록을 쓴다 */
-export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened'] as const;
+export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened', 'media_opened', 'preview_played', 'project_reopened'] as const;
 export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
-export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile'] as const;
+/** media_project: Media Lab v2 프로젝트 (media_projects.id — 0059, 대상 종류는 DB 제약이 없다) */
+export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile', 'media_project'] as const;
+/** 렌더 이벤트의 기기 · 브라우저 묶음 (0059 · N-13): 기기 3 × 브라우저 6 — 브라우저 정보 원문 · 버전은 남기지 않는다 */
+export const ANALYTICS_DEVICES = ['desktop', 'phone', 'tablet'] as const;
+export const ANALYTICS_BROWSERS = ['chrome', 'safari', 'firefox', 'edge', 'samsung', 'other'] as const;
+export const ANALYTICS_CLIENTS = ANALYTICS_DEVICES.flatMap((d) => ANALYTICS_BROWSERS.map((b) => `${d}-${b}` as const));
+export type AnalyticsClient = (typeof ANALYTICS_CLIENTS)[number];
 export type AnalyticsTargetKind = (typeof ANALYTICS_TARGET_KINDS)[number];
 export const analyticsEvents = pgTable('analytics_events', {
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -1148,9 +1161,11 @@ export const analyticsEvents = pgTable('analytics_events', {
   country: text('country'), // ISO-2 (CF-IPCountry), 모르면 null
   detail: text('detail'), // 짧은 보충: 외부 링크는 도착지 호스트, 공유는 방법, 내보내기는 형식
   // 작품 외부 링크를 누른 것이면 그 링크 (S3 · 링크별 · 기간별 클릭), invite_opened면 그 초대 링크(invite_links.id). 링크를 지워도 숫자는 남도록 FK 없음 — external_links.clicks는 누적 그대로
-  linkId: uuid('link_id'),
+  linkId: uuid('link_id'), // 렌더 이벤트(render_*)면 그 작업(media_jobs.id, 0059) — 걸린 시간을 읽는다
+  client: text('client').$type<AnalyticsClient>(), // 렌더 · 미리보기 이벤트의 기기 · 브라우저 묶음 (0059, ANALYTICS_CLIENTS). 그 밖은 null
   createdAt: createdAt(),
 }, (t) => [
+  check('analytics_events_client_check', sql`${t.client} is null or ${t.client} in (${sql.raw(ANALYTICS_CLIENTS.map((k) => `'${k}'`).join(', '))})`),
   check('analytics_events_kind_check', sql`${t.kind} in (${sql.raw(ANALYTICS_EVENT_KINDS.map((k) => `'${k}'`).join(', '))})`),
   index('analytics_events_owner_day_idx').on(t.ownerId, t.day, t.kind),
   index('analytics_events_kind_day_idx').on(t.kind, t.day),
@@ -1315,6 +1330,10 @@ export const mediaJobs = pgTable('media_jobs', {
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   // Media Lab v2 프로젝트에서 시작한 작업 (0054) — 프로젝트를 지워도 이번 달 사용량은 남는다
   mediaProjectId: uuid('media_project_id').references((): AnyPgColumn => mediaProjects.id, { onDelete: 'set null' }),
+  // Media Lab v2 내보내기가 그린 프로젝트 스냅샷 그대로 (0061 · API-08 · D-06) — Try again은 이것으로 다시 그린다 (프로젝트가 바뀌어도). 예전 작업 · 회전 영상은 null
+  snapshot: jsonb('snapshot').$type<Record<string, unknown>>(),
+  // 위 스냅샷 JSON의 sha256 (같은 판인지 보기 · 로그용)
+  snapshotHash: text('snapshot_hash'),
   createdAt: createdAt(),
 }, (t) => [
   check('media_jobs_kind_check', sql`${t.kind} in ('image', 'video')`),
@@ -1350,6 +1369,8 @@ export const mediaProjects = pgTable('media_projects', {
   snapshot: jsonb('snapshot').$type<unknown>(),
   // 이 프로젝트를 여는 편집기 (0056): 새 프로젝트 마법사가 정하고(템플릿 → quick, 빈 프로젝트 → advanced), 편집기를 열 때마다 그것으로. null = 예전 프로젝트 (템플릿 규칙)
   mode: text('mode').$type<(typeof MEDIA_PROJECT_MODES)[number]>(),
+  // 새 프로젝트 마법사에서 고른 브랜드 프리셋 (0062, media-scene brand-data AppliedBrand) — 그때의 값 그대로. 처음 모습(initialSnapshot)이 입힌다. null = 고르지 않음
+  brand: jsonb('brand').$type<unknown>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -1383,6 +1404,54 @@ export const mediaProjectAssets = pgTable('media_project_assets', {
   check('media_project_assets_status_check', sql`${t.status} in (${sql.raw(MEDIA_ASSET_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   index('media_project_assets_project_idx').on(t.projectId, t.position),
   index('media_project_assets_media_idx').on(t.mediaId),
+]);
+
+// ── Media Lab 결과의 계정 보관 사본 (0060 · ML-027 · API-10 · D-07): 내보낸 파일은 기본으로 만든 기기에만 있고, 주인이 "Save to my account"를 누른 것만 여기 올린다.
+// 주인만 받는다 (GET /api/media/outputs/:id/download). expires_at이 지나면 워커가 줄 · 파일을 지운다. deleted_at = 주인이 지웠다(파일은 바로 지우고, 줄은 워커가 치운다).
+// 프로젝트를 지워도 사본은 기한까지 남는다(media_project_id만 비운다). 한도 · 보관 일수는 apps/api/src/lib/media-outputs-config.ts, 규칙은 lib/media-outputs.ts
+export const mediaOutputs = pgTable('media_outputs', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  mediaProjectId: uuid('media_project_id').references(() => mediaProjects.id, { onDelete: 'set null' }),
+  jobId: uuid('job_id').references(() => mediaJobs.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<'image' | 'video'>().notNull(),
+  format: text('format').notNull(), // png · jpg · mp4 · webm (파일 머리로 확인한 것)
+  aspect: text('aspect').notNull(),
+  width: integer('width'),
+  height: integer('height'),
+  durationMs: integer('duration_ms'), // 영상만
+  bytes: bigint('bytes', { mode: 'number' }).notNull(),
+  // 받을 때의 파일 이름 (프로젝트 이름에서 — 프로젝트를 지워도 남는다)
+  fileName: text('file_name').notNull(),
+  storageKey: text('storage_key').notNull(),
+  sha256: text('sha256').notNull(),
+  createdAt: createdAt(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+}, (t) => [
+  check('media_outputs_kind_check', sql`${t.kind} in ('image', 'video')`),
+  check('media_outputs_bytes_check', sql`${t.bytes} > 0`),
+  index('media_outputs_owner_idx').on(t.ownerId, t.createdAt),
+  index('media_outputs_expires_idx').on(t.expiresAt),
+  // 한 내보내기에 살아 있는 사본은 하나 (지운 뒤에는 다시 올릴 수 있다)
+  uniqueIndex('media_outputs_job_key').on(t.jobId).where(sql`${t.deletedAt} is null`),
+]);
+
+// ── 브랜드 프리셋 (0062 · ML-105 · IA-14): 이름 · 로고(사진 하나, media) · 색 · 글자 모양 · 손잡이 · 끝맺는 말. 주인만 본다 — 한 사람에 BRAND_LIMITS.perUser개.
+// data는 media-scene brand-data의 BrandData (저장 전에 validateBrandData). 로고 파일을 지우면 로고만 빠진다
+export const brandPresets = pgTable('brand_presets', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+  logoMediaId: uuid('logo_media_id').references(() => media.id, { onDelete: 'set null' }),
+  position: integer('position').notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('brand_presets_name_check', sql`char_length(${t.name}) between 1 and 40`),
+  index('brand_presets_owner_idx').on(t.ownerId, t.position),
+  index('brand_presets_logo_idx').on(t.logoMediaId),
 ]);
 
 // ── 부품 확인 (S3 · PT01 · PT02): 창작자가 작품의 부품 줄마다 정한 BrickLink 번호 · 색. 줄 키는 모델의 LDraw 부품 번호 + 원래 색 —

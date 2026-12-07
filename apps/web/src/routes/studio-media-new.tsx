@@ -12,6 +12,7 @@ import { Editor, type MakeInput } from '@/components/media/Editor';
 import { NewProject } from '@/components/media/NewProject';
 import { QueuePanel } from '@/components/media/Queue';
 import { apiClientLoader } from '@/lib/api';
+import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { QUEUE_MAX, enqueue, useMediaQueue } from '@/lib/media/queue';
@@ -37,7 +38,8 @@ export const workState = (t: T, w: Pick<MediaWork, 'status' | 'visibility' | 've
 
 export default function NewMedia() {
   const d = useLoaderData<typeof clientLoader>();
-  if (d.mode === 'wizard' && d.wizard) return <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} /></ForWork>; // Media Lab v2 (MLS02)
+  useMediaOpened(); // 퍼널: Media Lab을 열었다 (작품에서 바로 온 경우도)
+  if (d.mode === 'wizard' && d.wizard) return <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} /></ForWork>; // Media Lab v2 (MLS02)
   return d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />;
 }
 

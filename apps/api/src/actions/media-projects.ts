@@ -2,6 +2,7 @@
 // MEDIA_LAB_V2가 꺼져 있으면 server.ts가 이 모듈을 열지 않는다 (액션도 404)
 import { getViewer } from '@api/lib/auth';
 import * as p from '@api/lib/media-projects';
+import { cancelProjectConversion } from '@api/lib/media-conversion';
 import type { CreateInput } from '@api/lib/media-project-config';
 import { revalidatePath } from '@api/request';
 
@@ -81,6 +82,14 @@ export async function setMediaProjectLogo(id: string, assetId: string | null) {
 export async function deleteMediaProject(id: string) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.deleteProject(v.id, id);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 올린 모델 파일의 변환 멈추기 (S-1 · 파일 확인 화면의 Cancel). 규칙은 lib/media-conversion — 주인만, 이 프로젝트에 올린 모델만 */
+export async function cancelMediaProjectConversion(id: string) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await cancelProjectConversion(v.id, id);
   if ('ok' in r) revalidatePath('/studio/media');
   return r;
 }

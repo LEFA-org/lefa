@@ -4,6 +4,7 @@
 // 주문이 users를 가리키므로 users 행은 빈 껍데기로 남는다 (메일은 풀어 줘서 같은 메일로 다시 가입할 수 있다)
 import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { MEDIA_LAB_EVENT_KINDS } from '@lefa/db';
 import { db } from './db';
 import { NO_PASSWORD } from './google';
 import { remove } from './storage';
@@ -36,7 +37,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
       union all select 'packages/' || p.id from projects p where p.owner_id = ${userId}
       union all select 'media/imports/' || j.id from import_jobs j where j.user_id = ${userId}
       union all select 'imports/' || j.id from import_jobs j where j.user_id = ${userId}
-      union all select 'exports/' || ${userId}::text`) as unknown as { k: string }[];
+      union all select 'exports/' || ${userId}::text
+      union all select 'outputs/' || ${userId}::text`) as unknown as { k: string }[];
     keys.push(...files.map((f) => f.k));
 
     // 결제 전 주문은 취소, 모든 주문의 받는 사람 · 연락처 · 주소는 가린다 (금액 · 품목 · 결제 기록은 남는다)
@@ -71,6 +73,14 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from refused_syncs where user_id = ${userId}`);
     // Media Lab v2 프로젝트와 그 파일 목록 (올린 사진 · 동영상 · 음원 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from media_projects where owner_id = ${userId}`);
+    // Media Lab에서 내가 한 일의 기록 (0059 퍼널 이벤트) — 계정은 지운 표시만 남아 FK cascade가 돌지 않으니 직접
+    await tx.execute(sql`delete from analytics_events where owner_id = ${userId} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)})`);
+    // 계정에 보관한 Media Lab 결과 (파일은 위의 outputs/<사람> 폴더째)
+    await tx.execute(sql`delete from media_outputs where owner_id = ${userId}`);
+    // 내보내기 작업 줄은 남지만(이번 달 사용량 · 통계) 얼린 스냅샷(글자 · 장면 — 0061)은 지운다
+    await tx.execute(sql`update media_jobs set snapshot = null, snapshot_hash = null where user_id = ${userId}`);
+    // 브랜드 프리셋 (ML-105 — 로고 파일은 아래 media와 함께 지워진다)
+    await tx.execute(sql`delete from brand_presets where owner_id = ${userId}`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);

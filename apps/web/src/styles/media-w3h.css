@@ -1,0 +1,38 @@
+/* Media Lab v2 · 숨기기 · X-ray · 라벨 (ML-102) · 모델 버전 바꾸기 (ML-119) */
+
+/* 라벨의 선: 미리보기 상자 위 (글자 아래 겹침은 괜찮다 — 내보내기도 선을 먼저 긋는다) */
+.lf-mw3h-leaders { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+
+/* 고른 부품 줄의 단추들 (Highlight · Hide · X-ray · Label) */
+.lf-mw3h-picked-acts { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+
+/* Model 패널: 보이기 · 숨기기 단추 · 라벨 줄 */
+.lf-mw3h-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-mw3h-labels { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lf-mw3h-labels > li { display: grid; gap: 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--ed-line); background: var(--ed-panel); }
+.lf-mw3h-labels input[type="text"] { width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--ed-line); background: var(--ed-raise); color: var(--color-text-primary); font: inherit; }
+.lf-mw3h-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lf-mw3h-row > :first-child { flex: 1; min-width: 0; }
+
+/* 모델 버전 바꾸기 (밝은 스튜디오 화면) */
+.lf-mw3h-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lf-mw3h-version { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--color-border-default); background: var(--color-bg-surface, transparent); cursor: pointer; }
+.lf-mw3h-version:has(input:checked) { border-color: var(--color-border-strong, currentColor); box-shadow: inset 0 0 0 1px var(--color-border-strong, currentColor); }
+.lf-mw3h-version:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring, #3b82f6); outline-offset: 2px; }
+.lf-mw3h-version input { width: 20px; height: 20px; margin: 0; flex: none; }
+.lf-mw3h-version > span { display: grid; gap: 2px; min-width: 0; }
+.lf-mw3h-impact { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lf-mw3h-impact > li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.lf-mw3h-impact > li > svg { flex: none; margin-top: 2px; }
+.lf-mw3h-impact > li[data-tone="warning"] > svg { color: var(--color-text-warning, #b45309); }
+.lf-mw3h-impact > li[data-tone="danger"] > svg { color: var(--color-text-danger, #b91c1c); }
+.lf-mw3h-impact > li[data-tone="success"] > svg { color: var(--color-text-success, #15803d); }
+.lf-mw3h-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.lf-mw3h-facts > div { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border-default); min-width: 0; }
+.lf-mw3h-facts dt { font-size: 13px; color: var(--color-text-secondary); }
+.lf-mw3h-facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* 손가락 기기: 아래 막대 단추 · 알림 단추도 44px */
+@media (pointer: coarse) {
+  .lf-mw3h-page .lf-mwiz__bar :is(a, button), .lf-mw3h-page [data-testid="model-switched"] :is(a, button) { min-height: 44px; }
+}

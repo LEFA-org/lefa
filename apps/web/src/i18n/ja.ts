@@ -43,3 +43,24 @@ Object.assign(ja, mediaW1a);
 // Media Lab v2 プロジェクトの状態 · 入口 · エラー画面 (W1D)
 import { mediaW1d } from './ja/media-w1d';
 Object.assign(ja, mediaW1d);
+// Ops › Funnel · Media Lab (W2-1)
+import { mediaW2a } from './ja/media-w2a';
+Object.assign(ja, mediaW2a);
+// Media Lab · 결과를 계정에 보관하기 (W2B)
+import { mediaW2b } from './ja/media-w2b';
+Object.assign(ja, mediaW2b);
+// Media Lab v2 比率ごとの文字位置 · 固定した書き出し版 (W2-3)
+import { mediaW2c } from './ja/media-w2c';
+Object.assign(ja, mediaW2c);
+// Media Lab v2 ブランドプリセット (W3A)
+import { mediaW3a } from './ja/media-w3a';
+Object.assign(ja, mediaW3a);
+// Media Lab v2 · Ops › Media · 変換キャンセル (W2D)
+import { mediaW2d } from './ja/media-w2d';
+Object.assign(ja, mediaW2d);
+// Media Lab v2 音楽のビート · パーツの回転 (W3-E)
+import { mediaW3e } from './ja/media-w3e';
+Object.assign(ja, mediaW3e);
+// Media Lab v2 パーツを隠す · X線 · ラベル · モデルのバージョン切り替え (W3H)
+import { mediaW3h } from './ja/media-w3h';
+Object.assign(ja, mediaW3h);

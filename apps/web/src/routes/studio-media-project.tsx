@@ -16,8 +16,10 @@ import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
 import { ProjectFiles } from '@/components/media/ProjectFiles';
 import { apiClientLoader } from '@/lib/api';
+import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
+import { versionSwitchable } from '@/lib/media/model-version';
 import { useRouter } from '@/lib/navigation';
 import { projectMode, templateOf } from '@api/lib/media-project-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
@@ -34,6 +36,7 @@ const modelLine = (t: T, p: ProjectDetail) => !p.model ? null
 
 export default function MediaProject() {
   const { project: p, state, works, workShared } = useLoaderData<typeof clientLoader>();
+  useMediaOpened(p.id); // 퍼널: 열기 · 다시 열기
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
   const [pick, setPick] = useState(works[0]?.id ?? ''); const [linking, setLinking] = useState(false);
@@ -100,7 +103,7 @@ export default function MediaProject() {
               <dt>{t('Length')}</dt><dd>{t('{n} s', { n: p.durationS })}</dd>
               <dt>{t('Template')}</dt><dd>{t(tpl.name)}</dd>
               <dt>{t('Started from')}</dt><dd>{projectKindLine(t, { ...p, hasModel: false }).split(' · ')[0]}{p.source === 'sample' ? ` · ${t('Sample')}` : p.source === 'upload' ? ` · ${t('Uploaded model')}` : ''}</dd>
-              {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}</dd></>}
+              {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}{versionSwitchable(p) && <> · <Link href={`/studio/media/projects/${p.id}/model`} className="lf-link" data-testid="use-another-version">{t('Use another version')}</Link></>}</dd></>}
               <dt>{t('Last edited')}</dt><dd>{t.date(p.updatedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
             </dl>
           </section>

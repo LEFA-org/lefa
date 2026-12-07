@@ -43,3 +43,24 @@ Object.assign(ko, mediaW1a);
 // Media Lab v2 프로젝트 상태 · 진입 · 오류 화면 (W1D)
 import { mediaW1d } from './ko/media-w1d';
 Object.assign(ko, mediaW1d);
+// Ops › Funnel · Media Lab (W2-1)
+import { mediaW2a } from './ko/media-w2a';
+Object.assign(ko, mediaW2a);
+// Media Lab · 결과를 계정에 보관하기 (W2B)
+import { mediaW2b } from './ko/media-w2b';
+Object.assign(ko, mediaW2b);
+// Media Lab v2 비율별 글자 자리 · 얼린 내보내기 판 (W2-3)
+import { mediaW2c } from './ko/media-w2c';
+Object.assign(ko, mediaW2c);
+// Media Lab v2 브랜드 프리셋 (W3A)
+import { mediaW3a } from './ko/media-w3a';
+Object.assign(ko, mediaW3a);
+// Media Lab v2 · Ops › Media · 변환 취소 (W2D)
+import { mediaW2d } from './ko/media-w2d';
+Object.assign(ko, mediaW2d);
+// Media Lab v2 음악 비트 · 부품 묶음 회전 (W3-E)
+import { mediaW3e } from './ko/media-w3e';
+Object.assign(ko, mediaW3e);
+// Media Lab v2 부품 숨기기 · X-ray · 라벨 · 모델 버전 바꾸기 (W3H)
+import { mediaW3h } from './ko/media-w3h';
+Object.assign(ko, mediaW3h);

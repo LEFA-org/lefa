@@ -73,6 +73,13 @@ describe.skipIf(!url)('downloading your data', () => {
     ]);
     await db.insert(t.mediaJobs).values({ userId: ben, mediaProjectId: mp!.id, kind: 'video', format: 'mp4', aspect: '4:5', status: 'ready', tokenHash: `h-${Date.now()}`, width: 1080, height: 1350, bytes: 4_200_000, finishedAt: new Date() });
     await db.insert(t.mediaProjects).values({ ownerId: ana, title: 'Not Ben’s', sourceKind: 'photos' });
+    // Media Lab에서 한 일 (0059): 종류 · 날 · 보충 · 기기 묶음만 — 익명 키 · 유입처는 넣지 않는다
+    await db.insert(t.analyticsEvents).values([
+      { kind: 'media_project_created', ownerId: ben, day: '2026-12-02', detail: 'photos', targetKind: 'media_project', targetId: mp!.id, source: 'direct' },
+      { kind: 'render_failed', ownerId: ben, day: '2026-12-03', detail: 'unsupported_codec', client: 'phone-safari', visitor: `dx-${Date.now()}` },
+      { kind: 'work_view', ownerId: ben, day: '2026-12-03', visitor: `dx-view-${Date.now()}` }, // 남이 내 작품을 본 것 — Media Lab 활동이 아니다
+      { kind: 'media_opened', ownerId: ana, day: '2026-12-03' },
+    ]);
 
     const e = await ex.requestExport(ben);
     await ex.buildExport(e.id);
@@ -85,5 +92,10 @@ describe.skipIf(!url)('downloading your data', () => {
       exports: [{ kind: 'video', format: 'mp4', aspect: '4:5', status: 'ready', width: 1080, height: 1350, bytes: 4_200_000 }],
     });
     expect(strFromU8(files['README.txt']!)).toContain('Media Lab projects');
+    expect(data.mediaLabActivity).toEqual([
+      { kind: 'media_project_created', day: '2026-12-02', detail: 'photos', client: null },
+      { kind: 'render_failed', day: '2026-12-03', detail: 'unsupported_codec', client: 'phone-safari' },
+    ]);
+    expect(strFromU8(files['README.txt']!)).toContain('mediaLabActivity');
   });
 });

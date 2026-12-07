@@ -1,6 +1,7 @@
 // 장면 평가기 (PRD 4.2): evaluate(snapshot, frame) 하나를 미리보기와 내보내기가 같이 쓴다.
 // 프레임만으로 결과가 정해진다 — 앞 프레임의 상태를 들고 있지 않으니 어디로 스크럽해도 처음부터 재생한 것과 같다. 무작위는 seed로만
-import { add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, ease, isIdentityQuat, lerp, normalize, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply, scale, slerpQuat, sub } from './camera';
+import { add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, cross, ease, isIdentityQuat, lerp, normalize, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply, scale, slerpQuat, sub } from './camera';
+import { groupRotationOf, rotationAxisVector, type GroupRotation } from './group-rotation';
 import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
   type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
@@ -9,6 +10,7 @@ import { projectModelBounds, resolveText, sizedWork, type TextFormatter } from '
 import { mediaClipOf, mediaSourceFrame } from './media-clip';
 import type { MediaFit } from './schema';
 import { lightRig, type LightRig } from './lighting';
+import { anchorOf, leaderLine, type Leader } from './part-labels';
 
 /** 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4 */
 export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null };
@@ -35,7 +37,8 @@ export const DEFAULT_BOUNDS: Bounds = { min: [-128, 0, -128], max: [128, 320, 12
 export const STUD_MM = 8;
 
 export type CameraState = CameraPose & { near: number; far: number; framing: 'model' | 'default-bounds' };
-export type InstanceState = { offset: Vec3; rotation: Quat; visible: boolean };
+/** opacity: X-ray(ML-102)로 비치게 그릴 때만 (0..1, 없으면 그대로) */
+export type InstanceState = { offset: Vec3; rotation: Quat; visible: boolean; opacity?: number };
 export type ModelState = {
   assetId: string | null;
   /** 원래 transform과 다른 인스턴스만 — 빈 객체면 원래 모습 그대로. offset은 모델 상자와 같은 공간(mm, y 위) */
@@ -57,6 +60,8 @@ export type SceneFrame = {
 export type OverlayState = {
   clipId: string; trackId: string; kind: 'text' | 'image' | 'shape'; zIndex: number; opacity: number;
   box: Box | null; text: string | null; textStyle: TextStyle | null; assetId: string | null; shape: 'rect' | 'ellipse' | null;
+  /** 라벨(부품을 가리키는 글자 — ML-102)의 선: 상자 테두리 → 이 프레임에서 그 부품의 화면 위치 (0..1). 라벨이 아니면 없다, 가리킬 곳이 화면에 없으면 null */
+  leader?: Leader | null;
 };
 export type AudioState = { clipId: string; trackId: string; assetId: string; gain: number; sourceFrame: number };
 export type TransitionState = { type: TransitionType; progress: number; from: SceneFrame | null };
@@ -83,9 +88,12 @@ const plans = new WeakMap<ModelInfo, Map<string, Plan>>();
 
 const position = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
 
-/** 대상 → 인스턴스 (빈 목록 = 전체, 'submodel:<n>' = 그 서브모델, 'step:<n>' = 그 조립 단계의 부품) */
+/** 모델 전체를 가리키는 대상 id (X-ray 키프레임처럼 대상이 꼭 있어야 하는 곳에서 — ML-102) */
+export const ALL_PARTS = '*';
+
+/** 대상 → 인스턴스 (빈 목록 · ALL_PARTS = 전체, 'submodel:<n>' = 그 서브모델, 'step:<n>' = 그 조립 단계의 부품) */
 export function resolveTargets(model: ModelInfo, targetIds: string[]): ModelInstanceInfo[] {
-  if (!targetIds.length) return model.instances;
+  if (!targetIds.length || targetIds.includes(ALL_PARTS)) return model.instances;
   const ids = new Set(targetIds);
   const subs = new Set(targetIds.filter((t) => t.startsWith('submodel:')).map((t) => Number(t.slice(9))));
   const steps = new Set(targetIds.filter((t) => t.startsWith('step:')).map((t) => Number(t.slice(5))));
@@ -137,12 +145,14 @@ function touch(acc: Acc, id: string): InstanceState {
   let s = acc.get(id); if (!s) { s = { offset: [0, 0, 0], rotation: [...QUAT_IDENTITY], visible: true }; acc.set(id, s); }
   return s;
 }
-function move(acc: Acc, ids: string[], offset: Vec3, rotation: Quat | null, visible: boolean) {
+function move(acc: Acc, ids: string[], offset: Vec3, rotation: Quat | null, visible: boolean, opacity: number | null = null) {
   for (const id of ids) {
     const s = touch(acc, id);
     s.offset = add(s.offset, offset);
     if (rotation) s.rotation = quatMultiply(rotation, s.rotation);
     if (!visible) s.visible = false;
+    // X-ray가 겹치면 더 비치는 쪽
+    if (opacity !== null && opacity < 1) s.opacity = Math.max(0, Math.min(s.opacity ?? 1, opacity));
   }
 }
 
@@ -164,6 +174,40 @@ function keyValue(ks: Keyframe[], frame: number): Keyframe['value'] | null {
   return ks[ks.length - 1]!.value;
 }
 
+/** 묶음 회전의 중심: 대상 부품 원점들의 상자 가운데 (없으면 모델 가운데). 모델 · 대상마다 기억 */
+const pivots = new WeakMap<ModelInfo, Map<string, { ids: string[]; at: (Vec3 | null)[]; pivot: Vec3 }>>();
+function groupOf(model: ModelInfo, targetIds: string[]) {
+  const key = targetIds.join(',');
+  let m = pivots.get(model); if (!m) { m = new Map(); pivots.set(model, m); }
+  const hit = m.get(key); if (hit) return hit;
+  const list = resolveTargets(model, targetIds); const at = list.map(position);
+  const ps = at.filter((p): p is Vec3 => !!p);
+  const pivot: Vec3 = ps.length
+    ? [0, 1, 2].map((k) => (Math.min(...ps.map((p) => p[k]!)) + Math.max(...ps.map((p) => p[k]!))) / 2) as Vec3
+    : boundsSphere(model.bounds).center;
+  const g = { ids: list.map((i) => i.id), at, pivot };
+  m.set(key, g);
+  return g;
+}
+/** 회전 q로 벡터 돌리기 */
+function rotateVec(q: Quat, v: Vec3): Vec3 {
+  const u: Vec3 = [q[0], q[1], q[2]]; const w = q[3];
+  const t = scale(cross(u, v), 2);
+  return add(add(v, scale(t, w)), cross(u, t));
+}
+/**
+ * 묶음 회전 (ML-117, ./group-rotation): 부품마다 "자기 원점에서 돌리고 옮기기"(뷰어 setInstanceStates와 같은 합성)로 중심 둘레의 한 덩어리 회전을 만든다 —
+ * 원점 c인 부품: 회전 q, offset = q(c - pivot) + pivot - c. amount = 이징을 지난 진행 0..1
+ */
+function rotateGroup(model: ModelInfo, a: AnimationTrack, turn: GroupRotation, amount: number, acc: Acc) {
+  const q = quatFromAxisAngle(rotationAxisVector(turn.axis), (turn.degrees * amount * Math.PI) / 180);
+  const g = groupOf(model, a.targetIds);
+  g.ids.forEach((id, i) => {
+    const c = g.at[i];
+    move(acc, [id], c ? sub(add(rotateVec(q, sub(c, g.pivot)), g.pivot), c) : [0, 0, 0], q, true);
+  });
+}
+
 function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
   const p = trackProgress(a, localFrame);
   if (a.kind === 'highlight') {
@@ -172,6 +216,8 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc
     if (amount > 0) out.highlight = { ids: resolveTargets(model, a.targetIds).map((i) => i.id), amount, dimOthers: a.dimOthers };
     return;
   }
+  const turn = groupRotationOf(a);
+  if (turn) { if (p >= 0 && p < 1 && turn.degrees) rotateGroup(model, a, turn, ease(a.easing, p), acc); return; }
   if (a.kind === 'keyframes') {
     if (p < 0 || p >= 1) return; // 끝에서는 원래 transform
     const local = localFrame - a.startFrame;
@@ -182,7 +228,8 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc
       const off = keyValue(ks.filter((k) => k.property === 'offset'), local) as Vec3 | null;
       const rot = keyValue(ks.filter((k) => k.property === 'rotation'), local) as Quat | null;
       const vis = keyValue(ks.filter((k) => k.property === 'visible'), local) as boolean | null;
-      move(acc, ids, off ?? [0, 0, 0], rot, vis ?? true);
+      const op = keyValue(ks.filter((k) => k.property === 'opacity'), local) as number | null;
+      move(acc, ids, off ?? [0, 0, 0], rot, vis ?? true, op);
     }
     return;
   }
@@ -225,7 +272,7 @@ function modelState(scene: Scene, model: ModelInfo | null, localFrame: number): 
   if (model) for (const a of scene.animationTracks) applyTrack(model, a, localFrame, acc, out);
   const instances: Record<string, InstanceState> = {};
   for (const [id, s] of acc) {
-    if (!s.visible || s.offset[0] !== 0 || s.offset[1] !== 0 || s.offset[2] !== 0 || !isIdentityQuat(s.rotation)) instances[id] = s;
+    if (!s.visible || (s.opacity !== undefined && s.opacity < 1) || s.offset[0] !== 0 || s.offset[1] !== 0 || s.offset[2] !== 0 || !isIdentityQuat(s.rotation)) instances[id] = s;
   }
   return { assetId: modelAssetId(scene), instances, assembled: out.assembled, highlight: out.highlight, orderSource: out.source };
 }
@@ -303,6 +350,17 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
   const audio: AudioState[] = [];
   // 크기 글자: 직접 넣은 값, 없으면 모델 상자에서 잰 값 (ML-019)
   const work = sizedWork(snapshot.work, projectModelBounds(snapshot, ctx.models));
+  // 라벨의 선 (ML-102): 3D 장면에서 그 부품(숨긴 것은 빼고)의 이 프레임 자리 가운데 → 화면. 모델 정보가 없으면 선이 없다
+  const model = sf.kind === 'model' && sf.camera && sf.model?.assetId ? ctx.models?.[sf.model.assetId] ?? null : null;
+  const leaderOf = (c: Clip): Leader | null => {
+    if (!model || !c.box || !sf.camera) return null;
+    const states = sf.model!.instances;
+    const pts = resolveTargets(model, c.targetIds).flatMap((i) => {
+      const s = states[i.id]; const p = position(i);
+      return !p || (s && !s.visible) ? [] : [s ? add(p, s.offset) : p];
+    });
+    return leaderLine(c.box, anchorOf(pts, sf.camera, snapshot.aspect));
+  };
   snapshot.tracks.forEach((t, ti) => {
     if (t.hidden) return;
     for (const c of t.clips) {
@@ -321,6 +379,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
       overlays.push({
         clipId: c.id, trackId: t.id, kind: t.type === 'text' ? 'text' : c.assetId ? 'image' : 'shape', zIndex: t.zIndex * 1000 + ti,
         opacity: c.opacity * fadeFactor(c, f), box: c.box, text, textStyle: c.textStyle, assetId: c.assetId, shape: c.shape,
+        ...(t.type === 'text' && c.targetIds.length ? { leader: leaderOf(c) } : {}),
       });
     }
   });

@@ -21,7 +21,7 @@
 | `signup_completed` | 가입을 마친 사람 | 아니오 | 아니오 (서버) | — | 가입 방법 (`email` · `google`) |
 | `import_completed` | 가져오기를 끝낸 창작자 (작업 하나에 한 번) | 아니오 | 아니오 (서버) | project (새로 만든 첫 프로젝트, 없으면 없음) | 가져온 곳 (`instagram` · `files` …) |
 | `work_published` | 작품을 공개한 창작자 | 아니오 | 아니오 (서버) | project | — |
-| `media_rendered` | Media Lab에서 이미지 · 영상을 만든 창작자 | 아니오 | 예 (로그인 필요) | project (본인 것) | 형식 (`png` · `mp4` …) |
+| `media_rendered` | (0059 전의 이름) Media Lab에서 이미지 · 영상을 만든 창작자 — 0059부터는 서버가 `render_succeeded`를 남기고, 브라우저는 보낼 수 없다 (400). 지난 행은 그대로 | 아니오 | 아니오 | project (본인 것) | 형식 (`png` · `mp4` …) |
 | `media_downloaded` | Media Lab 결과를 내려받은 창작자 | 아니오 | 예 (로그인 필요) | project (본인 것) | 형식 |
 | `share_clicked` | 공유 버튼을 누른 사람 | 예 | 예 | project · post · profile | 방법 (`copy-link` · `native` · `card` — 공유 카드 내려받기) |
 | `external_link_clicked` | 창작자가 건 외부 링크(판매처 · SNS)를 누른 사람 | 예 | 예 | project · post · profile | 도착지 호스트 |
@@ -31,6 +31,7 @@
 | `post_view` | 게시물을 연 방문자 (하루 한 사람 한 번, S3) | 예 | 아니오 (서버) | post | — |
 | `parts_viewed` | 작품의 Parts 탭을 연 방문자 (하루 한 사람 · 작품 하나에 한 번, S3) | 예 | 아니오 (서버) | project | — |
 | `invite_opened` | 창작자의 초대 링크(`/i/:code`)를 연 방문자 (하루 한 사람 · 링크 하나에 한 번, S3 · FND-06) | 예 | 아니오 (서버 — `routes/invite.ts`) | profile · project (링크가 여는 곳) | — (`link_id` = `invite_links.id`) |
+| Media Lab 퍼널 11가지 | 아래 "Media Lab 퍼널 (0059)" | 아니오 | 넷만 | media_project · project | 종류마다 |
 
 ## 연결 현황 (S1)
 
@@ -100,8 +101,8 @@
 | 열 | 뜻 |
 | --- | --- |
 | `id` | 증가 번호 |
-| `kind` | 위 목록의 14가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
-| `target_kind` · `target_id` | 대상 (`project` · `post` · `profile`), 없을 수 있다. 지워진 대상의 숫자가 남도록 FK는 없다 |
+| `kind` | 위 목록의 25가지 (0059에 Media Lab 11가지). DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
+| `target_kind` · `target_id` | 대상 (`project` · `post` · `profile` · 0059의 `media_project`), 없을 수 있다. 지워진 대상의 숫자가 남도록 FK는 없다 (종류도 DB 제약 없이 `ANALYTICS_TARGET_KINDS`) |
 | `owner_id` | 이 이벤트가 누구의 것에 관한 것인지(창작자). 계정을 지우면 함께 지운다 (`ON DELETE CASCADE`) |
 | `day` | UTC `YYYY-MM-DD` |
 | `visitor` | 그날의 익명 해시. 브라우저 정보도 로그인도 없는 서버 이벤트는 null |
@@ -109,7 +110,8 @@
 | `medium` · `campaign` | `utm_medium` · `utm_campaign` 정리한 것, 없으면 null |
 | `country` | `CF-IPCountry` 헤더의 ISO-2 (`XX` · `T1` · 모르는 값은 null) |
 | `detail` | 짧은 보충 (위 표) |
-| `link_id` | 작품 외부 링크를 누른 것이면 그 `external_links.id` (S3), `invite_opened`면 그 `invite_links.id`. 링크를 지워도 숫자가 남도록 FK 없음 |
+| `link_id` | 작품 외부 링크를 누른 것이면 그 `external_links.id` (S3), `invite_opened`면 그 `invite_links.id`, 렌더 이벤트(`render_*`)면 그 작업 `media_jobs.id` (0059 — 걸린 시간). 지워도 숫자가 남도록 FK 없음 |
+| `client` | 렌더 · 미리보기 이벤트만: 기기 · 브라우저 묶음 18가지(`desktop-chrome` · `phone-safari` …, `ANALYTICS_CLIENTS`, DB `CHECK`). 버전 · 운영체제 · 원문은 없다. 그 밖은 null (0059) |
 | `created_at` | 시각 |
 
 인덱스: `(owner_id, day, kind)` — 창작자별 · 날별 집계, `(kind, day)` — 전체 퍼널, `(target_kind, target_id, day)` — 작품별.
@@ -130,7 +132,7 @@
 ## `POST /api/events`
 
 - 본문(JSON, `Content-Type: application/json`, 2KB까지): `{ kind, target?: { kind, id }, detail?, referrer?, utm_source?, utm_medium?, utm_campaign? }`.
-- 받는 kind: `landing_view` · `share_clicked` · `external_link_clicked` · `parts_exported` · `media_rendered` · `media_downloaded`. 그 밖은 400.
+- 받는 kind: `landing_view` · `share_clicked` · `external_link_clicked` · `parts_exported` · `media_downloaded` · Media Lab의 `media_opened` · `media_entry_clicked` · `preview_played` · `project_reopened`. 그 밖은 400 (0059부터 `media_rendered`도).
 - 본문이 깨졌거나 대상 형식이 틀리면 400, JSON이 아니면 415, 너무 크면 413, 너무 잦으면 429 (IP당 1분 120번, `LIMITS.eventsPerIp`). 횟수 기록의 키에는 IP 원문이 아니라 그날의 소금으로 만든 해시를 쓰고, 기존 횟수 기록과 같이 하루 뒤 정리된다.
 - **받든 버리든 답은 같다(204).** 비공개 · 숨김 · 없는 대상, 봇, 본인 클릭도 204 — 어떤 것이 세어지는지 더듬어 볼 수 없게.
 - 브라우저가 말한 주인은 믿지 않는다: 공유 · 외부 링크 · 부품 내보내기는 서버가 대상을 찾아 **남에게 공개된 것**(`lib/visibility`의 `projectPublic` · `postPublic`)일 때만 그 주인을 `owner_id`로 쓴다. Media Lab 이벤트는 로그인한 창작자만, 주인은 본인, 대상은 본인 프로젝트일 때만 붙는다.
@@ -172,3 +174,35 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S
 - 파일 이름: `lefa-analytics-<탭>-<from>_<to>.csv` (작품 하나는 `work`, 초대 링크는 `lefa-analytics-invites-all-time-<오늘>.csv`).
 
 운영 설정: 운영 `.env`의 `STATS_SALT`는 비밀 값이어야 한다 (기본값 `lefa-stats`이면 소금을 아는 사람이 해시를 되짚을 수 있다).
+
+## Media Lab 퍼널 (0059 · E-01 ~ 08 · E-15 · E-18 · N-13)
+
+코드: `lib/media-events.ts`(브라우저 본문 검사 · `recordMedia` · 실패 코드), `lib/media-funnel.ts`(Ops 집계), 웹 `lib/events.ts`의 `sendMediaEvent` · `useMediaOpened`, 화면 `components/media/OpsMediaFunnel.tsx`.
+모두 **창작자 본인의 일**이라 `owner_id` = 본인, 방문자 이벤트 규칙(본인 제외)은 쓰지 않는다. 봇 · 헤드리스 브라우저는 다른 이벤트처럼 세지 않는다. 남기지 못해도 액션은 그대로다 (`recordEvent`는 던지지 않는다 — 시험: `media-events.int.test.ts`).
+
+| kind | 누가 · 어디서 | 브라우저 | target | `detail` | 하루 한 번 |
+| --- | --- | --- | --- | --- | --- |
+| `media_opened` | Media Lab 화면(내 Media · 새 프로젝트 · 개요 · Quick · 편집기)을 열었다 (`useMediaOpened`) | 예 | 없음 | — | 계정마다 |
+| `media_entry_clicked` | "Make a video"를 누른 곳: 작품 페이지 ⋯ 메뉴(`work_page`) · Work editor(`work_editor`) · 내 Media의 New project(`hub`) | 예 | 없음 | 그 셋 중 하나 (그 밖은 400) | 아니오 |
+| `media_project_created` | `createProject`가 프로젝트를 만든 뒤 | 아니오 | media_project | 출발점 (`work` · `sample` · `upload` · `photos`) | 아니오 |
+| `template_applied` | 만들 때 고른 템플릿 (Blank는 아님), 저장(`saveProjectSnapshot`)에서 템플릿이 바뀌었을 때 | 아니오 | media_project | 템플릿 slug | 아니오 |
+| `asset_imported` | 만들 때 담긴 파일 종류마다 (작품 · 샘플에서 가져온 모델 · 사진도), 개요 · 편집기에서 더한 파일 종류마다(`addProjectAssets`), 모델 더하기(`addModel`). 안 된 파일은 세지 않는다 | 아니오 | media_project | `model` · `image` · `video` · `audio` · `logo` | 아니오 |
+| `preview_played` | Quick · 고급 편집기에서 재생을 눌렀다 | 예 | media_project (본인 것만) | — (+ `client`) | 프로젝트마다 |
+| `project_reopened` | 만든 날(UTC)보다 뒤의 날에 그 프로젝트를 열었다 — 서버가 만든 날을 본다 | 예 | media_project (본인 것만) | — | 프로젝트마다 |
+| `media_project_archived` | 보관했다 (되돌리기는 세지 않는다) | 아니오 | media_project | — | 아니오 |
+| `render_requested` | 내보내기 자리를 잡았다 (`reserveJob` — 다시 하기도 새 요청). 예전 회전 영상도 | 아니오 | media_project, 없으면 작품 | 형식 | 아니오 |
+| `render_succeeded` | 작업이 ready가 됐다 (`finishJob`, 0059 전 `media_rendered`) | 아니오 | 같음 | 형식 | 아니오 |
+| `render_failed` | 작업이 failed가 됐다 (`failJob`). 사유 원문이 아니라 묶은 코드만 (`errorCodeOf` → 소문자, 아니면 `other`) | 아니오 | 같음 | 오류 코드 | 아니오 |
+
+- 렌더 세 가지는 `link_id` = 작업 id, `client` = 기기 · 브라우저 묶음. 끊김(interrupted) · 취소는 성공도 실패도 아니다.
+- 브라우저가 보내는 넷은 로그인한 사람만, 프로젝트는 본인 것만(아니면 받은 척 204). 같은 탭에서는 하루 한 번만 보낸다(`sendMediaEvent`), DB도 하루 한 번 인덱스로 거른다. 요청 한도는 다른 이벤트와 같은 `LIMITS.eventsPerIp`.
+- **내 데이터 내보내기**: `mediaLabActivity`(종류 · 날 · 보충 · 기기 묶음 — `MEDIA_LAB_EVENT_KINDS`, `media_rendered` · `media_downloaded` 포함). **계정 지우기**: 계정은 지운 표시만 남아 FK cascade가 돌지 않으므로 `account-delete`가 이 종류들을 직접 지운다.
+
+### Ops › Funnel · Media Lab
+
+- **단계** (기간마다): 열기 → 프로젝트 → 파일 → 미리보기 → 내보내기 시작 → 내보내기 완료. 수는 그 기간에 그 일을 한 **계정 수**. Media Lab 이벤트는 모두 계정이 있어 **앞 단계와 이어 볼 수 있다**: 비율 = 앞 단계 계정 중 이 단계도 한 계정(같은 기간) ÷ 앞 단계 계정, 빠진 수 = 앞 단계 계정 − 이어 간 계정 (늘 0 이상). 순서는 보지 않는다 (같은 기간에 둘 다 했는지만).
+- **날 · 주별 표**: `?by=day|week` (기본 7일은 날, 30 · 90일은 주 — 월요일 시작, UTC). 칸마다 계정 하나는 한 번.
+- **내보내기**(이벤트 수): 시작 · 완료(`render_succeeded` + 예전 `media_rendered`) · 실패, 완료 비율 = 완료 ÷ (완료 + 실패), 보통 걸린 시간 = 작업의 시작(`created_at`)부터 끝(`finished_at`)까지의 가운데 값(초, `render_succeeded`의 `link_id`로 읽는다 — 예전 이름의 행은 빠진다).
+- **실패 코드 · 기기/브라우저**: 이름이 있는 칸이 5 미만이면 이름 없이 한 줄로 묶는다 (몇 칸인지 · 합). 기기/브라우저 줄의 "가장 잦은 오류"는 그 줄의 실패가 5 이상일 때만.
+- **그 밖**: "Make a video"를 누른 곳(클릭 수), 다시 온 계정, 보관한 프로젝트.
+- **한계**: 0059 전에는 Media Lab 이벤트가 없다 (예전 `media_rendered`만). 미리보기를 누르지 않고 내보낸 사람은 "미리보기 → 내보내기 시작"에서 이어 간 것으로 세지 않는다 — 단계 수 자체는 그대로. 헤드리스 · 봇 브라우저의 일은 세지 않는다.

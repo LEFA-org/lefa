@@ -15,6 +15,7 @@ import { clock } from './time';
 import { MediaClipFields } from './MediaClipFields';
 import { LightingRows, LightingSelect } from './LightingControls';
 import type { EditorOp, EditorPanelProps, EditorSelection } from './panels';
+import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 
 export const TRANSITION_NAME: Record<TransitionType, string> = { cut: 'Cut', fade: 'Fade', 'cross-dissolve': 'Dissolve', slide: 'Slide', zoom: 'Zoom' };
 const SCENE_BACKGROUNDS = MEDIA_BACKGROUNDS.filter((b) => b !== 'transparent');
@@ -36,7 +37,7 @@ export const choiceName = (t: T, c: AssetChoice, all: AssetChoice[]) => c.kind =
   : c.name || (c.kind === 'video' ? t('Video {n}', { n: all.filter((x) => x.kind === 'video').indexOf(c) + 1 }) : t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 }));
 
 export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, compact }: EditorPanelProps) {
-  const t = useT(); const uid = useId(); const view = useContext(SceneViewContext);
+  const t = useT(); const uid = useId(); const view = useContext(SceneViewContext); const brands = useContext(BrandContext);
   const [look, setLook] = useState<MediaTemplateSlug | ''>('');
   const sc = panelScene(s, selection, frame);
   if (!sc) return null;
@@ -147,6 +148,13 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
           </div>
         )}
       </section>
+
+      {brands && (
+        <section className="lf-mle-scn-sec" aria-labelledby={id('h-brand')}>
+          <h3 id={id('h-brand')} className="lf-mle-scn-h">{t('Brand')}</h3>
+          <BrandApply snapshot={s} run={(f) => { const r = f(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot }); return r; }} />
+        </section>
+      )}
 
       {view && (
         <section className="lf-mle-scn-sec" aria-labelledby={id('h-view')}>

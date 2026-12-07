@@ -9,7 +9,7 @@ export const clientLoader = apiClientLoader<typeof load>('ops-audit');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Audit log · Ops');
 
-const GROUPS = [['', 'All actions'], ['report', 'Reports'], ['content', 'Hide · restore'], ['user', 'Accounts'], ['appeal', 'Appeals'], ['revision', 'Public versions'], ['project', 'Work status']] as const;
+const GROUPS = [['', 'All actions'], ['report', 'Reports'], ['content', 'Hide · restore'], ['user', 'Accounts'], ['appeal', 'Appeals'], ['revision', 'Public versions'], ['project', 'Work status'], ['media', 'Media Lab']] as const;
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const detail = (d: Record<string, unknown>) => Object.entries(d).map(([k, v]) => `${k} ${v}`).join(' · ');
 

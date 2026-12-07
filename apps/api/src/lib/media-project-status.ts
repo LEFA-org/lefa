@@ -9,6 +9,7 @@
 // 올리지 못한 사진(failed 파일)은 개요의 파일 목록에 따로 보인다 — 지울 방법이 아직 없어 카드를 늘 "Needs attention"으로 묶어 두지 않는다
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
+import { recordMedia } from './media-events';
 import { db } from './db';
 import type { ModelState, ProjectDetail } from './media-projects';
 import type { MediaProjectStatus } from './media-project-config';
@@ -88,5 +89,7 @@ export async function setProjectArchived(userId: string, id: unknown, archived: 
   if (!isUuid(id)) return { error: 'That project wasn’t found.', code: 'NOT_FOUND' };
   if (typeof archived !== 'boolean') return { error: 'Reload the page and try again.', code: 'BAD_INPUT' };
   const [u] = await db.execute(sql`update media_projects set status = ${archived ? 'archived' : 'draft'} where id = ${id} and owner_id = ${userId} returning id`) as unknown as unknown[];
-  return u ? { ok: true } : { error: 'That project wasn’t found.', code: 'NOT_FOUND' };
+  if (!u) return { error: 'That project wasn’t found.', code: 'NOT_FOUND' };
+  if (archived) await recordMedia(userId, 'media_project_archived', { project: id }); // 보관만 센다 (되돌리기는 아니다)
+  return { ok: true };
 }

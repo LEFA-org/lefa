@@ -87,7 +87,8 @@ async function execute(run: Run) {
   const done = () => { if (beat) clearInterval(beat); sessionStorage.removeItem(KEY(job.id)); };
   let model: Awaited<ReturnType<typeof loadModel>> | null = null;
   try {
-    beat = setInterval(() => { void mediaProgress(job.token, percent(run.state)).then((r) => { if ('code' in r && r.code === 'interrupted') run.abort.abort(); }).catch(() => undefined); }, MEDIA_CONFIG.heartbeatMs);
+    // 서버가 끊김(interrupted) · 더 이상 만들지 않음(gone: 다른 탭이나 Ops가 취소했다)이라 하면 끝까지 그리지 않고 멈춘다
+    beat = setInterval(() => { void mediaProgress(job.token, percent(run.state)).then((r) => { if ('code' in r && (r.code === 'interrupted' || r.code === 'gone')) run.abort.abort(); }).catch(() => undefined); }, MEDIA_CONFIG.heartbeatMs);
     let blob: Blob; let format = job.format; let codec: string | null = null;
     // 렌더 · 인코딩 코드는 여기서야 받는다 (lib/media/render · video · scene-render)
     const r = await import('./render');

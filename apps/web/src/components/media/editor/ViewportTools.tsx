@@ -1,19 +1,22 @@
 // 편집기 미리보기의 뷰포트 도구 (D4 MLE01 위 · 아래 줄, MLE02 · MLE03 머리표): Orbit · Select · Move · Fit, 미리보기 해상도, 고른 부품 강조.
 // Orbit · Move · 휠로 옮긴 카메라와 Fit은 재생 헤드의 카메라 키프레임으로 (update-scene 한 번 = 되돌리기 한 단계 — media-scene/viewport),
 // Select는 뷰어의 부품 고르기(ID 버퍼)로 부품 하나를 골라 강조 애니메이션의 대상으로. 계산은 모두 순수 함수 쪽, 여기는 연결만
-import { Box as BoxIcon, Gauge, Maximize, Move, MousePointer2, Rotate3d, Sparkles, X } from 'lucide-react';
+import { Box as BoxIcon, EyeOff, Gauge, Maximize, Move, MousePointer2, Rotate3d, ScanEye, Sparkles, Tag, X } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button, IconButton, NativeSelect } from '@/ui';
 import { useToast } from 'ultima-ds';
 import type { ModelViewer } from '@lefa/viewer';
 import {
-  VIEWPORT_CONFIG, fitCameraAtPlayhead, highlightPart, previewBadge, previewTooSlow, viewportCameraEdit,
-  type Bounds, type CameraTrack, type FrameState, type MotionResult, type ProjectSnapshot,
+  VIEWPORT_CONFIG, addPartEffect, addPartLabel, fitCameraAtPlayhead, highlightPart, previewBadge, previewTooSlow, viewportCameraEdit,
+  type Bounds, type CameraTrack, type FrameState, type MotionResult, type PartEffect, type ProjectSnapshot,
 } from '@api/lib/media-scene';
+import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { useT } from '@/lib/i18n';
+import { BACKGROUNDS } from '@/lib/media/labels';
 import { clockTenths } from './motion-ui';
 import type { PreviewEdit } from './TextLayer';
 import '@/styles/media-w1a.css';
+import '@/styles/media-w3h.css';
 
 export type ViewportTool = 'orbit' | 'select' | 'move';
 export type PreviewQuality = 'auto' | 'full' | 'half';
@@ -122,8 +125,31 @@ export function useViewport(o: Options) {
     if (out.ok && r.id) edit.select({ kind: 'animation', id: r.id, sceneId: fs.sceneId });
     setPicked(null);
   };
+  // 숨기기 · X-ray (ML-102): 재생 헤드에서 시작하는 효과 하나 (update-scene 한 번), 그 효과를 고른다
+  const effect = (kind: PartEffect) => {
+    const { snapshot, fs, edit } = live.current;
+    if (!picked || !fs || !edit) return;
+    const r = addPartEffect(snapshot, fs.sceneId, kind, fs.localFrame, [picked]);
+    if (!r.ok) { toast({ title: t('That doesn’t fit there.'), tone: 'info' }); return; }
+    const out = edit.dispatch({ type: 'update-scene', sceneId: fs.sceneId, patch: { animationTracks: r.value } });
+    if (out.ok && r.id) edit.select({ kind: 'animation', id: r.id, sceneId: fs.sceneId });
+    setPicked(null);
+  };
+  // 라벨: 부품 이름을 글자로, 상자는 지금 화면에서 그 부품 옆 (안전영역 안). 글자 색은 배경에 맞춰 (Text 패널과 같은 규칙)
+  const label = (text: string) => {
+    const { snapshot, fs, edit, host } = live.current;
+    if (!picked || !fs || !edit || !v) return;
+    const rect = v.screenRect(picked); const el = host.current;
+    const anchor = rect && el && el.clientWidth && el.clientHeight ? { x: (rect.x + rect.w / 2) / el.clientWidth, y: (rect.y + rect.h / 2) / el.clientHeight } : null;
+    const color = BACKGROUNDS[fs.environment.background].dark ? TEXT_EDIT_CONFIG.colours[0]!.hex : TEXT_EDIT_CONFIG.colours[1]!.hex;
+    const r = addPartLabel(snapshot, fs.frame, [picked], text, { anchor, color });
+    if (!r.ok || !r.clipId || !r.trackId) { toast({ title: t('That doesn’t fit there.'), tone: 'info' }); return; }
+    const out = edit.dispatch({ type: 'replace', snapshot: r.snapshot });
+    if (out.ok) edit.select({ kind: 'clip', id: r.clipId, trackId: r.trackId });
+    setPicked(null);
+  };
   const badge = o.fs ? previewBadge(o.snapshot, o.fs, o.bounds) : null;
-  return { active, tool, setTool, quality, setQuality, half, fit, picked, clearPick: () => setPicked(null), highlight, replacing: !!selectedHighlight, badge };
+  return { active, tool, setTool, quality, setQuality, half, fit, picked, clearPick: () => setPicked(null), highlight, effect, label, replacing: !!selectedHighlight, badge };
 }
 
 type Viewport = ReturnType<typeof useViewport>;
@@ -153,6 +179,8 @@ export function ViewportBadge({ vp, fps }: { vp: Viewport; fps: number }) {
   const text = b.kind === 'keyframe' ? t('Keyframe {i} of {n} · {time}', { i: b.index, n: b.count, time: clockTenths(b.frame, fps) })
     : b.kind === 'assemble' ? t('Assemble · {pct}% placed', { pct: b.placed })
     : b.kind === 'explode' ? t('Explode')
+    : b.kind === 'hide' ? (b.parts === 1 ? t('Hidden · one part') : t('Hidden · {n} parts', { n: b.parts }))
+    : b.kind === 'xray' ? (b.parts === 1 ? t('X-ray · one part') : t('X-ray · {n} parts', { n: b.parts }))
     : b.parts === 1 ? t('Highlight · one part') : t('Highlight · {n} parts', { n: b.parts });
   return <span className="lf-mlv-badge" data-testid="preview-badge" data-kind={b.kind}><BoxIcon size={13} aria-hidden />{text}</span>;
 }
@@ -165,7 +193,12 @@ export function ViewportFooter({ vp, partName }: { vp: Viewport; partName: strin
       {vp.picked ? (
         <div className="lf-mlv-picked" role="status" data-testid="picked-part">
           <span className="lf-clamp1">{partName ? t('Picked: {name}', { name: partName }) : t('Part picked')}</span>
-          <Button size="sm" variant="primary" leadingIcon={<Sparkles size={14} />} onClick={vp.highlight} data-testid="picked-highlight">{vp.replacing ? t('Highlight this part instead') : t('Highlight this part')}</Button>
+          <span className="lf-mw3h-picked-acts">
+            <Button size="sm" variant="primary" leadingIcon={<Sparkles size={14} />} onClick={vp.highlight} data-testid="picked-highlight">{vp.replacing ? t('Highlight this part instead') : t('Highlight this part')}</Button>
+            <Button size="sm" variant="secondary" leadingIcon={<EyeOff size={14} />} onClick={() => vp.effect('hide')} title={t('Hide this part for a few seconds from the playhead.')} data-testid="picked-hide">{t.ctx('Hide', 'part')}</Button>
+            <Button size="sm" variant="secondary" leadingIcon={<ScanEye size={14} />} onClick={() => vp.effect('xray')} title={t('Make this part see-through for a few seconds from the playhead.')} data-testid="picked-xray">{t('X-ray')}</Button>
+            <Button size="sm" variant="secondary" leadingIcon={<Tag size={14} />} onClick={() => vp.label(partName || t('This part'))} title={t('Add a label that points at this part.')} data-testid="picked-label">{t.ctx('Label', 'part')}</Button>
+          </span>
           <IconButton size="sm" variant="ghost" aria-label={t('Clear the pick')} icon={<X size={14} />} onClick={vp.clearPick} />
         </div>
       ) : vp.active && vp.tool === 'select' ? <span className="lf-caption">{t('Click a part to pick it for a highlight.')}</span> : <span />}

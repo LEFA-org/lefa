@@ -37,6 +37,7 @@ import * as instructionsPdf from './routes/instructions';
 import * as wantedExport from './routes/wanted-export';
 import * as dataExport from './routes/data-export';
 import * as opsBricklink from './routes/ops-bricklink';
+import * as mediaOutput from './routes/media-output';
 
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
@@ -48,6 +49,9 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-project-save': () => (mediaV2On() ? import('./actions/media-project-save') : Promise.resolve({})), // Media Lab v2 편집기 저장 (꺼져 있으면 없다)
   'media-export': () => (mediaV2On() ? import('./actions/media-export') : Promise.resolve({})), // Media Lab v2 내보내기 (꺼져 있으면 없다)
   'media-project-status': () => (mediaV2On() ? import('./actions/media-project-status') : Promise.resolve({})), // Media Lab v2 프로젝트 보관 (꺼져 있으면 없다)
+  'media-brands': () => (mediaV2On() ? import('./actions/media-brands') : Promise.resolve({})), // Media Lab v2 브랜드 프리셋 (꺼져 있으면 없다)
+  'media-beats': () => (mediaV2On() ? import('./actions/media-beats') : Promise.resolve({})), // Media Lab v2 음원 비트 (ML-109, 꺼져 있으면 없다)
+  'media-model-versions': () => (mediaV2On() ? import('./actions/media-model-versions') : Promise.resolve({})), // Media Lab v2 모델 버전 바꾸기 (꺼져 있으면 없다)
   moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
   build: () => import('./actions/build'),
@@ -70,6 +74,8 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   social: () => import('./actions/social'),
   studio: () => import('./actions/studio'),
   support: () => import('./actions/support'),
+  'media-outputs': () => (mediaV2On() ? import('./actions/media-outputs') : Promise.resolve({})), // Media Lab 결과를 계정에 보관 (꺼져 있으면 없다)
+  'ops-media': () => import('./actions/ops-media'), // Ops › Media (IA-22): staff만 — 작업 취소 · 끊김 · 변환 취소
 };
 
 const app = new Hono();
@@ -181,6 +187,7 @@ app.get('/api/account/exports/:id', route(dataExport.GET));
 app.get('/api/analytics/export', route(analyticsExport.GET)); // Studio › Analytics 보고서 CSV (S3 · ANL-08)
 app.get('/api/ops/quotes/:id/bricklink.xml', route(opsBricklink.QUOTE));
 app.get('/api/ops/po/:id/bricklink.xml', route(opsBricklink.PO));
+app.get('/api/media/outputs/:id/download', route(mediaOutput.GET)); // 계정에 보관한 Media Lab 결과 — 주인만 (ML-027 · API-10)
 app.get('/api/litor/v1/projects', route(litorProjects.GET));
 app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));
 app.get('/api/litor/v1/projects/:id/revisions', route(litorRevisions.GET));

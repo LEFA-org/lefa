@@ -57,9 +57,9 @@ export function useProjectActions({ afterDelete, afterDuplicate }: { afterDelete
       </form>
     </Dialog>
     <Dialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} size="sm" title={t('Delete “{title}”?', { title: deleting?.title ?? '' })}
-      description={deleting?.uploadedModel
+      description={`${deleting?.uploadedModel
         ? t('The project, its settings and the model file you uploaded for it are removed. Images and videos you already downloaded stay where they are.')
-        : t('The project and its settings are removed. Your work and its files aren’t changed. Images and videos you already downloaded stay where they are.')}
+        : t('The project and its settings are removed. Your work and its files aren’t changed. Images and videos you already downloaded stay where they are.')} ${t('Copies saved to your account stay until they expire or you delete them in Media › Exports.')}`}
       footer={<><Button variant="ghost" onClick={() => setDeleting(null)}>{t('Cancel')}</Button><Button variant="danger" loading={pending} onClick={remove}>{t('Delete project')}</Button></>} />
   </>;
   return { dialogs, rename, duplicate, archive, remove: (p: Target) => setDeleting(p) };

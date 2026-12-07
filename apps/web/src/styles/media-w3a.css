@@ -1,0 +1,61 @@
+/* Media Lab v2 · 브랜드 프리셋 (W3A · ML-105): My Media › Brand · 새 프로젝트 "Use brand" · 편집기 / Quick의 "Apply brand". 색은 테마 토큰 (미리보기 화면만 어두운 스튜디오 색) */
+
+/* 색 점 */
+.lf-mw3a-dots { display: inline-flex; gap: 3px; flex: none; }
+.lf-mw3a-dots > span { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--color-border-hover, rgba(127, 127, 127, 0.5)); }
+
+/* Apply brand (편집기 · Quick) */
+.lf-mw3a-apply { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-mw3a-apply__row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.lf-mw3a-apply__row > :first-of-type { flex: 1; min-width: 0; }
+.lf-mw3a-apply .lf-caption { margin: 0; }
+.lf-mw3a-apply[data-compact] .lf-mw3a-apply__row { flex-wrap: wrap; }
+.lf-mw3a-apply[data-compact] .lf-mw3a-apply__row > * { min-height: 44px; }
+.lf-mw3a-apply[data-compact] a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* 프리셋 미리보기: 9:16 마지막 장면 (글자 크기는 화면 폭에 비례) */
+.lf-mw3a-preview { position: relative; container-type: inline-size; width: 100%; max-width: 240px; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; background: #161616; color: #fff; line-height: 1.25; }
+.lf-mw3a-preview[data-small] { max-width: 72px; flex: none; border-radius: 6px; }
+.lf-mw3a-preview__logo { position: absolute; top: 6%; right: 6%; width: 20%; aspect-ratio: 1; object-fit: contain; }
+.lf-mw3a-preview__top { position: absolute; top: 6%; left: 6%; right: 30%; display: flex; flex-direction: column; gap: 1cqw; font-size: 6cqw; overflow-wrap: anywhere; }
+.lf-mw3a-preview__handle { font-size: 4.5cqw; }
+.lf-mw3a-preview__bottom { position: absolute; left: 6%; right: 6%; bottom: 10%; display: flex; flex-direction: column; gap: 1cqw; }
+.lf-mw3a-preview__bottom b { font-size: 9cqw; overflow-wrap: anywhere; }
+.lf-mw3a-preview__bottom span { font-size: 5cqw; }
+
+/* My Media › Brand 목록 */
+.lf-mw3a-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.lf-mw3a-card { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--color-border-default, var(--color-border-hover)); border-radius: 12px; background: var(--color-bg-surface-1, transparent); min-width: 0; }
+.lf-mw3a-card__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.lf-mw3a-card__body .lf-caption { flex-wrap: wrap; }
+
+/* 만들기 · 고치기 */
+.lf-mw3a-editor { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-mw3a-editor__grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 32px; align-items: start; }
+.lf-mw3a-editor__preview { position: sticky; top: 16px; gap: 8px; }
+.lf-mw3a-editor__bar { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.lf-mw3a-set { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-mw3a-set legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.lf-mw3a-logo { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; background: var(--color-bg-surface-3, #e6e6e6); }
+.lf-mw3a-colors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-mw3a-colors li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lf-mw3a-colors input[type="color"] { width: 44px; height: 44px; padding: 2px; border: 1px solid var(--color-border-hover); border-radius: 8px; background: transparent; cursor: pointer; flex: none; }
+.lf-mw3a-colors input[type="color"]:focus-visible { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
+.lf-mw3a-colors label { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; cursor: pointer; }
+.lf-mw3a-style { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+/* 새 프로젝트 "Use brand" */
+.lf-mw3a-pick__list { display: flex; flex-direction: column; gap: 4px; }
+.lf-mw3a-pick__row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 9px; border: 1px solid var(--color-border-hover); border-radius: 10px; cursor: pointer; min-width: 0; }
+.lf-mw3a-pick__row[data-on] { border: 2px solid var(--color-text-primary); padding: 0 8px; }
+.lf-mw3a-pick__row:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  /* 휴대폰: 누르는 곳 44px */
+  .lf-mw3a :is(button, select) { min-height: 44px; }
+  .lf-mw3a button { min-width: 44px; }
+  .lf-mw3a-editor__grid { grid-template-columns: minmax(0, 1fr); }
+  .lf-mw3a-editor__preview { position: static; }
+  .lf-mw3a-editor__preview .lf-mw3a-preview { max-width: 180px; }
+  .lf-mw3a-style { grid-template-columns: minmax(0, 1fr); }
+}

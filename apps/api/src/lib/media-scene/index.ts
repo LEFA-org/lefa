@@ -10,3 +10,6 @@ export * from './motion-edit';
 export * from './media-clip';
 export * from './lighting';
 export * from './viewport';
+export * from './part-labels';
+export * from './part-effects';
+export * from './model-swap';

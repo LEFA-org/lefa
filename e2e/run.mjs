@@ -33,6 +33,20 @@ const NEEDS = { '05-like-save-comment': ['03-signup'], '06-import-parts': ['03-s
 ORDER.push('86-w1e-acceptance-main', '85-w1e-a11y-sweep');
 Object.assign(NEEDS, { '85-w1e-a11y-sweep': ['03-signup', '10-upload-publish'], '86-w1e-acceptance-main': [], '84-w1e-acceptance': [] });
 if (process.env.E2E_ACCEPTANCE_FULL === '1') ORDER.push('84-w1e-acceptance');
+// W2-1 Media Lab 퍼널 이벤트 · Ops › Funnel의 Media Lab (자기 계정을 만든다)
+ORDER.push('90-media-funnel'); Object.assign(NEEDS, { '90-media-funnel': [] });
+// W2B: Media Lab 결과를 계정에 보관하기
+ORDER.push('91-media-outputs'); Object.assign(NEEDS, { '91-media-outputs': ['03-signup', '10-upload-publish'] });
+// W2-3: 비율별 글자 자리 · 얼린 내보내기 판
+ORDER.push('92-w2c-aspect-snapshot'); Object.assign(NEEDS, { '92-w2c-aspect-snapshot': ['03-signup', '10-upload-publish'] });
+// W3-A 브랜드 프리셋 (ML-105)
+ORDER.push('94-w3a-brand-presets'); NEEDS['94-w3a-brand-presets'] = [];
+// W2D · Ops › Media (IA-22 · N-13 · S-1)
+ORDER.push('93-w2d-ops-media'); NEEDS['93-w2d-ops-media'] = ['03-signup', '04-handle'];
+// W3-E: 음악 비트 · 부품 묶음 회전 (ML-109 · ML-117)
+ORDER.push('95-w3e-beats-rotate'); Object.assign(NEEDS, { '95-w3e-beats-rotate': ['03-signup', '10-upload-publish'] });
+// W3-H: 부품 숨기기 · X-ray · 라벨 (ML-102) · 모델 버전 바꾸기 (ML-119)
+ORDER.push('96-w3h-hide-xray-label-version'); Object.assign(NEEDS, { '96-w3h-hide-xray-label-version': ['03-signup'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

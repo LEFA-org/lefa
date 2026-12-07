@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { saveMediaProjectAsCopy, saveMediaProjectSnapshot } from '@/actions/media-project-save';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import {
-  canRedo, canUndo, commit, createHistory, isDirty, markSaved, mergeConflict, redo, resetHistory, sameContent, sortedScenes, undo,
+  canRedo, canUndo, commit, createHistory, isDirty, markSaved, mergeConflict, migrateSnapshot, redo, resetHistory, sameContent, sortedScenes, undo,
   type History, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import { applyOp, type EditorOp, type EditorSelection, type OpOutcome } from './panels';
@@ -18,7 +18,8 @@ type Draft = { baseRevision: number; snapshot: ProjectSnapshot; at: number };
 
 const draftKey = (id: string) => `lefa-media-draft:${id}`;
 function readDraft(id: string): Draft | null {
-  try { const raw = localStorage.getItem(draftKey(id)); return raw ? (JSON.parse(raw) as Draft) : null; } catch { return null; }
+  // 예전 판(v1)으로 남은 것은 지금 판으로 올려서 (migrateSnapshot — 값은 그대로)
+  try { const raw = localStorage.getItem(draftKey(id)); if (!raw) return null; const d = JSON.parse(raw) as Draft; return { ...d, snapshot: migrateSnapshot(d.snapshot) as ProjectSnapshot }; } catch { return null; }
 }
 function writeDraft(id: string, d: Draft | null) {
   try { if (d) localStorage.setItem(draftKey(id), JSON.stringify(d)); else localStorage.removeItem(draftKey(id)); } catch { /* 저장소가 가득 차거나 막혀 있으면 서버 저장만 */ }

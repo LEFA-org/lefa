@@ -4,7 +4,7 @@
 import { sql } from 'drizzle-orm';
 import { ANALYTICS_EVENT_KINDS, ANALYTICS_TARGET_KINDS, analyticsEvents, type AnalyticsEventKind, type AnalyticsTargetKind } from '@lefa/db';
 import { headers } from '../request';
-import { attribution, cleanLabel, countryOf, dayKey, hostOf, isBot, visitorHash, visitorWho } from './analytics-normalize';
+import { attribution, cleanLabel, clientClass, countryOf, dayKey, hostOf, isBot, visitorHash, visitorWho } from './analytics-normalize';
 import { db } from './db';
 import { postPublic, projectReachable, suspended } from './visibility';
 
@@ -18,8 +18,16 @@ export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID
  * 나머지(가입 · 가져오기 · 공개 · Media Lab)는 창작자 본인이 한 일이라 본인의 것도 센다
  */
 export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'share_clicked', 'external_link_clicked', 'parts_exported', 'invite_opened']);
-/** 브라우저가 POST /api/events로 보낼 수 있는 것. 나머지는 서버가 일이 끝난 자리에서 직접 남긴다 (브라우저가 "공개했다"고 말하게 두지 않는다) */
-export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_rendered', 'media_downloaded']);
+/**
+ * 브라우저가 POST /api/events로 보낼 수 있는 것. 나머지는 서버가 일이 끝난 자리에서 직접 남긴다 (브라우저가 "공개했다"고 말하게 두지 않는다).
+ * Media Lab은 브라우저에만 있는 일(열기 · 들어온 곳 · 미리보기 재생 · 다시 열기 — lib/media-events)만. media_rendered는 0059부터 받지 않는다 — 서버가 render_succeeded를 남긴다
+ */
+export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_downloaded',
+  'media_opened', 'media_entry_clicked', 'preview_played', 'project_reopened']);
+/** 렌더 이벤트 (0059): link_id = 그 작업(media_jobs.id)이라 걸린 시간을 읽을 수 있다 */
+export const RENDER_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['render_requested', 'render_succeeded', 'render_failed']);
+/** 기기 · 브라우저 묶음(client)을 남기는 종류 — 어느 브라우저에서 렌더 · 미리보기가 되는지 (N-13). 그 밖은 null */
+export const CLIENT_CLASS_KINDS: ReadonlySet<AnalyticsEventKind> = new Set([...RENDER_KINDS, 'preview_played']);
 
 export type EventInput = {
   kind: AnalyticsEventKind;
@@ -31,7 +39,7 @@ export type EventInput = {
   referrer?: unknown; utmSource?: unknown; utmMedium?: unknown; utmCampaign?: unknown;
   /** 보충 한 마디: 외부 링크는 도착지 주소(호스트만 남긴다), 그 밖은 짧은 이름 (copy_link · csv …) */
   detail?: unknown;
-  /** 작품 외부 링크(external_links)를 누른 것이면 그 링크 id — 링크별 · 기간별 클릭 (S3). invite_opened면 초대 링크(invite_links) id */
+  /** 작품 외부 링크(external_links)를 누른 것이면 그 링크 id — 링크별 · 기간별 클릭 (S3). invite_opened면 초대 링크(invite_links) id, 렌더 이벤트면 작업(media_jobs) id */
   linkId?: string | null;
 };
 export type EventContext = { ua: string; ip: string | null; country: string | null };
@@ -53,7 +61,7 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
     const ownerId = input.ownerId ?? null;
     if (ownerId && !isUuid(ownerId)) return false;
     const linkId = input.linkId ?? null;
-    if (linkId && ((input.kind !== 'external_link_clicked' && input.kind !== 'invite_opened') || !isUuid(linkId))) return false;
+    if (linkId && ((input.kind !== 'external_link_clicked' && input.kind !== 'invite_opened' && !RENDER_KINDS.has(input.kind)) || !isUuid(linkId))) return false;
     const audience = AUDIENCE_KINDS.has(input.kind);
     if (audience && ownerId && input.viewerId === ownerId) return false;
     const c = ctx ?? await eventContext();
@@ -64,6 +72,7 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
     const detail = input.kind === 'external_link_clicked' ? hostOf(input.detail) : cleanLabel(input.detail);
     const rows = await db.insert(analyticsEvents).values({
       kind: input.kind, targetKind: target?.kind ?? null, targetId: target?.id ?? null, ownerId, day, visitor, ...a, country: c.country, detail, linkId,
+      client: CLIENT_CLASS_KINDS.has(input.kind) ? clientClass(c.ua) : null,
     }).onConflictDoNothing().returning({ id: analyticsEvents.id }); // 조회류는 한 사람이 그날 한 번 — 이미 있으면 거른다
     return rows.length > 0;
   } catch { return false; }
@@ -82,6 +91,7 @@ export async function recordPageView(kind: 'work_view' | 'post_view' | 'profile_
 
 /** 브라우저가 가리킨 대상의 주인. 남이 열 수 있는 것만 (링크 공개 포함. 비공개 · 숨김 · 정지 · 없는 것은 null) — 브라우저가 말한 주인은 믿지 않는다 */
 export async function publicTargetOwner(kind: AnalyticsTargetKind, id: string): Promise<string | null> {
+  if (kind === 'media_project') return null; // Media Lab 프로젝트는 늘 주인만 본다 — 남이 가리킬 수 없다
   const rows = (kind === 'project' ? await db.execute(sql`select pr.owner_id as owner from projects pr where pr.id = ${id} and ${projectReachable()}`)
     : kind === 'post' ? await db.execute(sql`select po.author_id as owner from posts po where po.id = ${id} and ${postPublic()}`)
     : await db.execute(sql`select p.user_id as owner from profiles p where p.user_id = ${id} and not ${suspended(sql`p.user_id`)}`)) as unknown as { owner: string }[];

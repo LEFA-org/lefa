@@ -14,6 +14,7 @@ import { db } from './db';
 import { rateLimited, requestIp } from './limits';
 import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, sampleCredit, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
 import { countsTowardLimit, mediaUsage, usedThisMonth, type MediaUsage } from './media-limits';
+import { recordMedia, renderFailCode } from './media-events';
 import { mediaV2On } from './media-v2';
 import { mediaUrl } from './storage';
 import { projectPublic, projectReachable, studioWork } from './visibility';
@@ -83,9 +84,11 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
 
 export type ReserveResult = { ok: true; jobId: string; token: string; usage: MediaUsage } | { error: string; code: 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
 /** 자리 잡기 (startJob · Media Lab v2 내보내기가 같이 쓴다): 잠금 → 끊긴 것 정리 → 한 번에 하나 · 이번 달 한도 → 줄 + 일회용 토큰 */
-export async function reserveJob(userId: string, v: { projectId: string | null; revisionId: string | null; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; settings: Record<string, unknown>; mediaProjectId: string | null }): Promise<ReserveResult> {
+export async function reserveJob(userId: string, v: { projectId: string | null; revisionId: string | null; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; settings: Record<string, unknown>; mediaProjectId: string | null;
+  /** Media Lab v2 내보내기: 그릴 스냅샷(JSON 글자 · sha256) — 작업 줄에 얼린다 (media-export-jobs) */
+  frozen?: { json: string; hash: string } }): Promise<ReserveResult> {
   const token = randomBytes(24).toString('base64url');
-  return db.transaction(async (tx) => {
+  const r = await db.transaction(async (tx) => {
     // 같은 사람의 시작은 한 줄로 — 동시에 눌러도 한도 · "한 번에 하나"를 넘지 않는다
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`media:${userId}`}, 0))`);
     await sweep(userId, tx);
@@ -95,9 +98,13 @@ export async function reserveJob(userId: string, v: { projectId: string | null; 
     const usage = await mediaUsage(userId, v.kind, tx);
     if (active && MEDIA_CONFIG.activeJobsPerUser <= 1) return { error: 'Another one is still being made. Wait for it or cancel it to start this one.', code: 'busy' as const, active, usage };
     if (usage.limit !== null && usage.used >= usage.limit) return { error: v.kind === 'video' ? 'You’ve made all your videos for this month.' : 'You’ve made all your images for this month.', code: 'limit' as const, usage };
-    const [job] = await tx.insert(mediaJobs).values({ userId, projectId: v.projectId, revisionId: v.revisionId, kind: v.kind, format: v.format, aspect: v.aspect, settings: v.settings, tokenHash: hash(token), mediaProjectId: v.mediaProjectId }).returning({ id: mediaJobs.id });
+    const [job] = await tx.insert(mediaJobs).values({ userId, projectId: v.projectId, revisionId: v.revisionId, kind: v.kind, format: v.format, aspect: v.aspect, settings: v.settings, tokenHash: hash(token), mediaProjectId: v.mediaProjectId,
+      ...(v.frozen ? { snapshot: sql`${v.frozen.json}::jsonb`, snapshotHash: v.frozen.hash } : {}) }).returning({ id: mediaJobs.id });
     return { ok: true as const, jobId: job!.id, token, usage: { ...usage, used: usage.used + 1 } };
   });
+  // render_requested (E-06): 자리를 잡은 것 — 다시 하기(Try again)도 새 요청이다. 형식 · 작업 id · 기기 묶음만
+  if ('ok' in r) await recordMedia(userId, 'render_requested', { project: v.mediaProjectId, work: v.projectId, detail: v.format, jobId: r.jobId });
+  return r;
 }
 
 /** "Try again": 실패 · 끊김 · 취소된 작업과 같은 작품 · 종류 · 비율 · 형식 · 설정으로 새 작업을 시작한다.
@@ -145,7 +152,7 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
   const j = await live(userId, token);
   if (j?.status !== 'rendering') return why(j);
   const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= max ? v : null);
-  const [job] = await db.execute(sql`select kind, format, project_id from media_jobs where id = ${j.id}`) as unknown as { kind: MediaKind; format: MediaFormat; project_id: string | null }[];
+  const [job] = await db.execute(sql`select kind, format, project_id, media_project_id from media_jobs where id = ${j.id}`) as unknown as { kind: MediaKind; format: MediaFormat; project_id: string | null; media_project_id: string | null }[];
   // 영상은 시작할 때 고른 MP4 대신 WebM이 나올 수 있다 (이 브라우저가 MP4를 못 만들 때) — 같은 종류의 형식만 받는다
   const format = isFormat(out?.format) && formatFits(job!.kind, out.format) ? out.format : null;
   if (!format) return { error: 'That file type doesn’t match what you’re making.', code: 'bad_input' };
@@ -153,7 +160,8 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
     update media_jobs set status = 'ready', progress = 100, finished_at = now(), format = ${format}, width = ${int(out.width, 8192)}, height = ${int(out.height, 8192)}, bytes = ${int(out.bytes, 2_000_000_000)}
     where id = ${j.id} and status = 'rendering' and heartbeat_at > now() - ${STALE()} returning id`) as unknown as unknown[];
   if (!r.length) return why(await live(userId, token));
-  await recordEvent({ kind: 'media_rendered', ownerId: userId, viewerId: userId, target: job!.project_id ? { kind: 'project', id: job!.project_id } : null, detail: format });
+  // render_succeeded (E-07, 0059 전에는 media_rendered — 퍼널이 둘을 같이 센다)
+  await recordMedia(userId, 'render_succeeded', { project: job!.media_project_id, work: job!.project_id, detail: format, jobId: j.id });
   return { ok: true };
 }
 
@@ -162,7 +170,9 @@ export async function failJob(userId: string, token: unknown, reason: unknown): 
   const j = await live(userId, token);
   if (j?.status !== 'rendering') return why(j);
   const msg = typeof reason === 'string' ? reason.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : null; // NUL은 DB가 받지 않는다
-  await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering'`);
+  const [f] = await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering' returning project_id, media_project_id`) as unknown as { project_id: string | null; media_project_id: string | null }[];
+  // render_failed (E-08): 사유 원문이 아니라 묶은 코드만 (UNSUPPORTED_CODEC · RENDER_OOM … 아니면 other)
+  if (f) await recordMedia(userId, 'render_failed', { project: f.media_project_id, work: f.project_id, detail: renderFailCode(msg), jobId: j.id });
   return { ok: true };
 }
 
@@ -200,6 +210,8 @@ export type MediaJobRow = {
   /** Media Lab v2 프로젝트에서 시작했으면 그 id · 이름 (지운 프로젝트면 이름 null) */
   mediaProjectId: string | null;
   mediaProjectTitle: string | null;
+  /** Media Lab v2 내보내기에 얼린 스냅샷이 있는지 (0061 — 예전 작업은 false). 스냅샷 자체는 목록에 싣지 않는다 (media-export-jobs frozenSnapshot) */
+  frozen: boolean;
 };
 type Row = Record<string, unknown>;
 const toRow = (r: Row): MediaJobRow => ({
@@ -207,9 +219,12 @@ const toRow = (r: Row): MediaJobRow => ({
   error: (r.error as string | null) ?? null, revisionId: (r.revision_id as string | null) ?? null, width: r.width as number | null, height: r.height as number | null, bytes: r.bytes as number | null,
   createdAt: new Date(r.created_at as string).toISOString(), finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null, heartbeatAt: new Date(r.heartbeat_at as string).toISOString(),
   settings: (r.settings as MediaSettings), mediaProjectId: (r.media_project_id as string | null) ?? null, mediaProjectTitle: (r.mp_title as string | null) ?? null,
+  frozen: !!r.snapshot_hash,
   work: r.project_id ? { id: r.project_id as string, title: r.title as string, cover: r.cover ? mediaUrl(r.cover as string) : null, visibility: r.visibility as string, status: r.pstatus as string, shareable: !!r.shareable } : null,
 });
-const JOB_SELECT = sql`select j.*, pr.title, pr.visibility::text as visibility, pr.status::text as pstatus, ${projectReachable()} as shareable, (select storage_key from media where id = pr.cover_media_id) as cover,
+// 얼린 스냅샷(j.snapshot — 클 수 있다)과 토큰 해시는 읽지 않는다
+const JOB_SELECT = sql`select j.id, j.user_id, j.project_id, j.revision_id, j.kind, j.format, j.aspect, j.settings, j.status, j.progress, j.error, j.width, j.height, j.bytes,
+  j.heartbeat_at, j.finished_at, j.media_project_id, j.created_at, j.snapshot_hash, pr.title, pr.visibility::text as visibility, pr.status::text as pstatus, ${projectReachable()} as shareable, (select storage_key from media where id = pr.cover_media_id) as cover,
   (select title from media_projects where id = j.media_project_id and owner_id = j.user_id) as mp_title
   from media_jobs j left join projects pr on pr.id = j.project_id`;
 

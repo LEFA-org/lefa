@@ -6,21 +6,23 @@
 //  - 저장된 것이 없으면(null) 템플릿으로 처음 모습을 만든다 — initialSnapshot. 내보내기 · Quick Create도 loadProjectSnapshot 하나로 읽는다
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
+import { recordMedia } from './media-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
 import { templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
-  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, emptySnapshot, forgetAsset, validateSnapshot,
+  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, emptySnapshot, forgetAsset, migrateSnapshot, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
+import { applyBrand } from './media-scene/brand';
 
 type Exec = Pick<typeof db, 'execute'>;
 type Row = Record<string, unknown>;
 
 /** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
-export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets'>; modelAssetId: string | null; creator: string | null };
+export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'>; modelAssetId: string | null; creator: string | null };
 
 const TEMPLATE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
 /** media-project-config의 'cinematic_reveal' → media-scene의 'cinematic-reveal'. 모르는 것 · 'blank'는 null */
@@ -35,8 +37,17 @@ export const projectTemplateSlug = (slug: string | null): string | null => {
   return s && templateOf(s).slug === s && s !== 'blank' ? s : null;
 };
 
-/** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id */
-export function initialSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
+/** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id. 고른 브랜드가 있으면 그것을 입힌다 (ML-105) */
+export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
+  const base = templateSnapshot(seed); const brand = seed.project.brand;
+  if (!brand) return base;
+  // 로고 파일이 프로젝트에 없으면(지운 경우) 로고 없이
+  const logo = brand.logoAssetId && seed.project.assets.some((a) => a.id === brand.logoAssetId && a.status === 'ready') ? brand.logoAssetId : null;
+  const r = applyBrand(base, { ...brand, logoAssetId: logo }, 'all');
+  return r.ok ? r.snapshot : base;
+}
+
+function templateSnapshot({ project: p, modelAssetId, creator }: SnapshotSeed): ProjectSnapshot {
   const hasModel = !!modelAssetId && p.model?.state === 'ready';
   // 로고는 장면이 아니라 얹는 그림 (템플릿의 로고 자리). 사진이 없으면 영상이 장면이 된다 — 영상만 있는 프로젝트도 빈 장면이 아니다
   const logo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role === 'logo')?.id ?? null;
@@ -84,8 +95,9 @@ export async function loadProjectSnapshot(userId: string, projectId: unknown, x:
   if (!r) return null;
   const revision = r.revision as number;
   if (r.snapshot == null) return { project, snapshot: initialSnapshot(await seedOf(project, userId, x)), revision, stored: false, issues: [] };
+  // 예전 판(v1)은 지금 판으로 올려서 돌려준다 (DB에는 다음 저장 때 쓴다)
   const v = validateSnapshot(r.snapshot);
-  return { project, snapshot: r.snapshot as ProjectSnapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
+  return { project, snapshot: v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
 }
 
 export type SaveResult =
@@ -114,27 +126,36 @@ async function missingAssets(projectId: string, assets: AssetRef[], x: Exec = db
   return assets.filter((a) => kinds.get(a.id) !== a.kind).map((a) => a.id);
 }
 
-/** 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 · 템플릿 열도 스냅샷에 맞춘다 (목록 카드 · 개요가 같은 값을 보이게 — 템플릿은 알려진 것일 때만) */
-export async function saveProjectSnapshot(userId: string, projectId: unknown, snapshot: unknown, baseRevision: unknown): Promise<SaveResult> {
+/**
+ * 저장: 검증 → 주인 · revision 확인 → 쓰고 revision + 1. 비율 · 길이 · 템플릿 열도 스냅샷에 맞춘다 (목록 카드 · 개요가 같은 값을 보이게 — 템플릿은 알려진 것일 때만).
+ * x: 트랜잭션 안에서 부를 때 (모델 버전 바꾸기 — 파일 행과 함께 한 번에)
+ */
+export async function saveProjectSnapshot(userId: string, projectId: unknown, snapshot: unknown, baseRevision: unknown, x: Exec = db): Promise<SaveResult> {
   if (!isUuid(projectId)) return { ok: false, code: 'not_found' };
   if (typeof baseRevision !== 'number' || !Number.isInteger(baseRevision)) return invalid('Reload the page and try again.', 'baseRevision');
   const json = JSON.stringify(snapshot ?? null);
   if (tooLarge(json)) return invalid('This project is too large to save.');
   const v = validateSnapshot(snapshot);
   if (!v.ok) return { ok: false, code: 'invalid', issues: v.issues };
+  // 예전 판으로 보냈으면(열려 있던 옛 탭) 지금 판으로 올린 것을 쓴다
   const s = v.snapshot;
-  const [own] = await db.execute(sql`select revision, snapshot from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
+  const json1 = s === snapshot ? json : JSON.stringify(s);
+  const [own] = await x.execute(sql`select revision, snapshot, template from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
   if (!own) return { ok: false, code: 'not_found' };
   // 프로젝트에서 뺀 파일이 (쓰이지 않은 채) 목록에만 남아 있으면 조용히 지운다 — 다른 곳(개요)에서 뺀 뒤 열려 있던 편집기의 저장
-  const missing = await missingAssets(projectId, s.assets);
+  const missing = await missingAssets(projectId, s.assets, x);
   if (missing.some((id) => assetInUse(s, id))) return invalid('Some files aren’t in this project.', 'assets');
   const clean = missing.length ? missing.reduce((x, id) => forgetAsset(x, id), s) : s;
-  const json2 = missing.length ? JSON.stringify(clean) : json;
+  const json2 = missing.length ? JSON.stringify(clean) : json1;
   const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));
   const template = projectTemplateSlug(s.templateSlug);
-  const [u] = await db.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
+  const [u] = await x.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()
     where id = ${projectId} and owner_id = ${userId} and revision = ${baseRevision} returning revision`) as unknown as { revision: number }[];
-  if (u) return { ok: true, revision: u.revision };
-  const cur = await loadProjectSnapshot(userId, projectId);
+  if (u) {
+    // template_applied (E-04): 편집기 · Quick Create에서 다른 템플릿으로 바꿔 저장했다 (template 열은 마지막으로 고른 템플릿)
+    if (template && template !== own.template) await recordMedia(userId, 'template_applied', { project: projectId, detail: template });
+    return { ok: true, revision: u.revision };
+  }
+  const cur = await loadProjectSnapshot(userId, projectId, x);
   return cur ? { ok: false, code: 'conflict', current: { revision: cur.revision, snapshot: cur.snapshot } } : { ok: false, code: 'not_found' };
 }

@@ -414,6 +414,34 @@
       "when": 1796563946417,
       "tag": "0058_media_lab_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796601078149,
+      "tag": "0059_analytics_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796601138149,
+      "tag": "0060_media_outputs",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796601198149,
+      "tag": "0061_media_job_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796601258149,
+      "tag": "0062_brand_presets",
+      "breakpoints": true
     }
   ]
 }

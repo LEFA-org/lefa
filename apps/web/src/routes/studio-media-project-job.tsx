@@ -1,7 +1,8 @@
 // Media Lab v2 · 내보내기 작업 (D4 MLS06a Rendering · MLS06b Encoding · MLS06c Failed · MLS06d Ready · MLM05 휴대폰, /studio/media/projects/:id/exports/:jobId).
 // 화면 상태는 job-state의 nextJobState가 정한다: 이 탭이 그리는 중이면 실행기(lib/media/runner)의 진행을 사건(start · loaded · frame · encode · succeed · fail · cancel)으로 넘기고,
 // 아니면 서버 줄(fromDbJob). 진행률은 실제 프레임 수 그대로 — 인코딩은 끝을 알 수 없어 "Almost done"에 머문다.
-// 새로 고친 탭(토큰은 있는데 실행이 없다)은 서버에 "끊김"을 알리고 Try again을 건넨다 (한도에 세지 않는다). Try again은 지금 스냅샷으로 이 탭에서 다시 그린다
+// 새로 고친 탭(토큰은 있는데 실행이 없다)은 서버에 "끊김"을 알리고 Try again을 건넨다 (한도에 세지 않는다).
+// Try again은 이 작업에 얼린 스냅샷(로더의 frozen — API-08)으로 이 탭에서 다시 그린다: 프로젝트가 그 뒤에 바뀌어도 그때의 판. 얼린 것이 없는 예전 작업은 서버가 그때의 프로젝트를 얼려 돌려준 것으로
 import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, Download, Image as ImageIcon, Lightbulb, Loader2, Pencil, Plus, RefreshCw, Settings2, Undo2 } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { useLoaderData } from 'react-router';
@@ -10,6 +11,7 @@ import { cancelMedia, mediaDownloaded } from '@/actions/media';
 import { retryExport } from '@/actions/media-export';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
+import { SaveToAccount, downloadSaved, previewUrl } from '@/components/media/SavedOutput';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -25,6 +27,7 @@ import {
 } from '@api/lib/media-export';
 import type { load } from '@api/loaders/studio-media-project-job';
 import '@/styles/media-export.css';
+import '@/styles/media-w2c.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-job');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -55,7 +58,7 @@ export default function MediaProjectJobRoute() {
 }
 
 function MediaProjectJob() {
-  const { job, settings: v2, source } = useLoaderData<typeof clientLoader>();
+  const { job, settings: v2, source, saved, space, frozen } = useLoaderData<typeof clientLoader>();
   const p = source.project;
   const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm();
   const [run, setRun] = useState<RunState | null>(() => runOf(job.id)?.state ?? null);
@@ -73,6 +76,8 @@ function MediaProjectJob() {
   // 이 탭의 실행을 구독한다 (없으면 새로 고친 탭인지 본다)
   useEffect(() => {
     if (runOf(job.id)) return subscribe(job.id, (r) => { setRun(r); dispatch({ events: eventsOf(r) }); });
+    // 첫 그림 때는 있던 실행이 구독 전에 끝나 놓였다 (바로 실패한 스틸 등): 서버 줄은 이미 끝났으니 다시 읽는다 — 그대로 두면 "Rendering"에 멈춘다
+    if (run) { setRun(null); router.refresh(); return undefined; }
     if (job.status === 'rendering') void reportOrphan(job.id).then((was) => { if (was) { setOrphan(true); router.refresh(); } });
     return undefined;
   }, [job.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,7 +105,9 @@ function MediaProjectJob() {
   const format = (run?.format ?? job.format);
   const fmt = format === 'webm' ? 'WebM' : format.toUpperCase();
   const name = fileName(p.title, job.aspect, format);
-  const download = () => { if (!file) return; saveFile(file.blob, name); void mediaDownloaded(job.id); };
+  // 이 기기의 파일, 없으면 계정에 보관한 사본 (ML-027)
+  const download = () => { if (file) saveFile(file.blob, name); else if (saved) downloadSaved(saved); else return; void mediaDownloaded(job.id); };
+  const remote = !file && missing && saved ? previewUrl(saved) : null;
   const saveFrame = async () => {
     const v = player.current; if (!v || !v.videoWidth) return;
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d')!.drawImage(v, 0, 0);
@@ -117,7 +124,7 @@ function MediaProjectJob() {
     try {
       const r = await retryExport(job.id, quality);
       if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
-      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: r.settings }, source.snapshot, source.assets, p.title);
+      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: r.settings }, frozen ?? r.snapshot, source.assets, p.title);
       router.push(`${project}/exports/${r.jobId}`);
     } finally { inflight.current = false; setPending(false); }
   };
@@ -137,6 +144,15 @@ function MediaProjectJob() {
   const size = job.width && job.height ? `${job.width} × ${job.height}` : null;
   const ar = Number(job.aspect.split(':')[0]) / Number(job.aspect.split(':')[1]);
 
+  // 얼린 판 (API-08): 어느 판으로 만들었는지 · 프로젝트가 그 뒤에 바뀌었는지 · 지금 프로젝트 열기
+  const changed = source.revision > v2.projectRevision;
+  const version = frozen && (
+    <section className="lf-mpanel lf-mw2c-version" data-testid="export-version">
+      <span>{t('Made from version {n} of this project', { n: v2.projectRevision })}</span>
+      {changed && <span className="lf-caption">{failed ? t('The project has changed since then. Try again makes this version again.') : t('The project has changed since then.')}</span>}
+      <div><LinkButton href={`${project}/edit`} size="sm" icon={<Pencil size={14} />} data-testid="export-open-now">{t('Open the project as it is now')}</LinkButton></div>
+    </section>
+  );
   const facts = (
     <section className="lf-mpanel lf-hide-mobile" aria-labelledby="mj-this">
       <h2 id="mj-this" className="lf-mpanel__title">{t('This export')}</h2>
@@ -159,7 +175,9 @@ function MediaProjectJob() {
         <div className="lf-mjob__stage" data-dim={failed || undefined}>
           {run && phase === 'rendering' && !still && <span className="lf-mstage__badge lf-mxj__badge">{t('Rendering frame {n} of {total}', { n: state.frame, total: state.frames })}</span>}
           {run && phase === 'encoding' && <span className="lf-mstage__badge lf-mxj__badge">{t('All {n} frames drawn. Putting the video together…', { n: state.frames })}</span>}
-          {file && !still ? <video ref={player} className="lf-mjob__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
+          {remote && !still ? <video ref={player} className="lf-mjob__media" src={remote} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
+            : remote ? <img className="lf-mjob__media" src={remote} alt={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
+            : file && !still ? <video ref={player} className="lf-mjob__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
             : file ? <img className="lf-mjob__media" src={file.url} alt={t('Preview of {title}', { title: p.title })} data-testid="export-result" />
             : run && run.canvas.width > 0 ? <div ref={shown} className="lf-mjob__live" style={{ aspectRatio: `${run.width} / ${run.height}`, '--ar': run.width / run.height } as CSSProperties} />
             : <div className="lf-mjob__empty" style={{ aspectRatio: job.aspect.replace(':', ' / '), '--ar': ar } as CSSProperties}>{p.cover ? <img src={p.cover} alt="" /> : null}</div>}
@@ -210,14 +228,15 @@ function MediaProjectJob() {
           {phase === 'succeeded' && <>
             <section className="lf-mpanel">
               <h1 className="lf-h2">{t(jobHeadline(state, still))}</h1>
-              <p className="lf-muted">{[still ? null : clock(v2.seconds), size, mb(job.bytes ?? file?.blob.size)].filter(Boolean).join(' · ')}. {t('It’s saved on this device. Nothing was uploaded or shared.')}</p>
-              {file ? (
+              <p className="lf-muted">{[still ? null : clock(v2.seconds), size, mb(job.bytes ?? file?.blob.size)].filter(Boolean).join(' · ')}. {saved ? t('A copy is saved to your account until {date}. Only you can download it.', { date: t.date(saved.expiresAt, { month: 'short', day: 'numeric' }) }) : t('It’s saved on this device. Nothing was uploaded or shared.')}</p>
+              {file || saved ? (
                 <div className="lf-row lf-row--wrap">
                   <Button variant="primary" leadingIcon={<Download size={16} />} onClick={download} data-testid="export-download">{t('Download {format}', { format: fmt })}</Button>
-                  {!still && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
+                  {!still && file && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
                 </div>
               ) : missing ? <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert> : null}
             </section>
+            {(file || missing) && <SaveToAccount jobId={job.id} blob={file?.blob ?? null} name={name} saved={saved} space={space} />}
             <section className="lf-mpanel" aria-labelledby="mj-next">
               <h2 id="mj-next" className="lf-mpanel__title">{t('What next?')}</h2>
               <div className="lf-stack lf-mxj__next">
@@ -256,6 +275,7 @@ function MediaProjectJob() {
               <LinkButton href={`${project}/export`} icon={<Settings2 size={16} />}>{t('Change settings')}</LinkButton>
             </div>
           </>}
+          {version}
           {facts}
         </aside>
       </div>

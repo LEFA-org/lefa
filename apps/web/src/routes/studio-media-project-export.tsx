@@ -37,7 +37,7 @@ export default function MediaProjectExport() {
   const [kind, setKind] = useState<Kind>(d.kind);
   const [video, setVideo] = useState<'mp4' | 'webm'>('mp4');
   const [still, setStill] = useState<'png' | 'jpg'>('png');
-  const [aspect, setAspect] = useState<MediaAspect>(p.aspect);
+  const [aspect, setAspect] = useState<MediaAspect>(d.aspect ?? p.aspect);
   const [quality, setQuality] = useState<ExportQuality>(DEFAULT_EXPORT.quality);
   const [fps, setFps] = useState<ExportFps>((EXPORT_FPS as readonly number[]).includes(d.snapshot.fps) ? d.snapshot.fps as ExportFps : DEFAULT_EXPORT.fps);
   const [rights, setRights] = useState(false);
@@ -102,7 +102,7 @@ export default function MediaProjectExport() {
         else toast({ title: t(r.error), tone: 'danger' });
         return;
       }
-      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind, aspect, format, settings: r.settings }, d.snapshot, d.assets, p.title);
+      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind, aspect, format, settings: r.settings }, r.snapshot, d.assets, p.title); // 이 작업에 얼린 스냅샷
       router.push(`${project}/exports/${r.jobId}`);
     } finally { inflight.current = false; setStarting(false); }
   };

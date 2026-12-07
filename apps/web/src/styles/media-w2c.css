@@ -1,0 +1,14 @@
+/* Media Lab v2 · 비율별 자리 (ML-023): 편집기 위 막대의 Shape 고르기 · 다른 비율을 볼 때의 안내 줄. 내보내기 작업 화면의 "Made from version" 줄 (API-08) */
+.lf-mw2c-aspect select {
+  min-height: 32px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: inherit;
+  font: inherit; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.lf-mw2c-aspect select:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 2px; }
+.lf-mw2c-aspect option { background: var(--ed-panel); color: var(--color-text-primary); }
+.lf-mw2c-shape {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border: 1px solid var(--ed-line); border-left: 3px solid var(--ed-accent); border-radius: 10px;
+  background: var(--ed-raise); font-size: 13px; line-height: 1.4;
+}
+.lf-mw2c-version { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 720px) { .lf-mw2c-version .ult-button { min-height: 44px; } }
