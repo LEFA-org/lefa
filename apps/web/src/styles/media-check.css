@@ -9,6 +9,10 @@
 .lf-mqc .lf-caption { margin: 0; }
 .lf-mqc__undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
 .lf-mqc .lf-spin { animation: lf-spin 1s linear infinite; }
+/* 움직임 줄이기: 프레임 확인은 몇 초 걸릴 수 있다 — 도는 아이콘 대신 멈춘 아이콘 (E2E 85: 끝없이 도는 애니메이션이 없다) */
+@media (prefers-reduced-motion: reduce) {
+  .lf-mx .lf-mqc .lf-spin { animation: none; }
+}
 
 /* 휴대폰: 카드는 위아래로 쌓이고 누르는 곳은 44px. "Before you export"처럼 배경을 빼지만 제목은 남긴다 */
 @media (max-width: 760px) {
