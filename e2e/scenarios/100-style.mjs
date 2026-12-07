@@ -1,5 +1,5 @@
 // Media Lab v2 · 스타일 (영상 연출 3.3, MEDIA_LAB_V2): 내 작품(E2E Car)으로 프로젝트 → Quick Create의 Style 줄 →
-// "Suggested"는 Premium Product (이름에 car) → Cinematic Diorama, 그다음 Playful Build → 미리보기 첫 프레임의 배경 · 픽셀이 매번 바뀐다 →
+// "Suggested"는 Premium Product (이름에 car) → Cinematic Diorama, 그다음 Playful Build(배경 Sunny — 모서리 픽셀 · 견본 줄 axe) → 미리보기 첫 프레임의 배경 · 픽셀이 매번 바뀐다 →
 // Undo는 Cinematic Diorama로 → 새로 고쳐도 그대로 → 템플릿을 바꿔도 스타일은 남는다 → 직접 바꾼 배경은 먼저 묻는다(Keep mine) →
 // 편집기 Scene 패널은 이름만 보이고 Quick Create로 가는 링크. 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 44px).
 // 끝으로 샘플 Gingerbread House(16:9)를 None + 여섯 스타일로 찍어 스타일끼리 그림 거리가 STYLE_CONFIG.minPairDistance 이상인지 잰다.
@@ -9,6 +9,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { STYLE_CONFIG } from '../../apps/api/src/lib/media-direction-config.ts';
 
 const RUN = Date.now().toString(36);
+const SUNNY_TOP = [0xff, 0xd4, 0x5c], SUNNY_BOTTOM = [0xff, 0xf1, 0xcc]; // BACKGROUNDS.sunny
 const STYLES = [['premium-product', 'Premium Product'], ['architectural-gallery', 'Architectural Gallery'], ['engineering-showcase', 'Engineering Showcase'],
   ['playful-build', 'Playful Build'], ['cinematic-diorama', 'Cinematic Diorama'], ['instruction-preview', 'Instruction Preview']];
 export default {
@@ -23,6 +24,13 @@ export default {
       await settle(page);
       const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) a11y.push(`${label}: ${v.id} (${v.impact}) — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+    };
+    /** 한 곳만 (배경 견본 줄): 심각 · 치명이 아니어도 모두 */
+    const axeIn = async (page, selector, label) => {
+      await settle(page);
+      const r = await new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(r.passes.length > 0, `${label}: axe found nothing to check in ${selector}`);
+      for (const v of r.violations) a11y.push(`${label}: ${v.id} (${v.impact}) — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
     };
     const h1 = (page) => page.getByRole('heading', { level: 1 });
     const preview = (page) => page.getByTestId('quick-preview');
@@ -81,10 +89,20 @@ export default {
     await shot(p, 'cinematic');
     await group(p).getByRole('button', { name: /^Playful Build/ }).click();
     await styleIs(p, 'playful-build'); await atStart(p);
-    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'brick_red');
+    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'sunny');
     const hPlay = await still(p, hCine);
     expect(new Set([h0, hCine, hPlay]).size === 3, `the start frame did not change (${h0}, ${hCine}, ${hPlay})`);
     expect(bg0 === 'studio_dark', `the template background was ${bg0}`);
+    // Playful Build의 배경은 Sunny: 미리보기 모서리(안전영역 밖 — 글자 · 모델 없음)가 위는 따뜻한 노랑, 아래는 크림 (labels BACKGROUNDS.sunny)
+    const corners = await p.evaluate(() => {
+      const c = document.querySelector('.lf-mq-preview__canvas'); const x = c.getContext('2d'); const at = (px, py) => [...x.getImageData(px, py, 1, 1).data.slice(0, 3)];
+      return { top: at(c.width - 3, 2), bottom: at(c.width - 3, c.height - 3) };
+    });
+    const near = (rgb, want) => rgb.every((v, i) => Math.abs(v - want[i]) <= 14);
+    expect(near(corners.top, SUNNY_TOP) && near(corners.bottom, SUNNY_BOTTOM), `the Playful Build preview corners are ${JSON.stringify(corners)}, not the Sunny yellow → cream`);
+    const swatches = p.locator('.lf-mq-side--right').getByRole('radiogroup', { name: 'Background' });
+    expect(await swatches.getByRole('radio', { name: 'Sunny' }).getAttribute('aria-checked') === 'true', 'the Sunny swatch is not checked after Playful Build');
+    await axeIn(p, '.lf-mq-side--right .lf-mq-swatches', 'dark quick · background swatches');
     await axe(p, 'dark quick · style picked');
     await shot(p, 'playful');
 
@@ -131,6 +149,14 @@ export default {
     expect(await panel.getByTestId('scene-style').innerText() === 'Architectural Gallery', `the editor shows ${await panel.getByTestId('scene-style').innerText()}`);
     const link = panel.getByRole('link', { name: 'Change in Quick Create' });
     expect((await link.getAttribute('href')) === `/studio/media/projects/${id}/quick`, 'the editor link does not go to Quick Create');
+    // Scene 패널의 배경 견본에도 Sunny: 이름이 있고 고를 수 있다 (그다음 Brick red로 되돌린다)
+    const sceneBg = panel.getByRole('radiogroup', { name: 'Background' });
+    await sceneBg.getByRole('radio', { name: 'Sunny' }).click();
+    await p.waitForFunction(() => document.querySelector('.lf-mle-inspector [data-testid="panel-scene"] [role="radio"][aria-label="Sunny"]')?.getAttribute('aria-checked') === 'true');
+    await axeIn(p, '.lf-mle-inspector .lf-mle-scn-swatches', 'dark editor · scene background swatches');
+    await sceneBg.getByRole('radio', { name: 'Brick red' }).click();
+    await p.waitForFunction(() => document.querySelector('.lf-mle-inspector [data-testid="panel-scene"] [role="radio"][aria-label="Brick red"]')?.getAttribute('aria-checked') === 'true');
+    await p.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
     await axe(p, 'dark editor · scene panel style');
     await shot(p, 'editor');
     await link.click(); await p.waitForURL(/\/quick$/); await group(p).waitFor();
@@ -150,6 +176,7 @@ export default {
     const l = ready(await light.newPage());
     await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await group(l).waitFor(); await l.getByText('What this changes').waitFor();
     await axe(l, 'light quick · style');
+    await axeIn(l, '.lf-mq-side--right .lf-mq-swatches', 'light quick · background swatches');
     await light.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
@@ -174,6 +201,27 @@ export default {
     expect(await m.getByTestId('quick-preview').getAttribute('data-background') === 'warm_paper', 'Use the style’s did not replace my background');
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over2 <= 1, `Quick Create is ${over2}px wider than the phone after the sheet`);
+    // 휴대폰의 배경 견본 (Music 시트 아래): Sunny가 이름을 갖고 44px, 시트가 옆으로 넘치지 않는다
+    const sizeOf = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+    await m.locator('.lf-mq-rows').getByRole('button', { name: /^Music/ }).click();
+    const music = m.getByRole('dialog', { name: 'Music' }); await music.waitFor();
+    await music.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+    const sunnyPhone = music.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Sunny' });
+    const [qw, qh] = await sizeOf(sunnyPhone);
+    expect(qw >= 44 && qh >= 44, `the phone Sunny swatch is ${qw}×${qh}px`);
+    expect(await music.evaluate((el) => el.scrollWidth - el.clientWidth) <= 1, 'the phone Music sheet scrolls sideways');
+    await axeIn(m, '.lf-mq-sheet .lf-mq-swatches', 'phone quick · background swatches');
+    await music.getByRole('button', { name: 'Done' }).click(); await music.waitFor({ state: 'detached' });
+    // 휴대폰 편집기의 Scene 카드: 배경은 목록 — Sunny를 고를 수 있고 목록은 44px (고른 뒤 Warm paper로 되돌린다)
+    await m.goto(`${base}/studio/media/projects/${id}/edit`, { waitUntil: 'networkidle' });
+    await m.getByTestId('phone-scene').first().click();
+    const bgSelect = m.getByTestId('panel-scene').getByLabel('Background', { exact: true });
+    await bgSelect.selectOption({ label: 'Sunny' });
+    await m.waitForFunction(() => document.querySelector('[data-testid="phone-scene"][aria-pressed="true"] .lf-mle-strip__swatch')?.getAttribute('style')?.includes('255, 212, 92') || document.querySelector('[data-testid="phone-scene"][aria-pressed="true"] .lf-mle-strip__swatch')?.getAttribute('style')?.includes('#ffd45c'));
+    const [, eh] = await sizeOf(bgSelect);
+    expect(eh >= 44, `the phone editor background list is ${eh}px tall`);
+    await axeIn(m, '[data-testid="panel-scene"]', 'phone editor · scene background');
+    await bgSelect.selectOption('warm_paper');
     await phone.close();
 
     // 11. 정리

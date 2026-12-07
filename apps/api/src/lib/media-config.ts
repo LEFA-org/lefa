@@ -8,7 +8,7 @@ export type MediaAspect = (typeof MEDIA_ASPECTS)[number];
 export const MEDIA_KINDS = ['image', 'video'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 /** 배경 프리셋 (MO02). 이름 · 색은 첫 안이다 — 색은 웹의 lib/media/render.ts */
-export const MEDIA_BACKGROUNDS = ['studio_light', 'studio_dark', 'warm_paper', 'brick_red', 'sky', 'transparent'] as const;
+export const MEDIA_BACKGROUNDS = ['studio_light', 'studio_dark', 'warm_paper', 'brick_red', 'sky', 'sunny', 'transparent'] as const;
 export type MediaBackground = (typeof MEDIA_BACKGROUNDS)[number];
 export const MEDIA_FORMATS = ['png', 'jpg', 'mp4', 'webm'] as const;
 export type MediaFormat = (typeof MEDIA_FORMATS)[number];
