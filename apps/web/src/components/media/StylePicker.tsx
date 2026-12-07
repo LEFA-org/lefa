@@ -1,6 +1,6 @@
 // 스타일 고르기 (영상 연출 계획 3.3): Quick Create의 "Style" 줄 — 여섯 칩 + None, 고른 것의 한 줄 설명, "What this changes"(실제로 바뀌는 설정).
 // 작품에서 고른 제안에는 "Suggested". 고르면 바로 입히고(되돌리기 토스트), 사람이 바꿔 둔 배경 · 조명을 스타일이 바꿀 때만 먼저 묻는다 (StyleAskDialog).
-// 이름은 문서의 영어 여섯 개 그대로 (계획 6장 결정 7 기본값) — 설명 · 설정 줄은 ko/ja (i18n media-style)
+// 이름 · 설명 · 설정 줄 모두 영어가 키이고 ko/ja로 옮긴다 (i18n media-style)
 import { useState } from 'react';
 import { Button, Chip, Dialog } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
@@ -36,7 +36,7 @@ export function StylePicker({ snapshot, suggested, onPick, labelledBy }: { snaps
       <div className="lf-style__chips" role="group" {...(labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': t.ctx('Style', 'video') })}>
         {STYLES.map((x) => (
           <Chip key={x.slug} selected={now === x.slug} onClick={() => onPick(x.slug)} data-style={x.slug}>
-            {x.name}{suggested === x.slug && <span className="lf-style__tag">{t('Suggested')}</span>}
+            {t(x.name)}{suggested === x.slug && <span className="lf-style__tag">{t('Suggested')}</span>}
           </Chip>
         ))}
         <Chip selected={!now} onClick={() => onPick(null)} data-style="none">{t('None')}</Chip>
@@ -70,7 +70,7 @@ export function useStylePick(snapshot: ProjectSnapshot, run: (op: (x: ProjectSna
 }
 function StyleAskDialog({ slug, conflicts, onKeep, onReplace, onCancel }: { slug: StyleSlug | null; conflicts: StyleConflict[]; onKeep: () => void; onReplace: () => void; onCancel: () => void }) {
   const t = useT();
-  const name = findStyle(slug)?.name ?? t('None');
+  const style = findStyle(slug); const name = style ? t(style.name) : t('None');
   const what = conflicts.length === 2 ? t('You set the background and lighting yourself.') : conflicts[0] === 'background' ? t('You set the background yourself.') : t('You set the lighting yourself.');
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onCancel(); }} size="sm" title={slug ? t('Use {name} for everything?', { name }) : t('Go back to the template look?')} closeLabel={t('Close')}

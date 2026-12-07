@@ -37,7 +37,7 @@ export function ChangeTemplateDialog({ snapshot, target, changes, hasBuildSteps,
       <ul className="lf-mq-switch">
         <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span>{t('Kept: {list}', { list: list(t, r.kept) })}</span></li>
         <li data-tone="warning"><TriangleAlert size={16} aria-hidden /><span>{t('Reset: {list}', { list: list(t, r.reset) })}</span></li>
-        {r.style && <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span>{t('Style stays: {name}', { name: findStyle(r.style)!.name })}</span></li>}
+        {r.style && <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span>{t('Style stays: {name}', { name: t(findStyle(r.style)!.name) })}</span></li>}
       </ul>
     </Dialog>
   );

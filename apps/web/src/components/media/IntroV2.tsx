@@ -76,6 +76,7 @@ export function MediaLabIntroV2({ templates, limits, hasSamples }: { templates: 
         <h2 className="lf-mlab__h" style={{ fontSize: 28, margin: 0 }}>{t('Ready to make your first one?')}</h2>
         <div><LinkButton href={create} variant="primary" trailing={<ArrowRight size={16} />}>{t('Create video')}</LinkButton></div>
       </section>
+      <p className="lf-caption" data-testid="lego-trademark">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
     </main>
   );
 }

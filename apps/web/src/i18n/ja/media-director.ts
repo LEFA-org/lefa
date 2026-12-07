@@ -3,15 +3,15 @@ import type { Catalog } from '..';
 
 export const mediaDirector: Catalog = {
   // テンプレート
-  'Hero Reveal': 'ヒーローリビール',
+  'Hero Reveal': '主役のお披露目',
   'The model first, two details, then the other side.': 'まずモデルを見せ、ディテールを2か所映してから反対側に回ります。',
   'Opens on the finished model at its best angle, shows its name on a low silhouette, cuts close to two details, then returns to the other side and ends on your name. Hard cuts, small camera moves.':
     '完成したモデルをいちばん良い角度から見せて始まり、低い位置からのシルエットに作品名を出したあと、ディテールを2か所近くで見せます。そのあと反対側に回り、あなたの名前で終わります。シーンはカットで切り替わり、カメラは少しだけ動きます。',
-  'Detail Shorts': 'ディテールショート',
+  'Detail Shorts': 'ディテール・ショート',
   'Three details, then the whole model.': 'ディテールを3か所見せてから、モデル全体を見せます。',
   'Three quick close-ups of the details that stand out, then the whole model with its part count, and an ending with your name. Made for short vertical videos.':
     '目立つディテールを3か所テンポよく近くで見せ、パーツ数と一緒にモデル全体を見せてから、あなたの名前で終わります。短い縦長の動画向けです。',
-  'Gallery Walk': 'ギャラリーウォーク',
+  'Gallery Walk': 'ギャラリー巡り',
   'Front, sides and details of a building.': '建物の正面、側面、ディテールを順に見せます。',
   'For buildings and dioramas: the whole silhouette, the front and its size, a main area, the far side, a close detail and a wide view, then the work name and your name.':
     '建物やジオラマ向けです。全体のシルエットから始めて、正面とサイズ、主な部分、反対側を順に見せ、ディテールに寄ってから引いて全景を映し、作品名とあなたの名前で終わります。',

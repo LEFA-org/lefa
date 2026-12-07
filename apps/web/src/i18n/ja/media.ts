@@ -396,7 +396,8 @@ export const media: Catalog = {
   'Highlight': '強調',
   'parts you pick, then back together': '選んだパーツを見せてから元に戻る',
   'Turn your MOC into a reel: pick a template, change anything, and export an MP4 or image made on your device.': 'MOCをリール動画に。テンプレートを選んで何でも変え、端末でMP4か画像に書き出せます。',
-  'Four templates for showing a LEGO build: a cinematic reveal, a build-up, an instructions promo and a technical showcase.': 'LEGO作品を見せる4つのテンプレート: シネマティックなお披露目、組み上げ、説明書の宣伝、テクニカルショーケース。',
+  'Video templates for showing a brick build, sorted by purpose: showcase, build steps, instructions and technical details.': 'ブリック作品を見せる動画テンプレートです。ショーケース、組み立て、説明書、テクニカルと、目的に合わせて選べます。',
+  'Turn your brick build into posts and videos: four sizes, backgrounds and angles, rendered in your browser.': 'ブリック作品を投稿用の画像や動画に。4つのサイズ、背景、角度を選んで、ブラウザーで仕上げます。',
   // 템플릿 문구 (장면 핵심 데이터)
   'Slow orbit and a clean reveal.': 'ゆっくり回って、すっきり見せます。',
   'Bricks assemble, then a spin.': 'ブロックが組み上がってから一回転します。',

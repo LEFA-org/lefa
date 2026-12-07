@@ -129,7 +129,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
         <LightingRows id={id('light')} scene={sc} update={update} />
         {/* 스타일 (영상 연출 3.3): 프로젝트 전체의 것이라 여기서는 읽기만 — 바꾸기는 Quick Create */}
         <div className="lf-mle-scn-row"><span>{t.ctx('Style', 'video')}</span>
-          <span className="lf-style-row__value"><span data-testid="scene-style">{findStyle(styleOf(s))?.name ?? t('None')}</span>
+          <span className="lf-style-row__value"><span data-testid="scene-style">{t(findStyle(styleOf(s))?.name ?? 'None')}</span>
             <Link href={`/studio/media/projects/${project.id}/quick`}>{t('Change in Quick Create')}</Link></span>
         </div>
         <div className="lf-mle-scn-row"><label htmlFor={id('look')}>{t('Template look')}</label>

@@ -1,9 +1,16 @@
 // Media Lab v2 · 영상 연출: 스타일 (ko) — components/media/StylePicker · routes/studio-media-project-quick · quick/ChangeTemplate · editor/ScenePanel.
-// 스타일 이름(Premium Product 등)은 문서의 영어 이름 그대로 둔다 (계획 6장 결정 7 — 기본값)
+// 스타일 이름도 옮긴다 (2026-12-07 주인 결정: 한국어 · 일본어 이름). 영어 이름이 키라 영어 화면은 그대로
 import type { Catalog } from '..';
 
 export const mediaStyle: Catalog = {
   'Style|video': '스타일',
+  // 이름 (STYLES 순서)
+  'Premium Product': '프리미엄 제품',
+  'Architectural Gallery': '건축 갤러리',
+  'Engineering Showcase': '엔지니어링 쇼케이스',
+  'Playful Build': '경쾌한 작품',
+  'Cinematic Diorama': '시네마틱 디오라마',
+  'Instruction Preview': '설명서 미리보기',
   'A dark studio, rim light and a slow turn. For cars, bikes and product-like builds.': '어두운 스튜디오에서 윤곽을 살리는 빛을 비추고 카메라가 천천히 돌아요. 자동차, 오토바이처럼 제품 느낌이 나는 작품에 어울려요.',
   'Soft daylight, a low steady camera that keeps walls upright. For buildings and modular streets.': '부드러운 햇빛 아래에서 벽이 곧게 서 보이도록 카메라를 낮고 차분하게 움직여요. 건물과 모듈러 거리에 어울려요.',
   'Even light, a calm side view and bigger facts. For Technic, robots and machines.': '빛을 고르게 비추고 옆에서 차분하게 보여 주며, 수치를 크게 띄워요. 테크닉, 로봇, 기계에 어울려요.',

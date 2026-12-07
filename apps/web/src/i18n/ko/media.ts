@@ -396,7 +396,8 @@ export const media: Catalog = {
   'Highlight': '강조',
   'parts you pick, then back together': '고른 부품을 보여 준 뒤 다시 합쳐요',
   'Turn your MOC into a reel: pick a template, change anything, and export an MP4 or image made on your device.': '내 MOC를 릴스로. 템플릿을 고르고 원하는 대로 바꾼 뒤, 내 기기에서 MP4나 이미지로 내보내요.',
-  'Four templates for showing a LEGO build: a cinematic reveal, a build-up, an instructions promo and a technical showcase.': 'LEGO 작품을 보여 주는 템플릿 4가지: 시네마틱 등장, 조립 과정, 설명서 홍보, 구조 쇼케이스.',
+  'Video templates for showing a brick build, sorted by purpose: showcase, build steps, instructions and technical details.': '브릭 작품을 보여 주는 영상 템플릿이에요. 쇼케이스, 조립 과정, 설명서, 기술 소개처럼 목적에 맞춰 골라요.',
+  'Turn your brick build into posts and videos: four sizes, backgrounds and angles, rendered in your browser.': '브릭 작품을 게시물과 영상으로 만들어요. 크기 네 가지와 배경, 각도를 고르면 브라우저에서 바로 그려요.',
   // 템플릿 문구 (장면 핵심 데이터)
   'Slow orbit and a clean reveal.': '천천히 돌며 깔끔하게 보여 줘요.',
   'Bricks assemble, then a spin.': '브릭이 쌓이고, 한 바퀴 돌아요.',

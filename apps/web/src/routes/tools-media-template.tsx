@@ -72,6 +72,7 @@ export default function MediaTemplate() {
           {hasSamples && <p className="lf-caption">{t('The sample makes a still image or a turntable video, not this template yet.')}</p>}
         </div>
       </div>
+      <p className="lf-caption" data-testid="lego-trademark">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
     </main>
   );
 }

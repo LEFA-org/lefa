@@ -11,6 +11,8 @@ import { STYLE_CONFIG } from '../../apps/api/src/lib/media-direction-config.ts';
 const RUN = Date.now().toString(36);
 const STYLES = [['premium-product', 'Premium Product'], ['architectural-gallery', 'Architectural Gallery'], ['engineering-showcase', 'Engineering Showcase'],
   ['playful-build', 'Playful Build'], ['cinematic-diorama', 'Cinematic Diorama'], ['instruction-preview', 'Instruction Preview']];
+// 한국어 화면의 스타일 이름 (STYLES 순서)
+const KO_NAMES = ['프리미엄 제품', '건축 갤러리', '엔지니어링 쇼케이스', '경쾌한 작품', '시네마틱 디오라마', '설명서 미리보기'];
 export default {
   name: 'Media Lab v2: pick a style in Quick Create; the preview light and background change, undo, reload and a template switch keep it, the editor shows it; others get 404',
   tags: ['media', 'studio', 'a11y', 'mobile'],
@@ -151,6 +153,24 @@ export default {
     await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await group(l).waitFor(); await l.getByText('What this changes').waitFor();
     await axe(l, 'light quick · style');
     await light.close();
+    // 한국어: 칩 · 고른 이름 · 바뀌는 점 · 편집기 Scene 패널이 모두 한국어 이름 (영어 키는 그대로)
+    const koCtx = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
+    await koCtx.addCookies([{ name: 'lefa_lang', value: 'ko', url: base }]);
+    const k = ready(await koCtx.newPage());
+    await k.goto(quickUrl); await h1(k).filter({ hasText: title }).waitFor();
+    const koGroup = k.getByRole('group', { name: '스타일', exact: true }); await koGroup.waitFor();
+    for (const [i, [slug]] of STYLES.entries()) {
+      const chip = (await koGroup.locator(`[data-style="${slug}"]`).innerText()).replace('제안', '').trim();
+      expect(chip === KO_NAMES[i], `the Korean ${slug} chip reads “${chip}”`);
+    }
+    expect(await koGroup.getByRole('button', { name: '건축 갤러리' }).getAttribute('aria-pressed') === 'true', 'the Korean chip for the chosen style is not pressed');
+    await k.getByText('바뀌는 점').waitFor();
+    expect(await k.getByText('Architectural Gallery').count() === 0, 'the Korean Quick Create still shows the English style name');
+    await k.goto(`${base}/studio/media/projects/${id}/edit`); await h1(k).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    const koStyle = k.locator('.lf-mle-inspector').getByTestId('panel-scene').getByTestId('scene-style');
+    await koStyle.waitFor();
+    expect(await koStyle.innerText() === '건축 갤러리', `the Korean editor shows ${await koStyle.innerText()}`);
+    await koCtx.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
