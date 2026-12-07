@@ -101,6 +101,8 @@ export default {
     await s.getByLabel('Error code').selectOption('RENDER_OOM');
     await s.waitForURL((u) => u.searchParams.get('code') === 'RENDER_OOM');
     await row(failed).waitFor();
+    // 필터가 끝나 목록이 다시 그려질 때까지 기다린 뒤에 센다 (그 전에는 앞 화면의 다른 상태 줄이 남아 있다)
+    await s.waitForFunction(() => { const all = document.querySelectorAll('tr[data-job]').length; return all >= 1 && document.querySelectorAll('tr[data-job][data-state="failed"]').length === all; }, null, { timeout: 10000 }).catch(() => {});
     expect(await s.locator('tr[data-job]').count() >= 1 && await s.locator('tr[data-job][data-state="failed"]').count() === await s.locator('tr[data-job]').count(), 'the error filter shows other states');
     await row(failed).getByRole('link').click();
     await s.waitForURL((u) => u.pathname === `/ops/media/jobs/${failed}`);
