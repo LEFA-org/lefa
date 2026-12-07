@@ -47,6 +47,8 @@ ORDER.push('93-w2d-ops-media'); NEEDS['93-w2d-ops-media'] = ['03-signup', '04-ha
 ORDER.push('95-w3e-beats-rotate'); Object.assign(NEEDS, { '95-w3e-beats-rotate': ['03-signup', '10-upload-publish'] });
 // W3-H: 부품 숨기기 · X-ray · 라벨 (ML-102) · 모델 버전 바꾸기 (ML-119)
 ORDER.push('96-w3h-hide-xray-label-version'); Object.assign(NEEDS, { '96-w3h-hide-xray-label-version': ['03-signup'] });
+// 영상 연출: 모델의 앞 고르기 (Quick Create · 편집기 Camera)
+ORDER.push('98-front-picker'); Object.assign(NEEDS, { '98-front-picker': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

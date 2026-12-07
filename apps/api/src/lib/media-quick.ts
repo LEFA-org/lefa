@@ -3,7 +3,7 @@
 import { MEDIA_CONFIG } from './media-config';
 import {
   addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, readableOn,
-  removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, secondsToFrames, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
+  removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, secondsToFrames, setFrontYaw, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
   type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
@@ -124,6 +124,19 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
   if (!t.ok) return t;
   return addClip(t.snapshot, t.trackId!, { ...clip, id: uniqueId(t.snapshot, `text-${binding}`) });
 }
+
+/** "Which side is the front?" 네 면 — 모델 자신의 축 기준 나침반 각도 (camera.ts orbit 방위각과 같은 방향: 0 = +Z 앞, 90 = +X 오른쪽) */
+export const FRONT_SIDES = ['front', 'right', 'back', 'left'] as const;
+export type FrontSide = (typeof FRONT_SIDES)[number];
+export const FRONT_YAW: Record<FrontSide, number> = { front: 0, right: 90, back: 180, left: -90 };
+/** 지금 고른 면. 고르지 않았으면(없음 · null) 앞 — 시작 각도가 예전과 같다. 네 면이 아닌 각도면 null */
+export function frontSideOf(s: ProjectSnapshot): FrontSide | null {
+  const y = s.direction?.frontYawDeg ?? 0;
+  // 같은 방향인지는 360° 둘레로 본다 (180 = -180)
+  return FRONT_SIDES.find((k) => Math.abs(((((FRONT_YAW[k] - y) % 360) + 540) % 360) - 180) < 1e-6) ?? null;
+}
+/** 앞으로 고른 면 (되돌리기 한 단계) */
+export const setFrontSide = (s: ProjectSnapshot, side: FrontSide): OpResult => setFrontYaw(s, FRONT_YAW[side]);
 
 /** 음원: 고른 음원을 처음부터 끝까지 한 줄 (끝에서 1초 동안 줄어든다). null이면 음원 클립을 모두 뺀다 */
 export function setMusic(s: ProjectSnapshot, assetId: string | null): OpResult {

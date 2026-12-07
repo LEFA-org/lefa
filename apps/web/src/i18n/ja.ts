@@ -64,3 +64,6 @@ Object.assign(ja, mediaW3e);
 // Media Lab v2 パーツを隠す · X線 · ラベル · モデルのバージョン切り替え (W3H)
 import { mediaW3h } from './ja/media-w3h';
 Object.assign(ja, mediaW3h);
+// Media Lab v2 映像の演出: 正面を選ぶ
+import { mediaDirection } from './ja/media-direction';
+Object.assign(ja, mediaDirection);
