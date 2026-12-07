@@ -1,15 +1,16 @@
 // Media Lab v2 · Quick Create (D4 MLQ01 · MLQ02 · MLM02): 짧은 편집 목록이 스냅샷에 하는 일. 순수 — 웹이 그대로 쓴다 (서버 전용 import 금지).
 // ops.ts처럼 새 스냅샷을 돌려주고, 규칙을 어기면 바꾸지 않고 이유를 돌려준다. 사용자의 글자 · 음원은 끄기 전에는 지우지 않는다
 import { MEDIA_CONFIG } from './media-config';
+import { CHECK_CONFIG, DIRECTION_CONFIG } from './media-direction-config';
 import {
-  addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, readableOn,
-  removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, secondsToFrames, setFrontYaw, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
+  DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, readableOn,
+  removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, sceneTextBoxes, secondsToFrames, setFrontYaw, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
   type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
-import { protectLast } from './media-scene/ending';
+import { protectInfo, protectLast } from './media-scene/ending';
 import { endingFrames, fitEndingLink } from './media-scene/templates';
 
 /** Quick Create에서 고르는 배경 (MLQ01 네 칸) */
@@ -61,7 +62,9 @@ export function setLength(s: ProjectSnapshot, seconds: number): OpResult {
   for (let i = 0; i < durs0.length; i++) while (durs0[i]! < min) { const j = durs0.indexOf(Math.max(...durs0)); durs0[j]!--; durs0[i]!++; }
   // 엔딩 카드 (계획 3.5): 짧게 줄여도 마지막 장면은 목표 길이(지금이 더 짧으면 지금 길이) 아래로 줄이지 않는다 — 다른 장면에서 빌린다
   const lastNow = scenes.at(-1)!.durationFrames;
-  const durs = protectLast(durs0, min, Math.min(lastNow, endingFrames(s.fps)));
+  // 글자가 보이는 장면은 읽을 만큼 (점검 rhythm 2초 — 10초로 줄여도 제목 장면이 1초가 되지 않게). 글자 없는 장면에서 빌린다
+  const info = scenes.map((sc) => sceneTextBoxes(s, sc, null).length > 0);
+  const durs = protectInfo(protectLast(durs0, min, Math.min(lastNow, endingFrames(s.fps))), info, min, secondsToFrames(CHECK_CONFIG.rhythm.infoMinSeconds, s.fps), Math.min(lastNow, endingFrames(s.fps)));
   const keptEnding = durs !== durs0;
   // 장면부터 (클립 없이 — 중간 길이에서 클립이 잘리지 않게), 그다음 클립을 같은 비율로 옮긴다
   let base: ProjectSnapshot = { ...s, tracks: [] };
@@ -306,13 +309,24 @@ export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlu
 function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
   const first = sortedScenes(s.scenes)[0];
   const model = s.scenes.find((x) => x.kind === 'model' && x.assetRefs[0])?.assetRefs[0] ?? s.assets.find((a) => a.kind === 'model')?.id;
-  const photo = s.assets.find((a) => a.kind === 'image')?.id;
-  const media = !model && !!photo;
+  // 사진이 없으면 영상 (영상만 있는 프로젝트가 빈 3D 장면이 되지 않게). 로고처럼 얹는 그림으로만 쓰는 사진은 장면에 넣지 않는다 (applyTemplate과 같다)
+  const inScenes = new Set(s.scenes.flatMap((x) => x.assetRefs));
+  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !inScenes.has(id)));
+  const photo = s.assets.find((a) => a.kind === 'image' && !overlayOnly.has(a.id))?.id;
+  const pic = photo ?? s.assets.find((a) => a.kind === 'video')?.id;
+  const media = !model && !!pic;
   const scene = createScene({
-    id: 'scene-1', name: 'Scene 1', durationFrames: s.durationFrames, kind: media ? 'media' : 'model', assetRefs: model ? [model] : photo ? [photo] : [],
-    ...(first ? { environment: first.environment } : {}), mediaMotion: media ? { ...SCENE_MOTIONS['zoom-in'] } : null,
+    id: 'scene-1', name: 'Scene 1', durationFrames: s.durationFrames, kind: media ? 'media' : 'model', assetRefs: model ? [model] : pic ? [pic] : [],
+    ...(first ? { environment: first.environment } : {}), mediaMotion: media && photo ? { ...SCENE_MOTIONS['zoom-in'] } : null,
+    // 모델은 상자 기준 맞춤으로 (템플릿 장면과 같다): 남은 글자를 피하고 긴 · 납작한 모델도 화면을 채운다 — 맞춤 없는 예전 경계구 맞춤은 글자 위에 모델을 둔다
+    cameraTrack: media ? { preset: null, options: { ...DEFAULT_CAMERA_OPTIONS }, keyframes: [] } : { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target }, keyframes: [] },
   });
-  const snapshot = layoutScenes({ ...s, scenes: [scene], templateSlug: null });
+  // 템플릿의 샷 계획 · 디테일 칸 · 보여주기용 조립은 빈 모습에 없다 (정면 · 스타일은 사람이 고른 것이라 남는다)
+  const { shots: _s, poi: _p, visualBuild: _v, ...dir } = s.direction ?? { frontYawDeg: null };
+  void _s; void _p; void _v;
+  const direction = s.direction ? (Object.keys(dir).length === 1 && dir.frontYawDeg === null ? undefined : dir) : undefined;
+  const snapshot = layoutScenes({ ...s, scenes: [scene], templateSlug: null, direction });
+  if (!direction) delete snapshot.direction;
   const has = (type: Track['type']) => s.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (has('text')) kept.push('text');

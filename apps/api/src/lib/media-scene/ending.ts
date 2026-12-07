@@ -40,6 +40,24 @@ export function withWorkLink<S extends Pick<ProjectSnapshot, 'work'>>(s: S, link
 }
 
 /**
+ * 글자가 있는 장면(info)을 적어도 infoMin 프레임까지 늘린다 (점검의 rhythm "글자가 있는 장면은 2초 이상" — 10초 같은 짧은 영상에서 제목 장면이 1초가 되지 않게).
+ * 빌리는 곳: 자기 바닥(글자 장면 infoMin · 다른 장면 min · 마지막 장면은 지금 길이와 lastMin 중 짧은 것)보다 가장 많이 남는 장면에서 한 프레임씩. 합은 그대로,
+ * 빌릴 곳이 없으면 거기서 멈춘다. 모든 글자 장면이 이미 길면 같은 배열 (20 · 30초 영상은 그대로)
+ */
+export function protectInfo(frames: number[], info: readonly boolean[], min: number, infoMin: number, lastMin: number): number[] {
+  const floor = frames.map((f, i) => Math.max(info[i] ? infoMin : min, i === frames.length - 1 ? Math.min(f, lastMin) : 0));
+  if (frames.every((f, i) => !info[i] || f >= infoMin)) return frames;
+  const out = [...frames];
+  for (let i = 0; i < out.length; i++) while (info[i] && out[i]! < infoMin) {
+    let j = -1;
+    for (let k = 0; k < out.length; k++) if (k !== i && out[k]! > floor[k]! && (j < 0 || out[k]! - floor[k]! > out[j]! - floor[j]!)) j = k;
+    if (j < 0) return out;
+    out[j]!--; out[i]!++;
+  }
+  return out;
+}
+
+/**
  * 장면 길이(프레임) 목록에서 마지막 장면을 want 프레임까지 늘린다 — 다른 장면 중 가장 긴 것에서 한 프레임씩, 장면 최소 길이(min)는 지킨다.
  * 합은 그대로. 이미 길면 그대로 (같은 배열)
  */

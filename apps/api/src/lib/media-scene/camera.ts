@@ -238,16 +238,34 @@ export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAs
     }
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   };
-  let d = Math.max(minD, o.distance ?? safeDistance(radius, fov, aspect, 1)); let a = 0, b = 0;
   const rcx = R.x + R.w / 2, rcy = R.y + R.h / 2;
-  for (let i = 0; i < 100; i++) {
-    const bb = bbox(d, a, b);
-    const da = (bb.x + bb.w / 2 - rcx) * 2 * d * th, db = (rcy - (bb.y + bb.h / 2)) * 2 * d * tv;
-    a += da; b += db;
-    let k = 1;
-    if (o.distance === undefined) { k = Math.max(fillOf(bb, S) / o.fill, fillOf(bb, R) / cap); d = Math.max(minD, d * k); }
-    if (Math.abs(k - 1) < 1e-7 && Math.abs(da) + Math.abs(db) < radius * 1e-7) break;
-  }
+  const d00 = Math.max(minD, o.distance ?? safeDistance(radius, fov, aspect, 1));
+  /**
+   * 거리 · 가운데 풀기. 가운데 맞추기는 거리 d에서 선형으로 본 걸음이다 — 원근이 센 경우(긴 모델을 끝에서 볼 때) 걸음이 지나쳐 갈수록 커져 흩어질 수 있다.
+   * 예전 걸음으로 먼저 풀고, 맞지 않으면(흩어짐) 어긋남이 커질 때마다 걸음을 반으로 줄여 다시 푼다 — 예전에 풀리던 경우는 같은 답 그대로
+   */
+  const solve = (careful: boolean) => {
+    let d = d00, a = 0, b = 0, step = 1, pa = 0, pb = 0, prev = Infinity, err = Infinity;
+    for (let i = 0; i < (careful ? 400 : 100); i++) {
+      const bb = bbox(d, a, b);
+      const ex = bb.x + bb.w / 2 - rcx, ey = rcy - (bb.y + bb.h / 2);
+      err = Math.abs(ex) + Math.abs(ey);
+      if (careful && !(err <= prev) && step > 1e-3) { step /= 2; a = pa + (a - pa) / 2; b = pb + (b - pb) / 2; continue; }
+      pa = a; pb = b; prev = err;
+      const da = ex * 2 * d * th * step, db = ey * 2 * d * tv * step;
+      a += da; b += db;
+      let k = 1;
+      if (o.distance === undefined) { k = Math.max(fillOf(bb, S) / o.fill, fillOf(bb, R) / cap); d = Math.max(minD, d * k); }
+      if (Math.abs(k - 1) < 1e-7 && (careful ? err < 1e-9 : Math.abs(da) + Math.abs(db) < radius * 1e-7)) break;
+    }
+    // 흩어졌는지: 값이 끝없이 커졌거나 바라보는 점이 모델에서 멀리 나갔거나 가운데가 화면의 5% 넘게 어긋난 채 끝났다
+    return { d, a, b, ok: [d, a, b, err].every(Number.isFinite) && Math.abs(a) + Math.abs(b) <= 4 * radius && err < 0.05 };
+  };
+  let fit = solve(false);
+  if (!fit.ok) fit = solve(true);
+  // 그래도 흩어지면 가운데로 (바라보는 점 = 상자 가운데, 경계구가 다 들어오는 거리) — 카메라가 모델 밖에 있고 모델이 화면 안에 있는 것이 먼저다
+  if (!fit.ok) fit = { d: Math.max(d00, safeDistance(radius, fov, aspect)), a: 0, b: 0, ok: false };
+  const { d, a, b } = fit;
   const t = add(c, add(scale(r, a), scale(u, b)));
   return { pose: { position: add(t, scale(d0, d)), target: t, fov }, distance: d, box: bbox(d, a, b) };
 }

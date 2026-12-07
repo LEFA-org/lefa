@@ -18,6 +18,8 @@ export const DIRECTION_CONFIG = {
   finalTurnDeg: 70,
   /** 영웅 장면의 작은 dolly-in (거리 비율). 문서: 5~12%. TBD */
   push: { min: 0.05, max: 0.12, hero: 0.08, detail: 0.1 },
+  /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
+  explodeFit: 0.35,
   /** 글자-모델 겹침 점검: 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 경고. TBD */
   overlap: { samplesPerScene: 8, minFraction: 0.02 },
 } as const;
@@ -112,7 +114,9 @@ export const DIRECTOR_CONFIG = {
    * focus(디테일) 카메라: 컷 동안 도는 각 (도, 문서 15~35°)과 밀고 들어가는 정도 (5~12%). fill = 가장 가까운 끝에서 묶음이 안전영역을 채우는 비율 —
    * 멀리서 시작하는 첫 프레임도 fill.min(0.70) 아래로 내려가지 않게 전체 컷 목표(0.80)보다 조금 크게
    */
-  focus: { degPerSecond: 7, minDeg: 15, maxDeg: 35, push: 0.08, elevationDeg: 22, fill: 0.83 },
+  focus: { degPerSecond: 7, minDeg: 15, maxDeg: 35, push: 0.08, elevationDeg: 22, fill: 0.83,
+    /** 고도를 올려도 카메라가 모델 상자 안이면 이 순서로 덜 채워(물러나) 본다 (스키마 fill 최소 0.3). TBD */
+    fallbackFill: [0.7, 0.55, 0.42, 0.3] },
   /** 부품 묶음 상자는 부품 원점으로 잰다 — 부품 크기만큼 넓힌다 (mm, 1.5스터드쯤 · 작은 모델은 모델 대각선의 padFraction까지) */
   groupPadMm: 12, padFraction: 0.05,
   /** 디테일 후보: 이보다 부품이 적거나, 모델의 이 비율보다 많거나, 묶음 상자 대각선이 모델의 이 비율보다 크거나, 가시성(알 때)이 이보다 낮으면(안에 숨은 부품) 디테일이 아니다 */

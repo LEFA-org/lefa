@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, availableBindings, buildProjectFromTemplate, canRedo, canUndo, checkSnapshot, commit, createHistory, isDirty,
-  markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type WorkInfo,
+  markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type ProjectSnapshot, type WorkInfo,
 } from '../src/lib/media-scene';
 
 describe('media-scene templates', () => {
@@ -78,7 +78,13 @@ describe('media-scene templates', () => {
     const mine = edited.ok ? edited.snapshot : start;
     const r = applyTemplate(mine, 'technical-showcase-light', 'keep-content');
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
-    expect(r.snapshot.tracks).toBe(mine.tracks);
+    // 고친 글자 · 음원은 그대로, 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로
+    const mineEdited = mine.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!;
+    expect(r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')).toEqual(mineEdited);
+    expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual(mine.tracks.find((t) => t.type === 'audio'));
+    const fresh = buildProjectFromTemplate('technical-showcase-light', { aspect: '9:16', hasModel: true, modelAssetId: 'm', photos: ['p'], title: 'Moon base', musicAssetId: 'song' }).snapshot;
+    const others = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c !== mineEdited).map((c) => [c.text?.binding, c.startFrame, c.durationFrames]).sort();
+    expect(others({ ...r.snapshot, tracks: r.snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== 'text-title-1') })) })).toEqual(others(fresh));
     expect(r.snapshot.work).toBe(mine.work);
     expect(r.snapshot.assets).toEqual(mine.assets);
     expect(r.snapshot.durationFrames).toBe(mine.durationFrames);

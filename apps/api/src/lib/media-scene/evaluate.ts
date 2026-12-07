@@ -162,6 +162,12 @@ function unitDir(a: AnimationTrack, u: Unit, modelCenter: Vec3): Vec3 {
   return d[0] === 0 && d[1] === 0 && d[2] === 0 ? DIRS.above : d;
 }
 
+/** 부품이 움직이는 거리 (mm): distanceStuds, distanceFit이 있으면 모델 상자 대각선의 그 비율까지 — 미리보기 · 내보내기 · 카메라 맞춤(motionBounds)이 같은 값 */
+export function travelMm(a: Pick<AnimationTrack, 'distanceStuds' | 'distanceFit'>, bounds: Bounds): number {
+  const d = a.distanceStuds * STUD_MM;
+  return a.distanceFit === undefined ? d : Math.min(d, a.distanceFit * Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]));
+}
+
 /** 트랙 안의 진행 0..1. 마지막 프레임(start + duration - 1)에서 정확히 1 — 여기서 모든 부품이 원래 자리 */
 export function trackProgress(a: Pick<AnimationTrack, 'startFrame' | 'durationFrames'>, localFrame: number): number {
   return a.durationFrames <= 1 ? (localFrame >= a.startFrame ? 1 : -1) : (localFrame - a.startFrame) / (a.durationFrames - 1);
@@ -264,7 +270,7 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc
   out.source = plan.source;
   const n = plan.units.length;
   if (!n) { if (a.kind === 'assemble') out.assembled = 1; return; }
-  const dist = a.distanceStuds * STUD_MM;
+  const dist = travelMm(a, model.bounds);
   const center = boundsSphere(model.bounds).center;
   const spin = (u: Unit, amount: number): Quat | null =>
     a.spinDeg && amount > 0 ? quatFromAxisAngle([0, 1, 0], ((seededUnit(a.seed + 1, u.key) < 0.5 ? -1 : 1) * a.spinDeg * amount * Math.PI) / 180) : null;
@@ -336,7 +342,7 @@ export function sceneTextBoxes(snapshot: ProjectSnapshot, scene: Scene, bounds: 
 /** 부품이 움직여 모델 상자 밖으로 나가는 장면(분해)은 그만큼 넓힌 상자로 맞춘다 — 조립은 부품이 밖에서 들어오는 것이 연출이라 넓히지 않는다 */
 function motionBounds(scene: Scene, bounds: Bounds): Bounds {
   let grow = 0;
-  for (const a of scene.animationTracks) if (a.kind === 'explode') grow = Math.max(grow, a.distanceStuds * STUD_MM);
+  for (const a of scene.animationTracks) if (a.kind === 'explode') grow = Math.max(grow, travelMm(a, bounds));
   return grow ? { min: [bounds.min[0] - grow, bounds.min[1] - grow, bounds.min[2] - grow], max: [bounds.max[0] + grow, bounds.max[1] + grow, bounds.max[2] + grow] } : bounds;
 }
 

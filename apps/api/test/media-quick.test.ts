@@ -96,12 +96,14 @@ describe('media quick create edits', () => {
     expect(r.snapshot.work.title).toBe('My own title');
     expect(musicOf(r.snapshot)).toBe('a1');
     expect(r.snapshot.durationFrames).toBe(s.durationFrames);
-    // 글자는 그대로, 템플릿 글자색만 새 밝은 배경에 맞춘다
-    const plain = (x: ProjectSnapshot) => x.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c, textStyle: c.textStyle && { ...c.textStyle, color: '' } })) }));
-    expect(plain(r.snapshot)).toEqual(plain(s));
+    // 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로 (길이를 바꾼 뒤에도 알아본다), 글자색은 새 밝은 배경에 맞춘다. 음원은 그대로
+    const timing = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => [c.text?.binding, c.startFrame, c.durationFrames, c.box]));
+    const fresh = previewTemplateSwitch(take(setLength(base(), 30)), 'satisfying-build').snapshot;
+    expect(timing(r.snapshot)).toEqual(timing(fresh));
+    expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual(s.tracks.find((t) => t.type === 'audio'));
     expect(r.snapshot.tracks.flatMap((t) => t.clips).filter((c) => c.type === 'text').every((c) => c.textStyle!.color === '#161616')).toBe(true);
-    expect(r.kept).toEqual(expect.arrayContaining(['text', 'music', 'assets', 'work-info']));
-    expect(r.reset).toEqual(expect.arrayContaining(['scenes', 'camera', 'background']));
+    expect(r.kept).toEqual(expect.arrayContaining(['music', 'assets', 'work-info']));
+    expect(r.reset).toEqual(expect.arrayContaining(['scenes', 'camera', 'background', 'text']));
     valid(r.snapshot);
   });
 });
