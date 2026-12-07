@@ -77,7 +77,7 @@ export async function buildExport(exportId: string): Promise<void> {
     }
     const mediaProjects = await q(sql`select id, title, template, aspect, mode, duration_s, source_kind, status, work_id, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
     for (const m of mediaProjects) {
-      m.files = await q(sql`select name, kind, bytes::float8 as bytes, status, created_at from media_project_assets where project_id = ${m.id} order by position`);
+      m.files = await q(sql`select name, kind, bytes::float8 as bytes, status, created_at, meta->'beats' as beats from media_project_assets where project_id = ${m.id} order by position`);
       m.exports = await q(sql`select kind, format, aspect, status, width, height, bytes, created_at, finished_at from media_jobs where media_project_id = ${m.id} and user_id = ${uid} order by created_at`);
     }
     const data = {

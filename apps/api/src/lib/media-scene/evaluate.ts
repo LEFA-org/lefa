@@ -1,6 +1,7 @@
 // 장면 평가기 (PRD 4.2): evaluate(snapshot, frame) 하나를 미리보기와 내보내기가 같이 쓴다.
 // 프레임만으로 결과가 정해진다 — 앞 프레임의 상태를 들고 있지 않으니 어디로 스크럽해도 처음부터 재생한 것과 같다. 무작위는 seed로만
-import { add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, ease, isIdentityQuat, lerp, normalize, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply, scale, slerpQuat, sub } from './camera';
+import { add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, cross, ease, isIdentityQuat, lerp, normalize, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply, scale, slerpQuat, sub } from './camera';
+import { groupRotationOf, rotationAxisVector, type GroupRotation } from './group-rotation';
 import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
   type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
@@ -164,6 +165,40 @@ function keyValue(ks: Keyframe[], frame: number): Keyframe['value'] | null {
   return ks[ks.length - 1]!.value;
 }
 
+/** 묶음 회전의 중심: 대상 부품 원점들의 상자 가운데 (없으면 모델 가운데). 모델 · 대상마다 기억 */
+const pivots = new WeakMap<ModelInfo, Map<string, { ids: string[]; at: (Vec3 | null)[]; pivot: Vec3 }>>();
+function groupOf(model: ModelInfo, targetIds: string[]) {
+  const key = targetIds.join(',');
+  let m = pivots.get(model); if (!m) { m = new Map(); pivots.set(model, m); }
+  const hit = m.get(key); if (hit) return hit;
+  const list = resolveTargets(model, targetIds); const at = list.map(position);
+  const ps = at.filter((p): p is Vec3 => !!p);
+  const pivot: Vec3 = ps.length
+    ? [0, 1, 2].map((k) => (Math.min(...ps.map((p) => p[k]!)) + Math.max(...ps.map((p) => p[k]!))) / 2) as Vec3
+    : boundsSphere(model.bounds).center;
+  const g = { ids: list.map((i) => i.id), at, pivot };
+  m.set(key, g);
+  return g;
+}
+/** 회전 q로 벡터 돌리기 */
+function rotateVec(q: Quat, v: Vec3): Vec3 {
+  const u: Vec3 = [q[0], q[1], q[2]]; const w = q[3];
+  const t = scale(cross(u, v), 2);
+  return add(add(v, scale(t, w)), cross(u, t));
+}
+/**
+ * 묶음 회전 (ML-117, ./group-rotation): 부품마다 "자기 원점에서 돌리고 옮기기"(뷰어 setInstanceStates와 같은 합성)로 중심 둘레의 한 덩어리 회전을 만든다 —
+ * 원점 c인 부품: 회전 q, offset = q(c - pivot) + pivot - c. amount = 이징을 지난 진행 0..1
+ */
+function rotateGroup(model: ModelInfo, a: AnimationTrack, turn: GroupRotation, amount: number, acc: Acc) {
+  const q = quatFromAxisAngle(rotationAxisVector(turn.axis), (turn.degrees * amount * Math.PI) / 180);
+  const g = groupOf(model, a.targetIds);
+  g.ids.forEach((id, i) => {
+    const c = g.at[i];
+    move(acc, [id], c ? sub(add(rotateVec(q, sub(c, g.pivot)), g.pivot), c) : [0, 0, 0], q, true);
+  });
+}
+
 function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
   const p = trackProgress(a, localFrame);
   if (a.kind === 'highlight') {
@@ -172,6 +207,8 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc
     if (amount > 0) out.highlight = { ids: resolveTargets(model, a.targetIds).map((i) => i.id), amount, dimOthers: a.dimOthers };
     return;
   }
+  const turn = groupRotationOf(a);
+  if (turn) { if (p >= 0 && p < 1 && turn.degrees) rotateGroup(model, a, turn, ease(a.easing, p), acc); return; }
   if (a.kind === 'keyframes') {
     if (p < 0 || p >= 1) return; // 끝에서는 원래 transform
     const local = localFrame - a.startFrame;

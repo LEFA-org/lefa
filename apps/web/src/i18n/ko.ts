@@ -43,3 +43,6 @@ Object.assign(ko, mediaW1a);
 // Media Lab v2 프로젝트 상태 · 진입 · 오류 화면 (W1D)
 import { mediaW1d } from './ko/media-w1d';
 Object.assign(ko, mediaW1d);
+// Media Lab v2 음악 비트 · 부품 묶음 회전 (W3-E)
+import { mediaW3e } from './ko/media-w3e';
+Object.assign(ko, mediaW3e);

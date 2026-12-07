@@ -2,7 +2,7 @@
 // "No sound" · 이 영상의 음원 목록 · 고른 음원의 Level(소리 크기 · 끄기) · Fade · Trim(파일 안의 시작점 · 영상 안의 자리 · 길이 · 되풀이) · About this file.
 // 소리 일정은 내보내기와 같은 audioSchedule (미리보기 재생은 Preview의 usePreviewAudio). 음악 권리 확인은 내보내기 화면에 있다 — 여기서는 규칙만 알린다
 import { Music, Trash2, Upload, VolumeX, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, IconButton, Switch } from 'ultima-ds';
 import Link from '@/components/Link';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
@@ -13,6 +13,7 @@ import { addAudioAsset, audibleSeconds, removeAllAudio, setSourceIn } from '@api
 import { clampFades } from '@api/lib/media-scene/text-edit';
 import { useT, type T } from '@/lib/i18n';
 import { useAssetUpload } from '../AssetUpload';
+import { BeatSection } from './BeatMarkers';
 import { NumberField, Row, Section } from './fields';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 import { clock } from './time';
@@ -66,7 +67,8 @@ export function AudioPanel({ snapshot: s, dispatch, selection, select, frame, pr
   return (
     <div className="lf-mle-txt" data-testid="panel-audio" data-compact={compact || undefined}>
       {error && <p className="lf-mle-txt-error" role="alert">{error}</p>}
-      {sel && <AudioInspector key={sel.c.id} s={s} clip={sel.c} track={sel.t} run={run} t={t} asset={project.assets.find((a) => a.id === sel.c.assetId) ?? null} onClose={() => select(null)} />}
+      {sel && <AudioInspector key={sel.c.id} s={s} clip={sel.c} track={sel.t} run={run} t={t} asset={project.assets.find((a) => a.id === sel.c.assetId) ?? null} onClose={() => select(null)}
+        beats={<BeatSection s={s} clip={sel.c} asset={project.assets.find((a) => a.id === sel.c.assetId) ?? null} projectId={project.id} run={run} locked={sel.t.locked || sel.c.locked} compact={compact} />} />}
       <Section id="aud-files" title={t('Music files')}>
         {files.length ? (<>
           <ul className="lf-mle-txt-items">
@@ -125,8 +127,10 @@ function reason(t: T, r: OpOutcome): string | null {
   return t(m[r.reason] ?? 'That change didn’t work. Try again.');
 }
 
-function AudioInspector({ s, clip: c, track, run, t, asset, onClose }: {
+function AudioInspector({ s, clip: c, track, run, t, asset, onClose, beats }: {
   s: ProjectSnapshot; clip: Clip; track: Track; run: (op: EditorOp) => boolean; t: T; asset: ProjectAsset | null; onClose: () => void;
+  /** 비트 칸 (ML-109 — BeatMarkers) */
+  beats?: ReactNode;
 }) {
   const fileS = useFileSeconds(asset);
   const locked = track.locked || c.locked;
@@ -199,6 +203,7 @@ function AudioInspector({ s, clip: c, track, run, t, asset, onClose }: {
           </p>
         </Section>
       </fieldset>
+      {beats}
     </div>
   );
 }
