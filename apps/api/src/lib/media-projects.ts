@@ -15,10 +15,12 @@ import { recordMedia } from './media-events';
 import { db } from './db';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveAudio, saveMedia } from './media';
+import { appliedOf, brandLogoName, getBrand } from './media-brands';
 import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, type ProjectSnapshot } from './media-scene';
+import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
 import { uniqueSlug } from './projects';
 import { createRevision, uploadBlocked } from './revision-upload';
 import { mediaUrl, remove } from './storage';
@@ -122,7 +124,8 @@ export type ProjectModel = {
   since: string | null; fileName: string | null; failureStep: string | null;
 };
 export type ProjectExport = { id: string; kind: 'image' | 'video'; format: string; aspect: string; status: string; progress: number; width: number | null; height: number | null; bytes: number | null; createdAt: string };
-export type ProjectDetail = ProjectCard & { visibility: 'private'; model: ProjectModel | null; assets: ProjectAsset[]; exports: ProjectExport[] };
+/** brand: 새 프로젝트에서 고른 브랜드 프리셋 (그때의 값 — 처음 모습이 입힌다). 고르지 않았으면 null */
+export type ProjectDetail = ProjectCard & { visibility: 'private'; model: ProjectModel | null; assets: ProjectAsset[]; exports: ProjectExport[]; brand?: AppliedBrand | null };
 
 export async function getProject(userId: string, id: unknown, x: Exec = db): Promise<ProjectDetail | null> {
   if (!isUuid(id)) return null;
@@ -143,7 +146,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
   const un = m?.unmatched as RevisionUnmatched | null | undefined; const caps = m?.capabilities as { steps?: boolean } | null | undefined;
   const state = m ? modelState(m.status, m.ready) : null;
   return {
-    ...toCard(r), visibility: 'private',
+    ...toCard(r), visibility: 'private', brand: validAppliedBrand(r.brand) ? r.brand : null,
     model: m ? {
       revisionId: (m.revision_id as string | null) ?? null, version: (m.number as number | null) ?? null, title: m.name as string, state: state!,
       pct: state === 'converting' ? ((m.pct as number | null) ?? 0) : null, parts: state === 'ready' ? ((m.part_count as number | null) ?? null) : null,
@@ -267,7 +270,10 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   const c = cleanCreate(raw);
   if ('error' in c) return { error: c.error, code: 'BAD_INPUT' };
   if (await projectsFull(userId, db)) return PROJECTS_LIMIT; // 사진을 올리기 전에 먼저
-  const i = c.input; const assets: Omit<AssetRow, 'projectId'>[] = []; const warnings: string[] = [];
+  const i = c.input;
+  const preset = i.brandId ? await getBrand(userId, i.brandId) : null; // 내 프리셋만 (파일을 받기 전에 먼저)
+  if (i.brandId && !preset) return { error: 'That brand preset wasn’t found.', code: 'NOT_FOUND' };
+  const assets: Omit<AssetRow, 'projectId'>[] = []; const warnings: string[] = [];
   let workId: string | null = null; let modelRevisionId: string | null = null; let hidden: string | null = null;
   if (i.source === 'upload') {
     const up = await uploadModelFile(userId, files?.get('model'));
@@ -315,11 +321,22 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
       else warnings.push(k.ok ? (r as { error: string }).error : fillParams(k.error, k.params));
     }
   }
+  // 브랜드 프리셋 (마지막 단계 "Use brand"): 그때의 값을 프로젝트에 두고 처음 모습(initialSnapshot)이 입힌다. 로고는 직접 고른 로고가 없을 때만 프로젝트 로고로
+  let brand: AppliedBrand | null = null;
+  if (preset) {
+    let logoAssetId: string | null = null;
+    if (preset.logo && !assets.some((a) => (a.meta as Record<string, unknown> | undefined)?.role === 'logo')) {
+      logoAssetId = randomUUID();
+      const [m] = await db.execute(sql`select bytes from media where id = ${preset.logo.mediaId}`) as unknown as { bytes: number | null }[];
+      assets.push({ id: logoAssetId, kind: 'image', name: brandLogoName(preset.name), mediaId: preset.logo.mediaId, bytes: m?.bytes ?? null, status: 'ready', meta: { uploaded: true, from: 'brand', role: 'logo' } });
+    }
+    brand = appliedOf(preset, logoAssetId);
+  }
   let id: string | null = null;
   try {
     id = await db.transaction(async (tx) => {
       if (await projectsFull(userId, tx, true)) return null;
-      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template) }).returning({ id: mediaProjects.id });
+      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template), brand }).returning({ id: mediaProjects.id });
       if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
       return p!.id;
     });
@@ -385,9 +402,11 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     const ids = new Map(assets.map((a) => [a.id, randomUUID()]));
     const src = snapshot === undefined ? p.snapshot : snapshot;
     // 파일 id는 uuid라 다른 값과 겹치지 않는다 — JSON 문자열에서 그대로 바꾼다
-    const snap = src == null ? null : JSON.parse([...ids].reduce((s, [from, to]) => s.replaceAll(`"${from}"`, `"${to}"`), JSON.stringify(src)));
+    const swap = (v: unknown) => (v == null ? null : JSON.parse([...ids].reduce((s, [from, to]) => s.replaceAll(`"${from}"`, `"${to}"`), JSON.stringify(v))));
+    const snap = swap(src);
+    // 고른 브랜드도 (로고 파일 id를 새 것으로 — 아직 열지 않은 복제본의 처음 모습이 입힌다)
     const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title, suffix), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
-      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode }).returning({ id: mediaProjects.id });
+      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, brand: swap(p.brand) }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;
   });
@@ -421,10 +440,11 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
       keys.push(...await dropHiddenWorks(userId, unused.map((u) => u.id), tx));
     }
     if (uploaded.length) {
-      // 남은 프로젝트(복제본)나 작품 갤러리가 쓰지 않는 것만 — 동영상이면 포스터 이미지도
+      // 남은 프로젝트(복제본) · 작품 갤러리 · 브랜드 프리셋(로고)이 쓰지 않는 것만 — 동영상이면 포스터 이미지도
       const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
         where m.owner_id = ${userId} and m.id in (${sql.join(uploaded.map((u) => sql`${u.media_id}`), sql`, `)})
-        and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)`) as unknown as
+        and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
+        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id)`) as unknown as
         { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
       const ids = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
       if (ids.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`);
@@ -520,14 +540,15 @@ async function assetCounts(id: string, x: Exec): Promise<Record<UploadKind, numb
   return { image: n('image'), video: n('video'), audio: n('audio') };
 }
 
-/** 쓰이지 않게 된 내 media 행 · 파일(영상이면 포스터도)을 지운다 — 다른 프로젝트 · 작품 갤러리가 쓰면 남긴다 */
+/** 쓰이지 않게 된 내 media 행 · 파일(영상이면 포스터도)을 지운다 — 다른 프로젝트 · 작품 갤러리 · 브랜드 프리셋이 쓰면 남긴다 */
 async function dropUnusedMedia(userId: string, ids: string[]) {
   if (!ids.length) return;
   const keys: string[] = [];
   await db.transaction(async (tx) => {
     const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
       where m.owner_id = ${userId} and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})
-      and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)`) as unknown as
+      and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
+        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id)`) as unknown as
       { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
     const del = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
     if (del.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(del.map((v) => sql`${v}`), sql`, `)})`);

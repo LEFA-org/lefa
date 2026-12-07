@@ -85,6 +85,7 @@ export function MyMedia({ d }: { d: Data }) {
           <nav className="lf-mtabs" aria-label={t('Media')}>
             <Link href={`/studio/media${sp.get('q') ? `?q=${encodeURIComponent(sp.get('q')!)}` : ''}`} aria-current={!exportsTab ? 'page' : undefined} scroll={false}>{t('Projects')}</Link>
             <Link href="/studio/media?tab=exports" aria-current={exportsTab ? 'page' : undefined} scroll={false}>{t('Exports')}</Link>
+            <Link href="/studio/media/brands" scroll={false}>{t('Brand')}</Link>
           </nav>
           {exportsTab ? (
             <span className="lf-stack" style={{ gap: 2 }}>

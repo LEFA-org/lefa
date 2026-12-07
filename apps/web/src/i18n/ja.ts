@@ -52,3 +52,6 @@ Object.assign(ja, mediaW2b);
 // Media Lab v2 比率ごとの文字位置 · 固定した書き出し版 (W2-3)
 import { mediaW2c } from './ja/media-w2c';
 Object.assign(ja, mediaW2c);
+// Media Lab v2 ブランドプリセット (W3A)
+import { mediaW3a } from './ja/media-w3a';
+Object.assign(ja, mediaW3a);

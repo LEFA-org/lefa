@@ -52,3 +52,6 @@ Object.assign(ko, mediaW2b);
 // Media Lab v2 비율별 글자 자리 · 얼린 내보내기 판 (W2-3)
 import { mediaW2c } from './ko/media-w2c';
 Object.assign(ko, mediaW2c);
+// Media Lab v2 브랜드 프리셋 (W3A)
+import { mediaW3a } from './ko/media-w3a';
+Object.assign(ko, mediaW3a);

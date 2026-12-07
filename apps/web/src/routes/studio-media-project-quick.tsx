@@ -18,6 +18,7 @@ import { Storyboard } from '@/components/media/quick/Storyboard';
 import { QuickPreview, type PreviewHandle, type QuickFile } from '@/components/media/quick/QuickPreview';
 import { useQuickProject, type QuickProject } from '@/components/media/quick/useQuickProject';
 import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
+import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import { apiClientLoader } from '@/lib/api';
 import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
@@ -97,6 +98,7 @@ export default function QuickCreate() {
     pick: (slug: MediaTemplateSlug | 'blank') => { if (slug !== (s.templateSlug ?? 'blank')) setSwitchTo(slug); },
   };
   return (
+    <BrandContext.Provider value={{ projectId: d.project.id, presets: d.brands }}>
     <div className="lf-mq" data-narrow={narrow || undefined}>
       {narrow ? <Phone {...p} /> : <Desktop {...p} />}
       <ChangeTemplateDialog snapshot={s} target={switchTo} changes={q.changes} hasBuildSteps={!!d.project.model?.steps}
@@ -115,6 +117,7 @@ export default function QuickCreate() {
         </div>
       )}
     </div>
+    </BrandContext.Provider>
   );
 }
 
@@ -181,7 +184,7 @@ function LengthPicker({ t, s, edit }: Pick<P, 't' | 's' | 'edit'>) {
 }
 
 /** 작품 정보 글자: 이름 · 창작자 이름 고치기 + 영상에 보일지 */
-function TextFields({ t, s, edit, d, bounds, compact }: Pick<P, 't' | 's' | 'edit' | 'd' | 'bounds'> & { compact?: boolean }) {
+function TextFields({ t, s, q, edit, d, bounds, compact }: Pick<P, 't' | 's' | 'q' | 'edit' | 'd' | 'bounds'> & { compact?: boolean }) {
   const shown = shownBindings(s);
   const has = { title: !!s.work.title, creator: !!s.work.creator, 'part-count': !!s.work.partCount, dimensions: sizeSource(s, bounds) !== 'none' } satisfies Record<QuickBinding, boolean>;
   return (
@@ -197,6 +200,8 @@ function TextFields({ t, s, edit, d, bounds, compact }: Pick<P, 't' | 's' | 'edi
           </li>
         ))}
       </ul>
+      {/* 브랜드 프리셋 (ML-105): 색 · 글자 모양 · 로고 · 끝맺는 말을 한 번에 */}
+      <BrandApply snapshot={s} compact={compact} run={(f) => q.apply(f)} />
     </div>
   );
 }

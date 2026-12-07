@@ -21,6 +21,7 @@ import { EditorRail, EffectsDrawer, MediaDrawer, TemplatesDrawer, type RailDrawe
 import { ElementsDrawer } from '@/components/media/editor/ElementsDrawer';
 import '@/styles/media-w1b.css';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
+import { BrandContext } from '@/components/media/BrandApply';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
 import { PANEL_LABEL, PANEL_TABS, type EditorOp, type EditorPanelProps, type OpOutcome, type PanelTab } from '@/components/media/editor/panels';
 import { Preview } from '@/components/media/editor/Preview';
@@ -54,8 +55,8 @@ type Data = Awaited<ReturnType<typeof clientLoader>>;
 export default function MediaEditorRoute() {
   const d = useLoaderData<typeof clientLoader>();
   useMediaOpened(d.project.id); // 퍼널: 열기 · 다시 열기
-  // 다른 프로젝트(복제본)로 가면 상태를 새로
-  return <MediaEditor key={d.project.id} d={d} />;
+  // 다른 프로젝트(복제본)로 가면 상태를 새로. 브랜드 프리셋은 Scene · Text 패널의 "Apply brand"가 읽는다
+  return <BrandContext.Provider value={{ projectId: d.project.id, presets: d.brands }}><MediaEditor key={d.project.id} d={d} /></BrandContext.Provider>;
 }
 
 const REASON: Record<OpError, string> = {

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { requireViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { listBrands } from '@api/lib/media-brands';
 import { loadProjectSnapshot } from '@api/lib/media-project-save';
 import { mediaV2On } from '@api/lib/media-v2';
 import { notFound } from '@api/request';
@@ -23,5 +24,6 @@ export async function load({ params }: LoadArgs) {
   const files: Record<string, { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null }> = {};
   for (const m of models) files[m.id] = { kind: 'model', name: project.model?.title ?? '', url: null, revisionId: m.revision_id };
   for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null, ...(a.kind === 'video' ? { durationS: a.durationS, poster: a.poster ?? null } : {}) };
-  return { project, snapshot, revision, files };
+  // brands: "Show in the video"의 브랜드 고르기 (내 프리셋)
+  return { project, snapshot, revision, files, brands: await listBrands(v.id) };
 }
