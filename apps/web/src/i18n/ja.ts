@@ -70,3 +70,6 @@ Object.assign(ja, mediaFrame);
 // Media Lab v2 映像の演出: 正面を選ぶ
 import { mediaDirection } from './ja/media-direction';
 Object.assign(ja, mediaDirection);
+// Media Lab v2 映像の演出: スタイル
+import { mediaStyle } from './ja/media-style';
+Object.assign(ja, mediaStyle);

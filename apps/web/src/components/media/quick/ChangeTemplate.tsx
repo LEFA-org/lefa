@@ -1,10 +1,10 @@
 // 템플릿 바꾸기 확인 (D4 MLQ02): 무엇이 남고 무엇이 템플릿 것으로 돌아가는지 (applyTemplate 'keep-content'가 정한 그대로).
-// "Copy the project first"는 지금 모습을 복제본으로 남긴 뒤 이 프로젝트에서 바꾼다. 'blank'(목적 Blank)는 장면 하나의 빈 모습으로
+// 스타일 · 정면은 남는다 (media-scene/style previewTemplateSwitchStyled). "Copy the project first"는 지금 모습을 복제본으로 남긴 뒤 이 프로젝트에서 바꾼다. 'blank'(목적 Blank)는 장면 하나의 빈 모습으로
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Dialog } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
-import { previewTemplateSwitch } from '@api/lib/media-quick';
+import { findStyle, previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
 import { findTemplate, type MediaTemplateSlug, type ProjectSnapshot, type TemplatePart } from '@api/lib/media-scene';
 
 const PART_NAME: Record<TemplatePart, string> = {
@@ -18,7 +18,7 @@ export function ChangeTemplateDialog({ snapshot, target, changes, hasBuildSteps,
   onCancel: () => void; onSwitch: (next: ProjectSnapshot) => void; onCopyFirst: (next: ProjectSnapshot) => Promise<void>;
 }) {
   const t = useT(); const [copying, setCopying] = useState(false);
-  const r = useMemo(() => (target ? previewTemplateSwitch(snapshot, target, { hasBuildSteps }) : null), [snapshot, target, hasBuildSteps]);
+  const r = useMemo(() => (target ? previewTemplateSwitchStyled(snapshot, target, { hasBuildSteps }) : null), [snapshot, target, hasBuildSteps]);
   const tpl = target && target !== 'blank' ? findTemplate(target) : null;
   if (!r || (!tpl && target !== 'blank')) return null;
   const name = tpl ? t(tpl.name) : '';
@@ -35,6 +35,7 @@ export function ChangeTemplateDialog({ snapshot, target, changes, hasBuildSteps,
       <ul className="lf-mq-switch">
         <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span>{t('Kept: {list}', { list: list(t, r.kept) })}</span></li>
         <li data-tone="warning"><TriangleAlert size={16} aria-hidden /><span>{t('Reset: {list}', { list: list(t, r.reset) })}</span></li>
+        {r.style && <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span>{t('Style stays: {name}', { name: findStyle(r.style)!.name })}</span></li>}
       </ul>
     </Dialog>
   );

@@ -1,0 +1,232 @@
+// Media Lab v2 · 스타일 (영상 연출 3.3, MEDIA_LAB_V2): 내 작품(E2E Car)으로 프로젝트 → Quick Create의 Style 줄 →
+// "Suggested"는 Premium Product (이름에 car) → Cinematic Diorama, 그다음 Playful Build → 미리보기 첫 프레임의 배경 · 픽셀이 매번 바뀐다 →
+// Undo는 Cinematic Diorama로 → 새로 고쳐도 그대로 → 템플릿을 바꿔도 스타일은 남는다 → 직접 바꾼 배경은 먼저 묻는다(Keep mine) →
+// 편집기 Scene 패널은 이름만 보이고 Quick Create로 가는 링크. 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 44px).
+// E2E_STYLE_SHEET=<폴더>면 샘플 Gingerbread House(16:9)를 여섯 스타일 + None으로 두 프레임씩 찍어 PNG와 한 장 모음(styles.png)을 남긴다 (사람이 보는 측정)
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { AxeBuilder } from '@axe-core/playwright';
+
+const RUN = Date.now().toString(36);
+const STYLES = [['premium-product', 'Premium Product'], ['architectural-gallery', 'Architectural Gallery'], ['engineering-showcase', 'Engineering Showcase'],
+  ['playful-build', 'Playful Build'], ['cinematic-diorama', 'Cinematic Diorama'], ['instruction-preview', 'Instruction Preview']];
+export default {
+  name: 'Media Lab v2: pick a style in Quick Create; the preview light and background change, undo, reload and a template switch keep it, the editor shows it; others get 404',
+  tags: ['media', 'studio', 'a11y', 'mobile'],
+  async run({ p, b, base, expect, ready, artifacts }) {
+    if (process.env.E2E_MEDIA_V2 === '0') return;
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/100-${n}.png` }); };
+    const a11y = [];
+    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    const axe = async (page, label) => {
+      await settle(page);
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) a11y.push(`${label}: ${v.id} (${v.impact}) — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+    };
+    const h1 = (page) => page.getByRole('heading', { level: 1 });
+    const preview = (page) => page.getByTestId('quick-preview');
+    const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
+    const group = (page) => page.getByRole('group', { name: 'Style', exact: true });
+    const styleNow = (page) => page.getByTestId('style-picker').first().getAttribute('data-style');
+    const styleIs = (page, slug) => page.waitForFunction((x) => document.querySelector('[data-testid="style-picker"]')?.getAttribute('data-style') === x, slug, { timeout: 10000 });
+    /** 미리보기 그림의 해시 — 같은 값이 세 번 연속(약 0.6초) 나오면 다 그린 것으로 본다. not이 있으면 그것과 다를 때까지 */
+    const still = async (page, not = null) => page.waitForFunction((avoid) => {
+      const c = document.querySelector('.lf-mq-preview__canvas'); if (!c || !c.width) return null;
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 2166136261, lit = 0;
+      for (let i = 0; i < d.length; i += 16) { h = Math.imul(h ^ d[i] ^ (d[i + 1] << 8) ^ (d[i + 2] << 16), 16777619) >>> 0; lit += d[i] + d[i + 1] + d[i + 2]; }
+      const w = (window.__st ??= { last: null, n: 0 });
+      if (w.last === h) w.n++; else { w.last = h; w.n = 0; }
+      return w.n >= 3 && lit > 0 && h !== avoid ? h : null;
+    }, not, { polling: 200, timeout: 30000 }).then((x) => x.jsonValue());
+    const atStart = (page) => page.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
+    const bg = (page) => preview(page).getAttribute('data-background');
+    const modelLoaded = (page) => page.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover'), null, { timeout: 60000 });
+
+    // 1. 프로젝트: E2E Car · Showcase · 16:9 · 10 s → Quick Create
+    await p.goto(`${base}/studio/media/new`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
+    await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
+    const title = `E2E Car · Style ${RUN}`;
+    await p.getByLabel('Project name').fill(title);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    const quickUrl = `${base}/studio/media/projects/${id}/quick`;
+    await p.goto(quickUrl);
+    await h1(p).filter({ hasText: title }).waitFor();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    await modelLoaded(p); await atStart(p);
+
+    // 2. 처음: None, 제안은 Premium Product (작품 분류 Vehicles)
+    await group(p).waitFor();
+    expect(await styleNow(p) === 'none', `the style starts as ${await styleNow(p)}`);
+    expect(await group(p).getByRole('button', { name: 'None' }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
+    expect((await group(p).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
+    expect(await p.getByText('What this changes').count() === 0, 'None shows a list of changes');
+    const bg0 = await bg(p); const h0 = await still(p);
+
+    // 3. Cinematic Diorama → Playful Build: 미리보기가 처음으로 가고, 배경과 그림이 매번 바뀐다
+    await group(p).getByRole('button', { name: /^Cinematic Diorama/ }).click();
+    await styleIs(p, 'cinematic-diorama'); await atStart(p);
+    await p.getByText('What this changes').waitFor();
+    expect(await p.getByText('Hard cuts, with a short dissolve into the last scene').isVisible(), 'the Cinematic Diorama changes do not mention the dissolve');
+    await p.getByText('Style: Cinematic Diorama').first().waitFor();
+    const hCine = await still(p, h0);
+    await shot(p, 'cinematic');
+    await group(p).getByRole('button', { name: /^Playful Build/ }).click();
+    await styleIs(p, 'playful-build'); await atStart(p);
+    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'warm_paper');
+    const hPlay = await still(p, hCine);
+    expect(new Set([h0, hCine, hPlay]).size === 3, `the start frame did not change (${h0}, ${hCine}, ${hPlay})`);
+    expect(bg0 === 'studio_dark', `the template background was ${bg0}`);
+    await axe(p, 'dark quick · style picked');
+    await shot(p, 'playful');
+
+    // 4. Undo → Cinematic Diorama (그림도 Playful이 아니다)
+    await p.getByRole('button', { name: 'Undo' }).first().click();
+    await styleIs(p, 'cinematic-diorama');
+    const hUndo = await still(p, hPlay);
+    expect(hUndo !== hPlay, 'undo did not change the preview back');
+    expect(await bg(p) === 'studio_dark', `after undo the background is ${await bg(p)}`);
+    await saved(p);
+
+    // 5. 새로 고쳐도 Cinematic Diorama
+    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await group(p).waitFor();
+    expect(await styleNow(p) === 'cinematic-diorama', `after reload the style is ${await styleNow(p)}`);
+
+    // 6. 템플릿을 바꿔도 스타일은 남는다 (대화상자가 알린다)
+    await p.locator('.lf-mq-side').getByRole('button', { name: /Technical Showcase Light/ }).click();
+    const dlg = p.getByRole('dialog', { name: 'Switch to Technical Showcase Light?' }); await dlg.waitFor();
+    await dlg.getByText('Style stays: Cinematic Diorama').waitFor();
+    await axe(p, 'dark quick · template switch keeps the style');
+    await dlg.getByRole('button', { name: 'Switch template' }).click();
+    await preview(p).and(p.locator('[data-template="technical-showcase-light"]')).waitFor();
+    await styleIs(p, 'cinematic-diorama');
+    expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is brick_red)`);
+    await saved(p);
+
+    // 7. 직접 바꾼 배경: 다른 스타일은 먼저 묻는다 → Keep mine이면 배경은 그대로
+    await p.locator('.lf-mq-side--right').getByRole('radio', { name: 'Brick red' }).click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'brick_red');
+    await group(p).getByRole('button', { name: /^Architectural Gallery/ }).click();
+    const ask = p.getByRole('dialog', { name: 'Use Architectural Gallery for everything?' }); await ask.waitFor();
+    await ask.getByText('You set the background yourself.').waitFor();
+    await axe(p, 'dark quick · ask before replacing my background');
+    await ask.getByRole('button', { name: 'Keep mine' }).click();
+    await styleIs(p, 'architectural-gallery');
+    expect(await bg(p) === 'brick_red', `Keep mine changed the background to ${await bg(p)}`);
+    await saved(p);
+
+    // 8. 편집기 Scene 패널: 이름만 (읽기), Quick Create로 가는 링크
+    await p.goto(`${base}/studio/media/projects/${id}/edit`);
+    await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    const panel = p.locator('.lf-mle-inspector').getByTestId('panel-scene');
+    await panel.getByTestId('scene-style').waitFor();
+    expect(await panel.getByTestId('scene-style').innerText() === 'Architectural Gallery', `the editor shows ${await panel.getByTestId('scene-style').innerText()}`);
+    const link = panel.getByRole('link', { name: 'Change in Quick Create' });
+    expect((await link.getAttribute('href')) === `/studio/media/projects/${id}/quick`, 'the editor link does not go to Quick Create');
+    await axe(p, 'dark editor · scene panel style');
+    await shot(p, 'editor');
+    await link.click(); await p.waitForURL(/\/quick$/); await group(p).waitFor();
+
+    // 9. 다른 계정은 열 수 없다 (404)
+    const other = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await other.newPage());
+    await q.goto(`${base}/login`); await q.fill('input[name=email]', 'samples@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
+    await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
+    await q.goto(quickUrl); await q.getByText('Page not found').first().waitFor({ timeout: 10000 });
+    expect(!(await q.locator('body').innerText()).includes(title), 'another account sees the project');
+    await other.close();
+
+    // 10. 라이트 · 휴대폰 390px
+    const storageState = await p.context().storageState();
+    const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
+    await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
+    const l = ready(await light.newPage());
+    await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await group(l).waitFor(); await l.getByText('What this changes').waitFor();
+    await axe(l, 'light quick · style');
+    await light.close();
+    const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const m = ready(await phone.newPage());
+    await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
+    const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
+    await m.getByRole('button', { name: /^Style/ }).click();
+    const sheet = m.getByRole('dialog', { name: 'Style', exact: true }); await sheet.waitFor();
+    await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the style sheet is ${h}px tall`);
+    const sheetOver = await sheet.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(sheetOver <= 1, `the style sheet scrolls sideways by ${sheetOver}px`);
+    await axe(m, 'phone quick · style sheet');
+    await shot(m, 'phone-sheet');
+    await sheet.getByRole('button', { name: /^Instruction Preview/ }).click();
+    // 배경을 직접 바꿨다 — 시트 위에서도 먼저 묻는다
+    const ask2 = m.getByRole('dialog', { name: 'Use Instruction Preview for everything?' }); await ask2.waitFor();
+    await ask2.getByRole('button', { name: 'Use the style’s' }).click();
+    await m.waitForFunction(() => document.querySelector('[data-testid="style-picker"]')?.getAttribute('data-style') === 'instruction-preview');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
+    expect(await m.getByTestId('quick-preview').getAttribute('data-background') === 'studio_light', 'Use the style’s did not replace my background');
+    const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over2 <= 1, `Quick Create is ${over2}px wider than the phone after the sheet`);
+    await phone.close();
+
+    // 11. 정리
+    await p.goto(`${base}/studio/media/projects/${id}`); await h1(p).filter({ hasText: title }).waitFor();
+    await p.getByRole('button', { name: 'Delete' }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+    await p.waitForURL(/\/studio\/media$/);
+
+    // 12. (측정, 선택) 샘플 Gingerbread House를 여섯 스타일로
+    const sheetDir = process.env.E2E_STYLE_SHEET;
+    if (sheetDir) {
+      mkdirSync(sheetDir, { recursive: true });
+      await p.goto(`${base}/studio/media/new?source=sample`);
+      await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await p.getByRole('radio', { name: /Gingerbread House/ }).first().check({ force: true });
+      await p.getByRole('button', { name: 'Continue' }).click();
+      await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
+      await p.getByRole('button', { name: 'Continue' }).click();
+      await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
+      await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
+      const gTitle = `Gingerbread styles ${RUN}`;
+      await p.getByLabel('Project name').fill(gTitle);
+      await p.getByRole('button', { name: 'Create project' }).click();
+      await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+      const gid = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+      await p.goto(`${base}/studio/media/projects/${gid}/quick`);
+      await h1(p).filter({ hasText: gTitle }).waitFor(); await modelLoaded(p);
+      const sug = await p.locator('.lf-style__chips .ult-chip', { hasText: 'Suggested' }).getAttribute('data-style').catch(() => null);
+      await p.getByRole('button', { name: 'Safe zone' }).click(); // 안전영역 선 없이
+      const scrub = p.getByRole('slider', { name: 'Position in the video' });
+      const last = Number(await scrub.getAttribute('max'));
+      const frames = [Math.round(last * 0.1), Math.round(last * 0.85)];
+      const cells = [];
+      for (const [slug, name] of [['none', 'None (template)'], ...STYLES]) {
+        await group(p).locator(`[data-style="${slug}"]`).click();
+        await styleIs(p, slug);
+        for (const [k, f] of frames.entries()) {
+          await scrub.fill(String(f));
+          await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === String(x), f);
+          await still(p);
+          const file = `${sheetDir}/style-${slug}-${k ? 'end' : 'start'}.png`;
+          const png = await preview(p).screenshot({ path: file });
+          cells.push({ name: `${name}${sug === slug ? ' (suggested)' : ''}`, k, src: `data:image/png;base64,${png.toString('base64')}` });
+        }
+      }
+      const html = `<html><body style="margin:0;background:#222;color:#eee;font:14px system-ui"><div style="display:grid;grid-template-columns:repeat(2,640px);gap:8px;padding:8px">${cells.map((c) => `<figure style="margin:0"><img src="${c.src}" style="width:640px;display:block"><figcaption>${c.name} · ${c.k ? 'last scene' : 'first scene'}</figcaption></figure>`).join('')}</div></body></html>`;
+      const sheetPage = await p.context().newPage(); await sheetPage.setViewportSize({ width: 1304, height: 800 });
+      await sheetPage.setContent(html); await sheetPage.screenshot({ path: `${sheetDir}/styles.png`, fullPage: true }); await sheetPage.close();
+      writeFileSync(`${sheetDir}/styles.json`, JSON.stringify({ suggested: sug, frames }, null, 2));
+      await p.goto(`${base}/studio/media/projects/${gid}`); await h1(p).filter({ hasText: gTitle }).waitFor();
+      await p.getByRole('button', { name: 'Delete' }).click();
+      await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+      await p.waitForURL(/\/studio\/media$/);
+    }
+
+    expect(!a11y.length, `accessibility problems:\n${a11y.join('\n')}`);
+  },
+};
