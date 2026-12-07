@@ -97,7 +97,7 @@ function visibleTexts(view: ProjectSnapshot, bounds: Bounds | null, format: Text
 /** 배경 프리셋의 색 (web lib/media/labels BACKGROUNDS와 같은 값 — 테스트가 맞춰 본다). 투명은 영상에서 studio_light로 그린다 */
 export const BACKGROUND_STOPS: Record<MediaBackground, string[]> = {
   studio_light: ['#fbfaf7', '#e2ded6'], studio_dark: ['#34343a', '#0c0c0e'], warm_paper: ['#f1e8d6'],
-  brick_red: ['#cf3a2c', '#8e1d16'], sky: ['#eef4fb', '#b8cbe4'], transparent: ['#fbfaf7', '#e2ded6'],
+  brick_red: ['#cf3a2c', '#8e1d16'], sky: ['#eef4fb', '#b8cbe4'], sunny: ['#ffd45c', '#fff1cc'], transparent: ['#fbfaf7', '#e2ded6'],
 };
 export function parseHex(hex: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return null;

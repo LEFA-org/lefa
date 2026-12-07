@@ -28,7 +28,7 @@ export const STYLE_SLUGS = ['premium-product', 'architectural-gallery', 'enginee
 export type StyleSlug = (typeof STYLE_SLUGS)[number];
 type StyleNumbers = {
   /** 배경 프리셋 (MEDIA_BACKGROUNDS) · 조명 프리셋 (lighting.ts) · 밝기 · 키 라이트 방향 (도, 카메라 기준) */
-  background: 'studio_light' | 'studio_dark' | 'warm_paper' | 'brick_red' | 'sky';
+  background: 'studio_light' | 'studio_dark' | 'warm_paper' | 'brick_red' | 'sky' | 'sunny';
   lighting: { preset: 'studio-3-point' | 'soft' | 'top' | 'dramatic' | 'flat'; intensity: number; azimuthDeg: number };
   /** 글자 크기(짧은 변 1080 기준 px) · 굵기. 제목 64–96, 둘째 줄 · 세부 32–48 (문서 3장). 제목 굵기는 브랜드 규칙(brand.ts)과 맞춰 늘 700 */
   text: { title: { size: number; weight: 700 }; sub: { size: number; weight: 400 | 500 }; detail: { size: number; weight: 400 | 500 } };
@@ -81,9 +81,9 @@ export const STYLE_CONFIG: {
     text: { title: { size: 68, weight: 700 }, sub: { size: 34, weight: 500 }, detail: { size: 44, weight: 500 } },
     camera: { orbit: 0.35, push: 1.3, elevationDeg: -4, fill: 0.84 }, moodWeight: 1.15, lastDissolveS: null,
   },
-  // 또렷한 색 배경(벽돌 빨강), 빠른 컷, 절제된 경쾌한 움직임, 큰 제목
+  // 밝은 색 배경(햇살 — 벽돌 빨강은 너무 붉었다), 빠른 컷, 절제된 경쾌한 움직임, 큰 제목
   'playful-build': {
-    background: 'brick_red', lighting: { preset: 'soft', intensity: 1.2, azimuthDeg: 35 },
+    background: 'sunny', lighting: { preset: 'soft', intensity: 1.2, azimuthDeg: 35 },
     text: { title: { size: 84, weight: 700 }, sub: { size: 40, weight: 500 }, detail: { size: 40, weight: 500 } },
     camera: { orbit: 1.3, push: 1.2, elevationDeg: 6, fill: 0.84 }, moodWeight: 0.75, lastDissolveS: null,
   },

@@ -12,8 +12,8 @@ import { fitsOnTrack } from './media-scene/text-edit';
 import { protectLast } from './media-scene/ending';
 import { endingFrames, fitEndingLink } from './media-scene/templates';
 
-/** Quick Create에서 고르는 배경 (MLQ01 네 칸) */
-export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red'];
+/** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */
+export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sunny'];
 /** 길이 (초). TBD — 새 프로젝트 마법사와 같은 값 */
 export const QUICK_LENGTHS = [10, 20, 30] as const;
 /** "Show in the video" 스위치 (MLQ01) */

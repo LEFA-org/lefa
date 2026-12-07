@@ -24,7 +24,7 @@ export const STYLES: MediaStyle[] = [
   { slug: 'premium-product', name: 'Premium Product', description: 'A dark studio, rim light and a slow turn. For cars, bikes and product-like builds.' },
   { slug: 'architectural-gallery', name: 'Architectural Gallery', description: 'Soft daylight, a low steady camera that keeps walls upright. For buildings and modular streets.' },
   { slug: 'engineering-showcase', name: 'Engineering Showcase', description: 'Even light, a calm side view and bigger facts. For Technic, robots and machines.' },
-  { slug: 'playful-build', name: 'Playful Build', description: 'A bold red background, a bigger title and quicker moves. For small builds and characters.' },
+  { slug: 'playful-build', name: 'Playful Build', description: 'A bright sunny background, a bigger title and quicker moves. For small builds and characters.' },
   { slug: 'cinematic-diorama', name: 'Cinematic Diorama', description: 'Deep side light, a high slow camera and a short dissolve into the last scene. For spaceships, dioramas and big builds.' },
   { slug: 'instruction-preview', name: 'Instruction Preview', description: 'Flat light that keeps colours true, a steady camera and clear facts. For instructions you share or sell.' },
 ];

@@ -82,3 +82,6 @@ Object.assign(ko, mediaCheck);
 // Media Lab v2 엔딩 카드 · 정직 규칙
 import { mediaEnding } from './ko/media-ending';
 Object.assign(ko, mediaEnding);
+// Media Lab 배경 "Sunny" (Playful Build)
+import { mediaSunny } from './ko/media-sunny';
+Object.assign(ko, mediaSunny);

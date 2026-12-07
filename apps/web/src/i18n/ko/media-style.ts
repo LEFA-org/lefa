@@ -14,7 +14,7 @@ export const mediaStyle: Catalog = {
   'A dark studio, rim light and a slow turn. For cars, bikes and product-like builds.': '어두운 스튜디오에서 윤곽을 살리는 빛을 비추고 카메라가 천천히 돌아요. 자동차, 오토바이처럼 제품 느낌이 나는 작품에 어울려요.',
   'Soft daylight, a low steady camera that keeps walls upright. For buildings and modular streets.': '부드러운 햇빛 아래에서 벽이 곧게 서 보이도록 카메라를 낮고 차분하게 움직여요. 건물과 모듈러 거리에 어울려요.',
   'Even light, a calm side view and bigger facts. For Technic, robots and machines.': '빛을 고르게 비추고 옆에서 차분하게 보여 주며, 수치를 크게 띄워요. 테크닉, 로봇, 기계에 어울려요.',
-  'A bold red background, a bigger title and quicker moves. For small builds and characters.': '또렷한 빨간 배경에 제목을 크게 넣고 카메라를 조금 더 빠르게 움직여요. 작은 작품과 캐릭터에 어울려요.',
+  'A bright sunny background, a bigger title and quicker moves. For small builds and characters.': '햇살처럼 밝은 배경에 제목을 크게 넣고 카메라를 조금 더 빠르게 움직여요. 작은 작품과 캐릭터에 어울려요.',
   'Deep side light, a high slow camera and a short dissolve into the last scene. For spaceships, dioramas and big builds.': '옆에서 드는 깊은 빛 속에서 카메라가 높은 곳에서 천천히 움직이고, 마지막 장면으로는 짧게 겹쳐 넘어가요. 우주선, 디오라마, 큰 작품에 어울려요.',
   'Flat light that keeps colours true, a steady camera and clear facts. For instructions you share or sell.': '색이 그대로 보이도록 빛을 고르게 비추고, 카메라는 흔들림 없이 두고, 정보를 또렷하게 보여 줘요. 나누거나 파는 조립 설명서에 어울려요.',
   'The template’s own light, background, text sizes, camera and timing.': '빛, 배경, 글자 크기, 카메라, 장면 길이를 템플릿에 정해진 대로 써요.',

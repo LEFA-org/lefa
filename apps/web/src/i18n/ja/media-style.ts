@@ -14,7 +14,7 @@ export const mediaStyle: Catalog = {
   'A dark studio, rim light and a slow turn. For cars, bikes and product-like builds.': '暗いスタジオで輪郭を照らす光を当て、カメラがゆっくり回ります。車やバイクなど、製品のような作品に向いています。',
   'Soft daylight, a low steady camera that keeps walls upright. For buildings and modular streets.': 'やわらかな昼の光の中、壁がまっすぐ見えるようにカメラを低く落ち着いて動かします。建物やモジュラーの街並みに向いています。',
   'Even light, a calm side view and bigger facts. For Technic, robots and machines.': 'むらのない光で横から落ち着いて見せ、数値を大きめに出します。テクニック、ロボット、機械に向いています。',
-  'A bold red background, a bigger title and quicker moves. For small builds and characters.': 'くっきりした赤い背景に大きめのタイトルを置き、カメラを少し速く動かします。小さな作品やキャラクターに向いています。',
+  'A bright sunny background, a bigger title and quicker moves. For small builds and characters.': '明るい黄色の背景に大きめのタイトルを置き、カメラを少し速く動かします。小さな作品やキャラクターに向いています。',
   'Deep side light, a high slow camera and a short dissolve into the last scene. For spaceships, dioramas and big builds.': '横から差す奥行きのある光の中、カメラが高い位置からゆっくり動き、最後のシーンへは短くディゾルブで切り替わります。宇宙船、ジオラマ、大きな作品に向いています。',
   'Flat light that keeps colours true, a steady camera and clear facts. For instructions you share or sell.': '色がそのまま見える均一な光を当て、カメラを安定させて、情報をはっきり見せます。共有したり販売したりする組み立て説明書に向いています。',
   'The template’s own light, background, text sizes, camera and timing.': 'テンプレートで決まっている光、背景、文字サイズ、カメラ、シーンの長さをそのまま使います。',

@@ -11,6 +11,8 @@ export const BACKGROUNDS: Record<MediaBackground, { swatch: string; dark: boolea
   warm_paper: { swatch: '#f1e8d6', dark: false, paint: (c, s) => flat(c, s, '#f1e8d6') },
   brick_red: { swatch: 'linear-gradient(#cf3a2c, #8e1d16)', dark: true, paint: (c, s) => linear(c, s, '#cf3a2c', '#8e1d16') },
   sky: { swatch: 'linear-gradient(#eef4fb, #b8cbe4)', dark: false, paint: (c, s) => linear(c, s, '#eef4fb', '#b8cbe4') },
+  // 위는 따뜻한 노랑, 아래는 부드러운 크림 — 갈색 · 빨강 · 흰 브릭이 묻히지 않는 밝은 배경 (Playful Build)
+  sunny: { swatch: 'linear-gradient(#ffd45c, #fff1cc)', dark: false, paint: (c, s) => linear(c, s, '#ffd45c', '#fff1cc') },
   transparent: { swatch: 'repeating-conic-gradient(#d9d9d9 0 25%, #ffffff 0 50%) 50% / 12px 12px', dark: false, paint: () => undefined },
 };
 function radial(c: Ctx, s: Size, inner: string, outer: string) {
@@ -26,6 +28,6 @@ export const ASPECT_INFO: Record<MediaAspect, { name: string; use: string }> = {
   '1:1': { name: 'Square', use: 'Instagram feed, X' }, '4:5': { name: 'Portrait', use: 'Instagram feed' },
   '9:16': { name: 'Vertical', use: 'Reels, Shorts, TikTok, Stories' }, '16:9': { name: 'Wide', use: 'YouTube, X, websites' },
 };
-export const BG_NAME: Record<MediaBackground, string> = { studio_light: 'Studio light', studio_dark: 'Studio dark', warm_paper: 'Warm paper', brick_red: 'Brick red', sky: 'Sky', transparent: 'Transparent' };
+export const BG_NAME: Record<MediaBackground, string> = { studio_light: 'Studio light', studio_dark: 'Studio dark', warm_paper: 'Warm paper', brick_red: 'Brick red', sky: 'Sky', sunny: 'Sunny', transparent: 'Transparent' };
 export const POSITION_NAME: Record<TextPosition, string> = { bottom_left: 'Bottom left', top_left: 'Top left', bottom_center: 'Bottom center' };
 export const SPEED_NAME: Record<MediaSpeed, string> = { slow: 'Slow', medium: 'Medium', fast: 'Fast' };
