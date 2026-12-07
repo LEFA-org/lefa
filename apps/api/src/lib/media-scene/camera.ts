@@ -312,7 +312,8 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     }
   }
   const S = safeZoneRect(aspect);
-  const dist = (s: Step) => fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance / s.k;
+  // k(멀리서 시작하는 비율): focus는 가장 가까운 끝(k = 1)을 맞추고 나머지는 그만큼 멀리 — 다가가는 정도가 그대로 남는다. 다른 경로는 예전 그대로
+  const dist = (s: Step) => fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance / (preset === 'focus' ? 1 : s.k);
   /** p0..p1 사이 (경로 1°쯤마다)에서 가장 먼 거리 */
   const farthest = (p0: number, p1: number) => {
     const m = Math.max(1, Math.ceil(Math.abs(sweep * (p1 - p0)))); let D = 0;

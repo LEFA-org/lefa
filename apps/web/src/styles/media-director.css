@@ -1,0 +1,14 @@
+/* Quick Create "Detail spots" (영상 연출 3.2): Show in the video와 같은 스위치 줄 + 오른쪽 Swap. 휴대폰 시트에서는 줄마다 44px */
+.lf-mq-spot { flex-direction: row !important; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.lf-mq-spot > :first-child { min-width: 0; }
+.lf-mq-spot .ult-button { flex: none; }
+.lf-mq-spot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: min(60vh, 420px); overflow-y: auto; }
+.lf-mq-spot-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-border-subtle); border-radius: 10px; background: var(--color-bg-surface-1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-mq-spot-pick:hover:not(:disabled) { border-color: var(--color-border-hover); }
+.lf-mq-spot-pick:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mq-spot-pick[aria-pressed="true"] { border-color: var(--color-brand-fg); box-shadow: 0 0 0 1px var(--color-brand-fg); }
+.lf-mq-spot-pick:disabled { cursor: default; opacity: 0.6; }
+.lf-mq-tpl:disabled { cursor: default; opacity: 0.6; }
+.lf-mq-tpl:disabled:hover { border-color: var(--color-border-subtle); }
+.lf-mq-sheet .lf-mq-spot { min-height: 44px; }
+.lf-mq-sheet .lf-mq-spot .ult-button { min-height: 44px; }

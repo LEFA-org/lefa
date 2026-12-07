@@ -38,7 +38,7 @@ import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
-import { MEDIA_ASPECTS, SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
+import { MEDIA_ASPECTS, SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
 import { hasAspectBox, reflowSnapshot } from '@api/lib/media-scene/reflow';
 import type { load } from '@api/loaders/studio-media-project-edit';
 import '@/styles/media-editor.css';
@@ -117,6 +117,9 @@ function MediaEditor({ d }: { d: Data }) {
   const [title, setTitle] = useState(p.title); const [renaming, setRenaming] = useState(false);
   const [switchTo, setSwitchTo] = useState<MediaTemplateSlug | null>(null);
   const [bounds, setBounds] = useState<Bounds | null>(null);
+  // 불러온 모델 정보 — 디렉터 템플릿으로 바꿀 때 디테일을 고른다
+  const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+  const onModel = (b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setModelInfo(i ?? null); };
   const modelAssetId = s.assets.find((a) => a.kind === 'model')?.id ?? null;
   const scenes = sortedScenes(s.scenes);
   const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason), tone: 'info' }); }, [t, toast]);
@@ -216,7 +219,7 @@ function MediaEditor({ d }: { d: Data }) {
     snapshot: s, dispatch: panelDispatch, selection: ed.selection, select: ed.select, frame: play.frame, seek: play.seek,
     project: { id: p.id, title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds, aspect: view,
   };
-  const preview = (vh?: number) => <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={setBounds} {...(vh ? { maxHeightVh: vh } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
+  const preview = (vh?: number) => <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel} {...(vh ? { maxHeightVh: vh } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
   const shapeNote = other && (
     <div className="lf-mw2c-shape" data-testid="shape-note">
       <span>{t('You’re looking at the {aspect} version. Text and elements you move here change only in {aspect}.', { aspect: view })}</span>
@@ -252,7 +255,7 @@ function MediaEditor({ d }: { d: Data }) {
   );
   const dialogs = <>
     {conflict}
-    <ChangeTemplateDialog snapshot={s} target={switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
+    <ChangeTemplateDialog snapshot={s} target={switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} model={modelInfo} onCancel={() => setSwitchTo(null)} onSwitch={switchTemplate} onCopyFirst={copyFirst} />
     {renaming && <RenameDialog title={title} onClose={() => setRenaming(false)} onSave={rename} />}
   </>;
   const elements = <ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} aspect={view} />;

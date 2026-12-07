@@ -116,6 +116,7 @@ function groupsOf(model: ModelInfo, kind: 'submodel' | 'step', modelDominant: Ve
     const center = boundsSphere(box).center;
     const vis = model.visibility ? list.map((i) => model.visibility![i.id]).filter((v): v is number => typeof v === 'number') : [];
     const outer = vis.length ? vis.reduce((s, v) => s + v, 0) / vis.length : clamp01(Math.hypot(center[0] - mc[0], center[2] - mc[2]) / horiz);
+    if (vis.length && outer < C.candidate.minVisibility) continue; // 밖에서 거의 안 보이는 묶음 (집 안의 가구 같은 것)
     const height = clamp01(Math.abs(center[1] - mc[1]) / Math.max(1e-6, size[1] / 2));
     const own = dominant(list); const a = own === null ? null : rgbOf(colors.get(own)?.rgb);
     const contrast = a && modelDominant ? clamp01(length(sub(a, modelDominant)) / 441.68) : 0;

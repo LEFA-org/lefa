@@ -2,7 +2,6 @@
 // 글자는 출력 비율 상자 위의 HTML (안전영역 상자 기준 0..1). 재생은 실제 속도(fps), 끝에서 멈춘다. 끌어서 돌리기는 끈다 — 카메라는 템플릿이 정한다
 import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import type { PartsFile } from '@lefa/model-package';
 import { IconButton } from '@/ui';
 import { sendMediaEvent } from '@/lib/events';
 import { useT } from '@/lib/i18n';
@@ -12,7 +11,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { assemblyStep } from '@api/lib/media-quick';
-import { evaluate, projectBox, safeZoneRect, sceneAt, sortedScenes, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sortedScenes, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 import '@/styles/media-w1b.css';
 import { LabelLeaders } from '../editor/LabelLeaders';
@@ -23,8 +22,8 @@ export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: str
 export type PreviewHandle = { seek: (frame: number) => void; pause: () => void };
 type Props = {
   snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean;
-  /** 모델 상자 (불러온 뒤 · 없어지면 null) — 크기 글자를 모델에서 잴 때 */
-  onModel?: (bounds: Bounds | null) => void;
+  /** 모델 상자와 모델 정보 (불러온 뒤 · 없어지면 null) — 크기 글자를 모델에서 잴 때 · 디렉터의 디테일 고르기 */
+  onModel?: (bounds: Bounds | null, info?: ModelInfo | null) => void;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -55,15 +54,15 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
     (async () => {
       try {
         const rp = import('@/lib/media/render');
-        const pp = fetch(`/api/revisions/${revisionId}/parts.json`, { signal: ac.signal }).then((r) => (r.ok ? r.json() as Promise<PartsFile> : null)).catch(() => null);
         const got = await loadModel(host.current!, revisionId, { signal: ac.signal });
         if (gone) { got.viewer.dispose(); return; }
         loaded = got;
-        const [r, parts] = await Promise.all([rp, pp]);
+        const r = await rp;
         if (gone) return;
         const m = loaded; m.viewer.controls.enabled = false; m.viewer.autoRotate = false;
-        const instances = (parts?.instances ?? []).map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform }));
-        setModel({ m, info: { bounds: m.bounds, instances }, steps: instances.map((i) => i.step), r }); setModelState('ready'); onModelRef.current?.(m.bounds);
+        // 편집기 · 내보내기와 같은 모델 정보 (modelInfoOf — 색 · 서브모델 · 가시성까지)
+        const info = modelInfoOf(m.bounds, m.instances, m.extras);
+        setModel({ m, info, steps: info.instances.map((i) => i.step), r }); setModelState('ready'); onModelRef.current?.(m.bounds, info);
       } catch { if (!gone) setModelState('error'); }
     })();
     return () => { gone = true; ac.abort(); loaded?.viewer.dispose(); setModel(null); onModelRef.current?.(null); };

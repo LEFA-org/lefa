@@ -62,7 +62,7 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal): Pr
       m.viewer.autoRotate = false; m.viewer.controls.enabled = false;
       m.viewer.camera.aspect = size.width / size.height; m.viewer.camera.clearViewOffset(); m.viewer.camera.updateProjectionMatrix();
       out.models.set(a.id, m);
-      (out.ctx.models as Record<string, ModelInfo>)[a.id] = modelInfoOf(m.bounds, m.instances);
+      (out.ctx.models as Record<string, ModelInfo>)[a.id] = modelInfoOf(m.bounds, m.instances, m.extras);
     } else if (a.kind === 'image' && a.url) {
       const blob = await (await fetchOk(a.url, signal)).blob();
       out.images.set(a.id, await createImageBitmap(blob));

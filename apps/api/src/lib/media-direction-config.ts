@@ -33,8 +33,8 @@ export const DIRECTOR_CONFIG = {
   focus: { degPerSecond: 7, minDeg: 15, maxDeg: 35, push: 0.08, elevationDeg: 22 },
   /** 부품 묶음 상자는 부품 원점으로 잰다 — 부품 크기만큼 넓힌다 (mm, 1.5스터드쯤 · 작은 모델은 모델 대각선의 padFraction까지) */
   groupPadMm: 12, padFraction: 0.05,
-  /** 디테일 후보: 이보다 부품이 적거나, 모델의 이 비율보다 많거나, 묶음 상자 대각선이 모델의 이 비율보다 크면 디테일이 아니다 */
-  candidate: { minParts: 3, maxShare: 0.4, maxSize: 0.6 },
+  /** 디테일 후보: 이보다 부품이 적거나, 모델의 이 비율보다 많거나, 묶음 상자 대각선이 모델의 이 비율보다 크거나, 가시성(알 때)이 이보다 낮으면(안에 숨은 부품) 디테일이 아니다 */
+  candidate: { minParts: 3, maxShare: 0.4, maxSize: 0.6, minVisibility: 0.2 },
   /** 조립 단계 묶음은 서로 가까운 부품끼리 나눈다: 원점 사이가 모델 대각선의 이 비율 안이면 같은 곳 */
   clusterGap: 0.15,
   /** 점수의 무게 (합 1): 바깥쪽(실루엣 — analysis.json 가시성, 없으면 가운데에서 떨어진 정도) · 높이 끝 · 색 대비(모델의 주된 색과) · 부품 밀도 */
