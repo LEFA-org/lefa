@@ -17,3 +17,4 @@ export * from './direction';
 export * from './composition';
 export * from './director-data';
 export * from './director';
+export * from './title-frame';

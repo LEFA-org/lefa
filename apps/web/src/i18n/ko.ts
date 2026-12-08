@@ -85,3 +85,6 @@ Object.assign(ko, mediaEnding);
 // Media Lab 배경 "Sunny" (Playful Build)
 import { mediaSunny } from './ko/media-sunny';
 Object.assign(ko, mediaSunny);
+// Media Lab 편집기 한 화면 (D5 껍데기)
+import { mediaD5Shell } from './ko/media-d5-shell';
+Object.assign(ko, mediaD5Shell);

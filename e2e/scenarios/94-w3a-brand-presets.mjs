@@ -129,7 +129,7 @@ export default {
       expect(sqlRun(`select count(*) from media_project_assets where project_id = '${id}' and media_id = '${preset.logo_media_id}' and meta->>'role' = 'logo'`) === '1', 'the brand logo is not the project logo');
 
       // 4. 편집기: 마지막 장면(6 s ~)에 끝맺는 말 · 손잡이 · 로고, 브랜드 색
-      await q.goto(`${base}${project}/edit`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
+      await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
       await scrub(q, 250);
       expect(await overlayColor(q, OUTRO) === 'rgb(229, 103, 79)', 'the closing line is not in the brand’s third colour');
       expect(await overlayColor(q, HANDLE) === 'rgb(124, 196, 242)', 'the handle is not in the brand’s second colour');
@@ -206,7 +206,7 @@ export default {
       expect(sqlRun(`select count(*) from brand_presets where owner_id = '${uid}'`) === '0', 'the preset row is still there');
       expect(sqlRun(`select count(*) from media where id = '${preset.logo_media_id}'`) === '1', 'deleting the preset removed the logo a project still uses');
       // 프로젝트는 그대로 (편집기가 열리고 끝맺는 말이 보인다)
-      await q.goto(`${base}${project}/edit`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
+      await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
       await scrub(q, 250);
       await overlayColor(q, OUTRO);
       // 프리셋이 없으면 만들기로 안내한다

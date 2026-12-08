@@ -96,7 +96,7 @@ export default {
       expect((await p.locator('body').innerText()).includes(XSS), `${path}: the name is not shown as plain text`);
     }
     // 편집기 미리보기의 글자 상자: 첫 장면의 글자가 보이는 프레임으로
-    await p.goto(`${base}${project}/edit`); await h1(p).first().waitFor();
+    await p.goto(`${base}${project}/edit?mode=fine`); await h1(p).first().waitFor();
     await p.getByTestId('editor-scrub').evaluate((el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); }, clip.startFrame + Math.min(clip.durationFrames - 1, clip.fadeInFrames + 2));
     // 글자 상자는 줄을 나누고 넘치면 줄여 그린다 — 공백을 빼고 앞부분이 글자로 보이는지
     await p.waitForFunction(() => document.querySelector('[data-testid=editor-preview]')?.textContent?.replace(/\s+/g, '').includes('<imgsrc=x'), null, { timeout: 10000 });
@@ -158,7 +158,7 @@ export default {
 
     // ── 5. 오프라인 편집 → 탭 닫기 → 다시 열면 되살리기
     const ed = ready(await mine.newPage());
-    await ed.goto(`${base}${project}/edit`); await h1(ed).first().waitFor();
+    await ed.goto(`${base}${project}/edit?mode=fine`); await h1(ed).first().waitFor();
     await ed.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
     const scenes = await ed.getByTestId('side-scene').count();
     // 저장 요청이 서버에 닿지 않게 (오프라인 흉내만으로는 이미 떠난 요청이 닿을 수 있다) + 브라우저도 오프라인
@@ -171,7 +171,7 @@ export default {
     await ed.close({ runBeforeUnload: false });
     await mine.setOffline(false);
     const again = ready(await mine.newPage());
-    await again.goto(`${base}${project}/edit`); await h1(again).first().waitFor();
+    await again.goto(`${base}${project}/edit?mode=fine`); await h1(again).first().waitFor();
     expect(await again.getByTestId('side-scene').count() === scenes, 'the server has the offline edit already');
     await again.getByRole('button', { name: 'Restore them' }).click();
     await again.waitForFunction((n) => document.querySelectorAll('[data-testid="side-scene"]').length === n, scenes + 1);

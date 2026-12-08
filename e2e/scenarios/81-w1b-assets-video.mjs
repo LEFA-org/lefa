@@ -76,7 +76,7 @@ export default {
       const id = /projects\/([0-9a-f-]{36})/.exec(q.url())[1]; const project = `/studio/media/projects/${id}`;
 
       // 2. 편집기: 장면이 모두 영상(빈 장면 없음), 스크럽하면 video 요소가 그 시각으로
-      await q.goto(`${base}${project}/edit`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
+      await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
       const kinds = sqlRun(`select string_agg(a.kind, ',') from media_project_assets a where a.project_id = '${id}'`);
       expect(kinds.split(',').sort().join(',') === 'image,video', `files: ${kinds}`);
       const sceneCount = await q.getByTestId('side-scene').count();
@@ -110,7 +110,7 @@ export default {
       await q.waitForFunction(() => document.querySelectorAll('[data-testid=project-file]').length === 4, null, { timeout: 15000 });
       await axe(q, 'dark overview with files'); await shot(q, 'overview');
 
-      await q.goto(`${base}${project}/edit`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
+      await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
       // 4. Media 서랍: 영상 · 사진이 보이고(로고는 Elements에), Upload로 더하고, 안 쓰는 것은 뺀다
       await q.getByTestId('rail-media').click();
       const assets = q.getByTestId('rail-asset');

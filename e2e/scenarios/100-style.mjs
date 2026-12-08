@@ -71,7 +71,7 @@ export default {
     await p.goto(quickUrl);
     await h1(p).filter({ hasText: title }).waitFor();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
-    await modelLoaded(p); await atStart(p);
+    await modelLoaded(p); await p.keyboard.press('Home'); await atStart(p); // 편집기는 작품 이름이 보이는 프레임에서 열린다 (D5) — 처음으로
 
     // 2. 처음: None, 제안은 Premium Product (작품 분류 Vehicles)
     await group(p).waitFor();
@@ -144,13 +144,13 @@ export default {
     await saved(p);
 
     // 8. 편집기 Scene 패널: 이름만 (읽기), Quick Create로 가는 링크
-    await p.goto(`${base}/studio/media/projects/${id}/edit`);
+    await p.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     const panel = p.locator('.lf-mle-inspector').getByTestId('panel-scene');
     await panel.getByTestId('scene-style').waitFor();
     expect(await panel.getByTestId('scene-style').innerText() === 'Architectural Gallery', `the editor shows ${await panel.getByTestId('scene-style').innerText()}`);
     const link = panel.getByRole('link', { name: 'Change in Quick Create' });
-    expect((await link.getAttribute('href')) === `/studio/media/projects/${id}/quick`, 'the editor link does not go to Quick Create');
+    expect((await link.getAttribute('href')) === `/studio/media/projects/${id}/edit`, 'the editor link does not go to Quick Create'); // Quick Create = 편집기 Template 모드 (D5)
     // Scene 패널의 배경 견본에도 Sunny: 이름이 있고 고를 수 있다 (그다음 Brick red로 되돌린다)
     const sceneBg = panel.getByRole('radiogroup', { name: 'Background' });
     await sceneBg.getByRole('radio', { name: 'Sunny' }).click();
@@ -161,7 +161,7 @@ export default {
     await p.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
     await axe(p, 'dark editor · scene panel style');
     await shot(p, 'editor');
-    await link.click(); await p.waitForURL(/\/quick$/); await group(p).waitFor();
+    await link.click(); await p.waitForURL(/\/edit$/); await group(p).waitFor();
 
     // 9. 다른 계정은 열 수 없다 (404)
     const other = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await other.newPage());
@@ -193,7 +193,7 @@ export default {
     expect(await koGroup.getByRole('button', { name: '건축 갤러리' }).getAttribute('aria-pressed') === 'true', 'the Korean chip for the chosen style is not pressed');
     await k.getByText('바뀌는 점').waitFor();
     expect(await k.getByText('Architectural Gallery').count() === 0, 'the Korean Quick Create still shows the English style name');
-    await k.goto(`${base}/studio/media/projects/${id}/edit`); await h1(k).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    await k.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`); await h1(k).filter({ hasText: title }).waitFor({ timeout: 15000 });
     const koStyle = k.locator('.lf-mle-inspector').getByTestId('panel-scene').getByTestId('scene-style');
     await koStyle.waitFor();
     expect(await koStyle.innerText() === '건축 갤러리', `the Korean editor shows ${await koStyle.innerText()}`);
@@ -233,7 +233,7 @@ export default {
     await axeIn(m, '.lf-mq-sheet .lf-mq-swatches', 'phone quick · background swatches');
     await music.getByRole('button', { name: 'Done' }).click(); await music.waitFor({ state: 'detached' });
     // 휴대폰 편집기의 Scene 카드: 배경은 목록 — Sunny를 고를 수 있고 목록은 44px (고른 뒤 Warm paper로 되돌린다)
-    await m.goto(`${base}/studio/media/projects/${id}/edit`, { waitUntil: 'networkidle' });
+    await m.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`, { waitUntil: 'networkidle' });
     await m.getByTestId('phone-scene').first().click();
     const bgSelect = m.getByTestId('panel-scene').getByLabel('Background', { exact: true });
     await bgSelect.selectOption({ label: 'Sunny' });

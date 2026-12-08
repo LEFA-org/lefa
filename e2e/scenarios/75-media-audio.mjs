@@ -68,7 +68,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
-    const edit = `${base}${project}/edit`;
+    const edit = `${base}${project}/edit?mode=fine`;
     // 미리보기 소리를 센다: 편집기를 열기 전에 심는다 (재생 → AudioBufferSourceNode.start)
     await p.addInitScript(() => {
       window.__audioStarts = 0;
@@ -179,7 +179,7 @@ export default {
     // 10. 휴대폰 390px: 시트의 Audio (파일 목록 · 고른 음악) — 가로로 넘치지 않는다
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: 'Editor' }).waitFor();
+    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
     await m.getByRole('button', { name: 'More settings' }).click();
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();
     await sheet.getByRole('tab', { name: 'Audio' }).click();

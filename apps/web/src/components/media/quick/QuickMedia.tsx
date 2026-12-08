@@ -6,10 +6,10 @@ import { AssetUploadButton } from '@/components/media/AssetUpload';
 import { useT } from '@/lib/i18n';
 import { placeNewMedia } from '@api/lib/media-editor-scene';
 import type { QuickFile } from './QuickPreview';
-import type { QuickProject } from './useQuickProject';
+import type { OpResult, ProjectSnapshot } from '@api/lib/media-scene';
 import '@/styles/media-w1b.css';
 
-export function QuickMedia({ projectId, files, q }: { projectId: string; files: Record<string, QuickFile>; q: QuickProject }) {
+export function QuickMedia({ projectId, files, q }: { projectId: string; files: Record<string, QuickFile>; q: { apply: (op: (s: ProjectSnapshot) => OpResult) => OpResult } }) {
   const t = useT(); const { toast } = useToast();
   const list = Object.entries(files).filter(([, f]) => (f.kind === 'image' || f.kind === 'video') && f.url);
   return <>

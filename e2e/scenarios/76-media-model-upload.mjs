@@ -102,11 +102,11 @@ export default {
     const details = await p.locator('dl.lf-mfacts').innerText();
     expect(details.includes('Uploaded model') && details.includes('9:16'), `details: ${details}`);
     expect(await p.getByRole('button', { name: 'Add a 3D model' }).count() === 0, 'a project with a model offers to add one');
-    await p.getByRole('link', { name: 'Quick Create' }).click(); await p.waitForURL(new RegExp(`${project}/quick$`));
+    await p.getByRole('link', { name: 'Quick Create' }).click(); await p.waitForURL(new RegExp(`${project}/edit$`)); // Quick Create = 편집기 Template 모드 (D5)
     await p.getByTestId('quick-preview').waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
     expect(await p.getByText('No 3D model in this project').count() === 0, 'Quick Create says there is no model');
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await p.locator('.lf-mle-scenes li, [data-testid="editor-scene"]').first().waitFor({ timeout: 15000 }).catch(() => {});
     expect(await p.getByText('Couldn’t load the 3D model').count() === 0, 'the editor could not load the uploaded model');

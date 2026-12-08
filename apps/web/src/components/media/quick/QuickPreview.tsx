@@ -1,9 +1,9 @@
 // Quick Create 미리보기 (D4 MLQ01 · MLM02): evaluate(snapshot, frame) 한 프레임을 그린다 — 카메라 · 배경 · 조립 단계는 3D 뷰어(기존 Media Lab의 loadModel · 바닥 그림자),
-// 글자는 출력 비율 상자 위의 HTML (안전영역 상자 기준 0..1). 재생은 실제 속도(fps), 끝에서 멈춘다. 끌어서 돌리기는 끈다 — 카메라는 템플릿이 정한다
+// 글자는 출력 비율 상자 위의 HTML (안전영역 상자 기준 0..1). 끌어서 돌리기는 끈다 — 카메라는 템플릿이 정한다.
+// 재생 헤드는 편집기 껍데기(editor-shell)가 가진다 (Template · Fine-tune이 같은 프레임) — 이 미리보기는 frame · playing을 받아 그리고, 바꾸려면 onSeek · onPlaying
 import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { IconButton } from '@/ui';
-import { sendMediaEvent } from '@/lib/events';
 import { useT } from '@/lib/i18n';
 import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -24,15 +24,17 @@ type Props = {
   snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean;
   /** 모델 상자와 모델 정보 (불러온 뒤 · 없어지면 null) — 크기 글자를 모델에서 잴 때 · 디렉터의 디테일 고르기 */
   onModel?: (bounds: Bounds | null, info?: ModelInfo | null) => void;
+  /** 재생 헤드 (프로젝트 전역 프레임) · 재생 중인지 — 껍데기가 가진다 */
+  frame: number; playing: boolean; onSeek: (frame: number) => void; onPlaying: (playing: boolean) => void;
+  /** 재생 줄 끝에 붙는 것 (Template 모드: 비율 · 안전영역) */
+  extra?: ReactNode;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel }, ref) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, frame, playing, onSeek, onPlaying, extra }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
-  const [frame, setFrame] = useState(0); const [playing, setPlaying] = useState(false);
-  useEffect(() => { if (playing) sendMediaEvent('preview_played'); }, [playing]); // 퍼널: 미리보기 재생 (프로젝트는 주소에서)
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
   const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
   const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
@@ -138,22 +140,9 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
     return () => clearTimeout(id);
   }, [ev, model, box, imgTick, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 재생: 실제 속도, 끝에서 멈춘다
-  useEffect(() => {
-    if (!playing) return;
-    let raf = 0; const t0 = performance.now(); const from = f >= last ? 0 : f;
-    const step = () => {
-      const n = from + Math.floor(((performance.now() - t0) / 1000) * snapshot.fps);
-      if (n >= last) { setFrame(last); setPlaying(false); return; }
-      setFrame(n); raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
-  }, [playing, snapshot.fps]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useImperativeHandle(ref, () => ({ seek: (n) => { setPlaying(false); setFrame(Math.max(0, Math.round(n))); }, pause: () => setPlaying(false) }), []);
   const scenes = sortedScenes(snapshot.scenes);
   const at = sceneAt(snapshot, f)?.index ?? 0;
-  const jump = (d: -1 | 1) => { setPlaying(false); const s = scenes[Math.max(0, Math.min(scenes.length - 1, at + d))]; if (s) setFrame(d < 0 && f > (scenes[at]?.startFrame ?? 0) ? scenes[at]!.startFrame : s.startFrame); };
+  const jump = (d: -1 | 1) => { const s = scenes[Math.max(0, Math.min(scenes.length - 1, at + d))]; if (s) onSeek(d < 0 && f > (scenes[at]?.startFrame ?? 0) ? scenes[at]!.startFrame : s.startFrame); };
   const z = safeZoneRect(snapshot.aspect);
   // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다
   const modelBox = ev?.kind === 'model' && ev.camera && model ? projectBox(ev.camera, model.info.bounds, snapshot.aspect) : null;
@@ -197,11 +186,12 @@ export const QuickPreview = forwardRef<PreviewHandle, Props>(function QuickPrevi
         <span className="lf-mq-transport__time"><b>{timecode(f, snapshot.fps)}</b> / {timecode(snapshot.durationFrames, snapshot.fps)}<span className="lf-mq-transport__frame"> · {t('frame {n}', { n: f })}</span></span>
         <span className="lf-mq-transport__buttons">
           <IconButton aria-label={t('Previous scene')} variant="ghost" icon={<SkipBack size={18} />} onClick={() => jump(-1)} />
-          <IconButton aria-label={playing ? t('Pause') : t('Play')} variant="secondary" icon={playing ? <Pause size={18} /> : <Play size={18} />} onClick={() => setPlaying((p) => !p)} />
+          <IconButton aria-label={playing ? t('Pause') : t('Play')} variant="secondary" icon={playing ? <Pause size={18} /> : <Play size={18} />} onClick={() => onPlaying(!playing)} />
           <IconButton aria-label={t('Next scene')} variant="ghost" icon={<SkipForward size={18} />} onClick={() => jump(1)} />
         </span>
-        <input className="lf-mq-transport__scrub" type="range" min={0} max={last} value={f} aria-label={t('Position in the video')} onChange={(e) => { setPlaying(false); setFrame(Number(e.currentTarget.value)); }} />
+        <input className="lf-mq-transport__scrub" type="range" min={0} max={last} value={f} aria-label={t('Position in the video')} onChange={(e) => onSeek(Number(e.currentTarget.value))} />
+        {extra}
       </div>
     </div>
   );
-});
+}

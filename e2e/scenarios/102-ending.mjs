@@ -112,7 +112,7 @@ export default {
     await anon.close();
 
     // 4. 16:9로 바꿔도 이름 · 만든 이 · 같은 주소, 겹치지 않는다
-    await p.getByRole('combobox', { name: 'Aspect ratio' }).selectOption('16:9');
+    await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '16:9' }).click(); // Template 모드의 비율은 미리보기 아래 한 곳 (D5)
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="quick-preview"]'); return !!el && el.getBoundingClientRect().width > el.getBoundingClientRect().height * 1.5; });
     await saved(p);
     const wide = await checkCard('16:9');
@@ -186,7 +186,7 @@ export default {
     await sceneAt('Assembly'); // 미리보기가 그 자리로 간다
     await shot(p, 'visual-on');
     await axe(p, 'dark quick · visual build on');
-    await p.locator('.lf-mq-top').getByRole('button', { name: 'Undo' }).click();
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.checked);
     await sceneAt('Exterior');
     await saved(p);

@@ -55,7 +55,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await saved(p);
 
@@ -144,7 +144,7 @@ export default {
     const madeFrom = await p.getByTestId('export-version').innerText();
     const version = Number(/Made from version (\d+) of this project/.exec(madeFrom)?.[1]);
     expect(version > 0 && !madeFrom.includes('changed'), `version line: ${madeFrom}`);
-    await p.goto(`${base}${project}/edit`); await h1(p).filter({ hasText: title }).waitFor(); await saved(p);
+    await p.goto(`${base}${project}/edit?mode=fine`); await h1(p).filter({ hasText: title }).waitFor(); await saved(p);
     await p.getByTestId('editor-aspect').selectOption('1:1');
     await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Text' }).click();
     await panel.getByTestId('text-item').filter({ hasText: phrase }).click();

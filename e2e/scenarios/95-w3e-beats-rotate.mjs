@@ -76,7 +76,7 @@ export default {
     const project = `${base}/studio/media/projects/${id}`;
     await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 30000 });
     const open = async () => {
-      await p.goto(`${project}/edit`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${project}/edit`); });
+      await p.goto(`${project}/edit?mode=fine`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${project}/edit?mode=fine`); });
       await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
       await p.locator('.lf-mle-preview__gl canvas').first().waitFor({ state: 'attached', timeout: 30000 });
       await p.waitForFunction(() => !document.body.innerText.includes('Loading the 3D model'), null, { timeout: 30000 });
@@ -216,7 +216,7 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(`${project}/edit`); await h1(l).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    await l.goto(`${project}/edit?mode=fine`); await h1(l).filter({ hasText: title }).waitFor({ timeout: 15000 });
     const la = await tab(l, 'Audio');
     await la.getByTestId('audio-item').first().click(); await la.getByTestId('audio-beats-summary').waitFor();
     await axe(l, 'light editor · Audio panel with beats');
@@ -225,7 +225,7 @@ export default {
     // 11. 휴대폰 390px: 시트의 Audio(Beats 단추 44px) · Model(회전 칸) — 넘치지 않는다
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(`${project}/edit`, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: 'Editor' }).waitFor();
+    await m.goto(`${project}/edit?mode=fine`, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
     const over = async () => m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     await m.getByRole('button', { name: 'More settings' }).click();
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();

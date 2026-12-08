@@ -97,7 +97,7 @@ export default {
     await axe(p, 'dark quick · size');
 
     // 4. 비율 16:9 (ML-023): 미리보기의 모든 글자가 안전영역 상자 안
-    await p.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: /^16:9/ }).click();
+    await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '16:9' }).click(); // Template 모드의 비율은 미리보기 아래 한 곳 (D5)
     await preview(p).waitFor();
     await toEnd(p); await textsHave(p, '300 × 120 × 80 mm');
     const outside = await p.evaluate(() => {
@@ -128,7 +128,7 @@ export default {
     await toEnd(p); await textsHave(p, '300 × 120 × 80 mm');
 
     // 7. 편집기 Text 패널: 같은 크기 글자 · 같은 입력 칸 (빙빙 도는 안내 없이)
-    await p.goto(`${base}/studio/media/projects/${id}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    await p.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Text' }).click();
     const panel = p.locator('.lf-mle-inspector').getByTestId('panel-text');
     await panel.getByTestId('text-item').filter({ hasText: '300 × 120 × 80 mm' }).first().click();

@@ -111,7 +111,7 @@ export default {
     await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
 
     // ── 2. 편집기를 키보드만으로
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     const trail4 = [];
     // 이름 바꾸기 → 대화상자 → Escape → 초점이 연필 단추로

@@ -44,7 +44,7 @@ export default {
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
-    const edit = `${base}/studio/media/projects/${id}/edit`;
+    const edit = `${base}/studio/media/projects/${id}/edit?mode=fine`;
 
     // 2. 편집기 (MLE01): 템플릿의 세 장면 · 저장됨 · 비어 있는 패널 · Export 링크
     await p.goto(edit);
@@ -54,7 +54,7 @@ export default {
     await saved(p);
     expect(await p.getByTestId('panel-scene').count() === 1, 'the Scene panel slot is missing');
     expect(await p.getByRole('link', { name: 'Export' }).getAttribute('href') === `/studio/media/projects/${id}/export`, 'Export does not go to the export page');
-    expect(await p.getByRole('link', { name: 'Quick', exact: true }).getAttribute('href') === `/studio/media/projects/${id}/quick`, 'Quick does not go to Quick Create');
+    expect(await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Fine-tune' }).getAttribute('aria-checked') === 'true', 'the mode switch does not show Fine-tune'); // 편집기 한 화면 (D5): Quick은 Template 모드
     await axe(p, 'dark editor');
     await shot(p, 'editor');
 
@@ -166,7 +166,7 @@ export default {
     // 9. 휴대폰 390px (MLM03): 넘치지 않는다 · 장면 줄 · 길이 바꾸기(저장) · 아래 시트 · 큰 화면 안내 · Export
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: 'Editor' }).waitFor();
+    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
     expect(await m.getByTestId('phone-scene').count() === theirs - 1, 'the phone scene strip is wrong');

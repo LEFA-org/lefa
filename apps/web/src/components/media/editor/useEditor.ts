@@ -8,7 +8,7 @@ import { saveMediaProjectAsCopy, saveMediaProjectSnapshot } from '@/actions/medi
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import {
   canRedo, canUndo, commit, createHistory, isDirty, markSaved, mergeConflict, migrateSnapshot, redo, resetHistory, sameContent, sortedScenes, undo,
-  type History, type ProjectSnapshot,
+  type History, type OpResult, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import { applyOp, type EditorOp, type EditorSelection, type OpOutcome } from './panels';
 
@@ -127,6 +127,23 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     return r;
   }, []);
 
+  /** Template 모드의 편집 (media-quick · style · brand 같은 순수 함수 (x) => OpResult) — dispatch와 같은 이력 · 같은 자동 저장 */
+  const apply = useCallback((op: (s: ProjectSnapshot) => OpResult, coalesceKey?: string): OpResult => {
+    const r = op(hr.current.present);
+    if (r.ok && r.snapshot !== hr.current.present) { const next = commit(hr.current, r.snapshot, coalesceKey ? { coalesceKey } : {}); hr.current = next; setH(next); }
+    return r;
+  }, []);
+
+  // 내보내기 패널의 품질 고침이 저장했다 (lefa:media-project-saved): 고친 것이 없으면 그것을 새 기준으로 (다음 자동 저장이 충돌하지 않게)
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ projectId: string; revision: number; snapshot: ProjectSnapshot }>).detail;
+      if (!d || d.projectId !== o.projectId || isDirty(hr.current) || saving.current) return;
+      const next = resetHistory(hr.current, d.snapshot, d.revision); hr.current = next; setH(next);
+    };
+    addEventListener('lefa:media-project-saved', on); return () => removeEventListener('lefa:media-project-saved', on);
+  }, [o.projectId]);
+
   const step = useCallback((f: typeof undo) => { const next = f(hr.current); hr.current = next; setH(next); }, []);
   const present = h.present;
   // 되돌리기로 사라진 것을 고르고 있으면 첫 장면으로
@@ -172,7 +189,7 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     revisionNow: () => hr.current.baseRevision,
     /** 다른 곳(이름 바꾸기)에서 revision이 올랐다 — 장면 그래프는 그대로라 기준만 옮긴다 (다음 저장이 충돌하지 않게) */
     rebase: (rev: number) => { const next = { ...hr.current, baseRevision: rev }; hr.current = next; setH(next); },
-    dispatch, selection, select: setSelection,
+    dispatch, apply, selection, select: setSelection,
     // 렌더 순간의 상태 (효과가 돌기 전에도 편집 직후는 "저장 안 됨")
     state: state === 'saved' && isDirty(h) ? 'unsaved' as const : state === 'unsaved' && !isDirty(h) ? 'saved' as const : state,
     error, conflict, restore, ...resolve,

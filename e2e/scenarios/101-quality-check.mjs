@@ -56,7 +56,7 @@ export default {
     expect(/^\d+ of \d+ checkable points · advice only$/.test(await card(p).getByTestId('quality-score').innerText()), 'the score line is not “N of M checkable points · advice only”');
 
     // 3. 편집기에서 망가뜨린다
-    await p.goto(`${project}/edit`);
+    await p.goto(`${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await saved(p);
     await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Text' }).click();
