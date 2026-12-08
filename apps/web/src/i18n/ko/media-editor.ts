@@ -24,7 +24,7 @@ export const mediaEditor: Catalog = {
   'Couldn’t save. We’ll keep trying. Your changes are kept in this tab.': '저장하지 못했어요. 계속 다시 해 볼게요. 바꾼 내용은 이 탭에 남아 있어요.',
   'Try now': '지금 다시', 'Some changes from your last visit weren’t saved.': '지난번에 바꾼 내용 중 저장되지 않은 것이 있어요.', 'Restore them': '되살리기',
   'This project changed somewhere else': '다른 곳에서 이 프로젝트가 바뀌었어요',
-  'You and another tab both edited “{title}”. Nothing was overwritten.': '이 탭과 다른 탭에서 모두 “{title}”을(를) 고쳤어요. 덮어쓴 것은 없어요.',
+  'You and another tab both edited “{title}”. Nothing was overwritten.': '이 탭과 다른 탭에서 모두 고쳤어요: “{title}”. 덮어쓴 것은 없어요.',
   '“Use the latest” shows the saved version and drops your changes here. “Keep mine as a copy” puts your changes in a new project and leaves this one as it is.': '“최신 것 쓰기”는 저장된 내용을 보여 주고, 여기서 바꾼 내용은 버려요. “내 것은 사본으로 남기기”는 바꾼 내용을 새 프로젝트에 담고, 이 프로젝트는 그대로 둬요.',
   'Use the latest': '최신 것 쓰기', 'Keep mine as a copy': '내 것은 사본으로 남기기', 'Your changes were saved as a copy': '바꾼 내용을 사본으로 저장했어요',
   'Couldn’t make the copy. Try again.': '사본을 만들지 못했어요. 다시 해 보세요.',

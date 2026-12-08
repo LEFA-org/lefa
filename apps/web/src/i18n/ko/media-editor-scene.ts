@@ -16,7 +16,7 @@ export const mediaEditorScene: Catalog = {
   'Your text, music and photos stay when you change the template. You’ll be asked first.': '템플릿을 바꿔도 글자, 음악, 사진은 그대로예요. 바꾸기 전에 먼저 물어봐요.',
   'Your text, music and photos stay when you change the template. You can undo it.': '템플릿을 바꿔도 글자, 음악, 사진은 그대로예요. 바꾼 뒤에 되돌릴 수 있어요.',
   'Adding puts it in {scene}.': '넣으면 {scene}에 들어가요.', '3D model · read-only copy': '3D 모델 · 읽기 전용 사본', 'In this scene': '이 장면에 있음',
-  'Add {name} to {scene}': '{name}을(를) {scene}에 넣기', 'Add to scene': '장면에 넣기',
+  'Add {name} to {scene}': '{scene}에 넣기: {name}', 'Add to scene': '장면에 넣기',
   'How each scene comes in.': '장면마다 어떻게 들어오는지 골라요.', '{n}. {name}': '{n}. {name}', 'Add a second scene to choose how it comes in.': '장면을 하나 더 넣으면 들어오는 방식을 고를 수 있어요.',
   // 위 막대
   'Export options': '내보내기 방법', 'More ways to export': '다른 방법으로 내보내기', 'Export video': '영상 내보내기', 'Export this frame': '이 프레임을 이미지로 내보내기',

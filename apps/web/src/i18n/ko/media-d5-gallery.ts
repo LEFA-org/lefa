@@ -22,7 +22,7 @@ export const mediaD5Gallery: Catalog = {
   // 변환 뒤 다시 적용 (결정 9) — 물음 문장은 media-d5-engine
   'Apply again': '다시 적용',
   // 바로 적용 토스트 (결정 1)
-  'Template changed to {name}': '템플릿을 {name}으로 바꿨어요',
+  'Template changed to {name}': '{name} 템플릿으로 바꿨어요',
   // 지금 템플릿의 메모 한 줄 (선택된 카드 아래)
   'Made from your photos: each photo gets its own scene.': '올린 사진으로 만들었어요. 사진 한 장이 장면 하나예요.',
   'Nothing is in the video yet. Add a 3D model or photos.': '아직 아무것도 없어요. 3D 모델이나 사진을 넣어 주세요.',

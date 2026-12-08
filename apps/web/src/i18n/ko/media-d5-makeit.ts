@@ -8,7 +8,7 @@ export const mediaD5Makeit: Catalog = {
   'Add your own words in Fine-tune': '직접 쓴 문구는 세부 편집에서 넣을 수 있어요',
   // 범위 (배경 스와치 아래)
   'All scenes': '모든 장면',
-  '{n} scenes differ': '{n}개 장면이 달라요',
+  '{n} scenes differ': '장면 {n}곳이 달라요',
   // 묶음 머리글의 요약
   'front side set': '정면 정해 둠',
   '{n} detail spots': '디테일 장면 {n}곳',
