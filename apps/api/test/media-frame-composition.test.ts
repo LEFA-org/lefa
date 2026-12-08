@@ -216,11 +216,12 @@ describe('text over the model', () => {
     // 옛 프로젝트처럼 카메라가 글자를 피하지 않는 장면 (fill 없음)
     const legacy: ProjectSnapshot = { ...onModel(s), scenes: s.scenes.map((sc) => ({ ...sc, cameraTrack: { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, fill: undefined } } })) };
     const hits = textModelOverlaps(legacy, WIDE);
-    expect(hits.map((h) => h.clipId).sort()).toEqual(['text-sub-1', 'text-title-1', 'text-title-2']);
+    // 조립 장면의 "N% built" (편집기 D5 결정 8)도 글자다
+    expect(hits.map((h) => h.clipId).sort()).toEqual(['text-detail-1', 'text-sub-1', 'text-title-1', 'text-title-2']);
     expect(new Set(hits.map((h) => h.clipId)).size).toBe(hits.length);
     expect(hits.every((h) => h.fraction > DIRECTION_CONFIG.overlap.minFraction && h.fraction <= 1)).toBe(true);
     expect(textModelOverlaps(onModel(legacy, { targetIds: ['000'] }), WIDE)).toEqual([]);
-    expect(textModelOverlaps({ ...legacy, work: { ...legacy.work, title: null, creator: null } }, WIDE)).toEqual([]);
+    expect(textModelOverlaps({ ...legacy, work: { ...legacy.work, title: null, creator: null } }, WIDE).map((h) => h.clipId)).toEqual(['text-detail-1']);
     expect(textModelOverlaps({ ...legacy, tracks: legacy.tracks.map((t) => ({ ...t, hidden: true })) }, WIDE)).toEqual([]);
   });
 

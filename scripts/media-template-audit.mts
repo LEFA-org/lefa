@@ -25,6 +25,7 @@ const QK: any = await load('media-quick.ts');
 const EX: any = await load('media-export/index.ts');
 const CFG: any = await load('media-direction-config.ts');
 const MC: any = await load('media-config.ts');
+const TM: any = await load('media-scene/text-measure.ts');
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 type Vec3 = [number, number, number];
@@ -119,18 +120,8 @@ const WORK: Record<string, { title: string | null; creator: string | null; partC
   'one-char': { title: '집', creator: 'J', partCount: 1 },
 };
 
-// ── 글자 너비 추정 (웹 폰트 Wanted Sans 근사: 한중일 1em, 영문 대문자 0.66em, 소문자 0.54em, 숫자 0.58em, 빈칸 0.27em, 굵게 +4%) ──
-function textWidthEm(s: string, weight: number): number {
-  let w = 0;
-  for (const ch of s) {
-    if (/[぀-ヿ㐀-䶿一-鿿가-힯]/u.test(ch)) w += 1;
-    else if (/\s/.test(ch)) w += 0.27;
-    else if (/[A-Z]/.test(ch)) w += 0.66;
-    else if (/[0-9]/.test(ch)) w += 0.58;
-    else w += 0.54;
-  }
-  return w * (weight >= 700 ? 1.04 : 1);
-}
+// ── 글자 너비: 엔진이 제목 줄 수를 정할 때와 같은 표 (media-scene/text-measure — Wanted Sans를 Chromium 캔버스로 잰 값) ──
+const textWidthEm = (s: string, weight: number): number => TM.estimateTextWidth(s, 1, weight);
 /** 상자에 들어가는 줄 수(렌더러와 같은 식)와 한 줄로 쓰면 몇 줄이 필요한지 */
 function textFit(text: string, box: Box, size: number, weight: number, aspect: string): { need: number; have: number } {
   const [W, H] = MC.MEDIA_CONFIG.image.size[aspect]; const px = (size * Math.min(W, H)) / 1080;

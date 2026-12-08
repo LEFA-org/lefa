@@ -85,3 +85,6 @@ Object.assign(ko, mediaEnding);
 // Media Lab 배경 "Sunny" (Playful Build)
 import { mediaSunny } from './ko/media-sunny';
 Object.assign(ko, mediaSunny);
+// Media Lab 편집기 D5 엔진 (engine5)
+import { mediaD5Engine } from './ko/media-d5-engine';
+Object.assign(ko, mediaD5Engine);

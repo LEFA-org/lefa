@@ -3,7 +3,7 @@
 // 규칙: 스타일은 모델 · 자산 · 사람이 쓴 글 · 음원을 바꾸지 않는다. 사람이 고친 값(배경 · 조명 · 글자 크기 · 장면 길이 · 고친 카메라)은 남긴다 —
 // "지금 스타일(없으면 템플릿)이 정한 값과 같은 것"만 새 스타일 값으로 바꾼다. 그래서 다른 스타일이나 "None"을 고르면 되돌아간다 (되돌리기 한 단계).
 // AI는 부르지 않는다: 작품에서 고르기(suggestStyle)와 말에서 고르기(styleFromWords)는 표로 정한다
-import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, TITLE_CONFIG, type StyleSlug } from '../media-direction-config';
 import { previewTemplateSwitch, retimeClips } from '../media-quick';
 import { sceneTextBoxes, type ModelInfo } from './evaluate';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
@@ -12,7 +12,7 @@ import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { SLOT_STYLE, endingFrames, findTemplate, linkBox, readableOn, sceneFrames, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
+import { SLOT_STYLE, endingFrames, findTemplate, linkBox, readableOn, sceneFrames, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { safeZoneRect } from './text';
 import { lineHeightFrac } from './text-edit';
@@ -60,9 +60,9 @@ function rulesOf(s: Pick<ProjectSnapshot, 'templateSlug'>, slug: StyleSlug | nul
 }
 
 // ── 글자 자리: 템플릿과 같은 규칙 (제목 · 둘째 줄은 안전영역 아래, 세부는 위), 크기만 스타일 것
-export function styleSlotBox(aspect: MediaAspect, slot: Slot, text: TextRule): Box {
+export function styleSlotBox(aspect: MediaAspect, slot: Slot, text: TextRule, titleLines = 1): Box {
   const z = safeZoneRect(aspect);
-  const sub = lineHeightFrac(aspect, text.sub.size), title = lineHeightFrac(aspect, text.title.size), detail = lineHeightFrac(aspect, text.detail.size);
+  const sub = lineHeightFrac(aspect, text.sub.size), title = lineHeightFrac(aspect, text.title.size) * titleLines, detail = lineHeightFrac(aspect, text.detail.size);
   if (slot === 'detail') return { x: z.x, y: z.y, w: z.w, h: detail };
   if (slot === 'sub') return { x: z.x, y: z.y + z.h - sub, w: z.w, h: sub };
   return { x: z.x, y: z.y + z.h - sub - title, w: z.w, h: title };
@@ -74,18 +74,23 @@ const slotOf = (t: Track): Slot | null => TRACK_SLOT[t.id] ?? (/^track-text-\d+$
 /** 상자 비교의 여유 (비율을 바꾼 뒤 다시 놓은 자리도 같은 자리로 본다) */
 const BOX_SLACK = 0.03;
 const near = (a: Box, b: Box) => Math.abs(a.x - b.x) <= BOX_SLACK && Math.abs(a.y - b.y) <= BOX_SLACK && Math.abs(a.w - b.w) <= BOX_SLACK && Math.abs(a.h - b.h) <= BOX_SLACK;
-/** 이 규칙이 둔 그대로인 글자 (크기 · 굵기 · 자리) — 사람이 고친 글자는 아니다 */
+/** 제목 자리의 줄 수 (결정 7 — 긴 제목은 두 줄): 1 … maxLines */
+const LINE_COUNTS = Array.from({ length: TITLE_CONFIG.maxLines }, (_, i) => i + 1);
+/** 이 규칙이 둔 그대로인 글자 (크기 · 굵기 · 자리 — 제목 자리는 몇 줄이든) — 사람이 고친 글자는 아니다 */
 function placedBy(c: Clip, aspect: MediaAspect, slot: Slot, text: TextRule): boolean {
   const st = c.textStyle; const r = text[slot];
-  return !!st && !!c.box && st.size === r.size && st.weight === r.weight && near(c.box, styleSlotBox(aspect, slot, text));
+  return !!st && !!c.box && st.size === r.size && st.weight === r.weight && (slot === 'title' ? LINE_COUNTS : [1]).some((n) => near(c.box!, styleSlotBox(aspect, slot, text, n)));
 }
 
 /** 주소 줄이 이 규칙이 둔 그대로면 어느 글자 위인지 (아니면 null — 사람이 옮기거나 고친 것) */
 function linkPlacedBy(c: Clip, aspect: MediaAspect, text: TextRule): 'title' | 'sub' | null {
   const st = c.textStyle;
   if (!st || !c.box || st.size !== text.sub.size || st.weight !== text.sub.weight) return null;
-  return (['title', 'sub'] as const).find((a) => near(c.box!, linkBox(aspect, a, text))) ?? null;
+  if (LINE_COUNTS.some((n) => near(c.box!, linkBox(aspect, 'title', text, n)))) return 'title';
+  return near(c.box, linkBox(aspect, 'sub', text)) ? 'sub' : null;
 }
+/** 제목 자리 글자의 글 (작품 이름 · 사람이 쓴 글). 그 밖의 바인딩은 짧아 한 줄로 본다 */
+const titleTextOf = (s: ProjectSnapshot, c: Clip) => (c.text?.binding === 'title' ? s.work.title : c.text?.binding === 'custom' ? c.text.content : null);
 
 // ── 컷 리듬: 템플릿의 장면 길이(같은 전체 길이)에 무게를 곱하고 전체 길이를 정확히 지킨다 (끝점 반올림, 최소 길이는 가장 긴 장면에서 빌린다)
 /** 장면마다 보이는 글자가 있는지 (템플릿이 장면 길이를 정할 때와 같은 판단 — 짧은 영상의 글자 장면 최소 길이) */
@@ -182,7 +187,7 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
 
   // 3. 글자: 템플릿 · 지금 스타일이 둔 그대로인 글자만 크기 · 굵기 · 자리를 새 스타일 것으로. 글자색은 시작하는 장면의 배경에 맞춘다 (템플릿 흰색 · 검정만)
   const bgAt = (frame: number) => (sortedScenes(scenes).find((sc) => frame < sc.startFrame + sc.durationFrames) ?? sortedScenes(scenes).at(-1)!).environment.background;
-  const tracks = timed.tracks.map((t) => {
+  const restyled = timed.tracks.map((t) => {
     if (t.type !== 'text' || t.locked) return t;
     const slot = slotOf(t);
     const clips = t.clips.map((c) => {
@@ -190,12 +195,24 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
       let x = c;
       if (slot && c.textStyle && (placedBy(c, s.aspect, slot, cur.text) || placedBy(c, s.aspect, slot, SLOT_STYLE))) {
         const r = next.text[slot];
-        x = { ...c, textStyle: { ...c.textStyle, size: r.size, weight: r.weight }, box: styleSlotBox(s.aspect, slot, next.text) };
+        // 제목 자리: 새 크기에서 한 줄 · 두 줄을 다시 잰다 (결정 7)
+        const lines = slot === 'title' ? titleSlotLines(s.aspect, titleTextOf(s, c), r) : 1;
+        x = { ...c, textStyle: { ...c.textStyle, size: r.size, weight: r.weight }, box: styleSlotBox(s.aspect, slot, next.text, lines) };
       }
-      // 엔딩 카드의 주소 줄 (계획 3.5): 둘째 줄 크기 · 제목(또는 둘째 줄) 바로 위 — 템플릿 · 지금 스타일이 둔 그대로면 새 크기 · 자리로
-      const above = t.id === CTA_TRACK && c.textStyle ? linkPlacedBy(c, s.aspect, cur.text) ?? linkPlacedBy(c, s.aspect, SLOT_STYLE) : null;
-      if (above && c.textStyle) x = { ...c, textStyle: { ...c.textStyle, size: next.text.sub.size, weight: next.text.sub.weight }, box: linkBox(s.aspect, above, next.text) };
       return readableOn(x, bgAt(x.startFrame));
+    });
+    return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
+  });
+  // 엔딩 카드의 주소 줄 (계획 3.5): 둘째 줄 크기 · 제목(또는 둘째 줄) 바로 위 — 템플릿 · 지금 스타일이 둔 그대로면 새 크기 · 자리로. 제목이 두 줄이면 그 위
+  const last = ordered.at(-1);
+  const inLast = (c: Clip) => !!last && c.startFrame < last.startFrame + last.durationFrames && c.startFrame + c.durationFrames > last.startFrame;
+  const endTitle = restyled.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips).find((c) => c.text?.binding === 'title' && inLast(c));
+  const endLines = endTitle?.box ? titleSlotLinesOf(s.aspect, endTitle.box, next.text) ?? 1 : 1;
+  const tracks = restyled.map((t) => {
+    if (t.id !== CTA_TRACK || t.locked) return t;
+    const clips = t.clips.map((c) => {
+      const above = !c.locked && c.textStyle ? linkPlacedBy(c, s.aspect, cur.text) ?? linkPlacedBy(c, s.aspect, SLOT_STYLE) : null;
+      return above && c.textStyle ? { ...c, textStyle: { ...c.textStyle, size: next.text.sub.size, weight: next.text.sub.weight }, box: linkBox(s.aspect, above, next.text, above === 'title' ? endLines : 1) } : c;
     });
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });

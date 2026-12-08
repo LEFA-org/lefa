@@ -4,6 +4,7 @@
 // 그리고 찾은 고장마다 하나씩: 템플릿 바꾸기의 글자, 긴 모델 끝에서 본 맞춤, 스타일의 디테일 고도, 빈 모습, 작은 모델의 분해, 아주 짧은 디렉터 영상. 순수, 브라우저 · DB 없음
 import { describe, expect, it } from 'vitest';
 import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_SLUGS } from '../src/lib/media-direction-config';
+import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { previewTemplateSwitch, setLength, setMusic, setShown } from '../src/lib/media-quick';
 import { applyStyle, previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
 import { updateAnimation } from '../src/lib/media-scene/motion-edit';
@@ -15,6 +16,7 @@ import {
 import { gridModel } from './media-scene-fixture';
 
 const FPS = 30;
+const MEDIA_SIZE = MEDIA_CONFIG.image.size;
 const SLUGS = MEDIA_TEMPLATES.map((t) => t.slug);
 const at = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 /** 몸통 + 위 · 앞 · 옆 묶음 (서브모델마다), 층마다 단계. 크기 · 원점 · 두께를 바꿔 쓴다 */
@@ -99,6 +101,18 @@ describe('template matrix', () => {
       for (const p of problems(build(slug, k, aspect, seconds).snapshot, k, seconds)) bad.push(`${k.id} ${slug} ${aspect} ${seconds}s: ${p}`);
     }
     expect(n).toBe(KINDS.length * 8 * 4 * 3);
+    expect(bad.slice(0, 20)).toEqual([]);
+  });
+
+  it('long ko · ja · en titles (two-line title box, decision 7) keep the invariants for every model kind, template, aspect and length', () => {
+    const LONG = ['눈 내리는 겨울 숲속의 작은 통나무집과 증기기관차 정거장', '雪の降る冬の森の小さなログハウスと蒸気機関車の駅舎', 'The Little Log Cabin and Steam Train Station in a Snowy Winter Forest'];
+    const bad: string[] = [];
+    for (const title of LONG) for (const k of [KINDS[0]!, KINDS[1]!, KINDS[4]!, KINDS[5]!, KINDS[3]!, KINDS[10]!]) for (const slug of SLUGS) for (const aspect of MEDIA_ASPECTS) for (const seconds of [10, 20, 30]) {
+      const s = build(slug, k, aspect, seconds, { title }).snapshot;
+      for (const p of problems(s, k, seconds)) bad.push(`${title.slice(0, 6)} ${k.id} ${slug} ${aspect} ${seconds}s: ${p}`);
+      // 제목 상자는 한 줄 또는 두 줄 (글자 크기 그대로)
+      for (const c of s.tracks.flatMap((t) => t.clips)) if (c.text?.binding === 'title' && ![1, 2].includes(Math.round(c.box!.h / ((72 * 1.3 * Math.min(...MEDIA_SIZE[aspect])) / 1080 / MEDIA_SIZE[aspect][1])))) bad.push(`${slug} ${aspect}: title box ${c.box!.h}`);
+    }
     expect(bad.slice(0, 20)).toEqual([]);
   });
 

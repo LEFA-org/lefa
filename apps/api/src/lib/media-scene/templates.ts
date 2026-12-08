@@ -1,7 +1,7 @@
 // 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01) + 디렉터 레시피 4종 (계획 3.2 — director.ts). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
 import { MEDIA_CONFIG } from '../media-config';
-import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, STYLE_CONFIG, type StyleSlug } from '../media-direction-config';
+import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, STYLE_CONFIG, TITLE_CONFIG, type StyleSlug } from '../media-direction-config';
 import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, type DirectorRecipe } from './director';
 import type { DirectorSpot } from './director-data';
 import type { ModelInfo } from './evaluate';
@@ -16,6 +16,7 @@ import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, protectInfo, protectLast } from './ending';
 import { fitsOnTrack, lineHeightFrac } from './text-edit';
+import { wrappedLineCount } from './text-measure';
 
 export type MediaTemplateSlug = 'cinematic-reveal' | 'satisfying-build' | 'instructions-promo-light' | 'technical-showcase-light' | DirectorRecipe;
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -180,7 +181,8 @@ export const findTemplate = (slug: string): MediaTemplate | null => MEDIA_TEMPLA
 
 // ── 장면 만드는 법 (공개 데이터와 따로) ──
 type Slot = 'title' | 'sub' | 'detail';
-type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; content?: 'cta' };
+/** rhythm: false = 장면 길이를 정할 때 글자 장면으로 세지 않는다 (나중에 더한 글자 — 그 템플릿의 장면 길이를 바꾸지 않게) */
+type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; content?: 'cta'; rhythm?: false };
 type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'distanceFit' | 'easing' | 'spinDeg' | 'dimOthers'> & { from: number; to: number };
 type ScenePlan = {
   preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
@@ -200,7 +202,8 @@ type ClassicSlug = Exclude<MediaTemplateSlug, DirectorRecipe>;
 const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   'cinematic-reveal': [
     { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
-    { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [] },
+    // 실제 단계로 조립하는 동안 "N% built" (편집기 D5 결정 8 — 장면 길이는 그대로). 단계가 없으면 이 글자를 두지 않는다 (아래 조립 장면)
+    { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1, rhythm: false }] },
     { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
   ],
   'satisfying-build': [
@@ -243,22 +246,75 @@ export function readableOn(c: Clip, bg: MediaBackground): Clip {
   const next = textColorOn(bg);
   return color === next ? c : { ...c, textStyle: { ...c.textStyle, color: next } };
 }
-function slotBox(aspect: MediaAspect, slot: Slot): Box {
+/** 템플릿 글자 자리. titleLines = 제목 자리의 줄 수 (결정 7 — 긴 제목은 두 줄, 아래 끝은 그대로 둘째 줄 바로 위) */
+export function slotBox(aspect: MediaAspect, slot: Slot, titleLines = 1): Box {
   const z = safeZoneRect(aspect); const [w, h] = MEDIA_CONFIG.image.size[aspect];
   const u = Math.min(w, h) / 1080; const lh = (px: number) => (px * 1.3 * u) / h;
-  const sub = lh(SLOT_STYLE.sub.size), title = lh(SLOT_STYLE.title.size), detail = lh(SLOT_STYLE.detail.size);
+  const sub = lh(SLOT_STYLE.sub.size), title = lh(SLOT_STYLE.title.size) * titleLines, detail = lh(SLOT_STYLE.detail.size);
   if (slot === 'detail') return { x: z.x, y: z.y, w: z.w, h: detail };
   if (slot === 'sub') return { x: z.x, y: z.y + z.h - sub, w: z.w, h: sub };
   return { x: z.x, y: z.y + z.h - sub - title, w: z.w, h: title };
+}
+
+// ── 긴 제목 (편집기 D5 결정 7): 제목 자리는 같은 크기로 TITLE_CONFIG.maxLines줄까지. 줄 수는 그리는 쪽과 같은 wrapText로 잰다 (./text-measure)
+/** 글이 제목 자리 폭(안전영역 폭)에서 몇 줄인지 — 자르지 않은 줄 수. 글이 없으면 1. style = 그 글자의 크기 · 굵기 */
+export function titleNeededLines(aspect: MediaAspect, text: string | null | undefined, style: { size: number; weight: number } = SLOT_STYLE.title): number {
+  const t = text?.trim(); if (!t) return 1;
+  const [w, h] = MEDIA_CONFIG.image.size[aspect];
+  return wrappedLineCount(t, safeZoneRect(aspect).w * w, (style.size * Math.min(w, h)) / 1080, style.weight);
+}
+/** 제목 자리 상자의 줄 수 (1..maxLines) — 한 줄로 들어가면 한 줄만 (모델 자리를 덜 가린다) */
+export const titleSlotLines = (aspect: MediaAspect, text: string | null | undefined, style: { size: number; weight: number } = SLOT_STYLE.title): number =>
+  Math.min(TITLE_CONFIG.maxLines, titleNeededLines(aspect, text, style));
+const SLOT_EPS = 1e-3;
+/**
+ * 상자가 제목 자리(안전영역 폭, 아래 끝이 둘째 줄 바로 위)에 놓여 있으면 그 줄 수, 아니면 null (사람이 옮기거나 크기를 바꾼 것).
+ * text = 그 자리를 정한 글자 크기 (스타일이 있으면 스타일 것)
+ */
+export function titleSlotLinesOf(aspect: MediaAspect, box: Box, text: { title: { size: number }; sub: { size: number } } = SLOT_STYLE, eps = SLOT_EPS): number | null {
+  const z = safeZoneRect(aspect); const sub = lineHeightFrac(aspect, text.sub.size); const lh = lineHeightFrac(aspect, text.title.size);
+  if (Math.abs(box.x - z.x) > eps || Math.abs(box.w - z.w) > eps || Math.abs(box.y + box.h - (z.y + z.h - sub)) > eps) return null;
+  const n = Math.round(box.h / lh);
+  return n >= 1 && n <= TITLE_CONFIG.maxLines && Math.abs(box.h - n * lh) <= eps ? n : null;
+}
+/** 지금 스타일(없으면 템플릿)의 글자 크기 */
+const textRulesOf = (s: Pick<ProjectSnapshot, 'direction'>) => {
+  const style = s.direction?.style as StyleSlug | null | undefined;
+  return style && STYLE_CONFIG.styles[style] ? STYLE_CONFIG.styles[style].text : SLOT_STYLE;
+};
+
+/**
+ * 작품 이름이 바뀐 뒤 제목 자리의 줄 수를 맞춘다 (결정 7): 제목 자리 그대로인 작품 이름 글자만 — 아래 끝은 그대로, 높이 = 줄 수 × 줄 높이.
+ * 사람이 옮기거나 크기를 바꾼 글자 · 잠근 것은 그대로. 바뀌면 엔딩의 주소 줄도 맞춘다 (fitEndingLink). 바뀐 것이 없으면 같은 스냅샷.
+ * measureAspect = 줄 수를 잴 비율 (비율을 바꿀 때: 새 비율의 줄 수로 맞춘 뒤 reflowSnapshot이 위아래 순서를 지켜 옮긴다 — media-quick setAspect)
+ */
+export function fitTitleBoxes(s: ProjectSnapshot, measureAspect: MediaAspect = s.aspect): ProjectSnapshot {
+  const rules = [textRulesOf(s), SLOT_STYLE];
+  let changed = false;
+  const tracks = s.tracks.map((t) => {
+    if (t.type !== 'text' || t.locked) return t;
+    const clips = t.clips.map((c) => {
+      if (c.locked || !c.box || !c.textStyle || c.text?.binding !== 'title' || c.targetIds.length) return c;
+      const rule = rules.find((r) => r.title.size === c.textStyle!.size && titleSlotLinesOf(s.aspect, c.box!, r) !== null);
+      if (!rule) return c;
+      const want = titleSlotLines(measureAspect, s.work.title, c.textStyle);
+      if (want === titleSlotLinesOf(s.aspect, c.box, rule)) return c;
+      const h = lineHeightFrac(s.aspect, c.textStyle.size) * want; const bottom = c.box.y + c.box.h;
+      changed = true;
+      return { ...c, box: { ...c.box, y: bottom - h, h } };
+    });
+    return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
+  });
+  return changed ? fitEndingLink({ ...s, tracks }) : s;
 }
 
 /**
  * 엔딩 카드의 주소 줄 자리 (계획 3.5): 둘째 줄 크기 × ENDING_CONFIG.linkLines줄, 안전영역 아래쪽 — 엔딩에 제목이 있으면 제목 바로 위(above 'title'),
  * 없으면 둘째 줄 바로 위('sub'). 제목 · 둘째 줄은 다른 장면과 같은 자리에 둔다 (컷마다 제목이 움직이지 않게). text = 스타일의 글자 크기 (없으면 템플릿 것)
  */
-export function linkBox(aspect: MediaAspect, above: 'title' | 'sub', text: { title: { size: number }; sub: { size: number } } = SLOT_STYLE): Box {
+export function linkBox(aspect: MediaAspect, above: 'title' | 'sub', text: { title: { size: number }; sub: { size: number } } = SLOT_STYLE, titleLines = 1): Box {
   const z = safeZoneRect(aspect);
-  const sub = lineHeightFrac(aspect, text.sub.size), title = lineHeightFrac(aspect, text.title.size);
+  const sub = lineHeightFrac(aspect, text.sub.size), title = lineHeightFrac(aspect, text.title.size) * titleLines;
   const h = sub * ENDING_CONFIG.linkLines;
   return { x: z.x, y: z.y + z.h - sub - (above === 'title' ? title : 0) - h, w: z.w, h };
 }
@@ -269,15 +325,18 @@ export function linkBox(aspect: MediaAspect, above: 'title' | 'sub', text: { tit
  */
 export function fitEndingLink(s: ProjectSnapshot): ProjectSnapshot {
   const last = sortedScenes(s.scenes).at(-1); if (!last) return s;
-  const style = s.direction?.style as StyleSlug | null | undefined;
-  const text = style && STYLE_CONFIG.styles[style] ? STYLE_CONFIG.styles[style].text : SLOT_STYLE;
+  const text = textRulesOf(s);
   const inLast = (c: Clip) => c.startFrame < last.startFrame + last.durationFrames && c.startFrame + c.durationFrames > last.startFrame;
-  const above = s.tracks.some((t) => t.type === 'text' && !t.hidden && t.clips.some((c) => c.text?.binding === 'title' && inLast(c))) ? 'title' : 'sub';
-  const want = linkBox(s.aspect, above, text); const other = linkBox(s.aspect, above === 'title' ? 'sub' : 'title', text);
+  const title = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips).find((c) => c.text?.binding === 'title' && inLast(c));
+  const above = title ? 'title' : 'sub';
+  // 엔딩 제목이 제목 자리에서 두 줄이면 주소 줄은 그 두 줄 위 (결정 7)
+  const lines = title?.box ? titleSlotLinesOf(s.aspect, title.box, text) ?? 1 : 1;
   const same = (a: Box, b: Box) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.w - b.w) < 1e-6 && Math.abs(a.h - b.h) < 1e-6;
+  const want = linkBox(s.aspect, above, text, lines);
+  const others = [linkBox(s.aspect, 'sub', text), ...Array.from({ length: TITLE_CONFIG.maxLines }, (_, i) => linkBox(s.aspect, 'title', text, i + 1))].filter((b) => !same(b, want));
   let changed = false;
   const tracks = s.tracks.map((t) => (t.id !== CTA_TRACK || t.locked ? t : { ...t, clips: t.clips.map((c) => {
-    if (c.locked || !c.box || !inLast(c) || !same(c.box, other)) return c;
+    if (c.locked || !c.box || !inLast(c) || !others.some((o) => same(c.box!, o))) return c;
     changed = true; return { ...c, box: want };
   }) }));
   return changed ? { ...s, tracks } : s;
@@ -428,7 +487,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
     used = plan.recipe; // 조립 소개를 골랐어도 실제 단계가 없으면 작품 공개로 만든다 — 스냅샷도 그렇게 적는다
   } else {
     const list = PLANS[slug as ClassicSlug];
-    const info = list.map((p, i) => (i === list.length - 1 ? endingTexts(p.texts) : p.texts).some((x) => shows(x.binding, x.content)));
+    const info = list.map((p, i) => (i === list.length - 1 ? endingTexts(p.texts) : p.texts).some((x) => x.rhythm !== false && shows(x.binding, x.content)));
     const frames = sceneFrames(t, totalS, fps, info);
     const maxShot = secondsToFrames(ENDING_CONFIG.montage.maxShotSeconds, fps);
     let begin = 0; let photoAt = 0;
@@ -505,7 +564,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       texts[tx.slot].push(createClip({
         id: `text-${tx.slot}-${texts[tx.slot].length + 1}`, type: 'text', startFrame: start, durationFrames: end - start,
         fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
-        box: slotBox(o.aspect, tx.slot), text: { binding: tx.binding, content: tx.content === 'cta' ? cta : '' },
+        box: slotBox(o.aspect, tx.slot, tx.slot === 'title' ? titleSlotLines(o.aspect, tx.binding === 'title' ? o.title : tx.content === 'cta' ? cta : null) : 1),
+        text: { binding: tx.binding, content: tx.content === 'cta' ? cta : '' },
         textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
       }));
     }
@@ -516,7 +576,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       const st = SLOT_STYLE.sub;
       ctas.push(createClip({
         id: 'text-cta-1', type: 'text', startFrame: start, durationFrames: end - start, fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
-        box: linkBox(o.aspect, 'title'), text: own ? { binding: 'custom', content: own } : { binding: 'work-link', content: '' },
+        box: linkBox(o.aspect, 'title', SLOT_STYLE, titleSlotLines(o.aspect, o.title)), text: own ? { binding: 'custom', content: own } : { binding: 'work-link', content: '' },
         textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
       }));
     }
@@ -571,8 +631,10 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const built = buildProjectFromTemplate(slug, input);
   // 옛 템플릿이 둔 그대로인 글자는 새 템플릿의 글자로 바꾼다 — 옛 장면 시간에 남으면 새 디테일 컷 · 다른 장면 위에 얹힌다. 사람이 고친 글자는 그대로
   // 옛 템플릿을 지금 비율로, 그리고 다른 비율로 만든 뒤 지금 비율로 다시 놓은 것 (Quick에서 비율을 한 번 바꾼 프로젝트도 알아본다)
+  // 옛 템플릿은 그때처럼 — 실제 단계로 조립하는 장면이 있었으면 단계가 있던 것 (변환 중에 만든 것 · 이번에 단계를 넘기지 않은 것도 같은 글자로 다시 만든다)
   const was = existing.templateSlug as MediaTemplateSlug;
-  const before = findTemplate(was ?? '') ? MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(was, input).snapshot : reflowSnapshot(buildProjectFromTemplate(was, { ...input, aspect: a }).snapshot, existing.aspect))) : [];
+  const wasInput: TemplateBuildOptions = { ...input, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')) };
+  const before = findTemplate(was ?? '') ? MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(was, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(was, { ...wasInput, aspect: a }).snapshot, existing.aspect))) : [];
   const texts = swapTemplateTexts(existing, before, built.snapshot);
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
@@ -623,9 +685,13 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   if (!before.length) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
   const refs = before.map((b) => new Map(b.tracks.filter(isText).flatMap((t) => t.clips.map((c) => [`${t.id}\u0000${c.id}`, c] as const))));
   const near = (a: Box | null, b: Box | null) => !!a && !!b && Math.abs(a.x - b.x) <= SAME_TEXT.box && Math.abs(a.y - b.y) <= SAME_TEXT.box && Math.abs(a.w - b.w) <= SAME_TEXT.box && Math.abs(a.h - b.h) <= SAME_TEXT.box;
+  // 제목 자리 · 주소 줄은 줄 수만 다를 수 있다 (결정 7 — 긴 제목은 두 줄): 예전에 한 줄로 만든 것 · 이름을 바꾼 뒤의 것도 템플릿 글자로 본다
+  const links = Array.from({ length: TITLE_CONFIG.maxLines }, (_, i) => linkBox(existing.aspect, 'title', SLOT_STYLE, i + 1));
+  const slotted = (t: Track, x: Clip) => !!x.box && (x.text?.binding === 'title' ? titleSlotLinesOf(existing.aspect, x.box) !== null : t.id === CTA_TRACK && links.some((l) => near(x.box, l)));
   const same = (t: Track, c: Clip) => refs.some((ref) => {
     const b = ref.get(`${t.id}\u0000${c.id}`);
-    return !!b && !t.locked && !c.locked && !!c.text && !!b.text && c.text.binding === b.text.binding && c.text.content === b.text.content && c.textStyle?.size === b.textStyle?.size && near(c.box, b.box)
+    return !!b && !t.locked && !c.locked && !!c.text && !!b.text && c.text.binding === b.text.binding && c.text.content === b.text.content && c.textStyle?.size === b.textStyle?.size
+      && (near(c.box, b.box) || (slotted(t, c) && slotted(t, b)))
       && Math.abs(c.startFrame - b.startFrame) <= SAME_TEXT.frames && Math.abs(c.startFrame + c.durationFrames - b.startFrame - b.durationFrames) <= SAME_TEXT.frames;
   });
   // 빼는 글자의 색 · 굵기 · 정렬: 바인딩마다 시간 순서로 — 새 템플릿의 같은 바인딩 n번째 글자가 n번째(없으면 마지막) 것을 이어받는다
@@ -636,7 +702,8 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   }
   if (!gone.size) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
   const has = new Set(all.map((c) => c.text?.binding));
-  const off = new Set(before[0]!.tracks.filter(isText).flatMap((t) => t.clips.map((c) => c.text?.binding)).filter((b) => !has.has(b)));
+  // 조립 진행률은 끄는 스위치가 없다 — 예전 Cinematic Reveal(진행률 없이 만든 것)에 없다고 끈 것으로 보지 않는다 (결정 8)
+  const off = new Set(before[0]!.tracks.filter(isText).flatMap((t) => t.clips.map((c) => c.text?.binding)).filter((b) => !has.has(b) && b !== 'build-progress'));
   // 옛 글자를 빼고, 그래서 빈 줄은 없앤다 (처음부터 빈 줄 · 다른 종류 줄은 그대로)
   let tracks: Track[] = existing.tracks.flatMap((t) => {
     if (!isText(t) || !t.clips.some((c) => gone.has(c.id))) return [t];
@@ -664,8 +731,9 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
  */
 function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<ProjectSnapshot, 'direction'> | Record<string, never> {
   if (!existing.direction && !built.direction) return {};
-  const { shots: _s, poi: _p, ...mine } = existing.direction ?? { frontYawDeg: null };
-  void _s; void _p;
+  // 변환 중에 만든 표시는 다시 적용하면 지운다 (결정 9 — 새 템플릿은 지금 모델로 만든다)
+  const { shots: _s, poi: _p, builtWhileConverting: _b, ...mine } = existing.direction ?? { frontYawDeg: null };
+  void _s; void _p; void _b;
   return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
     ...(built.direction?.visualBuild !== undefined ? { visualBuild: built.direction.visualBuild } : {}) } };
 }

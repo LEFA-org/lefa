@@ -85,3 +85,6 @@ Object.assign(ja, mediaEnding);
 // Media Lab 背景「Sunny」(Playful Build)
 import { mediaSunny } from './ja/media-sunny';
 Object.assign(ja, mediaSunny);
+// Media Lab エディター D5 エンジン (engine5)
+import { mediaD5Engine } from './ja/media-d5-engine';
+Object.assign(ja, mediaD5Engine);
