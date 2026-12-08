@@ -64,8 +64,9 @@ export default {
     const size = await p.evaluate(() => ({ top: document.querySelector('.lf-ed5-top')?.getBoundingClientRect().height, left: document.querySelector('.lf-ed5-col--left')?.getBoundingClientRect().width, right: document.querySelector('.lf-ed5-col--right')?.getBoundingClientRect().width }));
     expect(size.top === 56 && size.left === 320 && size.right === 360, `shell sizes ${JSON.stringify(size)}`);
 
-    // 3. 미리보기는 작품 이름이 다 보이는 프레임에서 열린다 (0프레임이 아니라)
+    // 3. 미리보기는 작품 이름이 다 보이는 프레임에서 열린다 (0프레임이 아니라). 이름 칸은 Make it yours › Words 안 — D5
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    await p.locator('[data-testid="mi-words-toggle"]').click();
     const name0 = await workName(p).inputValue();
     expect(!!name0, 'the project has no work name');
     const opened = await frameOf(p, 'quick-preview');
@@ -76,7 +77,7 @@ export default {
     await axe(p, 'dark template top bar', '.lf-ed5-top');
     await axe(p, 'dark template');
 
-    // 4. 고치고 바로 Fine-tune으로: 다시 읽지 않고, 고친 것 · 재생 헤드가 그대로
+    // 4. 고치고 바로 Fine-tune으로: 다시 읽지 않고, 고친 것 · 재생 헤드가 그대로 (Words는 벌써 펼쳤다)
     const kept = await noReload(p);
     const name1 = `${name0} ${RUN}`;
     await workName(p).fill(name1);
@@ -144,7 +145,8 @@ export default {
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
     await l.goto(`${project}/edit`); await h1(l).filter({ hasText: title }).waitFor(); await l.getByTestId('quick-preview').waitFor();
-    expect(await l.evaluate(() => document.documentElement.dataset.theme) === 'light', 'the light theme cookie did not apply to the site');
+    // 라이트 쿠키는 문서에 적용된다 (편집기가 열려 있는 동안에는 어둡게 덮는다 — D5, data-theme-pref로 본다)
+    expect(await l.evaluate(() => [document.documentElement.dataset.themePref, document.documentElement.dataset.theme].join(' ')) === 'light dark', `the light theme cookie: ${await l.evaluate(() => document.documentElement.dataset.themePref)}`);
     const darkT = await lum(l);
     await toMode(l, 'Fine-tune'); await l.getByTestId('editor-preview').waitFor();
     const darkF = await lum(l);
@@ -167,7 +169,7 @@ export default {
     for (const h of await tabs.evaluateAll((els) => els.map((e) => Math.min(e.offsetHeight, e.offsetWidth)))) expect(h >= 44, `a phone tab is ${h}px`);
     for (const h of await m.locator('.lf-ed5-top a, .lf-ed5-top button').evaluateAll((els) => els.filter((e) => !e.disabled).map((e) => e.offsetHeight))) expect(h >= 44, `a phone top bar target is ${h}px tall`);
     await tabs.filter({ hasText: 'Format' }).click();
-    const sheet = m.getByRole('dialog', { name: 'Aspect ratio' }); await sheet.waitFor();
+    const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await axe(m, 'phone template format sheet');
     await sheet.getByRole('button', { name: 'Done' }).click();

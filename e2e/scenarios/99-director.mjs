@@ -26,7 +26,13 @@ export default {
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const spots = (page) => page.getByTestId('detail-spots').first();
     const spot = (page, n) => spots(page).locator(`li[data-spot="${n}"]`);
-    const loaded = (page) => page.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover') && document.querySelector('[data-testid="detail-spots"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
+    /** D5: 디테일 칸은 "Make it yours › Details" 안에 있다 */
+    const unfoldDetails = async (page) => {
+      const g = page.locator('[data-testid="mi-details"]');
+      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+      return g;
+    };
+    const loaded = (page) => unfoldDetails(page).then(() => page.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover') && document.querySelector('[data-testid="detail-spots"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 }));
     const seek = (page, f) => page.locator('.lf-mq-transport__scrub').first().evaluate((el, v) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
     }, f);
@@ -153,7 +159,7 @@ export default {
     await q.goto(quickUrl); await q.getByText('Page not found').first().waitFor({ timeout: 10000 });
     await other.close();
 
-    // 9. 라이트 · 휴대폰 390px (Detail spots 시트)
+    // 9. 라이트 · 휴대폰 390px (Format 시트 안의 Detail spots)
     const storageState = await p.context().storageState();
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
@@ -166,8 +172,8 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    await m.getByRole('button', { name: /^Detail spots/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Detail spots' }); await sheet.waitFor();
+    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Format' }).click();
+    const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await m.waitForFunction(() => document.querySelector('[role="dialog"] [data-testid="detail-spots"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
     for (const h of await sheet.locator('[data-testid="detail-spots"] li').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a detail spot row is ${h}px tall`);

@@ -26,6 +26,7 @@ import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
+import { MakeItSheet } from './makeit';
 import { ASPECTS, TemplatePhone, type TemplateSheet } from './template-parts';
 import { ModeSwitch, SaveBadge, TopBar } from './TopBar';
 import { ShellContext, useShell, type Shell, type ShellData } from './useShell';
@@ -39,6 +40,13 @@ import '@/styles/media-d5-shell.css';
 export function EditorShell({ d }: { d: ShellData }) {
   const sh = useShell(d);
   const { s, ed, play, mode, phone, report } = sh;
+
+  // 편집기는 늘 어두운 테마다 (D5 ED00 — "라이트 없음"). 위에서 뜨는 대화상자 · 토스트 · 폰 시트(body로 뜬다)도 같이 어둡게.
+  useEffect(() => {
+    const html = document.documentElement; const was = html.getAttribute('data-theme');
+    html.setAttribute('data-theme', 'dark');
+    return () => { if (was === null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', was); };
+  }, []);
 
   // 키보드: ⌘Z · ⇧⌘Z/⌘Y · Space · ←/→ (Shift = 1초) · Home/End. Fine-tune에서만 S(나누기) · Delete · ⌘D. 글자를 쓰는 중이거나 대화상자가 열려 있으면 하지 않는다
   useEffect(() => {
@@ -228,17 +236,22 @@ const PHONE_TABS: [TemplateSheet, string, ReactNode][] = [
 function PhoneBody({ sh }: { sh: Shell }) {
   const { t, mode } = sh;
   const [sheet, setSheet] = useState<TemplateSheet | null>(null);
-  if (mode === 'template') return <>
-    <main className="lf-mq-phone lf-ed5-phone">
-      <ShellPreview sh={sh} compact />
-      <TemplatePhone sheet={sheet} setSheet={setSheet} />
-    </main>
-    <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
-      {PHONE_TABS.map(([k, label, icon]) => (
-        <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{t(label)}</span></button>
-      ))}
-    </nav>
-  </>;
+  if (mode === 'template') {
+    // Words · Look · Sound · Format 탭은 makeit.tsx의 바닥 시트 (길이 · Details는 Format 안). Template 시트는 갤러리 쪽(TemplatePhone)
+    const miSheet = sheet === 'text' || sheet === 'style' || sheet === 'music' || sheet === 'format' ? sheet : null;
+    return <>
+      <main className="lf-mq-phone lf-ed5-phone">
+        <ShellPreview sh={sh} compact />
+        <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />
+      </main>
+      <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
+        {PHONE_TABS.map(([k, label, icon]) => (
+          <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{t(label)}</span></button>
+        ))}
+      </nav>
+      <MakeItSheet sheet={miSheet} setSheet={(v) => setSheet((v as TemplateSheet | null) ?? null)} />
+    </>;
+  }
   return <FinePhone sh={sh} />;
 }
 

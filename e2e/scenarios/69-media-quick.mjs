@@ -26,7 +26,13 @@ export default {
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const texts = (page) => page.locator('.lf-mq-preview__texts').innerText();
     const toEnd = async (page) => { await page.getByRole('slider', { name: 'Position in the video' }).focus(); await page.keyboard.press('End'); };
-    const story = (page) => page.getByRole('list', { name: 'Storyboard' }).innerText();
+    const story = (page) => page.getByTestId('scene-strip').innerText();
+    /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
+    const unfold = async (page, id) => {
+      const g = page.locator(`[data-testid="mi-${id}"]`);
+      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+      return g;
+    };
 
     // 1. 새 프로젝트 (Showcase → Cinematic Reveal) → 개요
     await p.goto(`${base}/studio/media/new`);
@@ -72,8 +78,9 @@ export default {
     await axe(p, 'dark quick');
     await shot(p, 'quick');
 
-    // 4. 작품 이름 고치기 → 미리보기 글자 · 자동 저장
+    // 4. 작품 이름 고치기 (Make it yours › Words) → 미리보기 글자 · 자동 저장
     const myTitle = `Moon Car ${RUN}`;
+    await unfold(p, 'words');
     await p.getByRole('textbox', { name: 'Work name' }).fill(myTitle);
     await saved(p);
     await toEnd(p);
@@ -110,6 +117,7 @@ export default {
     await saved(p);
 
     // 7. 내가 고른 배경은 템플릿을 바꿔도 남는다 → Undo는 그 전 모습 그대로
+    await unfold(p, 'look');
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
     await saved(p);
@@ -124,10 +132,12 @@ export default {
     await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).last().click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
     expect((await story(p)).includes('Orbit'), 'undo did not bring the scenes back after the second switch');
+    await unfold(p, 'words');
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was lost after the second undo');
     await saved(p);
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
+    await unfold(p, 'words');
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was not saved');
     expect(await p.getByRole('button', { name: 'Undo' }).isDisabled(), 'a fresh page should have nothing to undo');
 
@@ -153,15 +163,17 @@ export default {
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
     expect(await m.getByRole('link', { name: 'Export' }).isVisible(), 'no Export button on the phone');
-    await m.getByRole('button', { name: /^Aspect ratio/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Aspect ratio' }); await sheet.waitFor(); await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))); // 열리는 동안 색이 섞여 있다 — 끝난 뒤에 잰다
+    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Format' }).click();
+    const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor(); await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))); // 열리는 동안 색이 섞여 있다 — 끝난 뒤에 잰다
     const box = await sheet.boundingBox();
     expect(box && box.y + box.height >= 844 - 2, 'the phone editor is not a bottom sheet');
     for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the sheet is ${h}px tall`);
     await axe(m, 'phone quick sheet');
     await shot(m, 'phone-sheet');
+    // 비율은 휴대폰 시트의 모양 칩 (Format), 1:1로 바꾸고 닫는다 (Done)
     await sheet.getByRole('button', { name: /^1:1/ }).click();
     await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.waitFor({ state: 'detached' });
     await preview(m).and(m.locator('[data-template="cinematic-reveal"]')).waitFor();
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

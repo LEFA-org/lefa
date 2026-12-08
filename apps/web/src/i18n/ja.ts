@@ -94,3 +94,6 @@ Object.assign(ja, mediaD5Shell);
 // Media Lab D5 書き出しパネル
 import { mediaD5ExportPanel } from './ja/media-d5-exportpanel';
 Object.assign(ja, mediaD5ExportPanel);
+// Media Lab D5 Template 모드의 "Make it yours"
+import { mediaD5Makeit } from './ja/media-d5-makeit';
+Object.assign(ja, mediaD5Makeit);

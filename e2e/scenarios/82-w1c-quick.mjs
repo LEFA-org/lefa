@@ -1,7 +1,7 @@
-// Media Lab v2 · Quick Create 빈 곳 (W1C, MEDIA_LAB_V2): 내 작품(E2E Car)으로 프로젝트 → Quick Create →
-// 스토리보드: 장면 설정 열기 · 복제 · 지우기 · 더하기 · 길이 + · 카메라 프리셋, 되돌리기. 크기 글자: 모델에서 잰 값이 미리보기에 → 직접 넣기 · 단위 →
+// Media Lab v2 · Quick Create 빈 곳 (W1C, MEDIA_LAB_V2): 내 작품(E2E Car)으로 프로젝트 → 편집기(Template 모드) →
+// 장면 조작은 Fine-tune(더하기 · 복제 · 지우기 · 길이 — Template 모드의 장면 줄은 디자인상 보는 곳), 되돌리기. 크기 글자(Words): 모델에서 잰 값이 미리보기에 → 직접 넣기 · 단위 →
 // 비율 16:9로 바꾸면 글자가 안전영역 안 → "Blank" 목적(묻고 장면 하나로) · 되돌리기 → 새로 고쳐도 저장한 모습 → 편집기 Text 패널에서 같은 크기 · 입력 칸.
-// axe(다크, 심각 · 치명 0) · 휴대폰 390px: Scenes 시트, 누르는 자리 44px, 가로로 넘치지 않는다. 끝나면 프로젝트를 지운다
+// axe(다크, 심각 · 치명 0) · 휴대폰 390px(Scenes · Words 시트, 누르는 자리 44px, 가로로 넘치지 않는다). 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 
 const RUN = Date.now().toString(36);
@@ -21,11 +21,17 @@ export default {
     const h1 = (page) => page.getByRole('heading', { level: 1 });
     const preview = (page) => page.getByTestId('quick-preview');
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
-    const story = (page) => page.getByRole('list', { name: 'Storyboard' });
-    const scenes = async (page) => (await story(page).locator(':scope > li .lf-mq-story__scene b').allInnerTexts()).map((s) => s.replace(/^\d+\.\s*/, ''));
+    const story = (page) => page.getByTestId('scene-strip');
+    const scenes = async (page) => (await story(page).locator('[data-testid="strip-scene"]').evaluateAll((els) => els.map((e) => (e.querySelector('.lf-clamp1')?.textContent ?? '').replace(/^\d+\s*/, '').trim())));
     const total = async (page) => (await page.locator('.lf-mq-transport__time').innerText()).split('/')[1].split('·')[0].trim();
     const toEnd = async (page) => { await page.getByRole('slider', { name: 'Position in the video' }).focus(); await page.keyboard.press('End'); };
     const textsHave = (page, s) => page.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(x), s, { timeout: 8000 });
+    /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
+    const unfold = async (page, id) => {
+      const g = page.locator(`[data-testid="mi-${id}"]`);
+      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+      return g;
+    };
 
     // 1. 새 프로젝트 (E2E Car · Showcase → Cinematic Reveal · 9:16 · 20 s) → Quick Create
     await p.goto(`${base}/studio/media/new`);
@@ -50,38 +56,47 @@ export default {
     expect(JSON.stringify(await scenes(p)) === JSON.stringify(['Orbit', 'Assembly', 'Reveal']), `storyboard: ${await scenes(p)}`);
     expect(await total(p) === '0:20', `total ${await total(p)}`);
 
-    // 2. 스토리보드 (N4.4c): 장면 설정 열기 → 복제 → 4개 · 길이가 늘어남 → 복제본 지우기 → 장면 더하기 → 길이 + → 카메라 프리셋
-    await story(p).getByRole('button', { name: /^1\. Orbit/ }).click();
-    const settings = p.getByRole('group', { name: 'Settings for Orbit' });
-    await settings.waitFor();
-    await axe(p, 'dark quick · scene settings');
-    await shot(p, 'scene-settings');
-    await settings.getByRole('button', { name: 'Duplicate scene' }).click();
-    await p.waitForFunction(() => document.querySelectorAll('[aria-label="Storyboard"] > li').length === 4);
-    expect(JSON.stringify(await scenes(p)) === JSON.stringify(['Orbit', 'Orbit copy', 'Assembly', 'Reveal']), `after duplicate: ${await scenes(p)}`);
+    // 2. 장면 조작은 Fine-tune으로 (D5: Template 모드의 장면 줄은 보는 곳 — 디자인 ED01): 더하기 · 복제 · 지우기 · 길이. 같은 이력(되돌리기 한 단계)
+    await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Fine-tune' }).click();
+    await p.getByTestId('editor-preview').waitFor();
+    const tl = p.locator('.lf-mle-tl');
+    const lane = tl.getByRole('listbox', { name: 'Scenes' });
+    await lane.getByRole('option', { name: /Orbit/ }).first().waitFor();
+    const laneScene = async () => (await lane.getByRole('option').count());
+    await lane.getByRole('option', { name: /Orbit/ }).first().click();
+    await tl.getByRole('button', { name: 'Duplicate scene' }).click();
+    await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
+    expect(await laneScene() === 4, `after duplicate: ${await laneScene()}`);
     expect(await total(p) === '0:25', `total after duplicate ${await total(p)}`);
-    await story(p).getByRole('button', { name: /^2\. Orbit copy/ }).click();
-    await p.getByRole('group', { name: 'Settings for Orbit copy' }).getByRole('button', { name: 'Delete scene' }).click();
-    await p.waitForFunction(() => document.querySelectorAll('[aria-label="Storyboard"] > li').length === 3);
+    // 복제본 지우기: 고른 장면(Orbit copy)을 지운다
+    await tl.getByRole('button', { name: 'Duplicate scene' }).waitFor();
+    const options = lane.getByRole('option');
+    await options.nth(1).click();
+    await tl.getByRole('button', { name: 'Delete selected' }).click();
+    await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 3, { timeout: 15000 });
     // 지운 뒤에도 제목 · 창작자 글자는 마지막 장면에 남는다
-    await toEnd(p); await textsHave(p, 'E2E Car');
-    await p.getByRole('button', { name: 'Add scene' }).click();
-    await p.waitForFunction(() => document.querySelectorAll('[aria-label="Storyboard"] > li').length === 4);
-    expect((await scenes(p))[3] === 'Scene 4', `added: ${await scenes(p)}`);
-    const added = p.getByRole('group', { name: 'Settings for Scene 4' }); await added.waitFor(); // 새 장면의 설정이 열려 있다
-    await added.getByRole('button', { name: 'Longer' }).click();
-    await added.getByRole('button', { name: 'Longer' }).click();
-    await p.waitForFunction(() => document.querySelector('.lf-mq-transport__time')?.textContent.includes('/ 0:24'));
-    expect(await added.getByLabel('Seconds').inputValue() === '4', `scene length ${await added.getByLabel('Seconds').inputValue()}`);
-    await added.getByLabel('Camera').selectOption('top');
+    await p.getByTestId('editor-scrub').focus(); await p.keyboard.press('End');
+    await textsHave(p, 'E2E Car');
+    await tl.getByRole('button', { name: 'Add scene' }).click();
+    await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
+    // 더한 장면이 골라져 있고, 길이를 줄인다 (장면마다 0.5 s — D5의 길이 칩이 아닌 Inspector)
+    const inspector = p.locator('.lf-mle-inspector').getByTestId('panel-scene');
+    await inspector.getByLabel('Length').selectOption('5');
+    await p.waitForFunction(() => document.querySelector('.lf-mle-transport__time')?.textContent.includes('/ 0:25'), null, { timeout: 15000 });
     await saved(p);
-    // 되돌리기: 카메라 → 길이(한 단계로 묶임) → 더하기
-    for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Undo' }).first().click();
-    await p.waitForFunction(() => document.querySelectorAll('[aria-label="Storyboard"] > li').length === 3);
+    // 되돌리기: 길이 → 더하기 (이력 하나)
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
+    await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 3);
     expect(await total(p) === '0:20', `total after undo ${await total(p)}`);
     await saved(p);
+    // 다시 Template 모드로 (장면 줄에서 이름만 본다)
+    await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Template' }).click();
+    await preview(p).waitFor();
+    expect((await scenes(p)).length === 3, `after scene ops: ${await scenes(p)}`);
 
-    // 3. 크기 글자 (ML-019): 모델에서 잰 값 → 켜면 미리보기 끝에 나온다 → 직접 넣기 → 단위 바꾸기
+    // 3. 크기 글자 (ML-019, Make it yours › Words): 모델에서 잰 값 → 켜면 미리보기 끝에 나온다 → 직접 넣기 → 단위 바꾸기
+    await unfold(p, 'words');
     const size = p.getByTestId('size-input').first();
     await size.getByText(/^Measured from the 3D model: .+ cm\. Type it in to change it\.$/).waitFor();
     await p.getByRole('switch', { name: 'Size', exact: true }).click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
@@ -139,7 +154,7 @@ export default {
     await axe(p, 'dark editor · size text');
     await shot(p, 'editor-size');
 
-    // 8. 휴대폰 390px (MLM02): Scenes 줄 → 아래 시트, 누르는 자리 44px, 장면 더하기 · 가로로 넘치지 않는다
+    // 8. 휴대폰 390px (MLM02 · EDM): Scenes 줄 → 아래 시트, 누르는 자리 44px, 장면 더하기 · 가로로 넘치지 않는다. Text 줄은 Make it yours › Words 시트
     const storageState = await p.context().storageState();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
@@ -156,11 +171,12 @@ export default {
     await sheet.getByRole('button', { name: 'Add a scene after this one' }).click();
     await m.waitForFunction(() => document.querySelectorAll('[role="dialog"] [aria-label="Storyboard"] > li').length === 4);
     await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.waitFor({ state: 'detached' });
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    await m.getByRole('button', { name: /^Text/ }).click();
-    const tsheet = m.getByRole('dialog', { name: 'Text' }); await tsheet.waitFor(); await settle(m);
+    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Words' }).click();
+    const tsheet = m.getByRole('dialog', { name: 'Words' }); await tsheet.waitFor(); await settle(m);
     await tsheet.getByTestId('size-input').waitFor();
     for (const h of await tsheet.getByTestId('size-input').locator('input, select').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a size box on the phone is ${h}px tall`);
     await phone.close();

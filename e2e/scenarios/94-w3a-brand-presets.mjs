@@ -170,9 +170,14 @@ export default {
       await q.getByRole('button', { name: 'Redo' }).click();
       await saved(q);
 
-      // 6. Quick Create: "Show in the video"의 브랜드 줄
-      await q.goto(`${base}${project}/quick`); await q.getByTestId('quick-media').waitFor({ timeout: 20000 });
-      const quickBrand = q.locator('.lf-mq-side').getByTestId('brand-apply');
+      // 6. Quick Create: "Make it yours › Look"의 브랜드 줄 (사진 줄은 Details 안 — D5)
+      await q.goto(`${base}${project}/quick`);
+      const look94 = q.locator('[data-testid="mi-look"]');
+      if ((await look94.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await look94.locator('[data-testid$="-toggle"]').click();
+      const details94 = q.locator('[data-testid="mi-details"]');
+      if ((await details94.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await details94.locator('[data-testid$="-toggle"]').click();
+      await q.getByTestId('quick-media').first().waitFor({ timeout: 20000 });
+      const quickBrand = q.locator('.lf-mi').getByTestId('brand-apply');
       await quickBrand.waitFor();
       expect((await quickBrand.getByTestId('brand-pick').inputValue()) === preset.id, 'Quick Create does not pick the brand in use');
       await axe(q, 'dark quick with brand row');

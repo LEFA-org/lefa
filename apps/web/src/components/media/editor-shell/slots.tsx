@@ -45,29 +45,8 @@ export function TemplateGallery({ sh }: SlotProps) {
   );
 }
 
-/** 오른쪽 360: "Make it yours" (2단계: Words · Look · Sound · Format · Details 다섯 묶음). 맨 아래 Fine-tune으로 */
-export function MakeItYours({ sh }: SlotProps) {
-  const { t, s, setMode } = sh;
-  return (
-    <aside className="lf-ed5-col lf-ed5-col--right lf-mq-side lf-mq-side--right" aria-label={t('Content')}>
-      <h2 className="lf-mq-h">{t('Content')}</h2>
-      <Content />
-      {hasModelScene(s) && <><h2 className="lf-mq-h" id="mq-front">{t('Which side is the front?')}</h2><Front /></>}
-      <h2 className="lf-mq-h">{t('Show in the video')}</h2>
-      <TextFields />
-      <h2 className="lf-mq-h">{t('Background')}</h2>
-      <Backgrounds />
-      <h2 className="lf-mq-h">{t('Music')}</h2>
-      <MusicPicker />
-      <h2 className="lf-mq-h">{t('Storyboard')}</h2>
-      <StoryboardPart />
-      <div className="lf-ed5-fine">
-        <Button variant="secondary" size="lg" fullWidth leadingIcon={<SlidersHorizontal size={16} />} onClick={() => setMode('fine')} data-testid="to-fine-tune">{t('Fine-tune')}</Button>
-        <span className="lf-caption">{t('Timeline, camera keyframes, the model and each text clip.')}</span>
-      </div>
-    </aside>
-  );
-}
+/** 오른쪽 360: "Make it yours" (2단계: Words · Look · Sound · Format · Details 다섯 묶음). 맨 아래 Fine-tune으로 — 내용은 makeit.tsx */
+export { MakeItYours } from './makeit';
 
 /** 장면 그림: 내보내기와 같은 그리기(scene-render renderSamples)로 장면 가운데 프레임을 작게. 스냅샷이 바뀌면 잠깐 기다렸다가 다시 — 그리는 동안은 자리 표시 */
 function useSceneThumbs(sh: Shell, on: boolean): Record<string, string> {

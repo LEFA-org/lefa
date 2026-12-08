@@ -21,6 +21,12 @@ export default {
     const preview = (page) => page.getByTestId('quick-preview');
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const picker = (page) => page.getByRole('group', { name: 'Which side is the front?' });
+    /** D5: 정면은 Make it yours › Details 안에 있다 (결정 3) */
+    const unfoldDetails = async (page) => {
+      const g = page.locator('[data-testid="mi-details"]');
+      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+      return g;
+    };
     const front = (page) => page.getByTestId('front-picker').first().getAttribute('data-front');
     /** 미리보기 그림의 해시 — 같은 값이 세 번 연속(약 0.6초) 나오면 다 그린 것으로 본다. not이 있으면 그것과 다를 때까지 */
     const still = async (page, not = null) => page.waitForFunction((avoid) => {
@@ -54,7 +60,8 @@ export default {
     await p.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover'), null, { timeout: 60000 }); // 3D 모델을 다 불러온 뒤
     await p.keyboard.press('Home'); await atStart(p); // 편집기는 작품 이름이 보이는 프레임에서 열린다 (D5) — 처음으로
 
-    // 2. 고르기 전: Front가 골라져 있다 (예전 시작 각도)
+    // 2. 고르기 전: Front가 골라져 있다 (예전 시작 각도) — Make it yours › Details
+    await unfoldDetails(p);
     await picker(p).waitFor();
     expect(await front(p) === 'front', `the picker starts on ${await front(p)}`);
     expect(await picker(p).getByRole('button', { name: 'Front' }).getAttribute('aria-pressed') === 'true', 'Front is not pressed');
@@ -81,8 +88,10 @@ export default {
     expect(hUndo !== hBack, 'undo did not turn the preview back');
     await saved(p);
 
-    // 5. 새로 고쳐도 Right
-    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await picker(p).waitFor();
+    // 5. 새로 고쳐도 Right (그리고 기억한 묶음 — Details —이 열려 있다)
+    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await preview(p).waitFor();
+    await unfoldDetails(p);
+    await picker(p).waitFor();
     expect(await front(p) === 'right', `after reload the front is ${await front(p)}`);
     expect(await picker(p).getByRole('button', { name: 'Right' }).getAttribute('aria-pressed') === 'true', 'Right is not pressed after reload');
 
@@ -114,7 +123,7 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await picker(l).waitFor();
+    await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await preview(l).waitFor(); await unfoldDetails(l); await picker(l).waitFor();
     await axe(l, 'light quick');
     await light.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
