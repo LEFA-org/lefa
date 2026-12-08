@@ -100,3 +100,4 @@ Object.assign(ja, mediaD5Makeit);
 // Media Lab D5 テンプレートギャラリー
 import { mediaD5Gallery } from './ja/media-d5-gallery';
 Object.assign(ja, mediaD5Gallery);
+Object.assign(ja, { 'Media Lab': 'メディアラボ' });

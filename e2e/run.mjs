@@ -71,6 +71,8 @@ ORDER.push('111-export-panel'); Object.assign(NEEDS, { '111-export-panel': ['03-
 ORDER.push('112-template-gallery'); Object.assign(NEEDS, { '112-template-gallery': ['03-signup', '10-upload-publish'] });
 // Media Lab D5: Template 모드의 "Make it yours" (ED01 · ED02 · ED03 · EDM02/03)
 ORDER.push('113-make-it-yours'); Object.assign(NEEDS, { '113-make-it-yours': ['03-signup', '10-upload-publish'] });
+// 남은 영어 점검: 한국어 쿠키로 미디어 화면을 돌고 라틴 문자열을 뽑는다 (ko 카탈로그 안내막대)
+ORDER.push('117-ko-words'); Object.assign(NEEDS, { '117-ko-words': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
