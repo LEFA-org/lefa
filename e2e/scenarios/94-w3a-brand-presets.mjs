@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
+import { openExport, startExport } from '../export-panel.mjs';
 
 export default {
   name: 'Media Lab v2 brand presets: make one, start a project with it, apply it in the editor without overwriting changes, see it in a still, delete it',
@@ -177,11 +178,9 @@ export default {
       await axe(q, 'dark quick with brand row');
 
       // 7. 스틸 PNG (마지막 장면 · 8 s): 오른쪽 위 초록 로고 · 위쪽에 끝맺는 말의 벽돌색 글자
-      await q.goto(`${base}${project}/export?kind=image&frame=250`); await h1(q).filter({ hasText: 'Export' }).waitFor();
-      await q.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+      await openExport(q, base, project, 'kind=image&frame=250');
       await q.getByRole('radio', { name: 'PNG' }).click();
-      await q.getByTestId('export-start').click();
-      await q.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+      await startExport(q);
       await q.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
       const px = await q.getByTestId('export-result').evaluate(async (img) => {
         await img.decode(); const W = img.naturalWidth, H = img.naturalHeight;

@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
+import { openExport, startExport } from '../export-panel.mjs';
 
 // 헤드리스 브라우저(HeadlessChrome)는 봇으로 보고 세지 않는다 — 창작자는 보통 Chrome 문자열로
 const RUN = Date.now().toString(36);
@@ -99,13 +100,10 @@ export default {
     await q.getByRole('button', { name: 'Pause' }).click().catch(() => undefined);
 
     // 6. PNG 내보내기 → 요청 · 성공 (서버가 작업 상태가 바뀔 때 남긴다)
-    await q.goto(`${base}${project}/export?kind=image`); await h1(q).filter({ hasText: 'Export' }).waitFor();
-    await q.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(q, base, project, 'kind=image');
     await q.getByRole('radio', { name: 'PNG' }).click();
-    await q.getByTestId('export-start').click();
-    await q.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    const jobId = await startExport(q);
     await q.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
-    const jobId = /exports\/([0-9a-f-]{36})/.exec(q.url())[1];
 
     // 7. DB: 이 계정의 Media Lab 이벤트 — 순서 · 보충 · 기기 묶음, 원문 없음
     const rows = sqlRun(`select kind || ':' || coalesce(detail, '') || ':' || coalesce(target_kind, '') || ':' || coalesce(client, '') || ':' || coalesce(link_id::text, '') from analytics_events where owner_id = '${uid}' order by id`).split('\n');

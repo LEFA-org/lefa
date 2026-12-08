@@ -91,3 +91,6 @@ Object.assign(ja, mediaD5Engine);
 // Media Lab エディター1画面 (D5 シェル)
 import { mediaD5Shell } from './ja/media-d5-shell';
 Object.assign(ja, mediaD5Shell);
+// Media Lab D5 書き出しパネル
+import { mediaD5ExportPanel } from './ja/media-d5-exportpanel';
+Object.assign(ja, mediaD5ExportPanel);

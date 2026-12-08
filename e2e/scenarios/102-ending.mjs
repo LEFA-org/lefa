@@ -7,6 +7,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { publishProject } from '../lib.mjs';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
@@ -121,14 +122,11 @@ export default {
 
     // 5. 마지막 프레임 스틸 PNG — 모델이 가장자리에 닿지 않는다(잘리지 않았다), 가운데에는 모델이 있다
     const project = `/studio/media/projects/${id}`;
-    await p.goto(`${base}${project}/export?kind=image&frame=${wide.last}`);
-    await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project, `kind=image&frame=${wide.last}`);
     const checks = await p.getByTestId('export-checks').innerText();
     expect(!/covers the model/.test(checks), `the export checks warn about text over the model: ${checks}`);
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const px = await p.getByTestId('export-result').evaluate(async (el, bg) => {
       await el.decode();

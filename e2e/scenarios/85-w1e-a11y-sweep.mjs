@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { build } from 'esbuild';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -171,13 +172,10 @@ export default {
     checkTrail('overview', trail5);
 
     // 결과 화면이 있게: 스틸 PNG 하나 (68과 같은 길)
-    await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project); // D5: 편집기 위 내보내기 패널
     await p.getByRole('radio', { name: 'Still image' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    const jobId = await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 120000 });
-    const jobId = /exports\/([0-9a-f-]{36})$/.exec(p.url())[1];
 
     // ── 3. axe 훑기
     const slugs = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light'];

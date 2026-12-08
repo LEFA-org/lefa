@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { decode, encode } from '../../apps/api/src/wire.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -102,15 +103,14 @@ export default {
     await p.waitForFunction(() => document.querySelector('[data-testid=editor-preview]')?.textContent?.replace(/\s+/g, '').includes('<imgsrc=x'), null, { timeout: 10000 });
     await noScript(p, 'editor preview');
 
-    // ── 3. 사진만으로 MP4 (1:1 · 720p · 24 fps · 10 s)
-    await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
+    // ── 3. 사진만으로 MP4 (1:1 · 720p · 24 fps · 10 s) — D5: 편집기 위 내보내기 패널
+    await openExport(p, base, project); await settled(p);
     const checks = await p.getByTestId('export-checks').innerText();
     // 망가진 두 파일은 장면이 쓰지 않으므로 막지 않는다
     expect(!(await p.getByTestId('export-start').isDisabled()), `broken unused files block the export: ${checks}`);
     await p.getByRole('radio', { name: '720p' }).click();
     await p.getByRole('radio', { name: '24 fps' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByTestId('export-download').click()]);
     const bytes = new Uint8Array(await readFile(await d.path()));
@@ -128,17 +128,15 @@ export default {
     await noScript(p, 'job');
 
     // ── 4. 링크 만료: 그리는 동안 사진 주소가 404 → 원인과 Try again → 주소가 돌아오면 된다
-    await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
+    await openExport(p, base, project); await settled(p);
     await p.getByRole('radio', { name: 'Still image' }).click();
     await p.route('**/files/media/**', (r) => r.fulfill({ status: 404, body: 'Not found' }));
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
-    const failedJob = p.url();
+    const failedJob = await startExport(p);
     await p.getByRole('alert').filter({ hasText: /no longer available/ }).waitFor({ timeout: 60000 });
-    expect((await p.locator('main').innerText()).includes('Error code: EXPIRED_ASSET'), 'the failure does not name the expired file');
+    expect((await p.getByTestId('export-panel').innerText()).includes('Error code: EXPIRED_ASSET'), 'the failure does not name the expired file');
     await p.unroute('**/files/media/**');
     await p.getByTestId('export-retry').click();
-    await p.waitForURL((u) => /\/exports\/[0-9a-f-]{36}$/.test(u.pathname) && !failedJob.endsWith(u.pathname));
+    await p.waitForFunction((prev) => { const j = document.querySelector('[data-testid=export-panel] [role=dialog]')?.getAttribute('data-job'); return j && j !== prev; }, failedJob, { timeout: 30000 });
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 120000 });
 
     // ── 4b. 인코딩 미지원 (J-05 · ML-026 "미지원 환경은 명확한 차단"): 영상 인코더가 없는 브라우저는 시작 전에 막고 스틸을 권한다 — 스틸은 된다
@@ -146,7 +144,7 @@ export default {
     await old.addCookies([{ name: 'lefa_session', value: session, url: base }]);
     await old.addInitScript(() => { delete window.VideoEncoder; delete window.MediaRecorder; });
     const o = ready(await old.newPage());
-    await o.goto(`${base}${project}/export`); await h1(o).filter({ hasText: 'Export' }).waitFor(); await settled(o);
+    await openExport(o, base, project); await settled(o);
     const noVideo = await o.getByTestId('export-checks').innerText();
     expect(noVideo.includes('This browser can’t make videos'), `no encoder, but the checks say: ${noVideo}`);
     expect(await o.getByTestId('export-start').isDisabled(), 'a video can be started without an encoder');

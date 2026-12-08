@@ -91,3 +91,6 @@ Object.assign(ko, mediaD5Engine);
 // Media Lab 편집기 한 화면 (D5 껍데기)
 import { mediaD5Shell } from './ko/media-d5-shell';
 Object.assign(ko, mediaD5Shell);
+// Media Lab D5 내보내기 패널
+import { mediaD5ExportPanel } from './ko/media-d5-exportpanel';
+Object.assign(ko, mediaD5ExportPanel);

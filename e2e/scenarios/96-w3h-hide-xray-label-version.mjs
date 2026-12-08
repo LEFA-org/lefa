@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { editorTab } from '../lib.mjs';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -149,11 +150,9 @@ export default {
     await saved();
 
     // 6. 그 프레임(50)의 스틸: 선 끝 점과 선 가운데가 미리보기와 같은 자리에 라벨 색으로
-    await p.goto(`${base}${project}/export?kind=image&frame=50`); await h1().filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project, 'kind=image&frame=50');
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const mid = { x: (lead.x1 + lead.x2) / 2 / box.width, y: (lead.y1 + lead.y2) / 2 / box.height };
