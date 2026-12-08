@@ -49,8 +49,14 @@ export default {
       })));
       return { last, texts, model: box(await el.getAttribute('data-model-box')), safe: box(await el.getAttribute('data-safe-box')), scene: await el.getAttribute('data-scene') };
     };
-    const workName = async () => p.getByRole('textbox', { name: 'Work name' }).inputValue();
-    const creator = async () => p.getByRole('textbox', { name: 'Creator name' }).inputValue();
+    /** D5: 이름 칸은 "Make it yours › Words" 안에 있다 — 읽을 때 편다 */
+    const unfoldWords = async () => {
+      const g = p.locator('[data-testid="mi-words"]');
+      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+      return g;
+    };
+    const workName = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Work name' }).inputValue(); };
+    const creator = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Creator name' }).inputValue(); };
 
     /** 엔딩 카드 점검: 이름 · 만든 이 · 주소 줄 하나, 겹치지 않고, 안전영역 안, 주소가 잘리지 않는다 */
     const checkCard = async (label) => {
@@ -97,7 +103,8 @@ export default {
       await page.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
     };
     await openQuick();
-    // 스틸에서 모델 픽셀을 가려내려고 무늬 없는 Warm paper
+    // 스틸에서 모델 픽셀을 가려내려고 무늬 없는 Warm paper (Make it yours › Look)
+    await p.locator('[data-testid="mi-look-toggle"]').click();
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
     await saved(p);
 

@@ -1,0 +1,338 @@
+// Template 모드의 오른쪽 360: "Make it yours" (D5 ED01 · ED02 Look 펼침 · ED03 Words 펼침 · EDM02/03 폰 시트).
+// 접히는 다섯 묶음 (Words · Look · Sound · Format · Details) + 위의 모델 카드 + 아래 Fine-tune 단추.
+// 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
+// 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setVisualBuild.
+import { Box as BoxIcon, ChevronDown, Crosshair, Layers, Music, Palette, RectangleHorizontal, Stamp, Type } from 'lucide-react';
+import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
+import { NumberField } from '@/components/media/editor/fields';
+import Link from '@/components/Link';
+import { QuickMedia } from '@/components/media/quick/QuickMedia';
+import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
+import { AspectPicker, Front, LengthPicker, Spots, VisualBuild } from './template-parts';
+import { BrandApply } from '@/components/media/BrandApply';
+import { StylePicker } from '@/components/media/StylePicker';
+import { AssetUploadButton, useAssetUpload } from '@/components/media/AssetUpload';
+import { textFormatter } from '@/lib/media/text-format';
+import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
+import { versionSwitchable } from '@/lib/media/model-version';
+import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
+import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
+import { addElement, detailSlots, findTemplate, hasManualSize, modelSize, sizeUnitOf, backgroundScope, type MediaBackground } from '@api/lib/media-scene';
+import { QUICK_BINDINGS, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
+import { findStyle, styleOf } from '@api/lib/media-scene/style';
+import { useShellContext, type Shell } from './useShell';
+import '@/styles/media-d5-makeit.css';
+import '@/styles/media-quick.css';
+
+/** 디자인 ED02의 스와치 순서 (어두운 → 밝은 → 투명). Sunny 포함 */
+const SWATCHES: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sky', 'sunny', 'transparent'];
+const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Parts count', dimensions: 'Size' };
+
+/** Template 모드의 묶음. id는 localStorage의 기억 값이기도 하다 */
+const GROUPS = ['words', 'look', 'sound', 'format', 'details'] as const;
+type GroupId = (typeof GROUPS)[number];
+const OPEN_KEY = 'lefa-makeit-open';
+
+/** 펼친 묶음을 기억했다 돌려준다 (비공개 모드 등에서는 기억하지 않는다) */
+function rememberedOpen(): GroupId | null {
+  try { const v = localStorage.getItem(OPEN_KEY); return (GROUPS as readonly string[]).includes(v ?? '') ? (v as GroupId) : null; } catch { return null; }
+}
+function rememberOpen(id: GroupId | null) {
+  try { if (id) localStorage.setItem(OPEN_KEY, id); else localStorage.removeItem(OPEN_KEY); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
+}
+
+/** 오른쪽 360 (데스크톱) — ED01 */
+export function MakeItYours({ sh }: { sh: Shell }) {
+  const { t, setMode } = sh;
+  const [open, setOpen] = useState<GroupId | null>(rememberedOpen);
+  const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(next); setOpen(next); };
+  return (
+    <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
+      <div className="lf-mi-head">
+        <h2>{t('Make it yours')}</h2>
+        <p className="lf-caption">{t('Changes show in the preview right away.')}</p>
+      </div>
+      <ModelCard />
+      {GROUPS.map((id) => <Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
+      <div className="lf-ed5-fine">
+        <Button variant="secondary" size="lg" fullWidth onClick={() => setMode('fine')} data-testid="to-fine-tune">{t('Fine-tune')}</Button>
+        <span className="lf-caption">{t('Timeline, camera keyframes, the model and each text clip.')}</span>
+      </div>
+    </aside>
+  );
+}
+
+/** 모델 카드 (ED01): 모델 · 버전 · "Change" = 개요의 "Use another version" (샘플 · 올린 파일 모델은 그 화면이 없어서 뺀다) */
+function ModelCard() {
+  const { t, p } = useShellContext();
+  if (!p.model) return null;
+  const m = p.model;
+  return (
+    <div className="lf-mi-card">
+      <span className="lf-mi-card__icon" aria-hidden><BoxIcon size={18} /></span>
+      <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
+        <b className="lf-clamp1">{m.title}</b>
+        <span className="lf-caption">{[m.version ? t('3D model v{n}', { n: m.version }) : t('3D model'), t('read-only copy')].join(' · ')}</span>
+      </span>
+      {versionSwitchable(p) && <Link className="lf-mi-card__change" href={`/studio/media/projects/${p.id}/model`} data-testid="mi-change-model">{t('Change')}</Link>}
+    </div>
+  );
+}
+
+/** 접히는 묶음 하나. 닫혀 있으면 머리글(누르는 단추)에 지금 값 한 줄, 펼치면 내용 */
+function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boolean; onToggle: () => void }) {
+  const { t } = sh;
+  const title = { words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
+  const ICON = { words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
+  const summary = groupSummary[id](sh);
+  const bodyId = `mi-${id}-body`;
+  return (
+    <section className="lf-mi-group" data-testid={`mi-${id}`} data-open={open || undefined}>
+      <button type="button" className="lf-mi-group__head" aria-expanded={open} aria-controls={open ? bodyId : undefined} data-testid={`mi-${id}-toggle`} onClick={onToggle}>
+        <span className="lf-mi-group__icon" aria-hidden>{ICON}</span>
+        <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
+          <span className="lf-mi-group__t">{title}</span>
+          {summary && <span className="lf-mi-group__sum" title={summary}><span className="lf-clamp1">{summary}</span></span>}
+        </span>
+        <span className="lf-mi-group__chev" aria-hidden><ChevronDown size={20} /></span>
+      </button>
+      {open && <div id={bodyId} className="lf-mi-group__body">{groupBody[id](sh, bodyId)}</div>}
+    </section>
+  );
+}
+
+type MiBody = (sh: Shell, id: string) => ReactNode;
+
+const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
+  /** ED01: "Gingerbread House · Lefa Samples · 1,461 parts" — 켜 둔 정보의 값만 */
+  words: ({ t, s, p, bounds }) => {
+    const shown = shownBindings(s);
+    const fmt = textFormatter(t);
+    const parts = p.model?.parts ?? s.work.partCount;
+    const measured = bounds ? modelSize(bounds, sizeUnitOf(s.work)) : null;
+    const size = hasManualSize(s.work.dimensions) ? s.work.dimensions : measured;
+    const one = (b: QuickBinding) => {
+      if (!shown[b]) return null;
+      if (b === 'title') return s.work.title;
+      if (b === 'creator') return s.work.creator;
+      if (b === 'part-count') return parts ? t('{n} parts', { n: t.num(parts) }) : null;
+      return size ? fmt({ binding: 'dimensions', ...size }) : null;
+    };
+    return QUICK_BINDINGS.map(one).filter((x): x is string => !!x).join(' · ') || t('None');
+  },
+  look: ({ t, s }) => {
+    const scope = backgroundScope(s);
+    const bg = scope.project ?? scope.base ?? 'studio_dark';
+    return `${t(findStyle(styleOf(s))?.name ?? 'None')} · ${t(BG_NAME[bg])}`;
+  },
+  sound: ({ t, s, files }) => { const m = musicOf(s); return m ? files[m]?.name || t('Music') : t('No music'); },
+  format: ({ t, s }) => {
+    const n = lengthSeconds(s);
+    const tpl = findTemplate(s.templateSlug ?? '');
+    const len = tpl && tpl.durationS === n ? t('{n} s (template length)', { n }) : t('{n} s', { n });
+    return `${s.aspect} · ${len}`;
+  },
+  details: ({ t, s }) => {
+    const spots = detailSlots(s).length;
+    const model = s.scenes.some((sc) => sc.kind === 'model');
+    const bits = [spots > 0 ? t('{n} detail spots', { n: spots }) : null, model ? t('front side set') : null].filter((x): x is string => !!x);
+    return bits.join(' · ') || t('Photos, a logo or other details.');
+  },
+};
+
+const groupBody: Record<GroupId, MiBody> = {
+  words: (sh, id) => <WordsBody sh={sh} id={id} />,
+  look: (sh, id) => <LookBody sh={sh} id={id} />,
+  sound: (sh, id) => <SoundBody sh={sh} id={id} />,
+  format: (sh) => <FormatBody sh={sh} />,
+  details: (sh) => <DetailsBody sh={sh} />,
+};
+
+/* ── Words (ED03 · EDM02): 작품 이름 · 만든 이 (스위치 + 칸) · 부품 수 · 크기 · 직접 쓴 문구는 Fine-tune에서 */
+
+function WordsBody({ sh }: { sh: Shell; id: string }) {
+  const { t, s, p, edit, setMode, setTab, bounds } = sh;
+  const shown = shownBindings(s);
+  const has = { title: !!s.work.title, creator: !!s.work.creator, 'part-count': !!s.work.partCount, dimensions: sizeSource(s, bounds) !== 'none' } satisfies Record<QuickBinding, boolean>;
+  const onSwitch = (b: QuickBinding) => (e: ChangeEvent<HTMLInputElement>) => { edit((x) => setShown(x, b, e.currentTarget.checked)); };
+  return (
+    <div className="lf-mi-words">
+      {(['title', 'creator'] as const).map((b) => (
+        <div key={b} className="lf-mi-words__field">
+          <Switch label={t(BINDING_NAME[b])} checked={shown[b]} onChange={onSwitch(b)} />
+          {shown[b] && <Input aria-label={t(BINDING_NAME[b])} value={(b === 'title' ? s.work.title : s.work.creator) ?? ''} maxLength={120} size="md"
+            onChange={(e) => { const v = e.currentTarget.value; edit((x) => setWork(x, b === 'title' ? { title: v } : { creator: v }), b === 'title' ? 'work-title' : 'work-creator'); }} />}
+          {shown[b] && !has[b] && <span className="lf-caption">{t('Empty. Type it in above to show it.')}</span>}
+        </div>
+      ))}
+      <div className="lf-mi-row">
+        <Switch label={t('Parts count')} checked={shown['part-count']} onChange={onSwitch('part-count')} />
+        {(p.model?.parts ?? s.work.partCount) ? <span className="lf-caption">{t('{n} parts', { n: t.num(p.model?.parts ?? s.work.partCount!) })}</span> : null}
+      </div>
+      <div className="lf-mi-words__field">
+        <div className="lf-mi-row"><Switch label={t('Size')} checked={shown.dimensions} onChange={onSwitch('dimensions')} /></div>
+        {shown.dimensions && <SizeInput s={s} bounds={bounds} edit={edit} />}
+      </div>
+      <p className="lf-caption lf-mi-note">{t('These words change this video only. Your work page keeps its own name.')}</p>
+      <div>
+        <Button size="sm" variant="ghost" leadingIcon={<Type size={14} />} onClick={() => { setMode('fine'); setTab('text'); }} data-testid="mi-add-words">{t('Add your own words in Fine-tune')}</Button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Look (ED02 · EDM03): 스타일(제안 · 설명) · 배경 스와치 + 범위 · 브랜드 프리셋 */
+
+function LookBody({ sh }: { sh: Shell; id: string }) {
+  const { t, s, style, suggested, ed, edit } = sh;
+  const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
+  const styleId = `${uid}-style`; const bgId = `${uid}-bg`;
+  const scope = backgroundScope(s);
+  const scopeLine = scope.project ? t('All scenes') : t('{n} scenes differ', { n: scope.overrides.length });
+  const now = scope.project ?? scope.base ?? 'studio_dark';
+  return (
+    <div className="lf-mi-look">
+      <span className="lf-mi-rowhead" id={styleId}>
+        <span className="lf-mi-label">{t('Style')}</span>
+        <span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span>
+      </span>
+      <StylePicker snapshot={s} suggested={suggested} onPick={style.pick} labelledBy={styleId} />
+      <span className="lf-mi-rowhead" id={bgId}>
+        <span className="lf-mi-label">{t('Background')}</span>
+        <span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span>
+      </span>
+      <div className="lf-mi-swatches" role="radiogroup" aria-label={t('Background')} aria-labelledby={bgId} data-testid="mi-backgrounds">
+        {SWATCHES.map((b) => (
+          <button key={b} type="button" role="radio" aria-checked={now === b} aria-label={t(BG_NAME[b])} title={t(BG_NAME[b])}
+            className="lf-mi-swatch" style={{ background: BACKGROUNDS[b].swatch }} data-bg={b}
+            onClick={() => edit((x) => setBackground(x, b))} />
+        ))}
+      </div>
+      <span className="lf-caption" data-testid="mi-bg-scope">{t(BG_NAME[now])} · {scopeLine}</span>
+      <BrandApply snapshot={s} run={(f) => ed.apply(f)} />
+    </div>
+  );
+}
+
+/* ── Sound (ED05의 Sound 블록): No music / My file / Music files + 권리 안내 + 현재 음악(이름 · 빼기 · 음량) */
+
+function SoundBody({ sh }: { sh: Shell; id: string }) {
+  const { t, s, p, files, edit, panelDispatch } = sh;
+  const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
+  const [pane, setPane] = useState<'mine' | 'files' | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const { busy, upload } = useAssetUpload(p.id, { only: 'audio', onAdded: (added) => { const a = added[0]; if (a) edit((x) => setMusic(x, a.id)); } });
+  const musicId = musicOf(s);
+  const list = Object.entries(files).filter(([, f]) => f.kind === 'audio');
+  const seg = musicId ? (pane ?? 'files') : (pane ?? 'none');
+  const track = s.tracks.find((x) => x.type === 'audio' && x.clips.length > 0);
+  const clip = track?.clips[0];
+  const full = list.length >= AUDIO_PER_PROJECT;
+  return (
+    <div className="lf-mi-sound">
+      <SegmentedControl<'none' | 'mine' | 'files'> aria-label={t('Sound')} size="md" fullWidth value={seg}
+        options={[{ value: 'none', label: t('No music') }, { value: 'mine', label: t('My file') }, { value: 'files', label: t('Music files') }]}
+        onValueChange={(v) => { if (v === 'none') { if (musicId) edit((x) => setMusic(x, null)); setPane(null); } else setPane(v === 'mine' ? 'mine' : 'files'); }} />
+      {musicId && clip && track && (
+        <>
+          <div className="lf-mi-now" data-testid="mi-music-now">
+            <Music size={16} aria-hidden />
+            <span className="lf-clamp1" style={{ minWidth: 0 }}>{files[musicId]?.name || t('Music')}</span>
+            <Button size="sm" variant="ghost" onClick={() => { edit((x) => setMusic(x, null)); setPane(null); }} data-testid="mi-music-remove">{t('Take this music out')}</Button>
+          </div>
+          <div className="lf-mi-row">
+            <label htmlFor={`${uid}-vol`}>{t('Volume')}</label>
+            <NumberField id={`${uid}-vol`} value={Math.round(clip.audioGain * 100)} min={0} max={AUDIO_EDIT_CONFIG.maxVolumePct} step={5} unit="%" testId="mi-volume"
+              onCommit={(n) => { panelDispatch({ type: 'update-clip', clipId: clip.id, patch: { audioGain: n / 100 }, coalesceKey: `mi-volume:${clip.id}` }); }} />
+          </div>
+        </>
+      )}
+      {pane === 'mine' && (
+        <div className="lf-stack" style={{ gap: 6 }}>
+          <Button size="md" variant="secondary" leadingIcon={<Music size={14} />} loading={busy} disabled={full} onClick={() => picker.current?.click()} data-testid="mi-music-upload">{t('Add a music file')}</Button>
+          <input ref={picker} type="file" accept={AUDIO_ACCEPT} multiple hidden data-testid="mi-music-file"
+            onChange={(e) => { const l = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void upload(l.slice(0, AUDIO_PER_PROJECT - list.length)); }} />
+          <p className="lf-caption">{full ? t(AUDIO_FULL, { n: AUDIO_PER_PROJECT }) : t(AUDIO_NOTE, { mb: AUDIO_MAX_MB, n: AUDIO_PER_PROJECT })}</p>
+        </div>
+      )}
+      {pane === 'files' && (list.length
+        ? (
+          <ul className="lf-mi-list" aria-label={t('Music files')} data-testid="mi-music-list">
+            {list.map(([aid, f]) => (
+              <li key={aid}>
+                <button type="button" className="lf-mi-list__item" aria-pressed={aid === musicId} data-testid="mi-music-item"
+                  onClick={() => { if (aid !== musicId) edit((x) => setMusic(x, aid)); }}>
+                  <Music size={16} aria-hidden /><span className="lf-clamp1" style={{ minWidth: 0 }}>{f.name || t('Music')}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="lf-caption">{t('No music in this project yet.')}</p>)}
+      <p className="lf-caption">{t('Only use music you own or have permission to use. You confirm this when you export.')}{' '}
+        <Link href="/terms">{t('Read the rules')}</Link></p>
+    </div>
+  );
+}
+
+/* ── Format (ED01): 길이 칩만 — 비율은 미리보기 아래 한 곳 (결정 2) */
+
+function FormatBody({ sh }: { sh: Shell; id?: string }) {
+  const { t } = sh;
+  return (
+    <div className="lf-mi-format">
+      <span className="lf-mi-label">{t('Length')}</span>
+      <LengthPicker />
+    </div>
+  );
+}
+
+/* ── Details (ED04): 디테일 칸 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고 */
+
+function DetailsBody({ sh }: { sh: Shell; id?: string }) {
+  const { t, p } = sh;
+  const logo = p.assets.find((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ?? null;
+  return (
+    <div className="lf-mi-details">
+      <Spots />
+      <Front compact />
+      <VisualBuild />
+      <QuickMedia projectId={p.id} files={sh.files} q={sh.ed} />
+      <LogoBit logo={logo} />
+      {!logo && <p className="lf-caption">{t('Your logo sits over the video. Add one, or use a brand preset above.')}</p>}
+    </div>
+  );
+}
+
+/** 로고 올리기 (Elements와 같은 액션): 올리면 영상 위 오른쪽 위로 얹는다. 이미 있으면 "Add your logo" */
+function LogoBit({ logo }: { logo: { id: string } | null }) {
+  const { t, s, p, panelDispatch, ed } = useShellContext();
+  const add = (assetId: string) => {
+    const r = addElement(s, { assetId, name: 'Logo', position: 'top-right' });
+    if (r.ok) { panelDispatch({ type: 'replace', snapshot: r.snapshot }); if (r.clipId && r.trackId) ed.select({ kind: 'clip', id: r.clipId, trackId: r.trackId }); }
+  };
+  if (logo) return <Button size="sm" variant="secondary" leadingIcon={<Stamp size={14} />} onClick={() => add(logo.id)} data-testid="mi-add-logo">{t('Add your logo')}</Button>;
+  return <AssetUploadButton projectId={p.id} label={t('Upload a logo')} logo icon={<Stamp size={14} />} testId="mi-upload-logo"
+    onAdded={(added) => { const a = added[0]; if (a) add(a.id); }} />;
+}
+
+/* ── 폰 (EDM02 Words · EDM03 Look): 아래 탭이 여는 바닥 시트 — 같은 묶음을 그대로 (Details는 Format 안) */
+
+/** 폰 탭의 시트. Template 탭의 시트는 갤러리 쪽(TemplatePhone) — 여기는 Words · Look · Sound · Format(+Details)만 */
+const MI_SHEETS: Record<string, { title: string; body: MiBody }> = {
+  text: { title: 'Words', body: (sh, id) => <WordsBody sh={sh} id={id} /> },
+  style: { title: 'Look', body: (sh, id) => <LookBody sh={sh} id={id} /> },
+  music: { title: 'Sound', body: (sh, id) => <SoundBody sh={sh} id={id} /> },
+  format: { title: 'Format', body: (sh, id) => <><AspectPicker /><FormatBody sh={sh} /><div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div></> },
+};
+export function MakeItSheet({ sheet, setSheet }: { sheet: string | null; setSheet: (s: string | null) => void }) {
+  const sh = useShellContext(); const { t } = sh;
+  const mi = sheet ? MI_SHEETS[sheet] : null;
+  if (!mi) return null;
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) setSheet(null); }} title={t(mi.title)} closeLabel={t('Close')} className="lf-mq-sheet lf-mi-sheet"
+      footer={<Button variant="primary" fullWidth onClick={() => setSheet(null)}>{t('Done')}</Button>}>
+      {mi.body(sh, 'mi-sheet')}
+    </Dialog>
+  );
+}

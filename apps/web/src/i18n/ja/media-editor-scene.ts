@@ -14,6 +14,7 @@ export const mediaEditorScene: Catalog = {
   'Turn on Safe zone above the preview first.': '先にプレビューの上のセーフゾーンをオンにしてください。',
   // レール
   'Your text, music and photos stay when you change the template. You’ll be asked first.': 'テンプレートを変えても、文字、音楽、写真はそのままです。変える前に確認します。',
+  'Your text, music and photos stay when you change the template. You can undo it.': 'テンプレートを変えても、文字、音楽、写真はそのままです。あとで元に戻せます。',
   'Adding puts it in {scene}.': '追加すると{scene}に入ります。', '3D model · read-only copy': '3Dモデル · 読み取り専用のコピー', 'In this scene': 'このシーンで使用中',
   'Add {name} to {scene}': '{name}を{scene}に追加', 'Add to scene': 'シーンに追加',
   'How each scene comes in.': 'シーンごとの入り方を選びます。', '{n}. {name}': '{n}. {name}', 'Add a second scene to choose how it comes in.': 'シーンをもう一つ追加すると、入り方を選べます。',

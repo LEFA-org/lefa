@@ -1,0 +1,58 @@
+/* Media Lab 편집기 D5 — Template 모드 오른쪽 "Make it yours" (ED01 · ED02 · ED03)와 폰 시트 (EDM02 · EDM03).
+   makeit.tsx가 불러온다. 편집기 테마 값(--ed-*)은 media-editor.css, Ultima 토큰은 그대로 */
+
+.lf-mi { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.lf-mi-head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.lf-mi-head h2 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+
+/* ── 모델 카드 */
+.lf-mi-card { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--ed-surface-1, var(--color-bg-surface-1)); }
+.lf-mi-card__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--ed-surface-2, var(--color-bg-surface-2)); color: var(--color-text-secondary); flex: none; }
+.lf-mi-card__change { margin-left: auto; flex: none; }
+
+/* ── 접히는 묶음: 머리글은 누르는 48px 단추, 펼친 값은 16/12 */
+.lf-mi-group { border-bottom: 1px solid var(--ed-line); }
+.lf-mi-group[data-open] { border-bottom-color: transparent; }
+.lf-mi-group__head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0;
+  border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-mi-group__head:hover { background: var(--ed-surface-1, var(--color-bg-surface-1)); }
+.lf-mi-group__head:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mi-group__icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-surface-1, var(--color-bg-surface-1)); color: var(--color-text-secondary); flex: none; }
+.lf-mi-group__t { font-size: 16px; line-height: 24px; font-weight: 600; }
+.lf-mi-group__sum { max-width: 100%; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.lf-mi-group__chev { margin-left: auto; display: grid; place-items: center; color: var(--color-text-secondary); flex: none; }
+.lf-mi-group__head[aria-expanded="true"] .lf-mi-group__chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .lf-mi-group__chev { transition: none; } }
+.lf-mi-group__body { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 16px; }
+
+/* ── 공용 줄 · 눈금 */
+.lf-mi-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+.lf-mi-label { font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-mi-rowhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.lf-mi-scope { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px;
+  background: var(--ed-surface-2, var(--color-bg-surface-2)); color: var(--color-text-secondary); font-size: 12px; }
+.lf-mi-note { margin: 0; }
+.lf-mi-format, .lf-mi-words__field, .lf-mi-sound, .lf-mi-details, .lf-mi-look { display: flex; flex-direction: column; gap: 10px; }
+.lf-mi-words__field .ult-choice { min-height: 32px; }
+.lf-mi-now { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--color-text-secondary); }
+.lf-mi-now .lf-clamp1 { color: var(--color-text-primary); font-weight: 500; }
+.lf-mi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lf-mi-list__item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--color-border-subtle);
+  border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.lf-mi-list__item[aria-pressed="true"] { border-color: var(--color-brand-fg); background: var(--ed-surface-1, var(--color-bg-surface-1)); }
+.lf-mi-list__item:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mi-list__item svg { flex: none; color: var(--color-text-secondary); }
+
+/* ── 배경 스와치 (ED02: 어둡게 · 밝게 · 종이 · 벽돌 · 하늘 · 햇살 · 투명) */
+.lf-mi-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-mi-swatch { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--color-border-default); cursor: pointer; }
+.lf-mi-swatch[aria-checked="true"] { outline: 2px solid var(--color-text-primary); outline-offset: 2px; }
+.lf-mi-swatch:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+/* ── 폰: 바닥 시트 안 (44px 이상, 가로 넘침 없음) */
+@media (max-width: 639px) {
+  .lf-mi-sheet .lf-mi-swatch { width: 52px; height: 44px; }
+  .lf-mi-sheet .lf-mi-list__item { min-height: 44px; }
+  .lf-mi-sheet .lf-mi-group__body, .lf-mi-sheet .lf-mi-words, .lf-mi-sheet .lf-mi-look, .lf-mi-sheet .lf-mi-sound { gap: 12px; }
+  .lf-mi-sheet .ult-choice { min-height: 44px; }
+}

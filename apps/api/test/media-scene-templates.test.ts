@@ -34,13 +34,12 @@ describe('media-scene templates', () => {
         expect(snapshot.scenes.map((s) => s.name)).toEqual(t.scenes.map((s) => s.name));
         expect(snapshot.scenes.map((s) => s.durationFrames)).toEqual(t.scenes.map((s) => s.seconds * 30));
       } else {
-        // 사진만: 글자 없는 긴 장면은 4초 이하 컷으로 나뉘어 사진을 번갈아 쓴다 (템플릿 점검 tp1) — 장면 이름 · 템플릿 장면의 길이는 그대로
+        // 사진만: 장면 이름은 사진 번호 (편집기 D5 — "Orbit" 같은 3D 장면 이름이 사진에 붙지 않게), 글자 없는 긴 장면은 4초 이하 컷으로 나뉘어 사진을 번갈아
         const names = snapshot.scenes.map((s) => s.name);
-        expect(names.filter((n, i) => n !== names[i - 1])).toEqual(t.scenes.map((s) => s.name));
-        expect(t.scenes.map((x) => snapshot.scenes.filter((s) => s.name === x.name).reduce((n, s) => n + s.durationFrames, 0))).toEqual(t.scenes.map((s) => s.seconds * 30));
-        const cuts = snapshot.scenes.filter((s, i, all) => s.name === all[i - 1]?.name || s.name === all[i + 1]?.name);
-        expect(cuts.every((s) => s.durationFrames <= 4 * 30)).toBe(true);
-        expect(cuts.every((s, i) => i === 0 || s.name !== cuts[i - 1]!.name || s.assetRefs[0] !== cuts[i - 1]!.assetRefs[0])).toBe(true);
+        expect(names.every((n) => /^Photo (1|2)$/.test(n)), `photos-only scene names: ${names.join(', ')}`).toBe(true);
+        const continues = snapshot.scenes.filter((s) => /-m\d+$/.test(s.id));
+        expect(continues.every((s) => s.durationFrames <= 4 * 30), `montage cuts stay short: ${JSON.stringify(snapshot.scenes.map((s) => [s.id, s.durationFrames]))}`).toBe(true);
+        expect(continues.every((s, i) => !i || s.assetRefs[0] !== continues[i - 1]!.assetRefs[0])).toBe(true);
       }
       expect(snapshot.templateSlug).toBe(t.slug);
       expect(notes).toContain('music-not-included');

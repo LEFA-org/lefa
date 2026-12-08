@@ -1,0 +1,210 @@
+// Media Lab v2 편집기 D5 템플릿 갤러리 (ED01 · ED04 · ED11b · EDM01, MEDIA_LAB_V2): 내 작품(E2E Car)으로 프로젝트 →
+// 카드 8장은 사람의 모델로 그린 그림(템플릿마다 다르다) · 이름 · 새 한 줄 · "20 s · 3 scenes", 고른 카드는 체크와 링, 라디오 그룹(←/→, Enter) →
+// 카드를 누르면 확인창 없이 바로 적용하고 "무엇이 남고 무엇이 바뀌었는지" 토스트의 Undo → 단계 없는 파일(올린 모델)은 Assembly Preview가
+// 이유 한 줄로 잠기고 눌러도 조용히 바뀌지 않는다 · 변환 중(상태를 되돌려 본다)에는 갤러리가 그대로 열리고 카드는 자리 표시 · 안내 글이 바뀐다 →
+// 변환 중에 만든 프로젝트는 모델이 준비되면 "다시 적용" 토스트가 한 번만 물어보고 Apply again이 적용한다 → 폰 390px: 미리보기 아래 가로 띠(스냅 스크롤 · 44px).
+// axe(어둡게, 심각 · 치명 0). 끝나면 프로젝트를 지운다
+import { AxeBuilder } from '@axe-core/playwright';
+import { execFileSync } from 'node:child_process';
+import { copyFile } from 'node:fs/promises';
+
+const RUN = Date.now().toString(36);
+export default {
+  name: 'Media Lab D5 template gallery: cards drawn from the user’s model, radio keys, instant switch with an Undo toast, locked Assembly with a reason, converting placeholders, re-apply prompt, phone strip',
+  tags: ['media', 'studio', 'a11y', 'mobile'],
+  async run({ p, b, base, model, expect, ready, artifacts }) {
+    if (process.env.E2E_MEDIA_V2 === '0') return;
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/112-${n}.png` }); };
+    const a11y = [];
+    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
+    const axe = async (page, label, scope) => {
+      await settle(page);
+      const ab = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']); if (scope) ab.include(scope);
+      const r = await ab.analyze();
+      for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) a11y.push(`${label}: ${v.id} (${v.impact}) — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+    };
+    const h1 = (page) => page.getByRole('heading', { level: 1 });
+    const preview = (page) => page.getByTestId('quick-preview');
+    const saved = (page) => page.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
+    const sql = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
+    const card = (page, slug) => page.getByTestId(`tpl-card-${slug}`);
+    const slugOf = (page) => page.getByTestId('tpl-card-cinematic-reveal').getAttribute('aria-checked');
+
+    // 1. 새 프로젝트 (E2E Car · Showcase → Cinematic Reveal · 9:16 · 20 s) → 편집기 Template 모드
+    await p.goto(`${base}/studio/media/new`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
+    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
+    const title = `E2E Car · Gallery ${RUN}`;
+    await p.getByLabel('Project name').fill(title);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    const project = `${base}/studio/media/projects/${id}`;
+    await p.goto(`${project}/edit`);
+
+    // 2. 갤러리 (ED01): 8장은 라디오 하나(한 Tab), 고른 카드는 체크 · 링, 사람의 모델로 그린 그림이 템플릿마다 다르게 그려진다
+    const gal = p.getByRole('radiogroup', { name: 'Templates' });
+    await gal.getByRole('radio', { name: /Cinematic Reveal/ }).waitFor();
+    expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'the current template card is not marked');
+    expect(await p.locator('h2').filter({ hasText: 'Templates' }).count() >= 1, 'no Templates heading');
+    expect((await gal.getByRole('radio').filter({ hasText: /.+/ }).allInnerTexts()).some((x) => /20 s · 3 scenes/.test(x)), 'the card meta line (seconds · scenes) is missing');
+    await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }); // 모델을 다 불러왔다 → 그림을 그린다
+    await p.waitForFunction(() => {
+      const shots = [...document.querySelectorAll('.lf-c5-card__shot img')];
+      return shots.length >= 4 && shots.every((i) => i.complete && i.naturalWidth > 40);
+    }, null, { timeout: 60000 });
+    const srcs = await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card__shot img')].slice(0, 4).map((i) => i.currentSrc));
+    expect(new Set(srcs).size >= 3, `the card pictures repeat one drawing: ${srcs.join(' ')}`);
+    expect(await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card')].every((b) => b.getBoundingClientRect().height >= 44)), 'a card is smaller than 44px');
+    await shot(p, 'gallery');
+    await axe(p, 'dark gallery', '.lf-ed5-col--left');
+
+    // 3. 라디오 키: ←/→로 카드를 옮기고 Enter로 적용 (확인창은 없다 — 결정 1), 토스트의 Undo가 정확히 되돌린다
+    await card(p, 'cinematic-reveal').focus();
+    await p.keyboard.press('ArrowRight');
+    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-slug')) === 'satisfying-build', 'the arrow key did not move to the next card');
+    await p.keyboard.press('Enter');
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    await toast.waitFor();
+    const said = await toast.innerText();
+    expect(/Kept: .+Changed: /.test(said), `the switch toast does not say what stays and what changes: ${said}`);
+    expect(await p.evaluate(() => document.activeElement?.closest('[role="dialog"]') === null), 'changing a template opened a dialog');
+    await preview(p).and(p.locator('[data-template="satisfying-build"]')).waitFor();
+    await saved(p);
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    expect(await slugOf(p) === 'true', 'undo did not bring the template back');
+    await saved(p);
+
+    // 4. 다시 한 번 바로 적용 → Undo
+    await card(p, 'detail-shorts').scrollIntoViewIfNeeded();
+    await card(p, 'detail-shorts').click({ timeout: 10000 });
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' }).waitFor();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' }).getByRole('button', { name: 'Undo' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+
+    // 5. 단계 없는 파일 (올린 모델): Assembly Preview는 잠기고 이유 한 줄("This file has 0 steps."까지)이 읽힌다. 눌러도 조용히 다른 템플릿이 되지 않는다
+    const noSteps = `${artifacts}/112-nosteps.ldr`;
+    const raw = await import('node:fs/promises').then((fs) => fs.readFile(model, 'utf8'));
+    await import('node:fs/promises').then((fs) => fs.writeFile(noSteps, raw.split('\n').filter((l) => !/\bSTEP\b/.test(l)).join('\n')));
+    const upFile = `${artifacts}/112-nosteps-${RUN}.ldr`; await copyFile(noSteps, upFile);
+    await p.goto(`${base}/studio/media/new`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /Upload a model/ }).check({ force: true });
+    await p.getByTestId('mv2-model-input').setInputFiles(upFile);
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
+    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
+    const title2 = `E2E NoSteps ${RUN} · Reel`;
+    await p.getByLabel('Project name').fill(title2);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    const id2 = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    await p.goto(`${base}/studio/media/projects/${id2}/edit`);
+    await p.getByTestId('tpl-card-assembly-preview').waitFor();
+    const asm = card(p, 'assembly-preview');
+    expect(await asm.getAttribute('data-locked') !== undefined, 'Assembly Preview is not locked for a file without build steps');
+    expect(await asm.getAttribute('aria-disabled') === 'true', 'the locked card reads as disabled');
+    const why = await asm.evaluate((e) => e.getAttribute('aria-describedby') && document.getElementById(e.getAttribute('aria-describedby'))?.innerText);
+    expect(why && /Needs build steps/.test(why), `the locked card has no reason line: ${why}`);
+    // 눌러도 조용히 바뀌지 않는다 (화면 아래라 스크롤 없이 보낸다)
+    await asm.dispatchEvent('click');
+    await p.waitForTimeout(400);
+    expect(await p.evaluate(() => document.activeElement?.closest('[role="dialog"]') === null), 'clicking a locked card opened a dialog');
+    expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'the template changed quietly');
+    // 메모 한 줄 (할 일 4): 단계가 없어 디테일이 건너뛰어졌다 — 선택된 카드 아래
+    await p.getByTestId('tpl-memo').waitFor();
+    expect(/submodels|outside/.test(await p.getByTestId('tpl-memo').innerText()), `the memo line under the chosen card: ${await p.getByTestId('tpl-memo').innerText()}`);
+
+    // 6. 변환 중 (ED04): 버전 상태를 되돌려 본다 — 갤러리는 그대로 쓸 수 있고, 카드는 자리 표시 + "모델이 준비되면 그림이 그려져요"
+    { const [rv] = sql(`select model_revision_id from media_projects where id = '${id2}'`).split('\n'); const before = sql(`select status::text from revisions where id = '${rv}'`);
+      sql(`update revisions set status = 'converting' where id = '${rv}'`);
+      await p.reload(); await h1(p).filter({ hasText: title2 }).waitFor({ timeout: 15000 });
+      await gal.getByRole('radio', { name: /Cinematic Reveal/ }).waitFor();
+      expect(await p.getByText('Your model is still converting. You can pick a template now.').count() === 1, 'no converting note while the model is converting');
+      const st = await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card__shot')].map((s) => s.dataset.state));
+      expect(st.every((x) => x === 'empty' || x === 'idle' || x === 'pending'), `the converting gallery renders real pictures: ${st.join(', ')}`);
+      expect((await card(p, 'satisfying-build').innerText()).includes('Render comes when your model is ready.'), 'no placeholder note on the cards while converting');
+      await card(p, 'gallery-walk').scrollIntoViewIfNeeded();
+      await card(p, 'gallery-walk').click({ timeout: 10000 });
+      await p.waitForTimeout(600);
+      expect(await p.getByText('Template changed to Gallery Walk').count() === 1, 'the gallery is not usable while converting');
+      await p.locator('.ult-toast').filter({ hasText: 'Template changed to Gallery Walk' }).getByRole('button', { name: 'Undo' }).click();
+      sql(`update revisions set status = '${before}' where id = '${rv}'`);
+      await p.reload(); await h1(p).filter({ hasText: title2 }).waitFor({ timeout: 15000 });
+    }
+    await axe(p, 'dark converting gallery');
+
+    // 7. 변환이 끝난 뒤 묻기 (결정 9): 변환 중에 만든 표시를 넣고 열면 "Apply the template again?" — Apply again이 같은 템플릿으로 다시
+    { sql(`update media_projects set snapshot = jsonb_set(snapshot, '{direction}', jsonb_set(coalesce(snapshot->'direction', '{"frontYawDeg":null}'::jsonb), '{builtWhileConverting}', 'true'::jsonb), true) where id = '${id}'`);
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      const ask = p.locator('.ult-toast').filter({ hasText: 'The model is ready. Apply the template again?' });
+      await ask.waitFor(); await axe(p, 'dark re-apply toast');
+      await ask.getByRole('button', { name: 'Apply again' }).click();
+      await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Reveal' }).waitFor();
+      await saved(p);
+      await p.reload(); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      expect(await p.getByText('The model is ready. Apply the template again?').count() === 0, 'the re-apply prompt asks again after it was applied');
+      // 닫기로 닫으면 이번 열기에서는 묻지 않는다
+      sql(`update media_projects set snapshot = jsonb_set(snapshot, '{direction}', jsonb_set(coalesce(snapshot->'direction', '{"frontYawDeg":null}'::jsonb), '{builtWhileConverting}', 'true'::jsonb), true) where id = '${id}'`);
+      await p.reload(); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      await p.locator('.ult-toast').filter({ hasText: 'The model is ready. Apply the template again?' }).getByRole('button').last().click(); // 닫기
+      await p.waitForTimeout(100);
+      expect(await p.getByText('Apply again').count() === 0, 'the prompt stays after closing');
+    }
+
+    // 8. 폰 390px (EDM01): 미리보기 아래 가로 띠 — 같은 카드, 스냅 스크롤, 44px, 화면은 가로로 넘치지 않는다
+    const storageState = await p.context().storageState();
+    const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const m = ready(await phone.newPage());
+    await m.goto(`${project}/edit`); await h1(m).first().waitFor();
+    await preview(m).waitFor();
+    // 다시 적용 토스트(닫히지 않는다)가 폰의 아래 탭 줄을 가린다 — 먼저 닫는다
+    const ask = m.locator('.ult-toast').filter({ hasText: 'The model is ready. Apply the template again?' });
+    if (await ask.count()) { await ask.first().getByRole('button').last().click(); await ask.first().waitFor({ state: 'detached' }).catch(() => {}); }
+    await m.getByTestId('tpl-card-cinematic-reveal').first().waitFor();
+    const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
+    const strip = m.locator('.lf-c5-gal[data-row]');
+    await strip.waitFor();
+    const stripBox = await strip.evaluate((el) => ({ w: el.scrollWidth, c: el.clientWidth }));
+    expect(stripBox.w > stripBox.c, `the phone strip does not scroll (${JSON.stringify(stripBox)})`);
+    const small = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal[data-row] button')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+    expect(small === 0, `${small} strip cards are smaller than 44px`);
+    await settle(m);
+    const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over2 <= 1, 'a scroll snapped the phone page wider');
+    await axe(m, 'phone gallery');
+    await shot(m, 'phone-strip');
+    // "Template" 탭의 시트도 같은 카드를 쓴다
+    await m.getByRole('button', { name: 'Template', exact: true }).click();
+    const sheet = m.getByRole('dialog', { name: 'Template' });
+    await sheet.getByTestId('tpl-card-satisfying-build').waitFor();
+    await sheet.getByTestId('tpl-card-satisfying-build').click({ timeout: 10000 });
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await preview(m).and(m.locator('[data-template="satisfying-build"]')).waitFor();
+    await saved(m);
+    await phone.close();
+
+    // 9. 정리: 두 프로젝트를 지운다 (개요의 Delete — 업로드한 숨은 작품을 남기지 않게)
+    for (const pid of [id2, id]) {
+      await p.goto(`${base}/studio/media/projects/${pid}`); await h1(p).filter({ hasText: /E2E/ }).waitFor();
+      await p.getByRole('button', { name: 'Delete' }).click();
+      await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+      await p.waitForURL((u) => !u.pathname.includes(pid), { timeout: 15000 });
+    }
+
+    expect(!a11y.length, `accessibility problems: ${a11y.join(' · ')}`);
+  },
+};

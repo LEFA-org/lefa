@@ -91,7 +91,8 @@ export default {
 
     // 1. 16:9 · 9:16 미리보기 — 처음 · 가운데 · 끝
     const wide = await checkProject('16:9');
-    // 2. 스틸 PNG의 배경을 무늬 없는 Warm paper로 (모델 픽셀을 가려내려고)
+    // 2. 스틸 PNG의 배경을 무늬 없는 Warm paper로 (모델 픽셀을 가려내려고) — Make it yours › Look
+    await p.locator('[data-testid="mi-look-toggle"]').click();
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
     await saved(p);
     await axe(p, 'dark quick 16:9');

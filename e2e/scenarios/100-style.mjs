@@ -37,9 +37,8 @@ export default {
     const h1 = (page) => page.getByRole('heading', { level: 1 });
     const preview = (page) => page.getByTestId('quick-preview');
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
-    const group = (page) => page.getByRole('group', { name: 'Style', exact: true });
     const styleNow = (page) => page.getByTestId('style-picker').first().getAttribute('data-style');
-    const styleIs = (page, slug) => page.waitForFunction((x) => document.querySelector('[data-testid="style-picker"]')?.getAttribute('data-style') === x, slug, { timeout: 10000 });
+    const styleIs = (page, slug) => page.waitForFunction((x) => [...document.querySelectorAll('[data-testid="style-picker"]')].some((e) => e.getAttribute('data-style') === x), slug, { timeout: 10000 });
     /** 미리보기 그림의 해시 — 같은 값이 세 번 연속(약 0.6초) 나오면 다 그린 것으로 본다. not이 있으면 그것과 다를 때까지 */
     const still = async (page, not = null) => page.waitForFunction((avoid) => {
       const c = document.querySelector('.lf-mq-preview__canvas'); if (!c || !c.width) return null;
@@ -52,7 +51,13 @@ export default {
     const atStart = (page) => page.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
     const bg = (page) => preview(page).getAttribute('data-background');
     const modelLoaded = (page) => page.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover'), null, { timeout: 60000 });
-
+    /** D5: 스타일 · 배경은 오른쪽 "Make it yours › Look" 안에 있다 */
+    const unfoldLook = async (page) => {
+      const g = page.locator('.lf-mi [data-testid="mi-look"]');
+      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+      return g;
+    };
+    const group = async (page) => { const g = await unfoldLook(page); await g.getByRole('group', { name: 'Style', exact: true }).first().waitFor(); return g; };
     // 1. 프로젝트: E2E Car · Showcase · 16:9 · 10 s → Quick Create
     await p.goto(`${base}/studio/media/new`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
@@ -74,22 +79,22 @@ export default {
     await modelLoaded(p); await p.keyboard.press('Home'); await atStart(p); // 편집기는 작품 이름이 보이는 프레임에서 열린다 (D5) — 처음으로
 
     // 2. 처음: None, 제안은 Premium Product (작품 분류 Vehicles)
-    await group(p).waitFor();
+    await group(p);
     expect(await styleNow(p) === 'none', `the style starts as ${await styleNow(p)}`);
-    expect(await group(p).getByRole('button', { name: 'None' }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
-    expect((await group(p).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
+    expect((await group(p)).getByRole('button', { name: 'None', exact: true }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
+    expect(((await group(p)).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
     expect(await p.getByText('What this changes').count() === 0, 'None shows a list of changes');
     const bg0 = await bg(p); const h0 = await still(p);
 
     // 3. Cinematic Diorama → Playful Build: 미리보기가 처음으로 가고, 배경과 그림이 매번 바뀐다
-    await group(p).getByRole('button', { name: /^Cinematic Diorama/ }).click();
+await (await group(p)).getByRole('button', { name: /^Cinematic Diorama/ }).click();
     await styleIs(p, 'cinematic-diorama'); await atStart(p);
     await p.getByText('What this changes').waitFor();
     expect(await p.getByText('Hard cuts, with a short dissolve into the last scene').isVisible(), 'the Cinematic Diorama changes do not mention the dissolve');
     await p.getByText('Style: Cinematic Diorama').first().waitFor();
     const hCine = await still(p, h0);
     await shot(p, 'cinematic');
-    await group(p).getByRole('button', { name: /^Playful Build/ }).click();
+await (await group(p)).getByRole('button', { name: /^Playful Build/ }).click();
     await styleIs(p, 'playful-build'); await atStart(p);
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'sunny');
     const hPlay = await still(p, hCine);
@@ -102,9 +107,9 @@ export default {
     });
     const near = (rgb, want) => rgb.every((v, i) => Math.abs(v - want[i]) <= 14);
     expect(near(corners.top, SUNNY_TOP) && near(corners.bottom, SUNNY_BOTTOM), `the Playful Build preview corners are ${JSON.stringify(corners)}, not the Sunny yellow → cream`);
-    const swatches = p.locator('.lf-mq-side--right').getByRole('radiogroup', { name: 'Background' });
+    const swatches = p.locator('.lf-mi').getByRole('radiogroup', { name: 'Background' });
     expect(await swatches.getByRole('radio', { name: 'Sunny' }).getAttribute('aria-checked') === 'true', 'the Sunny swatch is not checked after Playful Build');
-    await axeIn(p, '.lf-mq-side--right .lf-mq-swatches', 'dark quick · background swatches');
+    await axeIn(p, '.lf-mi .lf-mi-swatches', 'dark make-it-yours · background swatches');
     await axe(p, 'dark quick · style picked');
     await shot(p, 'playful');
 
@@ -117,24 +122,21 @@ export default {
     await saved(p);
 
     // 5. 새로 고쳐도 Cinematic Diorama
-    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await group(p).waitFor();
+    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await group(p);
     expect(await styleNow(p) === 'cinematic-diorama', `after reload the style is ${await styleNow(p)}`);
 
-    // 6. 템플릿을 바꿔도 스타일은 남는다 (대화상자가 알린다)
-    await p.locator('.lf-mq-side').getByRole('button', { name: /Technical Showcase Light/ }).click();
-    const dlg = p.getByRole('dialog', { name: 'Switch to Technical Showcase Light?' }); await dlg.waitFor();
-    await dlg.getByText('Style stays: Cinematic Diorama').waitFor();
-    await axe(p, 'dark quick · template switch keeps the style');
-    await dlg.getByRole('button', { name: 'Switch template' }).click();
+    // 6. 템플릿을 바꿔도 스타일은 남는다 (결정 1 — 바로 적용)
+    await p.getByTestId('tpl-card-technical-showcase-light').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Technical Showcase Light' }).waitFor();
     await preview(p).and(p.locator('[data-template="technical-showcase-light"]')).waitFor();
     await styleIs(p, 'cinematic-diorama');
     expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is brick_red)`);
     await saved(p);
 
-    // 7. 직접 바꾼 배경: 다른 스타일은 먼저 묻는다 → Keep mine이면 배경은 그대로
-    await p.locator('.lf-mq-side--right').getByRole('radio', { name: 'Brick red' }).click();
+    // 7. 직접 바꾼 배경: 다른 스타일은 먼저 묻는다 → Keep mine이면 배경은 그대로 (Make it yours › Look)
+    await p.locator('.lf-mi .lf-mi-swatches').getByRole('radio', { name: 'Brick red' }).click();
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'brick_red');
-    await group(p).getByRole('button', { name: /^Architectural Gallery/ }).click();
+await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).click();
     const ask = p.getByRole('dialog', { name: 'Use Architectural Gallery for everything?' }); await ask.waitFor();
     await ask.getByText('You set the background yourself.').waitFor();
     await axe(p, 'dark quick · ask before replacing my background');
@@ -161,7 +163,7 @@ export default {
     await p.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
     await axe(p, 'dark editor · scene panel style');
     await shot(p, 'editor');
-    await link.click(); await p.waitForURL(/\/edit$/); await group(p).waitFor();
+    await link.click(); await p.waitForURL(/\/edit$/); await group(p);
 
     // 9. 다른 계정은 열 수 없다 (404)
     const other = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await other.newPage());
@@ -176,16 +178,17 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await group(l).waitFor(); await l.getByText('What this changes').waitFor();
+    await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await group(l); await l.getByText('What this changes').waitFor();
     await axe(l, 'light quick · style');
-    await axeIn(l, '.lf-mq-side--right .lf-mq-swatches', 'light quick · background swatches');
+    await axeIn(l, '.lf-mi .lf-mi-swatches', 'light make-it-yours · background swatches');
     await light.close();
     // 한국어: 칩 · 고른 이름 · 바뀌는 점 · 편집기 Scene 패널이 모두 한국어 이름 (영어 키는 그대로)
     const koCtx = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await koCtx.addCookies([{ name: 'lefa_lang', value: 'ko', url: base }]);
     const k = ready(await koCtx.newPage());
     await k.goto(quickUrl); await h1(k).filter({ hasText: title }).waitFor();
-    const koGroup = k.getByRole('group', { name: '스타일', exact: true }); await koGroup.waitFor();
+    const koLook = await unfoldLook(k);
+    const koGroup = koLook.getByRole('group', { name: '스타일', exact: true }); await koGroup.waitFor();
     for (const [i, [slug]] of STYLES.entries()) {
       const chip = (await koGroup.locator(`[data-style="${slug}"]`).innerText()).replace('제안', '').trim();
       expect(chip === KO_NAMES[i], `the Korean ${slug} chip reads “${chip}”`);
@@ -203,35 +206,37 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    await m.getByRole('button', { name: /^Style/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Style', exact: true }); await sheet.waitFor();
+    // 스타일 · 배경은 아래 탭 Look의 바닥 시트 (D5 EDM03 — "Style" 줄 · 시트 이름은 Look)
+    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Look' }).click();
+    const sheet = m.getByRole('dialog', { name: 'Look' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the style sheet is ${h}px tall`);
+    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the look sheet is ${h}px tall`);
     const sheetOver = await sheet.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(sheetOver <= 1, `the style sheet scrolls sideways by ${sheetOver}px`);
-    await axe(m, 'phone quick · style sheet');
+    expect(sheetOver <= 1, `the look sheet scrolls sideways by ${sheetOver}px`);
+    await axe(m, 'phone make-it-yours · look sheet');
     await shot(m, 'phone-sheet');
     await sheet.getByRole('button', { name: /^Instruction Preview/ }).click();
     // 배경을 직접 바꿨다 — 시트 위에서도 먼저 묻는다
     const ask2 = m.getByRole('dialog', { name: 'Use Instruction Preview for everything?' }); await ask2.waitFor();
     await ask2.getByRole('button', { name: 'Use the style’s' }).click();
-    await m.waitForFunction(() => document.querySelector('[data-testid="style-picker"]')?.getAttribute('data-style') === 'instruction-preview');
+    await m.waitForFunction(() => [...document.querySelectorAll('[data-testid="style-picker"]')].some((e) => e.getAttribute('data-style') === 'instruction-preview'));
     await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.waitFor({ state: 'detached' });
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     expect(await m.getByTestId('quick-preview').getAttribute('data-background') === 'warm_paper', 'Use the style’s did not replace my background');
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over2 <= 1, `Quick Create is ${over2}px wider than the phone after the sheet`);
-    // 휴대폰의 배경 견본 (Music 시트 아래): Sunny가 이름을 갖고 44px, 시트가 옆으로 넘치지 않는다
+    // 휴대폰의 배경 견본: Look 시트의 스와치 — Sunny가 이름을 갖고 44px, 시트가 옆으로 넘치지 않는다
     const sizeOf = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
-    await m.locator('.lf-mq-rows').getByRole('button', { name: /^Music/ }).click();
-    const music = m.getByRole('dialog', { name: 'Music' }); await music.waitFor();
-    await music.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    const sunnyPhone = music.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Sunny' });
+    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Look' }).click();
+    const look = m.getByRole('dialog', { name: 'Look' }); await look.waitFor();
+    await look.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+    const sunnyPhone = look.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Sunny' });
     const [qw, qh] = await sizeOf(sunnyPhone);
     expect(qw >= 44 && qh >= 44, `the phone Sunny swatch is ${qw}×${qh}px`);
-    expect(await music.evaluate((el) => el.scrollWidth - el.clientWidth) <= 1, 'the phone Music sheet scrolls sideways');
-    await axeIn(m, '.lf-mq-sheet .lf-mq-swatches', 'phone quick · background swatches');
-    await music.getByRole('button', { name: 'Done' }).click(); await music.waitFor({ state: 'detached' });
+    expect(await look.evaluate((el) => el.scrollWidth - el.clientWidth) <= 1, 'the phone Look sheet scrolls sideways');
+    await axeIn(m, '.lf-mi-sheet .lf-mi-swatches', 'phone make-it-yours · background swatches');
+    await look.getByRole('button', { name: 'Done' }).click(); await look.waitFor({ state: 'detached' });
     // 휴대폰 편집기의 Scene 카드: 배경은 목록 — Sunny를 고를 수 있고 목록은 44px (고른 뒤 Warm paper로 되돌린다)
     await m.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`, { waitUntil: 'networkidle' });
     await m.getByTestId('phone-scene').first().click();
@@ -271,6 +276,7 @@ export default {
       const gid = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
       await p.goto(`${base}/studio/media/projects/${gid}/quick`);
       await h1(p).filter({ hasText: gTitle }).waitFor(); await modelLoaded(p);
+      await group(p); // 스타일 칩을 그려 둔다 (D5: 오른쪽 Look 묶음 안)
       const sug = await p.locator('.lf-style__chips .ult-chip', { hasText: 'Suggested' }).getAttribute('data-style').catch(() => null);
       await p.getByRole('button', { name: 'Safe zone' }).click(); // 안전영역 선 없이
       const scrub = p.getByRole('slider', { name: 'Position in the video' });
@@ -278,7 +284,7 @@ export default {
       const frames = [Math.round(last * 0.1), Math.round(last * 0.85)];
       const cells = [];
       for (const [slug, name] of [['none', 'None (template)'], ...STYLES]) {
-        await group(p).locator(`[data-style="${slug}"]`).click();
+        (await group(p)).locator(`[data-style="${slug}"]`).click();
         await styleIs(p, slug);
         for (const [k, f] of frames.entries()) {
           await scrub.fill(String(f));

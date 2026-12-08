@@ -332,7 +332,9 @@ export type CompileInput = {
 function sceneOf(plan: ShotPlan, shot: DirectorShot, index: number, c: CompileInput, photoAt: number): Scene {
   const dur = shot.endFrame - shot.startFrame;
   const environment: Scene['environment'] = { background: c.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
-  const name = sceneName(plan, shot);
+  const named = sceneName(plan, shot);
+  // 사진만 있는 프로젝트의 장면 이름은 사진 번호 (Orbit · Explode 대신)
+  const name = !c.modelId && c.photos.length ? `Photo ${(photoAt % c.photos.length) + 1}` : named;
   if (!c.modelId) {
     const media = c.photos.length ? c.photos[photoAt % c.photos.length]! : null;
     return createScene({ id: shot.sceneId, name, order: index, startFrame: shot.startFrame, durationFrames: dur, kind: 'media', assetRefs: media ? [media] : [], environment,
