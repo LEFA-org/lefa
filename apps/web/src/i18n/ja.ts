@@ -85,3 +85,6 @@ Object.assign(ja, mediaEnding);
 // Media Lab 背景「Sunny」(Playful Build)
 import { mediaSunny } from './ja/media-sunny';
 Object.assign(ja, mediaSunny);
+// Media Lab D5 書き出しパネル
+import { mediaD5ExportPanel } from './ja/media-d5-exportpanel';
+Object.assign(ja, mediaD5ExportPanel);

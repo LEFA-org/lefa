@@ -24,6 +24,7 @@ import '@/styles/media-w1b.css';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
 import { BrandContext } from '@/components/media/BrandApply';
 import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
+import { ExportPanelHost } from '@/components/media/export/ExportPanel';
 import { PANEL_LABEL, PANEL_TABS, type EditorOp, type EditorPanelProps, type OpOutcome, type PanelTab } from '@/components/media/editor/panels';
 import { Preview } from '@/components/media/editor/Preview';
 import { clock, seconds } from '@/components/media/editor/time';
@@ -36,7 +37,7 @@ import { sendMediaEvent, useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { studioTitle } from '@/lib/meta';
-import { useRouter } from '@/lib/navigation';
+import { useRouter, useSearchParams } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { MEDIA_ASPECTS, SCENE_LIMITS, findTemplate, sortedScenes, type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type ProjectSnapshot } from '@api/lib/media-scene';
@@ -192,6 +193,11 @@ function MediaEditor({ d }: { d: Data }) {
   };
   const goExport = (e: RMouseEvent) => { if (!ed.dirty) return; e.preventDefault(); void exportTo(exportHref); };
   const frameHref = `${exportHref}${other ? '&' : '?'}kind=image&frame=${play.frame}`;
+  // D5 내보내기 패널 (임시 자리 — 편집기 셸이 들어오면 셸의 위 막대가 대신한다): ?export=1이면 편집기 위에 연다, 닫으면 export · job을 주소에서 뺀다
+  const search = useSearchParams();
+  const [exportOpen, setExportOpen] = useState(search.get('export') === '1');
+  const closeExport = () => { setExportOpen(false); const u = new URL(location.href); u.searchParams.delete('export'); u.searchParams.delete('job'); history.replaceState(history.state, '', u); };
+  const exportPanel = <ExportPanelHost projectId={p.id} open={exportOpen} onClose={closeExport} />;
 
   // 이름 바꾸기: 저장을 끝낸 뒤 그 revision으로 → 돌아온 revision으로 기준을 옮긴다 (다음 자동 저장이 충돌하지 않는다)
   const rename = async (name: string) => {
@@ -314,9 +320,10 @@ function MediaEditor({ d }: { d: Data }) {
         </div>
       </main>
       <div className="lf-mle-phone__bar">
-        <Link href={exportHref} onClick={goExport} className="ult-button" data-variant="primary" data-size="lg" data-full><span className="ult-button__icon" aria-hidden><Upload size={18} /></span><span className="ult-button__label">{t('Export')}</span></Link>
+        <Link href={exportHref} onClick={goExport} className="ult-button" data-variant="primary" data-size="lg" data-full data-export-trigger><span className="ult-button__icon" aria-hidden><Upload size={18} /></span><span className="ult-button__label">{t('Export')}</span></Link>
       </div>
       {dialogs}
+      {exportPanel}
     </div>
   );
 
@@ -345,7 +352,7 @@ function MediaEditor({ d }: { d: Data }) {
             <span aria-current="page">{t('Advanced')}</span>
           </nav>
           <span className="lf-mle-scn-export">
-            <Link href={exportHref} onClick={goExport} className="ult-button" data-variant="primary" data-size="sm"><span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{t('Export')}</span></Link>
+            <Link href={exportHref} onClick={goExport} className="ult-button" data-variant="primary" data-size="sm" data-export-trigger><span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{t('Export')}</span></Link>
             <ExportMenu onVideo={() => void exportTo(exportHref)} onFrame={() => void exportTo(frameHref)} frameLabel={t('{time}, frame {n}', { time: clock(play.frame, s.fps), n: play.frame })} />
           </span>
         </div>
@@ -400,6 +407,7 @@ function MediaEditor({ d }: { d: Data }) {
       </div>
       <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} modelBounds={bounds} beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} />
       {dialogs}
+      {exportPanel}
     </div>
     </SceneViewContext.Provider>
   );

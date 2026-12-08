@@ -7,6 +7,7 @@ import { Button, DropdownMenu, IconButton, MenuItem, Progress, Tag, useToast } f
 import { mediaDownloaded, retryMedia } from '@/actions/media';
 import { removeExport } from '@/actions/media-export';
 import Link from '@/components/Link';
+import { exportPanelHref } from '@/components/media/export/ExportPanel';
 import { QueueOffer } from '@/components/media/Queue';
 import { useT, type T } from '@/lib/i18n';
 import { enqueue } from '@/lib/media/queue';
@@ -114,7 +115,7 @@ export function JobGrid({ jobs, creator, label, saved = {} }: { jobs: MediaJobRo
                   {inProject ? (
                     <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: name })} />}>
                       <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
-                      <MenuItem onClick={() => router.push(`/studio/media/projects/${j.mediaProjectId}/export`)}>{t('Make another format')}</MenuItem>
+                      <MenuItem onClick={() => router.push(exportPanelHref(j.mediaProjectId!))}>{t('Make another format')}</MenuItem>
                       {s && <MenuItem onClick={() => void dropSaved(s)}>{t('Delete from my account')}</MenuItem>}
                       {j.status !== 'rendering' && <MenuItem onClick={() => void remove(j)}>{t('Delete')}</MenuItem>}
                     </DropdownMenu>
