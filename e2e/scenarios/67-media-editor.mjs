@@ -53,7 +53,7 @@ export default {
     expect((await sideScenes(p).allInnerTexts()).join('|').includes('2. Assembly'), 'the template scenes are missing');
     await saved(p);
     expect(await p.getByTestId('panel-scene').count() === 1, 'the Scene panel slot is missing');
-    expect(await p.getByRole('link', { name: 'Export' }).getAttribute('href') === `/studio/media/projects/${id}/export`, 'Export does not go to the export page');
+    expect(await p.getByRole('link', { name: 'Export' }).getAttribute('href') === `/studio/media/projects/${id}/edit?export=1`, 'Export does not open the export panel');
     expect(await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Fine-tune' }).getAttribute('aria-checked') === 'true', 'the mode switch does not show Fine-tune'); // 편집기 한 화면 (D5): Quick은 Template 모드
     await axe(p, 'dark editor');
     await shot(p, 'editor');

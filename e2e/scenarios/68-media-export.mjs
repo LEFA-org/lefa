@@ -100,7 +100,7 @@ export default {
 
     // 4. 영상 1:1 · 720p · 24 fps 시작 → 새로 고침 → 멈춤(한도에 세지 않는다) → Try again
     await openExport(p, base, project);
-    await p.getByRole('radio', { name: '1:1' }).click();
+    await p.getByTestId('export-panel').getByRole('radio', { name: '1:1' }).click();
     await p.getByRole('radio', { name: '720p' }).click();
     await p.getByRole('radio', { name: '24 fps' }).click();
     const usedBefore = Number(/Videos this month: (\d+)/.exec(await p.locator('.lf-mx__usage').innerText())[1]);

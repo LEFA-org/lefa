@@ -89,7 +89,7 @@ export default {
     await p.waitForFunction((x) => { const el = document.querySelector(`[aria-label="Move text: ${x}"]`); return el && parseFloat(el.style.top) < 40; }, phrase);
     const square = await handle(p, phrase);
     await p.getByTestId('shape-reset').waitFor();
-    expect((await p.getByRole('link', { name: 'Export', exact: true }).first().getAttribute('href')).endsWith('/export?aspect=1%3A1'), 'the Export link does not carry the shape you are looking at');
+    expect((await p.getByRole('link', { name: 'Export', exact: true }).first().getAttribute('href')).endsWith('/edit?export=1&aspect=1%3A1'), 'the Export link does not carry the shape you are looking at');
     await axe(p, 'dark editor · 1:1 shape');
     await shot(p, 'editor-1x1');
     await p.getByTestId('editor-aspect').selectOption('9:16');

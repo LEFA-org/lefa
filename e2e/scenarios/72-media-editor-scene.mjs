@@ -144,7 +144,7 @@ export default {
     await scrub(p, 200);
     await p.getByTestId('export-menu').click();
     await p.getByRole('menuitem', { name: /Export this frame/ }).click();
-    await p.waitForURL((u) => u.pathname === `/studio/media/projects/${id}/export` && u.searchParams.get('kind') === 'image' && u.searchParams.get('frame') === '200', { timeout: 15000 });
+    await p.waitForURL((u) => u.pathname === `/studio/media/projects/${id}/edit` && u.searchParams.get('export') === '1' && u.searchParams.get('kind') === 'image' && u.searchParams.get('frame') === '200', { timeout: 15000 });
     await p.getByText('The image is made on this device from the frame you picked in the editor. Nothing is uploaded.').waitFor();
 
     // 8. 편집기로 열었다 → 개요는 Open editor가 먼저

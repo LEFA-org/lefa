@@ -169,7 +169,7 @@ export default {
 
       // 8. 영상 (1:1 · 720p · 24 fps): 사진 · 영상만으로 만든 파일, 첫 장면이 빨갛다
       await openExport(q, base, project);
-      await q.getByRole('radio', { name: '1:1' }).click();
+      await q.getByTestId('export-panel').getByRole('radio', { name: '1:1' }).click();
       await q.getByRole('radio', { name: '720p' }).click();
       await q.getByRole('radio', { name: '24 fps' }).click();
       await startExport(q);
