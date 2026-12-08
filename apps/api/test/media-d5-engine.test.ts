@@ -6,9 +6,9 @@ import { CATALOGS } from '../../web/src/i18n';
 import { TITLE_CONFIG } from '../src/lib/media-direction-config';
 import { previewTemplateSwitch, setAspect, setBackground, setLength, setMusic, setWork } from '../src/lib/media-quick';
 import {
-  MEDIA_ASPECTS, MEDIA_TEMPLATES, SLOT_STYLE, TEMPLATE_LOCK_REASONS, applyTemplate, backgroundScope, buildProjectFromTemplate, buildStepsOf, commit, countSourceSteps, createHistory,
+  MEDIA_ASPECTS, MEDIA_TEMPLATES, SLOT_STYLE, TEMPLATE_LOCK_NOTES, TEMPLATE_LOCK_REASONS, applyTemplate, backgroundScope, buildProjectFromTemplate, buildStepsOf, commit, countSourceSteps, createHistory,
   describeTemplateSwitch, dismissReapply, estimateTextWidth, evaluate, findTemplate, isStepLine, linkBox, listText, markBuiltWhileConverting, needsReapplyAfterConversion,
-  projectDefaults, safeZoneRect, sceneFrames, sceneThumbFrame, setProjectBackground, setSceneBackground, sortedScenes, sourceHasSteps, switchSummaryText, templateAvailability,
+  projectDefaults, safeZoneRect, sceneFrames, sceneThumbFrame, setProjectBackground, setSceneBackground, sortedScenes, sourceHasSteps, sourceStepCount, switchSummaryText, templateAvailability,
   textModelOverlaps, titleFrameOf, titleNeededLines, titleSlotLines, titleSlotLinesOf, undo, validateSnapshot, wrappedLineCount,
   type Box, type MediaAspect, type MediaTemplateSlug, type ProjectSnapshot, type TemplateBuildOptions,
 } from '../src/lib/media-scene';
@@ -316,6 +316,8 @@ describe('build steps known at upload (gallery lock)', () => {
   it('reads LDraw files only: the Gingerbread House sample has steps, a one-step model and .io archives do not say', () => {
     const ginger = readFileSync(new URL('../../worker/seed/samples/gingerbread-house-10267.mpd', import.meta.url));
     expect(sourceHasSteps(ginger, 'gingerbread-house-10267.mpd')).toBe(true);
+    expect(sourceStepCount(Buffer.from('0 x\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n'), 'x.dat')).toBe(1);
+    expect(sourceStepCount(Buffer.from('PK'), 'x.io')).toBeNull();
     expect(countSourceSteps(ginger.toString('utf8'))).toBeGreaterThan(100);
     expect(sourceHasSteps(Buffer.from('0 FILE car.ldr\n0 Car\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n'), 'car.ldr')).toBe(false);
     expect(sourceHasSteps(Buffer.from('PK\u0003\u0004 zip'), 'model.io')).toBeNull();
@@ -329,6 +331,9 @@ describe('build steps known at upload (gallery lock)', () => {
     expect(A(true, 'ready')).toEqual({ ok: true });
     expect(A(true, 'converting')).toEqual({ ok: true }); // 원본에서 단계를 셌다 — 변환을 기다리지 않는다
     expect(A(false, 'converting')).toEqual({ ok: false, reason: 'Needs build steps in the file' });
+    expect(templateAvailability('assembly-preview', { hasSteps: false, modelState: 'converting', hasModel: true, stepCount: 1 })).toEqual({ ok: false, reason: 'Needs build steps in the file', note: { key: 'This file has {n} step.', params: { n: 1 } } });
+    expect(templateAvailability('assembly-preview', { hasSteps: false, modelState: 'ready', hasModel: true, stepCount: 0 })).toMatchObject({ note: { key: 'This file has {n} steps.', params: { n: 0 } } });
+    for (const k of TEMPLATE_LOCK_NOTES) for (const lang of ['ko', 'ja'] as const) expect((CATALOGS[lang] as Record<string, string>)[k], `${lang} ${k}`).toBeTruthy();
     expect(A(null, 'converting')).toEqual({ ok: false, reason: 'The model is still converting' });
     expect(A(false, 'ready')).toEqual({ ok: false, reason: 'Needs build steps in the file' });
     expect(A(null, 'ready')).toEqual({ ok: false, reason: 'Needs build steps in the file' });

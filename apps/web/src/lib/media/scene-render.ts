@@ -261,6 +261,37 @@ export async function renderSamples(run: ProjectRun, frames: number[], size: Siz
   }
 }
 
+/** 썸네일에 넘기는 불러온 모델 (./thumbs가 뷰어 하나를 여러 그림에 쓴다) */
+export type StillModel = { loaded: LoadedModel; info: ModelInfo };
+/**
+ * 정지 그림 하나 (편집기 D5 썸네일 — ./thumbs): 내보내기 · 미리보기와 같은 evaluate() · paintFrame으로 canvas 크기에 그린다.
+ * models = 이미 불러온 모델 (자산 id → 모델): 그 뷰어의 그리기 크기 · 카메라 비율을 canvas에 맞추고, 끝나도 닫지 않는다 (부르는 쪽이 여러 번 쓴다).
+ * 사진 · 영상은 run.assets에서 불러와 그리고 닫는다. 음원은 읽지 않는다. 서버에 아무것도 보내지 않는다.
+ * text: false = 글자 · 라벨은 그리지 않는다 (작은 카드 — 구도는 글자 자리를 피한 그대로)
+ */
+export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, frame: number, models: ReadonlyMap<string, StillModel>, o: { signal?: AbortSignal; text?: boolean } = {}): Promise<void> {
+  const signal = o.signal;
+  const size = { width: canvas.width, height: canvas.height };
+  try { await document.fonts.load(`700 72px ${FONT}`); } catch { /* 대체 글꼴로 */ }
+  const l = await loadAssets(run, size, signal, new Set(['audio', 'model']));
+  const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
+  try {
+    for (const [id, m] of models) {
+      const v = m.loaded.viewer; const host = v.renderer.domElement.parentElement;
+      if (host) { host.style.width = `${size.width}px`; host.style.height = `${size.height}px`; }
+      v.renderer.setPixelRatio(1); v.renderer.setSize(size.width, size.height, false);
+      v.camera.aspect = size.width / size.height; v.camera.clearViewOffset(); v.camera.updateProjectionMatrix();
+      l.models.set(id, m.loaded); (l.ctx.models as Record<string, ModelInfo>)[id] = m.info;
+    }
+    if (signal?.aborted) throw new Cancelled();
+    const fs = evaluate(run.snapshot, frame, l.ctx);
+    if (fs) await paintFrame(canvas.getContext('2d')!, size, o.text === false ? { ...fs, overlays: fs.overlays.filter((x) => x.kind !== 'text') } : fs, l, run.snapshot.fps, scratch);
+  } finally {
+    l.models.clear(); release(l);
+    for (const x of scratch) x.width = x.height = 0;
+  }
+}
+
 /** 상자마다 음원 코덱 순서 — 내보내기 전 확인(capability AUDIO_CODEC_ORDER)과 같다 */
 const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = AUDIO_CODEC_ORDER;
 

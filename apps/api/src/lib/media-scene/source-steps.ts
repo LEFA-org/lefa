@@ -42,9 +42,14 @@ export function countSourceSteps(text: string): number {
   return placing(main) + subs.reduce((sum, s) => sum + Math.max(0, placing(s) - 1), 0);
 }
 
-/** 올린 파일에 실제 조립 단계가 있는지 (2단계 이상 — 변환기의 capabilities.steps와 같은 기준). 읽을 수 없는 형식이면 null */
-export function sourceHasSteps(bytes: Uint8Array, fileName: string): boolean | null {
+/** 올린 파일의 실제 단계 수 (갤러리의 "This file has 1 step."). 읽을 수 없는 형식이면 null */
+export function sourceStepCount(bytes: Uint8Array, fileName: string): number | null {
   if (!TEXT_EXT.test(fileName)) return null;
   if (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b) return null; // 이름만 .ldr인 압축 파일
-  return countSourceSteps(new TextDecoder('utf-8', { fatal: false }).decode(bytes)) > 1;
+  return countSourceSteps(new TextDecoder('utf-8', { fatal: false }).decode(bytes));
+}
+/** 올린 파일에 실제 조립 단계가 있는지 (2단계 이상 — 변환기의 capabilities.steps와 같은 기준). 읽을 수 없는 형식이면 null */
+export function sourceHasSteps(bytes: Uint8Array, fileName: string): boolean | null {
+  const n = sourceStepCount(bytes, fileName);
+  return n === null ? null : n > 1;
 }

@@ -61,6 +61,8 @@ ORDER.push('101-quality-check'); Object.assign(NEEDS, { '101-quality-check': ['0
 ORDER.push('102-ending'); Object.assign(NEEDS, { '102-ending': ['03-signup', '10-upload-publish'] });
 // 영상 엔딩의 짧은 주소 /r/<slug> (ML-106)
 ORDER.push('103-short-link'); Object.assign(NEEDS, { '103-short-link': ['03-signup', '10-upload-publish'] });
+// 편집기 D5 썸네일 엔진 (시드의 공개 3D 샘플로 템플릿 8개 그림)
+ORDER.push('116-d5-thumbs'); Object.assign(NEEDS, { '116-d5-thumbs': [] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

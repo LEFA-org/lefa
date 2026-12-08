@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, max, sql } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline';
-import { sourceHasSteps } from './media-scene/source-steps';
+import { sourceStepCount } from './media-scene/source-steps';
 import { db } from './db';
 import { LIMITS, MAX_PENDING_CONVERSIONS, MAX_QUEUED_CONVERSIONS, rateLimited, SLOW_DOWN } from './limits';
 import { put, remove } from './storage';
@@ -37,9 +37,9 @@ export async function createRevision(projectId: string, input: {
       }
       const number = (n ?? 0) + 1;
       // 원본 LDraw에서 센 실제 단계 (편집기 D5): 변환이 끝나면 변환기의 capabilities로 바뀐다. 읽을 수 없는 형식(.io 등)이면 적지 않는다
-      const early = sourceHasSteps(input.bytes, name);
+      const early = sourceStepCount(input.bytes, name);
       const [rv] = await tx.insert(revisions).values({ projectId, number, label: input.label.slice(0, 120), source: input.source, sourceFileKey: key, sourceFileName: name, progress: input.progress,
-        ...(early === null ? {} : { capabilities: { stepsEarly: early } as unknown as Rev['capabilities'] }) }).returning({ id: revisions.id });
+        ...(early === null ? {} : { capabilities: { stepsEarly: early > 1, stepCountEarly: early } as unknown as Rev['capabilities'] }) }).returning({ id: revisions.id });
       await enqueue(tx, 'convert_revision', { revisionId: rv!.id, ...input.job });
       return { kind: 'created' as const, id: rv!.id, number };
     });

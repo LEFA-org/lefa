@@ -19,6 +19,8 @@ export const mediaD5Engine: Catalog = {
   // 템플릿 잠금 (Assembly Preview). "Needs build steps in the file"은 media-director
   'Needs a 3D model': '3D 모델이 있어야 해요',
   'The model is still converting': '모델을 아직 준비하고 있어요',
+  'This file has {n} step.': '이 파일은 {n}단계예요.',
+  'This file has {n} steps.': '이 파일은 {n}단계예요.',
   // 변환 뒤 다시 적용 (결정 9)
   'The model is ready. Apply the template again?': '모델이 준비됐어요. 템플릿을 다시 적용할까요?',
 };

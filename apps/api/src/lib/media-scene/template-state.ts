@@ -35,7 +35,10 @@ export function dismissReapply(s: ProjectSnapshot): OpResult {
  */
 export const buildStepsOf = (m: { steps: boolean | null; stepsEarly?: boolean | null } | null | undefined): boolean | null => m?.steps ?? m?.stepsEarly ?? null;
 
-export type TemplateAvailability = { ok: true } | { ok: false; reason: TemplateLockReason };
+/** note = 까닭 아래의 한 줄 (영어 키 + 값 — "This file has 1 step."). 단계 수를 알 때만 */
+export type TemplateAvailability = { ok: true } | { ok: false; reason: TemplateLockReason; note?: { key: TemplateLockNote; params: { n: number } } };
+export const TEMPLATE_LOCK_NOTES = ['This file has {n} step.', 'This file has {n} steps.'] as const;
+export type TemplateLockNote = (typeof TEMPLATE_LOCK_NOTES)[number];
 /** 잠근 까닭 (영어 — 화면 키, ko · ja는 media-d5-engine 카탈로그) */
 export const TEMPLATE_LOCK_REASONS = ['Needs a 3D model', 'The model is still converting', 'Needs build steps in the file'] as const;
 export type TemplateLockReason = (typeof TEMPLATE_LOCK_REASONS)[number];
@@ -43,12 +46,13 @@ export type TemplateLockReason = (typeof TEMPLATE_LOCK_REASONS)[number];
 /**
  * 갤러리에서 지금 고를 수 있는 템플릿인지 (잠금 규칙은 여기 하나): Assembly Preview만 잠근다 — 실제 단계로만 만든다 (순서를 지어내지 않는다).
  * 모델이 없거나 변환에 실패했으면 "Needs a 3D model", 단계를 아직 모르고 변환 중이면 "The model is still converting", 단계가 없으면 "Needs build steps in the file".
- * 다른 템플릿은 늘 고를 수 있다 (모델이 없으면 사진으로, 단계가 없으면 외관 몽타주로 만든다 — 템플릿 notes)
+ * 다른 템플릿은 늘 고를 수 있다 (모델이 없으면 사진으로, 단계가 없으면 외관 몽타주로 만든다 — 템플릿 notes). stepCount를 알면 단계가 없다는 까닭 아래 "This file has 1 step."
  */
-export function templateAvailability(slug: MediaTemplateSlug | string, o: { hasSteps: boolean | null; modelState: TemplateModelState | null; hasModel: boolean }): TemplateAvailability {
+export function templateAvailability(slug: MediaTemplateSlug | string, o: { hasSteps: boolean | null; modelState: TemplateModelState | null; hasModel: boolean; stepCount?: number | null }): TemplateAvailability {
   if (slug !== 'assembly-preview') return { ok: true };
   if (!o.hasModel || o.modelState === 'failed') return { ok: false, reason: 'Needs a 3D model' };
   if (o.hasSteps === true) return { ok: true };
   if (o.hasSteps === null && o.modelState === 'converting') return { ok: false, reason: 'The model is still converting' };
-  return { ok: false, reason: 'Needs build steps in the file' };
+  const n = o.stepCount;
+  return { ok: false, reason: 'Needs build steps in the file', ...(typeof n === 'number' && n >= 0 ? { note: { key: n === 1 ? 'This file has {n} step.' : 'This file has {n} steps.', params: { n } } } : {}) };
 }
