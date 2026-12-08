@@ -101,7 +101,7 @@ export default {
     const videoAsset = vs.snapshot.assets.find((a) => a.kind === 'video');
     expect(!!videoAsset, `the video is not in the scene graph: ${JSON.stringify(vs.snapshot.assets)}`);
     expect(vs.snapshot.scenes.some((sc) => sc.assetRefs.includes(videoAsset.id)), 'no scene uses the video clip');
-    await p.goto(`${base}${videoProject}/edit`); await h1(p).first().waitFor();
+    await p.goto(`${base}${videoProject}/edit?mode=fine`); await h1(p).first().waitFor();
     expect(await p.getByText('No photo in this scene').count() === 0, 'the preview shows an empty scene for the video');
     expect(await p.getByTestId('editor-preview').locator('video').count() > 0, 'the preview does not play the video clip');
     const vOut = await exportVideo(videoProject);
@@ -130,7 +130,7 @@ export default {
     const ck = await load('studio-media-project-check', `${project}/check`, { id: modelId });
     expect(!ck.project.model?.unmatched?.undrawn, `the uploaded model has missing parts: ${JSON.stringify(ck.project.model?.unmatched)}`);
     // 템플릿(Satisfying Build) → 편집기: 장면 하나 더하기 → 저장 → 새로 고쳐도 남는다
-    await p.goto(`${base}${project}/edit`); await h1(p).first().waitFor({ timeout: 20000 });
+    await p.goto(`${base}${project}/edit?mode=fine`); await h1(p).first().waitFor({ timeout: 20000 });
     expect(await p.getByText('Couldn’t load the 3D model').count() === 0, 'the editor could not load the uploaded model');
     await saved(p);
     const n0 = await p.getByTestId('side-scene').count();

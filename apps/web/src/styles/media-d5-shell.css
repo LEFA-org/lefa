@@ -1,0 +1,72 @@
+/* Media Lab v2 편집기 껍데기 (D5 ED00 · ED01 · ED05 · EDM01): 위 막대 56 · 왼쪽 320 · 가운데 · 오른쪽 360, 늘 어두운 편집기 테마 (media-editor.css의 --ed-* 값).
+   1024 ~ 1920에서 칸이 줄어든다. 휴대폰(≤ 639px)은 미리보기 위, Template은 아래 탭 줄. components/media/editor-shell/EditorShell.tsx가 불러온다 */
+
+/* ── 위 막대 */
+.lf-ed5-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; height: 56px; min-height: 56px; padding: 0 16px; }
+.lf-ed5-top__start { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lf-ed5-top__mid { display: flex; align-items: center; }
+.lf-ed5-top__end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.lf-ed5-top .lf-mle-back { width: 32px; height: 32px; }
+.lf-ed5-top .lf-mle-save { padding: 0 4px; font-size: 14px; }
+.lf-ed5-top[data-phone] { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
+.lf-ed5-top[data-phone] .lf-mle-back { width: 44px; height: 44px; }
+.lf-ed5-top[data-phone] .lf-mle-top__title { flex: 1; font-size: 16px; }
+.lf-ed5-modebar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--ed-line); }
+.lf-ed5-modebar > :first-child { flex: 1; }
+
+/* ── 세 칸 */
+.lf-ed5-body { flex: 1; display: grid; grid-template-columns: 320px minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
+.lf-ed5-body > .lf-ed5-col--left { grid-column: 1; grid-row: 1 / 3; }
+.lf-ed5-body > .lf-ed5-center { grid-column: 2; grid-row: 1 / 3; }
+.lf-ed5-body > .lf-ed5-col--right { grid-column: 3; grid-row: 1 / 3; }
+.lf-ed5[data-mode="fine"] .lf-ed5-body > .lf-ed5-center { grid-row: 1; padding-bottom: 0; }
+.lf-ed5-tl { grid-column: 2; grid-row: 2; min-width: 0; padding: 12px 16px 16px; background: var(--ed-bg); }
+.lf-ed5-col { min-width: 0; min-height: 0; overflow: auto; background: var(--ed-panel); }
+.lf-ed5-col.lf-mq-side { border-right: 1px solid var(--ed-line); }
+.lf-ed5-col.lf-mq-side--right { border-right: 0; border-left: 1px solid var(--ed-line); }
+.lf-ed5-rail { display: grid; grid-template-columns: 64px minmax(0, 1fr); overflow: hidden; border-right: 1px solid var(--ed-line); }
+.lf-ed5-rail > * { min-height: 0; overflow: auto; }
+.lf-ed5-rail > .lf-mle-side { border-right: 0; }
+.lf-ed5-fine { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ed-line); text-align: center; }
+
+/* ── 가운데: 미리보기 + (장면 줄 | 타임라인) */
+.lf-ed5-center { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; min-height: 0; background: var(--ed-bg); }
+.lf-ed5-preview { flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+.lf-ed5-preview .lf-mq-preview__wrap { background: #111113; }
+.lf-ed5 .lf-mq-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lf-ed5 .lf-mq-transport__scrub { flex: 1 1 120px; width: auto; accent-color: var(--ed-accent); }
+.lf-ed5-under { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* Fine-tune: 미리보기가 가운데 높이의 60% 이상, 타임라인은 그 아래 (ED00: 280 · 다섯 줄) */
+.lf-ed5[data-mode="fine"] .lf-ed5-preview { min-height: 60%; }
+.lf-ed5-tl .lf-mle-tl { height: clamp(160px, calc((100dvh - 56px) * .26), 280px); border: 1px solid var(--ed-line); border-radius: 12px; overflow: hidden; }
+
+/* ── Template 장면 줄 (ED01): 장면마다 그림 · 이름 · 길이 */
+.lf-ed5-strip { flex: none; list-style: none; margin: 0; padding: 0 0 4px; display: flex; gap: 8px; overflow-x: auto; }
+.lf-ed5-strip__item { display: flex; flex-direction: column; gap: 4px; width: 120px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.lf-ed5-strip__thumb { display: grid; place-items: center; width: 100%; height: 56px; border-radius: 8px; overflow: hidden; border: 2px solid transparent; color: rgb(255 255 255 / .6); }
+.lf-ed5-strip__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-ed5-strip__item:hover .lf-ed5-strip__thumb { border-color: var(--ed-line); }
+.lf-ed5-strip__item[aria-current] .lf-ed5-strip__thumb { border-color: var(--color-text-primary); }
+.lf-ed5-strip__name { display: flex; gap: 6px; min-width: 0; }
+.lf-ed5-strip__len { color: var(--color-text-secondary); white-space: nowrap; }
+
+/* ── 1024 ~ 1279: 옆 칸을 줄인다 */
+@media (max-width: 1279px) {
+  .lf-ed5-body { grid-template-columns: 280px minmax(0, 1fr) 320px; }
+  .lf-ed5 .lf-mq-tpls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-width: 1100px) {
+  .lf-ed5-body { grid-template-columns: 260px minmax(0, 1fr) 300px; }
+  .lf-ed5-top__end .lf-mw1d-state { display: none; }
+}
+
+/* ── 휴대폰 (EDM01): 아래 탭 줄 (3단계가 시트를 새로 그린다) */
+.lf-ed5[data-phone] { overflow: auto; }
+.lf-ed5-phone { padding-bottom: 96px; }
+.lf-ed5-phone .lf-ed5-preview { flex: none; }
+.lf-ed5-tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 4px 4px env(safe-area-inset-bottom); background: var(--ed-panel); border-top: 1px solid var(--ed-line); }
+.lf-ed5-tabbar__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border: 0; border-radius: 8px; background: none;
+  color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.lf-ed5-tabbar__item:hover { color: var(--color-text-primary); }
+@media (prefers-reduced-motion: reduce) { .lf-ed5 * { scroll-behavior: auto; } }

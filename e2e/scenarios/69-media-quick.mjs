@@ -51,7 +51,7 @@ export default {
     // 2. 개요: Quick Create가 첫 버튼 (템플릿으로 시작한 프로젝트)
     const quick = p.getByRole('link', { name: 'Quick Create' });
     expect(await quick.getAttribute('data-variant') === 'primary', 'Quick Create is not the primary action on the overview');
-    await quick.click(); await p.waitForURL(new RegExp(`/projects/${id}/quick$`));
+    await quick.click(); await p.waitForURL(new RegExp(`/projects/${id}/edit$`)); // 편집기 한 화면 (D5): Quick Create = Template 모드
 
     // 3. Quick Create (MLQ01): 화면 전체 · 템플릿 Cinematic Reveal · 3D 미리보기 · 저장됨
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
@@ -63,7 +63,7 @@ export default {
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
     expect(await p.getByRole('button', { name: /^Cinematic Reveal/ }).getAttribute('aria-pressed') === 'true', 'the current template is not marked');
     expect((await story(p)).includes('Orbit') && (await story(p)).includes('Reveal'), `storyboard: ${await story(p)}`);
-    expect(await p.getByRole('link', { name: 'Advanced', exact: true }).getAttribute('href') === `/studio/media/projects/${id}/edit`, 'Advanced does not lead to the editor');
+    expect(await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Fine-tune' }).count() === 1, 'no way to the Fine-tune mode');
     // 재생하면 프레임이 움직인다
     await p.getByRole('button', { name: 'Play', exact: true }).click();
     await p.waitForFunction(() => Number(document.querySelector('[data-testid="quick-preview"]').dataset.frame) > 10, null, { timeout: 10000 });
@@ -152,7 +152,7 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    expect(await m.getByRole('button', { name: 'Export' }).isVisible(), 'no Export button on the phone');
+    expect(await m.getByRole('link', { name: 'Export' }).isVisible(), 'no Export button on the phone');
     await m.getByRole('button', { name: /^Aspect ratio/ }).click();
     const sheet = m.getByRole('dialog', { name: 'Aspect ratio' }); await sheet.waitFor(); await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))); // 열리는 동안 색이 섞여 있다 — 끝난 뒤에 잰다
     const box = await sheet.boundingBox();

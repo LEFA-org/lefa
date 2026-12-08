@@ -3,7 +3,7 @@
 // Start export: 서버가 자리를 잡고(startExport — 한도 · 한 번에 하나) 이 탭이 프로젝트 스냅샷을 그린다(lib/media/export-run → runner → scene-render) → 작업 화면
 import { AlertTriangle, ArrowLeft, Box, CheckCircle2, CircleX, Gauge, Loader2, Monitor, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLoaderData } from 'react-router';
+import { redirect, useLoaderData, type ClientLoaderFunctionArgs } from 'react-router';
 import { Button, Checkbox, SegmentedControl, useToast } from '@/ui';
 import { startExport } from '@/actions/media-export';
 import { saveMediaProjectSnapshot } from '@/actions/media-project-save';
@@ -12,6 +12,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { QueueOffer, QueuePanel } from '@/components/media/Queue';
 import { apiClientLoader } from '@/lib/api';
+import { exportPanelHref } from '@/components/media/export/ExportPanel';
 import { useT, type T } from '@/lib/i18n';
 import { detectCapability } from '@/lib/media/capability';
 import { beginExport } from '@/lib/media/export-run';
@@ -29,7 +30,17 @@ import type { ActiveJob } from '@api/lib/media-jobs';
 import type { load } from '@api/loaders/studio-media-project-export';
 import '@/styles/media-export.css';
 
-export const clientLoader = apiClientLoader<typeof load>('studio-media-project-export');
+const loadExport = apiClientLoader<typeof load>('studio-media-project-export');
+/** 내보내기 패널이 편집기 안에 있으면(exportPanelHref가 /edit) 이 주소는 편집기(?export=1)로 넘긴다 — 주소의 다른 값(aspect · kind · frame)은 그대로 */
+export const clientLoader = (a: ClientLoaderFunctionArgs) => {
+  const id = a.params.id ?? '';
+  const panel = new URL(exportPanelHref(id), 'http://x');
+  if (panel.pathname.endsWith('/edit')) {
+    const q = new URL(a.request.url).searchParams; panel.searchParams.forEach((v, k) => q.set(k, v));
+    throw redirect(`${panel.pathname}?${q}`);
+  }
+  return loadExport(a);
+};
 export { HydrateFallback } from '@/components/PageLoading';
 export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError'; // 없는 것 · 남의 것 · 오프라인 (MLST)
 export const meta = () => studioTitle('Export');

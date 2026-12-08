@@ -52,7 +52,7 @@ export default {
     await h1(p).filter({ hasText: title }).waitFor();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await p.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover'), null, { timeout: 60000 }); // 3D 모델을 다 불러온 뒤
-    await atStart(p);
+    await p.keyboard.press('Home'); await atStart(p); // 편집기는 작품 이름이 보이는 프레임에서 열린다 (D5) — 처음으로
 
     // 2. 고르기 전: Front가 골라져 있다 (예전 시작 각도)
     await picker(p).waitFor();
@@ -87,7 +87,7 @@ export default {
     expect(await picker(p).getByRole('button', { name: 'Right' }).getAttribute('aria-pressed') === 'true', 'Right is not pressed after reload');
 
     // 6. 편집기 Camera 패널: 같은 값 · 거기서 바꾸면 Quick에도
-    await p.goto(`${base}/studio/media/projects/${id}/edit`);
+    await p.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Camera' }).click();
     const panel = p.locator('.lf-mle-inspector').getByTestId('panel-camera');

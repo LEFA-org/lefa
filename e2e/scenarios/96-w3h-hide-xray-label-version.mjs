@@ -90,7 +90,7 @@ export default {
     expect(await p.getByTestId('check-use-another-version').count() === 1, 'the file check page has no “Use another version”');
 
     // 3. 편집기: 숨기기 (Select로 고른 부품) — 같은 프레임의 그림이 바뀌고 머리표 "Hidden · one part"
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1().filter({ hasText: title }).waitFor({ timeout: 15000 });
     await canvas().waitFor({ state: 'attached', timeout: 30000 });
     await p.waitForFunction(() => !document.body.innerText.includes('Loading the 3D model'), null, { timeout: 30000 });
@@ -210,7 +210,7 @@ export default {
     expect((await p.locator('.lf-mfacts').innerText()).includes('v2 · locked'), 'the project is not on v2');
 
     // 10. 편집기: 마지막 단계 숨기기는 없고 다른 것(고른 부품 숨기기 · X-ray · 라벨)은 그대로 열린다
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1().filter({ hasText: title }).waitFor({ timeout: 15000 });
     await p.waitForFunction(() => !document.body.innerText.includes('Loading the 3D model'), null, { timeout: 30000 });
     await tab('Model');

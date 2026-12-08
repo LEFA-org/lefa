@@ -88,3 +88,6 @@ Object.assign(ko, mediaSunny);
 // Media Lab 편집기 D5 엔진 (engine5)
 import { mediaD5Engine } from './ko/media-d5-engine';
 Object.assign(ko, mediaD5Engine);
+// Media Lab 편집기 한 화면 (D5 껍데기)
+import { mediaD5Shell } from './ko/media-d5-shell';
+Object.assign(ko, mediaD5Shell);

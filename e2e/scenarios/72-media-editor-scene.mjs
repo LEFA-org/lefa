@@ -47,7 +47,7 @@ export default {
     expect(await p.getByRole('link', { name: 'Quick Create' }).getAttribute('data-variant') === 'primary', 'a template project should open in Quick Create first');
 
     // 2. 편집기 (MLE01): 레일 · Scene 패널 · 비율
-    await p.goto(`${project}/edit`);
+    await p.goto(`${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await saved(p);
     const rail = p.getByRole('navigation', { name: 'Tools' });
@@ -156,7 +156,7 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(`${project}/edit`); await h1(l).filter({ hasText: renamed }).waitFor();
+    await l.goto(`${project}/edit?mode=fine`); await h1(l).filter({ hasText: renamed }).waitFor();
     await l.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Templates' }).click();
     await axe(l, 'light editor (templates drawer)');
     await light.close();
@@ -164,7 +164,7 @@ export default {
     // 10. 휴대폰 390px (MLM03): 넘치지 않는다 · 장면 카드 · 시트의 레일 항목(Templates · Media) · 44px
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(`${project}/edit`, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: 'Editor' }).waitFor();
+    await m.goto(`${project}/edit?mode=fine`, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
     const over = async () => m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await over() <= 1, `the phone editor is ${await over()}px wider than the phone`);
     await m.getByTestId('phone-scene').filter({ hasText: 'Big build' }).click();

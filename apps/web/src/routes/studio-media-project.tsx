@@ -66,9 +66,9 @@ export default function MediaProject() {
           <LinkButton href={`/studio/media/projects/${p.id}/check`} icon={<FileCheck2 size={16} />} variant="secondary">{t('Check files')}</LinkButton>
           <LinkButton href={`/studio/media/projects/${p.id}/export`} icon={<Upload size={16} />} variant="secondary">{t('Export')}</LinkButton>
           {canMake && <LinkButton href={`/studio/media/new?work=${p.work!.id}&mp=${p.id}&aspect=${encodeURIComponent(p.aspect)}`} icon={<Clapperboard size={16} />} variant="secondary">{t('Make an image or video')}</LinkButton>}
-          {/* MLS04: Quick Create · Open editor 둘 다, 이 프로젝트가 쓰던 쪽이 먼저(primary) */}
-          <LinkButton href={`/studio/media/projects/${p.id}/quick`} icon={<Zap size={16} />} variant={quick ? 'primary' : 'secondary'}>{t('Quick Create')}</LinkButton>
-          <LinkButton href={`/studio/media/projects/${p.id}/edit`} icon={<SlidersHorizontal size={16} />} variant={quick ? 'secondary' : 'primary'}>{t('Open editor')}</LinkButton>
+          {/* MLS04: Quick Create(편집기 Template 모드) · Open editor(Fine-tune) 둘 다, 이 프로젝트가 쓰던 쪽이 먼저(primary) */}
+          <LinkButton href={`/studio/media/projects/${p.id}/edit`} icon={<Zap size={16} />} variant={quick ? 'primary' : 'secondary'}>{t('Quick Create')}</LinkButton>
+          <LinkButton href={`/studio/media/projects/${p.id}/edit?mode=fine`} icon={<SlidersHorizontal size={16} />} variant={quick ? 'secondary' : 'primary'}>{t('Open editor')}</LinkButton>
         </div>
       </div>
 

@@ -63,6 +63,8 @@ ORDER.push('102-ending'); Object.assign(NEEDS, { '102-ending': ['03-signup', '10
 ORDER.push('103-short-link'); Object.assign(NEEDS, { '103-short-link': ['03-signup', '10-upload-publish'] });
 // 편집기 D5 썸네일 엔진 (시드의 공개 3D 샘플로 템플릿 8개 그림)
 ORDER.push('116-d5-thumbs'); Object.assign(NEEDS, { '116-d5-thumbs': [] });
+// Media Lab 편집기 한 화면 (D5 껍데기 — Template · Fine-tune)
+ORDER.push('110-editor-shell'); Object.assign(NEEDS, { '110-editor-shell': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

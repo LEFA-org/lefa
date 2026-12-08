@@ -124,7 +124,7 @@ export default {
     expect(await spot(p, 0).getAttribute('data-on') === 'true', 'after reload the first detail is off');
 
     // 6. 16:9: 디테일이 새 비율에서도 맞다
-    await p.locator('.lf-mq-top select').first().selectOption('16:9');
+    await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '16:9' }).click(); // Template 모드의 비율은 미리보기 아래 한 곳 (D5)
     await preview(p).and(p.locator('[data-template="hero-reveal"]')).waitFor();
     await p.waitForFunction(() => { const s = document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-safe-box'); return !!s && Number(s.split(',')[2]) > Number(s.split(',')[3]) * 0.6; });
     const wide = await scenesOf(p);

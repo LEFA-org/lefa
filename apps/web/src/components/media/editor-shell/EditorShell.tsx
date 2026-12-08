@@ -1,0 +1,325 @@
+// Media Lab v2 편집기 껍데기 (D5 ED00 · ED01 · ED05 · EDM01): 한 화면, 늘 어두운 편집기 테마(data-theme="dark" — 사이트가 밝은 테마여도 바뀌지 않는다), 두 모드.
+// 위 막대 56 · 왼쪽 320 · 가운데(미리보기) · 오른쪽 360. Template: 미리보기 + 비율 · 안전영역 + 장면 줄. Fine-tune: 미리보기(뷰포트 도구) + 재생 줄 + 타임라인.
+// 왼쪽 · 오른쪽 · 가운데 아래는 자리(slots.tsx) — 다음 단계가 내용만 바꾼다. 휴대폰(SHELL_CONFIG.phoneMaxWidth 아래): 미리보기 위, Template은 아래 탭 줄
+import { ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Dialog, IconButton, SegmentedControl, Tab, TabList, TabPanel, Tabs, useToast } from 'ultima-ds';
+import { ExportPanelHost } from '@/components/media/export/ExportPanel';
+import { EditorPanel } from '@/components/media/editor/EditorPanel';
+import { ElementsDrawer } from '@/components/media/editor/ElementsDrawer';
+import { PANEL_LABEL, type EditorPanelProps, type PanelTab } from '@/components/media/editor/panels';
+import { Preview } from '@/components/media/editor/Preview';
+import { RenameDialog } from '@/components/media/editor/ProjectBar';
+import { QualityButton } from '@/components/media/editor/QualityButton';
+import { MediaDrawer, TemplatesDrawer } from '@/components/media/editor/Rail';
+import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
+import { clock } from '@/components/media/editor/time';
+import { selectionActions } from '@/components/media/editor/Timeline';
+import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
+import { QuickPreview } from '@/components/media/quick/QuickPreview';
+import type { T } from '@/lib/i18n';
+import { BACKGROUNDS } from '@/lib/media/labels';
+import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
+import { setAspect } from '@api/lib/media-quick';
+import { PROJECTS_MAX } from '@api/lib/media-project-config';
+import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-scene';
+import { hasAspectBox } from '@api/lib/media-scene/reflow';
+import { reflowSnapshot } from '@api/lib/media-scene/reflow';
+import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
+import { ASPECTS, TemplatePhone, type TemplateSheet } from './template-parts';
+import { ModeSwitch, SaveBadge, TopBar } from './TopBar';
+import { ShellContext, useShell, type Shell, type ShellData } from './useShell';
+import '@/styles/media-editor.css';
+import '@/styles/media-quick.css';
+import '@/styles/media-editor-scene.css';
+import '@/styles/media-w1b.css';
+import '@/styles/media-w2c.css';
+import '@/styles/media-d5-shell.css';
+
+export function EditorShell({ d }: { d: ShellData }) {
+  const sh = useShell(d);
+  const { s, ed, play, mode, phone, report } = sh;
+
+  // 키보드: ⌘Z · ⇧⌘Z/⌘Y · Space · ←/→ (Shift = 1초) · Home/End. Fine-tune에서만 S(나누기) · Delete · ⌘D. 글자를 쓰는 중이거나 대화상자가 열려 있으면 하지 않는다
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) ed.redo(); else ed.undo(); return; }
+      if (mod && k === 'y') { e.preventDefault(); ed.redo(); return; }
+      const act = selectionActions({ snapshot: s, selection: ed.selection, frame: play.frame, dispatch: ed.dispatch, select: ed.select, report });
+      if (mod && k === 'd' && mode === 'fine') { e.preventDefault(); act.duplicate(); return; }
+      if (mod || e.altKey) return;
+      if (k === ' ' && !el?.closest('button, a, [role="option"], [role="tab"], [role="radio"]')) { e.preventDefault(); play.toggle(); }
+      else if (k === 'arrowleft' || k === 'arrowright') {
+        if (el?.closest('[role="option"], [role="tab"], [role="slider"], [role="radio"], [role="radiogroup"], input')) return;
+        e.preventDefault(); play.seek(play.frame + (k === 'arrowright' ? 1 : -1) * (e.shiftKey ? s.fps : EDITOR_CONFIG.nudgeFrames));
+      } else if (k === 'home') { e.preventDefault(); play.seek(0); }
+      else if (k === 'end') { e.preventDefault(); play.seek(s.durationFrames - 1); }
+      else if (mode === 'fine' && k === 's' && !phone) { e.preventDefault(); act.split(); }
+      else if (mode === 'fine' && (k === 'delete' || k === 'backspace')) { e.preventDefault(); act.remove(); }
+    };
+    addEventListener('keydown', onKey); return () => removeEventListener('keydown', onKey);
+  }, [ed, s, play, report, phone, mode]);
+
+  const sceneView: SceneView = {
+    safeZoneOn: sh.safeAll, safeZone: (id) => sh.safeAll && !sh.safeOff.has(id),
+    setSafeZone: (id, on) => sh.setSafeOff((x) => { const n = new Set(x); if (on) n.delete(id); else n.add(id); return n; }),
+  };
+
+  return (
+    <ShellContext.Provider value={sh}>
+      <SceneViewContext.Provider value={sceneView}>
+        <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined}>
+          <TopBar sh={sh} />
+          {phone && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /><SaveBadge state={ed.state} t={sh.t} /></div>}
+          <Banners sh={sh} />
+          {phone ? <PhoneBody sh={sh} /> : (
+            <div className="lf-ed5-body">
+              {mode === 'template' ? <TemplateGallery sh={sh} /> : <SceneList sh={sh} />}
+              <main className="lf-ed5-center" aria-label={sh.t('Preview')}>
+                <ShellPreview sh={sh} />
+                {mode === 'template' && <SceneStrip sh={sh} />}
+              </main>
+              {mode === 'template' ? <MakeItYours sh={sh} /> : <Inspector sh={sh} />}
+              {/* 타임라인은 가운데 칸 아래에 보이지만 키보드 순서는 Inspector 뒤 (예전 편집기와 같은 순서) */}
+              {mode === 'fine' && <div className="lf-ed5-tl"><FineTuneTimeline sh={sh} /></div>}
+            </div>
+          )}
+          <Dialogs sh={sh} />
+        </div>
+      </SceneViewContext.Provider>
+    </ShellContext.Provider>
+  );
+}
+
+/**
+ * 가운데 미리보기 하나 — 두 모드가 같은 재생 헤드 · 같은 장면 그래프 · 같은 안전영역 설정을 쓴다 (모두 evaluate() + viewer.showSceneFrame(sceneFrameView)).
+ * Template: 합성 캔버스(바닥 그림자 — QuickPreview) + 재생 줄 끝에 비율 · 안전영역. Fine-tune: 뷰포트 도구가 붙은 미리보기(Preview edit) + 격자 · 안전영역 · 점검 · 보는 비율 + 재생 줄
+ */
+export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
+  const { t, s, play, mode, files, title, onModel } = sh;
+  if (mode === 'template') {
+    const extra = !compact && (
+      <span className="lf-ed5-under">
+        <SegmentedControl<MediaAspect> aria-label={t('Aspect ratio')} size="md" value={s.aspect} onValueChange={(a) => sh.edit((x) => setAspect(x, a))} options={ASPECTS.map((a) => ({ value: a, label: a }))} />
+        <Button size="md" variant={sh.safeAll ? 'soft' : 'ghost'} aria-pressed={sh.safeAll} leadingIcon={<Scan size={16} />} onClick={() => sh.setSafe((v) => !v)}>{t('Safe zone')}</Button>
+      </span>
+    );
+    return (
+      <div className="lf-ed5-preview" data-mode="template">
+        <QuickPreview snapshot={s} files={files} title={title} safeZone={!compact && sh.safeAll} grid={false} onModel={onModel} {...(compact ? { compact } : {})}
+          frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} />
+      </div>
+    );
+  }
+  return <FinePreview sh={sh} compact={compact} />;
+}
+
+function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
+  const { t, s, p, play, ed, view, setView, grid, setGrid, safeAll, setSafe, safeOff, current, sceneLabel, selClip, rawDispatch, report, dispatch, bounds, onModel, scenes } = sh;
+  const other = view !== s.aspect;
+  const shown = useShownSnapshot(sh);
+  const modelAssetId = s.assets.find((a) => a.kind === 'model')?.id ?? null;
+  const safe = safeAll && !safeOff.has(current.id);
+  const transport = (
+    <div className="lf-mle-transport">
+      <span className="lf-mle-transport__time"><b>{clock(play.frame, s.fps)}</b> / {clock(s.durationFrames, s.fps)} · {t('frame {n}', { n: play.frame })}</span>
+      <div className="lf-row" style={{ gap: 4 }}>
+        <IconButton variant="ghost" aria-label={t('Previous scene')} icon={<SkipBack size={18} />} onClick={() => { const i = scenes.indexOf(current); const sc = play.frame > current.startFrame ? current : scenes[Math.max(0, i - 1)]!; play.seek(sc.startFrame); }} />
+        <IconButton variant="secondary" size="lg" aria-label={play.playing ? t('Pause') : t('Play')} aria-keyshortcuts="Space" icon={play.playing ? <Pause size={18} /> : <Play size={18} />} onClick={play.toggle} data-testid="editor-play" />
+        <IconButton variant="ghost" aria-label={t('Next scene')} icon={<SkipForward size={18} />} onClick={() => { const n = scenes[scenes.indexOf(current) + 1]; play.seek(n ? n.startFrame : s.durationFrames - 1); }} />
+      </div>
+      <input type="range" className="lf-mle-scrub" min={0} max={Math.max(0, s.durationFrames - 1)} step={1} value={play.frame} aria-label={t('Playhead')}
+        aria-valuetext={t('{time}, frame {n}', { time: clock(play.frame, s.fps), n: play.frame })} onChange={(e) => play.seek(Number(e.currentTarget.value))} data-testid="editor-scrub" />
+    </div>
+  );
+  const preview = <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel}
+    {...(compact ? { maxHeightVh: 45 } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
+  if (compact) return <div className="lf-mle-card">{preview}{transport}</div>;
+  return (
+    <div className="lf-ed5-preview" data-mode="fine">
+      <div className="lf-mle-tools">
+        <span className="lf-caption">{sceneLabel}</span>
+        <div className="lf-row" style={{ gap: 4 }}>
+          <label className="lf-mle-scn-aspect lf-mw2c-aspect" title={t('Shape to preview')}><RectangleHorizontal size={16} aria-hidden />
+            <select value={view} onChange={(e) => setView(e.currentTarget.value as MediaAspect)} aria-label={t('Shape to preview')} data-testid="editor-aspect">
+              {MEDIA_ASPECTS.map((a) => <option key={a} value={a}>{a === s.aspect ? t('{aspect} (project)', { aspect: a }) : a}</option>)}
+            </select>
+          </label>
+          <Button size="sm" variant={grid ? 'soft' : 'ghost'} aria-pressed={grid} leadingIcon={<Grid3x3 size={14} />} onClick={() => setGrid((g) => !g)}>{t('Grid')}</Button>
+          <Button size="sm" variant={safeAll ? 'soft' : 'ghost'} aria-pressed={safeAll} leadingIcon={<Scan size={14} />} onClick={() => setSafe((v) => !v)}>{t('Safe zone')}</Button>
+          <QualityButton snapshot={s} aspect={view} bounds={bounds} dispatch={ed.dispatch} select={ed.select} seek={play.seek} report={report} />
+        </div>
+      </div>
+      {other && (
+        <div className="lf-mw2c-shape" data-testid="shape-note">
+          <span>{t('You’re looking at the {aspect} version. Text and elements you move here change only in {aspect}.', { aspect: view })}</span>
+          <span className="lf-row" style={{ gap: 4 }}>
+            {selClip && hasAspectBox(selClip, view) && <Button size="sm" variant="secondary" leadingIcon={<RotateCcw size={14} />} data-testid="shape-reset"
+              onClick={() => report(rawDispatch({ type: 'set-aspect-box', clipId: selClip.id, aspect: view, box: null }))}>{t('Reset for this shape')}</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setView(s.aspect)}>{t('Back to {aspect}', { aspect: s.aspect })}</Button>
+          </span>
+        </div>
+      )}
+      {preview}
+      {transport}
+    </div>
+  );
+}
+
+/** Fine-tune에서 다른 비율을 보면 그 비율로 다시 놓인 모습 (내보내기와 같은 reflowSnapshot) */
+function useShownSnapshot(sh: Shell) {
+  const { s, view } = sh;
+  const memo = useRef<{ s: typeof s; view: MediaAspect; out: typeof s } | null>(null);
+  if (!memo.current || memo.current.s !== s || memo.current.view !== view) memo.current = { s, view, out: reflowSnapshot(s, view) };
+  return memo.current.out;
+}
+
+/** MLST "Autosave failed" · 지난번에 저장하지 못한 편집 되살리기 */
+function Banners({ sh }: { sh: Shell }) {
+  const { ed, t } = sh;
+  return <>
+    {ed.restore && (
+      <div className="lf-mle-banner" role="alert">
+        <TriangleAlert size={16} aria-hidden /><span>{t('Some changes from your last visit weren’t saved.')}</span>
+        <Button size="sm" variant="secondary" onClick={ed.restoreDraft}>{t('Restore them')}</Button>
+        <Button size="sm" variant="ghost" onClick={ed.dropDraft}>{t('Discard')}</Button>
+      </div>
+    )}
+    {(ed.state === 'failed' || ed.state === 'offline') && (
+      <div className="lf-mle-banner" role="alert" data-testid="save-banner">
+        <TriangleAlert size={16} aria-hidden /><span>{ed.error ? t(ed.error) : t('Couldn’t save. We’ll keep trying. Your changes are kept in this tab.')}</span>
+        <Button size="sm" variant="ghost" onClick={ed.retryNow}>{t('Try now')}</Button>
+      </div>
+    )}
+  </>;
+}
+
+/** 대화상자들: 충돌 · 템플릿 바꾸기 · 이름 바꾸기 · 스타일 확인 · 내보내기 패널 */
+function Dialogs({ sh }: { sh: Shell }) {
+  const { t, ed, p, s, title } = sh;
+  const { toast } = useToast();
+  return <>
+    <Dialog open={!!ed.conflict} onOpenChange={() => undefined} dismissible={false} title={t('This project changed somewhere else')}
+      description={t('You and another tab both edited “{title}”. Nothing was overwritten.', { title })}
+      footer={<>
+        <Button variant="secondary" onClick={ed.useLatest}>{t('Use the latest')}</Button>
+        <Button variant="primary" onClick={async () => { const r = await ed.keepCopy(); if (r !== true) toast({ title: r ? t(r, { n: PROJECTS_MAX }) : t('Couldn’t make the copy. Try again.'), tone: 'danger' }); }}>{t('Keep mine as a copy')}</Button>
+      </>}>
+      <p className="lf-caption" style={{ margin: 0 }}>{t('“Use the latest” shows the saved version and drops your changes here. “Keep mine as a copy” puts your changes in a new project and leaves this one as it is.')}</p>
+    </Dialog>
+    <ChangeTemplateDialog snapshot={s} target={sh.switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} model={sh.modelInfo} onCancel={() => sh.setSwitchTo(null)} onSwitch={sh.switchTemplate} onCopyFirst={sh.copyFirst} />
+    {sh.renaming && <RenameDialog title={title} onClose={() => sh.setRenaming(false)} onSave={sh.rename} />}
+    {sh.style.dialog}
+    <ExportPanelHost projectId={p.id} open={sh.exportOpen} onClose={sh.closeExport} />
+  </>;
+}
+
+/* ── 휴대폰 */
+
+/** Template 아래 탭 줄 (EDM01 — 3단계가 시트를 새로 그린다): 지금은 예전 Quick 휴대폰 시트를 연다 */
+const PHONE_TABS: [TemplateSheet, string, ReactNode][] = [
+  ['template', 'Template', <LayoutTemplate key="i" size={24} aria-hidden />], ['text', 'Words', <MessageSquareText key="i" size={24} aria-hidden />],
+  ['style', 'Look', <Palette key="i" size={24} aria-hidden />], ['music', 'Sound', <Music key="i" size={24} aria-hidden />], ['format', 'Format', <RectangleHorizontal key="i" size={24} aria-hidden />],
+];
+
+function PhoneBody({ sh }: { sh: Shell }) {
+  const { t, mode } = sh;
+  const [sheet, setSheet] = useState<TemplateSheet | null>(null);
+  if (mode === 'template') return <>
+    <main className="lf-mq-phone lf-ed5-phone">
+      <ShellPreview sh={sh} compact />
+      <TemplatePhone sheet={sheet} setSheet={setSheet} />
+    </main>
+    <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
+      {PHONE_TABS.map(([k, label, icon]) => (
+        <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{t(label)}</span></button>
+      ))}
+    </nav>
+  </>;
+  return <FinePhone sh={sh} />;
+}
+
+/** Fine-tune 휴대폰 (예전 편집기 MLM03 그대로 — EDM04는 3단계): 미리보기 · 장면 줄 · 고른 장면 · 더 많은 설정 시트 · "컴퓨터에서" 안내 */
+function FinePhone({ sh }: { sh: Shell }) {
+  const { t, s, p, ed, scenes, current, sceneLabel, report, panelProps, panelDispatch, play, setSwitchTo } = sh;
+  const { toast } = useToast();
+  return (
+    <main className="lf-mle-phone">
+      <ShellPreview sh={sh} compact />
+      <ol className="lf-mle-strip" aria-label={t('Scenes')}>
+        {scenes.map((sc, i) => (
+          <li key={sc.id}><button type="button" className="lf-mle-strip__item" aria-pressed={sc.id === current.id} onClick={() => ed.select({ kind: 'scene', id: sc.id })} data-testid="phone-scene">
+            <span className="lf-mle-strip__swatch" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
+            <span className="lf-clamp1">{i + 1}. {t(sc.name)}</span>
+          </button></li>
+        ))}
+        <li><button type="button" className="lf-mle-strip__item lf-mle-strip__add" onClick={() => selectionActions({ snapshot: s, selection: { kind: 'scene', id: current.id }, frame: play.frame, dispatch: ed.dispatch, select: ed.select, report }).add()}>
+          <Plus size={18} aria-hidden />{t('Add scene')}</button></li>
+      </ol>
+      <section className="lf-mle-card lf-stack" aria-labelledby="ph-scene">
+        <h2 id="ph-scene" className="lf-mle-h2">{sceneLabel}</h2>
+        <EditorPanel tab="scene" {...panelProps} compact />
+        <div className="lf-mle-phone__acts">
+          <IconButton variant="secondary" aria-label={t('Move earlier')} icon={<ChevronLeft size={18} />} disabled={scenes.indexOf(current) === 0} onClick={() => report(ed.dispatch({ type: 'move-scene', sceneId: current.id, toIndex: scenes.indexOf(current) - 1 }))} />
+          <IconButton variant="secondary" aria-label={t('Move later')} icon={<ChevronRight size={18} />} disabled={scenes.indexOf(current) === scenes.length - 1} onClick={() => report(ed.dispatch({ type: 'move-scene', sceneId: current.id, toIndex: scenes.indexOf(current) + 1 }))} />
+          <IconButton variant="secondary" aria-label={t('Duplicate scene')} icon={<Copy size={18} />} onClick={() => report(ed.dispatch({ type: 'duplicate-scene', sceneId: current.id }))} />
+          <IconButton variant="secondary" aria-label={t('Delete scene')} icon={<Trash2 size={18} />} onClick={() => report(ed.dispatch({ type: 'remove-scene', sceneId: current.id }))} />
+          <PhoneSheet t={t} panel={panelProps} extra={{
+            templates: (close) => <TemplatesDrawer snapshot={s} compact hasBuildSteps={!!p.model?.steps} onPick={(slug) => { close(); setSwitchTo(slug); }} />,
+            media: () => <MediaDrawer snapshot={s} project={panelProps.project} sceneId={current.id} sceneLabel={sceneLabel} dispatch={panelDispatch} flush={ed.flush} compact />,
+            elements: () => <ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} aspect={sh.view} />,
+          }} />
+        </div>
+      </section>
+      <div className="lf-mle-card lf-mle-note" role="note">
+        <Monitor size={18} aria-hidden />
+        <div className="lf-stack" style={{ gap: 4 }}>
+          <b>{t('Timeline and keyframes need a bigger screen')}</b>
+          <span className="lf-caption">{t('You can reorder scenes, change lengths and text here. Open the project on a computer for the full editor.')}</span>
+          {/* MLST "Feature not on phones": 컴퓨터에서 열 주소를 복사한다 (공유가 아니다 — 주인만 열린다) */}
+          <div><Button size="sm" variant="secondary" leadingIcon={<Link2 size={14} />} data-testid="copy-editor-link"
+            onClick={() => { void navigator.clipboard?.writeText(`${location.origin}/studio/media/projects/${p.id}/edit?mode=fine`).then(() => toast({ title: t('Link copied'), tone: 'success' }), () => toast({ title: t('Couldn’t copy the link. Open Media on your computer instead.'), tone: 'info' })); }}>
+            {t('Copy a link to open on my computer')}</Button></div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** 휴대폰: 패널과 레일 항목을 아래 시트로 (Text · Audio · Camera · Model · Templates · Media · Elements). Esc · 바깥 누르기로 닫는다, 닫으면 연 버튼으로 초점을 돌린다 */
+const SHEET_TABS: PanelTab[] = ['text', 'audio', 'camera', 'model'];
+type PhoneExtra = 'templates' | 'media' | 'elements';
+const PHONE_EXTRA: [PhoneExtra, string][] = [['templates', 'Templates'], ['media', 'Media'], ['elements', 'Elements']];
+function PhoneSheet({ t, panel, extra }: { t: T; panel: Omit<EditorPanelProps, 'compact'>; extra: Record<PhoneExtra, (close: () => void) => ReactNode> }) {
+  const [open, setOpen] = useState(false); const [tab, setTab] = useState<PanelTab | PhoneExtra>('text');
+  const opener = useRef<HTMLButtonElement>(null); const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    sheet.current?.querySelector<HTMLElement>('button, [href], select, input')?.focus();
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } };
+    addEventListener('keydown', k); return () => { removeEventListener('keydown', k); opener.current?.focus(); };
+  }, [open]);
+  const close = () => setOpen(false);
+  return <>
+    <Button ref={opener} variant="secondary" leadingIcon={<SlidersHorizontal size={16} />} onClick={() => setOpen(true)} aria-haspopup="dialog">{t('More settings')}</Button>
+    {open && (
+      <div className="lf-mle-sheet" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+        <div className="lf-mle-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="ph-sheet" ref={sheet}>
+          <div className="lf-row lf-row--between"><h2 id="ph-sheet" className="lf-mle-h2">{t('Settings')}</h2>
+            <IconButton variant="ghost" aria-label={t('Close')} icon={<X size={20} />} onClick={close} /></div>
+          <Tabs value={tab} defaultValue="text" onValueChange={(v) => setTab(v as PanelTab | PhoneExtra)}>
+            <TabList aria-label={t('Settings')} className="lf-mle-scn-sheet-tabs">
+              {SHEET_TABS.map((k) => <Tab key={k} value={k}>{t(PANEL_LABEL[k])}</Tab>)}
+              {PHONE_EXTRA.map(([k, label]) => <Tab key={k} value={k}>{t(label)}</Tab>)}
+            </TabList>
+            {SHEET_TABS.map((k) => <TabPanel key={k} value={k}><EditorPanel tab={k} {...panel} compact /></TabPanel>)}
+            {PHONE_EXTRA.map(([k]) => <TabPanel key={k} value={k}>{extra[k](close)}</TabPanel>)}
+          </Tabs>
+        </div>
+      </div>
+    )}
+  </>;
+}
