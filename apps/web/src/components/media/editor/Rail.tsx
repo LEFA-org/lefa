@@ -71,7 +71,7 @@ export function TemplatesDrawer({ snapshot, onPick, compact, hasBuildSteps = tru
           );
         })}
       </ul>
-      <p className="lf-caption">{t('Your text, music and photos stay when you change the template. You’ll be asked first.')}</p>
+      <p className="lf-caption">{t('Your text, music and photos stay when you change the template. You can undo it.')}</p>
     </div>
   );
 }

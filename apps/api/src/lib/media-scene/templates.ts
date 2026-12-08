@@ -497,6 +497,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
       if (plan.cover && !cover && modelId) notes.add('cover-from-model');
       // 사진만인 프로젝트는 장면마다 다음 사진 (표지 장면도 첫 사진을 쓰고 넘어간다 — 같은 사진이 두 장면 이어 나오지 않게)
       const media = !modelId ? photos[photoAt++ % Math.max(1, photos.length)] ?? null : cover;
+      // 사진만 있는 프로젝트의 장면 이름은 사진 번호 (편집기 D5 — Orbit · Explode 같은 3D 장면 이름이 사진에 붙지 않게)
+      const photoName = !modelId && photos.length ? `Photo ${((photoAt - 1) % photos.length) + 1}` : meta.name;
       const isMedia = !!cover || !modelId;
       const environment: Scene['environment'] = { background: bg, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
       const zoom = (pic: string | null, k = 0): Scene['mediaMotion'] => (pic && isVideo.has(pic) ? null : k % 2 ? { zoomFrom: 1.08, zoomTo: 1, easing: 'ease-in-out' } : { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' });
@@ -506,7 +508,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         let start = begin;
         ends.forEach((e, k) => {
           const d = e - (k ? ends[k - 1]! : 0); const pic = k ? photos[photoAt++ % photos.length]! : media;
-          plans.push({ scene: createScene({ id: montageId(id, k), name: meta.name, order: plans.length, startFrame: start, durationFrames: d, kind: 'media', assetRefs: pic ? [pic] : [], environment,
+          const cutName = !modelId && photos.length ? `Photo ${((photoAt - 1) % photos.length) + 1}` : meta.name;
+          plans.push({ scene: createScene({ id: montageId(id, k), name: cutName, order: plans.length, startFrame: start, durationFrames: d, kind: 'media', assetRefs: pic ? [pic] : [], environment,
             cameraTrack: { preset: null, options: planCamera(plan, d / fps), keyframes: [] }, mediaMotion: zoom(pic, k) }), texts: k ? [] : plan.texts });
           start += d;
         });
@@ -532,7 +535,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         anims.push(createAnimationTrack({ ...a, id: `${id}-anim-1`, order, seed, startFrame: start, durationFrames: end - start + 1, ...(spot ? { targetIds: [...spot.targetIds] } : {}) }));
       }
       const scene = createScene({
-        id, name: meta.name, order: plans.length, startFrame: begin, durationFrames: dur,
+        id, name: photoName, order: plans.length, startFrame: begin, durationFrames: dur,
         kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
         environment,
         cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },

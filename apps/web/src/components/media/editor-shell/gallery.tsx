@@ -1,0 +1,140 @@
+// Media Lab 편집기 D5 — 템플릿 갤러리 (ED01 · ED04 · ED11b · EDM01): 사람의 모델로 그린 카드 8장 (데스크톱 2열 · 폰 가로 띠).
+// 누르면 확인창 없이 바로 적용하고 되돌리기 토스트를 띄운다 (결정 1 — 적용 · 토스트는 껍데기 useShell의 pick).
+// 못 쓰는 템플릿(Assembly Preview 규칙 — template-state templateAvailability)은 초점은 갈 수 있고 이유 한 줄을 읽는다.
+// 그림은 lib/media/thumbs (renderTemplateThumb — 미리보기 · 내보내기와 같은 그리기): 보이는 카드부터 그리고, 다시 그리는 동안에는 지난 그림이 남는다 (깜빡임 없이)
+import { Box, Lock } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
+import { renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, type ThumbState, type TemplateThumbInput } from '@/lib/media/thumbs';
+import { styleOf } from '@api/lib/media-scene/style';
+import { MEDIA_TEMPLATES, buildStepsOf, findTemplate, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
+import type { Shell } from './useShell';
+import '@/styles/media-d5-gallery.css';
+
+/** 카드의 새 한 줄 (옛 tagline과 달라요 — 갤러리용. ko · ja는 media-d5-gallery 카탈로그) */
+const DESCS: Record<MediaTemplateSlug, string> = {
+  'cinematic-reveal': 'A slow orbit, then one clean reveal.',
+  'satisfying-build': 'Bricks land in order, then it turns.',
+  'instructions-promo-light': 'Your cover, the facts, and where to get it.',
+  'technical-showcase-light': 'Parts spread apart, then one group stands out.',
+  'hero-reveal': 'The model up front, two details, then the back.',
+  'detail-shorts': 'Three close-ups, then the whole model.',
+  'gallery-walk': 'A walk around the model, from front to far side.',
+  'assembly-preview': 'Builds the way you actually built it.',
+};
+
+/** 템플릿 카드의 그림 입력 (사람의 모델 · 지금 비율 · 작품 글 · 연출 · 스타일로 그린다). 준비된 3D 모델이 없으면 null */
+function thumbInputOf(sh: Shell, slug: MediaTemplateSlug): TemplateThumbInput | null {
+  const { s, p, files } = sh;
+  const model = Object.values(files).find((f) => f.kind === 'model' && f.revisionId);
+  if (!model?.revisionId) return null;
+  return {
+    slug, model: { revisionId: model.revisionId, credit: p.model?.credit ?? null }, aspect: s.aspect,
+    work: { title: s.work.title ?? p.model?.title ?? null, creator: s.work.creator, partCount: s.work.partCount ?? p.model?.parts ?? null,
+      frontYawDeg: s.direction?.frontYawDeg ?? null, style: styleOf(s), hasSteps: buildStepsOf(p.model) },
+  };
+}
+
+/** 그 키의 그림 상태 (thumbs의 상태 보기 + 그리기 시작). 실패는 상태로 본다 */
+function useThumb(input: TemplateThumbInput, on: boolean): ThumbState | null {
+  const key = templateThumbKey(input);
+  useSyncExternalStore(subscribeThumbs, () => thumbState(key), () => null);
+  useEffect(() => {
+    if (!on) return;
+    void renderTemplateThumb(input).catch(() => { /* 실패 — 상태(failed)로 본다 */ });
+  }, [key, on]); // eslint-disable-line react-hooks/exhaustive-deps -- input의 바뀜은 key에 담긴다
+  return thumbState(key);
+}
+
+/** 화면에 보이면 그린다 (보이는 카드부터 — 갤러리 8장을 한 번에 그리지 않게) */
+function useInView<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver((es) => setOn(es.some((e) => e.isIntersecting)), { rootMargin: '80px' });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+  return [ref, on];
+}
+
+/** 카드의 그림: 준비되면 그림, 다시 그리는 동안에는 지난 그림(깜빡임 없이), 없으면 스켈레톤, 실패하면 중립 타일. 잠긴 카드는 잠금 표시 */
+function CardThumb({ sh, slug, on }: { sh: Shell; slug: MediaTemplateSlug; on: boolean }) {
+  const { s } = sh;
+  const input = thumbInputOf(sh, slug);
+  const [ref, seen] = useInView<HTMLSpanElement>();
+  const keep = useRef<string | null>(null);
+  const st = useThumb(input ?? { slug, model: { revisionId: 'none' }, aspect: s.aspect }, on && !!input && seen);
+  if (st?.state === 'ready' && st.url) keep.current = st.url;
+  const url = st?.state === 'ready' ? st.url : keep.current;
+  const ghost = !url ? <span className="lf-c5-card__ghost" aria-hidden>{st?.state === 'failed' ? <Box size={20} /> : null}</span> : null;
+  return (
+    <span ref={ref} className="lf-c5-card__shot" style={input ? { aspectRatio: s.aspect.replace(':', ' / ') as CSSProperties['aspectRatio'] } : undefined}
+      data-state={input ? st?.state ?? 'idle' : 'empty'}>
+      {url && <img src={url} alt="" loading="lazy" />}
+      {ghost}
+      <Lock className="lf-c5-card__lock" size={14} aria-hidden data-testid="tpl-lock" />
+    </span>
+  );
+}
+
+/** 지금 템플릿의 메모 한 줄 (엔진이 계산해 둔 것 — 사진만 · 단계 없음 · 디테일 건너뜀 · 비어 있음). 표시할 것이 없으면 null */
+export function templateMemo(s: ProjectSnapshot): string | null {
+  const tpl = findTemplate(s.templateSlug ?? '');
+  const modelScene = s.scenes.some((sc) => sc.kind === 'model' && s.assets.some((a) => a.id === sc.assetRefs[0]));
+  if (!modelScene) return s.assets.some((a) => a.kind === 'image' || a.kind === 'video')
+    ? 'Made from your photos: each photo gets its own scene.' : 'Nothing is in the video yet. Add a 3D model or photos.';
+  if (s.scenes.some((sc) => sc.name === 'Exterior'))
+    return 'Your file has no build steps, so this part shows the outside of the model instead of a made-up build.';
+  if (tpl?.director && !(s.direction?.poi?.length))
+    return 'Your file has no submodels or build steps to pick details from, so the detail cuts are skipped.';
+  return null;
+}
+
+/** 방향키로 카드 사이를 옮긴다 (라디오 그룹 — Enter · Space는 버튼으로 적용). 두 열이면 위 · 아래는 2칸, 가로 띠는 한 칸 */
+function galleryKey(e: KeyboardEvent, row: boolean) {
+  const d = row
+    ? (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
+    : (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 2 : e.key === 'ArrowUp' ? -2 : 0);
+  if (!d || e.altKey || e.metaKey || e.ctrlKey) return;
+  const cards = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  const at = cards.indexOf(document.activeElement as HTMLButtonElement); if (at < 0) return;
+  e.preventDefault(); e.stopPropagation();
+  cards[Math.max(0, Math.min(cards.length - 1, at + d))]?.focus();
+}
+
+/**
+ * 갤러리의 내용 하나: 데스크톱 왼쪽 칸(TemplateGallery)과 폰의 띠 · "Template" 시트가 같이 쓴다 (row = 가로 띠).
+ * 편집은 껍데기의 pick (바로 적용 + Undo 토스트) — 잠긴 카드는 누르지 않고 이유를 aria-describedby로 읽는다
+ */
+export function TemplateGalleryContent({ sh, row }: { sh: Shell; row?: boolean }) {
+  const { t, s, p, pick } = sh;
+  const converting = p.model?.state === 'converting';
+  const memo = templateMemo(s);
+  let tabbed = false; // Tab은 고른 카드부터 (고른 것이 없으면 첫 카드). 그 뒤는 방향키
+  return (
+    <div role="radiogroup" aria-label={t('Templates')} className="lf-c5-gal" data-row={row || undefined} onKeyDown={(e) => galleryKey(e, !!row)}>
+      {MEDIA_TEMPLATES.map((tpl) => {
+        const on = s.templateSlug === tpl.slug;
+        const st = p.model?.state; const state: 'converting' | 'ready' | 'failed' | null = st === 'ready' || st === 'converting' || st === 'failed' ? st : null;
+        const av = templateAvailability(tpl.slug, { hasSteps: buildStepsOf(p.model), modelState: state, hasModel: !!p.model, stepCount: p.model?.stepCountEarly ?? null });
+        const locked = !av.ok;
+        const why = `lf-c5-why-${tpl.slug}`;
+        return (
+          <button key={tpl.slug} type="button" role="radio" aria-checked={on} aria-disabled={locked || undefined} aria-describedby={locked ? why : undefined}
+            tabIndex={on || (!tabbed && !s.templateSlug) ? (tabbed = true, 0) : -1}
+            className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-testid={`tpl-card-${tpl.slug}`}
+            onClick={() => { if (!locked) pick(tpl.slug); }}
+            onKeyDown={(e) => galleryKey(e, !!row)}>
+            <CardThumb sh={sh} slug={tpl.slug} on />
+            <b className="lf-c5-card__name">{t(tpl.name)}</b>
+            <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
+            <span className="lf-c5-card__meta">{t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
+            {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}
+            {on && <span className="lf-c5-card__check" aria-hidden>✓</span>}
+            {on && memo && !row && <span className="lf-c5-card__memo" data-testid="tpl-memo">{t(memo)}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

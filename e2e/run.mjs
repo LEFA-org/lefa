@@ -67,6 +67,8 @@ ORDER.push('116-d5-thumbs'); Object.assign(NEEDS, { '116-d5-thumbs': [] });
 ORDER.push('110-editor-shell'); Object.assign(NEEDS, { '110-editor-shell': ['03-signup', '10-upload-publish'] });
 // Media Lab D5: 편집기 위 내보내기 패널 (ED09 · ED09b · ED10 · EDM05)
 ORDER.push('111-export-panel'); Object.assign(NEEDS, { '111-export-panel': ['03-signup', '10-upload-publish'] });
+// Media Lab D5: 템플릿 갤러리와 전환 UX (ED01 · ED04 · ED11b · EDM01)
+ORDER.push('112-template-gallery'); Object.assign(NEEDS, { '112-template-gallery': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

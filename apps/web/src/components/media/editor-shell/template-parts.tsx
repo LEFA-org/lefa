@@ -7,7 +7,6 @@ import { DetailSpots } from '@/components/media/quick/DetailSpots';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { Storyboard } from '@/components/media/quick/Storyboard';
-import { PURPOSE_NAME, previewOf } from '@/components/media/Templates';
 import { BrandApply } from '@/components/media/BrandApply';
 import { FrontPicker, frontSideName } from '@/components/media/FrontPicker';
 import { StylePicker } from '@/components/media/StylePicker';
@@ -20,39 +19,13 @@ import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { assemblyRegion, canSetVisualBuild, setVisualBuild } from '@api/lib/media-scene/visual-build';
 import { visualBuildOf } from '@api/lib/media-scene/templates';
 import { useShellContext } from './useShell';
+import { TemplateGalleryContent } from './gallery';
 import '@/styles/media-quick.css';
 import '@/styles/media-ending.css';
 
 export const ASPECTS: MediaAspect[] = ['9:16', '4:5', '1:1', '16:9'];
 const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Parts count', dimensions: 'Size' };
 const hasModelScene = (s: ProjectSnapshot) => s.scenes.some((sc) => sc.kind === 'model');
-
-/**
- * 템플릿 카드 (그림은 실제 렌더 — Templates.tsx와 같은 것). 조립 소개(Assembly Preview)는 파일에 실제 조립 단계가 있을 때만 고를 수 있다 —
- * 없으면 누를 수 없고 이유를 적는다 (순서를 만들지 않는다)
- */
-export function TemplateCards({ row }: { row?: boolean }) {
-  const { t, s, p, pick } = useShellContext();
-  const noSteps = !p.model?.steps;
-  return (
-    <ul className="lf-mq-tpls" data-row={row || undefined} aria-label={t('Templates')}>
-      {MEDIA_TEMPLATES.map((tpl) => {
-        const img = previewOf(tpl.slug, 'card'); const on = s.templateSlug === tpl.slug;
-        const off = !on && tpl.needs.some((n) => n.kind === 'build-steps' && !n.optional) && noSteps;
-        const why = `mq-tpl-why-${tpl.slug}`;
-        return (
-          <li key={tpl.slug}>
-            <button type="button" className="lf-mq-tpl" aria-pressed={on} disabled={off} aria-describedby={off ? why : undefined} data-slug={tpl.slug} onClick={() => pick(tpl.slug)}>
-              <span className="lf-mq-tpl__shot">{img && <img src={img} alt="" loading="lazy" width={540} height={675} />}</span>
-              <b>{t(tpl.name)}</b>
-              {off ? <span className="lf-caption" id={why}>{t('Needs build steps in the file')}</span> : !row && <span className="lf-caption">{t(tpl.tagline)}</span>}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 /**
  * "Show a visual build (not the real order)" (영상 연출 3.5): 실제 조립 단계가 없는 모델의 조립 장면 — 끄면(기본) 외관 몽타주, 켜면 아래 → 위로 쌓기.
@@ -81,18 +54,6 @@ export function VisualBuild() {
 export function Spots() {
   const { s, facts, modelLoading, edit, play } = useShellContext();
   return <DetailSpots s={s} facts={facts} loading={modelLoading} apply={(r) => edit(() => r)} onScene={(f) => play.seek(f)} />;
-}
-
-/** 목적 칩 (Blank 포함) */
-export function PurposeChips() {
-  const { t, s, pick } = useShellContext();
-  const tpl = findTemplate(s.templateSlug ?? '');
-  return (
-    <div className="lf-mq-chips" role="group" aria-label={t('What is it for?')}>
-      {MEDIA_TEMPLATES.filter((x) => !x.director).map((x) => <Chip key={x.slug} selected={!tpl?.director && tpl?.purpose === x.purpose} aria-pressed={!tpl?.director && tpl?.purpose === x.purpose} onClick={() => pick(x.slug)}>{t(PURPOSE_NAME[x.purpose])}</Chip>)}
-      <Chip selected={!s.templateSlug} aria-pressed={!s.templateSlug} onClick={() => pick('blank')}>{t('Blank')}</Chip>
-    </div>
-  );
 }
 
 /** 휴대폰 시트의 비율 칩 (데스크톱 Template 모드는 미리보기 아래 한 곳) */
@@ -211,6 +172,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
   const textLine = QUICK_BINDINGS.filter((b) => shown[b]).map((b) => t(BINDING_NAME[b])).join(', ') || t('None');
   const music = musicOf(s);
   const spots = detailSlots(s);
+  const now = findTemplate(s.templateSlug ?? '');
   const rows: [TemplateSheet, string, string][] = [
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
     ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
@@ -220,7 +182,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
     ['text', t('Text'), textLine], ['music', t('Music'), music ? files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<TemplateSheet, ReactNode> = {
-    template: <><TemplateCards /><VisualBuild /></>,
+    template: <><TemplateGalleryContent sh={sh} row /><VisualBuild /></>,
     format: <AspectPicker />, length: <LengthPicker />, text: <TextFields compact />,
     scenes: <StoryboardPart compact />,
     front: <Front compact />, spots: <Spots />,
@@ -229,8 +191,8 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
   };
   const titleOf = (k: TemplateSheet) => (k === 'template' ? t('Template') : rows.find((r) => r[0] === k)?.[1] ?? '');
   return <>
-    <h2 className="lf-mq-h">{t('Template')}</h2>
-    <TemplateCards row />
+    <h2 className="lf-mq-h">{now ? t('Template · {name}', { name: t(now.name) }) : t('Template')}</h2>
+    <TemplateGalleryContent sh={sh} row />
     <VisualBuild />
     <ul className="lf-mq-rows">
       {rows.map(([k, label, value]) => (

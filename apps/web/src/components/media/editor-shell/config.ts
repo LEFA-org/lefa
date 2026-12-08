@@ -4,4 +4,6 @@ export const SHELL_CONFIG = {
   phoneMaxWidth: 639,
   /** 장면 줄 그림: 폭(px) · 스냅샷이 바뀐 뒤 다시 그리기까지 기다리는 시간(ms) — TBD */
   sceneThumb: { width: 160, delayMs: 1200 },
+  /** 템플릿 바꾸기의 되돌리기 토스트가 닫히기까지 (ms, hover · 포커스에서 멈춘다) — TBD */
+  switchToastMs: 8000,
 } as const;

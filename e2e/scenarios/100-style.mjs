@@ -120,12 +120,9 @@ export default {
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await group(p).waitFor();
     expect(await styleNow(p) === 'cinematic-diorama', `after reload the style is ${await styleNow(p)}`);
 
-    // 6. 템플릿을 바꿔도 스타일은 남는다 (대화상자가 알린다)
-    await p.locator('.lf-mq-side').getByRole('button', { name: /Technical Showcase Light/ }).click();
-    const dlg = p.getByRole('dialog', { name: 'Switch to Technical Showcase Light?' }); await dlg.waitFor();
-    await dlg.getByText('Style stays: Cinematic Diorama').waitFor();
-    await axe(p, 'dark quick · template switch keeps the style');
-    await dlg.getByRole('button', { name: 'Switch template' }).click();
+    // 6. 템플릿을 바꿔도 스타일은 남는다 (결정 1 — 바로 적용)
+    await p.getByTestId('tpl-card-technical-showcase-light').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Technical Showcase Light' }).waitFor();
     await preview(p).and(p.locator('[data-template="technical-showcase-light"]')).waitFor();
     await styleIs(p, 'cinematic-diorama');
     expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is brick_red)`);

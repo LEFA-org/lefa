@@ -94,3 +94,6 @@ Object.assign(ja, mediaD5Shell);
 // Media Lab D5 書き出しパネル
 import { mediaD5ExportPanel } from './ja/media-d5-exportpanel';
 Object.assign(ja, mediaD5ExportPanel);
+// Media Lab D5 テンプレートギャラリー
+import { mediaD5Gallery } from './ja/media-d5-gallery';
+Object.assign(ja, mediaD5Gallery);

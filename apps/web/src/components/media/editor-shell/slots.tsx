@@ -17,7 +17,8 @@ import { textFormatter } from '@/lib/media/text-format';
 import { aspectRatio, detailSlots } from '@api/lib/media-scene';
 import { clipBeatFrames } from '@api/lib/media-scene/beats';
 import { SHELL_CONFIG } from './config';
-import { Backgrounds, Content, Front, LengthPicker, MusicPicker, PurposeChips, Spots, StoryboardPart, TemplateCards, TextFields, VisualBuild, hasModelScene } from './template-parts';
+import { TemplateGalleryContent } from './gallery';
+import { Backgrounds, Content, Front, LengthPicker, MusicPicker, Spots, StoryboardPart, TextFields, VisualBuild, hasModelScene } from './template-parts';
 import type { Shell } from './useShell';
 
 /** 모든 자리가 받는 것: 껍데기의 상태 하나 (스냅샷 · 이력 · 저장 · 재생 헤드 · 고른 것 · 보기 설정) */
@@ -25,22 +26,17 @@ export type SlotProps = { sh: Shell };
 
 /* ── Template 모드 */
 
-/** 왼쪽 320: 템플릿 고르기 (2단계: 내 모델로 그린 8개 갤러리) */
+/** 왼쪽 320: 템플릿 갤러리 (D5 ED01 — 사람의 모델로 그린 카드 8장 · ED04 변환 중 · ED11b 바로 적용) */
 export function TemplateGallery({ sh }: SlotProps) {
-  const { t, s, suggested, style } = sh;
+  const { t, s, p } = sh;
+  const converting = p.model?.state === 'converting';
   return (
     <aside className="lf-ed5-col lf-ed5-col--left lf-mq-side" aria-label={t('Templates')}>
-      <h2 className="lf-mq-h">{t('Template')}</h2>
-      <TemplateCards />
-      <p className="lf-caption">{t('Your edits stay when you change the template. You’ll be asked first.')}</p>
-      <VisualBuild />
-      {detailSlots(s).length > 0 && <><h2 className="lf-mq-h">{t('Detail spots')}</h2><Spots /></>}
-      <h2 className="lf-mq-h">{t('What is it for?')}</h2>
-      <PurposeChips />
-      <h2 className="lf-mq-h" id="mq-style">{t.ctx('Style', 'video')}</h2>
-      <StylePicker snapshot={s} suggested={suggested} onPick={style.pick} labelledBy="mq-style" />
-      <h2 className="lf-mq-h">{t('Length')}</h2>
-      <LengthPicker />
+      <div className="lf-c5-head">
+        <h2 className="lf-mq-h">{t('Templates')}</h2>
+        <span className="lf-caption">{converting ? t('Your model is still converting. You can pick a template now.') : t('Shown with your model. Pick one to start.')}</span>
+      </div>
+      <TemplateGalleryContent sh={sh} />
     </aside>
   );
 }
