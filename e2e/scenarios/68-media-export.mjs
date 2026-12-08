@@ -162,7 +162,7 @@ export default {
     await q.goto(`${base}/login`); await q.fill('input[name=email]', 'samples@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
     for (const path of [`${project}/export`, `${project}/exports`, `${project}/exports/${jobId}`, `/studio/media/${jobId}`]) {
-      await q.goto(`${base}${path}`); await q.getByText('You can’t open this project').first().waitFor({ timeout: 10000 }); // MLST "No access" (W1D)
+      await q.goto(`${base}${path}`); await q.getByText(path.endsWith('/export') ? 'Page not found' : 'You can’t open this project').first().waitFor({ timeout: 10000 }); // /export는 편집기로 넘어가고 거기서는 404, 나머지는 MLST "No access" (W1D)
       expect(!(await q.locator('main').innerText()).includes(title), `${path} shows the project to another account`);
     }
     await other.close();

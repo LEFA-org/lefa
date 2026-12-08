@@ -110,7 +110,7 @@ export default {
     // 5. 두 비율로 스틸 PNG (그 프레임) — 하늘색 픽셀의 세로 위치가 편집기의 자리 안
     const still = async (aspect, box) => {
       await openExport(p, base, project, `kind=image&frame=45${aspect === '1:1' ? '&aspect=1%3A1' : ''}`); await settled(p);
-      expect(await p.getByRole('radio', { name: aspect, exact: true }).getAttribute('aria-checked') === 'true', `${aspect} is not picked`);
+      expect(await p.getByTestId('export-panel').getByRole('radio', { name: aspect, exact: true }).getAttribute('aria-checked') === 'true', `${aspect} is not picked`);
       await p.getByRole('radio', { name: 'PNG' }).click();
       await startExport(p);
       await readyTag(p);
