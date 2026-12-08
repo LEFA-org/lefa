@@ -23,7 +23,7 @@ export default {
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const story = (page) => page.getByTestId('scene-strip');
     const scenes = async (page) => (await story(page).locator('[data-testid="strip-scene"]').evaluateAll((els) => els.map((e) => (e.querySelector('.lf-clamp1')?.textContent ?? '').replace(/^\d+\s*/, '').trim())));
-    const total = async (page) => (await page.locator('.lf-mq-transport__time').innerText()).split('/')[1].split('·')[0].trim();
+    const total = async (page) => (await page.locator('.lf-mle-transport__time, .lf-mq-transport__time').first().innerText()).split('/')[1].split('·')[0].trim();
     const toEnd = async (page) => { await page.getByRole('slider', { name: 'Position in the video' }).focus(); await page.keyboard.press('End'); };
     const textsHave = (page, s) => page.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(x), s, { timeout: 8000 });
     /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
@@ -81,6 +81,7 @@ export default {
     await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
     // 더한 장면이 골라져 있고, 길이를 줄인다 (장면마다 0.5 s — D5의 길이 칩이 아닌 Inspector)
     const inspector = p.locator('.lf-mle-inspector').getByTestId('panel-scene');
+    await lane.getByRole('option').last().click();
     await inspector.getByLabel('Length').selectOption('5');
     await p.waitForFunction(() => document.querySelector('.lf-mle-transport__time')?.textContent.includes('/ 0:25'), null, { timeout: 15000 });
     await saved(p);

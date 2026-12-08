@@ -57,8 +57,7 @@ export default {
       if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
       return g;
     };
-    const group = (page) => unfoldLook(page).then((g) => g.getByRole('group', { name: 'Style', exact: true }).first().waitFor().then(() => g));
-
+    const group = async (page) => { const g = await unfoldLook(page); await g.getByRole('group', { name: 'Style', exact: true }).first().waitFor(); return g; };
     // 1. 프로젝트: E2E Car · Showcase · 16:9 · 10 s → Quick Create
     await p.goto(`${base}/studio/media/new`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
@@ -80,22 +79,22 @@ export default {
     await modelLoaded(p); await p.keyboard.press('Home'); await atStart(p); // 편집기는 작품 이름이 보이는 프레임에서 열린다 (D5) — 처음으로
 
     // 2. 처음: None, 제안은 Premium Product (작품 분류 Vehicles)
-    await group(p).waitFor();
+    await group(p);
     expect(await styleNow(p) === 'none', `the style starts as ${await styleNow(p)}`);
-    expect(await group(p).getByRole('button', { name: 'None' }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
-    expect((await group(p).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
+    expect((await group(p)).getByRole('button', { name: 'None' }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
+    expect(((await group(p)).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
     expect(await p.getByText('What this changes').count() === 0, 'None shows a list of changes');
     const bg0 = await bg(p); const h0 = await still(p);
 
     // 3. Cinematic Diorama → Playful Build: 미리보기가 처음으로 가고, 배경과 그림이 매번 바뀐다
-    await group(p).getByRole('button', { name: /^Cinematic Diorama/ }).click();
+await (await group(p)).getByRole('button', { name: /^Cinematic Diorama/ }).click();
     await styleIs(p, 'cinematic-diorama'); await atStart(p);
     await p.getByText('What this changes').waitFor();
     expect(await p.getByText('Hard cuts, with a short dissolve into the last scene').isVisible(), 'the Cinematic Diorama changes do not mention the dissolve');
     await p.getByText('Style: Cinematic Diorama').first().waitFor();
     const hCine = await still(p, h0);
     await shot(p, 'cinematic');
-    await group(p).getByRole('button', { name: /^Playful Build/ }).click();
+await (await group(p)).getByRole('button', { name: /^Playful Build/ }).click();
     await styleIs(p, 'playful-build'); await atStart(p);
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'sunny');
     const hPlay = await still(p, hCine);
@@ -123,7 +122,7 @@ export default {
     await saved(p);
 
     // 5. 새로 고쳐도 Cinematic Diorama
-    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await group(p).waitFor();
+    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await group(p);
     expect(await styleNow(p) === 'cinematic-diorama', `after reload the style is ${await styleNow(p)}`);
 
     // 6. 템플릿을 바꿔도 스타일은 남는다 (대화상자가 알린다)
@@ -140,7 +139,7 @@ export default {
     // 7. 직접 바꾼 배경: 다른 스타일은 먼저 묻는다 → Keep mine이면 배경은 그대로 (Make it yours › Look)
     await p.locator('.lf-mi .lf-mi-swatches').getByRole('radio', { name: 'Brick red' }).click();
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-background') === 'brick_red');
-    await group(p).getByRole('button', { name: /^Architectural Gallery/ }).click();
+await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).click();
     const ask = p.getByRole('dialog', { name: 'Use Architectural Gallery for everything?' }); await ask.waitFor();
     await ask.getByText('You set the background yourself.').waitFor();
     await axe(p, 'dark quick · ask before replacing my background');
@@ -167,7 +166,7 @@ export default {
     await p.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
     await axe(p, 'dark editor · scene panel style');
     await shot(p, 'editor');
-    await link.click(); await p.waitForURL(/\/edit$/); await group(p).waitFor();
+    await link.click(); await p.waitForURL(/\/edit$/); await group(p);
 
     // 9. 다른 계정은 열 수 없다 (404)
     const other = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await other.newPage());
@@ -182,7 +181,7 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await group(l).waitFor(); await l.getByText('What this changes').waitFor();
+    await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await group(l); await l.getByText('What this changes').waitFor();
     await axe(l, 'light quick · style');
     await axeIn(l, '.lf-mi .lf-mi-swatches', 'light make-it-yours · background swatches');
     await light.close();
@@ -288,7 +287,7 @@ export default {
       const frames = [Math.round(last * 0.1), Math.round(last * 0.85)];
       const cells = [];
       for (const [slug, name] of [['none', 'None (template)'], ...STYLES]) {
-        await group(p).locator(`[data-style="${slug}"]`).click();
+        (await group(p)).locator(`[data-style="${slug}"]`).click();
         await styleIs(p, slug);
         for (const [k, f] of frames.entries()) {
           await scrub.fill(String(f));

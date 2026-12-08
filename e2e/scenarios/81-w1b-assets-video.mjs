@@ -139,8 +139,11 @@ export default {
       await saved(q);
       await shot(q, 'elements');
 
-      // 6. Quick "+": 파란 사진을 올리면 끝에 사진 장면이 생긴다
-      await q.goto(`${base}${project}/quick`); await q.getByTestId('quick-media').waitFor({ timeout: 20000 });
+      // 6. Quick "+": 파란 사진을 올리면 끝에 사진 장면이 생긴다 (사진 줄은 Make it yours › Details 안 — D5)
+      await q.goto(`${base}${project}/quick`);
+      const details81 = q.locator('[data-testid="mi-details"]');
+      if ((await details81.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await details81.locator('[data-testid$="-toggle"]').click();
+      await q.getByTestId('quick-media').waitFor({ timeout: 20000 });
       const before = await q.locator('[data-testid=quick-media] li[data-kind]').count();
       await q.getByTestId('quick-add-media-input').setInputFiles(png('plus.png', 'photo'));
       await uploaded(q);

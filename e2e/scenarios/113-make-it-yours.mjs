@@ -99,6 +99,7 @@ export default {
     await preview(p).and(p.locator('[data-template="hero-reveal"][data-background="warm_paper"]')).waitFor();
     await saved(p);
     expect(await look.getByTestId('mi-bg-scope').innerText() === 'Warm paper · All scenes', `background scope: ${await look.getByTestId('mi-bg-scope').innerText()}`);
+    await shot(p, 'look');
 
     // 5. Sound: No music / My file / Music files — 내 파일 올리기(오늘부터 Template 모드에서도) → 음악이 잡히고 음량을 줄인다 → 빼기 → Undo
     await expand(p, 'sound');
@@ -212,6 +213,14 @@ export default {
     await fsheet.getByRole('button', { name: 'Done' }).click();
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over2 <= 1, `the phone editor is ${over2}px wider after the sheets`);
+    // Look 시트 (EDM03): 스타일 · 배경 스와치
+    await tabs.filter({ hasText: 'Look' }).click();
+    const lsheet = m.getByRole('dialog', { name: 'Look' }); await lsheet.waitFor();
+    await lsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+    expect(await lsheet.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).getAttribute('aria-checked') === 'true', 'the phone Look sheet did not keep the background');
+    await shot(m, 'phone-look');
+    await axe(m, 'phone make-it-yours · look sheet');
+    await lsheet.getByRole('button', { name: 'Done' }).click(); await lsheet.waitFor({ state: 'detached' });
     await phone.close();
 
     // 12. 다른 계정은 404

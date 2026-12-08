@@ -170,17 +170,17 @@ export default {
       await q.getByRole('button', { name: 'Redo' }).click();
       await saved(q);
 
-      // 6. Quick Create: "Make it yours › Look"의 브랜드 줄 (사진 줄은 Details 안 — D5)
+      // 6. Quick Create: "Make it yours"의 묶음은 하나만 펼친다 — 브랜드 줄(Look)과 사진 줄(Details)을 차례로
       await q.goto(`${base}${project}/quick`);
       const look94 = q.locator('[data-testid="mi-look"]');
       if ((await look94.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await look94.locator('[data-testid$="-toggle"]').click();
-      const details94 = q.locator('[data-testid="mi-details"]');
-      if ((await details94.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await details94.locator('[data-testid$="-toggle"]').click();
-      await q.getByTestId('quick-media').first().waitFor({ timeout: 20000 });
       const quickBrand = q.locator('.lf-mi').getByTestId('brand-apply');
       await quickBrand.waitFor();
       expect((await quickBrand.getByTestId('brand-pick').inputValue()) === preset.id, 'Quick Create does not pick the brand in use');
       await axe(q, 'dark quick with brand row');
+      // 사진 줄은 Details 묶음 안에 있다
+      await q.locator('[data-testid="mi-details-toggle"]').click();
+      await q.getByTestId('quick-media').first().waitFor({ timeout: 20000 });
 
       // 7. 스틸 PNG (마지막 장면 · 8 s): 오른쪽 위 초록 로고 · 위쪽에 끝맺는 말의 벽돌색 글자
       await openExport(q, base, project, 'kind=image&frame=250');
