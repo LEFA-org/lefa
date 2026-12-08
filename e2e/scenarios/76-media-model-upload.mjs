@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -112,12 +113,10 @@ export default {
     expect(await p.getByText('Couldn’t load the 3D model').count() === 0, 'the editor could not load the uploaded model');
 
     // 5. 짧은 PNG를 실제로 그려 받는다 (9:16 → 1080 × 1920)
-    await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project);
     await p.getByRole('radio', { name: 'Still image' }).click();
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByTestId('export-download').click()]);
     const bytes = new Uint8Array(await readFile(await d.path())); const info = readMedia(bytes);

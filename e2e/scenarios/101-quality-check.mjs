@@ -5,6 +5,7 @@
 // axe(다크 · 라이트) · 휴대폰 390px(가로로 넘치지 않음 · 누르는 곳 44px). 끝나면 프로젝트를 지운다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
+import { exportPanelUrl, exportReady, openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -46,7 +47,7 @@ export default {
     const project = `${base}/studio/media/projects/${id}`;
 
     // 2. 새 프로젝트의 점검: 고칠 것(rework)이 없다
-    await p.goto(`${project}/export`);
+    await openExport(p, base, project); // D5: 편집기 위 내보내기 패널
     await card(p).waitFor();
     await framesDone(p);
     const fresh = await itemIds(p);
@@ -101,7 +102,7 @@ export default {
     await shot(p, 'editor');
 
     // 5. 내보내기 화면: 카드가 항목을 묶어 보이고, 표본 프레임을 확인한다
-    await p.goto(`${project}/export`);
+    await openExport(p, base, project); // D5: 편집기 위 내보내기 패널
     await card(p).waitFor();
     await p.getByTestId('quality-frames').filter({ hasText: /Checking a few frames|Frames checked/ }).waitFor();
     await framesDone(p);
@@ -113,7 +114,7 @@ export default {
     expect(brokenPoints < freshPoints, `the score did not drop (${brokenPoints} vs ${freshPoints})`);
     // "Before you export"에는 겹침 줄이 없다 (카드에 한 번만), 시작 버튼은 그대로 쓸 수 있다
     expect(!/covers the model/.test(await p.getByTestId('export-checks').innerText()), 'the overlap is listed twice');
-    await axe(p, 'export page with quality items');
+    await axe(p, 'export panel with quality items');
     await shot(p, 'export-broken');
 
     // 6. Fix all that can be fixed → 그 항목이 사라지고 점수가 오른다, 되돌리기 줄이 생긴다
@@ -143,29 +144,27 @@ export default {
       const ctx = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
       await ctx.addCookies([{ name: 'lefa_theme', value: theme, url: base }]);
       const l = ready(await ctx.newPage());
-      await l.goto(`${project}/export`); await card(l).waitFor(); await framesDone(l);
-      await axe(l, `${theme} export page`);
+      await l.goto(exportPanelUrl(base, project)); await card(l).waitFor(); await framesDone(l);
+      await axe(l, `${theme} export panel`);
       await ctx.close();
     }
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(`${project}/export`); await card(m).waitFor(); await framesDone(m);
+    await m.goto(exportPanelUrl(base, project)); await card(m).waitFor(); await framesDone(m);
     await settle(m);
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `the export page is ${over}px wider than the phone`);
     for (const h of await card(m).locator('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a quality check button on the phone is ${h}px tall`);
-    await axe(m, 'phone export page');
+    await axe(m, 'phone export panel');
     await shot(m, 'phone');
     await phone.close();
 
     // 9. 그래도 내보내기는 된다 (점수 · 항목은 막지 않는다): 스틸 PNG
-    await p.goto(`${project}/export?kind=image`);
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project, 'kind=image');
     await p.getByRole('radio', { name: 'PNG' }).click();
     expect(!(await p.getByTestId('export-start').isDisabled()), 'Start export is disabled');
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(/\/exports\/[0-9a-f-]{36}$/);
-    await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
+    await startExport(p);
+    await exportReady(p);
 
     // 10. 정리
     await p.goto(project); await h1(p).filter({ hasText: title }).waitFor();

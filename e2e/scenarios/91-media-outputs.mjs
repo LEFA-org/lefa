@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const CAP = Number(process.env.E2E_OUTPUTS_MAX_TOTAL_BYTES ?? 64 * 1024 * 1024);
@@ -37,16 +38,15 @@ export default {
       const bytes = new Uint8Array(await readFile(await d.path()));
       return { name: d.suggestedFilename(), bytes, info: readMedia(bytes) };
     };
-    /** 프로젝트의 Export 화면에서 스틸 PNG 하나 → 작업 화면 Ready */
+    /** 편집기 위 내보내기 패널에서 스틸 PNG 하나 → 패널 안에서 Ready (url = 같은 작업의 작업 화면 — 깊은 링크) */
     const makePng = async (project) => {
-      await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
+      await openExport(p, base, project); await settled(p);
       await p.getByRole('radio', { name: 'Still image' }).click();
       await p.getByRole('radio', { name: 'PNG' }).click();
-      await p.getByTestId('export-start').click();
-      await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+      const id = await startExport(p);
       await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
-      await h1(p).filter({ hasText: 'Your image is ready' }).waitFor();
-      return { url: p.url(), id: /exports\/([0-9a-f-]{36})$/.exec(p.url())[1] };
+      await p.getByTestId('export-panel').getByRole('heading', { name: 'Your image is ready' }).waitFor();
+      return { url: `${base}${project}/exports/${id}`, id };
     };
 
     // 1. 새 v2 프로젝트 (E2E Car · Showcase · 1:1 · 10 s)
@@ -73,7 +73,7 @@ export default {
     const panel = p.getByTestId('output-storage');
     await panel.waitFor();
     expect((await p.getByTestId('output-where').innerText()).includes('Not saved to your account'), 'the export should start on this device only');
-    expect((await p.locator('main').innerText()).includes('It’s saved on this device. Nothing was uploaded or shared.'), 'the ready line should say nothing was uploaded');
+    expect((await p.getByTestId('export-panel').innerText()).includes('It’s saved on this device. Nothing was uploaded or shared.'), 'the ready line should say nothing was uploaded');
     expect(sqlRun(`select count(*) from media_outputs where job_id = '${first.id}'`) === '0', 'something was uploaded before the button was pressed');
     const space0 = await p.getByTestId('output-space').innerText();
     expect(space0.includes(' of 64 MB left in your account') && space0.includes('kept for 30 days'), `space line: ${space0}`);
@@ -83,7 +83,7 @@ export default {
     await p.getByTestId('output-save').click();
     await p.getByText('Saved to your account', { exact: true }).first().waitFor({ timeout: 30000 });
     await p.getByTestId('output-where').filter({ hasText: /Saved to your account · expires \w{3} \d{1,2}/ }).waitFor({ timeout: 15000 });
-    expect((await p.locator('main').innerText()).includes('A copy is saved to your account until'), 'the ready line doesn’t mention the saved copy');
+    expect((await p.getByTestId('export-panel').innerText()).includes('A copy is saved to your account until'), 'the ready line doesn’t mention the saved copy');
     const row = sqlRun(`select bytes || ' ' || sha256 || ' ' || (expires_at - created_at)::text from media_outputs where job_id = '${first.id}' and deleted_at is null`).split(' ');
     expect(Number(row[0]) === local.bytes.length && row[1] === sha(local.bytes) && row[2] === '30', `saved row ${row.join(' ')} vs ${local.bytes.length} bytes`);
     await p.getByTestId('output-delete').waitFor();
@@ -116,7 +116,7 @@ export default {
     // 6. 공간 한도: 첫 사본이 거의 다 찬 것처럼 (env로 낮춘 64 MB 한도 - 100 바이트) → 둘째 PNG는 "Your account storage is full"
     const second = await makePng(project);
     sqlRun(`update media_outputs set bytes = ${CAP - 100} where job_id = '${first.id}' and deleted_at is null`);
-    await p.reload(); await h1(p).filter({ hasText: 'Your image is ready' }).waitFor();
+    await p.reload(); await p.getByTestId('export-panel').getByRole('heading', { name: 'Your image is ready' }).waitFor();
     await p.getByTestId('output-save').click();
     const full = p.getByRole('alert').filter({ hasText: 'Your account storage is full' });
     await full.waitFor({ timeout: 30000 });

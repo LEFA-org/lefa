@@ -61,6 +61,8 @@ ORDER.push('101-quality-check'); Object.assign(NEEDS, { '101-quality-check': ['0
 ORDER.push('102-ending'); Object.assign(NEEDS, { '102-ending': ['03-signup', '10-upload-publish'] });
 // 영상 엔딩의 짧은 주소 /r/<slug> (ML-106)
 ORDER.push('103-short-link'); Object.assign(NEEDS, { '103-short-link': ['03-signup', '10-upload-publish'] });
+// Media Lab D5: 편집기 위 내보내기 패널 (ED09 · ED09b · ED10 · EDM05)
+ORDER.push('111-export-panel'); Object.assign(NEEDS, { '111-export-panel': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

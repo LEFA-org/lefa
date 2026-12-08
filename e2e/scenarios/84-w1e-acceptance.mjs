@@ -13,6 +13,7 @@ import { copyFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { decode } from '../../apps/api/src/wire.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -62,14 +63,13 @@ export default {
       return /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     };
     const exportVideo = async (project) => {
-      await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
+      await openExport(p, base, project); await settled(p);
       await p.getByRole('radio', { name: '720p' }).click();
       await p.getByRole('radio', { name: '24 fps' }).click();
       const music = p.getByLabel('I own this music or have permission to use it.');
       if (await music.count()) await music.check({ force: true });
       await p.waitForFunction(() => !document.querySelector('[data-testid=export-start]')?.disabled, null, { timeout: 15000 });
-      await p.getByTestId('export-start').click();
-      await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+      await startExport(p);
       await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByTestId('export-download').click()]);
       const bytes = new Uint8Array(await readFile(await d.path()));

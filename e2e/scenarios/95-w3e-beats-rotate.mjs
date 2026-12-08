@@ -5,6 +5,7 @@
 // 같은 프레임의 스틸을 다시 받으면 픽셀이 다르다(미리보기와 내보내기가 같은 evaluate) → 다시 열어도 Rotate · 비트가 남는다 →
 // axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 Beats 단추 44px · Model 패널 회전 칸)
 import { AxeBuilder } from '@axe-core/playwright';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const BPM = 120; const OFFSET = 0.25; const SECONDS = 8;
@@ -155,13 +156,11 @@ export default {
     // 6. 회전 전의 스틸 (FRAME): 내보내기 화면에서 그려 받는다
     const FRAME = 45;
     const still = async () => {
-      await p.goto(`${project}/export?kind=image&frame=${FRAME}`); await h1(p).filter({ hasText: 'Export' }).waitFor();
-      await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+      await openExport(p, base, project, `kind=image&frame=${FRAME}`);
       const rights = p.getByLabel('I own this music or have permission to use it.');
       if (await rights.count() && !(await rights.isChecked())) await rights.check({ force: true });
       await p.waitForFunction(() => !document.querySelector('[data-testid=export-start]')?.disabled);
-      await p.getByTestId('export-start').click();
-      await p.waitForURL(/\/exports\/[0-9a-f-]{36}$/);
+      await startExport(p);
       await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 120000 });
       return p.getByTestId('export-result').evaluate(async (img) => {
         await img.decode(); const c = document.createElement('canvas'); c.width = 72; c.height = 128; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 72, 128);
