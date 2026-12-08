@@ -45,6 +45,8 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
   const conflictRef = useRef<Conflict | null>(null);
   /** 다시 해도 안 되는 실패 (규칙 · 없는 프로젝트) — "Try now"까지 멈춘다 */
   const failed = useRef(false);
+  /** 이 탭이 초안을 써 두었다 (저장된 판으로 돌아오면 지운다) */
+  const drafted = useRef(false);
   const [tick, setTick] = useState(0);
 
   // 처음: 이 기기에 저장하지 못한 편집이 남아 있으면 되살리기를 묻는다 (같은 revision 위의 것만 — 아니면 충돌로)
@@ -98,8 +100,9 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     if (timer.current) clearTimeout(timer.current);
     if (conflictRef.current) { setState('conflict'); return; }
     if (saving.current) return;
-    if (!isDirty(h)) { setState('saved'); return; }
-    writeDraft(o.projectId, { baseRevision: h.baseRevision, snapshot: h.present, at: Date.now() });
+    // 되돌리기로 저장된 판에 돌아왔다: 이 탭이 남긴 초안을 지운다 (남기면 다음에 열 때 "저장하지 못한 편집" · 충돌로 보인다)
+    if (!isDirty(h)) { if (drafted.current) { drafted.current = false; writeDraft(o.projectId, null); } setState('saved'); return; }
+    writeDraft(o.projectId, { baseRevision: h.baseRevision, snapshot: h.present, at: Date.now() }); drafted.current = true;
     if (failed.current) { setState('failed'); return; }
     const retry = attempt.current > 0;
     setState(retry ? (navigator.onLine ? 'failed' : 'offline') : 'unsaved');
