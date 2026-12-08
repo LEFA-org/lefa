@@ -80,6 +80,7 @@ export default {
       await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
       await p.locator('.lf-mle-preview__gl canvas').first().waitFor({ state: 'attached', timeout: 30000 });
       await p.waitForFunction(() => !document.body.innerText.includes('Loading the 3D model'), null, { timeout: 30000 });
+      await p.keyboard.press('Home'); // 편집기는 작품 이름이 보이는 프레임에서 열린다 (D5) — 음악을 처음부터 깔게 재생 헤드를 처음으로
     };
     await open(); await saved();
 

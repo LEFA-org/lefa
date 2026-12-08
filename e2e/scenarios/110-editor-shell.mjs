@@ -158,6 +158,8 @@ export default {
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await m.getByTestId('quick-preview').waitFor();
+    // 되돌리기 · 다시 하기로 저장된 모습에 돌아온 편집은 이 기기에 남지 않는다 — 다른 기기 · 다음 방문에 되살리기를 묻지 않는다
+    expect(await m.getByText('Some changes from your last visit weren’t saved.').count() === 0, 'an undone-and-redone edit came back as an unsaved draft');
     const overT = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overT <= 1, `the template editor is ${overT}px wider than the phone`);
     const tabs = m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button');

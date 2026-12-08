@@ -80,9 +80,11 @@ export function EditorShell({ d }: { d: ShellData }) {
               {mode === 'template' ? <TemplateGallery sh={sh} /> : <SceneList sh={sh} />}
               <main className="lf-ed5-center" aria-label={sh.t('Preview')}>
                 <ShellPreview sh={sh} />
-                {mode === 'template' ? <SceneStrip sh={sh} /> : <FineTuneTimeline sh={sh} />}
+                {mode === 'template' && <SceneStrip sh={sh} />}
               </main>
               {mode === 'template' ? <MakeItYours sh={sh} /> : <Inspector sh={sh} />}
+              {/* 타임라인은 가운데 칸 아래에 보이지만 키보드 순서는 Inspector 뒤 (예전 편집기와 같은 순서) */}
+              {mode === 'fine' && <div className="lf-ed5-tl"><FineTuneTimeline sh={sh} /></div>}
             </div>
           )}
           <Dialogs sh={sh} />

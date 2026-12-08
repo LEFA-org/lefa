@@ -98,7 +98,8 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     if (timer.current) clearTimeout(timer.current);
     if (conflictRef.current) { setState('conflict'); return; }
     if (saving.current) return;
-    if (!isDirty(h)) { setState('saved'); return; }
+    // 되돌리기 · 다시 하기로 저장된 상태에 돌아왔다: 이 기기에 둔 편집도 지운다 (다음에 열 때 되살리기를 묻지 않게). 처음 연 때는 그대로 (되살리기를 아직 고르지 않았다)
+    if (!isDirty(h)) { if (h.past.length || h.future.length) writeDraft(o.projectId, null); setState('saved'); return; }
     writeDraft(o.projectId, { baseRevision: h.baseRevision, snapshot: h.present, at: Date.now() });
     if (failed.current) { setState('failed'); return; }
     const retry = attempt.current > 0;
