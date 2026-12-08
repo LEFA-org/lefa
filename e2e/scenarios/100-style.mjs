@@ -81,7 +81,7 @@ export default {
     // 2. 처음: None, 제안은 Premium Product (작품 분류 Vehicles)
     await group(p);
     expect(await styleNow(p) === 'none', `the style starts as ${await styleNow(p)}`);
-    expect((await group(p)).getByRole('button', { name: 'None' }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
+    expect((await group(p)).getByRole('button', { name: 'None', exact: true }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
     expect(((await group(p)).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
     expect(await p.getByText('What this changes').count() === 0, 'None shows a list of changes');
     const bg0 = await bg(p); const h0 = await still(p);
