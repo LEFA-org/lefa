@@ -90,11 +90,9 @@ export function templateMemo(s: ProjectSnapshot): string | null {
   return null;
 }
 
-/** 방향키로 카드 사이를 옮긴다 (라디오 그룹 — Enter · Space는 버튼으로 적용). 두 열이면 위 · 아래는 2칸, 가로 띠는 한 칸 */
-function galleryKey(e: KeyboardEvent, row: boolean) {
-  const d = row
-    ? (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
-    : (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 2 : e.key === 'ArrowUp' ? -2 : 0);
+/** 방향키로 목록의 카드 사이를 옮긴다 (라디오 그룹 — 세로 리스트라 네 방향 모두 한 칸). Enter · Space는 버튼으로 적용 */
+function galleryKey(e: KeyboardEvent) {
+  const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
   if (!d || e.altKey || e.metaKey || e.ctrlKey) return;
   const cards = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
   const at = cards.indexOf(document.activeElement as HTMLButtonElement); if (at < 0) return;
@@ -103,16 +101,16 @@ function galleryKey(e: KeyboardEvent, row: boolean) {
 }
 
 /**
- * 갤러리의 내용 하나: 데스크톱 왼쪽 칸(TemplateGallery)과 폰의 띠 · "Template" 시트가 같이 쓴다 (row = 가로 띠).
+ * 갤러리의 내용 하나: 데스크톱 왼쪽 칸(TemplateGallery)과 폰의 시트가 같이 쓴다 (세로 리스트).
  * 편집은 껍데기의 pick (바로 적용 + Undo 토스트) — 잠긴 카드는 누르지 않고 이유를 aria-describedby로 읽는다
  */
-export function TemplateGalleryContent({ sh, row }: { sh: Shell; row?: boolean }) {
+export function TemplateGalleryContent({ sh }: { sh: Shell }) {
   const { t, s, p, pick } = sh;
   const converting = p.model?.state === 'converting';
   const memo = templateMemo(s);
   let tabbed = false; // Tab은 고른 카드부터 (고른 것이 없으면 첫 카드). 그 뒤는 방향키
   return (
-    <div role="radiogroup" aria-label={t('Templates')} className="lf-c5-gal" data-row={row || undefined} onKeyDown={(e) => galleryKey(e, !!row)}>
+    <div role="radiogroup" aria-label={t('Templates')} className="lf-c5-gal" onKeyDown={galleryKey}>
       {MEDIA_TEMPLATES.map((tpl) => {
         const on = s.templateSlug === tpl.slug;
         const st = p.model?.state; const state: 'converting' | 'ready' | 'failed' | null = st === 'ready' || st === 'converting' || st === 'failed' ? st : null;
@@ -124,14 +122,17 @@ export function TemplateGalleryContent({ sh, row }: { sh: Shell; row?: boolean }
             tabIndex={on || (!tabbed && !s.templateSlug) ? (tabbed = true, 0) : -1}
             className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-testid={`tpl-card-${tpl.slug}`}
             onClick={() => { if (!locked) pick(tpl.slug); }}
-            onKeyDown={(e) => galleryKey(e, !!row)}>
+            onKeyDown={galleryKey}>
             <CardThumb sh={sh} slug={tpl.slug} on />
-            <b className="lf-c5-card__name">{t(tpl.name)}</b>
-            <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
-            <span className="lf-c5-card__meta">{t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
-            {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}
+            <span className="lf-c5-card__body">
+              <b className="lf-c5-card__name">{t(tpl.name)}</b>
+              <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
+              <span className="lf-c5-card__meta">{t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
+              {converting && <span className="lf-c5-card__note">{t('Render comes when your model is ready.')}</span>}
+              {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}
+              {on && memo && <span className="lf-c5-card__memo" data-testid="tpl-memo">{t(memo)}</span>}
+            </span>
             {on && <span className="lf-c5-card__check" aria-hidden>✓</span>}
-            {on && memo && !row && <span className="lf-c5-card__memo" data-testid="tpl-memo">{t(memo)}</span>}
           </button>
         );
       })}
