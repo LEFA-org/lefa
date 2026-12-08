@@ -97,3 +97,6 @@ Object.assign(ko, mediaD5ExportPanel);
 // Media Lab D5 Template 모드의 "Make it yours"
 import { mediaD5Makeit } from './ko/media-d5-makeit';
 Object.assign(ko, mediaD5Makeit);
+// Media Lab D5 템플릿 갤러리
+import { mediaD5Gallery } from './ko/media-d5-gallery';
+Object.assign(ko, mediaD5Gallery);

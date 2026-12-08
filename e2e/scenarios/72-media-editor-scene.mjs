@@ -102,20 +102,17 @@ export default {
     expect((await assets.first().innerText()).includes('In this scene'), 'the model should be shown as used by this scene');
     await axe(p, 'dark editor (media drawer)');
 
-    // 5. 레일 Templates: 프로젝트 템플릿 바꾸기 → 확인 → 토스트 Undo (글자 · 길이는 그대로)
+    // 5. 레일 Templates: 프로젝트 템플릿 바꾸기 → 바로 적용(결정 1) → 토스트 Undo (글자 · 길이는 그대로)
     await rail.getByRole('button', { name: 'Templates' }).click();
     await p.getByTestId('rail-template').filter({ hasText: 'Satisfying Build' }).click();
-    const dlg = p.getByRole('dialog', { name: 'Switch to Satisfying Build?' });
-    await dlg.waitFor(); await axe(p, 'dark editor (change template)');
-    // 둘째 장면의 Studio light는 내가 고른 것 — 남는다
-    const said = await dlg.innerText();
-    expect(/Kept: .*background/.test(said) && !/Reset: .*background/.test(said), `the dialog does not say my background stays: ${said}`);
-    await dlg.getByRole('button', { name: 'Switch template' }).click();
-    await dlg.waitFor({ state: 'detached' });
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    await toast.waitFor();
+    const said = await toast.innerText();
+    expect(/Kept: /.test(said) && !/Reset: /.test(said), `the toast does not say what stays: ${said}`);
     await rail.getByRole('button', { name: 'Scenes' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[0]?.textContent?.includes('Start'));
     expect(JSON.stringify(await names(p)) === JSON.stringify(['Start', 'Build', 'Spin']), `after the switch: ${await names(p)}`);
-    await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).click();
+    await toast.getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent?.includes('Big build'));
     expect(JSON.stringify(await names(p)) === JSON.stringify(['Orbit', 'Big build', 'Reveal']), `after undo: ${await names(p)}`);
     // Undo: 템플릿 배경(첫 장면)과 내 배경(둘째 장면) 모두 그 전 그대로

@@ -15,7 +15,6 @@ import { MediaDrawer, TemplatesDrawer } from '@/components/media/editor/Rail';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
 import { clock } from '@/components/media/editor/time';
 import { selectionActions } from '@/components/media/editor/Timeline';
-import { ChangeTemplateDialog } from '@/components/media/quick/ChangeTemplate';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
 import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -218,7 +217,6 @@ function Dialogs({ sh }: { sh: Shell }) {
       </>}>
       <p className="lf-caption" style={{ margin: 0 }}>{t('“Use the latest” shows the saved version and drops your changes here. “Keep mine as a copy” puts your changes in a new project and leaves this one as it is.')}</p>
     </Dialog>
-    <ChangeTemplateDialog snapshot={s} target={sh.switchTo} changes={ed.changes} hasBuildSteps={!!p.model?.steps} model={sh.modelInfo} onCancel={() => sh.setSwitchTo(null)} onSwitch={sh.switchTemplate} onCopyFirst={sh.copyFirst} />
     {sh.renaming && <RenameDialog title={title} onClose={() => sh.setRenaming(false)} onSave={sh.rename} />}
     {sh.style.dialog}
     <ExportPanelHost projectId={p.id} open={sh.exportOpen} onClose={sh.closeExport} />

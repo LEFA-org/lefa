@@ -124,16 +124,14 @@ export default {
     expect(outside === 0, `${outside} text boxes are outside the 16:9 safe zone`);
     await saved(p);
 
-    // 5. "Blank" 목적: 묻고 → 장면 하나 · 글자는 남는다 → 토스트의 Undo
-    await p.getByRole('group', { name: 'What is it for?' }).getByRole('button', { name: 'Blank' }).click();
-    const dlg = p.getByRole('dialog', { name: 'Start again from one plain scene?' }); await dlg.waitFor();
-    expect(/Kept: .*text/.test(await dlg.innerText()), `blank dialog: ${await dlg.innerText()}`);
-    await dlg.getByRole('button', { name: 'Start blank' }).click(); await dlg.waitFor({ state: 'detached' });
-    await preview(p).and(p.locator('[data-template=""]')).waitFor();
-    expect(JSON.stringify(await scenes(p)) === JSON.stringify(['Scene 1']), `blank: ${await scenes(p)}`);
-    expect(await p.getByRole('button', { name: 'Blank' }).getAttribute('aria-pressed') === 'true', 'Blank is not marked');
-    await toEnd(p); await textsHave(p, '300 × 120 × 80 mm');
-    await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).click();
+    // 5. 템플릿 갤러리 (결정 1): 묻지 않고 바로 적용 — 글자(크기)는 남는다 → 토스트의 Undo는 그 전 모습 그대로
+    await p.getByTestId('tpl-card-satisfying-build').click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    await toast.waitFor();
+    await preview(p).and(p.locator('[data-template="satisfying-build"]')).waitFor();
+    await saved(p);
+    await toEnd(p); await textsHave(p, '300 × 120 × 80 mm'); // 글자(크기)는 템플릿을 바꿔도 남는다
+    await toast.getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await saved(p);
 

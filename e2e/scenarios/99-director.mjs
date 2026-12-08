@@ -85,7 +85,7 @@ export default {
     await h1(p).filter({ hasText: title }).waitFor();
     await preview(p).and(p.locator('[data-template="hero-reveal"]')).waitFor();
     await loaded(p);
-    expect(await p.locator('.lf-mq-tpl[data-slug="hero-reveal"]').getAttribute('aria-pressed') === 'true', 'the Hero Reveal card is not pressed');
+    expect(await p.getByTestId('tpl-card-hero-reveal').getAttribute('aria-checked') === 'true', 'the Hero Reveal card is not marked');
 
     // 2. 장면 목록 · 디테일 칸
     const list = await scenesOf(p);
