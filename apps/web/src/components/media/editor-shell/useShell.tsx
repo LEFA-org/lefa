@@ -1,0 +1,236 @@
+// Media Lab v2 편집기 껍데기의 상태 하나 (D5): Template · Fine-tune 두 모드가 같은 것을 쓴다 — 모드를 바꿔도 고른 것 · 재생 헤드 · 확대 · 저장 안 된 편집이 그대로.
+// - 장면 그래프 · 되돌리기 이력 · 자동 저장(다시 하기 · 충돌) · revision: useEditor 하나. Fine-tune의 패널은 dispatch(EditorOp), Template의 편집은 apply((x) => OpResult) — 같은 이력
+// - 재생 헤드: 처음에는 작품 이름 글자가 다 보이는 프레임 (titleFrameOf)
+// - 모드는 주소의 ?mode=fine (없으면 Template). 바꾸면 주소만 바꾼다 (다시 읽지 않는다 — 라우트의 shouldRevalidate). 프로젝트에 마지막 모드를 기억한다 (개요의 먼저 보일 단추)
+// - 내보내기: exportPanelHref가 이 편집기(?export=1)를 가리키면 패널을 띄우고, 아니면 그 화면으로 — 어느 쪽이든 먼저 저장한다
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useSearchParams } from 'react-router';
+import { useToast } from 'ultima-ds';
+import { renameMediaProject, setMediaProjectMode } from '@/actions/media-projects';
+import { saveMediaProjectAsCopy } from '@/actions/media-project-save';
+import { exportPanelHref } from '@/components/media/export/ExportPanel';
+import type { EditorOp, EditorPanelProps, OpOutcome, PanelTab } from '@/components/media/editor/panels';
+import type { RailDrawer } from '@/components/media/editor/Rail';
+import { useEditor } from '@/components/media/editor/useEditor';
+import type { PreviewHandle, QuickFile } from '@/components/media/quick/QuickPreview';
+import { useStylePick } from '@/components/media/StylePicker';
+import type { Loaded } from '@/lib/api';
+import { sendMediaEvent } from '@/lib/events';
+import { useT, type T } from '@/lib/i18n';
+import { useRouter } from '@/lib/navigation';
+import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
+import { PROJECTS_MAX } from '@api/lib/media-project-config';
+import {
+  SCENE_LIMITS, findTemplate, modelFacts, sortedScenes, titleFrameOf, type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot,
+} from '@api/lib/media-scene';
+import { findStyle, suggestStyle } from '@api/lib/media-scene/style';
+import type { load } from '@api/loaders/studio-media-project-edit';
+import { SHELL_CONFIG } from './config';
+
+export type ShellData = Loaded<typeof load>;
+export type EditorMode = 'template' | 'fine';
+
+/** Fine-tune 편집이 거절된 이유 (예전 편집기 문구) */
+const REASON: Record<OpError, string> = {
+  'not-found': 'That item is gone. It may have been undone.',
+  locked: 'That item is locked.',
+  overlap: 'That would overlap another clip on the same track.',
+  'too-short': 'Scenes are at least {min} s long.',
+  'too-long': 'Videos are at most {max} s long, with up to {scenes} scenes.',
+  'out-of-range': 'That doesn’t fit there.',
+  'clips-past-end': 'Some text or music would end up past the end of the video. Move or shorten it first.',
+  'last-scene': 'A video needs at least one scene.',
+};
+/** Template 편집이 거절된 이유 (예전 Quick Create 문구) */
+const OP_ERROR: Record<OpError, string> = {
+  'not-found': 'That part of the video is gone. Reload the page.', locked: 'That part is locked in the Advanced editor.', overlap: 'That would overlap something else in the video.',
+  'too-short': 'That’s too short for the scenes in this video.', 'too-long': 'Videos can be up to 60 seconds.', 'out-of-range': 'That doesn’t fit in this video.',
+  'clips-past-end': 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.', 'last-scene': 'A video needs at least one scene.',
+};
+export const reasonText = (t: T, r: OpError) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: SCENE_LIMITS.maxTotalSeconds, scenes: SCENE_LIMITS.maxScenes });
+
+/** 휴대폰 배치 (D5 EDM — SHELL_CONFIG.phoneMaxWidth 아래) */
+export function usePhone() {
+  const q = `(max-width: ${SHELL_CONFIG.phoneMaxWidth}px)`;
+  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q); const f = () => setPhone(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);
+  return phone;
+}
+
+/** 재생: 프레임은 정수, 시계로 맞춘다 (느린 기기에서도 길이가 같다). 끝에서 멈춘다 */
+function usePlayback(total: number, fps: number, initial: number) {
+  const [frame, setFrame] = useState(() => Math.max(0, Math.min(total - 1, initial)));
+  const [playing, setPlaying] = useState(false);
+  const fr = useRef(frame); fr.current = frame;
+  useEffect(() => { if (frame > total - 1) setFrame(Math.max(0, total - 1)); }, [total, frame]);
+  useEffect(() => {
+    if (!playing) return;
+    const from = fr.current >= total - 1 ? 0 : fr.current; const t0 = performance.now(); let raf = 0;
+    const tick = (now: number) => {
+      const f = from + Math.floor(((now - t0) / 1000) * fps);
+      if (f >= total - 1) { setFrame(total - 1); setPlaying(false); return; }
+      setFrame(f); raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, total, fps]);
+  const seek = useCallback((f: number) => { setPlaying(false); setFrame(Math.max(0, Math.min(total - 1, Math.round(f)))); }, [total]);
+  return { frame, playing, toggle: () => setPlaying((p) => !p), setPlaying, seek, pause: () => setPlaying(false) };
+}
+
+export function useShell(d: ShellData) {
+  const t = useT(); const router = useRouter(); const { toast } = useToast();
+  const p = d.project;
+  const [params, setParams] = useSearchParams();
+  const mode: EditorMode = params.get('mode') === 'fine' ? 'fine' : 'template';
+  /** 주소의 몇 값만 바꾼다 (다시 읽지 않는다 — 라우트의 shouldRevalidate) */
+  const patchParams = useCallback((f: (q: URLSearchParams) => void) => setParams((prev) => { const q = new URLSearchParams(prev); f(q); return q; }, { replace: true, preventScrollReset: true }), [setParams]);
+  const setMode = useCallback((m: EditorMode) => patchParams((q) => { if (m === 'fine') q.set('mode', 'fine'); else q.delete('mode'); }), [patchParams]);
+
+  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'),
+    onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit${modeRef.current === 'fine' ? '?mode=fine' : ''}`); } });
+  const modeRef = useRef(mode); modeRef.current = mode;
+  const s = ed.snapshot;
+  const play = usePlayback(s.durationFrames, s.fps, useMemo(() => titleFrameOf(d.snapshot), [d.snapshot]));
+  useEffect(() => { if (play.playing) sendMediaEvent('preview_played', { project: p.id }); }, [play.playing, p.id]); // 퍼널: 미리보기 재생
+  const phone = usePhone();
+
+  // 이 모드로 열었다 — 다음에 개요에서 이 모드가 먼저 (revision을 올리지 않는다)
+  const lastMode = useRef(p.mode);
+  useEffect(() => {
+    const want = mode === 'fine' ? 'advanced' : 'quick';
+    if (lastMode.current !== want) { lastMode.current = want; void setMediaProjectMode(p.id, want); }
+  }, [mode, p.id]);
+
+  // 보기 설정 (저장하지 않는다): 안전영역 · 격자 · 장면마다 끈 안전영역 · Fine-tune에서 보며 고치는 비율(없으면 프로젝트 비율) · 타임라인 확대
+  const [safeAll, setSafe] = useState(true); const [grid, setGrid] = useState(false);
+  const [safeOff, setSafeOff] = useState<ReadonlySet<string>>(new Set());
+  const [viewPick, setViewPick] = useState<MediaAspect | null>(null);
+  const view = mode === 'fine' && viewPick ? viewPick : s.aspect;
+  const setView = (a: MediaAspect) => setViewPick(a === s.aspect ? null : a);
+  const [pps, setPps] = useState<number>(EDITOR_CONFIG.zoom.initial);
+
+  // 불러온 모델 상자 · 정보 (디렉터 템플릿의 디테일 · 크기 글자 · 카메라 키프레임)
+  const [bounds, setBounds] = useState<Bounds | null>(null);
+  const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+  const onModel = useCallback((b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setModelInfo(i ?? null); }, []);
+  const facts = useMemo(() => modelFacts(modelInfo), [modelInfo]);
+
+  /** Fine-tune 패널 · 레일: 거절되면 이유를 알린다 */
+  const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason), tone: 'info' }); }, [t, toast]);
+  /** Template 편집 하나 — 안 되면 이유를 알린다 */
+  const edit = useCallback((op: (x: ProjectSnapshot) => OpResult, key?: string) => {
+    const r = ed.apply(op, key);
+    if (!r.ok) toast({ title: t(OP_ERROR[r.reason]), tone: 'danger' });
+  }, [ed, t, toast]);
+
+  /** Template 부분이 미리보기를 옮길 때 (예전 Quick 미리보기의 seek · pause) */
+  const preview = useRef<PreviewHandle>(null) as RefObject<PreviewHandle | null>;
+  preview.current = { seek: play.seek, pause: play.pause };
+
+  // 이름
+  const [title, setTitle] = useState(p.title); const [renaming, setRenaming] = useState(false);
+  // 이름 바꾸기: 저장을 끝낸 뒤 그 revision으로 → 돌아온 revision으로 기준을 옮긴다 (다음 자동 저장이 충돌하지 않는다)
+  const rename = async (name: string) => {
+    if (!(await ed.flush())) { toast({ title: t('Save your changes first, then rename.'), tone: 'info' }); return false; }
+    const r = await renameMediaProject(p.id, name, ed.revisionNow());
+    if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return false; }
+    ed.rebase(r.revision); setTitle(name);
+    return true;
+  };
+
+  // 템플릿 바꾸기: 확인 대화상자 하나 (내용은 남기고 장면 · 카메라 · 전환 · 배경만) — 되돌리기 한 단계
+  const [switchTo, setSwitchTo] = useState<MediaTemplateSlug | 'blank' | null>(null);
+  const pick = (slug: MediaTemplateSlug | 'blank') => { if (slug !== (s.templateSlug ?? 'blank')) setSwitchTo(slug); };
+  const switchTemplate = (next: ProjectSnapshot) => {
+    const tpl = findTemplate(next.templateSlug ?? '');
+    ed.dispatch({ type: 'replace', snapshot: next }); setSwitchTo(null);
+    const first = sortedScenes(next.scenes)[0]; if (first) ed.select({ kind: 'scene', id: first.id });
+    play.seek(0);
+    toast({ title: tpl ? t('Switched to {name}', { name: t(tpl.name) }) : t('Started again from one plain scene'), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
+  };
+  const copyFirst = async (next: ProjectSnapshot) => {
+    await ed.flush();
+    const r = await saveMediaProjectAsCopy(p.id, ed.snapshot);
+    if (!r.ok) { toast({ title: r.error ? t(r.error, { n: PROJECTS_MAX }) : t('The copy wasn’t made. Try again.'), tone: 'danger' }); return; }
+    toast({ title: t('Copy saved. You can find it in Media.'), tone: 'success' });
+    switchTemplate(next);
+  };
+
+  // 스타일 (영상 연출 3.3): 작품 분류 · 태그 · 부품 수 · 목적에서 고른 제안, 고르면 미리보기를 처음으로 + 되돌리기 토스트
+  const suggested = suggestStyle({ ...d.styleHints, partCount: p.model?.parts ?? s.work.partCount, hasSteps: p.model?.steps ?? null,
+    title: p.model?.title ?? s.work.title, purpose: findTemplate(s.templateSlug ?? '')?.purpose ?? null })?.style ?? null;
+  const style = useStylePick(s, (op) => ed.apply(op), (slug) => {
+    play.seek(0);
+    toast({ title: slug ? t('Style: {name}', { name: t(findStyle(slug)!.name) }) : t('Style removed'), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
+  });
+
+  // 내보내기 (패널 또는 그 화면). 보던 비율이 프로젝트 비율이 아니면 그 비율로, 스틸이면 그 프레임
+  const exportOpen = params.get('export') === '1';
+  const exportHref = (extra: Record<string, string> = {}) => {
+    const u = new URL(exportPanelHref(p.id), 'http://x');
+    if (view !== s.aspect) u.searchParams.set('aspect', view);
+    for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
+    return `${u.pathname}${u.search}`;
+  };
+  const sameScreen = (href: string) => typeof location !== 'undefined' && new URL(href, location.origin).pathname === location.pathname;
+  /** 저장(내보내기는 저장된 것을 읽는다) → 패널이면 주소에 더하고, 아니면 그 화면으로 */
+  const openExport = async (href: string) => {
+    if (ed.dirty && !(await ed.flush())) { toast({ title: t('Save your changes first. Exporting uses the saved project.'), tone: 'info' }); return; }
+    if (sameScreen(href)) patchParams((q) => { new URL(href, location.origin).searchParams.forEach((v, k) => q.set(k, v)); });
+    else router.push(href);
+  };
+  const closeExport = () => patchParams((q) => { q.delete('export'); q.delete('job'); });
+
+  // Fine-tune: 고른 장면 · 패널 탭 · 레일 서랍 (모드를 바꿔도 남는다)
+  const [tab, setTab] = useState<PanelTab>('scene');
+  const [drawer, setDrawer] = useState<RailDrawer>('scenes');
+  const scenes = sortedScenes(s.scenes);
+  const selection = ed.selection;
+  const selClip = selection?.kind === 'clip' ? s.tracks.flatMap((x) => x.clips).find((c) => c.id === selection.id) ?? null : null;
+  const sceneOf = selection?.kind === 'scene' ? selection.id : selection?.kind === 'animation' ? selection.sceneId : null;
+  const current = scenes.find((x) => x.id === sceneOf) ?? scenes.find((x) => play.frame >= x.startFrame && play.frame < x.startFrame + x.durationFrames) ?? scenes[0]!;
+  const sceneLabel = t('Scene {n} · {name}', { n: scenes.indexOf(current) + 1, name: t(current.name) });
+  // 타임라인에서 글자 · 음악 클립이나 모델 애니메이션을 고르면 그 Inspector 탭으로
+  useEffect(() => {
+    if (selection?.kind === 'animation') setTab('model');
+    else if (selection?.kind === 'clip') { const type = s.tracks.find((x) => x.id === selection.trackId)?.type; if (type === 'text' || type === 'audio') setTab(type); else if (type === 'overlay') setDrawer('elements'); }
+  }, [selection]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 고른 장면이 바뀌면 재생 헤드를 그 장면으로 (이미 그 안이면 그대로)
+  const lastSel = useRef(sceneOf);
+  useEffect(() => {
+    if (sceneOf === lastSel.current) return; lastSel.current = sceneOf;
+    const sc = scenes.find((x) => x.id === sceneOf);
+    if (sc && (play.frame < sc.startFrame || play.frame >= sc.startFrame + sc.durationFrames)) play.seek(sc.startFrame);
+  }, [sceneOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** 다른 비율을 보며 옮긴 글자 · 얹은 것은 그 비율의 따로 둔 자리로 (update-clip-in) */
+  const rawDispatch = ed.dispatch;
+  const dispatch = useCallback((op: EditorOp) => (op.type === 'update-clip' && op.patch.box && view !== s.aspect
+    ? rawDispatch({ ...op, type: 'update-clip-in', aspect: view }) : rawDispatch(op)), [rawDispatch, view, s.aspect]);
+  const panelDispatch = useCallback((op: EditorOp) => { const r = dispatch(op); report(r); return r; }, [dispatch, report]);
+  const panelProps: Omit<EditorPanelProps, 'compact'> = {
+    snapshot: s, dispatch: panelDispatch, selection, select: ed.select, frame: play.frame, seek: play.seek,
+    project: { id: p.id, title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds, aspect: view,
+  };
+
+  return {
+    t, d, p, s, ed, play, phone, mode, setMode, patchParams,
+    view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps,
+    bounds, modelInfo, onModel, facts, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo,
+    files: d.files as Record<string, QuickFile>,
+    report, edit, preview,
+    title, renaming, setRenaming, rename,
+    switchTo, setSwitchTo, pick, switchTemplate, copyFirst,
+    suggested, style,
+    exportOpen, exportHref, openExport, closeExport, sameScreen,
+    tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, rawDispatch, dispatch, panelDispatch, panelProps,
+  };
+}
+export type Shell = ReturnType<typeof useShell>;
+
+export const ShellContext = createContext<Shell | null>(null);
+export function useShellContext(): Shell {
+  const c = useContext(ShellContext);
+  if (!c) throw new Error('useShellContext outside the editor shell');
+  return c;
+}

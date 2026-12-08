@@ -3,15 +3,15 @@
 import { MEDIA_CONFIG } from './media-config';
 import { CHECK_CONFIG, DIRECTION_CONFIG } from './media-direction-config';
 import {
-  DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames, readableOn,
-  removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, sceneTextBoxes, secondsToFrames, setFrontYaw, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
+  DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames,
+  removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, sceneTextBoxes, secondsToFrames, setFrontYaw, setProjectBackground, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
   type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
 import { protectInfo, protectLast } from './media-scene/ending';
-import { endingFrames, fitEndingLink } from './media-scene/templates';
+import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
 
 /** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */
 export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sunny'];
@@ -25,27 +25,26 @@ export const AUTOSAVE_DELAY_MS = 800;
 
 const ok = (snapshot: ProjectSnapshot): OpResult => ({ ok: true, snapshot });
 
-/** 작품 이름 · 창작자 이름 (글자는 이 값에 묶여 있어 모든 장면이 같이 바뀐다) */
+/** 작품 이름 · 창작자 이름 (글자는 이 값에 묶여 있어 모든 장면이 같이 바뀐다). 이름이 바뀌면 제목 자리의 줄 수(한 줄 · 두 줄)를 맞춘다 (결정 7) */
 export function setWork(s: ProjectSnapshot, patch: Partial<Pick<WorkInfo, 'title' | 'creator'>>): OpResult {
   const clean = (v: string | null | undefined) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trimStart().slice(0, 120) || null : null);
   const work = { ...s.work };
   if ('title' in patch) work.title = clean(patch.title);
   if ('creator' in patch) work.creator = clean(patch.creator);
-  return ok({ ...s, work });
+  const next = { ...s, work };
+  return ok(work.title !== s.work.title ? fitTitleBoxes(next) : next);
 }
 
 /** 모든 장면의 배경. 템플릿이 정한 글자색(흰색 · 검정)은 배경에 맞춰 같이 바꾼다 — 사용자가 고른 다른 색은 그대로 */
-export function setBackground(s: ProjectSnapshot, bg: MediaBackground): OpResult {
-  const tracks = s.tracks.map((t) => (t.type !== 'text' ? t : { ...t, clips: t.clips.map((c) => readableOn(c, bg)) }));
-  return ok({ ...s, scenes: s.scenes.map((sc) => ({ ...sc, environment: { ...sc.environment, background: bg } })), tracks });
-}
+export const setBackground = (s: ProjectSnapshot, bg: MediaBackground): OpResult => setProjectBackground(s, bg);
 export const backgroundOf = (s: ProjectSnapshot): MediaBackground => sortedScenes(s.scenes)[0]?.environment.background ?? 'studio_dark';
 
 /**
  * 비율 바꾸기: 글자는 새 비율의 안전영역 안으로 다시 놓고(reflow — 다른 비율로 내보낼 때와 같은 함수), 그림 상자는 옛 안전영역 안의 같은 자리로
  */
 export function setAspect(s: ProjectSnapshot, aspect: MediaAspect): OpResult {
-  return ok(reflowSnapshot(s, aspect));
+  // 새 비율에서 제목이 한 줄 · 두 줄인지 먼저 맞추고 (결정 7 — 제목 자리 그대로인 것만, 주소 줄도) 옮긴다 — reflow가 위아래 순서를 지켜 겹치지 않게
+  return ok(reflowSnapshot(fitTitleBoxes(s, aspect), aspect));
 }
 
 /** 전체 길이: 장면 · 글자 · 음원을 같은 비율로 늘이고 줄인다 (장면 최소 길이 · 전체 한도를 지킨다) */
@@ -97,10 +96,10 @@ export function shownBindings(s: ProjectSnapshot): Record<QuickBinding, boolean>
 type Slot = 'title' | 'sub' | 'detail';
 const SLOT_OF: Record<QuickBinding, Slot> = { title: 'title', creator: 'sub', 'part-count': 'detail', dimensions: 'detail' };
 const SLOT_STYLE: Record<Slot, { size: number; weight: 400 | 500 | 700 }> = { title: { size: 72, weight: 700 }, sub: { size: 36, weight: 500 }, detail: { size: 40, weight: 500 } };
-function slotBox(aspect: MediaAspect, slot: Slot): Box {
+function slotBox(aspect: MediaAspect, slot: Slot, titleLines = 1): Box {
   const z = safeZoneRect(aspect); const [w, h] = MEDIA_CONFIG.image.size[aspect];
   const lh = (px: number) => (px * 1.3 * (Math.min(w, h) / 1080)) / h;
-  const sub = lh(SLOT_STYLE.sub.size), title = lh(SLOT_STYLE.title.size), detail = lh(SLOT_STYLE.detail.size);
+  const sub = lh(SLOT_STYLE.sub.size), title = lh(SLOT_STYLE.title.size) * titleLines, detail = lh(SLOT_STYLE.detail.size);
   if (slot === 'detail') return { x: z.x, y: z.y, w: z.w, h: detail };
   if (slot === 'sub') return { x: z.x, y: z.y + z.h - sub, w: z.w, h: sub };
   return { x: z.x, y: z.y + z.h - sub - title, w: z.w, h: title };
@@ -125,7 +124,7 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
   const clip = createClip({
     id: uniqueId(s, `text-${binding}`), type: 'text', startFrame: start, durationFrames: end - start,
     fadeInFrames: Math.min(secondsToFrames(0.3, s.fps), Math.floor((end - start) / 3)),
-    box: slotBox(s.aspect, slot), text: { binding, content: '' },
+    box: slotBox(s.aspect, slot, slot === 'title' ? titleSlotLines(s.aspect, s.work.title) : 1), text: { binding, content: '' },
     textStyle: { size: st.size, weight: st.weight, color: textColorOn(backgroundOf(s)), align: 'left' },
   });
   const slotTrack = s.tracks.find((t) => t.id === `track-text-${slot}`);

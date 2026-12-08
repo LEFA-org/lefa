@@ -171,8 +171,11 @@ describe('rules', () => {
   });
 
   it('rhythm: a scene with text under 2 s, or a scene without text over 4 s (not the last), is advice', () => {
+    // Cinematic Reveal의 조립 장면은 실제 단계가 있으면 "N% built"가 보여 정보 장면이다 (편집기 D5 결정 8) — 그 글자를 끄면 글자 없는 7초 장면
     const s = build();
-    expect(check(s).items.filter((x) => x.rule === 'rhythm').map((x) => x.title)).toEqual(['Scene {n} runs long without text']);
+    expect(check(s).items.filter((x) => x.rule === 'rhythm')).toEqual([]);
+    const off = { ...s, tracks: s.tracks.filter((t) => !t.clips.some((c) => c.text?.binding === 'build-progress')) };
+    expect(check(off).items.filter((x) => x.rule === 'rhythm').map((x) => x.title)).toEqual(['Scene {n} runs long without text']);
     const quick = oneScene('9:16', [text('t1', { durationFrames: 45 })], 1.5);
     expect(check(quick).items.find((x) => x.rule === 'rhythm')).toMatchObject({ title: 'Scene {n} is short for its text', params: { n: 1, min: 2, have: 1.5 } });
     expect(rules(build('instructions-promo-light'))).not.toContain('rhythm');

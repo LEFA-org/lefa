@@ -9,6 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -68,7 +69,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
-    const edit = `${base}${project}/edit`;
+    const edit = `${base}${project}/edit?mode=fine`;
     // 미리보기 소리를 센다: 편집기를 열기 전에 심는다 (재생 → AudioBufferSourceNode.start)
     await p.addInitScript(() => {
       window.__audioStarts = 0;
@@ -139,8 +140,7 @@ export default {
     await stranger.close();
 
     // 8. 내보내기: 음악 확인 전에는 막힘 → 확인 → 3 s MP4 (720p · 24 fps)를 만들어 소리 트랙 확인
-    await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project);
     const checks = await p.getByTestId('export-checks').innerText();
     expect(checks.includes('Your browser can make this video'), `this browser should be able to add the music: ${checks}`);
     expect(checks.includes('1 photo · 1 music file'), `files: ${checks}`);
@@ -152,10 +152,9 @@ export default {
     await p.getByLabel('I own this music or have permission to use it.').check({ force: true });
     await p.waitForFunction(() => !document.querySelector('[data-testid=export-start]')?.disabled);
     await axe(p, 'dark export with music');
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
-    await h1(p).filter({ hasText: 'Your video is ready' }).waitFor();
+    await p.getByTestId('export-panel').getByRole('heading', { name: 'Your video is ready' }).waitFor();
     const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByTestId('export-download').click()]);
     const bytes = new Uint8Array(await readFile(await d.path()));
     const v = readMedia(bytes);
@@ -179,7 +178,7 @@ export default {
     // 10. 휴대폰 390px: 시트의 Audio (파일 목록 · 고른 음악) — 가로로 넘치지 않는다
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: 'Editor' }).waitFor();
+    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
     await m.getByRole('button', { name: 'More settings' }).click();
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();
     await sheet.getByRole('tab', { name: 'Audio' }).click();

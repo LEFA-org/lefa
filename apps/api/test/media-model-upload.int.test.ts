@@ -106,7 +106,8 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
 
     it('the file check shows waiting, then the real stage and percent, then the model facts', async () => {
       const check = async () => (await load('studio-media-project-check', `/studio/media/projects/${id}/check`, { id }, who.a)).data;
-      expect((await check()).project.model).toMatchObject({ state: 'converting', stage: 'waiting', uploaded: true, fileName: 'My Car v2.ldr', title: 'My Car v2', parts: null });
+      // 한 단계뿐인 LDraw — 올릴 때 센 단계는 "없음" (편집기 D5: 변환 전에 Assembly Preview를 잠근다)
+      expect((await check()).project.model).toMatchObject({ state: 'converting', stage: 'waiting', uploaded: true, fileName: 'My Car v2.ldr', title: 'My Car v2', parts: null, steps: null, stepsEarly: false, stepCountEarly: 1 });
       await db.update(t.revisions).set({ status: 'converting', progress: { stage: 'convert', pct: 62, at: new Date().toISOString() } }).where(o.eq(t.revisions.id, revisionId));
       expect((await check()).project.model).toMatchObject({ state: 'converting', stage: 'convert', pct: 62 });
       await ready(revisionId, workId);
@@ -173,6 +174,25 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
       // 보통 작품은 그대로
       expect((await db.select().from(t.projects).where(o.eq(t.projects.ownerId, who.a.id))).map((p) => p.title)).toEqual([`MUP visible ${stamp}`]);
     });
+  });
+
+  it('build steps are counted from the uploaded LDraw before conversion (real STEP lines only) and the converter’s answer wins once ready (editor D5)', async () => {
+    const part = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat';
+    const stepped = Buffer.from(`0 Tower\n0 // build it step by step\n${part}\n0 STEP\n${part}\n0 STEP\n`);
+    const r = await upload(who.a, ldr('Tower.ldr', stepped));
+    expect(r).toMatchObject({ ok: true });
+    const { project_id: work, revision_id: rev } = await workOf(r.id);
+    const [row] = await db.select().from(t.revisions).where(o.eq(t.revisions.id, rev));
+    expect(row!.capabilities).toEqual({ stepsEarly: true, stepCountEarly: 2 });
+    const edit = async () => (await load('studio-media-project-edit', `/studio/media/projects/${r.id}/edit`, { id: r.id }, who.a)).data;
+    expect((await edit()).project.model).toMatchObject({ state: 'converting', steps: null, stepsEarly: true, stepCountEarly: 2 });
+    // 처음 모습: 변환 중이지만 단계를 알아서 실제 단계로 조립 · 변환 중 표시
+    const first = (await edit()).snapshot;
+    expect(first.direction?.builtWhileConverting).toBe(true);
+    await ready(rev, work);
+    expect((await edit()).project.model).toMatchObject({ state: 'ready', steps: true });
+    expect(await rpc('media-projects', 'deleteMediaProject', [r.id], who.a)).toEqual({ ok: true });
+    await clearHits(who.a);
   });
 
   it('a project from my own work never deletes that work', async () => {

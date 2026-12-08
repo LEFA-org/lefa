@@ -26,10 +26,11 @@ export const previewUrl = (s: SavedOutput) => `${s.url}?inline=1`;
 /** "800 MB of 1 GB left" */
 export const spaceLine = (t: T, s: OutputSpace) => t('{left} of {total} left in your account', { left: sizeLabel(remainingBytes(s)), total: sizeLabel(s.maxTotalBytes) });
 
-type Props = { jobId: string; blob: Blob | null; name: string; saved: SavedOutput | null; space: OutputSpace };
+/** onChanged: 보관 · 지우기 뒤에 다시 읽기 (없으면 지금 화면의 로더 — 편집기 위 내보내기 패널은 자기 데이터를 다시 받는다) */
+type Props = { jobId: string; blob: Blob | null; name: string; saved: SavedOutput | null; space: OutputSpace; onChanged?: () => void };
 
-export function SaveToAccount({ jobId, blob, name, saved, space }: Props) {
-  const t = useT(); const router = useRouter(); const { toast } = useToast(); const confirm = useConfirm();
+export function SaveToAccount({ jobId, blob, name, saved, space, onChanged }: Props) {
+  const t = useT(); const router = useRouter(); const changed = onChanged ?? router.refresh; const { toast } = useToast(); const confirm = useConfirm();
   const [pct, setPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -42,7 +43,7 @@ export function SaveToAccount({ jobId, blob, name, saved, space }: Props) {
       const form = new FormData(); form.append('file', new File([blob], name, { type: blob.type }));
       const r = await rpcUpload<SaveResult>('media-outputs', 'saveOutput', [jobId, form], (f) => setPct(Math.round(f * 100)));
       if ('error' in r) { setError(t(r.error, r.params)); return; }
-      toast({ title: t('Saved to your account'), tone: 'success' }); router.refresh();
+      toast({ title: t('Saved to your account'), tone: 'success' }); changed();
     } catch (e) { setError(t((e as Error).message)); }
     finally { busy.current = false; setPct(null); }
   };
@@ -53,7 +54,7 @@ export function SaveToAccount({ jobId, blob, name, saved, space }: Props) {
     try {
       const r = await deleteOutput(saved.id);
       if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
-      toast({ title: t('Deleted from your account'), tone: 'success' }); router.refresh();
+      toast({ title: t('Deleted from your account'), tone: 'success' }); changed();
     } finally { setDeleting(false); }
   };
 

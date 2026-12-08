@@ -50,7 +50,7 @@ export default {
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
-    const edit = `${base}/studio/media/projects/${id}/edit`;
+    const edit = `${base}/studio/media/projects/${id}/edit?mode=fine`;
     const open = async () => {
       await p.goto(edit).catch(async () => { await p.waitForTimeout(2000); await p.goto(edit); });
       await h1().filter({ hasText: title }).waitFor({ timeout: 15000 });

@@ -7,6 +7,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { publishProject } from '../lib.mjs';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
@@ -112,7 +113,7 @@ export default {
     await anon.close();
 
     // 4. 16:9로 바꿔도 이름 · 만든 이 · 같은 주소, 겹치지 않는다
-    await p.getByRole('combobox', { name: 'Aspect ratio' }).selectOption('16:9');
+    await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '16:9' }).click(); // Template 모드의 비율은 미리보기 아래 한 곳 (D5)
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="quick-preview"]'); return !!el && el.getBoundingClientRect().width > el.getBoundingClientRect().height * 1.5; });
     await saved(p);
     const wide = await checkCard('16:9');
@@ -121,14 +122,11 @@ export default {
 
     // 5. 마지막 프레임 스틸 PNG — 모델이 가장자리에 닿지 않는다(잘리지 않았다), 가운데에는 모델이 있다
     const project = `/studio/media/projects/${id}`;
-    await p.goto(`${base}${project}/export?kind=image&frame=${wide.last}`);
-    await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project, `kind=image&frame=${wide.last}`);
     const checks = await p.getByTestId('export-checks').innerText();
     expect(!/covers the model/.test(checks), `the export checks warn about text over the model: ${checks}`);
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const px = await p.getByTestId('export-result').evaluate(async (el, bg) => {
       await el.decode();
@@ -186,7 +184,7 @@ export default {
     await sceneAt('Assembly'); // 미리보기가 그 자리로 간다
     await shot(p, 'visual-on');
     await axe(p, 'dark quick · visual build on');
-    await p.locator('.lf-mq-top').getByRole('button', { name: 'Undo' }).click();
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.checked);
     await sceneAt('Exterior');
     await saved(p);

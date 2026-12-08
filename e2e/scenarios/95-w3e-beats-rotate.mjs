@@ -5,6 +5,7 @@
 // 같은 프레임의 스틸을 다시 받으면 픽셀이 다르다(미리보기와 내보내기가 같은 evaluate) → 다시 열어도 Rotate · 비트가 남는다 →
 // axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 Beats 단추 44px · Model 패널 회전 칸)
 import { AxeBuilder } from '@axe-core/playwright';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const BPM = 120; const OFFSET = 0.25; const SECONDS = 8;
@@ -76,10 +77,11 @@ export default {
     const project = `${base}/studio/media/projects/${id}`;
     await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 30000 });
     const open = async () => {
-      await p.goto(`${project}/edit`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${project}/edit`); });
+      await p.goto(`${project}/edit?mode=fine`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${project}/edit?mode=fine`); });
       await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
       await p.locator('.lf-mle-preview__gl canvas').first().waitFor({ state: 'attached', timeout: 30000 });
       await p.waitForFunction(() => !document.body.innerText.includes('Loading the 3D model'), null, { timeout: 30000 });
+      await p.keyboard.press('Home'); // 편집기는 작품 이름이 보이는 프레임에서 열린다 (D5) — 음악을 처음부터 깔게 재생 헤드를 처음으로
     };
     await open(); await saved();
 
@@ -155,13 +157,11 @@ export default {
     // 6. 회전 전의 스틸 (FRAME): 내보내기 화면에서 그려 받는다
     const FRAME = 45;
     const still = async () => {
-      await p.goto(`${project}/export?kind=image&frame=${FRAME}`); await h1(p).filter({ hasText: 'Export' }).waitFor();
-      await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+      await openExport(p, base, project, `kind=image&frame=${FRAME}`);
       const rights = p.getByLabel('I own this music or have permission to use it.');
       if (await rights.count() && !(await rights.isChecked())) await rights.check({ force: true });
       await p.waitForFunction(() => !document.querySelector('[data-testid=export-start]')?.disabled);
-      await p.getByTestId('export-start').click();
-      await p.waitForURL(/\/exports\/[0-9a-f-]{36}$/);
+      await startExport(p);
       await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 120000 });
       return p.getByTestId('export-result').evaluate(async (img) => {
         await img.decode(); const c = document.createElement('canvas'); c.width = 72; c.height = 128; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 72, 128);
@@ -216,7 +216,7 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(`${project}/edit`); await h1(l).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    await l.goto(`${project}/edit?mode=fine`); await h1(l).filter({ hasText: title }).waitFor({ timeout: 15000 });
     const la = await tab(l, 'Audio');
     await la.getByTestId('audio-item').first().click(); await la.getByTestId('audio-beats-summary').waitFor();
     await axe(l, 'light editor · Audio panel with beats');
@@ -225,7 +225,7 @@ export default {
     // 11. 휴대폰 390px: 시트의 Audio(Beats 단추 44px) · Model(회전 칸) — 넘치지 않는다
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(`${project}/edit`, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: 'Editor' }).waitFor();
+    await m.goto(`${project}/edit?mode=fine`, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
     const over = async () => m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     await m.getByRole('button', { name: 'More settings' }).click();
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();

@@ -17,3 +17,10 @@ export * from './direction';
 export * from './composition';
 export * from './director-data';
 export * from './director';
+// 편집기 D5 엔진 (engine5): 긴 제목 줄 수 · 템플릿 바꾸기 요약 · 변환 뒤 다시 적용 · 템플릿 잠금 · 원본 단계 · 배경 범위 · Project 패널 · 제목 프레임
+export * from './text-measure';
+export * from './switch-summary';
+export * from './template-state';
+export * from './source-steps';
+export * from './project-settings';
+export * from './thumb-frames';

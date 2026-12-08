@@ -8,6 +8,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 export default {
   name: 'Media Lab v2 assets after creation: add photos, videos and a logo; video scenes with trim and fit; elements; Quick “+”; a video-only MP4',
@@ -76,7 +77,7 @@ export default {
       const id = /projects\/([0-9a-f-]{36})/.exec(q.url())[1]; const project = `/studio/media/projects/${id}`;
 
       // 2. 편집기: 장면이 모두 영상(빈 장면 없음), 스크럽하면 video 요소가 그 시각으로
-      await q.goto(`${base}${project}/edit`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
+      await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
       const kinds = sqlRun(`select string_agg(a.kind, ',') from media_project_assets a where a.project_id = '${id}'`);
       expect(kinds.split(',').sort().join(',') === 'image,video', `files: ${kinds}`);
       const sceneCount = await q.getByTestId('side-scene').count();
@@ -110,7 +111,7 @@ export default {
       await q.waitForFunction(() => document.querySelectorAll('[data-testid=project-file]').length === 4, null, { timeout: 15000 });
       await axe(q, 'dark overview with files'); await shot(q, 'overview');
 
-      await q.goto(`${base}${project}/edit`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
+      await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
       // 4. Media 서랍: 영상 · 사진이 보이고(로고는 Elements에), Upload로 더하고, 안 쓰는 것은 뺀다
       await q.getByTestId('rail-media').click();
       const assets = q.getByTestId('rail-asset');
@@ -151,13 +152,11 @@ export default {
       await axe(q, 'dark quick with media');
 
       // 7. 스틸 (세 번째 장면 · 6.5 s): 가운데는 빨간 영상, 오른쪽 위는 초록 로고
-      await q.goto(`${base}${project}/export?kind=image&frame=200`); await h1(q).filter({ hasText: 'Export' }).waitFor();
-      await q.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+      await openExport(q, base, project, 'kind=image&frame=200');
       const checks = await q.getByTestId('export-checks').innerText();
       expect(checks.includes('All files are here'), `checks: ${checks}`);
       await q.getByRole('radio', { name: 'PNG' }).click();
-      await q.getByTestId('export-start').click();
-      await q.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+      await startExport(q);
       await q.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
       const px = await q.getByTestId('export-result').evaluate(async (img) => {
         await img.decode(); const c = document.createElement('canvas'); c.width = 108; c.height = 192; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 108, 192);
@@ -169,13 +168,11 @@ export default {
       await shot(q, 'still');
 
       // 8. 영상 (1:1 · 720p · 24 fps): 사진 · 영상만으로 만든 파일, 첫 장면이 빨갛다
-      await q.goto(`${base}${project}/export`); await h1(q).filter({ hasText: 'Export' }).waitFor();
-      await q.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
-      await q.getByRole('radio', { name: '1:1' }).click();
+      await openExport(q, base, project);
+      await q.getByTestId('export-panel').getByRole('radio', { name: '1:1' }).click();
       await q.getByRole('radio', { name: '720p' }).click();
       await q.getByRole('radio', { name: '24 fps' }).click();
-      await q.getByTestId('export-start').click();
-      await q.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+      await startExport(q);
       await q.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
       const [d] = await Promise.all([q.waitForEvent('download', { timeout: 60000 }), q.getByTestId('export-download').click()]);
       const info = readMedia(new Uint8Array(await readFile(await d.path())));

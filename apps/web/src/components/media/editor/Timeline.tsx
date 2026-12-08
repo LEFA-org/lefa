@@ -3,7 +3,7 @@
 // 모든 변경은 dispatch(op) — 끄는 동안은 같은 coalesceKey로 되돌리기 한 단계. 키보드: 재생 헤드는 슬라이더, 고른 것은 Alt+←/→(옮기기) · Alt+Shift+←/→(길이)
 // Model 줄(MLE03): 애니메이션 막대 옮기기 · 앞뒤 다이아몬드로 시작 · 끝. Camera 줄(MLE02): 3D 장면마다 카메라 막대 + 키프레임 다이아몬드(끌어 옮기기 · 누르면 그 프레임으로)
 import { Copy, MousePointer2, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useRef, useState, type Dispatch, type KeyboardEvent, type PointerEvent as RPointerEvent, type SetStateAction } from 'react';
 import { IconButton, Switch, Tooltip } from 'ultima-ds';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import {
@@ -28,6 +28,8 @@ type Props = {
   modelBounds?: Bounds | null;
   /** 음원 클립마다 비트가 놓인 프로젝트 프레임 (ML-109 — media-scene/beats clipBeatFrames). Audio 줄에 표시 · "Snap to beats" */
   beatMarks?: Record<string, number[]>;
+  /** 확대 (픽셀 / 초)를 편집기 껍데기가 가질 때 — 없으면 타임라인이 가진다 */
+  zoomState?: { pps: number; setPps: Dispatch<SetStateAction<number>> };
 };
 
 const TRACK_LABEL: Record<Track['type'], string> = { text: 'Text', overlay: 'Elements', audio: 'Audio', scene: 'Scenes', camera: 'Camera', 'model-animation': 'Model' };
@@ -82,9 +84,11 @@ type Drag = {
   sceneId?: string; index?: number; from?: ProjectSnapshot; last?: number;
 };
 
-export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch, report, modelBounds = null, beatMarks = {} }: Props) {
+export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch, report, modelBounds = null, beatMarks = {}, zoomState }: Props) {
   const t = useT();
-  const [pps, setPps] = useState<number>(EDITOR_CONFIG.zoom.initial); // 픽셀 / 초
+  const [ownPps, setOwnPps] = useState<number>(EDITOR_CONFIG.zoom.initial); // 픽셀 / 초
+  // 편집기 껍데기가 확대를 가지면 그것으로 (모드를 바꿔도 남는다)
+  const pps = zoomState?.pps ?? ownPps; const setPps = zoomState?.setPps ?? setOwnPps;
   const [snap, setSnap] = useState(true);
   const [beatSnap, setBeatSnap] = useState(true);
   const beats = beatSnapFrames(beatMarks);

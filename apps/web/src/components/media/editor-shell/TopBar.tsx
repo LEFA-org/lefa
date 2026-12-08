@@ -1,0 +1,83 @@
+// 편집기 위 막대 하나 (D5 ED01 · ED05, 56px): 돌아가기 · Media Lab / 이름 + 연필(이름 바꾸기) · 가운데 Template | Fine-tune · 프로젝트 상태 · 저장 상태 · 되돌리기 · 다시 하기 · Export(+ 메뉴).
+// 두 모드에서 같은 자리, 같은 것. 휴대폰(EDM01): 돌아가기 · 이름 · 되돌리기 · 다시 하기 · Export — 모드 바꾸기와 저장 상태는 그 아래 줄
+import { ArrowLeft, ChevronLeft, CloudAlert, CloudCheck, CloudOff, LayoutTemplate, Loader2, Pencil, Redo2, SlidersHorizontal, TriangleAlert, Undo2, Upload } from 'lucide-react';
+import type { MouseEvent as RMouseEvent, ReactNode } from 'react';
+import { IconButton, SegmentedControl, Tooltip } from 'ultima-ds';
+import Link from '@/components/Link';
+import { ExportMenu } from '@/components/media/editor/ProjectBar';
+import { clock } from '@/components/media/editor/time';
+import type { SaveState } from '@/components/media/editor/useEditor';
+import { projectStatusTag } from '@/components/media/ProjectStatus';
+import type { T } from '@/lib/i18n';
+import { useRouter } from '@/lib/navigation';
+import type { EditorMode, Shell } from './useShell';
+
+const SAVE: Record<SaveState, { label: string; icon: ReactNode; tone?: 'danger' | 'warning' }> = {
+  saved: { label: 'Saved', icon: <CloudCheck size={16} /> },
+  unsaved: { label: 'Unsaved changes', icon: <CloudCheck size={16} /> },
+  saving: { label: 'Saving…', icon: <Loader2 size={16} className="lf-spin" /> },
+  offline: { label: 'Offline · kept in this tab', icon: <CloudOff size={16} />, tone: 'warning' },
+  failed: { label: 'Couldn’t save', icon: <CloudAlert size={16} />, tone: 'danger' },
+  conflict: { label: 'Not saved · edit conflict', icon: <TriangleAlert size={16} />, tone: 'warning' },
+};
+/** 저장 상태 (두 모드 같은 자리) — 예전 두 화면의 이름표(save-state · lf-mq-save)를 함께 단다 */
+export function SaveBadge({ state, t }: { state: SaveState; t: T }) {
+  const v = SAVE[state];
+  return <span className="lf-mle-save lf-mq-save" role="status" data-tone={v.tone} data-state={state} data-testid="save-state"><span aria-hidden>{v.icon}</span>{t(v.label)}</span>;
+}
+
+/** Template | Fine-tune (라디오 묶음 하나 — Tab 한 번, ←/→로 바꾼다) */
+export function ModeSwitch({ sh, fullWidth }: { sh: Shell; fullWidth?: boolean }) {
+  const { t, mode, setMode } = sh;
+  return (
+    <SegmentedControl<EditorMode> aria-label={t('Editor mode')} size="md" value={mode} onValueChange={setMode} className="lf-ed5-mode" {...(fullWidth ? { fullWidth } : {})}
+      options={[{ value: 'template', label: t('Template'), icon: <LayoutTemplate size={16} aria-hidden /> }, { value: 'fine', label: t('Fine-tune'), icon: <SlidersHorizontal size={16} aria-hidden /> }]} />
+  );
+}
+
+export function TopBar({ sh }: { sh: Shell }) {
+  const { t, p, d, ed, play, s, title, setRenaming, phone, exportHref, openExport, sameScreen } = sh;
+  const router = useRouter();
+  const overview = `/studio/media/projects/${p.id}`;
+  /** 다른 화면으로: 고친 것이 있으면 저장을 끝낸 뒤 */
+  const leave = (href: string) => (e: RMouseEvent) => { if (!ed.dirty) return; e.preventDefault(); void ed.flush().then(() => router.push(href)); };
+  const href = exportHref();
+  const goExport = (e: RMouseEvent) => { if (!ed.dirty && !sameScreen(href)) return; e.preventDefault(); void openExport(href); };
+  const exportLink = (
+    <Link href={href} onClick={goExport} className="ult-button" data-variant="primary" data-size="md" data-export-trigger="">
+      <span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{t('Export')}</span>
+    </Link>
+  );
+  const undo = <Tooltip content={t('Undo')}><IconButton size="md" variant="ghost" aria-label={t('Undo')} aria-keyshortcuts="Control+Z Meta+Z" icon={<Undo2 size={phone ? 20 : 16} />} onClick={ed.undo} disabled={!ed.canUndo} /></Tooltip>;
+  const redo = <Tooltip content={t('Redo')}><IconButton size="md" variant="ghost" aria-label={t('Redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" icon={<Redo2 size={phone ? 20 : 16} />} onClick={ed.redo} disabled={!ed.canRedo} /></Tooltip>;
+
+  if (phone) return (
+    <header className="lf-ed5-top lf-mle-top" data-phone="">
+      <Link href={overview} onClick={leave(overview)} className="lf-mle-back" aria-label={t('Back to the project')}><ChevronLeft size={22} aria-hidden /></Link>
+      <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
+      {undo}{redo}
+      {exportLink}
+    </header>
+  );
+  return (
+    <header className="lf-ed5-top lf-mle-top">
+      <div className="lf-ed5-top__start">
+        <Link href={overview} onClick={leave(overview)} className="lf-mle-back" aria-label={t('Back to the project')}><ArrowLeft size={18} aria-hidden /></Link>
+        <nav aria-label={t('Breadcrumb')} className="lf-mle-crumbs"><Link href="/studio/media" onClick={leave('/studio/media')}>{t('Media Lab')}</Link><span aria-hidden>/</span></nav>
+        <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
+        <Tooltip content={t('Rename')}><IconButton size="md" variant="ghost" aria-label={t('Rename')} icon={<Pencil size={16} />} onClick={() => setRenaming(true)} /></Tooltip>
+      </div>
+      <div className="lf-ed5-top__mid"><ModeSwitch sh={sh} /></div>
+      <div className="lf-ed5-top__end">
+        <span className="lf-mw1d-state" data-testid="project-state">{projectStatusTag(t, d.state)}</span>
+        <SaveBadge state={ed.state} t={t} />
+        {undo}{redo}
+        <span className="lf-mle-scn-export">
+          {exportLink}
+          <ExportMenu onVideo={() => void openExport(href)} onFrame={() => void openExport(exportHref({ kind: 'image', frame: String(play.frame) }))}
+            frameLabel={t('{time}, frame {n}', { time: clock(play.frame, s.fps), n: play.frame })} />
+        </span>
+      </div>
+    </header>
+  );
+}

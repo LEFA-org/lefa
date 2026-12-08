@@ -188,3 +188,9 @@ export const ENDING_CONFIG = {
     ],
   },
 } as const;
+
+// 긴 제목 (편집기 D5 결정 7 — media-scene/text-measure.ts · templates.ts): 제목 자리는 같은 크기로 두 줄까지 (글자를 줄이지 않는다). 더 길면 마지막 줄 끝이 …이고 점검이 알린다
+export const TITLE_CONFIG = {
+  /** 제목 자리 상자의 최대 줄 수 (주인 결정 7). 한 줄로 들어가면 한 줄 높이만 쓴다 — 모델 자리를 그만큼 덜 가린다 */
+  maxLines: 2,
+} as const;

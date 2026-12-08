@@ -3,6 +3,7 @@
 // 투영한 상자(data-focus-box)가 안전영역을 채우고 화면 안이며 그 장면에는 글자가 없다 → 디테일 끄기 · Undo · Swap · Undo · 다시 Swap → 새로 고쳐도 바꾼 것 →
 // 16:9로 바꿔도 디테일이 맞다 → 스틸 PNG를 실제로 그려 받는다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · Detail spots 시트의 44px). 다른 계정은 404. 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const FILL_MIN = 0.7; // DIRECTION_CONFIG.fill.min
@@ -124,7 +125,7 @@ export default {
     expect(await spot(p, 0).getAttribute('data-on') === 'true', 'after reload the first detail is off');
 
     // 6. 16:9: 디테일이 새 비율에서도 맞다
-    await p.locator('.lf-mq-top select').first().selectOption('16:9');
+    await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '16:9' }).click(); // Template 모드의 비율은 미리보기 아래 한 곳 (D5)
     await preview(p).and(p.locator('[data-template="hero-reveal"]')).waitFor();
     await p.waitForFunction(() => { const s = document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-safe-box'); return !!s && Number(s.split(',')[2]) > Number(s.split(',')[3]) * 0.6; });
     const wide = await scenesOf(p);
@@ -133,12 +134,10 @@ export default {
     await saved(p);
 
     // 7. 스틸 PNG
-    await p.goto(`${base}/studio/media/projects/${id}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, `/studio/media/projects/${id}`);
     await p.getByRole('radio', { name: 'Still image' }).click();
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`/studio/media/projects/${id}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const colors = await p.getByTestId('export-result').evaluate(async (img) => {
       await img.decode(); const c = document.createElement('canvas'); c.width = 96; c.height = 54; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 96, 54);

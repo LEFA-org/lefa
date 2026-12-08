@@ -51,7 +51,7 @@ export default {
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
-    const edit = `${base}/studio/media/projects/${id}/edit`;
+    const edit = `${base}/studio/media/projects/${id}/edit?mode=fine`;
     const open = async (page) => {
       await page.goto(edit).catch(async () => { await page.waitForTimeout(2000); await page.goto(edit); });
       await h1(page).filter({ hasText: title }).waitFor({ timeout: 15000 });
@@ -168,7 +168,7 @@ export default {
     // 9. 휴대폰 390px: More settings 시트의 Camera · Model — 넘치지 않고 손가락 44px
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: 'Editor' }).waitFor();
+    await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
     await m.getByRole('button', { name: 'More settings' }).click();
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();
     for (const tab of ['Camera', 'Model']) {

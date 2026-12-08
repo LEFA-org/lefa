@@ -3,6 +3,7 @@
 // 16:9 끝 프레임을 스틸 PNG로 실제로 그려 받아(배경 Warm paper) 가장자리 띠에 배경이 아닌 픽셀이 없다(모델이 잘리지 않았다) · 가운데에는 모델이 있다 →
 // "Before you export"에 글자-모델 겹침 경고가 없다. axe(다크 · 라이트) · 휴대폰 390px(가로로 넘치지 않는다, 재생 단추 44px). 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
@@ -99,14 +100,11 @@ export default {
 
     // 3. 16:9 끝 프레임 스틸 PNG — 내보내기 점검에 겹침 경고가 없고, 그림 가장자리에 모델이 닿지 않는다
     const project = `/studio/media/projects/${wide.id}`;
-    await p.goto(`${base}${project}/export?kind=image&frame=${wide.last}`);
-    await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project, `kind=image&frame=${wide.last}`);
     const checks = await p.getByTestId('export-checks').innerText();
     expect(!/covers the model/.test(checks), `the export checks warn about text over the model: ${checks}`);
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const px = await p.getByTestId('export-result').evaluate(async (el, bg) => {
       await el.decode();

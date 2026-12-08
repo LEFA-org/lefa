@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -102,22 +103,20 @@ export default {
     const details = await p.locator('dl.lf-mfacts').innerText();
     expect(details.includes('Uploaded model') && details.includes('9:16'), `details: ${details}`);
     expect(await p.getByRole('button', { name: 'Add a 3D model' }).count() === 0, 'a project with a model offers to add one');
-    await p.getByRole('link', { name: 'Quick Create' }).click(); await p.waitForURL(new RegExp(`${project}/quick$`));
+    await p.getByRole('link', { name: 'Quick Create' }).click(); await p.waitForURL(new RegExp(`${project}/edit$`)); // Quick Create = 편집기 Template 모드 (D5)
     await p.getByTestId('quick-preview').waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
     expect(await p.getByText('No 3D model in this project').count() === 0, 'Quick Create says there is no model');
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await p.locator('.lf-mle-scenes li, [data-testid="editor-scene"]').first().waitFor({ timeout: 15000 }).catch(() => {});
     expect(await p.getByText('Couldn’t load the 3D model').count() === 0, 'the editor could not load the uploaded model');
 
     // 5. 짧은 PNG를 실제로 그려 받는다 (9:16 → 1080 × 1920)
-    await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project);
     await p.getByRole('radio', { name: 'Still image' }).click();
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByTestId('export-download').click()]);
     const bytes = new Uint8Array(await readFile(await d.path())); const info = readMedia(bytes);

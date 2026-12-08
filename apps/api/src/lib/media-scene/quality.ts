@@ -2,7 +2,7 @@
 // 순수 — 내보내기 화면 · 편집기 · 로더가 같이 쓴다. 아무것도 저장하지 않는다 (그때그때 계산). 점수와 항목은 내보내기를 막지 않는다 (막는 것은 media-export/checks 그대로).
 // 화면 문구는 영어 키 + params (media-export/copy와 같은 규칙) — 웹은 t(item.title, item.params). 숫자는 media-direction-config CHECK_CONFIG (TBD)
 import { CHECK_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
-import type { MediaBackground } from '../media-config';
+import { MEDIA_CONFIG, type MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView, projectBox } from './camera';
@@ -13,11 +13,15 @@ import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } fr
 import { reflowSnapshot, setAspectBox } from './reflow';
 import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
 import { defaultFormat, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
-import { boxPlace, clampToSafe, placeBox, resizeTextBox } from './text-edit';
+import { boxLines, boxPlace, clampToSafe, placeBox, resizeTextBox } from './text-edit';
+import { estimateTextWidth } from './text-measure';
+import { wrapText } from '../media-export/render-plan';
 
 export const QUALITY_RULES = [
   'model_clipped', 'blank_frame', 'text_over_model', 'text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast',
   'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights',
+  /** 제목이 제목 상자보다 길어 끝이 …로 잘린다 (편집기 D5 결정 7 — 제목 자리는 두 줄까지) */
+  'title_long',
 ] as const;
 export type QualityRule = (typeof QUALITY_RULES)[number];
 export const QUALITY_CATEGORIES = ['visibility', 'delivery', 'composition', 'editing', 'mobile', 'cta'] as const;
@@ -32,7 +36,7 @@ export const RULE_CATEGORY: Record<QualityRule, QualityCategory | null> = {
   unverified_claim: 'delivery', text_reading_time: 'delivery',
   text_contrast: 'composition', lighting_jump: 'composition',
   rhythm: 'editing',
-  text_safe_zone: 'mobile', text_size: 'mobile',
+  text_safe_zone: 'mobile', text_size: 'mobile', title_long: 'mobile',
   ending: 'cta',
   music_rights: null,
 };
@@ -68,6 +72,8 @@ export type QualityInput = {
   /** 표본 프레임 결과. 없으면(아직 · 이 브라우저에서 못 함) 빈 프레임은 "확인 못 함" */
   samples?: FrameSample[] | null;
   format?: TextFormatter;
+  /** 글 넓이 (px) — 브라우저는 캔버스 measureText를 넘길 수 있다. 없으면 글꼴 표로 어림한다 (./text-measure, 템플릿이 제목 줄 수를 정할 때와 같다) */
+  measure?: (text: string, px: number, weight: number) => number;
 };
 export type CategoryScore = { id: QualityCategory; weight: number; points: number; checked: boolean };
 export type QualityScore = { points: number; possible: number; total: number; categories: CategoryScore[] };
@@ -291,6 +297,25 @@ function sizeItems(c: Ctx): QualityItem[] {
   });
 }
 
+/**
+ * 긴 제목 (결정 7): 작품 이름이 제목 상자에 다 들어가지 않으면 그리는 쪽(wrapText)이 마지막 줄 끝을 …로 자른다. 템플릿 제목 자리는 두 줄이라
+ * 세 줄 이상이 필요할 때 나온다. 글자를 줄이는 고침은 없다 (결정 7 — 같은 크기) — 이름을 줄이라고 권한다
+ */
+function titleLongItems(c: Ctx, measure: (text: string, px: number, weight: number) => number): QualityItem[] {
+  const [w, h] = MEDIA_CONFIG.image.size[c.aspect];
+  return c.texts.flatMap((x) => {
+    const st = x.clip.textStyle;
+    if (x.clip.text?.binding !== 'title' || !st) return [];
+    const px = (st.size * Math.min(w, h)) / 1080;
+    const need = wrapText(x.text, x.box.w * w, (t) => measure(t, px, st.weight), Number.MAX_SAFE_INTEGER).length;
+    const have = boxLines(c.aspect, x.box, st.size);
+    if (need <= have) return [];
+    return [{ id: `title_long:${x.clip.id}`, rule: 'title_long' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+      title: 'Your title is long and will be cut', detail: 'It needs {need} lines and the title has room for {have}, so the end is replaced with “…”. Use a shorter work name to show all of it.',
+      params: { need, have } }];
+  });
+}
+
 /** 글자가 늘어날 수 있는 끝: 그 글자가 시작하는 장면의 끝, 같은 트랙의 다음 클립, 영상 끝 중 가까운 것 */
 function roomEnd(c: Ctx, track: Track, clip: Clip): number {
   const sc = c.scenes.find((x) => clip.startFrame >= x.startFrame && clip.startFrame < sceneEnd(x));
@@ -418,7 +443,7 @@ export function runQualityCheck(i: QualityInput): QualityReport {
   const overlaps = i.bounds ? textModelOverlaps(view, i.bounds, { format }) : null;
   const c: Ctx = { s, view, aspect: i.aspect, bounds: i.bounds, format, scenes, overlaps, texts: visibleTexts(view, i.bounds, format) };
   const samples = i.samples ?? null;
-  const checked = new Set<QualityRule>(['text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast', 'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights']);
+  const checked = new Set<QualityRule>(['text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast', 'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights', 'title_long']);
   // 모델이 없는 프로젝트는 잘림 · 겹침이 없다 (판단할 수 있다). 모델은 있는데 상자를 모르면 확인 못 함
   if (!hasModelScenes || i.bounds) { checked.add('text_over_model'); checked.add('model_clipped'); }
   else if (samples?.some((x) => x.edges !== null)) checked.add('model_clipped');
@@ -429,6 +454,7 @@ export function runQualityCheck(i: QualityInput): QualityReport {
     ...overModelItems(c),
     ...safeZoneItems(c),
     ...sizeItems(c),
+    ...titleLongItems(c, i.measure ?? estimateTextWidth),
     ...readingItems(c),
     ...contrastItems(c),
     ...endingItems(c),

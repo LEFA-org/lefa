@@ -26,6 +26,8 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
   };
   const load = async (id: string, as: Who | null) =>
     wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/load/studio-media-project-quick?${new URLSearchParams({ __p: JSON.stringify({ id }), __path: `/studio/media/projects/${id}/quick` })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const loadEdit = async (id: string, as: Who | null) =>
+    wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/load/studio-media-project-edit?${new URLSearchParams({ __p: JSON.stringify({ id }), __path: `/studio/media/projects/${id}/edit` })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
   const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) => {
     const res = await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -69,6 +71,16 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       expect(d.files[modelId]).toMatchObject({ kind: 'model', revisionId: revId });
       // 단계 정보가 있는 모델은 조립 순서를 단계대로
       expect(s.scenes[1]!.animationTracks[0]!.order).toBe('build-step');
+    });
+
+    it('the one editor (/edit, D5 Template · Fine-tune) reads the same snapshot, files and style hints as Quick, plus the top bar state; others get 404', async () => {
+      const { id } = await create(who.a);
+      const q = (await load(id, who.a)).data; const e = (await loadEdit(id, who.a)).data;
+      expect(e.snapshot).toEqual(q.snapshot);
+      expect((e.snapshot as ProjectSnapshot).work.creator).toBe('MQ a'); // 처음 열면 내 이름 (Template 모드의 글자)
+      expect(e.files).toEqual(q.files); expect(e.styleHints).toEqual(q.styleHints); expect(e.revision).toBe(q.revision);
+      expect(e.state).toBeTruthy(); expect(Array.isArray(e.brands)).toBe(true);
+      expect((await loadEdit(id, who.b)).notFound).toBe(true);
     });
 
     it('saves edits with the revision, keeps a template switch with my text, and reopens the saved state', async () => {

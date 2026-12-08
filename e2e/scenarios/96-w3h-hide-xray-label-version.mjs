@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { editorTab } from '../lib.mjs';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -90,7 +91,7 @@ export default {
     expect(await p.getByTestId('check-use-another-version').count() === 1, 'the file check page has no “Use another version”');
 
     // 3. 편집기: 숨기기 (Select로 고른 부품) — 같은 프레임의 그림이 바뀌고 머리표 "Hidden · one part"
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1().filter({ hasText: title }).waitFor({ timeout: 15000 });
     await canvas().waitFor({ state: 'attached', timeout: 30000 });
     await p.waitForFunction(() => !document.body.innerText.includes('Loading the 3D model'), null, { timeout: 30000 });
@@ -149,11 +150,9 @@ export default {
     await saved();
 
     // 6. 그 프레임(50)의 스틸: 선 끝 점과 선 가운데가 미리보기와 같은 자리에 라벨 색으로
-    await p.goto(`${base}${project}/export?kind=image&frame=50`); await h1().filter({ hasText: 'Export' }).waitFor();
-    await p.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    await openExport(p, base, project, 'kind=image&frame=50');
     await p.getByRole('radio', { name: 'PNG' }).click();
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const mid = { x: (lead.x1 + lead.x2) / 2 / box.width, y: (lead.y1 + lead.y2) / 2 / box.height };
@@ -210,7 +209,7 @@ export default {
     expect((await p.locator('.lf-mfacts').innerText()).includes('v2 · locked'), 'the project is not on v2');
 
     // 10. 편집기: 마지막 단계 숨기기는 없고 다른 것(고른 부품 숨기기 · X-ray · 라벨)은 그대로 열린다
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1().filter({ hasText: title }).waitFor({ timeout: 15000 });
     await p.waitForFunction(() => !document.body.innerText.includes('Loading the 3D model'), null, { timeout: 30000 });
     await tab('Model');

@@ -239,6 +239,11 @@ export type ProjectDirection = {
    * false = 조립 장면 대신 외관 몽타주. 없으면 새로 만든 프로젝트는 false, 예전 프로젝트는 장면 그대로
    */
   visualBuild?: boolean;
+  /**
+   * 3D 모델이 아직 변환 중일 때 템플릿으로 만든 프로젝트 (편집기 D5 결정 9 — ./template-state): 그때는 조립 단계 · 부품 묶음을 몰라 대신한 장면이 들어 있다.
+   * 모델이 준비되면 화면이 "템플릿을 다시 적용할까요?"를 묻는다 (저절로 하지 않는다). 다시 적용하거나 닫으면 지운다. 없으면 아니다 (예전 스냅샷도 그대로 맞다)
+   */
+  builtWhileConverting?: boolean;
 };
 
 // ── 검증 ──
@@ -453,6 +458,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.shots !== undefined && !validShots(d.shots)) c.err('direction.shots', 'type', 'expected a shot plan');
     if (d.poi !== undefined && !validSpots(d.poi)) c.err('direction.poi', 'type', 'expected detail spots');
     if (d.visualBuild !== undefined) c.bool('direction.visualBuild', d.visualBuild);
+    if (d.builtWhileConverting !== undefined) c.bool('direction.builtWhileConverting', d.builtWhileConverting);
   }
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;

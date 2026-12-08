@@ -13,6 +13,7 @@ import { copyFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { decode } from '../../apps/api/src/wire.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -62,14 +63,13 @@ export default {
       return /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     };
     const exportVideo = async (project) => {
-      await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
+      await openExport(p, base, project); await settled(p);
       await p.getByRole('radio', { name: '720p' }).click();
       await p.getByRole('radio', { name: '24 fps' }).click();
       const music = p.getByLabel('I own this music or have permission to use it.');
       if (await music.count()) await music.check({ force: true });
       await p.waitForFunction(() => !document.querySelector('[data-testid=export-start]')?.disabled, null, { timeout: 15000 });
-      await p.getByTestId('export-start').click();
-      await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+      await startExport(p);
       await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByTestId('export-download').click()]);
       const bytes = new Uint8Array(await readFile(await d.path()));
@@ -101,7 +101,7 @@ export default {
     const videoAsset = vs.snapshot.assets.find((a) => a.kind === 'video');
     expect(!!videoAsset, `the video is not in the scene graph: ${JSON.stringify(vs.snapshot.assets)}`);
     expect(vs.snapshot.scenes.some((sc) => sc.assetRefs.includes(videoAsset.id)), 'no scene uses the video clip');
-    await p.goto(`${base}${videoProject}/edit`); await h1(p).first().waitFor();
+    await p.goto(`${base}${videoProject}/edit?mode=fine`); await h1(p).first().waitFor();
     expect(await p.getByText('No photo in this scene').count() === 0, 'the preview shows an empty scene for the video');
     expect(await p.getByTestId('editor-preview').locator('video').count() > 0, 'the preview does not play the video clip');
     const vOut = await exportVideo(videoProject);
@@ -130,7 +130,7 @@ export default {
     const ck = await load('studio-media-project-check', `${project}/check`, { id: modelId });
     expect(!ck.project.model?.unmatched?.undrawn, `the uploaded model has missing parts: ${JSON.stringify(ck.project.model?.unmatched)}`);
     // 템플릿(Satisfying Build) → 편집기: 장면 하나 더하기 → 저장 → 새로 고쳐도 남는다
-    await p.goto(`${base}${project}/edit`); await h1(p).first().waitFor({ timeout: 20000 });
+    await p.goto(`${base}${project}/edit?mode=fine`); await h1(p).first().waitFor({ timeout: 20000 });
     expect(await p.getByText('Couldn’t load the 3D model').count() === 0, 'the editor could not load the uploaded model');
     await saved(p);
     const n0 = await p.getByTestId('side-scene').count();

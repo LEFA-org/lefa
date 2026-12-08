@@ -12,7 +12,7 @@ import { EDITOR_CONFIG } from './media-editor-config';
 import { templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
-  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, emptySnapshot, forgetAsset, migrateSnapshot, validateSnapshot,
+  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, forgetAsset, markBuiltWhileConverting, migrateSnapshot, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
@@ -68,11 +68,14 @@ function templateSnapshot({ project: p, modelAssetId, creator, model }: Snapshot
   const seconds = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
   const slug = sceneTemplateSlug(p.template);
   if (slug) {
-    return buildProjectFromTemplate(slug, {
+    // 조립 단계: 변환이 알려 준 값, 변환 중이면 올릴 때 원본에서 센 값 (buildStepsOf — 단계가 있는 파일은 변환을 기다리지 않고 실제 조립 장면으로)
+    const built = buildProjectFromTemplate(slug, {
       aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, videos, logoAssetId: logo, musicAssetId: music,
-      title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: p.model?.steps ?? false,
+      title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: buildStepsOf(p.model) ?? false,
       ...(hasModel && model ? { model } : {}),
     }).snapshot;
+    // 변환 중에 만든 것은 적어 둔다 — 모델이 준비되면 화면이 다시 적용할지 묻는다 (편집기 D5 결정 9 · media-scene/template-state)
+    return hasModel && p.model?.state === 'converting' ? markBuiltWhileConverting(built) : built;
   }
   const s = emptySnapshot({ aspect: p.aspect, seconds, work: { title: p.title, creator, partCount: p.model?.parts ?? null } });
   const assets: AssetRef[] = [...(hasModel ? [{ id: modelAssetId!, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const })), ...videos.map((id) => ({ id, kind: 'video' as const }))];

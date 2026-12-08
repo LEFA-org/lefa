@@ -1,12 +1,13 @@
 // Media Lab v2 · 내보내기 (D4 MLX01 · MLX02 · MLM04 · MLS06a ~ d · MLM05 · MLS05, MEDIA_LAB_V2): 내 작품(10-upload-publish의 E2E Car)으로 새 v2 프로젝트 →
-// Export 화면(확인 목록 · 어림 · 이 브라우저) → 스틸 PNG를 프로젝트 스냅샷으로 실제로 그려 받는다(크기 · 비율 · 빈 그림이 아닌지) →
-// 영상을 시작하고 새로 고치면 "멈춤"(한도에 세지 않는다) → Try again → 받은 영상의 형식 · 크기(비율) · 길이 · 프레임 수를 바이트로 확인 →
+// 편집기 위 내보내기 패널(D5 — 확인 목록 · 어림 · 이 브라우저) → 스틸 PNG를 프로젝트 스냅샷으로 실제로 그려 받는다(크기 · 비율 · 빈 그림이 아닌지) →
+// 영상을 시작하고 새로 고치면 패널이 다시 열려 "멈춤"(한도에 세지 않는다) → 작업 화면(깊은 링크)에서 Try again → 받은 영상의 형식 · 크기(비율) · 길이 · 프레임 수를 바이트로 확인 →
 // 결과물 목록(MLS05)에서 지우기 · 내 Media의 Exports 탭 → 다른 계정은 404 → axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px에서 가로로 넘치지 않는다.
 // 앞 시나리오(60 · 65)가 같은 계정에 v2 프로젝트를 만들어 두므로 개수는 세지 않고 이 시나리오가 만든 것만 본다.
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 68-media-export — 새 경로는 404
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 // 휴대폰 문맥은 iPhone UA로 — capability가 "이 기기"(mobile)로 본다
@@ -38,6 +39,7 @@ export default {
     const readyTag = (page) => page.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
     // 이 브라우저 조사가 끝났다 (확인 목록이 그려지고 "Checking this browser…"가 사라졌다)
     const settled = (page) => page.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
+    const panel = (page) => page.getByTestId('export-panel');
 
     // 1. 새 v2 프로젝트: E2E Car · Showcase · 9:16 · 10 s
     await p.goto(`${base}/studio/media/new`);
@@ -56,10 +58,10 @@ export default {
     const project = `/studio/media/projects/${id}`;
     await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
 
-    // 2. 개요 → Export (MLX01): 확인 목록 · 고정한 모델 버전 · 어림 · 이번 달 사용량
+    // 2. 개요 → Export (D5 ED09): 편집기 위 패널 — 확인 목록 · 고정한 모델 버전 · 어림 · 이번 달 사용량
     await p.goto(`${base}${project}`); await h1(p).filter({ hasText: title }).waitFor();
-    await p.getByRole('link', { name: 'Export', exact: true }).click(); await p.waitForURL(new RegExp(`${project}/export$`));
-    await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
+    await p.getByRole('link', { name: 'Export', exact: true }).click(); await p.waitForURL((u) => u.pathname === `${project}/edit` && u.searchParams.get('export') === '1');
+    await panel(p).getByRole('dialog').waitFor(); await settled(p);
     const checks = await p.getByTestId('export-checks').innerText();
     expect(checks.includes('All files are here') && /Model version v\d+ is locked for this video/.test(checks), `checks: ${checks}`);
     expect(/Your browser can make this video|This browser can’t make/.test(checks), `no browser check: ${checks}`);
@@ -78,10 +80,9 @@ export default {
     await p.getByRole('radio', { name: 'Still image' }).click();
     await p.getByRole('radio', { name: 'PNG' }).click();
     expect((await p.getByTestId('export-checks').innerText()).includes('Your browser can make this image'), 'still image check is missing');
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+    await startExport(p);
     await readyTag(p);
-    await h1(p).filter({ hasText: 'Your image is ready' }).waitFor();
+    await panel(p).getByRole('heading', { name: 'Your image is ready' }).waitFor();
     const png = await download(p);
     expect(png.info?.format === 'png' && png.info.width === 1080 && png.info.height === 1920 && png.size > 10000, `still: ${png.size} bytes ${JSON.stringify(png.info)}`);
     // 빈 그림이 아니다: 미리보기를 줄여 색이 여럿이고 가운데(모델)가 배경과 다르다
@@ -94,25 +95,23 @@ export default {
       return { unique: set.size, differ: mid.length };
     });
     expect(colors.unique > 20 && colors.differ > 20, `the still looks empty: ${JSON.stringify(colors)}`);
-    await axe(p, 'dark job (ready image)');
+    await axe(p, 'dark export panel (ready image)');
     await shot(p, 'still-ready');
 
     // 4. 영상 1:1 · 720p · 24 fps 시작 → 새로 고침 → 멈춤(한도에 세지 않는다) → Try again
-    await p.goto(`${base}${project}/export`); await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
-    await p.getByRole('radio', { name: '1:1' }).click();
+    await openExport(p, base, project);
+    await p.getByTestId('export-panel').getByRole('radio', { name: '1:1' }).click();
     await p.getByRole('radio', { name: '720p' }).click();
     await p.getByRole('radio', { name: '24 fps' }).click();
     const usedBefore = Number(/Videos this month: (\d+)/.exec(await p.locator('.lf-mx__usage').innerText())[1]);
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
-    const firstJob = p.url();
+    const firstJob = `${base}${project}/exports/${await startExport(p)}`;
     await p.getByText('Keep this tab open').first().waitFor({ timeout: 30000 });
     await p.getByTestId('export-cancel').waitFor({ timeout: 10000 });
-    await axe(p, 'dark job (rendering)');
+    await axe(p, 'dark export panel (rendering)');
     await shot(p, 'rendering');
-    await p.reload(); await h1(p).filter({ hasText: 'This one stopped' }).waitFor({ timeout: 20000 });
-    expect((await p.locator('main').innerText()).includes('This tab was reloaded, so the export stopped.'), 'the reload notice is missing');
-    await p.goto(`${base}${project}/export`); await settled(p);
+    await p.reload(); await panel(p).getByRole('heading', { name: 'This one stopped' }).waitFor({ timeout: 30000 });
+    expect((await panel(p).innerText()).includes('This tab was reloaded, so the export stopped.'), 'the reload notice is missing');
+    await openExport(p, base, project);
     expect(Number(/Videos this month: (\d+)/.exec(await p.locator('.lf-mx__usage').innerText())[1]) === usedBefore, 'a stopped video counted toward the limit');
     await p.goto(firstJob); await h1(p).filter({ hasText: 'This one stopped' }).waitFor();
     await p.getByTestId('export-retry').click();
@@ -163,7 +162,7 @@ export default {
     await q.goto(`${base}/login`); await q.fill('input[name=email]', 'samples@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
     for (const path of [`${project}/export`, `${project}/exports`, `${project}/exports/${jobId}`, `/studio/media/${jobId}`]) {
-      await q.goto(`${base}${path}`); await q.getByText('You can’t open this project').first().waitFor({ timeout: 10000 }); // MLST "No access" (W1D)
+      await q.goto(`${base}${path}`); await q.getByText(path.endsWith('/export') ? 'Page not found' : 'You can’t open this project').first().waitFor({ timeout: 10000 }); // /export는 편집기로 넘어가고 거기서는 404, 나머지는 MLST "No access" (W1D)
       expect(!(await q.locator('main').innerText()).includes(title), `${path} shows the project to another account`);
     }
     await other.close();
@@ -173,22 +172,22 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    for (const path of [`${project}/export`, videoJob.replace(base, ''), `${project}/exports`]) {
+    for (const path of [`${project}/edit?export=1`, videoJob.replace(base, ''), `${project}/exports`]) {
       await l.goto(`${base}${path}`, { waitUntil: 'networkidle' }); await h1(l).first().waitFor();
-      if (path.endsWith('/export')) await settled(l);
+      if (path.endsWith('export=1')) await settled(l);
       await axe(l, `light ${path}`);
     }
     await light.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: IPHONE_UA });
     const m = ready(await phone.newPage());
-    for (const path of [`${project}/export`, videoJob.replace(base, ''), `${project}/exports`]) {
+    for (const path of [`${project}/edit?export=1`, videoJob.replace(base, ''), `${project}/exports`]) {
       await m.goto(`${base}${path}`, { waitUntil: 'networkidle' }); await h1(m).first().waitFor();
-      if (path.endsWith('/export')) await settled(m);
+      if (path.endsWith('export=1')) await settled(m);
       const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(over <= 1, `${path} is ${over}px wider than the phone`);
       await axe(m, `phone ${path}`);
       // 누르는 곳은 44px 이상 (시트의 비율 · 시작 버튼)
-      if (path.endsWith('/export')) {
+      if (path.endsWith('export=1')) {
         const small = await m.evaluate(() => [...document.querySelectorAll('.lf-mx__chip, [data-testid=export-start]')].filter((e) => e.getBoundingClientRect().height < 44).length);
         expect(small === 0, `${small} export controls are shorter than 44px on a phone`);
         // 휴대폰 · 태블릿은 "this device" — 720p까지라면 시작 전에 한 줄로 미리 말한다

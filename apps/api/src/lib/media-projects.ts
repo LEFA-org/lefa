@@ -118,6 +118,13 @@ export type ProjectModel = {
   unmatched: { undrawn: number; ids: string[]; skipped: { designation: string; count: number }[] } | null;
   /** 조립 단계가 있는지 (변환 결과가 알려 줄 때만, 모르면 null) */
   steps: boolean | null; failure: string | null; sample: boolean;
+  /**
+   * 올릴 때 원본 LDraw에서 센 실제 단계 (편집기 D5 — 변환을 기다리지 않고 갤러리가 Assembly Preview를 잠그거나 연다, media-scene/source-steps).
+   * .io 등 읽을 수 없는 형식 · 예전 버전이면 null. 판단은 buildStepsOf(model) — 변환이 알려 준 steps가 먼저
+   */
+  stepsEarly?: boolean | null;
+  /** 그때 센 단계 수 (갤러리의 "This file has 1 step.") — 모르면 null */
+  stepCountEarly?: number | null;
   /** 샘플 모델의 원작자 표기 (MEDIA_CONFIG.sample.credits, 모델 이름 = 샘플 작품 제목) — 내보낸 파일에 늘 들어간다. 샘플이 아니면 null */
   credit: string | null;
   /** Media Lab에서 올린 파일인지 (숨은 작품의 버전) — 확인 화면의 "Try another file" */
@@ -147,7 +154,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
     x.execute(sql`select id, kind, format, aspect, status, progress, width, height, bytes, created_at from media_jobs where media_project_id = ${id} and user_id = ${userId} and not coalesce((settings->>'removed')::boolean, false)
       order by created_at desc limit 30`) as unknown as Promise<Row[]>,
   ]);
-  const un = m?.unmatched as RevisionUnmatched | null | undefined; const caps = m?.capabilities as { steps?: boolean } | null | undefined;
+  const un = m?.unmatched as RevisionUnmatched | null | undefined; const caps = m?.capabilities as { steps?: boolean; stepsEarly?: boolean; stepCountEarly?: number } | null | undefined;
   const state = m ? modelState(m.status, m.ready) : null;
   return {
     ...toCard(r), visibility: 'private', brand: validAppliedBrand(r.brand) ? r.brand : null,
@@ -156,6 +163,8 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       pct: state === 'converting' ? ((m.pct as number | null) ?? 0) : null, parts: state === 'ready' ? ((m.part_count as number | null) ?? null) : null,
       unmatched: state === 'ready' && un ? { undrawn: un.undrawn ?? 0, ids: (un.undrawnIds ?? []).slice(0, 12), skipped: (un.skipped ?? []).slice(0, 12) } : null,
       steps: state === 'ready' && typeof caps?.steps === 'boolean' ? caps.steps : null,
+      stepsEarly: typeof caps?.stepsEarly === 'boolean' ? caps.stepsEarly : null,
+      stepCountEarly: typeof caps?.stepCountEarly === 'number' ? caps.stepCountEarly : null,
       failure: state === 'failed' ? ((m.failure as { message?: string } | null)?.message ?? null) : null, sample: !!m.sample,
       credit: m.sample ? sampleCredit(m.name as string) : null,
       uploaded: m.origin === 'upload',

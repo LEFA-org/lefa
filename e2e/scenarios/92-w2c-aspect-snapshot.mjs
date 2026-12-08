@@ -4,6 +4,7 @@
 // 1:1 스틸을 멈춘 뒤(모델 파일을 붙잡아 두고 Cancel) 프로젝트를 바꾼다(1:1 자리 되돌리기) → 작업 화면이 "Made from version"과 바뀐 것을 알리고 →
 // Try again이 예전 판(글자가 위)으로 다시 그린다 (영상은 무료 한도 3개라 그룹 실행에서는 이미 다 썼다 — 스틸로 본다). 타임라인의 얹은 것(Elements) 줄 · 나타나기. axe(다크 · 라이트) · 휴대폰 390px
 import { AxeBuilder } from '@axe-core/playwright';
+import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const SKY = [0x7c, 0xc4, 0xf2]; // TEXT_EDIT_CONFIG.colours 'Sky blue'
@@ -55,7 +56,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
-    await p.goto(`${base}${project}/edit`);
+    await p.goto(`${base}${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await saved(p);
 
@@ -88,7 +89,7 @@ export default {
     await p.waitForFunction((x) => { const el = document.querySelector(`[aria-label="Move text: ${x}"]`); return el && parseFloat(el.style.top) < 40; }, phrase);
     const square = await handle(p, phrase);
     await p.getByTestId('shape-reset').waitFor();
-    expect((await p.getByRole('link', { name: 'Export', exact: true }).first().getAttribute('href')).endsWith('/export?aspect=1%3A1'), 'the Export link does not carry the shape you are looking at');
+    expect((await p.getByRole('link', { name: 'Export', exact: true }).first().getAttribute('href')).endsWith('/edit?export=1&aspect=1%3A1'), 'the Export link does not carry the shape you are looking at');
     await axe(p, 'dark editor · 1:1 shape');
     await shot(p, 'editor-1x1');
     await p.getByTestId('editor-aspect').selectOption('9:16');
@@ -108,12 +109,10 @@ export default {
 
     // 5. 두 비율로 스틸 PNG (그 프레임) — 하늘색 픽셀의 세로 위치가 편집기의 자리 안
     const still = async (aspect, box) => {
-      await p.goto(`${base}${project}/export?kind=image&frame=45${aspect === '1:1' ? '&aspect=1%3A1' : ''}`);
-      await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
-      expect(await p.getByRole('radio', { name: aspect, exact: true }).getAttribute('aria-checked') === 'true', `${aspect} is not picked`);
+      await openExport(p, base, project, `kind=image&frame=45${aspect === '1:1' ? '&aspect=1%3A1' : ''}`); await settled(p);
+      expect(await p.getByTestId('export-panel').getByRole('radio', { name: aspect, exact: true }).getAttribute('aria-checked') === 'true', `${aspect} is not picked`);
       await p.getByRole('radio', { name: 'PNG' }).click();
-      await p.getByTestId('export-start').click();
-      await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
+      await startExport(p);
       await readyTag(p);
       await p.getByTestId('export-version').waitFor();
       const s = await skyIn(p.getByTestId('export-result'));
@@ -130,21 +129,20 @@ export default {
 
     // 6. 1:1 스틸 — 모델 파일을 붙잡아 두고 멈춘다(Cancel — 한도에 세지 않는다) → 프로젝트를 바꾼다 (1:1 자리 되돌리기)
     const MANIFEST = '**/api/revisions/*/manifest.json'; const held = [];
-    await p.goto(`${base}${project}/export?kind=image&frame=45&aspect=1%3A1`); await h1(p).filter({ hasText: 'Export' }).waitFor(); await settled(p);
+    await openExport(p, base, project, 'kind=image&frame=45&aspect=1%3A1'); await settled(p);
     await p.getByRole('radio', { name: 'PNG' }).click();
     await p.route(MANIFEST, (r) => { held.push(r); });
-    await p.getByTestId('export-start').click();
-    await p.waitForURL(new RegExp(`${project}/exports/[0-9a-f-]{36}$`));
-    const stopped = p.url();
+    // 패널 안에서 시작 — 작업 화면 주소(깊은 링크)는 7에서 연다
+    const stopped = `${base}${project}/exports/${await startExport(p)}`;
     await p.getByTestId('export-cancel').click();
     await p.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).click();
     await p.getByTestId('export-status').getByText('Canceled').waitFor({ timeout: 20000 });
     await p.unroute(MANIFEST); for (const r of held) await r.abort().catch(() => undefined);
-    await p.reload(); await p.getByTestId('export-retry').waitFor();
+    await p.reload(); await p.getByTestId('export-panel').getByTestId('export-retry').waitFor(); // 새로 고쳐도 패널이 그 작업으로 다시 열린다
     const madeFrom = await p.getByTestId('export-version').innerText();
     const version = Number(/Made from version (\d+) of this project/.exec(madeFrom)?.[1]);
     expect(version > 0 && !madeFrom.includes('changed'), `version line: ${madeFrom}`);
-    await p.goto(`${base}${project}/edit`); await h1(p).filter({ hasText: title }).waitFor(); await saved(p);
+    await p.goto(`${base}${project}/edit?mode=fine`); await h1(p).filter({ hasText: title }).waitFor(); await saved(p);
     await p.getByTestId('editor-aspect').selectOption('1:1');
     await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Text' }).click();
     await panel.getByTestId('text-item').filter({ hasText: phrase }).click();

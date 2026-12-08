@@ -7,7 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { addScene, mergeConflict, setSceneDuration, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
+import { addScene, mergeConflict, needsReapplyAfterConversion, setSceneDuration, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
 import { withWorkLink } from '../src/lib/media-scene/ending';
 import { initialSnapshot, sceneTemplateSlug } from '../src/lib/media-project-save';
 
@@ -55,6 +55,23 @@ describe('initial snapshot (pure)', () => {
     }
     const failed = initialSnapshot({ project: project({ model: { ...converting, state: 'failed' as const }, assets: [photo] }), modelAssetId: id, creator: null });
     expect(failed.scenes.every((x) => x.kind === 'media' && x.assetRefs[0] === photo.id)).toBe(true);
+  });
+  it('a template built while converting is marked so the editor can offer to apply it again, and uses the steps counted at upload (editor D5)', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const converting = { revisionId: 'r', version: 1, title: 'Elephant', state: 'converting' as const, pct: 40, parts: null, unmatched: null, steps: null, failure: null, sample: false, credit: null, uploaded: false, stage: null, since: null, fileName: null, failureStep: null };
+    const s = initialSnapshot({ project: project({ model: converting }), modelAssetId: id, creator: null });
+    expect(s.direction?.builtWhileConverting).toBe(true);
+    expect(validateSnapshot(s).ok).toBe(true);
+    expect(needsReapplyAfterConversion(s, 'converting')).toBe(false);
+    expect(needsReapplyAfterConversion(s, 'ready')).toBe(true);
+    // 단계는 아직 모른다 → 외관 몽타주. 올릴 때 센 단계가 있으면 처음부터 실제 단계로 조립한다
+    expect(s.scenes.map((x) => x.name)).toEqual(['Orbit', 'Exterior', 'Exterior', 'Reveal']);
+    const early = initialSnapshot({ project: project({ model: { ...converting, stepsEarly: true } }), modelAssetId: id, creator: null });
+    expect(early.scenes.map((x) => x.name)).toEqual(['Orbit', 'Assembly', 'Reveal']);
+    expect(early.tracks.some((t) => t.clips.some((c) => c.text?.binding === 'build-progress'))).toBe(true);
+    // 준비된 모델 · 빈 프로젝트는 표시하지 않는다
+    expect(initialSnapshot({ project: project(), modelAssetId: id, creator: null }).direction?.builtWhileConverting).toBeUndefined();
+    expect(initialSnapshot({ project: project({ template: 'blank', model: converting }), modelAssetId: id, creator: null }).direction).toBeUndefined();
   });
 });
 
