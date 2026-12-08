@@ -10,7 +10,7 @@ import { copyFile } from 'node:fs/promises';
 
 const RUN = Date.now().toString(36);
 export default {
-  name: 'Media Lab D5 template gallery: cards drawn from the user’s model, radio keys, instant switch with an Undo toast, locked Assembly with a reason, converting placeholders, re-apply prompt, phone strip',
+  name: 'Media Lab D5 template gallery: cards drawn from the user’s model, radio keys, instant switch with an Undo toast, locked Assembly with a reason, converting placeholders, re-apply prompt, phone list',
   tags: ['media', 'studio', 'a11y', 'mobile'],
   async run({ p, b, base, model, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
@@ -164,7 +164,7 @@ export default {
       expect(await p.getByText('Apply again').count() === 0, 'the prompt stays after closing');
     }
 
-    // 8. 폰 390px (EDM01): 미리보기 아래 가로 띠 — 같은 카드, 스냅 스크롤, 44px, 화면은 가로로 넘치지 않는다
+    // 8. 폰 390px (EDM01): 미리보기 아래 세로 리스트 — 한 줄에 썸네일 · 이름 · 길이, 44px, 화면은 가로로 넘치지 않는다
     const storageState = await p.context().storageState();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
@@ -176,17 +176,17 @@ export default {
     await m.getByTestId('tpl-card-cinematic-reveal').first().waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
-    const strip = m.locator('.lf-c5-gal[data-row]');
-    await strip.waitFor();
-    const stripBox = await strip.evaluate((el) => ({ w: el.scrollWidth, c: el.clientWidth }));
-    expect(stripBox.w > stripBox.c, `the phone strip does not scroll (${JSON.stringify(stripBox)})`);
-    const small = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal[data-row] button')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
-    expect(small === 0, `${small} strip cards are smaller than 44px`);
+    const tplList = m.locator('.lf-c5-gal');
+    await tplList.waitFor();
+    const wide = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal')].filter((el) => el.scrollWidth > el.clientWidth).length);
+    expect(wide === 0, 'a template list scrolls sideways');
+    const small = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal button')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+    expect(small === 0, `${small} list cards are smaller than 44px`);
     await settle(m);
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(over2 <= 1, 'a scroll snapped the phone page wider');
+    expect(over2 <= 1, 'a list row made the phone page wider');
     await axe(m, 'phone gallery');
-    await shot(m, 'phone-strip');
+    await shot(m, 'phone-list');
     // "Template" 탭의 시트도 같은 카드를 쓴다
     await m.getByRole('button', { name: 'Template', exact: true }).click();
     const sheet = m.getByRole('dialog', { name: 'Template' });

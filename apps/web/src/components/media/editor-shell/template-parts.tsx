@@ -182,7 +182,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
     ['text', t('Text'), textLine], ['music', t('Music'), music ? files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<TemplateSheet, ReactNode> = {
-    template: <><TemplateGalleryContent sh={sh} row /><VisualBuild /></>,
+    template: <><TemplateGalleryContent sh={sh} /><VisualBuild /></>,
     format: <AspectPicker />, length: <LengthPicker />, text: <TextFields compact />,
     scenes: <StoryboardPart compact />,
     front: <Front compact />, spots: <Spots />,
@@ -192,7 +192,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
   const titleOf = (k: TemplateSheet) => (k === 'template' ? t('Template') : rows.find((r) => r[0] === k)?.[1] ?? '');
   return <>
     <h2 className="lf-mq-h">{now ? t('Template · {name}', { name: t(now.name) }) : t('Template')}</h2>
-    <TemplateGalleryContent sh={sh} row />
+    <TemplateGalleryContent sh={sh} />
     <VisualBuild />
     <ul className="lf-mq-rows">
       {rows.map(([k, label, value]) => (
