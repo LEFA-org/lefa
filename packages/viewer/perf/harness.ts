@@ -150,6 +150,12 @@ const api = {
     return { total, behindByRay: behind, agree: total ? Math.round((same / total) * 1000) / 1000 : 1, diff: diff.slice(0, 20) };
   },
 
+  /** 테두리를 켜고(처음 켤 때 선 형상을 만든다) 첫 프레임까지의 시간 · 그 뒤 그리기 버퍼 크기. 'off'면 끈다 */
+  async edges(mode: 'off' | 'thin' | 'bold') {
+    const t = performance.now(); v.setEdges(mode); await frame();
+    return { ms: Math.round(performance.now() - t), bufferMB: Math.round(bufferBytes() / 1e5) / 10 };
+  },
+
   heapMB() { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? Math.round(m.usedJSHeapSize / 1e5) / 10 : null; },
 };
 

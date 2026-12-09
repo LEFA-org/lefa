@@ -1,62 +1,165 @@
-// 부품의 모서리 선. 실제 레고 사진에서 벽돌끼리 맞닿은 틈 · 모서리 · 스터드 둘레가 가늘고 어두운 선으로 또렷하다 (LDraw 렌더의 edge line과 같은 효과).
-// 같은 형상 버퍼에서 한 번 뽑은 모서리를, 부품 메시의 인스턴스 행렬 · 색을 그대로 공유하는 선 묶음으로 그린다 —
-// 포즈 · 단계(크기 0) · 색 입히기가 따로 신경 쓰지 않아도 따라온다
-import { BufferGeometry, Color, EdgesGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, type Object3D } from 'three';
+// 테두리 (Edges): 부품의 단단한 모서리에 가늘고 어두운 선 (레고 설명서 · LDView 느낌). 단계 · 굵기 · 색은 edge-look.ts.
+//
+// 어떻게 그리나 — 굵기가 있는 선을 인스턴싱 그대로:
+//  - WebGL의 선(LINES)은 거의 모든 기기에서 1픽셀이라 굵기(얇게 1px · 또렷하게 2px × 화면 배율)를 낼 수 없다.
+//  - three의 Line2/LineSegments2는 선분 하나를 인스턴스 하나로 그려서, 부품마다의 인스턴스 행렬(EXT_mesh_gpu_instancing)과 함께 쓸 수 없다.
+//  - 그래서 부품 형상마다 EdgesGeometry를 한 번 뽑아, 선분 하나를 사각형(정점 4개 · 삼각형 2개)으로 펼친 "두꺼운 선" 형상을 만든다.
+//    정점은 자기 끝점 · 반대 끝점 · 옆(±1)을 갖고, 셰이더가 화면에서 선 방향에 수직으로 굵기의 반만큼 민다.
+//    이 형상은 보통 메시라서 부품 메시의 instanceMatrix · instanceColor를 그대로 함께 쓴다 —
+//    포즈 · 조립 단계(크기 0) · 숨김 · X-ray(원래 자리를 비움) · 색 입히기 · 흐리게가 따로 손대지 않아도 따라온다.
+//  - 면이 선을 덮지 않게 부품 재질은 polygonOffset으로 살짝 뒤로 민다 (plastic.ts). 선은 불투명이라 투명 부품 뒤의 선은 유리에 비쳐 보인다.
+//  - 끄면 형상을 만들지도 않는다 (처음 켤 때 만든다). 그린 그림(preserveDrawingBuffer · 스냅샷)에 선이 그대로 들어간다.
+import { BufferAttribute, BufferGeometry, DoubleSide, EdgesGeometry, InstancedMesh, Mesh, ShaderMaterial, Vector2 } from 'three';
+import { EDGE_ANGLE, EDGE_FLOOR, EDGE_LOOK, edgeWidthPx, type EdgeMode } from './edge-look';
 
-/** 이 각도보다 꺾인 모서리만 선으로 (둥근 면의 이음매는 뺀다) */
-export const EDGE_ANGLE = 38;
-/** 선 색 = 부품 색 × 이 값 (같은 색조의 짙은 선) */
-export const EDGE_SHADE = 0.32;
+/** 형상의 단단한 모서리 → 두꺼운 선 형상 (선분마다 정점 4개: 이쪽 끝 · 반대 끝 · 옆) */
+export function fatEdgeGeometry(src: BufferGeometry, angle = EDGE_ANGLE): BufferGeometry {
+  const edges = new EdgesGeometry(src, angle);
+  const p = edges.getAttribute('position').array as ArrayLike<number>;
+  const n = Math.floor(p.length / 6);
+  const pos = new Float32Array(n * 12); const other = new Float32Array(n * 12); const side = new Float32Array(n * 4);
+  const index = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const a = i * 6, b = a + 3;
+    // v0 = A (+), v1 = A (−), v2 = B (+), v3 = B (−). 셰이더의 옆 방향은 "이쪽 → 반대쪽"에 수직이라 B 쪽은 뒤집힌다:
+    // 화면에서 v0 = A + n, v1 = A − n, v2 = B − n, v3 = B + n → 삼각형 (0,1,2) · (0,2,3)
+    for (let k = 0; k < 4; k++) {
+      const [me, them] = k < 2 ? [a, b] : [b, a];
+      const v = i * 4 + k;
+      pos[v * 3] = p[me]!; pos[v * 3 + 1] = p[me + 1]!; pos[v * 3 + 2] = p[me + 2]!;
+      other[v * 3] = p[them]!; other[v * 3 + 1] = p[them + 1]!; other[v * 3 + 2] = p[them + 2]!;
+      side[v] = k % 2 === 0 ? 1 : -1;
+    }
+    const v = i * 4;
+    index.set([v, v + 1, v + 2, v, v + 2, v + 3], i * 6);
+  }
+  edges.dispose();
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('other', new BufferAttribute(other, 3));
+  g.setAttribute('side', new BufferAttribute(side, 1));
+  g.setIndex(new BufferAttribute(index, 1));
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  return g;
+}
 
-/** 삼각형이 이보다 많은 모델은 선을 그리지 않는다 (그리기 호출이 두 배가 되어 모바일 프레임이 빠듯하다. perf: 1만 부품에서 모바일 15.5ms) — TBD */
-export const EDGE_MAX_TRIANGLES = 2_000_000;
+const VERTEX = /* glsl */ `
+uniform float width;
+uniform vec2 resolution;
+uniform float shade;
+uniform float edgeFloor;
+attribute vec3 other;
+attribute float side;
+varying vec3 vEdgeColor;
+void main() {
+  mat4 mv = modelViewMatrix;
+#ifdef USE_INSTANCING
+  mv = mv * instanceMatrix;
+#endif
+  vec4 a = mv * vec4(position, 1.0);
+  vec4 b = mv * vec4(other, 1.0);
+  // 카메라 앞면(near) 뒤로 넘어간 끝은 앞면까지 잘라 화면 방향을 바르게 (둘 다 뒤면 그리지 않는다)
+  float near = projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0);
+  float zn = -near * 1.0001;
+  if (a.z > zn && b.z > zn) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vEdgeColor = vec3(0.0); return; }
+  if (a.z > zn) a = mix(a, b, (zn - a.z) / (b.z - a.z));
+  if (b.z > zn) b = mix(b, a, (zn - b.z) / (a.z - b.z));
+  vec4 ca = projectionMatrix * a;
+  vec4 cb = projectionMatrix * b;
+  vec2 half_ = resolution * 0.5;
+  vec2 d = cb.xy / cb.w * half_ - ca.xy / ca.w * half_;
+  float len = length(d);
+  vec2 dir = len > 1e-5 ? d / len : vec2(1.0, 0.0);
+  // 옆으로 굵기의 반, 끝은 반대쪽에서 멀어지게 반만큼 더 (모서리끼리 이음이 비지 않게)
+  vec2 off = (vec2(-dir.y, dir.x) * side - dir) * (0.5 * width);
+  ca.xy += off / half_ * ca.w;
+  gl_Position = ca;
+  vec3 c = vec3(1.0);
+#ifdef USE_INSTANCING_COLOR
+  c = instanceColor;
+#endif
+  // edge-look.ts edgeColor()와 같은 식
+  vEdgeColor = max(clamp(c, 0.0, 1.0) * shade, vec3(edgeFloor));
+}`;
+const FRAGMENT = /* glsl */ `
+varying vec3 vEdgeColor;
+void main() {
+  gl_FragColor = vec4(vEdgeColor, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
 
-const cache = new WeakMap<BufferGeometry, BufferGeometry>();
-function edgesOf(g: BufferGeometry): BufferGeometry {
-  let e = cache.get(g);
-  if (!e) { e = new EdgesGeometry(g, EDGE_ANGLE); cache.set(g, e); }
-  return e;
+export function edgeMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'part-edges',
+    uniforms: { width: { value: 1 }, resolution: { value: new Vector2(1, 1) }, shade: { value: EDGE_LOOK.thin.shade }, edgeFloor: { value: EDGE_FLOOR } },
+    vertexShader: VERTEX, fragmentShader: FRAGMENT,
+    side: DoubleSide, // 화면에서 민 사각형은 어느 쪽을 볼지 모른다
+  });
 }
 
 export class PartEdges {
-  private readonly material = new LineBasicMaterial({ color: new Color(EDGE_SHADE, EDGE_SHADE, EDGE_SHADE), transparent: true, opacity: 0.5, depthWrite: false });
+  readonly material = edgeMaterial();
+  private readonly geometries = new Map<BufferGeometry, BufferGeometry>();
   private readonly pairs: [Mesh, Mesh][] = [];
-  visible = true;
+  private mode: EdgeMode = 'off';
+  /** 잠깐 숨긴다 (큰 모델에서 카메라가 움직이는 동안) */
+  hold = false;
 
-  /** 메시마다 선 묶음을 자식으로 단다. 투명 부품(재질이 비치는)은 선도 같이 비친다 */
-  attach(root: Object3D) {
-    const meshes: Mesh[] = [];
-    root.traverse((o) => { if (o instanceof Mesh && !(o.userData.partEdges)) meshes.push(o); });
+  get attached() { return this.pairs.length > 0; }
+
+  /**
+   * 부품 메시마다 선 묶음을 자식으로 단다 (같은 형상은 선 형상 하나를 같이 쓴다). 부품 메시만 넘긴다 —
+   * 안에 묻힌 부품을 몸통만 그리는 묶음(밖에서 안 보인다) · 외곽선 · X-ray 쌍둥이에는 달지 않는다
+   */
+  attach(parts: Iterable<Mesh>) {
+    const meshes = [...parts].filter((o) => !o.userData.partEdges);
     for (const o of meshes) {
-      const geo = edgesOf(o.geometry);
+      let geo = this.geometries.get(o.geometry);
+      if (!geo) { geo = fatEdgeGeometry(o.geometry); this.geometries.set(o.geometry, geo); }
       let line: Mesh;
       if (o instanceof InstancedMesh) {
-        // 선을 인스턴싱으로 그린다: 메시 클래스를 그대로 쓰되 그리기 방식을 선으로 (three는 isLine · isMesh로 가른다)
-        const t = new InstancedMesh(geo, this.material, o.instanceMatrix.count);
-        t.instanceMatrix = o.instanceMatrix;
+        const t = new InstancedMesh(geo, this.material, 0);
+        t.instanceMatrix = o.instanceMatrix; // 같은 버퍼
         if (o.instanceColor) t.instanceColor = o.instanceColor;
         t.count = o.count;
-        Object.assign(t, { isMesh: false, isLine: true, isLineSegments: true });
         line = t;
-      } else {
-        line = new LineSegments(geo, this.material) as unknown as Mesh;
-      }
+      } else line = new Mesh(geo, this.material);
       line.raycast = () => {};
-      line.frustumCulled = false;
-      line.renderOrder = 1;
+      line.castShadow = line.receiveShadow = false;
+      line.frustumCulled = o.frustumCulled;
       line.userData.partEdges = true; o.userData.partEdges = true;
       o.add(line);
       this.pairs.push([o, line]);
     }
+    this.sync();
   }
 
-  /** 프레임마다: 부품 묶음의 개수 · 보임을 따라간다 (안에 묻힌 부품을 몸통만 그리는 묶음은 개수가 바뀐다) */
+  setMode(mode: EdgeMode) {
+    this.mode = mode;
+    if (mode !== 'off') this.material.uniforms.shade!.value = EDGE_LOOK[mode].shade;
+    this.sync();
+  }
+
+  /** 그리기 전에: 굵기(기기 픽셀)와 그리는 크기 */
+  setViewport(pixelRatio: number, size: Vector2) {
+    this.material.uniforms.width!.value = edgeWidthPx(this.mode, pixelRatio);
+    (this.material.uniforms.resolution!.value as Vector2).copy(size);
+  }
+
+  /** 프레임마다: 부품 묶음의 개수 · 보임 · 경계를 따라간다 (안에 묻힌 부품을 몸통만 그리는 묶음은 개수가 바뀐다) */
   sync() {
     for (const [o, l] of this.pairs) {
-      if (l instanceof InstancedMesh && o instanceof InstancedMesh) l.count = o.count;
-      l.visible = this.visible && o.visible;
+      if (l instanceof InstancedMesh && o instanceof InstancedMesh) { l.count = o.count; if (o.boundingSphere) l.boundingSphere = o.boundingSphere; }
+      l.visible = this.mode !== 'off' && !this.hold && o.visible;
     }
   }
 
-  dispose() { this.material.dispose(); for (const [, l] of this.pairs) l.removeFromParent(); this.pairs.length = 0; }
+  dispose() {
+    for (const [o, l] of this.pairs) { l.removeFromParent(); delete o.userData.partEdges; }
+    this.pairs.length = 0;
+    for (const g of this.geometries.values()) g.dispose();
+    this.geometries.clear();
+    this.material.dispose();
+  }
 }

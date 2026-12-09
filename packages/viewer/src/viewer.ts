@@ -9,7 +9,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
-import { EDGE_MAX_TRIANGLES, PartEdges } from './edges';
+import { isHeavyModel, type EdgeMode } from './edge-look';
+import { PartEdges } from './edges';
 import { plasticMaterial, studioEnvironment } from './plastic';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
 import { OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
@@ -37,7 +38,7 @@ export type SceneFrameView = {
 };
 /** 끌어서 다루기: 끔 · 돌리기(Orbit) · 옮기기(Move). 휠은 둘 다 가까이 · 멀리 */
 export type Navigation = 'off' | 'orbit' | 'pan';
-export type { LightRig };
+export type { LightRig, EdgeMode };
 
 type Slot = { mesh: InstancedMesh | Mesh; slot: number };
 const HIGHLIGHT = new Color('#ff5a4d');
@@ -219,7 +220,13 @@ export class ModelViewer {
   private occAt = -Infinity;
   private occPending = false;
   private lights: SceneLights;
-  private edges = new PartEdges();
+  private partEdges = new PartEdges();
+  private edgeMode: EdgeMode = 'off';
+  private partMeshes: Mesh[] = [];
+  private triangles = 0;
+  private drawSize = new Vector2();
+  private edgesHeld = false; // 큰 모델에서 움직이는 동안 테두리를 숨겼다
+  private lastView = new Matrix4();
   private casters: InstancedMesh[] = [];
   private shadowSig = '';
   private floor: Mesh | null = null;
@@ -266,6 +273,7 @@ export class ModelViewer {
       // indirect: 인덱스 버퍼의 순서를 그대로 둔다 — 단계(extras.levels)는 그 앞부분이다
       if (!seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.computeBoundsTree({ indirect: true }); }
       o.castShadow = o.receiveShadow = true;
+      this.partMeshes.push(o);
       o.material = Array.isArray(o.material) ? o.material.map(plasticMaterial) : plasticMaterial(o.material);
       if (o instanceof InstancedMesh) {
         idx.forEach((k, slot) => this.slots[k]?.push({ mesh: o, slot }));
@@ -277,7 +285,8 @@ export class ModelViewer {
     this.scene.add(gltf.scene);
     this.inside = new Set(visibility ? parts.instances.flatMap((i, k) => (visibility[i.id] === 0 ? [k] : [])) : []);
     this.simplify(gltf.scene);
-    if (manifest.counts.triangles <= EDGE_MAX_TRIANGLES) this.edges.attach(gltf.scene);
+    this.triangles = manifest.counts.triangles;
+    this.setEdges(this.edgeMode);
     if (this.slots.some((s) => s.length)) { this.ids = new IdBuffer(this.renderer, this.slots, this.simplified.map((g) => g.body)); this.resize(); }
     const b = manifest.model.bounds;
     const c = new Vector3(...b.min).add(new Vector3(...b.max)).multiplyScalar(0.5);
@@ -294,6 +303,19 @@ export class ModelViewer {
   }
 
   get instanceCount() { return this.parts?.instances.length ?? 0; }
+
+  // ── 테두리 (Edges): 부품의 단단한 모서리에 어두운 선. 처음은 끔 (Media Lab · 성능 측정은 그대로) — 작품 화면이 얇게 · 주인 기본값 · 이 기기에서 고른 것을 넘긴다
+  /** 지금 그리는 단계 */
+  get edges(): EdgeMode { return this.edgeMode; }
+  /** 아주 큰 모델 (삼각형 EDGE_HEAVY_TRIANGLES 넘음): 화면이 처음에 테두리를 끄고 이유를 알린다. 뷰어는 넘긴 단계를 그대로 그린다 */
+  get heavy(): boolean { return isHeavyModel(this.triangles); }
+  /** 테두리 단계를 바꾼다. 처음 켤 때 부품 형상마다 선 형상을 만든다 (끄면 아무것도 만들지 않는다). 불러오기 전에 불러도 된다 */
+  setEdges(mode: EdgeMode) {
+    this.edgeMode = mode;
+    if (mode !== 'off' && this.root && !this.partEdges.attached) this.partEdges.attach(this.partMeshes);
+    this.partEdges.setMode(mode);
+    this.dirty = true;
+  }
   /** 지금 몸통만 그리는 복사본 수 (안에 묻힌 부품, 완성 모습일 때만) */
   get simplifiedCopies() { return this.simplified.reduce((n, g) => n + g.body.count, 0); }
 
@@ -671,7 +693,7 @@ export class ModelViewer {
   }
 
   /** 스냅샷 (PNG data URL) */
-  snapshot(): string { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
+  snapshot(): string { this.prepareEdges(false); this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
 
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose();
@@ -682,7 +704,7 @@ export class ModelViewer {
     }
     for (const pool of this.ghosts.values()) for (const t of pool) { (t.material as Material).dispose(); t.dispose(); }
     for (const [mesh, orig] of this.swapped) { (mesh.material as Material).dispose(); mesh.material = orig; }
-    this.ids?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.partEdges.dispose(); this.ids?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 
   // ── 안에 묻힌 부품은 몸통만
@@ -814,6 +836,18 @@ export class ModelViewer {
     sig += `${this.lights.signature()}`;
     if (sig !== this.shadowSig) { this.shadowSig = sig; this.renderer.shadowMap.needsUpdate = true; }
   }
+  /**
+   * 그리기 직전: 선 묶음이 부품 묶음의 개수 · 보임을 따라가고, 굵기를 지금 화면 배율 · 크기에 맞춘다.
+   * 아주 큰 모델(heavy — 보는 사람이 "Turn on anyway"로 켠 경우)은 카메라가 움직이는 동안 선을 숨기고 멈추면 다시 그린다
+   * (perf: 1만 부품 · 삼각형 490만에서 선을 켜면 그리기 17–21ms → 움직이는 동안은 끈 것과 같은 9ms)
+   */
+  private prepareEdges(moving: boolean) {
+    this.edgesHeld = false;
+    if (this.edgeMode === 'off') return;
+    this.edgesHeld = moving && this.heavy;
+    this.partEdges.hold = this.edgesHeld;
+    this.partEdges.sync(); this.partEdges.setViewport(this.renderer.getPixelRatio(), this.renderer.getDrawingBufferSize(this.drawSize));
+  }
   private resize() {
     const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
@@ -830,12 +864,17 @@ export class ModelViewer {
     }
     if (this.controls.update()) this.dirty = true;
     if (!this.dirty) {
-      // 움직임이 멈췄다: 미뤄 둔 가림 판정을 지금 화면으로 한 번
-      if (this.occPending && this.onFrame) { this.occPending = false; this.occAt = performance.now(); this.onFrame(this.screenPins(true)); }
-      return;
+      // 움직임이 멈췄다: 움직이는 동안 숨긴 테두리를 다시 그린다 (아래로 이어서)
+      if (!this.edgesHeld) {
+        // 미뤄 둔 가림 판정을 지금 화면으로 한 번
+        if (this.occPending && this.onFrame) { this.occPending = false; this.occAt = performance.now(); this.onFrame(this.screenPins(true)); }
+        return;
+      }
     }
     this.dirty = false;
-    this.edges.sync();
+    this.camera.updateMatrix();
+    const moving = !this.camera.matrix.equals(this.lastView); this.lastView.copy(this.camera.matrix);
+    this.prepareEdges(moving);
     this.updateShadows();
     this.renderer.render(this.scene, this.camera);
     if (this.ids) this.ids.fresh = false;

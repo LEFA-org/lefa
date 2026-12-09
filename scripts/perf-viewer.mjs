@@ -1,5 +1,5 @@
 // 큰 모델 성능 측정 (05-11 · 05-12): 1만 부품 모델을 litor-pack으로 만들고, 실제 브라우저(GPU)에서 뷰어를 띄워 잰다.
-//   pnpm perf:viewer [--label <이름>] [--only desktop|mobile] [--rebuild] [--check]
+//   pnpm perf:viewer [--label <이름>] [--only desktop|mobile] [--rebuild] [--check] [--fixture <.perf 안의 패키지 폴더>]
 // 모델: Litor 샘플 Voltron(21311, 2,254부품) 4대 + 1×2 브릭으로 1만 개를 채운다. 결과는 .perf/result-<label>.json
 // --check: 핀 가림 판정이 레이캐스트와 95% 미만으로 같거나, 핀 40개를 단 채 돌릴 때 평균 프레임이 20ms를 넘거나,
 //          안에 묻힌 부품을 몸통만 그리지 않거나 조립 단계에서도 몸통만 그리면 실패 (회귀 테스트)
@@ -15,12 +15,14 @@ const root = new URL('..', import.meta.url).pathname;
 const arg = (k) => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1]; };
 const flag = (k) => process.argv.includes(k);
 const label = arg('--label') ?? 'current';
-const out = join(root, '.perf'); const fixture = join(out, 'fixture-10k');
+// --fixture: 다른 패키지(litor-pack 출력 폴더를 .perf 안에 둔 것)로 잰다. 없으면 1만 부품 모델
+const fixtureName = arg('--fixture') ?? 'fixture-10k';
+const out = join(root, '.perf'); const fixture = join(out, fixtureName);
 mkdirSync(out, { recursive: true });
 
 // 1. 모델
 const TARGET = 10_000; const COPIES = 4; const PER_COPY = 2254;
-if (flag('--rebuild') || !existsSync(join(fixture, 'manifest.json'))) {
+if (fixtureName === 'fixture-10k' && (flag('--rebuild') || !existsSync(join(fixture, 'manifest.json')))) {
   const voltron = readFileSync(resolve(root, '../litor/assets/samples/voltron-21311.mpd'), 'utf8');
   const lines = ['0 FILE perf-10k.ldr', '0 LEFA viewer performance fixture', '0 Name: perf-10k.ldr', ''];
   for (let i = 0; i < COPIES; i++) lines.push(`1 16 ${(i % 2) * 900 - 450} 0 ${Math.floor(i / 2) * 900 - 450} 1 0 0 0 1 0 0 0 1 21311 - main.ldr`);
@@ -31,7 +33,7 @@ if (flag('--rebuild') || !existsSync(join(fixture, 'manifest.json'))) {
   execFileSync(bin, [join(out, 'perf-10k.mpd'), '-o', fixture, '--ldraw', process.env.LDRAW_DIR ?? join(homedir(), 'ldraw')], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 const manifest = JSON.parse(readFileSync(join(fixture, 'manifest.json'), 'utf8'));
-if (manifest.counts.instances < TARGET) throw new Error(`fixture has ${manifest.counts.instances} parts, expected ${TARGET}`);
+if (fixtureName === 'fixture-10k' && manifest.counts.instances < TARGET) throw new Error(`fixture has ${manifest.counts.instances} parts, expected ${TARGET}`);
 
 // 2. 측정 페이지
 await build({ entryPoints: [join(root, 'packages/viewer/perf/harness.ts')], bundle: true, format: 'esm', outfile: join(out, 'harness.js'), logLevel: 'warning' });
@@ -61,13 +63,20 @@ for (const [name, prof] of Object.entries(profiles)) {
   await cdp.send('Performance.enable');
   if (prof.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: prof.cpu });
   await page.goto(url); await page.waitForSelector('html[data-ready]', { state: 'attached' });
-  const r = { load: await page.evaluate(() => window.perf.load('fixture-10k')) };
+  const r = { load: await page.evaluate((f) => window.perf.load(f), fixtureName) };
   r.orbit = await page.evaluate(() => window.perf.orbit(5000));
   r.render = await page.evaluate(() => window.perf.renderCost(40));
   r.pick = await page.evaluate(() => window.perf.pickCost(100));
   r.pins = await page.evaluate(() => window.perf.addPins(40));
   r.orbitWithPins = await page.evaluate(() => window.perf.orbit(5000));
   r.occlusion = await page.evaluate(() => window.perf.occlusion(8));
+  // 테두리 (Edges): 뷰어 기본은 끔이라 위의 값은 끈 상태다. 켠 비용을 따로 잰다 (1만 부품 모델은 화면이 처음에 끄는 크기 — "Turn on anyway"의 최악)
+  r.edges = {};
+  for (const mode of ['thin', 'bold']) {
+    const on = await page.evaluate((m) => window.perf.edges(m), mode);
+    r.edges[mode] = { buildMs: on.ms, bufferMB: on.bufferMB, orbit: await page.evaluate(() => window.perf.orbit(5000)), render: await page.evaluate(() => window.perf.renderCost(40)) };
+  }
+  await page.evaluate(() => window.perf.edges('off'));
   await cdp.send('HeapProfiler.collectGarbage');
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   r.memoryMB = { jsHeap: Math.round(m.JSHeapUsedSize / 1e5) / 10, buffers: r.load.bufferMB };
@@ -85,6 +94,9 @@ console.log(`\n${label} — ${result.fixture.instances} parts, ${result.fixture.
 console.log('| profile | first frame ms | frame avg/p95 | tick avg/p95 | +40 pins frame | +40 pins tick | render avg/p95 | pick avg/p95 | heap + buffers MB | pin occlusion = ray |');
 console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 for (const [n, r] of Object.entries(result.profiles)) console.log(row(n, r));
+console.log('\n| profile · edges | first switch-on ms | buffers MB | frame avg/p95 | tick avg/p95 | render avg/p95 |');
+console.log('| --- | --- | --- | --- | --- | --- |');
+for (const [n, r] of Object.entries(result.profiles)) for (const [m, e] of Object.entries(r.edges ?? {})) console.log(`| ${n} · ${m} | ${e.buildMs} | ${e.bufferMB} | ${e.orbit.frame.avg} / ${e.orbit.frame.p95} | ${e.orbit.tick.avg} / ${e.orbit.tick.p95} | ${e.render.avg} / ${e.render.p95} |`);
 for (const [n, r] of Object.entries(result.profiles)) if (r.errors.length) console.log(`${n} page errors:`, r.errors);
 
 if (flag('--check')) {
