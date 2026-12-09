@@ -1,6 +1,6 @@
 // Media Lab v2의 빛과 강조 외곽선 (ML-018 · ML-016). 장면 평가기(evaluate)가 정한 빛 목록을 그대로 놓고, 강조할 부품 둘레에 화면 두께가 같은 외곽선을 그린다.
 // 미리보기 · 내보내기가 같은 뷰어로 그리니 여기만 맞으면 화면과 파일이 같다
-import { AlwaysStencilFunc, BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, KeepStencilOp, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector2, type Material, type Scene, type WebGLRenderer } from 'three';
+import { AlwaysStencilFunc, BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, KeepStencilOp, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector2, Vector3, type Material, type Scene, type WebGLRenderer } from 'three';
 import type { Vec3 } from './viewer';
 
 /** media-scene/lighting의 LightRig와 같은 모양 (뷰어는 앱 코드를 모른다) */
@@ -10,13 +10,19 @@ export type LightRig = {
   lights: { color: string; intensity: number; direction: Vec3 }[];
 };
 
+/** 그림자 지도 한 변 (픽셀) */
+export const SHADOW_MAP = 2048;
+
 /** 뷰어의 기본 빛 (작품 화면 · 스튜디오). setLights(null)이면 이것으로 돌아간다 */
-export const DEFAULT_LOOK = { hemisphere: { sky: 0xffffff, ground: 0x404040, intensity: 0.6 }, sun: { intensity: 1.4, position: [1, 2, 1.5] as Vec3 }, environment: 0.7 };
+export const DEFAULT_LOOK = { hemisphere: { sky: 0xffffff, ground: 0x404040, intensity: 0.35 }, sun: { intensity: 1.9, position: [1, 2, 1.5] as Vec3 }, environment: 0.7 };
 
 /** 반구광 하나 + 방향광 여럿. 방향광은 모자라면 더 만들고 남으면 끈다 (지우고 다시 만들면 셰이더를 다시 짠다) */
 export class SceneLights {
   readonly hemisphere: HemisphereLight;
   readonly directional: DirectionalLight[] = [];
+  /** 모델 한가운데와 반지름. 방향광은 여기를 바라보고, 첫 방향광의 그림자 상자가 여기에 맞는다 */
+  private focus = { center: new Vector3(), radius: 0 };
+  private dirs: Vec3[] = [];
   constructor(private scene: Scene) {
     const d = DEFAULT_LOOK;
     this.hemisphere = new HemisphereLight(d.hemisphere.sky, d.hemisphere.ground, d.hemisphere.intensity);
@@ -26,21 +32,40 @@ export class SceneLights {
   }
   private sun(i: number): DirectionalLight {
     let l = this.directional[i];
-    if (!l) { l = new DirectionalLight(0xffffff, 0); this.directional[i] = l; this.scene.add(l); }
+    if (!l) { l = new DirectionalLight(0xffffff, 0); this.directional[i] = l; this.scene.add(l, l.target); if (i === 0) l.castShadow = true; }
     return l;
+  }
+  /** 방향광의 자리: 모델 중심에서 방향 쪽으로 멀리. 방향(position → target)이 같으니 빛은 그대로고, 그림자 상자만 모델에 맞는다 */
+  private place(i: number) {
+    const l = this.directional[i]!; const { center, radius } = this.focus;
+    if (radius <= 0) { l.position.set(...(this.dirs[i] ?? [0, 1, 0])); return; } // 모델이 없으면 원점에서의 방향 그대로
+    const d = new Vector3(...this.dirs[i]!).normalize();
+    l.target.position.copy(center); l.target.updateMatrixWorld();
+    l.position.copy(center).addScaledVector(d, Math.max(radius, 1) * 3);
+    if (i !== 0 || radius <= 0) return;
+    const c = l.shadow.camera; const r = radius * 1.05;
+    c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = radius * 0.5; c.far = radius * 5.5; c.updateProjectionMatrix();
+    l.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP); l.shadow.bias = -0.0004; l.shadow.normalBias = radius * 0.0015; l.shadow.radius = 3;
+  }
+  /** 빛이 바뀌었는지 보는 값 (그림자 지도를 다시 그릴지) */
+  signature(): string { return this.directional.map((l) => `${l.visible ? 1 : 0}${l.position.x.toFixed(2)},${l.position.y.toFixed(2)},${l.position.z.toFixed(2)}`).join(';'); }
+  /** 모델이 바뀌면 부른다 */
+  fit(center: Vector3, radius: number) {
+    this.focus = { center: center.clone(), radius };
+    this.directional.forEach((_, i) => this.place(i));
   }
   apply(rig: LightRig | null) {
     const d = DEFAULT_LOOK;
     if (!rig) {
       this.hemisphere.color.set(d.hemisphere.sky); this.hemisphere.groundColor.set(d.hemisphere.ground); this.hemisphere.intensity = d.hemisphere.intensity;
-      const s = this.sun(0); s.color.set(0xffffff); s.intensity = d.sun.intensity; s.position.set(...d.sun.position); s.visible = true;
+      const s = this.sun(0); s.color.set(0xffffff); s.intensity = d.sun.intensity; this.dirs[0] = d.sun.position; this.place(0); s.visible = true;
       for (const l of this.directional.slice(1)) { l.visible = false; l.intensity = 0; }
       this.scene.environmentIntensity = d.environment;
       return;
     }
     this.hemisphere.color.set(rig.hemisphere.sky); this.hemisphere.groundColor.set(rig.hemisphere.ground); this.hemisphere.intensity = rig.hemisphere.intensity;
     // 방향광의 방향 = position → target(원점). target을 장면에 넣지 않아도 원점이다
-    rig.lights.forEach((spec, i) => { const l = this.sun(i); l.color.set(spec.color); l.intensity = spec.intensity; l.position.set(...spec.direction); l.visible = true; });
+    rig.lights.forEach((spec, i) => { const l = this.sun(i); l.color.set(spec.color); l.intensity = spec.intensity; this.dirs[i] = spec.direction; this.place(i); l.visible = true; });
     for (const l of this.directional.slice(rig.lights.length)) { l.visible = false; l.intensity = 0; }
     this.scene.environmentIntensity = rig.environment;
   }
