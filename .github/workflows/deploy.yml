@@ -6,6 +6,13 @@ name: Deploy
 on:
   workflow_call:      # ci.yml이 main push에서 test · litor-contract가 통과하면 부른다
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'deploy(기본)는 릴리스 배포. bl-turn은 시세·판매자 모사 서버(bricklink_turn_api)를 서버에 심고 lefa를 그쪽으로 돌린다. "bl-turn off"는 공식 API로 회귀. status는 서버 상태만.'
+        required: false
+        default: deploy
+        type: choice
+        options: [deploy, bl-turn, 'bl-turn off', status]
 
 jobs:
   deploy:
@@ -57,6 +64,7 @@ jobs:
         if: steps.tip.outputs.current == '1'
         env:
           DEPLOY_CONF: /dev/null
+          DEPLOY_MODE: ${{ inputs.mode || 'deploy' }}
           DEPLOY_ULTIMA: ${{ github.workspace }}/ultima-src
           # 기능 스위치: 저장소 변수(Settings → Variables) MEDIA_LAB_V2 = 1 켜기 · 0 끄기 · 없음 = 서버 값을 그대로 둔다. gh variable set MEDIA_LAB_V2 --body 1 후 Deploy 실행
           DEPLOY_FLAG_MEDIA_LAB_V2: ${{ vars.MEDIA_LAB_V2 }}
@@ -66,4 +74,10 @@ jobs:
           DEPLOY_FLAG_PART_IMAGE_PROVIDER: ${{ vars.PART_IMAGE_PROVIDER }}
         run: |
           export DEPLOY_SSH_OPTS="-i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/deploy_known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
-          bash scripts/deploy.sh --ref "$(git rev-parse HEAD)"
+          # bl-turn · status는 릴리스가 필요 없다 — 서버 상태만 보거나 프록시를 심는다
+          if [ "$DEPLOY_MODE" != deploy ] && [ "$DEPLOY_MODE" != "bl-turn off" ]; then
+            bash scripts/deploy.sh "$DEPLOY_MODE"
+          else
+            # shellcheck disable=SC2086
+            bash scripts/deploy.sh $DEPLOY_MODE --ref "$(git rev-parse HEAD)"
+          fi

@@ -4,6 +4,8 @@
 #   scripts/deploy.sh setup              서버 처음 한 번: 폴더 · systemd 유닛(lefa-api · lefa-web · lefa-worker) 만들기
 #   scripts/deploy.sh [deploy] [--ref X] 배포 (기본 origin/main). 서버에서 설치 · 빌드 · DB 백업 · 마이그레이션 · 재시작 · 확인
 #   scripts/deploy.sh rollback [릴리스]   바로 앞 릴리스(또는 지정한 것)로 되돌린다. DB 마이그레이션은 되돌리지 않는다
+#   scripts/deploy.sh bl-turn [off]      시세 · 판매자 모사 서버(bricklink_turn_api, github.com/officeshinyujun/bricklink_turn_api)를
+#                                        서버에 심고 shared/.env에 BRICKLINK_BASE_URL을 넣어 재시작. off를 붙이면 공식 API로 회귀
 #   scripts/deploy.sh status             서버의 릴리스 목록과 서비스 상태
 #
 # 설정은 scripts/deploy.env (git에 올리지 않음, scripts/deploy.env.example 참고) 또는 환경 변수로 준다.
@@ -215,6 +217,72 @@ status)
   ls -1 "$DIR/releases" | sort -r | sed 's/^/  /'
   for u in $SERVICES; do printf '%s: ' "$u"; systemctl is-active "$u" || true; done
   ;;
+
+bl-turn)
+  # 시세 · 판매자 모사 서버(bricklink_turn_api)를 lefa와 같은 기계에 심고 lefa를 그쪽으로 돌린다.
+  # 부품 사이트의 "판매 중" 조회(/items/PART/{no}/lots)는 공식 API에 없어 모사 서버가 필요하다.
+  # 프록시는 127.0.0.1만 듣는다(겉에서 접근 안 된다). 갱신도 같은 명령 — git pull · pnpm install · 유닛 재등록까지 돈다.
+  #   scripts/deploy.sh bl-turn         심기/갱신 + shared/.env에 BRICKLINK_BASE_URL을 넣고 lefa 재시작
+  #   scripts/deploy.sh bl-turn off     BRICKLINK_BASE_URL을 빼 공식 API로 회귀
+  # 서버에 필요: git · node · Chrome(google-chrome-stable 등) — 없으면 여기서 멈춘다. TURN_DIR · TURN_REF으로 바꿔 심을 수 있다
+  TURN_DIR="${TURN_DIR:-/srv/bricklink_turn_api}"
+  TURN_REPO="${TURN_REPO:-https://github.com/officeshinyujun/bricklink_turn_api.git}"
+  TURN_REF="${TURN_REF:-origin/HEAD}"
+  case "${ARG1:-}" in
+    off)
+      if grep -qE '^BRICKLINK_BASE_URL=' "$DIR/shared/.env"; then
+        say "시세를 공식 API로 되돌려요 — shared/.env에서 BRICKLINK_BASE_URL 제거"
+        sed -i.bak '/^BRICKLINK_BASE_URL=/d' "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"
+        svc restart $SERVICES || { logs; die "재시작이 안 됐어요."; }
+        healthy || { logs; die "재시작 뒤 응답이 없어요."; }
+        say "완료 — lefa의 시세는 다시 공식 API로 간다."
+      else
+        say "BRICKLINK_BASE_URL이 이미 없어요 — 공식 API 상태를 그대로 둬요."
+      fi
+      ;;
+    *)
+      command -v git >/dev/null 2>&1 || die "서버에 git이 없어요."
+      command -v node >/dev/null 2>&1 || die "서버에 node가 없어요 (23.6+면 tsx 없이, 그 전이면 프록시의 tsx로 돌아요)."
+      say "node $(node -p 'process.versions.node')"
+      CHROME=""; for b in google-chrome-stable google-chrome chromium chromium-browser; do command -v "$b" >/dev/null 2>&1 && { CHROME="$b"; break; }; done
+      [ -n "$CHROME" ] || die "서버에 Chrome이 없어요 (sudo apt install google-chrome-stable) — 프록시가 BrickLink 페이지를 여는 데 필요해요."
+      say "Chrome: $CHROME"
+      if [ -d "$TURN_DIR/.git" ]; then
+        say "프록시 갱신: $TURN_DIR"
+        git -C "$TURN_DIR" fetch --prune origin || die "프록시 저장소 fetch 실패"
+        git -C "$TURN_DIR" reset --hard "$TURN_REF" || die "TURN_REF을 못 찾았어요: $TURN_REF"
+      else
+        say "프록시 내려받기: $TURN_REPO → $TURN_DIR"
+        git clone --depth 1 "$TURN_REPO" "$TURN_DIR" || die "프록시 저장소를 못 받았어요."
+      fi
+      say "프록시 의존성 설치"
+      (cd "$TURN_DIR" && $PNPM install) || die "프록시 pnpm install 실패"
+      [ -f "$TURN_DIR/.env" ] || cp "$TURN_DIR/.env.example" "$TURN_DIR/.env"
+      say "bl-turn 유닛 등록 · 시작 (안에서 sudo를 쓴다)"
+      (cd "$TURN_DIR" && bash scripts/install-service.sh) || { $SUDO journalctl -u bl-turn -n 20 --no-pager 2>/dev/null | tail -20 || true; die "bl-turn 등록 실패 — 배포 사용자의 sudo 허용 범위를 봐요."; }
+      TP="$(envget PORT "$TURN_DIR/.env" || true)"; TP="${TP:-4150}"
+      say "프록시가 부품 하나를 진짜로 묶어본다 (3024/88 — 페이지를 여는라 처음엔 1분까지 걸릴 수 있어요)"
+      curl -fsS -m 120 "http://127.0.0.1:$TP/api/store/v1/items/PART/3024/price?color_id=88&guide_type=stock&new_or_used=N&currency_code=USD" \
+        -o /tmp/bl-turn-price.json || { say "! 프록시가 시세를 못 냈어요 (WAF · 할당량 — journalctl -u bl-turn). shared/.env는 그대로 뒀어요."; exit 1; }
+      say "  답: $(head -c 300 /tmp/bl-turn-price.json)"
+      grep -q '"meta":{"code":200' /tmp/bl-turn-price.json || { say "! 답이 200이 아니에요 — shared/.env는 그대로 뒀어요."; exit 1; }
+      if grep -qE '^BRICKLINK_BASE_URL=' "$DIR/shared/.env"; then
+        sed -i.bak "s|^BRICKLINK_BASE_URL=.*|BRICKLINK_BASE_URL=http://127.0.0.1:$TP/api/store/v1|" "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"
+      else
+        printf 'BRICKLINK_BASE_URL=http://127.0.0.1:%s/api/store/v1\n' "$TP" >> "$DIR/shared/.env"
+      fi
+      if grep -qE '^MARKET_PROVIDER=(fake|none)' "$DIR/shared/.env"; then
+        sed -i.bak 's/^MARKET_PROVIDER=.*/MARKET_PROVIDER=bricklink/' "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"
+        say "설정: MARKET_PROVIDER=bricklink (프록시를 쓰려면)"
+      fi
+      grep -qE '^BRICKLINK_CONSUMER_KEY=' "$DIR/shared/.env" || echo "! BrickLink 키 4개가 shared/.env에 없어요 — 이러면 시세 읽기가 안 켜져요(bricklinkConfigured). 키를 넣든 MARKET_PROVIDER를 결정하든 해야 해요."
+      say "lefa 재시작 (시세 설정이 바뀌어서)"
+      svc restart $SERVICES || { logs; die "재시작이 안 됐어요."; }
+      healthy || { logs; die "재시작 뒤 응답이 없어요."; }
+      say "완료 — lefa의 시세 · 판매자 조회는 이제 127.0.0.1:$TP (bl-turn)로 간다."
+      ;;
+  esac
+  ;;
 esac
 EOS
 
@@ -224,6 +292,7 @@ case "$cmd" in
   setup) run_remote setup ;;
   status) run_remote status ;;
   rollback) run_remote rollback "${1:-}" ;;
+  bl-turn) run_remote bl-turn "${1:-}" ;;
   deploy)
     while [ $# -gt 0 ]; do case "$1" in --ref) REF="${2:?--ref 값이 없어요}"; shift 2 ;; *) die "모르는 옵션: $1" ;; esac; done
     cd "$ROOT"
@@ -247,6 +316,6 @@ case "$cmd" in
     export DEPLOY_FLAGS
     run_remote deploy "$REL"
     ;;
-  -h|--help|help) sed -n '2,15p' "$0" ;;
-  *) die "모르는 명령: $cmd (setup · deploy · rollback · status)" ;;
+  -h|--help|help) sed -n '2,16p' "$0" ;;
+  *) die "모르는 명령: $cmd (setup · deploy · rollback · bl-turn · status)" ;;
 esac
