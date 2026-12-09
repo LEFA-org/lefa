@@ -9,6 +9,7 @@ import type { ColourIssue } from '@api/lib/parts/colour-choice';
 import { colourPanel } from '@api/lib/queries/part-colors';
 import { publicChecks } from '@api/lib/queries/part-checks';
 import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
+import { partImageMap } from '@api/lib/parts/part-images';
 import { buildReady, type BuildReady } from '@api/lib/parts/ready';
 import { postsForProject } from '@api/lib/queries/posts';
 import { bom, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
@@ -75,6 +76,7 @@ export async function load({ params, sp }: LoadArgs) {
   const colour = tab === 'parts' && parts && sel ? await colourPanel(viewerId, sel.id, parts.lines) : null;
   // 창작자가 확인하지 않은 부품 (PT07): 방문자에게는 결과(Unconfirmed · 못 찾음 · 창작자가 확인함)와 어림값만
   const checks = tab === 'parts' && parts ? await publicChecks(p.id, parts.lines) : null;
+  const partImages = tab === 'parts' && parts ? await partImageMap(parts.lines) : null; // 줄마다 부품 그림 (BrickLink 카탈로그)
   let threeD: { comments: Awaited<ReturnType<typeof threads>>; pins: ReturnType<typeof pinsFor> } | null = null;
   if (tab === '3d' && sel) {
     const comments = await threads(viewerId, 'project', p.id);
@@ -84,7 +86,7 @@ export async function load({ params, sp }: LoadArgs) {
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, guide: { ...guide, ...(await guideTab(viewerId, p, tab)) }, pinCount, topParts, sources,
-    build, log, discussion, comments, partsTab, colour, checks, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    build, log, discussion, comments, partsTab, colour, checks, partImages, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
   };

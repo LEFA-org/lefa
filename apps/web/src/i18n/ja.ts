@@ -108,3 +108,7 @@ Object.assign(ja, mediaSoon);
 // 3D 뷰어 테두리 (Edges)
 import { viewerEdges } from './ja/viewer-edges';
 Object.assign(ja, viewerEdges);
+
+// 부품 자세히 보기 (D8)
+import { partDetail } from './ja/part-detail';
+Object.assign(ja, partDetail);

@@ -51,7 +51,7 @@ export async function fxRates(source: Source, offline = false): Promise<Fx> {
     return row ? { rates: fullRates(row.rates), date: row.date, from: 'ecb' } : { rates: BUILTIN, date: null, from: 'builtin' };
   }
 }
-const money = (v: number, cur: Currency) => (cur === 'KRW' || cur === 'JPY' ? Math.round(v) : Math.round(v * 100) / 100);
+const money = (v: number, cur: Currency) => (cur === 'KRW' || cur === 'JPY' ? (v < 100 ? Math.round(v * 100) / 100 : Math.round(v)) : v < 1 ? Math.round(v * 1e4) / 1e4 : Math.round(v * 100) / 100); // 한 개에 1원 아래인 부품이 0으로 사라지지 않게 소수를 남긴다
 /** 저장된 시세(어느 통화든)를 계획의 통화로 */
 export function convertQuote(q: Quote, from: string, to: Currency, fx: Fx): Quote {
   if (from === to) return q;
@@ -97,7 +97,7 @@ export async function cachedMarket(source: Source, currency: Currency, items: st
 }
 
 /** 오늘(UTC) 한도 안이면 호출 하나를 센다 — 실제로 물을 때마다 (멈춰도 묻지 않은 것은 세지 않는다) */
-async function takeCall(source: Source): Promise<boolean> {
+export async function takeCall(source: Source): Promise<boolean> {
   if (source === 'fake') return true;
   const day = new Date().toISOString().slice(0, 10);
   await db.insert(marketCalls).values({ source, day, calls: 0 }).onConflictDoNothing();
