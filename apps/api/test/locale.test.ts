@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptedLocales, localeForCountry, pickLocale } from '../src/lib/locale';
+import { acceptedLocales, languageForCountry, localeForCountry, pickLocale } from '../src/lib/locale';
 
 describe('screen language', () => {
   it('uses the saved choice first', () => {
@@ -21,5 +21,10 @@ describe('screen language', () => {
     expect(pickLocale(null, 'en-US,en;q=0.9', 'KR')).toBe('en'); // 브라우저가 한국어를 안 적었다
     expect(pickLocale(null, 'en-US,ko;q=0.8', 'US')).toBe('en');
     expect(localeForCountry('KR')).toBe('ko'); expect(localeForCountry('US')).toBeNull(); expect(localeForCountry(null)).toBeNull();
+  });
+  it('sets the language from the country picked at signup: Korea Korean, Japan Japanese, every other country English', () => {
+    expect(languageForCountry('KR')).toBe('ko'); expect(languageForCountry('jp')).toBe('ja');
+    for (const c of ['US', 'GB', 'DE', 'FR', 'CN', 'BR', 'AU']) expect(languageForCountry(c)).toBe('en');
+    expect(languageForCountry(null)).toBe('en'); expect(languageForCountry('')).toBe('en');
   });
 });

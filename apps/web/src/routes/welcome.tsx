@@ -12,7 +12,7 @@ import { title } from '@/lib/meta';
 import { Alert, Button } from '@/ui';
 import { CAT_ICON } from '@/components/InterestPicker';
 import { COUNTRIES, flagOf, guessCountry } from '@api/lib/countries';
-import { localeForCountry } from '@api/lib/locale';
+import { languageForCountry } from '@api/lib/locale';
 import type { load } from '@api/loaders/welcome';
 import '@/styles/welcome.css';
 
@@ -48,8 +48,8 @@ export default function Welcome() {
   const shots = d.showcase.length ? d.showcase : [];
   const caption = shots[Math.max(0, step - 1) % Math.max(1, shots.length)]; // 핸들 단계(0)도 첫 사진부터
   const primary = step < 3 ? t('Continue') : role === 'builder' ? t('Start building') : t('Start exploring');
-  // 언어를 직접 고르지 않았다면, 한국 · 일본을 고른 사람은 그 언어로 이어 간다 (끝나고 화면이 다시 그려질 때 바뀐다)
-  const rememberLanguage = () => { try { const l = localeForCountry(country); if (l && !document.cookie.includes(`${LANG_COOKIE}=`)) document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`; } catch { /* 쿠키를 못 써도 괜찮다 */ } };
+  // 고른 나라가 화면 언어를 정한다: 한국 → 한국어, 일본 → 일본어, 나머지 나라는 영어 (끝나고 화면이 다시 그려질 때 바뀐다). 나라를 보이지 않기로 했으면(null) 지금 언어 그대로
+  const rememberLanguage = () => { try { if (country === null) return; document.cookie = `${LANG_COOKIE}=${languageForCountry(country)}; path=/; max-age=31536000; samesite=lax`; } catch { /* 쿠키를 못 써도 괜찮다 */ } };
   const go = () => { if (step === 2) rememberLanguage(); if (step < 3) setStep(step + 1); else void finish('save'); };
   const canGo = step === 0 ? handleOk : step === 1 ? !!role : true;
 

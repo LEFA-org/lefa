@@ -24,7 +24,7 @@ export function ProjectCard({ p, showStatus }: { p: ProjectCardData; showStatus?
       <SaveButton kind="project" id={p.id} saved={p.saved} overlay />
       <div className="lf-pcard__meta">
         <span className="lf-row" style={{ gap: 4, minWidth: 0 }}><CreatorLink c={p.owner} />{p.owner.founding && <FoundingIcon />}</span>
-        {p.category && <span className="lf-caption">{p.category}</span>}
+        {p.category && <span className="lf-caption">{t(p.category)}</span>}
       </div>
     </article>
   );

@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { ChevronRight, FlaskConical, Minus, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { krw } from '@api/lib/commerce/pricing';
@@ -41,8 +42,9 @@ export function ago(d: Date): string {
 
 /** 화면 위 경로: 앞의 것은 링크, 마지막은 지금 화면 */
 export function Crumbs({ items }: { items: [string, string?][] }) {
+  const t = useT();
   return (
-    <nav className="lf-cm-crumbs" aria-label="Breadcrumb">
+    <nav className="lf-cm-crumbs" aria-label={t('Breadcrumb')}>
       <ol>{items.map(([label, href], i) => (
         <li key={i}>{i > 0 && <ChevronRight size={14} aria-hidden />}{href && i < items.length - 1 ? <Link href={href}>{label}</Link> : <span aria-current={i === items.length - 1 ? 'page' : undefined}>{label}</span>}</li>
       ))}</ol>

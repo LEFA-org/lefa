@@ -6,6 +6,9 @@ const isLocale = (v: string): v is Locale => (LOCALES as readonly string[]).incl
 /** 이 나라에서 쓰는 언어 (없으면 null) */
 export const localeForCountry = (country: string | null | undefined): Locale | null => ({ KR: 'ko', JP: 'ja' } as Record<string, Locale>)[(country ?? '').toUpperCase()] ?? null;
 
+/** 가입에서 고른 나라의 화면 언어: 한국이면 한국어, 일본이면 일본어, 나머지는 모두 영어 */
+export const languageForCountry = (country: string | null | undefined): Locale => localeForCountry(country) ?? 'en';
+
 /** Accept-Language를 q 값 순(같으면 적힌 순)으로, 우리가 지원하는 언어만 */
 export function acceptedLocales(acceptLanguage: string | null | undefined): Locale[] {
   const out: { l: Locale; q: number; i: number }[] = [];
