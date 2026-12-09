@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import { brandPresets, mediaProjectAssets } from '@lefa/db';
 import { isUuid } from './analytics-events';
+import { contentError } from './content-filter';
 import { db } from './db';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveMedia } from './media';
@@ -53,9 +54,13 @@ export async function getBrand(userId: string, id: unknown, x: Exec = db): Promi
 function cleanInput(input: BrandInput | null | undefined): { name: string; data: BrandData } | BrandError {
   const name = cleanBrandName(input?.name);
   if (!name) return { error: BRAND_NAME_ERROR, code: 'BAD_INPUT', field: 'name' };
+  const rude = contentError(name);
+  if (rude) return { error: rude, code: 'BAD_INPUT', field: 'name' };
   const v = validateBrandData(input?.data);
   if (!v.ok) return { error: v.issues[0]!.error, code: 'BAD_INPUT', field: v.issues[0]!.field };
-  return { name, data: v.data };
+  const rudeText = contentError(v.data.handle, v.data.outro); // 영상 끝에 보이는 줄
+  if (rudeText) return { error: rudeText, code: 'BAD_INPUT', field: v.data.handle && contentError(v.data.handle) ? 'handle' : 'outro' };
+    return { name, data: v.data };
 }
 
 /** 폼의 'logo' 파일 (없으면 null): 사진 규칙(확장자 · MIME · 크기)부터 본다 */

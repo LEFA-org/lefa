@@ -108,7 +108,7 @@ function CommentItem({ c, pinHref, onPin, onReply, authorId, canResolve, noPin }
         </div>
         {editing
           ? <Composer initial={c.body} placeholder={t('Edit comment')} autoFocus submitLabel={t('Save')} onCancel={() => setEditing(false)}
-              onSubmit={async (b) => { const r = await editComment(c.id, b); if (!r.ok) { toast({ title: r.error ?? t('Could not save'), tone: 'danger' }); return false; } setEditing(false); router.refresh(); return true; }} />
+              onSubmit={async (b) => { const r = await editComment(c.id, b); if (!r.ok) { toast({ title: r.error ? t(r.error) : t('Could not save'), tone: 'danger' }); return false; } setEditing(false); router.refresh(); return true; }} />
           : <p className="lf-comment__body">{c.body}</p>}
         {c.hidden && <p className="lf-caption lf-comment__hidden">{t('Hidden by Lefa — {reason}. Only you can see this comment.', { reason: t(c.hidden.reason) })}{c.hidden.message ? ` “${c.hidden.message}”` : ''}</p>}
         {a && !editing && !noPin && (
@@ -170,7 +170,7 @@ function usePost(target: Target) {
   const router = useRouter(); const prompt = useLoginPrompt(); const { toast } = useToast(); const t = useT();
   return async (body: string, parentId?: string) => {
     const r = await addComment(target.kind, target.id, body, parentId);
-    if (!r.ok) { if (r.needLogin) prompt('comment'); else toast({ title: r.error ?? t('Could not post'), tone: 'danger' }); return false; }
+    if (!r.ok) { if (r.needLogin) prompt('comment'); else toast({ title: r.error ? t(r.error) : t('Could not post'), tone: 'danger' }); return false; }
     router.refresh(); return true;
   };
 }

@@ -16,6 +16,7 @@ import { AI_RULES } from '@api/lib/ai/suggest';
 import { saveLink } from '@api/lib/project-links';
 import { uniqueSlug } from '@api/lib/projects';
 import { revalidatePath } from '@api/request';
+import { contentError } from '@api/lib/content-filter';
 
 export type ImportResult = { ok?: boolean; error?: string; message?: string; id?: string; added?: number; skipped?: string[]; group?: string; field?: 'source' } | undefined;
 type Source = 'instagram' | 'files';
@@ -33,6 +34,8 @@ export async function createImport(source: Source, title: string, targetProjectI
   if (!v) return { error: 'Log in first.' };
   if (!['instagram', 'files'].includes(source)) return { error: 'This source isn’t supported. Choose Instagram or Photos.' };
   if (await rateLimited(`import:${v.id}`, ...LIMITS.importsPerUser)) return { error: SLOW_DOWN };
+  const rude = contentError(title);
+  if (rude) return { error: rude };
   let target: string | null = null;
   if (targetProjectId) {
     const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, targetProjectId), eq(projects.ownerId, v.id)));
@@ -129,6 +132,10 @@ export async function saveOrganization(jobId: string, groups: GroupInput[], excl
   if (!o) return { error: 'This import was deleted, or it isn’t yours. Start a new import.' };
   const valid = groups.filter((g) => g.items.length);
   if (!valid.length) return { error: 'Make at least one group.' };
+  // 묶음 이름: 이미 저장된 이름은 그대로 두고, 새로 짓거나 고친 이름만 본다
+  const saved = new Map((await db.select({ id: importGroups.id, title: importGroups.title }).from(importGroups).where(eq(importGroups.jobId, jobId))).map((g) => [g.id, g.title]));
+  const rude = contentError(...valid.map((g) => (saved.get(g.id) === g.title.trim().slice(0, 120) ? null : g.title)));
+  if (rude) return { error: rude };
   const mine = new Set((await db.select({ id: importItems.id }).from(importItems).where(eq(importItems.jobId, jobId))).map((r) => r.id));
   const owned = valid.filter((g) => g.mode === 'existing' && g.targetProjectId);
   if (owned.length) {
@@ -174,6 +181,9 @@ export async function createDrafts(jobId: string, review: ReviewInput[], rightsC
   }
   const room = await roomProblem(jobId, o.v.id);
   if (room) return { error: room };
+  // 검토 화면의 제목 · 설명 · 분류 · 태그 (가져온 글은 사용자가 이 화면에서 확인하고 고친다)
+  const rude = contentError(...review.flatMap((r) => [r.title, r.description, r.category, ...(Array.isArray(r.tags) ? r.tags : [])]));
+  if (rude) return { error: rude };
   for (const r of review) {
     await db.update(importGroups).set({ title: r.title.trim().slice(0, 120) || 'Untitled creation', description: r.description.slice(0, 10_000), category: r.category.slice(0, 40),
       tags: [...new Set(r.tags.map((t) => t.toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 12) })
@@ -291,6 +301,8 @@ export async function importLink(raw: string, projectId: string | null, title?: 
     let id = projectId;
     if (!id) {
       const name = (title?.trim() || c.title || linkLabel(c.info.url, '')).slice(0, 120);
+      const rude = title?.trim() ? contentError(name) : null; // 직접 쓴 제목만 (링크 제목은 공개할 때 본다)
+      if (rude) throw new Error(rude);
       const [p] = await tx.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, name), title: name, kind: 'showcase', status: 'draft', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
       id = p!.id;
     }

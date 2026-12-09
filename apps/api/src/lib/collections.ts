@@ -3,6 +3,7 @@
 // - 컬렉션에 넣으면 저장도 된다. 저장을 풀면 내 모든 컬렉션에서 빠진다. 컬렉션을 지워도 저장은 그대로
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { collectionItems, collections, profiles, saves } from '@lefa/db';
+import { contentError } from './content-filter';
 import { db } from './db';
 import { liveCover } from './published-media';
 import { galleryProjects } from './queries/projects';
@@ -46,6 +47,8 @@ const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\
 export async function createCollection(ownerId: string, input: { name?: unknown; description?: unknown; visibility?: unknown }): Promise<{ id: string } | { error: string }> {
   const name = clean(input.name, COLLECTION_LIMITS.name);
   if (!name) return { error: 'Give the collection a name.' };
+  const rude = contentError(name, clean(input.description, COLLECTION_LIMITS.description));
+  if (rude) return { error: rude };
   const [{ n }] = await db.execute(sql`select count(*)::int as n from collections where owner_id = ${ownerId}`) as unknown as [{ n: number }];
   if (n >= COLLECTION_LIMITS.perUser) return { error: `You can have up to ${COLLECTION_LIMITS.perUser} collections.` };
   const [c] = await db.insert(collections).values({ ownerId, name, description: clean(input.description, COLLECTION_LIMITS.description), visibility: input.visibility === 'public' ? 'public' : 'private' }).returning({ id: collections.id });
@@ -55,8 +58,10 @@ export async function createCollection(ownerId: string, input: { name?: unknown;
 export async function updateCollection(ownerId: string, id: string, input: { name?: unknown; description?: unknown; visibility?: unknown }): Promise<{ ok: true } | { error: string }> {
   if (!isUuid(id)) return { error: 'That collection is gone.' };
   const set: Partial<typeof collections.$inferInsert> = { updatedAt: new Date() };
-  if (input.name !== undefined) { const name = clean(input.name, COLLECTION_LIMITS.name); if (!name) return { error: 'Give the collection a name.' }; set.name = name; }
-  if (input.description !== undefined) set.description = clean(input.description, COLLECTION_LIMITS.description);
+  // 부적절한 말: 고친 칸만 본다 (예전 이름 · 설명을 그대로 두고 저장하는 것은 막지 않는다)
+  const [old] = await db.select({ name: collections.name, description: collections.description }).from(collections).where(and(eq(collections.id, id), eq(collections.ownerId, ownerId)));
+  if (input.name !== undefined) { const name = clean(input.name, COLLECTION_LIMITS.name); if (!name) return { error: 'Give the collection a name.' }; if (name !== old?.name) { const rude = contentError(name); if (rude) return { error: rude }; } set.name = name; }
+  if (input.description !== undefined) { set.description = clean(input.description, COLLECTION_LIMITS.description); if (set.description !== old?.description) { const rude = contentError(set.description); if (rude) return { error: rude }; } }
   if (input.visibility !== undefined) set.visibility = input.visibility === 'public' ? 'public' : 'private';
   const r = await db.update(collections).set(set).where(and(eq(collections.id, id), eq(collections.ownerId, ownerId))).returning({ id: collections.id });
   return r.length ? { ok: true } : { error: 'That collection is gone.' };

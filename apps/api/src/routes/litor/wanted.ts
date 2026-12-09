@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { db } from '@api/lib/db';
+import { contentError } from '@api/lib/content-filter';
 import { createWantedList, wantedPage, type WantedLine } from '@api/lib/wanted';
 import { authed, json, problem } from './auth';
 import { jsonBody, ownedProject } from './owned';
@@ -48,6 +49,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!rv) return problem(404, `This project has no v${b!.revision}.`);
     revisionId = rv.id; label = ` (v${b!.revision})`;
   }
+  const rude = contentError(nameOf(b!));
+  if (rude) return problem(400, rude);
   const name = nameOf(b!) || `${p.title} — parts${label}`;
   const listId = await createWantedList(user, { name, projectId: id, revisionId }, lines);
   return json({ wanted: { id: listId, url: wantedPage(listId) } }, 201);
@@ -64,6 +67,8 @@ export async function STANDALONE(req: Request) {
   const lines = readLines(b);
   if (lines instanceof Response) return lines;
   if (b!.revision !== undefined && b!.revision !== null) return problem(400, 'A list without a project has no revision. Use /projects/:id/wanted for a project’s version.');
+  const rude = contentError(nameOf(b!));
+  if (rude) return problem(400, rude);
   const name = nameOf(b!) || 'Parts from Litor';
   const listId = await createWantedList(user, { name }, lines);
   return json({ wanted: { id: listId, url: wantedPage(listId) } }, 201);

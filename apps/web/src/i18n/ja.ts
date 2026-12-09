@@ -112,3 +112,7 @@ Object.assign(ja, viewerEdges);
 // 부품 자세히 보기 (D8)
 import { partDetail } from './ja/part-detail';
 Object.assign(ja, partDetail);
+
+// 부적절한 말 검사
+import { contentFilter } from './ja/content-filter';
+Object.assign(ja, contentFilter);

@@ -37,7 +37,7 @@ export default function ImportSource() {
   async function ensureJob(title: string): Promise<string | null> {
     if (jobId) return jobId;
     const r = await createImport(provider, title, target?.id ?? null);
-    if (!r?.id) { setError(r?.error ?? t('Couldn’t start the import.')); return null; }
+    if (!r?.id) { setError(r?.error ? t(r.error) : t('Couldn’t start the import.')); return null; }
     setJobId(r.id); return r.id;
   }
 

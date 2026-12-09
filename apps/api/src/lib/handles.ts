@@ -3,6 +3,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { profiles } from '@lefa/db';
 import { db } from './db';
 import { cleanHandle, handleProblem } from './handle-rules';
+import { nameError } from './content-filter';
 export { cleanHandle, handleBase, handleProblem, HANDLE_RULE } from './handle-rules';
 
 export async function handleTaken(h: string, exceptUserId?: string): Promise<boolean> {
@@ -24,13 +25,17 @@ export async function checkHandle(raw: unknown, exceptUserId?: string): Promise<
   const bad = handleProblem(handle);
   // 예약어는 새로 고르는 것만 막는다 — 예약하기 전부터 그 핸들을 가진 계정(공식 계정 등)은 프로필을 저장해도 그대로 둔다
   if (bad && !(exceptUserId && await ownsHandle(handle, exceptUserId))) return { ok: false, error: bad };
+  // 부적절한 말 (이름용 엄격 검사): 새로 고르는 핸들만 — 이미 그 핸들을 가진 계정은 프로필을 저장해도 그대로 둔다
+  const rude = nameError(handle);
+  if (rude && !(exceptUserId && await ownsHandle(handle, exceptUserId))) return { ok: false, error: rude };
   if (await handleTaken(handle, exceptUserId)) return { ok: false, error: `@${handle} is taken.`, suggestion: await freeHandle(handle, exceptUserId) };
   return { ok: true, handle };
 }
 
 /** 비어 있는 핸들 하나: base, base2, base3 … (규칙에 맞게 다듬고, 끝내 못 찾으면 무작위 숫자) */
 export async function freeHandle(base: string, exceptUserId?: string): Promise<string> {
-  const stem = (cleanHandle(base).replace(/[^a-z0-9_]/g, '') || 'builder').padEnd(3, '0').slice(0, 24);
+  const cleaned = (cleanHandle(base).replace(/[^a-z0-9_]/g, '') || 'builder').padEnd(3, '0').slice(0, 24);
+  const stem = nameError(cleaned) ? 'builder' : cleaned; // 부적절한 말이 든 이름에서는 핸들을 짐작해 채우지 않는다
   for (let n = 1; n <= 30; n++) {
     const h = n === 1 ? stem : `${stem}${n}`;
     if (!handleProblem(h) && !(await handleTaken(h, exceptUserId))) return h;

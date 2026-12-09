@@ -18,6 +18,7 @@ import { projectListed } from '@api/lib/visibility';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
 import { dismissRefusedSync } from '@api/lib/refused-syncs';
 import { checkHandle, cleanHandle, isHandleConflict } from '@api/lib/handles';
+import { contentError, nameError } from '@api/lib/content-filter';
 import { createConnectCode, createToken, deviceName, litorTokenName, pkceChallenge } from '@api/lib/tokens';
 
 export type SettingsState = { ok?: boolean; error?: string; message?: string; token?: string } | undefined;
@@ -32,18 +33,26 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   const displayName = str(form, 'displayName', 60);
   const handle = cleanHandle(form.get('handle'));
   if (!displayName) return { error: 'Enter your name.' };
+  // 부적절한 말 검사: 고친 칸만 본다 (예전에 저장된 값을 그대로 두고 저장하는 것은 막지 않는다). 핸들은 checkHandle이 본다
+  const [old] = await db.select({ displayName: profiles.displayName, bio: profiles.bio, links: profiles.links }).from(profiles).where(eq(profiles.userId, v.id));
+  const bio = str(form, 'bio', 300);
+  const rude = (displayName !== old?.displayName ? nameError(displayName) : null) ?? (bio !== old?.bio ? contentError(bio) : null);
+  if (rude) return { error: rude };
   if (handle) {
     const c = await checkHandle(handle, v.id);
     if (!c.ok) return { error: c.error };
   }
   // 나라 · 지역은 목록에서 (예전 글 위치는 저장하면 지운다)
-  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio: str(form, 'bio', 300), country: cleanCountry(form.get('country')), location: '' };
+  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio, country: cleanCountry(form.get('country')), location: '' };
   // 링크 (S1 · PTF-03): 줄마다 종류 · 이름 · 주소, 보낸 순서대로. 예전 화면이 보내는 한 칸짜리 'links'(줄바꿈으로 나눈 주소)도 받는다
   const rows = form.get('linksSent') ? form.getAll('linkUrl').map((url, i) => ({ url, kind: form.getAll('linkKind')[i], label: form.getAll('linkLabel')[i] }))
     : form.has('links') ? str(form, 'links', 1000).split(/\s*[\n,]\s*/).filter(Boolean).map((url) => ({ url })) : null;
   if (rows) {
     const c = checkProfileLinks(rows);
     if (!c.ok) return { error: c.error }; // 어느 줄인지는 편집 화면이 같은 규칙(link-policy)으로 먼저 알려 준다
+    const had = new Set((old?.links ?? []).map((l) => l.label));
+    const rudeLabel = contentError(...c.links.filter((l) => !had.has(l.label)).map((l) => l.label));
+    if (rudeLabel) return { error: rudeLabel };
     values.links = c.links;
   }
   const avatar = form.get('avatar');

@@ -4,6 +4,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { buildRecordMedia, buildRecords, media, notifications, type ProjectPermissions } from '@lefa/db';
 import { visibleTarget } from '../access';
+import { contentError } from '../content-filter';
 import { db } from '../db';
 import { LIMITS, rateLimited, SLOW_DOWN } from '../limits';
 import { checkImage, storeImage } from '../media';
@@ -30,6 +31,8 @@ export async function saveBuild(userId: string, input: BuildInput): Promise<Buil
   if (input.isPublic && pr?.permissions.allowBuilds === false) return { ok: false, error: 'The creator asks to be asked first, so this record can only stay private.' };
   const review = (input.review ?? '').trim();
   if (review.length > MAX_BUILD_REVIEW) return { ok: false, error: `Keep the review under ${MAX_BUILD_REVIEW.toLocaleString('en')} characters.` };
+  const rude = contentError(review);
+  if (rude) return { ok: false, error: rude };
 
   // 만든 버전: 남에게 공개된 버전 중에서 (없으면 현재 버전, 모델이 없는 프로젝트는 없음)
   const [rv] = await db.execute(sql`select rv.id from revisions rv join projects pr on pr.id = rv.project_id

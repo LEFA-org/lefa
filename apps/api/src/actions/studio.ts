@@ -23,6 +23,7 @@ import { repoRoot } from '@api/lib/env';
 import { SAMPLE_TAG } from '@api/lib/getting-started';
 import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
+import { contentError } from '@api/lib/content-filter';
 import { recordEvent } from '@api/lib/analytics-events';
 import type { ProjectVisibility } from '@api/lib/view';
 import { MEDIA_LAB_ORIGIN } from '@api/lib/visibility';
@@ -48,6 +49,8 @@ export async function createProject(_: ActionState, form: FormData): Promise<Act
   const v = await me();
   const title = str(form, 'title', 120);
   if (!title) return { error: 'Give your project a title.' };
+  const rude = contentError(title, str(form, 'description'), str(form, 'category', 40), str(form, 'tags'));
+  if (rude) return { error: rude };
   const [p] = await db.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, title), title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
   // 3D 파일부터 시작했으면 (Studio 첫 화면 · Create 메뉴) 바로 Showcase 탭으로 — 거기서 올린다
@@ -75,6 +78,11 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   if (!p) return { error: 'Project not found.' };
   const title = str(form, 'title', 120);
   if (!title) return { error: 'Give your project a title.' };
+  // 부적절한 말: 고친 칸만 본다 (예전 글을 그대로 두고 다른 것을 저장하는 것은 막지 않는다)
+  const description = str(form, 'description'); const category = str(form, 'category', 40); const tags = tagsOf(str(form, 'tags'));
+  const sameTags = tags.length === p.tags.length && tags.every((t, i) => t === p.tags[i]);
+  const rude = contentError(title !== p.title ? title : null, description !== p.description ? description : null, category !== p.category ? category : null, sameTags ? null : str(form, 'tags'));
+  if (rude) return { error: rude };
   const who = (k: string) => (['everyone', 'followers', 'nobody'].includes(String(form.get(k))) ? String(form.get(k)) : 'everyone') as ProjectPermissions['viewModel'];
   const permissions: ProjectPermissions = {
     viewModel: who('viewModel'), viewParts: who('viewParts'), sourceFile: form.get('sourceFile') === 'everyone' ? 'everyone' : 'not_shared', allowDownloads: form.get('allowDownloads') === 'on',
@@ -92,7 +100,7 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   if (speed === 'slow' || speed === 'medium' || speed === 'fast') showcase.speed = speed;
   if (bg === 'studio_light' || bg === 'studio_dark' || bg === 'transparent') showcase.background = bg;
   if (edges !== null) showcase.edges = edges;
-  await db.update(projects).set({ title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
+  await db.update(projects).set({ title, description, category, tags,
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, showcase, updatedAt: new Date() }).where(eq(projects.id, id));
   if (rights && !p.rights) await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
@@ -110,6 +118,9 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   // Media Lab에 올린 모델 파일을 담는 숨은 작품은 공개할 수 없다 (DB CHECK projects_media_lab_unpublished도 막는다)
   if (status === 'published' && p.origin === MEDIA_LAB_ORIGIN) return { error: 'This model was uploaded for a Media Lab video and can’t be published. To share it, add it to a new work in Studio.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
+  // 가져오기 · Litor로 만든 초안은 글을 고치지 않고도 공개할 수 있으니, 공개하는 순간에 한 번 더 본다
+  const rudePublic = status === 'published' && p.status !== 'published' ? contentError(p.title, p.description, p.category, p.tags.join(' ')) : null;
+  if (rudePublic) return { error: rudePublic };
   // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
   if (status === 'published' && !p.rights && !p.publishedAt) {
     if (!confirmRights) return { error: 'Open the work and press Publish to confirm that you made it or have the right to share it.' };
@@ -323,6 +334,8 @@ export async function uploadModel(id: string, _: ActionState, form: FormData): P
   if (!(file instanceof File) || !file.size) return { error: 'Choose a model file.' };
   if (!MODEL_EXT.test(file.name)) return { error: 'Use a Studio (.io), LDraw (.ldr, .mpd) or Litor (.litor) file.' };
   if (file.size > MAX_MODEL) return { error: 'Model files can be up to 64 MB.' };
+  const rude = contentError(str(form, 'label', 120)); // 버전 이름
+  if (rude) return { error: rude };
   const blocked = await uploadBlocked(v.id);
   if (blocked) return { error: blocked };
   const rv = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: str(form, 'label', 120), source: 'web_upload', progress: { stage: 'parse', pct: 0, at: new Date().toISOString() }, job: { makeCurrent: form.get('makeCurrent') === 'on' } });
@@ -393,6 +406,10 @@ export async function savePost(postId: string | null, _: ActionState, form: Form
   const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0).slice(0, 10);
   const keep = form.getAll('keep').map(String);
   if (!body && !files.length && !keep.length && !revisionId) return { error: 'Write something, or add a photo or a 3D model.' };
+  // 부적절한 말: 새 글 · 고친 글 · 가져온 초안을 공개할 때는 본문을 본다 (고치지 않은 예전 글은 그대로)
+  const before = postId ? (await db.select({ body: posts.body, visibility: posts.visibility }).from(posts).where(and(eq(posts.id, postId), eq(posts.authorId, v.id))))[0] : undefined;
+  const rude = before && before.body === body && !(before.visibility === 'draft' && visibility !== 'draft') ? null : contentError(body);
+  if (rude) return { error: rude };
   // 3D 프리셋: 기본 시점 · 포스터 · 배경 · 3D 댓글 · 부품 정보
   let preset: ThreeDPreset | null = null;
   if (revisionId) {

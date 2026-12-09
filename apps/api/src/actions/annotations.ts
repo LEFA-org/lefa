@@ -5,6 +5,7 @@ import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { setPinStatus } from '@api/lib/feedback';
 import { revisionAccess } from '@api/lib/queries/revisions';
+import { contentError } from '@api/lib/content-filter';
 
 type Vec3 = [number, number, number];
 export type AnnotationInput = {
@@ -29,6 +30,8 @@ export async function addAnnotation(input: AnnotationInput): Promise<AnnotationR
   if (!v) return { ok: false, needLogin: true };
   const text = input.body.trim();
   if (!text) return { ok: false, error: 'Write something first.' };
+  const rude = contentError(text);
+  if (rude) return { ok: false, error: rude };
   if ((input.partId !== null && !/^[0-9]{1,20}$/.test(input.partId)) || !finite(input.localPoint, 3) || (input.localNormal && !finite(input.localNormal, 3)) || !finite(input.camera?.position, 3) || !finite(input.camera?.target, 3))
     return { ok: false, error: 'That spot could not be saved. Try clicking the part again.' };
   const access = await revisionAccess(v.id, input.revisionId);

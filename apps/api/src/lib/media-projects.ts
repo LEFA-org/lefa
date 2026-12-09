@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, mediaProjectAssets, mediaProjects, projects, type RevisionUnmatched } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { recordMedia } from './media-events';
+import { contentError } from './content-filter';
 import { db } from './db';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { saveAudio, saveMedia } from './media';
@@ -283,6 +284,8 @@ async function removeHiddenWorks(userId: string, ids: string[]) {
 export async function createProject(userId: string, raw: CreateInput, files?: FormData | null): Promise<ProjectResult<{ id: string; warnings: string[] }>> {
   const c = cleanCreate(raw);
   if ('error' in c) return { error: c.error, code: 'BAD_INPUT' };
+  const rude = contentError(c.input.title);
+  if (rude) return { error: rude, code: 'BAD_INPUT' };
   if (await projectsFull(userId, db)) return PROJECTS_LIMIT; // 사진을 올리기 전에 먼저
   const i = c.input;
   const preset = i.brandId ? await getBrand(userId, i.brandId) : null; // 내 프리셋만 (파일을 받기 전에 먼저)
@@ -379,6 +382,8 @@ async function guardedUpdate(userId: string, id: unknown, expected: unknown, set
 export async function renameProject(userId: string, id: unknown, title: unknown, expected: unknown) {
   const t = cleanTitle(title);
   if (!t) return { error: 'Give the project a name (up to 120 characters).', code: 'BAD_INPUT' } as ProjectError;
+  const rude = contentError(t);
+  if (rude) return { error: rude, code: 'BAD_INPUT' } as ProjectError;
   return guardedUpdate(userId, id, expected, sql`title = ${t}`);
 }
 

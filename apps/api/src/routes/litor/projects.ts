@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, projects, revisions } from '@lefa/db';
 import { setCurrentRevision } from '@lefa/pipeline';
 import { audit } from '@api/lib/moderation';
+import { contentError } from '@api/lib/content-filter';
 import { db } from '@api/lib/db';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { publishMedia } from '@api/lib/published-media';
@@ -10,6 +11,7 @@ import { listProjects, ownProject, projectOf } from './shape';
 
 type Ctx = { params: Promise<{ id: string }> };
 const body = (req: Request) => req.json().then((b: unknown) => (b && typeof b === 'object' && !Array.isArray(b) ? b as Record<string, unknown> : null)).catch(() => null);
+const publishNote = (b: Record<string, unknown>) => { const n = (b.publish as Record<string, unknown> | null | undefined)?.note; return typeof n === 'string' ? n.trim().slice(0, 120) : null; };
 const titleOf = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 120) : '');
 
 // GET /api/litor/v1/projects — 내 프로젝트, 최근에 바뀐 것부터 (Litor에서 올릴 곳을 고를 때)
@@ -26,6 +28,8 @@ export async function POST(req: Request) {
   const b = await body(req);
   const title = titleOf(b?.title);
   if (!title) return problem(400, 'Give your project a title.');
+  const rude = contentError(title);
+  if (rude) return problem(400, rude);
   const [p] = await db.insert(projects).values({ ownerId: user, slug: await uniqueSlug(user, title), title, kind: 'showcase', status: 'draft', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
   return json({ project: await projectOf(user, p!.id) }, 201);
 }
@@ -51,6 +55,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!b) return problem(400, 'Send a JSON object.');
   const title = b.title === undefined ? null : titleOf(b.title);
   if (title === '') return problem(400, 'Give your project a title.');
+  const rude = contentError(title !== p.title ? title : null, publishNote(b));
+  if (rude) return problem(400, rude);
 
   let publish: { revision: typeof revisions.$inferSelect; visibility: 'public' | 'private'; note: string } | null = null;
   if (b.publish !== undefined) {

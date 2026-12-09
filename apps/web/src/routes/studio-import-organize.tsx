@@ -151,7 +151,7 @@ function Organize() {
       const cover = g.mode === 'project' ? g.items.find((x) => x.id === g.coverId) : undefined;
       return { id: g.id, title: g.title, mode: g.mode, targetProjectId: g.targetProjectId, coverKey: cover ? byId.get(cover.id)?.media[0]?.key ?? null : null, items: g.items };
     }), [...excluded]);
-    if (r?.error) { setError(r.error); setBusy(false); return; }
+    if (r?.error) { setError(t(r.error)); setBusy(false); return; }
     router.push(`/studio/import/${job.id}/review`);
   }
   async function suggest() {

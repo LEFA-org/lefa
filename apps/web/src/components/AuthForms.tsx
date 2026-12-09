@@ -5,7 +5,7 @@ import { appealSuspension, login, requestReset, resetPassword, signup, type Form
 import { AppealDialog } from '@/components/Moderation';
 import { useT } from '@/lib/i18n';
 
-const errorBox = (s: FormState) => s?.error ? <Alert tone="danger" title={s.error} /> : null;
+const errorBox = (s: FormState, t: (s: string) => string) => s?.error ? <Alert tone="danger" title={t(s.error)} /> : null;
 
 /** 정지된 계정 (Figma MOD06): 로그인 대신 사유 · 기간과 이의 제기 */
 function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormState>['suspended']>; email: string; password: string }) {
@@ -30,7 +30,7 @@ export function LoginForm({ next, email }: { next: string; email?: string }) {
   if (state?.suspended) return <Suspended s={state.suspended} email={state.fields?.email ?? ''} password={pw} />;
   return (
     <form action={action} className="lf-stack" noValidate>
-      {errorBox(state)}
+      {errorBox(state, t)}
       <input type="hidden" name="next" value={next} />
       <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email ?? email} required size="lg" /></Field>
       <Field label={t('Password')}><Input name="password" type="password" autoComplete="current-password" required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
@@ -51,7 +51,7 @@ export function SignupForm({ next, utm = {} }: { next: string; utm?: Record<stri
   const mail = state?.fields?.email ? `email=${encodeURIComponent(state.fields.email)}` : '';
   return (
     <form action={action} className="lf-stack" noValidate>
-      {errorBox(state)}
+      {errorBox(state, t)}
       {state?.signin && (
         <div className="lf-row" style={{ gap: 16 }}>
           <Link className="lf-link" href={`/login?next=${encodeURIComponent(next)}${mail && `&${mail}`}`}>{t('Log in')}</Link>
@@ -76,7 +76,7 @@ export function ResetRequestForm({ email }: { email?: string }) {
   const [state, action, pending] = useActionState(requestReset, undefined); const t = useT();
   return (
     <form action={action} className="lf-stack" noValidate>
-      {errorBox(state)}
+      {errorBox(state, t)}
       <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={email} required size="lg" /></Field>
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Send reset link')}</Button>
     </form>
@@ -87,7 +87,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState(resetPassword, undefined); const t = useT();
   return (
     <form action={action} className="lf-stack" noValidate>
-      {errorBox(state)}
+      {errorBox(state, t)}
       <input type="hidden" name="token" value={token} />
       <Field label={t('New password')} helper={t('At least 8 characters, including a number')}><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Set password')}</Button>
