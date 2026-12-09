@@ -11,6 +11,7 @@ import { useRoot } from '@/lib/root';
 import { MEDIA_TEMPLATE_PURPOSES, type MediaTemplatePurpose } from '@api/lib/media-templates-public';
 import type { load } from '@api/loaders/tools-media-templates';
 
+export { ToolsMediaError as ErrorBoundary } from '@/components/media/ToolsMediaError'; // MEDIA_LAB=0이면 준비 중 안내
 export const loader = apiLoader<typeof load>('tools-media-templates');
 export const meta = () => title('Media Lab templates', { description: 'Video templates for showing a brick build, sorted by purpose: showcase, build steps, instructions and technical details.' });
 

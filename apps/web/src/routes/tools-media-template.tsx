@@ -12,6 +12,7 @@ import { useRoot } from '@/lib/root';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import type { load } from '@api/loaders/tools-media-template';
 
+export { ToolsMediaError as ErrorBoundary } from '@/components/media/ToolsMediaError'; // MEDIA_LAB=0이면 준비 중 안내
 export const loader = apiLoader<typeof load>('tools-media-template');
 export const meta = ({ loaderData: data }: { loaderData?: Awaited<ReturnType<typeof load>> }) =>
   title(data ? `${data.template.name} · Media Lab` : 'Media Lab', { description: data?.template.description });

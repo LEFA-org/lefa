@@ -18,6 +18,7 @@ import type { MediaKind } from '@api/lib/media-config';
 import { outputSize, turntable } from '@api/lib/media-layout';
 import type { load } from '@api/loaders/tools-media-try';
 
+export { ToolsMediaError as ErrorBoundary } from '@/components/media/ToolsMediaError'; // MEDIA_LAB=0이면 준비 중 안내
 export const loader = apiLoader<typeof load>('tools-media-try');
 export const meta = () => title('Try Media Lab', { description: 'Try Media Lab with a sample build — no account needed.' });
 

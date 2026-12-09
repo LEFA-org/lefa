@@ -103,3 +103,6 @@ Object.assign(ko, mediaD5Gallery);
 
 // 'Media Lab' 문구 — 편집기 위 이동 경로 · 미디어 소개 · 운영 지표에서 한국어로 부른다
 Object.assign(ko, { 'Media Lab': '미디어 랩' });
+
+import { mediaSoon } from './ko/media-soon';
+Object.assign(ko, mediaSoon);
