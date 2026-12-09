@@ -1,10 +1,10 @@
 // 휴대폰(390 × 844)에서 깨지는 화면 찾기: 사이트와 Studio · 설정의 주요 화면을 돌면서
 //  ① 가로 스크롤이 생기는지 ② 글이 한 글자 폭으로 눌린 칸(좁은 칸에 긴 글이 세로로 쌓임)이 있는지 ③ 오른쪽 화면 밖으로 삐져나온 것이 있는지를 뽑는다
-// 스크롤 상자 안(가로 탭 · 표 · 캐러셀)과 숨은 것(닫힌 서랍)은 센 곳에서 뺀다
+// 스크롤 상자 안(가로 탭 · 표 · 캐러셀)과 숨은 것(닫힌 서랍)은 센 곳에서 뺀다. 다만 표 칸은 스크롤 상자 안이어도 센다(findSqueezed): 살 것 표가 "수량"을 한 글자씩 쌓고도 지나갔던 자리
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { editorTab, publishProject } from '../lib.mjs';
+import { editorTab, findSqueezed, publishProject } from '../lib.mjs';
 
 const LDR = ['0 Mobile sweep', '0 Name: mobile-sweep.ldr', '0 Author: e2e', '', '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3004.dat', '1 1 40 0 0 1 0 0 0 1 0 0 0 1 3022.dat', ''].join('\n');
 
@@ -75,7 +75,7 @@ export default {
           await m.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 30000 }).catch(() => m.waitForTimeout(1500));
           await m.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 15000 }).catch(() => {});
           await m.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, { timeout: 5000 }).catch(() => {});
-          const f = await m.evaluate(probe);
+          const f = [...await m.evaluate(probe), ...await m.evaluate(findSqueezed)];
           if (f.length) { bad.push(`[${label} · ${width}px · ${lang}] ${path}\n    ${f.join('\n    ')}`); console.log(`[${label} · ${width} · ${lang}] ${path}: ${f.join(' | ')}`); }
         } catch (e) { bad.push(`[${label} · ${width}px · ${lang}] ${path}: ${e.message.split('\n')[0]}`); }
       }

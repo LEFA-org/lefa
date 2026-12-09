@@ -178,7 +178,7 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
   const market = d.plan!.market;
   const xml = (which: string) => `/api/wanted/${d.list.id}/plan.xml?which=${which}`;
   return (
-    <div className="lf-two-col">
+    <div className="lf-two-col lf-plan">
       <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
         <section className="lf-panel lf-stack" style={{ gap: 16 }} aria-label={t('Estimate')}>
           <div className="lf-row lf-row--wrap" style={{ gap: 40, alignItems: 'flex-end' }}>
@@ -206,7 +206,7 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
         {plan.review.length > 0 && (
           <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('Look at these first')}>
             <h2 className="lf-h2">{t('Look at these first')}</h2>
-            <table className="lf-table"><tbody>
+            <table className="lf-table lf-bp__review"><tbody>
               {plan.review.map((r) => { const l = byKey.get(`${r.part}:${r.color}`)!; const b = l.buys[0]; const [label, tone] = REVIEW[r.why];
                 return (
                   <tr key={`${r.part}:${r.color}:${r.why}`}>
@@ -221,7 +221,7 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
 
         {d.summary && <SubstitutesPanel listId={d.list.id} summary={d.summary} fmt={fmt} />}
 
-        <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('What to buy')}>
+        <section className="lf-panel lf-stack lf-bp__buysec" style={{ gap: 12 }} aria-label={t('What to buy')}>
           <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
             <h2 className="lf-h2">{t('What to buy')} · {t.plural(buys.length, 'lot')}</h2>
             <SegmentedControl aria-label={t('Show')} size="sm" value={show} onValueChange={(v) => setShow(v as typeof show)} options={[{ value: 'all', label: t('All') }, { value: 'hidden', label: t.ctx('Hidden', 'plan') }, { value: 'changed', label: t.ctx('Changed', 'plan') }]} />
@@ -234,11 +234,11 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
                   <tr data-check={b.reasons.some((r) => r.kind === 'check') || undefined} data-subrow-above={b.alts.length > 0 || undefined}>
                     <td><div className="lf-stack" style={{ gap: 0 }}><span>{l.name}</span><span className="lf-caption">#{b.itemId}</span></div></td>
                     <td><span className="lf-row" style={{ gap: 8, alignItems: 'center' }}><span className="lf-swatch lf-swatch--sm" style={{ background: b.color !== null ? d.rgb[b.color] : 'transparent' }} aria-hidden />{b.colorName}</span></td>
-                    <td style={{ textAlign: 'right' }}>{t.num(b.qty)}</td>
-                    <td>{b.condition === 'N' ? t.ctx('New', 'condition') : b.condition === 'U' ? t('Used') : t.ctx('Any', 'condition')}</td>
+                    <td style={{ textAlign: 'right' }} data-label={t('Qty')}>{t.num(b.qty)}</td>
+                    <td data-label={t('Cond.')}>{b.condition === 'N' ? t.ctx('New', 'condition') : b.condition === 'U' ? t('Used') : t.ctx('Any', 'condition')}</td>
                     <td><Stock b={b} /></td>
-                    <td className="lf-nowrap" style={{ textAlign: 'right' }}>{b.unit !== null ? fmt(b.unit) : '—'}</td>
-                    <td className="lf-nowrap" style={{ textAlign: 'right' }}>{b.maxPrice !== null ? fmt(b.maxPrice) : '—'}</td>
+                    <td className="lf-nowrap" style={{ textAlign: 'right' }} data-label={t('Each')}>{b.unit !== null ? fmt(b.unit) : '—'}</td>
+                    <td className="lf-nowrap" style={{ textAlign: 'right' }} data-label={t('Max')}>{b.maxPrice !== null ? fmt(b.maxPrice) : '—'}</td>
                     <td className="lf-caption">{b.reasons.map((r) => t(r.text)).join(' · ') || (b.hidden ? t.ctx('Hidden', 'plan') : t('As listed'))}</td>
                   </tr>
                   {b.alts.length > 0 && <tr className="lf-subrow"><td colSpan={8}><SubstituteRow listId={d.list.id} l={l} b={b} rgb={d.rgb} fmt={fmt} /></td></tr>}
