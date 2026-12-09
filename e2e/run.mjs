@@ -75,6 +75,8 @@ ORDER.push('113-make-it-yours'); Object.assign(NEEDS, { '113-make-it-yours': ['0
 ORDER.push('117-ko-words'); Object.assign(NEEDS, { '117-ko-words': ['03-signup', '10-upload-publish'] });
 // 3D 뷰어 테두리 (Edges): 주인 기본값 · 이 기기에 기억 · 키보드 · axe · 휴대폰 시트
 ORDER.push('118-viewer-edges'); Object.assign(NEEDS, { '118-viewer-edges': ['03-signup', '10-upload-publish'] });
+// 처음 온 사람의 빈 Explore · Media Lab 혜택의 "Coming soon" (QA)
+ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(NEEDS, { '130-explore-first-visit': [], '131-media-benefits-soon': [] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

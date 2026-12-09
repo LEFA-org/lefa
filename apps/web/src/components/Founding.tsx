@@ -2,6 +2,8 @@ import { Award, Check, Clapperboard, Gift } from 'lucide-react';
 import Link from '@/components/Link';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { useT, type T } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
+import { Tag } from '@/ui';
 import { FOUNDING } from '@api/lib/founding-config';
 
 // Founding Creators 화면들이 함께 쓰는 조각 (S2 · FND01 ~ 05). 숫자는 모두 founding-config (TBD — 정해지면 거기만 바꾼다)
@@ -10,11 +12,16 @@ import { FOUNDING } from '@api/lib/founding-config';
 export const periodText = (t: T, days: number) => (days % 30 === 0 ? t.plural(days / 30, 'month') : t.plural(days, 'day'));
 
 /** 혜택 목록의 글 — 공개 페이지 · 신청 화면 · 승인 화면이 같은 말을 쓴다 */
-export function benefitLines(t: T) {
-  const media = t('{videos} videos and {images} images a month, for {period}.', { videos: FOUNDING.mediaLimits.media_video_monthly, images: FOUNDING.mediaLimits.media_image_monthly, period: periodText(t, FOUNDING.benefitDays) });
+/** Media Lab이 꺼져 있을 때(MEDIA_LAB=0) Media 혜택 줄 옆에 붙는 표시 — Studio 사이드바의 Media와 같은 "Coming soon" */
+export function SoonTag() { const t = useT(); return <Tag color="neutral" dot={false}>{t('Coming soon')}</Tag>; }
+
+/** mediaLab: Media Lab이 켜져 있는지(useRoot().mediaLab). 꺼져 있으면 Media 줄은 "곧 열려요"로 말하고 soon을 붙인다 */
+export function benefitLines(t: T, mediaLab = true): { icon: typeof Award; title: string; body: string; soon?: boolean }[] {
+  const args = { videos: FOUNDING.mediaLimits.media_video_monthly, images: FOUNDING.mediaLimits.media_image_monthly, period: periodText(t, FOUNDING.benefitDays) };
+  const media = mediaLab ? t('{videos} videos and {images} images a month, for {period}.', args) : t('Once Media Lab opens: {videos} videos and {images} images a month, for {period}.', args);
   return [
     { icon: Award, title: t('Founding Creator badge'), body: t('On your profile and next to your name on your works. Only approved accounts show it.') },
-    { icon: Clapperboard, title: t('More Media Lab'), body: media },
+    { icon: Clapperboard, title: t('More Media Lab'), body: media, soon: !mediaLab },
     ...(FOUNDING.otherBenefit ? [{ icon: Gift, title: FOUNDING.otherBenefit.title, body: FOUNDING.otherBenefit.body }] : []),
   ];
 }
@@ -32,12 +39,12 @@ export function conditionLines(t: T) {
 
 /** 신청 · 접수 화면 오른쪽 "At a glance" (FND02 · 03) */
 export function AtAGlance() {
-  const t = useT();
+  const t = useT(); const { mediaLab } = useRoot();
   return (
     <aside className="lf-panel lf-fnd-glance" aria-labelledby="fnd-glance">
       <h2 id="fnd-glance" className="lf-h2">{t('At a glance')}</h2>
-      <ul className="lf-fnd-glance__list">{benefitLines(t).map(({ icon: I, title, body }) => (
-        <li key={title}><I size={18} aria-hidden className="lf-fnd-glance__icon" /><span><b>{title}</b><span className="lf-caption">{body}</span></span></li>
+      <ul className="lf-fnd-glance__list">{benefitLines(t, mediaLab).map(({ icon: I, title, body, soon }) => (
+        <li key={title}><I size={18} aria-hidden className="lf-fnd-glance__icon" /><span><b>{title}</b>{soon && <> <SoonTag /></>}<span className="lf-caption">{body}</span></span></li>
       ))}</ul>
       <div className="lf-fnd-glance__cond">
         <b>{t('Conditions')}</b>

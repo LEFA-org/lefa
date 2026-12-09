@@ -4,6 +4,7 @@ import { useLoaderData, useLocation, useNavigation } from 'react-router';
 import { ChipLink } from '@/components/ChipLink';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { ExploreBar } from '@/components/ExploreBar';
+import { ExploreFirstVisit } from '@/components/ExploreFirstVisit';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -42,14 +43,14 @@ export default function ExplorePage() {
   const d = useLoaderData<typeof loader>();
   const switching = useSwitching(); const t = useT();
   if (d.view === 'gallery') {
-    const { tab, items, total, cats, page, hasMore } = d;
+    const { tab, items, total, cats, page, hasMore, starter } = d;
     return (
       <main className="lf-page">
         <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-h2">{t('Gallery')}</h1>} />
         <GalleryToolbar categories={cats.map((c) => c.name)} total={total} />
         {items.length ? (
           <><div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>{hasMore && <ShowMore page={page} />}</>
-        ) : (
+        ) : starter ? <ExploreFirstVisit starter={starter} signedIn={d.signedIn} /> : (
           <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No works match these filters')} description={t('Remove a filter, or search with a different word.')}
             actions={<LinkButton href="/explore?view=gallery" variant="primary">{t('Clear filters')}</LinkButton>} />
         )}
@@ -57,7 +58,7 @@ export default function ExplorePage() {
     );
   }
 
-  const { tab, filters, posts, page, hasMore, suggested, cats, tags, tagsTrending, viewerId, signedIn, welcome } = d;
+  const { tab, filters, posts, page, hasMore, suggested, cats, tags, tagsTrending, viewerId, signedIn, welcome, starter } = d;
   return (
     <main className="lf-page">
       <ExploreBar view="feed" tab={tab} categories={cats.map((c) => c.name)} />
@@ -68,6 +69,7 @@ export default function ExplorePage() {
             ? <EmptyState title={signedIn ? t('Follow creators to fill this tab') : t('Log in to see who you follow')} description={t('Posts from creators you follow show up here.')} actions={<LinkButton href={signedIn ? '/creators' : '/login?next=/explore?tab=following'} variant="primary">{signedIn ? t('Find creators') : t('Log in')}</LinkButton>} />
             : filters.kind || filters.has3d || filters.category
               ? <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No posts match these filters')} description={t('Remove a filter to see more builds.')} actions={<LinkButton href={tab === 'for-you' ? '/explore' : `/explore?tab=${tab}`} variant="primary">{t('Clear filters')}</LinkButton>} />
+              : starter ? <ExploreFirstVisit starter={starter} signedIn={signedIn} />
               : <EmptyState title={t('Nothing here yet')} description={t('Be the first to post a build.')} />)}
           {posts.map((p, i) => (
             <div key={p.id} style={{ display: 'contents' }}>

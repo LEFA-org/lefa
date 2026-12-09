@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { Button, IconButton, Progress } from '@/ui';
 import type { GettingStarted as Gs } from '@api/lib/getting-started';
+import { startLinks } from '@api/lib/getting-started-links';
 import type { Conversion, FirstWork as First, SampleWork } from '@api/lib/queries/studio';
 
 /**
@@ -23,6 +24,8 @@ export function GettingStarted({ gs, first, samples, conversion: c, onTour }: { 
   const added = done('photos') || done('model');
   const converting = !!first && !!c && c.projectId === first.id && (c.status === 'uploaded' || c.status === 'converting');
   const step = added || converting ? 2 : 1; // 공개하면 이 안내는 사라진다
+  // 이어 가던 초안이 있으면 두 버튼 모두 그 초안으로, 없으면 둘 다 새 작품으로 (lib/getting-started-links)
+  const go = startLinks(first?.id ?? null);
   const edit = (tab = '') => `/studio/projects/${first?.id}${tab ? `?tab=${tab}` : ''}`;
 
   const steps = (
@@ -96,9 +99,9 @@ export function GettingStarted({ gs, first, samples, conversion: c, onTour }: { 
         {step === 1 ? (
           <div className="lf-fw__cards">
             {card(<Box size={18} />, t('Upload a 3D file'), t('.io, .ldr or .mpd, up to 64 MB. We turn it into a model people can rotate and zoom.'),
-              <LinkButton href="/studio/projects/new?model=1" variant="primary" full icon={<Upload size={16} />}>{t('Upload 3D file')}</LinkButton>)}
+              <LinkButton href={go.model} variant="primary" full icon={<Upload size={16} />}>{t('Upload 3D file')}</LinkButton>)}
             {card(<ImagePlus size={18} />, t('Add photos'), t('No 3D file? Photos are enough. The first one becomes the cover.'),
-              <LinkButton href={first ? edit() : '/studio/projects/new'} full icon={<ImagePlus size={16} />}>{t('Add photos')}</LinkButton>)}
+              <LinkButton href={go.photos} full icon={<ImagePlus size={16} />}>{t('Add photos')}</LinkButton>)}
             {card(<Import size={18} />, t('Import what you posted'), t('Instagram archive, Rebrickable or any link. Posts come over as public posts; works stay drafts.'),
               <LinkButton href="/studio/import/new" full icon={<Import size={16} />}>{t('Choose a source')}</LinkButton>)}
           </div>

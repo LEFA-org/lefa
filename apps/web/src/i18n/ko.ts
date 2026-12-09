@@ -122,3 +122,11 @@ Object.assign(ko, contentFilter);
 // 3D 뷰어 안내 줄 (모드 전환 없음)
 import { viewerClick } from './ko/viewer-click';
 Object.assign(ko, viewerClick);
+
+// 처음 온 사람의 Explore (빈 화면 대신)
+import { exploreFirst } from './ko/explore-first';
+Object.assign(ko, exploreFirst);
+
+// Media Lab이 꺼져 있을 때의 혜택 · 창작자 안내 문구
+import { mediaBenefitsSoon } from './ko/media-benefits-soon';
+Object.assign(ko, mediaBenefitsSoon);

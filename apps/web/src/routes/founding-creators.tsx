@@ -2,10 +2,11 @@ import { ArrowRight, Award, CircleCheck } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { watchFoundingRound } from '@/actions/founding';
-import { BadgePreview, benefitLines, conditionLines } from '@/components/Founding';
+import { BadgePreview, benefitLines, conditionLines, SoonTag } from '@/components/Founding';
 import { LinkButton } from '@/components/LinkButton';
 import { apiLoader } from '@/lib/api.server';
 import { useT } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { originOf, share, title } from '@/lib/meta';
 import { Accordion, AccordionItem, Alert, Switch } from '@/ui';
 import { FOUNDING } from '@api/lib/founding-config';
@@ -22,12 +23,13 @@ export const meta = ({ matches }: { matches: Parameters<typeof originOf>[0] }) =
 ];
 
 export default function FoundingCreators() {
-  const { round, viewer, example } = useLoaderData<typeof loader>(); const t = useT();
-  const benefits = benefitLines(t);
+  const { round, viewer, example } = useLoaderData<typeof loader>(); const t = useT(); const { mediaLab } = useRoot();
+  const benefits = benefitLines(t, mediaLab);
   const faq = [
     ['Do I need a 3D model to apply?', 'No. Photos are enough. Show us your builds with links to Instagram, Rebrickable or your own site, or with works already on Lefa.'],
     ['Can I keep posting on Instagram and Rebrickable?', 'Yes. Keep posting wherever you post now and link to it from your Lefa page.'],
-    ['What happens when the program ends?', FOUNDING.badgeEndsWithBenefits ? 'Media Lab goes back to the free plan and the badge goes away. Files you made stay.' : 'Media Lab goes back to the free plan. Files you made stay, and so does the badge.'],
+    ['What happens when the program ends?', mediaLab ? (FOUNDING.badgeEndsWithBenefits ? 'Media Lab goes back to the free plan and the badge goes away. Files you made stay.' : 'Media Lab goes back to the free plan. Files you made stay, and so does the badge.')
+      : (FOUNDING.badgeEndsWithBenefits ? 'The extra Media Lab limits end and the badge goes away. Files you made stay.' : 'The extra Media Lab limits end. Files you made stay, and so does the badge.')],
     ['Can I apply again if I’m not accepted?', 'Yes. We tell you from which date you can apply again.'],
     ['Does Lefa take anything from my sales?', 'No. Lefa doesn’t sell for you. Links to your shop or instructions go straight there.'],
   ] as const;
@@ -46,8 +48,8 @@ export default function FoundingCreators() {
 
       <section className="lf-land-sec" aria-labelledby="fnd-benefits">
         <div className="lf-land-head"><span className="lf-land-eyebrow">{t('What you get')}</span><h2 id="fnd-benefits" className="lf-land-h2">{t('Benefits')}</h2></div>
-        <ul className="lf-land-cards">{benefits.map(({ icon: I, title: h, body }) => (
-          <li key={h} className="lf-land-card"><span className="lf-land-card__icon"><I size={18} aria-hidden /></span><h3>{h}</h3><p>{body}</p></li>
+        <ul className="lf-land-cards">{benefits.map(({ icon: I, title: h, body, soon }) => (
+          <li key={h} className="lf-land-card"><span className="lf-land-card__icon"><I size={18} aria-hidden /></span><h3>{h}{soon && <> <SoonTag /></>}</h3><p>{body}</p></li>
         ))}</ul>
       </section>
 
@@ -60,7 +62,7 @@ export default function FoundingCreators() {
         <div className="lf-land-head"><span className="lf-land-eyebrow">{t('How it works')}</span><h2 id="fnd-how" className="lf-land-h2">{t('From applying to your first benefits.')}</h2></div>
         <ol className="lf-land-cards lf-fnd-how">
           {[['Apply', t('About 2 minutes. Tell us where we can see your builds.')], ['We review', t('The Lefa team reads every application. {n} days or less.', { n: FOUNDING.reviewDays })],
-            ['You hear back', t('By email and in Notifications — accepted or not.')], ['Benefits start', t('The badge shows and your Media Lab limits go up right away.')]].map(([h, p], i) => (
+            ['You hear back', t('By email and in Notifications — accepted or not.')], ['Benefits start', mediaLab ? t('The badge shows and your Media Lab limits go up right away.') : t('The badge shows right away. Your Media Lab limits go up when Media Lab opens.')]].map(([h, p], i) => (
             <li key={h} className="lf-land-card"><span className="lf-land-card__n" aria-hidden>{i + 1}</span><h3>{t(h!)}</h3><p>{p}</p></li>
           ))}
         </ol>
