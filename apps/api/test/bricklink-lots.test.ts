@@ -55,8 +55,8 @@ describe('official + proxy mix', () => {
     bl.setBricklinkFetch(fetcher);
     const q = await bl.stockQuote('3001', 5, 'N', 'USD');
     expect(q?.unit).toBe(0.2); // 공식 401 → 프록시로 되물어 답을 잃지 않는다
-    expect(asked[0].startsWith('https://api.bricklink.com/api/store/v1/items/PART/3001/price')).toBe(true);
-    expect(asked[1].startsWith('http://127.0.0.1:4150/api/store/v1/items/PART/3001/price')).toBe(true);
+    expect(asked[0]?.startsWith('https://api.bricklink.com/api/store/v1/items/PART/3001/price')).toBe(true);
+    expect(asked[1]?.startsWith('http://127.0.0.1:4150/api/store/v1/items/PART/3001/price')).toBe(true);
     expect(asked).toHaveLength(2);
   });
 
