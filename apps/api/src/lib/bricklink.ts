@@ -1,10 +1,21 @@
 // BrickLink API (OAuth 1.0a). 키: BRICKLINK_CONSUMER_KEY · BRICKLINK_CONSUMER_SECRET · BRICKLINK_TOKEN · BRICKLINK_TOKEN_SECRET (토큰은 등록한 고정 IP에서만 통한다)
-// 쓰는 것은 시세(Price Guide) 하나 — 판매자를 고르거나 다른 상점에 주문하는 API는 없다. 상점 선택 · 주문은 운영자가 BrickLink에서 한다
+// 쓰는 것은 시세와 색 목록, 판매자 목록 — 판매자를 고르거나 다른 상점에 주문하는 API는 없다. 상점 선택 · 주문은 운영자가 BrickLink에서 한다
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createHmac, randomBytes } from 'node:crypto';
 
 // 검증용 프록시(bricklink_turn_api)를 쓸 때 BRICKLINK_BASE_URL=http://127.0.0.1:4150/api/store/v1 로 가리킨다
 const BASE = (process.env.BRICKLINK_BASE_URL ?? 'https://api.bricklink.com/api/store/v1').replace(/\/+$/, '');
+/**
+ * 시세 · 색은 공식 API(BRICKLINK_OFFICIAL_BASE, 하루 5,000회 — WAF · 익명 할당량이 없다)로 짓는다. 판매자 목록(/lots)은 공식 API에 없어 BASE(프록시)만 간다.
+ * 공식이 401이면(서버 IP가 토큰에 등록되지 않은 등) 그 부탁은 BASE로 되물어서 답을 잃지 않는다. 프록시 단독으로 쓸 때는 이 값을 비운다
+ */
+const OFFICIAL = (process.env.BRICKLINK_OFFICIAL_BASE ?? '').replace(/\/+$/, '');
 export const bricklinkConfigured = () => !!(process.env.BRICKLINK_CONSUMER_KEY && process.env.BRICKLINK_CONSUMER_SECRET && process.env.BRICKLINK_TOKEN && process.env.BRICKLINK_TOKEN_SECRET);
+
+// 프록시는 BrickLink 페이지를 대신 질러서 익명 할당량(429 잠금)에 걸린다 — 부탁 사이에 숨을 쉰다. 공식 API는 여유 있는 한도라 안 쉰다
+const OFFICIAL_URL = 'https://api.bricklink.com/api/store/v1';
+const PACE_MS = BASE === OFFICIAL_URL ? 0 : Number(process.env.BRICKLINK_PACE_MS ?? 750);
+let pacedTail: Promise<void> = Promise.resolve();
 
 // RFC 3986 인코딩 (encodeURIComponent가 남기는 !'()*도 바꾼다)
 const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -33,23 +44,39 @@ export function setBricklinkFetch(f: Fetch | null) { fetcher = f ?? ((...a) => f
 
 /** 판매 중인 재고(stock)의 시세. 부품(PART) · BrickLink 색 번호 · 새것/중고, 원화 */
 export async function priceGuide(itemNo: string, colorId: number, condition: 'new' | 'used'): Promise<PriceGuide> {
-  const url = `${BASE}/items/PART/${encodeURIComponent(itemNo)}/price`;
-  const query = { color_id: String(colorId), guide_type: 'stock', new_or_used: condition === 'new' ? 'N' : 'U', currency_code: 'KRW' };
-  const res = await fetcher(`${url}?${new URLSearchParams(query)}`, { headers: { authorization: authHeader('GET', url, query) }, signal: AbortSignal.timeout(10_000) });
-  const body = await res.json().catch(() => null) as { meta?: { code?: number; description?: string; message?: string }; data?: { qty_avg_price?: string; unit_quantity?: number; total_quantity?: number } } | null;
-  if (!res.ok || body?.meta?.code !== 200 || !body.data) throw new Error(`BrickLink ${body?.meta?.code ?? res.status}: ${body?.meta?.description ?? body?.meta?.message ?? 'request failed'}`);
-  const avg = Number(body.data.qty_avg_price);
-  return { avgKrw: body.data.total_quantity && Number.isFinite(avg) && avg > 0 ? Math.round(avg) : null, lots: body.data.unit_quantity ?? 0, qty: body.data.total_quantity ?? 0 };
+  type D = { qty_avg_price?: string; unit_quantity?: number; total_quantity?: number };
+  const d = await blGet<D>(`/items/PART/${encodeURIComponent(itemNo)}/price`, { color_id: String(colorId), guide_type: 'stock', new_or_used: condition === 'new' ? 'N' : 'U', currency_code: 'KRW' });
+  const avg = Number(d.qty_avg_price);
+  return { avgKrw: d.total_quantity && Number.isFinite(avg) && avg > 0 ? Math.round(avg) : null, lots: d.unit_quantity ?? 0, qty: d.total_quantity ?? 0 };
 }
 
-/** GET 한 번 — data를 돌려준다. 오류는 BrickLink의 meta 문장으로 */
-async function blGet<T>(path: string, query: Record<string, string> = {}): Promise<T> {
-  const url = `${BASE}${path}`;
+/** 모자라면 BASE로 되물어도 되게 — 공식(API 토큰 IP 문제)에서 한 번만 알려 주고 조용히 거든다 */
+let officialBrokenShown = false;
+const priceBase = () => OFFICIAL || BASE;
+
+/** GET 한 번 — data를 돌려준다. 오류는 BrickLink의 meta 문장으로. 프록시(BASE) 부탁은 줄을 서서 750ms씩 쉰다 */
+async function blGetAt<T>(base: string, path: string, query: Record<string, string> = {}): Promise<T> {
+  const url = `${base}${path}`;
   const qs = Object.keys(query).length ? `?${new URLSearchParams(query)}` : '';
+  if (base === BASE && PACE_MS) {
+    const myTurn = pacedTail.then(() => sleep(PACE_MS));
+    pacedTail = myTurn.catch(() => {});
+    await myTurn;
+  }
   const res = await fetcher(`${url}${qs}`, { headers: { authorization: authHeader('GET', url, query) }, signal: AbortSignal.timeout(10_000) });
   const body = await res.json().catch(() => null) as { meta?: { code?: number; description?: string; message?: string }; data?: T } | null;
   if (!res.ok || body?.meta?.code !== 200 || body.data === undefined) throw new Error(`BrickLink ${body?.meta?.code ?? res.status}: ${body?.meta?.description ?? body?.meta?.message ?? 'request failed'}`);
   return body.data;
+}
+
+async function blGet<T>(path: string, query: Record<string, string> = {}, base = priceBase()): Promise<T> {
+  if (!OFFICIAL || base === BASE) return blGetAt(base, path, query);
+  try { return await blGetAt(base, path, query); }
+  catch (e) {
+    if (!/BrickLink 401/.test((e as Error).message)) throw e;
+    if (!officialBrokenShown) { officialBrokenShown = true; console.error('[bricklink] 공식 API 401 — 서버 IP가 토큰에 등록됐는지 보세요. 이 부탁은 모사 서버로 다시 묻는다'); }
+    return blGetAt(BASE, path, query);
+  }
 }
 
 /**
@@ -90,7 +117,7 @@ export async function stockLots(itemNo: string, colorId: number, condition: 'N' 
   type D = { total_count?: number; lots?: { qty?: number; unit_price?: string; store?: string; seller_country_code?: string; seller_country?: string; feedback?: number | null }[] };
   const query: Record<string, string> = { color_id: String(colorId), new_or_used: condition, currency_code: currency, limit: String(limit), ...(shipTo ? { ship_to: shipTo } : {}) };
   let d: D;
-  try { d = await blGet<D>(`/items/PART/${encodeURIComponent(itemNo)}/lots`, query); }
+  try { d = await blGet<D>(`/items/PART/${encodeURIComponent(itemNo)}/lots`, query, BASE); }
   catch (e) { if (/BrickLink 404/.test((e as Error).message)) return null; throw e; }
   const lots = (d.lots ?? []).map((l) => ({ qty: Number(l.qty) || 0, unit: Number(l.unit_price), store: String(l.store ?? ''), countryCode: String(l.seller_country_code ?? '').toUpperCase(), country: String(l.seller_country ?? ''), feedback: typeof l.feedback === 'number' ? l.feedback : null }))
     .filter((l) => Number.isFinite(l.unit) && l.unit > 0 && l.qty > 0);

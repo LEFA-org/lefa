@@ -1,6 +1,6 @@
 // 구매 계획의 시세 — 출처(MARKET_PROVIDER): bricklink(키가 있으면 기본) · fake(개발 · E2E, 밖으로 묻지 않는다) · none.
-// BrickLink 호출을 아낀다: 품목 · 색 · 조건마다 7일 캐시(사용자끼리 같이 쓴다), USD로만 묻고 계획의 통화로는 환율로 바꾼다(통화끼리도 캐시를 같이 쓴다),
-// 하루 호출 한도(MARKET_DAILY_BUDGET, 기본 4,500 — BrickLink 하루 5,000회 안쪽)는 실제로 물을 때마다 하나씩 센다
+// BrickLink 호출을 아낀다: 품목 · 색 · 조건마다 14일 캐시(사용자끼리 같이 쓴다), USD로만 묻고 계획의 통화로는 환율로 바꾼다(통화끼리도 캐시를 같이 쓴다),
+// 하루 호출 한도(MARKET_DAILY_BUDGET, 기본 4,500 — BrickLink 공식 API 하루 5,000회 안쪽)는 실제로 물을 때마다 하나씩 센다 — 실패한 것은 거둬서(unCall) 망가진 상대가 예산을 태우지 않게 한다
 import { createHash } from 'node:crypto';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { marketCalls, marketColors, marketFx, marketQuotes } from '@lefa/db';
@@ -9,8 +9,8 @@ import { db } from '../db';
 import type { Cond, Market, Quote } from './optimize';
 
 export type Source = 'bricklink' | 'fake';
-/** 시세를 다시 묻기까지 — 부품 시세는 하루 단위로 거의 움직이지 않는다 (화면은 몇 일 전 값인지 보여 준다) */
-export const FRESH_MS = 7 * 24 * 3600_000;
+/** 시세를 다시 묻기까지 — 부품 시세는 하루 단위로 거의 움직이지 않는다 (화면은 몇 일 전 값인지 보여 준다). 프록시의 익명 할당량을 아끼려 14일까지 쓴다 */
+export const FRESH_MS = 14 * 24 * 3600_000;
 export const CURRENCIES = ['KRW', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 /** BrickLink에 묻는 통화 */
@@ -106,6 +106,14 @@ export async function takeCall(source: Source): Promise<boolean> {
   return r.length > 0;
 }
 
+/** 물어봤는데 실패했으면 오늘 셈에서 거둔다 — 망가진 업스트림(프록시 잠김 · 공식 401)이 하루 예산을 태우지 않게 */
+export async function unCall(source: Source): Promise<void> {
+  if (source === 'fake') return;
+  const day = new Date().toISOString().slice(0, 10);
+  await db.update(marketCalls).set({ calls: sql`greatest(${marketCalls.calls} - 1, 0)` })
+    .where(and(eq(marketCalls.source, source), eq(marketCalls.day, day)));
+}
+
 /**
  * 모자란 시세를 USD로 물어 캐시에 넣는다. 한도를 넘는 것은 묻지 않는다(skipped). 하나가 실패해도 나머지는 계속한다.
  * onProgress: 물을 때마다 (화면의 "n / m")
@@ -128,7 +136,7 @@ export async function fetchMarket(source: Source, need: { colors: string[]; quot
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
     for (let j = queue.shift(); j; j = queue.shift()) {
       if (out || !(await takeCall(source))) { out = true; skipped++; continue; }
-      try { await j(); } catch (e) { failed++; if (failed === 1) console.error('[market]', (e as Error).message); }
+      try { await j(); } catch (e) { failed++; await unCall(source); if (failed === 1) console.error('[market]', (e as Error).message); }
       done++; if (onProgress && (done % 10 === 0 || done === jobs.length)) await onProgress(done);
     }
   }));

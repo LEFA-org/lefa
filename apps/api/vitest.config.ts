@@ -8,6 +8,8 @@ try { process.loadEnvFile(env); } catch {}
 if (process.env.DATABASE_URL_TEST) process.env.DATABASE_URL = process.env.DATABASE_URL_TEST;
 // 테스트는 실제로 메일을 보내지 않는다 — .env에 MAIL_PROVIDER=smtp가 있어도 로그로 (가입 · 재설정 테스트가 없는 주소로 보내지 않게)
 process.env.MAIL_PROVIDER = 'log'; delete process.env.MAIL_PASSWORD;
+// BrickLink 프록시·속도 설정은 .env를 그대로 따르지 않는다 — 시세 출처는 각 테스트가 정해 쓴다 (lib/bricklink의 기본값 = 공식 API)
+delete process.env.BRICKLINK_BASE_URL; delete process.env.BRICKLINK_OFFICIAL_BASE; delete process.env.BRICKLINK_PACE_MS;
 export default defineConfig({
   resolve: { alias: { '@api': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: { include: ['test/**/*.test.ts'], fileParallelism: false, globalSetup: ['test/global-setup.ts'] },
