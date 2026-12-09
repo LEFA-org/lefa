@@ -114,3 +114,7 @@ Object.assign(ko, viewerEdges);
 // 부품 자세히 보기 (D8)
 import { partDetail } from './ko/part-detail';
 Object.assign(ko, partDetail);
+
+// 3D 뷰어 안내 줄 (모드 전환 없음)
+import { viewerClick } from './ko/viewer-click';
+Object.assign(ko, viewerClick);
