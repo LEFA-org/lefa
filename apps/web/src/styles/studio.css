@@ -43,6 +43,8 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 /* ── 목록 (프로젝트 · 게시물) */
 .lf-sp__tablewrap { border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); overflow-x: auto; }
 .lf-sp__table th { background: var(--color-bg-surface-2); }
+/* 휴대폰: 전역 규칙(.lf-table → block)이 표를 상자 폭으로 눌러 "링크" · "공개 범위"가 한 글자씩 쌓인다. 표는 제 폭을 지키고 .lf-sp__tablewrap이 옆으로 민다 */
+@media (max-width: 760px) { .lf-table.lf-sp__table { display: table; min-width: 760px; } }
 .lf-sp__table tr:last-child td { border-bottom: 0; }
 .lf-sp__table tbody tr:hover { background: var(--color-state-hover); }
 .lf-sp__actions { text-align: right; white-space: nowrap; }

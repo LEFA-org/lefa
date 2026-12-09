@@ -149,6 +149,36 @@
 .lf-bp__fine { color: var(--color-text-tertiary); }
 .lf-bp__scroll { overflow-x: auto; margin: 0 -8px; }
 .lf-bp__buys td:last-child { min-width: 180px; }
+/* 641~760px: 전역 규칙(.lf-table → block)이 표를 칸 너비로 눌러 글이 한 글자씩 쌓인다. 이 폭에서는 표 그대로, 넘치면 .lf-bp__scroll이 옆으로 민다 */
+@media (min-width: 641px) and (max-width: 760px) { .lf-table.lf-bp__buys, .lf-table.lf-bp__review { display: table; } }
+/* 휴대폰(≤640px): 살 것 표 → 줄(lot)마다 카드. 부품 · 색 · (수량 · 조건 · 개당 · 최대) · 재고 · 이유 순. 머리글은 칸의 data-label로 옮긴다 */
+@media (max-width: 640px) {
+  .lf-bp__scroll { margin: 0; overflow: visible; }
+  .lf-table.lf-bp__buys, .lf-table.lf-bp__buys tbody { display: block; width: 100%; overflow: visible; }
+  .lf-bp__buys thead { display: none; }
+  .lf-bp__buys tr:not(.lf-subrow) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 14px 4px; border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-bp__buys tr.lf-subrow { display: block; padding: 0 0 14px; border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-bp__buys tr[data-subrow-above] { border-bottom: 0; padding-bottom: 8px; }
+  .lf-bp__buys tr[data-check] { background: color-mix(in srgb, var(--color-feedback-warning-bg) 40%, transparent); border-radius: 10px; padding: 14px 12px; }
+  .lf-bp__buys td, .lf-bp__buys td:last-child { display: block; min-width: 0; padding: 0; border: 0; background: none; text-align: left !important; }
+  .lf-bp__buys td:nth-child(1), .lf-bp__buys td:nth-child(2), .lf-bp__buys td:nth-child(5), .lf-bp__buys td:nth-child(8) { flex: 1 1 100%; }
+  .lf-bp__buys td:nth-child(1) { font-weight: 500; overflow-wrap: anywhere; }
+  .lf-bp__buys td:nth-child(5) { order: 1; margin-top: 2px; }
+  .lf-bp__buys td:nth-child(8) { order: 2; }
+  .lf-bp__buys td[data-label]::before { content: attr(data-label); margin-right: 6px; font-size: 12px; color: var(--color-text-tertiary); }
+  .lf-bp__buys td[data-label] { font-variant-numeric: tabular-nums; }
+  .lf-bp__buys .lf-stock { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+  .lf-bp__buys .lf-subs { position: static; width: auto; }
+  .lf-bp__buys tr.lf-subrow > td { padding: 0; }
+  /* 먼저 볼 것 표: 이름 / 태그 / 설명 */
+  .lf-table.lf-bp__review, .lf-table.lf-bp__review tbody { display: block; width: 100%; overflow: visible; }
+  .lf-bp__review tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-bp__review td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .lf-bp__review td:nth-child(1), .lf-bp__review td:nth-child(3) { flex: 1 1 100%; }
+  .lf-bp__review tr:last-child { border-bottom: 0; }
+  /* 누르는 것은 44px 이상 (계획 화면의 Ultima sm 버튼 · 분할 버튼) */
+  .lf-plan .ult-button, .lf-plan .ult-segmented button, .lf-plan .ult-segmented label { min-height: 44px; }
+}
 .lf-bp__steps { margin: 0; padding: 0; list-style: none; counter-reset: bp; display: flex; flex-direction: column; gap: 14px; }
 .lf-bp__steps li { counter-increment: bp; display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; row-gap: 4px; font-size: 14px; }
 .lf-bp__steps li::before { content: counter(bp); grid-row: span 3; width: 24px; height: 24px; border-radius: 12px; background: var(--color-bg-surface-3); display: grid; place-items: center; font-size: 12px; }

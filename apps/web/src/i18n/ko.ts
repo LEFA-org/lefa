@@ -118,3 +118,7 @@ Object.assign(ko, partDetail);
 // 부적절한 말 검사
 import { contentFilter } from './ko/content-filter';
 Object.assign(ko, contentFilter);
+
+// 3D 뷰어 안내 줄 (모드 전환 없음)
+import { viewerClick } from './ko/viewer-click';
+Object.assign(ko, viewerClick);

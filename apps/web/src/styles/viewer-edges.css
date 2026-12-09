@@ -37,7 +37,6 @@
 .lf-stage__edgesnote svg { flex: none; color: var(--color-feedback-info); }
 .lf-stage__edgesnote button { flex: none; min-height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--color-text-primary); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .lf-stage__edgesnote button:hover { background: var(--color-bg-surface-3); }
-.lf-stage__modes ~ .lf-stage__edgesnote { top: 52px; }
 
 /* 끔 · 얇게 · 또렷하게: 고른 것은 테두리 + 굵은 글자 (색에만 기대지 않는다) */
 .lf-edges__levels { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--color-bg-surface-2); }

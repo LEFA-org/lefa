@@ -1,4 +1,4 @@
-import { AlertTriangle, Box, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, MessageSquareReply, Minus, Pause, Pencil, Play, MousePointer2, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, X } from 'lucide-react';
+import { AlertTriangle, Box, Camera, Check, ChevronLeft, ChevronRight, Crosshair, Diff, Expand, Info, Link2, Loader2, MapPin, MessageSquarePlus, MessageSquareReply, Minus, Pause, Pencil, Play, Plus, Rotate3d, RotateCcw, Route, Scan, Share2, Shrink, X } from 'lucide-react';
 import Link from '@/components/Link';
 import { useRouter } from '@/lib/navigation';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -16,7 +16,8 @@ import { useLoginPrompt } from './LoginPrompt';
 import { useViewerQuality } from '@/lib/viewer-quality';
 
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };
-export type StageMode = 'rotate' | 'select' | 'comment';
+/** 'rotate'가 평소 상태: 끌면 돌고, 브릭을 누르면 그 부품 정보와 "Comment here"가 뜬다. 'comment'는 바깥(토론 패널의 Attach to 3D)이 시작하는 "붙일 브릭 고르기" — 화면에 고르는 단추는 없다 */
+export type StageMode = 'rotate' | 'comment';
 /** 바깥(토론 패널 · 댓글 입력)에서 무대를 움직이는 손잡이 */
 /** 스레드에 답하며 3D에 핀을 단다 (05-08): 그 스레드의 맨 위 댓글 */
 export type ReplyTarget = { commentId: string; number: number | null; author: string };
@@ -64,8 +65,8 @@ const STAGE_BG = { studio_light: undefined, studio_dark: '#1c1b19', transparent:
 
 // 아래 영어 문구는 그릴 때 t()로 옮긴다
 const BALANCE = { stable: 'Stands on its own', marginal: 'Barely balances', unstable: 'Tips over' } as const;
-const MODES: [StageMode, string, typeof Rotate3d][] = [['rotate', 'Rotate', Rotate3d], ['select', 'Select', MousePointer2], ['comment', 'Comment', MessageSquarePlus]];
-const HINT: Record<StageMode, string> = { rotate: 'Drag to rotate · Click a brick to comment', select: 'Click a part to see what it is', comment: 'Drag to rotate · Click a brick to pin your comment' };
+// 평소 안내는 댓글을 달 수 있는지에 따라 다르다 (못 달면 "부품 보기"만)
+const HINT = { see: 'Drag to rotate · Click a part to see what it is', comment: 'Drag to rotate · Click a brick to see it or comment', attach: 'Drag to rotate · Click a brick to pin your comment' } as const;
 const COACH_KEY = 'lefa:3d-coach';
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 const encodeView = (c: CameraState) => [...c.position, ...c.target, c.fov].map((v) => Math.round(v * 10) / 10).join(',');
@@ -249,7 +250,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   // 방금 단 핀을 잠깐 강조
   useEffect(() => { if (flashPin === null) return; const timer = setTimeout(() => setFlashPin(null), 2400); return () => clearTimeout(timer); }, [flashPin]);
 
-  // esc: 댓글 모드에서 나간다
+  // esc: 붙일 브릭 고르기에서 나간다
   useEffect(() => {
     if (mode !== 'comment') return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !composing) setMode('rotate'); };
@@ -277,9 +278,9 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
     viewer.current.select(h?.id ?? null);
     setHit(h); setActivePin(null); setComposing(false); setShowLinks(false); onPinOpen?.(null);
   };
-  // 고를 부품을 점선으로 (Select · Comment 모드)
+  // 누를 부품을 점선으로 (돌고 있거나 끄는 중이면 없다)
   const onPointerMove = (e: React.PointerEvent) => {
-    if (mode === 'rotate' || spot || e.buttons || !viewer.current) { if (hover) setHover(null); return; }
+    if (spot || spinning || e.buttons || !viewer.current) { if (hover) setHover(null); return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const h = viewer.current.pick(e.clientX - r.left, e.clientY - r.top);
     const rect = h ? viewer.current.screenRect(h.id) : null;
@@ -376,14 +377,6 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         </div>
       )}
 
-      {pkg && !readOnly && (
-        <div className="lf-stage__modes" role="radiogroup" aria-label={t('Tool')}>
-          {MODES.map(([m, label, I]) => (
-            <button key={m} type="button" role="radio" aria-checked={mode === m} className="lf-stage__mode" data-on={mode === m || undefined}
-              onClick={() => (m === 'comment' ? (mode === 'comment' ? setMode('rotate') : startComment()) : setMode(m))}><I size={14} aria-hidden /><span>{t(label)}</span></button>
-          ))}
-        </div>
-      )}
       {pkg && coach && mode === 'comment' && (
         <div className="lf-stage__coach" role="note"><MapPin size={14} aria-hidden /><span>{t('Click any brick to comment on it')}</span><button type="button" className="lf-textbtn" onClick={closeCoach}>{t('Got it')}</button></div>
       )}
@@ -431,7 +424,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
           <Button variant="ghost" size="sm" leadingIcon={<Share2 size={14} />} onClick={shareView}>{t('Share view')}</Button>
         </div>
       )}
-      {pkg && !readOnly && <div className="lf-stage__hint">{t(HINT[mode])}</div>}
+      {pkg && !readOnly && <div className="lf-stage__hint">{t(mode === 'comment' ? HINT.attach : canAnnotate ? HINT.comment : HINT.see)}</div>}
       {pkg && <div className="lf-stage__meta">{t.plural(pkg.manifest.counts.instances, 'part')} · {t('{n} unique', { n: t.num(pkg.manifest.counts.unique_parts) })}{balance ? ` · ${t(BALANCE[balance.grade])}` : ''}</div>}
 
       {showDiff && pkg?.diff && (
