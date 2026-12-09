@@ -1,15 +1,14 @@
-import { Copy, ImageIcon, KeyRound, Pin } from 'lucide-react';
+import { Copy, ImageIcon, KeyRound } from 'lucide-react';
 import { useActionState, useEffect, useState, useTransition } from 'react';
-import { Alert, Button, Checkbox, Field, Input, NativeSelect, Switch, Textarea, useToast } from 'ultima-ds';
+import { Alert, Button, Checkbox, Field, Input, NativeSelect, Switch, useToast } from 'ultima-ds';
 import { changePassword, newToken, saveProfile, setNotificationPref, unblockUser, type SettingsState } from '@/actions/settings';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
-import { ProfileLinksField } from '@/components/ProfileLinks';
-import type { ProfileLink } from '@lefa/db';
 import { COUNTRIES, flagOf } from '@api/lib/countries';
 import { EVENTS, PINS_PUBLISHED_ONLY, type ResolvedPrefs } from '@api/lib/notify-prefs';
 import { profileHref, type CreatorRef } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
+import { useSiteHost } from '@/lib/root';
 
 function useResult(state: SettingsState) {
   const { toast } = useToast();
@@ -33,61 +32,24 @@ function ImagePick({ name, current, shape, label }: { name: string; current: str
   );
 }
 
-type MyProject = { id: string; title: string; coverUrl: string | null };
-
-/** 프로필 맨 위에 고정할 프로젝트 — 공개한 것 중 3개까지, 고른 순서대로 */
-function FeaturedPick({ projects, initial }: { projects: MyProject[]; initial: string[] }) {
-  const [picked, setPicked] = useState(initial.filter((id) => projects.some((p) => p.id === id)));
-  const toggle = (id: string) => setPicked((x) => (x.includes(id) ? x.filter((i) => i !== id) : x.length >= 3 ? x : [...x, id])); const t = useT();
-  if (!projects.length) return <p className="lf-caption">{t('Publish a work to feature it on your profile.')}</p>;
-  return (
-    <div className="lf-featpick">
-      <input type="hidden" name="featuredSent" value="1" />
-      {picked.map((id) => <input key={id} type="hidden" name="featured" value={id} />)}
-      {projects.map((p) => {
-        const n = picked.indexOf(p.id); const on = n >= 0;
-        return (
-          <button key={p.id} type="button" className="lf-featpick__item" aria-pressed={on} disabled={!on && picked.length >= 3} onClick={() => toggle(p.id)}>
-            <span className="lf-featpick__thumb">{p.coverUrl ? <img src={p.coverUrl} alt="" /> : <ImageIcon size={18} aria-hidden />}{on && <span className="lf-featpick__n">{n + 1}</span>}</span>
-            <span className="lf-featpick__title">{p.title}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** 나라 · 지역: 화면 언어의 이름 순으로 */
 export function countryOptions(locale: string): [string, string][] {
   const names = new Intl.DisplayNames([locale], { type: 'region' });
   return COUNTRIES.map((c) => [c, names.of(c) ?? c] as [string, string]).sort((a, b) => a[1].localeCompare(b[1], locale));
 }
 
-export function ProfileForm({ p, projects }: { p: { displayName: string; handle: string | null; bio: string; location: string; country: string | null; links: ProfileLink[]; avatarUrl: string | null; coverUrl: string | null; featured: string[] }; projects: MyProject[] }) {
-  const [state, action, pending] = useActionState(saveProfile, undefined); useResult(state); const t = useT();
+/**
+ * Settings › Profile의 기본 프로필: 이름 · 핸들 · 사진만. 소개 · 나라 · 배너 · 링크 · 대표 작품은 Studio › Portfolio에서 고친다 (거기가 공개 프로필의 편집 화면).
+ * 이 폼은 그 칸들을 보내지 않으니 saveProfile이 그대로 둔다. 아직 작품이 없는 계정이 핸들을 정할 자리로 남겨 둔다
+ */
+export function BasicProfileForm({ p }: { p: { displayName: string; handle: string | null; avatarUrl: string | null } }) {
+  const [state, action, pending] = useActionState(saveProfile, undefined); useResult(state); const t = useT(); const host = useSiteHost();
   return (
     <form action={action} className="lf-stack" style={{ gap: 16 }}>
       {state?.error && <Alert tone="danger" title={t(state.error)} />}
       <Field label={t('Name')} required><Input name="displayName" defaultValue={p.displayName} maxLength={60} required /></Field>
-      <Field label={t('Handle')} helper={p.handle ? t('Your profile: {url}', { url: `lefa.app/@${p.handle}` }) : t('Pick a handle to get a profile address and appear in Creators.')}><Input name="handle" defaultValue={p.handle ?? ''} placeholder="yourname" leadingIcon={<span aria-hidden>@</span>} maxLength={30} /></Field>
-      <Field label={t('Bio')} optional><Textarea name="bio" defaultValue={p.bio} rows={3} maxLength={300} /></Field>
-      <div className="lf-two-col" style={{ gap: 16 }}>
-        <Field label={t('Country or region')} optional helper={p.location && !p.country ? t('You wrote “{place}” before. Pick a country to show instead.', { place: p.location }) : t('Shown on your profile with its flag.')}>
-          <NativeSelect name="country" defaultValue={p.country ?? ''}>
-            <option value="">{t('Don’t show')}</option>
-            {countryOptions(t.locale).map(([code, name]) => <option key={code} value={code}>{flagOf(code)} {name}</option>)}
-          </NativeSelect>
-        </Field>
-      </div>
-      <ProfileLinksField initial={p.links} />
-      <div className="lf-two-col" style={{ gap: 16 }}>
-        <Field label={t('Profile photo')} optional><ImagePick name="avatar" current={p.avatarUrl} shape="avatar" label={t('Profile photo')} /></Field>
-        <Field label={t('Cover image')} optional helper={t('Shown across the top of your profile. 1600 × 400 works best.')}><ImagePick name="cover" current={p.coverUrl} shape="cover" label={t('Cover image')} /></Field>
-      </div>
-      <div className="lf-stack" style={{ gap: 8 }}>
-        <div className="lf-row" style={{ gap: 6 }}><Pin size={14} aria-hidden /><b style={{ fontSize: 14, fontWeight: 500 }}>{t('Featured works')}</b><span className="lf-caption">· {t('up to 3, shown first on your profile')}</span></div>
-        <FeaturedPick projects={projects} initial={p.featured} />
-      </div>
+      <Field label={t('Handle')} helper={p.handle ? t('Your profile: {url}', { url: `${host}/@${p.handle}` }) : t('Pick a handle to get a profile address and appear in Creators.')}><Input name="handle" defaultValue={p.handle ?? ''} placeholder="yourname" leadingIcon={<span aria-hidden>@</span>} maxLength={30} /></Field>
+      <Field label={t('Profile photo')} optional><ImagePick name="avatar" current={p.avatarUrl} shape="avatar" label={t('Profile photo')} /></Field>
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Button type="submit" variant="primary" loading={pending}>{t('Save')}</Button></div>
     </form>
   );

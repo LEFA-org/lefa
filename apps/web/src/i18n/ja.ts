@@ -121,6 +121,10 @@ Object.assign(ja, contentFilter);
 import { viewerClick } from './ja/viewer-click';
 Object.assign(ja, viewerClick);
 
+// 公開プロフィール(Portfolio)とアカウント(Settings)を分けた文言
+import { profileSplit } from './ja/profile-split';
+Object.assign(ja, profileSplit);
+
 // 作品のライセンス名 (lib/licenses.ts · components/LicenseBadge)
 import { license } from './ja/license';
 Object.assign(ja, license);

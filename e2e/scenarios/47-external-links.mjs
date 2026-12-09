@@ -110,19 +110,19 @@ export default {
     await staff.ctx.close(); await fan.ctx.close();
 
     // 프로필 링크: 종류 · 이름 · 주소 줄로 저장 → 공개 프로필에 그 이름으로
-    await p.goto(`${base}/settings/profile`);
-    const handle = await p.inputValue('input[name=handle]');
-    const fieldset = p.getByRole('group', { name: /^Links/ });
-    await fieldset.getByRole('button', { name: 'Add a link' }).click();
-    const row = fieldset.getByRole('group').last();
-    await row.locator('select[name=linkKind]').selectOption({ label: 'Store' });
-    await row.locator('input[name=linkLabel]').fill('My E2E shop');
-    await row.locator('input[name=linkUrl]').fill('ftp://shop.example.com');
-    await row.locator('input[name=linkLabel]').focus(); // 칸을 떠나면 바로 알려 준다
+    await p.goto(`${base}/studio/portfolio`);
+    const handle = await p.getByLabel('Handle').inputValue();
+    const profileLinks = p.getByRole('region', { name: /^Links · / });
+    await profileLinks.getByRole('button', { name: 'Add link' }).click();
+    const row = profileLinks.getByRole('listitem').last();
+    await row.getByLabel('Kind').selectOption({ label: 'Store' });
+    await row.getByLabel('Label', { exact: true }).fill('My E2E shop');
+    await row.getByLabel('Link', { exact: true }).fill('ftp://shop.example.com');
+    await row.getByLabel('Label', { exact: true }).focus(); // 칸을 떠나면 바로 알려 준다
     await row.getByText('Links need to start with https://.').waitFor({ timeout: 5000 });
-    await row.locator('input[name=linkUrl]').fill('shop.example.com/e2e');
-    await p.getByRole('button', { name: 'Save', exact: true }).click();
-    await p.getByText('Profile saved').waitFor({ timeout: 8000 });
+    await row.getByLabel('Link', { exact: true }).fill('shop.example.com/e2e');
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Portfolio saved').waitFor({ timeout: 8000 });
     await p.goto(`${base}/@${handle}`, { waitUntil: 'networkidle' });
     const shopLink = p.getByRole('link', { name: 'My E2E shop' });
     await shopLink.waitFor({ timeout: 8000 });

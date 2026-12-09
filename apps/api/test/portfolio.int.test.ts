@@ -23,7 +23,7 @@ describe.skipIf(!url)('studio portfolio', () => {
   };
   const load = async (name: string, path: string, params: Record<string, string>, as: Who | null, q: Record<string, string> = {}) =>
     wire.decode<{ data?: any; notFound?: boolean; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ ...q, __p: JSON.stringify(params), __path: path })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
-  /** 포트폴리오 화면이 보내는 것과 같은 폼 (이름 · 핸들은 늘 보낸다. 소개 · 나라도 화면은 늘 보낸다 — 보내지 않으면 비운다) */
+  /** 포트폴리오 화면이 보내는 것과 같은 폼 (이름 · 핸들은 늘 보낸다. 소개 · 나라는 보낸 것만 바뀐다 — Settings의 기본 프로필은 보내지 않는다) */
   const save = async (fields: [string, string | File][], as: Who | null = who.owner) => {
     const body = new FormData(); body.set('__args', wire.encode([null, { __form: 1 }]));
     const me = as ?? who.owner;
@@ -157,5 +157,46 @@ describe.skipIf(!url)('studio portfolio', () => {
     expect(await save([['linksSent', '1'], ...row('social', 'Instagram', 'https://instagram.com/pf'), ...row('website', '', 'pf.example.com')])).toMatchObject({ ok: true });
     expect((await stored()).links).toEqual([{ kind: 'social', label: 'Instagram', url: 'https://instagram.com/pf' }, { kind: 'website', label: 'pf.example.com', url: 'https://pf.example.com/' }]);
     expect((await load('profile', `/@${who.owner.handle}`, { at: `@${who.owner.handle}` }, null)).data.p.links.map((l: { label: string }) => l.label)).toEqual(['Instagram', 'pf.example.com']);
+  });
+  it('the owner sees a separate count of works that are not public; visitors never get one', async () => {
+    const at = { at: `@${who.owner.handle}` };
+    const mine = (await load('profile', `/@${who.owner.handle}`, at, who.owner)).data;
+    // 머리의 Works는 공개한 것(a · b · c)만. 링크 공개 · 비공개 · 초안 · 숨김은 따로 센다
+    expect(mine.p.projects).toBe(3);
+    expect(mine.draftCount).toBe(4);
+    expect(mine.projects.total).toBe(mine.p.projects + mine.draftCount); // 목록이 보여 주는 것 = 공개 + 따로 센 것
+    for (const as of [null, who.fan]) {
+      const seen = (await load('profile', `/@${who.owner.handle}`, at, as)).data;
+      expect(seen.p.projects).toBe(3);
+      expect(seen.draftCount ?? null).toBeNull();
+      expect(seen.projects.total).toBe(3);
+      expect(JSON.stringify(seen)).not.toContain('"draftCount":4');
+    }
+    // 남의 것이 내 숫자에 섞이지 않는다: fan은 공개 작품 하나, 초안 없음
+    expect((await load('profile', `/@${who.fan.handle}`, { at: `@${who.fan.handle}` }, who.fan)).data.draftCount).toBe(0);
+    expect((await load('profile', `/@${who.fan.handle}`, { at: `@${who.fan.handle}` }, who.owner)).data.draftCount ?? null).toBeNull();
+  });
+
+  it('Settings › Profile: creators get a summary, accounts without works get the basic form, and the basic form keeps bio, country and links', async () => {
+    const [u] = await db.insert(t.users).values({ email: `pf-new-${stamp}@t.local`, passwordHash: 'x' }).returning();
+    await db.insert(t.profiles).values({ userId: u!.id, displayName: 'Pf new', handle: `pf_new_${stamp}`.slice(0, 30) });
+    const cookie = randomBytes(24).toString('base64url');
+    await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+    const newbie: Who = { id: u!.id, cookie, handle: `pf_new_${stamp}`.slice(0, 30) };
+    const settings = async (as: Who) => (await load('settings', '/settings/profile', { section: 'profile' }, as)).data;
+    expect((await settings(who.owner)).creator).toBe(true);
+    expect((await settings(newbie)).creator).toBe(false);
+    // 내 작품이 초안뿐이어도 창작자다
+    await db.insert(t.projects).values({ ownerId: newbie.id, title: `Pf draft ${stamp}`, slug: `pf-newdraft-${stamp}`, status: 'draft', publishedAt: null, permissions: t.DEFAULT_PERMISSIONS });
+    expect((await settings(newbie)).creator).toBe(true);
+    // Settings의 기본 프로필(이름 · 핸들 · 사진)만 보내도 소개 · 나라 · 링크는 그대로
+    expect(await save([['bio', 'Keeps this'], ['country', 'KR'], ['linksSent', '1'], ['linkKind', 'website'], ['linkLabel', 'Mine'], ['linkUrl', 'https://pf-keep.example.com']])).toMatchObject({ ok: true });
+    expect(await save([])).toMatchObject({ ok: true });
+    const kept = await stored();
+    expect(kept).toMatchObject({ bio: 'Keeps this', country: 'KR' });
+    expect(kept.links).toEqual([{ kind: 'website', label: 'Mine', url: 'https://pf-keep.example.com/' }]);
+    // Portfolio는 소개 · 나라를 늘 보낸다 — 비워서 보내면 비워진다
+    expect(await save([['bio', ''], ['country', '']])).toMatchObject({ ok: true });
+    expect(await stored()).toMatchObject({ bio: '', country: null });
   });
 });

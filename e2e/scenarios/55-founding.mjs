@@ -33,8 +33,8 @@ export default {
     await anon.close();
 
     // 2. 지원: http 링크는 막히고, 고치면 보내진다. 두 번은 안 된다
-    await p.goto(`${base}/settings/profile`);
-    const handle = await p.inputValue('input[name=handle]');
+    await p.goto(`${base}/studio/portfolio`);
+    const handle = await p.getByLabel('Handle').inputValue();
     expect(!!handle, 'the E2E account has no handle');
     await p.goto(`${base}/founding-creators/apply`);
     await p.getByRole('heading', { name: 'Apply as a Founding Creator' }).waitFor({ timeout: 10000 });

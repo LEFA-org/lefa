@@ -75,7 +75,7 @@ describe.skipIf(!url)('collections, support and rights', () => {
     it('a request goes to staff, who reply by name; the email shows only when asked, and that is logged', async () => {
       expect((await rpc('support', 'contactLefa', ['account', 'help'], who.me)).data).toMatchObject({ error: expect.stringMatching(/more/) });
       expect((await rpc('support', 'contactLefa', ['account', 'my password: hunter2hunter2 does not work'], who.me)).data).toMatchObject({ error: expect.stringMatching(/passwords/) });
-      const id = (await rpc('support', 'contactLefa', ['content', 'My project was hidden but I think it was a mistake.', 'https://lefa.app/projects/x'], who.me)).data.id as string;
+      const id = (await rpc('support', 'contactLefa', ['content', 'My project was hidden but I think it was a mistake.', 'https://lefa.pics/projects/x'], who.me)).data.id as string;
       expect(await load('support-request', `/settings/help/${id}`, { id }, who.other)).toMatchObject({ notFound: true });
       expect(await load('ops-support', '/ops/support', {}, who.me)).toMatchObject({ notFound: true });
       const list = (await load('ops-support', '/ops/support', {}, who.staff)).data;

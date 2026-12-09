@@ -28,17 +28,20 @@ export function Delta({ n, prev, days, long, first }: { n: number; prev: number 
 
 export const day = (t: T, d: string, year?: boolean) => t.date(`${d}T00:00:00Z`, { month: 'short', day: 'numeric', year: year ? 'numeric' : undefined, timeZone: 'UTC' });
 
-/** 숫자 카드 (KPI) */
-export function Kpi({ label, icon, value, delta, note, children }: { label: string; icon?: ReactNode; value: number; delta?: ReactNode; note?: ReactNode; children?: ReactNode }) {
+/**
+ * 숫자 카드 (KPI): 이름 · 숫자 · 견줌 · 설명을 dt / dd로 나눠 둔다. 화면 낭독기와 글자만 뽑는 도구가 "Views 0 Nothing to compare yet"처럼 읽도록
+ * 줄 사이에 띄어쓰기를 넣는다 (flex 안의 공백 글자는 화면에 보이지 않는다)
+ */
+export function Kpi({ label, icon, value, delta, note, children }: { label: string; icon?: ReactNode; value: ReactNode; delta?: ReactNode; note?: ReactNode; children?: ReactNode }) {
   const t = useT();
   return (
-    <div className="lf-panel lf-an-kpi">
-      <span className="lf-an-kpi__label">{label}{icon && <span aria-hidden className="lf-an-kpi__icon">{icon}</span>}</span>
-      <b className="lf-an-kpi__num">{t.num(value)}</b>
-      {delta}
-      {note && <span className="lf-caption">{note}</span>}
-      {children}
-    </div>
+    <dl className="lf-panel lf-an-kpi">
+      <dt className="lf-an-kpi__label">{label}{icon && <span aria-hidden className="lf-an-kpi__icon">{icon}</span>}</dt>{' '}
+      <dd className="lf-an-kpi__num">{typeof value === 'number' ? t.num(value) : value}</dd>{' '}
+      {delta && <><dd className="lf-an-kpi__delta">{delta}</dd>{' '}</>}
+      {note && <><dd className="lf-an-kpi__note lf-caption">{note}</dd>{' '}</>}
+      {children && <dd className="lf-an-kpi__more">{children}</dd>}
+    </dl>
   );
 }
 

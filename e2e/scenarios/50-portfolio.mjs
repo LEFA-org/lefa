@@ -130,7 +130,26 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const titles = await anon.locator('main .lf-grid').last().evaluate((g) => g.textContent);
   expect(grid === 4 && titles.indexOf(wantOrder[0]) < titles.indexOf(wantOrder[1]) && !titles.includes('E2E draft'), `the works order is wrong on the profile: ${titles}`);
   await shot(anon, 'public');
+  // 머리의 Works는 공개한 4개. 공개하지 않은 것의 수는 방문자에게는 어디에도 없다
+  expect(await anon.locator('.lf-profile-stats > div').first().locator('dd').innerText() === '4', 'the Works count on the public profile is not the 4 public works');
+  expect(!(await anon.getByText(/not public/).count()), 'a visitor sees the count of works that are not public');
   await anon.context().close();
+
+  // 주인의 프로필: 머리의 Works는 그대로 4, 공개하지 않은 것(방금 만든 초안)은 따로 센다 — 목록에는 주인에게만 초안이 보인다
+  await p.goto(`${base}/@jun`, { waitUntil: 'networkidle' });
+  expect(await p.locator('.lf-profile-stats > div').first().locator('dd').innerText() === '4', 'the owner’s Works count includes drafts');
+  await p.getByText(/^\d+ not public — only you can see them here$/).waitFor({ timeout: 5000 });
+  await p.getByRole('main').getByText(`E2E draft ${stamp}`).first().waitFor();
+
+  // Settings는 계정 · 개인정보, 공개 프로필은 Portfolio: 창작자의 Settings › Profile에는 요약과 링크만 있고, Portfolio에서 Settings로 가는 길도 있다
+  await p.goto(`${base}/settings/profile`, { waitUntil: 'networkidle' });
+  await p.getByRole('heading', { name: 'Public profile' }).waitFor();
+  expect(!(await p.getByLabel('Bio').count()) && !(await p.locator('input[name=handle]').count()), 'Settings still edits the bio or handle of a creator');
+  await p.getByText('@jun · ').waitFor();
+  await Promise.all([p.waitForURL(/\/studio\/portfolio$/), p.getByRole('link', { name: 'Edit in Portfolio' }).click()]);
+  await p.getByLabel('Bio').waitFor();
+  await Promise.all([p.waitForURL(/\/settings\/account$/), p.getByRole('link', { name: 'Account & privacy' }).filter({ visible: true }).click()]);
+  await p.getByRole('heading', { name: 'Password' }).first().waitFor();
 
   // 저장 안 한 채로 다른 화면으로 가면 묻는다
   await p.goto(`${base}/studio/portfolio`);

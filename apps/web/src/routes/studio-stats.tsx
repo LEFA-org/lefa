@@ -450,11 +450,8 @@ function LinksTab({ d }: { d: Data }) {
         <Kpi label={t('Link clicks')} icon={<MousePointerClick size={14} />} value={k.linkClicks.n} delta={cmp(d, k.linkClicks, true, null)} />
         <Kpi label={t('From work pages')} icon={<FolderOpen size={14} />} value={k.linkClicksWork.n} delta={cmp(d, k.linkClicksWork, true)} />
         <Kpi label={t('From your profile')} icon={<UserRound size={14} />} value={k.linkClicksProfile.n} delta={cmp(d, k.linkClicksProfile, true)} />
-        <div className="lf-panel lf-an-kpi">
-          <span className="lf-an-kpi__label">{t('Clicks per 100 views')}<span aria-hidden className="lf-an-kpi__icon"><BarChart3 size={14} /></span></span>
-          <b className="lf-an-kpi__num">{t.num(per100(k.linkClicks.n, k.views.n))}</b>
-          {d.compare && <span className="lf-an-delta">{k.views.prev ? t('Was {n} in the {days} days before', { n: t.num(per100(k.linkClicks.prev, k.views.prev)), days }) : t('Nothing to compare yet')}</span>}
-        </div>
+        <Kpi label={t('Clicks per 100 views')} icon={<BarChart3 size={14} />} value={per100(k.linkClicks.n, k.views.n)}
+          delta={d.compare ? <span className="lf-an-delta">{k.views.prev ? t('Was {n} in the {days} days before', { n: t.num(per100(k.linkClicks.prev, k.views.prev)), days }) : t('Nothing to compare yet')}</span> : null} />
       </div>
       {k.linkClicks.n + k.linkClicks.prev === 0 && l.links.every((x) => !x.allTime) ? <Empty d={d} published /> : <>
         <DayChart title={t('Clicks by day')} series={l.series} compare={d.compare} days={days} unit={t('Clicks')} />

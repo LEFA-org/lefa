@@ -172,6 +172,7 @@ export default function StudioPortfolio() {
                 </NativeSelect>
               </Field>
             </div>
+            <p className="lf-caption lf-pf-account">{t('Email, password, language and privacy are in Settings.')} <Link href="/settings/account" className="lf-link">{t('Account & privacy')}</Link></p>
           </section>
 
           {/* 휴대폰: 링크 · 대표 작품은 다음 화면 */}
