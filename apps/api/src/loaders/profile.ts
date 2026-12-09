@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { profiles } from '@lefa/db';
 import { recordPageView } from '@api/lib/analytics-events';
 import { getViewer } from '@api/lib/auth';
@@ -8,6 +8,7 @@ import { db } from '@api/lib/db';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { postsByAuthor } from '@api/lib/queries/posts';
 import { categories, galleryProjects, latestCover, projectCardsByIds } from '@api/lib/queries/projects';
+import { projectPublic, studioWork } from '@api/lib/visibility';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -20,13 +21,14 @@ export async function load({ params, sp }: LoadArgs) {
   // 나를 차단한 사람의 프로필은 없는 것처럼, 내가 차단한 사람은 머리만 보이고 작품 · 글은 숨긴다 (02-06)
   if (!p || p.blocksMe) notFound();
   void recordPageView('profile_view', { kind: 'profile', id: p.id }, p.id, vid, sp); // Analytics (S3): 기다리지 않는다
-  if (p.blockedByMe) return { p, tab: 'projects' as const, projects: null, posts: null, featured: [], banner: p.cover, cats: null, viewerId: vid, collections: [], blocked: true };
+  if (p.blockedByMe) return { p, tab: 'projects' as const, projects: null, posts: null, featured: [], banner: p.cover, cats: null, viewerId: vid, collections: [], blocked: true, draftCount: null };
   const tab = sp.tab === 'posts' ? 'posts' as const : 'projects' as const;
   const sort = (['recommended', 'popular'] as const).find((s) => s === sp.sort) ?? 'recent';
   // Studio › Portfolio의 작품 · 컬렉션 순서 (기본 정렬일 때만 작품 순서를 쓴다)
   const [o] = await db.select({ worksSort: profiles.worksSort, worksOrder: profiles.worksOrder, collectionOrder: profiles.collectionOrder }).from(profiles).where(eq(profiles.userId, p.id));
   const order = o?.worksSort === 'custom' && !sp.sort ? o.worksOrder : undefined;
-  const [projects, posts, featured, cover, cats, collections] = await Promise.all([
+  // 내 프로필의 머리 숫자(Works)는 공개한 것만 센다. 아래 목록에는 주인에게만 초안 · 링크 공개 · 비공개도 보이니, 그 수를 따로 알린다 (남에게는 null)
+  const [projects, posts, featured, cover, cats, collections, draftCount] = await Promise.all([
     tab === 'projects' ? galleryProjects(vid, { ownerId: p.id, sort, category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1', order }, 60) : null,
     tab === 'posts' ? postsByAuthor(vid, p.id) : null,
     projectCardsByIds(vid, p.featuredIds.slice(0, 3)),
@@ -34,6 +36,13 @@ export async function load({ params, sp }: LoadArgs) {
     tab === 'projects' ? categories() : null,
     // 공개 컬렉션 (03-10) — 내 프로필이면 비공개도
     collectionsOf(p.id, { viewerId: vid }),
+    p.isMe ? hiddenWorks(p.id) : null,
   ]);
-  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid, collections: byOrder(collections, o?.collectionOrder ?? []).filter((c) => c.count > 0 || vid === p.id), blocked: false };
+  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid, collections: byOrder(collections, o?.collectionOrder ?? []).filter((c) => c.count > 0 || vid === p.id), blocked: false, draftCount };
+}
+
+/** 내 작품 중 공개 목록에 없는 것 (초안 · 링크 공개 · 비공개 · 가려진 것). 프로필 목록이 주인에게 보여 주는 것에서 공개한 것을 뺀 수 */
+async function hiddenWorks(ownerId: string): Promise<number> {
+  const [r] = await db.execute(sql`select count(*)::int as n from projects pr where pr.owner_id = ${ownerId} and ${studioWork()} and not ${projectPublic()}`) as unknown as { n: number }[];
+  return r?.n ?? 0;
 }

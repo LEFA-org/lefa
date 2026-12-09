@@ -3,8 +3,9 @@ import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
 import { dismissNotYourProject, logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
 import Link from '@/components/Link';
+import { CreatorAvatar } from '@/components/CreatorChip';
 import { DataDownload, DeleteAccount } from '@/components/AccountData';
-import { BlockedList, NotificationPrefs, PasswordForm, ProfileForm, TokenForm } from '@/components/SettingsForms';
+import { BasicProfileForm, BlockedList, NotificationPrefs, PasswordForm, TokenForm } from '@/components/SettingsForms';
 import { ContactForm, RequestList } from '@/components/Support';
 import { Benefits } from '@/components/Benefits';
 import { FeedbackForm, FeedbackList, FeedbackNote } from '@/components/SendFeedback';
@@ -14,9 +15,10 @@ import { LanguageSwitch } from '@/components/LanguageControls';
 import { ThemeSwitch } from '@/components/ThemeControls';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
-import { useRoot } from '@/lib/root';
+import { useRoot, useSiteHost } from '@/lib/root';
 import { Alert, Button, FormSection, Tag } from '@/ui';
 import { reasonLabel } from '@api/lib/reports';
+import { toneFor } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import { STUDIO_PORTFOLIO_PATH } from '@/lib/paths';
 import type { load } from '@api/loaders/settings';
@@ -54,7 +56,9 @@ export default function SettingsPage() {
       </nav>
       <div className="lf-stack lf-settings__body" style={{ gap: 20, minWidth: 0 }}>
         <h2 className="lf-title lf-settings__title">{t(label)}</h2>
-        {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Public profile')} description={<>{t('How you appear on Lefa.')} <Link href={STUDIO_PORTFOLIO_PATH} className="lf-link">{t('Arrange your portfolio in Studio')}</Link></>}><ProfileForm p={d.profile} projects={d.projects} /></FormSection></section>}
+        {d.section === 'profile' && (d.creator
+          ? <section className="lf-panel"><FormSection title={t('Public profile')} description={t('How you appear on Lefa.')}><ProfileSummary p={d.profile} /></FormSection></section>
+          : <section className="lf-panel"><FormSection title={t('Basic profile')} description={<>{t('Your name, handle and photo. Add a bio, banner and links any time in Portfolio.')} <Link href={STUDIO_PORTFOLIO_PATH} className="lf-link">{t('Arrange your portfolio in Studio')}</Link></>}><BasicProfileForm p={d.profile} /></FormSection></section>)}
         {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Interests')} description={t('Your feed and the gallery show these first. Only you see them.')}><InterestSettings categories={d.categories} initial={d.interests} /></FormSection></section>}
         {d.section === 'account' && (
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
@@ -106,6 +110,24 @@ export default function SettingsPage() {
         )}
       </div>
     </main>
+  );
+}
+
+/** 창작자의 Settings › Profile: 공개 프로필은 Studio › Portfolio에서 고치고, 여기서는 지금 모습만 보여 준다 (같은 칸을 두 곳에서 고치지 않게) */
+function ProfileSummary({ p }: { p: Extract<Data, { section: 'profile' }>['profile'] }) {
+  const t = useT(); const host = useSiteHost(); const { viewer } = useRoot();
+  return (
+    <div className="lf-stack" style={{ gap: 16 }}>
+      <div className="lf-row" style={{ gap: 12, alignItems: 'center' }}>
+        <CreatorAvatar c={{ id: viewer?.id ?? '', handle: p.handle, displayName: p.displayName, avatarUrl: p.avatarUrl, tone: toneFor(viewer?.id ?? '') }} size="lg" />
+        <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}>
+          <b className="lf-clamp1" style={{ fontSize: 16, fontWeight: 600 }}>{p.displayName}</b>
+          <span className="lf-caption">{p.handle ? `@${p.handle} · ${host}/@${p.handle}` : t('Pick a handle to get a profile address and appear in Creators.')}</span>
+        </span>
+      </div>
+      <p className="lf-caption">{t('Name, handle, bio, photo, banner, links and featured works are edited in Studio › Portfolio, next to a live preview of your public page.')}</p>
+      <div><Link href={STUDIO_PORTFOLIO_PATH} className="ult-button" data-variant="primary" data-size="md"><span className="ult-button__label">{t('Edit in Portfolio')}</span></Link></div>
+    </div>
   );
 }
 

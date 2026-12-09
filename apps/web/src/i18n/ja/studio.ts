@@ -82,7 +82,6 @@ export const studio: Catalog = {
   'Instructions or build steps': '説明書または組み立て手順', 'your PDF shows once you publish changes': '変更を公開すると PDF が表示されます', 'add an instructions PDF, or upload a model that has steps': '説明書PDFを追加するか、手順のあるモデルをアップロードしてください',
   'What is it, how big, what was hard? Shown on the work page.': '何を作ったか、大きさ、苦労した点など。作品ページに表示されます。', 'Choose…': '選択…',
   Architecture: '建築', Castle: '城', Creatures: '生き物', Games: 'ゲーム', Mecha: 'メカ', Space: '宇宙', Town: '街', Trains: '鉄道', Vehicles: '乗り物', Other: 'その他',
-  'All rights reserved': '全著作権所有', 'CC0 (public domain)': 'CC0（パブリックドメイン）',
   'Who can view the 3D model': '3Dモデルを見られる人', 'Who can see the parts list': 'パーツリストを見られる人',
   'If hidden, the model still shows but part names and numbers don’t.': '非表示にしても、モデルは表示されますがパーツ名と番号は表示されません。',
   Followers: 'フォロワー', 'Followers only': 'フォロワーのみ', 'Only me': '自分のみ',

@@ -35,15 +35,18 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   if (!displayName) return { error: 'Enter your name.' };
   // 부적절한 말 검사: 고친 칸만 본다 (예전에 저장된 값을 그대로 두고 저장하는 것은 막지 않는다). 핸들은 checkHandle이 본다
   const [old] = await db.select({ displayName: profiles.displayName, bio: profiles.bio, links: profiles.links }).from(profiles).where(eq(profiles.userId, v.id));
-  const bio = str(form, 'bio', 300);
-  const rude = (displayName !== old?.displayName ? nameError(displayName) : null) ?? (bio !== old?.bio ? contentError(bio) : null);
+  // 소개 · 나라는 보낸 화면만 바꾼다 (Settings의 기본 프로필은 이름 · 핸들 · 사진만 보내고, Studio › Portfolio는 전부 보낸다)
+  const bio = form.has('bio') ? str(form, 'bio', 300) : null;
+  const rude = (displayName !== old?.displayName ? nameError(displayName) : null) ?? (bio !== null && bio !== old?.bio ? contentError(bio) : null);
   if (rude) return { error: rude };
   if (handle) {
     const c = await checkHandle(handle, v.id);
     if (!c.ok) return { error: c.error };
   }
   // 나라 · 지역은 목록에서 (예전 글 위치는 저장하면 지운다)
-  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null, bio, country: cleanCountry(form.get('country')), location: '' };
+  const values: Partial<typeof profiles.$inferInsert> = { displayName, handle: handle || null };
+  if (bio !== null) values.bio = bio;
+  if (form.has('country')) { values.country = cleanCountry(form.get('country')); values.location = ''; }
   // 링크 (S1 · PTF-03): 줄마다 종류 · 이름 · 주소, 보낸 순서대로. 예전 화면이 보내는 한 칸짜리 'links'(줄바꿈으로 나눈 주소)도 받는다
   const rows = form.get('linksSent') ? form.getAll('linkUrl').map((url, i) => ({ url, kind: form.getAll('linkKind')[i], label: form.getAll('linkLabel')[i] }))
     : form.has('links') ? str(form, 'links', 1000).split(/\s*[\n,]\s*/).filter(Boolean).map((url) => ({ url })) : null;

@@ -20,7 +20,8 @@
 .lf-an-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .lf-an-kpis--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .lf-an-kpis--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.lf-an-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-an-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
+.lf-an-kpi dt, .lf-an-kpi dd { margin: 0; }
 .lf-an-kpi__label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
 .lf-an-kpi__icon { display: inline-flex; color: var(--color-icon-secondary); }
 .lf-an-kpi__num { font-size: 30px; line-height: 36px; font-weight: 600; }

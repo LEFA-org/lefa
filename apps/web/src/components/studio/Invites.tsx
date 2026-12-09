@@ -5,7 +5,7 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { Button, Dialog, EmptyState, Field, IconButton, Input, NativeSelect, Tooltip, useToast } from 'ultima-ds';
 import { createInviteLink, deleteInviteLink, renameInviteLink, resumeInviteLink, stopInviteLink, type InviteState } from '@/actions/invites';
 import { useConfirm } from '@/components/Confirm';
-import { HowWeCount, day } from '@/components/studio/Analytics';
+import { HowWeCount, Kpi, day } from '@/components/studio/Analytics';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import type { load } from '@api/loaders/studio-stats';
@@ -119,14 +119,7 @@ export function InvitesTab({ v }: { v: V }) {
 }
 
 function Total({ label, icon, g, note }: { label: string; icon: ReactNode; g: { n: number; hidden: boolean }; note: string }) {
-  const t = useT();
-  return (
-    <div className="lf-panel lf-an-kpi">
-      <span className="lf-an-kpi__label">{label}<span aria-hidden className="lf-an-kpi__icon">{icon}</span></span>
-      <b className="lf-an-kpi__num">{g.n === 0 && g.hidden ? <Count n={null} /> : t.num(g.n)}</b>
-      <span className="lf-caption">{note}</span>
-    </div>
-  );
+  return <Kpi label={label} icon={icon} value={g.n === 0 && g.hidden ? <Count n={null} /> : g.n} note={note} />;
 }
 
 /** 새 링크 (이름 · 여는 곳) · 이름 바꾸기. 프레임이 없는 대화상자라 Analytics의 다른 입력과 같은 모양으로 작게 */

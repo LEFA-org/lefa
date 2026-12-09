@@ -35,21 +35,23 @@ export default {
     await p.waitForURL(/\/studio\/posts(\?|$)/, { timeout: 15000 });
     await p.locator('.ult-toast').filter({ hasText: 'Post published' }).waitFor({ timeout: 8000 });
 
-    // 3) 설정의 닉네임
-    await p.goto(`${base}/settings/profile`, { waitUntil: 'networkidle' });
-    const name = p.locator('input[name=displayName]');
+    // 3) 닉네임 (Studio › Portfolio). 작품이 있는 계정은 이름을 Portfolio에서 고친다
+    await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+    const name = p.getByLabel(/^Name\b/);
     const original = await name.inputValue();
     await name.fill(`Mr ${BAD}`);
-    await p.getByRole('button', { name: 'Save' }).click();
+    await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByRole('alert').filter({ hasText: SORRY }).first().waitFor({ timeout: 8000 });
-    await p.goto(`${base}/settings/profile`, { waitUntil: 'networkidle' });
-    expect(await p.locator('input[name=displayName]').inputValue() === original, 'the display name changed even though it was refused');
-    await p.locator('input[name=displayName]').fill('Mia Brickwell');
-    await p.getByRole('button', { name: 'Save' }).click();
-    await p.getByText('Profile saved').waitFor({ timeout: 8000 });
-    // 다른 시나리오가 이름을 기대할 수 있으니 원래대로
-    await p.locator('input[name=displayName]').fill(original);
-    await p.getByRole('button', { name: 'Save' }).click();
-    await p.getByText('Profile saved').last().waitFor({ timeout: 8000 });
+    await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+    expect(await p.getByLabel(/^Name\b/).inputValue() === original, 'the display name changed even though it was refused');
+    await p.getByLabel(/^Name\b/).fill('Mia Brickwell');
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Portfolio saved').waitFor({ timeout: 8000 });
+    // 다른 시나리오가 이름을 기대할 수 있으니 원래대로 (알림 글이 저장 줄의 버튼을 가리고 있으니 사라진 뒤에)
+    for (const toast of await p.locator('.ult-toast').all()) await toast.getByRole('button').first().click().catch(() => undefined);
+    await p.locator('.ult-toast').first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => undefined);
+    await p.getByLabel(/^Name\b/).fill(original);
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.locator('.ult-toast').filter({ hasText: 'Portfolio saved' }).last().waitFor({ timeout: 8000 });
   },
 };
