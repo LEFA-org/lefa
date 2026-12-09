@@ -120,3 +120,7 @@ Object.assign(ja, contentFilter);
 // 3D 뷰어 안내 줄 (모드 전환 없음)
 import { viewerClick } from './ja/viewer-click';
 Object.assign(ja, viewerClick);
+
+// 作品のライセンス名 (lib/licenses.ts · components/LicenseBadge)
+import { license } from './ja/license';
+Object.assign(ja, license);
