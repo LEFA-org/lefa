@@ -10,6 +10,9 @@ export default {
     await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
     await p.locator('.lf-stage__canvas').scrollIntoViewIfNeeded(); // 프로젝트 머리(히어로) 아래에 있다
     const box = await p.locator('.lf-stage__canvas').boundingBox();
+    // 모드 전환(Rotate · Select · Comment)은 없다 — 끌면 돌고, 브릭을 누르면 정보와 "Comment here"가 뜬다
+    expect(!(await p.getByRole('radiogroup', { name: 'Tool' }).count()) && !(await p.locator('.lf-stage__modes').count()), 'the viewer still shows the Rotate / Select / Comment switch');
+    expect((await p.locator('.lf-stage__hint').innerText()).includes('Click a brick to see it or comment'), 'the viewer hint does not describe the click flow');
     let found = false;
     for (const [fx, fy] of [[0.5, 0.5], [0.45, 0.55], [0.55, 0.45], [0.5, 0.6]]) {
       await p.mouse.click(box.x + box.width * fx, box.y + box.height * fy);

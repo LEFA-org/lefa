@@ -112,3 +112,7 @@ Object.assign(ja, viewerEdges);
 // 부품 자세히 보기 (D8)
 import { partDetail } from './ja/part-detail';
 Object.assign(ja, partDetail);
+
+// 3D 뷰어 안내 줄 (모드 전환 없음)
+import { viewerClick } from './ja/viewer-click';
+Object.assign(ja, viewerClick);
