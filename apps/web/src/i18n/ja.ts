@@ -104,3 +104,7 @@ Object.assign(ja, { 'Media Lab': 'メディアラボ' });
 
 import { mediaSoon } from './ja/media-soon';
 Object.assign(ja, mediaSoon);
+
+// 3D 뷰어 테두리 (Edges)
+import { viewerEdges } from './ja/viewer-edges';
+Object.assign(ja, viewerEdges);

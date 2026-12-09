@@ -15,11 +15,13 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
+import { EDGE_LABEL } from '@/components/EdgesControl';
+import { isEdgeMode } from '@lefa/viewer/edge-look';
 import { InstructionsVersions } from '@/components/guide/InstructionsVersions';
 import { PartsEditor } from '@/components/parts/PartsEditor';
 import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
 import { ExternalLinks, linkIcon, rowError, rowInput, rowsOf, sameRows, type LinkRow } from '@/components/studio/ExternalLinks';
-import { BackgroundField, KindField, PermissionFields, ProjectFields, RightsCheck, RotateFields, WhoSelect } from '@/components/studio/ProjectFields';
+import { BackgroundField, EdgesField, KindField, PermissionFields, ProjectFields, RightsCheck, RotateFields, WhoSelect } from '@/components/studio/ProjectFields';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
@@ -40,12 +42,12 @@ export const meta = () => studioTitle('Edit work');
 
 const FORM = 'project-form';
 // 저장 막대에 보여 줄 이름
-const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', kind: 'Work type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
+const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', edges: 'Edges for visitors', kind: 'Work type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
 // 편집기 탭 (S1 · D1): 주소는 그대로 두고 ?tab=으로 고른다 (처음 탭은 주소에 적지 않는다)
 const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
 type TabKey = (typeof TABS)[number][0];
 // 저장 막대의 칸이 어느 탭에 있는지 — 다른 탭에서 고친 것도 그 탭에 점으로 보인다 (links = Links 탭의 줄들, 폼 칸이 아니다)
-const FIELD_TAB: Record<string, TabKey> = { links: 'links', title: 'overview', description: 'overview', category: 'overview', tags: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
+const FIELD_TAB: Record<string, TabKey> = { links: 'links', title: 'overview', description: 'overview', category: 'overview', tags: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', edges: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
 const VISIBLE: Record<string, string> = { published: 'Everyone', draft: 'Only you', private: 'Only you', archived: 'Only you' };
 // 휴대폰에서 저장 막대가 늘 아래에 있는 탭 (WEM02 · WEM03). Parts · Publish는 그 탭의 막대(내보내기 · 공개)가 있다
 const PHONE_BAR: TabKey[] = ['overview', 'showcase', 'links'];
@@ -128,6 +130,8 @@ export default function EditProject() {
   useEffect(() => { const s = snapshotOf(form.current); setBase(s); setNow(s); }, [gen, p.updatedAt]);
   const touch = () => requestAnimationFrame(() => setNow(snapshotOf(form.current)));
   const fields = Object.keys(LABEL).filter((k) => base[k] !== undefined && now[k] !== base[k]);
+  // 미리보기는 고르는 중인 방문자용 테두리 (저장 전에도)
+  const previewEdges = isEdgeMode(now.edges) ? now.edges : p.showcase.edges;
 
   // ── Links 탭의 줄 (WE04): 저장 막대로 한 번에 저장한다. 저장한 뒤 다시 읽으면 서버 값으로 맞춘다 (고치는 중이면 그대로)
   const linkBase = useMemo(() => rowsOf(externalLinks), [externalLinks]);
@@ -306,7 +310,9 @@ export default function EditProject() {
             {sel?.capabilities?.view3d && seen.has('showcase') ? (
               <div className="lf-stack" style={{ gap: 8 }}>
                 <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={460} camera={sel.camera} controls speed={(now.rotateSpeed || p.showcase.speed) as 'slow' | 'medium' | 'fast'}
-                  background={(now.background || p.showcase.background) as 'studio_light' | 'studio_dark' | 'transparent'} poster={draftCover?.url ?? null}>
+                  background={(now.background || p.showcase.background) as 'studio_light' | 'studio_dark' | 'transparent'} poster={draftCover?.url ?? null} edges={previewEdges}>
+                  {/* 방문자용 테두리를 바로 보여 준다 (VE05) */}
+                  <span className="lf-mp__badge"><Eye size={14} aria-hidden />{t('Preview · Edges {level}', { level: t.ctx(EDGE_LABEL[previewEdges], 'edges') })}</span>
                   <button type="button" className="lf-mp__btn" onClick={async () => {
                     const shot = stage.current?.snapshot(); if (!shot) return;
                     const r = await saveSnapshot(p.id, shot, true); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
@@ -382,6 +388,10 @@ export default function EditProject() {
             <section className="lf-panel lf-stack" aria-label={t('Auto-rotate')} style={{ gap: 10 }}>
               <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Auto-rotate')}</h2>
               <RotateFields autoRotate={p.showcase.autoRotate} speed={p.showcase.speed} form={FORM} onChange={touch} />
+            </section>
+            <section className="lf-panel lf-stack" aria-label={t('Edges for visitors')} style={{ gap: 10 }}>
+              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Edges for visitors')}</h2>
+              <EdgesField initial={p.showcase.edges} form={FORM} onChange={touch} />
             </section>
             <section className="lf-panel lf-stack" aria-label={t('Background')} style={{ gap: 10 }}>
               <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Background')}</h2>

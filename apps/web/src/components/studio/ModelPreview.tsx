@@ -3,6 +3,8 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
 import { Button } from 'ultima-ds';
+import type { EdgeMode } from '@lefa/viewer/edge-look';
+import { EdgesControl, useEdgeChoice } from '@/components/EdgesControl';
 import { useT } from '@/lib/i18n';
 
 export type Background = 'studio_light' | 'studio_dark' | 'transparent';
@@ -12,13 +14,17 @@ export type PreviewHandle = { camera: () => CameraState | null; snapshot: () => 
 
 /**
  * 스튜디오에서 쓰는 가벼운 3D 미리보기: 돌려 보고, 지금 시점 · 그림을 꺼낼 수 있다 (핀 · 포즈 없음).
- * controls (D1 WE02): 아래 가운데 도구 — 돌기 미리 보기 · 시점 되돌리기 · 확대 · 축소 · 전체 화면. poster (WE06): 못 불러오면 방문자가 보는 표지와 다시 시도
+ * controls (D1 WE02): 아래 가운데 도구 — 돌기 미리 보기 · 시점 되돌리기 · 확대 · 축소 · 전체 화면. poster (WE06): 못 불러오면 방문자가 보는 표지와 다시 시도.
+ * 테두리 (Edges): edges를 주면 그 단계로 (Showcase의 방문자용 테두리를 바로 보여 준다, VE05), edgesControl이면 오른쪽 아래 단추로 이 기기에서 고른다 (VE06).
+ * 둘 다 없으면 이 기기에서 고른 단계 → 얇게
  */
-export function ModelPreview({ revisionId, background = 'studio_light', camera, handle, children, height = 320, controls, speed = 'medium', poster }: {
+export function ModelPreview({ revisionId, background = 'studio_light', camera, handle, children, height = 320, controls, speed = 'medium', poster, edges, edgesControl }: {
   revisionId: string; background?: Background; camera?: CameraState | null; handle?: Ref<PreviewHandle>; children?: ReactNode; height?: number;
-  controls?: boolean; speed?: 'slow' | 'medium' | 'fast'; poster?: string | null;
+  controls?: boolean; speed?: 'slow' | 'medium' | 'fast'; poster?: string | null; edges?: EdgeMode; edgesControl?: boolean;
 }) {
   const t = useT();
+  const own = useEdgeChoice();
+  const edgeMode = edges ?? own.mode;
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const viewer = useRef<ModelViewer | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'); const [pct, setPct] = useState(0);
   const [attempt, setAttempt] = useState(0); const [spin, setSpin] = useState(false);
@@ -61,6 +67,8 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revisionId, attempt]);
   useEffect(() => { const v = viewer.current; if (v) { v.rotateSpeed = speed; v.autoRotate = spin; } }, [spin, speed, state]);
+  // 모델을 먼저 보여 준 뒤 선을 그린다
+  useEffect(() => { if (state === 'ready') viewer.current?.setEdges(edgeMode); }, [edgeMode, state]);
   const tool = (label: string, icon: ReactNode, onClick: () => void, pressed?: boolean) =>
     <button type="button" className="lf-mp__tool" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}>{icon}</button>;
   return (
@@ -71,6 +79,9 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
         {state === 'loading' && <div className="lf-mp__state" role="status"><Loader2 size={18} className="lf-spin" />{t('Loading the 3D view… {pct}%', { pct: Math.round(pct * 100) })}</div>}
         {state === 'error' && (poster ? <img src={poster} alt="" className="lf-mp__poster" /> : <div className="lf-mp__state">{t('Couldn’t load the 3D model.')}</div>)}
         {state === 'ready' && children && <div className="lf-mp__tools">{children}</div>}
+        {state === 'ready' && edgesControl && edges === undefined && (
+          <div className="lf-mp__edges"><EdgesControl look="float" value={own.mode} onChange={own.choose} note="Remembered on this device." within={wrap} /></div>
+        )}
         {state === 'ready' && controls && (
           <div className="lf-mp__bar" role="toolbar" aria-label={t('View')}>
             {tool(t('Auto-rotate'), spin ? <Pause size={16} /> : <Play size={16} />, () => setSpin(!spin), spin)}

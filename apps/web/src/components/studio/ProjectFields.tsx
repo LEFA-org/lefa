@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { Checkbox, Field, Input, NativeSelect, SegmentedControl, Switch, Tag, TagInput, Textarea } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
+import { Info } from 'lucide-react';
+import { isEdgeMode, type EdgeMode } from '@lefa/viewer/edge-look';
+import { EdgeLevels } from '@/components/EdgesControl';
 
 export { CATEGORIES } from '@api/lib/categories';
 import { CATEGORIES } from '@api/lib/categories';
@@ -122,6 +125,20 @@ export function BackgroundField({ initial, form, onChange }: { initial: string; 
         </button>
       ))}
       <input type="hidden" name="background" value={v} form={form} />
+    </div>
+  );
+}
+
+/** Showcase 탭 (VE05): 방문자가 3D에서 처음 보는 테두리. 폼에는 off | thin | bold로 보낸다. 방문자가 자기 기기에서 고른 것이 이긴다 */
+export function EdgesField({ initial, form, onChange }: { initial: string; form?: string; onChange?: () => void }) {
+  const [v, setV] = useState<EdgeMode>(isEdgeMode(initial) ? initial : 'thin'); const t = useT();
+  return (
+    <div className="lf-edges-field">
+      <p className="lf-caption">{t('The look visitors see first in the 3D view.')}</p>
+      <EdgeLevels value={v} onChange={(x) => { setV(x); onChange?.(); }} label={t('Edges for visitors')} name="edges" />
+      <input type="hidden" name="edges" value={v} form={form} />
+      <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Visitors can still change it for themselves.')}</p>
+      <p className="lf-caption">{t('Default: Thin. Very large models turn edges off automatically.')}</p>
     </div>
   );
 }

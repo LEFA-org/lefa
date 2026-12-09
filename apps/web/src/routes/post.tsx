@@ -234,7 +234,7 @@ function Focus({ d }: { d: Data }) {
         <ModelStage revisionId={p.revision!.id} target={{ kind: 'project', id: p.project!.id }} origin={{ postId: p.id, projectTitle: p.project!.title }} pins={pins} pin={pin ? Number(pin) : undefined} signedIn={signedIn}
           canAnnotate={!!access?.canComment3d && signedIn} outdated={!p.revision!.isCurrent && p.project ? { latestHref: `/projects/${p.project.id}?tab=3d` } : null} initialPose={pose}
           poster={p.media[0]?.url ?? p.project?.cover?.url ?? null} onExit={toPhotos} api={stage} onPinOpen={(n) => { setActive(n); if (n !== null) { setPanel(true); setSheet((s) => (s === 'collapsed' ? 'half' : s)); } }}
-          replies={replies} isCurrent={p.revision!.isCurrent} initialView={search.get('view') ?? undefined} defaultView={p.revision!.camera ?? null} startInComment={search.get('attach') === '1'} />
+          replies={replies} isCurrent={p.revision!.isCurrent} initialView={search.get('view') ?? undefined} defaultView={p.revision!.camera ?? null} startInComment={search.get('attach') === '1'} edges={p.project?.edges} />
         {!panel && <Button className="lf-focus__open" variant="secondary" size="sm" leadingIcon={<MessagesSquare size={16} />} onClick={() => setPanel(true)}>{t('Discussion')} · {count}</Button>}
       </div>
       {panel && (

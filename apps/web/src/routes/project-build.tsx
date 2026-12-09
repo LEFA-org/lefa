@@ -83,7 +83,7 @@ export default function BuildMode() {
       ) : (
         <div className="lf-build__body">
           <section className="lf-build__stage" aria-label={t('Step {n}', { n: i + 1 })}>
-            <StepStage revisionId={d.sel.id} projectId={d.p.id} stepIndex={s.index} stepNo={i + 1} image={d.images[s.index]} has3d={d.has3d} hotIds={hot} fill />
+            <StepStage revisionId={d.sel.id} projectId={d.p.id} stepIndex={s.index} stepNo={i + 1} image={d.images[s.index]} has3d={d.has3d} hotIds={hot} edges={d.p.edges} fill />
           </section>
           <section className="lf-build__parts" aria-label={t('Parts in this step')}>
             <StepParts step={s} onHot={setHot} />

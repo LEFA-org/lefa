@@ -444,7 +444,7 @@ function Instructions({ p, revisionId, steps, step, stepParam, instructions, has
             <h2 className="lf-h2">{t('Step {n}', { n: i + 1 })} <span className="lf-muted" style={{ fontWeight: 400, fontSize: 14 }}>{t('of {total}', { total: steps.length })}</span></h2>
             <LinkButton href={buildAt(resume ? saved! : i + 1)} variant="primary" icon={<Hammer size={16} />}>{resume ? t('Continue at step {n}', { n: saved }) : t('Start building')}</LinkButton>
           </div>
-          <StepStage revisionId={revisionId} projectId={p.id} stepIndex={s.index} stepNo={i + 1} image={build?.images[s.index]} has3d={has3d} hotIds={hot} />
+          <StepStage revisionId={revisionId} projectId={p.id} stepIndex={s.index} stepNo={i + 1} image={build?.images[s.index]} has3d={has3d} hotIds={hot} edges={p.showcase.edges} />
           <div className="lf-row" style={{ justifyContent: 'center' }}><UrlPagination count={steps.length} page={i + 1} param="step" label={t('Steps')} /></div>
         </> : <EmptyState icon={<BookOpen size={20} />} title={t('Instructions are a PDF')} description={t('Download the PDF to build this model step by step.')} />}
       </div>
@@ -485,7 +485,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
     <div className="lf-detail__grid">
       <div className="lf-detail__stage lf-stack">
         <ModelStage revisionId={sel.id} target={{ kind: 'project', id: p.id }} pins={data?.pins ?? []} pin={pin ? Number(pin) : undefined} signedIn={!!viewerId} canAnnotate={canAnnotate}
-          outdated={sel.isCurrent ? null : { latestHref: `/projects/${p.id}?tab=3d` }} initialPose={pose} initialShot={shot} ownerProjectId={p.isOwner ? p.id : null} initialPart={part} defaultView={sel.camera ?? null} autoRotate={p.showcase.autoRotate} rotateSpeed={p.showcase.speed} background={p.showcase.background} />
+          outdated={sel.isCurrent ? null : { latestHref: `/projects/${p.id}?tab=3d` }} initialPose={pose} initialShot={shot} ownerProjectId={p.isOwner ? p.id : null} initialPart={part} defaultView={sel.camera ?? null} autoRotate={p.showcase.autoRotate} rotateSpeed={p.showcase.speed} background={p.showcase.background} edges={p.showcase.edges} />
         {ready.length > 1 && (
           <nav className="lf-row lf-row--wrap" aria-label={t('Versions')}>
             <span className="lf-caption">{t('Version')}</span>
