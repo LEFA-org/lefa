@@ -50,6 +50,8 @@ assertWithinLimit(userId, kind: MeteredKind, countUsed: UsageCounter, opts?: { t
 - Media Lab은 작업을 시작할 때 `lib/media-limits.ts`의 `mediaUsage`로 `getLimits(userId, kind, { countUsed: countMediaJobs(tx), tx })`를 부른다. `assertWithinLimit` 대신 계정마다 하나의 잠금(`media:<userId>`, 종류와 "한 번에 하나"를 함께 지킨다)을 잡은 같은 트랜잭션에서 세고 작업 행을 넣는다 — 동시에 눌러도 마지막 한 자리는 하나만 쓴다 (테스트: `media-lab.int.test.ts`).
 - 무료 한도와 로그인 없는 샘플 횟수(`SIGNED_OUT_SAMPLE_TRIES_PER_DAY`, IP마다 · 로그인했으면 계정마다 하루)는 `founding-config.ts`에만 있다. `media-config.ts`의 `free` · `sample.triesPerDay`는 이 값을 가리킨다.
 
+- **Media Lab이 꺼져 있을 때(`MEDIA_LAB=0`, 루트 로더 `mediaLab`):** 한도(무료 영상 · 이미지, Founding의 더 많은 한도)를 내세우는 줄은 모두 "Coming soon" 표시가 붙는다 — Settings › Benefits(이번 달 막대는 숨김) · /founding-creators · 신청 승인 화면 · /for-creators. Studio 사이드바의 Media 메뉴와 같은 스위치다. 새 자리에 Media 한도 숫자를 쓰면 이 표시(`SoonTag`, `benefitLines(t, mediaLab)`)를 같이 단다. Ops 화면은 운영자가 실제 값을 봐야 하므로 그대로.
+
 ## 주고 거두기 (Ops)
 
 - 신청 승인 (`lib/founding.ts` → `grantFounding`): 배지(끝 없음, 설정 `badgeEndsWithBenefits`가 true면 혜택과 함께 끝남) + Media Lab 두 종류(`FOUNDING.mediaLimits`, `FOUNDING.benefitDays` 동안). 같은 트랜잭션에서 신청 상태 · 알림 · 감사 로그.

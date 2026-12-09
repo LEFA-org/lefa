@@ -75,6 +75,9 @@ ORDER.push('113-make-it-yours'); Object.assign(NEEDS, { '113-make-it-yours': ['0
 ORDER.push('117-ko-words'); Object.assign(NEEDS, { '117-ko-words': ['03-signup', '10-upload-publish'] });
 // 3D 뷰어 테두리 (Edges): 주인 기본값 · 이 기기에 기억 · 키보드 · axe · 휴대폰 시트
 ORDER.push('118-viewer-edges'); Object.assign(NEEDS, { '118-viewer-edges': ['03-signup', '10-upload-publish'] });
+// 처음 온 사람의 빈 Explore · Media Lab 혜택의 "Coming soon" (QA)
+ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(NEEDS, { '130-explore-first-visit': [], '131-media-benefits-soon': [] });
+
 // 진짜 변환 · 부품 목록: 실제 .mpd를 올려 3D · 부품 목록 · 내보내기가 파일에서 센 값과 같은지 (P1)
 ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real': ['03-signup', '04-handle'] });
 const wanted = new Set(['03-signup', '04-handle']);

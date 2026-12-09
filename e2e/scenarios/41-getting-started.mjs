@@ -25,6 +25,9 @@ export default {
       expect(await p.getByText('Unresolved feedback').count() === 0, 'the empty dashboard numbers are shown to a brand-new account');
       expect(!(await p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: /Import|Getting started/ }).count()), 'Import or Getting started is still in the sidebar');
       await shot('start');
+      // 이어 갈 초안이 없으면 두 버튼 모두 새 작품 만들기로 (QA P1: 초안이 생기면 둘 다 그 초안으로 — 아래)
+      expect(await card.getByRole('link', { name: 'Upload 3D file' }).getAttribute('href') === '/studio/projects/new?model=1', 'Upload 3D file does not start a new work when there is no draft');
+      expect(await card.getByRole('link', { name: 'Add photos' }).getAttribute('href') === '/studio/projects/new', 'Add photos does not start a new work when there is no draft');
 
       // 사진부터: 새 작품 → 제목 · 분류 → 사진 한 장이면 1단계 끝
       await card.getByRole('link', { name: 'Add photos' }).click();
@@ -39,7 +42,15 @@ export default {
       expect(await p.getByRole('button', { name: 'Publish as Public' }).isDisabled(), 'publishing is allowed without a photo, a model or the rights');
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
       expect((await step()).includes('Add your build'), 'a project without photos or a model finished the first step');
+      // 초안이 생겼다: 두 버튼이 같은 초안을 이어 간다 (사진은 Overview, 3D 파일은 올리는 자리인 Showcase 탭) — 새 작품을 또 만들지 않는다
+      const draftId = (await card.getByRole('link', { name: 'Add photos' }).getAttribute('href'))?.match(/^\/studio\/projects\/([0-9a-f-]{36})$/)?.[1];
+      expect(!!draftId, `Add photos does not continue the draft: ${await card.getByRole('link', { name: 'Add photos' }).getAttribute('href')}`);
+      expect(await card.getByRole('link', { name: 'Upload 3D file' }).getAttribute('href') === `/studio/projects/${draftId}?tab=showcase`, `Upload 3D file does not continue the same draft: ${await card.getByRole('link', { name: 'Upload 3D file' }).getAttribute('href')}`);
+      await card.getByRole('link', { name: 'Upload 3D file' }).click();
+      await p.waitForURL(new RegExp(`/studio/projects/${draftId}\\?tab=showcase`));
+      await p.getByRole('tab', { name: /^Showcase/ }).and(p.locator('[aria-selected="true"]')).waitFor({ timeout: 8000 });
       await p.goto(`${base}/studio/projects`, { waitUntil: 'networkidle' });
+      expect(await p.locator('tbody tr').count() === 1, `Upload 3D file made another work (${await p.locator('tbody tr').count()} rows)`);
       await p.getByRole('link', { name: /First tutorial build/ }).first().click();
       await p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/);
       await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);

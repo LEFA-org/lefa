@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Award, Clapperboard, Folder, Gift, User } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { withdrawFounding } from '@/actions/founding';
-import { AtAGlance, BadgePreview, Stepper } from '@/components/Founding';
+import { AtAGlance, BadgePreview, SoonTag, Stepper } from '@/components/Founding';
 import { FoundingTag } from '@/components/FoundingBadge';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -126,7 +126,7 @@ function Approved({ d }: { d: Data }) {
           <h2 id="fnd-yours" className="lf-h2">{t('Your benefits')}</h2>
           <ul className="lf-fnd-rows">
             <li><Award size={18} aria-hidden className="lf-fnd__brand" /><span className="lf-grow">{t('Founding Creator badge')}</span><span className="lf-caption">{t('On your profile and works')}</span></li>
-            <li><Clapperboard size={18} aria-hidden /><span className="lf-grow">{t('Media Lab')}</span><span className="lf-caption">{t('{videos} videos · {images} images a month, until {date}', { videos: FOUNDING.mediaLimits.media_video_monthly, images: FOUNDING.mediaLimits.media_image_monthly, date: until })}</span></li>
+            <li><Clapperboard size={18} aria-hidden /><span className="lf-grow">{t('Media Lab')}{!mediaLab && <> <SoonTag /></>}</span><span className="lf-caption">{t('{videos} videos · {images} images a month, until {date}', { videos: FOUNDING.mediaLimits.media_video_monthly, images: FOUNDING.mediaLimits.media_image_monthly, date: until })}</span></li>
             {FOUNDING.otherBenefit && <li><Gift size={18} aria-hidden /><span className="lf-grow">{FOUNDING.otherBenefit.title}</span><span className="lf-caption">{FOUNDING.otherBenefit.body}</span></li>}
           </ul>
         </section>

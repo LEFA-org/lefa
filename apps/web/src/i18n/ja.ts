@@ -121,6 +121,14 @@ Object.assign(ja, contentFilter);
 import { viewerClick } from './ja/viewer-click';
 Object.assign(ja, viewerClick);
 
+// 初めて来た人の Explore (空の画面の代わり)
+import { exploreFirst } from './ja/explore-first';
+Object.assign(ja, exploreFirst);
+
+// Media Lab がオフのときの特典・クリエイター案内の文言
+import { mediaBenefitsSoon } from './ja/media-benefits-soon';
+Object.assign(ja, mediaBenefitsSoon);
+
 // 公開プロフィール(Portfolio)とアカウント(Settings)を分けた文言
 import { profileSplit } from './ja/profile-split';
 Object.assign(ja, profileSplit);

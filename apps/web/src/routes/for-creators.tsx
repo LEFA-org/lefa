@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight, Box, Check, Camera, Download, ExternalLink, Ligh
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import type { ModelViewer } from '@lefa/viewer';
-import { benefitLines } from '@/components/Founding';
+import { benefitLines, SoonTag } from '@/components/Founding';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { apiLoader } from '@/lib/api.server';
@@ -24,10 +24,13 @@ export const loader = apiLoader<typeof load>('for-creators');
 
 const HEADLINE = 'Show your build in 3D. Share it everywhere.';
 const DESCRIPTION = 'One model file becomes a page people can turn around, images and turntable videos for your posts, visitor stats, and a portfolio that links to your store.';
+// Media Lab이 꺼져 있으면(MEDIA_LAB=0) 이미지 · 영상 약속은 "곧"으로 — 머리말 · 공유 카드가 같은 말을 쓴다
+const DESCRIPTION_SOON = 'One model file becomes a page people can turn around, visitor stats, and a portfolio that links to your store. Images and turntable videos for your posts are coming soon.';
+const mediaLabOf = (matches: Parameters<typeof originOf>[0]) => (matches.find((m) => m?.id === 'root')?.loaderData as { mediaLab?: boolean } | undefined)?.mediaLab !== false;
 export const meta = ({ matches }: { matches: Parameters<typeof originOf>[0] }) => [
-  ...title(HEADLINE, { template: 'Lefa for creators — %s', description: DESCRIPTION }),
+  ...title(HEADLINE, { template: 'Lefa for creators — %s', description: mediaLabOf(matches) ? DESCRIPTION : DESCRIPTION_SOON }),
   { name: 'robots', content: 'noindex' }, // 어디에 걸지 정할 때까지 검색엔진에 올리지 않는다
-  ...share({ origin: originOf(matches), path: '/for-creators', title: `Lefa for creators — ${HEADLINE}`, description: DESCRIPTION }),
+  ...share({ origin: originOf(matches), path: '/for-creators', title: `Lefa for creators — ${HEADLINE}`, description: mediaLabOf(matches) ? DESCRIPTION : DESCRIPTION_SOON }),
 ];
 
 type Sample = NonNullable<Awaited<ReturnType<typeof load>>['sample']>;
@@ -52,7 +55,7 @@ export default function ForCreators() {
         <div className="lf-fc-hero__text">
           <span className="lf-fc-badge"><Box size={14} aria-hidden />{t('For LEGO builders')}</span>
           <h1 id="fc-title" className="lf-fc-hero__title"><span>{t('Show your build in 3D.')}</span> <span>{t('Share it everywhere.')}</span></h1>
-          <p className="lf-fc-hero__lead">{t(DESCRIPTION)}</p>
+          <p className="lf-fc-hero__lead">{t(mediaLab ? DESCRIPTION : DESCRIPTION_SOON)}</p>
           {cta}
           <p className="lf-fc-hero__note">{t('Free to start · Keep posting on Instagram and Rebrickable — link them from your page.')}</p>
         </div>
@@ -72,7 +75,7 @@ export default function ForCreators() {
             <PortfolioArt still={still} />
           </li>
           <li className="lf-fc-tile">
-            <TileText title={t('Create once. Share everywhere.')} body={t('Media Lab turns your 3D model into still images and turntable videos in your browser, sized for each app.')}
+            <TileText title={t('Create once. Share everywhere.')} soon={!mediaLab} body={t('Media Lab turns your 3D model into still images and turntable videos in your browser, sized for each app.')}
               more={sample && mediaLab ? <Link href="/tools/media/try" className="lf-fc-link">{t('Try it free with a sample')}<ArrowRight size={14} aria-hidden /></Link> : undefined} />
             <FramesArt still={still} title={sample?.title ?? ''} />
           </li>
@@ -102,7 +105,7 @@ export default function ForCreators() {
             <p className="lf-fc-vs__in"><Upload size={18} aria-hidden />{t('Upload one model file')}</p>
             <ArrowDown size={18} aria-hidden className="lf-fc-vs__arrow" />
             <ul className="lf-fc-vs__list lf-fc-vs__list--out">
-              {['A 3D page people can turn around', 'Images and turntable videos for social posts', 'Stats: views, where visitors come from and link clicks', 'Sale links and your portfolio'].map((s) => <li key={s}><Check size={16} aria-hidden />{t(s)}</li>)}
+              {['A 3D page people can turn around', 'Images and turntable videos for social posts', 'Stats: views, where visitors come from and link clicks', 'Sale links and your portfolio'].map((s) => <li key={s}><Check size={16} aria-hidden />{t(s)}{!mediaLab && s.startsWith('Images and') && <> <SoonTag /></>}</li>)}
             </ul>
             <p className="lf-fc-vs__foot">{t('All from one work.')}</p>
           </div>
@@ -143,11 +146,11 @@ export default function ForCreators() {
         <div className="lf-fc-founding__lists">
           <div className="lf-fc-perks">
             <h3>{t('Free for every creator')}</h3>
-            <ul>{['A portfolio page and a page for each work', 'Free images and turntable videos in Media Lab every month', 'A direct line to the team: Settings › Help › Send feedback'].map((s) => <li key={s}><Check size={16} aria-hidden />{t(s)}</li>)}</ul>
+            <ul>{['A portfolio page and a page for each work', 'Free images and turntable videos in Media Lab every month', 'A direct line to the team: Settings › Help › Send feedback'].map((s) => <li key={s}><Check size={16} aria-hidden />{t(s)}{!mediaLab && s.includes('Media Lab') && <> <SoonTag /></>}</li>)}</ul>
           </div>
           <div className="lf-fc-perks lf-fc-perks--founding">
             <h3>{t('Founding Creators also get')}</h3>
-            <ul>{benefitLines(t).map(({ title: h, body }) => <li key={h}><Check size={16} aria-hidden /><span><b>{h}</b> {body}</span></li>)}</ul>
+            <ul>{benefitLines(t, mediaLab).map(({ title: h, body, soon }) => <li key={h}><Check size={16} aria-hidden /><span><b>{h}</b>{soon && <> <SoonTag /></>} {body}</span></li>)}</ul>
           </div>
           <div className="lf-fc-perks lf-fc-perks--maybe">
             <h3>{t('Ideas, not promises yet')}</h3>
@@ -162,7 +165,7 @@ export default function ForCreators() {
           ['What does it cost?', 'Lefa is free to start. It doesn’t sell anything and takes no commission: links to your store or instructions go straight there.'],
           ['Who owns my work?', 'You do. You keep the copyright, and each work’s License & use settings say what others may do: view the 3D model, download the file, build it. Only post builds you made or have permission to share.'],
           ['Can people download my original file?', 'Only if you allow it. The original file isn’t shared unless you choose “Anyone can download”. A model that can be viewed in a browser can’t be fully protected from copying, so you also choose who can view it in 3D.'],
-          ['Do I need a 3D model?', 'No. A photo is enough to start. Add a model file later for the 3D view, the parts list and Media Lab.'],
+          ['Do I need a 3D model?', mediaLab ? 'No. A photo is enough to start. Add a model file later for the 3D view, the parts list and Media Lab.' : 'No. A photo is enough to start. Add a model file later for the 3D view and the parts list.'],
           ['What if I want to leave?', 'Download your data as a .zip and delete your account in Settings › Account & privacy. Deleting removes your login, profile, works, posts, photos and parts lists right away. Comments you left on other people’s work show “Deleted account”.'],
         ] as const).map(([qq, a], i) => <AccordionItem key={qq} value={String(i)} title={t(qq)} headingLevel={3}><p className="lf-fc-faq__a">{t(a)}</p></AccordionItem>)}</Accordion>
       </section>
@@ -194,8 +197,8 @@ function Head({ id, eyebrow, title: h, sub }: { id: string; eyebrow: string; tit
   );
 }
 
-function TileText({ title: h, body, more }: { title: string; body: string; more?: ReactNode }) {
-  return <div className="lf-fc-tile__text"><h3>{h}</h3><p>{body}</p>{more}</div>;
+function TileText({ title: h, body, more, soon }: { title: string; body: string; more?: ReactNode; soon?: boolean }) {
+  return <div className="lf-fc-tile__text"><h3>{h}{soon && <> <SoonTag /></>}</h3><p>{body}</p>{more}</div>;
 }
 
 /**

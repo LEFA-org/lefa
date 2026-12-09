@@ -115,3 +115,8 @@
 .lf-more { display: flex; justify-content: center; padding: 8px 0 24px; }
 .lf-search-fixed { margin: -4px 0 16px; font-size: 14px; color: var(--color-text-secondary); }
 .lf-search-fixed a { color: var(--color-text-link, var(--color-text-primary)); text-decoration: underline; }
+
+/* 처음 온 사람의 Explore (빈 화면 대신): 안내 버튼이 좁은 화면에서 줄을 바꾼다 */
+.lf-fv .ult-empty__actions { flex-wrap: wrap; justify-content: center; }
+.lf-fv .ult-empty__desc { max-width: 420px; }
+@media (max-width: 640px) { .lf-fv .ult-button { min-height: 44px; } }

@@ -4,6 +4,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
 import { CONTACT_URL, MEDIA_LAB_URL } from '@/lib/links';
+import { SoonTag } from '@/components/Founding';
 import { Alert, Progress, Tag } from '@/ui';
 import type { Loaded } from '@/lib/api';
 import type { load } from '@api/loaders/settings';
@@ -18,11 +19,12 @@ const KIND: Record<string, [string, string, typeof Video]> = {
   founding_badge: ['Founding Creator badge', 'On your profile and next to your name on your works.', Award],
   invite_links: ['Invite links', 'How many invite links you can have running at a time (Analytics › Invites).', Link2],
 };
+const isMedia = (kind: string) => kind === 'media_video_monthly' || kind === 'media_image_monthly';
 const STATE: Record<string, [string, 'success' | 'warning' | 'neutral' | 'danger']> = { active: ['Active', 'success'], ends_soon: ['Ends soon', 'warning'], scheduled: ['Starts soon', 'neutral'], expired: ['Ended', 'neutral'], revoked: ['Removed by Lefa', 'danger'] };
 const stateTag = (t: T, s: string) => { const [l, c] = STATE[s] ?? STATE.active!; return <Tag color={c} dot>{t.ctx(l, 'benefit')}</Tag>; };
 
 export function Benefits({ d }: { d: B }) {
-  const t = useT(); const b = d.benefits; const f = b.founding;
+  const t = useT(); const { mediaLab } = useRoot(); const b = d.benefits; const f = b.founding;
   const live = f && (f.media === 'active' || f.media === 'ends_soon');
   return (
     <>
@@ -44,7 +46,7 @@ export function Benefits({ d }: { d: B }) {
       ) : (
         <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-labelledby="ben-none">
           <h3 id="ben-none" className="lf-h2">{t('You’re on the free plan')}</h3>
-          <p className="lf-caption" style={{ fontSize: 14 }}>{t('No benefits yet. Founding Creators get a badge and more Media Lab while Lefa is young.')}</p>
+          <p className="lf-caption" style={{ fontSize: 14 }}>{mediaLab ? t('No benefits yet. Founding Creators get a badge and more Media Lab while Lefa is young.') : t('No benefits yet. Founding Creators get a badge, and more Media Lab once it opens.')}</p>
           <div><LinkButton href="/founding-creators" size="sm" trailing={<ArrowRight size={14} />}>{t('See Founding Creators')}</LinkButton></div>
         </section>
       )}
@@ -57,7 +59,7 @@ export function Benefits({ d }: { d: B }) {
             const what = g.limit === null ? t(name) : g.kind === 'invite_links' ? t('Up to {n} links at a time · set by Lefa', { n: g.limit }) : g.period === 'once'
               ? t('{n} more until {date} · from Lefa', { n: g.limit, date: g.endsAt ? t.date(g.endsAt) : '' })
               : g.endsAt ? t('{n} a month until {date} · from Lefa', { n: g.limit, date: t.date(g.endsAt) }) : t('{n} a month · from Lefa', { n: g.limit });
-            return <li key={g.id}><span className="lf-ben-icon"><Gift size={16} aria-hidden /></span><span className="lf-grow lf-stack" style={{ gap: 2 }}><b>{t(name)}</b><span className="lf-caption">{what}</span></span>{stateTag(t, g.state)}</li>;
+            return <li key={g.id}><span className="lf-ben-icon"><Gift size={16} aria-hidden /></span><span className="lf-grow lf-stack" style={{ gap: 2 }}><b>{t(name)}{!mediaLab && isMedia(g.kind) && <> <SoonTag /></>}</b><span className="lf-caption">{what}</span></span>{stateTag(t, g.state)}</li>;
           })}</ul>
           {b.meters.filter((m) => m.source === 'grant').length > 0 && <ul className="lf-ben-rows">{b.meters.filter((m) => m.source === 'grant').map((m) => <Meter key={m.kind} m={m} />)}</ul>}
         </section>
@@ -67,7 +69,7 @@ export function Benefits({ d }: { d: B }) {
         <h3 id="ben-free" className="lf-h2">{t('Free plan')}</h3>
         <p className="lf-caption">{t('Everyone on Lefa gets this. While a benefit is on, its limit is used instead.')}</p>
         <dl className="lf-fnd-dl">{b.free.map((m) => <FreeRow key={m.kind} kind={m.kind} limit={m.limit} />)}</dl>
-        {b.meters.filter((m) => m.source === 'free').length > 0 && <ul className="lf-ben-rows">{b.meters.filter((m) => m.source === 'free').map((m) => <Meter key={m.kind} m={m} />)}</ul>}
+        {mediaLab && b.meters.filter((m) => m.source === 'free').length > 0 && <ul className="lf-ben-rows">{b.meters.filter((m) => m.source === 'free').map((m) => <Meter key={m.kind} m={m} />)}</ul>}
       </section>
 
       <History d={d} />
@@ -76,14 +78,22 @@ export function Benefits({ d }: { d: B }) {
 }
 
 function FreeRow({ kind, limit }: { kind: string; limit: number }) {
-  const t = useT();
-  return <><dt>{t(KIND[kind]?.[0] ?? kind)}</dt><dd>{t('{n} a month', { n: limit })}</dd></>;
+  const t = useT(); const { mediaLab } = useRoot();
+  return <><dt>{t(KIND[kind]?.[0] ?? kind)}</dt><dd>{t('{n} a month', { n: limit })}{!mediaLab && isMedia(kind) && <> <SoonTag /></>}</dd></>;
 }
 
 /** 한 종류의 이번 달: n of N, 막대, 다시 차는 날. 다 쓰면 빨간 막대와 안내 (FND10 "Monthly limit reached") */
 function Meter({ m }: { m: B['benefits']['meters'][number] }) {
   const t = useT(); const { mediaLab } = useRoot(); const [name, sub, Icon] = KIND[m.kind] ?? [m.kind, '', Video];
   const full = m.used !== null && m.used >= m.limit;
+  // Media Lab이 꺼져 있으면(MEDIA_LAB=0) 쓸 수 없는 한도라 이번 달 막대 없이 한도와 "Coming soon"만
+  if (!mediaLab && isMedia(m.kind)) return (
+    <li className="lf-ben-meter">
+      <span className="lf-ben-icon"><Icon size={16} aria-hidden /></span>
+      <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{t(name)}</b><span className="lf-caption">{t(sub)}</span></span>
+      <span className="lf-row" style={{ gap: 8 }}><b>{t('{n} a month', { n: m.limit })}</b><SoonTag /></span>
+    </li>
+  );
   return (
     <li className="lf-ben-meter">
       <span className="lf-ben-icon"><Icon size={16} aria-hidden /></span>
