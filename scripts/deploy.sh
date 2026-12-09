@@ -278,6 +278,13 @@ bl-turn)
         sed -i.bak 's/^MARKET_PROVIDER=.*/MARKET_PROVIDER=bricklink/' "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"
         say "설정: MARKET_PROVIDER=bricklink (프록시를 쓰려면)"
       fi
+      # 시세 · 색은 공식 API(하루 5,000회, WAF 없음 — 토큰에 서버 IP가 등록된 뒤), 판매자 목록(/lots)만 프록시.
+      # 공식이 401이면 lefa(lib/bricklink)가 프록시로 되물어 답을 잃지 않는다
+      if grep -qE '^BRICKLINK_OFFICIAL_BASE=' "$DIR/shared/.env"; then
+        sed -i.bak 's|^BRICKLINK_OFFICIAL_BASE=.*|BRICKLINK_OFFICIAL_BASE=https://api.bricklink.com/api/store/v1|' "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"
+      else
+        printf 'BRICKLINK_OFFICIAL_BASE=https://api.bricklink.com/api/store/v1\n' >> "$DIR/shared/.env"
+      fi
       grep -qE '^BRICKLINK_CONSUMER_KEY=' "$DIR/shared/.env" || echo "! BrickLink 키 4개가 shared/.env에 없어요 — 이러면 시세 읽기가 안 켜져요(bricklinkConfigured). 키를 넣든 MARKET_PROVIDER를 결정하든 해야 해요."
       say "lefa 재시작 (시세 설정이 바뀌어서)"
       svc restart $SERVICES || { logs; die "재시작이 안 됐어요."; }

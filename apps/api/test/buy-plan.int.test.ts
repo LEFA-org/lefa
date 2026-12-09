@@ -141,11 +141,11 @@ describe.skipIf(!url)('buy plans', () => {
     expect(krw.market).toMatchObject({ source: 'bricklink', fx: { date: '2026-11-30', from: 'ecb' } });
     const unit = (p: typeof krw) => (p.plan as import('../src/lib/parts/optimize').Plan).lines.find((l) => l.part === '3069b')!.buys[0]!.unit;
     expect([unit(usd), unit(krw)]).toEqual([0.2, 260]);
-    // 7일 안의 시세는 그대로 쓰고, 지나면 다시 묻는다
+    // 14일 안의 시세는 그대로 쓰고, 지나면 다시 묻는다
     await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - 3 * 86_400_000) }).where(o.eq(t.marketQuotes.source, 'bricklink'));
     await go({}, 'KRW'); expect(asked).toEqual([]);
-    await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - 8 * 86_400_000) }).where(o.eq(t.marketQuotes.source, 'bricklink'));
-    await go({}, 'KRW'); expect(asked.length).toBe(5); // 시세 다섯 (색 목록은 아직 7일 안)
+    await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - 16 * 86_400_000) }).where(o.eq(t.marketQuotes.source, 'bricklink'));
+    await go({}, 'KRW'); expect(asked.length).toBe(5); // 시세 다섯 (색 목록은 아직 14일 안)
     // 환율을 못 받으면 마지막으로 받은 값, 그것도 없으면 대략값이라고 적는다
     market.setFxFetch(async () => { throw new Error('offline'); });
     await db.update(t.marketFx).set({ fetchedAt: new Date(Date.now() - 2 * 86_400_000) });

@@ -1,5 +1,5 @@
 // 판매자 lot 읽기 (모사 서버의 /lots 확장): 모양을 바꿔 읽고, 파는 곳이 없으면 null, 못 읽으면 던진다
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setBricklinkFetch, stockLots } from '../src/lib/bricklink';
 
 const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
@@ -30,5 +30,45 @@ describe('stockLots', () => {
   it('throws when the server can’t answer (the real BrickLink API has no /lots route), so the page can say “seller details aren’t available”', async () => {
     setBricklinkFetch(reply(503, { meta: { code: 503, message: 'Service Unavailable', description: '(turn) upstream unavailable' } }));
     await expect(stockLots('3024', 88, 'N', 'USD', null)).rejects.toThrow(/BrickLink 503/);
+  });
+});
+
+// 시세 · 색은 공식 API로 내고 판매자 목록(/lots)만 프록시(BRICKLINK_BASE_URL)로 — 공식이 401이면(서버 IP 미등록 등) 프록시로 되묻는다
+// (환경값을 새로 읽어야 하니 모듈을 다시 가져온다)
+describe('official + proxy mix', () => {
+  afterEach(() => { setBricklinkFetch(null); delete process.env.BRICKLINK_OFFICIAL_BASE; delete process.env.BRICKLINK_PACE_MS; delete process.env.BRICKLINK_BASE_URL; });
+
+  it('asks prices of the official API, falls back to the proxy on 401, and always asks lots of the proxy', async () => {
+    process.env.BRICKLINK_BASE_URL = 'http://127.0.0.1:4150/api/store/v1';
+    process.env.BRICKLINK_OFFICIAL_BASE = 'https://api.bricklink.com/api/store/v1';
+    process.env.BRICKLINK_PACE_MS = '0';
+    const asked: string[] = [];
+    vi.resetModules();
+    const bl = await import('../src/lib/bricklink');
+    const fetcher = ((u: string) => {
+      asked.push(u);
+      const url = new URL(u);
+      if (url.host === '127.0.0.1:4150') return ok({ qty_avg_price: '0.2000', min_price: '0.0500', unit_quantity: 40, total_quantity: 5000 })(u as never);
+      if (asked.filter((x) => x === u).length === 1) return reply(401, { meta: { code: 401, message: 'Unauthorized', description: 'CONSUMER_KEY_UNKNOWN: IP not registered' } })(u as never);
+      return ok({ qty_avg_price: '0.2200', min_price: '0.0600', unit_quantity: 30, total_quantity: 4000 })(u as never);
+    }) as unknown as typeof fetch;
+    bl.setBricklinkFetch(fetcher);
+    const q = await bl.stockQuote('3001', 5, 'N', 'USD');
+    expect(q?.unit).toBe(0.2); // 공식 401 → 프록시로 되물어 답을 잃지 않는다
+    expect(asked[0].startsWith('https://api.bricklink.com/api/store/v1/items/PART/3001/price')).toBe(true);
+    expect(asked[1].startsWith('http://127.0.0.1:4150/api/store/v1/items/PART/3001/price')).toBe(true);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('keeps lots on the proxy even when the official API is configured', async () => {
+    process.env.BRICKLINK_BASE_URL = 'http://127.0.0.1:4150/api/store/v1';
+    process.env.BRICKLINK_OFFICIAL_BASE = 'https://api.bricklink.com/api/store/v1';
+    process.env.BRICKLINK_PACE_MS = '0';
+    let asked = '';
+    vi.resetModules();
+    const bl = await import('../src/lib/bricklink');
+    bl.setBricklinkFetch(((u: string) => { asked = u; return ok({ total_count: 1, lots: [{ qty: 4, unit_price: '1.0000', store: 'A', seller_country_code: 'KR', seller_country: 'South Korea', feedback: 1 }] })(u as never); }) as unknown as typeof fetch);
+    expect(await bl.stockLots('3024', 88, 'N', 'USD', null)).not.toBeNull();
+    expect(asked.startsWith('http://127.0.0.1:4150/api/store/v1/items/PART/3024/lots')).toBe(true);
   });
 });
