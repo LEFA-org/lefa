@@ -87,6 +87,17 @@ describe.skipIf(!url)('part detail', () => {
     } finally { await db.update(t.profiles).set({ country: null }).where(o2.eq(t.profiles.userId, me)); }
   });
 
+  it('says the daily lookup limit is used up (not “BrickLink didn’t answer”) when today’s budget is spent and nothing is stored', async () => {
+    const price = await import('../src/lib/parts/part-price'); const { setBricklinkFetch } = await import('../src/lib/bricklink');
+    let asked = 0; setBricklinkFetch((async () => { asked++; return new Response('{}', { status: 500 }); }) as unknown as typeof fetch);
+    process.env.MARKET_DAILY_BUDGET = '0';
+    try {
+      expect(await price.partPrice('bricklink', 'KRW', '3023', 88, 'N')).toEqual({ state: 'limit' });
+      await expect(price.partSellers('bricklink', 'KRW', '3023', 88, 'N', null)).rejects.toBeInstanceOf(price.BudgetUsedUp);
+      expect(asked).toBe(0); // 한도를 넘으면 BrickLink에 묻지 않는다
+    } finally { delete process.env.MARKET_DAILY_BUDGET; setBricklinkFetch(null); price.clearLotsCache(); }
+  });
+
   it('has no picture or price for a colour that has no BrickLink match (the main colour 16), and ignores junk in the address', async () => {
     viewer.id = me;
     const r = await colourOf({ color: '16' }); expect(r.colour).toMatchObject({ code: 16, image: null, price: null, sellers: null });

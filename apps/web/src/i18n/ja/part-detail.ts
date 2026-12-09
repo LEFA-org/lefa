@@ -34,4 +34,6 @@ export const partDetail: Catalog = {
   'Picture source': '画像の出典',
   'View the original': '元の画像を見る',
   'New|condition': '新品',
+  'Today’s price lookups are used up': '今日の価格照会回数を使い切りました',
+  'We can only ask BrickLink for prices a limited number of times a day. Try again tomorrow, or look it up on BrickLink.': 'BrickLink への価格照会は1日の回数に上限があります。明日もう一度試すか、BrickLink で直接探してください。',
 };

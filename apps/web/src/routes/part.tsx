@@ -155,6 +155,11 @@ function PriceCard({ c, partId }: { c: Colour; partId: string }) {
         <b className="lf-pd__lead">{t('Nobody is selling this colour right now')}</b>
         <p className="lf-caption">{t('Check BrickLink later. Your Wanted list keeps this part.')}</p>
       </>}
+      {p.state === 'limit' && <>
+        <b className="lf-pd__lead">{t('Today’s price lookups are used up')}</b>
+        <p className="lf-caption">{t('We can only ask BrickLink for prices a limited number of times a day. Try again tomorrow, or look it up on BrickLink.')}</p>
+        <div className="lf-row" style={{ gap: 8 }}>{seeSellers}</div>
+      </>}
       {p.state === 'off' && <>
         <b className="lf-pd__lead">{t('Prices aren’t available right now')}</b>
         <p className="lf-caption">{t('BrickLink didn’t answer. Try again in a bit, or look it up on BrickLink.')}</p>
@@ -199,6 +204,7 @@ function SellersCard({ c, partId }: { c: Colour; partId: string }) {
           </select>
         </label>
       </div>
+      {s.state === 'limit' && <><b className="lf-pd__lead">{t('Today’s price lookups are used up')}</b><p className="lf-caption">{t('Open BrickLink to see who sells this part and where they ship from.')}</p></>}
       {s.state === 'off' && <><b className="lf-pd__lead">{t('Seller details aren’t available right now')}</b><p className="lf-caption">{t('Open BrickLink to see who sells this part and where they ship from.')}</p></>}
       {s.state === 'none' && <p className="lf-caption">{c.shipTo ? t('Nobody who ships to {country} is selling this colour right now.', { country: regionName(c.shipTo, c.shipTo, t.locale) }) : t('Nobody is selling this colour right now')}</p>}
       {s.state === 'ok' && <>

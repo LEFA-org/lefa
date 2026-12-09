@@ -14,20 +14,24 @@ const LOTS_MAX = 500;
 export type PriceView =
   | { state: 'ok'; currency: Currency; min: number | null; avg: number; lots: number; qty: number; at: string | null; stale: boolean }
   | { state: 'none' }  // 물어봤는데 이 색은 파는 곳이 없다
-  | { state: 'off' };  // 시세를 읽지 못했다 (한도 · BrickLink가 답하지 않음) — 마지막 값도 없다
-export type SellersView = { state: 'ok'; currency: Currency; total: number; lots: SellerLot[] } | { state: 'none' } | { state: 'off' };
+  | { state: 'limit' } // 오늘 BrickLink에 물을 수 있는 횟수(하루 한도)를 다 썼고 저장된 값도 없다 — 내일 다시
+  | { state: 'off' };   // 시세를 읽지 못했다 (BrickLink가 답하지 않음) — 마지막 값도 없다
+export type SellersView = { state: 'ok'; currency: Currency; total: number; lots: SellerLot[] } | { state: 'none' } | { state: 'limit' } | { state: 'off' };
+/** 하루 호출 한도를 다 써서 묻지 못했다 */
+export class BudgetUsedUp extends Error { constructor() { super('market call budget used up'); } }
 
 /** 지금 가장 싼 값 (판매 중 재고의 최저가 · 수량 가중 평균). 캐시 → 물어보기 → 못 물어봤으면 오래된 값이라도 */
 export async function partPrice(source: Source, currency: Currency, itemId: string, blColor: number, cond: Cond): Promise<PriceView> {
   const read = async () => { const m = await cachedMarket(source, currency, [itemId]); return { q: m.quote(itemId, blColor, cond), at: m.at?.(itemId, blColor, cond) }; };
   let { q, at } = await read();
+  let skipped = 0;
   if (q === undefined) { // fetchMarket이 하루 호출 한도를 센다 (한도를 넘으면 묻지 않는다)
-    await fetchMarket(source, { colors: [], quotes: [{ itemId, blColor, cond }] }).catch(() => undefined);
+    skipped = (await fetchMarket(source, { colors: [], quotes: [{ itemId, blColor, cond }] }).catch(() => undefined))?.skipped ?? 0;
     ({ q, at } = await read());
   }
   if (q === undefined) { // 못 물어봤다 — 7일이 지난 마지막 값이라도
     const [old] = await db.select().from(marketQuotes).where(and(eq(marketQuotes.source, source), eq(marketQuotes.itemId, itemId), eq(marketQuotes.color, blColor), eq(marketQuotes.condition, cond))).orderBy(desc(marketQuotes.fetchedAt)).limit(1);
-    if (!old || !old.quote) return { state: 'off' };
+    if (!old || !old.quote) return skipped ? { state: 'limit' } : { state: 'off' };
     const fx = await fxRates(source, true); const c = convertQuote(old.quote, old.currency, currency, fx);
     return { state: 'ok', currency, min: c.min, avg: c.unit, lots: c.lots, qty: c.qty, at: old.fetchedAt.toISOString(), stale: true };
   }
@@ -50,7 +54,7 @@ export function partSellers(source: Source, currency: Currency, itemId: string, 
   if (source === 'fake') return Promise.resolve(fakeLots(itemId, blColor, cond, currency, shipTo));
   const key = `${itemId}:${blColor}:${cond}:${currency}:${shipTo ?? ''}`; const hit = lotsCache.get(key);
   if (hit && Date.now() - hit.at < LOTS_TTL_MS) return hit.value;
-  const value = (async () => { if (!(await takeCall(source))) throw new Error('market call budget used up'); return stockLots(itemId, blColor, cond, currency, shipTo, LOTS_SHOWN); })();
+  const value = (async () => { if (!(await takeCall(source))) throw new BudgetUsedUp(); return stockLots(itemId, blColor, cond, currency, shipTo, LOTS_SHOWN); })();
   lotsCache.set(key, { at: Date.now(), value });
   if (lotsCache.size > LOTS_MAX) lotsCache.delete(lotsCache.keys().next().value!);
   value.catch(() => { if (lotsCache.get(key)?.value === value) lotsCache.delete(key); }); // 실패는 다음에 다시 묻는다
