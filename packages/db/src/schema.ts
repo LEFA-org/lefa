@@ -142,7 +142,8 @@ export type ProjectPermissions = {
 export type RightsConfirmation = { by: string; at: string; via: 'studio' | 'litor' };
 
 /** 3D 전시 설정 (S1 · SHW-07 · D1 WE02): 공개 뷰어가 처음에 천천히 돌지(없으면 켠다) · 그 빠르기 · 배경. 기본 시점은 버전마다 (revisions.camera) */
-export type ShowcaseSettings = { autoRotate?: boolean; speed?: 'slow' | 'medium' | 'fast'; background?: 'studio_light' | 'studio_dark' | 'transparent' };
+/** edges: 방문자가 3D에서 처음 보는 테두리 (Edges for visitors). 없으면 얇게 (thin). 보는 사람이 자기 기기에서 고른 것이 이긴다 */
+export type ShowcaseSettings = { autoRotate?: boolean; speed?: 'slow' | 'medium' | 'fast'; background?: 'studio_light' | 'studio_dark' | 'transparent'; edges?: 'off' | 'thin' | 'bold' };
 
 export const DEFAULT_PERMISSIONS: ProjectPermissions = { viewModel: 'everyone', viewParts: 'everyone', sourceFile: 'not_shared', allowDownloads: false, allowComments: true, allow3dComments: true, license: 'All rights reserved' };
 

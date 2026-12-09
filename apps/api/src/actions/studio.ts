@@ -83,12 +83,15 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   };
   // 권리 확인 (13-06): 체크하면 그때를 남기고, 공개한 적이 없으면 체크를 풀 수 있다
   const rights = form.get('rightsConfirmed') === 'on' ? (p.rights ?? { by: v.id, at: new Date().toISOString(), via: 'studio' as const }) : p.publishedAt ? p.rights : null;
-  // 3D 전시 설정 (S1 · SHW-07 · D1 WE02): Showcase 탭의 숨은 칸이 돌기 on · off, 빠르기, 배경을 보낸다. 칸이 없으면(다른 폼) 그대로 둔다
-  const rotate = form.get('autoRotate'); const speed = form.get('rotateSpeed'); const bg = form.get('background');
+  // 3D 전시 설정 (S1 · SHW-07 · D1 WE02): Showcase 탭의 숨은 칸이 돌기 on · off, 빠르기, 배경, 방문자용 테두리를 보낸다. 칸이 없으면(다른 폼) 그대로 둔다
+  const rotate = form.get('autoRotate'); const speed = form.get('rotateSpeed'); const bg = form.get('background'); const edges = form.get('edges');
+  // 테두리 (VE05): 세 단계 말고는 받지 않는다 (아무것도 저장하지 않고 알린다)
+  if (edges !== null && edges !== 'off' && edges !== 'thin' && edges !== 'bold') return { error: 'Choose Off, Thin or Bold for edges.' };
   const showcase: ShowcaseSettings = { ...p.showcase };
   if (rotate !== null) showcase.autoRotate = rotate === 'on';
   if (speed === 'slow' || speed === 'medium' || speed === 'fast') showcase.speed = speed;
   if (bg === 'studio_light' || bg === 'studio_dark' || bg === 'transparent') showcase.background = bg;
+  if (edges !== null) showcase.edges = edges;
   await db.update(projects).set({ title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, showcase, updatedAt: new Date() }).where(eq(projects.id, id));
   if (rights && !p.rights) await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });

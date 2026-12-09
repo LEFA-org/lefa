@@ -17,7 +17,7 @@ export type ProjectDetail = {
   publishedAt: string | null; updatedAt: string; owner: CreatorRef & { followers: number }; following: boolean; saved: boolean; saves: number;
   cover: MediaRef | null; media: MediaRef[]; permissions: ProjectPermissions;
   /** 3D 전시 설정 (S1 · SHW-07): 공개 뷰어가 처음에 천천히 도는지 (보는 사람은 늘 멈출 수 있다) */
-  showcase: { autoRotate: boolean; speed: NonNullable<ShowcaseSettings['speed']>; background: NonNullable<ShowcaseSettings['background']> };
+  showcase: { autoRotate: boolean; speed: NonNullable<ShowcaseSettings['speed']>; background: NonNullable<ShowcaseSettings['background']>; edges: NonNullable<ShowcaseSettings['edges']> };
   revisions: (RevisionRef & { partCount: number | null; createdAt: string; failure: { step: string; message: string } | null })[];
   current: ProjectDetail['revisions'][number] | null; isOwner: boolean;
   /** 만든 사람이 권리를 확인했는지 (13-06) — 언제 · 어디서 */
@@ -33,7 +33,7 @@ export type ProjectDetail = {
 type Row = Record<string, unknown>;
 
 /** 3D 전시 설정의 기본값: 돈다 · 보통 빠르기 · 밝은 배경 */
-export const showcaseOf = (s: ShowcaseSettings | null) => ({ autoRotate: s?.autoRotate !== false, speed: s?.speed ?? 'medium', background: s?.background ?? 'studio_light' }) as ProjectDetail['showcase'];
+export const showcaseOf = (s: ShowcaseSettings | null) => ({ autoRotate: s?.autoRotate !== false, speed: s?.speed ?? 'medium', background: s?.background ?? 'studio_light', edges: s?.edges === 'off' || s?.edges === 'bold' ? s.edges : 'thin' }) as ProjectDetail['showcase'];
 
 export async function projectById(viewerId: string | null, id: string): Promise<ProjectDetail | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
