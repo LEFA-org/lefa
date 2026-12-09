@@ -156,6 +156,12 @@ const api = {
     return { ms: Math.round(performance.now() - t), bufferMB: Math.round(bufferBytes() / 1e5) / 10 };
   },
 
+  /** 품질 (R5): Realistic(둥근 모서리)을 켜고 첫 프레임까지 — 셰이더는 그대로라 uniform 하나만 바뀐다 */
+  async quality(q: 'standard' | 'realistic') {
+    const t = performance.now(); v.setQuality(q); await frame();
+    return { ms: Math.round(performance.now() - t) };
+  },
+
   heapMB() { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? Math.round(m.usedJSHeapSize / 1e5) / 10 : null; },
 };
 

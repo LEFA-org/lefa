@@ -2,7 +2,7 @@
 //   pnpm perf:viewer [--label <이름>] [--only desktop|mobile] [--rebuild] [--check] [--fixture <.perf 안의 패키지 폴더>]
 // 모델: Litor 샘플 Voltron(21311, 2,254부품) 4대 + 1×2 브릭으로 1만 개를 채운다. 결과는 .perf/result-<label>.json
 // --check: 핀 가림 판정이 레이캐스트와 95% 미만으로 같거나, 핀 40개를 단 채 돌릴 때 평균 프레임이 20ms를 넘거나,
-//          안에 묻힌 부품을 몸통만 그리지 않거나 조립 단계에서도 몸통만 그리면 실패 (회귀 테스트)
+//          안에 묻힌 부품을 몸통만 그리지 않거나 조립 단계에서도 몸통만 그리거나, 품질 Realistic으로 돌 때 평균 프레임이 20ms를 넘으면 실패 (회귀 테스트)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -77,6 +77,10 @@ for (const [name, prof] of Object.entries(profiles)) {
     r.edges[mode] = { buildMs: on.ms, bufferMB: on.bufferMB, orbit: await page.evaluate(() => window.perf.orbit(5000)), render: await page.evaluate(() => window.perf.renderCost(40)) };
   }
   await page.evaluate(() => window.perf.edges('off'));
+  // 품질 Realistic (둥근 모서리): 뷰어 기본은 Standard라 위의 값은 Standard다. 1만 부품은 화면이 처음에 Standard로 여는 크기 — 켠 최악을 잰다
+  { const on = await page.evaluate(() => window.perf.quality('realistic'));
+    r.realistic = { switchMs: on.ms, orbit: await page.evaluate(() => window.perf.orbit(5000)), render: await page.evaluate(() => window.perf.renderCost(40)) };
+    await page.evaluate(() => window.perf.quality('standard')); }
   await cdp.send('HeapProfiler.collectGarbage');
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   r.memoryMB = { jsHeap: Math.round(m.JSHeapUsedSize / 1e5) / 10, buffers: r.load.bufferMB };
@@ -97,6 +101,9 @@ for (const [n, r] of Object.entries(result.profiles)) console.log(row(n, r));
 console.log('\n| profile · edges | first switch-on ms | buffers MB | frame avg/p95 | tick avg/p95 | render avg/p95 |');
 console.log('| --- | --- | --- | --- | --- | --- |');
 for (const [n, r] of Object.entries(result.profiles)) for (const [m, e] of Object.entries(r.edges ?? {})) console.log(`| ${n} · ${m} | ${e.buildMs} | ${e.bufferMB} | ${e.orbit.frame.avg} / ${e.orbit.frame.p95} | ${e.orbit.tick.avg} / ${e.orbit.tick.p95} | ${e.render.avg} / ${e.render.p95} |`);
+console.log('\n| profile · quality | switch ms | frame avg/p95 | tick avg/p95 | render avg/p95 (standard → realistic) |');
+console.log('| --- | --- | --- | --- | --- |');
+for (const [n, r] of Object.entries(result.profiles)) if (r.realistic) console.log(`| ${n} · realistic | ${r.realistic.switchMs} | ${r.realistic.orbit.frame.avg} / ${r.realistic.orbit.frame.p95} | ${r.realistic.orbit.tick.avg} / ${r.realistic.orbit.tick.p95} | ${r.render.avg} → ${r.realistic.render.avg} / ${r.realistic.render.p95} |`);
 for (const [n, r] of Object.entries(result.profiles)) if (r.errors.length) console.log(`${n} page errors:`, r.errors);
 
 if (flag('--check')) {
@@ -109,6 +116,7 @@ if (flag('--check')) {
     if (r.load.simplified === 0 && r.load.triangles > r.load.drawn) fails.push(`${n}: nothing drawn simpler although fewer triangles are drawn than the file has`);
     if (r.load.simplifiedInSteps !== 0) fails.push(`${n}: ${r.load.simplifiedInSteps} parts still simplified in build steps`);
   }
+  for (const [n, r] of Object.entries(result.profiles)) if (r.realistic && r.realistic.orbit.frame.avg > 20) fails.push(`${n}: realistic frame ${r.realistic.orbit.frame.avg}ms > 20ms`);
   for (const [n, r] of Object.entries(result.profiles)) if (r.orbitWithPins.frame.avg > 20) fails.push(`${n}: frame with pins ${r.orbitWithPins.frame.avg}ms > 20ms`);
   if (fails.length) { console.error(fails.join('\n')); process.exit(1); }
 }

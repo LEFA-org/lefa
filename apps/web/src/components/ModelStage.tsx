@@ -13,6 +13,7 @@ import { type StagePin, type Vec3 } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import { EdgesControl, ownerNote, useEdgeChoice } from './EdgesControl';
 import { useLoginPrompt } from './LoginPrompt';
+import { viewerQuality } from '@/lib/viewer-quality';
 
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };
 export type StageMode = 'rotate' | 'select' | 'comment';
@@ -116,6 +117,8 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   const edgeChoice = useEdgeChoice(ownerEdges);
   const [heavy, setHeavy] = useState(false); const [forced, setForced] = useState(false);
   const edgesShown = shownEdges(edgeChoice.mode, heavy, forced || edgeChoice.picked);
+  // 품질 (R5): 불러온 뒤 기기 · 모델로 한 번 정한다 (?quality= · lefa:quality가 먼저). 고르는 화면은 아직 없다 — data-quality로 QA · E2E가 본다
+  const [quality, setQuality] = useState<'standard' | 'realistic'>('standard');
 
   // 불러오기 (Try again이면 attempt가 바뀌어 다시 읽는다)
   useEffect(() => {
@@ -138,6 +141,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         setHeavy(isHeavyModel(manifest.counts.triangles));
         await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f), analysis?.visibility?.instances ?? null);
         if (cancelled) return;
+        const q = viewerQuality(manifest.counts.triangles); v.setQuality(q); setQuality(q);
         if (defaultView) v.setHome(defaultView); // 맞지 않으면 모델 크기로 정한 시점이 그대로
         const view = decodeView(initialView); if (view) v.setCamera(view); else v.resetCamera(0);
         // 처음 열 때만 돈다: 정한 곳(시점 · 핀 · 부품 · 투어 · 댓글 · 단계)으로 열었거나 동작 줄이기를 켰으면 가만히
@@ -330,7 +334,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
 
   const loadingOrFailed = !pkg;
   return (
-    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} data-edges={pkg ? edgesShown.mode : undefined} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
+    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} data-edges={pkg ? edgesShown.mode : undefined} data-quality={pkg ? quality : undefined} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
       <div ref={host} className="lf-stage__canvas" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)}
         aria-label={t('3D model. Drag to rotate, scroll to zoom, click a part to inspect it.')} role="img" />
 
