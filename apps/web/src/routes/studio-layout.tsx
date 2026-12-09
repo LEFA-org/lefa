@@ -59,7 +59,9 @@ export default function StudioLayout() {
             <nav className="lf-studio__nav" aria-label={t('Studio')}>
               <NavLink href="/studio" match="/studio" exact plain><LayoutDashboard size={18} />{t('Dashboard')}</NavLink>
               <NavLink href="/studio/projects" match="/studio/projects" plain><FolderOpen size={18} />{t('Works')}</NavLink>
-              {mediaLab && <NavLink href="/studio/media" match="/studio/media" plain><Clapperboard size={18} />{t('Media')}</NavLink>}
+              {mediaLab
+                ? <NavLink href="/studio/media" match="/studio/media" plain><Clapperboard size={18} />{t('Media')}</NavLink>
+                : <span className="lf-studio__soon" aria-disabled="true"><Clapperboard size={18} aria-hidden />{t('Media')}<span className="lf-count">{t('Coming soon')}</span></span>}
               {/* 포트폴리오 화면이 생기기 전까지는 설정의 프로필 편집 */}
               <NavLink href={PORTFOLIO_HREF} match={PORTFOLIO_HREF} plain><UserRound size={18} />{t('Portfolio')}</NavLink>
               <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />{t('Analytics')}</NavLink>
