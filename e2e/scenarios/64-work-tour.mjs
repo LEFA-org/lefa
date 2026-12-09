@@ -13,6 +13,10 @@ export default {
     await p.fill('input[name=name]', 'Tour Tester'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
     await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
     await p.goto(`${base}/studio/projects/new`);
+    if (auto) { // 켜고 돌 때는 Studio 둘러보기(84)도 첫 방문에 저절로 열려 화면을 가린다 — 건너뛰고 이 시나리오의 둘러보기로 간다
+      const studio = p.getByRole('dialog', { name: 'Welcome to Studio' });
+      await studio.waitFor({ timeout: 8000 }); await studio.getByRole('button', { name: 'Skip tour' }).click(); await studio.waitFor({ state: 'detached', timeout: 5000 });
+    }
     await p.fill('input[name=title]', 'E2E Tour'); await p.selectOption('select[name=category]', 'Vehicles');
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const tour = p.getByRole('dialog', { name: 'Work editor tour' });

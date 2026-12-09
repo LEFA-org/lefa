@@ -24,20 +24,22 @@ export const meta = () => studioTitle();
 
 // 스튜디오는 헤더 없이 사이드바 하나로
 export default function StudioLayout() {
-  const { viewer, todo, unread, reports } = useLoaderData<typeof clientLoader>();
+  const { viewer, todo, unread, reports, autoTour } = useLoaderData<typeof clientLoader>();
   const router = useRouter(); const t = useT(); const { mediaLab } = useRoot();
   // 휴대폰 (SM02): 사이드바는 ☰로 여는 서랍. 다른 화면으로 가면 닫는다
   const [menu, setMenu] = useState(false); const loc = useLocation();
-  useEffect(() => setMenu(false), [loc.pathname, loc.search]);
-  useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
-  // 30초 소개 다시 보기 — 대시보드의 시작하기 카드가 같은 신호로, 사이드바의 Replay tutorial은 바로 연다
+  // 둘러보기 중에는 화면이 바뀌어도 서랍을 닫지 않는다 (사이드바의 메뉴를 비추는 중이다)
   const [tour, setTour] = useState(false);
+  useEffect(() => { if (!tour) setMenu(false); }, [loc.pathname, loc.search, tour]);
+  useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
+  // Studio 둘러보기: 처음 온 창작자에게는 저절로 한 번, 그 뒤로는 대시보드의 시작하기 카드가 같은 신호로, 사이드바의 Replay tutorial은 바로 연다
+  useEffect(() => { if (autoTour) setTour(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const open = () => setTour(true); window.addEventListener('lefa:studio-tour', open); return () => window.removeEventListener('lefa:studio-tour', open); }, []);
   const me = viewerRef(viewer);
   return (
     <Suspense>
       <LoginPromptProvider>
-        <div className="lf-studio" data-menu={menu || undefined}>
+        <div className="lf-studio" data-menu={menu || undefined} data-tour={tour || undefined}>
           <header className="lf-studio__bar">
             <IconButton variant="ghost" icon={<Menu size={20} />} aria-label={t('Studio menu')} aria-expanded={menu} aria-controls="lf-studio-side" onClick={() => setMenu(true)} />
             <Link href="/studio" className="lf-row lf-grow" style={{ gap: 8 }}><b style={{ fontWeight: 600, fontSize: 18 }}>{t('Studio')}</b></Link>
@@ -76,7 +78,7 @@ export default function StudioLayout() {
               <Link href="/explore" className="lf-studio__footlink"><ArrowLeft size={16} />{t('Back to Lefa')}</Link>
               <Link href="/notifications" className="lf-studio__footlink"><Bell size={16} />{t('Notifications')}{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
               <Link href="/settings" className="lf-studio__footlink"><Settings size={16} />{t('Settings')}</Link>
-              {/* 30초 소개를 언제든 다시 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
+              {/* Studio 둘러보기를 언제든 다시 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
               <button type="button" className="lf-studio__footlink" aria-haspopup="dialog" onClick={() => { setMenu(false); setTour(true); }}><CirclePlay size={16} />{t('Replay tutorial')}</button>
               <Link href={viewer.handle ? profileHref(me) : '/settings/profile'} className="lf-studio__me">
                 <CreatorAvatar c={me} size="sm" />
@@ -86,7 +88,7 @@ export default function StudioLayout() {
             </div>
           </aside>
           <main className="lf-studio__main"><StudioPhoneNotice /><Outlet /></main>
-          <StudioTour open={tour} onClose={() => setTour(false)} />
+          <StudioTour open={tour} mediaLab={mediaLab} onStep={() => setMenu(true)} onClose={() => { setTour(false); setMenu(false); }} />
         </div>
       </LoginPromptProvider>
     </Suspense>

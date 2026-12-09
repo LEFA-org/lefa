@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { editorTab, finishWelcome } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
-// 처음 보는 사람의 Studio (D1 · S01): 첫 작품 안내(세 단계 · 세 길 · 공개 작품 예시) · 숫자 카드는 없음 → 사진을 넣으면 2단계 → 예시 작품은 세지 않음 → 접고 머리에서 다시 열기 · 30초 소개
+// 처음 보는 사람의 Studio (D1 · S01): 첫 작품 안내(세 단계 · 세 길 · 공개 작품 예시) · 숫자 카드는 없음 → 사진을 넣으면 2단계 → 예시 작품은 세지 않음 → 접고 머리에서 다시 열기 · Studio 둘러보기
 export default {
   name: 'a first-time Studio visitor gets the first-work panel, a sample work and a short tour',
   tags: ['studio', 'onboarding'],
@@ -63,14 +63,16 @@ export default {
       await p.getByRole('link', { name: 'Your first work' }).click();
       await p.getByRole('region', { name: 'Getting started' }).waitFor({ timeout: 8000 });
 
-      // 30초 소개 (다시 보기)
-      await p.getByRole('button', { name: 'Take the 30-second tour' }).click();
-      const dlg = p.getByRole('dialog', { name: 'Studio in 30 seconds' });
-      await dlg.waitFor({ timeout: 5000 });
+      // Studio 둘러보기 (다시 보기): 환영 → 메뉴 단계 → 마무리 (자세한 확인은 84 시나리오)
+      await p.getByRole('button', { name: 'Take the Studio tour' }).click();
+      const welcome = p.getByRole('dialog', { name: 'Welcome to Studio' });
+      await welcome.waitFor({ timeout: 5000 });
       await shot('tour');
-      for (let i = 0; i < 3; i++) await dlg.getByRole('button', { name: 'Next' }).click();
-      await dlg.getByRole('button', { name: 'Done' }).click();
-      await dlg.waitFor({ state: 'detached', timeout: 5000 });
+      await welcome.getByRole('button', { name: 'Start tour' }).click();
+      const fin = p.getByRole('dialog', { name: 'That’s the whole menu' });
+      for (let i = 0; i < 15 && !(await fin.count()); i++) { await p.getByRole('dialog', { name: 'Studio tour' }).getByRole('button', { name: 'Next' }).click(); await p.waitForTimeout(150); }
+      await fin.getByRole('button', { name: 'Done' }).click();
+      await fin.waitFor({ state: 'detached', timeout: 5000 });
     } finally { await ctx.close(); }
   },
 };
