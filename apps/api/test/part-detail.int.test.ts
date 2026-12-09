@@ -74,6 +74,19 @@ describe.skipIf(!url)('part detail', () => {
     expect(kr.sellers.lots.some((l) => l.countryCode === 'US' || l.countryCode === 'AU')).toBe(false); expect(kr.sellers.lots.length).toBeGreaterThan(0);
   });
 
+  it('lists the sellers who ship to the person’s own country by default (profile country), and “Anywhere” only when they pick it', async () => {
+    viewer.id = me; const o2 = o;
+    await db.update(t.profiles).set({ country: 'KR' }).where(o2.eq(t.profiles.userId, me));
+    try {
+      const mine = (await colourOf({ color: '70' })).colour!; expect(mine.shipTo).toBe('KR');
+      if (mine.sellers?.state !== 'ok') throw new Error('no sellers'); expect(mine.sellers.lots.some((l) => l.countryCode === 'US' || l.countryCode === 'AU')).toBe(false);
+      const any = (await colourOf({ color: '70', ship: 'ANY' })).colour!; expect(any.shipTo).toBeNull();
+      if (any.sellers?.state !== 'ok') throw new Error('no sellers'); expect(any.sellers.lots.some((l) => l.countryCode === 'US')).toBe(true);
+      expect((await colourOf({ color: '70', ship: 'JP' })).colour!.shipTo).toBe('JP'); // 직접 고른 나라가 기본값보다 먼저
+      viewer.id = ''; expect((await colourOf({ color: '70' })).colour!.shipTo).toBeNull(); // 방문자는 어디든 (어차피 가격도 안 본다)
+    } finally { await db.update(t.profiles).set({ country: null }).where(o2.eq(t.profiles.userId, me)); }
+  });
+
   it('has no picture or price for a colour that has no BrickLink match (the main colour 16), and ignores junk in the address', async () => {
     viewer.id = me;
     const r = await colourOf({ color: '16' }); expect(r.colour).toMatchObject({ code: 16, image: null, price: null, sellers: null });

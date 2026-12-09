@@ -66,6 +66,12 @@ export default {
     expect(/\d/.test(await price.locator('.lf-pd__price').innerText()), 'the cheapest price has no number');
     expect(/\d[\d,]* lots for sale/.test((await price.innerText()).replace(/\n/g, ' ')) || /lots for sale/.test(await price.innerText()), 'the price card has no lot count');
     const sellers = p.getByRole('region', { name: 'Cheapest sellers' }); const items = sellers.getByRole('listitem');
+    // 배송 가능 장소의 기본값은 내 나라(프로필의 나라 · 언어)다 — 나라를 모르면 어디든. 어느 쪽이든 고른 값과 목록이 맞아야 한다
+    const shipSel = sellers.getByLabel('Ships to'); const def = await shipSel.inputValue();
+    expect(def === 'KR' || def === 'ANY', `unexpected default ship-to place: ${def}`);
+    expect((def === 'KR') === !/United States|Australia/.test(await sellers.locator('ol').innerText()), 'the default ship-to place does not match the sellers listed');
+    await shipSel.selectOption('ANY'); await p.waitForURL(/ship=ANY/);
+    await p.waitForFunction(() => document.querySelectorAll('section[aria-label="Cheapest sellers"] ol li').length === 5, null, { timeout: 8000 });
     expect(await items.count() === 5, `expected five sellers, saw ${await items.count()}`);
     expect(/Cheapest/.test(await items.first().innerText()), 'the first seller is not marked cheapest');
     const unit = async () => (await sellers.locator('.lf-pd__lotprice').allInnerTexts()).map((s) => Number(s.replace(/[^0-9.]/g, '')));

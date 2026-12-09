@@ -8,8 +8,19 @@ import { partPrice, partSellers, type PriceView, type SellersView } from '@api/l
 import { myParts, wantedListsOf } from '@api/lib/queries/parts';
 import { bom, projectById } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
-import { notFound } from '@api/request';
+import { cookies, notFound } from '@api/request';
+import { eq } from 'drizzle-orm';
+import { profiles } from '@lefa/db';
+import { db } from '@api/lib/db';
 import type { LoadArgs } from '@api/wire';
+
+/** 배송 가능 장소의 기본값: 프로필의 나라 → 쓰는 언어의 나라(한국어 KR · 일본어 JP) → 없음(어디든). ?ship=XX로 바꾸고, ?ship=ANY가 "어디든"이다 */
+async function defaultShipTo(userId: string): Promise<string | null> {
+  const [p] = await db.select({ c: profiles.country }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
+  if (p?.c && /^[A-Za-z]{2}$/.test(p.c)) return p.c.toUpperCase();
+  const lang = (await cookies()).get('lefa_lang')?.value;
+  return lang === 'ko' ? 'KR' : lang === 'ja' ? 'JP' : null;
+}
 
 // 부품 자세히 보기. ?color=<LDraw 색 번호>로 색을, ?work=<작품>&v=<버전>으로 "이 작품에서"를 붙인다 (작품의 부품 목록에서 줄을 누르면 이 주소로 온다).
 // 가격 · 판매자는 로그인한 사람에게만 (BrickLink 호출 한도를 방문자가 쓰지 못하게) — 상태: login · ok · none · off
@@ -45,7 +56,7 @@ export async function load({ params, sp }: LoadArgs) {
   let colour: { code: number; name: string; rgb: string; count: number | null; image: string | null; imageCredit: ImageCredit | null; bl: { item: string; color: number | null }; cond: 'N' | 'U'; shipTo: string | null; currency: string | null; price: PriceView | { state: 'login' } | null; sellers: SellersView | { state: 'login' } | null } | null = null;
   if (code !== null) {
     const ci = colorInfo(cat, code); const b = toBrickLink(cat, id, code);
-    const cond = sp.cond === 'U' ? 'U' : 'N'; const shipTo = /^[A-Z]{2}$/.test(sp.ship ?? '') ? sp.ship! : null;
+    const cond = sp.cond === 'U' ? 'U' : 'N'; const shipTo = /^[A-Z]{2}$/.test(sp.ship ?? '') ? sp.ship! : sp.ship === 'ANY' || !viewer ? null : await defaultShipTo(viewer.id);
     const source = marketSource(); const blColor = b.color;
     const currency = viewer && source && blColor !== null ? (isCurrency(sp.cur) ? sp.cur : await preferredCurrency(viewer.id)) : null;
     let price: PriceView | { state: 'login' } | null = null; let sellers: SellersView | { state: 'login' } | null = null;
