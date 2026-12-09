@@ -1,12 +1,14 @@
 // 가입 화면 옆 사진. 실제 작품이 충분히 모이기 전에는 Wikimedia Commons의 자유 이용 사진을 쓴다
 // (apps/worker/seed/CREDITS.md와 같은 12장 — 사진마다 작가와 라이선스를 화면에 밝힌다). 사진 파일은 apps/web/public/showcase.
 // 표지가 있는 인기 작품이 이만큼 모이면 실제 작품으로 바꾼다 (E2E는 SHOWCASE_MIN_REAL로 늘 자유 이용 사진을 쓴다)
+import { creditLine } from './licenses';
+
 export const STOCK_MIN_REAL = 12;
 
 export type Shot = { title: string; photo: string; by: string; category: string; credit: string | null };
 
 const S = (n: string, title: string, by: string, category: string, license: string): Shot =>
-  ({ title, photo: `/showcase/${n}.jpg`, by, category, credit: `Photo: ${by} · ${license} · Wikimedia Commons` });
+  ({ title, photo: `/showcase/${n}.jpg`, by, category, credit: `${creditLine('Photo', by, license)} · Wikimedia Commons` });
 
 export const STOCK_SHOWCASE: Shot[] = [
   S('00', 'Steampunk Elephant', 'FOXduFutur', 'Creatures', 'CC BY 2.0'),

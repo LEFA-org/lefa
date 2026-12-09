@@ -2,6 +2,7 @@
 // "TBD"가 붙은 값은 아직 사람이 정하지 않은 임시값이다 (LEFA_D2_D3_Review "임시값", docs/media-lab-spike.md의 측정이 근거).
 // 정해지면 이 파일만 바꾼다. 무료 한도 · 로그인 없는 샘플 횟수는 founding-config(혜택과 같은 곳)에 있고, 한도는 lib/media-limits.ts를 거쳐 읽는다
 import { FREE_LIMITS, SIGNED_OUT_SAMPLE_TRIES_PER_DAY } from './founding-config';
+import { creditLine } from './licenses';
 
 export const MEDIA_ASPECTS = ['1:1', '4:5', '9:16', '16:9'] as const;
 export type MediaAspect = (typeof MEDIA_ASPECTS)[number];
@@ -44,9 +45,9 @@ export const MEDIA_CONFIG = {
      * 번역하지 않는 데이터다 (출처 · 라이선스 표기). 근거: apps/worker/seed/CREDITS.md
      */
     credits: {
-      'Gingerbread House': 'Model: Orion Pobursky · CC BY 2.0',
-      Voltron: 'Model: Orion Pobursky · CC BY 2.0',
-      'Sample Car': 'Model: James Jessiman · LDraw sample model',
+      'Gingerbread House': creditLine('Model', 'Orion Pobursky', 'CC BY 2.0'),
+      Voltron: creditLine('Model', 'Orion Pobursky', 'CC BY 2.0'),
+      'Sample Car': creditLine('Model', 'James Jessiman', 'LDraw sample model'),
     } as Readonly<Record<string, string>>,
   },
   /** 결과 파일은 서버에 올리지 않는다 — 만든 기기의 브라우저 저장소에 이 날수만큼 둔다. TBD (MED-12 라이브러리는 미정) */
