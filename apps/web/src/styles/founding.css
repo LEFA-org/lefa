@@ -96,6 +96,9 @@
 .lf-ben-icon { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
 .lf-ben-icon.lf-fnd__brand { color: var(--color-brand-fg); }
 .lf-ben-meter__bar { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; max-width: 100%; }
+/* 한 줄(아이콘 · 이름과 설명 · 막대): .lf-grow의 flex-basis가 0이라 막대가 한 줄에 붙으면 이름 칸이 한 글자 폭으로 눌렸다 — 이름 칸에 최소 폭을 주어 막대가 다음 줄로 내려가게 한다 */
+.lf-ben-rows li > .lf-grow { flex: 1 1 160px; }
+@media (max-width: 640px) { .lf-ben-meter__bar { flex-basis: 100%; } }
 @media (min-width: 900px) { .lf-ben-meter__bar { flex: 0 0 320px; } }
 .lf-ben-full { color: var(--color-feedback-danger); }
 .lf-ben-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
