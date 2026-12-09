@@ -1,15 +1,16 @@
 // LEFA 3D 뷰어 — model.glb(EXT_mesh_gpu_instancing)를 그리고, 부품을 안정 ID로 고르고, 주석 핀 위치와 포즈를 다룬다.
 // 브라우저 전용. 인스턴스 순서 규칙: 노드 안의 인스턴스는 parts.json 인덱스 오름차순 (= node.extras.instances)
 import {
-  ACESFilmicToneMapping, Box3, Box3Helper, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MOUSE, TOUCH, type Object3D,
+  NeutralToneMapping, PCFSoftShadowMap, ShadowMaterial, PlaneGeometry, Box3, Box3Helper, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MOUSE, TOUCH, type Object3D,
   BufferGeometry, MeshBasicMaterial, PerspectiveCamera, PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
   FloatType, LinearSRGBColorSpace, Quaternion, UnsignedByteType, type Intersection, type Material, type MeshStandardMaterial, type Side,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
+import { EDGE_MAX_TRIANGLES, PartEdges } from './edges';
+import { plasticMaterial, studioEnvironment } from './plastic';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
 import { OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
 
@@ -218,17 +219,23 @@ export class ModelViewer {
   private occAt = -Infinity;
   private occPending = false;
   private lights: SceneLights;
+  private edges = new PartEdges();
+  private casters: InstancedMesh[] = [];
+  private shadowSig = '';
+  private floor: Mesh | null = null;
   private resolutionScale = 1;
 
   constructor(readonly host: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, stencil: true }); // stencil: 강조 외곽선 (scene-look)
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false; // 모델이 바뀔 때만 다시 그린다 (shadowSignature) — 카메라만 도는 동안은 그림자 지도를 그대로 쓴다
+    this.renderer.toneMapping = NeutralToneMapping; // ACES는 채도를 죽인다 — 레고 색은 진하다
     this.renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline:none';
     host.appendChild(this.renderer.domElement);
     const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = pmrem.fromScene(studioEnvironment(), 0.02).texture;
     this.lights = new SceneLights(this.scene);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -258,6 +265,8 @@ export class ModelViewer {
       if (!(o instanceof Mesh) || !idx) return;
       // indirect: 인덱스 버퍼의 순서를 그대로 둔다 — 단계(extras.levels)는 그 앞부분이다
       if (!seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.computeBoundsTree({ indirect: true }); }
+      o.castShadow = o.receiveShadow = true;
+      o.material = Array.isArray(o.material) ? o.material.map(plasticMaterial) : plasticMaterial(o.material);
       if (o instanceof InstancedMesh) {
         idx.forEach((k, slot) => this.slots[k]?.push({ mesh: o, slot }));
         if (!o.instanceColor) return;
@@ -268,6 +277,7 @@ export class ModelViewer {
     this.scene.add(gltf.scene);
     this.inside = new Set(visibility ? parts.instances.flatMap((i, k) => (visibility[i.id] === 0 ? [k] : [])) : []);
     this.simplify(gltf.scene);
+    if (manifest.counts.triangles <= EDGE_MAX_TRIANGLES) this.edges.attach(gltf.scene);
     if (this.slots.some((s) => s.length)) { this.ids = new IdBuffer(this.renderer, this.slots, this.simplified.map((g) => g.body)); this.resize(); }
     const b = manifest.model.bounds;
     const c = new Vector3(...b.min).add(new Vector3(...b.max)).multiplyScalar(0.5);
@@ -277,6 +287,8 @@ export class ModelViewer {
     const dir = new Vector3(1, 0.6, 1.25).normalize();
     this.home = { position: c.clone().addScaledVector(dir, dist).toArray() as Vec3, target: c.toArray() as Vec3, fov: 40 };
     this.autoHome = this.home; this.bounds = new Box3(new Vector3(...b.min), new Vector3(...b.max));
+    this.lights.fit(c, size / 2);
+    this.placeFloor(b.min[1], c, size);
     this.controls.maxDistance = size * 6; this.controls.minDistance = size / 60;
     this.setCamera(this.home);
   }
@@ -787,6 +799,21 @@ export class ModelViewer {
       }
     }
   }
+  /** 모델 아래 바닥: 그림자만 받는다 (배경은 그대로 비친다). 모서리 선 · 고르기에는 끼지 않는다 */
+  private placeFloor(minY: number, c: Vector3, size: number) {
+    this.floor?.removeFromParent();
+    const f = new Mesh(new PlaneGeometry(size * 8, size * 8), new ShadowMaterial({ opacity: 0.22, color: 0x1b1d22, depthWrite: false }));
+    f.rotation.x = -Math.PI / 2; f.position.set(c.x, minY - size * 0.0005, c.z); f.receiveShadow = true; f.raycast = () => {}; f.renderOrder = -1;
+    this.floor = f; this.scene.add(f);
+  }
+  /** 그림자 지도는 모델(행렬 · 개수 · 보임)이 바뀐 프레임에만 다시 그린다 */
+  private updateShadows() {
+    if (!this.casters.length) { this.root?.traverse((o) => { if (o instanceof InstancedMesh && o.castShadow) this.casters.push(o); }); }
+    let sig = '';
+    for (const m of this.casters) sig += `${m.instanceMatrix.version}.${m.count}.${m.visible ? 1 : 0},`;
+    sig += `${this.lights.signature()}`;
+    if (sig !== this.shadowSig) { this.shadowSig = sig; this.renderer.shadowMap.needsUpdate = true; }
+  }
   private resize() {
     const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
@@ -808,6 +835,8 @@ export class ModelViewer {
       return;
     }
     this.dirty = false;
+    this.edges.sync();
+    this.updateShadows();
     this.renderer.render(this.scene, this.camera);
     if (this.ids) this.ids.fresh = false;
     if (this.onFrame) {
