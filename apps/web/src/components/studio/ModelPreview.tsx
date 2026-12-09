@@ -3,10 +3,10 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
 import { Button } from 'ultima-ds';
-import type { EdgeMode } from '@lefa/viewer/edge-look';
+import { isHeavyModel, type EdgeMode } from '@lefa/viewer/edge-look';
 import { EdgesControl, useEdgeChoice } from '@/components/EdgesControl';
 import { useT } from '@/lib/i18n';
-import { viewerQuality } from '@/lib/viewer-quality';
+import { useViewerQuality } from '@/lib/viewer-quality';
 
 export type Background = 'studio_light' | 'studio_dark' | 'transparent';
 const BG: Record<Background, string | null> = { studio_light: '#e9e7e3', studio_dark: '#1c1b19', transparent: null };
@@ -26,6 +26,7 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
   const t = useT();
   const own = useEdgeChoice();
   const edgeMode = edges ?? own.mode;
+  const quality = useViewerQuality();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const viewer = useRef<ModelViewer | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'); const [pct, setPct] = useState(0);
   const [attempt, setAttempt] = useState(0); const [spin, setSpin] = useState(false);
@@ -57,9 +58,9 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
         if (cancelled || !host.current) return;
         const { ModelViewer } = await import('@lefa/viewer');
         v = new ModelViewer(host.current); viewer.current = v;
+        quality.setHeavy(isHeavyModel(manifest.counts.triangles));
         await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setPct(f));
         if (cancelled) return;
-        v.setQuality(viewerQuality(manifest.counts.triangles));
         if (camera) v.setCamera(camera, 0);
         setState('ready');
       } catch { if (!cancelled) setState('error'); }
@@ -71,6 +72,7 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
   useEffect(() => { const v = viewer.current; if (v) { v.rotateSpeed = speed; v.autoRotate = spin; } }, [spin, speed, state]);
   // 모델을 먼저 보여 준 뒤 선을 그린다
   useEffect(() => { if (state === 'ready') viewer.current?.setEdges(edgeMode); }, [edgeMode, state]);
+  useEffect(() => { if (state === 'ready') viewer.current?.setQuality(quality.effective); }, [quality.effective, state]);
   const tool = (label: string, icon: ReactNode, onClick: () => void, pressed?: boolean) =>
     <button type="button" className="lf-mp__tool" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}>{icon}</button>;
   return (
@@ -82,7 +84,8 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
         {state === 'error' && (poster ? <img src={poster} alt="" className="lf-mp__poster" /> : <div className="lf-mp__state">{t('Couldn’t load the 3D model.')}</div>)}
         {state === 'ready' && children && <div className="lf-mp__tools">{children}</div>}
         {state === 'ready' && edgesControl && edges === undefined && (
-          <div className="lf-mp__edges"><EdgesControl look="float" value={own.mode} onChange={own.choose} note="Remembered on this device." within={wrap} /></div>
+          <div className="lf-mp__edges"><EdgesControl look="float" value={own.mode} onChange={own.choose} note="Remembered on this device." within={wrap}
+            quality={{ choice: quality.choice, effective: quality.effective, onChange: quality.choose }} /></div>
         )}
         {state === 'ready' && controls && (
           <div className="lf-mp__bar" role="toolbar" aria-label={t('View')}>

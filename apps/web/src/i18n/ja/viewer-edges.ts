@@ -1,4 +1,4 @@
-// 3D 뷰어 테두리 (Edges · VE01–VE07 · VM01–VM03) (ja) — components/EdgesControl · ModelStage · Studio Showcase · 버전 비교
+// 3D 뷰어 보기 옵션 — 테두리 (Edges · VE01–VE07 · VM01–VM03) · 품질 (R5) (ja) — components/EdgesControl · ModelStage · Studio Showcase · 버전 비교
 // 끔 · 또렷하게는 다른 화면의 Off · Bold와 뜻이 달라 '|edges' 문맥 키로 둔다
 import type { Catalog } from '..';
 
@@ -22,4 +22,14 @@ export const viewerEdges: Catalog = {
   'Applies to both versions, so you compare like with like.': '両方のバージョンに適用されるので、同じ条件で比べられます。',
   'Preview · Edges {level}': 'プレビュー · エッジ線 {level}',
   'Choose Off, Thin or Bold for edges.': 'エッジ線はオフ・細め・くっきりから選んでください。',
+  // 보기 옵션 (View options): 테두리와 함께 품질 (R5)을 고른다. ko에서 Media Lab의 Quality와 뜻이 달라 '|viewer' 문맥 키
+  'View options': '表示オプション',
+  'Quality|viewer': '画質',
+  'Auto|quality': '自動',
+  'Standard|quality': '標準',
+  'Realistic|quality': 'リアル',
+  'Realistic adds metal, rubber and rounded-edge highlights. It can be slower on older devices.': 'リアルは金属やゴムの質感と、丸みのある角の反射を加えます。古いデバイスでは動作が遅くなることがあります。',
+  'Auto picks the best one for this device and model.': '自動はこのデバイスとモデルに合ったほうを選びます。',
+  'Now: Standard': '現在は標準です。',
+  'Now: Realistic': '現在はリアルです。',
 };

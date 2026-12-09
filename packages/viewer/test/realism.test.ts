@@ -1,8 +1,8 @@
 // 겉면 (R1) · 품질 모드 (R5) · 한 곳의 값 (WebGL 없이)
 import { describe, expect, it } from 'vitest';
 import {
-  autoQuality, chooseQuality, finishForMaterial, finishOfColor, fleckTintOf, isMobileDevice, isRubberPart, qualityFromSearch, QUALITY_STORAGE_KEY,
-  readQualityChoice, REALISM, resolveQuality, surfaceKey, surfaceOf, type Finish,
+  autoQuality, chooseQuality, deviceQuality, finishForMaterial, finishOfColor, fleckTintOf, isMobileDevice, isRubberPart, QUALITY_CHOICES, qualityFromSearch,
+  qualityState, QUALITY_STORAGE_KEY, readQualityChoice, REALISM, resolveQuality, surfaceKey, surfaceOf, writeQualityChoice, type Finish,
 } from '../src/realism';
 
 const store = (v: string | null) => ({ getItem: (k: string) => (k === QUALITY_STORAGE_KEY ? v : null) });
@@ -135,5 +135,45 @@ describe('quality', () => {
     expect(chooseQuality({ nav: { ...desktop, userAgentData: { mobile: true } }, search: '?quality=realistic' })).toBe('realistic');
     expect(chooseQuality({ nav: { ...desktop, userAgentData: { mobile: true } } })).toBe('standard');
     expect(chooseQuality({})).toBe('realistic');
+  });
+
+  it('maps the stored value and the automatic result to the chosen option and the drawn quality', () => {
+    expect(QUALITY_CHOICES).toEqual(['auto', 'standard', 'realistic']);
+    expect(qualityState(null, 'realistic')).toEqual({ choice: 'auto', effective: 'realistic' });
+    expect(qualityState(null, 'standard')).toEqual({ choice: 'auto', effective: 'standard' });
+    expect(qualityState('standard', 'realistic')).toEqual({ choice: 'standard', effective: 'standard' });
+    // 큰 모델 (자동은 Standard)이어도 직접 고른 Realistic을 따른다
+    expect(qualityState('realistic', 'standard')).toEqual({ choice: 'realistic', effective: 'realistic' });
+    // ?quality= (QA)가 가장 먼저 — 라디오는 저장값 그대로
+    expect(qualityState('standard', 'standard', 'realistic')).toEqual({ choice: 'standard', effective: 'realistic' });
+    expect(qualityState(null, 'realistic', 'standard')).toEqual({ choice: 'auto', effective: 'standard' });
+  });
+
+  it('stores Standard and Realistic on this device, and Auto removes the key', () => {
+    const mem = new Map<string, string>();
+    const s = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    writeQualityChoice(s, 'standard');
+    expect(mem.get(QUALITY_STORAGE_KEY)).toBe('standard');
+    expect(readQualityChoice(s)).toBe('standard');
+    writeQualityChoice(s, 'realistic');
+    expect(readQualityChoice(s)).toBe('realistic');
+    writeQualityChoice(s, 'auto');
+    expect(mem.has(QUALITY_STORAGE_KEY)).toBe(false);
+    expect(readQualityChoice(s)).toBeNull();
+    writeQualityChoice(s, 'ultra' as never); // 모르는 값은 쓰지 않는다
+    expect(mem.has(QUALITY_STORAGE_KEY)).toBe(false);
+    // 저장소가 없거나 막혀도 던지지 않는다
+    const blocked = { setItem: () => { throw new Error('quota'); }, removeItem: () => { throw new Error('blocked'); } };
+    expect(() => writeQualityChoice(blocked, 'standard')).not.toThrow();
+    expect(() => writeQualityChoice(blocked, 'auto')).not.toThrow();
+    expect(() => writeQualityChoice(null, 'auto')).not.toThrow();
+  });
+
+  it('reads the automatic quality from the device alone, ignoring the stored choice', () => {
+    const desktop = { userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130', hardwareConcurrency: 8, deviceMemory: 8, maxTouchPoints: 0 };
+    expect(deviceQuality({ nav: desktop, screenWidth: 1920 })).toBe('realistic');
+    expect(deviceQuality({ nav: desktop, screenWidth: 1920, heavy: true })).toBe('standard');
+    expect(deviceQuality({ nav: { ...desktop, hardwareConcurrency: 2 } })).toBe('standard');
+    expect(deviceQuality({})).toBe('realistic');
   });
 });

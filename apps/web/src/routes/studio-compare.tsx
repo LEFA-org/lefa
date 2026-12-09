@@ -7,6 +7,7 @@ import Link from '@/components/Link';
 import { CompareStage } from '@/components/studio/CompareStage';
 import { EdgesControl, useEdgeChoice } from '@/components/EdgesControl';
 import { apiClientLoader } from '@/lib/api';
+import { useViewerQuality } from '@/lib/viewer-quality';
 import { studioTitle } from '@/lib/meta';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
@@ -31,6 +32,8 @@ export default function CompareVersions() {
   const [sync, setSync] = useState(true); const [loaded, setLoaded] = useState(0);
   // 테두리 (VE07): 단추 하나가 두 뷰어에 같이 — 같은 조건으로 비교한다. 이 기기에 기억한다
   const edges = useEdgeChoice();
+  // 품질도 두 칸이 같이: 어느 한쪽이 큰 모델이면 자동은 둘 다 Standard
+  const quality = useViewerQuality();
   const [picked, setPicked] = useState<number | null>(null);
   const tints = useMemo(() => {
     const A = new Map<string, string>(); const B = new Map<string, string>();
@@ -47,6 +50,7 @@ export default function CompareVersions() {
     y.setCamera(x.getCamera());
     return () => { x.controls.removeEventListener('change', ab); y.controls.removeEventListener('change', ba); };
   }, [sync, loaded]);
+  useEffect(() => { quality.setHeavy(!!(va.current?.heavy || vb.current?.heavy)); }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const focus = (i: number) => {
     const c = result?.changes[i]; if (!c) return; setPicked(i);
     const one = (v: ModelViewer | null, ids: string[]) => { if (!v) return; v.select(ids[0] ?? null); if (ids[0]) v.focus(ids[0]); };
@@ -63,7 +67,8 @@ export default function CompareVersions() {
           <span className="lf-caption">{p.title}</span>
         </div>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-          {result && <EdgesControl look="labelled" placement="down" value={edges.mode} onChange={edges.choose} note="Applies to both versions, so you compare like with like." />}
+          {result && <EdgesControl look="labelled" placement="down" value={edges.mode} onChange={edges.choose} note="Applies to both versions, so you compare like with like."
+            quality={{ choice: quality.choice, effective: quality.effective, onChange: quality.choose }} />}
           <NativeSelect aria-label={t.ctx('First version', 'compare')} value={String(a)} onChange={(e) => go('a', e.currentTarget.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
           <ArrowRight size={14} aria-hidden />
           <NativeSelect aria-label={t('Second version')} value={String(b)} onChange={(e) => go('b', e.currentTarget.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
@@ -77,8 +82,8 @@ export default function CompareVersions() {
           <Tag color="neutral">{t('{bricks} in v{v}', { bricks: t.plural(result.summary.parts, 'brick'), v: result.b.number })}</Tag>
         </div>
         <div className="lf-cmp__pair">
-          <CompareStage revisionId={result.a.id} label={label(result.a.number)} tints={tints.A} edges={edges.mode} onViewer={(v) => { va.current = v; setLoaded((n) => n + 1); }} />
-          <CompareStage revisionId={result.b.id} label={label(result.b.number)} tints={tints.B} edges={edges.mode} onViewer={(v) => { vb.current = v; setLoaded((n) => n + 1); }} />
+          <CompareStage revisionId={result.a.id} label={label(result.a.number)} tints={tints.A} edges={edges.mode} quality={quality.effective} onViewer={(v) => { va.current = v; setLoaded((n) => n + 1); }} />
+          <CompareStage revisionId={result.b.id} label={label(result.b.number)} tints={tints.B} edges={edges.mode} quality={quality.effective} onViewer={(v) => { vb.current = v; setLoaded((n) => n + 1); }} />
         </div>
         <section className="lf-panel lf-stack" aria-label={t('Changes')} style={{ gap: 10 }}>
           <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Changes')}</h2><span className="lf-caption">{t('Click a row to focus both viewers on it.')}</span></div>
