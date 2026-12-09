@@ -63,3 +63,24 @@ export async function editorTab(p, name) {
   await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: new RegExp(`^${name}\\b`) }).click();
   await p.locator(`#se-panel-${name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
 }
+
+/** 휴대폰 폭에서 눌린 표 칸 찾기 (page.evaluate용, 바깥 값을 쓰지 않는다): 가로 스크롤 상자 안이어도 센다.
+ *  표 칸(td · th) 안의 글이 40px보다 좁은 칸에서 두 줄 넘게 쌓이면 (예: "수량"이 한 글자씩) 눌린 것이다. 줄 수는 칸 높이가 아니라 글 조각의 줄로 센다(옆 칸 때문에 키가 큰 칸은 눌린 것이 아니다) */
+export const findSqueezed = () => {
+  const out = []; const seen = new Set();
+  for (const cell of document.body.querySelectorAll('td, th')) {
+    const cs = getComputedStyle(cell); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = cell.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    const contentW = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (contentW >= 40) continue;
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = n.textContent.trim(); if (text.length < 2) continue;
+      const range = document.createRange(); range.selectNodeContents(n);
+      const tops = new Set([...range.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top / 4)));
+      const key = `${cell.className}:${text.slice(0, 8)}`;
+      if (tops.size >= 2 && !seen.has(key)) { seen.add(key); out.push(`squeezed-cell ${cell.tagName.toLowerCase()}${cell.className ? `.${cell.classList[0]}` : ''} ${Math.round(r.width)}px "${text.slice(0, 20)}"`); }
+    }
+  }
+  return out;
+};
