@@ -1,2 +1,3 @@
+export * from './edge-look';
 export * from './pose';
 export * from './viewer';

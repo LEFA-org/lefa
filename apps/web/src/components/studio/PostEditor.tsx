@@ -150,7 +150,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
           {version && (
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('3D settings')}>
               <div><h2 className="lf-h2">{t('3D settings')}</h2><p className="lf-caption">{t('How the model opens in the feed and in 3D focus.')}</p></div>
-              <ModelPreview key={version.id} revisionId={version.id} background={background} camera={camera} handle={stage} height={300}>
+              <ModelPreview key={version.id} revisionId={version.id} background={background} camera={camera} handle={stage} height={300} edgesControl>
                 <button type="button" className="lf-mp__btn" onClick={() => { const c = stage.current?.camera(); if (c) setCamera(c as Camera); }}><Maximize2 size={14} />{camera ? t('Update default view') : t('Use this view as default')}</button>
               </ModelPreview>
               <input type="hidden" name="camera" value={camera ? JSON.stringify(camera) : ''} />

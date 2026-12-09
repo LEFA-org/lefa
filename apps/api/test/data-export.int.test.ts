@@ -28,7 +28,7 @@ describe.skipIf(!url)('downloading your data', () => {
 
   it('packs the data and the original files, and only the owner can download it', async () => {
     const ana = users.ana!.id;
-    const [p] = await db.insert(t.projects).values({ ownerId: ana, title: 'Moon Base', slug: `mb-${Date.now()}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const [p] = await db.insert(t.projects).values({ ownerId: ana, title: 'Moon Base', slug: `mb-${Date.now()}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS, showcase: { edges: 'bold' } }).returning();
     await storage.put(`sources/${p!.id}/x/base.ldr`, Buffer.from('0 FILE base.ldr\n'));
     await db.insert(t.revisions).values({ projectId: p!.id, number: 1, sourceFileKey: `sources/${p!.id}/x/base.ldr`, sourceFileName: 'base.ldr', source: 'web_upload', status: 'ready' });
     const photoKey = `media/${ana}/p.jpg`; await storage.put(photoKey, Buffer.from('jpeg-bytes'));
@@ -49,7 +49,7 @@ describe.skipIf(!url)('downloading your data', () => {
 
     const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${ana}/${first.id}.zip`))));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
-    expect(data.projects[0]).toMatchObject({ title: 'Moon Base', versions: [{ number: 1 }] });
+    expect(data.projects[0]).toMatchObject({ title: 'Moon Base', showcase: { edges: 'bold' }, versions: [{ number: 1 }] }); // 3D 전시 설정(방문자용 테두리 포함)
     expect(data.following[0].display_name).toBe('ben');
     expect(strFromU8(files[data.projects[0].versions[0].file]!)).toBe('0 FILE base.ldr\n');
     expect(strFromU8(files[data.projects[0].photos[0]]!)).toBe('jpeg-bytes');

@@ -25,7 +25,7 @@ export async function load({ params, sp }: LoadArgs) {
   const want = Number(sp.step) || saved || 1;
   const step = Math.min(Math.max(1, Math.trunc(want)), steps.length);
   return {
-    p: { id: p.id, title: p.title, owner: p.owner.displayName, isOwner: p.isOwner },
+    p: { id: p.id, title: p.title, owner: p.owner.displayName, isOwner: p.isOwner, edges: p.showcase.edges },
     sel: { id: sel.id, number: sel.number, isCurrent: sel.isCurrent }, has3d, steps, images: build.images, pdf: instructions.match ? { url: pdfUrl(p.id, sel.number), name: instructions.match.name } : null,
     viewerId, saved, step, otherVersions: p.revisions.filter((r) => r.status === 'ready' && r.id !== sel.id).length,
   };

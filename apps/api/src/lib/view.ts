@@ -21,7 +21,8 @@ export type FeedPostData = {
   /** 다른 곳에서 가져온 글: 원래 올린 곳 · 날짜 (createdAt은 Lefa에 만든 때) */
   origin: { provider: 'instagram' | 'flickr' | 'rebrickable' | 'url'; url: string | null; postedAt: string | null; account: string | null } | null;
   author: CreatorRef; media: MediaRef[];
-  project: { id: string; title: string; kind: 'showcase' | 'buildable'; cover: MediaRef | null; partCount: number | null } | null;
+  /** edges: 작품 주인이 정한 방문자용 테두리 (없으면 얇게) — 게시물의 3D 화면이 처음 보여 주는 단계 */
+  project: { id: string; title: string; kind: 'showcase' | 'buildable'; cover: MediaRef | null; partCount: number | null; edges?: 'off' | 'thin' | 'bold' } | null;
   revision: RevisionRef | null; has3d: boolean;
   likes: number; comments: number; liked: boolean; saved: boolean; authorFollowed: boolean;
   topComment: { author: string; body: string } | null;

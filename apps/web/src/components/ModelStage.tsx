@@ -5,11 +5,13 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import { Alert, Button, DropdownMenu, IconButton, MenuItem, NativeSelect, Progress, Tag, Textarea, Tooltip, useToast } from 'ultima-ds';
 import type { AnalysisFile, ConnectionsFile, Manifest, PartsFile, PosesFile, RevisionFile, RigFile, ShotsFile } from '@lefa/model-package';
 import type { CameraState, Hit, ModelViewer, ScreenPin } from '@lefa/viewer';
+import { isHeavyModel, shownEdges, type EdgeMode } from '@lefa/viewer/edge-look';
 import { addAnnotation, type AnnotationResult } from '@/actions/annotations';
 import { editComment } from '@/actions/comments';
 import { saveSnapshot } from '@/actions/studio';
 import { type StagePin, type Vec3 } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
+import { EdgesControl, ownerNote, useEdgeChoice } from './EdgesControl';
 import { useLoginPrompt } from './LoginPrompt';
 
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };
@@ -54,6 +56,8 @@ type Props = {
   /** 돌기 빠르기 · 배경 (D1 WE02). 밝은 배경은 지금 무대 그대로 */
   rotateSpeed?: 'slow' | 'medium' | 'fast';
   background?: 'studio_light' | 'studio_dark' | 'transparent';
+  /** 작품 주인이 정한 방문자용 테두리 (VE05). 이 기기에서 고른 것이 이긴다. 없으면 얇게 */
+  edges?: EdgeMode;
 };
 const STAGE_BG = { studio_light: undefined, studio_dark: '#1c1b19', transparent: 'transparent' } as const;
 
@@ -72,7 +76,7 @@ const decodeView = (s?: string): CameraState | null => {
 /** 댓글을 달 자리: 부품 하나, 또는 부품 id가 없는 모델의 표면 점 */
 type Spot = { kind: 'part'; hit: Hit } | { kind: 'surface'; point: Vec3 };
 
-export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart, autoRotate, rotateSpeed = 'medium', background = 'studio_light' }: Props) {
+export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart, autoRotate, rotateSpeed = 'medium', background = 'studio_light', edges: ownerEdges }: Props) {
   const readOnly = step !== undefined;
   const canAnnotate = canAnnotateProp && !readOnly;
   const host = useRef<HTMLDivElement>(null);
@@ -108,6 +112,10 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   const { toast } = useToast(); const t = useT();
   const prompt = useLoginPrompt();
   const base = `/api/revisions/${revisionId}`;
+  // 테두리 (Edges · VE01 · VE02): 이 기기에서 고른 단계 → 주인 기본값 → 얇게. 아주 큰 모델은 처음에 끄고 "Turn on anyway"를 보여 준다
+  const edgeChoice = useEdgeChoice(ownerEdges);
+  const [heavy, setHeavy] = useState(false); const [forced, setForced] = useState(false);
+  const edgesShown = shownEdges(edgeChoice.mode, heavy, forced || edgeChoice.picked);
 
   // 불러오기 (Try again이면 attempt가 바뀌어 다시 읽는다)
   useEffect(() => {
@@ -126,6 +134,8 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         v = new ModelViewer(host.current);
         viewer.current = v;
         v.onFrame = (p) => setScreen(p);
+        // 선 형상은 모델을 먼저 보여 준 뒤에 만든다 (아래 효과 — Gingerbread 1,461부품에서 0.2초쯤)
+        setHeavy(isHeavyModel(manifest.counts.triangles));
         await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f), analysis?.visibility?.instances ?? null);
         if (cancelled) return;
         if (defaultView) v.setHome(defaultView); // 맞지 않으면 모델 크기로 정한 시점이 그대로
@@ -140,6 +150,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
     return () => { cancelled = true; v?.dispose(); viewer.current = null; };
   }, [base, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (pkg) viewer.current?.setEdges(edgesShown.mode); }, [pkg, edgesShown.mode]);
   useEffect(() => { if (viewer.current) viewer.current.pins = showPins ? pins.map((p) => ({ number: p.number, partId: p.partId, localPoint: p.localPoint, status: p.status })) : []; }, [pins, showPins, pkg]);
   // 시점은 모델을 불러왔을 때만 맞춘다 — 댓글을 고쳐 목록이 새로 와도 보던 시점은 그대로
   useEffect(() => { if (viewer.current && pkg && !initialView) viewer.current.resetCamera(0); }, [pkg]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -319,7 +330,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
 
   const loadingOrFailed = !pkg;
   return (
-    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
+    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} data-edges={pkg ? edgesShown.mode : undefined} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
       <div ref={host} className="lf-stage__canvas" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)}
         aria-label={t('3D model. Drag to rotate, scroll to zoom, click a part to inspect it.')} role="img" />
 
@@ -376,7 +387,9 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         <div className="lf-stage__coach" role="note"><Scan size={14} aria-hidden /><span>{t('Click a brick to attach your comment')}</span><kbd>esc</kbd><button type="button" className="lf-textbtn" onClick={() => setMode('rotate')}>{t('Cancel')}</button></div>
       )}
 
-      {spinning && !fullscreen && <div className="lf-stage__spinchip" role="status"><Rotate3d size={14} aria-hidden /><span>{t('Auto-rotating · drag to take over')}</span></div>}
+      {pkg && edgesShown.autoOff ? (
+        <div className="lf-stage__edgesnote" role="status"><Info size={16} aria-hidden /><span>{t('Edges are off because this model is large.')}</span><button type="button" onClick={() => setForced(true)}>{t('Turn on anyway')}</button></div>
+      ) : spinning && !fullscreen && <div className="lf-stage__spinchip" role="status"><Rotate3d size={14} aria-hidden /><span>{t('Auto-rotating · drag to take over')}</span></div>}
 
       {pkg && (
         <div className="lf-stage__bar">
@@ -407,6 +420,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
           <Tooltip content={t('Zoom out')}><IconButton size="sm" variant="ghost" icon={<Minus size={16} />} aria-label={t('Zoom out')} onClick={() => viewer.current?.zoomBy(1.25)} /></Tooltip>
           <Tooltip content={t('Zoom in')}><IconButton size="sm" variant="ghost" icon={<Plus size={16} />} aria-label={t('Zoom in')} onClick={() => viewer.current?.zoomBy(0.8)} /></Tooltip>
           <Tooltip content={t('Fit model')}><IconButton size="sm" variant="ghost" icon={<Scan size={16} />} aria-label={t('Fit model')} onClick={() => viewer.current?.resetCamera()} /></Tooltip>
+          <EdgesControl value={edgeChoice.mode} onChange={edgeChoice.choose} note={ownerNote(ownerEdges)} autoOff={edgesShown.autoOff} onTurnOn={() => setForced(true)} within={wrap} />
           {onExit && <Tooltip content={t('Close 3D')}><IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Close 3D')} onClick={onExit} /></Tooltip>}
           <span className="lf-stage__tools-sep" />
           <Button variant="ghost" size="sm" leadingIcon={<Share2 size={14} />} onClick={shareView}>{t('Share view')}</Button>

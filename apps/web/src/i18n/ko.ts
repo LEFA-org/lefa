@@ -106,3 +106,7 @@ Object.assign(ko, { 'Media Lab': '미디어 랩' });
 
 import { mediaSoon } from './ko/media-soon';
 Object.assign(ko, mediaSoon);
+
+// 3D 뷰어 테두리 (Edges)
+import { viewerEdges } from './ko/viewer-edges';
+Object.assign(ko, viewerEdges);

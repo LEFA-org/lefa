@@ -13,7 +13,7 @@ const postSelect = (viewerId: string | null) => sql`
     ${creatorJson(sql`po.author_id`)} as author,
     coalesce((select jsonb_agg(${mediaJson(sql`pm.media_id`)} order by pm.position) from post_media pm where pm.post_id = po.id), '[]') as media,
     case when pr.id is null or not ${projectListed()} then null else jsonb_build_object('id', pr.id, 'title', pr.title, 'kind', pr.kind, 'cover', ${mediaJson(liveCover())},
-      'partCount', (select part_count from revisions where id = pr.current_revision_id)) end as project,
+      'partCount', (select part_count from revisions where id = pr.current_revision_id), 'edges', case when pr.showcase->>'edges' in ('off', 'thin', 'bold') then pr.showcase->>'edges' else 'thin' end) end as project,
     case when rv.id is null then null else jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
       'isCurrent', rv.id = pr.current_revision_id, 'camera', coalesce(po.preset->'camera', rv.camera)) end as revision,
     (select count(*)::int from likes l where l.post_id = po.id) as likes,
