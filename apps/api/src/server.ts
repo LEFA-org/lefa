@@ -7,7 +7,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { commerceOn } from './lib/commerce/flag';
-import { mediaV2On } from './lib/media-v2';
+import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
 import { assertEnv, lefaEnv, redact } from './lib/env';
@@ -122,6 +122,7 @@ const LOADERS_DIR = fileURLToPath(new URL('./loaders/', import.meta.url));
 app.get('/api/load/:name', async (c) => {
   const name = c.req.param('name');
   if (!/^[a-z0-9-]+$/.test(name) || !existsSync(`${LOADERS_DIR}${name}.ts`)) return reply(c, { notFound: true }, 404);
+  if (/^(tools|studio)-media/.test(name) && !mediaLabOn()) return reply(c, { notFound: true }, 404); // MEDIA_LAB=0: Media 화면은 모두 없는 주소
   const q = new URL(c.req.url).searchParams;
   let params: Record<string, string>;
   try {
@@ -144,6 +145,7 @@ app.post('/api/rpc/:mod/:fn', async (c) => {
   const modName = c.req.param('mod'), fnName = c.req.param('fn');
   // 이름이 모양부터 맞지 않으면 모듈을 찾아보지도 않는다
   if (!/^[a-z0-9-]{1,40}$/.test(modName) || !/^[A-Za-z][A-Za-z0-9]{0,60}$/.test(fnName)) return reply(c, { notFound: true }, 404);
+  if (modName.startsWith('media') && !mediaLabOn()) return reply(c, { notFound: true }, 404); // MEDIA_LAB=0: Media 액션도 없다 (ops-media는 그대로)
   const load = Object.hasOwn(ACTIONS, modName) ? ACTIONS[modName] : undefined;
   const mod = load ? await load() : null;
   const fn = mod?.[fnName];

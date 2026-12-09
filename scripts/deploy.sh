@@ -243,7 +243,7 @@ case "$cmd" in
     git archive --format=tar "$SHA" | remote "tar -x -C '$DIR/releases/$REL'"
     # 스위치 허용 목록 — 값이 정해진 것만 서버 .env에 쓴다 (비어 있으면 서버의 지금 값을 그대로 둔다). 끄려면 0
     DEPLOY_FLAGS=""
-    for f in MEDIA_LAB_V2; do v="$(printenv "DEPLOY_FLAG_$f" || true)"; [ -z "$v" ] || DEPLOY_FLAGS="$DEPLOY_FLAGS $f=$v"; done
+    for f in MEDIA_LAB MEDIA_LAB_V2; do v="$(printenv "DEPLOY_FLAG_$f" || true)"; [ -z "$v" ] || DEPLOY_FLAGS="$DEPLOY_FLAGS $f=$v"; done
     export DEPLOY_FLAGS
     run_remote deploy "$REL"
     ;;

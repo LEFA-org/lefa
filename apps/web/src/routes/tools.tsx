@@ -5,6 +5,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { MediaStack } from '@/components/media/Showcase';
 import { apiLoader } from '@/lib/api.server';
 import { useT } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { useSearchParams } from '@/lib/navigation';
 import { title } from '@/lib/meta';
 import type { load } from '@api/loaders/tools';
@@ -16,7 +17,7 @@ export const meta = () => title('Tools', { description: 'Free tools that work wi
 const PARTS: [string, string, string, string][] = [['Technic Pin with Friction', '2780 · Black', '#1b2a34', '× 96'], ['Brick 1 x 2', '3004 · Red', '#c91a09', '× 60'], ['Slope 45 2 x 2', '3039 · Yellow', '#f2cd37', '× 110'], ['Gear 24 Tooth', '3648 · Light Bluish Grey', '#a0a5a9', '× 380']];
 
 export default function Tools() {
-  const { sample } = useLoaderData<typeof loader>(); const t = useT();
+  const { sample } = useLoaderData<typeof loader>(); const t = useT(); const { mediaLab } = useRoot();
   const welcome = useSearchParams().get('welcome') === '1'; // 만드는 사람이 가입 직후 한 번
   const shown = sample ? { title: sample.title, creator: sample.creator, cover: sample.cover } : null;
   return (
@@ -32,7 +33,7 @@ export default function Tools() {
         <p className="lf-muted">{t('Free tools that work with your builds. Try them with a sample first — no account needed.')}</p>
       </header>
       <div className="lf-tools__grid">
-        <article className="lf-tool">
+        {mediaLab && <article className="lf-tool">
           <div className="lf-tool__art"><MediaStack sample={shown} /></div>
           <div className="lf-tool__body">
             <span className="lf-tool__chip"><Clapperboard size={14} aria-hidden />{t('Media Lab')}</span>
@@ -48,7 +49,7 @@ export default function Tools() {
               <LinkButton href="/tools/media" variant={sample ? 'ghost' : 'primary'} aria-label={t('Learn more about Media Lab')}>{t('Learn more')}</LinkButton>
             </div>
           </div>
-        </article>
+        </article>}
         <article className="lf-tool">
           <div className="lf-tool__art">
             <div className="lf-tool__parts" aria-hidden>

@@ -315,4 +315,22 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       expect((await load('root', '/', {}, who.a)).data.mediaV2).toBe(true);
     });
   });
+
+  describe('MEDIA_LAB=0 (whole Media Lab off)', () => {
+    it('every Media screen and action is a 404, the root says so, ops-media and the other flag stay', async () => {
+      vi.stubEnv('MEDIA_LAB', '0'); vi.stubEnv('MEDIA_LAB_V2', '1');
+      try {
+        for (const [name, path] of [['tools-media', '/tools/media'], ['tools-media-try', '/tools/media/try'], ['studio-media', '/studio/media'], ['studio-media-new', '/studio/media/new']] as const) {
+          expect((await load(name, path, {}, who.a)).notFound, name).toBe(true);
+        }
+        const r = await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'x' }], who.a);
+        expect(r.notFound).toBe(true); expect(r.status).toBe(404);
+        expect((await rpc('startMedia', [{}], who.a)).notFound).toBe(true); // 예전 Media Lab 액션(media)도 없다
+        const root = (await load('root', '/', {}, who.a)).data;
+        expect(root.mediaLab).toBe(false); expect(root.mediaV2).toBe(false); // MEDIA_LAB_V2=1이어도 꺼진다
+      } finally { vi.unstubAllEnvs(); vi.stubEnv('MEDIA_LAB_V2', '1'); }
+      expect((await load('root', '/', {}, who.a)).data.mediaLab).toBe(true); // 기본은 켜짐
+      expect((await load('studio-media', '/studio/media', {}, who.a)).notFound).toBeUndefined();
+    });
+  });
 });

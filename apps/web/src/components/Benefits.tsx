@@ -2,6 +2,7 @@ import { ArrowRight, Award, Gift, Image, Link2, Video } from 'lucide-react';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { CONTACT_URL, MEDIA_LAB_URL } from '@/lib/links';
 import { Alert, Progress, Tag } from '@/ui';
 import type { Loaded } from '@/lib/api';
@@ -81,7 +82,7 @@ function FreeRow({ kind, limit }: { kind: string; limit: number }) {
 
 /** 한 종류의 이번 달: n of N, 막대, 다시 차는 날. 다 쓰면 빨간 막대와 안내 (FND10 "Monthly limit reached") */
 function Meter({ m }: { m: B['benefits']['meters'][number] }) {
-  const t = useT(); const [name, sub, Icon] = KIND[m.kind] ?? [m.kind, '', Video];
+  const t = useT(); const { mediaLab } = useRoot(); const [name, sub, Icon] = KIND[m.kind] ?? [m.kind, '', Video];
   const full = m.used !== null && m.used >= m.limit;
   return (
     <li className="lf-ben-meter">
@@ -91,7 +92,7 @@ function Meter({ m }: { m: B['benefits']['meters'][number] }) {
         <span className="lf-row lf-row--between"><span className="lf-caption">{m.period === 'month' ? t('This month') : t('Until it ends')}</span><b className={full ? 'lf-ben-full' : undefined}>{m.used !== null ? t('{n} of {total}', { n: m.used, total: m.limit }) : t('{n} a month', { n: m.limit })}</b></span>
         {m.used !== null && <Progress value={Math.min(m.used, m.limit)} max={Math.max(m.limit, 1)} tone={full ? 'danger' : 'neutral'} label={t(name)} />}
         {m.resetsAt && <span className="lf-caption">{t('Resets {date}', { date: t.date(m.resetsAt) })}</span>}
-        {full && <span className="lf-caption">{t('Images and downloads of videos you already made still work.')}{m.kind === 'media_video_monthly' && <> <Link href={MEDIA_LAB_URL} className="lf-link">{t('Make an image instead')}</Link></>}</span>}
+        {full && <span className="lf-caption">{t('Images and downloads of videos you already made still work.')}{mediaLab && m.kind === 'media_video_monthly' && <> <Link href={MEDIA_LAB_URL} className="lf-link">{t('Make an image instead')}</Link></>}</span>}
       </span>
     </li>
   );

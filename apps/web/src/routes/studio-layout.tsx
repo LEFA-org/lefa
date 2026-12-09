@@ -14,6 +14,7 @@ import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { PORTFOLIO_HREF } from '@/lib/portfolio';
 import { useT } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { profileHref, viewerRef } from '@api/lib/view';
 import type { load } from '@api/loaders/studio-layout';
 
@@ -24,7 +25,7 @@ export const meta = () => studioTitle();
 // 스튜디오는 헤더 없이 사이드바 하나로
 export default function StudioLayout() {
   const { viewer, todo, unread, reports } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const t = useT();
+  const router = useRouter(); const t = useT(); const { mediaLab } = useRoot();
   // 휴대폰 (SM02): 사이드바는 ☰로 여는 서랍. 다른 화면으로 가면 닫는다
   const [menu, setMenu] = useState(false); const loc = useLocation();
   useEffect(() => setMenu(false), [loc.pathname, loc.search]);
@@ -58,7 +59,7 @@ export default function StudioLayout() {
             <nav className="lf-studio__nav" aria-label={t('Studio')}>
               <NavLink href="/studio" match="/studio" exact plain><LayoutDashboard size={18} />{t('Dashboard')}</NavLink>
               <NavLink href="/studio/projects" match="/studio/projects" plain><FolderOpen size={18} />{t('Works')}</NavLink>
-              <NavLink href="/studio/media" match="/studio/media" plain><Clapperboard size={18} />{t('Media')}</NavLink>
+              {mediaLab && <NavLink href="/studio/media" match="/studio/media" plain><Clapperboard size={18} />{t('Media')}</NavLink>}
               {/* 포트폴리오 화면이 생기기 전까지는 설정의 프로필 편집 */}
               <NavLink href={PORTFOLIO_HREF} match={PORTFOLIO_HREF} plain><UserRound size={18} />{t('Portfolio')}</NavLink>
               <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />{t('Analytics')}</NavLink>
