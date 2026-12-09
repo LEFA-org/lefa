@@ -8,6 +8,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { MEDIA_LAB_URL } from '@/lib/links';
 import { title } from '@/lib/meta';
 import { Alert, Progress, Tag } from '@/ui';
@@ -109,7 +110,7 @@ function Sent({ a }: { a: Data['app'] }) {
 
 /** FND04 "You’re a Founding Creator" */
 function Approved({ d }: { d: Data }) {
-  const t = useT(); const a = d.app;
+  const t = useT(); const a = d.app; const { mediaLab } = useRoot();
   const until = a.decidedAt ? t.date(new Date(new Date(a.decidedAt).getTime() + FOUNDING.benefitDays * 86_400_000), long) : '';
   return (
     <div className="lf-fnd-grid">
@@ -137,7 +138,7 @@ function Approved({ d }: { d: Data }) {
         </section>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
           {d.handle && <LinkButton href={`/@${d.handle}`} icon={<User size={16} />}>{t('See your profile')}</LinkButton>}
-          <LinkButton href={MEDIA_LAB_URL} variant="primary" trailing={<ArrowRight size={16} />}>{t('Open Media Lab')}</LinkButton>
+          {mediaLab && <LinkButton href={MEDIA_LAB_URL} variant="primary" trailing={<ArrowRight size={16} />}>{t('Open Media Lab')}</LinkButton>}
         </div>
       </div>
       {d.card && <aside className="lf-stack" style={{ gap: 12 }} aria-labelledby="fnd-shows"><h2 id="fnd-shows" className="lf-h2">{t('How your badge shows')}</h2><BadgePreview c={d.card} /></aside>}

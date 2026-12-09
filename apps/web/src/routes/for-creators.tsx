@@ -8,6 +8,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { apiLoader } from '@/lib/api.server';
 import { sendEvent, withUtm } from '@/lib/events';
 import { useT } from '@/lib/i18n';
+import { useRoot } from '@/lib/root';
 import { CONTACT_URL, FOUNDING_CREATORS_URL } from '@/lib/links';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { originOf, share, title } from '@/lib/meta';
@@ -32,7 +33,7 @@ export const meta = ({ matches }: { matches: Parameters<typeof originOf>[0] }) =
 type Sample = NonNullable<Awaited<ReturnType<typeof load>>['sample']>;
 
 export default function ForCreators() {
-  const { sample } = useLoaderData<typeof loader>(); const t = useT();
+  const { sample } = useLoaderData<typeof loader>(); const t = useT(); const { mediaLab } = useRoot();
   const search = useSearchParams(); const q = `?${search.toString()}`;
   const start = withUtm('/signup?next=/studio', q); const founding = withUtm(FOUNDING_CREATORS_URL, q);
   // 머리의 3D가 뜨면 그 장면을 한 장 찍어 아래 그림들(포트폴리오 · Media Lab · 3D 칸)에 쓴다 — 같은 샘플을 브라우저에서 그린 것
@@ -72,7 +73,7 @@ export default function ForCreators() {
           </li>
           <li className="lf-fc-tile">
             <TileText title={t('Create once. Share everywhere.')} body={t('Media Lab turns your 3D model into still images and turntable videos in your browser, sized for each app.')}
-              more={sample ? <Link href="/tools/media/try" className="lf-fc-link">{t('Try it free with a sample')}<ArrowRight size={14} aria-hidden /></Link> : undefined} />
+              more={sample && mediaLab ? <Link href="/tools/media/try" className="lf-fc-link">{t('Try it free with a sample')}<ArrowRight size={14} aria-hidden /></Link> : undefined} />
             <FramesArt still={still} title={sample?.title ?? ''} />
           </li>
           <li className="lf-fc-tile">
