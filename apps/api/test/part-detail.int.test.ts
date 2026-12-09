@@ -48,10 +48,15 @@ describe.skipIf(!url)('part detail', () => {
     expect(partImageUrl('3023', null)).toBeNull(); expect(partImageUrl('../x', 5)).toBeNull(); expect(partImageUrl('3023', -1)).toBeNull();
   });
 
+  it('shows no picture and no credit when the provider is none (the safe default in production)', async () => {
+    viewer.id = ''; process.env.PART_IMAGE_PROVIDER = 'none';
+    try { expect((await colourOf({ color: '70' })).colour).toMatchObject({ image: null, imageCredit: null, price: { state: 'login' } }); } finally { delete process.env.PART_IMAGE_PROVIDER; }
+  });
+
   it('shows a visitor the picture and asks them to log in for prices — no market call is made for a visitor', async () => {
     viewer.id = '';
     const r = await colourOf({ color: '70' });
-    expect(r.colour).toMatchObject({ code: 70, name: 'Reddish Brown', image: 'https://img.bricklink.com/ItemImage/PN/88/3023.png', price: { state: 'login' }, sellers: { state: 'login' } });
+    expect(r.colour).toMatchObject({ code: 70, name: 'Reddish Brown', image: 'https://img.bricklink.com/ItemImage/PN/88/3023.png', imageCredit: { name: 'BrickLink' }, price: { state: 'login' }, sellers: { state: 'login' } });
   });
 
   it('gives a signed-in person the cheapest price and the cheapest sellers, cheapest first, with their country', async () => {

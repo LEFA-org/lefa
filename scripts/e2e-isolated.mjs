@@ -34,6 +34,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_POR
   MEDIA_OUTPUTS_MAX_TOTAL_BYTES: env.E2E_OUTPUTS_MAX_TOTAL_BYTES ?? String(64 * 1024 * 1024),
   // 작품 편집기 둘러보기는 처음 한 번 저절로 열려 뒤의 화면을 가리므로 E2E는 끄고 돈다. 저절로 열리는 모습은 E2E_TOUR_AUTO=1로 64 시나리오만 돌려 본다
   WORK_TOUR_AUTO: env.E2E_TOUR_AUTO === '1' ? '' : '0',
+  // 부품 그림 제공처: E2E는 BrickLink 그림 주소로 도는 모습을 본다(그림 서버는 시나리오가 가로챈다). 그림 없는 모습은 E2E_PART_IMAGES=none으로 119 시나리오만 돌려 본다
+  PART_IMAGE_PROVIDER: env.E2E_PART_IMAGES === 'none' ? 'none' : 'bricklink',
   // 구매 계획의 시세도 가짜로 (BrickLink에 묻지 않는다). 실제 시세로 확인할 때만 E2E_MARKET_PROVIDER=bricklink —
   // 이 DB의 호출 수는 개발 DB와 따로 세므로 한 번 실행에 300회까지만 (E2E_MARKET_BUDGET)
   MARKET_PROVIDER: env.E2E_MARKET_PROVIDER ?? 'fake', MARKET_DAILY_BUDGET: env.E2E_MARKET_BUDGET ?? '300' };

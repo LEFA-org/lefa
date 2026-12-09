@@ -19,6 +19,7 @@ export default {
     const file = join(mkdtempSync(join(tmpdir(), 'lefa-e2e-pd-')), 'part-detail.ldr'); writeFileSync(file, LDR);
     // BrickLink 그림 서버: 빨강(5)은 그림, 파랑(7)은 없음 — 밖에 나가지 않는다
     const pictures = (ctx) => ctx.route('https://img.bricklink.com/**', (r) => (/\/PN\/7\//.test(r.request().url()) ? r.fulfill({ status: 404, body: 'no' }) : r.fulfill({ status: 200, contentType: 'image/png', body: PNG })));
+    const noPictures = process.env.E2E_PART_IMAGES === 'none'; // 제공처를 none으로 돌린 모습: 그림 대신 색 네모, 출처 표기도 없다
     await pictures(p.context());
     await p.goto(`${base}/studio/projects/new`);
     await p.fill('input[name=title]', 'E2E Part Detail'); await p.selectOption('select[name=category]', 'Vehicles');
@@ -34,6 +35,14 @@ export default {
     await p.goto(open, { waitUntil: 'networkidle' }).catch(async () => { await p.waitForTimeout(1500); await p.goto(open, { waitUntil: 'networkidle' }); }); await p.waitForSelector('html[data-hydrated]', { state: 'attached' });
     const table = p.locator('.lf-ptable table');
     const red = table.locator('tbody tr', { hasText: 'Red' }).filter({ hasText: '3004' }).first(); const blue = table.locator('tbody tr', { hasText: 'Blue' }).first();
+    if (noPictures) {
+      expect(await table.locator('.lf-ptable__tile--img').count() === 0, 'a picture is shown although the provider is none');
+      expect(await p.getByText('Picture source').count() === 0, 'a picture source is shown without pictures');
+      await red.getByRole('link', { name: 'Brick 1 x 2', exact: true }).click(); await p.waitForURL(new RegExp(`/parts/3004\\?color=4&work=${id}`));
+      expect(await p.locator('.lf-pd__image img').count() === 0 && await p.locator('.lf-pd__image').getAttribute('data-missing') !== null, 'the part page shows a picture although the provider is none');
+      return;
+    }
+    expect(await p.locator('.lf-ptable__credit').getByRole('link', { name: 'BrickLink' }).count() === 1, 'the parts list does not name where the pictures come from');
     await red.locator('.lf-ptable__tile--img img').waitFor({ timeout: 8000 });
     expect((await red.locator('.lf-ptable__tile--img img').getAttribute('src')) === 'https://img.bricklink.com/ItemImage/PN/5/3004.png', 'the red 3004 row has no BrickLink picture address');
     await p.waitForFunction(() => document.querySelectorAll('.lf-ptable tbody tr').length > 0);
@@ -46,6 +55,8 @@ export default {
     await p.waitForURL(new RegExp(`/parts/3004\\?color=4&work=${id}`));
     await p.getByRole('heading', { level: 1, name: 'Brick 1 x 2' }).waitFor({ timeout: 8000 });
     expect(await p.locator('.lf-pd__image img').getAttribute('src') === 'https://img.bricklink.com/ItemImage/PN/5/3004.png', 'the big picture is not the BrickLink picture of this colour');
+    const credit = p.locator('.lf-pd__credit'); await credit.waitFor();
+    expect(/Picture source/.test(await credit.innerText()) && (await credit.getByRole('link', { name: 'View the original' }).getAttribute('href'))?.includes('catalogitem.page?P=3004&idColor=5'), 'the part page does not credit the picture and link to the original');
     await p.goBack(); await p.waitForURL(/tab=parts/);
     await table.locator('tbody tr', { hasText: 'Red' }).filter({ hasText: '3004' }).first().locator('td.lf-ptable__id').click();
     await p.waitForURL(new RegExp(`/parts/3004\\?color=4&work=${id}`));

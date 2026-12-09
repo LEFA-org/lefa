@@ -68,6 +68,7 @@ export default function PartPage() {
       <div className="lf-pd__grid">
         <div className="lf-pd__left">
           <PartImage c={colour} />
+          {colour.image && colour.imageCredit && <p className="lf-caption lf-pd__credit">{t('Picture source')}: <a href={colour.imageCredit.href} target="_blank" rel="noopener noreferrer">{colour.imageCredit.name}</a> · <a href={colour.imageCredit.href} target="_blank" rel="noopener noreferrer">{t('View the original')}</a></p>}
           {work && work.colours.length > 0 && (
             <div className="lf-stack" style={{ gap: 8 }}>
               <span className="lf-caption" id="lf-pd-colours">{t('Colour in this build')}</span>

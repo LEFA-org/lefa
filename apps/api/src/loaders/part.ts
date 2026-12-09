@@ -1,9 +1,9 @@
 import { getViewer } from '@api/lib/auth';
-import { partImageUrl } from '@api/lib/bricklink';
 import { candidatesFor, catalog, colorInfo, partInfo, toBrickLink } from '@api/lib/parts/catalog';
 import { colorChoices } from '@api/lib/parts/colors-list';
 import { isCurrency, preferredCurrency } from '@api/lib/parts/estimate';
 import { marketSource } from '@api/lib/parts/market';
+import { partImage, type ImageCredit } from '@api/lib/parts/part-image-provider';
 import { partPrice, partSellers, type PriceView, type SellersView } from '@api/lib/parts/part-price';
 import { myParts, wantedListsOf } from '@api/lib/queries/parts';
 import { bom, projectById } from '@api/lib/queries/project';
@@ -42,7 +42,7 @@ export async function load({ params, sp }: LoadArgs) {
   // 색: 주소의 것 → 작품에서 가장 많이 쓰인 것. 둘 다 없으면 부품 소개만 (그림 · 가격 없음)
   const asked = /^\d+$/.test(sp.color ?? '') ? Number(sp.color) : null;
   const code = asked !== null && (!work || work.colours.some((c) => c.code === asked)) ? asked : work?.colours[0]?.code ?? null;
-  let colour: { code: number; name: string; rgb: string; count: number | null; image: string | null; bl: { item: string; color: number | null }; cond: 'N' | 'U'; shipTo: string | null; currency: string | null; price: PriceView | { state: 'login' } | null; sellers: SellersView | { state: 'login' } | null } | null = null;
+  let colour: { code: number; name: string; rgb: string; count: number | null; image: string | null; imageCredit: ImageCredit | null; bl: { item: string; color: number | null }; cond: 'N' | 'U'; shipTo: string | null; currency: string | null; price: PriceView | { state: 'login' } | null; sellers: SellersView | { state: 'login' } | null } | null = null;
   if (code !== null) {
     const ci = colorInfo(cat, code); const b = toBrickLink(cat, id, code);
     const cond = sp.cond === 'U' ? 'U' : 'N'; const shipTo = /^[A-Z]{2}$/.test(sp.ship ?? '') ? sp.ship! : null;
@@ -57,7 +57,7 @@ export async function load({ params, sp }: LoadArgs) {
       ]);
       price = pr; sellers = se;
     }
-    colour = { code, name: ci.name, rgb: ci.rgb, count: work?.colours.find((c) => c.code === code)?.count ?? null, image: partImageUrl(b.itemId, blColor), bl: { item: b.itemId, color: blColor }, cond, shipTo, currency, price, sellers };
+    colour = { code, name: ci.name, rgb: ci.rgb, count: work?.colours.find((c) => c.code === code)?.count ?? null, ...(() => { const im = partImage(b.itemId, blColor); return { image: im?.url ?? null, imageCredit: im?.credit ?? null }; })(), bl: { item: b.itemId, color: blColor }, cond, shipTo, currency, price, sellers };
   }
   return { moved: null, id, name: info.name, bl: { itemId: bl.itemId }, blSure, signedIn: !!viewer, lists: lists.map((l) => ({ id: l.id, name: l.name })), mine, colors: colorChoices(cat), work, colour };
 }
