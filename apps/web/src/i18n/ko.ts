@@ -126,3 +126,7 @@ Object.assign(ko, viewerClick);
 // 공개 프로필(Portfolio)과 계정(Settings)을 나눈 문구
 import { profileSplit } from './ko/profile-split';
 Object.assign(ko, profileSplit);
+
+// 작품 라이선스 이름 (한 곳: lib/licenses.ts · components/LicenseBadge)
+import { license } from './ko/license';
+Object.assign(ko, license);

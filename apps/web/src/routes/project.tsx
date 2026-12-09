@@ -15,6 +15,7 @@ import { MediaLightbox } from '@/components/MediaLightbox';
 import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
+import { LicenseBadge } from '@/components/LicenseBadge';
 import { BuildThis, type PartsView } from '@/components/parts/BuildThis';
 import { ColourChoice } from '@/components/parts/ColourChoice';
 import { ProgressCard } from '@/components/assembly/ProgressCard';
@@ -455,7 +456,7 @@ function Instructions({ p, revisionId, steps, step, stepParam, instructions, has
             <div><dt>{t('Format')}</dt><dd>{instructions ? `PDF · ${mb(instructions.bytes)}` : t('3D steps')}</dd></div>
             {steps.length > 0 && <div><dt>{t('Steps')}</dt><dd>{steps.length}</dd></div>}
             <div><dt>{t('Made for')}</dt><dd>{madeFor}</dd></div>
-            <div><dt>{t('License')}</dt><dd>{t(p.permissions.license)}</dd></div>
+            <div><dt>{t('License')}</dt><dd><LicenseBadge id={p.permissions.license} /></dd></div>
           </dl>
           {instructions && <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} target={instructions.canDownload ? undefined : '_blank'} rel="noreferrer"><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t(instructions.canDownload ? 'Download PDF' : 'Open PDF')}</span></a>}
           {!instructions && p.permissions.allowDownloads && revisionId && <LinkButton href={`/api/revisions/${revisionId}/parts.json`} variant="ghost" size="sm" icon={<Download size={16} />}>{t('Parts data')}</LinkButton>}
@@ -544,7 +545,7 @@ function LicenseCard({ p, viewable }: { p: { id: string; permissions: { license:
     <section className="lf-panel lf-proj-card" aria-label={t('License and use')}>
       <h2 className="lf-proj-card__title">{t('License & use')}</h2>
       <dl className="lf-proj-license">
-        <div><dt>{t('License')}</dt><dd>{t(p.permissions.license)}</dd></div>
+        <div><dt>{t('License')}</dt><dd><LicenseBadge id={p.permissions.license} /></dd></div>
         <div><dt>{t('Model file')}</dt><dd>{p.sourceDownload ? <a className="lf-link" href={`/api/projects/${p.id}/model-file`} download>{t('Download')}</a> : t('Not shared')}</dd></div>
         <div><dt>{t('Instructions & parts list')}</dt><dd>{t(p.permissions.allowDownloads ? 'Free to download' : 'View only')}</dd></div>
         <div><dt>{t('Build and show your own')}</dt><dd>{t(p.permissions.allowBuilds === false ? 'Ask the creator' : 'Allowed, with credit')}</dd></div>

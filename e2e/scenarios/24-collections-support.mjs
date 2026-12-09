@@ -10,6 +10,9 @@ export default {
     await p.locator('a[href^="/projects/"]', { hasText: 'Himeji Castle' }).first().click(); await p.waitForURL(/\/projects\//);
     const project = p.url().split('?')[0];
     await p.getByRole('region', { name: 'License and use' }).getByText('License & use').waitFor({ timeout: 5000 });
+    // 라이선스는 어디서든 같은 표시(lib/licenses · LicenseBadge): 이름이 라이선스 글로 가는 링크 (시드의 작품은 CC BY-NC 4.0)
+    const licenceLink = p.getByRole('region', { name: 'License and use' }).getByRole('link', { name: /^CC BY-NC 4\.0 — License text$/ });
+    expect(await licenceLink.getAttribute('href') === 'https://creativecommons.org/licenses/by-nc/4.0/', `the licence links to ${await licenceLink.getAttribute('href')}`);
     await p.getByRole('button', { name: 'Add to a collection' }).click();
     await p.getByLabel('New collection name').fill('Castles to build');
     await p.getByRole('button', { name: 'Add', exact: true }).click();

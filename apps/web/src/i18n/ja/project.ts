@@ -374,8 +374,6 @@ export const project: Catalog = {
   'The creator confirmed they made this or may share it.': 'クリエイターは、自作であるか共有してよいことを確認しています。',
   'Showing a work on Lefa doesn’t let anyone sell copies, instructions or parts lists.': 'Lefaで作品を公開しても、複製品・説明書・パーツリストを販売してよいことにはなりません。',
   'The 3D view is sent to your browser, so copying it can’t be fully prevented. The license still applies.': '3D 表示はブラウザに送られるため、コピーを完全には防げません。それでもライセンスは適用されます。',
-  'All rights reserved': '全著作権所有',
-  'CC0 (public domain)': 'CC0（パブリックドメイン）',
   // 3Dコメントは作品に集まる
   'Goes on the work “{title}” — everyone sees it there and on its posts': '「{title}」作品に付きます — 作品とその投稿のどこからでも見られます',
   'Goes on this work’s model — it shows here and on its posts': 'この作品のモデルに付きます — ここと、この作品の投稿に表示されます',
