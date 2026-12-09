@@ -270,6 +270,7 @@ export const studio: Catalog = {
   'Choose who can see this work, then publish it. A draft stays private until you do.': '誰に見せるかを選んで公開します。公開するまで下書きは自分だけに見えます。',
   'Changes in Overview, Showcase and Links are saved together here.': '概要・Showcase・リンクでの変更は、ここでまとめて保存されます。',
   'Studio tour': 'Studio ツアー',
+  'Replay tutorial': 'チュートリアルをもう一度見る',
   'This is a sample work': 'これはサンプル作品です',
   'Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.': '自由に見て、変更して、削除してもかまいません。自分だけが見られる非公開の下書きで、「はじめに」のステップには数えません。',
   'Before you publish': '公開する前に',
