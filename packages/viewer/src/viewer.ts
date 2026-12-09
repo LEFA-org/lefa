@@ -11,7 +11,8 @@ import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import { isHeavyModel, type EdgeMode } from './edge-look';
 import { PartEdges } from './edges';
-import { plasticMaterial, studioEnvironment } from './plastic';
+import { chromeEnvironment, partBoxes, plasticMaterial, setBevel, studioEnvironment, type PartLook } from './plastic';
+import { ABS, REALISM, surfaceKey, surfaceOf, type Quality, type Surface } from './realism';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
 import { OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
 
@@ -38,7 +39,7 @@ export type SceneFrameView = {
 };
 /** 끌어서 다루기: 끔 · 돌리기(Orbit) · 옮기기(Move). 휠은 둘 다 가까이 · 멀리 */
 export type Navigation = 'off' | 'orbit' | 'pan';
-export type { LightRig, EdgeMode };
+export type { LightRig, EdgeMode, Quality };
 
 type Slot = { mesh: InstancedMesh | Mesh; slot: number };
 const HIGHLIGHT = new Color('#ff5a4d');
@@ -231,6 +232,11 @@ export class ModelViewer {
   private shadowSig = '';
   private floor: Mesh | null = null;
   private resolutionScale = 1;
+  /** 둥근 모서리: 모든 부품 재질이 같이 쓰는 uniform (x 폭 mm, y 세기). 켜고 끄기는 재질의 #define (setQuality) */
+  private bevel = { value: new Vector2(REALISM.bevel.widthMm, REALISM.bevel.strength) };
+  private qualityNow: Quality = 'standard';
+  private pmrem: PMREMGenerator;
+  private chromeEnv: WebGLRenderTarget | null = null;
 
   constructor(readonly host: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, stencil: true }); // stencil: 강조 외곽선 (scene-look)
@@ -241,8 +247,8 @@ export class ModelViewer {
     this.renderer.toneMapping = NeutralToneMapping; // ACES는 채도를 죽인다 — 레고 색은 진하다
     this.renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline:none';
     host.appendChild(this.renderer.domElement);
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(studioEnvironment(), 0.02).texture;
+    this.pmrem = new PMREMGenerator(this.renderer);
+    this.scene.environment = this.pmrem.fromScene(studioEnvironment(), 0.02).texture;
     this.lights = new SceneLights(this.scene);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -265,6 +271,10 @@ export class ModelViewer {
     this.rest = parts.instances.map((i) => new Matrix4().fromArray(i.transform));
     this.posed = this.rest.map((m) => m.clone());
     this.slots = parts.instances.map(() => []);
+    // 겉면 (R1): parts.json의 색 번호 · 이름과 부품 이름으로. 한 묶음에 겉면이 섞여 있으면 겉면마다 묶음을 나눈다
+    const colorOf = new Map(parts.colors.map((c) => [c.code, c]));
+    const surfaces = parts.instances.map((i) => surfaceOf(colorOf.get(i.color), parts.parts[i.part]));
+    const surfaceOfMesh = splitBySurface(gltf.scene, (k) => surfaces[k] ?? ABS);
     gltf.scene.updateMatrixWorld(true);
     const seen = new Set<BufferGeometry>();
     gltf.scene.traverse((o) => {
@@ -274,15 +284,25 @@ export class ModelViewer {
       if (!seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.computeBoundsTree({ indirect: true }); }
       o.castShadow = o.receiveShadow = true;
       this.partMeshes.push(o);
-      o.material = Array.isArray(o.material) ? o.material.map(plasticMaterial) : plasticMaterial(o.material);
+      const levels = (o.userData?.levels ?? o.parent?.userData?.levels) as number[] | undefined;
+      const look: PartLook = { bevel: this.bevel, ...partBoxes(o.geometry.getAttribute('position'), o.geometry.index, levels) };
+      const surface = surfaceOfMesh.get(o) ?? ABS;
+      o.material = Array.isArray(o.material) ? o.material.map((m) => plasticMaterial(m, surface, look)) : plasticMaterial(o.material, surface, look);
       if (o instanceof InstancedMesh) {
         idx.forEach((k, slot) => this.slots[k]?.push({ mesh: o, slot }));
         if (!o.instanceColor) return;
         (o.material as MeshStandardMaterial).vertexColors = false;
       } else if (idx[0] !== undefined) this.slots[idx[0]]!.push({ mesh: o, slot: -1 });
     });
+    // 크롬은 자기 환경(어두운 방 + 밝은 띠)을 비춘다 — 크롬이 있을 때만 한 번 만든다
+    const chrome = this.partMeshes.flatMap((o) => (Array.isArray(o.material) ? o.material : [o.material])).filter((m) => m.userData.finish === 'chrome') as MeshStandardMaterial[];
+    if (chrome.length) {
+      this.chromeEnv ??= this.pmrem.fromScene(chromeEnvironment(), 0.01);
+      for (const m of chrome) m.envMap = this.chromeEnv.texture;
+    }
     this.root = gltf.scene;
     this.scene.add(gltf.scene);
+    this.setQuality(this.qualityNow);
     this.inside = new Set(visibility ? parts.instances.flatMap((i, k) => (visibility[i.id] === 0 ? [k] : [])) : []);
     this.simplify(gltf.scene);
     this.triangles = manifest.counts.triangles;
@@ -314,6 +334,15 @@ export class ModelViewer {
     this.edgeMode = mode;
     if (mode !== 'off' && this.root && !this.partEdges.attached) this.partEdges.attach(this.partMeshes);
     this.partEdges.setMode(mode);
+    this.dirty = true;
+  }
+  // ── 품질 (R5): Standard = #130까지의 모습, Realistic = + 둥근 모서리. 처음은 Standard (Media Lab · 성능 측정 · 스냅샷은 그대로) —
+  // 작품 화면이 기기 · 모델로 정한 것(realism.ts autoQuality)을 넘긴다. 바꾸면 부품 셰이더를 한 번 다시 만든다 (불러오기 전에 불러도 된다)
+  get quality(): Quality { return this.qualityNow; }
+  setQuality(q: Quality) {
+    this.qualityNow = q;
+    // X-ray 쌍둥이 · 몸통만 묶음도 부품 메시 아래에 있거나 같은 재질을 쓴다
+    this.root?.traverse((o) => { if (o instanceof Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) setBevel(m, q === 'realistic'); });
     this.dirty = true;
   }
   /** 지금 몸통만 그리는 복사본 수 (안에 묻힌 부품, 완성 모습일 때만) */
@@ -704,7 +733,7 @@ export class ModelViewer {
     }
     for (const pool of this.ghosts.values()) for (const t of pool) { (t.material as Material).dispose(); t.dispose(); }
     for (const [mesh, orig] of this.swapped) { (mesh.material as Material).dispose(); mesh.material = orig; }
-    this.partEdges.dispose(); this.ids?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.partEdges.dispose(); this.ids?.dispose(); this.chromeEnv?.dispose(); this.pmrem.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 
   // ── 안에 묻힌 부품은 몸통만
@@ -913,6 +942,57 @@ export class ModelViewer {
     const ray = new Raycaster(this.camera.position, v.clone().sub(this.camera.position).normalize(), 0, toCam.length() - 1.5);
     return ray.intersectObject(this.root, true).some((h) => this.indexOfHit(h.object as Mesh, h.instanceId) !== own);
   }
+}
+
+/**
+ * 한 묶음(InstancedMesh — 부품 종류 · 투명도마다)의 복사본들 겉면이 섞여 있으면(같은 1×1 둥근 플레이트가 빨강과 진주 금색) 겉면마다 묶음을 나눈다.
+ * 가장 많은 겉면은 원래 묶음에 남고, 나머지는 같은 형상 · 재질 · 부모의 새 묶음이 된다 (행렬 · 색 · extras.instances는 그 복사본만, 순서 그대로).
+ * 겉면이 하나뿐인 묶음(거의 모든 모델)은 건드리지 않는다 — 그리기 호출은 겉면이 섞인 묶음에서만 는다.
+ * 인스턴싱이 아닌 메시(거울 배치)는 그 복사본의 겉면. 돌려주는 것: 그리는 메시 → 겉면
+ */
+export function splitBySurface(root: Object3D, surfaceAt: (k: number) => Surface): Map<Mesh, Surface> {
+  const out = new Map<Mesh, Surface>();
+  const meshes: Mesh[] = [];
+  root.traverse((o) => { if (o instanceof Mesh) meshes.push(o); });
+  for (const o of meshes) {
+    const idx = (o.userData?.instances ?? o.parent?.userData?.instances) as number[] | undefined;
+    if (!idx?.length) continue;
+    if (!(o instanceof InstancedMesh)) { out.set(o, surfaceAt(idx[0]!)); continue; }
+    const groups = new Map<string, { s: Surface; slots: number[] }>();
+    idx.forEach((k, slot) => {
+      if (slot >= o.count) return;
+      const s = surfaceAt(k); const key = surfaceKey(s);
+      const g = groups.get(key); if (g) g.slots.push(slot); else groups.set(key, { s, slots: [slot] });
+    });
+    const list = [...groups.values()].sort((a, b) => b.slots.length - a.slots.length);
+    if (list.length <= 1) { out.set(o, list[0]?.s ?? ABS); continue; }
+    const [keep, ...rest] = list as [typeof list[0], ...typeof list];
+    const m = new Matrix4();
+    const take = (t: InstancedMesh, slots: number[]) => {
+      const c = o.instanceColor;
+      const color = c ? new InstancedBufferAttribute(new Float32Array(slots.length * c.itemSize), c.itemSize) : null;
+      const matrix = new InstancedBufferAttribute(new Float32Array(slots.length * 16), 16);
+      slots.forEach((slot, i) => {
+        o.getMatrixAt(slot, m); m.toArray(matrix.array, i * 16);
+        if (c && color) for (let j = 0; j < c.itemSize; j++) color.array[i * c.itemSize + j] = c.array[slot * c.itemSize + j]!;
+      });
+      return { matrix, color, instances: slots.map((s) => idx[s]!) };
+    };
+    for (const g of rest) {
+      const d = take(o, g.slots);
+      const t = new InstancedMesh(o.geometry, o.material, g.slots.length);
+      t.instanceMatrix = d.matrix; t.instanceColor = d.color;
+      t.name = o.name; t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); t.frustumCulled = o.frustumCulled;
+      t.userData = { ...o.userData, levels: o.userData?.levels ?? o.parent?.userData?.levels, instances: d.instances };
+      o.parent!.add(t);
+      out.set(t, g.s);
+    }
+    const d = take(o, keep.slots);
+    o.instanceMatrix = d.matrix; o.instanceColor = d.color; o.count = keep.slots.length;
+    o.userData = { ...o.userData, levels: o.userData?.levels ?? o.parent?.userData?.levels, instances: d.instances };
+    out.set(o, keep.s);
+  }
+  return out;
 }
 
 /**

@@ -133,5 +133,7 @@ export function updateOutline(m: MeshBasicMaterial, r: WebGLRenderer) {
 export function xrayMaterial(base: Material): Material {
   const m = base.clone();
   m.transparent = true; m.depthWrite = false; m.opacity = 1;
+  // 둥근 모서리 · 알갱이 셰이더(plastic.ts)와 그 #define은 clone이 옮기지 않는다 — 같은 uniform · define을 그대로 쓴다
+  if (base.userData.lefaLook) { m.onBeforeCompile = base.onBeforeCompile; m.userData.lefaLook = base.userData.lefaLook; m.defines = { ...base.defines }; }
   return m;
 }
