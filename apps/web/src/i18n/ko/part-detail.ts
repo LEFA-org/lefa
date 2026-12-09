@@ -31,4 +31,6 @@ export const partDetail: Catalog = {
   '{n} pcs': '{n}개',
   'Cheapest': '최저가',
   'From BrickLink’s current stock, cheapest first. Shipping and fees depend on the seller — you buy on BrickLink.': 'BrickLink의 판매 중 재고에서 싼 순서로 보여 드려요. 배송비와 수수료는 판매자마다 달라요. 구매는 BrickLink에서 해요.',
+  'Picture source': '그림 출처',
+  'View the original': '원본 보기',
 };

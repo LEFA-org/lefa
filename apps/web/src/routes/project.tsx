@@ -150,7 +150,7 @@ export default function ProjectPage() {
       {tab === 'overview' && <Overview d={d} href={href} />}
       {tab === 'gallery' && <Gallery media={p.media} onOpen={(m) => setLightbox(p.media.indexOf(m))} />}
       {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} />}
-      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
+      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} credit={d.partImageCredit} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
       {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
       {tab === 'builds' && <BuiltByOthers />}
@@ -502,7 +502,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
 }
 
 // Parts 탭: 머리(종류 · 개수 · 내려받기 · 어림값) + 창작자가 확인하지 않은 부품 안내(PT07) + Build this(로그인) + 부품 표. Build this의 보기 전환이 표를 거른다
-function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks, images, vq, has3d, href }: { images?: Record<string, string>; vq: string; projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
+function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks, images, credit, vq, has3d, href }: { images?: Record<string, string>; credit: { name: string; href: string } | null; vq: string; projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
   const [view, setView] = useState<PartsView>('all'); const [estimating, setEstimating] = useState(false); const t = useT();
   const file = (format: string) => `/api/projects/${projectId}/missing?all=1&format=${format}&rev=${revisionId}`;
@@ -525,7 +525,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
       )}
       <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
       <BuildReady projectId={projectId} revisionId={revisionId} ready={data?.ready ?? null} signedIn={!!viewerId} />
-      <PartsTable lines={parts.lines} status={status} view={view} images={images} detailHref={(l) => `/parts/${encodeURIComponent(l.designation.toLowerCase())}?color=${l.color.code}&work=${projectId}${vq}`} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} checks={checks && checks.unconfirmed + checks.missing + checks.checked > 0 ? checks.lines : undefined}
+      <PartsTable lines={parts.lines} status={status} view={view} images={images} credit={credit} detailHref={(l) => `/parts/${encodeURIComponent(l.designation.toLowerCase())}?color=${l.color.code}&work=${projectId}${vq}`} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} checks={checks && checks.unconfirmed + checks.missing + checks.checked > 0 ? checks.lines : undefined}
         extra={colour ? (l) => { const c = colour.lines[`${l.designation.toLowerCase()}:${l.color.code}`]; return c ? <ColourChoice revisionId={revisionId} line={l} state={c} palette={colour.palette} /> : null; } : undefined} />
       <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Lefa doesn’t sell parts')}</b><p className="lf-caption">
         {t('Downloads use BrickLink part and colour numbers.')} {about && e?.newest ? t('Estimated cost about {amount} — an estimate from BrickLink’s current stock on {date}, without shipping, fees or taxes.', { amount: about.main, date: stamp(t, e.newest) }) : t('You buy from BrickLink sellers yourself.')}

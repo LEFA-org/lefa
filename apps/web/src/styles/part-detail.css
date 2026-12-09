@@ -36,3 +36,7 @@
   .lf-pd__image { aspect-ratio: 4 / 3; }
   .lf-pd__price { font-size: 36px; }
 }
+
+.lf-pd__credit, .lf-ptable__credit { margin: 0; }
+.lf-pd__credit a, .lf-ptable__credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.lf-ptable__credit { margin-top: 8px; }

@@ -62,6 +62,8 @@ jobs:
           DEPLOY_FLAG_MEDIA_LAB_V2: ${{ vars.MEDIA_LAB_V2 }}
           # MEDIA_LAB = 0이면 Media Lab 전체(예전 화면 포함)를 끈다. 없음 · 1 = 켜짐
           DEPLOY_FLAG_MEDIA_LAB: ${{ vars.MEDIA_LAB }}
+          # 부품 그림의 제공처(bricklink · none). 없음 = 서버 값 그대로 — 서버에 값이 없으면 운영은 none(그림 없음). BrickLink가 사용을 허락한 뒤 gh variable set PART_IMAGE_PROVIDER --body bricklink
+          DEPLOY_FLAG_PART_IMAGE_PROVIDER: ${{ vars.PART_IMAGE_PROVIDER }}
         run: |
           export DEPLOY_SSH_OPTS="-i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/deploy_known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
           bash scripts/deploy.sh --ref "$(git rev-parse HEAD)"
