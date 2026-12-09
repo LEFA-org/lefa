@@ -47,7 +47,9 @@ export default {
     await p.getByLabel(/^Name\b/).fill('Mia Brickwell');
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Portfolio saved').waitFor({ timeout: 8000 });
-    // 다른 시나리오가 이름을 기대할 수 있으니 원래대로
+    // 다른 시나리오가 이름을 기대할 수 있으니 원래대로 (알림 글이 저장 줄의 버튼을 가리고 있으니 사라진 뒤에)
+    for (const toast of await p.locator('.ult-toast').all()) await toast.getByRole('button').first().click().catch(() => undefined);
+    await p.locator('.ult-toast').first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => undefined);
     await p.getByLabel(/^Name\b/).fill(original);
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.locator('.ult-toast').filter({ hasText: 'Portfolio saved' }).last().waitFor({ timeout: 8000 });
