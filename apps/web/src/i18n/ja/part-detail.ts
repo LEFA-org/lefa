@@ -23,7 +23,7 @@ export const partDetail: Catalog = {
   'BrickLink didn’t answer just now. This is the last price we saw, {when}.': 'BrickLink が先ほど応答しませんでした。{when} に見た最後の価格です。',
   'BrickLink current stock{when} · before shipping, fees and taxes. Lefa doesn’t sell parts.': 'BrickLink の販売中在庫{when} · 送料・手数料・税は含みません。Lefa はパーツを販売しません。',
   'Cheapest sellers': '最安の販売者',
-  'Ships to': '配送先',
+  'Ships to': '配送可能な場所',
   'Anywhere': 'どこでも',
   'Seller details aren’t available right now': '今は販売者の情報を取得できません',
   'Open BrickLink to see who sells this part and where they ship from.': 'BrickLink で、誰がこのパーツを売っていてどこから発送されるか確認してください。',
@@ -33,4 +33,5 @@ export const partDetail: Catalog = {
   'From BrickLink’s current stock, cheapest first. Shipping and fees depend on the seller — you buy on BrickLink.': 'BrickLink の販売中在庫を安い順に表示します。送料と手数料は販売者によって異なります。購入は BrickLink で行います。',
   'Picture source': '画像の出典',
   'View the original': '元の画像を見る',
+  'New|condition': '新品',
 };

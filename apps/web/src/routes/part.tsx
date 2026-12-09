@@ -44,7 +44,7 @@ export default function PartPage() {
     <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('In My parts')}>
       <h2 className="lf-h2">{t('In My parts')}</h2>
       {mine.length ? mine.map((r) => (
-        <div key={r.id} className="lf-row lf-row--between"><span className="lf-row" style={{ gap: 8 }}><span className="lf-swatch lf-swatch--sm" style={{ background: r.rgb }} />{r.colorName} · {r.condition === 'used' ? t('Used') : t('New')}</span><span>× {r.qty}</span></div>
+        <div key={r.id} className="lf-row lf-row--between"><span className="lf-row" style={{ gap: 8 }}><span className="lf-swatch lf-swatch--sm" style={{ background: r.rgb }} />{r.colorName} · {r.condition === 'used' ? t('Used') : t.ctx('New', 'condition')}</span><span>× {r.qty}</span></div>
       )) : <p className="lf-caption">{t('You don’t have this part yet.')}</p>}
       <Link href="/library?tab=parts" className="lf-caption" style={{ textDecoration: 'underline' }}>{t('Open My parts')}</Link>
     </section>
@@ -142,7 +142,7 @@ function PriceCard({ c, partId }: { c: Colour; partId: string }) {
         <h2 className="lf-pd__h">{t('Cheapest now')}</h2>
         {p.state !== 'login' && (
           <div className="lf-pd__seg" role="group" aria-label={t('Condition')}>
-            {(['N', 'U'] as const).map((k) => <button key={k} type="button" aria-pressed={c.cond === k} onClick={() => set({ cond: k === 'N' ? null : k })}>{k === 'N' ? t('New') : t('Used')}</button>)}
+            {(['N', 'U'] as const).map((k) => <button key={k} type="button" aria-pressed={c.cond === k} onClick={() => set({ cond: k === 'N' ? null : k })}>{k === 'N' ? t.ctx('New', 'condition') : t('Used')}</button>)}
           </div>
         )}
       </div>
@@ -193,9 +193,9 @@ function SellersCard({ c, partId }: { c: Colour; partId: string }) {
       <div className="lf-row lf-row--between lf-row--wrap">
         <h2 className="lf-pd__h">{t('Cheapest sellers')}</h2>
         <label className="lf-row lf-pd__ship" style={{ gap: 8 }}><span className="lf-caption">{t('Ships to')}</span>
-          <select className="lf-pd__select" value={c.shipTo ?? ''} onChange={(e) => set({ ship: e.target.value || null })} aria-label={t('Ships to')}>
-            <option value="">{t('Anywhere')}</option>
-            {SHIP_TO.map((code) => <option key={code} value={code}>{regionName(code, code, t.locale)}</option>)}
+          <select className="lf-pd__select" value={c.shipTo ?? 'ANY'} onChange={(e) => set({ ship: e.target.value })} aria-label={t('Ships to')}>
+            {[...new Set([...(c.shipTo ? [c.shipTo] : []), ...SHIP_TO])].map((code) => <option key={code} value={code}>{regionName(code, code, t.locale)}</option>)}
+            <option value="ANY">{t('Anywhere')}</option>
           </select>
         </label>
       </div>
