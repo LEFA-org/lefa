@@ -1,6 +1,6 @@
 // Studio › Media 화면의 오류 (D4 MLST "No access" · 연결이 끊김). Studio 틀(사이드바) 안에서 그린다 — 오류가 레이아웃까지 올라가 틀이 사라지지 않게.
 // 404(없는 것 · 남의 것 · 지운 것)는 하나의 문구 — 남의 프로젝트가 있는지 드러내지 않는다. 그 밖(오프라인 · 서버 오류)은 다시 읽기를 건넨다.
-// MEDIA_LAB_V2가 꺼져 있으면 새 경로는 없는 주소 — 늘 쓰던 "Page not found" 그대로
+// MEDIA_LAB=0이면 "준비 중" 안내(MediaComingSoon). MEDIA_LAB_V2가 꺼져 있으면 새 경로는 없는 주소 — 늘 쓰던 "Page not found" 그대로
 import { CloudOff, Lock } from 'lucide-react';
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { Button, EmptyState } from 'ultima-ds';
@@ -9,10 +9,12 @@ import { NotFound } from '@/components/NotFound';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
+import { MediaComingSoon } from './MediaComingSoon';
 
 export function MediaRouteError() {
-  const e = useRouteError(); const t = useT(); const router = useRouter(); const { mediaV2 } = useRoot();
+  const e = useRouteError(); const t = useT(); const router = useRouter(); const { mediaLab, mediaV2 } = useRoot();
   const missing = isRouteErrorResponse(e) && (e.status === 404 || e.status === 403);
+  if (missing && !mediaLab) return <MediaComingSoon />; // MEDIA_LAB=0: 준비 중 안내
   if (missing && !mediaV2) return <NotFound />;
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   return (

@@ -15,6 +15,7 @@ import { MEDIA_ASPECTS, MEDIA_CONFIG, type MediaBackground } from '@api/lib/medi
 import { outputSize } from '@api/lib/media-layout';
 import type { load } from '@api/loaders/tools-media';
 
+export { ToolsMediaError as ErrorBoundary } from '@/components/media/ToolsMediaError'; // MEDIA_LAB=0이면 준비 중 안내
 export const loader = apiLoader<typeof load>('tools-media');
 // MEDIA_LAB_V2가 켜져 있으면 새 소개 (MLP01 — components/media/IntroV2)
 export const meta = ({ loaderData: data }: { loaderData?: { v2: unknown } }) => (data?.v2
