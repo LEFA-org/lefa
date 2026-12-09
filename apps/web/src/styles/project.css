@@ -140,6 +140,11 @@
 .lf-ptable .lf-table th { background: var(--color-bg-surface-2); }
 .lf-ptable .lf-table tbody tr:last-child td { border-bottom: 0; }
 .lf-ptable__tile { flex: none; width: 24px; height: 24px; border-radius: 5px; border: 1px solid var(--color-border-subtle); }
+/* 부품 그림 (BrickLink 카탈로그 그림은 흰 바탕이라 라이트 · 다크 모두 흰 칸에 둔다) */
+.lf-ptable__tile--img { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: #fff; overflow: hidden; }
+.lf-ptable__tile--img img { width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; }
+.lf-ptable__row--go { cursor: pointer; }
+.lf-ptable__row--go:hover { background: var(--color-bg-surface-2); }
 .lf-ptable__dot { flex: none; width: 10px; height: 10px; border-radius: 999px; border: 1px solid var(--color-border-default); }
 .lf-ptable__sub { display: none; font-size: 12px; color: var(--color-text-secondary); }
 .lf-ptable__3d { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--color-text-secondary); }
@@ -195,6 +200,7 @@
   .lf-ptable .lf-table thead, .lf-ptable__id, .lf-ptable__color { display: none; }
   .lf-ptable .lf-table td { padding: 10px 4px; }
   .lf-ptable__tile { width: 40px; height: 40px; border-radius: 8px; }
+  .lf-ptable__tile--img { width: 48px; height: 48px; border-radius: 10px; }
   .lf-ptable__sub { display: block; }
   .lf-buildthis__head { align-items: flex-start; }
 }

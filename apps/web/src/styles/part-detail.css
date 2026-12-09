@@ -1,0 +1,38 @@
+/* 부품 자세히 보기 (D8 · PI03): 큰 부품 그림 · 색 · 지금 가장 싼 값 · 가장 싼 판매자 · 이 작품에서 어디에 */
+.lf-pd { max-width: 1200px; }
+.lf-pd__grid { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 48px; align-items: start; margin-top: 8px; }
+.lf-pd__left, .lf-pd__right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-pd__right { gap: 20px; }
+/* 그림: BrickLink 카탈로그 그림은 흰 바탕이라 흰 칸에 둔다 */
+.lf-pd__image { display: grid; place-items: center; aspect-ratio: 6 / 5; border-radius: 16px; background: #fff; border: 1px solid var(--color-border-subtle); overflow: hidden; }
+.lf-pd__image img { width: 70%; max-width: calc(100% - 24px); max-height: calc(100% - 24px); height: auto; object-fit: contain; }
+.lf-pd__image[data-missing] { background: var(--color-bg-surface-1); }
+.lf-pd__swatch { width: 38%; aspect-ratio: 1; border-radius: 18%; border: 1px solid var(--color-border-subtle); }
+.lf-pd__chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-border-default); color: var(--color-text-primary); font-size: 13px; text-decoration: none; }
+.lf-pd__chip[aria-current] { background: var(--color-bg-surface-2); border-color: var(--color-border-strong, var(--color-text-secondary)); }
+.lf-pd__card { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 16px; }
+.lf-pd__h { font-size: 15px; font-weight: 600; margin: 0; }
+.lf-pd__lead { font-size: 18px; font-weight: 600; }
+.lf-pd__big { align-items: flex-end; gap: 8px; }
+.lf-pd__price { font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
+.lf-pd__stats { gap: 24px; }
+.lf-pd__stats > span { display: flex; flex-direction: column; gap: 2px; }
+.lf-pd__need { margin: 0; padding: 12px; border-radius: 10px; background: var(--color-bg-surface-2); font-size: 14px; }
+.lf-pd__seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-pd__seg button { border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; padding: 4px 14px; border-radius: 8px; min-height: 28px; cursor: pointer; }
+.lf-pd__seg button[aria-pressed="true"] { background: var(--color-bg-surface-1); color: var(--color-text-primary); box-shadow: 0 0 0 1px var(--color-border-default); }
+.lf-pd__select { font: inherit; font-size: 13px; padding: 6px 28px 6px 12px; border-radius: 999px; border: 1px solid var(--color-border-default); background: var(--color-bg-surface-1); color: var(--color-text-primary); min-height: 32px; }
+.lf-pd__sellers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-pd__sellers li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.lf-pd__sellers li + li { border-top: 1px solid var(--color-border-subtle); }
+.lf-pd__cc { flex: none; min-width: 32px; text-align: center; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 6px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
+.lf-pd__who { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.lf-pd__who .lf-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-pd__tag { flex: none; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--color-border-default); }
+.lf-pd__lotprice { flex: none; font-size: 15px; font-weight: 600; }
+.lf-pd__where { gap: 12px; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .lf-pd__grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .lf-pd__image { aspect-ratio: 4 / 3; }
+  .lf-pd__price { font-size: 36px; }
+}

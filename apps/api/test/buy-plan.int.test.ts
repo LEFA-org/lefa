@@ -109,7 +109,7 @@ describe.skipIf(!url)('buy plans', () => {
     const [calls] = await db.select().from(t.marketCalls).where(o.eq(t.marketCalls.source, 'bricklink'));
     expect(calls!.calls).toBe(3);
     const [q] = await db.select().from(t.marketQuotes).where(o.and(o.eq(t.marketQuotes.source, 'bricklink'), o.eq(t.marketQuotes.currency, 'USD'), o.sql`${t.marketQuotes.quote} is not null`)).limit(1);
-    expect(q!.quote).toEqual({ unit: 123.46, min: 80, qty: 3400, lots: 12 });
+    expect(q!.quote).toEqual({ unit: 123.4567, min: 80, qty: 3400, lots: 12 }); // 소수 넷째 자리까지 저장 (싼 부품이 0으로 사라지지 않게)
     // 한도를 다 쓰면 묻지 않는다
     asked.length = 0;
     const p2 = await go({}, 'USD');

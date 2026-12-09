@@ -1,5 +1,5 @@
 import { Box, CircleCheck, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { IconButton, NativeSelect, SearchInput, Tag } from 'ultima-ds';
 import Link from '@/components/Link';
 import type { PartsView } from '@/components/parts/BuildThis';
@@ -8,12 +8,24 @@ import type { Status } from '@api/lib/parts/compare';
 import type { PublicCheck } from '@api/lib/queries/part-checks';
 import { reasonShort } from '@/components/parts/PartChecks';
 import { useT } from '@/lib/i18n';
+import { useRouter } from '@/lib/navigation';
 
 export type LineStatus = { status: Status; have: number; missing: number; /** 색을 정해야 하는 줄 (09-04 · 09-06) — 내가 고르면 비운다 */ colour?: 'unknown' | 'nomatch' | null };
 type Sort = 'qty' | 'name' | 'id' | 'color';
 const COLLAPSED = 10;
 // LDraw 투명 색 (alpha가 0–255 또는 0–1로 온다)
 const trans = (a: number | null) => a != null && (a > 1 ? a < 255 : a < 1);
+
+/**
+ * 부품 그림 (BrickLink 카탈로그): 그 색의 그림이 있으면 그림, 없거나 못 받으면 예전처럼 색 네모.
+ * 그림이 하이드레이션 전에 이미 실패했을 수 있어 처음에도 한 번 확인한다 (그때는 onError를 놓친다)
+ */
+function PartTile({ src, rgb, alpha }: { src?: string; rgb: string; alpha: number | null }) {
+  const [bad, setBad] = useState(false); const img = useRef<HTMLImageElement>(null);
+  useEffect(() => { const el = img.current; if (el && el.complete && el.naturalWidth === 0) setBad(true); }, []);
+  if (src && !bad) return <span className="lf-ptable__tile lf-ptable__tile--img" aria-hidden><img ref={img} src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} /></span>;
+  return <span className="lf-ptable__tile" style={{ background: rgb, opacity: trans(alpha) ? 0.6 : 1 }} aria-hidden />;
+}
 
 /** unconfirmed: 창작자가 아직 확인하지 않은 줄 (PT07) — 그 줄의 "확인" 표시는 Unconfirmed로 하나로 쓴다 */
 function StatusTag({ s, unconfirmed }: { s: LineStatus; unconfirmed?: boolean }) {
@@ -36,9 +48,9 @@ function CheckCell({ c }: { c: PublicCheck | undefined }) {
 
 // 부품 표 (Figma P02 Parts · M17). status가 있으면(로그인 · 내 부품과 견줌) Status 칸이 생기고 view로 거른다
 // threeDHref가 있으면 줄마다 "3D에서 보기". checks가 있으면(창작자가 확인하지 않은 줄이 있을 때) Check 칸 (PT07)
-export function PartsTable({ lines, status, view = 'all', threeDHref, extra, checks }: { lines: BomLine[]; status?: Record<string, LineStatus>; view?: PartsView; threeDHref?: (l: BomLine) => string; /** 줄 이름 밑에 더 붙일 것 (색 고르기) */ extra?: (l: BomLine) => ReactNode; checks?: Record<string, PublicCheck> }) {
+export function PartsTable({ lines, status, view = 'all', threeDHref, extra, checks, images, detailHref }: { lines: BomLine[]; /** 줄마다 부품 그림 주소 ("부품:색") */ images?: Record<string, string>; /** 줄을 누르면 가는 부품 자세히 보기 */ detailHref?: (l: BomLine) => string; status?: Record<string, LineStatus>; view?: PartsView; threeDHref?: (l: BomLine) => string; /** 줄 이름 밑에 더 붙일 것 (색 고르기) */ extra?: (l: BomLine) => ReactNode; checks?: Record<string, PublicCheck> }) {
   const [q, setQ] = useState(''); const [color, setColor] = useState(''); const [type, setType] = useState(''); const [sort, setSort] = useState<Sort>('qty');
-  const [all, setAll] = useState(false); const [filters, setFilters] = useState(false); const t = useT();
+  const [all, setAll] = useState(false); const [filters, setFilters] = useState(false); const t = useT(); const router = useRouter();
   const st = (l: BomLine) => status?.[`${l.designation.toLowerCase()}:${l.color.code}`];
   const ck = (l: BomLine) => checks?.[`${l.designation.toLowerCase()}:${l.color.code}`];
   const colors = useMemo(() => [...new Map(lines.map((l) => [l.color.code, l.color.name])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [lines]);
@@ -80,12 +92,13 @@ export function PartsTable({ lines, status, view = 'all', threeDHref, extra, che
           <thead><tr><th>{t('Part')}</th><th className="lf-ptable__id">{t('Part ID')}</th><th className="lf-ptable__color">{t('Color')}</th><th className="lf-num">{t(status ? 'Need' : 'Qty')}</th>{checks && <th>{t('Check')}</th>}{status && <th className="lf-num">{t('Status')}</th>}{threeDHref && !status && <th><span className="lf-sr">{t('Show in 3D')}</span></th>}</tr></thead>
           <tbody>
             {rows.map((l) => { const s = st(l); return (
-              <tr key={`${l.designation}:${l.color.code}`}>
+              <tr key={`${l.designation}:${l.color.code}`} className={detailHref ? 'lf-ptable__row--go' : undefined}
+                onClick={detailHref ? (e) => { if (!(e.target as HTMLElement).closest('a,button,select,input')) router.push(detailHref(l)); } : undefined}>
                 <td>
                   <span className="lf-row" style={{ gap: 12, flexWrap: 'nowrap' }}>
-                    <span className="lf-ptable__tile" style={{ background: l.color.rgb, opacity: trans(l.color.alpha) ? 0.6 : 1 }} aria-hidden />
+                    <PartTile src={images?.[`${l.designation.toLowerCase()}:${l.color.code}`]} rgb={l.color.rgb} alpha={l.color.alpha} />
                     <span style={{ minWidth: 0 }}>
-                      <Link href={`/parts/${encodeURIComponent(l.designation.toLowerCase())}`} className="lf-partname">{l.name}</Link>
+                      <Link href={detailHref ? detailHref(l) : `/parts/${encodeURIComponent(l.designation.toLowerCase())}`} className="lf-partname">{l.name}</Link>
                       <span className="lf-ptable__sub">{l.designation} · {l.color.name}</span>
                       {extra?.(l)}
                     </span>

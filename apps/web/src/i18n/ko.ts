@@ -110,3 +110,7 @@ Object.assign(ko, mediaSoon);
 // 3D 뷰어 테두리 (Edges)
 import { viewerEdges } from './ko/viewer-edges';
 Object.assign(ko, viewerEdges);
+
+// 부품 자세히 보기 (D8)
+import { partDetail } from './ko/part-detail';
+Object.assign(ko, partDetail);
