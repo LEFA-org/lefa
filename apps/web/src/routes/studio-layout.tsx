@@ -1,4 +1,4 @@
-import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, Clapperboard, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, Menu, MessageSquareText, Plus, Settings, Upload, UserRound } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, CirclePlay, Clapperboard, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, Menu, MessageSquareText, Plus, Settings, Upload, UserRound } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLoaderData, useLocation } from 'react-router';
 import { DropdownMenu, IconButton, MenuItem } from 'ultima-ds';
@@ -30,7 +30,7 @@ export default function StudioLayout() {
   const [menu, setMenu] = useState(false); const loc = useLocation();
   useEffect(() => setMenu(false), [loc.pathname, loc.search]);
   useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
-  // 30초 소개 다시 보기 — 대시보드의 시작하기 카드 · 사이드바가 같은 신호로 연다
+  // 30초 소개 다시 보기 — 대시보드의 시작하기 카드가 같은 신호로, 사이드바의 Replay tutorial은 바로 연다
   const [tour, setTour] = useState(false);
   useEffect(() => { const open = () => setTour(true); window.addEventListener('lefa:studio-tour', open); return () => window.removeEventListener('lefa:studio-tour', open); }, []);
   const me = viewerRef(viewer);
@@ -76,6 +76,8 @@ export default function StudioLayout() {
               <Link href="/explore" className="lf-studio__footlink"><ArrowLeft size={16} />{t('Back to Lefa')}</Link>
               <Link href="/notifications" className="lf-studio__footlink"><Bell size={16} />{t('Notifications')}{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
               <Link href="/settings" className="lf-studio__footlink"><Settings size={16} />{t('Settings')}</Link>
+              {/* 30초 소개를 언제든 다시 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
+              <button type="button" className="lf-studio__footlink" aria-haspopup="dialog" onClick={() => { setMenu(false); setTour(true); }}><CirclePlay size={16} />{t('Replay tutorial')}</button>
               <Link href={viewer.handle ? profileHref(me) : '/settings/profile'} className="lf-studio__me">
                 <CreatorAvatar c={me} size="sm" />
                 <span className="lf-grow" style={{ minWidth: 0 }}><b className="lf-clamp1">{viewer.displayName}</b><span className="lf-caption">{t('View public profile')}</span></span>

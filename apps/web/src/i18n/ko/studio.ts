@@ -270,6 +270,7 @@ export const studio: Catalog = {
   'Choose who can see this work, then publish it. A draft stays private until you do.': '누가 볼 수 있는지 정하고 공개해요. 공개하기 전까지 초안은 나만 봐요.',
   'Changes in Overview, Showcase and Links are saved together here.': '개요, 전시, 링크에서 고친 내용은 여기서 한꺼번에 저장해요.',
   'Studio tour': 'Studio 둘러보기',
+  'Replay tutorial': '튜토리얼 다시 보기',
   'This is a sample work': '예시 작품이에요',
   'Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.': '둘러보고, 마음껏 고치고, 지워도 돼요. 나만 보는 비공개 초안이고, 시작하기 단계에는 세지 않아요.',
   'Before you publish': '공개하기 전에',
