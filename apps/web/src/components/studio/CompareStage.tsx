@@ -4,6 +4,7 @@ import type { Manifest, PartsFile } from '@lefa/model-package';
 import type { ModelViewer } from '@lefa/viewer';
 import type { EdgeMode } from '@lefa/viewer/edge-look';
 import { useT } from '@/lib/i18n';
+import { viewerQuality } from '@/lib/viewer-quality';
 
 /** 버전 비교 화면의 3D 한 칸 (04-08): 모델을 읽어 바뀐 부품에 색을 입힌다. 카메라 맞추기 · 초점은 부모가 viewer로. edges: 두 칸이 같은 테두리 (VE07) */
 export function CompareStage({ revisionId, label, tints, onViewer, edges }: { revisionId: string; label: string; tints: Map<string, string>; onViewer: (v: ModelViewer | null) => void; edges: EdgeMode }) {
@@ -22,6 +23,7 @@ export function CompareStage({ revisionId, label, tints, onViewer, edges }: { re
         v = new ModelViewer(host.current); viewer.current = v;
         await v.load(`${base}/model.glb`, manifest, parts, null, (f) => !cancelled && setProgress(f));
         if (cancelled) return;
+        v.setQuality(viewerQuality(manifest.counts.triangles));
         setReady(true); onViewer(v);
       } catch { if (!cancelled) setError(t('Couldn’t load this version. Check your connection and try again.')); }
     })();

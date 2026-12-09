@@ -6,6 +6,7 @@ import { Button } from 'ultima-ds';
 import type { EdgeMode } from '@lefa/viewer/edge-look';
 import { EdgesControl, useEdgeChoice } from '@/components/EdgesControl';
 import { useT } from '@/lib/i18n';
+import { viewerQuality } from '@/lib/viewer-quality';
 
 export type Background = 'studio_light' | 'studio_dark' | 'transparent';
 const BG: Record<Background, string | null> = { studio_light: '#e9e7e3', studio_dark: '#1c1b19', transparent: null };
@@ -58,6 +59,7 @@ export function ModelPreview({ revisionId, background = 'studio_light', camera, 
         v = new ModelViewer(host.current); viewer.current = v;
         await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setPct(f));
         if (cancelled) return;
+        v.setQuality(viewerQuality(manifest.counts.triangles));
         if (camera) v.setCamera(camera, 0);
         setState('ready');
       } catch { if (!cancelled) setState('error'); }
