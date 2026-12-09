@@ -13,7 +13,7 @@ import { type StagePin, type Vec3 } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import { EdgesControl, ownerNote, useEdgeChoice } from './EdgesControl';
 import { useLoginPrompt } from './LoginPrompt';
-import { viewerQuality } from '@/lib/viewer-quality';
+import { useViewerQuality } from '@/lib/viewer-quality';
 
 type Pkg = { manifest: Manifest; parts: PartsFile; rig: RigFile | null; poses: PosesFile | null; connections: ConnectionsFile | null; shots: ShotsFile | null; analysis: AnalysisFile | null; diff: RevisionFile | null };
 export type StageMode = 'rotate' | 'select' | 'comment';
@@ -117,8 +117,8 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   const edgeChoice = useEdgeChoice(ownerEdges);
   const [heavy, setHeavy] = useState(false); const [forced, setForced] = useState(false);
   const edgesShown = shownEdges(edgeChoice.mode, heavy, forced || edgeChoice.picked);
-  // 품질 (R5): 불러온 뒤 기기 · 모델로 한 번 정한다 (?quality= · lefa:quality가 먼저). 고르는 화면은 아직 없다 — data-quality로 QA · E2E가 본다
-  const [quality, setQuality] = useState<'standard' | 'realistic'>('standard');
+  // 품질 (R5): ?quality= → 이 기기에서 고른 것(lefa:quality) → 기기 · 모델. 보기 옵션에서 고르면 바로 바뀐다 — data-quality로 QA · E2E가 본다
+  const quality = useViewerQuality();
 
   // 불러오기 (Try again이면 attempt가 바뀌어 다시 읽는다)
   useEffect(() => {
@@ -138,10 +138,9 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         viewer.current = v;
         v.onFrame = (p) => setScreen(p);
         // 선 형상은 모델을 먼저 보여 준 뒤에 만든다 (아래 효과 — Gingerbread 1,461부품에서 0.2초쯤)
-        setHeavy(isHeavyModel(manifest.counts.triangles));
+        setHeavy(isHeavyModel(manifest.counts.triangles)); quality.setHeavy(isHeavyModel(manifest.counts.triangles));
         await v.load(`${base}/model.glb`, manifest, parts, rig, (f) => !cancelled && setProgress(f), analysis?.visibility?.instances ?? null);
         if (cancelled) return;
-        const q = viewerQuality(manifest.counts.triangles); v.setQuality(q); setQuality(q);
         if (defaultView) v.setHome(defaultView); // 맞지 않으면 모델 크기로 정한 시점이 그대로
         const view = decodeView(initialView); if (view) v.setCamera(view); else v.resetCamera(0);
         // 처음 열 때만 돈다: 정한 곳(시점 · 핀 · 부품 · 투어 · 댓글 · 단계)으로 열었거나 동작 줄이기를 켰으면 가만히
@@ -155,6 +154,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   }, [base, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (pkg) viewer.current?.setEdges(edgesShown.mode); }, [pkg, edgesShown.mode]);
+  useEffect(() => { if (pkg) viewer.current?.setQuality(quality.effective); }, [pkg, quality.effective]);
   useEffect(() => { if (viewer.current) viewer.current.pins = showPins ? pins.map((p) => ({ number: p.number, partId: p.partId, localPoint: p.localPoint, status: p.status })) : []; }, [pins, showPins, pkg]);
   // 시점은 모델을 불러왔을 때만 맞춘다 — 댓글을 고쳐 목록이 새로 와도 보던 시점은 그대로
   useEffect(() => { if (viewer.current && pkg && !initialView) viewer.current.resetCamera(0); }, [pkg]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -334,7 +334,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
 
   const loadingOrFailed = !pkg;
   return (
-    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} data-edges={pkg ? edgesShown.mode : undefined} data-quality={pkg ? quality : undefined} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
+    <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} data-edges={pkg ? edgesShown.mode : undefined} data-quality={pkg ? quality.effective : undefined} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
       <div ref={host} className="lf-stage__canvas" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)}
         aria-label={t('3D model. Drag to rotate, scroll to zoom, click a part to inspect it.')} role="img" />
 
@@ -424,7 +424,8 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
           <Tooltip content={t('Zoom out')}><IconButton size="sm" variant="ghost" icon={<Minus size={16} />} aria-label={t('Zoom out')} onClick={() => viewer.current?.zoomBy(1.25)} /></Tooltip>
           <Tooltip content={t('Zoom in')}><IconButton size="sm" variant="ghost" icon={<Plus size={16} />} aria-label={t('Zoom in')} onClick={() => viewer.current?.zoomBy(0.8)} /></Tooltip>
           <Tooltip content={t('Fit model')}><IconButton size="sm" variant="ghost" icon={<Scan size={16} />} aria-label={t('Fit model')} onClick={() => viewer.current?.resetCamera()} /></Tooltip>
-          <EdgesControl value={edgeChoice.mode} onChange={edgeChoice.choose} note={ownerNote(ownerEdges)} autoOff={edgesShown.autoOff} onTurnOn={() => setForced(true)} within={wrap} />
+          <EdgesControl value={edgeChoice.mode} onChange={edgeChoice.choose} note={ownerNote(ownerEdges)} autoOff={edgesShown.autoOff} onTurnOn={() => setForced(true)} within={wrap}
+            quality={{ choice: quality.choice, effective: quality.effective, onChange: quality.choose }} />
           {onExit && <Tooltip content={t('Close 3D')}><IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Close 3D')} onClick={onExit} /></Tooltip>}
           <span className="lf-stage__tools-sep" />
           <Button variant="ghost" size="sm" leadingIcon={<Share2 size={14} />} onClick={shareView}>{t('Share view')}</Button>

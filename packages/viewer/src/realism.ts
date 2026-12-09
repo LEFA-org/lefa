@@ -148,10 +148,27 @@ type Nav = { userAgent?: string; maxTouchPoints?: number; hardwareConcurrency?: 
  * heavy: 삼각형이 EDGE_HEAVY_TRIANGLES를 넘는 모델 (테두리를 처음에 끄는 것과 같은 기준)
  */
 export function chooseQuality(env: { search?: string | null; store?: Store; nav?: Nav | null; screenWidth?: number; heavy?: boolean }): Quality {
+  return resolveQuality(qualityFromSearch(env.search), readQualityChoice(env.store), deviceQuality(env));
+}
+
+/** 브라우저 값으로 본 자동 품질 (저장값 · 주소는 보지 않는다) — 보기 옵션의 "Auto"가 지금 무엇인지 */
+export function deviceQuality(env: { nav?: Nav | null; screenWidth?: number; heavy?: boolean }): Quality {
   const nav = env.nav ?? null;
-  return resolveQuality(qualityFromSearch(env.search), readQualityChoice(env.store), autoQuality({
-    cores: nav?.hardwareConcurrency ?? null, memoryGB: nav?.deviceMemory ?? null, mobile: isMobileDevice(nav, env.screenWidth), heavy: env.heavy,
-  }));
+  return autoQuality({ cores: nav?.hardwareConcurrency ?? null, memoryGB: nav?.deviceMemory ?? null, mobile: isMobileDevice(nav, env.screenWidth), heavy: env.heavy });
+}
+
+// ── 고르는 화면 (보기 옵션 › 품질): 자동 · 표준 · 실감. 자동은 저장하지 않는다 — 고르면 키를 지워서 기기 · 모델을 다시 따른다
+export type QualityChoice = 'auto' | Quality;
+export const QUALITY_CHOICES: readonly QualityChoice[] = ['auto', 'standard', 'realistic'];
+
+/** 저장한 값 · 자동으로 정한 값 (· 주소 ?quality=) → 고른 것(라디오)과 실제로 그리는 품질. 주소가 가장 먼저, 다음 저장값, 없으면 자동 */
+export function qualityState(stored: Quality | null, auto: Quality, fromUrl: Quality | null = null): { choice: QualityChoice; effective: Quality } {
+  return { choice: stored ?? 'auto', effective: resolveQuality(fromUrl, stored, auto) };
+}
+
+/** 고른 것을 이 기기에 남긴다: Standard · Realistic은 저장, Auto는 키를 지운다. 저장소를 못 써도 조용히 넘어간다 */
+export function writeQualityChoice(store: { setItem: (k: string, v: string) => void; removeItem: (k: string) => void } | null | undefined, choice: QualityChoice): void {
+  try { if (choice === 'auto') store?.removeItem(QUALITY_STORAGE_KEY); else if (isQuality(choice)) store?.setItem(QUALITY_STORAGE_KEY, choice); } catch { /* 저장소를 못 쓰는 브라우저 */ }
 }
 
 /** 모바일인지: userAgentData.mobile → UA의 Mobi/Android/iPhone/iPad → 터치만 되는 작은 화면 */

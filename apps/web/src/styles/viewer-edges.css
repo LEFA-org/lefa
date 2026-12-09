@@ -1,4 +1,4 @@
-/* 3D 뷰어 테두리 (Edges · VE01–VE07 · VM01–VM03): 도구 줄 단추 · 작은 창 · 휴대폰 시트 · Studio 방문자용 줄 */
+/* 3D 뷰어 보기 옵션 (View options — 테두리 · 품질): 도구 줄 단추 · 작은 창 · 휴대폰 시트 · Studio 방문자용 줄 */
 .lf-edges { position: relative; display: inline-flex; }
 .lf-edges__btn[data-on] { background: var(--color-bg-surface-3); }
 .lf-edges__dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 99px; background: var(--color-feedback-info, #4c8dff); box-shadow: 0 0 0 2px var(--lf-glass); pointer-events: none; }
@@ -9,8 +9,9 @@
 .lf-edges__float[data-on], .lf-edges__float:hover { background: rgb(20 20 22 / .95); }
 .lf-edges__labelled:focus-visible, .lf-edges__float:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 
-.lf-edges__panel { z-index: 40; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: var(--color-bg-surface-1); color: var(--color-text-primary); border: 1px solid var(--color-border-subtle); box-shadow: 0 12px 32px rgb(0 0 0 / .32); text-align: left; user-select: none; animation: lf-edges-in .14s ease-out; }
-.lf-edges__panel[data-sheet] { border-radius: 16px 16px 0 0; border-width: 1px 0 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); animation-name: lf-edges-up; }
+.lf-edges__panel { z-index: 40; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--color-bg-surface-1); color: var(--color-text-primary); border: 1px solid var(--color-border-subtle); box-shadow: 0 12px 32px rgb(0 0 0 / .32); text-align: left; user-select: none; overflow-y: auto; overscroll-behavior: contain; animation: lf-edges-in .14s ease-out; }
+.lf-edges__panel[data-sheet] { border-radius: 16px 16px 0 0; border-width: 1px 0 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); animation-name: lf-edges-up; z-index: 60; }
+.lf-edges__panel > * { flex: none; }
 @keyframes lf-edges-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes lf-edges-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .lf-edges__panel { animation: none; } }
@@ -18,6 +19,12 @@
 .lf-edges__head b { flex: 1; font-size: 16px; font-weight: 500; }
 .lf-edges__badge { padding: 3px 8px; border-radius: 6px; background: var(--color-feedback-info-bg); color: var(--color-feedback-info); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .lf-edges__done { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+/* 두 칸 (테두리 · 품질): 칸 사이에 가는 선 */
+.lf-edges__section { display: flex; flex-direction: column; gap: 8px; }
+.lf-edges__section + .lf-edges__section { padding-top: 12px; border-top: 1px solid var(--color-border-subtle); }
+.lf-edges__sub { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.lf-edges__sub h3 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
+.lf-edges__note b { font-weight: 600; color: var(--color-text-primary); }
 .lf-edges__desc { margin: 0; font-size: 12px; color: var(--color-text-secondary); }
 .lf-edges__note { display: flex; gap: 6px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-edges__note svg { flex: none; margin-top: 1px; }
