@@ -53,6 +53,10 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.tip.outputs.current == '1'
         with: { repository: officeshinyujun/ultima, path: ultima-src }
+      # 시세 · 판매자 모사 서버(bricklink_turn_api)는 비공개라 서버가 clone 못 한다 — 러너가 체크아웃해 올린다
+      - uses: actions/checkout@v4
+        if: steps.tip.outputs.current == '1' && inputs.mode == 'bl-turn'
+        with: { repository: officeshinyujun/bricklink_turn_api, path: bl-turn-src }
       - uses: actions/setup-node@v4
         if: steps.tip.outputs.current == '1'
         with: { node-version: 24 }
@@ -76,6 +80,11 @@ jobs:
           export DEPLOY_SSH_OPTS="-i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/deploy_known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
           # bl-turn · status는 릴리스가 필요 없다 — 서버 상태만 보거나 프록시를 심는다
           if [ "$DEPLOY_MODE" != deploy ] && [ "$DEPLOY_MODE" != "bl-turn off" ]; then
+            if [ "$DEPLOY_MODE" = bl-turn ]; then
+              # 프록시 저장소 → 서버의 /srv/bricklink_turn_api (deploy.sh의 TURN_DIR 기본값)
+              # shellcheck disable=SC2086
+              rsync -az --delete --exclude .git -e "ssh $DEPLOY_SSH_OPTS" -- bl-turn-src/ "$DEPLOY_HOST:/srv/bricklink_turn_api/"
+            fi
             bash scripts/deploy.sh "$DEPLOY_MODE"
           else
             # shellcheck disable=SC2086

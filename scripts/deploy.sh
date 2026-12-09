@@ -5,7 +5,8 @@
 #   scripts/deploy.sh [deploy] [--ref X] 배포 (기본 origin/main). 서버에서 설치 · 빌드 · DB 백업 · 마이그레이션 · 재시작 · 확인
 #   scripts/deploy.sh rollback [릴리스]   바로 앞 릴리스(또는 지정한 것)로 되돌린다. DB 마이그레이션은 되돌리지 않는다
 #   scripts/deploy.sh bl-turn [off]      시세 · 판매자 모사 서버(bricklink_turn_api, github.com/officeshinyujun/bricklink_turn_api)를
-#                                        서버에 심고 shared/.env에 BRICKLINK_BASE_URL을 넣어 재시작. off를 붙이면 공식 API로 회귀
+#                                        서버에 심고 shared/.env에 BRICKLINK_BASE_URL을 넣어 재시작. off를 붙이면 공식 API로 회귀.
+#                                        비공개 저장소라 Deploy 워크플로(mode=bl-turn)가 먼저 /srv/bricklink_turn_api에 파일을 올린 다음 돈다
 #   scripts/deploy.sh status             서버의 릴리스 목록과 서비스 상태
 #
 # 설정은 scripts/deploy.env (git에 올리지 않음, scripts/deploy.env.example 참고) 또는 환경 변수로 준다.
@@ -251,9 +252,11 @@ bl-turn)
         say "프록시 갱신: $TURN_DIR"
         git -C "$TURN_DIR" fetch --prune origin || die "프록시 저장소 fetch 실패"
         git -C "$TURN_DIR" reset --hard "$TURN_REF" || die "TURN_REF을 못 찾았어요: $TURN_REF"
+      elif [ -f "$TURN_DIR/package.json" ]; then
+        say "프록시 파일이 이미 준비돼 있어요 (Deploy 러너가 올린 것) — 갱신도 같은 경로로"
       else
         say "프록시 내려받기: $TURN_REPO → $TURN_DIR"
-        git clone --depth 1 "$TURN_REPO" "$TURN_DIR" || die "프록시 저장소를 못 받았어요."
+        git clone --depth 1 "$TURN_REPO" "$TURN_DIR" || die "프록시 저장소를 못 받았어요 (비공개라면 Deploy(mode=bl-turn)로 올려요)."
       fi
       say "프록시 의존성 설치"
       (cd "$TURN_DIR" && $PNPM install) || die "프록시 pnpm install 실패"
