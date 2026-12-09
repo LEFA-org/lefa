@@ -560,7 +560,7 @@ function PinBody({ pin }: { pin: StagePin }) {
   );
   const save = async () => {
     setPending(true); const r = await editComment(pin.commentId, body); setPending(false);
-    if (!r.ok) { toast({ title: r.error ?? t('Could not save'), tone: 'danger' }); return; }
+    if (!r.ok) { toast({ title: r.error ? t(r.error) : t('Could not save'), tone: 'danger' }); return; }
     setEditing(false); router.refresh();
   };
   return (

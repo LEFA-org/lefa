@@ -39,7 +39,7 @@ export function CollectionsReorder({ list }: { list: CollectionSummary[] }) {
   const s = useSortable('collections', order, setOrder);
   const save = () => start(async () => {
     const r = await reorderCollections(order.map((c) => c.id));
-    if (r?.error) { toast({ title: r.error, tone: 'danger' }); return; }
+    if (r?.error) { toast({ title: t(r.error), tone: 'danger' }); return; }
     setOpen(false); toast({ title: t('Collection order saved'), tone: 'success' }); router.refresh();
   });
   return (
@@ -70,7 +70,7 @@ export function CollectionDialog({ open, onOpenChange, edit }: { open: boolean; 
   const [pending, start] = useTransition(); const { toast } = useToast(); const router = useRouter(); const t = useT();
   const save = () => start(async () => {
     const r = edit ? await updateCollection(edit.id, { name, description: desc, visibility: vis }) : await createCollection({ name, description: desc, visibility: vis });
-    if (r?.error) { toast({ title: r.error, tone: 'danger' }); return; }
+    if (r?.error) { toast({ title: t(r.error), tone: 'danger' }); return; }
     onOpenChange(false); if (!edit) { setName(''); setDesc(''); } router.refresh();
   });
   return (
@@ -96,10 +96,10 @@ export function AddToCollection({ projectId }: { projectId: string }) {
   const toggle = (id: string, on: boolean) => start(async () => {
     const ids = (list ?? []).filter((c) => (c.id === id ? on : c.has)).map((c) => c.id);
     setList((l) => l && l.map((c) => (c.id === id ? { ...c, has: on } : c)));
-    const r = await setProjectCollections(projectId, ids); if (r?.error) toast({ title: r.error, tone: 'danger' }); else router.refresh();
+    const r = await setProjectCollections(projectId, ids); if (r?.error) toast({ title: t(r.error), tone: 'danger' }); else router.refresh();
   });
   const add = () => start(async () => {
-    const r = await createCollection({ name }, projectId); if (r?.error) { toast({ title: r.error, tone: 'danger' }); return; }
+    const r = await createCollection({ name }, projectId); if (r?.error) { toast({ title: t(r.error), tone: 'danger' }); return; }
     setName(''); const again = await projectCollections(projectId); if (!('needLogin' in again)) setList(again.list); router.refresh();
   });
   return (

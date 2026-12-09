@@ -1,6 +1,7 @@
 // 작품의 판매 · 받기 링크 (S1 · EXT-01 ~ 07): 주인 편집 · 공개 페이지 · /out 리다이렉트가 쓴다. 주소 규칙은 link-policy, 공개 판단은 visibility
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { appeals, externalLinks, projects, type ExternalLinkKind, type ExternalLinkSaleStatus } from '@lefa/db';
+import { contentError } from './content-filter';
 import { db } from './db';
 import { checkExternalLink, MAX_EXTERNAL_LINKS, type ExternalLinkInput, type ExternalLinkValues } from './link-policy';
 import { reasonLabel } from './reports';
@@ -47,6 +48,8 @@ export async function addLink(userId: string, projectId: string, input: External
   if (!UUID.test(String(projectId)) || !(await isOwner(userId, projectId))) return { error: NOT_YOURS };
   const c = checkExternalLink(input ?? {});
   if (!c.ok) return { error: c.error };
+  const rude = contentError(c.value.label);
+  if (rude) return { error: rude };
   return db.transaction(async (tx) => {
     // 한 프로젝트의 추가는 한 번에 하나씩 — 동시에 눌러도 8개를 넘지 않게
     await tx.execute(sql`select 1 from projects where id = ${projectId} for update`);
@@ -61,6 +64,9 @@ export async function updateLink(userId: string, linkId: string, input: External
   if (!UUID.test(String(linkId)) || !(await linkProject(userId, linkId))) return { error: NOT_YOURS };
   const c = checkExternalLink(input ?? {});
   if (!c.ok) return { error: c.error };
+  const [was] = await db.select({ label: externalLinks.label }).from(externalLinks).where(eq(externalLinks.id, linkId));
+  const rude = was?.label === c.value.label ? null : contentError(c.value.label); // 고친 이름만 본다
+  if (rude) return { error: rude };
   await db.update(externalLinks).set(c.value).where(eq(externalLinks.id, linkId)); // 숨긴 링크는 고쳐도 숨긴 채로 (운영자가 다시 본다)
   return { ok: true, id: linkId };
 }
@@ -94,11 +100,14 @@ export async function saveLinks(userId: string, projectId: string, rows: LinkRow
   if (!Array.isArray(rows)) return { error: 'Bad request.' };
   if (rows.length > MAX_EXTERNAL_LINKS) return { error: `A work can have up to ${MAX_EXTERNAL_LINKS} sales and download links.` };
   const values: (ExternalLinkValues & { id: string | null })[] = [];
+  const labels = new Map((await db.select({ id: externalLinks.id, label: externalLinks.label }).from(externalLinks).where(eq(externalLinks.projectId, projectId))).map((r) => [r.id, r.label]));
   for (const [i, r] of rows.entries()) {
     const c = checkExternalLink(r ?? {});
     if (!c.ok) return { error: c.error, row: i };
     const id = r?.id == null || r.id === '' ? null : String(r.id);
     if (id !== null && !UUID.test(id)) return { error: 'The links changed while you were editing. Reload the page and try again.', row: i };
+    const rude = id !== null && labels.get(id) === c.value.label ? null : contentError(c.value.label); // 새 줄 · 고친 이름만 본다
+    if (rude) return { error: rude, row: i };
     values.push({ id, ...c.value });
   }
   const kept = values.flatMap((v) => (v.id ? [v.id] : []));

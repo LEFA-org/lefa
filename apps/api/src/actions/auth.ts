@@ -11,6 +11,7 @@ import { LIMITS, rateLimited, requestIp, SLOW_DOWN } from '@api/lib/limits';
 import { checkHandle, type HandleCheck } from '@api/lib/handles';
 import { recordEvent } from '@api/lib/analytics-events';
 import { claimInvite } from '@api/lib/invites';
+import { nameError } from '@api/lib/content-filter';
 
 export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string }; /** 가입이 거절된 이유가 이미 있는 계정일 때 — 화면이 로그인 · 재설정 링크를 붙인다 */ signin?: true } | undefined;
 
@@ -21,6 +22,8 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const name = str(form, 'name'), email = str(form, 'email').toLowerCase(), password = String(form.get('password') ?? '');
   const fields = { name, email };
   if (!name) return { error: 'Enter your name.', fields };
+  const rude = nameError(name);
+  if (rude) return { error: rude, fields };
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', fields };
   if (!validPassword(password)) return { error: 'Use at least 8 characters, including a number.', fields };
   if (form.get('agree') !== 'on') return { error: 'Please agree to the Terms and Privacy Policy.', fields };

@@ -113,6 +113,10 @@ Object.assign(ja, viewerEdges);
 import { partDetail } from './ja/part-detail';
 Object.assign(ja, partDetail);
 
+// 부적절한 말 검사
+import { contentFilter } from './ja/content-filter';
+Object.assign(ja, contentFilter);
+
 // 3D 뷰어 안내 줄 (모드 전환 없음)
 import { viewerClick } from './ja/viewer-click';
 Object.assign(ja, viewerClick);

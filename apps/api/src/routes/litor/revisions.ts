@@ -5,6 +5,7 @@ import { cancelConversion, retryConversion, type ConversionResult } from '@api/l
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { clearRefusedSync, recordBaseConflict, recordNotFound } from '@api/lib/refused-syncs';
 import { read } from '@api/lib/storage';
+import { contentError } from '@api/lib/content-filter';
 import { authed, authedToken, json, problem } from './auth';
 import { ownProject, toRevision } from './shape';
 
@@ -35,6 +36,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const cur = form!.get('current');
   if (cur !== null && cur !== '' && cur !== 'true' && cur !== 'false') return problem(400, '"current" must be "true" or "false".');
   const makeCurrent = cur === 'true';
+  const rude = contentError(String(form!.get('label') ?? '').slice(0, 120));
+  if (rude) return problem(400, rude);
   const blocked = await uploadBlocked(user);
   if (blocked) return problem(429, blocked);
   const r = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: String(form!.get('label') ?? ''), source: 'litor', base, force: form!.get('force') === 'true', job: { makeCurrent, sync: !makeCurrent } });

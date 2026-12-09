@@ -10,6 +10,7 @@ import { randomInt } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { inviteLinks, inviteSignups, type InviteStatus } from '@lefa/db';
 import { cookies } from '../request';
+import { contentError } from './content-filter';
 import { SMALL } from './analytics';
 import { eventContext, isUuid, recordEvent } from './analytics-events';
 import { dayKey, isBot, visitorHash, visitorWho } from './analytics-normalize';
@@ -57,7 +58,7 @@ export async function inviteWorks(ownerId: string, q: Q = db) {
 
 /** 새 링크. 계정마다 잠가서 동시에 둘이 마지막 자리를 쓰지 못한다 */
 export async function createInvite(ownerId: string, input: { name?: unknown; projectId?: unknown }): Promise<{ ok: true; id: string; code: string } | { error: string }> {
-  const name = cleanName(input.name); const bad = nameError(name);
+  const name = cleanName(input.name); const bad = nameError(name) ?? contentError(name);
   if (bad) return { error: bad };
   const projectId = input.projectId == null || input.projectId === '' ? null : input.projectId;
   if (projectId !== null && !isUuid(projectId)) return { error: 'Choose one of your public works.' };
@@ -80,7 +81,7 @@ const GONE = { error: 'That invite link isn’t there any more.' } as const;
 
 export async function renameInvite(ownerId: string, id: string, rawName: unknown): Promise<{ ok: true; id: string } | { error: string }> {
   if (!isUuid(id)) return GONE;
-  const name = cleanName(rawName); const bad = nameError(name);
+  const name = cleanName(rawName); const bad = nameError(name) ?? contentError(name);
   if (bad) return { error: bad };
   const [r] = await db.update(inviteLinks).set({ name }).where(mine(ownerId, id)).returning({ id: inviteLinks.id });
   return r ? { ok: true, id: r.id } : GONE;

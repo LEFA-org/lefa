@@ -94,7 +94,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
           <Button type="submit" variant="primary" loading={pending}>{editing ? t('Save') : t('Publish')}</Button>
         </div>
       </div>
-      {state?.error && <Alert tone="danger" title={state.error} />}
+      {state?.error && <Alert tone="danger" title={t(state.error)} />}
       <div className="lf-pe__grid">
         <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
           <section className="lf-panel lf-stack lf-se__card" aria-label={t.ctx('Post', 'noun')}>

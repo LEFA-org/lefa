@@ -4,6 +4,7 @@ import { comments } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { postComment, type CommentResult as Result } from '@api/lib/feedback';
+import { contentError } from '@api/lib/content-filter';
 
 export type CommentResult = Result;
 
@@ -30,6 +31,10 @@ export async function editComment(id: string, body: string): Promise<CommentResu
   if (!v) return { ok: false, needLogin: true };
   const text = body.trim();
   if (!text) return { ok: false, error: 'Write something first.' };
+  // 고친 글만 본다 — 예전 글을 그대로 두고 저장하는 것(같은 내용)은 막지 않는다
+  const [old] = await db.select({ body: comments.body }).from(comments).where(and(eq(comments.id, id), eq(comments.authorId, v.id)));
+  const rude = old && old.body.trim() === text ? null : contentError(text);
+  if (rude) return { ok: false, error: rude };
   const r = await db.update(comments).set({ body: text, editedAt: new Date() }).where(and(eq(comments.id, id), eq(comments.authorId, v.id))).returning();
   if (!r.length) return { ok: false, error: 'You can only edit your own comments.' };
   revalidatePath(r[0]!.targetKind === 'post' ? `/posts/${r[0]!.targetId}` : `/projects/${r[0]!.targetId}`);

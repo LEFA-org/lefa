@@ -10,7 +10,7 @@ export function ActionForm({ action, children, submit, footer, encType }: { acti
   useEffect(() => { if (state?.ok && state.message) toast({ title: state.message, tone: 'success' }); }, [state, toast]);
   return (
     <form action={formAction} className="lf-stack" style={{ gap: 16 }} encType={encType}>
-      {state?.error && <Alert tone="danger" title={state.error} />}
+      {state?.error && <Alert tone="danger" title={t(state.error)} />}
       {children}
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}>{footer}<Button type="submit" variant="primary" loading={pending}>{submit ?? t('Save')}</Button></div>
     </form>
