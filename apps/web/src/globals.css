@@ -286,6 +286,7 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
   .lf-studio__bar .lf-count { position: absolute; top: 0; right: -2px; }
   .lf-studio__side { position: fixed; z-index: 50; inset: 0 auto 0 0; width: min(300px, 85vw); height: 100dvh; overflow-y: auto; transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
   .lf-studio[data-menu] .lf-studio__side { transform: none; visibility: visible; }
+  .lf-studio[data-tour] .lf-studio__side { transition: none; } /* 둘러보기가 서랍의 메뉴를 재는 동안 미끄러지지 않게 */
   .lf-studio__scrim { display: block; position: fixed; inset: 0; z-index: 40; border: 0; background: rgb(0 0 0 / .5); }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {

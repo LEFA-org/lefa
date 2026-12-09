@@ -1,4 +1,4 @@
-// Litor 화면 스위치(LITOR_UI_ENABLED)와 작품 편집기 둘러보기(work_tour) (lefa_test DB)
+// Litor 화면 스위치(LITOR_UI_ENABLED)와 둘러보기(작품 편집기 work_tour · Studio studio_tour) (lefa_test DB)
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const viewer = vi.hoisted(() => ({ id: '' }));
@@ -40,5 +40,18 @@ describe.skipIf(!url)('work editor tour', () => {
     expect(await settings.dismissHint('work_tour')).toEqual({ ok: true });
     expect(await hints.showWorkTour(me)).toBe(false);
     expect(await settings.dismissHint('not_a_hint')).toEqual({ error: 'Unknown hint.' });
+  });
+  it('the Studio tour opens once for a new creator, separately from the work editor tour, and not for someone who already published', async () => {
+    // work_tour를 닫았어도 Studio 둘러보기는 따로다
+    expect(await hints.showStudioTour(me)).toBe(true);
+    vi.stubEnv('WORK_TOUR_AUTO', '0'); expect(await hints.showStudioTour(me)).toBe(false); vi.unstubAllEnvs();
+    const [p] = await db.insert(t.projects).values({ ownerId: me, slug: `studio-tour-${Date.now()}`, title: 'Tour work', status: 'published', permissions: t.DEFAULT_PERMISSIONS }).returning();
+    expect(await hints.showStudioTour(me)).toBe(false);
+    await db.delete(t.projects).where(o.eq(t.projects.id, p!.id));
+    expect(await hints.showStudioTour(me)).toBe(true);
+    // 건너뛰거나 끝까지 가서 닫으면 다시 안 열리고, 작품 편집기 둘러보기는 영향받지 않는다
+    expect(await settings.dismissHint('studio_tour')).toEqual({ ok: true });
+    expect(await hints.showStudioTour(me)).toBe(false);
+    expect(await hints.showWorkTour(me)).toBe(false); // 위 테스트에서 이미 닫았다
   });
 });

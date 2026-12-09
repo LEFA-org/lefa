@@ -115,7 +115,7 @@ export function GettingStarted({ gs, first, samples, conversion: c, onTour }: { 
         <div className="lf-fw__more">
           <button type="button" className="lf-fw__link" disabled={busy === 'sample'} onClick={() => void (gs.sampleId ? router.push(`/studio/projects/${gs.sampleId}`) : run('sample', () => createSampleProject()))}>
             <Sparkles size={16} aria-hidden />{gs.sampleId ? t('Open the sample work') : t('Look around a sample work first')}</button>
-          <button type="button" className="lf-fw__link" onClick={onTour}><CircleHelp size={16} aria-hidden />{t('Take the 30-second tour')}</button>
+          <button type="button" className="lf-fw__link" onClick={onTour}><CircleHelp size={16} aria-hidden />{t('Take the Studio tour')}</button>
         </div>
       </section>
       {samples.length > 0 && (
