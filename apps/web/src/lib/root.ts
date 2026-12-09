@@ -8,3 +8,9 @@ export type RootData = { viewer: Viewer | null; unread: number; testMode: boolea
 export function useRoot(): RootData {
   return useRouteLoaderData('root') as RootData | undefined ?? { viewer: null, unread: 0, testMode: true, commerce: false, litor: false, mediaLab: true, mediaV2: false, theme: 'system', lang: 'en', now: 0, origin: '' };
 }
+
+/** 화면에 글자로 적는 사이트 주소 (https:// 없이): APP_URL에서 온 root.origin의 호스트 ("lefa.pics", 개발은 "localhost:3000"). 모르면 lefa.pics */
+export function siteHost(origin: string): string {
+  try { return new URL(origin).host || 'lefa.pics'; } catch { return 'lefa.pics'; }
+}
+export const useSiteHost = () => siteHost(useRoot().origin);

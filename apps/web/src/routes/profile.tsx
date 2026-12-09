@@ -17,6 +17,7 @@ import { flagOf } from '@api/lib/countries';
 import { apiLoader } from '@/lib/api.server';
 import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
+import { STUDIO_PORTFOLIO_PATH } from '@/lib/paths';
 import { Button, DropdownMenu, EmptyState, IconButton, MenuItem, MenuSeparator, useToast } from '@/ui';
 import { logout } from '@/actions/auth';
 import { clearMediaQueue } from '@/lib/media/queue';
@@ -39,7 +40,7 @@ export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: P
 };
 
 export default function ProfilePage() {
-  const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked } = useLoaderData<typeof loader>();
+  const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked, draftCount } = useLoaderData<typeof loader>();
   const base = profileHref(p); const t = useT();
   return (
     <>
@@ -57,7 +58,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="lf-row lf-profile-head__actions">
-            {p.isMe ? <LinkButton href="/settings/profile" icon={<Pencil size={16} />}>{t('Edit profile')}</LinkButton> : !blocked && <FollowButton userId={p.id} following={p.following} size="md" primary />}
+            {p.isMe ? <LinkButton href={STUDIO_PORTFOLIO_PATH} icon={<Pencil size={16} />}>{t('Edit profile')}</LinkButton> : !blocked && <FollowButton userId={p.id} following={p.following} size="md" primary />}
             <ProfileMenu path={base} userId={p.id} name={p.displayName} handle={p.handle} isMe={p.isMe} />
           </div>
         </header>
@@ -66,12 +67,16 @@ export default function ProfilePage() {
             {p.bio && <p className="lf-profile-bio">{p.bio}</p>}
             <ProfileLinkList userId={p.id} links={p.links} />
           </div>
-          <dl className="lf-profile-stats">
-            <div><dt>{t('Works')}</dt><dd>{compact(p.projects)}</dd></div>
-            <div><dt>{t('Posts')}</dt><dd>{compact(p.posts)}</dd></div>
-            <div><dt>{t('Followers')}</dt><dd>{compact(p.followers)}</dd></div>
-            <div className="lf-hide-mobile"><dt>{t('Following')}</dt><dd>{compact(p.followingCount)}</dd></div>
-          </dl>
+          <div className="lf-profile-statswrap">
+            <dl className="lf-profile-stats">
+              <div><dt>{t('Works')}</dt><dd>{compact(p.projects)}</dd></div>
+              <div><dt>{t('Posts')}</dt><dd>{compact(p.posts)}</dd></div>
+              <div><dt>{t('Followers')}</dt><dd>{compact(p.followers)}</dd></div>
+              <div className="lf-hide-mobile"><dt>{t('Following')}</dt><dd>{compact(p.followingCount)}</dd></div>
+            </dl>
+            {/* 머리의 Works는 공개한 것만. 아래 목록에는 주인에게만 초안 · 링크 공개 · 비공개도 보이니 따로 알린다 (남에게는 draftCount가 없다) */}
+            {p.isMe && draftCount != null && draftCount > 0 && <p className="lf-caption lf-profile-drafts">{t('{n} not public — only you can see them here', { n: draftCount })}</p>}
+          </div>
         </div>
 
         {blocked && <BlockedNotice userId={p.id} name={p.displayName} />}
@@ -120,7 +125,7 @@ function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userI
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" size="md" aria-label={t('More')} icon={<MoreHorizontal size={16} />} />}>
         <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>{t('Copy profile link')}</MenuItem>
         {isMe ? <>
-          <MenuItem icon={<Pencil size={16} />} onClick={() => router.push('/settings/profile')}>{t('Edit profile')}</MenuItem>
+          <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(STUDIO_PORTFOLIO_PATH)}>{t('Edit profile')}</MenuItem>
           <MenuSeparator />
           <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>{t('Studio')}</MenuItem>
           {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>{t('Orders')}</MenuItem>}

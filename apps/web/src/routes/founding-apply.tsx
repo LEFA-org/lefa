@@ -13,6 +13,7 @@ import { useRouter } from '@/lib/navigation';
 import { Alert, Button, Checkbox, Chip, Dialog, Field, Input, Textarea } from '@/ui';
 import { BUILD_KINDS, FOUNDING } from '@api/lib/founding-config';
 import { toneFor } from '@api/lib/view';
+import { STUDIO_PORTFOLIO_PATH } from '@/lib/paths';
 import type { load } from '@api/loaders/founding-apply';
 
 // /founding-creators/apply (S2 · Figma FND02 · FNDM02 · FND05): 신청서. 신청할 수 없으면 그 까닭(이미 신청 · 이미 Founding · 다시 신청할 날 전 · 마감 · 로그인 안 함)
@@ -98,7 +99,7 @@ function ApplyForm({ me, works }: { me: Data['me']; works: Data['works'] }) {
       <div className="lf-fnd-me">
         <CreatorAvatar c={{ id: me.handle ?? me.name, handle: me.handle, displayName: me.name, avatarUrl: me.avatarUrl, tone: toneFor(me.handle ?? me.name) }} size="sm" />
         <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{me.name}</b>{me.handle && <span className="lf-caption">@{me.handle}</span>}</span>
-        <LinkButton href="/settings/profile" variant="ghost" size="sm">{t('Edit profile')}</LinkButton>
+        <LinkButton href={STUDIO_PORTFOLIO_PATH} variant="ghost" size="sm">{t('Edit profile')}</LinkButton>
       </div>
       <fieldset className="lf-fnd-fieldset">
         <legend className="lf-fnd-legend">{t('What do you build?')}</legend>

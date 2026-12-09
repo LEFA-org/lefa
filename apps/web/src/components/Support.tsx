@@ -4,13 +4,14 @@ import { contactLefa, replySupport, showMemberEmail } from '@/actions/support';
 import Link from '@/components/Link';
 import { useRouter } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
+import { useSiteHost } from '@/lib/root';
 
 // 고객지원 (Figma SUP01–04, 13-11)
 export const SUPPORT_STATE: Record<string, [string, 'warning' | 'success' | 'neutral']> = { open: ['Waiting on Lefa', 'warning'], waiting: ['Answered', 'success'], closed: ['Closed', 'neutral'] };
 
 export function ContactForm({ topics }: { topics: { value: string; label: string }[] }) {
   const [topic, setTopic] = useState(''); const [body, setBody] = useState(''); const [link, setLink] = useState('');
-  const [error, setError] = useState<string | null>(null); const [pending, start] = useTransition(); const router = useRouter(); const { toast } = useToast(); const t = useT();
+  const [error, setError] = useState<string | null>(null); const [pending, start] = useTransition(); const router = useRouter(); const { toast } = useToast(); const t = useT(); const host = useSiteHost();
   const send = () => start(async () => {
     const r = await contactLefa(topic, body, link || undefined);
     if (r?.error) { setError(r.error); return; }
@@ -21,7 +22,7 @@ export function ContactForm({ topics }: { topics: { value: string; label: string
       {error && <Alert tone="danger" title={error} />}
       <Field label={t('What is it about?')}><NativeSelect value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">{t('Choose…')}</option>{topics.map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}</NativeSelect></Field>
       <Field label={t('Message')} helper={t('We answer within 2 business days. Don’t include passwords or card numbers.')}><Textarea rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('My work was hidden but I think it was a mistake…')} /></Field>
-      <Field label={t('Link')} optional><Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://lefa.app/projects/…" /></Field>
+      <Field label={t('Link')} optional><Input value={link} onChange={(e) => setLink(e.target.value)} placeholder={`https://${host}/projects/…`} /></Field>
       <div><Button variant="primary" disabled={!topic || body.trim().length < 10} loading={pending} onClick={send}>{t('Send')}</Button></div>
     </div>
   );

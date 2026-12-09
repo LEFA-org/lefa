@@ -120,3 +120,7 @@ Object.assign(ja, contentFilter);
 // 3D 뷰어 안내 줄 (모드 전환 없음)
 import { viewerClick } from './ja/viewer-click';
 Object.assign(ja, viewerClick);
+
+// 公開プロフィール(Portfolio)とアカウント(Settings)を分けた文言
+import { profileSplit } from './ja/profile-split';
+Object.assign(ja, profileSplit);

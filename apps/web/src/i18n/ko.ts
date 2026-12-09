@@ -122,3 +122,7 @@ Object.assign(ko, contentFilter);
 // 3D 뷰어 안내 줄 (모드 전환 없음)
 import { viewerClick } from './ko/viewer-click';
 Object.assign(ko, viewerClick);
+
+// 공개 프로필(Portfolio)과 계정(Settings)을 나눈 문구
+import { profileSplit } from './ko/profile-split';
+Object.assign(ko, profileSplit);

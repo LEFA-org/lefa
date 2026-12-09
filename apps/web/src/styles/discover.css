@@ -63,6 +63,8 @@
 .lf-profile-links { gap: 16px; font-size: 13px; color: var(--color-text-secondary); }
 .lf-profile-links a span { text-decoration: underline; text-underline-offset: 3px; }
 .lf-profile-links a:hover { color: var(--color-text-primary); }
+.lf-profile-statswrap { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
+.lf-profile-drafts { margin: 0; text-align: right; }
 .lf-profile-stats { display: flex; gap: 28px; margin: 0; flex: none; }
 .lf-profile-stats > div { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; }
 .lf-profile-stats dt { font-size: 12px; color: var(--color-text-secondary); }
@@ -75,6 +77,8 @@
   .lf-profile-head > .ult-avatar { --_s: 72px; --_fs: 24px; border: 3px solid var(--color-bg-canvas); box-sizing: content-box; }
   .lf-profile-head__actions { justify-self: end; }
   .lf-profile-about { flex-direction: column; gap: 16px; margin-bottom: 20px; }
+  .lf-profile-statswrap { align-items: flex-start; }
+  .lf-profile-drafts { text-align: left; }
   .lf-profile-stats { gap: 24px; }
   .lf-profile-stats > div { align-items: flex-start; }
 }
