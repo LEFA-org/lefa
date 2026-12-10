@@ -18,8 +18,10 @@ import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
-import { addElement, detailSlots, findTemplate, hasManualSize, modelSize, sizeUnitOf, backgroundScope, type MediaBackground } from '@api/lib/media-scene';
-import { QUICK_BINDINGS, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
+import { addElement, detailSlots, findTemplate, hasManualSize, modelSize, sizeUnitOf, backgroundScope, type Clip, type MediaBackground } from '@api/lib/media-scene';
+import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setEndingLine, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
+import { ENDING_CONFIG } from '@api/lib/media-direction-config';
+import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-d5-makeit.css';
@@ -34,18 +36,20 @@ const GROUPS = ['words', 'look', 'sound', 'format', 'details'] as const;
 type GroupId = (typeof GROUPS)[number];
 const OPEN_KEY = 'lefa-makeit-open';
 
-/** 펼친 묶음을 기억했다 돌려준다 (비공개 모드 등에서는 기억하지 않는다) */
-function rememberedOpen(): GroupId | null {
-  try { const v = localStorage.getItem(OPEN_KEY); return (GROUPS as readonly string[]).includes(v ?? '') ? (v as GroupId) : null; } catch { return null; }
+/** 펼친 묶음을 기억했다 돌려준다 (비공개 모드 등에서는 기억하지 않는다). 기억이 없으면 undefined, 일부러 모두 닫았으면 null */
+function rememberedOpen(): GroupId | null | undefined {
+  try { const v = localStorage.getItem(OPEN_KEY); if (v === '') return null; return (GROUPS as readonly string[]).includes(v ?? '') ? (v as GroupId) : undefined; } catch { return undefined; }
 }
 function rememberOpen(id: GroupId | null) {
-  try { if (id) localStorage.setItem(OPEN_KEY, id); else localStorage.removeItem(OPEN_KEY); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
+  try { localStorage.setItem(OPEN_KEY, id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
+/** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words (기억한 것이 먼저) */
+const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words' };
 
 /** 오른쪽 360 (데스크톱) — ED01 */
 export function MakeItYours({ sh }: { sh: Shell }) {
   const { t, setMode } = sh;
-  const [open, setOpen] = useState<GroupId | null>(rememberedOpen);
+  const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen() ?? DEFAULT_OPEN[sh.s.templateSlug ?? ''] ?? null);
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(next); setOpen(next); };
   return (
     <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
@@ -155,14 +159,17 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
   const { t, s, p, edit, setMode, setTab, bounds } = sh;
   const shown = shownBindings(s);
   const has = { title: !!s.work.title, creator: !!s.work.creator, 'part-count': !!s.work.partCount, dimensions: sizeSource(s, bounds) !== 'none' } satisfies Record<QuickBinding, boolean>;
-  const onSwitch = (b: QuickBinding) => (e: ChangeEvent<HTMLInputElement>) => { edit((x) => setShown(x, b, e.currentTarget.checked)); };
+  // 고친 글자가 미리보기에 보이게 (재생 헤드가 그 글자 구간 밖이면 보이는 프레임으로)
+  const is = (b: QuickBinding) => (c: Clip) => c.text?.binding === b;
+  const onSwitch = (b: QuickBinding) => (e: ChangeEvent<HTMLInputElement>) => { const on = e.currentTarget.checked; edit((x) => setShown(x, b, on), undefined, on ? is(b) : undefined); };
+  const closingId = useId();
   return (
     <div className="lf-mi-words">
       {(['title', 'creator'] as const).map((b) => (
         <div key={b} className="lf-mi-words__field">
           <Switch label={t(BINDING_NAME[b])} checked={shown[b]} onChange={onSwitch(b)} />
           {shown[b] && <Input aria-label={t(BINDING_NAME[b])} value={(b === 'title' ? s.work.title : s.work.creator) ?? ''} maxLength={120} size="md"
-            onChange={(e) => { const v = e.currentTarget.value; edit((x) => setWork(x, b === 'title' ? { title: v } : { creator: v }), b === 'title' ? 'work-title' : 'work-creator'); }} />}
+            onChange={(e) => { const v = e.currentTarget.value; edit((x) => setWork(x, b === 'title' ? { title: v } : { creator: v }), b === 'title' ? 'work-title' : 'work-creator', is(b)); }} />}
           {shown[b] && !has[b] && <span className="lf-caption">{t('Empty. Type it in above to show it.')}</span>}
         </div>
       ))}
@@ -172,7 +179,14 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
       </div>
       <div className="lf-mi-words__field">
         <div className="lf-mi-row"><Switch label={t('Size')} checked={shown.dimensions} onChange={onSwitch('dimensions')} /></div>
-        {shown.dimensions && <SizeInput s={s} bounds={bounds} edit={edit} />}
+        {shown.dimensions && <SizeInput s={s} bounds={bounds} edit={(op, key) => edit(op, key, is('dimensions'))} />}
+      </div>
+      <div className="lf-mi-words__field">
+        <label htmlFor={closingId} className="lf-mi-label">{t('Closing line')}</label>
+        <Input id={closingId} value={endingLineOf(s)} maxLength={ENDING_CONFIG.lineMaxChars} size="md" placeholder={t('Where to get it, like your shop')} data-testid="mi-closing-line"
+          aria-describedby={`${closingId}-hint`}
+          onChange={(e) => { const v = e.currentTarget.value; edit((x) => setEndingLine(x, v), 'ending-line', (_c, tr) => tr.id === CTA_TRACK); }} />
+        <span id={`${closingId}-hint`} className="lf-caption">{t('Shown on the last screen. Left empty, it shows your work page link once the work is public.')}</span>
       </div>
       <p className="lf-caption lf-mi-note">{t('These words change this video only. Your work page keeps its own name.')}</p>
       <div>

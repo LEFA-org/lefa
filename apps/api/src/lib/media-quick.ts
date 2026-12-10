@@ -1,17 +1,17 @@
 // Media Lab v2 · Quick Create (D4 MLQ01 · MLQ02 · MLM02): 짧은 편집 목록이 스냅샷에 하는 일. 순수 — 웹이 그대로 쓴다 (서버 전용 import 금지).
 // ops.ts처럼 새 스냅샷을 돌려주고, 규칙을 어기면 바꾸지 않고 이유를 돌려준다. 사용자의 글자 · 음원은 끄기 전에는 지우지 않는다
 import { MEDIA_CONFIG } from './media-config';
-import { CHECK_CONFIG, DIRECTION_CONFIG } from './media-direction-config';
+import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG } from './media-direction-config';
 import {
   DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames,
   removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, sceneTextBoxes, secondsToFrames, setFrontYaw, setProjectBackground, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
-  type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
+  resolveText, sizedWork, type Bounds, type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
-import { protectInfo, protectLast } from './media-scene/ending';
-import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
+import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './media-scene/ending';
+import { endingFrames, fitEndingLink, fitTitleBoxes, linkBox, textRulesOf, titleSlotLines } from './media-scene/templates';
 
 /** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */
 export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sunny'];
@@ -127,6 +127,7 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
     box: slotBox(s.aspect, slot, slot === 'title' ? titleSlotLines(s.aspect, s.work.title) : 1), text: { binding, content: '' },
     textStyle: { size: st.size, weight: st.weight, color: textColorOn(backgroundOf(s)), align: 'left' },
   });
+  if (slot === 'detail') clip.box = belowText(s, clip);
   const slotTrack = s.tracks.find((t) => t.id === `track-text-${slot}`);
   if (slotTrack) { const r = addClip(s, slotTrack.id, clip); if (r.ok) return fitted(r); }
   const names: Record<Slot, string> = { title: 'Title', sub: 'Second line', detail: 'Details' };
@@ -134,8 +135,81 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
   if (!t.ok) return t;
   return fitted(addClip(t.snapshot, t.trackId!, { ...clip, id: uniqueId(t.snapshot, `text-${binding}`) }));
 }
+/**
+ * 새 세부 글자(부품 수 · 크기)의 자리: 같은 때 보이는 다른 글자와 겹치면 (세부 자리는 안전영역 맨 위라 같은 장면의 부품 수 · 브랜드의 끝맺는 말과 겹친다) 그 아래로.
+ * 안전영역 아래 끝을 넘으면 그대로 둔다
+ */
+function belowText(s: ProjectSnapshot, clip: Clip): Box {
+  const z = safeZoneRect(s.aspect); const end = clip.startFrame + clip.durationFrames; let box = clip.box!;
+  const work = sizedWork(s.work, null);
+  const others = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips)
+    .filter((c) => c.box && c.text && c.startFrame < end && c.startFrame + c.durationFrames > clip.startFrame && resolveText(c.text, work, { assembled: null }) !== null);
+  const hits = (b: Box, o: Box) => b.x < o.x + o.w - 1e-9 && o.x < b.x + b.w - 1e-9 && b.y < o.y + o.h - 1e-9 && o.y < b.y + b.h - 1e-9;
+  for (let i = 0; i <= others.length; i++) {
+    const hit = others.find((c) => hits(box, c.box!)); if (!hit) break;
+    box = { ...box, y: hit.box!.y + hit.box!.h };
+  }
+  return box.y + box.h <= z.y + z.h + 1e-9 ? box : clip.box!;
+}
 /** 엔딩의 작품 이름이 생기거나 없어지면 주소 줄 자리를 맞춘다 (계획 3.5 — 겹치지 않게) */
 const fitted = (r: OpResult): OpResult => (r.ok ? ok(fitEndingLink(r.snapshot)) : r);
+
+// ── 엔딩 문구 (Quick "Closing line"): 엔딩 카드의 행동 유도 줄(CTA_TRACK)을 읽고 쓴다. 비우면 작품 페이지 주소 줄로 돌아간다
+const endingLineClip = (s: ProjectSnapshot): { track: Track; clip: Clip } | null => {
+  const last = sortedScenes(s.scenes).at(-1); const track = s.tracks.find((t) => t.id === CTA_TRACK);
+  const clip = last && track?.clips.find((c) => c.text && c.startFrame < last.startFrame + last.durationFrames && c.startFrame + c.durationFrames > last.startFrame);
+  return track && clip ? { track, clip } : null;
+};
+/** 지금 영상의 엔딩 문구 (직접 쓴 글). 주소 줄이거나 없으면 빈 글 */
+export const endingLineOf = (s: ProjectSnapshot): string => { const c = endingLineClip(s)?.clip; return c?.text?.binding === 'custom' ? c.text.content : ''; };
+/**
+ * 엔딩 문구 쓰기. 직접 쓴 글은 정규식(행동 유도 말)에 걸리지 않아도 이긴다 — 같은 줄의 주소 줄을 대신한다 (한 화면에 행동 유도는 하나).
+ * 비우면 모델이 있는 프로젝트는 작품 페이지 주소 줄(공개한 작품일 때만 보인다), 없으면 그 줄을 뺀다. 줄이 없던 프로젝트도 쓰면 엔딩에 만든다. 잠근 줄은 거절
+ */
+export function setEndingLine(s: ProjectSnapshot, text: string): OpResult {
+  const v = text.replace(/\s+/g, ' ').trimStart().slice(0, ENDING_CONFIG.lineMaxChars);
+  const found = endingLineClip(s); const mine = !!v.trim();
+  if (found) {
+    const { track, clip } = found;
+    if (track.locked || clip.locked) return { ok: false, reason: 'locked' };
+    const toLink = !mine && s.assets.some((a) => a.kind === 'model');
+    if (!mine && !toLink) { const r = removeClip(s, clip.id); return r.ok ? ok(fitEndingLink(r.snapshot)) : r; }
+    const next = mine ? { binding: 'custom' as const, content: v } : { binding: 'work-link' as const, content: '' };
+    if (clip.text?.binding === next.binding && clip.text.content === next.content) return ok(s);
+    return ok(fitEndingLink({ ...s, tracks: s.tracks.map((t) => (t !== track ? t : { ...t, clips: t.clips.map((c) => (c === clip ? { ...c, text: next } : c)) })) }));
+  }
+  const span = endingSpan(s);
+  if (!mine || !span) return ok(s);
+  const st = SLOT_STYLE.sub;
+  const clip = createClip({
+    id: uniqueId(s, 'text-cta'), type: 'text', ...span, box: linkBox(s.aspect, 'sub', textRulesOf(s)), text: { binding: 'custom', content: v },
+    textStyle: { size: st.size, weight: st.weight, color: textColorOn(backgroundOf(s)), align: 'left' },
+  });
+  const own = s.tracks.find((t) => t.id === CTA_TRACK);
+  if (own?.locked) return { ok: false, reason: 'locked' };
+  const tracks = own ? s.tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)) : [...s.tracks, createTrack({ id: CTA_TRACK, type: 'text', name: 'Call to action', zIndex: 13, clips: [clip] })];
+  return ok(fitEndingLink({ ...s, tracks }));
+}
+
+/**
+ * 글자를 고친 뒤 미리보기를 그 글자가 보이는 프레임으로 (evaluate는 글자 클립의 시간 안에서만 그린다 — 재생 헤드가 구간 밖이면 고쳐도 안 보인다).
+ * match에 맞는 글자 중 지금(frame) 보이는 것이 있으면 null (옮기지 않는다). 없으면 가장 가까운 글자가 다 나타난 프레임 (titleFrameOf와 같은 규칙). 값이 비어 숨는 글자 · 글자가 없으면 null
+ */
+export function revealFrame(s: ProjectSnapshot, match: (c: Clip, t: Track) => boolean, frame: number, bounds: Bounds | null = null): number | null {
+  const work = sizedWork(s.work, bounds);
+  let best: { gap: number; at: number } | null = null;
+  for (const t of s.tracks) {
+    if (t.type !== 'text' || t.hidden) continue;
+    for (const c of t.clips) {
+      if (!c.text || c.durationFrames <= 0 || !match(c, t) || resolveText(c.text, work, { assembled: null }) === null) continue;
+      const end = c.startFrame + c.durationFrames;
+      if (frame >= c.startFrame && frame < end) return null;
+      const gap = frame < c.startFrame ? c.startFrame - frame : frame - end + 1;
+      if (!best || gap < best.gap) best = { gap, at: Math.min(c.startFrame + Math.max(0, c.fadeInFrames), end - 1, s.durationFrames - 1) };
+    }
+  }
+  return best?.at ?? null;
+}
 
 /** "Which side is the front?" 네 면 — 모델 자신의 축 기준 나침반 각도 (camera.ts orbit 방위각과 같은 방향: 0 = +Z 앞, 90 = +X 오른쪽) */
 export const FRONT_SIDES = ['front', 'right', 'back', 'left'] as const;

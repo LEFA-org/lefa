@@ -237,7 +237,9 @@ describe('text over the model', () => {
     const warn = r.items.filter((i) => i.check === 'text_over_model');
     expect(warn.length).toBeGreaterThan(0);
     expect(warn[0]).toMatchObject({ state: 'warn', title: '{label} covers the model', params: { label: 'Title' }, action: { kind: 'fix_text', label: 'Fix' } });
-    expect(warn.every((w) => w.action?.targetId?.startsWith('text-title'))).toBe(true);
+    // 카메라가 글자를 피하지 않는 옛 프로젝트라 안전영역 아래쪽의 둘째 줄도 모델에 걸릴 수 있다 — 옮긴 제목은 반드시 들어 있다
+    expect(warn.map((w) => w.action?.targetId)).toEqual(expect.arrayContaining(['text-title-1']));
+    expect(warn.every((w) => w.action?.targetId?.startsWith('text-'))).toBe(true);
     // 경고는 막지 않는다 (다른 오류가 없으면 시작할 수 있는지는 그대로)
     expect(r.items.filter((i) => i.state === 'error').map((i) => i.check)).toEqual(good.items.filter((i) => i.state === 'error').map((i) => i.check));
   });

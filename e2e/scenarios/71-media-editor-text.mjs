@@ -69,6 +69,17 @@ export default {
     // 타임라인의 글자 줄에도 있다
     expect(await p.locator('.lf-mle-tl__clip[data-type="text"]', { hasText: phrase }).count() === 1, 'the text is not on the timeline');
 
+    // 3b. 재생 헤드가 그 글자 구간 밖이어도 문구를 고치면 미리보기가 그 글자 프레임으로 가서 보인다 (고치기 전에는 아무 일도 없어 보였다)
+    const frameNow = async () => Number(await p.getByTestId('editor-preview').getAttribute('data-frame'));
+    await scrub(p, 0);
+    await p.waitForFunction(() => document.querySelector('[data-testid="editor-preview"]')?.getAttribute('data-frame') === '0');
+    const phrase2 = `${phrase} again`;
+    await words.fill(phrase2);
+    await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), phrase2, { timeout: 5000 });
+    expect(await frameNow() >= 30, `the playhead stayed at frame ${await frameNow()} while the words were typed outside the text`);
+    await words.fill(phrase);
+    await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), phrase, { timeout: 5000 });
+
     // 4. 자리: Top centre → 위로 · 미리보기에서 끌어 옮기기(안전영역 안) · 되돌리기
     const y0 = await num(panel.getByTestId('text-y'));
     await panel.getByTestId('text-position').selectOption('top-center');

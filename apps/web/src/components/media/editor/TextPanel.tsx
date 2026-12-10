@@ -58,7 +58,15 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
   const list = textClips(s);
   const sel = selection?.kind === 'clip' ? list.find((x) => x.c.id === selection.id) ?? null : null;
   // 거절된 편집은 편집기가 알린다 (dispatch가 알림을 띄운다) — 여기서는 dispatch 밖에서 계산한 것(더하기)만 알린다
-  const run = (op: EditorOp): boolean => { const r = dispatch(op); if (r.ok) setError(null); return r.ok; };
+  // 글자를 고쳤는데 재생 헤드가 그 글자 구간 밖이면 고친 것이 미리보기에 안 보인다 — 그 글자가 다 나타난 프레임으로 옮긴다 (이미 안이면 그대로)
+  const run = (op: EditorOp): boolean => {
+    const r = dispatch(op);
+    if (r.ok) {
+      setError(null);
+      if (sel && (op.type === 'update-clip' || op.type === 'replace') && (frame < sel.c.startFrame || frame >= sel.c.startFrame + sel.c.durationFrames)) seek(sel.c.startFrame + Math.min(sel.c.fadeInFrames, sel.c.durationFrames - 1));
+    }
+    return r.ok;
+  };
 
   const add = (id: TextPresetId) => {
     const at = sceneAt(s, frame); const dark = at ? BACKGROUNDS[at.scene.environment.background].dark : true;
