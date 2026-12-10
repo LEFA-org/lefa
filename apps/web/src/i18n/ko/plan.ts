@@ -83,7 +83,7 @@ export const plan: Catalog = {
   'No price yet': '아직 가격이 없어요',
   // 줄 편집 · 계획의 입력 (09-10)
   'For the plan': '계획용',
-  'Include {name} in the plan': '{name}을(를) 계획에 넣기',
+  'Include {name} in the plan': '계획에 넣기: {name}',
   'Quantity to plan for {name}': '{name} 계획 수량',
   'Condition for {name}': '{name} 조건',
   'Plan’s default': '계획 기본값',

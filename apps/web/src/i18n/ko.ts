@@ -138,3 +138,7 @@ Object.assign(ko, profileSplit);
 // 작품 라이선스 이름 (한 곳: lib/licenses.ts · components/LicenseBadge)
 import { license } from './ko/license';
 Object.assign(ko, license);
+
+// 작품 화면의 댓글 영역 이름 통일 (Feedback)
+import { qaWording } from './ko/qa-wording';
+Object.assign(ko, qaWording);

@@ -6,7 +6,7 @@ import { logout } from '@/actions/auth';
 import { clearMediaQueue } from '@/lib/media/queue';
 import type { Viewer } from '@api/lib/auth';
 import type { ThemePref } from '@api/lib/theme';
-import { viewerRef } from '@api/lib/view';
+import { profileHref, viewerRef } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import { LanguageMenuItems } from './LanguageControls';
 import { ThemeMenuItems } from './ThemeControls';
@@ -16,7 +16,7 @@ export function UserMenu({ viewer, theme }: { viewer: Viewer; theme: ThemePref }
   const router = useRouter(); const { commerce } = useRoot(); const t = useT();
   return (
     <DropdownMenu aria-label={t('Account')} width={220} trigger={<button type="button" aria-label={t('Account')} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', borderRadius: 99 }}><CreatorAvatar c={viewerRef(viewer)} size="md" /></button>}>
-      <MenuItem icon={<User size={16} />} onClick={() => router.push(viewer.handle ? `/@${viewer.handle}` : '/settings/profile')}>{t('Your profile')}</MenuItem>
+      <MenuItem icon={<User size={16} />} onClick={() => router.push(profileHref(viewerRef(viewer)))}>{t('Your profile')}</MenuItem>
       {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>{t('Orders')}</MenuItem>}
       {viewer.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>{t('Ops')}</MenuItem>}
       <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>{t('Settings')}</MenuItem>

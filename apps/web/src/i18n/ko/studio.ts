@@ -44,7 +44,7 @@ export const studio: Catalog = {
   Buildable: '조립 가능', Showcase: '전시', '{n} open': '열림 {n}개', '{n} to review': '확인 필요 {n}개',
   'More for {title}': '{title} 더 보기', 'Edit details': '정보 편집', 'Model versions': '모델 버전', 'View page': '페이지 보기',
   Unpublish: '공개 취소', 'Unpublish…': '공개 취소…', Archive: '보관', 'Archive work': '작품 보관',
-  'Delete “{title}”? This can’t be undone.': '“{title}”을(를) 삭제할까요? 되돌릴 수 없어요.',
+  'Delete “{title}”? This can’t be undone.': '“{title}” 삭제할까요? 되돌릴 수 없어요.',
 
   // 작품 편집
   'Changes saved': '변경 사항을 저장했어요', 'Saved|toast': '저장했어요', 'Import to this work': '이 작품으로 가져오기',
@@ -106,7 +106,7 @@ export const studio: Catalog = {
   'Discard changes': '변경 사항 버리기', 'Publish changes': '변경 사항 공개', 'Discard unpublished changes?': '공개 안 한 변경 사항을 버릴까요?',
   '{photos} removed': '{photos} 삭제', 'New cover': '새 표지', 'New instructions PDF': '새 설명서 PDF', 'Instructions PDF removed': '설명서 PDF 삭제', 'New photo order': '사진 순서 변경',
   'the {photos}': '{photos}', 'the new cover': '새 표지', 'the new instructions PDF': '새 설명서 PDF',
-  '{items} is removed, and': '{items}을(를) 지우고,', '{items} are removed, and': '{items}을(를) 지우고,', '{items} is removed.': '{items}을(를) 지워요.', '{items} are removed.': '{items}을(를) 지워요.',
+  '{items} is removed, and': '사라지는 것: {items}.', '{items} are removed, and': '사라지는 것: {items}.', '{items} is removed.': '사라지는 것: {items}.', '{items} are removed.': '사라지는 것: {items}.',
   'the photo you removed comes back.': '삭제한 사진은 다시 돌아와요.', 'the photos you removed come back.': '삭제한 사진들은 다시 돌아와요.',
   'Visitors keep seeing what they see now.': '방문자에게는 지금 보이는 그대로 보여요.',
   Cover: '표지', 'No cover yet': '아직 표지가 없어요', 'Cover removed': '표지 삭제', 'Replace cover': '표지 바꾸기', 'Add cover': '표지 추가',
@@ -214,8 +214,8 @@ export const studio: Catalog = {
   'Add tag {tag}': '태그 {tag} 추가',
   'Pick your @handle': '@핸들을 정해요',
   'This is your public name on Lefa. You can change it later in Settings.': 'Lefa에서 보이는 내 공개 이름이에요. 나중에 설정에서 바꿀 수 있어요.',
-  '@{handle} is taken.': '@{handle}은(는) 이미 다른 사람이 쓰고 있어요.',
-  '@{handle} is available.': '@{handle}은(는) 쓸 수 있어요.',
+  '@{handle} is taken.': '이미 다른 사람이 쓰는 핸들이에요: @{handle}',
+  '@{handle} is available.': '쓸 수 있는 핸들이에요: @{handle}',
   'Checking…': '확인하는 중…',
   'Your public @name, like lefa.pics/@yourname. 3–30 letters, numbers or underscores.': '공개 @이름이에요(lefa.pics/@내이름 처럼). 영문, 숫자, 밑줄로 3~30자.',
   'Use @{handle}': '@{handle} 쓰기',

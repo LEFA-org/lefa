@@ -110,7 +110,7 @@
 @media (max-width: 960px) {
   .lf-onb { grid-template-columns: minmax(0, 1fr); }
   .lf-onb__show { display: none; }
-  .lf-onb__strip { display: flex; gap: 10px; height: 150px; margin: 52px -40px 0; overflow: hidden; position: relative; }
+  .lf-onb__strip { display: flex; gap: 10px; height: 150px; margin: 52px 0 0; min-width: 0; overflow: hidden; position: relative; }
   .lf-onb__strip img { width: 150px; height: 150px; flex: none; border-radius: 14px; object-fit: cover; }
   .lf-onb__strip img:nth-child(odd) { margin-top: -16px; }
   .lf-onb__strip-fade { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--color-bg-canvas) 30%, transparent), color-mix(in srgb, var(--color-bg-canvas) 62%, transparent) 42%, var(--color-bg-canvas) 84%); }

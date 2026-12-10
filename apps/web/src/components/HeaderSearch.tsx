@@ -22,7 +22,7 @@ type Item = { key: string; href: string; query?: string; icon?: ReactNode; label
 // chips: 태그처럼 줄바꿈되는 알약으로 보인다 (키보드로는 다른 항목과 똑같이 고른다)
 type Group = { title: string; action?: ReactNode; items: Item[]; chips?: boolean };
 
-const creatorMeta = (c: SearchSuggest['creators'][number], t: T) => [c.topCategory ?? t('Creator'), t.plural(c.followers, 'follower')].join(' · ');
+const creatorMeta = (c: SearchSuggest['creators'][number], t: T) => [c.topCategory ? t(c.topCategory) : t('Creator'), t.plural(c.followers, 'follower')].join(' · ');
 
 export function HeaderSearch() {
   const router = useRouter(); const t = useT();
@@ -70,7 +70,7 @@ export function HeaderSearch() {
   const removeRecent = (v: string) => { const next = recent.filter((r) => r !== v); setRecent(next); writeRecent(next); };
   const groups: Group[] = term ? [
     { title: '', items: [{ key: 'go', href: searchHref(term), query: term, icon: <Search size={16} />, label: rich(t('Search for <0>“{q}”</0>'), [(s) => <b>{s.replace('{q}', term)}</b>]) }] },
-    { title: 'Projects', items: data.projects.map((p) => ({ key: `p${p.id}`, href: `/projects/${p.id}`, query: term, icon: p.cover ? <img src={p.cover} alt="" className="lf-hsearch__thumb" /> : <span className="lf-hsearch__thumb"><Box size={14} /></span>, label: p.title, meta: [p.owner, p.category].filter(Boolean).join(' · ') })) },
+    { title: 'Works', items: data.projects.map((p) => ({ key: `p${p.id}`, href: `/projects/${p.id}`, query: term, icon: p.cover ? <img src={p.cover} alt="" className="lf-hsearch__thumb" /> : <span className="lf-hsearch__thumb"><Box size={14} /></span>, label: p.title, meta: [p.owner, p.category && t(p.category)].filter(Boolean).join(' · ') })) },
     { title: 'Creators', items: data.creators.map((c) => ({ key: `c${c.id}`, href: profileHref(c), icon: <CreatorAvatar c={c} size="sm" />, label: c.displayName, meta: creatorMeta(c, t) })) },
     { title: 'Tags', items: data.tags.map((tag) => ({ key: `t${tag}`, href: searchHref(tag), query: tag, icon: <Hash size={16} />, label: tag })) },
   ] : [

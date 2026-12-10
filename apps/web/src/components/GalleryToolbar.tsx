@@ -5,11 +5,11 @@ import { useT } from '@/lib/i18n';
 // Category · 3D available · Buildable + 정렬. 상태는 URL에 — 공유 · 새로고침해도 같다
 // keep: 필터를 지워도 남길 주소 값 (검색어 · 탭)
 // defaultSort: 주소에 sort가 없을 때의 정렬 (프로필은 Recent)
-export function GalleryToolbar({ categories, total, noun = 'projects', keep, defaultSort = 'recommended' }: { categories: string[]; total: number; noun?: string; keep?: string[]; defaultSort?: 'recommended' | 'recent' }) {
+export function GalleryToolbar({ categories, total, keep, defaultSort = 'recommended' }: { categories: string[]; total: number; keep?: string[]; defaultSort?: 'recommended' | 'recent' }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams(); const t = useT();
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); n.delete('page'); if (v === null || v === '') n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
   const category = sp.get('category') ?? ''; const has3d = sp.get('3d') === '1'; const buildable = sp.get('buildable') === '1'; const sort = sp.get('sort') ?? defaultSort;
-  const applied = [category && { k: 'category', l: category }, has3d && { k: '3d', l: t('3D available') }, buildable && { k: 'buildable', l: t('Buildable') }].filter(Boolean) as { k: string; l: string }[];
+  const applied = [category && { k: 'category', l: t(category) }, has3d && { k: '3d', l: t('3D available') }, buildable && { k: 'buildable', l: t('Buildable') }].filter(Boolean) as { k: string; l: string }[];
   return (
     <div className="lf-toolbar">
       <div className="lf-toolbar__row">
@@ -29,7 +29,7 @@ export function GalleryToolbar({ categories, total, noun = 'projects', keep, def
         </div>
       </div>
       <div className="lf-row lf-row--wrap">
-        <b style={{ fontSize: 14, fontWeight: 500 }}>{t.plural(total, noun.replace(/s$/, ''), noun)}</b>
+        <b style={{ fontSize: 14, fontWeight: 500 }}>{t.plural(total, 'work')}</b>
         {applied.map((a) => <Tag key={a.k} onRemove={() => set(a.k, null)} removeLabel={t('Remove {name}', { name: a.l })}>{a.l}</Tag>)}
         {applied.length > 0 && <Button variant="ghost" size="sm" onClick={() => {
           const n = new URLSearchParams(); for (const k of keep ?? ['q', 'view']) { const v = sp.get(k); if (v) n.set(k, v); }

@@ -80,7 +80,7 @@ export default function ExplorePage() {
                   <div className="lf-scroll-x">{suggested.map((c) => (
                     <div key={c.id} className="lf-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, background: 'var(--color-bg-surface-2)' }}>
                       <Link href={profileHref(c)}><CreatorAvatar c={c} size="lg" /></Link><b style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</b>
-                      <span className="lf-caption">{c.topCategory ?? t('Creator')}</span><FollowButton userId={c.id} following={c.following} />
+                      <span className="lf-caption">{c.topCategory ? t(c.topCategory) : t('Creator')}</span><FollowButton userId={c.id} following={c.following} />
                     </div>))}</div>
                 </section>
               )}
@@ -95,7 +95,7 @@ export default function ExplorePage() {
               {suggested.map((c) => (
                 <div key={c.id} className="lf-row" style={{ gap: 12 }}>
                   <Link href={profileHref(c)}><CreatorAvatar c={c} size="md" /></Link>
-                  <Link href={profileHref(c)} className="lf-grow"><div style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory, t.plural(c.followers, 'follower')].filter(Boolean).join(' · ')}</div></Link>
+                  <Link href={profileHref(c)} className="lf-grow"><div style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory && t(c.topCategory), t.plural(c.followers, 'follower')].filter(Boolean).join(' · ')}</div></Link>
                   <FollowButton userId={c.id} following={c.following} />
                 </div>
               ))}

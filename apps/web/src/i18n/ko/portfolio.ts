@@ -15,7 +15,7 @@ export const portfolio: Catalog = {
   'Move link {n}': '링크 {n} 옮기기', Kind: '종류', Label: '이름',
   // 대표 작품
   'Featured works · {n} of {max}': '대표 작품 · {max}개 중 {n}개', 'Shown first on your profile. Only public works can be featured.': '프로필 맨 앞에 보여요. 전체 공개한 작품만 고를 수 있어요.',
-  'Featured works': '대표 작품', 'Move {title}': '{title} 옮기기', 'Remove {title} from featured': '{title}을(를) 대표 작품에서 빼기', 'Pick a work': '작품 고르기',
+  'Featured works': '대표 작품', 'Move {title}': '{title} 옮기기', 'Remove {title} from featured': '대표 작품에서 빼기: {title}', 'Pick a work': '작품 고르기',
   'Publish a work to feature it on your profile.': '작품을 공개하면 프로필에 대표 작품으로 걸 수 있어요.',
   'Pick a featured work': '대표 작품 고르기', 'Only public works can be featured. {n} of {max} picked.': '전체 공개한 작품만 고를 수 있어요. {max}개 중 {n}개를 골랐어요.',
   'Search your works': '내 작품 검색', 'Your works': '내 작품', 'No works match “{q}”.': '“{q}”에 맞는 작품이 없어요.', 'You haven’t made any works yet.': '아직 만든 작품이 없어요.',

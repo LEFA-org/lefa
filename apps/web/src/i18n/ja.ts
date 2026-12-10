@@ -136,3 +136,7 @@ Object.assign(ja, profileSplit);
 // 作品のライセンス名 (lib/licenses.ts · components/LicenseBadge)
 import { license } from './ja/license';
 Object.assign(ja, license);
+
+// 作品ページのコメント欄の名前を統一 (Feedback)
+import { qaWording } from './ja/qa-wording';
+Object.assign(ja, qaWording);

@@ -93,6 +93,10 @@ export default [
     route('*', 'routes/not-found.tsx'),
   ]),
 
+  // 짐작해서 치는 주소는 진짜 화면(/founding-creators)으로 — Studio 틀 밖에서 바로 보낸다
+  route('studio/founding', 'routes/studio-founding.tsx', { id: 'studio-founding' }),
+  route('studio/founding-creators', 'routes/studio-founding.tsx', { id: 'studio-founding-creators' }),
+
   ...prefix('studio', [
     layout('routes/studio-layout.tsx', [
       index('routes/studio.tsx'),
