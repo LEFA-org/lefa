@@ -157,11 +157,18 @@
 .lf-tools__title, .lf-mlab__title { margin: 0; font-size: 36px; line-height: 44px; font-weight: 600; letter-spacing: -0.01em; }
 .lf-tools__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .lf-tool { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-bg-surface-1); }
-.lf-tool__art { display: grid; place-items: center; height: 340px; padding: 20px; background: var(--color-bg-surface-2); }
+.lf-tool__art { display: grid; place-items: center; min-height: 340px; padding: 20px; background: var(--color-bg-surface-2); }
 .lf-tool__art .lf-mshow { width: 440px; max-width: 100%; height: 300px; }
 .lf-tool__body { display: flex; flex-direction: column; gap: 14px; padding: 28px; }
 .lf-tool__chip { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--color-border-subtle); border-radius: 999px; font-size: 13px; }
 .lf-tool__h { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
+/* 도구가 하나뿐일 때(Media Lab이 꺼진 때): 두 칸 중 한 칸만 차지하지 않고 가로로 펼친다 — 그림 왼쪽, 글 오른쪽 */
+.lf-tools__grid--one { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 901px) {
+  .lf-tools__grid--one .lf-tool { flex-direction: row; }
+  .lf-tools__grid--one .lf-tool__art { flex: 1 1 0; min-width: 0; }
+  .lf-tools__grid--one .lf-tool__body { flex: 1 1 0; min-width: 0; justify-content: center; padding: 40px; }
+}
 .lf-tool__parts { display: flex; flex-direction: column; gap: 10px; width: 420px; max-width: 100%; }
 .lf-tool__parts ul { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--color-bg-surface-1); }
 .lf-tool__parts li { display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--color-border-subtle); font-size: 14px; }
@@ -243,7 +250,7 @@
   .lf-mjob__live, .lf-mjob__empty { height: min(56vh, calc((100cqw - 24px) / var(--ar, 1))); }
   .lf-tools, .lf-mlab { padding-top: 16px; gap: 40px; }
   .lf-tools__title, .lf-mlab__title { font-size: 28px; line-height: 36px; }
-  .lf-tool__art { height: 260px; }
+  .lf-tool__art { min-height: 260px; }
   .lf-tool__art .lf-mshow { transform: scale(.8); transform-origin: center; }
   .lf-tools__founding { flex-direction: column; align-items: flex-start; padding: 20px; }
   .lf-mshow { height: 300px; }

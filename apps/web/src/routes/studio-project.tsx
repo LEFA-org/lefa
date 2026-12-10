@@ -207,7 +207,10 @@ export default function EditProject() {
   const title = now.title ?? p.title;
   const published = p.status === 'published';
   const hasBody = !!draftCover || !!p.current; // 공개하려면 사진(표지)이나 3D 모델 하나
-  const checklist: [string, boolean][] = [[t('A title'), !!title.trim()], [t('A cover photo'), !!draftCover], [t('A category'), !!(now.category ?? p.category)], [t('A 3D model (optional)'), !!p.current]];
+  const hasCategory = !!(now.category ?? p.category);
+  // 3D 모델이 있으면 표지 사진은 없어도 공개된다(위 hasBody) — 그때는 "선택"이라고 쓰고 할 일로 세지 않는다
+  const coverOptional = !draftCover && !!p.current;
+  const checklist: [string, boolean][] = [[t('A title'), !!title.trim()], [t(coverOptional ? 'A cover photo (optional)' : 'A cover photo'), !!draftCover], [t('A category'), hasCategory], [t('A 3D model (optional)'), !!p.current]];
   const liveLinks = externalLinks.filter((l) => !l.hidden);
   // Links 탭 오른쪽 미리보기 (WE04): 고치는 중인 줄 가운데 저장될 수 있는 것 그대로 (숨겨진 것 빼고)
   const draftLinks = linkRows.filter((r) => !r.saved?.hidden && !rowError(r)).map((r) => ({ key: r.key, kind: r.kind, label: r.label.trim() || r.url.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]! }));
@@ -216,7 +219,7 @@ export default function EditProject() {
   for (const k of changed) attention[FIELD_TAB[k] ?? 'overview'] = 'unsaved';
   if (fail?.kind === 'links' || badLinks) attention.links = 'todo';
   if (latest?.status === 'failed') attention.showcase = 'todo';
-  if (!published && checklist.slice(0, 3).some(([, ok]) => !ok)) attention.publish = 'todo';
+  if (!published && (!title.trim() || !hasCategory || !hasBody)) attention.publish = 'todo';
   const panel = (k: TabKey) => ({ role: 'tabpanel', id: `se-panel-${k}`, 'aria-labelledby': `se-tab-${k}`, hidden: tab !== k, className: 'lf-stack lf-se__panel' } as const);
   const card = useMemo(() => ({ id: p.id, title: title || t('Untitled work'), category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
     cover: draftCover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, visibility: p.visibility, updatedAt: p.updatedAt }), [p, draftCover, title, now.category, now.kind, viewer, t]);
@@ -482,7 +485,6 @@ export default function EditProject() {
               {published ? <>
                 <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>{t('Unpublish…')}</ActionButton>
                 {p.visibility === 'unlisted' && <Button variant="secondary" loading={publishing} onClick={() => publish('public')}>{t('Make public')}</Button>}
-                {p.visibility !== 'private' && <ShareButton path={`/projects/${p.id}`} label={t('Copy link')} variant="secondary" />}
               </> : <>
                 <Button variant="primary" loading={publishing} disabled={!rightsOk || !hasBody} onClick={() => publish()}>{t(p.visibility === 'unlisted' ? 'Publish as Link-only' : 'Publish as Public')}</Button>
                 {!hasBody ? <Button variant="secondary" onClick={() => goTab('overview')}>{t('Go to Overview')}</Button> : <LinkButton href={`/projects/${p.id}`}>{t('Preview')}</LinkButton>}

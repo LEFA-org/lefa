@@ -162,6 +162,13 @@ export default {
       const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (over > 1) wide.push(`${path} is ${over}px wider than the screen`);
       if (path === '/founding-creators') await shot(m, 'mobile-public');
+      if (path === '/founding-creators') {
+        // 넓은 화면의 머리글 오른쪽: 실제 Founding Creator가 있으면 그 카드, 없으면 모양 그림 — 비어 있지 않다 (모바일에서는 숨는다)
+        const wideCtx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const wp = await wideCtx.newPage();
+        await wp.goto(base + path, { waitUntil: 'networkidle' });
+        expect(await wp.locator('.lf-land-hero__art .lf-fnd-card').isVisible(), 'the Founding Creators hero has an empty right side');
+        await wideCtx.close();
+      }
     }
     await phone.close();
     expect(!wide.length, wide.join('\n'));

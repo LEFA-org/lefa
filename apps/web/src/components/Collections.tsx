@@ -11,12 +11,13 @@ import type { CollectionSummary } from '@api/lib/collections';
 
 // 컬렉션 (Figma COL01–03, 03-10): 줄 · 새 컬렉션 · 프로젝트를 담는 팝오버
 
+/** 새 컬렉션 버튼은 한 곳에만: 컬렉션이 있으면 제목 줄, 없으면 빈 칸(카드). 둘이 같이 보이지 않는다 */
 export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mine: boolean }) {
   const [creating, setCreating] = useState(false); const t = useT();
   if (!list.length && !mine) return null;
   return (
     <section className="lf-stack lf-colstrip" style={{ gap: 12 }} aria-label={t('Collections')}>
-      <div className="lf-row lf-row--between"><h2 className="lf-h2">{t('Collections')}</h2>{mine && <span className="lf-row" style={{ gap: 4 }}>{list.length > 1 && <CollectionsReorder list={list} />}<Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('New collection')}</Button></span>}</div>
+      <div className="lf-row lf-row--between"><h2 className="lf-h2">{t('Collections')}</h2>{mine && list.length > 0 && <span className="lf-row" style={{ gap: 4 }}>{list.length > 1 && <CollectionsReorder list={list} />}<Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('New collection')}</Button></span>}</div>
       <div className="lf-colstrip__row">
         {list.map((c) => (
           <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard">
@@ -25,7 +26,7 @@ export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mi
               {mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>}</span>
           </Link>
         ))}
-        {mine && <button type="button" className="lf-colcard lf-colcard--new" onClick={() => setCreating(true)}><Plus size={20} aria-hidden /><span>{t('New collection')}</span></button>}
+        {mine && !list.length && <button type="button" className="lf-colcard lf-colcard--new" onClick={() => setCreating(true)}><Plus size={20} aria-hidden /><span>{t('New collection')}</span></button>}
       </div>
       <CollectionDialog open={creating} onOpenChange={setCreating} />
     </section>

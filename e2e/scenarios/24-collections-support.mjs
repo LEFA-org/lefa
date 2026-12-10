@@ -42,6 +42,7 @@ export default {
     // 컬렉션 순서는 Library에서: 둘째를 만들면 앞에 생기고(최근 순) → 순서 바꾸기에서 처음 것을 위로 → 저장 → 다시 열어도 그대로
     await p.goto(`${base}/library`, { waitUntil: 'networkidle' });
     const strip = p.getByRole('region', { name: 'Collections' });
+    expect(await strip.getByRole('button', { name: 'New collection' }).count() === 1, 'a strip with collections shows one "New collection" button (the heading one)');
     await strip.getByRole('button', { name: 'New collection' }).first().click();
     const made = p.getByRole('dialog', { name: 'New collection' });
     await made.getByLabel('Name').fill('Second shelf'); await made.getByRole('button', { name: 'Create' }).click();

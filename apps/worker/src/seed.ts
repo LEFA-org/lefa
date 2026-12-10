@@ -91,7 +91,7 @@ export async function seed(url = process.env.DATABASE_URL) {
   for (const [n, p] of PROJECTS.entries()) {
     const published = new Date(now - (n + 1) * 2.3 * day);
     const [pr] = await db.insert(s.projects).values({ ownerId: ids[p.owner]!, slug: p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: p.title, description: p.description, category: p.category, tags: p.tags,
-      status: 'published', kind: p.kind, coverMediaId: mediaIds[p.photo]!, publishedCoverMediaId: mediaIds[p.photo]!, permissions: PERMS(p.kind), publishedAt: published, createdAt: published, updatedAt: published }).returning();
+      status: 'published', kind: p.kind, coverMediaId: mediaIds[p.photo]!, publishedCoverMediaId: mediaIds[p.photo]!, permissions: PERMS(p.kind), rights: { by: ids[p.owner]!, at: published.toISOString(), via: 'studio' }, publishedAt: published, createdAt: published, updatedAt: published }).returning();
     projectIds[p.title] = pr!.id;
     await db.insert(s.projectMedia).values({ projectId: pr!.id, mediaId: mediaIds[p.photo]!, position: 0 });
     await db.insert(s.projectMediaPublished).values({ projectId: pr!.id, mediaId: mediaIds[p.photo]!, position: 0 });
@@ -152,7 +152,7 @@ export async function seed(url = process.env.DATABASE_URL) {
     for (const [n, m] of SAMPLES.entries()) {
       const at = new Date(now - (n + 1) * 3600_000 * 3);
       const [pr] = await db.insert(s.projects).values({ ownerId: u!.id, slug: m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: m.title, description: `${m.description}\n\nSource: ${m.note}.`, category: m.category, tags: ['sample', '3d'],
-        status: 'published', kind: 'buildable', permissions: { ...PERMS('buildable'), license: m.license }, publishedAt: at, createdAt: at, updatedAt: at }).returning();
+        status: 'published', kind: 'buildable', permissions: { ...PERMS('buildable'), license: m.license }, rights: { by: u!.id, at: at.toISOString(), via: 'studio' }, publishedAt: at, createdAt: at, updatedAt: at }).returning();
       const name = m.file.split('/').pop()!;
       const key = `sources/${pr!.id}/1/${name}`;
       await put(key, await readFile(m.file));

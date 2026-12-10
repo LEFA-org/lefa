@@ -12,7 +12,7 @@ export function Delta({ n, prev, days, long, first }: { n: number; prev: number 
   const t = useT();
   if (prev === null) return <span className="lf-an-delta">{t.ctx('New', 'analytics')}</span>;
   if (prev === 0 && !long) return <span className="lf-an-delta">{n > 0 ? t.ctx('New', 'analytics') : '—'}</span>;
-  if (prev === 0) return <span className="lf-an-delta">{n > 0 && first ? t('Nothing to compare yet — first view {date}', { date: day(t, first) }) : t('Nothing to compare yet')}</span>;
+  if (prev === 0) return <span className="lf-an-delta">{n > 0 && first ? t('Nothing to compare yet — first view {date}', { date: nb(day(t, first)) }) : t('Nothing to compare yet')}</span>;
   if (n < 10 && prev < 10) return <span className="lf-an-delta">{long ? t('{n} in the {days} days before', { n: prev, days }) : t('was {n}', { n: prev })}</span>;
   const pct = Math.round(((n - prev) / prev) * 100);
   const dir = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
@@ -26,6 +26,8 @@ export function Delta({ n, prev, days, long, first }: { n: number; prev: number 
   );
 }
 
+/** 날짜는 문장 속에서 줄 끝에 걸려 둘로 갈라지지 않게 — 공백을 줄바꿈 없는 공백으로 */
+export const nb = (s: string) => s.replace(/ /g, '\u00a0');
 export const day = (t: T, d: string, year?: boolean) => t.date(`${d}T00:00:00Z`, { month: 'short', day: 'numeric', year: year ? 'numeric' : undefined, timeZone: 'UTC' });
 
 /**

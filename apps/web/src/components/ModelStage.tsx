@@ -10,6 +10,7 @@ import { addAnnotation, type AnnotationResult } from '@/actions/annotations';
 import { editComment } from '@/actions/comments';
 import { saveSnapshot } from '@/actions/studio';
 import { type StagePin, type Vec3 } from '@api/lib/view';
+import { countKinds } from '@api/lib/parts/kinds';
 import { useT } from '@/lib/i18n';
 import { EdgesControl, ownerNote, useEdgeChoice } from './EdgesControl';
 import { useLoginPrompt } from './LoginPrompt';
@@ -333,6 +334,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   useEffect(() => { if (activePin !== null || mode !== 'rotate' || panel || hit) spin(false); }, [activePin, mode, panel, hit, spin]);
   const stopOnTouch = (e: React.SyntheticEvent) => { if (spinning && !(e.target as Element).closest?.('[data-spin]')) spin(false); };
 
+  const kinds = pkg ? countKinds(pkg.parts) : 0; // 부품 목록과 같은 단위(번호 + 색)로 센다
   const loadingOrFailed = !pkg;
   return (
     <div ref={wrap} className="lf-stage" data-fullscreen={fullscreen || undefined} data-mode={mode} data-bg={background} data-edges={pkg ? edgesShown.mode : undefined} data-quality={pkg ? quality.effective : undefined} style={STAGE_BG[background] ? { background: STAGE_BG[background] } : undefined} onPointerDownCapture={stopOnTouch} onKeyDownCapture={stopOnTouch}>
@@ -425,7 +427,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
         </div>
       )}
       {pkg && !readOnly && <div className="lf-stage__hint">{t(mode === 'comment' ? HINT.attach : canAnnotate ? HINT.comment : HINT.see)}</div>}
-      {pkg && <div className="lf-stage__meta">{t.plural(pkg.manifest.counts.instances, 'part')} · {t('{n} unique', { n: t.num(pkg.manifest.counts.unique_parts) })}{balance ? ` · ${t(BALANCE[balance.grade])}` : ''}</div>}
+      {pkg && <div className="lf-stage__meta">{t.plural(pkg.parts.instances.length, 'piece')} · {t('{n} different parts', { n: t.num(kinds) })}{balance ? ` · ${t(BALANCE[balance.grade])}` : ''}</div>}
 
       {showDiff && pkg?.diff && (
         <div className="lf-stage__legend" aria-label={t('Changes since the last version')}>
