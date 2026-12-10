@@ -285,6 +285,36 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       expect((await row(id)).template).toBe('technical_showcase_light');
     });
 
+    it('a new Satisfying Build or Cinematic Reveal reads the model: two or more sub-models build by sub-model from outside, one or none part by part from above', async () => {
+      // 작품 버전 패키지(실제 seedOf → directorModelOf 경로가 읽는 parts.json · manifest.json): 4 × 4 브릭 두 층, subs = 부품마다의 서브모델
+      const { put } = await import('../src/lib/storage');
+      const [rev] = await db.select().from(t.revisions).where(o.eq(t.revisions.projectId, workId));
+      const pack = async (subs: (number | null)[]) => {
+        const instances = subs.map((sub, i) => ({ id: String(i + 1), part: 0, color: 4, step: Math.floor(i / 8), submodel: sub,
+          transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (i % 4) * 16 - 24, Math.floor(i / 16) * 9.6, (Math.floor(i / 4) % 4) * 16 - 24, 1] }));
+        const parts = { parts: [{ designation: '3001', name: 'Brick 2 x 4', category: 'Brick' }], colors: [{ code: 4, name: 'Red', rgb: '#c91a09' }], instances,
+          submodels: [{ id: 0, name: 'main.ldr' }, { id: 1, name: 'Left wing' }, { id: 2, name: 'Right wing' }] };
+        await put(`${rev!.packageKey}/parts.json`, new TextEncoder().encode(JSON.stringify(parts)));
+        await put(`${rev!.packageKey}/manifest.json`, new TextEncoder().encode(JSON.stringify({ model: { bounds: { min: [-32, 0, -32], max: [32, 28.8, 32] } } })));
+      };
+      const first = async (template: string) => {
+        const { id } = await create(who.a);
+        await db.update(t.mediaProjects).set({ template }).where(o.eq(t.mediaProjects.id, id));
+        const s = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+        expect(s.templateSlug).toBe(template.replace(/_/g, '-'));
+        return s.scenes.flatMap((sc) => sc.animationTracks).find((a) => a.kind === 'assemble')!;
+      };
+      await pack(Array.from({ length: 32 }, (_, i) => (i % 4 < 2 ? 1 : 2)));
+      for (const template of ['satisfying_build', 'cinematic_reveal']) expect(await first(template)).toMatchObject({ order: 'build-step', unit: 'submodel', direction: 'outward' });
+      await pack(Array.from({ length: 32 }, () => 0));
+      for (const template of ['satisfying_build', 'cinematic_reveal']) expect(await first(template)).toMatchObject({ unit: 'part', direction: 'above' });
+      await pack(Array.from({ length: 32 }, () => null));
+      expect(await first('satisfying_build')).toMatchObject({ unit: 'part', direction: 'above' });
+      // 패키지를 읽지 못하면(파일 없음) 예전처럼
+      await put(`${rev!.packageKey}/manifest.json`, new TextEncoder().encode('{}'));
+      expect(await first('satisfying_build')).toMatchObject({ unit: 'part', direction: 'above' });
+    });
+
     it('rename from the editor: flush, rename on the saved revision, then the next save goes on the new one (no conflict)', async () => {
       const { id } = await create(who.a);
       const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
