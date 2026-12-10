@@ -16,6 +16,7 @@ import type { MediaFit } from './schema';
 import { lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
+import { DIRECTION_CONFIG } from '../media-direction-config';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -98,7 +99,23 @@ export function seededUnit(seed: number, key: string): number {
 }
 
 // ── 모델 애니메이션 ──
-type Unit = { key: string; ids: string[]; center: Vec3 | null; step: number; low: number };
+/**
+ * 부품이 든 서브모델 (오름차순). parts.json의 instances[].submodel은 그 부품을 바로 가진 서브모델이다 — 중첩된 서브모델(집 안의 창문 조립품)도 따로 센다.
+ * 부모 정보는 없다 (parts.json submodels는 평탄한 목록)
+ */
+export function submodelsInUse(model: Pick<ModelInfo, 'instances'>): number[] {
+  return [...new Set(model.instances.map((i) => i.submodel).filter((x): x is number => typeof x === 'number'))].sort((a, b) => a - b);
+}
+/**
+ * 템플릿 조립의 단위 · 방향 기본값: 서브모델이 둘 이상이면 서브모델 단위로 바깥에서 날아와 붙고(director modelFacts의 "둘 이상" 규칙과 같은 문턱),
+ * 아니면 예전처럼 부품이 위에서 떨어진다. 모델 정보가 없으면 예전 그대로
+ */
+export function assemblyMotionOf(model: Pick<ModelInfo, 'instances'> | null | undefined): Pick<AnimationTrack, 'unit' | 'direction'> {
+  return model && submodelsInUse(model).length >= 2 ? { unit: 'submodel', direction: 'outward' } : { unit: 'part', direction: 'above' };
+}
+
+/** sub = 그 단위의 서브모델 (서브모델별 방향을 찾는 열쇠). 부품 단위면 그 부품의 서브모델. covers = 부품 자리의 가로(x · z) 범위에 모델 가운데가 든다 */
+type Unit = { key: string; ids: string[]; center: Vec3 | null; step: number; low: number; sub: number | null; covers: boolean };
 type Plan = { units: Unit[]; rank: Map<string, number>; source: AnimationOrder; targetCount: number };
 const plans = new WeakMap<ModelInfo, Map<string, Plan>>();
 
@@ -134,6 +151,7 @@ function planFor(model: ModelInfo, a: AnimationTrack): Plan {
   const hit = byModel.get(key); if (hit) return hit;
   const targets = resolveTargets(model, a.targetIds);
   const groups = new Map<string, ModelInstanceInfo[]>();
+  const mc = boundsSphere(model.bounds).center;
   for (const i of targets) {
     const k = a.unit === 'submodel' && i.submodel != null ? `submodel:${i.submodel}` : i.id;
     const g = groups.get(k); if (g) g.push(i); else groups.set(k, [i]);
@@ -142,23 +160,44 @@ function planFor(model: ModelInfo, a: AnimationTrack): Plan {
     const ps = list.map(position).filter((p): p is Vec3 => !!p);
     const center = ps.length ? scale(ps.reduce((s, p) => add(s, p), [0, 0, 0] as Vec3), 1 / ps.length) : null;
     const steps = list.map((i) => i.step).filter((s): s is number => typeof s === 'number');
-    return { key: k, ids: list.map((i) => i.id), center, step: steps.length ? Math.min(...steps) : Infinity, low: ps.length ? Math.min(...ps.map((p) => p[1])) : 0 };
+    const covers = ps.length > 1 && [0, 2].every((x) => Math.min(...ps.map((p) => p[x]!)) <= mc[x]! && Math.max(...ps.map((p) => p[x]!)) >= mc[x]!);
+    return { key: k, ids: list.map((i) => i.id), center, step: steps.length ? Math.min(...steps) : Infinity, low: ps.length ? Math.min(...ps.map((p) => p[1])) : 0, sub: list[0]!.submodel ?? null, covers };
   });
   let source: AnimationOrder = 'seeded';
   if (a.order === 'build-step' && units.some((u) => u.step !== Infinity)) source = 'build-step';
   if (a.order === 'bottom-up' && units.some((u) => u.center)) source = 'bottom-up';
-  const r = (u: Unit) => seededUnit(a.seed, u.key);
-  units.sort((x, y) => (source === 'build-step' ? x.step - y.step : source === 'bottom-up' ? x.low - y.low : 0) || r(x) - r(y) || (x.key < y.key ? -1 : 1));
+  // 서브모델 단위: 서브모델 사이는 첫 단계 → 같으면 아래 → 위, 서브모델 안의 부품도 단계 → 아래 → 위 (조립은 그 순서로 하나씩 붙는다 — applyTrack)
+  const grouped = a.unit === 'submodel';
+  const byOrder = (x: { key: string; step: number; low: number }, y: { key: string; step: number; low: number }) =>
+    (source === 'build-step' ? x.step - y.step : source === 'bottom-up' ? x.low - y.low : 0) || (grouped && source === 'build-step' ? x.low - y.low : 0)
+    || seededUnit(a.seed, x.key) - seededUnit(a.seed, y.key) || (x.key < y.key ? -1 : 1);
+  units.sort(byOrder);
+  if (grouped) for (const u of units) {
+    if (u.ids.length < 2) continue;
+    const list = groups.get(u.key)!.map((i) => ({ key: i.id, step: i.step ?? Infinity, low: position(i)?.[1] ?? 0 }));
+    u.ids = list.sort(byOrder).map((x) => x.key);
+  }
   const plan: Plan = { units, rank: new Map(units.map((u, i) => [u.key, i])), source, targetCount: targets.length };
   byModel.set(key, plan);
   return plan;
 }
 
 const DIRS: Record<Exclude<AnimationTrack['direction'], 'outward'>, Vec3> = { above: [0, 1, 0], below: [0, -1, 0], left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1] };
-function unitDir(a: AnimationTrack, u: Unit, modelCenter: Vec3): Vec3 {
-  if (a.direction !== 'outward') return DIRS[a.direction];
+/**
+ * 그 단위가 오는 쪽: 서브모델별 방향(directions['submodel:<n>'])이 있으면 그것, 없으면 트랙 방향. outward = 모델 가운데 → 단위 가운데.
+ * 서브모델 단위 조립의 outward는 "제자리 쪽에서 날아와 붙는다": 아래에서는 오지 않고(바닥을 뚫고 올라오지 않게 — 낮은 것은 옆에서),
+ * 모델 가운데를 덮는 몸체(집 · 몸통 — 부품 자리의 가로 범위에 모델 가운데가 든 것)는 위에서 온다
+ */
+function unitDir(a: AnimationTrack, u: Unit, center: Vec3): Vec3 {
+  const dir = (u.sub !== null ? a.directions?.[`submodel:${u.sub}`] : undefined) ?? a.direction;
+  if (dir !== 'outward') return DIRS[dir];
   if (!u.center) return DIRS.above;
-  const d = normalize(sub(u.center, modelCenter));
+  const v = sub(u.center, center);
+  if (a.kind === 'assemble' && a.unit === 'submodel') {
+    if (u.covers) return DIRS.above;
+    v[1] = Math.max(0, v[1]);
+  }
+  const d = normalize(v);
   return d[0] === 0 && d[1] === 0 && d[2] === 0 ? DIRS.above : d;
 }
 
@@ -276,15 +315,25 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc
     a.spinDeg && amount > 0 ? quatFromAxisAngle([0, 1, 0], ((seededUnit(a.seed + 1, u.key) < 0.5 ? -1 : 1) * a.spinDeg * amount * Math.PI) / 180) : null;
   if (a.kind === 'assemble') {
     if (p >= 1) { out.assembled = 1; return; }
-    const fall = n === 1 ? 1 : 0.25;
-    let placed = 0;
+    // 서브모델 단위: 부품이 하나씩 붙되 한 서브모델의 부품이 이어서 (서브모델이 한 덩어리로 차례로 들어온다) · 서브모델마다 제 방향에서.
+    // 자리 = 계획 순서의 부품 번호 — 부품이 많은 서브모델이 그만큼 오래 들어오고, 앞 서브모델의 끝과 다음 서브모델의 처음이 fall만큼 겹친다
+    const stream = a.unit === 'submodel';
+    const slots = stream ? plan.targetCount : n;
+    const F = DIRECTION_CONFIG.assembly.fall;
+    const fall = slots === 1 ? 1 : stream ? F.submodel : F.part;
+    let placed = 0; let at = 0;
     for (const u of plan.units) {
-      const start = n === 1 ? 0 : (plan.rank.get(u.key)! / (n - 1)) * (1 - fall);
-      const q = (p - start) / fall;
-      if (p < 0 || q < 0) { move(acc, u.ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
-      if (q >= 1) { placed += u.ids.length; continue; }
-      const left = 1 - ease(a.easing, q);
-      move(acc, u.ids, scale(unitDir(a, u, center), dist * left), spin(u, left), true);
+      let dir: Vec3 | null = null;
+      for (const ids of stream ? u.ids.map((id) => [id]) : [u.ids]) {
+        const k = stream ? at++ : plan.rank.get(u.key)!;
+        const start = slots === 1 ? 0 : (k / (slots - 1)) * (1 - fall);
+        const q = (p - start) / fall;
+        if (p < 0 || q < 0) { move(acc, ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
+        if (q >= 1) { placed += ids.length; continue; }
+        const left = 1 - ease(a.easing, q);
+        dir ??= unitDir(a, u, center);
+        move(acc, ids, scale(dir, dist * left), spin(u, left), true);
+      }
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
     return;

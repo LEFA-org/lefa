@@ -5,6 +5,7 @@ import { applyStyle, styleOf } from './style';
 import { ASSEMBLY_SCENE, MONTAGE_NAME, assemblyScenes, findTemplate, visualBuildOf, type MediaTemplateSlug } from './templates';
 import { layoutScenes, sortedScenes, type ProjectSnapshot, type Scene } from './schema';
 import type { OpResult } from './ops';
+import type { ModelInfo } from './evaluate';
 
 /** 조립 장면 자리: 템플릿 조립 장면(scene-<n>)과 그 몽타주 컷(scene-<n>-m2 …)이 이어진 것. 없으면(지웠거나 템플릿이 다르면) null */
 export function assemblyRegion(s: ProjectSnapshot): { slug: MediaTemplateSlug; id: string; scenes: Scene[] } | null {
@@ -20,8 +21,8 @@ export function assemblyRegion(s: ProjectSnapshot): { slug: MediaTemplateSlug; i
 /** 스위치를 보일지: 조립 장면이 있는 템플릿이고 실제 단계가 없는 모델 */
 export const canSetVisualBuild = (s: ProjectSnapshot, hasBuildSteps: boolean) => !hasBuildSteps && !!assemblyRegion(s);
 
-/** 켜기 · 끄기 (스타일이 있으면 벗기고 바꾼 뒤 다시 입힌다 — 템플릿 바꾸기와 같은 방법) */
-export function setVisualBuild(s: ProjectSnapshot, on: boolean, o: { hasBuildSteps?: boolean } = {}): OpResult {
+/** 켜기 · 끄기 (스타일이 있으면 벗기고 바꾼 뒤 다시 입힌다 — 템플릿 바꾸기와 같은 방법). model이 있으면 서브모델이 둘 이상일 때 서브모델 단위로 쌓는다 */
+export function setVisualBuild(s: ProjectSnapshot, on: boolean, o: { hasBuildSteps?: boolean; model?: ModelInfo | null } = {}): OpResult {
   if (o.hasBuildSteps) return { ok: true, snapshot: s };
   if (visualBuildOf(s) === on) return { ok: true, snapshot: s };
   const style = styleOf(s);
@@ -34,7 +35,7 @@ export function setVisualBuild(s: ProjectSnapshot, on: boolean, o: { hasBuildSte
   const name = first.name === templateName || first.name === MONTAGE_NAME ? (on ? templateName : MONTAGE_NAME) : first.name;
   const seed = first.animationTracks[0]?.seed ?? 42;
   const built = assemblyScenes({ slug: region.slug, id: region.id, name, startFrame: first.startFrame, durationFrames: total, fps: x.fps, modelId: first.assetRefs[0]!,
-    environment: first.environment, seed, hasBuildSteps: false, visualBuild: on }).map((sc, i) => (i ? sc : { ...sc, name }));
+    environment: first.environment, seed, hasBuildSteps: false, visualBuild: on, model: o.model ?? null }).map((sc, i) => (i ? sc : { ...sc, name }));
   const gone = new Set(region.scenes.map((sc) => sc.id));
   const rest = sortedScenes(x.scenes);
   const at = rest.findIndex((sc) => sc.id === first.id);

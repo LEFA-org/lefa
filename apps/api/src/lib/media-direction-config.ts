@@ -22,6 +22,11 @@ export const DIRECTION_CONFIG = {
   explodeFit: 0.35,
   /** 글자-모델 겹침 점검: 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 경고. TBD */
   overlap: { samplesPerScene: 8, minFraction: 0.02 },
+  /**
+   * 조립 애니메이션 (evaluate.ts): fall = 부품 하나가 날아와 붙는 시간 (트랙 길이에 대한 비율). part = 부품 단위(예전 값 그대로),
+   * submodel = 서브모델 단위 — 서브모델이 차례로 들어오고 그 안의 부품이 이어서 붙는다. 짧게 둬서 앞뒤 서브모델이 조금만 겹친다. TBD
+   */
+  assembly: { fall: { part: 0.25, submodel: 0.15 } },
 } as const;
 
 // ── 스타일 (계획 3.3, 문서 4장): 목적(템플릿)과 따로, 조명 · 배경 · 글자 · 카메라 · 컷 리듬을 함께 바꾸는 규칙 세트. 이름 · 설명 · 적용은 media-scene/style.ts

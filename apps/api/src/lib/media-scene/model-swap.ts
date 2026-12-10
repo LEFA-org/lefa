@@ -48,12 +48,20 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
   const remapTrack = (sc: Scene, a: AnimationTrack): AnimationTrack | null => {
     const deadTargets = a.targetIds.filter((x) => !alive(x));
     const deadKeys = a.keyframes.filter((k) => !alive(k.targetId));
-    if (!deadTargets.length && !deadKeys.length) return a;
+    // 서브모델별 방향 (directions): 새 모델에 없는 서브모델의 것은 뺀다 — 빠지는 서브모델도 목록에 보인다
+    const deadDirs = Object.keys(a.directions ?? {}).filter((k) => !alive(k));
+    if (!deadTargets.length && !deadKeys.length && !deadDirs.length) return a;
     const targetIds = a.targetIds.filter(alive); const keyframes = a.keyframes.filter((k) => alive(k.targetId));
     // 대상이 있던 것이 다 없어지면 (빈 대상 = 모델 전체가 되니) 통째로, 키프레임만으로 움직이던 것이 키프레임을 다 잃어도 통째로
     const whole = (a.targetIds.length > 0 && !targetIds.length) || (a.keyframes.length > 0 && !keyframes.length);
-    removed.push({ kind: 'animation', id: a.id, name: a.name, sceneId: sc.id, sceneName: sc.name, targets: [...new Set([...deadTargets, ...deadKeys.map((k) => k.targetId)])], whole });
-    return whole ? null : { ...a, targetIds, keyframes };
+    removed.push({ kind: 'animation', id: a.id, name: a.name, sceneId: sc.id, sceneName: sc.name, targets: [...new Set([...deadTargets, ...deadKeys.map((k) => k.targetId), ...deadDirs])], whole });
+    if (whole) return null;
+    const next: AnimationTrack = { ...a, targetIds, keyframes };
+    if (deadDirs.length) {
+      const directions = Object.fromEntries(Object.entries(a.directions!).filter(([k]) => alive(k)));
+      if (Object.keys(directions).length) next.directions = directions; else delete next.directions;
+    }
+    return next;
   };
 
   const scenes = s.scenes.map((sc) => {
