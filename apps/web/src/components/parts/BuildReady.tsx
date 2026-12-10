@@ -13,14 +13,7 @@ import '@/styles/plan.css';
 // 값은 이미 저장된 시세로만 — 화면을 여는 것이 BrickLink를 부르지 않는다. 값을 모르는 부품은 0이 아니라 "값을 모른다"고 쓴다
 export function BuildReady({ projectId, revisionId, ready, signedIn }: { projectId: string; revisionId: string; ready: Ready | null; signedIn: boolean }) {
   const t = useT();
-  if (!signedIn) return (
-    <section className="lf-panel lf-ready" aria-label={t('Build ready')}>
-      <div className="lf-ready__head">
-        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">{t('Build ready')}</h2><p className="lf-caption">{t('Log in to see how many of these parts you own, what is missing, and about what the rest would cost.')}</p></div>
-        <LinkButton href={`/login?next=${encodeURIComponent(`/projects/${projectId}?tab=parts`)}`}>{t('Log in')}</LinkButton>
-      </div>
-    </section>
-  );
+  if (!signedIn) return null; // 로그인 안내는 위 "Build this" 카드 하나가 맡는다 (같은 "Log in" 카드가 둘 쌓이지 않게)
   if (!ready) return null;
   const r = ready; const b = r.buy;
   const instructions = [r.instructions.pdf && 'PDF', r.instructions.steps > 0 && t('{steps} in 3D', { steps: t.plural(r.instructions.steps, 'step') })].filter(Boolean).join(' + ');

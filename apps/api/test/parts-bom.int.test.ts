@@ -56,6 +56,15 @@ describe.skipIf(!url)('BOM totals match the model', () => {
     // 같은 부품 · 같은 색끼리 묶인다: 3001 빨강 6 · 3001 파랑 2 · 3001 본색 2 · 3023b 빨강 3 · 3004 색 999 한 개
     expect(b.lines.map((l) => [l.designation, l.color.code, l.count]).sort()).toEqual([['3001', 1, 2], ['3001', 16, 2], ['3001', 4, 6], ['3004', 999, 1], ['3023b', 4, 3]].sort());
   });
+  it('“different parts” is one number everywhere: part number + colour — the viewer caption, the work page table and the Studio list agree', async () => {
+    const { countKinds } = await import('../src/lib/parts/kinds'); const { partsEditor } = await import('../src/lib/queries/part-checks');
+    const b = (await bom(revision))!;
+    const distinctNumbers = new Set(fixture.instances.map((i) => i.part)).size; // 3 — the old viewer number (manifest.counts.unique_parts), which does not split colours
+    expect(distinctNumbers).toBe(3);
+    expect(countKinds(fixture)).toBe(5); // viewer caption (ModelStage)
+    expect(b.lines.length).toBe(5); // work page table + Parts tab (project loader: specs.kinds, counts.parts)
+    expect((await partsEditor(owner.id, project, revision))?.unique).toBe(5); // Studio Parts list
+  });
   it('a colour the file doesn’t define is kept as its own line, named by its code — never merged into another colour or dropped', async () => {
     const line = (await bom(revision))!.lines.find((l) => l.color.code === 999)!;
     expect(line).toMatchObject({ designation: '3004', count: 1, color: { name: 'Colour 999', rgb: '#888888' } });

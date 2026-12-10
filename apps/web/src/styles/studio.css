@@ -380,7 +380,7 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 .lf-se__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .lf-se__kpi { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
 .lf-se__parts td .lf-caption { display: block; }
-.lf-se__swatch { width: 20px; height: 20px; flex: none; border-radius: 4px; border: 1px solid var(--color-border-subtle); }
+.lf-se__swatch { width: 20px; height: 20px; flex: none; border-radius: 4px; border: 1px solid var(--lf-swatch-edge); }
 /* Links (WE04) */
 .lf-se__elsewhere { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 10px; background: var(--color-bg-surface-2); font-size: 14px; }
 /* Publish (WE05) */

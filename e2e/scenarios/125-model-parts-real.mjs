@@ -1,5 +1,5 @@
 // 진짜 변환 · 부품 목록 (P1): 실제 LDraw 파일(.mpd, 부분 모델 두 겹 · 본색 16 이어받기)을 화면에서 올린다 → 워커가 진짜 litor-pack으로 변환한다(가짜 없음) →
-// 3D 뷰어가 뜨고 "29 parts · 6 unique"를 보이며 부품을 누르면 그 부품의 개수가 나온다 → 부품 목록(공개 · 편집기)의 부품 · 색 · 개수가 파일에서 따로 센 값과 같다 →
+// 3D 뷰어가 뜨고 "29 pieces · 9 different parts"(부품 번호 + 색 단위, 부품 목록 줄 수와 같다)를 보이며 부품을 누르면 그 부품의 개수가 나온다 → 부품 목록(공개 · 편집기)의 부품 · 색 · 개수가 파일에서 따로 센 값과 같다 →
 // 내보내기(parts.json · Wanted List XML · CSV)도 같다 → 이 구간에 콘솔 오류가 없다.
 // 정답은 앱이 아니라 e2e/fixtures/parts-real.mpd에서 이 파일의 센 코드(countFixture)와 손으로 센 값(HAND)으로 구한다. 둘이 다르면 고정 파일이 잘못된 것이다.
 import { readFileSync } from 'node:fs';
@@ -74,7 +74,7 @@ export default {
     const meta = p.locator('.lf-stage__meta');
     await meta.waitFor({ timeout: 30000 });
     const metaText = (await meta.innerText()).replace(/\s+/g, ' ');
-    expect(/^29 parts · 6 unique/.test(metaText), `the viewer says “${metaText}”, expected 29 parts · 6 unique`);
+    expect(new RegExp(`^${TOTAL} pieces · ${want.size} different parts`).test(metaText), `the viewer says “${metaText}”, expected ${TOTAL} pieces · ${want.size} different parts`);
     await p.locator('.lf-stage__canvas').scrollIntoViewIfNeeded();
     const box = await p.locator('.lf-stage__canvas').boundingBox();
     const clicked = new Set();
