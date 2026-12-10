@@ -32,7 +32,7 @@ const hasModelScene = (s: ProjectSnapshot) => s.scenes.some((sc) => sc.kind === 
  * 바꾸면 미리보기를 그 자리 처음으로 + 되돌리기 토스트. 단계가 있는 파일 · 조립 장면이 없는 템플릿에는 보이지 않는다
  */
 export function VisualBuild() {
-  const { t, s, p, edit, play, ed } = useShellContext();
+  const { t, s, p, edit, play, ed, modelInfo } = useShellContext();
   const { toast } = useToast();
   if (!p.model || !canSetVisualBuild(s, !!p.model.steps)) return null;
   const on = visualBuildOf(s);
@@ -40,7 +40,7 @@ export function VisualBuild() {
     <div className="lf-stack lf-mq-visual" style={{ gap: 4 }}>
       <Switch label={t('Show a visual build (not the real order)')} checked={on} aria-describedby="mq-visual-why" data-testid="visual-build" onChange={(e) => {
         const next = e.currentTarget.checked;
-        edit((x) => setVisualBuild(x, next));
+        edit((x) => setVisualBuild(x, next, { model: modelInfo }));
         const at = assemblyRegion(s)?.scenes[0]; if (at) play.seek(at.startFrame);
         toast({ title: next ? t('Visual build on') : t('Visual build off'), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
       }} />

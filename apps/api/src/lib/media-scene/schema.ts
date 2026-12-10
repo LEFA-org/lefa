@@ -100,6 +100,8 @@ export const ANIMATION_ORDERS = ['build-step', 'seeded', 'bottom-up'] as const;
 export type AnimationOrder = (typeof ANIMATION_ORDERS)[number];
 export const ANIMATION_DIRECTIONS = ['above', 'below', 'left', 'right', 'front', 'back', 'outward'] as const;
 export type AnimationDirection = (typeof ANIMATION_DIRECTIONS)[number];
+/** 서브모델을 가리키는 대상 · 열쇠 'submodel:<n>' */
+export const SUBMODEL_KEY = /^submodel:(0|[1-9]\d{0,8})$/;
 /**
  * 모델 애니메이션 (ML-014 · 015 · 016). frame은 장면 로컬. targetIds가 비면 모델 전체 — 인스턴스 id 또는 'submodel:<n>'.
  * 트랙이 끝나는 프레임(start + duration - 1)과 그 뒤에는 언제나 원래 transform이다
@@ -110,6 +112,11 @@ export type AnimationTrack = {
   targetIds: string[];
   order: AnimationOrder; unit: 'part' | 'submodel';
   direction: AnimationDirection; distanceStuds: number;
+  /**
+   * 서브모델별 방향 (판을 올리지 않고 더한 선택 필드): 열쇠 'submodel:<n>' → 그 서브모델의 부품이 오는 · 가는 쪽. 없는 서브모델은 direction을 따른다.
+   * 없으면 예전 장면 그대로 (evaluate unitDir)
+   */
+  directions?: Record<string, AnimationDirection>;
   /**
    * 템플릿이 넣는 선택 필드 (판을 올리지 않고 더함): 움직이는 거리를 모델 상자 대각선의 이 비율까지로 줄인다 — 작은 모델이 분해 장면에서 점이 되지 않게.
    * 없으면 distanceStuds 그대로 (예전 장면). 사람이 거리를 고치면 빠진다 (motion-edit)
@@ -366,6 +373,10 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (c.arr(`${q}.targetIds`, a.targetIds)) a.targetIds.forEach((x, j) => c.str(`${q}.targetIds[${j}]`, x, true));
     c.oneOf(`${q}.order`, a.order, ANIMATION_ORDERS); c.oneOf(`${q}.unit`, a.unit, ['part', 'submodel'] as const);
     c.oneOf(`${q}.direction`, a.direction, ANIMATION_DIRECTIONS); c.num(`${q}.distanceStuds`, a.distanceStuds, { min: 0, max: 1000 });
+    if (a.directions !== undefined && c.obj(`${q}.directions`, a.directions)) for (const [k, d] of Object.entries(a.directions)) {
+      if (!SUBMODEL_KEY.test(k)) c.err(`${q}.directions`, 'type', `expected submodel:<n> keys, got ${k.slice(0, 40)}`);
+      c.oneOf(`${q}.directions.${k.slice(0, 40)}`, d, ANIMATION_DIRECTIONS);
+    }
     if (a.distanceFit !== undefined) c.num(`${q}.distanceFit`, a.distanceFit, { min: 0.01, max: 4 });
     c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
     c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);

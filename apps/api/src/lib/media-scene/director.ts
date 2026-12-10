@@ -9,7 +9,7 @@ import { capMood, protectInfo, protectLast } from './ending';
 import { boundsSphere, cameraAt, cameraPresetKeyframes, length, sub } from './camera';
 import { heroAzimuth, normalizeYaw } from './direction';
 import type { DirectorShot, DirectorSpot, ShotBinding, ShotCheck, ShotIntent, ShotMotion, ShotSlot, ShotYaw } from './director-data';
-import type { ModelInfo, ModelInstanceInfo } from './evaluate';
+import { assemblyMotionOf, submodelsInUse, type ModelInfo, type ModelInstanceInfo } from './evaluate';
 import { createAnimationTrack, createScene, setSceneDuration, uniqueId, type OpResult } from './ops';
 import {
   DEFAULT_CAMERA_OPTIONS, layoutScenes, minSceneFrames, secondsToFrames, sortedScenes,
@@ -40,6 +40,8 @@ export type ModelFacts = {
   steps: number[];
   /** 디테일 후보 (점수 높은 순) · 어디서 묶었는지 */
   groups: DetailGroup[]; source: 'submodel' | 'step' | 'none';
+  /** 조립 장면의 단위 · 방향 기본값 (evaluate assemblyMotionOf — 서브모델이 둘 이상이면 서브모델 단위 · 바깥쪽) */
+  assembly: Pick<AnimationTrack, 'unit' | 'direction'>;
 };
 
 const posOf = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
@@ -69,6 +71,18 @@ export function spotName(raw: string, all: readonly string[] = []): string | nul
   s = s.replace(/(?<=\p{L})[-_](?=\p{L})/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!s || /^main$/i.test(s)) return null;
   return (s[0]!.toUpperCase() + s.slice(1)).slice(0, 120);
+}
+
+/**
+ * 부품이 든 서브모델과 사람이 읽는 이름 (spotName — 머리 "10267 - " · 확장자를 뗀 것, 이름이 없거나 main이면 null → 화면은 "Sub-model n").
+ * key = 대상 · 서브모델별 방향(AnimationTrack.directions)의 열쇠. parts = 바로 가진 부품 수 (중첩된 서브모델은 따로 — evaluate submodelsInUse)
+ */
+export function submodelChoices(model: Pick<ModelInfo, 'instances' | 'submodels'>): { id: number; key: string; name: string | null; parts: number }[] {
+  const all = (model.submodels ?? []).map((x) => x.name);
+  const nameOf = new Map((model.submodels ?? []).map((x) => [x.id, x.name]));
+  const count = new Map<number, number>();
+  for (const i of model.instances) if (typeof i.submodel === 'number') count.set(i.submodel, (count.get(i.submodel) ?? 0) + 1);
+  return submodelsInUse(model).map((id) => ({ id, key: `submodel:${id}`, name: spotName(nameOf.get(id) ?? '', all), parts: count.get(id) ?? 0 }));
 }
 
 export const groupKey = (targetIds: readonly string[]) => targetIds.join(',');
@@ -139,7 +153,7 @@ export function modelFacts(model: ModelInfo | null | undefined, o: { partCount?:
   if (!model) return null;
   // 모델 정보마다 한 번 (템플릿 바꾸기 · 썸네일이 같은 모델로 여러 번 만든다 — 모델 정보는 바뀌지 않는다, evaluate의 캐시와 같다)
   let f = factsCache.get(model); if (!f) { f = computeFacts(model); factsCache.set(model, f); }
-  return { bounds: f.bounds, partCount: o.partCount ?? (model.instances.length || null), hasSteps: f.hasSteps, steps: f.steps, groups: f.groups, source: f.source };
+  return { bounds: f.bounds, partCount: o.partCount ?? (model.instances.length || null), hasSteps: f.hasSteps, steps: f.steps, groups: f.groups, source: f.source, assembly: f.assembly };
 }
 const factsCache = new WeakMap<ModelInfo, Omit<ModelFacts, 'partCount'>>();
 function computeFacts(model: ModelInfo): Omit<ModelFacts, 'partCount'> {
@@ -148,7 +162,7 @@ function computeFacts(model: ModelInfo): Omit<ModelFacts, 'partCount'> {
   const subs = groupsOf(model, 'submodel', mrgb);
   const byStep = subs.length >= 2 ? [] : groupsOf(model, 'step', mrgb);
   const [groups, source] = subs.length >= 2 ? [subs, 'submodel' as const] : byStep.length ? [byStep, 'step' as const] : subs.length ? [subs, 'submodel' as const] : [[], 'none' as const];
-  return { bounds: model.bounds, hasSteps: steps.length >= 2, steps, groups, source };
+  return { bounds: model.bounds, hasSteps: steps.length >= 2, steps, groups, source, assembly: assemblyMotionOf(model) };
 }
 
 /** 점수 높은 것부터, 이미 고른 것과 충분히 떨어진 것만 n개까지 */
@@ -364,8 +378,9 @@ function sceneOf(plan: ShotPlan, shot: DirectorShot, index: number, c: CompileIn
     const last = Math.max(1, Math.round(dur * 0.9));
     if (later.length) anims.push(createAnimationTrack({ id: `${shot.sceneId}-anim-hide`, kind: 'keyframes', name: 'Hide', durationFrames: dur, targetIds: later.map((n) => `step:${n}`),
       keyframes: later.map((n) => ({ targetId: `step:${n}`, property: 'visible', frame: 0, value: false, easing: 'linear' })) }));
-    if (now.length) anims.push(createAnimationTrack({ id: `${shot.sceneId}-anim-build`, kind: 'assemble', durationFrames: last, targetIds: now.map((n) => `step:${n}`), order: 'build-step', unit: 'part',
-      direction: 'above', distanceStuds: 30, easing: 'ease-out', seed: c.seed }));
+    // 서브모델이 둘 이상이면 그 컷의 단계 부품을 서브모델별로 묶어 제 방향에서 (facts.assembly)
+    if (now.length) anims.push(createAnimationTrack({ id: `${shot.sceneId}-anim-build`, kind: 'assemble', durationFrames: last, targetIds: now.map((n) => `step:${n}`), order: 'build-step',
+      ...c.facts.assembly, distanceStuds: 30, easing: 'ease-out', seed: c.seed }));
   }
   return createScene({
     id: shot.sceneId, name, order: index, startFrame: shot.startFrame, durationFrames: dur, kind: 'model', assetRefs: [c.modelId], environment,
