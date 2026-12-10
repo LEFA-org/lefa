@@ -72,7 +72,7 @@ async function queue<T>(job: () => Promise<T>): Promise<T> {
 }
 
 // ── 모델 (버전마다 화면 밖 뷰어 하나, 한 번에 하나씩 그린다) ──
-type Held = StillModel & { host: HTMLElement; lock: Promise<unknown> };
+type Held = StillModel & { host: HTMLElement; lock: Promise<unknown>; closed?: boolean };
 const models = new Map<string, Promise<Held>>();
 function modelOf(revisionId: string): Promise<Held> {
   let p = models.get(revisionId);
@@ -95,7 +95,8 @@ function modelOf(revisionId: string): Promise<Held> {
 /** 같은 뷰어를 쓰는 그림은 차례로 (크기 · 카메라를 그림마다 바꾼다) */
 async function withModels<T>(held: Held[], job: () => Promise<T>): Promise<T> {
   const before = Promise.all(held.map((h) => h.lock.catch(() => undefined)));
-  const run = before.then(job);
+  // 닫은 뷰어로는 그리지 않는다 (빈 그림이 캐시에 남지 않게 — 실패로 두면 다음 요청이 다시 그린다)
+  const run = before.then(() => { if (held.some((h) => h.closed)) throw new Error('The preview model was closed.'); return job(); });
   for (const h of held) h.lock = run.catch(() => undefined);
   return run;
 }
@@ -103,7 +104,12 @@ async function withModels<T>(held: Held[], job: () => Promise<T>): Promise<T> {
 export async function releaseThumbModels(): Promise<void> {
   const list = [...models.values()]; models.clear();
   for (const p of list) {
-    try { const m = await p; await m.lock; m.loaded.viewer.renderer.forceContextLoss(); m.loaded.viewer.dispose(); m.host.remove(); } catch { /* 불러오지 못한 것 */ }
+    try {
+      const m = await p;
+      // 기다리는 동안 줄에 더 선 그림까지 끝낸 뒤 닫는다
+      for (let l = m.lock; ; l = m.lock) { await l; if (l === m.lock) break; }
+      m.closed = true; m.loaded.viewer.renderer.forceContextLoss(); m.loaded.viewer.dispose(); m.host.remove();
+    } catch { /* 불러오지 못한 것 */ }
   }
 }
 

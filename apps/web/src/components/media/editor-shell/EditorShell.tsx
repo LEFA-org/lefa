@@ -18,6 +18,7 @@ import { selectionActions } from '@/components/media/editor/Timeline';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
 import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
+import { releaseThumbModels } from '@/lib/media/thumbs';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { setAspect } from '@api/lib/media-quick';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
@@ -46,6 +47,8 @@ export function EditorShell({ d }: { d: ShellData }) {
     html.setAttribute('data-theme', 'dark');
     return () => { if (was === null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', was); };
   }, []);
+  // 썸네일(갤러리 카드 · 장면 띠)의 화면 밖 모델 뷰어는 편집기를 떠날 때 닫는다 — WebGL 컨텍스트가 쌓이지 않게. 그린 그림(캐시)은 남는다
+  useEffect(() => () => { void releaseThumbModels(); }, []);
 
   // 키보드: ⌘Z · ⇧⌘Z/⌘Y · Space · ←/→ (Shift = 1초) · Home/End. Fine-tune에서만 S(나누기) · Delete · ⌘D. 글자를 쓰는 중이거나 대화상자가 열려 있으면 하지 않는다
   useEffect(() => {
