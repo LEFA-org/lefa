@@ -86,6 +86,21 @@ export default {
     // Words 머리글의 요약도 따라간다
     expect((await words(p).locator('.lf-mi-group__sum').innerText()).includes(`Moon Car ${RUN}`), 'the Words summary did not follow the new title');
 
+    // 3b. Closing line(엔딩 문구): 재생 헤드가 처음(엔딩 밖)에 있어도 쓰면 미리보기가 엔딩으로 가서 보이고, 값은 저장된다. 비우면 사라진다 (이 작품은 공개 주소가 없다)
+    const scrubTo = (n) => p.evaluate((v) => { const s = document.querySelector('.lf-mq-transport__scrub'); if (s) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, String(v)); s.dispatchEvent(new Event('input', { bubbles: true })); } }, n);
+    await scrubTo(0);
+    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
+    const closing = words(p).getByTestId('mi-closing-line');
+    expect(await closing.isVisible(), 'the Words group has no Closing line box');
+    expect((await words(p).innerText()).toLowerCase().includes('closing line'), 'the Closing line label is missing');
+    await closing.fill(`Shop ${RUN}`);
+    await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Shop ${RUN}`, { timeout: 8000 });
+    expect(Number(await preview(p).getAttribute('data-frame')) > 0, 'the playhead did not move to the ending when a closing line was typed');
+    await saved(p);
+    await closing.fill('');
+    await p.waitForFunction((x) => !document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Shop ${RUN}`, { timeout: 8000 });
+    await saved(p);
+
     // 4. Look: 스타일 · 배경 — 요약이 따라 가고, 스와치에 체크 · 범위("All scenes")
     await expand(p, 'look');
     const look = group(p, 'look');
@@ -173,7 +188,7 @@ export default {
     expect(await p.locator('[data-testid="mi-words"]').getByRole('textbox', { name: 'Work name' }).count() === 0, 'the Words body rendered after reload while collapsed');
 
     // 10. 키보드: Enter로 펴고 닫는다, 포커스 링은 CSS로 (누르는 단추라서)
-    await p.evaluate(() => localStorage.removeItem('lefa-makeit-open'));
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit-open')) localStorage.removeItem(k); });
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await preview(p).waitFor();
     await p.locator('[data-testid="mi-words-toggle"]').focus();
     await p.keyboard.press('Enter');
@@ -196,6 +211,8 @@ export default {
     const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor();
     await wsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await wsheet.getByRole('textbox', { name: 'Work name' }).fill(`Phone Name ${RUN}`);
+    for (const h of await wsheet.getByRole('textbox').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid') || e.getAttribute('aria-label'), e.getBoundingClientRect().height]))) expect(h[1] >= 44, `the ${h[0]} box is ${h[1]}px tall on the phone`);
+    expect(await wsheet.getByTestId('mi-closing-line').count() === 1, 'the phone Words sheet has no Closing line box');
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     await axe(m, 'phone make-it-yours · words sheet');
     await shot(m, 'phone-words');
@@ -222,6 +239,42 @@ export default {
     await axe(m, 'phone make-it-yours · look sheet');
     await lsheet.getByRole('button', { name: 'Done' }).click(); await lsheet.waitFor({ state: 'detached' });
     await phone.close();
+
+    // 11b. 설명서 홍보 템플릿(Instructions Promo Light)은 Words를 펼친 채 열리고(엔딩 문구 칸이 바로 보인다), 쓴 문구는 템플릿을 바꿔도 남아 새 엔딩에 보인다
+    // 다른 템플릿에서 펼쳐 둔 묶음(Look)이 이미 기억돼 있어도 이 템플릿은 처음 열리는 것이라 Words가 펼쳐진다 (기억은 템플릿마다)
+    await p.evaluate(() => { localStorage.setItem('lefa-makeit-open', 'look'); localStorage.setItem('lefa-makeit-open:hero-reveal', 'look'); });
+    await p.goto(`${base}/tools/media/templates/instructions-promo-light`);
+    await p.getByRole('link', { name: 'Use this template' }).click();
+    await p.waitForURL(/\/studio\/media\/new\?template=instructions-promo-light/);
+    await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.getByRole('button', { name: 'Continue' }).click();
+    const promoTitle = `E2E Car · Promo ${RUN}`;
+    await p.getByLabel('Project name').fill(promoTitle);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    const promoId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    await p.goto(`${base}/studio/media/projects/${promoId}/edit`);
+    await h1(p).filter({ hasText: promoTitle }).waitFor({ timeout: 15000 });
+    await preview(p).waitFor();
+    await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') === 'true', 'Words is not open by default in Instructions Promo Light');
+    const promoClosing = group(p, 'words').getByTestId('mi-closing-line');
+    await promoClosing.waitFor();
+    await promoClosing.fill(`Where to get it ${RUN}`);
+    await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });
+    await saved(p);
+    await p.getByTestId('tpl-card-satisfying-build').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' }).waitFor();
+    expect(await promoClosing.inputValue() === `Where to get it ${RUN}`, 'the closing line was lost when the template changed');
+    await scrubTo(1000000);
+    await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });
+    await saved(p);
+    await axe(p, 'dark make-it-yours · closing line');
+    await p.goto(`${base}/studio/media/projects/${promoId}`); await h1(p).filter({ hasText: promoTitle }).waitFor();
+    await p.getByRole('button', { name: 'Delete' }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+    await p.waitForURL(/\/studio\/media$/);
 
     // 12. 다른 계정은 404
     const other = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await other.newPage());

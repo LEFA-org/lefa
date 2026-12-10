@@ -401,7 +401,16 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   }
   const S = safeZoneRect(aspect);
   // k(멀리서 시작하는 비율): focus는 가장 가까운 끝(k = 1)을 맞추고 나머지는 그만큼 멀리 — 다가가는 정도가 그대로 남는다. 다른 경로는 예전 그대로
-  const dist = (s: Step) => fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance / (preset === 'focus' ? 1 : s.k);
+  const dist = (s: Step) => {
+    const dir = dirFrom(s.az, s.el); let d = fitToBox(fb, dir, s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance;
+    // 디테일은 낮고 얇은 모델에 바싹 붙어 카메라가 모델 상자 안으로 들어갈 수 있다 (안전영역이 위로 치우칠수록 가운데 맞춤이 카메라를 내린다) — 2mm 틈으로 밖에 나올 때까지 조금씩 물러난다
+    if (preset === 'focus') for (let i = 0; i < 40; i++) {
+      const p = fitToBox(fb, dir, s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: d }).pose.position;
+      if (!p.every((v, k) => v > bounds.min[k]! - 2 && v < bounds.max[k]! + 2)) break;
+      d *= 1.04;
+    }
+    return d / (preset === 'focus' ? 1 : s.k);
+  };
   /** p0..p1 사이 (경로 1°쯤마다)에서 가장 먼 거리 */
   const farthest = (p0: number, p1: number) => {
     const m = Math.max(1, Math.ceil(Math.abs(sweep * (p1 - p0)))); let D = 0;

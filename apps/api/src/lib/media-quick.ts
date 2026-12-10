@@ -5,12 +5,13 @@ import { CHECK_CONFIG, DIRECTION_CONFIG } from './media-direction-config';
 import {
   DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames,
   removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, sceneTextBoxes, secondsToFrames, setFrontYaw, setProjectBackground, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
-  type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
+  resolveText, sizedWork, type Bounds, type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
 import { protectInfo, protectLast } from './media-scene/ending';
+export { endingLineOf, setEndingLine } from './media-scene/closing-line';
 import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
 
 /** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */
@@ -109,7 +110,7 @@ function slotBox(aspect: MediaAspect, slot: Slot, titleLines = 1): Box {
  * 작품 정보 글자 켜기 · 끄기. 끄면 그 글자를 모두 뺀다. 켜면 마지막 장면에 하나 — 같은 자리 트랙이 비어 있으면 거기, 아니면 새 트랙.
  * 값이 없는 정보(크기 등)도 켤 수 있지만 값이 생길 때까지 화면에 나오지 않는다 (지어내지 않는다)
  */
-export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean): OpResult {
+export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean, bounds: Bounds | null = null): OpResult {
   if (shownBindings(s)[binding] === on) return ok(s);
   if (!on) {
     let cur = s;
@@ -127,6 +128,7 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
     box: slotBox(s.aspect, slot, slot === 'title' ? titleSlotLines(s.aspect, s.work.title) : 1), text: { binding, content: '' },
     textStyle: { size: st.size, weight: st.weight, color: textColorOn(backgroundOf(s)), align: 'left' },
   });
+  if (slot === 'detail') clip.box = belowText(s, clip, bounds);
   const slotTrack = s.tracks.find((t) => t.id === `track-text-${slot}`);
   if (slotTrack) { const r = addClip(s, slotTrack.id, clip); if (r.ok) return fitted(r); }
   const names: Record<Slot, string> = { title: 'Title', sub: 'Second line', detail: 'Details' };
@@ -134,8 +136,44 @@ export function setShown(s: ProjectSnapshot, binding: QuickBinding, on: boolean)
   if (!t.ok) return t;
   return fitted(addClip(t.snapshot, t.trackId!, { ...clip, id: uniqueId(t.snapshot, `text-${binding}`) }));
 }
+/**
+ * 새 세부 글자(부품 수 · 크기)의 자리: 같은 때 보이는 다른 글자와 겹치면 (세부 자리는 안전영역 맨 위라 같은 장면의 부품 수 · 브랜드의 끝맺는 말과 겹친다) 그 아래로.
+ * 한계: 아래로 내렸는데 안전영역 아래 끝을 넘으면 처음 자리 그대로 둔다 (겹쳐 보인다 — 세부 글자가 위쪽 자리 하나뿐이라서. 점검의 글자 겹침이 알린다)
+ */
+function belowText(s: ProjectSnapshot, clip: Clip, bounds: Bounds | null): Box {
+  const z = safeZoneRect(s.aspect); const end = clip.startFrame + clip.durationFrames; let box = clip.box!;
+  const work = sizedWork(s.work, bounds); // 모델에서 잰 크기 글자도 겹침을 본다 (모델 상자를 아는 화면이 넘긴다)
+  const others = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips)
+    .filter((c) => c.box && c.text && c.startFrame < end && c.startFrame + c.durationFrames > clip.startFrame && resolveText(c.text, work, { assembled: null }) !== null);
+  const hits = (b: Box, o: Box) => b.x < o.x + o.w - 1e-9 && o.x < b.x + b.w - 1e-9 && b.y < o.y + o.h - 1e-9 && o.y < b.y + b.h - 1e-9;
+  for (let i = 0; i <= others.length; i++) {
+    const hit = others.find((c) => hits(box, c.box!)); if (!hit) break;
+    box = { ...box, y: hit.box!.y + hit.box!.h };
+  }
+  return box.y + box.h <= z.y + z.h + 1e-9 ? box : clip.box!;
+}
 /** 엔딩의 작품 이름이 생기거나 없어지면 주소 줄 자리를 맞춘다 (계획 3.5 — 겹치지 않게) */
 const fitted = (r: OpResult): OpResult => (r.ok ? ok(fitEndingLink(r.snapshot)) : r);
+
+/**
+ * 글자를 고친 뒤 미리보기를 그 글자가 보이는 프레임으로 (evaluate는 글자 클립의 시간 안에서만 그린다 — 재생 헤드가 구간 밖이면 고쳐도 안 보인다).
+ * match에 맞는 글자 중 지금(frame) 보이는 것이 있으면 null (옮기지 않는다). 없으면 가장 가까운 글자가 다 나타난 프레임 (titleFrameOf와 같은 규칙). 값이 비어 숨는 글자 · 글자가 없으면 null
+ */
+export function revealFrame(s: ProjectSnapshot, match: (c: Clip, t: Track) => boolean, frame: number, bounds: Bounds | null = null): number | null {
+  const work = sizedWork(s.work, bounds);
+  let best: { gap: number; at: number } | null = null;
+  for (const t of s.tracks) {
+    if (t.type !== 'text' || t.hidden) continue;
+    for (const c of t.clips) {
+      if (!c.text || c.durationFrames <= 0 || !match(c, t) || resolveText(c.text, work, { assembled: null }) === null) continue;
+      const end = c.startFrame + c.durationFrames;
+      if (frame >= c.startFrame && frame < end) return null;
+      const gap = frame < c.startFrame ? c.startFrame - frame : frame - end + 1;
+      if (!best || gap < best.gap) best = { gap, at: Math.min(c.startFrame + Math.max(0, c.fadeInFrames), end - 1, s.durationFrames - 1) };
+    }
+  }
+  return best?.at ?? null;
+}
 
 /** "Which side is the front?" 네 면 — 모델 자신의 축 기준 나침반 각도 (camera.ts orbit 방위각과 같은 방향: 0 = +Z 앞, 90 = +X 오른쪽) */
 export const FRONT_SIDES = ['front', 'right', 'back', 'left'] as const;

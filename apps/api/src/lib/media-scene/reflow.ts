@@ -5,6 +5,7 @@
 // 다 들어가지 않으면 안전영역 안에 두는 것이 먼저다 (글자가 안전영역 밖으로 나가는 일은 없다).
 // 스냅샷 v2: 사람이 그 비율에서 옮긴 자리(Clip.boxes[비율])가 있으면 다시 놓지 않고 그 자리를 쓴다 — 편집기 미리보기 · 내보내기 · 점검이 모두 reflowSnapshot 하나로 본다
 import type { OpResult } from './ops';
+import { titleLinesIn } from './title-slot';
 import { safeZoneRect } from './text';
 import { boxLines, lineHeightFrac } from './text-edit';
 import type { AspectBoxes, Box, Clip, MediaAspect, ProjectSnapshot } from './schema';
@@ -20,14 +21,15 @@ export function mapBox(box: Box, from: MediaAspect, to: MediaAspect): Box {
   return { x: b.x + ((box.x - a.x) / a.w) * b.w, y: b.y + ((box.y - a.y) / a.h) * b.h, w: (box.w / a.w) * b.w, h: (box.h / a.h) * b.h };
 }
 
-export type ReflowItem = { id: string; box: Box; size: number; startFrame: number; durationFrames: number };
+/** lines = 새 비율에서 필요한 줄 수를 이미 알 때 (제목 자리 — 옛 비율의 줄 수가 아니라 새 비율에서 잰 것) */
+export type ReflowItem = { id: string; box: Box; size: number; startFrame: number; durationFrames: number; lines?: number };
 
 /** 글자 상자 하나의 새 자리 (순서 맞추기 전) — 늘 새 안전영역 안 */
-export function reflowTextBox(box: Box, size: number, from: MediaAspect, to: MediaAspect): Box {
+export function reflowTextBox(box: Box, size: number, from: MediaAspect, to: MediaAspect, lines?: number): Box {
   if (from === to) return box;
   const a = safeZoneRect(from), b = safeZoneRect(to);
   const w = Math.min(b.w, (Math.min(box.w, a.w) / a.w) * b.w);
-  const h = Math.min(b.h, lineHeightFrac(to, size) * boxLines(from, box, size));
+  const h = Math.min(b.h, lineHeightFrac(to, size) * (lines ?? boxLines(from, box, size)));
   const cx = b.x + ((box.x + box.w / 2 - a.x) / a.w) * b.w;
   const top = (box.y - a.y) / a.h, bottom = (a.y + a.h - box.y - box.h) / a.h;
   const y = Math.abs(top - bottom) < e ? b.y + ((box.y + box.h / 2 - a.y) / a.h) * b.h - h / 2
@@ -48,7 +50,7 @@ const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - e 
 export function reflowTextBoxes(items: ReflowItem[], from: MediaAspect, to: MediaAspect): Box[] {
   if (from === to) return items.map((i) => i.box);
   const z = safeZoneRect(to);
-  const next = items.map((i) => reflowTextBox(i.box, i.size, from, to));
+  const next = items.map((i) => reflowTextBox(i.box, i.size, from, to, i.lines));
   // 옛 비율의 위 → 아래 (같으면 id) 순서
   const order = items.map((_, k) => k).sort((p, q) => items[p]!.box.y - items[q]!.box.y || (items[p]!.id < items[q]!.id ? -1 : items[p]!.id > items[q]!.id ? 1 : 0));
   const above = (i: number, j: number) => {
@@ -88,7 +90,8 @@ export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnap
   if (s.aspect === to) return s;
   const texts: (ReflowItem & { clip: Clip })[] = [];
   for (const t of s.tracks) if (t.type === 'text') for (const c of t.clips) if (c.box && !c.boxes?.[to]) {
-    texts.push({ id: c.id, box: c.box, size: c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE, startFrame: c.startFrame, durationFrames: c.durationFrames, clip: c });
+    const lines = titleLinesIn(s, c, to);
+    texts.push({ id: c.id, box: c.box, size: c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE, startFrame: c.startFrame, durationFrames: c.durationFrames, clip: c, ...(lines !== null ? { lines } : {}) });
   }
   const boxes = reflowTextBoxes(texts, s.aspect, to);
   const moved = new Map(texts.map((x, k) => [x.clip, boxes[k]!]));

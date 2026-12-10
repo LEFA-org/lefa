@@ -17,6 +17,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { NumberField, Row, Section } from './fields';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
+import { endingLineClip, endingLineOf } from '@api/lib/media-scene/closing-line';
 import { clock } from './time';
 import '@/styles/media-editor-text.css';
 
@@ -58,14 +59,28 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
   const list = textClips(s);
   const sel = selection?.kind === 'clip' ? list.find((x) => x.c.id === selection.id) ?? null : null;
   // 거절된 편집은 편집기가 알린다 (dispatch가 알림을 띄운다) — 여기서는 dispatch 밖에서 계산한 것(더하기)만 알린다
-  const run = (op: EditorOp): boolean => { const r = dispatch(op); if (r.ok) setError(null); return r.ok; };
+  // 글자를 고쳤는데 재생 헤드가 그 글자 구간 밖이면 고친 것이 미리보기에 안 보인다 — 고친(또는 새로 만든) 글자가 다 나타난 프레임으로 옮긴다 (이미 안이면 그대로).
+  // 어느 글자인지는 편집이 알려 준다: update-clip은 그 clipId, 그 밖의 편집은 부른 쪽이 넘긴 showId (선택해 둔 글자를 함부로 따라가지 않는다)
+  const reveal = (snap: ProjectSnapshot, id: string | undefined) => {
+    const c = id ? snap.tracks.flatMap((x) => x.clips).find((x) => x.id === id) : undefined;
+    if (c && c.durationFrames > 0 && (frame < c.startFrame || frame >= c.startFrame + c.durationFrames)) seek(c.startFrame + Math.min(c.fadeInFrames, c.durationFrames - 1));
+  };
+  const run = (op: EditorOp, showId?: string): boolean => {
+    const r = dispatch(op);
+    if (r.ok) {
+      setError(null);
+      const id = showId ?? (op.type === 'update-clip' ? op.clipId : undefined);
+      if (id) reveal(op.type === 'replace' ? op.snapshot : s, id);
+    }
+    return r.ok;
+  };
 
   const add = (id: TextPresetId) => {
     const at = sceneAt(s, frame); const dark = at ? BACKGROUNDS[at.scene.environment.background].dark : true;
     const color = dark ? TEXT_EDIT_CONFIG.colours[0]!.hex : TEXT_EDIT_CONFIG.colours[1]!.hex;
     const r = addTextPreset(s, id, frame, { color });
     if (!r.ok || !r.clipId || !r.trackId) { setError(reason(t, r as OpOutcome)); return; }
-    if (run({ type: 'replace', snapshot: r.snapshot })) {
+    if (run({ type: 'replace', snapshot: r.snapshot }, r.clipId)) {
       select({ kind: 'clip', id: r.clipId, trackId: r.trackId });
       setFocusWords(id === 'cta' || id === 'caption');
     }
@@ -107,7 +122,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
       </Section>
       {brands && (
         <Section id="txt-brand" title={t('Brand')}>
-          <BrandApply snapshot={s} compact={compact} run={(f) => { const r = f(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot }); return r; }} />
+          <BrandApply snapshot={s} compact={compact} run={(f) => { const r = f(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot }, endingLineOf(r.snapshot) !== endingLineOf(s) ? endingLineClip(r.snapshot)?.clip.id : undefined); return r; }} />
         </Section>
       )}
     </div>
@@ -124,7 +139,7 @@ function reason(t: T, r: OpOutcome): string | null {
 }
 
 function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWords, onFocused, bounds, compact }: {
-  s: ProjectSnapshot; aspect: MediaAspect; clip: Clip; track: Track; run: (op: EditorOp) => boolean; t: T; onClose: () => void; focusWords: boolean; onFocused: () => void;
+  s: ProjectSnapshot; aspect: MediaAspect; clip: Clip; track: Track; run: (op: EditorOp, showId?: string) => boolean; t: T; onClose: () => void; focusWords: boolean; onFocused: () => void;
   bounds: Bounds | null; compact: boolean;
 }) {
   const words = useRef<HTMLTextAreaElement>(null);
@@ -138,7 +153,7 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
   const has = availableBindings(work);
   const fmt = textFormatter(t);
   const shown = resolveText(text, work, { assembled: null }, fmt);
-  const editWork = (op: (x: ProjectSnapshot) => OpResult, key?: string) => { const r = op(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot, ...(key ? { coalesceKey: `text:${key}` } : {}) }); };
+  const editWork = (op: (x: ProjectSnapshot) => OpResult, key?: string) => { const r = op(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot, ...(key ? { coalesceKey: `text:${key}` } : {}) }, c.id); };
   const locked = track.locked || c.locked;
   const id = (k: string) => `txt-${c.id}-${k}`;
   const k = (f: string) => ({ coalesceKey: `text:${c.id}:${f}` });

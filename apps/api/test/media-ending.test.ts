@@ -156,9 +156,11 @@ describe('ending card: every template × aspect', () => {
     expect(evaluate(branded, branded.durationFrames - 1, ctx)!.overlays.some((o) => o.kind === 'image' && o.assetId === 'logo')).toBe(true);
     const r = runQualityCheck({ snapshot: branded, aspect: '9:16', bounds: DEFAULT_BOUNDS });
     expect(r.items.filter((x) => x.id === 'ending:cta')).toEqual([]);
-    // 손잡이만 있는 브랜드 (@이름은 행동 유도로 센다 — 점검과 같은 판단): 그때도 하나
+    // 손잡이만 있는 브랜드: 손잡이(@이름)는 이름표라 행동 유도로 세지 않는다 — 주소 줄이 그대로 있고, 점검도 하나로 본다
     const handle = take(applyBrand(s, { presetId: null, name: 'Mine', data: { ...DEFAULT_BRAND, handle: '@brickmaker' }, logoAssetId: null }, 'unchanged'));
-    expect(endTexts(handle).filter((o) => isCallToAction(o.text!))).toHaveLength(1);
+    expect(endTexts(handle).some((o) => o.text!.startsWith('View on Lefa'))).toBe(true);
+    expect(endTexts(handle).some((o) => o.text === '@brickmaker')).toBe(true);
+    expect(runQualityCheck({ snapshot: handle, aspect: '9:16', bounds: DEFAULT_BOUNDS }).items.filter((x) => x.id === 'ending:cta')).toEqual([]);
   });
 
   it('a style restyles the address line with the second line and puts it back with None', () => {
