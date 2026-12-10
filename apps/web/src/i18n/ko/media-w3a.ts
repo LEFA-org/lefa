@@ -20,7 +20,6 @@ export const mediaW3a: Catalog = {
   'A PNG with a see-through background works best. Up to {mb} MB.': '배경이 투명한 PNG가 가장 잘 어울려요. {mb}MB까지 올릴 수 있어요.',
   'Only fonts that look the same in the preview and the exported file.': '미리보기와 내보낸 파일에서 똑같이 보이는 글꼴만 있어요.',
   'Handle or credit line': '계정 이름 또는 크레딧 줄', 'Shown small at the end, like @yourname.': '끝에 작게 보여요. 예: @yourname',
-  'Shown at the end of the video, like where to get the instructions.': '영상 끝에 보여요. 예: 설명서를 받을 수 있는 곳',
   'The last scene of a video with this brand.': '이 브랜드를 쓴 영상의 마지막 장면이에요.',
   'Your work name': '작품 이름', 'your name': '내 이름',
   // 서버가 돌려주는 말

@@ -20,7 +20,6 @@ export const mediaW3a: Catalog = {
   'A PNG with a see-through background works best. Up to {mb} MB.': '背景が透明なPNGがおすすめです。{mb}MBまで。',
   'Only fonts that look the same in the preview and the exported file.': 'プレビューと書き出したファイルで同じに見えるフォントだけです。',
   'Handle or credit line': 'アカウント名またはクレジット', 'Shown small at the end, like @yourname.': '最後に小さく表示されます(例: @yourname)。',
-  'Shown at the end of the video, like where to get the instructions.': '動画の最後に表示されます(例: 説明書の入手先)。',
   'The last scene of a video with this brand.': 'このブランドを使った動画の最後のシーンです。',
   'Your work name': '作品名', 'your name': 'あなたの名前',
   // サーバーからのメッセージ

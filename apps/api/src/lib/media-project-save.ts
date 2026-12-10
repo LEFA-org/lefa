@@ -19,6 +19,7 @@ import { addAudioAsset } from './media-scene/audio-edit';
 import { applyBrand } from './media-scene/brand';
 import { directorModelOf } from './media-director-model';
 import { withWorkLink } from './media-scene/ending';
+import { mergeLegacyBrandOutro, migrateLegacyZone } from './media-scene/legacy-zone';
 import { ensureShortLink } from './short-links';
 import { shortAddress, siteHost, workAddress } from './site-host';
 import { projectPublic } from './visibility';
@@ -133,7 +134,9 @@ export async function loadProjectSnapshot(userId: string, projectId: unknown, x:
   if (r.snapshot == null) return { project, snapshot: withWorkLink(initialSnapshot(await seedOf(project, userId, x)), link), revision, stored: false, issues: [] };
   // 예전 판(v1)은 지금 판으로 올려서 돌려준다 (DB에는 다음 저장 때 쓴다)
   const v = validateSnapshot(r.snapshot);
-  const snapshot = v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot;
+  const loaded = v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot;
+  // 안전영역을 바꾸기 전에 만든 프로젝트의 템플릿 글자는 새 안전영역 자리로, 예전 브랜드의 끝맺는 말 줄은 엔딩 문구 줄로 (DB에는 다음 저장 때 쓴다)
+  const snapshot = loaded?.work ? mergeLegacyBrandOutro(migrateLegacyZone(loaded)) : loaded;
   return { project, snapshot: snapshot?.work ? withWorkLink(snapshot, link) : snapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
 }
 
