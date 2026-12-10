@@ -118,7 +118,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
         const why = `lf-c5-why-${tpl.slug}`;
         return (
           <button key={tpl.slug} type="button" role="radio" aria-checked={on} aria-disabled={locked || undefined} aria-describedby={locked ? why : undefined}
-            tabIndex={on ? 0 : -1} // Tab은 고른 카드부터, 그 뒤는 방향키
+            tabIndex={on ? 0 : -1} // Tab 정지점은 하나: 고른 카드. 고른 카드가 없으면(templateSlug 없음 = 빈 프로젝트) 아래 Blank 카드가 받는다 — 여기서 "첫 카드에 0"을 주면 정지점이 둘이 된다
             className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-testid={`tpl-card-${tpl.slug}`}
             onClick={() => { if (!locked) pick(tpl.slug); }}
             onKeyDown={galleryKey}>

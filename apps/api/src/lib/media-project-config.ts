@@ -99,6 +99,14 @@ export function modelTitle(fileName: string): string {
   return s.slice(0, TITLE_MAX) || 'Uploaded model';
 }
 
+// ── 새 프로젝트를 만든 뒤 가는 곳 · 파일 확인(/check)에서 편집기로 저절로 넘어가는 조건 (화면은 이 두 함수만 따른다)
+/** 모델이 있는 출발점(작품의 모델 · 올린 모델 파일 · 샘플)은 파일 확인에서 진행을 보고 경고를 본다. 사진 · 동영상만이면 바로 편집기 */
+export function newProjectLanding(source: MediaProjectSource, workModel: string | null): 'check' | 'edit' {
+  return source === 'upload' || source === 'sample' || (source === 'work' && !!workModel && workModel !== 'none') ? 'check' : 'edit';
+}
+/** 파일 확인에서 편집기로 저절로 넘어가는가: 새 프로젝트에서 왔고(?auto=1) 모델을 다 읽었고 알릴 것(경고 · 못 담은 파일)이 없을 때만 */
+export const checkAutoContinues = (c: { auto: boolean; state: string | null; notes: number; failedFiles: number }) => c.auto && c.state === 'ready' && c.notes === 0 && c.failedFiles === 0;
+
 // ── 파일 확인 화면 (MLS03a): 변환 단계 · 다시 읽기 간격
 /** 변환 중 다시 읽기: 3초에서 시작해 1.5배씩, 15초까지 (느린 워커에 요청을 쌓지 않게) */
 export const CHECK_POLL = { firstMs: 3000, factor: 1.5, maxMs: 15_000 } as const;
@@ -134,7 +142,9 @@ export function copyTitle(title: string, suffix?: unknown): string {
 /** brandId: 마지막 단계의 "Use brand" (내 브랜드 프리셋, 고르지 않으면 없음) */
 export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown;
   /** 시작 템플릿 (TEMPLATES · DIRECTOR_TEMPLATES의 slug). 없으면 DEFAULT_TEMPLATE */
-  template?: unknown };
+  template?: unknown;
+  /** @deprecated 목적 단계를 없앴다. 화면을 새로 받지 못한 옛 클라이언트가 보내는 값만 받아(template이 없을 때 그 목적의 기본 템플릿으로) 잇는다. 1~2번 배포 뒤 지운다 */
+  purpose?: unknown };
 export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -152,7 +162,9 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
   if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
   const brandId = typeof r.brandId === 'string' ? r.brandId : null;
-  const template = r.template == null ? DEFAULT_TEMPLATE : isTemplateSlug(r.template) ? r.template : null;
+  // template이 없고 옛 클라이언트의 purpose만 있으면 그 목적의 템플릿 (TEMPLATES는 옛 목적 맵 그대로 — 지울 때 함께)
+  const legacy = typeof r.purpose === 'string' && Object.hasOwn(TEMPLATES, r.purpose) ? TEMPLATES[r.purpose as MediaPurpose].slug : null;
+  const template = r.template == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(r.template) ? r.template : null;
   if (!template) return { error: 'That template isn’t available.' };
   return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId } };
 }

@@ -15,7 +15,7 @@ import { studioTitle } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Alert, Button, Dialog, useToast } from '@/ui';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
-import { CHECK_POLL, convertSteps, slowConversion } from '@api/lib/media-project-config';
+import { CHECK_POLL, checkAutoContinues, convertSteps, slowConversion } from '@api/lib/media-project-config';
 import type { load } from '@api/loaders/studio-media-project-check';
 import '@/styles/media-w2d.css';
 import { versionSwitchable } from '@/lib/media/model-version';
@@ -49,8 +49,9 @@ export default function MediaProjectCheck() {
   const blocked = state === 'failed' || state === 'missing' || (!m && !p.assets.some((a) => a.status === 'ready' && a.kind !== 'audio'));
   const overview = `/studio/media/projects/${p.id}`;
   const editor = `${overview}/edit`;
-  // 새 프로젝트에서 왔고 다 읽었고 알릴 것이 없으면 편집기로 (replace — 뒤로 가기가 이 화면으로 되돌아오지 않게)
-  const goOn = auto && state === 'ready' && notes === 0 && failedFiles.length === 0;
+  // 새 프로젝트에서 왔고 다 읽었고 알릴 것이 없으면 편집기로 (replace — 뒤로 가기가 이 화면으로 되돌아오지 않게).
+  // 한계: 편집기에서 뒤로 한 번이면 이 화면이 아니라 새 프로젝트 화면(입력은 비어 있다)으로 간다 — 이 화면을 기록에서 바꿔 넣었기 때문이다
+  const goOn = checkAutoContinues({ auto, state, notes, failedFiles: failedFiles.length });
   useEffect(() => { if (goOn) router.replace(editor); }, [goOn, editor, router]);
   const uploaded = !!m?.uploaded;
   // 올린 파일의 변환을 창작자가 멈췄다 (S-1) — 실패와 다른 말로

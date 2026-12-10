@@ -247,11 +247,10 @@ export default {
     await p.waitForURL(/\/studio\/media\/new\?template=instructions-promo-light/);
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await p.getByRole('button', { name: 'Continue' }).click();
     const promoTitle = `E2E Car · Promo ${RUN}`;
     await p.getByLabel('Project name').fill(promoTitle);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/); // 모델이 있어도 경고가 없으면 파일 확인에서 저절로 넘어온다
     const promoId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     await p.goto(`${base}/studio/media/projects/${promoId}/edit`);
     await h1(p).filter({ hasText: promoTitle }).waitFor({ timeout: 15000 });

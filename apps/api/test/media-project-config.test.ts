@@ -1,6 +1,6 @@
 // Media Lab v2 프로젝트 입력 정리 (DB 없이)
 import { describe, expect, it } from 'vitest';
-import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERROR, SLOW_CONVERSION_MS, TITLE_MAX, cleanCreate, cleanTitle, convertSteps, copyTitle, modelContentError, modelFileError, modelTitle, slowConversion, templateOf } from '../src/lib/media-project-config';
+import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERROR, SLOW_CONVERSION_MS, TITLE_MAX, checkAutoContinues, cleanCreate, cleanTitle, convertSteps, copyTitle, modelContentError, modelFileError, modelTitle, newProjectLanding, slowConversion, templateOf } from '../src/lib/media-project-config';
 
 const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', aspect: '9:16', duration: 20, title: 'Reel' };
 describe('media project input', () => {
@@ -17,6 +17,32 @@ describe('media project input', () => {
     expect(cleanCreate({ ...base, source: 'photos', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'photos', workId: null } });
     // 모델 파일로 시작 (Upload a model) — 작품 id는 버린다 (파일은 서버가 따로 받는다)
     expect(cleanCreate({ ...base, source: 'upload', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'upload', workId: null, sampleId: null } });
+  });
+  it('still understands the purpose an old cached client sends (deprecated), but a template wins', () => {
+    const old = (purpose: unknown, template?: unknown) => cleanCreate({ ...base, purpose, ...(template === undefined ? {} : { template }) });
+    expect(old('build')).toMatchObject({ ok: true, input: { template: 'satisfying_build' } });
+    expect(old('blank')).toMatchObject({ ok: true, input: { template: 'blank' } });
+    expect(old('technical')).toMatchObject({ ok: true, input: { template: 'technical_showcase_light' } });
+    expect(old('showcase')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
+    expect(old('build', 'hero_reveal')).toMatchObject({ ok: true, input: { template: 'hero_reveal' } });
+    expect(old('ad')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } }); // 모르는 목적은 기본 템플릿 (예전에도 목적 없이는 만들 수 없었지만 새 화면은 목적을 보내지 않는다)
+    expect(old('build', 'nope')).toHaveProperty('error');
+  });
+  it('where a new project lands: models go through the file check, photos and videos go straight to the editor', () => {
+    for (const m of ['ready', 'converting', 'failed'] as const) expect(newProjectLanding('work', m)).toBe('check');
+    expect(newProjectLanding('upload', null)).toBe('check');
+    expect(newProjectLanding('sample', null)).toBe('check');
+    expect(newProjectLanding('work', 'none')).toBe('edit'); // 사진만 있는 작품
+    expect(newProjectLanding('work', null)).toBe('edit');
+    expect(newProjectLanding('photos', null)).toBe('edit');
+  });
+  it('the file check moves on by itself only from a new project, read, with nothing to tell', () => {
+    const ok = { auto: true, state: 'ready', notes: 0, failedFiles: 0 };
+    expect(checkAutoContinues(ok)).toBe(true);
+    expect(checkAutoContinues({ ...ok, auto: false })).toBe(false); // 개요의 "Check files"로 연 화면은 튕기지 않는다
+    expect(checkAutoContinues({ ...ok, notes: 1 })).toBe(false); // 경고가 있으면 Continue
+    expect(checkAutoContinues({ ...ok, failedFiles: 1 })).toBe(false);
+    for (const state of ['converting', 'failed', 'missing', null]) expect(checkAutoContinues({ ...ok, state })).toBe(false);
   });
   it('refuses unknown or missing values instead of guessing', () => {
     for (const bad of [{ source: 'nope' }, { workId: 'abc' }, { template: 'ad' }, { template: 'showcase' }, { template: 3 }, { aspect: '3:2' }, { duration: 15 }, { duration: '20' }, { title: ' ' }, { title: 'x'.repeat(TITLE_MAX + 1) }, { source: 'sample' }])

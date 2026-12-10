@@ -85,10 +85,10 @@ export default {
       await axe(p, 'dark check (converting)');
       await shot(p, 'converting');
     }
-    // 다 읽고 알릴 것이 없으면 저절로 편집기로 (replace), 알릴 것이 있으면 이 화면에서 Continue
-    const where = await Promise.race([p.waitForURL(new RegExp(`${project}/edit$`), { timeout: 120000 }).then(() => 'edit'), h1(p).filter({ hasText: /Your model is ready, with/ }).waitFor({ timeout: 120000 }).then(() => 'notes')]);
-    if (where === 'notes') await p.getByRole('link', { name: 'Continue' }).click();
-    await p.waitForURL(new RegExp(`${project}/edit$`));
+    // 이 모델은 경고가 없다(부품 다 그려짐 · 조립 단계 있음 · 크지 않음) → 다 읽으면 저절로 편집기로, 반드시 (replace: 뒤로 가면 새 프로젝트 화면)
+    await p.waitForURL(new RegExp(`${project}/edit$`), { timeout: 120000 });
+    await p.goBack(); await p.waitForURL(/\/studio\/media\/new/); // 파일 확인 화면이 기록에 남지 않았다
+    await p.goForward(); await p.waitForURL(new RegExp(`${project}/edit$`));
     await p.goto(`${base}${project}/check`); // 주소로 열면 저절로 넘어가지 않는다
     await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
     const found = await p.locator('#mc-found').locator('..').innerText();

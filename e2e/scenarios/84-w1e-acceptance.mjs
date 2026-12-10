@@ -124,10 +124,8 @@ export default {
     await p.locator('.lf-mwiz__files').getByText(`W1E Model ${RUN}.ldr`).waitFor();
     const modelId = await finish(`W1E Model ${RUN} · Reel`, /^9:16/);
     const project = `/studio/media/projects/${modelId}`;
-    // 변환이 끝나면 알릴 것이 없을 때 저절로 편집기로, 있으면 Continue — 어느 쪽이든 편집기에 닿는다
-    const where = await Promise.race([p.waitForURL(new RegExp(`${project}/edit$`), { timeout: 180000 }).then(() => 'edit'), h1(p).filter({ hasText: /Your model is ready, with/ }).waitFor({ timeout: 180000 }).then(() => 'notes')]);
-    if (where === 'notes') await p.getByRole('link', { name: 'Continue' }).click();
-    await p.waitForURL(new RegExp(`${project}/edit$`));
+    // 경고가 없는 모델: 다 읽으면 저절로 편집기로 (아래에서 부품이 다 그려지는지 다시 본다)
+    await p.waitForURL(new RegExp(`${project}/edit$`), { timeout: 180000 });
     await p.goto(`${base}${project}/check`); await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
     const found = await p.locator('#mc-found').locator('..').innerText();
     expect(/Model read: [\d,]+ parts/.test(found), `no parts count: ${found}`);

@@ -296,10 +296,10 @@
 .lf-mwiz__steps li[aria-current] > span, .lf-mwiz__steps li[data-done] > span { background: var(--color-text-primary); color: var(--color-bg-canvas); border-color: transparent; }
 .lf-mwiz__cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .lf-mwiz__cards--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 샘플이 없으면 카드 셋 */
-.lf-mwiz__card, .lf-mwiz__purpose, .lf-mwiz__aspect { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); cursor: pointer; min-width: 0; }
-.lf-mwiz__card[data-on], .lf-mwiz__purpose[data-on], .lf-mwiz__aspect[data-on], .lf-mwiz__row[data-on], .lf-mwiz__len[data-on] { border: 2px solid var(--color-text-primary); padding: 15px; }
+.lf-mwiz__card, .lf-mwiz__aspect { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); cursor: pointer; min-width: 0; }
+.lf-mwiz__card[data-on], .lf-mwiz__aspect[data-on], .lf-mwiz__row[data-on], .lf-mwiz__len[data-on] { border: 2px solid var(--color-text-primary); padding: 15px; }
 .lf-mwiz__card[data-off] { cursor: not-allowed; opacity: .6; }
-.lf-mwiz__card:has(input:focus-visible), .lf-mwiz__purpose:has(input:focus-visible), .lf-mwiz__aspect:has(input:focus-visible), .lf-mwiz__row:has(input:focus-visible), .lf-mwiz__len:has(input:focus-visible), .lf-mwiz__drop:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
+.lf-mwiz__card:has(input:focus-visible), .lf-mwiz__aspect:has(input:focus-visible), .lf-mwiz__row:has(input:focus-visible), .lf-mwiz__len:has(input:focus-visible), .lf-mwiz__drop:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
 .lf-mwiz__card .lf-pill { align-self: flex-start; }
 .lf-mwiz__icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); }
 .lf-mwiz__list { display: flex; flex-direction: column; gap: 6px; }
@@ -313,14 +313,6 @@
 .lf-mwiz__files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lf-mwiz__files li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--color-border-subtle); min-width: 0; }
 .lf-mwiz__files li > .lf-clamp1 { flex: 1; min-width: 0; }
-.lf-mwiz__purposes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.lf-mwiz__purpose { padding: 12px; }
-.lf-mwiz__purpose[data-on] { padding: 11px; }
-.lf-mwiz__art { display: grid; place-items: center; height: 112px; overflow: hidden; border-radius: 8px; color: #8a8a90; background: #1d1d20; }
-.lf-mwiz__art[data-bg="studio_light"] { background: radial-gradient(circle at 50% 40%, #fbfaf7, #e2ded6); }
-.lf-mwiz__art[data-bg="warm_paper"] { background: #efe6d6; }
-.lf-mwiz__art[data-bg="brick_red"] { background: #b8382c; }
-.lf-mwiz__art img { max-width: 80%; max-height: 90%; object-fit: contain; mix-blend-mode: normal; }
 .lf-mwiz__setup { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
 .lf-mwiz__set { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .lf-mwiz__set legend { font-weight: 600; margin-bottom: 8px; }
@@ -329,8 +321,6 @@
 .lf-mwiz__aspect[data-on] { padding: 11px; }
 .lf-mwiz__len { padding: 6px 14px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
 .lf-mwiz__len[data-on] { padding: 5px 13px; background: var(--color-bg-surface-2); }
-.lf-mwiz__tpl { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: var(--color-bg-surface-1); max-width: 420px; }
-.lf-mwiz__tpl > .lf-stack { flex: 1; min-width: 0; }
 .lf-mwiz__stage, .lf-mproj__stage { display: grid; place-items: center; height: 340px; padding: 12px; border-radius: 12px; background: var(--color-bg-surface-1); }
 .lf-mwiz__frame, .lf-mproj__frame { position: relative; display: grid; place-items: center; max-width: 100%; height: 100%; overflow: hidden; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a3a3e, #17171a); color: #8a8a90; }
 .lf-mwiz__frame img, .lf-mproj__frame img { width: 100%; height: 100%; object-fit: cover; }
@@ -357,7 +347,7 @@
 .lf-mcheck__list li[data-tone="warning"] > svg { color: var(--color-feedback-warning); }
 .lf-mcheck__list li[data-tone="danger"] > svg { color: var(--color-feedback-danger); }
 @media (max-width: 1100px) {
-  .lf-mwiz__cards, .lf-mwiz__purposes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-mwiz__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lf-mproj__grid, .lf-mwiz__setup { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
@@ -372,7 +362,7 @@
 }
 @media (max-width: 480px) {
   .lf-mgrid.lf-mpgrid { grid-template-columns: minmax(0, 1fr); }
-  .lf-mwiz__cards, .lf-mwiz__purposes { grid-template-columns: minmax(0, 1fr); }
+  .lf-mwiz__cards { grid-template-columns: minmax(0, 1fr); }
 /* ── Media Lab v2 공개 화면 (MLP01 ~ 03, MEDIA_LAB_V2) — 소개 · 템플릿 목록 · 템플릿 상세 */
 .lf-mlp__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 40px; align-items: center; }
 .lf-mlp__stack { display: grid; grid-template-columns: 1.1fr 1fr; grid-template-rows: auto auto; gap: 12px; align-items: start; }

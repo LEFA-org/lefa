@@ -39,7 +39,6 @@
 .lf-mw1b-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--color-text-warning, inherit); }
 
 /* 새 프로젝트: 로고 */
-.lf-mw1b-logo__img { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; background: var(--color-surface-sunken, transparent); }
 
 @media (prefers-reduced-motion: reduce) {
   .lf-mw1b-plus { transition: none; }

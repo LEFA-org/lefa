@@ -1,7 +1,8 @@
 // Media Lab v2 · 새 프로젝트 2단계 (D4 MLS02a Source · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다. 템플릿은 묻지 않는다 — 기본 Cinematic Reveal (?template=이 있으면 그것), 바꾸는 곳은 편집기 갤러리.
 // Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(.io · .ldr · .mpd, 64 MB까지 — 이름 · 크기 · 파일 머리를 고를 때 보고 서버가 다시 본다. 숨은 비공개 작품의 첫 버전이 된다)
 //   · 사진과 동영상(기존 업로드 확인을 그대로, 음원도 함께 고를 수 있다 — 첫 음원이 영상에 깔린다) · 샘플(샘플 작품이 있을 때만).
-// 만들면 바로 편집기(/studio/media/projects/:id/edit)로 간다. 모델 파일을 올렸거나 변환 중 · 실패한 작품이면 파일 확인(/check)을 먼저 — 변환이 끝나고 알릴 것이 없으면 거기서 편집기로 넘어간다.
+// 만들면 모델이 있는 출발점(작품의 모델 · 모델 파일 · 샘플)은 파일 확인(/check?auto=1)으로 간다 — 그려지지 않는 부품 · 큰 모델 같은 경고는 거기서만 보이고, 알릴 것이 없으면 저절로 편집기로 넘어간다.
+// 사진 · 동영상만이면 바로 편집기(/studio/media/projects/:id/edit).
 // 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
 import { ArrowRight, Box, Check, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,7 +11,7 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, isTemplateSlug, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { BrandPick } from '@/components/media/BrandPresets';
 import type { BrandPreset } from '@api/lib/media-brands';
@@ -102,9 +103,8 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
       const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, duration, title, ...(brandId ? { brandId } : {}), ...(template ? { template } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
-      // 올린 모델 파일 · 변환 중이거나 실패한 작품 모델은 파일 확인에서 진행을 보고 (끝나면 편집기로), 나머지는 바로 편집기로
-      const check = source === 'upload' || (source === 'work' && (work?.model === 'converting' || work?.model === 'failed'));
-      router.push(`/studio/media/projects/${r.id}/${check ? 'check?auto=1' : 'edit'}`);
+      // 모델이 있으면 파일 확인(?auto=1)이 진행 · 경고를 보이고, 알릴 것이 없으면 거기서 편집기로 넘어간다. 사진 · 동영상만이면 바로 편집기
+      router.push(`/studio/media/projects/${r.id}/${newProjectLanding(source, work?.model ?? null) === 'check' ? 'check?auto=1' : 'edit'}`);
     } finally { setBusy(false); }
   };
 

@@ -1,4 +1,4 @@
-// Media Lab v2 · 만든 뒤 파일 더하기 · 영상 장면 · Elements · 로고 (ko) — components/media/{AssetUpload,ProjectFiles,LogoPick}, editor/{Rail,ElementsDrawer,MediaClipFields,PreviewMedia}, quick/QuickMedia, 내보내기 확인
+// Media Lab v2 · 만든 뒤 파일 더하기 · 영상 장면 · Elements · 로고 (ko) — components/media/{AssetUpload,ProjectFiles}, editor/{Rail,ElementsDrawer,MediaClipFields,PreviewMedia}, quick/QuickMedia, 내보내기 확인
 import type { Catalog } from '..';
 
 export const mediaW1b: Catalog = {

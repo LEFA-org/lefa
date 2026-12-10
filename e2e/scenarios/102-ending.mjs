@@ -198,7 +198,11 @@ export default {
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check\?auto=1$/, { timeout: 30000 }); // 올린 모델 파일은 파일 확인에서 변환을 본다 (단계 없음 메모가 있어 편집기로 저절로 가지 않는다)
     const flatId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
-    await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 120000 });
+    // 경고가 있으면(단계 없음) 저절로 넘어가지 않고 Continue가 편집기로 간다
+    await h1(p).filter({ hasText: /Your model is ready, with 1 note/ }).waitFor({ timeout: 120000 });
+    await p.waitForTimeout(3000);
+    expect(/\/check\?auto=1$/.test(p.url()), `a model with a note moved on by itself: ${p.url()}`);
+    await p.getByRole('link', { name: 'Continue' }).click(); await p.waitForURL(new RegExp(`/projects/${flatId}/edit$`));
     await p.goto(`${base}/studio/media/projects/${flatId}/quick`); await h1(p).filter({ hasText: flatTitle }).waitFor();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });

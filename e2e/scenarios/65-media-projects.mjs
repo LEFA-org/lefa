@@ -75,7 +75,10 @@ export default {
     await axe(p, 'dark /studio/media/new (setup)');
     await shot(p, 'setup');
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/); // 변환이 끝난 작품은 파일 확인 없이 바로 편집기
+    // 모델이 있으면 파일 확인(/check?auto=1)을 지나지만 경고가 없으면 저절로 편집기로 (replace — 뒤로 가면 새 프로젝트 화면)
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
+    await p.goBack(); await p.waitForURL(/\/studio\/media\/new$/);
+    await p.goForward(); await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
 
     // 3. 파일 확인 (MLS03): 실제 변환 결과 — E2E Car는 변환이 끝난 모델. 주소로 열면 저절로 넘어가지 않는다
