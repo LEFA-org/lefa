@@ -4,7 +4,7 @@ import { MEDIA_CONFIG } from '../media-config';
 import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, STYLE_CONFIG, TITLE_CONFIG, type StyleSlug } from '../media-direction-config';
 import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, type DirectorRecipe } from './director';
 import type { DirectorSpot } from './director-data';
-import type { ModelInfo } from './evaluate';
+import { assemblyMotionOf, type ModelInfo } from './evaluate';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -409,7 +409,8 @@ export const ASSEMBLY_SCENE: Partial<Record<MediaTemplateSlug, number>> = { 'cin
 /** 몽타주 컷의 장면 id: 첫 컷은 조립 장면의 id 그대로, 다음 컷은 <id>-m2 · -m3 … */
 export const montageId = (id: string, k: number) => (k ? `${id}-m${k + 1}` : id);
 export const MONTAGE_NAME = 'Exterior';
-type RegionInput = { slug: MediaTemplateSlug; id: string; name: string; startFrame: number; durationFrames: number; fps: number; modelId: string; environment: Scene['environment']; seed: number; hasBuildSteps: boolean; visualBuild: boolean };
+/** model = 그 모델 정보 (있으면 서브모델이 둘 이상일 때 서브모델 단위 · 바깥쪽에서 — evaluate assemblyMotionOf. 없으면 부품 단위 · 위에서) */
+type RegionInput = { slug: MediaTemplateSlug; id: string; name: string; startFrame: number; durationFrames: number; fps: number; modelId: string; environment: Scene['environment']; seed: number; hasBuildSteps: boolean; visualBuild: boolean; model?: ModelInfo | null };
 /**
  * 조립 장면 자리의 장면들: 단계가 있거나 보여주기용 조립을 켰으면 템플릿의 조립 장면 하나 (단계가 없으면 아래 → 위),
  * 아니면 외관 몽타주 — 같은 시간을 ENDING_CONFIG.montage.maxShotSeconds 이하의 컷으로 나누고 컷마다 다른 쪽 · 고도의 작은 orbit (조립 애니메이션 없음)
@@ -424,7 +425,7 @@ export function assemblyScenes(r: RegionInput): Scene[] {
     const order = r.hasBuildSteps ? a.order : 'bottom-up';
     return [createScene({ ...base, id: r.id, name: r.name, startFrame: r.startFrame, durationFrames: dur,
       cameraTrack: { preset: plan.preset, options: planCamera(plan, dur / r.fps), keyframes: [] },
-      animationTracks: [createAnimationTrack({ ...a, id: `${r.id}-anim-1`, order, seed: r.seed, startFrame: start, durationFrames: end - start + 1 })] })];
+      animationTracks: [createAnimationTrack({ ...a, ...assemblyMotionOf(r.model), id: `${r.id}-anim-1`, order, seed: r.seed, startFrame: start, durationFrames: end - start + 1 })] })];
   }
   const M = ENDING_CONFIG.montage;
   const n = Math.max(1, Math.ceil(r.durationFrames / r.fps / M.maxShotSeconds - 1e-9));
@@ -520,7 +521,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
         // 조립 장면 (계획 3.5): 실제 단계 → 그 순서, 없으면 외관 몽타주(기본) 또는 보여주기용 조립. 단계가 없으면 진행률 글자도 두지 않는다 — 순서를 말하지 않는다
         const steps = !!o.hasBuildSteps; const visual = !steps && !!o.visualBuild;
         if (!steps) notes.add(visual ? 'visual-only-assembly' : 'exterior-instead-of-build');
-        const region = assemblyScenes({ slug, id, name: meta.name, startFrame: begin, durationFrames: dur, fps, modelId: modelId!, environment, seed, hasBuildSteps: steps, visualBuild: visual });
+        const region = assemblyScenes({ slug, id, name: meta.name, startFrame: begin, durationFrames: dur, fps, modelId: modelId!, environment, seed, hasBuildSteps: steps, visualBuild: visual, model: o.model ?? null });
         region.forEach((scene, k) => plans.push({ scene: { ...scene, order: plans.length }, texts: k ? [] : plan.texts.filter((x) => steps || x.binding !== 'build-progress') }));
         begin += dur;
         return;

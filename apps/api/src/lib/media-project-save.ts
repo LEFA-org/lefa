@@ -12,7 +12,7 @@ import { EDITOR_CONFIG } from './media-editor-config';
 import { templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
-  MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, forgetAsset, markBuiltWhileConverting, migrateSnapshot, validateSnapshot,
+  ASSEMBLY_SCENE, MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, forgetAsset, markBuiltWhileConverting, migrateSnapshot, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
@@ -29,7 +29,7 @@ type Row = Record<string, unknown>;
 
 /** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
 export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'>; modelAssetId: string | null; creator: string | null;
-  /** 디렉터 템플릿만: 모델 버전 패키지에서 읽은 모델 정보 (디테일 고르기). 없으면 디테일 없이 */
+  /** 디렉터 · Technical Showcase · 조립 장면이 있는 템플릿만: 모델 버전 패키지에서 읽은 모델 정보 (디테일 · 강조 묶음 · 서브모델 단위 조립). 없으면 그것 없이 */
   model?: ModelInfo | null };
 
 const TEMPLATE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
@@ -95,10 +95,11 @@ async function seedOf(project: ProjectDetail, ownerId: string, x: Exec): Promise
     coalesce((select pf.display_name from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id join profiles pf on pf.user_id = pr.owner_id
       where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1), (select display_name from profiles where user_id = ${ownerId})) as creator`) as unknown as Row[];
   const modelAssetId = (r?.model_asset as string | null) ?? null;
-  // 디렉터 템플릿은 디테일을, Technical Showcase는 강조할 묶음을 고르려고 모델 패키지를 읽는다 (다른 템플릿은 읽지 않는다)
+  // 디렉터 템플릿은 디테일을, Technical Showcase는 강조할 묶음을, 조립 장면이 있는 템플릿(ASSEMBLY_SCENE)은 서브모델 단위 조립인지 정하려고 모델 패키지를 읽는다
+  // (다른 템플릿은 읽지 않는다)
   const slug = sceneTemplateSlug(project.template);
-  const director = !!slug && (!!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director || slug === 'technical-showcase-light') && project.model?.state === 'ready';
-  const model = director ? await directorModelOf(project.model?.revisionId ?? null, x) : null;
+  const needsModel = !!slug && (!!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director || slug === 'technical-showcase-light' || ASSEMBLY_SCENE[slug] !== undefined) && project.model?.state === 'ready';
+  const model = needsModel ? await directorModelOf(project.model?.revisionId ?? null, x) : null;
   return { project, modelAssetId, creator: (r?.creator as string | null) ?? null, ...(model ? { model } : {}) };
 }
 

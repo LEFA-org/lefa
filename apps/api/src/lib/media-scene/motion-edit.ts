@@ -4,8 +4,8 @@ import { DEFAULT_BOUNDS, STUD_MM, restingPose, sceneCameraKeys } from './evaluat
 import { add, boundsSphere, boxInView, cameraAt, clipPlanes, length, normalize, safeDistance, scale, sub } from './camera';
 import { createAnimationTrack, uniqueId, type OpError } from './ops';
 import {
-  CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, secondsToFrames, upsertKeyframe,
-  type AnimationKind, type AnimationTrack, type Bounds, type CameraPose, type CameraTrack, type Easing, type Keyframe, type MediaAspect, type ProjectSnapshot, type Scene, type Vec3,
+  ANIMATION_DIRECTIONS, CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, SUBMODEL_KEY, secondsToFrames, upsertKeyframe,
+  type AnimationDirection, type AnimationKind, type AnimationTrack, type Bounds, type CameraPose, type CameraTrack, type Easing, type Keyframe, type MediaAspect, type ProjectSnapshot, type Scene, type Vec3,
 } from './schema';
 
 /** 편집기 기본값. TBD — 사람이 정하지 않은 임시값 */
@@ -206,9 +206,28 @@ export function animationKindPatch(a: AnimationTrack, kind: ModelAnimationKind, 
   const patch: AnimPatch = { kind };
   if (a.name === DEFAULT_NAME[a.kind]) patch.name = DEFAULT_NAME[kind];
   if (kind === 'explode' && a.kind !== 'explode') patch.direction = 'outward';
-  if (kind === 'assemble' && a.direction === 'outward') patch.direction = 'above';
+  // 서브모델 단위 조립의 기본은 바깥쪽 (템플릿 — evaluate assemblyMotionOf) — 분해에서 돌아와도 그대로
+  if (kind === 'assemble' && a.direction === 'outward' && a.unit !== 'submodel') patch.direction = 'above';
   if (kind === 'highlight' && !a.targetIds.length && highlightTargets.length) patch.targetIds = highlightTargets;
   return patch;
+}
+
+/**
+ * 서브모델 하나의 방향 (계획 항목 10 — 조립 · 분해): direction을 주면 그 서브모델만 그쪽에서, null이면 덮어쓰기를 지워 트랙 방향을 따른다.
+ * 트랙 방향과 같은 값도 그대로 적어 둔다 (나중에 트랙 방향을 바꿔도 그 서브모델은 남는다). 덮어쓰기가 다 지워지면 필드를 뺀다 (예전 스냅샷과 같은 모양)
+ */
+export function setSubmodelDirection(snapshot: ProjectSnapshot, sceneId: string, id: string, submodel: number, direction: AnimationDirection | null): MotionResult<AnimationTrack[]> {
+  const sc = findScene(snapshot, sceneId); const a = sc?.animationTracks.find((x) => x.id === id);
+  if (!sc || !a) return fail('not-found');
+  if (a.locked) return fail('locked');
+  if (a.kind !== 'assemble' && a.kind !== 'explode') return fail('out-of-range');
+  const key = `submodel:${submodel}`;
+  if (!SUBMODEL_KEY.test(key) || (direction !== null && !ANIMATION_DIRECTIONS.includes(direction))) return fail('out-of-range');
+  const rest = Object.fromEntries(Object.entries(a.directions ?? {}).filter(([k]) => k !== key)) as Record<string, AnimationDirection>;
+  const directions = direction ? { ...rest, [key]: direction } : rest;
+  const next: AnimationTrack = { ...a, directions };
+  if (!Object.keys(directions).length) delete next.directions;
+  return { ok: true, value: sc.animationTracks.map((x) => (x === a ? next : x)) };
 }
 
 /** 조립 단계 수 (부품의 step 값 중 서로 다른 것) — "19 steps found" */
