@@ -1,0 +1,92 @@
+/* Media Lab · 서브모델별 조립 방향 (D9 ED21~ED25 · EDM09 · EDM10) — components/media/quick/SubmodelDirections.tsx · editor-shell/build-section.tsx
+   Template의 Build 줄 (Make it yours › Details)과 Fine-tune Model 탭이 같이 쓴다. 색은 Ultima 토큰 그대로 (라이트 · 다크) */
+
+.lf-sd-build { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--ed-line, var(--color-border-subtle)); border-bottom: 1px solid var(--ed-line, var(--color-border-subtle)); }
+.lf-sd-build__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.lf-sd-build__title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-sd-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; line-height: 16px;
+  background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
+.lf-sd-badge[data-set] { background: var(--color-feedback-info-bg); color: var(--color-feedback-info); }
+
+.lf-sd { display: flex; flex-direction: column; gap: 10px; min-width: 0; --sd-row: 40px; }
+.lf-sd[data-sheet] { --sd-row: 52px; }
+.lf-sd__track { display: flex; flex-direction: column; gap: 6px; }
+.lf-sd__track[data-dim] .lf-sd__label { color: var(--color-text-secondary); font-weight: 500; }
+.lf-sd__track[data-dim] .lf-sd__chip { opacity: 0.6; }
+.lf-sd__label { font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-sd__hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-sd__note, .lf-sd__warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-sd__note svg, .lf-sd__warn svg { flex: none; margin-top: 0; }
+.lf-sd__warn { color: var(--color-feedback-warning); }
+
+/* 방향 칩: 줄의 오른쪽 (폰은 44px 이상) */
+.lf-sd__chip { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--color-border-subtle);
+  border-radius: 8px; background: var(--color-bg-surface-1); color: var(--color-text-secondary); font: inherit; font-size: 14px; line-height: 20px; text-align: left; cursor: pointer; }
+.lf-sd__chip:hover:not(:disabled) { border-color: var(--color-border-hover); }
+.lf-sd__chip:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-sd__chip:disabled { cursor: default; }
+.lf-sd__chip-icon { display: grid; place-items: center; flex: none; }
+.lf-sd__chip-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-sd__chip > svg:last-child { flex: none; }
+.lf-sd__track .lf-sd__chip { width: 100%; height: 40px; padding: 0 12px; color: var(--color-text-primary); }
+.lf-sd__row[data-set] .lf-sd__chip { color: var(--color-text-primary); border-color: var(--color-border-default); }
+.lf-sd[data-sheet] .lf-sd__chip { height: 44px; min-width: 44px; }
+.lf-sd[data-sheet] .lf-sd__track .lf-sd__chip { height: 48px; }
+
+/* 목록 머리: 접힌 "Customize per submodel" + 개수 */
+.lf-sd__toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 4px; border: 0; border-radius: 8px; background: none;
+  color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.lf-sd__toggle:hover { background: var(--color-bg-surface-1); }
+.lf-sd__toggle:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-sd[data-sheet] .lf-sd__toggle { min-height: 48px; }
+.lf-sd__chev { display: grid; place-items: center; color: var(--color-text-secondary); flex: none; }
+.lf-sd__toggle-t { flex: 1; min-width: 0; font-weight: 500; }
+.lf-sd__count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 8px; border-radius: 8px; background: var(--color-bg-surface-2);
+  color: var(--color-text-secondary); font-size: 12px; }
+.lf-sd__body { display: flex; flex-direction: column; gap: 8px; }
+.lf-sd__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.lf-sd__bar > .ult-input { flex: 1; min-width: 0; }
+.lf-sd__bar .ult-btn { flex: none; }
+.lf-sd[data-sheet] .lf-sd__bar .ult-btn { min-height: 44px; }
+
+/* 줄: 점 + 이름(길면 …) + 칩. 6줄을 넘으면 스크롤 */
+.lf-sd__list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); overflow: hidden; }
+.lf-sd__list[data-scroll] { max-height: calc(var(--sd-row) * 6); overflow-y: auto; overscroll-behavior: contain; }
+.lf-sd__list:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-sd__row { display: flex; align-items: center; gap: 8px; min-height: var(--sd-row); padding: 4px 6px 4px 12px; border-top: 1px solid var(--color-border-subtle); }
+.lf-sd__row:first-child { border-top: 0; }
+.lf-sd__name { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; font-size: 14px; line-height: 20px; position: relative; }
+.lf-sd__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-sd__dot { position: absolute; left: -9px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--color-brand-fg); }
+.lf-sd__row .lf-sd__chip { flex: none; width: 124px; }
+.lf-sd[data-sheet] .lf-sd__row .lf-sd__chip { width: 148px; }
+.lf-sd__foot { margin: 0; }
+
+/* 읽는 중 */
+.lf-sd__loading { display: flex; flex-direction: column; gap: 8px; }
+.lf-sd__reading { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-sd__spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--color-border-default); border-top-color: var(--color-text-secondary); animation: lf-sd-spin 0.9s linear infinite; }
+.lf-sd__skel { display: block; height: 32px; border-radius: 8px; background: var(--color-bg-surface-1); }
+@keyframes lf-sd-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lf-sd__spin { animation: none; } }
+
+/* 고르는 패널 (떠 있는 패널 · 폰 시트 안 공통) */
+.lf-sd-pop { padding: 12px; }
+.lf-sd__pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lf-sd__pick-t { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.lf-sd__opts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lf-sd__opts--dirs { padding-top: 8px; border-top: 1px solid var(--color-border-subtle); }
+.lf-sd__opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6px 12px; border: 1px solid transparent; border-radius: 8px; background: none;
+  color: var(--color-text-primary); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.lf-sd__opt:hover { background: var(--color-bg-surface-3, var(--color-bg-surface-2)); }
+.lf-sd__opt:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.lf-sd__opt[aria-pressed="true"] { border-color: var(--color-text-primary); background: var(--color-bg-surface-1); }
+.lf-sd__opt svg { flex: none; }
+.lf-sd__opt-t { flex: 1; min-width: 0; }
+.lf-sd__opt-hint { color: var(--color-text-secondary); font-size: 12px; }
+.lf-sd-sheet .lf-sd__opt { min-height: 48px; }
+
+/* 폰: 가로로 넘치지 않게 (390px) */
+@media (max-width: 639px) {
+  .lf-sd__row .lf-sd__chip { width: 132px; }
+}

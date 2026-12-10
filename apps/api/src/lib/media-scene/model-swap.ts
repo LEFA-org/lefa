@@ -9,7 +9,11 @@ import type { AnimationTrack, Bounds, CameraPose, Clip, ProjectSnapshot, Scene }
 
 export type SwapModel = { bounds: Bounds | null; instances: Pick<ModelInstanceInfo, 'id' | 'step' | 'submodel'>[] };
 /** 대상을 잃는 것: whole = 통째로 지워진다, 아니면 targets만 빠진다 */
-export type SwapRemoval = { kind: 'animation' | 'label'; id: string; name: string; sceneId: string | null; sceneName: string | null; targets: string[]; whole: boolean };
+export type SwapRemoval = {
+  kind: 'animation' | 'label'; id: string; name: string; sceneId: string | null; sceneName: string | null; targets: string[]; whole: boolean;
+  /** targets 중 서브모델별 방향(directions)의 열쇠로만 잃는 수 — 있을 때만 (그 방향은 트랙 방향으로 돌아간다) */
+  directions?: number;
+};
 export type SwapReport = {
   removed: SwapRemoval[];
   /** 저장한 카메라 키프레임이 있는 장면 (상자가 달라졌을 때만). cutOff = 새 모델이 화면 밖으로 나가는 키프레임이 있다 */
@@ -62,7 +66,9 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
     const targetIds = a.targetIds.filter(alive); const keyframes = a.keyframes.filter((k) => alive(k.targetId));
     // 대상이 있던 것이 다 없어지면 (빈 대상 = 모델 전체가 되니) 통째로, 키프레임만으로 움직이던 것이 키프레임을 다 잃어도 통째로
     const whole = (a.targetIds.length > 0 && !targetIds.length) || (a.keyframes.length > 0 && !keyframes.length);
-    removed.push({ kind: 'animation', id: a.id, name: a.name, sceneId: sc.id, sceneName: sc.name, targets: [...new Set([...deadTargets, ...deadKeys.map((k) => k.targetId), ...deadDirs])], whole });
+    // 방향의 열쇠로만 잃는 서브모델 수 (같은 서브모델이 대상이기도 하면 부품을 잃는 쪽으로 센다)
+    const onlyDirs = deadDirs.filter((k) => !deadTargets.includes(k) && !deadKeys.some((x) => x.targetId === k)).length;
+    removed.push({ kind: 'animation', id: a.id, name: a.name, sceneId: sc.id, sceneName: sc.name, targets: [...new Set([...deadTargets, ...deadKeys.map((k) => k.targetId), ...deadDirs])], whole, ...(onlyDirs ? { directions: onlyDirs } : {}) });
     if (whole) return null;
     const next: AnimationTrack = { ...a, targetIds, keyframes };
     if (deadDirs.length) {

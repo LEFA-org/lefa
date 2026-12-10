@@ -32,7 +32,10 @@ function impactLines(t: T, r: SwapReport): { tone: 'danger' | 'warning' | 'succe
     const text = x.kind === 'label'
       ? (x.whole ? t('The label “{name}” will be removed', { name }) : t('The label “{name}” will point at fewer parts', { name }))
       : (x.whole ? t('“{name}” will be removed', { name }) : t('“{name}” will lose some of its parts', { name }));
-    out.push({ tone: x.whole ? 'danger' : 'warning', text, sub: [where, t('{n} not in the new version', { n: t.plural(x.targets.length, 'target') })].filter(Boolean).join(' · ') });
+    // 서브모델별 방향만 잃는 것은 "부품을 잃는다"가 아니다 — 따로 한 줄 (그 서브모델은 트랙 방향으로 돌아간다)
+    const lost = x.targets.length - (x.directions ?? 0);
+    if (x.whole || lost > 0) out.push({ tone: x.whole ? 'danger' : 'warning', text, sub: [where, t('{n} not in the new version', { n: t.plural(x.whole ? x.targets.length : lost, 'target') })].filter(Boolean).join(' · ') });
+    if (x.directions) out.push({ tone: 'warning', text: t('Submodel directions you set go back to Default'), sub: [where, t('Those submodels are not in the new version.')].filter(Boolean).join(' · ') });
   }
   for (const c of r.camera) {
     out.push({ tone: 'warning', text: c.cutOff ? t('{scene}: part of the model may be outside the frame', { scene: t(c.name) }) : t('{scene}: check the camera framing', { scene: t(c.name) }),

@@ -225,6 +225,19 @@ function unitDir(a: AnimationTrack, u: Unit, center: Vec3): Vec3 {
   return d[0] === 0 && d[1] === 0 && d[2] === 0 ? DIRS.above : d;
 }
 
+/**
+ * 서브모델 단위 조립에서 그 서브모델이 날아오는 중인 트랙 진행(0..1) — 구간의 가운데. 방향을 바꾸고 미리보기를 그 프레임으로 옮겨 효과를 보이는 데 쓴다.
+ * 서브모델 단위 조립이 아니거나 그 서브모델이 이 모델 · 대상에 없으면 null
+ */
+export function submodelFlightProgress(model: ModelInfo, a: AnimationTrack, submodel: number): number | null {
+  if (a.kind !== 'assemble' || a.unit !== 'submodel') return null;
+  const plan = planFor(model, a);
+  const k = plan.units.findIndex((u) => u.sub === submodel);
+  if (k < 0) return null;
+  const sl = (plan.schedule ??= subSchedule(plan.units))[k]!;
+  return sl.start + sl.dur / 2;
+}
+
 /** 부품이 움직이는 거리 (mm): distanceStuds, distanceFit이 있으면 모델 상자 대각선의 그 비율까지 — 미리보기 · 내보내기 · 카메라 맞춤(motionBounds)이 같은 값 */
 export function travelMm(a: Pick<AnimationTrack, 'distanceStuds' | 'distanceFit'>, bounds: Bounds): number {
   const d = a.distanceStuds * STUD_MM;
