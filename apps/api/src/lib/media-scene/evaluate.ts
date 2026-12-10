@@ -1,22 +1,23 @@
 // 장면 평가기 (PRD 4.2): evaluate(snapshot, frame) 하나를 미리보기와 내보내기가 같이 쓴다.
 // 프레임만으로 결과가 정해진다 — 앞 프레임의 상태를 들고 있지 않으니 어디로 스크럽해도 처음부터 재생한 것과 같다. 무작위는 seed로만
 import {
-  add, boundsSphere, cameraAt, cameraPresetKeyframes, clipPlanes, cross, ease, isIdentityQuat, lerp, normalize, projectedAspect, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply,
+  add, boundsSphere, boxInView, cameraAt, cameraPresetKeyframes, clipPlanes, cross, ease, isIdentityQuat, lerp, normalize, projectBox, projectedAspect, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply,
   regionAvoiding, scale, slerpQuat, sub, viewDir, type CameraFraming,
 } from './camera';
+import { steerTrack, type CameraPathProblem } from './camera-path';
 import { heroAzimuth } from './direction';
 import { groupRotationOf, rotationAxisVector, type GroupRotation } from './group-rotation';
 import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
   type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
 } from './schema';
-import { projectModelBounds, resolveText, sizedWork, type TextFormatter } from './text';
+import { projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
 import { mediaClipOf, mediaSourceFrame } from './media-clip';
 import type { MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
-import { DIRECTION_CONFIG } from '../media-direction-config';
+import { CAMERA_PATH_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -471,8 +472,50 @@ export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: B
   return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting) };
 }
 
-/** 스냅샷 안 장면의 카메라 키프레임 (framing까지) — evaluate · 키프레임 편집 · 뷰포트가 같이 쓴다 */
-export const sceneCameraKeys = (snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): Keyframe[] => sceneCameraKeyframes(scene, bounds, snapshot.aspect, cameraFraming(snapshot, scene, bounds));
+/** 사람이 고른 카메라 경로(options.path)를 얹은 장면. scene = 평가에 쓸 장면(경로를 쓸 수 없으면 Auto 그대로인 원래 장면), problem = 쓰지 못한 이유 */
+export type SteeredScene = { scene: Scene; problem: CameraPathProblem | null };
+const steerCache = new WeakMap<Scene, Map<string, Scene>>();
+const pathCheckCache = new WeakMap<Keyframe[], CameraPathProblem | null>();
+/**
+ * 카메라 경로(Quick "Camera path")를 얹은 장면 (camera-path steerTrack) — 경로가 없으면 같은 장면 그대로 (예전과 100% 같다).
+ * 얹은 경로는 그 장면의 실제 키프레임으로 점검한다: 컷 처음 ~ 끝의 자세마다 카메라가 모델 상자 밖이고(director focusOptions와 같은 1mm),
+ * 맞출 상자(디테일 묶음 · 모델)가 화면 안 — 상자 기준 맞춤(fill · focus)이면 안전영역 안. 어기면 그 컷은 Auto로 돌고 problem이 화면의 "Needs a look"이 된다.
+ * 장면 · 경로마다 같은 객체를 돌려준다 (프리셋 키프레임 캐시가 장면 객체에 붙는다)
+ */
+export function steeredScene(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): SteeredScene {
+  if (!scene.cameraTrack.options.path) return { scene, problem: null };
+  const r = steerTrack(snapshot, scene);
+  if (r.problem) return { scene, problem: r.problem };
+  if (r.track === scene.cameraTrack) return { scene, problem: null };
+  let m = steerCache.get(scene); if (!m) { m = new Map(); steerCache.set(scene, m); }
+  const k = JSON.stringify(r.track);
+  let steered = m.get(k); if (!steered) { steered = { ...scene, cameraTrack: r.track }; m.set(k, steered); }
+  const framing = cameraFraming(snapshot, steered, bounds);
+  const keys = sceneCameraKeyframes(steered, bounds, snapshot.aspect, framing);
+  let problem = pathCheckCache.get(keys);
+  if (problem === undefined) { problem = cameraPathProblem(snapshot, steered, keys, bounds, framing.fitBounds ?? null); pathCheckCache.set(keys, problem); }
+  return problem ? { scene, problem } : { scene: steered, problem: null };
+}
+export function cameraPathProblem(snapshot: ProjectSnapshot, sc: Scene, keys: Keyframe[], bounds: Bounds, fitBounds: Bounds | null): CameraPathProblem | null {
+  const C = CAMERA_PATH_CONFIG; const g = C.insideGapMm; const tol = C.offFrameTolerance;
+  const last = Math.max(0, sc.durationFrames - 1); const safe = safeZoneRect(snapshot.aspect);
+  for (let i = 0; i < C.samples; i++) {
+    const pose = cameraAt(keys, Math.round((i / (C.samples - 1)) * last)); if (!pose) return null;
+    if (pose.position.every((v, k) => v > bounds.min[k]! - g && v < bounds.max[k]! + g)) return 'inside-model';
+    // 상자 기준 맞춤이면 맞춘 상자가 안전영역 안, 예전 경계구 맞춤이면 모델이 화면 안
+    if (fitBounds) {
+      const b = projectBox(pose, fitBounds, snapshot.aspect);
+      if (!b || b.x < safe.x - tol || b.y < safe.y - tol || b.x + b.w > safe.x + safe.w + tol || b.y + b.h > safe.y + safe.h + tol) return 'off-frame';
+    } else if (!boxInView(pose, bounds, snapshot.aspect).inView) return 'off-frame';
+  }
+  return null;
+}
+
+/** 스냅샷 안 장면의 카메라 키프레임 (framing까지, 카메라 경로를 얹어) — evaluate · 키프레임 편집 · 뷰포트가 같이 쓴다 */
+export const sceneCameraKeys = (snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): Keyframe[] => {
+  const sc = steeredScene(snapshot, scene, bounds).scene;
+  return sceneCameraKeyframes(sc, bounds, snapshot.aspect, cameraFraming(snapshot, sc, bounds));
+};
 /** 키프레임도 프리셋도 없는 장면의 자세 (영웅 각도에서 멈춘 orbit) */
 export const restingPose = (snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraPose =>
   cameraAt(cameraPresetKeyframes('orbit', bounds, snapshot.aspect, scene.durationFrames, { turnDeg: 0 }, { azimuthDeg: heroAzimuth(snapshot) }), 0)!;

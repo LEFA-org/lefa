@@ -145,3 +145,4 @@ Object.assign(ja, qaWording);
 import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)
 import { mediaPerf } from './ja/media-perf'; Object.assign(ja, mediaPerf); // Media エディター — モデルを待つテンプレート切り替え
 import { mediaFraming } from './ja/media-framing'; Object.assign(ja, mediaFraming); // Media Lab 내보내기 안내문: 만드는 시간은 범위로
+import { mediaCamera } from './ja/media-camera'; Object.assign(ja, mediaCamera); // Media Lab Quick "Camera path" — 컷마다 시작 · 끝

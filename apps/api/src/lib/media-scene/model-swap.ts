@@ -72,6 +72,15 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
     return next;
   };
 
+  // 카메라 경로(Quick "Camera path")의 끝 디테일 묶음이 새 모델에 없으면 오류 상태로 (그 컷은 Auto로 돈다 — 화면은 "Needs a look"). 다시 생기면 푼다
+  const remapPath = (sc: Scene): Scene['cameraTrack'] => {
+    const path = sc.cameraTrack.options.path; const to = path?.to;
+    if (!path || to?.kind !== 'spot') return sc.cameraTrack;
+    const dead = to.focus.targetIds.some((x) => !alive(x));
+    if (dead === !!to.gone) return sc.cameraTrack;
+    const { gone: _g, ...rest } = to; void _g;
+    return { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, path: { ...path, to: dead ? { ...rest, gone: true } : rest } } };
+  };
   const scenes = s.scenes.map((sc) => {
     if (!usesModel(sc)) return sc;
     const keys = sc.cameraTrack.keyframes.filter((k) => k.property === 'pose');
@@ -79,7 +88,7 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
       const cutOff = !!to.bounds && keys.some((k) => { const p = k.value as CameraPose; return !boxInView(p, to.bounds!, s.aspect, clipPlanes(p, to.bounds!).near).inView; });
       camera.push({ sceneId: sc.id, name: sc.name, keyframes: keys.length, cutOff });
     }
-    return { ...sc, assetRefs: sc.assetRefs.map(ref), animationTracks: sc.animationTracks.map((a) => remapTrack(sc, a)).filter((a): a is AnimationTrack => !!a) };
+    return { ...sc, assetRefs: sc.assetRefs.map(ref), animationTracks: sc.animationTracks.map((a) => remapTrack(sc, a)).filter((a): a is AnimationTrack => !!a), cameraTrack: remapPath(sc) };
   });
 
   // 라벨 (부품을 가리키는 글자): 장면과 상관없이 같은 모델의 부품을 가리킨다

@@ -3,6 +3,7 @@
 import { Box as BoxIcon, ChevronRight, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, Chip, Dialog, Field, Input, NativeSelect, Switch, useToast } from '@/ui';
+import { CameraPath } from '@/components/media/quick/CameraPath';
 import { DetailSpots } from '@/components/media/quick/DetailSpots';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
@@ -54,6 +55,16 @@ export function VisualBuild() {
 export function Spots() {
   const { s, facts, modelLoading, edit, play } = useShellContext();
   return <DetailSpots s={s} facts={facts} loading={modelLoading} apply={(r) => edit(() => r)} onScene={(f) => play.seek(f)} />;
+}
+
+/**
+ * 카메라 경로 (Quick "Camera path" — 편집기 D9): 디테일 칸 아래 · 정면 위. 컷을 고르면 미리보기를 그 컷 처음으로.
+ * 모델 정보(상자)가 없으면(변환 중 · 읽는 중) 모든 컷은 Auto라고 알린다
+ */
+export function CameraPathPart() {
+  const { s, p, facts, modelInfo, modelLoading, edit, play, phone } = useShellContext();
+  return <CameraPath s={s} facts={facts} bounds={modelInfo?.bounds ?? null} loading={modelLoading || p.model?.state === 'converting'} frame={play.frame}
+    apply={(r) => edit(() => r)} onScene={(f) => play.seek(f)} phone={phone} />;
 }
 
 /** 휴대폰 시트의 비율 칩 (데스크톱 Template 모드는 미리보기 아래 한 곳) */

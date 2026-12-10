@@ -6,6 +6,7 @@ import { MEDIA_CONFIG, type MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView, projectBox } from './camera';
+import { aimsAtDetail } from './camera-path';
 import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
 import { evaluate, modelInfoOf, type EvalContext } from './evaluate';
@@ -218,7 +219,8 @@ const sceneNo = (c: Ctx, sceneId: string) => c.scenes.findIndex((x) => x.id === 
 const modelScenes = (c: Ctx) => c.scenes.filter((sc) => sc.kind === 'model' && sc.assetRefs[0]);
 /** 전체 모델 컷인지 — 지금의 프리셋 · 키프레임 장면은 모두 전체 모델을 본다 (디테일 컷 프리셋이 생기면 여기서 뺀다) */
 /** 디테일 컷(focus)은 일부러 부품 묶음에 다가가므로 모델 전체가 화면 안일 필요가 없다 */
-export const isFullModelShot = (sc: Scene) => sc.kind === 'model' && sc.cameraTrack.preset !== 'focus';
+/** 모델 전체를 담는 컷 (디테일 focus가 아닌 모델 장면). 카메라 경로(Quick "Camera path")의 끝이 있으면 그것으로 (camera-path aimsAtDetail) */
+export const isFullModelShot = (sc: Scene) => sc.kind === 'model' && !aimsAtDetail(sc);
 
 /** 장면의 표본 프레임에서 모델 상자 전체가 화면 안인지. 처음으로 나간 프레임 (전역), 없으면 null */
 function firstClippedFrame(view: ProjectSnapshot, sc: Scene, bounds: Bounds): number | null {

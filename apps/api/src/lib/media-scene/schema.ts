@@ -5,6 +5,7 @@ import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { safeZoneEdges } from './text';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
+import { validCameraPath, type CameraPath } from './camera-path-data';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
@@ -81,6 +82,12 @@ export type CameraPresetOptions = {
   focus?: CameraFocus;
   /** 시작 방위각을 영웅 각도(heroAzimuth)에서 이만큼 돌린다 (도, 선택 필드 — 디렉터의 정면 · 반대쪽 3/4 컷). 정면을 바꾸면 같이 돈다 */
   yawOffsetDeg?: number;
+  /**
+   * Quick "Camera path" (편집기 D9 — 판을 올리지 않고 더한 선택 필드): 사람이 고른 시작 방향 · 높이와 끝(모델 전체 · 디테일 묶음). 있으면 사람이 손댄 컷이다.
+   * 나머지 옵션은 Auto(템플릿 · 스타일이 둔 값) 그대로 두고, 평가할 때 이것을 얹는다 (camera-path steerTrack · evaluate steeredScene) — 지우면 Auto로 돌아간다.
+   * 키프레임이 있으면 키프레임이 이긴다. 얹은 경로가 디테일 칸이 꺼졌거나 모델 안 · 화면 밖이면 그 컷은 Auto로 돈다
+   */
+  path?: CameraPath;
 };
 export type CameraFocus = { targetIds: string[]; box: Bounds; yawDeg: number | null };
 export const DEFAULT_CAMERA_OPTIONS: CameraPresetOptions = { fov: 35, easing: 'ease-in-out', turnDeg: 180, elevationDeg: 15, margin: 1.15 };
@@ -352,6 +359,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (o.push !== undefined) c.num(`${p}.cameraTrack.options.push`, o.push, { min: 0, max: 1 });
       if (o.yawOffsetDeg !== undefined) c.num(`${p}.cameraTrack.options.yawOffsetDeg`, o.yawOffsetDeg, { min: -360, max: 360 });
       if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
+      if (o.path !== undefined && !validCameraPath(o.path)) c.err(`${p}.cameraTrack.options.path`, 'type', 'expected where the camera starts and ends');
     }
     checkKeyframes(c, `${p}.cameraTrack.keyframes`, t.keyframes, dur);
     if (Array.isArray(t.keyframes)) t.keyframes.forEach((k: Obj, i) => { if (k && (k.targetId !== CAMERA_TARGET || k.property !== 'pose')) c.err(`${p}.cameraTrack.keyframes[${i}]`, 'type', 'camera keyframes are pose keyframes on "camera"'); });
