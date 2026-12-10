@@ -72,6 +72,11 @@ export const MEDIA_CONFIG = {
     '1:1': { top: 64, bottom: 64, left: 64, right: 64 },
     '16:9': { top: 64, bottom: 140, left: 64, right: 64 },
   } as Record<MediaAspect, { top: number; bottom: number; left: number; right: number }>,
+  /**
+   * 안전영역을 바꾸기 전의 값 (2026-12-10 이전). 글자 상자는 스냅샷에 저장돼서, 그때 만든 프로젝트의 템플릿 글자는 이 선 기준 자리에 있다 —
+   * 불러올 때 새 안전영역 자리로 옮긴다 (media-scene/legacy-zone). 사람이 옮긴 글자는 그대로
+   */
+  safeZoneLegacy: { '9:16': { top: 220, bottom: 400, left: 64, right: 160 } } as Partial<Record<MediaAspect, { top: number; bottom: number; left: number; right: number }>>,
 } as const;
 
 /** 샘플 작품의 원작자 표기 (없으면 null) */

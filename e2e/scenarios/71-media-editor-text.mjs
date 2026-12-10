@@ -80,6 +80,23 @@ export default {
     await words.fill(phrase);
     await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), phrase, { timeout: 5000 });
 
+    // 3c. 글자를 고른 채(Title 같은 앞쪽 글자) 재생 헤드를 8초로 옮기고 Add text › Caption: 재생 헤드가 고른 글자 시작으로 튀지 않고, 새 캡션이 8초 근처에서 보인다
+    await panel.getByTestId('text-item').first().click();
+    await scrub(p, 240);
+    await p.waitForFunction(() => document.querySelector('[data-testid="editor-preview"]')?.getAttribute('data-frame') === '240');
+    const countBefore = await panel.getByTestId('text-item').count();
+    await panel.getByTestId('text-add-caption').click();
+    await p.waitForFunction((n) => document.querySelectorAll('[data-testid="text-item"]').length === n + 1, countBefore);
+    expect(Math.abs(await frameNow() - 240) <= 15, `adding a caption at 8 s moved the playhead to frame ${await frameNow()}`);
+    const cap = `Caption ${RUN}`;
+    await panel.getByTestId('text-words').fill(cap);
+    await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), cap, { timeout: 5000 }); // 8초 근처에서 바로 보인다
+    expect(Math.abs(await frameNow() - 240) <= 15, `typing the caption moved the playhead to frame ${await frameNow()}`);
+    // 지우고 처음 자리로 (다음 단계는 앞의 글자를 쓴다)
+    await panel.getByTestId('text-delete').click();
+    await scrub(p, 30);
+    await panel.getByTestId('text-item').filter({ hasText: phrase }).first().click();
+
     // 4. 자리: Top centre → 위로 · 미리보기에서 끌어 옮기기(안전영역 안) · 되돌리기
     const y0 = await num(panel.getByTestId('text-y'));
     await panel.getByTestId('text-position').selectOption('top-center');

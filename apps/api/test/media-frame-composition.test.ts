@@ -237,7 +237,8 @@ describe('text over the model', () => {
     const warn = r.items.filter((i) => i.check === 'text_over_model');
     expect(warn.length).toBeGreaterThan(0);
     expect(warn[0]).toMatchObject({ state: 'warn', title: '{label} covers the model', params: { label: 'Title' }, action: { kind: 'fix_text', label: 'Fix' } });
-    // 카메라가 글자를 피하지 않는 옛 프로젝트라 안전영역 아래쪽의 둘째 줄도 모델에 걸릴 수 있다 — 옮긴 제목은 반드시 들어 있다
+    // 원래는 "경고는 모두 제목"이었다. fill 없는 옛 카메라는 모델을 화면 가운데에 두는데 9:16 안전영역이 위로 치우쳐(위 270 · 아래 672) 안전영역 아래쪽의 둘째 줄이 그 모델에
+    // 걸리게 됐다 — 새 규칙에서 맞는 경고라(저장된 옛 프로젝트는 불러올 때 글자를 새 자리로 옮기지만 카메라는 사람의 것) 엄격함은 "옮긴 제목은 반드시 들어 있고 모두 글자 경고"로만 복원했다
     expect(warn.map((w) => w.action?.targetId)).toEqual(expect.arrayContaining(['text-title-1']));
     expect(warn.every((w) => w.action?.targetId?.startsWith('text-'))).toBe(true);
     // 경고는 막지 않는다 (다른 오류가 없으면 시작할 수 있는지는 그대로)

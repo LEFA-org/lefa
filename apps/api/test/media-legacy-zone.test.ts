@@ -1,0 +1,115 @@
+// 안전영역을 바꾼 뒤(9:16 위 220 · 아래 400 → 위 270 · 아래 672)에도 예전에 만든 프로젝트가 멀쩡한지 (순수, DB 없음).
+// 픽스처 legacy-9x16-snapshots.json.gz = 옛 안전영역(MEDIA_CONFIG.safeZoneLegacy)으로 템플릿 8종을 9:16 · 20초 · 모델 + 단계로 만든 스냅샷과 같은 것에 브랜드(끝맺는 말 · 손잡이)를 입힌 것.
+// 만든 법: 이 저장소의 buildProjectFromTemplate / applyBrand를 main(c28cc3b) 시점 코드 그대로, 안전영역 값만 옛 값으로 두고 (그 시점의 main이 저장하던 모양) JSON → gzip
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { MEDIA_TEMPLATES, resolveText, safeZoneEdges, sortedScenes, validateSnapshot, type Box, type ProjectSnapshot } from '../src/lib/media-scene';
+import { mergeLegacyBrandOutro, migrateLegacyZone } from '../src/lib/media-scene/legacy-zone';
+import { withWorkLink, yieldedLinks } from '../src/lib/media-scene/ending';
+import { fixAllQuality, runQualityCheck } from '../src/lib/media-scene/quality';
+
+// 읽을 때 서버가 넣는 공개 작품 주소까지 넣어 둔다 — 주소 줄(work-link)도 보이는 글자가 되어 점검 · 겹침이 그 줄까지 본다
+const RAW = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-9x16-snapshots.json.gz', import.meta.url))).toString()) as Record<string, ProjectSnapshot>;
+const FIXTURE = Object.fromEntries(Object.entries(RAW).map(([k, v]) => [k, withWorkLink(v, 'lefa.pics/r/abc123')])) as Record<string, ProjectSnapshot>;
+const KEYS = Object.keys(FIXTURE);
+const input = (s: ProjectSnapshot) => ({ snapshot: s, aspect: '9:16' as const, bounds: null });
+const zoneItems = (s: ProjectSnapshot) => runQualityCheck(input(s)).items.filter((i) => i.rule === 'text_safe_zone');
+const texts = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => ({ c, t })));
+/** 지금 화면에 보일 수 있는 글자 (값이 없어 숨는 것 · 조립 진행률 · 물러난 주소 줄은 빼고) */
+const visible = (s: ProjectSnapshot) => { const y = yieldedLinks(s); return texts(s).filter(({ c }) => c.text && c.text.binding !== 'build-progress' && !y.has(c.id) && resolveText(c.text, s.work) !== null); };
+const overlapping = (s: ProjectSnapshot) => {
+  const out: string[] = [];
+  const all = visible(s);
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i]!.c, b = all[j]!.c;
+    if (!(a.startFrame < b.startFrame + b.durationFrames && b.startFrame < a.startFrame + a.durationFrames) || !a.box || !b.box) continue;
+    const ox = Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x), oy = Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y);
+    if (ox > 1e-6 && oy > 1e-6) out.push(`${a.id}~${b.id}`);
+  }
+  return out;
+};
+
+describe('saved 9:16 projects made before the safe zone change', () => {
+  it('the fixture is the old geometry: without the migration every template has text outside the new safe zone', () => {
+    expect(KEYS.length).toBe(MEDIA_TEMPLATES.length * 2);
+    for (const k of KEYS) expect(zoneItems(FIXTURE[k]!).length, k).toBeGreaterThan(0);
+  });
+
+  it('loading re-places the template text: no safe-zone warning, no text on text, still valid', () => {
+    for (const k of KEYS) {
+      const s = migrateLegacyZone(FIXTURE[k]!);
+      expect(zoneItems(s).map((i) => i.id), k).toEqual([]);
+      expect(overlapping(s), k).toEqual([]);
+      expect(validateSnapshot(JSON.parse(JSON.stringify(s))).ok, k).toBe(true);
+      for (const { c } of texts(s)) expect(safeZoneEdges('9:16', c.box!), `${k} ${c.id}`).toEqual([]);
+    }
+  });
+
+  it('is idempotent, and leaves a snapshot that was already built with the new zone untouched', () => {
+    for (const k of KEYS) { const s = migrateLegacyZone(FIXTURE[k]!); expect(migrateLegacyZone(s), k).toBe(s); }
+    const fresh = migrateLegacyZone(FIXTURE[KEYS[0]!]!);
+    expect(migrateLegacyZone(fresh)).toBe(fresh);
+  });
+
+  it('keeps the distances between the template texts (the stack is only shifted)', () => {
+    for (const k of KEYS) {
+      const before = FIXTURE[k]!; const after = migrateLegacyZone(before);
+      const ids = (s: ProjectSnapshot) => texts(s).filter(({ t }) => t.id === 'track-text-title' || t.id === 'track-text-sub' || t.id === 'track-text-cta');
+      const b = ids(before), a = ids(after);
+      for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
+        if (b[i]!.c.box!.y + b[i]!.c.box!.h > b[j]!.c.box!.y + b[j]!.c.box!.h) continue;
+        const gapB = b[j]!.c.box!.y - (b[i]!.c.box!.y + b[i]!.c.box!.h), gapA = a[j]!.c.box!.y - (a[i]!.c.box!.y + a[i]!.c.box!.h);
+        expect(gapA, `${k} ${b[i]!.c.id}→${b[j]!.c.id}`).toBeCloseTo(gapB, 9);
+      }
+    }
+  });
+
+  it('a text the person moved is left where it was and the check still names it; the Fix pushes it in without landing on other text', () => {
+    const base = FIXTURE['cinematic-reveal']!;
+    const move = (s: ProjectSnapshot, id: string, box: Box): ProjectSnapshot => ({ ...s, tracks: s.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === id ? { ...c, box } : c)) })) });
+    const sub = texts(base).find(({ c }) => c.id === 'text-sub-1')!.c;
+    // 사람이 둘째 줄을 새 안전영역 아래(예전 안전영역 안)로 옮겨 둔 것
+    const mine = move(base, 'text-sub-1', { ...sub.box!, y: sub.box!.y - 0.01, x: sub.box!.x + 0.05, w: 0.4 });
+    const s = migrateLegacyZone(mine);
+    expect(texts(s).find(({ c }) => c.id === 'text-sub-1')!.c.box).toEqual(texts(mine).find(({ c }) => c.id === 'text-sub-1')!.c.box);
+    expect(zoneItems(s).map((i) => i.id)).toEqual(['text_safe_zone:text-sub-1']);
+    const fixed = fixAllQuality(input(s)).snapshot;
+    expect(zoneItems(fixed)).toEqual([]);
+    expect(overlapping(fixed)).toEqual([]);
+    // 같은 줄 세로 겹침이 있는 보기: 제목과 같은 칸으로 내려가 있는 둘째 줄도 Fix가 제목을 위로 밀어 겹치지 않는다
+    const stacked = move(base, 'text-sub-1', { ...sub.box! });
+    const loaded = stacked; // 옛 자리 그대로 (이전 없이) — 이전하지 않은 스냅샷에도 Fix는 겹치지 않아야 한다
+    const all = fixAllQuality(input(loaded)).snapshot;
+    expect(overlapping(all)).toEqual([]);
+  });
+
+  it('every legacy template, unmigrated, gets a Fix that does not stack text on text either', () => {
+    for (const k of KEYS) {
+      const s = FIXTURE[k]!;
+      const fixed = fixAllQuality(input(s)).snapshot;
+      expect(overlapping(fixed), k).toEqual([]);
+      expect(sortedScenes(fixed.scenes).length).toBe(sortedScenes(s.scenes).length);
+    }
+  });
+
+  it('an old brand closing line track is folded into the one closing line: one call to action, no “too many” advice', () => {
+    const olds = KEYS.filter((k) => k.endsWith('+brand'));
+    expect(olds.length).toBe(MEDIA_TEMPLATES.length);
+    for (const k of olds) {
+      const raw = FIXTURE[k]!;
+      expect(raw.tracks.some((t) => t.id === 'track-text-brand-outro'), k).toBe(true);
+      const s = mergeLegacyBrandOutro(migrateLegacyZone(raw));
+      expect(s.tracks.some((t) => t.id === 'track-text-brand-outro'), k).toBe(false);
+      expect(texts(s).filter(({ c }) => c.text?.content === 'Follow @mybricks').length, k).toBe(1);
+      expect(runQualityCheck(input(s)).items.filter((i) => i.id === 'ending:cta'), k).toEqual([]);
+      expect(overlapping(s), k).toEqual([]);
+      expect(mergeLegacyBrandOutro(s), k).toBe(s);
+      expect(validateSnapshot(JSON.parse(JSON.stringify(s))).ok, k).toBe(true);
+    }
+    // 고친 줄은 그대로 남는다
+    const raw = FIXTURE['cinematic-reveal+brand']!;
+    const edited = { ...raw, tracks: raw.tracks.map((t) => (t.id !== 'track-text-brand-outro' ? t : { ...t, clips: t.clips.map((c) => ({ ...c, text: { binding: 'custom' as const, content: 'Mine instead' } })) })) };
+    expect(mergeLegacyBrandOutro(edited)).toBe(edited);
+  });
+});

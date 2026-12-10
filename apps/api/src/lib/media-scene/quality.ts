@@ -6,7 +6,7 @@ import { MEDIA_CONFIG, type MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView, projectBox } from './camera';
-import { CTA_TRACK, isCallToAction, yieldedLinks } from './ending';
+import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
 import { evaluate, modelInfoOf, type EvalContext } from './evaluate';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
@@ -367,7 +367,7 @@ function endingItems(c: Ctx): QualityItem[] {
       ...(room ? { fix: { kind: 'lengthen_scene' as const, sceneId: last.id, durationFrames: min } } : {}) });
   }
   // 작품 페이지 주소 줄(work-link)은 늘 행동 유도다. 사람이 쓴 행동 유도가 같은 때 있으면 주소 줄은 물러나 있다 (visibleTexts가 뺀다)
-  const ctas = c.texts.filter((x) => overlapsScene(x.clip, last) && (x.clip.text?.binding === 'work-link' || (x.clip.text?.binding === 'custom' && (isCallToAction(x.text) || x.track.id === CTA_TRACK))));
+  const ctas = c.texts.filter((x) => overlapsScene(x.clip, last) && (x.clip.text?.binding === 'work-link' || (x.clip.text?.binding === 'custom' && x.track.id !== BRAND_HANDLE_TRACK && (isCallToAction(x.text) || x.track.id === CTA_TRACK))));
   if (ctas.length > C.ending.maxCta) {
     out.push({ id: 'ending:cta', rule: 'ending', severity: 'advice', targetId: last.id, frame: last.startFrame,
       title: 'The ending asks for too many things', detail: 'The last scene has {n} calls to action. Keep one.', params: { n: ctas.length } });
@@ -501,6 +501,44 @@ const clippedIn = (s: ProjectSnapshot, ctx: FixContext, sceneId: string) => {
   return !!sc && firstClippedFrame(view, sc, ctx.bounds!) !== null;
 };
 
+/**
+ * 글자를 안전영역 안으로 밀어 넣되 같은 때 보이는 다른 글자 위에 얹지 않는다. 같은 때 안전영역 밖에 있는 글자들(제목 · 둘째 줄 · 주소 줄처럼 같은 아래쪽 끝에 같이 있던 것)은
+ * 한꺼번에, 원래 아래에 있던 것부터 안전영역 아래 끝에서 위로 쌓아 올린다 — 이미 안에 있는 글자는 그 자리에 두고 그 위로 올린다. 위쪽 끝을 넘으면 겹침 없이는 못 하니
+ * 글자 하나만 안으로 민 예전 결과 그대로 (점검이 겹침을 따로 알린다)
+ */
+function clampWithoutStacking(s: ProjectSnapshot, ctx: FixContext, clipId: string, box: Box): OpResult {
+  const plain = setBoxIn(s, ctx.aspect, clipId, clampToSafe(ctx.aspect, box));
+  if (!plain.ok) return plain;
+  const view = reflowSnapshot(s, ctx.aspect); const z = safeZoneRect(ctx.aspect);
+  type Item = { id: string; box: Box; was: Box; from: number; to: number; locked: boolean };
+  const items: Item[] = visibleTexts(view, ctx.bounds, ctx.format ?? defaultFormat).map((x) => ({
+    id: x.clip.id, box: x.box, was: x.box, from: x.clip.startFrame, to: x.clip.startFrame + x.clip.durationFrames, locked: !!(x.clip.locked || x.track.locked),
+  }));
+  const me = items.find((x) => x.id === clipId); if (!me) return plain;
+  const together = (a: Item, b: Item) => a.from < b.to && b.from < a.to;
+  const hit = (a: Box, b: Box) => a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
+  const out = (x: Item) => outside(x.was, ctx.aspect);
+  const moving = items.filter((x) => x === me || (!x.locked && out(x) && together(x, me)));
+  const placed = items.filter((x) => !moving.includes(x));
+  // 위쪽 끝을 넘은 글자는 위에서부터 아래로, 그 밖의 글자는 아래 끝에서 위로 쌓는다
+  const topOut = (x: Item) => x.was.y < z.y - 1e-9 && x.was.y + x.was.h / 2 < z.y + z.h / 2;
+  const order = [...moving.filter((x) => !topOut(x)).sort((p, q) => q.was.y + q.was.h / 2 - (p.was.y + p.was.h / 2)), ...moving.filter(topOut).sort((p, q) => p.was.y - q.was.y)];
+  for (const x of order) {
+    let b = clampToSafe(ctx.aspect, x.was); const down = topOut(x);
+    for (let i = 0; i <= items.length; i++) {
+      const o = placed.find((y) => together(x, y) && hit(b, y.box)); if (!o) break;
+      b = { ...b, y: down ? o.box.y + o.box.h : o.box.y - b.h };
+    }
+    if (b.y < z.y - 1e-9 || b.y + b.h > z.y + z.h + 1e-9) return plain;
+    x.box = b; placed.push(x);
+  }
+  let cur = s;
+  for (const x of moving) {
+    const r = setBoxIn(cur, ctx.aspect, x.id, x.box); if (!r.ok) return plain; cur = r.snapshot;
+  }
+  return { ok: true, snapshot: cur };
+}
+
 /** 글자를 모델 반대쪽(위 · 아래 끝)으로: 가로 자리는 그대로 (아홉 자리면 그 열, 아니면 가까운 열) */
 function moveToFreeSide(s: ProjectSnapshot, ctx: FixContext, clipId: string, sceneId: string): OpResult | null {
   const box = boxIn(s, ctx.aspect, clipId); if (!box) return null;
@@ -530,7 +568,7 @@ export function applyQualityFix(s: ProjectSnapshot, fix: QualityFix, ctx: FixCon
   switch (fix.kind) {
     case 'clamp_text': {
       const box = boxIn(s, ctx.aspect, fix.clipId); if (!box) return { ok: false, reason: 'not-found' };
-      return setBoxIn(s, ctx.aspect, fix.clipId, clampToSafe(ctx.aspect, box));
+      return clampWithoutStacking(s, ctx, fix.clipId, box);
     }
     case 'raise_text_size': {
       const at = findClip(s, fix.clipId); if (!at?.clip.textStyle || !at.clip.box) return { ok: false, reason: 'not-found' };

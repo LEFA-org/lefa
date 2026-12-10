@@ -4,6 +4,12 @@
 import { ENDING_CONFIG } from '../media-direction-config';
 import { secondsToFrames, sortedScenes, type ProjectSnapshot, type Track } from './schema';
 
+/** 브랜드 손잡이(@이름) 글자 줄 — 행동 유도로 세지 않는다 (엔딩 문구는 CTA_TRACK의 한 줄뿐이고 손잡이는 이름표다) */
+export const BRAND_HANDLE_TRACK = 'track-text-brand-handle';
+
+/** 앞에서부터 코드포인트 max개까지 (이모지 · 일부 한자가 둘로 잘려 깨지지 않게) */
+export const fitCodePoints = (v: string, max: number) => { const a = Array.from(v); return a.length <= max ? v : a.slice(0, max).join(''); };
+
 /** 템플릿이 만든 엔딩의 행동 유도 트랙 (작품 페이지 주소 줄 또는 사람이 쓴 "Where to get it") */
 export const CTA_TRACK = 'track-text-cta';
 
@@ -36,7 +42,8 @@ export function yieldedLinks(s: Pick<ProjectSnapshot, 'tracks'>): Set<string> {
   if (links.length) {
     // 행동 유도 줄(CTA_TRACK)에 사람이 쓴 문구는 정규식에 걸리지 않아도 행동 유도다 — "내 문구가 이긴다" (Quick의 Closing line)
     const mine = new Set(s.tracks.filter((t) => t.id === CTA_TRACK && !t.hidden).flatMap((t) => t.clips));
-    const ctas = texts.filter((c) => c.text?.binding === 'custom' && !!c.text.content.trim() && (isCallToAction(c.text.content) || mine.has(c)));
+    const handle = new Set(s.tracks.filter((t) => t.id === BRAND_HANDLE_TRACK).flatMap((t) => t.clips));
+    const ctas = texts.filter((c) => c.text?.binding === 'custom' && !!c.text.content.trim() && !handle.has(c) && (isCallToAction(c.text.content) || mine.has(c)));
     for (const l of links) if (ctas.some((c) => c.startFrame < l.startFrame + l.durationFrames && l.startFrame < c.startFrame + c.durationFrames)) out.add(l.id);
   }
   yielded.set(s.tracks, out);

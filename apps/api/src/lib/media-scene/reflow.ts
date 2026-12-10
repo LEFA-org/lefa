@@ -5,7 +5,7 @@
 // 다 들어가지 않으면 안전영역 안에 두는 것이 먼저다 (글자가 안전영역 밖으로 나가는 일은 없다).
 // 스냅샷 v2: 사람이 그 비율에서 옮긴 자리(Clip.boxes[비율])가 있으면 다시 놓지 않고 그 자리를 쓴다 — 편집기 미리보기 · 내보내기 · 점검이 모두 reflowSnapshot 하나로 본다
 import type { OpResult } from './ops';
-import { titleLinesIn } from './templates';
+import { titleLinesIn } from './title-slot';
 import { safeZoneRect } from './text';
 import { boxLines, lineHeightFrac } from './text-edit';
 import type { AspectBoxes, Box, Clip, MediaAspect, ProjectSnapshot } from './schema';

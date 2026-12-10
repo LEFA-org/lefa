@@ -1,6 +1,7 @@
 // 브랜드 프리셋 (ML-105) 순수 부분: 내용 검증(brand-data) · 프로젝트에 입히기(brand — 사람이 고친 값은 'all'일 때만) · 스냅샷 검증 · 템플릿 바꾸기에도 남는다
 import { describe, expect, it } from 'vitest';
 import { applyTemplate, buildProjectFromTemplate, safeZoneEdges, validateSnapshot, type Clip, type ProjectSnapshot } from '../src/lib/media-scene';
+import { CTA_TRACK } from '../src/lib/media-scene/ending';
 import { BRAND_TRACKS, applyBrand, brandRole, styleTouched } from '../src/lib/media-scene/brand';
 import { BRAND_LIMITS, DEFAULT_BRAND, brandColor, cleanBrandName, validAppliedBrand, validateBrandData, type AppliedBrand, type BrandData } from '../src/lib/media-scene/brand-data';
 
@@ -56,7 +57,7 @@ describe('brand data', () => {
 });
 
 describe('applying a brand', () => {
-  it('styles template text by role, adds the closing line and handle in the last scene, and puts the logo top right — one valid snapshot', () => {
+  it('styles template text by role, fills the closing line slot, adds the handle in the last scene, and puts the logo top right — one valid snapshot', () => {
     const s = project();
     const r = ok(applyBrand(s, applied(), 'unchanged'));
     expect(r.skipped).toBe(0);
@@ -67,16 +68,18 @@ describe('applying a brand', () => {
     expect(title.textStyle).toMatchObject({ color: '#f2c94c', weight: 500, align: 'center', size: 72 });
     expect(sub.textStyle).toMatchObject({ color: '#7cc4f2', weight: 400, align: 'center', size: 36 });
     const last = [...s.scenes].sort((a, b) => a.order - b.order).at(-1)!;
-    const outro = r.snapshot.tracks.find((t) => t.id === BRAND_TRACKS.outro)!.clips[0]!;
+    // 끝맺는 말은 엔딩 문구 줄(text-cta-1) 하나 — 따로 줄을 만들지 않는다
+    expect(r.snapshot.tracks.some((t) => t.id === BRAND_TRACKS.outro)).toBe(false);
+    const outro = r.snapshot.tracks.find((t) => t.id === CTA_TRACK)!.clips[0]!;
     const handle = r.snapshot.tracks.find((t) => t.id === BRAND_TRACKS.handle)!.clips[0]!;
-    expect(outro).toMatchObject({ startFrame: last.startFrame, durationFrames: last.durationFrames, text: { binding: 'custom', content: 'Instructions on Lefa' }, textStyle: { color: '#e5674f', weight: 500 } });
+    expect(outro.startFrame >= last.startFrame && outro.startFrame + outro.durationFrames === last.startFrame + last.durationFrames).toBe(true);
+    expect(outro).toMatchObject({ text: { binding: 'custom', content: 'Instructions on Lefa' }, textStyle: { color: '#e5674f', weight: 500 } });
     expect(handle).toMatchObject({ startFrame: last.startFrame, text: { content: '@brickmaker' }, textStyle: { color: '#7cc4f2', weight: 400 } });
-    expect(handle.box!.y).toBeCloseTo(outro.box!.y + outro.box!.h, 9);
     expect(safeZoneEdges('9:16', outro.box!)).toEqual([]); expect(safeZoneEdges('9:16', handle.box!)).toEqual([]);
     const logo = r.snapshot.tracks.find((t) => t.id === BRAND_TRACKS.logo)!.clips[0]!;
     expect(logo).toMatchObject({ type: 'overlay', assetId: 'logo-asset', startFrame: last.startFrame });
     // 로고 상자와 글자 상자가 겹치지 않는다
-    expect(outro.box!.x + outro.box!.w).toBeLessThanOrEqual(logo.box!.x);
+    expect(handle.box!.x + handle.box!.w).toBeLessThanOrEqual(logo.box!.x);
     expect(r.snapshot.assets).toContainEqual({ id: 'logo-asset', kind: 'image' });
     expect(r.snapshot.brand).toEqual(applied());
     // 원본은 그대로 (순수)
@@ -105,7 +108,7 @@ describe('applying a brand', () => {
     const st = texts(second.snapshot).find((x) => x.c.text?.binding === 'title')!.c.textStyle!;
     expect(st).toMatchObject({ color: '#ffffff', weight: 700, align: 'left' }); // 지난 브랜드 값은 "고치지 않은 것"
     expect(second.snapshot.tracks.find((t) => t.id === BRAND_TRACKS.handle)!.clips[0]!.text!.content).toBe('@me-on-video');
-    expect(second.snapshot.tracks.find((t) => t.id === BRAND_TRACKS.outro)!.clips[0]!.text!.content).toBe('Shop link in bio');
+    expect(second.snapshot.tracks.find((t) => t.id === CTA_TRACK)!.clips[0]!.text!.content).toBe('Shop link in bio');
     expect(second.snapshot.tracks.find((t) => t.id === BRAND_TRACKS.logo)!.clips[0]!.assetId).toBe('logo-2'); // 지난 브랜드의 로고는 바꾼다
     expect(second.snapshot.tracks.filter((t) => t.id === BRAND_TRACKS.logo)).toHaveLength(1);
     expect(validateSnapshot(second.snapshot).ok).toBe(true);
@@ -115,6 +118,7 @@ describe('applying a brand', () => {
     const first = ok(applyBrand(project(), applied(), 'unchanged')).snapshot;
     const r = ok(applyBrand(first, applied({ handle: null, outro: null }, null), 'unchanged'));
     expect(r.snapshot.tracks.some((t) => t.id === BRAND_TRACKS.outro || t.id === BRAND_TRACKS.handle)).toBe(false);
+    expect(r.snapshot.tracks.find((t) => t.id === CTA_TRACK)!.clips[0]!.text!.binding).toBe('work-link'); // 지난번 브랜드가 채운 글은 비우면 주소 줄로
     expect(r.snapshot.tracks.find((t) => t.id === BRAND_TRACKS.logo)!.clips[0]!.assetId).toBe('logo-asset');
   });
 
@@ -138,7 +142,7 @@ describe('applying a brand', () => {
     const branded = ok(applyBrand(project(), applied(), 'unchanged')).snapshot;
     const switched = applyTemplate(branded, 'satisfying-build', 'keep-content').snapshot;
     expect(switched.brand).toEqual(branded.brand);
-    expect(switched.tracks.some((t) => t.id === BRAND_TRACKS.outro)).toBe(true);
+    expect(switched.tracks.find((t) => t.id === CTA_TRACK)!.clips.map((c) => c.text?.content)).toEqual(['Instructions on Lefa']); // 브랜드 끝맺는 말도 새 엔딩으로
     expect(validateSnapshot(switched).ok).toBe(true);
     expect(validateSnapshot({ ...switched, brand: { name: 'x' } }).ok).toBe(false);
     expect(validateSnapshot({ ...switched, brand: null }).ok).toBe(true);

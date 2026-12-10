@@ -125,12 +125,16 @@ export function useShell(d: ShellData) {
    * Template 편집 하나 — 안 되면 이유를 알린다. show = 고친 글자를 가리키는 조건: 재생 헤드가 그 글자의 구간 밖이면 보이는 프레임으로 옮긴다
    * (evaluate는 글자 클립의 시간 안에서만 그려서, 구간 밖에서 고치면 미리보기에 아무 일도 없어 보인다)
    */
+  /** 고친 스냅샷에서 show에 맞는 글자가 재생 헤드 구간 밖이면 그 글자가 보이는 프레임으로 (이미 보이면 그대로) */
+  const reveal = useCallback((snap: ProjectSnapshot, show: (c: Clip, t: Track) => boolean) => {
+    const at = revealFrame(snap, show, frameRef.current, boundsRef.current);
+    if (at !== null) seekRef.current(at);
+  }, []);
   const edit = useCallback((op: (x: ProjectSnapshot) => OpResult, key?: string, show?: (c: Clip, t: Track) => boolean) => {
     const r = ed.apply(op, key);
     if (!r.ok) { toast({ title: t(OP_ERROR[r.reason]), tone: 'danger' }); return; }
-    const at = show ? revealFrame(r.snapshot, show, frameRef.current, boundsRef.current) : null;
-    if (at !== null) seekRef.current(at);
-  }, [ed, t, toast]);
+    if (show) reveal(r.snapshot, show);
+  }, [ed, t, toast, reveal]);
 
   /** Template 부분이 미리보기를 옮길 때 (예전 Quick 미리보기의 seek · pause) */
   const preview = useRef<PreviewHandle>(null) as RefObject<PreviewHandle | null>;
@@ -237,7 +241,7 @@ export function useShell(d: ShellData) {
     view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps,
     bounds, modelInfo, onModel, facts, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo,
     files: d.files as Record<string, QuickFile>,
-    report, edit, preview,
+    report, edit, reveal, preview,
     title, renaming, setRenaming, rename,
     pick, setSwitchTo,
     suggested, style,

@@ -4,13 +4,13 @@ import { DIRECTION_CONFIG, ENDING_CONFIG } from '../src/lib/media-direction-conf
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { endingLineOf, previewTemplateSwitch, revealFrame, setAspect, setEndingLine, setShown, setWork } from '../src/lib/media-quick';
 import {
-  MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, regionAvoiding, buildProjectFromTemplate, evaluate, resolveText, safeZoneEdges, safeZoneRect, sceneTextBoxes, sortedScenes, validateSnapshot,
-  type MediaAspect, type MediaTemplateSlug, type OpResult, type ProjectSnapshot,
+  MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, projectBox, buildProjectFromTemplate, evaluate, resolveText, safeZoneEdges, safeZoneRect, sceneTextBoxes, sortedScenes, validateSnapshot,
+  type Bounds, type MediaAspect, type MediaTemplateSlug, type OpResult, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { reflowSnapshot } from '../src/lib/media-scene/reflow';
 import { titleNeededLines } from '../src/lib/media-scene/templates';
 import { applyBrand } from '../src/lib/media-scene/brand';
-import { DEFAULT_BRAND } from '../src/lib/media-scene/brand-data';
+import { DEFAULT_BRAND, validateBrandData } from '../src/lib/media-scene/brand-data';
 import { CTA_TRACK, yieldedLinks } from '../src/lib/media-scene/ending';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
 
@@ -64,6 +64,13 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
     expect(take(setEndingLine(photos, ''))).toBe(photos);
   });
 
+  it('counts the limit in characters, not code units: an emoji at the cut is kept whole', () => {
+    const s = build('instructions-promo-light');
+    const v = endingLineOf(take(setEndingLine(s, `${'a'.repeat(ENDING_CONFIG.lineMaxChars - 1)}👍b`)));
+    expect(Array.from(v).length).toBe(ENDING_CONFIG.lineMaxChars);
+    expect(v.endsWith('👍')).toBe(true);
+    expect(/[\ud800-\udfff]/.test(v.replace(/[\ud800-\udbff][\udc00-\udfff]/g, ''))).toBe(false); // 짝 잃은 서로게이트 없음
+  });
   it('cleans spaces, limits the length, rejects a locked line, and keeps the same snapshot for the same text', () => {
     const s = build('instructions-promo-light');
     const long = take(setEndingLine(s, `  ${'a'.repeat(200)}  `));
@@ -105,26 +112,57 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
     expect(applyTemplate(s, 'satisfying-build', 'keep-content').snapshot.tracks.filter((t) => t.id === CTA_TRACK).length).toBe(1);
   });
 
-  it('does not collide with a brand closing line: both stay, nothing is overwritten, and their boxes do not overlap', () => {
-    const s = take(setEndingLine(build('instructions-promo-light', '9:16'), 'Get it in my shop'));
-    const brand = { name: 'Mine', logoAssetId: null, data: { ...DEFAULT_BRAND, outro: 'Follow @mybricks', handle: '@mybricks' } };
-    const b = applyBrand(s, brand as Parameters<typeof applyBrand>[1], 'all');
-    if (!b.ok) throw new Error(b.reason);
-    expect(endingLineOf(b.snapshot)).toBe('Get it in my shop');
-    const outro = b.snapshot.tracks.find((t) => t.id === 'track-text-brand-outro')!.clips[0]!;
-    const mine = ctaClips(b.snapshot)[0]!;
-    expect(outro.text?.content).toBe('Follow @mybricks');
-    expect(outro.box!.y + outro.box!.h <= mine.box!.y + 1e-9 || mine.box!.y + mine.box!.h <= outro.box!.y + 1e-9).toBe(true);
-    // 브랜드의 끝맺는 말을 다시 입혀도 내 문구는 그대로
-    const again = applyBrand(b.snapshot, brand as Parameters<typeof applyBrand>[1], 'all');
-    if (!again.ok) throw new Error(again.reason);
-    expect(endingLineOf(again.snapshot)).toBe('Get it in my shop');
+  // 브랜드(끝맺는 말 + 손잡이)와 Quick의 엔딩 문구는 한 줄을 나눠 쓴다: 엔딩 행동 유도는 하나, 사람이 쓴 글이 이긴다
+  const BRAND = (o: Partial<typeof DEFAULT_BRAND> = {}) => {
+    const v = validateBrandData({ ...DEFAULT_BRAND, outro: 'Follow @mybricks', handle: '@mybricks', ...o }); if (!v.ok) throw new Error('brand');
+    return { presetId: null, name: 'Mine', data: v.data, logoAssetId: null };
+  };
+  const brand = (s: ProjectSnapshot, mode: 'all' | 'unchanged', o: Partial<typeof DEFAULT_BRAND> = {}) => { const r = applyBrand(s, BRAND(o), mode); if (!r.ok) throw new Error(r.reason); return r; };
+  const withLink = (s: ProjectSnapshot) => ({ ...s, work: { ...s.work, link: 'lefa.pics/r/abc123' } });
+  const callsToAction = (s: ProjectSnapshot) => runQualityCheck({ snapshot: withLink(s), aspect: '9:16', bounds: null }).items.filter((i) => i.id === 'ending:cta');
+
+  it('a brand closing line fills the one closing line slot (no second line), the handle stays a separate name tag', () => {
+    const b = brand(build('instructions-promo-light'), 'unchanged');
+    expect(endingLineOf(b.snapshot)).toBe('Follow @mybricks');
+    expect(ctaClips(b.snapshot)).toHaveLength(1);
+    expect(b.snapshot.tracks.some((t) => t.id === 'track-text-brand-outro')).toBe(false);
+    expect(b.snapshot.tracks.find((t) => t.id === 'track-text-brand-handle')!.clips).toHaveLength(1);
+    // 엔딩에 보이는 행동 유도는 하나 (손잡이는 세지 않고, 주소 줄은 물러나 있다)
+    const view = withLink(b.snapshot);
+    const shown = sceneTextBoxes(view, lastOf(view), null).map((x) => view.tracks.flatMap((t) => t.clips).find((c) => c.id === x.clipId)!);
+    expect(shown.filter((c) => c.text?.binding === 'work-link')).toEqual([]);
+    expect(callsToAction(b.snapshot)).toEqual([]);
+    valid(b.snapshot);
   });
 
-  it('one call to action in the ending even with a brand line that asks for something (the quality check says so)', () => {
-    const s = take(setEndingLine(build('instructions-promo-light'), 'Instructions in my shop'));
-    const items = runQualityCheck({ snapshot: s, aspect: '9:16', bounds: null }).items;
-    expect(items.some((i) => i.id === 'ending:cta')).toBe(false);
+  it('the person’s own closing line wins over the brand: typed before or after, “unchanged” keeps it, only “all” overwrites', () => {
+    const typedFirst = brand(take(setEndingLine(build('instructions-promo-light'), 'Get it in my shop')), 'unchanged');
+    expect(endingLineOf(typedFirst.snapshot)).toBe('Get it in my shop');
+    expect(typedFirst.skipped).toBe(1); // 사람이 쓴 글 하나만 건너뛴다
+    expect(callsToAction(typedFirst.snapshot)).toEqual([]);
+    // 브랜드를 먼저 입히고 Quick에서 고치면 덮어쓴다, 다시 입혀도('unchanged') 그대로
+    const brandFirst = brand(build('instructions-promo-light'), 'unchanged').snapshot;
+    const typed = take(setEndingLine(brandFirst, 'Instructions in my shop'));
+    expect(endingLineOf(typed)).toBe('Instructions in my shop');
+    expect(endingLineOf(brand(typed, 'unchanged').snapshot)).toBe('Instructions in my shop');
+    expect(callsToAction(typed)).toEqual([]);
+    expect(endingLineOf(brand(typed, 'all').snapshot)).toBe('Follow @mybricks');
+    // 같은 브랜드를 다시 입히면 그대로, 브랜드의 글이 바뀌면 지난번 브랜드가 채운 줄은 새 글로
+    expect(endingLineOf(brand(brandFirst, 'unchanged').snapshot)).toBe('Follow @mybricks');
+    expect(endingLineOf(brand(brandFirst, 'unchanged', { outro: 'Shop in bio' }).snapshot)).toBe('Shop in bio');
+    // 비운 글(주소 줄로 돌아간 것)에는 브랜드가 채운다
+    expect(endingLineOf(brand(take(setEndingLine(typed, '')), 'unchanged').snapshot)).toBe('Follow @mybricks');
+  });
+
+  it('brand outro + handle + the person’s words: one call to action, the quality check has no “too many” advice, in all templates', () => {
+    for (const t of MEDIA_TEMPLATES) {
+      const s = brand(take(setEndingLine(build(t.slug as MediaTemplateSlug, '9:16'), 'Instructions at my shop')), 'unchanged').snapshot;
+      expect(callsToAction(s), t.slug).toEqual([]);
+      expect(ctaClips(s).length, t.slug).toBe(1);
+      const view = withLink(s);
+      const texts = sceneTextBoxes(view, lastOf(view), null).map((x) => view.tracks.flatMap((tr) => tr.clips).find((c) => c.id === x.clipId)!);
+      expect(texts.filter((c) => c.text?.binding === 'custom' && c.id !== 'brand-handle-1').map((c) => c.text!.content), t.slug).toEqual(['Instructions at my shop']);
+    }
   });
 });
 
@@ -185,31 +223,31 @@ describe('9:16 safe zone follows the Instagram Reels UI (Meta ad guide: top 14%,
       }
     }
   });
-  it('the ending card (title, creator, closing line) sits above y = 1248 in the preview frame, the model yields but keeps its width', () => {
-    const s = take(setEndingLine(build('instructions-promo-light', '9:16'), 'Instructions in my shop'));
-    const z = safeZoneRect('9:16');
-    expect((z.y + z.h) * H).toBeCloseTo(1248, 6);
-    expect(z.y * H).toBeCloseTo(270, 6);
-    const boxes = sceneTextBoxes(s, lastOf(s), null);
-    expect(boxes.length).toBeGreaterThan(2);
-    for (const b of boxes) expect((b.box.y + b.box.h) * H).toBeLessThanOrEqual(1248 + 1e-6);
-    // 모델 자리는 글자를 피한 위쪽 — 안전영역 폭을 그대로 쓰고 높이는 minRegionFraction 위
-    const fr = evaluate(s, s.durationFrames - 1, { models: { m: { bounds: { min: [-100, 0, -100], max: [100, 160, 100] }, instances: [] } } })!;
-    expect(fr.camera).not.toBeNull();
-  });
-  it('the model yields to the ending text but keeps at least half the safe width and a third of its height, in every aspect and template', () => {
+  it('the ending card text sits above y = 1248, and the model keeps at least half the safe width without covering any text, in every template and aspect', () => {
+    const bounds = { min: [-190, 0, -120], max: [190, 230, 120] } as Bounds;
     for (const t of MEDIA_TEMPLATES) for (const a of MEDIA_ASPECTS) {
       const s = take(setEndingLine(build(t.slug as MediaTemplateSlug, a, { dimensions: { length: 10, width: 8, height: 6, unit: 'cm' } }), 'Instructions in my shop'));
       const safe = safeZoneRect(a);
-      const R = regionAvoiding(a, sceneTextBoxes(s, lastOf(s), null).map((x) => x.box), 1.3);
-      expect(R.w / safe.w, `${t.slug} ${a} width`).toBeGreaterThanOrEqual(MODEL_MIN_WIDTH);
-      expect(R.h / safe.h, `${t.slug} ${a} height`).toBeGreaterThanOrEqual(DIRECTION_CONFIG.minRegionFraction);
-      expect(R.h, `${t.slug} ${a} the text was avoided, not given up on`).toBeLessThan(safe.h);
+      const boxes = sceneTextBoxes(s, lastOf(s), null).map((x) => x.box);
+      expect(boxes.length, `${t.slug} ${a}`).toBeGreaterThan(2);
+      if (a === '9:16') for (const b of boxes) expect((b.y + b.h) * H, `${t.slug} text bottom`).toBeLessThanOrEqual(1248 + 1e-6);
+      const fs = evaluate(s, s.durationFrames - 1, { models: { m: { bounds, instances: [] } } })!;
+      const m = projectBox(fs.camera!, bounds, a, fs.camera!.near)!;
+      if (a === '9:16') expect(m.w / safe.w, `${t.slug} model width`).toBeGreaterThanOrEqual(MODEL_MIN_WIDTH);
+      expect(Math.max(m.w / safe.w, m.h / safe.h), `${t.slug} ${a} model fill`).toBeGreaterThanOrEqual(ENDING_CONFIG.minFill);
+      expect(m.x >= 0 && m.y >= 0 && m.x + m.w <= 1 && m.y + m.h <= 1, `${t.slug} ${a} model in frame`).toBe(true);
+      for (const b of boxes) {
+        const ox = Math.max(0, Math.min(m.x + m.w, b.x + b.w) - Math.max(m.x, b.x)), oy = Math.max(0, Math.min(m.y + m.h, b.y + b.h) - Math.max(m.y, b.y));
+        expect((ox * oy) / (b.w * b.h), `${t.slug} ${a} model covers text`).toBeLessThan(DIRECTION_CONFIG.overlap.minFraction);
+      }
     }
   });
-  it('the check and the Safe zone overlay read the same table', () => {
-    const q = runQualityCheck({ snapshot: take(setAspect(build('cinematic-reveal', '9:16'), '9:16')), aspect: '9:16', bounds: null }).items;
-    expect(q.filter((i) => i.rule === 'text_safe_zone')).toEqual([]);
+  it('the quality check reads the new 9:16 numbers: 10 px above the top line is outside, on the line is inside', () => {
+    const s = build('cinematic-reveal', '9:16');
+    const at = (y: number): ProjectSnapshot => ({ ...s, tracks: s.tracks.map((t) => (t.id === 'track-text-title' ? { ...t, clips: t.clips.map((c) => ({ ...c, box: { ...c.box!, y } })) } : t)) });
+    const ids = (x: ProjectSnapshot) => runQualityCheck({ snapshot: x, aspect: '9:16', bounds: null }).items.filter((i) => i.rule === 'text_safe_zone').map((i) => i.id);
+    expect(ids(at(260 / H))).toEqual(['text_safe_zone:text-title-1', 'text_safe_zone:text-title-2']);
+    expect(ids(at(270 / H))).toEqual([]);
   });
 });
 

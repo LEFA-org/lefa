@@ -188,7 +188,7 @@ export default {
     expect(await p.locator('[data-testid="mi-words"]').getByRole('textbox', { name: 'Work name' }).count() === 0, 'the Words body rendered after reload while collapsed');
 
     // 10. 키보드: Enter로 펴고 닫는다, 포커스 링은 CSS로 (누르는 단추라서)
-    await p.evaluate(() => localStorage.removeItem('lefa-makeit-open'));
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit-open')) localStorage.removeItem(k); });
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await preview(p).waitFor();
     await p.locator('[data-testid="mi-words-toggle"]').focus();
     await p.keyboard.press('Enter');
@@ -241,7 +241,8 @@ export default {
     await phone.close();
 
     // 11b. 설명서 홍보 템플릿(Instructions Promo Light)은 Words를 펼친 채 열리고(엔딩 문구 칸이 바로 보인다), 쓴 문구는 템플릿을 바꿔도 남아 새 엔딩에 보인다
-    await p.evaluate(() => localStorage.removeItem('lefa-makeit-open'));
+    // 다른 템플릿에서 펼쳐 둔 묶음(Look)이 이미 기억돼 있어도 이 템플릿은 처음 열리는 것이라 Words가 펼쳐진다 (기억은 템플릿마다)
+    await p.evaluate(() => { localStorage.setItem('lefa-makeit-open', 'look'); localStorage.setItem('lefa-makeit-open:hero-reveal', 'look'); });
     await p.goto(`${base}/tools/media/templates/instructions-promo-light`);
     await p.getByRole('link', { name: 'Use this template' }).click();
     await p.waitForURL(/\/studio\/media\/new\?template=instructions-promo-light/);

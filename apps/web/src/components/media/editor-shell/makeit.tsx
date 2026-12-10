@@ -35,13 +35,15 @@ const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator
 const GROUPS = ['words', 'look', 'sound', 'format', 'details'] as const;
 type GroupId = (typeof GROUPS)[number];
 const OPEN_KEY = 'lefa-makeit-open';
+/** 템플릿마다 따로 기억한다 — 다른 템플릿에서 펼친 것이 이 템플릿의 처음 펼침(DEFAULT_OPEN)을 가리지 않게 */
+const openKey = (slug: string | null) => `${OPEN_KEY}:${slug ?? 'blank'}`;
 
 /** 펼친 묶음을 기억했다 돌려준다 (비공개 모드 등에서는 기억하지 않는다). 기억이 없으면 undefined, 일부러 모두 닫았으면 null */
-function rememberedOpen(): GroupId | null | undefined {
-  try { const v = localStorage.getItem(OPEN_KEY); if (v === '') return null; return (GROUPS as readonly string[]).includes(v ?? '') ? (v as GroupId) : undefined; } catch { return undefined; }
+function rememberedOpen(slug: string | null): GroupId | null | undefined {
+  try { const v = localStorage.getItem(openKey(slug)); if (v === '') return null; return (GROUPS as readonly string[]).includes(v ?? '') ? (v as GroupId) : undefined; } catch { return undefined; }
 }
-function rememberOpen(id: GroupId | null) {
-  try { localStorage.setItem(OPEN_KEY, id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
+function rememberOpen(slug: string | null, id: GroupId | null) {
+  try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
 /** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words (기억한 것이 먼저) */
 const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words' };
@@ -49,8 +51,8 @@ const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-lig
 /** 오른쪽 360 (데스크톱) — ED01 */
 export function MakeItYours({ sh }: { sh: Shell }) {
   const { t, setMode } = sh;
-  const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen() ?? DEFAULT_OPEN[sh.s.templateSlug ?? ''] ?? null);
-  const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(next); setOpen(next); };
+  const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[sh.s.templateSlug ?? ''] ?? null);
+  const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   return (
     <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
       <div className="lf-mi-head">
@@ -161,7 +163,7 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
   const has = { title: !!s.work.title, creator: !!s.work.creator, 'part-count': !!s.work.partCount, dimensions: sizeSource(s, bounds) !== 'none' } satisfies Record<QuickBinding, boolean>;
   // 고친 글자가 미리보기에 보이게 (재생 헤드가 그 글자 구간 밖이면 보이는 프레임으로)
   const is = (b: QuickBinding) => (c: Clip) => c.text?.binding === b;
-  const onSwitch = (b: QuickBinding) => (e: ChangeEvent<HTMLInputElement>) => { const on = e.currentTarget.checked; edit((x) => setShown(x, b, on), undefined, on ? is(b) : undefined); };
+  const onSwitch = (b: QuickBinding) => (e: ChangeEvent<HTMLInputElement>) => { const on = e.currentTarget.checked; edit((x) => setShown(x, b, on, bounds), undefined, on ? is(b) : undefined); };
   const closingId = useId();
   return (
     <div className="lf-mi-words">
@@ -224,7 +226,12 @@ function LookBody({ sh }: { sh: Shell; id: string }) {
         ))}
       </div>
       <span className="lf-caption" data-testid="mi-bg-scope">{t(BG_NAME[now])} · {scopeLine}</span>
-      <BrandApply snapshot={s} run={(f) => ed.apply(f)} />
+      <BrandApply snapshot={s} run={(f) => {
+        // 브랜드의 끝맺는 말이 엔딩 문구 줄을 채우면 미리보기가 엔딩으로 가서 보여 준다
+        const r = ed.apply(f);
+        if (r.ok && endingLineOf(r.snapshot) !== endingLineOf(s)) sh.reveal(r.snapshot, (_c, tr) => tr.id === CTA_TRACK);
+        return r;
+      }} />
     </div>
   );
 }
