@@ -190,19 +190,21 @@ const corners = (b: Bounds): Vec3[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 
 const fitPoints = (b: Bounds): Vec3[] => (b.hull?.length ? b.hull : corners(b));
 
 /**
- * 윤곽 (bounds.hull): 부품 위치(transform의 이동 열)로 본 모델의 바깥 점들. 상자 여덟 꼭짓점은 3/4 각도에서 모델보다 훨씬 넓게 투영된다 —
- * 집처럼 귀퉁이가 빈 모델은 상자 기준으로 맞추면 화면에서 가로 40%대로 작게 그려진다. 여러 방향(구 위에 고르게)마다 가장 바깥 부품을 골라 padMm만큼 부풀리고 상자 안으로 붙잡는다.
+ * 윤곽 (bounds.hull): 부품 위치(transform의 이동 열)로 본 모델의 바깥 점들 (부품이 원점 밖으로 뻗은 만큼은 상자 면까지의 간격으로 재서 더한다). 상자 여덟 꼭짓점은 3/4 각도에서 모델보다 훨씬 넓게 투영된다 —
+ * 집처럼 귀퉁이가 빈 모델은 상자 기준으로 맞추면 화면에서 가로 40%대로 작게 그려진다. 여러 방향(구 위에 고르게)마다 가장 바깥 부품을 골라 부품이 뻗은 만큼 부풀리고 상자 안으로 붙잡는다.
  * 부품이 네 개 미만이면(윤곽을 알 수 없다) 그대로 돌려준다
  */
-export function withSilhouette(bounds: Bounds, instances: readonly { transform?: readonly number[] | null }[], o: { padMm: number; padFraction: number; directions: number } = DIRECTION_CONFIG.hull): Bounds {
+export function withSilhouette(bounds: Bounds, instances: readonly { transform?: readonly number[] | null }[], o: { padFraction: number; directions: number } = DIRECTION_CONFIG.hull): Bounds {
   const pts: Vec3[] = [];
   for (const i of instances) { const t = i.transform; if (t && t.length >= 15 && Number.isFinite(t[12]) && Number.isFinite(t[13]) && Number.isFinite(t[14])) pts.push([t[12]!, t[13]!, t[14]!]); }
   const base: Bounds = { min: bounds.min, max: bounds.max };
   if (pts.length < 4) return base;
-  // 여유: 상자 면과 가장 바깥 부품 원점 사이의 간격 = 가장 바깥 부품이 원점 밖으로 뻗은 만큼 (부품이 큰 작은 모델일수록 크다). 너무 작으면 상자 반지름의 padFraction, 너무 크면 padMm까지
-  let overhang = 0;
-  for (let a = 0; a < 3; a++) overhang = Math.max(overhang, Math.min(...pts.map((p) => p[a]!)) - bounds.min[a]!, bounds.max[a]! - Math.max(...pts.map((p) => p[a]!)));
-  const pad = Math.min(o.padMm, Math.max(o.padFraction * boundsSphere(bounds).radius, overhang));
+  // 여유(모든 축 · 방향에 같게): 상자 면과 가장 바깥 부품 원점 사이의 간격 중 가장 큰 것 = 가장 바깥 부품이 원점 밖으로 뻗은 만큼 (큰 베이스플레이트 · 한쪽 끝이 원점인 긴 부품은 크다 — 그러면 윤곽이 상자에 가까워져 잘리지 않는다. 축마다 따로 두면 낮은 곳의 모서리가 빠진다).
+  // 상한은 두지 않는다 (상자 안으로 붙잡는다). 작으면 상자 반지름의 padFraction. 반복문으로 잰다 (부품이 수십만 개여도 인자 전개로 호출 스택이 넘치지 않게)
+  const lo: Vec3 = [Infinity, Infinity, Infinity], hi: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const p of pts) for (let a = 0; a < 3; a++) { if (p[a]! < lo[a]!) lo[a] = p[a]!; if (p[a]! > hi[a]!) hi[a] = p[a]!; }
+  const floor = o.padFraction * boundsSphere(bounds).radius;
+  const pad = [0, 1, 2].reduce((m, a) => Math.max(m, lo[a]! - bounds.min[a]!, bounds.max[a]! - hi[a]!), floor);
   const out = new Map<string, Vec3>(); const golden = Math.PI * (3 - Math.sqrt(5));
   for (let k = 0; k < o.directions; k++) {
     const y = 1 - (2 * (k + 0.5)) / o.directions; const r = Math.sqrt(1 - y * y); const th = golden * k;
@@ -304,8 +306,9 @@ export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAs
       const sc = toCam(sp); const hb = bbox(d, a, b); const sb = bboxOf(sc, d, a, b);
       const ux = (Math.min(hb.x, sb.x) + Math.max(hb.x + hb.w, sb.x + sb.w)) / 2 - (hb.x + hb.w / 2);
       const lim = DIRECTION_CONFIG.shadow.maxShift;
-      // 모델(윤곽)은 안전영역 안에 둔다 — 옮긴 뒤 hb.x - s ≥ S.x, hb.x + hb.w - s ≤ S.x + S.w
-      let s2 = Math.max(hb.x + hb.w - (S.x + S.w), Math.min(hb.x - S.x, Math.max(-lim, Math.min(lim, ux))));
+      // 모델(윤곽)은 글자를 피한 자리(R) 안에 둔다 (R은 안전영역 안) — 옮긴 뒤 hb.x - s ≥ R.x, hb.x + hb.w - s ≤ R.x + R.w. 이미 R을 넘었으면(채움 상한 때문에) 더 넘지는 않는다
+      const lowest = Math.min(0, hb.x + hb.w - (R.x + R.w)), highest = Math.max(0, hb.x - R.x);
+      let s2 = Math.max(lowest, Math.min(highest, Math.max(-lim, Math.min(lim, ux))));
       for (let tries = 0; tries < 4 && Math.abs(s2) > 1e-4; tries++) {
         let aa = a, bb2 = b;
         for (let i = 0; i < 80; i++) {

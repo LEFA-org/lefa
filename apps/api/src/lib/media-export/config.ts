@@ -22,8 +22,8 @@ export const EXPORT_LIMITS = {
   maxSeconds: 60,
   /** 영상 최소 길이 (초). 이보다 짧으면 막는다 */
   minSeconds: 1,
-  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 39초 남짓부터 — 20초는 16 MB · 60초는 47 MB) */
-  warnAboveMB: 30,
+  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓부터 — 20초는 17 MB · 60초는 51 MB) */
+  warnAboveMB: 40,
 } as const;
 
 /**
@@ -44,12 +44,12 @@ export const SNS_SAFE_ZONES: { placeholder: true } & Record<MediaAspect, Insets>
  *   시간: 1080p 4.4 · 4.9 · 6.0 · 6.4 · 6.5 · 7.0초, 720p 4.3초 — 프레임당 2.2 ~ 3.4ms에 고정 3초 안팎.
  *   크기: 1080p 5.5 · 5.9 · 13.1 · 13.1 · 17.1 · 19.4 MB (0.035 ~ 0.125 비트/픽셀 — 장면이 단순하면 작고, 모델이 크게 · 디테일이 많이 보이면 크다), 720p 7.5 MB (0.108).
  * 시간은 휴대폰 · GPU 없는 노트북에서 훨씬 느릴 수 있어 화면에는 범위로 말한다: 아래(typical) = 위 측정에 가깝게, 위(slow) = 3배쯤 느린 기기까지. 휴대폰은 시간을 말하지 않는다 (estimate.ts localRenderNote).
- * 크기는 같은 길이에서도 3배쯤 달라, 측정의 가운데 언저리(0.1)로 "About"만 말한다. TBD — 다른 기기 · 브라우저 · 작품에서 더 재면 바꾼다
+ * 크기는 같은 길이에서도 3배쯤 달라 "About"만 말한다. 구도를 고친 뒤 모델이 크게 그려져 큰 작품은 17 ~ 19 MB(0.11 ~ 0.125)라, 예전 값 0.11을 그대로 둔다 (단순한 장면은 어림보다 작게 나온다). TBD — 다른 기기 · 브라우저 · 작품에서 더 재면 바꾼다
  */
 export const ESTIMATE_HEURISTIC = {
   placeholder: true,
   /** 인코딩된 비트 / 픽셀 / 프레임 */
-  bitsPerPixel: 0.1,
+  bitsPerPixel: 0.11,
   /** 메가픽셀 프레임 하나를 그리고 인코딩하는 ms: typical = 측정(최근 노트북), slow = 3배쯤 느린 기기 */
   msPerMegapixelFrame: { typical: 2.5, slow: 8 },
   /** 모델 불러오기 · 파일 마무리에 드는 고정 초: typical = 측정, slow = 느린 기기 */

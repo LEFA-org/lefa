@@ -22,10 +22,10 @@ export const DIRECTION_CONFIG = {
   push: { min: 0.05, max: 0.12, hero: 0.08, detail: 0.1 },
   /**
    * 윤곽 맞춤 (camera.ts withSilhouette · fitToBox): 상자 여덟 꼭짓점은 3/4 각도에서 모델보다 훨씬 넓게 투영된다 (샘플 Gingerbread House 9:16: 상자 가로 63% · 실제 모델 42%).
-   * 그래서 부품 위치(원점)의 바깥 점들로 맞춘다. padMm = 부품이 원점 밖으로 뻗는 만큼의 여유 (2스터드 반쯤, 작은 모델은 상자 반지름의 padFraction까지만), directions = 바깥 점을 고르는 방향 수.
+   * 그래서 부품 위치(원점)의 바깥 점들로 맞춘다. 여유 = 부품이 원점 밖으로 뻗은 만큼(상자 면과 가장 바깥 원점의 간격, 축마다 · 상한 없음 — 큰 베이스플레이트 · 한쪽 끝이 원점인 긴 부품이 잘리지 않게), 최소 상자 반지름의 padFraction. directions = 바깥 점을 고르는 방향 수.
    * "모델이 잘린다" 점검(boxInView)도 같은 점들로 본다 — 윤곽 밖 상자 귀퉁이가 화면을 벗어났다고 경고하지 않게. 진짜 잘림은 브라우저가 그린 픽셀로 따로 본다 (quality.ts modelEdges). TBD
    */
-  hull: { padMm: 20, padFraction: 0.03, directions: 96 },
+  hull: { padFraction: 0.05, directions: 96 },
   /**
    * 바닥 그림자 (뷰어 ShadowMaterial): 빛은 카메라를 따라 돌아 그림자는 늘 화면의 같은 쪽으로 길게 눕는다 (키 라이트 방향 반대, 길이 = 높이 / tan(빛 고도)).
    * 모델 가운데에 맞추면 긴 그림자가 그 쪽 가장자리에서 잘리니, 그림자 끝(길이는 모델 상자 반지름의 reach배까지만 셈한다)까지 넣은 가로 폭의 가운데가 자리 가운데에 오도록
@@ -178,9 +178,9 @@ export const CHECK_CONFIG = {
   /**
    * 브라우저 표본 프레임 (내보내기 화면): 최대 장수 · 너비(px) · 같은 색으로 보는 차이(0..255) · 모델이 있다고 보는 알파.
    * 모델 캔버스의 알파에는 바닥 그림자(뷰어의 ShadowMaterial, 불투명도 0.22 = 알파 56 이하)도 들어 있다 — 그림자가 가장자리에 닿았다고 모델이 잘린 것으로 보면 안 되니
-   * 모델은 그 위(반쯤 이상 불투명, 128)부터. 모델이 정말 잘리면 가장자리 한 줄은 온전히 덮여 255다. TBD
+   * 모델은 그 위부터 — 단 Litor 투명 색(앞유리 · 캐노피, alpha 128)과 160px로 줄이며 반쯤 걸친 가장자리(약 128)는 모델로 봐야 하니 128보다 낮은 92 (그림자 56 < 92 < 투명 128). 모델이 정말 잘리면 가장자리 한 줄은 온전히 덮여 255다. TBD
    */
-  sample: { maxFrames: 6, width: 160, blankTolerance: 4, alphaMin: 128 },
+  sample: { maxFrames: 6, width: 160, blankTolerance: 4, alphaMin: 92 },
 } as const;
 
 // 엔딩 카드와 정직 규칙 (계획 3.5 · 문서 3장 "엔딩 2~3초 이상, CTA 한 개" · 6장 결정 1 — media-scene/ending.ts · templates.ts). 모두 TBD = 사람이 정하지 않은 임시값

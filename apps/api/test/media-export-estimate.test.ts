@@ -1,7 +1,7 @@
 // Media Lab 내보내기 어림 (MLX01 "About 24 MB" · "Made on this device") — 측정이 아니라 어림
 import { describe, expect, it } from 'vitest';
 import { MEDIA_ASPECTS } from '../src/lib/media-config';
-import { ESTIMATE_HEURISTIC, EXPORT_QUALITIES, estimateExport, fillCopy, localRenderNote, timeCopy, timeRange } from '../src/lib/media-export';
+import { ESTIMATE_HEURISTIC, EXPORT_QUALITIES, estimateExport, fillCopy, localRenderNote, timeRange } from '../src/lib/media-export';
 
 describe('export estimate', () => {
   it('is labelled an estimate and uses the export size', () => {
@@ -13,13 +13,12 @@ describe('export estimate', () => {
     expect(e.sizeMB).toBeLessThan(100);
   });
 
-  it('size follows the measured MP4s: 0.1 bits a pixel, in the middle of the 0.035 ~ 0.125 measured', () => {
-    expect(ESTIMATE_HEURISTIC.bitsPerPixel).toBe(0.1);
-    // 600 프레임 × 1080 × 1920 × 0.1 비트 = 15.6 MB — 측정한 샘플 여섯: 5.5 ~ 19.4 MB (예전 어림은 17 MB, 구도를 고치기 전 셋은 13.1 · 13.1 · 5.5)
-    const mb = estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' }).sizeMB;
-    expect(mb).toBe(16); expect(mb).toBeGreaterThan(5.5); expect(mb).toBeLessThan(19.4 * 1.2);
-    // 720p 9:16 20초: 600 × 720 × 1280 × 0.1 비트 = 6.9 MB — 측정 7.5 MB
-    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '720p' }).sizeMB).toBe(7);
+  it('size follows the measured MP4s: 0.11 bits a pixel, which fits the 17 ~ 19 MB big-model samples and the 7.5 MB 720p one (simple scenes come out smaller, down to 5.5 MB)', () => {
+    expect(ESTIMATE_HEURISTIC.bitsPerPixel).toBe(0.11);
+    // 600 프레임 × 1080 × 1920 × 0.11 비트 = 17.1 MB — 측정한 샘플 여섯: 5.5 ~ 19.4 MB
+    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' }).sizeMB).toBe(17);
+    // 720p 9:16 20초: 600 × 720 × 1280 × 0.11 비트 = 7.6 MB — 측정 7.5 MB
+    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '720p' }).sizeMB).toBe(8);
     // 측정: 9:16 · 1:1 · 16:9를 720p · 1080p로 10초 = 2.0 ~ 7.6 MB. 어림은 그 언저리(조금 넉넉히)
     for (const aspect of ['9:16', '1:1', '16:9'] as const) for (const quality of EXPORT_QUALITIES) {
       const m = estimateExport({ aspect, durationFrames: 300, fps: 30, quality }).sizeMB;
@@ -63,11 +62,10 @@ describe('export estimate', () => {
     expect(estimateExport({ aspect: '1:1', durationFrames: Number.NaN, fps: 0, quality: '1080p' }).frames).toBe(0);
   });
 
-  it('time copy is a rounded range and says slower devices take longer', () => {
+  it('the range is rounded to 5 seconds: the low end never goes under 5 and the top is always above it', () => {
     expect(timeRange(6, 15)).toEqual({ from: 5, to: 15 });
     expect(timeRange(12, 33)).toEqual({ from: 10, to: 35 });
-    expect(timeRange(2, 3)).toEqual({ from: 5, to: 10 }); // 처음은 5초 아래로 내려가지 않고, 끝은 처음보다 크다
-    expect(fillCopy(timeCopy(6, 15).text, timeCopy(6, 15).params)).toBe('usually 5 to 15 seconds on a recent laptop, longer on slower devices');
+    expect(timeRange(2, 3)).toEqual({ from: 5, to: 10 });
   });
 
   it('local render note: keep the tab open; phones get no time promise', () => {

@@ -129,6 +129,46 @@ describe('silhouette fit (sample Gingerbread House 9:16: box corners 63% wide, t
   });
 });
 
+describe('silhouette fit never cuts off parts that reach far from their origin (review: 32 × 32 baseplate, long boom)', () => {
+  const at = (x: number, y: number, z: number) => ({ transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1] });
+  // 32 × 32 베이스플레이트(256mm)는 원점이 가운데 하나, 작은 집 부품은 ±60mm 안 — 원점만 보면 윤곽이 ±60mm
+  const PLATE_B: Bounds = { min: [-128, 0, -128], max: [128, 100, 128] };
+  const plate = [at(0, 2, 0), ...Array.from({ length: 40 }, (_, k) => at(-60 + (k % 8) * 17, 10 + Math.floor(k / 8) * 18, -50 + Math.floor(k / 8) * 25))];
+  // 원점이 한쪽 끝이고 +x로 150mm 뻗는 붐
+  const BOOM_B: Bounds = { min: [-30, 0, -20], max: [150, 60, 20] };
+  const boom = [at(0, 5, 0), at(-20, 20, 10), at(-15, 40, -10), at(-10, 30, 0), at(-25, 10, 5)];
+  const plain = (b: Bounds) => ({ min: b.min, max: b.max });
+
+  it.each([['baseplate', PLATE_B, plate], ['boom', BOOM_B, boom]] as const)('%s: the outline reaches the box, and no aspect · angle · fill leaves any part of the box off screen', (_n, b, inst) => {
+    const H = withSilhouette(b, inst);
+    for (const q of H.hull!) for (let a = 0; a < 3; a++) { expect(q[a]).toBeGreaterThanOrEqual(b.min[a]! - 1e-9); expect(q[a]).toBeLessThanOrEqual(b.max[a]! + 1e-9); }
+    for (const aspect of MEDIA_ASPECTS) for (const az of [35, 0, 90, -120]) for (const fill of [0.8, 0.9, 0.95]) {
+      const r = fitToBox(H, viewDir(az, 15), 35, aspect, { fill, region: safeZoneRect(aspect) });
+      const v = boxInView(r.pose, plain(b), aspect, clipPlanes(r.pose, b).near);
+      expect(v.inView, `${aspect} az ${az} fill ${fill}: margin ${v.margin.toFixed(3)}`).toBe(true);
+    }
+  });
+
+  it.each([['baseplate', PLATE_B, plate], ['boom', BOOM_B, boom]] as const)('%s: every full-model frame of the templates keeps the whole box on screen, and the cut-off check stays quiet', (_n, b, inst) => {
+    const H = withSilhouette(b, inst);
+    for (const aspect of MEDIA_ASPECTS) for (const slug of ['cinematic-reveal', 'hero-reveal'] as const) {
+      const s = build(slug, aspect);
+      for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset !== 'focus' && !x.animationTracks.length)) {
+        for (let f = 0; f < sc.durationFrames; f += 7) {
+          const fs = evaluate(s, sc.startFrame + f, { models: { model: modelInfoOf(H, []) } })!;
+          expect(boxInView(fs.camera!, plain(b), aspect, fs.camera!.near).inView, `${slug} ${aspect} frame ${sc.startFrame + f}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('a model with hundreds of thousands of parts does not overflow the call stack (Litor allows 250,000)', () => {
+    const many = Array.from({ length: 300000 }, (_, k) => at((k % 100) - 50, (k % 37), Math.floor(k / 3000) - 50));
+    const H = withSilhouette({ min: [-60, -2, -60], max: [60, 40, 60] }, many);
+    expect(H.hull!.length).toBeGreaterThan(8);
+  });
+});
+
 describe('floor shadow (sample Voltron: the model sat left of centre and its shadow was cut at the left edge)', () => {
   const S = safeZoneRect('9:16');
   const centre = (b: Bounds, shadow: { azDeg: number; elDeg: number } | null) => {
@@ -150,6 +190,14 @@ describe('floor shadow (sample Voltron: the model sat left of centre and its sha
     expect(inside(fromLeft.box, S, 1e-3)).toBe(true);
     // 거리는 그림자와 상관없다 (옮기기만 한다)
     expect(fromRight.r.distance).toBeCloseTo(none.r.distance, 6);
+  });
+
+  it('moving away from the shadow stays inside the region that avoids the text, not only the safe area', () => {
+    const R = { ...S, w: S.w * 0.55 }; // 글자가 오른쪽을 차지해 모델 자리가 안전영역 왼쪽 55%
+    for (const az of [35, 80, -80]) {
+      const r = fitToBox(CROSS, viewDir(35, 15), 35, '9:16', { fill: 0.8, region: R, reference: S, shadow: { azDeg: az, elDeg: 35 } });
+      expect(inside(projectBox(r.pose, CROSS, '9:16')!, R, 2e-3), `az ${az}`).toBe(true);
+    }
   });
 
   it('a light from straight ahead or from above casts no sideways shadow, so nothing moves', () => {

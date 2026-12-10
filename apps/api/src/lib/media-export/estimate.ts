@@ -18,8 +18,6 @@ export type ExportEstimate = {
   renderSeconds: number;
   /** 최근 노트북에서 걸리는 시간 어림 (초) — 범위의 처음 */
   typicalSeconds: number;
-  /** "usually {from} to {to} seconds on a recent laptop, longer on slower devices" 문구 키 + params (copy.ts) */
-  time: { text: string; params: CopyParams };
 };
 
 export type EstimateInput = { aspect: MediaAspect; durationFrames: number; fps: number; quality: ExportQuality };
@@ -36,7 +34,7 @@ export function estimateExport(i: EstimateInput): ExportEstimate {
   const sizeMB = Math.max(1, Math.round(bits / 8 / 1e6));
   const seconds = (k: 'typical' | 'slow') => (frames ? H.fixedSeconds[k] + (frames * mp * H.msPerMegapixelFrame[k]) / 1000 : 0);
   const typicalSeconds = seconds('typical'); const renderSeconds = seconds('slow');
-  return { basis: 'estimate', size, frames, fps, seconds: frames / fps, sizeMB, renderSeconds, typicalSeconds, time: timeCopy(typicalSeconds, renderSeconds) };
+  return { basis: 'estimate', size, frames, fps, seconds: frames / fps, sizeMB, renderSeconds, typicalSeconds };
 }
 
 /** 어림 시간 → 둥근 범위: 처음은 5초 단위로 가까운 값 (최소 5), 끝은 5초 단위로 올림 (처음보다 크다) */
@@ -45,12 +43,7 @@ export function timeRange(typicalSeconds: number, slowSeconds: number): { from: 
   return { from, to: Math.max(from + 5, Math.ceil(slowSeconds / 5) * 5) };
 }
 // 번역 키가 되도록 문장을 통째로 둔다 (조각을 이어 붙이지 않는다)
-const TIME = 'usually {from} to {to} seconds on a recent laptop, longer on slower devices';
 const NOTE = 'Keep this tab open while it works. A {seconds} second video usually takes {from} to {to} seconds on a recent laptop, and longer on slower devices.';
-export function timeCopy(typicalSeconds: number, slowSeconds: number): { text: string; params: CopyParams } {
-  return { text: TIME, params: timeRange(typicalSeconds, slowSeconds) };
-}
-
 /** "Made on this device" 상자 (MLX01 · MLM04). 휴대폰은 시간을 말하지 않는다 — 어림이 더 틀린다 */
 export function localRenderNote(e: ExportEstimate, phone: boolean): { title: string; detail: string; params: CopyParams } {
   if (phone) return { title: 'Made on this device', detail: 'Keep this tab open while it works. It can take a few minutes on this device.', params: {} };
