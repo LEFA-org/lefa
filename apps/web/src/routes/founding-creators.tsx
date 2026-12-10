@@ -1,5 +1,5 @@
 import { ArrowRight, Award, CircleCheck } from 'lucide-react';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type CSSProperties } from 'react';
 import { useLoaderData } from 'react-router';
 import { watchFoundingRound } from '@/actions/founding';
 import { BadgePreview, benefitLines, conditionLines, SoonTag } from '@/components/Founding';
@@ -43,12 +43,12 @@ export default function FoundingCreators() {
           <ApplyActions round={round} viewer={viewer} />
           <p className="lf-caption">{t('Free to apply. Reviewed by the Lefa team within {n} days.', { n: FOUNDING.reviewDays })}</p>
         </div>
-        {example && <div className="lf-land-hero__art"><BadgePreview c={example} /></div>}
+        <div className="lf-land-hero__art">{example ? <BadgePreview c={example} /> : <BadgePreview sample c={{ handle: 'yourhandle', name: t('Your name'), location: '', avatarUrl: null, coverUrl: null, works: [{ id: 'a', title: '', coverUrl: null }, { id: 'b', title: '', coverUrl: null }, { id: 'c', title: '', coverUrl: null }] }} />}</div>
       </section>
 
       <section className="lf-land-sec" aria-labelledby="fnd-benefits">
         <div className="lf-land-head"><span className="lf-land-eyebrow">{t('What you get')}</span><h2 id="fnd-benefits" className="lf-land-h2">{t('Benefits')}</h2></div>
-        <ul className="lf-land-cards">{benefits.map(({ icon: I, title: h, body, soon }) => (
+        <ul className="lf-land-cards" style={{ '--cols': benefits.length } as CSSProperties}>{benefits.map(({ icon: I, title: h, body, soon }) => (
           <li key={h} className="lf-land-card"><span className="lf-land-card__icon"><I size={18} aria-hidden /></span><h3>{h}{soon && <> <SoonTag /></>}</h3><p>{body}</p></li>
         ))}</ul>
       </section>
@@ -70,7 +70,7 @@ export default function FoundingCreators() {
 
       <section className="lf-fnd-faq" aria-labelledby="fnd-faq">
         <h2 id="fnd-faq" className="lf-land-h2">{t('Questions')}</h2>
-        <Accordion defaultValue="0">{faq.map(([q, a], i) => <AccordionItem key={q} value={String(i)} title={t(q)} headingLevel={3}><p className="lf-fnd-faq__a">{t(a)}</p></AccordionItem>)}</Accordion>
+        <Accordion className="lf-fnd-faq__list" defaultValue="0">{faq.map(([q, a], i) => <AccordionItem key={q} value={String(i)} title={t(q)} headingLevel={3}><p className="lf-fnd-faq__a">{t(a)}</p></AccordionItem>)}</Accordion>
       </section>
 
       <section className="lf-land-founding lf-fnd-end" aria-labelledby="fnd-ready">

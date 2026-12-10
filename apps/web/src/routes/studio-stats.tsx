@@ -5,7 +5,7 @@ import { Button, EmptyState, NativeSelect, SegmentedControl, Skeleton, useToast 
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { shareLink } from '@/components/ShareButton';
-import { BarList, ClickNote, DayChart, Delta, HowWeCount, InfoBox, Kpi, Meter, SaleStatus, TagLink, day, pct, useCountryName, type BarRow, type Pair } from '@/components/studio/Analytics';
+import { BarList, ClickNote, DayChart, Delta, HowWeCount, InfoBox, Kpi, Meter, SaleStatus, TagLink, day, nb, pct, useCountryName, type BarRow, type Pair } from '@/components/studio/Analytics';
 import { InvitesTab } from '@/components/studio/Invites';
 import { UrlTabs } from '@/components/UrlTabs';
 import { apiClientLoader } from '@/lib/api';
@@ -85,8 +85,8 @@ export default function Analytics() {
         <p className="lf-caption lf-an-dates">{d.invites?.since ? t('All time · since you made your first invite link on {date}', { date: t.date(d.invites.since, { month: 'short', day: 'numeric', timeZone: 'UTC' }) }) : t('All time')}</p>
       ) : (
         <p className="lf-caption lf-an-dates">
-          {day(t, p.from)} – {day(t, p.to, true)}
-          {d.compare && <> · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })}</>}
+          {nb(day(t, p.from))} – {nb(day(t, p.to, true))}
+          {d.compare && <> · {t('compared with {from} – {to}', { from: nb(day(t, p.prevFrom)), to: nb(day(t, p.prevTo)) })}</>}
           {' · '}{t('days start at midnight UTC')}
         </p>
       )}
@@ -160,7 +160,7 @@ function Overview({ d, o }: { d: Data; o: NonNullable<Data['overview']> }) {
         <Kpi label={t('Shares')} icon={<Share2 size={14} />} value={k.shares.n} delta={cmp(d, k.shares, true)} />
         <Kpi label={t('Parts list exports')} icon={<Download size={14} />} value={k.partsExports.n} delta={cmp(d, k.partsExports, true)} note={t('Wanted List and CSV downloads by visitors')} />
       </div>
-      {o.legacy && <InfoBox title={t('We changed how views are counted')}>{t('For these days, the old way counted {old} views of your works and posts, and the new way counts {now}. The new way started {date} and also counts profile visits, so the two differ for a while.', { old: t.num(o.legacy.legacy), now: t.num(o.legacy.current), date: o.legacy.since ? day(t, o.legacy.since, true) : '—' })}</InfoBox>}
+      {o.legacy && <InfoBox title={t('We changed how views are counted')}>{t('For these days, the old way counted {old} views of your works and posts, and the new way counts {now}. The new way started {date} and also counts profile visits, so the two differ for a while.', { old: t.num(o.legacy.legacy), now: t.num(o.legacy.current), date: o.legacy.since ? nb(day(t, o.legacy.since, true)) : '—' })}</InfoBox>}
       {nothing ? <Empty d={d} published={o.published} /> : <>
         <DayChart title={t('Views by day')} series={o.series} compare={d.compare} days={days} unit={t('Views')} />
         <div className="lf-an-two">
