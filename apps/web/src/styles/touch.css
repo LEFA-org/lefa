@@ -14,6 +14,7 @@
 
   /* ── ① Ultima 컨트롤 */
   :root .ult-button, :root .ult-button[data-size] { --_h: var(--lf-touch); }
+  :root .lf-viewnav .ult-button, :root .ult-button:not(:has(.ult-button__label)) { min-width: var(--lf-touch); flex: none; } /* 아이콘만 있는 버튼 */
   :root .ult-icon-button, :root .ult-icon-button[data-size] { --_s: var(--lf-touch); }
   :root .ult-input, :root .ult-input[data-size], :root .ult-select, :root .ult-select[data-size] { --_h: var(--lf-touch-field); }
   :root .ult-tab { height: var(--lf-touch); min-width: var(--lf-touch); flex: none; }
