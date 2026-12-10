@@ -118,6 +118,39 @@ export default {
     await p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' }).getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
 
+    // 4b. 모델 정보가 오기 전에 Assembly Preview를 누르면 (편집기를 연 직후): 카드가 기다림을 알리고, 모델이 준비되면 그 템플릿 그대로 —
+    //     모델 없이 만들어 Hero Reveal로 조용히 바뀌지 않는다. 모델을 끝내 불러오지 못하면 이유를 알리고 템플릿은 그대로
+    //     (못 불러오는 경우는 parts.json 404로 흉내 낸다 — 실행기는 404를 페이지 오류로 세지 않는다)
+    await saved(p);
+    const gated = async (fail) => {
+      let open; const gate = new Promise((r) => { open = r; });
+      const parts = '**/api/revisions/*/parts.json';
+      const hold = async (r) => { await gate; await (fail ? r.fulfill({ status: 404, body: 'x' }) : r.continue()).catch(() => {}); };
+      await p.route(parts, hold);
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      await card(p, 'assembly-preview').scrollIntoViewIfNeeded();
+      await card(p, 'assembly-preview').click({ timeout: 10000 });
+      await p.getByTestId('tpl-pending').waitFor();
+      expect(await card(p, 'assembly-preview').getAttribute('aria-busy') === 'true', 'the waiting card is not marked busy');
+      expect(await slugOf(p) === 'true', 'the template changed before the model was ready');
+      open(); // 결과를 본 뒤 길을 푼다 (먼저 풀면 막아 둔 요청이 그냥 통과한다)
+      return () => p.unroute(parts, hold);
+    };
+    const free1 = await gated(false);
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly Preview' }).waitFor({ timeout: 30000 });
+    await preview(p).and(p.locator('[data-template="assembly-preview"]')).waitFor();
+    expect(await p.getByText('Template changed to Hero Reveal').count() === 0, 'Assembly Preview turned into Hero Reveal');
+    expect(await p.getByTestId('tpl-pending').count() === 0, 'the card still says it is waiting');
+    await free1();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly Preview' }).getByRole('button', { name: 'Undo' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    await saved(p);
+    const free2 = await gated(true);
+    await p.locator('.ult-toast').filter({ hasText: 'Couldn’t read your 3D model, so the template stayed the same.' }).waitFor({ timeout: 30000 });
+    expect(await slugOf(p) === 'true' && await p.getByTestId('tpl-pending').count() === 0, 'a failed model load still changed the template or left the card waiting');
+    expect(await p.getByText(/Template changed to/).count() === 0, 'a failed model load changed the template');
+    await free2();
+
     // 5. 단계 없는 파일 (올린 모델): Assembly Preview는 잠기고 이유 한 줄("This file has 0 steps."까지)이 읽힌다. 눌러도 조용히 다른 템플릿이 되지 않는다
     const noSteps = `${artifacts}/112-nosteps.ldr`;
     const raw = await import('node:fs/promises').then((fs) => fs.readFile(model, 'utf8'));

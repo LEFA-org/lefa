@@ -141,3 +141,4 @@ Object.assign(ja, license);
 import { qaWording } from './ja/qa-wording';
 Object.assign(ja, qaWording);
 import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)
+import { mediaPerf } from './ja/media-perf'; Object.assign(ja, mediaPerf); // Media エディター — モデルを待つテンプレート切り替え

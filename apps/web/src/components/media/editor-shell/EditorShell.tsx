@@ -119,7 +119,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     );
     return (
       <div className="lf-ed5-preview" data-mode="template">
-        <QuickPreview snapshot={s} files={files} title={title} safeZone={!compact && sh.safeAll} grid={false} onModel={onModel} {...(compact ? { compact } : {})}
+        <QuickPreview snapshot={s} files={files} title={title} safeZone={!compact && sh.safeAll} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
           frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} />
       </div>
     );
@@ -145,7 +145,7 @@ function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
         aria-valuetext={t('{time}, frame {n}', { time: clock(play.frame, s.fps), n: play.frame })} onChange={(e) => play.seek(Number(e.currentTarget.value))} data-testid="editor-scrub" />
     </div>
   );
-  const preview = <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel}
+  const preview = <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel} onModelFailed={sh.onModelFailed}
     {...(compact ? { maxHeightVh: 45 } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
   if (compact) return <div className="lf-mle-card">{preview}{transport}</div>;
   return (

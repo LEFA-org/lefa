@@ -24,6 +24,8 @@ type Props = {
   snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean;
   /** 모델 상자와 모델 정보 (불러온 뒤 · 없어지면 null) — 크기 글자를 모델에서 잴 때 · 디렉터의 디테일 고르기 */
   onModel?: (bounds: Bounds | null, info?: ModelInfo | null) => void;
+  /** 모델을 불러오지 못했다 (편집기 — 모델을 기다리던 템플릿 바꾸기를 알리고 버린다) */
+  onModelFailed?: () => void;
   /** 재생 헤드 (프로젝트 전역 프레임) · 재생 중인지 — 껍데기가 가진다 */
   frame: number; playing: boolean; onSeek: (frame: number) => void; onPlaying: (playing: boolean) => void;
   /** 재생 줄 끝에 붙는 것 (Template 모드: 비율 · 안전영역) */
@@ -32,7 +34,7 @@ type Props = {
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, frame, playing, onSeek, onPlaying, extra }: Props) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -43,6 +45,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   // 내보내기와 같은 문구 (lib/media/text-format)
   const format = useMemo(() => textFormatter(t), [t]);
   const onModelRef = useRef(onModel); onModelRef.current = onModel;
+  const onFailedRef = useRef(onModelFailed); onFailedRef.current = onModelFailed;
   const output = useMemo(() => { const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect]; return { width: w, height: h }; }, [snapshot.aspect]);
   const last = Math.max(0, snapshot.durationFrames - 1);
   const f = Math.min(frame, last);
@@ -65,7 +68,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
         // 편집기 · 내보내기와 같은 모델 정보 (modelInfoOf — 색 · 서브모델 · 가시성까지)
         const info = modelInfoOf(m.bounds, m.instances, m.extras);
         setModel({ m, info, steps: info.instances.map((i) => i.step), r }); setModelState('ready'); onModelRef.current?.(m.bounds, info);
-      } catch { if (!gone) setModelState('error'); }
+      } catch { if (!gone) { setModelState('error'); onFailedRef.current?.(); } }
     })();
     return () => { gone = true; ac.abort(); loaded?.viewer.dispose(); setModel(null); onModelRef.current?.(null); };
   }, [revisionId]);

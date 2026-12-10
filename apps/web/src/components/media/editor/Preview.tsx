@@ -31,13 +31,15 @@ type Props = {
   maxHeightVh?: number;
   /** 모델 상자와 모델 정보 (불러온 뒤 · 없어지면 null) — 템플릿 바꾸기가 디렉터 템플릿의 디테일을 고를 때 */
   onModel?: (bounds: Bounds | null, info?: ModelInfo | null) => void;
+  /** 모델을 불러오지 못했다 (편집기 — 모델을 기다리던 템플릿 바꾸기를 알리고 버린다) */
+  onModelFailed?: () => void;
   /** 재생 중이면 소리를 낸다 (MLE05) */
   playing?: boolean;
   /** 있으면 글자 상자를 끌어 옮긴다 (MLE04) */
   edit?: PreviewEdit;
 };
 
-export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid, maxHeightVh, onModel, playing = false, edit }: Props) {
+export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid, maxHeightVh, onModel, onModelFailed, playing = false, edit }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -78,7 +80,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         const info = modelInfoOf(m.bounds, parts?.instances ?? [], m.extras);
         loaded.current = m; setModel({ loaded: m, info, names }); setState('ready'); onModel?.(m.bounds, info);
       } catch (e) {
-        if (!gone && !(e instanceof DOMException && e.name === 'AbortError')) setState('error');
+        if (!gone && !(e instanceof DOMException && e.name === 'AbortError')) { setState('error'); onModelFailed?.(); }
       }
     })();
     return () => { gone = true; ac.abort(); loaded.current?.viewer.dispose(); loaded.current = null; setModel(null); onModel?.(null); };
