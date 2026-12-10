@@ -139,4 +139,7 @@ Object.assign(ko, profileSplit);
 import { license } from './ko/license';
 Object.assign(ko, license);
 
+// 작품 화면의 댓글 영역 이름 통일 (Feedback)
+import { qaWording } from './ko/qa-wording';
+Object.assign(ko, qaWording);
 import { studioPublishState } from './ko/studio-publish-state'; Object.assign(ko, studioPublishState); // Studio › Publish 확인 목록(표지 선택)

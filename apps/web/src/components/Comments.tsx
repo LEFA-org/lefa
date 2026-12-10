@@ -256,10 +256,10 @@ function Discussion({ threads, target, signedIn, title, authorId, resolverId, on
   const pinLink = (n: number) => `${location.origin}${target.kind === 'post' ? `/posts/${target.id}?mode=3d&pin=${n}` : `/projects/${target.id}?tab=3d&pin=${n}`}`;
   const isOpen = (t: CommentData) => expanded === t.id || (dismissed !== activePin && (t.annotation?.number === activePin || t.replies.some((r) => r.annotation?.number === activePin)));
   return (
-    <section className="lf-discuss" aria-label={title ?? t('Discussion')}>
+    <section className="lf-discuss" aria-label={title ?? t('Feedback')}>
       <header className="lf-discuss__head">
-        <h2 className="lf-h2" style={{ fontSize: 16 }}>{title ?? t(target.kind === 'post' ? 'Discussion on this post' : 'Discussion on this work')}</h2>
-        {onClose && <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Close discussion')} onClick={onClose} />}
+        <h2 className="lf-h2" style={{ fontSize: 16 }}>{title ?? t(target.kind === 'post' ? 'Feedback on this post' : 'Feedback on this work')}</h2>
+        {onClose && <IconButton size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('Close feedback')} onClick={onClose} />}
       </header>
       <div className="lf-ctabs" role="tablist" aria-label={t('Comment filter')}>
         <button type="button" role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>{t('All')} <span className="lf-count">{threads.length}</span></button>

@@ -137,4 +137,7 @@ Object.assign(ja, profileSplit);
 import { license } from './ja/license';
 Object.assign(ja, license);
 
+// 作品ページのコメント欄の名前を統一 (Feedback)
+import { qaWording } from './ja/qa-wording';
+Object.assign(ja, qaWording);
 import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)

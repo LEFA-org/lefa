@@ -19,7 +19,7 @@ import type { load } from '@api/loaders/search';
 
 export const loader = apiLoader<typeof load>('search');
 export const meta = ({ loaderData }: { loaderData?: { q: string } }) => title(loaderData?.q ? `“${loaderData.q}” — Search` : 'Search');
-const TABS = [['posts', 'Posts'], ['projects', 'Projects'], ['creators', 'Creators']] as const;
+const TABS = [['posts', 'Posts'], ['projects', 'Works'], ['creators', 'Creators']] as const;
 
 export default function SearchPage() {
   const { q, typed, tab, tags, vid, counts, projects, posts, people, cats, popular, tryWords } = useLoaderData<typeof loader>();
@@ -69,7 +69,7 @@ export default function SearchPage() {
             ? <div className="lf-people">{people.map((c) => (
               <div key={c.id} className="lf-row lf-panel" style={{ gap: 12 }}>
                 <Link href={profileHref(c)}><CreatorAvatar c={c} size="md" /></Link>
-                <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory ?? t('Creator'), t.plural(c.followers, 'follower')].join(' · ')}</div></Link>
+                <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory ? t(c.topCategory) : t('Creator'), t.plural(c.followers, 'follower')].join(' · ')}</div></Link>
                 {vid !== c.id && <FollowButton userId={c.id} following={c.following} />}
               </div>))}</div>
             : <EmptyState icon={<Search size={20} />} title={t('No creators match “{q}”', { q })} description={t('Try the Works or Posts tab.')} />)}

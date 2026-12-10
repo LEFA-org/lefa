@@ -1,7 +1,7 @@
 import { Bell, Bookmark, Compass, Search } from 'lucide-react';
 import Link from '@/components/Link';
 import { useRoot } from '@/lib/root';
-import { viewerRef } from '@api/lib/view';
+import { profileHref, viewerRef } from '@api/lib/view';
 import { CreatorAvatar } from './CreatorChip';
 import { LinkButton } from './LinkButton';
 import { Logo } from './Logo';
@@ -51,7 +51,7 @@ export function Header() {
         <NavLink href="/explore" match="/explore" plain><Compass size={22} />{t('Explore')}</NavLink>
         <NavLink href="/search" match="/search" plain><Search size={22} />{t('Search')}</NavLink>
         <NavLink href={viewer ? '/library' : '/login?next=/library'} match="/library" plain><Bookmark size={22} />{t('Library')}</NavLink>
-        <NavLink href={viewer?.handle ? `/@${viewer.handle}` : viewer ? '/settings/profile' : '/login'} match={viewer?.handle ? `/@${viewer.handle}` : '/settings/profile'} exact plain>
+        <NavLink href={viewer ? profileHref(viewerRef(viewer)) : '/login'} match={viewer ? profileHref(viewerRef(viewer)) : '/login'} exact plain>
           {viewer ? <CreatorAvatar c={viewerRef(viewer)} size="xs" /> : <span style={{ width: 22, height: 22, borderRadius: 99, background: 'var(--color-bg-surface-3)' }} />}{t('Profile')}
         </NavLink>
       </nav>

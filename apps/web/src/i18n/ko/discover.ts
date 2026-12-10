@@ -19,7 +19,7 @@ export const discover: Catalog = {
   'Sort by': '정렬', Sort: '정렬', 'Recommended|sort': '추천순', 'Recent|sort': '최신순', 'Popular|sort': '인기순', 'New|sort': '새로 온', 'Remove {name}': '{name} 빼기',
   // 검색
   'Try a tag': '이런 태그는 어때요', 'Results for “{q}”': '“{q}” 검색 결과', 'Nothing matched “{typed}”, so these are results for “{q}”.': '“{typed}”에 맞는 결과가 없어서 “{q}” 결과를 보여 드려요.',
-  'Search for “{typed}” instead': '“{typed}”(으)로 검색하기', 'Result types': '결과 종류', 'No results for “{q}”': '“{q}” 검색 결과가 없어요',
+  'Search for “{typed}” instead': '“{typed}” 그대로 검색하기', 'Result types': '결과 종류', 'No results for “{q}”': '“{q}” 검색 결과가 없어요',
   'Check the spelling, or try a broader word.': '맞춤법을 확인하거나 더 넓은 말로 검색해 보세요.', 'Clear search': '검색 지우기', 'Browse explore': '둘러보기로 가기', Try: '추천 검색어',
   'Remove a filter to see more.': '필터를 하나 빼면 더 볼 수 있어요.', 'No creators match “{q}”': '“{q}”에 맞는 창작자가 없어요', 'Try the Works or Posts tab.': '작품나 게시물 탭을 확인해 보세요.',
   'No posts match “{q}”': '“{q}”에 맞는 게시물이 없어요', 'Try the Works or Creators tab.': '작품나 창작자 탭을 확인해 보세요.', 'Popular works': '인기 작품',

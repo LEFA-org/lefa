@@ -17,7 +17,7 @@ import type { load } from '@api/loaders/library';
 export const clientLoader = apiClientLoader<typeof load>('library');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Library');
-const TABS = [['projects', 'Projects'], ['posts', 'Posts'], ['parts', 'My parts'], ['wanted', 'Wanted lists']] as const;
+const TABS = [['projects', 'Works'], ['posts', 'Posts'], ['parts', 'My parts'], ['wanted', 'Wanted lists']] as const;
 type Tab = (typeof TABS)[number][0];
 type Data = Loaded<typeof load>;
 type Parts = Extract<Data, { tab: 'parts' }>;

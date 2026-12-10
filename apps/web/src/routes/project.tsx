@@ -69,7 +69,7 @@ export default function ProjectPage() {
   const base = `/projects/${p.id}`; const t = useT();
   const href = (tb: Tab, extra = '') => `${base}${tb === 'overview' ? (extra ? `?${extra.slice(1)}` : '') : `?tab=${tb}${extra}`}`;
   const [lightbox, setLightbox] = useState<number | null>(null);
-  const meta = [specs.pieces != null && t.plural(specs.pieces, 'piece'), specs.steps && t.plural(specs.steps, 'step'), p.category].filter(Boolean).join(' · ');
+  const meta = [specs.pieces != null && t.plural(specs.pieces, 'piece'), specs.steps && t.plural(specs.steps, 'step'), p.category && t(p.category)].filter(Boolean).join(' · ');
   const card = `/og/projects/${p.id}.png?v=${cardVersion(p.title, p.owner.displayName, p.cover?.id)}`; const target = { kind: 'project' as const, id: p.id };
   const count = (tb: Tab) => (tb === 'gallery' ? counts.gallery : tb === 'log' ? counts.log : tb === 'parts' ? counts.parts : tb === 'builds' ? counts.builds : 0);
 
@@ -128,7 +128,7 @@ export default function ProjectPage() {
             {specs.steps && <div><dt>{t('Build steps')}</dt><dd>{specs.steps}</dd></div>}
             {specs.pieces == null && counts.gallery > 0 && <div><dt>{t('Photos')}</dt><dd>{t.num(counts.gallery)}</dd></div>}
             {specs.pieces == null && counts.log > 0 && <div><dt>{t('Build log')}</dt><dd>{t.plural(counts.log, 'entry', 'entries')}</dd></div>}
-            {p.category && <div><dt>{t('Category')}</dt><dd>{p.category}</dd></div>}
+            {p.category && <div><dt>{t('Category')}</dt><dd>{t(p.category)}</dd></div>}
             <div><dt>{t('Updated')}</dt><dd>{day(t, p.updatedAt)}</dd></div>
           </dl>
           <div className="lf-proj-actions">
@@ -259,8 +259,8 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
       </section>}
 
       {discussion && disc.length + (has3d ? 1 : 0) > 0 && (
-        <section className="lf-proj-ov__disc lf-stack" aria-label={t('Discussion')}>
-          <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Discussion')}</h2><span className="lf-caption">{t.plural(has3d ? discussion.total : disc.length, 'comment')}</span></div>
+        <section className="lf-proj-ov__disc lf-stack" aria-label={t('Feedback')}>
+          <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Feedback')}</h2><span className="lf-caption">{t.plural(has3d ? discussion.total : disc.length, 'comment')}</span></div>
           {disc.length === 0 ? <p className="lf-caption">{t('No comments yet.')}</p> : disc.map((c) => (
             <Link key={c.id} href={c.href} className="lf-proj-disc">
               <CreatorAvatar c={c.author} size="sm" />
@@ -270,7 +270,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
               </div>
             </Link>
           ))}
-          {discussion.total > discussion.items.length && has3d && <Link href={href('3d')} className="lf-proj-more">{t('Open the 3D discussion')} <ArrowRight size={14} /></Link>}
+          {discussion.total > discussion.items.length && has3d && <Link href={href('3d')} className="lf-proj-more">{t('Open the 3D feedback')} <ArrowRight size={14} /></Link>}
         </section>
       )}
       {comments && <Comments threads={comments} target={{ kind: 'project', id: p.id }} signedIn={!!viewerId} authorId={p.owner.id} resolverId={p.owner.id} closed={!p.permissions.allowComments && !p.isOwner} />}

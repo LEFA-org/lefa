@@ -80,7 +80,7 @@ export default function StudioLayout() {
               <Link href="/settings" className="lf-studio__footlink"><Settings size={16} />{t('Settings')}</Link>
               {/* Studio 둘러보기를 언제든 다시 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
               <button type="button" className="lf-studio__footlink" aria-haspopup="dialog" onClick={() => { setMenu(false); setTour(true); }}><CirclePlay size={16} />{t('Replay tutorial')}</button>
-              <Link href={viewer.handle ? profileHref(me) : '/settings/profile'} className="lf-studio__me">
+              <Link href={profileHref(me)} className="lf-studio__me">
                 <CreatorAvatar c={me} size="sm" />
                 <span className="lf-grow" style={{ minWidth: 0 }}><b className="lf-clamp1">{viewer.displayName}</b><span className="lf-caption">{t('View public profile')}</span></span>
                 <ChevronRight size={16} className="lf-muted" />

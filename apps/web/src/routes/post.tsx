@@ -110,7 +110,7 @@ function Article({ d }: { d: Data }) {
               <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
               <div className="lf-grow" style={{ minWidth: 0 }}>
                 <Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link>
-                {author && <div className="lf-caption">{[author.topCategory, t.plural(author.followers, 'follower'), t.plural(author.projects, 'work')].filter(Boolean).join(' · ')}</div>}
+                {author && <div className="lf-caption">{[author.topCategory && t(author.topCategory), t.plural(author.followers, 'follower'), t.plural(author.projects, 'work')].filter(Boolean).join(' · ')}</div>}
               </div>
             </div>
             {author?.bio && <p className="lf-caption lf-authorcard__bio">{author.bio}</p>}
@@ -235,11 +235,11 @@ function Focus({ d }: { d: Data }) {
           canAnnotate={!!access?.canComment3d && signedIn} outdated={!p.revision!.isCurrent && p.project ? { latestHref: `/projects/${p.project.id}?tab=3d` } : null} initialPose={pose}
           poster={p.media[0]?.url ?? p.project?.cover?.url ?? null} onExit={toPhotos} api={stage} onPinOpen={(n) => { setActive(n); if (n !== null) { setPanel(true); setSheet((s) => (s === 'collapsed' ? 'half' : s)); } }}
           replies={replies} isCurrent={p.revision!.isCurrent} initialView={search.get('view') ?? undefined} defaultView={p.revision!.camera ?? null} startInComment={search.get('attach') === '1'} edges={p.project?.edges} />
-        {!panel && <Button className="lf-focus__open" variant="secondary" size="sm" leadingIcon={<MessagesSquare size={16} />} onClick={() => setPanel(true)}>{t('Discussion')} · {count}</Button>}
+        {!panel && <Button className="lf-focus__open" variant="secondary" size="sm" leadingIcon={<MessagesSquare size={16} />} onClick={() => setPanel(true)}>{t('Feedback')} · {count}</Button>}
       </div>
       {panel && (
-        <aside className="lf-focus__panel" data-sheet={sheet} aria-label={t('Discussion')}>
-          <button type="button" className="lf-sheet__handle" aria-label={t(sheet === 'expanded' ? 'Collapse discussion' : 'Expand discussion')}
+        <aside className="lf-focus__panel" data-sheet={sheet} aria-label={t('Feedback')}>
+          <button type="button" className="lf-sheet__handle" aria-label={t(sheet === 'expanded' ? 'Collapse feedback' : 'Expand feedback')}
             onPointerDown={(e) => { drag.current = { y: e.clientY, at: sheet }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
             onPointerUp={(e) => {
               const g = drag.current; drag.current = null; if (!g) return;

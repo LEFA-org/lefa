@@ -46,7 +46,7 @@ export const founding: Catalog = {
   'You’re already a Founding Creator': '이미 Founding Creator예요', 'Your benefits are on. See them in Settings › Benefits.': '혜택이 켜져 있어요. 설정 › 혜택에서 확인하세요.',
   'Your application wasn’t accepted this time': '이번에는 지원이 승인되지 않았어요', 'You can apply again after {date}.': '{date} 이후에 다시 지원할 수 있어요.', 'Publish a work': '작품 공개하기',
   'Your application': '내 지원서', 'Couldn’t send your application': '지원서를 보내지 못했어요', 'Everything else you wrote is kept.': '나머지 쓴 내용은 그대로 있어요.',
-  'What do you build?': '무엇을 만드나요?', 'Where can we see your builds?': '작품은 어디서 볼 수 있나요?', 'At least one link or one public work on Lefa.': '링크 하나나 Lefa에 공개한 작품 하나는 있어야 해요.', 'Link {n} must start with https://.': '링크 {n}은(는) https://로 시작해야 해요.',
+  'What do you build?': '무엇을 만드나요?', 'Where can we see your builds?': '작품은 어디서 볼 수 있나요?', 'At least one link or one public work on Lefa.': '링크 하나나 Lefa에 공개한 작품 하나는 있어야 해요.', 'Link {n} must start with https://.': '{n}번째 링크는 https://로 시작해야 해요.',
   'Works on Lefa · optional': 'Lefa의 작품 · 선택', 'Pick works': '작품 고르기', 'Works you publish on Lefa show up here.': 'Lefa에 공개한 작품이 여기에 보여요.', 'Remove {title}': '{title} 빼기',
   'Up to {n} of your public works.': '공개한 작품 중 {n}개까지.',
   'What would you like Lefa to do for you?': 'Lefa가 무엇을 해 주면 좋을까요?',
