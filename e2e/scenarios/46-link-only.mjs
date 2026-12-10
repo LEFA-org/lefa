@@ -29,9 +29,9 @@ export default {
     expect(await p.getByText('Anyone with the link', { exact: true }).count() > 0, 'the panel does not say who can see it');
     expect(await p.getByText('Link-only', { exact: true }).first().isVisible(), 'no Link-only badge in the editor');
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
-    await p.getByRole('button', { name: 'Copy link' }).click();
+    await p.getByRole('button', { name: 'Copy the link' }).click();
     await p.getByText('Link copied').first().waitFor({ timeout: 5000 });
-    expect(await p.evaluate(() => navigator.clipboard.readText()) === page, 'Copy link copied something else');
+    expect(await p.evaluate(() => navigator.clipboard.readText()) === page, 'Copy the link copied something else');
     await shot(p, 'editor');
     await p.goto(`${base}/studio/projects?status=published`, { waitUntil: 'networkidle' });
     expect(await p.locator('tr', { hasText: title }).getByText('Link-only', { exact: true }).count() === 1, 'the Studio list has no Link-only badge');
