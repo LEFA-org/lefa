@@ -130,7 +130,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
               <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
               <span className="lf-c5-card__meta">{t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
               {converting && <span className="lf-c5-card__note">{t('Render comes when your model is ready.')}</span>}
-              {waiting && <span className="lf-c5-card__note" role="status" data-testid="tpl-pending">{t('Your model is still loading. This template applies as soon as it’s ready.')}</span>}
+              {waiting && <span className="lf-c5-card__note" aria-hidden data-testid="tpl-pending">{t('Your model is still loading. This template applies as soon as it’s ready.')}</span>}
               {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}
               {on && memo && <span className="lf-c5-card__memo" data-testid="tpl-memo">{t(memo)}</span>}
             </span>

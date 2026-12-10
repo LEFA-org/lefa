@@ -151,6 +151,28 @@ export default {
     expect(await p.getByText(/Template changed to/).count() === 0, 'a failed model load changed the template');
     await free2();
 
+    // 4c. 모델 장면이 없는 프로젝트 (사진 장면만 + 모델 자산 — 개요의 "Add a 3D model" · Fine-tune에서 장면을 모두 사진으로 바꾼 것): 미리보기는 모델을 불러오지 않는다.
+    //     템플릿을 누르면 기다림이 끝없이 남지 않고 적용된다 (모델 정보는 따로 읽는다 — Assembly Preview도 실제 단계로)
+    const photoScenes = async () => {
+      sql(`update media_projects set snapshot = jsonb_set(snapshot, '{scenes}', (select jsonb_agg(sc || '{"kind":"media","assetRefs":[],"animationTracks":[],"mediaMotion":null}'::jsonb) from jsonb_array_elements(snapshot->'scenes') sc)) where id = '${id}'`);
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      await p.getByTestId('strip-scene').first().waitFor();
+      expect(await p.evaluate(() => !document.querySelector('[data-testid="strip-scene"] img')), 'the project still has model scenes');
+    };
+    for (const [slug, name] of [['hero-reveal', 'Hero Reveal'], ['assembly-preview', 'Assembly Preview']]) {
+      await photoScenes();
+      await card(p, slug).scrollIntoViewIfNeeded();
+      await card(p, slug).click({ timeout: 10000 });
+      await p.locator('.ult-toast').filter({ hasText: `Template changed to ${name}` }).waitFor({ timeout: 20000 });
+      await preview(p).and(p.locator(`[data-template="${slug}"]`)).waitFor();
+      expect(await p.getByTestId('tpl-pending').count() === 0 && (await p.getByTestId('tpl-pending-status').innerText()) === '', `${name} left the card waiting`);
+      expect(await p.getByText(/Couldn’t read|taking too long|Template changed to Hero Reveal/).count() === (slug === 'hero-reveal' ? 1 : 0), `${name}: a no-model-scene project showed a model error or another template`);
+      await saved(p);
+    }
+    await card(p, 'cinematic-reveal').scrollIntoViewIfNeeded(); await card(p, 'cinematic-reveal').click({ timeout: 10000 });
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    await saved(p);
+
     // 5. 단계 없는 파일 (올린 모델): Assembly Preview는 잠기고 이유 한 줄("This file has 0 steps."까지)이 읽힌다. 눌러도 조용히 다른 템플릿이 되지 않는다
     const noSteps = `${artifacts}/112-nosteps.ldr`;
     const raw = await import('node:fs/promises').then((fs) => fs.readFile(model, 'utf8'));

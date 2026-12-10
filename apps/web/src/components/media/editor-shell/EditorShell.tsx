@@ -82,6 +82,8 @@ export function EditorShell({ d }: { d: ShellData }) {
     <ShellContext.Provider value={sh}>
       <SceneViewContext.Provider value={sceneView}>
         <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined}>
+          {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
+          <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
           <TopBar sh={sh} />
           {phone && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /><SaveBadge state={ed.state} t={sh.t} /></div>}
           <Banners sh={sh} />

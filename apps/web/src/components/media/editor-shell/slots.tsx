@@ -66,13 +66,13 @@ function useSceneThumbs(sh: Shell, on: boolean): Record<string, string> {
         const out: Record<string, string> = {};
         for (const sc of models) {
           if (gone) return;
-          try { out[sc.id] = await renderSceneThumb(s, sc.id, size, { assets, format, text: true }); } catch { /* 그리지 못하면 자리 표시 그대로 (WebGL 없음 · 멈춤) */ }
+          try { out[sc.id] = await renderSceneThumb(s, sc.id, size, { assets, format, text: true, locale: t.locale }); } catch { /* 그리지 못하면 자리 표시 그대로 (WebGL 없음 · 멈춤) */ }
         }
         if (!gone) setThumbs(out);
       })();
     }, SHELL_CONFIG.sceneThumb.delayMs);
     return () => { clearTimeout(tm); gone = true; };
-  }, [s, files, on]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s, files, on, t.locale]); // eslint-disable-line react-hooks/exhaustive-deps
   return thumbs;
 }
 

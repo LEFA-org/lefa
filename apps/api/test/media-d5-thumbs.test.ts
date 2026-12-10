@@ -5,17 +5,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildProjectFromTemplate, sortedScenes } from '../src/lib/media-scene';
 
 const calls = vi.hoisted(() => ({ load: 0, paint: 0, lost: 0, disposed: 0, removed: 0 }));
+/** 일어난 차례 (load · paint · dispose) — 닫은 뒤에 그리거나 여는 일이 없는지 순서로 본다 */
+const log = vi.hoisted(() => [] as string[]);
 vi.mock('../../web/src/lib/media/model', () => ({
   loadModel: vi.fn(async () => {
-    calls.load++;
+    calls.load++; log.push('load');
     return {
-      viewer: { autoRotate: true, controls: { enabled: true }, renderer: { forceContextLoss: () => { calls.lost++; } }, dispose: () => { calls.disposed++; } },
+      viewer: { autoRotate: true, controls: { enabled: true }, renderer: { forceContextLoss: () => { calls.lost++; } }, dispose: () => { calls.disposed++; log.push('dispose'); } },
       bounds: { min: [-32, 0, -32], max: [32, 28.8, 32] }, parts: 2, home: null,
       instances: [{ id: 'a', step: 1, transform: null }, { id: 'b', step: 2, transform: null }], extras: {},
     };
   }),
 }));
-vi.mock('../../web/src/lib/media/scene-render', () => ({ paintStill: vi.fn(async () => { calls.paint++; }) }));
+vi.mock('../../web/src/lib/media/scene-render', () => ({ paintStill: vi.fn(async () => { calls.paint++; log.push('paint'); }) }));
 
 // 화면 밖 상자 · 캔버스 (thumbs가 쓰는 만큼만)
 const el = () => ({ style: {} as Record<string, string>, width: 0, height: 0, setAttribute() {}, remove() { calls.removed++; }, toBlob(cb: (b: Blob) => void) { cb(new Blob(['jpg'])); } });
@@ -27,7 +29,9 @@ const assets = [{ id: 'model', kind: 'model' as const, url: null, revisionId: RE
 const snap = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'model', title: 'Cabin', hasBuildSteps: true }).snapshot;
 const scenes = sortedScenes(snap.scenes).filter((s) => s.kind === 'model');
 
-beforeEach(async () => { await T.releaseThumbModels(); for (const k of Object.keys(calls) as (keyof typeof calls)[]) calls[k] = 0; });
+beforeEach(async () => { await T.releaseThumbModels(); for (const k of Object.keys(calls) as (keyof typeof calls)[]) calls[k] = 0; log.length = 0; });
+/** 닫은(dispose) 뒤에 그린 것(paint)이나 새로 연 것(load)이 있는가 */
+const afterClose = () => log.slice(log.indexOf('dispose') + 1).filter((x) => x !== 'dispose');
 
 describe('thumbnail model viewer (gallery cards + scene strip)', () => {
   it('the gallery and the scene strip share one off-screen viewer: the model loads once', async () => {
@@ -52,13 +56,28 @@ describe('thumbnail model viewer (gallery cards + scene strip)', () => {
     await T.renderTemplateThumb({ slug: 'gallery-walk', model: { revisionId: REV }, aspect: '16:9', work: { title: 'close again' } });
     expect(calls.load).toBe(2);
   });
-  it('a drawing queued while the viewer closes is not cached as a blank picture', async () => {
-    const held = T.renderTemplateThumb({ slug: 'detail-shorts', model: { revisionId: REV }, aspect: '16:9', work: { title: 'race' } });
-    const closing = T.releaseThumbModels();
-    const r = await held.then(() => 'ready', () => 'failed');
-    await closing;
-    const st = T.thumbState(T.templateThumbKey({ slug: 'detail-shorts', model: { revisionId: REV }, aspect: '16:9', work: { title: 'race' } }))?.state;
-    // 닫기 전에 줄에 섰으면 그린 뒤 닫고, 아니면 실패로 남아 다음 요청이 다시 그린다 — 닫힌 뷰어로 그린 그림은 없다
-    expect(r === 'ready' ? calls.paint === 1 && calls.disposed === 1 : st === 'failed').toBe(true);
+  it('a drawing queued while the viewer closes is not drawn on the closed viewer, and stays failed (drawn again next time)', async () => {
+    const o = { slug: 'detail-shorts' as const, model: { revisionId: REV }, aspect: '16:9' as const, work: { title: 'race' } };
+    const held = T.renderTemplateThumb(o).then(() => 'ready', () => 'failed');
+    await T.releaseThumbModels();
+    expect(await held).toBe('failed');
+    expect(log).toEqual(['load', 'dispose']); // 닫힌 뷰어로 그리지 않았다
+    expect(T.thumbState(T.templateThumbKey(o))?.state).toBe('failed');
+    await T.renderTemplateThumb(o); // 다음 요청은 새 뷰어로 다시 그린다
+    expect(T.thumbState(T.templateThumbKey(o))?.state).toBe('ready');
+  });
+  it('drawings still waiting in line when the editor closes do not open a new viewer afterwards (no WebGL leak)', async () => {
+    const jobs = [1, 2, 3, 4, 5].map((n) => T.renderTemplateThumb({ slug: 'hero-reveal', model: { revisionId: REV }, aspect: '16:9', work: { title: `leak ${n}` } }).then(() => 'ok', () => 'fail'));
+    await T.releaseThumbModels();
+    const out = await Promise.all(jobs);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(out).toEqual(['fail', 'fail', 'fail', 'fail', 'fail']);
+    expect({ load: calls.load, disposed: calls.disposed }).toEqual({ load: 1, disposed: 1 });
+    expect(afterClose()).toEqual([]);
+  });
+  it('scene pictures with words are keyed by language (switching language draws them again)', () => {
+    const sc = scenes[0]!;
+    expect(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true, 'ko')).not.toBe(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true, 'ja'));
+    expect(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, false, 'ko')).toBe(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, false, 'ja'));
   });
 });

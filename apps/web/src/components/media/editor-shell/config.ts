@@ -6,4 +6,6 @@ export const SHELL_CONFIG = {
   sceneThumb: { width: 160, delayMs: 1200 },
   /** 템플릿 바꾸기의 되돌리기 토스트가 닫히기까지 (ms, hover · 포커스에서 멈춘다) — TBD */
   switchToastMs: 8000,
+  /** 모델 정보를 기다리는 템플릿 바꾸기의 한도 (ms) — 넘으면 기다림을 풀고 알린다 — TBD */
+  modelWaitMs: 20000,
 } as const;
