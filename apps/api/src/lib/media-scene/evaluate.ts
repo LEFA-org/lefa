@@ -13,7 +13,7 @@ import {
 import { projectModelBounds, resolveText, sizedWork, type TextFormatter } from './text';
 import { mediaClipOf, mediaSourceFrame } from './media-clip';
 import type { MediaFit } from './schema';
-import { lightRig, type LightRig } from './lighting';
+import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { DIRECTION_CONFIG } from '../media-direction-config';
@@ -409,7 +409,7 @@ const presetCache = new WeakMap<Scene, Map<string, Keyframe[]>>();
 export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
   const r = framing.region, fb = framing.fitBounds;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${framing.azimuthDeg ?? ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}`;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
   if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options, framing); m.set(key, ks); }
@@ -446,7 +446,7 @@ export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: B
   if ((o.fill === undefined && scene.cameraTrack.preset !== 'focus') || scene.kind !== 'model') return { azimuthDeg };
   const fitBounds = focus ? focus.box : motionBounds(scene, bounds);
   const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds).map((x) => x.box), projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg)));
-  return { azimuthDeg, region, fitBounds };
+  return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting) };
 }
 
 /** 스냅샷 안 장면의 카메라 키프레임 (framing까지) — evaluate · 키프레임 편집 · 뷰포트가 같이 쓴다 */

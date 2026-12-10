@@ -16,8 +16,7 @@ export default {
     const sqlRun = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/94-${n}.png` }); };
     const a11y = [];
-    // 끝없이 도는 자리 표시(갤러리 카드의 pulse)는 기다리지 않는다 — 전환이 끝나기만 보면 된다
-    const settle = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))); // 끝없이 도는 것(스피너 · 깜박임)은 기다리지 않는다
     const axe = async (page, label) => {
       await settle(page);
       const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -181,7 +180,7 @@ export default {
       await q.locator('[data-testid="mi-details-toggle"]').click();
       await q.getByTestId('quick-media').first().waitFor({ timeout: 20000 });
 
-      // 7. 스틸 PNG (마지막 장면 · 8 s): 오른쪽 위 초록 로고 · 위쪽에 끝맺는 말의 벽돌색 글자
+      // 7. 스틸 PNG (마지막 장면 · 8 s): 오른쪽 위 초록 로고 · 엔딩 문구 줄(제목 바로 위)에 끝맺는 말의 벽돌색 글자
       await openExport(q, base, project, 'kind=image&frame=250');
       await q.getByRole('radio', { name: 'PNG' }).click();
       await startExport(q);
@@ -190,8 +189,8 @@ export default {
         await img.decode(); const W = img.naturalWidth, H = img.naturalHeight;
         const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
         const at = (x, y) => Array.from(g.getImageData(Math.round(x * W), Math.round(y * H), 1, 1).data.slice(0, 3));
-        // 끝맺는 말 자리 (안전영역 왼쪽 위 · 두 줄): 벽돌색 글자 화소
-        const box = g.getImageData(Math.round(0.05 * W), Math.round(0.11 * H), Math.round(0.55 * W), Math.round(0.08 * H)).data;
+        // 끝맺는 말은 엔딩 문구 줄(안전영역 아래쪽, 제목 바로 위)에: 왼쪽 가운데 띠에서 벽돌색 글자 화소
+        const box = g.getImageData(Math.round(0.05 * W), Math.round(0.2 * H), Math.round(0.55 * W), Math.round(0.5 * H)).data;
         let orange = 0; for (let i = 0; i < box.length; i += 4) if (box[i] > 190 && box[i + 1] > 70 && box[i + 1] < 140 && box[i + 2] < 110) orange++;
         return { logo: at(0.74, 0.175), orange };
       });

@@ -79,7 +79,13 @@ export default {
     // 4. 작품 이름 고치기 (Make it yours › Words) → 미리보기 글자 · 자동 저장
     const myTitle = `Moon Car ${RUN}`;
     await unfold(p, 'words');
+    // 재생 헤드를 작품 이름이 아직 안 나온 곳(첫 프레임)에 두고 고쳐도 미리보기가 그 글자 프레임으로 가서 바로 보인다 (끝으로 따로 옮기지 않는다)
+    await p.getByRole('slider', { name: 'Position in the video' }).focus(); await p.keyboard.press('Home');
+    const frameOf = async () => Number(await preview(p).getAttribute('data-frame'));
+    const before = await frameOf();
     await p.getByRole('textbox', { name: 'Work name' }).fill(myTitle);
+    await p.waitForFunction((s) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(s), myTitle, { timeout: 5000 });
+    expect(await frameOf() !== before, `the playhead stayed at frame ${before} while the new work name was typed`);
     await saved(p);
     await toEnd(p);
     await p.waitForFunction((s) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(s), myTitle, { timeout: 5000 });

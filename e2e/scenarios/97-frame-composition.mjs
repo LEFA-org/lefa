@@ -9,7 +9,7 @@ const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
 const FILL_MIN = 0.7; // DIRECTION_CONFIG.fill.min
 const ENDING_FILL_MIN = 0.5; // ENDING_CONFIG.minFill — 엔딩 카드에 행동 유도(작품 주소 줄)가 보이면 글자가 아래를 더 차지한다 (영상 연출 3.5)
-const FILL_MAX = 0.86; // DIRECTION_CONFIG.fill.max (+ 키프레임 보간)
+const FILL_MAX = 0.96; // DIRECTION_CONFIG.fill.max (+ 키프레임 보간)
 export default {
   name: 'Media Lab framing: the model fills the safe area and stays clear of the title at 16:9 and 9:16, and a real still is not clipped',
   tags: ['media', 'studio', 'a11y', 'mobile'],

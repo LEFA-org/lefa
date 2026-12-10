@@ -39,8 +39,11 @@ export const aspectRatio = (a: MediaAspect) => { const [w, h] = a.split(':').map
 // ── 기본 타입 ──
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number]; // x, y, z, w
-/** 모델 공간의 상자 (model-package Bounds와 같은 모양 — mm) */
-export type Bounds = { min: Vec3; max: Vec3 };
+/**
+ * 모델 공간의 상자 (model-package Bounds와 같은 모양 — mm). hull = 모델이 실제로 닿는 바깥 점들 (camera.ts withSilhouette — 부품 위치로 잰 윤곽).
+ * 있으면 구도 맞춤이 상자 여덟 꼭짓점 대신 이 점들로 맞춘다 (집 · 로봇처럼 상자 귀퉁이가 빈 모델이 화면에서 작아지지 않게). 저장하지 않는다 — 불러온 모델에서 늘 다시 만든다
+ */
+export type Bounds = { min: Vec3; max: Vec3; hull?: Vec3[] };
 export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
 export type Easing = (typeof EASINGS)[number];
 export type CameraPose = { position: Vec3; target: Vec3; fov: number };

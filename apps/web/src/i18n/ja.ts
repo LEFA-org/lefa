@@ -97,6 +97,8 @@ Object.assign(ja, mediaD5ExportPanel);
 // Media Lab D5 Template 모드의 "Make it yours"
 import { mediaD5Makeit } from './ja/media-d5-makeit';
 Object.assign(ja, mediaD5Makeit);
+import { mediaWords } from './ja/media-words';
+Object.assign(ja, mediaWords);
 // Media Lab D5 テンプレートギャラリー
 import { mediaD5Gallery } from './ja/media-d5-gallery';
 Object.assign(ja, mediaD5Gallery);
@@ -142,3 +144,4 @@ import { qaWording } from './ja/qa-wording';
 Object.assign(ja, qaWording);
 import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)
 import { mediaFlow } from './ja/media-flow'; Object.assign(ja, mediaFlow); // Media Lab 新規プロジェクトの流れ(目的・ロゴの手順を削除)
+import { mediaFraming } from './ja/media-framing'; Object.assign(ja, mediaFraming); // Media Lab 내보내기 안내문: 만드는 시간은 범위로

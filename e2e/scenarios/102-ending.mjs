@@ -3,7 +3,9 @@
 // 주소가 잘리지 않는다 → 그 주소를 열면 E2E Car 작품 화면 → 16:9로 바꿔도 같다 → 마지막 프레임 스틸 PNG의 가장자리에 모델이 닿지 않는다 →
 // 조립 단계가 없는 모델(E2E Car 파일에서 STEP 줄을 뺀 것을 Media Lab에 올린다 — E2E Car는 단계가 있다)은 조립 장면이 외관 몽타주("Exterior"),
 // "Show a visual build"를 켜면 "Assembly"(아래 → 위), Undo로 다시 몽타주. 단계가 있는 E2E Car에는 스위치가 없다 →
-// 작품을 비공개로 내리면 주소 줄이 사라지고(이름 · 만든 이는 그대로), 다시 공개하면 돌아온다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · 스위치 44px). 끝나면 지운다
+// 작품을 비공개로 내리면 주소 줄이 사라지고(이름 · 만든 이는 그대로), 다시 공개하면 돌아온다.
+// 엔딩 문구(Make it yours › Words › Closing line): 재생 헤드가 엔딩 밖이어도 쓰는 대로 미리보기에 보이고(재생 헤드가 그 글자로 간다), 주소 줄을 대신하고, 9:16 글자는 모두 안전영역
+// (Meta 릴스 값: 위 270 · 아래 1248 px) 안, 비우면 주소 줄이 돌아온다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · 입력칸 · 스위치 44px). 끝나면 지운다
 import { readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { publishProject } from '../lib.mjs';
@@ -54,6 +56,11 @@ export default {
       const g = p.locator('[data-testid="mi-words"]');
       if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
       return g;
+    };
+    /** Details 묶음 (Show a visual build 스위치가 그 안에 있다) — 기억한 펼침이 있으면 그대로 */
+    const unfoldDetails = async (page = p) => {
+      const t = page.locator('[data-testid="mi-details-toggle"]');
+      if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
     };
     const workName = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Work name' }).inputValue(); };
     const creator = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Creator name' }).inputValue(); };
@@ -111,6 +118,29 @@ export default {
     await shot(p, 'ending-9x16');
     await axe(p, 'dark quick 9:16 ending');
 
+    // 2b. 엔딩 문구: 재생 헤드가 처음에 있어도(엔딩 밖) 쓰는 대로 미리보기에 보이고, 주소 줄을 대신하고, 9:16 글자가 모두 안전영역(위 270 · 아래 1248 px) 안에 있다. 비우면 주소 줄이 돌아온다
+    const CLOSING = 'Instructions at my shop';
+    const closing = (await unfoldWords()).getByTestId('mi-closing-line');
+    expect(await closing.isVisible(), 'no Closing line box in Words');
+    await seek(p, 0);
+    await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
+    await closing.fill(CLOSING);
+    await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mq-preview__texts li')].some((e) => e.textContent.includes(x)), CLOSING, { timeout: 8000 }); // 재생 헤드를 따로 옮기지 않았다
+    expect(Number(await preview(p).getAttribute('data-frame')) > 0, 'typing a closing line did not move the playhead to the ending');
+    await saved(p);
+    const mine = await ending(p);
+    const mineAll = mine.texts.map((t) => t.text.replace(/\n/g, ' '));
+    expect(mineAll.includes(CLOSING) && !mineAll.some((x) => x.startsWith('View on Lefa')), `the closing line did not replace the address line: ${mineAll.join(' | ')}`);
+    const tallPx = 1920;
+    expect(Math.abs(mine.safe.y * tallPx - 270) < 1 && Math.abs((mine.safe.y + mine.safe.h) * tallPx - 1248) < 1, `the 9:16 safe zone is ${Math.round(mine.safe.y * tallPx)}–${Math.round((mine.safe.y + mine.safe.h) * tallPx)} px, not 270–1248`);
+    for (const t of mine.texts) expect(t.y * tallPx >= 270 - 1 && (t.y + t.h) * tallPx <= 1248 + 1, `"${t.text}" is at ${Math.round(t.y * tallPx)}–${Math.round((t.y + t.h) * tallPx)} px, outside the Reels-safe 270–1248`);
+    for (let i = 0; i < mine.texts.length; i++) for (let j = i + 1; j < mine.texts.length; j++) expect(overlap(mine.texts[i], mine.texts[j]) < 1e-6, `"${mine.texts[i].text}" overlaps "${mine.texts[j].text}"`);
+    await shot(p, 'closing-line');
+    await axe(p, 'dark quick 9:16 closing line');
+    await closing.fill('');
+    await saved(p);
+    expect((await checkCard('closing line cleared')).address === tall.address, 'the address line did not come back after clearing the closing line');
+
     // 3. 그 짧은 주소가 실제 작품 화면으로 보낸다
     const anon = await b.newContext({ viewport: { width: 1280, height: 900 } }); const a = ready(await anon.newPage());
     await a.goto(`http://${tall.address}`); await h1(a).filter({ hasText: 'E2E Car' }).first().waitFor({ timeout: 15000 });
@@ -149,7 +179,7 @@ export default {
     expect(px.n > 20000, `the model is missing from the middle of the still: ${JSON.stringify(px)}`);
 
     // 6. 단계가 있는 E2E Car에는 스위치가 없다 (실제 순서 그대로). 단계를 뺀 같은 차를 올린 프로젝트: 조립 장면은 외관 몽타주, 스위치로 보여주기용 조립을 켜고 Undo로 끈다
-    await openQuick();
+    await openQuick(); await unfoldDetails();
     expect(await p.locator('.lf-mq-visual').count() === 0, 'the visual build switch shows for a model with real steps');
     const flat = `${artifacts}/E2E No Steps ${RUN}.ldr`;
     // 변환기는 낱말 STEP이 든 메타 줄(주석 포함)을 모두 단계로 센다 — 그런 줄을 다 뺀다
@@ -172,6 +202,7 @@ export default {
     await p.goto(`${base}/studio/media/projects/${flatId}/quick`); await h1(p).filter({ hasText: flatTitle }).waitFor();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    await unfoldDetails();
     const visual = p.locator('.lf-mq-visual');
     await visual.waitFor();
     // 올린 모델은 공개 작품이 없다 — 엔딩에 주소 줄이 없다 (이름 · 만든 이는 있다)
@@ -191,7 +222,7 @@ export default {
     await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.checked);
     await sceneAt('Exterior');
     await saved(p);
-    await p.reload(); await h1(p).filter({ hasText: flatTitle }).waitFor(); await visual.waitFor();
+    await p.reload(); await h1(p).filter({ hasText: flatTitle }).waitFor(); await unfoldDetails(); await visual.waitFor();
     expect(!(await sw.isChecked()), 'after undo and reload the visual build is on');
     const flatQuick = `${base}/studio/media/projects/${flatId}/quick`;
 
@@ -224,7 +255,7 @@ export default {
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
     await openQuick(l); await axe(l, 'light quick · ending project');
-    await l.goto(flatQuick); await h1(l).filter({ hasText: flatTitle }).waitFor(); await l.locator('.lf-mq-visual').waitFor();
+    await l.goto(flatQuick); await h1(l).filter({ hasText: flatTitle }).waitFor(); await unfoldDetails(l); await l.locator('.lf-mq-visual').waitFor();
     await axe(l, 'light quick · visual build switch');
     await light.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -233,8 +264,19 @@ export default {
     await settle(m);
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    const target = await m.locator('.lf-mq-visual .ult-choice').evaluate((e) => e.getBoundingClientRect().height);
+    // 휴대폰: Format 시트 안의 Details에 스위치가 있고, Words 시트의 엔딩 문구 칸은 44px 이상
+    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Format' }).click();
+    const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor(); await settle(m);
+    const target = await fsheet.locator('.lf-mq-visual .ult-choice').evaluate((e) => e.getBoundingClientRect().height);
     expect(target >= 44, `the visual build switch is ${target}px tall on the phone`);
+    await fsheet.getByRole('button', { name: 'Done' }).click();
+    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
+    const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor(); await settle(m);
+    const cbox = await wsheet.getByTestId('mi-closing-line').boundingBox();
+    expect(cbox.height >= 44, `the Closing line box is ${cbox.height}px tall on the phone`);
+    expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the Words sheet scrolls sideways on the phone');
+    await axe(m, 'phone words sheet · closing line');
+    await wsheet.getByRole('button', { name: 'Done' }).click();
     await axe(m, 'phone quick');
     await shot(m, 'phone');
     await phone.close();

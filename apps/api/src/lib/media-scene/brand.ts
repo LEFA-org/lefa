@@ -3,8 +3,11 @@
 //  - 'unchanged'(기본): 템플릿 · 글자 프리셋 · 지난번 브랜드가 정한 값 그대로인 것만 바꾸고, 사람이 고친 것은 건너뛴다(skipped에 센다)
 //  - 'all': 모든 글자에 ("Apply to all text")
 // 로고는 템플릿의 로고 자리(track-overlay-logo)를 쓰고, 없으면 마지막 장면의 안전영역 오른쪽 위에. 브랜드에 로고가 없으면 있던 로고를 지우지 않는다.
-// 손잡이 · 끝맺는 말은 브랜드 몫의 글자 트랙(마지막 장면, 안전영역 왼쪽 위 — 로고 자리를 비운다)
+// 손잡이는 브랜드 몫의 글자 트랙(마지막 장면, 안전영역 왼쪽 위 — 로고 자리를 비운다). 끝맺는 말은 엔딩 문구 한 줄(CTA_TRACK — Quick의 Closing line)의 기본값:
+// 브랜드를 입히면 그 줄에 채워지고, 사람이 Quick에서 쓴 글은 'all'이 아니면 덮어쓰지 않는다 (엔딩의 행동 유도는 하나)
 import { brandColor, type AppliedBrand, type BrandData } from './brand-data';
+import { endingLineClip, endingLineOf, setEndingLine } from './closing-line';
+import { BRAND_HANDLE_TRACK, CTA_TRACK } from './ending';
 import { elementBox } from './media-clip';
 import { createClip, createTrack, uniqueId, type OpResult } from './ops';
 import { secondsToFrames, sortedScenes, type Box, type Clip, type ProjectSnapshot, type TextStyle, type Track } from './schema';
@@ -16,7 +19,8 @@ export type BrandMode = 'all' | 'unchanged';
 export type BrandRole = 'title' | 'body' | 'outro';
 export type BrandResult = (OpResult & { skipped: number });
 
-export const BRAND_TRACKS = { outro: 'track-text-brand-outro', handle: 'track-text-brand-handle', logo: 'track-overlay-logo' } as const;
+/** outro = 예전 버전이 따로 만들던 끝맺는 말 줄 (지금은 엔딩 문구 줄 CTA_TRACK에 합쳤다 — 다시 입히면 그 줄로 옮긴다) */
+export const BRAND_TRACKS = { outro: 'track-text-brand-outro', handle: BRAND_HANDLE_TRACK, logo: 'track-overlay-logo' } as const;
 /** 브랜드 글자의 크기 (짧은 변 1080 기준 px — 템플릿 글자와 같은 단위). TBD */
 export const BRAND_TEXT = { outro: { size: 48, lines: 2 }, handle: { size: 32, lines: 1 } } as const;
 
@@ -27,7 +31,7 @@ const DEFAULT_COLORS = [TEMPLATE_TEXT_COLOR.dark, TEMPLATE_TEXT_COLOR.light];
 
 /** 글자의 쓰임: 브랜드 트랙 → 끝맺는 말 · 둘째 줄, 큰 "직접 쓴 글"(행동 유도) → 끝맺는 말, 작품 이름 · 큰 글자 → 제목, 나머지 → 둘째 줄 */
 export function brandRole(track: Pick<Track, 'id'>, c: Pick<Clip, 'text' | 'textStyle'>): BrandRole {
-  if (track.id === BRAND_TRACKS.outro) return 'outro';
+  if (track.id === BRAND_TRACKS.outro || (track.id === CTA_TRACK && c.text?.binding === 'custom')) return 'outro';
   if (track.id === BRAND_TRACKS.handle) return 'body';
   const size = c.textStyle?.size ?? 0;
   if (c.text?.binding === 'custom' && size >= 56) return 'outro';
@@ -72,6 +76,7 @@ export function applyBrand(s: ProjectSnapshot, brand: AppliedBrand, mode: BrandM
     if (t.type !== 'text' || t.locked || t.id === BRAND_TRACKS.outro || t.id === BRAND_TRACKS.handle) return t;
     const clips = t.clips.map((c) => {
       if (!c.textStyle || c.locked) return c;
+      if (t.id === CTA_TRACK && c.text?.binding === 'custom') return c; // 엔딩 문구는 아래 2에서 (브랜드의 끝맺는 말 모양)
       const role = brandRole(t, c);
       if (mode === 'unchanged' && styleTouched(c.textStyle, role, prev)) { skipped++; return c; }
       return { ...c, textStyle: brandStyle(c.textStyle, d, role) };
@@ -79,19 +84,45 @@ export function applyBrand(s: ProjectSnapshot, brand: AppliedBrand, mode: BrandM
     return { ...t, clips };
   });
 
-  // 2. 끝맺는 말 · 손잡이 (브랜드 몫의 트랙). 사람이 고친 글(내용 · 모양)은 'all'이 아니면 그대로
+  // 2. 끝맺는 말 → 엔딩 문구 줄 · 손잡이 (브랜드 몫의 트랙). 사람이 고친 글(내용 · 모양)은 'all'이 아니면 그대로
   const ids = new Set<string>();
   const freshId = (prefix: string) => { let id = uniqueId({ ...s, tracks }, prefix); let n = 2; while (ids.has(id)) id = `${prefix}-${n++}`; ids.add(id); return id; };
   const zTop = () => Math.max(9, ...tracks.map((t) => t.zIndex)) + 1;
+  // 2a. 예전 버전이 따로 만든 끝맺는 말 줄: 브랜드가 둔 그대로면 빼고 (아래에서 엔딩 문구 줄에 채운다), 고쳤으면 남긴다
+  const legacy = tracks.findIndex((t) => t.id === BRAND_TRACKS.outro);
+  if (legacy >= 0) {
+    const t = tracks[legacy]!; const was = prev ? prev.outro : null;
+    if (t.locked) skipped += t.clips.length;
+    else if (mode === 'all' || t.clips.every((c) => c.text?.content === was && (!c.textStyle || !styleTouched(c.textStyle, 'outro', prev)))) tracks = tracks.filter((_, i) => i !== legacy);
+    else skipped += t.clips.length;
+  }
+  {
+    const value = d.outro; const was = prev ? prev.outro : null;
+    const base = { ...s, tracks }; const cur = endingLineOf(base); let filled = false;
+    // 줄이 비었거나 지난번 브랜드가 채운 그대로면 브랜드가 새로 (브랜드에 글이 없으면 비운다 — 주소 줄로 돌아간다). 사람이 쓴 글은 건너뛴다
+    if (value && cur !== value) {
+      if (mode === 'all' || cur === '' || cur === was) { const r = setEndingLine(base, value); if (r.ok) { tracks = r.snapshot.tracks; filled = true; } else skipped++; }
+      else skipped++;
+    } else if (!value && cur && cur === was) { const r = setEndingLine(base, ''); if (r.ok) tracks = r.snapshot.tracks; }
+    // 엔딩 문구의 모양 (색 · 굵기 · 정렬 — 브랜드의 끝맺는 말 모양): 템플릿 · 지난번 브랜드가 둔 그대로면. 사람이 모양을 고친 줄은 그대로
+    const slot = endingLineClip({ ...s, tracks });
+    if (slot && slot.clip.text?.binding === 'custom' && slot.clip.textStyle && !slot.clip.locked && !slot.track.locked
+      && (filled || mode === 'all' || !styleTouched(slot.clip.textStyle, 'body', prev) || !styleTouched(slot.clip.textStyle, 'outro', prev))) {
+      if (!value && !filled && mode !== 'all') { /* 브랜드에 끝맺는 말이 없으면 사람이 쓴 글의 모양은 그대로 */ } else {
+      const st = brandStyle(slot.clip.textStyle, d, 'outro');
+      tracks = tracks.map((t) => (t.id !== CTA_TRACK ? t : { ...t, clips: t.clips.map((c) => (c === slot.clip ? { ...c, textStyle: st } : c)) }));
+      }
+    }
+  }
   // 마지막 장면 안전영역 맨 위에 이미 있는 글자(엔딩 카드의 세부 — 부품 수, 계획 3.5) 밑에서 시작한다 — 겹치지 않게
   const top = safeZoneRect(s.aspect).y;
   let above: Box | null = null;
-  for (const t of tracks) if (t.type === 'text' && !t.hidden && t.id !== BRAND_TRACKS.outro && t.id !== BRAND_TRACKS.handle) for (const c of t.clips) {
+  for (const t of tracks) if (t.type === 'text' && !t.hidden && t.id !== BRAND_TRACKS.handle) for (const c of t.clips) {
     if (c.box && c.box.y <= top + 1e-6 && c.startFrame < last.startFrame + last.durationFrames && c.startFrame + c.durationFrames > last.startFrame && (!above || c.box.y + c.box.h > above.y + above.h)) above = c.box;
   }
-  for (const which of ['outro', 'handle'] as const) {
+  for (const which of ['handle'] as const) {
     const trackId = BRAND_TRACKS[which]; const value = d[which]; const before = prev ? prev[which] : null;
-    const role: BrandRole = which === 'outro' ? 'outro' : 'body';
+    const role: BrandRole = 'body';
     const at = tracks.findIndex((t) => t.id === trackId);
     const mine = (c: Clip) => mode === 'all' || (c.text?.content === before && (!c.textStyle || !styleTouched(c.textStyle, role, prev)));
     if (at >= 0) {
@@ -117,7 +148,7 @@ export function applyBrand(s: ProjectSnapshot, brand: AppliedBrand, mode: BrandM
       id: freshId(`brand-${which}`), type: 'text', ...span, box, text: { binding: 'custom', content: value },
       textStyle: brandStyle({ size: BRAND_TEXT[which].size, weight: 400, color: '#ffffff', align: 'left' }, d, role),
     });
-    tracks = [...tracks, createTrack({ id: trackId, type: 'text', name: which === 'outro' ? 'Closing line' : 'Handle', zIndex: zTop(), clips: [clip] })];
+    tracks = [...tracks, createTrack({ id: trackId, type: 'text', name: 'Handle', zIndex: zTop(), clips: [clip] })];
   }
 
   // 3. 로고: 템플릿의 로고 자리에 바꿔 끼우거나, 없으면 마지막 장면 오른쪽 위에

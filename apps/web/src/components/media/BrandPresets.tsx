@@ -235,7 +235,7 @@ function BrandEditor({ start, limit, onClose }: { start: Draft; limit: number; o
           <Field label={t('Handle or credit line')} optional helper={t('Shown small at the end, like @yourname.')} error={errors.handle}>
             <Input value={d.data.handle ?? ''} maxLength={BRAND_LIMITS.handleMax} onChange={(e) => set({ handle: e.currentTarget.value })} data-testid="brand-handle" />
           </Field>
-          <Field label={t('Closing line')} optional helper={t('Shown at the end of the video, like where to get the instructions.')} error={errors.outro}>
+          <Field label={t('Default closing line')} optional helper={t('Fills the closing line of every video you use this brand on. You can change it in each video.')} error={errors.outro}>
             <Input value={d.data.outro ?? ''} maxLength={BRAND_LIMITS.outroMax} onChange={(e) => set({ outro: e.currentTarget.value })} data-testid="brand-outro" />
           </Field>
         </div>

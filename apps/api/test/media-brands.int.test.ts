@@ -131,7 +131,7 @@ describe.skipIf(!url)('media lab v2 · brand presets', () => {
     const s = ed.snapshot as import('../src/lib/media-scene').ProjectSnapshot;
     expect(s.brand).toMatchObject({ presetId: b.id, name: 'Launch', logoAssetId: logoAsset.id });
     expect(s.tracks.find((x) => x.id === brand.BRAND_TRACKS.logo)!.clips[0]!.assetId).toBe(logoAsset.id);
-    expect(s.tracks.find((x) => x.id === brand.BRAND_TRACKS.outro)!.clips[0]!.text!.content).toBe('Instructions on Lefa');
+    expect(s.tracks.find((x) => x.id === 'track-text-cta')!.clips[0]!.text!.content).toBe('Instructions on Lefa'); // 엔딩 문구 줄에 채운다
     expect(scene.validateSnapshot(s).ok).toBe(true);
     // 처음 모습을 그대로 저장할 수 있다 (로고 파일이 이 프로젝트의 것)
     expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, s, ed.revision], who.a)).toMatchObject({ ok: true });

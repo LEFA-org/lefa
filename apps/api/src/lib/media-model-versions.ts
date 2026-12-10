@@ -13,7 +13,7 @@ import { isUuid } from './analytics-events';
 import { db } from './db';
 import { loadProjectSnapshot, saveProjectSnapshot } from './media-project-save';
 import type { ProjectError, ProjectResult } from './media-projects';
-import { swapModel, validateSnapshot, type Bounds, type ProjectSnapshot, type SwapModel, type SwapReport } from './media-scene';
+import { swapModel, validateSnapshot, withSilhouette, type Bounds, type ProjectSnapshot, type SwapModel, type SwapReport } from './media-scene';
 import { storagePath } from './storage';
 import { MEDIA_LAB_ORIGIN } from './visibility';
 
@@ -88,7 +88,9 @@ export async function swapModelOf(revisionId: string | null, x: Exec = db): Prom
       readFile(join(dir, 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))),
       readFile(join(dir, 'manifest.json'), 'utf8').then((t) => JSON.parse(t) as { model?: { bounds?: Bounds } }).catch(() => null),
     ]);
-    return { bounds: manifest?.model?.bounds ?? null, instances: parts.instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null })) };
+    // 윤곽(hull)까지: 편집기의 점검 · 글자-모델 겹침이 화면에 그려지는 구도와 같은 점들로 본다 (웹 lib/media/model과 같은 함수)
+    const bounds = manifest?.model?.bounds ?? null;
+    return { bounds: bounds && withSilhouette(bounds, parts.instances), instances: parts.instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null })) };
   } catch { return null; }
 }
 

@@ -102,17 +102,8 @@ export function availableBindings(work: WorkInfo): Record<Exclude<TextBinding, '
   return { title: has('title'), creator: has('creator'), 'part-count': has('part-count'), dimensions: has('dimensions'), 'work-link': has('work-link') };
 }
 
-/**
- * SNS 화면이 가리는 자리 (출력 px — media-config 이미지 크기 기준). TBD: 플랫폼 UI 실측 전 임시값.
- * 9:16은 Reels · Shorts · TikTok의 위 계정줄, 아래 캡션, 오른쪽 버튼 줄. 16:9는 재생 막대. 나머지는 기본 여백(safeArea)
- */
-const m = MEDIA_CONFIG.safeArea;
-export const SAFE_ZONE_PX: Record<MediaAspect, { top: number; bottom: number; left: number; right: number }> = {
-  '9:16': { top: 220, bottom: 400, left: m, right: 160 },
-  '4:5': { top: m, bottom: m, left: m, right: m },
-  '1:1': { top: m, bottom: m, left: m, right: m },
-  '16:9': { top: m, bottom: 140, left: m, right: m },
-};
+/** SNS 화면이 가리는 자리 (출력 px). 숫자와 근거는 media-config의 safeZone (TBD) */
+export const SAFE_ZONE_PX: Record<MediaAspect, { top: number; bottom: number; left: number; right: number }> = MEDIA_CONFIG.safeZone;
 
 /** 안전영역 상자 (0..1) */
 export function safeZoneRect(aspect: MediaAspect): Box {
