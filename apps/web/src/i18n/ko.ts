@@ -143,3 +143,4 @@ Object.assign(ko, license);
 import { qaWording } from './ko/qa-wording';
 Object.assign(ko, qaWording);
 import { studioPublishState } from './ko/studio-publish-state'; Object.assign(ko, studioPublishState); // Studio › Publish 확인 목록(표지 선택)
+import { mediaFraming } from './ko/media-framing'; Object.assign(ko, mediaFraming); // Media Lab 내보내기 안내문: 만드는 시간은 범위로

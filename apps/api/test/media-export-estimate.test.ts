@@ -1,7 +1,7 @@
 // Media Lab 내보내기 어림 (MLX01 "About 24 MB" · "Made on this device") — 측정이 아니라 어림
 import { describe, expect, it } from 'vitest';
 import { MEDIA_ASPECTS } from '../src/lib/media-config';
-import { ESTIMATE_HEURISTIC, EXPORT_QUALITIES, estimateExport, fillCopy, localRenderNote, timeCopy } from '../src/lib/media-export';
+import { ESTIMATE_HEURISTIC, EXPORT_QUALITIES, estimateExport, fillCopy, localRenderNote, timeRange } from '../src/lib/media-export';
 
 describe('export estimate', () => {
   it('is labelled an estimate and uses the export size', () => {
@@ -13,15 +13,29 @@ describe('export estimate', () => {
     expect(e.sizeMB).toBeLessThan(100);
   });
 
-  it('size follows the measured MP4s: 0.11 bits a pixel, so 10 s is a few MB', () => {
+  it('size follows the measured MP4s: 0.11 bits a pixel, which fits the 17 ~ 19 MB big-model samples and the 7.5 MB 720p one (simple scenes come out smaller, down to 5.5 MB)', () => {
     expect(ESTIMATE_HEURISTIC.bitsPerPixel).toBe(0.11);
-    // 600 프레임 × 1080 × 1920 × 0.11 비트 = 17.1 MB
+    // 600 프레임 × 1080 × 1920 × 0.11 비트 = 17.1 MB — 측정한 샘플 여섯: 5.5 ~ 19.4 MB
     expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' }).sizeMB).toBe(17);
+    // 720p 9:16 20초: 600 × 720 × 1280 × 0.11 비트 = 7.6 MB — 측정 7.5 MB
+    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '720p' }).sizeMB).toBe(8);
     // 측정: 9:16 · 1:1 · 16:9를 720p · 1080p로 10초 = 2.0 ~ 7.6 MB. 어림은 그 언저리(조금 넉넉히)
     for (const aspect of ['9:16', '1:1', '16:9'] as const) for (const quality of EXPORT_QUALITIES) {
-      const mb = estimateExport({ aspect, durationFrames: 300, fps: 30, quality }).sizeMB;
-      expect(mb).toBeGreaterThanOrEqual(2); expect(mb).toBeLessThanOrEqual(9);
+      const m = estimateExport({ aspect, durationFrames: 300, fps: 30, quality }).sizeMB;
+      expect(m).toBeGreaterThanOrEqual(2); expect(m).toBeLessThanOrEqual(9);
     }
+  });
+
+  it('time is a range: the measured 4 to 6 seconds at the low end, a 3x slower device at the top', () => {
+    // 측정 (Chrome · M5 Mac): 9:16 20초 1080p 4.4 ~ 6.4초 · 720p 4.3초. 예전 어림은 "약 30초"였다
+    const hi = estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' });
+    expect(hi.typicalSeconds).toBeGreaterThan(4); expect(hi.typicalSeconds).toBeLessThan(8);
+    expect(hi.renderSeconds).toBeGreaterThan(hi.typicalSeconds * 2); expect(hi.renderSeconds).toBeLessThan(hi.typicalSeconds * 3.5);
+    expect(timeRange(hi.typicalSeconds, hi.renderSeconds)).toEqual({ from: 5, to: 15 });
+    const lo = estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '720p' });
+    expect(timeRange(lo.typicalSeconds, lo.renderSeconds)).toEqual({ from: 5, to: 10 });
+    // 가장 긴 영상(60초 · 1080p · 30fps)도 1분 안쪽
+    expect(estimateExport({ aspect: '9:16', durationFrames: 1800, fps: 30, quality: '1080p' }).renderSeconds).toBeLessThan(60);
   });
 
   it('grows with duration (size and time never go down)', () => {
@@ -48,19 +62,17 @@ describe('export estimate', () => {
     expect(estimateExport({ aspect: '1:1', durationFrames: Number.NaN, fps: 0, quality: '1080p' }).frames).toBe(0);
   });
 
-  it('time copy rounds to friendly words', () => {
-    expect(fillCopy(timeCopy(12).text, timeCopy(12).params)).toBe('about 15 seconds on a recent laptop');
-    expect(fillCopy(timeCopy(41).text, timeCopy(41).params)).toBe('about 50 seconds on a recent laptop');
-    expect(timeCopy(70).text).toBe('about a minute on a recent laptop');
-    expect(timeCopy(95).text).toBe('about 1½ minutes on a recent laptop');
-    expect(fillCopy(timeCopy(300).text, timeCopy(300).params)).toBe('about 5 minutes on a recent laptop');
+  it('the range is rounded to 5 seconds: the low end never goes under 5 and the top is always above it', () => {
+    expect(timeRange(6, 15)).toEqual({ from: 5, to: 15 });
+    expect(timeRange(12, 33)).toEqual({ from: 10, to: 35 });
+    expect(timeRange(2, 3)).toEqual({ from: 5, to: 10 });
   });
 
   it('local render note: keep the tab open; phones get no time promise', () => {
     const e = estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' });
     const n = localRenderNote(e, false);
     expect(n.title).toBe('Made on this device');
-    expect(fillCopy(n.detail, n.params)).toMatch(/^Keep this tab open while it works\. A 20 second video takes about .+ on a recent laptop\.$/);
+    expect(fillCopy(n.detail, n.params)).toBe('Keep this tab open while it works. A 20 second video usually takes 5 to 15 seconds on a recent laptop, and longer on slower devices.');
     expect(localRenderNote(e, true).detail).toBe('Keep this tab open while it works. It can take a few minutes on this device.');
   });
 });

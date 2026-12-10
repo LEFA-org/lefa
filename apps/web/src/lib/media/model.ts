@@ -2,6 +2,7 @@
 import type { Manifest, PartsFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
 import type { ModelExtras } from '@api/lib/media-scene';
+import { withSilhouette } from '@api/lib/media-scene/camera';
 import type { Bounds } from './render';
 
 /**
@@ -29,7 +30,7 @@ export async function loadModel(host: HTMLElement, revisionId: string, opts: { c
   // 주인이 Showcase에서 정한 기본 시점 (맞지 않으면 모델 크기로 정한 시점)
   viewer.setHome(opts.camera ?? null);
   viewer.resetCamera(0);
-  return { viewer, bounds: manifest.model.bounds as Bounds, parts: manifest.counts.instances, home: viewer.getCamera(), instances: parts.instances,
+  return { viewer, bounds: withSilhouette(manifest.model.bounds as Bounds, parts.instances), parts: manifest.counts.instances, home: viewer.getCamera(), instances: parts.instances,
     extras: { colors: parts.colors, parts: parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null } };
 }
 

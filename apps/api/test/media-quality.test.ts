@@ -6,7 +6,7 @@ import { CATALOGS } from '../../web/src/i18n';
 import { CHECK_CONFIG } from '../src/lib/media-direction-config';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, buildProjectFromTemplate, commit, createClip, createHistory, createScene, createTrack, emptySnapshot, layoutScenes, sortedScenes, undo, validateSnapshot,
-  type Bounds, type Clip, type ProjectSnapshot, type Scene,
+  withSilhouette, type Bounds, type Clip, type ProjectSnapshot, type Scene,
 } from '../src/lib/media-scene';
 import {
   BACKGROUND_STOPS, CATEGORY_LABEL, applyQualityFix, contrastRatio, fixAllQuality, isBlankPixels, isCallToAction, modelEdges, qualityScore, readingSeconds, runQualityCheck,
@@ -67,6 +67,24 @@ describe('rules', () => {
     expect(r.notChecked).toEqual(expect.arrayContaining(['model_clipped', 'text_over_model', 'blank_frame']));
     expect(r.score.categories.find((c) => c.id === 'visibility')!.checked).toBe(false);
     expect(r.score.possible).toBe(75);
+  });
+
+  it('model clipped with a parts outline (32 × 32 baseplate): a fresh project is quiet at every aspect, a too-close camera still warns, and "Fix" really moves it', () => {
+    const at = (x: number, y: number, z: number) => ({ transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1] });
+    const PB = withSilhouette({ min: [-128, 0, -128], max: [128, 100, 128] }, [at(0, 2, 0), ...Array.from({ length: 40 }, (_, k) => at(-60 + (k % 8) * 17, 10 + Math.floor(k / 8) * 18, -50 + Math.floor(k / 8) * 25))]);
+    expect(PB.hull).toBeDefined();
+    for (const slug of ['cinematic-reveal', 'hero-reveal'] as const) for (const aspect of MEDIA_ASPECTS) {
+      expect(rules(build(slug, aspect), { bounds: PB, aspect }), `${slug} ${aspect}`).not.toContain('model_clipped');
+    }
+    const s = build('cinematic-reveal', '16:9'); const sc = sortedScenes(s.scenes)[1]!;
+    const close = { position: [0, 50, 200] as [number, number, number], target: [0, 50, 0] as [number, number, number], fov: 35 };
+    const bad = patchScene(s, 1, { cameraTrack: { ...sc.cameraTrack, keyframes: [{ targetId: 'camera', property: 'pose', frame: 0, value: close, easing: 'linear' }] } });
+    const it1 = check(bad, { bounds: PB }).items.find((x) => x.rule === 'model_clipped')!;
+    expect(it1).toBeDefined();
+    const r = applyQualityFix(bad, it1.fix!, { aspect: '16:9', bounds: PB });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.snapshot).not.toBe(bad);
+    expect(check(valid(r.snapshot), { bounds: PB }).items.map((x) => x.rule)).not.toContain('model_clipped');
   });
 
   it('model clipped from real pixels: a sampled frame whose model touches the edge in a full-model shot', () => {
@@ -244,6 +262,25 @@ describe('frames sampled in the browser', () => {
     expect(modelEdges(px(8, 6, () => [0, 0, 0, 0]), 8, 6)).toBeNull();
     expect(modelEdges(px(8, 6, (x, y) => (x > 2 && x < 6 && y > 1 && y < 4 ? [9, 9, 9, 255] : [0, 0, 0, 0])), 8, 6)).toEqual([]);
     expect(modelEdges(px(8, 6, (x, y) => (x < 3 && y > 2 ? [9, 9, 9, 255] : [0, 0, 0, 0])), 8, 6)).toEqual(['bottom', 'left']);
+  });
+
+  it('the soft floor shadow touching the border is not a cut-off model (E2E sample Voltron · Sample Car), but a model that really leaves the frame still is', () => {
+    const px = (w: number, h: number, f: (x: number, y: number) => [number, number, number, number]) => {
+      const a = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.set(f(x, y), (y * w + x) * 4); return a;
+    };
+    const shadow = Math.round(255 * 0.22); // 뷰어 바닥의 ShadowMaterial 불투명도
+    // 모델은 가운데, 그림자는 왼쪽 가장자리까지 번진다 (실제 표본에서 알파 56 · 5 ~ 56)
+    const withShadow = (x: number, y: number): [number, number, number, number] => (x > 3 && x < 6 && y > 1 && y < 4 ? [9, 9, 9, 255] : y === 4 && x < 4 ? [20, 20, 24, shadow] : [0, 0, 0, 0]);
+    expect(modelEdges(px(8, 6, withShadow), 8, 6)).toEqual([]);
+    expect(modelEdges(px(8, 6, withShadow), 8, 6, 24)).toEqual(['left']); // 예전 기준(24)은 이 그림자를 모델로 읽었다
+    // Litor 투명 색(앞유리 · 캐노피)은 알파 128 — 가장자리에 닿으면 모델이 잘린 것이다 (기준이 128이면 보간으로 127이 되어 놓친다)
+    expect(modelEdges(px(8, 6, (x, y) => (x === 0 && y > 1 && y < 4 ? [200, 220, 240, 128] : [0, 0, 0, 0])), 8, 6)).toEqual(['left']);
+    expect(modelEdges(px(8, 6, (x, y) => (x === 0 && y > 1 && y < 4 ? [200, 220, 240, 127] : [0, 0, 0, 0])), 8, 6)).toEqual(['left']);
+    // 160px로 줄이며 절반쯤 걸친 가장자리 한 줄 (알파 100 안팎)도 모델이다. 그림자 최대(56)는 아니다
+    expect(modelEdges(px(8, 6, (x, y) => (x === 0 && y > 1 && y < 4 ? [9, 9, 9, 100] : [0, 0, 0, 0])), 8, 6)).toEqual(['left']);
+    expect(CHECK_CONFIG.sample.alphaMin).toBeGreaterThan(shadow); expect(CHECK_CONFIG.sample.alphaMin).toBeLessThan(128);
+    // 그림자만 있고 모델이 없는 프레임은 "모델 없음"
+    expect(modelEdges(px(8, 6, (_x, y) => (y === 4 ? [20, 20, 24, shadow] : [0, 0, 0, 0])), 8, 6)).toBeNull();
   });
 });
 

@@ -9,7 +9,7 @@ import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { readMedia } from '@api/lib/media-files';
 import { textLayout, viewShift, type Size } from '@api/lib/media-layout';
 
-export type Bounds = { min: Vec3; max: Vec3 };
+export type Bounds = { min: Vec3; max: Vec3; hull?: Vec3[] };
 /** credit: 샘플 작품의 원작자 표기 줄을 그린다 (창작자 이름 아래 — labels.credit) */
 export type TextSettings = { title: boolean; byline: boolean; credit?: boolean; position: TextPosition };
 export type Labels = { title: string; byline: string; credit?: string };

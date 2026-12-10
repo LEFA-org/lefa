@@ -162,7 +162,7 @@ export function clipPlanes(pose: CameraPose, bounds: Bounds): { near: number; fa
 }
 
 /**
- * 모델 상자의 여덟 꼭짓점이 화면 안에 있는지 (PRD 4.2 "모델 화면 밖 잘림 경고"). margin은 가장 가장자리에 가까운 꼭짓점의 남은 여백
+ * 모델 상자의 여덟 꼭짓점(윤곽 bounds.hull이 있으면 그 점들)이 화면 안에 있는지 (PRD 4.2 "모델 화면 밖 잘림 경고"). margin은 가장 가장자리에 가까운 꼭짓점의 남은 여백
  * (1 = 가운데, 0 = 가장자리, 음수 = 잘림). 카메라 뒤나 near 앞이면 -1
  */
 export function boxInView(pose: CameraPose, bounds: Bounds, aspect: MediaAspect, near = 0): { inView: boolean; margin: number } {
@@ -171,8 +171,7 @@ export function boxInView(pose: CameraPose, bounds: Bounds, aspect: MediaAspect,
   const u = cross(r, f);
   const tv = Math.tan((pose.fov * Math.PI) / 360), th = tv * aspectRatio(aspect);
   let margin = Infinity;
-  for (let i = 0; i < 8; i++) {
-    const p: Vec3 = [i & 1 ? bounds.max[0] : bounds.min[0], i & 2 ? bounds.max[1] : bounds.min[1], i & 4 ? bounds.max[2] : bounds.min[2]];
+  for (const p of fitPoints(bounds)) {
     const v = sub(p, pose.position); const z = dot(v, f);
     if (z <= near) return { inView: false, margin: -1 };
     margin = Math.min(margin, 1 - Math.max(Math.abs(dot(v, r) / z) / th, Math.abs(dot(v, u) / z) / tv));
@@ -182,9 +181,41 @@ export function boxInView(pose: CameraPose, bounds: Bounds, aspect: MediaAspect,
 
 // ── 상자 기준 맞춤 (계획 3.1 — 선택 필드 options.fill이 있는 장면만) ──
 /** 프리셋 경로를 만들 때 장면에서 오는 것: 시작 방위각(heroAzimuth), 모델 자리(글자를 피한 안전영역), 맞출 상자(분해처럼 부품이 나가는 장면은 넓힌 상자) */
-export type CameraFraming = { azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null };
+export type CameraFraming = { azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null; shadow?: ShadowLight | null };
+/** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
+export type ShadowLight = { azDeg: number; elDeg: number };
 
 const corners = (b: Bounds): Vec3[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]] as Vec3);
+/** 구도 맞춤 · 투영이 보는 점들: 윤곽(bounds.hull)이 있으면 그것, 없으면 상자 여덟 꼭짓점 */
+const fitPoints = (b: Bounds): Vec3[] => (b.hull?.length ? b.hull : corners(b));
+
+/**
+ * 윤곽 (bounds.hull): 부품 위치(transform의 이동 열)로 본 모델의 바깥 점들 (부품이 원점 밖으로 뻗은 만큼은 상자 면까지의 간격으로 재서 더한다). 상자 여덟 꼭짓점은 3/4 각도에서 모델보다 훨씬 넓게 투영된다 —
+ * 집처럼 귀퉁이가 빈 모델은 상자 기준으로 맞추면 화면에서 가로 40%대로 작게 그려진다. 여러 방향(구 위에 고르게)마다 가장 바깥 부품을 골라 부품이 뻗은 만큼 부풀리고 상자 안으로 붙잡는다.
+ * 부품이 네 개 미만이면(윤곽을 알 수 없다) 그대로 돌려준다
+ */
+export function withSilhouette(bounds: Bounds, instances: readonly { transform?: readonly number[] | null }[], o: { padFraction: number; directions: number } = DIRECTION_CONFIG.hull): Bounds {
+  const pts: Vec3[] = [];
+  for (const i of instances) { const t = i.transform; if (t && t.length >= 15 && Number.isFinite(t[12]) && Number.isFinite(t[13]) && Number.isFinite(t[14])) pts.push([t[12]!, t[13]!, t[14]!]); }
+  const base: Bounds = { min: bounds.min, max: bounds.max };
+  if (pts.length < 4) return base;
+  // 여유(모든 축 · 방향에 같게): 상자 면과 가장 바깥 부품 원점 사이의 간격 중 가장 큰 것 = 가장 바깥 부품이 원점 밖으로 뻗은 만큼 (큰 베이스플레이트 · 한쪽 끝이 원점인 긴 부품은 크다 — 그러면 윤곽이 상자에 가까워져 잘리지 않는다. 축마다 따로 두면 낮은 곳의 모서리가 빠진다).
+  // 상한은 두지 않는다 (상자 안으로 붙잡는다). 작으면 상자 반지름의 padFraction. 반복문으로 잰다 (부품이 수십만 개여도 인자 전개로 호출 스택이 넘치지 않게)
+  const lo: Vec3 = [Infinity, Infinity, Infinity], hi: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const p of pts) for (let a = 0; a < 3; a++) { if (p[a]! < lo[a]!) lo[a] = p[a]!; if (p[a]! > hi[a]!) hi[a] = p[a]!; }
+  const floor = o.padFraction * boundsSphere(bounds).radius;
+  const pad = [0, 1, 2].reduce((m, a) => Math.max(m, lo[a]! - bounds.min[a]!, bounds.max[a]! - hi[a]!), floor);
+  const out = new Map<string, Vec3>(); const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let k = 0; k < o.directions; k++) {
+    const y = 1 - (2 * (k + 0.5)) / o.directions; const r = Math.sqrt(1 - y * y); const th = golden * k;
+    const d: Vec3 = [Math.cos(th) * r, y, Math.sin(th) * r];
+    let best = pts[0]!; let bv = -Infinity;
+    for (const p of pts) { const v = dot(p, d); if (v > bv) { bv = v; best = p; } }
+    const q = [0, 1, 2].map((a) => Math.min(bounds.max[a]!, Math.max(bounds.min[a]!, best[a]! + Math.sign(d[a]!) * pad))) as Vec3;
+    out.set(q.map((v) => v.toFixed(2)).join(','), q);
+  }
+  return { ...base, hull: [...out.values()] };
+}
 /** 카메라 기준 축 (boxInView · projectPoint와 같은 것): f = 앞, r = 오른쪽, u = 위 */
 function basis(f: Vec3): { r: Vec3; u: Vec3 } {
   let r = cross(f, [0, 1, 0]); if (length(r) < 1e-6) r = [1, 0, 0]; r = normalize(r);
@@ -196,7 +227,7 @@ export function projectBox(pose: CameraPose, bounds: Bounds, aspect: MediaAspect
   const f = normalize(sub(pose.target, pose.position)); const { r, u } = basis(f);
   const tv = Math.tan((pose.fov * Math.PI) / 360), th = tv * aspectRatio(aspect);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const p of corners(bounds)) {
+  for (const p of fitPoints(bounds)) {
     const v = sub(p, pose.position); const z = dot(v, f);
     if (z <= Math.max(near, 1e-9)) return null;
     const x = (dot(v, r) / z / th + 1) / 2, y = (1 - dot(v, u) / z / tv) / 2;
@@ -211,7 +242,7 @@ export const fillOf = (box: Box, region: Box) => Math.max(box.w / region.w, box.
 /** 그 방향에서 본 모델 상자의 가로 : 세로 (원근 없이, 장면 길이의 비율) */
 export function projectedAspect(bounds: Bounds, dir: Vec3): number {
   const { r, u } = basis(scale(normalize(dir), -1));
-  const cs = corners(bounds); const xs = cs.map((p) => dot(p, r)), ys = cs.map((p) => dot(p, u));
+  const cs = fitPoints(bounds); const xs = cs.map((p) => dot(p, r)), ys = cs.map((p) => dot(p, u));
   const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
   return h > 1e-9 ? w / h : 1;
 }
@@ -223,21 +254,23 @@ export function projectedAspect(bounds: Bounds, dir: Vec3): number {
  * 바라보는 점은 화면과 나란히만 옮긴다(카메라가 같이 평행 이동) — 모델이 화면 가운데가 아니라 region 가운데에 놓인다.
  * distance를 주면 거리는 그대로 두고 가운데만 맞춘다. 카메라는 늘 모델 경계구 밖
  */
-export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAspect, o: { fill: number; region?: Box | null; reference?: Box | null; distance?: number }): { pose: CameraPose; distance: number; box: Box } {
+export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAspect, o: { fill: number; region?: Box | null; reference?: Box | null; distance?: number; shadow?: ShadowLight | null }): { pose: CameraPose; distance: number; box: Box } {
   const R = o.region ?? safeZoneRect(aspect); const S = o.reference ?? R; const cap = Math.max(o.fill, DIRECTION_CONFIG.fill.regionMax);
   const { center: c, radius } = boundsSphere(bounds);
   const d0 = normalize(dir); const f = scale(d0, -1); const { r, u } = basis(f);
-  const pts = corners(bounds).map((p) => { const v = sub(p, c); return [dot(v, r), dot(v, u), dot(v, f)] as const; });
+  const toCam = (P: Vec3[]) => P.map((p) => { const v = sub(p, c); return [dot(v, r), dot(v, u), dot(v, f)] as const; });
+  const pts = toCam(fitPoints(bounds));
   const tv = Math.tan((fov * Math.PI) / 360), th = tv * aspectRatio(aspect);
   const minD = radius * 1.02 + 1;
-  const bbox = (d: number, a: number, b: number): Box => {
+  const bboxOf = (P: typeof pts, d: number, a: number, b: number): Box => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const [X, Y, Z] of pts) {
+    for (const [X, Y, Z] of P) {
       const z = Z + d; const x = 0.5 + (0.5 * (X - a)) / (z * th), y = 0.5 - (0.5 * (Y - b)) / (z * tv);
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   };
+  const bbox = (d: number, a: number, b: number) => bboxOf(pts, d, a, b);
   const rcx = R.x + R.w / 2, rcy = R.y + R.h / 2;
   const d00 = Math.max(minD, o.distance ?? safeDistance(radius, fov, aspect, 1));
   /**
@@ -265,9 +298,46 @@ export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAs
   if (!fit.ok) fit = solve(true);
   // 그래도 흩어지면 가운데로 (바라보는 점 = 상자 가운데, 경계구가 다 들어오는 거리) — 카메라가 모델 밖에 있고 모델이 화면 안에 있는 것이 먼저다
   if (!fit.ok) fit = { d: Math.max(d00, safeDistance(radius, fov, aspect)), a: 0, b: 0, ok: false };
-  const { d, a, b } = fit;
+  const { d } = fit; let { a, b } = fit;
+  // 긴 그림자가 눕는 쪽 가장자리에서 잘리지 않게, 그림자 끝까지 넣은 폭의 가운데가 자리 가운데에 오도록 모델을 반대쪽으로 옮긴다 (거리는 그대로)
+  if (o.shadow && fit.ok) {
+    const sp = shadowPoints(bounds, f, o.shadow, radius);
+    if (sp.length) {
+      const sc = toCam(sp); const hb = bbox(d, a, b); const sb = bboxOf(sc, d, a, b);
+      const ux = (Math.min(hb.x, sb.x) + Math.max(hb.x + hb.w, sb.x + sb.w)) / 2 - (hb.x + hb.w / 2);
+      const lim = DIRECTION_CONFIG.shadow.maxShift;
+      // 모델(윤곽)은 글자를 피한 자리(R) 안에 둔다 (R은 안전영역 안) — 옮긴 뒤 hb.x - s ≥ R.x, hb.x + hb.w - s ≤ R.x + R.w. 이미 R을 넘었으면(채움 상한 때문에) 더 넘지는 않는다
+      const lowest = Math.min(0, hb.x + hb.w - (R.x + R.w)), highest = Math.max(0, hb.x - R.x);
+      let s2 = Math.max(lowest, Math.min(highest, Math.max(-lim, Math.min(lim, ux))));
+      for (let tries = 0; tries < 4 && Math.abs(s2) > 1e-4; tries++) {
+        let aa = a, bb2 = b;
+        for (let i = 0; i < 80; i++) {
+          const q = bbox(d, aa, bb2); const ex = q.x + q.w / 2 - (rcx - s2), ey = rcy - (q.y + q.h / 2);
+          aa += ex * 2 * d * th * 0.7; bb2 += ey * 2 * d * tv * 0.7;
+          if (Math.abs(ex) + Math.abs(ey) < 1e-10) break;
+        }
+        const q = bbox(d, aa, bb2);
+        if (Math.abs(q.x + q.w / 2 - (rcx - s2)) < 1e-4 && Math.abs(rcy - (q.y + q.h / 2)) < 1e-4) { a = aa; b = bb2; break; }
+        s2 /= 2; // 원근이 센 경우 걸음이 맞지 않으면 반으로 줄여 다시
+      }
+    }
+  }
   const t = add(c, add(scale(r, a), scale(u, b)));
   return { pose: { position: add(t, scale(d0, d)), target: t, fov }, distance: d, box: bbox(d, a, b) };
+}
+
+/**
+ * 바닥 그림자 끝의 점들 (모델 좌표): 점마다 키 라이트 반대쪽 수평으로 높이 / tan(빛 고도)만큼 — reach(상자 반지름의 비율)에서 끊는다.
+ * view = 카메라가 보는 방향 (빛은 카메라 기준 — lighting.ts lightDirection과 같은 식). 위에서 곧게 내려다보면 그림자 방향을 모른다 → 없음
+ */
+function shadowPoints(bounds: Bounds, view: Vec3, light: ShadowLight, radius: number): Vec3[] {
+  const fh: Vec3 = [view[0], 0, view[2]]; if (length(fh) < 1e-6) return [];
+  const fwd = normalize(fh); const right = normalize(cross(fwd, [0, 1, 0]));
+  const az = (light.azDeg * Math.PI) / 180;
+  const away = add(scale(fwd, Math.cos(az)), scale(right, -Math.sin(az))); // 빛(뒤 cos · 오른쪽 sin)의 반대
+  const tanEl = Math.tan((Math.max(5, Math.min(85, light.elDeg)) * Math.PI) / 180);
+  const reach = DIRECTION_CONFIG.shadow.reach * radius; const floor = bounds.min[1];
+  return fitPoints(bounds).map((p) => { const t = Math.min(Math.max(0, p[1] - floor) / tanEl, reach); return [p[0] + away[0] * t, floor, p[2] + away[2] * t] as Vec3; });
 }
 
 /**
@@ -338,7 +408,7 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     for (let i = 0; i <= m; i++) D = Math.max(D, dist(path(lerp(p0, p1, i / m))));
     return D;
   };
-  const pose = (p: number, D: number): CameraPose => { const s = path(p); return fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k }).pose; };
+  const pose = (p: number, D: number): CameraPose => { const s = path(p); return fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k, shadow: framing.shadow }).pose; };
   const kf = (frame: number, v: CameraPose, easing: Easing): Keyframe => ({ targetId: CAMERA_TARGET, property: 'pose', frame, value: v, easing });
   if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
   // 도는 경로: 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)
