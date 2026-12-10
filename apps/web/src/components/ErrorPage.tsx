@@ -11,7 +11,7 @@ export function ErrorPage() {
   const e = useRouteError(); const t = useT();
   return (
     <>
-      <header className="lf-notfound__bar"><Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link></header>
+      <header className="lf-notfound__bar"><Link href="/explore" aria-label={t('Lefa home')} className="lf-logolink"><Logo /></Link></header>
       {isRouteErrorResponse(e) && e.status === 404 ? <NotFound /> : <ServerError />}
     </>
   );

@@ -44,6 +44,26 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 30000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `${base}/studio/media/projects/${id}`;
+    // WebGL 컨텍스트 · 모델 불러오기를 센다 (조립 미리보기 끊김 — 썸네일은 화면 밖 뷰어 하나를 같이 쓰고, 템플릿을 바꿔도 모델을 다시 불러오지 않는다)
+    await p.addInitScript(() => {
+      const W = (window.__gl = { created: 0, lost: 0, parts: 0 }); const seen = new WeakSet();
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        const c = get.call(this, type, ...rest);
+        if (c && /webgl/.test(String(type)) && !seen.has(c)) { seen.add(c); W.created++; this.addEventListener('webglcontextlost', () => { W.lost++; }); }
+        return c;
+      };
+      const f0 = window.fetch;
+      window.fetch = function (u, ...r) { if (/\/parts\.json/.test(String(u?.url ?? u))) W.parts++; return f0.call(this, u, ...r); };
+    });
+    const gl = (page) => page.evaluate(() => ({ ...window.__gl }));
+    // 장면 띠 그림이 다 그려질 때까지 (before = 지난 그림들 — 주면 그것과 달라질 때까지)
+    const stripDrawn = (page, before = null) => page.waitForFunction((was) => {
+      const items = [...document.querySelectorAll('[data-testid="strip-scene"] .lf-ed5-strip__thumb')];
+      const imgs = items.map((x) => x.querySelector('img'));
+      return items.length > 0 && imgs.every((i) => i?.complete) && (was === null || imgs.map((i) => i.src).join(' ') !== was);
+    }, before, { timeout: 60000 });
+    const stripSrcs = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="strip-scene"] img')].map((i) => i.src).join(' '));
     await p.goto(`${project}/edit`);
 
     // 2. 갤러리 (ED01): 8장은 라디오 하나(한 Tab), 고른 카드는 체크 · 링, 사람의 모델로 그린 그림이 템플릿마다 다르게 그려진다
@@ -62,6 +82,10 @@ export default {
     expect(await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card')].every((b) => b.getBoundingClientRect().height >= 44)), 'a card is smaller than 44px');
     await shot(p, 'gallery');
     await axe(p, 'dark gallery', '.lf-ed5-col--left');
+    // 미리보기 하나 + 썸네일(카드 · 장면 띠가 같이 쓰는) 하나 — 장면 띠가 그림마다 뷰어를 새로 만들지 않는다
+    await stripDrawn(p);
+    const gl0 = await gl(p); const strip0 = await stripSrcs(p);
+    expect(gl0.created - gl0.lost <= 2 && gl0.parts <= 2, `the editor keeps ${gl0.created - gl0.lost} WebGL contexts and loaded the model ${gl0.parts} times: ${JSON.stringify(gl0)}`);
 
     // 3. 라디오 키: ←/→로 카드를 옮기고 Enter로 적용 (확인창은 없다 — 결정 1), 토스트의 Undo가 정확히 되돌린다
     await card(p, 'cinematic-reveal').focus();
@@ -75,6 +99,10 @@ export default {
     expect(await p.evaluate(() => document.activeElement?.closest('[role="dialog"]') === null), 'changing a template opened a dialog');
     await preview(p).and(p.locator('[data-template="satisfying-build"]')).waitFor();
     await saved(p);
+    // 바꾼 뒤 장면 띠가 다시 그려져도 모델을 다시 불러오지 않는다 (같은 화면 밖 뷰어)
+    await stripDrawn(p, strip0);
+    const gl1 = await gl(p);
+    expect(gl1.parts === gl0.parts && gl1.created - gl1.lost <= 2, `switching the template loaded the model again or opened a WebGL context: ${JSON.stringify({ gl0, gl1 })}`);
     await toast.getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     expect(await slugOf(p) === 'true', 'undo did not bring the template back');
@@ -97,6 +125,82 @@ export default {
     await blankToast.getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     expect(await slugOf(p) === 'true' && await card(p, 'blank').getAttribute('aria-checked') === 'false', 'undo did not bring Cinematic Reveal back from Blank');
+    await saved(p);
+
+    // 4b. 모델 정보가 오기 전에 Assembly Preview를 누르면 (편집기를 연 직후): 카드가 기다림을 알리고, 모델이 준비되면 그 템플릿 그대로 —
+    //     모델 없이 만들어 Hero Reveal로 조용히 바뀌지 않는다. 모델을 끝내 불러오지 못하면 이유를 알리고 템플릿은 그대로
+    //     (못 불러오는 경우는 parts.json 404로 흉내 낸다 — 실행기는 404를 페이지 오류로 세지 않는다)
+    await saved(p);
+    const gated = async (fail) => {
+      let open; const gate = new Promise((r) => { open = r; });
+      const parts = '**/api/revisions/*/parts.json';
+      const hold = async (r) => { await gate; await (fail ? r.fulfill({ status: 404, body: 'x' }) : r.continue()).catch(() => {}); };
+      await p.route(parts, hold);
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      await card(p, 'assembly-preview').scrollIntoViewIfNeeded();
+      await card(p, 'assembly-preview').click({ timeout: 10000 });
+      await p.getByTestId('tpl-pending').waitFor();
+      expect(await card(p, 'assembly-preview').getAttribute('aria-busy') === 'true', 'the waiting card is not marked busy');
+      expect(await slugOf(p) === 'true', 'the template changed before the model was ready');
+      open(); // 결과를 본 뒤 길을 푼다 (먼저 풀면 막아 둔 요청이 그냥 통과한다)
+      return () => p.unroute(parts, hold);
+    };
+    const free1 = await gated(false);
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly Preview' }).waitFor({ timeout: 30000 });
+    await preview(p).and(p.locator('[data-template="assembly-preview"]')).waitFor();
+    expect(await p.getByText('Template changed to Hero Reveal').count() === 0, 'Assembly Preview turned into Hero Reveal');
+    expect(await p.getByTestId('tpl-pending').count() === 0, 'the card still says it is waiting');
+    await free1();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly Preview' }).getByRole('button', { name: 'Undo' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    await saved(p);
+    const free2 = await gated(true);
+    await p.locator('.ult-toast').filter({ hasText: 'Couldn’t read your 3D model, so the template stayed the same.' }).waitFor({ timeout: 30000 });
+    expect(await slugOf(p) === 'true' && await p.getByTestId('tpl-pending').count() === 0, 'a failed model load still changed the template or left the card waiting');
+    expect(await p.getByText(/Template changed to/).count() === 0, 'a failed model load changed the template');
+    await free2();
+
+    // 4d. 기다리는 템플릿이 있을 때 Blank 카드를 누르면 Blank가 이기고 기다림은 취소된다 (모델이 나중에 와도 Assembly Preview로 바뀌지 않는다)
+    { let open; const gate = new Promise((r) => { open = r; });
+      const parts = '**/api/revisions/*/parts.json';
+      const hold = async (r) => { await gate; await r.continue().catch(() => {}); };
+      await p.route(parts, hold);
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      await card(p, 'assembly-preview').scrollIntoViewIfNeeded();
+      await card(p, 'assembly-preview').click({ timeout: 10000 });
+      await p.getByTestId('tpl-pending').waitFor();
+      await card(p, 'blank').scrollIntoViewIfNeeded();
+      await card(p, 'blank').click({ timeout: 10000 });
+      await p.locator('.ult-toast').filter({ hasText: 'Started again from one plain scene' }).waitFor();
+      expect(await p.getByTestId('tpl-pending').count() === 0 && await card(p, 'assembly-preview').getAttribute('aria-busy') === null, 'Blank did not cancel the waiting template');
+      open(); await p.waitForTimeout(3000); // 모델이 온 뒤에도
+      expect(await p.getByText('Template changed to Assembly Preview').count() === 0 && await card(p, 'blank').getAttribute('aria-checked') === 'true', 'the waiting template still applied after Blank');
+      await p.unroute(parts, hold);
+      await p.locator('.ult-toast').filter({ hasText: 'Started again from one plain scene' }).getByRole('button', { name: 'Undo' }).click();
+      await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+      await saved(p);
+    }
+
+    // 4c. 모델 장면이 없는 프로젝트 (사진 장면만 + 모델 자산 — 개요의 "Add a 3D model" · Fine-tune에서 장면을 모두 사진으로 바꾼 것): 미리보기는 모델을 불러오지 않는다.
+    //     템플릿을 누르면 기다림이 끝없이 남지 않고 적용된다 (모델 정보는 따로 읽는다 — Assembly Preview도 실제 단계로)
+    const photoScenes = async () => {
+      sql(`update media_projects set snapshot = jsonb_set(snapshot, '{scenes}', (select jsonb_agg(sc || '{"kind":"media","assetRefs":[],"animationTracks":[],"mediaMotion":null}'::jsonb) from jsonb_array_elements(snapshot->'scenes') sc)) where id = '${id}'`);
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+      await p.getByTestId('strip-scene').first().waitFor();
+      expect(await p.evaluate(() => !document.querySelector('[data-testid="strip-scene"] img')), 'the project still has model scenes');
+    };
+    for (const [slug, name] of [['hero-reveal', 'Hero Reveal'], ['assembly-preview', 'Assembly Preview']]) {
+      await photoScenes();
+      await card(p, slug).scrollIntoViewIfNeeded();
+      await card(p, slug).click({ timeout: 10000 });
+      await p.locator('.ult-toast').filter({ hasText: `Template changed to ${name}` }).waitFor({ timeout: 20000 });
+      await preview(p).and(p.locator(`[data-template="${slug}"]`)).waitFor();
+      expect(await p.getByTestId('tpl-pending').count() === 0 && (await p.getByTestId('tpl-pending-status').innerText()) === '', `${name} left the card waiting`);
+      expect(await p.getByText(/Couldn’t read|taking too long|Template changed to Hero Reveal/).count() === (slug === 'hero-reveal' ? 1 : 0), `${name}: a no-model-scene project showed a model error or another template`);
+      await saved(p);
+    }
+    await card(p, 'cinematic-reveal').scrollIntoViewIfNeeded(); await card(p, 'cinematic-reveal').click({ timeout: 10000 });
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await saved(p);
 
     // 5. 단계 없는 파일 (올린 모델): Assembly Preview는 잠기고 이유 한 줄("This file has 0 steps."까지)이 읽힌다. 눌러도 조용히 다른 템플릿이 되지 않는다

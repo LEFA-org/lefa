@@ -46,13 +46,20 @@ function evict() {
     cache.delete(k);
   }
 }
-/** 캐시에 있으면 그것, 없으면 make를 줄에 세운다. 실패한 것은 다음 요청에서 다시 그린다 */
-function request(key: string, make: () => Promise<Blob>): Promise<string> {
+/**
+ * 뷰어 세대: releaseThumbModels가 올린다. 요청한 세대가 지났으면(편집기를 떠난 뒤 줄에서 차례가 온 일) 그리지 않고 실패로 둔다 —
+ * 닫은 뒤에 화면 밖 뷰어를 새로 열지 않게 (실패는 다음 요청이 다시 그린다)
+ */
+let generation = 0;
+const CLOSED = 'The preview models were closed.';
+/** 캐시에 있으면 그것, 없으면 make를 줄에 세운다 (make는 요청한 세대를 받아 modelOf에 넘긴다). 실패한 것은 다음 요청에서 다시 그린다 */
+function request(key: string, make: (gen: number) => Promise<Blob>): Promise<string> {
   const hit = touch(key);
   if (hit && hit.state.state !== 'failed') return hit.promise;
   const started = performance.now();
   const entry: Entry = { state: { state: 'pending' }, promise: null as never };
-  entry.promise = queue(make).then((blob) => {
+  const gen = generation;
+  entry.promise = queue(() => (gen === generation ? make(gen) : Promise.reject(new Error(CLOSED)))).then((blob) => {
     const url = URL.createObjectURL(blob);
     if (cache.get(key) === entry) entry.state = { state: 'ready', url, ms: Math.round(performance.now() - started) }; else URL.revokeObjectURL(url);
     emit(); return url;
@@ -72,9 +79,10 @@ async function queue<T>(job: () => Promise<T>): Promise<T> {
 }
 
 // ── 모델 (버전마다 화면 밖 뷰어 하나, 한 번에 하나씩 그린다) ──
-type Held = StillModel & { host: HTMLElement; lock: Promise<unknown> };
+type Held = StillModel & { host: HTMLElement; lock: Promise<unknown>; closed?: boolean };
 const models = new Map<string, Promise<Held>>();
-function modelOf(revisionId: string): Promise<Held> {
+function modelOf(revisionId: string, gen: number): Promise<Held> {
+  if (gen !== generation) return Promise.reject(new Error(CLOSED));
   let p = models.get(revisionId);
   if (!p) {
     p = (async () => {
@@ -95,15 +103,22 @@ function modelOf(revisionId: string): Promise<Held> {
 /** 같은 뷰어를 쓰는 그림은 차례로 (크기 · 카메라를 그림마다 바꾼다) */
 async function withModels<T>(held: Held[], job: () => Promise<T>): Promise<T> {
   const before = Promise.all(held.map((h) => h.lock.catch(() => undefined)));
-  const run = before.then(job);
+  // 닫은 뷰어로는 그리지 않는다 (빈 그림이 캐시에 남지 않게 — 실패로 두면 다음 요청이 다시 그린다)
+  const run = before.then(() => { if (held.some((h) => h.closed)) throw new Error(CLOSED); return job(); });
   for (const h of held) h.lock = run.catch(() => undefined);
   return run;
 }
 /** 모델 뷰어를 닫는다 (편집기를 떠날 때). 그린 그림(캐시)은 그대로 */
 export async function releaseThumbModels(): Promise<void> {
+  generation++; // 줄에 서 있던 일은 차례가 와도 그리지 않는다
   const list = [...models.values()]; models.clear();
   for (const p of list) {
-    try { const m = await p; await m.lock; m.loaded.viewer.renderer.forceContextLoss(); m.loaded.viewer.dispose(); m.host.remove(); } catch { /* 불러오지 못한 것 */ }
+    try {
+      const m = await p;
+      // 기다리는 동안 줄에 더 선 그림까지 끝낸 뒤 닫는다
+      for (let l = m.lock; ; l = m.lock) { await l; if (l === m.lock) break; }
+      m.closed = true; m.loaded.viewer.renderer.forceContextLoss(); m.loaded.viewer.dispose(); m.host.remove();
+    } catch { /* 불러오지 못한 것 */ }
   }
 }
 
@@ -133,8 +148,8 @@ export function templateThumbKey(o: TemplateThumbInput): string {
  */
 export function renderTemplateThumb(o: TemplateThumbInput): Promise<string> {
   const size = o.size ?? thumbSize(o.aspect); const w = o.work ?? {};
-  return request(templateThumbKey(o), async () => {
-    const m = await modelOf(o.model.revisionId);
+  return request(templateThumbKey(o), async (gen) => {
+    const m = await modelOf(o.model.revisionId, gen);
     let s = buildProjectFromTemplate(o.slug, {
       aspect: o.aspect, hasModel: true, modelAssetId: 'model', model: m.info, title: w.title ?? null, creator: w.creator ?? null,
       partCount: w.partCount ?? m.info.instances.length, hasBuildSteps: w.hasSteps ?? stepsOf(m.info), frontYawDeg: w.frontYawDeg ?? null, style: w.style ?? null,
@@ -147,21 +162,21 @@ export function renderTemplateThumb(o: TemplateThumbInput): Promise<string> {
   });
 }
 
-/** 장면 그림의 키: 그 장면 · 그 때 보이는 글자 · 비율 · 작품 글이 바뀌면 바뀐다 (짧은 해시) */
-export function sceneThumbKey(snapshot: ProjectSnapshot, sceneId: string, size: Size, withText = false): string {
+/** 장면 그림의 키: 그 장면 · 그 때 보이는 글자 · 비율 · 작품 글 · 글자의 언어(locale — 글자를 그릴 때)가 바뀌면 바뀐다 (짧은 해시) */
+export function sceneThumbKey(snapshot: ProjectSnapshot, sceneId: string, size: Size, withText = false, locale = ''): string {
   const sc = snapshot.scenes.find((x) => x.id === sceneId);
   const end = sc ? sc.startFrame + sc.durationFrames : 0;
   const texts = sc ? snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.startFrame < end && c.startFrame + c.durationFrames > sc.startFrame) })) : [];
   const text = JSON.stringify([sc, snapshot.aspect, snapshot.work, snapshot.direction?.frontYawDeg ?? null, texts]);
   let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return ['scene', sceneId, `${size.width}x${size.height}`, withText ? 'text' : '', (h >>> 0).toString(36), text.length].join('|');
+  return ['scene', sceneId, `${size.width}x${size.height}`, withText ? `text${locale ? `:${locale}` : ''}` : '', (h >>> 0).toString(36), text.length].join('|');
 }
 
 /**
  * 장면 띠의 그림: 프로젝트 스냅샷 그대로, 그 장면 가운데 프레임 (글자는 text일 때만). assets = 미리보기 · 내보내기에 넘기는 그 자산 목록 (모델은 revisionId로 불러온다)
  */
-export function renderSceneThumb(snapshot: ProjectSnapshot, sceneId: string, size: Size = thumbSize(snapshot.aspect, THUMB_CONFIG.sceneShort), o: { assets: SceneAsset[]; format?: TextFormatter; text?: boolean }): Promise<string> {
-  return request(sceneThumbKey(snapshot, sceneId, size, !!o.text), async () => {
+export function renderSceneThumb(snapshot: ProjectSnapshot, sceneId: string, size: Size = thumbSize(snapshot.aspect, THUMB_CONFIG.sceneShort), o: { assets: SceneAsset[]; format?: TextFormatter; text?: boolean; locale?: string }): Promise<string> {
+  return request(sceneThumbKey(snapshot, sceneId, size, !!o.text, o.locale), async (gen) => {
     const frame = sceneThumbFrame(snapshot, sceneId);
     if (frame === null) throw new Error('This scene is gone.');
     const sc = sortedScenes(snapshot.scenes).find((x) => x.id === sceneId)!;
@@ -172,7 +187,7 @@ export function renderSceneThumb(snapshot: ProjectSnapshot, sceneId: string, siz
     const held = new Map<string, Held>();
     for (const id of sc.kind === 'model' ? sc.assetRefs : []) {
       const a = assets.find((x) => x.id === id && x.kind === 'model');
-      if (a?.revisionId) held.set(id, await modelOf(a.revisionId));
+      if (a?.revisionId) held.set(id, await modelOf(a.revisionId, gen));
     }
     return paint(snapshot, frame, size, assets, held, { format: o.format, text: !!o.text });
   });

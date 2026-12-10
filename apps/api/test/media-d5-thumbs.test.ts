@@ -1,0 +1,83 @@
+// 편집기 D5 썸네일 엔진의 모델 뷰어 (web lib/media/thumbs — 조립 미리보기 끊김, 할 일 4): 갤러리 카드와 장면 띠가 화면 밖 뷰어 하나를 같이 쓰고
+// (모델을 한 번만 불러온다 — GLB 파싱 · WebGL 컨텍스트 하나), 같은 그림은 캐시에서, 편집기를 떠나면(releaseThumbModels) 뷰어를 닫는다.
+// 그리기(scene-render paintStill)와 모델 불러오기(model loadModel)는 가짜로 바꾼다 — 실제 그림은 E2E 116이 본다. 브라우저 · DB 없음
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildProjectFromTemplate, sortedScenes } from '../src/lib/media-scene';
+
+const calls = vi.hoisted(() => ({ load: 0, paint: 0, lost: 0, disposed: 0, removed: 0 }));
+/** 일어난 차례 (load · paint · dispose) — 닫은 뒤에 그리거나 여는 일이 없는지 순서로 본다 */
+const log = vi.hoisted(() => [] as string[]);
+vi.mock('../../web/src/lib/media/model', () => ({
+  loadModel: vi.fn(async () => {
+    calls.load++; log.push('load');
+    return {
+      viewer: { autoRotate: true, controls: { enabled: true }, renderer: { forceContextLoss: () => { calls.lost++; } }, dispose: () => { calls.disposed++; log.push('dispose'); } },
+      bounds: { min: [-32, 0, -32], max: [32, 28.8, 32] }, parts: 2, home: null,
+      instances: [{ id: 'a', step: 1, transform: null }, { id: 'b', step: 2, transform: null }], extras: {},
+    };
+  }),
+}));
+vi.mock('../../web/src/lib/media/scene-render', () => ({ paintStill: vi.fn(async () => { calls.paint++; log.push('paint'); }) }));
+
+// 화면 밖 상자 · 캔버스 (thumbs가 쓰는 만큼만)
+const el = () => ({ style: {} as Record<string, string>, width: 0, height: 0, setAttribute() {}, remove() { calls.removed++; }, toBlob(cb: (b: Blob) => void) { cb(new Blob(['jpg'])); } });
+vi.stubGlobal('document', { createElement: el, body: { append() {} } });
+
+const T = await import('../../web/src/lib/media/thumbs');
+const REV = '00000000-0000-4000-8000-000000000001';
+const assets = [{ id: 'model', kind: 'model' as const, url: null, revisionId: REV }];
+const snap = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'model', title: 'Cabin', hasBuildSteps: true }).snapshot;
+const scenes = sortedScenes(snap.scenes).filter((s) => s.kind === 'model');
+
+beforeEach(async () => { await T.releaseThumbModels(); for (const k of Object.keys(calls) as (keyof typeof calls)[]) calls[k] = 0; log.length = 0; });
+/** 닫은(dispose) 뒤에 그린 것(paint)이나 새로 연 것(load)이 있는가 */
+const afterClose = () => log.slice(log.indexOf('dispose') + 1).filter((x) => x !== 'dispose');
+
+describe('thumbnail model viewer (gallery cards + scene strip)', () => {
+  it('the gallery and the scene strip share one off-screen viewer: the model loads once', async () => {
+    await Promise.all(['cinematic-reveal', 'hero-reveal', 'assembly-preview'].map((slug) => T.renderTemplateThumb({ slug: slug as 'hero-reveal', model: { revisionId: REV }, aspect: '16:9', work: { title: `share ${slug}` } })));
+    for (const sc of scenes) await T.renderSceneThumb(snap, sc.id, { width: 160, height: 90 }, { assets, text: true });
+    expect(calls.load).toBe(1);
+    expect(calls.paint).toBe(3 + scenes.length);
+  });
+  it('the same scene and words come from the cache (no second drawing)', async () => {
+    const sc = scenes[0]!;
+    const a = await T.renderSceneThumb(snap, sc.id, { width: 160, height: 90 }, { assets, text: true });
+    const n = calls.paint;
+    const b = await T.renderSceneThumb(snap, sc.id, { width: 160, height: 90 }, { assets, text: true });
+    expect(b).toBe(a); expect(calls.paint).toBe(n);
+    expect(T.thumbState(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true))?.state).toBe('ready');
+  });
+  it('leaving the editor closes the viewer (context lost, disposed, box removed) and the next drawing loads again', async () => {
+    await T.renderTemplateThumb({ slug: 'gallery-walk', model: { revisionId: REV }, aspect: '16:9', work: { title: 'close' } });
+    expect(calls.load).toBe(1);
+    await T.releaseThumbModels();
+    expect([calls.lost, calls.disposed, calls.removed]).toEqual([1, 1, 1]);
+    await T.renderTemplateThumb({ slug: 'gallery-walk', model: { revisionId: REV }, aspect: '16:9', work: { title: 'close again' } });
+    expect(calls.load).toBe(2);
+  });
+  it('a drawing queued while the viewer closes is not drawn on the closed viewer, and stays failed (drawn again next time)', async () => {
+    const o = { slug: 'detail-shorts' as const, model: { revisionId: REV }, aspect: '16:9' as const, work: { title: 'race' } };
+    const held = T.renderTemplateThumb(o).then(() => 'ready', () => 'failed');
+    await T.releaseThumbModels();
+    expect(await held).toBe('failed');
+    expect(log).toEqual(['load', 'dispose']); // 닫힌 뷰어로 그리지 않았다
+    expect(T.thumbState(T.templateThumbKey(o))?.state).toBe('failed');
+    await T.renderTemplateThumb(o); // 다음 요청은 새 뷰어로 다시 그린다
+    expect(T.thumbState(T.templateThumbKey(o))?.state).toBe('ready');
+  });
+  it('drawings still waiting in line when the editor closes do not open a new viewer afterwards (no WebGL leak)', async () => {
+    const jobs = [1, 2, 3, 4, 5].map((n) => T.renderTemplateThumb({ slug: 'hero-reveal', model: { revisionId: REV }, aspect: '16:9', work: { title: `leak ${n}` } }).then(() => 'ok', () => 'fail'));
+    await T.releaseThumbModels();
+    const out = await Promise.all(jobs);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(out).toEqual(['fail', 'fail', 'fail', 'fail', 'fail']);
+    expect({ load: calls.load, disposed: calls.disposed }).toEqual({ load: 1, disposed: 1 });
+    expect(afterClose()).toEqual([]);
+  });
+  it('scene pictures with words are keyed by language (switching language draws them again)', () => {
+    const sc = scenes[0]!;
+    expect(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true, 'ko')).not.toBe(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true, 'ja'));
+    expect(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, false, 'ko')).toBe(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, false, 'ja'));
+  });
+});

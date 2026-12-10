@@ -14,6 +14,7 @@ import { Timeline } from '@/components/media/editor/Timeline';
 import { StylePicker } from '@/components/media/StylePicker';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
+import { renderSceneThumb } from '@/lib/media/thumbs';
 import { aspectRatio, detailSlots } from '@api/lib/media-scene';
 import { clipBeatFrames } from '@api/lib/media-scene/beats';
 import { SHELL_CONFIG } from './config';
@@ -44,7 +45,10 @@ export function TemplateGallery({ sh }: SlotProps) {
 /** 오른쪽 360: "Make it yours" (2단계: Words · Look · Sound · Format · Details 다섯 묶음). 맨 아래 Fine-tune으로 — 내용은 makeit.tsx */
 export { MakeItYours } from './makeit';
 
-/** 장면 그림: 내보내기와 같은 그리기(scene-render renderSamples)로 장면 가운데 프레임을 작게. 스냅샷이 바뀌면 잠깐 기다렸다가 다시 — 그리는 동안은 자리 표시 */
+/**
+ * 장면 그림: 내보내기와 같은 그리기(thumbs renderSceneThumb — evaluate() + paintFrame)로 장면 가운데 프레임을 작게. 스냅샷이 바뀌면 잠깐 기다렸다가 다시 — 그리는 동안은 지난 그림.
+ * 모델 뷰어는 갤러리 카드와 같은 화면 밖 뷰어 하나 (바꿀 때마다 모델을 다시 불러오지 않는다), 같은 장면 · 같은 글자는 캐시에서 바로
+ */
 function useSceneThumbs(sh: Shell, on: boolean): Record<string, string> {
   const { s, files, t } = sh;
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -52,25 +56,23 @@ function useSceneThumbs(sh: Shell, on: boolean): Record<string, string> {
     if (!on) return;
     const models = s.scenes.filter((sc) => sc.kind === 'model' && sc.assetRefs[0] && files[sc.assetRefs[0]]?.revisionId);
     if (!models.length) return;
-    const ac = new AbortController();
+    let gone = false;
     const tm = setTimeout(() => {
       void (async () => {
-        try {
-          const { renderSamples } = await import('@/lib/media/scene-render');
-          const width = SHELL_CONFIG.sceneThumb.width;
-          const size = { width, height: Math.max(1, Math.round(width / aspectRatio(s.aspect))) };
-          const run = { snapshot: s, assets: Object.entries(files).map(([id, f]) => ({ id, kind: f.kind, url: f.url, revisionId: f.revisionId })), fps: s.fps, frames: 1, seconds: s.durationFrames / s.fps, still: null,
-            format: textFormatter(t) };
-          const shots = await renderSamples(run, models.map((sc) => sc.startFrame + Math.floor(sc.durationFrames / 2)), size, ac.signal);
-          const c = document.createElement('canvas'); c.width = size.width; c.height = size.height; const ctx = c.getContext('2d')!;
-          const out: Record<string, string> = {};
-          shots.forEach((shot, i) => { ctx.putImageData(shot.pixels, 0, 0); out[models[i]!.id] = c.toDataURL('image/jpeg', 0.8); });
-          if (!ac.signal.aborted) setThumbs(out);
-        } catch { /* 그리지 못하면 자리 표시 그대로 (WebGL 없음 · 멈춤) */ }
+        const width = SHELL_CONFIG.sceneThumb.width;
+        const size = { width, height: Math.max(1, Math.round(width / aspectRatio(s.aspect))) };
+        const assets = Object.entries(files).map(([id, f]) => ({ id, kind: f.kind, url: f.url, revisionId: f.revisionId }));
+        const format = textFormatter(t);
+        const out: Record<string, string> = {};
+        for (const sc of models) {
+          if (gone) return;
+          try { out[sc.id] = await renderSceneThumb(s, sc.id, size, { assets, format, text: true, locale: t.locale }); } catch { /* 그리지 못하면 자리 표시 그대로 (WebGL 없음 · 멈춤) */ }
+        }
+        if (!gone) setThumbs(out);
       })();
     }, SHELL_CONFIG.sceneThumb.delayMs);
-    return () => { clearTimeout(tm); ac.abort(); };
-  }, [s, files, on]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { clearTimeout(tm); gone = true; };
+  }, [s, files, on, t.locale]); // eslint-disable-line react-hooks/exhaustive-deps
   return thumbs;
 }
 

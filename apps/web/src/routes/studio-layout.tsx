@@ -47,7 +47,7 @@ export default function StudioLayout() {
           </header>
           {menu && <button type="button" className="lf-studio__scrim" aria-label={t('Close menu')} onClick={() => setMenu(false)} />}
           <aside className="lf-studio__side" id="lf-studio-side">
-            <div className="lf-row lf-row--between"><Link href="/explore" aria-label={t('Lefa home')} className="lf-row" style={{ gap: 10 }}><Logo /><b style={{ fontWeight: 600 }}>{t('Studio')}</b></Link></div>
+            <div className="lf-row lf-row--between"><Link href="/explore" aria-label={t('Lefa home')} className="lf-row lf-logolink" style={{ gap: 10 }}><Logo /><b style={{ fontWeight: 600 }}>{t('Studio')}</b></Link></div>
             <DropdownMenu aria-label={t('Create')} width={220} trigger={
               <button type="button" className="ult-button lf-studio__create" data-variant="primary" data-size="md" data-full>
                 <span className="ult-button__icon" aria-hidden><Plus size={16} /></span><span className="ult-button__label">{t('Create')}</span><span className="ult-button__icon" aria-hidden><ChevronDown size={16} /></span>

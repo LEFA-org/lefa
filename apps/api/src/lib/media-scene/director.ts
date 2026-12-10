@@ -151,12 +151,18 @@ function groupsOf(model: ModelInfo, kind: 'submodel' | 'step', modelDominant: Ve
  */
 export function modelFacts(model: ModelInfo | null | undefined, o: { partCount?: number | null } = {}): ModelFacts | null {
   if (!model) return null;
+  // 모델 정보마다 한 번 (템플릿 바꾸기 · 썸네일이 같은 모델로 여러 번 만든다 — 모델 정보는 바뀌지 않는다, evaluate의 캐시와 같다)
+  let f = factsCache.get(model); if (!f) { f = computeFacts(model); factsCache.set(model, f); }
+  return { bounds: f.bounds, partCount: o.partCount ?? (model.instances.length || null), hasSteps: f.hasSteps, steps: f.steps, groups: f.groups, source: f.source, assembly: f.assembly };
+}
+const factsCache = new WeakMap<ModelInfo, Omit<ModelFacts, 'partCount'>>();
+function computeFacts(model: ModelInfo): Omit<ModelFacts, 'partCount'> {
   const steps = [...new Set(model.instances.map((i) => i.step).filter((s): s is number => typeof s === 'number'))].sort((a, b) => a - b);
   const md = dominant(model.instances); const mrgb = md === null ? null : rgbOf(model.colors?.find((c) => c.code === md)?.rgb);
   const subs = groupsOf(model, 'submodel', mrgb);
   const byStep = subs.length >= 2 ? [] : groupsOf(model, 'step', mrgb);
   const [groups, source] = subs.length >= 2 ? [subs, 'submodel' as const] : byStep.length ? [byStep, 'step' as const] : subs.length ? [subs, 'submodel' as const] : [[], 'none' as const];
-  return { bounds: model.bounds, partCount: o.partCount ?? (model.instances.length || null), hasSteps: steps.length >= 2, steps, groups, source, assembly: assemblyMotionOf(model) };
+  return { bounds: model.bounds, hasSteps: steps.length >= 2, steps, groups, source, assembly: assemblyMotionOf(model) };
 }
 
 /** 점수 높은 것부터, 이미 고른 것과 충분히 떨어진 것만 n개까지 */

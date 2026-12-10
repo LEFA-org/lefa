@@ -15,12 +15,13 @@ import type { PreviewHandle, QuickFile } from '@/components/media/quick/QuickPre
 import { useStylePick } from '@/components/media/StylePicker';
 import type { Loaded } from '@/lib/api';
 import { sendMediaEvent } from '@/lib/events';
+import { loadModelData } from '@/lib/media/model';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame } from '@api/lib/media-quick';
 import {
-  SCENE_LIMITS, describeTemplateSwitch, findTemplate, modelFacts, needsReapplyAfterConversion, sortedScenes, switchSummaryText, titleFrameOf,
+  SCENE_LIMITS, describeTemplateSwitch, findTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, sortedScenes, switchSummaryText, titleFrameOf,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type TemplatePart, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
@@ -113,7 +114,12 @@ export function useShell(d: ShellData) {
   // 불러온 모델 상자 · 정보 (디렉터 템플릿의 디테일 · 크기 글자 · 카메라 키프레임)
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
-  const onModel = useCallback((b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setModelInfo(i ?? null); }, []);
+  /** 미리보기가 모델을 불러오지 못했다 (그때만 기다리던 템플릿을 알리고 버린다) */
+  const [modelFailed, setModelFailed] = useState(false);
+  const onModel = useCallback((b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setModelInfo(i ?? null); if (i) setModelFailed(false); }, []);
+  const onModelFailed = useCallback(() => setModelFailed(true), []);
+  const infoRef = useRef(modelInfo); infoRef.current = modelInfo;
+  const modelFailedRef = useRef(modelFailed); modelFailedRef.current = modelFailed;
   const facts = useMemo(() => modelFacts(modelInfo), [modelInfo]);
 
   const frameRef = useRef(play.frame); frameRef.current = play.frame;
@@ -161,13 +167,57 @@ export function useShell(d: ShellData) {
       description: switchSummaryText(describeTemplateSwitch({ kept: r.kept, reset: r.reset, snapshot: next }), t, t.locale), tone: 'success',
       duration: SHELL_CONFIG.switchToastMs, action: { label: t('Undo'), onClick: () => ed.undo() } });
   };
-  const pick = (slug: MediaTemplateSlug | 'blank') => {
-    if (slug === (s.templateSlug ?? 'blank')) return;
-    if (slug === 'blank') { const b = previewTemplateSwitch(s, 'blank'); applySwitch(b.snapshot, b); return; }
-    const r = previewTemplateSwitchStyled(s, slug, { hasBuildSteps: !!p.model?.steps, model: modelInfo });
+  // 모델 정보(부품 · 단계 · 서브모델)가 아직 없으면 템플릿을 만들지 않고 기다린다 — 모델 없이 만들면 Assembly Preview가 단계 없음으로 보여
+  // 다른 템플릿(Hero Reveal)이 되어 버린다. 고른 템플릿은 카드에 "불러오는 중"으로 두고, 모델이 준비되면 그 템플릿 그대로 적용한다
+  const sRef = useRef(s); sRef.current = s; // 토스트의 Apply again처럼 나중에 불리는 곳도 그때의 스냅샷으로
+  const [pending, setPending] = useState<MediaTemplateSlug | null>(null);
+  // 모델 정보가 오는 곳: 미리보기가 불러오는 모델 (Template = 장면이 쓰는 첫 모델 — QuickPreview, Fine-tune = 프로젝트 모델 — Preview).
+  // 프로젝트에 준비된 모델이 있는데 미리보기가 불러오지 않으면 (모델 장면이 없는 프로젝트 — 사진 장면만 + 모델 자산) 정보만 따로 읽는다 (GLB · 뷰어 없이)
+  const projectRev = p.model?.state === 'ready' ? p.model.revisionId ?? null : null;
+  const sceneModel = sortedScenes(s.scenes).find((x) => x.kind === 'model' && x.assetRefs[0])?.assetRefs[0];
+  const previewRev = mode === 'fine' ? projectRev : sceneModel ? (d.files as Record<string, QuickFile>)[sceneModel]?.revisionId ?? null : null;
+  useEffect(() => {
+    if (previewRev || !projectRev) return;
+    const ac = new AbortController();
+    loadModelData(projectRev, ac.signal).then((m) => { if (!ac.signal.aborted) { setModelInfo(modelInfoOf(m.bounds, m.instances, m.extras)); setModelFailed(false); } },
+      () => { if (!ac.signal.aborted) setModelFailed(true); });
+    return () => ac.abort();
+  }, [previewRev, projectRev]);
+  const waitsForModel = !!projectRev && !modelInfo && !modelFailed;
+  const cantRead = () => toast({ title: t('Couldn’t read your 3D model, so the template stayed the same.'), description: t('Check your connection and try again.'), tone: 'danger' });
+  /** 지금 모델 정보로 그 템플릿을 만들어 적용한다. 고른 것과 다른 템플릿이 나오면 (모델을 읽지 못했거나 읽은 모델에 단계가 없을 때) 바꾸지 않고 이유를 알린다 */
+  const switchNow = (slug: MediaTemplateSlug) => {
+    const model = infoRef.current;
+    const r = previewTemplateSwitchStyled(sRef.current, slug, { hasBuildSteps: !!p.model?.steps, model });
+    if (r.snapshot.templateSlug !== slug) {
+      if (model) toast({ title: t('We couldn’t find build steps in your 3D model, so the template stayed the same.'), tone: 'info' });
+      else cantRead();
+      return;
+    }
     applySwitch(r.snapshot, r);
   };
+  const pick = (slug: MediaTemplateSlug | 'blank') => {
+    if (slug === (s.templateSlug ?? 'blank')) { setPending(null); return; }
+    if (slug === 'blank') { setPending(null); const b = previewTemplateSwitch(s, 'blank'); applySwitch(b.snapshot, b); return; }
+    if (waitsForModel) { setPending(slug); return; }
+    setPending(null); switchNow(slug);
+  };
   const setSwitchTo = (slug: MediaTemplateSlug | 'blank' | null) => { if (slug) pick(slug); };
+  // 기다리던 템플릿: 모델이 준비되면 그대로 적용, 모델을 불러오지 못하면 이유를 알리고 버린다
+  useEffect(() => {
+    if (!pending) return;
+    if (modelInfo) { setPending(null); switchNow(pending); return; }
+    if (modelFailed) { setPending(null); cantRead(); }
+  }, [pending, modelInfo, modelFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 너무 오래 기다리면 (SHELL_CONFIG.modelWaitMs) 기다림을 풀고 알린다 — 카드가 끝없이 "불러오는 중"에 남지 않게
+  useEffect(() => {
+    if (!pending) return;
+    const tm = setTimeout(() => {
+      setPending(null);
+      toast({ title: t('Your 3D model is taking too long to load, so the template stayed the same.'), description: t('Pick the template again in a moment.'), tone: 'info' });
+    }, SHELL_CONFIG.modelWaitMs);
+    return () => clearTimeout(tm);
+  }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 변환 뒤 다시 적용 (결정 9): 변환 중에 만든 프로젝트 + 모델이 준비됐으면 프로젝트를 열 때 한 번만 묻는다 (저절로 적용하지 않는다)
   const reapplyAsked = useRef<string | null>(null);
@@ -175,9 +225,10 @@ export function useShell(d: ShellData) {
     if (p.model?.state !== 'ready' || reapplyAsked.current === p.id) return;
     if (!needsReapplyAfterConversion(s, p.model.state)) return;
     reapplyAsked.current = p.id;
-    const r = previewTemplateSwitchStyled(s, s.templateSlug as MediaTemplateSlug, { hasBuildSteps: !!p.model.steps, model: modelInfo });
+    const slug = s.templateSlug as MediaTemplateSlug;
+    // 누른 때의 모델 정보로 만든다 (열 때는 아직 없다 — 없으면 준비될 때까지 기다린다)
     toast({ title: t('The model is ready. Apply the template again?'), tone: 'info', duration: 0,
-      action: { label: t('Apply again'), onClick: () => applySwitch(r.snapshot, r) } }); // 닫기(X)로 닫으면 이번 열기에서는 묻지 않고, 스냅샷의 표시는 다시 적용할 때 지운다
+      action: { label: t('Apply again'), onClick: () => { if (!infoRef.current && !modelFailedRef.current) setPending(slug); else switchNow(slug); } } }); // 닫기(X)로 닫으면 이번 열기에서는 묻지 않고, 스냅샷의 표시는 다시 적용할 때 지운다
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 스타일 (영상 연출 3.3): 작품 분류 · 태그 · 부품 수 · 목적에서 고른 제안, 고르면 미리보기를 처음으로 + 되돌리기 토스트
@@ -239,7 +290,7 @@ export function useShell(d: ShellData) {
   return {
     t, d, p, s, ed, play, phone, mode, setMode, patchParams,
     view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps,
-    bounds, modelInfo, onModel, facts, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo,
+    bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo,
     files: d.files as Record<string, QuickFile>,
     report, edit, reveal, preview,
     title, renaming, setRenaming, rename,

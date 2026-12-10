@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../web/src/i18n';
 import { previewTemplateSwitch } from '../src/lib/media-quick';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
-import { MEDIA_TEMPLATES, buildProjectFromTemplate, buildStepsOf, describeTemplateSwitch, switchSummaryText, templateAvailability } from '../src/lib/media-scene';
-import type { ProjectSnapshot } from '../src/lib/media-scene';
+import { MEDIA_TEMPLATES, buildProjectFromTemplate, buildStepsOf, describeTemplateSwitch, evaluate, modelFacts, resolveTargets, sortedScenes, switchSummaryText, templateAvailability } from '../src/lib/media-scene';
+import type { ModelInfo, ProjectSnapshot } from '../src/lib/media-scene';
 
 const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Winter Cabin', hasBuildSteps: true }).snapshot;
 
@@ -87,5 +87,51 @@ describe('photos-only scene names (gallery card · strip — task 6)', () => {
     expect(one.snapshot.scenes.every((s) => s.name === 'Photo 1')).toBe(true);
     const none = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: false });
     expect(none.snapshot.scenes.map((s) => s.name)).toEqual(['Start', 'Build', 'Spin']);
+  });
+});
+
+/** 큰 모델 (단계 n개 · 서브모델 m개, 단계마다 k개) — 인스턴스 목록을 몇 번 읽는지 센다 (조립 미리보기 끊김 — 할 일 4) */
+function bigModel(n: number, k: number, m: number): { model: ModelInfo; reads: () => number } {
+  const list: ModelInfo['instances'] = [];
+  for (let s = 0; s < n; s++) for (let j = 0; j < k; j++) {
+    const i = s * k + j;
+    list.push({ id: `p${i}`, step: s + 1, submodel: i % m, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (i % 40) * 8, Math.floor(i / 400) * 9.6, (Math.floor(i / 40) % 10) * 8, 1], color: i % 3 });
+  }
+  let reads = 0;
+  const instances = new Proxy(list, { get: (t, p, r) => { if (typeof p === 'string' && /^\d+$/.test(p)) reads++; return Reflect.get(t, p, r); } });
+  return { model: { bounds: { min: [0, 0, 0], max: [320, 96, 80] }, instances }, reads: () => reads };
+}
+
+describe('Assembly Preview stays smooth on big models (no stutter between steps)', () => {
+  it('hiding hundreds of build steps reads the model once, not once per step', () => {
+    const { model, reads } = bigModel(600, 4, 50); // 2,400 parts · 600 steps (Voltron: 2,317 · 761)
+    const s = buildProjectFromTemplate('assembly-preview', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Big', hasBuildSteps: true, model }).snapshot;
+    const hide = s.scenes.flatMap((sc) => sc.animationTracks).filter((a) => a.name === 'Hide');
+    expect(hide.reduce((n, a) => n + a.targetIds.length, 0)).toBeGreaterThan(400);
+    const before = reads();
+    for (const sc of sortedScenes(s.scenes)) evaluate(s, sc.startFrame, { models: { m: model } });
+    // 장면마다 첫 프레임: 단계마다 모델 전체를 훑으면 수십만 번 (600 × 2,400) — 색인은 한 번 훑는다 (+ 조립 순서 계획)
+    expect(reads() - before).toBeLessThan(model.instances.length * 12);
+  });
+  it('a step or submodel target picks the same parts, in the same order, as before', () => {
+    const { model } = bigModel(30, 3, 4);
+    const naive = (t: string) => {
+      const n = Number(t.slice(t.indexOf(':') + 1));
+      return model.instances.filter((i) => i.id === t || (t.startsWith('step:') && i.step === n) || (t.startsWith('submodel:') && i.submodel === n)).map((i) => i.id);
+    };
+    for (const t of ['step:1', 'step:30', 'step:05', 'step:31', 'submodel:0', 'submodel:3', 'submodel:9', 'p7', 'nope', 'step:x'])
+      expect(resolveTargets(model, [t]).map((i) => i.id), t).toEqual(naive(t));
+  });
+  it('model facts are worked out once per model (switching templates rebuilds several times)', () => {
+    const { model, reads } = bigModel(200, 3, 20);
+    const a = modelFacts(model)!; const r = reads();
+    for (const slug of ['hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview'] as const) buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: true, modelAssetId: 'm', partCount: 9, hasBuildSteps: true, model });
+    const b = modelFacts(model, { partCount: 9 })!;
+    expect(b.groups).toBe(a.groups); expect(b.steps).toBe(a.steps);
+    expect(b.partCount).toBe(9); expect(a.partCount).toBe(600);
+    // 그 사이 다시 계산하지 않았다 (계산은 서브모델 · 단계 묶음마다 모델을 여러 번 훑는다)
+    expect(reads() - r).toBeLessThan(model.instances.length * 8);
+    // 다른 모델 정보면 새로
+    expect(modelFacts({ ...model, instances: [...model.instances] })!.groups).not.toBe(a.groups);
   });
 });
