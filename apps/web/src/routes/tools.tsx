@@ -32,7 +32,7 @@ export default function Tools() {
         <h1 className="lf-tools__title">{t('Tools for LEGO builders')}</h1>
         <p className="lf-muted">{t('Free tools that work with your builds. Try them with a sample first — no account needed.')}</p>
       </header>
-      <div className="lf-tools__grid">
+      <div className={`lf-tools__grid${mediaLab ? '' : ' lf-tools__grid--one'}`}>
         {mediaLab && <article className="lf-tool">
           <div className="lf-tool__art"><MediaStack sample={shown} /></div>
           <div className="lf-tool__body">

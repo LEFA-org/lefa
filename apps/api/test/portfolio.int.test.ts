@@ -111,8 +111,12 @@ describe.skipIf(!url)('studio portfolio', () => {
     await save([['worksSent', '1'], ['worksSort', 'recent'], ...many('worksOrder', [proj.a, proj.c, proj.b])]);
     expect(await ids()).toEqual([fresh!.id, proj.c, proj.b, proj.a]);
     await db.delete(t.projects).where(o.eq(t.projects.id, fresh!.id));
-    // 대표 작품도 정한 순서로
-    expect((await load('profile', `/@${who.owner.handle}`, { at: `@${who.owner.handle}` }, null)).data.featured.map((x: { id: string }) => x.id)).toEqual([proj.b, proj.a, proj.c]);
+    // 대표 작품: 공개한 작품이 적으면(PROFILE.hideFeaturedAtMostWorks 이하) 아래 목록과 같은 카드를 되풀이할 뿐이라 숨기고, 그보다 많으면 정한 순서로
+    const featured = async () => (await load('profile', `/@${who.owner.handle}`, { at: `@${who.owner.handle}` }, null)).data.featured.map((x: { id: string }) => x.id);
+    expect(await featured()).toEqual([]); // 공개 3개 = 기준 이하
+    const [extra] = await db.insert(t.projects).values({ ownerId: who.owner.id, title: `Pf extra ${stamp}`, slug: `pf-extra-${stamp}`, status: 'published', publishedAt: new Date(), permissions: t.DEFAULT_PERMISSIONS }).returning();
+    expect(await featured()).toEqual([proj.b, proj.a, proj.c]); // 공개 4개 = 기준 초과
+    await db.delete(t.projects).where(o.eq(t.projects.id, extra!.id));
   });
 
   it('orders collections (only mine) from Library; the profile shows the public ones in that order', async () => {

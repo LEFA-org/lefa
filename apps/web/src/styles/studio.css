@@ -29,6 +29,8 @@
 @media (max-width: 760px) {
   .ult-alert.lf-studio-phone-note { display: flex; margin-bottom: 16px; }
   .lf-studio-phone-note .ult-button { min-height: 44px; }
+  /* 알림 바탕(파랑 틴트) 위에서는 기본 테두리(border-default)가 거의 안 보인다 — icon-secondary(선 / 아이콘용, 다크 #adadad)로 3:1 이상 */
+  .lf-studio-phone-note .ult-button[data-variant="secondary"] { --_border: var(--color-icon-secondary); }
 }
 
 /* ── 대시보드 */
@@ -42,7 +44,7 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 
 /* ── 목록 (프로젝트 · 게시물) */
 .lf-sp__tablewrap { border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); overflow-x: auto; }
-.lf-sp__table th { background: var(--color-bg-surface-2); }
+.lf-sp__table th { background: var(--color-bg-surface-2); white-space: nowrap; } /* 머리글은 한 줄 — 일본어 "リンク"가 좁은 칸에서 두 줄로 눌리지 않게 */
 /* 휴대폰: 전역 규칙(.lf-table → block)이 표를 상자 폭으로 눌러 "링크" · "공개 범위"가 한 글자씩 쌓인다. 표는 제 폭을 지키고 .lf-sp__tablewrap이 옆으로 민다 */
 @media (max-width: 760px) { .lf-table.lf-sp__table { display: table; min-width: 760px; } }
 .lf-sp__table tr:last-child td { border-bottom: 0; }

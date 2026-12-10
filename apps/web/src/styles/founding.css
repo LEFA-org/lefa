@@ -16,9 +16,12 @@
 @media (min-width: 900px) { .lf-fnd-cond { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; } }
 @media (min-width: 900px) { .lf-fnd-how { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; } }
 .lf-fnd-faq { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+/* 넓은 화면: 조건 칸과 같은 짜임 — 제목은 왼쪽, 질문은 오른쪽 (오른쪽이 비지 않게) */
+@media (min-width: 900px) { .lf-fnd-faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; max-width: none; align-items: start; } }
 .lf-fnd-faq__a { font-size: 14px; line-height: 21px; color: var(--color-text-secondary); }
 .lf-fnd-end { margin-bottom: 64px; }
 .lf-fnd .lf-land-cards li:first-child .lf-land-card__icon { color: var(--color-brand-fg); }
+.lf-fnd .lf-land-cards { max-width: none; }
 /* 휴대폰 (FNDM01): 예시 카드 · 진행 단계는 줄인다 */
 @media (max-width: 759px) { .lf-fnd .lf-land-hero__art, .lf-fnd-howsec { display: none; } }
 
@@ -31,7 +34,7 @@
 .lf-fnd-card__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .lf-fnd-card__name { font-size: 17px; font-weight: 600; }
 .lf-fnd-card__works { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.lf-fnd-card__works a { aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-fnd-card__works > * { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-3); }
 .lf-fnd-card__works img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* 신청 · 내 신청 (FND02 ~ 05) */

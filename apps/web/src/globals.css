@@ -419,3 +419,11 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 .lf-sumrow--total { font-size: 18px; font-weight: 600; padding-top: 8px; border-top: 1px solid var(--color-border-subtle); }
 .lf-notes { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
 .lf-notes li { display: flex; gap: 8px; } .lf-notes svg { flex: none; margin-top: 2px; }
+
+/* ── 줄바꿈 (ja · ko): 단어 한가운데에서 끊기지 않게. 제목 · 빈 화면 · 알림 · 카드 글 공통
+   ja는 문절 단위로(auto-phrase, Chrome 119+ — 안 되는 브라우저는 균형 맞춤이 끝 글자 하나가 홀로 남는 것을 막는다), ko는 어절(띄어쓰기) 단위로 끊는다.
+   영어는 그대로. 아주 긴 한 낱말이 칸을 넘으면 break-word가 끊는다 */
+.ult-empty__title, .ult-alert__title, .ult-card__title, .lf-title, .lf-h2, h1, h2, h3 { text-wrap: balance; }
+.ult-empty__desc, .ult-alert__desc, .lf-an-delta, .lf-an-sub { text-wrap: pretty; }
+html[lang='ja'] body { word-break: auto-phrase; }
+html[lang='ko'] :is(.ult-empty__title, .ult-empty__desc, .ult-alert__title, .ult-alert__desc, .ult-card__title, .lf-title, .lf-h2, .lf-an-delta, .lf-an-sub, .lf-caption, h1, h2, h3) { word-break: keep-all; overflow-wrap: break-word; }

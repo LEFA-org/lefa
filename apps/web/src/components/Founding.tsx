@@ -71,19 +71,20 @@ export function Stepper({ at }: { at: 1 | 2 | 3 }) {
 
 /** 배지가 보이는 모습: 프로필 카드 (FND01 오른쪽 · FND04 "How your badge shows") */
 export type BadgeCard = { handle: string; name: string; location: string; avatarUrl: string | null; coverUrl: string | null; works: { id: string; title: string; coverUrl: string | null }[] };
-export function BadgePreview({ c }: { c: BadgeCard }) {
+export function BadgePreview({ c, sample }: { c: BadgeCard; sample?: boolean }) {
+  // sample: 보여 줄 실제 Founding Creator가 아직 없을 때의 모양 그림 — 눌리지 않고, 화면 읽기에서는 숨긴다
   return (
-    <figure className="lf-fnd-card">
+    <figure className="lf-fnd-card" data-sample={sample || undefined} aria-hidden={sample || undefined}>
       <div className="lf-fnd-card__cover">{c.coverUrl && <img src={c.coverUrl} alt="" />}</div>
       <figcaption className="lf-fnd-card__body">
         <div className="lf-row" style={{ gap: 12, minWidth: 0 }}>
           <span className="lf-fnd-card__avatar" aria-hidden>{c.avatarUrl ? <img src={c.avatarUrl} alt="" /> : c.name.slice(0, 1).toUpperCase()}</span>
           <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
-            <span className="lf-row lf-row--wrap" style={{ gap: 8 }}><Link href={`/@${c.handle}`} className="lf-fnd-card__name">{c.name}</Link><FoundingTag /></span>
+            <span className="lf-row lf-row--wrap" style={{ gap: 8 }}>{sample ? <b className="lf-fnd-card__name">{c.name}</b> : <Link href={`/@${c.handle}`} className="lf-fnd-card__name">{c.name}</Link>}<FoundingTag /></span>
             <span className="lf-caption">@{c.handle}{c.location && ` · ${c.location}`}</span>
           </span>
         </div>
-        {c.works.length > 0 && <div className="lf-fnd-card__works">{c.works.map((w) => <Link key={w.id} href={`/projects/${w.id}`} aria-label={w.title}>{w.coverUrl && <img src={w.coverUrl} alt="" loading="lazy" />}</Link>)}</div>}
+        {c.works.length > 0 && <div className="lf-fnd-card__works">{c.works.map((w) => sample ? <span key={w.id} /> : <Link key={w.id} href={`/projects/${w.id}`} aria-label={w.title}>{w.coverUrl && <img src={w.coverUrl} alt="" loading="lazy" />}</Link>)}</div>}
       </figcaption>
     </figure>
   );

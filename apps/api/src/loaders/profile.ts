@@ -5,6 +5,7 @@ import { getViewer } from '@api/lib/auth';
 import { collectionsOf } from '@api/lib/collections';
 import { byOrder } from '@api/lib/order';
 import { db } from '@api/lib/db';
+import { PROFILE } from '@api/lib/profile-config';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { postsByAuthor } from '@api/lib/queries/posts';
 import { categories, galleryProjects, latestCover, projectCardsByIds } from '@api/lib/queries/projects';
@@ -38,7 +39,9 @@ export async function load({ params, sp }: LoadArgs) {
     collectionsOf(p.id, { viewerId: vid }),
     p.isMe ? hiddenWorks(p.id) : null,
   ]);
-  return { p, tab, projects, posts, featured, banner: p.cover ?? cover, cats, viewerId: vid, collections: byOrder(collections, o?.collectionOrder ?? []).filter((c) => c.count > 0 || vid === p.id), blocked: false, draftCount };
+  // 공개한 작품이 몇 개 안 되면 Featured는 아래 Works와 같은 카드를 되풀이할 뿐이라 숨긴다 (기준은 profile-config)
+  const shownFeatured = p.projects > PROFILE.hideFeaturedAtMostWorks ? featured : [];
+  return { p, tab, projects, posts, featured: shownFeatured, banner: p.cover ?? cover, cats, viewerId: vid, collections: byOrder(collections, o?.collectionOrder ?? []).filter((c) => c.count > 0 || vid === p.id), blocked: false, draftCount };
 }
 
 /** 내 작품 중 공개 목록에 없는 것 (초안 · 링크 공개 · 비공개 · 가려진 것). 프로필 목록이 주인에게 보여 주는 것에서 공개한 것을 뺀 수 */
