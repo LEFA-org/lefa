@@ -1,7 +1,8 @@
 // 엔딩 카드 (계획 3.5 · 문서 3장 "엔딩 2~3초 이상, CTA 한 개" · 5장 레시피의 마지막 컷): 작품 이름 · 만든 이 · 행동 유도 하나.
 // 행동 유도는 작품 페이지 주소(work-link 바인딩 — 영상은 링크를 걸 수 없어 글자로)이고, 사람이 쓴 행동 유도("Where to get it" · 브랜드의 끝맺는 말)가
 // 같은 때 보이면 주소 줄이 물러난다 — 한 화면에 행동 유도는 하나 (품질 점검 ending 규칙과 같은 판단). 순수 — 미리보기 · 내보내기 · 점검이 같이 쓴다
-import type { ProjectSnapshot, Track } from './schema';
+import { ENDING_CONFIG } from '../media-direction-config';
+import { secondsToFrames, sortedScenes, type ProjectSnapshot, type Track } from './schema';
 
 /** 템플릿이 만든 엔딩의 행동 유도 트랙 (작품 페이지 주소 줄 또는 사람이 쓴 "Where to get it") */
 export const CTA_TRACK = 'track-text-cta';
@@ -9,6 +10,18 @@ export const CTA_TRACK = 'track-text-cta';
 /** 행동을 부르는 글자 (엔딩의 CTA 개수 · 주소 줄이 물러날지): 주소 · @이름 · 흔한 동사 */
 const CTA = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|pics|net|org|io|co|kr|jp)\b|@\w|\b(view|visit|follow|subscribe|shop|buy|order|download|watch|see more|learn more|check out|get it|link in bio)\b|보러|구독|팔로우|링크|구매|フォロー|リンク|チェック|購入)/i;
 export const isCallToAction = (text: string) => CTA.test(text);
+
+/**
+ * 엔딩 행동 유도 줄이 보이는 때: 마지막 장면 안에서, 적어도 ENDING_CONFIG.minSeconds초 보이게 시작을 당긴다 (템플릿이 이 줄을 만들 때와 같은 규칙).
+ * fadeInFrames = 0.3초 (장면의 1/3 안으로). 장면이 없으면 null
+ */
+export function endingSpan(s: Pick<ProjectSnapshot, 'scenes' | 'fps'>): { startFrame: number; durationFrames: number; fadeInFrames: number } | null {
+  const last = sortedScenes(s.scenes).at(-1); if (!last) return null;
+  const dur = last.durationFrames; const minText = secondsToFrames(ENDING_CONFIG.minSeconds, s.fps);
+  const startFrame = last.startFrame + Math.min(Math.round(0.1 * dur), Math.max(0, dur - minText));
+  const durationFrames = last.startFrame + dur - startFrame;
+  return { startFrame, durationFrames, fadeInFrames: Math.min(secondsToFrames(0.3, s.fps), Math.floor(durationFrames / 3)) };
+}
 
 const yielded = new WeakMap<Track[], Set<string>>();
 /**
@@ -21,7 +34,9 @@ export function yieldedLinks(s: Pick<ProjectSnapshot, 'tracks'>): Set<string> {
   const texts = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips);
   const links = texts.filter((c) => c.text?.binding === 'work-link');
   if (links.length) {
-    const ctas = texts.filter((c) => c.text?.binding === 'custom' && !!c.text.content.trim() && isCallToAction(c.text.content));
+    // 행동 유도 줄(CTA_TRACK)에 사람이 쓴 문구는 정규식에 걸리지 않아도 행동 유도다 — "내 문구가 이긴다" (Quick의 Closing line)
+    const mine = new Set(s.tracks.filter((t) => t.id === CTA_TRACK && !t.hidden).flatMap((t) => t.clips));
+    const ctas = texts.filter((c) => c.text?.binding === 'custom' && !!c.text.content.trim() && (isCallToAction(c.text.content) || mine.has(c)));
     for (const l of links) if (ctas.some((c) => c.startFrame < l.startFrame + l.durationFrames && l.startFrame < c.startFrame + c.durationFrames)) out.add(l.id);
   }
   yielded.set(s.tracks, out);

@@ -54,5 +54,8 @@
   .lf-mi-sheet .lf-mi-swatch { width: 52px; height: 44px; }
   .lf-mi-sheet .lf-mi-list__item { min-height: 44px; }
   .lf-mi-sheet .lf-mi-group__body, .lf-mi-sheet .lf-mi-words, .lf-mi-sheet .lf-mi-look, .lf-mi-sheet .lf-mi-sound { gap: 12px; }
+  /* 폰: 칸은 손가락 크기 44px (Work name · Creator name · 엔딩 문구) */
+  .lf-mi-sheet .lf-mi-words__field :is(.ult-input, .ult-select) { height: auto; }
+  .lf-mi-sheet .lf-mi-words__field .ult-input__control { min-height: 44px; }
   .lf-mi-sheet .ult-choice { min-height: 44px; }
 }

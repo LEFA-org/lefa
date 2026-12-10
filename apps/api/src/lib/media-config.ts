@@ -61,6 +61,17 @@ export const MEDIA_CONFIG = {
   largeModelParts: 2_000,
   /** 글자는 가장자리에서 짧은 변 1080 기준 64px 안쪽 (MO01 "Safe area") */
   safeArea: 64,
+  /**
+   * SNS 화면이 가리는 자리 (출력 px — image.size 기준). TBD: 오가닉 릴스의 공식 값은 확인하지 못했다.
+   * 9:16은 Meta 광고 가이드의 릴스 안전영역(위 14% · 아래 35% · 좌우 6%)에 맞추고, 오른쪽만 좋아요 · 공유 버튼 줄 때문에 160을 둔다.
+   * 16:9는 재생 막대, 나머지는 기본 여백(safeArea). 장면 · 점검(media-export) · Quick의 Safe zone 선이 모두 이 표 하나를 읽는다
+   */
+  safeZone: {
+    '9:16': { top: 270, bottom: 672, left: 65, right: 160 },
+    '4:5': { top: 64, bottom: 64, left: 64, right: 64 },
+    '1:1': { top: 64, bottom: 64, left: 64, right: 64 },
+    '16:9': { top: 64, bottom: 140, left: 64, right: 64 },
+  } as Record<MediaAspect, { top: number; bottom: number; left: number; right: number }>,
 } as const;
 
 /** 샘플 작품의 원작자 표기 (없으면 null) */

@@ -6,7 +6,7 @@ import { MEDIA_CONFIG, type MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView, projectBox } from './camera';
-import { isCallToAction, yieldedLinks } from './ending';
+import { CTA_TRACK, isCallToAction, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
 import { evaluate, modelInfoOf, type EvalContext } from './evaluate';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
@@ -367,7 +367,7 @@ function endingItems(c: Ctx): QualityItem[] {
       ...(room ? { fix: { kind: 'lengthen_scene' as const, sceneId: last.id, durationFrames: min } } : {}) });
   }
   // 작품 페이지 주소 줄(work-link)은 늘 행동 유도다. 사람이 쓴 행동 유도가 같은 때 있으면 주소 줄은 물러나 있다 (visibleTexts가 뺀다)
-  const ctas = c.texts.filter((x) => overlapsScene(x.clip, last) && (x.clip.text?.binding === 'work-link' || (x.clip.text?.binding === 'custom' && isCallToAction(x.text))));
+  const ctas = c.texts.filter((x) => overlapsScene(x.clip, last) && (x.clip.text?.binding === 'work-link' || (x.clip.text?.binding === 'custom' && (isCallToAction(x.text) || x.track.id === CTA_TRACK))));
   if (ctas.length > C.ending.maxCta) {
     out.push({ id: 'ending:cta', rule: 'ending', severity: 'advice', targetId: last.id, frame: last.startFrame,
       title: 'The ending asks for too many things', detail: 'The last scene has {n} calls to action. Keep one.', params: { n: ctas.length } });

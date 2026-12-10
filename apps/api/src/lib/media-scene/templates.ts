@@ -14,7 +14,7 @@ import {
 import { hasManualSize, safeZoneRect } from './text';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
-import { CTA_TRACK, protectInfo, protectLast } from './ending';
+import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
 import { fitsOnTrack, lineHeightFrac } from './text-edit';
 import { wrappedLineCount } from './text-measure';
 
@@ -278,7 +278,7 @@ export function titleSlotLinesOf(aspect: MediaAspect, box: Box, text: { title: {
   return n >= 1 && n <= TITLE_CONFIG.maxLines && Math.abs(box.h - n * lh) <= eps ? n : null;
 }
 /** 지금 스타일(없으면 템플릿)의 글자 크기 */
-const textRulesOf = (s: Pick<ProjectSnapshot, 'direction'>) => {
+export const textRulesOf = (s: Pick<ProjectSnapshot, 'direction'>) => {
   const style = s.direction?.style as StyleSlug | null | undefined;
   return style && STYLE_CONFIG.styles[style] ? STYLE_CONFIG.styles[style].text : SLOT_STYLE;
 };
@@ -306,6 +306,16 @@ export function fitTitleBoxes(s: ProjectSnapshot, measureAspect: MediaAspect = s
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });
   return changed ? fitEndingLink({ ...s, tracks }) : s;
+}
+
+/**
+ * 제목 자리 그대로인 작품 이름 글자가 다른 비율(to)에서 필요한 줄 수 — reflowSnapshot이 다른 비율로 내보내 · 볼 때 쓴다
+ * (프로젝트 비율에서 한 줄이던 제목이 좁은 비율에서 두 줄이 돼도 상자에 다 들어간다). 제목 자리가 아니면(사람이 옮기거나 크기를 바꾼 것 · 잠근 것) null
+ */
+export function titleLinesIn(s: ProjectSnapshot, c: Clip, to: MediaAspect): number | null {
+  if (c.locked || !c.box || !c.textStyle || c.text?.binding !== 'title' || c.targetIds.length) return null;
+  const box = c.box; const style = c.textStyle;
+  return [textRulesOf(s), SLOT_STYLE].some((r) => r.title.size === style.size && titleSlotLinesOf(s.aspect, box, r) !== null) ? titleSlotLines(to, s.work.title, style) : null;
 }
 
 /**
@@ -639,6 +649,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const wasInput: TemplateBuildOptions = { ...input, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')) };
   const before = findTemplate(was ?? '') ? MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(was, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(was, { ...wasInput, aspect: a }).snapshot, existing.aspect))) : [];
   const texts = swapTemplateTexts(existing, before, built.snapshot);
+  texts.tracks = keepEndingLine(texts.tracks, built.snapshot);
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
   // 사람이 고른 배경은 남긴다
@@ -672,6 +683,22 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const]), ...(texts.replaced && !texts.mine ? ['text' as const] : [])];
   const notes = built.notes.filter((n) => n !== 'music-not-included' || !anyClip('audio')).filter((n) => n !== 'add-link-text');
   return { snapshot, kept, reset, notes };
+}
+
+/** 사람이 쓴 엔딩 문구(Closing line)가 있는지: 행동 유도 줄(CTA_TRACK)의 직접 쓴 글 */
+const hasEndingLine = (tracks: Track[]) => tracks.some((t) => t.id === CTA_TRACK && t.clips.some((c) => c.text?.binding === 'custom' && !!c.text.content.trim()));
+/**
+ * 템플릿을 바꿔도 사람이 쓴 엔딩 문구는 새 엔딩에 남긴다: 문구는 새 마지막 장면의 때로 옮기고, 같은 줄의 주소 줄은 뺀다 (한 화면에 행동 유도는 하나).
+ * 잠근 줄은 그대로. 문구가 없으면 같은 배열
+ */
+function keepEndingLine(tracks: Track[], built: ProjectSnapshot): Track[] {
+  const span = endingSpan(built);
+  if (!span || !hasEndingLine(tracks)) return tracks;
+  return tracks.map((t) => (t.id !== CTA_TRACK || t.locked ? t : { ...t, clips: t.clips.flatMap((c): Clip[] => {
+    if (c.text?.binding === 'work-link') return [];
+    if (c.text?.binding !== 'custom' || !c.text.content.trim() || c.locked) return [c];
+    return [{ ...c, ...span, outFrame: c.inFrame + span.durationFrames, fadeOutFrames: Math.min(c.fadeOutFrames, span.durationFrames) }];
+  }) }));
 }
 
 /** 글자가 옛 템플릿이 둔 그대로인지 볼 때의 여유: 때(프레임 — 전체 길이를 바꾼 뒤의 반올림) · 자리(화면 비율 — 계산 오차만. 사람이 조금 옮긴 것도 사람 것) */
@@ -715,7 +742,10 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   });
   const free = (id: string) => (tracks.some((t) => t.id === id || t.clips.some((c) => c.id === id)) ? uniqueId({ ...existing, tracks }, id) : id);
   const nth = new Map<string, number>();
+  // 사람이 쓴 엔딩 문구(Closing line)가 남아 있으면 새 템플릿의 주소 줄은 더하지 않는다 (keepEndingLine이 문구를 새 엔딩으로 옮긴다)
+  const closing = hasEndingLine(tracks);
   for (const nt of built.tracks.filter(isText)) for (const nc of nt.clips) {
+    if (closing && nt.id === CTA_TRACK) continue;
     if (nc.text && off.has(nc.text.binding)) continue;
     const list = nc.text ? look.get(nc.text.binding) ?? [] : []; const k = nth.get(nc.text?.binding ?? '') ?? 0; nth.set(nc.text?.binding ?? '', k + 1);
     const st = list[Math.min(k, list.length - 1)];

@@ -18,10 +18,10 @@ import { sendMediaEvent } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
-import { previewTemplateSwitch } from '@api/lib/media-quick';
+import { previewTemplateSwitch, revealFrame } from '@api/lib/media-quick';
 import {
   SCENE_LIMITS, describeTemplateSwitch, findTemplate, modelFacts, needsReapplyAfterConversion, sortedScenes, switchSummaryText, titleFrameOf,
-  type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type TemplatePart,
+  type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type TemplatePart, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
 import type { load } from '@api/loaders/studio-media-project-edit';
@@ -116,12 +116,20 @@ export function useShell(d: ShellData) {
   const onModel = useCallback((b: Bounds | null, i?: ModelInfo | null) => { setBounds(b); setModelInfo(i ?? null); }, []);
   const facts = useMemo(() => modelFacts(modelInfo), [modelInfo]);
 
+  const frameRef = useRef(play.frame); frameRef.current = play.frame;
+  const seekRef = useRef(play.seek); seekRef.current = play.seek;
+  const boundsRef = useRef(bounds); boundsRef.current = bounds;
   /** Fine-tune 패널 · 레일: 거절되면 이유를 알린다 */
   const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason), tone: 'info' }); }, [t, toast]);
-  /** Template 편집 하나 — 안 되면 이유를 알린다 */
-  const edit = useCallback((op: (x: ProjectSnapshot) => OpResult, key?: string) => {
+  /**
+   * Template 편집 하나 — 안 되면 이유를 알린다. show = 고친 글자를 가리키는 조건: 재생 헤드가 그 글자의 구간 밖이면 보이는 프레임으로 옮긴다
+   * (evaluate는 글자 클립의 시간 안에서만 그려서, 구간 밖에서 고치면 미리보기에 아무 일도 없어 보인다)
+   */
+  const edit = useCallback((op: (x: ProjectSnapshot) => OpResult, key?: string, show?: (c: Clip, t: Track) => boolean) => {
     const r = ed.apply(op, key);
-    if (!r.ok) toast({ title: t(OP_ERROR[r.reason]), tone: 'danger' });
+    if (!r.ok) { toast({ title: t(OP_ERROR[r.reason]), tone: 'danger' }); return; }
+    const at = show ? revealFrame(r.snapshot, show, frameRef.current, boundsRef.current) : null;
+    if (at !== null) seekRef.current(at);
   }, [ed, t, toast]);
 
   /** Template 부분이 미리보기를 옮길 때 (예전 Quick 미리보기의 seek · pause) */
