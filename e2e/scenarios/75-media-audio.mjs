@@ -49,8 +49,8 @@ export default {
     const audioTab = async (page) => { await page.locator('.lf-mle-inspector').getByRole('tab', { name: 'Audio' }).click(); const a = page.locator('.lf-mle-inspector').getByTestId('panel-audio'); await a.waitFor(); return a; };
     const songName = `theme-${RUN}.wav`;
 
-    // 1. 새 프로젝트: 사진과 동영상(음악도 고를 수 있다고 알린다) · 9:16 · 10 s → 편집기 갤러리에서 Blank
-    await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    // 1. 새 프로젝트: 사진과 동영상(음악도 고를 수 있다고 알린다) · 9:16 · 10 s · ?template=blank
+    await p.goto(`${base}/studio/media/new?template=blank`, { waitUntil: 'networkidle' }); // 빈 프로젝트 (글자 · 장면 없이 시작) — 주소로만, 화면에서는 편집기 갤러리의 Blank 카드
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     const picker = p.locator('section[aria-labelledby="mv2-files"] input[type=file]');
@@ -73,13 +73,7 @@ export default {
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...a) { window.__audioStarts++; return start.apply(this, a); };
     });
-    // 새 프로젝트는 템플릿을 묻지 않는다 — 빈 프로젝트(장면 하나)는 편집기 갤러리의 Blank 카드로
-    await p.goto(`${base}${project}/edit`);
-    await p.getByTestId('tpl-card-blank').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Started again from one plain scene' }).waitFor();
-    await saved(p);
-    await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Fine-tune' }).click(); // 같은 화면에서 (다시 열면 저장이 끝나기 전일 수 있다)
-    await p.getByTestId('editor-preview').waitFor();
+    await p.goto(edit);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await saved(p);
 

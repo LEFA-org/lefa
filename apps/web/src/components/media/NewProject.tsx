@@ -47,9 +47,9 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
   // 모델 파일 하나 (Upload a model). 고르자마자 이름 · 크기 · 파일 머리를 본다 — 안 되면 쉬운 말로, 파일은 담지 않는다
   const [model, setModel] = useState<File | null>(null); const [modelError, setModelError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿으로 만든다. 모르는 slug · blank면 서버의 기본 템플릿
+  // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿으로 만든다. 모르는 slug면 서버의 기본 템플릿 (blank도 이 주소로만 — 화면에서 고르는 곳은 편집기 갤러리의 Blank 카드)
   const urlTemplate = (sp.get('template') ?? '').replace(/-/g, '_');
-  const template = urlTemplate !== 'blank' && isTemplateSlug(urlTemplate) ? urlTemplate : null;
+  const template = isTemplateSlug(urlTemplate) ? urlTemplate : null;
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(''); const touched = useRef(false);

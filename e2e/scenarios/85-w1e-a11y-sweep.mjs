@@ -144,7 +144,7 @@ export default {
     }
     checkTrail('editor', trail4);
     // 탭을 바꿔도 장면 · 저장은 그대로 — 템플릿 바꾸기를 되돌렸으니 아무것도 바뀌지 않았다
-    expect(await p.getByRole('button', { name: 'Undo' }).isDisabled(), 'keyboard walkthrough changed the project');
+    expect(await p.locator('button[aria-keyshortcuts="Control+Z Meta+Z"]').isDisabled(), 'keyboard walkthrough changed the project'); // 위 줄의 Undo (토스트의 Undo와 구별)
 
     // 개요의 이름 바꾸기 · 지우기 대화상자도 닫으면 연 단추로
     await p.goto(`${base}${project}`); await h1(p).filter({ hasText: title }).waitFor();
