@@ -52,8 +52,8 @@ describe.skipIf(!url)('director templates make real projects', () => {
   const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) =>
     wire.decode<{ data?: any }>(await (await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
   const save = (id: string, s: unknown, base: number, as: Who = who.a) => rpc('media-project-save', 'saveMediaProjectSnapshot', [id, s, base], as);
-  const create = async (template: string | undefined, purpose = 'showcase', as: Who = who.a) =>
-    (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose, aspect: '9:16', duration: 20, title: `Director ${template ?? purpose}`, ...(template ? { template } : {}) }], as)) as { id?: string; error?: string };
+  const create = async (template: string | undefined, as: Who = who.a) =>
+    (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: `Director ${template ?? 'default'}`, ...(template ? { template } : {}) }], as)) as { id?: string; error?: string };
 
   beforeAll(async () => {
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-director-'));
@@ -80,8 +80,8 @@ describe.skipIf(!url)('director templates make real projects', () => {
   });
 
   it('each director template makes a project whose first snapshot plans named details from the model package', async () => {
-    for (const [template, purpose, slug, details] of [['hero_reveal', 'showcase', 'hero-reveal', 2], ['detail_shorts', 'showcase', 'detail-shorts', 3], ['gallery_walk', 'showcase', 'gallery-walk', 2], ['assembly_preview', 'build', 'assembly-preview', 0]] as const) {
-      const { id } = await create(template, purpose); expect(id, template).toBeTruthy();
+    for (const [template, slug, details] of [['hero_reveal', 'hero-reveal', 2], ['detail_shorts', 'detail-shorts', 3], ['gallery_walk', 'gallery-walk', 2], ['assembly_preview', 'assembly-preview', 0]] as const) {
+      const { id } = await create(template); expect(id, template).toBeTruthy();
       const [row] = await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id!));
       expect(row!.template).toBe(template); expect(row!.mode).toBe('quick');
       const s = (await load('studio-media-project-quick', id!, who.a)).data.snapshot as ProjectSnapshot;
@@ -103,10 +103,10 @@ describe.skipIf(!url)('director templates make real projects', () => {
     }
   });
 
-  it('refuses a template of another purpose and an unknown one; the plain purpose still works', async () => {
-    expect(await create('assembly_preview', 'showcase')).toMatchObject({ error: 'That template isn’t available for this purpose.' });
-    expect(await create('nope', 'showcase')).toMatchObject({ error: 'That template isn’t available for this purpose.' });
-    const { id } = await create(undefined, 'showcase');
+  it('refuses an unknown template; no template means Cinematic Reveal', async () => {
+    expect(await create('nope')).toMatchObject({ error: 'That template isn’t available.' });
+    expect(await create('showcase')).toMatchObject({ error: 'That template isn’t available.' }); // a purpose is not a template
+    const { id } = await create(undefined);
     const [row] = await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id!));
     expect(row!.template).toBe('cinematic_reveal');
     expect(((await load('studio-media-project-quick', id!, who.a)).data.snapshot as ProjectSnapshot).direction).toBeUndefined();

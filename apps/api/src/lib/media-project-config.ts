@@ -1,14 +1,13 @@
 // Media Lab v2 프로젝트의 고정값 · 입력 정리 (slice 1, DB 없이 — 웹도 이 파일을 읽는다)
-// 목적(Purpose)이 시작 템플릿을 정한다. 템플릿 내용(장면)은 다음 단계(Quick Create)에서 만든다 — 지금은 slug와 이름만 저장한다
+// 새 프로젝트는 템플릿 하나로 시작한다 (기본 Cinematic Reveal, 템플릿 화면에서 골라 오면 그것). 바꾸는 곳은 편집기 갤러리다 — DB에는 slug만 저장한다
 // 값은 packages/db 스키마의 CHECK와 같다 (웹 번들에 DB 패키지를 넣지 않으려고 여기 다시 적는다)
 export const PROJECT_ASPECTS = ['9:16', '16:9', '1:1', '4:5'] as const;
 export type MediaProjectAspect = (typeof PROJECT_ASPECTS)[number];
 export type MediaProjectStatus = 'draft' | 'ready' | 'archived';
 export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 
-export const PURPOSES = ['showcase', 'build', 'instructions', 'technical', 'blank'] as const;
-export type MediaPurpose = (typeof PURPOSES)[number];
-/** 목적 → 시작 템플릿 (PRD ML-009의 4종 + 빈 프로젝트) */
+type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
+/** 목적(템플릿의 종류) → 템플릿 (PRD ML-009의 4종 + 빈 프로젝트) */
 export const TEMPLATES: Record<MediaPurpose, { slug: string; name: string }> = {
   showcase: { slug: 'cinematic_reveal', name: 'Cinematic Reveal' },
   build: { slug: 'satisfying_build', name: 'Satisfying Build' },
@@ -16,13 +15,15 @@ export const TEMPLATES: Record<MediaPurpose, { slug: string; name: string }> = {
   technical: { slug: 'technical_showcase_light', name: 'Technical Showcase Light' },
   blank: { slug: 'blank', name: 'Blank' },
 };
-/** 디렉터 레시피 템플릿 (영상 연출 3.2 — media-scene/director): 목적 고르기와 따로, 템플릿 화면의 "Use this template"으로 고른다 */
+/** 디렉터 레시피 템플릿 (영상 연출 3.2 — media-scene/director): 템플릿 화면의 "Use this template"으로 고른다 */
 export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
   hero_reveal: { purpose: 'showcase', name: 'Hero Reveal' },
   detail_shorts: { purpose: 'showcase', name: 'Detail Shorts' },
   gallery_walk: { purpose: 'showcase', name: 'Gallery Walk' },
   assembly_preview: { purpose: 'build', name: 'Assembly Preview' },
 };
+/** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
+export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
 export const templateOf = (slug: string) => {
   const p = (Object.keys(TEMPLATES) as MediaPurpose[]).find((k) => TEMPLATES[k].slug === slug);
   if (p) return { purpose: p, ...TEMPLATES[p] };
@@ -113,7 +114,8 @@ export function convertSteps(stage: string | null, pct: number): { label: string
 }
 
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
-export const isPurpose = (v: unknown): v is MediaPurpose => typeof v === 'string' && (PURPOSES as readonly string[]).includes(v);
+/** 만들 수 있는 템플릿 slug (기본 네 가지 · 빈 프로젝트 · 디렉터 레시피) */
+export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
 
 /** 이름: 앞뒤 공백 · 줄바꿈 · 제어 문자(NUL은 DB가 받지 않는다)를 정리하고 길이를 본다. 쓸 수 없으면 null */
 export function cleanTitle(v: unknown): string | null {
@@ -130,8 +132,8 @@ export function copyTitle(title: string, suffix?: unknown): string {
 }
 
 /** brandId: 마지막 단계의 "Use brand" (내 브랜드 프리셋, 고르지 않으면 없음) */
-export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; purpose: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown;
-  /** 디렉터 템플릿 (DIRECTOR_TEMPLATES의 slug, 고른 목적과 같은 것만). 없으면 목적의 기본 템플릿 */
+export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown;
+  /** 시작 템플릿 (TEMPLATES · DIRECTOR_TEMPLATES의 slug). 없으면 DEFAULT_TEMPLATE */
   template?: unknown };
 export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -144,16 +146,15 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (r.source === 'work' && !workId) return { error: 'Choose a work.' };
   const sampleId = r.source === 'sample' ? (typeof r.sampleId === 'string' && UUID.test(r.sampleId) ? r.sampleId : null) : null;
   if (r.source === 'sample' && !sampleId) return { error: 'Choose a sample.' };
-  if (!isPurpose(r.purpose)) return { error: 'Choose what the video is for.' };
   if (!isProjectAspect(r.aspect)) return { error: 'Choose an aspect ratio.' };
   if (typeof r.duration !== 'number' || !(PROJECT_DURATIONS as readonly number[]).includes(r.duration)) return { error: 'Choose a length.' };
   const title = cleanTitle(r.title);
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
   if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
   const brandId = typeof r.brandId === 'string' ? r.brandId : null;
-  const pick = typeof r.template === 'string' && Object.hasOwn(DIRECTOR_TEMPLATES, r.template) && DIRECTOR_TEMPLATES[r.template]!.purpose === r.purpose ? r.template : null;
-  if (r.template != null && !pick) return { error: 'That template isn’t available for this purpose.' };
-  return { ok: true, input: { source: r.source, workId, sampleId, template: pick ?? TEMPLATES[r.purpose].slug, aspect: r.aspect, durationS: r.duration, title, brandId } };
+  const template = r.template == null ? DEFAULT_TEMPLATE : isTemplateSlug(r.template) ? r.template : null;
+  if (!template) return { error: 'That template isn’t available.' };
+  return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;

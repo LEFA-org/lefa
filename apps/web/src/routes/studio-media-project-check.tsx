@@ -1,5 +1,5 @@
 // Media Lab v2 · 파일 확인 (D4 MLS03a 변환 중 · MLS03b 경고 · MLS03c 실패). 고정한 모델 버전의 실제 변환 상태를 읽는다 — 숫자는 변환 결과에 있을 때만 보인다(지어내지 않는다).
-// 경고(그려지지 않는 부품 · 조립 단계 없음 · 큰 모델)는 계속 갈 수 있고, 실패(파일을 못 읽음)는 막는다. 변환 중이면 다시 읽는다 — 3초에서 시작해 15초까지 늘리고,
+// 경고(그려지지 않는 부품 · 조립 단계 없음 · 큰 모델)는 계속 갈 수 있고, 실패(파일을 못 읽음)는 막는다. 새 프로젝트에서 왔으면(?auto=1) 변환이 끝나고 알릴 것이 없을 때 저절로 편집기로 넘어간다 — 알릴 것이 있으면 Continue. 변환 중이면 다시 읽는다 — 3초에서 시작해 15초까지 늘리고,
 // 탭이 가려져 있으면 쉬고, 화면을 떠나면 멈춘다. 워커가 바빠 아직 시작하지 않았으면(waiting) 그렇다고 말한다. 주인만, MEDIA_LAB_V2가 꺼져 있으면 404
 import { AlertTriangle, ArrowRight, Box, CheckCircle2, Circle, FileX2, Image as ImageIcon, Info, Loader2, Music, Video, XCircle } from 'lucide-react';
 import { useEffect, useState, useTransition } from 'react';
@@ -12,7 +12,7 @@ import { assetName } from '@/components/media/MyMedia';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
-import { useRouter } from '@/lib/navigation';
+import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Alert, Button, Dialog, useToast } from '@/ui';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { CHECK_POLL, convertSteps, slowConversion } from '@api/lib/media-project-config';
@@ -27,7 +27,7 @@ export const meta = () => studioTitle('Checking your files');
 
 export default function MediaProjectCheck() {
   const { project: p, facts } = useLoaderData<typeof clientLoader>();
-  const t = useT(); const router = useRouter();
+  const t = useT(); const router = useRouter(); const auto = useSearchParams().get('auto') === '1';
   const m = p.model; const state = m?.state ?? null;
   // 변환 중이면 다시 읽는다: 간격을 조금씩 늘리고(느린 워커에 요청을 쌓지 않게), 탭이 가려져 있으면 쉬었다가 돌아오면 바로. 떠나면(언마운트) 멈춘다
   useEffect(() => {
@@ -48,6 +48,10 @@ export default function MediaProjectCheck() {
   const notes = state === 'ready' ? (m!.unmatched && m!.unmatched.undrawn > 0 ? 1 : 0) + (m!.steps === false ? 1 : 0) + (large ? 1 : 0) : 0;
   const blocked = state === 'failed' || state === 'missing' || (!m && !p.assets.some((a) => a.status === 'ready' && a.kind !== 'audio'));
   const overview = `/studio/media/projects/${p.id}`;
+  const editor = `${overview}/edit`;
+  // 새 프로젝트에서 왔고 다 읽었고 알릴 것이 없으면 편집기로 (replace — 뒤로 가기가 이 화면으로 되돌아오지 않게)
+  const goOn = auto && state === 'ready' && notes === 0 && failedFiles.length === 0;
+  useEffect(() => { if (goOn) router.replace(editor); }, [goOn, editor, router]);
   const uploaded = !!m?.uploaded;
   // 올린 파일의 변환을 창작자가 멈췄다 (S-1) — 실패와 다른 말로
   const cancelled = state === 'failed' && uploaded && m!.failureStep === 'cancelled';
@@ -131,7 +135,7 @@ export default function MediaProjectCheck() {
             <LinkButton href="/studio/media">{t('Back')}</LinkButton>
             <LinkButton href="/studio/media/new?source=upload" variant="primary">{t('Try another file')}</LinkButton>
           </> : <LinkButton href="/studio/media/new">{t('Use another file')}</LinkButton>}
-          {!blocked && <LinkButton href={overview} variant="primary" icon={<ArrowRight size={16} />}>{t('Continue')}</LinkButton>}
+          {!blocked && <LinkButton href={editor} variant="primary" icon={<ArrowRight size={16} />}>{t('Continue')}</LinkButton>}
           {blocked && !(state === 'failed' && uploaded) && <LinkButton href={overview}>{t('Go to the project')}</LinkButton>}
         </span>
       </div>

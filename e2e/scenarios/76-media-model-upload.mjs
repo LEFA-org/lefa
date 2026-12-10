@@ -58,26 +58,20 @@ export default {
     await axe(p, 'dark /studio/media/new (upload)');
     await shot(p, 'source');
 
-    // 2. Purpose → Setup, Back을 오가도 고른 것이 남는다
+    // 2. Setup (목적 · 로고 · 템플릿 고르기 없음), Back을 오가도 고른 것이 남는다
     await cont.click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
-    expect(await p.getByLabel('Project name').inputValue() === `${name} · Showcase`, `the name is not taken from the file: ${await p.getByLabel('Project name').inputValue()}`);
-    await p.getByRole('button', { name: 'Back' }).first().click(); await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
+    expect(await p.getByLabel('Project name').inputValue() === name, `the name is not taken from the file: ${await p.getByLabel('Project name').inputValue()}`);
     await p.getByRole('button', { name: 'Back' }).first().click(); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isChecked(), 'Upload a model was forgotten after Back');
     expect(await p.locator('.lf-mwiz__files').getByText(`${name}.ldr`).count() === 1, 'the chosen file was forgotten after Back');
-    await p.getByRole('button', { name: 'Continue' }).click();
-    expect(await p.getByRole('radio', { name: /^Showcase/ }).isChecked(), 'Showcase was forgotten after Back');
     await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `${name} · Reel`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check\?auto=1$/, { timeout: 30000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
 
@@ -91,12 +85,17 @@ export default {
       await axe(p, 'dark check (converting)');
       await shot(p, 'converting');
     }
-    await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 120000 });
+    // 다 읽고 알릴 것이 없으면 저절로 편집기로 (replace), 알릴 것이 있으면 이 화면에서 Continue
+    const where = await Promise.race([p.waitForURL(new RegExp(`${project}/edit$`), { timeout: 120000 }).then(() => 'edit'), h1(p).filter({ hasText: /Your model is ready, with/ }).waitFor({ timeout: 120000 }).then(() => 'notes')]);
+    if (where === 'notes') await p.getByRole('link', { name: 'Continue' }).click();
+    await p.waitForURL(new RegExp(`${project}/edit$`));
+    await p.goto(`${base}${project}/check`); // 주소로 열면 저절로 넘어가지 않는다
+    await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
     const found = await p.locator('#mc-found').locator('..').innerText();
     expect(/Model read: [\d,]+ parts/.test(found), `no parts count: ${found}`);
     await axe(p, 'dark check (ready)');
     await shot(p, 'check');
-    await p.getByRole('link', { name: 'Continue' }).click(); await p.waitForURL(new RegExp(`${project}$`));
+    await p.goto(`${base}${project}`);
 
     // 4. 개요 → Quick Create (모델을 불러온다) → Advanced 편집기
     await h1(p).filter({ hasText: title }).waitFor();
@@ -167,9 +166,9 @@ export default {
     await p.goto(`${base}/studio/media/new?source=upload`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isChecked(), '?source=upload does not pick Upload a model');
     await input(p).setInputFiles(broken);
-    await p.getByRole('button', { name: 'Continue' }).click(); await p.getByRole('button', { name: 'Continue' }).click();
+    await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check\?auto=1$/, { timeout: 30000 });
     const badId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     await h1(p).filter({ hasText: 'We couldn’t read this file' }).waitFor({ timeout: 120000 });
     const what = await p.locator('#mc-found').locator('..').innerText();

@@ -72,9 +72,7 @@ export const mediaW1b: Catalog = {
   'Outside the safe zone. Some apps may cover it.': '안전 영역 밖이에요. 일부 앱이 가릴 수 있어요.',
   'Move inside': '안으로 옮기기',
   // 새 프로젝트 로고
-  'Logo (optional)': '로고 (선택)',
   'Choose a logo': '로고 고르기',
-  'A PNG with a see-through background works best. Up to {mb} MB. It shows in the last scene.': '배경이 투명한 PNG가 가장 잘 어울려요. {mb} MB까지예요. 마지막 장면에 보여요.',
   // Quick "+"
   'Some files were added to the project but not to the video. It’s at its length limit.': '일부 파일은 프로젝트에만 더해지고 영상에는 들어가지 않았어요. 영상이 길이 한도에 닿았어요.',
   // 내보내기 확인 · 영상 클립

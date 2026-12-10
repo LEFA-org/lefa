@@ -32,7 +32,7 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
     const res = await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
-  const create = async (as: Who, purpose = 'showcase') => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose, aspect: '9:16', duration: 20, title: 'Quick reel' }], as)).data as { id: string };
+  const create = async (as: Who) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Quick reel' }], as)).data as { id: string };
   const save = (id: string, s: unknown, rev: number, as: Who = who.a) => rpc('media-project-save', 'saveMediaProjectSnapshot', [id, s, rev], as);
 
   beforeAll(async () => {

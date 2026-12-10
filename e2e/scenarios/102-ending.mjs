@@ -86,15 +86,13 @@ export default {
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Ending ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const quickUrl = `${base}/studio/media/projects/${id}/quick`;
     const openQuick = async (page = p) => {
@@ -162,15 +160,13 @@ export default {
     await p.getByTestId('mv2-model-input').setInputFiles(flat);
     await p.locator('.lf-mwiz__files').getByText(`E2E No Steps ${RUN}.ldr`).waitFor();
     await p.getByRole('button', { name: 'Continue' }).click();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const flatTitle = `E2E No Steps ${RUN} · Reel`;
     await p.getByLabel('Project name').fill(flatTitle);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check\?auto=1$/, { timeout: 30000 }); // 올린 모델 파일은 파일 확인에서 변환을 본다 (단계 없음 메모가 있어 편집기로 저절로 가지 않는다)
     const flatId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 120000 });
     await p.goto(`${base}/studio/media/projects/${flatId}/quick`); await h1(p).filter({ hasText: flatTitle }).waitFor();

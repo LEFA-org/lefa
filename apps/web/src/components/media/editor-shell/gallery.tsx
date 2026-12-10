@@ -108,7 +108,6 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
   const { t, s, p, pick } = sh;
   const converting = p.model?.state === 'converting';
   const memo = templateMemo(s);
-  let tabbed = false; // Tab은 고른 카드부터 (고른 것이 없으면 첫 카드). 그 뒤는 방향키
   return (
     <div role="radiogroup" aria-label={t('Templates')} className="lf-c5-gal" onKeyDown={galleryKey}>
       {MEDIA_TEMPLATES.map((tpl) => {
@@ -119,7 +118,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
         const why = `lf-c5-why-${tpl.slug}`;
         return (
           <button key={tpl.slug} type="button" role="radio" aria-checked={on} aria-disabled={locked || undefined} aria-describedby={locked ? why : undefined}
-            tabIndex={on || (!tabbed && !s.templateSlug) ? (tabbed = true, 0) : -1}
+            tabIndex={on ? 0 : -1} // Tab은 고른 카드부터, 그 뒤는 방향키
             className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-testid={`tpl-card-${tpl.slug}`}
             onClick={() => { if (!locked) pick(tpl.slug); }}
             onKeyDown={galleryKey}>
@@ -136,6 +135,16 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
           </button>
         );
       })}
+      {/* 새 프로젝트는 템플릿을 묻지 않으니 빈 프로젝트로 가는 길은 여기다 (한 장면만 남는다 — 글 · 음악 · 사진은 그대로) */}
+      <button type="button" role="radio" aria-checked={!s.templateSlug} tabIndex={!s.templateSlug ? 0 : -1} className="lf-c5-card" data-slug="blank" data-testid="tpl-card-blank"
+        onClick={() => pick('blank')} onKeyDown={galleryKey}>
+        <span className="lf-c5-card__shot" data-state="blank"><span className="lf-c5-card__ghost" aria-hidden><Box size={20} /></span></span>
+        <span className="lf-c5-card__body">
+          <b className="lf-c5-card__name">{t('Blank')}</b>
+          <span className="lf-c5-card__desc">{t('Start empty')}</span>
+        </span>
+        {!s.templateSlug && <span className="lf-c5-card__check" aria-hidden>✓</span>}
+      </button>
     </div>
   );
 }

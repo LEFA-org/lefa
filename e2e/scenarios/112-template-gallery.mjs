@@ -35,16 +35,13 @@ export default {
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Gallery ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 30000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `${base}/studio/media/projects/${id}`;
     await p.goto(`${project}/edit`);
@@ -90,6 +87,18 @@ export default {
     await p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' }).getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
 
+    // 4b. 새 프로젝트는 템플릿을 묻지 않는다 — 빈 프로젝트로 가는 길은 갤러리의 Blank 카드: 바로 적용되고 Undo가 되돌린다
+    await card(p, 'blank').scrollIntoViewIfNeeded();
+    expect(await card(p, 'blank').getAttribute('aria-checked') === 'false', 'the Blank card is marked while a template is chosen');
+    await card(p, 'blank').click({ timeout: 10000 });
+    const blankToast = p.locator('.ult-toast').filter({ hasText: 'Started again from one plain scene' });
+    await blankToast.waitFor();
+    expect(await card(p, 'blank').getAttribute('aria-checked') === 'true' && await slugOf(p) === 'false', 'the Blank card is not the chosen one after applying it');
+    await blankToast.getByRole('button', { name: 'Undo' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
+    expect(await slugOf(p) === 'true' && await card(p, 'blank').getAttribute('aria-checked') === 'false', 'undo did not bring Cinematic Reveal back from Blank');
+    await saved(p);
+
     // 5. 단계 없는 파일 (올린 모델): Assembly Preview는 잠기고 이유 한 줄("This file has 0 steps."까지)이 읽힌다. 눌러도 조용히 다른 템플릿이 되지 않는다
     const noSteps = `${artifacts}/112-nosteps.ldr`;
     const raw = await import('node:fs/promises').then((fs) => fs.readFile(model, 'utf8'));
@@ -100,16 +109,13 @@ export default {
     await p.getByRole('radio', { name: /Upload a model/ }).check({ force: true });
     await p.getByTestId('mv2-model-input').setInputFiles(upFile);
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title2 = `E2E NoSteps ${RUN} · Reel`;
     await p.getByLabel('Project name').fill(title2);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 30000 });
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check\?auto=1$/, { timeout: 30000 });
     const id2 = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     await p.goto(`${base}/studio/media/projects/${id2}/edit`);
     await p.getByTestId('tpl-card-assembly-preview').waitFor();
@@ -133,7 +139,7 @@ export default {
       await p.reload(); await h1(p).filter({ hasText: title2 }).waitFor({ timeout: 15000 });
       await gal.getByRole('radio', { name: /Cinematic Reveal/ }).waitFor();
       expect(await p.getByText('Your model is still converting. You can pick a template now.').count() === 1, 'no converting note while the model is converting');
-      const st = await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card__shot')].map((s) => s.dataset.state));
+      const st = await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card:not([data-slug="blank"]) .lf-c5-card__shot')].map((s) => s.dataset.state));
       expect(st.every((x) => x === 'empty' || x === 'idle' || x === 'pending'), `the converting gallery renders real pictures: ${st.join(', ')}`);
       expect((await card(p, 'satisfying-build').innerText()).includes('Render comes when your model is ready.'), 'no placeholder note on the cards while converting');
       await card(p, 'gallery-walk').scrollIntoViewIfNeeded();

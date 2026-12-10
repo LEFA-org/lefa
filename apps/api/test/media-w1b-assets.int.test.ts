@@ -40,8 +40,8 @@ describe.skipIf(!url)('media lab v2 · assets after creation, video scenes, logo
   const png = (name = 'photo.png') => new File([PNG], name, { type: 'image/png' });
   const mp4 = (name = 'clip.mp4') => new File([MP4], name, { type: 'video/mp4' });
   const webm = (name = 'clip.webm') => new File([WEBM], name, { type: 'video/webm' });
-  const blankProject = async (as: Who = who.a, purpose = 'blank') => {
-    const r = await form('createMediaProject', [{ source: 'photos', purpose, aspect: '9:16', duration: 10, title: `W1B ${purpose}` }, 'FORM'], [['files', png('first.png')]], as);
+  const blankProject = async (as: Who = who.a, template = 'blank') => {
+    const r = await form('createMediaProject', [{ source: 'photos', template, aspect: '9:16', duration: 10, title: `W1B ${template}` }, 'FORM'], [['files', png('first.png')]], as);
     expect(r).toMatchObject({ ok: true }); return r.id as string;
   };
 
@@ -96,8 +96,8 @@ describe.skipIf(!url)('media lab v2 · assets after creation, video scenes, logo
   });
 
   it('a project with only videos opens with video scenes, not an empty one (blank and template)', async () => {
-    for (const purpose of ['blank', 'showcase']) {
-      const r = await form('createMediaProject', [{ source: 'photos', purpose, aspect: '9:16', duration: 10, title: `Videos ${purpose}` }, 'FORM'], [['files', mp4('only.mp4')]], who.a);
+    for (const template of ['blank', 'cinematic_reveal']) {
+      const r = await form('createMediaProject', [{ source: 'photos', template, aspect: '9:16', duration: 10, title: `Videos ${template}` }, 'FORM'], [['files', mp4('only.mp4')]], who.a);
       expect(r).toMatchObject({ ok: true });
       const ed = await load('studio-media-project-edit', r.id, who.a, '/edit');
       const videoId = ed.project.assets[0].id;
@@ -143,7 +143,7 @@ describe.skipIf(!url)('media lab v2 · assets after creation, video scenes, logo
   });
 
   it('logo: at creation (any source), uploaded later with role=logo, or picked from the photos — one at a time', async () => {
-    const r = await form('createMediaProject', [{ source: 'photos', purpose: 'build', aspect: '1:1', duration: 10, title: 'With logo' }, 'FORM'],
+    const r = await form('createMediaProject', [{ source: 'photos', template: 'satisfying_build', aspect: '1:1', duration: 10, title: 'With logo' }, 'FORM'],
       [['files', mp4('clip.mp4')], ['logo', png('logo.png')]], who.a);
     expect(r).toMatchObject({ ok: true, warnings: [] });
     const ed = await load('studio-media-project-edit', r.id, who.a, '/edit');
@@ -171,7 +171,7 @@ describe.skipIf(!url)('media lab v2 · assets after creation, video scenes, logo
     p = await load('studio-media-project', r.id, who.a);
     expect(p.project.assets.some((a: { role: string | null }) => a.role === 'logo')).toBe(false);
     // 로고로 쓰지 못하는 파일은 프로젝트는 만들고 이유를 알린다
-    const bad = await form('createMediaProject', [{ source: 'photos', purpose: 'blank', aspect: '1:1', duration: 10, title: 'Bad logo' }, 'FORM'],
+    const bad = await form('createMediaProject', [{ source: 'photos', template: 'blank', aspect: '1:1', duration: 10, title: 'Bad logo' }, 'FORM'],
       [['files', png()], ['logo', new File([MP4], 'logo.mp4', { type: 'video/mp4' })]], who.a);
     expect(bad).toMatchObject({ ok: true, warnings: ['logo.mp4 isn’t a JPEG, PNG, WebP or GIF image.'] });
   });

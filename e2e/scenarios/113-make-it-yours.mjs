@@ -45,13 +45,12 @@ export default {
     await p.waitForURL(/\/studio\/media\/new\?template=hero-reveal/);
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Makeit ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `${base}/studio/media/projects/${id}`;
     await p.goto(`${project}/edit`);

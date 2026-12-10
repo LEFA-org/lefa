@@ -286,14 +286,14 @@ describe.skipIf(!url)('media lab', () => {
     try {
       expect(await pick()).toMatchObject({ title: 'Voltron', credit: 'Model: Orion Pobursky · CC BY 2.0' });
       const mp = await import('../src/lib/media-projects'); const ex = await import('../src/lib/media-export-jobs');
-      const made = await mp.createProject(who.b.id, { source: 'sample', sampleId: proj.sample, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'From the sample' });
+      const made = await mp.createProject(who.b.id, { source: 'sample', sampleId: proj.sample, aspect: '9:16', duration: 10, title: 'From the sample' });
       if (!('ok' in made) || !made.ok) throw new Error(JSON.stringify(made));
       expect((await mp.getProject(who.b.id, made.id))!.model).toMatchObject({ sample: true, credit: 'Model: Orion Pobursky · CC BY 2.0' });
       const src = (await ex.exportSource(who.b.id, made.id))!;
       expect(src.assets.filter((a) => a.kind === 'model')).toEqual([expect.objectContaining({ credit: 'Model: Orion Pobursky · CC BY 2.0' })]);
       // 내 작품으로 시작한 프로젝트는 제목이 같아도 표기가 없다
       await db.update(t.projects).set({ title: 'Voltron' }).where(o.eq(t.projects.id, proj.bModel));
-      const own = await mp.createProject(who.b.id, { source: 'work', workId: proj.bModel, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'My own' });
+      const own = await mp.createProject(who.b.id, { source: 'work', workId: proj.bModel, aspect: '9:16', duration: 10, title: 'My own' });
       if (!('ok' in own) || !own.ok) throw new Error(JSON.stringify(own));
       expect((await mp.getProject(who.b.id, own.id))!.model).toMatchObject({ sample: false, credit: null });
     } finally {

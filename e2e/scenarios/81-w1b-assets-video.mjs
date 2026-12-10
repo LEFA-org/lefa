@@ -1,5 +1,5 @@
 // Media Lab v2 · W1B (ML-004 · ML-020 · N4.4d · N4.5a · N4.5d · J-02): 사진 · 동영상만으로 MP4까지.
-// 새 계정 → 브라우저가 그린 2초 WebM(빨간 바탕에 움직이는 흰 칸) · 초록 로고 PNG · 파란 사진 PNG → 새 프로젝트(영상 하나 + 로고, Showcase · 9:16 · 10 s) →
+// 새 계정 → 브라우저가 그린 2초 WebM(빨간 바탕에 움직이는 흰 칸) · 초록 로고 PNG · 파란 사진 PNG → 새 프로젝트(영상 하나, 9:16 · 10 s) → 개요 "Add a logo" →
 // 개요 "Add files"(진행 막대 → 목록) → 편집기: 모든 장면이 영상(빈 장면 없음) · 스크럽하면 video 요소가 그 시각으로 · Scene 패널 Fit · 자르기 · 멈춤 ·
 // Media 서랍 Upload · 안 쓰는 파일 빼기 · Elements(템플릿 로고 · 도형 더하기 · 자리 · 빼기) → Quick "+"(끝에 사진 장면) →
 // 스틸 PNG(영상 위에 로고가 오른쪽 위) · 영상(MP4/WebM, 한 장면이 빨갛다) · axe(다크, 심각 · 치명 0)
@@ -18,7 +18,8 @@ export default {
     const sqlRun = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/81-${n}.png` }); };
     const a11y = [];
-    const settle = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    // 끝없이 도는 자리 표시(갤러리 카드의 pulse)는 기다리지 않는다 — 전환이 끝나기만 보면 된다
+    const settle = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
     const axe = async (page, label) => {
       await settle(page);
       const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -59,22 +60,23 @@ export default {
       const png = (name, which) => ({ name, mimeType: 'image/png', buffer: Buffer.from(made[which]) });
       expect(made.webm.length > 1000, `the recorded WebM is only ${made.webm.length} bytes`);
 
-      // 1. 새 프로젝트: 동영상 하나 + 로고 · Showcase · 9:16 · 10 s
+      // 1. 새 프로젝트: 동영상 하나 · 9:16 · 10 s → 바로 편집기 → 개요에서 로고
       await q.goto(`${base}/studio/media/new?source=photos`);
       await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(webm('turn.webm'));
       await q.getByRole('button', { name: 'Continue' }).click();
-      await q.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-      await q.getByRole('button', { name: 'Continue' }).click();
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
-      await q.getByTestId('wizard-logo-input').setInputFiles(png('logo.png', 'logo'));
-      await q.getByTestId('wizard-logo').getByText('logo.png').waitFor();
+      expect(await q.getByTestId('wizard-logo').count() === 0, 'the new project screen still asks for a logo'); // 로고는 만든 뒤 개요의 "Add a logo"로
       await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
       await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       await q.getByLabel('Project name').fill(`W1B video only ${stamp}`);
       await q.getByRole('button', { name: 'Create project' }).click();
-      await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+      await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
       const id = /projects\/([0-9a-f-]{36})/.exec(q.url())[1]; const project = `/studio/media/projects/${id}`;
+      await q.goto(`${base}${project}`); await q.getByTestId('project-files').waitFor();
+      await q.getByTestId('project-add-logo-input').setInputFiles(png('logo.png', 'logo'));
+      await uploaded(q);
+      await q.getByTestId('project-files').getByText('logo.png').waitFor();
 
       // 2. 편집기: 장면이 모두 영상(빈 장면 없음), 스크럽하면 video 요소가 그 시각으로
       await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });

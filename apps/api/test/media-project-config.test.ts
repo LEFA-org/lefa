@@ -2,20 +2,24 @@
 import { describe, expect, it } from 'vitest';
 import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERROR, SLOW_CONVERSION_MS, TITLE_MAX, cleanCreate, cleanTitle, convertSteps, copyTitle, modelContentError, modelFileError, modelTitle, slowConversion, templateOf } from '../src/lib/media-project-config';
 
-const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Reel' };
+const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', aspect: '9:16', duration: 20, title: 'Reel' };
 describe('media project input', () => {
-  it('keeps only known values and picks the template from the purpose', () => {
+  it('keeps only known values and starts from Cinematic Reveal unless a known template is given', () => {
     expect(cleanCreate(base)).toEqual({ ok: true, input: { source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
     // "Use brand" (ML-105): 프리셋 id만 (없으면 null, 모양이 틀리면 거절)
     expect(cleanCreate({ ...base, brandId: base.workId })).toMatchObject({ ok: true, input: { brandId: base.workId } });
     expect(cleanCreate({ ...base, brandId: 'abc' })).toHaveProperty('error');
-    expect(cleanCreate({ ...base, purpose: 'technical', aspect: '4:5', duration: 30 })).toMatchObject({ ok: true, input: { template: 'technical_showcase_light', aspect: '4:5', durationS: 30 } });
+    expect(cleanCreate({ ...base, aspect: '4:5', duration: 30 })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal', aspect: '4:5', durationS: 30 } });
+    // 템플릿은 slug로 바로 (기본 넷 · 빈 프로젝트 · 디렉터 레시피). 목적(purpose)은 더 이상 받지 않는다
+    for (const template of ['satisfying_build', 'instructions_promo_light', 'technical_showcase_light', 'blank', 'hero_reveal', 'assembly_preview'])
+      expect(cleanCreate({ ...base, template })).toMatchObject({ ok: true, input: { template } });
+    expect(cleanCreate({ ...base, template: null })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
     expect(cleanCreate({ ...base, source: 'photos', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'photos', workId: null } });
     // 모델 파일로 시작 (Upload a model) — 작품 id는 버린다 (파일은 서버가 따로 받는다)
     expect(cleanCreate({ ...base, source: 'upload', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'upload', workId: null, sampleId: null } });
   });
   it('refuses unknown or missing values instead of guessing', () => {
-    for (const bad of [{ source: 'nope' }, { workId: 'abc' }, { purpose: 'ad' }, { aspect: '3:2' }, { duration: 15 }, { duration: '20' }, { title: ' ' }, { title: 'x'.repeat(TITLE_MAX + 1) }, { source: 'sample' }])
+    for (const bad of [{ source: 'nope' }, { workId: 'abc' }, { template: 'ad' }, { template: 'showcase' }, { template: 3 }, { aspect: '3:2' }, { duration: 15 }, { duration: '20' }, { title: ' ' }, { title: 'x'.repeat(TITLE_MAX + 1) }, { source: 'sample' }])
       expect(cleanCreate({ ...base, ...bad })).toHaveProperty('error');
     expect(cleanCreate(null)).toHaveProperty('error');
   });

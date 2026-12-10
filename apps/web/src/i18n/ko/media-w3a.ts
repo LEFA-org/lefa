@@ -33,7 +33,6 @@ export const mediaW3a: Catalog = {
   // 새 프로젝트 "Use brand"
   'Use brand': '브랜드 쓰기', 'Make a brand preset': '브랜드 프리셋 만들기', 'Saved looks you can reuse across videos.': '여러 영상에 다시 쓸 수 있게 저장해 둔 모습이에요.',
   'Uses its colours, text style, logo and closing line. You can change them in the editor.': '이 프리셋의 색, 글자 모양, 로고, 끝맺는 말을 써요. 편집기에서 바꿀 수 있어요.',
-  'Uses its colours, text style and closing line. Your logo above is used instead of the brand logo.': '이 프리셋의 색, 글자 모양, 끝맺는 말을 써요. 로고는 브랜드 로고 대신 위에서 고른 로고를 써요.',
   // 편집기 · Quick "Apply brand"
   'Apply brand': '브랜드 적용', 'Applied {name}': '‘{name}’ 브랜드를 적용했어요', 'Apply {name}?': '‘{name}’ 브랜드를 적용할까요?',
   'Sets the colours, text style, logo and closing line. You can undo it.': '색, 글자 모양, 로고, 끝맺는 말을 한 번에 바꿔요. 되돌릴 수 있어요.',

@@ -143,3 +143,4 @@ Object.assign(ko, license);
 import { qaWording } from './ko/qa-wording';
 Object.assign(ko, qaWording);
 import { studioPublishState } from './ko/studio-publish-state'; Object.assign(ko, studioPublishState); // Studio › Publish 확인 목록(표지 선택)
+import { mediaFlow } from './ko/media-flow'; Object.assign(ko, mediaFlow); // Media Lab 새 프로젝트 흐름(목적 · 로고 단계 삭제)

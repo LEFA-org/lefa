@@ -44,7 +44,7 @@ describe.skipIf(!url)('media lab v2 · brand presets', () => {
   const mediaRow = async (id: string) => (await db.select().from(t.media).where(o.eq(t.media.id, id)))[0];
   const presetRow = async (id: string) => (await db.select().from(t.brandPresets).where(o.eq(t.brandPresets.id, id)))[0];
   const newProject = (as: Who, extra: Record<string, unknown> = {}, fields: [string, File | string][] = []) =>
-    form('media-projects', 'createMediaProject', [{ source: 'photos', purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Brand test', ...extra }, 'FORM'], [['files', png('first.png')], ...fields], as);
+    form('media-projects', 'createMediaProject', [{ source: 'photos', aspect: '9:16', duration: 10, title: 'Brand test', ...extra }, 'FORM'], [['files', png('first.png')], ...fields], as);
 
   beforeAll(async () => {
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-brand-'));

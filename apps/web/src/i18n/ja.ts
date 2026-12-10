@@ -141,3 +141,4 @@ Object.assign(ja, license);
 import { qaWording } from './ja/qa-wording';
 Object.assign(ja, qaWording);
 import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)
+import { mediaFlow } from './ja/media-flow'; Object.assign(ja, mediaFlow); // Media Lab 新規プロジェクトの流れ(目的・ロゴの手順を削除)
