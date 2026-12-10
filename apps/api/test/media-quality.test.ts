@@ -245,6 +245,21 @@ describe('frames sampled in the browser', () => {
     expect(modelEdges(px(8, 6, (x, y) => (x > 2 && x < 6 && y > 1 && y < 4 ? [9, 9, 9, 255] : [0, 0, 0, 0])), 8, 6)).toEqual([]);
     expect(modelEdges(px(8, 6, (x, y) => (x < 3 && y > 2 ? [9, 9, 9, 255] : [0, 0, 0, 0])), 8, 6)).toEqual(['bottom', 'left']);
   });
+
+  it('the soft floor shadow touching the border is not a cut-off model (E2E sample Voltron · Sample Car), but a model that really leaves the frame still is', () => {
+    const px = (w: number, h: number, f: (x: number, y: number) => [number, number, number, number]) => {
+      const a = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.set(f(x, y), (y * w + x) * 4); return a;
+    };
+    const shadow = Math.round(255 * 0.22); // 뷰어 바닥의 ShadowMaterial 불투명도
+    // 모델은 가운데, 그림자는 왼쪽 가장자리까지 번진다 (실제 표본에서 알파 56 · 5 ~ 56)
+    const withShadow = (x: number, y: number): [number, number, number, number] => (x > 3 && x < 6 && y > 1 && y < 4 ? [9, 9, 9, 255] : y === 4 && x < 4 ? [20, 20, 24, shadow] : [0, 0, 0, 0]);
+    expect(modelEdges(px(8, 6, withShadow), 8, 6)).toEqual([]);
+    expect(modelEdges(px(8, 6, withShadow), 8, 6, 24)).toEqual(['left']); // 예전 기준(24)은 이 그림자를 모델로 읽었다
+    // 안티앨리어싱으로 반쯤 걸친 가장자리 한 줄은 모델이다
+    expect(modelEdges(px(8, 6, (x, y) => (x === 0 && y > 1 && y < 4 ? [9, 9, 9, 255] : [0, 0, 0, 0])), 8, 6)).toEqual(['left']);
+    // 그림자만 있고 모델이 없는 프레임은 "모델 없음"
+    expect(modelEdges(px(8, 6, (_x, y) => (y === 4 ? [20, 20, 24, shadow] : [0, 0, 0, 0])), 8, 6)).toBeNull();
+  });
 });
 
 describe('score', () => {

@@ -141,3 +141,4 @@ Object.assign(ja, license);
 import { qaWording } from './ja/qa-wording';
 Object.assign(ja, qaWording);
 import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)
+import { mediaFraming } from './ja/media-framing'; Object.assign(ja, mediaFraming); // Media Lab 내보내기 안내문: 만드는 시간은 범위로
