@@ -8,6 +8,9 @@ import { MEDIA_TEMPLATES, resolveText, safeZoneEdges, sortedScenes, validateSnap
 import { mergeLegacyBrandOutro, migrateLegacyZone } from '../src/lib/media-scene/legacy-zone';
 import { withWorkLink, yieldedLinks } from '../src/lib/media-scene/ending';
 import { fixAllQuality, runQualityCheck } from '../src/lib/media-scene/quality';
+import { applyBrand } from '../src/lib/media-scene/brand';
+import { DEFAULT_BRAND, brandColor, validateBrandData } from '../src/lib/media-scene/brand-data';
+import { buildProjectFromTemplate, type MediaTemplateSlug } from '../src/lib/media-scene';
 
 // 읽을 때 서버가 넣는 공개 작품 주소까지 넣어 둔다 — 주소 줄(work-link)도 보이는 글자가 되어 점검 · 겹침이 그 줄까지 본다
 const RAW = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-9x16-snapshots.json.gz', import.meta.url))).toString()) as Record<string, ProjectSnapshot>;
@@ -111,5 +114,38 @@ describe('saved 9:16 projects made before the safe zone change', () => {
     const raw = FIXTURE['cinematic-reveal+brand']!;
     const edited = { ...raw, tracks: raw.tracks.map((t) => (t.id !== 'track-text-brand-outro' ? t : { ...t, clips: t.clips.map((c) => ({ ...c, text: { binding: 'custom' as const, content: 'Mine instead' } })) })) };
     expect(mergeLegacyBrandOutro(edited)).toBe(edited);
+  });
+
+  it('folding the old brand line keeps the brand look: same colour, weight and size as a brand applied now (three-colour brand)', () => {
+    const v = validateBrandData({ ...DEFAULT_BRAND, colors: ['#f2c94c', '#7cc4f2', '#e5674f'], titleWeight: 700, bodyWeight: 400, outro: 'Follow @mybricks', handle: '@mybricks' });
+    if (!v.ok) throw new Error('brand');
+    const brand = { presetId: null, name: 'Mine', data: v.data, logoAssetId: null };
+    for (const t of MEDIA_TEMPLATES) {
+      // 옛 저장본: main이 입히던 모양 — 끝맺는 말은 따로 줄, 48px · 굵기 700 · 브랜드의 세 번째 색
+      const old = { ...FIXTURE[`${t.slug}+brand`]!, brand };
+      const oldLine = old.tracks.find((x) => x.id === 'track-text-brand-outro')!.clips[0]!;
+      const oldStyle = { size: 48, weight: 700 as const, color: '#e5674f' };
+      const aged: ProjectSnapshot = { ...old, tracks: old.tracks.map((x) => (x.id !== 'track-text-brand-outro' ? x : { ...x, clips: [{ ...oldLine, textStyle: { ...oldLine.textStyle!, ...oldStyle } }] })) };
+      const merged = mergeLegacyBrandOutro(migrateLegacyZone(aged));
+      const line = texts(merged).find(({ t: tr }) => tr.id === 'track-text-cta')!.c;
+      const fresh = applyBrand(buildProjectFromTemplate(t.slug as MediaTemplateSlug, { aspect: '9:16', hasModel: true, modelAssetId: 'model', title: 'Gingerbread House', creator: 'Orion Pobursky', partCount: 1461, dimensions: { length: 38, width: 20, height: 26, unit: 'cm' }, hasBuildSteps: true }).snapshot, brand, 'unchanged');
+      if (!fresh.ok) throw new Error('apply');
+      const now = texts(fresh.snapshot).find(({ t: tr }) => tr.id === 'track-text-cta')!.c;
+      expect(line.text?.content, t.slug).toBe('Follow @mybricks');
+      expect(line.textStyle, t.slug).toMatchObject({ color: brandColor(v.data, 'outro'), weight: 700, size: now.textStyle!.size, align: now.textStyle!.align });
+      expect(line.textStyle, t.slug).toEqual(now.textStyle);
+      expect(mergeLegacyBrandOutro(merged), t.slug).toBe(merged); // 멱등
+    }
+  });
+
+  it('a project without a brand, or whose old line the person edited or whose own closing line wins, is not restyled', () => {
+    const plain = FIXTURE['cinematic-reveal']!;
+    expect(mergeLegacyBrandOutro(plain)).toBe(plain);
+    // 사람이 쓴 엔딩 문구가 있으면 옛 줄만 빼고 그 문구의 모양은 그대로
+    const raw = FIXTURE['cinematic-reveal+brand']!;
+    const typed = { ...raw, tracks: raw.tracks.map((x) => (x.id !== 'track-text-cta' ? x : { ...x, clips: x.clips.map((c) => ({ ...c, text: { binding: 'custom' as const, content: 'Mine' }, textStyle: { size: 36, weight: 500 as const, color: '#abcdef', align: 'left' as const } })) })) };
+    const merged = mergeLegacyBrandOutro(typed);
+    expect(texts(merged).find(({ t: tr }) => tr.id === 'track-text-cta')!.c.textStyle).toEqual({ size: 36, weight: 500, color: '#abcdef', align: 'left' });
+    expect(merged.tracks.some((x) => x.id === 'track-text-brand-outro')).toBe(false);
   });
 });

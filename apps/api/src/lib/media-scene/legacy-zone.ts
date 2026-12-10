@@ -4,8 +4,9 @@
 // 템플릿의 자리는 모두 안전영역의 위(세부) 또는 아래(제목 · 둘째 줄 · 주소 줄) 가장자리에서 센 거리라서 가장자리만큼 같이 옮기면 된다 (높이 · 글자 사이 간격은 그대로)
 import { MEDIA_CONFIG } from '../media-config';
 import { TITLE_CONFIG } from '../media-direction-config';
-import { BRAND_TRACKS } from './brand';
-import { endingLineOf, setEndingLine } from './closing-line';
+import { BRAND_TRACKS, brandStyle } from './brand';
+import { endingLineClip, endingLineOf, setEndingLine } from './closing-line';
+import { CTA_TRACK } from './ending';
 import type { Box, Clip, ProjectSnapshot } from './schema';
 import { SLOT_STYLE, textRulesOf } from './title-slot';
 import { safeZoneRect } from './text';
@@ -65,5 +66,10 @@ export function mergeLegacyBrandOutro(s: ProjectSnapshot): ProjectSnapshot {
   const without = { ...s, tracks: s.tracks.filter((x) => x !== t) };
   if (endingLineOf(without)) return without;
   const r = setEndingLine(without, outro);
-  return r.ok ? r.snapshot : s;
+  if (!r.ok) return s;
+  // 합친 줄은 브랜드가 둔 글이니 새로 입힐 때(applyBrand)와 같은 모양 — 옛 줄의 색 · 굵기가 이 줄에 이어진다 (그냥 글만 바꾸면 둘째 줄 모양이 된다)
+  const slot = endingLineClip(r.snapshot);
+  if (!slot || !slot.clip.textStyle || !s.brand) return r.snapshot;
+  const st = brandStyle(slot.clip.textStyle, s.brand.data, 'outro');
+  return { ...r.snapshot, tracks: r.snapshot.tracks.map((x) => (x.id !== CTA_TRACK ? x : { ...x, clips: x.clips.map((c) => (c === slot.clip ? { ...c, textStyle: st } : c)) })) };
 }
