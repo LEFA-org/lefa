@@ -173,7 +173,8 @@
   .lf-proj-hero .lf-carousel__prev, .lf-proj-hero .lf-carousel__next { display: none; }
   .lf-proj-mbar { display: flex; position: absolute; top: 0; left: 0; right: 0; z-index: 2; align-items: center; gap: 8px; padding: 12px 16px; background: linear-gradient(rgb(0 0 0 / .45), transparent); pointer-events: none; }
   .lf-proj-mbar > * { pointer-events: auto; }
-  .lf-proj-mbar .lf-overlay-btn { position: static; width: 36px; height: 36px; }
+  .lf-proj-mbar .lf-overlay-btn { position: static; width: 44px; height: 44px; }
+  .lf-proj-mbar .lf-overlay-btn::after { display: none; } /* 이 단추는 static이라 ::after가 엉뚱한 곳에 붙는다 — 칸 자체가 44 */
   .lf-proj-hero__actions .lf-proj-chip:not(.lf-proj-chip--light) { display: none; }
   .lf-proj-info { gap: 10px; }
   .lf-proj-info__title { font-size: 22px; line-height: 30px; }

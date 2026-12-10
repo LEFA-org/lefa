@@ -19,7 +19,7 @@ export function Header() {
         <div className="lf-header__bar">
           {/* 로고 옆에 메뉴(알약), 가운데 검색, 오른쪽에 구분선 · 계정 */}
           <div className="lf-header__left">
-            <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
+            <Link href="/explore" aria-label={t('Lefa home')} className="lf-logolink"><Logo /></Link>
             <nav className="lf-header__nav" aria-label={t('Main')}>
               <NavLink href="/explore" match="/explore">{t('Explore')}</NavLink>
               <NavLink href="/creators" match="/creators">{t('Creators')}</NavLink>
