@@ -1,0 +1,87 @@
+/* 누르는 곳 44px (휴대폰). 프로젝트 규칙: 누를 수 있는 칸이 44 × 44 이상 (WCAG 2.5.8의 24px보다 엄격).
+ * 휴대폰 = 아래 탭 막대가 나오는 폭(globals.css와 같은 760px). 데스크톱 모습은 그대로다.
+ *
+ * 방법은 세 가지다.
+ *  ① Ultima 컨트롤은 컴포넌트의 지역 변수(--_h · --_s)를 덮어 키운다 (Ultima는 고치지 않는다). Ultima의 [data-size] 규칙보다 이기도록 :root를 앞에 붙인다.
+ *  ② 따로 선 단추 · 링크 · 목록 줄은 칸 자체를 44로 키운다 (min-height).
+ *  ③ 눈에 보이는 크기가 그대로여야 하는 작은 것(칩 · 태그 · 글 줄 링크 · 카드 위 단추)은 ::after로 눈에 안 보이는 누름 칸만 44 × 44까지 넓힌다. 레이아웃은 안 바뀐다.
+ *     줄줄이 붙은 것은 ::after가 이웃과 겹쳐 짧아지므로 ②로 한다.
+ * 글 속 인라인 링크(문장 안의 Terms · Privacy)는 WCAG 예외라 키우지 않는다.
+ * 이 파일은 라우트·컴포넌트가 따로 불러오는 CSS(예: welcome.css)보다 늦게 오지 않을 수 있어, 모든 선택자 앞에 :root를 붙여 이긴다.
+ * 재는 법: e2e/lib.mjs의 findSmallTargets (122-mobile-sweep이 쓴다). */
+@media (max-width: 760px) {
+  :root { --lf-touch: 44px; --lf-touch-field: 46px; /* 입력 칸: 테두리 1px × 2를 더해 안쪽 input이 44가 되게 */ }
+
+  /* ── ① Ultima 컨트롤 */
+  :root .ult-button, :root .ult-button[data-size] { --_h: var(--lf-touch); }
+  :root .ult-icon-button, :root .ult-icon-button[data-size] { --_s: var(--lf-touch); }
+  :root .ult-input, :root .ult-input[data-size], :root .ult-select, :root .ult-select[data-size] { --_h: var(--lf-touch-field); }
+  :root .ult-tab { height: var(--lf-touch); min-width: var(--lf-touch); flex: none; }
+  :root .ult-segmented__item, :root .ult-segmented[data-size] .ult-segmented__item { height: var(--lf-touch); }
+  :root .ult-menu-item { height: var(--lf-touch); }
+  :root .ult-toggle, :root .ult-toggle[data-size] { --_h: var(--lf-touch); }
+  :root .ult-breadcrumb__item { display: inline-flex; align-items: center; justify-content: center; min-width: var(--lf-touch); flex: none; min-height: var(--lf-touch); } /* 이 줄은 overflow:hidden이라 ::after가 잘린다 */
+
+  :root .ult-tagfield { padding-block: 0; min-height: var(--lf-touch-field); }
+  :root .ult-tagfield__control { height: var(--lf-touch); } /* 입력 칸 안의 진짜 input */
+
+  /* ── ② 칸 자체를 키운다 */
+  :root .lf-logolink { display: inline-flex; align-items: center; padding: 12px; margin: -12px; } /* 로고 20px: 칸은 44, 자리는 그대로 */
+  :root .lf-iconlink { width: var(--lf-touch); height: var(--lf-touch); flex: none; }
+  :root .lf-setnav__item { min-height: var(--lf-touch); height: auto; }
+  :root .lf-sf__status { height: var(--lf-touch); }
+  :root .lf-composer--ghost { height: var(--lf-touch); }
+  :root .lf-studio-search { height: var(--lf-touch); }
+  :root .lf-mp__tool { width: var(--lf-touch); height: var(--lf-touch); }
+  :root .lf-pf-mhead__back, :root .lf-pf-mhead__eye { width: var(--lf-touch); height: var(--lf-touch); }
+  :root .lf-post__body, :root .lf-post__project { min-height: var(--lf-touch); }
+  :root .lf-ccard .lf-row > a.lf-grow { min-height: var(--lf-touch); display: flex; flex-direction: column; justify-content: center; }
+  :root .lf-studio__bar a.lf-row.lf-grow { min-height: var(--lf-touch); }
+  :root .lf-proj-logrow__thumb { height: var(--lf-touch); }
+  :root .lf-proj-logrow__title { display: block; line-height: var(--lf-touch); } /* overflow:hidden(말줄임)이라 ::after가 잘린다 */
+  :root .lf-pc__more, :root .lf-fw__link { min-height: var(--lf-touch); }
+  :root .lf-seg a { height: var(--lf-touch); }
+  :root .lf-proj-tabs a, :root .lf-cm-opstabs a { min-height: var(--lf-touch); min-width: var(--lf-touch); flex: none; align-items: center; justify-content: center; }
+  :root .lf-proj-tabs a { padding-block: 0; }
+  :root .lf-cm-opstabs a { display: inline-flex; padding-block: 0; }
+  :root .lf-fc-foot__links a { min-height: var(--lf-touch); padding-inline: 8px; margin-inline: -8px; min-width: var(--lf-touch); flex: none; justify-content: center; }
+  :root a.lf-caption, :root a.lf-row.lf-caption, :root nav.lf-caption > a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--lf-touch); min-width: var(--lf-touch); flex: none; }
+  :root .lf-post > a.lf-caption { display: flex; justify-content: flex-start; }
+  :root .lf-pc__chips { padding-block: 4px; } /* 가로로 미는 칩 줄: overflow가 ::after를 자르니 위아래로 자리를 둔다 */
+  :root .lf-studio__nav a, :root .lf-studio__footlink { height: var(--lf-touch); }
+  :root .lf-ctabs button { height: var(--lf-touch); min-width: var(--lf-touch); flex: none; }
+  :root .lf-partname { display: flex; align-items: center; min-height: var(--lf-touch); }
+  :root .lf-ptable__3d { width: var(--lf-touch); height: var(--lf-touch); }
+  :root .lf-pd__chip { min-height: var(--lf-touch); }
+  :root .lf-pd__seg button { min-height: var(--lf-touch); }
+  :root .lf-pd__select { min-height: var(--lf-touch); }
+  :root .lf-proj-tag { height: 36px; } /* 줄바꿈해 쌓여도(360px) 8px 간격 그대로 44 간격 */
+  :root .ult-textarea { min-height: var(--lf-touch); }
+  :root .lf-sheet__handle { height: var(--lf-touch); }
+  :root .lf-fchip { height: 36px; }
+  :root :is(nav.lf-mcrumbs, nav.lf-cm-crumbs) a, :root .lf-mtry__banner a { display: inline-flex; align-items: center; min-height: var(--lf-touch); min-width: var(--lf-touch); flex: none; }
+  :root .lf-mlp__name a { display: flex; align-items: center; min-height: var(--lf-touch); }
+  :root .lf-mtry__sample { min-height: var(--lf-touch); }
+  :root .lf-comment__actions { gap: 0; margin-top: 0; }
+  :root .lf-comment__actions .lf-textbtn, :root .lf-more-replies { min-height: var(--lf-touch); min-width: var(--lf-touch); flex: none; padding: 0 8px; }
+  :root .lf-ptable__more button { min-height: var(--lf-touch); }
+  :root .lf-partchip--from { overflow: visible; } /* overflow:hidden이면 ::after 누름 칸이 잘린다 */
+  :root .lf-term__tip { margin-inline-end: 8px; } /* 13px 아이콘의 44px 누름 칸이 오른쪽 이웃 링크와 겹치지 않게 */
+  :root .lf-an-export { min-width: var(--lf-touch); flex: none; }
+  :root .lf-onb__studs { gap: 30px; } /* 지나간 단계 스터드(14px)를 누르려면 이웃 누름 칸이 겹치지 않아야 한다 */
+  :root .lf-onb__stud:not(:disabled)::before { content: ''; position: absolute; inset: -16px; }
+  :root .lf-onb__search { height: var(--lf-touch-field); }
+  :root .lf-onb__link { min-height: var(--lf-touch); }
+  :root .lf-sp__table a.lf-row { min-height: var(--lf-touch); }
+  :root summary { min-height: var(--lf-touch); }
+
+  /* ── ③ 눈에 보이는 크기는 그대로, 누름 칸만 넓힌다 */
+  :root .ult-chip, :root .lf-fchip, :root .lf-partchip--from, :root .lf-comment a[href^="/@"], :root .ult-tag__remove, :root .lf-proj-chip, :root .lf-proj-tag, :root .lf-proj-owner__name, :root .lf-proj-more, :root .lf-fc-link, :root .lf-term__tip, :root .lf-license a, :root .lf-mp__btn { position: relative; }
+  :root .lf-overlay-btn::after, :root .lf-mp__btn::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--lf-touch)); height: max(100%, var(--lf-touch)); transform: translate(-50%, -50%); }
+  :root :is(.lf-proj-chip, .lf-partchip--from, .lf-comment a[href^="/@"], .lf-pin:not(.lf-pin--static), .lf-proj-tag, .lf-proj-owner__name, .lf-proj-more, .lf-fc-link, .lf-term__tip, .lf-license a)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--lf-touch)); height: max(100%, var(--lf-touch)); transform: translate(-50%, -50%); }
+  :root .ult-chip { height: 36px; } /* 칩은 세로 36 (줄바꿈해 쌓이는 칩 줄이 8px 간격 그대로 44 간격을 이루게) */
+  :root a:has(> .ult-avatar), :root .lf-post__by > a { position: relative; }
+  :root :is(a:has(> .ult-avatar), .lf-post__by > a)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--lf-touch)); height: max(100%, var(--lf-touch)); transform: translate(-50%, -50%); }
+  :root .ult-chip::after, :root .lf-fchip::after { content: ''; position: absolute; inset: -5px 0; } /* 36 → 44 (테두리 1px 안쪽 기준) */
+  :root .ult-tag__remove::after { content: ''; position: absolute; inset: -16px; } /* 12 → 44 */
+}

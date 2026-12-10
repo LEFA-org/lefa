@@ -14,7 +14,7 @@ export default function ResetPage() {
   const email = search.get('email') ?? '';
   return (
     <div className="lf-auth__card">
-      <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
+      <Link href="/explore" aria-label={t('Lefa home')} className="lf-logolink"><Logo /></Link>
       {sent ? (
         <>
           <div style={{ width: 48, height: 48, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--color-feedback-success-bg)', color: 'var(--color-feedback-success)' }}><Mail size={22} /></div>

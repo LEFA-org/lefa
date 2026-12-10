@@ -20,6 +20,7 @@ import './styles/media.css';
 import './styles/analytics.css';
 import './styles/media-w1d.css'; // Media Lab v2 상태 · 움직임 줄이기 (W1D)
 import './styles/media-w2a.css'; // Ops › Funnel · Media Lab (W2-1)
+import './styles/touch.css'; // 휴대폰에서 누르는 곳 44px (맨 끝: 앞 파일의 크기보다 이긴다)
 import { Providers } from '@/components/Providers';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';

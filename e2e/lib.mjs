@@ -84,3 +84,59 @@ export const findSqueezed = () => {
   }
   return out;
 };
+
+/** 휴대폰에서 44px보다 작은 누르는 곳 찾기 (page.evaluate용, 바깥 값을 쓰지 않는다). 프로젝트 규칙은 "누를 수 있는 칸이 44 × 44 이상".
+ *  - 재는 칸: 요소의 칸. 체크박스 · 라디오처럼 그림만 작은 입력은 이어진 label 칸까지 합친다
+ *  - 칸이 작아도, 가운데에서 위아래(왼쪽 · 오른쪽)로 elementFromPoint가 그 요소를 가리키는 길이가 44 이상이면 통과 (칸을 넓힌 ::after 같은 눈에 안 보이는 누름 칸). 이웃이 가리면 그만큼 짧아진다
+ *  - 글 속 링크(같은 부모 안에 문장 글이 있는 인라인 `a`, 글 옆의 링크 모양 `button.lf-link`)는 inline: true로 따로 돌려준다 — WCAG 2.5.8 예외, 문장 글을 키우지 않는다
+ *  - 못 누르는 것(disabled · aria-disabled)과 보이지 않는 것(display none · visibility hidden · 투명 · 화면 밖 · 1px로 잘린 건너뛰기 링크)은 센 곳에서 뺀다
+ *  돌려주는 값: [{ sel, name, w, h, inline }] — w · h는 누를 수 있는 길이(칸과 누름 칸 중 큰 쪽) */
+export const findSmallTargets = (min = 44, mark = false) => {
+  const out = [];
+  const SEL = 'a[href], button, select, textarea, summary, input:not([type=hidden]), [role=button], [role=tab], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=switch], [role=checkbox], [role=radio], [role=option], [role=link], [role=combobox], [role=slider], [tabindex="0"]';
+  const isCheck = (el) => el.tagName === 'INPUT' && /^(checkbox|radio)$/.test(el.type);
+  const sel = (el) => `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 3).map((c) => `.${c}`).join('')}${el.getAttribute('role') ? `[role=${el.getAttribute('role')}]` : ''}${el.tagName === 'INPUT' ? `[type=${el.type}]` : ''}`;
+  const hidden = (el) => {
+    for (let q = el; q && q !== document.documentElement; q = q.parentElement) {
+      const cs = getComputedStyle(q);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0 || q.hidden || q.getAttribute('aria-hidden') === 'true' || q.inert) return true;
+    }
+    return false;
+  };
+  const same = (el, hit) => !!hit && (hit === el || el.contains(hit) || (isCheck(el) && !!hit.closest?.('label') && hit.closest('label').contains(el)));
+  const run = (el, r, axis) => { // 가운데에서 한 축으로 눌리는 길이
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2; let a = 0, b = 0;
+    for (let d = 1; d <= min; d += 1) { const x = axis === 'x' ? cx - d : cx, y = axis === 'y' ? cy - d : cy; if (x < 0 || y < 0 || !same(el, document.elementFromPoint(x, y))) break; a = d; }
+    for (let d = 1; d <= min; d += 1) { const x = axis === 'x' ? cx + d : cx, y = axis === 'y' ? cy + d : cy; if (x >= innerWidth || y >= innerHeight || !same(el, document.elementFromPoint(x, y))) break; b = d; }
+    return a + b + 1;
+  };
+  for (const el of document.querySelectorAll(SEL)) {
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue; // 못 누르는 것은 센 곳에서 뺀다
+    if (el.matches('input[type=file]') && !el.labels?.length) continue;
+    if (hidden(el)) continue;
+    let r = el.getBoundingClientRect();
+    if (isCheck(el)) { const lab = el.closest('label') ?? el.labels?.[0]; if (lab && !hidden(lab)) { const l = lab.getBoundingClientRect(); const L = Math.min(r.left, l.left), T = Math.min(r.top, l.top); r = { left: L, top: T, right: Math.max(r.right, l.right), bottom: Math.max(r.bottom, l.bottom), width: Math.max(r.right, l.right) - L, height: Math.max(r.bottom, l.bottom) - T }; } }
+    if (!r.width || !r.height) continue;
+    if (r.width <= 2 || r.height <= 2) continue; // 1px로 잘린 sr-only
+    if (r.right < 0 || r.bottom < 0 || r.left > innerWidth + 400) continue; // 화면 밖에 치운 것(건너뛰기 링크) · 한참 옆 슬라이드
+    let w = r.width, h = r.height;
+    if (w < min || h < min) {
+      // 칸이 작을 때만 눌리는 길이를 잰다 (화면 안으로 가져와서)
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      const r2 = isCheck(el) ? null : el.getBoundingClientRect();
+      if (r2 && r2.width && r2.height) {
+        // 화면에 고정된 겹(서랍 · 시트 · 대화상자와 그 뒤 어두운 막) 뒤에 있는 것은 지금 누를 수 있는 것이 아니다. 고정 칸이 아닌 이웃의 눌림 칸이 가리는 것은 그대로 잡는다
+        const top = document.elementFromPoint(Math.min(Math.max(r2.left + r2.width / 2, 0), innerWidth - 1), Math.min(Math.max(r2.top + r2.height / 2, 0), innerHeight - 1));
+        const fixedLayer = (q) => { for (; q && q !== document.body; q = q.parentElement) if (getComputedStyle(q).position === 'fixed') return q; return null; };
+        if (top && !same(el, top)) { const fl = fixedLayer(top); if ((fl && !fl.contains(el)) || top === document.body || top === document.documentElement) continue; }
+        if (h < min) h = Math.max(h, run(el, r2, 'y')); if (w < min) w = Math.max(w, run(el, r2, 'x'));
+      }
+    }
+    if (w >= min - 1.5 && h >= min - 1.5) continue; // 소수점 칸 · 누름 칸 경계의 1px 오차는 봐준다
+    const parent = el.parentElement; const own = parent ? [...parent.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/[\s·|•/,.\-–—:;()[\]]+/g, '') : '';
+    const disp = getComputedStyle(el).display; const inline = own.length >= 3 && (el.tagName === 'A' ? disp === 'inline' : el.matches('button.lf-link'));
+    if (mark) el.dataset.small = '1';
+    out.push({ sel: sel(el), name: (el.getAttribute('aria-label') || el.innerText || el.value || el.name || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 30), w: Math.round(w), h: Math.round(h), inline });
+  }
+  return out;
+};

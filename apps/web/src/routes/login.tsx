@@ -17,7 +17,7 @@ export default function LoginPage() {
   const email = useSearchParams().get('email') ?? ''; // 가입이 "이미 있는 계정"으로 막혔을 때 넘어온 메일
   return (
     <div className="lf-auth__card">
-      <Link href="/explore" aria-label={t('Lefa home')}><Logo /></Link>
+      <Link href="/explore" aria-label={t('Lefa home')} className="lf-logolink"><Logo /></Link>
       <h1 className="lf-title" style={{ fontSize: 24 }}>{t('Log in')}</h1>
       {ctx && (
         <div className="lf-auth__return">
