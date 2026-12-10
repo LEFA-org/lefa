@@ -18,6 +18,7 @@ import { selectionActions } from '@/components/media/editor/Timeline';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
 import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
+import { releaseThumbModels } from '@/lib/media/thumbs';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { setAspect } from '@api/lib/media-quick';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
@@ -46,6 +47,8 @@ export function EditorShell({ d }: { d: ShellData }) {
     html.setAttribute('data-theme', 'dark');
     return () => { if (was === null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', was); };
   }, []);
+  // 썸네일(갤러리 카드 · 장면 띠)의 화면 밖 모델 뷰어는 편집기를 떠날 때 닫는다 — WebGL 컨텍스트가 쌓이지 않게. 그린 그림(캐시)은 남는다
+  useEffect(() => () => { void releaseThumbModels(); }, []);
 
   // 키보드: ⌘Z · ⇧⌘Z/⌘Y · Space · ←/→ (Shift = 1초) · Home/End. Fine-tune에서만 S(나누기) · Delete · ⌘D. 글자를 쓰는 중이거나 대화상자가 열려 있으면 하지 않는다
   useEffect(() => {
@@ -79,6 +82,8 @@ export function EditorShell({ d }: { d: ShellData }) {
     <ShellContext.Provider value={sh}>
       <SceneViewContext.Provider value={sceneView}>
         <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined}>
+          {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
+          <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
           <TopBar sh={sh} />
           {phone && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /><SaveBadge state={ed.state} t={sh.t} /></div>}
           <Banners sh={sh} />
@@ -116,7 +121,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     );
     return (
       <div className="lf-ed5-preview" data-mode="template">
-        <QuickPreview snapshot={s} files={files} title={title} safeZone={!compact && sh.safeAll} grid={false} onModel={onModel} {...(compact ? { compact } : {})}
+        <QuickPreview snapshot={s} files={files} title={title} safeZone={!compact && sh.safeAll} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
           frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} />
       </div>
     );
@@ -142,7 +147,7 @@ function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
         aria-valuetext={t('{time}, frame {n}', { time: clock(play.frame, s.fps), n: play.frame })} onChange={(e) => play.seek(Number(e.currentTarget.value))} data-testid="editor-scrub" />
     </div>
   );
-  const preview = <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel}
+  const preview = <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel} onModelFailed={sh.onModelFailed}
     {...(compact ? { maxHeightVh: 45 } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
   if (compact) return <div className="lf-mle-card">{preview}{transport}</div>;
   return (

@@ -11,17 +11,38 @@ import type { Bounds } from './render';
  */
 export type LoadedModel = { viewer: ModelViewer; bounds: Bounds; parts: number; home: CameraState; instances: PartsFile['instances']; extras: ModelExtras };
 
-export async function loadModel(host: HTMLElement, revisionId: string, opts: { camera?: CameraState | null; onProgress?: (f: number) => void; signal?: AbortSignal } = {}): Promise<LoadedModel> {
+type ModelFiles = { manifest: Manifest; parts: PartsFile; analysis: { visibility?: { instances?: Record<string, number> } } | null };
+/** 모델 패키지의 설명 파일 (manifest · parts · analysis) — 뷰어 없이 읽는다 */
+async function modelFiles(revisionId: string, signal?: AbortSignal): Promise<ModelFiles> {
   const base = `/api/revisions/${revisionId}`;
   const get = async (f: string) => {
-    const r = await fetch(`${base}/${f}`, { signal: opts.signal });
+    const r = await fetch(`${base}/${f}`, { signal });
     if (!r.ok) throw new Error(r.status === 403 ? 'The owner has not shared this 3D model.' : 'Couldn’t load the 3D model. Check your connection and try again.');
     return r.json();
   };
   const manifest = (await get('manifest.json')) as Manifest;
   const has = (p: string) => manifest.files.some((f) => f.path === p);
-  const [parts, analysis] = await Promise.all([get('parts.json') as Promise<PartsFile>, has('analysis.json') ? get('analysis.json').catch(() => null) : null]) as [PartsFile, { visibility?: { instances?: Record<string, number> } } | null];
-  if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  const [parts, analysis] = await Promise.all([get('parts.json') as Promise<PartsFile>, has('analysis.json') ? get('analysis.json').catch(() => null) : null]) as [PartsFile, ModelFiles['analysis']];
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  return { manifest, parts, analysis };
+}
+/** 모델 상자 + 윤곽(bounds.hull — 구도 · 점검이 쓴다). 뷰어로 불러온 것(loadModel)과 정보만 읽은 것(loadModelData)이 같은 값 · 같은 모양이다 */
+const boundsOf = ({ manifest, parts }: ModelFiles): Bounds => withSilhouette(manifest.model.bounds as Bounds, parts.instances);
+const extrasOf = ({ parts, analysis }: ModelFiles): ModelExtras => ({ colors: parts.colors, parts: parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null });
+
+/**
+ * 모델 정보만 (3D 뷰어 · GLB 없이): 미리보기가 모델을 불러오지 않을 때(모델 장면이 없는 프로젝트) 템플릿을 만들 부품 · 단계 · 서브모델.
+ * loadModel과 같은 파일 · 같은 값이라 modelInfoOf로 같은 ModelInfo가 된다
+ */
+export async function loadModelData(revisionId: string, signal?: AbortSignal): Promise<Pick<LoadedModel, 'bounds' | 'instances' | 'extras'>> {
+  const f = await modelFiles(revisionId, signal);
+  return { bounds: boundsOf(f), instances: f.parts.instances, extras: extrasOf(f) };
+}
+
+export async function loadModel(host: HTMLElement, revisionId: string, opts: { camera?: CameraState | null; onProgress?: (f: number) => void; signal?: AbortSignal } = {}): Promise<LoadedModel> {
+  const base = `/api/revisions/${revisionId}`;
+  const files = await modelFiles(revisionId, opts.signal);
+  const { manifest, parts, analysis } = files;
   const { ModelViewer } = await import('@lefa/viewer');
   const viewer = new ModelViewer(host);
   try {
@@ -30,8 +51,8 @@ export async function loadModel(host: HTMLElement, revisionId: string, opts: { c
   // 주인이 Showcase에서 정한 기본 시점 (맞지 않으면 모델 크기로 정한 시점)
   viewer.setHome(opts.camera ?? null);
   viewer.resetCamera(0);
-  return { viewer, bounds: withSilhouette(manifest.model.bounds as Bounds, parts.instances), parts: manifest.counts.instances, home: viewer.getCamera(), instances: parts.instances,
-    extras: { colors: parts.colors, parts: parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null } };
+  return { viewer, bounds: boundsOf(files), parts: manifest.counts.instances, home: viewer.getCamera(), instances: parts.instances,
+    extras: extrasOf(files) };
 }
 
 /** 한 시점에서 같은 거리로 앞 · 옆 · 위 (Camera: Front · Side · Top). 위는 살짝 비스듬히 (OrbitControls가 정확히 위를 싫어한다) */

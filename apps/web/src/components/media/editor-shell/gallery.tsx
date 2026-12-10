@@ -105,7 +105,7 @@ function galleryKey(e: KeyboardEvent) {
  * 편집은 껍데기의 pick (바로 적용 + Undo 토스트) — 잠긴 카드는 누르지 않고 이유를 aria-describedby로 읽는다
  */
 export function TemplateGalleryContent({ sh }: { sh: Shell }) {
-  const { t, s, p, pick } = sh;
+  const { t, s, p, pick, pendingTemplate } = sh;
   const converting = p.model?.state === 'converting';
   const memo = templateMemo(s);
   let tabbed = false; // Tab은 고른 카드부터 (고른 것이 없으면 첫 카드). 그 뒤는 방향키
@@ -117,10 +117,11 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
         const av = templateAvailability(tpl.slug, { hasSteps: buildStepsOf(p.model), modelState: state, hasModel: !!p.model, stepCount: p.model?.stepCountEarly ?? null });
         const locked = !av.ok;
         const why = `lf-c5-why-${tpl.slug}`;
+        const waiting = pendingTemplate === tpl.slug; // 모델 정보를 기다리는 중 — 준비되면 이 템플릿 그대로 적용한다 (useShell pick)
         return (
           <button key={tpl.slug} type="button" role="radio" aria-checked={on} aria-disabled={locked || undefined} aria-describedby={locked ? why : undefined}
             tabIndex={on || (!tabbed && !s.templateSlug) ? (tabbed = true, 0) : -1}
-            className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-testid={`tpl-card-${tpl.slug}`}
+            className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-pending={waiting || undefined} aria-busy={waiting || undefined} data-testid={`tpl-card-${tpl.slug}`}
             onClick={() => { if (!locked) pick(tpl.slug); }}
             onKeyDown={galleryKey}>
             <CardThumb sh={sh} slug={tpl.slug} on />
@@ -129,6 +130,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
               <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
               <span className="lf-c5-card__meta">{t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
               {converting && <span className="lf-c5-card__note">{t('Render comes when your model is ready.')}</span>}
+              {waiting && <span className="lf-c5-card__note" aria-hidden data-testid="tpl-pending">{t('Your model is still loading. This template applies as soon as it’s ready.')}</span>}
               {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}
               {on && memo && <span className="lf-c5-card__memo" data-testid="tpl-memo">{t(memo)}</span>}
             </span>

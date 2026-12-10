@@ -1,6 +1,6 @@
 // 편집기 D5 썸네일 엔진 (web lib/media/thumbs — 브라우저에서만 확인할 수 있다): 시드의 공개 3D 샘플 두 개(Gingerbread House · Sample Car = LDraw car.ldr, E2E Car와 같은 파일)로
 // 템플릿 8개의 카드 그림(제목 프레임 · 320 × 180)을 미리보기 · 내보내기와 같은 그리기로 그린다 → 16장 모두 ready, 빈 그림이 아니다,
-// 같은 키는 다시 그리지 않는다(같은 URL · 바로), 장면 띠 그림(160 × 90), 서버로 아무것도 보내지 않는다(GET 말고는 없음).
+// 같은 키는 다시 그리지 않는다(같은 URL · 바로), 장면 띠 그림(160 × 90 — 같은 모델 뷰어), 모델마다 WebGL 컨텍스트 하나 · releaseThumbModels가 닫는다, 서버로 아무것도 보내지 않는다(GET 말고는 없음).
 // 모아 본 그림(contact sheet)은 E2E_ARTIFACTS/116-thumbs.png (E2E_THUMBS_SHEET가 있으면 거기에도), 시간은 116-thumbs.json
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -18,6 +18,15 @@ export default {
     for (const m of models) expect(/^[0-9a-f-]{36}$/.test(m.revisionId), `${m.name} has no ready version in the seed`);
     const sent = [];
     const onRequest = (r) => { if (r.method() !== 'GET' && r.url().startsWith(base)) sent.push(`${r.method()} ${r.url()}`); };
+    // WebGL 컨텍스트를 센다: 모델마다 화면 밖 뷰어 하나 (카드 · 장면 띠가 같이 쓴다), releaseThumbModels가 닫는다
+    await p.addInitScript(() => {
+      const W = (window.__gl = { created: 0, lost: 0 }); const seen = new WeakSet(); const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        const c = get.call(this, type, ...rest);
+        if (c && /webgl/.test(String(type)) && !seen.has(c)) { seen.add(c); W.created++; this.addEventListener('webglcontextlost', () => { W.lost++; }); }
+        return c;
+      };
+    });
     await p.goto(`${base}/explore`);
     // 엔진(@api)은 Vite가 /@fs/<저장소>/apps/api/src/…로 준다. 처음 부르면 개발 서버가 의존성을 묶고 화면을 다시 불러올 수 있다 — 그 뒤에 잰다
     const sceneLib = `/@fs${resolve('apps/api/src/lib/media-scene/index.ts')}`;
@@ -30,7 +39,7 @@ export default {
     const measure = () => p.evaluate(async ({ models, sceneLib }) => {
       const T = await import('/src/lib/media/thumbs.ts');
       const slugs = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview'];
-      const res = { models: [], again: null, scene: null, stats: [] };
+      const res = { models: [], again: null, scene: null, stats: [] }; const g0 = { ...window.__gl };
       const pics = [];
       for (const m of models) {
         const t0 = performance.now(); const one = [];
@@ -59,6 +68,9 @@ export default {
       const sceneUrl = await T.renderSceneThumb(snap, sc.id, undefined, { assets: [{ id: 'model', kind: 'model', url: null, revisionId: models[0].revisionId }], text: true });
       res.scene = { ms: Math.round(performance.now() - s0), state: T.thumbState(T.sceneThumbKey(snap, sc.id, T.thumbSize('16:9', 90), true)) };
       pics.push({ model: 'scene', slug: sc.name, url: sceneUrl });
+      // 뷰어: 모델 둘 → 컨텍스트 둘 (장면 띠 그림도 Gingerbread 뷰어를 같이 쓴다). 닫으면 둘 다 잃는다
+      const d = () => ({ created: window.__gl.created - g0.created, lost: window.__gl.lost - g0.lost });
+      const gl0 = d(); await T.releaseThumbModels(); await new Promise((r) => setTimeout(r, 300)); res.gl = { before: gl0, after: d() }; // webglcontextlost는 다음 차례에 온다
       // 빈 그림이 아닌지 (밝기 폭)
       const img = async (url) => { const i = new Image(); i.src = url; await i.decode(); return i; };
       for (const x of pics) {
@@ -98,5 +110,7 @@ export default {
     }
     expect(out.again.same && out.again.ms < 50, `the same thumbnail is drawn again (${out.again.ms} ms)`);
     expect(sent.length === 0, `thumbnails sent something: ${sent.slice(0, 3).join(', ')}`);
+    expect(out.gl.before.created === models.length && out.gl.before.lost === 0, `thumbnails opened ${out.gl.before.created} WebGL contexts for ${models.length} models: ${JSON.stringify(out.gl)}`);
+    expect(out.gl.after.lost === out.gl.after.created, `releaseThumbModels left WebGL contexts open: ${JSON.stringify(out.gl)}`);
   },
 };

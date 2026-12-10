@@ -134,10 +134,32 @@ export function resolveTargets(model: ModelInfo, targetIds: string[]): ModelInst
   if (targetIds.length === 1) {
     let m = single.get(model); if (!m) { m = new Map(); single.set(model, m); }
     const hit = m.get(targetIds[0]!); if (hit) return hit;
-    const list = matchTargets(model, targetIds); m.set(targetIds[0]!, list);
+    const list = matchOne(model, targetIds[0]!); m.set(targetIds[0]!, list);
     return list;
   }
   return matchTargets(model, targetIds);
+}
+/** 단계 · 서브모델 번호 → 인스턴스 (모델 순서 그대로, 한 번 훑어 만든다). 단계가 수백 개인 모델의 숨기기 트랙이 단계마다 모델 전체를 훑지 않게 */
+type TargetIndex = { ids: Set<string>; step: Map<number, ModelInstanceInfo[]>; submodel: Map<number, ModelInstanceInfo[]> };
+const indexes = new WeakMap<ModelInfo, TargetIndex>();
+function targetIndex(model: ModelInfo): TargetIndex {
+  let ix = indexes.get(model); if (ix) return ix;
+  ix = { ids: new Set(), step: new Map(), submodel: new Map() };
+  const add = (m: Map<number, ModelInstanceInfo[]>, k: number, i: ModelInstanceInfo) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
+  for (const i of model.instances) {
+    ix.ids.add(i.id);
+    if (i.step != null) add(ix.step, i.step, i);
+    if (i.submodel != null) add(ix.submodel, i.submodel, i);
+  }
+  indexes.set(model, ix);
+  return ix;
+}
+/** 대상 하나: matchTargets(model, [t])와 같은 결과 (같은 순서). 'step:<n>' · 'submodel:<n>'은 색인에서, 그 이름의 인스턴스 id가 있거나 다른 꼴이면 훑는다 */
+function matchOne(model: ModelInfo, t: string): ModelInstanceInfo[] {
+  const ix = targetIndex(model);
+  const kind = t.startsWith('step:') ? 'step' : t.startsWith('submodel:') ? 'submodel' : null;
+  if (!kind || ix.ids.has(t)) return matchTargets(model, [t]);
+  return ix[kind].get(Number(t.slice(kind.length + 1))) ?? [];
 }
 function matchTargets(model: ModelInfo, targetIds: string[]): ModelInstanceInfo[] {
   const ids = new Set(targetIds);
