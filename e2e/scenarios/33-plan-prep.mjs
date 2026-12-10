@@ -16,9 +16,10 @@ export default {
     try {
       const anon = ready(await anonCtx.newPage());
       await openCar(anon);
-      const prompt = anon.getByRole('region', { name: 'Build ready' });
+      const prompt = anon.getByRole('region', { name: 'Build this' });
       await prompt.waitFor({ timeout: 8000 });
-      expect(await prompt.getByRole('link', { name: 'Log in' }).count() === 1, 'signed-out viewers get no sign-in prompt in Build ready');
+      expect(await prompt.getByRole('link', { name: 'Log in' }).count() === 1, 'signed-out viewers get no (or more than one) sign-in prompt on the parts tab');
+      expect(await anon.getByRole('region', { name: 'Build ready' }).count() === 0, 'signed-out viewers see a second sign-in card (Build ready)');
     } finally { await anonCtx.close(); }
 
     // 내 부품을 조금 넣어 둔다 (타이어 넷) — 그래야 Build ready가 "몇 개 중 몇 개"를 말하고 Wanted List를 만들 수 있다

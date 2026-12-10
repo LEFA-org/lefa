@@ -215,7 +215,7 @@ export function EstimateSummary({ e, onMore }: { e: CostEstimate; onMore?: () =>
           <dt>{t('Not included')}</dt><dd>{t('Shipping, fees, taxes')}</dd>
         </dl>
       </>}
-      {onMore && <Button variant="ghost" size="sm" onClick={onMore}>{t('What it’s based on')}</Button>}
+      {onMore && <button type="button" className="lf-pc__more" onClick={onMore}><Info size={14} aria-hidden />{t('What it’s based on')}</button>}
     </div>
   );
 }

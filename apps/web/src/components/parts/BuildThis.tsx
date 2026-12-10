@@ -20,7 +20,7 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
   if (!signedIn) return (
     <section className="lf-panel lf-buildthis" aria-label={t('Build this')}>
       <div className="lf-buildthis__head">
-        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">{t('Build this')}</h2><p className="lf-caption">{t('Log in to compare this parts list with the parts you own.')}</p></div>
+        <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-h2">{t('Build this')}</h2><p className="lf-caption">{t('Log in to see how many of these parts you own, what is missing, and about what the rest would cost.')}</p></div>
         <LinkButton href={`/login?next=${encodeURIComponent(`/projects/${projectId}?tab=parts`)}`}>{t('Log in')}</LinkButton>
       </div>
     </section>

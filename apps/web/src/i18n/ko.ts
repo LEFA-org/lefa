@@ -138,3 +138,5 @@ Object.assign(ko, profileSplit);
 // 작품 라이선스 이름 (한 곳: lib/licenses.ts · components/LicenseBadge)
 import { license } from './ko/license';
 Object.assign(ko, license);
+
+import { studioPublishState } from './ko/studio-publish-state'; Object.assign(ko, studioPublishState); // Studio › Publish 확인 목록(표지 선택)

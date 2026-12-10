@@ -190,7 +190,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
                 <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th style={{ textAlign: 'right' }}>{t('Qty')}</th><th>BrickLink</th><th>{t('Status')}</th><th><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
                 <tbody>{rows.map((l) => (
                   <tr key={l.key} data-status={l.status}>
-                    <td><span className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}><span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden /><span style={{ minWidth: 0 }}><span className="lf-clamp1">{l.name}</span><span className="lf-caption">{l.part}</span></span></span></td>
+                    <td><span className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}><span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden /><span style={{ minWidth: 0 }}><span className="lf-clamp1" title={l.name}>{l.name}</span><span className="lf-caption">{l.part}</span></span></span></td>
                     <td>{l.colour}</td><td style={{ textAlign: 'right' }}>{t.num(l.qty)}</td><td>{l.status === 'missing' ? '—' : l.item}</td>
                     <td><StatusCell l={l} /></td><td style={{ textAlign: 'right' }}><RowAction l={l} projectId={projectId} onOpen={setOpen} /></td>
                   </tr>

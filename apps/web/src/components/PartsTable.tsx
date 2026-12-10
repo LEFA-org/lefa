@@ -89,7 +89,7 @@ export function PartsTable({ lines, status, view = 'all', threeDHref, extra, che
       </div>
       <div className="lf-ptable__wrap">
         <table className="lf-table">
-          <thead><tr><th>{t('Part')}</th><th className="lf-ptable__id">{t('Part ID')}</th><th className="lf-ptable__color">{t('Color')}</th><th className="lf-num">{t(status ? 'Need' : 'Qty')}</th>{checks && <th>{t('Check')}</th>}{status && <th className="lf-num">{t('Status')}</th>}{threeDHref && !status && <th><span className="lf-sr">{t('Show in 3D')}</span></th>}</tr></thead>
+          <thead><tr><th>{t('Part')}</th><th className="lf-ptable__id">{t('Part ID')}</th><th className="lf-ptable__color">{t('Color')}</th><th className="lf-num">{t(status ? 'Need' : 'Qty')}</th>{checks && <th className="lf-ptable__check">{t('Check')}</th>}{status && <th className="lf-num">{t('Status')}</th>}{threeDHref && !status && <th className="lf-ptable__3dcol"><span className="lf-sr">{t('Show in 3D')}</span></th>}</tr></thead>
           <tbody>
             {rows.map((l) => { const s = st(l); return (
               <tr key={`${l.designation}:${l.color.code}`} className={detailHref ? 'lf-ptable__row--go' : undefined}
@@ -107,9 +107,9 @@ export function PartsTable({ lines, status, view = 'all', threeDHref, extra, che
                 <td className="lf-ptable__id lf-muted">{l.designation}</td>
                 <td className="lf-ptable__color"><span className="lf-row" style={{ gap: 8, flexWrap: 'nowrap' }}><span className="lf-ptable__dot" style={{ background: l.color.rgb }} />{l.color.name}</span></td>
                 <td className="lf-num lf-nowrap">× {l.count}</td>
-                {checks && <td><CheckCell c={ck(l)} /></td>}
+                {checks && <td className="lf-ptable__check"><CheckCell c={ck(l)} /></td>}
                 {status && <td className="lf-num">{s && <StatusTag s={s} unconfirmed={ck(l)?.state === 'unconfirmed'} />}</td>}
-                {threeDHref && !status && <td className="lf-num"><Link href={threeDHref(l)} className="lf-ptable__3d" aria-label={t('Show {name} in 3D', { name: l.name })} title={t('Show in 3D')}><Box size={16} /></Link></td>}
+                {threeDHref && !status && <td className="lf-ptable__3dcol"><Link href={threeDHref(l)} className="lf-ptable__3d" aria-label={t('Show {name} in 3D', { name: l.name })} title={t('Show in 3D')}><Box size={16} /></Link></td>}
               </tr>
             ); })}
             {rows.length < shown.length && <tr className="lf-ptable__more"><td colSpan={cols}><button type="button" onClick={() => setAll(true)}>{t('Show all {n} parts', { n: t.num(shown.length) })}</button></td></tr>}

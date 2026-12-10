@@ -92,10 +92,10 @@ export default function ProjectPage() {
         <div className="lf-proj-hero__media">
           {p.media.length ? (
             <MediaCarousel media={p.media} alt={p.title} onOpen={setLightbox}>
-              {has3d && <HeroActions href={href} pinCount={pinCount} />}
+              {has3d && tab !== '3d' && <HeroActions href={href} pinCount={pinCount} />}
             </MediaCarousel>
           ) : (
-            <div className="lf-stage-empty lf-proj-hero__empty">{has3d ? <Box size={28} /> : t('No photos yet')}{has3d && <HeroActions href={href} pinCount={pinCount} />}</div>
+            <div className="lf-stage-empty lf-proj-hero__empty">{has3d ? <Box size={40} strokeWidth={1.5} aria-hidden /> : t('No photos yet')}{has3d && tab !== '3d' && <HeroActions href={href} pinCount={pinCount} />}</div>
           )}
           <div className="lf-proj-mbar">
             <BackButton fallback="/explore?view=gallery" overlay />
@@ -123,7 +123,7 @@ export default function ProjectPage() {
           {p.description && <p className="lf-proj-info__desc">{p.description.length > 180 ? `${p.description.slice(0, 177).trimEnd()}…` : p.description}</p>}
           <dl className="lf-proj-specs">
             {specs.pieces != null && <div><dt>{t('Pieces')}</dt><dd>{t.num(specs.pieces)}</dd></div>}
-            {specs.kinds != null && <div><dt>{t('Unique parts')}</dt><dd>{t.num(specs.kinds)}</dd></div>}
+            {specs.kinds != null && <div><dt>{t('Different parts')}</dt><dd>{t.num(specs.kinds)}</dd></div>}
             {specs.size && <div><dt>{t('Size')}</dt><dd>{specs.size}</dd></div>}
             {specs.steps && <div><dt>{t('Build steps')}</dt><dd>{specs.steps}</dd></div>}
             {specs.pieces == null && counts.gallery > 0 && <div><dt>{t('Photos')}</dt><dd>{t.num(counts.gallery)}</dd></div>}
@@ -515,7 +515,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Parts')}</h2><span className="lf-caption">{t.plural(parts.lines.length, 'kind')} · {t.plural(parts.total, 'piece')}</span></div>
+        <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Parts')}</h2><span className="lf-caption">{t('{n} different parts', { n: t.num(parts.lines.length) })} · {t.plural(parts.total, 'piece')}</span></div>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
           {dl('bricklink', t('Wanted List (XML)'))}{dl('bl-csv', 'CSV')}
           {e?.source && <Button size="sm" variant="secondary" leadingIcon={<TagIcon size={16} />} onClick={() => setEstimating(true)}>{t('Estimate cost')}</Button>}

@@ -136,3 +136,5 @@ Object.assign(ja, profileSplit);
 // 作品のライセンス名 (lib/licenses.ts · components/LicenseBadge)
 import { license } from './ja/license';
 Object.assign(ja, license);
+
+import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)
