@@ -144,3 +144,4 @@ import { qaWording } from './ko/qa-wording';
 Object.assign(ko, qaWording);
 import { studioPublishState } from './ko/studio-publish-state'; Object.assign(ko, studioPublishState); // Studio › Publish 확인 목록(표지 선택)
 import { mediaPerf } from './ko/media-perf'; Object.assign(ko, mediaPerf); // Media 편집기 — 모델을 기다리는 템플릿 바꾸기
+import { mediaFraming } from './ko/media-framing'; Object.assign(ko, mediaFraming); // Media Lab 내보내기 안내문: 만드는 시간은 범위로

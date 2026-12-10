@@ -49,6 +49,13 @@ const UP: Vec3 = [0, 1, 0];
 const rad = (d: number) => (d * Math.PI) / 180;
 const round = (v: Vec3): Vec3 => v.map((x) => Math.round(x * 1e6) / 1e6) as Vec3;
 
+/** 그림자를 던지는 첫 방향광 (뷰어의 castShadow = 0번 빛): 카메라 기준 방향 · 올려 보는 각 — 구도가 그림자 쪽 여백을 남기는 데 쓴다 */
+export function keyLight(lighting: Lighting): { azDeg: number; elDeg: number } {
+  const spec = RIGS[lighting.preset] ?? RIGS[DEFAULT_LIGHTING.preset]; const key = spec.lights[0]!;
+  const az = Number.isFinite(lighting.azimuthDeg) ? lighting.azimuthDeg : DEFAULT_LIGHTING.azimuthDeg;
+  return { azDeg: az + key.az, elDeg: key.el };
+}
+
 /** 카메라 앞 방향을 수평으로 (위에서 똑바로 내려다보면 -z) */
 function horizontalForward(pose: CameraPose | null): Vec3 {
   if (!pose) return [0, 0, -1];

@@ -2,6 +2,7 @@
 import type { Manifest, PartsFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
 import type { ModelExtras } from '@api/lib/media-scene';
+import { withSilhouette } from '@api/lib/media-scene/camera';
 import type { Bounds } from './render';
 
 /**
@@ -25,6 +26,8 @@ async function modelFiles(revisionId: string, signal?: AbortSignal): Promise<Mod
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   return { manifest, parts, analysis };
 }
+/** 모델 상자 + 윤곽(bounds.hull — 구도 · 점검이 쓴다). 뷰어로 불러온 것(loadModel)과 정보만 읽은 것(loadModelData)이 같은 값 · 같은 모양이다 */
+const boundsOf = ({ manifest, parts }: ModelFiles): Bounds => withSilhouette(manifest.model.bounds as Bounds, parts.instances);
 const extrasOf = ({ parts, analysis }: ModelFiles): ModelExtras => ({ colors: parts.colors, parts: parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null });
 
 /**
@@ -33,7 +36,7 @@ const extrasOf = ({ parts, analysis }: ModelFiles): ModelExtras => ({ colors: pa
  */
 export async function loadModelData(revisionId: string, signal?: AbortSignal): Promise<Pick<LoadedModel, 'bounds' | 'instances' | 'extras'>> {
   const f = await modelFiles(revisionId, signal);
-  return { bounds: f.manifest.model.bounds as Bounds, instances: f.parts.instances, extras: extrasOf(f) };
+  return { bounds: boundsOf(f), instances: f.parts.instances, extras: extrasOf(f) };
 }
 
 export async function loadModel(host: HTMLElement, revisionId: string, opts: { camera?: CameraState | null; onProgress?: (f: number) => void; signal?: AbortSignal } = {}): Promise<LoadedModel> {
@@ -48,7 +51,7 @@ export async function loadModel(host: HTMLElement, revisionId: string, opts: { c
   // 주인이 Showcase에서 정한 기본 시점 (맞지 않으면 모델 크기로 정한 시점)
   viewer.setHome(opts.camera ?? null);
   viewer.resetCamera(0);
-  return { viewer, bounds: manifest.model.bounds as Bounds, parts: manifest.counts.instances, home: viewer.getCamera(), instances: parts.instances,
+  return { viewer, bounds: boundsOf(files), parts: manifest.counts.instances, home: viewer.getCamera(), instances: parts.instances,
     extras: extrasOf(files) };
 }
 
