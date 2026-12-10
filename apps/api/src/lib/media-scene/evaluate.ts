@@ -116,7 +116,9 @@ export function assemblyMotionOf(model: Pick<ModelInfo, 'instances'> | null | un
 
 /** sub = 그 단위의 서브모델 (서브모델별 방향을 찾는 열쇠). 부품 단위면 그 부품의 서브모델. covers = 부품 자리의 가로(x · z) 범위에 모델 가운데가 든다 */
 type Unit = { key: string; ids: string[]; center: Vec3 | null; step: number; low: number; sub: number | null; covers: boolean };
-type Plan = { units: Unit[]; rank: Map<string, number>; source: AnimationOrder; targetCount: number };
+/** 서브모델 단위 조립의 시간표 (단위마다 시작 · 길이 · 부품 하나의 fall, 트랙 진행 0..1). 계획마다 한 번 (subSchedule) */
+type Slot = { start: number; dur: number; fall: number };
+type Plan = { units: Unit[]; rank: Map<string, number>; source: AnimationOrder; targetCount: number; schedule?: Slot[] };
 const plans = new WeakMap<ModelInfo, Map<string, Plan>>();
 
 const position = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
@@ -228,6 +230,32 @@ function move(acc: Acc, ids: string[], offset: Vec3, rotation: Quat | null, visi
   }
 }
 
+/** 부품 하나 숨기기 · 옮기기 (서브모델 조립이 프레임마다 부품 수만큼 부른다 — 배열을 만들지 않는다) */
+function hide(acc: Acc, id: string) { touch(acc, id).visible = false; }
+function moveOne(acc: Acc, id: string, offset: Vec3, rotation: Quat | null) {
+  const s = touch(acc, id);
+  s.offset = add(s.offset, offset);
+  if (rotation) s.rotation = quatMultiply(rotation, s.rotation);
+}
+
+/**
+ * 서브모델 단위 조립의 시간표: 구간 길이 ∝ 부품 수^weightPower, 이웃한 둘은 짧은 쪽 구간의 overlap만큼 겹치고, 모두 합쳐 트랙(0..1)에 꼭 맞는다.
+ * overlap ≤ 0.5면 셋째 서브모델은 첫째가 다 붙은 뒤에 시작한다 — 한 순간에 날아오는 서브모델은 둘까지.
+ * 부품 하나의 fall = 구간 × fall (maxFall까지), 부품이 하나뿐이면 구간 전체. 마지막 부품은 구간 끝에 놓인다
+ */
+function subSchedule(units: readonly Unit[]): Slot[] {
+  const C = DIRECTION_CONFIG.assembly.submodel;
+  const w = units.map((u) => Math.max(1, u.ids.length) ** C.weightPower);
+  const lap = w.slice(1).map((x, i) => C.overlap * Math.min(x, w[i]!));
+  const k = 1 / (w.reduce((s, x) => s + x, 0) - lap.reduce((s, x) => s + x, 0));
+  let at = 0;
+  return units.map((u, i) => {
+    const dur = w[i]! * k; const start = at;
+    at += dur - (i < lap.length ? lap[i]! * k : 0);
+    return { start, dur, fall: u.ids.length > 1 ? Math.min(dur * C.fall, C.maxFall) : dur };
+  });
+}
+
 /** 키프레임 값 (offset · rotation · visible · opacity) — 처음 앞 · 끝 뒤는 붙잡는다 */
 function keyValue(ks: Keyframe[], frame: number): Keyframe['value'] | null {
   if (!ks.length) return null;
@@ -315,25 +343,36 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc
     a.spinDeg && amount > 0 ? quatFromAxisAngle([0, 1, 0], ((seededUnit(a.seed + 1, u.key) < 0.5 ? -1 : 1) * a.spinDeg * amount * Math.PI) / 180) : null;
   if (a.kind === 'assemble') {
     if (p >= 1) { out.assembled = 1; return; }
-    // 서브모델 단위: 부품이 하나씩 붙되 한 서브모델의 부품이 이어서 (서브모델이 한 덩어리로 차례로 들어온다) · 서브모델마다 제 방향에서.
-    // 자리 = 계획 순서의 부품 번호 — 부품이 많은 서브모델이 그만큼 오래 들어오고, 앞 서브모델의 끝과 다음 서브모델의 처음이 fall만큼 겹친다
-    const stream = a.unit === 'submodel';
-    const slots = stream ? plan.targetCount : n;
-    const F = DIRECTION_CONFIG.assembly.fall;
-    const fall = slots === 1 ? 1 : stream ? F.submodel : F.part;
-    let placed = 0; let at = 0;
+    let placed = 0;
+    if (a.unit === 'submodel') {
+      // 서브모델 단위 ("차곡차곡"): 서브모델마다 제 구간에서 그 부품이 계획 순서로 하나씩 붙는다 · 서브모델마다 제 방향에서. 한 순간에 날아오는 서브모델은 둘까지 (subSchedule).
+      // 동작이 바뀌었다: 이 변경(S3) 전의 unit:'submodel' 조립은 서브모델 하나가 통째로(모든 부품이 같은 offset) 0.25 동안 날아왔다 — 그렇게 저장된 트랙도 이제 이렇게 움직인다.
+      // 편집기에 단위를 고르는 칸이 없어 그런 트랙은 템플릿 · 편집기로는 만들어지지 않았다 (분해의 서브모델 단위는 그대로 통째로)
+      const sched = plan.schedule ??= subSchedule(plan.units);
+      plan.units.forEach((u, k) => {
+        const sl = sched[k]!; const m = u.ids.length; let dir: Vec3 | null = null;
+        for (let j = 0; j < m; j++) {
+          const id = u.ids[j]!;
+          const start = sl.start + (m > 1 ? (j / (m - 1)) * (sl.dur - sl.fall) : 0);
+          const q = (p - start) / sl.fall;
+          if (p < 0 || q < 0) { hide(acc, id); continue; } // 아직 놓이지 않음
+          if (q >= 1) { placed++; continue; }
+          const left = 1 - ease(a.easing, q);
+          dir ??= unitDir(a, u, center);
+          moveOne(acc, id, scale(dir, dist * left), spin(u, left));
+        }
+      });
+      out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
+      return;
+    }
+    const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
     for (const u of plan.units) {
-      let dir: Vec3 | null = null;
-      for (const ids of stream ? u.ids.map((id) => [id]) : [u.ids]) {
-        const k = stream ? at++ : plan.rank.get(u.key)!;
-        const start = slots === 1 ? 0 : (k / (slots - 1)) * (1 - fall);
-        const q = (p - start) / fall;
-        if (p < 0 || q < 0) { move(acc, ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
-        if (q >= 1) { placed += ids.length; continue; }
-        const left = 1 - ease(a.easing, q);
-        dir ??= unitDir(a, u, center);
-        move(acc, ids, scale(dir, dist * left), spin(u, left), true);
-      }
+      const start = n === 1 ? 0 : (plan.rank.get(u.key)! / (n - 1)) * (1 - fall);
+      const q = (p - start) / fall;
+      if (p < 0 || q < 0) { move(acc, u.ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
+      if (q >= 1) { placed += u.ids.length; continue; }
+      const left = 1 - ease(a.easing, q);
+      move(acc, u.ids, scale(unitDir(a, u, center), dist * left), spin(u, left), true);
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
     return;

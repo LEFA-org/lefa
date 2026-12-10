@@ -7,7 +7,6 @@ import {
   submodelChoices, submodelsInUse, swapModel, validateSnapshot, type AnimationTrack, type ModelInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 import { setVisualBuild } from '../src/lib/media-scene/visual-build';
-import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { gridModel } from './media-scene-fixture';
 
 type Sample = { title: string; bounds: ModelInfo['bounds']; submodels: { id: number; name: string }[]; instances: [number, number, number, number, number][] };
@@ -29,8 +28,15 @@ const assembleScene = (s: ProjectSnapshot) => s.scenes.find((sc) => sc.animation
 function trace(s: ProjectSnapshot, model: ModelInfo) {
   const sc = assembleScene(s); const a = sc.animationTracks.find((x) => x.kind === 'assemble')!;
   const appear = new Map<string, number>(); const dir = new Map<string, Vec3>();
+  /** 프레임마다 날아오는 중인 서브모델 수 · 서브모델마다 날아온 첫 · 끝 프레임 */
+  const inAir: number[] = []; const flying = new Map<number, [number, number]>();
+  const subOf = new Map(model.instances.map((i) => [i.id, i.submodel ?? -1]));
   for (let f = a.startFrame; f < a.startFrame + a.durationFrames; f++) {
     const st = evaluate(s, sc.startFrame + f, { models: { m: model } })!.model!.instances;
+    const now = new Set<number>();
+    for (const [id, x] of Object.entries(st)) if (x.visible && Math.hypot(...x.offset) > 1e-9) now.add(subOf.get(id)!);
+    inAir.push(now.size);
+    for (const k of now) { const r = flying.get(k); if (r) r[1] = f; else flying.set(k, [f, f]); }
     for (const i of model.instances) {
       if (appear.has(i.id)) continue;
       const x = st[i.id];
@@ -40,7 +46,7 @@ function trace(s: ProjectSnapshot, model: ModelInfo) {
       if (x && L > 1e-6) dir.set(i.id, x.offset.map((v) => v / L) as Vec3);
     }
   }
-  return { sc, a, appear, dir };
+  return { sc, a, appear, dir, inAir, flying };
 }
 
 describe('assembly by sub-model: template defaults', () => {
@@ -85,26 +91,27 @@ describe('assembly by sub-model: template defaults', () => {
 
 describe('assembly by sub-model: the three seeded samples', () => {
   for (const name of ['ginger', 'voltron'] as const) {
-    it(`${FX[name].title}: each sub-model comes in as one run, in first-step order, its parts by step then bottom → top`, () => {
+    it(`${FX[name].title}: one sub-model after another — at most two in the air at any frame, in first-step order, parts inside by step`, () => {
       const model = SAMPLES[name]; const s = satisfying(model);
-      const { appear, a } = trace(s, model);
+      const { appear, a, inAir, flying } = trace(s, model);
       expect(appear.size).toBe(model.instances.length);
-      const byId = new Map(model.instances.map((i) => [i.id, i]));
-      // 서브모델마다 처음 · 마지막으로 나타난 프레임: 다음 서브모델은 앞 서브모델의 마지막 부품이 나타난 뒤에야 시작한다 (섞이지 않는다)
-      const first = new Map<number, number>(); const last = new Map<number, number>();
-      for (const [id, f] of appear) { const k = byId.get(id)!.submodel!; first.set(k, Math.min(first.get(k) ?? Infinity, f)); last.set(k, Math.max(last.get(k) ?? -1, f)); }
-      const subs = [...first.keys()].sort((x, y) => first.get(x)! - first.get(y)! || last.get(x)! - last.get(y)!);
+      // 실제 겹침: 프레임마다 날아오는 중인(보이고 · 자리에서 떨어진) 부품의 서브모델 수
+      const most = Math.max(...inAir);
+      expect(most).toBeLessThanOrEqual(2);
+      expect(most).toBe(2); // 이웃한 서브모델은 조금 겹친다 (뚝 끊기지 않게)
+      expect(inAir.filter((n) => n === 0).length).toBeLessThan(inAir.length * 0.05); // 빈 틈 없이 이어진다
+      // 서브모델마다 날아오는 프레임 구간: 셋째는 첫째가 다 붙은 뒤에 시작한다 · 시작 순서는 첫 단계 순
+      const subs = [...flying.keys()].sort((x, y) => flying.get(x)![0] - flying.get(y)![0] || flying.get(x)![1] - flying.get(y)![1]);
       expect(subs.length).toBe(submodelsInUse(model).length);
-      for (let i = 1; i < subs.length; i++) expect(first.get(subs[i]!)!).toBeGreaterThanOrEqual(last.get(subs[i - 1]!)!);
-      // 서브모델 사이는 첫 단계 순 (같은 프레임에 함께 시작한 것끼리는 빼고 본다)
+      for (let i = 2; i < subs.length; i++) expect(flying.get(subs[i]!)![0]).toBeGreaterThan(flying.get(subs[i - 2]!)![1]);
       const minStep = (k: number) => Math.min(...model.instances.filter((i) => i.submodel === k).map((i) => i.step!));
-      for (let i = 1; i < subs.length; i++) if (first.get(subs[i]!)! > last.get(subs[i - 1]!)!) expect(minStep(subs[i]!)).toBeGreaterThanOrEqual(minStep(subs[i - 1]!));
+      for (let i = 1; i < subs.length; i++) if (flying.get(subs[i]!)![0] > flying.get(subs[i - 1]!)![0]) expect(minStep(subs[i]!)).toBeGreaterThanOrEqual(minStep(subs[i - 1]!));
       // 서브모델 안: 단계가 늦은 부품이 앞 단계 부품보다 먼저 보이지 않는다
       for (const k of subs) {
         const parts = model.instances.filter((i) => i.submodel === k);
         for (const p of parts) for (const q of parts) if (p.step! < q.step!) expect(appear.get(p.id)!).toBeLessThanOrEqual(appear.get(q.id)!);
       }
-      // 장면 안에서 끝난다: 마지막 부품은 트랙의 마지막 fall 전에 떠난다
+      // 장면 안에서 끝난다
       expect(Math.max(...appear.values())).toBeLessThan(a.startFrame + a.durationFrames);
     });
 
@@ -151,16 +158,16 @@ describe('assembly by sub-model: the three seeded samples', () => {
     });
   }
 
-  it('a sub-model build overlaps the next sub-model only by one fall (shorter than the part build)', () => {
-    expect(DIRECTION_CONFIG.assembly.fall.submodel).toBeLessThan(DIRECTION_CONFIG.assembly.fall.part);
-    const model = SAMPLES.voltron; const s = oneTrack({ kind: 'assemble', unit: 'submodel', direction: 'outward', order: 'build-step' }, 300);
-    const fall = Math.round(DIRECTION_CONFIG.assembly.fall.submodel * 299);
-    // 처음 프레임에는 첫 부품만 날아오고 나머지는 숨는다
+  it('Voltron (115 sub-models): the measured overlap stays at two in a 9:16 Satisfying Build and in a short 3-second track', () => {
+    const model = SAMPLES.voltron;
+    for (const s of [satisfying(model), oneTrack({ kind: 'assemble', unit: 'submodel', direction: 'outward', order: 'build-step' }, 90)]) {
+      const { inAir } = trace(s, model);
+      expect(Math.max(...inAir)).toBeLessThanOrEqual(2);
+    }
+    // 처음 프레임에는 첫 서브모델의 첫 부품만 날아오고 나머지는 숨는다
+    const s = oneTrack({ kind: 'assemble', unit: 'submodel', direction: 'outward', order: 'build-step' }, 300);
     const f0 = evaluate(s, 0, { models: { m: model } })!.model!.instances;
     expect(Object.values(f0).filter((x) => x.visible).length).toBe(1);
-    // fall 뒤에야 첫 부품이 놓인다
-    expect(evaluate(s, fall - 2, { models: { m: model } })!.model!.assembled).toBe(0);
-    expect(evaluate(s, fall + 2, { models: { m: model } })!.model!.assembled).toBeGreaterThan(0);
   });
 });
 
@@ -229,6 +236,15 @@ describe('per-sub-model direction (AnimationTrack.directions)', () => {
     expect(report.removed).toEqual([expect.objectContaining({ kind: 'animation', id: 'a', targets: ['submodel:2'], whole: false })]);
     const gone = swapModel(s, 'm', 'm2', null, { bounds: model.bounds, instances: model.instances.map((i) => ({ ...i, submodel: 7 })) });
     expect('directions' in gone.snapshot.scenes[0]!.animationTracks[0]!).toBe(false);
+    // 새 버전에 서브모델 정보가 없으면 부품 단위 · 위에서로 되돌린다 (방향 덮어쓰기는 빠지고 목록에 보인다). 분해는 바깥쪽 그대로
+    const flat = { bounds: model.bounds, instances: model.instances.map((i) => ({ ...i, submodel: null })) };
+    const none = swapModel(s, 'm', 'm2', null, flat);
+    expect(none.snapshot.scenes[0]!.animationTracks[0]).toMatchObject({ unit: 'part', direction: 'above' });
+    expect('directions' in none.snapshot.scenes[0]!.animationTracks[0]!).toBe(false);
+    expect(none.report.removed[0]).toMatchObject({ targets: ['submodel:1', 'submodel:2'], whole: false });
+    const ex = oneTrack({ kind: 'explode', unit: 'submodel', direction: 'outward' });
+    expect(swapModel(ex, 'm', 'm2', null, flat).snapshot.scenes[0]!.animationTracks[0]).toMatchObject({ unit: 'part', direction: 'outward' });
+    expect(swapModel(ex, 'm', 'm2', null, { bounds: model.bounds, instances: model.instances }).snapshot.scenes[0]!.animationTracks[0]).toMatchObject({ unit: 'submodel' });
     const same = swapModel(s, 'm', 'm2', null, { bounds: model.bounds, instances: model.instances });
     expect(same.report.removed).toEqual([]);
     expect(same.snapshot.scenes[0]!.animationTracks[0]!.directions).toEqual({ 'submodel:1': 'left', 'submodel:2': 'right' });
