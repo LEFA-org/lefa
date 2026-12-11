@@ -381,20 +381,24 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
 }
 
 /**
- * 슬라이더 + 숫자 칸 한 줄 (Ultima Slider — 키보드 ←→ · PageUp/Down). onChange의 g = 되돌리기 단계 열쇠:
- * 슬라이더는 누를 때 · 포커스가 들고 날 때마다 새 단계 (한 번 끈 것 · 한 번 키보드로 고친 것 = 한 단계), 숫자 칸은 Enter · 칸을 떠날 때만 넣는다 (글자마다 단계가 생기지 않게)
+ * 슬라이더 + 숫자 칸 한 줄 (Ultima Slider — 키보드 ←→ · PageUp/Down). onChange의 g = 되돌리기 단계 열쇠 (같은 g는 한 단계로 묶인다):
+ *  - 슬라이더: 누를 때 · 포커스가 들고 날 때마다 새 g (한 번 끈 것 · 한 번 키보드로 고친 것 = 한 단계)
+ *  - 숫자 칸: 칠 때마다 바로 반영하고 (미리보기도 바로 — 폰 키패드엔 Enter가 없어 Done만 눌러도 값이 남게), 포커스가 머무는 동안은 같은 g.
+ *    범위 밖은 끝으로 붙잡고, 빈 칸은 반영하지 않고 떠날 때 지금 값으로 되돌린다. Esc는 칸만 되돌린다 (편집 칸은 닫지 않는다)
+ *  - 값이 그대로면 부르지 않는다 (보이는 반올림 값과 같으면 저장된 값을 바꾸지 않는다 — Distance 0.873 → 0.87이 되지 않게)
  */
 let rowGesture = 0;
 function Row({ id, label, value, min, max, unit, format, onChange, testId, ends }: {
   id: string; label: string; value: number; min: number; max: number; unit: string; format: (n: number) => string; onChange: (n: number, g: number) => void; testId: string; ends?: [string, string];
 }) {
-  const g = useRef(0);
+  const g = useRef(0); const typing = useRef(0);
   const fresh = () => { g.current = ++rowGesture; };
   const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    const n = Number(draft); setDraft(null);
-    if (draft.trim() !== '' && Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))), ++rowGesture);
+  const put = (n: number, gid: number) => { const k = Math.max(min, Math.min(max, Math.round(n))); if (k !== value) onChange(k, gid); };
+  const type = (raw: string) => {
+    setDraft(raw);
+    const n = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(n)) put(n, typing.current);
   };
   return (
     <div className="lf-mcv-row" data-testid={testId}>
@@ -404,12 +408,15 @@ function Row({ id, label, value, min, max, unit, format, onChange, testId, ends 
       </div>
       <div className="lf-mcv-row__ctl">
         <div onPointerDownCapture={fresh} onFocusCapture={fresh} onBlurCapture={fresh}>
-          <Slider min={min} max={max} step={1} value={value} aria-labelledby={`${id}-l`} format={format} onChange={(n) => onChange(n, g.current)} />
+          <Slider min={min} max={max} step={1} value={value} aria-labelledby={`${id}-l`} format={format} onChange={(n) => put(n, g.current)} />
         </div>
         <Input id={`${id}-n`} type="number" inputMode="decimal" min={min} max={max} step={1} value={draft ?? String(value)} size="md" data-testid={`${testId}-input`}
           trailing={<span className="lf-mle-txt-unit" aria-hidden>{unit}</span>}
-          onChange={(e) => setDraft(e.currentTarget.value)} onBlur={commit}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } else if (e.key === 'Escape') { setDraft(null); } }} />
+          onFocus={() => { typing.current = ++rowGesture; }} onChange={(e) => type(e.currentTarget.value)} onBlur={() => setDraft(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); setDraft(null); }
+            else if (e.key === 'Escape' && draft !== null) { e.preventDefault(); setDraft(null); }
+          }} />
       </div>
       {ends && <div className="lf-mcv-row__ends" aria-hidden><span>{ends[0]}</span><span>{ends[1]}</span></div>}
     </div>

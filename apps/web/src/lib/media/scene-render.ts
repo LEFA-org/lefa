@@ -288,7 +288,7 @@ export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, fra
     if (signal?.aborted) throw new Cancelled();
     const fs = evaluate(run.snapshot, frame, l.ctx);
     // transition: false = 들어오는 전환을 빼고 그 장면만 (Quick "Camera"의 시작 시점 그림 — 전환 0% 자리라 이전 장면만 보이지 않게)
-    const shown = o.transition === false ? { ...fs!, transition: null } : fs;
+    const shown = fs && o.transition === false ? { ...fs, transition: null } : fs;
     if (shown) await paintFrame(canvas.getContext('2d')!, size, o.text === false ? { ...shown, overlays: shown.overlays.filter((x) => x.kind !== 'text') } : shown, l, run.snapshot.fps, scratch);
   } finally {
     l.models.clear(); release(l);

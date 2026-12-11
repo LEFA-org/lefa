@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERA_VIEW_CONFIG } from '../src/lib/media-direction-config';
 import {
-  aimsAtDetail, buildProjectFromTemplate, editingFrame, updateScene, cameraAt, cameraCutState, editPoseAt, setCameraPath, viewPoseOf, cameraFraming, commit, createHistory, detailSlots, evaluate, materializeCamera, modelFacts, modelInfoOf, occupancy,
+  aimsAtDetail, buildProjectFromTemplate, editingFrame, updateScene, problemSide, cameraAt, cameraCutState, editPoseAt, setCameraPath, viewPoseOf, cameraFraming, commit, createHistory, detailSlots, evaluate, materializeCamera, modelFacts, modelInfoOf, occupancy,
   pickViewDetail, poseAngles, projectBox, readView, resetCameraPath, safeZoneRect, sceneCameraKeys, setCameraView, setFrontYaw, setSpotOn, sideAt, sizeChoiceOf, sortedScenes,
   steeredScene, swapModel, undo, useQuickCamera, validateSnapshot, viewKeyframes, viewNow, viewPose, viewSizeFor, withSilhouette,
   type Bounds, type CameraPose, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
@@ -362,6 +362,21 @@ describe('camera view: follow-up review (#167)', () => {
     const old = must(pickViewDetail(must(setCameraPath(s, id, { to: { kind: 'spot', key: key(b) } }, facts)), id, 'start', key(a), facts, B));
     const st = cameraCutState(must(setSpotOn(old, a.spot, false, facts)), id, B)!;
     expect(st.problem).toBe('spot-off'); expect(st.errorSide).toBe('start'); expect(st.errorSpot?.key).toBe(key(a));
+  });
+
+  it('the fallback side when no single view is at fault: old From (+To) → start, To only → end, two fine views whose move goes wrong → none', () => {
+    const s = build(wide); const B = wide.bounds; const sc = cut(s, 0);
+    expect(problemSide(s, sc, { from: { side: 'left', height: 'below' }, to: { kind: 'model' } }, 'inside-model', B).side).toBe('start');
+    expect(problemSide(s, sc, { from: { side: 'left', height: 'below' }, to: null }, 'off-frame', B).side).toBe('start');
+    expect(problemSide(s, sc, { from: null, to: { kind: 'model' } }, 'inside-model', B).side).toBe('end');
+    const fine = { angleDeg: 0, heightDeg: 15, size: 0.6 };
+    expect(problemSide(s, sc, { from: null, to: null, start: fine, end: { ...fine, angleDeg: 120 } }, 'inside-model', B)).toEqual({ side: null, spot: null });
+    // 한쪽 시점이 실제로 모델 안이면 그쪽
+    const m = rover(); const r = build(m); const facts = modelFacts(m)!; const id = cut(r, 0).id;
+    const key = detailSlots(r).find((x) => x.chosen)!.chosen!.targetIds.join(',');
+    const close = must(setCameraView(must(pickViewDetail(r, id, 'end', key, facts, m.bounds)), id, 'end', { size: CAMERA_VIEW_CONFIG.size.max, heightDeg: 0 }, m.bounds));
+    const path = close.scenes.find((x) => x.id === id)!.cameraTrack.options.path!;
+    expect(problemSide(close, close.scenes.find((x) => x.id === id)!, path, 'inside-model', m.bounds).side).toBe('end');
   });
 
   it('the editing frame drops the incoming fade, so the start view is what the preview shows (export is unchanged)', () => {

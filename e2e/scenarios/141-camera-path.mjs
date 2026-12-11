@@ -119,6 +119,18 @@ export default {
     expect(await p.locator('.lf-mcv-stage__ring').count() === 0, 'the editing ring stays while playing');
     await p.getByRole('button', { name: 'Pause', exact: true }).click();
     await scrub(0);
+    // 슬라이더를 키보드로 세 번 → 떠난 뒤 되돌리기 한 번이면 처음 값 (한 번 고친 것 = 한 단계)
+    const angleIn2 = editor(p).getByTestId('camera-angle-input');
+    const a90 = Number(await angleIn2.inputValue());
+    const angleSlider = editor(p).getByRole('slider', { name: 'Angle' });
+    await angleSlider.focus();
+    for (let k = 0; k < 3; k++) await angleSlider.press('ArrowRight');
+    await saved(p);
+    expect(Number(await angleIn2.inputValue()) === a90 + 3, `three ArrowRight presses did not turn the angle by 3° (${a90} → ${await angleIn2.inputValue()})`);
+    await p.keyboard.press('Tab');
+    await editor(p).getByRole('heading', { level: 2 }).first().focus();
+    await p.keyboard.press('ControlOrMeta+z'); await saved(p);
+    expect(Number(await angleIn2.inputValue()) === a90, `one Undo after the keyboard change did not go back to ${a90}° (${await angleIn2.inputValue()})`);
     await axe(p, 'dark camera · editor');
     await shot(p, 'edit-start');
 

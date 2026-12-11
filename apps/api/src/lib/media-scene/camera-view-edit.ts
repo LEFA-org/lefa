@@ -141,7 +141,7 @@ const insideBox = (p: readonly number[], b: Bounds) => { const g = CAMERA_PATH_C
  *  - 모델 안 · 화면 밖: 사람이 정한 시점 중 그 자세가 문제인 쪽. 없으면 예전 경로 — From이 있으면 시작(높이 · 방향이 카메라를 모델 안으로 넣는다), To만 있으면 끝.
  *    두 시점 모두 괜찮은데 그 사이 움직임이 모델을 지나가면 null (화면은 한쪽을 바꾸거나 Auto로 되돌리라고 말한다)
  */
-function problemSide(s: ProjectSnapshot, sc: Scene, path: CameraPath, problem: CameraPathProblem, bounds: Bounds): { side: CameraViewSide | null; spot: CameraCutState['errorSpot'] } {
+export function problemSide(s: ProjectSnapshot, sc: Scene, path: CameraPath, problem: CameraPathProblem, bounds: Bounds): { side: CameraViewSide | null; spot: CameraCutState['errorSpot'] } {
   const spotOf = (ids: readonly string[], name: string | null) => ({ key: groupKey(ids), name: name ?? spotName(s, ids), spot: spotIndex(s, ids) });
   const dead = (ids: readonly string[], gone?: true) => (gone ? 'none' : spotStatus(s, ids)) !== 'on';
   if (problem === 'spot-off' || problem === 'spot-gone') {
