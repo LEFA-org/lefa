@@ -67,7 +67,7 @@ export const founding: Catalog = {
   'You’re a Founding Creator': 'Founding Creator가 되었어요', 'Approved {date}. Welcome — your benefits are on now.': '{date}에 승인됐어요. 환영해요 — 지금부터 혜택이 켜져요.',
   'Your Founding benefits aren’t on right now': '지금은 Founding 혜택이 꺼져 있어요', 'See Settings › Benefits for what changed.': '무엇이 바뀌었는지 설정 › 혜택에서 확인하세요.',
   'Your benefits': '내 혜택', 'On your profile and works': '프로필과 작품에', 'Media Lab': 'Media Lab', '{videos} videos · {images} images a month, until {date}': '한 달에 영상 {videos}개 · 이미지 {images}장, {date}까지',
-  'Your part': '내가 할 일', 'Works published since {date}': '{date} 이후 공개한 작품', '{n} of {total}': '{total}개 중 {n}개', 'Works published': '공개한 작품',
+  'Your part': '내가 할 일', 'Works published since {date}': '{date} 이후 공개한 작품', '{n} of {total}|count': '{total}개 중 {n}개', 'Works published': '공개한 작품',
   'Due by {date}. Works you published before count too.': '{date}까지. 그 전에 공개한 작품도 세요.', 'See your profile': '내 프로필 보기', 'Open Media Lab': 'Media Lab 열기', 'How your badge shows': '배지는 이렇게 보여요',
   // 알림 (FND05)
   'We’ll answer by email and in Notifications.': '메일과 알림으로 답해 드려요.', 'Your benefits are on. See what you get.': '혜택이 켜졌어요. 받는 것을 확인하세요.',

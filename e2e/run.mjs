@@ -87,6 +87,9 @@ ORDER.push('142-text-move'); Object.assign(NEEDS, { '142-text-move': ['03-signup
 
 // 진짜 변환 · 부품 목록: 실제 .mpd를 올려 3D · 부품 목록 · 내보내기가 파일에서 센 값과 같은지 (P1)
 ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real': ['03-signup', '04-handle'] });
+
+// Media Lab 만들기 둘러보기: 편집기 위 막대의 ?가 9단계(휴대폰 5단계)를 비춘다 (E2E_TOUR_AUTO=1이면 처음 열 때 저절로도)
+ORDER.push('127-media-tour'); Object.assign(NEEDS, { '127-media-tour': [] });
 // Media Lab 서브모델별 조립 방향 (슬라이스 W2-C): Build 줄 · 목록 · Fine-tune Model 탭
 ORDER.push('140-submodel-directions'); Object.assign(NEEDS, { '140-submodel-directions': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);

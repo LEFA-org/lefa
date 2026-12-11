@@ -54,4 +54,10 @@ describe.skipIf(!url)('work editor tour', () => {
     expect(await hints.showStudioTour(me)).toBe(false);
     expect(await hints.showWorkTour(me)).toBe(false); // 위 테스트에서 이미 닫았다
   });
+  it('the Media Lab create tour (media_tour) is its own record: it opens once, and WORK_TOUR_AUTO=0 switches it off like the other two', async () => {
+    expect(await hints.showMediaTour(me)).toBe(true); // work_tour · studio_tour를 닫았어도 따로다
+    vi.stubEnv('WORK_TOUR_AUTO', '0'); expect(await hints.showMediaTour(me)).toBe(false); vi.unstubAllEnvs();
+    expect(await settings.dismissHint('media_tour')).toEqual({ ok: true });
+    expect(await hints.showMediaTour(me)).toBe(false);
+  });
 });

@@ -1,4 +1,5 @@
 import { requireViewer } from '@api/lib/auth';
+import { showMediaTour, showStudioTour } from '@api/lib/hints';
 import { activeJob, getJob, mediaWorks, sampleWorks, usageFor } from '@api/lib/media-jobs';
 import { listBrands } from '@api/lib/media-brands';
 import { listProjects, wizardWorks } from '@api/lib/media-projects';
@@ -14,10 +15,11 @@ export async function load({ sp }: LoadArgs) {
   const v = await requireViewer('/studio/media/new');
   const forWork = sp.source === 'work' && typeof sp.work === 'string' ? sp.work : null;
   if ((!sp.work || forWork) && mediaV2On()) {
-    const [works, samples, list, brands] = await Promise.all([wizardWorks(v.id), sampleWorks(), forWork ? listProjects(v.id) : null, listBrands(v.id)]);
+    const [works, samples, list, brands, tour] = await Promise.all([wizardWorks(v.id), sampleWorks(), forWork ? listProjects(v.id) : null, listBrands(v.id), showMediaTour(v.id, 'media_wizard_tour').then(async (on) => on && !(await showStudioTour(v.id)))]);
     const linked = (list?.projects ?? []).filter((p) => p.work?.id === forWork && p.status !== 'archived').slice(0, 3).map((p) => ({ id: p.id, title: p.title, updatedAt: p.updatedAt }));
+    // tour: 새 프로젝트 둘러보기. 처음 온 창작자에게는 Studio 둘러보기(환영 창)가 먼저 저절로 열리니, 그것을 본 뒤(다음에 열 때)로 미룬다 — 두 둘러보기가 겹쳐 뜨지 않게
     // brands: 마지막 단계의 "Use brand" (내 브랜드 프리셋)
-    return { mode: 'wizard' as const, wizard: { works, samples: samples.map((s) => ({ id: s.id, title: s.title, cover: s.cover, parts: s.parts })), linked, brands }, works: [], work: null, usage: null, active: null, from: null, creator: v.displayName };
+    return { mode: 'wizard' as const, wizard: { works, samples: samples.map((s) => ({ id: s.id, title: s.title, cover: s.cover, parts: s.parts })), linked, brands, tour }, works: [], work: null, usage: null, active: null, from: null, creator: v.displayName };
   }
   if (!sp.work) return { mode: 'pick' as const, wizard: null, works: await mediaWorks(v.id), work: null, usage: null, active: null, from: null, creator: v.displayName };
   const [[work], from] = await Promise.all([mediaWorks(v.id, sp.work), sp.from ? getJob(v.id, sp.from) : null]);

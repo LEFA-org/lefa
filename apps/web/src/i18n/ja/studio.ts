@@ -253,7 +253,7 @@ export const studio: Catalog = {
   'Drafts are private': '下書きは自分だけが見られます',
   'Nothing is shown to anyone until you publish. Publish when you’re happy — and unpublish any time.': '公開するまで誰にも表示されません。納得したら公開し、いつでも非公開に戻せます。',
   // 作品エディターのツアー (SpotlightTour)
-  'Tour this page': 'この画面を案内', 'Work editor tour': '作品エディターのツアー', 'Skip tour': 'スキップ', '{n} of {total}': '{n} / {total}',
+  'Tour this page': 'この画面を案内', 'Work editor tour': '作品エディターのツアー', 'Skip tour': 'スキップ', '{n} of {total}': '{total}ステップ中{n}',
   'The basics: title, description, cover and photos. This is what people see first.': 'タイトル、説明、カバー、写真を決めます。最初に見られる内容です。',
   'Upload the 3D model and choose how it looks: starting view, background and auto-rotate.': '3Dモデルをアップロードして、最初の視点・背景・自動回転を決めます。',
   'Lefa reads the parts list from your model. Check the lines it isn’t sure about, then export a Wanted list.': 'Lefaがモデルからパーツ一覧を読み取ります。自信のない行を確認してから、Wanted listに書き出せます。',
