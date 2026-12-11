@@ -68,7 +68,10 @@ export const mediaCameraView: Catalog = {
   'Camera: Custom': 'カメラ: 自分で設定', 'Camera: Keyframes': 'カメラ: キーフレーム', 'Camera: Needs a look': 'カメラ: 確認が必要です',
   'Drag the preview to place the camera': 'プレビューをドラッグしてカメラを決めます',
   'Edit camera': 'カメラを編集',
-  'Press Reset to auto to start this cut again.': '「自動に戻す」を押すと、このカットを最初から決め直せます。',
+  'Between your start and end views the camera passes through the model, so this cut uses Auto for now. Change one of the views, or press Reset to auto.':
+    '開始と終わりの視点のあいだでカメラがモデルの中を通るため、このカットは今は自動で動きます。どちらかの視点を変えるか、「自動に戻す」を押してください。',
+  'Between your start and end views the model leaves the frame, so this cut uses Auto for now. Change one of the views, or press Reset to auto.':
+    '開始と終わりの視点のあいだでモデルが画面の外に出るため、このカットは今は自動で動きます。どちらかの視点を変えるか、「自動に戻す」を押してください。',
   'unit:camera cut to check': '確認が必要なカメラのカット{n}件',
   'The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.': 'これらのカットが拡大するディテールが新しいバージョンにないため、別のディテールを選ぶまで自動で動きます。',
 };
