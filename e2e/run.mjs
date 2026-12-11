@@ -80,6 +80,9 @@ ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(
 // 엔딩 문구 · 안전영역 설계 맞춤 (W2-D): 샘플 원작자 크레딧 줄이 안전영역 안 맨 아래
 ORDER.push('132-conform-credit'); NEEDS['132-conform-credit'] = ['03-signup'];
 
+// Media Lab Quick "Camera path": 컷마다 시작 · 끝 (편집기 D9 · ED13~ED17 · EDM06/07)
+ORDER.push('141-camera-path'); Object.assign(NEEDS, { '141-camera-path': ['03-signup', '10-upload-publish'] });
+
 // 진짜 변환 · 부품 목록: 실제 .mpd를 올려 3D · 부품 목록 · 내보내기가 파일에서 센 값과 같은지 (P1)
 ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real': ['03-signup', '04-handle'] });
 const wanted = new Set(['03-signup', '04-handle']);

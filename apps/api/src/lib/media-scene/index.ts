@@ -18,6 +18,10 @@ export * from './direction';
 export * from './composition';
 export * from './director-data';
 export * from './director';
+// Quick "Camera path" (편집기 D9): 컷마다 사람이 고른 시작 · 끝
+export * from './camera-path-data';
+export * from './camera-path';
+export * from './camera-path-edit';
 // 편집기 D5 엔진 (engine5): 긴 제목 줄 수 · 템플릿 바꾸기 요약 · 변환 뒤 다시 적용 · 템플릿 잠금 · 원본 단계 · 배경 범위 · Project 패널 · 제목 프레임
 export * from './text-measure';
 export * from './switch-summary';

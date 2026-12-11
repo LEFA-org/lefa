@@ -5,6 +5,7 @@ import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, TITLE_CONFIG } from '../
 import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, type DirectorRecipe } from './director';
 import type { DirectorSpot } from './director-data';
 import { assemblyMotionOf, type ModelInfo } from './evaluate';
+import { carryCameraPaths } from './camera-path';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -602,7 +603,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug, o: TemplateBui
   return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}) }, notes: [...notes] };
 }
 
-export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transitions' | 'background' | 'text' | 'overlays' | 'music' | 'assets' | 'work-info' | 'aspect' | 'length';
+/** camera-path = 사람이 고른 카메라 경로 (Quick "Camera path" — 남았거나 Auto로 돌아갔을 때만 나온다) */
+export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transitions' | 'background' | 'text' | 'overlays' | 'music' | 'assets' | 'work-info' | 'aspect' | 'length' | 'camera-path';
 
 /**
  * 다른 템플릿으로 바꾸기 — 글자 · 오버레이 · 음원 · 자산 · 작품 정보 · 비율 · 길이는 그대로, 장면 · 카메라 · 애니메이션 · 전환은 새로.
@@ -657,7 +659,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const placed: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) && tracks.length === existing.tracks.length ? existing.tracks : tracks,
     ...(existing.brand !== undefined ? { brand: existing.brand } : {}), // 적용한 브랜드(글자 · 로고와 함께 남는다)
     ...keptDirection(existing, built.snapshot) };
-  const snapshot = texts.replaced ? fitEndingLink(placed) : placed;
+  // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
+  const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
+  const snapshot = paths.snapshot;
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (texts.mine) kept.push('text');
@@ -665,8 +669,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   if (anyClip('audio')) kept.push('music');
   if (existing.assets.length) kept.push('assets');
   if (keptBackground) kept.push('background');
+  if (paths.kept) kept.push('camera-path');
   kept.push('work-info', 'aspect', 'length');
-  const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const]), ...(texts.replaced && !texts.mine ? ['text' as const] : [])];
+  const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const]), ...(texts.replaced && !texts.mine ? ['text' as const] : []), ...(paths.dropped ? ['camera-path' as const] : [])];
   const notes = built.notes.filter((n) => n !== 'music-not-included' || !anyClip('audio')).filter((n) => n !== 'add-link-text');
   return { snapshot, kept, reset, notes };
 }

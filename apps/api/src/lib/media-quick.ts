@@ -371,7 +371,9 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
   if (has('audio')) kept.push('music');
   if (s.assets.length) kept.push('assets');
   kept.push('work-info', 'aspect', 'length', 'background');
-  return { snapshot, kept, reset: ['scenes', 'camera', 'model-animation', 'transitions'] };
+  // 사람이 고른 카메라 경로(Quick "Camera path")는 장면 하나로 돌아가며 Auto가 된다 — 있었으면 알림에 말한다
+  const paths = s.scenes.some((x) => x.cameraTrack.options.path);
+  return { snapshot, kept, reset: ['scenes', 'camera', 'model-animation', 'transitions', ...(paths ? ['camera-path' as const] : [])] };
 }
 
 /**
