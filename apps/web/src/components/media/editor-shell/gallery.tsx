@@ -1,4 +1,4 @@
-// Media Lab 편집기 D5 — 템플릿 갤러리 (ED01 · ED04 · ED11b · EDM01): 사람의 모델로 그린 카드 8장 (데스크톱 2열 · 폰 가로 띠).
+// Media Lab 편집기 D5 — 템플릿 갤러리 (ED01 · ED04 · ED11b · EDM01 · 템플릿 통합 TPL01): 사람의 모델로 그린 카드 (MEDIA_TEMPLATES 순서) (데스크톱 2열 · 폰 가로 띠).
 // 누르면 확인창 없이 바로 적용하고 되돌리기 토스트를 띄운다 (결정 1 — 적용 · 토스트는 껍데기 useShell의 pick).
 // 못 쓰는 템플릿(Assembly Preview 규칙 — template-state templateAvailability)은 초점은 갈 수 있고 이유 한 줄을 읽는다.
 // 그림은 lib/media/thumbs (renderTemplateThumb — 미리보기 · 내보내기와 같은 그리기): 보이는 카드부터 그리고, 다시 그리는 동안에는 지난 그림이 남는다 (깜빡임 없이)
@@ -6,16 +6,14 @@ import { Box, Lock } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
 import { renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, type ThumbState, type TemplateThumbInput } from '@/lib/media/thumbs';
 import { styleOf } from '@api/lib/media-scene/style';
-import { MEDIA_TEMPLATES, buildStepsOf, findTemplate, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
+import { MEDIA_TEMPLATES, buildStepsOf, findTemplate, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
 import type { Shell } from './useShell';
 import '@/styles/media-d5-gallery.css';
 
 /** 카드의 새 한 줄 (옛 tagline과 달라요 — 갤러리용. ko · ja는 media-d5-gallery 카탈로그) */
 const DESCS: Record<MediaTemplateSlug, string> = {
-  'cinematic-reveal': 'A slow orbit, then one clean reveal.',
-  'satisfying-build': 'Bricks land in order, then it turns.',
+  'cinematic-reveal': 'Open, build, reveal.',
   'instructions-promo-light': 'Your cover, the facts, and where to get it.',
-  'technical-showcase-light': 'Parts spread apart, then one group stands out.',
   'hero-reveal': 'The model up front, two details, then the back.',
   'detail-shorts': 'Three close-ups, then the whole model.',
   'gallery-walk': 'A walk around the model, from front to far side.',
@@ -83,8 +81,12 @@ export function templateMemo(s: ProjectSnapshot): string | null {
   const modelScene = s.scenes.some((sc) => sc.kind === 'model' && s.assets.some((a) => a.id === sc.assetRefs[0]));
   if (!modelScene) return s.assets.some((a) => a.kind === 'image' || a.kind === 'video')
     ? 'Made from your photos: each photo gets its own scene.' : 'Nothing is in the video yet. Add a 3D model or photos.';
-  if (s.scenes.some((sc) => sc.name === 'Exterior'))
+  // 짧은 컷이 단계가 없어서 나온 것일 때만 (쇼케이스에서 "Build the model first"를 일부러 끈 것은 고른 대로라 말하지 않는다)
+  if (s.scenes.some((sc) => sc.name === 'Exterior') && s.direction?.buildFirst !== false)
     return 'Your file has no build steps, so this part shows the outside of the model instead of a made-up build.';
+  // 보여주기용 조립 (쇼케이스 "Build the model first" — 단계가 없는 파일의 기본): 순서는 진짜가 아니라고 말한다
+  if (s.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'bottom-up')))
+    return 'Your file has no build steps, so this shows the look, not the real order.';
   if (tpl?.director && !(s.direction?.poi?.length))
     return 'Your file has no submodels or build steps to pick details from, so the detail cuts are skipped.';
   return null;
@@ -108,10 +110,11 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
   const { t, s, p, pick, pendingTemplate } = sh;
   const converting = p.model?.state === 'converting';
   const memo = templateMemo(s);
+  const current = resolveTemplateSlug(s.templateSlug); // 지운 템플릿으로 만든 옛 프로젝트는 옮겨 간 템플릿이 고른 카드 (템플릿 통합 A)
   return (
     <div role="radiogroup" aria-label={t('Templates')} className="lf-c5-gal" onKeyDown={galleryKey}>
       {MEDIA_TEMPLATES.map((tpl) => {
-        const on = s.templateSlug === tpl.slug;
+        const on = current === tpl.slug;
         const st = p.model?.state; const state: 'converting' | 'ready' | 'failed' | null = st === 'ready' || st === 'converting' || st === 'failed' ? st : null;
         const av = templateAvailability(tpl.slug, { hasSteps: buildStepsOf(p.model), modelState: state, hasModel: !!p.model, stepCount: p.model?.stepCountEarly ?? null });
         const locked = !av.ok;

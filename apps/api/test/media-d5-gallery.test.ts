@@ -67,15 +67,15 @@ describe('switch toast data (decision 1 — apply at once, then Undo)', () => {
   it('the styled switch keeps the chosen style and the reapply path uses the same slug', () => {
     const withStyle = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', style: 'architectural-gallery' }).snapshot;
     expect(withStyle.templateSlug === 'cinematic-reveal').toBe(true);
-    const r = previewTemplateSwitchStyled(withStyle, 'satisfying-build', { hasBuildSteps: true, model: null });
+    const r = previewTemplateSwitchStyled(withStyle, 'instructions-promo-light', { hasBuildSteps: true, model: null });
     expect(r.kept.length > 0).toBe(true);
-    expect(() => previewTemplateSwitchStyled(r.snapshot, r.snapshot.templateSlug as 'satisfying-build', { hasBuildSteps: true, model: null })).not.toThrow();
+    expect(() => previewTemplateSwitchStyled(r.snapshot, r.snapshot.templateSlug as 'instructions-promo-light', { hasBuildSteps: true, model: null })).not.toThrow();
   });
 });
 
 describe('photos-only scene names (gallery card · strip — task 6)', () => {
   it('Photo N instead of the 3D scene names, in the classic and the director templates', () => {
-    for (const slug of ['technical-showcase-light', 'hero-reveal'] as const) {
+    for (const slug of ['cinematic-reveal', 'hero-reveal'] as const) {
       const withPhotos = buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: false, photos: ['p1', 'p2', 'p3'] });
       const names = withPhotos.snapshot.scenes.map((s) => s.name);
       expect(names.every((n) => /^Photo [1-3]$/.test(n)), `${slug}: ${names.join(', ')}`).toBe(true);

@@ -110,7 +110,7 @@ async function settle(c: Context, run: () => Promise<unknown>) {
     const data = await run();
     return reply(c, { data, revalidate: needsRevalidate() || undefined });
   } catch (e) {
-    if (e instanceof Redirect) return reply(c, { redirect: e.url });
+    if (e instanceof Redirect) return reply(c, { redirect: e.url, ...(e.permanent ? { status: 301 as const } : {}) });
     if (e instanceof NotFound) return reply(c, { notFound: true });
     console.error(redact(`[api] ${c.req.method} ${c.req.path} ${e instanceof Error ? e.stack ?? e.message : String(e)}`));
     return reply(c, { error: 'Something went wrong.' }, 500);

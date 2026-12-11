@@ -16,7 +16,7 @@ const STYLES = [['premium-product', 'Premium Product'], ['architectural-gallery'
 const KO_NAMES = ['프리미엄 제품', '건축 갤러리', '엔지니어링 쇼케이스', '경쾌한 작품', '시네마틱 디오라마', '설명서 미리보기'];
 export default {
   name: 'Media Lab v2: pick a style in Quick Create; the preview light and background change, undo, reload and a template switch keep it, the editor shows it; others get 404',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/100-${n}.png` }); };
@@ -79,8 +79,8 @@ export default {
     // 2. 처음: None, 제안은 Premium Product (작품 분류 Vehicles)
     await group(p);
     expect(await styleNow(p) === 'none', `the style starts as ${await styleNow(p)}`);
-    expect((await group(p)).getByRole('button', { name: 'None', exact: true }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
-    expect(((await group(p)).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
+    expect(await (await group(p)).getByRole('button', { name: 'None', exact: true }).getAttribute('aria-pressed') === 'true', 'None is not pressed');
+    expect((await (await group(p)).getByRole('button', { name: /Premium Product/ }).innerText()).includes('Suggested'), 'Premium Product is not marked Suggested');
     expect(await p.getByText('What this changes').count() === 0, 'None shows a list of changes');
     const bg0 = await bg(p); const h0 = await still(p);
 
@@ -124,11 +124,11 @@ await (await group(p)).getByRole('button', { name: /^Playful Build/ }).click();
     expect(await styleNow(p) === 'cinematic-diorama', `after reload the style is ${await styleNow(p)}`);
 
     // 6. 템플릿을 바꿔도 스타일은 남는다 (결정 1 — 바로 적용)
-    await p.getByTestId('tpl-card-technical-showcase-light').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Technical Showcase Light' }).waitFor();
-    await preview(p).and(p.locator('[data-template="technical-showcase-light"]')).waitFor();
+    await p.getByTestId('tpl-card-instructions-promo-light').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' }).waitFor();
+    await preview(p).and(p.locator('[data-template="instructions-promo-light"]')).waitFor();
     await styleIs(p, 'cinematic-diorama');
-    expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is brick_red)`);
+    expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is warm_paper)`);
     await saved(p);
 
     // 7. 직접 바꾼 배경: 다른 스타일은 먼저 묻는다 → Keep mine이면 배경은 그대로 (Make it yours › Look)
@@ -282,7 +282,7 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
       const frames = [Math.round(last * 0.1), Math.round(last * 0.85)];
       const cells = [];
       for (const [slug, name] of [['none', 'None (template)'], ...STYLES]) {
-        (await group(p)).locator(`[data-style="${slug}"]`).click();
+        await (await group(p)).locator(`button[data-style="${slug}"]`).click();
         await styleIs(p, slug);
         for (const [k, f] of frames.entries()) {
           await scrub.fill(String(f));

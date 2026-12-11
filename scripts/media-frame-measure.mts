@@ -18,7 +18,7 @@ const lib = resolve(libArg);
 const M: any = await import(pathToFileURL(`${lib}/media-scene/index.ts`).href);
 
 const ASPECTS = ['16:9', '9:16', '4:5', '1:1'] as const;
-const TEMPLATES = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light'] as const;
+const TEMPLATES = ['cinematic-reveal', 'instructions-promo-light'] as const; // 템플릿 통합 A 뒤의 기본 템플릿
 const MODELS: Record<string, Bounds> = {
   default: { min: [-128, 0, -128], max: [128, 320, 128] },
   wide: { min: [-156, 0, -105.5], max: [156, 243, 105.5] }, // 312 × 243 × 211 mm

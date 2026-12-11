@@ -329,7 +329,7 @@ describe('new templates', () => {
   });
 
   it('the last scene of the spin templates turns to the opposite three-quarter side, easing in and out', () => {
-    for (const slug of ['cinematic-reveal', 'satisfying-build'] as const) {
+    for (const slug of ['cinematic-reveal'] as const) {
       const last = sortedScenes(build(slug, '9:16').scenes).at(-1)!;
       expect(last.cameraTrack.options).toMatchObject({ turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: 'ease-in-out' });
     }
@@ -356,8 +356,8 @@ describe('new templates', () => {
     }
   });
 
-  it('applyTemplate rebuilds the camera the new way and keeps the user’s text', () => {
-    const old = build('satisfying-build', '9:16');
+  it('applyTemplate rebuilds the camera the new way and keeps the user’s text (an old Satisfying Build project, template merge A)', () => {
+    const old = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'model', title: 'Moon base' }).snapshot;
     const moved: ProjectSnapshot = { ...old, tracks: old.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.box ? { ...c, box: { ...c.box, y: c.box.y - 0.01 } } : c)) })) };
     const r = applyTemplate(moved, 'cinematic-reveal', 'keep-content');
     // 사람이 옮긴 글자는 템플릿 글자가 아니다 — 그대로 남는다
@@ -377,12 +377,12 @@ describe('text over the model', () => {
     // 옛 프로젝트처럼 카메라가 글자를 피하지 않는 장면 (fill 없음)
     const legacy: ProjectSnapshot = { ...onModel(s), scenes: s.scenes.map((sc) => ({ ...sc, cameraTrack: { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, fill: undefined } } })) };
     const hits = textModelOverlaps(legacy, WIDE);
-    // 조립 장면의 "N% built" (편집기 D5 결정 8)도 글자다
-    expect(hits.map((h) => h.clipId).sort()).toEqual(['text-detail-1', 'text-sub-1', 'text-title-1', 'text-title-2']);
+    // 조립 장면의 "N% built" (편집기 D5 결정 8) · 엔딩의 부품 수(쇼케이스 — 템플릿 통합 S2)도 글자다
+    expect(hits.map((h) => h.clipId).sort()).toEqual(['text-detail-1', 'text-detail-2', 'text-sub-1', 'text-title-1', 'text-title-2']);
     expect(new Set(hits.map((h) => h.clipId)).size).toBe(hits.length);
     expect(hits.every((h) => h.fraction > DIRECTION_CONFIG.overlap.minFraction && h.fraction <= 1)).toBe(true);
     expect(textModelOverlaps(onModel(legacy, { targetIds: ['000'] }), WIDE)).toEqual([]);
-    expect(textModelOverlaps({ ...legacy, work: { ...legacy.work, title: null, creator: null } }, WIDE).map((h) => h.clipId)).toEqual(['text-detail-1']);
+    expect(textModelOverlaps({ ...legacy, work: { ...legacy.work, title: null, creator: null } }, WIDE).map((h) => h.clipId)).toEqual(['text-detail-1', 'text-detail-2']);
     expect(textModelOverlaps({ ...legacy, tracks: legacy.tracks.map((t) => ({ ...t, hidden: true })) }, WIDE)).toEqual([]);
   });
 

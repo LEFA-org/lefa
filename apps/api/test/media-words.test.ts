@@ -109,9 +109,9 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
       valid(next);
     }
     // 직접 쓰지 않은 엔딩은 그대로 새 템플릿의 주소 줄
-    const plain = previewTemplateSwitch(build('cinematic-reveal'), 'satisfying-build').snapshot;
+    const plain = previewTemplateSwitch(build('cinematic-reveal'), 'hero-reveal').snapshot;
     expect(ctaClips(plain).map((c) => c.text?.binding)).toEqual(['work-link']);
-    expect(applyTemplate(s, 'satisfying-build', 'keep-content').snapshot.tracks.filter((t) => t.id === CTA_TRACK).length).toBe(1);
+    expect(applyTemplate(s, 'hero-reveal', 'keep-content').snapshot.tracks.filter((t) => t.id === CTA_TRACK).length).toBe(1);
   });
 
   // 브랜드(끝맺는 말 + 손잡이)와 Quick의 엔딩 문구는 한 줄을 나눠 쓴다: 엔딩 행동 유도는 하나, 사람이 쓴 글이 이긴다

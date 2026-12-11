@@ -4,7 +4,8 @@ import { studioWork } from './visibility';
 import { db } from './db';
 
 // welcome_import: 가입 직후 가져오기 안내 · studio_tour: Studio 둘러보기를 봤다 · gs_hide: 시작하기 카드를 접었다 · gs_skip_model: 3D 모델 단계를 건너뛰었다 · work_tour: 작품 편집기 둘러보기를 봤다 · media_tour: Media Lab 편집기 둘러보기(만들기 3~11단계)를 봤다 · media_wizard_tour: 새 프로젝트 둘러보기(만들기 1~2단계)를 봤다
-export const HINTS = ['welcome_import', 'studio_tour', 'gs_hide', 'gs_skip_model', 'work_tour', 'media_tour', 'media_wizard_tour'] as const;
+// · media_template_moved: 지운 템플릿으로 만든 옛 Media 프로젝트를 열 때의 안내("This project used …")를 닫았다 (템플릿 통합 A — 한 번만)
+export const HINTS = ['welcome_import', 'studio_tour', 'gs_hide', 'gs_skip_model', 'work_tour', 'media_tour', 'media_wizard_tour', 'media_template_moved'] as const;
 export type Hint = (typeof HINTS)[number];
 const NEW_ACCOUNT_DAYS = 14;
 
@@ -40,6 +41,12 @@ export async function showStudioTour(userId: string): Promise<boolean> {
  */
 export async function showMediaTour(userId: string, hint: 'media_tour' | 'media_wizard_tour' = 'media_tour'): Promise<boolean> {
   if (process.env.WORK_TOUR_AUTO === '0') return false;
+  const [r] = await db.execute(sql`select not (${hint} = any(u.dismissed_hints)) as show from users u where u.id = ${userId}`) as unknown as { show: boolean }[];
+  return !!r?.show;
+}
+
+/** 닫지 않은 안내인지 (둘러보기처럼 저절로 여는 것이 아니라 그 자리에 한 줄 두는 안내 — E2E 스위치와 상관없다) */
+export async function hintOpen(userId: string, hint: Hint): Promise<boolean> {
   const [r] = await db.execute(sql`select not (${hint} = any(u.dismissed_hints)) as show from users u where u.id = ${userId}`) as unknown as { show: boolean }[];
   return !!r?.show;
 }

@@ -11,7 +11,7 @@ import { applyTemplate, buildProjectFromTemplate, setSceneDuration, sortedScenes
 const M = '11111111-1111-4111-8111-111111111111';
 const P1 = '22222222-2222-4222-8222-222222222222';
 const P2 = '33333333-3333-4333-8333-333333333333';
-const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: M, photos: [P1], visualBuild: true }).snapshot; // 보여주기용 조립(장면 셋) — 기본은 외관 몽타주 (영상 연출 3.5)
+const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: M, photos: [P1], buildFirst: true }).snapshot; // 보여주기용 조립(장면 셋) — 단계 없는 모델은 기본이 외관 몽타주 (영상 연출 3.5 · 템플릿 통합 S2)
 const scene = (s: ProjectSnapshot, i: number) => sortedScenes(s.scenes)[i]!;
 const ok = (r: ReturnType<typeof setSceneSource>) => { if (!r.ok) throw new Error(r.reason); expect(validateSnapshot(r.snapshot).ok).toBe(true); return r.snapshot; };
 
@@ -88,24 +88,24 @@ describe('template look for one scene', () => {
   it('sets background, camera move and transition from the template, leaving the rest of the project', () => {
     const s = base();
     expect(templateLookOf(s, 'scene-2')).toBe('cinematic-reveal');
-    const r = ok(applyTemplateLook(s, 'scene-2', 'technical-showcase-light'));
-    const ref = scene(buildProjectFromTemplate('technical-showcase-light', { aspect: '9:16', hasModel: true }).snapshot, 1);
-    expect(scene(r, 1).environment.background).toBe('brick_red');
+    const r = ok(applyTemplateLook(s, 'scene-2', 'instructions-promo-light'));
+    const ref = scene(buildProjectFromTemplate('instructions-promo-light', { aspect: '9:16', hasModel: true }).snapshot, 1);
+    expect(scene(r, 1).environment.background).toBe('warm_paper');
     expect(scene(r, 1).cameraTrack).toEqual({ ...ref.cameraTrack, keyframes: [] });
     expect(scene(r, 1).transition).toEqual(ref.transition);
     expect(scene(r, 1).animationTracks).toEqual(scene(s, 1).animationTracks);
     expect(scene(r, 0)).toEqual(scene(s, 0));
     expect(r.tracks).toEqual(s.tracks);
-    expect(templateLookOf(r, 'scene-2')).toBe('technical-showcase-light');
+    expect(templateLookOf(r, 'scene-2')).toBe('instructions-promo-light');
     expect(templateLookOf(r, 'scene-1')).toBe('cinematic-reveal');
   });
 
   it('keeps a photo scene’s camera alone and wraps around when there are more scenes than the template has', () => {
     const s = ok(setSceneSource(base(), 'scene-3', { kind: 'image', assetId: P1 }));
-    const r = ok(applyTemplateLook(s, 'scene-3', 'satisfying-build'));
+    const r = ok(applyTemplateLook(s, 'scene-3', 'instructions-promo-light'));
     expect(scene(r, 2).cameraTrack).toEqual(scene(s, 2).cameraTrack);
-    expect(scene(r, 2).environment.background).toBe('studio_light');
-    expect(applyTemplateLook(s, 'nope', 'satisfying-build')).toEqual({ ok: false, reason: 'not-found' });
+    expect(scene(r, 2).environment.background).toBe('warm_paper');
+    expect(applyTemplateLook(s, 'nope', 'instructions-promo-light')).toEqual({ ok: false, reason: 'not-found' });
   });
 
   it('reports a hand-edited scene as no template look', () => {
@@ -121,19 +121,24 @@ describe('which editor a project opens in', () => {
     expect(startMode('cinematic_reveal')).toBe('quick');
     expect(startMode('blank')).toBe('advanced');
     expect(startMode('something-else')).toBe('advanced');
-    expect(projectMode({ mode: null, template: 'satisfying_build' })).toBe('quick');
-    expect(projectMode({ mode: 'advanced', template: 'satisfying_build' })).toBe('advanced');
+    expect(projectMode({ mode: null, template: 'instructions_promo_light' })).toBe('quick');
+    expect(projectMode({ mode: 'advanced', template: 'instructions_promo_light' })).toBe('advanced');
+    // 지운 템플릿(템플릿 통합 A)의 옛 프로젝트도 Quick으로 — 빈 프로젝트(Advanced)로 열리지 않는다
+    for (const old of ['satisfying_build', 'technical_showcase_light']) expect(projectMode({ mode: null, template: old })).toBe('quick');
     expect(editorHref({ id: 'x', mode: 'quick', template: 'blank' })).toBe('/studio/media/projects/x/quick');
     expect(editorHref({ id: 'x', mode: null, template: 'blank' })).toBe('/studio/media/projects/x/edit');
   });
 
   it('maps a snapshot template back to the project column, ignoring unknown ones', () => {
     expect(projectTemplateSlug('cinematic-reveal')).toBe('cinematic_reveal');
-    expect(projectTemplateSlug('technical-showcase-light')).toBe('technical_showcase_light');
+    expect(projectTemplateSlug('instructions-promo-light')).toBe('instructions_promo_light');
+    // 지운 템플릿은 옮겨 간 템플릿으로 (저장하면 열이 저절로 이사한다)
+    expect(projectTemplateSlug('technical-showcase-light')).toBe('cinematic_reveal');
+    expect(projectTemplateSlug('satisfying-build')).toBe('cinematic_reveal');
     expect(projectTemplateSlug(null)).toBeNull();
     expect(projectTemplateSlug('blank')).toBeNull();
     expect(projectTemplateSlug('made-up')).toBeNull();
     // applyTemplate keeps the slug the column follows
-    expect(projectTemplateSlug(applyTemplate(base(), 'satisfying-build', 'keep-content').snapshot.templateSlug)).toBe('satisfying_build');
+    expect(projectTemplateSlug(applyTemplate(base(), 'instructions-promo-light', 'keep-content').snapshot.templateSlug)).toBe('instructions_promo_light');
   });
 });

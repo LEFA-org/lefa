@@ -153,7 +153,8 @@ describe('viewport tools', () => {
   });
 
   it('picking a part adds a highlight at the playhead, or retargets the highlight you have chosen', () => {
-    const s = project(); const sc = s.scenes[0]!;
+    // 30초 — 첫 장면(4.5초)에 새 강조(기본 길이)가 재생 헤드 20프레임부터 들어간다
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, title: 'T', creator: 'C', partCount: 48, durationS: 30 }).snapshot; const sc = s.scenes[0]!;
     const r = highlightPart(s, sc.id, 20, '201', null); if (!r.ok) throw new Error(r.reason);
     expect(r.added).toBe(true);
     const t = setScene(s, 0, { animationTracks: r.value });

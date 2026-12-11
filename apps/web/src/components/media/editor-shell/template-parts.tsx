@@ -1,7 +1,7 @@
 // Template 모드의 지금 내용 (예전 Quick Create 화면의 부분들을 그대로 옮겼다 — D4 MLQ01 · MLM02). 2단계에서 갤러리(TemplateGallery) · Make it yours가 바꾼다.
 // 편집은 모두 껍데기의 edit/apply (같은 이력 · 같은 자동 저장), 미리보기 옮기기는 껍데기의 재생 헤드
 import { Box as BoxIcon, ChevronRight, Info } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button, Chip, Dialog, Field, Input, NativeSelect, Switch, useToast } from '@/ui';
 import { CameraPanel } from '@/components/media/quick/CameraView';
 import { DetailSpots } from '@/components/media/quick/DetailSpots';
@@ -17,10 +17,11 @@ import {
 } from '@api/lib/media-quick';
 import { MEDIA_TEMPLATES, detailSlots, findTemplate, sortedScenes, type MediaAspect, type ProjectSnapshot } from '@api/lib/media-scene';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
-import { assemblyRegion, canSetVisualBuild, setVisualBuild } from '@api/lib/media-scene/visual-build';
-import { visualBuildOf } from '@api/lib/media-scene/templates';
+import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '@api/lib/media-scene/visual-build';
+import { buildFirstOf } from '@api/lib/media-scene/templates';
 import { useShellContext } from './useShell';
 import { TemplateGalleryContent } from './gallery';
+import { MovedNote } from './moved-note';
 import '@/styles/media-quick.css';
 import '@/styles/media-ending.css';
 
@@ -29,24 +30,29 @@ const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator
 const hasModelScene = (s: ProjectSnapshot) => s.scenes.some((sc) => sc.kind === 'model');
 
 /**
- * "Show a visual build (not the real order)" (영상 연출 3.5): 실제 조립 단계가 없는 모델의 조립 장면 — 끄면(기본) 외관 몽타주, 켜면 아래 → 위로 쌓기.
- * 바꾸면 미리보기를 그 자리 처음으로 + 되돌리기 토스트. 단계가 있는 파일 · 조립 장면이 없는 템플릿에는 보이지 않는다
+ * "Build the model first" (쇼케이스 — 템플릿 통합 S2 · 설계 TPL02 · TPL02b): 켜면 실제 단계가 있으면 그 순서로, 없으면 보여주기용 조립(순서는 진짜가 아니라고 말한다),
+ * 끄면 완성된 모델의 짧은 컷. 기본은 단계가 있을 때만 켬. 모델을 읽는 동안(변환 중 포함)은 꺼 둔다 — 서브모델 단위로 쌓을지 모델을 봐야 안다.
+ * 바꾸면 미리보기를 그 자리 처음으로 + 되돌리기 토스트. 조립 장면이 없는 템플릿 · 모델이 없는 프로젝트에는 보이지 않는다
  */
-export function VisualBuild() {
-  const { t, s, p, edit, play, ed, modelInfo } = useShellContext();
+export function BuildFirst() {
+  const { t, s, p, edit, play, ed, modelInfo, modelLoading } = useShellContext();
   const { toast } = useToast();
-  if (!p.model || !canSetVisualBuild(s, !!p.model.steps)) return null;
-  const on = visualBuildOf(s);
+  const why = `mq-build-why-${useId().replace(/[^A-Za-z0-9-]/g, '')}`;
+  if (!p.model || !canSetBuildFirst(s)) return null;
+  const on = buildFirstOf(s); const steps = !!p.model.steps;
+  const reading = modelLoading || p.model.state === 'converting';
+  // 단계 없는 파일은 기본이 짧은 컷 (내보낸 영상에는 "실제 순서가 아니에요" 표시가 없어 지어낸 조립을 기본으로 두지 않는다) — 켜면 모습만 보여 주는 조립
+  const line = reading ? t('Reading your model…') : !on ? (steps ? t('Skips the build. Shows quick cuts of the finished model instead.') : t('Your file has no build steps, so this part shows the outside of the model instead of a made-up build.'))
+    : steps ? t('Your file has build steps, so bricks arrive in the real order.') : t('Your file has no build steps, so this shows the look, not the real order.');
   return (
-    <div className="lf-stack lf-mq-visual" style={{ gap: 4 }}>
-      <Switch label={t('Show a visual build (not the real order)')} checked={on} aria-describedby="mq-visual-why" data-testid="visual-build" onChange={(e) => {
+    <div className="lf-stack lf-mq-visual" style={{ gap: 4 }} data-testid="build-first-row">
+      <Switch label={t('Build the model first')} checked={on} disabled={reading} aria-describedby={why} data-testid="build-first" onChange={(e) => {
         const next = e.currentTarget.checked;
-        edit((x) => setVisualBuild(x, next, { model: modelInfo }));
+        edit((x) => setBuildFirst(x, next, { hasBuildSteps: steps, model: modelInfo }));
         const at = assemblyRegion(s)?.scenes[0]; if (at) play.seek(at.startFrame);
-        toast({ title: next ? t('Visual build on') : t('Visual build off'), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
+        toast({ title: next ? t('The model builds first') : t('Quick cuts instead of the build'), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
       }} />
-      <span className="lf-caption" id="mq-visual-why">{on ? t('Bricks land from the bottom up. Your file has no build steps, so this shows the look, not the real order.')
-        : t('Your file has no build steps, so this part shows the outside of the model instead of a made-up build.')}</span>
+      <span className="lf-caption" id={why} data-testid="build-first-why">{line}</span>
     </div>
   );
 }
@@ -193,7 +199,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
     ['text', t('Text'), textLine], ['music', t('Music'), music ? files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<TemplateSheet, ReactNode> = {
-    template: <><TemplateGalleryContent sh={sh} /><VisualBuild /></>,
+    template: <TemplateGalleryContent sh={sh} />,
     format: <AspectPicker />, length: <LengthPicker />, text: <TextFields compact />,
     scenes: <StoryboardPart compact />,
     front: <Front compact />, spots: <Spots />,
@@ -203,8 +209,9 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
   const titleOf = (k: TemplateSheet) => (k === 'template' ? t('Template') : rows.find((r) => r[0] === k)?.[1] ?? '');
   return <>
     <h2 className="lf-mq-h">{now ? t('Template · {name}', { name: t(now.name) }) : t('Template')}</h2>
+    <MovedNote />
     <TemplateGalleryContent sh={sh} />
-    <VisualBuild />
+    <BuildFirst />
     <ul className="lf-mq-rows">
       {rows.map(([k, label, value]) => (
         <li key={k}><button type="button" onClick={() => setSheet(k)} aria-haspopup="dialog">

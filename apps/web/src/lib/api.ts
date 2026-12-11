@@ -13,7 +13,7 @@ export function loadUrl(name: string, url: URL, params: Record<string, string | 
 
 /** 봉투를 풀어 데이터만. 이동 · 404는 React Router가 알아듣게 던진다 */
 export function unwrap<T>(env: Envelope<T>): T {
-  if ('redirect' in env) throw redirect(env.redirect);
+  if ('redirect' in env) throw redirect(env.redirect, env.status ?? 302);
   if ('notFound' in env) throw data('Not found', { status: 404 });
   if ('error' in env) throw new Error(env.error);
   return env.data;

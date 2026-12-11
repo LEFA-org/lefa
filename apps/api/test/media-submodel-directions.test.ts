@@ -12,8 +12,9 @@ const FX = JSON.parse(readFileSync(new URL('./fixtures/assembly-samples.json', i
 const sample = (n: 'car' | 'ginger' | 'voltron'): ModelInfo => modelInfoOf(FX[n].bounds,
   FX[n].instances.map(([step, submodel, x, y, z], i) => ({ id: String(i), step, submodel, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1] })), { submodels: FX[n].submodels });
 const GINGER = sample('ginger'); const CAR = sample('car'); const VOLTRON = sample('voltron');
+// 쇼케이스(옛 Satisfying Build를 합친 것 — 템플릿 통합 S2)의 실제 단계 조립
 const satisfying = (model: ModelInfo) =>
-  buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, partCount: model.instances.length, model }).snapshot;
+  buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, partCount: model.instances.length, model }).snapshot;
 const track = (s: ProjectSnapshot) => s.scenes.flatMap((x) => x.animationTracks).find((a) => a.kind === 'assemble')!;
 const must = (r: ReturnType<typeof setSubmodelDirectionIn>) => { if (!r.ok) throw new Error(r.reason); return r.snapshot; };
 

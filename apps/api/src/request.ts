@@ -42,10 +42,11 @@ export async function headers(): Promise<Headers> {
   return ctx()?.c.req.raw.headers ?? new Headers();
 }
 
-export class Redirect extends Error { constructor(readonly url: string) { super(`redirect ${url}`); } }
+/** permanent = 301 (주소가 영영 옮겨 갔다 — 옛 템플릿 공개 주소). 기본은 302 */
+export class Redirect extends Error { constructor(readonly url: string, readonly permanent = false) { super(`redirect ${url}`); } }
 export class NotFound extends Error { constructor() { super('not found'); } }
 
-export function redirect(url: string): never { throw new Redirect(url); }
+export function redirect(url: string, o: { permanent?: boolean } = {}): never { throw new Redirect(url, !!o.permanent); }
 export function notFound(): never { throw new NotFound(); }
 
 /** 보고 있는 화면을 새로 읽게 한다. 경로는 따로 가리지 않는다 — 클라이언트가 지금 화면을 다시 읽는다 */

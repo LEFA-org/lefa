@@ -140,7 +140,7 @@ describe('applying a brand', () => {
 
   it('survives a template change and the snapshot still validates', () => {
     const branded = ok(applyBrand(project(), applied(), 'unchanged')).snapshot;
-    const switched = applyTemplate(branded, 'satisfying-build', 'keep-content').snapshot;
+    const switched = applyTemplate(branded, 'instructions-promo-light', 'keep-content').snapshot;
     expect(switched.brand).toEqual(branded.brand);
     expect(switched.tracks.find((t) => t.id === CTA_TRACK)!.clips.map((c) => c.text?.content)).toEqual(['Instructions on Lefa']); // 브랜드 끝맺는 말도 새 엔딩으로
     expect(validateSnapshot(switched).ok).toBe(true);

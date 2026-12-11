@@ -4,15 +4,18 @@ import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERRO
 
 const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', aspect: '9:16', duration: 20, title: 'Reel' };
 describe('media project input', () => {
-  it('keeps only known values and starts from Cinematic Reveal unless a known template is given', () => {
+  it('keeps only known values and starts from Cinematic Showcase unless a known template is given', () => {
     expect(cleanCreate(base)).toEqual({ ok: true, input: { source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
     // "Use brand" (ML-105): 프리셋 id만 (없으면 null, 모양이 틀리면 거절)
     expect(cleanCreate({ ...base, brandId: base.workId })).toMatchObject({ ok: true, input: { brandId: base.workId } });
     expect(cleanCreate({ ...base, brandId: 'abc' })).toHaveProperty('error');
     expect(cleanCreate({ ...base, aspect: '4:5', duration: 30 })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal', aspect: '4:5', durationS: 30 } });
-    // 템플릿은 slug로 바로 (기본 넷 · 빈 프로젝트 · 디렉터 레시피). 목적(purpose)은 더 이상 받지 않는다
-    for (const template of ['satisfying_build', 'instructions_promo_light', 'technical_showcase_light', 'blank', 'hero_reveal', 'assembly_preview'])
+    // 템플릿은 slug로 바로 (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피). 목적(purpose)은 더 이상 받지 않는다
+    for (const template of ['instructions_promo_light', 'blank', 'hero_reveal', 'assembly_preview'])
       expect(cleanCreate({ ...base, template })).toMatchObject({ ok: true, input: { template } });
+    // 지운 템플릿의 옛 "Use template" 주소(밑줄형 · 하이픈형)는 옮겨 간 쇼케이스로 만든다 (템플릿 통합 A)
+    for (const template of ['satisfying_build', 'technical_showcase_light', 'satisfying-build', 'technical-showcase-light'])
+      expect(cleanCreate({ ...base, template })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
     expect(cleanCreate({ ...base, template: null })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
     expect(cleanCreate({ ...base, source: 'photos', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'photos', workId: null } });
     // 모델 파일로 시작 (Upload a model) — 작품 id는 버린다 (파일은 서버가 따로 받는다)
@@ -20,9 +23,9 @@ describe('media project input', () => {
   });
   it('still understands the purpose an old cached client sends (deprecated), but a template wins', () => {
     const old = (purpose: unknown, template?: unknown) => cleanCreate({ ...base, purpose, ...(template === undefined ? {} : { template }) });
-    expect(old('build')).toMatchObject({ ok: true, input: { template: 'satisfying_build' } });
+    expect(old('build')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } }); // 지운 목적은 쇼케이스 (템플릿 통합 A)
     expect(old('blank')).toMatchObject({ ok: true, input: { template: 'blank' } });
-    expect(old('technical')).toMatchObject({ ok: true, input: { template: 'technical_showcase_light' } });
+    expect(old('technical')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
     expect(old('showcase')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
     expect(old('build', 'hero_reveal')).toMatchObject({ ok: true, input: { template: 'hero_reveal' } });
     expect(old('ad')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } }); // 모르는 목적은 기본 템플릿 (예전에도 목적 없이는 만들 수 없었지만 새 화면은 목적을 보내지 않는다)
@@ -57,7 +60,9 @@ describe('media project input', () => {
     for (const bad of [undefined, '', '  ', 'x'.repeat(21), 3]) expect(copyTitle('Reel', bad)).toBe('Reel (copy)');
     expect(copyTitle('x'.repeat(TITLE_MAX), ' (사본)').endsWith('… (사본)')).toBe(true);
     const long = copyTitle('x'.repeat(TITLE_MAX)); expect(long.length).toBe(TITLE_MAX); expect(long.endsWith('… (copy)')).toBe(true);
-    expect(templateOf('satisfying_build')).toMatchObject({ purpose: 'build', name: 'Satisfying Build' });
+    expect(templateOf('instructions_promo_light')).toMatchObject({ purpose: 'instructions', name: 'Instructions Promo Light' });
+    // 지운 템플릿은 옮겨 간 쇼케이스 (빈 프로젝트가 되지 않는다)
+    for (const old of ['satisfying_build', 'technical_showcase_light']) expect(templateOf(old)).toMatchObject({ purpose: 'showcase', slug: 'cinematic_reveal', name: 'Cinematic Showcase' });
     expect(templateOf('unknown')).toMatchObject({ purpose: 'blank' });
   });
 });

@@ -152,3 +152,4 @@ import { mediaConform } from './ja/media-conform'; Object.assign(ja, mediaConfor
 import { mediaCamera } from './ja/media-camera'; Object.assign(ja, mediaCamera); // Media Lab Quick "Camera path" — 컷마다 시작 · 끝
 import { mediaCameraView } from './ja/media-cameraview'; Object.assign(ja, mediaCameraView); // Media Lab Quick "Camera" — 시작 · 끝 시점, 미리보기를 끌어 정하기 (D10)
 import { mediaTextMove } from './ja/media-textmove'; Object.assign(ja, mediaTextMove); // Media Lab 미리보기 글자 옮기기 · 지우기 (가이드는 가이드로만)
+import { mediaTplMerge } from './ja/media-tplmerge'; Object.assign(ja, mediaTplMerge); // Media Lab 템플릿 통합 A: 시네마틱 쇼케이스 · Build the model first · 옛 프로젝트 안내

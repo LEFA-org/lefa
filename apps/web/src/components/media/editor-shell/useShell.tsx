@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useSearchParams } from 'react-router';
 import { useToast } from 'ultima-ds';
 import { renameMediaProject, setMediaProjectMode } from '@/actions/media-projects';
+import { dismissHint } from '@/actions/settings';
 import { exportPanelHref } from '@/components/media/export/ExportPanel';
 import type { EditorOp, EditorPanelProps, OpOutcome, PanelTab } from '@/components/media/editor/panels';
 import type { RailDrawer } from '@/components/media/editor/Rail';
@@ -23,8 +24,8 @@ import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame } from '@api/lib/media-quick';
 import {
-  SCENE_LIMITS, describeTemplateSwitch, findTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, sortedScenes, switchSummaryText, titleFrameOf,
-  type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type TemplatePart, type Track,
+  SCENE_LIMITS, findTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
+  type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
 import type { load } from '@api/loaders/studio-media-project-edit';
@@ -140,6 +141,10 @@ export function useShell(d: ShellData) {
   const preview = useRef<PreviewHandle>(null) as RefObject<PreviewHandle | null>;
   preview.current = { seek: play.seek, pause: play.pause };
 
+  // 지운 템플릿으로 만든 옛 프로젝트의 안내 (템플릿 통합 A · 설계 TPL06): 로더가 닫지 않은 사람에게만 준다. 닫으면 다시 보이지 않는다 (users.dismissed_hints)
+  const [moved, setMoved] = useState(d.moved);
+  const dismissMoved = () => { setMoved(null); void dismissHint('media_template_moved'); };
+
   // 이름
   const [title, setTitle] = useState(p.title); const [renaming, setRenaming] = useState(false);
   // 이름 바꾸기: 저장을 끝낸 뒤 그 revision으로 → 돌아온 revision으로 기준을 옮긴다 (다음 자동 저장이 충돌하지 않는다)
@@ -151,14 +156,13 @@ export function useShell(d: ShellData) {
     return true;
   };
 
-  // 템플릿 바꾸기 (결정 1): 확인창 없이 바로 적용하고 "무엇이 남고 무엇이 바뀌었는지" 되돌리기 토스트. 레일 · 폰 시트의 setSwitchTo도 같은 길 (옛 ChangeTemplate 확인창은 없앴다 — "프로젝트 복제"는 개요 화면에 있다)
-  const applySwitch = (next: ProjectSnapshot, r: { kept: readonly TemplatePart[]; reset: readonly TemplatePart[] }) => {
+  // 템플릿 바꾸기 (결정 1): 확인창 없이 바로 적용하고 템플릿 이름만 말하는 되돌리기 토스트 (템플릿 통합 S0 · 설계 TPL01 — 남은 것 · 바뀐 것 요약은 뺐다). 레일 · 폰 시트의 setSwitchTo도 같은 길 (옛 ChangeTemplate 확인창은 없앴다 — "프로젝트 복제"는 개요 화면에 있다)
+  const applySwitch = (next: ProjectSnapshot) => {
     ed.dispatch({ type: 'replace', snapshot: next });
     const first = sortedScenes(next.scenes)[0]; if (first) ed.select({ kind: 'scene', id: first.id });
     play.seek(0);
     const tpl = findTemplate(next.templateSlug ?? '');
-    toast({ title: tpl ? t('Template changed to {name}', { name: t(tpl.name) }) : t('Started again from one plain scene'),
-      description: switchSummaryText(describeTemplateSwitch({ kept: r.kept, reset: r.reset, snapshot: next }), t, t.locale), tone: 'success',
+    toast({ title: tpl ? t('Template changed to {name}', { name: t(tpl.name) }) : t('Started again from one plain scene'), tone: 'success',
       duration: SHELL_CONFIG.switchToastMs, action: { label: t('Undo'), onClick: () => ed.undo() } });
   };
   // 모델 정보(부품 · 단계 · 서브모델)가 아직 없으면 템플릿을 만들지 않고 기다린다 — 모델 없이 만들면 Assembly Preview가 단계 없음으로 보여
@@ -188,11 +192,11 @@ export function useShell(d: ShellData) {
       else cantRead();
       return;
     }
-    applySwitch(r.snapshot, r);
+    applySwitch(r.snapshot);
   };
   const pick = (slug: MediaTemplateSlug | 'blank') => {
-    if (slug === (s.templateSlug ?? 'blank')) { setPending(null); return; }
-    if (slug === 'blank') { setPending(null); const b = previewTemplateSwitch(s, 'blank'); applySwitch(b.snapshot, b); return; }
+    if (slug === (resolveTemplateSlug(s.templateSlug) ?? 'blank')) { setPending(null); return; } // 옛 slug(지운 템플릿)는 옮겨 간 템플릿 카드가 지금 것
+    if (slug === 'blank') { setPending(null); applySwitch(previewTemplateSwitch(s, 'blank').snapshot); return; }
     if (waitsForModel) { setPending(slug); return; }
     setPending(null); switchNow(slug);
   };
@@ -219,7 +223,7 @@ export function useShell(d: ShellData) {
     if (p.model?.state !== 'ready' || reapplyAsked.current === p.id) return;
     if (!needsReapplyAfterConversion(s, p.model.state)) return;
     reapplyAsked.current = p.id;
-    const slug = s.templateSlug as MediaTemplateSlug;
+    const slug = resolveTemplateSlug(s.templateSlug); if (!slug) return;
     // 누른 때의 모델 정보로 만든다 (열 때는 아직 없다 — 없으면 준비될 때까지 기다린다)
     toast({ title: t('The model is ready. Apply the template again?'), tone: 'info', duration: 0,
       action: { label: t('Apply again'), onClick: () => { if (!infoRef.current && !modelFailedRef.current) setPending(slug); else switchNow(slug); } } }); // 닫기(X)로 닫으면 이번 열기에서는 묻지 않고, 스냅샷의 표시는 다시 적용할 때 지운다
@@ -307,7 +311,7 @@ export function useShell(d: ShellData) {
     files: d.files as Record<string, QuickFile>,
     report, edit, reveal, preview,
     title, renaming, setRenaming, rename,
-    pick, setSwitchTo,
+    pick, setSwitchTo, moved, dismissMoved,
     suggested, style,
     exportOpen, exportHref, openExport, closeExport, sameScreen,
     tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, rawDispatch, dispatch, panelDispatch, panelProps,

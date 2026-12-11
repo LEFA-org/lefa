@@ -126,7 +126,7 @@ describe('templates and the starting look use videos', () => {
 
   it('a logo goes on the last scene, top right, inside the safe zone, and stays when the template changes', () => {
     for (const aspect of ['9:16', '16:9', '1:1', '4:5'] as const) {
-      const { snapshot: s } = buildProjectFromTemplate('satisfying-build', { aspect, hasModel: true, modelAssetId: 'm', logoAssetId: 'logo' });
+      const { snapshot: s } = buildProjectFromTemplate('instructions-promo-light', { aspect, hasModel: true, modelAssetId: 'm', logoAssetId: 'logo' });
       expect(validateSnapshot(s).ok).toBe(true);
       const track = s.tracks.find((t) => t.type === 'overlay')!;
       const last = sortedScenes(s.scenes).at(-1)!;
@@ -141,7 +141,7 @@ describe('templates and the starting look use videos', () => {
     }
     // 사진만 있는 프로젝트에서도 로고는 장면이 되지 않는다
     const photos = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: false, photos: ['p1'], logoAssetId: 'logo' }).snapshot;
-    expect(applyTemplate(photos, 'technical-showcase-light', 'keep-content').snapshot.scenes.flatMap((sc) => sc.assetRefs)).not.toContain('logo');
+    expect(applyTemplate(photos, 'instructions-promo-light', 'keep-content').snapshot.scenes.flatMap((sc) => sc.assetRefs)).not.toContain('logo');
   });
 });
 

@@ -1,8 +1,8 @@
-// Media Lab 엔딩 카드와 정직 규칙 (영상 연출 3.5, MEDIA_LAB_V2): 내 작품(E2E Car — 10번에서 공개)으로 9:16 새 프로젝트(Cinematic Reveal) → Quick Create 미리보기의
+// Media Lab 엔딩 카드와 정직 규칙 (영상 연출 3.5, MEDIA_LAB_V2): 내 작품(E2E Car — 10번에서 공개)으로 9:16 새 프로젝트(Cinematic Showcase) → Quick Create 미리보기의
 // 마지막 프레임(evaluate한 글자 그대로)에 작품 이름 · 만든 이 · "View on Lefa" + 작품의 짧은 주소(이 사이트 호스트/r/<slug> — ML-106, 103 시나리오)가 보이고, 글자끼리 · 모델과 겹치지 않고
 // 주소가 잘리지 않는다 → 그 주소를 열면 E2E Car 작품 화면 → 16:9로 바꿔도 같다 → 마지막 프레임 스틸 PNG의 가장자리에 모델이 닿지 않는다 →
-// 조립 단계가 없는 모델(E2E Car 파일에서 STEP 줄을 뺀 것을 Media Lab에 올린다 — E2E Car는 단계가 있다)은 조립 장면이 외관 몽타주("Exterior"),
-// "Show a visual build"를 켜면 "Assembly"(아래 → 위), Undo로 다시 몽타주. 단계가 있는 E2E Car에는 스위치가 없다 →
+// 쇼케이스 "Build the model first"(템플릿 통합 S2 — Make it yours 맨 위 Build 묶음): 단계가 있는 E2E Car는 켜진 채 "실제 순서", 조립 단계가 없는 모델(E2E Car 파일에서
+// STEP 줄을 뺀 것을 Media Lab에 올린다)은 꺼진 채 짧은 컷("Exterior"), 켜면 보여주기용 조립("Build", 아래 → 위 — "순서는 진짜가 아니에요"), Undo로 다시 짧은 컷 →
 // 작품을 비공개로 내리면 주소 줄이 사라지고(이름 · 만든 이는 그대로), 다시 공개하면 돌아온다.
 // 엔딩 문구(Make it yours › Words › Closing line): 재생 헤드가 엔딩 밖이어도 쓰는 대로 미리보기에 보이고(재생 헤드가 그 글자로 간다), 주소 줄을 대신하고, 9:16 글자는 모두 안전영역
 // (Meta 릴스 값: 위 269 · 아래 1248 px) 안, 비우면 주소 줄이 돌아온다. 설계 ED18~ED27 맞춤(슬라이스 W2-D): 글자 수 카운터 · 안전영역 한 줄 · 한 줄 문구가 제목 바로 위 ·
@@ -16,10 +16,10 @@ import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
-const VISUAL = 'Show a visual build (not the real order)';
+const VISUAL = 'Build the model first';
 export default {
-  name: 'Media Lab ending card: the work name, the creator and the public work address end the video; unpublishing hides the address; the visual build switch is honest and undoable',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  name: 'Media Lab ending card: the work name, the creator and the public work address end the video; unpublishing hides the address; the Build the model first switch is honest and undoable',
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, model, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/102-${n}.png` }); };
@@ -67,9 +67,9 @@ export default {
       return g.getByTestId('mi-closing-line');
     };
     const count = (page = p) => page.getByTestId('mi-closing-count').innerText();
-    /** Details 묶음 (Show a visual build 스위치가 그 안에 있다) — 기억한 펼침이 있으면 그대로 */
-    const unfoldDetails = async (page = p) => {
-      const t = page.locator('[data-testid="mi-details-toggle"]');
+    /** Build 묶음 (쇼케이스 "Build the model first" 스위치가 그 안에 있다 — Make it yours 맨 위) — 기억한 펼침이 있으면 그대로 */
+    const unfoldBuild = async (page = p) => {
+      const t = page.locator('[data-testid="mi-build-toggle"]');
       if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
     };
     const workName = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Work name' }).inputValue(); };
@@ -120,7 +120,7 @@ export default {
     };
     await openQuick();
     // 스틸에서 모델 픽셀을 가려내려고 무늬 없는 Warm paper (Make it yours › Look)
-    await p.locator('[data-testid="mi-look-toggle"]').click();
+    { const t = p.locator('[data-testid="mi-look-toggle"]'); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); } // 앞 시나리오가 펼쳐 둔 것을 기억할 수 있다
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
     await saved(p);
 
@@ -253,9 +253,11 @@ export default {
     expect(px.edge === 0, `${px.edge} pixels touch the edge of the still`);
     expect(px.n > 20000, `the model is missing from the middle of the still: ${JSON.stringify(px)}`);
 
-    // 6. 단계가 있는 E2E Car에는 스위치가 없다 (실제 순서 그대로). 단계를 뺀 같은 차를 올린 프로젝트: 조립 장면은 외관 몽타주, 스위치로 보여주기용 조립을 켜고 Undo로 끈다
-    await openQuick(); await unfoldDetails();
-    expect(await p.locator('.lf-mq-visual').count() === 0, 'the visual build switch shows for a model with real steps');
+    // 6. 단계가 있는 E2E Car: 스위치는 켜진 채 "실제 순서"를 말한다. 단계를 뺀 같은 차를 올린 프로젝트: 켜진 채 보여주기용 조립("순서는 진짜가 아니에요"), 끄면 짧은 컷, Undo로 다시 조립
+    await openQuick(); await unfoldBuild();
+    await p.getByTestId('build-first').waitFor();
+    expect(await p.getByTestId('build-first').isChecked() && /real order/.test(await p.getByTestId('build-first-why').innerText()) && !/not the real order/.test(await p.getByTestId('build-first-why').innerText()),
+      `a model with real steps: ${await p.getByTestId('build-first-why').innerText()}`);
     const flat = `${artifacts}/E2E No Steps ${RUN}.ldr`;
     // 변환기는 낱말 STEP이 든 메타 줄(주석 포함)을 모두 단계로 센다 — 그런 줄을 다 뺀다
     await writeFile(flat, (await readFile(model, 'utf8')).split(/\r?\n/).filter((l) => !/^\s*0\b.*\b(step|rotstep)\b/i.test(l)).join('\n'));
@@ -281,7 +283,7 @@ export default {
     await p.goto(`${base}/studio/media/projects/${flatId}/quick`); await h1(p).filter({ hasText: flatTitle }).waitFor();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
-    await unfoldDetails();
+    await unfoldBuild();
     const visual = p.locator('.lf-mq-visual');
     await visual.waitFor();
     // 올린 모델은 공개 작품이 없다 — 엔딩에 주소 줄이 없다 (이름 · 만든 이는 있다)
@@ -289,20 +291,23 @@ export default {
     expect(!flatEnd.some((x) => x.startsWith('View on Lefa')) && flatEnd.some((x) => x.startsWith('by ')), `the uploaded model's ending: ${flatEnd.join(' | ')}`);
     await seek(p, 0);
     const sw = p.getByRole('switch', { name: VISUAL });
-    expect(!(await sw.isChecked()), 'the visual build is on by default');
+    await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.disabled, null, { timeout: 30000 }); // 모델을 읽는 동안은 꺼져 있다
+    // 단계가 없으면 기본은 끔 — 짧은 컷 (내보낸 영상에는 "실제 순서가 아니에요" 표시가 없어 지어낸 조립을 기본으로 두지 않는다)
+    expect(!(await sw.isChecked()), 'the build is on by default for a file without steps');
     expect((await visual.innerText()).includes('instead of a made-up build'), 'the switch does not say why the build is replaced');
     const sceneAt = (name) => p.waitForFunction((n) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-scene') === n, name, { timeout: 10000 });
     await visual.getByText(VISUAL).click();
     expect(await sw.isChecked(), 'the switch did not turn on');
-    await sceneAt('Assembly'); // 미리보기가 그 자리로 간다
-    await shot(p, 'visual-on');
-    await axe(p, 'dark quick · visual build on');
+    await sceneAt('Build'); // 미리보기가 그 자리로 간다
+    expect((await visual.innerText()).includes('not the real order'), 'switched on, the line does not say the order is not real');
+    await shot(p, 'build-on');
+    await axe(p, 'dark quick · build on');
     await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.checked);
     await sceneAt('Exterior');
     await saved(p);
-    await p.reload(); await h1(p).filter({ hasText: flatTitle }).waitFor(); await unfoldDetails(); await visual.waitFor();
-    expect(!(await sw.isChecked()), 'after undo and reload the visual build is on');
+    await p.reload(); await h1(p).filter({ hasText: flatTitle }).waitFor(); await unfoldBuild(); await visual.waitFor();
+    expect(!(await sw.isChecked()), 'after undo and reload the build is on');
     const flatQuick = `${base}/studio/media/projects/${flatId}/quick`;
 
     // 7. 작품을 비공개로 내리면 주소 줄이 사라진다 (이름 · 만든 이는 그대로). 다시 공개하면 돌아온다
@@ -341,8 +346,8 @@ export default {
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
     await openQuick(l); await axe(l, 'light quick · ending project');
-    await l.goto(flatQuick); await h1(l).filter({ hasText: flatTitle }).waitFor(); await unfoldDetails(l); await l.locator('.lf-mq-visual').waitFor();
-    await axe(l, 'light quick · visual build switch');
+    await l.goto(flatQuick); await h1(l).filter({ hasText: flatTitle }).waitFor(); await unfoldBuild(l); await l.locator('.lf-mq-visual').waitFor();
+    await axe(l, 'light quick · build switch');
     await light.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
@@ -350,12 +355,10 @@ export default {
     await settle(m);
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    // 휴대폰: Format 시트 안의 Details에 스위치가 있고, Words 시트의 엔딩 문구 칸은 44px 이상
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Format' }).click();
-    const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor(); await settle(m);
-    const target = await fsheet.locator('.lf-mq-visual .ult-choice').evaluate((e) => e.getBoundingClientRect().height);
-    expect(target >= 44, `the visual build switch is ${target}px tall on the phone`);
-    await fsheet.getByRole('button', { name: 'Done' }).click();
+    // 휴대폰: 템플릿 목록 아래에 "Build the model first" 스위치가 있고(44px), Words 시트의 엔딩 문구 칸은 44px 이상
+    await m.locator('.lf-mq-visual').first().waitFor();
+    const target = await m.locator('.lf-mq-visual .ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
+    expect(target >= 44, `the build switch is ${target}px tall on the phone`);
     await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
     const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor(); await settle(m);
     const ctog = wsheet.getByTestId('mi-closing-toggle'); const tbox = await ctog.boundingBox();

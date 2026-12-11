@@ -103,9 +103,9 @@ describe('media-scene schema', () => {
   it('derives timeline rows: scenes, camera, model, then stored tracks', () => {
     const rows = timelineTracks(base());
     expect(rows.map((r) => r.type).slice(0, 3)).toEqual(['scene', 'camera', 'model-animation']);
-    expect(rows[0]!.clips.map((c) => c.durationFrames)).toEqual([150, 210, 240]);
+    expect(rows[0]!.clips.map((c) => c.durationFrames)).toEqual([90, 300, 210]); // 쇼케이스 3 / 10 / 7초
     expect(rows[2]!.clips).toHaveLength(1);
-    expect(rows[2]!.clips[0]!.startFrame).toBe(150);
+    expect(rows[2]!.clips[0]!.startFrame).toBe(90);
   });
 });
 
@@ -116,7 +116,7 @@ describe('media-scene ops', () => {
     let s = base();
     s = ok(addScene(s, { after: 'scene-1', durationFrames: 60 }));
     expect(s.scenes.map((x) => x.id)).toContain('scene-4');
-    expect(s.scenes.find((x) => x.id === 'scene-4')!.startFrame).toBe(150);
+    expect(s.scenes.find((x) => x.id === 'scene-4')!.startFrame).toBe(90);
     s = ok(duplicateScene(s, 'scene-2'));
     s = ok(moveScene(s, 'scene-3', 0));
     expect(s.scenes.find((x) => x.id === 'scene-3')!.startFrame).toBe(0);
@@ -137,7 +137,7 @@ describe('media-scene ops', () => {
   it('changes scene length within limits, stretching keyframes end to end', () => {
     let s = ok(materializeCamera(base(), 'scene-1'));
     const before = s.scenes[0]!.cameraTrack.keyframes;
-    expect(before.at(-1)!.frame).toBe(149);
+    expect(before.at(-1)!.frame).toBe(89);
     s = ok(setSceneDuration(s, 'scene-1', 300));
     expect(s.scenes[0]!.cameraTrack.keyframes.at(-1)!.frame).toBe(299);
     expect(s.scenes[1]!.startFrame).toBe(300);

@@ -342,6 +342,16 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | Quick Create · 편집기 · 타임라인 · 내보내기 점검 | 안 함 | 다음 slice (MLQ · MLE · MLX · MLS05 · MLS06). 개요에 버튼을 두지 않음 |
 | 테스트 | Done | `media-projects.int.test.ts`(11: 내 작품 · 남의 작품 거절 · 비공개 유지 · 두 계정 목록 분리 · 검색/정렬 · 복제 · 충돌 · 지우기와 BUSY · 사진 업로드 · 변환 중 · 계정 삭제 · 스위치 꺼짐 404), `media-project-config.test.ts`. E2E 65(빈 화면 → 2단계 → 편집기 → 확인 → 개요 → 이름 → 복제 → 지우기, 다른 계정 404, axe · 390px; `E2E_MEDIA_V2=0`이면 꺼진 모습). E2E는 스위치를 켜고 돌므로 52 · 60은 만든 것 목록을 Exports 탭에서, 만들기 화면은 `?work=`로 연다 |
 
+## Media Lab 템플릿 통합 A (2026-12-11) — 브랜치 `media-tplmerge` (계획 `LEFA_media_template_consolidation.md`, Figma D11)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| S0 토스트 | Done | 템플릿을 바꾸면 "Template changed to {name}" + Undo만 (남은 것 · 바뀐 것 요약은 뺐다 — `switch-summary.ts`와 그 번역은 정리 슬라이스로) |
+| S1 별칭 · 구조 쇼케이스 삭제 | Done | `TEMPLATE_ALIASES`(satisfying-build · technical-showcase-light → cinematic-reveal) 한 곳. 열기(`sceneTemplateSlug` · `templateOf` · `startMode`) · 저장(열이 저절로 이사, `template_applied`는 남기지 않음) · 만들기(`cleanCreate` · `?template=`) · 공개 상세(옛 주소는 쇼케이스로) · 갤러리 강조 · 조립 스위치가 거친다. 옛 템플릿 정의는 글자를 알아보는 데만 남겨 템플릿을 바꿔도 제목이 둘이 되지 않는다. 마이그레이션 · 판 올림 없음 |
+| S2 시네마틱 쇼케이스 | Done | Cinematic Reveal + Satisfying Build (slug `cinematic-reveal` 그대로): Opening 3 · Build 10 · Reveal 7초, 끝에 부품 수. Make it yours 맨 위 Build 묶음 "Build the model first"(기본 켬: 단계가 있으면 실제 순서, 없으면 보여주기용 조립 · 끄면 짧은 컷), 선택 필드 `direction.buildFirst` |
+| 옛 프로젝트 안내 | Done | 지운 템플릿으로 만든 프로젝트를 열면 모델 카드 아래 한 번 (`users.dismissed_hints`의 `media_template_moved`) |
+| 남은 것 | 안 함 | B 모델 투어(Hero Reveal · Detail Shorts · Gallery Walk 합치기) · C 설명서 링크 · D 새 템플릿(Turntable Loop · Inside Look · Parts Fly-In) · 정리 슬라이스 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

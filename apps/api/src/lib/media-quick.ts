@@ -409,8 +409,8 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
     cameraTrack: media ? { preset: null, options: { ...DEFAULT_CAMERA_OPTIONS }, keyframes: [] } : { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target }, keyframes: [] },
   });
   // 템플릿의 샷 계획 · 디테일 칸 · 보여주기용 조립은 빈 모습에 없다 (정면 · 스타일은 사람이 고른 것이라 남는다)
-  const { shots: _s, poi: _p, visualBuild: _v, ...dir } = s.direction ?? { frontYawDeg: null };
-  void _s; void _p; void _v;
+  const { shots: _s, poi: _p, visualBuild: _v, buildFirst: _b, ...dir } = s.direction ?? { frontYawDeg: null };
+  void _s; void _p; void _v; void _b;
   const direction = s.direction ? (Object.keys(dir).length === 1 && dir.frontYawDeg === null ? undefined : dir) : undefined;
   const snapshot = layoutScenes({ ...s, scenes: [scene], templateSlug: null, direction });
   if (!direction) delete snapshot.direction;

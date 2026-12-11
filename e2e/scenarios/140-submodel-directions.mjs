@@ -1,8 +1,8 @@
-// Media Lab 서브모델별 조립 방향 (슬라이스 W2-C · 디자인 D9 ED21~ED25 · EDM09 · EDM10, MEDIA_LAB_V2): 시드 샘플 Gingerbread House(실제 조립 단계 있음, 53개 서브모델)로 Satisfying Build →
-// Details › Build: "Auto · Outward" + 단계를 따른다는 안내 한 줄 + 접힌 "Customize per submodel · 53" → 펼침(검색 · 6줄 뒤 스크롤 · 긴 이름 …) →
+// Media Lab 서브모델별 조립 방향 (슬라이스 W2-C · 디자인 D9 ED21~ED25 · EDM09 · EDM10 · 템플릿 통합 TPL02, MEDIA_LAB_V2): 시드 샘플 Gingerbread House(실제 조립 단계 있음, 53개 서브모델)로 Cinematic Showcase →
+// Make it yours 맨 위 Build 묶음: "Auto · Outward" + 단계를 따른다는 안내 한 줄 + 접힌 "Customize per submodel · 53" → 펼침(검색 · 6줄 뒤 스크롤 · 긴 이름 …) →
 // 서브모델 하나를 Left로: 칩 · 점 · "1 set by you" · 미리보기가 그 서브모델이 날아오는 프레임으로 가고 부품이 왼쪽(−x)에서 온다(다른 서브모델은 그대로) · 저장 →
 // 방향 고르기를 바꿔도 덮어쓴 것이 남는다("Submodels you set keep their own direction.") → Reset all → 새로 고쳐도 · Fine-tune Model 탭에서도 같은 목록 같은 상태 →
-// 읽는 중(skeleton) · 서브모델 하나(Sample Car → 안내 한 줄) · Voltron 115개(검색 · 스크롤 · Left) · 단계 없는 사본(보여주기용 조립을 켜야 목록). axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음 · 시트 · 44px). 끝나면 프로젝트를 지운다
+// 읽는 중(skeleton) · 서브모델 하나(Sample Car → 안내 한 줄) · Voltron 115개(검색 · 스크롤 · Left) · 단계 없는 사본("Build the model first" 기본 끔 — 안내, 켜면 목록). axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음 · 시트 · 44px). 끝나면 프로젝트를 지운다
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -11,7 +11,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab submodel build directions: Auto by default, a closed list of every submodel, set one side (dot, chip, preview, saved), keep overrides, reset, same list in Fine-tune, one-piece and real-step files, phone sheet',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['tplmerge', 'media', 'studio', 'a11y', 'mobile'],
   async run({ p, b, base, expect, ready, artifacts, model }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const sqlRun = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
@@ -48,7 +48,7 @@ export default {
       await page.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check)/, { timeout: 60000 });
       return /projects\/([0-9a-f-]{36})/.exec(page.url())[1];
     };
-    /** 편집기를 열어 Satisfying Build를 고르고 Details를 연다 (모델이 읽힐 때까지) */
+    /** 편집기를 열어 Cinematic Showcase(기본 템플릿)인지 보고 Build 묶음을 연다 (모델이 읽힐 때까지) */
     /** 변환이 끝나지 않았으면 (편집기는 스스로 다시 읽지 않는다) 끝날 때까지 다시 연다 */
     const openEditor = async (page, id, query = '') => {
       for (let i = 0; ; i++) {
@@ -60,12 +60,12 @@ export default {
     };
     const openDetails = async (page, id) => {
       await openEditor(page, id);
-      const card = page.getByTestId('tpl-card-satisfying-build');
+      const card = page.getByTestId('tpl-card-cinematic-reveal');
       if ((await card.getAttribute('aria-checked')) !== 'true') {
-        await card.click({ timeout: 90000 }); await page.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' }).waitFor({ timeout: 60000 });
+        await card.click({ timeout: 90000 }); await page.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Showcase' }).waitFor({ timeout: 60000 });
         await page.locator('.ult-toast').getByRole('button', { name: 'Close' }).first().click().catch(() => undefined);
       }
-      const t = page.getByTestId('mi-details-toggle');
+      const t = page.getByTestId('mi-build-toggle');
       if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
       await page.getByTestId('build-section').waitFor();
     };
@@ -101,21 +101,20 @@ export default {
       for (let i = 0; ; i++) { try { return await run(); } catch (e) { if (i >= 4) throw e; await page.waitForLoadState('load'); await page.waitForTimeout(1500); } }
     };
 
-    // 1. 시드 샘플 Gingerbread House (실제 조립 단계가 있다) → Satisfying Build → Details: Auto · Outward + 단계 안내 + 접힌 목록 (53) — 단계가 있어도 방향 줄은 쓸 수 있다
+    // 1. 시드 샘플 Gingerbread House (실제 조립 단계가 있다) → Cinematic Showcase → Build 묶음: 스위치 켬(실제 순서) + Auto · Outward + 단계 안내 + 접힌 목록 (53) — 단계가 있어도 방향 줄은 쓸 수 있다
     const title = `E2E Ginger build ${RUN}`;
     const gid = await wizard(p, title, { sample: /Gingerbread House/ });
     await openDetails(p, gid);
     const bs = build(p);
-    expect((await bs.getByRole('heading', { name: 'Build' }).count()) === 1, 'no Build heading');
+    expect((await p.getByTestId('mi-build-toggle').innerText()).includes('Build') && await p.getByTestId('mi-build-toggle').getAttribute('aria-expanded') === 'true', 'no open Build group at the top of Make it yours');
     expect((await bs.getByTestId('build-badge').innerText()).trim() === 'Auto', `the Build badge says "${await bs.getByTestId('build-badge').innerText()}", not Auto`);
     expect(await bs.getByTestId('sd-steps').isVisible(), 'no note that the order follows the build steps');
-    expect((await bs.getByTestId('visual-build').count()) === 0 && (await bs.getByTestId('build-off').count()) === 0, 'a file with real steps shows the visual build switch');
+    expect(await p.getByTestId('build-first').isChecked() && /real order/.test(await p.getByTestId('build-first-why').innerText()) && (await bs.getByTestId('build-off').count()) === 0, 'a file with real steps does not say the build follows the real order');
     await bs.getByTestId('sd-toggle').waitFor({ timeout: 30000 });
     expect(await bs.getByTestId('sd-track').isEnabled(), 'the direction line is disabled for a file with build steps');
     expect((await bs.getByTestId('sd-track').innerText()).includes('Auto · Outward'), `the track line says "${await bs.getByTestId('sd-track').innerText()}"`);
     expect((await bs.getByTestId('sd-toggle').getAttribute('aria-expanded')) === 'false' && (await bs.getByTestId('sd-total').innerText()) === '53', 'the list is not closed with 53 submodels');
     expect((await bs.getByTestId('sd-body').count()) === 0, 'a closed list renders its rows');
-    expect(track(gid).unit === 'submodel' && track(gid).order === 'build-step', `the template track is ${track(gid).unit} / ${track(gid).order}, not a sub-model track that follows the steps`);
     await axe(p, 'dark build · closed');
     await shot(p, 'closed');
 
@@ -158,7 +157,8 @@ export default {
     await saved(p);
     const f1 = await frameOf(p);
     expect(f1 !== f0, 'the preview did not move after the change');
-    const t1 = track(gid);
+    const t1 = track(gid); // 처음 저장된 것 (쇼케이스는 기본 템플릿이라 고치기 전에는 저장된 스냅샷이 없다)
+    expect(t1.unit === 'submodel' && t1.order === 'build-step', `the template track is ${t1.unit} / ${t1.order}, not a sub-model track that follows the steps`);
     expect(t1.directions && t1.directions[`submodel:${treeId}`] === 'left' && Object.keys(t1.directions).length === 1 && t1.direction === 'outward', `the saved track is ${JSON.stringify(t1.directions)} / ${t1.direction}`);
     // 미리보기 프레임: 그 서브모델은 왼쪽(−x)에서 날아오고, 다른 서브모델의 움직임은 그대로 (같은 evaluate)
     const other = Number(await rows(p).first().getAttribute('data-submodel'));
@@ -255,7 +255,7 @@ export default {
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
     await l.goto(`${base}/studio/media/projects/${gid}/edit`); await l.getByTestId('make-it-yours').waitFor({ timeout: 60000 }); await modelLoaded(l);
-    const lt = l.getByTestId('mi-details-toggle'); if ((await lt.getAttribute('aria-expanded')) !== 'true') await lt.click();
+    const lt = l.getByTestId('mi-build-toggle'); if ((await lt.getAttribute('aria-expanded')) !== 'true') await lt.click();
     await build(l).getByTestId('sd-toggle').click(); await rows(l).first().waitFor();
     await axe(l, 'light build · open list');
     await rows(l).first().getByTestId('sd-chip').click(); await l.getByRole('dialog').last().waitFor();
@@ -320,11 +320,13 @@ export default {
     await shot(p, 'voltron');
     await axe(p, 'dark build · voltron');
 
-    // 13. 단계 없는 사본 (STEP 줄을 뺀 Gingerbread): 보여주기용 조립이 꺼져 있으면 안내, 켜면 같은 목록 (단계 안내는 없다)
+    // 13. 단계 없는 사본 (STEP 줄을 뺀 Gingerbread): "Build the model first"는 기본 끔(짧은 컷) — 방향은 조립을 켜야 쓴다는 안내, 켜면 같은 목록 (단계 안내는 없다)
     const nid = await wizard(p, `E2E Ginger nosteps ${RUN}`, { file: noStepsFile });
     await openDetails(p, nid);
-    expect(await build(p).getByTestId('build-off').isVisible() && (await build(p).getByTestId('sd-toggle').count()) === 0, 'no note about the visual build being off');
-    await build(p).getByTestId('visual-build').check({ force: true });
+    expect(!(await p.getByTestId('build-first').isChecked()) && await build(p).getByTestId('build-off').isVisible() && (await build(p).getByTestId('sd-toggle').count()) === 0, 'the no-steps copy does not start with the build off and the directions note');
+    await p.waitForFunction(() => !document.querySelector('[data-testid="build-first-row"] input')?.disabled, null, { timeout: 60000 }); // 모델을 읽는 동안은 꺼져 있다
+    await p.getByTestId('build-first').check({ force: true });
+    await p.waitForFunction(() => /not the real order/.test(document.querySelector('[data-testid="build-first-why"]')?.textContent ?? ''), null, { timeout: 10000 });
     await build(p).getByTestId('sd-toggle').waitFor({ timeout: 30000 });
     expect((await build(p).getByTestId('sd-total').innerText()) === '53' && (await build(p).getByTestId('sd-steps').count()) === 0, 'the no-steps copy does not show 53 rows without the steps note');
     await axe(p, 'dark build · no steps');

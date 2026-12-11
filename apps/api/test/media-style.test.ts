@@ -205,17 +205,17 @@ describe('applyStyle rules', () => {
 
   it('keeps the front side and the style when the template changes; the switch preview uses the new template', () => {
     const styled = must(applyStyle(must(setFrontYaw(s0, 90)), 'cinematic-diorama'));
-    const r = previewTemplateSwitchStyled(styled, 'technical-showcase-light');
-    expect(r.snapshot.templateSlug).toBe('technical-showcase-light');
+    const r = previewTemplateSwitchStyled(styled, 'instructions-promo-light');
+    expect(r.snapshot.templateSlug).toBe('instructions-promo-light');
     expect(styleOf(r.snapshot)).toBe('cinematic-diorama'); expect(r.snapshot.direction?.frontYawDeg).toBe(90);
-    for (const sc of r.snapshot.scenes) expect(sc.environment.background).toBe('studio_dark'); // 템플릿 배경(brick_red)이 아니라 스타일 배경
+    for (const sc of r.snapshot.scenes) expect(sc.environment.background).toBe('studio_dark'); // 템플릿 배경(warm_paper)이 아니라 스타일 배경
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     // 스타일을 빼면 새 템플릿 모습
     const bare = must(applyStyle(r.snapshot, null));
-    for (const sc of bare.scenes) expect(sc.environment.background).toBe('brick_red');
+    for (const sc of bare.scenes) expect(sc.environment.background).toBe('warm_paper');
     // 사람이 고른 배경은 템플릿을 바꿔도 남는다
     const mine = must(applyStyle(must(setBackground(s0, 'sky')), 'playful-build'));
-    for (const sc of previewTemplateSwitchStyled(mine, 'satisfying-build').snapshot.scenes) expect(sc.environment.background).toBe('sky');
+    for (const sc of previewTemplateSwitchStyled(mine, 'instructions-promo-light').snapshot.scenes) expect(sc.environment.background).toBe('sky');
     // blank도
     const blank = previewTemplateSwitchStyled(styled, 'blank');
     expect(styleOf(blank.snapshot)).toBe('cinematic-diorama'); expect(validateSnapshot(blank.snapshot).ok).toBe(true);

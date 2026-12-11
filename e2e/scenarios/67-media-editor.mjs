@@ -7,7 +7,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab v2 editor: scrub, play, edit scenes on the timeline, undo, autosave, conflict, phone; others get 404',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     const on = process.env.E2E_MEDIA_V2 !== '0';
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/67-${n}.png` }); };
@@ -47,7 +47,7 @@ export default {
     await p.goto(edit);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     expect(await sideScenes(p).count() === 3, `expected 3 scenes from the template, got ${await sideScenes(p).count()}`);
-    expect((await sideScenes(p).allInnerTexts()).join('|').includes('2. Assembly'), 'the template scenes are missing');
+    expect((await sideScenes(p).allInnerTexts()).join('|').includes('2. Build'), 'the template scenes are missing');
     await saved(p);
     expect(await p.getByTestId('panel-scene').count() === 1, 'the Scene panel slot is missing');
     expect(await p.getByRole('link', { name: 'Export' }).getAttribute('href') === `/studio/media/projects/${id}/edit?export=1`, 'Export does not open the export panel');
@@ -55,16 +55,16 @@ export default {
     await axe(p, 'dark editor');
     await shot(p, 'editor');
 
-    // 3. 스크럽은 프레임 단위 · 장면이 바뀐다 (30 fps: 0:05 = 150 = 두 번째 장면의 첫 프레임)
-    await scrub(p, 149);
-    expect(await preview(p).getAttribute('data-frame') === '149' && await preview(p).getAttribute('data-scene') === 'scene-1', 'frame 149 is not the end of scene 1');
-    await scrub(p, 150);
-    expect(await preview(p).getAttribute('data-frame') === '150' && await preview(p).getAttribute('data-scene') === 'scene-2', 'frame 150 is not the start of scene 2');
-    expect((await p.locator('.lf-mle-transport__time').innerText()).includes('frame 150'), 'the frame number is not shown');
+    // 3. 스크럽은 프레임 단위 · 장면이 바뀐다 (30 fps: 0:03 = 90 = 두 번째 장면의 첫 프레임 — 쇼케이스 3 / 10 / 7초)
+    await scrub(p, 89);
+    expect(await preview(p).getAttribute('data-frame') === '89' && await preview(p).getAttribute('data-scene') === 'scene-1', 'frame 89 is not the end of scene 1');
+    await scrub(p, 90);
+    expect(await preview(p).getAttribute('data-frame') === '90' && await preview(p).getAttribute('data-scene') === 'scene-2', 'frame 90 is not the start of scene 2');
+    expect((await p.locator('.lf-mle-transport__time').innerText()).includes('frame 90'), 'the frame number is not shown');
     // 재생하면 프레임이 늘고, 멈추면 선다
     await p.getByTestId('editor-play').click(); await p.waitForTimeout(700); await p.getByTestId('editor-play').click();
     const played = Number(await preview(p).getAttribute('data-frame'));
-    expect(played > 150, `playback did not move the playhead (${played})`);
+    expect(played > 90, `playback did not move the playhead (${played})`);
     await p.waitForTimeout(300);
     expect(Number(await preview(p).getAttribute('data-frame')) === played, 'Pause did not stop playback');
 

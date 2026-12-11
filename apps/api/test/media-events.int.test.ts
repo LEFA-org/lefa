@@ -97,10 +97,10 @@ describe.skipIf(!url)('media lab funnel events', () => {
       const since = await last(who.a);
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, ed.snapshot, ed.revision], who.a)).toMatchObject({ ok: true, revision: 2 });
       expect(await kinds(who.a, since)).toEqual([]); // 같은 템플릿 그대로
-      const switched = applyTemplate(ed.snapshot, 'satisfying-build', 'keep-content').snapshot;
+      const switched = applyTemplate(ed.snapshot, 'instructions-promo-light', 'keep-content').snapshot;
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, switched, 2], who.a)).toMatchObject({ ok: true, revision: 3 });
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, switched, 3], who.a)).toMatchObject({ ok: true, revision: 4 });
-      expect(await kinds(who.a, since)).toEqual([['template_applied', 'satisfying_build']]);
+      expect(await kinds(who.a, since)).toEqual([['template_applied', 'instructions_promo_light']]);
       // 충돌한 저장(옛 revision)은 바뀐 것이 없다
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, ed.snapshot, 2], who.a)).toMatchObject({ ok: false, code: 'conflict' });
       expect(await kinds(who.a, since)).toHaveLength(1);

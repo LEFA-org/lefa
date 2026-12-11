@@ -200,8 +200,8 @@ describe('long titles: up to two lines at the same size (decision 7)', () => {
 
 describe('Cinematic Reveal shows “N% built” during a real build (decision 8)', () => {
   const progress = (s: ProjectSnapshot) => clips(s).filter((x) => x.c.text?.binding === 'build-progress').map((x) => x.c);
-  it('bound for the length of the assembly scene with real steps, absent without steps or for photos; Satisfying Build keeps its own', () => {
-    for (const slug of ['cinematic-reveal', 'satisfying-build'] as const) for (const aspect of MEDIA_ASPECTS) {
+  it('bound for the length of the assembly scene with real steps, absent without steps, with the build switched off, or for photos', () => {
+    for (const slug of ['cinematic-reveal'] as const) for (const aspect of MEDIA_ASPECTS) {
       const s = build(slug, aspect).snapshot;
       const asm = sortedScenes(s.scenes)[1]!;
       const p = progress(s);
@@ -212,7 +212,7 @@ describe('Cinematic Reveal shows “N% built” during a real build (decision 8)
       const fs = evaluate(s, asm.startFrame + Math.floor(asm.durationFrames / 2), { models: { model } })!;
       expect(fs.overlays.find((o) => o.clipId === p[0]!.id)?.text).toMatch(/^\d+% built$/);
       expect(progress(build(slug, aspect, { hasBuildSteps: false, model: flat }).snapshot)).toEqual([]);
-      expect(progress(build(slug, aspect, { hasBuildSteps: false, visualBuild: true, model: flat }).snapshot)).toEqual([]);
+      expect(progress(build(slug, aspect, { hasBuildSteps: true, buildFirst: false }).snapshot)).toEqual([]);
       expect(progress(buildProjectFromTemplate(slug, { aspect, hasModel: false, photos: ['p1', 'p2'], title: 'X' }).snapshot)).toEqual([]);
     }
   });
@@ -227,11 +227,11 @@ describe('Cinematic Reveal shows “N% built” during a real build (decision 8)
     }
   });
 
-  it('old Cinematic Reveal projects (no progress text) stay as they are, and switching them to Satisfying Build keeps its progress text', () => {
+  it('old Cinematic Reveal projects (no progress text) stay as they are, and applying the Showcase again adds its progress text', () => {
     const now = build('cinematic-reveal', '9:16').snapshot;
     const old: ProjectSnapshot = { ...now, tracks: now.tracks.filter((t) => !t.clips.some((c) => c.text?.binding === 'build-progress')) };
     expect(validateSnapshot(old).ok).toBe(true);
-    const r = applyTemplate(old, 'satisfying-build', 'keep-content', { hasBuildSteps: true, model });
+    const r = applyTemplate(old, 'cinematic-reveal', 'keep-content', { hasBuildSteps: true, model });
     expect(progress(r.snapshot)).toHaveLength(1);
     expect(r.kept).not.toContain('text');
     // 이 장면은 정보 장면 — 점검의 "글자 없는 긴 장면"이 사라진다
@@ -253,7 +253,7 @@ describe('template switch summary (decisions 1 and 9)', () => {
     expect(m.kept).toContain('background'); expect(m.changed).not.toContain('background');
     // 모델만 있는 프로젝트는 사진을 말하지 않는다
     const bare = build('cinematic-reveal', '9:16').snapshot;
-    const b = previewTemplateSwitch(bare, 'satisfying-build', { hasBuildSteps: true, model });
+    const b = previewTemplateSwitch(bare, 'instructions-promo-light', { hasBuildSteps: true, model });
     expect(describeTemplateSwitch(b).kept).toEqual(['your text']);
     expect(describeTemplateSwitch({ kept: b.kept, reset: b.reset }).kept).toEqual(['your text', 'photos']); // 스냅샷 없이 넘기면 자산 목록만 본다
     const both = { ...bare, assets: [...bare.assets, { id: 'p', kind: 'image' as const }, { id: 'v', kind: 'video' as const }] };
@@ -379,7 +379,7 @@ describe('background scope (ED05 / ED08)', () => {
     const st = applyStyle(mine, 'premium-product'); if (!st.ok) throw new Error(st.reason);
     expect(st.snapshot.scenes.find((x) => x.id === id)!.environment.background).toBe('sunny');
     expect(backgroundScope(st.snapshot).overrides).toEqual([id]);
-    const r = previewTemplateSwitch(mine, 'satisfying-build', { hasBuildSteps: true, model });
+    const r = previewTemplateSwitch(mine, 'instructions-promo-light', { hasBuildSteps: true, model });
     expect(r.kept).toContain('background');
     expect(sortedScenes(r.snapshot.scenes)[1]!.environment.background).toBe('sunny');
     // 프로젝트 전체로 고른 배경 = 사람 것: 새 템플릿도 그 배경

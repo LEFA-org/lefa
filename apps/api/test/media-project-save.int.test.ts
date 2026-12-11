@@ -21,13 +21,17 @@ describe('initial snapshot (pure)', () => {
     assets: [], ...o,
   });
   it('maps the stored slug to the scene template and builds a valid project', () => {
-    expect(sceneTemplateSlug('satisfying_build')).toBe('satisfying-build');
+    expect(sceneTemplateSlug('instructions_promo_light')).toBe('instructions-promo-light');
+    // 지운 템플릿(템플릿 통합 A)은 옮겨 간 쇼케이스 — 빈 프로젝트가 되지 않는다
+    expect(sceneTemplateSlug('satisfying_build')).toBe('cinematic-reveal');
+    expect(sceneTemplateSlug('technical_showcase_light')).toBe('cinematic-reveal');
+    for (const odd of ['constructor', '__proto__', 'cinematic_reveal_v1']) expect(sceneTemplateSlug(odd)).toBeNull();
     expect(sceneTemplateSlug('blank')).toBeNull();
     const s = initialSnapshot({ project: project(), modelAssetId: '00000000-0000-4000-8000-000000000001', creator: 'Mira' });
     expect(validateSnapshot(s).ok).toBe(true);
     expect(s.templateSlug).toBe('cinematic-reveal');
-    // 단계 없는 모델: 조립 장면 대신 외관 몽타주 (영상 연출 3.5 — 7초를 4초 이하 두 컷으로)
-    expect(s.scenes.map((x) => x.name)).toEqual(['Orbit', 'Exterior', 'Exterior', 'Reveal']);
+    // 단계 없는 모델: 조립 장면 대신 외관 몽타주 (영상 연출 3.5 · 템플릿 통합 S2 — "Build the model first"는 단계가 있을 때만 기본 켬. 10초를 4초 이하 세 컷으로)
+    expect(s.scenes.map((x) => x.name)).toEqual(['Opening', 'Exterior', 'Exterior', 'Exterior', 'Reveal']);
     expect(s.work).toMatchObject({ title: 'Elephant', creator: 'Mira', partCount: 61 });
     expect(s.durationFrames).toBe(20 * s.fps);
   });
@@ -64,10 +68,12 @@ describe('initial snapshot (pure)', () => {
     expect(validateSnapshot(s).ok).toBe(true);
     expect(needsReapplyAfterConversion(s, 'converting')).toBe(false);
     expect(needsReapplyAfterConversion(s, 'ready')).toBe(true);
-    // 단계는 아직 모른다 → 외관 몽타주. 올릴 때 센 단계가 있으면 처음부터 실제 단계로 조립한다
-    expect(s.scenes.map((x) => x.name)).toEqual(['Orbit', 'Exterior', 'Exterior', 'Reveal']);
+    // 단계는 아직 모른다 → 외관 몽타주 (진행률 글자 없음). 올릴 때 센 단계가 있으면 처음부터 실제 단계로 조립한다
+    expect(s.scenes.map((x) => x.name)).toEqual(['Opening', 'Exterior', 'Exterior', 'Exterior', 'Reveal']);
+    expect(s.tracks.some((t) => t.clips.some((c) => c.text?.binding === 'build-progress'))).toBe(false);
     const early = initialSnapshot({ project: project({ model: { ...converting, stepsEarly: true } }), modelAssetId: id, creator: null });
-    expect(early.scenes.map((x) => x.name)).toEqual(['Orbit', 'Assembly', 'Reveal']);
+    expect(early.scenes.map((x) => x.name)).toEqual(['Opening', 'Build', 'Reveal']);
+    expect(early.scenes[1]!.animationTracks[0]!.order).toBe('build-step');
     expect(early.tracks.some((t) => t.clips.some((c) => c.text?.binding === 'build-progress'))).toBe(true);
     // 준비된 모델 · 빈 프로젝트는 표시하지 않는다
     expect(initialSnapshot({ project: project(), modelAssetId: id, creator: null }).direction?.builtWhileConverting).toBeUndefined();
@@ -277,15 +283,15 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
     it('a template switch in the snapshot moves the project’s template column (cards and overview follow)', async () => {
       const { id } = await create(who.a);
       const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
-      const switched = (await import('../src/lib/media-scene')).applyTemplate(snap, 'technical-showcase-light', 'keep-content').snapshot;
+      const switched = (await import('../src/lib/media-scene')).applyTemplate(snap, 'instructions-promo-light', 'keep-content').snapshot;
       expect((await save(id, { ...switched, aspect: '16:9' }, 1)).data).toEqual({ ok: true, revision: 2 });
-      expect(await row(id)).toMatchObject({ template: 'technical_showcase_light', aspect: '16:9' });
+      expect(await row(id)).toMatchObject({ template: 'instructions_promo_light', aspect: '16:9' });
       // 템플릿이 없는 스냅샷은 열을 그대로 둔다
       expect((await save(id, { ...switched, templateSlug: null }, 2)).data).toEqual({ ok: true, revision: 3 });
-      expect((await row(id)).template).toBe('technical_showcase_light');
+      expect((await row(id)).template).toBe('instructions_promo_light');
     });
 
-    it('a new Satisfying Build or Cinematic Reveal reads the model: two or more sub-models build by sub-model from outside, one or none part by part from above', async () => {
+    it('a new Cinematic Showcase (also from an old Satisfying Build row) reads the model: two or more sub-models build by sub-model from outside, one or none part by part from above', async () => {
       // 작품 버전 패키지(실제 seedOf → directorModelOf 경로가 읽는 parts.json · manifest.json): 4 × 4 브릭 두 층, subs = 부품마다의 서브모델
       const { put } = await import('../src/lib/storage');
       const [rev] = await db.select().from(t.revisions).where(o.eq(t.revisions.projectId, workId));
@@ -301,7 +307,7 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
         const { id } = await create(who.a);
         await db.update(t.mediaProjects).set({ template }).where(o.eq(t.mediaProjects.id, id));
         const s = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
-        expect(s.templateSlug).toBe(template.replace(/_/g, '-'));
+        expect(s.templateSlug).toBe('cinematic-reveal'); // 옛 satisfying_build 열(저장된 장면 없음)도 쇼케이스로 만든다
         return s.scenes.flatMap((sc) => sc.animationTracks).find((a) => a.kind === 'assemble')!;
       };
       await pack(Array.from({ length: 32 }, (_, i) => (i % 4 < 2 ? 1 : 2)));

@@ -63,7 +63,7 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       const s = d.snapshot as ProjectSnapshot;
       expect(d.revision).toBe(1);
       expect(s.templateSlug).toBe('cinematic-reveal');
-      expect(s.scenes.map((x) => x.name)).toEqual(['Orbit', 'Assembly', 'Reveal']);
+      expect(s.scenes.map((x) => x.name)).toEqual(['Opening', 'Build', 'Reveal']);
       expect(s.work).toMatchObject({ title: `Steam Elephant ${stamp}`, creator: 'MQ a', partCount: 812 });
       expect(s.aspect).toBe('9:16'); expect(s.durationFrames).toBe(20 * s.fps);
       // 모델 장면은 프로젝트의 모델 파일(행 id)을 가리키고, 미리보기는 그 버전을 받는다
@@ -90,19 +90,15 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       const edited = setWork(s, { title: 'My own title' }); if (!edited.ok) throw new Error('setWork');
       let r = await save(id, edited.snapshot, d.revision);
       expect(r.data).toEqual({ ok: true, revision: 2 });
-      const switched = applyTemplate(edited.snapshot, 'satisfying-build', 'keep-content').snapshot;
+      const switched = applyTemplate(edited.snapshot, 'instructions-promo-light', 'keep-content').snapshot;
       r = await save(id, switched, 2);
       expect(r.data).toEqual({ ok: true, revision: 3 });
       d = (await load(id, who.a)).data; s = d.snapshot;
       expect(d.revision).toBe(3);
-      expect(s.templateSlug).toBe('satisfying-build');
+      expect(s.templateSlug).toBe('instructions-promo-light');
       expect(s.work.title).toBe('My own title');
-      // 단계 없는 모델: 조립 대신 외관 몽타주 (영상 연출 3.5)
-      const names = s.scenes.map((x) => x.name);
-      expect([names[0], names.at(-1)]).toEqual(['Start', 'Spin']);
-      expect(names.slice(1, -1).length).toBeGreaterThan(0);
-      expect(names.slice(1, -1).every((n) => n === 'Exterior')).toBe(true);
-      expect(s.scenes[0]!.environment.background).toBe('studio_light');
+      expect(s.scenes.map((x) => x.name)).toEqual(['Cover', 'Facts', 'Where to get it']);
+      expect(s.scenes[0]!.environment.background).toBe('warm_paper');
       // 개요의 revision도 같이 오른다 (이름 바꾸기와 같은 열)
       expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!.revision).toBe(3);
     });

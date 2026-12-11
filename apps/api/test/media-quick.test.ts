@@ -8,7 +8,7 @@ import {
 } from '../src/lib/media-scene';
 import { gridModel } from './media-scene-fixture';
 
-const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: ['p1'], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812, visualBuild: true }).snapshot; // 보여주기용 조립(장면 셋) — 단계 없는 모델의 기본은 외관 몽타주 (영상 연출 3.5)
+const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: ['p1'], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812, buildFirst: true }).snapshot; // 보여주기용 조립(장면 셋) — 단계 없는 모델의 기본은 외관 몽타주 (영상 연출 3.5)
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
 const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); if (!v.ok) throw new Error(JSON.stringify(v.issues.slice(0, 3))); return v; };
 const textAt = (s: ProjectSnapshot, frame: number) => evaluate(s, frame)!.overlays.map((o) => o.text);
@@ -47,9 +47,9 @@ describe('media quick create edits', () => {
       expect(lengthSeconds(s)).toBe(sec);
       expect(s.durationFrames).toBe(sec * s.fps);
       valid(s);
-      // 장면 비율은 거의 그대로 (5 : 7 : 8)
+      // 장면 비율은 거의 그대로 (쇼케이스 3 : 10 : 7 — 짧으면 글자 장면이 2초를 지킨다)
       const d = s.scenes.map((sc) => sc.durationFrames / s.durationFrames);
-      expect(d[0]).toBeCloseTo(5 / 20, 1); expect(d[2]).toBeCloseTo(8 / 20, 1);
+      expect(d[1]).toBeCloseTo(10 / 20, 1); expect(d[2]).toBeCloseTo(7 / 20, 1);
       // 제목은 여전히 마지막 장면에 나온다
       expect(textAt(s, s.durationFrames - 1)).toContain('Steampunk Elephant');
     }
@@ -59,7 +59,10 @@ describe('media quick create edits', () => {
 
   it('turns work info text off and on again', () => {
     let s = base();
-    expect(shownBindings(s)).toEqual({ title: true, creator: true, 'part-count': false, dimensions: false });
+    // 쇼케이스는 마지막 장면에 부품 수를 둔다 (옛 Satisfying Build의 끝 — 템플릿 통합 S2)
+    expect(shownBindings(s)).toEqual({ title: true, creator: true, 'part-count': true, dimensions: false });
+    s = take(setShown(s, 'part-count', false));
+    expect(textAt(s, s.durationFrames - 1)).not.toContain('812 parts');
     s = take(setShown(s, 'creator', false));
     expect(shownBindings(s).creator).toBe(false);
     expect(textAt(s, s.durationFrames - 1).some((t) => t?.startsWith('by '))).toBe(false);
@@ -90,15 +93,15 @@ describe('media quick create edits', () => {
     let s = take(setWork(base(), { title: 'My own title' }));
     s = take(setMusic(s, 'a1'));
     s = take(setLength(s, 30));
-    const r = previewTemplateSwitch(s, 'satisfying-build');
-    expect(r.snapshot.templateSlug).toBe('satisfying-build');
-    expect(r.snapshot.scenes.map((sc) => sc.name)).toEqual(['Start', 'Build', 'Spin']);
+    const r = previewTemplateSwitch(s, 'instructions-promo-light');
+    expect(r.snapshot.templateSlug).toBe('instructions-promo-light');
+    expect(r.snapshot.scenes.map((sc) => sc.name)).toEqual(['Cover', 'Facts', 'Where to get it']);
     expect(r.snapshot.work.title).toBe('My own title');
     expect(musicOf(r.snapshot)).toBe('a1');
     expect(r.snapshot.durationFrames).toBe(s.durationFrames);
     // 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로 (길이를 바꾼 뒤에도 알아본다), 글자색은 새 밝은 배경에 맞춘다. 음원은 그대로
     const timing = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => [c.text?.binding, c.startFrame, c.durationFrames, c.box]));
-    const fresh = previewTemplateSwitch(take(setLength(base(), 30)), 'satisfying-build').snapshot;
+    const fresh = previewTemplateSwitch(take(setLength(base(), 30)), 'instructions-promo-light').snapshot;
     expect(timing(r.snapshot)).toEqual(timing(fresh));
     expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual(s.tracks.find((t) => t.type === 'audio'));
     expect(r.snapshot.tracks.flatMap((t) => t.clips).filter((c) => c.type === 'text').every((c) => c.textStyle!.color === '#161616')).toBe(true);
@@ -111,7 +114,7 @@ describe('media quick create edits', () => {
 describe('media quick preview assembly', () => {
   it('maps placed bricks to the build step the viewer can show', () => {
     const model = gridModel(); // 3층, 층마다 한 단계 (16개씩)
-    const s = buildProjectFromTemplate('satisfying-build', { aspect: '1:1', hasModel: true, modelAssetId: 'm', hasBuildSteps: true }).snapshot;
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '1:1', hasModel: true, modelAssetId: 'm', hasBuildSteps: true }).snapshot;
     const build = s.scenes[1]!; const steps = model.instances.map((i) => i.step);
     const at = (local: number) => assemblyStep(steps, evaluate(s, build.startFrame + local, { models: { m: model } })!.model);
     expect(at(0)).toBe(1); // 첫 부품이 내려오기 시작: 1단계까지

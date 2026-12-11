@@ -209,14 +209,15 @@ describe('camera path: template switch rule', () => {
   });
 
   it('the same cut structure keeps each path on the same cut', () => {
-    const shape = (slug: string) => sortedScenes(buildProjectFromTemplate(slug as never, { aspect: '9:16', hasModel: true, model }).snapshot.scenes).map((x) => (x.kind === 'model' ? x.cameraTrack.preset === 'focus' : null)).join();
+    // 실제 단계가 있는 모델: 쇼케이스 · 설명서 홍보가 같은 컷 구조 (모델 장면 셋 — 템플릿 통합 A로 Satisfying Build가 없어졌다)
+    const shape = (slug: string) => sortedScenes(buildProjectFromTemplate(slug as never, { aspect: '9:16', hasModel: true, hasBuildSteps: true, model }).snapshot.scenes).map((x) => (x.kind === 'model' ? x.cameraTrack.preset === 'focus' : null)).join();
     const pairs = MEDIA_TEMPLATES.flatMap((a) => MEDIA_TEMPLATES.filter((b) => b.slug !== a.slug && shape(a.slug) === shape(b.slug)).map((b) => [a.slug, b.slug] as const));
     expect(pairs.length).toBeGreaterThan(0);
     const [from, to] = pairs[0]!;
-    const s = buildProjectFromTemplate(from, { aspect: '9:16', hasModel: true, model }).snapshot;
+    const s = buildProjectFromTemplate(from, { aspect: '9:16', hasModel: true, hasBuildSteps: true, model }).snapshot;
     const c = sortedScenes(s.scenes).find((x) => x.kind === 'model')!;
     const set = must(setCameraPath(s, c.id, { from: { side: 'back', height: 'above' } }, facts));
-    const r = applyTemplate(set, to, 'keep-content', { model });
+    const r = applyTemplate(set, to, 'keep-content', { model, hasBuildSteps: true });
     const n = sortedScenes(r.snapshot.scenes).find((x) => x.kind === 'model')!;
     expect(n.cameraTrack.options.path).toEqual({ from: { side: 'back', height: 'above' }, to: null });
     expect(r.kept).toContain('camera-path');

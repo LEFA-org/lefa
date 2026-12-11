@@ -1,5 +1,5 @@
-// 템플릿 매트릭스 점검: 템플릿 8종 × 비율 4종 × 길이(10 · 20 · 30초 · 템플릿 기본) × 모델 종류(합성 · 실제 패키지 · 사진 · 영상)로 프로젝트를 만들고,
-// 사람이 하는 경로(템플릿 바꾸기 · 비율 · 길이 · 스타일 · 보여주기용 조립 · 되돌리기 · 저장/불러오기)를 돌려 보며 실제 점검 함수와 불변식을 잰다.
+// 템플릿 매트릭스 점검: 템플릿 6종(템플릿 통합 A) × 비율 4종 × 길이(10 · 20 · 30초 · 템플릿 기본) × 모델 종류(합성 · 실제 패키지 · 사진 · 영상)로 프로젝트를 만들고,
+// 사람이 하는 경로(템플릿 바꾸기 · 비율 · 길이 · 스타일 · Build the model first · 되돌리기 · 저장/불러오기)를 돌려 보며 실제 점검 함수와 불변식을 잰다.
 // 순수 — 브라우저 · DB 없이 evaluate()만 쓴다. 결과는 찾은 것(코드별 묶음)과 표본 조합 목록.
 // 실행: pnpm --filter ./apps/api exec tsx ../../scripts/media-template-audit.mts [--model gingerbread=<패키지 폴더> ...] [--json <파일>] [--md <파일>] [--quick]
 //   패키지 폴더 = litor-pack 출력 (manifest.json · parts.json · analysis.json). --quick = 길이 20초 · 실제 모델 없이
@@ -352,14 +352,15 @@ for (const kid of ['steps', 'no-steps', 'photos-3', 'train']) {
       if (h.present !== edited) pathFail(c, 'undo did not restore'); h = M.redo(h); if (h.present !== r.snapshot) pathFail(c, 'redo did not restore');
     }
     const c0 = { template: from, aspect, kind, length: 20 };
-    // 비율 바꾸기 · 길이 바꾸기 · 스타일 · 보여주기용 조립 · 저장/불러오기 · 기본 → blank
+    // 비율 바꾸기 · 길이 바꾸기 · 스타일 · Build the model first · 저장/불러오기 · 기본 → blank
     for (const to of ASPECTS) if (to !== aspect) { const r = QK.setAspect(base, to); paths++; if (r.ok) audit(r.snapshot, { ...c0, aspect: `${aspect}→${to}`, path: 'aspect' }); else pathFail({ ...c0, path: 'aspect' }, r.reason); }
     for (const sec of [10, 30]) { const r = QK.setLength(base, sec); paths++; if (r.ok) audit(r.snapshot, { ...c0, length: `20→${sec}`, path: 'length' }, { requestedS: sec }); else pathFail({ ...c0, path: `length ${sec}` }, r.reason); }
     for (const style of CFG.STYLE_SLUGS) { const r = STY.applyStyle(base, style); paths++; if (r.ok) audit(r.snapshot, { ...c0, path: `style:${style}` }, { requestedS: 20 }); else pathFail({ ...c0, path: `style:${style}` }, r.reason); }
-    if (VB.canSetVisualBuild(base, kind.steps)) for (const on of [true, false]) {
-      const r = VB.setVisualBuild(base, on, { hasBuildSteps: kind.steps }); paths++;
-      if (r.ok) { audit(r.snapshot, { ...c0, path: `visual-build:${on}` }, { requestedS: 20 }); if (M.visualBuildOf(r.snapshot) !== on) pathFail({ ...c0, path: 'visual-build' }, 'switch did not stick'); }
-      else pathFail({ ...c0, path: `visual-build:${on}` }, r.reason);
+    // 쇼케이스 "Build the model first" (템플릿 통합 S2): 켜고 끄기
+    if (VB.canSetBuildFirst(base)) for (const on of [false, true]) {
+      const r = VB.setBuildFirst(base, on, { hasBuildSteps: kind.steps }); paths++;
+      if (r.ok) { audit(r.snapshot, { ...c0, path: `build-first:${on}` }, { requestedS: 20 }); if (M.buildFirstOf(r.snapshot) !== on) pathFail({ ...c0, path: 'build-first' }, 'switch did not stick'); }
+      else pathFail({ ...c0, path: `build-first:${on}` }, r.reason);
     }
     const blank = QK.previewTemplateSwitch(base, 'blank'); paths++; audit(blank.snapshot, { ...c0, path: 'blank' }, { requestedS: 20 });
     const round = M.validateSnapshot(JSON.parse(JSON.stringify(base))); paths++;

@@ -11,7 +11,7 @@ import { copyFile } from 'node:fs/promises';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab D5 template gallery: cards drawn from the user’s model, radio keys, instant switch with an Undo toast, locked Assembly with a reason, converting placeholders, re-apply prompt, phone list',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, model, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/112-${n}.png` }); };
@@ -68,8 +68,10 @@ export default {
 
     // 2. 갤러리 (ED01): 8장은 라디오 하나(한 Tab), 고른 카드는 체크 · 링, 사람의 모델로 그린 그림이 템플릿마다 다르게 그려진다
     const gal = p.getByRole('radiogroup', { name: 'Templates' });
-    await gal.getByRole('radio', { name: /Cinematic Reveal/ }).waitFor();
+    await gal.getByRole('radio', { name: /Cinematic Showcase/ }).waitFor();
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'the current template card is not marked');
+    // 템플릿 통합 A: 지운 두 템플릿은 목록에 없다 (6장 + Blank)
+    expect(await card(p, 'satisfying-build').count() === 0 && await card(p, 'technical-showcase-light').count() === 0, 'a retired template still has a card');
     expect(await p.locator('h2').filter({ hasText: 'Templates' }).count() >= 1, 'no Templates heading');
     expect((await gal.getByRole('radio').filter({ hasText: /.+/ }).allInnerTexts()).some((x) => /20 s · 3 scenes/.test(x)), 'the card meta line (seconds · scenes) is missing');
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }); // 모델을 다 불러왔다 → 그림을 그린다
@@ -90,14 +92,15 @@ export default {
     // 3. 라디오 키: ←/→로 카드를 옮기고 Enter로 적용 (확인창은 없다 — 결정 1), 토스트의 Undo가 정확히 되돌린다
     await card(p, 'cinematic-reveal').focus();
     await p.keyboard.press('ArrowRight');
-    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-slug')) === 'satisfying-build', 'the arrow key did not move to the next card');
+    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-slug')) === 'hero-reveal', 'the arrow key did not move to the next card');
     await p.keyboard.press('Enter');
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Hero Reveal' });
     await toast.waitFor();
     const said = await toast.innerText();
-    expect(/Kept: .+Changed: /.test(said), `the switch toast does not say what stays and what changes: ${said}`);
+    // 토스트는 템플릿 이름만 (템플릿 통합 S0 · 설계 TPL01 — 남은 것 · 바뀐 것 요약은 뺐다), Undo는 남는다
+    expect(!/Kept:|Changed:/.test(said) && /Undo/.test(said), `the switch toast says more than the template name: ${said}`);
     expect(await p.evaluate(() => document.activeElement?.closest('[role="dialog"]') === null), 'changing a template opened a dialog');
-    await preview(p).and(p.locator('[data-template="satisfying-build"]')).waitFor();
+    await preview(p).and(p.locator('[data-template="hero-reveal"]')).waitFor();
     await saved(p);
     // 바꾼 뒤 장면 띠가 다시 그려져도 모델을 다시 불러오지 않는다 (같은 화면 밖 뷰어)
     await stripDrawn(p, strip0);
@@ -124,7 +127,7 @@ export default {
     expect(await card(p, 'blank').getAttribute('aria-checked') === 'true' && await slugOf(p) === 'false', 'the Blank card is not the chosen one after applying it');
     await blankToast.getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
-    expect(await slugOf(p) === 'true' && await card(p, 'blank').getAttribute('aria-checked') === 'false', 'undo did not bring Cinematic Reveal back from Blank');
+    expect(await slugOf(p) === 'true' && await card(p, 'blank').getAttribute('aria-checked') === 'false', 'undo did not bring Cinematic Showcase back from Blank');
     await saved(p);
 
     // 4b. 모델 정보가 오기 전에 Assembly Preview를 누르면 (편집기를 연 직후): 카드가 기다림을 알리고, 모델이 준비되면 그 템플릿 그대로 —
@@ -176,7 +179,7 @@ export default {
       open(); await p.waitForTimeout(3000); // 모델이 온 뒤에도
       expect(await p.getByText('Template changed to Assembly Preview').count() === 0 && await card(p, 'blank').getAttribute('aria-checked') === 'true', 'the waiting template still applied after Blank');
       await p.unroute(parts, hold);
-      await p.locator('.ult-toast').filter({ hasText: 'Started again from one plain scene' }).getByRole('button', { name: 'Undo' }).click();
+      await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click(); // 토스트(8초)는 모델을 기다리는 사이 닫힐 수 있다 — 위 막대의 Undo가 같은 한 단계
       await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
       await saved(p);
     }
@@ -235,17 +238,17 @@ export default {
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'the template changed quietly');
     // 메모 한 줄 (할 일 4): 단계가 없어 디테일이 건너뛰어졌다 — 선택된 카드 아래
     await p.getByTestId('tpl-memo').waitFor();
-    expect(/submodels|outside/.test(await p.getByTestId('tpl-memo').innerText()), `the memo line under the chosen card: ${await p.getByTestId('tpl-memo').innerText()}`);
+    expect(/submodels|outside|real order/.test(await p.getByTestId('tpl-memo').innerText()), `the memo line under the chosen card: ${await p.getByTestId('tpl-memo').innerText()}`);
 
     // 6. 변환 중 (ED04): 버전 상태를 되돌려 본다 — 갤러리는 그대로 쓸 수 있고, 카드는 자리 표시 + "모델이 준비되면 그림이 그려져요"
     { const [rv] = sql(`select model_revision_id from media_projects where id = '${id2}'`).split('\n'); const before = sql(`select status::text from revisions where id = '${rv}'`);
       sql(`update revisions set status = 'converting' where id = '${rv}'`);
       await p.reload(); await h1(p).filter({ hasText: title2 }).waitFor({ timeout: 15000 });
-      await gal.getByRole('radio', { name: /Cinematic Reveal/ }).waitFor();
+      await gal.getByRole('radio', { name: /Cinematic Showcase/ }).waitFor();
       expect(await p.getByText('Your model is still converting. You can pick a template now.').count() === 1, 'no converting note while the model is converting');
       const st = await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card:not([data-slug="blank"]) .lf-c5-card__shot')].map((s) => s.dataset.state));
       expect(st.every((x) => x === 'empty' || x === 'idle' || x === 'pending'), `the converting gallery renders real pictures: ${st.join(', ')}`);
-      expect((await card(p, 'satisfying-build').innerText()).includes('Render comes when your model is ready.'), 'no placeholder note on the cards while converting');
+      expect((await card(p, 'instructions-promo-light').innerText()).includes('Render comes when your model is ready.'), 'no placeholder note on the cards while converting');
       await card(p, 'gallery-walk').scrollIntoViewIfNeeded();
       await card(p, 'gallery-walk').click({ timeout: 10000 });
       await p.waitForTimeout(600);
@@ -262,7 +265,7 @@ export default {
       const ask = p.locator('.ult-toast').filter({ hasText: 'The model is ready. Apply the template again?' });
       await ask.waitFor(); await axe(p, 'dark re-apply toast');
       await ask.getByRole('button', { name: 'Apply again' }).click();
-      await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Reveal' }).waitFor();
+      await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Showcase' }).waitFor();
       await saved(p);
       await p.reload(); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
       expect(await p.getByText('The model is ready. Apply the template again?').count() === 0, 'the re-apply prompt asks again after it was applied');
@@ -300,10 +303,10 @@ export default {
     // "Template" 탭의 시트도 같은 카드를 쓴다
     await m.getByRole('button', { name: 'Template', exact: true }).click();
     const sheet = m.getByRole('dialog', { name: 'Template' });
-    await sheet.getByTestId('tpl-card-satisfying-build').waitFor();
-    await sheet.getByTestId('tpl-card-satisfying-build').click({ timeout: 10000 });
+    await sheet.getByTestId('tpl-card-instructions-promo-light').waitFor();
+    await sheet.getByTestId('tpl-card-instructions-promo-light').click({ timeout: 10000 });
     await sheet.getByRole('button', { name: 'Done' }).click();
-    await preview(m).and(m.locator('[data-template="satisfying-build"]')).waitFor();
+    await preview(m).and(m.locator('[data-template="instructions-promo-light"]')).waitFor();
     await saved(m);
     await phone.close();
 

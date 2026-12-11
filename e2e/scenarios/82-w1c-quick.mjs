@@ -7,7 +7,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab v2 Quick Create gaps: storyboard add/duplicate/delete/length/camera, size text from the model and typed, text reflow on aspect change, Blank, phone Scenes sheet',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/82-${n}.png`, fullPage: true }); };
@@ -25,7 +25,8 @@ export default {
     const scenes = async (page) => (await story(page).locator('[data-testid="strip-scene"]').evaluateAll((els) => els.map((e) => (e.querySelector('.lf-clamp1')?.textContent ?? '').replace(/^\d+\s*/, '').trim())));
     const total = async (page) => (await page.locator('.lf-mle-transport__time, .lf-mq-transport__time').first().innerText()).split('/')[1].split('·')[0].trim();
     const toEnd = async (page) => { await page.getByRole('slider', { name: 'Position in the video' }).focus(); await page.keyboard.press('End'); };
-    const textsHave = (page, s) => page.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(x), s, { timeout: 8000 });
+    // Template 모드 미리보기의 글자 목록, Fine-tune 미리보기는 겹쳐 그린 글자 (편집기 D5 — 한 화면에 둘 중 하나)
+    const textsHave = (page, s) => page.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts, [data-testid="editor-preview"]')?.textContent.includes(x), s, { timeout: 8000 });
     /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
     const unfold = async (page, id) => {
       const g = page.locator(`[data-testid="mi-${id}"]`);
@@ -33,7 +34,7 @@ export default {
       return g;
     };
 
-    // 1. 새 프로젝트 (E2E Car · Showcase → Cinematic Reveal · 9:16 · 20 s) → Quick Create
+    // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → Quick Create
     await p.goto(`${base}/studio/media/new`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
@@ -50,7 +51,7 @@ export default {
     await p.goto(quickUrl);
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
-    expect(JSON.stringify(await scenes(p)) === JSON.stringify(['Orbit', 'Assembly', 'Reveal']), `storyboard: ${await scenes(p)}`);
+    expect(JSON.stringify(await scenes(p)) === JSON.stringify(['Opening', 'Build', 'Reveal']), `storyboard: ${await scenes(p)}`);
     expect(await total(p) === '0:20', `total ${await total(p)}`);
 
     // 2. 장면 조작은 Fine-tune으로 (D5: Template 모드의 장면 줄은 보는 곳 — 디자인 ED01): 더하기 · 복제 · 지우기 · 길이. 같은 이력(되돌리기 한 단계)
@@ -58,14 +59,14 @@ export default {
     await p.getByTestId('editor-preview').waitFor();
     const tl = p.locator('.lf-mle-tl');
     const lane = tl.getByRole('listbox', { name: 'Scenes' });
-    await lane.getByRole('option', { name: /Orbit/ }).first().waitFor();
+    await lane.getByRole('option', { name: /Opening/ }).first().waitFor();
     const laneScene = async () => (await lane.getByRole('option').count());
-    await lane.getByRole('option', { name: /Orbit/ }).first().click();
+    await lane.getByRole('option', { name: /Opening/ }).first().click();
     await tl.getByRole('button', { name: 'Duplicate scene' }).click();
     await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
     expect(await laneScene() === 4, `after duplicate: ${await laneScene()}`);
-    expect(await total(p) === '0:25', `total after duplicate ${await total(p)}`);
-    // 복제본 지우기: 고른 장면(Orbit copy)을 지운다
+    expect(await total(p) === '0:23', `total after duplicate ${await total(p)}`); // 쇼케이스 첫 장면 3초
+    // 복제본 지우기: 고른 장면(Opening copy)을 지운다
     await tl.getByRole('button', { name: 'Duplicate scene' }).waitFor();
     const options = lane.getByRole('option');
     await options.nth(1).click();
@@ -78,7 +79,7 @@ export default {
     await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
     // 더한 장면이 골라져 있고, 길이를 줄인다 (장면마다 0.5 s — D5의 길이 칩이 아닌 Inspector)
     const inspector = p.locator('.lf-mle-inspector').getByTestId('panel-scene');
-    await lane.getByRole('option').last().click();
+    await lane.getByRole('option', { name: /Scene 4/ }).first().click(); // 고른 장면 뒤에 들어간다 (끝이 아닐 수 있다)
     await inspector.getByLabel('Length').selectOption('5');
     await p.waitForFunction(() => document.querySelector('.lf-mle-transport__time')?.textContent.includes('/ 0:25'), null, { timeout: 15000 });
     await saved(p);
@@ -96,8 +97,8 @@ export default {
     // 3. 크기 글자 (ML-019, Make it yours › Words): 모델에서 잰 값 → 켜면 미리보기 끝에 나온다 → 직접 넣기 → 단위 바꾸기
     await unfold(p, 'words');
     const size = p.getByTestId('size-input').first();
+    await p.getByRole('switch', { name: 'Size', exact: true }).click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다 — 켜야 크기 칸이 보인다 (D5 Words)
     await size.getByText(/^Measured from the 3D model: .+ cm\. Type it in to change it\.$/).waitFor();
-    await p.getByRole('switch', { name: 'Size', exact: true }).click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
     await toEnd(p); await textsHave(p, ' cm');
     await size.getByLabel('Length (cm)').fill('30');
     await size.getByLabel('Width (cm)').fill('12');
@@ -125,10 +126,10 @@ export default {
     await saved(p);
 
     // 5. 템플릿 갤러리 (결정 1): 묻지 않고 바로 적용 — 글자(크기)는 남는다 → 토스트의 Undo는 그 전 모습 그대로
-    await p.getByTestId('tpl-card-satisfying-build').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    await p.getByTestId('tpl-card-instructions-promo-light').click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' });
     await toast.waitFor();
-    await preview(p).and(p.locator('[data-template="satisfying-build"]')).waitFor();
+    await preview(p).and(p.locator('[data-template="instructions-promo-light"]')).waitFor();
     await saved(p);
     await toEnd(p); await textsHave(p, '300 × 120 × 80 mm'); // 글자(크기)는 템플릿을 바꿔도 남는다
     await toast.getByRole('button', { name: 'Undo' }).click();
@@ -160,8 +161,8 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     await m.getByRole('button', { name: /^Scenes/ }).click();
     const sheet = m.getByRole('dialog', { name: 'Scenes' }); await sheet.waitFor(); await settle(m);
-    await sheet.getByRole('button', { name: /^1\. Orbit/ }).click();
-    await sheet.getByRole('group', { name: 'Settings for Orbit' }).waitFor(); await settle(m);
+    await sheet.getByRole('button', { name: /^1\. Opening/ }).click();
+    await sheet.getByRole('group', { name: 'Settings for Opening' }).waitFor(); await settle(m);
     for (const h of await sheet.locator('button, select, input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => `${e.getAttribute('aria-label') || e.textContent.trim().slice(0, 20)}:${e.getBoundingClientRect().height}`))) {
       expect(Number(h.split(':').pop()) >= 44, `a target in the Scenes sheet is too small: ${h}`);
     }
@@ -177,7 +178,7 @@ export default {
     await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Words' }).click();
     const tsheet = m.getByRole('dialog', { name: 'Words' }); await tsheet.waitFor(); await settle(m);
     await tsheet.getByTestId('size-input').waitFor();
-    for (const h of await tsheet.getByTestId('size-input').locator('input, select').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a size box on the phone is ${h}px tall`);
+    for (const h of await tsheet.getByTestId('size-input').locator('input, select').evaluateAll((els) => els.map((e) => (e.closest('.ult-input__control, .ult-select') ?? e).getBoundingClientRect().height)) /* 누르는 칸 = 입력을 감싼 상자 */) expect(h >= 44, `a size box on the phone is ${h}px tall`);
     await phone.close();
 
     // 9. 정리

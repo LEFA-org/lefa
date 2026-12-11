@@ -6,15 +6,14 @@ import {
 } from '../src/lib/media-scene';
 
 describe('media-scene templates', () => {
-  it('lists the four templates and the four director recipes as plain JSON data', () => {
+  it('lists the templates in the gallery order (template merge A) and the four director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.map((t) => [t.slug, t.name])).toEqual([
-      ['cinematic-reveal', 'Cinematic Reveal'], ['satisfying-build', 'Satisfying Build'],
-      ['instructions-promo-light', 'Instructions Promo Light'], ['technical-showcase-light', 'Technical Showcase Light'],
-      ['hero-reveal', 'Hero Reveal'], ['detail-shorts', 'Detail Shorts'], ['gallery-walk', 'Gallery Walk'], ['assembly-preview', 'Assembly Preview'],
+      ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Hero Reveal'], ['detail-shorts', 'Detail Shorts'], ['gallery-walk', 'Gallery Walk'],
+      ['instructions-promo-light', 'Instructions Promo Light'], ['assembly-preview', 'Assembly Preview'],
     ]);
     expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['detail-shorts', 15], ['gallery-walk', 25], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
-    expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Orbit', 5], ['Assembly', 7], ['Reveal', 8]]);
+    expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);
     for (const t of MEDIA_TEMPLATES) {
       expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);
       expect([...t.aspects].sort()).toEqual([...MEDIA_ASPECTS].sort());
@@ -47,15 +46,17 @@ describe('media-scene templates', () => {
     }
   });
 
-  // 영상 연출 3.5: 단계가 없으면 기본은 지어낸 조립 대신 외관 몽타주 — 보여주기용 조립을 켰을 때만 아래 → 위 (test/media-ending.test.ts)
-  it('without build steps shows the exterior by default, and flags a visual-only assembly when the visual build is on', () => {
-    const none = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true });
+  // 쇼케이스 (템플릿 통합 S2): "Build the model first"는 단계가 있을 때만 기본 켬 — 단계가 없으면 외관 몽타주, 켜면 보여주기용 조립(아래 → 위) (test/media-ending.test.ts · media-tplmerge.test.ts)
+  it('without build steps shows the exterior by default, and flags a visual-only assembly when the build is switched on', () => {
+    const none = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true });
     expect(none.notes).toContain('exterior-instead-of-build');
     expect(none.snapshot.scenes.every((sc) => !sc.animationTracks.length)).toBe(true);
-    const no = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, visualBuild: true });
+    expect(none.snapshot.direction).toBeUndefined();
+    const no = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, buildFirst: true });
     expect(no.notes).toContain('visual-only-assembly');
     expect(no.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('bottom-up');
-    const yes = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, hasBuildSteps: true });
+    expect(no.snapshot.direction).toEqual({ frontYawDeg: null, buildFirst: true });
+    const yes = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, hasBuildSteps: true });
     expect(yes.notes).not.toContain('visual-only-assembly');
     expect(yes.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('build-step');
   });
@@ -72,7 +73,7 @@ describe('media-scene templates', () => {
 
   it('scales scenes to the chosen length within the limits', () => {
     const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, hasBuildSteps: true, durationS: 30 }).snapshot;
-    expect(s.scenes.map((x) => x.durationFrames)).toEqual([225, 315, 360]);
+    expect(s.scenes.map((x) => x.durationFrames)).toEqual([135, 450, 315]); // 3 / 10 / 7 → 4.5 / 15 / 10.5초
     const short = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 1 }).snapshot;
     expect(validateSnapshot(short).ok).toBe(true);
     expect(short.scenes.every((x) => x.durationFrames >= 30)).toBe(true);
@@ -85,21 +86,22 @@ describe('media-scene templates', () => {
     const edited = updateClip(start, 'text-title-1', { text: { binding: 'custom', content: 'My own words' } });
     expect(edited.ok).toBe(true);
     const mine = edited.ok ? edited.snapshot : start;
-    const r = applyTemplate(mine, 'technical-showcase-light', 'keep-content');
+    const r = applyTemplate(mine, 'instructions-promo-light', 'keep-content');
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     // 고친 글자 · 음원은 그대로, 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로
     const mineEdited = mine.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!;
-    expect(r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')).toEqual(mineEdited);
+    // 밝은 종이 배경으로 가니 템플릿 글자색(흰색)만 읽히는 검정으로 — 글 · 자리 · 때는 그대로
+    expect(r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')).toEqual({ ...mineEdited, textStyle: { ...mineEdited.textStyle!, color: '#161616' } });
     expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual(mine.tracks.find((t) => t.type === 'audio'));
-    const fresh = buildProjectFromTemplate('technical-showcase-light', { aspect: '9:16', hasModel: true, modelAssetId: 'm', photos: ['p'], title: 'Moon base', musicAssetId: 'song' }).snapshot;
+    const fresh = buildProjectFromTemplate('instructions-promo-light', { aspect: '9:16', hasModel: true, modelAssetId: 'm', photos: ['p'], title: 'Moon base', musicAssetId: 'song' }).snapshot;
     const others = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c !== mineEdited).map((c) => [c.text?.binding, c.startFrame, c.durationFrames]).sort();
     expect(others({ ...r.snapshot, tracks: r.snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== 'text-title-1') })) })).toEqual(others(fresh));
     expect(r.snapshot.work).toBe(mine.work);
     expect(r.snapshot.assets).toEqual(mine.assets);
     expect(r.snapshot.durationFrames).toBe(mine.durationFrames);
-    expect(r.snapshot.scenes.map((s) => s.name)).toEqual(['Overview', 'Explode', 'Detail']);
-    expect(r.snapshot.scenes[0]!.assetRefs).toEqual(['m']);
-    expect(r.snapshot.templateSlug).toBe('technical-showcase-light');
+    expect(r.snapshot.scenes.map((s) => s.name)).toEqual(['Cover', 'Facts', 'Where to get it']);
+    expect(r.snapshot.scenes[1]!.assetRefs).toEqual(['m']);
+    expect(r.snapshot.templateSlug).toBe('instructions-promo-light');
     expect(r.kept).toEqual(['text', 'music', 'assets', 'work-info', 'aspect', 'length']);
     expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'background']);
     expect(r.notes).not.toContain('music-not-included');

@@ -14,7 +14,7 @@ import { boxLines, lineHeightFrac, textBox } from '../src/lib/media-scene/text-e
 import { checkInput } from '../src/lib/media-export/from-snapshot';
 import { gridModel } from './media-scene-fixture';
 
-const base = (aspect: MediaAspect = '9:16') => buildProjectFromTemplate('cinematic-reveal', { aspect, hasModel: true, modelAssetId: 'm1', photos: ['p1'], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812, visualBuild: true }).snapshot; // 보여주기용 조립(장면 셋) — 단계 없는 모델의 기본은 외관 몽타주 (영상 연출 3.5)
+const base = (aspect: MediaAspect = '9:16') => buildProjectFromTemplate('cinematic-reveal', { aspect, hasModel: true, modelAssetId: 'm1', photos: ['p1'], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812, buildFirst: true }).snapshot; // 보여주기용 조립(장면 셋) — 단계 없는 모델의 기본은 외관 몽타주 (영상 연출 3.5)
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
 const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); if (!v.ok) throw new Error(JSON.stringify(v.issues.slice(0, 3))); return v; };
 const model = gridModel(); // 64 × 28.8 × 64 mm
@@ -152,7 +152,7 @@ describe('Quick storyboard (N4.4c)', () => {
     const reveal = sortedScenes(s.scenes)[2]!;
     const r = addQuickScene(s, sortedScenes(s.scenes)[0]!.id);
     const n = take(r);
-    expect(names(n)).toEqual(['Orbit', 'Scene 4', 'Assembly', 'Reveal']);
+    expect(names(n)).toEqual(['Opening', 'Scene 4', 'Build', 'Reveal']);
     expect(n.durationFrames).toBe(s.durationFrames + 3 * s.fps);
     // 제목은 여전히 Reveal 장면 안의 같은 자리
     const nr = n.scenes.find((x) => x.id === reveal.id)!;
@@ -163,19 +163,19 @@ describe('Quick storyboard (N4.4c)', () => {
     expect(r.sceneId).toBeTruthy();
     valid(n);
     // 끝에 더하기 (고른 장면 없음)
-    expect(names(take(addQuickScene(s)))).toEqual(['Orbit', 'Assembly', 'Reveal', 'Scene 4']);
+    expect(names(take(addQuickScene(s)))).toEqual(['Opening', 'Build', 'Reveal', 'Scene 4']);
   });
 
   it('duplicates and deletes scenes; text in a deleted scene moves on instead of vanishing', () => {
     const s = base();
     const [orbit, assembly, reveal] = sortedScenes(s.scenes);
     const d = take(duplicateQuickScene(s, orbit!.id));
-    expect(names(d)).toEqual(['Orbit', 'Orbit copy', 'Assembly', 'Reveal']);
+    expect(names(d)).toEqual(['Opening', 'Opening copy', 'Build', 'Reveal']);
     valid(d);
     // Reveal(제목 · 창작자가 있는 장면)을 지우면 글자는 남는다
     const before = textClips(s).length;
     const r = take(removeQuickScene(s, reveal!.id));
-    expect(names(r)).toEqual(['Orbit', 'Assembly']);
+    expect(names(r)).toEqual(['Opening', 'Build']);
     expect(textClips(r)).toHaveLength(before);
     for (const c of textClips(r)) expect(c.startFrame + c.durationFrames).toBeLessThanOrEqual(r.durationFrames);
     valid(r);
@@ -196,12 +196,12 @@ describe('Quick storyboard (N4.4c)', () => {
     const [orbit, , reveal] = sortedScenes(s.scenes);
     const n = take(setQuickSceneLength(s, orbit!.id, 2.4)); // 0.5초 단위로
     expect(sceneSeconds(n, n.scenes.find((x) => x.id === orbit!.id)!)).toBe(2.5);
-    expect(n.durationFrames).toBe(s.durationFrames - 2.5 * s.fps);
+    expect(n.durationFrames).toBe(s.durationFrames - 0.5 * s.fps); // 쇼케이스 첫 장면 3초 → 2.5초
     const nr = n.scenes.find((x) => x.id === reveal!.id)!;
     expect(titleClip(n).startFrame - nr.startFrame).toBe(titleClip(s).startFrame - reveal!.startFrame);
     valid(n);
     expect(setQuickSceneLength(s, orbit!.id, 0.2)).toEqual({ ok: false, reason: 'too-short' });
-    expect(maxSceneSeconds(s, orbit!)).toBe(45); // 60 - 20 + 5
+    expect(maxSceneSeconds(s, orbit!)).toBe(43); // 60 - 20 + 3
     expect(setQuickSceneLength(s, orbit!.id, 46)).toEqual({ ok: false, reason: 'too-long' });
     // 지금 장면들로 전체 길이 고르기도 그대로 된다
     valid(take(setLength(n, 30)));
