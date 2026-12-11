@@ -49,6 +49,7 @@ export default function MediaProjectCheck() {
   const blocked = state === 'failed' || state === 'missing' || (!m && !p.assets.some((a) => a.status === 'ready' && a.kind !== 'audio'));
   const overview = `/studio/media/projects/${p.id}`;
   const editor = `${overview}/edit`;
+  // Continue 링크(변환 중에도 보인다)는 ?auto=1 없이 /edit로 가는 보통 이동(push)이다 — 눌러서 간 경우는 이 화면이 기록에 남아 뒤로 가면 돌아온다. 저절로 가는 쪽(아래 goOn)만 replace
   // 새 프로젝트에서 왔고 다 읽었고 알릴 것이 없으면 편집기로 (replace — 뒤로 가기가 이 화면으로 되돌아오지 않게).
   // 한계: 편집기에서 뒤로 한 번이면 이 화면이 아니라 새 프로젝트 화면(입력은 비어 있다)으로 간다 — 이 화면을 기록에서 바꿔 넣었기 때문이다
   const goOn = checkAutoContinues({ auto, state, notes, failedFiles: failedFiles.length });

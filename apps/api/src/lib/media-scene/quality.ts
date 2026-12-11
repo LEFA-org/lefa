@@ -6,9 +6,10 @@ import { MEDIA_CONFIG, type MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView, projectBox } from './camera';
+import { aimsAtDetail } from './camera-path';
 import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
-import { evaluate, modelInfoOf, type EvalContext } from './evaluate';
+import { evaluate, modelInfoOf, steeredScene, type EvalContext } from './evaluate';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
 import { reflowSnapshot, setAspectBox } from './reflow';
 import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
@@ -218,7 +219,12 @@ const sceneNo = (c: Ctx, sceneId: string) => c.scenes.findIndex((x) => x.id === 
 const modelScenes = (c: Ctx) => c.scenes.filter((sc) => sc.kind === 'model' && sc.assetRefs[0]);
 /** 전체 모델 컷인지 — 지금의 프리셋 · 키프레임 장면은 모두 전체 모델을 본다 (디테일 컷 프리셋이 생기면 여기서 뺀다) */
 /** 디테일 컷(focus)은 일부러 부품 묶음에 다가가므로 모델 전체가 화면 안일 필요가 없다 */
-export const isFullModelShot = (sc: Scene) => sc.kind === 'model' && sc.cameraTrack.preset !== 'focus';
+/**
+ * 모델 전체를 담는 컷 (디테일 focus가 아닌 모델 장면). 카메라 경로(Quick "Camera path")가 있으면 실제로 도는 카메라로 —
+ * 스냅샷 · 모델 상자를 주면 평가와 같은 판정(evaluate steeredScene: 끝 칸이 꺼졌거나 · 없거나 · 모델 안 · 화면 밖이면 Auto), 스냅샷만이면 칸 상태까지 (camera-path aimsAtDetail)
+ */
+export const isFullModelShot = (sc: Scene, s?: ProjectSnapshot, bounds?: Bounds | null) =>
+  sc.kind === 'model' && (s && bounds && sc.cameraTrack.options.path ? steeredScene(s, sc, bounds).scene.cameraTrack.preset !== 'focus' : !aimsAtDetail(sc, s));
 
 /** 장면의 표본 프레임에서 모델 상자 전체가 화면 안인지. 처음으로 나간 프레임 (전역), 없으면 null */
 function firstClippedFrame(view: ProjectSnapshot, sc: Scene, bounds: Bounds): number | null {
@@ -238,7 +244,7 @@ function clippedItems(c: Ctx, samples: FrameSample[] | null | undefined): Qualit
     params: { n: sceneNo(c, sc.id) }, fix: { kind: 'fit_model', sceneId: sc.id },
   });
   if (c.bounds) for (const sc of modelScenes(c)) {
-    if (!isFullModelShot(sc)) continue;
+    if (!isFullModelShot(sc, c.view, c.bounds)) continue;
     const f = firstClippedFrame(c.view, sc, c.bounds);
     if (f !== null) out.set(sc.id, item(sc, f));
   }
@@ -246,7 +252,7 @@ function clippedItems(c: Ctx, samples: FrameSample[] | null | undefined): Qualit
   const moving = (sc: Scene, frame: number) => sc.animationTracks.some((a) => a.kind !== 'highlight' && frame - sc.startFrame >= a.startFrame && frame - sc.startFrame < a.startFrame + a.durationFrames);
   for (const x of samples ?? []) {
     const sc = c.scenes.find((y) => y.id === x.sceneId);
-    if (sc && isFullModelShot(sc) && x.edges?.length && !out.has(sc.id) && !moving(sc, x.frame)) out.set(sc.id, item(sc, x.frame));
+    if (sc && isFullModelShot(sc, c.view, c.bounds) && x.edges?.length && !out.has(sc.id) && !moving(sc, x.frame)) out.set(sc.id, item(sc, x.frame));
   }
   return [...out.values()];
 }

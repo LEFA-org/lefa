@@ -38,8 +38,6 @@
 .lf-mw1b-el input[type="range"] { width: 140px; accent-color: var(--ed-accent, currentColor); }
 .lf-mw1b-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--color-text-warning, inherit); }
 
-/* 새 프로젝트: 로고 */
-
 @media (prefers-reduced-motion: reduce) {
   .lf-mw1b-plus { transition: none; }
 }
