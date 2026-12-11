@@ -29,7 +29,7 @@ export function ClosingLine({ sh }: { sh: Shell }) {
   const note = st.fallback === 'address' ? t('The last line of the ending card. Empty shows your work’s address.') : t('The last line of the ending card. Empty shows no line.');
 
   const message = (() => {
-    if (state === 'none') return { icon: <Info size={16} aria-hidden />, text: t('This template has no ending card, so there is no closing line. Pick Instructions Promo Light or another template with an ending.') };
+    if (state === 'none') return { icon: <Info size={16} aria-hidden />, text: t('This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.', { template: t('Instructions Promo Light') }) };
     if (state === 'over') return { icon: <CircleAlert size={16} aria-hidden />, text: st.chars - st.max === 1 ? t('1 character too many. Shorten it to {max} or fewer.', { max: st.max }) : t('{n} characters too many. Shorten it to {max} or fewer.', { n: st.chars - st.max, max: st.max }) };
     if (state === 'fits') return { icon: <CircleCheck size={16} aria-hidden />, text: lineWord(st.lines) };
     if (state === 'warn') {

@@ -25,7 +25,7 @@ export const mediaSubdir: Catalog = {
   'Reading submodels from your file…': '파일에서 서브모델을 읽는 중이에요…',
   'This model is one piece, so every brick flies in the same way. Nothing to customize.': '이 모델은 한 덩어리라서 모든 브릭이 같은 방식으로 날아와요. 따로 정할 것이 없어요.',
   'Order follows the file’s build steps. Direction only changes where each submodel comes from.': '순서는 파일의 조립 단계를 따라요. 방향은 각 서브모델이 어디서 날아오는지만 바꿔요.',
-  'Turn on the visual build above to choose where each submodel flies in from.': '위의 보여주기용 조립을 켜면 서브모델마다 날아오는 방향을 정할 수 있어요.',
+  'Turn on the visual build above to choose where each submodel flies in from.': '위에서 조립하는 모습을 켜면 서브모델마다 날아오는 방향을 정할 수 있어요.',
   'Submodels you set keep their own direction.': '직접 정한 서브모델은 위 방향을 바꿔도 그대로 남아요.',
   'Some directions are for submodels this model does not have. Reset all clears them.': '이 모델에 없는 서브모델의 방향이 남아 있어요. 모두 되돌리면 지워져요.',
   // 모델 버전 바꾸기 확인 화면

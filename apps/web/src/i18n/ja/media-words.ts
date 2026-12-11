@@ -2,6 +2,6 @@
 import type { Catalog } from '..';
 
 export const mediaWords: Catalog = {
-  'Default closing line': '既定の締めの一言',
+  'Default closing line': 'デフォルトの締めの一言',
   'Fills the closing line of every video you use this brand on. You can change it in each video.': 'このブランドを使うすべての動画の締めの一言に入ります。動画ごとに変更もできます。',
 };
