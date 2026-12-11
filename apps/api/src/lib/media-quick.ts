@@ -192,10 +192,10 @@ export function restoreRemovedText(now: ProjectSnapshot, before: ProjectSnapshot
     }
     const r = addClip(cur, own.id, c); if (!r.ok) return r;
     const rank = new Map(t.clips.map((x, i) => [x.id, i]));
-    const after = (x: Clip) => (rank.has(x.id) ? rank.get(x.id)! > rank.get(c.id)! : x.startFrame > c.startFrame);
+    const laterThan = (x: Clip) => (rank.has(x.id) ? rank.get(x.id)! > rank.get(c.id)! : x.startFrame > c.startFrame);
     cur = { ...r.snapshot, tracks: r.snapshot.tracks.map((x) => {
       if (x.id !== own.id) return x;
-      const rest = x.clips.filter((y) => y.id !== c.id); const i = rest.findIndex(after);
+      const rest = x.clips.filter((y) => y.id !== c.id); const i = rest.findIndex(laterThan);
       rest.splice(i < 0 ? rest.length : i, 0, c); return { ...x, clips: rest };
     }) };
   }

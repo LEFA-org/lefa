@@ -725,11 +725,11 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   // 빼는 글자의 색 · 굵기 · 정렬: 바인딩마다 시간 순서로 — 새 템플릿의 같은 바인딩 n번째 글자가 n번째(없으면 마지막) 것을 이어받는다
   // 사람이 끌어 옮긴 템플릿 글자(Clip.moved)도 새 글자로 바꾸되 자리는 이어받는다 — 같은 바인딩 n번째 새 글자가 n번째 옛 글자의 자리 (안전영역은 안내일 뿐)
   const gone = new Set<string>(); const look = new Map<string, Pick<TextStyle, 'color' | 'weight' | 'align'>[]>();
-  const spot = new Map<string, (Pick<Clip, 'box' | 'boxes'> & { size: number } | null)[]>();
+  const spot = new Map<string, (Pick<Clip, 'box' | 'boxes' | 'autoBoxes'> & { size: number } | null)[]>();
   for (const t of existing.tracks) if (isText(t)) for (const c of [...t.clips].sort((x, y) => x.startFrame - y.startFrame)) if (same(t, c)) {
     gone.add(c.id);
     if (c.textStyle) look.set(c.text!.binding, [...(look.get(c.text!.binding) ?? []), { color: c.textStyle.color, weight: c.textStyle.weight, align: c.textStyle.align }]);
-    spot.set(c.text!.binding, [...(spot.get(c.text!.binding) ?? []), c.moved ? { box: c.box, ...(c.boxes ? { boxes: c.boxes } : {}), size: c.textStyle?.size ?? SLOT_STYLE.title.size } : null]);
+    spot.set(c.text!.binding, [...(spot.get(c.text!.binding) ?? []), c.moved ? { box: c.box, ...(c.boxes ? { boxes: c.boxes } : {}), ...(c.autoBoxes ? { autoBoxes: c.autoBoxes } : {}), size: c.textStyle?.size ?? SLOT_STYLE.title.size } : null]);
   }
   if (!gone.size) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
   const has = new Set(all.map((c) => c.text?.binding));
@@ -756,7 +756,8 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
     const at = nc.text ? spot.get(nc.text.binding)?.[k] ?? null : null;
     if (at) carried = true;
     const to = nc.textStyle?.size ?? at?.size ?? SLOT_STYLE.title.size;
-    const kept = at?.box ? { ...refitMovedBoxes(at, existing.aspect, at.size, to), moved: true } : {};
+    // 비율 바꾸기가 저절로 남긴 자리 표시(autoBoxes)도 이어받는다 — 사람이 둔 자리로 바뀌지 않게
+    const kept = at?.box ? { ...refitMovedBoxes(at, existing.aspect, at.size, to), ...(at.autoBoxes ? { autoBoxes: at.autoBoxes } : {}), moved: true } : {};
     const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st } } : {}), ...kept };
     const own = tracks.find((t) => t.id === nt.id);
     if (!own) { tracks = [...tracks, { ...nt, clips: [clip] }]; continue; }

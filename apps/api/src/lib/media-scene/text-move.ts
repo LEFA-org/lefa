@@ -55,13 +55,29 @@ export function moveTextTo(s: ProjectSnapshot, clipId: string, aspect: MediaAspe
   // 다른 비율에서 옮기면 그 비율의 따로 둔 자리만 (옮긴 표시는 붙이지 않는다 — update-clip-in과 같다).
   // 프로젝트 비율에서 옮기면 옮긴 표시를 붙이고, 비율을 오가며 저절로 남긴 자리(autoBoxes)만 버린다 — 그 비율도 새 자리에서 다시 놓인다. 사람이 그 비율에서 직접 둔 자리는 남는다
   if (aspect !== s.aspect) return setAspectBox(s, clipId, aspect, clampBoxOnScreen(box));
-  const mark = (c: Clip): Clip => {
-    const { autoBoxes: auto, boxes, ...rest } = c;
-    const kept = Object.fromEntries(Object.entries(boxes ?? {}).filter(([a]) => !auto?.includes(a as MediaAspect)));
-    return { ...rest, ...(Object.keys(kept).length ? { boxes: kept } : {}), moved: true };
-  };
+  const mark = (c: Clip): Clip => ({ ...dropAutoBoxes(c), moved: true });
   const marked = { ...s, tracks: s.tracks.map((t) => (t !== at.track ? t : { ...t, clips: t.clips.map((c) => (c === at.clip ? mark(c) : c)) })) };
   return setAspectBox(marked, clipId, aspect, clampBoxOnScreen(box));
+}
+
+/** 비율 바꾸기가 저절로 남긴 자리(autoBoxes 비율의 boxes)와 그 표시를 버린다 — 사람이 다른 비율에서 직접 둔 자리는 남는다 */
+function dropAutoBoxes(c: Clip): Clip {
+  const { autoBoxes: auto, boxes, ...rest } = c;
+  const kept = Object.fromEntries(Object.entries(boxes ?? {}).filter(([a]) => !auto?.includes(a as MediaAspect)));
+  return { ...rest, ...(Object.keys(kept).length ? { boxes: kept } : {}) };
+}
+
+/**
+ * Fine-tune Position 프리셋(프로젝트 비율 · 안전영역 안 아홉 자리): 상자를 box로 놓고 옮긴 표시를 지운다. 비율 바꾸기가 저절로 남긴 자리도 버린다 —
+ * 다른 비율에 다녀와도 옛 자리(안전영역 밖일 수 있다)로 돌아가지 않고 이 자리에서 다시 놓인다. 잠긴 것 · 글자가 아닌 것은 거절
+ */
+export function placeText(s: ProjectSnapshot, clipId: string, box: Box): OpResult {
+  const at = locate(s, clipId); if (!at) return { ok: false, reason: 'not-found' };
+  if (at.track.locked || at.clip.locked) return { ok: false, reason: 'locked' };
+  if (at.clip.type !== 'text') return { ok: false, reason: 'out-of-range' };
+  const { moved: _m, ...rest } = dropAutoBoxes(at.clip); void _m;
+  const clip: Clip = { ...rest, box };
+  return { ok: true, snapshot: { ...s, tracks: s.tracks.map((t) => (t !== at.track ? t : { ...t, clips: t.clips.map((c) => (c === at.clip ? clip : c)) })) } };
 }
 
 /**

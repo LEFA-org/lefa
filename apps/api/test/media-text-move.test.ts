@@ -6,8 +6,8 @@ import { buildProjectFromTemplate, evaluate, safeZoneEdges, safeZoneRect, valida
 import { migrateLegacyZone } from '../src/lib/media-scene/legacy-zone';
 import { applyQualityFix, fixAllQuality, runQualityCheck } from '../src/lib/media-scene/quality';
 import { applyStyle } from '../src/lib/media-scene/style';
-import { boxLines, clampBoxOnScreen, lineHeightFrac } from '../src/lib/media-scene/text-edit';
-import { moveTextTo, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
+import { boxLines, clampBoxOnScreen, lineHeightFrac, placeBox } from '../src/lib/media-scene/text-edit';
+import { moveTextTo, placeText, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
 
 const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: [], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812 }).snapshot;
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
@@ -241,5 +241,30 @@ describe('follow-up: other shapes, auto spots, restore order', () => {
     const solo = { ...s, tracks: [...s.tracks.slice(0, 1), { id: 'track-solo', type: 'text' as const, name: 'Solo', zIndex: 40, locked: false, hidden: false, clips: [{ ...t, id: 'solo', text: { binding: 'custom' as const, content: 'Hi' } }] }, ...s.tracks.slice(1)] };
     const gone = { ...solo, tracks: solo.tracks.filter((x) => x.id !== 'track-solo') };
     expect(take(restoreRemovedText(gone, solo, gone)).tracks.map((x) => x.id)).toEqual(solo.tracks.map((x) => x.id));
+  });
+});
+
+describe('follow-up 2: auto spots across a template switch, Position preset', () => {
+  it('a template switch keeps the auto mark, so dragging again in 16:9 is what 9:16 follows (not the old 0.9 spot)', () => {
+    const s = base(); const t = firstTitle(s);
+    const wide = take(setAspect(take(moveTextTo(s, t.id, s.aspect, { ...t.box!, y: 0.9 })), '16:9'));
+    const switched = previewTemplateSwitch(wide, 'hero-reveal').snapshot;
+    const nt = firstTitle(switched);
+    expect(nt.autoBoxes).toEqual(['9:16']);
+    const dragged = take(moveTextTo(switched, nt.id, '16:9', { ...nt.box!, y: 0.1 }));
+    const back = clip(take(setAspect(dragged, '9:16')), nt.id)!.box!;
+    expect(back.y).toBeLessThan(0.5); expect(safeZoneEdges('9:16', back)).toEqual([]);
+  });
+
+  it('a Position preset clears the moved mark and the auto spots, keeping a spot a person set in another shape', () => {
+    const s = base(); const t = firstTitle(s);
+    const wide = take(setAspect(take(moveTextTo(s, t.id, s.aspect, { ...t.box!, y: 0.9 })), '16:9'));
+    const square = { x: 0.1, y: 0.2, w: 0.5, h: 0.05 };
+    const own = take(moveTextTo(wide, t.id, '1:1', square));
+    const placed = clip(take(placeText(own, t.id, placeBox('16:9', clip(own, t.id)!.box!, 'bottom-left'))), t.id)!;
+    expect(placed.moved).toBeUndefined(); expect(placed.autoBoxes).toBeUndefined(); expect(placed.boxes?.['9:16']).toBeUndefined(); close(placed.boxes!['1:1']!, square);
+    const placedSnap = take(placeText(own, t.id, placeBox('16:9', clip(own, t.id)!.box!, 'bottom-left')));
+    expect(safeZoneEdges('9:16', clip(take(setAspect(placedSnap, '9:16')), t.id)!.box!)).toEqual([]);
+    expect(placeText(own, 'nope', square)).toMatchObject({ ok: false, reason: 'not-found' });
   });
 });
