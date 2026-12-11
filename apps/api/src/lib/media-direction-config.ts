@@ -177,11 +177,11 @@ export const TOUR_CONFIG = {
 /**
  * Quick "Camera path" (편집기 D9 · ED13~ED17 — media-scene/camera-path.ts): 사람이 고른 From(방향 · 높이)을 각도로. 모두 TBD — 사람이 정하지 않은 임시값.
  * 방향 = 정면(direction.frontYawDeg, 고르지 않았으면 0)에서 돈 방위각 — 위에서 본 십자 그대로: 앞 0 · 오른쪽 90 · 뒤 180 · 왼쪽 -90 (정면에서 보아 화면 오른쪽 = 모델 +x 쪽).
- * 높이 = 카메라 고도 (도). 아래는 바닥보다 조금 낮게만 — 모델 밑면이 살짝 보일 만큼
+ * 높이 = 카메라 고도 (도). 카메라는 바닥 밑으로 내려가지 않는다 (주인 결정 2026-12-11) — below는 예전 프로젝트에 남은 값이라 바닥 높이(0°)로 읽는다 (예전 −8°). 새 화면에는 이 고르기가 없다
  */
 export const CAMERA_PATH_CONFIG = {
   sideDeg: { front: 0, right: 90, back: 180, left: -90 },
-  heightDeg: { above: 32, level: 8, below: -8 },
+  heightDeg: { above: 32, level: 8, below: 0 },
   /** 사람 값의 점검 ("Needs a look" — 그 컷은 Auto로 돈다): 카메라가 모델 상자 겉면에서 이만큼(mm) 안쪽이면 (director focusOptions의 1mm와 같다), 맞출 상자가 안전영역 밖으로 이만큼(화면 비율) 넘으면 */
   insideGapMm: 1, offFrameTolerance: 0.02,
   /** 점검하는 자세 수 (컷 처음 ~ 끝을 고르게) */
@@ -201,9 +201,9 @@ export const CAMERA_VIEW_CONFIG = {
    * Fill the frame: 모델 윤곽이 화면 가로 또는 세로의 이 비율에 먼저 닿을 때까지 키운다 (키 큰 모델은 세로가 먼저). 위 · 아래는 글자 띠가 있어 가로보다 조금 덜. TBD
    */
   fillFrame: { width: 0.9, height: 0.8 },
-  /** 슬라이더 · 숫자 칸 범위: 방향 각(도, 정면 0 · 오른쪽 +), 높이(카메라 고도, 도), 크기(화면 가로 비율). TBD */
+  /** 슬라이더 · 숫자 칸 범위: 방향 각(도, 정면 0 · 오른쪽 +), 높이(카메라 고도, 도 — 최소 0 = 바닥 높이, 그 밑으로는 못 내린다), 크기(화면 가로 비율). TBD */
   angle: { min: -180, max: 180 },
-  height: { min: -10, max: 80 },
+  height: { min: 0, max: 80 },
   size: { min: 0.15, max: 1.6 },
   /** Closer · Farther 단추 한 번 = 크기 × 이 값. 휠 = 크기 × exp(-끈 px × wheelPerPx) (보통 휠 한 칸 100px ≈ ×1.1). TBD */
   step: 1.15, wheelPerPx: 0.001,
@@ -222,6 +222,10 @@ export const CAMERA_VIEW_CONFIG = {
    * 모델을 투영한 가로 : 세로가 tallAspect보다 작으면 모델 자리(글자를 피한 곳)를 위 · 아래로 화면의 extendTop · extendBottom만큼 넓혀 맞춘다 (글자는 그대로 피한다). TBD
    */
   tall: { aspect: 0.8, extendTop: 0.07, extendBottom: 0.12 },
+  /**
+   * "The model reaches outside the Reels safe area" 안내 (안내만 — 구도도 내보내기도 막지 않는다): 9:16에서 모델 전체 시점의 상자가 안전영역을 이 비율(화면 대비)보다 더 넘을 때만. 키 큰 모델의 Auto는 위 · 아래로 넓혀 맞춰 이 안내가 뜰 수 있다. TBD
+   */
+  outsideSafeTolerance: 0.01,
 } as const;
 
 // 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값

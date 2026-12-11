@@ -33,8 +33,8 @@ export const mediaTour2: Catalog = {
   'Start with a close-up': 'クローズアップから始める',
   'Opens on the first close-up, then shows the whole model.': '最初のクローズアップから始め、そのあとモデル全体を見せます。',
   'Reading submodels from your 3D file…': '3Dファイルからサブモデルを読み込んでいます…',
-  'This model has no submodels or build steps to pick, so the tour shows the whole model only.': 'このモデルには選べるサブモデルや組み立てステップがないため、ツアーではモデル全体だけを見せます。',
-  'Add submodels or build steps in your 3D file to unlock close-ups.': '3Dファイルにサブモデルや組み立てステップを入れると、クローズアップを使えます。',
+  'This model has no submodels or build steps to pick, so the tour shows the whole model only.': 'このモデルには選べるサブモデルや組み立て手順がないため、ツアーではモデル全体だけを見せます。',
+  'Add submodels or build steps in your 3D file to unlock close-ups.': '3Dファイルにサブモデルや組み立て手順を入れると、クローズアップを使えます。',
   'Close-ups need a 3D model. This video uses photos, so there is nothing to look at closely. Add a model in Fine-tune to use them.':
     'クローズアップには3Dモデルが必要です。この動画は写真を使っているため、近くで見せる場所がありません。使うには「細かく調整」でモデルを追加してください。',
   'Whole model only': 'モデル全体のみ',

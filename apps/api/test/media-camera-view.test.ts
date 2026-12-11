@@ -2,7 +2,7 @@
 // 방향 각 · 높이 ↔ 방위각 · 고도, 크기(가로 점유율) · Fill the frame(키 큰 모델은 세로가 먼저) · 크기 단추 · 작아 보임 안내, 자동 저장 · 되돌리기,
 // Fine-tune 키프레임 잠금 · Use Quick camera, 디테일 · Needs a look, 저장 모양(선택 필드 — 판 그대로), 모델 바꾸기, 키 큰 모델의 Auto 구도
 import { describe, expect, it } from 'vitest';
-import { CAMERA_VIEW_CONFIG } from '../src/lib/media-direction-config';
+import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG } from '../src/lib/media-direction-config';
 import {
   aimsAtDetail, buildProjectFromTemplate, editingFrame, updateScene, problemSide, cameraAt, cameraCutState, editPoseAt, setCameraPath, viewPoseOf, cameraFraming, commit, createHistory, detailSlots, evaluate, materializeCamera, modelFacts, modelInfoOf, occupancy,
   pickViewDetail, poseAngles, projectBox, readView, resetCameraPath, safeZoneRect, sceneCameraKeys, setCameraView, setFrontYaw, setSpotOn, sideAt, sizeChoiceOf, sortedScenes,
@@ -394,6 +394,24 @@ describe('camera view: follow-up review (#167)', () => {
   });
 });
 
+describe('camera view: the camera never goes under the floor', () => {
+  it('Height min is the floor level (0°), a lower value is clamped when set, and a saved below-floor value still opens, clamped', () => {
+    const s = build(wide); const B = wide.bounds; const id = cut(s, 0).id;
+    expect(CAMERA_VIEW_CONFIG.height.min).toBe(0);
+    const set = must(setCameraView(s, id, 'start', { angleDeg: 30, heightDeg: -10, size: 0.7 }, B));
+    expect(viewNow(set, id, 'start', B)!.heightDeg).toBe(0);
+    expect(poseAngles(viewPoseOf(set, id, 'start', B)!).el).toBeGreaterThanOrEqual(-0.01);
+    // 예전 프로젝트: 저장된 값이 −8° (예전 Below) — 검증은 통과하고, 읽을 때와 카메라 자세 모두 바닥 높이로
+    const old = JSON.parse(JSON.stringify(set)); old.scenes.find((y: { id: string }) => y.id === id).cameraTrack.options.path.start.heightDeg = -8;
+    expect(validateSnapshot(old).ok).toBe(true);
+    expect(viewNow(old, id, 'start', B)!.heightDeg).toBe(0);
+    expect(poseAngles(viewPoseOf(old, id, 'start', B)!).el).toBeGreaterThanOrEqual(-0.01);
+    expect(poseAngles(first(old, wide, id)).el).toBeGreaterThanOrEqual(-0.01);
+    // 예전 From의 Below도 더 이상 바닥 밑으로 내려가지 않는다
+    expect(CAMERA_PATH_CONFIG.heightDeg.below).toBeGreaterThanOrEqual(CAMERA_VIEW_CONFIG.height.min);
+  });
+});
+
 describe('camera view: stored as optional fields', () => {
   it('validates (schema version unchanged) and rejects bad views', () => {
     const s = build(wide); const B = wide.bounds; const id = cut(s, 0).id;
@@ -429,6 +447,24 @@ describe('Auto framing for tall models (CAM06b)', () => {
     const t = build(tall, 'satisfying-build'); const id = cut(t, 0).id;
     const f = must(setCameraView(t, id, 'start', { size: viewSizeFor(t, id, 'start', 'fill', tall.bounds) }, tall.bounds));
     expect(heightShare(tall, f).h).toBeCloseTo(CAMERA_VIEW_CONFIG.fillFrame.height, 1);
+  });
+});
+
+describe('safe-area guide for the model (advice only)', () => {
+  it('shows only when the whole-model box leaves the 9:16 safe zone, never changes the framing, and is off on other aspects', () => {
+    const t = build(tall, 'satisfying-build'); const w = build(wide, 'satisfying-build'); const id = cut(t, 0).id;
+    const st = cameraCutState(t, id, tall.bounds)!;
+    // 키 큰 모델의 Auto는 안전영역을 위 · 아래로 넓혀 맞춘다 → 안전영역 밖으로 나간다 (안내만 — 구도는 그대로)
+    const o = occupancy(first(t, tall, id), tall.bounds, '9:16')!; const z = safeZoneRect('9:16');
+    const beyond = o.box.y < z.y - 0.01 || o.box.y + o.box.h > z.y + z.h + 0.01;
+    expect(beyond).toBe(true); expect(st.start.outsideSafe).toBe(true); expect(st.outsideSafe).toBe(st.start.outsideSafe || st.end.outsideSafe);
+    // 가로로 넓은 모델은 안전영역 안
+    expect(cameraCutState(w, cut(w, 0).id, wide.bounds)!.outsideSafe).toBe(false);
+    // 사람이 모델을 키우면(Fill the frame의 세로 한계) 안내가 뜨고, 줄이면 사라진다
+    const big = must(setCameraView(w, cut(w, 0).id, 'start', { size: CAMERA_VIEW_CONFIG.size.max }, wide.bounds));
+    expect(cameraCutState(big, cut(big, 0).id, wide.bounds)!.start.outsideSafe).toBe(true);
+    const small = must(setCameraView(w, cut(w, 0).id, 'start', { size: CAMERA_VIEW_CONFIG.sizes.small }, wide.bounds));
+    expect(cameraCutState(small, cut(small, 0).id, wide.bounds)!.start.outsideSafe).toBe(false);
   });
 });
 

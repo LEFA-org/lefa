@@ -22,6 +22,11 @@ export type ExportEstimate = {
 
 export type EstimateInput = { aspect: MediaAspect; durationFrames: number; fps: number; quality: ExportQuality };
 
+/** 내보내기가 거는 목표 비트레이트 × 실제 비율 (비트 / 초) — ESTIMATE_HEURISTIC.bitrate */
+const targetBitrate = (pixels: number) => { const B = ESTIMATE_HEURISTIC.bitrate; return B.referenceBps * Math.pow(pixels / B.referencePixels, B.pixelExponent) * B.qualityFactor * B.fill; };
+/** 둥글게: 20 MB 아래는 1 MB 단위 (최소 1), 그 위는 5 MB 단위 — 어림이라 작은 숫자에만 자릿수를 둔다 */
+const roundSizeMB = (mb: number) => (mb < 20 ? Math.max(1, Math.round(mb)) : Math.round(mb / 5) * 5);
+
 const pos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 export function estimateExport(i: EstimateInput): ExportEstimate {
@@ -30,8 +35,7 @@ export function estimateExport(i: EstimateInput): ExportEstimate {
   const frames = Math.round(pos(i.durationFrames));
   const mp = (size.width * size.height) / 1e6;
   const H = ESTIMATE_HEURISTIC;
-  const bits = frames * size.width * size.height * H.bitsPerPixel;
-  const sizeMB = Math.max(1, Math.round(bits / 8 / 1e6));
+  const sizeMB = roundSizeMB(((frames / fps) * targetBitrate(size.width * size.height)) / 8 / 1e6);
   const seconds = (k: 'typical' | 'slow') => (frames ? H.fixedSeconds[k] + (frames * mp * H.msPerMegapixelFrame[k]) / 1000 : 0);
   const typicalSeconds = seconds('typical'); const renderSeconds = seconds('slow');
   return { basis: 'estimate', size, frames, fps, seconds: frames / fps, sizeMB, renderSeconds, typicalSeconds };

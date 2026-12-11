@@ -34,6 +34,7 @@ export const mediaCameraView: Catalog = {
   'Auto frames the model for you. Click a view, or drag the preview, to place the camera yourself.':
     '자동으로 모델이 잘 보이게 맞춰 줘요. 직접 정하려면 시점 그림을 누르거나 미리보기를 끌어 보세요.',
   'Edit the {view}': '{view} 고치기',
+  'The model reaches outside the Reels safe area. This is only a guide.': '모델이 릴스 안전 영역 밖까지 나가 있어요. 참고용 안내일 뿐이에요.',
   'Model looks small?': '모델이 작아 보이나요?',
   'Make it bigger': '크게 보기',
   'Fills {w}% of the width and {h}% of the height.': '화면 가로의 {w}%, 세로의 {h}%를 차지해요.',
