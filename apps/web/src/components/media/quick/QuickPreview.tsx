@@ -1,18 +1,20 @@
 // Quick Create 미리보기 (D4 MLQ01 · MLM02): evaluate(snapshot, frame) 한 프레임을 그린다 — 카메라 · 배경 · 조립 단계는 3D 뷰어(기존 Media Lab의 loadModel · 바닥 그림자),
 // 글자는 출력 비율 상자 위의 HTML (안전영역 상자 기준 0..1). 끌어서 돌리기는 끈다 — 카메라는 템플릿이 정한다.
 // 재생 헤드는 편집기 껍데기(editor-shell)가 가진다 (Template · Fine-tune이 같은 프레임) — 이 미리보기는 frame · playing을 받아 그리고, 바꾸려면 onSeek · onPlaying
-import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Loader2, Pause, Play, SkipBack, SkipForward, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { IconButton } from '@/ui';
+import { Button, IconButton } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
+import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
 import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 import '@/styles/media-w1b.css';
+import '@/styles/media-conform.css';
 import { LabelLeaders } from '../editor/LabelLeaders';
 import { PreviewText } from '../editor/TextLayer';
 import '@/styles/media-w3h.css';
@@ -30,11 +32,17 @@ type Props = {
   frame: number; playing: boolean; onSeek: (frame: number) => void; onPlaying: (playing: boolean) => void;
   /** 재생 줄 끝에 붙는 것 (Template 모드: 비율 · 안전영역) */
   extra?: ReactNode;
+  /** 미리보기 모서리에 얹는 단추 (폰: 안전영역 켜고 끄기 — EDM11) */
+  corner?: ReactNode;
+  /** 샘플 모델의 원작자 표기 (있으면 안전영역 아래 끝에 그리고, 글자는 그 줄 높이만큼 올라간다 — 내보내기와 같다) */
+  credit?: string | null;
+  /** 안전영역 밖 글자의 "Move up" — 점검의 고침(clamp_text)을 그대로. 없으면 띠에 단추가 없다 */
+  onMoveUp?: (fix: QualityFix) => void;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra }: Props) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -101,7 +109,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
 
   // 이 프레임
   const mediaFrames = useMemo(() => Object.fromEntries(Object.entries(files).filter(([, x]) => x.kind === 'video' && x.durationS).map(([id, x]) => [id, x.durationS! * snapshot.fps])), [files, snapshot.fps]);
-  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames }), [snapshot, f, model, modelId, format, mediaFrames]);
+  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames, ...(credit ? { credit: true } : {}) }), [snapshot, f, model, modelId, format, mediaFrames, credit]);
   const evRef = useRef(ev); evRef.current = ev;
 
   const draw = () => {
@@ -147,6 +155,20 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   const at = sceneAt(snapshot, f)?.index ?? 0;
   const jump = (d: -1 | 1) => { const s = scenes[Math.max(0, Math.min(scenes.length - 1, at + d))]; if (s) onSeek(d < 0 && f > (scenes[at]?.startFrame ?? 0) ? scenes[at]!.startFrame : s.startFrame); };
   const z = safeZoneRect(snapshot.aspect);
+  // 안전영역 표시 (ED27): 가리는 띠의 이름표(위 · 아래 %)와, 이 프레임에서 안전영역 밖인 글자 (점검 text_safe_zone과 같은 판단)
+  const [, outH] = MEDIA_CONFIG.image.size[snapshot.aspect];
+  const topPct = Math.round((MEDIA_CONFIG.safeZone[snapshot.aspect].top / outH) * 100);
+  const bottomPct = Math.round((MEDIA_CONFIG.safeZone[snapshot.aspect].bottom / outH) * 100);
+  const hits = useMemo(() => (safeZone ? safeZoneHitsAt(snapshot, snapshot.aspect, f, format) : []), [safeZone, snapshot, f, format]);
+  const lowOnly = hits.length > 0 && hits.every((h) => h.edges.length === 1 && h.edges[0] === 'bottom') && snapshot.aspect === '9:16';
+  const names = new Set(hits.map((h) => h.what));
+  const banner = !hits.length ? null
+    : lowOnly && names.has('title') && names.has('closing') ? t('Title and closing line are in the bottom {pct}%.', { pct: bottomPct })
+    : lowOnly && names.size === 1 && names.has('title') ? t('Title is in the bottom {pct}%.', { pct: bottomPct })
+    : lowOnly && names.size === 1 && names.has('closing') ? t('Closing line is in the bottom {pct}%.', { pct: bottomPct })
+    : lowOnly ? t('Text is in the bottom {pct}%.', { pct: bottomPct })
+    : t('Text is outside the safe zone.');
+  const creditDark = ev ? BACKGROUNDS[ev.environment.background].dark : false;
   // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다
   const modelBox = ev?.kind === 'model' && ev.camera && model ? projectBox(ev.camera, model.info.bounds, snapshot.aspect) : null;
   // 디테일 장면(focus): 그 부품 묶음 상자가 놓인 자리 (E2E 99가 읽는다)
@@ -157,13 +179,27 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   return (
     <div className="lf-mq-preview" data-compact={compact || undefined}>
       <div className="lf-mq-preview__wrap" ref={wrap}>
+        {banner && (
+          <div className="lf-mq-zonebar" role="status" data-testid="safe-zone-warning">
+            <TriangleAlert size={18} aria-hidden /><span>{banner}</span>
+            {onMoveUp && hits[0]?.item.fix && <Button size="sm" variant="ghost" onClick={() => onMoveUp(hits[0]!.item.fix!)} data-testid="safe-zone-moveup">{lowOnly ? t('Move up') : t('Move in')}</Button>}
+          </div>
+        )}
+        {corner}
         <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
           data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
           data-model-box={boxAttr(modelBox)} data-focus-box={boxAttr(focusBox)} data-safe-box={boxAttr(z)}>
           <canvas ref={shown} className="lf-mq-preview__canvas" role="img" aria-label={t('Preview of {title}', { title })} />
           <div ref={host} className="lf-mq-preview__gl" aria-hidden />
           {grid && <span className="lf-mq-preview__grid" aria-hidden />}
-          {safeZone && <span className="lf-mq-preview__safe" aria-hidden style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%` }} />}
+          {safeZone && (
+            <div className="lf-mq-zone" aria-hidden data-hit={hits.length > 0 || undefined} data-testid="safe-zone-overlay">
+              <span className="lf-mq-preview__safe" data-testid="safe-zone-line" style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%` }} />
+              {topPct > 0 && <span className="lf-mq-zone__tag" data-testid="safe-zone-top" style={{ top: `${z.y * 62}%` }}>{t('Top {pct}%', { pct: topPct })}</span>}
+              {bottomPct > 0 && <span className="lf-mq-zone__tag" data-testid="safe-zone-bottom" style={{ bottom: '14px', transform: 'translateX(-50%)' }}>{t('Bottom {pct}%', { pct: bottomPct })}</span>}
+            </div>
+          )}
+          {credit && <span className="lf-mq-preview__credit" data-dark={creditDark || undefined} data-testid="credit-line" style={{ left: `${z.x * 100}%`, bottom: `${(1 - z.y - z.h) * 100}%`, width: `${z.w * 100}%` }}>{credit}</span>}
           {ev?.overlays.filter((o) => o.kind !== 'text' && o.box).map((o) => (
             <span key={o.clipId} className="lf-mw1b-qel" data-shape={o.kind === 'shape' ? o.shape ?? 'rect' : undefined} aria-hidden
               style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity }}>

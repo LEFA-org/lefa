@@ -47,8 +47,10 @@ async function fetchOk(url: string, signal?: AbortSignal) {
 async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, skip: ReadonlySet<SceneAsset['kind']> = new Set()): Promise<Loaded> {
   const s = run.snapshot;
   const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
-  const out: Loaded = { models: new Map(), images: new Map(), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format }, hosts: [],
-    credit: run.assets.find((a) => used.has(a.id) && a.credit)?.credit ?? null, aspect: s.aspect };
+  const credit = run.assets.find((a) => used.has(a.id) && a.credit)?.credit ?? null;
+  // 원작자 표기가 있으면 evaluate()가 아래 끝 글자를 그 줄 높이만큼 올린다 — 미리보기(QuickPreview)와 같은 ctx
+  const out: Loaded = { models: new Map(), images: new Map(), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format, ...(credit ? { credit: true } : {}) }, hosts: [],
+    credit, aspect: s.aspect };
   for (const a of run.assets) {
     if (!used.has(a.id) || skip.has(a.kind)) continue;
     if (signal?.aborted) throw new Cancelled();
@@ -200,7 +202,7 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
   if (l.credit) paintCredit(c, size, l.credit, fs.environment.background, l.aspect);
 }
 
-/** 원작자 표기 줄: 창작자 이름 자리(안전영역 아래 끝) 밑에 작게 (@api/lib/media-export/render-plan creditLine) */
+/** 원작자 표기 줄: 안전영역 아래 끝 안쪽 띠에 작게 (@api/lib/media-export/render-plan creditLine) — 글자는 evaluate()가 띠 위로 올려 둔다 */
 function paintCredit(c: Ctx, size: Size, credit: string, bg: MediaBackground, aspect: MediaAspect) {
   const line = creditLine(size, aspect); const dark = BACKGROUNDS[bg].dark;
   c.save(); c.globalAlpha = 1;

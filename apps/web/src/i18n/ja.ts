@@ -145,3 +145,4 @@ Object.assign(ja, qaWording);
 import { studioPublishState } from './ja/studio-publish-state'; Object.assign(ja, studioPublishState); // Studio › Publish 確認リスト(カバー任意)
 import { mediaPerf } from './ja/media-perf'; Object.assign(ja, mediaPerf); // Media エディター — モデルを待つテンプレート切り替え
 import { mediaFraming } from './ja/media-framing'; Object.assign(ja, mediaFraming); // Media Lab 내보내기 안내문: 만드는 시간은 범위로
+import { mediaConform } from './ja/media-conform'; Object.assign(ja, mediaConform); // 엔딩 문구 칸의 상태 · Quick 안전영역 표시 (설계 ED18~ED27)

@@ -199,6 +199,8 @@ export const ENDING_CONFIG = {
   linkLines: 3,
   /** Quick의 "Closing line" 입력칸이 받는 글자 수 (주소 줄 자리 = 둘째 줄 크기 × linkLines줄에 들어가는 만큼 — 브랜드의 끝맺는 말 한도와 같다). TBD */
   lineMaxChars: 80,
+  /** 입력칸이 받는 글자 수의 위쪽 끝 — 한도(lineMaxChars)를 넘게 써도 쓴 글은 지우지 않고 빨간 표시로 알린다 (내보내기가 막힌다). 값이 한없이 커지지 않게 한다. TBD */
+  lineInputMaxChars: 240,
   /**
    * 행동 유도가 보이는 엔딩 카드에서 모델이 안전영역을 채우는 비율의 아래 기준 (점검 · 측정). 이름 · 만든 이 · 주소 줄(다섯 줄)이 아래를 차지해
    * 16:9 · 1:1에서는 DIRECTION_CONFIG.fill.min(0.70)까지 키울 수 없다 — 잰 값 0.55~0.65. TBD (사람이 보고 정할 것)

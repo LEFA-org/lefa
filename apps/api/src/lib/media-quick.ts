@@ -11,7 +11,7 @@ import {
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
 import { protectInfo, protectLast } from './media-scene/ending';
-export { endingLineOf, setEndingLine } from './media-scene/closing-line';
+export { closingLineState, endingLineOf, setEndingLine, type ClosingLineState } from './media-scene/closing-line';
 import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
 
 /** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */

@@ -77,6 +77,8 @@ ORDER.push('117-ko-words'); Object.assign(NEEDS, { '117-ko-words': ['03-signup',
 ORDER.push('118-viewer-edges'); Object.assign(NEEDS, { '118-viewer-edges': ['03-signup', '10-upload-publish'] });
 // 처음 온 사람의 빈 Explore · Media Lab 혜택의 "Coming soon" (QA)
 ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(NEEDS, { '130-explore-first-visit': [], '131-media-benefits-soon': [] });
+// 엔딩 문구 · 안전영역 설계 맞춤 (W2-D): 샘플 원작자 크레딧 줄이 안전영역 안 맨 아래
+ORDER.push('132-conform-credit'); NEEDS['132-conform-credit'] = ['03-signup'];
 
 // 진짜 변환 · 부품 목록: 실제 .mpd를 올려 3D · 부품 목록 · 내보내기가 파일에서 센 값과 같은지 (P1)
 ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real': ['03-signup', '04-handle'] });

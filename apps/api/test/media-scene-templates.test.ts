@@ -171,10 +171,13 @@ describe('media-scene text', () => {
     const z = safeZoneRect('9:16');
     expect(textOutsideSafeZone('9:16', { x: z.x, y: z.y, w: z.w, h: z.h })).toBe(false);
     expect(safeZoneEdges('9:16', { x: 0.1, y: 0.85, w: 0.5, h: 0.08 })).toEqual(['bottom']);
-    expect(safeZoneEdges('9:16', { x: 0.1, y: 0.4, w: 0.8, h: 0.08 })).toEqual(['right']);
+    expect(safeZoneEdges('9:16', { x: 0.1, y: 0.4, w: 0.9, h: 0.08 })).toEqual(['right']);
+    // 설계 ED26: 9:16 안전 사각형은 1080 × 1920에서 x 65 → 1015 · y 269 → 1248 (좌우 6% · 위 14% · 아래 35%)
+    expect(z.x * 1080).toBeCloseTo(65); expect((z.x + z.w) * 1080).toBeCloseTo(1015); expect(z.y * 1920).toBeCloseTo(269); expect((z.y + z.h) * 1920).toBeCloseTo(1248);
     expect(safeZoneEdges('9:16', { x: 0.1, y: 0.05, w: 0.5, h: 0.05 })).toEqual(['top']);
-    // 같은 상자가 1:1에서는 안전 (오른쪽 버튼 줄이 없다)
-    expect(textOutsideSafeZone('1:1', { x: 0.1, y: 0.4, w: 0.8, h: 0.08 })).toBe(false);
+    // 같은 상자가 1:1에서는 안전 (위 · 아래 가리는 띠가 없다)
+    expect(safeZoneEdges('9:16', { x: 0.1, y: 0.1, w: 0.5, h: 0.05 })).toEqual(['top']);
+    expect(textOutsideSafeZone('1:1', { x: 0.1, y: 0.1, w: 0.5, h: 0.05 })).toBe(false);
     expect(safeZoneEdges('16:9', { x: 0.1, y: 0.82, w: 0.5, h: 0.1 })).toEqual(['bottom']);
   });
 });

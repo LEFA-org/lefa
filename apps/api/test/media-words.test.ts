@@ -66,15 +66,17 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
 
   it('counts the limit in characters, not code units: an emoji at the cut is kept whole', () => {
     const s = build('instructions-promo-light');
-    const v = endingLineOf(take(setEndingLine(s, `${'a'.repeat(ENDING_CONFIG.lineMaxChars - 1)}👍b`)));
-    expect(Array.from(v).length).toBe(ENDING_CONFIG.lineMaxChars);
+    const v = endingLineOf(take(setEndingLine(s, `${'a'.repeat(ENDING_CONFIG.lineInputMaxChars - 1)}👍b`)));
+    expect(Array.from(v).length).toBe(ENDING_CONFIG.lineInputMaxChars);
     expect(v.endsWith('👍')).toBe(true);
     expect(/[\ud800-\udfff]/.test(v.replace(/[\ud800-\udbff][\udc00-\udfff]/g, ''))).toBe(false); // 짝 잃은 서로게이트 없음
   });
-  it('cleans spaces, limits the length, rejects a locked line, and keeps the same snapshot for the same text', () => {
+  it('cleans spaces, keeps what was typed past the limit up to the input cap, rejects a locked line, and keeps the same snapshot for the same text', () => {
     const s = build('instructions-promo-light');
-    const long = take(setEndingLine(s, `  ${'a'.repeat(200)}  `));
-    expect(endingLineOf(long).length).toBe(ENDING_CONFIG.lineMaxChars);
+    const long = take(setEndingLine(s, `  ${'a'.repeat(400)}  `));
+    expect(endingLineOf(long).length).toBe(ENDING_CONFIG.lineInputMaxChars);
+    const over = take(setEndingLine(s, 'b'.repeat(ENDING_CONFIG.lineMaxChars + 23)));
+    expect(endingLineOf(over).length).toBe(ENDING_CONFIG.lineMaxChars + 23); // 한도를 넘어도 쓴 것은 그대로 (내보내기만 막힌다)
     expect(endingLineOf(take(setEndingLine(s, 'a   b')))).toBe('a b');
     const same = take(setEndingLine(s, 'x'));
     expect(take(setEndingLine(same, 'x'))).toBe(same);
@@ -206,19 +208,20 @@ const endTextsAt = (s: ProjectSnapshot, f: number) => evaluate(s, f)!.overlays.f
 
 describe('9:16 safe zone follows the Instagram Reels UI (Meta ad guide: top 14%, bottom 35%, sides 6%)', () => {
   const [W, H] = MEDIA_CONFIG.image.size['9:16'];
-  it('the numbers live in the config, 1080 × 1920: top 270, bottom 672, left 65, right 160', () => {
-    expect(MEDIA_CONFIG.safeZone['9:16']).toEqual({ top: 270, bottom: 672, left: 65, right: 160 });
-    expect(Math.abs(270 / H - 0.14)).toBeLessThan(0.002);
+  it('the numbers live in the config, 1080 × 1920 (design ED26): top 269, bottom 672, left 65, right 65 → x 65–1015, y 269–1248', () => {
+    expect(MEDIA_CONFIG.safeZone['9:16']).toEqual({ top: 269, bottom: 672, left: 65, right: 65 });
+    expect(Math.abs(269 / H - 0.14)).toBeLessThan(0.002);
+    expect(W - 65).toBe(1015); expect(H - 672).toBe(1248);
     expect(Math.abs(672 / H - 0.35)).toBeLessThan(0.002);
     expect(Math.abs(65 / W - 0.06)).toBeLessThan(0.002);
   });
-  it('every text of every template at every aspect stays inside, and in 9:16 above y = 1248 and below y = 270', () => {
+  it('every text of every template at every aspect stays inside, and in 9:16 above y = 1248 and below y = 269', () => {
     for (const t of MEDIA_TEMPLATES) for (const a of MEDIA_ASPECTS) {
       const s = take(setEndingLine(build(t.slug as MediaTemplateSlug, a, { dimensions: { length: 10, width: 8, height: 6, unit: 'cm' } }), 'Instructions in my shop'));
       const [w, h] = MEDIA_CONFIG.image.size[a];
       for (const tr of s.tracks) if (tr.type === 'text') for (const c of tr.clips) {
         expect(safeZoneEdges(a, c.box!), `${t.slug} ${a} ${c.id}`).toEqual([]);
-        if (a === '9:16') { expect(c.box!.y * h, `${t.slug} ${c.id} top`).toBeGreaterThanOrEqual(270 - 1e-6); expect((c.box!.y + c.box!.h) * h, `${t.slug} ${c.id} bottom`).toBeLessThanOrEqual(1248 + 1e-6); }
+        if (a === '9:16') { expect(c.box!.y * h, `${t.slug} ${c.id} top`).toBeGreaterThanOrEqual(269 - 1e-6); expect((c.box!.y + c.box!.h) * h, `${t.slug} ${c.id} bottom`).toBeLessThanOrEqual(1248 + 1e-6); }
         void w;
       }
     }
@@ -246,8 +249,8 @@ describe('9:16 safe zone follows the Instagram Reels UI (Meta ad guide: top 14%,
     const s = build('cinematic-reveal', '9:16');
     const at = (y: number): ProjectSnapshot => ({ ...s, tracks: s.tracks.map((t) => (t.id === 'track-text-title' ? { ...t, clips: t.clips.map((c) => ({ ...c, box: { ...c.box!, y } })) } : t)) });
     const ids = (x: ProjectSnapshot) => runQualityCheck({ snapshot: x, aspect: '9:16', bounds: null }).items.filter((i) => i.rule === 'text_safe_zone').map((i) => i.id);
-    expect(ids(at(260 / H))).toEqual(['text_safe_zone:text-title-1', 'text_safe_zone:text-title-2']);
-    expect(ids(at(270 / H))).toEqual([]);
+    expect(ids(at(259 / H))).toEqual(['text_safe_zone:text-title-1', 'text_safe_zone:text-title-2']);
+    expect(ids(at(269 / H))).toEqual([]);
   });
 });
 

@@ -90,6 +90,11 @@ export default {
     const scrubTo = (n) => p.evaluate((v) => { const s = document.querySelector('.lf-mq-transport__scrub'); if (s) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, String(v)); s.dispatchEvent(new Event('input', { bubbles: true })); } }, n);
     await scrubTo(0);
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
+    // 설계 ED18: Closing line 줄은 설명서 홍보가 아닌 템플릿에서 접혀 있다 (비었을 때 보이는 것 "Work address"/"Nothing shown"을 머리글에 보이고, 눌러 펼친다)
+    const ctoggle = words(p).getByTestId('mi-closing-toggle');
+    expect(await ctoggle.getAttribute('aria-expanded') === 'false' && await words(p).getByTestId('mi-closing-line').count() === 0, 'the Closing line row is not collapsed by default in Hero Reveal');
+    expect(['Work address', 'Nothing shown'].includes(await words(p).getByTestId('mi-closing-count').innerText()), `the collapsed Closing line row reads ${await words(p).getByTestId('mi-closing-count').innerText()}`);
+    await ctoggle.click();
     const closing = words(p).getByTestId('mi-closing-line');
     expect(await closing.isVisible(), 'the Words group has no Closing line box');
     expect((await words(p).innerText()).toLowerCase().includes('closing line'), 'the Closing line label is missing');
@@ -212,7 +217,9 @@ export default {
     await wsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await wsheet.getByRole('textbox', { name: 'Work name' }).fill(`Phone Name ${RUN}`);
     for (const h of await wsheet.getByRole('textbox').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid') || e.getAttribute('aria-label'), e.getBoundingClientRect().height]))) expect(h[1] >= 44, `the ${h[0]} box is ${h[1]}px tall on the phone`);
-    expect(await wsheet.getByTestId('mi-closing-line').count() === 1, 'the phone Words sheet has no Closing line box');
+    expect(await wsheet.getByTestId('mi-closing-toggle').count() === 1 && (await wsheet.getByTestId('mi-closing-toggle').boundingBox()).height >= 44, 'the phone Words sheet has no 44px Closing line header');
+    await wsheet.getByTestId('mi-closing-toggle').click();
+    expect(await wsheet.getByTestId('mi-closing-line').count() === 1 && (await wsheet.getByTestId('mi-closing-line').boundingBox()).height >= 44, 'the phone Words sheet has no Closing line box');
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     await axe(m, 'phone make-it-yours · words sheet');
     await shot(m, 'phone-words');
@@ -260,7 +267,7 @@ export default {
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
     expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') === 'true', 'Words is not open by default in Instructions Promo Light');
     const promoClosing = group(p, 'words').getByTestId('mi-closing-line');
-    await promoClosing.waitFor();
+    await promoClosing.waitFor(); // 설명서 홍보는 Closing line 줄도 펼쳐진 채 열린다 (설계 ED19)
     await promoClosing.fill(`Where to get it ${RUN}`);
     await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });
     await saved(p);

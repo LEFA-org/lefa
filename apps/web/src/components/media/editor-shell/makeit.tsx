@@ -19,10 +19,10 @@ import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
 import { addElement, detailSlots, findTemplate, hasManualSize, modelSize, sizeUnitOf, backgroundScope, type Clip, type MediaBackground } from '@api/lib/media-scene';
-import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setEndingLine, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
-import { ENDING_CONFIG } from '@api/lib/media-direction-config';
+import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
+import { ClosingLine } from './closing-line';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-d5-makeit.css';
 import '@/styles/media-quick.css';
@@ -164,7 +164,6 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
   // 고친 글자가 미리보기에 보이게 (재생 헤드가 그 글자 구간 밖이면 보이는 프레임으로)
   const is = (b: QuickBinding) => (c: Clip) => c.text?.binding === b;
   const onSwitch = (b: QuickBinding) => (e: ChangeEvent<HTMLInputElement>) => { const on = e.currentTarget.checked; edit((x) => setShown(x, b, on, bounds), undefined, on ? is(b) : undefined); };
-  const closingId = useId();
   return (
     <div className="lf-mi-words">
       {(['title', 'creator'] as const).map((b) => (
@@ -183,13 +182,7 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
         <div className="lf-mi-row"><Switch label={t('Size')} checked={shown.dimensions} onChange={onSwitch('dimensions')} /></div>
         {shown.dimensions && <SizeInput s={s} bounds={bounds} edit={(op, key) => edit(op, key, is('dimensions'))} />}
       </div>
-      <div className="lf-mi-words__field">
-        <label htmlFor={closingId} className="lf-mi-label">{t('Closing line')}</label>
-        <Input id={closingId} value={endingLineOf(s)} maxLength={ENDING_CONFIG.lineMaxChars} size="md" placeholder={t('Where to get it, like your shop')} data-testid="mi-closing-line"
-          aria-describedby={`${closingId}-hint`}
-          onChange={(e) => { const v = e.currentTarget.value; edit((x) => setEndingLine(x, v), 'ending-line', (_c, tr) => tr.id === CTA_TRACK); }} />
-        <span id={`${closingId}-hint`} className="lf-caption">{t('Shown on the last screen. Left empty, it shows your work page link once the work is public.')}</span>
-      </div>
+      <ClosingLine sh={sh} />
       <p className="lf-caption lf-mi-note">{t('These words change this video only. Your work page keeps its own name.')}</p>
       <div>
         <Button size="sm" variant="ghost" leadingIcon={<Type size={14} />} onClick={() => { setMode('fine'); setTab('text'); }} data-testid="mi-add-words">{t('Add your own words in Fine-tune')}</Button>
