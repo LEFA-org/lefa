@@ -481,7 +481,8 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
       {handle && <span className="lf-mcv-stage__cam" data-bad={bad || undefined} style={{ left: `${handle.x * 100}%`, top: `${handle.y * 100}%` }} aria-hidden><CameraGlyph /></span>}
       <div className="lf-mcv-stage__chips" style={{ left: `${(z.x + 0.02) * 100}%`, top: `${(phone ? 0.02 : z.y * 0.45) * 100}%` }} aria-live="polite" data-testid="camera-chips">
         <span className="lf-mcv-pill" data-tone={bad ? 'warn' : 'edit'}><Pencil size={12} aria-hidden />{target.side === 'start' ? t('Editing start view') : t('Editing end view')}</span>
-        {v && (bad ? <span className="lf-mcv-line">
+        {v && phone && !bad ? <span className="lf-mcv-pill" data-testid="camera-fills"><Rotate3d size={12} aria-hidden />{[v.detail?.name, angleText(t, v.angleDeg), heightText(t, v.heightDeg), t('{n}%', { n: pct(v.fillW) })].filter(Boolean).join(' · ')}</span>
+          : v && (bad ? <span className="lf-mcv-line">
           <span className="lf-mcv-pill" data-tone="warn"><TriangleAlert size={12} aria-hidden />{t('Inside the model')}</span>
           <span className="lf-mcv-pill"><Scan size={12} aria-hidden />{t('Size {n}%', { n: pct(v.size) })}</span>
         </span> : v.detail ? <span className="lf-mcv-line">

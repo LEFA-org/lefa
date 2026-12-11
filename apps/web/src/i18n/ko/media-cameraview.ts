@@ -32,7 +32,7 @@ export const mediaCameraView: Catalog = {
   'You placed the start view. The end follows Auto until you change it.': '시작 시점을 정했어요. 끝 시점은 바꾸기 전까지 자동을 따라요.',
   'You placed the end view. The start follows Auto until you change it.': '끝 시점을 정했어요. 시작 시점은 바꾸기 전까지 자동을 따라요.',
   'Auto frames the model for you. Click a view, or drag the preview, to place the camera yourself.':
-    '자동이 모델이 잘 보이게 맞춰 줘요. 직접 정하려면 시점 그림을 누르거나 미리보기를 끌어 보세요.',
+    '자동으로 모델이 잘 보이게 맞춰 줘요. 직접 정하려면 시점 그림을 누르거나 미리보기를 끌어 보세요.',
   'Edit the {view}': '{view} 고치기',
   'Model looks small?': '모델이 작아 보이나요?',
   'Make it bigger': '크게 보기',

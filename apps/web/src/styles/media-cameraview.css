@@ -152,3 +152,7 @@
   .lf-mcv-scale input { height: 160px; width: 44px; }
   .lf-mcv-stage__hint { font-size: 11px; padding: 4px 8px; }
 }
+
+/* 도구 줄 · 거리 눈금은 미리보기 칸 안에서만 위로 (위 막대 · 시트를 덮지 않게) */
+.lf-mq-preview__wrap:has(> .lf-mcv-tools) { isolation: isolate; }
+.lf-mcv-phone .lf-mcv-ed__foot { position: static; }
