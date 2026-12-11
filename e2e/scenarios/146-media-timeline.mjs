@@ -206,6 +206,9 @@ export default {
     for (const want of ['Copy', 'Paste at playhead', 'Duplicate clip', 'Split at playhead', 'Cut before playhead', 'Cut after playhead', 'Lock clip', 'Ripple delete', 'Delete']) {
       expect(items.some((t) => t.includes(want)), `the clip menu has no “${want}”: ${items.join(' | ')}`);
     }
+    // 메뉴가 열려 있는 동안 Home / End는 메뉴가 쓴다 (재생 헤드가 움직이면 안 된다)
+    const fMenu = await frameNow(p); await p.keyboard.press('End'); await p.keyboard.press('Home');
+    expect(await frameNow(p) === fMenu, 'Home / End moved the playhead while the clip menu was open');
     await shot(p, 'menu');
     await axe(p, 'dark editor (clip menu)');
     await menu.getByRole('menuitem', { name: /Lock clip/ }).click();
@@ -264,6 +267,29 @@ export default {
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="tl-marker"]').length === 2);
     await p.keyboard.press('Escape');
     await p.getByTestId('marker-list').waitFor({ state: 'detached' });
+    // 키보드로 마커 옮기기: 세 번 눌러도 초점이 그 마커에 남는다 (한 번 옮기면 다시 그려져 초점을 잃던 문제)
+    await toTop(p);
+    const kb0 = Number(await flags.nth(0).getAttribute('data-frame'));
+    await flags.nth(0).focus();
+    for (let i = 1; i <= 3; i++) {
+      await p.keyboard.press('Alt+ArrowRight');
+      await p.waitForFunction(([want]) => document.activeElement?.getAttribute('data-testid') === 'tl-marker' && document.activeElement.getAttribute('data-frame') === String(want), [kb0 + i]);
+    }
+    await p.keyboard.press('Alt+Shift+ArrowLeft'); // 1초 뒤로 — 초점은 그대로
+    await p.waitForFunction(([want]) => document.activeElement?.getAttribute('data-testid') === 'tl-marker' && document.activeElement.getAttribute('data-frame') === String(want), [Math.max(0, kb0 + 3 - 30)]);
+    for (let i = 0; i < 4; i++) await p.keyboard.press(`${mod}+z`);
+    await p.waitForFunction((f) => document.querySelector('[data-testid="tl-marker"]')?.getAttribute('data-frame') === String(f), kb0);
+    // 레인 밖에서 놓아도 끌기는 끝난다 (놓은 뒤 포인터를 움직여도 마커가 따라오지 않는다)
+    {
+      await toTop(p);
+      const r = await flags.nth(0).boundingBox(); const x = r.x + r.width / 2; const y = r.y + r.height / 2;
+      await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 60, y - 30, { steps: 4 }); await p.mouse.move(x + 100, 200, { steps: 4 }); await p.mouse.up();
+      const after = await flags.nth(0).getAttribute('data-frame');
+      await p.mouse.move(x + 200, y, { steps: 4 }); await p.mouse.move(x + 20, y + 40, { steps: 4 });
+      expect(await flags.nth(0).getAttribute('data-frame') === after, 'a marker kept following the pointer after it was released outside the lanes');
+      await p.keyboard.press(`${mod}+z`);
+      await p.waitForFunction((f) => document.querySelector('[data-testid="tl-marker"]')?.getAttribute('data-frame') === String(f), kb0);
+    }
     // 끌기: 한 되돌리기 단계
     await toTop(p);
     const flag0 = flags.nth(0); const f0 = Number(await flag0.getAttribute('data-frame'));
@@ -314,6 +340,7 @@ export default {
     await l.getByTestId('tl-markers').click(); await l.getByTestId('marker-list').waitFor(); await axe(l, 'light editor (marker list)');
     await light.close();
 
+    const headsBefore = await p.getByTestId('tl-track-head').count();
     // 11. 휴대폰 390px (FT-AM01): 타임라인 없이 글자 시트 맨 위의 스위치 — 가로로 안 넘친다 · 44px · 숨김은 이 글자의 줄
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
@@ -328,6 +355,10 @@ export default {
     expect(!(await showSw.isChecked()), 'the hidden Title track shows as visible on the phone');
     await showSw.click({ force: true });
     await m.waitForFunction(() => document.querySelector('[data-testid="text-show-switch"]')?.checked === true);
+    // 이 줄에 글자가 둘이라, 끄면 이 글자만 새 트랙으로 옮겨 숨긴다 (다른 글자는 그대로 보인다)
+    await showSw.click({ force: true });
+    await m.waitForFunction(() => document.querySelector('[data-testid="text-show-switch"]')?.checked === false);
+    await saved(m);
     await lockSw.click({ force: true });
     await m.waitForFunction(() => document.querySelector('[data-testid="text-lock-switch"]')?.checked === true);
     expect(await lockSw.isChecked(), 'the lock switch did not turn on');
@@ -341,6 +372,10 @@ export default {
     await axe(m, 'phone editor (text sheet with switches)');
     await phone.close();
 
+    // 폰에서 끈 글자는 새 트랙으로: 데스크톱에서 열면 트랙이 하나 늘었고, 원래 Title 트랙은 보인다
+    await go(p, edit); await lane(p, T).waitFor();
+    expect(await p.getByTestId('tl-track-head').count() === headsBefore + 1, 'turning Show in the video off on the phone did not give the text its own track');
+    expect(await lane(p, T).getAttribute('data-hidden') === null && await clips(p, T).count() === 1, 'the other text on the same track was hidden or moved');
     // 12. 정리
     await go(p, `${base}${project}`); await h1(p).first().waitFor();
     await p.getByRole('button', { name: 'Delete' }).click();

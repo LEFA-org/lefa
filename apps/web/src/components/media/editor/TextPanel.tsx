@@ -194,7 +194,7 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         <div className="lf-ftl-phone-switches" data-testid="text-phone-switches">
           <div className="lf-ftl-phone-switch">
             <span><b id={id('show-sw')}>{t('Show in the video')}</b><span id={id('show-sw-d')} className="lf-caption">{t('Off hides this text from the preview and the export.')}</span></span>
-            <Switch aria-label={t('Show in the video')} aria-describedby={id('show-sw-d')} checked={!track.hidden} data-testid="text-show-switch" onChange={(e) => hide(!e.currentTarget.checked)} />
+            <Switch aria-label={t('Show in the video')} aria-describedby={id('show-sw-d')} checked={!track.hidden} data-testid="text-show-switch" onChange={(e) => (e.currentTarget.checked ? hide(false) : run({ type: 'hide-clip', clipId: c.id, hidden: true }))} />
           </div>
           <div className="lf-ftl-phone-switch">
             <span><b>{t('Lock this text')}</b><span id={id('lock-sw-d')} className="lf-caption">{t('Stops moves and edits. Copy still works.')}</span></span>

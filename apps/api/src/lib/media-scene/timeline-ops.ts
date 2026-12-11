@@ -3,7 +3,7 @@
 // 숨김 · 잠금의 뜻은 evaluate()가 읽는 그대로다: 숨긴 줄은 미리보기 · 내보내기에서 빠지고(소리는 음소거), 잠긴 줄 · 클립은 끌기 · 자르기 · 고치기가 막힌다
 import { addClip, addTrack, trimClip, uniqueId, updateClip, type OpError, type OpResult } from './ops';
 import { fitsOnTrack } from './text-edit';
-import { SCENE_LIMITS, type Clip, type Marker, type ProjectSnapshot, type Track } from './schema';
+import { SCENE_LIMITS, normalizeMarkers, type Clip, type Marker, type ProjectSnapshot, type Track } from './schema';
 
 /** 새로 만든 클립 · 줄을 알려 주는 결과. note = 일은 했지만 알릴 것이 있다 (리플이 잠긴 클립 앞에서 멈췄다) */
 export type TimelineResult = OpResult & { created?: string; trackId?: string; note?: 'ripple-stopped' | 'marker-exists' };
@@ -14,6 +14,8 @@ function locate(s: ProjectSnapshot, clipId: string): { track: Track; clip: Clip 
   return null;
 }
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+/** 복사본을 놓을 수 있는 다른 줄: 안 잠겼고 안 숨겼고 겹치지 않는다 (숨긴 줄에 놓으면 복사본이 안 보여 헷갈린다) */
+const freeFor = (t: Track, start: number, dur: number) => !t.hidden && fitsOnTrack(t, start, dur);
 
 // ── 줄 잠금 · 숨김 ──
 /** 줄의 잠금 · 숨김 (음원 줄의 숨김은 음소거). 잠긴 줄도 이 연산으로 풀 수 있다 */
@@ -60,7 +62,7 @@ function placeCopy(s: ProjectSnapshot, src: Clip, start: number, preferred: Trac
   const type = src.type as Track['type'];
   const clip: Clip = { ...src, id: uniqueId(s, src.type), startFrame: at, locked: false };
   let snapshot = s;
-  let track = preferred && fitsOnTrack(preferred, at, dur) ? preferred : s.tracks.find((t) => t.type === type && fitsOnTrack(t, at, dur));
+  let track = preferred && fitsOnTrack(preferred, at, dur) ? preferred : s.tracks.find((t) => t.type === type && freeFor(t, at, dur));
   if (!track) {
     if (s.tracks.filter((t) => t.type === type).length >= SCENE_LIMITS.maxTracksPerType) return fail('no-room');
     const made = addTrack(s, type, newTrackName); if (!made.ok || !made.trackId) return made.ok ? fail('not-found') : made;
@@ -74,7 +76,10 @@ function placeCopy(s: ProjectSnapshot, src: Clip, start: number, preferred: Trac
 export function duplicateClip(s: ProjectSnapshot, clipId: string): TimelineResult {
   const at = locate(s, clipId); if (!at) return fail('not-found');
   if (at.track.locked || at.clip.locked) return fail('locked');
-  return placeCopy(s, at.clip, at.clip.startFrame + at.clip.durationFrames, at.track, at.track.name);
+  // 바로 뒤가 영상 끝을 넘으면 복제하지 않는다 (끝으로 당겨 같은 시간에 쌓지 않는다)
+  const start = at.clip.startFrame + at.clip.durationFrames;
+  if (start + at.clip.durationFrames > s.durationFrames) return fail('out-of-range');
+  return placeCopy(s, at.clip, start, at.track, at.track.name);
 }
 
 /**
@@ -83,6 +88,8 @@ export function duplicateClip(s: ProjectSnapshot, clipId: string): TimelineResul
  */
 export function pasteClip(s: ProjectSnapshot, copied: Clip, o: { frame: number; sourceTrackId?: string; targetTrackId?: string }): TimelineResult {
   const type = copied.type;
+  // 복사한 뒤 파일이 지워졌으면(음악 없애기 · 사진 지우기) 붙여넣지 않는다 — 없는 파일을 가리키는 클립은 저장이 막힌다
+  if (copied.assetId && !s.assets.some((a) => a.id === copied.assetId)) return fail('asset-gone');
   const sameKind = (id?: string) => { const t = id ? s.tracks.find((x) => x.id === id) : undefined; return t && t.type === type ? t : null; };
   const target = sameKind(o.targetTrackId) ?? sameKind(o.sourceTrackId) ?? s.tracks.find((t) => t.type === type && !t.locked) ?? null;
   if (target?.locked) return fail('locked', [target.id]);
@@ -90,17 +97,26 @@ export function pasteClip(s: ProjectSnapshot, copied: Clip, o: { frame: number; 
   return placeCopy(s, copied, o.frame, target, source?.name ?? target?.name);
 }
 
+/**
+ * 폰의 "Show in the video": 끄면 이 클립만 숨긴다 — 줄에 다른 클립이 있으면 이 클립을 같은 이름의 새 줄로 옮기고 그 줄을 숨긴다 (한 단계).
+ * 켜면 그 줄을 다시 보인다 (줄 전체 — 데스크톱에서 줄째 숨긴 것도 같이 풀린다)
+ */
+export function hideClip(s: ProjectSnapshot, clipId: string, hidden: boolean): TimelineResult {
+  const at = locate(s, clipId); if (!at) return fail('not-found');
+  const { track, clip } = at;
+  if (!hidden || track.hidden || track.clips.length === 1) return setTrackFlags(s, track.id, { hidden });
+  if (track.locked || clip.locked) return fail('locked');
+  const type = track.type as Track['type'];
+  if (s.tracks.filter((t) => t.type === type).length >= SCENE_LIMITS.maxTracksPerType) return fail('no-room');
+  const made = addTrack(s, type, track.name); if (!made.ok || !made.trackId) return made.ok ? fail('not-found') : made;
+  const tracks = made.snapshot.tracks.map((t) => (t.id === track.id ? { ...t, clips: t.clips.filter((c) => c !== clip) } : t.id === made.trackId ? { ...t, hidden: true, clips: [clip] } : t));
+  return { ok: true, snapshot: { ...made.snapshot, tracks }, created: clip.id, trackId: made.trackId };
+}
+
 // ── 마커 ──
 const cleanName = (name: string | undefined) => (name ?? '').replace(/\s+/g, ' ').trim().slice(0, SCENE_LIMITS.markerNameMax);
-/** 보여 주는 마커: 영상 안에서만, 프레임 순, 한 프레임에 하나 (같은 프레임이면 앞의 것) */
-export function markersOf(s: Pick<ProjectSnapshot, 'markers' | 'durationFrames'>): Marker[] {
-  const seen = new Set<number>(); const out: Marker[] = [];
-  for (const m of [...(s.markers ?? [])].sort((a, b) => a.frame - b.frame)) {
-    if (m.frame < 0 || m.frame >= s.durationFrames || seen.has(m.frame)) continue;
-    seen.add(m.frame); out.push(m);
-  }
-  return out;
-}
+/** 보여 주는 마커: 영상 안에서만, 프레임 순, 한 프레임에 하나 (schema normalizeMarkers) */
+export const markersOf = (s: Pick<ProjectSnapshot, 'markers' | 'durationFrames'>): Marker[] => normalizeMarkers(s.markers, s.durationFrames);
 const withMarkers = (s: ProjectSnapshot, list: Marker[]): ProjectSnapshot => {
   const { markers: _old, ...rest } = s; void _old;
   return list.length ? { ...rest, markers: list } : rest;

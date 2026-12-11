@@ -7,6 +7,7 @@ import { duplicateScene, minSceneFrames, removeAnimation, setSceneDuration, sort
 import { useT, type T } from '@/lib/i18n';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import { clockTenths } from './motion-ui';
+import { modName, useMac } from './shortcuts';
 
 export const TRACK_LABEL: Record<Track['type'], string> = { text: 'Text', overlay: 'Elements', audio: 'Audio', scene: 'Scenes', camera: 'Camera', 'model-animation': 'Model' };
 /** 줄 이름 (직접 붙인 이름이 있으면 그것, 없으면 종류) */
@@ -80,7 +81,7 @@ export type TimelineUi = ReturnType<typeof useTimelineUi>;
 export const zoomBy = (setPps: Dispatch<SetStateAction<number>>, k: number) => setPps((p) => Math.max(EDITOR_CONFIG.zoom.min, Math.min(EDITOR_CONFIG.zoom.max, Math.round(p * k))));
 
 export function useTimelineActions(o: ActionInput & { seek: (f: number) => void; undo: () => void; ui: TimelineUi }) {
-  const t = useT(); const { toast } = useToast();
+  const t = useT(); const { toast } = useToast(); const mac = useMac();
   const { snapshot: s, frame, selection, dispatch, report, undo, ui } = o;
   const base = selectionActions(o);
   const { selClip, selTrack } = base;
@@ -99,7 +100,7 @@ export function useTimelineActions(o: ActionInput & { seek: (f: number) => void;
     copy: () => {
       if (!selClip || !selTrack) return false;
       ui.setCopied({ clip: selClip, trackId: selTrack.id });
-      toast({ title: t('Copied {kind}', { kind: kind(selClip) }), description: t('Press ⌘V to paste it at the playhead.'), tone: 'success' });
+      toast({ title: t('Copied {kind}', { kind: kind(selClip) }), description: t('Paste it at the playhead: {key}', { key: `${modName(mac)}${mac ? '' : '+'}V` }), tone: 'success' });
       return true;
     },
     paste: () => {

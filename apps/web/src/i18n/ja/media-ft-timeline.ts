@@ -47,7 +47,6 @@ export const mediaFtTimeline: Catalog = {
   'No markers yet. Press M to drop one at the playhead, then name it.': 'まだマーカーはありません。Mキーを押すと再生位置にマーカーを置けます。名前も付けられます。',
   'Nothing to paste yet': '貼り付けるものがまだありません',
   'Off hides this text from the preview and the export.': 'オフにすると、このテキストはプレビューと書き出しから外れます。',
-  'On Windows, ⌘ is Ctrl. On a Mac, Alt is the Option key. Shortcuts work while the timeline, the preview or the panel has focus, but not while you type in a text box.': 'Windowsでは⌘がCtrlキーです。MacではAltがOptionキーです。ショートカットはタイムライン、プレビュー、パネルにフォーカスがあるときに使えますが、テキストボックスに入力中は使えません。',
   'On the {track} track at {time}. The playhead is where the copy starts.': '{track}トラックの{time}に貼り付けました。再生位置がコピーの開始位置です。',
   'One frame back / forward': '1フレーム戻る / 進む',
   'One second back / forward': '1秒戻る / 進む',
@@ -56,7 +55,6 @@ export const mediaFtTimeline: Catalog = {
   'Pasted {kind}': '貼り付けました · {kind}',
   'Play or pause': '再生 / 一時停止',
   'Playback': '再生',
-  'Press ⌘V to paste it at the playhead.': '⌘Vで再生位置に貼り付けられます。',
   'Put the playhead inside the clip first': '先に再生位置をクリップの中に置いてください',
   'Ripple delete': 'リップル削除',
   'Ripple stopped at a locked clip': 'ロックされたクリップの手前でリップルを止めました',
@@ -86,4 +84,7 @@ export const mediaFtTimeline: Catalog = {
   'element': '要素',
   'music clip': '音楽クリップ',
   '{name} is locked. Unlock it, or select another track and paste again.': '{name}トラックはロックされています。ロックを解除するか、別のトラックを選んでもう一度貼り付けてください。',
+  'Paste it at the playhead: {key}': '再生位置に貼り付け: {key}',
+  'Shortcuts work while the timeline, the preview or the panel has focus, but not while you type in a text box.': 'ショートカットはタイムライン、プレビュー、パネルにフォーカスがあるときに使えますが、テキストボックスに入力中は使えません。',
+  'That file is gone.': 'そのファイルはなくなりました。貼り付けできません。',
 };

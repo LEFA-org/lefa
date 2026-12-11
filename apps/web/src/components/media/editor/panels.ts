@@ -6,7 +6,7 @@ import {
   type Bounds, type Box, type Clip, type MediaAspect, type ModelInfo, type OpError, type ProjectSnapshot, type Scene, type SceneKind, type Track,
 } from '@api/lib/media-scene';
 import { setAspectBox } from '@api/lib/media-scene/reflow';
-import { addMarker, cutClip, duplicateClip, moveMarker, pasteClip, removeMarker, renameMarker, rippleDeleteClip, setTrackFlags } from '@api/lib/media-scene/timeline-ops';
+import { addMarker, cutClip, duplicateClip, hideClip, moveMarker, pasteClip, removeMarker, renameMarker, rippleDeleteClip, setTrackFlags } from '@api/lib/media-scene/timeline-ops';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import { AudioPanel } from './AudioPanel';
 import { TextPanel } from './TextPanel';
@@ -34,6 +34,8 @@ export type EditorOp = { coalesceKey?: string } & (
   /** 타임라인 조작 (슬라이스 A — media-scene/timeline-ops): 줄 잠금 · 숨김(음원 줄은 음소거) · 리플 삭제 · 앞/뒤 자르기 · 복제 · 붙여넣기 · 마커 */
   | { type: 'set-track'; trackId: string; patch: { locked?: boolean; hidden?: boolean } }
   | { type: 'ripple-delete-clip'; clipId: string }
+  /** 폰의 "Show in the video": 이 클립만 숨기기 (다른 클립이 있으면 새 줄로 옮겨서) · 다시 보이기 */
+  | { type: 'hide-clip'; clipId: string; hidden: boolean }
   | { type: 'cut-clip'; clipId: string; side: 'before' | 'after'; frame: number }
   | { type: 'duplicate-clip'; clipId: string }
   | { type: 'paste-clip'; clip: Clip; frame: number; sourceTrackId?: string; targetTrackId?: string }
@@ -75,6 +77,7 @@ export function applyOp(s: ProjectSnapshot, op: EditorOp): OpOutcome {
     case 'set-aspect-box': return setAspectBox(s, op.clipId, op.aspect, op.box);
     case 'set-track': return setTrackFlags(s, op.trackId, op.patch);
     case 'ripple-delete-clip': return rippleDeleteClip(s, op.clipId);
+    case 'hide-clip': return hideClip(s, op.clipId, op.hidden);
     case 'cut-clip': return cutClip(s, op.clipId, op.side, op.frame);
     case 'duplicate-clip': return duplicateClip(s, op.clipId);
     case 'paste-clip': return pasteClip(s, op.clip, { frame: op.frame, ...(op.sourceTrackId ? { sourceTrackId: op.sourceTrackId } : {}), ...(op.targetTrackId ? { targetTrackId: op.targetTrackId } : {}) });

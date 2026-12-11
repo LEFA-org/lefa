@@ -17,7 +17,7 @@ import { useT } from '@/lib/i18n';
 import { MarkerList } from './MarkerList';
 import { cameraLabel, clockTenths } from './motion-ui';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
-import { ShortcutSheet, ariaShortcut, shortcutHint } from './shortcuts';
+import { ShortcutSheet, ariaShortcut, shortcutHint, useMac } from './shortcuts';
 import { clock } from './time';
 import { TRACK_LABEL, hasTrackFlags, trackName, useTimelineActions, zoomBy, type TimelineUi } from './timeline-actions';
 import '@/styles/media-editor-camera.css';
@@ -58,7 +58,7 @@ type Drag = {
 const RULER_H = 24; const LANE_H = 34;
 
 export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch, report, modelBounds = null, beatMarks = {}, zoomState, tl, undo }: Props) {
-  const t = useT();
+  const t = useT(); const mac = useMac();
   const [ownPps, setOwnPps] = useState<number>(EDITOR_CONFIG.zoom.initial); // 픽셀 / 초
   // 편집기 껍데기가 확대를 가지면 그것으로 (모드를 바꿔도 남는다)
   const pps = zoomState?.pps ?? ownPps; const setPps = zoomState?.setPps ?? setOwnPps;
@@ -218,6 +218,15 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
   const menuAt = selClip && selTrack
     ? { lane: 3 + s.tracks.indexOf(selTrack), from: selClip.startFrame, to: selClip.startFrame + selClip.durationFrames }
     : selScene ? { lane: 0, from: selScene.startFrame, to: selScene.startFrame + selScene.durationFrames } : null;
+  // 고른 클립이 사라지면(지움 · 되돌리기) 열려 있던 메뉴도 닫는다
+  const hasMenu = !!menuAt;
+  useEffect(() => { if (!hasMenu) setMenuOpen(false); }, [hasMenu]);
+  // 끌기가 레인 밖에서 끝나거나 끄는 요소가 사라져도 끝난다 (포인터 캡처를 잃어도 drag가 남지 않게)
+  useEffect(() => {
+    const stop = () => { drag.current = null; };
+    addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+    return () => { removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
+  }, []);
   const clipLocked = !!selClip && (!!selTrack?.locked || selClip.locked);
 
   return (
@@ -225,15 +234,15 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
       <div className="lf-mle-tl__bar">
         <div className="lf-row" style={{ gap: 2 }}>
           <Tooltip content={t('Select')}><IconButton size="sm" variant="ghost" selected aria-label={t('Select')} icon={<MousePointer2 size={16} />} /></Tooltip>
-          <Tooltip content={t('Split at playhead (S)')}><IconButton size="sm" variant="ghost" aria-label={t('Split at playhead')} aria-keyshortcuts={ariaShortcut('split')} icon={<Scissors size={16} />} onClick={split} /></Tooltip>
-          <Tooltip content={selClip ? t('Duplicate clip') : t('Duplicate scene')}><IconButton size="sm" variant="ghost" aria-label={selClip ? t('Duplicate clip') : t('Duplicate scene')} aria-keyshortcuts={ariaShortcut('duplicate')} icon={<Copy size={16} />} onClick={duplicate} disabled={!selScene && (!selClip || clipLocked)} data-testid="tl-duplicate" /></Tooltip>
+          <Tooltip content={t('Split at playhead (S)')}><IconButton size="sm" variant="ghost" aria-label={t('Split at playhead')} aria-keyshortcuts={ariaShortcut('split', mac)} icon={<Scissors size={16} />} onClick={split} /></Tooltip>
+          <Tooltip content={selClip ? t('Duplicate clip') : t('Duplicate scene')}><IconButton size="sm" variant="ghost" aria-label={selClip ? t('Duplicate clip') : t('Duplicate scene')} aria-keyshortcuts={ariaShortcut('duplicate', mac)} icon={<Copy size={16} />} onClick={duplicate} disabled={!selScene && (!selClip || clipLocked)} data-testid="tl-duplicate" /></Tooltip>
           <Tooltip content={t('Delete')}><IconButton size="sm" variant="ghost" aria-label={t('Delete selected')} aria-keyshortcuts="Delete" icon={<Trash2 size={16} />} onClick={remove} disabled={!selScene && !selClip && !selAnim} /></Tooltip>
           <Tooltip content={t('Add scene')}><IconButton size="sm" variant="ghost" aria-label={t('Add scene')} icon={<Plus size={16} />} onClick={add} /></Tooltip>
-          <Tooltip content={t('Add marker at playhead (M)')}><IconButton size="sm" variant="ghost" aria-label={t('Add marker')} aria-keyshortcuts={ariaShortcut('marker')} icon={<Flag size={16} />} onClick={act.addMarker} data-testid="tl-add-marker" /></Tooltip>
+          <Tooltip content={t('Add marker at playhead (M)')}><IconButton size="sm" variant="ghost" aria-label={t('Add marker')} aria-keyshortcuts={ariaShortcut('marker', mac)} icon={<Flag size={16} />} onClick={act.addMarker} data-testid="tl-add-marker" /></Tooltip>
           <span className="lf-caption lf-mle-tl__hint">{t('Split at playhead · S')}</span>
         </div>
         <div className="lf-row" style={{ gap: 8 }}>
-          <Switch checked={snap} onChange={(e) => setSnap(e.currentTarget.checked)} label={t('Snap')} aria-keyshortcuts={ariaShortcut('snap')} />
+          <Switch checked={snap} onChange={(e) => setSnap(e.currentTarget.checked)} label={t('Snap')} aria-keyshortcuts={ariaShortcut('snap', mac)} />
           {beats.length > 0 && <Switch checked={beatSnap} disabled={!snap} onChange={(e) => setBeatSnap(e.currentTarget.checked)} label={t('Snap to beats')} data-testid="tl-beat-snap" />}
           <MarkerList snapshot={s} frame={frame} seek={seek} dispatch={dispatch} report={report} open={tl.markersOpen} onOpenChange={tl.setMarkersOpen} />
           <IconButton size="sm" variant="ghost" aria-label={t('Zoom out')} icon={<ZoomOut size={16} />} onClick={() => zoom(1 / 1.5)} disabled={pps <= EDITOR_CONFIG.zoom.min} />
@@ -276,7 +285,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
             <div className="lf-mle-tl__ruler" onPointerDown={(e) => start(e, { kind: 'seek', id: '', f0: 0 })}>
               {ticks.map((sec) => <span key={sec} style={{ left: x(sec * s.fps) }}>{clock(sec * s.fps, s.fps)}</span>)}
               {markers.map((m, i) => (
-                <Tooltip key={m.frame} content={`${markerName(m, i)} · ${clockTenths(m.frame, s.fps)}`}>
+                <Tooltip key={i} content={`${markerName(m, i)} · ${clockTenths(m.frame, s.fps)}`}>
                   <button type="button" className="lf-ftl-flag" data-testid="tl-marker" data-frame={m.frame} style={{ left: x(m.frame) }} aria-current={m.frame === frame ? 'true' : undefined}
                     aria-label={t('Marker {name}, {time}', { name: markerName(m, i), time: clockTenths(m.frame, s.fps) })} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Delete"
                     onPointerDown={(e) => start(e, { kind: 'marker', id: `marker-${m.frame}`, f0: m.frame, index: i })}
@@ -396,24 +405,24 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
                 <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} aria-label={t('Clip actions')} width={270}
                   trigger={<button type="button" className="lf-ftl-more__btn" aria-label={selClip ? t('Clip actions') : t('Scene actions')} aria-haspopup="menu" data-testid="clip-menu"><Ellipsis size={14} aria-hidden /></button>}>
                   {selClip && selTrack ? <>
-                    <MenuItem icon={<Copy size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('copy')}</span>} onClick={() => act.copy()} data-testid="menu-copy">{t('Copy')}</MenuItem>
-                    <MenuItem icon={<ClipboardPaste size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('paste')}</span>} disabled={!tl.copied} onClick={() => act.paste()} data-testid="menu-paste">{t('Paste at playhead')}</MenuItem>
-                    <MenuItem icon={<Copy size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('duplicate')}</span>} disabled={clipLocked} onClick={duplicate} data-testid="menu-duplicate">{t('Duplicate clip')}</MenuItem>
+                    <MenuItem icon={<Copy size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('copy', mac)}</span>} onClick={() => act.copy()} data-testid="menu-copy">{t('Copy')}</MenuItem>
+                    <MenuItem icon={<ClipboardPaste size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('paste', mac)}</span>} disabled={!tl.copied} onClick={() => act.paste()} data-testid="menu-paste">{t('Paste at playhead')}</MenuItem>
+                    <MenuItem icon={<Copy size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('duplicate', mac)}</span>} disabled={clipLocked} onClick={duplicate} data-testid="menu-duplicate">{t('Duplicate clip')}</MenuItem>
                     <MenuSeparator />
-                    <MenuItem icon={<Scissors size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('split')}</span>} disabled={clipLocked} onClick={split} data-testid="menu-split">{t('Split at playhead')}</MenuItem>
-                    <MenuItem icon={<ArrowLeftToLine size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('cut-before')}</span>} disabled={clipLocked} onClick={() => act.cut('before')} data-testid="menu-cut-before">{t('Cut before playhead')}</MenuItem>
-                    <MenuItem icon={<ArrowRightToLine size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('cut-after')}</span>} disabled={clipLocked} onClick={() => act.cut('after')} data-testid="menu-cut-after">{t('Cut after playhead')}</MenuItem>
+                    <MenuItem icon={<Scissors size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('split', mac)}</span>} disabled={clipLocked} onClick={split} data-testid="menu-split">{t('Split at playhead')}</MenuItem>
+                    <MenuItem icon={<ArrowLeftToLine size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('cut-before', mac)}</span>} disabled={clipLocked} onClick={() => act.cut('before')} data-testid="menu-cut-before">{t('Cut before playhead')}</MenuItem>
+                    <MenuItem icon={<ArrowRightToLine size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('cut-after', mac)}</span>} disabled={clipLocked} onClick={() => act.cut('after')} data-testid="menu-cut-after">{t('Cut after playhead')}</MenuItem>
                     <MenuSeparator />
                     {selTrack.locked
                       ? <MenuItem icon={<LockOpen size={16} />} onClick={() => act.setTrack(selTrack.id, { locked: false })} data-testid="menu-unlock-track">{t('Unlock track')}</MenuItem>
                       : <MenuItem icon={selClip.locked ? <LockOpen size={16} /> : <Lock size={16} />} onClick={act.toggleClipLock} data-testid="menu-lock">{selClip.locked ? t('Unlock clip') : t('Lock clip')}</MenuItem>}
-                    <MenuItem icon={<Trash2 size={16} />} hint={<span className="lf-ftl-hint">{`⇧${shortcutHint('delete')}`}</span>} disabled={clipLocked} onClick={act.ripple} data-testid="menu-ripple">{t('Ripple delete')}</MenuItem>
-                    <MenuItem icon={<Trash2 size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('delete')}</span>} danger disabled={clipLocked} onClick={remove} data-testid="menu-delete">{t('Delete')}</MenuItem>
+                    <MenuItem icon={<Trash2 size={16} />} hint={<span className="lf-ftl-hint">{`${mac ? '⇧' : 'Shift+'}${shortcutHint('delete', mac)}`}</span>} disabled={clipLocked} onClick={act.ripple} data-testid="menu-ripple">{t('Ripple delete')}</MenuItem>
+                    <MenuItem icon={<Trash2 size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('delete', mac)}</span>} danger disabled={clipLocked} onClick={remove} data-testid="menu-delete">{t('Delete')}</MenuItem>
                   </> : <>
-                    <MenuItem icon={<Scissors size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('split')}</span>} onClick={split}>{t('Split at playhead')}</MenuItem>
-                    <MenuItem icon={<Copy size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('duplicate')}</span>} onClick={duplicate}>{t('Duplicate scene')}</MenuItem>
+                    <MenuItem icon={<Scissors size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('split', mac)}</span>} onClick={split}>{t('Split at playhead')}</MenuItem>
+                    <MenuItem icon={<Copy size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('duplicate', mac)}</span>} onClick={duplicate}>{t('Duplicate scene')}</MenuItem>
                     <MenuSeparator />
-                    <MenuItem icon={<Trash2 size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('delete')}</span>} danger onClick={remove}>{t('Delete')}</MenuItem>
+                    <MenuItem icon={<Trash2 size={16} />} hint={<span className="lf-ftl-hint">{shortcutHint('delete', mac)}</span>} danger onClick={remove}>{t('Delete')}</MenuItem>
                   </>}
                 </DropdownMenu>
               </div>

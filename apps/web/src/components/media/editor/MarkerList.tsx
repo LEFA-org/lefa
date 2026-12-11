@@ -28,7 +28,7 @@ export function MarkerList({ snapshot: s, frame, seek, dispatch, report, open, o
         {list.length > 0 && (
           <ul className="lf-ftl-markers__list">
             {list.map((m, i) => (
-              <li key={m.frame} className="lf-ftl-markers__row" data-testid="marker-row" data-frame={m.frame} aria-current={m.frame === frame ? 'true' : undefined}>
+              <li key={i} className="lf-ftl-markers__row" data-testid="marker-row" data-frame={m.frame} aria-current={m.frame === frame ? 'true' : undefined}>
                 <IconButton size="sm" variant="ghost" aria-label={t('Go to {time}', { time: clockTenths(m.frame, s.fps) })} icon={<Flag size={14} />} onClick={() => seek(m.frame)} />
                 <input key={`${m.frame}:${m.name ?? ''}`} className="lf-ftl-markers__name" defaultValue={m.name ?? ''} placeholder={t('Marker {n}', { n: i + 1 })} maxLength={SCENE_LIMITS.markerNameMax}
                   aria-label={t('Marker name')} data-testid="marker-name"

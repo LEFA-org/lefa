@@ -6,7 +6,7 @@ import {
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
 } from './schema';
 
-export type OpError = 'not-found' | 'locked' | 'overlap' | 'too-short' | 'too-long' | 'out-of-range' | 'clips-past-end' | 'last-scene' | 'marker-limit' | 'no-room';
+export type OpError = 'not-found' | 'locked' | 'overlap' | 'too-short' | 'too-long' | 'out-of-range' | 'clips-past-end' | 'last-scene' | 'marker-limit' | 'no-room' | 'asset-gone';
 export type OpResult = { ok: true; snapshot: ProjectSnapshot } | { ok: false; reason: OpError; ids?: string[] };
 const fail = (reason: OpError, ids?: string[]): OpResult => ({ ok: false, reason, ...(ids ? { ids } : {}) });
 

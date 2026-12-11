@@ -47,13 +47,14 @@ const REASON: Record<OpError, string> = {
   'last-scene': 'A video needs at least one scene.',
   'marker-limit': 'You’ve reached the limit of {markers} markers. Delete one to add another.',
   'no-room': 'There’s no room for another track of this kind. Delete a clip or a track first.',
+  'asset-gone': 'That file is gone.',
 };
 /** Template 편집이 거절된 이유 (예전 Quick Create 문구) */
 const OP_ERROR: Record<OpError, string> = {
   'not-found': 'That part of the video is gone. Reload the page.', locked: 'That part is locked in the Advanced editor.', overlap: 'That would overlap something else in the video.',
   'too-short': 'That’s too short for the scenes in this video.', 'too-long': 'Videos can be up to 60 seconds.', 'out-of-range': 'That doesn’t fit in this video.',
   'clips-past-end': 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.', 'last-scene': 'A video needs at least one scene.',
-  'marker-limit': 'That doesn’t fit in this video.', 'no-room': 'That doesn’t fit in this video.',
+  'marker-limit': 'That doesn’t fit in this video.', 'no-room': 'That doesn’t fit in this video.', 'asset-gone': 'That file is gone.',
 };
 export const reasonText = (t: T, r: OpError) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: SCENE_LIMITS.maxTotalSeconds, scenes: SCENE_LIMITS.maxScenes, markers: SCENE_LIMITS.maxMarkers });
 

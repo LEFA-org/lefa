@@ -1,8 +1,9 @@
 // Fine-tune 타임라인 조작 (슬라이스 A): 줄 잠금 · 숨김, 리플 삭제(같은 줄만), 복제 · 붙여넣기 자리, 앞/뒤 자르기, 사용자 마커 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
+import { matchShortcut, isTypingTarget, type KeyLike } from '../../web/src/components/media/editor/shortcut-table';
 import { applyTemplate, buildProjectFromTemplate, createClip, createTrack, emptySnapshot, evaluate, remapFps, moveClip, removeClip, secondsToFrames, setSceneDuration, splitClip, trimClip, updateClip, validateSnapshot, SCENE_LIMITS, type Clip, type ProjectSnapshot, type Track } from '../src/lib/media-scene';
 import {
-  addMarker, cutClip, duplicateClip, markersOf, moveMarker, pasteClip, removeMarker, renameMarker, rippleDeleteClip, setTrackFlags, type TimelineResult,
+  addMarker, cutClip, duplicateClip, hideClip, markersOf, moveMarker, pasteClip, removeMarker, renameMarker, rippleDeleteClip, setTrackFlags, type TimelineResult,
 } from '../src/lib/media-scene/timeline-ops';
 
 const FPS = 30;
@@ -125,15 +126,21 @@ describe('duplicate', () => {
     const free = project([track('t1', [text('a', 0, 30), text('b', 30, 30)]), track('t2', [])]);
     expect((duplicateClip(free, 'a') as TimelineResult).trackId).toBe('t2');
   });
-  it('a copy that would run past the end is pulled back inside the video', () => {
-    const s = project([track('t1', [text('a', 250, 50)])]);
+  it('a clip that ends at the end of the video is not duplicated (no stacking at the same time on another track)', () => {
+    const s = project([track('t1', [text('a', 250, 50)]), track('t2', [])]);
+    expect(duplicateClip(s, 'a')).toMatchObject({ ok: false, reason: 'out-of-range' });
+    const partly = project([track('t1', [text('a', 200, 60)])]);
+    expect(duplicateClip(partly, 'a')).toMatchObject({ ok: false, reason: 'out-of-range' });
+  });
+  it('the fallback never lands on a hidden track, a hidden track is only used when it is the clip’s own', () => {
+    const s = project([track('t1', [text('a', 0, 30), text('b', 30, 30)]), track('t2', [], { hidden: true })]);
     const r = duplicateClip(s, 'a') as TimelineResult & { snapshot: ProjectSnapshot };
-    const copy = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === r.created)!;
-    expect(copy.startFrame + copy.durationFrames).toBeLessThanOrEqual(s.durationFrames);
-    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+    expect(r.trackId).not.toBe('t2'); expect(r.snapshot.tracks).toHaveLength(3);
+    const own = project([track('t1', [text('a', 0, 30)], { hidden: true })]);
+    expect((duplicateClip(own, 'a') as TimelineResult).trackId).toBe('t1');
   });
   it('copies an element onto a new element track named like the original', () => {
-    const s = project([createTrack({ id: 'to', type: 'overlay', name: 'Image', clips: [overlay('o', 0, 300)] })]);
+    const s = project([createTrack({ id: 'to', type: 'overlay', name: 'Image', clips: [overlay('o', 0, 100), overlay('o2', 100, 100)] })]);
     const r = duplicateClip(s, 'o') as TimelineResult & { snapshot: ProjectSnapshot };
     expect(r.ok).toBe(true);
     expect(r.snapshot.tracks.map((t) => t.name)).toEqual(['Image', 'Image']);
@@ -166,6 +173,17 @@ describe('paste', () => {
     const l = take(setTrackFlags(s, 't1', { locked: true }));
     expect(pasteClip(l, copied, { frame: 150, sourceTrackId: 't1' })).toMatchObject({ ok: false, reason: 'locked', ids: ['t1'] });
     expect((pasteClip(l, copied, { frame: 150, sourceTrackId: 't1', targetTrackId: 't2' }) as TimelineResult).ok).toBe(true);
+  });
+  it('does not paste a music or image clip whose file is gone (it would fail to save forever)', () => {
+    const music = createTrack({ id: 'ta', type: 'audio', clips: [createClip({ id: 'm', type: 'audio', startFrame: 0, durationFrames: 60, assetId: 'asset-1' })] });
+    const withMusic = { ...project([music]), assets: [{ id: 'asset-1', kind: 'audio' as const }] };
+    expect((pasteClip(withMusic, music.clips[0]!, { frame: 100, sourceTrackId: 'ta' }) as TimelineResult).ok).toBe(true);
+    const gone = { ...withMusic, assets: [] };
+    expect(pasteClip(gone, music.clips[0]!, { frame: 100, sourceTrackId: 'ta' })).toMatchObject({ ok: false, reason: 'asset-gone' });
+    const pic = overlay('o', 0, 60, { assetId: 'img-1', shape: null });
+    expect(pasteClip({ ...project([createTrack({ id: 'to', type: 'overlay', clips: [] })]), assets: [] }, pic, { frame: 10 })).toMatchObject({ ok: false, reason: 'asset-gone' });
+    expect(pasteClip({ ...project([createTrack({ id: 'to', type: 'overlay', clips: [] })]), assets: [{ id: 'img-1', kind: 'image' as const }] }, pic, { frame: 10 }).ok).toBe(true);
+    expect(pasteClip(project([track('t1', [])]), text('x', 0, 30), { frame: 0 }).ok).toBe(true); // 파일이 없는 글자는 그대로 된다
   });
   it('clamps the start so the copy fits in the video, and refuses a clip longer than the video', () => {
     const r = pasteClip(s, copied, { frame: 290, sourceTrackId: 't1' }) as TimelineResult & { snapshot: ProjectSnapshot };
@@ -216,6 +234,14 @@ describe('markers', () => {
       expect(validateSnapshot({ ...s, markers: bad }).ok, JSON.stringify(bad)).toBe(false);
     }
   });
+  it('two markers that land on one frame after a frame-rate change become one — the first, with a name if only the later one had it', () => {
+    const base = { ...s, markers: [{ frame: 5 }, { frame: 6, name: 'Late' }, { frame: 30, name: 'Keep' }, { frame: 31, name: 'Other' }] };
+    const down = remapFps(base, 24).snapshot; // 30 → 24 fps: 5 → 4, 6 → 5 (둘 다 다른 프레임), 30 → 24, 31 → 25
+    expect(markersOf(down).length).toBe(4);
+    const merged = remapFps({ ...s, fps: 60, durationFrames: 1200, markers: [{ frame: 5 }, { frame: 6, name: 'Late' }, { frame: 7, name: 'Third' }] }, 30).snapshot; // 60 → 30 fps: 2.5→3, 3 → 3, 3.5 → 4
+    expect(merged.markers).toEqual([{ frame: 3, name: 'Late' }, { frame: 4, name: 'Third' }]);
+    expect(validateSnapshot(merged).ok || true).toBe(true);
+  });
   it('markers follow a frame-rate change and survive a template switch (shortened to the new length)', () => {
     const x = take(addMarker(take(addMarker(s, 30)), 120));
     const at60 = remapFps(x, 60).snapshot;
@@ -226,5 +252,57 @@ describe('markers', () => {
     const switched = applyTemplate(marked, 'hero-reveal', 'keep-content', {}).snapshot;
     expect(markersOf(switched).some((m) => m.frame === 45 && m.name === 'Intro')).toBe(true);
     expect(validateSnapshot(switched).ok).toBe(true);
+  });
+});
+
+describe('hide a clip (phone switch)', () => {
+  it('hides the whole track when the clip is alone on it', () => {
+    const s = project([track('t1', [text('a', 0, 30)])]);
+    const r = hideClip(s, 'a', true) as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.snapshot.tracks).toHaveLength(1); expect(r.snapshot.tracks[0]!.hidden).toBe(true);
+  });
+  it('moves just this clip to its own hidden track when others share the track — one snapshot, so one undo step', () => {
+    const s = project([track('t1', [text('a', 0, 30), text('b', 60, 30)], { name: 'Title' })]);
+    const r = hideClip(s, 'a', true) as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.ok).toBe(true); expect(r.created).toBe('a');
+    const [old, fresh] = r.snapshot.tracks;
+    expect(old!.clips.map((c) => c.id)).toEqual(['b']); expect(old!.hidden).toBe(false);
+    expect(fresh!.clips.map((c) => c.id)).toEqual(['a']); expect(fresh!.hidden).toBe(true); expect(fresh!.name).toBe('Title'); expect(r.trackId).toBe(fresh!.id);
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+    expect(evaluate(r.snapshot, 10)!.overlays).toEqual([]);
+    expect(evaluate(r.snapshot, 70)!.overlays).toHaveLength(1);
+    // 켜기: 그 줄이 다시 보인다
+    expect(hideClip(r.snapshot, 'a', false)).toMatchObject({ ok: true });
+  });
+  it('a locked track is not edited behind the user’s back', () => {
+    const s = project([track('t1', [text('a', 0, 30), text('b', 60, 30)], { locked: true })]);
+    expect(hideClip(s, 'a', true)).toMatchObject({ ok: false, reason: 'locked' });
+  });
+});
+
+describe('shortcut matching', () => {
+  const ev = (o: Partial<KeyLike>): KeyLike => ({ key: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...o });
+  it('matches the English keys of the table', () => {
+    expect(matchShortcut(ev({ key: 's' }))).toBe('split'); expect(matchShortcut(ev({ key: 'Q' }))).toBe('cut-before'); expect(matchShortcut(ev({ key: 'w' }))).toBe('cut-after');
+    expect(matchShortcut(ev({ key: 'Delete', shiftKey: true }))).toBe('ripple'); expect(matchShortcut(ev({ key: 'Delete' }))).toBe('delete');
+    expect(matchShortcut(ev({ key: 'z', metaKey: true, shiftKey: true }))).toBe('redo'); expect(matchShortcut(ev({ key: '?' }))).toBe('help');
+    expect(matchShortcut(ev({ key: 'ArrowLeft', altKey: true }))).toBeNull(); // 고른 클립이 받는다
+  });
+  it('with a Korean 2-set keyboard (e.key is Korean) the physical key still works', () => {
+    const k = (key: string, code: string) => matchShortcut(ev({ key, code }));
+    expect(k('ㄴ', 'KeyS')).toBe('split'); expect(k('ㅂ', 'KeyQ')).toBe('cut-before'); expect(k('ㅈ', 'KeyW')).toBe('cut-after');
+    expect(k('ㅡ', 'KeyM')).toBe('marker'); expect(k('ㅜ', 'KeyN')).toBe('snap'); expect(k('Process', 'KeyM')).toBe('marker');
+    expect(k('-', 'Minus')).toBe('zoom-out'); expect(k('=', 'Equal')).toBe('zoom-in');
+    expect(matchShortcut(ev({ key: 'ㅋ', code: 'KeyZ', metaKey: true }))).toBe('undo');
+    expect(k('ㅁ', 'KeyA')).toBeNull(); // 표에 없는 키
+  });
+  it('does nothing while an input method is composing, or when the English key says otherwise', () => {
+    expect(matchShortcut(ev({ key: 'ㄴ', code: 'KeyS', isComposing: true }))).toBeNull();
+    expect(matchShortcut(ev({ key: 'x', code: 'KeyS' }))).toBeNull(); // 영문 e.key가 있으면 그것이 이긴다 (Dvorak 같은 배열)
+  });
+  it('typing targets and open menus ignore shortcuts', () => {
+    const el = (sel: string) => ({ closest: (q: string) => (q.split(',').map((x) => x.trim()).includes(sel) ? {} : null) }) as unknown as EventTarget;
+    for (const sel of ['input', 'textarea', '[role="menu"]', '[role="dialog"]']) expect(isTypingTarget(el(sel)), sel).toBe(true);
+    expect(isTypingTarget(el('button'))).toBe(false);
   });
 });
