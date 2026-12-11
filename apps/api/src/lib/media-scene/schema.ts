@@ -208,6 +208,8 @@ export type Clip = {
   loop?: boolean;
   /** 사람이 미리보기에서 끌어 옮긴 글자 (Quick · Fine-tune). 있으면 템플릿 · 스타일 · 비율 · 불러오기가 자리를 다시 정하지 않는다 — 안전영역은 안내일 뿐. 없으면 false */
   moved?: boolean;
+  /** boxes 중 Quick 비율 바꾸기(setAspect)가 옮긴 글자의 옛 자리를 저절로 남긴 비율 — 사람이 그 비율에서 직접 둔 자리와 구분한다 (다시 옮기면 이것만 버린다). 없으면 [] */
+  autoBoxes?: MediaAspect[];
   locked: boolean;
 };
 export type Track = { id: string; type: TrackType; name: string; zIndex: number; locked: boolean; hidden: boolean; clips: Clip[] };
@@ -425,6 +427,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
   if (x.moved !== undefined) c.bool(`${p}.moved`, x.moved);
+  if (x.autoBoxes !== undefined && c.arr(`${p}.autoBoxes`, x.autoBoxes)) x.autoBoxes.forEach((a, i) => c.oneOf(`${p}.autoBoxes[${i}]`, a, MEDIA_ASPECTS));
 }
 
 // ── 판 올리기 ──

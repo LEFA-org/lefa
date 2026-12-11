@@ -6,8 +6,8 @@ import { buildProjectFromTemplate, evaluate, safeZoneEdges, safeZoneRect, valida
 import { migrateLegacyZone } from '../src/lib/media-scene/legacy-zone';
 import { applyQualityFix, fixAllQuality, runQualityCheck } from '../src/lib/media-scene/quality';
 import { applyStyle } from '../src/lib/media-scene/style';
-import { boxLines, clampBoxOnScreen, lineHeightFrac } from '../src/lib/media-scene/text-edit';
-import { moveTextTo, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
+import { boxLines, clampBoxOnScreen, lineHeightFrac, placeBox } from '../src/lib/media-scene/text-edit';
+import { moveTextTo, placeText, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
 
 const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: [], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812 }).snapshot;
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
@@ -194,5 +194,77 @@ describe('Undo from the remove toast', () => {
     const back = take(restoreRemovedText(later, s, after));
     expect(clip(back, t.id)).not.toBeNull(); expect(back.work.creator).toBe('Someone else');
     expect(take(restoreRemovedText(back, s, after))).toBe(back);
+  });
+});
+
+describe('follow-up: other shapes, auto spots, restore order', () => {
+  it('a long name after a shape trip re-fits the moved title in the shape it comes back to (9:16 → 16:9 → two-line name → 9:16)', () => {
+    const s = base(); const t = firstTitle(s);
+    const m = take(moveTextTo(s, t.id, s.aspect, lowBox(t))); const was = clip(m, t.id)!.box!;
+    const wide = take(setAspect(m, '16:9'));
+    const named = take(setWork(wide, { title: 'A much longer name that needs two lines in the title slot' }));
+    const back = clip(take(setAspect(named, '9:16')), t.id)!.box!;
+    expect(back.y).toBeCloseTo(was.y, 9); expect(back.h).toBeCloseTo(lineHeightFrac('9:16', t.textStyle!.size) * 2, 9);
+  });
+
+  it('a style re-fits every per-shape spot of a moved title, and never cuts lines a person added', () => {
+    const s = base(); const t = firstTitle(s);
+    const m = take(setAspect(take(moveTextTo(s, t.id, s.aspect, lowBox(t))), '16:9'));
+    const styled = clip(take(applyStyle(m, 'cinematic-diorama')), t.id)!;
+    expect(styled.boxes!['9:16']!.h).toBeCloseTo(lineHeightFrac('9:16', styled.textStyle!.size), 9);
+    const three = take(moveTextTo(s, t.id, s.aspect, { ...lowBox(t), h: t.box!.h * 3 }));
+    expect(clip(take(setWork(three, { title: 'Short' })), t.id)!.box!.h).toBeCloseTo(t.box!.h * 3, 9);
+  });
+
+  it('moving again drops only the spots the shape switch left by itself; a spot a person set in another shape stays', () => {
+    const s = base(); const t = firstTitle(s);
+    const wide = take(setAspect(take(moveTextTo(s, t.id, s.aspect, lowBox(t))), '16:9'));
+    expect(clip(wide, t.id)!.autoBoxes).toEqual(['9:16']);
+    expect(validateSnapshot(wide).ok).toBe(true);
+    expect(validateSnapshot({ ...wide, tracks: wide.tracks.map((tr) => ({ ...tr, clips: tr.clips.map((c) => (c.id === t.id ? { ...c, autoBoxes: ['5:4' as never] } : c)) })) }).ok).toBe(false);
+    // 1:1은 사람이 직접 둔 자리 (다른 비율에서 옮기면 옮긴 표시는 그대로 · 붙이지도 않는다)
+    const square = { x: 0.1, y: 0.2, w: 0.5, h: 0.05 };
+    const own = take(moveTextTo(wide, t.id, '1:1', square));
+    close(clip(own, t.id)!.boxes!['1:1']!, square);
+    const plain = take(moveTextTo(s, t.id, '1:1', square)); expect(clip(plain, t.id)!.moved).toBeUndefined();
+    const again = clip(take(moveTextTo(own, t.id, '16:9', { ...clip(own, t.id)!.box!, y: 0.3 })), t.id)!;
+    expect(again.boxes?.['9:16']).toBeUndefined(); close(again.boxes!['1:1']!, square); expect(again.autoBoxes).toBeUndefined();
+  });
+
+  it('Undo from the toast puts the text back in its old place in the track order', () => {
+    const s = base(); const t = firstTitle(s);
+    const tr = s.tracks.find((x) => x.clips.some((c) => c.id === t.id))!;
+    const after = take(removeText(s, t.id));
+    const back = take(restoreRemovedText(take(setWork(after, { creator: 'X' })), s, after));
+    expect(back.tracks.find((x) => x.id === tr.id)!.clips.map((c) => c.id)).toEqual(tr.clips.map((c) => c.id));
+    // 줄째 사라졌으면 원래 줄 순서 자리
+    const solo = { ...s, tracks: [...s.tracks.slice(0, 1), { id: 'track-solo', type: 'text' as const, name: 'Solo', zIndex: 40, locked: false, hidden: false, clips: [{ ...t, id: 'solo', text: { binding: 'custom' as const, content: 'Hi' } }] }, ...s.tracks.slice(1)] };
+    const gone = { ...solo, tracks: solo.tracks.filter((x) => x.id !== 'track-solo') };
+    expect(take(restoreRemovedText(gone, solo, gone)).tracks.map((x) => x.id)).toEqual(solo.tracks.map((x) => x.id));
+  });
+});
+
+describe('follow-up 2: auto spots across a template switch, Position preset', () => {
+  it('a template switch keeps the auto mark, so dragging again in 16:9 is what 9:16 follows (not the old 0.9 spot)', () => {
+    const s = base(); const t = firstTitle(s);
+    const wide = take(setAspect(take(moveTextTo(s, t.id, s.aspect, { ...t.box!, y: 0.9 })), '16:9'));
+    const switched = previewTemplateSwitch(wide, 'hero-reveal').snapshot;
+    const nt = firstTitle(switched);
+    expect(nt.autoBoxes).toEqual(['9:16']);
+    const dragged = take(moveTextTo(switched, nt.id, '16:9', { ...nt.box!, y: 0.1 }));
+    const back = clip(take(setAspect(dragged, '9:16')), nt.id)!.box!;
+    expect(back.y).toBeLessThan(0.5); expect(safeZoneEdges('9:16', back)).toEqual([]);
+  });
+
+  it('a Position preset clears the moved mark and the auto spots, keeping a spot a person set in another shape', () => {
+    const s = base(); const t = firstTitle(s);
+    const wide = take(setAspect(take(moveTextTo(s, t.id, s.aspect, { ...t.box!, y: 0.9 })), '16:9'));
+    const square = { x: 0.1, y: 0.2, w: 0.5, h: 0.05 };
+    const own = take(moveTextTo(wide, t.id, '1:1', square));
+    const placed = clip(take(placeText(own, t.id, placeBox('16:9', clip(own, t.id)!.box!, 'bottom-left'))), t.id)!;
+    expect(placed.moved).toBeUndefined(); expect(placed.autoBoxes).toBeUndefined(); expect(placed.boxes?.['9:16']).toBeUndefined(); close(placed.boxes!['1:1']!, square);
+    const placedSnap = take(placeText(own, t.id, placeBox('16:9', clip(own, t.id)!.box!, 'bottom-left')));
+    expect(safeZoneEdges('9:16', clip(take(setAspect(placedSnap, '9:16')), t.id)!.box!)).toEqual([]);
+    expect(placeText(own, 'nope', square)).toMatchObject({ ok: false, reason: 'not-found' });
   });
 });
