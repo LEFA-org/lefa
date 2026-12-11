@@ -137,6 +137,9 @@ export function useShell(d: ShellData) {
     if (show) reveal(r.snapshot, show);
   }, [ed, t, toast, reveal]);
 
+  /** 미리보기에서 끝 글의 "고치기"를 눌렀다 (템플릿 통합 C · TPL04): Words를 펼치고(폰은 Words 시트) 끝 글 칸에 포커스 — 칸이 포커스하면 내린다 */
+  const [closingAsk, setClosingAsk] = useState(false);
+
   /** Template 부분이 미리보기를 옮길 때 (예전 Quick 미리보기의 seek · pause) */
   const preview = useRef<PreviewHandle>(null) as RefObject<PreviewHandle | null>;
   preview.current = { seek: play.seek, pause: play.pause };
@@ -309,7 +312,7 @@ export function useShell(d: ShellData) {
     view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps,
     bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo && !modelFailed, modelFailed,
     files: d.files as Record<string, QuickFile>,
-    report, edit, reveal, preview,
+    report, edit, reveal, preview, closingAsk, setClosingAsk,
     title, renaming, setRenaming, rename,
     pick, setSwitchTo, moved, dismissMoved,
     suggested, style,

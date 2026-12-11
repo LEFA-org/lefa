@@ -127,7 +127,7 @@ export default {
 
     // 5. 템플릿 갤러리 (결정 1): 묻지 않고 바로 적용 — 글자(크기)는 남는다 → 토스트의 Undo는 그 전 모습 그대로
     await p.getByTestId('tpl-card-instructions-promo-light').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' });
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
     await toast.waitFor();
     await preview(p).and(p.locator('[data-template="instructions-promo-light"]')).waitFor();
     await saved(p);

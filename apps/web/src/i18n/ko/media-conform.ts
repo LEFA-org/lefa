@@ -3,12 +3,7 @@ import type { Catalog } from '..';
 
 export const mediaConform: Catalog = {
   // Words › Closing line
-  'Work address': '작품 주소',
   'Nothing shown': '보이는 것 없음',
-  'The last line of the ending card. Empty shows your work’s address.': '엔딩 카드의 마지막 줄이에요. 비워 두면 작품 주소가 나와요.',
-  'The last line of the ending card. Empty shows no line.': '엔딩 카드의 마지막 줄이에요. 비워 두면 끝맺는 말이 나오지 않아요.',
-  'Empty, so the ending shows the work’s address: {address}. Public works only.': '비워 두면 엔딩에 작품 주소({address})가 나와요. 공개한 작품만 해당돼요.',
-  'This work is private, so no address is shown. Leave it empty for no closing line, or type your own.': '비공개 작품이라 주소는 보이지 않아요. 비워 두면 끝맺는 말이 없고, 직접 써도 돼요.',
   'Left empty, the ending has no closing line.': '비워 두면 엔딩에 끝맺는 말이 없어요.',
   'This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.': '이 템플릿에는 엔딩 카드가 없어서 끝맺는 말도 없어요. ‘{template}’처럼 엔딩이 있는 템플릿을 골라 보세요.',
   'Fits the safe zone in 1 line.': '안전 영역 안에 한 줄로 들어가요.',
@@ -19,9 +14,6 @@ export const mediaConform: Catalog = {
   'Runs outside the safe zone. Shorten it, or move the text in Fine-tune.': '안전 영역 밖에 있어요. 끝맺는 말을 줄이거나 세부 편집에서 글자를 옮겨 주세요.',
   '1 character too many. Shorten it to {max} or fewer.': '1자 초과예요. {max}자 이하로 줄여 주세요.',
   '{n} characters too many. Shorten it to {max} or fewer.': '{n}자 초과예요. {max}자 이하로 줄여 주세요.',
-  'Use the address': '작품 주소 쓰기',
-  'Clear this line': '이 줄 지우기',
-  'Clears this line': '이 줄이 지워져요',
   // Quick 안전영역 표시
   'Top {pct}%': '위 {pct}%',
   'Bottom {pct}%': '아래 {pct}%',

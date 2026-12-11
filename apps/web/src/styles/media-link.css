@@ -1,0 +1,12 @@
+/* Words › Closing line = 영상의 마지막 글 (템플릿 통합 C · 설계 TPL04 · TPL04b · TPLM03) — components/media/editor-shell/closing-line.tsx */
+.lf-mi-closing__head { cursor: default; }
+.lf-mi-closing__head .lf-mi-label { flex: 1 1 auto; min-width: 0; }
+.lf-mi-closing__head .lf-mi-closing__side { margin-left: 0; }
+.lf-mi-closing__btn:disabled { color: var(--color-text-disabled, var(--color-text-tertiary)); cursor: not-allowed; }
+.lf-mi-link__why { display: flex; align-items: flex-start; gap: 8px; }
+.lf-mi-link__why svg { flex: none; margin-top: 2px; }
+/* 폰: "This line in the video" 위로 · 아래로 · 지우기 (48px) */
+.lf-mi-link__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+/* Words 아래 안내: 미리보기에서 글을 눌러 고치기 · 옮기기 · 지우기 */
+.lf-mi-words .lf-mi-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--ed-surface-2, var(--color-bg-surface-2)); }
+.lf-mi-words .lf-mi-note svg { flex: none; margin-top: 1px; }

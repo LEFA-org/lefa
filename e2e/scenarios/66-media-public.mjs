@@ -5,13 +5,13 @@ import { AxeBuilder } from '@axe-core/playwright';
 
 // 템플릿 통합 A: 기본 템플릿은 쇼케이스 · 설명서 홍보 (Satisfying Build · Technical Showcase Light는 지웠다 — 옛 주소는 쇼케이스로)
 const SLUGS = ['cinematic-reveal', 'instructions-promo-light'];
-const NAMES = ['Cinematic Showcase', 'Instructions Promo Light'];
+const NAMES = ['Cinematic Showcase', 'Instructions Promo'];
 const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates/cinematic-reveal'];
 // 템플릿 여섯 개의 한국어 · 일본어 이름 (목록 순서 — 쇼케이스, 디렉터 셋, 설명서 홍보, 조립 미리보기)
 const LOCAL_NAMES = {
-  // 템플릿 통합 B: Hero Reveal · Detail Shorts · Gallery Walk = 모델 투어
-  ko: ['시네마틱 쇼케이스', '모델 투어', '간단 설명서 홍보', '조립 미리보기'],
-  ja: ['シネマティックショーケース', 'モデルツアー', 'シンプル説明書PR', '組み立てプレビュー'],
+  // 템플릿 통합 B · C: Hero Reveal · Detail Shorts · Gallery Walk = 모델 투어, Instructions Promo는 Light를 뺐다
+  ko: ['시네마틱 쇼케이스', '모델 투어', '설명서 홍보', '조립 미리보기'],
+  ja: ['シネマティックショーケース', 'モデルツアー', '説明書PR', '組み立てプレビュー'],
 };
 const TRADEMARK = {
   en: 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.',
@@ -90,11 +90,11 @@ export default {
       expect(await filters.getByRole('link', { name: 'Technical', exact: true }).count() === 0, 'the Technical chip is still there');
       await filters.getByRole('link', { name: 'All', exact: true }).click(); await a.waitForURL(/\/templates$/);
       await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 4);
-      const use = await href(a.getByRole('link', { name: 'Use template: Instructions Promo Light' }));
+      const use = await href(a.getByRole('link', { name: 'Use template: Instructions Promo' }));
       expect(use === `/signup?next=${encodeURIComponent('/studio/media/new?template=instructions-promo-light')}`, `Use template goes to ${use}`);
       // 주소로 바로 열어도 필터가 걸려 있다 (서버가 그린 첫 화면)
       await a.goto(`${base}/tools/media/templates?purpose=instructions`);
-      expect(await cards.count() === 1 && await cards.first().getByRole('heading').innerText() === 'Instructions Promo Light', 'opening ?purpose=instructions does not filter');
+      expect(await cards.count() === 1 && await cards.first().getByRole('heading').innerText() === 'Instructions Promo', 'opening ?purpose=instructions does not filter');
       await a.goto(`${base}/tools/media/templates`, { waitUntil: 'networkidle' });
       expect(await trademark(a, 'en'), 'the templates page has no LEGO trademark line');
       const desc = await description(a);

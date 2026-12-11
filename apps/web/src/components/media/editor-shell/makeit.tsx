@@ -2,8 +2,8 @@
 // 접히는 묶음 (템플릿 고유 묶음 — 쇼케이스는 Build — 가 맨 위, 그 아래 Words · Look · Sound · Format · Details) + 위의 모델 카드(+ 옛 프로젝트 안내) + 아래 Fine-tune 단추.
 // 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
 // 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setBuildFirst.
-import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type } from 'lucide-react';
-import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
@@ -62,6 +62,8 @@ export function MakeItYours({ sh }: { sh: Shell }) {
   const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
   const groups = GROUPS.filter((id) => (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
+  // 미리보기에서 끝 글의 "고치기" (템플릿 통합 C · TPL04): Words를 펼친다 — Closing line 칸이 포커스한다
+  useEffect(() => { if (sh.closingAsk && open !== 'words') setOpen('words'); }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   // 카메라 시점 편집 (D10 CAM02 · CAM03): 오른쪽 칸 전체가 Camera 편집 칸 (‹ 뒤로 · Done) — 스크롤 없이 컨트롤이 다 보이게
   if (sh.camEdit && sh.bounds) {
     const target = sh.camEdit;
@@ -205,7 +207,7 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
         {shown.dimensions && <SizeInput s={s} bounds={bounds} edit={(op, key) => edit(op, key, is('dimensions'))} />}
       </div>
       <ClosingLine sh={sh} />
-      <p className="lf-caption lf-mi-note">{t('These words change this video only. Your work page keeps its own name.')}</p>
+      <p className="lf-caption lf-mi-note" data-testid="mi-words-note"><Info size={16} aria-hidden />{t('These words change this video only. Click a line in the preview to edit, move or delete it.')}</p>
       <div>
         <Button size="sm" variant="ghost" leadingIcon={<Type size={14} />} onClick={() => { setMode('fine'); setTab('text'); }} data-testid="mi-add-words">{t('Add your own words in Fine-tune')}</Button>
       </div>

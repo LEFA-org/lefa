@@ -11,7 +11,10 @@ import {
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
 import { protectInfo, protectLast } from './media-scene/ending';
-export { closingLineState, endingLineOf, setEndingLine, type ClosingLineState } from './media-scene/closing-line';
+export {
+  addInstructionsLink, closingLineState, endingLineOf, hasInstructionsLink, instructionsLinkState, removeInstructionsLink, setEndingLine, setEndingLineShown,
+  type ClosingLineState, type InstructionsLinkState,
+} from './media-scene/closing-line';
 import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
 import type { TourOptions } from './media-scene/director';
 import type { DirectorSpot } from './media-scene/director-data';

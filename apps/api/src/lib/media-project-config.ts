@@ -12,7 +12,7 @@ type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank
 /** 목적(템플릿의 종류) → 템플릿 (기본 템플릿 + 빈 프로젝트). 템플릿 통합(A)으로 Satisfying Build · Technical Showcase Light는 쇼케이스로 합쳤다 — 옛 slug는 currentTemplate */
 export const TEMPLATES: Record<'showcase' | 'instructions' | 'blank', { slug: string; name: string }> = {
   showcase: { slug: 'cinematic_reveal', name: 'Cinematic Showcase' },
-  instructions: { slug: 'instructions_promo_light', name: 'Instructions Promo Light' },
+  instructions: { slug: 'instructions_promo_light', name: 'Instructions Promo' },
   blank: { slug: 'blank', name: 'Blank' },
 };
 /**

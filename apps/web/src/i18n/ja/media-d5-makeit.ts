@@ -4,7 +4,6 @@ import type { Catalog } from '..';
 export const mediaD5Makeit: Catalog = {
   'Make it yours': '自分仕様に',
   'Changes show in the preview right away.': '変更はプレビューにすぐ反映されます。',
-  'These words change this video only. Your work page keeps its own name.': 'これらの文言はこの動画にだけ使われます。作品ページの名前は変わりません。',
   'Add your own words in Fine-tune': '自由な文言は詳細エディターで追加',
   // 範囲 (背景スウォッチの下)
   'All scenes': '全シーン',

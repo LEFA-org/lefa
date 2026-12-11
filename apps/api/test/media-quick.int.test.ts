@@ -97,7 +97,7 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       expect(d.revision).toBe(3);
       expect(s.templateSlug).toBe('instructions-promo-light');
       expect(s.work.title).toBe('My own title');
-      expect(s.scenes.map((x) => x.name)).toEqual(['Cover', 'Facts', 'Where to get it']);
+      expect(s.scenes.map((x) => x.name)).toEqual(['Cover', 'Facts', 'Get the instructions']);
       expect(s.scenes[0]!.environment.background).toBe('warm_paper');
       // 개요의 revision도 같이 오른다 (이름 바꾸기와 같은 열)
       expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!.revision).toBe(3);

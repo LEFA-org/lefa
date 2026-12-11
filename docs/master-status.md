@@ -359,8 +359,17 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 모델 투어 | Done | Hero Reveal + Detail Shorts + Gallery Walk = Model Tour (slug `hero-reveal` 그대로). 배치는 모델로 고른다 — Compact(영웅 · 실루엣 · 클로즈업 · 반대쪽 · 엔딩) · Walk(실루엣 · 정면과 크기 · 클로즈업 · 반대면 · 넓게 · 엔딩, 발자국 ≥ 높이 · 500개 이상 — `TOUR_CONFIG` TBD). Compact 둘 = 예전 Hero Reveal, Walk 둘 = 예전 Gallery Walk 그대로 |
 | Tour 묶음 | Done | Make it yours 맨 위 (폰은 Template 화면의 Tour 줄 → 시트): Layout Auto · Compact · Walk, Close-ups 1~3(후보 수 · 영상 길이까지 — 10초는 글자 컷이 2초를 받도록 줄인다), 칸마다 썸네일 · 이름 · 부품 수 · auto/yours · Change(고르기 창: 썸네일 격자, 다른 칸이 쓴 것은 흐리게, Use the auto pick), Start with a close-up, Reset to auto. 고른 것은 예전 그대로 `direction.poi`, 고른 배치만 선택 필드 `direction.tourLayout`. 줄이기는 그 장면만 끈다(카메라 편집은 그대로), 배치 · 첫 컷 · 늘리기는 같은 템플릿으로 다시 만든다(글자 · 음악 · 스타일 · 정면 · 길이 그대로). Details의 "Detail spots" 줄은 Tour로 옮겼다 |
 | 옛 프로젝트 | Done | 별칭 detail-shorts · gallery-walk → hero-reveal. 저장된 장면 그대로 모델 투어로 열리고 안내 한 번(옛 이름), 저장하면 열이 `hero_reveal`로, 옛 주소 `/tools/media/templates/detail-shorts`는 301. 옛 레시피는 글자를 알아보는 데만 남아 템플릿을 바꿔도 제목이 둘이 되지 않는다. 마이그레이션 · 판 올림 없음 |
-| 테스트 | Done | `media-tour2.test.ts`(18) · `media-tour2.int.test.ts`(3), E2E 144-model-tour + 99 · 112 · 113 · 116 · 141 · 142 · 143 · 66 · 85 갱신 |
-| 남은 것 | 안 함 | Pace(TPL03에 없어 뺐다) · "고른 서브모델만 보이기"(숨김)는 하지 않음(클로즈업할 곳 고르기만) · 쓰지 않게 된 `quick/DetailSpots.tsx` 정리 |
+| 테스트 | Done | `media-tour2.test.ts`(21) · `media-tour2.int.test.ts`(3), E2E 144-model-tour + 99 · 112 · 113 · 116 · 141 · 142 · 143 · 66 · 85 갱신 |
+| 남은 것 | 안 함 | Pace(TPL03에 없어 뺐다) · "고른 서브모델만 보이기"(숨김)는 하지 않음(클로즈업할 곳 고르기만) |
+
+## Media Lab 템플릿 통합 C (2026-12-11) — 브랜치 `media-link` (Figma D11 TPL01 · TPL04 · TPL04b · TPLM03)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 이름 | Done | "Instructions Promo Light" → "Instructions Promo"(slug `instructions-promo-light` 그대로), 카드 한 줄 "Cover, facts, instructions link", 마지막 장면 "Get the instructions" |
+| 끝 글 = 보통 글 항목 | Done | Words › Closing line이 접히지 않는 목록 항목(이름 · `n / 80` · 스위치 · 칸). 스위치를 끄면 미리보기에서 지운 것과 같다(`setEndingLineShown` = `removeText`) |
+| Add my instructions link | Done | 칸에 "Instructions: <작품 주소>"(work.link — 공개한 내 작품만, 호스트는 설정). 쓴 글이 있으면 뒤에 붙인다. "Link added" + Remove the link. 비공개 · 샘플 · 올린 모델 · 사진만은 꺼지고 까닭. 새 저장값 없음(장면 JSON의 글자 하나) |
+| 미리보기에서 고치기 | Done | 끝 글을 누르면 도구 줄에 이름 · 고치기(Words 칸으로) · 위로 · 아래로(한 줄씩) · 원래 자리로 · 지우기. 폰은 Words 시트의 "This line in the video" 위로 · 아래로 · 지우기 |
 
 ## 테스트 기반 (0단계에서 바꾼 것)
 

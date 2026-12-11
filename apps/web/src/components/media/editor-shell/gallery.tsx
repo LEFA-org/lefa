@@ -13,7 +13,7 @@ import '@/styles/media-d5-gallery.css';
 /** 카드의 새 한 줄 (옛 tagline과 달라요 — 갤러리용. ko · ja는 media-d5-gallery 카탈로그) */
 const DESCS: Record<MediaTemplateSlug, string> = {
   'cinematic-reveal': 'Open, build, reveal.',
-  'instructions-promo-light': 'Your cover, the facts, and where to get it.',
+  'instructions-promo-light': 'Cover, facts, instructions link',
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
 };

@@ -45,7 +45,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const tplUrl = `${base}/studio/media/projects/${/projects\/([0-9a-f-]{36})/.exec(p.url())[1]}`;
     await p.goto(tplUrl); await h1(p).filter({ hasText: `E2E Car · Tpl ${RUN}` }).waitFor();
-    expect((await p.locator('dl.lf-mfacts').innerText()).includes('Instructions Promo Light'), '“Use template: Instructions Promo Light” did not make that template');
+    expect((await p.locator('dl.lf-mfacts').innerText()).includes('Instructions Promo'), '“Use template: Instructions Promo” did not make that template');
     await p.getByRole('button', { name: 'Delete' }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
     await p.waitForURL(/\/studio\/media$/);

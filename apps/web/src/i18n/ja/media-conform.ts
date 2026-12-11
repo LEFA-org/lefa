@@ -3,12 +3,7 @@ import type { Catalog } from '..';
 
 export const mediaConform: Catalog = {
   // Words › Closing line
-  'Work address': '作品のアドレス',
   'Nothing shown': '表示なし',
-  'The last line of the ending card. Empty shows your work’s address.': 'エンディングカードの最後の行です。空のままなら作品のアドレスが入ります。',
-  'The last line of the ending card. Empty shows no line.': 'エンディングカードの最後の行です。空のままなら締めの一言は出ません。',
-  'Empty, so the ending shows the work’s address: {address}. Public works only.': '空のままなら、エンディングに作品のアドレス（{address}）が入ります。公開している作品のみです。',
-  'This work is private, so no address is shown. Leave it empty for no closing line, or type your own.': '非公開の作品なので、アドレスは表示されません。空のままなら締めの一言は出ません。自分で入力することもできます。',
   'Left empty, the ending has no closing line.': '空のままなら、エンディングに締めの一言は出ません。',
   'This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.': 'このテンプレートにはエンディングカードがないため、締めの一言もありません。「{template}」など、エンディングのあるテンプレートを選んでください。',
   'Fits the safe zone in 1 line.': 'セーフゾーン内に1行で収まります。',
@@ -19,9 +14,6 @@ export const mediaConform: Catalog = {
   'Runs outside the safe zone. Shorten it, or move the text in Fine-tune.': 'セーフゾーンの外にあります。締めの一言を短くするか、「細かく調整」で文字を移動してください。',
   '1 character too many. Shorten it to {max} or fewer.': '1文字多いです。{max}文字以内に短くしてください。',
   '{n} characters too many. Shorten it to {max} or fewer.': '{n}文字多いです。{max}文字以内に短くしてください。',
-  'Use the address': '作品のアドレスを使う',
-  'Clear this line': 'この行を消す',
-  'Clears this line': 'この行が消えます',
   // Quick セーフゾーン表示
   'Top {pct}%': '上{pct}%',
   'Bottom {pct}%': '下{pct}%',

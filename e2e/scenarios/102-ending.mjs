@@ -60,12 +60,8 @@ export default {
       if ((await g.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid="mi-words-toggle"]').click();
       return g;
     };
-    /** Closing line 줄은 설명서 홍보가 아닌 템플릿에서는 접혀 있다 (설계 ED18) — 펼친다 */
-    const openClosing = async (page = p) => {
-      const g = await unfoldWords(page); const t = g.getByTestId('mi-closing-toggle');
-      if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
-      return g.getByTestId('mi-closing-line');
-    };
+    /** Closing line은 Words 목록의 보통 글 항목 (템플릿 통합 C · TPL04 — 접히지 않는다) */
+    const openClosing = async (page = p) => (await unfoldWords(page)).getByTestId('mi-closing-line');
     const count = (page = p) => page.getByTestId('mi-closing-count').innerText();
     /** Build 묶음 (쇼케이스 "Build the model first" 스위치가 그 안에 있다 — Make it yours 맨 위) — 기억한 펼침이 있으면 그대로 */
     const unfoldBuild = async (page = p) => {
@@ -131,16 +127,14 @@ export default {
 
     // 2b. 엔딩 문구: 재생 헤드가 처음에 있어도(엔딩 밖) 쓰는 대로 미리보기에 보이고, 주소 줄을 대신하고, 9:16 글자가 모두 안전영역(위 270 · 아래 1248 px) 안에 있다. 비우면 주소 줄이 돌아온다
     const CLOSING = 'Instructions at my shop';
-    // 설계 ED18: 접힌 줄은 "Work address"(공개 작품이 비었을 때 보이는 것)와 한 줄 설명을 보이고, 눌러서 펼친다. 펼치면 카운터 "0 / 80"
-    const wg = await unfoldWords(); const ctoggle = wg.getByTestId('mi-closing-toggle');
-    if ((await ctoggle.getAttribute('aria-expanded')) === 'true') await ctoggle.click();
-    expect((await wg.getByTestId('mi-closing').innerText()).includes('Work address') && (await wg.getByTestId('mi-closing').innerText()).includes('Empty shows your work’s address.'), `the collapsed Closing line row reads: ${await wg.getByTestId('mi-closing').innerText()}`);
-    expect(await wg.getByTestId('mi-closing-line').count() === 0, 'the collapsed Closing line row still shows the box');
+    // 템플릿 통합 C (TPL04b "Empty · public work"): 보통 글 항목 — 스위치는 켜져 있고 카운터 "0 / 80", 자리 표시는 엔딩이 보일 것 "View on Lefa · <주소>"
+    const wg = await unfoldWords();
+    expect(await wg.getByTestId('mi-closing-switch').isChecked(), 'for a public work the Closing line switch should be on, but it is off');
     const closing = await openClosing();
     expect(await closing.isVisible(), 'no Closing line box in Words');
     expect((await count()) === '0 / 80', `the empty counter reads ${await count()}`);
-    expect((await closing.getAttribute('placeholder')) === tall.address, `the empty public work's placeholder is ${await closing.getAttribute('placeholder')}, not the address ${tall.address}`);
-    expect(/^Empty, so the ending shows the work’s address: .+\. Public works only\.$/.test(await p.getByTestId('mi-closing-msg').innerText()), `the empty public message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    expect((await closing.getAttribute('placeholder')) === `View on Lefa · ${tall.address}`, `the empty public work's placeholder is ${await closing.getAttribute('placeholder')}, not the address ${tall.address}`);
+    expect((await p.getByTestId('mi-closing-msg').innerText()) === 'Empty, so the video ends with “View on Lefa” and your work’s address. Public works only.', `the empty public message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
     await seek(p, 0);
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
     await closing.fill(CLOSING);
@@ -312,6 +306,9 @@ export default {
 
     // 7. 작품을 비공개로 내리면 주소 줄이 사라진다 (이름 · 만든 이는 그대로). 다시 공개하면 돌아온다
     const workUrl = `${base}/studio/projects/${workId}?tab=publish`;
+    // 공개일 때 설명서 링크를 넣어 둔다 — 공개를 내리면 그 주소는 더는 열리지 않는다 (리뷰: 끝 글에 남은 옛 주소를 알린다)
+    await openQuick(); await (await openClosing()).fill(''); await p.getByTestId('mi-closing-link').click(); await saved(p);
+    expect(await (await openClosing()).inputValue() === `Instructions: ${tall.address}`, 'Add my instructions link did not fill the work address');
     const pick = (group, name) => p.getByRole('radiogroup', { name: group }).locator('label.ult-choice').filter({ has: p.getByRole('radio', { name, exact: true }) }).click();
     await p.goto(workUrl);
     await p.getByRole('radiogroup', { name: 'Who can see it' }).waitFor({ timeout: 10000 });
@@ -322,11 +319,20 @@ export default {
       const e = await ending(p);
       const all = e.texts.map((t) => t.text.replace(/\n/g, ' '));
       expect(!all.some((x) => x.startsWith('View on Lefa')), `the address line is still there after unpublishing: ${all.join(' | ')}`);
+      // 끝 글에 남은 옛 주소: 경고 한 줄 + Remove the link (점검에도 같은 판정 — 막지 않는다)
+      await openClosing();
+      const stale = p.getByTestId('mi-closing-stale'); await stale.waitFor();
+      expect((await stale.innerText()).includes('The link in your closing line no longer opens a public page.'), `the stale link warning reads ${await stale.innerText()}`);
+      await shot(p, 'closing-stale');
+      await axe(p, 'dark quick closing line, stale link');
+      await p.getByTestId('mi-closing-stale-remove').click(); await saved(p);
+      await stale.waitFor({ state: 'detached' });
       // 비공개 작품(ED20 "Empty · private work"): 자리 표시는 "Nothing shown", 안내는 "주소를 보이지 않는다"
       const pc = await openClosing();
       expect((await pc.getAttribute('placeholder')) === 'Nothing shown' && (await count()) === '0 / 80', `private: placeholder ${await pc.getAttribute('placeholder')}, counter ${await count()}`);
       const pmsg = await p.getByTestId('mi-closing-msg').innerText();
-      expect(pmsg.startsWith('This work is private, so no address is shown.') && !pmsg.includes('Public works only'), `private message: ${pmsg}`);
+      expect(pmsg === 'This work is private, so it has no page address to link. Publish it first, or type your own link.', `private message: ${pmsg}`);
+      expect(await p.getByTestId('mi-closing-link').isDisabled(), 'Add my instructions link is enabled for a private work');
       await shot(p, 'closing-private');
       await axe(p, 'dark quick closing line, private work');
       expect(all.includes(tall.name) && all.includes(tall.by), `the name or creator went missing after unpublishing: ${all.join(' | ')}`);
@@ -361,9 +367,8 @@ export default {
     expect(target >= 44, `the build switch is ${target}px tall on the phone`);
     await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
     const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor(); await settle(m);
-    const ctog = wsheet.getByTestId('mi-closing-toggle'); const tbox = await ctog.boundingBox();
-    expect(tbox.height >= 44, `the Closing line header is ${tbox.height}px tall on the phone`);
-    await ctog.click();
+    const tbox = await wsheet.locator('.lf-mi-closing__head .ult-choice').boundingBox();
+    expect(tbox.height >= 44, `the Closing line switch is ${tbox.height}px tall on the phone`);
     const cbox = await wsheet.getByTestId('mi-closing-line').boundingBox();
     expect(cbox.height >= 44, `the Closing line box is ${cbox.height}px tall on the phone`);
     expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the Words sheet scrolls sideways on the phone');

@@ -8,7 +8,7 @@ import {
 describe('media-scene templates', () => {
   it('lists the templates in the gallery order (template merge A · B — TPL01) and the two director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.map((t) => [t.slug, t.name])).toEqual([
-      ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['instructions-promo-light', 'Instructions Promo Light'], ['assembly-preview', 'Assembly Preview'],
+      ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['instructions-promo-light', 'Instructions Promo'], ['assembly-preview', 'Assembly Preview'],
     ]);
     expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
@@ -98,7 +98,7 @@ describe('media-scene templates', () => {
     expect(r.snapshot.work).toBe(mine.work);
     expect(r.snapshot.assets).toEqual(mine.assets);
     expect(r.snapshot.durationFrames).toBe(mine.durationFrames);
-    expect(r.snapshot.scenes.map((s) => s.name)).toEqual(['Cover', 'Facts', 'Where to get it']);
+    expect(r.snapshot.scenes.map((s) => s.name)).toEqual(['Cover', 'Facts', 'Get the instructions']);
     expect(r.snapshot.scenes[1]!.assetRefs).toEqual(['m']);
     expect(r.snapshot.templateSlug).toBe('instructions-promo-light');
     expect(r.kept).toEqual(['text', 'music', 'assets', 'work-info', 'aspect', 'length']);

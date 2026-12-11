@@ -125,7 +125,7 @@ await (await group(p)).getByRole('button', { name: /^Playful Build/ }).click();
 
     // 6. 템플릿을 바꿔도 스타일은 남는다 (결정 1 — 바로 적용)
     await p.getByTestId('tpl-card-instructions-promo-light').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' }).waitFor();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).waitFor();
     await preview(p).and(p.locator('[data-template="instructions-promo-light"]')).waitFor();
     await styleIs(p, 'cinematic-diorama');
     expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is warm_paper)`);
