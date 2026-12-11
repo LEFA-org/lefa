@@ -52,7 +52,9 @@ export function moveTextTo(s: ProjectSnapshot, clipId: string, aspect: MediaAspe
   const at = locate(s, clipId); if (!at) return { ok: false, reason: 'not-found' };
   if (at.track.locked || at.clip.locked) return { ok: false, reason: 'locked' };
   if (at.clip.type !== 'text' || !at.clip.box) return { ok: false, reason: 'out-of-range' };
-  const marked = at.clip.moved ? s : { ...s, tracks: s.tracks.map((t) => (t !== at.track ? t : { ...t, clips: t.clips.map((c) => (c === at.clip ? { ...c, moved: true } : c)) })) };
+  // 프로젝트 비율에서 옮기면 다른 비율에 남아 있던 자리(비율을 오가며 남긴 boxes)는 버린다 — 다른 비율도 새 자리에서 다시 놓인다
+  const mark = (c: Clip): Clip => { if (aspect !== s.aspect) return { ...c, moved: true }; const { boxes: _b, ...rest } = c; void _b; return { ...rest, moved: true }; };
+  const marked = { ...s, tracks: s.tracks.map((t) => (t !== at.track ? t : { ...t, clips: t.clips.map((c) => (c === at.clip ? mark(c) : c)) })) };
   return setAspectBox(marked, clipId, aspect, clampBoxOnScreen(box));
 }
 

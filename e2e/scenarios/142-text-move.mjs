@@ -88,10 +88,16 @@ export default {
 
     // 4. 비율 1:1 → 9:16 · 스타일 · 다시 열기 뒤에도 그 자리
     const ratio = p.getByRole('radiogroup', { name: 'Aspect ratio' });
-    await ratio.getByRole('radio', { name: '1:1' }).click(); await saved(p);
+    // 16:9 · 1:1: 9:16 아래 띠에 둔 제목은 그 비율에서도 안전영역 아래쪽 (모델 위 가운데로 올라오지 않는다) · 화면 안
+    for (const a of ['16:9', '1:1']) {
+      await ratio.getByRole('radio', { name: a }).click(); await saved(p); await toTitle(p);
+      const [, zy, , zh] = (await preview(p).getAttribute('data-safe-box')).split(',').map(Number); const c = (await centre(p)).y;
+      expect(c > zy + zh / 2 && c < 1, `in ${a} the moved title is at ${c.toFixed(3)} (safe zone ${zy.toFixed(3)}–${(zy + zh).toFixed(3)})`);
+      await shot(p, `aspect-${a.replace(':', 'x')}`);
+    }
     await ratio.getByRole('radio', { name: '9:16' }).click(); await saved(p);
     await toTitle(p);
-    expect(near((await centre(p)).y, low.y), `after 1:1 → 9:16 the title is at ${(await centre(p)).y.toFixed(3)}, not ${low.y.toFixed(3)}`);
+    expect(near((await centre(p)).y, low.y), `after 16:9 · 1:1 → 9:16 the title is at ${(await centre(p)).y.toFixed(3)}, not ${low.y.toFixed(3)}`);
     const look = p.locator('.lf-mi [data-testid="mi-look"]');
     if ((await look.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await look.locator('[data-testid$="-toggle"]').click();
     await look.locator('.ult-chip[data-style="premium-product"]').first().click();

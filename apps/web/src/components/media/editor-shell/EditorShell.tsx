@@ -20,7 +20,7 @@ import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { releaseThumbModels } from '@/lib/media/thumbs';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
-import { setAspect } from '@api/lib/media-quick';
+import { restoreRemovedText, setAspect } from '@api/lib/media-quick';
 import { applyQualityFix } from '@api/lib/media-scene/quality';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-scene';
@@ -118,6 +118,7 @@ export function EditorShell({ d }: { d: ShellData }) {
 export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
   const { t, s, play, mode, files, title, onModel } = sh;
   const { toast } = useToast();
+  const now = useRef(s); now.current = s;
   if (mode === 'template') {
     // 안전영역은 9:16에서만 (ED26: 다른 비율은 단추가 꺼지고 말풍선이 "The safe zone is for 9:16 videos.") — 오버레이 · 경고 · 단추가 모두 이 한 판단을 따른다
     const vertical = s.aspect === '9:16'; const zoneOn = sh.safeAll && vertical;
@@ -142,7 +143,9 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
           frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={corner} credit={sh.p.model?.credit ?? null}
           onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))}
           // 글자 고르기 · 옮기기 · 지우기 (슬라이스 TM) — 같은 되돌리기 이력. 지우면 "Text removed · Undo"
-          textEdit={{ apply: sh.ed.apply, onRemoved: (off) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success', action: { label: t('Undo'), onClick: () => sh.ed.undo() } }) }} />
+          textEdit={{ apply: sh.ed.apply, onRemoved: ({ off, before, after }) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success',
+            // 지운 뒤 다른 편집이 있었으면 이력 한 단계 되돌리기가 그 편집을 지운다 — 그때는 지운 글자만 다시 넣는다
+            action: { label: t('Undo'), onClick: () => { if (now.current === after) sh.ed.undo(); else if (!sh.ed.apply((x) => restoreRemovedText(x, before, after)).ok) toast({ title: t('Couldn’t bring that text back. Use Undo at the top.'), tone: 'info' }); } } }) }} />
       </div>
     );
   }

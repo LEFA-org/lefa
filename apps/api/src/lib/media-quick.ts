@@ -158,17 +158,35 @@ function belowText(s: ProjectSnapshot, clip: Clip, bounds: Bounds | null): Box {
   return box.y + box.h <= z.y + z.h + 1e-9 ? box : clip.box!;
 }
 /**
- * 미리보기에서 고른 글자 지우기 (슬라이스 TM): 작품 정보 글자(이름 · 만든 이 · 부품 수 · 크기)는 Words의 스위치를 끈 것과 같다(setShown — 다시 켜면 돌아온다),
- * 직접 쓴 글자 · 엔딩 문구 · 주소 줄 · 그 밖은 그 클립만 뺀다 (되돌리기 한 단계). 잠긴 것은 거절
+ * 미리보기에서 고른 글자 지우기 (슬라이스 TM): 고른 클립 하나만 뺀다 (되돌리기 한 단계). 작품 정보 글자(이름 · 만든 이 · 부품 수 · 크기)가 그 바인딩의
+ * 마지막 하나였으면 Words의 스위치를 끈 것과 같다(setShown — off로 알린다, 다시 켜면 돌아온다). 잠긴 것은 거절
  */
 export function removeText(s: ProjectSnapshot, clipId: string): OpResult & { off?: QuickBinding } {
   const t = s.tracks.find((x) => x.type === 'text' && x.clips.some((c) => c.id === clipId)); const c = t?.clips.find((x) => x.id === clipId);
   if (!t || !c) return { ok: false, reason: 'not-found' };
   if (t.locked || c.locked) return { ok: false, reason: 'locked' };
   const b = c.text?.binding;
-  if (b && (QUICK_BINDINGS as readonly string[]).includes(b)) { const r = setShown(s, b as QuickBinding, false); return r.ok ? { ...r, off: b as QuickBinding } : r; }
+  const last = !!b && (QUICK_BINDINGS as readonly string[]).includes(b) && s.tracks.every((x) => x.type !== 'text' || x.clips.every((y) => y === c || y.text?.binding !== b));
+  if (last) { const r = setShown(s, b as QuickBinding, false); return r.ok ? { ...r, off: b as QuickBinding } : r; }
   const r = removeClip(s, clipId);
   return r.ok ? ok(fitEndingLink(r.snapshot)) : r;
+}
+
+/**
+ * 지운 글자 되돌리기 (토스트의 Undo): 지운 뒤(after)에 다른 편집이 있었으면 이력 한 단계를 되돌리면 그 편집이 사라진다 — 지금 스냅샷(now)에
+ * 지우기 전(before)에만 있던 글자 클립을 그 줄로 다시 넣는다 (줄이 없으면 그 줄째로). 겹쳐서 못 넣으면 거절. 주소 줄 자리는 맞춘다
+ */
+export function restoreRemovedText(now: ProjectSnapshot, before: ProjectSnapshot, after: ProjectSnapshot): OpResult {
+  const ids = (x: ProjectSnapshot) => new Set(x.tracks.flatMap((t) => t.clips.map((c) => c.id)));
+  const kept = ids(after); const has = ids(now);
+  let cur = now;
+  for (const t of before.tracks) for (const c of t.clips) {
+    if (t.type !== 'text' || kept.has(c.id) || has.has(c.id)) continue;
+    const own = cur.tracks.find((x) => x.id === t.id);
+    if (!own) { cur = { ...cur, tracks: [...cur.tracks, { ...t, clips: [c] }] }; continue; }
+    const r = addClip(cur, own.id, c); if (!r.ok) return r; cur = r.snapshot;
+  }
+  return ok(cur === now ? now : fitEndingLink(cur));
 }
 
 /** 엔딩의 작품 이름이 생기거나 없어지면 주소 줄 자리를 맞춘다 (계획 3.5 — 겹치지 않게) */

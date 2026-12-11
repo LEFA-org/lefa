@@ -235,17 +235,17 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         </Section>
         <Section id={id('place')} title={t('Place')}>
           <Row id={id('position')} label={t('Position')}>
-            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (v) patch({ box: placeBox(a, box, v), moved: true }); }} data-testid="text-position">
+            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (v) patch({ box: placeBox(a, box, v) }); }} data-testid="text-position">
               {!place && <option value="">{t('Where you put it')}</option>}
               {TEXT_PLACES.map((p) => <option key={p} value={p}>{t(PLACE_LABEL[p])}</option>)}
             </NativeSelect>
           </Row>
           <Row id={id('x')} label={t('From the left')}>
-            <NumberField id={id('x')} value={box.x * 100} min={0} max={100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-x"
+            <NumberField id={id('x')} value={box.x * 100} min={-(1 - TEXT_EDIT_CONFIG.keepOnScreen) * box.w * 100} max={(1 - TEXT_EDIT_CONFIG.keepOnScreen * box.w) * 100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-x"
               onCommit={(n) => patch({ box: moveTextBox(a, box, n / 100, box.y), moved: true }, 'x')} />
           </Row>
           <Row id={id('y')} label={t('From the top')}>
-            <NumberField id={id('y')} value={box.y * 100} min={0} max={100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-y"
+            <NumberField id={id('y')} value={box.y * 100} min={-(1 - TEXT_EDIT_CONFIG.keepOnScreen) * box.h * 100} max={(1 - TEXT_EDIT_CONFIG.keepOnScreen * box.h) * 100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-y"
               onCommit={(n) => patch({ box: moveTextBox(a, box, box.x, n / 100), moved: true }, 'y')} />
           </Row>
           <Row id={id('lines')} label={t('Lines')}>

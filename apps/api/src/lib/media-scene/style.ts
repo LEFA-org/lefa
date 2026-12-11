@@ -15,7 +15,7 @@ import {
 import { SLOT_STYLE, endingFrames, findTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { safeZoneRect } from './text';
-import { lineHeightFrac } from './text-edit';
+import { boxLines, clampBoxOnScreen, lineHeightFrac } from './text-edit';
 
 export { STYLE_SLUGS, type StyleSlug };
 export type MediaStyle = { slug: StyleSlug; name: string; description: string };
@@ -192,7 +192,12 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
     const clips = t.clips.map((c) => {
       if (c.locked) return c;
       let x = c;
-      if (slot && c.textStyle && (placedBy(c, s.aspect, slot, cur.text) || placedBy(c, s.aspect, slot, SLOT_STYLE))) {
+      if (slot && c.moved && c.box && c.textStyle && [cur.text, SLOT_STYLE].some((r) => c.textStyle!.size === r[slot].size && c.textStyle!.weight === r[slot].weight)) {
+        // 사람이 옮긴 템플릿 글자: 자리(x · y)는 그대로, 크기 · 굵기와 높이(줄 수 × 새 줄 높이)만 새 스타일 것으로 — 화면 안에만
+        const r = next.text[slot];
+        const lines = slot === 'title' ? titleSlotLines(s.aspect, titleTextOf(s, c), r) : boxLines(s.aspect, c.box, c.textStyle.size);
+        x = { ...c, textStyle: { ...c.textStyle, size: r.size, weight: r.weight }, box: clampBoxOnScreen({ ...c.box, h: lineHeightFrac(s.aspect, r.size) * lines }) };
+      } else if (slot && c.textStyle && (placedBy(c, s.aspect, slot, cur.text) || placedBy(c, s.aspect, slot, SLOT_STYLE))) {
         const r = next.text[slot];
         // 제목 자리: 새 크기에서 한 줄 · 두 줄을 다시 잰다 (결정 7)
         const lines = slot === 'title' ? titleSlotLines(s.aspect, titleTextOf(s, c), r) : 1;
@@ -210,6 +215,10 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
   const tracks = restyled.map((t) => {
     if (t.id !== CTA_TRACK || t.locked) return t;
     const clips = t.clips.map((c) => {
+      // 사람이 옮긴 주소 줄 · 엔딩 문구: 자리는 그대로, 크기 · 굵기 · 높이만
+      if (!c.locked && c.moved && c.box && c.textStyle && [cur.text, SLOT_STYLE].some((r) => c.textStyle!.size === r.sub.size && c.textStyle!.weight === r.sub.weight)) {
+        return { ...c, textStyle: { ...c.textStyle, size: next.text.sub.size, weight: next.text.sub.weight }, box: clampBoxOnScreen({ ...c.box, h: lineHeightFrac(s.aspect, next.text.sub.size) * boxLines(s.aspect, c.box, c.textStyle.size) }) };
+      }
       const above = !c.locked && c.textStyle ? linkPlacedBy(c, s.aspect, cur.text) ?? linkPlacedBy(c, s.aspect, SLOT_STYLE) : null;
       return above && c.textStyle ? { ...c, textStyle: { ...c.textStyle, size: next.text.sub.size, weight: next.text.sub.weight }, box: linkBox(s.aspect, above, next.text, above === 'title' ? endLines : 1) } : c;
     });

@@ -1,12 +1,12 @@
 // 슬라이스 TM: 글자를 자유롭게 옮기고 지우기 — 안전영역은 안내일 뿐. 옮긴 글자(Clip.moved)는 템플릿 · 비율 · 스타일 · 불러오기 · 엔딩 맞춤이 다시 놓지 않는다 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
 import { TEXT_EDIT_CONFIG } from '../src/lib/media-editor-text-config';
-import { previewTemplateSwitch, removeText, setAspect, setShown, setWork, shownBindings } from '../src/lib/media-quick';
+import { previewTemplateSwitch, removeText, restoreRemovedText, setAspect, setShown, setWork, shownBindings } from '../src/lib/media-quick';
 import { buildProjectFromTemplate, evaluate, safeZoneEdges, safeZoneRect, validateSnapshot, type Box, type Clip, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
 import { migrateLegacyZone } from '../src/lib/media-scene/legacy-zone';
-import { runQualityCheck } from '../src/lib/media-scene/quality';
+import { applyQualityFix, fixAllQuality, runQualityCheck } from '../src/lib/media-scene/quality';
 import { applyStyle } from '../src/lib/media-scene/style';
-import { clampBoxOnScreen } from '../src/lib/media-scene/text-edit';
+import { boxLines, clampBoxOnScreen, lineHeightFrac } from '../src/lib/media-scene/text-edit';
 import { moveTextTo, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
 
 const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: [], title: 'Steampunk Elephant', creator: 'FOXduFutur', partCount: 812 }).snapshot;
@@ -44,9 +44,13 @@ describe('moving text (guide only)', () => {
     const far = take(moveTextTo(s, t.id, s.aspect, lowBox(t)));
     const nudged = take(moveTextTo(s, t.id, s.aspect, { ...t.box!, x: t.box!.x + 0.01 }));
     for (const m of [far, nudged]) {
-      const want = clip(m, t.id)!.box;
-      close(clip(take(applyStyle(m, 'cinematic-diorama')), t.id)!.box, want);
-      close(clip(take(setWork(m, { title: 'A much longer name that needs two lines in the title slot' })), t.id)!.box, want);
+      const want = clip(m, t.id)!.box!;
+      // 스타일: 자리(x · y)는 그대로, 크기 · 높이는 새 스타일 것 / 긴 이름: 자리는 그대로, 높이만 두 줄
+      const styled = clip(take(applyStyle(m, 'cinematic-diorama')), t.id)!;
+      expect(styled.box!.x).toBeCloseTo(want.x, 9); expect(styled.box!.y).toBeCloseTo(want.y, 9); expect(styled.moved).toBe(true);
+      expect(styled.box!.h).toBeCloseTo(lineHeightFrac('9:16', styled.textStyle!.size) * boxLines('9:16', want, t.textStyle!.size), 9);
+      const named = clip(take(setWork(m, { title: 'A much longer name that needs two lines in the title slot' })), t.id)!.box!;
+      expect(named.y).toBeCloseTo(want.y, 9); expect(named.h).toBeCloseTo(want.h * 2, 9);
       close(clip(migrateLegacyZone(m), t.id)!.box, want);
       // 저장 · 불러오기 (JSON) 뒤에도 표시가 남는다
       const back = validateSnapshot(JSON.parse(JSON.stringify(m)));
@@ -63,13 +67,17 @@ describe('moving text (guide only)', () => {
     const wide = take(setAspect(m, '16:9'));
     const w = clip(wide, t.id)!;
     expect(w.moved).toBe(true); expect(safeZoneEdges('16:9', w.box!)).toContain('bottom');
-    // 화면에서 같은 비율 자리 (9:16의 아래 띠는 16:9에서도 아래 — 화면 밖으로 밀려나지 않는다)
-    const was = clip(m, t.id)!.box!; expect(w.box!.y + w.box!.h / 2).toBeCloseTo(was.y + was.h / 2, 6); expect(w.box!.y + w.box!.h).toBeLessThanOrEqual(1);
+    // 9:16 아래 띠(안전영역 아래 ~ 화면 끝)의 같은 비율 자리 — 16:9에서도 안전영역 아래, 화면 안
+    const z = safeZoneRect('16:9'); expect(w.box!.y + w.box!.h).toBeGreaterThan(z.y + z.h); expect(w.box!.y + w.box!.h).toBeLessThanOrEqual(1 + 1e-9);
     close(w.boxes!['9:16']!, clip(m, t.id)!.box);
     expect(validateSnapshot(wide).ok).toBe(true);
     const back = take(setAspect(wide, '9:16'));
     close(clip(back, t.id)!.box, clip(m, t.id)!.box);
     expect(clip(back, t.id)!.boxes?.['9:16']).toBeUndefined();
+    // 오간 뒤 다시 옮기면 다른 비율에 남은 자리를 버린다 — 16:9도 새 자리에서 다시 놓인다 (예전 자리로 가지 않는다)
+    const again = take(moveTextTo(back, t.id, '9:16', { ...t.box!, y: t.box!.y - 0.01 }));
+    expect(clip(again, t.id)!.boxes).toBeUndefined();
+    expect(safeZoneEdges('16:9', clip(take(setAspect(again, '16:9')), t.id)!.box!)).toEqual([]);
     // 옮기지 않은 글자는 여전히 새 안전영역 안으로
     const other = clips(wide).filter((c) => c.type === 'text' && c.box && !c.moved);
     expect(other.length).toBeGreaterThan(0);
@@ -93,6 +101,22 @@ describe('moving text (guide only)', () => {
     const m = take(moveTextTo(s, t.id, s.aspect, lowBox(t)));
     const item = runQualityCheck({ snapshot: m, aspect: m.aspect, bounds: null }).items.find((i) => i.id === `text_safe_zone:${t.id}`);
     expect(item).toMatchObject({ severity: 'advice', fix: { kind: 'clamp_text', clipId: t.id } });
+    // "모두 고치기"는 일부러 밖에 둔 글자를 밀지 않고, 항목별 Fix(Move up)는 민다
+    close(clip(fixAllQuality({ snapshot: m, aspect: m.aspect, bounds: null }).snapshot, t.id)!.box, clip(m, t.id)!.box);
+    expect(safeZoneEdges('9:16', clip(take(applyQualityFix(m, item!.fix!, { aspect: m.aspect, bounds: null })), t.id)!.box!)).toEqual([]);
+  });
+});
+
+describe('moved text inside the safe zone keeps the 9:16 layout in other shapes', () => {
+  it('a 9:16 title nudged 1% up still sits in the lower half of the safe zone in 16:9 and 1:1 (not over the model)', () => {
+    const s = base(); const t = firstTitle(s);
+    const m = take(moveTextTo(s, t.id, s.aspect, { ...t.box!, y: t.box!.y - 0.01 }));
+    for (const a of ['16:9', '1:1'] as const) {
+      const b = clip(take(setAspect(m, a)), t.id)!.box!; const z = safeZoneRect(a);
+      expect(b.y + b.h / 2, a).toBeGreaterThan(z.y + z.h / 2); expect(safeZoneEdges(a, b), a).toEqual([]);
+      // 옮기지 않은 것과 거의 같은 자리
+      expect(Math.abs(b.y - clip(take(setAspect(s, a)), t.id)!.box!.y), a).toBeLessThan(0.05);
+    }
   });
 });
 
@@ -123,9 +147,12 @@ describe('back to its place', () => {
 });
 
 describe('removing text', () => {
-  it('a bound title turns off like the Words switch and comes back when turned on', () => {
+  it('a bound title removes only the picked clip; the last one turns off like the Words switch and comes back when turned on', () => {
     const s = base(); const t = firstTitle(s);
-    const r = removeText(s, t.id);
+    const one = removeText(s, t.id);
+    expect(one.ok && !('off' in one && one.off)).toBe(true);
+    expect(clip(take(one), t.id)).toBeNull(); expect(shownBindings(take(one)).title).toBe(true);
+    const r = removeText(take(one), firstTitle(take(one)).id);
     expect(r).toMatchObject({ ok: true, off: 'title' });
     const off = take(r);
     expect(clips(off).some((c) => c.text?.binding === 'title')).toBe(false); expect(shownBindings(off).title).toBe(false);
@@ -156,5 +183,16 @@ describe('finding the text under a click', () => {
     const own: Clip = { ...t, id: 'own-top', text: { binding: 'custom', content: 'On top' } };
     const top = { ...s, tracks: [...s.tracks, { id: 'track-top', type: 'text' as const, name: 'Top', zIndex: 99, locked: false, hidden: false, clips: [own] }] };
     expect(textClipAt(top, frame, b.x + 0.01, b.y + b.h / 2)).toBe('own-top');
+  });
+});
+
+describe('Undo from the remove toast', () => {
+  it('puts back only the removed text when something else changed after the removal', () => {
+    const s = base(); const t = firstTitle(s);
+    const after = take(removeText(s, t.id));
+    const later = take(setWork(after, { creator: 'Someone else' }));
+    const back = take(restoreRemovedText(later, s, after));
+    expect(clip(back, t.id)).not.toBeNull(); expect(back.work.creator).toBe('Someone else');
+    expect(take(restoreRemovedText(back, s, after))).toBe(back);
   });
 });

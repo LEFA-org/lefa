@@ -10,4 +10,6 @@ export const mediaTextMove: Catalog = {
   'Turn it on again in Words.': '문구에서 다시 켤 수 있어요.',
   'Only a guide. You can leave text here.': '안내일 뿐이에요. 글자를 여기에 둬도 돼요.',
   'Click text in the preview to move or remove it.': '미리보기의 글자를 눌러 옮기거나 지울 수 있어요.',
+  'Couldn’t remove that text.': '글자를 지우지 못했어요. 다시 해 주세요.',
+  'Couldn’t bring that text back. Use Undo at the top.': '글자를 되돌리지 못했어요. 위의 되돌리기를 써 주세요.',
 };

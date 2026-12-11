@@ -4,10 +4,10 @@
 // 높이는 줄 수 × 새 비율의 줄 높이 (글자 크기는 짧은 변 기준이라 비율마다 화면 비율이 다르다). 같이 보이던 글자의 위아래 순서는 지키고 겹치지 않게 —
 // 다 들어가지 않으면 안전영역 안에 두는 것이 먼저다 (글자가 안전영역 밖으로 나가는 일은 없다).
 // 스냅샷 v2: 사람이 그 비율에서 옮긴 자리(Clip.boxes[비율])가 있으면 다시 놓지 않고 그 자리를 쓴다 — 편집기 미리보기 · 내보내기 · 점검이 모두 reflowSnapshot 하나로 본다
-// 사람이 끌어 옮긴 글자(Clip.moved): 같은 비율 자리로만 옮기고 안전영역 안으로 밀지 않는다 (안전영역은 안내 — 화면 밖으로만 사라지지 않게). 위아래 순서 맞추기에도 넣지 않는다
+// 사람이 끌어 옮긴 글자(Clip.moved): 위아래 순서 맞추기에 넣지 않는다. 안전영역 안이면 같은 규칙, 밖에 둔 글자는 안으로 밀지 않는다 (안전영역은 안내 — 화면 밖으로만 사라지지 않게)
 import type { OpResult } from './ops';
 import { titleLinesIn } from './title-slot';
-import { safeZoneRect } from './text';
+import { safeZoneRect, textOutsideSafeZone } from './text';
 import { boxLines, clampBoxOnScreen, lineHeightFrac } from './text-edit';
 import type { AspectBoxes, Box, Clip, MediaAspect, ProjectSnapshot } from './schema';
 
@@ -25,7 +25,10 @@ export function mapBox(box: Box, from: MediaAspect, to: MediaAspect): Box {
 /** lines = 새 비율에서 필요한 줄 수를 이미 알 때 (제목 자리 — 옛 비율의 줄 수가 아니라 새 비율에서 잰 것) */
 export type ReflowItem = { id: string; box: Box; size: number; startFrame: number; durationFrames: number; lines?: number };
 
-/** 글자 상자 하나의 새 자리 (순서 맞추기 전) — 새 안전영역 안. free = 사람이 옮긴 글자: 화면에서 같은 비율 자리(안전영역 밖이면 밖), 화면 안에만 */
+/**
+ * 글자 상자 하나의 새 자리 (순서 맞추기 전) — 새 안전영역 안. free = 사람이 안전영역 밖에 둔 글자: 넘은 쪽은 그 바깥 띠(안전영역 가장자리 ~ 화면 끝)의
+ * 같은 비율 자리, 넘지 않은 쪽은 안전영역 기준 자리 그대로 — 안전영역 안으로 밀지 않고 화면 안에만 남긴다 (9:16 아래 띠의 글자는 1:1 · 16:9에서도 안전영역 아래)
+ */
 export function reflowTextBox(box: Box, size: number, from: MediaAspect, to: MediaAspect, lines?: number, free = false): Box {
   if (from === to) return box;
   const a = safeZoneRect(from), b = safeZoneRect(to);
@@ -36,9 +39,17 @@ export function reflowTextBox(box: Box, size: number, from: MediaAspect, to: Med
   const y = Math.abs(top - bottom) < e ? b.y + ((box.y + box.h / 2 - a.y) / a.h) * b.h - h / 2
     : top < bottom ? b.y + top * b.h
     : b.y + b.h - bottom * b.h - h;
-  // 사람이 옮긴 글자: 화면에서 같은 비율 자리 (가운데 기준 — 안전영역 기준으로 늘리면 9:16 아래 띠가 1:1에서 화면 밖이 된다)
-  if (free) return clampBoxOnScreen({ x: box.x + box.w / 2 - w / 2, y: box.y + box.h / 2 - h / 2, w, h });
-  return clampInto(b, { x: cx - w / 2, y, w, h });
+  if (!free) return clampInto(b, { x: cx - w / 2, y, w, h });
+  /** 바깥 띠 안의 비율 (띠가 없으면 0 — 가장자리에) */
+  const band = (d: number, m: number) => (m > e ? d / m : 0);
+  const aB = a.y + a.h, bB = b.y + b.h, aR = a.x + a.w, bR = b.x + b.w;
+  const fy = box.y + box.h > aB + e ? bB + band(box.y + box.h - aB, 1 - aB) * (1 - bB) - h
+    : box.y < a.y - e ? b.y - band(a.y - box.y, a.y) * b.y
+    : y;
+  const fx = box.x + box.w > aR + e ? bR + band(box.x + box.w - aR, 1 - aR) * (1 - bR) - w
+    : box.x < a.x - e ? b.x - band(a.x - box.x, a.x) * b.x
+    : cx - w / 2;
+  return clampBoxOnScreen({ x: fx, y: fy, w, h });
 }
 
 const clampInto = (z: Box, x: Box): Box => ({
@@ -94,7 +105,8 @@ export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnap
   const texts: (ReflowItem & { clip: Clip })[] = [];
   const free = new Map<Clip, Box>();
   for (const t of s.tracks) if (t.type === 'text') for (const c of t.clips) if (c.box && !c.boxes?.[to]) {
-    if (c.moved) { free.set(c, reflowTextBox(c.box, c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE, s.aspect, to, undefined, true)); continue; }
+    // 옮긴 글자: 위아래 순서 맞추기에서 뺀다. 안전영역 안이면 안전영역 기준 자리(위 · 아래 · 가운데 기준 — 9:16의 비대칭을 지킨다), 밖이면 밖 그대로
+    if (c.moved) { free.set(c, reflowTextBox(c.box, c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE, s.aspect, to, undefined, textOutsideSafeZone(s.aspect, c.box))); continue; }
     const lines = titleLinesIn(s, c, to);
     texts.push({ id: c.id, box: c.box, size: c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE, startFrame: c.startFrame, durationFrames: c.durationFrames, clip: c, ...(lines !== null ? { lines } : {}) });
   }

@@ -4,7 +4,7 @@
 // 폰: 탭으로 고르고, 고른 글자만 끌기(touch-action: none) — 고르지 않은 글자 위에서는 화면이 그대로 스크롤된다
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
-import { IconButton, Tooltip } from '@/ui';
+import { IconButton, Tooltip, useToast } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { removeText } from '@api/lib/media-quick';
@@ -17,16 +17,16 @@ export type QuickTextEditProps = {
   /** 편집 하나 (되돌리기 이력 — 같은 key는 한 단계로) */
   apply: (op: (s: ProjectSnapshot) => OpResult, key?: string) => OpResult;
   /** 지운 뒤 (껍데기가 "Text removed · Undo" 토스트를 띄운다). off = 작품 정보 글자를 끈 것 */
-  onRemoved: (off: boolean) => void;
+  onRemoved: (r: { off: boolean; before: ProjectSnapshot; after: ProjectSnapshot }) => void;
 };
 type Drag = { id: string; x0: number; y0: number; box: Box; key: string; moved: boolean };
 
 export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, onRemoved }: QuickTextEditProps & { snapshot: ProjectSnapshot; frame: number; overlays: OverlayState[]; box: Size; ctx: EvalContext }) {
-  const t = useT();
+  const t = useT(); const { toast } = useToast();
   const [sel, setSel] = useState<string | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const texts = overlays.filter((o) => o.kind === 'text' && o.box && o.text);
+  const texts = overlays.filter((o) => o.kind === 'text' && o.box && o.text && o.opacity > 0);
   const picked = texts.find((o) => o.clipId === sel) ?? null;
   const clipOf = (id: string) => s.tracks.flatMap((tr) => tr.clips).find((c) => c.id === id) ?? null;
 
@@ -65,9 +65,9 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
   const remove = (id: string) => {
     let off = false;
     const r = apply((x) => { const q = removeText(x, id); off = !!(q.ok && q.off); return q; });
-    if (!r.ok) return;
+    if (!r.ok) { toast({ title: t('Couldn’t remove that text.'), tone: 'danger' }); return; }
     setSel(null); layer.current?.focus();
-    onRemoved(off);
+    onRemoved({ off, before: s, after: r.snapshot });
   };
   // 되돌리면 "원래 자리로"가 흐려져 포커스를 잃는다 — 고른 글자로 돌려준다 (Esc · 화살표가 계속 된다)
   const reset = (id: string) => { if (apply((x) => resetTextPosition(x, id)).ok) layer.current?.querySelector<HTMLElement>(`[data-clip="${CSS.escape(id)}"]`)?.focus(); };
@@ -103,12 +103,12 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
             aria-label={t('Text: {text}', { text: o.text ?? '' })} aria-pressed={on} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Delete Escape"
             style={{ left: pct(o.box!.x), width: pct(o.box!.w), top: (o.box!.y + o.box!.h / 2) * box.height, height: Math.max(MIN_TARGET, o.box!.h * box.height), ['--lf-mtm-h' as string]: `${o.box!.h * box.height}px` }}
             onPointerDown={(e) => down(e, o)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={(e) => key(e, o.clipId)}
-            onClick={() => setSel(o.clipId)} />
+            onClick={(e) => { if (e.detail === 0) setSel(o.clipId); }} />
         );
       })}
       {picked && bar && (
         <div className="lf-mtm__bar" role="toolbar" aria-label={t('Text tools')} style={{ top: bar.top, left: bar.left }} data-testid="quick-text-tools"
-          onKeyDown={(e) => key(e, picked.clipId)}>
+          onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Delete' || e.key === 'Backspace') key(e, picked.clipId); }}>
           <Tooltip content={t('Back to its place')}>
             <IconButton size="lg" variant="ghost" aria-label={t('Back to its place')} icon={<RotateCcw size={18} />} disabled={!moved} onClick={() => reset(picked.clipId)} data-testid="quick-text-reset" />
           </Tooltip>
