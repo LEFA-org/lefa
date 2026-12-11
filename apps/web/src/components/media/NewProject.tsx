@@ -38,9 +38,15 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 
 export function NewProject({ works, samples, brands = [], tour = false }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[]; tour?: boolean }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
-  // 만들기 둘러보기 1~2단계: 처음 연 사람에게 한 번만 저절로 (로더의 tour), 위 오른쪽 ?로 다시
-  const [touring, setTouring] = useState(false);
-  useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 만들기 둘러보기 1~2단계: 처음 연 사람에게 한 번만 저절로 (로더의 tour), 위 오른쪽 ?로 다시. 둘러보기가 화면을 옮기고 이름을 채우므로 시작 때의 모습을 기억했다 닫을 때 돌려 놓는다
+  const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
+  const beforeTour = useRef<{ step: 1 | 2; title: string } | null>(null);
+  const startTour = (kind: 'auto' | 'replay') => { beforeTour.current = { step, title }; setTouring(kind); };
+  useEffect(() => { if (tour) startTour('auto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const endTour = () => {
+    const b = beforeTour.current; beforeTour.current = null; setTouring(null);
+    if (b) { setStep(b.step); if (!touched.current) setTitle(b.title); }
+  };
   const usable = works.filter((w) => w.model !== 'none' || w.photos > 0);
   // 샘플이 없으면 샘플 카드를 숨긴다. 쓸 수 있는 작품도 샘플도 없으면 사진과 동영상으로 시작한다 (첫걸음 안내를 함께)
   const nothing = usable.length === 0 && samples.length === 0;
@@ -117,9 +123,9 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
     <div className="lf-stack lf-mnew lf-mwiz">
       <div className="lf-row lf-row--between">
         <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
-        <Tooltip content={t('Replay the tour')}><IconButton variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={18} />} onClick={() => setTouring(true)} data-testid="tour-replay" /></Tooltip>
+        <Tooltip content={t('Replay the tour')}><IconButton variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={18} />} onClick={() => startTour('replay')} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>
       </div>
-      <WizardTour open={touring} onClose={() => setTouring(false)} goStep={(n) => { if (n === 1 || ready1) goStep(n); }} />
+      <WizardTour open={touring !== null} auto={touring === 'auto'} ready={ready1} onClose={endTour} goStep={goStep} />
       <ol className="lf-mwiz__steps" aria-label={t('Steps')}>
         {steps.map(([n, l]) => <li key={n} aria-current={step === n ? 'step' : undefined} data-done={step > n || undefined}><span aria-hidden>{step > n ? <Check size={12} /> : n}</span>{t(l)}</li>)}
       </ol>

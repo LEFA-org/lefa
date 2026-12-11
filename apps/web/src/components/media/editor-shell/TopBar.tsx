@@ -53,7 +53,7 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   const redo = <Tooltip content={t('Redo')}><IconButton size="md" variant="ghost" aria-label={t('Redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" icon={<Redo2 size={phone ? 20 : 16} />} onClick={ed.redo} disabled={!ed.canRedo} /></Tooltip>;
 
   // ? (EDT13): 둘러보기를 다시 본다 — 언제나 있고 일을 막지 않는다
-  const tour = <Tooltip content={t('Replay the tour · {n} steps', { n: mediaTourLength(phone) })}><IconButton size="md" variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={phone ? 20 : 16} />} onClick={onTour} data-testid="tour-replay" /></Tooltip>;
+  const tour = <Tooltip content={t('Replay the tour · {n} steps', { n: mediaTourLength(phone) })}><IconButton size="md" variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={phone ? 20 : 16} />} onClick={onTour} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>;
 
   if (phone) return (
     <header className="lf-ed5-top lf-mle-top" data-phone="">

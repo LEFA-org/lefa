@@ -33,6 +33,8 @@ export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, t
   const t = useT(); const id = useId();
   const [i, setI] = useState(0); const [box, setBox] = useState<Box | null>(null);
   const card = useRef<HTMLDivElement>(null); const back = useRef<HTMLElement | null>(null);
+  const [cardH, setCardH] = useState(0); // 휴대폰 시트가 위로 갈 때 대상을 가리지 않게 카드 높이를 안다
+  useLayoutEffect(() => { const h = card.current?.offsetHeight ?? 0; if (h !== cardH) setCardH(h); });
   const step = steps[i];
 
   // 열 때 어디에 있었는지 기억해 닫을 때 돌려준다. 카드로 포커스를 옮기는 아래 효과보다 먼저 돌아야 해서 layout 효과다
@@ -110,13 +112,14 @@ export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, t
     width: W, left: Math.min(Math.max(16, box.left + box.width / 2 - W / 2), vw - W - 16),
     ...(below ? { top: box.top + box.height + 12 } : { bottom: vh - box.top + 12 }),
   }) : { width: W, left: 16, top: 16 };
-  const sheetTop = !!box && box.top + box.height / 2 > vh / 2; // 휴대폰: 대상이 아래쪽이면 카드는 위로
+  const sheetTop = !!box && box.top + box.height / 2 > vh / 2; // 휴대폰: 대상이 아래쪽이면 카드는 위로 — 위 막대 아래(100px)에, 낮은 화면에서는 대상 위에 맞춰 더 올린다
+  const sheetStyle = tone && sheetTop && box ? { '--spot-top': `${Math.max(8, Math.min(100, box.top - cardH - 12))}px` } as React.CSSProperties : {};
 
   return createPortal(
     <div className="lf-spot" data-tone={tone} onKeyDown={onKey}>
       <div className="lf-spot__shield" aria-hidden />
       {box && <div className="lf-spot__hole" style={{ top: box.top, left: box.left, width: box.width, height: box.height }} aria-hidden />}
-      <div ref={card} className="lf-spot__card" data-at={sheetTop ? 'top' : undefined} style={style} role="dialog" aria-modal="true" aria-label={label} aria-describedby={`${id}-b`}>
+      <div ref={card} className="lf-spot__card" data-at={sheetTop ? 'top' : undefined} style={{ ...style, ...sheetStyle }} role="dialog" aria-modal="true" aria-label={label} aria-describedby={`${id}-b`}>
         <span className="lf-caption" aria-live="polite">{t('{n} of {total}', { n: (count?.offset ?? 0) + i + 1, total: count?.total ?? steps.length })}</span>
         <h2 className="lf-h2" style={{ fontSize: 16 }}>{step.title}</h2>
         <p id={`${id}-b`} className="lf-spot__body">{step.body}</p>

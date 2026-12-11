@@ -1,6 +1,6 @@
 // Media Lab 만들기 둘러보기의 단계표 (D9 EDT12): 단계 수 · 이어 세기 · 없는 단계 빼기 (순수 로직)
 import { describe, expect, it } from 'vitest';
-import { DESKTOP_TOUR, PHONE_TOUR, WIZARD_TOUR, WIZARD_TOUR_STEPS, liveSteps, tourCount } from '../../web/src/components/media/editor-shell/media-tour-steps';
+import { DESKTOP_TOUR, PHONE_TOUR, SETUP_FALLBACK_TARGET, WIZARD_TOUR, WIZARD_TOUR_STEPS, editorCount, liveSteps, tourCount, wizardTotal } from '../../web/src/components/media/editor-shell/media-tour-steps';
 
 describe('Media Lab create tour steps', () => {
   it('New project has 2 steps (Source below the four cards, Setup to the right of the form), so the editor part counts from 3', () => {
@@ -32,7 +32,16 @@ describe('Media Lab create tour steps', () => {
     expect(live.some((d) => d.id === 'details')).toBe(false);
     expect(tourCount(live.length)).toEqual({ offset: 2, total: 10 });
   });
-  it('without the New project steps the same editor steps count from 1 (a replay of only the editor part)', () => {
-    expect(tourCount(9, 0)).toEqual({ offset: 0, total: 9 });
+  it('the editor tour counts from 3 of 11 when it opens by itself after New project, and from 1 of 9 when ? replays it (phone: 3 of 7, 1 of 5)', () => {
+    expect(editorCount(true, DESKTOP_TOUR.length)).toEqual({ offset: 2, total: 11 });
+    expect(editorCount(false, DESKTOP_TOUR.length)).toEqual({ offset: 0, total: 9 });
+    expect(editorCount(true, PHONE_TOUR.length)).toEqual({ offset: 2, total: 7 });
+    expect(editorCount(false, PHONE_TOUR.length)).toEqual({ offset: 0, total: 5 });
+    expect(editorCount(false, 8)).toEqual({ offset: 0, total: 8 }); // 빠진 단계가 있어도 빈틈 없이
+  });
+  it('the New project tour is 11 steps long on a computer and 7 on a phone, and has a place to point at before a source is chosen', () => {
+    expect(wizardTotal(false)).toBe(11); expect(wizardTotal(true)).toBe(7);
+    expect(SETUP_FALLBACK_TARGET).toBe('.lf-mwiz__steps li:nth-child(2)'); // 단계 표시의 Setup — 소스를 고르기 전에도 있다
+    expect(WIZARD_TOUR[1]!.target).not.toBe(SETUP_FALLBACK_TARGET);
   });
 });

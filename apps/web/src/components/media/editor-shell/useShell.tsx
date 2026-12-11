@@ -16,6 +16,7 @@ import { useStylePick } from '@/components/media/StylePicker';
 import type { Loaded } from '@/lib/api';
 import { sendMediaEvent } from '@/lib/events';
 import { loadModelData } from '@/lib/media/model';
+import { usePhone } from '@/lib/media/use-phone';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
@@ -49,14 +50,6 @@ const OP_ERROR: Record<OpError, string> = {
   'clips-past-end': 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.', 'last-scene': 'A video needs at least one scene.',
 };
 export const reasonText = (t: T, r: OpError) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: SCENE_LIMITS.maxTotalSeconds, scenes: SCENE_LIMITS.maxScenes });
-
-/** 휴대폰 배치 (D5 EDM — SHELL_CONFIG.phoneMaxWidth 아래) */
-export function usePhone() {
-  const q = `(max-width: ${SHELL_CONFIG.phoneMaxWidth}px)`;
-  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
-  useEffect(() => { const m = matchMedia(q); const f = () => setPhone(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);
-  return phone;
-}
 
 /** 재생: 프레임은 정수, 시계로 맞춘다 (느린 기기에서도 길이가 같다). 끝에서 멈춘다 */
 function usePlayback(total: number, fps: number, initial: number) {

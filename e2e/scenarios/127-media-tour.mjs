@@ -3,6 +3,7 @@
 // axe(어두운 편집기 · 밝은 사이트 설정) → 휴대폰 390px: 5단계 시트 카드, 카드 단추 48px, 가로 스크롤 없음, 대상이 아래쪽이면 카드가 위로.
 // E2E_TOUR_AUTO=1이면 처음 편집기를 열 때 저절로 열리고 건너뛰면 다시 안 열린다 (꺼져 있으면 저절로는 안 열린다)
 import { AxeBuilder } from '@axe-core/playwright';
+import { finishWelcome } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -65,6 +66,9 @@ export default {
     await tour(p).getByRole('button', { name: 'Back' }).click(); await step(p, 1, 11, 'Start from your model'); // Back는 Source 화면으로 돌아간다
     await tour(p).getByRole('button', { name: 'Next' }).click(); await step(p, 2, 11, 'Name it and pick a shape');
     await tour(p).getByRole('button', { name: 'Got it' }).click(); await tour(p).waitFor({ state: 'detached' });
+    // 닫으면 시작 때의 화면(Source)으로 돌아온다 — 둘러보기가 옮겨 둔 Setup에 남겨 두지 않는다
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor({ timeout: 5000 });
+    expect(await p.getByLabel('Project name').count() === 0, 'the New project page stayed on Setup after the tour closed');
     if (auto) {
       await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(p); await p.waitForTimeout(2500);
       expect(!(await tour(p).count()), 'the New project tour opened again after Got it');
@@ -87,6 +91,7 @@ export default {
     if (auto) {
       await tour(p).waitFor({ timeout: 8000 });
       expect(await tour(p).getByRole('button', { name: 'Next' }).evaluate((el) => el === document.activeElement), 'the focus did not move into the tour card');
+      expect((await tour(p).innerText()).includes('3 of 11'), 'the editor tour that opens by itself after New project does not start at “3 of 11”');
       await tour(p).getByRole('button', { name: 'Skip tour' }).click(); await tour(p).waitFor({ state: 'detached' });
       await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor(); await p.waitForTimeout(2500);
       expect(!(await tour(p).count()), 'the tour opened again after it was skipped');
@@ -100,37 +105,37 @@ export default {
     await p.getByRole('tooltip').filter({ hasText: 'Replay the tour · 9 steps' }).waitFor({ timeout: 3000 });
     await p.mouse.move(700, 400);
     await replay(p).click(); await tour(p).waitFor({ timeout: 20000 });
-    await step(p, 3, 11, 'Pick a template'); await ringOn(p, '.lf-ed5-col--left', 'the templates column');
+    await step(p, 1, 9, 'Pick a template'); await ringOn(p, '.lf-ed5-col--left', 'the templates column');
     let c = await cardBox(p); let hole = await p.locator('.lf-spot__hole').boundingBox();
     expect(c.x >= hole.x + hole.width, 'the Templates card is not to the right of the column');
     expect(await tour(p).getByRole('button', { name: 'Back' }).count() === 0, 'Back shows on the first step');
     await shot(p, 'desk-1');
     await tour(p).getByRole('button', { name: 'Next' }).click();
-    await step(p, 4, 11, 'Your video, live'); await ringOn(p, '.lf-ed5-preview .lf-mq-preview__wrap', 'the preview');
+    await step(p, 2, 9, 'Your video, live'); await ringOn(p, '.lf-ed5-preview .lf-mq-preview__wrap', 'the preview');
     await tour(p).getByRole('button', { name: 'Next' }).click();
     // 오른쪽 패널 다섯 묶음: 링은 머리글, 카드는 왼쪽
     for (const [i, [name, tid]] of [['Words', 'mi-words'], ['Look', 'mi-look'], ['Sound', 'mi-sound'], ['Format', 'mi-format'], ['Details', 'mi-details']].entries()) {
-      await step(p, 5 + i, 11, name); await ringOn(p, `[data-testid="${tid}-toggle"]`, `the ${name} header`);
+      await step(p, 3 + i, 9, name); await ringOn(p, `[data-testid="${tid}-toggle"]`, `the ${name} header`);
       c = await cardBox(p); hole = await p.locator('.lf-spot__hole').boundingBox();
       expect(c.x + c.width <= hole.x + 1, `the ${name} card is not to the left of its header`);
       if (name === 'Words') await shot(p, 'desk-words');
       await tour(p).getByRole('button', { name: 'Next' }).click();
     }
-    await step(p, 10, 11, 'Need more control?'); await ringOn(p, '[data-testid="to-fine-tune"]', 'the Fine-tune button');
+    await step(p, 8, 9, 'Need more control?'); await ringOn(p, '[data-testid="to-fine-tune"]', 'the Fine-tune button');
     c = await cardBox(p); expect(c.y + c.height <= 982 && c.y >= 0, 'the Fine-tune card is off the screen');
     await tour(p).getByRole('button', { name: 'Next' }).click();
-    await step(p, 11, 11, 'Export'); await ringOn(p, '.lf-mle-scn-export', 'Export');
+    await step(p, 9, 9, 'Export'); await ringOn(p, '.lf-mle-scn-export', 'Export');
     c = await cardBox(p); hole = await p.locator('.lf-spot__hole').boundingBox(); const ex = await box(p, '.lf-mle-scn-export');
     expect(c.y >= hole.y + hole.height && Math.abs(c.x + c.width - (ex.x + ex.width)) <= 8, `the Export card is not below, on the right edge (${JSON.stringify(c)} vs ${JSON.stringify(ex)})`);
     expect(await tour(p).getByRole('button', { name: 'Done' }).count() === 1 && await tour(p).getByRole('button', { name: 'Next' }).count() === 0, 'the last button is not Done');
     await shot(p, 'desk-export');
     await axe(p, 'tour card on the dark editor');
     // 4. 키보드: ← 이전 · → 다음 · Tab은 카드 안 · Esc로 닫고 ?로 포커스가 돌아온다
-    await p.keyboard.press('ArrowLeft'); await step(p, 10, 11, 'Need more control?');
-    await p.keyboard.press('ArrowRight'); await step(p, 11, 11, 'Export');
+    await p.keyboard.press('ArrowLeft'); await step(p, 8, 9, 'Need more control?');
+    await p.keyboard.press('ArrowRight'); await step(p, 9, 9, 'Export');
     for (let i = 0; i < 6; i++) await p.keyboard.press('Tab');
     expect(await tour(p).evaluate((el) => el.contains(document.activeElement)), 'Tab moved the focus out of the tour card');
-    await tour(p).getByRole('button', { name: 'Back' }).click(); await step(p, 10, 11, 'Need more control?');
+    await tour(p).getByRole('button', { name: 'Back' }).click(); await step(p, 8, 9, 'Need more control?');
     await p.keyboard.press('Escape'); await tour(p).waitFor({ state: 'detached' });
     expect(await replay(p).evaluate((el) => el === document.activeElement), 'the focus did not return to the ? button');
     // 끝까지 가서 Done
@@ -141,8 +146,22 @@ export default {
     await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Fine-tune' }).click();
     await p.getByTestId('editor-preview').waitFor();
     await replay(p).click(); await tour(p).waitFor({ timeout: 20000 });
-    await step(p, 3, 11, 'Pick a template');
+    await step(p, 1, 9, 'Pick a template');
     expect(await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Template' }).getAttribute('aria-checked') === 'true', 'the tour did not move the editor to Template');
+    await p.keyboard.press('Escape'); await tour(p).waitFor({ state: 'detached' });
+    // 닫으면 처음 모드(Fine-tune)로 돌아간다 — 모드는 프로젝트에 기억되니 둘러보기가 남기고 가지 않는다
+    await p.waitForFunction(() => document.querySelector('[role=radiogroup][aria-label="Editor mode"] [role=radio][aria-checked=true]')?.textContent?.includes('Fine-tune'), null, { timeout: 8000 })
+      .catch(() => { throw new Error(`the editor did not go back to Fine-tune after the tour closed (${p.url()})`); });
+    expect(new URL(p.url()).searchParams.get('mode') === 'fine', `the address did not go back to ?mode=fine (${p.url()})`);
+    // 5b. 둘러보는 중에 창 폭이 휴대폰 경계를 넘으면(폰 회전) 폰 단계표로 처음부터 — 카드가 사라지지 않고, 닫은 뒤 ?도 먹는다
+    await replay(p).click(); await tour(p).waitFor({ timeout: 20000 });
+    await step(p, 1, 9, 'Pick a template'); await tour(p).getByRole('button', { name: 'Next' }).click(); await step(p, 2, 9, 'Your video, live');
+    await p.setViewportSize({ width: 390, height: 844 });
+    await step(p, 1, 5, 'Pick a template');
+    await p.keyboard.press('Escape'); await tour(p).waitFor({ state: 'detached' });
+    await p.setViewportSize({ width: 1440, height: 982 });
+    await replay(p).click(); await tour(p).waitFor({ timeout: 20000 });
+    await step(p, 1, 9, 'Pick a template');
     await p.keyboard.press('Escape'); await tour(p).waitFor({ state: 'detached' });
 
     // 6. 밝은 사이트 설정에서도 카드가 읽힌다 (편집기는 늘 어둡다)
@@ -152,7 +171,7 @@ export default {
     const l = ready(await light.newPage());
     await l.goto(`${project}/edit`); await h1(l).filter({ hasText: title }).waitFor(); await hydrated(l);
     await replay(l).click(); await tour(l).waitFor({ timeout: 20000 });
-    await step(l, 3, 11, 'Pick a template'); await axe(l, 'tour card with the light site theme');
+    await step(l, 1, 9, 'Pick a template'); await axe(l, 'tour card with the light site theme');
     const ring = await l.locator('.lf-spot__hole').evaluate((el) => getComputedStyle(el).outlineColor);
     expect(ring === 'rgb(245, 148, 92)', `the ring is ${ring}, not #F5945C`);
     await light.close();
@@ -165,7 +184,7 @@ export default {
     await replay(m).click(); await tour(m).waitFor({ timeout: 20000 }); // 무거운 3D 화면이 그려지는 동안 눌림이 늦게 먹을 수 있다
     const phoneSteps = [['Pick a template', 'top'], ['Your video, live', 'bottom'], ['Words, Look, Sound, Format', 'top'], ['Need more control?', 'bottom'], ['Export', 'bottom']];
     for (const [i, [name, at]] of phoneSteps.entries()) {
-      await step(m, i + 3, 7, name);
+      await step(m, i + 1, 5, name);
       const cb = await cardBox(m);
       expect(at === 'top' ? cb.y < 422 : cb.y + cb.height > 422, `the phone card for “${name}” is on the ${at === 'top' ? 'bottom' : 'top'}, not the ${at}`);
       const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -203,6 +222,50 @@ export default {
     await shot(w, 'phone-wizard-2');
     await tour(w).getByRole('button', { name: 'Got it' }).click(); await tour(w).waitFor({ state: 'detached' });
     await phone2.close();
+
+    // 7c. 건너뛰기 연동 (저절로 열렸을 때만): 새 프로젝트 둘러보기를 저절로 열어 Skip하면 편집기 몫도 건너뛴다. ?로 다시 보다 Skip하면 편집기 몫은 그대로 — 저절로 열 수 있는 모드에서만
+    if (auto) {
+      const restore = async (name) => { const r = await ctx.request.post(`${base}/api/rpc/settings/restoreHint`, { data: JSON.stringify({ json: [name] }), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } }); expect(r.ok(), `restoreHint ${name}: ${r.status()}`); };
+      const openNew = async () => { await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(p); };
+      await restore('media_wizard_tour'); await restore('media_tour');
+      await openNew(); await tour(p).waitFor({ timeout: 20000 });
+      await tour(p).getByRole('button', { name: 'Skip tour' }).click(); await tour(p).waitFor({ state: 'detached' });
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor(); await hydrated(p); await p.waitForTimeout(2500);
+      expect(!(await tour(p).count()), 'Skip on the New project tour that opened by itself did not skip the editor tour');
+      await restore('media_tour');
+      await openNew(); await p.waitForTimeout(2500);
+      expect(!(await tour(p).count()), 'the New project tour opened by itself again');
+      await replay(p).click(); await tour(p).waitFor({ timeout: 20000 });
+      await tour(p).getByRole('button', { name: 'Skip tour' }).click(); await tour(p).waitFor({ state: 'detached' });
+      await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor(); await hydrated(p);
+      await tour(p).waitFor({ timeout: 20000 }); // ?로 본 Skip은 편집기 첫 자동 열기를 없애지 않는다
+      await tour(p).getByRole('button', { name: 'Skip tour' }).click(); await tour(p).waitFor({ state: 'detached' });
+    }
+
+    // 7d. 처음 온 창작자(작품 없음): Studio 환영 창과 겹쳐 뜨지 않고, 소스를 아직 못 골라도 2단계가 "먼저 소스를 고르세요"로 보인다 (조용히 닫히지 않는다)
+    const fresh = await b.newContext({ viewport: { width: 1440, height: 982 } }); const f = ready(await fresh.newPage());
+    await f.goto(`${base}/signup`);
+    await f.fill('input[name=name]', 'Tour Newbie'); await f.fill('input[name=email]', `e2e-tour-new-${Date.now()}@lefa.local`); await f.fill('input[name=password]', 'testing-123');
+    await f.getByText('I agree to the Terms').click(); await f.click('button[type=submit]'); await finishWelcome(f); await f.waitForURL(/\/explore/);
+    await f.goto(`${base}/studio/media/new`); await h1(f).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(f);
+    if (auto) {
+      const studio = f.getByRole('dialog', { name: 'Welcome to Studio' });
+      await studio.waitFor({ timeout: 10000 });
+      expect(!(await tour(f).count()), 'the New project tour opened on top of the Studio welcome');
+      await studio.getByRole('button', { name: 'Skip tour' }).click(); await studio.waitFor({ state: 'detached' });
+      await f.goto(`${base}/studio/media/new`); await h1(f).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(f);
+      await tour(f).waitFor({ timeout: 20000 }); // Studio 둘러보기를 본 뒤에 연다
+    } else {
+      await replay(f).click(); await tour(f).waitFor({ timeout: 20000 });
+    }
+    await step(f, 1, 11, 'Start from your model');
+    await tour(f).getByRole('button', { name: 'Next' }).click();
+    await step(f, 2, 11, 'Name it and pick a shape');
+    expect((await tour(f).innerText()).includes('Pick a source first'), 'step 2 does not tell a new creator to pick a source first');
+    await ringOn(f, '.lf-mwiz__steps li:nth-child(2)', 'the Setup mark');
+    await tour(f).getByRole('button', { name: 'Got it' }).click(); await tour(f).waitFor({ state: 'detached' });
+    await h1(f).filter({ hasText: 'What do you want to start from?' }).waitFor({ timeout: 5000 });
+    await fresh.close();
 
     // 8. 정리: 지우기
     await p.goto(project); await h1(p).filter({ hasText: title }).waitFor();

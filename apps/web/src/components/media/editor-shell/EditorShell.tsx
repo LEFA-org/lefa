@@ -41,8 +41,8 @@ import '@/styles/media-d5-shell.css';
 export function EditorShell({ d }: { d: ShellData }) {
   const sh = useShell(d);
   const { s, ed, play, mode, phone, report } = sh;
-  const [touring, setTouring] = useState(false);
-  useEffect(() => { if (d.tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps — 처음 연 사람에게 한 번만 저절로 (로더의 tour)
+  const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
+  useEffect(() => { if (d.tour) setTouring('auto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps — 처음 연 사람에게 한 번만 저절로 (로더의 tour)
 
   // 편집기는 늘 어두운 테마다 (D5 ED00 — "라이트 없음"). 위에서 뜨는 대화상자 · 토스트 · 폰 시트(body로 뜬다)도 같이 어둡게.
   useEffect(() => {
@@ -87,7 +87,7 @@ export function EditorShell({ d }: { d: ShellData }) {
         <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined}>
           {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
           <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
-          <TopBar sh={sh} onTour={() => setTouring(true)} />
+          <TopBar sh={sh} onTour={() => setTouring('replay')} />
           {phone && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /><SaveBadge state={ed.state} t={sh.t} /></div>}
           <Banners sh={sh} />
           {phone ? <PhoneBody sh={sh} /> : (
@@ -103,7 +103,7 @@ export function EditorShell({ d }: { d: ShellData }) {
             </div>
           )}
           <Dialogs sh={sh} />
-          <MediaTour sh={sh} open={touring} onClose={() => setTouring(false)} />
+          <MediaTour sh={sh} open={touring !== null} auto={touring === 'auto'} onClose={() => setTouring(null)} />
         </div>
       </SceneViewContext.Provider>
     </ShellContext.Provider>

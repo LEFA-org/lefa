@@ -37,3 +37,11 @@ export const PHONE_TOUR: readonly TourDef[] = [
 export const liveSteps = (defs: readonly TourDef[], exists: (target: string) => boolean) => defs.filter((d) => exists(d.target));
 /** 이어 세는 번호: wizard만큼 앞에 더한 전체 안에서 몇 번째로 보이는지 */
 export const tourCount = (shown: number, wizard = WIZARD_TOUR_STEPS) => ({ offset: wizard, total: wizard + shown });
+/**
+ * 편집기 둘러보기의 번호. 새 프로젝트에서 이어져 저절로 열렸으면 앞의 두 단계 뒤라 "3 of 11"부터, ?로 다시 보면 편집기만이라 "1 of 9"부터 (폰은 3 of 7 · 1 of 5)
+ */
+export const editorCount = (auto: boolean, shown: number) => tourCount(shown, auto ? WIZARD_TOUR_STEPS : 0);
+/** 새 프로젝트 둘러보기의 전체 길이: 앞 두 단계 + 편집기 단계 (데스크톱 11 · 폰 7) */
+export const wizardTotal = (phone: boolean) => WIZARD_TOUR_STEPS + (phone ? PHONE_TOUR : DESKTOP_TOUR).length;
+/** 새 프로젝트에서 소스를 아직 고르지 않아 Setup 칸이 없을 때(처음 온 사람) 2단계가 비추는 곳: 단계 표시의 Setup */
+export const SETUP_FALLBACK_TARGET = '.lf-mwiz__steps li:nth-child(2)';

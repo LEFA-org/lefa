@@ -9,6 +9,7 @@ export const mediaTour: Catalog = {
   'Pick a work, a model file, photos or a sample. Your originals are never changed.': '作品、モデルファイル、写真、サンプルから選びます。元のデータは変更されません。',
   'Name it and pick a shape': '名前を付けて画面比率を選びます',
   '9:16 fits Reels, Shorts and TikTok. You can change the shape later.': '9:16はリール、ショート、TikTokに合います。画面比率はあとから変えられます。',
+  'Pick a source first, then you name it and pick a shape. 9:16 fits Reels, Shorts and TikTok.': 'まず開始元を選んでから、名前を付けて画面比率を選びます。9:16はリール、ショート、TikTokに合います。',
   'Pick a template': 'テンプレートを選びます',
   'Every card shows your own model. Choose one to start. You can switch any time.': 'どのカードにもあなたのモデルが表示されます。ひとつ選んで始めましょう。いつでも切り替えられます。',
   'Tap a card to start. Every one shows your own model. You can switch any time.': 'カードをタップして始めましょう。どのカードにもあなたのモデルが表示されます。いつでも切り替えられます。',

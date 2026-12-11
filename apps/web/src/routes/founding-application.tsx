@@ -132,7 +132,7 @@ function Approved({ d }: { d: Data }) {
         </section>
         <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-labelledby="fnd-part">
           <h2 id="fnd-part" className="lf-h2">{t('Your part')}</h2>
-          <div className="lf-row lf-row--between"><span className="lf-row" style={{ gap: 8, fontSize: 14 }}><Folder size={16} aria-hidden />{t('Works published since {date}', { date: a.decidedAt ? t.date(a.decidedAt) : '' })}</span><b>{t('{n} of {total}', { n: Math.min(a.published, FOUNDING.publishWorks), total: FOUNDING.publishWorks })}</b></div>
+          <div className="lf-row lf-row--between"><span className="lf-row" style={{ gap: 8, fontSize: 14 }}><Folder size={16} aria-hidden />{t('Works published since {date}', { date: a.decidedAt ? t.date(a.decidedAt) : '' })}</span><b>{t.ctx('{n} of {total}', 'count', { n: Math.min(a.published, FOUNDING.publishWorks), total: FOUNDING.publishWorks })}</b></div>
           <Progress value={Math.min(a.published, FOUNDING.publishWorks)} max={FOUNDING.publishWorks} label={t('Works published')} />
           {a.dueBy && <p className="lf-caption">{t('Due by {date}. Works you published before count too.', { date: t.date(a.dueBy, long) })}</p>}
         </section>

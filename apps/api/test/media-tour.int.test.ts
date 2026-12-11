@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
@@ -27,6 +27,7 @@ describe.skipIf(!url)('media lab create tour', () => {
     const res = await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
+  const loadNew = async (as: Who) => wire.decode<{ data?: any }>(await (await web(`/api/load/studio-media-new?${new URLSearchParams({ __p: JSON.stringify({}), __path: '/studio/media/new' })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
   const seen = async (id: string) => ((await db.select({ h: t.users.dismissedHints }).from(t.users).where(o.eq(t.users.id, id)))[0]?.h ?? []) as string[];
 
   beforeAll(async () => {
@@ -49,6 +50,8 @@ describe.skipIf(!url)('media lab create tour', () => {
     }
   });
   afterEach(() => { vi.unstubAllEnvs(); });
+  // 시험마다 두 계정의 안내 기록을 비운다 — 앞 시험의 상태에 기대지 않는다
+  beforeEach(async () => { for (const name of ['a', 'b'] as const) await db.update(t.users).set({ dismissedHints: [] }).where(o.eq(t.users.id, who[name].id)); });
 
   it('the editor loader says "open the tour" for someone who has not seen it, and the answer is per account', async () => {
     expect((await loadEdit(projects.a, who.a)).data.tour).toBe(true);
@@ -79,8 +82,6 @@ describe.skipIf(!url)('media lab create tour', () => {
     await rpc('settings', 'dismissHint', ['media_tour'], who.b);
     expect((await loadEdit(projects.b, who.b)).data.tour).toBe(false);
     expect(await seen(who.b.id)).toEqual(['studio_tour', 'work_tour', 'media_tour']);
-    // 아래 시험을 위해 이 계정의 기록을 비운다
-    await db.update(t.users).set({ dismissedHints: [] }).where(o.eq(t.users.id, who.b.id));
   });
 
   it('WORK_TOUR_AUTO=0 switches the automatic opening off (the ? button still replays)', async () => {
@@ -91,8 +92,8 @@ describe.skipIf(!url)('media lab create tour', () => {
   });
 
   it('New project has its own record (media_wizard_tour): the loader opens it once, per account, separate from the editor part', async () => {
-    const loadNew = async (as: Who) => wire.decode<{ data?: any }>(await (await web(`/api/load/studio-media-new?${new URLSearchParams({ __p: JSON.stringify({}), __path: '/studio/media/new' })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect((await loadNew(who.a)).data.wizard.tour).toBe(true); // 편집기 몫(media_tour)을 봤어도 새 프로젝트는 따로
+    await rpc('settings', 'dismissHint', ['media_tour'], who.a); // 편집기 몫을 봤어도 새 프로젝트는 따로
+    expect((await loadNew(who.a)).data.wizard.tour).toBe(true);
     expect((await rpc('settings', 'dismissHint', ['media_wizard_tour'], who.a)).data).toEqual({ ok: true });
     expect((await loadNew(who.a)).data.wizard.tour).toBe(false);
     expect((await loadNew(who.b)).data.wizard.tour).toBe(true); // 남의 계정은 그대로
@@ -102,8 +103,21 @@ describe.skipIf(!url)('media lab create tour', () => {
     expect((await loadEdit(projects.b, who.b)).data.tour).toBe(false);
     vi.stubEnv('WORK_TOUR_AUTO', '0');
     expect(await hints.showMediaTour(who.a.id, 'media_wizard_tour')).toBe(false);
-    await db.update(t.users).set({ dismissedHints: [] }).where(o.eq(t.users.id, who.a.id));
-    expect(await hints.showMediaTour(who.a.id, 'media_wizard_tour')).toBe(false); // 꺼짐은 기록과 무관
+  });
+
+  it('for a creator who has not seen the Studio tour yet, the New project tour waits until the Studio tour is done (they must not open together)', async () => {
+    // 공개한 작품이 없는 새 창작자: Studio 둘러보기가 저절로 열리는 사람
+    const [u] = await db.insert(t.users).values({ email: `mt-c-${stamp}@t.local`, passwordHash: 'x' }).returning();
+    await db.insert(t.profiles).values({ userId: u!.id, displayName: 'MT c', handle: `mt_c_${stamp}`.slice(0, 30) });
+    const cookie = randomBytes(24).toString('base64url');
+    await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+    const c: Who = { id: u!.id, cookie };
+    expect(await hints.showStudioTour(c.id)).toBe(true);
+    expect((await loadNew(c)).data.wizard.tour).toBe(false); // Studio 둘러보기가 먼저
+    await rpc('settings', 'dismissHint', ['studio_tour'], c);
+    expect((await loadNew(c)).data.wizard.tour).toBe(true); // 그것을 본 뒤에는 연다
+    // 이미 공개한 작품이 있는 사람은 Studio 둘러보기를 안 보니 바로 연다
+    expect((await loadNew(who.a)).data.wizard.tour).toBe(true);
   });
 
   it('someone else’s project is still a 404, tour or not', async () => {

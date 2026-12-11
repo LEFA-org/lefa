@@ -312,7 +312,7 @@ function WorkDetail({ d, w }: { d: Data; w: NonNullable<Data['work']> }) {
               <div><dt>{t('Opened the list')}</dt><dd>{t.num(k.partsOpened.n)}</dd></div>
               <div><dt>{t('Wanted List (XML)')}</dt><dd>{t.num(k.partsXml.n)}</dd></div>
               <div><dt>{t('CSV')}</dt><dd>{t.num(k.partsCsv.n)}</dd></div>
-              {w.check && <div><dt>{t('Lines that need a check')}</dt><dd>{t('{n} of {total}', { n: t.num(w.check.need), total: t.num(w.check.total) })}</dd></div>}
+              {w.check && <div><dt>{t('Lines that need a check')}</dt><dd>{t.ctx('{n} of {total}', 'count', { n: t.num(w.check.need), total: t.num(w.check.total) })}</dd></div>}
             </dl>
             {w.check && w.check.need > 0 && <p className="lf-caption">{t('Visitors see these lines as “Unconfirmed”. Check them so the list is easier to buy from.')}</p>}
             <p className="lf-caption">{t('An export isn’t a purchase. Visitors take the list to BrickLink or another store; Lefa can’t see what they buy.')}</p>
