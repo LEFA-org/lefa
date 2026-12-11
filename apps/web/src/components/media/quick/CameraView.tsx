@@ -34,14 +34,16 @@ export const angleText = (t: T, deg: number) => {
 };
 /** "20° above" · "5° below" · "level" */
 export const heightText = (t: T, deg: number) => { const a = Math.round(deg); return a === 0 ? t.ctx('level', 'camera height') : a > 0 ? t('{n}° above', { n: a }) : t('{n}° below', { n: -a }); };
+/** 디테일 이름 (없으면 디테일 칸 버튼과 같은 "Detail {n}") */
+const detailName = (t: T, d: { name: string | null; spot: number | null }) => d.name ?? (d.spot !== null ? t('Detail {n}', { n: d.spot + 1 }) : t('Detail spot'));
 const sideName = (t: T, side: CameraViewSide) => (side === 'start' ? t('Start view') : t('End view'));
 
 /** 시점 한 줄 설명 (그림 아래): Auto · whole model · Left · above · Large · Lorry · close · Set in Fine-tune */
 function viewLine(t: T, v: ViewRead, state: CameraCutState['state']): string {
   if (state === 'keyframes') return t('Set in Fine-tune');
   if (v.inside && v.custom) return t('Inside the model');
-  if (!v.custom) return v.detail ? t('Auto · {name}', { name: v.detail.name ?? t('Detail spot') }) : t('Auto · whole model');
-  if (v.detail) return t('{name} · close', { name: v.detail.name ?? t('Detail spot') });
+  if (!v.custom) return v.detail ? t('Auto · {name}', { name: detailName(t, v.detail) }) : t('Auto · whole model');
+  if (v.detail) return t('{name} · close', { name: detailName(t, v.detail) });
   const a = Math.round(v.angleDeg); const where = Math.abs(a) < 20 ? t.ctx('Front', 'camera side') : Math.abs(a) > 150 ? t.ctx('Back', 'camera side') : a < 0 ? t.ctx('Left', 'camera side') : t.ctx('Right', 'camera side');
   const h = v.heightDeg > 12 ? t.ctx('above', 'camera height') : v.heightDeg < -2 ? t.ctx('below', 'camera height') : t.ctx('level', 'camera height');
   const size = sizeChoiceOf(v.size);
@@ -129,7 +131,7 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
   const locked = st.state === 'keyframes';
   const err = st.state === 'error' ? st.problem : null;
   const errView = err === 'inside-model' ? (st.end.inside && st.end.custom ? 'end' : 'start') : null;
-  const spotName = (st.end.detail?.name ?? st.start.detail?.name) ?? t('Detail spot');
+  const spotName = st.end.detail ? detailName(t, st.end.detail) : st.start.detail ? detailName(t, st.start.detail) : t('Detail spot');
   const offSlot = err === 'spot-off' ? detailSlots(s).find((x) => x.chosen && !x.on && [st.start.detail?.key, st.end.detail?.key].includes(groupKey(x.chosen.targetIds))) ?? null : null;
   const H = C.smallHint;
   const tallFirst = st.start.fillH >= st.start.fillW;
@@ -258,7 +260,7 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
   const fps = s.fps; const from = Math.round((st.startFrame / fps) * 10) / 10; const to = Math.round(((st.startFrame + st.durationFrames) / fps) * 10) / 10;
   const slots = detailSlots(s).filter((x) => x.chosen && (x.on || groupKey(x.chosen.targetIds) === v.detail?.key));
   const sentence = v.inside ? t('Too close: the camera is inside the model.')
-    : v.detail ? t('Zoomed to {name} · the detail fills {w}% of the width and {h}% of the height.', { name: v.detail.name ?? t('Detail spot'), w: pct(v.fillW), h: pct(v.fillH) })
+    : v.detail ? t('Zoomed to {name} · the detail fills {w}% of the width and {h}% of the height.', { name: detailName(t, v.detail), w: pct(v.fillW), h: pct(v.fillH) })
       : choice ? t('{size} · the model fills {w}% of the width and {h}% of the height.', { size: t(SIZE_NAME[choice]), w: pct(v.fillW), h: pct(v.fillH) })
         : t('The model fills {w}% of the width and {h}% of the height.', { w: pct(v.fillW), h: pct(v.fillH) });
   const tab = (sd: CameraViewSide) => {
@@ -394,12 +396,11 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
   const sc = sortedScenes(s.scenes).find((x) => frame >= x.startFrame && frame < x.startFrame + x.durationFrames) ?? null;
   const editScene = target ? s.scenes.find((x) => x.id === target.sceneId) ?? null : null;
   const scene = editScene ?? sc;
-  const st = scene && bounds && scene.kind === 'model' && scene.cameraTrack.preset ? cameraCutState(s, scene.id, bounds) : null;
+  // 재생 중 · 폰(편집 아닐 때)은 아무것도 없다 — 끌기는 Edit camera에서만 (화면 스크롤과 다투지 않게), 재생 중에는 프레임마다 다시 구하지 않는다
+  const idle = !target && (playing || !!phone);
+  const sceneId = scene && scene.kind === 'model' && scene.cameraTrack.preset ? scene.id : null;
+  const st = useMemo(() => (!idle && sceneId && bounds ? cameraCutState(s, sceneId, bounds) : null), [idle, sceneId, s, bounds]);
   if (!st || !bounds) return null;
-  if (!target && (playing || phone)) {
-    // 폰은 보기만 (끌기는 Edit camera에서만 — 화면 스크롤과 다투지 않게)
-    return phone ? null : <ViewChips t={t} st={st} s={s} />;
-  }
   const locked = st.state === 'keyframes';
   const v: ViewRead | null = target ? (target.side === 'start' ? st.start : st.end) : null;
 
@@ -481,14 +482,14 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
       {handle && <span className="lf-mcv-stage__cam" data-bad={bad || undefined} style={{ left: `${handle.x * 100}%`, top: `${handle.y * 100}%` }} aria-hidden><CameraGlyph /></span>}
       <div className="lf-mcv-stage__chips" style={{ left: `${(z.x + 0.02) * 100}%`, top: `${(phone ? 0.02 : z.y * 0.45) * 100}%` }} aria-live="polite" data-testid="camera-chips">
         <span className="lf-mcv-pill" data-tone={bad ? 'warn' : 'edit'}><Pencil size={12} aria-hidden />{target.side === 'start' ? t('Editing start view') : t('Editing end view')}</span>
-        {v && phone && !bad ? <span className="lf-mcv-pill" data-testid="camera-fills"><Rotate3d size={12} aria-hidden />{[v.detail?.name, angleText(t, v.angleDeg), heightText(t, v.heightDeg), t('{n}%', { n: pct(v.fillW) })].filter(Boolean).join(' · ')}</span>
+        {v && phone && !bad ? <span className="lf-mcv-pill" data-testid="camera-fills"><Rotate3d size={12} aria-hidden />{[v.detail ? detailName(t, v.detail) : null, angleText(t, v.angleDeg), heightText(t, v.heightDeg), t('{n}%', { n: pct(v.fillW) })].filter(Boolean).join(' · ')}</span>
           : v && (bad ? <span className="lf-mcv-line">
           <span className="lf-mcv-pill" data-tone="warn"><TriangleAlert size={12} aria-hidden />{t('Inside the model')}</span>
           <span className="lf-mcv-pill"><Scan size={12} aria-hidden />{t('Size {n}%', { n: pct(v.size) })}</span>
         </span> : v.detail ? <span className="lf-mcv-line">
-          <span className="lf-mcv-pill"><Crosshair size={12} aria-hidden />{t('Detail · {name}', { name: v.detail.name ?? t('Detail spot') })}</span>
+          <span className="lf-mcv-pill"><Crosshair size={12} aria-hidden />{t('Detail · {name}', { name: detailName(t, v.detail) })}</span>
           <span className="lf-mcv-pill"><Rotate3d size={12} aria-hidden />{t('Angle {a}', { a: angleText(t, v.angleDeg) })}</span>
-          <span className="lf-mcv-pill" data-testid="camera-fills"><Scan size={12} aria-hidden />{t('{name} {n}% wide', { name: v.detail.name ?? t('Detail spot'), n: pct(v.fillW) })}</span>
+          <span className="lf-mcv-pill" data-testid="camera-fills"><Scan size={12} aria-hidden />{t('{name} {n}% wide', { name: detailName(t, v.detail), n: pct(v.fillW) })}</span>
         </span> : <span className="lf-mcv-line">
           <span className="lf-mcv-pill" data-testid="camera-angle-chip"><Rotate3d size={12} aria-hidden />{t('Angle {a}', { a: angleText(t, v.angleDeg) })}</span>
           <span className="lf-mcv-pill"><MoveV />{t('Height {h}', { h: heightText(t, v.heightDeg) })}</span>

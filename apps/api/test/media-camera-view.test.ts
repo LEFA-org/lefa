@@ -252,6 +252,18 @@ describe('camera view: Zoom to a detail and Needs a look', () => {
     expect(cameraCutState(whole, id, B)!.end.detail).toBeNull();
   });
 
+  it('the size buttons on a detail view stop before the camera would go inside the model; the read-out names the spot', () => {
+    const id = cut(s, 0).id; const key = slots[0]!.chosen!.targetIds.join(',');
+    const set = must(pickViewDetail(s, id, 'end', key, facts, B));
+    for (const which of ['large', 'fill'] as const) {
+      const big = must(setCameraView(set, id, 'end', { size: viewSizeFor(set, id, 'end', which, B) }, B));
+      const st = cameraCutState(big, id, B)!;
+      expect(st.end.inside).toBe(false); expect(st.problem).toBeNull();
+    }
+    const d = cameraCutState(set, id, B)!.end.detail!;
+    expect(d.spot).toBe(slots[0]!.spot);
+  });
+
   it('turning that spot off makes the cut “Needs a look” and it runs on Auto until fixed', () => {
     const id = cut(s, 0).id; const slot = slots[0]!; const key = slot.chosen!.targetIds.join(',');
     const set = must(pickViewDetail(s, id, 'end', key, facts, B));

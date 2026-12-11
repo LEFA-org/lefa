@@ -21,7 +21,8 @@ export type ViewRead = {
   custom: boolean;
   angleDeg: number; heightDeg: number; size: number; pan: [number, number];
   fillW: number; fillH: number;
-  detail: { key: string; name: string | null } | null;
+  /** spot = 디테일 칸 번호 (0부터 — 이름이 없을 때 "Detail {n}"), 칸에 없으면 null */
+  detail: { key: string; name: string | null; spot: number | null } | null;
   inside: boolean;
 };
 /** 컷 하나: auto = 둘 다 Auto, custom = 하나라도 사람이 정했다, error = 정한 것을 쓰지 못해 Auto로 돈다(problem), keyframes = Fine-tune 키프레임이 이긴다 (Quick은 건드리지 않는다) */
@@ -50,6 +51,7 @@ function context(s: ProjectSnapshot, sc: Scene, bounds: Bounds) {
   return { region, fov: steered.cameraTrack.options.fov, used, last, focus: steered.cameraTrack.preset === 'focus' ? steered.cameraTrack.options.focus ?? null : null };
 }
 
+const spotIndex = (s: ProjectSnapshot, targetIds: readonly string[]) => detailSlots(s).find((x) => x.chosen && groupKey(x.chosen.targetIds) === groupKey(targetIds))?.spot ?? null;
 const spotName = (s: ProjectSnapshot, targetIds: readonly string[]) => detailSlots(s).find((x) => x.chosen && groupKey(x.chosen.targetIds) === groupKey(targetIds))?.chosen?.name ?? null;
 
 /** 지금 그쪽 시점의 값 — 사람이 정했으면 그것, 아니면 Auto가 실제로 쓰는 자세에서 읽은 값 (편집을 시작할 때 이 값에서 출발한다) */
@@ -83,7 +85,7 @@ function read(s: ProjectSnapshot, sc: Scene, side: CameraViewSide, bounds: Bound
   const inside = pose.position.every((x, k) => x > bounds.min[k]! - 1 && x < bounds.max[k]! + 1);
   return {
     custom, angleDeg: v.angleDeg, heightDeg: v.heightDeg, size: v.size, pan: v.pan ?? [0, 0], fillW: o?.w ?? 0, fillH: o?.h ?? 0, inside,
-    detail: v.detail ? { key: groupKey(v.detail.focus.targetIds), name: v.detail.name ?? spotName(s, v.detail.focus.targetIds) } : null,
+    detail: v.detail ? { key: groupKey(v.detail.focus.targetIds), name: v.detail.name ?? spotName(s, v.detail.focus.targetIds), spot: spotIndex(s, v.detail.focus.targetIds) } : null,
   };
 }
 
