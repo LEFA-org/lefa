@@ -1,6 +1,6 @@
 // Media Lab v2 내보내기의 그리기 계산 (순수 — 웹 lib/media/scene-render가 캔버스에 옮긴다, 테스트는 여기서).
 // 장면 상태는 media-scene evaluate()가 정한다 — 이 파일은 "그 상태를 출력 픽셀로" 옮기는 숫자만: 출력 프레임 ↔ 프로젝트 프레임, 사진 채우기, 글자 상자, 전환 섞기, 줄 나누기
-import type { MediaAspect } from '../media-config';
+import { MEDIA_CONFIG, type MediaAspect } from '../media-config';
 import type { Box, ProjectSnapshot, TextStyle, TransitionType } from '../media-scene/schema';
 import { safeZoneRect } from '../media-scene/text';
 import type { Size } from '../media-layout';
@@ -43,12 +43,13 @@ export const textPx = (style: Pick<TextStyle, 'size'>, s: Size) => (style.size *
 export const LINE_HEIGHT = 1.3;
 
 /**
- * 샘플 모델의 원작자 표기 줄 (끌 수 없다): 안전영역 바로 아래, 왼쪽 맞춤 — 템플릿의 창작자 이름(둘째 줄 자리)이 안전영역 아래 끝에 있으니 그 밑 줄이 된다.
- * 글자 크기는 짧은 변 1080 기준 24px. y는 기준선(alphabetic)
+ * 샘플 모델의 원작자 표기 줄 (끌 수 없다): 안전영역 아래 끝 안쪽 띠(media-scene/credit creditBand)의 맨 아래 줄, 왼쪽 맞춤 — 안전영역 밖(릴스가 가리는 아래 35%)으로 나가지 않는다.
+ * 같은 때 보이는 글자는 띠 위로 올라간다 (evaluate의 credit). 글자 크기는 MEDIA_CONFIG.sample.creditBand.sizePx(짧은 변 1080 기준). y는 기준선(alphabetic)
  */
 export function creditLine(s: Size, aspect: MediaAspect): { x: number; y: number; px: number; maxWidth: number } {
-  const z = safeZoneRect(aspect); const u = Math.min(s.width, s.height) / 1080; const px = 24 * u;
-  return { x: z.x * s.width, y: (z.y + z.h) * s.height + 8 * u + px * 0.8, px, maxWidth: z.w * s.width };
+  const z = safeZoneRect(aspect); const u = Math.min(s.width, s.height) / 1080; const px = MEDIA_CONFIG.sample.creditBand.sizePx * u;
+  // 줄 상자(px × 1.3)가 안전영역 아래 끝에 닿고, 기준선은 그 안 아래쪽 (글자 내림이 아래 끝을 넘지 않게)
+  return { x: z.x * s.width, y: (z.y + z.h) * s.height - px * 0.3, px, maxWidth: z.w * s.width };
 }
 
 /**

@@ -12,7 +12,7 @@ import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { SLOT_STYLE, endingFrames, findTemplate, linkBox, readableOn, sceneFrames, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
+import { SLOT_STYLE, endingFrames, findTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { safeZoneRect } from './text';
 import { lineHeightFrac } from './text-edit';
@@ -86,8 +86,7 @@ function placedBy(c: Clip, aspect: MediaAspect, slot: Slot, text: TextRule): boo
 function linkPlacedBy(c: Clip, aspect: MediaAspect, text: TextRule): 'title' | 'sub' | null {
   const st = c.textStyle;
   if (!st || !c.box || st.size !== text.sub.size || st.weight !== text.sub.weight) return null;
-  if (LINE_COUNTS.some((n) => near(c.box!, linkBox(aspect, 'title', text, n)))) return 'title';
-  return near(c.box, linkBox(aspect, 'sub', text)) ? 'sub' : null;
+  return linkPlacedAbove(aspect, c.box, text);
 }
 /** 제목 자리 글자의 글 (작품 이름 · 사람이 쓴 글). 그 밖의 바인딩은 짧아 한 줄로 본다 */
 const titleTextOf = (s: ProjectSnapshot, c: Clip) => (c.text?.binding === 'title' ? s.work.title : c.text?.binding === 'custom' ? c.text.content : null);
@@ -217,7 +216,7 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });
 
-  return { ok: true, snapshot: { ...timed, scenes, tracks, direction: withStyle(s.direction, slug) } };
+  return { ok: true, snapshot: fitEndingLink({ ...timed, scenes, tracks, direction: withStyle(s.direction, slug) }) };
 }
 /** direction에 스타일을 넣거나 뺀다. 빼서 아무것도 남지 않으면(정면도 고르지 않음) direction을 지운다 — 스타일을 고르기 전과 같게 */
 function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): ProjectDirection | undefined {

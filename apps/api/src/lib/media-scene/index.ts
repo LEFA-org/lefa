@@ -3,6 +3,7 @@ export * from './schema';
 export * from './camera';
 export * from './evaluate';
 export * from './text';
+export * from './credit';
 export * from './ops';
 export * from './templates';
 export * from './history';

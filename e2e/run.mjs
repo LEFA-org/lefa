@@ -77,6 +77,8 @@ ORDER.push('117-ko-words'); Object.assign(NEEDS, { '117-ko-words': ['03-signup',
 ORDER.push('118-viewer-edges'); Object.assign(NEEDS, { '118-viewer-edges': ['03-signup', '10-upload-publish'] });
 // 처음 온 사람의 빈 Explore · Media Lab 혜택의 "Coming soon" (QA)
 ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(NEEDS, { '130-explore-first-visit': [], '131-media-benefits-soon': [] });
+// 엔딩 문구 · 안전영역 설계 맞춤 (W2-D): 샘플 원작자 크레딧 줄이 안전영역 안 맨 아래
+ORDER.push('132-conform-credit'); NEEDS['132-conform-credit'] = ['03-signup'];
 
 // Media Lab Quick "Camera path": 컷마다 시작 · 끝 (편집기 D9 · ED13~ED17 · EDM06/07)
 ORDER.push('141-camera-path'); Object.assign(NEEDS, { '141-camera-path': ['03-signup', '10-upload-publish'] });

@@ -4,7 +4,8 @@ import { ENDING_CONFIG } from '../media-direction-config';
 import { CTA_TRACK, endingSpan, fitCodePoints } from './ending';
 import { createClip, createTrack, removeClip, uniqueId, type OpResult } from './ops';
 import { sortedScenes, type Clip, type ProjectSnapshot, type Track } from './schema';
-import { SLOT_STYLE, fitEndingLink, linkBox, textColorOn, textRulesOf } from './templates';
+import { safeZoneEdges, type SafeEdge } from './text';
+import { SLOT_STYLE, fitEndingLink, linkBox, linkNeededLines, textColorOn, textRulesOf } from './templates';
 
 /** 엔딩(마지막 장면)에서 보이는 행동 유도 줄과 그 클립 */
 export function endingLineClip(s: ProjectSnapshot): { track: Track; clip: Clip } | null {
@@ -18,10 +19,11 @@ export const endingLineOf = (s: ProjectSnapshot): string => { const c = endingLi
 /**
  * 엔딩 문구 쓰기. 직접 쓴 글은 정규식(행동 유도 말)에 걸리지 않아도 이긴다 — 같은 줄의 주소 줄을 대신한다 (한 화면에 행동 유도는 하나).
  * 비우면 모델이 있는 프로젝트는 작품 페이지 주소 줄(공개한 작품일 때만 보인다), 없으면 그 줄을 뺀다. 줄이 없던 프로젝트도 쓰면 엔딩에 만든다. 잠근 줄은 거절.
- * 글자 수는 코드포인트로 센다 (이모지 하나가 둘로 잘리지 않게)
+ * 글자 수는 코드포인트로 센다 (이모지 하나가 둘로 잘리지 않게). 한도(ENDING_CONFIG.lineMaxChars)를 넘어도 쓴 글은 지우지 않는다 — 입력칸의 위쪽 끝(lineInputMaxChars)까지 받고
+ * 넘친 만큼은 closingLineState가 알린다 (설계 ED20 "Error · over the limit": 쓴 것은 그대로, 내보내기는 줄일 때까지 막힌다)
  */
 export function setEndingLine(s: ProjectSnapshot, text: string): OpResult {
-  const v = fitCodePoints(text.replace(/\s+/g, ' ').trimStart(), ENDING_CONFIG.lineMaxChars);
+  const v = fitCodePoints(text.replace(/\s+/g, ' ').trimStart(), ENDING_CONFIG.lineInputMaxChars);
   const found = endingLineClip(s); const mine = !!v.trim();
   if (found) {
     const { track, clip } = found;
@@ -44,4 +46,37 @@ export function setEndingLine(s: ProjectSnapshot, text: string): OpResult {
   if (own?.locked) return { ok: false, reason: 'locked' };
   const tracks = own ? s.tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)) : [...s.tracks, createTrack({ id: CTA_TRACK, type: 'text', name: 'Call to action', zIndex: 13, clips: [clip] })];
   return { ok: true, snapshot: fitEndingLink({ ...s, tracks }) };
+}
+
+/** 엔딩 문구 칸의 상태 (설계 ED20): 글자 수 · 한도 · 줄 수 · 안전영역 · 비웠을 때 보이는 것. 타이핑할 때마다 같은 스냅샷에서 다시 구한다. 순수 */
+export type ClosingLineState = {
+  /** 문구를 놓을 엔딩 카드(마지막 장면)가 있다 */
+  ending: boolean;
+  /** 쓴 글자 수(코드포인트) · 한도 · 넘쳤다 */
+  chars: number; max: number; over: boolean;
+  /** 쓴 글이 안전영역 폭에서 나뉘는 줄 수 (쓴 글이 없으면 0) */
+  lines: number;
+  /** 안전영역 점검 (쓴 글이 있을 때만): fits = 줄이 상자에 들고 상자가 안전영역 안, edges = 넘는 쪽, tooTall = 줄이 ENDING_CONFIG.linkLines를 넘는다 */
+  zone: { fits: boolean; edges: SafeEdge[]; tooTall: boolean } | null;
+  /** 비웠을 때 엔딩에 보이는 것: 'address' = 공개한 작품의 주소 · 'private' = 모델은 있는데 공개하지 않은 작품(주소를 보이지 않는다) · 'none' = 모델이 없거나 공개할 수 있는 작품이 아니다(샘플 · 올린 파일) */
+  fallback: 'address' | 'private' | 'none';
+  /** fallback이 'address'일 때 그 주소 */
+  address: string | null;
+};
+/** ownWork = 프로젝트의 모델이 이 사람의 작품 버전이다 (샘플 · 올린 파일의 숨은 작품은 아니다 — 공개할 수 있는 작품이 없으니 "비공개"가 아니다). 기본 true */
+export function closingLineState(s: ProjectSnapshot, ownWork = true): ClosingLineState {
+  const ending = !!endingSpan(s);
+  const found = endingLineClip(s); const text = endingLineOf(s);
+  const chars = Array.from(text).length;
+  const style = found?.clip.textStyle ?? SLOT_STYLE.sub;
+  const lines = text.trim() ? linkNeededLines(s.aspect, text.trim(), style) : 0;
+  const tooTall = lines > ENDING_CONFIG.linkLines;
+  const edges = found?.clip.box ? safeZoneEdges(s.aspect, found.clip.box) : [];
+  const hasModel = s.assets.some((a) => a.kind === 'model');
+  return {
+    ending, chars, max: ENDING_CONFIG.lineMaxChars, over: chars > ENDING_CONFIG.lineMaxChars, lines,
+    zone: text.trim() ? { fits: !tooTall && !edges.length, edges, tooTall } : null,
+    fallback: s.work.link ? 'address' : hasModel && ownWork ? 'private' : 'none',
+    address: s.work.link ?? null,
+  };
 }

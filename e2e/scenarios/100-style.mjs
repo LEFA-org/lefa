@@ -276,7 +276,7 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
       await h1(p).filter({ hasText: gTitle }).waitFor(); await modelLoaded(p);
       await group(p); // 스타일 칩을 그려 둔다 (D5: 오른쪽 Look 묶음 안)
       const sug = await p.locator('.lf-style__chips .ult-chip', { hasText: 'Suggested' }).getAttribute('data-style').catch(() => null);
-      await p.getByRole('button', { name: 'Safe zone' }).click(); // 안전영역 선 없이
+      // 16:9에서는 안전영역 선이 없다 (Safe zone 단추는 9:16에서만 켜진다)
       const scrub = p.getByRole('slider', { name: 'Position in the video' });
       const last = Number(await scrub.getAttribute('max'));
       const frames = [Math.round(last * 0.1), Math.round(last * 0.85)];
