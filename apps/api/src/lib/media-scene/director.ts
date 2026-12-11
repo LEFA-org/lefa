@@ -477,7 +477,8 @@ export function swapSpot(s: ProjectSnapshot, spot: number, key: string, facts: M
     if (sc.id !== slot.sceneId) return sc;
     const oldName = slot.chosen?.name ?? `Detail ${spot + 1}`;
     return { ...sc, name: sc.name === oldName ? group.name ?? `Detail ${spot + 1}` : sc.name,
-      cameraTrack: { preset: 'focus' as const, options: focusOptions(facts, group, shot, s.aspect, sc.durationFrames, s.direction?.frontYawDeg ?? null), keyframes: [] } };
+      // 사람이 고른 카메라 경로(Quick "Camera path")는 남긴다 — 끝이 옛 묶음이면 그 컷은 "Needs a look"이 된다 (camera-path spotStatus)
+      cameraTrack: { preset: 'focus' as const, options: { ...focusOptions(facts, group, shot, s.aspect, sc.durationFrames, s.direction?.frontYawDeg ?? null), ...(sc.cameraTrack.options.path ? { path: sc.cameraTrack.options.path } : {}) }, keyframes: [] } };
   });
   return { ok: true, snapshot: withDirection({ ...s, scenes }, { shots, poi }) };
 }

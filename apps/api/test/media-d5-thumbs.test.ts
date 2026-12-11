@@ -2,7 +2,7 @@
 // (모델을 한 번만 불러온다 — GLB 파싱 · WebGL 컨텍스트 하나), 같은 그림은 캐시에서, 편집기를 떠나면(releaseThumbModels) 뷰어를 닫는다.
 // 그리기(scene-render paintStill)와 모델 불러오기(model loadModel)는 가짜로 바꾼다 — 실제 그림은 E2E 116이 본다. 브라우저 · DB 없음
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildProjectFromTemplate, sortedScenes } from '../src/lib/media-scene';
+import { buildProjectFromTemplate, detailSlots, groupKey, modelFacts, modelInfoOf, setCameraPath, setSpotOn, sortedScenes, swapSpot, type ModelInstanceInfo, type ProjectSnapshot } from '../src/lib/media-scene';
 
 const calls = vi.hoisted(() => ({ load: 0, paint: 0, lost: 0, disposed: 0, removed: 0 }));
 /** 일어난 차례 (load · paint · dispose) — 닫은 뒤에 그리거나 여는 일이 없는지 순서로 본다 */
@@ -74,6 +74,34 @@ describe('thumbnail model viewer (gallery cards + scene strip)', () => {
     expect(out).toEqual(['fail', 'fail', 'fail', 'fail', 'fail']);
     expect({ load: calls.load, disposed: calls.disposed }).toEqual({ load: 1, disposed: 1 });
     expect(afterClose()).toEqual([]);
+  });
+  it('a scene whose camera path ends on a detail spot is drawn again when that spot turns off, on again or is swapped (the cut runs on Auto meanwhile)', () => {
+    // 합성 모델: 몸통 + 서로 떨어진 묶음 셋 (서브모델 2 · 3 · 5) — media-camera-path.test.ts와 같은 모양
+    const at = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+    const list: ModelInstanceInfo[] = [];
+    const add = (n: number, sub: number, color: number, p: (i: number) => [number, number, number]) => { for (let i = 0; i < n; i++) list.push({ id: String(list.length), submodel: sub, color, part: 0, step: 1, transform: at(...p(i)) }); };
+    add(40, 1, 71, (i) => [-80 + (i % 8) * 20, 10 + Math.floor(i / 8) * 20, -40 + (i % 5) * 20]);
+    add(6, 2, 4, (i) => [0, 150 + i * 4, 0]); add(5, 3, 1, (i) => [-90, 5, 50 + i * 3]); add(4, 5, 71, (i) => [90, 70, -55 + i * 3]);
+    const model = modelInfoOf({ min: [-100, 0, -60], max: [100, 180, 70] }, list, { colors: [{ code: 71, name: 'Grey', rgb: '#A0A5A9' }, { code: 4, name: 'Red', rgb: '#C91A09' }, { code: 1, name: 'Blue', rgb: '#0055BF' }] });
+    const facts = modelFacts(model)!;
+    const must = (r: { ok: true; snapshot: ProjectSnapshot } | { ok: false }) => { if (!r.ok) throw new Error('op failed'); return r.snapshot; };
+    const s = buildProjectFromTemplate('hero-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'model', model }).snapshot;
+    const c1 = sortedScenes(s.scenes)[0]!; const size = { width: 90, height: 160 };
+    const spot = detailSlots(s)[1]!;
+    const set = must(setCameraPath(s, c1.id, { to: { kind: 'spot', key: groupKey(spot.chosen!.targetIds) } }, facts));
+    const key = (x: ProjectSnapshot) => T.sceneThumbKey(x, c1.id, size);
+    const off = must(setSpotOn(set, spot.spot, false, facts));
+    expect(off.scenes.find((x) => x.id === c1.id)).toEqual(set.scenes.find((x) => x.id === c1.id)); // 장면은 그대로인데
+    expect(key(off)).not.toBe(key(set)); // 그림은 다시
+    const on = must(setSpotOn(off, spot.spot, true, facts));
+    expect(key(on)).not.toBe(key(off));
+    expect(key(on)).toBe(key(set));
+    const other = facts.groups.find((g) => !detailSlots(s).some((x) => x.chosen && groupKey(x.chosen.targetIds) === g.key))!;
+    const swapped = must(swapSpot(set, spot.spot, other.key, facts));
+    expect(key(swapped)).not.toBe(key(set));
+    // 경로가 없는 장면의 키는 예전 그대로 (칸을 꺼도 이 장면 자체가 같으면 같은 키)
+    const plainOff = must(setSpotOn(s, spot.spot, false, facts));
+    expect(T.sceneThumbKey(plainOff, c1.id, size)).toBe(T.sceneThumbKey(s, c1.id, size));
   });
   it('scene pictures with words are keyed by language (switching language draws them again)', () => {
     const sc = scenes[0]!;

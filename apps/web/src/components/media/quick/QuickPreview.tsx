@@ -10,7 +10,8 @@ import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
-import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { CameraGuide } from './CameraPath';
 
 import '@/styles/media-w1b.css';
 import { LabelLeaders } from '../editor/LabelLeaders';
@@ -147,11 +148,13 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   const at = sceneAt(snapshot, f)?.index ?? 0;
   const jump = (d: -1 | 1) => { const s = scenes[Math.max(0, Math.min(scenes.length - 1, at + d))]; if (s) onSeek(d < 0 && f > (scenes[at]?.startFrame ?? 0) ? scenes[at]!.startFrame : s.startFrame); };
   const z = safeZoneRect(snapshot.aspect);
-  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다
+  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다. data-camera = 카메라 위치 · 바라보는 점 (mm — E2E 141 카메라 경로)
   const modelBox = ev?.kind === 'model' && ev.camera && model ? projectBox(ev.camera, model.info.bounds, snapshot.aspect) : null;
-  // 디테일 장면(focus): 그 부품 묶음 상자가 놓인 자리 (E2E 99가 읽는다)
-  const focus = ev?.kind === 'model' && ev.camera ? scenes[ev.sceneIndex]?.cameraTrack.options.focus ?? null : null;
-  const focusBox = focus && ev?.camera && scenes[ev.sceneIndex]?.cameraTrack.preset === 'focus' ? projectBox(ev.camera, focus.box, snapshot.aspect) : null;
+  // 디테일 장면(focus): 그 부품 묶음 상자가 놓인 자리 (E2E 99가 읽는다). 카메라 경로(Quick "Camera path")를 얹은 장면이면 얹은 것으로 — 평가와 같다
+  const sceneNow = ev?.kind === 'model' ? scenes[ev.sceneIndex] ?? null : null;
+  const aimed = sceneNow && model ? steeredScene(snapshot, sceneNow, model.info.bounds).scene : sceneNow;
+  const focus = ev?.camera ? aimed?.cameraTrack.options.focus ?? null : null;
+  const focusBox = focus && ev?.camera && aimed?.cameraTrack.preset === 'focus' ? projectBox(ev.camera, focus.box, snapshot.aspect) : null;
   const boxAttr = (b: Box | null) => (b ? [b.x, b.y, b.w, b.h].map((v) => v.toFixed(4)).join(',') : undefined);
 
   return (
@@ -159,7 +162,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
       <div className="lf-mq-preview__wrap" ref={wrap}>
         <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
           data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
-          data-model-box={boxAttr(modelBox)} data-focus-box={boxAttr(focusBox)} data-safe-box={boxAttr(z)}>
+          data-model-box={boxAttr(modelBox)} data-focus-box={boxAttr(focusBox)} data-safe-box={boxAttr(z)}
+          data-camera={ev?.camera ? [...ev.camera.position, ...ev.camera.target].map((v) => v.toFixed(1)).join(',') : undefined}>
           <canvas ref={shown} className="lf-mq-preview__canvas" role="img" aria-label={t('Preview of {title}', { title })} />
           <div ref={host} className="lf-mq-preview__gl" aria-hidden />
           {grid && <span className="lf-mq-preview__grid" aria-hidden />}
@@ -171,6 +175,10 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
             </span>
           ))}
           <LabelLeaders overlays={ev?.overlays ?? []} box={box} />
+          {/* 카메라 경로 (편집기 D9 ED13 · ED14) — 멈춰 있을 때만, 폰 미리보기에는 없다 */}
+          {!compact && !playing && sceneNow && model && ev?.camera && (
+            <CameraGuide s={snapshot} sceneId={sceneNow.id} bounds={model.info.bounds} endBox={(kind) => (kind === 'spot' ? focusBox : modelBox)} />
+          )}
           {/* 모든 글자는 내보내기와 같은 줄 나누기(wrapText)로 — 엔딩 카드의 주소 줄, 두 줄 제목(편집기 D5 결정 7) */}
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
