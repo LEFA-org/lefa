@@ -12,12 +12,13 @@
 @media (max-width: 640px) {
   .lf-spot__card { left: 12px !important; right: 12px; width: auto !important; top: auto !important; bottom: 12px !important; }
 }
-/* 편집기용 (늘 어두운 테마): 링 #F5945C 2px + 16px 번짐, 카드 #151515 · 제목 #EDEDED · 본문 #ADADAD. 휴대폰에서는 카드 단추가 48px, 대상이 아래쪽이면 카드를 위로 */
-.lf-spot[data-tone="editor"] .lf-spot__hole { outline-color: #F5945C; box-shadow: 0 0 16px rgba(245, 148, 92, 0.55), 0 0 0 100vmax rgba(8, 8, 10, 0.62); }
-.lf-spot[data-tone="editor"] .lf-spot__card { background: #151515; }
-.lf-spot[data-tone="editor"] .lf-h2 { color: #EDEDED; }
-.lf-spot[data-tone="editor"] .lf-spot__body, .lf-spot[data-tone="editor"] .lf-caption { color: #ADADAD; }
+/* 편집기(늘 어두움) · 새 프로젝트(어두운 테마일 때만): 링 #F5945C 2px + 16px 번짐, 카드 #151515 · 제목 #EDEDED · 본문 #ADADAD */
+:is(.lf-spot[data-tone="editor"], html[data-theme="dark"] .lf-spot[data-tone="wizard"]) .lf-spot__hole { outline-color: #F5945C; box-shadow: 0 0 16px rgba(245, 148, 92, 0.55), 0 0 0 100vmax rgba(8, 8, 10, 0.62); }
+:is(.lf-spot[data-tone="editor"], html[data-theme="dark"] .lf-spot[data-tone="wizard"]) .lf-spot__card { background: #151515; }
+:is(.lf-spot[data-tone="editor"], html[data-theme="dark"] .lf-spot[data-tone="wizard"]) .lf-h2 { color: #EDEDED; }
+:is(.lf-spot[data-tone="editor"], html[data-theme="dark"] .lf-spot[data-tone="wizard"]) :is(.lf-spot__body, .lf-caption) { color: #ADADAD; }
+/* 휴대폰: 카드 단추 48px, 대상이 아래쪽이면 카드를 위로 */
 @media (max-width: 640px) {
-  .lf-spot[data-tone="editor"] .lf-spot__foot .ult-button { min-height: 48px; min-width: 48px; }
-  .lf-spot[data-tone="editor"] .lf-spot__card[data-at="top"] { top: 100px !important; bottom: auto !important; }
+  .lf-spot[data-tone] .lf-spot__foot .ult-button { min-height: 48px; min-width: 48px; }
+  .lf-spot[data-tone] .lf-spot__card[data-at="top"] { top: 100px !important; bottom: auto !important; }
 }

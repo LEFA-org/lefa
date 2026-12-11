@@ -90,6 +90,22 @@ describe.skipIf(!url)('media lab create tour', () => {
     expect(await hints.showMediaTour(who.b.id)).toBe(true);
   });
 
+  it('New project has its own record (media_wizard_tour): the loader opens it once, per account, separate from the editor part', async () => {
+    const loadNew = async (as: Who) => wire.decode<{ data?: any }>(await (await web(`/api/load/studio-media-new?${new URLSearchParams({ __p: JSON.stringify({}), __path: '/studio/media/new' })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((await loadNew(who.a)).data.wizard.tour).toBe(true); // 편집기 몫(media_tour)을 봤어도 새 프로젝트는 따로
+    expect((await rpc('settings', 'dismissHint', ['media_wizard_tour'], who.a)).data).toEqual({ ok: true });
+    expect((await loadNew(who.a)).data.wizard.tour).toBe(false);
+    expect((await loadNew(who.b)).data.wizard.tour).toBe(true); // 남의 계정은 그대로
+    expect(await seen(who.a.id)).toEqual(expect.arrayContaining(['media_tour', 'media_wizard_tour']));
+    // 건너뛰기는 두 몫을 다 남긴다 (화면이 두 번 기록한다): 편집기 몫도 다시 안 열린다
+    await rpc('settings', 'dismissHint', ['media_wizard_tour'], who.b); await rpc('settings', 'dismissHint', ['media_tour'], who.b);
+    expect((await loadEdit(projects.b, who.b)).data.tour).toBe(false);
+    vi.stubEnv('WORK_TOUR_AUTO', '0');
+    expect(await hints.showMediaTour(who.a.id, 'media_wizard_tour')).toBe(false);
+    await db.update(t.users).set({ dismissedHints: [] }).where(o.eq(t.users.id, who.a.id));
+    expect(await hints.showMediaTour(who.a.id, 'media_wizard_tour')).toBe(false); // 꺼짐은 기록과 무관
+  });
+
   it('someone else’s project is still a 404, tour or not', async () => {
     expect((await loadEdit(projects.a, who.b)).notFound).toBe(true);
   });

@@ -28,8 +28,8 @@ const measure = (el: HTMLElement): Box => {
   return { top, left, width: Math.min(r.width + PAD * 2, innerWidth - 2 - left), height: Math.min(r.height + PAD * 2, innerHeight - 2 - top) };
 };
 
-/** tone 'editor': 늘 어두운 편집기용 — 링 · 카드 글씨 대비를 어두운 바탕에 맞춘다 (spotlight.css) */
-export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, tone }: { steps: TourStep[]; open: boolean; onClose: (finished: boolean) => void; label: string; count?: TourCount; lastLabel?: string; tone?: 'editor' }) {
+/** tone 'editor': 늘 어두운 편집기용, 'wizard': 새 프로젝트용(어두운 테마일 때만) — 링 · 카드 글씨 대비를 어두운 바탕에 맞추고, 휴대폰에서는 카드 단추 48px · 대상이 아래쪽이면 카드를 위로 (spotlight.css) */
+export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, tone }: { steps: TourStep[]; open: boolean; onClose: (finished: boolean) => void; label: string; count?: TourCount; lastLabel?: string; tone?: 'editor' | 'wizard' }) {
   const t = useT(); const id = useId();
   const [i, setI] = useState(0); const [box, setBox] = useState<Box | null>(null);
   const card = useRef<HTMLDivElement>(null); const back = useRef<HTMLElement | null>(null);

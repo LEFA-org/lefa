@@ -1,8 +1,15 @@
 // Media Lab 만들기 둘러보기의 단계표 (D9 EDT12): 단계 수 · 이어 세기 · 없는 단계 빼기 (순수 로직)
 import { describe, expect, it } from 'vitest';
-import { DESKTOP_TOUR, PHONE_TOUR, WIZARD_TOUR_STEPS, liveSteps, tourCount } from '../../web/src/components/media/editor-shell/media-tour-steps';
+import { DESKTOP_TOUR, PHONE_TOUR, WIZARD_TOUR, WIZARD_TOUR_STEPS, liveSteps, tourCount } from '../../web/src/components/media/editor-shell/media-tour-steps';
 
 describe('Media Lab create tour steps', () => {
+  it('New project has 2 steps (Source below the four cards, Setup to the right of the form), so the editor part counts from 3', () => {
+    expect(WIZARD_TOUR.map((d) => d.id)).toEqual(['source', 'setup']);
+    expect(WIZARD_TOUR.map((d) => d.side)).toEqual([undefined, 'right']);
+    expect(WIZARD_TOUR_STEPS).toBe(2);
+    expect(tourCount(9)).toEqual({ offset: 2, total: 11 }); // 편집기 9단계는 3 of 11부터
+    expect(tourCount(5)).toEqual({ offset: 2, total: 7 }); // 휴대폰 5단계는 3 of 7부터
+  });
   it('the editor part has 9 steps on a computer and 5 on a phone (the five groups share one tab bar there)', () => {
     expect(DESKTOP_TOUR.map((d) => d.id)).toEqual(['gallery', 'preview', 'words', 'look', 'sound', 'format', 'details', 'fine', 'export']);
     expect(PHONE_TOUR.map((d) => d.id)).toEqual(['gallery', 'preview', 'tabs', 'fine', 'export']);
@@ -23,11 +30,9 @@ describe('Media Lab create tour steps', () => {
     const live = liveSteps(DESKTOP_TOUR, (sel) => !missing.has(sel));
     expect(live).toHaveLength(8);
     expect(live.some((d) => d.id === 'details')).toBe(false);
-    expect(tourCount(live.length)).toEqual({ offset: WIZARD_TOUR_STEPS, total: WIZARD_TOUR_STEPS + 8 });
+    expect(tourCount(live.length)).toEqual({ offset: 2, total: 10 });
   });
-  it('counting continues after the New project steps: steps 3 to 11 of 11 on a computer, 3 to 7 of 7 on a phone', () => {
-    expect(tourCount(9, 2)).toEqual({ offset: 2, total: 11 });
-    expect(tourCount(5, 2)).toEqual({ offset: 2, total: 7 });
+  it('without the New project steps the same editor steps count from 1 (a replay of only the editor part)', () => {
     expect(tourCount(9, 0)).toEqual({ offset: 0, total: 9 });
   });
 });

@@ -5,11 +5,13 @@ import { useEffect, useState } from 'react';
 import { dismissHint } from '@/actions/settings';
 import { SpotlightTour, type TourStep } from '@/components/SpotlightTour';
 import type { T } from '@/lib/i18n';
-import { DESKTOP_TOUR, PHONE_TOUR, liveSteps, tourCount, type TourId } from './media-tour-steps';
+import { DESKTOP_TOUR, PHONE_TOUR, WIZARD_TOUR_STEPS, liveSteps, tourCount, type TourId } from './media-tour-steps';
 import type { Shell } from './useShell';
 
 /** 단계마다 제목 · 설명 (영어가 키 — ko · ja는 i18n 폴더의 media-tour.ts). 휴대폰은 갤러리 · 미리보기 · 탭 줄의 모습이 달라 글이 조금 다르다 */
-const text = (t: T, phone: boolean): Record<TourId, { title: string; body: string }> => ({
+export const tourText = (t: T, phone: boolean): Record<TourId, { title: string; body: string }> => ({
+  source: { title: t('Start from your model'), body: t('Pick a work, a model file, photos or a sample. Your originals are never changed.') },
+  setup: { title: t('Name it and pick a shape'), body: t('9:16 fits Reels, Shorts and TikTok. You can change the shape later.') },
   gallery: phone
     ? { title: t('Pick a template'), body: t('Tap a card to start. Every one shows your own model. You can switch any time.') }
     : { title: t('Pick a template'), body: t('Every card shows your own model. Choose one to start. You can switch any time.') },
@@ -26,7 +28,7 @@ const text = (t: T, phone: boolean): Record<TourId, { title: string; body: strin
   export: { title: t('Export'), body: t('When it looks right, export. We check the video first and tell you what could be better.') },
 });
 
-/** ?의 말풍선에 쓰는 단계 수 */
+/** 편집기 단계 수 (?의 말풍선 · New project 둘러보기의 전체 길이) */
 export const mediaTourLength = (phone: boolean) => (phone ? PHONE_TOUR : DESKTOP_TOUR).length;
 
 export function MediaTour({ sh, open, onClose }: { sh: Shell; open: boolean; onClose: () => void }) {
@@ -36,11 +38,11 @@ export function MediaTour({ sh, open, onClose }: { sh: Shell; open: boolean; onC
     if (!open) { setSteps(null); return; }
     if (mode !== 'template') { setMode('template'); return; }
     // 모드가 바뀌면 이 효과가 다시 돈다 — 그때는 Template 화면이 이미 그려져 있다. 지금 화면에 있는 단계만 모은다
-    const copy = text(t, phone);
+    const copy = tourText(t, phone);
     setSteps(liveSteps(phone ? PHONE_TOUR : DESKTOP_TOUR, (sel) => !!document.querySelector(sel)).map((d) => ({ target: d.target, title: copy[d.id].title, body: copy[d.id].body, ...(d.side ? { side: d.side } : {}) })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, phone]);
   const live = !!steps?.length;
-  return <SpotlightTour open={open && live} steps={steps ?? []} label={t('Create tour')} tone="editor" count={tourCount(steps?.length ?? 0)}
+  return <SpotlightTour open={open && live} steps={steps ?? []} label={t('Create tour')} tone="editor" count={tourCount(steps?.length ?? 0, WIZARD_TOUR_STEPS)}
     onClose={() => { void dismissHint('media_tour'); onClose(); }} />;
 }
