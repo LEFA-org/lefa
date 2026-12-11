@@ -1,5 +1,7 @@
 // Media Lab 번역 카탈로그 (apps/web/src/i18n — 영어 문장이 키). 웹에는 테스트 러너가 없어서 여기서 읽는다
 import { describe, expect, it } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CATALOGS, type Catalog } from '../../web/src/i18n';
 import { media as koMedia } from '../../web/src/i18n/ko/media';
 import { mediaEditor as koEditor } from '../../web/src/i18n/ko/media-editor';
@@ -66,6 +68,14 @@ import { mediaSubdir as koSubdir } from '../../web/src/i18n/ko/media-subdir';
 import { mediaSubdir as jaSubdir } from '../../web/src/i18n/ja/media-subdir';
 import { mediaFlow as koFlow } from '../../web/src/i18n/ko/media-flow';
 import { mediaFlow as jaFlow } from '../../web/src/i18n/ja/media-flow';
+import { mediaConform as koConform } from '../../web/src/i18n/ko/media-conform';
+import { mediaConform as jaConform } from '../../web/src/i18n/ja/media-conform';
+import { mediaWords as koWords } from '../../web/src/i18n/ko/media-words';
+import { mediaWords as jaWords } from '../../web/src/i18n/ja/media-words';
+import { mediaPerf as koPerf } from '../../web/src/i18n/ko/media-perf';
+import { mediaPerf as jaPerf } from '../../web/src/i18n/ja/media-perf';
+import { mediaFraming as koFraming } from '../../web/src/i18n/ko/media-framing';
+import { mediaFraming as jaFraming } from '../../web/src/i18n/ja/media-framing';
 import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
 import { AUDIO_FULL, AUDIO_NOTE, TEMPLATES } from '../src/lib/media-project-config';
 import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
@@ -75,8 +85,8 @@ import { plural } from '../src/lib/view';
 import { mediaCamera as koCameraPath } from '../../web/src/i18n/ko/media-camera';
 import { mediaCamera as jaCameraPath } from '../../web/src/i18n/ja/media-camera';
 const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
-  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d, 'media-w2a': koW2a, 'media-w2b': koW2b, 'media-w2c': koW2c, 'media-w3a': koW3a, 'media-w2d': koW2d, 'media-w3e': koW3e, 'media-w3h': koW3h, 'media-direction': koDirection, 'media-frame': koFrame, 'media-director': koDirector, 'media-style': koStyle, 'media-check': koCheck, 'media-ending': koEnding, 'media-sunny': koSunny, 'media-d5-engine': koD5Engine, 'media-d5-shell': koD5Shell, 'media-d5-exportpanel': koD5Export, 'media-d5-gallery': koD5Gallery, 'media-d5-makeit': koD5Makeit, 'media-camera': koCameraPath, 'media-flow': koFlow, 'media-subdir': koSubdir, 'media-tour': koTour },
-  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d, 'media-w2a': jaW2a, 'media-w2b': jaW2b, 'media-w2c': jaW2c, 'media-w3a': jaW3a, 'media-w2d': jaW2d, 'media-w3e': jaW3e, 'media-w3h': jaW3h, 'media-direction': jaDirection, 'media-frame': jaFrame, 'media-director': jaDirector, 'media-style': jaStyle, 'media-check': jaCheck, 'media-ending': jaEnding, 'media-sunny': jaSunny, 'media-d5-engine': jaD5Engine, 'media-d5-shell': jaD5Shell, 'media-d5-exportpanel': jaD5Export, 'media-d5-gallery': jaD5Gallery, 'media-d5-makeit': jaD5Makeit, 'media-camera': jaCameraPath, 'media-flow': jaFlow, 'media-subdir': jaSubdir, 'media-tour': jaTour },
+  ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d, 'media-w2a': koW2a, 'media-w2b': koW2b, 'media-w2c': koW2c, 'media-w3a': koW3a, 'media-w2d': koW2d, 'media-w3e': koW3e, 'media-w3h': koW3h, 'media-direction': koDirection, 'media-frame': koFrame, 'media-director': koDirector, 'media-style': koStyle, 'media-check': koCheck, 'media-ending': koEnding, 'media-sunny': koSunny, 'media-d5-engine': koD5Engine, 'media-d5-shell': koD5Shell, 'media-d5-exportpanel': koD5Export, 'media-d5-gallery': koD5Gallery, 'media-d5-makeit': koD5Makeit, 'media-camera': koCameraPath, 'media-flow': koFlow, 'media-subdir': koSubdir, 'media-tour': koTour, 'media-conform': koConform, 'media-words': koWords, 'media-perf': koPerf, 'media-framing': koFraming },
+  ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d, 'media-w2a': jaW2a, 'media-w2b': jaW2b, 'media-w2c': jaW2c, 'media-w3a': jaW3a, 'media-w2d': jaW2d, 'media-w3e': jaW3e, 'media-w3h': jaW3h, 'media-direction': jaDirection, 'media-frame': jaFrame, 'media-director': jaDirector, 'media-style': jaStyle, 'media-check': jaCheck, 'media-ending': jaEnding, 'media-sunny': jaSunny, 'media-d5-engine': jaD5Engine, 'media-d5-shell': jaD5Shell, 'media-d5-exportpanel': jaD5Export, 'media-d5-gallery': jaD5Gallery, 'media-d5-makeit': jaD5Makeit, 'media-camera': jaCameraPath, 'media-flow': jaFlow, 'media-subdir': jaSubdir, 'media-tour': jaTour, 'media-conform': jaConform, 'media-words': jaWords, 'media-perf': jaPerf, 'media-framing': jaFraming },
 };
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
@@ -89,6 +99,32 @@ describe('Media Lab catalogs', () => {
         if (seen.has(k)) dup.push(`${lang}: "${k}" in ${seen.get(k)} and ${file}`); else seen.set(k, file);
       }
       expect(dup).toEqual([]);
+    }
+  });
+
+  // 영어 문장이 키라, 새 파일이 다른 화면(Studio 등)의 키를 다른 값으로 덮어쓰면 그 화면의 문구가 조용히 바뀐다 ("Needs a look" · "{n} of {total}" 사고).
+  // 이번 라운드의 새 Media 카탈로그 8개를 다른 모든 카탈로그(8개끼리 포함)와 견준다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
+  const ROUND_FILES = ['media-camera', 'media-conform', 'media-flow', 'media-framing', 'media-perf', 'media-subdir', 'media-tour', 'media-words'];
+  it('the new Media Lab files do not override a key from another catalog with a different value', async () => {
+    for (const lang of ['ko', 'ja'] as const) {
+      const dir = resolve(__dirname, `../../web/src/i18n/${lang}`);
+      const clash: string[] = [];
+      const other = new Map<string, { file: string; value: string }[]>();
+      const own: Record<string, Catalog> = {};
+      for (const f of readdirSync(dir).filter((x) => x.endsWith('.ts')).sort()) {
+        const name = f.replace(/\.ts$/, '');
+        const mod = (await import(/* @vite-ignore */ `${dir}/${f}`)) as Record<string, unknown>;
+        for (const val of Object.values(mod)) {
+          if (!val || typeof val !== 'object' || !Object.values(val).every((v) => typeof v === 'string')) continue;
+          if (ROUND_FILES.includes(name)) own[name] = { ...own[name], ...(val as Catalog) };
+          for (const [k, v] of Object.entries(val as Catalog)) other.set(k, [...(other.get(k) ?? []), { file: name, value: v }]);
+        }
+      }
+      expect(Object.keys(own).sort(), lang).toEqual(ROUND_FILES);
+      for (const [file, cat] of Object.entries(own)) for (const [k, v] of Object.entries(cat)) {
+        for (const o of other.get(k) ?? []) if (o.file !== file && o.value !== v) clash.push(`${lang}: "${k}" in ${file} (${v}) overrides ${o.file} (${o.value})`);
+      }
+      expect(clash).toEqual([]);
     }
   });
 

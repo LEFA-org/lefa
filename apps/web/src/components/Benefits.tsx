@@ -99,7 +99,7 @@ function Meter({ m }: { m: B['benefits']['meters'][number] }) {
       <span className="lf-ben-icon"><Icon size={16} aria-hidden /></span>
       <span className="lf-grow lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{t(name)}</b><span className="lf-caption">{t(sub)}</span></span>
       <span className="lf-ben-meter__bar">
-        <span className="lf-row lf-row--between"><span className="lf-caption">{m.period === 'month' ? t('This month') : t('Until it ends')}</span><b className={full ? 'lf-ben-full' : undefined}>{m.used !== null ? t('{n} of {total}', { n: m.used, total: m.limit }) : t('{n} a month', { n: m.limit })}</b></span>
+        <span className="lf-row lf-row--between"><span className="lf-caption">{m.period === 'month' ? t('This month') : t('Until it ends')}</span><b className={full ? 'lf-ben-full' : undefined}>{m.used !== null ? t.ctx('{n} of {total}', 'count', { n: m.used, total: m.limit }) : t('{n} a month', { n: m.limit })}</b></span>
         {m.used !== null && <Progress value={Math.min(m.used, m.limit)} max={Math.max(m.limit, 1)} tone={full ? 'danger' : 'neutral'} label={t(name)} />}
         {m.resetsAt && <span className="lf-caption">{t('Resets {date}', { date: t.date(m.resetsAt) })}</span>}
         {full && <span className="lf-caption">{t('Images and downloads of videos you already made still work.')}{mediaLab && m.kind === 'media_video_monthly' && <> <Link href={MEDIA_LAB_URL} className="lf-link">{t('Make an image instead')}</Link></>}</span>}

@@ -93,7 +93,7 @@ export function CameraPath({ s, facts, bounds, loading, frame, apply, onScene, p
           const cv = views.get(c.sceneId);
           return (
             <button key={c.sceneId} type="button" className="lf-mcam__cut" aria-pressed={c.sceneId === cut.sceneId} data-scene={c.sceneId} data-set={c.set || undefined} data-error={cv?.state === 'error' || undefined}
-              aria-label={[t('Cut {n} · {name}', { n: c.n, name: t(c.name) }), c.set ? t(cv?.state === 'error' ? 'Needs a look' : cv?.state === 'keyframes' ? 'Locked by keyframes' : 'Set by you') : null].filter(Boolean).join(' · ')}
+              aria-label={[t('Cut {n} · {name}', { n: c.n, name: t(c.name) }), c.set ? (cv?.state === 'error' ? t.ctx('Needs a look', 'camera') : t(cv?.state === 'keyframes' ? 'Locked by keyframes' : 'Set by you')) : null].filter(Boolean).join(' · ')}
               onClick={() => choose(c)}>{c.n}</button>
           );
         })}
@@ -117,7 +117,7 @@ export function CameraPath({ s, facts, bounds, loading, frame, apply, onScene, p
 type BadgeState = 'auto' | 'set' | 'error' | 'locked';
 function StateBadge({ t, state }: { t: T; state: BadgeState }) {
   if (state === 'locked') return <span className="lf-mcam__badge" data-tone="locked" data-testid="camera-path-badge"><Lock size={14} aria-hidden />{t('Locked by keyframes')}</span>;
-  if (state === 'error') return <span className="lf-mcam__badge" data-tone="warn" data-testid="camera-path-badge"><TriangleAlert size={14} aria-hidden />{t('Needs a look')}</span>;
+  if (state === 'error') return <span className="lf-mcam__badge" data-tone="warn" data-testid="camera-path-badge"><TriangleAlert size={14} aria-hidden />{t.ctx('Needs a look', 'camera')}</span>;
   if (state === 'set') return <span className="lf-mcam__badge" data-tone="set" data-testid="camera-path-badge"><Pencil size={14} aria-hidden />{t('Set by you')}</span>;
   return <span className="lf-mcam__badge" data-testid="camera-path-badge"><Sparkles size={14} aria-hidden />{t('Auto')}</span>;
 }
