@@ -10,7 +10,7 @@ export const mediaConform: Catalog = {
   'Empty, so the ending shows the work’s address: {address}. Public works only.': '비워 두면 엔딩에 작품 주소({address})가 나와요. 공개한 작품만 해당돼요.',
   'This work is private, so no address is shown. Leave it empty for no closing line, or type your own.': '비공개 작품이라 주소는 보이지 않아요. 비워 두면 끝맺는 말이 없고, 직접 써도 돼요.',
   'Left empty, the ending has no closing line.': '비워 두면 엔딩에 끝맺는 말이 없어요.',
-  'This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.': '이 템플릿에는 엔딩 카드가 없어서 끝맺는 말도 없어요. ‘{template}’ 같은 엔딩이 있는 템플릿을 골라 보세요.',
+  'This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.': '이 템플릿에는 엔딩 카드가 없어서 끝맺는 말도 없어요. ‘{template}’처럼 엔딩이 있는 템플릿을 골라 보세요.',
   'Fits the safe zone in 1 line.': '안전 영역 안에 한 줄로 들어가요.',
   'Fits the safe zone in {n} lines.': '안전 영역 안에 {n}줄로 들어가요.',
   'Wraps to {n} lines and doesn’t fit the safe zone. Shorten it to keep it visible.': '{n}줄로 나뉘어서 안전 영역에 들어가지 않아요. 보이게 하려면 줄여 주세요.',

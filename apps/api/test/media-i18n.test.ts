@@ -103,7 +103,7 @@ describe('Media Lab catalogs', () => {
   });
 
   // 영어 문장이 키라, 새 파일이 다른 화면(Studio 등)의 키를 다른 값으로 덮어쓰면 그 화면의 문구가 조용히 바뀐다 ("Needs a look" · "{n} of {total}" 사고).
-  // 이번 라운드의 새 Media 카탈로그 8개만 본다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
+  // 이번 라운드의 새 Media 카탈로그 8개를 다른 모든 카탈로그(8개끼리 포함)와 견준다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
   const ROUND_FILES = ['media-camera', 'media-conform', 'media-flow', 'media-framing', 'media-perf', 'media-subdir', 'media-tour', 'media-words'];
   it('the new Media Lab files do not override a key from another catalog with a different value', async () => {
     for (const lang of ['ko', 'ja'] as const) {
@@ -116,13 +116,13 @@ describe('Media Lab catalogs', () => {
         const mod = (await import(/* @vite-ignore */ `${dir}/${f}`)) as Record<string, unknown>;
         for (const val of Object.values(mod)) {
           if (!val || typeof val !== 'object' || !Object.values(val).every((v) => typeof v === 'string')) continue;
-          if (ROUND_FILES.includes(name)) own[name] = val as Catalog;
-          else for (const [k, v] of Object.entries(val as Catalog)) other.set(k, [...(other.get(k) ?? []), { file: name, value: v }]);
+          if (ROUND_FILES.includes(name)) own[name] = { ...own[name], ...(val as Catalog) };
+          for (const [k, v] of Object.entries(val as Catalog)) other.set(k, [...(other.get(k) ?? []), { file: name, value: v }]);
         }
       }
       expect(Object.keys(own).sort(), lang).toEqual(ROUND_FILES);
       for (const [file, cat] of Object.entries(own)) for (const [k, v] of Object.entries(cat)) {
-        for (const o of other.get(k) ?? []) if (o.value !== v) clash.push(`${lang}: "${k}" in ${file} (${v}) overrides ${o.file} (${o.value})`);
+        for (const o of other.get(k) ?? []) if (o.file !== file && o.value !== v) clash.push(`${lang}: "${k}" in ${file} (${v}) overrides ${o.file} (${o.value})`);
       }
       expect(clash).toEqual([]);
     }

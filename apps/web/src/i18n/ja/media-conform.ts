@@ -32,7 +32,7 @@ export const mediaConform: Catalog = {
   'Text is outside the safe zone.': '文字がセーフゾーンの外にあります。',
   'Move up': '上へ移動',
   'Move in': '内側に移動',
-  'The safe zone is for 9:16 videos.': 'セーフゾーンは 9:16 の動画向けです。',
+  'The safe zone is for 9:16 videos.': 'セーフゾーンは9:16の動画向けです。',
   // 書き出しの確認 · サーバー
   'The closing line is too long': '締めの一言が長すぎます',
   'It has {chars} characters and the limit is {max}. Shorten it in Words, under Closing line.': '{chars}文字で、上限は{max}文字です。「文言」の「締めの一言」で短くしてください。',
