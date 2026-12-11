@@ -149,5 +149,6 @@ import { mediaFlow } from './ko/media-flow'; Object.assign(ko, mediaFlow); // Me
 import { mediaPerf } from './ko/media-perf'; Object.assign(ko, mediaPerf); // Media 편집기 — 모델을 기다리는 템플릿 바꾸기
 import { mediaFraming } from './ko/media-framing'; Object.assign(ko, mediaFraming); // Media Lab 내보내기 안내문: 만드는 시간은 범위로
 import { mediaTour } from './ko/media-tour'; Object.assign(ko, mediaTour); // Media Lab 만들기 둘러보기 (편집기 ? · 첫 한 번)
+import { mediaSubdir } from './ko/media-subdir'; Object.assign(ko, mediaSubdir); // Media 조립 방향: 서브모델마다 날아오는 쪽
 import { mediaConform } from './ko/media-conform'; Object.assign(ko, mediaConform); // 엔딩 문구 칸의 상태 · Quick 안전영역 표시 (설계 ED18~ED27)
 import { mediaCamera } from './ko/media-camera'; Object.assign(ko, mediaCamera); // Media Lab Quick "Camera path" — 컷마다 시작 · 끝

@@ -13,6 +13,7 @@ import { GROUP_ROTATION_MAX_DEG, ROTATION_AXES, groupRotationOf, leaveGroupRotat
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
+import { ModelDirections } from './ModelDirections';
 import { EASING_LABEL, NumberField, clockTenths, currentScene, useMotionReport } from './motion-ui';
 import type { EditorPanelProps } from './panels';
 import '@/styles/media-editor-camera.css';
@@ -63,7 +64,7 @@ function TargetOptions({ t, value, structure, whole }: { t: T; value: string; st
   </>;
 }
 
-export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, project, compact }: EditorPanelProps) {
+export function ModelPanel({ snapshot: s, dispatch, selection, select, seek, frame, project, compact, modelInfo, modelFailed }: EditorPanelProps) {
   const t = useT(); const report = useMotionReport();
   const structure = useStructure(project.model?.state === 'ready' ? project.model.revisionId : null);
   const sc = currentScene(s, selection, frame);
@@ -268,6 +269,11 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, frame, pr
             </>}
           </div>
         </section>
+
+        {a.kind === 'assemble' && !turn && (
+          <ModelDirections snapshot={s} sceneId={sc.id} track={a} modelInfo={modelInfo ?? null} loading={project.model?.state === 'ready' && !modelFailed} failed={!!modelFailed} hasSteps={!!project.model?.steps} labelId={id('sd')} compact={!!compact}
+            put={putSnapshot} seek={seek} />
+        )}
 
         <section className="lf-mle-cam__sec" aria-labelledby={id('end')}>
           <h3 id={id('end')} className="lf-mle-cam__h">{t('At the end')}</h3>
