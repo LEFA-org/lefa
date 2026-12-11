@@ -79,7 +79,7 @@ ORDER.push('118-viewer-edges'); Object.assign(NEEDS, { '118-viewer-edges': ['03-
 ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(NEEDS, { '130-explore-first-visit': [], '131-media-benefits-soon': [] });
 
 // Media Lab Quick "Camera path": 컷마다 시작 · 끝 (편집기 D9 · ED13~ED17 · EDM06/07)
-ORDER.push('140-camera-path'); Object.assign(NEEDS, { '140-camera-path': ['03-signup', '10-upload-publish'] });
+ORDER.push('141-camera-path'); Object.assign(NEEDS, { '141-camera-path': ['03-signup', '10-upload-publish'] });
 
 // 진짜 변환 · 부품 목록: 실제 .mpd를 올려 3D · 부품 목록 · 내보내기가 파일에서 센 값과 같은지 (P1)
 ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real': ['03-signup', '04-handle'] });

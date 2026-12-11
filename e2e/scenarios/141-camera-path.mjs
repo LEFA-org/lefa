@@ -10,7 +10,7 @@ export default {
   tags: ['media', 'studio', 'a11y', 'mobile', 'camera'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
-    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/140-${n}.png` }); };
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/141-${n}.png` }); };
     const a11y = [];
     const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     const axe = async (page, label) => {

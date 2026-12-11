@@ -82,8 +82,12 @@ export function steerTrack(s: Pick<ProjectSnapshot, 'direction' | 'scenes'>, sce
   return { track: { preset, options: o, keyframes: [] }, problem: null };
 }
 
-/** 경로를 얹으면 그 컷이 디테일(focus)인지 — 경로가 없으면 지금 프리셋대로 (품질 점검의 "모델 전체 컷"). 꺼진 칸 같은 오류는 보지 않는다 */
-export function aimsAtDetail(sc: Scene): boolean {
+/**
+ * 경로를 얹으면 그 컷이 디테일(focus)인지 — 경로가 없으면 지금 프리셋대로 (품질 점검의 "모델 전체 컷").
+ * 스냅샷을 주면 끝 칸이 꺼졌거나 없어 Auto로 도는 컷은 Auto 프리셋으로 본다 (모델 안 · 화면 밖 판정은 모델 상자가 있는 evaluate steeredScene)
+ */
+export function aimsAtDetail(sc: Scene, s?: Pick<ProjectSnapshot, 'direction' | 'scenes'>): boolean {
+  if (s && pathOf(sc)) return steerTrack(s, sc).track.preset === 'focus';
   const to = pathOf(sc)?.to;
   if (to?.kind === 'spot' && !sc.cameraTrack.keyframes.length) return true;
   if (to?.kind === 'model' && !sc.cameraTrack.keyframes.length) return false;

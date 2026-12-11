@@ -2,7 +2,7 @@
 // 컷 번호 칩으로 컷을 고르고, 컷마다 From(위에서 본 십자 + 높이) → To(모델 전체 · 디테일 칸). 머리 배지 = Auto · Set by you · Needs a look.
 // 편집은 스냅샷 동작 하나 (되돌리기 한 단계 — media-scene camera-path-edit setCameraPath · resetCameraPath). 미리보기 · 내보내기는 같은 evaluate()가 경로를 얹는다.
 // 폰은 From · To를 누르면 "Camera path · Cut n" 시트 (패널 + 고르기)
-import { ArrowRight, Box, Check, ChevronDown, CircleDot, Crosshair, Flag, Info, Loader2, Pencil, RotateCcw, Route, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Box, Check, ChevronDown, CircleDot, Crosshair, Flag, Info, Loader2, Lock, Pencil, RotateCcw, Route, Sparkles, TriangleAlert } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Button, Dialog, Popover } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
@@ -69,7 +69,9 @@ export function CameraPath({ s, facts, bounds, loading, frame, apply, onScene, p
   const at = sortedScenes(s.scenes).find((x) => frame >= x.startFrame && frame < x.startFrame + x.durationFrames);
   const cut = cuts.find((c) => c.sceneId === picked) ?? cuts.find((c) => c.sceneId === at?.id) ?? cuts[0]!;
   const v = views.get(cut.sceneId)!;
-  const overall: 'auto' | 'set' | 'error' = [...views.values()].some((x) => x?.state === 'error') ? 'error' : cuts.some((c) => c.set) ? 'set' : 'auto';
+  // 배지: 오류가 하나라도 있으면 Needs a look, 경로가 실제로 도는 컷이 있으면 Set by you, 고른 경로가 키프레임(Fine-tune)에 막힌 컷만 있으면 Locked by keyframes
+  const states = [...views.values()].map((x) => (x?.state === 'keyframes' && (x.from || x.to) ? 'locked' : x?.state));
+  const overall: BadgeState = states.includes('error') ? 'error' : states.includes('set') ? 'set' : states.includes('locked') ? 'locked' : 'auto';
   const edit = (patch: Parameters<typeof setCameraPath>[2]) => apply(setCameraPath(s, cut.sceneId, patch, facts));
   const choose = (c: (typeof cuts)[number]) => { setPicked(c.sceneId); const sc = s.scenes.find((x) => x.id === c.sceneId); if (sc) onScene(sc.startFrame); };
 
@@ -91,7 +93,7 @@ export function CameraPath({ s, facts, bounds, loading, frame, apply, onScene, p
           const cv = views.get(c.sceneId);
           return (
             <button key={c.sceneId} type="button" className="lf-mcam__cut" aria-pressed={c.sceneId === cut.sceneId} data-scene={c.sceneId} data-set={c.set || undefined} data-error={cv?.state === 'error' || undefined}
-              aria-label={[t('Cut {n} · {name}', { n: c.n, name: t(c.name) }), c.set ? t(cv?.state === 'error' ? 'Needs a look' : 'Set by you') : null].filter(Boolean).join(' · ')}
+              aria-label={[t('Cut {n} · {name}', { n: c.n, name: t(c.name) }), c.set ? t(cv?.state === 'error' ? 'Needs a look' : cv?.state === 'keyframes' ? 'Locked by keyframes' : 'Set by you') : null].filter(Boolean).join(' · ')}
               onClick={() => choose(c)}>{c.n}</button>
           );
         })}
@@ -101,7 +103,7 @@ export function CameraPath({ s, facts, bounds, loading, frame, apply, onScene, p
         <Dialog open onOpenChange={(o) => { if (!o) setPick(null); }} title={t('Camera path · Cut {n}', { n: cut.n })} closeLabel={t('Close')} className="lf-mq-sheet lf-mcam-sheet"
           footer={<Button variant="primary" fullWidth onClick={() => setPick(null)}>{t('Done')}</Button>}>
           <div className="lf-mcam lf-mcam--sheet" data-testid="camera-path-sheet">
-            <div className="lf-mcam__head"><span className="lf-mi-label">{t('Camera path')}</span><StateBadge t={t} state={v.state === 'keyframes' ? 'auto' : v.state} /></div>
+            <div className="lf-mcam__head"><span className="lf-mi-label">{t('Camera path')}</span><StateBadge t={t} state={v.state === 'keyframes' ? (v.from || v.to ? 'locked' : 'auto') : v.state} /></div>
             <CutPanel t={t} s={s} v={v} n={cut.n} name={t(cut.name)} uid={`${uid}-sheet`} facts={facts} pick={pick} setPick={setPick} phone inSheet
               onReset={() => apply(resetCameraPath(s, cut.sceneId))} onSpotOn={(spot) => apply(setSpotOn(s, spot, true, facts))} from={null} to={null} />
             {pick === 'from' ? <FromPicker t={t} v={v} onPick={(from) => edit({ from })} /> : <ToPicker t={t} s={s} v={v} facts={facts} onPick={(to) => edit({ to })} />}
@@ -112,7 +114,9 @@ export function CameraPath({ s, facts, bounds, loading, frame, apply, onScene, p
   );
 }
 
-function StateBadge({ t, state }: { t: T; state: 'auto' | 'set' | 'error' }) {
+type BadgeState = 'auto' | 'set' | 'error' | 'locked';
+function StateBadge({ t, state }: { t: T; state: BadgeState }) {
+  if (state === 'locked') return <span className="lf-mcam__badge" data-tone="locked" data-testid="camera-path-badge"><Lock size={14} aria-hidden />{t('Locked by keyframes')}</span>;
   if (state === 'error') return <span className="lf-mcam__badge" data-tone="warn" data-testid="camera-path-badge"><TriangleAlert size={14} aria-hidden />{t('Needs a look')}</span>;
   if (state === 'set') return <span className="lf-mcam__badge" data-tone="set" data-testid="camera-path-badge"><Pencil size={14} aria-hidden />{t('Set by you')}</span>;
   return <span className="lf-mcam__badge" data-testid="camera-path-badge"><Sparkles size={14} aria-hidden />{t('Auto')}</span>;

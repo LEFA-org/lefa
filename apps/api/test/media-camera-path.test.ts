@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMERA_PATH_CONFIG, DIRECTOR_CONFIG } from '../src/lib/media-direction-config';
 import {
   MEDIA_TEMPLATES, applyTemplate, boxInView, buildProjectFromTemplate, cameraAt, cameraCuts, cameraPathOf, cameraPathProblem, carryCameraPaths, describeTemplateSwitch,
-  detailSlots, evaluate, materializeCamera, modelFacts, modelInfoOf, resetCameraPath, sceneCameraKeys, setCameraPath, setFrontYaw, setSpotOn, sortedScenes,
+  aimsAtDetail, detailSlots, evaluate, materializeCamera, modelFacts, modelInfoOf, resetCameraPath, sceneCameraKeys, setCameraPath, setFrontYaw, setSpotOn, sortedScenes,
   steeredScene, steerTrack, swapModel, swapSpot, validateSnapshot, type Bounds, type CameraPose, type Keyframe, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { previewTemplateSwitch } from '../src/lib/media-quick';
@@ -141,6 +141,11 @@ describe('camera path: From and To move the real camera', () => {
     expect(firstPose(off, c1.id)).toEqual(firstPose(plain, c1.id));
     const on = must(setSpotOn(off, 1, true, facts));
     expect(cameraPathOf(on, c1.id, { bounds: B })!.state).toBe('set');
+    // 품질 점검: 끝 칸이 켜져 있으면 디테일 컷, 꺼져 Auto로 돌면 모델 전체 컷으로 본다 ("모델이 화면 밖" 점검을 건너뛰지 않는다)
+    const sc = (x: ProjectSnapshot) => x.scenes.find((y) => y.id === c1.id)!;
+    expect(isFullModelShot(sc(on), on, B)).toBe(false); expect(aimsAtDetail(sc(on), on)).toBe(true);
+    expect(isFullModelShot(sc(off), off, B)).toBe(true); expect(aimsAtDetail(sc(off), off)).toBe(false);
+    expect(isFullModelShot(sc(off), off)).toBe(true); // 모델 상자 없이도 칸 상태는 본다
   });
 
   it('swapping the spot or a model version without that group makes the end "gone" (Auto meanwhile); the path survives the swap', () => {
@@ -160,6 +165,9 @@ describe('camera path: From and To move the real camera', () => {
     const sc = r.snapshot.scenes.find((x) => x.id === c1.id)!;
     expect(sc.cameraTrack.options.path?.to).toMatchObject({ kind: 'spot', gone: true });
     expect(steerTrack(r.snapshot, sc).problem).toBe('spot-gone');
+    // 모델 교체 확인 목록: 끊기는 카메라 경로
+    expect(r.report.cameraPaths).toEqual([{ sceneId: c1.id, name: c1.name }]);
+    expect(swapModel(s, 'model', 'model-v2', null, to).report.cameraPaths).toEqual([]);
     expect(validateSnapshot(JSON.parse(JSON.stringify(r.snapshot))).ok).toBe(true);
   });
 

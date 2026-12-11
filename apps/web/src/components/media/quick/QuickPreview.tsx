@@ -148,7 +148,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   const at = sceneAt(snapshot, f)?.index ?? 0;
   const jump = (d: -1 | 1) => { const s = scenes[Math.max(0, Math.min(scenes.length - 1, at + d))]; if (s) onSeek(d < 0 && f > (scenes[at]?.startFrame ?? 0) ? scenes[at]!.startFrame : s.startFrame); };
   const z = safeZoneRect(snapshot.aspect);
-  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다. data-camera = 카메라 위치 · 바라보는 점 (mm — E2E 140 카메라 경로)
+  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다. data-camera = 카메라 위치 · 바라보는 점 (mm — E2E 141 카메라 경로)
   const modelBox = ev?.kind === 'model' && ev.camera && model ? projectBox(ev.camera, model.info.bounds, snapshot.aspect) : null;
   // 디테일 장면(focus): 그 부품 묶음 상자가 놓인 자리 (E2E 99가 읽는다). 카메라 경로(Quick "Camera path")를 얹은 장면이면 얹은 것으로 — 평가와 같다
   const sceneNow = ev?.kind === 'model' ? scenes[ev.sceneIndex] ?? null : null;

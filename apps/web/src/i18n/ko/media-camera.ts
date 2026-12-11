@@ -56,4 +56,8 @@ export const mediaCamera: Catalog = {
   // 템플릿 바꾸기 알림 (switch-summary)
   'your camera paths': '내 카메라 경로',
   'your camera paths (back to Auto)': '내 카메라 경로(자동으로 돌아감)',
+  // 모델 버전 바꾸기 확인 (model-swap cameraPaths)
+  'unit:broken camera path': '끊기는 카메라 경로 {n}개',
+  'Their end detail isn’t in the new version, so those cuts use Auto until you pick another end.': '끝으로 고른 디테일이 새 버전에 없어서, 다른 끝을 고를 때까지 그 컷은 자동으로 움직여요.',
+  'Locked by keyframes': '키프레임으로 고정됨',
 };

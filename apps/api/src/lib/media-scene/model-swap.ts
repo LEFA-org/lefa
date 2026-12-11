@@ -14,6 +14,8 @@ export type SwapReport = {
   removed: SwapRemoval[];
   /** 저장한 카메라 키프레임이 있는 장면 (상자가 달라졌을 때만). cutOff = 새 모델이 화면 밖으로 나가는 키프레임이 있다 */
   camera: { sceneId: string; name: string; keyframes: number; cutOff: boolean }[];
+  /** 카메라 경로(Quick "Camera path")의 끝 디테일 묶음이 새 모델에 없어 끊기는 장면 — 그 컷은 Auto로 돌고 편집기는 "Needs a look" */
+  cameraPaths: { sceneId: string; name: string }[];
   bounds: { before: Bounds | null; after: Bounds | null; changed: boolean };
   parts: { before: number | null; after: number; gone: number | null; added: number | null };
 };
@@ -42,6 +44,7 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
   const alive = targetAlive(to);
   const removed: SwapRemoval[] = [];
   const camera: SwapReport['camera'] = [];
+  const cameraPaths: SwapReport['cameraPaths'] = [];
   const changed = !from || boundsChanged(from.bounds, to.bounds);
   const ref = (id: string) => (id === fromAssetId ? toAssetId : id);
   const usesModel = (sc: Scene) => sc.kind === 'model' && sc.assetRefs.includes(fromAssetId);
@@ -77,6 +80,7 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
     const path = sc.cameraTrack.options.path; const to = path?.to;
     if (!path || to?.kind !== 'spot') return sc.cameraTrack;
     const dead = to.focus.targetIds.some((x) => !alive(x));
+    if (dead) cameraPaths.push({ sceneId: sc.id, name: sc.name });
     if (dead === !!to.gone) return sc.cameraTrack;
     const { gone: _g, ...rest } = to; void _g;
     return { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, path: { ...path, to: dead ? { ...rest, gone: true } : rest } } };
@@ -114,7 +118,7 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
   return {
     snapshot: { ...s, assets, scenes, tracks },
     report: {
-      removed, camera,
+      removed, camera, cameraPaths,
       bounds: { before: from?.bounds ?? null, after: to.bounds, changed },
       parts: { before: from ? from.instances.length : null, after: to.instances.length, gone: ids ? [...ids].filter((x) => !toIds.has(x)).length : null, added: ids ? [...toIds].filter((x) => !ids.has(x)).length : null },
     },

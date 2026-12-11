@@ -53,4 +53,7 @@ export const mediaCamera: Catalog = {
   'F|map': '前', 'B|map': '後', 'L|map': '左', 'R|map': '右',
   'your camera paths': '自分で決めたカメラの経路',
   'your camera paths (back to Auto)': '自分で決めたカメラの経路（自動に戻りました）',
+  'unit:broken camera path': '途切れるカメラの経路{n}件',
+  'Their end detail isn’t in the new version, so those cuts use Auto until you pick another end.': '終わる位置に選んだディテールが新しいバージョンにないため、別の終わる位置を選ぶまでそのカットは自動で動きます。',
+  'Locked by keyframes': 'キーフレームで固定',
 };
