@@ -87,10 +87,12 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   }, [revisionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const format = useMemo(() => textFormatter(t), [t]);
+  const credit = project.model?.credit ?? null;
   const fs = useMemo(() => {
     const models = model && modelAssetId ? { [modelAssetId]: model.info } : undefined;
-    return evaluate(snapshot, frame, { ...(models ? { models } : {}), format, mediaFrames: mediaFramesOf(project.assets, snapshot.fps) });
-  }, [snapshot, frame, model, modelAssetId, format, project.assets]);
+    // 샘플 모델의 원작자 표기가 있으면 아래 끝 글자를 그 줄 높이만큼 올린다 — Quick 미리보기 · 내보내기와 같은 ctx
+    return evaluate(snapshot, frame, { ...(models ? { models } : {}), format, mediaFrames: mediaFramesOf(project.assets, snapshot.fps), ...(credit ? { credit: true } : {}) });
+  }, [snapshot, frame, model, modelAssetId, format, project.assets, credit]);
 
   // 3D: 이 프레임의 카메라 · 빛 · 부품 상태 · 강조 (내보내기 scene-render와 같은 줄)
   useEffect(() => {
@@ -132,6 +134,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
           </div>
         ))}
         {grid && <div className="lf-mle-preview__grid" aria-hidden />}
+        {credit && <span className="lf-mq-preview__credit" data-dark={BACKGROUNDS[fs.environment.background].dark || undefined} data-testid="credit-line" style={{ left: pctOf(z.x), bottom: pctOf(1 - z.y - z.h), width: pctOf(z.w), fontSize: MEDIA_CONFIG.sample.creditBand.sizePx * scale }}>{credit}</span>}
         {safeZone && <div className="lf-mle-preview__safe" aria-hidden style={{ left: pctOf(z.x), top: pctOf(z.y), width: pctOf(z.w), height: pctOf(z.h) }} />}
       </div>
       {edit && <TextHandles snapshot={snapshot} overlays={fs.overlays} box={box} edit={edit} />}

@@ -21,6 +21,7 @@ import { BACKGROUNDS } from '@/lib/media/labels';
 import { releaseThumbModels } from '@/lib/media/thumbs';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { setAspect } from '@api/lib/media-quick';
+import { applyQualityFix } from '@api/lib/media-scene/quality';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
@@ -117,16 +118,28 @@ export function EditorShell({ d }: { d: ShellData }) {
 export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
   const { t, s, play, mode, files, title, onModel } = sh;
   if (mode === 'template') {
+    // 안전영역은 9:16에서만 (ED26: 다른 비율은 단추가 꺼지고 말풍선이 "The safe zone is for 9:16 videos.") — 오버레이 · 경고 · 단추가 모두 이 한 판단을 따른다
+    const vertical = s.aspect === '9:16'; const zoneOn = sh.safeAll && vertical;
+    const why = vertical ? undefined : t('The safe zone is for 9:16 videos.');
     const extra = !compact && (
       <span className="lf-ed5-under">
         <SegmentedControl<MediaAspect> aria-label={t('Aspect ratio')} size="md" value={s.aspect} onValueChange={(a) => sh.edit((x) => setAspect(x, a))} options={ASPECTS.map((a) => ({ value: a, label: a }))} />
-        <Button size="md" variant={sh.safeAll ? 'soft' : 'ghost'} aria-pressed={sh.safeAll} leadingIcon={<Scan size={16} />} onClick={() => sh.setSafe((v) => !v)}>{t('Safe zone')}</Button>
+        <span title={why}>
+          <Button size="md" variant={zoneOn ? 'soft' : 'ghost'} aria-pressed={zoneOn} disabled={!vertical} title={why} leadingIcon={<Scan size={16} />} onClick={() => sh.setSafe((v) => !v)} data-testid="safe-zone-button">{t('Safe zone')}</Button>
+        </span>
+      </span>
+    );
+    // 폰 (EDM11): 미리보기 오른쪽 위 모서리의 44px 단추
+    const corner = compact && (
+      <span className="lf-mq-preview__corner" title={why}>
+        <IconButton aria-label={t('Safe zone')} variant="secondary" size="lg" aria-pressed={zoneOn} disabled={!vertical} icon={<Scan size={20} />} onClick={() => sh.setSafe((v) => !v)} data-testid="safe-zone-button" />
       </span>
     );
     return (
       <div className="lf-ed5-preview" data-mode="template">
-        <QuickPreview snapshot={s} files={files} title={title} safeZone={!compact && sh.safeAll} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
-          frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} />
+        <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
+          frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={corner} credit={sh.p.model?.credit ?? null}
+          onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))} />
       </div>
     );
   }

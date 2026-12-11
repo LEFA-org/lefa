@@ -13,7 +13,7 @@ import { evaluate, modelInfoOf, steeredScene, type EvalContext } from './evaluat
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
 import { reflowSnapshot, setAspectBox } from './reflow';
 import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
-import { defaultFormat, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
+import { defaultFormat, resolveText, safeZoneEdges, safeZoneRect, sizedWork, type SafeEdge, type TextFormatter } from './text';
 import { boxLines, boxPlace, clampToSafe, placeBox, resizeTextBox } from './text-edit';
 import { estimateTextWidth } from './text-measure';
 import { wrapText } from '../media-export/render-plan';
@@ -276,12 +276,27 @@ function overModelItems(c: Ctx): QualityItem[] {
   });
 }
 
-function safeZoneItems(c: Ctx): QualityItem[] {
+function safeZoneItems(c: Pick<Ctx, 'texts' | 'aspect'>): QualityItem[] {
   return c.texts.filter((x) => outside(x.box, c.aspect)).map((x): QualityItem => {
     const label = labelOf(x.track);
     return { id: `text_safe_zone:${x.clip.id}`, rule: 'text_safe_zone' as const, severity: 'rework' as const, targetId: x.clip.id, frame: x.clip.startFrame,
       title: withLabel(label, '{label} is outside the safe zone', 'Text is outside the safe zone'), detail: 'Some apps crop the edges of the picture.',
       params: label ? { label } : {}, fix: { kind: 'clamp_text' as const, clipId: x.clip.id } };
+  });
+}
+
+/** 안전영역 밖인 글자 하나: 점검 항목(고침 포함) · 글자의 종류(제목 · 엔딩 문구 …) · 넘는 쪽 */
+export type SafeZoneHit = { item: QualityItem; what: 'title' | 'closing' | 'other'; edges: SafeEdge[] };
+/**
+ * 이 프레임에서 보이는데 안전영역 밖인 글자 (Quick 미리보기의 "Move up" 띠). 품질 점검의 text_safe_zone과 같은 판단 · 같은 고침(clamp_text)이다 —
+ * 점검 전체(모델 겹침 · 빈 프레임 …)를 돌리지 않으려고 이 한 규칙만 구한다
+ */
+export function safeZoneHitsAt(snapshot: ProjectSnapshot, aspect: MediaAspect, frame: number, format: TextFormatter = defaultFormat): SafeZoneHit[] {
+  const texts = visibleTexts(reflowSnapshot(snapshot, aspect), null, format).filter((x) => x.clip.startFrame <= frame && frame < x.clip.startFrame + x.clip.durationFrames);
+  const items = safeZoneItems({ texts, aspect });
+  return items.flatMap((item) => {
+    const x = texts.find((t) => t.clip.id === item.targetId); if (!x) return [];
+    return [{ item, edges: safeZoneEdges(aspect, x.box), what: x.clip.text?.binding === 'title' ? 'title' as const : x.track.id === CTA_TRACK ? 'closing' as const : 'other' as const }];
   });
 }
 

@@ -49,6 +49,11 @@ export const MEDIA_CONFIG = {
       Voltron: creditLine('Model', 'Orion Pobursky', 'CC BY 2.0'),
       'Sample Car': creditLine('Model', 'James Jessiman', 'LDraw sample model'),
     } as Readonly<Record<string, string>>,
+    /**
+     * 원작자 표기 줄 (끌 수 없다): 안전영역 아래 끝 안쪽에 앉는다 — 줄 높이(sizePx × 1.3) + 위 간격(gapPx)만큼 안전영역 안을 차지하고,
+     * 그 띠에 걸리는 글자는 띠 위로 올라간다 (media-scene/credit). 짧은 변 1080 기준 px. TBD (사람이 보고 정할 것)
+     */
+    creditBand: { sizePx: 24, gapPx: 8 },
   },
   /** 결과 파일은 서버에 올리지 않는다 — 만든 기기의 브라우저 저장소에 이 날수만큼 둔다. TBD (MED-12 라이브러리는 미정) */
   keepDays: 7,
@@ -63,11 +68,11 @@ export const MEDIA_CONFIG = {
   safeArea: 64,
   /**
    * SNS 화면이 가리는 자리 (출력 px — image.size 기준). TBD: 오가닉 릴스의 공식 값은 확인하지 못했다.
-   * 9:16은 Meta 광고 가이드의 릴스 안전영역(위 14% · 아래 35% · 좌우 6%)에 맞추고, 오른쪽만 좋아요 · 공유 버튼 줄 때문에 160을 둔다.
+   * 9:16은 Meta 광고 가이드의 릴스 안전영역(위 14% · 아래 35% · 좌우 6%)에 맞춘다 — 설계 ED26: 안전 사각형 x 65→1015 · y 269→1248 (950 × 979 px).
    * 16:9는 재생 막대, 나머지는 기본 여백(safeArea). 장면 · 점검(media-export) · Quick의 Safe zone 선이 모두 이 표 하나를 읽는다
    */
   safeZone: {
-    '9:16': { top: 270, bottom: 672, left: 65, right: 160 },
+    '9:16': { top: 269, bottom: 672, left: 65, right: 65 },
     '4:5': { top: 64, bottom: 64, left: 64, right: 64 },
     '1:1': { top: 64, bottom: 64, left: 64, right: 64 },
     '16:9': { top: 64, bottom: 140, left: 64, right: 64 },

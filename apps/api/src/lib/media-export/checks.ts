@@ -27,6 +27,8 @@ export type ExportCheckInput = {
   text: { id: string; box: TextBox; aspect?: MediaAspect | null; label?: string }[];
   /** 모델을 덮는 글자 (media-scene composition textModelOverlaps — 모델 상자를 알 때만). 없으면 이 점검을 건너뛴다 */
   textOverModel?: { id: string; label?: string }[];
+  /** 엔딩 문구(Closing line)의 글자 수와 한도 — 넘으면 내보내기를 막는다 (설계 ED20 "over the limit"). 문구가 없으면 생략 */
+  closingLine?: { chars: number; max: number };
   /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
   model: { version: number; lockedVersion: number | null; newerVersionExists: boolean } | null;
   /** present = 소리가 나는 음원 클립이 하나라도 있다 (숨긴 트랙 · 끈 클립 · 소리 0은 빼고 — 내보내기 믹스와 같은 기준). 있으면 권리 확인 · 음원 인코딩이 필요하다 */
@@ -47,7 +49,7 @@ export const MAX_CLIP_PIXELS = 3840 * 2160;
 export type CheckState = 'ok' | 'warn' | 'error';
 export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
 export type CheckAction = { kind: CheckActionKind; label: string; targetId?: string; value?: string };
-export type CheckId = 'files' | 'safe_zone' | 'text_over_model' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
+export type CheckId = 'files' | 'safe_zone' | 'closing_line' | 'text_over_model' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
 export type CheckItem = {
   /** 'files' · 'safe_zone'은 대상마다 하나씩이라 'files:<assetId>' · 'safe_zone:<textId>' */
   id: string;
@@ -142,6 +144,14 @@ function safeZoneChecks(i: ExportCheckInput): CheckItem[] {
     out.push({ id: `safe_zone:${t.id}`, check: 'safe_zone', state: 'warn', title: label ? '{label} is outside the safe zone' : 'Text is outside the safe zone', detail, params: label ? { label } : {}, action: { kind: 'fix_text', label: 'Fix', targetId: t.id } });
   }
   return out.length ? out : [{ id: 'safe_zone', check: 'safe_zone', state: 'ok', title: 'Text stays inside the safe zone', params: {} }];
+}
+
+/** 엔딩 문구가 한도를 넘으면 시작을 막는다 (Words › Closing line의 빨간 글자 수와 같은 판단 — media-scene/closing-line). 한도 안이면 줄이 없다 */
+function closingLineChecks(i: ExportCheckInput): CheckItem[] {
+  const c = i.closingLine; if (!c || c.chars <= c.max) return [];
+  return [{ id: 'closing_line', check: 'closing_line', state: 'error', title: 'The closing line is too long',
+    detail: 'It has {chars} characters and the limit is {max}. Shorten it in Words, under Closing line.', params: { chars: c.chars, max: c.max },
+    action: { kind: 'fix_text', label: 'Fix' }, blocker: 'Shorten the closing line first.' }];
 }
 
 /** 글자가 모델을 덮는다 (계획 3.1-4): 알리기만 한다. Fix는 안전영역과 같은 편집기 링크 — 글자를 옮기거나 카메라를 바꾼다 */
@@ -245,7 +255,7 @@ function limitChecks(i: ExportCheckInput, e: ExportEstimate | null): CheckItem[]
  */
 export const QUALITY_CARD_CHECKS: readonly CheckId[] = ['safe_zone', 'text_over_model'];
 
-/** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 글자-모델 겹침 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
+/** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 엔딩 문구 길이 → 글자-모델 겹침 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
 export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
   const video = isVideo(i.requested.format);
   const seconds = i.fps > 0 ? Math.max(0, i.durationFrames) / i.fps : 0;
@@ -254,6 +264,7 @@ export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
   const items: CheckItem[] = [
     ...fileChecks(i),
     ...safeZoneChecks(i),
+    ...closingLineChecks(i),
     ...overlapChecks(i),
     browserCheck(i, hasModel),
     ...(i.model ? [modelCheck(i.model)] : []),

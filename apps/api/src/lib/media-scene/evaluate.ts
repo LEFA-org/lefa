@@ -17,6 +17,7 @@ import type { MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
+import { liftOffCredit } from './credit';
 import { CAMERA_PATH_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 
 /**
@@ -36,6 +37,8 @@ export type EvalContext = {
   format?: TextFormatter;
   /** 영상 자산 id → 원본 길이 (프로젝트 fps의 프레임). 있으면 되풀이 · 멈춤을 그 길이로, 없으면 원본이 장면보다 길다고 본다 */
   mediaFrames?: Record<string, number>;
+  /** 샘플 모델의 원작자 표기가 이 프레임에 그려진다 (끌 수 없다). 있으면 아래 끝 글자가 그 줄 높이만큼 안전영역 안에서 올라간다 (./credit) — 미리보기와 내보내기가 같이 넘긴다 */
+  credit?: boolean;
 };
 
 /**
@@ -614,6 +617,11 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
     }
   });
   overlays.sort((a, b) => a.zIndex - b.zIndex);
+  if (ctx.credit) {
+    const texts = overlays.filter((o) => o.kind === 'text' && o.box);
+    const lifted = liftOffCredit(texts.map((o) => o.box), snapshot.aspect);
+    texts.forEach((o, i) => { o.box = lifted[i]!; });
+  }
   return { ...sf, frame: f, seconds: f / snapshot.fps, sceneIndex: index, overlays, audio, transition };
 }
 
