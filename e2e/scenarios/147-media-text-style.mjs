@@ -116,6 +116,17 @@ export default {
     // 5. 내보낸 정지 그림 = 미리보기 (같은 프레임): 배경 상자가 같은 자리 · 같은 크기 (글꼴을 다 불러온 뒤 그린다)
     await saved(p);
     const previewBg = await rel(p, overlay(p, phrase).getByTestId('text-bg'));
+    // 글자 자리(기준선): Noto Serif는 ascent + descent가 1em보다 커서 줄 안의 글자 자리가 글꼴마다 다르다 — 내보낸 글자의 위아래가 미리보기와 같다 (프레임 높이의 1.5% 안)
+    const pbox = await p.getByTestId('editor-preview').boundingBox();
+    const shotPng = (await p.screenshot({ clip: pbox, animations: 'allow', caret: 'initial' })).toString('base64');
+    const previewInk = await p.evaluate(async ({ b64, bg }) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); const bmp = await createImageBitmap(new Blob([bytes]));
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+      const x0 = Math.floor(bg.x * c.width), x1 = Math.ceil((bg.x + bg.w) * c.width), y0 = Math.floor(bg.y * c.height), y1 = Math.ceil((bg.y + bg.h) * c.height);
+      const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data; let i0 = 1e9, i1 = -1;
+      for (let y = 0; y < y1 - y0; y++) for (let x = 0; x < x1 - x0; x++) { const k = (y * (x1 - x0) + x) * 4; if (d[k] < 90 && d[k + 1] < 90 && d[k + 2] < 90) { if (y < i0) i0 = y; if (y > i1) i1 = y; } }
+      return i1 < 0 ? null : { y0: (y0 + i0) / c.height, y1: (y0 + i1 + 1) / c.height };
+    }, { b64: shotPng, bg: previewBg });
     const exported = async (frame, find) => {
       await openExport(p, base, project, `kind=image&frame=${frame}`);
       await p.getByRole('radio', { name: 'PNG' }).click();
@@ -128,12 +139,21 @@ export default {
           const k = (y * w + x) * 4;
           if (f.kind === 'yellow' ? d[k] > 110 && d[k] - d[k + 2] > 70 && d[k + 1] - d[k + 2] > 45 && d[k] - d[k + 1] < 90 : Math.abs(d[k] - 229) < 25 && Math.abs(d[k + 1] - 103) < 35 && Math.abs(d[k + 2] - 79) < 35) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
         }
-        return { w, h, n, box: n ? { x: x0 / w, y: y0 / h, w: (x1 - x0 + 1) / w, h: (y1 - y0 + 1) / h } : null };
+        // 상자 안의 글자(어두운 픽셀) 위아래 — 글꼴마다 다른 줄 안의 글자 자리(기준선)가 미리보기와 같은지 본다
+        let ink = null;
+        if (f.kind === 'yellow' && n) {
+          let i0 = h, i1 = -1;
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = (y * w + x) * 4; if (d[k] < 90 && d[k + 1] < 90 && d[k + 2] < 90) { if (y < i0) i0 = y; if (y > i1) i1 = y; } }
+          if (i1 >= 0) ink = { y0: i0 / h, y1: (i1 + 1) / h };
+        }
+        return { w, h, n, ink, box: n ? { x: x0 / w, y: y0 / h, w: (x1 - x0 + 1) / w, h: (y1 - y0 + 1) / h } : null };
       }, find);
     };
     const exA = await exported(total, { kind: 'yellow' });
     expect(exA.n > 500 && exA.box, `no background box in the exported frame: ${JSON.stringify(exA)}`);
     expect(near(exA.box, previewBg, 0.02), `the exported box ${JSON.stringify(exA.box)} differs from the preview ${JSON.stringify(previewBg)}`);
+    expect(previewInk && exA.ink && Math.abs(previewInk.y0 - exA.ink.y0) < 0.015 && Math.abs(previewInk.y1 - exA.ink.y1) < 0.015,
+      `the exported glyphs ${JSON.stringify(exA.ink)} sit differently in the line than the preview ${JSON.stringify(previewInk)}`);
 
     // 6. Animation: 새 슬롯 — In · Rise. 스크럽한 프레임마다 같은 그림 (앞뒤로 움직여도)
     const reopen = async () => {
@@ -174,6 +194,16 @@ export default {
     expect(Math.abs(c(exB.box).x - c(lineBox).x) < 0.02 && Math.abs(c(exB.box).y - c(lineBox).y) < 0.02 && Math.abs(exB.box.w - lineBox.w) < 0.05,
       `the exported outline ${JSON.stringify(exB.box)} is not where the preview text is ${JSON.stringify(lineBox)}`);
     await reopen();
+
+    // Looks 칩: 모양을 고르고 저장 → 다시 열어도 그 칩이 눌려 있다 (서버가 키 순서를 바꿔 돌려줘도 같은 모양으로 읽는다)
+    for (const look of ['soft-shadow', 'outline', 'caption-box']) {
+      await inspector(p).getByTestId(`text-look-${look}`).click();
+      await saved(p);
+      await reopen();
+      expect(await inspector(p).getByTestId(`text-look-${look}`).getAttribute('aria-pressed') === 'true', `after saving and reopening the ${look} look is not shown as chosen`);
+      expect(await inspector(p).getByTestId('text-look-custom').count() === 0, `the ${look} look shows “Custom” after reopening`);
+    }
+    await inspector(p).getByTestId('text-look-outline').click(); await saved(p);
 
     // Out · Slide (오른쪽으로), 클립 끝 가까이
     await inspector(p).getByTestId('anim-slots').getByRole('radio', { name: /^Out/ }).click();
@@ -242,15 +272,37 @@ export default {
     // 연결 글자: 직접 쓴 글이 아니다 (바인딩 칸이 작품 값)
     expect(await inspector(p).getByTestId('text-binding').inputValue() === 'title', 'the first card text should be linked to the work name');
     await saved(p);
-    await p.getByRole('button', { name: 'Undo' }).first().click(); // 토스트의 Undo
+    await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).last().click(); // 토스트의 Undo (맨 위 막대의 Undo가 아니다)
+    await p.waitForFunction((n) => document.querySelectorAll('[data-testid="panel-text"] [data-testid="text-item"]').length === n, before);
+    // 카드를 넣은 뒤 다른 편집을 하면 토스트의 Undo는 엉뚱한 것을 되돌리지 않는다 (알림만)
+    await panel.getByTestId('text-card-title-card').click();
+    await p.waitForFunction((n) => document.querySelectorAll('[data-testid="panel-text"] [data-testid="text-item"]').length === n + 2, before);
+    await inspector(p).getByTestId('text-size').fill('50'); await inspector(p).getByTestId('text-size').press('Enter');
+    await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).last().click();
+    await p.getByText('Something else changed after this card').waitFor();
+    expect(await panel.getByTestId('text-item').count() === before + 2, 'the card toast Undo undid something after another edit');
+    await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); // 맨 위 막대의 되돌리기: 크기 · 카드
     await p.waitForFunction((n) => document.querySelectorAll('[data-testid="panel-text"] [data-testid="text-item"]').length === n, before);
     // Ending card: 작품 주소가 없으면 그 줄만 빠진다고 미리 알린다
     const endingHint = await panel.getByTestId('text-card-ending-card').innerText();
     const want = /Needs/.test(endingHint) ? 2 : 3;
     await panel.getByTestId('text-card-ending-card').click();
     await p.waitForFunction((n) => document.querySelectorAll('[data-testid="panel-text"] [data-testid="text-item"]').length === n, before + want);
-    await p.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    await p.locator('.ult-toast').getByRole('button', { name: 'Undo' }).last().click();
     await p.waitForFunction((n) => document.querySelectorAll('[data-testid="panel-text"] [data-testid="text-item"]').length === n, before);
+
+    // 7b. 글꼴 파일 요청이 멈춰도 내보내기는 멈추지 않는다: 시간(TEXT_FONT_LOAD) 뒤 대체 글꼴로 그리고 한 줄로 알린다
+    await saved(p);
+    const stall = () => { /* 응답하지 않는다 */ };
+    const stallUrl = /noto-serif.*\.woff2?(\?.*)?$/;
+    await p.route(stallUrl, stall);
+    await openExport(p, base, project, `kind=image&frame=${total}`);
+    await p.getByRole('radio', { name: 'PNG' }).click();
+    await startExport(p);
+    await p.getByTestId('export-font-notice').waitFor({ timeout: 60000 });
+    await exportReady(p, 90000);
+    expect((await p.getByTestId('export-font-notice').innerText()).includes('Noto Serif'), 'the font notice should name the font');
+    await p.unroute(stallUrl, stall);
 
     // 8. 라이트 테마에서도 같은 어두운 편집기 — axe (Style · Animation)
     await saved(p);

@@ -44,9 +44,9 @@ function slotMotion(slot: TextAnimSlot, v: number): TextMotion {
     case 'fade': return { ...NO_MOTION, alpha: v };
     case 'rise': case 'slide': {
       const [x, y] = dirVec[slot.dir ?? defaultDir(slot.preset)!]; const d = A.distanceEm[slot.preset] * (1 - e);
-      return { ...NO_MOTION, alpha: slot.preset === 'rise' ? e : Math.min(1, e * 1.5), dx: x * d, dy: y * d };
+      return { ...NO_MOTION, alpha: slot.preset === 'rise' ? e : Math.min(1, e * A.slideAlphaBoost), dx: x * d, dy: y * d };
     }
-    case 'pop': return { ...NO_MOTION, alpha: Math.min(1, v * 2), scale: A.pop.from + (1 - A.pop.from) * backOut(v) };
+    case 'pop': return { ...NO_MOTION, alpha: Math.min(1, v * A.popAlphaRate), scale: A.pop.from + (1 - A.pop.from) * backOut(v) };
     case 'typewriter': return { ...NO_MOTION, reveal: { kind: 'type', progress: v } };
     case 'letters': return { ...NO_MOTION, reveal: { kind: 'letters', progress: v } };
   }

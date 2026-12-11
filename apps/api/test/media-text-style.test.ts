@@ -11,6 +11,10 @@ import {
 import { applyTemplate } from '../src/lib/media-scene/templates';
 import { runQualityCheck, textBackdrop } from '../src/lib/media-scene/quality';
 import { reflowSnapshot } from '../src/lib/media-scene/reflow';
+import { boxLines, textLinesNeeded } from '../src/lib/media-scene/text-edit';
+import { estimateTextWidth } from '../src/lib/media-scene/text-measure';
+import { MEDIA_CONFIG } from '../src/lib/media-config';
+import { TEXT_CARD_LIMITS } from '../src/lib/media-text-style-config';
 
 const base = (o: { link?: string | null; creator?: string | null; partCount?: number | null } = {}): ProjectSnapshot => {
   const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: [], title: 'Gingerbread House', creator: 'Lefa Samples', partCount: 1461, ...o }).snapshot;
@@ -371,3 +375,56 @@ describe('per-aspect text boxes with larger text', () => {
     ok(r.snapshot);
   });
 });
+
+describe('review fixes', () => {
+  it('Looks are recognised whatever order the stored keys come back in (jsonb reorders them), and hex case', () => {
+    const st: TextStyle = { size: 72, weight: 700, color: '#FFFFFF', align: 'left' };
+    for (const id of TEXT_LOOK_IDS) {
+      const n = applyLook(st, id);
+      // 키 순서를 거꾸로 · 안쪽 키도 거꾸로 다시 만든다
+      const rev = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).reverse().map(([k, v]) => [k, v && typeof v === 'object' ? rev(v as object) : v])) as T;
+      expect(lookOf(rev(n)), id).toBe(id);
+    }
+    expect(lookOf({ ...applyLook(st, 'caption-box'), background: { opacity: 0.94, corners: 'round', color: '#FFFFFF' } })).toBe('caption-box');
+  });
+
+  it('a long work title fits the lower-third box in both 9:16 and 1:1 — no “…” — with the background box padding counted', () => {
+    for (const aspect of ['9:16', '1:1'] as const) {
+      const s0 = base(); const s = { ...(aspect === s0.aspect ? s0 : reflowSnapshot(s0, aspect)), work: { ...s0.work, title: 'Gingerbread House Winter', partCount: 1461 } };
+      for (const id of ['lower-third', 'title-card'] as const) {
+        const r = addTextCard(s, id, 30, { color: '#ffffff' });
+        if (!r.ok) throw new Error(`${aspect} ${id}: ${r.reason}`);
+        const c = clips(r.snapshot).find((x) => x.id === r.clipIds[0])!; const st = c.textStyle!;
+        const [w, h] = MEDIA_CONFIG.image.size[aspect]; const px = (st.size * Math.min(w, h)) / 1080;
+        const lay = layoutText('Gingerbread House Winter', { w: c.box!.w * w, h: c.box!.h * h }, st, px, (x) => estimateTextWidth(x, px, st.weight));
+        expect(lay.lines.map((l) => l.text).join(' ').replace(/\s+/g, ' '), `${aspect} ${id}`).toBe('Gingerbread House Winter');
+        expect(lay.lines.some((l) => l.text.endsWith('…'))).toBe(false);
+        expect(boxLines(aspect, c.box!, st.size)).toBeGreaterThanOrEqual(lay.lines.length);
+      }
+    }
+    // 배경 상자는 글자를 안쪽으로 밀어 줄을 늘린다 — 같은 글자 · 폭에서 상자가 있으면 줄이 같거나 더 많다
+    const st = { size: 56, weight: 700 as const };
+    const plain = textLinesNeeded('9:16', 'Gingerbread House Winter', 0.8 * 0.9, st);
+    const boxed = textLinesNeeded('9:16', 'Gingerbread House Winter', 0.8 * 0.9, { ...st, background: { color: '#ffffff', opacity: 1, corners: 'round' } });
+    expect(boxed).toBeGreaterThanOrEqual(plain);
+  });
+
+  it('inserting cards again and again stops at the text-row limit and says why; room already in existing rows is still used', () => {
+    let s = base(); let ok = 0; let last: ReturnType<typeof addTextCard> | null = null;
+    for (let i = 0; i < 12; i++) {
+      const r = addTextCard(s, 'ending-card', 30); last = r;
+      if (!r.ok) break; s = r.snapshot; ok++;
+    }
+    expect(last).toMatchObject({ ok: false, reason: 'full' });
+    expect(ok).toBeGreaterThan(0); expect(ok).toBeLessThan(12);
+    expect(s.tracks.filter((t) => t.type === 'text').length).toBeLessThanOrEqual(Math.max(TEXT_CARD_LIMITS.maxTextTracks, 0) + 2); // 템플릿이 이미 두던 줄 + 한도
+    expect(validateSnapshot(s).ok).toBe(true);
+  });
+
+  it('a legacy fade longer than half the clip still plays in full (old pictures never change) while the new slots are cut', () => {
+    const c = fake({ durationFrames: 40, fadeInFrames: 30 });
+    expect(effectiveAnim(c).in!.frames).toBe(30);
+    for (let f = c.startFrame; f < c.startFrame + 40; f++) expect(textMotion(c, f, 30).alpha).toBeCloseTo(oldFade(c, f), 12);
+  });
+});
+

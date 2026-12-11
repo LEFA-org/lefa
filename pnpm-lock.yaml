@@ -85,7 +85,7 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/jua':
-        specifier: ^5.3.1
+        specifier: 5.3.1
         version: 5.3.1
       '@fontsource/nanum-pen-script':
         specifier: 5.3.1

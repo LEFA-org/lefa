@@ -5,9 +5,10 @@ import { Check, Eraser, Loader2, Pencil, Play, Square, TriangleAlert } from 'luc
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, NativeSelect, SegmentedControl, Slider, Switch } from 'ultima-ds';
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
+import { LINE_HEIGHT } from '@api/lib/media-export/render-plan';
 import { CHECK_CONFIG } from '@api/lib/media-direction-config';
 import {
-  TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_ANIM_NAMES, TEXT_CARD_IDS, TEXT_CARDS, TEXT_FONTS, TEXT_LOOKS, TEXT_LOOK_IDS, TEXT_LOOP_NAMES, TEXT_STYLE_CONFIG,
+  TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_FONT_LOAD, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_ANIM_NAMES, TEXT_CARD_IDS, TEXT_CARDS, TEXT_FONTS, TEXT_LOOKS, TEXT_LOOK_IDS, TEXT_LOOP_NAMES, TEXT_STYLE_CONFIG,
   type TextAnimDir, type TextAnimPreset, type TextCardId, type TextCorners, type TextLoopPreset,
 } from '@api/lib/media-text-style-config';
 import { cardLines, effectiveAnim, fontById, lookOf, maxAnimFrames, resolveFontWeight, setAnimSlot, setLoopSlot, type Clip, type OverlayState, type ProjectSnapshot, type TextBinding, type TextStyle } from '@api/lib/media-scene';
@@ -47,11 +48,11 @@ type GroupProps = {
 /** 샘플: 지금 글자를 지금 모양으로 (미리보기와 같은 PreviewText) — 장면 배경 위에 */
 function Sample({ style, shown, frame, s, t }: Pick<GroupProps, 'style' | 'shown' | 'frame' | 's' | 't'>) {
   const bg = sceneBackground(s, frame);
-  const W = TEXT_STYLE_CONFIG.sampleWidth; const px = (style.size * W) / 1080;
-  const ov: OverlayState = { clipId: 'sample', trackId: 'sample', kind: 'text', zIndex: 0, opacity: 1, box: { x: 0, y: 0, w: 1, h: (px * 2 * 1.3) / W }, text: shown ?? t('Sample'), textStyle: style, assetId: null, shape: null };
+  const W = TEXT_STYLE_CONFIG.sampleWidth; const px = (style.size * W) / 1080; const LH = LINE_HEIGHT;
+  const ov: OverlayState = { clipId: 'sample', trackId: 'sample', kind: 'text', zIndex: 0, opacity: 1, box: { x: 0, y: 0, w: 1, h: (px * 2 * LH) / W }, text: shown ?? t('Sample'), textStyle: style, assetId: null, shape: null };
   return (
     <div className="lf-mle-txt-sample" style={{ background: BACKGROUNDS[bg].swatch }} role="img" aria-label={t('Sample of this text')} data-testid="text-sample">
-      <div style={{ width: W, height: px * 2 * 1.3, position: 'relative' }}><PreviewText ov={ov} box={{ width: W, height: W }} /></div>
+      <div style={{ width: W, height: px * 2 * LH, position: 'relative' }}><PreviewText ov={ov} box={{ width: W, height: W }} /></div>
     </div>
   );
 }
@@ -114,7 +115,7 @@ export function StyleGroup({ s, style, shown, t, compact, frame, locked, setStyl
       </Row>
       {!ready && (
         <p className="lf-caption lf-mle-txt-hint" role="status" data-testid="text-font-loading">
-          <Loader2 size={12} aria-hidden /> {t('Loading the font. The sample and the preview use Wanted Sans until it is ready. The export waits for it, so the video never uses the wrong font.')}
+          <Loader2 size={12} aria-hidden /> {t('Loading the font. The sample and the preview use Wanted Sans until it is ready. The export waits up to {n} s for it, then uses a fallback font and tells you.', { n: TEXT_FONT_LOAD.timeoutMs / 1000 })}
         </p>
       )}
       <Row id={id('weight')} label={t('Weight')}>
@@ -231,6 +232,8 @@ export function AnimationGroup({ s, c, shown, t, compact, locked, patch, id, see
   const { playing, play, stop, reduced } = usePlayClip(c, fps, seek);
   const stored = (w: 'in' | 'out') => c.textAnim?.[w]?.frames ?? 0; // 예전 페이드는 줄여 읽지 않는다 — 새 슬롯만
   const cut = (['in', 'out'] as const).filter((w) => stored(w) > max && eff[w]);
+  // 예전 페이드는 줄여 읽지 않는다(예전 그림 그대로) — 칸에는 실제 길이를 보이고, 클립 절반을 넘으면 알린다
+  const longFade = (['in', 'out'] as const).filter((w) => eff[w === 'in' ? 'legacyIn' : 'legacyOut'] && (eff[w]?.frames ?? 0) > max);
 
   const pick = (p: TextAnimPreset | TextLoopPreset | null) => {
     if (which === 'loop') {
@@ -270,12 +273,12 @@ export function AnimationGroup({ s, c, shown, t, compact, locked, patch, id, see
       {which !== 'loop' && slot && (
         <>
           <Row id={id('anim-len')} label={which === 'in' ? t('In length') : t('Out length')}>
-            <NumberField id={id('anim-len')} value={sec(Math.min(slot.frames, max), fps)} min={A.minSeconds} max={Math.max(A.minSeconds, sec(max, fps))} step={0.1} unit="s" testId={`anim-${which}-length`}
+            <NumberField id={id('anim-len')} value={sec(slot.frames, fps)} min={A.minSeconds} max={Math.max(A.minSeconds, sec(max, fps))} step={0.1} unit="s" testId={`anim-${which}-length`}
               onCommit={(n) => { setLen(n); }} describedBy={id('anim-len-hint')} />
           </Row>
           {!compact && (
             <Slider aria-label={which === 'in' ? t('In length') : t('Out length')} min={A.minSeconds} max={Math.max(A.minSeconds, sec(max, fps))} step={0.1} disabled={locked}
-              value={sec(Math.min(slot.frames, max), fps)} onChange={setLen} format={(v) => `${v.toFixed(1)} s`} />
+              value={Math.min(sec(slot.frames, fps), Math.max(A.minSeconds, sec(max, fps)))} onChange={setLen} format={(v) => `${v.toFixed(1)} s`} />
           )}
           <p id={id('anim-len-hint')} className="lf-caption lf-mle-txt-hint">
             {slot.preset === 'fade' && eff[which === 'in' ? 'legacyIn' : 'legacyOut'] ? t('Same as the Fade in and Fade out lengths of earlier projects.') : null}{' '}
@@ -295,6 +298,11 @@ export function AnimationGroup({ s, c, shown, t, compact, locked, patch, id, see
       {cut.length > 0 && (
         <p className="lf-mle-txt-warn lf-caption" role="status" data-testid="anim-too-long">
           <TriangleAlert size={14} aria-hidden /> {t('The {slots} animation is longer than half of this {len} s clip, so it plays for {max} s. Make the clip longer to keep it.', { slots: cut.map((w) => (w === 'in' ? t('In') : t('Out'))).join(' / '), len: sec(c.durationFrames, fps), max: sec(max, fps) })}
+        </p>
+      )}
+      {longFade.length > 0 && (
+        <p className="lf-mle-txt-warn lf-caption" role="status" data-testid="anim-fade-long">
+          <TriangleAlert size={14} aria-hidden /> {t('The {slots} fade is longer than half of this {len} s clip. It plays in full, so the In and Out can overlap.', { slots: longFade.map((w) => (w === 'in' ? t('In') : t('Out'))).join(' / '), len: sec(c.durationFrames, fps) })}
         </p>
       )}
       {hidden ? (

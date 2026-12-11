@@ -3,7 +3,7 @@
 // 내보내기는 그림을 그리기 전에 쓰는 글꼴을 모두 기다린다 (loadTextFonts) — 캔버스는 안 불러온 글꼴을 조용히 대체 글꼴로 그리기 때문에, 기다리지 않으면 미리보기와 다른 그림이 나온다
 import { useEffect, useState } from 'react';
 import { drawWeight, fontById, projectModelBounds, resolveText, sizedWork, type EvalContext, type ProjectSnapshot, type TextStyle } from '@api/lib/media-scene';
-import { DEFAULT_FONT_ID } from '@api/lib/media-text-style-config';
+import { DEFAULT_FONT_ID, TEXT_FONT_LOAD } from '@api/lib/media-text-style-config';
 
 type Css = () => Promise<unknown>;
 /** 글꼴 id → (그릴 굵기 → 불러올 CSS). fontsource의 400.css · 700.css는 글자 범위로 나뉜 @font-face 모음이다 */
@@ -60,10 +60,21 @@ export function textFontUses(s: ProjectSnapshot, ctx: EvalContext): { st: Pick<T
   }
   return [...out.values()];
 }
-/** 내보내기 · 점검 · 썸네일이 그리기 전에 부른다 — 쓰는 글꼴이 다 불러와진 뒤에 돌려준다 */
-export async function loadTextFonts(s: ProjectSnapshot, ctx: EvalContext): Promise<void> {
-  await Promise.all(textFontUses(s, ctx).map((u) => ensureTextFont(u.st, u.text)));
-  try { await document.fonts.ready; } catch { /* 대체 글꼴로 */ }
+/**
+ * 내보내기 · 점검 · 썸네일이 그리기 전에 부른다 — 쓰는 글꼴이 다 불러와진 뒤에 돌려준다. 가장 오래 기다리는 시간은 TEXT_FONT_LOAD.timeoutMs (TBD):
+ * 글꼴 파일 요청이 멈춰도 내보내기는 멈추지 않는다. 시간이 지나도 못 받은 글꼴은 failed(이름)로 돌려주고 그 글꼴은 대체 글꼴로 그려진다.
+ * signal이 서면 기다림을 바로 놓는다 (부르는 쪽이 취소를 확인한다)
+ */
+export async function loadTextFonts(s: ProjectSnapshot, ctx: EvalContext, o: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<{ failed: string[] }> {
+  const uses = textFontUses(s, ctx);
+  const ms = o.timeoutMs ?? TEXT_FONT_LOAD.timeoutMs;
+  let timer: ReturnType<typeof setTimeout> | undefined; let onAbort: (() => void) | undefined;
+  const gate = new Promise<void>((res) => { onAbort = () => res(); timer = setTimeout(onAbort, ms); o.signal?.addEventListener('abort', onAbort, { once: true }); });
+  try {
+    await Promise.race([Promise.all(uses.map((u) => ensureTextFont(u.st, u.text))).then(async () => { try { await document.fonts.ready; } catch { /* 대체 글꼴로 */ } }), gate]);
+  } finally { clearTimeout(timer); if (onAbort) o.signal?.removeEventListener('abort', onAbort); }
+  const failed = [...new Set(uses.filter((u) => !fontReady(u.st, u.text)).map((u) => fontById(u.st.family).label))];
+  return { failed };
 }
 
 /** 편집기 화면: 이 글꼴 · 글이 준비되면 true, 불러오는 동안 false. 준비되면 다시 그린다 (줄 나누기를 다시 잰다) */

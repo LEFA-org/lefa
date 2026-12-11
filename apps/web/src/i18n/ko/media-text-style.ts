@@ -11,7 +11,7 @@ export const mediaTextStyle: Catalog = {
   'Label|look': '이름표',
   'Sample of this text': '이 글자의 샘플',
   'No look is selected after you change a control. Pick a look again to replace your changes (Undo brings them back).': '설정을 바꾸면 선택된 모양이 사라져요. 모양을 다시 고르면 바꾼 내용이 대체돼요. 되돌리기로 다시 가져올 수 있어요.',
-  'Loading the font. The sample and the preview use Wanted Sans until it is ready. The export waits for it, so the video never uses the wrong font.': '글꼴을 불러오는 중이에요. 준비되기 전에는 샘플과 미리보기가 Wanted Sans로 보여요. 내보낼 때는 글꼴이 준비될 때까지 기다려서 영상에 다른 글꼴이 쓰이지 않아요.',
+  'Loading the font. The sample and the preview use Wanted Sans until it is ready. The export waits up to {n} s for it, then uses a fallback font and tells you.': '글꼴을 불러오는 중이에요. 준비되기 전에는 샘플과 미리보기가 Wanted Sans로 보여요. 내보낼 때는 글꼴을 최대 {n}초 기다리고, 그래도 안 되면 대체 글꼴로 그리고 알려 드려요.',
   'This colour reads at {ratio} : 1 on this background (aim for {min} : 1). Try an outline or a background box.': '이 색은 이 배경에서 대비가 {ratio} : 1이에요(권장 {min} : 1). 외곽선이나 배경 상자를 써 보세요.',
   'Add outline': '외곽선 넣기',
   'Use best contrast': '가장 잘 보이는 색으로',
@@ -69,4 +69,8 @@ export const mediaTextStyle: Catalog = {
   '{n} text clips at {time}. They stay linked to your work.': '{time}에 글자 클립 {n}개를 넣었어요. 작품 정보와 연결돼 있어요.',
   'The {what} line was left out because it isn’t set for this work yet.': '이 작품에 {what} 정보가 아직 없어서 그 줄은 뺐어요.',
   'This card needs details of your work that aren’t set yet. Fill them in first, or add a text of your own.': '이 카드에 필요한 작품 정보가 아직 없어요. 먼저 채우거나 직접 쓴 글자를 넣어 주세요.',
+  'The {slots} fade is longer than half of this {len} s clip. It plays in full, so the In and Out can overlap.': '{slots} 페이드가 이 {len}초 클립의 절반보다 길어요. 끝까지 재생되어서 들어올 때와 나갈 때가 겹칠 수 있어요.',
+  'Something else changed after this card, so Undo here would undo the wrong thing. Use Undo at the top to step back.': '카드를 넣은 뒤에 다른 편집이 있어서, 여기서 되돌리면 엉뚱한 것이 되돌려져요. 위쪽의 되돌리기로 한 단계씩 돌아가 주세요.',
+  'There are already many text rows. Delete some text before adding another card.': '글자 줄이 이미 많아요. 카드를 더 넣으려면 글자를 먼저 지워 주세요.',
+  'Some fonts didn’t load in time, so the text uses a fallback font: {fonts}.': '글꼴을 시간 안에 불러오지 못해서 글자가 대체 글꼴로 그려졌어요: {fonts}.',
 };

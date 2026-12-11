@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@fontsource/black-han-sans": "5.3.1",
-    "@fontsource/jua": "^5.3.1",
+    "@fontsource/jua": "5.3.1",
     "@fontsource/nanum-pen-script": "5.3.1",
     "@fontsource/noto-serif-jp": "5.3.2",
     "@fontsource/noto-serif-kr": "5.3.2",

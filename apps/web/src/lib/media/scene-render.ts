@@ -242,7 +242,7 @@ export async function renderSamples(run: ProjectRun, frames: number[], size: Siz
   const model = canvasOf(size); const mc = model.getContext('2d', { willReadFrequently: true })!;
   const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
   const l = await loadAssets(run, size, signal, new Set(['audio', 'video']));
-  await loadTextFonts(run.snapshot, l.ctx);
+  await loadTextFonts(run.snapshot, l.ctx, signal ? { signal } : {});
   try {
     const res: RenderedSample[] = [];
     for (const f of frames) {
@@ -274,7 +274,7 @@ export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, fra
   const signal = o.signal;
   const size = { width: canvas.width, height: canvas.height };
   const l = await loadAssets(run, size, signal, new Set(['audio', 'model']));
-  await loadTextFonts(run.snapshot, l.ctx);
+  await loadTextFonts(run.snapshot, l.ctx, signal ? { signal } : {});
   const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
   try {
     for (const [id, m] of models) {
@@ -302,7 +302,7 @@ const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = AUDIO_CODEC_ORDER;
  * 프로젝트 → 파일. kind는 서버가 잡은 자리 그대로 (이미지면 still 프레임 하나, 영상이면 frames개).
  * canvas: 지금 그리는 프레임 (화면에 붙여 진행을 보인다). 영상의 형식은 이 브라우저가 만들 수 있는 첫 길 (H.264 MP4 → WebM) — 고른 형식이 안 되면 ./video와 같이 WebM
  */
-export async function renderProject(run: ProjectRun, o: { kind: 'image' | 'video'; format: MediaFormat; size: Size; canvas: HTMLCanvasElement; signal?: AbortSignal; onProgress: (p: SceneProgress) => void }):
+export async function renderProject(run: ProjectRun, o: { kind: 'image' | 'video'; format: MediaFormat; size: Size; canvas: HTMLCanvasElement; signal?: AbortSignal; onProgress: (p: SceneProgress) => void; onFontsFailed?: (fonts: string[]) => void }):
   Promise<{ blob: Blob; format: MediaFormat; codec: string | null }> {
   const { size, signal } = o; const check = () => { if (signal?.aborted) throw new Cancelled(); };
   const keepAlpha = o.kind === 'image' && o.format === 'png';
@@ -310,12 +310,15 @@ export async function renderProject(run: ProjectRun, o: { kind: 'image' | 'video
   const c = out.getContext('2d', { alpha: keepAlpha })!;
   const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
   const l = await loadAssets(run, size, signal);
-  // 쓰는 글꼴(고른 글꼴 · 글자 조각)을 다 불러온 뒤에 그린다 — 캔버스는 안 불러온 글꼴을 조용히 대체 글꼴로 그려서, 기다리지 않으면 미리보기와 다른 프레임이 나온다
-  await loadTextFonts(run.snapshot, l.ctx);
   const s = run.snapshot; const sfps = s.fps;
   const frameAt = (projectFrame: number) => evaluate(s, projectFrame, l.ctx);
   try {
     check();
+    // 쓰는 글꼴(고른 글꼴 · 글자 조각)을 다 불러온 뒤에 그린다 — 캔버스는 안 불러온 글꼴을 조용히 대체 글꼴로 그려서, 기다리지 않으면 미리보기와 다른 프레임이 나온다.
+    // 오래 걸리면(TEXT_FONT_LOAD) 대체 글꼴로 그리고 알린다 (onFontsFailed)
+    const fonts = await loadTextFonts(s, l.ctx, { signal });
+    check();
+    if (fonts.failed.length) o.onFontsFailed?.(fonts.failed);
     if (o.kind === 'image') {
       o.onProgress({ stage: 'frames', frame: 0, frames: 1 });
       const fs = frameAt(stillFrame(s, run.still));

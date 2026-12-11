@@ -12,7 +12,7 @@ import {
 } from '@api/lib/media-scene';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { placeText } from '@api/lib/media-scene/text-move';
-import { addTextPreset, boxLines, boxPlace, moveTextBox, placeBox, resizeTextBox, setTextLines } from '@api/lib/media-scene/text-edit';
+import { addTextPreset, boxLines, boxPlace, moveTextBox, placeBox, resizeTextBox, setTextLines, textLinesNeeded } from '@api/lib/media-scene/text-edit';
 import { aspectBoxOf } from '@api/lib/media-scene/reflow';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -53,7 +53,7 @@ const sec = (f: number, fps: number) => Number((f / fps).toFixed(1));
 /** "0:00.5" — 프레임이 기준, 초는 보여 주기만 */
 const stamp = (f: number, fps: number) => `${clock(f, fps)}.${Math.floor(((f / fps) % 1) * 10)}`;
 
-export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact, modelBounds, aspect, undo }: EditorPanelProps) {
+export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact, modelBounds, aspect, undoIf }: EditorPanelProps) {
   const t = useT();
   const { toast } = useToast();
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
     const at = sceneAt(s, frame); const dark = at ? BACKGROUNDS[at.scene.environment.background].dark : true;
     const color = dark ? TEXT_EDIT_CONFIG.colours[0]!.hex : TEXT_EDIT_CONFIG.colours[1]!.hex;
     const r = addTextCard(s, id, frame, { color });
-    if (!r.ok) { setError(r.reason === 'empty' ? t('This card needs details of your work that aren’t set yet. Fill them in first, or add a text of your own.') : reason(t, r as OpOutcome)); return; }
+    if (!r.ok) { setError(r.reason === 'empty' ? t('This card needs details of your work that aren’t set yet. Fill them in first, or add a text of your own.') : r.reason === 'full' ? t('There are already many text rows. Delete some text before adding another card.') : reason(t, r as OpOutcome)); return; }
     if (!run({ type: 'replace', snapshot: r.snapshot }, r.clipIds[0])) return;
     select({ kind: 'clip', id: r.clipIds[0]!, trackId: r.trackIds[0]! });
     const first = r.snapshot.tracks.flatMap((x) => x.clips).find((x) => x.id === r.clipIds[0]);
@@ -102,7 +102,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
     toast({
       title: t('{name} added', { name: t(TEXT_CARDS[id].name) }), tone: 'success',
       description: `${n === 1 ? t('1 text clip at {time}. It stays linked to your work.', { time }) : t('{n} text clips at {time}. They stay linked to your work.', { n, time })}${left}`,
-      ...(undo ? { action: { label: t('Undo'), onClick: undo } } : {}),
+      ...(undoIf ? { action: { label: t('Undo'), onClick: () => { if (!undoIf(r.snapshot)) toast({ title: t('Something else changed after this card, so Undo here would undo the wrong thing. Use Undo at the top to step back.'), tone: 'info' }); } } } : {}),
     });
   };
   const pick = (c: Clip, tr: Track) => {
@@ -240,7 +240,11 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
           )}
         </Section>
         )}
-        {showPart('style') && <StyleGroup s={s} c={c} style={style} shown={shown} t={t} compact={compact} frame={frame} locked={locked} setStyle={(next, key) => { patch({ textStyle: next }, key); }} setSize={(n) => { patch({ textStyle: { ...style, size: n }, box: resizeTextBox(a, box, style.size, n) }, 'size'); }} patch={patch} id={id} />}
+        {showPart('style') && <StyleGroup s={s} c={c} style={style} shown={shown} t={t} compact={compact} frame={frame} locked={locked} setStyle={(next, key) => {
+          // 배경 상자를 켜면 글자가 양옆 안쪽으로 들어가 줄이 늘 수 있다 — 상자 높이를 줄 수에 맞춘다 (안 그러면 마지막 줄이 …로 잘린다)
+          const need = next.background && !style.background && shown ? textLinesNeeded(a, shown, box.w, next) : 0;
+          patch({ textStyle: next, ...(need > boxLines(a, box, next.size) ? { box: setTextLines(a, box, next.size, need) } : {}) }, key);
+        }} setSize={(n) => { patch({ textStyle: { ...style, size: n }, box: resizeTextBox(a, box, style.size, n) }, 'size'); }} patch={patch} id={id} />}
         {showPart('animation') && <AnimationGroup s={s} c={c} shown={shown} t={t} compact={compact} locked={locked} patch={patch} id={id} seek={seek} hidden={missing} />}
         {showPart('time') && (
         <Section id={id('place')} title={t('Place')}>

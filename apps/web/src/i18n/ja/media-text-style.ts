@@ -10,7 +10,7 @@ export const mediaTextStyle: Catalog = {
   'Label|look': 'ラベル',
   'Sample of this text': 'このテキストのサンプル',
   'No look is selected after you change a control. Pick a look again to replace your changes (Undo brings them back).': '設定を変更すると、選択中のルックは外れます。もう一度ルックを選ぶと、変更した内容が置き換わります（元に戻すで戻せます）。',
-  'Loading the font. The sample and the preview use Wanted Sans until it is ready. The export waits for it, so the video never uses the wrong font.': 'フォントを読み込み中です。準備ができるまで、サンプルとプレビューはWanted Sansで表示されます。書き出しではフォントの準備を待つので、動画に別のフォントが使われることはありません。',
+  'Loading the font. The sample and the preview use Wanted Sans until it is ready. The export waits up to {n} s for it, then uses a fallback font and tells you.': 'フォントを読み込み中です。準備ができるまで、サンプルとプレビューはWanted Sansで表示されます。書き出しでは最大{n}秒待ち、それでも読み込めなければ代替フォントで描画してお知らせします。',
   'This colour reads at {ratio} : 1 on this background (aim for {min} : 1). Try an outline or a background box.': 'この色は、この背景でのコントラストが{ratio} : 1です（目安は{min} : 1）。アウトラインか背景ボックスを試してください。',
   'Add outline': 'アウトラインを付ける',
   'Use best contrast': '最も見やすい色にする',
@@ -66,4 +66,8 @@ export const mediaTextStyle: Catalog = {
   '{n} text clips at {time}. They stay linked to your work.': '{time}にテキストクリップを{n}つ追加しました。作品の情報とつながっています。',
   'The {what} line was left out because it isn’t set for this work yet.': 'この作品には{what}の情報がまだないため、その行は省きました。',
   'This card needs details of your work that aren’t set yet. Fill them in first, or add a text of your own.': 'このカードに必要な作品の情報がまだありません。先に入力するか、自分で書いたテキストを追加してください。',
+  'The {slots} fade is longer than half of this {len} s clip. It plays in full, so the In and Out can overlap.': '{slots}のフェードがこの{len}秒のクリップの半分より長いです。最後まで再生されるため、登場と退場が重なることがあります。',
+  'Something else changed after this card, so Undo here would undo the wrong thing. Use Undo at the top to step back.': 'カードを追加したあとに別の編集があったため、ここで元に戻すと別の操作が取り消されます。上部の「元に戻す」で一つずつ戻してください。',
+  'There are already many text rows. Delete some text before adding another card.': 'テキストの行がすでに多いです。カードを追加するには、先にテキストを削除してください。',
+  'Some fonts didn’t load in time, so the text uses a fallback font: {fonts}.': 'フォントが時間内に読み込めなかったため、テキストは代替フォントで描画されました: {fonts}。',
 };

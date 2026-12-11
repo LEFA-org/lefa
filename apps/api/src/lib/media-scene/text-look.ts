@@ -24,13 +24,16 @@ export const drawWeight = (st: Pick<TextStyle, 'weight' | 'family'>): 400 | 500 
 export const canvasFont = (st: Pick<TextStyle, 'weight' | 'family'>, px: number): string => `${drawWeight(st)} ${px}px ${fontStack(st.family)}`;
 
 // ── Looks ──
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const norm = <T extends { color: string }>(x: T | undefined): T | undefined => (x ? { ...x, color: x.color.toLowerCase() } : undefined);
+const lc = (x: string) => x.toLowerCase();
+/** 칸 하나씩 견준다 — JSON.stringify는 키 순서에 기대는데 저장소(jsonb)가 키를 다시 늘어놓는다 */
+const sameStroke = (a: TextStyle['stroke'], b: TextStyle['stroke']) => (!a && !b) || (!!a && !!b && a.width === b.width && lc(a.color) === lc(b.color));
+const sameShadow = (a: TextStyle['shadow'], b: TextStyle['shadow']) => (!a && !b) || (!!a && !!b && lc(a.color) === lc(b.color) && a.blur === b.blur && a.dx === b.dx && a.dy === b.dy);
+const sameBox = (a: TextStyle['background'], b: TextStyle['background']) => (!a && !b) || (!!a && !!b && lc(a.color) === lc(b.color) && a.opacity === b.opacity && a.corners === b.corners);
 /** 스타일이 어느 Look과 같은가 (외곽선 · 그림자 · 배경 상자 — 그 Look이 색도 정하면 글자 색도). 아무것도 아니면 'custom' (편집한 뒤) */
 export function lookOf(st: TextStyle): TextLookId | 'custom' {
   for (const id of TEXT_LOOK_IDS) {
     const L = TEXT_LOOKS[id];
-    if (same(norm(st.stroke), norm(L.stroke)) && same(norm(st.shadow), norm(L.shadow)) && same(norm(st.background), norm(L.background)) && (!L.color || st.color.toLowerCase() === L.color)) return id;
+    if (sameStroke(st.stroke, L.stroke) && sameShadow(st.shadow, L.shadow) && sameBox(st.background, L.background) && (!L.color || lc(st.color) === lc(L.color))) return id;
   }
   return 'custom';
 }

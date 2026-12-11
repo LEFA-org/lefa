@@ -172,6 +172,9 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
   const announce = <p className="lf-visually-hidden" role="status" data-testid="export-announce">{phase === 'failed' && !state.failure?.interrupted ? '' : t(jobHeadline(state, still))}</p>;
   const mline = !still && <p className="lf-caption lf-mxj__mline">{phase === 'encoding' ? t('All {n} frames drawn. Putting the video together…', { n: state.frames })
     : left !== null ? t('Rendering frame {n} of {total} · about {time} left', { n: state.frame, total: state.frames, time: clock(left) }) : t('Rendering frame {n} of {total}', { n: state.frame, total: state.frames })}</p>;
+  const fontNote = run && run.fontsFailed.length > 0 && (
+    <p className="lf-caption" role="status" data-testid="export-font-notice">{t('Some fonts didn’t load in time, so the text uses a fallback font: {fonts}.', { fonts: run.fontsFailed.join(', ') })}</p>
+  );
   const stepList = (
     <ol className="lf-msteps lf-mxj__steps" aria-label={panel ? t('Progress') : undefined} aria-labelledby={panel ? undefined : 'mj-steps'}>
       {steps.map((s) => (
@@ -258,6 +261,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
               <b className="lf-xpj__pct" data-testid="export-pct">{state.progress}%</b>
               <Progress value={state.progress} label={t('Progress')} />
               {mline}
+              {fontNote}
             </> : phase === 'succeeded' ? <>
               <H1 className="lf-xpj__title">{t(jobHeadline(state, still))}</H1>
               <p className="lf-xpj__meta">{[meta, fmt].filter(Boolean).join(' · ')}</p>
@@ -267,7 +271,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
         </div>
         {rendering && <>{stepList}{keepOpen}<p className="lf-caption">{t('Cancelled and failed exports don’t count toward your monthly limit.')}</p></>}
         {elsewhereBox}
-        {phase === 'succeeded' && <>{downloadRow}{storage}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
+        {phase === 'succeeded' && <>{fontNote}{downloadRow}{storage}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
         {failedBox}
         {version}
       </div>
@@ -312,6 +316,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
             <b className="lf-mjob__pct" data-testid="export-pct">{state.progress}%</b>
             <Progress value={state.progress} label={t('Progress')} />
             {mline}
+            {fontNote}
           </section>
           <section className="lf-mpanel lf-hide-mobile">
             <H2 id="mj-steps" className="lf-mpanel__title">{t('Progress')}</H2>
@@ -328,6 +333,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
           <section className="lf-mpanel">
             <H1 className="lf-h2">{t(jobHeadline(state, still))}</H1>
             <p className="lf-muted">{meta}. {kept}</p>
+            {fontNote}
             {downloadRow}
           </section>
           {storage}

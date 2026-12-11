@@ -36,6 +36,11 @@ export const MAX_EXTRA_FONTS = 4;
 export const FONT_FALLBACK = ['Wanted Sans Variable', 'Wanted Sans', 'system-ui', '-apple-system', 'sans-serif'] as const;
 
 // ── 모양 ──
+/** 내보내기 · 점검이 글꼴을 기다리는 가장 긴 시간 (ms). 넘으면 대체 글꼴로 그리고 알린다 — 글꼴 파일 요청이 멈춰도 내보내기는 멈추지 않는다. TBD */
+export const TEXT_FONT_LOAD = { timeoutMs: 10000 } as const;
+/** 글자 카드: 글자 줄(트랙)이 이만큼 있으면 더 넣지 않는다 (슬라이스 A의 SCENE_LIMITS.maxTracksPerType = 8과 같은 값 — 합친 뒤 그쪽을 읽어도 된다). TBD */
+export const TEXT_CARD_LIMITS = { maxTextTracks: 8 } as const;
+
 export const TEXT_STYLE_CONFIG = {
   /** 외곽선 두께 (짧은 변 1080 기준 px). TBD */
   stroke: { width: { min: 1, max: 12, step: 0.5, default: 3 }, color: '#e5674f' },
@@ -99,6 +104,8 @@ export const TEXT_ANIM_CONFIG = {
   defaultSeconds: 0.6, maxShare: 0.5, minSeconds: 0.1,
   /** 저장값의 한도 (프레임) — 검증용. 60 fps에서 30초. TBD */
   maxFrames: 1800,
+  /** slide의 투명도 가속 배수 · pop의 투명도 속도 (v가 이 배수만큼 빨리 차오른다) · 글자 카드의 끝 페이드 (초). TBD */
+  slideAlphaBoost: 1.5, popAlphaRate: 2, cardFadeOutSeconds: 0.3,
   /** rise · slide가 움직이는 거리 (글자 높이 em의 몇 배) · pop의 시작 크기와 넘침 · 한 글자씩의 번짐 (글자 수의 몇 글자 분) */
   distanceEm: { rise: 0.6, slide: 2.5 }, pop: { from: 0.6, overshoot: 1.70158 }, letterSpread: 3,
   /** Loop: 한 바퀴 시간 (초) · In이 끝나고 Out이 시작하기 전에만 움직이고 앞뒤 이만큼(초)에 걸쳐 서서히 커진다 · 움직임 크기 (em · 배율 · 도). TBD */
