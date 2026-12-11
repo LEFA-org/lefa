@@ -31,7 +31,7 @@ describe.skipIf(!url)('ending card: the public work address', () => {
     wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: JSON.stringify({ id }), __path: `/studio/media/projects/${id}/${page}` })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
   const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) =>
     wire.decode<{ data?: any }>(await (await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const create = async () => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Ending' }], who.a)) as { id: string };
+  const create = async () => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 10, title: 'Ending' }], who.a)) as { id: string };
   const quickLink = async (id: string) => ((await load('studio-media-project-quick', id, who.a)).data.snapshot as ProjectSnapshot).work.link;
   const setWork = (patch: Record<string, unknown>) => db.update(t.projects).set(patch).where(o.eq(t.projects.id, workId));
   /** 이 작품의 짧은 주소 (처음 불러올 때 만든 줄) */

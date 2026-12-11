@@ -36,7 +36,7 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
     } else res = await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return wire.decode<{ data?: any; notFound?: boolean }>(await res.text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
-  const input = { source: 'upload', purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Car reel' };
+  const input = { source: 'upload', aspect: '9:16', duration: 20, title: 'Car reel' };
   const upload = (as: Who, file: File | null, extra: Record<string, unknown> = {}) => rpc('media-projects', 'createMediaProject', [{ ...input, ...extra }], as, file ? { model: file } : {});
   const ldr = (name = 'car.ldr', bytes: Buffer = LDR) => new File([new Uint8Array(bytes)], name, { type: 'application/octet-stream' });
   const hiddenOf = async (userId: string) => db.select().from(t.projects).where(o.and(o.eq(t.projects.ownerId, userId), o.eq(t.projects.origin, 'media_lab')));

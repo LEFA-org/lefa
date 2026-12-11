@@ -23,9 +23,8 @@ export default {
     const makeProject = async () => {
       await p.goto(`${base}/studio/media/new`);
       await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true }); await p.getByRole('button', { name: 'Continue' }).click();
-      await p.getByRole('heading', { name: 'What is the video for?' }).waitFor(); await p.getByRole('button', { name: 'Continue' }).click();
       await p.getByLabel('Project name').fill(PROJECT); await p.getByRole('button', { name: 'Create project' }).click();
-      await p.waitForURL(/\/check$/);
+      await p.waitForURL(/\/edit$/);
     };
     const openCar = async () => {
       await p.goto(`${base}/studio/media/new`);

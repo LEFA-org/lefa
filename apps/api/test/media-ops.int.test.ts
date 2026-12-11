@@ -49,7 +49,7 @@ describe.skipIf(!url)('Ops › Media', () => {
   const ldr = () => new File([new Uint8Array(LDR)], 'car.ldr', { type: 'application/octet-stream' });
   const upload = async (as: Who) => {
     await db.delete(t.rateHits).where(o.eq(t.rateHits.key, `upload:${as.id}`));
-    const r = await rpc('media-projects', 'createMediaProject', [{ source: 'upload', purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Car reel' }], as, { model: ldr() });
+    const r = await rpc('media-projects', 'createMediaProject', [{ source: 'upload', aspect: '9:16', duration: 20, title: 'Car reel' }], as, { model: ldr() });
     expect(r).toMatchObject({ ok: true });
     const [m] = await db.execute(o.sql`select rv.id as revision_id, rv.project_id as work_id, rv.number from media_projects mp join revisions rv on rv.id = mp.model_revision_id where mp.id = ${r.id}`) as unknown as { revision_id: string; work_id: string; number: number }[];
     return { projectId: r.id as string, ...m! };

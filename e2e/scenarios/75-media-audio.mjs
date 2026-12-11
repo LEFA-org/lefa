@@ -49,8 +49,8 @@ export default {
     const audioTab = async (page) => { await page.locator('.lf-mle-inspector').getByRole('tab', { name: 'Audio' }).click(); const a = page.locator('.lf-mle-inspector').getByTestId('panel-audio'); await a.waitFor(); return a; };
     const songName = `theme-${RUN}.wav`;
 
-    // 1. 새 프로젝트: 사진과 동영상(음악도 고를 수 있다고 알린다) · Blank · 9:16 · 10 s
-    await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    // 1. 새 프로젝트: 사진과 동영상(음악도 고를 수 있다고 알린다) · 9:16 · 10 s · ?template=blank
+    await p.goto(`${base}/studio/media/new?template=blank`, { waitUntil: 'networkidle' }); // 빈 프로젝트 (글자 · 장면 없이 시작) — 주소로만, 화면에서는 편집기 갤러리의 Blank 카드
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     const picker = p.locator('section[aria-labelledby="mv2-files"] input[type=file]');
@@ -59,14 +59,11 @@ export default {
     await picker.setInputFiles({ name: `desk-${RUN}.png`, mimeType: 'image/png', buffer: PNG });
     await p.getByRole('list', { name: 'Chosen files' }).getByText(`desk-${RUN}.png`).waitFor();
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('radio', { name: /^Blank/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `Music ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
     const edit = `${base}${project}/edit?mode=fine`;

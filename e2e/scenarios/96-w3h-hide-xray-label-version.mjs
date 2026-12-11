@@ -75,18 +75,16 @@ export default {
     await h1().filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: new RegExp(workTitle) }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1().filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1().filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `W3H ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
+    await p.goto(`${base}${project}/check`); // 편집기로 바로 와서, 파일 확인은 주소로 연다
     await h1().filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
     expect(await p.getByTestId('check-use-another-version').count() === 1, 'the file check page has no “Use another version”');
 

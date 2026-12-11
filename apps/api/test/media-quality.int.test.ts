@@ -41,7 +41,7 @@ describe.skipIf(!url)('media lab quality check', () => {
     const [r] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${p!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status: 'ready',
       packageKey: `packages/${p!.id}/1`, partCount: 61, capabilities: { view3d: true, partSelection: true, poses: false, steps: false } }).returning();
     await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));
-    mp = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: p!.id, purpose: 'showcase', aspect: '9:16', duration: 20, title: `Quality ${stamp}` }], who.a)).data.id;
+    mp = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: p!.id, aspect: '9:16', duration: 20, title: `Quality ${stamp}` }], who.a)).data.id;
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 

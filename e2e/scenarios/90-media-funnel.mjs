@@ -81,14 +81,12 @@ export default {
     await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer: Buffer.from(photo) });
     await q.getByRole('button', { name: 'Continue' }).click();
-    await q.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await q.getByRole('button', { name: 'Continue' }).click();
     await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     await q.getByLabel('Project name').fill(`Funnel ${RUN}`);
     await q.getByRole('button', { name: 'Create project' }).click();
-    await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(q.url())[1]; const project = `/studio/media/projects/${id}`;
 
     // 5. Quick에서 재생 → preview_played (이 프로젝트가 대상)

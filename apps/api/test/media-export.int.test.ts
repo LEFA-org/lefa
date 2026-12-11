@@ -50,8 +50,8 @@ describe.skipIf(!url)('media lab v2 export', () => {
     };
     const w = await work('car', 'ready'); workId = w.id; revId = w.rev;
     const conv = await work('conv', 'converting');
-    mp.work = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'build', aspect: '9:16', duration: 20, title: `Car reel ${stamp}` }], who.a)).data.id;
-    mp.converting = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: conv.id, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Converting' }], who.a)).data.id;
+    mp.work = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, template: 'satisfying_build', aspect: '9:16', duration: 20, title: `Car reel ${stamp}` }], who.a)).data.id;
+    mp.converting = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: conv.id, aspect: '9:16', duration: 10, title: 'Converting' }], who.a)).data.id;
     // 사진만 (작품 없음): 사진 한 장
     const [m] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: `media/${who.a.id}/mx-${stamp}.png`, mime: 'image/png', bytes: 70, width: 1, height: 1 }).returning();
     const [p] = await db.insert(t.mediaProjects).values({ ownerId: who.a.id, title: 'Beach', aspect: '1:1', durationS: 10, template: 'cinematic_reveal', sourceKind: 'photos' }).returning();

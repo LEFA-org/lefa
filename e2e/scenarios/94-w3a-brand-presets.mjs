@@ -113,8 +113,6 @@ export default {
       await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(png('photo.png', 'photo'));
       await q.getByRole('button', { name: 'Continue' }).click();
-      await q.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-      await q.getByRole('button', { name: 'Continue' }).click();
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
       await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
@@ -124,7 +122,7 @@ export default {
       await axe(q, 'dark wizard setup with a brand');
       await q.getByLabel('Project name').fill(`W3A branded ${stamp}`);
       await q.getByRole('button', { name: 'Create project' }).click();
-      await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+      await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
       const id = /projects\/([0-9a-f-]{36})/.exec(q.url())[1]; const project = `/studio/media/projects/${id}`;
       expect(sqlRun(`select brand->>'name' from media_projects where id = '${id}'`) === NAME, 'the project did not keep the brand');
       expect(sqlRun(`select count(*) from media_project_assets where project_id = '${id}' and media_id = '${preset.logo_media_id}' and meta->>'role' = 'logo'`) === '1', 'the brand logo is not the project logo');

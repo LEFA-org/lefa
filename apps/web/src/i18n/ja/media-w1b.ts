@@ -72,9 +72,7 @@ export const mediaW1b: Catalog = {
   'Outside the safe zone. Some apps may cover it.': 'セーフゾーンの外です。アプリによっては隠れることがあります。',
   'Move inside': '内側に移動',
   // 新しいプロジェクトのロゴ
-  'Logo (optional)': 'ロゴ（任意）',
   'Choose a logo': 'ロゴを選ぶ',
-  'A PNG with a see-through background works best. Up to {mb} MB. It shows in the last scene.': '背景が透明なPNGがいちばんきれいです。{mb} MBまで。最後のシーンに表示されます。',
   // クイック作成の「+」
   'Some files were added to the project but not to the video. It’s at its length limit.': '一部のファイルはプロジェクトにだけ追加され、動画には入りませんでした。動画が長さの上限に達しています。',
   // 書き出し前の確認 · 動画クリップ
