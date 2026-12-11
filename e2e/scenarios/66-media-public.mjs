@@ -9,8 +9,8 @@ const NAMES = ['Cinematic Showcase', 'Instructions Promo'];
 const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates/cinematic-reveal'];
 // 템플릿 여섯 개의 한국어 · 일본어 이름 (목록 순서 — 쇼케이스, 디렉터 셋, 설명서 홍보, 조립 미리보기)
 const LOCAL_NAMES = {
-  ko: ['시네마틱 쇼케이스', '주인공 등장', '디테일 쇼츠', '갤러리 둘러보기', '간단 설명서 홍보', '조립 미리보기'],
-  ja: ['シネマティックショーケース', '主役のお披露目', 'ディテール・ショート', 'ギャラリー巡り', 'シンプル説明書PR', '組み立てプレビュー'],
+  ko: ['시네마틱 쇼케이스', '주인공 등장', '디테일 쇼츠', '갤러리 둘러보기', '설명서 홍보', '조립 미리보기'],
+  ja: ['シネマティックショーケース', '主役のお披露目', 'ディテール・ショート', 'ギャラリー巡り', '説明書PR', '組み立てプレビュー'],
 };
 const TRADEMARK = {
   en: 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.',
