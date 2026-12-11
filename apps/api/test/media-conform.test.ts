@@ -5,7 +5,7 @@ import { ENDING_CONFIG } from '../src/lib/media-direction-config';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { closingLineState, endingLineOf, setEndingLine, setWork } from '../src/lib/media-quick';
 import { endingLineClip } from '../src/lib/media-scene/closing-line';
-import { buildProjectFromTemplate, evaluate, safeZoneEdges, safeZoneRect, type MediaAspect, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
+import { buildProjectFromTemplate, evaluate, safeZoneEdges, safeZoneRect, type Box, type MediaAspect, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
 import { creditBand } from '../src/lib/media-scene/credit';
 import { CTA_TRACK } from '../src/lib/media-scene/ending';
 import { applyQualityFix, safeZoneHitsAt } from '../src/lib/media-scene/quality';
@@ -134,17 +134,24 @@ describe('sample credit line: the text above it moves up inside the safe zone (e
       const s = pub(take(setEndingLine(build(a), 'Get it at my shop')));
       const plain = texts(s, false); const lifted = texts(s, true);
       const band = creditBand(a); const z = safeZoneRect(a);
-      expect(plain.map((o) => o.box), a).toEqual(texts(s, false).map((o) => o.box));
+      // 크레딧이 없으면 아무것도 움직이지 않는다: 그려지는 상자가 저장된 클립 상자 그대로
+      const stored = new Map(s.tracks.flatMap((tr) => tr.clips.map((c) => [c.id, c.box] as const)));
+      for (const o of plain) expect(o.box, `${a} ${o.clipId} stored`).toEqual(stored.get(o.clipId));
       expect(Math.max(...plain.map((o) => o.box!.y + o.box!.h)), a).toBeGreaterThan(band.y); // 줄 높이만큼 겹쳤을 자리
       for (const o of lifted) {
         expect(o.box!.y + o.box!.h, `${a} ${o.clipId}`).toBeLessThanOrEqual(band.y + 1e-9);
         expect(o.box!.y, `${a} ${o.clipId}`).toBeGreaterThanOrEqual(z.y - 1e-9);
         expect(safeZoneEdges(a, o.box!), `${a} ${o.clipId}`).toEqual([]);
       }
-      // 서로 겹치지 않는다
-      for (let i = 0; i < lifted.length; i++) for (let j = i + 1; j < lifted.length; j++) {
-        const p = lifted[i]!.box!, q = lifted[j]!.box!;
-        expect(p.y < q.y + q.h - 1e-9 && q.y < p.y + p.h - 1e-9, `${a} ${lifted[i]!.clipId} / ${lifted[j]!.clipId}`).toBe(false);
+      // 서로 겹치지 않고(y 구간), 크레딧 띠와도 겹치지 않는다 (가로로 겹치는 상자끼리)
+      const hitY = (p: Box, q: Box) => p.y < q.y + q.h - 1e-9 && q.y < p.y + p.h - 1e-9;
+      const hitX = (p: Box, q: Box) => p.x < q.x + q.w - 1e-9 && q.x < p.x + p.w - 1e-9;
+      for (let i = 0; i < lifted.length; i++) {
+        expect(hitX(lifted[i]!.box!, band) && hitY(lifted[i]!.box!, band), `${a} ${lifted[i]!.clipId} overlaps the credit band`).toBe(false);
+        for (let j = i + 1; j < lifted.length; j++) {
+          const p = lifted[i]!.box!, q = lifted[j]!.box!;
+          expect(hitX(p, q) && hitY(p, q), `${a} ${lifted[i]!.clipId} / ${lifted[j]!.clipId}`).toBe(false);
+        }
       }
     }
   });
@@ -168,9 +175,16 @@ describe('Move up (preview banner) uses the same judgement and fix as the qualit
     expect(hits[0]!.item.fix).toMatchObject({ kind: 'clamp_text' });
     const fixed = take(applyQualityFix(down, hits[0]!.item.fix!, { aspect: '9:16', bounds: null }));
     expect(safeZoneHitsAt(fixed, '9:16', f)).toEqual([]);
-    // 같은 때 보이는 글자끼리 겹치지 않고 순서가 그대로 (제목 · 둘째 줄 · 주소 줄이 한꺼번에 올라간다)
-    const ys = fixed.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.startFrame <= f && f < c.startFrame + c.durationFrames).map((c) => c.box!.y).sort();
-    expect(new Set(ys).size).toBe(ys.length);
+    // 같은 때 보이는 글자 상자끼리 겹치지 않고(가로 · 세로 구간), 위아래 순서는 그대로 (제목 · 둘째 줄 · 주소 줄이 한꺼번에 올라간다)
+    const shown = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.startFrame <= f && f < c.startFrame + c.durationFrames);
+    const after = shown(fixed);
+    for (let i = 0; i < after.length; i++) for (let j = i + 1; j < after.length; j++) {
+      const p = after[i]!.box!, q = after[j]!.box!;
+      const overlap = p.x < q.x + q.w - 1e-9 && q.x < p.x + p.w - 1e-9 && p.y < q.y + q.h - 1e-9 && q.y < p.y + p.h - 1e-9;
+      expect(overlap, `${after[i]!.id} / ${after[j]!.id}`).toBe(false);
+    }
+    const order = (x: ProjectSnapshot) => shown(x).sort((p, q) => p.box!.y - q.box!.y).map((c) => c.id);
+    expect(order(fixed)).toEqual(order(down));
   });
   it('nothing to move when everything is inside', () => {
     expect(safeZoneHitsAt(take(setEndingLine(build(), 'lefa.pics/gingerbread')), '9:16', build().durationFrames - 1)).toEqual([]);

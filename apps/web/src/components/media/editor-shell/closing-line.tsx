@@ -2,7 +2,7 @@
 // 상태: 접힘 · 비어 있음(공개 작품 — 주소로 돌아간다 / 비공개 — 주소를 보이지 않는다) · 입력됨(통과) · 안전영역 경고 · 한도 초과(빨간 테두리, 내보내기 막힘) · 엔딩 없음.
 // 값 · 판단은 모두 media-scene/closing-line의 순수 함수 (closingLineState) — 타이핑할 때마다 같은 스냅샷에서 다시 구해 미리보기 · 내보내기와 한 곳에서 같다.
 import { ChevronDown, CircleAlert, CircleCheck, Info, Link2, Lock, TriangleAlert } from 'lucide-react';
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Textarea } from '@/ui';
 import { ENDING_CONFIG } from '@api/lib/media-direction-config';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
@@ -36,12 +36,20 @@ export function ClosingLine({ sh }: { sh: Shell }) {
       const z = st.zone!;
       if (z.tooTall) return { icon: <TriangleAlert size={16} aria-hidden />, text: t('Wraps to {n} lines and doesn’t fit the safe zone. Shorten it to keep it visible.', { n: st.lines }) };
       const bottom = vertical && z.edges.includes('bottom');
-      return { icon: <TriangleAlert size={16} aria-hidden />, text: bottom ? t('Runs into the bottom {pct}%, where Reels covers the video. Use Move up in the preview, or shorten it.', { pct: coverPct(s.aspect, 'bottom') }) : t('Runs outside the safe zone. Use Move up in the preview, or shorten it.') };
+      // "Move up" 띠는 9:16에서만 나온다 — 다른 비율은 세부 편집에서 옮기라고 안내
+      const text = !vertical ? t('Runs outside the safe zone. Shorten it, or move the text in Fine-tune.')
+        : bottom ? t('Runs into the bottom {pct}%, where Reels covers the video. Use Move up in the preview, or shorten it.', { pct: coverPct(s.aspect, 'bottom') })
+        : t('Runs outside the safe zone. Use Move in in the preview, or shorten it.');
+      return { icon: <TriangleAlert size={16} aria-hidden />, text };
     }
     if (st.fallback === 'address') return { icon: <Link2 size={16} aria-hidden />, text: t('Empty, so the ending shows the work’s address: {address}. Public works only.', { address: st.address ?? '' }) };
     if (st.fallback === 'private') return { icon: <Lock size={16} aria-hidden />, text: t('This work is private, so no address is shown. Leave it empty for no closing line, or type your own.') };
     return { icon: <Info size={16} aria-hidden />, text: t('Left empty, the ending has no closing line.') };
   })();
+
+  // 스크린리더: 글자를 칠 때마다 읽지 않고, 상태가 바뀔 때(한도를 넘기 시작 · 안전영역 경고 · 통과)만 한 번 알린다
+  const [announce, setAnnounce] = useState(''); const was = useRef(state);
+  useEffect(() => { if (was.current !== state) { was.current = state; setAnnounce(state === 'over' || state === 'warn' || state === 'fits' ? message.text : ''); } }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter') e.preventDefault(); }; // 엔딩 문구는 한 문단 (줄은 알아서 나뉜다)
   return (
@@ -57,7 +65,8 @@ export function ClosingLine({ sh }: { sh: Shell }) {
           <Textarea aria-label={t('Closing line')} rows={3} value={text} maxLength={ENDING_CONFIG.lineInputMaxChars} disabled={!st.ending} invalid={st.over} data-testid="mi-closing-line"
             placeholder={st.fallback === 'address' && st.address ? st.address : t('Nothing shown')} aria-describedby={`${id}-msg`} onKeyDown={onKey}
             onChange={(e) => set(e.currentTarget.value, 'ending-line')} />
-          <p className="lf-mi-closing__msg lf-caption" id={`${id}-msg`} aria-live="polite" data-tone={state} data-testid="mi-closing-msg">{message.icon}<span>{message.text}</span></p>
+          <p className="lf-mi-closing__msg lf-caption" id={`${id}-msg`} data-tone={state} data-testid="mi-closing-msg">{message.icon}<span>{message.text}</span></p>
+          <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="mi-closing-announce">{announce}</span>
           {text && st.ending && (
             <div className="lf-mi-closing__use">
               <button type="button" className="lf-mi-closing__btn" data-testid="mi-closing-clear" onClick={() => set('')}>

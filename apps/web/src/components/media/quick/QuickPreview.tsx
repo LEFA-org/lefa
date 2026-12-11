@@ -160,7 +160,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   const [, outH] = MEDIA_CONFIG.image.size[snapshot.aspect];
   const topPct = Math.round((MEDIA_CONFIG.safeZone[snapshot.aspect].top / outH) * 100);
   const bottomPct = Math.round((MEDIA_CONFIG.safeZone[snapshot.aspect].bottom / outH) * 100);
-  const hits = useMemo(() => (safeZone ? safeZoneHitsAt(snapshot, snapshot.aspect, f, format) : []), [safeZone, snapshot, f, format]);
+  // 재생 중에는 프레임마다 다시 구하지 않는다 (멈추면 그 프레임으로 구한다)
+  const hits = useMemo(() => (safeZone && !playing ? safeZoneHitsAt(snapshot, snapshot.aspect, f, format) : []), [safeZone, playing, snapshot, f, format]);
   const lowOnly = hits.length > 0 && hits.every((h) => h.edges.length === 1 && h.edges[0] === 'bottom') && snapshot.aspect === '9:16';
   const names = new Set(hits.map((h) => h.what));
   const banner = !hits.length ? null
@@ -203,7 +204,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
               {bottomPct > 0 && <span className="lf-mq-zone__tag" data-testid="safe-zone-bottom" style={{ bottom: '14px', transform: 'translateX(-50%)' }}>{t('Bottom {pct}%', { pct: bottomPct })}</span>}
             </div>
           )}
-          {credit && <span className="lf-mq-preview__credit" data-dark={creditDark || undefined} data-testid="credit-line" style={{ left: `${z.x * 100}%`, bottom: `${(1 - z.y - z.h) * 100}%`, width: `${z.w * 100}%` }}>{credit}</span>}
+          {credit && <span className="lf-mq-preview__credit" data-dark={creditDark || undefined} data-testid="credit-line" style={{ left: `${z.x * 100}%`, bottom: `${(1 - z.y - z.h) * 100}%`, width: `${z.w * 100}%`, fontSize: `calc(${MEDIA_CONFIG.sample.creditBand.sizePx / 10.8} * 1cqmin)` }}>{credit}</span>}
           {ev?.overlays.filter((o) => o.kind !== 'text' && o.box).map((o) => (
             <span key={o.clipId} className="lf-mw1b-qel" data-shape={o.kind === 'shape' ? o.shape ?? 'rect' : undefined} aria-hidden
               style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity }}>

@@ -41,22 +41,23 @@ export default {
     };
 
     // 1. 샘플(Sample Car)로 새 프로젝트 · 설명서 홍보 · 9:16
-    await p.goto(`${base}/studio/media/new?source=sample&template=instructions-promo-light`);
+    await p.goto(`${base}/studio/media/new?source=sample`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /Sample Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     const title = `Sample Car · Credit ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    // 샘플도 파일 확인(/check?auto=1)을 지난다 — 경고가 없으면 저절로 편집기로, 있으면 Continue
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check\?auto=1)$/);
+    if (!p.url().endsWith('/edit')) { await Promise.race([p.waitForURL(/\/edit$/, { timeout: 30000 }), p.getByRole('link', { name: 'Continue' }).waitFor({ timeout: 30000 })]).catch(() => {}); if (!p.url().endsWith('/edit')) await p.getByRole('link', { name: 'Continue' }).click(); await p.waitForURL(/\/edit$/); }
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const quickUrl = `${base}/studio/media/projects/${id}/quick`;
     const openQuick = async (page = p) => {
       await page.goto(quickUrl); await h1(page).filter({ hasText: title }).waitFor();
-      await preview(page).and(page.locator('[data-template="instructions-promo-light"]')).waitFor();
+      await preview(page).and(page.locator('[data-template="cinematic-reveal"]')).waitFor();
       await page.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 90000 });
     };
     await openQuick();
