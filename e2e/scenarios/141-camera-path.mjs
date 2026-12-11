@@ -147,15 +147,19 @@ export default {
       expect((await sizeLine(p).innerText()).startsWith(`Zoomed to ${name}`), `size line: ${await sizeLine(p).innerText()}`);
       spotName = name;
       const a0 = Number(await editor(p).getByTestId('camera-angle-input').inputValue());
-      await set('camera-distance-input', 160);
-      for (const h of [0, -10, 40]) {
-        await set('camera-height-input', h);
-        for (const da of [180, 90, -90, 0]) {
-          await set('camera-angle-input', ((a0 + da + 540) % 360) - 180);
+      // 화면은 편집마다 바로 바뀐다 — 저장을 기다리지 않고 값을 넣어 보고, 찾으면 저장을 기다린다
+      const put = async (testId, v) => { const i = editor(p).getByTestId(testId); await i.fill(String(v)); await i.press('Enter'); };
+      await put('camera-distance-input', 160);
+      const angles = [...new Set([a0 + 180, a0 + 90, a0 - 90, a0 + 135, a0 - 135, 0, 90, 180, -90].map((a) => Math.round(((a + 540) % 360) - 180)))];
+      for (const h of [0, 20, -10, 50, 75]) {
+        await put('camera-height-input', h);
+        for (const a of angles) {
+          await put('camera-angle-input', a);
           if ((await sizeLine(p).innerText()).startsWith('Too close')) { inside = true; break; }
         }
         if (inside) break;
       }
+      await saved(p);
     }
     expect(inside, `no detail view at 160% put the camera inside the model: ${await sizeLine(p).innerText()}`);
     // 편집 중 미리보기는 모델 안 자세 그대로 (CAM05) — 칩이 말한다
