@@ -4,9 +4,9 @@ import type { Catalog } from '..';
 
 export const mediaCamera: Catalog = {
   'Camera path': '카메라 경로',
-  'Set by you': '직접 정했어요',
-  'Needs a look': '확인이 필요해요',
-  'Cut to steer': '고칠 컷',
+  'Set by you': '직접 정함',
+  'Needs a look|camera': '확인이 필요해요',
+  'Cut to steer': '카메라를 정할 컷',
   'Cut {n} · {name}': '컷 {n} · {name}',
   'Camera path · Cut {n}': '카메라 경로 · 컷 {n}',
   // 높이: 단추 이름 · 짧은 이름(“오른쪽, 위”) · 문장 속 이름
@@ -45,19 +45,19 @@ export const mediaCamera: Catalog = {
     '이 경로로는 모델이 화면 밖으로 나가서 이 컷은 지금 자동으로 움직여요. 다른 시작이나 끝을 고르세요.',
   'This cut has camera keyframes from Fine-tune. They decide the camera here.': '이 컷에는 세부 편집에서 만든 카메라 키프레임이 있어요. 여기서는 키프레임대로 움직여요.',
   'Camera paths need a 3D model. This video uses photos, so there is nothing to aim. Add a model in Fine-tune to use it.':
-    '카메라 경로는 3D 모델이 있어야 쓸 수 있어요. 이 영상은 사진으로 만들어서 겨눌 대상이 없어요. 쓰려면 세부 편집에서 모델을 넣어 주세요.',
+    '카메라 경로는 3D 모델이 있어야 쓸 수 있어요. 이 영상은 사진으로 만들어서 비출 모델이 없어요. 쓰려면 세부 편집에서 모델을 넣어 주세요.',
   'Reading your model… Camera paths unlock when it is ready. Until then every cut uses Auto.':
     '모델을 읽고 있어요… 준비되면 카메라 경로를 고를 수 있어요. 그때까지 모든 컷은 자동으로 움직여요.',
   // 미리보기
   'Camera: Auto': '카메라: 자동',
   'Start · {where}': '시작 · {where}',
   'End · {name}': '끝 · {name}',
-  'F|map': '앞', 'B|map': '뒤', 'L|map': '왼', 'R|map': '오',
+  'F|map': '앞', 'B|map': '뒤', 'L|map': '좌', 'R|map': '우',
   // 템플릿 바꾸기 알림 (switch-summary)
   'your camera paths': '내 카메라 경로',
   'your camera paths (back to Auto)': '내 카메라 경로(자동으로 돌아감)',
   // 모델 버전 바꾸기 확인 (model-swap cameraPaths)
-  'unit:broken camera path': '끊기는 카메라 경로 {n}개',
+  'unit:broken camera path': '쓸 수 없게 되는 카메라 경로 {n}개',
   'Their end detail isn’t in the new version, so those cuts use Auto until you pick another end.': '끝으로 고른 디테일이 새 버전에 없어서, 다른 끝을 고를 때까지 그 컷은 자동으로 움직여요.',
   'Locked by keyframes': '키프레임으로 고정됨',
 };
