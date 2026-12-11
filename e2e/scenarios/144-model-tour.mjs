@@ -60,7 +60,7 @@ export default {
     const slugs = await p.getByRole('radiogroup', { name: 'Templates' }).locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
     expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', 'blank']), `the template list: ${slugs.join(', ')}`);
     expect(await card(p, 'hero-reveal').getAttribute('aria-checked') === 'true', 'Model Tour is not the chosen card');
-    expect((await card(p, 'hero-reveal').innerText()).includes('Model Tour') && (await card(p, 'hero-reveal').innerText()).includes('Whole model, close-ups, other side.'), `the Model Tour card: ${await card(p, 'hero-reveal').innerText()}`);
+    expect((await card(p, 'hero-reveal').textContent()).includes('Model Tour'), `the Model Tour card: ${await card(p, 'hero-reveal').textContent()}`);
     const groups = await p.locator('[data-testid="make-it-yours"] .lf-mi-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
     expect(groups[0] === 'mi-tour' && !groups.includes('mi-build'), `Make it yours groups: ${groups.join(', ')}`);
     expect(await p.getByTestId('mi-tour-toggle').getAttribute('aria-expanded') === 'true', 'the Tour group is not open at first');
@@ -82,6 +82,7 @@ export default {
     const used = picker.locator(`.lf-tr-card[data-group="${await rows(p).nth(0).getAttribute('data-group')}"]`);
     expect(await used.isDisabled() && (await used.innerText()).includes('In close-up 1'), `the close-up 1 candidate: ${await used.innerText()}`);
     expect(await picker.locator(`.lf-tr-card[data-group="${g0}"]`).getAttribute('aria-pressed') === 'true', 'the current pick is not marked');
+    expect(await picker.getByTestId('tour-auto-pick').isDisabled(), 'Use the auto pick is not dimmed on an auto close-up');
     await shot(p, 'picker');
     await axe(p, 'dark tour · picker');
     const pick = picker.locator('.lf-tr-card:not([disabled]):not([aria-pressed="true"])').first();

@@ -100,7 +100,7 @@ export default {
     await spot(p, 1).waitFor({ state: 'detached' });
     expect((await scenesOf(p)).length === 5, 'one fewer close-up did not drop its scene');
     expect(await p.locator('.lf-mq-transport__scrub').first().getAttribute('max') === total, 'one fewer close-up changed the length');
-    await p.locator('.ult-toast').filter({ hasText: 'Close-ups: 1' }).getByRole('button', { name: 'Undo' }).click();
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click(); // 장면을 넘겨 보는 동안 토스트는 닫혔다 — 위 막대의 되돌리기 (같은 이력)
     await spot(p, 1).waitFor();
 
     // 4. Change → 다른 묶음 → Undo → 다시 Change (남긴다)
@@ -114,7 +114,7 @@ export default {
     const groupIs = (g) => p.waitForFunction(([x]) => document.querySelector('[data-testid="tour-body"] li[data-spot="1"]')?.getAttribute('data-group') === x, [g]);
     await groupIs(g1);
     expect(g1 !== g0, 'change picked the same group');
-    await p.locator('.ult-toast').filter({ hasText: 'Close-up 2:' }).last().getByRole('button', { name: 'Undo' }).click();
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
     await groupIs(g0);
     await spot(p, 1).getByTestId('tour-change').click(); await dialog.waitFor();
     await dialog.locator(`.lf-tr-card[data-group="${g1}"]`).click(); await dialog.waitFor({ state: 'hidden' });

@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Spinner, Switch, useToast } from '@/ui';
 import type { T } from '@/lib/i18n';
 import { renderSceneThumb } from '@/lib/media/thumbs';
-import { submodelChoices, type DetailGroup, type ProjectSnapshot, type TourLayout } from '@api/lib/media-scene';
+import { submodelChoices, type ProjectSnapshot, type TourLayout } from '@api/lib/media-scene';
 import { autoCloseUp, closeUpProbe, isTour, pickCloseUp, probeId, resetTour, setCloseFirst, setCloseUps, setTourLayout, tourState } from '@api/lib/media-scene/tour';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-tour2.css';
@@ -163,10 +163,12 @@ export function TourBody({ onChange }: { onChange?: (spot: number) => void }) {
           </div>
           <span className="lf-caption lf-tr-first__why" id={`${uid}-first`}>{t('Opens on the first close-up, then shows the whole model.')}</span>
         </>}
-        <div>
-          <Button size="sm" variant="secondary" leadingIcon={<RotateCcw size={14} />} disabled={reading || st.isAuto} data-testid="tour-reset"
-            onClick={() => run((x) => resetTour(x, facts, c), t('Tour reset to auto'))}>{t('Reset to auto')}</Button>
-        </div>
+        {!reading && (
+          <div>
+            <Button size="sm" variant="secondary" leadingIcon={<RotateCcw size={14} />} disabled={st.isAuto} data-testid="tour-reset"
+              onClick={() => run((x) => resetTour(x, facts, c), t('Tour reset to auto'))}>{t('Reset to auto')}</Button>
+          </div>
+        )}
       </div>
       {picking !== null && <TourPicker spot={picking} onClose={() => setPicking(null)} />}
     </div>
@@ -197,11 +199,11 @@ export function TourPicker({ spot, onClose }: { spot: number; onClose: () => voi
   const mine = me.chosen.targetIds.join(',');
   const usedBy = new Map(st.slots.flatMap((x, i) => (x.spot === spot ? [] : [[x.chosen.targetIds.join(','), i + 1] as const])));
   const total = facts.source === 'submodel' && modelInfo ? submodelChoices(modelInfo).length : 0;
-  const done = (r: ReturnType<typeof pickCloseUp>, g: Pick<DetailGroup, 'name'> | null) => {
+  const done = (r: ReturnType<typeof pickCloseUp>) => {
     edit(() => r);
     if (r.ok) {
       const sc = r.snapshot.scenes.find((x) => x.id === me.sceneId); if (sc) play.seek(sc.startFrame);
-      toast({ title: t('Close-up {n}: {name}', { n: row + 1, name: spotName(t, g?.name ?? null, row) }), tone: 'success', action: { label: t('Undo'), onClick: () => sh.ed.undo() } });
+      toast({ title: t('Close-up {n}: {name}', { n: row + 1, name: spotName(t, r.snapshot.direction?.poi?.[spot]?.name ?? null, row) }), tone: 'success', action: { label: t('Undo'), onClick: () => sh.ed.undo() } });
     }
     onClose();
   };
@@ -209,17 +211,15 @@ export function TourPicker({ spot, onClose }: { spot: number; onClose: () => voi
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t('Close-up {n}', { n: row + 1 })} closeLabel={t('Close')} className="lf-mq-sheet lf-tr-pick"
       description={t('Pick the part of your model to look at. Best candidates first.')}>
       <div className="lf-tr-pick__body" data-testid="tour-picker">
-        {!me.auto && (
-          <Button size="md" variant="ghost" leadingIcon={<Sparkles size={16} />} data-testid="tour-auto-pick"
-            onClick={() => done(autoCloseUp(s, spot, facts), null)}>{t('Use the auto pick')}</Button>
-        )}
+        <Button size="md" variant="ghost" leadingIcon={<Sparkles size={16} />} data-testid="tour-auto-pick" disabled={me.auto}
+          onClick={() => done(autoCloseUp(s, spot, facts))}>{t('Use the auto pick')}</Button>
         <ul className="lf-tr-grid" aria-label={t('Close-ups to choose from')}>
           {groups.map((g, i) => {
             const on = g.key === mine; const other = usedBy.get(g.key);
             return (
               <li key={g.key}>
                 <button type="button" className="lf-tr-card" aria-pressed={on} disabled={!!other} data-group={g.key} data-testid="tour-candidate"
-                  onClick={() => (on ? onClose() : done(pickCloseUp(s, spot, g.key, facts), g))}>
+                  onClick={() => (on ? onClose() : done(pickCloseUp(s, spot, g.key, facts)))}>
                   <Thumb url={thumbs[g.key]} size="card" />
                   {(on || other) && <span className="lf-tr-num lf-tr-card__num" aria-hidden>{on ? row + 1 : other}</span>}
                   <b className="lf-clamp1">{spotName(t, g.name, i)}</b>
