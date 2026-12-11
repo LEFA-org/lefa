@@ -125,9 +125,13 @@ export default {
     const spotName = (await spotChip.innerText()).trim();
     await spotChip.click(); await saved(p);
     expect((await sizeLine(p).innerText()).startsWith(`Zoomed to ${spotName}`), `size line: ${await sizeLine(p).innerText()}`);
-    const distIn = editor(p).getByTestId('camera-distance-input');
-    await distIn.fill('160'); await distIn.press('Enter'); await saved(p);
-    await editor(p).getByTestId('camera-height-input').fill('0'); await editor(p).getByTestId('camera-height-input').press('Enter'); await saved(p);
+    // 디테일의 반대쪽에서 아주 가까이 = 카메라가 모델을 지나 안으로
+    const set = async (testId, v) => { const i = editor(p).getByTestId(testId); await i.fill(String(v)); await i.press('Enter'); await saved(p); };
+    const a0 = Number(await editor(p).getByTestId('camera-angle-input').inputValue());
+    await set('camera-angle-input', a0 > 0 ? a0 - 180 : a0 + 180);
+    await set('camera-height-input', 0);
+    await set('camera-distance-input', 160);
+    // 작은 차 모델은 디테일이 넓어 160%로도 모델 밖일 수 있다 — 그때는 아래 "Needs a look" 확인을 건너뛴다 (단위 테스트 media-camera-view가 늘 본다)
     const inside = (await sizeLine(p).innerText()).startsWith('Too close');
     await editor(p).getByTestId('camera-done').click();
     await editor(p).waitFor({ state: 'detached' });
@@ -138,6 +142,15 @@ export default {
       await shot(p, 'needs-a-look');
       await panel(p).getByTestId('camera-fit').click(); await saved(p);
     }
+    // 끝 시점이 고른 디테일 칸을 끄면 Needs a look (그 컷은 Auto) → "Turn … on"으로 돌아온다
+    await cuts.first().click();
+    const spotIndex = await details.getByTestId('detail-spots').first().getByRole('switch').evaluateAll((els, name) => els.findIndex((e) => (e.closest('li, label, div')?.textContent ?? '').includes(name)), spotName);
+    await details.getByTestId('detail-spots').first().getByRole('switch').nth(Math.max(0, spotIndex)).click({ force: true }); await saved(p);
+    expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the end detail turned off: ${await badge(p).innerText()}`);
+    expect((await panel(p).getByTestId('camera-note').innerText()).includes('is turned off in Detail spots'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
+    await axe(p, 'dark camera · spot off');
+    await shot(p, 'spot-off');
+    await panel(p).getByTestId('camera-spot-on').click(); await saved(p);
     expect((await badge(p).innerText()).trim() === 'Custom', `the badge after fixing: ${await badge(p).innerText()}`);
     expect(await cuts.first().getAttribute('data-mark') === 'set', 'cut 1 has no dot');
     expect((await panel(p).getByTestId('camera-note').innerText()).includes('You placed both views'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
