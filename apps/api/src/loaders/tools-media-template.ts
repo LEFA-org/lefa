@@ -10,7 +10,7 @@ export async function load({ params }: LoadArgs) {
   if (!mediaV2On()) notFound();
   // 지운 템플릿의 옛 주소는 옮겨 간 템플릿으로 (템플릿 통합 A — 옛 링크가 404가 되지 않게)
   const moved = movedTemplate(params.slug);
-  if (moved) redirect(`/tools/media/templates/${moved}`);
+  if (moved) redirect(`/tools/media/templates/${moved}`, { permanent: true });
   const template = mediaTemplate(params.slug);
   if (!template) notFound();
   return { template, hasSamples: await hasSamples() };

@@ -6,7 +6,7 @@ export type MediaProjectAspect = (typeof PROJECT_ASPECTS)[number];
 export type MediaProjectStatus = 'draft' | 'ready' | 'archived';
 export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 
-import { TEMPLATE_ALIASES } from './media-scene/templates';
+import { TEMPLATE_ALIASES } from './media-scene/template-aliases';
 
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
 /** 목적(템플릿의 종류) → 템플릿 (기본 템플릿 + 빈 프로젝트). 템플릿 통합(A)으로 Satisfying Build · Technical Showcase Light는 쇼케이스로 합쳤다 — 옛 slug는 currentTemplate */

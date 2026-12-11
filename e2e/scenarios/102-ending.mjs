@@ -2,7 +2,7 @@
 // 마지막 프레임(evaluate한 글자 그대로)에 작품 이름 · 만든 이 · "View on Lefa" + 작품의 짧은 주소(이 사이트 호스트/r/<slug> — ML-106, 103 시나리오)가 보이고, 글자끼리 · 모델과 겹치지 않고
 // 주소가 잘리지 않는다 → 그 주소를 열면 E2E Car 작품 화면 → 16:9로 바꿔도 같다 → 마지막 프레임 스틸 PNG의 가장자리에 모델이 닿지 않는다 →
 // 쇼케이스 "Build the model first"(템플릿 통합 S2 — Make it yours 맨 위 Build 묶음): 단계가 있는 E2E Car는 켜진 채 "실제 순서", 조립 단계가 없는 모델(E2E Car 파일에서
-// STEP 줄을 뺀 것을 Media Lab에 올린다)은 켜진 채 보여주기용 조립("Build", 아래 → 위 — "순서는 진짜가 아니에요"), 끄면 짧은 컷("Exterior"), Undo로 다시 조립 →
+// STEP 줄을 뺀 것을 Media Lab에 올린다)은 꺼진 채 짧은 컷("Exterior"), 켜면 보여주기용 조립("Build", 아래 → 위 — "순서는 진짜가 아니에요"), Undo로 다시 짧은 컷 →
 // 작품을 비공개로 내리면 주소 줄이 사라지고(이름 · 만든 이는 그대로), 다시 공개하면 돌아온다.
 // 엔딩 문구(Make it yours › Words › Closing line): 재생 헤드가 엔딩 밖이어도 쓰는 대로 미리보기에 보이고(재생 헤드가 그 글자로 간다), 주소 줄을 대신하고, 9:16 글자는 모두 안전영역
 // (Meta 릴스 값: 위 269 · 아래 1248 px) 안, 비우면 주소 줄이 돌아온다. 설계 ED18~ED27 맞춤(슬라이스 W2-D): 글자 수 카운터 · 안전영역 한 줄 · 한 줄 문구가 제목 바로 위 ·
@@ -292,21 +292,22 @@ export default {
     await seek(p, 0);
     const sw = p.getByRole('switch', { name: VISUAL });
     await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.disabled, null, { timeout: 30000 }); // 모델을 읽는 동안은 꺼져 있다
-    expect(await sw.isChecked(), 'the build is off by default for a file without steps');
-    expect((await visual.innerText()).includes('not the real order'), 'the switch does not say the order is not real');
+    // 단계가 없으면 기본은 끔 — 짧은 컷 (내보낸 영상에는 "실제 순서가 아니에요" 표시가 없어 지어낸 조립을 기본으로 두지 않는다)
+    expect(!(await sw.isChecked()), 'the build is on by default for a file without steps');
+    expect((await visual.innerText()).includes('instead of a made-up build'), 'the switch does not say why the build is replaced');
     const sceneAt = (name) => p.waitForFunction((n) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-scene') === n, name, { timeout: 10000 });
     await visual.getByText(VISUAL).click();
-    expect(!(await sw.isChecked()), 'the switch did not turn off');
-    await sceneAt('Exterior'); // 미리보기가 그 자리(짧은 컷)로 간다
-    expect((await visual.innerText()).includes('quick cuts'), 'switched off, the line does not say quick cuts');
-    await shot(p, 'build-off');
-    await axe(p, 'dark quick · build off');
+    expect(await sw.isChecked(), 'the switch did not turn on');
+    await sceneAt('Build'); // 미리보기가 그 자리로 간다
+    expect((await visual.innerText()).includes('not the real order'), 'switched on, the line does not say the order is not real');
+    await shot(p, 'build-on');
+    await axe(p, 'dark quick · build on');
     await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
-    await p.waitForFunction(() => document.querySelector('.lf-mq-visual input')?.checked);
-    await sceneAt('Build');
+    await p.waitForFunction(() => !document.querySelector('.lf-mq-visual input')?.checked);
+    await sceneAt('Exterior');
     await saved(p);
     await p.reload(); await h1(p).filter({ hasText: flatTitle }).waitFor(); await unfoldBuild(); await visual.waitFor();
-    expect(await sw.isChecked(), 'after undo and reload the build is off');
+    expect(!(await sw.isChecked()), 'after undo and reload the build is on');
     const flatQuick = `${base}/studio/media/projects/${flatId}/quick`;
 
     // 7. 작품을 비공개로 내리면 주소 줄이 사라진다 (이름 · 만든 이는 그대로). 다시 공개하면 돌아온다

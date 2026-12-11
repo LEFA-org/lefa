@@ -125,7 +125,7 @@ describe.skipIf(!url)('media lab template merge A: old projects', () => {
     await db.update(t.mediaProjects).set({ template: 'technical_showcase_light', snapshot: null, mode: null }).where(o.eq(t.mediaProjects.id, id));
     const ed = (await load('studio-media-project-edit', id, who.a)).data;
     expect(ed.snapshot.templateSlug).toBe('cinematic-reveal');
-    expect(ed.snapshot.scenes.map((x: { name: string }) => x.name)).toEqual(['Opening', 'Build', 'Reveal']);
+    expect(ed.snapshot.scenes.map((x: { name: string }) => x.name)).toEqual(['Opening', 'Exterior', 'Exterior', 'Exterior', 'Reveal']); // 단계 없는 모델은 짧은 컷
     expect(scene.validateSnapshot(ed.snapshot).ok).toBe(true);
     const { editorHref } = await import('../src/lib/media-project-config');
     expect(editorHref({ id, mode: null, template: 'technical_showcase_light' })).toBe(`/studio/media/projects/${id}/quick`);

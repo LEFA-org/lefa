@@ -30,9 +30,8 @@ describe('initial snapshot (pure)', () => {
     const s = initialSnapshot({ project: project(), modelAssetId: '00000000-0000-4000-8000-000000000001', creator: 'Mira' });
     expect(validateSnapshot(s).ok).toBe(true);
     expect(s.templateSlug).toBe('cinematic-reveal');
-    // 단계 없는 모델: "Build the model first"(기본 켬)는 보여주기용 조립 (쇼케이스 — 템플릿 통합 S2)
-    expect(s.scenes.map((x) => x.name)).toEqual(['Opening', 'Build', 'Reveal']);
-    expect(s.scenes[1]!.animationTracks[0]).toMatchObject({ kind: 'assemble', order: 'bottom-up' });
+    // 단계 없는 모델: 조립 장면 대신 외관 몽타주 (영상 연출 3.5 · 템플릿 통합 S2 — "Build the model first"는 단계가 있을 때만 기본 켬. 10초를 4초 이하 세 컷으로)
+    expect(s.scenes.map((x) => x.name)).toEqual(['Opening', 'Exterior', 'Exterior', 'Exterior', 'Reveal']);
     expect(s.work).toMatchObject({ title: 'Elephant', creator: 'Mira', partCount: 61 });
     expect(s.durationFrames).toBe(20 * s.fps);
   });
@@ -69,9 +68,8 @@ describe('initial snapshot (pure)', () => {
     expect(validateSnapshot(s).ok).toBe(true);
     expect(needsReapplyAfterConversion(s, 'converting')).toBe(false);
     expect(needsReapplyAfterConversion(s, 'ready')).toBe(true);
-    // 단계는 아직 모른다 → 보여주기용 조립(아래 → 위, 진행률 글자 없음). 올릴 때 센 단계가 있으면 처음부터 실제 단계로 조립한다
-    expect(s.scenes.map((x) => x.name)).toEqual(['Opening', 'Build', 'Reveal']);
-    expect(s.scenes[1]!.animationTracks[0]!.order).toBe('bottom-up');
+    // 단계는 아직 모른다 → 외관 몽타주 (진행률 글자 없음). 올릴 때 센 단계가 있으면 처음부터 실제 단계로 조립한다
+    expect(s.scenes.map((x) => x.name)).toEqual(['Opening', 'Exterior', 'Exterior', 'Exterior', 'Reveal']);
     expect(s.tracks.some((t) => t.clips.some((c) => c.text?.binding === 'build-progress'))).toBe(false);
     const early = initialSnapshot({ project: project({ model: { ...converting, stepsEarly: true } }), modelAssetId: id, creator: null });
     expect(early.scenes.map((x) => x.name)).toEqual(['Opening', 'Build', 'Reveal']);

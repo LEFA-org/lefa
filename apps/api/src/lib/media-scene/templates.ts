@@ -22,8 +22,8 @@ import { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines
 export { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf } from './title-slot';
 
 export type MediaTemplateSlug = 'cinematic-reveal' | 'instructions-promo-light' | DirectorRecipe;
-/** 템플릿 통합(A)에서 지운 템플릿: 옛 프로젝트의 templateSlug에만 남는다 — TEMPLATE_ALIASES가 지금 템플릿으로 잇는다 */
-export type RetiredTemplateSlug = 'satisfying-build' | 'technical-showcase-light';
+import { TEMPLATE_ALIASES, isRetiredTemplate as isRetired, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
+export { CURRENT_TEMPLATE_SLUGS, TEMPLATE_ALIASES, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
 export type MediaTemplateNeedKind = 'model-or-media' | 'model' | 'work-info' | 'build-steps' | 'cover-image' | 'link-text' | 'music' | 'part-groups';
 export type MediaTemplate = {
@@ -48,8 +48,8 @@ const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: t
 const PART_GROUPS_NEED = { kind: 'part-groups', label: 'Submodels or build steps', optional: true, note: 'Details are picked from them. Without them, the video shows the whole model.' } as const;
 /** 옛 조립 장면 템플릿의 안내 (지운 Satisfying Build — 옛 프로젝트를 다시 만들 때만 쓴다) */
 const OLD_BUILD_STEPS_NEED = { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, this part shows the outside of the model instead. You can turn on a visual build, which shows the look, not the real order.' } as const;
-/** 쇼케이스의 조립 장면 (템플릿 통합 S2): 단계가 없으면 보여주기용 조립(아래 → 위) — "Build the model first"를 끄면 완성된 모델의 짧은 컷 */
-const BUILD_STEPS_NEED = { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, the build shows the look, not the real order. Turn the build off for quick cuts of the finished model.' } as const;
+/** 쇼케이스의 조립 장면 (템플릿 통합 S2): 단계가 없으면 완성된 모델의 짧은 컷 — "Build the model first"를 켜면 보여주기용 조립(아래 → 위) */
+const BUILD_STEPS_NEED = { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'Without steps, this part shows quick cuts of the finished model. Turn on “Build the model first” for a build that shows the look, not the real order.' } as const;
 const WORK_NEED = { kind: 'work-info', label: 'Your work name and creator name', optional: true, note: 'Filled in for you. Change them any time.' } as const;
 
 export const MEDIA_TEMPLATES: MediaTemplate[] = [
@@ -206,14 +206,6 @@ const RETIRED_TEMPLATES: (Omit<MediaTemplate, 'slug'> & { slug: PastSlug })[] = 
     ],
   },
 ];
-/** 옛 slug → 지금 템플릿 (한 곳). 옛 프로젝트는 저장된 장면 그대로 열리고, 이름표 · 갤러리 강조 · 조립 스위치 · 다음 템플릿 바꾸기만 이 표를 따른다 */
-export const TEMPLATE_ALIASES: Readonly<Record<RetiredTemplateSlug, MediaTemplateSlug>> = { 'satisfying-build': 'cinematic-reveal', 'technical-showcase-light': 'cinematic-reveal' };
-const isRetired = (slug: string): slug is RetiredTemplateSlug => Object.hasOwn(TEMPLATE_ALIASES, slug);
-/** 저장된 slug(하이픈형)를 지금 템플릿 slug로: 지운 것은 별칭, 지금 것은 그대로, 모르는 것 · 빈 것은 null */
-export const resolveTemplateSlug = (slug: string | null | undefined): MediaTemplateSlug | null => {
-  const s = slug ?? ''; const to = isRetired(s) ? TEMPLATE_ALIASES[s] : s;
-  return MEDIA_TEMPLATES.some((t) => t.slug === to) ? (to as MediaTemplateSlug) : null;
-};
 /** 지운 템플릿이면 그 옛 이름과 옮겨 간 템플릿 (옛 프로젝트 안내 — 한 번만 보인다). 아니면 null */
 export function retiredTemplateOf(slug: string | null | undefined): { slug: RetiredTemplateSlug; name: string; to: MediaTemplateSlug; removed: boolean } | null {
   const s = slug ?? ''; if (!isRetired(s)) return null;
@@ -420,8 +412,8 @@ export type TemplateBuildOptions = {
   modelAssetId?: string;
   hasBuildSteps?: boolean;
   /**
-   * 쇼케이스의 "Build the model first" (템플릿 통합 S2 — 기본 켬): 켜면 실제 단계가 있으면 그 순서로, 없으면 보여주기용 조립(아래 → 위, 순서를 말하지 않는다).
-   * 끄면 조립 장면 자리에 완성된 모델의 짧은 컷(외관 몽타주)
+   * 쇼케이스의 "Build the model first" (템플릿 통합 S2): 켜면 실제 단계가 있으면 그 순서로, 없으면 보여주기용 조립(아래 → 위, 순서를 말하지 않는다).
+   * 끄면 조립 장면 자리에 완성된 모델의 짧은 컷(외관 몽타주). 기본은 단계가 있을 때만 켬 — 내보낸 영상에는 "실제 순서가 아니에요" 표시가 없어 지어낸 조립을 실제로 오해할 수 있다
    */
   buildFirst?: boolean;
   partCount?: number | null;
@@ -582,7 +574,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
       if (!isMedia && plan.anim?.kind === 'assemble') {
         // 조립 장면 (계획 3.5 · 템플릿 통합 S2): "Build the model first"(기본 켬)를 켜면 실제 단계 → 그 순서, 없으면 보여주기용 조립(아래 → 위). 끄면 외관 몽타주.
         // 실제 순서로 쌓을 때만 진행률 글자를 둔다 — 보여주기용 조립은 순서를 말하지 않는다
-        const on = o.buildFirst ?? true; const steps = on && !!o.hasBuildSteps; const visual = on && !o.hasBuildSteps;
+        const on = o.buildFirst ?? !!o.hasBuildSteps; const steps = on && !!o.hasBuildSteps; const visual = on && !o.hasBuildSteps;
         if (!o.hasBuildSteps) notes.add(visual ? 'visual-only-assembly' : 'exterior-instead-of-build');
         const region = assemblyScenes({ slug, id, name: meta.name, startFrame: begin, durationFrames: dur, fps, modelId: modelId!, environment, seed, hasBuildSteps: steps, visualBuild: visual, model: o.model ?? null });
         region.forEach((scene, k) => plans.push({ scene: { ...scene, order: plans.length }, texts: k ? [] : plan.texts.filter((x) => steps || x.binding !== 'build-progress') }));
@@ -665,8 +657,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     })] }));
   }
   const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
-  // 조립을 끈 것은 남긴다 (켠 것이 기본이라 적지 않는다 — 예전 스냅샷과 같은 모양. 켠 것은 장면이 말한다: buildFirstOf)
-  if (!t.director && o.buildFirst === false && modelId && assemblySceneOf(slug) !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, buildFirst: false };
+  // 기본(단계가 있으면 켬)과 다르게 고른 것만 남긴다 (기본은 적지 않는다 — 예전 스냅샷과 같은 모양. 그 밖은 장면이 말한다: buildFirstOf)
+  if (!t.director && o.buildFirst !== undefined && o.buildFirst !== !!o.hasBuildSteps && modelId && assemblySceneOf(slug) !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, buildFirst: o.buildFirst };
   return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}) }, notes: [...notes] };
 }
 
@@ -694,7 +686,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
     // 작품 정보는 새 스냅샷에 그대로 남는다 (아래) — 여기서는 어떤 글자가 보일지(장면 길이)를 새로 만든 것과 같게 정하려고 넘긴다
     title: existing.work.title, creator: existing.work.creator, dimensions: existing.work.dimensions,
-    buildFirst: buildFirstOf(existing), ...o,
+    ...(buildFirstChosen(existing) !== undefined ? { buildFirst: buildFirstChosen(existing)! } : {}), ...o,
   };
   const built = buildProjectFromTemplate(slug, input);
   // 옛 템플릿이 둔 그대로인 글자는 새 템플릿의 글자로 바꾼다 — 옛 장면 시간에 남으면 새 디테일 컷 · 다른 장면 위에 얹힌다. 사람이 고친 글자는 그대로
@@ -843,13 +835,25 @@ function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<
 }
 
 /**
- * "Build the model first"가 켜져 있는지 (쇼케이스 스위치 — 템플릿 통합 S2): 고른 값, 고른 적이 없으면 템플릿 조립 장면이 조립하는지 —
- * 예전 프로젝트(단계 없는 모델의 외관 몽타주)는 꺼진 것, 실제 단계 · 아래 → 위로 쌓던 것은 켜진 것으로 보인다. 조립 장면이 없으면 기본(켬)
+ * "Build the model first"를 고른 값 (쇼케이스 스위치 — 템플릿 통합 S2): 적은 값, 없으면 템플릿 조립 장면이 조립하는지 —
+ * 예전 프로젝트(단계 없는 모델의 외관 몽타주)는 꺼진 것, 실제 단계 · 아래 → 위로 쌓던 것은 켜진 것. 조립 장면이 없으면 모른다(undefined — 새 템플릿의 기본: 단계가 있으면 켬)
  */
-export function buildFirstOf(s: Pick<ProjectSnapshot, 'direction' | 'templateSlug' | 'scenes'>): boolean {
+function buildFirstChoice(s: Pick<ProjectSnapshot, 'direction' | 'templateSlug' | 'scenes'>): boolean | undefined {
   if (typeof s.direction?.buildFirst === 'boolean') return s.direction.buildFirst;
-  const k = assemblySceneOf(s.templateSlug); if (k === undefined) return true;
+  const k = assemblySceneOf(s.templateSlug); if (k === undefined) return undefined;
   const sc = s.scenes.find((x) => x.id === `scene-${k + 1}`);
-  if (!sc || sc.kind !== 'model') return true;
+  if (!sc || sc.kind !== 'model') return undefined;
   return sc.animationTracks.some((a) => a.kind === 'assemble');
 }
+/**
+ * 사람이 고른 것으로 볼 값 (템플릿을 바꿀 때 넘긴다): 적은 값, 없으면 아래 → 위로 쌓은 조립(예전 "Show a visual build"를 켠 것 — 기본이 아니다)만 켬.
+ * 외관 몽타주 · 실제 단계 조립은 그때의 기본이라 고른 것이 아니다 (undefined — 새 템플릿이 지금 단계로 기본을 정한다: 변환 뒤 다시 적용하면 단계대로 조립)
+ */
+export function buildFirstChosen(s: Pick<ProjectSnapshot, 'direction' | 'templateSlug' | 'scenes'>): boolean | undefined {
+  if (typeof s.direction?.buildFirst === 'boolean') return s.direction.buildFirst;
+  if (s.direction?.visualBuild === true) return true;
+  const k = assemblySceneOf(s.templateSlug); if (k === undefined) return undefined;
+  return s.scenes.some((x) => x.id === `scene-${k + 1}` && x.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'bottom-up')) ? true : undefined;
+}
+/** 스위치에 보일 값 (조립 장면이 있을 때 쓴다 — 없으면 꺼진 것으로) */
+export const buildFirstOf = (s: Pick<ProjectSnapshot, 'direction' | 'templateSlug' | 'scenes'>): boolean => buildFirstChoice(s) ?? false;

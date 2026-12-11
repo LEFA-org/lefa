@@ -115,14 +115,14 @@ describe.skipIf(!url)('ending card: the public work address', () => {
   it('the “Build the model first” choice is saved in the project (data download carries it, the address is not in it) and account deletion removes the project', async () => {
     const { id } = await create();
     const s = (await load('studio-media-project-quick', id, who.a)).data.snapshot as ProjectSnapshot;
-    const r = setBuildFirst(s, false); if (!r.ok) throw new Error(r.reason);
+    const r = setBuildFirst(s, true); if (!r.ok) throw new Error(r.reason);
     expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [id, r.snapshot, 1], who.a)).toEqual({ ok: true, revision: 2 });
-    expect((await load('studio-media-project-quick', id, who.a)).data.snapshot.direction).toMatchObject({ buildFirst: false });
+    expect((await load('studio-media-project-quick', id, who.a)).data.snapshot.direction).toMatchObject({ buildFirst: true });
     const ex = await import('../src/lib/data-export'); const storage = await import('../src/lib/storage');
     const req = await ex.requestExport(who.a.id); await ex.buildExport(req.id);
     const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.a.id}/${req.id}.zip`))));
     const mine = JSON.parse(strFromU8(files['lefa-data.json']!)).mediaProjects.find((x: { id: string }) => x.id === id);
-    expect(mine.snapshot.direction.buildFirst).toBe(false);
+    expect(mine.snapshot.direction.buildFirst).toBe(true);
     expect('link' in mine.snapshot.work).toBe(false);
     const { deleteAccount } = await import('../src/lib/account-delete');
     expect(await deleteAccount(who.a.id)).toMatchObject({ ok: true });

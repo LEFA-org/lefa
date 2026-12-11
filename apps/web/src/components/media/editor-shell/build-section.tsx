@@ -1,5 +1,5 @@
-// "Build" 줄 (D9 ED21 · ED22 · ED24 · EDM09 · 템플릿 통합 TPL02): "Each submodel flies in from…" + 접힌 서브모델별 목록. 쇼케이스의 "Build the model first" 스위치는
-// Make it yours 맨 위 Build 묶음(데스크톱) · 템플릿 시트(폰)에 따로 있다 (template-parts BuildFirst). bare = 그 묶음 안이라 머리글 없이
+// 조립 방향 줄 (D9 ED21 · ED22 · ED24 · EDM09 · 템플릿 통합 TPL02): "Each submodel flies in from…" + 접힌 서브모델별 목록. 놓이는 곳 — 쇼케이스는 데스크톱 Make it yours
+// 맨 위 Build 묶음(bare: 묶음 머리가 "Build"라 제목 없이 Auto · "N set by you" 배지만), 그 밖의 템플릿과 폰은 Details 안(폰은 Format 시트). "Build the model first" 스위치는 여기 없다 (template-parts BuildFirst)
 // 값은 조립 트랙(AnimationTrack.direction · directions) — 편집은 media-scene/submodel-directions의 순수 함수를 껍데기의 edit로 (같은 이력 · 같은 자동 저장).
 // 방향을 바꾸면 미리보기를 그 서브모델이 날아오는 프레임으로 옮겨 바뀐 것이 바로 보이게 한다 (글자 입력과 같은 원칙)
 import { Pencil, Sparkles } from 'lucide-react';

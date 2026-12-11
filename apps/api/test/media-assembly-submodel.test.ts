@@ -76,10 +76,10 @@ describe('assembly by sub-model: template defaults', () => {
   });
 
   it('the visual build (no steps) stacks by sub-model too when the model is given', () => {
-    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, model: SAMPLES.voltron, buildFirst: false }).snapshot;
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, model: SAMPLES.voltron }).snapshot; // 단계가 없으면 기본은 짧은 컷
     const on = setBuildFirst(s, true, { model: SAMPLES.voltron }); if (!on.ok) throw new Error(on.reason);
     expect(assembleScene(on.snapshot).animationTracks[0]).toMatchObject({ order: 'bottom-up', unit: 'submodel', direction: 'outward' });
-    expect(on.snapshot.scenes).toEqual(buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: SAMPLES.voltron }).snapshot.scenes);
+    expect(on.snapshot.scenes).toEqual(buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: SAMPLES.voltron, buildFirst: true }).snapshot.scenes);
     const plain = setBuildFirst(s, true); if (!plain.ok) throw new Error(plain.reason);
     expect(assembleScene(plain.snapshot).animationTracks[0]).toMatchObject({ order: 'bottom-up', unit: 'part', direction: 'above' });
   });

@@ -123,6 +123,8 @@ export default {
       expect(missing?.status() === 404, `an unknown template answered ${missing?.status()}`);
       // 지운 템플릿의 옛 주소는 쇼케이스로 옮겨 간다 (템플릿 통합 A — 404가 아니다)
       for (const old of ['satisfying-build', 'technical-showcase-light']) {
+        const hop = await a.request.get(`${base}/tools/media/templates/${old}`, { maxRedirects: 0 });
+        expect(hop.status() === 301 && /\/tools\/media\/templates\/cinematic-reveal$/.test(hop.headers().location ?? ''), `the old ${old} address answered ${hop.status()} → ${hop.headers().location}`);
         await a.goto(`${base}/tools/media/templates/${old}`); await a.waitForURL(/\/templates\/cinematic-reveal$/);
         expect(await heading(a, 'Cinematic Showcase'), `the old ${old} address shows “${await h1(a)}”`);
       }

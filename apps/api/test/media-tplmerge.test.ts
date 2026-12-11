@@ -70,34 +70,38 @@ describe('Cinematic Showcase: “Build the model first” (S2)', () => {
     expect(['title', 'creator', 'part-count'].map(inLast)).toEqual([true, true, true]);
   });
 
-  it('four ways: on × steps, on × no steps, off × steps, off × no steps', () => {
+  it('four ways: on × steps, on × no steps, off × steps, off × no steps — on by default only with real steps', () => {
     const order = (s: ProjectSnapshot) => assemblyRegion(s)!.scenes.map((sc) => sc.animationTracks[0]?.order ?? 'none');
     const onSteps = build('cinematic-reveal', { hasBuildSteps: true });
     expect(order(onSteps)).toEqual(['build-step']);
     expect(textsOf(onSteps, 'build-progress')).toHaveLength(1);
-    const onNone = build('cinematic-reveal');
-    expect(order(onNone)).toEqual(['bottom-up']); // 보여주기용 조립 — 순서를 말하지 않는다
+    const onNone = build('cinematic-reveal', { buildFirst: true });
+    expect(order(onNone)).toEqual(['bottom-up']); // 켜야만 보여주기용 조립 — 순서를 말하지 않는다
     expect(textsOf(onNone, 'build-progress')).toHaveLength(0);
     for (const hasBuildSteps of [true, false]) {
       const off = build('cinematic-reveal', { hasBuildSteps, buildFirst: false });
       expect(order(off).every((x) => x === 'none'), `${hasBuildSteps}`).toBe(true);
       expect(order(off).length).toBe(3); // 10초를 4초 이하 컷 셋으로
       expect(textsOf(off, 'build-progress')).toHaveLength(0);
-      expect(off.direction).toEqual({ frontYawDeg: null, buildFirst: false });
+      expect(off.direction).toEqual(hasBuildSteps ? { frontYawDeg: null, buildFirst: false } : undefined); // 기본과 다를 때만 적는다
       expect(buildFirstOf(off)).toBe(false);
       expect(validateSnapshot(off).ok).toBe(true);
     }
-    for (const s of [onSteps, onNone]) { expect(buildFirstOf(s)).toBe(true); expect(s.direction).toBeUndefined(); expect(canSetBuildFirst(s)).toBe(true); }
+    for (const s of [onSteps, onNone]) { expect(buildFirstOf(s)).toBe(true); expect(canSetBuildFirst(s)).toBe(true); }
+    expect(onSteps.direction).toBeUndefined(); expect(onNone.direction).toEqual({ frontYawDeg: null, buildFirst: true });
+    // 기본: 단계가 없으면 끔 (내보낸 영상에는 "실제 순서가 아니에요" 표시가 없다)
+    expect(buildFirstOf(build('cinematic-reveal'))).toBe(false);
+    expect(build('cinematic-reveal', { buildFirst: false })).toEqual(build('cinematic-reveal'));
     // 옛 Technical Showcase 프로젝트는 조립 장면이 없어 스위치가 없다 (분해 장면을 조립으로 바꾸지 않는다)
     expect(canSetBuildFirst(build('technical-showcase-light'))).toBe(false);
     expect(canSetBuildFirst(build('instructions-promo-light'))).toBe(false);
   });
 
   it('the styled template switch carries the choice', () => {
-    const off = build('cinematic-reveal', { buildFirst: false });
-    const away = previewTemplateSwitchStyled(off, 'hero-reveal', { hasBuildSteps: false, model: null }).snapshot;
+    const off = build('cinematic-reveal', { hasBuildSteps: true, buildFirst: false });
+    const away = previewTemplateSwitchStyled(off, 'hero-reveal', { hasBuildSteps: true, model: null }).snapshot;
     expect(away.direction?.buildFirst).toBe(false);
-    const back = previewTemplateSwitchStyled(away, 'cinematic-reveal', { hasBuildSteps: false, model: null }).snapshot;
+    const back = previewTemplateSwitchStyled(away, 'cinematic-reveal', { hasBuildSteps: true, model: null }).snapshot;
     expect(buildFirstOf(back)).toBe(false);
   });
 });
@@ -125,7 +129,7 @@ describe('old projects under a merged template', () => {
   }
 
   it('an old Satisfying Build keeps its scenes, and its build switch works on its own scene', () => {
-    const saved = build('satisfying-build');
+    const saved = build('satisfying-build', { buildFirst: true }); // 예전 "Show a visual build"를 켠 것
     expect(sortedScenes(saved.scenes).map((x) => x.name)).toEqual(['Start', 'Build', 'Spin']);
     expect(assemblyRegion(saved)?.id).toBe('scene-2');
     expect(buildFirstOf(saved)).toBe(true); // 보여주기용 조립(단계 없음, 옛 기본 + 켬)

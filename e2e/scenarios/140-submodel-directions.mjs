@@ -2,7 +2,7 @@
 // Make it yours 맨 위 Build 묶음: "Auto · Outward" + 단계를 따른다는 안내 한 줄 + 접힌 "Customize per submodel · 53" → 펼침(검색 · 6줄 뒤 스크롤 · 긴 이름 …) →
 // 서브모델 하나를 Left로: 칩 · 점 · "1 set by you" · 미리보기가 그 서브모델이 날아오는 프레임으로 가고 부품이 왼쪽(−x)에서 온다(다른 서브모델은 그대로) · 저장 →
 // 방향 고르기를 바꿔도 덮어쓴 것이 남는다("Submodels you set keep their own direction.") → Reset all → 새로 고쳐도 · Fine-tune Model 탭에서도 같은 목록 같은 상태 →
-// 읽는 중(skeleton) · 서브모델 하나(Sample Car → 안내 한 줄) · Voltron 115개(검색 · 스크롤 · Left) · 단계 없는 사본("Build the model first"를 끄면 안내, 켜면 목록). axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음 · 시트 · 44px). 끝나면 프로젝트를 지운다
+// 읽는 중(skeleton) · 서브모델 하나(Sample Car → 안내 한 줄) · Voltron 115개(검색 · 스크롤 · Left) · 단계 없는 사본("Build the model first" 기본 끔 — 안내, 켜면 목록). axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음 · 시트 · 44px). 끝나면 프로젝트를 지운다
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -320,14 +320,13 @@ export default {
     await shot(p, 'voltron');
     await axe(p, 'dark build · voltron');
 
-    // 13. 단계 없는 사본 (STEP 줄을 뺀 Gingerbread): "Build the model first"는 기본 켬(보여주기용 조립 — 순서는 진짜가 아니라고 말한다) → 끄면 짧은 컷 + 안내, 다시 켜면 같은 목록 (단계 안내는 없다)
+    // 13. 단계 없는 사본 (STEP 줄을 뺀 Gingerbread): "Build the model first"는 기본 끔(짧은 컷) — 방향은 조립을 켜야 쓴다는 안내, 켜면 같은 목록 (단계 안내는 없다)
     const nid = await wizard(p, `E2E Ginger nosteps ${RUN}`, { file: noStepsFile });
     await openDetails(p, nid);
-    expect(await p.getByTestId('build-first').isChecked() && /not the real order/.test(await p.getByTestId('build-first-why').innerText()), 'the no-steps copy does not start with the visual build on and say so');
-    await p.getByTestId('build-first').uncheck({ force: true });
-    await build(p).getByTestId('build-off').waitFor();
-    expect((await build(p).getByTestId('sd-toggle').count()) === 0 && /quick cuts/.test(await p.getByTestId('build-first-why').innerText()), 'switched off, the Build group still lists directions or does not say quick cuts');
+    expect(!(await p.getByTestId('build-first').isChecked()) && await build(p).getByTestId('build-off').isVisible() && (await build(p).getByTestId('sd-toggle').count()) === 0, 'the no-steps copy does not start with the build off and the directions note');
+    await p.waitForFunction(() => !document.querySelector('[data-testid="build-first-row"] input')?.disabled, null, { timeout: 60000 }); // 모델을 읽는 동안은 꺼져 있다
     await p.getByTestId('build-first').check({ force: true });
+    await p.waitForFunction(() => /not the real order/.test(document.querySelector('[data-testid="build-first-why"]')?.textContent ?? ''), null, { timeout: 10000 });
     await build(p).getByTestId('sd-toggle').waitFor({ timeout: 30000 });
     expect((await build(p).getByTestId('sd-total').innerText()) === '53' && (await build(p).getByTestId('sd-steps').count()) === 0, 'the no-steps copy does not show 53 rows without the steps note');
     await axe(p, 'dark build · no steps');

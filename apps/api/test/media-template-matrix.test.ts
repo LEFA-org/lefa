@@ -138,7 +138,7 @@ describe('template matrix', () => {
       }
     }
     expect(bad.slice(0, 20)).toEqual([]);
-  });
+  }, 30_000); // 4 모델 × 4 비율 × 6 × 6 템플릿 바꾸기 — 바쁜 기계에서 5초를 넘는다
 
   it('switching keeps information the person turned off turned off, and keeps text the person moved', () => {
     const k = KINDS[0]!;

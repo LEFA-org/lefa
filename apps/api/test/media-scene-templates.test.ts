@@ -46,14 +46,16 @@ describe('media-scene templates', () => {
     }
   });
 
-  // 쇼케이스 (템플릿 통합 S2): "Build the model first"는 기본 켬 — 단계가 없으면 보여주기용 조립(아래 → 위), 끄면 외관 몽타주 (test/media-ending.test.ts · media-tplmerge.test.ts)
-  it('without build steps builds bottom-up by default and flags it as visual only; switched off it shows the exterior', () => {
-    const no = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true });
-    expect(no.notes).toContain('visual-only-assembly');
-    expect(no.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('bottom-up');
-    const none = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, buildFirst: false });
+  // 쇼케이스 (템플릿 통합 S2): "Build the model first"는 단계가 있을 때만 기본 켬 — 단계가 없으면 외관 몽타주, 켜면 보여주기용 조립(아래 → 위) (test/media-ending.test.ts · media-tplmerge.test.ts)
+  it('without build steps shows the exterior by default, and flags a visual-only assembly when the build is switched on', () => {
+    const none = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true });
     expect(none.notes).toContain('exterior-instead-of-build');
     expect(none.snapshot.scenes.every((sc) => !sc.animationTracks.length)).toBe(true);
+    expect(none.snapshot.direction).toBeUndefined();
+    const no = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, buildFirst: true });
+    expect(no.notes).toContain('visual-only-assembly');
+    expect(no.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('bottom-up');
+    expect(no.snapshot.direction).toEqual({ frontYawDeg: null, buildFirst: true });
     const yes = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, hasBuildSteps: true });
     expect(yes.notes).not.toContain('visual-only-assembly');
     expect(yes.snapshot.scenes[1]!.animationTracks[0]!.order).toBe('build-step');

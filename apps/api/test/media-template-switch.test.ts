@@ -7,8 +7,8 @@ import {
 } from '../src/lib/media-scene';
 
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
-// 쇼케이스의 조립 장면은 기본이 조립(장면 셋 — "Build the model first" 기본 켬). 밝은 템플릿은 설명서 홍보(warm_paper), 어두운 것은 쇼케이스(studio_dark)
-const cinematic = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira' }).snapshot;
+// 단계 없는 모델의 조립 장면은 기본이 외관 몽타주(장면 수가 바뀐다) — 배경 규칙만 보려고 "Build the model first"를 켠다(장면 셋). 밝은 템플릿은 설명서 홍보(warm_paper), 어두운 것은 쇼케이스(studio_dark)
+const cinematic = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira', buildFirst: true }).snapshot;
 const LIGHT = 'instructions-promo-light' as const;
 const bgs = (s: ProjectSnapshot) => sortedScenes(s.scenes).map((sc) => sc.environment.background);
 const colors = (s: ProjectSnapshot) => Object.fromEntries(s.tracks.flatMap((t) => t.clips).filter((c) => c.textStyle).map((c) => [c.id, c.textStyle!.color]));
@@ -58,7 +58,7 @@ describe('switching templates and the background', () => {
     const light = buildProjectFromTemplate(LIGHT, { aspect: '1:1', hasModel: true, title: 'Moon base' }).snapshot;
     const mine = take(setBackground(light, 'sunny'));
     const toDark = applyTemplate(mine, 'cinematic-reveal', 'keep-content');
-    expect(bgs(toDark.snapshot)).toEqual(['sunny', 'sunny', 'sunny']);
+    expect(new Set(bgs(toDark.snapshot))).toEqual(new Set(['sunny'])); // 단계 없는 모델은 조립 자리가 짧은 컷 여럿
     expect(Object.values(colors(toDark.snapshot)).every((c) => c === '#161616')).toBe(true);
   });
 

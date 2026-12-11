@@ -88,7 +88,7 @@ describe.skipIf(!url)('media lab v2 public pages', () => {
     // 지운 템플릿의 옛 주소는 옮겨 간 쇼케이스로 (템플릿 통합 A)
     for (const slug of ['satisfying-build', 'technical-showcase-light']) {
       const r = await load('tools-media-template', `/tools/media/templates/${slug}`, { slug });
-      expect(r.body, slug).toEqual({ redirect: '/tools/media/templates/cinematic-reveal' });
+      expect(r.body, slug).toEqual({ redirect: '/tools/media/templates/cinematic-reveal', status: 301 }); // 영영 옮겨 갔다
     }
   });
 

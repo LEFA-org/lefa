@@ -31,7 +31,7 @@ const hasModelScene = (s: ProjectSnapshot) => s.scenes.some((sc) => sc.kind === 
 
 /**
  * "Build the model first" (쇼케이스 — 템플릿 통합 S2 · 설계 TPL02 · TPL02b): 켜면 실제 단계가 있으면 그 순서로, 없으면 보여주기용 조립(순서는 진짜가 아니라고 말한다),
- * 끄면 완성된 모델의 짧은 컷. 모델을 읽는 동안(변환 중 포함)은 꺼 둔다 — 서브모델 단위로 쌓을지 모델을 봐야 안다.
+ * 끄면 완성된 모델의 짧은 컷. 기본은 단계가 있을 때만 켬. 모델을 읽는 동안(변환 중 포함)은 꺼 둔다 — 서브모델 단위로 쌓을지 모델을 봐야 안다.
  * 바꾸면 미리보기를 그 자리 처음으로 + 되돌리기 토스트. 조립 장면이 없는 템플릿 · 모델이 없는 프로젝트에는 보이지 않는다
  */
 export function BuildFirst() {
@@ -41,7 +41,8 @@ export function BuildFirst() {
   if (!p.model || !canSetBuildFirst(s)) return null;
   const on = buildFirstOf(s); const steps = !!p.model.steps;
   const reading = modelLoading || p.model.state === 'converting';
-  const line = reading ? t('Reading your model…') : !on ? t('Skips the build. Shows quick cuts of the finished model instead.')
+  // 단계 없는 파일은 기본이 짧은 컷 (내보낸 영상에는 "실제 순서가 아니에요" 표시가 없어 지어낸 조립을 기본으로 두지 않는다) — 켜면 모습만 보여 주는 조립
+  const line = reading ? t('Reading your model…') : !on ? (steps ? t('Skips the build. Shows quick cuts of the finished model instead.') : t('Your file has no build steps, so this part shows the outside of the model instead of a made-up build.'))
     : steps ? t('Your file has build steps, so bricks arrive in the real order.') : t('Your file has no build steps, so this shows the look, not the real order.');
   return (
     <div className="lf-stack lf-mq-visual" style={{ gap: 4 }} data-testid="build-first-row">

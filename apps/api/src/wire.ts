@@ -3,7 +3,7 @@ import superjson from 'superjson';
 
 export type Envelope<T = unknown> =
   | { data: T; revalidate?: boolean }
-  | { redirect: string }
+  | { redirect: string; status?: 301 }
   | { notFound: true }
   | { error: string };
 

@@ -11,7 +11,7 @@ import { applyTemplate, buildProjectFromTemplate, setSceneDuration, sortedScenes
 const M = '11111111-1111-4111-8111-111111111111';
 const P1 = '22222222-2222-4222-8222-222222222222';
 const P2 = '33333333-3333-4333-8333-333333333333';
-const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: M, photos: [P1] }).snapshot; // 보여주기용 조립(장면 셋) — 쇼케이스 "Build the model first" 기본 켬 (템플릿 통합 S2)
+const base = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: M, photos: [P1], buildFirst: true }).snapshot; // 보여주기용 조립(장면 셋) — 단계 없는 모델은 기본이 외관 몽타주 (영상 연출 3.5 · 템플릿 통합 S2)
 const scene = (s: ProjectSnapshot, i: number) => sortedScenes(s.scenes)[i]!;
 const ok = (r: ReturnType<typeof setSceneSource>) => { if (!r.ok) throw new Error(r.reason); expect(validateSnapshot(r.snapshot).ok).toBe(true); return r.snapshot; };
 

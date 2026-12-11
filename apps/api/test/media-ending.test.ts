@@ -212,7 +212,8 @@ describe('ending card: every template × aspect', () => {
 });
 
 describe('honest assembly', () => {
-  // 쇼케이스 "Build the model first" (템플릿 통합 S2): 기본 켬 — 단계가 있으면 그 순서, 없으면 보여주기용 조립(순서를 말하지 않는다). 끄면 외관 몽타주
+  // 쇼케이스 "Build the model first" (템플릿 통합 S2): 기본은 단계가 있을 때만 켬 — 그 순서로 쌓는다. 단계가 없으면 외관 몽타주가 기본이고,
+  // 켜면 보여주기용 조립(순서를 말하지 않는다). 내보낸 영상에는 "실제 순서가 아니에요" 표시가 없어 기본으로 지어낸 조립을 만들지 않는다
   const scenesOf = (s: ProjectSnapshot) => sortedScenes(s.scenes);
   it('real steps build in order, with the progress line, as before', () => {
     const { snapshot, notes } = build('cinematic-reveal', { hasBuildSteps: true });
@@ -227,10 +228,10 @@ describe('honest assembly', () => {
     expect(take(setBuildFirst(snapshot, true, { hasBuildSteps: true }))).toBe(snapshot);
   });
 
-  it('switched off, the build becomes an exterior montage — no made-up order, no progress text', () => {
-    for (const hasBuildSteps of [false, true]) {
-      const { snapshot: s, notes } = build('cinematic-reveal', { hasBuildSteps, buildFirst: false });
-      expect(notes.includes('exterior-instead-of-build')).toBe(!hasBuildSteps); // 단계가 있는데 끈 것은 고른 것 — 안내하지 않는다
+  it('without steps (by default) or switched off, the build is an exterior montage — no made-up order, no progress text', () => {
+    for (const [hasBuildSteps, buildFirst] of [[false, undefined], [false, false], [true, false]] as const) {
+      const { snapshot: s, notes } = build('cinematic-reveal', { hasBuildSteps, ...(buildFirst === undefined ? {} : { buildFirst }) });
+      expect(notes.includes('exterior-instead-of-build'), `${hasBuildSteps}`).toBe(!hasBuildSteps); // 단계가 있는데 끈 것은 고른 것 — 안내하지 않는다
       expect(s.scenes.every((sc) => !sc.animationTracks.length)).toBe(true);
       const region = assemblyRegion(s)!;
       expect(region.scenes.length).toBeGreaterThanOrEqual(2);
@@ -239,65 +240,67 @@ describe('honest assembly', () => {
       expect(new Set(region.scenes.map((sc) => `${sc.cameraTrack.options.yawOffsetDeg ?? 0}/${sc.cameraTrack.options.elevationDeg}`)).size).toBe(region.scenes.length);
       expect(s.tracks.flatMap((t) => t.clips).some((c) => c.text?.binding === 'build-progress')).toBe(false);
       expect(buildFirstOf(s)).toBe(false);
-      expect(s.direction).toEqual({ frontYawDeg: null, buildFirst: false });
+      // 기본과 같으면 적지 않는다 (예전 스냅샷 모양), 단계가 있는데 끈 것만 적는다
+      expect(s.direction).toEqual(hasBuildSteps ? { frontYawDeg: null, buildFirst: false } : undefined);
       expect(validateSnapshot(s).ok).toBe(true);
       // 점검: 글자 없는 긴 장면 권고가 몽타주 컷에서 나오지 않는다
       expect(runQualityCheck({ snapshot: s, aspect: '9:16', bounds: DEFAULT_BOUNDS }).items.filter((x) => x.rule === 'rhythm' && region.scenes.some((sc) => x.targetId === sc.id))).toEqual([]);
     }
   });
 
-  it('the switch turns the build off and back on in one undo step each, keeping the other scenes and text where they were', () => {
+  it('the switch flips the build in one undo step each way, keeping the other scenes and text where they were', () => {
     for (const hasBuildSteps of [false, true]) {
       const s = build('cinematic-reveal', { hasBuildSteps }).snapshot;
-      expect(buildFirstOf(s)).toBe(true);
+      expect(buildFirstOf(s)).toBe(hasBuildSteps);
       let h = createHistory(s, 1);
-      const off = take(setBuildFirst(h.present, false, { hasBuildSteps }));
-      h = commit(h, off);
-      expect(buildFirstOf(off)).toBe(false);
-      expect(off.direction?.buildFirst).toBe(false);
-      const region = assemblyRegion(off)!;
-      expect(region.scenes.length).toBeGreaterThanOrEqual(2);
-      expect(region.scenes.every((sc) => sc.name === 'Exterior' && !sc.animationTracks.length)).toBe(true);
-      expect(off.tracks.flatMap((t) => t.clips).some((c) => c.text?.binding === 'build-progress')).toBe(false);
+      const flip = take(setBuildFirst(h.present, !hasBuildSteps, { hasBuildSteps }));
+      h = commit(h, flip);
+      expect(buildFirstOf(flip)).toBe(!hasBuildSteps);
+      expect(flip.direction?.buildFirst).toBe(!hasBuildSteps);
+      // 단계가 없는 모델을 켜면 아래 → 위(순서를 말하지 않는다), 단계가 있는 모델을 끄면 짧은 컷
+      expect(regionOrder(flip)).toBe(hasBuildSteps ? null : 'bottom-up');
+      expect(flip.tracks.flatMap((t) => t.clips).some((c) => c.text?.binding === 'build-progress')).toBe(false);
       // 다른 장면 · 글자의 시간은 그대로
       const frames = (x: ProjectSnapshot) => [scenesOf(x)[0]!.durationFrames, lastOf(x).startFrame, lastOf(x).durationFrames, x.durationFrames];
-      expect(frames(off)).toEqual(frames(s));
+      expect(frames(flip)).toEqual(frames(s));
       const others = (x: ProjectSnapshot) => x.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.text?.binding !== 'build-progress') })).filter((t) => t.clips.length);
-      expect(others(off)).toEqual(others(s));
-      expect(validateSnapshot(off).ok).toBe(true);
-      // 같은 것을 다시 고르면 그대로, 켜면 처음 만든 모습 (단계가 있으면 진행률 글자도 같은 자리 · 때로 다시)
-      expect(take(setBuildFirst(off, false, { hasBuildSteps }))).toBe(off);
-      const on = take(setBuildFirst(off, true, { hasBuildSteps }));
-      expect(on.scenes).toEqual(s.scenes);
-      expect(on.direction).toEqual({ frontYawDeg: null, buildFirst: true });
+      expect(others(flip)).toEqual(others(s));
+      expect(validateSnapshot(flip).ok).toBe(true);
+      // 같은 것을 다시 고르면 그대로, 되돌리면 처음 만든 모습 (단계가 있으면 진행률 글자도 같은 자리 · 때로 다시)
+      expect(take(setBuildFirst(flip, !hasBuildSteps, { hasBuildSteps }))).toBe(flip);
+      const back = take(setBuildFirst(flip, hasBuildSteps, { hasBuildSteps }));
+      expect(back.scenes).toEqual(s.scenes);
+      expect(back.direction).toEqual({ frontYawDeg: null, buildFirst: hasBuildSteps });
       const progress = (x: ProjectSnapshot) => x.tracks.flatMap((t) => t.clips).filter((c) => c.text?.binding === 'build-progress').map((c) => [c.startFrame, c.durationFrames, c.box, c.textStyle]);
-      expect(progress(on)).toEqual(progress(s));
-      expect(regionOrder(on)).toBe(hasBuildSteps ? 'build-step' : 'bottom-up');
+      expect(progress(back)).toEqual(progress(s));
       h = undo(h);
       expect(h.present).toBe(s);
     }
   });
 
-  it('building with the switch off matches turning it off, and a template switch keeps the choice', () => {
-    const built = build('cinematic-reveal', { buildFirst: false });
-    const turned = take(setBuildFirst(build('cinematic-reveal').snapshot, false));
+  it('building with the switch on matches turning it on, and a template switch keeps the choice', () => {
+    const built = build('cinematic-reveal', { buildFirst: true });
+    expect(built.notes).toContain('visual-only-assembly');
+    const turned = take(setBuildFirst(build('cinematic-reveal').snapshot, true));
     expect(turned.scenes).toEqual(built.snapshot.scenes);
-    // 다른 템플릿을 거쳐 돌아와도 끈 채로, 켠 것은 켠 채로
+    // 다른 템플릿을 거쳐 돌아와도 켠 채로, 고르지 않은 것은 기본(단계가 없으니 짧은 컷)
     const away = applyTemplate(built.snapshot, 'instructions-promo-light', 'keep-content').snapshot;
-    expect(away.direction?.buildFirst).toBe(false);
+    expect(away.direction?.buildFirst).toBe(true);
     const back = applyTemplate(away, 'cinematic-reveal', 'keep-content').snapshot;
-    expect(buildFirstOf(back)).toBe(false);
-    expect(assemblyRegion(back)!.scenes.every((sc) => sc.name === 'Exterior')).toBe(true);
+    expect(buildFirstOf(back)).toBe(true);
+    expect(regionOrder(back)).toBe('bottom-up');
     const plain = applyTemplate(applyTemplate(build('cinematic-reveal').snapshot, 'instructions-promo-light', 'keep-content').snapshot, 'cinematic-reveal', 'keep-content').snapshot;
-    expect(buildFirstOf(plain)).toBe(true);
-    expect(regionOrder(plain)).toBe('bottom-up');
+    expect(buildFirstOf(plain)).toBe(false);
+    expect(assemblyRegion(plain)!.scenes.every((sc) => sc.name === 'Exterior')).toBe(true);
+    // 변환 중에 만든 것(단계를 몰라 짧은 컷)을 다시 적용하면 지금 단계대로 조립한다 — 짧은 컷은 고른 것이 아니다
+    expect(regionOrder(applyTemplate(build('cinematic-reveal').snapshot, 'cinematic-reveal', 'keep-content', { hasBuildSteps: true }).snapshot)).toBe('build-step');
   });
 
   it('old projects keep their saved build: a montage reads as off, bottom-up or real steps read as on, and the old visualBuild flag still validates', () => {
     const v1 = buildProjectFromTemplate('cinematic-reveal-v1', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', buildFirst: false }).snapshot;
     const montage = { ...v1, templateSlug: 'cinematic-reveal' }; delete (montage as { direction?: unknown }).direction;
     expect(buildFirstOf(montage)).toBe(false);
-    const stacked = { ...buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm' }).snapshot };
+    const stacked = { ...buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm', buildFirst: true }).snapshot }; // 예전 "Show a visual build"를 켠 것
     delete (stacked as { direction?: unknown }).direction;
     expect(buildFirstOf(stacked)).toBe(true);
     expect(validateSnapshot(stacked).ok).toBe(true);
@@ -309,9 +312,55 @@ describe('honest assembly', () => {
     }
     // 스타일이 있어도 스위치는 스타일을 지킨다
     const styled = take(applyStyle(build('cinematic-reveal').snapshot, 'premium-product'));
-    const off = take(setBuildFirst(styled, false));
-    expect(off.direction?.style).toBe('premium-product');
-    expect(assemblyRegion(off)!.scenes[0]!.environment.background).toBe(styled.scenes[1]!.environment.background);
+    const on = take(setBuildFirst(styled, true));
+    expect(on.direction?.style).toBe('premium-product');
+    expect(assemblyRegion(on)!.scenes[0]!.environment.background).toBe(styled.scenes[1]!.environment.background);
+  });
+});
+
+describe('verified claims', () => {
+  it('free text that states a different part count or size gets advice, the real number does not', () => {
+    const work: WorkInfo = { title: null, creator: null, partCount: 1461, dimensions: { length: 42, width: 18, height: 30, unit: 'cm' } };
+    expect(claimConflicts('Castle, 2,000 parts', work)).toEqual([{ claim: '2,000 parts', kind: 'parts', value: '1,461' }]);
+    expect(claimConflicts('Castle, 1,461 parts', work)).toEqual([]);
+    expect(claimConflicts('50 cm tall', work)).toEqual([{ claim: '50 cm', kind: 'size', value: '42 × 18 × 30 cm' }]);
+    expect(claimConflicts('42 cm long', work)).toEqual([]);
+    expect(claimConflicts('2 inches', work)).toEqual([]); // 다른 단위는 견주지 않는다
+    expect(claimConflicts('2,000 parts', { ...work, partCount: null })).toEqual([]); // 모르는 값과는 견주지 않는다 (확인 못 함 — unverifiedClaims)
+  });
+
+  it('the export check adds one advice item for a title that disagrees with the bound part count', () => {
+    const s = build('cinematic-reveal', { title: 'Gingerbread House — 2,000 parts' }).snapshot;
+    const items = runQualityCheck({ snapshot: s, aspect: '9:16', bounds: DEFAULT_BOUNDS }).items.filter((x) => x.rule === 'unverified_claim');
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((x) => x.severity === 'advice')).toBe(true);
+    expect(items[0]).toMatchObject({ title: '{label} doesn’t match the work’s details', params: { claim: '2,000 parts', value: '1,461', label: 'Title' } });
+    const ok = build('cinematic-reveal', { title: 'Gingerbread House — 1,461 parts' }).snapshot;
+    expect(runQualityCheck({ snapshot: ok, aspect: '9:16', bounds: DEFAULT_BOUNDS }).items.filter((x) => x.rule === 'unverified_claim')).toEqual([]);
+  });
+});
+
+describe('no LEGO logo', () => {
+  const lego = /lego/i;
+  it('no template, brand default, text preset or element slot names or points at a LEGO logo or trademark image', () => {
+    expect(JSON.stringify(MEDIA_TEMPLATES)).not.toMatch(/lego[^ ]*\.(png|jpe?g|svg|webp|gif)|logo/i);
+    expect(JSON.stringify(DEFAULT_BRAND)).not.toMatch(lego);
+    expect(JSON.stringify(TEXT_PRESETS)).not.toMatch(lego);
+    expect(ELEMENT_POSITIONS.join()).not.toMatch(lego);
+    // 만든 프로젝트의 자산 · 얹은 그림은 사람이 올린 파일뿐 (로고 자리는 프로젝트 로고 id)
+    for (const slug of ALL) for (const aspect of MEDIA_ASPECTS as readonly MediaAspect[]) {
+      const s = build(slug, { aspect, logoAssetId: 'my-logo' }).snapshot;
+      const refs = [...s.assets.map((a) => a.id), ...s.tracks.flatMap((t) => t.clips.map((c) => c.assetId ?? ''))];
+      expect(refs.filter((r) => lego.test(r)), `${slug} ${aspect}`).toEqual([]);
+      expect(s.tracks.flatMap((t) => t.clips).filter((c) => c.type === 'overlay').every((c) => c.assetId === 'my-logo')).toBe(true);
+    }
+  });
+  it('the web ships no LEGO image file', () => {
+    const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : [join(dir, d.name)]));
+    const web = join(__dirname, '../../web');
+    const images = [...files(join(web, 'public')), ...files(join(web, 'src'))].filter((f) => /\.(png|jpe?g|svg|webp|gif|avif)$/i.test(f));
+    expect(images.length).toBeGreaterThan(0);
+    expect(images.filter((f) => lego.test(f.slice(web.length)))).toEqual([]);
   });
 });
 
