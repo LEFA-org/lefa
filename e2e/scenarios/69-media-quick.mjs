@@ -7,7 +7,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab v2 Quick Create: edit text, change template keeping content, undo, autosave survives reload; phone sheet; others get 404',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     const on = process.env.E2E_MEDIA_V2 !== '0';
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/69-${n}.png`, fullPage: true }); };
@@ -57,7 +57,7 @@ export default {
     expect(await quick.getAttribute('data-variant') === 'primary', 'Quick Create is not the primary action on the overview');
     await quick.click(); await p.waitForURL(new RegExp(`/projects/${id}/edit$`)); // 편집기 한 화면 (D5): Quick Create = Template 모드
 
-    // 3. Quick Create (MLQ01): 화면 전체 · 템플릿 Cinematic Reveal · 3D 미리보기 · 저장됨
+    // 3. Quick Create (MLQ01): 화면 전체 · 템플릿 Cinematic Showcase · 3D 미리보기 · 저장됨
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await h1(p).filter({ hasText: title }).waitFor();
     expect(await p.locator('.lf-studio__nav').count() === 0, 'the Studio sidebar shows on Quick Create');
@@ -67,7 +67,7 @@ export default {
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
     await p.getByTestId('tpl-card-cinematic-reveal').waitFor();
     expect(await p.getByTestId('tpl-card-cinematic-reveal').getAttribute('aria-checked') === 'true', 'the current template is not marked');
-    expect((await story(p)).includes('Orbit') && (await story(p)).includes('Reveal'), `storyboard: ${await story(p)}`);
+    expect((await story(p)).includes('Opening') && (await story(p)).includes('Reveal'), `storyboard: ${await story(p)}`);
     expect(await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Fine-tune' }).count() === 1, 'no way to the Fine-tune mode');
     // 재생하면 프레임이 움직인다
     await p.getByRole('button', { name: 'Play', exact: true }).click();
@@ -91,18 +91,18 @@ export default {
     await toEnd(p);
     await p.waitForFunction((s) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(s), myTitle, { timeout: 5000 });
 
-    // 5. 템플릿 바꾸기 (결정 1): 묻지 않고 바로 적용 — 되돌리기 토스트가 "무엇이 남고 무엇이 바뀌었는지"를 알려 준다
+    // 5. 템플릿 바꾸기 (결정 1): 묻지 않고 바로 적용 — 되돌리기 토스트는 템플릿 이름만 (템플릿 통합 S0 — 남은 것 · 바뀐 것 요약은 뺐다)
     const shotBefore = await preview(p).screenshot();
-    await p.getByTestId('tpl-card-satisfying-build').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    await p.getByTestId('tpl-card-instructions-promo-light').click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' });
     await toast.waitFor();
     const said = await toast.innerText();
-    expect(/Kept: .+Changed: /.test(said), `the toast does not say what stays: ${said}`);
+    expect(!/Kept:|Changed:/.test(said) && /Undo/.test(said), `the toast says more than the template name: ${said}`);
     await p.waitForTimeout(400); // 토스트가 다 뜬 뒤 (나타나는 동안의 반투명은 대비 검사를 틀리게 한다)
     await axe(p, 'dark template switch');
     await shot(p, 'switch');
-    await preview(p).and(p.locator('[data-template="satisfying-build"][data-background="studio_light"]')).waitFor();
-    expect((await story(p)).includes('Build') && (await story(p)).includes('Spin') && !(await story(p)).includes('Orbit'), `storyboard after the switch: ${await story(p)}`);
+    await preview(p).and(p.locator('[data-template="instructions-promo-light"][data-background="warm_paper"]')).waitFor();
+    expect((await story(p)).includes('Cover') && (await story(p)).includes('Facts') && !(await story(p)).includes('Opening'), `storyboard after the switch: ${await story(p)}`);
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was lost when switching');
     await toEnd(p);
     await p.waitForFunction((s) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(s), myTitle, { timeout: 5000 });
@@ -112,29 +112,29 @@ export default {
     expect(!shotBefore.equals(shotAfter), 'the preview picture did not change with the template');
     await saved(p);
 
-    // 6. 되돌리기 (토스트의 Undo) → Cinematic Reveal, 글자는 그대로 → 저장 → 새로 고쳐도 그 모습
+    // 6. 되돌리기 (토스트의 Undo) → Cinematic Showcase, 글자는 그대로 → 저장 → 새로 고쳐도 그 모습
     await toast.getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
-    expect((await story(p)).includes('Orbit'), 'undo did not bring the scenes back');
+    expect((await story(p)).includes('Opening'), 'undo did not bring the scenes back');
     await saved(p);
 
     // 7. 내가 고른 배경은 템플릿을 바꿔도 남는다 → Undo는 그 전 모습 그대로
     await unfold(p, 'look');
-    await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
-    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
+    await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Sky' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="sky"]')).waitFor();
     await saved(p);
-    await p.getByTestId('tpl-card-satisfying-build').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' }).waitFor();
-    await preview(p).and(p.locator('[data-template="satisfying-build"][data-background="warm_paper"]')).waitFor();
+    await p.getByTestId('tpl-card-instructions-promo-light').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' }).waitFor();
+    await preview(p).and(p.locator('[data-template="instructions-promo-light"][data-background="sky"]')).waitFor();
     await saved(p);
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' }).getByRole('button', { name: 'Undo' }).click();
-    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
-    expect((await story(p)).includes('Orbit'), 'undo did not bring the scenes back after the second switch');
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' }).getByRole('button', { name: 'Undo' }).click();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="sky"]')).waitFor();
+    expect((await story(p)).includes('Opening'), 'undo did not bring the scenes back after the second switch');
     await unfold(p, 'words');
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was lost after the second undo');
     await saved(p);
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor();
-    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="warm_paper"]')).waitFor();
+    await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="sky"]')).waitFor();
     await unfold(p, 'words');
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was not saved');
     expect(await p.getByRole('button', { name: 'Undo' }).isDisabled(), 'a fresh page should have nothing to undo');

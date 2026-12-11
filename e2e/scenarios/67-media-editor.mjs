@@ -7,7 +7,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab v2 editor: scrub, play, edit scenes on the timeline, undo, autosave, conflict, phone; others get 404',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     const on = process.env.E2E_MEDIA_V2 !== '0';
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/67-${n}.png` }); };
@@ -47,7 +47,7 @@ export default {
     await p.goto(edit);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     expect(await sideScenes(p).count() === 3, `expected 3 scenes from the template, got ${await sideScenes(p).count()}`);
-    expect((await sideScenes(p).allInnerTexts()).join('|').includes('2. Assembly'), 'the template scenes are missing');
+    expect((await sideScenes(p).allInnerTexts()).join('|').includes('2. Build'), 'the template scenes are missing');
     await saved(p);
     expect(await p.getByTestId('panel-scene').count() === 1, 'the Scene panel slot is missing');
     expect(await p.getByRole('link', { name: 'Export' }).getAttribute('href') === `/studio/media/projects/${id}/edit?export=1`, 'Export does not open the export panel');

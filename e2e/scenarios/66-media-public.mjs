@@ -3,13 +3,14 @@
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 66-media-public (옛 소개 그대로, 템플릿 화면은 404, sitemap에 없음)
 import { AxeBuilder } from '@axe-core/playwright';
 
-const SLUGS = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light'];
-const NAMES = ['Cinematic Reveal', 'Satisfying Build', 'Instructions Promo Light', 'Technical Showcase Light'];
+// 템플릿 통합 A: 기본 템플릿은 쇼케이스 · 설명서 홍보 (Satisfying Build · Technical Showcase Light는 지웠다 — 옛 주소는 쇼케이스로)
+const SLUGS = ['cinematic-reveal', 'instructions-promo-light'];
+const NAMES = ['Cinematic Showcase', 'Instructions Promo Light'];
 const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates/cinematic-reveal'];
-// 템플릿 여덟 개의 한국어 · 일본어 이름 (기본 4종 + 디렉터 4종, 목록 순서)
+// 템플릿 여섯 개의 한국어 · 일본어 이름 (목록 순서 — 쇼케이스, 디렉터 셋, 설명서 홍보, 조립 미리보기)
 const LOCAL_NAMES = {
-  ko: ['시네마틱 등장', '차곡차곡 조립', '간단 설명서 홍보', '간단 구조 쇼케이스', '주인공 등장', '디테일 쇼츠', '갤러리 둘러보기', '조립 미리보기'],
-  ja: ['シネマティックなお披露目', 'コツコツ組み立て', 'シンプル説明書PR', 'シンプル構造ショーケース', '主役のお披露目', 'ディテール・ショート', 'ギャラリー巡り', '組み立てプレビュー'],
+  ko: ['시네마틱 쇼케이스', '주인공 등장', '디테일 쇼츠', '갤러리 둘러보기', '간단 설명서 홍보', '조립 미리보기'],
+  ja: ['シネマティックショーケース', '主役のお披露目', 'ディテール・ショート', 'ギャラリー巡り', 'シンプル説明書PR', '組み立てプレビュー'],
 };
 const TRADEMARK = {
   en: 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.',
@@ -19,7 +20,7 @@ const TRADEMARK = {
 
 export default {
   name: 'Media Lab v2 public pages: intro, templates with a purpose filter, a template, signed out',
-  tags: ['media', 'seo', 'a11y'],
+  tags: ['media', 'seo', 'a11y', 'tplmerge'],
   async run({ b, base, expect, artifacts, ready }) {
     const on = process.env.E2E_MEDIA_V2 !== '0';
     const origin = new URL(base).origin;
@@ -77,18 +78,17 @@ export default {
       await a.getByRole('link', { name: 'See all templates' }).click(); await a.waitForURL(/\/tools\/media\/templates$/);
       expect(await heading(a, 'Pick a place to start'), `the templates headline is “${await h1(a)}”`);
       const cards = a.getByTestId('media-templates').locator('article');
-      expect(await cards.count() === 8, `${await cards.count()} template cards`); // 기본 4종 + 디렉터 레시피 4종 (영상 연출 3.2)
+      expect(await cards.count() === 6, `${await cards.count()} template cards`); // 템플릿 통합 A: 기본 2종 + 디렉터 레시피 4종
       const filters = a.getByRole('navigation', { name: 'Filter by purpose' });
       expect(await filters.getByRole('link', { name: 'All', exact: true }).getAttribute('aria-current') === 'true', 'All is not marked');
       await filters.getByRole('link', { name: 'Build', exact: true }).click(); await a.waitForURL(/purpose=build/);
-      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 2);
-      expect(await cards.first().getByRole('heading').innerText() === 'Satisfying Build', 'the Build filter does not show Satisfying Build');
-      expect(await cards.nth(1).getByRole('heading').innerText() === 'Assembly Preview', 'the Build filter does not show Assembly Preview');
+      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 1);
+      expect(await cards.first().getByRole('heading').innerText() === 'Assembly Preview', 'the Build filter does not show Assembly Preview');
       expect(await filters.getByRole('link', { name: 'Build', exact: true }).getAttribute('aria-current') === 'true', 'the Build chip is not marked');
-      await filters.getByRole('link', { name: 'Technical', exact: true }).click(); await a.waitForURL(/purpose=technical/);
-      await a.waitForFunction(() => document.querySelector('[data-testid=media-templates] article h2')?.textContent === 'Technical Showcase Light');
+      // 'Technical' 칩은 없다 (그 목적의 템플릿을 지웠다)
+      expect(await filters.getByRole('link', { name: 'Technical', exact: true }).count() === 0, 'the Technical chip is still there');
       await filters.getByRole('link', { name: 'All', exact: true }).click(); await a.waitForURL(/\/templates$/);
-      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 8);
+      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 6);
       const use = await href(a.getByRole('link', { name: 'Use template: Instructions Promo Light' }));
       expect(use === `/signup?next=${encodeURIComponent('/studio/media/new?template=instructions-promo-light')}`, `Use template goes to ${use}`);
       // 주소로 바로 열어도 필터가 걸려 있다 (서버가 그린 첫 화면)
@@ -101,17 +101,17 @@ export default {
       await axe(a, 'dark /tools/media/templates'); await shot(a, 'templates-dark');
 
       // 3. 템플릿 상세 (MLP03)
-      await a.getByRole('heading', { name: 'Cinematic Reveal' }).getByRole('link').click(); await a.waitForURL(/\/templates\/cinematic-reveal$/);
-      expect(await heading(a, 'Cinematic Reveal'), `the template page headline is “${await h1(a)}”`);
+      await a.getByRole('heading', { name: 'Cinematic Showcase' }).getByRole('link').click(); await a.waitForURL(/\/templates\/cinematic-reveal$/);
+      expect(await heading(a, 'Cinematic Showcase'), `the template page headline is “${await h1(a)}”`);
       const scenes = a.getByRole('region', { name: 'Scenes' }).locator('li');
-      expect(await scenes.count() === 3 && (await scenes.first().innerText()).includes('Orbit'), 'the scenes are not listed');
+      expect(await scenes.count() === 3 && (await scenes.first().innerText()).includes('Opening'), 'the scenes are not listed');
       expect((await a.getByRole('region', { name: 'What it needs' }).innerText()).includes('Music isn’t included'), 'the music note is missing');
       expect((await a.getByRole('list', { name: 'Output' }).innerText()).includes('9:16'), 'no output sizes');
       const useThis = await href(a.getByRole('link', { name: 'Use this template' }));
       expect(useThis === `/signup?next=${encodeURIComponent('/studio/media/new?template=cinematic-reveal')}`, `Use this template goes to ${useThis}`);
       expect(await href(a.getByRole('link', { name: 'Try it with the sample' })) === '/tools/media/try', 'Try it with the sample does not open the try-out');
       expect(await a.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Templates' }).count() === 1, 'no way back to the templates');
-      expect(/Cinematic Reveal/.test(await a.title()), `the page title is ${await a.title()}`);
+      expect(/Cinematic Showcase/.test(await a.title()), `the page title is ${await a.title()}`);
       expect(await trademark(a, 'en'), 'the template page has no LEGO trademark line');
       await axe(a, 'dark /tools/media/templates/cinematic-reveal'); await shot(a, 'detail-dark');
       // 샘플 체험이 실제로 열린다
@@ -121,6 +121,12 @@ export default {
       // 없는 템플릿은 404, sitemap에 공개 화면이 모두 있다
       const missing = await a.goto(`${base}/tools/media/templates/no-such-template`);
       expect(missing?.status() === 404, `an unknown template answered ${missing?.status()}`);
+      // 지운 템플릿의 옛 주소는 쇼케이스로 옮겨 간다 (템플릿 통합 A — 404가 아니다)
+      for (const old of ['satisfying-build', 'technical-showcase-light']) {
+        await a.goto(`${base}/tools/media/templates/${old}`); await a.waitForURL(/\/templates\/cinematic-reveal$/);
+        expect(await heading(a, 'Cinematic Showcase'), `the old ${old} address shows “${await h1(a)}”`);
+      }
+      expect(!(await sitemap(a)).includes('/tools/media/templates/satisfying-build'), 'the sitemap still lists a retired template');
       const xml = await sitemap(a);
       for (const p of ['/tools/media', '/tools/media/templates', ...SLUGS.map((s) => `/tools/media/templates/${s}`)]) expect(xml.includes(`<loc>${origin}${p}</loc>`), `the sitemap misses ${p}`);
       expect(!errors.length, `page errors: ${errors.join(' | ')}`);
@@ -152,10 +158,10 @@ export default {
       expect(JSON.stringify(shownNames.map((n) => n.trim())) === JSON.stringify(LOCAL_NAMES[lang]), `${lang} template names: ${shownNames.join(', ')}`);
       expect(await trademark(x, lang), `${lang} templates page has no translated trademark line`);
       await x.goto(`${base}/tools/media/templates/hero-reveal`, { waitUntil: 'networkidle' });
-      expect(await h1(x) === LOCAL_NAMES[lang][4], `${lang} Hero Reveal headline is “${await h1(x)}”`);
+      expect(await h1(x) === LOCAL_NAMES[lang][1], `${lang} Hero Reveal headline is “${await h1(x)}”`);
       expect(await trademark(x, lang), `${lang} template page has no translated trademark line`);
       await x.goto(`${base}/tools/media`, { waitUntil: 'networkidle' });
-      for (const n of LOCAL_NAMES[lang].slice(0, 4)) expect(await x.getByRole('heading', { name: n, exact: true }).count() === 1, `${lang} intro has no ${n} card`);
+      for (const n of LOCAL_NAMES[lang]) expect(await x.getByRole('heading', { name: n, exact: true }).count() === 1, `${lang} intro has no ${n} card`);
       expect(await trademark(x, lang), `${lang} intro has no translated trademark line`);
       await c.close();
     }
@@ -171,7 +177,7 @@ export default {
     }
     expect(await m.getByRole('link', { name: 'Use this template' }).isVisible(), 'Use this template is hidden on a phone');
     await m.goto(`${base}/tools/media/templates`);
-    expect(await m.getByRole('navigation', { name: 'Filter by purpose' }).getByRole('link', { name: 'Technical', exact: true }).isVisible(), 'the purpose filter is cut off on a phone');
+    expect(await m.getByRole('navigation', { name: 'Filter by purpose' }).getByRole('link', { name: 'Instructions', exact: true }).isVisible(), 'the purpose filter is cut off on a phone');
     await phone.close();
     for (const [path, px] of Object.entries(over)) expect(px <= 1, `${path} is ${px}px wider than the phone`);
     expect(!a11y.length, `accessibility problems:\n${a11y.join('\n')}`);

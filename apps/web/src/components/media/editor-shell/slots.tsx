@@ -19,7 +19,7 @@ import { aspectRatio, detailSlots } from '@api/lib/media-scene';
 import { clipBeatFrames } from '@api/lib/media-scene/beats';
 import { SHELL_CONFIG } from './config';
 import { TemplateGalleryContent } from './gallery';
-import { Backgrounds, Content, Front, LengthPicker, MusicPicker, Spots, StoryboardPart, TextFields, VisualBuild, hasModelScene } from './template-parts';
+import { Backgrounds, Content, Front, LengthPicker, MusicPicker, Spots, StoryboardPart, TextFields, hasModelScene } from './template-parts';
 import type { Shell } from './useShell';
 
 /** 모든 자리가 받는 것: 껍데기의 상태 하나 (스냅샷 · 이력 · 저장 · 재생 헤드 · 고른 것 · 보기 설정) */

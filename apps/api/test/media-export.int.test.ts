@@ -50,6 +50,7 @@ describe.skipIf(!url)('media lab v2 export', () => {
     };
     const w = await work('car', 'ready'); workId = w.id; revId = w.rev;
     const conv = await work('conv', 'converting');
+    // 지운 템플릿의 옛 slug로 만들어도 쇼케이스로 만들어진다 (템플릿 통합 A — 옛 "Use template" 주소)
     mp.work = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, template: 'satisfying_build', aspect: '9:16', duration: 20, title: `Car reel ${stamp}` }], who.a)).data.id;
     mp.converting = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: conv.id, aspect: '9:16', duration: 10, title: 'Converting' }], who.a)).data.id;
     // 사진만 (작품 없음): 사진 한 장
@@ -120,7 +121,7 @@ describe.skipIf(!url)('media lab v2 export', () => {
   it('screens: owner sees export, job and exports; others get 404; the old job page sends v2 jobs to the project', async () => {
     const id = mp.work;
     const e = await load('studio-media-project-export', `/studio/media/projects/${id}/export`, { id }, who.a, { kind: 'image', frame: '30' });
-    expect(e.data).toMatchObject({ kind: 'image', frame: 30, stored: false, revision: 1, snapshot: { aspect: '9:16', fps: 30, durationFrames: 600, templateSlug: 'satisfying-build' } });
+    expect(e.data).toMatchObject({ kind: 'image', frame: 30, stored: false, revision: 1, snapshot: { aspect: '9:16', fps: 30, durationFrames: 600, templateSlug: 'cinematic-reveal' } });
     expect(e.data.assets).toEqual([expect.objectContaining({ kind: 'model', revisionId: revId, status: 'ready' })]);
     expect(e.data.snapshot.assets.map((a: { id: string }) => a.id)).toEqual([e.data.assets[0].id]);
     const list = await load('studio-media-project-exports', `/studio/media/projects/${id}/exports`, { id }, who.a);

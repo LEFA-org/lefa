@@ -92,6 +92,8 @@ ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real
 ORDER.push('127-media-tour'); Object.assign(NEEDS, { '127-media-tour': [] });
 // Media Lab 서브모델별 조립 방향 (슬라이스 W2-C): Build 줄 · 목록 · Fine-tune Model 탭
 ORDER.push('140-submodel-directions'); Object.assign(NEEDS, { '140-submodel-directions': ['03-signup', '10-upload-publish'] });
+// Media Lab 템플릿 통합 A: 시네마틱 쇼케이스 "Build the model first" · 이름만 말하는 토스트 · 옛 프로젝트 안내 (한 번만)
+ORDER.push('143-tplmerge'); Object.assign(NEEDS, { '143-tplmerge': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

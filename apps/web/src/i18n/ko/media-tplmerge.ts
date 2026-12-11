@@ -1,0 +1,34 @@
+// Media Lab 템플릿 통합 A (ko) — 시네마틱 쇼케이스(옛 Cinematic Reveal + Satisfying Build) · "Build the model first" · 옛 프로젝트 안내 (설계 D11 TPL01 · TPL02 · TPL06)
+import type { Catalog } from '..';
+
+export const mediaTplMerge: Catalog = {
+  // 템플릿 (media-scene/templates — 목록 · 공개 화면)
+  'Cinematic Showcase': '시네마틱 쇼케이스',
+  'Open, build, reveal.': '천천히 돌며 시작하고, 조립한 뒤 공개해요.',
+  'Opens on a slow turn with the work name, builds the model, then turns to its other side with your name and the part count. Turn the build off for quick cuts of the finished model instead.':
+    '작품 이름과 함께 천천히 돌며 시작하고, 모델을 조립한 뒤 반대쪽으로 돌며 내 이름과 부품 수를 보여줘요. 조립을 끄면 완성된 모델의 짧은 컷으로 바뀌어요.',
+  'Opening': '오프닝',
+  'a slow turn with the work name': '작품 이름과 함께 천천히 돌아요',
+  'the model builds up, or quick cuts of it': '모델이 쌓이거나, 완성된 모델을 짧게 끊어 보여줘요',
+  'a last turn with the title, your name and the part count': '제목, 내 이름, 부품 수와 함께 마지막으로 돌아요',
+  'Without steps, the build shows the look, not the real order. Turn the build off for quick cuts of the finished model.':
+    '단계가 없으면 실제 순서가 아니라 모습만 보여주는 조립이 돼요. 조립을 끄면 완성된 모델의 짧은 컷이 나와요.',
+  // Build 묶음 (Make it yours 맨 위 · 폰 템플릿 시트)
+  'Build the model first': '모델 먼저 조립하기',
+  'Reading your model…': '모델을 읽고 있어요…',
+  'Skips the build. Shows quick cuts of the finished model instead.': '조립을 건너뛰고 완성된 모델의 짧은 컷을 보여줘요.',
+  'Your file has build steps, so bricks arrive in the real order.': '파일에 조립 단계가 있어서 실제 순서대로 브릭이 쌓여요.',
+  'Your file has no build steps, so this shows the look, not the real order.': '파일에 조립 단계가 없어서 실제 순서가 아니라 모습만 보여줘요.',
+  'The model builds first': '모델을 먼저 조립해요',
+  'Quick cuts instead of the build': '조립 대신 짧은 컷을 보여줘요',
+  'Directions are used when the build is on.': '방향은 조립을 켰을 때 쓰여요.',
+  'Build first': '먼저 조립',
+  'Quick cuts': '짧은 컷',
+  'Video length': '영상 길이',
+  // 옛 프로젝트 안내 (한 번만)
+  'This project used {name}': '이 프로젝트는 {name} 템플릿으로 만들었어요',
+  'That template is now part of {name}, so it opens there. Your scenes, words and camera are exactly as you left them.':
+    '그 템플릿은 이제 {name}에 들어가 있어서 여기서 열려요. 장면, 글자, 카메라는 그대로예요.',
+  'That template was removed. It opens in {name}. Your scenes, words and highlights are exactly as you left them.':
+    '그 템플릿은 없어졌어요. 대신 {name}에서 열려요. 장면, 글자, 강조는 그대로예요.',
+};

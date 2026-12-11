@@ -405,7 +405,9 @@ function rhythmItems(c: Ctx): QualityItem[] {
     const n = i + 1;
     if (info && s < C.rhythm.infoMinSeconds - 1e-9) return [{ id: `rhythm:${sc.id}`, rule: 'rhythm' as const, severity: 'advice' as const, targetId: sc.id, frame: sc.startFrame,
       title: 'Scene {n} is short for its text', detail: 'Scenes with text read best at {min} s or longer. This one is {have} s.', params: { n, min: C.rhythm.infoMinSeconds, have: r1(s) } }];
-    if (!info && i < c.scenes.length - 1 && s > C.rhythm.moodMaxSeconds + 1e-9) return [{ id: `rhythm:${sc.id}`, rule: 'rhythm' as const, severity: 'advice' as const, targetId: sc.id, frame: sc.startFrame,
+    // 조립하는 장면은 쌓이는 모습이 볼거리라 길어도 권하지 않는다 (쇼케이스의 보여주기용 조립 — 순서를 말하지 않으려고 진행률 글자가 없다. 템플릿 통합 S2)
+    const building = sc.animationTracks.some((a) => a.kind === 'assemble');
+    if (!info && !building && i < c.scenes.length - 1 && s > C.rhythm.moodMaxSeconds + 1e-9) return [{ id: `rhythm:${sc.id}`, rule: 'rhythm' as const, severity: 'advice' as const, targetId: sc.id, frame: sc.startFrame,
       title: 'Scene {n} runs long without text', detail: 'Scenes without text work best at {max} s or shorter. This one is {have} s.', params: { n, max: C.rhythm.moodMaxSeconds, have: r1(s) } }];
     return [];
   });

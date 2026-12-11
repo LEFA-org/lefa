@@ -7,7 +7,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab v2 projects: new project from my work, check, overview, rename, duplicate, delete; others get 404',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     const on = process.env.E2E_MEDIA_V2 !== '0';
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/65-${n}.png`, fullPage: true }); };
@@ -35,7 +35,7 @@ export default {
     await axe(p, 'dark /studio/media (empty)');
 
     // 템플릿 화면의 "Use template"(?template=)은 그 템플릿으로 만든다 (목적을 묻지 않는다) — 만든 뒤 개요에서 확인하고 지운다
-    await p.goto(`${base}/studio/media/new?template=technical-showcase-light`);
+    await p.goto(`${base}/studio/media/new?template=instructions-promo-light`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
@@ -45,7 +45,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const tplUrl = `${base}/studio/media/projects/${/projects\/([0-9a-f-]{36})/.exec(p.url())[1]}`;
     await p.goto(tplUrl); await h1(p).filter({ hasText: `E2E Car · Tpl ${RUN}` }).waitFor();
-    expect((await p.locator('dl.lf-mfacts').innerText()).includes('Technical Showcase Light'), '“Use template: Technical Showcase Light” did not make that template');
+    expect((await p.locator('dl.lf-mfacts').innerText()).includes('Instructions Promo Light'), '“Use template: Instructions Promo Light” did not make that template');
     await p.getByRole('button', { name: 'Delete' }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
     await p.waitForURL(/\/studio\/media$/);
@@ -94,7 +94,7 @@ export default {
     // 4. 개요 (MLS04)
     await h1(p).filter({ hasText: title }).waitFor();
     const details = await p.locator('dl.lf-mfacts').innerText();
-    expect(details.includes('4:5') && details.includes('10 s') && details.includes('Cinematic Reveal') && /v\d+ · locked/.test(details), `details: ${details}`);
+    expect(details.includes('4:5') && details.includes('10 s') && details.includes('Cinematic Showcase') && /v\d+ · locked/.test(details), `details: ${details}`);
     expect((await p.locator('#mp-work').locator('..').innerText()).includes('E2E Car'), 'the linked work is missing');
     expect(await p.getByRole('link', { name: 'Make an image or video' }).count() === 1, 'no way to make an image or video from the project');
     await axe(p, 'dark overview');

@@ -14,7 +14,7 @@ import { useRouter } from '@/lib/navigation';
 import { previewOf } from '@/components/media/Templates';
 import { useT } from '@/lib/i18n';
 import { assetChoices, sceneSource, setSceneSource, transitionFor } from '@api/lib/media-editor-scene';
-import { MEDIA_TEMPLATES, TRANSITION_TYPES, assetInUse, forgetAsset, sortedScenes, type MediaTemplateSlug, type ProjectSnapshot, type TransitionType } from '@api/lib/media-scene';
+import { MEDIA_TEMPLATES, TRANSITION_TYPES, resolveTemplateSlug, assetInUse, forgetAsset, sortedScenes, type MediaTemplateSlug, type ProjectSnapshot, type TransitionType } from '@api/lib/media-scene';
 import { choiceName, TRANSITION_NAME } from './ScenePanel';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 import '@/styles/media-director.css';
@@ -59,7 +59,7 @@ export function TemplatesDrawer({ snapshot, onPick, compact, hasBuildSteps = tru
       {!compact && <h2 className="lf-mle-h2">{t('Templates')}</h2>}
       <ul className="lf-mle-scn-tpls" aria-label={t('Templates')}>
         {MEDIA_TEMPLATES.map((tpl) => {
-          const on = snapshot.templateSlug === tpl.slug; const img = previewOf(tpl.slug, 'card');
+          const on = resolveTemplateSlug(snapshot.templateSlug) === tpl.slug; const img = previewOf(tpl.slug, 'card');
           const off = !on && !hasBuildSteps && tpl.needs.some((n) => n.kind === 'build-steps' && !n.optional);
           return (
             <li key={tpl.slug}>

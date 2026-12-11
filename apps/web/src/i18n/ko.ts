@@ -153,3 +153,4 @@ import { mediaSubdir } from './ko/media-subdir'; Object.assign(ko, mediaSubdir);
 import { mediaConform } from './ko/media-conform'; Object.assign(ko, mediaConform); // 엔딩 문구 칸의 상태 · Quick 안전영역 표시 (설계 ED18~ED27)
 import { mediaCamera } from './ko/media-camera'; Object.assign(ko, mediaCamera); // Media Lab Quick "Camera path" — 컷마다 시작 · 끝
 import { mediaTextMove } from './ko/media-textmove'; Object.assign(ko, mediaTextMove); // Media Lab 미리보기 글자 옮기기 · 지우기 (가이드는 가이드로만)
+import { mediaTplMerge } from './ko/media-tplmerge'; Object.assign(ko, mediaTplMerge); // Media Lab 템플릿 통합 A: 시네마틱 쇼케이스 · Build the model first · 옛 프로젝트 안내

@@ -16,7 +16,7 @@ function sineWav(seconds = 2, rate = 44100) {
 }
 export default {
   name: 'Media Lab v2 Make it yours: five collapsed groups with one-line values, edit each group, undo, remembered group, keyboard, phone bottom sheets',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/113-${n}.png` }); };
@@ -269,8 +269,8 @@ export default {
     await promoClosing.fill(`Where to get it ${RUN}`);
     await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });
     await saved(p);
-    await p.getByTestId('tpl-card-satisfying-build').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' }).waitFor();
+    await p.getByTestId('tpl-card-cinematic-reveal').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Showcase' }).waitFor();
     expect(await promoClosing.inputValue() === `Where to get it ${RUN}`, 'the closing line was lost when the template changed');
     await scrubTo(1000000);
     await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });

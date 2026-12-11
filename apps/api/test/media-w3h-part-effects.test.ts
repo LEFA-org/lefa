@@ -18,7 +18,8 @@ const pos = (id: string): Vec3 => { const t = gridModel().instances.find((i) => 
 
 describe('hide and X-ray as keyframes animations', () => {
   it('hide needs a target, keeps the schema valid and hides only those parts while it runs', () => {
-    const s = project(); const sc = s.scenes[0]!;
+    // 30초 — 첫 장면(4.5초)에 새 효과(기본 길이)가 10프레임부터 들어간다 (쇼케이스 첫 장면은 20초에 3초)
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, title: 'Elephant', creator: 'Mira', partCount: 48, durationS: 30 }).snapshot; const sc = s.scenes[0]!;
     expect(addPartEffect(s, sc.id, 'hide', 0, [])).toEqual({ ok: false, reason: 'out-of-range' }); // 모델 전체를 숨기면 장면이 빈다
     const r = addPartEffect(s, sc.id, 'hide', 10, ['000', 'submodel:2']);
     const tracks = ok(r); const a = tracks[tracks.length - 1]!;

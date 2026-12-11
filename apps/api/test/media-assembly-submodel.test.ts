@@ -6,7 +6,7 @@ import {
   animationKindPatch, assemblyMotionOf, buildProjectFromTemplate, createAnimationTrack, createScene, emptySnapshot, evaluate, modelInfoOf, setSubmodelDirection,
   submodelChoices, submodelsInUse, swapModel, validateSnapshot, type AnimationTrack, type ModelInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
-import { setVisualBuild } from '../src/lib/media-scene/visual-build';
+import { setBuildFirst } from '../src/lib/media-scene/visual-build';
 import { gridModel } from './media-scene-fixture';
 
 type Sample = { title: string; bounds: ModelInfo['bounds']; submodels: { id: number; name: string }[]; instances: [number, number, number, number, number][] };
@@ -20,8 +20,9 @@ const oneTrack = (a: Partial<AnimationTrack> & Pick<AnimationTrack, 'kind'>, fra
   const sc = createScene({ id: 's', name: 'S', order: 0, startFrame: 0, durationFrames: frames, kind: 'model', assetRefs: ['m'], animationTracks: [createAnimationTrack({ id: 'a', durationFrames: frames, ...a })] });
   return { ...emptySnapshot({ aspect: '1:1', seconds: frames / 30 }), assets: [{ id: 'm', kind: 'model' }], scenes: [sc] };
 };
+// 쇼케이스(템플릿 통합 S2 — 옛 Satisfying Build를 합친 것)의 조립 장면
 const satisfying = (model: ModelInfo | null) =>
-  buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, partCount: model?.instances.length ?? null, ...(model ? { model } : {}) }).snapshot;
+  buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, partCount: model?.instances.length ?? null, ...(model ? { model } : {}) }).snapshot;
 const assembleScene = (s: ProjectSnapshot) => s.scenes.find((sc) => sc.animationTracks.some((a) => a.kind === 'assemble'))!;
 
 /** 트랙을 처음부터 끝까지 돌려 부품마다 처음 보이는 프레임 · 처음 움직인 방향 (단위 벡터) */
@@ -75,10 +76,11 @@ describe('assembly by sub-model: template defaults', () => {
   });
 
   it('the visual build (no steps) stacks by sub-model too when the model is given', () => {
-    const s = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, model: SAMPLES.voltron }).snapshot;
-    const on = setVisualBuild(s, true, { model: SAMPLES.voltron }); if (!on.ok) throw new Error(on.reason);
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, model: SAMPLES.voltron, buildFirst: false }).snapshot;
+    const on = setBuildFirst(s, true, { model: SAMPLES.voltron }); if (!on.ok) throw new Error(on.reason);
     expect(assembleScene(on.snapshot).animationTracks[0]).toMatchObject({ order: 'bottom-up', unit: 'submodel', direction: 'outward' });
-    const plain = setVisualBuild(s, true); if (!plain.ok) throw new Error(plain.reason);
+    expect(on.snapshot.scenes).toEqual(buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: SAMPLES.voltron }).snapshot.scenes);
+    const plain = setBuildFirst(s, true); if (!plain.ok) throw new Error(plain.reason);
     expect(assembleScene(plain.snapshot).animationTracks[0]).toMatchObject({ order: 'bottom-up', unit: 'part', direction: 'above' });
   });
 

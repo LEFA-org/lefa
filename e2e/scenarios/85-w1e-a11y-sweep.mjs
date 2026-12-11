@@ -27,7 +27,7 @@ async function catalogs(dir) {
 
 export default {
   name: 'Media Lab a11y sweep: keyboard-only wizard and editor, axe on every Media screen (dark/light, desktop/phone), reduced motion, lang, no English left in ko/ja',
-  tags: ['media', 'a11y', 'mobile', 'i18n', 'w1e'],
+  tags: ['media', 'a11y', 'mobile', 'i18n', 'w1e', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return; // 꺼진 모습은 65가 본다
     const problems = [];
@@ -124,7 +124,7 @@ export default {
     await tabTo(p, (f) => /Templates/.test(f.name) && f.tag === 'button', trail4);
     await p.keyboard.press('Enter');
     await p.getByTestId('rail-template').first().waitFor();
-    const other = await tabTo(p, (f) => f.tag === 'button' && /Satisfying Build|Technical Showcase|Instructions Promo/.test(f.name), trail4);
+    const other = await tabTo(p, (f) => f.tag === 'button' && /Hero Reveal|Instructions Promo/.test(f.name), trail4);
     await p.keyboard.press('Enter');
     // 템플릿은 확인창 없이 바로 바뀌고(결정 1) 토스트의 Undo가 되돌린다
     const switched = p.locator('.ult-toast').filter({ hasText: 'Template changed to' }); await switched.waitFor();
@@ -167,7 +167,7 @@ export default {
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 120000 });
 
     // ── 3. axe 훑기
-    const slugs = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light'];
+    const slugs = ['cinematic-reveal', 'instructions-promo-light']; // 템플릿 통합 A 뒤의 기본 템플릿
     const PUBLIC = ['/tools/media', '/tools/media/templates', ...slugs.map((s) => `/tools/media/templates/${s}`), '/tools/media/try'];
     const STUDIO = ['/studio/media', '/studio/media?tab=exports', '/studio/media/new', project, `${project}/check`, `${project}/edit`, `${project}/quick`, `${project}/export`, `${project}/exports`, `${project}/exports/${jobId}`];
     const ROUTES = [...PUBLIC, ...STUDIO];

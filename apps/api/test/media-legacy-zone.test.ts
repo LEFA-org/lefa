@@ -35,7 +35,10 @@ const overlapping = (s: ProjectSnapshot) => {
 
 describe('saved 9:16 projects made before the safe zone change', () => {
   it('the fixture is the old geometry: without the migration every template has text outside the new safe zone', () => {
-    expect(KEYS.length).toBe(MEDIA_TEMPLATES.length * 2);
+    // 픽스처는 통합 전 8종 (템플릿 통합 A로 지운 Satisfying Build · Technical Showcase Light의 옛 프로젝트도 — 별칭으로 열린다)
+    expect(KEYS.length).toBe(8 * 2);
+    for (const t of MEDIA_TEMPLATES) expect(KEYS).toContain(t.slug);
+    expect(KEYS).toEqual(expect.arrayContaining(['satisfying-build', 'technical-showcase-light']));
     for (const k of KEYS) expect(zoneItems(FIXTURE[k]!).length, k).toBeGreaterThan(0);
   });
 
@@ -98,7 +101,7 @@ describe('saved 9:16 projects made before the safe zone change', () => {
 
   it('an old brand closing line track is folded into the one closing line: one call to action, no “too many” advice', () => {
     const olds = KEYS.filter((k) => k.endsWith('+brand'));
-    expect(olds.length).toBe(MEDIA_TEMPLATES.length);
+    expect(olds.length).toBe(8); // 통합 전 8종
     for (const k of olds) {
       const raw = FIXTURE[k]!;
       expect(raw.tracks.some((t) => t.id === 'track-text-brand-outro'), k).toBe(true);

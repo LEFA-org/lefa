@@ -20,7 +20,7 @@ describe('media-scene evaluate', () => {
   });
 
   it('scrubbing to any frame equals playing from the start (property over random frames)', () => {
-    for (const slug of ['cinematic-reveal', 'satisfying-build', 'technical-showcase-light'] as const) {
+    for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'technical-showcase-light'] as const) { // 옛 Technical Showcase(분해 · 강조)도 다시 만든다
       const s = project(slug); const ctx = ctxFor();
       const played = Array.from({ length: s.durationFrames }, (_, f) => JSON.stringify(evaluate(s, f, ctx)));
       const r = rng(7);
@@ -64,7 +64,7 @@ describe('media-scene evaluate', () => {
 
   it('falls back to a visual order without build steps and says so', () => {
     // 보여주기용 조립을 켠 것 (기본은 외관 몽타주 — 영상 연출 3.5)
-    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, visualBuild: true, title: 'Steampunk Elephant' }).snapshot;
+    const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, title: 'Steampunk Elephant' }).snapshot;
     const st = evaluate(s, 150 + 50, ctxFor(false))!;
     expect(st.model!.orderSource).toBe('bottom-up');
     expect(st.model!.assembled!).toBeGreaterThan(0);
@@ -82,7 +82,7 @@ describe('media-scene evaluate', () => {
 
   it('keyframed part motion and spins also end at the original transform', () => {
     const s = withAnim(project(), 0, {
-      id: 'k', kind: 'keyframes', startFrame: 10, durationFrames: 100, targetIds: ['submodel:1'],
+      id: 'k', kind: 'keyframes', startFrame: 10, durationFrames: 70, targetIds: ['submodel:1'], // 첫 장면(3초 = 90프레임) 안에서
       keyframes: [
         { targetId: 'submodel:1', property: 'offset', frame: 0, value: [0, 0, 0], easing: 'ease-in-out' },
         { targetId: 'submodel:1', property: 'offset', frame: 50, value: [0, 80, 0], easing: 'linear' },
@@ -92,10 +92,11 @@ describe('media-scene evaluate', () => {
     const mid = evaluate(s, 60, ctxFor())!.model!;
     expect(Object.keys(mid.instances)).toHaveLength(24);
     expect(Object.values(mid.instances)[0]!.offset[1]).toBeCloseTo(80);
-    expect(evaluate(s, 109, ctxFor())!.model!.instances).toEqual({});
+    expect(evaluate(s, 79, ctxFor())!.model!.instances).toEqual({});
     const spin = withAnim(project(), 1, { id: 'a', kind: 'assemble', durationFrames: 150, spinDeg: 90 });
-    expect(evaluate(spin, 150 + 100, ctxFor())!.model!.instances).not.toEqual({});
-    expect(evaluate(spin, 150 + 149, ctxFor())!.model!.instances).toEqual({});
+    const at = spin.scenes[1]!.startFrame;
+    expect(evaluate(spin, at + 100, ctxFor())!.model!.instances).not.toEqual({});
+    expect(evaluate(spin, at + 149, ctxFor())!.model!.instances).toEqual({});
   });
 
   it('highlights a target and fades back to normal', () => {
@@ -167,7 +168,7 @@ describe('media-scene camera', () => {
 
 describe('media-scene frame state', () => {
   it('shows bound text, hides missing data instead of inventing it, and tracks build progress', () => {
-    const s = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, title: 'Moon base' }).snapshot;
+    const s = buildProjectFromTemplate('satisfying-build', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, title: 'Moon base' }).snapshot; // 옛 Satisfying Build: 끝 장면 = 제목 + 부품 수
     const ctx = ctxFor();
     const spin = s.scenes[2]!;
     const texts = evaluate(s, spin.startFrame + spin.durationFrames - 1, ctx)!.overlays.map((o) => o.text);

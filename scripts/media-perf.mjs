@@ -54,16 +54,16 @@ console.log('machine', JSON.stringify(machine));
 const stats = (xs) => { const s = [...xs].sort((a, c) => a - c); const q = (f) => s[Math.min(s.length - 1, Math.floor(f * s.length))] ?? null; return { n: s.length, mean: s.length ? +(s.reduce((a, c) => a + c, 0) / s.length).toFixed(1) : null, p50: q(0.5) && +q(0.5).toFixed(1), p95: q(0.95) && +q(0.95).toFixed(1), max: s.length ? +s[s.length - 1].toFixed(1) : null }; };
 const results = { at: new Date().toISOString(), base, machine, models: {} };
 
-/** 프로젝트: 그 작품 · Satisfying Build(부품이 하나씩 들어온다 — 가장 무거운 템플릿) · 9:16. seconds를 주면 템플릿으로 그 길이의 스냅샷을 저장한다 */
+/** 프로젝트: 그 작품 · Cinematic Showcase(조립 — 부품이 하나씩 들어온다, 가장 무거운 템플릿. 옛 Satisfying Build를 합쳤다) · 9:16. seconds를 주면 템플릿으로 그 길이의 스냅샷을 저장한다 */
 async function makeProject(title, seconds) {
   const workId = sql(`select p.id from projects p join users u on u.id = p.owner_id where u.email = 'samples@lefa.local' and p.title = '${title.replace(/'/g, "''")}' limit 1`);
   if (!workId) throw new Error(`no sample work “${title}” — run the seed with litor-pack and LDraw`);
-  const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, template: 'satisfying_build', aspect: '9:16', duration: 20, title: `Perf · ${title} · ${seconds ?? 20} s` }]);
+  const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, template: 'cinematic_reveal', aspect: '9:16', duration: 20, title: `Perf · ${title} · ${seconds ?? 20} s` }]);
   if (!made?.ok) throw new Error(`create: ${JSON.stringify(made)}`);
   if (seconds) {
     const ed = await load('studio-media-project-edit', `/studio/media/projects/${made.id}/edit`, { id: made.id });
     const model = ed.snapshot.assets.find((a) => a.kind === 'model');
-    const snap = scene.buildProjectFromTemplate('satisfying-build', { aspect: '9:16', durationS: seconds, hasModel: true, modelAssetId: model.id, title, creator: ed.snapshot.work?.creator ?? null, partCount: ed.snapshot.work?.partCount ?? null, hasBuildSteps: true }).snapshot;
+    const snap = scene.buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', durationS: seconds, hasModel: true, modelAssetId: model.id, title, creator: ed.snapshot.work?.creator ?? null, partCount: ed.snapshot.work?.partCount ?? null, hasBuildSteps: true }).snapshot;
     const r = await rpc('media-project-save', 'saveMediaProjectSnapshot', [made.id, { ...snap, work: ed.snapshot.work }, ed.revision]);
     if (!r?.ok) throw new Error(`save ${seconds} s: ${JSON.stringify(r)}`);
   }

@@ -140,7 +140,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       const d = (await rpc('duplicateMediaProject', [r.id], who.a)).data;
       expect(d).toMatchObject({ ok: true }); expect(d.id).not.toBe(r.id);
       const c = await rowOf(d.id);
-      expect(c).toMatchObject({ title: 'Desk photos (copy)', aspect: '1:1', durationS: 10, template: 'satisfying_build', workId: work.aPhotosOnly, revision: 1, status: 'draft' });
+      expect(c).toMatchObject({ title: 'Desk photos (copy)', aspect: '1:1', durationS: 10, template: 'cinematic_reveal', workId: work.aPhotosOnly, revision: 1, status: 'draft' }); // 옛 slug는 쇼케이스로 (템플릿 통합 A)
       const assets = (id: string) => db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, id));
       expect((await assets(d.id)).map((a) => a.mediaId)).toEqual((await assets(r.id)).map((a) => a.mediaId));
       expect((await assets(r.id))[0]).toMatchObject({ kind: 'image', status: 'ready' });

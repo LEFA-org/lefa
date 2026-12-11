@@ -1,15 +1,16 @@
-// Template 모드의 오른쪽 360: "Make it yours" (D5 ED01 · ED02 Look 펼침 · ED03 Words 펼침 · EDM02/03 폰 시트).
-// 접히는 다섯 묶음 (Words · Look · Sound · Format · Details) + 위의 모델 카드 + 아래 Fine-tune 단추.
+// Template 모드의 오른쪽 360: "Make it yours" (D5 ED01 · ED02 Look 펼침 · ED03 Words 펼침 · EDM02/03 폰 시트 · 템플릿 통합 TPL02).
+// 접히는 묶음 (템플릿 고유 묶음 — 쇼케이스는 Build — 가 맨 위, 그 아래 Words · Look · Sound · Format · Details) + 위의 모델 카드(+ 옛 프로젝트 안내) + 아래 Fine-tune 단추.
 // 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
-// 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setVisualBuild.
-import { Box as BoxIcon, ChevronDown, Crosshair, Layers, Music, Palette, RectangleHorizontal, Stamp, Type } from 'lucide-react';
+// 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setBuildFirst.
+import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Layers, Music, Palette, RectangleHorizontal, Stamp, Type } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
-import { AspectPicker, CameraPathPart, Front, LengthPicker, Spots } from './template-parts';
+import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker, Spots } from './template-parts';
+import { MovedNote } from './moved-note';
 import { BuildSection } from './build-section';
 import { BrandApply } from '@/components/media/BrandApply';
 import { StylePicker } from '@/components/media/StylePicker';
@@ -19,7 +20,8 @@ import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
-import { addElement, detailSlots, findTemplate, hasManualSize, modelSize, sizeUnitOf, backgroundScope, type Clip, type MediaBackground } from '@api/lib/media-scene';
+import { addElement, buildFirstOf, detailSlots, findTemplate, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
+import { assemblyRegion, canSetBuildFirst } from '@api/lib/media-scene/visual-build';
 import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
@@ -27,13 +29,14 @@ import { ClosingLine } from './closing-line';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-d5-makeit.css';
 import '@/styles/media-quick.css';
+import '@/styles/media-tplmerge.css';
 
 /** 디자인 ED02의 스와치 순서 (어두운 → 밝은 → 투명). Sunny 포함 */
 const SWATCHES: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sky', 'sunny', 'transparent'];
 const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Parts count', dimensions: 'Size' };
 
-/** Template 모드의 묶음. id는 localStorage의 기억 값이기도 하다 */
-const GROUPS = ['words', 'look', 'sound', 'format', 'details'] as const;
+/** Template 모드의 묶음. id는 localStorage의 기억 값이기도 하다. build = 쇼케이스 고유 묶음 (조립 장면이 있고 3D 모델이 있을 때만 — 맨 위) */
+const GROUPS = ['build', 'words', 'look', 'sound', 'format', 'details'] as const;
 type GroupId = (typeof GROUPS)[number];
 const OPEN_KEY = 'lefa-makeit-open';
 /** 템플릿마다 따로 기억한다 — 다른 템플릿에서 펼친 것이 이 템플릿의 처음 펼침(DEFAULT_OPEN)을 가리지 않게 */
@@ -46,13 +49,16 @@ function rememberedOpen(slug: string | null): GroupId | null | undefined {
 function rememberOpen(slug: string | null, id: GroupId | null) {
   try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
-/** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words (기억한 것이 먼저) */
-const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words' };
+/** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words, 쇼케이스는 "Build the model first"가 보이게 Build (기억한 것이 먼저) */
+const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build' };
+/** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
+const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 
 /** 오른쪽 360 (데스크톱) — ED01 */
 export function MakeItYours({ sh }: { sh: Shell }) {
   const { t, setMode } = sh;
-  const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[sh.s.templateSlug ?? ''] ?? null);
+  const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
+  const groups = GROUPS.filter((id) => id !== 'build' || hasBuildGroup(sh));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   return (
     <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
@@ -61,7 +67,8 @@ export function MakeItYours({ sh }: { sh: Shell }) {
         <p className="lf-caption">{t('Changes show in the preview right away.')}</p>
       </div>
       <ModelCard />
-      {GROUPS.map((id) => <Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
+      <MovedNote />
+      {groups.map((id) => <Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
       <div className="lf-ed5-fine">
         <Button variant="secondary" size="lg" fullWidth onClick={() => setMode('fine')} data-testid="to-fine-tune">{t('Fine-tune')}</Button>
         <span className="lf-caption">{t('Timeline, camera keyframes, the model and each text clip.')}</span>
@@ -90,8 +97,8 @@ function ModelCard() {
 /** 접히는 묶음 하나. 닫혀 있으면 머리글(누르는 단추)에 지금 값 한 줄, 펼치면 내용 */
 function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boolean; onToggle: () => void }) {
   const { t } = sh;
-  const title = { words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
-  const ICON = { words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
+  const title = { build: t('Build'), words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
+  const ICON = { build: <Hammer size={20} />, words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
   const summary = groupSummary[id](sh);
   const bodyId = `mi-${id}-body`;
   return (
@@ -112,6 +119,8 @@ function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boole
 type MiBody = (sh: Shell, id: string) => ReactNode;
 
 const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
+  /** TPL01: "Build first · 20 s" · 끈 것은 "Quick cuts · 20 s" */
+  build: ({ t, s }) => `${buildFirstOf(s) ? t('Build first') : t('Quick cuts')} · ${t('{n} s', { n: lengthSeconds(s) })}`,
   /** ED01: "Gingerbread House · Lefa Samples · 1,461 parts" — 켜 둔 정보의 값만 */
   words: ({ t, s, p, bounds }) => {
     const shown = shownBindings(s);
@@ -149,6 +158,7 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
 };
 
 const groupBody: Record<GroupId, MiBody> = {
+  build: (sh) => <BuildBody sh={sh} />,
   words: (sh, id) => <WordsBody sh={sh} id={id} />,
   look: (sh, id) => <LookBody sh={sh} id={id} />,
   sound: (sh, id) => <SoundBody sh={sh} id={id} />,
@@ -290,6 +300,34 @@ function SoundBody({ sh }: { sh: Shell; id: string }) {
   );
 }
 
+/* ── Build (템플릿 통합 TPL02 · TPL02b): "Build the model first" · 영상 길이(+ 장면 나눔 한 줄) · 서브모델이 날아오는 방향 */
+
+/** 장면 나눔 한 줄: "Opening 3 s · Build 10 s · Reveal 7 s" — 조립 자리(몽타주 컷 포함)는 한 칸, 끄면 "Quick cuts" */
+export function sceneSplit(t: Shell['t'], s: ProjectSnapshot): string {
+  const region = assemblyRegion(s); const ids = new Set(region?.scenes.map((sc) => sc.id));
+  const out: string[] = []; let regionAt = -1; let regionFrames = 0;
+  for (const sc of sortedScenes(s.scenes)) {
+    if (ids.has(sc.id)) { if (regionAt < 0) { regionAt = out.length; out.push(''); } regionFrames += sc.durationFrames; continue; }
+    out.push(`${t(sc.name)} ${t('{n} s', { n: Math.round(sc.durationFrames / s.fps) })}`);
+  }
+  if (regionAt >= 0) out[regionAt] = `${buildFirstOf(s) ? t('Build') : t('Quick cuts')} ${t('{n} s', { n: Math.round(regionFrames / s.fps) })}`;
+  return out.join(' · ');
+}
+
+function BuildBody({ sh }: { sh: Shell }) {
+  const { t, s } = sh;
+  return (
+    <div className="lf-tm-build" data-testid="mi-build-body">
+      <BuildFirst />
+      <span className="lf-mi-label">{t('Video length')}</span>
+      <LengthPicker />
+      <p className="lf-tm-build__split" data-testid="mi-build-split">{sceneSplit(t, s)}</p>
+      <hr />
+      <BuildSection bare />
+    </div>
+  );
+}
+
 /* ── Format (ED01): 길이 칩만 — 비율은 미리보기 아래 한 곳 (결정 2) */
 
 function FormatBody({ sh }: { sh: Shell; id?: string }) {
@@ -312,7 +350,8 @@ function DetailsBody({ sh }: { sh: Shell; id?: string }) {
       <Spots />
       <CameraPathPart />
       <Front compact />
-      <BuildSection />
+      {/* 쇼케이스는 맨 위 Build 묶음에 있다 (폰은 Make it yours 묶음이 없어 여기 그대로) */}
+      {(sh.phone || !hasBuildGroup(sh)) && <BuildSection />}
       <QuickMedia projectId={p.id} files={sh.files} q={sh.ed} />
       <LogoBit logo={logo} />
       {!logo && <p className="lf-caption">{t('Your logo sits over the video. Add one, or use a brand preset above.')}</p>}

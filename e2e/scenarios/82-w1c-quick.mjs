@@ -7,7 +7,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab v2 Quick Create gaps: storyboard add/duplicate/delete/length/camera, size text from the model and typed, text reflow on aspect change, Blank, phone Scenes sheet',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/82-${n}.png`, fullPage: true }); };
@@ -33,7 +33,7 @@ export default {
       return g;
     };
 
-    // 1. 새 프로젝트 (E2E Car · Showcase → Cinematic Reveal · 9:16 · 20 s) → Quick Create
+    // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → Quick Create
     await p.goto(`${base}/studio/media/new`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
@@ -50,7 +50,7 @@ export default {
     await p.goto(quickUrl);
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
-    expect(JSON.stringify(await scenes(p)) === JSON.stringify(['Orbit', 'Assembly', 'Reveal']), `storyboard: ${await scenes(p)}`);
+    expect(JSON.stringify(await scenes(p)) === JSON.stringify(['Opening', 'Build', 'Reveal']), `storyboard: ${await scenes(p)}`);
     expect(await total(p) === '0:20', `total ${await total(p)}`);
 
     // 2. 장면 조작은 Fine-tune으로 (D5: Template 모드의 장면 줄은 보는 곳 — 디자인 ED01): 더하기 · 복제 · 지우기 · 길이. 같은 이력(되돌리기 한 단계)
@@ -125,10 +125,10 @@ export default {
     await saved(p);
 
     // 5. 템플릿 갤러리 (결정 1): 묻지 않고 바로 적용 — 글자(크기)는 남는다 → 토스트의 Undo는 그 전 모습 그대로
-    await p.getByTestId('tpl-card-satisfying-build').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    await p.getByTestId('tpl-card-instructions-promo-light').click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' });
     await toast.waitFor();
-    await preview(p).and(p.locator('[data-template="satisfying-build"]')).waitFor();
+    await preview(p).and(p.locator('[data-template="instructions-promo-light"]')).waitFor();
     await saved(p);
     await toEnd(p); await textsHave(p, '300 × 120 × 80 mm'); // 글자(크기)는 템플릿을 바꿔도 남는다
     await toast.getByRole('button', { name: 'Undo' }).click();

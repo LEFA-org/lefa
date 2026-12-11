@@ -1,4 +1,5 @@
-// Template 모드 Details의 "Build" 줄 (D9 ED21 · ED22 · ED24 · EDM09): 보여주기용 조립 스위치 + "Each submodel flies in from…" + 접힌 서브모델별 목록.
+// "Build" 줄 (D9 ED21 · ED22 · ED24 · EDM09 · 템플릿 통합 TPL02): "Each submodel flies in from…" + 접힌 서브모델별 목록. 쇼케이스의 "Build the model first" 스위치는
+// Make it yours 맨 위 Build 묶음(데스크톱) · 템플릿 시트(폰)에 따로 있다 (template-parts BuildFirst). bare = 그 묶음 안이라 머리글 없이
 // 값은 조립 트랙(AnimationTrack.direction · directions) — 편집은 media-scene/submodel-directions의 순수 함수를 껍데기의 edit로 (같은 이력 · 같은 자동 저장).
 // 방향을 바꾸면 미리보기를 그 서브모델이 날아오는 프레임으로 옮겨 바뀐 것이 바로 보이게 한다 (글자 입력과 같은 원칙)
 import { Pencil, Sparkles } from 'lucide-react';
@@ -7,22 +8,20 @@ import {
   assemblyMotionOf, buildDirectionsOf, buildFlightFrame, buildTargetsOf, resetSubmodelDirectionsIn, setBuildDirectionIn, setSubmodelDirectionIn, submodelsInUse,
   type AnimationDirection, type ModelInfo, type OpResult, type ProjectSnapshot,
 } from '@api/lib/media-scene';
-import { assemblyRegion, canSetVisualBuild } from '@api/lib/media-scene/visual-build';
-import { visualBuildOf } from '@api/lib/media-scene/templates';
-import { VisualBuild } from './template-parts';
+import { assemblyRegion } from '@api/lib/media-scene/visual-build';
+import { buildFirstOf } from '@api/lib/media-scene/templates';
 import { useShellContext } from './useShell';
 import '@/styles/media-subdir.css';
 
 /** Build 줄 하나: 머리글(Auto · "N set by you") + 스위치 + 방향. 조립이 없는 템플릿 · 모델이 없으면 아무것도 그리지 않는다 */
-export function BuildSection() {
+export function BuildSection({ bare }: { bare?: boolean } = {}) {
   const sh = useShellContext();
   const { t, s, p, modelInfo, modelLoading, modelFailed, edit, play, phone } = sh;
   if (!p.model) return null;
   const hasSteps = !!p.model.steps;
   const targets = buildTargetsOf(s);
   const region = assemblyRegion(s);
-  const visual = canSetVisualBuild(s, hasSteps);
-  if (!visual && !targets.length && !(hasSteps && region)) return null;
+  if (!region && !targets.length) return null;
 
   const view = modelInfo && targets.length ? buildDirectionsOf(s, targets, modelInfo) : null;
   const many = modelInfo ? submodelsInUse(modelInfo).length >= 2 : false;
@@ -43,19 +42,19 @@ export function BuildSection() {
   return (
     <div className="lf-sd-build" data-testid="build-section" data-state={state ?? 'off'}>
       <div className="lf-sd-build__head">
-        <h3 className="lf-sd-build__title">{t('Build')}</h3>
+        {/* Build 묶음 안(bare)에서는 묶음 머리가 이미 "Build"라 제목 없이 Auto · "N set by you"만 */}
+        {!bare && <h3 className="lf-sd-build__title">{t('Build')}</h3>}
         {set > 0
           ? <span className="lf-sd-badge" data-set data-testid="build-badge"><Pencil size={12} aria-hidden />{t('{n} set by you', { n: set })}</span>
           : <span className="lf-sd-badge" data-testid="build-badge"><Sparkles size={12} aria-hidden />{t.ctx('Auto', 'build')}</span>}
       </div>
-      <VisualBuild />
       {state && (
         <SubmodelDirections state={state} stepsNote={hasSteps && firstTrack?.order === 'build-step'} view={view} trackDirection={trackDir} auto={auto} showTrack sheet={phone}
           onTrack={(d) => run((x) => setBuildDirectionIn(x, targets, d, auto), null)}
           onSet={(id, d) => run((x) => setSubmodelDirectionIn(x, targets, id, d), id)}
           onReset={() => run((x) => resetSubmodelDirectionsIn(x, targets), null)} />
       )}
-      {!state && visual && !visualBuildOf(s) && <p className="lf-caption" data-testid="build-off">{t('Turn on the visual build above to choose where each submodel flies in from.')}</p>}
+      {!state && region && !buildFirstOf(s) && <p className="lf-caption" data-testid="build-off">{t('Directions are used when the build is on.')}</p>}
     </div>
   );
 }

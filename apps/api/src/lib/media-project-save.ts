@@ -9,10 +9,10 @@ import { isUuid } from './analytics-events';
 import { recordMedia } from './media-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
-import { templateOf } from './media-project-config';
+import { currentTemplate, templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
-  ASSEMBLY_SCENE, MEDIA_TEMPLATES, SCENE_LIMITS, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, fitEndingLink, forgetAsset, markBuiltWhileConverting, migrateSnapshot, validateSnapshot,
+  MEDIA_TEMPLATES, SCENE_LIMITS, assemblySceneOf, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, fitEndingLink, forgetAsset, markBuiltWhileConverting, migrateSnapshot, resolveTemplateSlug, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
@@ -30,19 +30,15 @@ type Row = Record<string, unknown>;
 
 /** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
 export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'>; modelAssetId: string | null; creator: string | null;
-  /** 디렉터 · Technical Showcase · 조립 장면이 있는 템플릿만: 모델 버전 패키지에서 읽은 모델 정보 (디테일 · 강조 묶음 · 서브모델 단위 조립). 없으면 그것 없이 */
+  /** 디렉터 · 조립 장면이 있는 템플릿만: 모델 버전 패키지에서 읽은 모델 정보 (디테일 · 서브모델 단위 조립). 없으면 그것 없이 */
   model?: ModelInfo | null };
 
-const TEMPLATE_SLUGS = new Set<string>(MEDIA_TEMPLATES.map((t) => t.slug));
-/** media-project-config의 'cinematic_reveal' → media-scene의 'cinematic-reveal'. 모르는 것 · 'blank'는 null */
-export const sceneTemplateSlug = (slug: string): MediaTemplateSlug | null => {
-  const s = slug.replace(/_/g, '-');
-  return TEMPLATE_SLUGS.has(s) ? (s as MediaTemplateSlug) : null;
-};
+/** media-project-config의 'cinematic_reveal' → media-scene의 'cinematic-reveal'. 지운 템플릿은 옮겨 간 것 (resolveTemplateSlug — 별칭표 한 곳). 모르는 것 · 'blank'는 null */
+export const sceneTemplateSlug = (slug: string): MediaTemplateSlug | null => resolveTemplateSlug(slug.replace(/_/g, '-'));
 
-/** 반대 방향: 스냅샷의 'cinematic-reveal' → 프로젝트 열의 'cinematic_reveal'. 모르는 것 · null은 null (열을 그대로 둔다) */
+/** 반대 방향: 스냅샷의 'cinematic-reveal' → 프로젝트 열의 'cinematic_reveal'. 옛 slug는 옮겨 간 템플릿 (저장하면 열이 저절로 이사한다). 모르는 것 · null은 null (열을 그대로 둔다) */
 export const projectTemplateSlug = (slug: string | null): string | null => {
-  const s = slug?.replace(/-/g, '_') ?? '';
+  const s = currentTemplate(slug ?? '');
   return s && templateOf(s).slug === s && s !== 'blank' ? s : null;
 };
 
@@ -96,10 +92,9 @@ async function seedOf(project: ProjectDetail, ownerId: string, x: Exec): Promise
     coalesce((select pf.display_name from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id join profiles pf on pf.user_id = pr.owner_id
       where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1), (select display_name from profiles where user_id = ${ownerId})) as creator`) as unknown as Row[];
   const modelAssetId = (r?.model_asset as string | null) ?? null;
-  // 디렉터 템플릿은 디테일을, Technical Showcase는 강조할 묶음을, 조립 장면이 있는 템플릿(ASSEMBLY_SCENE)은 서브모델 단위 조립인지 정하려고 모델 패키지를 읽는다
-  // (다른 템플릿은 읽지 않는다)
+  // 디렉터 템플릿은 디테일을, 조립 장면이 있는 템플릿(ASSEMBLY_SCENE)은 서브모델 단위 조립인지 정하려고 모델 패키지를 읽는다 (다른 템플릿은 읽지 않는다)
   const slug = sceneTemplateSlug(project.template);
-  const needsModel = !!slug && (!!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director || slug === 'technical-showcase-light' || ASSEMBLY_SCENE[slug] !== undefined) && project.model?.state === 'ready';
+  const needsModel = !!slug && (!!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director || assemblySceneOf(slug) !== undefined) && project.model?.state === 'ready';
   const model = needsModel ? await directorModelOf(project.model?.revisionId ?? null, x) : null;
   return { project, modelAssetId, creator: (r?.creator as string | null) ?? null, ...(model ? { model } : {}) };
 }
@@ -193,7 +188,7 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
     where id = ${projectId} and owner_id = ${userId} and revision = ${baseRevision} returning revision`) as unknown as { revision: number }[];
   if (u) {
     // template_applied (E-04): 편집기 · Quick Create에서 다른 템플릿으로 바꿔 저장했다 (template 열은 마지막으로 고른 템플릿)
-    if (template && template !== own.template) await recordMedia(userId, 'template_applied', { project: projectId, detail: template });
+    if (template && template !== currentTemplate(String(own.template ?? ''))) await recordMedia(userId, 'template_applied', { project: projectId, detail: template });
     return { ok: true, revision: u.revision };
   }
   const cur = await loadProjectSnapshot(userId, projectId, x);

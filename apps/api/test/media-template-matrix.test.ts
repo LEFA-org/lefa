@@ -11,7 +11,7 @@ import { updateAnimation } from '../src/lib/media-scene/motion-edit';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, boxInView, buildProjectFromTemplate, cameraPresetKeyframes, createClip, createTrack, evaluate, fitToBox, modelInfoOf, projectBox,
   safeZoneRect, sceneCameraKeys, sceneTextBoxes, secondsToFrames, sortedScenes, textModelOverlaps, travelMm, validateSnapshot, viewDir,
-  type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
+  type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type PastTemplateSlug, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 import { gridModel } from './media-scene-fixture';
 
@@ -49,7 +49,8 @@ const KINDS: Kind[] = [
   { id: 'mixed', model: null, hasModel: false, photos: 2, videos: 2 },
 ];
 const stepsOf = (m: ModelInfo | null) => !!m && new Set(m.instances.map((i) => i.step).filter((s) => s != null)).size >= 2;
-const build = (slug: MediaTemplateSlug, k: Kind, aspect: MediaAspect, seconds: number, more: { title?: string | null; creator?: string | null; partCount?: number | null } = {}) =>
+// 옛 템플릿(PastTemplateSlug)도 만든다 — 지운 템플릿은 옛 프로젝트의 글자를 알아볼 때 그대로 다시 만든다 (템플릿 통합 A)
+const build = (slug: MediaTemplateSlug | PastTemplateSlug, k: Kind, aspect: MediaAspect, seconds: number, more: { title?: string | null; creator?: string | null; partCount?: number | null } = {}) =>
   buildProjectFromTemplate(slug, {
     aspect, durationS: seconds, fps: FPS, hasModel: k.hasModel, ...(k.hasModel ? { modelAssetId: 'model' } : {}),
     photos: Array.from({ length: k.photos ?? 0 }, (_, i) => `photo-${i + 1}`), videos: Array.from({ length: k.videos ?? 0 }, (_, i) => `video-${i + 1}`),
@@ -100,7 +101,7 @@ describe('template matrix', () => {
       n++;
       for (const p of problems(build(slug, k, aspect, seconds).snapshot, k, seconds)) bad.push(`${k.id} ${slug} ${aspect} ${seconds}s: ${p}`);
     }
-    expect(n).toBe(KINDS.length * 8 * 4 * 3);
+    expect(n).toBe(KINDS.length * 6 * 4 * 3); // 템플릿 6개 (템플릿 통합 A)
     expect(bad.slice(0, 20)).toEqual([]);
   });
 
@@ -114,7 +115,7 @@ describe('template matrix', () => {
       for (const c of s.tracks.flatMap((t) => t.clips)) if (c.text?.binding === 'title' && ![1, 2].includes(Math.round(c.box!.h / ((72 * 1.3 * Math.min(...MEDIA_SIZE[aspect])) / 1080 / MEDIA_SIZE[aspect][1])))) bad.push(`${slug} ${aspect}: title box ${c.box!.h}`);
     }
     expect(bad.slice(0, 20)).toEqual([]);
-  });
+  }, 30_000); // 3 제목 × 6 모델 × 6 템플릿 × 4 비율 × 길이 — 바쁜 기계에서 5초를 넘는다
 
   it('switching between any two templates keeps the invariants, the person’s own text and music, and moves untouched template text', () => {
     const bad: string[] = [];
@@ -190,11 +191,11 @@ describe('template matrix', () => {
     const videos = build('cinematic-reveal', { id: 'v', model: null, hasModel: false, videos: 2 }, '9:16', 20).snapshot;
     const bv = previewTemplateSwitch(videos, 'blank').snapshot;
     expect(bv.scenes[0]!.kind).toBe('media'); expect(bv.scenes[0]!.assetRefs).toEqual(['video-1']); expect(bv.scenes[0]!.mediaMotion).toBeNull();
-    const logo = buildProjectFromTemplate('satisfying-build', { aspect: '1:1', hasModel: false, photos: [], videos: ['video-1'], logoAssetId: 'logo' }).snapshot;
+    const logo = buildProjectFromTemplate('cinematic-reveal', { aspect: '1:1', hasModel: false, photos: [], videos: ['video-1'], logoAssetId: 'logo' }).snapshot;
     expect(previewTemplateSwitch(logo, 'blank').snapshot.scenes[0]!.assetRefs).toEqual(['video-1']);
   });
 
-  it('a small model explodes by its own size; a distance the person types wins; old explode tracks keep 24 studs', () => {
+  it('a small model explodes by its own size (old Technical Showcase projects rebuild the same); a distance the person types wins; old explode tracks keep 24 studs', () => {
     for (const k of [KINDS[0]!, KINDS[3]!, KINDS[5]!]) {
       const s = build('technical-showcase-light', k, '16:9', 20).snapshot;
       const sc = s.scenes.find((x) => x.animationTracks.some((a) => a.kind === 'explode'))!; const a = sc.animationTracks.find((x) => x.kind === 'explode')!;
@@ -225,8 +226,8 @@ describe('template matrix', () => {
       const short = setLength(build(slug, KINDS[0]!, aspect, 20).snapshot, 10); if (!short.ok) throw new Error(short.reason);
       for (const sc of sortedScenes(short.snapshot.scenes)) if (sceneTextBoxes(short.snapshot, sc, null).length) expect(sc.durationFrames, `${slug} ${aspect} 20→10 ${sc.name}`).toBeGreaterThanOrEqual(infoMin);
     }
-    // 20초 기본 템플릿은 예전 비율 그대로 (모든 글자 장면이 이미 2초 이상)
-    expect(sortedScenes(build('satisfying-build', KINDS[0]!, '9:16', 20).snapshot.scenes).map((sc) => sc.durationFrames)).toEqual([60, 390, 150]);
+    // 20초 기본 템플릿은 템플릿 비율 그대로 (모든 글자 장면이 이미 2초 이상 — 쇼케이스 3 / 10 / 7초)
+    expect(sortedScenes(build('cinematic-reveal', KINDS[0]!, '9:16', 20).snapshot.scenes).map((sc) => sc.durationFrames)).toEqual([90, 300, 210]);
   });
 
   it('director cuts without text stay at four seconds or less on long videos; the extra time goes to cuts with text', () => {
@@ -246,12 +247,12 @@ describe('template matrix', () => {
       expect(refs.every((r, i) => !i || r !== refs[i - 1]), `${slug} ${k.id} ${refs.join(' ')}`).toBe(true);
       sortedScenes(s.scenes).slice(0, -1).forEach((sc) => { if (!sceneTextBoxes(s, sc, null).length) expect(sc.durationFrames, `${slug} ${k.id} ${sc.name}`).toBeLessThanOrEqual(4 * FPS); });
     }
-    expect(new Set(build('satisfying-build', KINDS[10]!, '9:16', 20).snapshot.scenes.map((sc) => sc.assetRefs[0])).size).toBeGreaterThanOrEqual(6);
+    expect(new Set(build('cinematic-reveal', KINDS[10]!, '9:16', 20).snapshot.scenes.map((sc) => sc.assetRefs[0])).size).toBeGreaterThanOrEqual(5);
     // 사진 한 장이면 나누지 않는다 (같은 사진을 잘라 붙이지 않는다)
-    expect(build('satisfying-build', KINDS[9]!, '9:16', 20).snapshot.scenes).toHaveLength(3);
+    expect(build('cinematic-reveal', KINDS[9]!, '9:16', 20).snapshot.scenes).toHaveLength(3);
   });
 
-  it('Technical Showcase highlights a real part group when the model is known, and asks for one when it is not', () => {
+  it('old Technical Showcase projects rebuild with a real part group highlighted when the model is known, and ask for one when it is not', () => {
     const k = KINDS[0]!;
     const r = build('technical-showcase-light', k, '16:9', 20);
     const sc = sortedScenes(r.snapshot.scenes).at(-1)!; const a = sc.animationTracks.find((x) => x.kind === 'highlight')!;

@@ -255,9 +255,14 @@ export type ProjectDirection = {
   poi?: DirectorSpot[];
   /**
    * 실제 조립 단계가 없는 모델의 "보여주기용 조립" (계획 3.5 · 6장 결정 1 — Quick Create 스위치). true = 아래 → 위로 쌓는다(순서를 말하지 않는다),
-   * false = 조립 장면 대신 외관 몽타주. 없으면 새로 만든 프로젝트는 false, 예전 프로젝트는 장면 그대로
+   * false = 조립 장면 대신 외관 몽타주. 없으면 새로 만든 프로젝트는 false, 예전 프로젝트는 장면 그대로. 이제 쓰지 않는다 — buildFirst가 대신한다 (읽기만)
    */
   visualBuild?: boolean;
+  /**
+   * 쇼케이스의 "Build the model first" (템플릿 통합 S2 — 선택 필드, 판 올림 없음): true = 조립(실제 단계 또는 보여주기용), false = 완성된 모델의 짧은 컷.
+   * 없으면 조립 장면이 조립하는지로 본다 (templates buildFirstOf)
+   */
+  buildFirst?: boolean;
   /**
    * 3D 모델이 아직 변환 중일 때 템플릿으로 만든 프로젝트 (편집기 D5 결정 9 — ./template-state): 그때는 조립 단계 · 부품 묶음을 몰라 대신한 장면이 들어 있다.
    * 모델이 준비되면 화면이 "템플릿을 다시 적용할까요?"를 묻는다 (저절로 하지 않는다). 다시 적용하거나 닫으면 지운다. 없으면 아니다 (예전 스냅샷도 그대로 맞다)
@@ -483,6 +488,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.shots !== undefined && !validShots(d.shots)) c.err('direction.shots', 'type', 'expected a shot plan');
     if (d.poi !== undefined && !validSpots(d.poi)) c.err('direction.poi', 'type', 'expected detail spots');
     if (d.visualBuild !== undefined) c.bool('direction.visualBuild', d.visualBuild);
+    if (d.buildFirst !== undefined) c.bool('direction.buildFirst', d.buildFirst);
     if (d.builtWhileConverting !== undefined) c.bool('direction.builtWhileConverting', d.builtWhileConverting);
   }
   if (c.issues.length) return { ok: false, issues: c.issues };

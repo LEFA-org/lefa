@@ -7,7 +7,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 const RUN = Date.now().toString(36);
 export default {
   name: 'Media Lab v2 editor: scene panel, rail templates with undo, rename without a conflict, export this frame, phone',
-  tags: ['media', 'studio', 'a11y', 'mobile'],
+  tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return; // 꺼진 모습은 67이 본다
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/72-${n}.png` }); };
@@ -74,10 +74,10 @@ export default {
     await p.waitForFunction(() => document.querySelectorAll('.lf-mle-preview__safe').length === 1);
     await sideScenes(p).nth(1).click();
     // 템플릿 모습 (이 장면만): 배경 · 카메라 · 전환 — 되돌리기 한 단계
-    await panel.getByLabel('Template look').selectOption('technical-showcase-light');
+    await panel.getByLabel('Template look').selectOption('instructions-promo-light');
     await panel.getByRole('button', { name: 'Apply' }).click();
-    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Brick red"]')?.getAttribute('aria-checked') === 'true');
-    expect(await panel.getByLabel('Template look').inputValue() === 'technical-showcase-light', 'the template look is not shown as applied');
+    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Warm paper"]')?.getAttribute('aria-checked') === 'true');
+    expect(await panel.getByLabel('Template look').inputValue() === 'instructions-promo-light', 'the template look is not shown as applied');
     await p.getByRole('button', { name: 'Undo' }).first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio light"]')?.getAttribute('aria-checked') === 'true');
     await saved(p);
@@ -101,17 +101,17 @@ export default {
 
     // 5. 레일 Templates: 프로젝트 템플릿 바꾸기 → 바로 적용(결정 1) → 토스트 Undo (글자 · 길이는 그대로)
     await rail.getByRole('button', { name: 'Templates' }).click();
-    await p.getByTestId('rail-template').filter({ hasText: 'Satisfying Build' }).click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Satisfying Build' });
+    await p.getByTestId('rail-template').filter({ hasText: 'Instructions Promo Light' }).click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' });
     await toast.waitFor();
     const said = await toast.innerText();
-    expect(/Kept: /.test(said) && !/Reset: /.test(said), `the toast does not say what stays: ${said}`);
+    expect(!/Kept:|Changed:|Reset:/.test(said), `the toast says more than the template name (template merge S0): ${said}`);
     await rail.getByRole('button', { name: 'Scenes' }).click();
-    await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[0]?.textContent?.includes('Start'));
-    expect(JSON.stringify(await names(p)) === JSON.stringify(['Start', 'Build', 'Spin']), `after the switch: ${await names(p)}`);
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[0]?.textContent?.includes('Cover'));
+    expect(JSON.stringify(await names(p)) === JSON.stringify(['Cover', 'Facts', 'Where to get it']), `after the switch: ${await names(p)}`);
     await toast.getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent?.includes('Big build'));
-    expect(JSON.stringify(await names(p)) === JSON.stringify(['Orbit', 'Big build', 'Reveal']), `after undo: ${await names(p)}`);
+    expect(JSON.stringify(await names(p)) === JSON.stringify(['Opening', 'Big build', 'Reveal']), `after undo: ${await names(p)}`);
     // Undo: 템플릿 배경(첫 장면)과 내 배경(둘째 장면) 모두 그 전 그대로
     await sideScenes(p).first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio dark"]')?.getAttribute('aria-checked') === 'true');

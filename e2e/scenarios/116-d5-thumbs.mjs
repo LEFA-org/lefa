@@ -1,5 +1,5 @@
 // 편집기 D5 썸네일 엔진 (web lib/media/thumbs — 브라우저에서만 확인할 수 있다): 시드의 공개 3D 샘플 두 개(Gingerbread House · Sample Car = LDraw car.ldr, E2E Car와 같은 파일)로
-// 템플릿 8개의 카드 그림(제목 프레임 · 320 × 180)을 미리보기 · 내보내기와 같은 그리기로 그린다 → 16장 모두 ready, 빈 그림이 아니다,
+// 템플릿 6개의 카드 그림(제목 프레임 · 320 × 180)을 미리보기 · 내보내기와 같은 그리기로 그린다 → 16장 모두 ready, 빈 그림이 아니다,
 // 같은 키는 다시 그리지 않는다(같은 URL · 바로), 장면 띠 그림(160 × 90 — 같은 모델 뷰어), 모델마다 WebGL 컨텍스트 하나 · releaseThumbModels가 닫는다, 서버로 아무것도 보내지 않는다(GET 말고는 없음).
 // 모아 본 그림(contact sheet)은 E2E_ARTIFACTS/116-thumbs.png (E2E_THUMBS_SHEET가 있으면 거기에도), 시간은 116-thumbs.json
 import { execFileSync } from 'node:child_process';
@@ -7,8 +7,8 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export default {
-  name: 'Media Lab editor D5 thumbnails: all eight templates drawn from the user’s model at the title frame, cached, two at a time, no uploads',
-  tags: ['media', 'd5'],
+  name: 'Media Lab editor D5 thumbnails: all six templates drawn from the user’s model at the title frame, cached, two at a time, no uploads',
+  tags: ['media', 'd5', 'tplmerge'],
   async run({ p, base, expect, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const sql = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-Atc', q]).toString().trim();
@@ -38,7 +38,7 @@ export default {
     // 개발 서버가 처음 보는 의존성(three 등)을 묶으면 화면을 다시 불러온다 — 그러면 처음부터 다시 (최대 세 번)
     const measure = () => p.evaluate(async ({ models, sceneLib }) => {
       const T = await import('/src/lib/media/thumbs.ts');
-      const slugs = ['cinematic-reveal', 'satisfying-build', 'instructions-promo-light', 'technical-showcase-light', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview'];
+      const slugs = ['cinematic-reveal', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'instructions-promo-light', 'assembly-preview']; // 템플릿 통합 A: 6종
       const res = { models: [], again: null, scene: null, stats: [] }; const g0 = { ...window.__gl };
       const pics = [];
       for (const m of models) {
@@ -60,7 +60,7 @@ export default {
       const a0 = performance.now();
       const again = await T.renderTemplateThumb({ slug: 'hero-reveal', model: { revisionId: models[0].revisionId }, aspect: '16:9', work: models[0].work });
       res.again = { same: pics.some((x) => x.url === again), ms: Math.round(performance.now() - a0) };
-      // 장면 띠: Gingerbread로 만든 Cinematic Reveal의 둘째 장면 (프로젝트 스냅샷 그대로)
+      // 장면 띠: Gingerbread로 만든 Cinematic Showcase의 둘째 장면 (프로젝트 스냅샷 그대로)
       const M = await import(sceneLib);
       const snap = M.buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'model', title: 'Gingerbread House', creator: 'Orion Pobursky', hasBuildSteps: true }).snapshot;
       const sc = M.sortedScenes(snap.scenes)[1];

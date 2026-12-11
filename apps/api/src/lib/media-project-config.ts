@@ -6,13 +6,13 @@ export type MediaProjectAspect = (typeof PROJECT_ASPECTS)[number];
 export type MediaProjectStatus = 'draft' | 'ready' | 'archived';
 export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 
+import { TEMPLATE_ALIASES } from './media-scene/templates';
+
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
-/** 목적(템플릿의 종류) → 템플릿 (PRD ML-009의 4종 + 빈 프로젝트) */
-export const TEMPLATES: Record<MediaPurpose, { slug: string; name: string }> = {
-  showcase: { slug: 'cinematic_reveal', name: 'Cinematic Reveal' },
-  build: { slug: 'satisfying_build', name: 'Satisfying Build' },
+/** 목적(템플릿의 종류) → 템플릿 (기본 템플릿 + 빈 프로젝트). 템플릿 통합(A)으로 Satisfying Build · Technical Showcase Light는 쇼케이스로 합쳤다 — 옛 slug는 currentTemplate */
+export const TEMPLATES: Record<'showcase' | 'instructions' | 'blank', { slug: string; name: string }> = {
+  showcase: { slug: 'cinematic_reveal', name: 'Cinematic Showcase' },
   instructions: { slug: 'instructions_promo_light', name: 'Instructions Promo Light' },
-  technical: { slug: 'technical_showcase_light', name: 'Technical Showcase Light' },
   blank: { slug: 'blank', name: 'Blank' },
 };
 /** 디렉터 레시피 템플릿 (영상 연출 3.2 — media-scene/director): 템플릿 화면의 "Use this template"으로 고른다 */
@@ -24,8 +24,18 @@ export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose,
 };
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
-export const templateOf = (slug: string) => {
-  const p = (Object.keys(TEMPLATES) as MediaPurpose[]).find((k) => TEMPLATES[k].slug === slug);
+/**
+ * 저장된 · 주소의 템플릿 slug(밑줄형 또는 하이픈형)를 지금 slug(밑줄형)로: 지운 템플릿은 옮겨 간 것 (별칭표는 media-scene TEMPLATE_ALIASES 한 곳).
+ * 그 밖의 것은 밑줄형으로만 바꾼다 — 모르는 slug인지는 templateOf · isTemplateSlug가 본다
+ */
+export const currentTemplate = (slug: string): string => {
+  const h = slug.replace(/_/g, '-');
+  return (Object.hasOwn(TEMPLATE_ALIASES, h) ? TEMPLATE_ALIASES[h as keyof typeof TEMPLATE_ALIASES] : h).replace(/-/g, '_');
+};
+/** 프로젝트 열의 slug → 템플릿 (옛 slug는 옮겨 간 템플릿 — 옛 프로젝트가 빈 프로젝트(Advanced)로 열리지 않게). 모르는 것은 blank */
+export const templateOf = (raw: string) => {
+  const slug = currentTemplate(raw);
+  const p = (Object.keys(TEMPLATES) as (keyof typeof TEMPLATES)[]).find((k) => TEMPLATES[k].slug === slug);
   if (p) return { purpose: p, ...TEMPLATES[p] };
   const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : null;
   return d ? { slug, ...d } : { purpose: 'blank' as const, ...TEMPLATES.blank };
@@ -122,7 +132,7 @@ export function convertSteps(stage: string | null, pct: number): { label: string
 }
 
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
-/** 만들 수 있는 템플릿 slug (기본 네 가지 · 빈 프로젝트 · 디렉터 레시피) */
+/** 만들 수 있는 템플릿 slug (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피 — 지금 slug만. 옛 slug는 currentTemplate로 먼저 바꾼다) */
 export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
 
 /** 이름: 앞뒤 공백 · 줄바꿈 · 제어 문자(NUL은 DB가 받지 않는다)를 정리하고 길이를 본다. 쓸 수 없으면 null */
@@ -162,9 +172,11 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
   if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
   const brandId = typeof r.brandId === 'string' ? r.brandId : null;
-  // template이 없고 옛 클라이언트의 purpose만 있으면 그 목적의 템플릿 (TEMPLATES는 옛 목적 맵 그대로 — 지울 때 함께)
-  const legacy = typeof r.purpose === 'string' && Object.hasOwn(TEMPLATES, r.purpose) ? TEMPLATES[r.purpose as MediaPurpose].slug : null;
-  const template = r.template == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(r.template) ? r.template : null;
+  // template이 없고 옛 클라이언트의 purpose만 있으면 그 목적의 템플릿 (지운 build · technical 목적은 쇼케이스 — 템플릿 통합 A)
+  const legacy = typeof r.purpose === 'string' ? (Object.hasOwn(TEMPLATES, r.purpose) ? TEMPLATES[r.purpose as keyof typeof TEMPLATES].slug : r.purpose === 'build' || r.purpose === 'technical' ? DEFAULT_TEMPLATE : null) : null;
+  // 옛 slug(지운 템플릿 — 옛 "Use template" 주소)는 옮겨 간 템플릿으로 만든다
+  const asked = typeof r.template === 'string' ? currentTemplate(r.template) : r.template;
+  const template = asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
   if (!template) return { error: 'That template isn’t available.' };
   return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId } };
 }

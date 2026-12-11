@@ -1,0 +1,20 @@
+/* Media Lab 템플릿 통합 A (설계 D11 TPL02 · TPL06): 옛 프로젝트 안내 · 쇼케이스 Build 묶음. moved-note.tsx · makeit.tsx가 불러온다.
+   모서리 12 · 간격 4의 배수 · 폰은 누르는 것 44px 이상 */
+
+/* ── 옛 프로젝트 안내 (모델 카드 아래 — 한 번만) */
+.lf-tm-note { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0 4px; padding: 12px; border-radius: 12px;
+  background: var(--color-bg-info-subtle, var(--ed-surface-2, var(--color-bg-surface-2))); color: var(--color-text-primary); }
+.lf-tm-note__icon { flex: none; margin-top: 2px; color: var(--color-text-info, var(--color-text-secondary)); }
+.lf-tm-note__body { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; flex: 1; }
+.lf-tm-note__t { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.lf-tm-note__p { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.lf-tm-note__x { flex: none; }
+
+/* ── 쇼케이스 Build 묶음: 스위치 · 길이 · 장면 나눔 한 줄 */
+.lf-tm-build { display: flex; flex-direction: column; gap: 12px; }
+.lf-tm-build__split { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.lf-tm-build hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--ed-line, var(--color-border-subtle)); }
+
+@media (max-width: 639px) {
+  .lf-tm-note .ult-btn, .lf-tm-note .ult-icon-btn, .lf-tm-note button { min-height: 44px; min-width: 44px; }
+}

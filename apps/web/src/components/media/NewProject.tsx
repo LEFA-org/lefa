@@ -11,7 +11,7 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, currentTemplate, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
@@ -59,7 +59,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   const [model, setModel] = useState<File | null>(null); const [modelError, setModelError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿으로 만든다. 모르는 slug면 서버의 기본 템플릿 (blank도 이 주소로만 — 화면에서 고르는 곳은 편집기 갤러리의 Blank 카드)
-  const urlTemplate = (sp.get('template') ?? '').replace(/-/g, '_');
+  const urlTemplate = currentTemplate(sp.get('template') ?? ''); // 지운 템플릿의 옛 주소는 옮겨 간 템플릿으로 (템플릿 통합 A)
   const template = isTemplateSlug(urlTemplate) ? urlTemplate : null;
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);

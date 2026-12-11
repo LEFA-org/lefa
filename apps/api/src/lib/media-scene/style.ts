@@ -12,7 +12,7 @@ import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { SLOT_STYLE, endingFrames, findTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
+import { SLOT_STYLE, endingFrames, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { safeZoneRect } from './text';
 import { boxLines, clampBoxOnScreen, lineHeightFrac } from './text-edit';
@@ -43,7 +43,7 @@ type Rules = {
   moodWeight: number; lastDissolveS: number | null;
 };
 /** 템플릿에서 분위기 장면(모델이 움직이는 조립 · 분해 장면)의 순번 — 나머지는 정보 장면 */
-const MOOD_SCENES: Record<MediaTemplateSlug, number[]> = {
+const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'cinematic-reveal': [1], 'satisfying-build': [1], 'instructions-promo-light': [], 'technical-showcase-light': [1],
   // 디렉터 템플릿: 모델이 움직이는 장면은 조립 미리보기의 단계 장면뿐 (나머지는 전부 정보 장면)
   'hero-reveal': [], 'detail-shorts': [], 'gallery-walk': [], 'assembly-preview': [1, 2, 3],
@@ -54,7 +54,7 @@ const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
 function rulesOf(s: Pick<ProjectSnapshot, 'templateSlug'>, slug: StyleSlug | null): Rules {
   if (slug) { const c = STYLE_CONFIG.styles[slug]; return { ...c, lighting: { ...c.lighting } }; }
   return {
-    background: findTemplate(s.templateSlug ?? '')?.background ?? BLANK_BACKGROUND, lighting: { ...DEFAULT_LIGHTING }, text: SLOT_STYLE,
+    background: sourceTemplate(s.templateSlug)?.background ?? BLANK_BACKGROUND, lighting: { ...DEFAULT_LIGHTING }, text: SLOT_STYLE,
     camera: { orbit: 1, push: 1, elevationDeg: 0, fill: DIRECTION_CONFIG.fill.target }, moodWeight: 1, lastDissolveS: null,
   };
 }
@@ -95,7 +95,7 @@ const titleTextOf = (s: ProjectSnapshot, c: Clip) => (c.text?.binding === 'title
 /** 장면마다 보이는 글자가 있는지 (템플릿이 장면 길이를 정할 때와 같은 판단 — 짧은 영상의 글자 장면 최소 길이) */
 const textScenes = (s: ProjectSnapshot) => sortedScenes(s.scenes).map((sc) => sceneTextBoxes(s, sc, null).length > 0);
 function baseFrames(s: ProjectSnapshot, info: boolean[]): number[] | null {
-  const t = findTemplate(s.templateSlug ?? '');
+  const t = sourceTemplate(s.templateSlug); // 이 스냅샷을 만든 템플릿 그대로 (옛 slug면 지운 템플릿)
   if (!t || s.scenes.length !== t.scenes.length) return null;
   const out = sceneFrames(t, s.durationFrames / s.fps, s.fps, info);
   return out.reduce((a, b) => a + b, 0) === s.durationFrames ? out : null;
@@ -139,7 +139,7 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
   let timed = s;
   const info = textScenes(s); const base = baseFrames(s, info); const scenes0 = sortedScenes(s.scenes);
   if (base) {
-    const mood = MOOD_SCENES[s.templateSlug as MediaTemplateSlug] ?? [];
+    const mood = (s.templateSlug && Object.hasOwn(MOOD_SCENES, s.templateSlug) ? MOOD_SCENES[s.templateSlug as MediaTemplateSlug] : null) ?? [];
     const want = rhythmFrames(base, mood, cur.moodWeight, s.fps, info);
     const untouched = scenes0.every((sc, i) => Math.abs(sc.durationFrames - want[i]!) <= STYLE_CONFIG.lengthToleranceFrames);
     const to = rhythmFrames(base, mood, next.moodWeight, s.fps, info);
@@ -245,13 +245,14 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   const r = previewTemplateSwitch(from, slug, o);
   // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
   let snapshot: ProjectSnapshot = { ...r.snapshot };
-  const { shots, poi, visualBuild } = r.snapshot.direction ?? {};
-  if (from.direction || shots || poi || visualBuild !== undefined) {
+  const { shots, poi, visualBuild, buildFirst } = r.snapshot.direction ?? {};
+  if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined) {
     const dir: NonNullable<ProjectSnapshot['direction']> = { frontYawDeg: from.direction?.frontYawDeg ?? null };
     if (from.direction?.style !== undefined) dir.style = from.direction.style;
     if (shots) dir.shots = shots;
     if (poi) dir.poi = poi;
     if (visualBuild !== undefined) dir.visualBuild = visualBuild;
+    if (buildFirst !== undefined) dir.buildFirst = buildFirst;
     snapshot.direction = dir;
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }
