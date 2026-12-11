@@ -282,7 +282,7 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
       const frames = [Math.round(last * 0.1), Math.round(last * 0.85)];
       const cells = [];
       for (const [slug, name] of [['none', 'None (template)'], ...STYLES]) {
-        (await group(p)).locator(`[data-style="${slug}"]`).click();
+        await (await group(p)).locator(`button[data-style="${slug}"]`).click();
         await styleIs(p, slug);
         for (const [k, f] of frames.entries()) {
           await scrub.fill(String(f));
