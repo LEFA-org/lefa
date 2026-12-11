@@ -14,7 +14,7 @@ export const mediaW3h: Catalog = {
   'This part': 'このパーツ',
   // Model パネル
   'Hide, see through, label': '隠す · 透かす · ラベル',
-  'For one part, choose Select above the preview and click it. Here you start with a sub-model or a build step.': 'パーツ1つだけなら、プレビュー上の「選択」を押してそのパーツをクリックしてください。ここではサブモデルか組み立てステップから始めます。',
+  'For one part, choose Select above the preview and click it. Here you start with a sub-model or a build step.': 'パーツ1つだけなら、プレビュー上の「選択」を押してそのパーツをクリックしてください。ここではサブモデルか組み立て手順から始めます。',
   'Hide parts': 'パーツを隠す', 'Add a label': 'ラベルを追加', 'Choose parts': 'パーツを選んでください',
   'To hide one part, choose Select above the preview and click the part.': 'パーツ1つを隠すには、プレビュー上の「選択」を押してそのパーツをクリックしてください。',
   'To label one part, choose Select above the preview and click the part.': 'パーツ1つにラベルを付けるには、プレビュー上の「選択」を押してそのパーツをクリックしてください。',

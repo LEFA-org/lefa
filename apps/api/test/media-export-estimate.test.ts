@@ -13,13 +13,21 @@ describe('export estimate', () => {
     expect(e.sizeMB).toBeLessThan(100);
   });
 
-  it('size follows the measured MP4s: 0.11 bits a pixel, which fits the 17 ~ 19 MB big-model samples and the 7.5 MB 720p one (simple scenes come out smaller, down to 5.5 MB)', () => {
-    expect(ESTIMATE_HEURISTIC.bitsPerPixel).toBe(0.11);
-    // 600 프레임 × 1080 × 1920 × 0.11 비트 = 17.1 MB — 측정한 샘플 여섯: 5.5 ~ 19.4 MB
-    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' }).sizeMB).toBe(17);
-    // 720p 9:16 20초: 600 × 720 × 1280 × 0.11 비트 = 7.6 MB — 측정 7.5 MB
-    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '720p' }).sizeMB).toBe(8);
-    // 측정: 9:16 · 1:1 · 16:9를 720p · 1080p로 10초 = 2.0 ~ 7.6 MB. 어림은 그 언저리(조금 넉넉히)
+  it('size = duration x the exporter\'s target bitrate x fill, so it follows the project instead of one fixed number', () => {
+    const B = ESTIMATE_HEURISTIC.bitrate;
+    // 내보내기(QUALITY_HIGH, H.264)의 목표 비트레이트: 1080p 9:16 6.1 Mbps · 720p 9:16 2.8 Mbps — 샘플 MP4 (~/Downloads/lefa-media-samples): 1080p 13.1 · 13.1 · 5.5 MB, 720p 7.5 MB (20초)
+    expect(B.qualityFactor).toBeCloseTo(0.3 * Math.exp(2.5538 * 0.75), 3);
+    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p' }).sizeMB).toBe(13);
+    expect(estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '720p' }).sizeMB).toBe(6);
+    // 길이 · 화질 · 비율 · fps(같은 프레임 수면 길이가 달라진다)를 따른다
+    const mb = (o: Partial<Parameters<typeof estimateExport>[0]>) => estimateExport({ aspect: '9:16', durationFrames: 600, fps: 30, quality: '1080p', ...o }).sizeMB;
+    expect(mb({ durationFrames: 300 })).toBe(6);
+    expect(mb({ aspect: '16:9' })).toBe(mb({}));
+    expect(mb({ aspect: '1:1' })).toBeLessThan(mb({}));
+    expect(mb({ fps: 24 })).toBeGreaterThan(mb({}));
+    // 20 MB부터는 5 MB 단위로 둥글게
+    expect(mb({ durationFrames: 1800 }) % 5).toBe(0);
+    // 측정: 9:16 · 1:1 · 16:9를 720p · 1080p로 10초 = 2.0 ~ 7.6 MB
     for (const aspect of ['9:16', '1:1', '16:9'] as const) for (const quality of EXPORT_QUALITIES) {
       const m = estimateExport({ aspect, durationFrames: 300, fps: 30, quality }).sizeMB;
       expect(m).toBeGreaterThanOrEqual(2); expect(m).toBeLessThanOrEqual(9);

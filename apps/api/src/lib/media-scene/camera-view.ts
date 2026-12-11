@@ -11,6 +11,9 @@ export const FULL_FRAME: Box = { x: 0, y: 0, w: 1, h: 1 };
 const centerOf = (b: Box) => [b.x + b.w / 2, b.y + b.h / 2] as const;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
+/** 카메라 높이(도)를 바닥 높이 ~ 최대 사이로 (CAMERA_VIEW_CONFIG.height). 예전 프로젝트에 남은 바닥 밑 값(−8° 등)도 읽을 때 이 안으로 당긴다 */
+export const clampHeightDeg = (deg: number): number => clamp(deg, CAMERA_VIEW_CONFIG.height.min, CAMERA_VIEW_CONFIG.height.max);
+
 /** 자세의 방위각 · 고도 (도, 바라보는 점에서 카메라 쪽) · 거리 */
 export function poseAngles(p: CameraPose): { az: number; el: number; dist: number } {
   const d = sub(p.position, p.target); const l = length(d);
@@ -39,7 +42,7 @@ export function readView(p: CameraPose, fit: Bounds, aspect: MediaAspect, front:
  * 맞출 것이 화면에 들어갈 크기면 가장자리 밖으로 나가지 않게 가운데를 안으로 당긴다 (Fill the frame · 옮기기가 모델을 자르지 않게)
  */
 export function viewPose(v: CameraView, fit: Bounds, aspect: MediaAspect, front: number, fov: number, region: Box): CameraPose {
-  const dir = viewDir(front + v.angleDeg, v.heightDeg);
+  const dir = viewDir(front + v.angleDeg, clampHeightDeg(v.heightDeg));
   const size = clamp(v.size, 0.01, 10);
   const [rx, ry] = centerOf(region);
   let cx = rx + (v.pan?.[0] ?? 0), cy = ry + (v.pan?.[1] ?? 0);

@@ -31,6 +31,7 @@ export const mediaCameraView: Catalog = {
   'Auto frames the model for you. Click a view, or drag the preview, to place the camera yourself.':
     '自動でモデルがよく見えるように合わせます。自分で決めるには、視点の画像をクリックするか、プレビューをドラッグしてください。',
   'Edit the {view}': '{view}を編集',
+  'The model reaches outside the Reels safe area. This is only a guide.': 'モデルがリールのセーフゾーンの外まではみ出しています。目安としてお知らせしているだけです。',
   'Model looks small?': 'モデルが小さく見えますか?',
   'Make it bigger': '大きくする',
   'Fills {w}% of the width and {h}% of the height.': '画面の横幅の{w}%、高さの{h}%を占めています。',

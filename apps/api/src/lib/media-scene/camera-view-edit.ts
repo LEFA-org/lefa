@@ -4,12 +4,12 @@ import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONF
 import { cameraAt, clipPlanes, fitToBox, viewDir } from './camera';
 import { pathOf, spotStatus, steerTrack, type CameraPathProblem } from './camera-path';
 import type { CameraPath, CameraView } from './camera-path-data';
-import { fillFrameSize, occupancy, readView, viewPose } from './camera-view';
+import { clampHeightDeg, fillFrameSize, occupancy, readView, viewPose } from './camera-view';
 import { heroAzimuth, normalizeYaw } from './direction';
 import { detailSlots, focusOptions, groupKey, type ModelFacts } from './director';
 import { cameraFraming, sceneCameraKeys, steeredScene, viewFit, type FrameState } from './evaluate';
 import { updateScene, type OpResult } from './ops';
-import { safeZoneRect } from './text';
+import { safeZoneEdges, safeZoneRect } from './text';
 import { sortedScenes, type Bounds, type Box, type CameraFocus, type CameraPose, type ProjectSnapshot, type Scene } from './schema';
 
 export const CAMERA_VIEW_SIDES = ['start', 'end'] as const;
@@ -24,6 +24,8 @@ export type ViewRead = {
   /** spot = 디테일 칸 번호 (0부터 — 이름이 없을 때 "Detail {n}"), 칸에 없으면 null */
   detail: { key: string; name: string | null; spot: number | null } | null;
   inside: boolean;
+  /** 9:16에서 모델 전체(디테일이 아닌) 시점의 상자가 안전영역을 CAMERA_VIEW_CONFIG.outsideSafeTolerance보다 더 넘는다 — 안내만 */
+  outsideSafe: boolean;
 };
 /** 컷 하나: auto = 둘 다 Auto, custom = 하나라도 사람이 정했다, error = 정한 것을 쓰지 못해 Auto로 돈다(problem), keyframes = Fine-tune 키프레임이 이긴다 (Quick은 건드리지 않는다) */
 export type CameraCutState = {
@@ -32,6 +34,8 @@ export type CameraCutState = {
   start: ViewRead; end: ViewRead;
   /** "Model looks small?": 시작 시점의 모델 전체가 가로 · 세로 모두 smallHint보다 작다 (디테일 시점이면 false) */
   small: boolean;
+  /** "The model reaches outside the Reels safe area": 시작 · 끝 시점 중 하나가 outsideSafe (9:16 · 안내만) */
+  outsideSafe: boolean;
   /**
    * Needs a look을 고칠 쪽: 문제를 만든 사람의 값이 있는 시점 (예전 From = 시작, To = 끝). null = 한쪽 탓이 아니다 (두 시점 사이 움직임이 모델을 지나간다 — 화면은 한쪽을 바꾸거나 Auto로 되돌리라고 안내).
    * errorSpot = 꺼졌거나 사라진 디테일 칸의 묶음 열쇠 (groupKey — "Turn … on"이 그 칸을 찾는다)
@@ -63,7 +67,7 @@ const spotName = (s: ProjectSnapshot, targetIds: readonly string[]) => detailSlo
 /** 지금 그쪽 시점의 값 — 사람이 정했으면 그것, 아니면 Auto가 실제로 쓰는 자세에서 읽은 값 (편집을 시작할 때 이 값에서 출발한다) */
 export function viewNow(s: ProjectSnapshot, sceneId: string, side: CameraViewSide, bounds: Bounds): CameraView | null {
   const sc = sceneOf(s, sceneId); if (!sc) return null;
-  const stored = pathOf(sc)?.[side]; if (stored) return stored;
+  const stored = pathOf(sc)?.[side]; if (stored) return clampHeightDeg(stored.heightDeg) === stored.heightDeg ? stored : { ...stored, heightDeg: clampHeightDeg(stored.heightDeg) };
   const c = context(s, sc, bounds);
   const pose = cameraAt(c.used, side === 'start' ? 0 : c.last); if (!pose) return null;
   const focus = c.focus;
@@ -109,8 +113,10 @@ function read(s: ProjectSnapshot, sc: Scene, side: CameraViewSide, bounds: Bound
   const pose = custom ? viewPose(v, viewFit(v, bounds), s.aspect, frontOf(s), c.fov, c.region) : cameraAt(c.used, side === 'start' ? 0 : c.last)!;
   const o = occupancy(pose, viewFit(v, bounds), s.aspect);
   const inside = insideBox(pose.position, bounds);
+  const t = CAMERA_VIEW_CONFIG.outsideSafeTolerance;
+  const outsideSafe = s.aspect === '9:16' && !v.detail && !!o && safeZoneEdges(s.aspect, { x: o.box.x + t, y: o.box.y + t, w: o.box.w - 2 * t, h: o.box.h - 2 * t }).length > 0;
   return {
-    custom, angleDeg: v.angleDeg, heightDeg: v.heightDeg, size: v.size, pan: v.pan ?? [0, 0], fillW: o?.w ?? 0, fillH: o?.h ?? 0, inside,
+    custom, angleDeg: v.angleDeg, heightDeg: v.heightDeg, size: v.size, pan: v.pan ?? [0, 0], fillW: o?.w ?? 0, fillH: o?.h ?? 0, inside, outsideSafe,
     detail: v.detail ? { key: groupKey(v.detail.focus.targetIds), name: v.detail.name ?? spotName(s, v.detail.focus.targetIds), spot: spotIndex(s, v.detail.focus.targetIds) } : null,
   };
 }
@@ -129,7 +135,7 @@ export function cameraCutState(s: ProjectSnapshot, sceneId: string, bounds: Boun
   const state: CameraCutState['state'] = keyframes ? 'keyframes' : problem ? 'error' : startCustom || endCustom ? 'custom' : 'auto';
   const H = CAMERA_VIEW_CONFIG.smallHint;
   const fix = problem && path ? problemSide(s, sc, path, problem, bounds) : { side: null, spot: null };
-  return { sceneId, n, name: sc.name, startFrame: sc.startFrame, durationFrames: sc.durationFrames, state, problem, start, end, small: !start.detail && start.fillW < H && start.fillH < H, errorSide: fix.side, errorSpot: fix.spot };
+  return { sceneId, n, name: sc.name, startFrame: sc.startFrame, durationFrames: sc.durationFrames, state, problem, start, end, small: !start.detail && start.fillW < H && start.fillH < H, outsideSafe: start.outsideSafe || end.outsideSafe, errorSide: fix.side, errorSpot: fix.spot };
 }
 
 /** 카메라가 모델 상자 안인지 — evaluate의 점검(cameraPathProblem · viewProblem)과 같은 여유(CAMERA_PATH_CONFIG.insideGapMm) */
@@ -244,7 +250,7 @@ export function viewSizeFor(s: ProjectSnapshot, sceneId: string, side: CameraVie
   if (which === 'fill') return round(outside(full), 1000);
   if (which !== 'fit') return round(outside(Math.min(CAMERA_VIEW_CONFIG.sizes[which], full)), 1000);
   const fill = v.detail ? DIRECTOR_CONFIG.focus.fill : sc.cameraTrack.options.fill ?? DIRECTION_CONFIG.fill.target;
-  const r = fitToBox(fit, viewDir(front + v.angleDeg, v.heightDeg), c.fov, s.aspect, { fill, region: c.region, reference: c.reference });
+  const r = fitToBox(fit, viewDir(front + v.angleDeg, clampHeightDeg(v.heightDeg)), c.fov, s.aspect, { fill, region: c.region, reference: c.reference });
   return round(r.box.w, 1000);
 }
 

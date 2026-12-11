@@ -105,6 +105,8 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
   const cuts = cameraCuts(s);
   const [picked, setPicked] = useState<string | null>(null);
+  // 안전영역 안내를 닫은 컷 (안내만 — 닫아도 구도는 그대로)
+  const [guideOff, setGuideOff] = useState<Record<string, true>>({});
   const headId = `${uid}-head`;
   const at = sortedScenes(s.scenes).find((x) => frame >= x.startFrame && frame < x.startFrame + x.durationFrames);
   const cut = cuts.find((c) => c.sceneId === picked) ?? cuts.find((c) => c.sceneId === at?.id) ?? cuts[0] ?? null;
@@ -212,6 +214,14 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
             <Button size={phone ? 'lg' : 'sm'} variant="ghost" leadingIcon={<ZoomIn size={16} />} onClick={makeBigger} data-testid="camera-bigger">{t('Make it bigger')}</Button>
           </div>
           <span className="lf-caption">{t('Fills {w}% of the width and {h}% of the height.', { w: pct(st.start.fillW), h: pct(st.start.fillH) })}{tallFirst && st.start.fillH < H ? ` ${t('A tall model hits the height limit first, so Fill the frame grows it until its top and bottom reach the margin.')}` : ''}</span>
+        </div>
+      )}
+      {st.outsideSafe && !locked && !err && !guideOff[st.sceneId] && (
+        <div className="lf-mcv__small" data-testid="camera-safe-guide">
+          <div className="lf-mcv__smallbar">
+            <span className="lf-row" style={{ gap: 8 }}><Scan size={16} aria-hidden />{t('The model reaches outside the Reels safe area. This is only a guide.')}</span>
+            <IconButton variant="ghost" size={phone ? 'lg' : 'sm'} aria-label={t('Close')} icon={<X size={16} />} onClick={() => setGuideOff((g) => ({ ...g, [st.sceneId]: true }))} data-testid="camera-safe-guide-close" />
+          </div>
         </div>
       )}
       {cuts.length > 1 && (

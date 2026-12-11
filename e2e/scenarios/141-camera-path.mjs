@@ -73,6 +73,16 @@ export default {
     expect((await panel(p).getByTestId('camera-start-line').innerText()).startsWith('Auto'), `start view line: ${await panel(p).getByTestId('camera-start-line').innerText()}`);
     expect((await panel(p).getByTestId('camera-end-line').innerText()).startsWith('Auto'), `end view line: ${await panel(p).getByTestId('camera-end-line').innerText()}`);
     expect(await panel(p).getByTestId('camera-reset').isDisabled(), 'Reset to auto is not dimmed while Auto');
+    // 2b. 9:16에서 모델이 안전영역을 넘는 컷(2번 Silhouette)은 안내만 뜬다 — 닫을 수 있고, 구도는 그대로 (Reset 흐림 · Auto 배지 그대로)
+    const safeGuide = panel(p).getByTestId('camera-safe-guide');
+    await cuts.first().click(); expect(await safeGuide.count() === 0, 'the safe-area guide shows on a cut inside the safe zone');
+    await cuts.nth(1).click(); await safeGuide.waitFor();
+    expect((await safeGuide.innerText()).includes('This is only a guide'), `guide text: ${await safeGuide.innerText()}`);
+    expect((await badge(p).innerText()).trim() === 'Auto' && await panel(p).getByTestId('camera-reset').isDisabled(), 'the safe-area guide changed the camera state');
+    await safeGuide.getByTestId('camera-safe-guide-close').click();
+    expect(await safeGuide.count() === 0, 'the safe-area guide did not close');
+    await cuts.first().click(); await cuts.nth(1).click();
+    expect(await safeGuide.count() === 0, 'a closed guide came back when the cut was picked again');
     const yOf = async (loc) => (await loc.boundingBox())?.y ?? -1;
     const details = p.getByTestId('mi-details');
     const ys = [await yOf(p.getByTestId('mi-tour')), await yOf(panel(p)), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
@@ -227,8 +237,10 @@ export default {
     }, f2 + Math.round(sec2 * 30 * 0.75));
     const at2 = Number(await preview(p).getAttribute('data-frame'));
     expect(at2 - f2 >= (sec2 * 30) / 2, `the playhead is not in the second half of cut 2 (frame ${at2}, cut starts ${f2}, ${sec2} s)`);
-    await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5); await p.mouse.down();
-    for (let i = 1; i <= 6; i++) { await p.mouse.move(box.x + box.width * 0.5 + i * 10, box.y + box.height * 0.5); await p.waitForTimeout(20); }
+    // 칸이 그 사이 바뀌어 미리보기 자리가 움직였을 수 있어 (안전영역 안내가 칸 높이를 바꾼다) 다시 잰다
+    const box2 = await preview(p).boundingBox();
+    await p.mouse.move(box2.x + box2.width * 0.5, box2.y + box2.height * 0.5); await p.mouse.down();
+    for (let i = 1; i <= 6; i++) { await p.mouse.move(box2.x + box2.width * 0.5 + i * 10, box2.y + box2.height * 0.5); await p.waitForTimeout(20); }
     await p.mouse.up();
     await editor(p).waitFor();
     const side = await p.getByTestId('camera-stage').getAttribute('data-side');
