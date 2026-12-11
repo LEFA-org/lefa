@@ -30,7 +30,8 @@ export default {
     /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
     const unfold = async (page, id) => {
       const g = page.locator(`[data-testid="mi-${id}"]`);
-      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+      const head = g.getByTestId(`mi-${id}-toggle`); // Words 안에는 Closing line의 접는 머리(mi-closing-toggle)도 있다
+      if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
       return g;
     };
 

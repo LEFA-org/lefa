@@ -39,7 +39,7 @@ export function migrateLegacyZone(s: ProjectSnapshot): ProjectSnapshot {
   const moveTo = (b: Box, dy: number): Box => ({ x: cur.x, w: cur.w, y: b.y + dy, h: b.h });
   const place = (c: Clip, brand: boolean): Clip => {
     const b = c.box;
-    if (!b || c.locked || c.targetIds.length || !near(b.x, old.x) || (!brand && !fullWidth(b))) return c;
+    if (!b || c.locked || c.moved || c.targetIds.length || !near(b.x, old.x) || (!brand && !fullWidth(b))) return c;
     if (brand) return b.y > old.y - EPS ? { ...c, box: { ...b, x: cur.x, y: b.y + dTop } } : c;
     if (near(b.y, old.y)) return { ...c, box: moveTo(b, dTop) };
     if (bottoms.some((x) => near(b.y + b.h, x))) return { ...c, box: moveTo(b, dBottom) };

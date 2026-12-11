@@ -37,10 +37,14 @@ describe('text boxes stay inside the safe zone', () => {
     const t = placeBox('9:16', { w: 0.3, h: 0.05 }, 'top-left'); close(t.x, z.x); close(t.y, z.y);
   });
 
-  it('dragging past an edge stops at the safe zone; a box wider than the zone shrinks to fit', () => {
+  // 슬라이스 TM: 안전영역은 안내일 뿐 — 끌어 옮기기는 안전영역 밖도 되고, 화면 밖으로 사라지지만 않는다 (상자의 keepOnScreen만큼은 화면 안)
+  it('dragging past an edge leaves the safe zone but keeps part of the box on screen; a box wider than the zone shrinks to fit when clamped', () => {
     const z = safeZoneRect('9:16'); const b = textBox('9:16', 40, 1, 'middle-center');
-    const far = moveTextBox('9:16', b, 5, -3);
-    expect(safeZoneEdges('9:16', far)).toEqual([]); close(far.x + far.w, z.x + z.w); close(far.y, z.y);
+    const far = moveTextBox('9:16', b, 5, -3); const k = TEXT_EDIT_CONFIG.keepOnScreen;
+    expect(safeZoneEdges('9:16', far)).toEqual(['top', 'right']); close(far.x, 1 - b.w * k); close(far.y, -b.h * (1 - k));
+    const low = moveTextBox('9:16', b, z.x, 0.9); close(low.y, 0.9); expect(safeZoneEdges('9:16', low)).toEqual(['bottom']);
+    // 밖에 둔 글자의 크기를 바꿔도 안으로 끌려 들어오지 않는다
+    close(resizeTextBox('9:16', low, 40, 80).y, 0.9);
     const wide = clampToSafe('9:16', { x: -1, y: 0.5, w: 3, h: 0.01 });
     close(wide.w, z.w); close(wide.x, z.x);
     expect(boxPlace('9:16', moveTextBox('9:16', b, b.x + 0.01, b.y))).toBeNull();

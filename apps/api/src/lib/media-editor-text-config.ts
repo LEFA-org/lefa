@@ -40,6 +40,8 @@ export const TEXT_EDIT_CONFIG = {
   size: { min: 16, max: 200 },
   /** 위치 숫자 칸 · 화살표 키가 한 번에 옮기는 양 (화면에 대한 %) — Shift면 5배 */
   nudgePct: 1,
+  /** 끌어 옮긴 글자 상자가 화면 안에 남겨야 하는 몫 (상자 폭 · 높이에 대한 비율) — 안전영역 밖은 되지만 화면 밖으로 사라지지는 않게. TBD */
+  keepOnScreen: 0.25,
 } as const;
 
 export const AUDIO_EDIT_CONFIG = {

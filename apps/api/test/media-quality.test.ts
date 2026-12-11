@@ -305,7 +305,8 @@ describe('score', () => {
   });
   it('the score never changes what blocks an export', () => {
     const s = oneScene('9:16', [text('t1', { box: { x: 0.02, y: 0.9, w: 0.5, h: 0.05 }, durationFrames: 10, textStyle: { size: 20, weight: 700, color: '#eeeeee', align: 'left' } })]);
-    const q = check(s); expect(q.score.points).toBeLessThan(100); expect(q.items.some((x) => x.severity === 'rework')).toBe(true);
+    // 안전영역 밖 글자는 권하는 것(advice — 슬라이스 TM: 안내일 뿐)이고 점수만 깎인다
+    const q = check(s); expect(q.score.points).toBeLessThan(100); expect(q.items.find((x) => x.rule === 'text_safe_zone')?.severity).toBe('advice');
     const r = runExportChecks(checkInput(s, { aspect: '9:16', requested: { format: 'png', quality: '1080p', fps: 30 }, assets: [{ id: 'model', kind: 'model', name: 'Car', status: 'ready' }], model: null, rightsConfirmed: false, capability: null, usage: null }));
     expect(r.canStart).toBe(true);
   });

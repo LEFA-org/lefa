@@ -55,7 +55,8 @@ export function applyOp(s: ProjectSnapshot, op: EditorOp): OpOutcome {
     case 'update-clip': return updateClip(s, op.clipId, op.patch);
     case 'update-clip-in': {
       if (op.aspect === s.aspect || !op.patch.box) return updateClip(s, op.clipId, op.patch);
-      const { box, ...rest } = op.patch;
+      // 다른 비율을 보며 옮긴 자리는 그 비율의 따로 둔 자리 — 프로젝트 비율 쪽 클립에 옮긴 표시(moved)를 붙이지 않는다 (그 비율의 자리는 그대로 템플릿 · 스타일을 따른다)
+      const { box, moved: _moved, ...rest } = op.patch; void _moved;
       const r = Object.keys(rest).length ? updateClip(s, op.clipId, rest) : { ok: true as const, snapshot: s };
       return r.ok ? setAspectBox(r.snapshot, op.clipId, op.aspect, box) : r;
     }
