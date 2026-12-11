@@ -79,7 +79,7 @@ export default {
     await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
     // 더한 장면이 골라져 있고, 길이를 줄인다 (장면마다 0.5 s — D5의 길이 칩이 아닌 Inspector)
     const inspector = p.locator('.lf-mle-inspector').getByTestId('panel-scene');
-    await lane.getByRole('option').last().click();
+    await lane.getByRole('option', { name: /Scene 4/ }).click(); // 고른 장면 뒤에 들어간다 (끝이 아닐 수 있다)
     await inspector.getByLabel('Length').selectOption('5');
     await p.waitForFunction(() => document.querySelector('.lf-mle-transport__time')?.textContent.includes('/ 0:25'), null, { timeout: 15000 });
     await saved(p);

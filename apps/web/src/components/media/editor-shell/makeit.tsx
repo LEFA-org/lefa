@@ -214,7 +214,7 @@ function LookBody({ sh }: { sh: Shell; id: string }) {
   return (
     <div className="lf-mi-look">
       <span className="lf-mi-rowhead" id={styleId}>
-        <span className="lf-mi-label">{t('Style')}</span>
+        <span className="lf-mi-label">{t.ctx('Style', 'video')}</span>
         <span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span>
       </span>
       <StylePicker snapshot={s} suggested={suggested} onPick={style.pick} labelledBy={styleId} />
