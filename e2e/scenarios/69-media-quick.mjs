@@ -30,7 +30,7 @@ export default {
     /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
     const unfold = async (page, id) => {
       const g = page.locator(`[data-testid="mi-${id}"]`);
-      const head = g.getByTestId(`mi-${id}-toggle`); // Words 안에는 Closing line의 접는 머리(mi-closing-toggle)도 있다
+      const head = g.getByTestId(`mi-${id}-toggle`); 
       if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
       return g;
     };
@@ -94,7 +94,7 @@ export default {
     // 5. 템플릿 바꾸기 (결정 1): 묻지 않고 바로 적용 — 되돌리기 토스트는 템플릿 이름만 (템플릿 통합 S0 — 남은 것 · 바뀐 것 요약은 뺐다)
     const shotBefore = await preview(p).screenshot();
     await p.getByTestId('tpl-card-instructions-promo-light').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' });
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
     await toast.waitFor();
     const said = await toast.innerText();
     expect(!/Kept:|Changed:/.test(said) && /Undo/.test(said), `the toast says more than the template name: ${said}`);
@@ -124,10 +124,10 @@ export default {
     await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="sky"]')).waitFor();
     await saved(p);
     await p.getByTestId('tpl-card-instructions-promo-light').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' }).waitFor();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).waitFor();
     await preview(p).and(p.locator('[data-template="instructions-promo-light"][data-background="sky"]')).waitFor();
     await saved(p);
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' }).getByRole('button', { name: 'Undo' }).click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="sky"]')).waitFor();
     expect((await story(p)).includes('Opening'), 'undo did not bring the scenes back after the second switch');
     await unfold(p, 'words');

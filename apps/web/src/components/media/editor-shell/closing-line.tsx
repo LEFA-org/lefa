@@ -43,7 +43,9 @@ export function ClosingLine({ sh }: { sh: Shell }) {
   useEffect(() => {
     if (!sh.closingAsk) return;
     sh.setClosingAsk(false);
-    box.current?.scrollIntoView({ block: 'center' }); box.current?.focus({ preventScroll: true });
+    // 폰은 방금 열린 Words 시트가 처음 포커스를 가져간 뒤에 (시트의 포커스 잡기는 이 칸의 효과보다 늦다)
+    // 내리기(setClosingAsk(false))가 이 효과를 다시 부르므로 정리 함수로 지우지 않는다 — 칸이 사라졌으면 ?.가 아무것도 하지 않는다
+    window.setTimeout(() => { box.current?.scrollIntoView({ block: 'center' }); box.current?.focus({ preventScroll: true }); }, 60);
   }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const message = (() => {
@@ -90,7 +92,7 @@ export function ClosingLine({ sh }: { sh: Shell }) {
   if (link === 'added') {
     linkRow = (
       <div className="lf-mi-closing__use">
-        <Tag color="success" data-testid="mi-closing-link-added"><CircleCheck size={14} aria-hidden /> {t('Link added')}</Tag>
+        <Tag color="success" dot data-testid="mi-closing-link-added">{t('Link added')}</Tag>
         <button type="button" className="lf-mi-closing__btn" data-testid="mi-closing-link-remove" onClick={() => edit((x) => removeInstructionsLink(x, line), undefined, reveal)}>
           <Unlink size={16} aria-hidden />{t('Remove the link')}
         </button>
@@ -101,7 +103,7 @@ export function ClosingLine({ sh }: { sh: Shell }) {
     linkRow = (
       <div className="lf-stack" style={{ gap: 4 }}>
         <div className="lf-mi-closing__use">
-          <button type="button" className="lf-mi-closing__btn lf-mi-link__add" disabled={off} aria-describedby={off && state !== 'empty' ? `${id}-why` : `${id}-adds`} data-testid="mi-closing-link" onClick={addLink}>
+          <button type="button" className="lf-mi-closing__btn lf-mi-link__add" disabled={off} aria-describedby={!off ? `${id}-adds` : state === 'empty' ? `${id}-msg` : `${id}-why`} data-testid="mi-closing-link" onClick={addLink}>
             <Link2 size={16} aria-hidden />{t('Add my instructions link')}
           </button>
         </div>

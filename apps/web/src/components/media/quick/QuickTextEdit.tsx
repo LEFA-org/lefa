@@ -92,10 +92,12 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
   const MIN_TARGET = 44; // 누르는 곳은 44px 이상 (선택 테두리는 글자 상자 그대로 — --lf-mtm-h)
   // 도구 줄: 고른 글자 위 (위가 좁으면 아래), 가로는 미리보기 안
   const closing = !!picked && s.tracks.some((tr) => tr.id === CTA_TRACK && tr.clips.some((c) => c.id === picked.clipId));
-  // 끝 글 도구 줄의 이름표는 미리보기가 넓을 때만 (폰 미리보기는 좁다)
-  const named = closing && box.width >= 360;
+  // 끝 글 도구 줄의 위로 · 아래로 · 이름표는 미리보기 폭에 들어갈 때만 — 폰 미리보기는 좁아서 위로 · 아래로는 Words 시트의 그 칸 아래에 있다 (TPLM03)
+  const base = 104 + (closing && onEditClosing ? 48 : 0);
+  const roomy = closing && box.width >= base + 96;
+  const named = roomy && box.width >= base + 96 + 96;
   const bar = picked?.box ? (() => {
-    const b = picked.box; const h = 52; const w = 104 + (closing ? 48 * (onEditClosing ? 3 : 2) : 0) + (named ? 96 : 0);
+    const b = picked.box; const h = 52; const w = base + (roomy ? 96 : 0) + (named ? 96 : 0);
     const top = b.y * box.height - h - 6 >= 0 ? b.y * box.height - h - 6 : Math.min(box.height - h, (b.y + b.h) * box.height + 6);
     return { top, left: Math.max(0, Math.min(box.width - w, b.x * box.width)) };
   })() : null;
@@ -122,7 +124,7 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
               <IconButton size="lg" variant="ghost" aria-label={t('Edit the closing line')} icon={<Pencil size={18} />} onClick={() => { setSel(null); onEditClosing(); }} data-testid="quick-text-edit" />
             </Tooltip>
           )}
-          {closing && (['up', 'down'] as const).map((d) => (
+          {roomy && (['up', 'down'] as const).map((d) => (
             <Tooltip key={d} content={d === 'up' ? t('Move up') : t('Move down')}>
               <IconButton size="lg" variant="ghost" aria-label={d === 'up' ? t('Move up') : t('Move down')} icon={d === 'up' ? <ArrowUp size={18} /> : <ArrowDown size={18} />}
                 onClick={() => apply((x) => moveTextLine(x, picked.clipId, d === 'up' ? -1 : 1), `quick-text-line:${picked.clipId}`)} data-testid={`quick-text-${d}`} />

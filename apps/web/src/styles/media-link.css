@@ -5,7 +5,6 @@
 .lf-mi-closing__btn:disabled { color: var(--color-text-disabled, var(--color-text-tertiary)); cursor: not-allowed; }
 .lf-mi-link__why { display: flex; align-items: flex-start; gap: 8px; }
 .lf-mi-link__why svg { flex: none; margin-top: 2px; }
-.lf-mi-closing .ult-tag svg { vertical-align: -2px; }
 /* 폰: "This line in the video" 위로 · 아래로 · 지우기 (48px) */
 .lf-mi-link__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 /* Words 아래 안내: 미리보기에서 글을 눌러 고치기 · 옮기기 · 지우기 */

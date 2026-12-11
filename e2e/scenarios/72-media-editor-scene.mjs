@@ -101,14 +101,14 @@ export default {
 
     // 5. 레일 Templates: 프로젝트 템플릿 바꾸기 → 바로 적용(결정 1) → 토스트 Undo (글자 · 길이는 그대로)
     await rail.getByRole('button', { name: 'Templates' }).click();
-    await p.getByTestId('rail-template').filter({ hasText: 'Instructions Promo Light' }).click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo Light' });
+    await p.getByTestId('rail-template').filter({ hasText: 'Instructions Promo' }).click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
     await toast.waitFor();
     const said = await toast.innerText();
     expect(!/Kept:|Changed:|Reset:/.test(said), `the toast says more than the template name (template merge S0): ${said}`);
     await rail.getByRole('button', { name: 'Scenes' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[0]?.textContent?.includes('Cover'));
-    expect(JSON.stringify(await names(p)) === JSON.stringify(['Cover', 'Facts', 'Where to get it']), `after the switch: ${await names(p)}`);
+    expect(JSON.stringify(await names(p)) === JSON.stringify(['Cover', 'Facts', 'Get the instructions']), `after the switch: ${await names(p)}`);
     await toast.getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent?.includes('Big build'));
     expect(JSON.stringify(await names(p)) === JSON.stringify(['Opening', 'Big build', 'Reveal']), `after undo: ${await names(p)}`);
