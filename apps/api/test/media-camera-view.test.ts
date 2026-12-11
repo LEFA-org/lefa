@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERA_VIEW_CONFIG } from '../src/lib/media-direction-config';
 import {
-  buildProjectFromTemplate, cameraAt, cameraCutState, cameraFraming, commit, createHistory, detailSlots, evaluate, materializeCamera, modelFacts, modelInfoOf, occupancy,
+  aimsAtDetail, buildProjectFromTemplate, cameraAt, cameraCutState, editPoseAt, setCameraPath, viewPoseOf, cameraFraming, commit, createHistory, detailSlots, evaluate, materializeCamera, modelFacts, modelInfoOf, occupancy,
   pickViewDetail, poseAngles, projectBox, readView, resetCameraPath, safeZoneRect, sceneCameraKeys, setCameraView, setFrontYaw, setSpotOn, sideAt, sizeChoiceOf, sortedScenes,
   steeredScene, swapModel, undo, useQuickCamera, validateSnapshot, viewKeyframes, viewNow, viewPose, viewSizeFor, withSilhouette,
   type Bounds, type CameraPose, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
@@ -294,6 +294,56 @@ describe('camera view: Zoom to a detail and Needs a look', () => {
     const end = r.snapshot.scenes.find((x) => x.id === id)!.cameraTrack.options.path!.end!;
     expect(end.detail!.gone).toBe(true);
     expect(r.report.cameraPaths.map((x) => x.sceneId)).toContain(id);
+  });
+});
+
+describe('camera view: review fixes', () => {
+  it('the editing pose is only laid over the preview when paused on that view’s own frame (not while playing, not on another frame or cut)', () => {
+    const s = build(wide); const B = wide.bounds; const c1 = cut(s, 0); const c2 = cut(s, 1);
+    const set = must(setCameraView(s, c1.id, 'start', { angleDeg: 90 }, B));
+    const target = { sceneId: c1.id, side: 'start' as const };
+    expect(editPoseAt(set, target, B, c1.startFrame, false)).toEqual(viewPoseOf(set, c1.id, 'start', B));
+    expect(editPoseAt(set, target, B, c1.startFrame, true)).toBeNull();
+    expect(editPoseAt(set, target, B, c1.startFrame + 5, false)).toBeNull();
+    expect(editPoseAt(set, target, B, c2.startFrame, false)).toBeNull();
+    expect(editPoseAt(set, { sceneId: c1.id, side: 'end' }, B, c1.startFrame + c1.durationFrames - 1, false)).not.toBeNull();
+    expect(editPoseAt(set, null, B, c1.startFrame, false)).toBeNull();
+  });
+
+  it('Fit model on a tall model gives the size Auto uses (the stretched model area, not the plain safe zone)', () => {
+    const t = build(tall, 'satisfying-build'); const B = tall.bounds; const id = cut(t, 0).id;
+    expect(cameraFraming(t, cut(t, 0), B).reference).toBeTruthy();
+    const auto = cameraCutState(t, id, B)!.start;
+    expect(viewSizeFor(t, id, 'start', 'fit', B)).toBeCloseTo(auto.fillW, 1);
+    const fitted = must(setCameraView(t, id, 'start', { angleDeg: auto.angleDeg, size: viewSizeFor(t, id, 'start', 'fit', B), pan: [0, 0] }, B));
+    expect(occupancy(first(fitted, tall, id), B, '9:16')!.h).toBeCloseTo(auto.fillH, 1);
+  });
+
+  it('Needs a look names the side to fix and the spot to turn on — also for an old To on a detail spot', () => {
+    const m = rover(); const s = build(m); const B = m.bounds; const facts = modelFacts(m)!; const id = cut(s, 0).id;
+    const slot = detailSlots(s).find((x) => x.chosen)!; const key = slot.chosen!.targetIds.join(',');
+    // 예전 To(D9)가 디테일 칸 → 그 칸을 끄면 끝 시점 · 그 칸
+    const old = must(setCameraPath(s, id, { to: { kind: 'spot', key } }, facts));
+    const off = must(setSpotOn(old, slot.spot, false, facts));
+    const st = cameraCutState(off, id, B)!;
+    expect(st.problem).toBe('spot-off'); expect(st.errorSide).toBe('end'); expect(st.errorSpot?.key).toBe(key); expect(st.errorSpot?.spot).toBe(slot.spot);
+    // 시작 시점 디테일이 모델 안 → 시작 시점
+    const v = must(pickViewDetail(s, id, 'start', key, facts, B));
+    const close = must(setCameraView(v, id, 'start', { size: CAMERA_VIEW_CONFIG.size.max, heightDeg: 0 }, B));
+    const st2 = cameraCutState(close, id, B)!;
+    expect(st2.problem).toBe('inside-model'); expect(st2.errorSide).toBe('start'); expect(st2.errorSpot).toBeNull();
+    // 그 쪽을 Fit model 하면 풀린다
+    const fixed = must(setCameraView(close, id, 'start', { size: viewSizeFor(close, id, 'start', 'fit', B), pan: [0, 0] }, B));
+    expect(cameraCutState(fixed, id, B)!.problem).toBeNull();
+  });
+
+  it('a start view on a detail makes the cut a detail cut (aimsAtDetail agrees with isFullModelShot)', () => {
+    const m = rover(); const s = build(m); const B = m.bounds; const facts = modelFacts(m)!; const id = cut(s, 0).id;
+    const key = detailSlots(s).find((x) => x.chosen)!.chosen!.targetIds.join(',');
+    const set = must(pickViewDetail(s, id, 'start', key, facts, B));
+    const sc = set.scenes.find((x) => x.id === id)!;
+    expect(aimsAtDetail(sc, set)).toBe(false === isFullModelShot(sc, set, B));
+    expect(aimsAtDetail(sc, set)).toBe(true);
   });
 });
 

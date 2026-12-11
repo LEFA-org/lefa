@@ -12,8 +12,8 @@ import { renderSceneThumb } from '@/lib/media/thumbs';
 import { textFormatter } from '@/lib/media/text-format';
 import { CAMERA_VIEW_CONFIG } from '@api/lib/media-direction-config';
 import {
-  aspectRatio, cameraCutState, cameraCuts, detailSlots, groupKey, pickViewDetail, projectBox, resetCameraPath, safeZoneRect, setCameraView, setSpotOn, sideAt, sizeChoiceOf, sortedScenes, useQuickCamera, viewNow, viewPoseOf, viewSizeFor,
-  type Bounds, type CameraCutState, type CameraPose, type CameraSizeChoice, type CameraView, type CameraViewSide, type ModelFacts, type OpResult, type ProjectSnapshot, type ViewRead,
+  aspectRatio, cameraCutState, cameraCuts, detailSlots, editPoseAt, groupKey, pickViewDetail, projectBox, resetCameraPath, safeZoneRect, setCameraView, setSpotOn, sideAt, sizeChoiceOf, sortedScenes, useQuickCamera, viewNow, viewSizeFor,
+  type Bounds, type CameraCutState, type CameraSizeChoice, type CameraView, type CameraViewSide, type ModelFacts, type OpResult, type ProjectSnapshot, type ViewRead,
 } from '@api/lib/media-scene';
 import type { QuickFile } from './QuickPreview';
 import '@/styles/media-cameraview.css';
@@ -25,6 +25,16 @@ export type CameraEditTarget = { sceneId: string; side: CameraViewSide };
 export type CameraApply = (op: (s: ProjectSnapshot) => OpResult, key?: string) => void;
 
 const pct = (n: number) => Math.round(n * 100);
+/**
+ * 되돌리기 이력 열쇠: 같은 몸짓(휠 돌리기 · 슬라이더 끌기)은 한 단계로 묶고, gestureIdleMs 쉬면 새 단계
+ */
+const gestures = new Map<string, { id: number; at: number }>();
+function gestureKey(base: string): string {
+  const now = performance.now(); const g = gestures.get(base);
+  const id = g && now - g.at < C.gestureIdleMs ? g.id : (g?.id ?? 0) + 1;
+  gestures.set(base, { id, at: now });
+  return `${base}:${id}`;
+}
 const SIZE_NAME: Record<CameraSizeChoice, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 /** "40° left" · "15° right" · "0° front" · "180° back" */
 export const angleText = (t: T, deg: number) => {
@@ -86,10 +96,12 @@ type PanelProps = {
   /** Fine-tune으로 (그 컷 · Camera 탭) */
   onFineTune: (sceneId: string) => void;
   phone?: boolean;
+  /** 시점 편집을 닫은 뒤 포커스를 돌려줄 시점 그림 (껍데기가 준다 — 돌려준 뒤 onFocused로 지운다) */
+  focusSide?: CameraEditTarget | null; onFocused?: () => void;
 };
 
 /** Details › Camera (CAM01 · CAM04 · CAM05 · CAM06 · CAM06b · CAMM01 · CAMM04) */
-export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, onEdit, onScene, onFineTune, phone }: PanelProps) {
+export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, onEdit, onScene, onFineTune, phone, focusSide, onFocused }: PanelProps) {
   const t = useT();
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
   const cuts = cameraCuts(s);
@@ -105,6 +117,15 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
     ...(st ? (['start', 'end'] as const).map((side) => ({ key: `${side}:${st.sceneId}`, sceneId: st.sceneId, frame: sideFrame(st, side), width })) : []),
   ];
   const thumbs = useThumbs(s, files, reqs, !!bounds && !loading);
+  // 편집 칸을 닫으면 연 시점 그림으로 포커스를 돌려준다 (그 컷을 고른 채로)
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusSide || !st) return;
+    if (st.sceneId !== focusSide.sceneId) { setPicked(focusSide.sceneId); return; }
+    // 폰은 Format 시트가 다시 열리는 애니메이션 · 시트의 첫 포커스가 끝난 뒤
+    const id = setTimeout(() => { root.current?.querySelector<HTMLElement>(`[data-testid="camera-${focusSide.side}"]`)?.focus(); onFocused?.(); }, phone ? 400 : 60);
+    return () => clearTimeout(id);
+  }, [focusSide, st?.sceneId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cuts.length) {
     return (
@@ -130,9 +151,11 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
   const choose = (sceneId: string) => { setPicked(sceneId); const sc = s.scenes.find((x) => x.id === sceneId); if (sc) onScene(sc.startFrame); };
   const locked = st.state === 'keyframes';
   const err = st.state === 'error' ? st.problem : null;
-  const errView = err === 'inside-model' ? (st.end.inside && st.end.custom ? 'end' : 'start') : null;
-  const spotName = st.end.detail ? detailName(t, st.end.detail) : st.start.detail ? detailName(t, st.start.detail) : t('Detail spot');
-  const offSlot = err === 'spot-off' ? detailSlots(s).find((x) => x.chosen && !x.on && [st.start.detail?.key, st.end.detail?.key].includes(groupKey(x.chosen.targetIds))) ?? null : null;
+  // 고칠 쪽 · 꺼진 칸은 경로에서 (API cameraCutState errorSide · errorSpot — 예전 From = 시작, To = 끝)
+  const errView = err ? st.errorSide : null;
+  const spotName = st.errorSpot ? detailName(t, st.errorSpot) : st.end.detail ? detailName(t, st.end.detail) : st.start.detail ? detailName(t, st.start.detail) : t('Detail spot');
+  const offSlot = err === 'spot-off' && st.errorSpot ? detailSlots(s).find((x) => x.chosen && !x.on && groupKey(x.chosen.targetIds) === st.errorSpot!.key) ?? null : null;
+  const canFit = (err === 'inside-model' || err === 'off-frame') && !!errView;
   const H = C.smallHint;
   const tallFirst = st.start.fillH >= st.start.fillW;
   const makeBigger = () => {
@@ -148,7 +171,8 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
     err === 'inside-model' ? t('At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.')
       : err === 'off-frame' ? t('From here the model would leave the frame, so this cut uses Auto for now. Press Fit model to bring it back.')
         : err === 'spot-off' ? t('{name} is turned off in Detail spots, so this cut uses Auto for now. Turn it on, or pick another detail.', { name: spotName })
-          : t('{name} isn’t in Detail spots anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName })}</>;
+          : t('{name} isn’t in Detail spots anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName })}
+    {(err === 'inside-model' || err === 'off-frame') && !errView ? ` ${t('Press Reset to auto to start this cut again.')}` : ''}</>;
   else if (st.start.custom && st.end.custom) note = <><Route2 />{t('You placed both views. The camera glides from the start view to the end view.')}</>;
   else if (st.start.custom) note = <><Route2 />{t('You placed the start view. The end follows Auto until you change it.')}</>;
   else if (st.end.custom) note = <><Route2 />{t('You placed the end view. The start follows Auto until you change it.')}</>;
@@ -156,7 +180,7 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
 
   const viewCard = (side: CameraViewSide) => {
     const v = side === 'start' ? st.start : st.end;
-    const bad = !!err && (errView === side || (err !== 'inside-model' && err !== 'off-frame' && v.detail !== null && v.custom));
+    const bad = !!err && errView === side;
     const url = thumbs[`${side}:${st.sceneId}`];
     const tone = locked ? 'locked' : bad ? 'error' : v.custom ? 'set' : 'auto';
     return (
@@ -174,7 +198,7 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
   };
 
   return (
-    <section className="lf-mcv" data-testid="camera" data-state={badge} data-cut={st.sceneId} data-cut-state={st.state} aria-labelledby={headId}>
+    <section ref={root} className="lf-mcv" data-testid="camera" data-state={badge} data-cut={st.sceneId} data-cut-state={st.state} aria-labelledby={headId}>
       <div className="lf-mcv__head">
         <h3 id={headId} className="lf-mi-label">{t('Camera')}</h3>
         <Badge t={t} state={badge} />
@@ -217,7 +241,7 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
           <Button size={phone ? 'lg' : 'md'} variant="ghost" onClick={() => apply((x) => useQuickCamera(x, st.sceneId))} data-testid="camera-use-quick">{t('Use Quick camera')}</Button>
         </> : <>
           {offSlot && facts && <Button size={phone ? 'lg' : 'md'} variant="secondary" onClick={() => apply((x) => setSpotOn(x, offSlot.spot, true, facts))} data-testid="camera-spot-on">{t('Turn {name} on', { name: spotName })}</Button>}
-          {(err === 'inside-model' || err === 'off-frame') && errView && (
+          {canFit && errView && (
             <Button size={phone ? 'lg' : 'md'} variant="secondary" leadingIcon={<Maximize size={14} />} data-testid="camera-fit"
               onClick={() => apply((x) => setCameraView(x, st.sceneId, errView, { size: viewSizeFor(x, st.sceneId, errView, 'fit', bounds), pan: [0, 0] }, bounds))}>{t('Fit model')}</Button>
           )}
@@ -251,9 +275,21 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
   const st = cameraCutState(s, target.sceneId, bounds);
   const reqs: ThumbReq[] = st ? (['start', 'end'] as const).map((side) => ({ key: `${side}:${st.sceneId}`, sceneId: st.sceneId, frame: sideFrame(st, side), width: 96 })) : [];
   const thumbs = useThumbs(s, files, reqs, true);
+  // 열리면 제목으로 포커스 (화면 읽기가 "Camera" 편집 칸으로 옮겨 간 것을 알게), Esc = Done (열린 대화상자 · 팝오버 안의 Esc는 그쪽 것)
+  const title = useRef<HTMLHeadingElement>(null);
+  const doneRef = useRef(onDone); doneRef.current = onDone;
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if ((e.target as HTMLElement | null)?.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return;
+      e.preventDefault(); doneRef.current();
+    };
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k);
+  }, []);
   if (!st) return null;
   const side = target.side; const v = side === 'start' ? st.start : st.end;
-  const id = st.sceneId; const key = (what: string) => `camera-${what}:${id}:${side}`;
+  const id = st.sceneId; const key = (what: string) => gestureKey(`camera-${what}:${id}:${side}`);
   const set = (patch: Partial<CameraView>, k?: string) => apply((x) => setCameraView(x, id, side, patch, bounds), k);
   const sizeTo = (which: CameraSizeChoice | 'fill' | 'fit') => apply((x) => setCameraView(x, id, side, { size: viewSizeFor(x, id, side, which, bounds), ...(which === 'fit' || which === 'fill' ? { pan: [0, 0] as [number, number] } : {}) }, bounds));
   const choice = sizeChoiceOf(v.size);
@@ -318,14 +354,14 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
     <div className="lf-mcv-ed" data-testid="camera-editor" data-side={side} data-phone={phone || undefined}>
       {phone ? (
         <div className="lf-mcv-ed__head">
-          <b className="lf-clamp1">{t('Cut {n} · {name} · {view}', { n: st.n, name: t(st.name), view: sideName(t, side) })}</b>
+          <h2 className="lf-mcv-ed__title lf-clamp1" ref={title} tabIndex={-1}>{t('Cut {n} · {name} · {view}', { n: st.n, name: t(st.name), view: sideName(t, side) })}</h2>
           <Button size="lg" variant="ghost" onClick={onDone} data-testid="camera-done">{t('Done')}</Button>
         </div>
       ) : (
         <div className="lf-mcv-ed__head">
           <IconButton variant="ghost" size="md" aria-label={t('Back to Make it yours')} icon={<ChevronLeft size={18} />} onClick={onDone} data-testid="camera-back" />
           <span className="lf-stack" style={{ gap: 0, minWidth: 0, flex: 1 }}>
-            <h2 className="lf-mcv-ed__title">{t('Camera')}</h2>
+            <h2 className="lf-mcv-ed__title" ref={title} tabIndex={-1}>{t('Camera')}</h2>
             <span className="lf-caption lf-clamp1">{t('Cut {n} · {name} · {from} to {to} s', { n: st.n, name: t(st.name), from: from.toFixed(1), to: to.toFixed(1) })}</span>
           </span>
           <Button size="md" variant="secondary" onClick={onDone} data-testid="camera-done">{t('Done')}</Button>
@@ -377,11 +413,6 @@ export type CameraTool = 'orbit' | 'pan' | 'zoom';
 type Tool = CameraTool;
 type Drag = { pointers: Map<number, { x: number; y: number }>; x0: number; y0: number; v0: CameraView; key: string; mode: Tool; started: boolean; target: CameraEditTarget | null; pinch?: { d0: number; mx: number; my: number } };
 
-/** 편집 중 미리보기가 보여 줄 자세 (쓰지 못하는 시점이어도 그 자세 그대로 — CAM05) */
-export function cameraStagePose(s: ProjectSnapshot, target: CameraEditTarget | null, bounds: Bounds | null): CameraPose | null {
-  return target && bounds ? viewPoseOf(s, target.sceneId, target.side, bounds) : null;
-}
-
 export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, phone, tool }: StageProps) {
   const t = useT();
   const layer = useRef<HTMLDivElement>(null);
@@ -421,6 +452,8 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
     const v0 = viewNow(s, d.target!.sceneId, d.target!.side, bounds); if (v0) d.v0 = v0;
     d.pinch = { d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
     d.key = `camera-pinch:${d.target!.sceneId}:${Date.now()}`;
+    // 보기 상태에서 두 손가락으로 시작해도 편집을 연다
+    if (!d.started) { d.started = true; onEdit(d.target!); }
   };
   const move = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d || !d.pointers.has(e.pointerId)) return;
@@ -453,8 +486,10 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
   wheelRef.current = (e: WheelEvent) => {
     if (!target || locked) return;
     e.preventDefault();
-    const now = viewNow(s, target.sceneId, target.side, bounds); if (!now) return;
-    apply((x) => setCameraView(x, target.sceneId, target.side, { size: now.size * (e.deltaY < 0 ? C.wheel : 1 / C.wheel) }, bounds), `camera-wheel:${target.sceneId}:${target.side}`);
+    // 줄 · 쪽 단위(deltaMode 1 · 2)는 px로. 지금 값은 편집 안에서 읽는다 (빠른 휠 이벤트가 같은 옛 값에서 계산되어 사라지지 않게)
+    const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    const k = Math.exp(-px * C.wheelPerPx); const tg = target;
+    apply((x) => { const now = viewNow(x, tg.sceneId, tg.side, bounds); return now ? setCameraView(x, tg.sceneId, tg.side, { size: now.size * k }, bounds) : { ok: false, reason: 'not-found' }; }, gestureKey(`camera-wheel:${tg.sceneId}:${tg.side}`));
   };
   const fit = () => { if (!target || locked) return; apply((x) => setCameraView(x, target.sceneId, target.side, { size: viewSizeFor(x, target.sceneId, target.side, 'fit', bounds), pan: [0, 0] }, bounds)); };
 
@@ -463,7 +498,8 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
     onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onDoubleClick={fit} />;
   if (!target) return <>{hit}<ViewChips t={t} st={st} s={s} hint={!locked} /></>;
 
-  const pose = cameraStagePose(s, target, bounds);
+  // 링은 미리보기가 그 시점 자세를 보일 때만 (재생 중 · 다른 프레임이면 없음)
+  const pose = editPoseAt(s, target, bounds, frame, playing);
   // 링은 맞추는 것(모델 · 고른 디테일) 아래
   const fitBox = viewNow(s, target.sceneId, target.side, bounds)?.detail?.focus.box ?? bounds;
   const mb = pose ? projectBox(pose, fitBox, s.aspect) : null;
@@ -516,7 +552,7 @@ export function CameraTools({ s, bounds, target, tool, setTool, apply, phone }: 
   const v = target.side === 'start' ? st.start : st.end;
   const L = (x: number) => Math.log(x);
   const sizeK = Math.max(0, Math.min(1, (L(v.size) - L(C.size.min)) / (L(C.size.max) - L(C.size.min))));
-  const setSize = (k: number) => apply((x) => setCameraView(x, target.sceneId, target.side, { size: Math.exp(L(C.size.min) + k * (L(C.size.max) - L(C.size.min))) }, bounds), `camera-scale:${target.sceneId}:${target.side}`);
+  const setSize = (k: number) => apply((x) => setCameraView(x, target.sceneId, target.side, { size: Math.exp(L(C.size.min) + k * (L(C.size.max) - L(C.size.min))) }, bounds), gestureKey(`camera-scale:${target.sceneId}:${target.side}`));
   const fit = () => apply((x) => setCameraView(x, target.sceneId, target.side, { size: viewSizeFor(x, target.sceneId, target.side, 'fit', bounds), pan: [0, 0] }, bounds));
   const size = phone ? 'lg' : 'md';
   return <>

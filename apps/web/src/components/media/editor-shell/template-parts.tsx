@@ -62,9 +62,9 @@ export function Spots() {
  * 모델 정보(상자)가 없으면(변환 중 · 읽는 중) 모든 컷은 Auto라고 알린다. 편집은 껍데기의 같은 이력 (자동 저장 · 되돌리기)
  */
 export function CameraPathPart() {
-  const { s, p, facts, modelInfo, modelLoading, edit, play, phone, files, openCamera, cameraInFineTune } = useShellContext();
+  const { s, p, facts, modelInfo, modelLoading, edit, play, phone, files, openCamera, cameraInFineTune, camFocus, clearCamFocus } = useShellContext();
   return <CameraPanel s={s} facts={facts} bounds={modelInfo?.bounds ?? null} loading={modelLoading || p.model?.state === 'converting'} frame={play.frame} files={files}
-    apply={(op, key) => edit(op, key)} onEdit={openCamera} onScene={(f) => play.seek(f)} onFineTune={cameraInFineTune} phone={phone} />;
+    apply={(op, key) => edit(op, key)} onEdit={openCamera} onScene={(f) => play.seek(f)} onFineTune={cameraInFineTune} phone={phone} focusSide={camFocus} onFocused={clearCamFocus} />;
 }
 
 /** 휴대폰 시트의 비율 칩 (데스크톱 Template 모드는 미리보기 아래 한 곳) */

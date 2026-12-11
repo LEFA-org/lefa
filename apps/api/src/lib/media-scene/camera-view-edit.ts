@@ -32,6 +32,11 @@ export type CameraCutState = {
   start: ViewRead; end: ViewRead;
   /** "Model looks small?": 시작 시점의 모델 전체가 가로 · 세로 모두 smallHint보다 작다 (디테일 시점이면 false) */
   small: boolean;
+  /**
+   * Needs a look을 고칠 쪽: 문제를 만든 사람의 값이 있는 시점 (예전 From = 시작, To = 끝). null = 어느 쪽인지 모른다 (컷을 Auto로 되돌리라고 안내).
+   * errorSpot = 꺼졌거나 사라진 디테일 칸의 묶음 열쇠 (groupKey — "Turn … on"이 그 칸을 찾는다)
+   */
+  errorSide: CameraViewSide | null; errorSpot: { key: string; name: string | null; spot: number | null } | null;
 };
 
 const sceneOf = (s: ProjectSnapshot, id: string) => s.scenes.find((x) => x.id === id && x.kind === 'model' && !!x.cameraTrack.preset) ?? null;
@@ -48,7 +53,8 @@ function context(s: ProjectSnapshot, sc: Scene, bounds: Bounds) {
   const region: Box = framing.region ?? safeZoneRect(s.aspect);
   const used = sceneCameraKeys(s, sc, bounds);
   const last = Math.max(0, sc.durationFrames - 1);
-  return { region, fov: steered.cameraTrack.options.fov, used, last, focus: steered.cameraTrack.preset === 'focus' ? steered.cameraTrack.options.focus ?? null : null };
+  // reference = Auto가 채우는 비율을 재는 자리 (키 큰 모델은 넓힌 자리 — tallZone). Fit model이 Auto와 같은 크기가 되게
+  return { region, reference: framing.reference ?? safeZoneRect(s.aspect), fov: steered.cameraTrack.options.fov, used, last, focus: steered.cameraTrack.preset === 'focus' ? steered.cameraTrack.options.focus ?? null : null };
 }
 
 const spotIndex = (s: ProjectSnapshot, targetIds: readonly string[]) => detailSlots(s).find((x) => x.chosen && groupKey(x.chosen.targetIds) === groupKey(targetIds))?.spot ?? null;
@@ -67,6 +73,17 @@ export function viewNow(s: ProjectSnapshot, sceneId: string, side: CameraViewSid
     angleDeg: r.angleDeg, heightDeg: clamp(r.heightDeg, CAMERA_VIEW_CONFIG.height.min, CAMERA_VIEW_CONFIG.height.max), size: round(r.size, 1000), pan: [round(r.pan![0], 1000), round(r.pan![1], 1000)],
     ...(focus ? { detail: { name: spotName(s, focus.targetIds), focus: { targetIds: [...focus.targetIds], box: focus.box, yawDeg: focus.yawDeg } } } : {}),
   };
+}
+
+/**
+ * 편집 중 미리보기에 씌울 자세: 멈춰 있고 재생 헤드가 바로 그 시점의 프레임(컷 처음 · 끝)일 때만 — 재생 중이거나 다른 프레임 · 다른 컷이면 null (evaluate 그대로).
+ * 쓰지 못하는 시점(Needs a look)이어도 편집하는 동안 그 자세가 보이게 하는 것이 목적이다 (CAM05)
+ */
+export function editPoseAt(s: ProjectSnapshot, target: { sceneId: string; side: CameraViewSide } | null, bounds: Bounds | null, frame: number, playing: boolean): CameraPose | null {
+  if (!target || !bounds || playing) return null;
+  const sc = sceneOf(s, target.sceneId); if (!sc) return null;
+  const at = target.side === 'start' ? sc.startFrame : sc.startFrame + sc.durationFrames - 1;
+  return Math.round(frame) === at ? viewPoseOf(s, target.sceneId, target.side, bounds) : null;
 }
 
 /** 그 시점의 카메라 자세 (편집 중 미리보기 — 쓰지 못하는 시점이어도 그 자세 그대로 보인다) */
@@ -102,7 +119,31 @@ export function cameraCutState(s: ProjectSnapshot, sceneId: string, bounds: Boun
   start.custom = !keyframes && startCustom; end.custom = !keyframes && endCustom;
   const state: CameraCutState['state'] = keyframes ? 'keyframes' : problem ? 'error' : startCustom || endCustom ? 'custom' : 'auto';
   const H = CAMERA_VIEW_CONFIG.smallHint;
-  return { sceneId, n, name: sc.name, startFrame: sc.startFrame, durationFrames: sc.durationFrames, state, problem, start, end, small: !start.detail && start.fillW < H && start.fillH < H };
+  const fix = problem && path ? problemSide(s, sc, path, problem, bounds) : { side: null, spot: null };
+  return { sceneId, n, name: sc.name, startFrame: sc.startFrame, durationFrames: sc.durationFrames, state, problem, start, end, small: !start.detail && start.fillW < H && start.fillH < H, errorSide: fix.side, errorSpot: fix.spot };
+}
+
+/** 문제를 만든 쪽과 (디테일 칸 문제면) 그 칸 */
+function problemSide(s: ProjectSnapshot, sc: Scene, path: CameraPath, problem: CameraPathProblem, bounds: Bounds): { side: CameraViewSide | null; spot: CameraCutState['errorSpot'] } {
+  const spotOf = (ids: readonly string[], name: string | null) => ({ key: groupKey(ids), name: name ?? spotName(s, ids), spot: spotIndex(s, ids) });
+  if (problem === 'spot-off' || problem === 'spot-gone') {
+    // steerTrack이 보는 차례: 예전 To → 시작 시점 디테일 → 끝 시점 디테일
+    if (path.to?.kind === 'spot') return { side: 'end', spot: spotOf(path.to.focus.targetIds, path.to.name) };
+    for (const side of CAMERA_VIEW_SIDES) { const d = path[side]?.detail; if (d) return { side, spot: spotOf(d.focus.targetIds, d.name) }; }
+    return { side: null, spot: null };
+  }
+  // 모델 안 · 화면 밖: 사람이 정한 시점 중 그 자세가 문제인 쪽. 예전 경로(From/To)는 To가 있으면 끝, From만 있으면 시작
+  const c = context(s, sc, bounds);
+  for (const side of CAMERA_VIEW_SIDES) {
+    const v = path[side]; if (!v) continue;
+    const p = viewPose(v, viewFit(v, bounds), s.aspect, frontOf(s), c.fov, c.region);
+    const inside = p.position.every((x, k) => x > bounds.min[k]! - 1 && x < bounds.max[k]! + 1);
+    const o = occupancy(p, viewFit(v, bounds), s.aspect);
+    if (problem === 'inside-model' ? inside : !o || o.box.x > 1 || o.box.y > 1 || o.box.x + o.box.w < 0 || o.box.y + o.box.h < 0) return { side, spot: null };
+  }
+  if (path.to && !path.end) return { side: 'end', spot: null };
+  if (path.from && !path.start) return { side: 'start', spot: null };
+  return { side: path.end ? 'end' : path.start ? 'start' : null, spot: null };
 }
 
 /** 크기 고르기의 지금 값 (가장 가까운 것이 2% 안이면) */
@@ -188,7 +229,7 @@ export function viewSizeFor(s: ProjectSnapshot, sceneId: string, side: CameraVie
   if (which === 'fill') return round(outside(full), 1000);
   if (which !== 'fit') return round(outside(Math.min(CAMERA_VIEW_CONFIG.sizes[which], full)), 1000);
   const fill = v.detail ? DIRECTOR_CONFIG.focus.fill : sc.cameraTrack.options.fill ?? DIRECTION_CONFIG.fill.target;
-  const r = fitToBox(fit, viewDir(front + v.angleDeg, v.heightDeg), c.fov, s.aspect, { fill, region: c.region, reference: safeZoneRect(s.aspect) });
+  const r = fitToBox(fit, viewDir(front + v.angleDeg, v.heightDeg), c.fov, s.aspect, { fill, region: c.region, reference: c.reference });
   return round(r.box.w, 1000);
 }
 

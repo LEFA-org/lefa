@@ -192,8 +192,10 @@ export const CAMERA_VIEW_CONFIG = {
   angle: { min: -180, max: 180 },
   height: { min: -10, max: 80 },
   size: { min: 0.15, max: 1.6 },
-  /** Closer · Farther 단추 한 번 = 크기 × 이 값, 휠 한 칸 = × wheel. TBD */
-  step: 1.15, wheel: 1.05,
+  /** Closer · Farther 단추 한 번 = 크기 × 이 값. 휠 = 크기 × exp(-끈 px × wheelPerPx) (보통 휠 한 칸 100px ≈ ×1.1). TBD */
+  step: 1.15, wheelPerPx: 0.001,
+  /** 휠 · 슬라이더 · 거리 눈금을 이만큼(ms) 쉬면 다음 것은 새 되돌리기 단계. TBD */
+  gestureIdleMs: 400,
   /** 미리보기 끌기: 화면 너비만큼 끌면 도는 각 · 화면 높이만큼 끌면 바뀌는 높이 (도). TBD */
   dragDeg: { angle: 220, height: 120 },
   /** Shift + 끌기(옮기기)의 최대: 모델 가운데가 자리 가운데에서 화면의 이 비율까지. TBD */

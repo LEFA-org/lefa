@@ -44,7 +44,7 @@ type Props = {
   /** 미리보기 상자 둘레 (시점 편집의 도구 줄 · 거리 눈금 — 상자 밖, 칸 안) */
   cameraAround?: ReactNode;
   /** 시점 편집 중: 이 자세로 그린다 (쓰지 못하는 시점이어도 — 화면에만, 내보내기는 evaluate 그대로) */
-  cameraPose?: CameraPose | null;
+  cameraPose?: { sceneId: string; pose: CameraPose } | null;
   /** 있으면 멈춰 있을 때 글자를 눌러 고르고 · 끌어 옮기고 · 지운다 (슬라이스 TM) */
   textEdit?: QuickTextEditProps;
 };
@@ -121,8 +121,11 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   const ctx: EvalContext = useMemo(() => ({ ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames, ...(credit ? { credit: true } : {}) }), [model, modelId, format, mediaFrames, credit]);
   const ev0: FrameState | null = useMemo(() => evaluate(snapshot, f, ctx), [snapshot, f, ctx]);
   // 시점 편집 중이면 그 시점의 자세 (화면에만)
-  const ev: FrameState | null = useMemo(() => (ev0?.kind === 'model' && ev0.camera && cameraPose && model
-    ? { ...ev0, camera: { ...ev0.camera, ...cameraPose, ...clipPlanes(cameraPose, model.info.bounds) } } : ev0), [ev0, cameraPose, model]);
+  // 그 컷 · 멈춰 있을 때만 (껍데기가 고른 것을 한 번 더 확인 — 재생 중이나 다른 컷에 고정 자세가 씌워지지 않게)
+  const ev: FrameState | null = useMemo(() => {
+    const on = !playing && ev0?.kind === 'model' && ev0.camera && cameraPose && model && sortedScenes(snapshot.scenes)[ev0.sceneIndex]?.id === cameraPose.sceneId;
+    return on ? { ...ev0, camera: { ...ev0.camera!, ...cameraPose.pose, ...clipPlanes(cameraPose.pose, model.info.bounds) } } : ev0;
+  }, [ev0, cameraPose, model, playing, snapshot.scenes]);
   const evRef = useRef(ev); evRef.current = ev;
 
   const draw = () => {

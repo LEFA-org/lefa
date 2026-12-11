@@ -16,7 +16,7 @@ import { SceneViewContext, type SceneView } from '@/components/media/editor/Scen
 import { clock } from '@/components/media/editor/time';
 import { selectionActions } from '@/components/media/editor/Timeline';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
-import { CameraEditor, CameraPhoneBar, CameraStage, CameraTools, cameraStagePose } from '@/components/media/quick/CameraView';
+import { CameraEditor, CameraPhoneBar, CameraStage, CameraTools } from '@/components/media/quick/CameraView';
 import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { releaseThumbModels } from '@/lib/media/thumbs';
@@ -24,7 +24,7 @@ import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { restoreRemovedText, setAspect } from '@api/lib/media-quick';
 import { applyQualityFix } from '@api/lib/media-scene/quality';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
-import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-scene';
+import { MEDIA_ASPECTS, editPoseAt, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
@@ -141,13 +141,16 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     const camBounds = sh.modelInfo?.bounds ?? null;
     const apply = (op: Parameters<typeof sh.edit>[0], key?: string) => sh.edit(op, key);
     const cameraLayer = <CameraStage s={s} bounds={camBounds} frame={play.frame} playing={play.playing} target={sh.camEdit} apply={apply} onEdit={sh.openCamera} tool={sh.camTool} {...(compact ? { phone: true } : {})} />;
+    // 편집 중 고정 자세는 멈춰 있고 재생 헤드가 그 시점 프레임일 때만 (재생 · 다른 컷 · 다른 프레임은 evaluate 그대로)
+    const pose = editPoseAt(s, sh.camEdit, camBounds, play.frame, play.playing);
+    const editPose = pose && sh.camEdit ? { sceneId: sh.camEdit.sceneId, pose } : null;
     const cameraAround = <CameraTools s={s} bounds={camBounds} target={sh.camEdit} tool={sh.camTool} setTool={sh.setCamTool} apply={apply} {...(compact ? { phone: true } : {})} />;
     return (
       <div className="lf-ed5-preview" data-mode="template" data-camera-edit={sh.camEdit ? sh.camEdit.side : undefined}>
         <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn && !sh.camEdit} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
           frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={sh.camEdit ? undefined : corner} credit={sh.p.model?.credit ?? null}
           onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))}
-          cameraLayer={cameraLayer} cameraAround={cameraAround} cameraPose={cameraStagePose(s, sh.camEdit, camBounds)}
+          cameraLayer={cameraLayer} cameraAround={cameraAround} cameraPose={editPose}
           // 카메라 시점 편집 중에는 글자 층을 끈다 (미리보기 어디를 끌어도 카메라) — 편집하지 않을 때는 글자 위는 글자, 빈 곳은 카메라
           // 글자 고르기 · 옮기기 · 지우기 (슬라이스 TM) — 같은 되돌리기 이력. 지우면 "Text removed · Undo"
           {...(sh.camEdit ? {} : { textEdit: { apply: sh.ed.apply, onRemoved: ({ off, before, after }) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success',

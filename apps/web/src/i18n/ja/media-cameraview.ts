@@ -68,4 +68,7 @@ export const mediaCameraView: Catalog = {
   'Camera: Custom': 'カメラ: 自分で設定', 'Camera: Keyframes': 'カメラ: キーフレーム', 'Camera: Needs a look': 'カメラ: 確認が必要です',
   'Drag the preview to place the camera': 'プレビューをドラッグしてカメラを決めます',
   'Edit camera': 'カメラを編集',
+  'Press Reset to auto to start this cut again.': '「自動に戻す」を押すと、このカットを最初から決め直せます。',
+  'unit:camera cut to check': '確認が必要なカメラのカット{n}件',
+  'The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.': 'これらのカットが拡大するディテールが新しいバージョンにないため、別のディテールを選ぶまで自動で動きます。',
 };

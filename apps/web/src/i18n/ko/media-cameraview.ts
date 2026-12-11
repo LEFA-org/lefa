@@ -73,4 +73,8 @@ export const mediaCameraView: Catalog = {
   'Camera: Custom': '카메라: 직접 정함', 'Camera: Keyframes': '카메라: 키프레임', 'Camera: Needs a look': '카메라: 확인이 필요해요',
   'Drag the preview to place the camera': '미리보기를 끌어 카메라를 정하세요',
   'Edit camera': '카메라 고치기',
+  'Press Reset to auto to start this cut again.': '자동으로 되돌리기를 누르면 이 컷을 처음부터 다시 정할 수 있어요.',
+  // 모델 버전 바꾸기 확인 (model-swap cameraPaths)
+  'unit:camera cut to check': '확인할 카메라 컷 {n}개',
+  'The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.': '이 컷들이 확대하는 디테일이 새 버전에 없어서, 다른 디테일을 고를 때까지 자동으로 움직여요.',
 };

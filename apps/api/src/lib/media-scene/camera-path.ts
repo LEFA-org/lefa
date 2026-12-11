@@ -93,9 +93,9 @@ export function steerTrack(s: Pick<ProjectSnapshot, 'direction' | 'scenes'>, sce
  * 스냅샷을 주면 끝 칸이 꺼졌거나 없어 Auto로 도는 컷은 Auto 프리셋으로 본다 (모델 안 · 화면 밖 판정은 모델 상자가 있는 evaluate steeredScene)
  */
 export function aimsAtDetail(sc: Scene, s?: Pick<ProjectSnapshot, 'direction' | 'scenes'>): boolean {
-  // 시점(D10)의 끝: 디테일을 고르면 디테일 컷, 모델이면 전체 컷 (쓰지 못해 Auto로 돌면 Auto 프리셋대로)
-  const end = pathOf(sc)?.end;
-  if (end && !sc.cameraTrack.keyframes.length && !(s && steerTrack(s, sc).problem)) return !!end.detail;
+  // 시점(D10): 어느 쪽이든 디테일을 고르면 디테일 컷 (quality isFullModelShot과 같다). 쓰지 못해 Auto로 돌면 Auto 프리셋대로
+  const path = pathOf(sc);
+  if ((path?.start || path?.end) && !sc.cameraTrack.keyframes.length && !(s && steerTrack(s, sc).problem)) return !!(path.start?.detail || path.end?.detail);
   if (s && pathOf(sc)) return steerTrack(s, sc).track.preset === 'focus';
   const to = pathOf(sc)?.to;
   if (to?.kind === 'spot' && !sc.cameraTrack.keyframes.length) return true;

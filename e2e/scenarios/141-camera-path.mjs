@@ -81,6 +81,8 @@ export default {
     await panel(p).getByTestId('camera-start').locator('img').waitFor({ timeout: 30000 });
     const before = await camera(p);
     expect(before && before.length === 6, `no camera on the preview: ${before}`);
+    await cuts.nth(1).click(); const f2start = Number(await preview(p).getAttribute('data-frame')); const cut2Cam = (await preview(p).getAttribute('data-camera'));
+    await cuts.first().click(); await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
     await axe(p, 'dark camera · auto');
     await shot(p, 'auto');
 
@@ -98,6 +100,20 @@ export default {
     const right = await camera(p);
     expect(Math.abs(((azimuth(right) - 90 + 540) % 360) - 180) < 2, `the start camera is not at 90° (${azimuth(right).toFixed(1)}°)`);
     expect((await p.getByTestId('camera-chips').innerText()).includes('Angle 90° right'), `chips: ${await p.getByTestId('camera-chips').innerText()}`);
+    // 편집 중이어도 다른 컷 · 재생 중에는 고정 자세가 아니라 영상 그대로 (리뷰 #167)
+    const scrub = (f) => p.getByRole('slider', { name: 'Position in the video' }).evaluate((el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, f);
+    await scrub(f2start);
+    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, cut2Cam, { timeout: 8000 });
+    await scrub(0);
+    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, right.map((v) => v.toFixed(1)).join(','), { timeout: 8000 });
+    await p.getByRole('button', { name: 'Play', exact: true }).click();
+    await p.waitForFunction(() => Number(document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame')) > 10, null, { timeout: 8000 });
+    expect((await camera(p)).join(',') !== right.join(','), 'while playing, the preview still shows the fixed editing camera');
+    expect(await p.locator('.lf-mcv-stage__ring').count() === 0, 'the editing ring stays while playing');
+    await p.getByRole('button', { name: 'Pause', exact: true }).click();
+    await scrub(0);
     await axe(p, 'dark camera · editor');
     await shot(p, 'edit-start');
 
@@ -121,27 +137,39 @@ export default {
     // 6. 끝 시점 · 디테일 확대 → 너무 가까이(모델 안) = Needs a look (CAM05), 그 컷은 Auto로 돈다 → Fit model
     await editor(p).getByTestId('camera-tab-end').click();
     await p.waitForFunction(() => document.querySelector('[data-testid="camera-stage"]')?.getAttribute('data-side') === 'end');
-    const spotChip = editor(p).getByRole('group', { name: 'Zoom to a detail' }).locator('[data-detail]:not([data-detail="model"])').first();
-    const spotName = (await spotChip.innerText()).trim();
-    await spotChip.click(); await saved(p);
-    expect((await sizeLine(p).innerText()).startsWith(`Zoomed to ${spotName}`), `size line: ${await sizeLine(p).innerText()}`);
-    // 디테일의 반대쪽에서 아주 가까이 = 카메라가 모델을 지나 안으로
+    // 디테일을 고르고 아주 가까이(160%) 두면 카메라가 모델 안으로 — 디테일 · 방향 · 높이를 차례로 바꿔 보며 찾는다 (같은 모델이라 늘 같은 데서 찾는다)
     const set = async (testId, v) => { const i = editor(p).getByTestId(testId); await i.fill(String(v)); await i.press('Enter'); await saved(p); };
-    const a0 = Number(await editor(p).getByTestId('camera-angle-input').inputValue());
-    await set('camera-angle-input', a0 > 0 ? a0 - 180 : a0 + 180);
-    await set('camera-height-input', 0);
-    await set('camera-distance-input', 160);
-    // 작은 차 모델은 디테일이 넓어 160%로도 모델 밖일 수 있다 — 그때는 아래 "Needs a look" 확인을 건너뛴다 (단위 테스트 media-camera-view가 늘 본다)
-    const inside = (await sizeLine(p).innerText()).startsWith('Too close');
+    const chips = editor(p).getByRole('group', { name: 'Zoom to a detail' }).locator('[data-detail]:not([data-detail="model"])');
+    let spotName = null; let inside = false;
+    for (let c = 0; c < await chips.count() && !inside; c++) {
+      const chip = chips.nth(c); const name = (await chip.innerText()).trim();
+      await chip.click(); await saved(p);
+      expect((await sizeLine(p).innerText()).startsWith(`Zoomed to ${name}`), `size line: ${await sizeLine(p).innerText()}`);
+      spotName = name;
+      const a0 = Number(await editor(p).getByTestId('camera-angle-input').inputValue());
+      await set('camera-distance-input', 160);
+      for (const h of [0, -10, 40]) {
+        await set('camera-height-input', h);
+        for (const da of [180, 90, -90, 0]) {
+          await set('camera-angle-input', ((a0 + da + 540) % 360) - 180);
+          if ((await sizeLine(p).innerText()).startsWith('Too close')) { inside = true; break; }
+        }
+        if (inside) break;
+      }
+    }
+    expect(inside, `no detail view at 160% put the camera inside the model: ${await sizeLine(p).innerText()}`);
+    // 편집 중 미리보기는 모델 안 자세 그대로 (CAM05) — 칩이 말한다
+    expect((await p.getByTestId('camera-chips').innerText()).includes('Inside the model'), `chips: ${await p.getByTestId('camera-chips').innerText()}`);
     await editor(p).getByTestId('camera-done').click();
     await editor(p).waitFor({ state: 'detached' });
-    if (inside) {
-      expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the camera inside the model: ${await badge(p).innerText()}`);
-      expect((await panel(p).getByTestId('camera-note').innerText()).includes('inside the model'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
-      await axe(p, 'dark camera · needs a look');
-      await shot(p, 'needs-a-look');
-      await panel(p).getByTestId('camera-fit').click(); await saved(p);
-    }
+    expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the camera inside the model: ${await badge(p).innerText()}`);
+    expect((await panel(p).getByTestId('camera-note').innerText()).includes('inside the model'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
+    expect(await panel(p).locator('[data-side="end"][data-tone="error"]').count() === 1, 'the end view card is not marked as the one to fix');
+    // 닫으면 연 시점 그림으로 포커스가 돌아온다
+    await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'camera-end', null, { timeout: 5000 });
+    await axe(p, 'dark camera · needs a look');
+    await shot(p, 'needs-a-look');
+    await panel(p).getByTestId('camera-fit').click(); await saved(p);
     // 끝 시점이 고른 디테일 칸을 끄면 Needs a look (그 컷은 Auto) → "Turn … on"으로 돌아온다
     await cuts.first().click();
     const spotIndex = await details.getByTestId('detail-spots').first().getByRole('switch').evaluateAll((els, name) => els.findIndex((e) => (e.closest('li, label, div')?.textContent ?? '').includes(name)), spotName);
@@ -170,12 +198,13 @@ export default {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
     }, f2 + Math.round(sec2 * 30 * 0.75));
     const at2 = Number(await preview(p).getAttribute('data-frame'));
+    expect(at2 - f2 >= (sec2 * 30) / 2, `the playhead is not in the second half of cut 2 (frame ${at2}, cut starts ${f2}, ${sec2} s)`);
     await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5); await p.mouse.down();
     for (let i = 1; i <= 6; i++) { await p.mouse.move(box.x + box.width * 0.5 + i * 10, box.y + box.height * 0.5); await p.waitForTimeout(20); }
     await p.mouse.up();
     await editor(p).waitFor();
     const side = await p.getByTestId('camera-stage').getAttribute('data-side');
-    expect(side === 'end' || at2 - f2 < 50, `dragging in the second half of cut 2 opened the ${side} view (frame ${at2}, cut starts ${f2})`);
+    expect(side === 'end', `dragging in the second half of cut 2 opened the ${side} view (frame ${at2}, cut starts ${f2})`);
     await saved(p);
     await editor(p).getByTestId('camera-done').click(); await editor(p).waitFor({ state: 'detached' });
     await panel(p).getByTestId('camera-reset').click(); await saved(p);
