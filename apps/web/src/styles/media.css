@@ -363,6 +363,7 @@
 @media (max-width: 480px) {
   .lf-mgrid.lf-mpgrid { grid-template-columns: minmax(0, 1fr); }
   .lf-mwiz__cards { grid-template-columns: minmax(0, 1fr); }
+}
 /* ── Media Lab v2 공개 화면 (MLP01 ~ 03, MEDIA_LAB_V2) — 소개 · 템플릿 목록 · 템플릿 상세 */
 .lf-mlp__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 40px; align-items: center; }
 .lf-mlp__stack { display: grid; grid-template-columns: 1.1fr 1fr; grid-template-rows: auto auto; gap: 12px; align-items: start; }
