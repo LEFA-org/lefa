@@ -206,6 +206,8 @@ export type Clip = {
   audioGain: number; muted: boolean;
   /** 음원: 파일이 클립보다 짧으면 처음부터 되풀이해 채운다. 없으면 true (예전 저장본은 늘 되풀이했다) — false면 한 번 틀고 조용하다 */
   loop?: boolean;
+  /** 사람이 미리보기에서 끌어 옮긴 글자 (Quick · Fine-tune). 있으면 템플릿 · 스타일 · 비율 · 불러오기가 자리를 다시 정하지 않는다 — 안전영역은 안내일 뿐. 없으면 false */
+  moved?: boolean;
   locked: boolean;
 };
 export type Track = { id: string; type: TrackType; name: string; zIndex: number; locked: boolean; hidden: boolean; clips: Clip[] };
@@ -422,6 +424,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, ['rect', 'ellipse'] as const));
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
+  if (x.moved !== undefined) c.bool(`${p}.moved`, x.moved);
 }
 
 // ── 판 올리기 ──

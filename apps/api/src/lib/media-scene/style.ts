@@ -15,7 +15,7 @@ import {
 import { SLOT_STYLE, endingFrames, findTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { safeZoneRect } from './text';
-import { lineHeightFrac } from './text-edit';
+import { boxLines, clampBoxOnScreen, lineHeightFrac } from './text-edit';
 
 export { STYLE_SLUGS, type StyleSlug };
 export type MediaStyle = { slug: StyleSlug; name: string; description: string };
@@ -76,16 +76,16 @@ const BOX_SLACK = 0.03;
 const near = (a: Box, b: Box) => Math.abs(a.x - b.x) <= BOX_SLACK && Math.abs(a.y - b.y) <= BOX_SLACK && Math.abs(a.w - b.w) <= BOX_SLACK && Math.abs(a.h - b.h) <= BOX_SLACK;
 /** 제목 자리의 줄 수 (결정 7 — 긴 제목은 두 줄): 1 … maxLines */
 const LINE_COUNTS = Array.from({ length: TITLE_CONFIG.maxLines }, (_, i) => i + 1);
-/** 이 규칙이 둔 그대로인 글자 (크기 · 굵기 · 자리 — 제목 자리는 몇 줄이든) — 사람이 고친 글자는 아니다 */
+/** 이 규칙이 둔 그대로인 글자 (크기 · 굵기 · 자리 — 제목 자리는 몇 줄이든) — 사람이 고친 글자 · 끌어 옮긴 글자(Clip.moved — 여유 BOX_SLACK 안에서 조금 옮긴 것도)는 아니다 */
 function placedBy(c: Clip, aspect: MediaAspect, slot: Slot, text: TextRule): boolean {
   const st = c.textStyle; const r = text[slot];
-  return !!st && !!c.box && st.size === r.size && st.weight === r.weight && (slot === 'title' ? LINE_COUNTS : [1]).some((n) => near(c.box!, styleSlotBox(aspect, slot, text, n)));
+  return !!st && !!c.box && !c.moved && st.size === r.size && st.weight === r.weight && (slot === 'title' ? LINE_COUNTS : [1]).some((n) => near(c.box!, styleSlotBox(aspect, slot, text, n)));
 }
 
 /** 주소 줄이 이 규칙이 둔 그대로면 어느 글자 위인지 (아니면 null — 사람이 옮기거나 고친 것) */
 function linkPlacedBy(c: Clip, aspect: MediaAspect, text: TextRule): 'title' | 'sub' | null {
   const st = c.textStyle;
-  if (!st || !c.box || st.size !== text.sub.size || st.weight !== text.sub.weight) return null;
+  if (!st || !c.box || c.moved || st.size !== text.sub.size || st.weight !== text.sub.weight) return null;
   return linkPlacedAbove(aspect, c.box, text);
 }
 /** 제목 자리 글자의 글 (작품 이름 · 사람이 쓴 글). 그 밖의 바인딩은 짧아 한 줄로 본다 */
@@ -192,7 +192,12 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
     const clips = t.clips.map((c) => {
       if (c.locked) return c;
       let x = c;
-      if (slot && c.textStyle && (placedBy(c, s.aspect, slot, cur.text) || placedBy(c, s.aspect, slot, SLOT_STYLE))) {
+      if (slot && c.moved && c.box && c.textStyle && [cur.text, SLOT_STYLE].some((r) => c.textStyle!.size === r[slot].size && c.textStyle!.weight === r[slot].weight)) {
+        // 사람이 옮긴 템플릿 글자: 자리(x · y)는 그대로, 크기 · 굵기와 높이(줄 수 × 새 줄 높이)만 새 스타일 것으로 — 화면 안에만
+        const r = next.text[slot];
+        const lines = slot === 'title' ? titleSlotLines(s.aspect, titleTextOf(s, c), r) : boxLines(s.aspect, c.box, c.textStyle.size);
+        x = { ...c, textStyle: { ...c.textStyle, size: r.size, weight: r.weight }, box: clampBoxOnScreen({ ...c.box, h: lineHeightFrac(s.aspect, r.size) * lines }) };
+      } else if (slot && c.textStyle && (placedBy(c, s.aspect, slot, cur.text) || placedBy(c, s.aspect, slot, SLOT_STYLE))) {
         const r = next.text[slot];
         // 제목 자리: 새 크기에서 한 줄 · 두 줄을 다시 잰다 (결정 7)
         const lines = slot === 'title' ? titleSlotLines(s.aspect, titleTextOf(s, c), r) : 1;
@@ -210,6 +215,10 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
   const tracks = restyled.map((t) => {
     if (t.id !== CTA_TRACK || t.locked) return t;
     const clips = t.clips.map((c) => {
+      // 사람이 옮긴 주소 줄 · 엔딩 문구: 자리는 그대로, 크기 · 굵기 · 높이만
+      if (!c.locked && c.moved && c.box && c.textStyle && [cur.text, SLOT_STYLE].some((r) => c.textStyle!.size === r.sub.size && c.textStyle!.weight === r.sub.weight)) {
+        return { ...c, textStyle: { ...c.textStyle, size: next.text.sub.size, weight: next.text.sub.weight }, box: clampBoxOnScreen({ ...c.box, h: lineHeightFrac(s.aspect, next.text.sub.size) * boxLines(s.aspect, c.box, c.textStyle.size) }) };
+      }
       const above = !c.locked && c.textStyle ? linkPlacedBy(c, s.aspect, cur.text) ?? linkPlacedBy(c, s.aspect, SLOT_STYLE) : null;
       return above && c.textStyle ? { ...c, textStyle: { ...c.textStyle, size: next.text.sub.size, weight: next.text.sub.weight }, box: linkBox(s.aspect, above, next.text, above === 'title' ? endLines : 1) } : c;
     });

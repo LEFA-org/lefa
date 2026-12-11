@@ -71,7 +71,8 @@ export default {
     await scrub(p, 45);
     await p.getByRole('button', { name: `Move text: ${phrase}` }).waitFor();
     const tall = await handle(p, phrase);
-    expect(tall.top > 0.6, `the 9:16 text is not at the bottom (${JSON.stringify(tall)})`);
+    // 9:16 안전영역 아래 끝은 0.65 (#156 릴스 안전영역 — 예전 기준 0.6은 그 뒤로 맞지 않았다)
+    expect(tall.top > 0.5, `the 9:16 text is not at the bottom (${JSON.stringify(tall)})`);
     // 비율 고르기: 9:16 (project) 밖에 세 개
     const options = await p.getByTestId('editor-aspect').locator('option').allInnerTexts();
     expect(options.length === 4 && options.filter((x) => x === '9:16 (project)').length === 1, `aspect options: ${options}`);
@@ -94,7 +95,7 @@ export default {
     await p.waitForFunction(() => !document.querySelector('[data-testid="shape-note"]'));
     const back = await handle(p, phrase);
     expect(Math.abs(back.top - tall.top) < 0.001 && await panel.getByTestId('text-position').inputValue() === 'bottom-center', `moving it on 1:1 changed 9:16 (${JSON.stringify(back)} vs ${JSON.stringify(tall)})`);
-    expect(square.top < 0.4 && tall.top > 0.6, `the preview places do not differ (9:16 ${tall.top}, 1:1 ${square.top})`);
+    expect(square.top < 0.4 && tall.top > 0.5, `the preview places do not differ (9:16 ${tall.top}, 1:1 ${square.top})`);
 
     // 4. 타임라인: 얹은 것(Elements) 줄 · 그 종류 이름 · 나타나기
     await p.getByRole('button', { name: 'Elements' }).first().click();

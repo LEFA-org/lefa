@@ -153,3 +153,4 @@ import { mediaSubdir } from './ko/media-subdir'; Object.assign(ko, mediaSubdir);
 import { mediaConform } from './ko/media-conform'; Object.assign(ko, mediaConform); // 엔딩 문구 칸의 상태 · Quick 안전영역 표시 (설계 ED18~ED27)
 import { mediaCamera } from './ko/media-camera'; Object.assign(ko, mediaCamera); // Media Lab Quick "Camera path" — 컷마다 시작 · 끝
 import { mediaCameraView } from './ko/media-cameraview'; Object.assign(ko, mediaCameraView); // Media Lab Quick "Camera" — 시작 · 끝 시점, 미리보기를 끌어 정하기 (D10)
+import { mediaTextMove } from './ko/media-textmove'; Object.assign(ko, mediaTextMove); // Media Lab 미리보기 글자 옮기기 · 지우기 (가이드는 가이드로만)

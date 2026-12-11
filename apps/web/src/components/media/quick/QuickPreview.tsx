@@ -11,7 +11,8 @@ import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
-import { clipPlanes, evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { clipPlanes, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
 import '@/styles/media-w1b.css';
 import '@/styles/media-conform.css';
@@ -44,11 +45,13 @@ type Props = {
   cameraAround?: ReactNode;
   /** 시점 편집 중: 이 자세로 그린다 (쓰지 못하는 시점이어도 — 화면에만, 내보내기는 evaluate 그대로) */
   cameraPose?: CameraPose | null;
+  /** 있으면 멈춰 있을 때 글자를 눌러 고르고 · 끌어 옮기고 · 지운다 (슬라이스 TM) */
+  textEdit?: QuickTextEditProps;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, cameraLayer, cameraAround, cameraPose }: Props) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, textEdit, cameraLayer, cameraAround, cameraPose }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -115,7 +118,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
 
   // 이 프레임
   const mediaFrames = useMemo(() => Object.fromEntries(Object.entries(files).filter(([, x]) => x.kind === 'video' && x.durationS).map(([id, x]) => [id, x.durationS! * snapshot.fps])), [files, snapshot.fps]);
-  const ev0: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames, ...(credit ? { credit: true } : {}) }), [snapshot, f, model, modelId, format, mediaFrames, credit]);
+  const ctx: EvalContext = useMemo(() => ({ ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames, ...(credit ? { credit: true } : {}) }), [model, modelId, format, mediaFrames, credit]);
+  const ev0: FrameState | null = useMemo(() => evaluate(snapshot, f, ctx), [snapshot, f, ctx]);
   // 시점 편집 중이면 그 시점의 자세 (화면에만)
   const ev: FrameState | null = useMemo(() => (ev0?.kind === 'model' && ev0.camera && cameraPose && model
     ? { ...ev0, camera: { ...ev0.camera, ...cameraPose, ...clipPlanes(cameraPose, model.info.bounds) } } : ev0), [ev0, cameraPose, model]);
@@ -193,7 +197,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
       <div className="lf-mq-preview__wrap" ref={wrap}>
         {banner && (
           <div className="lf-mq-zonebar" role="status" data-testid="safe-zone-warning">
-            <TriangleAlert size={18} aria-hidden /><span>{banner}</span>
+            <TriangleAlert size={18} aria-hidden /><span>{banner} <span className="lf-mq-zonebar__guide" data-testid="safe-zone-guide">{t('Only a guide. You can leave text here.')}</span></span>
             {onMoveUp && hits[0]?.item.fix && <Button size="sm" variant="ghost" onClick={() => onMoveUp(hits[0]!.item.fix!)} data-testid="safe-zone-moveup">{lowOnly ? t('Move up') : t('Move in')}</Button>}
           </div>
         )}
@@ -232,6 +236,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
               }}><PreviewText ov={o} box={box} /></li>
             ))}
           </ul>
+          {textEdit && !playing && ev && <QuickTextEdit snapshot={snapshot} frame={f} overlays={ev.overlays} box={box} ctx={ctx} {...textEdit} />}
           {modelState === 'loading' && ev?.kind === 'model' && <div className="lf-mq-preview__cover" role="status"><Loader2 size={20} className="lf-spin" aria-hidden />{t('Loading the 3D model…')}</div>}
           {modelState === 'error' && ev?.kind === 'model' && <div className="lf-mq-preview__cover" role="alert">{t('Couldn’t load the 3D model. Check your connection and try again.')}</div>}
           {modelState === 'none' && ev?.kind === 'model' && <div className="lf-mq-preview__cover">{t('The 3D model isn’t ready yet.')}</div>}

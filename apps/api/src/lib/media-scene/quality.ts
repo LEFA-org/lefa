@@ -284,7 +284,8 @@ function overModelItems(c: Ctx): QualityItem[] {
 function safeZoneItems(c: Pick<Ctx, 'texts' | 'aspect'>): QualityItem[] {
   return c.texts.filter((x) => outside(x.box, c.aspect)).map((x): QualityItem => {
     const label = labelOf(x.track);
-    return { id: `text_safe_zone:${x.clip.id}`, rule: 'text_safe_zone' as const, severity: 'rework' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+    // 안전영역은 안내일 뿐 (슬라이스 TM — 사람이 일부러 밖에 둘 수 있다): 고칠 것(rework)이 아니라 권하는 것. 고침(Move up · Move in)은 그대로
+    return { id: `text_safe_zone:${x.clip.id}`, rule: 'text_safe_zone' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
       title: withLabel(label, '{label} is outside the safe zone', 'Text is outside the safe zone'), detail: 'Some apps crop the edges of the picture.',
       params: label ? { label } : {}, fix: { kind: 'clamp_text' as const, clipId: x.clip.id } };
   });
@@ -536,15 +537,16 @@ function clampWithoutStacking(s: ProjectSnapshot, ctx: FixContext, clipId: strin
   const plain = setBoxIn(s, ctx.aspect, clipId, clampToSafe(ctx.aspect, box));
   if (!plain.ok) return plain;
   const view = reflowSnapshot(s, ctx.aspect); const z = safeZoneRect(ctx.aspect);
-  type Item = { id: string; box: Box; was: Box; from: number; to: number; locked: boolean };
+  type Item = { id: string; box: Box; was: Box; from: number; to: number; locked: boolean; moved: boolean };
   const items: Item[] = visibleTexts(view, ctx.bounds, ctx.format ?? defaultFormat).map((x) => ({
-    id: x.clip.id, box: x.box, was: x.box, from: x.clip.startFrame, to: x.clip.startFrame + x.clip.durationFrames, locked: !!(x.clip.locked || x.track.locked),
+    id: x.clip.id, box: x.box, was: x.box, from: x.clip.startFrame, to: x.clip.startFrame + x.clip.durationFrames, locked: !!(x.clip.locked || x.track.locked), moved: !!x.clip.moved,
   }));
   const me = items.find((x) => x.id === clipId); if (!me) return plain;
   const together = (a: Item, b: Item) => a.from < b.to && b.from < a.to;
   const hit = (a: Box, b: Box) => a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
   const out = (x: Item) => outside(x.was, ctx.aspect);
-  const moving = items.filter((x) => x === me || (!x.locked && out(x) && together(x, me)));
+  // 사람이 일부러 밖에 둔 다른 글자(Clip.moved)는 같이 밀지 않는다 — 고른 글자 자신은 민다
+  const moving = items.filter((x) => x === me || (!x.locked && !x.moved && out(x) && together(x, me)));
   const placed = items.filter((x) => !moving.includes(x));
   // 위쪽 끝을 넘은 글자는 위에서부터 아래로, 그 밖의 글자는 아래 끝에서 위로 쌓는다
   const topOut = (x: Item) => x.was.y < z.y - 1e-9 && x.was.y + x.was.h / 2 < z.y + z.h / 2;
@@ -660,6 +662,9 @@ export function fixAllQuality(i: QualityInput): { snapshot: ProjectSnapshot; fix
     let changed = false;
     for (const it of report.items) {
       if (!it.fix || tried.has(it.id)) continue;
+      // 사람이 일부러 안전영역 밖에 둔 글자(Clip.moved)는 "모두 고치기"가 밀지 않는다 — 항목별 Fix · Move up은 그대로 된다 (안전영역은 안내일 뿐)
+      const fix = it.fix;
+      if (fix.kind === 'clamp_text' && s.tracks.some((t) => t.clips.some((c) => c.id === fix.clipId && c.moved))) { tried.add(it.id); continue; }
       const r = applyQualityFix(s, it.fix, ctx);
       if (!r.ok) { tried.add(it.id); continue; }
       if (r.snapshot !== s) { s = r.snapshot; changed = true; fixed.add(it.id); }

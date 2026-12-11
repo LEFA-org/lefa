@@ -82,6 +82,8 @@ ORDER.push('132-conform-credit'); NEEDS['132-conform-credit'] = ['03-signup'];
 
 // Media Lab Quick "Camera path": 컷마다 시작 · 끝 (편집기 D9 · ED13~ED17 · EDM06/07)
 ORDER.push('141-camera-path'); Object.assign(NEEDS, { '141-camera-path': ['03-signup', '10-upload-publish'] });
+// Media Lab 미리보기 글자 옮기기 · 지우기 (슬라이스 TM — 가이드는 가이드로만)
+ORDER.push('142-text-move'); Object.assign(NEEDS, { '142-text-move': ['03-signup', '10-upload-publish'] });
 
 // 진짜 변환 · 부품 목록: 실제 .mpd를 올려 3D · 부품 목록 · 내보내기가 파일에서 센 값과 같은지 (P1)
 ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real': ['03-signup', '04-handle'] });

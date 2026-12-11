@@ -43,7 +43,7 @@ export const textRulesOf = (s: Pick<ProjectSnapshot, 'direction'>) => {
  * (프로젝트 비율에서 한 줄이던 제목이 좁은 비율에서 두 줄이 돼도 상자에 다 들어간다). 제목 자리가 아니면(사람이 옮기거나 크기를 바꾼 것 · 잠근 것) null
  */
 export function titleLinesIn(s: ProjectSnapshot, c: Clip, to: MediaAspect): number | null {
-  if (c.locked || !c.box || !c.textStyle || c.text?.binding !== 'title' || c.targetIds.length) return null;
+  if (c.locked || c.moved || !c.box || !c.textStyle || c.text?.binding !== 'title' || c.targetIds.length) return null;
   const box = c.box; const style = c.textStyle;
   return [textRulesOf(s), SLOT_STYLE].some((r) => r.title.size === style.size && titleSlotLinesOf(s.aspect, box, r) !== null) ? titleSlotLines(to, s.work.title, style) : null;
 }

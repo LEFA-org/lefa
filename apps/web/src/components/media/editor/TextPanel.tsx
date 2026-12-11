@@ -241,12 +241,12 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
             </NativeSelect>
           </Row>
           <Row id={id('x')} label={t('From the left')}>
-            <NumberField id={id('x')} value={box.x * 100} min={0} max={100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-x"
-              onCommit={(n) => patch({ box: moveTextBox(a, box, n / 100, box.y) }, 'x')} />
+            <NumberField id={id('x')} value={box.x * 100} min={-(1 - TEXT_EDIT_CONFIG.keepOnScreen) * box.w * 100} max={(1 - TEXT_EDIT_CONFIG.keepOnScreen * box.w) * 100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-x"
+              onCommit={(n) => patch({ box: moveTextBox(a, box, n / 100, box.y), moved: true }, 'x')} />
           </Row>
           <Row id={id('y')} label={t('From the top')}>
-            <NumberField id={id('y')} value={box.y * 100} min={0} max={100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-y"
-              onCommit={(n) => patch({ box: moveTextBox(a, box, box.x, n / 100) }, 'y')} />
+            <NumberField id={id('y')} value={box.y * 100} min={-(1 - TEXT_EDIT_CONFIG.keepOnScreen) * box.h * 100} max={(1 - TEXT_EDIT_CONFIG.keepOnScreen * box.h) * 100} step={TEXT_EDIT_CONFIG.nudgePct} unit="%" testId="text-y"
+              onCommit={(n) => patch({ box: moveTextBox(a, box, box.x, n / 100), moved: true }, 'y')} />
           </Row>
           <Row id={id('lines')} label={t('Lines')}>
             <NativeSelect id={id('lines')} value={String(Math.min(lines, MAX_LINES))} onChange={(e) => patch({ box: setTextLines(a, box, style.size, Number(e.currentTarget.value)) })}>

@@ -1,5 +1,5 @@
 // 미리보기의 글자 (MLE04): 내보내기(scene-render paintOverlay)와 같은 줄 나누기(wrapText) · 줄 높이 · 최대 줄 수 · 위 정렬로 그린다.
-// TextHandles: 글자 상자를 끌어 옮기는 손잡이 (안전영역 안으로 — moveTextBox). 화살표 키로도 옮긴다 (Shift = 5배). 끄는 동안은 되돌리기 한 단계
+// TextHandles: 글자 상자를 끌어 옮기는 손잡이 (안전영역 밖도 된다 — 화면 안에만, moveTextBox · 옮긴 글자로 표시 Clip.moved). 화살표 키로도 옮긴다 (Shift = 5배). 끄는 동안은 되돌리기 한 단계
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { LINE_HEIGHT, wrapText } from '@api/lib/media-export/render-plan';
@@ -52,7 +52,7 @@ export function TextHandles({ snapshot: s, overlays, box, edit }: { snapshot: Pr
   const texts = overlays.filter((o) => o.kind === 'text' && o.box);
   const pct = (n: number) => `${n * 100}%`;
   const place = (id: string, b: Box, x: number, y: number, key?: string) =>
-    edit.dispatch({ type: 'update-clip', clipId: id, patch: { box: moveTextBox(s.aspect, b, x, y) }, ...(key ? { coalesceKey: key } : {}) });
+    edit.dispatch({ type: 'update-clip', clipId: id, patch: { box: moveTextBox(s.aspect, b, x, y), moved: true }, ...(key ? { coalesceKey: key } : {}) });
 
   const down = (e: RPointerEvent, o: OverlayState) => {
     if (e.button !== 0) return;

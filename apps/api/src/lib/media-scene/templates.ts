@@ -16,7 +16,7 @@ import { hasManualSize, resolveText, safeZoneRect } from './text';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
-import { fitsOnTrack, lineHeightFrac } from './text-edit';
+import { boxLines, clampBoxOnScreen, fitsOnTrack, lineHeightFrac } from './text-edit';
 import { wrappedLineCount } from './text-measure';
 import { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf, type Slot } from './title-slot';
 export { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf } from './title-slot';
@@ -259,7 +259,7 @@ export function slotBox(aspect: MediaAspect, slot: Slot, titleLines = 1): Box {
 
 /**
  * 작품 이름이 바뀐 뒤 제목 자리의 줄 수를 맞춘다 (결정 7): 제목 자리 그대로인 작품 이름 글자만 — 아래 끝은 그대로, 높이 = 줄 수 × 줄 높이.
- * 사람이 옮기거나 크기를 바꾼 글자 · 잠근 것은 그대로. 바뀌면 엔딩의 주소 줄도 맞춘다 (fitEndingLink). 바뀐 것이 없으면 같은 스냅샷.
+ * 사람이 옮기거나(Clip.moved) 크기를 바꾼 글자 · 잠근 것은 그대로. 바뀌면 엔딩의 주소 줄도 맞춘다 (fitEndingLink). 바뀐 것이 없으면 같은 스냅샷.
  * measureAspect = 줄 수를 잴 비율 (비율을 바꿀 때: 새 비율의 줄 수로 맞춘 뒤 reflowSnapshot이 위아래 순서를 지켜 옮긴다 — media-quick setAspect)
  */
 export function fitTitleBoxes(s: ProjectSnapshot, measureAspect: MediaAspect = s.aspect): ProjectSnapshot {
@@ -269,6 +269,12 @@ export function fitTitleBoxes(s: ProjectSnapshot, measureAspect: MediaAspect = s
     if (t.type !== 'text' || t.locked) return t;
     const clips = t.clips.map((c) => {
       if (c.locked || !c.box || !c.textStyle || c.text?.binding !== 'title' || c.targetIds.length) return c;
+      if (c.moved) {
+        // 사람이 옮긴 제목: 자리(x · y)는 그대로, 높이만 이름의 줄 수에 맞춘다 (화면 안에만)
+        const lines = titleSlotLines(measureAspect, s.work.title, c.textStyle); const h = lineHeightFrac(s.aspect, c.textStyle.size) * lines;
+        if (Math.abs(h - c.box.h) < 1e-9) return c;
+        changed = true; return { ...c, box: clampBoxOnScreen({ ...c.box, h }) };
+      }
       const rule = rules.find((r) => r.title.size === c.textStyle!.size && titleSlotLinesOf(s.aspect, c.box!, r) !== null);
       if (!rule) return c;
       const want = titleSlotLines(measureAspect, s.work.title, c.textStyle);
@@ -328,7 +334,7 @@ export function fitEndingLink(s: ProjectSnapshot): ProjectSnapshot {
   const eps = 1e-6;
   let changed = false;
   const tracks = s.tracks.map((t) => (t.id !== CTA_TRACK || t.locked ? t : { ...t, clips: t.clips.map((c) => {
-    if (c.locked || !c.box || !inLast(c) || !linkPlacedAbove(s.aspect, c.box, text)) return c;
+    if (c.locked || c.moved || !c.box || !inLast(c) || !linkPlacedAbove(s.aspect, c.box, text)) return c;
     const shown = c.text ? resolveText(c.text, s.work) : null;
     const lines = shown && c.textStyle ? Math.min(ENDING_CONFIG.linkLines, linkNeededLines(s.aspect, shown, c.textStyle)) : ENDING_CONFIG.linkLines;
     const want = linkBox(s.aspect, above, text, titleLines, lines);
@@ -711,14 +717,17 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   const same = (t: Track, c: Clip) => refs.some((ref) => {
     const b = ref.get(`${t.id}\u0000${c.id}`);
     return !!b && !t.locked && !c.locked && !!c.text && !!b.text && c.text.binding === b.text.binding && c.text.content === b.text.content && c.textStyle?.size === b.textStyle?.size
-      && (near(c.box, b.box) || (slotted(t, c) && slotted(t, b)))
+      && (c.moved || near(c.box, b.box) || (slotted(t, c) && slotted(t, b)))
       && Math.abs(c.startFrame - b.startFrame) <= SAME_TEXT.frames && Math.abs(c.startFrame + c.durationFrames - b.startFrame - b.durationFrames) <= SAME_TEXT.frames;
   });
   // 빼는 글자의 색 · 굵기 · 정렬: 바인딩마다 시간 순서로 — 새 템플릿의 같은 바인딩 n번째 글자가 n번째(없으면 마지막) 것을 이어받는다
+  // 사람이 끌어 옮긴 템플릿 글자(Clip.moved)도 새 글자로 바꾸되 자리는 이어받는다 — 같은 바인딩 n번째 새 글자가 n번째 옛 글자의 자리 (안전영역은 안내일 뿐)
   const gone = new Set<string>(); const look = new Map<string, Pick<TextStyle, 'color' | 'weight' | 'align'>[]>();
+  const spot = new Map<string, (Pick<Clip, 'box' | 'boxes'> & { size: number } | null)[]>();
   for (const t of existing.tracks) if (isText(t)) for (const c of [...t.clips].sort((x, y) => x.startFrame - y.startFrame)) if (same(t, c)) {
     gone.add(c.id);
     if (c.textStyle) look.set(c.text!.binding, [...(look.get(c.text!.binding) ?? []), { color: c.textStyle.color, weight: c.textStyle.weight, align: c.textStyle.align }]);
+    spot.set(c.text!.binding, [...(spot.get(c.text!.binding) ?? []), c.moved ? { box: c.box, ...(c.boxes ? { boxes: c.boxes } : {}), size: c.textStyle?.size ?? SLOT_STYLE.title.size } : null]);
   }
   if (!gone.size) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
   const has = new Set(all.map((c) => c.text?.binding));
@@ -731,21 +740,29 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
     return clips.length ? [{ ...t, clips }] : [];
   });
   const free = (id: string) => (tracks.some((t) => t.id === id || t.clips.some((c) => c.id === id)) ? uniqueId({ ...existing, tracks }, id) : id);
-  const nth = new Map<string, number>();
+  let carried = false;
   // 사람이 쓴 엔딩 문구(Closing line)가 남아 있으면 새 템플릿의 주소 줄은 더하지 않는다 (keepEndingLine이 문구를 새 엔딩으로 옮긴다)
   const closing = hasEndingLine(tracks);
-  for (const nt of built.tracks.filter(isText)) for (const nc of nt.clips) {
-    if (closing && nt.id === CTA_TRACK) continue;
-    if (nc.text && off.has(nc.text.binding)) continue;
-    const list = nc.text ? look.get(nc.text.binding) ?? [] : []; const k = nth.get(nc.text?.binding ?? '') ?? 0; nth.set(nc.text?.binding ?? '', k + 1);
+  const adds = built.tracks.filter(isText).flatMap((nt) => nt.clips.filter((nc) => !(closing && nt.id === CTA_TRACK) && !(nc.text && off.has(nc.text.binding))).map((nc) => ({ nt, nc })));
+  // 새 글자도 바인딩마다 시간 순서로 센다 — 옛 글자(시간 순서)의 n번째와 짝
+  const nth = new Map<Clip, number>(); const seen = new Map<string, number>();
+  for (const { nc } of [...adds].sort((x, y) => x.nc.startFrame - y.nc.startFrame)) { const b = nc.text?.binding ?? ''; const k = seen.get(b) ?? 0; seen.set(b, k + 1); nth.set(nc, k); }
+  /** 이어받은 자리: 위치(x · y)는 그대로, 높이는 줄 수 × 새 크기의 줄 높이 — 화면 안에만 */
+  const fitTo = (a: MediaAspect, b: Box, from: number, to: number): Box => clampBoxOnScreen({ ...b, h: boxLines(a, b, from) * lineHeightFrac(a, to) });
+  for (const { nt, nc } of adds) {
+    const list = nc.text ? look.get(nc.text.binding) ?? [] : []; const k = nth.get(nc) ?? 0;
     const st = list[Math.min(k, list.length - 1)];
-    const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st } } : {}) };
+    const at = nc.text ? spot.get(nc.text.binding)?.[k] ?? null : null;
+    if (at) carried = true;
+    const to = nc.textStyle?.size ?? at?.size ?? SLOT_STYLE.title.size;
+    const kept = at?.box ? { box: fitTo(existing.aspect, at.box, at.size, to), ...(at.boxes ? { boxes: Object.fromEntries(Object.entries(at.boxes).map(([a, b]) => [a, fitTo(a as MediaAspect, b!, at.size, to)])) } : {}), moved: true } : {};
+    const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st } } : {}), ...kept };
     const own = tracks.find((t) => t.id === nt.id);
     if (!own) { tracks = [...tracks, { ...nt, clips: [clip] }]; continue; }
     if (own.type === 'text' && fitsOnTrack(own, clip.startFrame, clip.durationFrames)) { tracks = tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)); continue; }
     tracks = [...tracks, { ...nt, id: free(nt.id), clips: [clip] }];
   }
-  return { tracks, replaced: true, mine: all.some((c) => !gone.has(c.id)) };
+  return { tracks, replaced: true, mine: carried || all.some((c) => !gone.has(c.id)) };
 }
 
 /**
