@@ -15,11 +15,13 @@ const ICON: Record<AnimationDirection, ReactNode> = {
 /** 방향의 이름 (영어 문장이 번역 키) */
 export const directionName = (t: T, d: AnimationDirection): string => t.ctx({ above: 'Above', below: 'Below', left: 'Left', right: 'Right', front: 'Front', back: 'Back', outward: 'Outward' }[d], 'build');
 
-export type DirectionsState = 'loading' | 'steps' | 'single' | 'ready';
+export type DirectionsState = 'loading' | 'single' | 'ready';
 export type SubmodelDirectionsProps = {
   state: DirectionsState;
+  /** 파일에 실제 조립 단계가 있다 — 순서는 단계를 따르고 방향은 어디서 오는지만 바꾼다는 안내 한 줄 */
+  stepsNote: boolean;
   view: BuildDirections | null;
-  /** 목록이 없을 때(loading · steps · single) 보이는 트랙 방향 */
+  /** 목록이 없을 때(loading · single) 보이는 트랙 방향 */
   trackDirection: AnimationDirection;
   /** "Auto"가 뜻하는 방향 (템플릿이 정하는 — 서브모델이 둘 이상이면 바깥) */
   auto: AnimationDirection;
@@ -33,18 +35,17 @@ export type SubmodelDirectionsProps = {
   onReset: () => void;
 };
 
-export function SubmodelDirections({ state, view, trackDirection, auto, showTrack, sheet, onTrack, onSet, onReset }: SubmodelDirectionsProps) {
+export function SubmodelDirections({ state, stepsNote, view, trackDirection, auto, showTrack, sheet, onTrack, onSet, onReset }: SubmodelDirectionsProps) {
   const t = useT();
   const track = view?.trackDirection ?? trackDirection;
-  const dimmed = state === 'steps';
   return (
     <div className="lf-sd" data-testid="submodel-directions" data-state={state} data-sheet={sheet || undefined}>
-      {state === 'steps' && <p className="lf-sd__note" data-testid="sd-steps"><Info size={16} aria-hidden /><span>{t('Your file has real build steps, so bricks arrive in step order. Directions apply to files without steps.')}</span></p>}
+      {stepsNote && <p className="lf-sd__note" data-testid="sd-steps"><Info size={16} aria-hidden /><span>{t('Order follows the file’s build steps. Direction only changes where each submodel comes from.')}</span></p>}
       {showTrack && (
-        <div className="lf-sd__track" data-dim={dimmed || undefined}>
+        <div className="lf-sd__track">
           <span className="lf-sd__label">{t('Each submodel flies in from…')}</span>
           <DirectionPicker title={t('Each submodel flies in from…')} value={track === auto ? null : track} base={auto} auto={auto} sheet={sheet}
-            disabled={dimmed || state === 'loading'} testId="sd-track" onPick={onTrack} />
+            disabled={state === 'loading'} testId="sd-track" onPick={onTrack} />
         </div>
       )}
       {view && view.set > 0 && view.trackDirection !== view.autoDirection && <p className="lf-sd__hint" data-testid="sd-kept">{t('Submodels you set keep their own direction.')}</p>}
@@ -91,7 +92,7 @@ function List({ view, sheet, onSet, onReset }: { view: BuildDirections; sheet: b
               {shown.map((r) => (
                 <li key={r.key} className="lf-sd__row" data-testid="sd-row" data-submodel={r.id} data-direction={r.direction ?? 'default'} data-set={r.direction ? '' : undefined}>
                   <span className="lf-sd__name" title={r.label}>
-                    {r.direction && <span className="lf-sd__dot" role="img" aria-label={t('Set by you')} data-testid="sd-dot" />}
+                    {r.direction && <span className="lf-sd__dot" role="img" aria-label={t.ctx('Set by you', 'build')} data-testid="sd-dot" />}
                     <span className="lf-sd__text">{r.label}</span>
                   </span>
                   <DirectionPicker title={t('{name} flies in from…', { name: r.label })} heading={r.label} value={r.direction} base={view.trackDirection} auto={null} sheet={sheet}

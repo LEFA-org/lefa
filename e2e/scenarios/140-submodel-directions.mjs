@@ -1,8 +1,8 @@
-// Media Lab 서브모델별 조립 방향 (슬라이스 W2-C · 디자인 D9 ED21~ED25 · EDM09 · EDM10, MEDIA_LAB_V2): 단계를 뺀 Gingerbread House(53개 서브모델)를 올려 Satisfying Build로 →
-// Details › Build: 보여주기용 조립이 꺼져 있으면 안내 한 줄 → 켜면 "Auto · Outward" + 접힌 "Customize per submodel · 53" → 펼침(검색 · 6줄 뒤 스크롤 · 긴 이름 …) →
+// Media Lab 서브모델별 조립 방향 (슬라이스 W2-C · 디자인 D9 ED21~ED25 · EDM09 · EDM10, MEDIA_LAB_V2): 시드 샘플 Gingerbread House(실제 조립 단계 있음, 53개 서브모델)로 Satisfying Build →
+// Details › Build: "Auto · Outward" + 단계를 따른다는 안내 한 줄 + 접힌 "Customize per submodel · 53" → 펼침(검색 · 6줄 뒤 스크롤 · 긴 이름 …) →
 // 서브모델 하나를 Left로: 칩 · 점 · "1 set by you" · 미리보기가 그 서브모델이 날아오는 프레임으로 가고 부품이 왼쪽(−x)에서 온다(다른 서브모델은 그대로) · 저장 →
 // 방향 고르기를 바꿔도 덮어쓴 것이 남는다("Submodels you set keep their own direction.") → Reset all → 새로 고쳐도 · Fine-tune Model 탭에서도 같은 목록 같은 상태 →
-// 읽는 중(skeleton) · 서브모델 하나(Sample Car 단계 없음 → 안내 한 줄) · 실제 단계가 있는 파일(흐리게 + 안내). axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음 · 시트 · 44px). 끝나면 프로젝트를 지운다
+// 읽는 중(skeleton) · 서브모델 하나(Sample Car → 안내 한 줄) · Voltron 115개(검색 · 스크롤 · Left) · 단계 없는 사본(보여주기용 조립을 켜야 목록). axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음 · 시트 · 44px). 끝나면 프로젝트를 지운다
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -33,8 +33,7 @@ export default {
 
     // 단계를 뺀 모델 (112와 같은 방법): Gingerbread House(저장소 시드, 53개 서브모델) · Sample Car(서브모델 하나)
     const strip = async (from, to) => { const raw = await readFile(from, 'utf8'); await writeFile(to, raw.split('\n').filter((l) => !/\bSTEP\b/.test(l)).join('\n')); return to; };
-    const gingerFile = await strip(resolve('apps/worker/seed/samples/gingerbread-house-10267.mpd'), `${artifacts}/140-ginger-${RUN}.mpd`);
-    const carFile = await strip(model, `${artifacts}/140-car-${RUN}.ldr`);
+    const noStepsFile = await strip(resolve('apps/worker/seed/samples/gingerbread-house-10267.mpd'), `${artifacts}/140-ginger-nosteps-${RUN}.mpd`);
 
     const wizard = async (page, title, pick) => {
       await page.goto(`${base}/studio/media/new${pick.sample ? '?source=sample' : ''}`);
@@ -104,22 +103,21 @@ export default {
       for (let i = 0; ; i++) { try { return await run(); } catch (e) { if (i >= 4) throw e; await page.waitForLoadState('load'); await page.waitForTimeout(1500); } }
     };
 
-    // 1. 단계 없는 Gingerbread House → Satisfying Build → Details: 조립 보여주기가 꺼져 있으면 방향 줄 대신 안내 한 줄
+    // 1. 시드 샘플 Gingerbread House (실제 조립 단계가 있다) → Satisfying Build → Details: Auto · Outward + 단계 안내 + 접힌 목록 (53) — 단계가 있어도 방향 줄은 쓸 수 있다
     const title = `E2E Ginger build ${RUN}`;
-    const gid = await wizard(p, title, { file: gingerFile });
+    const gid = await wizard(p, title, { sample: /Gingerbread House/ });
     await openDetails(p, gid);
     const bs = build(p);
     expect((await bs.getByRole('heading', { name: 'Build' }).count()) === 1, 'no Build heading');
     expect((await bs.getByTestId('build-badge').innerText()).trim() === 'Auto', `the Build badge says "${await bs.getByTestId('build-badge').innerText()}", not Auto`);
-    expect(await bs.getByTestId('build-off').isVisible(), 'no note about the visual build being off');
-    expect((await bs.getByTestId('sd-toggle').count()) === 0, 'the list shows while the visual build is off');
-
-    // 2. 켜면 Auto · Outward + 접힌 목록 (53)
-    await bs.getByTestId('visual-build').check({ force: true });
+    expect(await bs.getByTestId('sd-steps').isVisible(), 'no note that the order follows the build steps');
+    expect((await bs.getByTestId('visual-build').count()) === 0 && (await bs.getByTestId('build-off').count()) === 0, 'a file with real steps shows the visual build switch');
     await bs.getByTestId('sd-toggle').waitFor({ timeout: 30000 });
+    expect(await bs.getByTestId('sd-track').isEnabled(), 'the direction line is disabled for a file with build steps');
     expect((await bs.getByTestId('sd-track').innerText()).includes('Auto · Outward'), `the track line says "${await bs.getByTestId('sd-track').innerText()}"`);
     expect((await bs.getByTestId('sd-toggle').getAttribute('aria-expanded')) === 'false' && (await bs.getByTestId('sd-total').innerText()) === '53', 'the list is not closed with 53 submodels');
     expect((await bs.getByTestId('sd-body').count()) === 0, 'a closed list renders its rows');
+    expect(track(gid).unit === 'submodel' && track(gid).order === 'build-step', `the template track is ${track(gid).unit} / ${track(gid).order}, not a sub-model track that follows the steps`);
     await axe(p, 'dark build · closed');
     await shot(p, 'closed');
 
@@ -234,7 +232,7 @@ export default {
     // 8. 읽는 중: 모델 정보가 늦으면 skeleton + "Reading submodels from your file…" (Build는 Auto 그대로)
     let gate; const held = new Promise((res) => { gate = res; });
     await p.route('**/api/revisions/*/parts.json', async (r) => { await held; await r.continue().catch(() => undefined); });
-    await p.goto(`${base}/studio/media/projects/${gid}/edit`);
+    await p.evaluate((u) => { location.href = u; }, `${base}/studio/media/projects/${gid}/edit`); // goto는 읽기가 끝나길 기다린다 — 일부러 늦춘 파일이라 직접 옮긴다
     await p.getByTestId('sd-loading').waitFor({ timeout: 30000 });
     expect((await p.getByTestId('sd-loading').locator('.lf-sd__skel').count()) === 3 && (await p.getByTestId('sd-track').innerText()).includes('Auto'), 'the loading state is not three skeleton rows with Auto');
     expect(await p.getByTestId('sd-track').isDisabled(), 'the track line can be changed while the file is being read');
@@ -284,27 +282,47 @@ export default {
     expect((await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1, 'the phone editor scrolls sideways with the Build list');
     await phone.close();
 
-    // 11. 서브모델 하나 (Sample Car, 단계 없음): 목록 대신 안내 한 줄
-    const cid = await wizard(p, `E2E Car build ${RUN}`, { file: carFile });
+    // 11. 서브모델 하나 (시드 Sample Car): 목록 대신 안내 한 줄 (단계 안내도 같이)
+    const cid = await wizard(p, `E2E Car build ${RUN}`, { sample: /Sample Car/ });
     await openDetails(p, cid);
-    await build(p).getByTestId('visual-build').check({ force: true });
     await build(p).getByTestId('sd-single').waitFor({ timeout: 30000 });
     expect((await build(p).getByTestId('sd-toggle').count()) === 0, 'a one-piece model shows a list');
-    expect((await build(p).getByTestId('sd-track').innerText()).includes('Auto · From above') || (await build(p).getByTestId('sd-track').innerText()).includes('Auto · Above'), `the one-piece track line says "${await build(p).getByTestId('sd-track').innerText()}"`);
+    expect((await build(p).getByTestId('sd-track').innerText()).includes('Auto · Above'), `the one-piece track line says "${await build(p).getByTestId('sd-track').innerText()}"`);
     await shot(p, 'single');
     await axe(p, 'dark build · one piece');
 
-    // 12. 실제 조립 단계가 있는 파일 (시드 Gingerbread House): 방향 줄은 흐리고 안내, 목록은 없다
-    const sid = await wizard(p, `E2E Ginger steps ${RUN}`, { sample: /Gingerbread House/ });
-    await openDetails(p, sid);
-    await build(p).getByTestId('sd-steps').waitFor({ timeout: 30000 });
-    expect(await build(p).getByTestId('sd-track').isDisabled(), 'the direction line is active for a file with build steps');
-    expect((await build(p).getByTestId('sd-toggle').count()) === 0 && (await build(p).getByTestId('visual-build').count()) === 0, 'a file with real steps shows a list or the visual build switch');
-    await shot(p, 'steps');
-    await axe(p, 'dark build · real steps');
+    // 12. Voltron (115개, 실제 단계): 검색 · 스크롤 · 서브모델 하나를 Left로 — 미리보기가 그 서브모델의 프레임으로 가고 부품이 왼쪽에서 온다
+    const vid = await wizard(p, `E2E Voltron build ${RUN}`, { sample: /Voltron/ });
+    await openDetails(p, vid);
+    const vb = build(p);
+    await vb.getByTestId('sd-toggle').waitFor({ timeout: 30000 });
+    expect((await vb.getByTestId('sd-total').innerText()) === '115', `Voltron has ${await vb.getByTestId('sd-total').innerText()} rows, not 115`);
+    await vb.getByTestId('sd-toggle').click(); await rows(p).first().waitFor();
+    expect((await rows(p).count()) === 115 && (await vb.getByTestId('sd-search').count()) === 1, 'the 115 rows or the search box are missing');
+    const vl = await vb.getByTestId('sd-list').evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight, row: el.querySelector('li').offsetHeight }));
+    expect(vl.scroll > vl.client && vl.client <= vl.row * 6 + 4, `the Voltron list is ${vl.client}px of ${vl.scroll}px`);
+    await vb.getByTestId('sd-search').fill('black');
+    expect((await rows(p).count()) >= 1 && (await rows(p).count()) < 115, 'search did not narrow Voltron');
+    const lion = rowOf(p, 'Black Lion'); await lion.waitFor();
+    const lionId = Number(await lion.getAttribute('data-submodel'));
+    await pickDir(p, lion, 'left'); await saved(p);
+    const vf = await frameOf(p);
+    const mv = await offsets(p, vid, vf, [lionId]);
+    expect(mv.saved[lionId].n > 0 && mv.saved[lionId].v[0] < 0 && JSON.stringify(mv.saved[lionId]) !== JSON.stringify(mv.plain[lionId]), `Black Lion does not come from the left at frame ${vf}: ${JSON.stringify(mv.saved[lionId])}`);
+    await shot(p, 'voltron');
+    await axe(p, 'dark build · voltron');
 
-    // 13. 정리
-    for (const [id, name] of [[gid, title], [cid, `E2E Car build ${RUN}`], [sid, `E2E Ginger steps ${RUN}`]]) {
+    // 13. 단계 없는 사본 (STEP 줄을 뺀 Gingerbread): 보여주기용 조립이 꺼져 있으면 안내, 켜면 같은 목록 (단계 안내는 없다)
+    const nid = await wizard(p, `E2E Ginger nosteps ${RUN}`, { file: noStepsFile });
+    await openDetails(p, nid);
+    expect(await build(p).getByTestId('build-off').isVisible() && (await build(p).getByTestId('sd-toggle').count()) === 0, 'no note about the visual build being off');
+    await build(p).getByTestId('visual-build').check({ force: true });
+    await build(p).getByTestId('sd-toggle').waitFor({ timeout: 30000 });
+    expect((await build(p).getByTestId('sd-total').innerText()) === '53' && (await build(p).getByTestId('sd-steps').count()) === 0, 'the no-steps copy does not show 53 rows without the steps note');
+    await axe(p, 'dark build · no steps');
+
+    // 14. 정리
+    for (const [id, name] of [[gid, title], [cid, `E2E Car build ${RUN}`], [vid, `E2E Voltron build ${RUN}`], [nid, `E2E Ginger nosteps ${RUN}`]]) {
       await p.goto(`${base}/studio/media/projects/${id}`); await h1(p).filter({ hasText: name }).waitFor();
       await p.getByRole('button', { name: 'Delete' }).click();
       await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();

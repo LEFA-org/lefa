@@ -11,8 +11,6 @@
 .lf-sd { display: flex; flex-direction: column; gap: 10px; min-width: 0; --sd-row: 40px; }
 .lf-sd[data-sheet] { --sd-row: 52px; }
 .lf-sd__track { display: flex; flex-direction: column; gap: 6px; }
-.lf-sd__track[data-dim] .lf-sd__label { color: var(--color-text-secondary); font-weight: 500; }
-.lf-sd__track[data-dim] .lf-sd__chip { opacity: 0.6; }
 .lf-sd__label { font-size: 14px; line-height: 20px; font-weight: 600; }
 .lf-sd__hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-sd__note, .lf-sd__warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }

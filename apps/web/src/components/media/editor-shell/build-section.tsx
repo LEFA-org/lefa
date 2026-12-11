@@ -26,7 +26,7 @@ export function BuildSection() {
 
   const view = modelInfo && targets.length ? buildDirectionsOf(s, targets, modelInfo) : null;
   const many = modelInfo ? submodelsInUse(modelInfo).length >= 2 : false;
-  const state: DirectionsState | null = hasSteps ? 'steps' : !targets.length ? null : !modelInfo ? (modelLoading ? 'loading' : null) : many ? 'ready' : 'single';
+  const state: DirectionsState | null = !targets.length ? null : !modelInfo ? (modelLoading ? 'loading' : null) : many ? 'ready' : 'single';
   const trackDir: AnimationDirection = view?.trackDirection ?? s.scenes.flatMap((x) => x.animationTracks).find((a) => a.kind === 'assemble')?.direction ?? assemblyMotionOf(modelInfo).direction;
   const set = view?.set ?? 0;
 
@@ -49,7 +49,7 @@ export function BuildSection() {
       </div>
       <VisualBuild />
       {state && (
-        <SubmodelDirections state={state} view={view} trackDirection={trackDir} auto={auto} showTrack sheet={phone}
+        <SubmodelDirections state={state} stepsNote={hasSteps} view={view} trackDirection={trackDir} auto={auto} showTrack sheet={phone}
           onTrack={(d) => run((x) => setBuildDirectionIn(x, targets, d, auto), null)}
           onSet={(id, d) => run((x) => setSubmodelDirectionIn(x, targets, id, d), id)}
           onReset={() => run((x) => resetSubmodelDirectionsIn(x, targets), null)} />

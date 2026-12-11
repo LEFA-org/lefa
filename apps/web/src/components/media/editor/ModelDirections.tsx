@@ -15,7 +15,7 @@ export function ModelDirections({ snapshot: s, sceneId, track: a, modelInfo, loa
   const t = useT();
   const target = { sceneId, trackId: a.id };
   const view = modelInfo ? buildDirectionsOf(s, [target], modelInfo) : null;
-  const state: DirectionsState | null = hasSteps ? 'steps' : !modelInfo ? (loading ? 'loading' : null) : submodelsInUse(modelInfo).length >= 2 ? 'ready' : 'single';
+  const state: DirectionsState | null = !modelInfo ? (loading ? 'loading' : null) : submodelsInUse(modelInfo).length >= 2 ? 'ready' : 'single';
   if (!state) return null;
   const run = (r: OpResult, submodel: number | null) => {
     if (!put(r) || !r.ok) return;
@@ -24,7 +24,7 @@ export function ModelDirections({ snapshot: s, sceneId, track: a, modelInfo, loa
   return (
     <section className="lf-mle-cam__sec" aria-labelledby="anim-sd" data-testid="model-directions">
       <h3 id="anim-sd" className="lf-mle-cam__h">{t('Each submodel flies in from…')}</h3>
-      <SubmodelDirections state={state} view={view} trackDirection={a.direction} auto={assemblyMotionOf(modelInfo).direction} showTrack={false} sheet={compact}
+      <SubmodelDirections state={state} stepsNote={hasSteps} view={view} trackDirection={a.direction} auto={assemblyMotionOf(modelInfo).direction} showTrack={false} sheet={compact}
         onTrack={() => undefined} onSet={(id, d) => run(setSubmodelDirectionIn(s, [target], id, d), id)} onReset={() => run(resetSubmodelDirectionsIn(s, [target]), null)} />
     </section>
   );

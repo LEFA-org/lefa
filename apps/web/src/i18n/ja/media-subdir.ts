@@ -13,7 +13,7 @@ export const mediaSubdir: Catalog = {
   'Customize per submodel': 'サブモデルごとに設定',
   '{n} of {total} set': '{total}件中{n}件を設定',
   'Submodel {n}': 'サブモデル {n}',
-  'Set by you': '手動で設定',
+  'Set by you|build': '手動で設定',
   'Find a submodel': 'サブモデルを探す',
   'No submodel has that name.': 'その名前のサブモデルはありません。',
   'Showing {n} of {total}. Scroll or search to find the rest.': '{total}件中{n}件を表示しています。残りはスクロールか検索で探せます。',
@@ -23,7 +23,7 @@ export const mediaSubdir: Catalog = {
   // 状態
   'Reading submodels from your file…': 'ファイルからサブモデルを読み込んでいます…',
   'This model is one piece, so every brick flies in the same way. Nothing to customize.': 'このモデルは一体なので、すべてのブロックが同じ方法で飛んできます。設定できる項目はありません。',
-  'Your file has real build steps, so bricks arrive in step order. Directions apply to files without steps.': 'ファイルに実際の組み立て手順があるため、ブロックは手順の順に来ます。方向は手順のないファイルに適用されます。',
+  'Order follows the file’s build steps. Direction only changes where each submodel comes from.': '順番はファイルの組み立て手順に従います。方向は、各サブモデルがどこから飛んでくるかだけを変えます。',
   'Turn on the visual build above to choose where each submodel flies in from.': '上の見せるための組み立てをオンにすると、サブモデルごとに飛んでくる方向を選べます。',
   'Submodels you set keep their own direction.': '手動で設定したサブモデルは、上の方向を変えてもそのまま残ります。',
   'Some directions are for submodels this model does not have. Reset all clears them.': 'このモデルにないサブモデルの方向が残っています。すべて戻すと消えます。',

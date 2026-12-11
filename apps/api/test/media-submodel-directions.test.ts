@@ -123,6 +123,28 @@ describe('build directions: what the preview shows', () => {
   });
 });
 
+describe('build directions: files with real build steps', () => {
+  const offsets = (s: ProjectSnapshot, model: ModelInfo, frame: number, sub: number) => {
+    const st = evaluate(s, frame, { models: { m: model } })!.model!.instances;
+    return model.instances.filter((i) => i.submodel === sub).map((i) => st[i.id]).filter((x) => x && x.visible && Math.hypot(...x.offset) > 1e-6).map((x) => x!.offset);
+  };
+  it.each([['ginger', GINGER, 1], ['voltron', VOLTRON, 1]] as const)('%s: the template track follows the steps by sub-model, and a direction still changes where that sub-model comes from', (_n, model, sub) => {
+    const s = satisfying(model); const a = track(s); const t = buildTargetsOf(s);
+    expect(a).toMatchObject({ unit: 'submodel', order: 'build-step', direction: 'outward' });
+    const f = buildFlightFrame(s, t[0]!, sub, model)!;
+    const before = offsets(s, model, f, sub);
+    const left = offsets(must(setSubmodelDirectionIn(s, t, sub, 'left')), model, f, sub);
+    expect(before.length).toBeGreaterThan(0);
+    expect(left.length).toBeGreaterThan(0);
+    for (const o of left) { expect(o[0]).toBeLessThan(0); expect(Math.abs(o[0])).toBeGreaterThan(Math.hypot(...o) * 0.99); }
+    expect(JSON.stringify(left)).not.toBe(JSON.stringify(before));
+  });
+  it('Sample Car is one piece: no list, whatever the steps', () => {
+    expect(track(satisfying(CAR)).unit).toBe('part');
+    expect(buildDirectionsOf(satisfying(CAR), buildTargetsOf(satisfying(CAR)), CAR)).toBeNull();
+  });
+});
+
 describe('build directions: model version swap', () => {
   it('directions of sub-models the new version lacks are dropped and counted apart from lost parts', async () => {
     const { swapModel } = await import('../src/lib/media-scene');
