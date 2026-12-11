@@ -11,7 +11,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
-import { clipPlanes, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
 import '@/styles/media-w1b.css';
@@ -124,7 +124,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
   // 그 컷 · 멈춰 있을 때만 (껍데기가 고른 것을 한 번 더 확인 — 재생 중이나 다른 컷에 고정 자세가 씌워지지 않게)
   const ev: FrameState | null = useMemo(() => {
     const on = !playing && ev0?.kind === 'model' && ev0.camera && cameraPose && model && sortedScenes(snapshot.scenes)[ev0.sceneIndex]?.id === cameraPose.sceneId;
-    return on ? { ...ev0, camera: { ...ev0.camera!, ...cameraPose.pose, ...clipPlanes(cameraPose.pose, model.info.bounds) } } : ev0;
+    return on ? editingFrame(ev0, cameraPose.pose, model.info.bounds) : ev0;
   }, [ev0, cameraPose, model, playing, snapshot.scenes]);
   const evRef = useRef(ev); evRef.current = ev;
 

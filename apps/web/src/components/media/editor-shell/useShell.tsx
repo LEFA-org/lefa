@@ -261,7 +261,10 @@ export function useShell(d: ShellData) {
   const [camFocus, setCamFocus] = useState<CameraEditTarget | null>(null);
   const camRef = useRef(camEdit); camRef.current = camEdit;
   const openCamera = useCallback((target: CameraEditTarget | null) => {
-    setCamFocus(!target && camRef.current ? camRef.current : null);
+    const back = !target && camRef.current ? camRef.current : null;
+    setCamFocus(back);
+    // 돌려줄 곳(Details › Camera)이 열려 있지 않으면 (Details 접힘 · 다른 칸) 곧 지운다 — 나중에 그 칸을 열 때 포커스가 튀지 않게
+    if (back) setTimeout(() => setCamFocus((cur) => (cur === back ? null : cur)), 1200);
     setCamEditRaw(target);
     const sc = target ? sRef.current.scenes.find((x) => x.id === target.sceneId) : null;
     if (sc && target) play.seek(target.side === 'start' ? sc.startFrame : sc.startFrame + sc.durationFrames - 1);
