@@ -38,7 +38,7 @@ describe.skipIf(!url)('media lab funnel events', () => {
   const load = async (name: string, path: string, params: Record<string, string>, as: Who | null, sp: Record<string, string> = {}) =>
     decode(await web(`/api/load/${name}?${new URLSearchParams({ __p: JSON.stringify(params), __path: path, ...sp })}`, as));
   const create = async (as: Who, title: string) =>
-    (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 20, title }], as)) as { ok: true; id: string };
+    (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title }], as)) as { ok: true; id: string };
   const events = (u: Who, kind?: string) => db.select().from(t.analyticsEvents)
     .where(o.and(o.eq(t.analyticsEvents.ownerId, u.id), kind ? o.eq(t.analyticsEvents.kind, kind as never) : undefined)).orderBy(t.analyticsEvents.id);
   const kinds = async (u: Who, since: number) => (await events(u)).filter((e) => e.id > since).map((e) => [e.kind, e.detail]);
@@ -77,7 +77,7 @@ describe.skipIf(!url)('media lab funnel events', () => {
 
     it('a photos project records each kind of file once, and adding files or a logo later records them too', async () => {
       const since = await last(who.a);
-      const r = await form('createMediaProject', [{ source: 'photos', purpose: 'blank', aspect: '9:16', duration: 10, title: 'Photos' }, 'FORM'], [['files', new File([PNG], 'a.png', { type: 'image/png' })], ['files', new File([PNG], 'b.png', { type: 'image/png' })]], who.a);
+      const r = await form('createMediaProject', [{ source: 'photos', template: 'blank', aspect: '9:16', duration: 10, title: 'Photos' }, 'FORM'], [['files', new File([PNG], 'a.png', { type: 'image/png' })], ['files', new File([PNG], 'b.png', { type: 'image/png' })]], who.a);
       expect(r).toMatchObject({ ok: true });
       expect(await kinds(who.a, since)).toEqual([['media_project_created', 'photos'], ['asset_imported', 'image']]); // Blank는 템플릿이 아니다
       const mid = await last(who.a);

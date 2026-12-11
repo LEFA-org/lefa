@@ -51,15 +51,14 @@ export default {
       await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
       await p.getByRole('radio', { name: source }).check({ force: true });
     };
-    const finish = async (title, purpose = /^Showcase/, aspect = /^9:16/) => {
-      await p.getByRole('button', { name: 'Continue' }).click();
-      await p.getByRole('radio', { name: purpose }).check({ force: true });
+    // 사진 · 동영상은 바로 편집기(/edit), 올린 모델 파일은 변환을 보는 파일 확인(/check?auto=1)으로 간다
+    const finish = async (title, aspect = /^9:16/) => {
       await p.getByRole('button', { name: 'Continue' }).click();
       await p.getByRole('radio', { name: aspect }).check({ force: true });
       await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       await p.getByLabel('Project name').fill(title);
       await p.getByRole('button', { name: 'Create project' }).click();
-      await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 60000 });
+      await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check\?auto=1)$/, { timeout: 60000 });
       return /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     };
     const exportVideo = async (project) => {
@@ -87,7 +86,8 @@ export default {
     const chosen = p.getByRole('list', { name: 'Chosen files' });
     await chosen.getByText(`desk-${RUN}.jpg`).waitFor({ timeout: 10000 });
     await chosen.getByText(`spin-${RUN}.mp4`).waitFor();
-    await finish(`Both ${RUN}`);
+    const bothId = await finish(`Both ${RUN}`);
+    await p.waitForURL(/\/edit$/); await p.goto(`${base}/studio/media/projects/${bothId}/check`); await h1(p).first().waitFor();
     const bothCheck = await p.locator('main').innerText();
     expect(bothCheck.includes(`desk-${RUN}.jpg`) && bothCheck.includes(`spin-${RUN}.mp4`), `the picked files are not in the project: ${bothCheck.slice(0, 300)}`);
 
@@ -95,7 +95,7 @@ export default {
     await wizard(/Photos and videos/);
     await p.locator('section[aria-labelledby="mv2-files"] input[type=file]').setInputFiles({ name: `only-${RUN}.mp4`, mimeType: 'video/mp4', buffer: clip });
     await p.getByRole('list', { name: 'Chosen files' }).getByText(`only-${RUN}.mp4`).waitFor({ timeout: 10000 });
-    const videoId = await finish(`Video only ${RUN}`, /^Showcase/, /^1:1/);
+    const videoId = await finish(`Video only ${RUN}`, /^1:1/);
     const videoProject = `/studio/media/projects/${videoId}`;
     const vs = await load('studio-media-project-edit', `${videoProject}/edit`, { id: videoId });
     const videoAsset = vs.snapshot.assets.find((a) => a.kind === 'video');
@@ -122,14 +122,16 @@ export default {
     expect(await p.getByText('Coming soon').count() === 0, 'model upload is still “Coming soon”');
     await p.getByTestId('mv2-model-input').setInputFiles(file);
     await p.locator('.lf-mwiz__files').getByText(`W1E Model ${RUN}.ldr`).waitFor();
-    const modelId = await finish(`W1E Model ${RUN} · Reel`, /^Build/, /^9:16/);
+    const modelId = await finish(`W1E Model ${RUN} · Reel`, /^9:16/);
     const project = `/studio/media/projects/${modelId}`;
-    await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 180000 });
+    // 경고가 없는 모델: 다 읽으면 저절로 편집기로 (아래에서 부품이 다 그려지는지 다시 본다)
+    await p.waitForURL(new RegExp(`${project}/edit$`), { timeout: 180000 });
+    await p.goto(`${base}${project}/check`); await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
     const found = await p.locator('#mc-found').locator('..').innerText();
     expect(/Model read: [\d,]+ parts/.test(found), `no parts count: ${found}`);
     const ck = await load('studio-media-project-check', `${project}/check`, { id: modelId });
     expect(!ck.project.model?.unmatched?.undrawn, `the uploaded model has missing parts: ${JSON.stringify(ck.project.model?.unmatched)}`);
-    // 템플릿(Satisfying Build) → 편집기: 장면 하나 더하기 → 저장 → 새로 고쳐도 남는다
+    // 템플릿(Cinematic Reveal) → 편집기: 장면 하나 더하기 → 저장 → 새로 고쳐도 남는다
     await p.goto(`${base}${project}/edit?mode=fine`); await h1(p).first().waitFor({ timeout: 20000 });
     expect(await p.getByText('Couldn’t load the 3D model').count() === 0, 'the editor could not load the uploaded model');
     await saved(p);

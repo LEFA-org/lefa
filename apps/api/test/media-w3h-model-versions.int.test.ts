@@ -37,7 +37,7 @@ describe.skipIf(!url)('media lab v2 model version switch', () => {
   };
   const switchTo = (id: string, rev: string, revision: number, as: Who = who.a, restore?: unknown) =>
     rpc('media-model-versions', 'switchMediaProjectModel', restore === undefined ? [id, rev, revision] : [id, rev, revision, restore], as);
-  const create = async (workId: string) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Reel' }], who.a)).data as { id: string };
+  const create = async (workId: string) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Reel' }], who.a)).data as { id: string };
   const row = async (id: string) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!;
   const modelRows = async (id: string) => (await db.select().from(t.mediaProjectAssets).where(o.and(o.eq(t.mediaProjectAssets.projectId, id), o.eq(t.mediaProjectAssets.kind, 'model'))))
     .sort((x, y) => x.position - y.position);

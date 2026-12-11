@@ -1,5 +1,5 @@
 // Media Lab v2 접근성 · 품질 게이트 (PRD 5 접근성 · 7 DoD, IA 1 원칙, W1-E) — 지금 main에서 도는 것만:
-// 1. 새 프로젝트 3단계를 키보드만으로 (Tab · 화살표 · Space · Enter): 단계가 바뀌면 제목으로 초점, 초점 순서는 문서 순서, 초점이 늘 보인다
+// 1. 새 프로젝트 2단계를 키보드만으로 (Tab · 화살표 · Space · Enter): 단계가 바뀌면 제목으로 초점, 초점 순서는 문서 순서, 초점이 늘 보인다
 // 2. 편집기를 키보드만으로: 레일 · Inspector 탭(화살표로 옮기고 고른다) · 이름 바꾸기 대화상자와 Export 메뉴를 닫으면 초점이 연 단추로 돌아온다
 // 3. axe 훑기 (wcag2a · wcag2aa, 심각 · 치명 0): E2E 계정이 갈 수 있는 모든 Media 화면 × 다크 · 라이트 × 데스크톱 1440 · 휴대폰 390 (+ 로그인 전 공개 화면).
 //    휴대폰에서는 가로로 넘치지 않는다. 애니메이션이 끝난 뒤에 잰다
@@ -69,7 +69,7 @@ export default {
       for (let i = 1; i < trail.length; i++) if (trail[i].index < trail[i - 1].index && trail[i].index >= 0) { problems.push(`focus order goes backwards (${label}): “${trail[i - 1].name}” → “${trail[i].name}”`); break; }
     };
 
-    // ── 1. 새 프로젝트를 키보드만으로 (E2E Car · Showcase · 1:1 · 10 s)
+    // ── 1. 새 프로젝트를 키보드만으로 (E2E Car · 1:1 · 10 s, Source → Setup → 바로 편집기)
     await p.goto(`${base}/studio/media/new`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 1 does not start with focus on its heading');
@@ -81,18 +81,8 @@ export default {
     await tabTo(p, (f) => f.name === 'Continue', trail1);
     checkTrail('wizard step 1', trail1);
     await p.keyboard.press('Enter');
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    expect(await p.evaluate(() => document.activeElement?.textContent) === 'What is the video for?', 'step 2 does not move focus to its heading');
-    const trail2 = [];
-    await tabTo(p, (f) => f.role === 'radio', trail2);
-    // 화살표로 Showcase까지 (라디오 묶음 안에서 옮기며 고른다)
-    for (let i = 0; i < 4 && !(await p.getByRole('radio', { name: /^Showcase/ }).isChecked()); i++) await p.keyboard.press('ArrowRight');
-    expect(await p.getByRole('radio', { name: /^Showcase/ }).isChecked(), 'arrow keys did not reach Showcase');
-    await tabTo(p, (f) => f.name === 'Continue', trail2);
-    checkTrail('wizard step 2', trail2);
-    await p.keyboard.press('Enter');
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
-    expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 3 does not move focus to its heading');
+    expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 2 does not move focus to its heading');
     const trail3 = [];
     await tabTo(p, (f) => f.tag === 'input' && f.role !== 'radio', trail3);
     const title = `E2E Car · A11y ${RUN}`;
@@ -103,13 +93,12 @@ export default {
     await tabTo(p, (f) => f.role === 'radio' && /\d+ s/.test(f.name), trail3); // 길이 (10 s가 처음)
     for (let i = 0; i < 3 && !(await p.getByRole('radio', { name: '10 s', exact: true }).isChecked()); i++) await p.keyboard.press('ArrowLeft');
     await tabTo(p, (f) => f.name === 'Create project', trail3);
-    checkTrail('wizard step 3', trail3);
+    checkTrail('wizard step 2', trail3);
     // Back으로 가도 고른 것이 남는다 (키보드로 Shift+Tab → Back)
     await p.keyboard.press('Enter');
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 20000 });
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 20000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${id}`;
-    await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
 
     // ── 2. 편집기를 키보드만으로
     await p.goto(`${base}${project}/edit?mode=fine`);
@@ -131,16 +120,16 @@ export default {
     await p.keyboard.press('Escape');
     await p.getByRole('menu').waitFor({ state: 'detached' });
     if ((await focused(p))?.name !== 'More ways to export') problems.push(`editor: focus did not return to the export menu button (now “${(await focused(p))?.name}”)`);
-    // 레일: Templates 서랍 → 다른 템플릿 → 확인 대화상자 → 취소(Escape) → 초점이 그 템플릿 단추로
+    // 레일: Templates 서랍 → 다른 템플릿 → 바로 적용 + Undo 토스트 → Ctrl+Z
     await tabTo(p, (f) => /Templates/.test(f.name) && f.tag === 'button', trail4);
     await p.keyboard.press('Enter');
     await p.getByTestId('rail-template').first().waitFor();
     const other = await tabTo(p, (f) => f.tag === 'button' && /Satisfying Build|Technical Showcase|Instructions Promo/.test(f.name), trail4);
     await p.keyboard.press('Enter');
-    await p.getByRole('dialog').waitFor();
-    await p.keyboard.press('Escape');
-    await p.getByRole('dialog').waitFor({ state: 'detached' });
-    if ((await focused(p))?.name !== other.name) problems.push(`editor: focus did not return to the template after cancelling its dialog (now “${(await focused(p))?.name}”)`);
+    // 템플릿은 확인창 없이 바로 바뀌고(결정 1) 토스트의 Undo가 되돌린다
+    const switched = p.locator('.ult-toast').filter({ hasText: 'Template changed to' }); await switched.waitFor();
+    expect(await p.getByRole('dialog').count() === 0, `changing the template “${other.name}” opened a dialog`);
+    await p.keyboard.press('ControlOrMeta+z'); // 키보드로 되돌린다 (토스트를 누르면 초점이 문서 처음으로 간다)
     // Inspector 탭: 탭 목록에서 오른쪽 화살표로 옮기면 다음 탭이 골라진다 (Enter로 골라도 된다)
     const tabs = p.getByRole('tablist', { name: 'Settings' }).getByRole('tab');
     const names = await tabs.allInnerTexts();
@@ -154,8 +143,8 @@ export default {
       if ((await tabs.nth(i).getAttribute('aria-selected')) !== 'true') { problems.push(`Inspector tab “${names[i]}” can’t be chosen from the keyboard`); break; }
     }
     checkTrail('editor', trail4);
-    // 탭을 바꿔도 장면 · 저장은 그대로 — 템플릿 확인을 취소했으니 아무것도 바뀌지 않았다
-    expect(await p.getByRole('button', { name: 'Undo' }).isDisabled(), 'keyboard walkthrough changed the project');
+    // 탭을 바꿔도 장면 · 저장은 그대로 — 템플릿 바꾸기를 되돌렸으니 아무것도 바뀌지 않았다
+    expect(await p.locator('button[aria-keyshortcuts="Control+Z Meta+Z"]').isDisabled(), 'keyboard walkthrough changed the project'); // 위 줄의 Undo (토스트의 Undo와 구별)
 
     // 개요의 이름 바꾸기 · 지우기 대화상자도 닫으면 연 단추로
     await p.goto(`${base}${project}`); await h1(p).filter({ hasText: title }).waitFor();
