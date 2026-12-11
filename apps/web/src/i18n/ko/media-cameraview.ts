@@ -73,7 +73,10 @@ export const mediaCameraView: Catalog = {
   'Camera: Custom': '카메라: 직접 정함', 'Camera: Keyframes': '카메라: 키프레임', 'Camera: Needs a look': '카메라: 확인이 필요해요',
   'Drag the preview to place the camera': '미리보기를 끌어 카메라를 정하세요',
   'Edit camera': '카메라 고치기',
-  'Press Reset to auto to start this cut again.': '자동으로 되돌리기를 누르면 이 컷을 처음부터 다시 정할 수 있어요.',
+  'Between your start and end views the camera passes through the model, so this cut uses Auto for now. Change one of the views, or press Reset to auto.':
+    '시작과 끝 시점 사이에서 카메라가 모델을 지나가서 이 컷은 지금 자동으로 움직여요. 시점 하나를 바꾸거나 자동으로 되돌리기를 누르세요.',
+  'Between your start and end views the model leaves the frame, so this cut uses Auto for now. Change one of the views, or press Reset to auto.':
+    '시작과 끝 시점 사이에서 모델이 화면 밖으로 나가서 이 컷은 지금 자동으로 움직여요. 시점 하나를 바꾸거나 자동으로 되돌리기를 누르세요.',
   // 모델 버전 바꾸기 확인 (model-swap cameraPaths)
   'unit:camera cut to check': '확인할 카메라 컷 {n}개',
   'The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.': '이 컷들이 확대하는 디테일이 새 버전에 없어서, 다른 디테일을 고를 때까지 자동으로 움직여요.',

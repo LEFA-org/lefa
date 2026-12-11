@@ -122,10 +122,10 @@ export async function releaseThumbModels(): Promise<void> {
   }
 }
 
-async function paint(snapshot: ProjectSnapshot, frame: number, size: Size, assets: SceneAsset[], held: Map<string, Held>, o: { format?: TextFormatter; text: boolean }): Promise<Blob> {
+async function paint(snapshot: ProjectSnapshot, frame: number, size: Size, assets: SceneAsset[], held: Map<string, Held>, o: { format?: TextFormatter; text: boolean; transition?: boolean }): Promise<Blob> {
   const canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
   try {
-    await withModels([...held.values()], () => paintStill(canvas, { snapshot, assets, fps: snapshot.fps, frames: 1, seconds: 0, still: frame, ...(o.format ? { format: o.format } : {}) }, frame, held, { text: o.text }));
+    await withModels([...held.values()], () => paintStill(canvas, { snapshot, assets, fps: snapshot.fps, frames: 1, seconds: 0, still: frame, ...(o.format ? { format: o.format } : {}) }, frame, held, { text: o.text, ...(o.transition === false ? { transition: false } : {}) }));
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, THUMB_CONFIG.type, THUMB_CONFIG.quality));
     if (!blob) throw new Error('Couldn’t make the preview picture.');
     return blob;
@@ -197,6 +197,7 @@ export function renderSceneThumb(snapshot: ProjectSnapshot, sceneId: string, siz
       const a = assets.find((x) => x.id === id && x.kind === 'model');
       if (a?.revisionId) held.set(id, await modelOf(a.revisionId, gen));
     }
-    return paint(snapshot, frame, size, assets, held, { format: o.format, text: !!o.text });
+    // 시점 그림(frame을 준 것)은 들어오는 전환을 빼고 그 장면만 — 시작 시점은 전환 0% 자리다
+    return paint(snapshot, frame, size, assets, held, { format: o.format, text: !!o.text, ...(pinned !== null ? { transition: false } : {}) });
   });
 }

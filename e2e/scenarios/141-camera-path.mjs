@@ -24,6 +24,11 @@ export default {
     const preview = (page) => page.getByTestId('quick-preview');
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const camera = async (page) => (await preview(page).getAttribute('data-camera'))?.split(',').map(Number) ?? null;
+    // data-camera는 0.1mm로 반올림한 글자다 — "-0.0" · 반올림 차이가 있어 숫자로 0.15 안이면 같다고 본다
+    const sameCamera = (page, want, timeout = 8000) => page.waitForFunction((w) => {
+      const c = document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera')?.split(',').map(Number);
+      return !!c && c.length === w.length && c.every((v, i) => Math.abs(v - w[i]) <= 0.15);
+    }, want, { timeout });
     const azimuth = (c) => (Math.atan2(c[0] - c[3], c[2] - c[5]) * 180) / Math.PI;
     const turned = (a, c) => Math.abs(((azimuth(c) - azimuth(a) + 540) % 360) - 180);
     const panel = (page) => page.getByTestId('camera');
@@ -81,7 +86,7 @@ export default {
     await panel(p).getByTestId('camera-start').locator('img').waitFor({ timeout: 30000 });
     const before = await camera(p);
     expect(before && before.length === 6, `no camera on the preview: ${before}`);
-    await cuts.nth(1).click(); const f2start = Number(await preview(p).getAttribute('data-frame')); const cut2Cam = (await preview(p).getAttribute('data-camera'));
+    await cuts.nth(1).click(); const f2start = Number(await preview(p).getAttribute('data-frame')); const cut2Cam = await camera(p);
     await cuts.first().click(); await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
     await axe(p, 'dark camera · auto');
     await shot(p, 'auto');
@@ -105,12 +110,12 @@ export default {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
     }, f);
     await scrub(f2start);
-    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, cut2Cam, { timeout: 8000 });
+    await sameCamera(p, cut2Cam);
     await scrub(0);
-    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, right.map((v) => v.toFixed(1)).join(','), { timeout: 8000 });
+    await sameCamera(p, right);
     await p.getByRole('button', { name: 'Play', exact: true }).click();
     await p.waitForFunction(() => Number(document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame')) > 10, null, { timeout: 8000 });
-    expect((await camera(p)).join(',') !== right.join(','), 'while playing, the preview still shows the fixed editing camera');
+    expect((await camera(p)).some((v, i) => Math.abs(v - right[i]) > 0.5), 'while playing, the preview still shows the fixed editing camera');
     expect(await p.locator('.lf-mcv-stage__ring').count() === 0, 'the editing ring stays while playing');
     await p.getByRole('button', { name: 'Pause', exact: true }).click();
     await scrub(0);
@@ -125,7 +130,7 @@ export default {
     const dragged = await camera(p);
     expect(turned(right, dragged) > 10, `dragging did not turn the camera (${azimuth(right).toFixed(1)}° → ${azimuth(dragged).toFixed(1)}°)`);
     await p.keyboard.press('ControlOrMeta+z'); await saved(p);
-    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, right.map((v) => v.toFixed(1)).join(','), { timeout: 8000 });
+    await sameCamera(p, right);
 
     // 5. 모델 크기: Large · Fill the frame — 가로 · 세로 점유율 문장
     await editor(p).getByRole('group', { name: 'Model size in frame' }).getByRole('button', { name: 'Large' }).click(); await saved(p);
@@ -192,7 +197,7 @@ export default {
     await panel(p).getByTestId('camera-reset').click(); await saved(p);
     expect((await badge(p).innerText()).trim() === 'Auto', `the badge after reset: ${await badge(p).innerText()}`);
     await cuts.first().click();
-    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, before.map((v) => v.toFixed(1)).join(','), { timeout: 8000 });
+    await sameCamera(p, before);
 
     // 8. 편집 아닐 때 미리보기를 끌면 편집 시작: 재생 위치가 컷 뒤 절반이면 끝 시점. 글자 위를 끌면 글자가 움직이고 카메라 편집은 열리지 않는다
     await cuts.nth(1).click();

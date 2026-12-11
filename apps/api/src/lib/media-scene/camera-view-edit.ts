@@ -1,13 +1,13 @@
 // Quick "Camera" 고치기 · 읽기 (편집기 D10 · CAM01~07 · CAMM01~04): 컷마다 시작 · 끝 시점(Auto · Custom)을 읽고, 바꾸고, 되돌린다. 순수 —
 // 화면은 결과를 edit 한 번(되돌리기 한 단계 — 끌기는 같은 key로 한 단계)으로 넣는다 (자동 저장). 평가(키프레임)는 evaluate steeredScene → ./camera-view
-import { CAMERA_VIEW_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
-import { cameraAt, fitToBox, viewDir } from './camera';
-import { pathOf, steerTrack, type CameraPathProblem } from './camera-path';
+import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
+import { cameraAt, clipPlanes, fitToBox, viewDir } from './camera';
+import { pathOf, spotStatus, steerTrack, type CameraPathProblem } from './camera-path';
 import type { CameraPath, CameraView } from './camera-path-data';
 import { fillFrameSize, occupancy, readView, viewPose } from './camera-view';
 import { heroAzimuth, normalizeYaw } from './direction';
 import { detailSlots, focusOptions, groupKey, type ModelFacts } from './director';
-import { cameraFraming, sceneCameraKeys, steeredScene, viewFit } from './evaluate';
+import { cameraFraming, sceneCameraKeys, steeredScene, viewFit, type FrameState } from './evaluate';
 import { updateScene, type OpResult } from './ops';
 import { safeZoneRect } from './text';
 import { sortedScenes, type Bounds, type Box, type CameraFocus, type CameraPose, type ProjectSnapshot, type Scene } from './schema';
@@ -33,7 +33,7 @@ export type CameraCutState = {
   /** "Model looks small?": 시작 시점의 모델 전체가 가로 · 세로 모두 smallHint보다 작다 (디테일 시점이면 false) */
   small: boolean;
   /**
-   * Needs a look을 고칠 쪽: 문제를 만든 사람의 값이 있는 시점 (예전 From = 시작, To = 끝). null = 어느 쪽인지 모른다 (컷을 Auto로 되돌리라고 안내).
+   * Needs a look을 고칠 쪽: 문제를 만든 사람의 값이 있는 시점 (예전 From = 시작, To = 끝). null = 한쪽 탓이 아니다 (두 시점 사이 움직임이 모델을 지나간다 — 화면은 한쪽을 바꾸거나 Auto로 되돌리라고 안내).
    * errorSpot = 꺼졌거나 사라진 디테일 칸의 묶음 열쇠 (groupKey — "Turn … on"이 그 칸을 찾는다)
    */
   errorSide: CameraViewSide | null; errorSpot: { key: string; name: string | null; spot: number | null } | null;
@@ -86,6 +86,15 @@ export function editPoseAt(s: ProjectSnapshot, target: { sceneId: string; side: 
   return Math.round(frame) === at ? viewPoseOf(s, target.sceneId, target.side, bounds) : null;
 }
 
+/**
+ * 편집 중 미리보기의 프레임: evaluate 결과에 시점 자세를 씌우고 전환을 뺀다 — 시작 시점 프레임은 들어오는 전환(fade · dissolve)의 0% 자리라
+ * 그대로 두면 이전 장면만 보인다. 화면에만 쓴다 (내보내기 · 썸네일 밖의 evaluate는 그대로)
+ */
+export function editingFrame(ev: FrameState, pose: CameraPose, bounds: Bounds): FrameState {
+  if (ev.kind !== 'model' || !ev.camera) return ev;
+  return { ...ev, transition: null, camera: { ...ev.camera, ...pose, ...clipPlanes(pose, bounds) } };
+}
+
 /** 그 시점의 카메라 자세 (편집 중 미리보기 — 쓰지 못하는 시점이어도 그 자세 그대로 보인다) */
 export function viewPoseOf(s: ProjectSnapshot, sceneId: string, side: CameraViewSide, bounds: Bounds): CameraPose | null {
   const sc = sceneOf(s, sceneId); if (!sc) return null;
@@ -99,7 +108,7 @@ function read(s: ProjectSnapshot, sc: Scene, side: CameraViewSide, bounds: Bound
   const c = context(s, sc, bounds);
   const pose = custom ? viewPose(v, viewFit(v, bounds), s.aspect, frontOf(s), c.fov, c.region) : cameraAt(c.used, side === 'start' ? 0 : c.last)!;
   const o = occupancy(pose, viewFit(v, bounds), s.aspect);
-  const inside = pose.position.every((x, k) => x > bounds.min[k]! - 1 && x < bounds.max[k]! + 1);
+  const inside = insideBox(pose.position, bounds);
   return {
     custom, angleDeg: v.angleDeg, heightDeg: v.heightDeg, size: v.size, pan: v.pan ?? [0, 0], fillW: o?.w ?? 0, fillH: o?.h ?? 0, inside,
     detail: v.detail ? { key: groupKey(v.detail.focus.targetIds), name: v.detail.name ?? spotName(s, v.detail.focus.targetIds), spot: spotIndex(s, v.detail.focus.targetIds) } : null,
@@ -123,27 +132,33 @@ export function cameraCutState(s: ProjectSnapshot, sceneId: string, bounds: Boun
   return { sceneId, n, name: sc.name, startFrame: sc.startFrame, durationFrames: sc.durationFrames, state, problem, start, end, small: !start.detail && start.fillW < H && start.fillH < H, errorSide: fix.side, errorSpot: fix.spot };
 }
 
-/** 문제를 만든 쪽과 (디테일 칸 문제면) 그 칸 */
+/** 카메라가 모델 상자 안인지 — evaluate의 점검(cameraPathProblem · viewProblem)과 같은 여유(CAMERA_PATH_CONFIG.insideGapMm) */
+const insideBox = (p: readonly number[], b: Bounds) => { const g = CAMERA_PATH_CONFIG.insideGapMm; return p.every((x, k) => x > b.min[k]! - g && x < b.max[k]! + g); };
+
+/**
+ * 문제를 만든 쪽과 (디테일 칸 문제면) 그 칸.
+ *  - 칸이 꺼졌거나 사라졌다: 실제로 꺼졌거나 사라진 칸을 고른 쪽 (steerTrack과 같은 판정 · 같은 차례 — 예전 To → 시작 → 끝)
+ *  - 모델 안 · 화면 밖: 사람이 정한 시점 중 그 자세가 문제인 쪽. 없으면 예전 경로 — From이 있으면 시작(높이 · 방향이 카메라를 모델 안으로 넣는다), To만 있으면 끝.
+ *    두 시점 모두 괜찮은데 그 사이 움직임이 모델을 지나가면 null (화면은 한쪽을 바꾸거나 Auto로 되돌리라고 말한다)
+ */
 function problemSide(s: ProjectSnapshot, sc: Scene, path: CameraPath, problem: CameraPathProblem, bounds: Bounds): { side: CameraViewSide | null; spot: CameraCutState['errorSpot'] } {
   const spotOf = (ids: readonly string[], name: string | null) => ({ key: groupKey(ids), name: name ?? spotName(s, ids), spot: spotIndex(s, ids) });
+  const dead = (ids: readonly string[], gone?: true) => (gone ? 'none' : spotStatus(s, ids)) !== 'on';
   if (problem === 'spot-off' || problem === 'spot-gone') {
-    // steerTrack이 보는 차례: 예전 To → 시작 시점 디테일 → 끝 시점 디테일
-    if (path.to?.kind === 'spot') return { side: 'end', spot: spotOf(path.to.focus.targetIds, path.to.name) };
-    for (const side of CAMERA_VIEW_SIDES) { const d = path[side]?.detail; if (d) return { side, spot: spotOf(d.focus.targetIds, d.name) }; }
+    if (path.to?.kind === 'spot' && dead(path.to.focus.targetIds, path.to.gone)) return { side: 'end', spot: spotOf(path.to.focus.targetIds, path.to.name) };
+    for (const side of CAMERA_VIEW_SIDES) { const d = path[side]?.detail; if (d && dead(d.focus.targetIds, d.gone)) return { side, spot: spotOf(d.focus.targetIds, d.name) }; }
     return { side: null, spot: null };
   }
-  // 모델 안 · 화면 밖: 사람이 정한 시점 중 그 자세가 문제인 쪽. 예전 경로(From/To)는 To가 있으면 끝, From만 있으면 시작
   const c = context(s, sc, bounds);
   for (const side of CAMERA_VIEW_SIDES) {
     const v = path[side]; if (!v) continue;
     const p = viewPose(v, viewFit(v, bounds), s.aspect, frontOf(s), c.fov, c.region);
-    const inside = p.position.every((x, k) => x > bounds.min[k]! - 1 && x < bounds.max[k]! + 1);
     const o = occupancy(p, viewFit(v, bounds), s.aspect);
-    if (problem === 'inside-model' ? inside : !o || o.box.x > 1 || o.box.y > 1 || o.box.x + o.box.w < 0 || o.box.y + o.box.h < 0) return { side, spot: null };
+    if (problem === 'inside-model' ? insideBox(p.position, bounds) : !o || o.box.x > 1 || o.box.y > 1 || o.box.x + o.box.w < 0 || o.box.y + o.box.h < 0) return { side, spot: null };
   }
-  if (path.to && !path.end) return { side: 'end', spot: null };
   if (path.from && !path.start) return { side: 'start', spot: null };
-  return { side: path.end ? 'end' : path.start ? 'start' : null, spot: null };
+  if (path.to && !path.end) return { side: 'end', spot: null };
+  return { side: null, spot: null };
 }
 
 /** 크기 고르기의 지금 값 (가장 가까운 것이 2% 안이면) */

@@ -271,7 +271,7 @@ export type StillModel = { loaded: LoadedModel; info: ModelInfo };
  * 사진 · 영상은 run.assets에서 불러와 그리고 닫는다. 음원은 읽지 않는다. 서버에 아무것도 보내지 않는다.
  * text: false = 글자 · 라벨은 그리지 않는다 (작은 카드 — 구도는 글자 자리를 피한 그대로)
  */
-export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, frame: number, models: ReadonlyMap<string, StillModel>, o: { signal?: AbortSignal; text?: boolean } = {}): Promise<void> {
+export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, frame: number, models: ReadonlyMap<string, StillModel>, o: { signal?: AbortSignal; text?: boolean; transition?: boolean } = {}): Promise<void> {
   const signal = o.signal;
   const size = { width: canvas.width, height: canvas.height };
   try { await document.fonts.load(`700 72px ${FONT}`); } catch { /* 대체 글꼴로 */ }
@@ -287,7 +287,9 @@ export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, fra
     }
     if (signal?.aborted) throw new Cancelled();
     const fs = evaluate(run.snapshot, frame, l.ctx);
-    if (fs) await paintFrame(canvas.getContext('2d')!, size, o.text === false ? { ...fs, overlays: fs.overlays.filter((x) => x.kind !== 'text') } : fs, l, run.snapshot.fps, scratch);
+    // transition: false = 들어오는 전환을 빼고 그 장면만 (Quick "Camera"의 시작 시점 그림 — 전환 0% 자리라 이전 장면만 보이지 않게)
+    const shown = o.transition === false ? { ...fs!, transition: null } : fs;
+    if (shown) await paintFrame(canvas.getContext('2d')!, size, o.text === false ? { ...shown, overlays: shown.overlays.filter((x) => x.kind !== 'text') } : shown, l, run.snapshot.fps, scratch);
   } finally {
     l.models.clear(); release(l);
     for (const x of scratch) x.width = x.height = 0;

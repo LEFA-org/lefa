@@ -5,8 +5,7 @@
 // 편집은 모두 자동 저장 (Set 단추 없음) — 스냅샷 동작 하나 = 되돌리기 한 단계, 한 번 끈 것은 같은 key로 한 단계. 미리보기 · 내보내기는 같은 evaluate()가 시점을 얹는다
 import { ArrowRight, ChevronLeft, Crosshair, ExternalLink, Hand, Info, Loader2, Lock, Maximize, Move, Pencil, RotateCcw, Rotate3d, Scan, Search, Sparkles, TriangleAlert, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { Button, IconButton, Slider } from '@/ui';
-import { NumberField } from '@/components/media/editor/fields';
+import { Button, IconButton, Input, Slider } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
 import { renderSceneThumb } from '@/lib/media/thumbs';
 import { textFormatter } from '@/lib/media/text-format';
@@ -168,11 +167,13 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
   let note: ReactNode;
   if (locked) note = <><Lock size={16} aria-hidden />{t('You edited this cut’s camera in Fine-tune, so Quick leaves it as it is.')}</>;
   else if (err) note = <><TriangleAlert size={16} aria-hidden className="lf-mcv__warn" />{
-    err === 'inside-model' ? t('At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.')
+    // 한쪽 시점 탓이 아니면(두 시점 사이 움직임이 모델을 지나간다 · 화면 밖으로 나간다 — errorSide 없음) 그 말을 한다
+    err === 'inside-model' && !errView ? t('Between your start and end views the camera passes through the model, so this cut uses Auto for now. Change one of the views, or press Reset to auto.')
+      : err === 'off-frame' && !errView ? t('Between your start and end views the model leaves the frame, so this cut uses Auto for now. Change one of the views, or press Reset to auto.')
+      : err === 'inside-model' ? t('At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.')
       : err === 'off-frame' ? t('From here the model would leave the frame, so this cut uses Auto for now. Press Fit model to bring it back.')
         : err === 'spot-off' ? t('{name} is turned off in Detail spots, so this cut uses Auto for now. Turn it on, or pick another detail.', { name: spotName })
-          : t('{name} isn’t in Detail spots anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName })}
-    {(err === 'inside-model' || err === 'off-frame') && !errView ? ` ${t('Press Reset to auto to start this cut again.')}` : ''}</>;
+          : t('{name} isn’t in Detail spots anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName })}</>;
   else if (st.start.custom && st.end.custom) note = <><Route2 />{t('You placed both views. The camera glides from the start view to the end view.')}</>;
   else if (st.start.custom) note = <><Route2 />{t('You placed the start view. The end follows Auto until you change it.')}</>;
   else if (st.end.custom) note = <><Route2 />{t('You placed the end view. The start follows Auto until you change it.')}</>;
@@ -289,7 +290,7 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
   }, []);
   if (!st) return null;
   const side = target.side; const v = side === 'start' ? st.start : st.end;
-  const id = st.sceneId; const key = (what: string) => gestureKey(`camera-${what}:${id}:${side}`);
+  const id = st.sceneId;
   const set = (patch: Partial<CameraView>, k?: string) => apply((x) => setCameraView(x, id, side, patch, bounds), k);
   const sizeTo = (which: CameraSizeChoice | 'fill' | 'fit') => apply((x) => setCameraView(x, id, side, { size: viewSizeFor(x, id, side, which, bounds), ...(which === 'fit' || which === 'fill' ? { pan: [0, 0] as [number, number] } : {}) }, bounds));
   const choice = sizeChoiceOf(v.size);
@@ -336,12 +337,12 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
   const placeSec = (
         <section className="lf-mcv-ed__sec" aria-labelledby={`${uid}-place`}>
           <span className="lf-mi-label" id={`${uid}-place`}>{t('Place the camera')}</span>
-          <Row t={t} id={`${uid}-angle`} label={t('Angle')} value={Math.round(v.angleDeg)} min={C.angle.min} max={C.angle.max} unit="°" testId="camera-angle"
-            format={(n) => angleText(t, n)} onChange={(n) => set({ angleDeg: n }, key('angle'))} />
-          <Row t={t} id={`${uid}-height`} label={t('Height')} value={Math.round(v.heightDeg)} min={C.height.min} max={C.height.max} unit="°" testId="camera-height"
-            format={(n) => heightText(t, n)} onChange={(n) => set({ heightDeg: n }, key('height'))} />
-          <Row t={t} id={`${uid}-dist`} label={t('Distance')} value={sizePct} min={Math.round(S.min * 100)} max={Math.round(S.max * 100)} unit="%" testId="camera-distance"
-            format={(n) => t('{n}% of the width', { n })} onChange={(n) => set({ size: n / 100 }, key('distance'))} ends={[t('Farther'), t('Closer')]} />
+          <Row id={`${uid}-angle`} label={t('Angle')} value={Math.round(v.angleDeg)} min={C.angle.min} max={C.angle.max} unit="°" testId="camera-angle"
+            format={(n) => angleText(t, n)} onChange={(n, g) => set({ angleDeg: n }, `camera-angle:${id}:${side}:${g}`)} />
+          <Row id={`${uid}-height`} label={t('Height')} value={Math.round(v.heightDeg)} min={C.height.min} max={C.height.max} unit="°" testId="camera-height"
+            format={(n) => heightText(t, n)} onChange={(n, g) => set({ heightDeg: n }, `camera-height:${id}:${side}:${g}`)} />
+          <Row id={`${uid}-dist`} label={t('Distance')} value={sizePct} min={Math.round(S.min * 100)} max={Math.round(S.max * 100)} unit="%" testId="camera-distance"
+            format={(n) => t('{n}% of the width', { n })} onChange={(n, g) => set({ size: n / 100 }, `camera-distance:${id}:${side}:${g}`)} ends={[t('Farther'), t('Closer')]} />
           <div className="lf-mcv-ed__btns">
             <Button size={phone ? 'lg' : 'md'} variant="secondary" leadingIcon={<ZoomIn size={14} />} onClick={() => set({ size: v.size * C.step })} data-testid="camera-closer">{t('Closer')}</Button>
             <Button size={phone ? 'lg' : 'md'} variant="secondary" leadingIcon={<ZoomOut size={14} />} onClick={() => set({ size: v.size / C.step })} data-testid="camera-farther">{t('Farther')}</Button>
@@ -379,11 +380,22 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
   );
 }
 
-/** 슬라이더 + 숫자 칸 한 줄 (Ultima Slider — 키보드 ←→ · PageUp/Down) */
-function Row({ t, id, label, value, min, max, unit, format, onChange, testId, ends }: {
-  t: T; id: string; label: string; value: number; min: number; max: number; unit: string; format: (n: number) => string; onChange: (n: number) => void; testId: string; ends?: [string, string];
+/**
+ * 슬라이더 + 숫자 칸 한 줄 (Ultima Slider — 키보드 ←→ · PageUp/Down). onChange의 g = 되돌리기 단계 열쇠:
+ * 슬라이더는 누를 때 · 포커스가 들고 날 때마다 새 단계 (한 번 끈 것 · 한 번 키보드로 고친 것 = 한 단계), 숫자 칸은 Enter · 칸을 떠날 때만 넣는다 (글자마다 단계가 생기지 않게)
+ */
+let rowGesture = 0;
+function Row({ id, label, value, min, max, unit, format, onChange, testId, ends }: {
+  id: string; label: string; value: number; min: number; max: number; unit: string; format: (n: number) => string; onChange: (n: number, g: number) => void; testId: string; ends?: [string, string];
 }) {
-  void t;
+  const g = useRef(0);
+  const fresh = () => { g.current = ++rowGesture; };
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = Number(draft); setDraft(null);
+    if (draft.trim() !== '' && Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))), ++rowGesture);
+  };
   return (
     <div className="lf-mcv-row" data-testid={testId}>
       <div className="lf-mcv-row__top">
@@ -391,8 +403,13 @@ function Row({ t, id, label, value, min, max, unit, format, onChange, testId, en
         <span className="lf-mcv-row__val" aria-hidden>{format(value)}</span>
       </div>
       <div className="lf-mcv-row__ctl">
-        <Slider min={min} max={max} step={1} value={value} aria-labelledby={`${id}-l`} format={format} onChange={(n) => onChange(n)} />
-        <NumberField id={`${id}-n`} value={value} min={min} max={max} unit={unit} onCommit={(n) => onChange(n)} testId={`${testId}-input`} />
+        <div onPointerDownCapture={fresh} onFocusCapture={fresh} onBlurCapture={fresh}>
+          <Slider min={min} max={max} step={1} value={value} aria-labelledby={`${id}-l`} format={format} onChange={(n) => onChange(n, g.current)} />
+        </div>
+        <Input id={`${id}-n`} type="number" inputMode="decimal" min={min} max={max} step={1} value={draft ?? String(value)} size="md" data-testid={`${testId}-input`}
+          trailing={<span className="lf-mle-txt-unit" aria-hidden>{unit}</span>}
+          onChange={(e) => setDraft(e.currentTarget.value)} onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } else if (e.key === 'Escape') { setDraft(null); } }} />
       </div>
       {ends && <div className="lf-mcv-row__ends" aria-hidden><span>{ends[0]}</span><span>{ends[1]}</span></div>}
     </div>
