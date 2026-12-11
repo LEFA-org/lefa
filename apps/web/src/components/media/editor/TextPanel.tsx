@@ -235,7 +235,7 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         </Section>
         <Section id={id('place')} title={t('Place')}>
           <Row id={id('position')} label={t('Position')}>
-            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (v) patch({ box: placeBox(a, box, v) }); }} data-testid="text-position">
+            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (v) patch({ box: placeBox(a, box, v), moved: undefined }); }} data-testid="text-position">
               {!place && <option value="">{t('Where you put it')}</option>}
               {TEXT_PLACES.map((p) => <option key={p} value={p}>{t(PLACE_LABEL[p])}</option>)}
             </NativeSelect>
