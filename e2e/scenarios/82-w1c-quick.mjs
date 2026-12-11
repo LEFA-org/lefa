@@ -25,7 +25,8 @@ export default {
     const scenes = async (page) => (await story(page).locator('[data-testid="strip-scene"]').evaluateAll((els) => els.map((e) => (e.querySelector('.lf-clamp1')?.textContent ?? '').replace(/^\d+\s*/, '').trim())));
     const total = async (page) => (await page.locator('.lf-mle-transport__time, .lf-mq-transport__time').first().innerText()).split('/')[1].split('·')[0].trim();
     const toEnd = async (page) => { await page.getByRole('slider', { name: 'Position in the video' }).focus(); await page.keyboard.press('End'); };
-    const textsHave = (page, s) => page.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(x), s, { timeout: 8000 });
+    // Template 모드 미리보기의 글자 목록, Fine-tune 미리보기는 겹쳐 그린 글자 (편집기 D5 — 한 화면에 둘 중 하나)
+    const textsHave = (page, s) => page.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts, [data-testid="editor-preview"]')?.textContent.includes(x), s, { timeout: 8000 });
     /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
     const unfold = async (page, id) => {
       const g = page.locator(`[data-testid="mi-${id}"]`);

@@ -179,7 +179,7 @@ export default {
       open(); await p.waitForTimeout(3000); // 모델이 온 뒤에도
       expect(await p.getByText('Template changed to Assembly Preview').count() === 0 && await card(p, 'blank').getAttribute('aria-checked') === 'true', 'the waiting template still applied after Blank');
       await p.unroute(parts, hold);
-      await p.locator('.ult-toast').filter({ hasText: 'Started again from one plain scene' }).getByRole('button', { name: 'Undo' }).click();
+      await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click(); // 토스트(8초)는 모델을 기다리는 사이 닫힐 수 있다 — 위 막대의 Undo가 같은 한 단계
       await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
       await saved(p);
     }
