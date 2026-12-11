@@ -152,3 +152,4 @@ import { mediaTour } from './ko/media-tour'; Object.assign(ko, mediaTour); // Me
 import { mediaSubdir } from './ko/media-subdir'; Object.assign(ko, mediaSubdir); // Media 조립 방향: 서브모델마다 날아오는 쪽
 import { mediaConform } from './ko/media-conform'; Object.assign(ko, mediaConform); // 엔딩 문구 칸의 상태 · Quick 안전영역 표시 (설계 ED18~ED27)
 import { mediaCamera } from './ko/media-camera'; Object.assign(ko, mediaCamera); // Media Lab Quick "Camera path" — 컷마다 시작 · 끝
+import { mediaCameraView } from './ko/media-cameraview'; Object.assign(ko, mediaCameraView); // Media Lab Quick "Camera" — 시작 · 끝 시점, 미리보기를 끌어 정하기 (D10)

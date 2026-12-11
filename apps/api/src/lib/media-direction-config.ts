@@ -175,6 +175,40 @@ export const CAMERA_PATH_CONFIG = {
   samples: 13,
 } as const;
 
+/**
+ * Quick "Camera" (편집기 D10 · CAM01~07 · CAMM01~04 — media-scene/camera-view.ts): 컷마다 시작 · 끝 시점을 사람이 정한다. 모두 TBD — 사람이 정하지 않은 임시값.
+ * 크기 = 모델(또는 고른 디테일)이 화면 가로에서 차지하는 비율 (0.7 = 70%). 화면 = 출력 전체 (안전영역이 아니다 — 사람이 보는 그대로)
+ */
+export const CAMERA_VIEW_CONFIG = {
+  /** "Model size in frame" Small · Medium · Large = 화면 가로의 이 비율. 키 큰 모델은 Fill the frame 한계(fillFrame)에서 멈춘다. TBD */
+  sizes: { small: 0.5, medium: 0.7, large: 0.9 },
+  /** "Model looks small?" 안내: 가로 · 세로 점유율이 둘 다 이보다 작을 때. TBD */
+  smallHint: 0.55,
+  /**
+   * Fill the frame: 모델 윤곽이 화면 가로 또는 세로의 이 비율에 먼저 닿을 때까지 키운다 (키 큰 모델은 세로가 먼저). 위 · 아래는 글자 띠가 있어 가로보다 조금 덜. TBD
+   */
+  fillFrame: { width: 0.9, height: 0.8 },
+  /** 슬라이더 · 숫자 칸 범위: 방향 각(도, 정면 0 · 오른쪽 +), 높이(카메라 고도, 도), 크기(화면 가로 비율). TBD */
+  angle: { min: -180, max: 180 },
+  height: { min: -10, max: 80 },
+  size: { min: 0.15, max: 1.6 },
+  /** Closer · Farther 단추 한 번 = 크기 × 이 값, 휠 한 칸 = × wheel. TBD */
+  step: 1.15, wheel: 1.05,
+  /** 미리보기 끌기: 화면 너비만큼 끌면 도는 각 · 화면 높이만큼 끌면 바뀌는 높이 (도). TBD */
+  dragDeg: { angle: 220, height: 120 },
+  /** Shift + 끌기(옮기기)의 최대: 모델 가운데가 자리 가운데에서 화면의 이 비율까지. TBD */
+  panMax: 0.35,
+  /** "Zoom to a detail"을 고르면 그 디테일이 화면 가로의 이 비율. TBD */
+  detailSize: 0.6,
+  /** 시작 · 끝 사이 키프레임 간격 (도는 각) — camera.ts 상자 맞춤 경로와 같은 10° */
+  keyEveryDeg: 10,
+  /**
+   * 키 큰 모델의 Auto 구도 (CAM06b "Tall model · height is the limit"): 9:16 안전영역은 화면 높이의 51%뿐이라 키 큰 모델(Voltron 가로 29% · 세로 31%)은 세로가 먼저 닿아 작게 그려진다.
+   * 모델을 투영한 가로 : 세로가 tallAspect보다 작으면 모델 자리(글자를 피한 곳)를 위 · 아래로 화면의 extendTop · extendBottom만큼 넓혀 맞춘다 (글자는 그대로 피한다). TBD
+   */
+  tall: { aspect: 0.8, extendTop: 0.07, extendBottom: 0.12 },
+} as const;
+
 // 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값
 export const CHECK_CONFIG = {
   /** 문서 8장의 배점 (내부 제안 — 유저 테스트 전). 합 100. TBD */

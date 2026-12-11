@@ -223,8 +223,13 @@ const modelScenes = (c: Ctx) => c.scenes.filter((sc) => sc.kind === 'model' && s
  * 모델 전체를 담는 컷 (디테일 focus가 아닌 모델 장면). 카메라 경로(Quick "Camera path")가 있으면 실제로 도는 카메라로 —
  * 스냅샷 · 모델 상자를 주면 평가와 같은 판정(evaluate steeredScene: 끝 칸이 꺼졌거나 · 없거나 · 모델 안 · 화면 밖이면 Auto), 스냅샷만이면 칸 상태까지 (camera-path aimsAtDetail)
  */
-export const isFullModelShot = (sc: Scene, s?: ProjectSnapshot, bounds?: Bounds | null) =>
-  sc.kind === 'model' && (s && bounds && sc.cameraTrack.options.path ? steeredScene(s, sc, bounds).scene.cameraTrack.preset !== 'focus' : !aimsAtDetail(sc, s));
+export const isFullModelShot = (sc: Scene, s?: ProjectSnapshot, bounds?: Bounds | null) => {
+  if (sc.kind !== 'model') return false;
+  // Quick "Camera" 시점(D10)이 도는 컷: 어느 쪽이든 디테일을 고르면 디테일 컷
+  const path = sc.cameraTrack.options.path;
+  if (s && bounds && path && (path.start || path.end) && !sc.cameraTrack.keyframes.length && !steeredScene(s, sc, bounds).problem) return !path.start?.detail && !path.end?.detail;
+  return s && bounds && path ? steeredScene(s, sc, bounds).scene.cameraTrack.preset !== 'focus' : !aimsAtDetail(sc, s);
+};
 
 /** 장면의 표본 프레임에서 모델 상자 전체가 화면 안인지. 처음으로 나간 프레임 (전역), 없으면 null */
 function firstClippedFrame(view: ProjectSnapshot, sc: Scene, bounds: Bounds): number | null {

@@ -167,22 +167,25 @@ export function renderTemplateThumb(o: TemplateThumbInput): Promise<string> {
  * 카메라 경로(Quick "Camera path")가 있는 장면은 경로를 쓸 수 있는지(steerTrack problem — 끝 디테일 칸이 꺼졌는지 · 없어졌는지)도 본다:
  * 그 칸을 끄거나 바꾸면 장면은 그대로인데 카메라가 Auto로 돈다. 경로가 없는 장면의 키는 예전과 같다
  */
-export function sceneThumbKey(snapshot: ProjectSnapshot, sceneId: string, size: Size, withText = false, locale = ''): string {
+export function sceneThumbKey(snapshot: ProjectSnapshot, sceneId: string, size: Size, withText = false, locale = '', frame: number | null = null): string {
   const sc = snapshot.scenes.find((x) => x.id === sceneId);
   const end = sc ? sc.startFrame + sc.durationFrames : 0;
   const texts = sc ? snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.startFrame < end && c.startFrame + c.durationFrames > sc.startFrame) })) : [];
-  const steer = sc?.cameraTrack.options.path ? [steerTrack(snapshot, sc).problem ?? 'ok'] : [];
+  const steer = sc?.cameraTrack.options.path ? [steerTrack(snapshot, sc).problem ?? 'ok'] : []; // 시점(D10)의 모델 안 · 화면 밖은 시점 값 자체가 키에 있어 따로 보지 않는다
   const text = JSON.stringify([sc, snapshot.aspect, snapshot.work, snapshot.direction?.frontYawDeg ?? null, texts, ...steer]);
   let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return ['scene', sceneId, `${size.width}x${size.height}`, withText ? `text${locale ? `:${locale}` : ''}` : '', (h >>> 0).toString(36), text.length].join('|');
+  return ['scene', sceneId, `${size.width}x${size.height}`, withText ? `text${locale ? `:${locale}` : ''}` : '', (h >>> 0).toString(36), text.length, ...(frame === null ? [] : [`f${frame}`])].join('|');
 }
 
 /**
- * 장면 띠의 그림: 프로젝트 스냅샷 그대로, 그 장면 가운데 프레임 (글자는 text일 때만). assets = 미리보기 · 내보내기에 넘기는 그 자산 목록 (모델은 revisionId로 불러온다)
+ * 장면 띠의 그림: 프로젝트 스냅샷 그대로, 그 장면 가운데 프레임 (글자는 text일 때만). assets = 미리보기 · 내보내기에 넘기는 그 자산 목록 (모델은 revisionId로 불러온다).
+ * frame = 그 장면 안의 다른 프레임 (전역 — Quick "Camera"의 시작 · 끝 시점 그림). 장면 밖이면 장면 끝으로 붙잡는다
  */
-export function renderSceneThumb(snapshot: ProjectSnapshot, sceneId: string, size: Size = thumbSize(snapshot.aspect, THUMB_CONFIG.sceneShort), o: { assets: SceneAsset[]; format?: TextFormatter; text?: boolean; locale?: string }): Promise<string> {
-  return request(sceneThumbKey(snapshot, sceneId, size, !!o.text, o.locale), async (gen) => {
-    const frame = sceneThumbFrame(snapshot, sceneId);
+export function renderSceneThumb(snapshot: ProjectSnapshot, sceneId: string, size: Size = thumbSize(snapshot.aspect, THUMB_CONFIG.sceneShort), o: { assets: SceneAsset[]; format?: TextFormatter; text?: boolean; locale?: string; frame?: number }): Promise<string> {
+  const at = snapshot.scenes.find((x) => x.id === sceneId);
+  const pinned = o.frame === undefined || !at ? null : Math.max(at.startFrame, Math.min(at.startFrame + at.durationFrames - 1, Math.round(o.frame)));
+  return request(sceneThumbKey(snapshot, sceneId, size, !!o.text, o.locale, pinned), async (gen) => {
+    const frame = pinned ?? sceneThumbFrame(snapshot, sceneId);
     if (frame === null) throw new Error('This scene is gone.');
     const sc = sortedScenes(snapshot.scenes).find((x) => x.id === sceneId)!;
     // 이 장면에 나오는 파일만 불러온다 (장면의 사진 · 영상 · 모델, 그 때 얹은 그림)

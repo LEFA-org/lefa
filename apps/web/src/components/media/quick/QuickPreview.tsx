@@ -11,8 +11,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
-import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
-import { CameraGuide } from './CameraPath';
+import { clipPlanes, evaluate, modelInfoOf, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 
 import '@/styles/media-w1b.css';
 import '@/styles/media-conform.css';
@@ -39,11 +38,17 @@ type Props = {
   credit?: string | null;
   /** 안전영역 밖 글자의 "Move up" — 점검의 고침(clamp_text)을 그대로. 없으면 띠에 단추가 없다 */
   onMoveUp?: (fix: QualityFix) => void;
+  /** Quick "Camera"(D10)의 미리보기 층 (끌기 · 칩 · 편집 도구) — 글자 층 아래, 캔버스 위 */
+  cameraLayer?: ReactNode;
+  /** 미리보기 상자 둘레 (시점 편집의 도구 줄 · 거리 눈금 — 상자 밖, 칸 안) */
+  cameraAround?: ReactNode;
+  /** 시점 편집 중: 이 자세로 그린다 (쓰지 못하는 시점이어도 — 화면에만, 내보내기는 evaluate 그대로) */
+  cameraPose?: CameraPose | null;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp }: Props) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, cameraLayer, cameraAround, cameraPose }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -110,7 +115,10 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
 
   // 이 프레임
   const mediaFrames = useMemo(() => Object.fromEntries(Object.entries(files).filter(([, x]) => x.kind === 'video' && x.durationS).map(([id, x]) => [id, x.durationS! * snapshot.fps])), [files, snapshot.fps]);
-  const ev: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames, ...(credit ? { credit: true } : {}) }), [snapshot, f, model, modelId, format, mediaFrames, credit]);
+  const ev0: FrameState | null = useMemo(() => evaluate(snapshot, f, { ...(model && modelId ? { models: { [modelId]: model.info } } : {}), format, mediaFrames, ...(credit ? { credit: true } : {}) }), [snapshot, f, model, modelId, format, mediaFrames, credit]);
+  // 시점 편집 중이면 그 시점의 자세 (화면에만)
+  const ev: FrameState | null = useMemo(() => (ev0?.kind === 'model' && ev0.camera && cameraPose && model
+    ? { ...ev0, camera: { ...ev0.camera, ...cameraPose, ...clipPlanes(cameraPose, model.info.bounds) } } : ev0), [ev0, cameraPose, model]);
   const evRef = useRef(ev); evRef.current = ev;
 
   const draw = () => {
@@ -190,6 +198,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
           </div>
         )}
         {corner}
+        {model && ev?.kind === 'model' && cameraAround}
         <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
           data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
           data-model-box={boxAttr(modelBox)} data-focus-box={boxAttr(focusBox)} data-safe-box={boxAttr(z)}
@@ -212,10 +221,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
             </span>
           ))}
           <LabelLeaders overlays={ev?.overlays ?? []} box={box} />
-          {/* 카메라 경로 (편집기 D9 ED13 · ED14) — 멈춰 있을 때만, 폰 미리보기에는 없다 */}
-          {!compact && !playing && sceneNow && model && ev?.camera && (
-            <CameraGuide s={snapshot} sceneId={sceneNow.id} bounds={model.info.bounds} endBox={(kind) => (kind === 'spot' ? focusBox : modelBox)} />
-          )}
+          {/* 카메라 (편집기 D10): 칩 · 끌기 · 편집 도구 — 모델이 준비된 3D 장면에서만 */}
+          {model && ev?.kind === 'model' && cameraLayer}
           {/* 모든 글자는 내보내기와 같은 줄 나누기(wrapText)로 — 엔딩 카드의 주소 줄, 두 줄 제목(편집기 D5 결정 7) */}
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (

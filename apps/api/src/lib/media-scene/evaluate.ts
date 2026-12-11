@@ -5,6 +5,8 @@ import {
   regionAvoiding, scale, slerpQuat, sub, viewDir, type CameraFraming,
 } from './camera';
 import { steerTrack, type CameraPathProblem } from './camera-path';
+import type { CameraPath, CameraView } from './camera-path-data';
+import { FULL_FRAME, endPoses, occupancy, viewKeyframes, viewPose } from './camera-view';
 import { heroAzimuth } from './direction';
 import { groupRotationOf, rotationAxisVector, type GroupRotation } from './group-rotation';
 import {
@@ -18,7 +20,8 @@ import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { liftOffCredit } from './credit';
-import { CAMERA_PATH_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
+import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
+import { MEDIA_CONFIG } from '../media-config';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -456,7 +459,7 @@ const presetCache = new WeakMap<Scene, Map<string, Keyframe[]>>();
 export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
   const r = framing.region, fb = framing.fitBounds;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}`;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
   if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options, framing); m.set(key, ks); }
@@ -492,8 +495,23 @@ export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: B
   const azimuthDeg = focus?.yawDeg ?? heroAzimuth(snapshot) + (o.yawOffsetDeg ?? 0);
   if ((o.fill === undefined && scene.cameraTrack.preset !== 'focus') || scene.kind !== 'model') return { azimuthDeg };
   const fitBounds = focus ? focus.box : motionBounds(scene, bounds);
-  const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds).map((x) => x.box), projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg)));
-  return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting) };
+  const modelAspect = projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg));
+  // 키 큰 모델 (CAM06b): 세로가 먼저 닿는 모델은 모델 자리를 위 · 아래로 넓혀 맞춘다 — 글자는 그대로 피한다. 디테일 컷은 그대로
+  const zone = !focus ? tallZone(snapshot.aspect, modelAspect) : null;
+  const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds).map((x) => x.box), modelAspect, zone ?? undefined);
+  return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting), ...(zone ? { reference: zone } : {}) };
+}
+
+/**
+ * 키 큰 모델의 모델 자리 (CAMERA_VIEW_CONFIG.tall): 투영한 가로 : 세로가 tall.aspect보다 작고, 안전영역에서 세로가 먼저 닿으면 안전영역을 위 · 아래로 넓힌 상자.
+ * 아니면 null (예전 그대로 — 안전영역)
+ */
+export function tallZone(aspect: ProjectSnapshot['aspect'], modelAspect: number): Box | null {
+  const T = CAMERA_VIEW_CONFIG.tall; const z = safeZoneRect(aspect);
+  const [W, H] = MEDIA_CONFIG.image.size[aspect];
+  if (!(modelAspect < T.aspect) || (z.w * W) / modelAspect <= z.h * H) return null;
+  const y0 = Math.max(0.02, z.y - T.extendTop), y1 = Math.min(0.98, z.y + z.h + T.extendBottom);
+  return y1 - y0 > z.h + 1e-6 ? { x: z.x, y: y0, w: z.w, h: y1 - y0 } : null;
 }
 
 /** 사람이 고른 카메라 경로(options.path)를 얹은 장면. scene = 평가에 쓸 장면(경로를 쓸 수 없으면 Auto 그대로인 원래 장면), problem = 쓰지 못한 이유 */
@@ -507,7 +525,8 @@ const pathCheckCache = new WeakMap<Keyframe[], CameraPathProblem | null>();
  * 장면 · 경로마다 같은 객체를 돌려준다 (프리셋 키프레임 캐시가 장면 객체에 붙는다)
  */
 export function steeredScene(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): SteeredScene {
-  if (!scene.cameraTrack.options.path) return { scene, problem: null };
+  const path = scene.cameraTrack.options.path;
+  if (!path) return { scene, problem: null };
   const r = steerTrack(snapshot, scene);
   if (r.problem) return { scene, problem: r.problem };
   if (r.track === scene.cameraTrack) return { scene, problem: null };
@@ -517,12 +536,51 @@ export function steeredScene(snapshot: ProjectSnapshot, scene: Scene, bounds: Bo
   const framing = cameraFraming(snapshot, steered, bounds);
   const keys = sceneCameraKeyframes(steered, bounds, snapshot.aspect, framing);
   let problem = pathCheckCache.get(keys);
-  if (problem === undefined) { problem = cameraPathProblem(snapshot, steered, keys, bounds, framing.fitBounds ?? null); pathCheckCache.set(keys, problem); }
-  return problem ? { scene, problem } : { scene: steered, problem: null };
+  if (problem === undefined) { problem = cameraPathProblem(snapshot, steered, keys, bounds, framing.fitBounds ?? null, framing.reference ?? null); pathCheckCache.set(keys, problem); }
+  if (problem) return { scene, problem };
+  if (!path.start && !path.end) return { scene: steered, problem: null };
+  const v = viewedScene(snapshot, steered, path, keys, bounds, framing);
+  return v.problem ? { scene, problem: v.problem } : v;
 }
-export function cameraPathProblem(snapshot: ProjectSnapshot, sc: Scene, keys: Keyframe[], bounds: Bounds, fitBounds: Bounds | null): CameraPathProblem | null {
+
+/** 시점(Quick "Camera" D10)을 얹은 장면 — 시작 · 끝 자세 사이의 키프레임 (camera-view viewKeyframes). 같은 장면 · 같은 모델 상자면 같은 객체 */
+const viewCache = new WeakMap<Scene, Map<string, SteeredScene>>();
+function viewedScene(snapshot: ProjectSnapshot, steered: Scene, path: CameraPath, autoKeys: Keyframe[], bounds: Bounds, framing: CameraFraming): SteeredScene {
+  const front = snapshot.direction?.frontYawDeg ?? 0;
+  const k = `${JSON.stringify([path.start ?? null, path.end ?? null])}|${snapshot.aspect}|${front}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull?.length ?? 0}|${JSON.stringify(framing)}`;
+  let m = viewCache.get(steered); if (!m) { m = new Map(); viewCache.set(steered, m); }
+  const hit = m.get(k); if (hit) return hit;
+  const ends = endPoses(autoKeys, steered.durationFrames)!;
+  const poseOf = (v: CameraView) => viewPose(v, viewFit(v, bounds), snapshot.aspect, front, steered.cameraTrack.options.fov, framing.region ?? safeZoneRect(snapshot.aspect));
+  const a = path.start ? poseOf(path.start) : ends[0]; const b = path.end ? poseOf(path.end) : ends[1];
+  const o = steered.cameraTrack.options;
+  const sweep = steered.cameraTrack.preset === 'fly-through' ? 1 : o.turnDeg;
+  const keys = viewKeyframes(a, b, steered.durationFrames, o.easing, sweep);
+  const problem = viewProblem(snapshot.aspect, steered.durationFrames, keys, bounds, path.start ?? path.end!, path.end ?? path.start!);
+  // 쓰지 못하면 그 컷은 Auto (steeredScene이 원래 장면을 돌려준다)
+  const out: SteeredScene = { scene: problem ? steered : { ...steered, cameraTrack: { ...steered.cameraTrack, keyframes: keys } }, problem };
+  m.set(k, out);
+  return out;
+}
+/** 시점이 맞추는 것: 고른 디테일 묶음의 상자, 없으면 모델 */
+export const viewFit = (v: CameraView, bounds: Bounds): Bounds => v.detail?.focus.box ?? bounds;
+/**
+ * 시점 경로의 점검: 컷 처음 ~ 끝 자세마다 카메라가 모델 상자 안이면 'inside-model', 맞출 것이 화면에 하나도 걸치지 않으면 'off-frame'.
+ * 사람이 고른 크기라 안전영역을 넘는 것은 괜찮다 (Fill the frame · 가까이)
+ */
+function viewProblem(aspect: ProjectSnapshot['aspect'], durationFrames: number, keys: Keyframe[], bounds: Bounds, a: CameraView, b: CameraView): CameraPathProblem | null {
+  const C = CAMERA_PATH_CONFIG; const g = C.insideGapMm; const last = Math.max(0, durationFrames - 1);
+  for (let i = 0; i < C.samples; i++) {
+    const p = i / (C.samples - 1); const pose = cameraAt(keys, Math.round(p * last)); if (!pose) return null;
+    if (pose.position.every((v, k) => v > bounds.min[k]! - g && v < bounds.max[k]! + g)) return 'inside-model';
+    const o = occupancy(pose, viewFit(p < 0.5 ? a : b, bounds), aspect);
+    if (!o || o.box.x > FULL_FRAME.w || o.box.y > FULL_FRAME.h || o.box.x + o.box.w < 0 || o.box.y + o.box.h < 0) return 'off-frame';
+  }
+  return null;
+}
+export function cameraPathProblem(snapshot: ProjectSnapshot, sc: Scene, keys: Keyframe[], bounds: Bounds, fitBounds: Bounds | null, zone: Box | null = null): CameraPathProblem | null {
   const C = CAMERA_PATH_CONFIG; const g = C.insideGapMm; const tol = C.offFrameTolerance;
-  const last = Math.max(0, sc.durationFrames - 1); const safe = safeZoneRect(snapshot.aspect);
+  const last = Math.max(0, sc.durationFrames - 1); const safe = zone ?? safeZoneRect(snapshot.aspect);
   for (let i = 0; i < C.samples; i++) {
     const pose = cameraAt(keys, Math.round((i / (C.samples - 1)) * last)); if (!pose) return null;
     if (pose.position.every((v, k) => v > bounds.min[k]! - g && v < bounds.max[k]! + g)) return 'inside-model';

@@ -16,6 +16,7 @@ import { SceneViewContext, type SceneView } from '@/components/media/editor/Scen
 import { clock } from '@/components/media/editor/time';
 import { selectionActions } from '@/components/media/editor/Timeline';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
+import { CameraEditor, CameraPhoneBar, CameraStage, CameraTools, cameraStagePose } from '@/components/media/quick/CameraView';
 import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { releaseThumbModels } from '@/lib/media/thumbs';
@@ -135,11 +136,17 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
         <IconButton aria-label={t('Safe zone')} variant="secondary" size="lg" aria-pressed={zoneOn} disabled={!vertical} icon={<Scan size={20} />} onClick={() => sh.setSafe((v) => !v)} data-testid="safe-zone-button" />
       </span>
     );
+    // 카메라 (D10): 시점 편집 중이면 그 시점의 자세 · 편집 도구, 아니면 칩 · 끌어서 편집 시작 (폰은 Edit camera에서만 끈다)
+    const camBounds = sh.modelInfo?.bounds ?? null;
+    const apply = (op: Parameters<typeof sh.edit>[0], key?: string) => sh.edit(op, key);
+    const cameraLayer = <CameraStage s={s} bounds={camBounds} frame={play.frame} playing={play.playing} target={sh.camEdit} apply={apply} onEdit={sh.openCamera} tool={sh.camTool} {...(compact ? { phone: true } : {})} />;
+    const cameraAround = <CameraTools s={s} bounds={camBounds} target={sh.camEdit} tool={sh.camTool} setTool={sh.setCamTool} apply={apply} {...(compact ? { phone: true } : {})} />;
     return (
-      <div className="lf-ed5-preview" data-mode="template">
-        <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
-          frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={corner} credit={sh.p.model?.credit ?? null}
-          onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))} />
+      <div className="lf-ed5-preview" data-mode="template" data-camera-edit={sh.camEdit ? sh.camEdit.side : undefined}>
+        <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn && !sh.camEdit} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
+          frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={sh.camEdit ? undefined : corner} credit={sh.p.model?.credit ?? null}
+          onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))}
+          cameraLayer={cameraLayer} cameraAround={cameraAround} cameraPose={cameraStagePose(s, sh.camEdit, camBounds)} />
       </div>
     );
   }
@@ -256,19 +263,28 @@ const PHONE_TABS: [TemplateSheet, string, ReactNode][] = [
 function PhoneBody({ sh }: { sh: Shell }) {
   const { t, mode } = sh;
   const [sheet, setSheet] = useState<TemplateSheet | null>(null);
+  // 카메라 시점 편집 (CAMM02 · CAMM03): 시트를 닫고 "Edit camera" 모드 — 위에 미리보기(도구 · 거리 눈금), 아래에 편집 칸. Done이면 연 시트(Format)로 돌아간다
+  const camFrom = useRef<TemplateSheet | null>(null);
+  useEffect(() => { if (sh.camEdit && sheet) { camFrom.current = sheet; setSheet(null); } }, [sh.camEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeCamera = () => { sh.openCamera(null); if (camFrom.current) { setSheet(camFrom.current); camFrom.current = null; } };
   if (mode === 'template') {
     // Words · Look · Sound · Format 탭은 makeit.tsx의 바닥 시트 (길이 · Details는 Format 안). Template 시트는 갤러리 쪽(TemplatePhone)
     const miSheet = sheet === 'text' || sheet === 'style' || sheet === 'music' || sheet === 'format' ? sheet : null;
+    const cam = sh.camEdit; const camBounds = sh.modelInfo?.bounds ?? null;
     return <>
-      <main className="lf-mq-phone lf-ed5-phone">
+      <main className={`lf-mq-phone lf-ed5-phone${cam ? ' lf-mcv-phone' : ''}`}>
+        {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} /> : null}
         <ShellPreview sh={sh} compact />
-        <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />
+        {cam && camBounds ? (
+          <CameraEditor s={sh.s} facts={sh.facts} bounds={camBounds} files={sh.files} target={cam} apply={(op, key) => sh.edit(op, key)} phone
+            onSide={(side) => sh.openCamera({ sceneId: cam.sceneId, side })} onDone={closeCamera} onFineTune={sh.cameraInFineTune} />
+        ) : <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />}
       </main>
-      <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
+      {!sh.camEdit && <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
         {PHONE_TABS.map(([k, label, icon]) => (
           <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{t(label)}</span></button>
         ))}
-      </nav>
+      </nav>}
       <MakeItSheet sheet={miSheet} setSheet={(v) => setSheet((v as TemplateSheet | null) ?? null)} />
     </>;
   }

@@ -180,8 +180,11 @@ export function boxInView(pose: CameraPose, bounds: Bounds, aspect: MediaAspect,
 }
 
 // ── 상자 기준 맞춤 (계획 3.1 — 선택 필드 options.fill이 있는 장면만) ──
-/** 프리셋 경로를 만들 때 장면에서 오는 것: 시작 방위각(heroAzimuth), 모델 자리(글자를 피한 안전영역), 맞출 상자(분해처럼 부품이 나가는 장면은 넓힌 상자) */
-export type CameraFraming = { azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null; shadow?: ShadowLight | null };
+/**
+ * 프리셋 경로를 만들 때 장면에서 오는 것: 시작 방위각(heroAzimuth), 모델 자리(글자를 피한 안전영역), 맞출 상자(분해처럼 부품이 나가는 장면은 넓힌 상자),
+ * reference = 채우는 비율의 기준 (없으면 안전영역 — 키 큰 모델은 위 · 아래로 넓힌 자리, evaluate cameraFraming · CAMERA_VIEW_CONFIG.tall)
+ */
+export type CameraFraming = { azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null; shadow?: ShadowLight | null; reference?: Box | null };
 /** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
 export type ShadowLight = { azDeg: number; elDeg: number };
 
@@ -342,10 +345,11 @@ function shadowPoints(bounds: Bounds, view: Vec3, light: ShadowLight, radius: nu
 
 /**
  * 모델 자리 (0..1): 안전영역에서 글자 상자가 차지하는 띠를 뺀 곳. 글자마다 위 · 아래 · 왼쪽 · 오른쪽 중 모델(가로 : 세로 = modelAspect)을
- * 가장 크게 그릴 수 있는 쪽을 남긴다 — 세로형은 보통 제목 띠 위, 가로형은 띠 위 또는 옆. 남은 곳이 너무 좁으면 안전영역 전체 (글자를 피할 수 없다)
+ * 가장 크게 그릴 수 있는 쪽을 남긴다 — 세로형은 보통 제목 띠 위, 가로형은 띠 위 또는 옆. 남은 곳이 너무 좁으면 안전영역 전체 (글자를 피할 수 없다).
+ * zone = 시작 자리 (없으면 안전영역 — 키 큰 모델은 위 · 아래로 넓힌 자리)
  */
-export function regionAvoiding(aspect: MediaAspect, textBoxes: Box[], modelAspect: number): Box {
-  const safe = safeZoneRect(aspect); const [W, H] = MEDIA_CONFIG.image.size[aspect];
+export function regionAvoiding(aspect: MediaAspect, textBoxes: Box[], modelAspect: number, zone: Box = safeZoneRect(aspect)): Box {
+  const safe = zone; const [W, H] = MEDIA_CONFIG.image.size[aspect];
   const gy = DIRECTION_CONFIG.textGap, gx = gy * (H / W); // 틈은 가로 · 세로 같은 px
   const size = (b: Box) => Math.min((b.w * W) / Math.max(1e-6, modelAspect), b.h * H);
   let R = safe;
@@ -399,7 +403,7 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
       break;
     }
   }
-  const S = safeZoneRect(aspect);
+  const S = framing.reference ?? safeZoneRect(aspect);
   // k(멀리서 시작하는 비율): focus는 가장 가까운 끝(k = 1)을 맞추고 나머지는 그만큼 멀리 — 다가가는 정도가 그대로 남는다. 다른 경로는 예전 그대로
   const dist = (s: Step) => {
     const dir = dirFrom(s.az, s.el); let d = fitToBox(fb, dir, s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance;
