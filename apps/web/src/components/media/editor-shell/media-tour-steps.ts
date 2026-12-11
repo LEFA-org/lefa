@@ -1,10 +1,10 @@
 // Media Lab 만들기 둘러보기의 단계표 (D9 EDT12 — 순수한 자료. 글은 MediaTour.tsx, 단위 테스트는 apps/api/test/media-tour.test.ts).
 // 전체 길이는 11단계: 1·2는 New project(Source · Setup), 3~11은 편집기. 휴대폰은 다섯 묶음이 아래 탭 하나로 합쳐져 편집기 5단계 (전체 7).
 // 편집기 위 막대의 ?는 편집기 단계만 다시 보여 준다 (데스크톱 9단계 · 휴대폰 5단계)
-import type { TourSide } from '@/components/SpotlightTour';
 
 export type TourId = 'gallery' | 'preview' | 'words' | 'look' | 'sound' | 'format' | 'details' | 'tabs' | 'fine' | 'export';
-export type TourDef = { id: TourId; target: string; side?: TourSide };
+/** side는 SpotlightTour의 TourSide와 같다 (그 파일은 tsx라 API 테스트가 못 읽어 여기에 다시 적는다) */
+export type TourDef = { id: TourId; target: string; side?: 'right' | 'left' | 'below-end' };
 
 /** 앞에 붙는 New project 단계 수 (Source · Setup). 이 둘러보기가 New project에 들어가면 2 — 편집기 단계의 번호가 3부터 센다 */
 export const WIZARD_TOUR_STEPS = 0;
