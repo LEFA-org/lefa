@@ -253,7 +253,7 @@ export const studio: Catalog = {
   'Drafts are private': '초안은 나만 봐요',
   'Nothing is shown to anyone until you publish. Publish when you’re happy — and unpublish any time.': '공개하기 전까지는 누구에게도 보이지 않아요. 마음에 들면 공개하고, 언제든 다시 비공개로 돌릴 수 있어요.',
   // 작품 편집기 둘러보기 (SpotlightTour)
-  'Tour this page': '이 화면 둘러보기', 'Work editor tour': '작품 편집기 둘러보기', 'Skip tour': '건너뛰기', '{n} of {total}': '{n} / {total}',
+  'Tour this page': '이 화면 둘러보기', 'Work editor tour': '작품 편집기 둘러보기', 'Skip tour': '건너뛰기', '{n} of {total}': '{total}단계 중 {n}단계',
   'The basics: title, description, cover and photos. This is what people see first.': '제목, 설명, 표지, 사진을 정해요. 사람들이 가장 먼저 보는 내용이에요.',
   'Upload the 3D model and choose how it looks: starting view, background and auto-rotate.': '3D 모델을 올리고 처음 보이는 시점, 배경, 자동 회전을 정해요.',
   'Lefa reads the parts list from your model. Check the lines it isn’t sure about, then export a Wanted list.': 'Lefa가 모델에서 부품 목록을 읽어요. 확실하지 않은 줄을 확인한 뒤 Wanted list로 내보낼 수 있어요.',

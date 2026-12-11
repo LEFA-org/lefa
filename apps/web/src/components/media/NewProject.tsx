@@ -4,9 +4,9 @@
 // 만들면 모델이 있는 출발점(작품의 모델 · 모델 파일 · 샘플)은 파일 확인(/check?auto=1)으로 간다 — 그려지지 않는 부품 · 큰 모델 같은 경고는 거기서만 보이고, 알릴 것이 없으면 저절로 편집기로 넘어간다.
 // 사진 · 동영상만이면 바로 편집기(/studio/media/projects/:id/edit).
 // 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
-import { ArrowRight, Box, Check, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
+import { ArrowRight, Box, Check, CircleHelp, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Field, IconButton, Input, useToast } from 'ultima-ds';
+import { Button, Field, IconButton, Input, Tooltip, useToast } from 'ultima-ds';
 import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
@@ -14,6 +14,7 @@ import { useRouter, useSearchParams } from '@/lib/navigation';
 import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { BrandPick } from '@/components/media/BrandPresets';
+import { WizardTour } from '@/components/media/WizardTour';
 import type { BrandPreset } from '@api/lib/media-brands';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 import { uploadForm, type Picked } from '@/lib/media/upload';
@@ -34,9 +35,18 @@ const SHOWN_ASPECTS: MediaProjectAspect[] = ['9:16', '4:5', '1:1', '16:9'];
 const toPicked = (file: File): Picked => { const k = uploadKindOf(file); return { file, kind: k.ok ? k.kind : file.type.startsWith('video/') ? 'video' : 'image' }; };
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
-export function NewProject({ works, samples, brands = [] }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[] }) {
+export function NewProject({ works, samples, brands = [], tour = false }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[]; tour?: boolean }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
+  // 만들기 둘러보기 1~2단계: 처음 연 사람에게 한 번만 저절로 (로더의 tour), 위 오른쪽 ?로 다시. 둘러보기가 화면을 옮기고 이름을 채우므로 시작 때의 모습을 기억했다 닫을 때 돌려 놓는다
+  const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
+  const beforeTour = useRef<{ step: 1 | 2; title: string } | null>(null);
+  const startTour = (kind: 'auto' | 'replay') => { beforeTour.current = { step, title }; setTouring(kind); };
+  useEffect(() => { if (tour) startTour('auto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const endTour = () => {
+    const b = beforeTour.current; beforeTour.current = null; setTouring(null);
+    if (b) { setStep(b.step); if (!touched.current) setTitle(b.title); }
+  };
   const usable = works.filter((w) => w.model !== 'none' || w.photos > 0);
   // 샘플이 없으면 샘플 카드를 숨긴다. 쓸 수 있는 작품도 샘플도 없으면 사진과 동영상으로 시작한다 (첫걸음 안내를 함께)
   const nothing = usable.length === 0 && samples.length === 0;
@@ -111,7 +121,11 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
   const steps: [1 | 2, string][] = [[1, 'Source'], [2, 'Setup']];
   return (
     <div className="lf-stack lf-mnew lf-mwiz">
-      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
+      <div className="lf-row lf-row--between">
+        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
+        <Tooltip content={t('Replay the tour')}><IconButton variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={18} />} onClick={() => startTour('replay')} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>
+      </div>
+      <WizardTour open={touring !== null} auto={touring === 'auto'} ready={ready1} onClose={endTour} goStep={goStep} />
       <ol className="lf-mwiz__steps" aria-label={t('Steps')}>
         {steps.map(([n, l]) => <li key={n} aria-current={step === n ? 'step' : undefined} data-done={step > n || undefined}><span aria-hidden>{step > n ? <Check size={12} /> : n}</span>{t(l)}</li>)}
       </ol>

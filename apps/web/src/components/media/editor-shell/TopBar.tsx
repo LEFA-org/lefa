@@ -1,6 +1,6 @@
 // 편집기 위 막대 하나 (D5 ED01 · ED05, 56px): 돌아가기 · Media Lab / 이름 + 연필(이름 바꾸기) · 가운데 Template | Fine-tune · 프로젝트 상태 · 저장 상태 · 되돌리기 · 다시 하기 · Export(+ 메뉴).
 // 두 모드에서 같은 자리, 같은 것. 휴대폰(EDM01): 돌아가기 · 이름 · 되돌리기 · 다시 하기 · Export — 모드 바꾸기와 저장 상태는 그 아래 줄
-import { ArrowLeft, ChevronLeft, CloudAlert, CloudCheck, CloudOff, LayoutTemplate, Loader2, Pencil, Redo2, SlidersHorizontal, TriangleAlert, Undo2, Upload } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, CircleHelp, CloudAlert, CloudCheck, CloudOff, LayoutTemplate, Loader2, Pencil, Redo2, SlidersHorizontal, TriangleAlert, Undo2, Upload } from 'lucide-react';
 import type { MouseEvent as RMouseEvent, ReactNode } from 'react';
 import { IconButton, SegmentedControl, Tooltip } from 'ultima-ds';
 import Link from '@/components/Link';
@@ -10,6 +10,7 @@ import type { SaveState } from '@/components/media/editor/useEditor';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import type { T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
+import { mediaTourLength } from './MediaTour';
 import type { EditorMode, Shell } from './useShell';
 
 const SAVE: Record<SaveState, { label: string; icon: ReactNode; tone?: 'danger' | 'warning' }> = {
@@ -35,7 +36,7 @@ export function ModeSwitch({ sh, fullWidth }: { sh: Shell; fullWidth?: boolean }
   );
 }
 
-export function TopBar({ sh }: { sh: Shell }) {
+export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   const { t, p, d, ed, play, s, title, setRenaming, phone, exportHref, openExport, sameScreen } = sh;
   const router = useRouter();
   const overview = `/studio/media/projects/${p.id}`;
@@ -51,11 +52,14 @@ export function TopBar({ sh }: { sh: Shell }) {
   const undo = <Tooltip content={t('Undo')}><IconButton size="md" variant="ghost" aria-label={t('Undo')} aria-keyshortcuts="Control+Z Meta+Z" icon={<Undo2 size={phone ? 20 : 16} />} onClick={ed.undo} disabled={!ed.canUndo} /></Tooltip>;
   const redo = <Tooltip content={t('Redo')}><IconButton size="md" variant="ghost" aria-label={t('Redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" icon={<Redo2 size={phone ? 20 : 16} />} onClick={ed.redo} disabled={!ed.canRedo} /></Tooltip>;
 
+  // ? (EDT13): 둘러보기를 다시 본다 — 언제나 있고 일을 막지 않는다
+  const tour = <Tooltip content={t('Replay the tour · {n} steps', { n: mediaTourLength(phone) })}><IconButton size="md" variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={phone ? 20 : 16} />} onClick={onTour} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>;
+
   if (phone) return (
     <header className="lf-ed5-top lf-mle-top" data-phone="">
       <Link href={overview} onClick={leave(overview)} className="lf-mle-back" aria-label={t('Back to the project')}><ChevronLeft size={22} aria-hidden /></Link>
       <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
-      {undo}{redo}
+      {tour}{undo}{redo}
       {exportLink}
     </header>
   );
@@ -71,7 +75,7 @@ export function TopBar({ sh }: { sh: Shell }) {
       <div className="lf-ed5-top__end">
         <span className="lf-mw1d-state" data-testid="project-state">{projectStatusTag(t, d.state)}</span>
         <SaveBadge state={ed.state} t={t} />
-        {undo}{redo}
+        {tour}{undo}{redo}
         <span className="lf-mle-scn-export">
           {exportLink}
           <ExportMenu onVideo={() => void openExport(href)} onFrame={() => void openExport(exportHref({ kind: 'image', frame: String(play.frame) }))}

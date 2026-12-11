@@ -67,7 +67,7 @@ export const founding: Catalog = {
   'You’re a Founding Creator': 'Founding Creatorになりました', 'Approved {date}. Welcome — your benefits are on now.': '{date}に承認されました。ようこそ — 特典は今から有効です。',
   'Your Founding benefits aren’t on right now': '現在Founding特典は無効です', 'See Settings › Benefits for what changed.': '何が変わったかは設定 › 特典で確認できます。',
   'Your benefits': 'あなたの特典', 'On your profile and works': 'プロフィールと作品に', 'Media Lab': 'Media Lab', '{videos} videos · {images} images a month, until {date}': '月に動画{videos}本 · 画像{images}枚、{date}まで',
-  'Your part': 'あなたにお願いすること', 'Works published since {date}': '{date}以降に公開した作品', '{n} of {total}': '{total}点中{n}点', 'Works published': '公開した作品',
+  'Your part': 'あなたにお願いすること', 'Works published since {date}': '{date}以降に公開した作品', '{n} of {total}|count': '{total}点中{n}点', 'Works published': '公開した作品',
   'Due by {date}. Works you published before count too.': '期限は{date}。それ以前に公開した作品も数えます。', 'See your profile': 'プロフィールを見る', 'Open Media Lab': 'Media Labを開く', 'How your badge shows': 'バッジの見え方',
   // 通知 (FND05)
   'We’ll answer by email and in Notifications.': 'メールと通知でお返事します。', 'Your benefits are on. See what you get.': '特典が有効になりました。内容を確認しましょう。',
