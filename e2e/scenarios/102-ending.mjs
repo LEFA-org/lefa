@@ -129,12 +129,12 @@ export default {
     const CLOSING = 'Instructions at my shop';
     // 템플릿 통합 C (TPL04b "Empty · public work"): 보통 글 항목 — 스위치는 켜져 있고 카운터 "0 / 80", 자리 표시는 엔딩이 보일 것 "View on Lefa · <주소>"
     const wg = await unfoldWords();
-    expect(await wg.getByTestId('mi-closing-switch').isChecked(), 'the Closing line switch is off for a public work');
+    expect(await wg.getByTestId('mi-closing-switch').isChecked(), 'for a public work the Closing line switch should be on, but it is off');
     const closing = await openClosing();
     expect(await closing.isVisible(), 'no Closing line box in Words');
     expect((await count()) === '0 / 80', `the empty counter reads ${await count()}`);
     expect((await closing.getAttribute('placeholder')) === `View on Lefa · ${tall.address}`, `the empty public work's placeholder is ${await closing.getAttribute('placeholder')}, not the address ${tall.address}`);
-    expect(/^Empty, so the ending shows the work’s address: .+\. Public works only\.$/.test(await p.getByTestId('mi-closing-msg').innerText()), `the empty public message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    expect((await p.getByTestId('mi-closing-msg').innerText()) === 'Empty, so the video ends with “View on Lefa” and your work’s address. Public works only.', `the empty public message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
     await seek(p, 0);
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
     await closing.fill(CLOSING);
@@ -150,7 +150,7 @@ export default {
     for (const t of mine.texts) expect(t.y * tallPx >= 269 - 1 && (t.y + t.h) * tallPx <= 1248 + 1, `"${t.text}" is at ${Math.round(t.y * tallPx)}–${Math.round((t.y + t.h) * tallPx)} px, outside the Reels-safe 269–1248`);
     // 카운터 · 안전영역 한 줄 (타이핑하는 대로)
     expect((await count()) === `${CLOSING.length} / 80`, `the counter reads ${await count()} for ${CLOSING.length} characters`);
-    expect(await p.getByTestId('mi-closing-msg').getAttribute('data-tone') === 'fits' && /^Fits the safe zone in \d lines?\. This is the last line of the video\.$/.test(await p.getByTestId('mi-closing-msg').innerText()), `the safe zone line reads: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    expect(await p.getByTestId('mi-closing-msg').getAttribute('data-tone') === 'fits' && /^Fits the safe zone in \d lines?\.$/.test(await p.getByTestId('mi-closing-msg').innerText()), `the safe zone line reads: ${await p.getByTestId('mi-closing-msg').innerText()}`);
     expect(await closing.getAttribute('aria-invalid') === null, 'a closing line inside the limit is marked invalid');
     // 한 줄 문구는 상자 맨 위에 붙지 않고 제목 바로 위에 앉는다 (설계 ED26 "Proposed": 글은 아래 끝에 앉는다)
     const line = mine.texts.find((t) => t.text.replace(/\n/g, ' ') === CLOSING); const titleText = mine.texts.find((t) => t.text === tall.name);
@@ -306,6 +306,9 @@ export default {
 
     // 7. 작품을 비공개로 내리면 주소 줄이 사라진다 (이름 · 만든 이는 그대로). 다시 공개하면 돌아온다
     const workUrl = `${base}/studio/projects/${workId}?tab=publish`;
+    // 공개일 때 설명서 링크를 넣어 둔다 — 공개를 내리면 그 주소는 더는 열리지 않는다 (리뷰: 끝 글에 남은 옛 주소를 알린다)
+    await openQuick(); await (await openClosing()).fill(''); await p.getByTestId('mi-closing-link').click(); await saved(p);
+    expect(await (await openClosing()).inputValue() === `Instructions: ${tall.address}`, 'Add my instructions link did not fill the work address');
     const pick = (group, name) => p.getByRole('radiogroup', { name: group }).locator('label.ult-choice').filter({ has: p.getByRole('radio', { name, exact: true }) }).click();
     await p.goto(workUrl);
     await p.getByRole('radiogroup', { name: 'Who can see it' }).waitFor({ timeout: 10000 });
@@ -316,6 +319,14 @@ export default {
       const e = await ending(p);
       const all = e.texts.map((t) => t.text.replace(/\n/g, ' '));
       expect(!all.some((x) => x.startsWith('View on Lefa')), `the address line is still there after unpublishing: ${all.join(' | ')}`);
+      // 끝 글에 남은 옛 주소: 경고 한 줄 + Remove the link (점검에도 같은 판정 — 막지 않는다)
+      await openClosing();
+      const stale = p.getByTestId('mi-closing-stale'); await stale.waitFor();
+      expect((await stale.innerText()).includes('The link in your closing line no longer opens a public page.'), `the stale link warning reads ${await stale.innerText()}`);
+      await shot(p, 'closing-stale');
+      await axe(p, 'dark quick closing line, stale link');
+      await p.getByTestId('mi-closing-stale-remove').click(); await saved(p);
+      await stale.waitFor({ state: 'detached' });
       // 비공개 작품(ED20 "Empty · private work"): 자리 표시는 "Nothing shown", 안내는 "주소를 보이지 않는다"
       const pc = await openClosing();
       expect((await pc.getAttribute('placeholder')) === 'Nothing shown' && (await count()) === '0 / 80', `private: placeholder ${await pc.getAttribute('placeholder')}, counter ${await count()}`);

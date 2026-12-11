@@ -29,4 +29,9 @@ export const mediaLink: Catalog = {
   'Edit the closing line': '締めの一言を編集',
   'Move down': '下へ移動',
   'This line in the video': '動画内のこの一文',
+  // レビュー反映: 公開をやめた後に残った古いアドレス · 空のとき (TPL04b) · 書き出しチェック
+  'Empty, so the video ends with “View on Lefa” and your work’s address. Public works only.': '空なので、動画は「Lefaで見る」と作品のアドレスで終わります。公開作品のみです。',
+  'The link in your closing line no longer opens a public page.': '締めの一言のリンクは、もう公開ページを開きません。',
+  'The closing line links to a page that doesn’t open': '締めの一言のリンク先が開きません',
+  'The link in your closing line no longer opens a public page. Remove it, or publish the work again.': '締めの一言のリンクは、もう公開ページを開きません。リンクを外すか、作品をもう一度公開してください。',
 };

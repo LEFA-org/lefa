@@ -21,7 +21,7 @@ import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { releaseThumbModels } from '@/lib/media/thumbs';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
-import { restoreRemovedText, setAspect } from '@api/lib/media-quick';
+import { setAspect } from '@api/lib/media-quick';
 import { applyQualityFix } from '@api/lib/media-scene/quality';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { MEDIA_ASPECTS, editPoseAt, type MediaAspect } from '@api/lib/media-scene';
@@ -33,6 +33,7 @@ import { MediaTour } from './MediaTour';
 import { ASPECTS, TemplatePhone, type TemplateSheet } from './template-parts';
 import { ModeSwitch, SaveBadge, TopBar } from './TopBar';
 import { ShellContext, useShell, type Shell, type ShellData } from './useShell';
+import { undoRemovedText } from './undo-removed';
 import '@/styles/media-editor.css';
 import '@/styles/media-quick.css';
 import '@/styles/media-editor-scene.css';
@@ -155,7 +156,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
           // 글자 고르기 · 옮기기 · 지우기 (슬라이스 TM) — 같은 되돌리기 이력. 지우면 "Text removed · Undo"
           {...(sh.camEdit ? {} : { textEdit: { apply: sh.ed.apply, onEditClosing: () => sh.setClosingAsk(true), onRemoved: ({ off, before, after }) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success',
             // 지운 뒤 다른 편집이 있었으면 이력 한 단계 되돌리기가 그 편집을 지운다 — 그때는 지운 글자만 다시 넣는다
-            action: { label: t('Undo'), onClick: () => { if (sh.ed.present() === after) sh.ed.undo(); else if (!sh.ed.apply((x) => restoreRemovedText(x, before, after)).ok) toast({ title: t('Couldn’t bring that text back. Use Undo at the top.'), tone: 'info' }); } } }) } })} />
+            action: { label: t('Undo'), onClick: () => undoRemovedText(sh.ed, before, after, () => toast({ title: t('Couldn’t bring that text back. Use Undo at the top.'), tone: 'info' })) } }) } })} />
       </div>
     );
   }

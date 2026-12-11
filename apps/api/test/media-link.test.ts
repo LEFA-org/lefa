@@ -13,6 +13,7 @@ import { CTA_TRACK, endingSpan } from '../src/lib/media-scene/ending';
 import { lineHeightFrac } from '../src/lib/media-scene/text-edit';
 import { moveTextLine } from '../src/lib/media-scene/text-move';
 import { fitEndingLink } from '../src/lib/media-scene/templates';
+import { runQualityCheck } from '../src/lib/media-scene/quality';
 
 const ADDRESS = 'lefa.pics/r/gingerbread-house';
 const LINE = `Instructions: ${ADDRESS}`;
@@ -80,14 +81,36 @@ describe('Add my instructions link', () => {
   it('Remove the link takes out only the link and keeps your words; alone, the line goes back to the address line', () => {
     const s = take(setEndingLine(published(), 'Free build guide for this house'));
     const w = take(addInstructionsLink(s, LINE));
-    const back = take(removeInstructionsLink(w, LINE));
+    const back = take(removeInstructionsLink(w));
     expect(endingLineOf(back)).toBe('Free build guide for this house');
-    const only = take(removeInstructionsLink(take(addInstructionsLink(published(), LINE)), LINE));
+    const only = take(removeInstructionsLink(take(addInstructionsLink(published(), LINE))));
     expect(endingLineOf(only)).toBe('');
     expect(ctaClips(only).map((c) => c.text?.binding)).toEqual(['work-link']);
-    // 사람이 고친 줄 — 단추의 글이 아니면 주소만 뺀다
-    const edited = take(setEndingLine(published(), `Guide: ${ADDRESS}`));
-    expect(endingLineOf(take(removeInstructionsLink(edited, LINE)))).toBe('Guide:');
+    // 주소 앞의 라벨도 같이 뺀다 — 다른 화면 언어(ko · ja)로 넣은 줄도 접두어가 남지 않는다
+    for (const label of ['Guide:', '설명서:', '説明書：']) {
+      const typed = take(setEndingLine(published(), `Free guide · ${label} ${ADDRESS}`));
+      expect(endingLineOf(take(removeInstructionsLink(typed))), label).toBe('Free guide');
+    }
+    // 링크가 글 가운데 있으면 구분자가 둘로 남지 않는다
+    const middle = take(setEndingLine(published(), `Build it · ${LINE} · have fun`));
+    expect(endingLineOf(take(removeInstructionsLink(middle)))).toBe('Build it · have fun');
+    // 주소가 없으면 같은 스냅샷
+    const plain = take(setEndingLine(published(), 'Thanks'));
+    expect(take(removeInstructionsLink(plain))).toBe(plain);
+  });
+
+  it('matches the address as a whole word, and never puts a second address of the same work in', () => {
+    // 주소 뒤에 글자가 이어지면 다른 주소 (…/r/gingerbread-house2 는 이 작품이 아니다)
+    const other = take(setEndingLine(published(), `See ${ADDRESS}2`));
+    expect(hasInstructionsLink(other)).toBe(false);
+    const short = 'lefa.pics/r/k7mz2q';
+    const s = fitEndingLink({ ...build(), work: { ...build().work, link: short } });
+    expect(hasInstructionsLink(take(setEndingLine(s, `Get it: ${short}`)))).toBe(true);
+    expect(hasInstructionsLink(take(setEndingLine(s, `Get it: ${short}x`)))).toBe(false);
+    // 같은 작품의 긴 주소가 이미 있으면 그것을 짧은 주소로 바꾼다 — 주소가 둘이 되지 않는다
+    const long = 'lefa.pics/projects/3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+    const w = take(addInstructionsLink(take(setEndingLine(s, `Guide · Instructions: ${long}`)), `Instructions: ${short}`));
+    expect(endingLineOf(w)).toBe(`Guide · Instructions: ${short}`);
   });
 
   it('is off with a reason when there is no page address: private, sample, uploaded, photos only, no ending', () => {
@@ -153,6 +176,32 @@ describe('Closing line is an ordinary text item: the switch = removing it in the
     expect(endingLineOf(sw)).toBe(LINE);
     const c = endingLineClip(sw)!.clip;
     expect(c.startFrame + c.durationFrames).toBe(sw.durationFrames);
+  });
+});
+
+describe('a link that no longer opens (unpublished or deleted work)', () => {
+  const short = 'lefa.pics/r/k7mz2q';
+  it('closingLineState flags an old work address when the work is no longer public or the address is another one', () => {
+    const pub = fitEndingLink({ ...build(), work: { ...build().work, link: short } });
+    const added = take(addInstructionsLink(pub, `Instructions: ${short}`));
+    expect(closingLineState(added).staleLink).toBe(false);
+    const unpublished = { ...added, work: { ...added.work } }; delete unpublished.work.link;
+    expect(closingLineState(unpublished).staleLink).toBe(true);
+    expect(closingLineState({ ...added, work: { ...added.work, link: 'lefa.pics/r/x9x9x9' } }).staleLink).toBe(true);
+    // 다른 사이트의 /r/ 주소(레딧 등) · 주소 없는 글은 아니다
+    expect(closingLineState(take(setEndingLine(build(), 'See reddit.com/r/lego'))).staleLink).toBe(false);
+    expect(closingLineState(take(setEndingLine(build(), 'Thanks for watching'))).staleLink).toBe(false);
+    // Remove the link는 옛 주소도 뺀다
+    expect(endingLineOf(take(removeInstructionsLink(unpublished)))).toBe('');
+  });
+
+  it('the export check advises (does not block) on a closing line whose link no longer opens', () => {
+    const pub = fitEndingLink({ ...build('9:16'), work: { ...build('9:16').work, link: short } });
+    const added = take(addInstructionsLink(pub, `Instructions: ${short}`));
+    const check = (s: ProjectSnapshot) => runQualityCheck({ snapshot: s, aspect: s.aspect, bounds: null }).items.filter((i) => i.id === 'ending:stale-link');
+    expect(check(added)).toEqual([]);
+    const unpublished = { ...added, work: { ...added.work } }; delete unpublished.work.link;
+    expect(check(unpublished).map((i) => [i.rule, i.severity])).toEqual([['ending', 'advice']]);
   });
 });
 

@@ -29,4 +29,9 @@ export const mediaLink: Catalog = {
   'Edit the closing line': '끝맺는 말 고치기',
   'Move down': '아래로 내리기',
   'This line in the video': '영상 속 이 글',
+  // 리뷰 반영: 공개를 내린 뒤 남은 옛 주소 · 비었을 때 (TPL04b) · 내보내기 점검
+  'Empty, so the video ends with “View on Lefa” and your work’s address. Public works only.': '비어 있어서 영상이 “Lefa에서 보기”와 작품 주소로 끝나요. 공개 작품만 그래요.',
+  'The link in your closing line no longer opens a public page.': '끝맺는 말의 링크가 더는 공개 페이지로 열리지 않아요.',
+  'The closing line links to a page that doesn’t open': '끝맺는 말의 링크가 열리지 않는 페이지예요',
+  'The link in your closing line no longer opens a public page. Remove it, or publish the work again.': '끝맺는 말의 링크가 더는 공개 페이지로 열리지 않아요. 링크를 빼거나 작품을 다시 공개해 주세요.',
 };

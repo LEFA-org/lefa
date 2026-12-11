@@ -7,7 +7,7 @@ import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView, projectBox } from './camera';
 import { aimsAtDetail } from './camera-path';
-import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, yieldedLinks } from './ending';
+import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, staleLinkIn, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
 import { evaluate, modelInfoOf, steeredScene, type EvalContext } from './evaluate';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
@@ -398,6 +398,12 @@ function endingItems(c: Ctx): QualityItem[] {
   if (ctas.length > C.ending.maxCta) {
     out.push({ id: 'ending:cta', rule: 'ending', severity: 'advice', targetId: last.id, frame: last.startFrame,
       title: 'The ending asks for too many things', detail: 'The last scene has {n} calls to action. Keep one.', params: { n: ctas.length } });
+  }
+  // 끝 글의 Lefa 작품 주소가 더는 공개 작품을 열지 않는다 (공개를 내림 · 작품을 지움 — 템플릿 통합 C 리뷰): 영상에 "Page not found" 링크가 박히지 않게 알린다. 막지 않는다
+  const stale = c.texts.find((x) => x.track.id === CTA_TRACK && x.clip.text?.binding === 'custom' && overlapsScene(x.clip, last) && staleLinkIn(x.text, c.s.work.link));
+  if (stale) {
+    out.push({ id: 'ending:stale-link', rule: 'ending', severity: 'advice', targetId: stale.clip.id, frame: stale.clip.startFrame,
+      title: 'The closing line links to a page that doesn’t open', detail: 'The link in your closing line no longer opens a public page. Remove it, or publish the work again.', params: {} });
   }
   return out;
 }

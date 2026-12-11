@@ -30,7 +30,7 @@ export default {
     /** D5 Make it yours: 접힌 다섯 묶음 — 필요한 묶음을 편다 */
     const unfold = async (page, id) => {
       const g = page.locator(`[data-testid="mi-${id}"]`);
-      const head = g.getByTestId(`mi-${id}-toggle`); 
+      const head = g.getByTestId(`mi-${id}-toggle`);
       if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
       return g;
     };

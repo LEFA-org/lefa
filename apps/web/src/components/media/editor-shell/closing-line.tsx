@@ -7,11 +7,12 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { IconButton, Switch, Tag, Textarea, useToast } from '@/ui';
 import { ENDING_CONFIG } from '@api/lib/media-direction-config';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
-import { addInstructionsLink, closingLineState, endingLineOf, instructionsLinkState, removeInstructionsLink, removeText, restoreRemovedText, setEndingLine, setEndingLineShown, type InstructionsLinkState } from '@api/lib/media-quick';
+import { addInstructionsLink, closingLineState, endingLineOf, instructionsLinkState, removeInstructionsLink, removeText, setEndingLine, setEndingLineShown, type InstructionsLinkState } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { endingLineClip } from '@api/lib/media-scene/closing-line';
 import { moveTextLine } from '@api/lib/media-scene/text-move';
 import type { Shell } from './useShell';
+import { undoRemovedText } from './undo-removed';
 import '@/styles/media-conform.css';
 import '@/styles/media-link.css';
 
@@ -51,7 +52,8 @@ export function ClosingLine({ sh }: { sh: Shell }) {
   const message = (() => {
     if (state === 'none') return { icon: <Info size={16} aria-hidden />, text: t('This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.', { template: t('Instructions Promo') }) };
     if (state === 'over') return { icon: <CircleAlert size={16} aria-hidden />, text: st.chars - st.max === 1 ? t('1 character too many. Shorten it to {max} or fewer.', { max: st.max }) : t('{n} characters too many. Shorten it to {max} or fewer.', { n: st.chars - st.max, max: st.max }) };
-    if (state === 'fits') return { icon: <CircleCheck size={16} aria-hidden />, text: `${lineWord(st.lines)} ${t('This is the last line of the video.')}` };
+    // 설계 TPL04b: 링크가 들어 있으면 "마지막 글"이라는 것까지, 내가 쓴 글만이면 안전영역 한 줄만
+    if (state === 'fits') return { icon: <CircleCheck size={16} aria-hidden />, text: link === 'added' ? `${lineWord(st.lines)} ${t('This is the last line of the video.')}` : lineWord(st.lines) };
     if (state === 'warn') {
       const z = st.zone!;
       if (z.tooTall) return { icon: <TriangleAlert size={16} aria-hidden />, text: t('Wraps to {n} lines and doesn’t fit the safe zone. Shorten it to keep it visible.', { n: st.lines }) };
@@ -63,7 +65,7 @@ export function ClosingLine({ sh }: { sh: Shell }) {
       return { icon: <TriangleAlert size={16} aria-hidden />, text };
     }
     if (!st.on && st.fallback === 'address') return { icon: <Info size={16} aria-hidden />, text: t('Off, so the video ends without a closing line.') };
-    if (st.fallback === 'address') return { icon: <Link2 size={16} aria-hidden />, text: t('Empty, so the ending shows the work’s address: {address}. Public works only.', { address: st.address ?? '' }) };
+    if (st.fallback === 'address') return { icon: <Link2 size={16} aria-hidden />, text: t('Empty, so the video ends with “View on Lefa” and your work’s address. Public works only.') };
     if (why) return { icon: <Lock size={16} aria-hidden />, text: why };
     return { icon: <Info size={16} aria-hidden />, text: t('Left empty, the ending has no closing line.') };
   })();
@@ -85,7 +87,7 @@ export function ClosingLine({ sh }: { sh: Shell }) {
     const before = s; const r = sh.ed.apply((x) => removeText(x, clip.id));
     if (!r.ok) { toast({ title: t('Couldn’t remove that text.'), tone: 'danger' }); return; }
     // 지운 뒤 다른 편집이 있었으면 지운 글자만 다시 넣는다 (미리보기에서 지운 것과 같은 되돌리기 — EditorShell)
-    toast({ title: t('Text removed'), tone: 'success', action: { label: t('Undo'), onClick: () => { if (sh.ed.present() === r.snapshot) sh.ed.undo(); else sh.ed.apply((x) => restoreRemovedText(x, before, r.snapshot)); } } });
+    toast({ title: t('Text removed'), tone: 'success', action: { label: t('Undo'), onClick: () => undoRemovedText(sh.ed, before, r.snapshot, () => toast({ title: t('Couldn’t bring that text back. Use Undo at the top.'), tone: 'info' })) } });
   };
 
   let linkRow: ReactNode = null;
@@ -93,7 +95,7 @@ export function ClosingLine({ sh }: { sh: Shell }) {
     linkRow = (
       <div className="lf-mi-closing__use">
         <Tag color="success" dot data-testid="mi-closing-link-added">{t('Link added')}</Tag>
-        <button type="button" className="lf-mi-closing__btn" data-testid="mi-closing-link-remove" onClick={() => edit((x) => removeInstructionsLink(x, line), undefined, reveal)}>
+        <button type="button" className="lf-mi-closing__btn" data-testid="mi-closing-link-remove" onClick={() => edit((x) => removeInstructionsLink(x), undefined, reveal)}>
           <Unlink size={16} aria-hidden />{t('Remove the link')}
         </button>
       </div>
@@ -127,6 +129,18 @@ export function ClosingLine({ sh }: { sh: Shell }) {
         onChange={(e) => set(e.currentTarget.value, 'ending-line')} />
       <p className="lf-mi-closing__msg lf-caption" id={`${id}-msg`} data-tone={state} data-testid="mi-closing-msg">{message.icon}<span>{message.text}</span></p>
       <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="mi-closing-announce">{announce}</span>
+      {st.staleLink && (
+        <div className="lf-stack" style={{ gap: 4 }} data-testid="mi-closing-stale">
+          <p className="lf-mi-closing__msg lf-caption" data-tone="warn"><TriangleAlert size={16} aria-hidden /><span>{t('The link in your closing line no longer opens a public page.')}</span></p>
+          {link !== 'added' && (
+            <div className="lf-mi-closing__use">
+              <button type="button" className="lf-mi-closing__btn" data-testid="mi-closing-stale-remove" onClick={() => edit((x) => removeInstructionsLink(x), undefined, reveal)}>
+                <Unlink size={16} aria-hidden />{t('Remove the link')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {linkRow}
       {sh.phone && clip?.box && st.on && (
         <div className="lf-mi-link__tools" role="group" aria-label={t('This line in the video')} data-testid="mi-closing-tools">
