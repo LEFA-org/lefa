@@ -39,7 +39,7 @@ describe.skipIf(!url)('short links for the video ending', () => {
     return { id: p!.id, revision: r!.id };
   };
   const mediaProject = async (owner: Who, workId: string) =>
-    ((await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Short' }], owner)) as { id: string }).id;
+    ((await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 10, title: 'Short' }], owner)) as { id: string }).id;
   const setWork = (id: string, patch: Record<string, unknown>) => db.update(t.projects).set(patch).where(o.eq(t.projects.id, id));
   const slugOf = (link: string | null | undefined) => { const m = new RegExp(`^${host().replace(/\./g, '\\.')}/r/([a-z2-9]{6,7})$`).exec(link ?? ''); expect(m, `not a short address: ${link}`).not.toBeNull(); return m![1]!; };
 

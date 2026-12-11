@@ -32,7 +32,7 @@ describe.skipIf(!url)('media lab v2 beat markers', () => {
   /** 사진 하나 + 음원 하나로 새 프로젝트 */
   const newProject = async (as: Who) => {
     const body = new FormData();
-    body.set('__args', wire.encode([{ source: 'photos', purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Beat reel' }, { __form: 1 }]));
+    body.set('__args', wire.encode([{ source: 'photos', aspect: '9:16', duration: 10, title: 'Beat reel' }, { __form: 1 }]));
     body.append('__1:files', new File([PNG], 'p.png', { type: 'image/png' })); body.append('__1:durations', '');
     body.append('__1:files', new File([wav(2)], 'clicks.wav', { type: 'audio/wav' })); body.append('__1:durations', '');
     const r = wire.decode<{ data: any }>(await (await web('/api/rpc/media-projects/createMediaProject', as, { method: 'POST', body, headers: { 'x-lefa-rpc': '1' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -53,16 +53,15 @@ export default {
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: /Continue|계속/ }).click().catch(() => {});
     await dump(p, '마법사 2단계');
-    await p.getByRole('radio', { name: /^Showcase|쇼케이스/ }).first().check({ force: true }).catch(() => {});
-    await p.getByRole('button', { name: /Continue|계속/ }).click().catch(() => {});
-    await dump(p, '마법사 3단계');
     // 창작물 체크 화면
     await p.getByRole('button', { name: /Create project|프로젝트 만들기/ }).click();
-    await p.waitForURL(/\/check$/, { timeout: 30000 });
+    await p.waitForURL(/\/edit$/, { timeout: 30000 }); // 변환이 끝난 작품은 파일 확인 없이 바로 편집기
+    const editUrl = p.url();
+    await p.goto(new URL(editUrl.replace(/\/edit$/, '/check'), base).toString());
     await p.waitForLoadState('networkidle');
     await dump(p, '파일 확인');
     // Template 모드 편집기
-    await p.goto(new URL((p.url().replace(/\/check$/, '/edit')), base).toString());
+    await p.goto(new URL(editUrl, base).toString());
     await p.waitForLoadState('networkidle');
     await dump(p, 'Template 모드');
     // Fine-tune 모드

@@ -50,7 +50,6 @@ export const mediaDirector: Catalog = {
   'With photos only, the details are skipped and each photo gets a gentle zoom.': '写真だけの場合、ディテールのシーンは省かれ、写真ごとにゆっくりズームします。',
   'Photos alone can’t show build steps.': '写真だけでは組み立て手順を見せられません。',
   'Only offered when the file has real build steps. The order is never made up.': 'ファイルに実際の組み立て手順があるときだけ選べます。順番を勝手に作ることはありません。',
-  'That template isn’t available for this purpose.': 'この目的ではそのテンプレートを使えません。',
   // カメラプリセット (3Dビューアのパーツ「Focus」ボタンとはキーを分ける)
   'Focus shot': 'ディテールカット',
   // Quick Create · ディテールの選択

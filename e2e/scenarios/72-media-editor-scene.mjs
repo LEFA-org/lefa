@@ -32,14 +32,11 @@ export default {
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Scenes ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `${base}/studio/media/projects/${id}`;
     // 템플릿으로 시작 → 개요는 Quick Create가 먼저

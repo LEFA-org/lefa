@@ -54,7 +54,7 @@ export default {
     const toPhotos = async (files, title) => {
       const cookie = (await p.context().cookies(base)).map((c) => `${c.name}=${c.value}`).join('; ');
       const body = new FormData();
-      body.set('__args', encode([{ source: 'photos', purpose: 'showcase', aspect: '1:1', duration: 10, title }, { __form: 0 }]));
+      body.set('__args', encode([{ source: 'photos', aspect: '1:1', duration: 10, title }, { __form: 0 }]));
       for (const f of files) body.append('__0:files', new File([f.buffer], f.name, { type: f.mimeType }));
       const r = await fetch(`${base}/api/rpc/media-projects/createMediaProject`, { method: 'POST', body, headers: { cookie, 'x-lefa-rpc': '1' } });
       return decode(await r.text()).data;

@@ -1,7 +1,9 @@
-// Media Lab v2 · 새 프로젝트 3단계 (D4 MLS02a Source · MLS02b Purpose · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다.
+// Media Lab v2 · 새 프로젝트 2단계 (D4 MLS02a Source · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다. 템플릿은 묻지 않는다 — 기본 Cinematic Reveal (?template=이 있으면 그것), 바꾸는 곳은 편집기 갤러리.
 // Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(.io · .ldr · .mpd, 64 MB까지 — 이름 · 크기 · 파일 머리를 고를 때 보고 서버가 다시 본다. 숨은 비공개 작품의 첫 버전이 된다)
 //   · 사진과 동영상(기존 업로드 확인을 그대로, 음원도 함께 고를 수 있다 — 첫 음원이 영상에 깔린다) · 샘플(샘플 작품이 있을 때만).
-// 만들면 파일 확인(/studio/media/projects/:id/check)으로 간다. 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
+// 만들면 모델이 있는 출발점(작품의 모델 · 모델 파일 · 샘플)은 파일 확인(/check?auto=1)으로 간다 — 그려지지 않는 부품 · 큰 모델 같은 경고는 거기서만 보이고, 알릴 것이 없으면 저절로 편집기로 넘어간다.
+// 사진 · 동영상만이면 바로 편집기(/studio/media/projects/:id/edit).
+// 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
 import { ArrowRight, Box, Check, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Field, IconButton, Input, useToast } from 'ultima-ds';
@@ -9,9 +11,8 @@ import { createMediaProject } from '@/actions/media-projects';
 import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, PURPOSES, DIRECTOR_TEMPLATES, TEMPLATES, TITLE_MAX, modelContentError, modelFileError, modelTitle, templateOf, uploadKindOf, type MediaProjectAspect, type MediaPurpose } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
 import type { WizardWork } from '@api/lib/media-projects';
-import { LogoPick } from '@/components/media/LogoPick';
 import { BrandPick } from '@/components/media/BrandPresets';
 import type { BrandPreset } from '@api/lib/media-brands';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
@@ -27,13 +28,6 @@ const workLine = (t: T, w: WizardWork) => [
   w.photos ? t.plural(w.photos, 'photo') : null,
   w.status === 'published' ? t(VIS[w.visibility] ?? w.visibility) : w.status === 'draft' ? t('Private draft') : t('Private'),
 ].filter(Boolean).join(' · ');
-const PURPOSE: Record<MediaPurpose, [string, string, string]> = {
-  showcase: ['Showcase', 'Slow orbit and a clean reveal', 'studio_dark'],
-  build: ['Build', 'Bricks assemble, then a spin', 'studio_light'],
-  instructions: ['Instructions', 'Cover, facts and where to get it', 'warm_paper'],
-  technical: ['Technical', 'Explode and highlight parts', 'brick_red'],
-  blank: ['Blank', 'Start empty', 'studio_dark'],
-};
 const ASPECT_USE: Record<MediaProjectAspect, string> = { '9:16': 'Reels, Shorts, TikTok', '4:5': 'Instagram feed', '1:1': 'Square', '16:9': 'YouTube, websites' };
 const SHOWN_ASPECTS: MediaProjectAspect[] = ['9:16', '4:5', '1:1', '16:9'];
 /** 보낼 종류: 규칙(uploadKindOf)에 맞으면 그 종류. 맞지 않는 사진 · 영상도 보낸다 — 서버가 이유와 함께 "failed" 줄로 남긴다 (음원은 보내기 전에 막는다) */
@@ -42,7 +36,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 
 
 export function NewProject({ works, samples, brands = [] }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[] }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2>(1);
   const usable = works.filter((w) => w.model !== 'none' || w.photos > 0);
   // 샘플이 없으면 샘플 카드를 숨긴다. 쓸 수 있는 작품도 샘플도 없으면 사진과 동영상으로 시작한다 (첫걸음 안내를 함께)
   const nothing = usable.length === 0 && samples.length === 0;
@@ -54,16 +48,13 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
   // 모델 파일 하나 (Upload a model). 고르자마자 이름 · 크기 · 파일 머리를 본다 — 안 되면 쉬운 말로, 파일은 담지 않는다
   const [model, setModel] = useState<File | null>(null); const [modelError, setModelError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿의 목적을 골라 둔다. 모르는 slug면 Showcase
-  const [purpose, setPurpose] = useState<MediaPurpose>(() => { const p = templateOf((sp.get('template') ?? '').replace(/-/g, '_')).purpose; return p === 'blank' ? 'showcase' : p; });
-  // 디렉터 템플릿(Hero Reveal 등)을 골라 왔으면 그 목적일 때만 그 템플릿으로 만든다 — 목적을 바꾸면 목적의 기본 템플릿
+  // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿으로 만든다. 모르는 slug면 서버의 기본 템플릿 (blank도 이 주소로만 — 화면에서 고르는 곳은 편집기 갤러리의 Blank 카드)
   const urlTemplate = (sp.get('template') ?? '').replace(/-/g, '_');
-  const director = Object.hasOwn(DIRECTOR_TEMPLATES, urlTemplate) && DIRECTOR_TEMPLATES[urlTemplate]!.purpose === purpose ? { slug: urlTemplate, ...DIRECTOR_TEMPLATES[urlTemplate]! } : null;
+  const template = isTemplateSlug(urlTemplate) ? urlTemplate : null;
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(''); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
-  const [logo, setLogo] = useState<File | null>(null);
   // "Use brand" (ML-105): 고르지 않음('') 또는 내 프리셋
   const [brandId, setBrandId] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -79,8 +70,8 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
   const cover = source === 'work' ? work?.cover ?? null : source === 'sample' ? sample?.cover ?? null : source === 'photos' ? fileUrl : null;
   const sourceName = source === 'work' ? work?.title : source === 'sample' ? sample?.title : source === 'upload' ? (model ? modelTitle(model.name) : t('3D model')) : t('Photos');
   const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) : source === 'sample' ? !!sample : source === 'photos' ? files.some((f) => !isAudioFile(f)) : !!model;
-  const goStep = (n: 1 | 2 | 3) => {
-    if (n === 3 && !touched.current) setTitle(`${sourceName ?? t('Untitled')} · ${t(PURPOSE[purpose][0])}`.slice(0, TITLE_MAX));
+  const goStep = (n: 1 | 2) => {
+    if (n === 2 && !touched.current) setTitle((sourceName ?? t('Untitled')).slice(0, TITLE_MAX));
     setError(null); setStep(n);
   };
   // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
@@ -109,15 +100,15 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
         form = r.form;
       }
       if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
-      if (logo) { form ??= new FormData(); form.append('logo', logo); }
-      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, purpose, aspect, duration, title, ...(brandId ? { brandId } : {}), ...(director ? { template: director.slug } : {}) }, form);
+      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, duration, title, ...(brandId ? { brandId } : {}), ...(template ? { template } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
-      router.push(`/studio/media/projects/${r.id}/check`);
+      // 모델이 있으면 파일 확인(?auto=1)이 진행 · 경고를 보이고, 알릴 것이 없으면 거기서 편집기로 넘어간다. 사진 · 동영상만이면 바로 편집기
+      router.push(`/studio/media/projects/${r.id}/${newProjectLanding(source, work?.model ?? null) === 'check' ? 'check?auto=1' : 'edit'}`);
     } finally { setBusy(false); }
   };
 
-  const steps: [1 | 2 | 3, string][] = [[1, 'Source'], [2, 'Purpose'], [3, 'Setup']];
+  const steps: [1 | 2, string][] = [[1, 'Source'], [2, 'Setup']];
   return (
     <div className="lf-stack lf-mnew lf-mwiz">
       <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
@@ -227,27 +218,6 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
 
       {step === 2 && <>
         <div className="lf-stack" style={{ gap: 4 }}>
-          <h1 className="lf-title" tabIndex={-1} ref={heading}>{t('What is the video for?')}</h1>
-          <p className="lf-muted">{t('This picks a starting template. You can change everything afterwards.')}</p>
-        </div>
-        <div className="lf-mwiz__purposes" role="radiogroup" aria-label={t('What is the video for?')}>
-          {PURPOSES.map((k) => (
-            <label key={k} className="lf-mwiz__purpose" data-on={purpose === k || undefined}>
-              <input type="radio" name="mv2-purpose" className="lf-visually-hidden" value={k} checked={purpose === k} onChange={() => setPurpose(k)} />
-              <span className="lf-mwiz__art" data-bg={PURPOSE[k][2]}>{cover ? <img src={cover} alt="" /> : <Box size={20} aria-hidden />}</span>
-              <b>{t(PURPOSE[k][0])}</b><span className="lf-caption">{t(PURPOSE[k][1])}</span>
-            </label>
-          ))}
-        </div>
-        <section className="lf-panel lf-row" style={{ alignItems: 'flex-start' }}>
-          <Info size={18} aria-hidden />
-          <div className="lf-stack" style={{ gap: 2 }}><b>{t('Instructions videos use your title and cover image')}</b><span className="lf-caption">{t('Showing pages of a PDF comes later. For now the template uses the details and cover you already added.')}</span></div>
-        </section>
-        <div className="lf-mwiz__bar"><Button onClick={() => goStep(1)}>{t('Back')}</Button><Button variant="primary" trailingIcon={<ArrowRight size={16} />} onClick={() => goStep(3)}>{t('Continue')}</Button></div>
-      </>}
-
-      {step === 3 && <>
-        <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title" tabIndex={-1} ref={heading}>{t('Name it and pick an aspect ratio')}</h1>
           <p className="lf-muted">{t('You can change the aspect ratio any time.')}</p>
         </div>
@@ -274,16 +244,7 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
                 ))}
               </div>
             </fieldset>
-            <LogoPick file={logo} onChange={setLogo} />
-            <BrandPick brands={brands} value={brandId} onChange={setBrandId} logoPicked={!!logo} />
-            <div className="lf-stack" style={{ gap: 8 }}>
-              <b>{t('Template')}</b>
-              <div className="lf-mwiz__tpl">
-                <span className="lf-mwiz__thumb">{cover ? <img src={cover} alt="" /> : <Box size={18} aria-hidden />}</span>
-                <span className="lf-stack" style={{ gap: 2 }}><b>{t(director?.name ?? TEMPLATES[purpose].name)}</b><span className="lf-caption">{t(PURPOSE[purpose][0])} · {t('about {n} s', { n: duration })}</span></span>
-                <Button size="sm" variant="ghost" onClick={() => goStep(2)}>{t('Change')}</Button>
-              </div>
-            </div>
+            <BrandPick brands={brands} value={brandId} onChange={setBrandId} />
           </div>
           <div className="lf-stack lf-mwiz__preview" aria-label={t('Preview')}>
             <b>{t('Preview')}</b>
@@ -294,7 +255,7 @@ export function NewProject({ works, samples, brands = [] }: { works: WizardWork[
         </div>
         {error && <p className="lf-field-error" role="alert">{error}</p>}
         <div className="lf-mwiz__bar">
-          <span className="lf-row"><Button onClick={() => goStep(2)}>{t('Back')}</Button><span className="lf-caption">{t('Next you’ll check the files')}</span></span>
+          <Button onClick={() => goStep(1)}>{t('Back')}</Button>
           <Button variant="primary" leadingIcon={<Plus size={16} />} loading={busy} disabled={!title.trim()} onClick={create}>{t('Create project')}</Button>
         </div>
       </>}

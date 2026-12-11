@@ -42,7 +42,7 @@ export function BrandPreview({ data, logo, small }: { data: BrandData; logo: str
 const summary = (t: T, d: BrandData) => [t.plural(d.colors.length, 'colour'), t('{weight} titles', { weight: t(WEIGHT[d.titleWeight]) }), d.handle].filter(Boolean).join(' · ');
 
 /** 새 프로젝트 마지막 단계 "Use brand" (없음 · 내 프리셋) */
-export function BrandPick({ brands, value, onChange, logoPicked }: { brands: BrandPreset[]; value: string; onChange: (id: string) => void; logoPicked: boolean }) {
+export function BrandPick({ brands, value, onChange }: { brands: BrandPreset[]; value: string; onChange: (id: string) => void }) {
   const t = useT();
   const picked = brands.find((b) => b.id === value);
   return (
@@ -59,7 +59,7 @@ export function BrandPick({ brands, value, onChange, logoPicked }: { brands: Bra
         </div>
       ) : null}
       <span className="lf-caption">
-        {picked ? (picked.logo && logoPicked ? t('Uses its colours, text style and closing line. Your logo above is used instead of the brand logo.') : t('Uses its colours, text style, logo and closing line. You can change them in the editor.'))
+        {picked ? t('Uses its colours, text style, logo and closing line. You can change them in the editor.')
           : brands.length ? t('Saved looks you can reuse across videos.') : <>{t('Save your logo, colours and closing line once, then use them in every video.')} <Link href="/studio/media/brands">{t('Make a brand preset')}</Link></>}
       </span>
     </fieldset>

@@ -63,14 +63,12 @@ export default {
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Style ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const quickUrl = `${base}/studio/media/projects/${id}/quick`;
     await p.goto(quickUrl);
@@ -265,14 +263,14 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
       await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
       await p.getByRole('radio', { name: /Gingerbread House/ }).first().check({ force: true });
       await p.getByRole('button', { name: 'Continue' }).click();
-      await p.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-      await p.getByRole('button', { name: 'Continue' }).click();
       await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
       await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       const gTitle = `Gingerbread styles ${RUN}`;
       await p.getByLabel('Project name').fill(gTitle);
       await p.getByRole('button', { name: 'Create project' }).click();
-      await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+      // 샘플도 파일 확인(/check?auto=1)을 지난다 — 경고가 없으면 저절로 편집기로, 있으면 Continue
+      await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check\?auto=1)$/);
+      if (!p.url().endsWith('/edit')) { await Promise.race([p.waitForURL(/\/edit$/, { timeout: 30000 }), p.getByRole('link', { name: 'Continue' }).waitFor({ timeout: 30000 })]).catch(() => {}); if (!p.url().endsWith('/edit')) await p.getByRole('link', { name: 'Continue' }).click(); await p.waitForURL(/\/edit$/); }
       const gid = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
       await p.goto(`${base}/studio/media/projects/${gid}/quick`);
       await h1(p).filter({ hasText: gTitle }).waitFor(); await modelLoaded(p);
