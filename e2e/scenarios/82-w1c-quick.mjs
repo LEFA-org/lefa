@@ -114,7 +114,10 @@ export default {
     await preview(p).waitFor();
     await toEnd(p); await textsHave(p, '300 × 120 × 80 mm');
     const outside = await p.evaluate(() => {
-      const z = document.querySelector('.lf-mq-preview__safe').getBoundingClientRect();
+      // 안전영역 선은 9:16에서만 그린다 (Template 모드) — 16:9에서는 미리보기의 data-safe-box(0..1)로 같은 상자를 본다
+      const pv = document.querySelector('[data-testid="quick-preview"]'); const pr = pv.getBoundingClientRect();
+      const [sx, sy, sw, sh] = pv.getAttribute('data-safe-box').split(',').map(Number);
+      const z = { left: pr.left + sx * pr.width, top: pr.top + sy * pr.height, right: pr.left + (sx + sw) * pr.width, bottom: pr.top + (sy + sh) * pr.height };
       return [...document.querySelectorAll('.lf-mq-preview__texts li')].map((li) => li.getBoundingClientRect())
         .filter((r) => r.left < z.left - 1 || r.top < z.top - 1 || r.right > z.right + 1 || r.bottom > z.bottom + 1).length;
     });

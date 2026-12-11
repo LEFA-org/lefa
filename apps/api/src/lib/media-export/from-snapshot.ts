@@ -7,6 +7,7 @@ import { reflowSnapshot } from '../media-scene/reflow';
 import type { ExportCapability } from './capability';
 import type { ClipInfo, ExportAssetKind, ExportAssetStatus, ExportCheckInput, ExportFormatChoice } from './checks';
 import { mediaClipOf } from '../media-scene/media-clip';
+import { closingLineState } from '../media-scene/closing-line';
 import type { ExportQuality } from './config';
 
 /** 서버가 넘기는 프로젝트 파일 (lib/media-export-jobs ExportAsset과 같은 모양) */
@@ -56,8 +57,9 @@ export function checkInput(s: ProjectSnapshot, c: CheckContext): ExportCheckInpu
   })));
   const audio = s.tracks.some((t) => t.type === 'audio' && !t.hidden && t.clips.some((cl) => cl.assetId && !cl.muted && cl.audioGain > 0));
   const hasModel = assets.some((a) => a.kind === 'model');
+  const line = closingLineState(s);
   return {
-    aspect: c.aspect, durationFrames: s.durationFrames, fps: s.fps, requested: c.requested, assets, text, ...(textOverModel ? { textOverModel } : {}),
+    aspect: c.aspect, durationFrames: s.durationFrames, fps: s.fps, requested: c.requested, assets, text, ...(textOverModel ? { textOverModel } : {}), ...(line.chars ? { closingLine: { chars: line.chars, max: line.max } } : {}),
     model: hasModel && c.model && c.model.version != null ? { version: c.model.version, lockedVersion: c.model.version, newerVersionExists: c.model.newer } : null,
     audio: { present: audio, rightsConfirmed: c.rightsConfirmed }, capability: c.capability,
     quota: c.usage ? { reached: c.usage.limit !== null && c.usage.used >= c.usage.limit, limit: c.usage.limit } : undefined,

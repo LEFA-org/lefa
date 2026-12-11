@@ -5,7 +5,10 @@
 // "Show a visual build"를 켜면 "Assembly"(아래 → 위), Undo로 다시 몽타주. 단계가 있는 E2E Car에는 스위치가 없다 →
 // 작품을 비공개로 내리면 주소 줄이 사라지고(이름 · 만든 이는 그대로), 다시 공개하면 돌아온다.
 // 엔딩 문구(Make it yours › Words › Closing line): 재생 헤드가 엔딩 밖이어도 쓰는 대로 미리보기에 보이고(재생 헤드가 그 글자로 간다), 주소 줄을 대신하고, 9:16 글자는 모두 안전영역
-// (Meta 릴스 값: 위 270 · 아래 1248 px) 안, 비우면 주소 줄이 돌아온다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · 입력칸 · 스위치 44px). 끝나면 지운다
+// (Meta 릴스 값: 위 269 · 아래 1248 px) 안, 비우면 주소 줄이 돌아온다. 설계 ED18~ED27 맞춤(슬라이스 W2-D): 글자 수 카운터 · 안전영역 한 줄 · 한 줄 문구가 제목 바로 위 ·
+// 한도(80) 초과는 빨간 표시 + 쓴 글 그대로 + 내보내기 막힘 · 비공개 작품의 안내 · 안전영역 표시(가리는 띠 · Top 14% / Bottom 35% 이름표 · 점선 x 65–1015) · 16:9에서는 단추가 꺼진다 ·
+// 안전영역 밖 글자에 "Move up" 경고 · 폰 44px. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · 입력칸 · 스위치 44px). 끝나면 지운다
+import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { publishProject } from '../lib.mjs';
@@ -52,11 +55,18 @@ export default {
       return { last, texts, model: box(await el.getAttribute('data-model-box')), safe: box(await el.getAttribute('data-safe-box')), scene: await el.getAttribute('data-scene') };
     };
     /** D5: 이름 칸은 "Make it yours › Words" 안에 있다 — 읽을 때 편다 */
-    const unfoldWords = async () => {
-      const g = p.locator('[data-testid="mi-words"]');
-      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
+    const unfoldWords = async (page = p) => {
+      const g = page.locator('[data-testid="mi-words"]');
+      if ((await g.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid="mi-words-toggle"]').click();
       return g;
     };
+    /** Closing line 줄은 설명서 홍보가 아닌 템플릿에서는 접혀 있다 (설계 ED18) — 펼친다 */
+    const openClosing = async (page = p) => {
+      const g = await unfoldWords(page); const t = g.getByTestId('mi-closing-toggle');
+      if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
+      return g.getByTestId('mi-closing-line');
+    };
+    const count = (page = p) => page.getByTestId('mi-closing-count').innerText();
     /** Details 묶음 (Show a visual build 스위치가 그 안에 있다) — 기억한 펼침이 있으면 그대로 */
     const unfoldDetails = async (page = p) => {
       const t = page.locator('[data-testid="mi-details-toggle"]');
@@ -64,6 +74,7 @@ export default {
     };
     const workName = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Work name' }).inputValue(); };
     const creator = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Creator name' }).inputValue(); };
+    const sql = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
 
     /** 엔딩 카드 점검: 이름 · 만든 이 · 주소 줄 하나, 겹치지 않고, 안전영역 안, 주소가 잘리지 않는다 */
     const checkCard = async (label) => {
@@ -120,8 +131,16 @@ export default {
 
     // 2b. 엔딩 문구: 재생 헤드가 처음에 있어도(엔딩 밖) 쓰는 대로 미리보기에 보이고, 주소 줄을 대신하고, 9:16 글자가 모두 안전영역(위 270 · 아래 1248 px) 안에 있다. 비우면 주소 줄이 돌아온다
     const CLOSING = 'Instructions at my shop';
-    const closing = (await unfoldWords()).getByTestId('mi-closing-line');
+    // 설계 ED18: 접힌 줄은 "Work address"(공개 작품이 비었을 때 보이는 것)와 한 줄 설명을 보이고, 눌러서 펼친다. 펼치면 카운터 "0 / 80"
+    const wg = await unfoldWords(); const ctoggle = wg.getByTestId('mi-closing-toggle');
+    if ((await ctoggle.getAttribute('aria-expanded')) === 'true') await ctoggle.click();
+    expect((await wg.getByTestId('mi-closing').innerText()).includes('Work address') && (await wg.getByTestId('mi-closing').innerText()).includes('Empty shows your work’s address.'), `the collapsed Closing line row reads: ${await wg.getByTestId('mi-closing').innerText()}`);
+    expect(await wg.getByTestId('mi-closing-line').count() === 0, 'the collapsed Closing line row still shows the box');
+    const closing = await openClosing();
     expect(await closing.isVisible(), 'no Closing line box in Words');
+    expect((await count()) === '0 / 80', `the empty counter reads ${await count()}`);
+    expect((await closing.getAttribute('placeholder')) === tall.address, `the empty public work's placeholder is ${await closing.getAttribute('placeholder')}, not the address ${tall.address}`);
+    expect(/^Empty, so the ending shows the work’s address: .+\. Public works only\.$/.test(await p.getByTestId('mi-closing-msg').innerText()), `the empty public message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
     await seek(p, 0);
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
     await closing.fill(CLOSING);
@@ -132,14 +151,67 @@ export default {
     const mineAll = mine.texts.map((t) => t.text.replace(/\n/g, ' '));
     expect(mineAll.includes(CLOSING) && !mineAll.some((x) => x.startsWith('View on Lefa')), `the closing line did not replace the address line: ${mineAll.join(' | ')}`);
     const tallPx = 1920;
-    expect(Math.abs(mine.safe.y * tallPx - 270) < 1 && Math.abs((mine.safe.y + mine.safe.h) * tallPx - 1248) < 1, `the 9:16 safe zone is ${Math.round(mine.safe.y * tallPx)}–${Math.round((mine.safe.y + mine.safe.h) * tallPx)} px, not 270–1248`);
-    for (const t of mine.texts) expect(t.y * tallPx >= 270 - 1 && (t.y + t.h) * tallPx <= 1248 + 1, `"${t.text}" is at ${Math.round(t.y * tallPx)}–${Math.round((t.y + t.h) * tallPx)} px, outside the Reels-safe 270–1248`);
+    expect(Math.abs(mine.safe.y * tallPx - 269) < 1 && Math.abs((mine.safe.y + mine.safe.h) * tallPx - 1248) < 1, `the 9:16 safe zone is ${Math.round(mine.safe.y * tallPx)}–${Math.round((mine.safe.y + mine.safe.h) * tallPx)} px, not 269–1248`);
+    expect(Math.abs(mine.safe.x * 1080 - 65) < 1 && Math.abs((mine.safe.x + mine.safe.w) * 1080 - 1015) < 1, `the 9:16 safe zone is x ${Math.round(mine.safe.x * 1080)}–${Math.round((mine.safe.x + mine.safe.w) * 1080)}, not 65–1015`);
+    for (const t of mine.texts) expect(t.y * tallPx >= 269 - 1 && (t.y + t.h) * tallPx <= 1248 + 1, `"${t.text}" is at ${Math.round(t.y * tallPx)}–${Math.round((t.y + t.h) * tallPx)} px, outside the Reels-safe 269–1248`);
+    // 카운터 · 안전영역 한 줄 (타이핑하는 대로)
+    expect((await count()) === `${CLOSING.length} / 80`, `the counter reads ${await count()} for ${CLOSING.length} characters`);
+    expect(await p.getByTestId('mi-closing-msg').getAttribute('data-tone') === 'fits' && /^Fits the safe zone in \d lines?\.$/.test(await p.getByTestId('mi-closing-msg').innerText()), `the safe zone line reads: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    expect(await closing.getAttribute('aria-invalid') === null, 'a closing line inside the limit is marked invalid');
+    // 한 줄 문구는 상자 맨 위에 붙지 않고 제목 바로 위에 앉는다 (설계 ED26 "Proposed": 글은 아래 끝에 앉는다)
+    const line = mine.texts.find((t) => t.text.replace(/\n/g, ' ') === CLOSING); const titleText = mine.texts.find((t) => t.text === tall.name);
+    expect(line.lines.length === 1, `the closing line wrapped to ${line.lines.length} lines`);
+    expect(Math.abs((line.y + line.h) - titleText.y) < 0.002, `a one-line closing line floats ${(((titleText.y - (line.y + line.h)) * tallPx)).toFixed(1)} px above the title (box ${line.h * tallPx} px tall)`);
+    expect(line.h * tallPx < 60, `the one-line closing line box is ${(line.h * tallPx).toFixed(0)} px tall, a 3-line box`);
     for (let i = 0; i < mine.texts.length; i++) for (let j = i + 1; j < mine.texts.length; j++) expect(overlap(mine.texts[i], mine.texts[j]) < 1e-6, `"${mine.texts[i].text}" overlaps "${mine.texts[j].text}"`);
     await shot(p, 'closing-line');
     await axe(p, 'dark quick 9:16 closing line');
     await closing.fill('');
     await saved(p);
     expect((await checkCard('closing line cleared')).address === tall.address, 'the address line did not come back after clearing the closing line');
+
+    // 2c. 안전영역 표시 (ED26 · ED27): 가리는 띠는 어둡게, 점선이 안전 사각형(x 65–1015 · y 269–1248), 띠마다 이름표. 단추는 9:16에서만 켜진다
+    const zoneBtn = p.getByTestId('safe-zone-button');
+    expect(await zoneBtn.isEnabled() && await zoneBtn.getAttribute('aria-pressed') === 'true', 'the Safe zone button is not on by default for 9:16');
+    const overlay = p.getByTestId('safe-zone-overlay'); await overlay.waitFor();
+    const pb = await preview(p).boundingBox(); const lb = await p.getByTestId('safe-zone-line').boundingBox();
+    const near = (a, b) => Math.abs(a - b) < 1.5;
+    expect(near((lb.x - pb.x) / pb.width * 1080, 65) && near((lb.x + lb.width - pb.x) / pb.width * 1080, 1015) && near((lb.y - pb.y) / pb.height * 1920, 269) && near((lb.y + lb.height - pb.y) / pb.height * 1920, 1248),
+      `the dashed line is x ${((lb.x - pb.x) / pb.width * 1080).toFixed(0)}–${((lb.x + lb.width - pb.x) / pb.width * 1080).toFixed(0)}, y ${((lb.y - pb.y) / pb.height * 1920).toFixed(0)}–${((lb.y + lb.height - pb.y) / pb.height * 1920).toFixed(0)}`);
+    expect(await p.getByTestId('safe-zone-top').innerText() === 'Top 14%' && await p.getByTestId('safe-zone-bottom').innerText() === 'Bottom 35%', 'the band labels are not Top 14% / Bottom 35%');
+    const shade = await p.getByTestId('safe-zone-line').evaluate((e) => { const c = getComputedStyle(e); return { shadow: c.boxShadow, style: c.borderTopStyle }; });
+    expect(/rgba\(0, 0, 0, 0\.4/.test(shade.shadow) && shade.style === 'dashed', `the covered bands are not darkened or the line is not dashed: ${JSON.stringify(shade)}`);
+    expect(await p.getByTestId('safe-zone-warning').count() === 0, 'a warning shows although every text is inside the safe zone');
+    await shot(p, 'safe-zone-overlay');
+    await axe(p, 'dark quick 9:16 safe zone overlay');
+    await zoneBtn.click(); expect(await p.getByTestId('safe-zone-overlay').count() === 0, 'Safe zone off still draws the overlay');
+    await zoneBtn.click(); await overlay.waitFor();
+
+    // 2d. 한도(80자) 초과: 쓴 글은 그대로 두고 빨간 카운터 · 테두리(aria-invalid) · "23 characters too many" — 내보내기는 줄일 때까지 막힌다
+    const OVER = 'Free step-by-step guide and the full parts list for this gingerbread house: lefa.pics/gingerbread-house';
+    expect(Array.from(OVER).length === 103, `the over-limit sample is ${Array.from(OVER).length} characters`);
+    await closing.fill(OVER); await saved(p);
+    expect((await count()) === '103 / 80' && (await closing.inputValue()) === OVER, `over the limit: counter ${await count()}, kept ${(await closing.inputValue()).length} characters`);
+    expect(await closing.getAttribute('aria-invalid') === 'true' && await p.getByTestId('mi-closing-msg').getAttribute('data-tone') === 'over', 'over the limit: the box is not marked invalid');
+    expect((await p.getByTestId('mi-closing-msg').innerText()).includes('23 characters too many. Shorten it to 80 or fewer.'), `over message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    const red = await p.getByTestId('mi-closing-count').evaluate((e) => getComputedStyle(e).color);
+    expect(red !== await p.getByTestId('mi-closing-line').evaluate((e) => getComputedStyle(e).color), 'the over counter is not coloured differently');
+    await shot(p, 'closing-over');
+    await axe(p, 'dark quick closing line over the limit');
+    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await openClosing();
+    expect((await closing.inputValue()) === OVER, 'the over-limit text was not kept after reload');
+    await openExport(p, base, `/studio/media/projects/${id}`);
+    const blockedChecks = await p.getByTestId('export-checks').innerText();
+    expect(blockedChecks.includes('The closing line is too long') && blockedChecks.includes('103 characters and the limit is 80'), `the export checks do not block on the closing line: ${blockedChecks}`);
+    expect(await p.getByTestId('export-panel').getByTestId('export-start').isDisabled(), 'Start export is enabled with a closing line over the limit');
+    await openQuick(); await openClosing();
+    await closing.fill(Array.from(OVER).slice(0, 80).join('')); await saved(p);
+    expect((await count()) === '80 / 80' && await closing.getAttribute('aria-invalid') === null, `at the limit the counter reads ${await count()}`);
+    await openExport(p, base, `/studio/media/projects/${id}`);
+    expect(!(await p.getByTestId('export-checks').innerText()).includes('The closing line is too long') && await p.getByTestId('export-panel').getByTestId('export-start').isEnabled(), 'an 80-character closing line still blocks export');
+    await openQuick(); await openClosing();
+    await closing.fill(''); await saved(p);
+    expect((await checkCard('after the over-limit test')).address === tall.address, 'the address line did not come back after clearing the long closing line');
 
     // 3. 그 짧은 주소가 실제 작품 화면으로 보낸다
     const anon = await b.newContext({ viewport: { width: 1280, height: 900 } }); const a = ready(await anon.newPage());
@@ -151,6 +223,9 @@ export default {
     await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '16:9' }).click(); // Template 모드의 비율은 미리보기 아래 한 곳 (D5)
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="quick-preview"]'); return !!el && el.getBoundingClientRect().width > el.getBoundingClientRect().height * 1.5; });
     await saved(p);
+    const wideBtn = p.getByTestId('safe-zone-button');
+    expect(await wideBtn.isDisabled() && (await wideBtn.getAttribute('title')) === 'The safe zone is for 9:16 videos.', 'the Safe zone button is not disabled with its tooltip at 16:9');
+    expect(await p.getByTestId('safe-zone-overlay').count() === 0, 'the safe zone overlay is still drawn at 16:9');
     const wide = await checkCard('16:9');
     expect(wide.address === tall.address, `16:9 shows another address (${wide.address})`);
     await shot(p, 'ending-16x9');
@@ -242,6 +317,13 @@ export default {
       const e = await ending(p);
       const all = e.texts.map((t) => t.text.replace(/\n/g, ' '));
       expect(!all.some((x) => x.startsWith('View on Lefa')), `the address line is still there after unpublishing: ${all.join(' | ')}`);
+      // 비공개 작품(ED20 "Empty · private work"): 자리 표시는 "Nothing shown", 안내는 "주소를 보이지 않는다"
+      const pc = await openClosing();
+      expect((await pc.getAttribute('placeholder')) === 'Nothing shown' && (await count()) === '0 / 80', `private: placeholder ${await pc.getAttribute('placeholder')}, counter ${await count()}`);
+      const pmsg = await p.getByTestId('mi-closing-msg').innerText();
+      expect(pmsg.startsWith('This work is private, so no address is shown.') && !pmsg.includes('Public works only'), `private message: ${pmsg}`);
+      await shot(p, 'closing-private');
+      await axe(p, 'dark quick closing line, private work');
       expect(all.includes(tall.name) && all.includes(tall.by), `the name or creator went missing after unpublishing: ${all.join(' | ')}`);
       await shot(p, 'unpublished');
     } finally {
@@ -276,6 +358,9 @@ export default {
     await fsheet.getByRole('button', { name: 'Done' }).click();
     await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
     const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor(); await settle(m);
+    const ctog = wsheet.getByTestId('mi-closing-toggle'); const tbox = await ctog.boundingBox();
+    expect(tbox.height >= 44, `the Closing line header is ${tbox.height}px tall on the phone`);
+    await ctog.click();
     const cbox = await wsheet.getByTestId('mi-closing-line').boundingBox();
     expect(cbox.height >= 44, `the Closing line box is ${cbox.height}px tall on the phone`);
     expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the Words sheet scrolls sideways on the phone');
@@ -283,6 +368,53 @@ export default {
     await wsheet.getByRole('button', { name: 'Done' }).click();
     await axe(m, 'phone quick');
     await shot(m, 'phone');
+    // 8b. 안전영역 밖 글자 (끌어서 아래 35%로 내려 둔 것처럼 상자를 14% 내린다): 경고 띠 "… are in the bottom 35%." + "Move up" — 점검의 clamp_text 고침 그대로, 한꺼번에 올라가고 되돌릴 수 있다.
+    // 데스크톱 → 폰(44px) 순서. 폰의 오른쪽 위 모서리 단추(EDM11)도 본다
+    await openQuick();
+    // 프로젝트는 4번에서 16:9로 바뀌었다 — 안전영역은 9:16에서만 있으니 되돌린다
+    await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '9:16' }).click();
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="quick-preview"]'); return !!el && el.getBoundingClientRect().height > el.getBoundingClientRect().width * 1.5; });
+    await saved(p);
+    const mc = await openClosing();
+    await mc.fill('Instructions at my shop'); await saved(p);
+    const rev = Number(sql(`select revision from media_projects where id = '${id}'`));
+    sql(`update media_projects set snapshot = jsonb_set(snapshot, '{tracks}', (select jsonb_agg(case when t->>'type' = 'text' then jsonb_set(t, '{clips}', (select jsonb_agg(jsonb_set(c, '{box,y}', to_jsonb(((c->'box'->>'y')::float + 0.14)))) from jsonb_array_elements(t->'clips') c)) else t end) from jsonb_array_elements(snapshot->'tracks') t)), revision = ${rev + 1} where id = '${id}' and revision = ${rev}`);
+    await openQuick();
+    const lastF = Number(await p.locator('.lf-mq-transport__scrub').getAttribute('max')); await seek(p, lastF);
+    await p.waitForFunction((n) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === String(n), lastF);
+    const warn = p.getByTestId('safe-zone-warning'); await warn.waitFor({ timeout: 10000 });
+    expect((await warn.innerText()).startsWith('Title and closing line are in the bottom 35%.'), `the warning reads: ${await warn.innerText()}`);
+    expect(await p.getByTestId('safe-zone-overlay').getAttribute('data-hit') !== null, 'the dashed line does not turn red when text is outside the safe zone');
+    const redLine = await p.getByTestId('safe-zone-line').evaluate((e) => getComputedStyle(e).borderTopColor);
+    expect(redLine === 'rgb(255, 123, 107)', `the dashed line is ${redLine}, not red`);
+    await openClosing(); expect(await p.getByTestId('mi-closing-msg').getAttribute('data-tone') === 'warn' && (await p.getByTestId('mi-closing-msg').innerText()).startsWith('Runs into the bottom 35%'), `the Closing line field says: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    await shot(p, 'safe-zone-warning');
+    await axe(p, 'dark quick safe zone warning');
+    const before = await ending(p);
+    expect(before.texts.some((t) => (t.y + t.h) * tallPx > 1248 + 1), 'the shifted text is not below 1248 px');
+    await p.getByTestId('safe-zone-moveup').click();
+    await warn.waitFor({ state: 'detached', timeout: 10000 });
+    const moved = await ending(p);
+    for (const t of moved.texts) expect(t.y * tallPx >= 269 - 1 && (t.y + t.h) * tallPx <= 1248 + 1, `after Move up "${t.text}" is at ${Math.round(t.y * tallPx)}–${Math.round((t.y + t.h) * tallPx)} px`);
+    for (let i = 0; i < moved.texts.length; i++) for (let j = i + 1; j < moved.texts.length; j++) expect(overlap(moved.texts[i], moved.texts[j]) < 1e-6, `after Move up "${moved.texts[i].text}" overlaps "${moved.texts[j].text}"`);
+    expect(moved.texts.length === before.texts.length, 'Move up changed how many texts are shown');
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click(); // 한 단계로 되돌린다
+    await warn.waitFor({ timeout: 10000 });
+    await saved(p);
+    const m2 = ready(await phone.newPage()); await m2.goto(quickUrl); await h1(m2).filter({ hasText: title }).waitFor(); await preview(m2).waitFor();
+    await m2.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    await seek(m2, lastF);
+    const wphone = m2.getByTestId('safe-zone-warning'); await wphone.waitFor({ timeout: 10000 });
+    const mu = await m2.getByTestId('safe-zone-moveup').boundingBox();
+    const corner = await m2.locator('.lf-mq-preview__corner button').boundingBox();
+    expect(mu.height >= 44 && corner.width >= 44 && corner.height >= 44, `phone: Move up is ${mu.height}px tall, the Safe zone corner button ${corner.width}×${corner.height}`);
+    expect(await m2.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the phone preview with a warning scrolls sideways');
+    await settle(m2); await shot(m2, 'phone-safe-zone');
+    await axe(m2, 'phone quick safe zone warning');
+    await m2.getByTestId('safe-zone-moveup').click(); await wphone.waitFor({ state: 'detached', timeout: 10000 });
+    await m2.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
+    await m2.close();
+
     await phone.close();
 
     // 9. 정리 (올린 모델의 숨은 작품도 함께 지워진다)

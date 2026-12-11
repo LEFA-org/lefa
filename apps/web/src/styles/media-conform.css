@@ -1,0 +1,35 @@
+/* Words › Closing line (ED18 · ED20 · EDM08) · Quick 안전영역 표시 (ED26 · ED27 · EDM11) */
+.lf-mi-closing { display: flex; flex-direction: column; gap: 8px; }
+.lf-mi-closing__head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.lf-mi-closing__head:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mi-closing__chev { display: inline-flex; color: var(--color-text-secondary); transition: transform .15s; transform: rotate(-90deg); }
+.lf-mi-closing[data-open] .lf-mi-closing__chev { transform: none; }
+.lf-mi-closing__side { margin-left: auto; font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.lf-mi-closing__side[data-over] { color: var(--color-feedback-danger); }
+.lf-mi-closing__body { display: flex; flex-direction: column; gap: 8px; }
+.lf-mi-closing__msg { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.lf-mi-closing__msg svg { flex: none; margin-top: 2px; }
+.lf-mi-closing__msg[data-tone="fits"] svg { color: var(--color-feedback-success); }
+.lf-mi-closing__msg[data-tone="warn"] svg { color: var(--color-feedback-warning); }
+.lf-mi-closing__msg[data-tone="over"], .lf-mi-closing__msg[data-tone="over"] svg { color: var(--color-feedback-danger); }
+.lf-mi-closing__use { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lf-mi-closing__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; border-radius: 6px; }
+.lf-mi-closing__btn:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+/* Quick 안전영역 (ED27 · EDM11): 가리는 띠는 어둡게, 안전 사각형은 점선, 띠마다 이름표. 안전영역 밖 글자가 있으면 점선이 붉고 위에 경고 띠 */
+.lf-mq-preview__wrap { position: relative; }
+.lf-mq-zone { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lf-mq-zone .lf-mq-preview__safe { box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); border: 2px dashed #f4b400; }
+.lf-mq-zone[data-hit] .lf-mq-preview__safe { border-color: #ff7b6b; }
+.lf-mq-zone__tag { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: 2px 10px; border-radius: 999px; background: rgb(12 12 14 / .88); color: #fff; font-size: 12px; line-height: 20px; white-space: nowrap; }
+.lf-mq-zonebar { position: absolute; z-index: 3; top: 8px; left: 8px; right: 8px; max-width: 480px; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border: 1px solid var(--color-feedback-warning); border-radius: 8px; background: color-mix(in srgb, var(--color-feedback-warning) 18%, var(--color-bg-surface-1)); color: var(--color-text-primary); font-size: 14px; }
+.lf-mq-zonebar svg { flex: none; color: var(--color-feedback-warning); }
+.lf-mq-zonebar span { flex: 1; min-width: 0; }
+.lf-mq-zonebar button { flex: none; min-height: 32px; }
+.lf-mq-preview__credit { position: absolute; line-height: 1.3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgb(22 22 22 / .66); pointer-events: none; }
+.lf-mq-preview__credit[data-dark] { color: rgb(255 255 255 / .78); }
+.lf-mq-preview__corner { position: absolute; z-index: 3; top: 8px; right: 8px; }
+@media (max-width: 640px) { .lf-mq-zonebar button { min-height: 44px; } }
+.lf-mi-words .lf-mi-closing { margin-top: 8px; }
+/* 폰: 오른쪽 위 모서리 단추(44px)를 경고 띠가 가리지 않게 비킨다 */
+.lf-mq-preview[data-compact] .lf-mq-zonebar { right: 60px; max-width: none; }
