@@ -115,7 +115,6 @@ export default {
     expect((await bs.getByTestId('sd-track').innerText()).includes('Auto · Outward'), `the track line says "${await bs.getByTestId('sd-track').innerText()}"`);
     expect((await bs.getByTestId('sd-toggle').getAttribute('aria-expanded')) === 'false' && (await bs.getByTestId('sd-total').innerText()) === '53', 'the list is not closed with 53 submodels');
     expect((await bs.getByTestId('sd-body').count()) === 0, 'a closed list renders its rows');
-    expect(track(gid).unit === 'submodel' && track(gid).order === 'build-step', `the template track is ${track(gid).unit} / ${track(gid).order}, not a sub-model track that follows the steps`);
     await axe(p, 'dark build · closed');
     await shot(p, 'closed');
 
@@ -158,7 +157,8 @@ export default {
     await saved(p);
     const f1 = await frameOf(p);
     expect(f1 !== f0, 'the preview did not move after the change');
-    const t1 = track(gid);
+    const t1 = track(gid); // 처음 저장된 것 (쇼케이스는 기본 템플릿이라 고치기 전에는 저장된 스냅샷이 없다)
+    expect(t1.unit === 'submodel' && t1.order === 'build-step', `the template track is ${t1.unit} / ${t1.order}, not a sub-model track that follows the steps`);
     expect(t1.directions && t1.directions[`submodel:${treeId}`] === 'left' && Object.keys(t1.directions).length === 1 && t1.direction === 'outward', `the saved track is ${JSON.stringify(t1.directions)} / ${t1.direction}`);
     // 미리보기 프레임: 그 서브모델은 왼쪽(−x)에서 날아오고, 다른 서브모델의 움직임은 그대로 (같은 evaluate)
     const other = Number(await rows(p).first().getAttribute('data-submodel'));

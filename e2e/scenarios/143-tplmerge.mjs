@@ -53,7 +53,7 @@ export default {
     const slugs = await gal.locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
     expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'instructions-promo-light', 'assembly-preview', 'blank']), `the template list: ${slugs.join(', ')}`);
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'Cinematic Showcase is not the chosen card');
-    expect((await card(p, 'cinematic-reveal').innerText()).includes('Open, build, reveal.'), `the Showcase card line: ${await card(p, 'cinematic-reveal').innerText()}`);
+    expect((await card(p, 'cinematic-reveal').innerText()).includes('20 s · 3 scenes'), `the Showcase card meta: ${await card(p, 'cinematic-reveal').innerText()}`);
 
     // 3. Build 묶음 (TPL02): 맨 위 · 처음부터 펼쳐짐, 스위치 켬 + 실제 순서, 길이 칩, 장면 나눔 한 줄, 서브모델 방향
     const groups = await p.locator('[data-testid="make-it-yours"] .lf-mi-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));

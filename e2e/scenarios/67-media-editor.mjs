@@ -55,16 +55,16 @@ export default {
     await axe(p, 'dark editor');
     await shot(p, 'editor');
 
-    // 3. 스크럽은 프레임 단위 · 장면이 바뀐다 (30 fps: 0:05 = 150 = 두 번째 장면의 첫 프레임)
-    await scrub(p, 149);
-    expect(await preview(p).getAttribute('data-frame') === '149' && await preview(p).getAttribute('data-scene') === 'scene-1', 'frame 149 is not the end of scene 1');
-    await scrub(p, 150);
-    expect(await preview(p).getAttribute('data-frame') === '150' && await preview(p).getAttribute('data-scene') === 'scene-2', 'frame 150 is not the start of scene 2');
-    expect((await p.locator('.lf-mle-transport__time').innerText()).includes('frame 150'), 'the frame number is not shown');
+    // 3. 스크럽은 프레임 단위 · 장면이 바뀐다 (30 fps: 0:03 = 90 = 두 번째 장면의 첫 프레임 — 쇼케이스 3 / 10 / 7초)
+    await scrub(p, 89);
+    expect(await preview(p).getAttribute('data-frame') === '89' && await preview(p).getAttribute('data-scene') === 'scene-1', 'frame 89 is not the end of scene 1');
+    await scrub(p, 90);
+    expect(await preview(p).getAttribute('data-frame') === '90' && await preview(p).getAttribute('data-scene') === 'scene-2', 'frame 90 is not the start of scene 2');
+    expect((await p.locator('.lf-mle-transport__time').innerText()).includes('frame 90'), 'the frame number is not shown');
     // 재생하면 프레임이 늘고, 멈추면 선다
     await p.getByTestId('editor-play').click(); await p.waitForTimeout(700); await p.getByTestId('editor-play').click();
     const played = Number(await preview(p).getAttribute('data-frame'));
-    expect(played > 150, `playback did not move the playhead (${played})`);
+    expect(played > 90, `playback did not move the playhead (${played})`);
     await p.waitForTimeout(300);
     expect(Number(await preview(p).getAttribute('data-frame')) === played, 'Pause did not stop playback');
 

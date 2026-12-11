@@ -120,7 +120,7 @@ export default {
     };
     await openQuick();
     // 스틸에서 모델 픽셀을 가려내려고 무늬 없는 Warm paper (Make it yours › Look)
-    await p.locator('[data-testid="mi-look-toggle"]').click();
+    { const t = p.locator('[data-testid="mi-look-toggle"]'); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); } // 앞 시나리오가 펼쳐 둔 것을 기억할 수 있다
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
     await saved(p);
 

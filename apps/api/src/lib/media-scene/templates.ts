@@ -156,13 +156,13 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
   },
 ];
 
-/**
- * 지운 템플릿 (템플릿 통합 A): 목록 · 공개 화면에는 없다. 옛 프로젝트의 글자가 옛 템플릿이 둔 그대로인지 알아보려고(applyTemplate의 was) 그때처럼 다시 만들 때만 쓴다
- * — 이것 없이 템플릿을 바꾸면 옛 제목이 사람 것으로 남고 새 제목이 하나 더 생긴다
- */
 /** 다시 만들 수 있는 옛 템플릿: 지운 것 + 같은 slug의 옛 모습 */
 export type PastTemplateSlug = RetiredTemplateSlug | 'cinematic-reveal-v1';
 type PastSlug = PastTemplateSlug;
+/**
+ * 옛 템플릿 (템플릿 통합 A): 목록 · 공개 화면에는 없다. 옛 프로젝트의 글자가 옛 템플릿이 둔 그대로인지 알아보려고(applyTemplate의 was) 그때처럼 다시 만들 때만 쓴다
+ * — 이것 없이 템플릿을 바꾸면 옛 제목이 사람 것으로 남고 새 제목이 하나 더 생긴다
+ */
 const RETIRED_TEMPLATES: (Omit<MediaTemplate, 'slug'> & { slug: PastSlug })[] = [
   {
     // 통합 전의 Cinematic Reveal (같은 slug의 옛 모습 — 5 / 7 / 8초, 엔딩에 부품 수 없음). 옛 프로젝트의 글자를 알아볼 때만

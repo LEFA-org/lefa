@@ -58,14 +58,14 @@ export default {
     await p.getByTestId('editor-preview').waitFor();
     const tl = p.locator('.lf-mle-tl');
     const lane = tl.getByRole('listbox', { name: 'Scenes' });
-    await lane.getByRole('option', { name: /Orbit/ }).first().waitFor();
+    await lane.getByRole('option', { name: /Opening/ }).first().waitFor();
     const laneScene = async () => (await lane.getByRole('option').count());
-    await lane.getByRole('option', { name: /Orbit/ }).first().click();
+    await lane.getByRole('option', { name: /Opening/ }).first().click();
     await tl.getByRole('button', { name: 'Duplicate scene' }).click();
     await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
     expect(await laneScene() === 4, `after duplicate: ${await laneScene()}`);
-    expect(await total(p) === '0:25', `total after duplicate ${await total(p)}`);
-    // 복제본 지우기: 고른 장면(Orbit copy)을 지운다
+    expect(await total(p) === '0:23', `total after duplicate ${await total(p)}`); // 쇼케이스 첫 장면 3초
+    // 복제본 지우기: 고른 장면(Opening copy)을 지운다
     await tl.getByRole('button', { name: 'Duplicate scene' }).waitFor();
     const options = lane.getByRole('option');
     await options.nth(1).click();
@@ -160,8 +160,8 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     await m.getByRole('button', { name: /^Scenes/ }).click();
     const sheet = m.getByRole('dialog', { name: 'Scenes' }); await sheet.waitFor(); await settle(m);
-    await sheet.getByRole('button', { name: /^1\. Orbit/ }).click();
-    await sheet.getByRole('group', { name: 'Settings for Orbit' }).waitFor(); await settle(m);
+    await sheet.getByRole('button', { name: /^1\. Opening/ }).click();
+    await sheet.getByRole('group', { name: 'Settings for Opening' }).waitFor(); await settle(m);
     for (const h of await sheet.locator('button, select, input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => `${e.getAttribute('aria-label') || e.textContent.trim().slice(0, 20)}:${e.getBoundingClientRect().height}`))) {
       expect(Number(h.split(':').pop()) >= 44, `a target in the Scenes sheet is too small: ${h}`);
     }
