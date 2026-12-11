@@ -12,6 +12,7 @@ import { exportPanelHref } from '@/components/media/export/ExportPanel';
 import type { EditorOp, EditorPanelProps, OpOutcome, PanelTab } from '@/components/media/editor/panels';
 import type { RailDrawer } from '@/components/media/editor/Rail';
 import { useEditor } from '@/components/media/editor/useEditor';
+import { useTimelineUi } from '@/components/media/editor/timeline-actions';
 import type { PreviewHandle, QuickFile } from '@/components/media/quick/QuickPreview';
 import type { CameraEditTarget, CameraTool } from '@/components/media/quick/CameraView';
 import { useStylePick } from '@/components/media/StylePicker';
@@ -44,14 +45,17 @@ const REASON: Record<OpError, string> = {
   'out-of-range': 'That doesn’t fit there.',
   'clips-past-end': 'Some text or music would end up past the end of the video. Move or shorten it first.',
   'last-scene': 'A video needs at least one scene.',
+  'marker-limit': 'You’ve reached the limit of {markers} markers. Delete one to add another.',
+  'no-room': 'There’s no room for another track of this kind. Delete a clip or a track first.',
 };
 /** Template 편집이 거절된 이유 (예전 Quick Create 문구) */
 const OP_ERROR: Record<OpError, string> = {
   'not-found': 'That part of the video is gone. Reload the page.', locked: 'That part is locked in the Advanced editor.', overlap: 'That would overlap something else in the video.',
   'too-short': 'That’s too short for the scenes in this video.', 'too-long': 'Videos can be up to 60 seconds.', 'out-of-range': 'That doesn’t fit in this video.',
   'clips-past-end': 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.', 'last-scene': 'A video needs at least one scene.',
+  'marker-limit': 'That doesn’t fit in this video.', 'no-room': 'That doesn’t fit in this video.',
 };
-export const reasonText = (t: T, r: OpError) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: SCENE_LIMITS.maxTotalSeconds, scenes: SCENE_LIMITS.maxScenes });
+export const reasonText = (t: T, r: OpError) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: SCENE_LIMITS.maxTotalSeconds, scenes: SCENE_LIMITS.maxScenes, markers: SCENE_LIMITS.maxMarkers });
 
 /** 재생: 프레임은 정수, 시계로 맞춘다 (느린 기기에서도 길이가 같다). 끝에서 멈춘다 */
 function usePlayback(total: number, fps: number, initial: number) {
@@ -105,6 +109,8 @@ export function useShell(d: ShellData) {
   const view = mode === 'fine' && viewPick ? viewPick : s.aspect;
   const setView = (a: MediaAspect) => setViewPick(a === s.aspect ? null : a);
   const [pps, setPps] = useState<number>(EDITOR_CONFIG.zoom.initial);
+  /** 타임라인의 스냅 · 복사해 둔 클립 · 도움말 · 마커 목록 (슬라이스 A — 모드를 바꿔도 남고, 타임라인과 키보드가 같이 쓴다) */
+  const tl = useTimelineUi();
 
   // 불러온 모델 상자 · 정보 (디렉터 템플릿의 디테일 · 크기 글자 · 카메라 키프레임)
   const [bounds, setBounds] = useState<Bounds | null>(null);
@@ -309,7 +315,7 @@ export function useShell(d: ShellData) {
 
   return {
     t, d, p, s, ed, play, phone, mode, setMode, patchParams,
-    view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps,
+    view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps, tl,
     bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo && !modelFailed, modelFailed,
     files: d.files as Record<string, QuickFile>,
     report, edit, reveal, preview, closingAsk, setClosingAsk,

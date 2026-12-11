@@ -1,0 +1,230 @@
+// Fine-tune 타임라인 조작 (슬라이스 A): 줄 잠금 · 숨김, 리플 삭제(같은 줄만), 복제 · 붙여넣기 자리, 앞/뒤 자르기, 사용자 마커 (순수, DB 없음)
+import { describe, expect, it } from 'vitest';
+import { applyTemplate, buildProjectFromTemplate, createClip, createTrack, emptySnapshot, evaluate, remapFps, moveClip, removeClip, secondsToFrames, setSceneDuration, splitClip, trimClip, updateClip, validateSnapshot, SCENE_LIMITS, type Clip, type ProjectSnapshot, type Track } from '../src/lib/media-scene';
+import {
+  addMarker, cutClip, duplicateClip, markersOf, moveMarker, pasteClip, removeMarker, renameMarker, rippleDeleteClip, setTrackFlags, type TimelineResult,
+} from '../src/lib/media-scene/timeline-ops';
+
+const FPS = 30;
+const take = (r: { ok: boolean }): ProjectSnapshot => { const x = r as TimelineResult; if (!x.ok) throw new Error(`op failed: ${x.reason}`); return x.snapshot; };
+const text = (id: string, startFrame: number, durationFrames: number, o: Partial<Clip> = {}): Clip => createClip({
+  id, type: 'text', startFrame, durationFrames, box: { x: 0.1, y: 0.8, w: 0.6, h: 0.05 }, text: { binding: 'custom', content: id }, textStyle: { size: 48, weight: 700, color: '#fff', align: 'left' }, ...o,
+});
+const overlay = (id: string, startFrame: number, durationFrames: number, o: Partial<Clip> = {}): Clip => createClip({ id, type: 'overlay', startFrame, durationFrames, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, shape: 'rect', ...o });
+/** 10 s (300 프레임) 프로젝트 + 글자 줄 하나 */
+function project(tracks: Track[]): ProjectSnapshot { return { ...emptySnapshot({ aspect: '9:16', fps: FPS, seconds: 10 }), tracks }; }
+const track = (id: string, clips: Clip[], o: Partial<Track> = {}): Track => createTrack({ id, type: 'text', clips, ...o });
+const starts = (s: ProjectSnapshot, trackId: string) => s.tracks.find((t) => t.id === trackId)!.clips.map((c) => [c.id, c.startFrame] as const).sort((a, b) => a[1] - b[1]);
+
+describe('track lock and hide', () => {
+  it('toggles locked and hidden on one track and leaves the rest alone; no change returns the same snapshot', () => {
+    const s = project([track('t1', [text('a', 0, 30)]), track('t2', [text('b', 0, 30)])]);
+    const locked = take(setTrackFlags(s, 't1', { locked: true }));
+    expect(locked.tracks.map((t) => [t.locked, t.hidden])).toEqual([[true, false], [false, false]]);
+    expect(setTrackFlags(locked, 't1', { locked: true }).ok && (setTrackFlags(locked, 't1', { locked: true }) as { snapshot: ProjectSnapshot }).snapshot).toBe(locked);
+    expect(take(setTrackFlags(locked, 't1', { locked: false })).tracks[0]!.locked).toBe(false); // 잠긴 줄도 풀 수 있다
+    expect(setTrackFlags(s, 'nope', { hidden: true })).toMatchObject({ ok: false, reason: 'not-found' });
+  });
+
+  it('a locked track refuses drags, trims, splits and deletes; a locked clip does too, but unlocking the clip works', () => {
+    const s = take(setTrackFlags(project([track('t1', [text('a', 0, 60)])]), 't1', { locked: true }));
+    const refused: [string, { ok: boolean; reason?: string }][] = [
+      ['move', moveClip(s, 'a', 10)], ['trim', trimClip(s, 'a', 'end', 30)], ['split', splitClip(s, 'a', 30)], ['delete', removeClip(s, 'a')],
+      ['ripple', rippleDeleteClip(s, 'a')], ['cut', cutClip(s, 'a', 'before', 30)], ['duplicate', duplicateClip(s, 'a')],
+    ];
+    for (const [name, r] of refused) expect(r, name).toMatchObject({ ok: false, reason: 'locked' });
+    const c = project([track('t1', [text('a', 0, 60, { locked: true })])]);
+    expect(moveClip(c, 'a', 10)).toMatchObject({ ok: false, reason: 'locked' });
+    const open = updateClip(c, 'a', { locked: false });
+    expect(open.ok && moveClip(open.snapshot, 'a', 10).ok).toBe(true);
+    // 줄이 잠겨 있으면 클립 잠금도 못 푼다 (줄부터 푼다)
+    expect(updateClip(take(setTrackFlags(c, 't1', { locked: true })), 'a', { locked: false })).toMatchObject({ ok: false, reason: 'locked' });
+  });
+
+  it('hidden text and elements leave evaluate() — the one function the preview and the export both draw from', () => {
+    const s = project([track('tt', [text('a', 0, 120)]), createTrack({ id: 'to', type: 'overlay', clips: [overlay('o', 0, 120)] })]);
+    const kinds = (x: ProjectSnapshot) => evaluate(x, 30)!.overlays.map((o) => o.kind).sort();
+    expect(kinds(s)).toEqual(['shape', 'text']);
+    const hideText = take(setTrackFlags(s, 'tt', { hidden: true }));
+    expect(kinds(hideText)).toEqual(['shape']);
+    expect(kinds(take(setTrackFlags(hideText, 'to', { hidden: true })))).toEqual([]);
+    expect(kinds(take(setTrackFlags(hideText, 'tt', { hidden: false })))).toEqual(['shape', 'text']);
+  });
+
+  it('a hidden music track is silent in evaluate(); a muted clip stays silent too', () => {
+    const music = createTrack({ id: 'ta', type: 'audio', clips: [createClip({ id: 'm', type: 'audio', startFrame: 0, durationFrames: 120, assetId: 'asset-1' })] });
+    const s = { ...project([music]), assets: [{ id: 'asset-1', kind: 'audio' as const }] };
+    expect(evaluate(s, 10)!.audio.map((a) => a.clipId)).toEqual(['m']);
+    expect(evaluate(take(setTrackFlags(s, "ta", { hidden: true })), 10)!.audio).toEqual([]);
+  });
+});
+
+describe('ripple delete', () => {
+  const s = project([track('t1', [text('a', 0, 30), text('b', 30, 60), text('c', 120, 30)]), track('t2', [text('x', 100, 30)])]);
+
+  it('pulls only the later clips on the same track left by the deleted length; other tracks stay put', () => {
+    const r = take(rippleDeleteClip(s, 'b'));
+    expect(starts(r, 't1')).toEqual([['a', 0], ['c', 60]]); // c는 지운 길이(60)만큼 왼쪽으로, 빈 칸은 그대로 둔 채
+    expect(starts(r, 't2')).toEqual([['x', 100]]);
+    expect(validateSnapshot(r).ok).toBe(true);
+  });
+  it('plain delete leaves the gap', () => {
+    const r = removeClip(s, 'b'); expect(r.ok && starts(r.snapshot, 't1')).toEqual([['a', 0], ['c', 120]]);
+  });
+  it('pulls the clips before a locked one, stops there and says so; the locked clip and what follows stay', () => {
+    const t = project([track('t1', [text('a', 0, 30), text('b', 30, 30), text('c', 90, 30, { locked: true }), text('d', 120, 30)])]);
+    const r = rippleDeleteClip(t, 'a') as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.note).toBe('ripple-stopped');
+    expect(starts(r.snapshot, 't1')).toEqual([['b', 0], ['c', 90], ['d', 120]]);
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+  });
+  it('says nothing when nothing locked is in the way', () => {
+    expect((rippleDeleteClip(project([track('t1', [text('a', 0, 30), text('b', 30, 30)])]), 'a') as TimelineResult).note).toBeUndefined();
+  });
+  it('the last clip just goes (nothing to pull)', () => {
+    const r = rippleDeleteClip(s, 'c'); expect(r.ok && starts(r.snapshot, 't1')).toEqual([['a', 0], ['b', 30]]);
+  });
+});
+
+describe('cut before / after the playhead', () => {
+  const s = project([track('t1', [text('a', 30, 90, { fadeInFrames: 9, fadeOutFrames: 9, inFrame: 5, outFrame: 95 })])]);
+  const clip = (x: ProjectSnapshot) => x.tracks[0]!.clips[0]!;
+  it('cut before (Q) keeps the part after the playhead where it is; the source in-point moves with it', () => {
+    const c = clip(take(cutClip(s, 'a', 'before', 60)));
+    expect([c.startFrame, c.durationFrames, c.inFrame, c.outFrame]).toEqual([60, 60, 35, 95]);
+    expect([c.fadeInFrames, c.fadeOutFrames]).toEqual([0, 9]);
+  });
+  it('cut after (W) keeps the part before the playhead', () => {
+    const c = clip(take(cutClip(s, 'a', 'after', 60)));
+    expect([c.startFrame, c.durationFrames, c.inFrame, c.outFrame]).toEqual([30, 30, 5, 35]);
+    expect([c.fadeInFrames, c.fadeOutFrames]).toEqual([9, 0]);
+  });
+  it('fades never get longer than the piece that is left', () => {
+    const c = clip(take(cutClip(s, 'a', 'after', 33)));
+    expect(c.durationFrames).toBe(3); expect(c.fadeInFrames).toBe(3);
+  });
+  it('needs the playhead inside the clip', () => {
+    for (const f of [29, 30, 120, 200]) expect(cutClip(s, 'a', 'before', f), String(f)).toMatchObject({ ok: false, reason: 'out-of-range' });
+  });
+});
+
+describe('duplicate', () => {
+  it('puts the copy right after the original on the same track, selected by id', () => {
+    const s = project([track('t1', [text('a', 0, 30)])]);
+    const r = duplicateClip(s, 'a') as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.ok).toBe(true); expect(r.trackId).toBe('t1');
+    expect(starts(r.snapshot, 't1')).toEqual([['a', 0], [r.created!, 30]]);
+    expect(r.created).not.toBe('a');
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+  });
+  it('goes to a free track of the same kind when the spot behind is taken, and makes a new track when none is free', () => {
+    const s = project([track('t1', [text('a', 0, 30), text('b', 30, 30)]), track('t2', [text('c', 30, 60)])]);
+    const r = duplicateClip(s, 'a') as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.trackId).not.toBe('t1'); expect(r.trackId).not.toBe('t2'); // t1 (b가 있다) · t2 (c가 있다) 모두 차서 새 줄
+    expect(r.snapshot.tracks.filter((t) => t.type === 'text')).toHaveLength(3);
+    const free = project([track('t1', [text('a', 0, 30), text('b', 30, 30)]), track('t2', [])]);
+    expect((duplicateClip(free, 'a') as TimelineResult).trackId).toBe('t2');
+  });
+  it('a copy that would run past the end is pulled back inside the video', () => {
+    const s = project([track('t1', [text('a', 250, 50)])]);
+    const r = duplicateClip(s, 'a') as TimelineResult & { snapshot: ProjectSnapshot };
+    const copy = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === r.created)!;
+    expect(copy.startFrame + copy.durationFrames).toBeLessThanOrEqual(s.durationFrames);
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+  });
+  it('copies an element onto a new element track named like the original', () => {
+    const s = project([createTrack({ id: 'to', type: 'overlay', name: 'Image', clips: [overlay('o', 0, 300)] })]);
+    const r = duplicateClip(s, 'o') as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.ok).toBe(true);
+    expect(r.snapshot.tracks.map((t) => t.name)).toEqual(['Image', 'Image']);
+  });
+});
+
+describe('paste', () => {
+  const s = project([track('t1', [text('a', 0, 60), text('b', 90, 30)]), track('t2', [])]);
+  const copied = text('a', 0, 60, { locked: true });
+  it('puts the copy at the playhead on the track it came from, unlocked, with a new id', () => {
+    const r = pasteClip(s, copied, { frame: 150, sourceTrackId: 't1' }) as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.trackId).toBe('t1');
+    const c = r.snapshot.tracks[0]!.clips.find((x) => x.id === r.created)!;
+    expect([c.startFrame, c.durationFrames, c.locked]).toEqual([150, 60, false]);
+    expect(c.id).not.toBe('a');
+  });
+  it('prefers the selected track, then the source track', () => {
+    expect((pasteClip(s, copied, { frame: 150, sourceTrackId: 't1', targetTrackId: 't2' }) as TimelineResult).trackId).toBe('t2');
+  });
+  it('an occupied range goes to a free track of the same kind', () => {
+    const r = pasteClip(s, copied, { frame: 80, sourceTrackId: 't1' }) as TimelineResult;
+    expect(r.trackId).toBe('t2');
+  });
+  it('and makes a new track when no track of that kind is free', () => {
+    const full = project([track('t1', [text('a', 0, 300)])]);
+    const r = pasteClip(full, copied, { frame: 10, sourceTrackId: 't1' }) as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.snapshot.tracks).toHaveLength(2); expect(r.trackId).toBe(r.snapshot.tracks[1]!.id);
+  });
+  it('does not paste onto a locked track and names it; another track is fine', () => {
+    const l = take(setTrackFlags(s, 't1', { locked: true }));
+    expect(pasteClip(l, copied, { frame: 150, sourceTrackId: 't1' })).toMatchObject({ ok: false, reason: 'locked', ids: ['t1'] });
+    expect((pasteClip(l, copied, { frame: 150, sourceTrackId: 't1', targetTrackId: 't2' }) as TimelineResult).ok).toBe(true);
+  });
+  it('clamps the start so the copy fits in the video, and refuses a clip longer than the video', () => {
+    const r = pasteClip(s, copied, { frame: 290, sourceTrackId: 't1' }) as TimelineResult & { snapshot: ProjectSnapshot };
+    expect(r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === r.created)!.startFrame).toBe(240);
+    expect(pasteClip(s, text('long', 0, 400), { frame: 0 })).toMatchObject({ ok: false, reason: 'out-of-range' });
+  });
+  it('a track that has hit the per-kind cap does not grow another', () => {
+    let t = project([track('t0', [text('a', 0, 300)])]);
+    for (let i = 1; i < SCENE_LIMITS.maxTracksPerType; i++) t = { ...t, tracks: [...t.tracks, track(`t${i}`, [text(`x${i}`, 0, 300)])] };
+    expect(pasteClip(t, copied, { frame: 0 })).toMatchObject({ ok: false, reason: 'no-room' });
+  });
+});
+
+describe('markers', () => {
+  const s = emptySnapshot({ aspect: '9:16', fps: FPS, seconds: 10 });
+  it('adds sorted, one per frame; a second add at the same frame changes nothing and says so', () => {
+    let x = take(addMarker(s, 150)); x = take(addMarker(x, 30, 'Intro')); x = take(addMarker(x, 240));
+    expect(markersOf(x)).toEqual([{ frame: 30, name: 'Intro' }, { frame: 150 }, { frame: 240 }]);
+    const again = addMarker(x, 150, 'x'); expect(again).toMatchObject({ ok: true, note: 'marker-exists' }); expect((again as { snapshot: ProjectSnapshot }).snapshot).toBe(x);
+  });
+  it('stops at the limit from the config', () => {
+    let x = s; const wide = { ...s, durationFrames: SCENE_LIMITS.maxMarkers + 10 };
+    x = wide;
+    for (let i = 0; i < SCENE_LIMITS.maxMarkers; i++) x = take(addMarker(x, i));
+    expect(addMarker(x, SCENE_LIMITS.maxMarkers + 1)).toMatchObject({ ok: false, reason: 'marker-limit' });
+    expect(validateSnapshot({ ...s, markers: Array.from({ length: SCENE_LIMITS.maxMarkers + 1 }, (_, i) => ({ frame: i })) }).ok).toBe(false);
+  });
+  it('moves (never onto another marker), renames and removes by position; an emptied list drops the field', () => {
+    let x = take(addMarker(take(addMarker(s, 30)), 90));
+    expect(moveMarker(x, 0, 90)).toMatchObject({ ok: false, reason: 'overlap' });
+    x = take(moveMarker(x, 0, 200)); expect(markersOf(x).map((m) => m.frame)).toEqual([90, 200]);
+    x = take(renameMarker(x, 1, '  Logo   in ')); expect(markersOf(x)[1]).toEqual({ frame: 200, name: 'Logo in' });
+    x = take(renameMarker(x, 1, '')); expect(markersOf(x)[1]).toEqual({ frame: 200 });
+    x = take(removeMarker(removeMarker(x, 0).ok ? take(removeMarker(x, 0)) : x, 0));
+    expect(x.markers).toBeUndefined();
+  });
+  it('a marker past the end is dropped when the video gets shorter, and markersOf hides stray ones', () => {
+    const x = take(addMarker(take(addMarker(s, 10)), 250));
+    const short = setSceneDuration(x, 'scene-1', secondsToFrames(5, FPS));
+    expect(short.ok && markersOf(short.snapshot)).toEqual([{ frame: 10 }]);
+    expect(short.ok && short.snapshot.markers).toEqual([{ frame: 10 }]);
+    expect(markersOf({ durationFrames: 100, markers: [{ frame: 50 }, { frame: 50 }, { frame: 120 }, { frame: 5 }] })).toEqual([{ frame: 5 }, { frame: 50 }]);
+  });
+  it('old snapshots without markers are fine, and bad markers are rejected by validateSnapshot', () => {
+    expect(validateSnapshot(s).ok).toBe(true);
+    expect(validateSnapshot({ ...s, markers: [{ frame: 10, name: 'ok' }] }).ok).toBe(true);
+    for (const bad of [[{ frame: -1 }], [{ frame: 1.5 }], [{ frame: 'x' }], [{ frame: 1, name: 5 }], [{ frame: 1, name: 'x'.repeat(SCENE_LIMITS.markerNameMax + 1) }], 'nope', [5]]) {
+      expect(validateSnapshot({ ...s, markers: bad }).ok, JSON.stringify(bad)).toBe(false);
+    }
+  });
+  it('markers follow a frame-rate change and survive a template switch (shortened to the new length)', () => {
+    const x = take(addMarker(take(addMarker(s, 30)), 120));
+    const at60 = remapFps(x, 60).snapshot;
+    expect(markersOf(at60).map((m) => m.frame)).toEqual([60, 240]);
+    expect(validateSnapshot(at60).ok).toBe(true);
+    const built = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: [], title: 'Elephant', creator: 'Mira', partCount: 61 }).snapshot;
+    const marked = take(addMarker(take(addMarker(built, 45, 'Intro')), built.durationFrames - 1));
+    const switched = applyTemplate(marked, 'hero-reveal', 'keep-content', {}).snapshot;
+    expect(markersOf(switched).some((m) => m.frame === 45 && m.name === 'Intro')).toBe(true);
+    expect(validateSnapshot(switched).ok).toBe(true);
+  });
+});

@@ -6,6 +6,7 @@ import {
   type Bounds, type Box, type Clip, type MediaAspect, type ModelInfo, type OpError, type ProjectSnapshot, type Scene, type SceneKind, type Track,
 } from '@api/lib/media-scene';
 import { setAspectBox } from '@api/lib/media-scene/reflow';
+import { addMarker, cutClip, duplicateClip, moveMarker, pasteClip, removeMarker, renameMarker, rippleDeleteClip, setTrackFlags } from '@api/lib/media-scene/timeline-ops';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import { AudioPanel } from './AudioPanel';
 import { TextPanel } from './TextPanel';
@@ -30,12 +31,23 @@ export type EditorOp = { coalesceKey?: string } & (
   | { type: 'update-clip-in'; clipId: string; aspect: MediaAspect; patch: Parameters<typeof updateClip>[2] }
   /** 그 비율의 자리 정하기 · 지우기(box = null — "Reset for this shape") */
   | { type: 'set-aspect-box'; clipId: string; aspect: MediaAspect; box: Box | null }
+  /** 타임라인 조작 (슬라이스 A — media-scene/timeline-ops): 줄 잠금 · 숨김(음원 줄은 음소거) · 리플 삭제 · 앞/뒤 자르기 · 복제 · 붙여넣기 · 마커 */
+  | { type: 'set-track'; trackId: string; patch: { locked?: boolean; hidden?: boolean } }
+  | { type: 'ripple-delete-clip'; clipId: string }
+  | { type: 'cut-clip'; clipId: string; side: 'before' | 'after'; frame: number }
+  | { type: 'duplicate-clip'; clipId: string }
+  | { type: 'paste-clip'; clip: Clip; frame: number; sourceTrackId?: string; targetTrackId?: string }
+  /** 마커: index = 프레임 순 목록(markersOf)의 자리 */
+  | { type: 'add-marker'; frame: number; name?: string }
+  | { type: 'move-marker'; index: number; frame: number }
+  | { type: 'rename-marker'; index: number; name: string }
+  | { type: 'remove-marker'; index: number }
   /** ops에 없는 순수 변환(remapFps · applyTemplate 등)의 결과를 통째로. 부르는 쪽이 validateSnapshot을 지킨다 */
   | { type: 'replace'; snapshot: ProjectSnapshot }
 );
 
-/** 새로 만든 것의 id (장면 · 트랙 · 나눈 클립) — 편집기가 그것을 고른다 */
-export type OpOutcome = { ok: true; snapshot: ProjectSnapshot; created?: string } | { ok: false; reason: OpError; ids?: string[] };
+/** 새로 만든 것의 id (장면 · 트랙 · 나눈 클립 · 복제 · 붙여넣은 클립) — 편집기가 그것을 고른다. note = 했지만 알릴 것 (리플이 잠긴 클립 앞에서 멈췄다 · 그 프레임에 마커가 이미 있다) */
+export type OpOutcome = { ok: true; snapshot: ProjectSnapshot; created?: string; note?: 'ripple-stopped' | 'marker-exists' } | { ok: false; reason: OpError; ids?: string[] };
 
 export function applyOp(s: ProjectSnapshot, op: EditorOp): OpOutcome {
   switch (op.type) {
@@ -61,6 +73,15 @@ export function applyOp(s: ProjectSnapshot, op: EditorOp): OpOutcome {
       return r.ok ? setAspectBox(r.snapshot, op.clipId, op.aspect, box) : r;
     }
     case 'set-aspect-box': return setAspectBox(s, op.clipId, op.aspect, op.box);
+    case 'set-track': return setTrackFlags(s, op.trackId, op.patch);
+    case 'ripple-delete-clip': return rippleDeleteClip(s, op.clipId);
+    case 'cut-clip': return cutClip(s, op.clipId, op.side, op.frame);
+    case 'duplicate-clip': return duplicateClip(s, op.clipId);
+    case 'paste-clip': return pasteClip(s, op.clip, { frame: op.frame, ...(op.sourceTrackId ? { sourceTrackId: op.sourceTrackId } : {}), ...(op.targetTrackId ? { targetTrackId: op.targetTrackId } : {}) });
+    case 'add-marker': return addMarker(s, op.frame, op.name);
+    case 'move-marker': return moveMarker(s, op.index, op.frame);
+    case 'rename-marker': return renameMarker(s, op.index, op.name);
+    case 'remove-marker': return removeMarker(s, op.index);
     case 'replace': return { ok: true, snapshot: op.snapshot };
   }
 }

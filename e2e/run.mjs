@@ -98,6 +98,8 @@ ORDER.push('143-tplmerge'); Object.assign(NEEDS, { '143-tplmerge': ['03-signup',
 ORDER.push('145-instructions-link'); Object.assign(NEEDS, { '145-instructions-link': ['03-signup', '10-upload-publish'] });
 // Media Lab 템플릿 통합 B: 모델 투어 — Auto 배치 · 클로즈업 1~3 · 가까이 볼 곳 고르기 · 클로즈업으로 시작 · 옛 Detail Shorts 프로젝트 안내
 ORDER.push('144-model-tour'); Object.assign(NEEDS, { '144-model-tour': ['03-signup', '10-upload-publish'] });
+// Media Lab Fine-tune 타임라인 조작 (슬라이스 A): 줄 잠금 · 숨김 · 클립 메뉴 · 복제 · 복사/붙여넣기 · 리플 · 앞/뒤 자르기 · 마커 · 단축키 시트
+ORDER.push('146-media-timeline'); Object.assign(NEEDS, { '146-media-timeline': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
