@@ -4,7 +4,6 @@ import type { Catalog } from '..';
 export const mediaD5Makeit: Catalog = {
   'Make it yours': '나만의 영상으로',
   'Changes show in the preview right away.': '바꾼 것은 미리보기에 바로 반영돼요.',
-  'These words change this video only. Your work page keeps its own name.': '이 문구는 이 영상에만 적용돼요. 작품 페이지의 이름은 그대로 남아요.',
   'Add your own words in Fine-tune': '직접 쓴 문구는 세부 편집에서 넣을 수 있어요',
   // 범위 (배경 스와치 아래)
   'All scenes': '모든 장면',

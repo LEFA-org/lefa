@@ -13,7 +13,7 @@ import '@/styles/media-d5-gallery.css';
 /** 카드의 새 한 줄 (옛 tagline과 달라요 — 갤러리용. ko · ja는 media-d5-gallery 카탈로그) */
 const DESCS: Record<MediaTemplateSlug, string> = {
   'cinematic-reveal': 'Open, build, reveal.',
-  'instructions-promo-light': 'Your cover, the facts, and where to get it.',
+  'instructions-promo-light': 'Cover, facts, instructions link',
   'hero-reveal': 'The model up front, two details, then the back.',
   'detail-shorts': 'Three close-ups, then the whole model.',
   'gallery-walk': 'A walk around the model, from front to far side.',

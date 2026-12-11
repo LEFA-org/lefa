@@ -60,6 +60,13 @@ export function moveTextTo(s: ProjectSnapshot, clipId: string, aspect: MediaAspe
   return setAspectBox(marked, clipId, aspect, clampBoxOnScreen(box));
 }
 
+/** 글자 하나를 한 줄 높이(그 글자 크기)만큼 위(-1) · 아래(1)로 (끝 글 도구의 위로 · 아래로 — 설계 TPL04 · TPLM03). moveTextTo와 같다: 옮긴 표시 · 화면 안에만 */
+export function moveTextLine(s: ProjectSnapshot, clipId: string, dir: -1 | 1): OpResult {
+  const at = locate(s, clipId); if (!at?.clip.box) return { ok: false, reason: 'not-found' };
+  const step = lineHeightFrac(s.aspect, at.clip.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE);
+  return moveTextTo(s, clipId, s.aspect, { ...at.clip.box, y: at.clip.box.y + dir * step });
+}
+
 /** 비율 바꾸기가 저절로 남긴 자리(autoBoxes 비율의 boxes)와 그 표시를 버린다 — 사람이 다른 비율에서 직접 둔 자리는 남는다 */
 function dropAutoBoxes(c: Clip): Clip {
   const { autoBoxes: auto, boxes, ...rest } = c;

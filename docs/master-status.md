@@ -352,6 +352,15 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 옛 프로젝트 안내 | Done | 지운 템플릿으로 만든 프로젝트를 열면 모델 카드 아래 한 번 (`users.dismissed_hints`의 `media_template_moved`) |
 | 남은 것 | 안 함 | B 모델 투어(Hero Reveal · Detail Shorts · Gallery Walk 합치기) · C 설명서 링크 · D 새 템플릿(Turntable Loop · Inside Look · Parts Fly-In) · 정리 슬라이스 |
 
+## Media Lab 템플릿 통합 C (2026-12-11) — 브랜치 `media-link` (Figma D11 TPL01 · TPL04 · TPL04b · TPLM03)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 이름 | Done | "Instructions Promo Light" → "Instructions Promo"(slug `instructions-promo-light` 그대로), 카드 한 줄 "Cover, facts, instructions link", 마지막 장면 "Get the instructions" |
+| 끝 글 = 보통 글 항목 | Done | Words › Closing line이 접히지 않는 목록 항목(이름 · `n / 80` · 스위치 · 칸). 스위치를 끄면 미리보기에서 지운 것과 같다(`setEndingLineShown` = `removeText`) |
+| Add my instructions link | Done | 칸에 "Instructions: <작품 주소>"(work.link — 공개한 내 작품만, 호스트는 설정). 쓴 글이 있으면 뒤에 붙인다. "Link added" + Remove the link. 비공개 · 샘플 · 올린 모델 · 사진만은 꺼지고 까닭. 새 저장값 없음(장면 JSON의 글자 하나) |
+| 미리보기에서 고치기 | Done | 끝 글을 누르면 도구 줄에 이름 · 고치기(Words 칸으로) · 위로 · 아래로(한 줄씩) · 원래 자리로 · 지우기. 폰은 Words 시트의 "This line in the video" 위로 · 아래로 · 지우기 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

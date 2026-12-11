@@ -60,7 +60,7 @@ describe('media project input', () => {
     for (const bad of [undefined, '', '  ', 'x'.repeat(21), 3]) expect(copyTitle('Reel', bad)).toBe('Reel (copy)');
     expect(copyTitle('x'.repeat(TITLE_MAX), ' (사본)').endsWith('… (사본)')).toBe(true);
     const long = copyTitle('x'.repeat(TITLE_MAX)); expect(long.length).toBe(TITLE_MAX); expect(long.endsWith('… (copy)')).toBe(true);
-    expect(templateOf('instructions_promo_light')).toMatchObject({ purpose: 'instructions', name: 'Instructions Promo Light' });
+    expect(templateOf('instructions_promo_light')).toMatchObject({ purpose: 'instructions', name: 'Instructions Promo' });
     // 지운 템플릿은 옮겨 간 쇼케이스 (빈 프로젝트가 되지 않는다)
     for (const old of ['satisfying_build', 'technical_showcase_light']) expect(templateOf(old)).toMatchObject({ purpose: 'showcase', slug: 'cinematic_reveal', name: 'Cinematic Showcase' });
     expect(templateOf('unknown')).toMatchObject({ purpose: 'blank' });

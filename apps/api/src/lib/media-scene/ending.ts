@@ -2,6 +2,7 @@
 // 행동 유도는 작품 페이지 주소(work-link 바인딩 — 영상은 링크를 걸 수 없어 글자로)이고, 사람이 쓴 행동 유도("Where to get it" · 브랜드의 끝맺는 말)가
 // 같은 때 보이면 주소 줄이 물러난다 — 한 화면에 행동 유도는 하나 (품질 점검 ending 규칙과 같은 판단). 순수 — 미리보기 · 내보내기 · 점검이 같이 쓴다
 import { ENDING_CONFIG } from '../media-direction-config';
+import { SHORT_LINKS } from '../short-link-config';
 import { secondsToFrames, sortedScenes, type ProjectSnapshot, type Track } from './schema';
 
 /** 브랜드 손잡이(@이름) 글자 줄 — 행동 유도로 세지 않는다 (엔딩 문구는 CTA_TRACK의 한 줄뿐이고 손잡이는 이름표다) */
@@ -48,6 +49,22 @@ export function yieldedLinks(s: Pick<ProjectSnapshot, 'tracks'>): Set<string> {
   }
   yielded.set(s.tracks, out);
   return out;
+}
+
+/** 정규식 안에 글을 그대로 넣을 때 */
+export const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Lefa 작품 주소 꼴: 짧은 주소 <호스트>/r/<slug>(slug 글자 · 길이는 SHORT_LINKS) · 긴 주소 <호스트>/projects/<uuid>. 뒤에 글자 · 숫자가 이어지면 주소가 아니다 */
+const WORK_ADDRESS = new RegExp(`(?:https?://)?[A-Za-z0-9.-]+(?::\\d+)?/(?:r/[${SHORT_LINKS.alphabet}]{${SHORT_LINKS.length},${SHORT_LINKS.longLength}}|projects/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![A-Za-z0-9])`, 'g');
+/** 글 안의 Lefa 작품 주소들 (짧은 · 긴 주소, 쓴 그대로) */
+export const workAddressesIn = (text: string): string[] => text.match(WORK_ADDRESS) ?? [];
+/** 글에 이 주소가 낱말로 들어 있다 (주소 뒤에 글자 · 숫자가 이어지면 다른 주소 — "…/r/abc1234"는 "…/r/abc123"이 아니다) */
+export const hasAddress = (text: string, address: string): boolean => new RegExp(`${escapeRe(address)}(?![A-Za-z0-9])`).test(text);
+/**
+ * 끝 글의 주소가 더는 공개 작품을 열지 않는다 (공개를 내림 · 작품을 지움 · 다른 작품의 옛 주소): 글에 Lefa 작품 주소가 있는데 work.link(지금 공개한 이 작품의 주소)가 없거나
+ * 그 주소가 아니다. 영상에 "Page not found" 링크가 박히지 않게 끝 글 칸 · 내보내기 점검이 알린다 (막지 않는다). 순수
+ */
+export function staleLinkIn(text: string, link: string | null | undefined): boolean {
+  return workAddressesIn(text).some((a) => a.replace(/^https?:\/\//, '') !== link);
 }
 
 /**

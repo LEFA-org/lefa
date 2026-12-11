@@ -121,13 +121,14 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     ],
   },
   {
-    slug: 'instructions-promo-light', name: 'Instructions Promo Light', tagline: 'Cover, facts and where to get it.',
-    description: 'Your cover image, the part count and size, and a line on where to get the instructions. Uses your cover and details only, not PDF pages.',
+    // Instructions Promo (템플릿 통합 C · 설계 TPL01 · TPL04): 화면 이름에서 "Light"를 뺐다. slug는 그대로 (저장값 · 공개 주소). 마지막 줄 = 설명서 링크 (Words › Closing line)
+    slug: 'instructions-promo-light', name: 'Instructions Promo', tagline: 'Cover, facts and your instructions link.',
+    description: 'Your cover image, the part count and size, and your instructions link as the last line. Uses your cover and details only, not PDF pages.',
     purpose: 'instructions', aspects: ['4:5', '9:16', '1:1', '16:9'], durationS: 20, background: 'warm_paper',
     scenes: [
       { name: 'Cover', seconds: 6, summary: 'your cover with the title' },
       { name: 'Facts', seconds: 8, summary: 'part count and size over a slow turn' },
-      { name: 'Where to get it', seconds: 6, summary: 'your link text and name' },
+      { name: 'Get the instructions', seconds: 6, summary: 'your link text and name' },
     ],
     needs: [
       { kind: 'cover-image', label: 'A cover image', optional: true, note: 'Without one, the first scene shows the model.' },

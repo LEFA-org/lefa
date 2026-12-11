@@ -73,11 +73,11 @@ export default {
     expect(Math.abs(y1920(g.cb.y + g.cb.height) - 1248) < 2, `the credit line box ends at y ${y1920(g.cb.y + g.cb.height).toFixed(1)}, not at the safe bottom 1248`);
     expect(g.texts.length >= 2, `the ending shows ${g.texts.length} texts`);
     for (const t of g.texts) expect((t.y + t.h) * 1920 <= y1920(g.cb.y) + 1.5, `"${t.t}" ends at y ${((t.y + t.h) * 1920).toFixed(0)}, over the credit line top ${y1920(g.cb.y).toFixed(0)}`);
-    // 샘플은 공개할 작품이 없다 — 엔딩 문구 칸은 "비공개"가 아니라 "비워 두면 줄이 없다"
+    // 샘플은 공개할 내 작품이 없다 — 엔딩 문구 칸은 "비공개"가 아니라 "샘플이라 넣을 작품 페이지가 없다", 설명서 링크 단추는 꺼진다 (템플릿 통합 C · TPL04b)
     const words = p.locator('[data-testid="mi-words"]');
     if ((await words.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded')) !== 'true') await words.locator('[data-testid="mi-words-toggle"]').click();
-    const ct = words.getByTestId('mi-closing-toggle'); if ((await ct.getAttribute('aria-expanded')) !== 'true') await ct.click();
-    expect((await p.getByTestId('mi-closing-msg').innerText()) === 'Left empty, the ending has no closing line.', `the sample closing line message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    expect((await p.getByTestId('mi-closing-msg').innerText()) === 'This is a sample model, so there is no work page of yours to link. Type your own words instead.', `the sample closing line message: ${await p.getByTestId('mi-closing-msg').innerText()}`);
+    expect(await p.getByTestId('mi-closing-link').isDisabled() && !(await p.getByTestId('mi-closing-switch').isChecked()), 'a sample work: the link button is on, or the closing line switch is on with nothing to show');
     await shot(p, 'preview-9x16');
     await axe(p, 'dark quick sample credit 9:16');
 

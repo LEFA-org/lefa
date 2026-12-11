@@ -89,11 +89,8 @@ export default {
     const scrubTo = (n) => p.evaluate((v) => { const s = document.querySelector('.lf-mq-transport__scrub'); if (s) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, String(v)); s.dispatchEvent(new Event('input', { bubbles: true })); } }, n);
     await scrubTo(0);
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
-    // 설계 ED18: Closing line 줄은 설명서 홍보가 아닌 템플릿에서 접혀 있다 (비었을 때 보이는 것 "Work address"/"Nothing shown"을 머리글에 보이고, 눌러 펼친다)
-    const ctoggle = words(p).getByTestId('mi-closing-toggle');
-    expect(await ctoggle.getAttribute('aria-expanded') === 'false' && await words(p).getByTestId('mi-closing-line').count() === 0, 'the Closing line row is not collapsed by default in Hero Reveal');
-    expect(['Work address', 'Nothing shown'].includes(await words(p).getByTestId('mi-closing-count').innerText()), `the collapsed Closing line row reads ${await words(p).getByTestId('mi-closing-count').innerText()}`);
-    await ctoggle.click();
+    // 템플릿 통합 C (TPL04): Closing line은 어느 템플릿에서나 Words 목록의 보통 글 항목 — 접히지 않고 카운터 "0 / 80"
+    expect(await words(p).getByTestId('mi-closing-count').innerText() === '0 / 80', `the empty Closing line counter reads ${await words(p).getByTestId('mi-closing-count').innerText()}`);
     const closing = words(p).getByTestId('mi-closing-line');
     expect(await closing.isVisible(), 'the Words group has no Closing line box');
     expect((await words(p).innerText()).toLowerCase().includes('closing line'), 'the Closing line label is missing');
@@ -216,8 +213,7 @@ export default {
     await wsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await wsheet.getByRole('textbox', { name: 'Work name' }).fill(`Phone Name ${RUN}`);
     for (const h of await wsheet.getByRole('textbox').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid') || e.getAttribute('aria-label'), e.getBoundingClientRect().height]))) expect(h[1] >= 44, `the ${h[0]} box is ${h[1]}px tall on the phone`);
-    expect(await wsheet.getByTestId('mi-closing-toggle').count() === 1 && (await wsheet.getByTestId('mi-closing-toggle').boundingBox()).height >= 44, 'the phone Words sheet has no 44px Closing line header');
-    await wsheet.getByTestId('mi-closing-toggle').click();
+    expect((await wsheet.locator('.lf-mi-closing__head .ult-choice').boundingBox()).height >= 44, 'the phone Words sheet has no 44px Closing line switch');
     expect(await wsheet.getByTestId('mi-closing-line').count() === 1 && (await wsheet.getByTestId('mi-closing-line').boundingBox()).height >= 44, 'the phone Words sheet has no Closing line box');
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     await axe(m, 'phone make-it-yours · words sheet');
@@ -246,7 +242,7 @@ export default {
     await lsheet.getByRole('button', { name: 'Done' }).click(); await lsheet.waitFor({ state: 'detached' });
     await phone.close();
 
-    // 11b. 설명서 홍보 템플릿(Instructions Promo Light)은 Words를 펼친 채 열리고(엔딩 문구 칸이 바로 보인다), 쓴 문구는 템플릿을 바꿔도 남아 새 엔딩에 보인다
+    // 11b. 설명서 홍보 템플릿(Instructions Promo)은 Words를 펼친 채 열리고(엔딩 문구 칸이 바로 보인다), 쓴 문구는 템플릿을 바꿔도 남아 새 엔딩에 보인다
     // 다른 템플릿에서 펼쳐 둔 묶음(Look)이 이미 기억돼 있어도 이 템플릿은 처음 열리는 것이라 Words가 펼쳐진다 (기억은 템플릿마다)
     await p.evaluate(() => { localStorage.setItem('lefa-makeit-open', 'look'); localStorage.setItem('lefa-makeit-open:hero-reveal', 'look'); });
     await p.goto(`${base}/tools/media/templates/instructions-promo-light`);
@@ -263,7 +259,7 @@ export default {
     await h1(p).filter({ hasText: promoTitle }).waitFor({ timeout: 15000 });
     await preview(p).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
-    expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') === 'true', 'Words is not open by default in Instructions Promo Light');
+    expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') === 'true', 'Words is not open by default in Instructions Promo');
     const promoClosing = group(p, 'words').getByTestId('mi-closing-line');
     await promoClosing.waitFor(); // 설명서 홍보는 Closing line 줄도 펼쳐진 채 열린다 (설계 ED19)
     await promoClosing.fill(`Where to get it ${RUN}`);
