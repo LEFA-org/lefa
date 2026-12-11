@@ -79,7 +79,7 @@ export default {
       await a.getByRole('link', { name: 'See all templates' }).click(); await a.waitForURL(/\/tools\/media\/templates$/);
       expect(await heading(a, 'Pick a place to start'), `the templates headline is “${await h1(a)}”`);
       const cards = a.getByTestId('media-templates').locator('article');
-      expect(await cards.count() === 6, `${await cards.count()} template cards`); // 템플릿 통합 A: 기본 2종 + 디렉터 레시피 4종
+      expect(await cards.count() === 4, `${await cards.count()} template cards`); // 템플릿 통합 A · B: 기본 2종 + 디렉터 레시피 2종(모델 투어 · 조립 미리보기)
       const filters = a.getByRole('navigation', { name: 'Filter by purpose' });
       expect(await filters.getByRole('link', { name: 'All', exact: true }).getAttribute('aria-current') === 'true', 'All is not marked');
       await filters.getByRole('link', { name: 'Build', exact: true }).click(); await a.waitForURL(/purpose=build/);
@@ -89,7 +89,7 @@ export default {
       // 'Technical' 칩은 없다 (그 목적의 템플릿을 지웠다)
       expect(await filters.getByRole('link', { name: 'Technical', exact: true }).count() === 0, 'the Technical chip is still there');
       await filters.getByRole('link', { name: 'All', exact: true }).click(); await a.waitForURL(/\/templates$/);
-      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 6);
+      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 4);
       const use = await href(a.getByRole('link', { name: 'Use template: Instructions Promo Light' }));
       expect(use === `/signup?next=${encodeURIComponent('/studio/media/new?template=instructions-promo-light')}`, `Use template goes to ${use}`);
       // 주소로 바로 열어도 필터가 걸려 있다 (서버가 그린 첫 화면)
