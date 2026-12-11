@@ -109,7 +109,7 @@ export default {
 
     // 5. 템플릿 바꾸기: 새 템플릿의 제목이 옮긴 자리를 이어받는다
     await p.getByTestId('tpl-card-hero-reveal').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Hero Reveal' }).waitFor();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Model Tour' }).waitFor();
     await saved(p); await loaded(p); await toTitle(p);
     expect((await centre(p)).y > sb, `after a template switch the title went back inside the safe zone (${(await centre(p)).y.toFixed(3)})`);
 

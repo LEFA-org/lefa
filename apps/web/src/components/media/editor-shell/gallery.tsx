@@ -14,9 +14,7 @@ import '@/styles/media-d5-gallery.css';
 const DESCS: Record<MediaTemplateSlug, string> = {
   'cinematic-reveal': 'Open, build, reveal.',
   'instructions-promo-light': 'Your cover, the facts, and where to get it.',
-  'hero-reveal': 'The model up front, two details, then the back.',
-  'detail-shorts': 'Three close-ups, then the whole model.',
-  'gallery-walk': 'A walk around the model, from front to far side.',
+  'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
 };
 

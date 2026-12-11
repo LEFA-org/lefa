@@ -13,7 +13,7 @@ export const PURPOSE_NAME: Record<MediaTemplatePurpose, string> = { showcase: 'S
 const LOOK: Record<string, string> = {
   'cinematic-reveal': 'studio-dark', 'instructions-promo-light': 'warm-paper',
   // 디렉터 레시피: 같은 배경의 그림을 쓴다 (영상 연출 3.2 — 새 그림은 만들지 않았다)
-  'hero-reveal': 'studio-dark', 'detail-shorts': 'studio-dark', 'gallery-walk': 'studio-light', 'assembly-preview': 'studio-light',
+  'hero-reveal': 'studio-dark', 'assembly-preview': 'studio-light',
 };
 export const previewOf = (slug: string, shape: 'card' | 'tall') => (LOOK[slug] ? `/media-lab/${LOOK[slug]}-${shape === 'card' ? '4x5' : '9x16'}.webp` : null);
 /** 그림 속 모델의 출처 (CC BY 2.0은 출처를 밝혀야 한다) */

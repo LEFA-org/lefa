@@ -1,9 +1,9 @@
-// Media Lab Quick "Camera" (편집기 D10 · CAM01~07 · CAMM01~04, MEDIA_LAB_V2 — "Camera path" D9를 바꿨다): 내 작품(E2E Car) → Hero Reveal → Template 모드 › Details › Camera.
+// Media Lab Quick "Camera" (편집기 D10 · CAM01~07 · CAMM01~04, MEDIA_LAB_V2 — "Camera path" D9를 바꿨다): 내 작품(E2E Car) → Model Tour(옛 Hero Reveal) → Template 모드 › Details › Camera.
 // Auto(배지 · 컷 그림 줄 · 시작/끝 시점 그림 · 미리보기 "Camera: Auto" · 끌기 안내) → 시작 시점 그림을 눌러 편집 칸(오른쪽 칸 전체) → 숫자로 방향(첫 프레임 카메라가 실제로 돈다) →
 // 미리보기 끌기 = 되돌리기 한 단계 → Large · Fill the frame(점유율 문장) → 끝 시점 · 디테일 확대 → 너무 가까이(모델 안) = "Needs a look"(그 컷은 Auto) → Fit model →
 // Reset to auto(카메라가 처음 그대로) → 편집 아닐 때 미리보기를 끌면 재생 위치 쪽 시점(뒤 절반 = 끝)으로 편집 시작, 글자 위를 끌면 글자가 움직인다 →
 // Open in Fine-tune에서 카메라 키프레임 → Template은 "Keyframes"(잠금) → Use Quick camera. axe(다크 · 라이트 쿠키), 폰 390px(Format 시트 → Edit camera, 44px · 가로 넘침 없음),
-// 컷 구조가 다른 템플릿으로 바꾸면 Auto로 돌아가고 알림이 말한다. 끝나면 프로젝트를 지운다.
+// 끝 디테일을 Tour에서 다른 클로즈업으로 바꾸면 Needs a look, 컷 구조가 바뀌면(클로즈업으로 시작) Auto로 돌아간다. 끝나면 프로젝트를 지운다.
 import { AxeBuilder } from '@axe-core/playwright';
 
 const RUN = Date.now().toString(36);
@@ -38,7 +38,7 @@ export default {
     const noTour = async (page) => { const skip = page.getByRole('button', { name: 'Skip tour' }); if (await skip.isVisible().catch(() => false)) await skip.click(); };
     const modelReady = (page) => page.waitForFunction(() => !!document.querySelector('[data-testid="quick-preview"]') && !document.querySelector('.lf-mq-preview__cover'), null, { timeout: 90000 });
 
-    // 1. 내 작품으로 새 프로젝트 (Source → Setup → 편집기) → Hero Reveal (디테일 둘) → Details
+    // 1. 내 작품으로 새 프로젝트 (Source → Setup → 편집기) → Model Tour (클로즈업 둘) → Details
     await p.goto(`${base}/studio/media/new`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
@@ -58,7 +58,7 @@ export default {
     await modelReady(p);
     const card = p.getByTestId('tpl-card-hero-reveal');
     if ((await card.getAttribute('aria-checked')) !== 'true') {
-      await card.click(); await p.locator('.ult-toast').filter({ hasText: 'Template changed to Hero Reveal' }).waitFor({ timeout: 60000 });
+      await card.click(); await p.locator('.ult-toast').filter({ hasText: 'Template changed to Model Tour' }).waitFor({ timeout: 60000 });
       await p.locator('.ult-toast').getByRole('button', { name: 'Close' }).first().click().catch(() => undefined);
       await saved(p);
     }
@@ -66,7 +66,7 @@ export default {
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
     await panel(p).and(p.locator('[data-state="auto"]')).waitFor({ timeout: 30000 });
 
-    // 2. Auto (CAM01): 배지 · 컷 그림 줄(장면 수만큼) · 시작/끝 시점이 Auto · 흐린 Reset · 미리보기 칩과 끌기 안내 · Details 안 디테일 칸 아래 · 정면 위
+    // 2. Auto (CAM01): 배지 · 컷 그림 줄(장면 수만큼) · 시작/끝 시점이 Auto · 흐린 Reset · 미리보기 칩과 끌기 안내 · Details 안 정면 위 (디테일 칸은 Tour 묶음으로 옮겼다 — 템플릿 통합 B)
     expect((await badge(p).innerText()).trim() === 'Auto', `the badge: ${await badge(p).innerText()}`);
     const cuts = panel(p).getByRole('group', { name: 'Cut to place the camera for' }).getByRole('button');
     expect(await cuts.count() === 6, `cut thumbnails: ${await cuts.count()}`);
@@ -75,8 +75,9 @@ export default {
     expect(await panel(p).getByTestId('camera-reset').isDisabled(), 'Reset to auto is not dimmed while Auto');
     const yOf = async (loc) => (await loc.boundingBox())?.y ?? -1;
     const details = p.getByTestId('mi-details');
-    const ys = [await yOf(details.getByTestId('detail-spots').first()), await yOf(panel(p)), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
-    expect(ys[0] >= 0 && ys[0] < ys[1] && ys[1] < ys[2], `Camera is not between Detail spots and Front: ${ys}`);
+    const ys = [await yOf(p.getByTestId('mi-tour')), await yOf(panel(p)), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
+    expect(ys[0] >= 0 && ys[0] < ys[1] && ys[1] < ys[2], `Camera is not below the Tour group and above Front: ${ys}`);
+    expect(await details.getByTestId('detail-spots').count() === 0, 'Details still has the old Detail spots row');
     await cuts.first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
     const guide = p.getByTestId('camera-guide');
@@ -191,15 +192,21 @@ export default {
     await axe(p, 'dark camera · needs a look');
     await shot(p, 'needs-a-look');
     await panel(p).getByTestId('camera-fit').click(); await saved(p);
-    // 끝 시점이 고른 디테일 칸을 끄면 Needs a look (그 컷은 Auto) → "Turn … on"으로 돌아온다
+    // 끝 시점이 고른 디테일을 Tour에서 다른 클로즈업으로 바꾸면 Needs a look (그 컷은 Auto) → 되돌리면 돌아온다 (템플릿 통합 B — 디테일 칸은 Tour 묶음)
+    await p.getByTestId('mi-tour-toggle').click();
+    const row = p.getByTestId('tour-body').locator('.lf-tr-slot').filter({ hasText: spotName });
+    await row.getByTestId('tour-change').click();
+    const picker = p.getByRole('dialog', { name: /^Close-up \d$/ });
+    await picker.getByTestId('tour-candidate').and(p.locator(':not([disabled]):not([aria-pressed="true"])')).first().click();
+    await picker.waitFor({ state: 'hidden' }); await saved(p);
+    await p.getByTestId('mi-details-toggle').click();
     await cuts.first().click();
-    const spotIndex = await details.getByTestId('detail-spots').first().getByRole('switch').evaluateAll((els, name) => els.findIndex((e) => (e.closest('li, label, div')?.textContent ?? '').includes(name)), spotName);
-    await details.getByTestId('detail-spots').first().getByRole('switch').nth(Math.max(0, spotIndex)).click({ force: true }); await saved(p);
-    expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the end detail turned off: ${await badge(p).innerText()}`);
-    expect((await panel(p).getByTestId('camera-note').innerText()).includes('is turned off in Detail spots'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
-    await axe(p, 'dark camera · spot off');
+    expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the end detail swapped away: ${await badge(p).innerText()}`);
+    expect((await panel(p).getByTestId('camera-note').innerText()).includes('isn’t in the tour anymore'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
+    await axe(p, 'dark camera · spot gone');
     await shot(p, 'spot-off');
-    await panel(p).getByTestId('camera-spot-on').click(); await saved(p);
+    await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await saved(p);
+    await cuts.first().click();
     expect((await badge(p).innerText()).trim() === 'Custom', `the badge after fixing: ${await badge(p).innerText()}`);
     expect(await cuts.first().getAttribute('data-mark') === 'set', 'cut 1 has no dot');
     expect((await panel(p).getByTestId('camera-note').innerText()).includes('You placed both views'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
@@ -312,17 +319,17 @@ export default {
     await m.getByRole('dialog', { name: 'Format' }).getByTestId('camera').waitFor();
     await phone.close();
 
-    // 12. 템플릿 바꾸기: 컷 구조가 다른 Detail Shorts로 → Auto로, 알림이 말한다
+    // 12. 컷 구조 바꾸기: Tour의 "Start with a close-up"(예전 Detail Shorts 자리) → 사람이 고른 카메라는 Auto로
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await noTour(p); await modelReady(p);
     if ((await p.getByTestId('mi-details-toggle').getAttribute('aria-expanded')) !== 'true') await p.getByTestId('mi-details-toggle').click();
     await panel(p).waitFor({ timeout: 30000 });
     await cuts.first().click();
     await panel(p).and(p.locator('[data-cut-state="custom"]')).waitFor({ timeout: 30000 });
-    await p.getByTestId('tpl-card-detail-shorts').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' });
-    await toast.waitFor();
-    expect((await toast.innerText()).includes('your camera paths (back to Auto)'), `the switch toast: ${await toast.innerText()}`);
+    await p.getByTestId('mi-tour-toggle').click();
+    await p.getByTestId('tour-first').click({ force: true });
+    await p.locator('.ult-toast').filter({ hasText: 'The tour starts with a close-up' }).waitFor();
     await saved(p);
+    await p.getByTestId('mi-details-toggle').click();
     await panel(p).and(p.locator('[data-state="auto"]')).waitFor();
 
     // 13. 정리

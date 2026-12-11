@@ -9,8 +9,9 @@ const NAMES = ['Cinematic Showcase', 'Instructions Promo Light'];
 const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates/cinematic-reveal'];
 // 템플릿 여섯 개의 한국어 · 일본어 이름 (목록 순서 — 쇼케이스, 디렉터 셋, 설명서 홍보, 조립 미리보기)
 const LOCAL_NAMES = {
-  ko: ['시네마틱 쇼케이스', '주인공 등장', '디테일 쇼츠', '갤러리 둘러보기', '간단 설명서 홍보', '조립 미리보기'],
-  ja: ['シネマティックショーケース', '主役のお披露目', 'ディテール・ショート', 'ギャラリー巡り', 'シンプル説明書PR', '組み立てプレビュー'],
+  // 템플릿 통합 B: Hero Reveal · Detail Shorts · Gallery Walk = 모델 투어
+  ko: ['시네마틱 쇼케이스', '모델 투어', '간단 설명서 홍보', '조립 미리보기'],
+  ja: ['シネマティックショーケース', 'モデルツアー', 'シンプル説明書PR', '組み立てプレビュー'],
 };
 const TRADEMARK = {
   en: 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.',
@@ -128,7 +129,12 @@ export default {
         await a.goto(`${base}/tools/media/templates/${old}`); await a.waitForURL(/\/templates\/cinematic-reveal$/);
         expect(await heading(a, 'Cinematic Showcase'), `the old ${old} address shows “${await h1(a)}”`);
       }
-      expect(!(await sitemap(a)).includes('/tools/media/templates/satisfying-build'), 'the sitemap still lists a retired template');
+      // 템플릿 통합 B: Detail Shorts · Gallery Walk의 옛 주소는 모델 투어로
+      for (const old of ['detail-shorts', 'gallery-walk']) {
+        const hop = await a.request.get(`${base}/tools/media/templates/${old}`, { maxRedirects: 0 });
+        expect(hop.status() === 301 && /\/tools\/media\/templates\/hero-reveal$/.test(hop.headers().location ?? ''), `the old ${old} address answered ${hop.status()} → ${hop.headers().location}`);
+      }
+      for (const old of ['satisfying-build', 'detail-shorts', 'gallery-walk']) expect(!(await sitemap(a)).includes(`/tools/media/templates/${old}`), `the sitemap still lists the retired ${old}`);
       const xml = await sitemap(a);
       for (const p of ['/tools/media', '/tools/media/templates', ...SLUGS.map((s) => `/tools/media/templates/${s}`)]) expect(xml.includes(`<loc>${origin}${p}</loc>`), `the sitemap misses ${p}`);
       expect(!errors.length, `page errors: ${errors.join(' | ')}`);
@@ -160,7 +166,7 @@ export default {
       expect(JSON.stringify(shownNames.map((n) => n.trim())) === JSON.stringify(LOCAL_NAMES[lang]), `${lang} template names: ${shownNames.join(', ')}`);
       expect(await trademark(x, lang), `${lang} templates page has no translated trademark line`);
       await x.goto(`${base}/tools/media/templates/hero-reveal`, { waitUntil: 'networkidle' });
-      expect(await h1(x) === LOCAL_NAMES[lang][1], `${lang} Hero Reveal headline is “${await h1(x)}”`);
+      expect(await h1(x) === LOCAL_NAMES[lang][1], `${lang} Model Tour headline is “${await h1(x)}”`);
       expect(await trademark(x, lang), `${lang} template page has no translated trademark line`);
       await x.goto(`${base}/tools/media`, { waitUntil: 'networkidle' });
       for (const n of LOCAL_NAMES[lang]) expect(await x.getByRole('heading', { name: n, exact: true }).count() === 1, `${lang} intro has no ${n} card`);

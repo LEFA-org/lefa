@@ -172,8 +172,9 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
       : err === 'off-frame' && !errView ? t('Between your start and end views the model leaves the frame, so this cut uses Auto for now. Change one of the views, or press Reset to auto.')
       : err === 'inside-model' ? t('At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.')
       : err === 'off-frame' ? t('From here the model would leave the frame, so this cut uses Auto for now. Press Fit model to bring it back.')
-        : err === 'spot-off' ? t('{name} is turned off in Detail spots, so this cut uses Auto for now. Turn it on, or pick another detail.', { name: spotName })
-          : t('{name} isn’t in Detail spots anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName })}</>;
+        // 디테일 칸은 모델 투어의 Tour 묶음 (템플릿 통합 B — 클로즈업 수를 줄이면 그 칸이 빠진다)
+        : err === 'spot-off' ? t('{name} isn’t a close-up right now, so this cut uses Auto for now. Add a close-up in Tour, or pick another detail.', { name: spotName })
+          : t('{name} isn’t in the tour anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName })}</>;
   else if (st.start.custom && st.end.custom) note = <><Route2 />{t('You placed both views. The camera glides from the start view to the end view.')}</>;
   else if (st.start.custom) note = <><Route2 />{t('You placed the start view. The end follows Auto until you change it.')}</>;
   else if (st.end.custom) note = <><Route2 />{t('You placed the end view. The start follows Auto until you change it.')}</>;

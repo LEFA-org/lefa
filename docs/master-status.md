@@ -352,6 +352,16 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 옛 프로젝트 안내 | Done | 지운 템플릿으로 만든 프로젝트를 열면 모델 카드 아래 한 번 (`users.dismissed_hints`의 `media_template_moved`) |
 | 남은 것 | 안 함 | B 모델 투어(Hero Reveal · Detail Shorts · Gallery Walk 합치기) · C 설명서 링크 · D 새 템플릿(Turntable Loop · Inside Look · Parts Fly-In) · 정리 슬라이스 |
 
+## Media Lab 템플릿 통합 B (2026-12-11) — 브랜치 `media-tour` (계획 §3-2 · §6, Figma D11 TPL03 · TPL03b · TPLM02)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 모델 투어 | Done | Hero Reveal + Detail Shorts + Gallery Walk = Model Tour (slug `hero-reveal` 그대로). 배치는 모델로 고른다 — Compact(영웅 · 실루엣 · 클로즈업 · 반대쪽 · 엔딩) · Walk(실루엣 · 정면과 크기 · 클로즈업 · 반대면 · 넓게 · 엔딩, 발자국 ≥ 높이 · 500개 이상 — `TOUR_CONFIG` TBD). Compact 둘 = 예전 Hero Reveal, Walk 둘 = 예전 Gallery Walk 그대로 |
+| Tour 묶음 | Done | Make it yours 맨 위 (폰은 Template 화면의 Tour 줄 → 시트): Layout Auto · Compact · Walk, Close-ups 1~3(후보 수 · 영상 길이까지 — 10초는 글자 컷이 2초를 받도록 줄인다), 칸마다 썸네일 · 이름 · 부품 수 · auto/yours · Change(고르기 창: 썸네일 격자, 다른 칸이 쓴 것은 흐리게, Use the auto pick), Start with a close-up, Reset to auto. 고른 것은 예전 그대로 `direction.poi`, 고른 배치만 선택 필드 `direction.tourLayout`. 줄이기는 그 장면만 끈다(카메라 편집은 그대로), 배치 · 첫 컷 · 늘리기는 같은 템플릿으로 다시 만든다(글자 · 음악 · 스타일 · 정면 · 길이 그대로). Details의 "Detail spots" 줄은 Tour로 옮겼다 |
+| 옛 프로젝트 | Done | 별칭 detail-shorts · gallery-walk → hero-reveal. 저장된 장면 그대로 모델 투어로 열리고 안내 한 번(옛 이름), 저장하면 열이 `hero_reveal`로, 옛 주소 `/tools/media/templates/detail-shorts`는 301. 옛 레시피는 글자를 알아보는 데만 남아 템플릿을 바꿔도 제목이 둘이 되지 않는다. 마이그레이션 · 판 올림 없음 |
+| 테스트 | Done | `media-tour2.test.ts`(18) · `media-tour2.int.test.ts`(3), E2E 144-model-tour + 99 · 112 · 113 · 116 · 141 · 142 · 143 · 66 · 85 갱신 |
+| 남은 것 | 안 함 | Pace(TPL03에 없어 뺐다) · "고른 서브모델만 보이기"(숨김)는 하지 않음(클로즈업할 곳 고르기만) · 쓰지 않게 된 `quick/DetailSpots.tsx` 정리 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

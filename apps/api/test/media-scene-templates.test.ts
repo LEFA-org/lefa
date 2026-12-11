@@ -6,12 +6,11 @@ import {
 } from '../src/lib/media-scene';
 
 describe('media-scene templates', () => {
-  it('lists the templates in the gallery order (template merge A) and the four director recipes as plain JSON data', () => {
+  it('lists the templates in the gallery order (template merge A · B — TPL01) and the two director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.map((t) => [t.slug, t.name])).toEqual([
-      ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Hero Reveal'], ['detail-shorts', 'Detail Shorts'], ['gallery-walk', 'Gallery Walk'],
-      ['instructions-promo-light', 'Instructions Promo Light'], ['assembly-preview', 'Assembly Preview'],
+      ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['instructions-promo-light', 'Instructions Promo Light'], ['assembly-preview', 'Assembly Preview'],
     ]);
-    expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['detail-shorts', 15], ['gallery-walk', 25], ['assembly-preview', 22]]);
+    expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
     expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);
     for (const t of MEDIA_TEMPLATES) {

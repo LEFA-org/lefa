@@ -1,0 +1,58 @@
+/* Media Lab 템플릿 통합 B (설계 D11 TPL03 · TPL03b · TPLM02): 모델 투어 Tour 묶음 · 클로즈업 고르기. tour-section.tsx가 불러온다.
+   모서리 12 · 간격 4의 배수 · 폰(시트)은 누르는 것 44px 이상 */
+.lf-tr { display: flex; flex-direction: column; gap: 12px; }
+.lf-tr-sec { display: flex; flex-direction: column; gap: 10px; }
+.lf-tr-sec[aria-disabled] .lf-tr-cap { opacity: 0.6; }
+.lf-tr-hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--ed-line, var(--color-border-subtle)); }
+.lf-tr-cap, .lf-tr-info { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.lf-tr-cap > svg, .lf-tr-info > svg, .lf-tr-info > .ult-spinner { flex: none; margin-top: 1px; }
+.lf-tr-info { font-size: 13px; line-height: 18px; }
+.lf-tr-none { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--ed-surface-2, var(--color-bg-surface-2)); }
+
+/* 배지: Auto · Set by you */
+.lf-tr-mark { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; background: var(--ed-surface-2, var(--color-bg-surface-2));
+  color: var(--color-text-secondary); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.lf-tr-mark[data-set] { background: var(--color-bg-info-subtle, var(--ed-surface-2, var(--color-bg-surface-2))); color: var(--color-text-info, var(--color-text-primary)); }
+
+/* Close-ups 스테퍼 */
+.lf-tr-step { display: inline-flex; align-items: center; gap: 8px; }
+.lf-tr-step__n { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* 칸 목록 */
+.lf-tr-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-tr-slot { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 8px 8px 10px; border: 1px solid var(--ed-line, var(--color-border-subtle)); border-radius: 12px; }
+.lf-tr-slot__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lf-tr-slot .ult-button { flex: none; }
+.lf-tr-num { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; background: var(--color-text-primary); color: var(--color-bg-canvas);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-tr-thumb { display: block; flex: none; overflow: hidden; border-radius: 8px; background: var(--ed-surface-2, var(--color-bg-surface-2)); }
+.lf-tr-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lf-tr-thumb--row { width: 40px; height: 40px; }
+.lf-tr-thumb--card { width: 100%; aspect-ratio: 16 / 10; }
+.lf-tr-first .ult-choice { min-height: 32px; }
+.lf-tr-first__why { margin-top: -8px; }
+
+/* 불러오는 중 */
+.lf-tr-loading { display: flex; flex-direction: column; gap: 8px; }
+.lf-tr-skel { display: block; height: 56px; border-radius: 12px; background: var(--ed-surface-2, var(--color-bg-surface-2)); }
+
+/* 고르기 창: 데스크톱은 오른쪽 칸 옆에 붙은 팝오버처럼, 폰은 바닥 시트 (media-quick .lf-mq-sheet) */
+.lf-tr-pick__body { display: flex; flex-direction: column; gap: 12px; }
+.lf-tr-pick__body > .ult-button { align-self: flex-start; }
+.lf-tr-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-height: min(56vh, 460px); overflow-y: auto; }
+.lf-tr-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 6px 6px 8px; border: 1px solid var(--ed-line, var(--color-border-subtle));
+  border-radius: 12px; background: var(--color-bg-surface-1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-tr-card > b { max-width: 100%; margin-top: 4px; font-size: 14px; line-height: 20px; }
+.lf-tr-card:hover:not(:disabled) { border-color: var(--color-border-hover); }
+.lf-tr-card:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-tr-card[aria-pressed="true"] { border-color: var(--color-text-primary); box-shadow: 0 0 0 1px var(--color-text-primary); }
+.lf-tr-card:disabled { cursor: default; opacity: 0.55; }
+.lf-tr-card__num { position: absolute; top: 10px; left: 10px; }
+@media (min-width: 761px) {
+  .ult-dialog-overlay:has(> .lf-tr-pick) { justify-content: flex-end; align-items: flex-start; padding: 72px 376px 16px 16px; }
+  .lf-tr-pick { width: min(360px, 100%); }
+}
+@media (max-width: 760px) {
+  .lf-tr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; }
+  .lf-mq-sheet .lf-tr-slot .ult-button, .lf-mq-sheet .lf-tr-step .ult-icon-button { min-height: 44px; min-width: 44px; }
+}

@@ -288,7 +288,7 @@ export function audit(s: any, c: Ctx, o: { notes?: string[]; requestedS?: number
     if (!c.kind.hasModel && !c.kind.photos && !c.kind.videos && !notes.includes('no-media-yet')) f('note-missing', 'BUG', 'no-media-yet');
     if (c.kind.hasModel && !c.kind.steps && M.ASSEMBLY_SCENE[c.template] !== undefined && !notes.some((x) => x === 'exterior-instead-of-build' || x === 'visual-only-assembly')) f('note-missing', 'BUG', 'exterior-instead-of-build');
     if (c.kind.hasModel && c.template === 'assembly-preview' && !c.kind.steps && !notes.includes('build-steps-needed')) f('note-missing', 'BUG', 'build-steps-needed');
-    if (tpl?.director && c.kind.hasModel && !s.scenes.some((x: any) => x.cameraTrack.preset === 'focus') && ['hero-reveal', 'detail-shorts', 'gallery-walk'].includes(s.templateSlug) && !notes.includes('no-detail-spots')) f('note-missing', 'BUG', 'no-detail-spots');
+    if (tpl?.director && c.kind.hasModel && !s.scenes.some((x: any) => x.cameraTrack.preset === 'focus') && s.templateSlug === 'hero-reveal' && !notes.includes('no-detail-spots')) f('note-missing', 'BUG', 'no-detail-spots');
   }
 }
 const modelIdOf = (s: any): string | null => s.assets.find((a: any) => a.kind === 'model')?.id ?? null;

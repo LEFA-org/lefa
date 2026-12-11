@@ -2,7 +2,7 @@
 // 접히는 묶음 (템플릿 고유 묶음 — 쇼케이스는 Build — 가 맨 위, 그 아래 Words · Look · Sound · Format · Details) + 위의 모델 카드(+ 옛 프로젝트 안내) + 아래 Fine-tune 단추.
 // 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
 // 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setBuildFirst.
-import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Layers, Music, Palette, RectangleHorizontal, Stamp, Type } from 'lucide-react';
+import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
@@ -10,7 +10,8 @@ import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { CameraEditor } from '@/components/media/quick/CameraView';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
-import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker, Spots } from './template-parts';
+import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker } from './template-parts';
+import { TourBody, hasTourGroup, tourSummary } from './tour-section';
 import { MovedNote } from './moved-note';
 import { BuildSection } from './build-section';
 import { BrandApply } from '@/components/media/BrandApply';
@@ -21,7 +22,7 @@ import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
-import { addElement, buildFirstOf, detailSlots, findTemplate, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
+import { addElement, buildFirstOf, findTemplate, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
 import { assemblyRegion, canSetBuildFirst } from '@api/lib/media-scene/visual-build';
 import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
@@ -36,8 +37,8 @@ import '@/styles/media-tplmerge.css';
 const SWATCHES: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sky', 'sunny', 'transparent'];
 const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Parts count', dimensions: 'Size' };
 
-/** Template 모드의 묶음. id는 localStorage의 기억 값이기도 하다. build = 쇼케이스 고유 묶음 (조립 장면이 있고 3D 모델이 있을 때만 — 맨 위) */
-const GROUPS = ['build', 'words', 'look', 'sound', 'format', 'details'] as const;
+/** Template 모드의 묶음. id는 localStorage의 기억 값이기도 하다. 템플릿 고유 묶음이 맨 위: build = 쇼케이스 (조립 장면이 있고 3D 모델이 있을 때만), tour = 모델 투어 (템플릿 통합 B) */
+const GROUPS = ['build', 'tour', 'words', 'look', 'sound', 'format', 'details'] as const;
 type GroupId = (typeof GROUPS)[number];
 const OPEN_KEY = 'lefa-makeit-open';
 /** 템플릿마다 따로 기억한다 — 다른 템플릿에서 펼친 것이 이 템플릿의 처음 펼침(DEFAULT_OPEN)을 가리지 않게 */
@@ -51,7 +52,7 @@ function rememberOpen(slug: string | null, id: GroupId | null) {
   try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
 /** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words, 쇼케이스는 "Build the model first"가 보이게 Build (기억한 것이 먼저) */
-const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build' };
+const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour' };
 /** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
 const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 
@@ -59,7 +60,7 @@ const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 export function MakeItYours({ sh }: { sh: Shell }) {
   const { t, setMode } = sh;
   const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
-  const groups = GROUPS.filter((id) => id !== 'build' || hasBuildGroup(sh));
+  const groups = GROUPS.filter((id) => (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   // 카메라 시점 편집 (D10 CAM02 · CAM03): 오른쪽 칸 전체가 Camera 편집 칸 (‹ 뒤로 · Done) — 스크롤 없이 컨트롤이 다 보이게
   if (sh.camEdit && sh.bounds) {
@@ -108,8 +109,8 @@ function ModelCard() {
 /** 접히는 묶음 하나. 닫혀 있으면 머리글(누르는 단추)에 지금 값 한 줄, 펼치면 내용 */
 function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boolean; onToggle: () => void }) {
   const { t } = sh;
-  const title = { build: t('Build'), words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
-  const ICON = { build: <Hammer size={20} />, words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
+  const title = { build: t('Build'), tour: t('Tour'), words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
+  const ICON = { build: <Hammer size={20} />, tour: <Route size={20} />, words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
   const summary = groupSummary[id](sh);
   const bodyId = `mi-${id}-body`;
   return (
@@ -132,6 +133,8 @@ type MiBody = (sh: Shell, id: string) => ReactNode;
 const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
   /** TPL01: "Build first · 20 s" · 끈 것은 "Quick cuts · 20 s" */
   build: ({ t, s }) => `${buildFirstOf(s) ? t('Build first') : t('Quick cuts')} · ${t('{n} s', { n: lengthSeconds(s) })}`,
+  /** TPL03: "Walk · 2 close-ups" */
+  tour: (sh) => tourSummary(sh),
   /** ED01: "Gingerbread House · Lefa Samples · 1,461 parts" — 켜 둔 정보의 값만 */
   words: ({ t, s, p, bounds }) => {
     const shown = shownBindings(s);
@@ -160,16 +163,13 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
     const len = tpl && tpl.durationS === n ? t('{n} s (template length)', { n }) : t('{n} s', { n });
     return `${s.aspect} · ${len}`;
   },
-  details: ({ t, s }) => {
-    const spots = detailSlots(s).length;
-    const model = s.scenes.some((sc) => sc.kind === 'model');
-    const bits = [spots > 0 ? t('{n} detail spots', { n: spots }) : null, model ? t('front side set') : null].filter((x): x is string => !!x);
-    return bits.join(' · ') || t('Photos, a logo or other details.');
-  },
+  // 디테일 칸은 모델 투어의 Tour 묶음으로 옮겼다 (템플릿 통합 B)
+  details: ({ t, s }) => (s.scenes.some((sc) => sc.kind === 'model') ? t('front side set') : t('Photos, a logo or other details.')),
 };
 
 const groupBody: Record<GroupId, MiBody> = {
   build: (sh) => <BuildBody sh={sh} />,
+  tour: () => <TourBody />,
   words: (sh, id) => <WordsBody sh={sh} id={id} />,
   look: (sh, id) => <LookBody sh={sh} id={id} />,
   sound: (sh, id) => <SoundBody sh={sh} id={id} />,
@@ -351,14 +351,13 @@ function FormatBody({ sh }: { sh: Shell; id?: string }) {
   );
 }
 
-/* ── Details (ED04 · D10 CAM01): 디테일 칸 · 카메라 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고 */
+/* ── Details (ED04 · D10 CAM01): 카메라 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고. 디테일 칸은 모델 투어의 Tour 묶음 (템플릿 통합 B) */
 
 function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   const { t, p } = sh;
   const logo = p.assets.find((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ?? null;
   return (
     <div className="lf-mi-details">
-      <Spots />
       <CameraPathPart />
       <Front compact />
       {/* 쇼케이스는 맨 위 Build 묶음에 있다 (폰은 Make it yours 묶음이 없어 여기 그대로) */}

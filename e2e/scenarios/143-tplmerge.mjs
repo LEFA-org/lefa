@@ -47,11 +47,11 @@ export default {
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await modelReady(p);
 
-    // 2. 목록 (TPL01): 6장 + Blank, 쇼케이스가 골라져 있다
+    // 2. 목록 (TPL01): 4장 + Blank (템플릿 통합 B — Detail Shorts · Gallery Walk는 모델 투어로), 쇼케이스가 골라져 있다
     const gal = p.getByRole('radiogroup', { name: 'Templates' });
     await gal.getByRole('radio', { name: /Cinematic Showcase/ }).waitFor();
     const slugs = await gal.locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
-    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'instructions-promo-light', 'assembly-preview', 'blank']), `the template list: ${slugs.join(', ')}`);
+    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', 'blank']), `the template list: ${slugs.join(', ')}`);
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'Cinematic Showcase is not the chosen card');
     expect((await card(p, 'cinematic-reveal').innerText()).includes('20 s · 3 scenes'), `the Showcase card meta: ${await card(p, 'cinematic-reveal').innerText()}`);
 
@@ -87,12 +87,12 @@ export default {
 
     // 5. 템플릿 바꾸기 토스트 (S0): 이름만 + Undo
     await card(p, 'hero-reveal').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Hero Reveal' }); await toast.waitFor();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Model Tour' }); await toast.waitFor();
     const said = (await toast.innerText()).trim();
     expect(!/Kept|Changed/.test(said) && said.includes('Undo'), `the switch toast: ${said}`);
     await p.waitForTimeout(400);
     await shot(p, 'toast');
-    expect(await p.getByTestId('mi-build').count() === 0, 'Hero Reveal shows the Showcase Build group');
+    expect(await p.getByTestId('mi-build').count() === 0, 'Model Tour shows the Showcase Build group');
     await toast.getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await saved(p);

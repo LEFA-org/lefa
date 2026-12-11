@@ -4,7 +4,7 @@
 //  - 컷마다 목적(intent) 하나 · 카메라 움직임 하나 · 하드 컷. 디테일 컷에는 글자를 올리지 않는다 (문서 2장)
 //  - 조립 소개(C)는 실제 단계가 있을 때만 — 순서를 만들지 않는다. 기능 시연(B)은 관절 데이터가 없어 작품 공개(A)로 대신한다
 //  - 계획은 direction.shots, 고른 디테일은 direction.poi로 스냅샷에 남는다 — 장면은 늘 그렇듯 고칠 수 있고, 디테일 켜기 · 끄기 · 바꾸기는 그 장면만 다시 만든다
-import { CHECK_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG, ENDING_CONFIG } from '../media-direction-config';
+import { CHECK_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG, ENDING_CONFIG, TOUR_CONFIG } from '../media-direction-config';
 import { capMood, protectInfo, protectLast } from './ending';
 import { boundsSphere, cameraAt, cameraPresetKeyframes, length, sub } from './camera';
 import { heroAzimuth, normalizeYaw } from './direction';
@@ -176,6 +176,19 @@ export function pickSpots(facts: Pick<ModelFacts, 'bounds' | 'groups'> | null, n
   return out;
 }
 
+/**
+ * 투어의 클로즈업 n칸 (템플릿 통합 B): keep(지금 고른 것 — 아직 후보이고 겹치지 않는 것만, 순서대로) 뒤를 Auto 고르기(pickSpots)로, 그래도 모자라면 남은 후보를 점수 순으로.
+ * 후보가 모자라면 그만큼만. keep이 없으면 = Auto 고르기 (화면의 "auto" 표시 · "Use the auto pick"의 기준)
+ */
+export function tourSpots(facts: Pick<ModelFacts, 'bounds' | 'groups'> | null, n: number, keep: readonly DirectorSpot[] = []): NonNullable<DirectorSpot>[] {
+  if (!facts) return [];
+  const has = new Set(facts.groups.map((g) => g.key)); const used = new Set<string>(); const out: NonNullable<DirectorSpot>[] = [];
+  const add = (targetIds: readonly string[], name: string | null) => { const k = groupKey(targetIds); if (out.length >= n || used.has(k) || !has.has(k)) return; used.add(k); out.push({ targetIds: [...targetIds], name }); };
+  for (const x of keep) if (x) add(x.targetIds, x.name);
+  for (const g of [...pickSpots(facts, n), ...facts.groups]) add(g.targetIds, g.name);
+  return out;
+}
+
 /** 디테일을 보는 방위각: 모델 가운데에서 묶음 쪽 (밖에서 본다). 묶음이 가운데 가까우면 null (영웅 각도) */
 export function spotYaw(bounds: Bounds, center: Vec3): number | null {
   const mc = boundsSphere(bounds).center; const dx = center[0] - mc[0], dz = center[2] - mc[2];
@@ -239,6 +252,64 @@ export const RECIPES: Record<DirectorRecipe, { seconds: number; beats: Beat[] }>
 /** 디테일이 하나도 없을 때의 리듬: 영웅 → 실루엣 + 제목 → 반대쪽 + 부품 수 → 엔딩 */
 const FALLBACK: Beat[] = RECIPES['hero-reveal'].beats.filter((b) => b.intent !== 'detail');
 
+// ── 모델 투어 (템플릿 통합 B): 예전 Hero Reveal(Compact) · Gallery Walk(Walk) · Detail Shorts("Start with a close-up")를 한 템플릿으로. slug는 hero-reveal 그대로
+/** 배치: compact = 영웅 · 실루엣 · 클로즈업 · 반대쪽 · 엔딩 (작은 모델), walk = 실루엣 · 정면과 크기 · 클로즈업 · 반대면 · 넓게 · 엔딩 (건물 · 디오라마) */
+export const TOUR_LAYOUTS = ['compact', 'walk'] as const;
+export type TourLayout = (typeof TOUR_LAYOUTS)[number];
+/** 투어 만들기 값: layout 없으면 Auto(autoTourLayout), closeUps 없으면 TOUR_CONFIG.closeUps.auto, closeFirst = 첫 컷을 클로즈업 1로 */
+export type TourOptions = { layout?: TourLayout; closeUps?: number; closeFirst?: boolean };
+/** Auto 배치 (TOUR_CONFIG.walk — TBD): 발자국이 가로 · 세로 모두 높이 이상이고 부품이 많으면 Walk. 모델을 모르면 Compact */
+export function autoTourLayout(facts: Pick<ModelFacts, 'bounds' | 'partCount'> | null): TourLayout {
+  if (!facts) return 'compact';
+  const W = TOUR_CONFIG.walk; const s = sub(facts.bounds.max, facts.bounds.min);
+  const footprint = Math.min(s[0], s[2]) / Math.max(1e-6, s[1]);
+  return footprint >= W.minFootprintToHeight && (facts.partCount ?? 0) >= W.minParts ? 'walk' : 'compact';
+}
+/** 클로즈업 수를 범위 안으로 (정수) */
+export const clampCloseUps = (n: number) => Math.max(TOUR_CONFIG.closeUps.min, Math.min(TOUR_CONFIG.closeUps.max, Math.round(n)));
+/**
+ * 투어의 컷 (컷 길이는 비율 — planShots가 전체 길이로 나눈다): 배치의 기본 컷(예전 Hero Reveal · Gallery Walk 그대로)에서 클로즈업을 n개로 —
+ * 2개보다 적으면 뒤 칸을 빼고, 3개면 마지막 클로즈업 바로 뒤에 하나 더. closeFirst면 클로즈업 1을 맨 앞으로 (예전 Detail Shorts의 훅)
+ */
+export function tourBeats(layout: TourLayout, closeUps: number, closeFirst: boolean): Beat[] {
+  const n = clampCloseUps(closeUps);
+  let beats = RECIPES[layout === 'walk' ? 'gallery-walk' : 'hero-reveal'].beats.filter((b) => b.spot === undefined || b.spot < n);
+  for (let k = 2; k < n; k++) {
+    const at = beats.reduce((last, b, i) => (b.spot !== undefined ? i : last), -1);
+    beats = [...beats.slice(0, at + 1), detail(k, TOUR_CONFIG.detailSeconds[layout]), ...beats.slice(at + 1)];
+  }
+  const first = beats.findIndex((b) => b.spot === 0);
+  if (closeFirst && first > 0) beats = [beats[first]!, ...beats.slice(0, first), ...beats.slice(first + 1)];
+  return beats;
+}
+/** 컷들이 글자를 읽을 만큼 · 엔딩까지 들어가는 데 필요한 길이 (프레임): 엔딩 = ENDING_CONFIG 목표, 글자 컷 = 점검 rhythm 최소(2초), 나머지 = 장면 최소 */
+function beatsNeed(beats: Beat[], fps: number, shows: (b: ShotBinding) => boolean): number {
+  const min = minSceneFrames(fps), info = secondsToFrames(CHECK_CONFIG.rhythm.infoMinSeconds, fps), end = secondsToFrames(ENDING_CONFIG.targetSeconds, fps);
+  return beats.reduce((n, b) => n + (b.intent === 'ending' ? end : (b.overlay ?? []).some((x) => shows(x.binding)) ? info : min), 0);
+}
+/**
+ * 이 길이에 들어가는 클로즈업 수 (1 … TOUR_CONFIG 끝): 짧은 영상(10초)에 클로즈업이 많으면 글자 컷이 2초를 못 받는다 — 그때는 뒤 클로즈업을 뺀다.
+ * planShots와 Tour 묶음의 스테퍼 끝이 같은 계산을 쓴다 (shows가 없으면 모든 글자가 보인다고 본다 — 스테퍼는 넉넉하지 않게)
+ */
+export function tourCloseUpsFit(layout: TourLayout, closeFirst: boolean, seconds: number, fps: number, shows: (b: ShotBinding) => boolean = () => true): number {
+  const total = secondsToFrames(seconds, fps);
+  for (let n = TOUR_CONFIG.closeUps.max; n > TOUR_CONFIG.closeUps.min; n--) if (beatsNeed(tourBeats(layout, n, closeFirst), fps, shows) <= total) return n;
+  return TOUR_CONFIG.closeUps.min;
+}
+/**
+ * 저장된 투어 계획이 어떻게 만들어졌는지 (direction.shots · poi에서): 배치(정면과 크기 · 넓게 컷이 있으면 Walk) · 클로즈업 칸 수(poi 길이 — 만들 때의 n) · 첫 컷이 클로즈업인지.
+ * 계획이 없으면 null. 템플릿을 바꿀 때 옛 투어를 그때처럼 다시 만들어 글자를 알아보는 데(applyTemplate) · 화면의 지금 값에 쓴다
+ */
+export function planTourOf(s: Pick<ProjectSnapshot, 'direction'>): Required<TourOptions> | null {
+  const shots = s.direction?.shots; if (!shots?.length) return null;
+  const details = shots.filter((x) => x.target.kind === 'group' || x.intent === 'detail').length;
+  return {
+    layout: shots.some((x) => x.intent === 'elevation' || x.intent === 'wide') ? 'walk' : 'compact',
+    closeUps: clampCloseUps(s.direction?.poi?.length || details || TOUR_CONFIG.closeUps.auto),
+    closeFirst: shots[0]!.intent === 'detail',
+  };
+}
+
 export type DirectorNote = 'no-detail-spots' | 'build-steps-needed' | 'function-demo-unavailable';
 export type ShotPlan = {
   purpose: DirectorPurpose; recipe: DirectorRecipe; style: string | null; aspect: MediaAspect; fps: number; durationFrames: number;
@@ -262,16 +333,20 @@ const CHECKS = (b: Beat): ShotCheck[] => [
  * 샷 계획 (문서 7장 모양, 프레임 단위). facts가 없으면(사진만 · 모델을 읽지 못함) 디테일 없이. spots를 주면 그것을 디테일 칸에 (null = 그 칸을 뺀다),
  * 없으면 pickSpots로 고른다. 디테일 칸이 빈 컷은 빼고 남은 컷을 같은 비율로 늘인다 — 모두 비면 FALLBACK 리듬
  */
-export function planShots(facts: ModelFacts | null, purpose: DirectorPurpose, style: string | null, aspect: MediaAspect, seconds: number, o: { fps: number; spots?: DirectorSpot[]; shows?: (b: ShotBinding) => boolean }): ShotPlan {
+export function planShots(facts: ModelFacts | null, purpose: DirectorPurpose, style: string | null, aspect: MediaAspect, seconds: number, o: { fps: number; spots?: DirectorSpot[]; shows?: (b: ShotBinding) => boolean; tour?: TourOptions }): ShotPlan {
   const notes: DirectorNote[] = [];
   let recipe = RECIPE_OF[purpose];
   if (purpose === 'function') notes.push('function-demo-unavailable');
   if (recipe === 'assembly-preview' && !facts?.hasSteps) { recipe = 'hero-reveal'; notes.push('build-steps-needed'); }
-  const def = RECIPES[recipe];
-  const want = Math.max(0, ...def.beats.map((b) => (b.spot ?? -1) + 1));
+  // 모델 투어 (hero-reveal): 배치 · 클로즈업 수 · 첫 컷 (없으면 Auto 배치 · 클로즈업 2 · 영웅 컷부터 — 예전 Hero Reveal과 같다)
+  // 짧은 영상에서는 글자 컷이 읽을 만큼 남도록 클로즈업 수를 줄인다 (tourCloseUpsFit — 스테퍼의 끝과 같은 계산)
+  const layout = o.tour?.layout ?? autoTourLayout(facts); const first = !!o.tour?.closeFirst;
+  const all = recipe === 'hero-reveal'
+    ? tourBeats(layout, Math.min(o.tour?.closeUps ?? TOUR_CONFIG.closeUps.auto, tourCloseUpsFit(layout, first, seconds, o.fps, o.shows)), first) : RECIPES[recipe].beats;
+  const want = Math.max(0, ...all.map((b) => (b.spot ?? -1) + 1));
   const spots: DirectorSpot[] = o.spots ? o.spots.slice(0, want) : pickSpots(facts, want).map((g) => ({ targetIds: [...g.targetIds], name: g.name }));
   while (spots.length < want) spots.push(null);
-  let beats = def.beats.filter((b) => b.spot === undefined || !!spots[b.spot]);
+  let beats = all.filter((b) => b.spot === undefined || !!spots[b.spot]);
   if (want && !beats.some((b) => b.spot !== undefined)) { beats = FALLBACK; notes.push('no-detail-spots'); }
   const min = minSceneFrames(o.fps);
   // 컷마다 최소 길이는 지킨다 — 아주 짧은 길이(컷 수 × 1초보다 짧은)는 그만큼 늘린다 (기본 템플릿 sceneFrames와 같다)

@@ -162,6 +162,19 @@ export const DIRECTOR_CONFIG = {
 } as const;
 
 /**
+ * 모델 투어 (템플릿 통합 B — media-scene/director tourBeats · media-scene/tour): 예전 Hero Reveal · Detail Shorts · Gallery Walk를 합친 템플릿. 모두 TBD — 사람이 정하지 않은 임시값.
+ *  - closeUps: 클로즈업 수의 범위와 처음 값 (Close-ups 스테퍼). 후보 묶음이 적으면 그 수까지만
+ *  - detailSeconds: 배치마다 클로즈업 한 컷의 길이 비율 (초 — 전체 길이는 길이 칩이 정하고 planShots가 같은 비율로 나눈다)
+ *  - walk: Auto 배치 규칙 — 모델의 가로 · 세로 발자국이 모두 높이의 minFootprintToHeight배 이상이고 부품이 minParts개 이상이면 Walk(건물 · 디오라마), 아니면 Compact.
+ *    Gingerbread House(312 × 242 mm, 높이 211 mm, 1,461개)는 Walk, Sample Car · Voltron(높이가 발자국보다 큼)은 Compact
+ */
+export const TOUR_CONFIG = {
+  closeUps: { min: 1, max: 3, auto: 2 },
+  detailSeconds: { compact: 3, walk: 4 },
+  walk: { minFootprintToHeight: 1, minParts: 500 },
+} as const;
+
+/**
  * Quick "Camera path" (편집기 D9 · ED13~ED17 — media-scene/camera-path.ts): 사람이 고른 From(방향 · 높이)을 각도로. 모두 TBD — 사람이 정하지 않은 임시값.
  * 방향 = 정면(direction.frontYawDeg, 고르지 않았으면 0)에서 돈 방위각 — 위에서 본 십자 그대로: 앞 0 · 오른쪽 90 · 뒤 180 · 왼쪽 -90 (정면에서 보아 화면 오른쪽 = 모델 +x 쪽).
  * 높이 = 카메라 고도 (도). 아래는 바닥보다 조금 낮게만 — 모델 밑면이 살짝 보일 만큼

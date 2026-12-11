@@ -124,7 +124,7 @@ export default {
     await tabTo(p, (f) => /Templates/.test(f.name) && f.tag === 'button', trail4);
     await p.keyboard.press('Enter');
     await p.getByTestId('rail-template').first().waitFor();
-    const other = await tabTo(p, (f) => f.tag === 'button' && /Hero Reveal|Instructions Promo/.test(f.name), trail4);
+    const other = await tabTo(p, (f) => f.tag === 'button' && /Model Tour|Instructions Promo/.test(f.name), trail4);
     await p.keyboard.press('Enter');
     // 템플릿은 확인창 없이 바로 바뀌고(결정 1) 토스트의 Undo가 되돌린다
     const switched = p.locator('.ult-toast').filter({ hasText: 'Template changed to' }); await switched.waitFor();
