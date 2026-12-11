@@ -9,7 +9,8 @@ import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
-import { AspectPicker, CameraPathPart, Front, LengthPicker, Spots, VisualBuild } from './template-parts';
+import { AspectPicker, CameraPathPart, Front, LengthPicker, Spots } from './template-parts';
+import { BuildSection } from './build-section';
 import { BrandApply } from '@/components/media/BrandApply';
 import { StylePicker } from '@/components/media/StylePicker';
 import { AssetUploadButton, useAssetUpload } from '@/components/media/AssetUpload';
@@ -311,7 +312,7 @@ function DetailsBody({ sh }: { sh: Shell; id?: string }) {
       <Spots />
       <CameraPathPart />
       <Front compact />
-      <VisualBuild />
+      <BuildSection />
       <QuickMedia projectId={p.id} files={sh.files} q={sh.ed} />
       <LogoBit logo={logo} />
       {!logo && <p className="lf-caption">{t('Your logo sits over the video. Add one, or use a brand preset above.')}</p>}
