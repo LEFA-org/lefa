@@ -88,6 +88,7 @@ describe('ripple delete', () => {
 });
 
 describe('cut before / after the playhead', () => {
+  const s0 = () => project([track('t1', [text('a', 30, 90)])]);
   const s = project([track('t1', [text('a', 30, 90, { fadeInFrames: 9, fadeOutFrames: 9, inFrame: 5, outFrame: 95 })])]);
   const clip = (x: ProjectSnapshot) => x.tracks[0]!.clips[0]!;
   it('cut before (Q) keeps the part after the playhead where it is; the source in-point moves with it', () => {
@@ -99,6 +100,19 @@ describe('cut before / after the playhead', () => {
     const c = clip(take(cutClip(s, 'a', 'after', 60)));
     expect([c.startFrame, c.durationFrames, c.inFrame, c.outFrame]).toEqual([30, 30, 5, 35]);
     expect([c.fadeInFrames, c.fadeOutFrames]).toEqual([9, 0]);
+  });
+  it('keeps text animation exactly like Split: the left piece loses Out, the right piece loses In, Loop stays', () => {
+    const anim = { in: { preset: 'rise' as const, frames: 9 }, out: { preset: 'pop' as const, frames: 9 }, loop: { preset: 'float' as const, cycleFrames: 60 } };
+    const a = project([track('t1', [text('a', 30, 90, { textAnim: anim })])]);
+    const after = take(cutClip(a, 'a', 'after', 60)).tracks[0]!.clips[0]!; // 앞 조각이 남는다
+    expect(after.textAnim).toEqual({ in: anim.in, loop: anim.loop });
+    const before = take(cutClip(a, 'a', 'before', 60)).tracks[0]!.clips[0]!; // 뒤 조각이 남는다
+    expect(before.textAnim).toEqual({ out: anim.out, loop: anim.loop });
+    // splitClip의 두 조각과 같다
+    const sp = take(splitClip(a, 'a', 60)).tracks[0]!.clips;
+    expect(sp[0]!.textAnim).toEqual(after.textAnim); expect(sp[1]!.textAnim).toEqual(before.textAnim);
+    // 애니메이션이 없던 클립은 textAnim이 생기지 않는다
+    expect('textAnim' in take(cutClip(s0(), 'a', 'after', 60)).tracks[0]!.clips[0]! && take(cutClip(s0(), 'a', 'after', 60)).tracks[0]!.clips[0]!.textAnim !== undefined).toBe(false);
   });
   it('fades never get longer than the piece that is left', () => {
     const c = clip(take(cutClip(s, 'a', 'after', 33)));

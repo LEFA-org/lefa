@@ -20,6 +20,7 @@ import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { liftOffCredit } from './credit';
+import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
 
@@ -86,6 +87,11 @@ export type OverlayState = {
   box: Box | null; text: string | null; textStyle: TextStyle | null; assetId: string | null; shape: 'rect' | 'ellipse' | null;
   /** 라벨(부품을 가리키는 글자 — ML-102)의 선: 상자 테두리 → 이 프레임에서 그 부품의 화면 위치 (0..1). 라벨이 아니면 없다, 가리킬 곳이 화면에 없으면 null */
   leader?: Leader | null;
+  /**
+   * 글자의 In · Out · Loop 움직임 (슬라이스 C — ./text-anim): 위치 · 크기 · 기울기 · 글자 보이기. 움직이는 프레임에서만 있다 (투명도는 opacity에 이미 들어 있다).
+   * 미리보기와 내보내기가 이 값을 같이 그린다
+   */
+  motion?: TextMotion;
 };
 export type AudioState = { clipId: string; trackId: string; assetId: string; gain: number; sourceFrame: number };
 export type TransitionState = { type: TransitionType; progress: number; from: SceneFrame | null };
@@ -688,10 +694,13 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
         text = resolveText(c.text, work, { assembled: sf.model?.assembled ?? null }, ctx.format);
         if (text === null) continue; // 데이터가 없으면 숨긴다
       }
+      // textAnim이 있는 글자만 움직임 식으로 (없으면 예전 페이드 식 그대로 — fadeFactor)
+      const motion = t.type === 'text' && c.textAnim ? textMotion(c, f, snapshot.fps) : null;
       overlays.push({
         clipId: c.id, trackId: t.id, kind: t.type === 'text' ? 'text' : c.assetId ? 'image' : 'shape', zIndex: t.zIndex * 1000 + ti,
-        opacity: c.opacity * fadeFactor(c, f), box: c.box, text, textStyle: c.textStyle, assetId: c.assetId, shape: c.shape,
+        opacity: c.opacity * (motion ? motion.alpha : fadeFactor(c, f)), box: c.box, text, textStyle: c.textStyle, assetId: c.assetId, shape: c.shape,
         ...(t.type === 'text' && c.targetIds.length ? { leader: leaderOf(c) } : {}),
+        ...(motion && isMoving(motion) ? { motion } : {}),
       });
     }
   });

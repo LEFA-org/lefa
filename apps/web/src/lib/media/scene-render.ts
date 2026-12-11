@@ -6,13 +6,15 @@
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
 import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
-import { alignX, boxRect, containRect, coverRect, creditLine, LINE_HEIGHT, sourceFrame, stillFrame, textPx, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
+import { boxRect, containRect, coverRect, creditLine, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
 import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
 import { loadModel, type LoadedModel } from './model';
 import { canvasOf, floorEllipse } from './render';
+import { loadTextFonts } from './fonts';
+import { DEFAULT_TEXT_STYLE, paintText } from './text-paint';
 import { Cancelled, videoPath, type VideoPath } from './video';
 
 /** credit: 샘플 모델의 원작자 표기 — 스냅샷이 이 모델을 쓰면 모든 프레임에 그린다 (끌 수 없다) */
@@ -150,12 +152,8 @@ function paintOverlay(c: Ctx, size: Size, o: OverlayState, l: Loaded) {
   const r = boxRect(o.box, size);
   c.save(); c.globalAlpha = Math.max(0, Math.min(1, o.opacity));
   if (o.kind === 'text' && o.text) {
-    const st = o.textStyle ?? { size: 48, weight: 700 as const, color: '#ffffff', align: 'left' as const };
-    if (o.leader) paintLeader(c, size, o.leader, st.color);
-    const px = textPx(st, size);
-    c.font = `${st.weight} ${px}px ${FONT}`; c.fillStyle = st.color; c.textAlign = st.align; c.textBaseline = 'top';
-    const lines = wrapText(o.text, r.w, (s) => c.measureText(s).width, Math.max(1, Math.floor(r.h / (px * LINE_HEIGHT) + 0.5)) || 1);
-    lines.forEach((line, i) => c.fillText(line, alignX(r, st.align), r.y + ((LINE_HEIGHT - 1) / 2) * px + i * px * LINE_HEIGHT));
+    if (o.leader) paintLeader(c, size, o.leader, (o.textStyle ?? DEFAULT_TEXT_STYLE).color);
+    paintText(c, size, r, o);
   } else if (o.kind === 'image' && o.assetId) {
     const img = l.images.get(o.assetId);
     // 로고 · 그림은 자르지 않고 상자 안에 다 보이게 (미리보기 object-fit: contain과 같다)
@@ -244,6 +242,7 @@ export async function renderSamples(run: ProjectRun, frames: number[], size: Siz
   const model = canvasOf(size); const mc = model.getContext('2d', { willReadFrequently: true })!;
   const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
   const l = await loadAssets(run, size, signal, new Set(['audio', 'video']));
+  await loadTextFonts(run.snapshot, l.ctx, signal ? { signal } : {});
   try {
     const res: RenderedSample[] = [];
     for (const f of frames) {
@@ -274,8 +273,8 @@ export type StillModel = { loaded: LoadedModel; info: ModelInfo };
 export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, frame: number, models: ReadonlyMap<string, StillModel>, o: { signal?: AbortSignal; text?: boolean; transition?: boolean } = {}): Promise<void> {
   const signal = o.signal;
   const size = { width: canvas.width, height: canvas.height };
-  try { await document.fonts.load(`700 72px ${FONT}`); } catch { /* 대체 글꼴로 */ }
   const l = await loadAssets(run, size, signal, new Set(['audio', 'model']));
+  await loadTextFonts(run.snapshot, l.ctx, signal ? { signal } : {});
   const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
   try {
     for (const [id, m] of models) {
@@ -303,10 +302,9 @@ const AUDIO_CODECS: Record<'mp4' | 'webm', AudioCodec[]> = AUDIO_CODEC_ORDER;
  * 프로젝트 → 파일. kind는 서버가 잡은 자리 그대로 (이미지면 still 프레임 하나, 영상이면 frames개).
  * canvas: 지금 그리는 프레임 (화면에 붙여 진행을 보인다). 영상의 형식은 이 브라우저가 만들 수 있는 첫 길 (H.264 MP4 → WebM) — 고른 형식이 안 되면 ./video와 같이 WebM
  */
-export async function renderProject(run: ProjectRun, o: { kind: 'image' | 'video'; format: MediaFormat; size: Size; canvas: HTMLCanvasElement; signal?: AbortSignal; onProgress: (p: SceneProgress) => void }):
+export async function renderProject(run: ProjectRun, o: { kind: 'image' | 'video'; format: MediaFormat; size: Size; canvas: HTMLCanvasElement; signal?: AbortSignal; onProgress: (p: SceneProgress) => void; onFontsFailed?: (fonts: string[]) => void }):
   Promise<{ blob: Blob; format: MediaFormat; codec: string | null }> {
   const { size, signal } = o; const check = () => { if (signal?.aborted) throw new Cancelled(); };
-  try { await document.fonts.load(`700 72px ${FONT}`); } catch { /* 대체 글꼴로 */ }
   const keepAlpha = o.kind === 'image' && o.format === 'png';
   const out = o.canvas; out.width = size.width; out.height = size.height;
   const c = out.getContext('2d', { alpha: keepAlpha })!;
@@ -316,6 +314,11 @@ export async function renderProject(run: ProjectRun, o: { kind: 'image' | 'video
   const frameAt = (projectFrame: number) => evaluate(s, projectFrame, l.ctx);
   try {
     check();
+    // 쓰는 글꼴(고른 글꼴 · 글자 조각)을 다 불러온 뒤에 그린다 — 캔버스는 안 불러온 글꼴을 조용히 대체 글꼴로 그려서, 기다리지 않으면 미리보기와 다른 프레임이 나온다.
+    // 오래 걸리면(TEXT_FONT_LOAD) 대체 글꼴로 그리고 알린다 (onFontsFailed)
+    const fonts = await loadTextFonts(s, l.ctx, { signal });
+    check();
+    if (fonts.failed.length) o.onFontsFailed?.(fonts.failed);
     if (o.kind === 'image') {
       o.onProgress({ stage: 'frames', frame: 0, frames: 1 });
       const fs = frameAt(stillFrame(s, run.still));

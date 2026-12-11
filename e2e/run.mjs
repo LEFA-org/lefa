@@ -100,6 +100,8 @@ ORDER.push('145-instructions-link'); Object.assign(NEEDS, { '145-instructions-li
 ORDER.push('144-model-tour'); Object.assign(NEEDS, { '144-model-tour': ['03-signup', '10-upload-publish'] });
 // Media Lab Fine-tune 타임라인 조작 (슬라이스 A): 줄 잠금 · 숨김 · 클립 메뉴 · 복제 · 복사/붙여넣기 · 리플 · 앞/뒤 자르기 · 마커 · 단축키 시트
 ORDER.push('146-media-timeline'); Object.assign(NEEDS, { '146-media-timeline': ['03-signup', '10-upload-publish'] });
+// Media Lab Fine-tune 글자 모양 · 움직임 · 글자 카드 (슬라이스 C): Looks · 글꼴 · 미리보기 = 내보낸 프레임 · In/Out/Loop · 글자 카드 · 휴대폰 시트
+ORDER.push('147-media-text-style'); Object.assign(NEEDS, { '147-media-text-style': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

@@ -1,6 +1,7 @@
 // 편집 동작 (ML-010 장면 CRUD · ML-011 타임라인): 스냅샷을 바꾸지 않고 새 스냅샷을 돌려준다. 규칙을 어기면 바꾸지 않고 이유를 돌려준다.
 // 사용자의 글자 · 음원 클립은 조용히 지우지 않는다 — 길이를 줄여 클립이 끝 밖으로 밀리면 거절한다
 import { DEFAULT_BOUNDS, sceneCameraKeys } from './evaluate';
+import { splitTextAnim } from './text-anim';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
@@ -231,8 +232,8 @@ export function splitClip(s: ProjectSnapshot, clipId: string, frame: number): Op
   const c = at.clip; const f = Math.round(frame);
   if (f <= c.startFrame || f >= c.startFrame + c.durationFrames) return fail('out-of-range');
   const id = uniqueId(s, `${c.id}-part`);
-  const left: Clip = { ...c, durationFrames: f - c.startFrame, outFrame: c.inFrame + f - c.startFrame, fadeOutFrames: 0 };
-  const right: Clip = { ...c, id, startFrame: f, durationFrames: c.startFrame + c.durationFrames - f, inFrame: left.outFrame, outFrame: c.outFrame, fadeInFrames: 0 };
+  const left: Clip = { ...c, durationFrames: f - c.startFrame, outFrame: c.inFrame + f - c.startFrame, fadeOutFrames: 0, ...splitTextAnim(c, 'left') };
+  const right: Clip = { ...c, id, startFrame: f, durationFrames: c.startFrame + c.durationFrames - f, inFrame: left.outFrame, outFrame: c.outFrame, fadeInFrames: 0, ...splitTextAnim(c, 'right') };
   const r = putClips(s, at.track, at.track.clips.flatMap((x) => (x === c ? [left, right] : [x])));
   return r.ok ? { ...r, newClipId: id } : r;
 }

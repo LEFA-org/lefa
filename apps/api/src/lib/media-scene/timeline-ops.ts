@@ -3,6 +3,7 @@
 // 숨김 · 잠금의 뜻은 evaluate()가 읽는 그대로다: 숨긴 줄은 미리보기 · 내보내기에서 빠지고(소리는 음소거), 잠긴 줄 · 클립은 끌기 · 자르기 · 고치기가 막힌다
 import { addClip, addTrack, trimClip, uniqueId, updateClip, type OpError, type OpResult } from './ops';
 import { fitsOnTrack } from './text-edit';
+import { splitTextAnim } from './text-anim';
 import { SCENE_LIMITS, normalizeMarkers, type Clip, type Marker, type ProjectSnapshot, type Track } from './schema';
 
 /** 새로 만든 클립 · 줄을 알려 주는 결과. note = 일은 했지만 알릴 것이 있다 (리플이 잠긴 클립 앞에서 멈췄다) */
@@ -41,7 +42,7 @@ export function rippleDeleteClip(s: ProjectSnapshot, clipId: string): TimelineRe
 
 /**
  * 재생 헤드 앞 · 뒤 자르기 (Q · W): before = 앞쪽을 잘라 내고 뒤를 남긴다, after = 뒤쪽을 잘라 내고 앞을 남긴다. 클립 안쪽(양 끝 제외)에서만.
- * 자른 쪽 끝의 페이드는 없애고, 다른 쪽 페이드는 새 길이를 넘지 않게 한다
+ * 나누기(splitClip)와 같은 규칙: 남는 조각이 앞이면 Out 애니메이션 · 페이드를, 뒤면 In 을 잃고, 다른 쪽 페이드는 새 길이를 넘지 않는다 (Loop는 그대로)
  */
 export function cutClip(s: ProjectSnapshot, clipId: string, side: 'before' | 'after', frame: number): TimelineResult {
   const at = locate(s, clipId); if (!at) return fail('not-found');
@@ -51,7 +52,8 @@ export function cutClip(s: ProjectSnapshot, clipId: string, side: 'before' | 'af
   const r = trimClip(s, clipId, side === 'before' ? 'start' : 'end', f); if (!r.ok) return r;
   const d = side === 'before' ? end - f : f - c.startFrame;
   const fades = side === 'before' ? { fadeInFrames: 0, fadeOutFrames: Math.min(c.fadeOutFrames, d) } : { fadeInFrames: Math.min(c.fadeInFrames, d), fadeOutFrames: 0 };
-  return updateClip(r.snapshot, clipId, fades);
+  // 남는 조각: after = 앞 조각(splitClip의 left), before = 뒤 조각(right)
+  return updateClip(r.snapshot, clipId, { ...fades, ...splitTextAnim(c, side === 'before' ? 'right' : 'left') });
 }
 
 /** 클립의 복사본을 [start, start + 길이)에 놓는다: 먼저 고른 줄, 겹치면 같은 종류의 빈 줄, 없으면 새 줄 (원본 줄 이름으로). 새 id · 잠금 풀림 */

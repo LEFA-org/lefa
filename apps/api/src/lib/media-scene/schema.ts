@@ -2,6 +2,7 @@
 // 시간은 모두 정수 프레임. 장면 안의 카메라 · 애니메이션 프레임은 장면 시작 기준(로컬), 트랙의 클립은 프로젝트 기준(전역)
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { safeZoneEdges } from './text';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
@@ -185,8 +186,18 @@ export type StoredTrackType = (typeof STORED_TRACK_TYPES)[number];
 /** work-link = 작품 페이지 주소 (엔딩 카드의 행동 유도 — 계획 3.5). 불러올 때 서버가 work.link에 넣는다 — 공개한 작품이 없으면 숨는다 */
 export const TEXT_BINDINGS = ['custom', 'title', 'creator', 'part-count', 'dimensions', 'build-progress', 'work-link'] as const;
 export type TextBinding = (typeof TEXT_BINDINGS)[number];
-/** size는 짧은 변 1080 기준 px (media-layout과 같은 단위) */
-export type TextStyle = { size: number; weight: 400 | 500 | 700; color: string; align: 'left' | 'center' | 'right' };
+/**
+ * size는 짧은 변 1080 기준 px (media-layout과 같은 단위). 아래 선택 필드는 슬라이스 C(글자 모양)가 판을 올리지 않고 더한 것 — 없으면 없는 그대로 그린다 (예전 스냅샷도 맞다).
+ * stroke = 외곽선 · shadow = 그림자 (blur · dx · dy는 1080 기준 px) · background = 글자 뒤 상자 (글자 상자 안쪽 — 자리 · 안전영역 계산은 그대로) ·
+ * family = 글꼴 (media-text-style-config TEXT_FONTS의 id, 없으면 기본 Wanted Sans. 모르는 id는 기본 글꼴로 그린다)
+ */
+export type TextStyle = {
+  size: number; weight: 400 | 500 | 700; color: string; align: 'left' | 'center' | 'right';
+  stroke?: { width: number; color: string };
+  shadow?: { color: string; blur: number; dx: number; dy: number };
+  background?: { color: string; opacity: number; corners: TextCorners };
+  family?: string;
+};
 /** 출력 화면 기준 0..1 상자 */
 export type Box = { x: number; y: number; w: number; h: number };
 /**
@@ -202,6 +213,11 @@ export type Clip = {
   targetIds: string[];
   opacity: number;
   fadeInFrames: number; fadeOutFrames: number;
+  /**
+   * 글자의 In · Out · Loop 움직임 (슬라이스 C — 글자 클립만, 선택 필드 · 판 그대로). 없으면 움직임 없음. fadeInFrames · fadeOutFrames는 그대로 읽는다:
+   * in(out)이 없으면 그 길이의 Fade가 In(Out)이다 — 예전 프로젝트의 페이드가 그대로 나온다. in(out)이 있으면 그 슬롯의 페이드 길이는 무시한다 (./text-anim)
+   */
+  textAnim?: TextAnim;
   box: Box | null;
   /** v2: 다른 비율에서 따로 둔 자리 (없으면 box에서 다시 놓는다). 프로젝트 비율 자신은 들어가지 않는다 */
   boxes?: AspectBoxes;
@@ -435,6 +451,40 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   void fps;
 }
 
+/** #rrggbb 또는 #rrggbbaa (새 모양 필드의 색 — 그림 그리는 쪽이 그대로 CSS · 캔버스에 넘긴다) */
+const HEX_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+function hexColor(c: Checker, path: string, x: unknown) { if (typeof x === 'string' && HEX_COLOR.test(x)) return true; c.err(path, 'type', 'expected a colour like #rrggbb'); return false; }
+/** 글자 모양의 선택 필드 (stroke · shadow · background · family) — 한도는 media-text-style-config (TBD) */
+function checkTextLook(c: Checker, p: string, t: Obj) {
+  const K = TEXT_STYLE_CONFIG;
+  if (t.stroke !== undefined && c.obj(`${p}.stroke`, t.stroke)) {
+    c.num(`${p}.stroke.width`, t.stroke.width, { min: K.stroke.width.min, max: K.stroke.width.max }); hexColor(c, `${p}.stroke.color`, t.stroke.color);
+  }
+  if (t.shadow !== undefined && c.obj(`${p}.shadow`, t.shadow)) {
+    hexColor(c, `${p}.shadow.color`, t.shadow.color); c.num(`${p}.shadow.blur`, t.shadow.blur, { min: K.shadow.blur.min, max: K.shadow.blur.max });
+    c.num(`${p}.shadow.dx`, t.shadow.dx, { min: K.shadow.offset.min, max: K.shadow.offset.max }); c.num(`${p}.shadow.dy`, t.shadow.dy, { min: K.shadow.offset.min, max: K.shadow.offset.max });
+  }
+  if (t.background !== undefined && c.obj(`${p}.background`, t.background)) {
+    hexColor(c, `${p}.background.color`, t.background.color); c.num(`${p}.background.opacity`, t.background.opacity, { min: K.background.opacity.min, max: 1 });
+    c.oneOf(`${p}.background.corners`, t.background.corners, K.background.corners);
+  }
+  // 글꼴 id: 모르는 id도 받는다 (글꼴을 나중에 빼도 저장된 프로젝트가 열려야 한다 — 그릴 때 기본 글꼴로)
+  if (t.family !== undefined && (typeof t.family !== 'string' || !/^[a-z0-9-]{1,40}$/.test(t.family))) c.err(`${p}.family`, 'type', 'expected a font id like noto-serif');
+}
+function checkTextAnim(c: Checker, p: string, x: unknown) {
+  if (!c.obj(p, x)) return;
+  const A = TEXT_ANIM_CONFIG;
+  for (const k of ['in', 'out'] as const) {
+    const slot = x[k]; if (slot === undefined) continue;
+    if (!c.obj(`${p}.${k}`, slot)) continue;
+    c.oneOf(`${p}.${k}.preset`, slot.preset, TEXT_ANIM_IN_OUT); c.num(`${p}.${k}.frames`, slot.frames, { int: true, min: 1, max: A.maxFrames });
+    if (slot.dir !== undefined) c.oneOf(`${p}.${k}.dir`, slot.dir, TEXT_ANIM_DIRS);
+  }
+  if (x.loop !== undefined && c.obj(`${p}.loop`, x.loop)) {
+    c.oneOf(`${p}.loop.preset`, x.loop.preset, TEXT_ANIM_LOOP); c.num(`${p}.loop.cycleFrames`, x.loop.cycleFrames, { int: true, min: 1, max: A.maxFrames });
+  }
+}
+
 function checkClip(c: Checker, p: string, x: unknown) {
   if (!c.obj(p, x)) return;
   c.str(`${p}.id`, x.id, true); c.oneOf(`${p}.type`, x.type, TRACK_TYPES);
@@ -451,8 +501,10 @@ function checkClip(c: Checker, p: string, x: unknown) {
   c.nullable(x.textStyle, () => {
     if (!c.obj(`${p}.textStyle`, x.textStyle)) return false; const t = x.textStyle;
     c.num(`${p}.textStyle.size`, t.size, { min: 4, max: 400 }); c.oneOf(`${p}.textStyle.weight`, t.weight, [400, 500, 700] as const); c.str(`${p}.textStyle.color`, t.color, true); c.oneOf(`${p}.textStyle.align`, t.align, ['left', 'center', 'right'] as const);
+    checkTextLook(c, `${p}.textStyle`, t);
     return true;
   });
+  if (x.textAnim !== undefined) checkTextAnim(c, `${p}.textAnim`, x.textAnim);
   c.nullable(x.assetId, () => c.str(`${p}.assetId`, x.assetId, true));
   c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, ['rect', 'ellipse'] as const));
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
@@ -659,7 +711,11 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
       const span = remapSpan(cl.startFrame, cl.durationFrames, k);
       if (span.dur < 1) conflicts.push({ kind: 'clip-too-short', path: `tracks[${i}].clips[${j}]`, clipId: cl.id });
       const dur = Math.max(1, span.dur); const inFrame = Math.round(cl.inFrame * k);
-      return { ...cl, startFrame: span.start, durationFrames: dur, inFrame, outFrame: inFrame + dur, fadeInFrames: Math.round(cl.fadeInFrames * k), fadeOutFrames: Math.round(cl.fadeOutFrames * k) };
+      const frames = (n: number) => Math.max(1, Math.round(n * k));
+      const a = cl.textAnim;
+      // 글자 움직임의 길이(프레임)도 같이 (초가 그대로 — 한도는 클립 길이의 절반이라 새 길이에서 다시 줄여 읽는다 · text-anim effectiveAnim)
+      const textAnim = a ? { ...(a.in ? { in: { ...a.in, frames: frames(a.in.frames) } } : {}), ...(a.out ? { out: { ...a.out, frames: frames(a.out.frames) } } : {}), ...(a.loop ? { loop: { ...a.loop, cycleFrames: frames(a.loop.cycleFrames) } } : {}) } : undefined;
+      return { ...cl, startFrame: span.start, durationFrames: dur, inFrame, outFrame: inFrame + dur, fadeInFrames: Math.round(cl.fadeInFrames * k), fadeOutFrames: Math.round(cl.fadeOutFrames * k), ...(textAnim ? { textAnim } : {}) };
     }),
   }));
   // 사용자 마커도 같은 시각에 (프레임 번호만 새 fps로 — 겹치면 markersOf가 하나만 보인다)

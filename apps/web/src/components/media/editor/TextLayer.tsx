@@ -1,42 +1,61 @@
-// 미리보기의 글자 (MLE04): 내보내기(scene-render paintOverlay)와 같은 줄 나누기(wrapText) · 줄 높이 · 최대 줄 수 · 위 정렬로 그린다.
+// 미리보기의 글자 (MLE04 · 슬라이스 C): 내보내기(scene-render paintOverlay → text-paint)와 같은 layoutText()로 줄 나누기 · 줄 높이 · 최대 줄 수 · 배경 상자를 정하고,
+// 같은 evaluate() 값(투명도 · 움직임 motion)을 CSS로 그린다 (외곽선 · 그림자 · 배경 상자 · 글꼴 · 움직임 · 글자별 보이기).
 // TextHandles: 글자 상자를 끌어 옮기는 손잡이 (안전영역 밖도 된다 — 화면 안에만, moveTextBox · 옮긴 글자로 표시 Clip.moved). 화살표 키로도 옮긴다 (Shift = 5배). 끄는 동안은 되돌리기 한 단계
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
-import { LINE_HEIGHT, wrapText } from '@api/lib/media-export/render-plan';
+import { LINE_HEIGHT } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import type { Box, OverlayState, ProjectSnapshot } from '@api/lib/media-scene';
+import { canvasFont, cssColor, drawWeight, fontStack, layoutText, letterAlpha, lookPx, typedCount, type Box, type OverlayState, type ProjectSnapshot } from '@api/lib/media-scene';
 import { moveTextBox } from '@api/lib/media-scene/text-edit';
 import { useT } from '@/lib/i18n';
+import { useTextFont } from '@/lib/media/fonts';
+import { DEFAULT_TEXT_STYLE } from '@/lib/media/text-paint';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import '@/styles/media-editor-text.css';
 
-/** 내보내기와 같은 글꼴 (lib/media/scene-render FONT) */
-const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, sans-serif';
 let measurer: CanvasRenderingContext2D | null = null;
 
-/** 글꼴을 다 받으면 다시 잰다 (처음에는 대체 글꼴로 잰다) */
-function useFontsReady() {
-  const [n, setN] = useState(0);
-  useEffect(() => { let gone = false; void document.fonts?.ready.then(() => { if (!gone) setN((x) => x + 1); }); return () => { gone = true; }; }, []);
-  return n;
-}
-
-/** 글자 줄 (내보내기의 paintOverlay와 같은 계산 — 크기만 미리보기 상자에 맞춘다) */
+/** 글자 줄 (내보내기의 paintText와 같은 layoutText — 크기만 미리보기 상자에 맞춘다) */
 export function PreviewText({ ov, box }: { ov: OverlayState; box: Size }) {
-  const fonts = useFontsReady();
-  const st = ov.textStyle ?? { size: 48, weight: 700 as const, color: '#ffffff', align: 'left' as const };
-  const px = (st.size * Math.min(box.width, box.height)) / 1080;
+  const st = ov.textStyle ?? DEFAULT_TEXT_STYLE;
+  const { stamp } = useTextFont(st, ov.text); // 글꼴(조각)을 받으면 다시 잰다 (처음에는 대체 글꼴로 잰다)
+  const short = Math.min(box.width, box.height);
+  const px = (st.size * short) / 1080;
   const w = (ov.box?.w ?? 1) * box.width, h = (ov.box?.h ?? 1) * box.height;
-  const lines = useMemo(() => {
-    if (!ov.text) return [];
+  const hasBg = !!st.background; const corners = st.background?.corners;
+  const lay = useMemo(() => {
+    if (!ov.text) return null;
     measurer ??= document.createElement('canvas').getContext('2d');
-    if (!measurer) return [ov.text];
-    measurer.font = `${st.weight} ${px}px ${FONT}`;
-    return wrapText(ov.text, w, (s) => measurer!.measureText(s).width, Math.max(1, Math.floor(h / (px * LINE_HEIGHT) + 0.5)) || 1);
-  }, [ov.text, st.weight, px, w, h, fonts]); // eslint-disable-line react-hooks/exhaustive-deps
+    const m = measurer; if (m) m.font = canvasFont(st, px);
+    return layoutText(ov.text, { w, h }, { align: st.align, ...(st.background ? { background: st.background } : {}) }, px, (s) => (m ? m.measureText(s).width : s.length * px * 0.6));
+  }, [ov.text, st.weight, st.family, st.align, hasBg, corners, px, w, h, stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!lay) return null;
+  const m = ov.motion;
+  const style: CSSProperties = {
+    position: 'relative', height: lay.lines.length * px * LINE_HEIGHT, lineHeight: LINE_HEIGHT, fontFamily: fontStack(st.family), fontWeight: drawWeight(st), fontSize: px, color: st.color,
+    ...(m ? { transform: `translate(${m.dx * px}px, ${m.dy * px}px) rotate(${m.rotate}deg) scale(${m.scale})`, transformOrigin: `${lay.origin.x}px ${lay.origin.y}px` } : {}),
+  };
+  const lineStyle: CSSProperties = {
+    ...(st.stroke ? { WebkitTextStroke: `${lookPx(st.stroke.width, short) * 2}px ${st.stroke.color}`, paintOrder: 'stroke fill' } : {}),
+    ...(st.shadow ? { textShadow: `${lookPx(st.shadow.dx, short)}px ${lookPx(st.shadow.dy, short)}px ${lookPx(st.shadow.blur, short)}px ${cssColor(st.shadow.color)}` } : {}),
+  };
   return (
-    <div className="lf-mle-txt-lines" style={{ lineHeight: LINE_HEIGHT, fontFamily: FONT }}>
-      {lines.map((l, i) => <div key={i}>{l || ' '}</div>)}
+    <div className="lf-mle-txt-lines" style={style} data-moving={m ? '' : undefined}>
+      {lay.bg && st.background && (
+        <span className="lf-mle-txt-bg" aria-hidden data-testid="text-bg"
+          style={{ left: lay.bg.x, top: lay.bg.y, width: lay.bg.w, height: lay.bg.h, borderRadius: lay.bg.r, background: cssColor(st.background.color, st.background.opacity) }} />
+      )}
+      {lay.lines.map((l, i) => (
+        <div key={i} className="lf-mle-txt-line" style={{ left: l.x, top: l.y, height: px * LINE_HEIGHT, ...lineStyle }}>
+          {m?.reveal && l.text
+            ? Array.from(l.text).map((ch, j) => {
+              const k = l.first + j; const r = m.reveal!;
+              const a = r.kind === 'type' ? (k < typedCount(r.progress, lay.chars) ? 1 : 0) : letterAlpha(r.progress, k, lay.chars);
+              return <span key={j} style={{ opacity: a }}>{ch}</span>;
+            })
+            : l.text || ' '}
+        </div>
+      ))}
     </div>
   );
 }
