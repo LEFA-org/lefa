@@ -97,8 +97,8 @@ export default {
     // 3. 크기 글자 (ML-019, Make it yours › Words): 모델에서 잰 값 → 켜면 미리보기 끝에 나온다 → 직접 넣기 → 단위 바꾸기
     await unfold(p, 'words');
     const size = p.getByTestId('size-input').first();
+    await p.getByRole('switch', { name: 'Size', exact: true }).click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다 — 켜야 크기 칸이 보인다 (D5 Words)
     await size.getByText(/^Measured from the 3D model: .+ cm\. Type it in to change it\.$/).waitFor();
-    await p.getByRole('switch', { name: 'Size', exact: true }).click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
     await toEnd(p); await textsHave(p, ' cm');
     await size.getByLabel('Length (cm)').fill('30');
     await size.getByLabel('Width (cm)').fill('12');
