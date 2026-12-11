@@ -2,7 +2,8 @@
 // 끌어 옮긴다(안전영역 밖도 된다 — 화면 밖으로만 사라지지 않게, moveTextTo). 화살표 키 1% (Shift 5%) · Delete/Backspace 지우기 · Esc 고르기 풀기.
 // 고른 글자 옆의 작은 도구 줄: 원래 자리로(resetTextPosition) · 지우기(removeText — 작품 정보는 Words 스위치를 끈 것과 같다). 크기 조절은 Fine-tune에서.
 // 폰: 탭으로 고르고, 고른 글자만 끌기(touch-action: none) — 고르지 않은 글자 위에서는 화면이 그대로 스크롤된다
-import { RotateCcw, Trash2 } from 'lucide-react';
+// 영상의 끝 글(Closing line — 템플릿 통합 C · 설계 TPL04)은 도구 줄에 이름 · 고치기(Words의 그 칸으로) · 위로 · 아래로가 더 있다 (한 줄 높이씩 — moveTextLine)
+import { ArrowDown, ArrowUp, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { IconButton, Tooltip, useToast } from '@/ui';
 import { useT } from '@/lib/i18n';
@@ -10,7 +11,8 @@ import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { removeText } from '@api/lib/media-quick';
 import type { Size } from '@api/lib/media-layout';
 import type { Box, EvalContext, OpResult, OverlayState, ProjectSnapshot } from '@api/lib/media-scene';
-import { moveTextTo, resetTextPosition, textClipAt } from '@api/lib/media-scene/text-move';
+import { CTA_TRACK } from '@api/lib/media-scene/ending';
+import { moveTextLine, moveTextTo, resetTextPosition, textClipAt } from '@api/lib/media-scene/text-move';
 import '@/styles/media-textmove.css';
 
 export type QuickTextEditProps = {
@@ -18,10 +20,12 @@ export type QuickTextEditProps = {
   apply: (op: (s: ProjectSnapshot) => OpResult, key?: string) => OpResult;
   /** 지운 뒤 (껍데기가 "Text removed · Undo" 토스트를 띄운다). off = 작품 정보 글자를 끈 것 */
   onRemoved: (r: { off: boolean; before: ProjectSnapshot; after: ProjectSnapshot }) => void;
+  /** 끝 글의 "고치기": Words의 Closing line 칸으로 (없으면 단추를 보이지 않는다) */
+  onEditClosing?: () => void;
 };
 type Drag = { id: string; x0: number; y0: number; box: Box; key: string; moved: boolean };
 
-export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, onRemoved }: QuickTextEditProps & { snapshot: ProjectSnapshot; frame: number; overlays: OverlayState[]; box: Size; ctx: EvalContext }) {
+export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, onRemoved, onEditClosing }: QuickTextEditProps & { snapshot: ProjectSnapshot; frame: number; overlays: OverlayState[]; box: Size; ctx: EvalContext }) {
   const t = useT(); const { toast } = useToast();
   const [sel, setSel] = useState<string | null>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -87,8 +91,11 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
   const pct = (n: number) => `${n * 100}%`;
   const MIN_TARGET = 44; // 누르는 곳은 44px 이상 (선택 테두리는 글자 상자 그대로 — --lf-mtm-h)
   // 도구 줄: 고른 글자 위 (위가 좁으면 아래), 가로는 미리보기 안
+  const closing = !!picked && s.tracks.some((tr) => tr.id === CTA_TRACK && tr.clips.some((c) => c.id === picked.clipId));
+  // 끝 글 도구 줄의 이름표는 미리보기가 넓을 때만 (폰 미리보기는 좁다)
+  const named = closing && box.width >= 360;
   const bar = picked?.box ? (() => {
-    const b = picked.box; const h = 52; const w = 104;
+    const b = picked.box; const h = 52; const w = 104 + (closing ? 48 * (onEditClosing ? 3 : 2) : 0) + (named ? 96 : 0);
     const top = b.y * box.height - h - 6 >= 0 ? b.y * box.height - h - 6 : Math.min(box.height - h, (b.y + b.h) * box.height + 6);
     return { top, left: Math.max(0, Math.min(box.width - w, b.x * box.width)) };
   })() : null;
@@ -109,6 +116,18 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
       {picked && bar && (
         <div className="lf-mtm__bar" role="toolbar" aria-label={t('Text tools')} style={{ top: bar.top, left: bar.left }} data-testid="quick-text-tools"
           onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Delete' || e.key === 'Backspace') key(e, picked.clipId); }}>
+          {named && <span className="lf-mtm__name" data-testid="quick-text-name">{t('Closing line')}</span>}
+          {closing && onEditClosing && (
+            <Tooltip content={t('Edit')}>
+              <IconButton size="lg" variant="ghost" aria-label={t('Edit the closing line')} icon={<Pencil size={18} />} onClick={() => { setSel(null); onEditClosing(); }} data-testid="quick-text-edit" />
+            </Tooltip>
+          )}
+          {closing && (['up', 'down'] as const).map((d) => (
+            <Tooltip key={d} content={d === 'up' ? t('Move up') : t('Move down')}>
+              <IconButton size="lg" variant="ghost" aria-label={d === 'up' ? t('Move up') : t('Move down')} icon={d === 'up' ? <ArrowUp size={18} /> : <ArrowDown size={18} />}
+                onClick={() => apply((x) => moveTextLine(x, picked.clipId, d === 'up' ? -1 : 1), `quick-text-line:${picked.clipId}`)} data-testid={`quick-text-${d}`} />
+            </Tooltip>
+          ))}
           <Tooltip content={t('Back to its place')}>
             <IconButton size="lg" variant="ghost" aria-label={t('Back to its place')} icon={<RotateCcw size={18} />} disabled={!moved} onClick={() => reset(picked.clipId)} data-testid="quick-text-reset" />
           </Tooltip>

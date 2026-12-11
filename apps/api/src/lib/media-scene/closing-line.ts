@@ -34,18 +34,73 @@ export function setEndingLine(s: ProjectSnapshot, text: string): OpResult {
     if (clip.text?.binding === next.binding && clip.text.content === next.content) return { ok: true, snapshot: s };
     return { ok: true, snapshot: fitEndingLink({ ...s, tracks: s.tracks.map((t) => (t !== track ? t : { ...t, clips: t.clips.map((c) => (c === clip ? { ...c, text: next } : c)) })) }) };
   }
+  if (!mine) return { ok: true, snapshot: s };
+  return placeEndingLine(s, { binding: 'custom', content: v });
+}
+
+/** 엔딩에 끝 글 줄을 새로 둔다 (엔딩 구간 · 주소 줄 자리 · 둘째 줄 크기). 엔딩이 없으면 그대로, 잠근 줄은 거절 */
+function placeEndingLine(s: ProjectSnapshot, text: { binding: 'custom' | 'work-link'; content: string }): OpResult {
   const span = endingSpan(s);
-  if (!mine || !span) return { ok: true, snapshot: s };
+  if (!span) return { ok: true, snapshot: s };
   const st = SLOT_STYLE.sub;
   const bg = sortedScenes(s.scenes)[0]?.environment.background ?? 'studio_dark';
   const clip = createClip({
-    id: uniqueId(s, 'text-cta'), type: 'text', ...span, box: linkBox(s.aspect, 'sub', textRulesOf(s)), text: { binding: 'custom', content: v },
+    id: uniqueId(s, 'text-cta'), type: 'text', ...span, box: linkBox(s.aspect, 'sub', textRulesOf(s)), text,
     textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
   });
   const own = s.tracks.find((t) => t.id === CTA_TRACK);
   if (own?.locked) return { ok: false, reason: 'locked' };
   const tracks = own ? s.tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)) : [...s.tracks, createTrack({ id: CTA_TRACK, type: 'text', name: 'Call to action', zIndex: 13, clips: [clip] })];
   return { ok: true, snapshot: fitEndingLink({ ...s, tracks }) };
+}
+
+/**
+ * 끝 글 스위치 (템플릿 통합 C · 설계 TPL04 · TPL04b — Words 목록의 보통 글 항목 하나): 끄면 엔딩의 끝 글 줄을 뺀다 (미리보기에서 그 글자를 지운 것 · removeText와 같다 —
+ * 쓴 글도 같이 사라지고 되돌리기로 돌아온다). 켜면 줄이 없을 때 작품 주소 줄을 둔다 (모델이 있을 때 — 공개하지 않은 작품은 보이지 않는다. 모델이 없으면 그대로 —
+ * 칸에 쓰면 그 글로 생긴다). 이미 그 상태면 같은 스냅샷, 잠근 줄은 거절
+ */
+export function setEndingLineShown(s: ProjectSnapshot, on: boolean): OpResult {
+  const found = endingLineClip(s);
+  if (on) return found || !s.assets.some((a) => a.kind === 'model') ? { ok: true, snapshot: s } : placeEndingLine(s, { binding: 'work-link', content: '' });
+  if (!found) return { ok: true, snapshot: s };
+  if (found.track.locked || found.clip.locked) return { ok: false, reason: 'locked' };
+  const r = removeClip(s, found.clip.id);
+  return r.ok ? { ok: true, snapshot: fitEndingLink(r.snapshot) } : r;
+}
+
+/** 끝 글에 이 작품의 주소가 들어 있다 ("Link added" — 단추가 넣었든 사람이 쳤든) */
+export const hasInstructionsLink = (s: ProjectSnapshot): boolean => !!s.work.link && endingLineOf(s).includes(s.work.link);
+
+/**
+ * "Add my instructions link" (템플릿 통합 C · 설계 TPL04b): line(= "Instructions: <작품 주소>" — 화면 언어로 만든 글)을 끝 글에 넣는다. 쓴 글이 있으면 바꾸지 않고 그 뒤에 붙인다
+ * (문장 끝 부호 뒤는 한 칸, 아니면 " · "). 주소는 작품 페이지 주소(work.link — 공개한 내 작품일 때만 서버가 넣는다. 새 칸 · 새 바인딩은 없다). 이미 들어 있으면 그대로.
+ * 주소가 없으면(비공개 · 샘플 · 올린 모델 · 사진만) not-found, 붙이면 입력칸 위쪽 끝(lineInputMaxChars)을 넘어 주소가 잘리면 too-long (한도 lineMaxChars는 넘어도 된다 — 빨간 표시)
+ */
+export function addInstructionsLink(s: ProjectSnapshot, line: string): OpResult {
+  if (!s.work.link) return { ok: false, reason: 'not-found' };
+  if (hasInstructionsLink(s)) return { ok: true, snapshot: s };
+  const now = endingLineOf(s).trim();
+  const next = !now ? line : `${now}${/[.!?。！？:：]$/.test(now) ? ' ' : ' · '}${line}`;
+  if (Array.from(next).length > ENDING_CONFIG.lineInputMaxChars) return { ok: false, reason: 'too-long' };
+  const shown = setEndingLineShown(s, true);
+  return shown.ok ? setEndingLine(shown.snapshot, next) : shown;
+}
+
+/** "Remove the link": 단추가 넣은 줄(line)을, 없으면 주소만 끝 글에서 뺀다. 남는 글이 없으면 비운다 (공개 작품은 주소 줄 "View on Lefa"로 돌아간다) */
+export function removeInstructionsLink(s: ProjectSnapshot, line: string): OpResult {
+  if (!hasInstructionsLink(s)) return { ok: true, snapshot: s };
+  const now = endingLineOf(s);
+  const cut = now.includes(line) ? now.replace(line, '') : now.replace(s.work.link!, '');
+  return setEndingLine(s, cut.replace(/\s*·\s*$/, '').replace(/^\s*·\s*/, '').trim());
+}
+
+/** 설명서 링크 단추의 상태: ready = 넣을 수 있다 · added = 들어 있다 · 아니면 못 넣는 까닭 (no-ending = 엔딩 카드 없음 · no-model = 3D 모델 없음(사진만) · sample · uploaded · private) */
+export type InstructionsLinkState = 'ready' | 'added' | 'no-ending' | 'no-model' | 'sample' | 'uploaded' | 'private';
+export function instructionsLinkState(s: ProjectSnapshot, model: { sample?: boolean; uploaded?: boolean } | null | undefined): InstructionsLinkState {
+  if (!endingSpan(s)) return 'no-ending';
+  if (s.work.link) return hasInstructionsLink(s) ? 'added' : 'ready';
+  if (!model || !s.assets.some((a) => a.kind === 'model')) return 'no-model';
+  return model.sample ? 'sample' : model.uploaded ? 'uploaded' : 'private';
 }
 
 /** 엔딩 문구 칸의 상태 (설계 ED20): 글자 수 · 한도 · 줄 수 · 안전영역 · 비웠을 때 보이는 것. 타이핑할 때마다 같은 스냅샷에서 다시 구한다. 순수 */
@@ -62,6 +117,8 @@ export type ClosingLineState = {
   fallback: 'address' | 'private' | 'none';
   /** fallback이 'address'일 때 그 주소 */
   address: string | null;
+  /** 끝 글 스위치 (TPL04b): 엔딩에 끝 글 줄이 있고 보일 것이 있다 (쓴 글 · 공개 주소 · 비공개 작품의 주소 자리). 올린 모델 · 샘플 · 사진만인데 쓴 글이 없으면 꺼짐 */
+  on: boolean;
 };
 /** ownWork = 프로젝트의 모델이 이 사람의 작품 버전이다 (샘플 · 올린 파일의 숨은 작품은 아니다 — 공개할 수 있는 작품이 없으니 "비공개"가 아니다). 기본 true */
 export function closingLineState(s: ProjectSnapshot, ownWork = true): ClosingLineState {
@@ -73,10 +130,11 @@ export function closingLineState(s: ProjectSnapshot, ownWork = true): ClosingLin
   const tooTall = lines > ENDING_CONFIG.linkLines;
   const edges = found?.clip.box ? safeZoneEdges(s.aspect, found.clip.box) : [];
   const hasModel = s.assets.some((a) => a.kind === 'model');
+  const fallback = s.work.link ? 'address' : hasModel && ownWork ? 'private' : 'none';
   return {
     ending, chars, max: ENDING_CONFIG.lineMaxChars, over: chars > ENDING_CONFIG.lineMaxChars, lines,
     zone: text.trim() ? { fits: !tooTall && !edges.length, edges, tooTall } : null,
-    fallback: s.work.link ? 'address' : hasModel && ownWork ? 'private' : 'none',
-    address: s.work.link ?? null,
+    fallback, address: s.work.link ?? null,
+    on: !!found && (!!text.trim() || fallback !== 'none'),
   };
 }

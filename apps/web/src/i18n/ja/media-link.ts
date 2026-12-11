@@ -1,0 +1,32 @@
+// Media Lab テンプレート統合 C (ja) — 説明書PRの最後の一文 = 説明書リンク: Words › Closing line を普通のテキスト項目に、"Add my instructions link" (設計 D11 TPL01 · TPL04 · TPL04b · TPLM03)
+import type { Catalog } from '..';
+
+export const mediaLink: Catalog = {
+  // テンプレート (media-scene/templates — 一覧 · 公開ページ · ギャラリーカード)
+  'Instructions Promo': '説明書PR',
+  'Cover, facts and your instructions link.': '表紙と情報、最後に説明書リンクを見せます。',
+  'Your cover image, the part count and size, and your instructions link as the last line. Uses your cover and details only, not PDF pages.':
+    '表紙画像、パーツ数とサイズ、そして最後の行に説明書リンクを入れます。PDF のページではなく、表紙と情報だけを使います。',
+  'Get the instructions': '説明書を手に入れる',
+  'Cover, facts, instructions link': '表紙、情報、説明書リンク',
+  // Words › Closing line
+  'Show the closing line': '締めの一言を表示',
+  'This is the last line of the video.': '動画の最後の一文です。',
+  'Off, so the video ends without a closing line.': 'オフなので、締めの一言なしで動画が終わります。',
+  'Add my instructions link': '説明書リンクを入れる',
+  'Instructions: {address}': '説明書: {address}',
+  'Adds “{line}”.': '「{line}」を入れます。',
+  'Adds “{line}” after your text.': '書いた文の後ろに「{line}」を付けます。',
+  'Remove the link': 'リンクを外す',
+  'There is no room for the link. Shorten your text first.': 'リンクを入れる余白がありません。先に文を短くしてください。',
+  'Couldn’t add the link.': 'リンクを入れられませんでした。',
+  'This work is private, so it has no page address to link. Publish it first, or type your own link.': '非公開の作品なので、入れるページのアドレスがありません。先に公開するか、リンクを直接入力してください。',
+  'A model you uploaded has no work page yet, so there is no link to add. Publish the work first.': 'アップロードしたモデルにはまだ作品ページがないため、入れるリンクがありません。先に作品を公開してください。',
+  'This is a sample model, so there is no work page of yours to link. Type your own words instead.': 'サンプルモデルなので、入れるあなたの作品ページがありません。代わりに伝えたいことを直接入力してください。',
+  'There is no 3D model from your works here, so there is no work page to link.': 'あなたの作品の 3D モデルがないため、入れる作品ページがありません。',
+  'These words change this video only. Click a line in the preview to edit, move or delete it.': 'この文字はこの動画だけで変わります。プレビューで文字をクリックすると、編集・移動・削除ができます。',
+  // プレビューのツールバー · スマホのシート
+  'Edit the closing line': '締めの一言を編集',
+  'Move down': '下へ移動',
+  'This line in the video': '動画内のこの一文',
+};

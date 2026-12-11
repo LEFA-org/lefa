@@ -95,7 +95,7 @@ describe('media quick create edits', () => {
     s = take(setLength(s, 30));
     const r = previewTemplateSwitch(s, 'instructions-promo-light');
     expect(r.snapshot.templateSlug).toBe('instructions-promo-light');
-    expect(r.snapshot.scenes.map((sc) => sc.name)).toEqual(['Cover', 'Facts', 'Where to get it']);
+    expect(r.snapshot.scenes.map((sc) => sc.name)).toEqual(['Cover', 'Facts', 'Get the instructions']);
     expect(r.snapshot.work.title).toBe('My own title');
     expect(musicOf(r.snapshot)).toBe('a1');
     expect(r.snapshot.durationFrames).toBe(s.durationFrames);
