@@ -41,7 +41,7 @@ describe.skipIf(!url)('media lab v2 security and privacy (W1-E)', () => {
   };
   const upload = async (as: Who, files: File[], extra: Record<string, unknown> = {}) => {
     const body = new FormData();
-    body.set('__args', wire.encode([{ source: 'photos', purpose: 'showcase', aspect: '4:5', duration: 20, title: 'Uploads', ...extra }, { __form: 0 }]));
+    body.set('__args', wire.encode([{ source: 'photos', aspect: '4:5', duration: 20, title: 'Uploads', ...extra }, { __form: 0 }]));
     for (const f of files) body.append('__0:files', f);
     const res = await web('/api/rpc/media-projects/createMediaProject', as, { method: 'POST', body, headers: { 'x-lefa-rpc': '1' } });
     return { status: res.status, ...wire.decode<{ data?: any; error?: string }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -74,8 +74,8 @@ describe.skipIf(!url)('media lab v2 security and privacy (W1-E)', () => {
     const w = await work(who.a, 'a'); A.work = w.id; A.rev = w.rev;
     bWork = (await work(who.b, 'b')).id;
     A.title = `Secret reel ${stamp}`;
-    A.project = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: A.work, purpose: 'showcase', aspect: '9:16', duration: 10, title: A.title }], who.a)).data.id;
-    bProject = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: bWork, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'B reel' }], who.b)).data.id;
+    A.project = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: A.work, aspect: '9:16', duration: 10, title: A.title }], who.a)).data.id;
+    bProject = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: bWork, aspect: '9:16', duration: 10, title: 'B reel' }], who.b)).data.id;
     const up = await upload(who.a, [new File([PNG], 'desk.png', { type: 'image/png' })], { title: 'A photos' });
     A.photos = up.data.id;
     A.fileKey = (await db.select().from(t.media).innerJoin(t.mediaProjectAssets, o.eq(t.mediaProjectAssets.mediaId, t.media.id)).where(o.eq(t.mediaProjectAssets.projectId, A.photos)))[0]!.media.storageKey;
@@ -198,7 +198,7 @@ describe.skipIf(!url)('media lab v2 security and privacy (W1-E)', () => {
     }
     // 새 프로젝트의 작품 id도 (uuid가 아니면 잘못된 입력, 남의 것이면 없음)
     for (const bad of BAD_IDS) {
-      const r = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: bad, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'x' }], who.a);
+      const r = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: bad, aspect: '9:16', duration: 10, title: 'x' }], who.a);
       expect([bad, r.status, /BAD_INPUT|NOT_FOUND/.test(r.data?.code)]).toEqual([bad, 200, true]);
     }
     const screens: [string, (x: string) => [string, Record<string, string>]][] = [
@@ -273,7 +273,7 @@ describe.skipIf(!url)('media lab v2 security and privacy (W1-E)', () => {
     const ov = await load('studio-media-project', `/studio/media/projects/${r.data.id}`, { id: r.data.id }, who.c);
     expect([ov.data.project.title, ov.data.project.assets[0].name]).toEqual([xss, `ab${xss}.png`]);
     // 이름의 NUL · 제어 문자: 저장 오류(500)가 아니라 지우고 받는다 (만들기 · 이름 바꾸기)
-    const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: A.work, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Nul\u0000 and\u0007 bell' }], who.a);
+    const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: A.work, aspect: '9:16', duration: 10, title: 'Nul\u0000 and\u0007 bell' }], who.a);
     expect([made.status, made.data?.ok]).toEqual([200, true]);
     expect((await project(made.data.id))!.title).toBe('Nul and bell');
     const renamed = await rpc('media-projects', 'renameMediaProject', [made.data.id, 'Again\u0000', 1], who.a);
@@ -338,7 +338,7 @@ describe.skipIf(!url)('media lab v2 security and privacy (W1-E)', () => {
     const w = await db.insert(t.projects).values({ ownerId: g.id, title: 'Gone work', slug: `w1e-gone-${stamp}`, permissions: t.DEFAULT_PERMISSIONS }).returning();
     await db.insert(t.revisions).values({ projectId: w[0]!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${w[0]!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status: 'ready', packageKey: `packages/${w[0]!.id}/1` })
       .returning().then(([r]) => db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, w[0]!.id)));
-    const fromWork = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: w[0]!.id, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Gone reel' }], g)).data.id;
+    const fromWork = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: w[0]!.id, aspect: '9:16', duration: 10, title: 'Gone reel' }], g)).data.id;
     const photos = (await upload(g, [new File([PNG], 'me.png', { type: 'image/png' }), new File([video(4096)], 'me.mp4', { type: 'video/mp4' })], { title: 'Gone photos' })).data.id;
     const uploaded = await db.select().from(t.media).where(o.eq(t.media.ownerId, g.id));
     expect(uploaded.map((m) => m.kind).sort()).toEqual(['image', 'video']);

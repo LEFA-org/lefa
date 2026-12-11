@@ -50,7 +50,6 @@ export const mediaDirector: Catalog = {
   'With photos only, the details are skipped and each photo gets a gentle zoom.': '사진만 있으면 디테일 장면은 빠지고, 사진마다 천천히 확대돼요.',
   'Photos alone can’t show build steps.': '사진만으로는 조립 단계를 보여 줄 수 없어요.',
   'Only offered when the file has real build steps. The order is never made up.': '파일에 실제 조립 단계가 있을 때만 고를 수 있어요. 순서를 임의로 만들지 않아요.',
-  'That template isn’t available for this purpose.': '이 목적에는 그 템플릿을 쓸 수 없어요.',
   // 카메라 프리셋 (3D 뷰어의 부품 "Focus" 버튼과 키를 나눈다)
   'Focus shot': '디테일 컷',
   // Quick Create · 디테일 고르기

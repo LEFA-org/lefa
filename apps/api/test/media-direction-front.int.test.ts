@@ -79,7 +79,7 @@ describe.skipIf(!url)('front side is saved with the project', () => {
   const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) =>
     wire.decode<{ data?: any }>(await (await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
   const save = (id: string, s: unknown, base: number, as: Who = who.a) => rpc('media-project-save', 'saveMediaProjectSnapshot', [id, s, base], as);
-  const create = async (as: Who) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Front' }], as)) as { id: string };
+  const create = async (as: Who) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 10, title: 'Front' }], as)) as { id: string };
 
   beforeAll(async () => {
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-front-'));

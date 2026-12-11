@@ -30,7 +30,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
     const res = await web(`/api/rpc/media-projects/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
-  const create = async (as: Who, extra: Record<string, unknown>) => (await rpc('createMediaProject', [{ source: 'work', purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Reel', ...extra }], as)).data;
+  const create = async (as: Who, extra: Record<string, unknown>) => (await rpc('createMediaProject', [{ source: 'work', aspect: '9:16', duration: 20, title: 'Reel', ...extra }], as)).data;
   const rowOf = async (id: string) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0];
 
   beforeAll(async () => {
@@ -136,7 +136,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
     });
 
     it('duplicates with the same files and a new name; the copy starts at revision 1', async () => {
-      const r = await create(who.a, { workId: work.aPhotosOnly, title: 'Desk photos', purpose: 'build', aspect: '1:1', duration: 10 });
+      const r = await create(who.a, { workId: work.aPhotosOnly, title: 'Desk photos', template: 'satisfying_build', aspect: '1:1', duration: 10 });
       const d = (await rpc('duplicateMediaProject', [r.id], who.a)).data;
       expect(d).toMatchObject({ ok: true }); expect(d.id).not.toBe(r.id);
       const c = await rowOf(d.id);
@@ -243,7 +243,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
     it('photos and videos: checks the real file type, keeps a failed file with its reason, cleans up uploads on delete', async () => {
       const send = async (files: File[]) => {
         const body = new FormData();
-        body.set('__args', wire.encode([{ source: 'photos', purpose: 'showcase', aspect: '4:5', duration: 20, title: 'Desk photos' }, { __form: 0 }]));
+        body.set('__args', wire.encode([{ source: 'photos', aspect: '4:5', duration: 20, title: 'Desk photos' }, { __form: 0 }]));
         for (const f of files) body.append('__0:files', f);
         return wire.decode<{ data: any }>(await (await web('/api/rpc/media-projects/createMediaProject', who.a, { method: 'POST', body, headers: { 'x-lefa-rpc': '1' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
       };
@@ -282,7 +282,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       expect(await create(who.a, { workId: work.aPublic, duration: 99 })).toMatchObject({ code: 'BAD_INPUT' });
       expect(await create(who.a, { source: 'upload' })).toMatchObject({ code: 'BAD_INPUT' });
       expect(await create(who.a, { workId: 'x' })).toMatchObject({ code: 'BAD_INPUT' });
-      expect((await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'x' }], null)).data).toMatchObject({ code: 'NOT_FOUND' });
+      expect((await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, aspect: '9:16', duration: 20, title: 'x' }], null)).data).toMatchObject({ code: 'NOT_FOUND' });
     });
 
     it('account deletion removes the projects and their file lists', async () => {
@@ -304,7 +304,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       const id = (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, who.a.id)))[0]!.id;
       expect((await load('studio-media-project', `/studio/media/projects/${id}`, { id }, who.a)).notFound).toBe(true);
       expect((await load('studio-media-project-check', `/studio/media/projects/${id}/check`, { id }, who.a)).notFound).toBe(true);
-      const r = await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'x' }], who.a);
+      const r = await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, aspect: '9:16', duration: 20, title: 'x' }], who.a);
       expect(r.notFound).toBe(true); expect(r.status).toBe(404);
       const list = await load('studio-media', '/studio/media', {}, who.a);
       expect(list.data.v2).toBe(false); expect(list.data.projects).toBeUndefined();
@@ -323,7 +323,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
         for (const [name, path] of [['tools-media', '/tools/media'], ['tools-media-try', '/tools/media/try'], ['studio-media', '/studio/media'], ['studio-media-new', '/studio/media/new']] as const) {
           expect((await load(name, path, {}, who.a)).notFound, name).toBe(true);
         }
-        const r = await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'x' }], who.a);
+        const r = await rpc('createMediaProject', [{ source: 'work', workId: work.aPublic, aspect: '9:16', duration: 20, title: 'x' }], who.a);
         expect(r.notFound).toBe(true); expect(r.status).toBe(404);
         expect((await rpc('startMedia', [{}], who.a)).notFound).toBe(true); // 예전 Media Lab 액션(media)도 없다
         const root = (await load('root', '/', {}, who.a)).data;

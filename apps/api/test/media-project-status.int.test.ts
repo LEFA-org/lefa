@@ -29,7 +29,7 @@ describe.skipIf(!url)('media lab v2 project status', () => {
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
   const create = async (as: Who, workId: string, title: string) =>
-    (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 20, title }], as)).data as { ok: true; id: string };
+    (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title }], as)).data as { ok: true; id: string };
   const job = async (userId: string, mediaProjectId: string, status: 'rendering' | 'ready' | 'failed' | 'interrupted' | 'cancelled', ago = 0) =>
     db.insert(t.mediaJobs).values({ userId, mediaProjectId, kind: 'image', format: 'png', aspect: '9:16', status, tokenHash: randomBytes(16).toString('hex'),
       createdAt: new Date(Date.now() - ago), finishedAt: status === 'rendering' ? null : new Date() });

@@ -94,7 +94,7 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
   const save = (id: string, s: unknown, base: number, as: Who = who.a) => rpc('media-project-save', 'saveMediaProjectSnapshot', [id, s, base], as);
-  const create = async (as: Who) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'showcase', aspect: '9:16', duration: 20, title: 'Reel' }], as)).data as { id: string };
+  const create = async (as: Who) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Reel' }], as)).data as { id: string };
   const row = async (id: string) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!;
   const ok = <T>(r: { ok: true; snapshot: T } | { ok: false }) => { if (!r.ok) throw new Error('op failed'); return r.snapshot; };
 
@@ -256,7 +256,7 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
     it('remembers which editor opens the project without touching the revision; copies keep it', async () => {
       const { id } = await create(who.a);
       expect(await row(id)).toMatchObject({ mode: 'quick', revision: 1 }); // 템플릿으로 시작 → Quick
-      const blank = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'blank', aspect: '1:1', duration: 10, title: 'Blank' }], who.a)).data as { id: string };
+      const blank = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, template: 'blank', aspect: '1:1', duration: 10, title: 'Blank' }], who.a)).data as { id: string };
       expect((await row(blank.id)).mode).toBe('advanced');
       const before = (await row(id)).updatedAt;
       expect((await rpc('media-projects', 'setMediaProjectMode', [id, 'advanced'], who.a)).data).toEqual({ ok: true });

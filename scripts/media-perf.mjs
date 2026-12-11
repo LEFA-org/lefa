@@ -58,7 +58,7 @@ const results = { at: new Date().toISOString(), base, machine, models: {} };
 async function makeProject(title, seconds) {
   const workId = sql(`select p.id from projects p join users u on u.id = p.owner_id where u.email = 'samples@lefa.local' and p.title = '${title.replace(/'/g, "''")}' limit 1`);
   if (!workId) throw new Error(`no sample work “${title}” — run the seed with litor-pack and LDraw`);
-  const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, purpose: 'build', aspect: '9:16', duration: 20, title: `Perf · ${title} · ${seconds ?? 20} s` }]);
+  const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, template: 'satisfying_build', aspect: '9:16', duration: 20, title: `Perf · ${title} · ${seconds ?? 20} s` }]);
   if (!made?.ok) throw new Error(`create: ${JSON.stringify(made)}`);
   if (seconds) {
     const ed = await load('studio-media-project-edit', `/studio/media/projects/${made.id}/edit`, { id: made.id });

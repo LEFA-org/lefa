@@ -1,5 +1,5 @@
-// Media Lab v2 · slice 1 (D4 MLS01 ~ MLS04, MEDIA_LAB_V2): 빈 내 Media → 새 프로젝트 3단계(내 작품 E2E Car, Back을 눌러도 고른 것이 남는다) →
-// 파일 확인(실제 변환 상태) → 개요 → 이름 바꾸기 → 복제 → 지우기. 다른 계정(samples)은 그 프로젝트를 열 수 없다(404) · 목록에도 없다.
+// Media Lab v2 · slice 1 (D4 MLS01 ~ MLS04, MEDIA_LAB_V2): 빈 내 Media → 새 프로젝트 2단계(Source → Setup, 목적 · 로고 · 템플릿 고르기 없음. 내 작품 E2E Car, Back을 눌러도 고른 것이 남는다) → 바로 편집기 →
+// 파일 확인(실제 변환 상태, 직접 열기) → 개요 → 이름 바꾸기 → 복제 → 지우기. 다른 계정(samples)은 그 프로젝트를 열 수 없다(404) · 목록에도 없다.
 // axe(라이트 · 다크, 심각 · 치명 0) · 휴대폰 390px에서 가로로 넘치지 않는다.
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 65-media-projects — /studio/media는 지금의 목록, 새 경로는 404
 import { AxeBuilder } from '@axe-core/playwright';
@@ -34,15 +34,23 @@ export default {
     expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media', 'the Studio sidebar does not mark Media');
     await axe(p, 'dark /studio/media (empty)');
 
-    // 템플릿 화면의 "Use template"(?template=)은 그 템플릿의 목적을 골라 둔다
+    // 템플릿 화면의 "Use template"(?template=)은 그 템플릿으로 만든다 (목적을 묻지 않는다) — 만든 뒤 개요에서 확인하고 지운다
     await p.goto(`${base}/studio/media/new?template=technical-showcase-light`);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    expect(await p.getByRole('radio', { name: /^Technical/ }).isChecked(), '“Use template: Technical Showcase Light” did not pick Technical');
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    await p.getByLabel('Project name').fill(`E2E Car · Tpl ${RUN}`);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
+    const tplUrl = `${base}/studio/media/projects/${/projects\/([0-9a-f-]{36})/.exec(p.url())[1]}`;
+    await p.goto(tplUrl); await h1(p).filter({ hasText: `E2E Car · Tpl ${RUN}` }).waitFor();
+    expect((await p.locator('dl.lf-mfacts').innerText()).includes('Technical Showcase Light'), '“Use template: Technical Showcase Light” did not make that template');
+    await p.getByRole('button', { name: 'Delete' }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+    await p.waitForURL(/\/studio\/media$/);
 
-    // 2. 새 프로젝트: Source → Purpose → Setup (MLS02)
+    // 2. 새 프로젝트: Source → Setup (MLS02) — 목적 · 로고 · 템플릿 카드가 없다
     await p.goto(`${base}/studio/media`);
     await p.getByRole('link', { name: 'New project' }).first().click(); await p.waitForURL(/\/studio\/media\/new$/);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
@@ -50,16 +58,15 @@ export default {
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await axe(p, 'dark /studio/media/new (source)');
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('radio', { name: /^Build/ }).check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const name = p.getByLabel('Project name');
-    expect(await name.inputValue() === 'E2E Car · Build', `the name is not filled in: ${await name.inputValue()}`);
+    expect(await name.inputValue() === 'E2E Car', `the name is not filled in: ${await name.inputValue()}`);
+    expect(await p.locator('.lf-mwiz__steps li').count() === 2, 'the steps are not Source and Setup');
+    expect(await p.getByText('What is the video for?').count() === 0 && await p.getByTestId('wizard-logo').count() === 0 && await p.locator('.lf-mwiz__tpl').count() === 0, 'Purpose, logo or template picking is still on the wizard');
     // Back을 눌러도 고른 것은 남는다
     await p.getByRole('button', { name: 'Back' }).first().click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    expect(await p.getByRole('radio', { name: /^Build/ }).isChecked(), 'Build was forgotten after Back');
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    expect(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked(), 'the work was forgotten after Back');
     await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^4:5/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
@@ -68,21 +75,26 @@ export default {
     await axe(p, 'dark /studio/media/new (setup)');
     await shot(p, 'setup');
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    // 모델이 있으면 파일 확인(/check?auto=1)을 지나지만 경고가 없으면 저절로 편집기로 (replace — 뒤로 가면 새 프로젝트 화면)
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
+    await p.goBack(); await p.waitForURL(/\/studio\/media\/new$/);
+    await p.goForward(); await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
 
-    // 3. 파일 확인 (MLS03): 실제 변환 결과 — E2E Car는 변환이 끝난 모델
+    // 3. 파일 확인 (MLS03): 실제 변환 결과 — E2E Car는 변환이 끝난 모델. 주소로 열면 저절로 넘어가지 않는다
+    await p.goto(`${base}/studio/media/projects/${id}/check`);
     await h1(p).filter({ hasText: /Your model is ready/ }).waitFor({ timeout: 20000 });
     const found = await p.locator('#mc-found').locator('..').innerText();
     expect(/Model read/.test(found), `no model result: ${found}`);
     await axe(p, 'dark check');
     await shot(p, 'check');
-    await p.getByRole('link', { name: 'Continue' }).click(); await p.waitForURL(new RegExp(`/studio/media/projects/${id}$`));
+    await p.getByRole('link', { name: 'Continue' }).click(); await p.waitForURL(new RegExp(`/studio/media/projects/${id}/edit$`)); // Continue = 편집기
+    await p.goto(`${base}/studio/media/projects/${id}`);
 
     // 4. 개요 (MLS04)
     await h1(p).filter({ hasText: title }).waitFor();
     const details = await p.locator('dl.lf-mfacts').innerText();
-    expect(details.includes('4:5') && details.includes('10 s') && details.includes('Satisfying Build') && /v\d+ · locked/.test(details), `details: ${details}`);
+    expect(details.includes('4:5') && details.includes('10 s') && details.includes('Cinematic Reveal') && /v\d+ · locked/.test(details), `details: ${details}`);
     expect((await p.locator('#mp-work').locator('..').innerText()).includes('E2E Car'), 'the linked work is missing');
     expect(await p.getByRole('link', { name: 'Make an image or video' }).count() === 1, 'no way to make an image or video from the project');
     await axe(p, 'dark overview');

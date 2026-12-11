@@ -108,7 +108,6 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
   const { t, s, p, pick, pendingTemplate } = sh;
   const converting = p.model?.state === 'converting';
   const memo = templateMemo(s);
-  let tabbed = false; // Tab은 고른 카드부터 (고른 것이 없으면 첫 카드). 그 뒤는 방향키
   return (
     <div role="radiogroup" aria-label={t('Templates')} className="lf-c5-gal" onKeyDown={galleryKey}>
       {MEDIA_TEMPLATES.map((tpl) => {
@@ -120,7 +119,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
         const waiting = pendingTemplate === tpl.slug; // 모델 정보를 기다리는 중 — 준비되면 이 템플릿 그대로 적용한다 (useShell pick)
         return (
           <button key={tpl.slug} type="button" role="radio" aria-checked={on} aria-disabled={locked || undefined} aria-describedby={locked ? why : undefined}
-            tabIndex={on || (!tabbed && !s.templateSlug) ? (tabbed = true, 0) : -1}
+            tabIndex={on ? 0 : -1} // Tab 정지점은 하나: 고른 카드. 고른 카드가 없으면(templateSlug 없음 = 빈 프로젝트) 아래 Blank 카드가 받는다 — 여기서 "첫 카드에 0"을 주면 정지점이 둘이 된다
             className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-pending={waiting || undefined} aria-busy={waiting || undefined} data-testid={`tpl-card-${tpl.slug}`}
             onClick={() => { if (!locked) pick(tpl.slug); }}
             onKeyDown={galleryKey}>
@@ -138,6 +137,16 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
           </button>
         );
       })}
+      {/* 새 프로젝트는 템플릿을 묻지 않으니 빈 프로젝트로 가는 길은 여기다 (한 장면만 남는다 — 글 · 음악 · 사진은 그대로) */}
+      <button type="button" role="radio" aria-checked={!s.templateSlug} tabIndex={!s.templateSlug ? 0 : -1} className="lf-c5-card" data-slug="blank" data-testid="tpl-card-blank"
+        onClick={() => pick('blank')} onKeyDown={galleryKey}>
+        <span className="lf-c5-card__shot" data-state="blank"><span className="lf-c5-card__ghost" aria-hidden><Box size={20} /></span></span>
+        <span className="lf-c5-card__body">
+          <b className="lf-c5-card__name">{t('Blank')}</b>
+          <span className="lf-c5-card__desc">{t('Start empty')}</span>
+        </span>
+        {!s.templateSlug && <span className="lf-c5-card__check" aria-hidden>✓</span>}
+      </button>
     </div>
   );
 }

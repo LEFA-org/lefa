@@ -1,5 +1,5 @@
 // Media Lab v2 · 프로젝트 상태 · 진입 · 예외 화면 (W1D — PRD 4.3 Project 상태, IA /studio/works/:id 진입, D4 MLST, PRD 5 접근성):
-// Work editor의 "Make a video" → 새 프로젝트 3단계에 그 작품이 골라져 있다 → 만들면 개요에 Draft · 편집기 위 막대에도 같은 상태 →
+// Work editor의 "Make a video" → 새 프로젝트 2단계에 그 작품이 골라져 있다 → 만들면 개요에 Draft · 편집기 위 막대에도 같은 상태 →
 // 같은 작품으로 다시 오면 "이미 있다" 안내 → 작품 페이지(주인)의 더 보기 메뉴에도 "Make a video" → 보관하면 기본 목록에서 빠지고 Archived 거르기에 → 되돌리기.
 // 남의 · 없는 프로젝트는 Studio 틀 안에서 "You can’t open this project" · 화면 데이터를 못 읽으면 "This page didn’t load" → Try again.
 // 움직임 줄이기: Media 화면의 옮겨 가기는 0s, 도는 표시는 2.4s로 천천히. 손가락 기기: 카드 메뉴 단추 44px. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px.
@@ -37,7 +37,7 @@ export default {
       return;
     }
 
-    // 1. Work editor → "Make a video" → 새 프로젝트 3단계, E2E Car가 골라져 있다
+    // 1. Work editor → "Make a video" → 새 프로젝트 2단계, E2E Car가 골라져 있다
     await p.goto(`${base}/studio/projects/${workId}`);
     await p.getByRole('link', { name: 'Make a video' }).click();
     await p.waitForURL((u) => u.pathname === '/studio/media/new' && u.searchParams.get('source') === 'work' && u.searchParams.get('work') === workId);
@@ -45,13 +45,11 @@ export default {
     const picked = p.locator(`input[type=radio][value="${workId}"]`);
     expect(await picked.isChecked(), 'the work from the Work editor is not picked');
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What is the video for?' }).waitFor();
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · W1D ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const overview = `${base}/studio/media/projects/${id}`;
 

@@ -36,7 +36,7 @@ describe.skipIf(!url)('media lab v2 music files', () => {
     return wire.decode<{ data: any }>(await (await web(`/api/rpc/media-projects/${fn}`, as, { method: 'POST', body, headers: { 'x-lefa-rpc': '1' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
   const newPhotos = (files: File[], as: Who | null = who.a, durations?: string[]) =>
-    form('createMediaProject', [{ source: 'photos', purpose: 'showcase', aspect: '9:16', duration: 10, title: 'Desk reel' }, null], 1, files, as, durations);
+    form('createMediaProject', [{ source: 'photos', aspect: '9:16', duration: 10, title: 'Desk reel' }, null], 1, files, as, durations);
   const addFiles = (id: string, files: File[], as: Who | null = who.a, durations?: string[]) => form('addMediaProjectAssets', [id, null], 1, files, as, durations);
   const mediaOf = async (ownerId: string) => db.select().from(t.media).where(o.eq(t.media.ownerId, ownerId));
   const assetsOf = async (id: string) => db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, id)).orderBy(t.mediaProjectAssets.position);
