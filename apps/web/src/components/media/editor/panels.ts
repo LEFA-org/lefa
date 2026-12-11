@@ -97,6 +97,8 @@ export type EditorPanelProps = {
   modelFailed?: boolean;
   /** 휴대폰 시트 안이면 true (44px 목표 · 한 줄 배치) */
   compact: boolean;
+  /** 되돌리기 한 단계 (글자 카드 토스트의 Undo — 카드는 한 번에 들어가서 한 번에 되돌아간다) */
+  undo?: () => void;
   /** 보며 고치는 비율 (편집기 위 막대 Shape). 없으면 프로젝트 비율 — 다르면 글자 · 얹은 것의 자리는 그 비율의 따로 둔 자리로 간다 (update-clip-in) */
   aspect?: MediaAspect;
 };

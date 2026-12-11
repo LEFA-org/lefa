@@ -12,7 +12,8 @@ import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './compos
 import { evaluate, modelInfoOf, steeredScene, type EvalContext } from './evaluate';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
 import { reflowSnapshot, setAspectBox } from './reflow';
-import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
+import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type TextStyle, type Track } from './schema';
+import { TEXT_STYLE_CONFIG } from '../media-text-style-config';
 import { defaultFormat, resolveText, safeZoneEdges, safeZoneRect, sizedWork, type SafeEdge, type TextFormatter } from './text';
 import { boxLines, boxPlace, clampToSafe, placeBox, resizeTextBox } from './text-edit';
 import { estimateTextWidth } from './text-measure';
@@ -334,7 +335,8 @@ function titleLongItems(c: Ctx, measure: (text: string, px: number, weight: numb
     const st = x.clip.textStyle;
     if (x.clip.text?.binding !== 'title' || !st) return [];
     const px = (st.size * Math.min(w, h)) / 1080;
-    const need = wrapText(x.text, x.box.w * w, (t) => measure(t, px, st.weight), Number.MAX_SAFE_INTEGER).length;
+    const inner = x.box.w * w - (st.background ? 2 * TEXT_STYLE_CONFIG.background.padX * px : 0); // 배경 상자가 있으면 글자는 양옆 안쪽에 놓인다 (text-look layoutText)
+    const need = wrapText(x.text, inner, (t) => measure(t, px, st.weight), Number.MAX_SAFE_INTEGER).length;
     const have = boxLines(c.aspect, x.box, st.size);
     if (need <= have) return [];
     return [{ id: `title_long:${x.clip.id}`, rule: 'title_long' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
@@ -365,14 +367,27 @@ function readingItems(c: Ctx): QualityItem[] {
   });
 }
 
+/** 글자 뒤에 깔리는 색 (장면 배경 말고): 거의 불투명한 배경 상자 → 그 색, 아니면 충분히 굵은 외곽선 → 그 색, 없으면 null */
+export function textBackdrop(st: TextStyle): string | null {
+  if (st.background && st.background.opacity >= TEXT_STYLE_CONFIG.backdropOpacityMin) return st.background.color;
+  if (st.stroke && st.stroke.width >= TEXT_STYLE_CONFIG.strokeContrastMin) return st.stroke.color;
+  return null;
+}
+
 function contrastItems(c: Ctx): QualityItem[] {
   const covered = new Set((c.overlaps ?? []).map((o) => o.clipId));
   return c.texts.flatMap((x) => {
-    const color = x.clip.textStyle?.color; if (!color || covered.has(x.clip.id)) return []; // 모델 위의 글자는 배경을 모른다
+    const color = x.clip.textStyle?.color; if (!color) return [];
+    // 글자 뒤가 장면 배경이 아닐 때 (슬라이스 C): 거의 불투명한 배경 상자가 있으면 그 상자 색과, 없고 외곽선이 충분히 굵으면 외곽선 색과 견준다
+    const back = textBackdrop(x.clip.textStyle!);
     let worst: number | null = null;
-    for (const sc of c.scenes) {
-      if (!overlapsScene(x.clip, sc) || sc.kind === 'media' || sc.environment.background === 'transparent') continue; // 사진 · 투명 배경은 모른다
-      for (const stop of BACKGROUND_STOPS[sc.environment.background]) { const r = contrastRatio(color, stop); if (r !== null && (worst === null || r < worst)) worst = r; }
+    if (back) worst = contrastRatio(color, back);
+    else {
+      if (covered.has(x.clip.id)) return []; // 모델 위의 글자는 배경을 모른다
+      for (const sc of c.scenes) {
+        if (!overlapsScene(x.clip, sc) || sc.kind === 'media' || sc.environment.background === 'transparent') continue; // 사진 · 투명 배경은 모른다
+        for (const stop of BACKGROUND_STOPS[sc.environment.background]) { const r = contrastRatio(color, stop); if (r !== null && (worst === null || r < worst)) worst = r; }
+      }
     }
     const size = x.clip.textStyle?.size ?? 0; const min = size >= C.contrast.largeSize ? C.contrast.large : C.contrast.normal;
     if (worst === null || worst >= min) return [];
