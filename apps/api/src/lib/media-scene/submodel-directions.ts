@@ -79,7 +79,7 @@ export function setBuildDirectionIn(s: ProjectSnapshot, targets: readonly BuildT
   return mapTracks(s, targets, (x, t) => { const r = updateAnimation(x, t.sceneId, t.trackId, { direction: direction ?? auto }); return r.ok ? { ok: true, tracks: r.value } : r; });
 }
 
-/** 그 서브모델이 날아오는 중인 프레임 (프로젝트 전체 프레임) — 방향을 바꾼 뒤 미리보기를 옮기는 자리. 서브모델 단위 조립이 아니면 트랙 가운데 */
+/** 그 서브모델이 날아오는 중인 프레임 (프로젝트 전체 프레임) — 방향을 바꾼 뒤 미리보기를 옮기는 자리. 그 서브모델이 없으면 트랙 가운데 */
 export function buildFlightFrame(s: ProjectSnapshot, target: BuildTarget, submodel: number | null, model: ModelInfo | null): number | null {
   const sc = s.scenes.find((x) => x.id === target.sceneId); const a = trackOf(s, target);
   if (!sc || !a) return null;

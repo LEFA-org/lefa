@@ -21,6 +21,7 @@ export const mediaSubdir: Catalog = {
   '{name} flies in from…': '{name}が飛んでくる方向',
   'Pick where the part starts before it snaps into place.': 'パーツが所定の位置にはまる前に、どこから出発するかを選びます。',
   // 状態
+  'Couldn’t read the submodels from your 3D model.': '3Dモデルからサブモデルを読み込めませんでした。',
   'Reading submodels from your file…': 'ファイルからサブモデルを読み込んでいます…',
   'This model is one piece, so every brick flies in the same way. Nothing to customize.': 'このモデルは一体なので、すべてのブロックが同じ方法で飛んできます。設定できる項目はありません。',
   'Order follows the file’s build steps. Direction only changes where each submodel comes from.': '順番はファイルの組み立て手順に従います。方向は、各サブモデルがどこから飛んでくるかだけを変えます。',

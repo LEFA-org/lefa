@@ -145,6 +145,28 @@ describe('build directions: files with real build steps', () => {
   });
 });
 
+describe('build directions: the preview frame for a part-unit track (Fine-tune "Build up")', () => {
+  /** Fine-tune의 새 애니메이션 기본: 부품 단위 · 단계 순서 */
+  const partUnit = (model: ModelInfo, order: 'build-step' | 'seeded' | 'bottom-up'): ProjectSnapshot => {
+    const s = satisfying(model);
+    return { ...s, scenes: s.scenes.map((sc) => ({ ...sc, animationTracks: sc.animationTracks.map((a) => (a.kind === 'assemble' ? { ...a, unit: 'part' as const, order, direction: 'above' as const } : a)) })) };
+  };
+  it.each([['ginger', GINGER], ['voltron', VOLTRON]] as const)('%s: at the frame we move to, some part of every sub-model is in the air (offset not 0)', (_n, model) => {
+    for (const order of ['build-step', 'seeded', 'bottom-up'] as const) {
+      const s = partUnit(model, order); const t = buildTargetsOf(s)[0]!;
+      const left = must(setSubmodelDirectionIn(s, [t], model.instances[0]!.submodel as number, 'left'));
+      expect(track(left).unit).toBe('part');
+      const subs = [...new Set(model.instances.map((i) => i.submodel).filter((x): x is number => typeof x === 'number'))];
+      for (const sub of subs) {
+        const f = buildFlightFrame(s, t, sub, model)!;
+        const st = evaluate(s, f, { models: { m: model } })!.model!.instances;
+        const air = model.instances.filter((i) => i.submodel === sub && st[i.id]?.visible && Math.hypot(...st[i.id]!.offset) > 1e-6).length;
+        expect(air, `${order} sub-model ${sub} at frame ${f}`).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
 describe('build directions: model version swap', () => {
   it('directions of sub-models the new version lacks are dropped and counted apart from lost parts', async () => {
     const { swapModel } = await import('../src/lib/media-scene');

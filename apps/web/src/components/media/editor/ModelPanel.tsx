@@ -64,7 +64,7 @@ function TargetOptions({ t, value, structure, whole }: { t: T; value: string; st
   </>;
 }
 
-export function ModelPanel({ snapshot: s, dispatch, selection, select, seek, frame, project, compact, modelInfo }: EditorPanelProps) {
+export function ModelPanel({ snapshot: s, dispatch, selection, select, seek, frame, project, compact, modelInfo, modelFailed }: EditorPanelProps) {
   const t = useT(); const report = useMotionReport();
   const structure = useStructure(project.model?.state === 'ready' ? project.model.revisionId : null);
   const sc = currentScene(s, selection, frame);
@@ -271,7 +271,7 @@ export function ModelPanel({ snapshot: s, dispatch, selection, select, seek, fra
         </section>
 
         {a.kind === 'assemble' && !turn && (
-          <ModelDirections snapshot={s} sceneId={sc.id} track={a} modelInfo={modelInfo ?? null} loading={project.model?.state === 'ready'} hasSteps={!!project.model?.steps} compact={!!compact}
+          <ModelDirections snapshot={s} sceneId={sc.id} track={a} modelInfo={modelInfo ?? null} loading={project.model?.state === 'ready' && !modelFailed} failed={!!modelFailed} hasSteps={!!project.model?.steps} labelId={id('sd')} compact={!!compact}
             put={putSnapshot} seek={seek} />
         )}
 

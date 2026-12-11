@@ -227,16 +227,24 @@ function unitDir(a: AnimationTrack, u: Unit, center: Vec3): Vec3 {
 }
 
 /**
- * 서브모델 단위 조립에서 그 서브모델이 날아오는 중인 트랙 진행(0..1) — 구간의 가운데. 방향을 바꾸고 미리보기를 그 프레임으로 옮겨 효과를 보이는 데 쓴다.
- * 서브모델 단위 조립이 아니거나 그 서브모델이 이 모델 · 대상에 없으면 null
+ * 그 서브모델이 날아오는 중인 트랙 진행(0..1). 방향을 바꾸고 미리보기를 그 프레임으로 옮겨 효과를 보이는 데 쓴다.
+ * 서브모델 단위 조립: 그 서브모델 구간의 가운데. 부품 단위 조립: 그 서브모델 부품 중 가운데 순위인 부품이 떨어지는 구간의 가운데 (부품마다 제 구간이 있다).
+ * 조립이 아니거나 그 서브모델이 이 모델 · 대상에 없으면 null
  */
 export function submodelFlightProgress(model: ModelInfo, a: AnimationTrack, submodel: number): number | null {
-  if (a.kind !== 'assemble' || a.unit !== 'submodel') return null;
+  if (a.kind !== 'assemble') return null;
   const plan = planFor(model, a);
-  const k = plan.units.findIndex((u) => u.sub === submodel);
-  if (k < 0) return null;
-  const sl = (plan.schedule ??= subSchedule(plan.units))[k]!;
-  return sl.start + sl.dur / 2;
+  if (a.unit === 'submodel') {
+    const k = plan.units.findIndex((u) => u.sub === submodel);
+    if (k < 0) return null;
+    const sl = (plan.schedule ??= subSchedule(plan.units))[k]!;
+    return sl.start + sl.dur / 2;
+  }
+  const mine = plan.units.filter((u) => u.sub === submodel);
+  if (!mine.length) return null;
+  const n = plan.units.length; const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
+  const r = plan.rank.get(mine[Math.floor(mine.length / 2)]!.key)!;
+  return (n === 1 ? 0 : (r / (n - 1)) * (1 - fall)) + fall / 2;
 }
 
 /** 부품이 움직이는 거리 (mm): distanceStuds, distanceFit이 있으면 모델 상자 대각선의 그 비율까지 — 미리보기 · 내보내기 · 카메라 맞춤(motionBounds)이 같은 값 */

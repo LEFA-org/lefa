@@ -174,6 +174,16 @@ export default {
     expect((await bs.getByTestId('build-badge').innerText()).includes('2 set by you'), 'the badge does not say 2 set by you');
     await pickDir(p, second, 'default');
     expect((await bs.getByTestId('build-badge').innerText()).includes('1 set by you') && (await second.getAttribute('data-set')) === null, 'Default did not clear just that row');
+    // 키보드: 칩에서 Enter → 방향을 Enter로 고르면 포커스가 그 줄의 칩으로 돌아온다 (긴 목록에서 자리를 잃지 않는다)
+    const kbRow = rows(p).nth(5); const kbId = String(await kbRow.getAttribute('data-submodel'));
+    await kbRow.getByTestId('sd-chip').focus(); await p.keyboard.press('Enter');
+    const kd = p.getByRole('dialog').last(); await kd.waitFor();
+    await kd.getByTestId('sd-opt-right').focus(); await p.keyboard.press('Enter');
+    await kd.waitFor({ state: 'detached' });
+    await p.waitForFunction((id) => document.activeElement?.getAttribute('data-testid') === 'sd-chip' && document.activeElement.closest('[data-testid="sd-row"]')?.getAttribute('data-submodel') === id, kbId, { timeout: 5000 })
+      .catch(async () => { throw new Error(`the focus is on ${await p.evaluate(() => document.activeElement?.tagName + ' ' + (document.activeElement?.getAttribute('data-testid') ?? ''))} after choosing with the keyboard, not the row chip`); });
+    expect((await kbRow.getByTestId('sd-chip').innerText()).trim() === 'Right', 'the keyboard choice was not taken');
+    await pickDir(p, kbRow, 'default');
     // 트랙 방향을 바꿔도 덮어쓴 것이 남는다
     await bs.getByTestId('sd-track').click();
     const tp = p.getByRole('dialog', { name: 'Each submodel flies in from…' }); await tp.waitFor();

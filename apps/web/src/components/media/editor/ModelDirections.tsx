@@ -7,24 +7,24 @@ import {
   type AnimationTrack, type ModelInfo, type OpResult, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 
-export function ModelDirections({ snapshot: s, sceneId, track: a, modelInfo, loading, hasSteps, compact, put, seek }: {
-  snapshot: ProjectSnapshot; sceneId: string; track: AnimationTrack; modelInfo: ModelInfo | null; loading: boolean; hasSteps: boolean; compact: boolean;
+export function ModelDirections({ snapshot: s, sceneId, track: a, modelInfo, loading, failed, hasSteps, labelId, compact, put, seek }: {
+  snapshot: ProjectSnapshot; sceneId: string; track: AnimationTrack; modelInfo: ModelInfo | null; loading: boolean; failed: boolean; hasSteps: boolean; labelId: string; compact: boolean;
   /** 고친 스냅샷을 편집기에 넣는다 (되돌리기 한 단계). 거절되면 false */
   put: (r: OpResult) => boolean; seek: (frame: number) => void;
 }) {
   const t = useT();
   const target = { sceneId, trackId: a.id };
   const view = modelInfo ? buildDirectionsOf(s, [target], modelInfo) : null;
-  const state: DirectionsState | null = !modelInfo ? (loading ? 'loading' : null) : submodelsInUse(modelInfo).length >= 2 ? 'ready' : 'single';
+  const state: DirectionsState | null = !modelInfo ? (loading ? 'loading' : failed ? 'failed' : null) : submodelsInUse(modelInfo).length >= 2 ? 'ready' : 'single';
   if (!state) return null;
   const run = (r: OpResult, submodel: number | null) => {
     if (!put(r) || !r.ok) return;
     const f = buildFlightFrame(r.snapshot, target, submodel, modelInfo); if (f !== null) seek(f);
   };
   return (
-    <section className="lf-mle-cam__sec" aria-labelledby="anim-sd" data-testid="model-directions">
-      <h3 id="anim-sd" className="lf-mle-cam__h">{t('Each submodel flies in from…')}</h3>
-      <SubmodelDirections state={state} stepsNote={hasSteps} view={view} trackDirection={a.direction} auto={assemblyMotionOf(modelInfo).direction} showTrack={false} sheet={compact}
+    <section className="lf-mle-cam__sec" aria-labelledby={labelId} data-testid="model-directions">
+      <h3 id={labelId} className="lf-mle-cam__h">{t('Each submodel flies in from…')}</h3>
+      <SubmodelDirections state={state} stepsNote={hasSteps && a.order === 'build-step'} view={view} trackDirection={a.direction} auto={assemblyMotionOf(modelInfo).direction} showTrack={false} sheet={compact}
         onTrack={() => undefined} onSet={(id, d) => run(setSubmodelDirectionIn(s, [target], id, d), id)} onReset={() => run(resetSubmodelDirectionsIn(s, [target]), null)} />
     </section>
   );

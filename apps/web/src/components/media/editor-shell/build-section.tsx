@@ -16,7 +16,7 @@ import '@/styles/media-subdir.css';
 /** Build 줄 하나: 머리글(Auto · "N set by you") + 스위치 + 방향. 조립이 없는 템플릿 · 모델이 없으면 아무것도 그리지 않는다 */
 export function BuildSection() {
   const sh = useShellContext();
-  const { t, s, p, modelInfo, modelLoading, edit, play, phone } = sh;
+  const { t, s, p, modelInfo, modelLoading, modelFailed, edit, play, phone } = sh;
   if (!p.model) return null;
   const hasSteps = !!p.model.steps;
   const targets = buildTargetsOf(s);
@@ -26,14 +26,15 @@ export function BuildSection() {
 
   const view = modelInfo && targets.length ? buildDirectionsOf(s, targets, modelInfo) : null;
   const many = modelInfo ? submodelsInUse(modelInfo).length >= 2 : false;
-  const state: DirectionsState | null = !targets.length ? null : !modelInfo ? (modelLoading ? 'loading' : null) : many ? 'ready' : 'single';
+  const state: DirectionsState | null = !targets.length ? null : !modelInfo ? (modelLoading ? 'loading' : modelFailed ? 'failed' : null) : many ? 'ready' : 'single';
   const trackDir: AnimationDirection = view?.trackDirection ?? s.scenes.flatMap((x) => x.animationTracks).find((a) => a.kind === 'assemble')?.direction ?? assemblyMotionOf(modelInfo).direction;
   const set = view?.set ?? 0;
+  const firstTrack = s.scenes.find((x) => x.id === targets[0]?.sceneId)?.animationTracks.find((x) => x.id === targets[0]?.trackId);
 
   /** 고친 뒤 미리보기를 그 서브모델이 날아오는 프레임으로 (target이 없으면 그대로) */
   const run = (op: (x: ProjectSnapshot) => OpResult, submodel: number | null) => {
+    edit((x) => op(x));
     const r = op(s);
-    edit(() => r);
     const first = targets[0];
     if (r.ok && first) { const f = buildFlightFrame(r.snapshot, first, submodel, modelInfo as ModelInfo | null); if (f !== null) play.seek(f); }
   };
@@ -49,7 +50,7 @@ export function BuildSection() {
       </div>
       <VisualBuild />
       {state && (
-        <SubmodelDirections state={state} stepsNote={hasSteps} view={view} trackDirection={trackDir} auto={auto} showTrack sheet={phone}
+        <SubmodelDirections state={state} stepsNote={hasSteps && firstTrack?.order === 'build-step'} view={view} trackDirection={trackDir} auto={auto} showTrack sheet={phone}
           onTrack={(d) => run((x) => setBuildDirectionIn(x, targets, d, auto), null)}
           onSet={(id, d) => run((x) => setSubmodelDirectionIn(x, targets, id, d), id)}
           onReset={() => run((x) => resetSubmodelDirectionsIn(x, targets), null)} />

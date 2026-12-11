@@ -21,6 +21,7 @@ export const mediaSubdir: Catalog = {
   '{name} flies in from…': '{name} · 날아오는 방향',
   'Pick where the part starts before it snaps into place.': '부품이 제자리에 붙기 전에 어디서 출발할지 골라요.',
   // 상태
+  'Couldn’t read the submodels from your 3D model.': '3D 모델에서 서브모델을 읽지 못했어요.',
   'Reading submodels from your file…': '파일에서 서브모델을 읽는 중이에요…',
   'This model is one piece, so every brick flies in the same way. Nothing to customize.': '이 모델은 한 덩어리라서 모든 브릭이 같은 방식으로 날아와요. 따로 정할 것이 없어요.',
   'Order follows the file’s build steps. Direction only changes where each submodel comes from.': '순서는 파일의 조립 단계를 따라요. 방향은 각 서브모델이 어디서 날아오는지만 바꿔요.',

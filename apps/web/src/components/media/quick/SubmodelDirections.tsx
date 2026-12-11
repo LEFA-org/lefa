@@ -2,7 +2,7 @@
 // Template의 Build 줄(editor-shell/build-section)과 Fine-tune Model 탭(ModelPanel)이 이 하나를 같이 쓴다 — 값은 장면 그래프의 AnimationTrack.directions에만 있고, 여기는 읽어서 보이고 콜백으로 고치게 한다.
 // 데스크톱의 방향 고르기는 떠 있는 패널, 폰(sheet)은 바닥 시트 (EDM10)
 import { ArrowDown, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Info, Maximize2, RotateCcw, Search, TriangleAlert } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, Input, Popover } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
 import { DIRECTION_ORDER, SUBMODEL_LIST_CONFIG, type AnimationDirection, type BuildDirections } from '@api/lib/media-scene';
@@ -15,13 +15,13 @@ const ICON: Record<AnimationDirection, ReactNode> = {
 /** 방향의 이름 (영어 문장이 번역 키) */
 export const directionName = (t: T, d: AnimationDirection): string => t.ctx({ above: 'Above', below: 'Below', left: 'Left', right: 'Right', front: 'Front', back: 'Back', outward: 'Outward' }[d], 'build');
 
-export type DirectionsState = 'loading' | 'single' | 'ready';
+export type DirectionsState = 'loading' | 'failed' | 'single' | 'ready';
 export type SubmodelDirectionsProps = {
   state: DirectionsState;
   /** 파일에 실제 조립 단계가 있다 — 순서는 단계를 따르고 방향은 어디서 오는지만 바꾼다는 안내 한 줄 */
   stepsNote: boolean;
   view: BuildDirections | null;
-  /** 목록이 없을 때(loading · single) 보이는 트랙 방향 */
+  /** 목록이 없을 때(loading · failed · single) 보이는 트랙 방향 */
   trackDirection: AnimationDirection;
   /** "Auto"가 뜻하는 방향 (템플릿이 정하는 — 서브모델이 둘 이상이면 바깥) */
   auto: AnimationDirection;
@@ -55,6 +55,7 @@ export function SubmodelDirections({ state, stepsNote, view, trackDirection, aut
           {[0, 1, 2].map((i) => <span key={i} className="lf-sd__skel" aria-hidden />)}
         </div>
       )}
+      {state === 'failed' && <p className="lf-sd__warn" data-testid="sd-failed"><TriangleAlert size={16} aria-hidden /><span>{t('Couldn’t read the submodels from your 3D model.')}</span></p>}
       {state === 'single' && <p className="lf-sd__note" data-testid="sd-single"><Info size={16} aria-hidden /><span>{t('This model is one piece, so every brick flies in the same way. Nothing to customize.')}</span></p>}
       {state === 'ready' && view && <List view={view} sheet={sheet} onSet={onSet} onReset={onReset} />}
     </div>
@@ -116,13 +117,14 @@ function DirectionPicker({ title, heading, value, base, auto, sheet, disabled, a
   title: string; heading?: string; value: AnimationDirection | null; base: AnimationDirection; auto: AnimationDirection | null; sheet: boolean; disabled?: boolean; ariaName?: string;
   testId: string; onPick: (d: AnimationDirection | null) => void;
 }) {
-  const t = useT(); const [open, setOpen] = useState(false);
+  const t = useT(); const [open, setOpen] = useState(false); const chip = useRef<HTMLButtonElement>(null);
   const isTrack = ariaName === undefined;
   const shownDir = value ?? base;
   const text = value ? directionName(t, value) : isTrack ? t('Auto · {name}', { name: directionName(t, base) }) : t.ctx('Default', 'build');
-  const pick = (d: AnimationDirection | null) => { setOpen(false); if (d !== value) onPick(d); };
+  // 고른 뒤 포커스를 칩으로 (Popover는 Esc · 바깥 클릭에서만 돌려준다 — 키보드로 고르면 긴 목록에서 자리를 잃는다)
+  const pick = (d: AnimationDirection | null) => { setOpen(false); requestAnimationFrame(() => chip.current?.focus()); if (d !== value) onPick(d); };
   const trigger = (
-    <button type="button" className="lf-sd__chip" data-testid={testId} data-value={value ?? 'default'} disabled={disabled}
+    <button ref={chip} type="button" className="lf-sd__chip" data-testid={testId} data-value={value ?? 'default'} disabled={disabled}
       aria-label={t('{name}: {direction}', { name: ariaName ?? t('Each submodel flies in from…'), direction: text })}
       {...(sheet ? { 'aria-haspopup': 'dialog' as const, onClick: () => setOpen(true) } : {})}>
       <span className="lf-sd__chip-icon" aria-hidden>{ICON[shownDir]}</span>

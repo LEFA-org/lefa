@@ -92,6 +92,8 @@ export type EditorPanelProps = {
   modelBounds: Bounds | null;
   /** 불러온 모델의 부품 · 서브모델 (불러온 뒤에만 — Model 패널의 서브모델별 방향 목록) */
   modelInfo?: ModelInfo | null;
+  /** 모델을 읽지 못했다 (읽는 중 표시를 풀고 안내) */
+  modelFailed?: boolean;
   /** 휴대폰 시트 안이면 true (44px 목표 · 한 줄 배치) */
   compact: boolean;
   /** 보며 고치는 비율 (편집기 위 막대 Shape). 없으면 프로젝트 비율 — 다르면 글자 · 얹은 것의 자리는 그 비율의 따로 둔 자리로 간다 (update-clip-in) */
