@@ -82,14 +82,22 @@ export function swapModel(s: ProjectSnapshot, fromAssetId: string, toAssetId: st
   };
 
   // 카메라 경로(Quick "Camera path")의 끝 디테일 묶음이 새 모델에 없으면 오류 상태로 (그 컷은 Auto로 돈다 — 화면은 "Needs a look"). 다시 생기면 푼다
+  // Quick "Camera"(D10)의 시작 · 끝 시점이 고른 디테일도 같다
   const remapPath = (sc: Scene): Scene['cameraTrack'] => {
     const path = sc.cameraTrack.options.path; const to = path?.to;
-    if (!path || to?.kind !== 'spot') return sc.cameraTrack;
-    const dead = to.focus.targetIds.some((x) => !alive(x));
-    if (dead) cameraPaths.push({ sceneId: sc.id, name: sc.name });
-    if (dead === !!to.gone) return sc.cameraTrack;
-    const { gone: _g, ...rest } = to; void _g;
-    return { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, path: { ...path, to: dead ? { ...rest, gone: true } : rest } } };
+    if (!path) return sc.cameraTrack;
+    let next = path; let broken = false;
+    if (to?.kind === 'spot') {
+      const dead = to.focus.targetIds.some((x) => !alive(x)); broken ||= dead;
+      if (dead !== !!to.gone) { const { gone: _g, ...rest } = to; void _g; next = { ...next, to: dead ? { ...rest, gone: true } : rest }; }
+    }
+    for (const k of ['start', 'end'] as const) {
+      const d = path[k]?.detail; if (!d) continue;
+      const dead = d.focus.targetIds.some((x) => !alive(x)); broken ||= dead;
+      if (dead !== !!d.gone) { const { gone: _g, ...rest } = d; void _g; next = { ...next, [k]: { ...path[k]!, detail: dead ? { ...rest, gone: true } : rest } }; }
+    }
+    if (broken) cameraPaths.push({ sceneId: sc.id, name: sc.name });
+    return next === path ? sc.cameraTrack : { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, path: next } };
   };
   const scenes = s.scenes.map((sc) => {
     if (!usesModel(sc)) return sc;

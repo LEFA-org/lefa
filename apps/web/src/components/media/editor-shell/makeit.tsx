@@ -8,6 +8,7 @@ import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
+import { CameraEditor } from '@/components/media/quick/CameraView';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker, Spots } from './template-parts';
 import { MovedNote } from './moved-note';
@@ -60,6 +61,16 @@ export function MakeItYours({ sh }: { sh: Shell }) {
   const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
   const groups = GROUPS.filter((id) => id !== 'build' || hasBuildGroup(sh));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
+  // 카메라 시점 편집 (D10 CAM02 · CAM03): 오른쪽 칸 전체가 Camera 편집 칸 (‹ 뒤로 · Done) — 스크롤 없이 컨트롤이 다 보이게
+  if (sh.camEdit && sh.bounds) {
+    const target = sh.camEdit;
+    return (
+      <aside className="lf-ed5-col lf-ed5-col--right lf-mi lf-mi--camera" aria-label={t('Camera')} data-testid="make-it-yours">
+        <CameraEditor s={sh.s} facts={sh.facts} bounds={sh.modelInfo?.bounds ?? sh.bounds} files={sh.files} target={target} apply={(op, key) => sh.edit(op, key)}
+          onSide={(side) => sh.openCamera({ sceneId: target.sceneId, side })} onDone={() => sh.openCamera(null)} onFineTune={sh.cameraInFineTune} />
+      </aside>
+    );
+  }
   return (
     <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
       <div className="lf-mi-head">
@@ -340,7 +351,7 @@ function FormatBody({ sh }: { sh: Shell; id?: string }) {
   );
 }
 
-/* ── Details (ED04 · D9 ED13): 디테일 칸 · 카메라 경로 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고 */
+/* ── Details (ED04 · D10 CAM01): 디테일 칸 · 카메라 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고 */
 
 function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   const { t, p } = sh;
