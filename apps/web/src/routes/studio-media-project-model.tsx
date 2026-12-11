@@ -41,6 +41,9 @@ function impactLines(t: T, r: SwapReport): { tone: 'danger' | 'warning' | 'succe
     out.push({ tone: 'warning', text: c.cutOff ? t('{scene}: part of the model may be outside the frame', { scene: t(c.name) }) : t('{scene}: check the camera framing', { scene: t(c.name) }),
       sub: t('This scene has {n} saved for the old model size.', { n: t.plural(c.keyframes, 'camera keyframe') }) });
   }
+  // 카메라 경로(Quick "Camera path")의 끝 디테일이 새 버전에 없다 — 그 컷은 Auto로 돈다
+  if (r.cameraPaths?.length) out.push({ tone: 'warning', text: t.plural(r.cameraPaths.length, 'broken camera path'),
+    sub: [r.cameraPaths.map((c) => t(c.name)).join(', '), t('Their end detail isn’t in the new version, so those cuts use Auto until you pick another end.')].join(' · ') });
   if (!r.removed.length) out.push({ tone: 'success', text: t('Every animation and label still finds its parts') });
   return out;
 }

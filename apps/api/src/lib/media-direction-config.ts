@@ -161,6 +161,20 @@ export const DIRECTOR_CONFIG = {
   endingPush: 0.05,
 } as const;
 
+/**
+ * Quick "Camera path" (편집기 D9 · ED13~ED17 — media-scene/camera-path.ts): 사람이 고른 From(방향 · 높이)을 각도로. 모두 TBD — 사람이 정하지 않은 임시값.
+ * 방향 = 정면(direction.frontYawDeg, 고르지 않았으면 0)에서 돈 방위각 — 위에서 본 십자 그대로: 앞 0 · 오른쪽 90 · 뒤 180 · 왼쪽 -90 (정면에서 보아 화면 오른쪽 = 모델 +x 쪽).
+ * 높이 = 카메라 고도 (도). 아래는 바닥보다 조금 낮게만 — 모델 밑면이 살짝 보일 만큼
+ */
+export const CAMERA_PATH_CONFIG = {
+  sideDeg: { front: 0, right: 90, back: 180, left: -90 },
+  heightDeg: { above: 32, level: 8, below: -8 },
+  /** 사람 값의 점검 ("Needs a look" — 그 컷은 Auto로 돈다): 카메라가 모델 상자 겉면에서 이만큼(mm) 안쪽이면 (director focusOptions의 1mm와 같다), 맞출 상자가 안전영역 밖으로 이만큼(화면 비율) 넘으면 */
+  insideGapMm: 1, offFrameTolerance: 0.02,
+  /** 점검하는 자세 수 (컷 처음 ~ 끝을 고르게) */
+  samples: 13,
+} as const;
+
 // 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값
 export const CHECK_CONFIG = {
   /** 문서 8장의 배점 (내부 제안 — 유저 테스트 전). 합 100. TBD */

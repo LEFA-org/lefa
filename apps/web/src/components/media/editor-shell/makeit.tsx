@@ -9,7 +9,7 @@ import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
-import { AspectPicker, Front, LengthPicker, Spots } from './template-parts';
+import { AspectPicker, CameraPathPart, Front, LengthPicker, Spots } from './template-parts';
 import { BuildSection } from './build-section';
 import { BrandApply } from '@/components/media/BrandApply';
 import { StylePicker } from '@/components/media/StylePicker';
@@ -309,7 +309,7 @@ function FormatBody({ sh }: { sh: Shell; id?: string }) {
   );
 }
 
-/* ── Details (ED04): 디테일 칸 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고 */
+/* ── Details (ED04 · D9 ED13): 디테일 칸 · 카메라 경로 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고 */
 
 function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   const { t, p } = sh;
@@ -317,6 +317,7 @@ function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   return (
     <div className="lf-mi-details">
       <Spots />
+      <CameraPathPart />
       <Front compact />
       <BuildSection />
       <QuickMedia projectId={p.id} files={sh.files} q={sh.ed} />
