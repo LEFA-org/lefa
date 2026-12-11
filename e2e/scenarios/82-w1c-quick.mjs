@@ -178,7 +178,7 @@ export default {
     await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Words' }).click();
     const tsheet = m.getByRole('dialog', { name: 'Words' }); await tsheet.waitFor(); await settle(m);
     await tsheet.getByTestId('size-input').waitFor();
-    for (const h of await tsheet.getByTestId('size-input').locator('input, select').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a size box on the phone is ${h}px tall`);
+    for (const h of await tsheet.getByTestId('size-input').locator('input, select').evaluateAll((els) => els.map((e) => (e.closest('.ult-input__control, .ult-select') ?? e).getBoundingClientRect().height)) /* 누르는 칸 = 입력을 감싼 상자 */) expect(h >= 44, `a size box on the phone is ${h}px tall`);
     await phone.close();
 
     // 9. 정리
