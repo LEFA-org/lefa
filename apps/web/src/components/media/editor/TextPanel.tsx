@@ -9,6 +9,7 @@ import {
   availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, type Bounds, type Clip, type MediaAspect, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
 } from '@api/lib/media-scene';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
+import { placeText } from '@api/lib/media-scene/text-move';
 import { addTextPreset, boxLines, boxPlace, clampFades, moveTextBox, placeBox, resizeTextBox, setTextLines } from '@api/lib/media-scene/text-edit';
 import { aspectBoxOf } from '@api/lib/media-scene/reflow';
 import { useT, type T } from '@/lib/i18n';
@@ -235,7 +236,7 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         </Section>
         <Section id={id('place')} title={t('Place')}>
           <Row id={id('position')} label={t('Position')}>
-            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (v) patch({ box: placeBox(a, box, v) }); }} data-testid="text-position">
+            <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (!v) return; if (a === s.aspect) editWork((x) => placeText(x, c.id, placeBox(a, box, v))); else patch({ box: placeBox(a, box, v) }); }} data-testid="text-position">
               {!place && <option value="">{t('Where you put it')}</option>}
               {TEXT_PLACES.map((p) => <option key={p} value={p}>{t(PLACE_LABEL[p])}</option>)}
             </NativeSelect>

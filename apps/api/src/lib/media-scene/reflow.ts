@@ -92,7 +92,13 @@ function dropAspectBox(c: Clip, a: MediaAspect): Clip {
   if (!c.boxes || !(a in c.boxes)) return c;
   const { [a]: _gone, ...rest } = c.boxes; void _gone;
   const { boxes: _old, ...clip } = c; void _old;
-  return Object.keys(rest).length ? { ...clip, boxes: rest } : clip;
+  return withoutAuto(Object.keys(rest).length ? { ...clip, boxes: rest } : clip, a);
+}
+/** 저절로 남긴 자리 표시(autoBoxes)에서 그 비율을 뺀다 (빈 목록이면 필드째) */
+export function withoutAuto(c: Clip, a: MediaAspect): Clip {
+  if (!c.autoBoxes?.includes(a)) return c;
+  const left = c.autoBoxes.filter((x) => x !== a); const { autoBoxes: _a, ...rest } = c; void _a;
+  return left.length ? { ...rest, autoBoxes: left } : rest;
 }
 
 /**
@@ -150,8 +156,9 @@ export function setAspectBox(s: ProjectSnapshot, clipId: string, aspect: MediaAs
     next = dropAspectBox(c, aspect);
     if (next === c) return { ok: true, snapshot: s };
   } else {
+    // 사람이 그 비율에서 직접 둔 자리 — 저절로 남긴 표시를 뗀다
     const boxes: AspectBoxes = { ...c.boxes, [aspect]: box };
-    next = { ...c, boxes };
+    next = withoutAuto({ ...c, boxes }, aspect);
   }
   return { ok: true, snapshot: { ...s, tracks: s.tracks.map((t) => (t === track ? { ...t, clips: t.clips.map((x) => (x === c ? next : x)) } : t)) } };
 }
