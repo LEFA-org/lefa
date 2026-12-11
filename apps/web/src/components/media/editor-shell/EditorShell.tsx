@@ -113,6 +113,7 @@ export function EditorShell({ d }: { d: ShellData }) {
  */
 export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
   const { t, s, play, mode, files, title, onModel } = sh;
+  const { toast } = useToast();
   if (mode === 'template') {
     // 안전영역은 9:16에서만 (ED26: 다른 비율은 단추가 꺼지고 말풍선이 "The safe zone is for 9:16 videos.") — 오버레이 · 경고 · 단추가 모두 이 한 판단을 따른다
     const vertical = s.aspect === '9:16'; const zoneOn = sh.safeAll && vertical;
@@ -135,7 +136,9 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
       <div className="lf-ed5-preview" data-mode="template">
         <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
           frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={corner} credit={sh.p.model?.credit ?? null}
-          onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))} />
+          onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))}
+          // 글자 고르기 · 옮기기 · 지우기 (슬라이스 TM) — 같은 되돌리기 이력. 지우면 "Text removed · Undo"
+          textEdit={{ apply: sh.ed.apply, onRemoved: (off) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success', action: { label: t('Undo'), onClick: () => sh.ed.undo() } }) }} />
       </div>
     );
   }

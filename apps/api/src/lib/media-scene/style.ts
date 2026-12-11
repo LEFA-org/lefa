@@ -76,16 +76,16 @@ const BOX_SLACK = 0.03;
 const near = (a: Box, b: Box) => Math.abs(a.x - b.x) <= BOX_SLACK && Math.abs(a.y - b.y) <= BOX_SLACK && Math.abs(a.w - b.w) <= BOX_SLACK && Math.abs(a.h - b.h) <= BOX_SLACK;
 /** 제목 자리의 줄 수 (결정 7 — 긴 제목은 두 줄): 1 … maxLines */
 const LINE_COUNTS = Array.from({ length: TITLE_CONFIG.maxLines }, (_, i) => i + 1);
-/** 이 규칙이 둔 그대로인 글자 (크기 · 굵기 · 자리 — 제목 자리는 몇 줄이든) — 사람이 고친 글자는 아니다 */
+/** 이 규칙이 둔 그대로인 글자 (크기 · 굵기 · 자리 — 제목 자리는 몇 줄이든) — 사람이 고친 글자 · 끌어 옮긴 글자(Clip.moved — 여유 BOX_SLACK 안에서 조금 옮긴 것도)는 아니다 */
 function placedBy(c: Clip, aspect: MediaAspect, slot: Slot, text: TextRule): boolean {
   const st = c.textStyle; const r = text[slot];
-  return !!st && !!c.box && st.size === r.size && st.weight === r.weight && (slot === 'title' ? LINE_COUNTS : [1]).some((n) => near(c.box!, styleSlotBox(aspect, slot, text, n)));
+  return !!st && !!c.box && !c.moved && st.size === r.size && st.weight === r.weight && (slot === 'title' ? LINE_COUNTS : [1]).some((n) => near(c.box!, styleSlotBox(aspect, slot, text, n)));
 }
 
 /** 주소 줄이 이 규칙이 둔 그대로면 어느 글자 위인지 (아니면 null — 사람이 옮기거나 고친 것) */
 function linkPlacedBy(c: Clip, aspect: MediaAspect, text: TextRule): 'title' | 'sub' | null {
   const st = c.textStyle;
-  if (!st || !c.box || st.size !== text.sub.size || st.weight !== text.sub.weight) return null;
+  if (!st || !c.box || c.moved || st.size !== text.sub.size || st.weight !== text.sub.weight) return null;
   return linkPlacedAbove(aspect, c.box, text);
 }
 /** 제목 자리 글자의 글 (작품 이름 · 사람이 쓴 글). 그 밖의 바인딩은 짧아 한 줄로 본다 */

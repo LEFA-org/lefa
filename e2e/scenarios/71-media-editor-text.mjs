@@ -108,12 +108,14 @@ export default {
     await p.mouse.up();
     await p.waitForFunction((y) => Number(document.querySelector('[data-testid="text-y"]')?.value) > y, yTop);
     expect(await panel.getByTestId('text-position').inputValue() === '', 'a dragged text should show “Where you put it”');
-    // 끝까지 끌어도 안전영역 밖으로 나가지 않는다
+    // 끝까지 끌면 안전영역 밖으로도 간다 (슬라이스 TM — 안전영역은 안내일 뿐). 화면 밖으로 사라지지만 않는다 (상자 일부는 미리보기 안)
     const hb2 = await p.getByRole('button', { name: `Move text: ${phrase}` }).boundingBox();
     await p.mouse.move(hb2.x + 5, hb2.y + 5); await p.mouse.down(); await p.mouse.move(hb2.x - 600, hb2.y - 900, { steps: 8 }); await p.mouse.up();
     const safe = await p.locator('.lf-mle-preview__safe').boundingBox();
+    const frame = await p.getByTestId('editor-preview').boundingBox();
     const hb3 = await p.getByRole('button', { name: `Move text: ${phrase}` }).boundingBox();
-    expect(hb3.x >= safe.x - 2 && hb3.y >= safe.y - 2, `the text left the safe zone (${hb3.x},${hb3.y} vs ${safe.x},${safe.y})`);
+    expect(hb3.x < safe.x - 2 && hb3.y < safe.y - 2, `the text stopped at the safe zone (${hb3.x},${hb3.y} vs ${safe.x},${safe.y})`);
+    expect(hb3.x + hb3.width > frame.x + 2 && hb3.y + hb3.height > frame.y + 2, `the text left the screen (${hb3.x},${hb3.y} vs ${frame.x},${frame.y})`);
     // 끌기 하나는 되돌리기 한 단계: 두 번 되돌리면 Top centre 자리
     await p.getByRole('button', { name: 'Undo' }).click();
     await p.getByRole('button', { name: 'Undo' }).click();

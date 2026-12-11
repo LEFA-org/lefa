@@ -41,11 +41,16 @@ export const setBackground = (s: ProjectSnapshot, bg: MediaBackground): OpResult
 export const backgroundOf = (s: ProjectSnapshot): MediaBackground => sortedScenes(s.scenes)[0]?.environment.background ?? 'studio_dark';
 
 /**
- * 비율 바꾸기: 글자는 새 비율의 안전영역 안으로 다시 놓고(reflow — 다른 비율로 내보낼 때와 같은 함수), 그림 상자는 옛 안전영역 안의 같은 자리로
+ * 비율 바꾸기: 글자는 새 비율의 안전영역 안으로 다시 놓고(reflow — 다른 비율로 내보낼 때와 같은 함수), 그림 상자는 옛 안전영역 안의 같은 자리로.
+ * 사람이 끌어 옮긴 글자(Clip.moved)는 안전영역 안으로 밀지 않고 같은 비율 자리로 옮기며, 옛 비율의 자리는 그 비율의 따로 둔 자리(boxes)로 남긴다 — 돌아오면 그 자리 그대로
  */
 export function setAspect(s: ProjectSnapshot, aspect: MediaAspect): OpResult {
+  if (aspect === s.aspect) return ok(s);
   // 새 비율에서 제목이 한 줄 · 두 줄인지 먼저 맞추고 (결정 7 — 제목 자리 그대로인 것만, 주소 줄도) 옮긴다 — reflow가 위아래 순서를 지켜 겹치지 않게
-  return ok(reflowSnapshot(fitTitleBoxes(s, aspect), aspect));
+  const next = reflowSnapshot(fitTitleBoxes(s, aspect), aspect);
+  const was = new Map(s.tracks.flatMap((t) => t.clips).filter((c) => c.moved && c.box).map((c) => [c.id, c.box!]));
+  if (!was.size) return ok(next);
+  return ok({ ...next, tracks: next.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => { const b = was.get(c.id); return b ? { ...c, boxes: { ...c.boxes, [s.aspect]: b } } : c; }) })) });
 }
 
 /** 전체 길이: 장면 · 글자 · 음원을 같은 비율로 늘이고 줄인다 (장면 최소 길이 · 전체 한도를 지킨다) */
@@ -152,6 +157,20 @@ function belowText(s: ProjectSnapshot, clip: Clip, bounds: Bounds | null): Box {
   }
   return box.y + box.h <= z.y + z.h + 1e-9 ? box : clip.box!;
 }
+/**
+ * 미리보기에서 고른 글자 지우기 (슬라이스 TM): 작품 정보 글자(이름 · 만든 이 · 부품 수 · 크기)는 Words의 스위치를 끈 것과 같다(setShown — 다시 켜면 돌아온다),
+ * 직접 쓴 글자 · 엔딩 문구 · 주소 줄 · 그 밖은 그 클립만 뺀다 (되돌리기 한 단계). 잠긴 것은 거절
+ */
+export function removeText(s: ProjectSnapshot, clipId: string): OpResult & { off?: QuickBinding } {
+  const t = s.tracks.find((x) => x.type === 'text' && x.clips.some((c) => c.id === clipId)); const c = t?.clips.find((x) => x.id === clipId);
+  if (!t || !c) return { ok: false, reason: 'not-found' };
+  if (t.locked || c.locked) return { ok: false, reason: 'locked' };
+  const b = c.text?.binding;
+  if (b && (QUICK_BINDINGS as readonly string[]).includes(b)) { const r = setShown(s, b as QuickBinding, false); return r.ok ? { ...r, off: b as QuickBinding } : r; }
+  const r = removeClip(s, clipId);
+  return r.ok ? ok(fitEndingLink(r.snapshot)) : r;
+}
+
 /** 엔딩의 작품 이름이 생기거나 없어지면 주소 줄 자리를 맞춘다 (계획 3.5 — 겹치지 않게) */
 const fitted = (r: OpResult): OpResult => (r.ok ? ok(fitEndingLink(r.snapshot)) : r);
 

@@ -279,7 +279,8 @@ function overModelItems(c: Ctx): QualityItem[] {
 function safeZoneItems(c: Pick<Ctx, 'texts' | 'aspect'>): QualityItem[] {
   return c.texts.filter((x) => outside(x.box, c.aspect)).map((x): QualityItem => {
     const label = labelOf(x.track);
-    return { id: `text_safe_zone:${x.clip.id}`, rule: 'text_safe_zone' as const, severity: 'rework' as const, targetId: x.clip.id, frame: x.clip.startFrame,
+    // 안전영역은 안내일 뿐 (슬라이스 TM — 사람이 일부러 밖에 둘 수 있다): 고칠 것(rework)이 아니라 권하는 것. 고침(Move up · Move in)은 그대로
+    return { id: `text_safe_zone:${x.clip.id}`, rule: 'text_safe_zone' as const, severity: 'advice' as const, targetId: x.clip.id, frame: x.clip.startFrame,
       title: withLabel(label, '{label} is outside the safe zone', 'Text is outside the safe zone'), detail: 'Some apps crop the edges of the picture.',
       params: label ? { label } : {}, fix: { kind: 'clamp_text' as const, clipId: x.clip.id } };
   });

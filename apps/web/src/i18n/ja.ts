@@ -149,3 +149,4 @@ import { mediaFraming } from './ja/media-framing'; Object.assign(ja, mediaFramin
 import { mediaSubdir } from './ja/media-subdir'; Object.assign(ja, mediaSubdir); // Media 組み立て方向: サブモデルごとに飛んでくる方向
 import { mediaConform } from './ja/media-conform'; Object.assign(ja, mediaConform); // 엔딩 문구 칸의 상태 · Quick 안전영역 표시 (설계 ED18~ED27)
 import { mediaCamera } from './ja/media-camera'; Object.assign(ja, mediaCamera); // Media Lab Quick "Camera path" — 컷마다 시작 · 끝
+import { mediaTextMove } from './ja/media-textmove'; Object.assign(ja, mediaTextMove); // Media Lab 미리보기 글자 옮기기 · 지우기 (가이드는 가이드로만)

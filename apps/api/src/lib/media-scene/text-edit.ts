@@ -5,7 +5,7 @@ import { TEXT_EDIT_CONFIG, TEXT_PRESETS, type TextPlace, type TextPresetId } fro
 import { LINE_HEIGHT } from '../media-export/render-plan';
 import { addClip, addTrack, createClip, uniqueId, type OpResult } from './ops';
 import { overlappingClips, secondsToFrames, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type TextStyle, type Track } from './schema';
-import { safeZoneRect } from './text';
+import { safeZoneRect, textOutsideSafeZone } from './text';
 
 const e = 1e-6;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -25,6 +25,15 @@ export function clampToSafe(aspect: MediaAspect, box: Box): Box {
   const z = safeZoneRect(aspect);
   const w = Math.min(box.w, z.w), h = Math.min(box.h, z.h);
   return { x: clamp(box.x, z.x, z.x + z.w - w), y: clamp(box.y, z.y, z.y + z.h - h), w, h };
+}
+
+/**
+ * 화면 밖으로 사라지지만 않게 (안전영역은 안내일 뿐 — 사람이 옮긴 글자는 안전영역 밖 · 가장자리에 둘 수 있다): 상자 폭 · 높이의
+ * TEXT_EDIT_CONFIG.keepOnScreen만큼은 화면(0..1) 안에 남긴다. 크기는 그대로
+ */
+export function clampBoxOnScreen(box: Box): Box {
+  const k = TEXT_EDIT_CONFIG.keepOnScreen;
+  return { ...box, x: clamp(box.x, -box.w * (1 - k), 1 - box.w * k), y: clamp(box.y, -box.h * (1 - k), 1 - box.h * k) };
 }
 
 /** 아홉 자리 중 하나에 놓는다 (크기는 그대로) */
@@ -51,26 +60,28 @@ export function textBox(aspect: MediaAspect, size: number, lines: number, place:
   return placeBox(aspect, { w: z.w * TEXT_EDIT_CONFIG.boxWidth, h: lineHeightFrac(aspect, size) * lines }, place);
 }
 
+/** 높이를 바꾼 상자의 자리: 아홉 자리면 그 자리, 안전영역 안이던 상자는 안에, 사람이 안전영역 밖에 둔 상자는 그 자리 그대로(화면 안에만) */
+function keepPlace(aspect: MediaAspect, box: Box, next: Box): Box {
+  const place = boxPlace(aspect, box);
+  return place ? placeBox(aspect, next, place) : textOutsideSafeZone(aspect, box) ? clampBoxOnScreen(next) : clampToSafe(aspect, next);
+}
+
 /**
  * 글자 크기를 바꾼 뒤의 상자: 줄 수는 그대로, 높이를 새 크기에 맞춘다.
- * 아홉 자리에 놓여 있었으면 그 자리를 지키고(아래 자리면 아래 끝이 그대로), 아니면 위 끝을 지킨다 — 늘 안전영역 안
+ * 아홉 자리에 놓여 있었으면 그 자리를 지키고(아래 자리면 아래 끝이 그대로), 아니면 위 끝을 지킨다 — 안전영역 안이던 글자는 안에, 밖에 둔 글자는 밖 그대로
  */
 export function resizeTextBox(aspect: MediaAspect, box: Box, from: number, to: number): Box {
   const lines = boxLines(aspect, box, from);
-  const next = { ...box, h: lineHeightFrac(aspect, to) * lines };
-  const place = boxPlace(aspect, box);
-  return place ? placeBox(aspect, next, place) : clampToSafe(aspect, next);
+  return keepPlace(aspect, box, { ...box, h: lineHeightFrac(aspect, to) * lines });
 }
 
 /** 상자 높이를 줄 수에 맞춘다 (Lines 칸). 자리는 resizeTextBox와 같은 규칙 */
 export function setTextLines(aspect: MediaAspect, box: Box, size: number, lines: number): Box {
-  const place = boxPlace(aspect, box);
-  const next = { ...box, h: lineHeightFrac(aspect, size) * Math.max(1, Math.round(lines)) };
-  return place ? placeBox(aspect, next, place) : clampToSafe(aspect, next);
+  return keepPlace(aspect, box, { ...box, h: lineHeightFrac(aspect, size) * Math.max(1, Math.round(lines)) });
 }
 
-/** 끌어 옮기기 · 숫자 칸: 상자 왼쪽 위를 (x, y)로, 안전영역 안으로 */
-export const moveTextBox = (aspect: MediaAspect, box: Box, x: number, y: number): Box => clampToSafe(aspect, { ...box, x, y });
+/** 끌어 옮기기 · 숫자 칸: 상자 왼쪽 위를 (x, y)로. 안전영역 밖도 된다 (안내일 뿐) — 화면 밖으로 사라지지만 않게 */
+export const moveTextBox = (aspect: MediaAspect, box: Box, x: number, y: number): Box => { void aspect; return clampBoxOnScreen({ ...box, x, y }); };
 
 /** 페이드 길이: 둘을 더해 클립보다 길지 않게 (바꾼 쪽을 지킨다) */
 export function clampFades(durationFrames: number, fadeIn: number, fadeOut: number, keep: 'in' | 'out'): { fadeInFrames: number; fadeOutFrames: number } {
