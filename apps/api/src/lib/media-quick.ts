@@ -50,7 +50,7 @@ export function setAspect(s: ProjectSnapshot, aspect: MediaAspect): OpResult {
   const next = reflowSnapshot(fitTitleBoxes(s, aspect), aspect);
   const was = new Map(s.tracks.flatMap((t) => t.clips).filter((c) => c.moved && c.box).map((c) => [c.id, c.box!]));
   if (!was.size) return ok(next);
-  return ok({ ...next, tracks: next.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => { const b = was.get(c.id); return b ? { ...c, boxes: { ...c.boxes, [s.aspect]: b } } : c; }) })) });
+  return ok({ ...next, tracks: next.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => { const b = was.get(c.id); return b ? { ...c, boxes: { ...c.boxes, [s.aspect]: b }, autoBoxes: [...(c.autoBoxes ?? []).filter((a) => a !== s.aspect), s.aspect] } : c; }) })) });
 }
 
 /** 전체 길이: 장면 · 글자 · 음원을 같은 비율로 늘이고 줄인다 (장면 최소 길이 · 전체 한도를 지킨다) */
@@ -179,12 +179,25 @@ export function removeText(s: ProjectSnapshot, clipId: string): OpResult & { off
 export function restoreRemovedText(now: ProjectSnapshot, before: ProjectSnapshot, after: ProjectSnapshot): OpResult {
   const ids = (x: ProjectSnapshot) => new Set(x.tracks.flatMap((t) => t.clips.map((c) => c.id)));
   const kept = ids(after); const has = ids(now);
+  // 원래 자리로: 줄 안에서는 지우기 전 순서(없던 클립과는 시작 프레임), 사라진 줄은 지우기 전 줄 순서 자리
+  const trackRank = new Map(before.tracks.map((t, i) => [t.id, i]));
   let cur = now;
   for (const t of before.tracks) for (const c of t.clips) {
     if (t.type !== 'text' || kept.has(c.id) || has.has(c.id)) continue;
     const own = cur.tracks.find((x) => x.id === t.id);
-    if (!own) { cur = { ...cur, tracks: [...cur.tracks, { ...t, clips: [c] }] }; continue; }
-    const r = addClip(cur, own.id, c); if (!r.ok) return r; cur = r.snapshot;
+    if (!own) {
+      const at = cur.tracks.findIndex((x) => (trackRank.get(x.id) ?? Infinity) > trackRank.get(t.id)!);
+      const tracks = [...cur.tracks]; tracks.splice(at < 0 ? tracks.length : at, 0, { ...t, clips: [c] });
+      cur = { ...cur, tracks }; continue;
+    }
+    const r = addClip(cur, own.id, c); if (!r.ok) return r;
+    const rank = new Map(t.clips.map((x, i) => [x.id, i]));
+    const laterThan = (x: Clip) => (rank.has(x.id) ? rank.get(x.id)! > rank.get(c.id)! : x.startFrame > c.startFrame);
+    cur = { ...r.snapshot, tracks: r.snapshot.tracks.map((x) => {
+      if (x.id !== own.id) return x;
+      const rest = x.clips.filter((y) => y.id !== c.id); const i = rest.findIndex(laterThan);
+      rest.splice(i < 0 ? rest.length : i, 0, c); return { ...x, clips: rest };
+    }) };
   }
   return ok(cur === now ? now : fitEndingLink(cur));
 }

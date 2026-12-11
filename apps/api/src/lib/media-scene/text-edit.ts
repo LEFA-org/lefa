@@ -36,6 +36,15 @@ export function clampBoxOnScreen(box: Box): Box {
   return { ...box, x: clamp(box.x, -box.w * (1 - k), 1 - box.w * k), y: clamp(box.y, -box.h * (1 - k), 1 - box.h * k) };
 }
 
+/**
+ * 사람이 옮긴 글자(Clip.moved)의 상자를 새 글자 크기 · 줄 수에 맞춘다: 자리(x · y)는 그대로, 높이 = 줄 수 × 새 줄 높이 — 화면 안에만.
+ * 줄 수는 지금 상자의 줄 수와 want(그 비율에서 잰 필요한 줄 수) 중 큰 것 (사람이 늘린 줄 수를 줄이지 않는다). 프로젝트 비율의 box와 비율마다 따로 둔 boxes 모두에
+ */
+export function refitMovedBoxes(c: Pick<Clip, 'box' | 'boxes'>, aspect: MediaAspect, from: number, to: number, want?: (a: MediaAspect) => number): Pick<Clip, 'box' | 'boxes'> {
+  const fit = (a: MediaAspect, b: Box): Box => clampBoxOnScreen({ ...b, h: Math.max(boxLines(a, b, from), want?.(a) ?? 1) * lineHeightFrac(a, to) });
+  return { box: c.box ? fit(aspect, c.box) : null, ...(c.boxes ? { boxes: Object.fromEntries(Object.entries(c.boxes).map(([a, b]) => [a, fit(a as MediaAspect, b!)])) as Clip['boxes'] } : {}) };
+}
+
 /** 아홉 자리 중 하나에 놓는다 (크기는 그대로) */
 export function placeBox(aspect: MediaAspect, box: Pick<Box, 'w' | 'h'>, place: TextPlace): Box {
   const z = safeZoneRect(aspect); const w = Math.min(box.w, z.w), h = Math.min(box.h, z.h);

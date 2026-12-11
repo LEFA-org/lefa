@@ -16,7 +16,7 @@ import { hasManualSize, resolveText, safeZoneRect } from './text';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
-import { boxLines, clampBoxOnScreen, fitsOnTrack, lineHeightFrac } from './text-edit';
+import { fitsOnTrack, lineHeightFrac, refitMovedBoxes } from './text-edit';
 import { wrappedLineCount } from './text-measure';
 import { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf, type Slot } from './title-slot';
 export { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf } from './title-slot';
@@ -314,6 +314,7 @@ export function slotBox(aspect: MediaAspect, slot: Slot, titleLines = 1): Box {
  * 사람이 옮기거나(Clip.moved) 크기를 바꾼 글자 · 잠근 것은 그대로. 바뀌면 엔딩의 주소 줄도 맞춘다 (fitEndingLink). 바뀐 것이 없으면 같은 스냅샷.
  * measureAspect = 줄 수를 잴 비율 (비율을 바꿀 때: 새 비율의 줄 수로 맞춘 뒤 reflowSnapshot이 위아래 순서를 지켜 옮긴다 — media-quick setAspect)
  */
+const sameBox = (a: Box | null, b: Box | null) => !!a && !!b && Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && Math.abs(a.w - b.w) < 1e-9 && Math.abs(a.h - b.h) < 1e-9;
 export function fitTitleBoxes(s: ProjectSnapshot, measureAspect: MediaAspect = s.aspect): ProjectSnapshot {
   const rules = [textRulesOf(s), SLOT_STYLE];
   let changed = false;
@@ -322,10 +323,11 @@ export function fitTitleBoxes(s: ProjectSnapshot, measureAspect: MediaAspect = s
     const clips = t.clips.map((c) => {
       if (c.locked || !c.box || !c.textStyle || c.text?.binding !== 'title' || c.targetIds.length) return c;
       if (c.moved) {
-        // 사람이 옮긴 제목: 자리(x · y)는 그대로, 높이만 이름의 줄 수에 맞춘다 (화면 안에만)
-        const lines = titleSlotLines(measureAspect, s.work.title, c.textStyle); const h = lineHeightFrac(s.aspect, c.textStyle.size) * lines;
-        if (Math.abs(h - c.box.h) < 1e-9) return c;
-        changed = true; return { ...c, box: clampBoxOnScreen({ ...c.box, h }) };
+        // 사람이 옮긴 제목: 자리(x · y)는 그대로, 높이만 이름의 줄 수에 맞춘다 — 비율마다 따로 둔 자리도 그 비율에서 잰 줄 수로 (줄이지는 않는다)
+        const st = c.textStyle;
+        const fit = refitMovedBoxes(c, s.aspect, st.size, st.size, (a) => titleSlotLines(a === s.aspect ? measureAspect : a, s.work.title, st));
+        if (sameBox(fit.box, c.box) && Object.entries(fit.boxes ?? {}).every(([a, b]) => sameBox(b!, c.boxes?.[a as MediaAspect] ?? null))) return c;
+        changed = true; return { ...c, ...fit };
       }
       const rule = rules.find((r) => r.title.size === c.textStyle!.size && titleSlotLinesOf(s.aspect, c.box!, r) !== null);
       if (!rule) return c;
@@ -784,11 +786,11 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   // 빼는 글자의 색 · 굵기 · 정렬: 바인딩마다 시간 순서로 — 새 템플릿의 같은 바인딩 n번째 글자가 n번째(없으면 마지막) 것을 이어받는다
   // 사람이 끌어 옮긴 템플릿 글자(Clip.moved)도 새 글자로 바꾸되 자리는 이어받는다 — 같은 바인딩 n번째 새 글자가 n번째 옛 글자의 자리 (안전영역은 안내일 뿐)
   const gone = new Set<string>(); const look = new Map<string, Pick<TextStyle, 'color' | 'weight' | 'align'>[]>();
-  const spot = new Map<string, (Pick<Clip, 'box' | 'boxes'> & { size: number } | null)[]>();
+  const spot = new Map<string, (Pick<Clip, 'box' | 'boxes' | 'autoBoxes'> & { size: number } | null)[]>();
   for (const t of existing.tracks) if (isText(t)) for (const c of [...t.clips].sort((x, y) => x.startFrame - y.startFrame)) if (same(t, c)) {
     gone.add(c.id);
     if (c.textStyle) look.set(c.text!.binding, [...(look.get(c.text!.binding) ?? []), { color: c.textStyle.color, weight: c.textStyle.weight, align: c.textStyle.align }]);
-    spot.set(c.text!.binding, [...(spot.get(c.text!.binding) ?? []), c.moved ? { box: c.box, ...(c.boxes ? { boxes: c.boxes } : {}), size: c.textStyle?.size ?? SLOT_STYLE.title.size } : null]);
+    spot.set(c.text!.binding, [...(spot.get(c.text!.binding) ?? []), c.moved ? { box: c.box, ...(c.boxes ? { boxes: c.boxes } : {}), ...(c.autoBoxes ? { autoBoxes: c.autoBoxes } : {}), size: c.textStyle?.size ?? SLOT_STYLE.title.size } : null]);
   }
   if (!gone.size) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
   const has = new Set(all.map((c) => c.text?.binding));
@@ -809,14 +811,14 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   const nth = new Map<Clip, number>(); const seen = new Map<string, number>();
   for (const { nc } of [...adds].sort((x, y) => x.nc.startFrame - y.nc.startFrame)) { const b = nc.text?.binding ?? ''; const k = seen.get(b) ?? 0; seen.set(b, k + 1); nth.set(nc, k); }
   /** 이어받은 자리: 위치(x · y)는 그대로, 높이는 줄 수 × 새 크기의 줄 높이 — 화면 안에만 */
-  const fitTo = (a: MediaAspect, b: Box, from: number, to: number): Box => clampBoxOnScreen({ ...b, h: boxLines(a, b, from) * lineHeightFrac(a, to) });
   for (const { nt, nc } of adds) {
     const list = nc.text ? look.get(nc.text.binding) ?? [] : []; const k = nth.get(nc) ?? 0;
     const st = list[Math.min(k, list.length - 1)];
     const at = nc.text ? spot.get(nc.text.binding)?.[k] ?? null : null;
     if (at) carried = true;
     const to = nc.textStyle?.size ?? at?.size ?? SLOT_STYLE.title.size;
-    const kept = at?.box ? { box: fitTo(existing.aspect, at.box, at.size, to), ...(at.boxes ? { boxes: Object.fromEntries(Object.entries(at.boxes).map(([a, b]) => [a, fitTo(a as MediaAspect, b!, at.size, to)])) } : {}), moved: true } : {};
+    // 비율 바꾸기가 저절로 남긴 자리 표시(autoBoxes)도 이어받는다 — 사람이 둔 자리로 바뀌지 않게
+    const kept = at?.box ? { ...refitMovedBoxes(at, existing.aspect, at.size, to), ...(at.autoBoxes ? { autoBoxes: at.autoBoxes } : {}), moved: true } : {};
     const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st } } : {}), ...kept };
     const own = tracks.find((t) => t.id === nt.id);
     if (!own) { tracks = [...tracks, { ...nt, clips: [clip] }]; continue; }

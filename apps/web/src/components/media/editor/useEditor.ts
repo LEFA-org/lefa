@@ -188,6 +188,8 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     changes: h.past.length,
     /** 지금 기준 revision (렌더 사이에 저장이 끝났어도 최신) */
     revisionNow: () => hr.current.baseRevision,
+    /** 지금 스냅샷 (렌더 사이에 바뀌었어도 최신 — 토스트의 되돌리기가 그사이 편집이 있었는지 볼 때) */
+    present: () => hr.current.present,
     /** 다른 곳(이름 바꾸기)에서 revision이 올랐다 — 장면 그래프는 그대로라 기준만 옮긴다 (다음 저장이 충돌하지 않게) */
     rebase: (rev: number) => { const next = { ...hr.current, baseRevision: rev }; hr.current = next; setH(next); },
     dispatch, apply, selection, select: setSelection,
