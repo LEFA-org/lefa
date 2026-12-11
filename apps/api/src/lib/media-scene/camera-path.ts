@@ -1,4 +1,4 @@
-// Quick "Camera path" (편집기 D9 · ED13~ED17): 컷 카메라에 사람이 고른 시작(From) · 끝(To)을 얹는다. 순수 — 미리보기 · 내보내기가 같은 evaluate()로 쓴다.
+// Quick "Camera path" (편집기 D9 · ED13~ED17) · "Camera" (D10 시작 · 끝 시점 — 키프레임은 ./camera-view, evaluate steeredScene): 컷 카메라에 사람이 고른 시작(From) · 끝(To)을 얹는다. 순수 — 미리보기 · 내보내기가 같은 evaluate()로 쓴다.
 //  - 저장: cameraTrack.options.path (선택 필드). 나머지 옵션은 Auto(템플릿 · 스타일 · 디테일 바꾸기가 둔 값) 그대로 — 지우면 Auto로 돌아간다
 //  - 평가: steerTrack이 Auto 옵션 위에 경로를 얹은 트랙을 만든다. 키프레임(Fine-tune)이 있으면 키프레임이 이긴다
 //  - 끝이 디테일 칸인데 그 칸이 꺼졌거나 없어졌으면(바꾸기 · 모델 버전) 그 컷은 Auto로 돌고 화면은 "Needs a look" (모델 안 · 화면 밖 점검은 evaluate steeredScene)
@@ -59,6 +59,12 @@ export function steerTrack(s: Pick<ProjectSnapshot, 'direction' | 'scenes'>, sce
     const st = to.gone ? 'none' : spotStatus(s, to.focus.targetIds);
     if (st !== 'on') return { track: { ...tr, options: auto }, problem: st === 'off' ? 'spot-off' : 'spot-gone' };
   }
+  // 시점(D10)이 고른 디테일도 같은 규칙 (칸을 끄거나 모델 버전에서 사라지면 그 컷은 Auto)
+  for (const v of [path.start, path.end]) {
+    const d = v?.detail; if (!d) continue;
+    const st = d.gone ? 'none' : spotStatus(s, d.focus.targetIds);
+    if (st !== 'on') return { track: { ...tr, options: auto }, problem: st === 'off' ? 'spot-off' : 'spot-gone' };
+  }
   let preset: CameraPreset = tr.preset; let o: CameraPresetOptions = { ...auto };
   const hero = heroAzimuth(s);
   if (to?.kind === 'spot' && !(preset === 'focus' && auto.focus && keyOf(auto.focus.targetIds) === keyOf(to.focus.targetIds))) {
@@ -87,6 +93,9 @@ export function steerTrack(s: Pick<ProjectSnapshot, 'direction' | 'scenes'>, sce
  * 스냅샷을 주면 끝 칸이 꺼졌거나 없어 Auto로 도는 컷은 Auto 프리셋으로 본다 (모델 안 · 화면 밖 판정은 모델 상자가 있는 evaluate steeredScene)
  */
 export function aimsAtDetail(sc: Scene, s?: Pick<ProjectSnapshot, 'direction' | 'scenes'>): boolean {
+  // 시점(D10): 어느 쪽이든 디테일을 고르면 디테일 컷 (quality isFullModelShot과 같다). 쓰지 못해 Auto로 돌면 Auto 프리셋대로
+  const path = pathOf(sc);
+  if ((path?.start || path?.end) && !sc.cameraTrack.keyframes.length && !(s && steerTrack(s, sc).problem)) return !!(path.start?.detail || path.end?.detail);
   if (s && pathOf(sc)) return steerTrack(s, sc).track.preset === 'focus';
   const to = pathOf(sc)?.to;
   if (to?.kind === 'spot' && !sc.cameraTrack.keyframes.length) return true;

@@ -80,7 +80,7 @@ ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(
 // 엔딩 문구 · 안전영역 설계 맞춤 (W2-D): 샘플 원작자 크레딧 줄이 안전영역 안 맨 아래
 ORDER.push('132-conform-credit'); NEEDS['132-conform-credit'] = ['03-signup'];
 
-// Media Lab Quick "Camera path": 컷마다 시작 · 끝 (편집기 D9 · ED13~ED17 · EDM06/07)
+// Media Lab Quick "Camera": 컷마다 시작 · 끝 시점, 미리보기를 끌어 정하기 (편집기 D10 · CAM01~07 · CAMM01~04 — D9 "Camera path"를 바꿨다)
 ORDER.push('141-camera-path'); Object.assign(NEEDS, { '141-camera-path': ['03-signup', '10-upload-publish'] });
 // Media Lab 미리보기 글자 옮기기 · 지우기 (슬라이스 TM — 가이드는 가이드로만)
 ORDER.push('142-text-move'); Object.assign(NEEDS, { '142-text-move': ['03-signup', '10-upload-publish'] });

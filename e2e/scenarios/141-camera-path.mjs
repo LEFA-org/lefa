@@ -1,12 +1,14 @@
-// Media Lab Quick "Camera path" (편집기 D9 · ED13~ED17 · EDM06/07, MEDIA_LAB_V2): Hero Reveal 프로젝트 → Template 모드 › Details의 Camera path.
-// Auto(배지 · 미리보기 "Camera: Auto") → 컷 1의 From = Right · Above → 미리보기 지도 · 시작 표시, 첫 프레임 카메라 위치가 실제로 바뀐다 → To = Whole model(끝 상자) →
-// 끝을 디테일 칸으로 두고 그 칸을 끄면 "Needs a look" + "Turn … on" → 켜면 돌아온다 → Reset to auto(카메라가 처음 값 그대로) →
-// 다른 컷 구조의 템플릿으로 바꾸면 Auto로 돌아가고 알림이 말한다. axe(다크 · 라이트 쿠키), 폰 390px(Format 시트 → 컷 시트, 44px · 가로 넘침 없음). 끝나면 프로젝트를 지운다.
+// Media Lab Quick "Camera" (편집기 D10 · CAM01~07 · CAMM01~04, MEDIA_LAB_V2 — "Camera path" D9를 바꿨다): 내 작품(E2E Car) → Hero Reveal → Template 모드 › Details › Camera.
+// Auto(배지 · 컷 그림 줄 · 시작/끝 시점 그림 · 미리보기 "Camera: Auto" · 끌기 안내) → 시작 시점 그림을 눌러 편집 칸(오른쪽 칸 전체) → 숫자로 방향(첫 프레임 카메라가 실제로 돈다) →
+// 미리보기 끌기 = 되돌리기 한 단계 → Large · Fill the frame(점유율 문장) → 끝 시점 · 디테일 확대 → 너무 가까이(모델 안) = "Needs a look"(그 컷은 Auto) → Fit model →
+// Reset to auto(카메라가 처음 그대로) → 편집 아닐 때 미리보기를 끌면 재생 위치 쪽 시점(뒤 절반 = 끝)으로 편집 시작, 글자 위를 끌면 글자가 움직인다 →
+// Open in Fine-tune에서 카메라 키프레임 → Template은 "Keyframes"(잠금) → Use Quick camera. axe(다크 · 라이트 쿠키), 폰 390px(Format 시트 → Edit camera, 44px · 가로 넘침 없음),
+// 컷 구조가 다른 템플릿으로 바꾸면 Auto로 돌아가고 알림이 말한다. 끝나면 프로젝트를 지운다.
 import { AxeBuilder } from '@axe-core/playwright';
 
 const RUN = Date.now().toString(36);
 export default {
-  name: 'Media Lab Camera path: Auto by default, steer From and To per cut, preview map, error when the end spot is off, reset, template switch rule, phone sheet',
+  name: 'Media Lab Camera: Auto by default, start/end view thumbnails, edit a view by panel or by dragging the preview, size and fill, detail, Needs a look, keyframes lock, phone edit mode',
   tags: ['media', 'studio', 'a11y', 'mobile', 'camera'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
@@ -23,164 +25,290 @@ export default {
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const camera = async (page) => (await preview(page).getAttribute('data-camera'))?.split(',').map(Number) ?? null;
     const azimuth = (c) => (Math.atan2(c[0] - c[3], c[2] - c[5]) * 180) / Math.PI;
-    const badge = (page) => page.getByTestId('camera-path').getByTestId('camera-path-badge');
+    const turned = (a, c) => Math.abs(((azimuth(c) - azimuth(a) + 540) % 360) - 180);
+    const panel = (page) => page.getByTestId('camera');
+    const badge = (page) => panel(page).getByTestId('camera-badge');
+    const editor = (page) => page.getByTestId('camera-editor');
+    const sizeLine = (page) => editor(page).getByTestId('camera-size-line');
+    const noTour = async (page) => { const skip = page.getByRole('button', { name: 'Skip tour' }); if (await skip.isVisible().catch(() => false)) await skip.click(); };
+    const modelReady = (page) => page.waitForFunction(() => !!document.querySelector('[data-testid="quick-preview"]') && !document.querySelector('.lf-mq-preview__cover'), null, { timeout: 90000 });
 
-    // 1. 디렉터 템플릿(Hero Reveal · 디테일 둘)으로 새 프로젝트 → Template 모드 · Details 펼치기
-    await p.goto(`${base}/tools/media/templates/hero-reveal`);
-    await h1(p).filter({ hasText: 'Hero Reveal' }).waitFor();
-    await p.getByRole('link', { name: 'Use this template' }).click();
-    await p.waitForURL(/\/studio\/media\/new\?template=hero-reveal/);
+    // 1. 내 작품으로 새 프로젝트 (Source → Setup → 편집기) → Hero Reveal (디테일 둘) → Details
+    await p.goto(`${base}/studio/media/new`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Camera ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/);
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check)/, { timeout: 60000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `${base}/studio/media/projects/${id}`;
     await p.goto(`${project}/edit`);
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
-    await preview(p).waitFor();
-    await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    await noTour(p);
+    await modelReady(p);
+    const card = p.getByTestId('tpl-card-hero-reveal');
+    if ((await card.getAttribute('aria-checked')) !== 'true') {
+      await card.click(); await p.locator('.ult-toast').filter({ hasText: 'Template changed to Hero Reveal' }).waitFor({ timeout: 60000 });
+      await p.locator('.ult-toast').getByRole('button', { name: 'Close' }).first().click().catch(() => undefined);
+      await saved(p);
+    }
     const toggle = p.getByTestId('mi-details-toggle');
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-    const cam = p.getByTestId('camera-path');
-    await cam.and(p.locator('[data-state="auto"]')).waitFor({ timeout: 20000 });
+    await panel(p).and(p.locator('[data-state="auto"]')).waitFor({ timeout: 30000 });
 
-    // 2. Auto (ED13): 배지 Auto · 컷 칩이 장면 수만큼 · From/To 모두 Auto · 흐린 Reset · 미리보기 "Camera: Auto" · Details 안에서 디테일 칸 아래 · 정면 위
+    // 2. Auto (CAM01): 배지 · 컷 그림 줄(장면 수만큼) · 시작/끝 시점이 Auto · 흐린 Reset · 미리보기 칩과 끌기 안내 · Details 안 디테일 칸 아래 · 정면 위
     expect((await badge(p).innerText()).trim() === 'Auto', `the badge: ${await badge(p).innerText()}`);
-    const chips = cam.getByRole('group', { name: 'Cut to steer' }).getByRole('button');
-    expect(await chips.count() === 6, `cut chips: ${await chips.count()}`);
-    expect((await cam.getByTestId('camera-from').innerText()).trim() === 'Auto' && (await cam.getByTestId('camera-to').innerText()).trim() === 'Auto', 'From/To do not start on Auto');
-    expect(await cam.getByTestId('camera-reset').isDisabled(), 'Reset to auto is not dimmed while Auto');
+    const cuts = panel(p).getByRole('group', { name: 'Cut to place the camera for' }).getByRole('button');
+    expect(await cuts.count() === 6, `cut thumbnails: ${await cuts.count()}`);
+    expect((await panel(p).getByTestId('camera-start-line').innerText()).startsWith('Auto'), `start view line: ${await panel(p).getByTestId('camera-start-line').innerText()}`);
+    expect((await panel(p).getByTestId('camera-end-line').innerText()).startsWith('Auto'), `end view line: ${await panel(p).getByTestId('camera-end-line').innerText()}`);
+    expect(await panel(p).getByTestId('camera-reset').isDisabled(), 'Reset to auto is not dimmed while Auto');
     const yOf = async (loc) => (await loc.boundingBox())?.y ?? -1;
     const details = p.getByTestId('mi-details');
-    const ys = [await yOf(details.getByTestId('detail-spots').first()), await yOf(cam), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
-    expect(ys[0] >= 0 && ys[0] < ys[1] && ys[1] < ys[2], `Camera path is not between Detail spots and Front: ${ys}`);
-    await chips.first().click();
+    const ys = [await yOf(details.getByTestId('detail-spots').first()), await yOf(panel(p)), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
+    expect(ys[0] >= 0 && ys[0] < ys[1] && ys[1] < ys[2], `Camera is not between Detail spots and Front: ${ys}`);
+    await cuts.first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
-    await p.getByTestId('camera-guide').and(p.locator('[data-state="auto"]')).waitFor();
-    expect((await p.getByTestId('camera-guide').innerText()).includes('Camera: Auto'), 'the preview has no “Camera: Auto” chip');
+    const guide = p.getByTestId('camera-guide');
+    await guide.and(p.locator('[data-state="auto"]')).waitFor();
+    expect((await guide.innerText()).includes('Camera: Auto') && (await guide.innerText()).includes('Drag the preview to place the camera'), `the preview chips: ${await guide.innerText()}`);
+    // 시점 그림은 실제 그림 (내보내기와 같은 그리기)
+    await panel(p).getByTestId('camera-start').locator('img').waitFor({ timeout: 30000 });
     const before = await camera(p);
     expect(before && before.length === 6, `no camera on the preview: ${before}`);
-    await axe(p, 'dark camera path · auto');
+    await cuts.nth(1).click(); const f2start = Number(await preview(p).getAttribute('data-frame')); const cut2Cam = (await preview(p).getAttribute('data-camera'));
+    await cuts.first().click(); await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');
+    await axe(p, 'dark camera · auto');
     await shot(p, 'auto');
 
-    // 3. From = Right · Above (ED15 팝오버): 배지 Set by you · 칩 점 · 미리보기 지도(시작 90°) · 시작 표시 · 카메라가 실제로 오른쪽에서 시작
-    await cam.getByTestId('camera-from').click();
-    const fromPick = p.getByTestId('camera-from-picker'); await fromPick.waitFor();
-    await fromPick.getByRole('group', { name: 'Start from' }).getByRole('button', { name: 'Right' }).click();
-    await fromPick.getByRole('group', { name: 'Height' }).getByRole('button', { name: 'Above' }).click();
-    await saved(p);
-    expect(await fromPick.getByRole('button', { name: 'Right' }).getAttribute('aria-pressed') === 'true', 'Right is not pressed');
-    await axe(p, 'dark camera path · from popover');
-    await shot(p, 'from-popover');
-    await p.keyboard.press('Escape');
-    await fromPick.waitFor({ state: 'detached' });
-    expect((await badge(p).innerText()).trim() === 'Set by you', `the badge after From: ${await badge(p).innerText()}`);
-    expect((await cam.getByTestId('camera-from').innerText()).trim() === 'Right, above', `From reads: ${await cam.getByTestId('camera-from').innerText()}`);
-    expect(await chips.first().getAttribute('data-set') !== null, 'cut 1 has no dot');
-    expect((await cam.getByTestId('camera-path-note').innerText()).includes('Starts from the right, a little above.'), `note: ${await cam.getByTestId('camera-path-note').innerText()}`);
-    const guide = p.getByTestId('camera-guide');
-    await guide.and(p.locator('[data-state="set"]')).waitFor();
-    expect(Math.abs(Number(await guide.getAttribute('data-start-deg')) - 90) < 0.6, `the map starts at ${await guide.getAttribute('data-start-deg')}°`);
-    expect((await p.getByTestId('camera-start-tag').innerText()).includes('Start · right, above'), 'no start tag');
-    const after = await camera(p);
-    const turned = Math.abs(((azimuth(after) - azimuth(before) + 540) % 360) - 180);
-    expect(turned > 20, `the first frame camera did not move to the right (${azimuth(before).toFixed(1)}° → ${azimuth(after).toFixed(1)}°)`);
-    const el = (c) => (Math.asin((c[1] - c[4]) / Math.hypot(c[0] - c[3], c[1] - c[4], c[2] - c[5])) * 180) / Math.PI;
-    expect(Math.abs(el(after) - 32) < 1, `the first frame is not at the Above height (${el(after).toFixed(1)}°)`);
+    // 3. 시작 시점 그림 → 편집 칸 (CAM02): 오른쪽 칸 전체 · 미리보기 칩 "Editing start view" · 도구 줄 · 거리 눈금
+    await panel(p).getByTestId('camera-start').click();
+    await editor(p).waitFor();
+    expect(await p.getByTestId('make-it-yours').getAttribute('aria-label') === 'Camera', 'the right column did not turn into the Camera editor');
+    expect(await editor(p).getByTestId('camera-tab-start').getAttribute('aria-selected') === 'true', 'the Start view tab is not selected');
+    await p.getByTestId('camera-stage').waitFor();
+    expect((await p.getByTestId('camera-chips').innerText()).includes('Editing start view'), `chips: ${await p.getByTestId('camera-chips').innerText()}`);
+    await p.getByTestId('camera-tools').waitFor(); await p.getByTestId('camera-scale').waitFor();
+    // 숫자 칸으로 방향 90° (오른쪽): 첫 프레임 카메라가 정면 기준 오른쪽으로 돈다 (자동 저장)
+    const angleIn = editor(p).getByTestId('camera-angle-input');
+    await angleIn.fill('90'); await angleIn.press('Enter'); await saved(p);
+    const right = await camera(p);
+    expect(Math.abs(((azimuth(right) - 90 + 540) % 360) - 180) < 2, `the start camera is not at 90° (${azimuth(right).toFixed(1)}°)`);
+    expect((await p.getByTestId('camera-chips').innerText()).includes('Angle 90° right'), `chips: ${await p.getByTestId('camera-chips').innerText()}`);
+    // 편집 중이어도 다른 컷 · 재생 중에는 고정 자세가 아니라 영상 그대로 (리뷰 #167)
+    const scrub = (f) => p.getByRole('slider', { name: 'Position in the video' }).evaluate((el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, f);
+    await scrub(f2start);
+    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, cut2Cam, { timeout: 8000 });
+    await scrub(0);
+    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, right.map((v) => v.toFixed(1)).join(','), { timeout: 8000 });
+    await p.getByRole('button', { name: 'Play', exact: true }).click();
+    await p.waitForFunction(() => Number(document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame')) > 10, null, { timeout: 8000 });
+    expect((await camera(p)).join(',') !== right.join(','), 'while playing, the preview still shows the fixed editing camera');
+    expect(await p.locator('.lf-mcv-stage__ring').count() === 0, 'the editing ring stays while playing');
+    await p.getByRole('button', { name: 'Pause', exact: true }).click();
+    await scrub(0);
+    await axe(p, 'dark camera · editor');
+    await shot(p, 'edit-start');
 
-    // 4. To = Whole model (ED16): 끝 상자 · "End · Whole model"
-    await cam.getByTestId('camera-to').click();
-    const toPick = p.getByTestId('camera-to-picker'); await toPick.waitFor();
-    expect(await toPick.locator('[data-end]').count() >= 3, 'the To list has no detail spots');
-    await toPick.locator('[data-end="model"]').click();
-    await saved(p);
-    await p.keyboard.press('Escape');
-    expect((await cam.getByTestId('camera-to').innerText()).trim() === 'Whole model', `To reads: ${await cam.getByTestId('camera-to').innerText()}`);
-    await p.getByTestId('camera-end-box').waitFor();
-    expect((await p.getByTestId('camera-end-tag').innerText()).includes('End · Whole model'), 'no end tag');
-    await shot(p, 'set');
+    // 4. 미리보기를 끌면 돈다 — 한 번 끈 것은 되돌리기 한 단계
+    const box = await preview(p).boundingBox();
+    await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.45); await p.mouse.down();
+    for (let i = 1; i <= 8; i++) { await p.mouse.move(box.x + box.width * 0.5 - i * 12, box.y + box.height * 0.45); await p.waitForTimeout(20); }
+    await p.mouse.up(); await saved(p);
+    const dragged = await camera(p);
+    expect(turned(right, dragged) > 10, `dragging did not turn the camera (${azimuth(right).toFixed(1)}° → ${azimuth(dragged).toFixed(1)}°)`);
+    await p.keyboard.press('ControlOrMeta+z'); await saved(p);
+    await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, right.map((v) => v.toFixed(1)).join(','), { timeout: 8000 });
 
-    // 5. 끝을 디테일 칸(두 번째)으로 → 그 칸을 끄면 "Needs a look"(오류 · Auto로 돈다) · "Turn … on" → 켜면 다시 Set by you
-    await cam.getByTestId('camera-to').click(); await toPick.waitFor();
-    const spotEnd = toPick.locator('[data-end]:not([data-end="model"])').nth(1);
-    const spotName = (await spotEnd.locator('.lf-clamp1').first().innerText()).trim();
-    await spotEnd.click(); await saved(p);
-    await p.keyboard.press('Escape');
-    expect((await cam.getByTestId('camera-to').innerText()).trim() === spotName, `To reads ${await cam.getByTestId('camera-to').innerText()}, not ${spotName}`);
-    const spots = p.getByTestId('detail-spots');
-    await spots.getByRole('switch').nth(1).click({ force: true }); await saved(p); // Ultima의 스위치는 입력이 화면 밖에 있다
-    expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the end spot off: ${await badge(p).innerText()}`);
-    await chips.first().click();
-    expect((await cam.getByTestId('camera-path-note').innerText()).includes('is turned off in Detail spots'), `note: ${await cam.getByTestId('camera-path-note').innerText()}`);
-    expect((await cam.getByTestId('camera-to').innerText()).trim() === `${spotName}, off`, `To reads: ${await cam.getByTestId('camera-to').innerText()}`);
-    await p.getByTestId('camera-guide').and(p.locator('[data-state="error"]')).waitFor();
-    await axe(p, 'dark camera path · error');
-    await shot(p, 'error');
-    await cam.getByTestId('camera-spot-on').click(); await saved(p);
-    expect((await badge(p).innerText()).trim() === 'Set by you', `the badge after turning the spot on: ${await badge(p).innerText()}`);
+    // 5. 모델 크기: Large · Fill the frame — 가로 · 세로 점유율 문장
+    await editor(p).getByRole('group', { name: 'Model size in frame' }).getByRole('button', { name: 'Large' }).click(); await saved(p);
+    expect(/the model fills \d+% of the width and \d+% of the height/.test(await sizeLine(p).innerText()), `size line: ${await sizeLine(p).innerText()}`);
+    await editor(p).getByTestId('camera-fill').click(); await saved(p);
+    const fills = /fills (\d+)% of the width and (\d+)% of the height/.exec(await sizeLine(p).innerText());
+    expect(fills && (Number(fills[1]) >= 85 || Number(fills[2]) >= 75), `Fill the frame did not reach the width or height limit: ${await sizeLine(p).innerText()}`);
 
-    // 6. Reset to auto: 카메라가 처음 값 그대로
-    await chips.first().click();
-    await cam.getByTestId('camera-reset').click(); await saved(p);
+    // 6. 끝 시점 · 디테일 확대 → 너무 가까이(모델 안) = Needs a look (CAM05), 그 컷은 Auto로 돈다 → Fit model
+    await editor(p).getByTestId('camera-tab-end').click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="camera-stage"]')?.getAttribute('data-side') === 'end');
+    // 디테일을 고르고 아주 가까이(160%) 두면 카메라가 모델 안으로 — 디테일 · 방향 · 높이를 차례로 바꿔 보며 찾는다 (같은 모델이라 늘 같은 데서 찾는다)
+    const set = async (testId, v) => { const i = editor(p).getByTestId(testId); await i.fill(String(v)); await i.press('Enter'); await saved(p); };
+    const chips = editor(p).getByRole('group', { name: 'Zoom to a detail' }).locator('[data-detail]:not([data-detail="model"])');
+    let spotName = null; let inside = false;
+    for (let c = 0; c < await chips.count() && !inside; c++) {
+      const chip = chips.nth(c); const name = (await chip.innerText()).trim();
+      await chip.click(); await saved(p);
+      expect((await sizeLine(p).innerText()).startsWith(`Zoomed to ${name}`), `size line: ${await sizeLine(p).innerText()}`);
+      spotName = name;
+      const a0 = Number(await editor(p).getByTestId('camera-angle-input').inputValue());
+      // 화면은 편집마다 바로 바뀐다 — 저장을 기다리지 않고 값을 넣어 보고, 찾으면 저장을 기다린다
+      const put = async (testId, v) => { const i = editor(p).getByTestId(testId); await i.fill(String(v)); await i.press('Enter'); };
+      await put('camera-distance-input', 160);
+      const angles = [...new Set([a0 + 180, a0 + 90, a0 - 90, a0 + 135, a0 - 135, 0, 90, 180, -90].map((a) => Math.round(((a + 540) % 360) - 180)))];
+      for (const h of [0, 20, -10, 50, 75]) {
+        await put('camera-height-input', h);
+        for (const a of angles) {
+          await put('camera-angle-input', a);
+          if ((await sizeLine(p).innerText()).startsWith('Too close')) { inside = true; break; }
+        }
+        if (inside) break;
+      }
+      await saved(p);
+    }
+    expect(inside, `no detail view at 160% put the camera inside the model: ${await sizeLine(p).innerText()}`);
+    // 편집 중 미리보기는 모델 안 자세 그대로 (CAM05) — 칩이 말한다
+    expect((await p.getByTestId('camera-chips').innerText()).includes('Inside the model'), `chips: ${await p.getByTestId('camera-chips').innerText()}`);
+    await editor(p).getByTestId('camera-done').click();
+    await editor(p).waitFor({ state: 'detached' });
+    expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the camera inside the model: ${await badge(p).innerText()}`);
+    expect((await panel(p).getByTestId('camera-note').innerText()).includes('inside the model'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
+    expect(await panel(p).locator('[data-side="end"][data-tone="error"]').count() === 1, 'the end view card is not marked as the one to fix');
+    // 닫으면 연 시점 그림으로 포커스가 돌아온다
+    await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'camera-end', null, { timeout: 5000 });
+    await axe(p, 'dark camera · needs a look');
+    await shot(p, 'needs-a-look');
+    await panel(p).getByTestId('camera-fit').click(); await saved(p);
+    // 끝 시점이 고른 디테일 칸을 끄면 Needs a look (그 컷은 Auto) → "Turn … on"으로 돌아온다
+    await cuts.first().click();
+    const spotIndex = await details.getByTestId('detail-spots').first().getByRole('switch').evaluateAll((els, name) => els.findIndex((e) => (e.closest('li, label, div')?.textContent ?? '').includes(name)), spotName);
+    await details.getByTestId('detail-spots').first().getByRole('switch').nth(Math.max(0, spotIndex)).click({ force: true }); await saved(p);
+    expect((await badge(p).innerText()).trim() === 'Needs a look', `the badge with the end detail turned off: ${await badge(p).innerText()}`);
+    expect((await panel(p).getByTestId('camera-note').innerText()).includes('is turned off in Detail spots'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
+    await axe(p, 'dark camera · spot off');
+    await shot(p, 'spot-off');
+    await panel(p).getByTestId('camera-spot-on').click(); await saved(p);
+    expect((await badge(p).innerText()).trim() === 'Custom', `the badge after fixing: ${await badge(p).innerText()}`);
+    expect(await cuts.first().getAttribute('data-mark') === 'set', 'cut 1 has no dot');
+    expect((await panel(p).getByTestId('camera-note').innerText()).includes('You placed both views'), `note: ${await panel(p).getByTestId('camera-note').innerText()}`);
+    await shot(p, 'custom');
+
+    // 7. Reset to auto: 카메라가 처음 값 그대로
+    await panel(p).getByTestId('camera-reset').click(); await saved(p);
     expect((await badge(p).innerText()).trim() === 'Auto', `the badge after reset: ${await badge(p).innerText()}`);
-    expect(await chips.first().getAttribute('data-set') === null, 'cut 1 still has a dot');
+    await cuts.first().click();
     await p.waitForFunction((x) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-camera') === x, before.map((v) => v.toFixed(1)).join(','), { timeout: 8000 });
 
-    // 7. 라이트 쿠키 (편집기는 어둡게 덮는다 — 그래도 axe)
+    // 8. 편집 아닐 때 미리보기를 끌면 편집 시작: 재생 위치가 컷 뒤 절반이면 끝 시점. 글자 위를 끌면 글자가 움직이고 카메라 편집은 열리지 않는다
+    await cuts.nth(1).click();
+    const f2 = Number(await preview(p).getAttribute('data-frame'));
+    const sec2 = Number(/· ([\d.]+) s$/.exec((await panel(p).getByTestId('camera-cut-name').innerText()).trim())[1]);
+    await p.getByRole('slider', { name: 'Position in the video' }).evaluate((el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, f2 + Math.round(sec2 * 30 * 0.75));
+    const at2 = Number(await preview(p).getAttribute('data-frame'));
+    expect(at2 - f2 >= (sec2 * 30) / 2, `the playhead is not in the second half of cut 2 (frame ${at2}, cut starts ${f2}, ${sec2} s)`);
+    await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5); await p.mouse.down();
+    for (let i = 1; i <= 6; i++) { await p.mouse.move(box.x + box.width * 0.5 + i * 10, box.y + box.height * 0.5); await p.waitForTimeout(20); }
+    await p.mouse.up();
+    await editor(p).waitFor();
+    const side = await p.getByTestId('camera-stage').getAttribute('data-side');
+    expect(side === 'end', `dragging in the second half of cut 2 opened the ${side} view (frame ${at2}, cut starts ${f2})`);
+    await saved(p);
+    await editor(p).getByTestId('camera-done').click(); await editor(p).waitFor({ state: 'detached' });
+    await panel(p).getByTestId('camera-reset').click(); await saved(p);
+    // 글자 위 (제목이 보이는 프레임)
+    await cuts.first().click();
+    const text = p.getByTestId('quick-text').first();
+    if (await text.count()) {
+      const tb = await text.boundingBox();
+      await p.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2); await p.mouse.down();
+      for (let i = 1; i <= 5; i++) { await p.mouse.move(tb.x + tb.width / 2 + i * 4, tb.y + tb.height / 2 + i * 2); await p.waitForTimeout(20); }
+      await p.mouse.up();
+      expect(await editor(p).count() === 0, 'dragging a text opened the camera editor');
+      expect(await p.locator('[data-testid="quick-text"][data-selected]').count() === 1, 'dragging a text did not select it');
+      await saved(p);
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('ControlOrMeta+z'); await saved(p);
+    }
+
+    // 9. Fine-tune 키프레임이 이긴다: Open in Fine-tune → 키프레임 더하기 → Template은 Keyframes(잠금) → Use Quick camera
+    await panel(p).getByTestId('camera-finetune').click();
+    await p.waitForURL((u) => u.searchParams.get('mode') === 'fine', { timeout: 15000 });
+    await p.getByTestId('panel-camera').waitFor({ timeout: 15000 });
+    const add = p.getByTestId('camera-add-keyframe');
+    for (let i = 0; i < 12 && await add.isDisabled(); i++) { await p.locator('body').press('ArrowRight'); }
+    await add.click(); await saved(p);
+    await p.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Template' }).click();
+    await p.waitForURL((u) => !u.searchParams.has('mode'), { timeout: 15000 });
+    await modelReady(p);
+    if ((await p.getByTestId('mi-details-toggle').getAttribute('aria-expanded')) !== 'true') await p.getByTestId('mi-details-toggle').click();
+    await cuts.first().click();
+    await panel(p).and(p.locator('[data-cut-state="keyframes"]')).waitFor({ timeout: 20000 });
+    expect((await badge(p).innerText()).trim() === 'Keyframes', `the badge with Fine-tune keyframes: ${await badge(p).innerText()}`);
+    expect(await panel(p).getByTestId('camera-start').isDisabled(), 'a cut with keyframes can still be edited in Quick');
+    expect((await panel(p).getByTestId('camera-start-line').innerText()) === 'Set in Fine-tune', `start line: ${await panel(p).getByTestId('camera-start-line').innerText()}`);
+    await axe(p, 'dark camera · keyframes');
+    await panel(p).getByTestId('camera-use-quick').click(); await saved(p);
+    await panel(p).and(p.locator('[data-cut-state="auto"]')).waitFor();
+
+    // 10. 라이트 쿠키 (편집기는 어둡게 덮는다 — 그래도 axe)
     const storageState = await p.context().storageState();
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 982 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(`${project}/edit`); await h1(l).filter({ hasText: title }).waitFor(); await preview(l).waitFor();
-    await l.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    await l.goto(`${project}/edit`); await h1(l).filter({ hasText: title }).waitFor(); await noTour(l); await modelReady(l);
     const lt = l.getByTestId('mi-details-toggle'); if ((await lt.getAttribute('aria-expanded')) !== 'true') await lt.click();
-    await l.getByTestId('camera-path').and(l.locator('[data-state="auto"]')).waitFor({ timeout: 20000 });
-    await axe(l, 'light camera path');
+    await panel(l).and(l.locator('[data-state="auto"]')).waitFor({ timeout: 30000 });
+    await axe(l, 'light camera');
+    await panel(l).getByTestId('camera-start').click(); await editor(l).waitFor();
+    await axe(l, 'light camera · editor');
     await light.close();
 
-    // 8. 폰 390px (EDM06 · EDM07): Format 시트 안 Details에 Camera path → From을 누르면 "Camera path · Cut n" 시트, 44px, 가로 넘침 없음
+    // 11. 폰 390px (CAMM01 · CAMM02): Format 시트 안 Details의 Camera → 시점 그림 → Edit camera 모드 (위 미리보기 · 도구, 아래 편집 칸) → Done이면 시트로
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
-    const tabs = m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button');
-    await tabs.filter({ hasText: 'Format' }).click();
+    await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await noTour(m); await modelReady(m);
+    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button').filter({ hasText: 'Format' }).click();
     const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor();
     await fsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    const mcam = fsheet.getByTestId('camera-path');
+    const mcam = fsheet.getByTestId('camera');
     await mcam.and(m.locator('[data-state="auto"]')).waitFor({ timeout: 30000 });
-    for (const [n, h, w] of await mcam.getByRole('button').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid') || e.textContent, e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `a Camera path target (${n}) is ${w}×${h}px on the phone`);
-    await mcam.getByTestId('camera-from').click();
-    const csheet = m.getByRole('dialog', { name: /Camera path · Cut \d/ }); await csheet.waitFor();
-    await csheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    await csheet.getByRole('group', { name: 'Start from' }).getByRole('button', { name: 'Left' }).click();
-    await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
-    expect((await csheet.getByTestId('camera-from').innerText()).trim().startsWith('Left,'), `the phone sheet From: ${await csheet.getByTestId('camera-from').innerText()}`);
-    for (const [n, h] of await csheet.getByRole('button').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid') || e.textContent, e.offsetHeight]))) expect(h >= 44, `a target in the camera sheet (${n}) is ${h}px tall`);
+    for (const [n, h, w] of await mcam.getByRole('button').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid') || e.getAttribute('aria-label') || e.textContent, e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `a Camera target (${n}) is ${w}×${h}px on the phone`);
+    await axe(m, 'phone camera · sheet');
+    await shot(m, 'phone-sheet');
+    await mcam.getByRole('group', { name: 'Cut to place the camera for' }).getByRole('button').first().click();
+    await mcam.getByTestId('camera-start').click();
+    const med = m.getByTestId('camera-editor'); await med.waitFor();
+    await fsheet.waitFor({ state: 'detached' });
+    await m.getByTestId('camera-phone-bar').waitFor();
+    for (const [n, h, w] of await m.locator('.lf-mcv-phone').getByRole('button').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => [e.getAttribute('data-testid') || e.getAttribute('aria-label') || e.textContent, e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `an Edit camera target (${n}) is ${w}×${h}px`);
+    for (const [n, h] of await med.locator('.ult-slider__control').evaluateAll((els) => els.map((e, i) => [i, e.offsetHeight]))) expect(h >= 44, `slider ${n} is ${h}px tall on the phone`);
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
-    await axe(m, 'phone camera path sheet');
-    await shot(m, 'phone-sheet');
-    await csheet.getByRole('button', { name: 'Done' }).click(); await csheet.waitFor({ state: 'detached' });
-    await fsheet.getByRole('button', { name: 'Done' }).click();
+    // 한 손가락 끌기 = 돌리기
+    const mb = await preview(m).boundingBox(); const c0 = await camera(m);
+    const cdp = await m.context().newCDPSession(m);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], i) => ({ x, y, id: i })) });
+    const cx = mb.x + mb.width / 2, cy = mb.y + mb.height / 2;
+    await touch('touchStart', [[cx, cy]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[cx - i * 8, cy]]); await m.waitForTimeout(20); } await touch('touchEnd', []);
+    await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
+    expect(turned(c0, await camera(m)) > 5, 'a one-finger drag on the phone did not turn the camera');
+    await axe(m, 'phone camera · edit');
+    await shot(m, 'phone-edit');
+    await med.getByTestId('camera-done').click();
+    await m.getByRole('dialog', { name: 'Format' }).getByTestId('camera').waitFor();
     await phone.close();
 
-    // 9. 템플릿 바꾸기: 컷 구조가 다른 Detail Shorts로 → 경로는 Auto로, 알림이 말한다
-    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await preview(p).waitFor();
-    await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
-    await p.getByTestId('camera-path').and(p.locator('[data-state="set"]')).waitFor({ timeout: 20000 });
+    // 12. 템플릿 바꾸기: 컷 구조가 다른 Detail Shorts로 → Auto로, 알림이 말한다
+    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await noTour(p); await modelReady(p);
+    if ((await p.getByTestId('mi-details-toggle').getAttribute('aria-expanded')) !== 'true') await p.getByTestId('mi-details-toggle').click();
+    await panel(p).waitFor({ timeout: 30000 });
+    await cuts.first().click();
+    await panel(p).and(p.locator('[data-cut-state="custom"]')).waitFor({ timeout: 30000 });
     await p.getByTestId('tpl-card-detail-shorts').click();
     const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' });
     await toast.waitFor();
     expect((await toast.innerText()).includes('your camera paths (back to Auto)'), `the switch toast: ${await toast.innerText()}`);
     await saved(p);
-    await p.getByTestId('camera-path').and(p.locator('[data-state="auto"]')).waitFor();
+    await panel(p).and(p.locator('[data-state="auto"]')).waitFor();
 
-    // 10. 정리
+    // 13. 정리
     await p.goto(project); await h1(p).filter({ hasText: title }).waitFor();
     await p.getByRole('button', { name: 'Delete' }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
