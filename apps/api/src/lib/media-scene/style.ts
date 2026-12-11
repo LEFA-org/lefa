@@ -6,6 +6,8 @@
 import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, TITLE_CONFIG, type StyleSlug } from '../media-direction-config';
 import { previewTemplateSwitch, retimeClips } from '../media-quick';
 import { sceneTextBoxes, type ModelInfo } from './evaluate';
+import type { TourOptions } from './director';
+import type { DirectorSpot } from './director-data';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
 import { setSceneDuration, type OpResult } from './ops';
 import {
@@ -238,21 +240,22 @@ function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): Pro
  * 템플릿 바꾸기 (Quick · 편집기 레일의 확인 대화상자): 스타일과 정면은 남긴다. 지금 스타일을 먼저 벗기고(템플릿 모습 — 사람이 고른 배경만 남는다)
  * 템플릿을 바꾼 다음 같은 스타일을 다시 입힌다. kept · reset은 media-quick previewTemplateSwitch 그대로
  */
-export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
+export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
   const style = styleOf(s);
   const bare = style ? applyStyle(s, null) : null;
   const from = bare?.ok ? bare.snapshot : s;
   const r = previewTemplateSwitch(from, slug, o);
   // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
   let snapshot: ProjectSnapshot = { ...r.snapshot };
-  const { shots, poi, visualBuild, buildFirst } = r.snapshot.direction ?? {};
-  if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined) {
+  const { shots, poi, visualBuild, buildFirst, tourLayout } = r.snapshot.direction ?? {};
+  if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined || tourLayout) {
     const dir: NonNullable<ProjectSnapshot['direction']> = { frontYawDeg: from.direction?.frontYawDeg ?? null };
     if (from.direction?.style !== undefined) dir.style = from.direction.style;
     if (shots) dir.shots = shots;
     if (poi) dir.poi = poi;
     if (visualBuild !== undefined) dir.visualBuild = visualBuild;
     if (buildFirst !== undefined) dir.buildFirst = buildFirst;
+    if (tourLayout) dir.tourLayout = tourLayout;
     snapshot.direction = dir;
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }

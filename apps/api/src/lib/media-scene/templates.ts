@@ -2,7 +2,7 @@
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
 import { MEDIA_CONFIG } from '../media-config';
 import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, TITLE_CONFIG } from '../media-direction-config';
-import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, type DirectorRecipe } from './director';
+import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, planTourOf, type DirectorRecipe, type TourOptions } from './director';
 import type { DirectorSpot } from './director-data';
 import { assemblyMotionOf, type ModelInfo } from './evaluate';
 import { carryCameraPaths } from './camera-path';
@@ -10,7 +10,7 @@ import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK,
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
   type AnimationTrack, type AssetRef, type Box, type CameraPreset, type CameraPresetOptions, type Clip, type MediaAspect, type MediaBackground,
-  type ProjectSnapshot, type Scene, type TextBinding, type TextStyle, type Track, type TransitionType, type WorkInfo,
+  type ProjectDirection, type ProjectSnapshot, type Scene, type TextBinding, type TextStyle, type Track, type TransitionType, type WorkInfo,
 } from './schema';
 import { hasManualSize, resolveText, safeZoneRect } from './text';
 import { elementBox } from './media-clip';
@@ -21,7 +21,8 @@ import { wrappedLineCount } from './text-measure';
 import { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf, type Slot } from './title-slot';
 export { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf } from './title-slot';
 
-export type MediaTemplateSlug = 'cinematic-reveal' | 'instructions-promo-light' | DirectorRecipe;
+/** 지금 템플릿 (목록 · 공개 화면). 디렉터 레시피 중 detail-shorts · gallery-walk는 지운 것 (템플릿 통합 B — 모델 투어의 배치 · 첫 컷) */
+export type MediaTemplateSlug = 'cinematic-reveal' | 'instructions-promo-light' | Exclude<DirectorRecipe, RetiredTemplateSlug>;
 import { TEMPLATE_ALIASES, isRetiredTemplate as isRetired, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
 export { CURRENT_TEMPLATE_SLUGS, TEMPLATE_ALIASES, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -70,8 +71,10 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
   },
   // ── 디렉터 레시피 (문서 5장 A · D · E · C). 장면은 director.ts RECIPES — 여기 장면 목록은 공개 화면용 요약
   {
-    slug: 'hero-reveal', name: 'Hero Reveal', tagline: 'The model first, two details, then the other side.', director: true,
-    description: 'Opens on the finished model at its best angle, shows its name on a low silhouette, cuts close to two details, then returns to the other side and ends on your name. Hard cuts, small camera moves.',
+    // Model Tour (템플릿 통합 B): 예전 Hero Reveal + Detail Shorts + Gallery Walk. slug는 hero-reveal 그대로 (저장값 · 테스트). 배치(Compact · Walk)는 모델로 고르고 (director autoTourLayout),
+    // 클로즈업 수 · 어디를 · 첫 컷은 Make it yours의 Tour 묶음에서 (media-scene/tour). 여기 장면 목록은 Compact · 클로즈업 둘(공개 화면 · 카드의 요약)
+    slug: 'hero-reveal', name: 'Model Tour', tagline: 'The whole model, close-ups you pick, then the other side.', director: true,
+    description: 'Opens on the whole model, cuts close to the parts you pick, then shows its other side and ends on your name. Small models get a compact tour. Buildings and big scenes get a walk around the front, the far side and a wide view.',
     purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: RECIPES['hero-reveal'].seconds, background: 'studio_dark',
     scenes: [
       { name: 'Hero', seconds: 2, summary: 'the finished model at a three-quarter angle' },
@@ -80,40 +83,6 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       { name: 'Detail 2', seconds: 3, summary: 'close on a second detail' },
       { name: 'Other side', seconds: 4, summary: 'the opposite three-quarter with the part count' },
       { name: 'Ending', seconds: 3, summary: 'the whole model, the work name and your name' },
-    ],
-    needs: [
-      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
-      PART_GROUPS_NEED, WORK_NEED, MUSIC_NEED,
-    ],
-  },
-  {
-    slug: 'detail-shorts', name: 'Detail Shorts', tagline: 'Three details, then the whole model.', director: true,
-    description: 'Three quick close-ups of the details that stand out, then the whole model with its part count, and an ending with your name. Made for short vertical videos.',
-    purpose: 'showcase', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: RECIPES['detail-shorts'].seconds, background: 'studio_dark',
-    scenes: [
-      { name: 'Detail 1', seconds: 2, summary: 'the detail that stands out most' },
-      { name: 'Detail 2', seconds: 3, summary: 'a second detail' },
-      { name: 'Detail 3', seconds: 3, summary: 'a third detail' },
-      { name: 'Other side', seconds: 4, summary: 'back to the whole model with the part count' },
-      { name: 'Ending', seconds: 3, summary: 'the work name and your name' },
-    ],
-    needs: [
-      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
-      PART_GROUPS_NEED, WORK_NEED, MUSIC_NEED,
-    ],
-  },
-  {
-    slug: 'gallery-walk', name: 'Gallery Walk', tagline: 'Front, sides and details of a building.', director: true,
-    description: 'For buildings and dioramas: the whole silhouette, the front and its size, a main area, the far side, a close detail and a wide view, then the work name and your name.',
-    purpose: 'showcase', aspects: ['16:9', '1:1', '4:5', '9:16'], durationS: RECIPES['gallery-walk'].seconds, background: 'studio_light',
-    scenes: [
-      { name: 'Silhouette', seconds: 3, summary: 'the whole model from the front' },
-      { name: 'Front and size', seconds: 4, summary: 'a straight front view with the name and size' },
-      { name: 'Detail 1', seconds: 4, summary: 'a main area up close' },
-      { name: 'Far side', seconds: 4, summary: 'the back of the model' },
-      { name: 'Detail 2', seconds: 4, summary: 'a second area up close' },
-      { name: 'Wide view', seconds: 3, summary: 'the whole model from higher up' },
-      { name: 'Ending', seconds: 3, summary: 'the work name and your name' },
     ],
     needs: [
       { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
@@ -206,11 +175,47 @@ const RETIRED_TEMPLATES: (Omit<MediaTemplate, 'slug'> & { slug: PastSlug })[] = 
       WORK_NEED, MUSIC_NEED,
     ],
   },
+  {
+    // 템플릿 통합 B에서 모델 투어로 합쳤다 ("Start with a close-up"). 옛 프로젝트의 글자를 알아볼 때만 — 장면은 director RECIPES['detail-shorts']
+    slug: 'detail-shorts', name: 'Detail Shorts', tagline: 'Three details, then the whole model.', director: true,
+    description: 'Three quick close-ups of the details that stand out, then the whole model with its part count, and an ending with your name. Made for short vertical videos.',
+    purpose: 'showcase', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: RECIPES['detail-shorts'].seconds, background: 'studio_dark',
+    scenes: [
+      { name: 'Detail 1', seconds: 2, summary: 'the detail that stands out most' },
+      { name: 'Detail 2', seconds: 3, summary: 'a second detail' },
+      { name: 'Detail 3', seconds: 3, summary: 'a third detail' },
+      { name: 'Other side', seconds: 4, summary: 'back to the whole model with the part count' },
+      { name: 'Ending', seconds: 3, summary: 'the work name and your name' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
+      PART_GROUPS_NEED, WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    // 템플릿 통합 B에서 모델 투어의 Walk 배치로 합쳤다. 옛 프로젝트의 글자를 알아볼 때만 — 장면은 director RECIPES['gallery-walk']
+    slug: 'gallery-walk', name: 'Gallery Walk', tagline: 'Front, sides and details of a building.', director: true,
+    description: 'For buildings and dioramas: the whole silhouette, the front and its size, a main area, the far side, a close detail and a wide view, then the work name and your name.',
+    purpose: 'showcase', aspects: ['16:9', '1:1', '4:5', '9:16'], durationS: RECIPES['gallery-walk'].seconds, background: 'studio_light',
+    scenes: [
+      { name: 'Silhouette', seconds: 3, summary: 'the whole model from the front' },
+      { name: 'Front and size', seconds: 4, summary: 'a straight front view with the name and size' },
+      { name: 'Detail 1', seconds: 4, summary: 'a main area up close' },
+      { name: 'Far side', seconds: 4, summary: 'the back of the model' },
+      { name: 'Detail 2', seconds: 4, summary: 'a second area up close' },
+      { name: 'Wide view', seconds: 3, summary: 'the whole model from higher up' },
+      { name: 'Ending', seconds: 3, summary: 'the work name and your name' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'With photos only, the details are skipped and each photo gets a gentle zoom.' },
+      PART_GROUPS_NEED, WORK_NEED, MUSIC_NEED,
+    ],
+  },
 ];
 /** 지운 템플릿이면 그 옛 이름과 옮겨 간 템플릿 (옛 프로젝트 안내 — 한 번만 보인다). 아니면 null */
 export function retiredTemplateOf(slug: string | null | undefined): { slug: RetiredTemplateSlug; name: string; to: MediaTemplateSlug; removed: boolean } | null {
   const s = slug ?? ''; if (!isRetired(s)) return null;
-  // Technical Showcase Light는 합친 것이 아니라 지운 것 (설계 TPL06 — "That template was removed")
+  // Technical Showcase Light는 합친 것이 아니라 지운 것 (설계 TPL06 — "That template was removed"). Detail Shorts · Gallery Walk는 모델 투어에 합쳤다 (B)
   return { slug: s, name: RETIRED_TEMPLATES.find((t) => t.slug === s)!.name, to: TEMPLATE_ALIASES[s], removed: s === 'technical-showcase-light' };
 }
 /** 같은 slug의 옛 모습 (그때 만든 글자도 템플릿 글자로 알아본다 — applyTemplate) */
@@ -239,7 +244,7 @@ const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', o
 // 전환은 모두 하드 컷 — 템플릿 네 개 모두 같은 모델의 각도만 바뀌어 디졸브가 필요한 곳이 없다 (계획 6장 결정 2)
 const CUT = { type: 'cut', seconds: 0 } as const;
 const D = DIRECTION_CONFIG;
-type ClassicSlug = Exclude<MediaTemplateSlug, DirectorRecipe> | PastSlug;
+type ClassicSlug = Exclude<MediaTemplateSlug | PastSlug, DirectorRecipe>;
 const CINEMATIC_OPEN: ScenePlan = { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] };
 // 실제 단계로 조립하는 동안 "N% built" (편집기 D5 결정 8 — 장면 길이는 그대로). 단계가 없으면 이 글자를 두지 않는다 (아래 조립 장면)
 const CINEMATIC_BUILD: ScenePlan = { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1, rhythm: false }] };
@@ -427,6 +432,8 @@ export type TemplateBuildOptions = {
   model?: ModelInfo | null;
   /** 디렉터 템플릿: 디테일 칸에 넣을 것 (없으면 점수로 고른다) · 스타일 slug · 고른 정면 (디테일 카메라가 모델 안으로 들어가는지 볼 때) */
   spots?: DirectorSpot[]; style?: string | null; frontYawDeg?: number | null;
+  /** 모델 투어(hero-reveal)의 배치 · 클로즈업 수 · 첫 컷 (템플릿 통합 B — 없으면 Auto 배치 · 클로즈업 2 · 영웅 컷부터) */
+  tour?: TourOptions;
 };
 
 /** 엔딩 카드의 글자 (계획 3.5): 템플릿 엔딩의 글자에서 "Where to get it"은 행동 유도 자리로 빼고, 작품 이름 · 만든 이가 없으면 더하고, 그 밖의 사실은 세부 자리(위)로 */
@@ -533,10 +540,10 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   if (t.director) {
     // 디렉터 (계획 3.2): 사실 → 샷 계획 → 장면. 디테일 컷에는 글자가 없다
     const facts = modelId ? modelFacts(o.model ?? null, { partCount: o.partCount ?? null }) : null;
-    const plan = planShots(facts, PURPOSE_OF[slug as DirectorRecipe], o.style ?? null, o.aspect, totalS, { fps, ...(o.spots ? { spots: o.spots } : {}), shows: (b) => shows(b) });
+    const plan = planShots(facts, PURPOSE_OF[slug as DirectorRecipe], o.style ?? null, o.aspect, totalS, { fps, ...(o.spots ? { spots: o.spots } : {}), ...(o.tour ? { tour: o.tour } : {}), shows: (b) => shows(b) });
     if (modelId) for (const n of plan.notes) if (n === 'no-detail-spots' || n === 'build-steps-needed') notes.add(n);
     // 조립 소개가 작품 공개로 바뀌면 배경도 바뀐 템플릿의 것 (스냅샷의 templateSlug와 같은 템플릿)
-    bg = findTemplate(plan.recipe)?.background ?? t.background;
+    bg = sourceTemplate(plan.recipe)?.background ?? t.background; // 옛 레시피(지운 Gallery Walk)는 그때의 배경
     const built = compileScenes(plan, { aspect: o.aspect, fps, background: bg, modelId, photos, videos: new Set(videos), facts, frontYawDeg: o.frontYawDeg ?? null, seed });
     built.forEach((scene, i) => plans.push({ scene, texts: plan.shots[i]!.overlay.map((x, k) => ({ binding: x.binding, slot: x.slot, from: 0.1 + 0.08 * k, to: 1 })) }));
     direction = { frontYawDeg: o.frontYawDeg ?? null, shots: plan.shots, poi: plan.spots };
@@ -673,7 +680,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -689,13 +696,20 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     title: existing.work.title, creator: existing.work.creator, dimensions: existing.work.dimensions,
     ...(buildFirstChosen(existing) !== undefined ? { buildFirst: buildFirstChosen(existing)! } : {}), ...o,
   };
+  // 모델 투어: 사람이 고른 배치(direction.tourLayout)는 다시 만들어도 그대로 (이번에 배치를 정해 넘기지 않았으면)
+  const chosenLayout = existing.direction?.tourLayout;
+  if (slug === 'hero-reveal' && chosenLayout && !o.tour?.layout) input.tour = { ...o.tour, layout: chosenLayout };
   const built = buildProjectFromTemplate(slug, input);
   // 옛 템플릿이 둔 그대로인 글자는 새 템플릿의 글자로 바꾼다 — 옛 장면 시간에 남으면 새 디테일 컷 · 다른 장면 위에 얹힌다. 사람이 고친 글자는 그대로
   // 옛 템플릿을 지금 비율로, 그리고 다른 비율로 만든 뒤 지금 비율로 다시 놓은 것 (Quick에서 비율을 한 번 바꾼 프로젝트도 알아본다)
   // 옛 템플릿은 그때처럼 — 실제 단계로 조립하는 장면이 있었으면 단계가 있던 것 (변환 중에 만든 것 · 이번에 단계를 넘기지 않은 것도 같은 글자로 다시 만든다)
   // 옛 slug(지운 템플릿)는 그 옛 템플릿으로, 같은 slug의 옛 모습(통합 전 Cinematic Reveal)도 함께 — 별칭의 새 구조로 다시 만들면 옛 제목을 사람 것으로 보고 제목이 하나 더 생긴다
   const was = existing.templateSlug ?? '';
-  const wasInput: TemplateBuildOptions = { ...input, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')) };
+  // 디렉터 템플릿은 그때의 계획대로 — 투어의 배치 · 클로즈업 칸 수 · 첫 컷(planTourOf)과 고른 칸(poi). 이번에 바꾸려는 값(o.tour · o.spots)이 아니다
+  const was0 = planTourOf(existing); const poi = existing.direction?.poi;
+  const wasInput: TemplateBuildOptions = { ...input, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')),
+    tour: was0 ?? {}, ...(poi ? { spots: poi } : {}) };
+  if (!poi) delete wasInput.spots;
   const versions = sourceTemplate(was) ? [was as MediaTemplateSlug | PastSlug, ...(PAST_VERSIONS[was] ?? [])] : [];
   const before = versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wasInput, aspect: a }).snapshot, existing.aspect))));
   const texts = swapTemplateTexts(existing, before, built.snapshot);
@@ -704,11 +718,14 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
   // 사람이 고른 배경은 남긴다
   const templateBg = sourceTemplate(existing.templateSlug)?.background ?? null;
+  // 지운 템플릿으로 만든 옛 프로젝트를 옮겨 간 템플릿으로 다시 만들 때(모델 투어 편집 등)는 그때 배경을 사람이 고른 것처럼 남긴다 — 옛 Gallery Walk의 밝은 배경이 편집 한 번에 어두워지지 않게
+  const was0Slug = existing.templateSlug ?? '';
+  const sameFamily = isRetired(was0Slug) && TEMPLATE_ALIASES[was0Slug] === slug;
   const old = sortedScenes(existing.scenes);
   let keptBackground = false;
   const scenes = sortedScenes(built.snapshot.scenes).map((sc, i) => {
     const mine = old[Math.min(i, old.length - 1)]?.environment.background;
-    if (!mine || mine === templateBg) return sc;
+    if (!mine || (mine === templateBg && !sameFamily)) return sc;
     keptBackground = true;
     return { ...sc, environment: { ...sc.environment, background: mine } };
   });
@@ -828,8 +845,10 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
 function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<ProjectSnapshot, 'direction'> | Record<string, never> {
   if (!existing.direction && !built.direction) return {};
   // 변환 중에 만든 표시는 다시 적용하면 지운다 (결정 9 — 새 템플릿은 지금 모델로 만든다)
-  const { shots: _s, poi: _p, builtWhileConverting: _b, ...mine } = existing.direction ?? { frontYawDeg: null };
+  const { shots: _s, poi: _p, builtWhileConverting: _b, tourLayout, ...mine } = existing.direction ?? { frontYawDeg: null };
   void _s; void _p; void _b;
+  // 투어 배치는 투어에만 (다른 템플릿으로 바꾸면 지운다)
+  if (tourLayout && built.templateSlug === 'hero-reveal') (mine as ProjectDirection).tourLayout = tourLayout;
   return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
     ...(built.direction?.visualBuild !== undefined ? { visualBuild: built.direction.visualBuild } : {}),
     ...(built.direction?.buildFirst !== undefined ? { buildFirst: built.direction.buildFirst } : {}) } };

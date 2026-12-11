@@ -15,11 +15,12 @@ export const TEMPLATES: Record<'showcase' | 'instructions' | 'blank', { slug: st
   instructions: { slug: 'instructions_promo_light', name: 'Instructions Promo' },
   blank: { slug: 'blank', name: 'Blank' },
 };
-/** 디렉터 레시피 템플릿 (영상 연출 3.2 — media-scene/director): 템플릿 화면의 "Use this template"으로 고른다 */
+/**
+ * 디렉터 레시피 템플릿 (영상 연출 3.2 — media-scene/director): 템플릿 화면의 "Use this template"으로 고른다.
+ * 템플릿 통합 B: Detail Shorts · Gallery Walk는 모델 투어(hero_reveal — 화면 이름 Model Tour)에 합쳤다 — 옛 slug는 currentTemplate
+ */
 export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
-  hero_reveal: { purpose: 'showcase', name: 'Hero Reveal' },
-  detail_shorts: { purpose: 'showcase', name: 'Detail Shorts' },
-  gallery_walk: { purpose: 'showcase', name: 'Gallery Walk' },
+  hero_reveal: { purpose: 'showcase', name: 'Model Tour' },
   assembly_preview: { purpose: 'build', name: 'Assembly Preview' },
 };
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */

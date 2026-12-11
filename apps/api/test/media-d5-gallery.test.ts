@@ -125,7 +125,7 @@ describe('Assembly Preview stays smooth on big models (no stutter between steps)
   it('model facts are worked out once per model (switching templates rebuilds several times)', () => {
     const { model, reads } = bigModel(200, 3, 20);
     const a = modelFacts(model)!; const r = reads();
-    for (const slug of ['hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview'] as const) buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: true, modelAssetId: 'm', partCount: 9, hasBuildSteps: true, model });
+    for (const [slug, tour] of [['hero-reveal', {}], ['hero-reveal', { closeUps: 3, closeFirst: true }], ['hero-reveal', { layout: 'walk' }], ['assembly-preview', {}]] as const) buildProjectFromTemplate(slug, { tour, aspect: '9:16', hasModel: true, modelAssetId: 'm', partCount: 9, hasBuildSteps: true, model });
     const b = modelFacts(model, { partCount: 9 })!;
     expect(b.groups).toBe(a.groups); expect(b.steps).toBe(a.steps);
     expect(b.partCount).toBe(9); expect(a.partCount).toBe(600);

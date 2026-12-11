@@ -1,6 +1,6 @@
 // Media Lab v2 · "Make it yours" 오른쪽 열 (D5 ED01 · ED02 · ED03 · EDM02/03, MEDIA_LAB_V2):
-// 디렉터 템플릿(Hero Reveal) 프로젝트 → 편집기 Template 모드 → 닫힌 다섯 묶음(Words · Look · Sound · Format · Details)이 지금 값을 한 줄로 보인다 →
-// Words(제목 글자 · 보이기 스위치) → Look(스타일 · 배경) → Sound(WAV 올리기 · 음량 · 빼기 · Undo) → Format(길이 칩) → Details(디테일 칸 · 정면) →
+// 디렉터 템플릿(Model Tour — 옛 Hero Reveal) 프로젝트 → 편집기 Template 모드 → 여섯 묶음(맨 위 Tour · Words · Look · Sound · Format · Details)이 지금 값을 한 줄로 보인다 →
+// Words(제목 글자 · 보이기 스위치) → Look(스타일 · 배경) → Sound(WAV 올리기 · 음량 · 빼기 · Undo) → Format(길이 칩) → Tour(클로즈업 칸) · Details(정면) →
 // 미리보기 · 저장 상태가 따라 가고, 펼친 묶음은 새로 고쳐도 localStorage에 남는다(기억). 키보드(Enter · Tab) · 폰 390px(아래 탭 시트 — Words · Format, 44px · 가로 넘침 없음) · axe(다크).
 // 다른 계정은 404. 끝나면 프로젝트를 지운다.
 import { AxeBuilder } from '@axe-core/playwright';
@@ -38,9 +38,9 @@ export default {
     };
     const words = (page) => group(page, 'words');
 
-    // 1. 디렉터 템플릿(디테일 둘 · 정면)으로 새 프로젝트 (E2E Car · Hero Reveal · 9:16 · 20 s) → Template 모드
+    // 1. 디렉터 템플릿(클로즈업 둘 · 정면)으로 새 프로젝트 (E2E Car · Model Tour · 9:16 · 20 s) → Template 모드
     await p.goto(`${base}/tools/media/templates/hero-reveal`);
-    await h1(p).filter({ hasText: 'Hero Reveal' }).waitFor();
+    await h1(p).filter({ hasText: 'Model Tour' }).waitFor();
     await p.getByRole('link', { name: 'Use this template' }).click();
     await p.waitForURL(/\/studio\/media\/new\?template=hero-reveal/);
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
@@ -58,14 +58,18 @@ export default {
     await preview(p).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
 
-    // 2. 닫힌 다섯 묶음: 값이 한 줄로 보이고, 폭 360 · 아래 Fine-tune 단추. 라벨은 문장형 (11px 대문자 없음)
+    // 2. 여섯 묶음: 값이 한 줄로 보이고, 폭 360 · 아래 Fine-tune 단추. 라벨은 문장형 (11px 대문자 없음). 맨 위 Tour(템플릿 고유 묶음 — 템플릿 통합 B)만 처음부터 펼쳐짐
     const toggles = p.locator('[data-testid^="mi-"][data-testid$="-toggle"]');
-    expect(await toggles.count() === 5, `the right column has ${await toggles.count()} groups`);
+    expect(await toggles.count() === 6, `the right column has ${await toggles.count()} groups`);
+    const order = await p.locator('[data-testid="make-it-yours"] .lf-mi-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(JSON.stringify(order) === JSON.stringify(['mi-tour', 'mi-words', 'mi-look', 'mi-sound', 'mi-format', 'mi-details']), `groups: ${order.join(', ')}`);
+    expect(await p.getByTestId('mi-tour-toggle').getAttribute('aria-expanded') === 'true', 'the Tour group is not open at first');
     const sums = (await p.locator('.lf-mi-group__sum').allInnerTexts()).map((x) => x.trim());
     expect(sums.every((x) => x.length > 0), `collapsed groups show no values: ${JSON.stringify(sums)}`);
-    expect(sums[0].startsWith('E2E Car'), `the Words summary does not name the work: ${sums[0]}`);
-    expect(/9:16 · /.test(sums[3] ?? ''), `the Format summary does not have the aspect: ${sums[3]}`);
-    expect((sums[4] ?? '').includes('front side set'), `the Details summary does not say the front: ${sums[4]}`);
+    expect(sums[0] === 'Compact · 2 close-ups', `the Tour summary: ${sums[0]}`);
+    expect(sums[1].startsWith('E2E Car'), `the Words summary does not name the work: ${sums[1]}`);
+    expect(/9:16 · /.test(sums[4] ?? ''), `the Format summary does not have the aspect: ${sums[4]}`);
+    expect((sums[5] ?? '').includes('front side set'), `the Details summary does not say the front: ${sums[5]}`);
     const col = p.locator('.lf-mi');
     const colBox = await col.boundingBox();
     expect(colBox && Math.round(colBox.width) === 360, `the column is ${colBox?.width}px wide`);
@@ -156,12 +160,13 @@ export default {
     expect((await p.locator('[data-testid="mi-format"] .lf-mi-group__sum').innerText()).startsWith('9:16 · 10 s'), `the Format summary did not follow the new length`);
     await saved(p);
 
-    // 7. Details: 디테일 칸(켜기 · Swap) · 정면(여기만) · 사진 더하기 · 로고
+    // 7. Tour: 클로즈업 칸 둘 (예전 Details › Detail spots — 템플릿 통합 B) · Details: 정면(여기만) · 사진 더하기 · 로고
+    await expand(p, 'tour');
+    await p.waitForFunction(() => document.querySelector('[data-testid="tour-body"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
+    expect(await group(p, 'tour').locator('.lf-tr-slot').count() === 2, `the close-ups: ${await group(p, 'tour').locator('.lf-tr-slot').count()}`);
     await expand(p, 'details');
     const details = group(p, 'details');
-    const spots = details.getByTestId('detail-spots').first();
-    await spots.waitFor();
-    expect(await spots.getByRole('switch').count() === 2, `the detail spots: ${await spots.getByRole('switch').count()}`);
+    expect(await details.getByTestId('detail-spots').count() === 0, 'Details still has the old Detail spots row');
     const front = details.getByRole('group', { name: 'Which side is the front?' });
     await front.waitFor();
     expect(await p.locator('.lf-mi').getByRole('group', { name: 'Which side is the front?' }).count() === 1, '“Which side is the front?” shows twice');
@@ -185,7 +190,7 @@ export default {
     expect(JSON.stringify(openOnes) === '["mi-details"]', `the remembered group: ${JSON.stringify(openOnes)}`);
     // 값도 그대로다 (접힌 상태에서도 요약은 보인다)
     const sums2 = (await p.locator('.lf-mi-group__sum').allInnerTexts()).map((x) => x.trim());
-    expect(sums2[0].includes(`Moon Car ${RUN}`), `the work name was not saved: ${sums2[0]}`);
+    expect(sums2[1].includes(`Moon Car ${RUN}`), `the work name was not saved: ${sums2[1]}`);
     expect(await p.locator('[data-testid="mi-words"]').getByRole('textbox', { name: 'Work name' }).count() === 0, 'the Words body rendered after reload while collapsed');
 
     // 10. 키보드: Enter로 펴고 닫는다, 포커스 링은 CSS로 (누르는 단추라서)
@@ -224,7 +229,7 @@ export default {
     await tabs.filter({ hasText: 'Format' }).click();
     const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor();
     await fsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    expect(await fsheet.getByTestId('detail-spots').first().count() === 1, 'the phone Format sheet has no Details');
+    expect(await fsheet.getByTestId('camera').count() === 1 && await fsheet.getByTestId('detail-spots').count() === 0, 'the phone Format sheet has no Details, or still has the old Detail spots');
     expect(await fsheet.getByRole('group', { name: 'Which side is the front?' }).count() === 1, 'the phone Format sheet has no front picker');
     for (const h of await fsheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the Format sheet is ${h}px tall`);
     await axe(m, 'phone make-it-yours · format sheet');

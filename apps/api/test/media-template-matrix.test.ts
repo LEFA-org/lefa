@@ -11,13 +11,16 @@ import { updateAnimation } from '../src/lib/media-scene/motion-edit';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, boxInView, buildProjectFromTemplate, cameraPresetKeyframes, createClip, createTrack, evaluate, fitToBox, modelInfoOf, projectBox,
   safeZoneRect, sceneCameraKeys, sceneTextBoxes, secondsToFrames, sortedScenes, textModelOverlaps, travelMm, validateSnapshot, viewDir,
-  type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type PastTemplateSlug, type ProjectSnapshot, type Vec3,
+  type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type PastTemplateSlug, type ProjectSnapshot, type TourOptions, type Vec3,
 } from '../src/lib/media-scene';
 import { gridModel } from './media-scene-fixture';
 
 const FPS = 30;
 const MEDIA_SIZE = MEDIA_CONFIG.image.size;
 const SLUGS = MEDIA_TEMPLATES.map((t) => t.slug);
+/** 모델 투어 (템플릿 통합 B): 예전 Gallery Walk(Walk) · Detail Shorts(클로즈업으로 시작 · 셋) 자리 + 클로즈업 하나 */
+const TOURS: TourOptions[] = [{ layout: 'walk' }, { layout: 'compact', closeUps: 3, closeFirst: true }, { layout: 'compact', closeUps: 1 }, { layout: 'walk', closeUps: 3, closeFirst: true }];
+const VARIANTS: [MediaTemplateSlug, TourOptions | undefined][] = [...SLUGS.map((x): [MediaTemplateSlug, undefined] => [x, undefined]), ...TOURS.map((x): [MediaTemplateSlug, TourOptions] => ['hero-reveal', x])];
 const at = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 /** 몸통 + 위 · 앞 · 옆 묶음 (서브모델마다), 층마다 단계. 크기 · 원점 · 두께를 바꿔 쓴다 */
 function shaped(o: { size: Vec3; off?: Vec3; steps?: boolean; flat?: boolean; perPart?: number }): ModelInfo {
@@ -50,7 +53,7 @@ const KINDS: Kind[] = [
 ];
 const stepsOf = (m: ModelInfo | null) => !!m && new Set(m.instances.map((i) => i.step).filter((s) => s != null)).size >= 2;
 // 옛 템플릿(PastTemplateSlug)도 만든다 — 지운 템플릿은 옛 프로젝트의 글자를 알아볼 때 그대로 다시 만든다 (템플릿 통합 A)
-const build = (slug: MediaTemplateSlug | PastTemplateSlug, k: Kind, aspect: MediaAspect, seconds: number, more: { title?: string | null; creator?: string | null; partCount?: number | null } = {}) =>
+const build = (slug: MediaTemplateSlug | PastTemplateSlug, k: Kind, aspect: MediaAspect, seconds: number, more: { title?: string | null; creator?: string | null; partCount?: number | null; tour?: TourOptions } = {}) =>
   buildProjectFromTemplate(slug, {
     aspect, durationS: seconds, fps: FPS, hasModel: k.hasModel, ...(k.hasModel ? { modelAssetId: 'model' } : {}),
     photos: Array.from({ length: k.photos ?? 0 }, (_, i) => `photo-${i + 1}`), videos: Array.from({ length: k.videos ?? 0 }, (_, i) => `video-${i + 1}`),
@@ -97,11 +100,15 @@ describe('template matrix', () => {
   it('every template × aspect × length × model kind keeps the engine invariants', () => {
     const bad: string[] = [];
     let n = 0;
-    for (const k of KINDS) for (const slug of SLUGS) for (const aspect of MEDIA_ASPECTS) for (const seconds of [10, 20, 30]) {
+    for (const k of KINDS) for (const [slug, tour] of VARIANTS) for (const aspect of MEDIA_ASPECTS) for (const seconds of [10, 20, 30]) {
       n++;
-      for (const p of problems(build(slug, k, aspect, seconds).snapshot, k, seconds)) bad.push(`${k.id} ${slug} ${aspect} ${seconds}s: ${p}`);
+      const snap = build(slug, k, aspect, seconds, { tour }).snapshot;
+      for (const p of problems(snap, k, seconds)) bad.push(`${k.id} ${slug} ${JSON.stringify(tour)} ${aspect} ${seconds}s: ${p}`);
+      // Walk는 디테일 후보가 없어도 Walk 장면 구성 (정면과 크기 · 넓게 — 리뷰 #171)
+      const sc = snap.scenes.map((x) => x.name);
+      if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * 6 * 4 * 3); // 템플릿 6개 (템플릿 통합 A)
+    expect(n).toBe(KINDS.length * (4 + 4) * 4 * 3); // 템플릿 4개 (템플릿 통합 B) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   });
 
@@ -170,8 +177,9 @@ describe('template matrix', () => {
 
   it('a style never lowers a detail camera into the model', () => {
     const long = KINDS[4]!;
-    for (const slug of ['hero-reveal', 'detail-shorts', 'gallery-walk'] as const) for (const aspect of MEDIA_ASPECTS) {
-      const s = build(slug, long, aspect, 20).snapshot;
+    for (const tour of [undefined, ...TOURS]) for (const aspect of MEDIA_ASPECTS) {
+      const slug = `hero-reveal ${JSON.stringify(tour)}`;
+      const s = build('hero-reveal', long, aspect, 20, { tour }).snapshot;
       expect(s.scenes.some((sc) => sc.cameraTrack.preset === 'focus'), `${slug} has details`).toBe(true);
       for (const style of STYLE_SLUGS) {
         const r = applyStyle(s, style); if (!r.ok) throw new Error(r.reason);
@@ -232,8 +240,8 @@ describe('template matrix', () => {
 
   it('director cuts without text stay at four seconds or less on long videos; the extra time goes to cuts with text', () => {
     const max = secondsToFrames(CHECK_CONFIG.rhythm.moodMaxSeconds, FPS);
-    for (const slug of ['hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview'] as const) for (const k of [KINDS[0]!, KINDS[2]!]) {
-      const s = build(slug, k, '9:16', 30).snapshot;
+    for (const [slug, tour] of [...TOURS.map((x) => ['hero-reveal', x] as const), ['hero-reveal', undefined] as const, ['assembly-preview', undefined] as const]) for (const k of [KINDS[0]!, KINDS[2]!]) {
+      const s = build(slug, k, '9:16', 30, { tour }).snapshot;
       const scenes = sortedScenes(s.scenes);
       scenes.slice(0, -1).forEach((sc) => { if (!sceneTextBoxes(s, sc, null).length) expect(sc.durationFrames, `${slug} ${k.id} ${sc.name}`).toBeLessThanOrEqual(max); });
       expect(s.durationFrames).toBe(secondsToFrames(30, FPS));
@@ -277,8 +285,8 @@ describe('template matrix', () => {
   });
 
   it('a director recipe shorter than its cuts still gives every cut one second', () => {
-    for (const slug of ['hero-reveal', 'gallery-walk', 'assembly-preview', 'detail-shorts'] as const) {
-      const s = build(slug, KINDS[0]!, '9:16', 3).snapshot;
+    for (const [slug, tour] of [...TOURS.map((x) => ['hero-reveal', x] as const), ['hero-reveal', undefined] as const, ['assembly-preview', undefined] as const]) {
+      const s = build(slug, KINDS[0]!, '9:16', 3, { tour }).snapshot;
       const v = validateSnapshot(s);
       expect(v.ok, slug).toBe(true);
       expect(s.scenes.every((sc) => sc.durationFrames >= FPS), slug).toBe(true);

@@ -40,9 +40,9 @@ describe.skipIf(!url)('media lab v2 public pages', () => {
     expect((await load('root', '/')).body.data.mediaV2).toBe(true);
   });
 
-  it('the templates (after template merge A) and the four director recipes have the agreed slugs, purposes and scene lengths', () => {
-    expect(tpl.MEDIA_TEMPLATES.map((x) => x.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'instructions-promo-light', 'assembly-preview']);
-    expect(tpl.MEDIA_TEMPLATES.map((x) => x.purpose)).toEqual(['showcase', 'showcase', 'showcase', 'showcase', 'instructions', 'build']);
+  it('the templates (after template merge A · B) and the two director recipes have the agreed slugs, purposes and scene lengths', () => {
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview']);
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.purpose)).toEqual(['showcase', 'showcase', 'instructions', 'build']);
     expect(tpl.MEDIA_TEMPLATE_PURPOSES).toEqual(['showcase', 'build', 'instructions']); // 'technical' 템플릿이 없어 거르는 칩에서 뺐다
     for (const x of tpl.MEDIA_TEMPLATES) {
       expect(x.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(x.durationS);

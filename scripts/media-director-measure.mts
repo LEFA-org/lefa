@@ -21,7 +21,8 @@ const lib = resolve(import.meta.dirname, '../apps/api/src/lib');
 const M: any = await import(pathToFileURL(`${lib}/media-scene/index.ts`).href);
 
 const ASPECTS = ['16:9', '9:16', '4:5', '1:1'] as const;
-const TEMPLATES = ['hero-reveal', 'detail-shorts', 'gallery-walk', 'assembly-preview'] as const;
+// 모델 투어(템플릿 통합 B)의 두 배치 · 클로즈업으로 시작 (예전 Hero Reveal · Gallery Walk · Detail Shorts 자리) + 조립 미리보기
+const TEMPLATES = [['hero-reveal', { layout: 'compact' }], ['hero-reveal', { layout: 'walk' }], ['hero-reveal', { closeUps: 3, closeFirst: true }], ['assembly-preview', {}]] as const;
 const SAMPLES = 8;
 const area = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
@@ -33,8 +34,8 @@ for (const [name, dir] of models) {
   let visibility = null; try { visibility = read('analysis.json').visibility?.instances ?? null; } catch { /* 가시성 없음 */ }
   const info = M.modelInfoOf(manifest.model.bounds, parts.instances, { colors: parts.colors, parts: parts.parts, submodels: parts.submodels, visibility });
   const b: Bounds = info.bounds;
-  for (const slug of TEMPLATES) for (const aspect of ASPECTS) {
-    const s = M.buildProjectFromTemplate(slug, { aspect, hasModel: true, model: info, title: 'Work name', creator: 'Creator', partCount: parts.instances.length, dimensions: { length: 31, width: 24, height: 21, unit: 'cm' } }).snapshot;
+  for (const [slug, tour] of TEMPLATES) for (const aspect of ASPECTS) {
+    const s = M.buildProjectFromTemplate(slug, { tour, aspect, hasModel: true, model: info, title: 'Work name', creator: 'Creator', partCount: parts.instances.length, dimensions: { length: 31, width: 24, height: 21, unit: 'cm' } }).snapshot;
     const ctx = { models: { model: info } };
     const safe: Box = M.safeZoneRect(aspect);
     for (const sc of M.sortedScenes(s.scenes)) {
@@ -55,7 +56,7 @@ for (const [name, dir] of models) {
         const clipped = M.clipToFrame(box);
         for (const o of fs.overlays) if (o.kind === 'text' && o.box && o.opacity > 0 && clipped && area(clipped, o.box) / (o.box.w * o.box.h) > 0.02) over.add(o.clipId);
       }
-      rows.push({ model: name, template: slug, aspect, scene: sc.name, kind, fillMin, fillMax, edge, text: over.size, inside });
+      rows.push({ model: name, template: `${slug}${Object.keys(tour).length ? ` ${JSON.stringify(tour)}` : ''}`, aspect, scene: sc.name, kind, fillMin, fillMax, edge, text: over.size, inside });
     }
     const v = M.validateSnapshot(s);
     if (!v.ok || v.warnings.some((w: { code: string }) => w.code === 'safe-zone')) console.error(`${name} ${slug} ${aspect}: ${v.ok ? 'safe-zone warnings' : 'invalid'}`);

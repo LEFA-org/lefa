@@ -19,7 +19,8 @@ const textsOf = (s: ProjectSnapshot, binding: string) => s.tracks.filter((t) => 
 
 describe('template aliases (template merge A)', () => {
   it('every retired slug resolves to Cinematic Showcase; current slugs stay; unknown ones are null and never read object keys', () => {
-    expect(TEMPLATE_ALIASES).toEqual({ 'satisfying-build': 'cinematic-reveal', 'technical-showcase-light': 'cinematic-reveal' });
+    // 템플릿 통합 B가 더한 Detail Shorts · Gallery Walk(→ 모델 투어)는 media-tour2.test에서 본다
+    expect(TEMPLATE_ALIASES).toEqual({ 'satisfying-build': 'cinematic-reveal', 'technical-showcase-light': 'cinematic-reveal', 'detail-shorts': 'hero-reveal', 'gallery-walk': 'hero-reveal' });
     for (const old of OLD) {
       expect(resolveTemplateSlug(old), old).toBe('cinematic-reveal');
       expect(findTemplate(old)?.name, old).toBe('Cinematic Showcase');

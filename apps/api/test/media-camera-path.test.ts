@@ -197,7 +197,7 @@ describe('camera path: template switch rule', () => {
   it('a different cut structure sends every path back to Auto and says so', () => {
     const s = hero();
     const set = must(setCameraPath(s, cut(s, 0).id, { from: { side: 'right', height: 'above' } }, facts));
-    const r = applyTemplate(set, 'detail-shorts', 'keep-content', { model });
+    const r = applyTemplate(set, 'hero-reveal', 'keep-content', { model, tour: { closeUps: 3, closeFirst: true } }); // 컷 구조가 다른 투어 (예전 Detail Shorts 자리)
     expect(r.snapshot.scenes.every((x) => !x.cameraTrack.options.path)).toBe(true);
     expect(r.reset).toContain('camera-path');
     expect(describeTemplateSwitch(r).changed).toContain('your camera paths (back to Auto)');
@@ -205,7 +205,7 @@ describe('camera path: template switch rule', () => {
     expect(previewTemplateSwitch(set, 'blank').reset).toContain('camera-path');
     expect(previewTemplateSwitch(s, 'blank').reset).not.toContain('camera-path');
     // 경로가 없으면 요약은 예전 그대로
-    expect(applyTemplate(s, 'detail-shorts', 'keep-content', { model }).reset).not.toContain('camera-path');
+    expect(applyTemplate(s, 'hero-reveal', 'keep-content', { model, tour: { closeUps: 3, closeFirst: true } }).reset).not.toContain('camera-path');
   });
 
   it('the same cut structure keeps each path on the same cut', () => {

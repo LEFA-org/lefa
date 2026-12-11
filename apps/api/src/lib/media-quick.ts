@@ -16,6 +16,8 @@ export {
   type ClosingLineState, type InstructionsLinkState,
 } from './media-scene/closing-line';
 import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
+import type { TourOptions } from './media-scene/director';
+import type { DirectorSpot } from './media-scene/director-data';
 
 /** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */
 export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sunny'];
@@ -387,7 +389,7 @@ export function setSceneSource(s: ProjectSnapshot, sceneId: string, assetId: str
 }
 
 /** 템플릿 바꾸기 미리 보기 (MLQ02): 새 스냅샷과 남는 것 · 템플릿 것으로 돌아가는 것. 'blank'는 장면 하나로 (목적 "Blank") */
-export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
+export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
   if (slug === 'blank') return blankSwitch(s);
   const r = applyTemplate(s, slug, 'keep-content', o);
   return { snapshot: r.snapshot, kept: r.kept, reset: r.reset };
@@ -412,8 +414,8 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
     cameraTrack: media ? { preset: null, options: { ...DEFAULT_CAMERA_OPTIONS }, keyframes: [] } : { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target }, keyframes: [] },
   });
   // 템플릿의 샷 계획 · 디테일 칸 · 보여주기용 조립은 빈 모습에 없다 (정면 · 스타일은 사람이 고른 것이라 남는다)
-  const { shots: _s, poi: _p, visualBuild: _v, buildFirst: _b, ...dir } = s.direction ?? { frontYawDeg: null };
-  void _s; void _p; void _v; void _b;
+  const { shots: _s, poi: _p, visualBuild: _v, buildFirst: _b, tourLayout: _l, ...dir } = s.direction ?? { frontYawDeg: null };
+  void _s; void _p; void _v; void _b; void _l;
   const direction = s.direction ? (Object.keys(dir).length === 1 && dir.frontYawDeg === null ? undefined : dir) : undefined;
   const snapshot = layoutScenes({ ...s, scenes: [scene], templateSlug: null, direction });
   if (!direction) delete snapshot.direction;

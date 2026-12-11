@@ -268,7 +268,7 @@ describe('detail spots in Quick Create', () => {
     expect(s.direction).toMatchObject({ frontYawDeg: 90, shots: expect.any(Array), poi: expect.any(Array) });
     const classic = applyTemplate(s, 'cinematic-reveal', 'keep-content', { model }).snapshot;
     expect(classic.direction).toEqual({ frontYawDeg: 90 });
-    const back = applyTemplate(classic, 'detail-shorts', 'keep-content', { model }).snapshot;
+    const back = applyTemplate(classic, 'hero-reveal', 'keep-content', { model, tour: { closeFirst: true } }).snapshot; // 모델 투어 "Start with a close-up" (예전 Detail Shorts)
     expect(back.direction?.frontYawDeg).toBe(90); expect(back.direction?.shots?.[0]?.intent).toBe('detail');
     // 연출 필드가 없는 예전 스냅샷 · 계획만 없는 것 · 잘못된 계획
     const old = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true }).snapshot;

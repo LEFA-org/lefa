@@ -53,17 +53,6 @@ export const mediaDirector: Catalog = {
   // 카메라 프리셋 (3D 뷰어의 부품 "Focus" 버튼과 키를 나눈다)
   'Focus shot': '디테일 컷',
   // Quick Create · 디테일 고르기
-  'Detail spots': '디테일 장면',
   'Detail {n}': '디테일 {n}',
-  'Group {n}': '부품 묶음 {n}',
-  'No detail picked': '고른 디테일이 없어요',
-  Swap: '바꾸기',
-  'Swap {name}': '{name} 바꾸기',
-  'This model has no submodels or build steps to pick details from, so the video shows the whole model.': '이 모델에는 디테일을 고를 서브모델이나 조립 단계가 없어서 영상에 모델 전체만 나와요.',
-  'Close-ups of parts of your model. Turn one off to skip its scene. Details never get text on top.': '모델의 일부를 가까이 보여 주는 장면이에요. 끄면 그 장면은 빠져요. 디테일 위에는 글자를 올리지 않아요.',
-  'Choose a detail': '디테일 고르기',
-  'Picked from the submodels or build steps in your file. The best scored come first.': '파일의 서브모델이나 조립 단계에서 골랐어요. 점수가 높은 것부터 보여 줘요.',
-  'Details to choose from': '고를 수 있는 디테일',
-  'Already in the video': '이미 영상에 있어요',
   'Needs build steps in the file': '파일에 조립 단계가 있어야 해요',
 };

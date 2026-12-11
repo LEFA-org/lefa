@@ -94,7 +94,7 @@ export default {
     await p.keyboard.press('ArrowRight');
     expect(await p.evaluate(() => document.activeElement?.getAttribute('data-slug')) === 'hero-reveal', 'the arrow key did not move to the next card');
     await p.keyboard.press('Enter');
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Hero Reveal' });
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Model Tour' });
     await toast.waitFor();
     const said = await toast.innerText();
     // 토스트는 템플릿 이름만 (템플릿 통합 S0 · 설계 TPL01 — 남은 것 · 바뀐 것 요약은 뺐다), Undo는 남는다
@@ -112,10 +112,10 @@ export default {
     await saved(p);
 
     // 4. 다시 한 번 바로 적용 → Undo
-    await card(p, 'detail-shorts').scrollIntoViewIfNeeded();
-    await card(p, 'detail-shorts').click({ timeout: 10000 });
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' }).waitFor();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Detail Shorts' }).getByRole('button', { name: 'Undo' }).click();
+    await card(p, 'instructions-promo-light').scrollIntoViewIfNeeded();
+    await card(p, 'instructions-promo-light').click({ timeout: 10000 });
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).waitFor();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
 
     // 4b. 새 프로젝트는 템플릿을 묻지 않는다 — 빈 프로젝트로 가는 길은 갤러리의 Blank 카드: 바로 적용되고 Undo가 되돌린다
@@ -131,7 +131,7 @@ export default {
     await saved(p);
 
     // 4b. 모델 정보가 오기 전에 Assembly Preview를 누르면 (편집기를 연 직후): 카드가 기다림을 알리고, 모델이 준비되면 그 템플릿 그대로 —
-    //     모델 없이 만들어 Hero Reveal로 조용히 바뀌지 않는다. 모델을 끝내 불러오지 못하면 이유를 알리고 템플릿은 그대로
+    //     모델 없이 만들어 Model Tour로 조용히 바뀌지 않는다. 모델을 끝내 불러오지 못하면 이유를 알리고 템플릿은 그대로
     //     (못 불러오는 경우는 parts.json 404로 흉내 낸다 — 실행기는 404를 페이지 오류로 세지 않는다)
     await saved(p);
     const gated = async (fail) => {
@@ -151,7 +151,7 @@ export default {
     const free1 = await gated(false);
     await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly Preview' }).waitFor({ timeout: 30000 });
     await preview(p).and(p.locator('[data-template="assembly-preview"]')).waitFor();
-    expect(await p.getByText('Template changed to Hero Reveal').count() === 0, 'Assembly Preview turned into Hero Reveal');
+    expect(await p.getByText('Template changed to Model Tour').count() === 0, 'Assembly Preview turned into Model Tour');
     expect(await p.getByTestId('tpl-pending').count() === 0, 'the card still says it is waiting');
     await free1();
     await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly Preview' }).getByRole('button', { name: 'Undo' }).click();
@@ -192,14 +192,14 @@ export default {
       await p.getByTestId('strip-scene').first().waitFor();
       expect(await p.evaluate(() => !document.querySelector('[data-testid="strip-scene"] img')), 'the project still has model scenes');
     };
-    for (const [slug, name] of [['hero-reveal', 'Hero Reveal'], ['assembly-preview', 'Assembly Preview']]) {
+    for (const [slug, name] of [['hero-reveal', 'Model Tour'], ['assembly-preview', 'Assembly Preview']]) {
       await photoScenes();
       await card(p, slug).scrollIntoViewIfNeeded();
       await card(p, slug).click({ timeout: 10000 });
       await p.locator('.ult-toast').filter({ hasText: `Template changed to ${name}` }).waitFor({ timeout: 20000 });
       await preview(p).and(p.locator(`[data-template="${slug}"]`)).waitFor();
       expect(await p.getByTestId('tpl-pending').count() === 0 && (await p.getByTestId('tpl-pending-status').innerText()) === '', `${name} left the card waiting`);
-      expect(await p.getByText(/Couldn’t read|taking too long|Template changed to Hero Reveal/).count() === (slug === 'hero-reveal' ? 1 : 0), `${name}: a no-model-scene project showed a model error or another template`);
+      expect(await p.getByText(/Couldn’t read|taking too long|Template changed to Model Tour/).count() === (slug === 'hero-reveal' ? 1 : 0), `${name}: a no-model-scene project showed a model error or another template`);
       await saved(p);
     }
     await card(p, 'cinematic-reveal').scrollIntoViewIfNeeded(); await card(p, 'cinematic-reveal').click({ timeout: 10000 });
@@ -249,11 +249,11 @@ export default {
       const st = await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card:not([data-slug="blank"]) .lf-c5-card__shot')].map((s) => s.dataset.state));
       expect(st.every((x) => x === 'empty' || x === 'idle' || x === 'pending'), `the converting gallery renders real pictures: ${st.join(', ')}`);
       expect((await card(p, 'instructions-promo-light').innerText()).includes('Render comes when your model is ready.'), 'no placeholder note on the cards while converting');
-      await card(p, 'gallery-walk').scrollIntoViewIfNeeded();
-      await card(p, 'gallery-walk').click({ timeout: 10000 });
+      await card(p, 'hero-reveal').scrollIntoViewIfNeeded();
+      await card(p, 'hero-reveal').click({ timeout: 10000 });
       await p.waitForTimeout(600);
-      expect(await p.getByText('Template changed to Gallery Walk').count() === 1, 'the gallery is not usable while converting');
-      await p.locator('.ult-toast').filter({ hasText: 'Template changed to Gallery Walk' }).getByRole('button', { name: 'Undo' }).click();
+      expect(await p.getByText('Template changed to Model Tour').count() === 1, 'the gallery is not usable while converting');
+      await p.locator('.ult-toast').filter({ hasText: 'Template changed to Model Tour' }).getByRole('button', { name: 'Undo' }).click();
       sql(`update revisions set status = '${before}' where id = '${rv}'`);
       await p.reload(); await h1(p).filter({ hasText: title2 }).waitFor({ timeout: 15000 });
     }

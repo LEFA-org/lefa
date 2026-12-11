@@ -53,17 +53,6 @@ export const mediaDirector: Catalog = {
   // カメラプリセット (3Dビューアのパーツ「Focus」ボタンとはキーを分ける)
   'Focus shot': 'ディテールカット',
   // Quick Create · ディテールの選択
-  'Detail spots': 'ディテールのシーン',
   'Detail {n}': 'ディテール{n}',
-  'Group {n}': 'パーツのまとまり{n}',
-  'No detail picked': 'ディテールが選ばれていません',
-  Swap: '入れ替える',
-  'Swap {name}': '{name}を入れ替える',
-  'This model has no submodels or build steps to pick details from, so the video shows the whole model.': 'このモデルにはディテールを選べるサブモデルや組み立て手順がないため、動画にはモデル全体だけが映ります。',
-  'Close-ups of parts of your model. Turn one off to skip its scene. Details never get text on top.': 'モデルの一部に寄って見せるシーンです。オフにするとそのシーンは省かれます。ディテールの上には文字を置きません。',
-  'Choose a detail': 'ディテールを選ぶ',
-  'Picked from the submodels or build steps in your file. The best scored come first.': 'ファイルのサブモデルや組み立て手順から選びました。スコアの高い順に並べています。',
-  'Details to choose from': '選べるディテール',
-  'Already in the video': 'すでに動画に入っています',
   'Needs build steps in the file': 'ファイルに組み立て手順が必要です',
 };

@@ -156,3 +156,4 @@ import { mediaCameraView } from './ko/media-cameraview'; Object.assign(ko, media
 import { mediaTextMove } from './ko/media-textmove'; Object.assign(ko, mediaTextMove); // Media Lab 미리보기 글자 옮기기 · 지우기 (가이드는 가이드로만)
 import { mediaTplMerge } from './ko/media-tplmerge'; Object.assign(ko, mediaTplMerge); // Media Lab 템플릿 통합 A: 시네마틱 쇼케이스 · Build the model first · 옛 프로젝트 안내
 import { mediaLink } from './ko/media-link'; Object.assign(ko, mediaLink); // Media Lab 템플릿 통합 C: 설명서 홍보의 끝 글 = 설명서 링크
+import { mediaTour2 } from './ko/media-tour2'; Object.assign(ko, mediaTour2); // Media Lab 템플릿 통합 B: 모델 투어 · Tour 묶음 · 클로즈업 고르기

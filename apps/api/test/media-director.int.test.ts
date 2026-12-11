@@ -80,10 +80,11 @@ describe.skipIf(!url)('director templates make real projects', () => {
   });
 
   it('each director template makes a project whose first snapshot plans named details from the model package', async () => {
-    for (const [template, slug, details] of [['hero_reveal', 'hero-reveal', 2], ['detail_shorts', 'detail-shorts', 3], ['gallery_walk', 'gallery-walk', 2], ['assembly_preview', 'assembly-preview', 0]] as const) {
+    // 템플릿 통합 B: 옛 Detail Shorts · Gallery Walk 주소로 만들면 모델 투어 (작은 모델 — Auto는 Compact · 클로즈업 둘)
+    for (const [template, slug, details] of [['hero_reveal', 'hero-reveal', 2], ['detail_shorts', 'hero-reveal', 2], ['gallery_walk', 'hero-reveal', 2], ['assembly_preview', 'assembly-preview', 0]] as const) {
       const { id } = await create(template); expect(id, template).toBeTruthy();
       const [row] = await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id!));
-      expect(row!.template).toBe(template); expect(row!.mode).toBe('quick');
+      expect(row!.template).toBe(slug.replace(/-/g, '_')); expect(row!.mode).toBe('quick');
       const s = (await load('studio-media-project-quick', id!, who.a)).data.snapshot as ProjectSnapshot;
       expect(s.templateSlug).toBe(slug);
       expect(validateSnapshot(s).ok).toBe(true);

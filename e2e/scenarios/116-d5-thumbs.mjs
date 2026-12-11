@@ -38,7 +38,7 @@ export default {
     // 개발 서버가 처음 보는 의존성(three 등)을 묶으면 화면을 다시 불러온다 — 그러면 처음부터 다시 (최대 세 번)
     const measure = () => p.evaluate(async ({ models, sceneLib }) => {
       const T = await import('/src/lib/media/thumbs.ts');
-      const slugs = ['cinematic-reveal', 'hero-reveal', 'detail-shorts', 'gallery-walk', 'instructions-promo-light', 'assembly-preview']; // 템플릿 통합 A: 6종
+      const slugs = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview']; // 템플릿 통합 A · B: 4종
       const res = { models: [], again: null, scene: null, stats: [] }; const g0 = { ...window.__gl };
       const pics = [];
       for (const m of models) {

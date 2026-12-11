@@ -1,7 +1,7 @@
-// Media Lab 디렉터 (영상 연출 3.2, MEDIA_LAB_V2): 템플릿 화면의 "Use this template"(Hero Reveal)으로 내 작품(E2E Car) 9:16 프로젝트 → Quick Create:
-// 장면 목록이 레시피 A(Hero · Silhouette · 디테일 둘 · Other side · Ending)이고 Detail spots에 둘이 켜져 있다 → 디테일 장면 미리보기에서 부품 묶음을
-// 투영한 상자(data-focus-box)가 안전영역을 채우고 화면 안이며 그 장면에는 글자가 없다 → 디테일 끄기 · Undo · Swap · Undo · 다시 Swap → 새로 고쳐도 바꾼 것 →
-// 16:9로 바꿔도 디테일이 맞다 → 스틸 PNG를 실제로 그려 받는다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · Detail spots 시트의 44px). 다른 계정은 404. 끝나면 지운다
+// Media Lab 디렉터 (영상 연출 3.2, MEDIA_LAB_V2): 템플릿 화면의 "Use this template"(Model Tour — 옛 Hero Reveal)으로 내 작품(E2E Car) 9:16 프로젝트 → Quick Create:
+// 장면 목록이 Compact(Hero · Silhouette · 클로즈업 둘 · Other side · Ending)이고 Tour 묶음에 클로즈업 둘 → 디테일 장면 미리보기에서 부품 묶음을
+// 투영한 상자(data-focus-box)가 안전영역을 채우고 화면 안이며 그 장면에는 글자가 없다 → 클로즈업 줄이기 · Undo · Change · Undo · 다시 Change → 새로 고쳐도 바꾼 것 →
+// 16:9로 바꿔도 디테일이 맞다 → 스틸 PNG를 실제로 그려 받는다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · Tour 시트의 44px). 다른 계정은 404. 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
 
@@ -9,7 +9,7 @@ const RUN = Date.now().toString(36);
 const FILL_MIN = 0.7; // DIRECTION_CONFIG.fill.min
 const FILL_MAX = 0.86; // DIRECTION_CONFIG.fill.max (+ 키프레임 보간)
 export default {
-  name: 'Media Lab director: Hero Reveal from the template page plans framed detail shots; spots turn off, swap, undo and survive a reload; a still exports',
+  name: 'Media Lab director: Model Tour from the template page plans framed close-ups; fewer close-ups, change, undo and survive a reload; a still exports',
   tags: ['media', 'studio', 'a11y', 'mobile'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
@@ -24,15 +24,15 @@ export default {
     const h1 = (page) => page.getByRole('heading', { level: 1 });
     const preview = (page) => page.getByTestId('quick-preview');
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
-    const spots = (page) => page.getByTestId('detail-spots').first();
+    const spots = (page) => page.getByTestId('tour-body').first();
     const spot = (page, n) => spots(page).locator(`li[data-spot="${n}"]`);
-    /** D5: 디테일 칸은 "Make it yours › Details" 안에 있다 */
-    const unfoldDetails = async (page) => {
-      const g = page.locator('[data-testid="mi-details"]');
+    /** 템플릿 통합 B: 클로즈업 칸은 "Make it yours › Tour" 안에 있다 (예전 Details › Detail spots) */
+    const unfoldTour = async (page) => {
+      const g = page.locator('[data-testid="mi-tour"]');
       if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
       return g;
     };
-    const loaded = (page) => unfoldDetails(page).then(() => page.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover') && document.querySelector('[data-testid="detail-spots"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 }));
+    const loaded = (page) => unfoldTour(page).then(() => page.waitForFunction(() => !document.querySelector('.lf-mq-preview__cover') && document.querySelector('[data-testid="tour-body"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 }));
     const seek = (page, f) => page.locator('.lf-mq-transport__scrub').first().evaluate((el, v) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true }));
     }, f);
@@ -64,7 +64,7 @@ export default {
 
     // 1. 템플릿 화면 → Use this template → E2E Car · 9:16 · 20 s
     await p.goto(`${base}/tools/media/templates/hero-reveal`);
-    await h1(p).filter({ hasText: 'Hero Reveal' }).waitFor();
+    await h1(p).filter({ hasText: 'Model Tour' }).waitFor();
     await p.getByRole('link', { name: 'Use this template' }).click();
     await p.waitForURL(/\/studio\/media\/new\?template=hero-reveal/);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
@@ -82,42 +82,43 @@ export default {
     await h1(p).filter({ hasText: title }).waitFor();
     await preview(p).and(p.locator('[data-template="hero-reveal"]')).waitFor();
     await loaded(p);
-    expect(await p.getByTestId('tpl-card-hero-reveal').getAttribute('aria-checked') === 'true', 'the Hero Reveal card is not marked');
+    expect(await p.getByTestId('tpl-card-hero-reveal').getAttribute('aria-checked') === 'true', 'the Model Tour card is not marked');
 
     // 2. 장면 목록 · 디테일 칸
     const list = await scenesOf(p);
     const names = list.map((x) => x.name);
     expect(names[0] === 'Hero' && names[1] === 'Silhouette' && names.at(-2) === 'Other side' && names.at(-1) === 'Ending' && names.length === 6, `scenes: ${names.join(', ')}`);
-    expect(await spots(p).locator('li[data-on="true"]').count() === 2, 'two detail spots are not on');
+    expect(await spots(p).locator('li[data-spot]').count() === 2 && (await p.getByTestId('tour-count').innerText()) === '2', 'two close-ups are not on');
     const details = list.slice(2, 4);
     for (const d of details) await checkDetail(p, `9:16 ${d.name}`, d.from);
     await shot(p, 'detail-9x16');
     await axe(p, 'dark quick · detail spots');
 
-    // 3. 디테일 하나 끄기 → 장면이 빠지고 길이는 그대로 → Undo
+    // 3. 클로즈업 하나 줄이기 → 마지막 클로즈업 장면이 빠지고 길이는 그대로 → Undo
     const total = await p.locator('.lf-mq-transport__scrub').first().getAttribute('max');
-    await spot(p, 0).getByRole('switch').click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
-    await spot(p, 0).and(p.locator('[data-on="false"]')).waitFor();
-    expect((await scenesOf(p)).length === 5, 'turning a detail off did not drop its scene');
-    expect(await p.locator('.lf-mq-transport__scrub').first().getAttribute('max') === total, 'turning a detail off changed the length');
-    await p.getByRole('button', { name: 'Undo' }).first().click();
-    await spot(p, 0).and(p.locator('[data-on="true"]')).waitFor();
+    await p.getByTestId('tour-fewer').click();
+    await spot(p, 1).waitFor({ state: 'detached' });
+    expect((await scenesOf(p)).length === 5, 'one fewer close-up did not drop its scene');
+    expect(await p.locator('.lf-mq-transport__scrub').first().getAttribute('max') === total, 'one fewer close-up changed the length');
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click(); // 장면을 넘겨 보는 동안 토스트는 닫혔다 — 위 막대의 되돌리기 (같은 이력)
+    await spot(p, 1).waitFor();
 
-    // 4. Swap → 다른 묶음 → Undo → 다시 Swap (남긴다)
+    // 4. Change → 다른 묶음 → Undo → 다시 Change (남긴다)
     const g0 = await spot(p, 1).getAttribute('data-group');
-    await spot(p, 1).getByRole('button', { name: /^Swap/ }).click();
-    const dialog = p.getByRole('dialog', { name: 'Choose a detail' }); await dialog.waitFor(); await settle(p);
-    await axe(p, 'dark quick · choose a detail');
-    const pick = dialog.locator('.lf-mq-spot-pick:not([disabled]):not([aria-pressed="true"])').first();
+    await spot(p, 1).getByTestId('tour-change').click();
+    const dialog = p.getByRole('dialog', { name: 'Close-up 2' }); await dialog.waitFor(); await settle(p);
+    await axe(p, 'dark quick · choose a close-up');
+    const pick = dialog.locator('.lf-tr-card:not([disabled]):not([aria-pressed="true"])').first();
     const g1 = await pick.getAttribute('data-group');
     await pick.click(); await dialog.waitFor({ state: 'hidden' });
-    await p.waitForFunction(([g]) => document.querySelector('[data-testid="detail-spots"] li[data-spot="1"]')?.getAttribute('data-group') === g, [g1]);
-    expect(g1 !== g0, 'swap picked the same group');
-    await p.getByRole('button', { name: 'Undo' }).first().click();
-    await p.waitForFunction(([g]) => document.querySelector('[data-testid="detail-spots"] li[data-spot="1"]')?.getAttribute('data-group') === g, [g0]);
-    await spot(p, 1).getByRole('button', { name: /^Swap/ }).click(); await dialog.waitFor();
-    await dialog.locator(`.lf-mq-spot-pick[data-group="${g1}"]`).click(); await dialog.waitFor({ state: 'hidden' });
-    await p.waitForFunction(([g]) => document.querySelector('[data-testid="detail-spots"] li[data-spot="1"]')?.getAttribute('data-group') === g, [g1]);
+    const groupIs = (g) => p.waitForFunction(([x]) => document.querySelector('[data-testid="tour-body"] li[data-spot="1"]')?.getAttribute('data-group') === x, [g]);
+    await groupIs(g1);
+    expect(g1 !== g0, 'change picked the same group');
+    await p.locator('.lf-ed5-top').getByRole('button', { name: 'Undo' }).click();
+    await groupIs(g0);
+    await spot(p, 1).getByTestId('tour-change').click(); await dialog.waitFor();
+    await dialog.locator(`.lf-tr-card[data-group="${g1}"]`).click(); await dialog.waitFor({ state: 'hidden' });
+    await groupIs(g1);
     const swapped = (await scenesOf(p))[3];
     await checkDetail(p, '9:16 swapped detail', swapped.from);
     await saved(p);
@@ -125,7 +126,7 @@ export default {
     // 5. 새로 고쳐도 바꾼 것
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await loaded(p);
     expect(await spot(p, 1).getAttribute('data-group') === g1, 'after reload the swapped detail is gone');
-    expect(await spot(p, 0).getAttribute('data-on') === 'true', 'after reload the first detail is off');
+    expect(await spot(p, 0).count() === 1, 'after reload the first close-up is gone');
 
     // 6. 16:9: 디테일이 새 비율에서도 맞다
     await p.getByRole('radiogroup', { name: 'Aspect ratio' }).getByRole('radio', { name: '16:9' }).click(); // Template 모드의 비율은 미리보기 아래 한 곳 (D5)
@@ -156,26 +157,26 @@ export default {
     await q.goto(quickUrl); await q.getByText('Page not found').first().waitFor({ timeout: 10000 });
     await other.close();
 
-    // 9. 라이트 · 휴대폰 390px (Format 시트 안의 Detail spots)
+    // 9. 라이트 · 휴대폰 390px (Template 화면의 Tour 줄이 여는 시트)
     const storageState = await p.context().storageState();
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
     await l.goto(quickUrl); await h1(l).filter({ hasText: title }).waitFor(); await loaded(l);
-    await axe(l, 'light quick · detail spots');
+    await axe(l, 'light quick · tour');
     await light.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Format' }).click();
-    const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor();
+    await m.locator('.lf-mq-rows').getByRole('button', { name: /^Tour/ }).click();
+    const sheet = m.getByRole('dialog', { name: 'Tour' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    await m.waitForFunction(() => document.querySelector('[role="dialog"] [data-testid="detail-spots"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
-    for (const h of await sheet.locator('[data-testid="detail-spots"] li').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a detail spot row is ${h}px tall`);
-    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a target in the detail spots sheet is ${h}px tall`);
-    await axe(m, 'phone quick · detail spots sheet');
+    await m.waitForFunction(() => document.querySelector('[role="dialog"] [data-testid="tour-body"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
+    for (const h of await sheet.locator('[data-testid="tour-body"] li').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a close-up row is ${h}px tall`);
+    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a target in the Tour sheet is ${h}px tall`);
+    await axe(m, 'phone quick · tour sheet');
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over2 <= 1, `Quick Create is ${over2}px wider than the phone with the sheet open`);
     await shot(m, 'phone-sheet');

@@ -49,15 +49,15 @@ describe('thumbnail model viewer (gallery cards + scene strip)', () => {
     expect(T.thumbState(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true))?.state).toBe('ready');
   });
   it('leaving the editor closes the viewer (context lost, disposed, box removed) and the next drawing loads again', async () => {
-    await T.renderTemplateThumb({ slug: 'gallery-walk', model: { revisionId: REV }, aspect: '16:9', work: { title: 'close' } });
+    await T.renderTemplateThumb({ slug: 'assembly-preview', model: { revisionId: REV }, aspect: '16:9', work: { title: 'close' } });
     expect(calls.load).toBe(1);
     await T.releaseThumbModels();
     expect([calls.lost, calls.disposed, calls.removed]).toEqual([1, 1, 1]);
-    await T.renderTemplateThumb({ slug: 'gallery-walk', model: { revisionId: REV }, aspect: '16:9', work: { title: 'close again' } });
+    await T.renderTemplateThumb({ slug: 'assembly-preview', model: { revisionId: REV }, aspect: '16:9', work: { title: 'close again' } });
     expect(calls.load).toBe(2);
   });
   it('a drawing queued while the viewer closes is not drawn on the closed viewer, and stays failed (drawn again next time)', async () => {
-    const o = { slug: 'detail-shorts' as const, model: { revisionId: REV }, aspect: '16:9' as const, work: { title: 'race' } };
+    const o = { slug: 'hero-reveal' as const, model: { revisionId: REV }, aspect: '16:9' as const, work: { title: 'race' } };
     const held = T.renderTemplateThumb(o).then(() => 'ready', () => 'failed');
     await T.releaseThumbModels();
     expect(await held).toBe('failed');

@@ -1,10 +1,9 @@
 // Template 모드의 지금 내용 (예전 Quick Create 화면의 부분들을 그대로 옮겼다 — D4 MLQ01 · MLM02). 2단계에서 갤러리(TemplateGallery) · Make it yours가 바꾼다.
 // 편집은 모두 껍데기의 edit/apply (같은 이력 · 같은 자동 저장), 미리보기 옮기기는 껍데기의 재생 헤드
 import { Box as BoxIcon, ChevronRight, Info } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button, Chip, Dialog, Field, Input, NativeSelect, Switch, useToast } from '@/ui';
 import { CameraPanel } from '@/components/media/quick/CameraView';
-import { DetailSpots } from '@/components/media/quick/DetailSpots';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { Storyboard } from '@/components/media/quick/Storyboard';
@@ -15,13 +14,14 @@ import { ASPECT_INFO, BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import {
   QUICK_BACKGROUNDS, QUICK_BINDINGS, QUICK_LENGTHS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setFrontSide, setLength, setMusic, setShown, setWork, shownBindings, type QuickBinding,
 } from '@api/lib/media-quick';
-import { MEDIA_TEMPLATES, detailSlots, findTemplate, sortedScenes, type MediaAspect, type ProjectSnapshot } from '@api/lib/media-scene';
+import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type MediaAspect, type ProjectSnapshot } from '@api/lib/media-scene';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '@api/lib/media-scene/visual-build';
 import { buildFirstOf } from '@api/lib/media-scene/templates';
 import { useShellContext } from './useShell';
 import { TemplateGalleryContent } from './gallery';
 import { MovedNote } from './moved-note';
+import { TourBody, TourPicker, hasTourGroup, tourSummary } from './tour-section';
 import '@/styles/media-quick.css';
 import '@/styles/media-ending.css';
 
@@ -55,12 +55,6 @@ export function BuildFirst() {
       <span className="lf-caption" id={why} data-testid="build-first-why">{line}</span>
     </div>
   );
-}
-
-/** 디테일 칸 (디렉터 템플릿만) — 고르면 미리보기를 그 장면 처음으로 */
-export function Spots() {
-  const { s, facts, modelLoading, edit, play } = useShellContext();
-  return <DetailSpots s={s} facts={facts} loading={modelLoading} apply={(r) => edit(() => r)} onScene={(f) => play.seek(f)} />;
 }
 
 /**
@@ -182,18 +176,19 @@ export function StoryboardPart({ compact }: { compact?: boolean }) {
 export { hasModelScene };
 
 /** 휴대폰 Template 모드 (MLM02): 템플릿 줄 · 설정 줄(아래 시트) · "더 고치려면" 안내. 아래 탭 줄(EDM01)은 같은 시트를 연다 */
-export type TemplateSheet = 'template' | 'format' | 'length' | 'scenes' | 'spots' | 'front' | 'style' | 'text' | 'music';
+export type TemplateSheet = 'template' | 'format' | 'length' | 'scenes' | 'tour' | 'front' | 'style' | 'text' | 'music';
 export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null; setSheet: (s: TemplateSheet | null) => void }) {
   const sh = useShellContext(); const { t, s, files, suggested, style } = sh;
   const shown = shownBindings(s);
   const textLine = QUICK_BINDINGS.filter((b) => shown[b]).map((b) => t(BINDING_NAME[b])).join(', ') || t('None');
   const music = musicOf(s);
-  const spots = detailSlots(s);
+  // 모델 투어의 클로즈업 고르기 (TPLM02): Tour 시트를 닫고 바닥 시트 하나로 연다 — 시트 위에 시트를 겹치지 않는다. 닫으면 Tour 시트로 돌아간다
+  const [picking, setPicking] = useState<number | null>(null);
   const now = findTemplate(s.templateSlug ?? '');
   const rows: [TemplateSheet, string, string][] = [
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
     ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
-    ...(spots.length ? [['spots', t('Detail spots'), spots.filter((x) => x.on).map((x) => x.chosen?.name ?? t('Detail {n}', { n: x.spot + 1 })).join(', ') || t('None')] as [TemplateSheet, string, string]] : []),
+    ...(hasTourGroup(sh) ? [['tour', t('Tour'), tourSummary(sh) ?? t('Whole model only')] as [TemplateSheet, string, string]] : []),
     ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [TemplateSheet, string, string]] : []),
     ['style', t.ctx('Style', 'video'), t(findStyle(styleOf(s))?.name ?? 'None')],
     ['text', t('Text'), textLine], ['music', t('Music'), music ? files[music]?.name || t('On') : t('None')],
@@ -202,7 +197,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
     template: <TemplateGalleryContent sh={sh} />,
     format: <AspectPicker />, length: <LengthPicker />, text: <TextFields compact />,
     scenes: <StoryboardPart compact />,
-    front: <Front compact />, spots: <Spots />,
+    front: <Front compact />, tour: <TourBody onChange={(spot) => { setSheet(null); setPicking(spot); }} />,
     style: <StylePicker snapshot={s} suggested={suggested} onPick={style.pick} />,
     music: <><MusicPicker /><h3 className="lf-mq-h">{t('Background')}</h3><Backgrounds /></>,
   };
@@ -229,5 +224,6 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
         {sheetBody[sheet]}
       </Dialog>
     )}
+    {picking !== null && <TourPicker spot={picking} onClose={() => { setPicking(null); setSheet('tour'); }} />}
   </>;
 }

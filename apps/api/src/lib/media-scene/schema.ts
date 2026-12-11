@@ -270,6 +270,11 @@ export type ProjectDirection = {
    * 모델이 준비되면 화면이 "템플릿을 다시 적용할까요?"를 묻는다 (저절로 하지 않는다). 다시 적용하거나 닫으면 지운다. 없으면 아니다 (예전 스냅샷도 그대로 맞다)
    */
   builtWhileConverting?: boolean;
+  /**
+   * 모델 투어의 배치를 사람이 고른 것 (템플릿 통합 B — Tour 묶음 Layout, 선택 필드 · 판 올림 없음): compact · walk. 없으면 Auto (만들 때 모델로 골랐다 — director autoTourLayout).
+   * 다른 템플릿으로 바꾸면 지운다
+   */
+  tourLayout?: 'compact' | 'walk';
 };
 
 // ── 검증 ──
@@ -493,6 +498,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.visualBuild !== undefined) c.bool('direction.visualBuild', d.visualBuild);
     if (d.buildFirst !== undefined) c.bool('direction.buildFirst', d.buildFirst);
     if (d.builtWhileConverting !== undefined) c.bool('direction.builtWhileConverting', d.builtWhileConverting);
+    if (d.tourLayout !== undefined) c.oneOf('direction.tourLayout', d.tourLayout, ['compact', 'walk'] as const);
   }
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;

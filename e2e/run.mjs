@@ -96,6 +96,8 @@ ORDER.push('140-submodel-directions'); Object.assign(NEEDS, { '140-submodel-dire
 ORDER.push('143-tplmerge'); Object.assign(NEEDS, { '143-tplmerge': ['03-signup', '10-upload-publish'] });
 // Media Lab 템플릿 통합 C: 설명서 홍보의 끝 글 = 설명서 링크 (Closing line을 보통 글 항목으로 · Add my instructions link · 미리보기에서 고치기 · 옮기기 · 지우기)
 ORDER.push('145-instructions-link'); Object.assign(NEEDS, { '145-instructions-link': ['03-signup', '10-upload-publish'] });
+// Media Lab 템플릿 통합 B: 모델 투어 — Auto 배치 · 클로즈업 1~3 · 가까이 볼 곳 고르기 · 클로즈업으로 시작 · 옛 Detail Shorts 프로젝트 안내
+ORDER.push('144-model-tour'); Object.assign(NEEDS, { '144-model-tour': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
