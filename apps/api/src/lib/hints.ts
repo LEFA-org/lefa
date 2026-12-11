@@ -3,8 +3,8 @@ import { sql } from 'drizzle-orm';
 import { studioWork } from './visibility';
 import { db } from './db';
 
-// welcome_import: 가입 직후 가져오기 안내 · studio_tour: Studio 둘러보기를 봤다 · gs_hide: 시작하기 카드를 접었다 · gs_skip_model: 3D 모델 단계를 건너뛰었다 · work_tour: 작품 편집기 둘러보기를 봤다
-export const HINTS = ['welcome_import', 'studio_tour', 'gs_hide', 'gs_skip_model', 'work_tour'] as const;
+// welcome_import: 가입 직후 가져오기 안내 · studio_tour: Studio 둘러보기를 봤다 · gs_hide: 시작하기 카드를 접었다 · gs_skip_model: 3D 모델 단계를 건너뛰었다 · work_tour: 작품 편집기 둘러보기를 봤다 · media_tour: Media Lab 편집기 둘러보기(만들기 3~11단계)를 봤다
+export const HINTS = ['welcome_import', 'studio_tour', 'gs_hide', 'gs_skip_model', 'work_tour', 'media_tour'] as const;
 export type Hint = (typeof HINTS)[number];
 const NEW_ACCOUNT_DAYS = 14;
 
@@ -31,6 +31,13 @@ export async function showStudioTour(userId: string): Promise<boolean> {
   const [r] = await db.execute(sql`select not ('studio_tour' = any(u.dismissed_hints))
       and not exists (select 1 from projects p where p.owner_id = u.id and p.status = 'published') as show
     from users u where u.id = ${userId}`) as unknown as { show: boolean }[];
+  return !!r?.show;
+}
+
+/** Media Lab 편집기 둘러보기: 편집기를 처음 연 사람에게 한 번만 저절로 열린다 — 본 적이 없으면. 건너뛰기 · Esc · Done 모두 "봤다". 위 막대의 ?로 언제든 다시 본다. 자동 열기는 다른 둘러보기와 같은 스위치(WORK_TOUR_AUTO=0)로 끈다 */
+export async function showMediaTour(userId: string): Promise<boolean> {
+  if (process.env.WORK_TOUR_AUTO === '0') return false;
+  const [r] = await db.execute(sql`select not ('media_tour' = any(u.dismissed_hints)) as show from users u where u.id = ${userId}`) as unknown as { show: boolean }[];
   return !!r?.show;
 }
 

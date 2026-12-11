@@ -80,6 +80,9 @@ ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(
 
 // 진짜 변환 · 부품 목록: 실제 .mpd를 올려 3D · 부품 목록 · 내보내기가 파일에서 센 값과 같은지 (P1)
 ORDER.push('125-model-parts-real'); Object.assign(NEEDS, { '125-model-parts-real': ['03-signup', '04-handle'] });
+
+// Media Lab 만들기 둘러보기: 편집기 위 막대의 ?가 9단계(휴대폰 5단계)를 비춘다 (E2E_TOUR_AUTO=1이면 처음 열 때 저절로도)
+ORDER.push('127-media-tour'); Object.assign(NEEDS, { '127-media-tour': [] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

@@ -10,17 +10,26 @@ import '@/styles/spotlight.css';
  * - 키보드: Tab은 카드 안에서만 돌고, Esc는 닫기, ← →는 이전 · 다음. 닫으면 열기 전에 있던 곳으로 포커스가 돌아간다
  * - 움직임 줄이기를 켠 사람에게는 비추는 곳이 미끄러지지 않고 바로 옮겨 간다
  */
-/** side: 'right'면 카드를 대상 오른쪽에 둔다 (사이드바 메뉴처럼 왼쪽 가장자리에 붙은 것). 화면을 밀어 가운데로 데려오지도 않는다 */
-export type TourStep = { target: string; title: string; body: string; before?: () => void; side?: 'right' };
+/**
+ * side: 'right'면 카드를 대상 오른쪽에 둔다 (사이드바 메뉴처럼 왼쪽 가장자리에 붙은 것). 'left'는 왼쪽 (편집기 오른쪽 패널처럼 오른쪽 가장자리에 붙은 것).
+ * 'below-end'는 대상 아래에 오른쪽 끝을 맞춘다 (위 막대 오른쪽 끝의 Export). 셋 다 화면을 밀어 가운데로 데려오지 않는다
+ */
+export type TourSide = 'right' | 'left' | 'below-end';
+export type TourStep = { target: string; title: string; body: string; before?: () => void; side?: TourSide };
 /** 다른 단계(앞뒤 창)와 이어 세는 번호: offset만큼 더해 total 중 몇 번째로 보인다 */
 export type TourCount = { offset: number; total: number };
 
 type Box = { top: number; left: number; width: number; height: number };
 const PAD = 6;
 const find = (sel: string) => { try { return document.querySelector<HTMLElement>(sel); } catch { return null; } };
-const measure = (el: HTMLElement): Box => { const r = el.getBoundingClientRect(); return { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 }; };
+/** 대상 둘레에 PAD를 더해 잰다. 화면 아래 · 오른쪽 끝에 붙은 것(아래 탭 줄 · Export)은 링이 화면 밖으로 잘리지 않게 2px 안에서 멈춘다 */
+const measure = (el: HTMLElement): Box => {
+  const r = el.getBoundingClientRect(); const top = r.top - PAD, left = r.left - PAD;
+  return { top, left, width: Math.min(r.width + PAD * 2, innerWidth - 2 - left), height: Math.min(r.height + PAD * 2, innerHeight - 2 - top) };
+};
 
-export function SpotlightTour({ steps, open, onClose, label, count, lastLabel }: { steps: TourStep[]; open: boolean; onClose: (finished: boolean) => void; label: string; count?: TourCount; lastLabel?: string }) {
+/** tone 'editor': 늘 어두운 편집기용 — 링 · 카드 글씨 대비를 어두운 바탕에 맞춘다 (spotlight.css) */
+export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, tone }: { steps: TourStep[]; open: boolean; onClose: (finished: boolean) => void; label: string; count?: TourCount; lastLabel?: string; tone?: 'editor' }) {
   const t = useT(); const id = useId();
   const [i, setI] = useState(0); const [box, setBox] = useState<Box | null>(null);
   const card = useRef<HTMLDivElement>(null); const back = useRef<HTMLElement | null>(null);
@@ -87,21 +96,27 @@ export function SpotlightTour({ steps, open, onClose, label, count, lastLabel }:
     if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1]!.focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0]!.focus(); }
   };
 
-  // 카드는 대상 아래에(자리가 없으면 위에). 좁은 화면에서는 아래에 붙인다 (CSS)
+  // 카드는 대상 아래에(자리가 없으면 위에). 휴대폰(좁은 화면)에서는 아래에 붙이고, 대상이 화면 아래쪽 절반이면 위에 붙인다 (CSS)
   const vw = window.innerWidth, vh = window.innerHeight; const W = Math.min(340, vw - 32);
   const below = box ? box.top + box.height + 12 + 200 < vh : true;
+  const sideTop = (reserve: number) => (box ? Math.min(Math.max(16, box.top - 4), Math.max(16, vh - reserve)) : 16);
   const style: React.CSSProperties = box ? (step.side === 'right' ? {
-    width: W, left: Math.min(box.left + box.width + 16, vw - W - 16), top: Math.min(Math.max(16, box.top - 4), Math.max(16, vh - 260)),
+    width: W, left: Math.min(box.left + box.width + 16, vw - W - 16), top: sideTop(260),
+  } : step.side === 'left' ? {
+    width: W, left: Math.max(16, box.left - 16 - W), top: sideTop(200),
+  } : step.side === 'below-end' ? {
+    width: W, left: Math.max(16, Math.min(box.left + box.width - W, vw - W - 16)), top: box.top + box.height + 12,
   } : {
     width: W, left: Math.min(Math.max(16, box.left + box.width / 2 - W / 2), vw - W - 16),
     ...(below ? { top: box.top + box.height + 12 } : { bottom: vh - box.top + 12 }),
   }) : { width: W, left: 16, top: 16 };
+  const sheetTop = !!box && box.top + box.height / 2 > vh / 2; // 휴대폰: 대상이 아래쪽이면 카드는 위로
 
   return createPortal(
-    <div className="lf-spot" onKeyDown={onKey}>
+    <div className="lf-spot" data-tone={tone} onKeyDown={onKey}>
       <div className="lf-spot__shield" aria-hidden />
       {box && <div className="lf-spot__hole" style={{ top: box.top, left: box.left, width: box.width, height: box.height }} aria-hidden />}
-      <div ref={card} className="lf-spot__card" style={style} role="dialog" aria-modal="true" aria-label={label} aria-describedby={`${id}-b`}>
+      <div ref={card} className="lf-spot__card" data-at={sheetTop ? 'top' : undefined} style={style} role="dialog" aria-modal="true" aria-label={label} aria-describedby={`${id}-b`}>
         <span className="lf-caption" aria-live="polite">{t('{n} of {total}', { n: (count?.offset ?? 0) + i + 1, total: count?.total ?? steps.length })}</span>
         <h2 className="lf-h2" style={{ fontSize: 16 }}>{step.title}</h2>
         <p id={`${id}-b`} className="lf-spot__body">{step.body}</p>
