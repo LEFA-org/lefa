@@ -47,6 +47,11 @@
 
 /* 미리보기 글자 줄: 내보내기처럼 상자 위에서부터, 줄 높이 1.3 */
 .lf-mle-txt-lines { align-self: flex-start; width: 100%; white-space: pre; }
+/* 줄은 layoutText가 정한 자리에 (왼쪽 끝 · 줄 위) — 내보내기 캔버스와 같은 자리. 배경 상자는 줄 뒤 (글자 상자 안쪽) */
+.lf-mle-txt-line { position: absolute; white-space: pre; }
+.lf-mle-txt-bg { position: absolute; pointer-events: none; }
+/* 글자는 움직임 · 외곽선 · 그림자가 상자 밖으로 나가도 잘리지 않는다 (캔버스도 안 자른다) */
+.lf-mle-preview__overlay[data-kind='text'], ul.lf-mq-preview__texts li { overflow: visible; text-overflow: clip; }
 
 /* 끌기 손잡이: 미리보기 상자와 같은 칸에 겹친다 (Preview의 상자도 grid-area 1 / 1) */
 .lf-mle-txt-handles { grid-area: 1 / 1; position: relative; pointer-events: none; }
@@ -60,3 +65,36 @@
 .lf-mle-txt-empty .ult-button { margin-top: 4px; }
 /* 휴대폰 시트: 올리기 · 파일 줄의 Add도 44px */
 .lf-mle-txt[data-compact] :is(.lf-mle-aud-upload, .lf-mle-txt-empty, .lf-mle-txt-file) .ult-button { min-height: 44px; }
+
+/* 글자 모양 · 움직임 (슬라이스 C — FT-C01~C07 · CM01~CM03) */
+.lf-mle-txt-sample { display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 12px 8px; border-radius: 10px; border: 1px solid var(--ed-line, #26262a); overflow: hidden; }
+.lf-mle-txt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-mle-txt-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid transparent; background: var(--ed-raise, #1c1c1f); color: var(--color-text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+.lf-mle-txt-chip:hover:not(:disabled) { border-color: var(--ed-line, #26262a); }
+.lf-mle-txt-chip[aria-pressed="true"] { border-color: var(--color-text-primary); }
+.lf-mle-txt-chip:disabled { opacity: .5; cursor: default; }
+.lf-mle-txt-chip:focus-visible { outline: 2px solid var(--ed-accent, #e5674f); outline-offset: 2px; }
+.lf-mle-txt-custom { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; background: var(--ed-raise, #1c1c1f); color: var(--color-text-secondary); font-size: 12px; }
+.lf-mle-txt-warn { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #2b2417; color: #f3d9a0; }
+.lf-mle-txt-warn svg { vertical-align: -2px; }
+.lf-mle-txt[data-compact] .lf-mle-txt-chip { min-height: 44px; }
+.lf-mle-txt[data-compact] .ult-segmented__item, .lf-mle-txt[data-compact] .ult-segmented button { min-height: 44px; }
+.lf-mle-txt[data-compact] .lf-mle-txt-warn button { min-height: 44px; }
+
+/* 글자 카드 (Add text 안) */
+.lf-mle-txt-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lf-mle-txt-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; height: 100%; min-height: 44px; padding: 8px; border-radius: 10px; border: 1px solid transparent; background: var(--ed-raise, #1c1c1f); color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+.lf-mle-txt-card:hover { border-color: var(--ed-line, #26262a); }
+.lf-mle-txt-card:focus-visible { outline: 2px solid var(--ed-accent, #e5674f); outline-offset: 2px; }
+.lf-mle-txt-card b { font-weight: 600; font-size: 14px; }
+.lf-mle-txt-card .lf-caption { overflow-wrap: anywhere; }
+.lf-mle-txt-card__thumb { display: flex; flex-direction: column; gap: 3px; justify-content: flex-end; align-items: center; width: 100%; aspect-ratio: 9 / 12; padding: 8px 6px; border-radius: 6px; background: linear-gradient(#34343a, #0c0c0e); }
+.lf-mle-txt-card__thumb[data-anchor='middle-center'] { justify-content: center; }
+.lf-mle-txt-card__thumb[data-anchor='bottom-left'] { align-items: flex-start; }
+.lf-mle-txt-card__thumb i { display: block; height: 5px; border-radius: 2px; background: rgb(255 255 255 / .85); }
+.lf-mle-txt-card__thumb i[data-look='box'] { background: #fff; height: 8px; }
+.lf-mle-txt-card__thumb i[data-look='label'] { background: #f2c94c; height: 7px; }
+.lf-mle-txt[data-compact] .lf-mle-txt-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 420px) { .lf-mle-txt-cards { grid-template-columns: minmax(0, 1fr); } .lf-mle-txt-card__thumb { aspect-ratio: 16 / 5; } }
+/* 휴대폰 시트: 스위치도 44px (누르는 자리는 스위치를 감싼 칸 전체) */
+.lf-mle-txt[data-compact] .lf-mle-txt-row__value > label.ult-choice { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; }

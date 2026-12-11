@@ -3,14 +3,16 @@
 // 모두 dispatch(op) — 되돌리기 한 단계 · 자동 저장. 글자는 evaluate()가 정하니 미리보기와 내보내기가 같다
 import { Heading1, Heading2, List, Megaphone, Trash2, Type, X } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Button, IconButton, NativeSelect, Textarea } from 'ultima-ds';
+import { Button, IconButton, NativeSelect, SegmentedControl, Textarea, useToast } from 'ultima-ds';
 import { TEXT_EDIT_CONFIG, TEXT_PLACES, TEXT_PRESET_IDS, type TextPlace, type TextPresetId } from '@api/lib/media-editor-text-config';
+import { TEXT_CARDS, type TextCardId } from '@api/lib/media-text-style-config';
+import { addTextCard } from '@api/lib/media-scene/text-cards';
 import {
   availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, type Bounds, type Clip, type MediaAspect, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
 } from '@api/lib/media-scene';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { placeText } from '@api/lib/media-scene/text-move';
-import { addTextPreset, boxLines, boxPlace, clampFades, moveTextBox, placeBox, resizeTextBox, setTextLines } from '@api/lib/media-scene/text-edit';
+import { addTextPreset, boxLines, boxPlace, moveTextBox, placeBox, resizeTextBox, setTextLines, textLinesNeeded } from '@api/lib/media-scene/text-edit';
 import { aspectBoxOf } from '@api/lib/media-scene/reflow';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -20,6 +22,7 @@ import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import { endingLineClip, endingLineOf } from '@api/lib/media-scene/closing-line';
 import { clock } from './time';
+import { AnimationGroup, BINDING_NAME, CardPicker, StyleGroup } from './TextStyleAnim';
 import '@/styles/media-editor-text.css';
 
 const PRESET: Record<TextPresetId, { label: string; hint: string; icon: typeof Type }> = {
@@ -37,8 +40,6 @@ const PLACE_LABEL: Record<TextPlace, string> = {
   'top-left': 'Top left', 'top-center': 'Top centre', 'top-right': 'Top right', 'middle-left': 'Middle left', 'middle-center': 'Centre', 'middle-right': 'Middle right',
   'bottom-left': 'Bottom left', 'bottom-center': 'Bottom centre', 'bottom-right': 'Bottom right',
 };
-const WEIGHT_LABEL: Record<TextStyle['weight'], string> = { 400: 'Regular', 500: 'Medium', 700: 'Bold' };
-const ALIGN_LABEL: Record<TextStyle['align'], string> = { left: 'Left', center: 'Centre', right: 'Right' };
 const MAX_LINES = 4;
 
 const textClips = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => ({ c, t })));
@@ -52,8 +53,9 @@ const sec = (f: number, fps: number) => Number((f / fps).toFixed(1));
 /** "0:00.5" — 프레임이 기준, 초는 보여 주기만 */
 const stamp = (f: number, fps: number) => `${clock(f, fps)}.${Math.floor(((f / fps) % 1) * 10)}`;
 
-export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact, modelBounds, aspect }: EditorPanelProps) {
+export function TextPanel({ snapshot: s, dispatch, selection, select, frame, seek, compact, modelBounds, aspect, undoIf }: EditorPanelProps) {
   const t = useT();
+  const { toast } = useToast();
   const [error, setError] = useState<string | null>(null);
   const [focusWords, setFocusWords] = useState(false);
   const brands = useContext(BrandContext);
@@ -86,6 +88,23 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
       setFocusWords(id === 'cta' || id === 'caption');
     }
   };
+  /** 글자 카드 (FT-C05 · C06): 재생 헤드에 1~3개를 한 번에 — 되돌리기 한 단계, 첫 글자를 고른다. 값이 없는 줄은 빠지고 이유를 알린다 */
+  const addCard = (id: TextCardId) => {
+    const at = sceneAt(s, frame); const dark = at ? BACKGROUNDS[at.scene.environment.background].dark : true;
+    const color = dark ? TEXT_EDIT_CONFIG.colours[0]!.hex : TEXT_EDIT_CONFIG.colours[1]!.hex;
+    const r = addTextCard(s, id, frame, { color });
+    if (!r.ok) { setError(r.reason === 'empty' ? t('This card needs details of your work that aren’t set yet. Fill them in first, or add a text of your own.') : r.reason === 'full' ? t('There are already many text rows. Delete some text before adding another card.') : reason(t, r as OpOutcome)); return; }
+    if (!run({ type: 'replace', snapshot: r.snapshot }, r.clipIds[0])) return;
+    select({ kind: 'clip', id: r.clipIds[0]!, trackId: r.trackIds[0]! });
+    const first = r.snapshot.tracks.flatMap((x) => x.clips).find((x) => x.id === r.clipIds[0]);
+    const n = r.clipIds.length; const time = stamp(first?.startFrame ?? frame, s.fps);
+    const left = r.dropped.length ? ` ${t('The {what} line was left out because it isn’t set for this work yet.', { what: r.dropped.map((b) => t(BINDING_NAME[b] ?? b)).join(', ') })}` : '';
+    toast({
+      title: t('{name} added', { name: t(TEXT_CARDS[id].name) }), tone: 'success',
+      description: `${n === 1 ? t('1 text clip at {time}. It stays linked to your work.', { time }) : t('{n} text clips at {time}. They stay linked to your work.', { n, time })}${left}`,
+      ...(undoIf ? { action: { label: t('Undo'), onClick: () => { if (!undoIf(r.snapshot)) toast({ title: t('Something else changed after this card, so Undo here would undo the wrong thing. Use Undo at the top to step back.'), tone: 'info' }); } } } : {}),
+    });
+  };
   const pick = (c: Clip, tr: Track) => {
     select({ kind: 'clip', id: c.id, trackId: tr.id });
     if (frame < c.startFrame || frame >= c.startFrame + c.durationFrames) seek(c.startFrame);
@@ -94,7 +113,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
   return (
     <div className="lf-mle-txt" data-testid="panel-text" data-compact={compact || undefined}>
       {error && <p className="lf-mle-txt-error" role="alert">{error}</p>}
-      {sel && <TextInspector key={sel.c.id} s={s} aspect={aspect ?? s.aspect} clip={sel.c} track={sel.t} run={run} t={t} bounds={modelBounds} compact={compact} onClose={() => select(null)} focusWords={focusWords} onFocused={() => setFocusWords(false)} />}
+      {sel && <TextInspector key={sel.c.id} s={s} aspect={aspect ?? s.aspect} clip={sel.c} track={sel.t} run={run} t={t} bounds={modelBounds} compact={compact} frame={frame} seek={seek} onClose={() => select(null)} focusWords={focusWords} onFocused={() => setFocusWords(false)} />}
       <Section id="txt-add" title={t('Add text')}>
         <ul className="lf-mle-txt-presets">
           {TEXT_PRESET_IDS.map((id) => {
@@ -108,6 +127,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
           })}
         </ul>
         <span className="lf-caption">{t('New text starts at the playhead.')}</span>
+        <CardPicker s={s} t={t} onPick={addCard} />
       </Section>
       <Section id="txt-list" title={t('In this video')}>
         {list.length ? (
@@ -139,10 +159,15 @@ function reason(t: T, r: OpOutcome): string | null {
   return t(m[r.reason] ?? 'That change didn’t work. Try again.');
 }
 
-function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWords, onFocused, bounds, compact }: {
+type Part = 'words' | 'style' | 'animation' | 'time';
+const PART_LABEL: Record<Part, string> = { words: 'Words', style: 'Style', animation: 'Animation', time: 'Time' };
+function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWords, onFocused, bounds, compact, frame, seek }: {
   s: ProjectSnapshot; aspect: MediaAspect; clip: Clip; track: Track; run: (op: EditorOp, showId?: string) => boolean; t: T; onClose: () => void; focusWords: boolean; onFocused: () => void;
-  bounds: Bounds | null; compact: boolean;
+  bounds: Bounds | null; compact: boolean; frame: number; seek: (f: number) => void;
 }) {
+  // 휴대폰 시트(FT-CM01~CM02)는 Words · Style · Animation · Time 넷으로 나눠 한 번에 하나만 (컴퓨터는 한 줄로 이어서)
+  const [part, setPart] = useState<Part>('words');
+  const showPart = (p: Part) => !compact || part === p;
   const words = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (focusWords && c.text?.binding === 'custom') { words.current?.focus(); onFocused(); } }, [focusWords]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = c.text ?? { binding: 'custom' as const, content: '' };
@@ -161,8 +186,6 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
   const patch = (p: Partial<Clip>, f?: string) => run({ type: 'update-clip', clipId: c.id, patch: p, ...(f ? k(f) : {}) });
   const place = boxPlace(a, box);
   const lines = boxLines(a, box, style.size);
-  const colours = TEXT_EDIT_CONFIG.colours;
-  const known = colours.some((x) => x.hex.toLowerCase() === style.color.toLowerCase());
   const missing = text.binding !== 'custom' && text.binding !== 'build-progress' && !has[text.binding];
 
   const setBinding = (b: TextBinding) => {
@@ -182,7 +205,12 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         <IconButton size="sm" variant="ghost" aria-label={t('Done with this text')} icon={<X size={16} />} onClick={onClose} />
       </div>
       {locked && <p className="lf-caption" style={{ margin: 0 }}>{t('This text is locked. Unlock it on the timeline to change it.')}</p>}
+      {compact && (
+        <SegmentedControl<Part> aria-label={t('Text settings')} size="md" fullWidth value={part} onValueChange={setPart} data-testid="text-parts"
+          options={(['words', 'style', 'animation', 'time'] as const).map((v) => ({ value: v, label: t(PART_LABEL[v]) }))} />
+      )}
       <fieldset className="lf-mle-txt-fields" disabled={locked}>
+        {showPart('words') && (
         <Section id={id('content')} title={t('Content')}>
           <Row id={id('show')} label={t('Show')}>
             <NativeSelect id={id('show')} value={text.binding} onChange={(e) => setBinding(e.currentTarget.value as TextBinding)} aria-describedby={id('show-hint')} data-testid="text-binding">
@@ -211,29 +239,14 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
             <Button size="sm" variant="secondary" onClick={() => setBinding('custom')}>{t('Change it only for this video')}</Button>
           )}
         </Section>
-        <Section id={id('style')} title={t('Style')}>
-          <Row id={id('font')} label={t('Font')}>
-            <NativeSelect id={id('font')} value={String(style.weight)} onChange={(e) => patch({ textStyle: { ...style, weight: Number(e.currentTarget.value) as TextStyle['weight'] } })}>
-              {([400, 500, 700] as const).map((w) => <option key={w} value={w}>{t(WEIGHT_LABEL[w])}</option>)}
-            </NativeSelect>
-          </Row>
-          <Row id={id('size')} label={t('Size')}>
-            <NumberField id={id('size')} value={style.size} min={TEXT_EDIT_CONFIG.size.min} max={TEXT_EDIT_CONFIG.size.max} testId="text-size"
-              onCommit={(n) => patch({ textStyle: { ...style, size: n }, box: resizeTextBox(a, box, style.size, n) }, 'size')} />
-          </Row>
-          <Row id={id('colour')} label={t('Colour')}>
-            <NativeSelect id={id('colour')} value={known ? colours.find((x) => x.hex.toLowerCase() === style.color.toLowerCase())!.hex : style.color} onChange={(e) => patch({ textStyle: { ...style, color: e.currentTarget.value } })}>
-              {!known && <option value={style.color}>{t('Custom ({hex})', { hex: style.color })}</option>}
-              {colours.map((x) => <option key={x.hex} value={x.hex}>{t(x.name)}</option>)}
-            </NativeSelect>
-            <span className="lf-mle-txt-swatch" style={{ background: style.color }} aria-hidden />
-          </Row>
-          <Row id={id('align')} label={t('Align')}>
-            <NativeSelect id={id('align')} value={style.align} onChange={(e) => patch({ textStyle: { ...style, align: e.currentTarget.value as TextStyle['align'] } })}>
-              {(['left', 'center', 'right'] as const).map((a) => <option key={a} value={a}>{t(ALIGN_LABEL[a])}</option>)}
-            </NativeSelect>
-          </Row>
-        </Section>
+        )}
+        {showPart('style') && <StyleGroup s={s} c={c} style={style} shown={shown} t={t} compact={compact} frame={frame} locked={locked} setStyle={(next, key) => {
+          // 배경 상자를 켜면 글자가 양옆 안쪽으로 들어가 줄이 늘 수 있다 — 상자 높이를 줄 수에 맞춘다 (안 그러면 마지막 줄이 …로 잘린다)
+          const need = next.background && !style.background && shown ? textLinesNeeded(a, shown, box.w, next) : 0;
+          patch({ textStyle: next, ...(need > boxLines(a, box, next.size) ? { box: setTextLines(a, box, next.size, need) } : {}) }, key);
+        }} setSize={(n) => { patch({ textStyle: { ...style, size: n }, box: resizeTextBox(a, box, style.size, n) }, 'size'); }} patch={patch} id={id} />}
+        {showPart('animation') && <AnimationGroup s={s} c={c} shown={shown} t={t} compact={compact} locked={locked} patch={patch} id={id} seek={seek} hidden={missing} />}
+        {showPart('time') && (
         <Section id={id('place')} title={t('Place')}>
           <Row id={id('position')} label={t('Position')}>
             <NativeSelect id={id('position')} value={place ?? ''} onChange={(e) => { const v = e.currentTarget.value as TextPlace; if (!v) return; if (a === s.aspect) editWork((x) => placeText(x, c.id, placeBox(a, box, v))); else patch({ box: placeBox(a, box, v) }); }} data-testid="text-position">
@@ -259,6 +272,8 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
           </Row>
           <p className="lf-caption lf-mle-txt-hint">{t('Text stays inside the safe zone. You can also drag it on the preview.')}</p>
         </Section>
+        )}
+        {showPart('time') && (
         <Section id={id('time')} title={t('Time')}>
           <Row id={id('start')} label={t('Appears')}>
             <NumberField id={id('start')} value={sec(c.startFrame, s.fps)} min={0} max={sec(s.durationFrames - 1, s.fps)} step={0.1} unit="s" testId="text-start"
@@ -268,15 +283,8 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
             <NumberField id={id('length')} value={sec(c.durationFrames, s.fps)} min={0.1} max={sec(s.durationFrames, s.fps)} step={0.1} unit="s" testId="text-length"
               onCommit={(n) => run({ type: 'trim-clip', clipId: c.id, edge: 'end', frame: c.startFrame + Math.max(1, secondsToFrames(n, s.fps)), ...k('length') })} />
           </Row>
-          <Row id={id('fade-in')} label={t('Fade in')}>
-            <NumberField id={id('fade-in')} value={sec(c.fadeInFrames, s.fps)} min={0} max={sec(c.durationFrames, s.fps)} step={0.1} unit="s"
-              onCommit={(n) => patch(clampFades(c.durationFrames, secondsToFrames(n, s.fps), c.fadeOutFrames, 'in'), 'fade-in')} />
-          </Row>
-          <Row id={id('fade-out')} label={t('Fade out')}>
-            <NumberField id={id('fade-out')} value={sec(c.fadeOutFrames, s.fps)} min={0} max={sec(c.durationFrames, s.fps)} step={0.1} unit="s"
-              onCommit={(n) => patch(clampFades(c.durationFrames, c.fadeInFrames, secondsToFrames(n, s.fps), 'out'), 'fade-out')} />
-          </Row>
         </Section>
+        )}
       </fieldset>
     </div>
   );

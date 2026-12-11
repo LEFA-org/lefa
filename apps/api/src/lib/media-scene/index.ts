@@ -32,3 +32,6 @@ export * from './template-state';
 export * from './source-steps';
 export * from './project-settings';
 export * from './thumb-frames';
+export * from './text-anim';
+export * from './text-look';
+export * from './text-cards';

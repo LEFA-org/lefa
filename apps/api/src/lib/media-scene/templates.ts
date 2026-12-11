@@ -13,6 +13,7 @@ import {
   type ProjectDirection, type ProjectSnapshot, type Scene, type TextBinding, type TextStyle, type Track, type TransitionType, type WorkInfo,
 } from './schema';
 import { hasManualSize, resolveText, safeZoneRect } from './text';
+import type { TextAnim } from '../media-text-style-config';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
@@ -772,6 +773,13 @@ function keepEndingLine(tracks: Track[], built: ProjectSnapshot): Track[] {
 }
 
 /** 글자가 옛 템플릿이 둔 그대로인지 볼 때의 여유: 때(프레임 — 전체 길이를 바꾼 뒤의 반올림) · 자리(화면 비율 — 계산 오차만. 사람이 조금 옮긴 것도 사람 것) */
+/** 템플릿을 바꿀 때 새 글자가 옛 글자에서 이어받는 모양: 색 · 굵기 · 정렬 + 사람이 더한 외곽선 · 그림자 · 배경 상자 · 글꼴(슬라이스 C), 그리고 글자 움직임(textAnim — 예전 페이드는 그대로 템플릿 것) */
+type LookCarry = { style: Pick<TextStyle, 'color' | 'weight' | 'align' | 'stroke' | 'shadow' | 'background' | 'family'>; anim?: TextAnim };
+function lookCarry(c: Clip): LookCarry {
+  const t = c.textStyle!;
+  return { style: { color: t.color, weight: t.weight, align: t.align, ...(t.stroke ? { stroke: t.stroke } : {}), ...(t.shadow ? { shadow: t.shadow } : {}), ...(t.background ? { background: t.background } : {}), ...(t.family ? { family: t.family } : {}) },
+    ...(c.textAnim ? { anim: c.textAnim } : {}) };
+}
 const SAME_TEXT = { frames: 2, box: 1e-3 } as const;
 /**
  * 템플릿 바꾸기의 글자 (계획 3.1 — 글자가 모델 · 디테일 컷을 덮지 않게): 옛 템플릿이 둔 그대로인 글자(같은 입력으로 다시 만든 옛 템플릿에 같은 id · 줄 · 글 ·
@@ -795,11 +803,11 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
   });
   // 빼는 글자의 색 · 굵기 · 정렬: 바인딩마다 시간 순서로 — 새 템플릿의 같은 바인딩 n번째 글자가 n번째(없으면 마지막) 것을 이어받는다
   // 사람이 끌어 옮긴 템플릿 글자(Clip.moved)도 새 글자로 바꾸되 자리는 이어받는다 — 같은 바인딩 n번째 새 글자가 n번째 옛 글자의 자리 (안전영역은 안내일 뿐)
-  const gone = new Set<string>(); const look = new Map<string, Pick<TextStyle, 'color' | 'weight' | 'align'>[]>();
+  const gone = new Set<string>(); const look = new Map<string, LookCarry[]>();
   const spot = new Map<string, (Pick<Clip, 'box' | 'boxes' | 'autoBoxes'> & { size: number } | null)[]>();
   for (const t of existing.tracks) if (isText(t)) for (const c of [...t.clips].sort((x, y) => x.startFrame - y.startFrame)) if (same(t, c)) {
     gone.add(c.id);
-    if (c.textStyle) look.set(c.text!.binding, [...(look.get(c.text!.binding) ?? []), { color: c.textStyle.color, weight: c.textStyle.weight, align: c.textStyle.align }]);
+    if (c.textStyle) look.set(c.text!.binding, [...(look.get(c.text!.binding) ?? []), lookCarry(c)]);
     spot.set(c.text!.binding, [...(spot.get(c.text!.binding) ?? []), c.moved ? { box: c.box, ...(c.boxes ? { boxes: c.boxes } : {}), ...(c.autoBoxes ? { autoBoxes: c.autoBoxes } : {}), size: c.textStyle?.size ?? SLOT_STYLE.title.size } : null]);
   }
   if (!gone.size) return { tracks: existing.tracks, replaced: false, mine: all.length > 0 };
@@ -829,7 +837,7 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
     const to = nc.textStyle?.size ?? at?.size ?? SLOT_STYLE.title.size;
     // 비율 바꾸기가 저절로 남긴 자리 표시(autoBoxes)도 이어받는다 — 사람이 둔 자리로 바뀌지 않게
     const kept = at?.box ? { ...refitMovedBoxes(at, existing.aspect, at.size, to), ...(at.autoBoxes ? { autoBoxes: at.autoBoxes } : {}), moved: true } : {};
-    const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st } } : {}), ...kept };
+    const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st.style } } : {}), ...(st?.anim ? { textAnim: st.anim } : {}), ...kept };
     const own = tracks.find((t) => t.id === nt.id);
     if (!own) { tracks = [...tracks, { ...nt, clips: [clip] }]; continue; }
     if (own.type === 'text' && fitsOnTrack(own, clip.startFrame, clip.durationFrames)) { tracks = tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)); continue; }

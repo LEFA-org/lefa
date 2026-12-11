@@ -157,3 +157,4 @@ import { mediaTextMove } from './ko/media-textmove'; Object.assign(ko, mediaText
 import { mediaTplMerge } from './ko/media-tplmerge'; Object.assign(ko, mediaTplMerge); // Media Lab 템플릿 통합 A: 시네마틱 쇼케이스 · Build the model first · 옛 프로젝트 안내
 import { mediaLink } from './ko/media-link'; Object.assign(ko, mediaLink); // Media Lab 템플릿 통합 C: 설명서 홍보의 끝 글 = 설명서 링크
 import { mediaTour2 } from './ko/media-tour2'; Object.assign(ko, mediaTour2); // Media Lab 템플릿 통합 B: 모델 투어 · Tour 묶음 · 클로즈업 고르기
+import { mediaTextStyle } from './ko/media-text-style'; Object.assign(ko, mediaTextStyle); // Media Lab 글자 모양 · 움직임 · 글자 카드 (슬라이스 C)

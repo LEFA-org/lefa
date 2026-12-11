@@ -97,6 +97,8 @@ export type EditorPanelProps = {
   modelFailed?: boolean;
   /** 휴대폰 시트 안이면 true (44px 목표 · 한 줄 배치) */
   compact: boolean;
+  /** 토스트의 Undo: 지금 스냅샷이 expected(그 편집이 만든 것) 그대로일 때만 한 단계 되돌린다. 그사이 다른 편집이 있었으면 아무것도 하지 않고 false */
+  undoIf?: (expected: ProjectSnapshot) => boolean;
   /** 보며 고치는 비율 (편집기 위 막대 Shape). 없으면 프로젝트 비율 — 다르면 글자 · 얹은 것의 자리는 그 비율의 따로 둔 자리로 간다 (update-clip-in) */
   aspect?: MediaAspect;
 };

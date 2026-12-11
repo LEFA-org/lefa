@@ -17,6 +17,8 @@ export type RunJob = { id: string; token: string; kind: 'image' | 'video'; aspec
 export type RunState = {
   stage: 'loading' | 'frames' | 'encoding' | 'ready' | 'failed' | 'cancelled';
   frame: number; frames: number; startedAt: number; error: string | null;
+  /** 시간 안에 못 받아 대체 글꼴로 그린 글꼴 이름 (슬라이스 C — 내보내기는 멈추지 않고 알린다) */
+  fontsFailed: string[];
   blob: Blob | null; format: MediaFormat; codec: string | null; width: number; height: number;
   /** 지금 그리는 프레임 (출력 크기) — 화면에 붙여 진행을 보인다 */
   canvas: HTMLCanvasElement;
@@ -65,7 +67,7 @@ export function startRun(job: RunJob): Run {
   const size = outputSize(job.kind, job.aspect, job.settings.smaller);
   const canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
   const frames = job.kind === 'video' ? (job.project ? job.project.frames : turntable(job.settings.speed).frames) : 1;
-  const run: Run = { job, listeners: new Set(), abort: new AbortController(), state: { stage: 'loading', frame: 0, frames, startedAt: Date.now(), error: null, blob: null, format: job.format, codec: null, width: size.width, height: size.height, canvas }, keep: false };
+  const run: Run = { job, listeners: new Set(), abort: new AbortController(), state: { stage: 'loading', frame: 0, frames, startedAt: Date.now(), error: null, fontsFailed: [], blob: null, format: job.format, codec: null, width: size.width, height: size.height, canvas }, keep: false };
   runs.set(job.id, run);
   void execute(run);
   return run;
@@ -95,7 +97,7 @@ async function execute(run: Run) {
     if (job.project) {
       const sr = await import('./scene-render');
       const out = await sr.renderProject(job.project, { kind: job.kind, format: job.format, size, canvas: run.state.canvas, signal,
-        onProgress: (p) => emit(run, { stage: p.stage, frame: p.frame, ...(p.format ? { format: p.format } : {}) }) });
+        onProgress: (p) => emit(run, { stage: p.stage, frame: p.frame, ...(p.format ? { format: p.format } : {}) }), onFontsFailed: (fonts) => emit(run, { fontsFailed: fonts }) });
       blob = out.blob; format = out.format; codec = out.codec;
     } else {
       const v = job.kind === 'video' ? await import('./video') : null;

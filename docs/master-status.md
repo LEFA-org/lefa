@@ -371,6 +371,16 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | Add my instructions link | Done | 칸에 "Instructions: <작품 주소>"(work.link — 공개한 내 작품만, 호스트는 설정). 쓴 글이 있으면 뒤에 붙인다. "Link added" + Remove the link. 비공개 · 샘플 · 올린 모델 · 사진만은 꺼지고 까닭. 새 저장값 없음(장면 JSON의 글자 하나) |
 | 미리보기에서 고치기 | Done | 끝 글을 누르면 도구 줄에 이름 · 고치기(Words 칸으로) · 위로 · 아래로(한 줄씩) · 원래 자리로 · 지우기. 폰은 Words 시트의 "This line in the video" 위로 · 아래로 · 지우기 |
 
+## Media Lab Fine-tune 슬라이스 C · 글자 모양 · 움직임 · 글자 카드 (2026-12-12) — 브랜치 `ft-text` (Figma D12 FT-C01~C07 · CM01~CM03)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 글자 모양 | Done | `TextStyle.stroke?/shadow?/background?/family?`(선택 필드 · 판 그대로). Style 묶음: 샘플 · Looks 5개(Clean · Outline · Soft shadow · Caption box · Label, 고친 뒤엔 Custom) · 글꼴 · Outline · Shadow · Background box. 배경 상자는 글자 상자 안쪽에 들어가서 안전영역 · 자리 계산이 그대로다. 숫자 · 목록은 `lib/media-text-style-config.ts`(TBD) |
+| 글꼴 | Partial | Wanted Sans + Noto Serif(KR · JP) · Black Han Sans · Zen Maru Gothic(+ Jua) · Nanum Pen Script, 모두 OFL-1.1(@fontsource, 같은 서버에서 내려줌). 쓰는 글꼴만 `lib/media/fonts.ts`가 불러오고, 내보내기는 그림 전에 모두 기다린다. **최종 글꼴은 사람이 정한다** |
+| 움직임 | Done | `Clip.textAnim?: { in?, out?, loop? }`. In · Out = Fade · Rise · Pop · Typewriter · Slide · Letter by letter, Loop = Float · Pulse · Sway. 예전 fade 값은 In · Out의 Fade로 읽는다(Fade는 예전 필드에 그대로 저장). 프레임 결정(`media-scene/text-anim.ts`), 길이는 클립의 절반까지, Play preview(움직임 줄이기는 건너뜀) |
+| 글자 카드 | Done | Title card · Lower third · Ending card (`media-scene/text-cards.ts`): 연결 글자 1~3줄을 한 번에 넣고 Undo 한 번에 되돌린다. 값이 없는 줄(비공개 작품의 주소)만 빠지고 알린다 |
+| 남은 것 | Human | 타임라인 클립 끝의 In/Out 길이 막대 · 타임라인 줄의 Add text 팝오버(슬라이스 A와 같은 `Timeline.tsx`라 이번엔 건드리지 않음) · Typewriter 캐럿 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

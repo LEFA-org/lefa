@@ -1,6 +1,8 @@
 // Media Lab v2 편집기 Text 패널(MLE04)의 순수 편집: 글자 더하기(프리셋) · 안전영역 안의 자리 · 크기에 맞춘 상자 높이 · 나타나는 때 · 페이드.
 // 상자는 출력 화면 기준 0..1, 높이 = 줄 수 × 줄 높이 — 내보내기(render-plan wrapText · LINE_HEIGHT)가 같은 상자에서 같은 줄 수를 쓴다
 import { MEDIA_CONFIG } from '../media-config';
+import { TEXT_STYLE_CONFIG } from '../media-text-style-config';
+import { wrappedLineCount } from './text-measure';
 import { TEXT_EDIT_CONFIG, TEXT_PRESETS, type TextPlace, type TextPresetId } from '../media-editor-text-config';
 import { LINE_HEIGHT } from '../media-export/render-plan';
 import { addClip, addTrack, createClip, uniqueId, type OpResult } from './ops';
@@ -18,6 +20,17 @@ export function lineHeightFrac(aspect: MediaAspect, size: number): number {
 /** 상자에 들어가는 줄 수 (내보내기의 maxLines와 같은 계산) */
 export function boxLines(aspect: MediaAspect, box: Box, size: number): number {
   return Math.max(1, Math.floor(box.h / lineHeightFrac(aspect, size) + 0.5));
+}
+
+/**
+ * 글자 text가 폭 widthFrac(화면 폭에 대한 비율)의 상자에 들어가려면 몇 줄인가 (글꼴 넓이 표로 어림 — 그리는 쪽과 같은 wrapText 나누기). 최대 max.
+ * 배경 상자가 있으면 글자는 양옆 padX 안쪽에 놓이므로 그만큼 좁게 센다 (text-look layoutText) — 안 그러면 마지막 줄이 …로 잘린다
+ */
+export function textLinesNeeded(aspect: MediaAspect, text: string, widthFrac: number, st: Pick<TextStyle, 'size' | 'weight' | 'background'>, max = 3): number {
+  const [w] = MEDIA_CONFIG.image.size[aspect];
+  const px = (st.size * Math.min(...MEDIA_CONFIG.image.size[aspect])) / 1080;
+  const inner = widthFrac * w - (st.background ? 2 * TEXT_STYLE_CONFIG.background.padX * px : 0);
+  return Math.max(1, Math.min(max, wrappedLineCount(text, Math.max(1, inner), px, st.weight)));
 }
 
 /** 상자를 안전영역 안으로 (넓으면 줄이고, 밖이면 안으로 민다) */

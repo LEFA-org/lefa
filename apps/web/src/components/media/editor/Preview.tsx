@@ -125,7 +125,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         </div>
         <LabelLeaders overlays={fs.overlays} box={box} />
         {fs.overlays.map((ov) => (
-          <div key={ov.clipId} className="lf-mle-preview__overlay" style={{
+          <div key={ov.clipId} className="lf-mle-preview__overlay" data-kind={ov.kind} style={{
             left: pctOf(ov.box?.x ?? 0), top: pctOf(ov.box?.y ?? 0), width: pctOf(ov.box?.w ?? 1), height: pctOf(ov.box?.h ?? 1), opacity: ov.opacity,
             ...(ov.kind === 'text' && ov.textStyle ? { color: ov.textStyle.color, fontSize: ov.textStyle.size * scale, fontWeight: ov.textStyle.weight, textAlign: ov.textStyle.align } : {}),
             ...(ov.kind === 'shape' ? { background: 'currentColor', borderRadius: ov.shape === 'ellipse' ? '50%' : 0 } : {}),
