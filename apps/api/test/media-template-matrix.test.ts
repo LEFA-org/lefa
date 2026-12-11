@@ -102,7 +102,11 @@ describe('template matrix', () => {
     let n = 0;
     for (const k of KINDS) for (const [slug, tour] of VARIANTS) for (const aspect of MEDIA_ASPECTS) for (const seconds of [10, 20, 30]) {
       n++;
-      for (const p of problems(build(slug, k, aspect, seconds, { tour }).snapshot, k, seconds)) bad.push(`${k.id} ${slug} ${JSON.stringify(tour)} ${aspect} ${seconds}s: ${p}`);
+      const snap = build(slug, k, aspect, seconds, { tour }).snapshot;
+      for (const p of problems(snap, k, seconds)) bad.push(`${k.id} ${slug} ${JSON.stringify(tour)} ${aspect} ${seconds}s: ${p}`);
+      // Walk는 디테일 후보가 없어도 Walk 장면 구성 (정면과 크기 · 넓게 — 리뷰 #171)
+      const sc = snap.scenes.map((x) => x.name);
+      if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
     expect(n).toBe(KINDS.length * (4 + 4) * 4 * 3); // 템플릿 4개 (템플릿 통합 B) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);

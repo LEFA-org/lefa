@@ -347,7 +347,11 @@ export function planShots(facts: ModelFacts | null, purpose: DirectorPurpose, st
   const spots: DirectorSpot[] = o.spots ? o.spots.slice(0, want) : pickSpots(facts, want).map((g) => ({ targetIds: [...g.targetIds], name: g.name }));
   while (spots.length < want) spots.push(null);
   let beats = all.filter((b) => b.spot === undefined || !!spots[b.spot]);
-  if (want && !beats.some((b) => b.spot !== undefined)) { beats = FALLBACK; notes.push('no-detail-spots'); }
+  // 디테일이 하나도 없으면 전체 모델 컷만 — 투어는 고른 배치 그대로 (Walk면 정면과 크기 · 반대면 · 넓게), 예전 레시피는 FALLBACK
+  if (want && !beats.some((b) => b.spot !== undefined)) {
+    beats = recipe === 'hero-reveal' ? tourBeats(layout, 1, false).filter((b) => b.spot === undefined) : FALLBACK;
+    notes.push('no-detail-spots');
+  }
   const min = minSceneFrames(o.fps);
   // 컷마다 최소 길이는 지킨다 — 아주 짧은 길이(컷 수 × 1초보다 짧은)는 그만큼 늘린다 (기본 템플릿 sceneFrames와 같다)
   const total = Math.max(secondsToFrames(seconds, o.fps), min * beats.length);

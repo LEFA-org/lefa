@@ -8,7 +8,7 @@ import { Button, Dialog, IconButton, SegmentedControl, Spinner, Switch, useToast
 import type { T } from '@/lib/i18n';
 import { renderSceneThumb } from '@/lib/media/thumbs';
 import { submodelChoices, type ProjectSnapshot, type TourLayout } from '@api/lib/media-scene';
-import { autoCloseUp, closeUpProbe, isTour, pickCloseUp, probeId, resetTour, setCloseFirst, setCloseUps, setTourLayout, tourState } from '@api/lib/media-scene/tour';
+import { autoCloseUp, closeUpProbe, isTour, pickCloseUp, probeId, resetTour, setCloseFirst, setCloseUps, setTourLayout, tourState, type TourResult } from '@api/lib/media-scene/tour';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-tour2.css';
 
@@ -33,7 +33,10 @@ export function tourSummary({ t, s, facts }: Pick<Shell, 't' | 's' | 'facts'>): 
 function useCloseUpThumbs(sh: Shell, keys: string[], on: boolean): Record<string, string> {
   const { s, facts, files, t } = sh;
   const [out, setOut] = useState<Record<string, string>>({});
-  const probe = useMemo(() => (facts ? closeUpProbe(s, facts) : null), [s, facts]);
+  // 그림을 바꾸는 것만 본다 (모델 자산 · 첫 모델 장면의 배경 · 조명 · 정면 · 비율 · 모델 정보) — 글자 · 길이를 고칠 때마다 다시 그리지 않게
+  const first = s.scenes.find((x) => x.kind === 'model' && x.assetRefs[0]);
+  const sig0 = JSON.stringify([first?.assetRefs[0] ?? null, first?.environment ?? null, s.direction?.frontYawDeg ?? null, s.fps]);
+  const probe = useMemo(() => (facts ? closeUpProbe(s, facts) : null), [sig0, facts]); // eslint-disable-line react-hooks/exhaustive-deps
   const sig = keys.join('|');
   useEffect(() => {
     if (!on || !probe || !facts || !keys.length) return;
@@ -88,14 +91,16 @@ export function TourBody({ onChange }: { onChange?: (spot: number) => void }) {
   const c = { model: modelInfo, hasBuildSteps: !!p.model?.steps };
   const undo = { label: t('Undo'), onClick: () => sh.ed.undo() };
   /** 편집 하나 + 미리보기를 고친 곳으로 + 되돌리기 토스트 */
-  const run = (op: (x: ProjectSnapshot) => ReturnType<typeof setCloseUps>, title: string, seekTo?: (x: ProjectSnapshot) => number) => {
-    let after: ProjectSnapshot | null = null;
-    edit((x) => { const r = op(x); if (r.ok) after = r.snapshot; return r; });
-    if (after) { play.seek(seekTo ? seekTo(after) : 0); toast({ title, tone: 'success', action: undo }); }
+  const run = (op: (x: ProjectSnapshot) => TourResult, title: string, seekTo?: (x: ProjectSnapshot) => number) => {
+    let after: ProjectSnapshot | null = null; let reset = false;
+    edit((x) => { const r = op(x); if (r.ok) { after = r.snapshot; reset = !!r.cameraReset; } return r; });
+    // 다시 만들면서 사람이 고친 카메라 시점이 Auto로 돌아갔으면 말한다 (컷 구조가 바뀌었다)
+    if (after) { play.seek(seekTo ? seekTo(after) : 0); toast({ title, ...(reset ? { description: t('Your camera views went back to Auto.') } : {}), tone: 'success', action: undo }); }
   };
   const firstCloseUp = (x: ProjectSnapshot) => { const sc = tourState(x, facts).slots[0]; return x.scenes.find((y) => y.id === sc?.sceneId)?.startFrame ?? 0; };
   const layoutValue = st.layoutSet ? st.layout : 'auto';
-  const layoutCaption = st.layoutSet
+  const layoutCaption = st.layoutStale ? t('Made as {layout}. Auto now picks {auto}.', { layout: layoutName(t, st.layout), auto: layoutName(t, st.autoLayout) })
+    : st.layoutSet
     ? (st.layout === 'walk' ? t('Walk: front, size, far side and a wide shot. Good for buildings and big scenes.') : t('Compact: whole model, close-ups, other side. Good for small models.'))
     : (st.layout === 'walk' ? t('Auto chose Walk for a wide, detailed model. Compact suits small models.') : t('Auto chose Compact for a model this size. Walk suits buildings and big scenes.'));
   const none = !!facts && !facts.groups.length;
@@ -111,7 +116,7 @@ export function TourBody({ onChange }: { onChange?: (spot: number) => void }) {
         <div data-testid="tour-layout"><SegmentedControl<'auto' | TourLayout> aria-label={t('Layout')} size="md" fullWidth value={layoutValue}
           options={(['auto', 'compact', 'walk'] as const).map((v) => ({ value: v, label: v === 'auto' ? t.ctx('Auto', 'tour layout') : layoutName(t, v), disabled: reading }))}
           onValueChange={(v) => { if (v === layoutValue) return; run((x) => setTourLayout(x, v === 'auto' ? null : v, facts, c), t('Tour layout: {name}', { name: v === 'auto' ? t.ctx('Auto', 'tour layout') : layoutName(t, v) })); }} /></div>
-        <p className="lf-tr-cap" data-testid="tour-layout-why">{st.layoutSet ? <Info size={14} aria-hidden /> : <Sparkles size={14} aria-hidden />}{layoutCaption}</p>
+        <p className="lf-tr-cap" data-testid="tour-layout-why">{st.layoutSet || st.layoutStale ? <Info size={14} aria-hidden /> : <Sparkles size={14} aria-hidden />}{layoutCaption}</p>
       </div>
       <hr className="lf-tr-hr" />
       <div className="lf-tr-sec" data-testid="tour-spots">

@@ -53,6 +53,8 @@ export const mediaTour2: Catalog = {
   'The tour starts with the whole model': 'ツアーをモデル全体から始めます',
   'Tour reset to auto': 'ツアーを自動に戻しました',
   'Close-up {n}: {name}': 'クローズアップ {n}：{name}',
+  'Made as {layout}. Auto now picks {auto}.': '作成時の構成：{layout}。今の自動では{auto}になります。',
+  'Your camera views went back to Auto.': '自分で決めたカメラの視点は自動に戻りました。',
   // Details › Camera
   '{name} isn’t a close-up right now, so this cut uses Auto for now. Add a close-up in Tour, or pick another detail.':
     '今は{name}のクローズアップが外れているため、このカットはしばらく自動で動きます。ツアーでクローズアップを増やすか、別のディテールを選んでください。',

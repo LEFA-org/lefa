@@ -23,8 +23,11 @@ export type TourSlot = { spot: number; sceneId: string; chosen: NonNullable<Dire
   /** Auto 고르기(tourSpots)의 같은 순번과 같다 — 화면 "auto", 아니면 "yours" */
   auto: boolean };
 export type TourState = {
-  /** 지금 계획의 배치 (계획이 없으면 Auto가 고를 것) · 사람이 고른 것인지 · Auto가 고를 것 */
-  layout: TourLayout; layoutSet: boolean; autoLayout: TourLayout;
+  /**
+   * 지금 계획의 배치 (계획이 없으면 Auto가 고를 것) · 사람이 고른 것인지 · Auto가 고를 것.
+   * layoutStale = 고르지 않았는데 계획이 지금 Auto와 다르다 (예전 레시피로 만든 것 · 모델 버전을 바꿔 Auto가 달라진 것) — 화면은 "Made as …"로 말한다
+   */
+  layout: TourLayout; layoutSet: boolean; autoLayout: TourLayout; layoutStale: boolean;
   /** 지금 클로즈업 수 (영상에 있는 칸) · 스테퍼의 끝 (후보 묶음 수 · 영상 길이에 들어가는 수까지 — 모델을 모르면 길이만) · 끝이 영상 길이 때문인지 */
   closeUps: number; max: number; shortVideo: boolean;
   closeFirst: boolean;
@@ -50,21 +53,24 @@ export function tourState(s: ProjectSnapshot, facts: ModelFacts | null): TourSta
   const max = Math.min(fit, facts ? facts.groups.length : TOUR_CONFIG.closeUps.max);
   const autoCount = facts ? pickSpots(facts, TOUR_CONFIG.closeUps.auto).length : TOUR_CONFIG.closeUps.auto;
   const setByYou = slots.filter((x) => !x.auto).length;
-  return { layout, layoutSet: !!stored, autoLayout, closeUps: on.length, max, shortVideo: fit < TOUR_CONFIG.closeUps.max && fit < (facts?.groups.length ?? Infinity), closeFirst, slots, setByYou,
-    isAuto: !stored && !closeFirst && setByYou === 0 && on.length === autoCount };
+  const layoutStale = !stored && layout !== autoLayout;
+  return { layout, layoutSet: !!stored, autoLayout, layoutStale, closeUps: on.length, max, shortVideo: fit < TOUR_CONFIG.closeUps.max && fit < (facts?.groups.length ?? Infinity), closeFirst, slots, setByYou,
+    isAuto: !stored && !layoutStale && !closeFirst && setByYou === 0 && on.length === autoCount };
 }
 
 /** 투어를 다시 만들 때 필요한 것: 모델 정보 (디테일 상자 · 서브모델) · 실제 단계가 있는지 */
 export type TourContext = { model: ModelInfo | null; hasBuildSteps?: boolean };
+/** Tour 편집의 결과: cameraReset = 다시 만들면서 사람이 고친 카메라 시점이 Auto로 돌아갔다 (컷 구조가 바뀌었다 — 화면이 토스트로 말한다) */
+export type TourResult = OpResult & { cameraReset?: boolean };
 
 /** 같은 템플릿(모델 투어)으로 다시 만든다: tour · spots대로, 배치 선택(choice — undefined면 지금 것 그대로, null이면 Auto)은 direction.tourLayout에 */
-function rebuild(s: ProjectSnapshot, c: TourContext, tour: Required<TourOptions>, spots: DirectorSpot[] | undefined, choice?: TourLayout | null): OpResult {
+function rebuild(s: ProjectSnapshot, c: TourContext, tour: Required<TourOptions>, spots: DirectorSpot[] | undefined, choice?: TourLayout | null): TourResult {
   if (!c.model) return { ok: false, reason: 'not-found' };
   const r = previewTemplateSwitchStyled(s, 'hero-reveal', { model: c.model, ...(c.hasBuildSteps !== undefined ? { hasBuildSteps: c.hasBuildSteps } : {}), tour, ...(spots ? { spots } : {}) });
   const want = choice === undefined ? s.direction?.tourLayout : choice;
   const direction = { ...(r.snapshot.direction ?? { frontYawDeg: null }) }; delete direction.tourLayout;
   if (want) direction.tourLayout = want;
-  return { ok: true, snapshot: { ...r.snapshot, direction } };
+  return { ok: true, snapshot: { ...r.snapshot, direction }, ...(r.reset.includes('camera-path') ? { cameraReset: true } : {}) };
 }
 /** 지금 칸에 고른 것 (영상에 있는 칸 먼저, 끈 칸은 그 뒤 — 다시 만들 때 그대로 앞 칸에 둔다) */
 const keepOf = (s: ProjectSnapshot): DirectorSpot[] => {
@@ -73,7 +79,7 @@ const keepOf = (s: ProjectSnapshot): DirectorSpot[] => {
 };
 
 /** Layout: null = Auto (모델로 고른다, 고른 표시를 지운다). 같은 배치로 바꾸면 표시만 바꾼다 (장면은 그대로) */
-export function setTourLayout(s: ProjectSnapshot, layout: TourLayout | null, facts: ModelFacts | null, c: TourContext): OpResult {
+export function setTourLayout(s: ProjectSnapshot, layout: TourLayout | null, facts: ModelFacts | null, c: TourContext): TourResult {
   const st = tourState(s, facts); const next = layout ?? st.autoLayout;
   if (next === st.layout) {
     if ((layout ?? undefined) === s.direction?.tourLayout) return { ok: true, snapshot: s };
@@ -89,7 +95,7 @@ export function setTourLayout(s: ProjectSnapshot, layout: TourLayout | null, fac
  * Close-ups 스테퍼 (1 … max): 줄이면 뒤 칸의 장면을 끈다 (시간은 이웃 장면이 — 다른 장면 · 카메라 편집은 그대로). 늘리면 끈 칸을 다시 켜고,
  * 계획의 칸보다 많으면 투어를 클로즈업 n개로 다시 만든다 (고른 칸은 앞에 그대로, 새 칸은 Auto 고르기)
  */
-export function setCloseUps(s: ProjectSnapshot, n: number, facts: ModelFacts | null, c: TourContext): OpResult {
+export function setCloseUps(s: ProjectSnapshot, n: number, facts: ModelFacts | null, c: TourContext): TourResult {
   if (!facts) return { ok: false, reason: 'not-found' };
   const st = tourState(s, facts); const want = Math.max(TOUR_CONFIG.closeUps.min, Math.min(st.max, clampCloseUps(n)));
   if (!st.max || want === st.closeUps) return { ok: true, snapshot: s }; // 고를 묶음이 없으면 전체 모델 투어 그대로
@@ -113,14 +119,14 @@ export function setCloseUps(s: ProjectSnapshot, n: number, facts: ModelFacts | n
 }
 
 /** "Start with a close-up": 켜면 첫 컷이 클로즈업 1, 끄면 전체 모델부터 (투어를 다시 만든다 — 고른 칸 · 수 · 배치는 그대로) */
-export function setCloseFirst(s: ProjectSnapshot, on: boolean, facts: ModelFacts | null, c: TourContext): OpResult {
+export function setCloseFirst(s: ProjectSnapshot, on: boolean, facts: ModelFacts | null, c: TourContext): TourResult {
   const st = tourState(s, facts); if (st.closeFirst === on) return { ok: true, snapshot: s };
   const n = st.closeUps || TOUR_CONFIG.closeUps.auto;
   return rebuild(s, c, { layout: st.layout, closeUps: n, closeFirst: on }, facts ? tourSpots(facts, n, keepOf(s)) : undefined);
 }
 
 /** Reset to auto: 배치 Auto · 클로즈업 수 · 어디를 모두 Auto 고르기 · 영웅 컷부터 (투어를 처음처럼 다시 만든다) */
-export function resetTour(s: ProjectSnapshot, facts: ModelFacts | null, c: TourContext): OpResult {
+export function resetTour(s: ProjectSnapshot, facts: ModelFacts | null, c: TourContext): TourResult {
   return rebuild(s, c, { layout: autoTourLayout(facts), closeUps: TOUR_CONFIG.closeUps.auto, closeFirst: false }, undefined, null);
 }
 
@@ -132,7 +138,24 @@ export function pickCloseUp(s: ProjectSnapshot, spot: number, key: string, facts
   const other = on.find((x) => x.spot !== spot && groupKey(x.chosen!.targetIds) === key);
   const mine = groupKey(me.chosen!.targetIds);
   const r = swapSpot(s, spot, key, facts); if (!r.ok || !other) return r;
-  return swapSpot(r.snapshot, other.spot, mine, facts);
+  const r2 = swapSpot(r.snapshot, other.spot, mine, facts); if (!r2.ok) return r2;
+  // 맞바꾼 두 컷에서 사람이 고른 시점이 떠난 묶음을 보면 그 시점은 쓸 수 없다 (같은 디테일이 영상에 두 번 나오지 않게 — 그 컷은 Auto, "Needs a look")
+  return { ok: true, snapshot: markMoved(markMoved(r2.snapshot, me.sceneId, mine), other.sceneId, key) };
+}
+/** 그 장면의 카메라 경로 · 시점이 key 묶음을 보면 gone (camera-path steerTrack이 Auto로 돌리고 이유를 말한다) */
+function markMoved(s: ProjectSnapshot, sceneId: string, key: string): ProjectSnapshot {
+  let changed = false;
+  const scenes = s.scenes.map((sc) => {
+    const path = sc.id === sceneId ? sc.cameraTrack.options.path : undefined; if (!path) return sc;
+    const view = <V extends { detail?: { focus: { targetIds: string[] }; gone?: true } } | null | undefined>(v: V): V =>
+      (v?.detail && !v.detail.gone && groupKey(v.detail.focus.targetIds) === key ? { ...v, detail: { ...v.detail, gone: true as const } } : v);
+    const to = path.to?.kind === 'spot' && !path.to.gone && groupKey(path.to.focus.targetIds) === key ? { ...path.to, gone: true as const } : path.to;
+    const next = { ...path, ...(path.to !== undefined ? { to } : {}), ...(path.start !== undefined ? { start: view(path.start) } : {}), ...(path.end !== undefined ? { end: view(path.end) } : {}) };
+    if (next.to === path.to && next.start === path.start && next.end === path.end) return sc;
+    changed = true;
+    return { ...sc, cameraTrack: { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, path: next } } };
+  });
+  return changed ? { ...s, scenes } : s;
 }
 /** "Use the auto pick": 그 칸을 Auto 고르기의 같은 순번 묶음으로 */
 export function autoCloseUp(s: ProjectSnapshot, spot: number, facts: ModelFacts | null): OpResult {

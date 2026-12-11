@@ -717,11 +717,14 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
   // 사람이 고른 배경은 남긴다
   const templateBg = sourceTemplate(existing.templateSlug)?.background ?? null;
+  // 지운 템플릿으로 만든 옛 프로젝트를 옮겨 간 템플릿으로 다시 만들 때(모델 투어 편집 등)는 그때 배경을 사람이 고른 것처럼 남긴다 — 옛 Gallery Walk의 밝은 배경이 편집 한 번에 어두워지지 않게
+  const was0Slug = existing.templateSlug ?? '';
+  const sameFamily = isRetired(was0Slug) && TEMPLATE_ALIASES[was0Slug] === slug;
   const old = sortedScenes(existing.scenes);
   let keptBackground = false;
   const scenes = sortedScenes(built.snapshot.scenes).map((sc, i) => {
     const mine = old[Math.min(i, old.length - 1)]?.environment.background;
-    if (!mine || mine === templateBg) return sc;
+    if (!mine || (mine === templateBg && !sameFamily)) return sc;
     keptBackground = true;
     return { ...sc, environment: { ...sc.environment, background: mine } };
   });

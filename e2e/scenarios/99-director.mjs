@@ -175,7 +175,7 @@ export default {
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await m.waitForFunction(() => document.querySelector('[role="dialog"] [data-testid="tour-body"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
     for (const h of await sheet.locator('[data-testid="tour-body"] li').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a close-up row is ${h}px tall`);
-    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.filter((e) => !e.disabled).map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a target in the Tour sheet is ${h}px tall`);
+    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a target in the Tour sheet is ${h}px tall`);
     await axe(m, 'phone quick · tour sheet');
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over2 <= 1, `Quick Create is ${over2}px wider than the phone with the sheet open`);

@@ -156,7 +156,7 @@ export default {
     await m.locator('.lf-mq-rows').getByRole('button', { name: /^Tour/ }).click();
     const sheet = m.getByRole('dialog', { name: 'Tour' }); await sheet.waitFor(); await settle(m);
     await m.waitForFunction(() => document.querySelector('[role="dialog"] [data-testid="tour-body"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
-    for (const [n, h] of await sheet.locator('button:not([disabled]), [role="radio"]').evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label') || e.textContent?.trim(), e.getBoundingClientRect().height])))
+    for (const [n, h] of await sheet.locator('button, [role="radio"]').evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label') || e.textContent?.trim(), e.getBoundingClientRect().height])))
       expect(h >= 44, `${n} is ${h}px tall in the Tour sheet`);
     const swh = await sheet.getByTestId('tour-first').evaluate((e) => (e.closest('.ult-choice') ?? e).getBoundingClientRect().height);
     expect(swh >= 44, `the Start with a close-up switch is ${swh}px tall on the phone`);

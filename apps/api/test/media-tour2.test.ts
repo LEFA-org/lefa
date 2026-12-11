@@ -1,4 +1,4 @@
-// Media Lab 템플릿 통합 B — 모델 투어 (순수, DB 없음): Hero Reveal + Detail Shorts + Gallery Walk = Model Tour (slug hero-reveal 그대로).
+// Media Lab 템플릿 통합 B — 모델 투어 (장면 엔진 순수 함수 · 쿼리 없음. media-project-save를 불러와 열 때 DATABASE_URL(테스트 DB)은 있어야 한다): Hero Reveal + Detail Shorts + Gallery Walk = Model Tour (slug hero-reveal 그대로).
 // Auto 배치(Compact · Walk) · 클로즈업 수 1~3 · 어디를 클로즈업할지(장면이 고른 서브모델을 본다) · "Start with a close-up" · 후보 0 · 1 · 여러 개 ·
 // 별칭(옛 Detail Shorts · Gallery Walk 프로젝트가 저장된 그대로 열리고, 템플릿을 바꿔도 제목이 둘이 되지 않는다) · 실제 시드 샘플(Sample Car · Gingerbread House · Voltron)
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { projectTemplateSlug } from '../src/lib/media-project-save';
 import { setMusic } from '../src/lib/media-quick';
 import {
   MEDIA_TEMPLATES, RECIPES, TEMPLATE_ALIASES, applyTemplate, autoTourLayout, buildProjectFromTemplate, detailSlots, findTemplate, groupKey, modelFacts, modelInfoOf,
-  planTourOf, resolveTemplateSlug, retiredTemplateOf, setFrontYaw, sortedScenes, sourceTemplate, tourBeats, tourCloseUpsFit, tourSpots, validateSnapshot,
+  pickViewDetail, planTourOf, resolveTemplateSlug, retiredTemplateOf, setCameraView, setFrontYaw, sortedScenes, sourceTemplate, steerTrack, tourBeats, tourCloseUpsFit, tourSpots, validateSnapshot,
   type ModelInfo, type OpResult, type PastTemplateSlug, type MediaTemplateSlug, type ProjectSnapshot, type TourOptions,
 } from '../src/lib/media-scene';
 import { applyStyle, styleOf } from '../src/lib/media-scene/style';
@@ -114,6 +114,31 @@ describe('Model Tour: one template, two layouts (template merge B)', () => {
   });
 });
 
+describe('a model with nothing to look at closely still follows its layout (review #171)', () => {
+  // 넓고 납작한 판 600개 — 서브모델 · 단계 없음 (후보 0), Auto는 Walk
+  const flat = modelInfoOf({ min: [0, 0, 0], max: [400, 40, 400] }, Array.from({ length: 600 }, (_, i) => ({ id: String(i), transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (i % 25) * 16, 8, Math.floor(i / 25) * 16, 1] })));
+  const ff = modelFacts(flat, { partCount: 600 })!;
+  const mk = (tour?: TourOptions) => buildProjectFromTemplate('hero-reveal', { aspect: '9:16', durationS: 20, hasModel: true, modelAssetId: 'm', title: 'Flat town', partCount: 600, model: flat, ...(tour ? { tour } : {}) });
+
+  it('Walk without candidates is the walk without close-ups; Compact without candidates is the old whole-model rhythm', () => {
+    expect([ff.groups.length, autoTourLayout(ff)]).toEqual([0, 'walk']);
+    const auto = mk();
+    expect(names(auto.snapshot)).toEqual(['Silhouette', 'Front and size', 'Far side', 'Wide view', 'Ending']);
+    expect(auto.notes).toContain('no-detail-spots');
+    expect(names(mk({ layout: 'walk', closeUps: 3, closeFirst: true }).snapshot)).toEqual(['Silhouette', 'Front and size', 'Far side', 'Wide view', 'Ending']);
+    expect(names(mk({ layout: 'compact' }).snapshot)).toEqual(['Hero', 'Silhouette', 'Other side', 'Ending']);
+    // Auto 캡션은 실제 배치를 말한다 (계획 = Auto = Walk)
+    const st = tourState(auto.snapshot, ff);
+    expect([st.layout, st.autoLayout, st.layoutStale, st.max, st.closeUps]).toEqual(['walk', 'walk', false, 0, 0]);
+    expect(planTourOf(auto.snapshot)?.layout).toBe('walk');
+    // Compact로 바꾸면 전체 모델 컷만, 다시 Auto면 Walk
+    const c = must(setTourLayout(auto.snapshot, 'compact', ff, { model: flat }));
+    expect(names(c)[0]).toBe('Hero');
+    expect(names(must(setTourLayout(c, null, ff, { model: flat })))).toEqual(names(auto.snapshot));
+    expect(validateSnapshot(c).ok).toBe(true);
+  });
+});
+
 describe('Where to look closely: the picker targets the chosen submodels', () => {
   const s = build('hero-reveal', 'car');
   const f = facts('car');
@@ -173,6 +198,36 @@ describe('Where to look closely: the picker targets the chosen submodels', () =>
     expect(names(reset)).toEqual(names(s));
     expect(focusOf(reset)).toEqual(focusOf(s));
     expect(titles(reset)).toBe(titles(s));
+  });
+
+  it('a rebuild that changes the cuts says your camera views went back to Auto; one that keeps them does not', () => {
+    const scene0 = sortedScenes(s.scenes)[0]!;
+    const set = must(setCameraView(s, scene0.id, 'start', { angleDeg: 40, heightDeg: 20, size: 0.7 }, M.car.bounds));
+    expect(set.scenes.find((x) => x.id === scene0.id)!.cameraTrack.options.path).toBeTruthy();
+    const r = setCloseFirst(set, true, f, ctx('car'));
+    expect(r.ok && r.cameraReset).toBe(true);
+    expect(must(r).scenes.every((x) => !x.cameraTrack.options.path)).toBe(true);
+    const plain = setCloseFirst(s, true, f, ctx('car'));
+    expect(plain.ok && plain.cameraReset).toBeFalsy();
+    // 줄이기는 장면만 끈다 — 시점은 남고 알릴 것도 없다
+    const fewer = setCloseUps(set, 1, f, ctx('car'));
+    expect(fewer.ok && fewer.cameraReset).toBeFalsy();
+    expect(must(fewer).scenes.find((x) => x.id === scene0.id)!.cameraTrack.options.path).toBeTruthy();
+  });
+
+  it('swapping close-ups (or Use the auto pick) turns a camera view that looked at the moved detail into Needs a look', () => {
+    const st = tourState(s, f); const [a, b] = st.slots;
+    const keyA = groupKey(a!.chosen.targetIds);
+    const viewed = must(pickViewDetail(s, a!.sceneId, 'end', keyA, f, M.car.bounds));
+    const scA = (x: ProjectSnapshot) => x.scenes.find((y) => y.id === a!.sceneId)!;
+    expect(steerTrack(viewed, scA(viewed)).problem).toBeNull();
+    const swapped = must(pickCloseUp(viewed, b!.spot, keyA, f)); // 둘째 칸에 첫 칸의 묶음 → 맞바꿈
+    expect(focusOf(swapped)).toEqual([...focusOf(s)].reverse());
+    expect(scA(swapped).cameraTrack.options.path?.end?.detail?.gone).toBe(true);
+    expect(steerTrack(swapped, scA(swapped)).problem).toBe('spot-gone'); // 그 컷은 Auto — 같은 디테일이 두 번 나오지 않는다
+    // 다른 칸으로 옮기지 않은 바꾸기는 손대지 않는다
+    const other = f.groups.find((g) => !st.slots.some((x) => groupKey(x.chosen.targetIds) === g.key));
+    if (other) expect(scA(must(pickCloseUp(viewed, b!.spot, other.key, f))).cameraTrack.options.path?.end?.detail?.gone).toBeUndefined();
   });
 
   it('a rebuild keeps the style, the front, the music and the length', () => {
@@ -245,14 +300,28 @@ describe('old Detail Shorts and Gallery Walk projects (aliases)', () => {
     const saved = build('hero-reveal', 'ginger', { tour: { layout: 'compact' } }); // 통합 전 Hero Reveal은 언제나 이 모양 (Gingerbread의 Auto는 이제 Walk)
     const st = tourState(saved, facts('ginger'));
     expect([st.layout, st.layoutSet, st.closeUps, st.closeFirst]).toEqual(['compact', false, 2, false]);
+    // 고르지 않았는데 지금 Auto와 다르다 → "Made as Compact. Auto now picks Walk." · Reset to auto가 켜진다
+    expect([st.autoLayout, st.layoutStale, st.isAuto]).toEqual(['walk', true, false]);
+    expect(tourState(must(resetTour(saved, facts('ginger'), ctx('ginger'))), facts('ginger'))).toMatchObject({ layout: 'walk', layoutStale: false, isAuto: true });
+    // 모델 버전을 바꿔 Auto가 달라진 것도 (Walk로 만든 Gingerbread 투어 → 작은 차 모델)
+    expect(tourState(build('hero-reveal', 'ginger'), facts('car'))).toMatchObject({ layout: 'walk', autoLayout: 'compact', layoutStale: true, isAuto: false });
     const x = must(setCloseUps(saved, 3, facts('ginger'), ctx('ginger')));
     expect(names(x)[0]).toBe('Hero'); // 지금 배치(Compact)를 지킨다 — Auto(Walk)로 바꾸지 않는다
     expect(titles(x)).toBe(titles(saved));
   });
 
+  it('an old Gallery Walk keeps its light background through Tour edits (it was that template’s look, now kept like a chosen one)', () => {
+    const saved = build('gallery-walk', 'ginger');
+    expect(saved.scenes.every((x) => x.environment.background === 'studio_light')).toBe(true);
+    for (const x of [must(setTourLayout(saved, 'compact', facts('ginger'), ctx('ginger'))), must(setCloseFirst(saved, true, facts('ginger'), ctx('ginger')))])
+      expect(x.scenes.every((sc) => sc.environment.background === 'studio_light')).toBe(true);
+    // 다른 템플릿으로 바꾸면 그 템플릿의 배경 (옮겨 간 템플릿만 이어받는다)
+    expect(applyTemplate(saved, 'cinematic-reveal', 'keep-content', { model: M.ginger }).snapshot.scenes.every((sc) => sc.environment.background === 'studio_dark')).toBe(true);
+  });
+
   it('the names read in Korean and Japanese (Model Tour, the old names for the note)', () => {
     expect([CATALOGS.ko['Model Tour'], CATALOGS.ja['Model Tour']]).toEqual(['모델 투어', 'モデルツアー']);
-    for (const lang of ['ko', 'ja'] as const) for (const key of ['Detail Shorts', 'Gallery Walk', 'Tour', 'Where to look closely', 'Start with a close-up', 'Use the auto pick', 'Reset to auto', 'Close-ups'])
+    for (const lang of ['ko', 'ja'] as const) for (const key of ['Detail Shorts', 'Gallery Walk', 'Tour', 'Where to look closely', 'Start with a close-up', 'Use the auto pick', 'Reset to auto', 'Close-ups', 'Made as {layout}. Auto now picks {auto}.', 'Your camera views went back to Auto.'])
       expect(CATALOGS[lang][key], `${lang} ${key}`).toBeTruthy();
     expect(CATALOGS.ko['Template changed to {name}']!.replace('{name}', CATALOGS.ko['Model Tour']!)).toBe('모델 투어 템플릿으로 바꿨어요');
   });

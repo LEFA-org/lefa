@@ -327,7 +327,8 @@ export default {
     await panel(p).and(p.locator('[data-cut-state="custom"]')).waitFor({ timeout: 30000 });
     await p.getByTestId('mi-tour-toggle').click();
     await p.getByTestId('tour-first').click({ force: true });
-    await p.locator('.ult-toast').filter({ hasText: 'The tour starts with a close-up' }).waitFor();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'The tour starts with a close-up' }); await toast.waitFor();
+    expect((await toast.innerText()).includes('Your camera views went back to Auto.'), `the tour toast: ${await toast.innerText()}`);
     await saved(p);
     await p.getByTestId('mi-details-toggle').click();
     await panel(p).and(p.locator('[data-state="auto"]')).waitFor();
