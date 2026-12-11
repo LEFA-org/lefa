@@ -41,13 +41,11 @@ export default {
       if (pick.file) { await page.getByRole('radio', { name: /Upload a model/ }).check({ force: true }); await page.getByTestId('mv2-model-input').setInputFiles(pick.file); }
       else await page.getByRole('radio', { name: pick.sample }).first().check({ force: true });
       await page.getByRole('button', { name: 'Continue' }).click();
-      await page.getByRole('radio', { name: /^Showcase/ }).check({ force: true });
-      await page.getByRole('button', { name: 'Continue' }).click();
       await page.getByRole('radio', { name: /^9:16/ }).check({ force: true });
       await page.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
       await page.getByLabel('Project name').fill(title);
       await page.getByRole('button', { name: 'Create project' }).click();
-      await page.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check$/, { timeout: 60000 });
+      await page.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check)/, { timeout: 60000 });
       return /projects\/([0-9a-f-]{36})/.exec(page.url())[1];
     };
     /** 편집기를 열어 Satisfying Build를 고르고 Details를 연다 (모델이 읽힐 때까지) */
