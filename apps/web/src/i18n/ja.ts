@@ -158,3 +158,4 @@ import { mediaLink } from './ja/media-link'; Object.assign(ja, mediaLink); // Me
 import { mediaTour2 } from './ja/media-tour2'; Object.assign(ja, mediaTour2); // Media Lab 템플릿 통합 B: 모델 투어 · Tour 묶음 · 클로즈업 고르기
 import { mediaFtTimeline } from './ja/media-ft-timeline'; Object.assign(ja, mediaFtTimeline); // Media Lab Fine-tune 타임라인 조작: 잠금 · 숨김 · 클립 메뉴 · 마커 · 단축키 시트 (슬라이스 A)
 import { mediaTextStyle } from './ja/media-text-style'; Object.assign(ja, mediaTextStyle); // Media Lab 글자 모양 · 움직임 · 글자 카드 (슬라이스 C)
+import { mediaFtDirect } from './ja/media-ft-direct'; Object.assign(ja, mediaFtDirect); // Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (크기 · 회전 · 툴바)

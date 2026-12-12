@@ -92,6 +92,8 @@ export type OverlayState = {
    * 미리보기와 내보내기가 이 값을 같이 그린다
    */
   motion?: TextMotion;
+  /** 시계 방향으로 돌린 각도(도, 상자 가운데 기준 — 슬라이스 B). 돌리지 않았으면 없다. 미리보기(CSS)와 내보내기(캔버스)가 같은 값을 그린다 */
+  rotationDeg?: number;
 };
 export type AudioState = { clipId: string; trackId: string; assetId: string; gain: number; sourceFrame: number };
 export type TransitionState = { type: TransitionType; progress: number; from: SceneFrame | null };
@@ -701,6 +703,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
         opacity: c.opacity * (motion ? motion.alpha : fadeFactor(c, f)), box: c.box, text, textStyle: c.textStyle, assetId: c.assetId, shape: c.shape,
         ...(t.type === 'text' && c.targetIds.length ? { leader: leaderOf(c) } : {}),
         ...(motion && isMoving(motion) ? { motion } : {}),
+        ...(c.rotationDeg ? { rotationDeg: c.rotationDeg } : {}),
       });
     }
   });

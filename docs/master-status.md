@@ -381,6 +381,16 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 글자 카드 | Done | Title card · Lower third · Ending card (`media-scene/text-cards.ts`): 연결 글자 1~3줄을 한 번에 넣고 Undo 한 번에 되돌린다. 값이 없는 줄(비공개 작품의 주소)만 빠지고 알린다 |
 | 남은 것 | Human | 타임라인 클립 끝의 In/Out 길이 막대 · 타임라인 줄의 Add text 팝오버(슬라이스 A와 같은 `Timeline.tsx`라 이번엔 건드리지 않음) · Typewriter 캐럿 |
 
+## Media Lab Fine-tune 슬라이스 B · 미리보기에서 직접 조작 (2026-12-13) — 브랜치 `ft-direct` (Figma D13 FT-B01~B08 · BM01~BM04)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 고르기 | Done | 글자 · 로고 · 이미지 · 도형을 미리보기에서 눌러 고른다(겹치면 위 것, 같은 자리를 또 누르면 아래 것). 빈 곳을 누르면 장면, Esc는 한 단계 위 |
+| 손잡이 | Done | 모서리 = 글자 크기(16~200px) · 이미지는 비율 유지(Shift 자유) · 도형은 자유(Shift 비율), 변 = 글자 폭, 둥근 손잡이 = 회전(15° 붙기, Alt 자유). 잠긴 클립은 점선 + 자물쇠, 숨긴 줄은 점선 자리표시. 안전영역은 안내(Move inside)만 |
+| 회전 | Done | `Clip.rotationDeg?`(선택 필드, 판 그대로, 불러올 때 -180..180 정규화). 미리보기 CSS와 내보내기 캔버스가 `evaluate()`의 같은 값을 그린다. 패널 Place · Elements에 Rotation 행 |
+| 툴바 | Done | 고른 것 위의 떠 있는 툴바(글자 · 요소 · 장면) — 폰은 아래에 붙는다. 숫자는 `lib/media-direct-config.ts`(TBD) |
+| 남은 것 | Human | 요소 툴바의 Replace · 도형 Colour · 이미지 자르기, 폰의 두 손가락 제스처, 단축키 시트에 새 키 |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.

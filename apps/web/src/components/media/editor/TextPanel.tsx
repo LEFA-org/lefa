@@ -1,10 +1,11 @@
 // Media Lab v2 편집기 · Text 패널 (D4 MLE04). 글자 더하기(Title · Subtitle · Work info · Call to action · Caption) · 이 영상의 글자 목록 ·
 // 고른 글자의 Content(바인딩 · 직접 쓴 글) · Style(굵기 · 크기 · 색 · 정렬) · Place(자리 · X/Y · 줄 수 · 불투명도) · Time(나타나는 때 · 길이 · 페이드).
 // 모두 dispatch(op) — 되돌리기 한 단계 · 자동 저장. 글자는 evaluate()가 정하니 미리보기와 내보내기가 같다
-import { EyeOff, Heading1, Heading2, List, Lock, Megaphone, Trash2, Type, X } from 'lucide-react';
+import { EyeOff, Heading1, Heading2, List, Lock, Megaphone, RotateCcw, Trash2, Type, X } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Button, IconButton, NativeSelect, SegmentedControl, Switch, Textarea, useToast } from 'ultima-ds';
 import { TEXT_EDIT_CONFIG, TEXT_PLACES, TEXT_PRESET_IDS, type TextPlace, type TextPresetId } from '@api/lib/media-editor-text-config';
+import { DIRECT_CONFIG } from '@api/lib/media-direct-config';
 import { TEXT_CARDS, type TextCardId } from '@api/lib/media-text-style-config';
 import { addTextCard } from '@api/lib/media-scene/text-cards';
 import {
@@ -24,6 +25,7 @@ import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import { endingLineClip, endingLineOf } from '@api/lib/media-scene/closing-line';
 import { clock } from './time';
 import { AnimationGroup, BINDING_NAME, CardPicker, StyleGroup } from './TextStyleAnim';
+import { TEXT_PART_EVENT, takeTextPart, type TextPart } from './text-part-bus';
 import '@/styles/media-editor-text.css';
 
 const PRESET: Record<TextPresetId, { label: string; hint: string; icon: typeof Type }> = {
@@ -160,7 +162,7 @@ function reason(t: T, r: OpOutcome): string | null {
   return t(m[r.reason] ?? 'That change didn’t work. Try again.');
 }
 
-type Part = 'words' | 'style' | 'animation' | 'time';
+type Part = TextPart;
 const PART_LABEL: Record<Part, string> = { words: 'Words', style: 'Style', animation: 'Animation', time: 'Time' };
 function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWords, onFocused, bounds, compact, frame, seek }: {
   s: ProjectSnapshot; aspect: MediaAspect; clip: Clip; track: Track; run: (op: EditorOp, showId?: string) => boolean; t: T; onClose: () => void; focusWords: boolean; onFocused: () => void;
@@ -170,6 +172,19 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
   const [part, setPart] = useState<Part>('words');
   const showPart = (p: Part) => !compact || part === p;
   const words = useRef<HTMLTextAreaElement>(null);
+  // 미리보기 선택 툴바의 Edit · Style · Animation (슬라이스 B): 그 묶음으로 간다 — 폰은 그 칸을 열고, 컴퓨터는 그 자리로 스크롤 (Edit은 문구 칸에 초점)
+  useEffect(() => {
+    const go = (p: TextPart) => {
+      setPart(p);
+      requestAnimationFrame(() => {
+        if (p === 'words') { (words.current ?? document.getElementById(`txt-${c.id}-show`))?.focus(); return; }
+        document.getElementById(`txt-${c.id}-${p === 'animation' ? 'anim' : p}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    };
+    const first = takeTextPart(); if (first) go(first);
+    const on = (e: Event) => { const p = (e as CustomEvent<{ part: TextPart }>).detail?.part; if (p) { takeTextPart(); go(p); } };
+    addEventListener(TEXT_PART_EVENT, on); return () => removeEventListener(TEXT_PART_EVENT, on);
+  }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (focusWords && c.text?.binding === 'custom') { words.current?.focus(); onFocused(); } }, [focusWords]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = c.text ?? { binding: 'custom' as const, content: '' };
   const style: TextStyle = c.textStyle ?? { size: 48, weight: 700, color: '#ffffff', align: 'left' };
@@ -300,6 +315,11 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
             <NativeSelect id={id('lines')} value={String(Math.min(lines, MAX_LINES))} onChange={(e) => patch({ box: setTextLines(a, box, style.size, Number(e.currentTarget.value)) })}>
               {Array.from({ length: MAX_LINES }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
             </NativeSelect>
+          </Row>
+          <Row id={id('rotation')} label={t('Rotation')}>
+            <NumberField id={id('rotation')} value={c.rotationDeg ?? 0} min={DIRECT_CONFIG.rotation.min} max={DIRECT_CONFIG.rotation.max} unit="°" testId="text-rotation"
+              onCommit={(n) => patch({ rotationDeg: n === 0 ? undefined : n }, 'rotation')} />
+            <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} disabled={!c.rotationDeg} onClick={() => patch({ rotationDeg: undefined })} data-testid="text-rotation-reset">{t('Reset')}</Button>
           </Row>
           <Row id={id('opacity')} label={t('Opacity')}>
             <NumberField id={id('opacity')} value={Math.round(c.opacity * 100)} min={0} max={100} unit="%" onCommit={(n) => patch({ opacity: n / 100 }, 'opacity')} />

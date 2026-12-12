@@ -1,0 +1,72 @@
+/* Media Lab 편집기 · 미리보기에서 직접 조작 (슬라이스 B — FT-B01~B08 · BM01~BM04): 선택 상자 · 손잡이 · 가이드선 · 읽기값 · 안전영역 안내 · 선택 툴바.
+   손잡이는 8px로 보이지만 누르는 자리는 --touch(컴퓨터 32px · 폰 44px)다 — 단추 자체가 그 크기라 재어도 그렇다. 어두운 편집기 테마(--ed-*) 안에서 쓴다 */
+.lf-mle-sel-root { --touch: 32px; --accent: var(--ed-accent, #e5674f); z-index: 3; }
+.lf-mle-txt-handle[data-locked] { border-style: dashed; border-color: rgb(255 255 255 / .55); }
+.lf-mle-txt-handle[data-selected][data-locked] { border: 1.5px dashed rgb(255 255 255 / .8); }
+.lf-mle-txt-handle[data-selected] { border-color: transparent; } /* 고른 것의 테두리는 선택 상자(.lf-mle-sel)가 그린다 — 돌려도 손잡이와 같은 자리 */
+.lf-mle-txt-handle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* 선택 상자: 고른 것의 상자와 같은 자리 · 같은 각도 (손잡이는 그 안에 놓여 같이 돈다) */
+.lf-mle-sel { position: absolute; border: 1.5px solid var(--accent); box-sizing: border-box; pointer-events: none; z-index: 2; transform-origin: 50% 50%; }
+.lf-mle-sel[data-locked] { border: 1.5px dashed rgb(255 255 255 / .8); }
+.lf-mle-sel--ghost { border: 1.5px dashed rgb(255 255 255 / .6); z-index: 1; }
+.lf-mle-sel--hidden { border: 1.5px dashed rgb(255 255 255 / .6); }
+.lf-mle-sel__note { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px); display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 999px; background: rgb(0 0 0 / .7); color: #f2f2f2; font-size: 11px; white-space: nowrap; }
+.lf-mle-sel__lock { position: absolute; right: -8px; top: -8px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #161616; pointer-events: auto; }
+.lf-mle-sel__stem { position: absolute; left: 50%; top: calc(-1 * var(--gap, 28px)); width: 1px; height: var(--gap, 28px); background: var(--accent); pointer-events: none; }
+.lf-mle-sel__h { position: absolute; width: var(--touch); height: var(--touch); margin: calc(var(--touch) / -2) 0 0 calc(var(--touch) / -2); padding: 0; border: 0; background: transparent; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+.lf-mle-sel__h:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
+.lf-mle-sel__dot { display: block; width: 8px; height: 8px; background: #fff; border: 1.5px solid var(--accent); border-radius: 1px; box-sizing: content-box; margin: -1.5px; transition: transform .08s; }
+.lf-mle-sel__dot--side { width: 6px; height: 14px; border-radius: 3px; }
+.lf-mle-sel__h:hover .lf-mle-sel__dot, .lf-mle-sel__h:active .lf-mle-sel__dot { transform: scale(1.5); }
+.lf-mle-sel__h--nw { left: 0; top: 0; cursor: nwse-resize; } .lf-mle-sel__h--se { left: 100%; top: 100%; cursor: nwse-resize; }
+.lf-mle-sel__h--ne { left: 100%; top: 0; cursor: nesw-resize; } .lf-mle-sel__h--sw { left: 0; top: 100%; cursor: nesw-resize; }
+.lf-mle-sel__h--w { left: 0; top: 50%; cursor: ew-resize; } .lf-mle-sel__h--e { left: 100%; top: 50%; cursor: ew-resize; }
+/* 짧은 상자(높이 < 누르는 자리 2개)에서는 변 손잡이가 모서리 손잡이 위에 놓이므로 상자 밖으로 한 칸 비켜 서서 따로 눌린다 */
+.lf-mle-sel[data-short] .lf-mle-sel__h--e { left: calc(100% + var(--touch) / 2 + 2px); } .lf-mle-sel[data-short] .lf-mle-sel__h--w { left: calc(0px - var(--touch) / 2 - 2px); }
+/* 변 손잡이는 모서리 손잡이와 겹치지 않게 눌리는 세로 길이를 줄인다 (모서리가 DOM에서 뒤라 겹치면 모서리가 이긴다) */
+.lf-mle-sel__h--w, .lf-mle-sel__h--e { height: clamp(12px, calc(100% - var(--touch)), var(--touch)); margin-top: calc(clamp(12px, calc(100% - var(--touch)), var(--touch)) / -2); }
+.lf-mle-sel__h--rotate { left: 50%; top: calc(-1 * var(--gap, 28px)); cursor: grab; }
+.lf-mle-sel__turn { display: grid; place-items: center; width: var(--rotate, 24px); height: var(--rotate, 24px); border-radius: 50%; background: #fff; color: #161616; border: 1.5px solid var(--accent); box-sizing: border-box; }
+.lf-mle-sel-root[data-dragging] .lf-mle-sel__h--rotate { cursor: grabbing; }
+/* 끌기를 위한 손잡이 사이: 끄는 동안은 선택 상자만 보이고 툴바는 숨는다 */
+.lf-mle-sel-root[data-compact] .lf-mle-sel__dot { width: 10px; height: 10px; }
+
+/* 가이드선 (가운데 · 안전영역 · 가장자리) · 읽기값 · 안전영역 밖 */
+.lf-mle-sel-guide { position: absolute; pointer-events: none; background: #4da3ff; z-index: 4; }
+.lf-mle-sel-guide[data-axis='x'] { top: 0; bottom: 0; width: 1px; }
+.lf-mle-sel-guide[data-axis='y'] { left: 0; right: 0; height: 1px; }
+.lf-mle-sel-guide > span { position: absolute; padding: 1px 6px; border-radius: 4px; background: #4da3ff; color: #06223f; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.lf-mle-sel-guide[data-axis='x'] > span { top: 4px; left: 4px; } .lf-mle-sel-guide[data-axis='y'] > span { left: 4px; top: 4px; }
+.lf-mle-sel-readout { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 10px; border-radius: 8px; background: rgb(12 12 14 / .88); color: #f2f2f2; font-size: 12px; pointer-events: none; z-index: 6; white-space: nowrap; }
+.lf-mle-sel-readout b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-mle-sel-readout span { color: #cfcfd4; }
+.lf-mle-sel-readout[data-limited] { background: #fff; color: #161616; } .lf-mle-sel-readout[data-limited] span { color: #3d3d44; }
+.lf-mle-sel-tint { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.lf-mle-sel-tint > div { position: absolute; box-shadow: 0 0 0 9999px rgb(229 103 79 / .14); }
+.lf-mle-sel-note { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 10px; background: #1c1c1f; border: 1px solid #f3d9a0; color: #f3d9a0; font-size: 12px; pointer-events: auto; z-index: 5; width: max-content; max-width: 92%; }
+.lf-mle-sel-scene { position: absolute; inset: 0; border: 2px solid var(--accent); pointer-events: none; z-index: 1; }
+.lf-mle-sel-tbpos { position: absolute; transform: translateX(-50%); pointer-events: auto; z-index: 7; }
+
+/* 툴바 */
+.lf-mle-seltb { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.lf-mle-seltb__bar { display: inline-flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: #1c1c1f; border: 1px solid #2c2c31; box-shadow: 0 4px 14px rgb(0 0 0 / .45); }
+.lf-mle-seltb__name { max-width: 96px; padding: 0 8px; color: #cfcfd4; font-size: 12px; }
+.lf-mle-seltb__btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #f2f2f2; cursor: pointer; }
+.lf-mle-seltb__btn:hover:not(:disabled) { background: #2c2c31; }
+.lf-mle-seltb__btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.lf-mle-seltb__btn[aria-pressed='true'] { background: #2c2c31; }
+.lf-mle-seltb__btn[data-danger] { color: #ff8c7a; }
+.lf-mle-seltb__btn:disabled { opacity: .4; cursor: default; }
+.lf-mle-seltb__opacity { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: #1c1c1f; border: 1px solid #2c2c31; color: #f2f2f2; font-size: 12px; }
+.lf-mle-seltb__opacity input { width: 120px; }
+/* 폰: 아래에 붙는 툴바 (칸 76 × 56) + 선택 띠 */
+.lf-mle-seltb[data-variant='dock'] { position: sticky; bottom: 0; z-index: 20; align-items: stretch; gap: 0; background: #131316; border-top: 1px solid #2c2c31; padding-bottom: env(safe-area-inset-bottom); }
+.lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__bar { display: flex; justify-content: space-around; border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 4px 0; }
+.lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__name { display: none; }
+.lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__btn { width: 76px; min-width: 44px; height: 56px; flex-direction: column; gap: 2px; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+.lf-mle-seltb__strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 0; color: #f2f2f2; font-size: 14px; }
+.lf-mle-seltb__strip button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: #f2f2f2; font: inherit; cursor: pointer; }
+.lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__opacity { margin: 0 12px 6px; }
+.lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__opacity input { flex: 1; min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .lf-mle-sel__dot { transition: none; } }
