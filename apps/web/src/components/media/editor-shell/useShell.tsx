@@ -10,6 +10,7 @@ import { renameMediaProject, setMediaProjectMode } from '@/actions/media-project
 import { dismissHint } from '@/actions/settings';
 import { exportPanelHref } from '@/components/media/export/ExportPanel';
 import type { EditorOp, EditorPanelProps, OpOutcome, PanelTab } from '@/components/media/editor/panels';
+import { PANEL_TAB_EVENT } from '@/components/media/editor/text-part-bus';
 import type { RailDrawer } from '@/components/media/editor/Rail';
 import { useEditor } from '@/components/media/editor/useEditor';
 import { useTimelineUi } from '@/components/media/editor/timeline-actions';
@@ -297,6 +298,8 @@ export function useShell(d: ShellData) {
     if (selection?.kind === 'animation') setTab('model');
     else if (selection?.kind === 'clip') { const type = s.tracks.find((x) => x.id === selection.trackId)?.type; if (type === 'text' || type === 'audio') setTab(type); else if (type === 'overlay') setDrawer('elements'); }
   }, [selection]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 미리보기 선택 툴바의 Length · Transition이 Scene 탭을 연다 (슬라이스 B — editor/text-part-bus)
+  useEffect(() => { const on = (e: Event) => { const tab = (e as CustomEvent<{ tab: PanelTab }>).detail?.tab; if (tab) setTab(tab); }; addEventListener(PANEL_TAB_EVENT, on); return () => removeEventListener(PANEL_TAB_EVENT, on); }, []);
   // 고른 장면이 바뀌면 재생 헤드를 그 장면으로 (이미 그 안이면 그대로)
   const lastSel = useRef(sceneOf);
   useEffect(() => {

@@ -147,18 +147,28 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   c.drawImage(v.renderer.domElement, 0, 0, size.width, size.height);
 }
 
+/** 돌린 글자 · 요소 (OverlayState.rotationDeg — 슬라이스 B): 상자 가운데를 기준으로 시계 방향. 미리보기 CSS rotate()와 같은 기준 */
+function turnAboutCentre(c: Ctx, r: { x: number; y: number; w: number; h: number }, deg: number | undefined) {
+  if (!deg) return;
+  const x = r.x + r.w / 2, y = r.y + r.h / 2;
+  c.translate(x, y); c.rotate((deg * Math.PI) / 180); c.translate(-x, -y);
+}
+
 function paintOverlay(c: Ctx, size: Size, o: OverlayState, l: Loaded) {
   if (!o.box || o.opacity <= 0) return;
   const r = boxRect(o.box, size);
   c.save(); c.globalAlpha = Math.max(0, Math.min(1, o.opacity));
   if (o.kind === 'text' && o.text) {
     if (o.leader) paintLeader(c, size, o.leader, (o.textStyle ?? DEFAULT_TEXT_STYLE).color);
+    turnAboutCentre(c, r, o.rotationDeg);
     paintText(c, size, r, o);
   } else if (o.kind === 'image' && o.assetId) {
+    turnAboutCentre(c, r, o.rotationDeg);
     const img = l.images.get(o.assetId);
     // 로고 · 그림은 자르지 않고 상자 안에 다 보이게 (미리보기 object-fit: contain과 같다)
     if (img) { const q = containRect({ width: img.width, height: img.height }, r); c.drawImage(img, q.x, q.y, q.w, q.h); }
   } else if (o.kind === 'shape') {
+    turnAboutCentre(c, r, o.rotationDeg);
     c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath();
     if (o.shape === 'ellipse') c.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2); else c.rect(r.x, r.y, r.w, r.h);
     c.fill();

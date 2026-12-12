@@ -110,7 +110,9 @@ export default {
     expect(await panel.getByTestId('text-position').inputValue() === '', 'a dragged text should show “Where you put it”');
     // 끝까지 끌면 안전영역 밖으로도 간다 (슬라이스 TM — 안전영역은 안내일 뿐). 화면 밖으로 사라지지만 않는다 (상자 일부는 미리보기 안)
     const hb2 = await p.getByRole('button', { name: `Move text: ${phrase}` }).boundingBox();
-    await p.mouse.move(hb2.x + 5, hb2.y + 5); await p.mouse.down(); await p.mouse.move(hb2.x - 600, hb2.y - 900, { steps: 8 }); await p.mouse.up();
+    // 고른 글자는 모서리 · 가장자리에 손잡이(크기 · 폭 · 회전)가 있다 — 가운데를 잡아 끈다 (슬라이스 B)
+    const mid2 = { x: hb2.x + hb2.width / 2, y: hb2.y + hb2.height / 2 };
+    await p.mouse.move(mid2.x, mid2.y); await p.mouse.down(); await p.mouse.move(mid2.x - 600, mid2.y - 900, { steps: 8 }); await p.mouse.up();
     const safe = await p.locator('.lf-mle-preview__safe').boundingBox();
     const frame = await p.getByTestId('editor-preview').boundingBox();
     const hb3 = await p.getByRole('button', { name: `Move text: ${phrase}` }).boundingBox();

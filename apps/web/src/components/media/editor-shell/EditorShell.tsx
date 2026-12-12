@@ -35,6 +35,9 @@ import { ASPECTS, TemplatePhone, type TemplateSheet } from './template-parts';
 import { ModeSwitch, SaveBadge, TopBar } from './TopBar';
 import { ShellContext, useShell, type Shell, type ShellData } from './useShell';
 import { undoRemovedText } from './undo-removed';
+import { SelectionToolbar } from '../editor/SelectionToolbar';
+import { textName } from '../editor/TextPanel';
+import { OPEN_SETTINGS_EVENT } from '../editor/text-part-bus';
 import '@/styles/media-editor.css';
 import '@/styles/media-quick.css';
 import '@/styles/media-editor-scene.css';
@@ -199,7 +202,7 @@ function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
     </div>
   );
   const preview = <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel} onModelFailed={sh.onModelFailed}
-    {...(compact ? { maxHeightVh: 45 } : { edit: { selection: ed.selection, select: ed.select, dispatch } })} playing={play.playing} />;
+    {...(compact ? { maxHeightVh: 45, direct: { selection: ed.selection, select: ed.select, dispatch, report } } : { edit: { selection: ed.selection, select: ed.select, dispatch, report } })} playing={play.playing} />;
   if (compact) return <div className="lf-mle-card">{preview}{transport}</div>;
   return (
     <div className="lf-ed5-preview" data-mode="fine">
@@ -352,6 +355,8 @@ function FinePhone({ sh }: { sh: Shell }) {
           }} />
         </div>
       </section>
+      {/* 고른 것의 아래 툴바 (슬라이스 B — FT-BM01~BM03): 글자 · 요소 · 장면 */}
+      <PhoneSelectionBar sh={sh} />
       <div className="lf-mle-card lf-mle-note" role="note">
         <Monitor size={18} aria-hidden />
         <div className="lf-stack" style={{ gap: 4 }}>
@@ -367,6 +372,25 @@ function FinePhone({ sh }: { sh: Shell }) {
   );
 }
 
+/** 폰의 선택 띠 + 툴바: 고른 클립(글자 · 요소)이나 장면의 일을 아래에 붙여 둔다. 선택 띠의 Done은 장면으로 돌아간다 */
+function PhoneSelectionBar({ sh }: { sh: Shell }) {
+  const { t, s, ed, play, report, current, bounds } = sh;
+  const sel = ed.selection; if (!sel || (sel.kind !== 'clip' && sel.kind !== 'scene')) return null;
+  const tr = sel.kind === 'clip' ? s.tracks.find((x) => x.id === sel.trackId) : null; const c = tr?.clips.find((x) => x.id === sel.id) ?? null;
+  if (sel.kind === 'clip' && (!c || !tr || (tr.type !== 'text' && tr.type !== 'overlay'))) return null;
+  const name = sel.kind === 'scene' ? `${t(current.name)}` : c!.text ? textName(t, s, c!, bounds) : t(tr!.name || 'Element');
+  const type = sel.kind === 'scene' ? t('Scene') : tr!.type === 'text' ? t('Text clip') : t('Element');
+  return (
+    <div className="lf-mle-seltb" data-variant="dock" data-testid="phone-selection-bar">
+      <div className="lf-mle-seltb__strip">
+        <span className="lf-stack" style={{ gap: 0, minWidth: 0 }}><b className="lf-clamp1">{name}</b><span className="lf-caption">{type}</span></span>
+        {sel.kind === 'clip' && <button type="button" onClick={() => ed.select({ kind: 'scene', id: current.id })} data-testid="phone-selection-done">{t('Done')}</button>}
+      </div>
+      <SelectionToolbar snapshot={s} frame={play.frame} edit={{ selection: sel, select: ed.select, dispatch: ed.dispatch, report }} variant="dock" name={name} />
+    </div>
+  );
+}
+
 /** 휴대폰: 패널과 레일 항목을 아래 시트로 (Text · Audio · Camera · Model · Templates · Media · Elements). Esc · 바깥 누르기로 닫는다, 닫으면 연 버튼으로 초점을 돌린다 */
 const SHEET_TABS: PanelTab[] = ['text', 'audio', 'camera', 'model'];
 type PhoneExtra = 'templates' | 'media' | 'elements';
@@ -374,6 +398,8 @@ const PHONE_EXTRA: [PhoneExtra, string][] = [['templates', 'Templates'], ['media
 function PhoneSheet({ t, panel, extra }: { t: T; panel: Omit<EditorPanelProps, 'compact'>; extra: Record<PhoneExtra, (close: () => void) => ReactNode> }) {
   const [open, setOpen] = useState(false); const [tab, setTab] = useState<PanelTab | PhoneExtra>('text');
   const opener = useRef<HTMLButtonElement>(null); const sheet = useRef<HTMLDivElement>(null);
+  // 아래 툴바의 Edit · Style · Animation이 Text 탭을 연다 (text-part-bus)
+  useEffect(() => { const on = () => { setTab('text'); setOpen(true); }; addEventListener(OPEN_SETTINGS_EVENT, on); return () => removeEventListener(OPEN_SETTINGS_EVENT, on); }, []);
   useEffect(() => {
     if (!open) return;
     sheet.current?.querySelector<HTMLElement>('button, [href], select, input')?.focus();

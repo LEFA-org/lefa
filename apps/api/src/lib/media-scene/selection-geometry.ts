@@ -1,0 +1,149 @@
+// 미리보기에서 직접 조작하는 기하 (슬라이스 B — FT-B01~B08): 돌린 상자의 모서리 · 손잡이 자리, 누른 곳 찾기(겹침 고르기), 모서리 · 변으로 크기 조절(비율 · 최소 · 최대),
+// 회전 각도 붙기, 가운데 · 안전영역 · 가장자리 붙기, 키보드 한 걸음. 순수 · 잎 모듈 — 미리보기의 손잡이(E/SelectionLayer)와 단위 테스트가 같이 쓴다.
+// 좌표는 미리보기 상자 안의 px (왼쪽 위가 0, 아래 · 오른쪽이 +), 각도는 도 · 시계 방향, 0° = 위. 상자(Box)는 출력 화면 기준 0..1
+import { DIRECT_CONFIG } from '../media-direct-config';
+import type { Box } from './schema';
+import { normalizeDeg } from './schema';
+
+export type Pt = { x: number; y: number };
+export type Dim = { width: number; height: number };
+export type Corner = 'nw' | 'ne' | 'se' | 'sw';
+export type Side = 'e' | 'w';
+export type HandleId = Corner | Side | 'rotate';
+const DEG = Math.PI / 180;
+
+export const rotatePoint = (p: Pt, c: Pt, deg: number): Pt => {
+  const a = deg * DEG; const cos = Math.cos(a), sin = Math.sin(a); const dx = p.x - c.x, dy = p.y - c.y;
+  return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
+};
+/** 상자 → px 가운데 · 폭 · 높이 */
+export const boxPx = (b: Box, d: Dim) => ({ cx: (b.x + b.w / 2) * d.width, cy: (b.y + b.h / 2) * d.height, w: b.w * d.width, h: b.h * d.height });
+/** 가운데 · 폭 · 높이(px) → 상자 */
+export const boxFromPx = (cx: number, cy: number, w: number, h: number, d: Dim): Box => ({ x: (cx - w / 2) / d.width, y: (cy - h / 2) / d.height, w: w / d.width, h: h / d.height });
+
+const SIGN: Record<Corner, [number, number]> = { nw: [-1, -1], ne: [1, -1], se: [1, 1], sw: [-1, 1] };
+const OPPOSITE: Record<Corner, Corner> = { nw: 'se', ne: 'sw', se: 'nw', sw: 'ne' };
+
+/** 손잡이들의 자리 (돌린 뒤의 px): 모서리 넷 · 변 가운데(오른쪽 · 왼쪽) · 회전 손잡이(위 변 가운데에서 gap만큼 위) */
+export function handlePoints(box: Box, d: Dim, rotationDeg = 0, rotateGap: number = DIRECT_CONFIG.handle.rotateGapPx): Record<HandleId, Pt> {
+  const { cx, cy, w, h } = boxPx(box, d); const c = { x: cx, y: cy };
+  const at = (dx: number, dy: number) => rotatePoint({ x: cx + dx, y: cy + dy }, c, rotationDeg);
+  return { nw: at(-w / 2, -h / 2), ne: at(w / 2, -h / 2), se: at(w / 2, h / 2), sw: at(-w / 2, h / 2), e: at(w / 2, 0), w: at(-w / 2, 0), rotate: at(0, -h / 2 - rotateGap) };
+}
+
+/** 점이 돌린 상자 안인가 (상자를 거꾸로 돌려 맞춘다). pad = 누르는 자리를 넓히는 px */
+export function hitBox(p: Pt, box: Box, d: Dim, rotationDeg = 0, pad = 0): boolean {
+  const { cx, cy, w, h } = boxPx(box, d); const q = rotatePoint(p, { x: cx, y: cy }, -rotationDeg);
+  return Math.abs(q.x - cx) <= w / 2 + pad && Math.abs(q.y - cy) <= h / 2 + pad;
+}
+
+export type Pickable = { id: string; box: Box; rotationDeg?: number; z: number };
+/**
+ * 누른 곳의 클립: 위에 있는 것(z가 큰 것)이 먼저. 이미 고른 것이 그 자리에 있으면 그것을 먼저 (끌기 — 고른 것을 그대로 끌 수 있게).
+ * cycle = true면(같은 자리를 다시 누를 때) 고른 것 바로 아래 것 (맨 아래면 맨 위로 돌아간다). 없으면 null (빈 곳 → 장면)
+ */
+export function pickAt(p: Pt, items: readonly Pickable[], d: Dim, o: { current?: string | null; cycle?: boolean; pad?: number } = {}): string | null {
+  const under = [...items].filter((i) => hitBox(p, i.box, d, i.rotationDeg ?? 0, o.pad ?? 0)).sort((a, b) => b.z - a.z);
+  if (!under.length) return null;
+  const cur = o.current ? under.findIndex((i) => i.id === o.current) : -1;
+  if (o.cycle && DIRECT_CONFIG.cycleOverlaps && cur >= 0 && under.length > 1) return under[(cur + 1) % under.length]!.id;
+  return (cur >= 0 ? under[cur] : under[0])!.id;
+}
+
+export type Limited = 'min' | 'max' | null;
+export type Limits = { minW: number; maxW: number; minH: number; maxH: number };
+/** 모서리 · 변을 끈 결과: 새 상자와 한도에 걸렸는지 (읽기값이 이유를 말한다 — 에러 상자 없음) */
+export type Resized = { box: Box; limited: Limited; scale: number };
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** 반대쪽 모서리(anchor)를 세계 좌표에 고정하고 새 폭 · 높이로 놓은 상자 */
+function placeFromCorner(box: Box, d: Dim, rot: number, corner: Corner, w2: number, h2: number): Box {
+  const { cx, cy, w, h } = boxPx(box, d); const c = { x: cx, y: cy }; const [sx, sy] = SIGN[corner]; const op = SIGN[OPPOSITE[corner]];
+  const anchor = rotatePoint({ x: cx + (op[0] * w) / 2, y: cy + (op[1] * h) / 2 }, c, rot);
+  // 새 가운데: anchor에서 (돌린) 상자 안쪽 방향으로 폭 · 높이의 절반씩
+  const center = rotatePoint({ x: anchor.x + (sx * w2) / 2, y: anchor.y + (sy * h2) / 2 }, anchor, rot);
+  return boxFromPx(center.x, center.y, w2, h2, d);
+}
+/** 모서리 손잡이를 pointer(px)까지 끈다. keepRatio면 비율 그대로(더 많이 늘어난 쪽을 따른다). 한도(Limits)에서 멈추고 그것을 알린다 */
+export function resizeCorner(o: { box: Box; d: Dim; rotationDeg?: number; corner: Corner; pointer: Pt; keepRatio: boolean; limits: Limits }): Resized {
+  const rot = o.rotationDeg ?? 0; const { cx, cy, w, h } = boxPx(o.box, o.d); const c = { x: cx, y: cy };
+  const [sx, sy] = SIGN[o.corner]; const op = SIGN[OPPOSITE[o.corner]];
+  const anchor = rotatePoint({ x: cx + (op[0] * w) / 2, y: cy + (op[1] * h) / 2 }, c, rot);
+  const v = rotatePoint(o.pointer, anchor, -rot); // anchor에서 본 (상자 방향) 끌린 자리
+  const wantW = Math.max(1, sx * (v.x - anchor.x)), wantH = Math.max(1, sy * (v.y - anchor.y));
+  const L = o.limits; let w2: number, h2: number; let limited: Limited = null;
+  if (o.keepRatio) {
+    let k = Math.max(wantW / w, wantH / h);
+    const lo = Math.max(L.minW / w, L.minH / h), hi = Math.min(L.maxW / w, L.maxH / h);
+    if (k < lo) { k = lo; limited = 'min'; } else if (k > hi) { k = hi; limited = 'max'; }
+    w2 = w * k; h2 = h * k;
+  } else {
+    w2 = clamp(wantW, L.minW, L.maxW); h2 = clamp(wantH, L.minH, L.maxH);
+    limited = wantW < L.minW || wantH < L.minH ? 'min' : wantW > L.maxW || wantH > L.maxH ? 'max' : null;
+  }
+  return { box: placeFromCorner(o.box, o.d, rot, o.corner, w2, h2), limited, scale: w2 / w };
+}
+/** 비율 그대로 k배 (k는 이미 한도 안): 키보드 · 글자 크기를 정수 px로 맞춘 뒤 */
+export function scaleFromCorner(box: Box, d: Dim, rot: number, corner: Corner, k: number): Box {
+  const { w, h } = boxPx(box, d); return placeFromCorner(box, d, rot, corner, w * k, h * k);
+}
+
+/** 변 손잡이(오른쪽 · 왼쪽)로 폭만 바꾼다 (글자: 줄바꿈이 달라진다). 반대쪽 변이 그대로 */
+export function resizeSide(o: { box: Box; d: Dim; rotationDeg?: number; side: Side; pointer: Pt; minW: number; maxW: number }): Resized {
+  const rot = o.rotationDeg ?? 0; const { cx, cy, w, h } = boxPx(o.box, o.d); const c = { x: cx, y: cy }; const s = o.side === 'e' ? 1 : -1;
+  const anchor = rotatePoint({ x: cx - (s * w) / 2, y: cy }, c, rot);
+  const v = rotatePoint(o.pointer, anchor, -rot);
+  const want = Math.max(1, s * (v.x - anchor.x)); const w2 = clamp(want, o.minW, o.maxW);
+  const center = rotatePoint({ x: anchor.x + (s * w2) / 2, y: anchor.y }, anchor, rot);
+  return { box: boxFromPx(center.x, center.y, w2, h, o.d), limited: want < o.minW ? 'min' : want > o.maxW ? 'max' : null, scale: w2 / w };
+}
+
+/** 가운데에서 pointer를 향한 각도 (도, 0 = 위, 시계 방향) */
+export const angleFromPointer = (center: Pt, p: Pt): number => normalizeDeg((Math.atan2(p.x - center.x, -(p.y - center.y)) * 180) / Math.PI);
+/** step도 단위로 붙는다 (free면 그대로 — Alt). 0° 부근은 늘 0으로 붙는다 */
+export function snapAngle(deg: number, step: number = DIRECT_CONFIG.rotation.snapDeg, free = false): { deg: number; snapped: boolean } {
+  const n = normalizeDeg(deg);
+  if (free || step <= 0) return { deg: Math.round(n * 10) / 10, snapped: false };
+  const r = normalizeDeg(Math.round(n / step) * step);
+  return { deg: r === 0 ? 0 : r, snapped: true };
+}
+/** 키보드 한 걸음 (dir = ±1) — [ ] 는 1°, Shift는 15° */
+export const stepRotation = (deg: number, dir: 1 | -1, big: boolean): number => {
+  const k = big ? DIRECT_CONFIG.rotation.keyBigDeg : DIRECT_CONFIG.rotation.keyDeg;
+  return normalizeDeg(Math.round((deg + dir * k) / k) * k);
+};
+
+export type GuideLabel = 'Centre' | 'Safe zone' | 'Edge';
+export type Guide = { axis: 'x' | 'y'; at: number; label: GuideLabel };
+/**
+ * 옮기는 상자를 가운데선 · 안전영역선 · 화면 가장자리에 붙인다 (tolPx 안에서, 가장 가까운 것 하나씩 — 가로 · 세로 따로). enabled = false면(Ctrl · ⌘) 그대로.
+ * 상자의 왼쪽 · 가운데 · 오른쪽(위 · 가운데 · 아래)이 대상선에 닿는다. 돌린 상자는 돌리기 전 상자로 본다
+ */
+export function snapMove(box: Box, d: Dim, safe: Box, o: { tolPx?: number; enabled?: boolean } = {}): { box: Box; guides: Guide[] } {
+  if (o.enabled === false) return { box, guides: [] };
+  const tol = o.tolPx ?? DIRECT_CONFIG.snapPx;
+  const targets = (axis: 'x' | 'y'): { at: number; label: GuideLabel }[] => {
+    const s = axis === 'x' ? { a: safe.x, b: safe.x + safe.w } : { a: safe.y, b: safe.y + safe.h };
+    return [{ at: 0.5, label: 'Centre' }, { at: s.a, label: 'Safe zone' }, { at: s.b, label: 'Safe zone' }, { at: 0, label: 'Edge' }, { at: 1, label: 'Edge' }];
+  };
+  const one = (axis: 'x' | 'y'): { shift: number; guide: Guide | null } => {
+    const size = axis === 'x' ? d.width : d.height; const start = axis === 'x' ? box.x : box.y; const len = axis === 'x' ? box.w : box.h;
+    let best: { shift: number; guide: Guide } | null = null;
+    for (const mine of [start, start + len / 2, start + len]) for (const t of targets(axis)) {
+      const delta = t.at - mine;
+      if (Math.abs(delta) * size <= tol && (!best || Math.abs(delta) < Math.abs(best.shift))) best = { shift: delta, guide: { axis, at: t.at, label: t.label } };
+    }
+    return best ?? { shift: 0, guide: null };
+  };
+  const x = one('x'), y = one('y');
+  return { box: { ...box, x: box.x + x.shift, y: box.y + y.shift }, guides: [x.guide, y.guide].filter((g): g is Guide => !!g) };
+}
+
+/** 모서리 크기 조절의 한도를 클립 종류별로: 글자는 크기(px) 한도를 비율로, 요소는 짧은 변 비율을 px로 */
+export function textLimits(box: Box, d: Dim, size: number, minSize: number, maxSize: number): Limits {
+  const { w, h } = boxPx(box, d); const lo = minSize / size, hi = maxSize / size;
+  return { minW: w * lo, maxW: w * hi, minH: h * lo, maxH: h * hi };
+}
+export function elementLimits(d: Dim, min: number = DIRECT_CONFIG.element.min, max: number = DIRECT_CONFIG.element.max): Limits {
+  const short = Math.min(d.width, d.height); return { minW: min * short, maxW: max * short, minH: min * short, maxH: max * short };
+}
