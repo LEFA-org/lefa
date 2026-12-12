@@ -14,7 +14,8 @@ import { QualityButton } from '@/components/media/editor/QualityButton';
 import { MediaDrawer, TemplatesDrawer } from '@/components/media/editor/Rail';
 import { SceneViewContext, type SceneView } from '@/components/media/editor/ScenePanel';
 import { clock } from '@/components/media/editor/time';
-import { selectionActions } from '@/components/media/editor/Timeline';
+import { matchShortcut, isTypingTarget } from '@/components/media/editor/shortcuts';
+import { selectionActions, useTimelineActions, zoomBy } from '@/components/media/editor/timeline-actions';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
 import { CameraEditor, CameraPhoneBar, CameraStage, CameraTools } from '@/components/media/quick/CameraView';
 import type { T } from '@/lib/i18n';
@@ -56,28 +57,44 @@ export function EditorShell({ d }: { d: ShellData }) {
   // 썸네일(갤러리 카드 · 장면 띠)의 화면 밖 모델 뷰어는 편집기를 떠날 때 닫는다 — WebGL 컨텍스트가 쌓이지 않게. 그린 그림(캐시)은 남는다
   useEffect(() => () => { void releaseThumbModels(); }, []);
 
-  // 키보드: ⌘Z · ⇧⌘Z/⌘Y · Space · ←/→ (Shift = 1초) · Home/End. Fine-tune에서만 S(나누기) · Delete · ⌘D. 글자를 쓰는 중이거나 대화상자가 열려 있으면 하지 않는다
+  // 키보드: 정의는 editor/shortcuts의 표 하나 (도움말 시트도 그 표). ⌘Z · ⇧⌘Z/⌘Y · Space · ←/→ (Shift = 1초) · Home/End는 두 모드 모두,
+  // Fine-tune에서만 S(나누기) · Q/W(앞/뒤 자르기) · Delete · ⇧Delete(리플 삭제) · ⌘D · ⌘C/⌘V · M(마커) · N(스냅) · +/-(확대) · ?(도움말). 글자를 쓰는 중이거나 대화상자가 열려 있으면 하지 않는다
+  const fine = mode === 'fine' && !phone;
+  const acts = useTimelineActions({ snapshot: s, selection: ed.selection, frame: play.frame, dispatch: ed.dispatch, select: ed.select, report, seek: play.seek, undo: ed.undo, ui: sh.tl });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
-      const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
-      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) ed.redo(); else ed.undo(); return; }
-      if (mod && k === 'y') { e.preventDefault(); ed.redo(); return; }
-      const act = selectionActions({ snapshot: s, selection: ed.selection, frame: play.frame, dispatch: ed.dispatch, select: ed.select, report });
-      if (mod && k === 'd' && mode === 'fine') { e.preventDefault(); act.duplicate(); return; }
-      if (mod || e.altKey) return;
-      if (k === ' ' && !el?.closest('button, a, [role="option"], [role="tab"], [role="radio"]')) { e.preventDefault(); play.toggle(); }
-      else if (k === 'arrowleft' || k === 'arrowright') {
-        if (el?.closest('[role="option"], [role="tab"], [role="slider"], [role="radio"], [role="radiogroup"], input')) return;
-        e.preventDefault(); play.seek(play.frame + (k === 'arrowright' ? 1 : -1) * (e.shiftKey ? s.fps : EDITOR_CONFIG.nudgeFrames));
-      } else if (k === 'home') { e.preventDefault(); play.seek(0); }
-      else if (k === 'end') { e.preventDefault(); play.seek(s.durationFrames - 1); }
-      else if (mode === 'fine' && k === 's' && !phone) { e.preventDefault(); act.split(); }
-      else if (mode === 'fine' && (k === 'delete' || k === 'backspace')) { e.preventDefault(); act.remove(); }
+      if (isTypingTarget(el)) return;
+      const id = matchShortcut(e); if (!id) return;
+      const k = e.key.toLowerCase();
+      switch (id) {
+        case 'undo': e.preventDefault(); ed.undo(); return;
+        case 'redo': e.preventDefault(); ed.redo(); return;
+        case 'play': if (!el?.closest('button, a, [role="option"], [role="tab"], [role="radio"]')) { e.preventDefault(); play.toggle(); } return;
+        case 'frame-step': case 'second-step':
+          if (el?.closest('[role="option"], [role="tab"], [role="slider"], [role="radio"], [role="radiogroup"], input')) return;
+          e.preventDefault(); play.seek(play.frame + (k === 'arrowright' ? 1 : -1) * (e.shiftKey ? s.fps : EDITOR_CONFIG.nudgeFrames)); return;
+        case 'jump': e.preventDefault(); play.seek(k === 'home' ? 0 : s.durationFrames - 1); return;
+      }
+      if (!fine && !(mode === 'fine' && id === 'duplicate')) return;
+      switch (id) {
+        case 'duplicate': e.preventDefault(); acts.duplicate(); return;
+        case 'split': e.preventDefault(); acts.split(); return;
+        case 'cut-before': e.preventDefault(); acts.cut('before'); return;
+        case 'cut-after': e.preventDefault(); acts.cut('after'); return;
+        case 'delete': e.preventDefault(); acts.remove(); return;
+        case 'ripple': e.preventDefault(); if (acts.selClip) acts.ripple(); else acts.remove(); return;
+        case 'copy': if (acts.selClip && !window.getSelection()?.toString()) { e.preventDefault(); acts.copy(); } return;
+        case 'paste': if (sh.tl.copiedRef.current) { e.preventDefault(); acts.paste(); } return;
+        case 'marker': e.preventDefault(); acts.addMarker(); return;
+        case 'snap': e.preventDefault(); sh.tl.setSnap((v) => !v); return;
+        case 'zoom-in': e.preventDefault(); zoomBy(sh.setPps, 1.5); return;
+        case 'zoom-out': e.preventDefault(); zoomBy(sh.setPps, 1 / 1.5); return;
+        case 'help': e.preventDefault(); sh.tl.setHelpOpen(true); return;
+      }
     };
     addEventListener('keydown', onKey); return () => removeEventListener('keydown', onKey);
-  }, [ed, s, play, report, phone, mode]);
+  }, [ed, s, play, report, phone, mode, fine, acts, sh]);
 
   const sceneView: SceneView = {
     safeZoneOn: sh.safeAll, safeZone: (id) => sh.safeAll && !sh.safeOff.has(id),

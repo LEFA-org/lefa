@@ -124,6 +124,11 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
       hr.current = next; setH(next);
       if (r.created && (op.type === 'add-scene' || op.type === 'duplicate-scene')) setSelection({ kind: 'scene', id: r.created });
       if (r.created && op.type === 'split-clip') setSelection((s) => (s?.kind === 'clip' ? { ...s, id: r.created! } : s));
+      // 복제 · 붙여넣기: 새 클립을 고른다 (놓인 줄은 결과 스냅샷에서 찾는다)
+      if (r.created && (op.type === 'duplicate-clip' || op.type === 'paste-clip' || op.type === 'hide-clip')) {
+        const trackId = r.snapshot.tracks.find((t) => t.clips.some((c) => c.id === r.created))?.id;
+        if (trackId) setSelection({ kind: 'clip', id: r.created, trackId });
+      }
     }
     return r;
   }, []);

@@ -7,7 +7,7 @@ import {
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
 } from './schema';
 
-export type OpError = 'not-found' | 'locked' | 'overlap' | 'too-short' | 'too-long' | 'out-of-range' | 'clips-past-end' | 'last-scene';
+export type OpError = 'not-found' | 'locked' | 'overlap' | 'too-short' | 'too-long' | 'out-of-range' | 'clips-past-end' | 'last-scene' | 'marker-limit' | 'no-room' | 'asset-gone';
 export type OpResult = { ok: true; snapshot: ProjectSnapshot } | { ok: false; reason: OpError; ids?: string[] };
 const fail = (reason: OpError, ids?: string[]): OpResult => ({ ok: false, reason, ...(ids ? { ids } : {}) });
 
@@ -65,7 +65,7 @@ export function emptySnapshot(o: { aspect: MediaAspect; fps?: number; seconds?: 
 }
 
 // ── 장면 ──
-/** 전체 길이가 바뀐 뒤: 끝을 넘는 클립은 끝에 맞춰 자르고, 끝 이후에 시작하는 클립이 있으면 거절 */
+/** 전체 길이가 바뀐 뒤: 끝을 넘는 클립은 끝에 맞춰 자르고, 끝 이후에 시작하는 클립이 있으면 거절. 끝 밖의 마커는 버린다 */
 function fitClips(s: ProjectSnapshot): OpResult {
   const past = s.tracks.flatMap((t) => t.clips.filter((c) => c.startFrame >= s.durationFrames).map((c) => c.id));
   if (past.length) return fail('clips-past-end', past);
@@ -77,7 +77,8 @@ function fitClips(s: ProjectSnapshot): OpResult {
       return { ...c, durationFrames: d, outFrame: c.inFrame + d, fadeOutFrames: Math.min(c.fadeOutFrames, d) };
     }),
   }));
-  return { ok: true, snapshot: { ...s, tracks } };
+  const markers = s.markers?.filter((m) => m.frame < s.durationFrames);
+  return { ok: true, snapshot: { ...s, tracks, ...(markers && markers.length !== s.markers!.length ? { markers } : {}) } };
 }
 function withScenes(s: ProjectSnapshot, scenes: Scene[]): OpResult {
   const next = layoutScenes({ ...s, scenes });

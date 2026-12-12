@@ -15,6 +15,8 @@ export const EDITOR_CONFIG = {
   lengthChoices: [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20] as readonly number[],
   /** 화살표 키로 재생 헤드를 옮기는 칸 (Shift = 1초) */
   nudgeFrames: 1,
+  /** 타임라인 (슬라이스 A): 줄 머리 너비 (px — 이름 + 잠금 · 숨김 단추 둘이 들어가려면 112보다 넓어야 한다). TBD · 잠긴 클립을 끌었을 때 안내가 떠 있는 시간 (ms) */
+  timeline: { headWidth: 192, lockHintMs: 2_500 },
 } as const;
 
 // 편집기 D5 썸네일 (web lib/media/thumbs): 템플릿 갤러리 · 장면 띠의 작은 정지 그림

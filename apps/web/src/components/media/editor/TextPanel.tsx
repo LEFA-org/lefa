@@ -1,17 +1,18 @@
 // Media Lab v2 편집기 · Text 패널 (D4 MLE04). 글자 더하기(Title · Subtitle · Work info · Call to action · Caption) · 이 영상의 글자 목록 ·
 // 고른 글자의 Content(바인딩 · 직접 쓴 글) · Style(굵기 · 크기 · 색 · 정렬) · Place(자리 · X/Y · 줄 수 · 불투명도) · Time(나타나는 때 · 길이 · 페이드).
 // 모두 dispatch(op) — 되돌리기 한 단계 · 자동 저장. 글자는 evaluate()가 정하니 미리보기와 내보내기가 같다
-import { Heading1, Heading2, List, Megaphone, Trash2, Type, X } from 'lucide-react';
+import { EyeOff, Heading1, Heading2, List, Lock, Megaphone, Trash2, Type, X } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Button, IconButton, NativeSelect, SegmentedControl, Textarea, useToast } from 'ultima-ds';
+import { Button, IconButton, NativeSelect, SegmentedControl, Switch, Textarea, useToast } from 'ultima-ds';
 import { TEXT_EDIT_CONFIG, TEXT_PLACES, TEXT_PRESET_IDS, type TextPlace, type TextPresetId } from '@api/lib/media-editor-text-config';
 import { TEXT_CARDS, type TextCardId } from '@api/lib/media-text-style-config';
 import { addTextCard } from '@api/lib/media-scene/text-cards';
 import {
-  availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, type Bounds, type Clip, type MediaAspect, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
+  availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, updateClip, type Bounds, type Clip, type MediaAspect, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
 } from '@api/lib/media-scene';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { placeText } from '@api/lib/media-scene/text-move';
+import { setTrackFlags } from '@api/lib/media-scene/timeline-ops';
 import { addTextPreset, boxLines, boxPlace, moveTextBox, placeBox, resizeTextBox, setTextLines, textLinesNeeded } from '@api/lib/media-scene/text-edit';
 import { aspectBoxOf } from '@api/lib/media-scene/reflow';
 import { useT, type T } from '@/lib/i18n';
@@ -182,6 +183,13 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
   const editWork = (op: (x: ProjectSnapshot) => OpResult, key?: string) => { const r = op(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot, ...(key ? { coalesceKey: `text:${key}` } : {}) }, c.id); };
   const locked = track.locked || c.locked;
   const id = (k: string) => `txt-${c.id}-${k}`;
+  /** 줄 잠금과 클립 잠금을 한 번에 풀기 (되돌리기 한 단계) */
+  const unlock = () => {
+    const a = track.locked ? setTrackFlags(s, track.id, { locked: false }) : { ok: true as const, snapshot: s };
+    const b = a.ok && c.locked ? updateClip(a.snapshot, c.id, { locked: false }) : a;
+    if (b.ok) run({ type: 'replace', snapshot: b.snapshot });
+  };
+  const hide = (hidden: boolean) => run({ type: 'set-track', trackId: track.id, patch: { hidden } });
   const k = (f: string) => ({ coalesceKey: `text:${c.id}:${f}` });
   const patch = (p: Partial<Clip>, f?: string) => run({ type: 'update-clip', clipId: c.id, patch: p, ...(f ? k(f) : {}) });
   const place = boxPlace(a, box);
@@ -204,7 +212,33 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         <IconButton size="sm" variant="ghost" aria-label={t('Delete this text')} icon={<Trash2 size={16} />} disabled={locked} onClick={() => run({ type: 'remove-clip', clipId: c.id })} data-testid="text-delete" />
         <IconButton size="sm" variant="ghost" aria-label={t('Done with this text')} icon={<X size={16} />} onClick={onClose} />
       </div>
-      {locked && <p className="lf-caption" style={{ margin: 0 }}>{t('This text is locked. Unlock it on the timeline to change it.')}</p>}
+      {compact && (
+        // 폰엔 타임라인이 없어서 잠금 · 숨김이 시트 맨 위 스위치 (FT-AM01). 숨김은 이 글자의 줄 전체
+        <div className="lf-ftl-phone-switches" data-testid="text-phone-switches">
+          <div className="lf-ftl-phone-switch">
+            <span><b id={id('show-sw')}>{t('Show in the video')}</b><span id={id('show-sw-d')} className="lf-caption">{t('Off hides this text from the preview and the export.')}</span></span>
+            <Switch aria-label={t('Show in the video')} aria-describedby={id('show-sw-d')} checked={!track.hidden} data-testid="text-show-switch" onChange={(e) => (e.currentTarget.checked ? hide(false) : run({ type: 'hide-clip', clipId: c.id, hidden: true }))} />
+          </div>
+          <div className="lf-ftl-phone-switch">
+            <span><b>{t('Lock this text')}</b><span id={id('lock-sw-d')} className="lf-caption">{t('Stops moves and edits. Copy still works.')}</span></span>
+            <Switch aria-label={t('Lock this text')} aria-describedby={id('lock-sw-d')} checked={locked} data-testid="text-lock-switch" onChange={(e) => (e.currentTarget.checked ? run({ type: 'update-clip', clipId: c.id, patch: { locked: true } }) : unlock())} />
+          </div>
+        </div>
+      )}
+      {locked && !compact && (
+        <div className="lf-ftl-note" data-testid="text-locked-note">
+          <Lock size={18} aria-hidden />
+          <span><b>{t('This text is locked.')}</b><span className="lf-caption">{t('Unlock it to move or change it.')}</span></span>
+          <Button size="sm" variant="secondary" onClick={unlock} data-testid="text-unlock">{t('Unlock')}</Button>
+        </div>
+      )}
+      {track.hidden && !compact && (
+        <div className="lf-ftl-note" data-testid="text-hidden-note">
+          <EyeOff size={18} aria-hidden />
+          <span><b>{t('This track is hidden.')}</b><span className="lf-caption">{t('It doesn’t show in the preview or the export.')}</span></span>
+          <Button size="sm" variant="secondary" onClick={() => hide(false)} data-testid="text-show">{t('Show again')}</Button>
+        </div>
+      )}
       {compact && (
         <SegmentedControl<Part> aria-label={t('Text settings')} size="md" fullWidth value={part} onValueChange={setPart} data-testid="text-parts"
           options={(['words', 'style', 'animation', 'time'] as const).map((v) => ({ value: v, label: t(PART_LABEL[v]) }))} />

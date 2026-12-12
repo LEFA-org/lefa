@@ -93,6 +93,8 @@ import { mediaTplMerge as jaTplMerge } from '../../web/src/i18n/ja/media-tplmerg
 import { mediaTour2 as koTour2 } from '../../web/src/i18n/ko/media-tour2';
 import { mediaTour2 as jaTour2 } from '../../web/src/i18n/ja/media-tour2';
 import { mediaLink as koLink } from '../../web/src/i18n/ko/media-link';
+import { mediaFtTimeline as koFtTimeline } from '../../web/src/i18n/ko/media-ft-timeline';
+import { mediaFtTimeline as jaFtTimeline } from '../../web/src/i18n/ja/media-ft-timeline';
 import { mediaLink as jaLink } from '../../web/src/i18n/ja/media-link';
 import { mediaTextStyle as koTextStyle } from '../../web/src/i18n/ko/media-text-style';
 import { mediaTextStyle as jaTextStyle } from '../../web/src/i18n/ja/media-text-style';
@@ -116,7 +118,7 @@ describe('Media Lab catalogs', () => {
 
   // 영어 문장이 키라, 새 파일이 다른 화면(Studio 등)의 키를 다른 값으로 덮어쓰면 그 화면의 문구가 조용히 바뀐다 ("Needs a look" · "{n} of {total}" 사고).
   // 이번 라운드의 새 Media 카탈로그 8개를 다른 모든 카탈로그(8개끼리 포함)와 견준다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
-  const ROUND_FILES = ['media-camera', 'media-cameraview', 'media-conform', 'media-flow', 'media-framing', 'media-link', 'media-perf', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words'];
+  const ROUND_FILES = ['media-camera', 'media-cameraview', 'media-conform', 'media-flow', 'media-framing', 'media-ft-timeline', 'media-link', 'media-perf', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words'];
   it('the new Media Lab files do not override a key from another catalog with a different value', async () => {
     for (const lang of ['ko', 'ja'] as const) {
       const dir = resolve(__dirname, `../../web/src/i18n/${lang}`);

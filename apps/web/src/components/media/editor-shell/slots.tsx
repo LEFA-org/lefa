@@ -165,7 +165,7 @@ export function Inspector({ sh }: SlotProps) {
 
 /** 가운데 아래: 타임라인 (2단계: 다섯 줄 이하의 새 타임라인). 지금은 예전 타임라인 그대로 — 확대는 껍데기가 가진다 */
 export function FineTuneTimeline({ sh }: SlotProps) {
-  const { s, p, ed, play, report, bounds, pps, setPps } = sh;
+  const { s, p, ed, play, report, bounds, pps, setPps, tl } = sh;
   return <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} modelBounds={bounds}
-    beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} zoomState={{ pps, setPps }} />;
+    beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} zoomState={{ pps, setPps }} tl={tl} undo={ed.undo} />;
 }

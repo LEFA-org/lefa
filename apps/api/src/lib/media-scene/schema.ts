@@ -28,6 +28,12 @@ export const SCENE_LIMITS = {
   maxScenes: 30,
   /** 전환 효과의 최대 길이 (ML-022 — 장면 길이보다도 짧아야 한다) */
   maxTransitionSeconds: 2,
+  /** 사용자 마커 수 (타임라인 눈금자의 깃발 — 영상에는 나오지 않는다). TBD */
+  maxMarkers: 50,
+  /** 마커 이름의 최대 글자 수. TBD */
+  markerNameMax: 40,
+  /** 글자 · 얹은 것 · 음원 줄을 종류마다 최대 몇 개까지 (붙여넣기 · 복제가 새 줄을 만들 때). TBD */
+  maxTracksPerType: 8,
 } as const;
 
 export const secondsToFrames = (s: number, fps: number) => Math.round(s * fps);
@@ -228,6 +234,19 @@ export type Clip = {
   autoBoxes?: MediaAspect[];
   locked: boolean;
 };
+/** 사용자 마커 (Fine-tune 타임라인): 영상 전체 프레임의 한 자리 + 이름(선택). 영상에는 나오지 않고, 스냅 · 이동 · 목록에만 쓴다 */
+export type Marker = { frame: number; name?: string };
+/** 마커 목록을 보여 주는 모양으로: 영상 안(0 ≤ frame < durationFrames)만, 프레임 순, 한 프레임에 하나 (겹치면 앞의 것 — 이름이 없으면 뒤의 이름을 받는다). 마커를 읽고 쓰는 곳은 모두 이 함수 하나를 거친다 */
+export function normalizeMarkers(markers: readonly Marker[] | undefined, durationFrames: number): Marker[] {
+  const out: Marker[] = [];
+  for (const m of [...(markers ?? [])].sort((a, b) => a.frame - b.frame)) {
+    if (m.frame < 0 || m.frame >= durationFrames) continue;
+    const last = out[out.length - 1];
+    if (last && last.frame === m.frame) { if (!last.name && m.name) out[out.length - 1] = { ...last, name: m.name }; continue; }
+    out.push(m);
+  }
+  return out;
+}
 export type Track = { id: string; type: TrackType; name: string; zIndex: number; locked: boolean; hidden: boolean; clips: Clip[] };
 
 // ── 프로젝트 ──
@@ -259,6 +278,8 @@ export type ProjectSnapshot = {
   brand?: AppliedBrand | null;
   /** 연출 (계획 3.1 — ./direction). 없으면 정면을 고르지 않았다 — 예전 스냅샷도 그대로 맞다 (판은 그대로) */
   direction?: ProjectDirection;
+  /** 사용자 마커 (타임라인 깃발 — 선택 필드, 판 올림 없음). 없으면 마커 없음 — 예전 스냅샷도 그대로 맞다. 저장은 프레임 순 · 한 프레임에 하나 (normalizeMarkers) */
+  markers?: Marker[];
 };
 /**
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
@@ -552,6 +573,14 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.builtWhileConverting !== undefined) c.bool('direction.builtWhileConverting', d.builtWhileConverting);
     if (d.tourLayout !== undefined) c.oneOf('direction.tourLayout', d.tourLayout, ['compact', 'walk'] as const);
   }
+  if (x.markers !== undefined && c.arr('markers', x.markers)) {
+    if (x.markers.length > SCENE_LIMITS.maxMarkers) c.err('markers', 'type', `at most ${SCENE_LIMITS.maxMarkers} markers`);
+    x.markers.slice(0, SCENE_LIMITS.maxMarkers + 1).forEach((m, i) => {
+      if (!c.obj(`markers[${i}]`, m)) return;
+      c.frame(`markers[${i}].frame`, m.frame);
+      if (m.name !== undefined && c.str(`markers[${i}].name`, m.name) && (m.name as string).length > SCENE_LIMITS.markerNameMax) c.err(`markers[${i}].name`, 'type', `a marker name is at most ${SCENE_LIMITS.markerNameMax} characters`);
+    });
+  }
   if (c.issues.length) return { ok: false, issues: c.issues };
   const snapshot = x as unknown as ProjectSnapshot;
   const rules = checkSnapshot(snapshot);
@@ -689,7 +718,11 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
       return { ...cl, startFrame: span.start, durationFrames: dur, inFrame, outFrame: inFrame + dur, fadeInFrames: Math.round(cl.fadeInFrames * k), fadeOutFrames: Math.round(cl.fadeOutFrames * k), ...(textAnim ? { textAnim } : {}) };
     }),
   }));
-  const snapshot = layoutScenes({ ...s, fps, scenes, tracks });
+  // 사용자 마커도 같은 시각에 (프레임 번호만 새 fps로 — 겹치면 markersOf가 하나만 보인다)
+  const base = layoutScenes({ ...s, fps, scenes, tracks });
+  // 같은 프레임으로 모인 마커는 하나로 (normalizeMarkers — 앞의 것, 이름이 없으면 뒤의 이름)
+  const markers = s.markers ? normalizeMarkers(s.markers.map((m) => ({ ...m, frame: Math.round(m.frame * k) })), base.durationFrames) : undefined;
+  const snapshot = markers?.length ? { ...base, markers } : (() => { const { markers: _m, ...rest } = base; void _m; return rest; })();
   return { snapshot, conflicts };
 }
 

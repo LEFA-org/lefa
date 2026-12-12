@@ -1,0 +1,77 @@
+/* Media Lab Fine-tune 타임라인 조작 (슬라이스 A · FT-A01 ~ A08): 줄 머리의 잠금 · 숨김, 잠긴 · 숨긴 클립, 클립 ⋯ 메뉴, 마커(깃발 · 선 · 목록), 단축키 시트.
+   색은 편집기의 --ed-* 와 Ultima 토큰. 상태는 색만으로 말하지 않는다 (아이콘이 바뀌고 채워진다) */
+
+/* 줄 머리: 이름 + 잠금 · 숨김 (32px 단추) */
+.lf-mle-tl__head--track { gap: 2px; padding: 0 4px 0 12px; }
+.lf-mle-tl__headname { flex: 1; min-width: 0; }
+.lf-mle-tl__tbtn { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.lf-mle-tl__tbtn:hover { background: rgb(255 255 255 / .08); color: var(--color-text-primary); }
+.lf-mle-tl__tbtn:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.lf-mle-tl__tbtn[data-on] { background: rgb(255 255 255 / .16); color: var(--color-text-primary); }
+
+/* 잠긴 클립: 자물쇠 · 끌 수 없는 손 모양 · 트림 손잡이 없음(JSX) / 숨긴 줄: 흐리게 + 점선 */
+.lf-mle-tl__clip[data-locked] { cursor: not-allowed; }
+.lf-mle-tl__lockicon { flex: none; color: var(--color-text-secondary); }
+.lf-mle-tl__lane[data-hidden] .lf-mle-tl__clip { opacity: .5; border-style: dashed; background: transparent; }
+.lf-ftl-lockhint { position: absolute; z-index: 6; padding: 4px 8px; border-radius: 6px; background: #f4f4f5; color: #0c0c0d; font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+
+/* 클립 ⋯ 메뉴 단추 (고른 클립의 오른쪽 끝에 얹는다 — 클립 목록 안에 단추를 넣지 않으려고 줄 위 층에) */
+.lf-ftl-more { position: absolute; z-index: 4; }
+.lf-ftl-more__btn { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: rgb(12 12 13 / .72); color: #f4f4f5; cursor: pointer; }
+.lf-ftl-more__btn:hover { background: rgb(12 12 13 / .92); }
+.lf-ftl-more__btn:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+
+/* 마커: 눈금자의 깃발 + 줄을 가로지르는 가는 선 */
+.lf-ftl-flag { position: absolute; top: 3px; z-index: 2; display: grid; place-items: center; width: 18px; height: 18px; margin-left: -3px; padding: 0; border: 0; border-radius: 4px; background: none; color: #e9e9ee; cursor: ew-resize; touch-action: none; }
+.lf-ftl-flag:hover, .lf-ftl-flag[aria-current] { color: var(--ed-accent); }
+.lf-ftl-flag:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 0; }
+.lf-ftl-mline { position: absolute; top: 24px; bottom: 0; width: 1px; background: rgb(233 233 238 / .32); pointer-events: none; }
+
+/* Markers 단추의 개수 · 목록 팝오버 */
+.lf-ftl-count { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: rgb(255 255 255 / .12); font-size: 11px; line-height: 16px; }
+.lf-ftl-markers { display: flex; flex-direction: column; gap: 8px; }
+.lf-ftl-markers__h { margin: 0; font-size: 15px; font-weight: 600; }
+.lf-ftl-markers__note { margin: 0; }
+.lf-ftl-markers__empty, .lf-ftl-markers__warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--ed-raise, #1c1c1f); }
+.lf-ftl-markers__empty svg, .lf-ftl-markers__warn svg { flex: none; margin-top: 2px; }
+.lf-ftl-markers__list { display: flex; flex-direction: column; gap: 4px; max-height: 240px; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.lf-ftl-markers__row { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 8px; border: 1px solid var(--ed-line, #26262a); }
+.lf-ftl-markers__row[aria-current] { border-color: var(--ed-accent); }
+.lf-ftl-markers__name { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+.lf-ftl-markers__name:hover { background: rgb(255 255 255 / .05); }
+.lf-ftl-markers__name:focus { outline: none; border-color: var(--color-border-focus); background: rgb(255 255 255 / .06); }
+.lf-ftl-markers__time { flex: none; min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.lf-ftl-markers__time:hover { background: rgb(255 255 255 / .08); color: var(--color-text-primary); }
+
+/* 단축키 시트 */
+.ult-dialog.lf-ftl-sheet { max-width: 760px; }
+.lf-ftl-sheet__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
+.lf-ftl-sheet__col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-ftl-sheet__h { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.lf-ftl-sheet__list { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.lf-ftl-sheet__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.lf-ftl-sheet__row dt { min-width: 0; }
+.lf-ftl-sheet__row dd { flex: none; margin: 0; }
+.lf-ftl-sheet__note { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--color-border-subtle, #26262a); }
+.lf-ftl-keys-row { display: inline-flex; align-items: center; gap: 4px; }
+.lf-ftl-key { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid var(--color-border-default, #3a3a40); border-radius: 6px; background: var(--ed-raise, #1c1c1f); color: var(--color-text-primary); font: inherit; font-size: 12px; }
+@media (max-width: 640px) { .lf-ftl-sheet__cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* 폰 글자 시트의 잠금 · 숨김 (FT-AM01): 스위치 줄 — 44px 높이, 설명 한 줄 */
+.lf-ftl-phone-switches { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; }
+.lf-ftl-phone-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; }
+.lf-ftl-phone-switch > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* 스위치 자체는 32×18이라 누르는 자리를 44×44로 넓힌다 (겉모습은 그대로) */
+.lf-ftl-phone-switch > label { flex: none; box-sizing: border-box; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* 글자 패널 맨 위 안내 (잠금 · 숨김): 아이콘 + 두 줄 + 단추 */
+.lf-ftl-note { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--ed-line, #26262a); border-radius: 12px; background: var(--ed-raise, #1c1c1f); }
+.lf-ftl-note > svg { flex: none; }
+.lf-ftl-note > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lf-ftl-note .ult-btn { flex: none; }
+.lf-mle-txt-fields:disabled { opacity: .5; }
+/* 메뉴 항목 오른쪽의 단축키: 항목에 포인터 · 포커스가 있을 때도 대비가 모자라지 않게 한 단계 진하게 */
+.lf-ftl-hint { color: var(--color-text-secondary); }
+/* 숨은 입력이 누르는 자리 전체(44×44)를 덮게 한다 — 터치 대상의 크기는 입력으로 잰다 */
+.lf-ftl-phone-switch > label { position: relative; }
+.lf-ftl-phone-switch .ult-choice__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
