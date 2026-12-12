@@ -2,7 +2,7 @@
 // 줄 나누기 · 줄 자리 · 배경 상자는 미리보기와 같은 layoutText() (@api/lib/media-scene/text-look). 내보내기(scene-render paintOverlay)가 이것을 부른다
 import { LINE_HEIGHT, textPx, type Rect } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { canvasFont, cssColor, layoutText, letterAlpha, lineTextY, lookPx, typedCount, type OverlayState, type TextStyle } from '@api/lib/media-scene';
+import { canvasFont, cssColor, layoutText, letterAlpha, lineTextY, lookPx, shadowOffset, typedCount, type OverlayState, type TextStyle } from '@api/lib/media-scene';
 
 export const DEFAULT_TEXT_STYLE: TextStyle = { size: 48, weight: 700, color: '#ffffff', align: 'left' };
 
@@ -43,7 +43,13 @@ export function paintText(c: CanvasRenderingContext2D, size: Size, r: Rect, o: O
     });
   }
   const sh = st.shadow;
-  const shadowOn = () => { if (sh) { c.shadowColor = cssColor(sh.color); c.shadowBlur = lookPx(sh.blur, short); c.shadowOffsetX = lookPx(sh.dx, short); c.shadowOffsetY = lookPx(sh.dy, short); } };
+  // 캔버스의 그림자 거리 · 흐림은 변환을 따르지 않는다 — CSS text-shadow처럼 글자와 함께 돌고 커지도록 직접 돌려 곱한다 (돌린 글자의 그림자 방향 = 미리보기)
+  const turn = (o.rotationDeg ?? 0) + (m?.rotate ?? 0); const grow = m?.scale ?? 1;
+  const shadowOn = () => {
+    if (!sh) return;
+    const off = shadowOffset(lookPx(sh.dx, short), lookPx(sh.dy, short), turn, grow);
+    c.shadowColor = cssColor(sh.color); c.shadowBlur = lookPx(sh.blur, short) * grow; c.shadowOffsetX = off.x; c.shadowOffsetY = off.y;
+  };
   const shadowOff = () => { c.shadowColor = 'rgba(0,0,0,0)'; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0; };
   c.fillStyle = st.color; c.lineJoin = 'round'; c.miterLimit = 2;
   if (st.stroke) {

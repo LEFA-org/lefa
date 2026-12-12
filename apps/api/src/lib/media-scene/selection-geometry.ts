@@ -25,10 +25,15 @@ const SIGN: Record<Corner, [number, number]> = { nw: [-1, -1], ne: [1, -1], se: 
 const OPPOSITE: Record<Corner, Corner> = { nw: 'se', ne: 'sw', se: 'nw', sw: 'ne' };
 
 /** 손잡이들의 자리 (돌린 뒤의 px): 모서리 넷 · 변 가운데(오른쪽 · 왼쪽) · 회전 손잡이(위 변 가운데에서 gap만큼 위) */
-export function handlePoints(box: Box, d: Dim, rotationDeg = 0, rotateGap: number = DIRECT_CONFIG.handle.rotateGapPx): Record<HandleId, Pt> {
+export function handlePoints(box: Box, d: Dim, rotationDeg = 0, rotateGap: number = DIRECT_CONFIG.handle.rotateGapPx, rotateSide: 'top' | 'bottom' = 'top'): Record<HandleId, Pt> {
   const { cx, cy, w, h } = boxPx(box, d); const c = { x: cx, y: cy };
   const at = (dx: number, dy: number) => rotatePoint({ x: cx + dx, y: cy + dy }, c, rotationDeg);
-  return { nw: at(-w / 2, -h / 2), ne: at(w / 2, -h / 2), se: at(w / 2, h / 2), sw: at(-w / 2, h / 2), e: at(w / 2, 0), w: at(-w / 2, 0), rotate: at(0, -h / 2 - rotateGap) };
+  return { nw: at(-w / 2, -h / 2), ne: at(w / 2, -h / 2), se: at(w / 2, h / 2), sw: at(-w / 2, h / 2), e: at(w / 2, 0), w: at(-w / 2, 0), rotate: at(0, rotateSide === 'top' ? -h / 2 - rotateGap : h / 2 + rotateGap) };
+}
+/** 회전 손잡이를 위에 두면 미리보기 밖으로 잘리나 (손잡이 중심이 margin px 안쪽에 못 든다) — 그러면 상자 아래로 뒤집는다 */
+export function rotateSideFor(box: Box, d: Dim, rotationDeg = 0, margin = 14): 'top' | 'bottom' {
+  const p = handlePoints(box, d, rotationDeg).rotate;
+  return p.x < margin || p.y < margin || p.x > d.width - margin || p.y > d.height - margin ? 'bottom' : 'top';
 }
 
 /** 점이 돌린 상자 안인가 (상자를 거꾸로 돌려 맞춘다). pad = 누르는 자리를 넓히는 px */
@@ -73,7 +78,8 @@ export function resizeCorner(o: { box: Box; d: Dim; rotationDeg?: number; corner
   const wantW = Math.max(1, sx * (v.x - anchor.x)), wantH = Math.max(1, sy * (v.y - anchor.y));
   const L = o.limits; let w2: number, h2: number; let limited: Limited = null;
   if (o.keepRatio) {
-    let k = Math.max(wantW / w, wantH / h);
+    // 비율 그대로: 끈 자리를 상자 대각선에 비춘 만큼 (세로로 몇 px만 끌어도 납작한 상자가 몇 배로 뛰지 않는다)
+    let k = Math.max(0, ((v.x - anchor.x) * sx * w + (v.y - anchor.y) * sy * h) / (w * w + h * h));
     const lo = Math.max(L.minW / w, L.minH / h), hi = Math.min(L.maxW / w, L.maxH / h);
     if (k < lo) { k = lo; limited = 'min'; } else if (k > hi) { k = hi; limited = 'max'; }
     w2 = w * k; h2 = h * k;
@@ -142,8 +148,11 @@ export function snapMove(box: Box, d: Dim, safe: Box, o: { tolPx?: number; enabl
 /** 모서리 크기 조절의 한도를 클립 종류별로: 글자는 크기(px) 한도를 비율로, 요소는 짧은 변 비율을 px로 */
 export function textLimits(box: Box, d: Dim, size: number, minSize: number, maxSize: number): Limits {
   const { w, h } = boxPx(box, d); const lo = minSize / size, hi = maxSize / size;
-  return { minW: w * lo, maxW: w * hi, minH: h * lo, maxH: h * hi };
+  // 한도: 글자 크기 최대 · 그리고 화면 안 (폭 · 높이가 화면을 넘지 않는다 — 저장 검증은 0..2 · 화면 밖으로 사라지지도 않게)
+  return { minW: w * lo, maxW: Math.min(w * hi, d.width), minH: h * lo, maxH: Math.min(h * hi, d.height) };
 }
+/** 키보드로 글자 크기를 키울 때의 상한: 글자 크기 최대와, 상자 폭이 화면 폭을 넘지 않는 크기 중 작은 것 */
+export const textSizeCap = (box: Box, d: Dim, size: number, maxSize: number): number => Math.max(1, Math.min(maxSize, Math.floor((size * d.width) / Math.max(1, boxPx(box, d).w))));
 export function elementLimits(d: Dim, min: number = DIRECT_CONFIG.element.min, max: number = DIRECT_CONFIG.element.max): Limits {
   const short = Math.min(d.width, d.height); return { minW: min * short, maxW: max * short, minH: min * short, maxH: max * short };
 }

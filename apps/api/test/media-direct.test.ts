@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIRECT_CONFIG } from '../src/lib/media-direct-config';
 import {
-  angleFromPointer, boxPx, buildProjectFromTemplate, elementLimits, evaluate, handlePoints, hitBox, normalizeDeg, pickAt, resizeCorner, resizeSide, rotatePoint, scaleFromCorner, snapAngle, snapMove,
+  angleFromPointer, boxPx, buildProjectFromTemplate, elementLimits, evaluate, rotateSideFor, shadowOffset, textSizeCap, handlePoints, hitBox, normalizeDeg, pickAt, resizeCorner, resizeSide, rotatePoint, scaleFromCorner, snapAngle, snapMove,
   stepRotation, textLimits, validateSnapshot, type Box, type Corner, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { migrateSnapshot } from '../src/lib/media-scene/schema';
@@ -96,7 +96,7 @@ describe('resize', () => {
   it('keeps the proportion when asked, follows the pointer when free, and never flips', () => {
     const { w, h } = boxPx(BOX, D); const se = world(BOX, 0, 'se');
     const kept = resizeCorner({ box: BOX, d: D, corner: 'se', pointer: { x: se.x + 60, y: se.y + 5 }, keepRatio: true, limits: free });
-    const kb = boxPx(kept.box, D); expect(kb.w / kb.h).toBeCloseTo(w / h, 9); expect(kb.w).toBeCloseTo(w + 60, 6);
+    const kb = boxPx(kept.box, D); expect(kb.w / kb.h).toBeCloseTo(w / h, 9); expect(kb.w).toBeCloseTo(w * (1 + (60 * w + 5 * h) / (w * w + h * h)), 6); // 끈 자리를 대각선에 비춘 만큼
     const fr = resizeCorner({ box: BOX, d: D, corner: 'se', pointer: { x: se.x + 60, y: se.y + 5 }, keepRatio: false, limits: free });
     const fb = boxPx(fr.box, D); expect(fb.w).toBeCloseTo(w + 60, 6); expect(fb.h).toBeCloseTo(h + 5, 6);
     // 반대쪽을 넘어 끌어도 뒤집히지 않고 한도(최소)에서 멈춘다
@@ -109,7 +109,8 @@ describe('resize', () => {
     const lim = textLimits(box, D, size, DIRECT_CONFIG.text.minSize, DIRECT_CONFIG.text.maxSize);
     const se = world(box, 0, 'se');
     const big = resizeCorner({ box, d: D, corner: 'se', pointer: { x: se.x + 5000, y: se.y + 5000 }, keepRatio: true, limits: lim });
-    expect(big.limited).toBe('max'); expect(big.scale).toBeCloseTo(DIRECT_CONFIG.text.maxSize / size, 9);
+    expect(big.limited).toBe('max'); expect(big.scale).toBeCloseTo(Math.min(DIRECT_CONFIG.text.maxSize / size, D.width / boxPx(box, D).w), 9); // 글자 크기 최대 또는 화면 폭 중 먼저 닿는 쪽
+    expect(big.box.w).toBeLessThanOrEqual(1 + 1e-9);
     const small = resizeCorner({ box, d: D, corner: 'se', pointer: world(box, 0, 'nw'), keepRatio: true, limits: lim });
     expect(small.limited).toBe('min'); expect(small.scale).toBeCloseTo(DIRECT_CONFIG.text.minSize / size, 9);
     const el = elementLimits(D); const short = Math.min(D.width, D.height);
@@ -132,6 +133,44 @@ describe('resize', () => {
   it('scaleFromCorner scales about the fixed opposite corner', () => {
     const r = scaleFromCorner(BOX, D, 20, 'nw', 1.5);
     close(world(r, 20, 'se'), world(BOX, 20, 'se'), 6); expect(boxPx(r, D).w).toBeCloseTo(boxPx(BOX, D).w * 1.5, 6);
+  });
+});
+
+describe('text corner resize stays on screen and valid (review fix)', () => {
+  const base = (): ProjectSnapshot => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', photos: [], title: 'T', creator: 'C', partCount: 1 }).snapshot;
+  const withBox = (s: ProjectSnapshot, box: Box): ProjectSnapshot => ({ ...s, tracks: s.tracks.map((tr, i) => (i === 0 ? { ...tr, clips: tr.clips.map((c, j) => (j === 0 ? { ...c, box } : c)) } : tr)) });
+  it('dragging a flat wide caption corner ~100px down no longer jumps to the largest size: the box stays within the screen and validateSnapshot accepts it', () => {
+    const box: Box = { x: 0.1, y: 0.6, w: 0.8, h: 0.02 }; const size = 36;
+    const lim = textLimits(box, D, size, DIRECT_CONFIG.text.minSize, DIRECT_CONFIG.text.maxSize);
+    const se = world(box, 0, 'se');
+    const r = resizeCorner({ box, d: D, corner: 'se', pointer: { x: se.x, y: se.y + 100 }, keepRatio: true, limits: lim });
+    expect(r.box.w).toBeLessThanOrEqual(1 + 1e-9); expect(r.box.h).toBeLessThanOrEqual(1 + 1e-9);
+    expect(r.scale).toBeLessThan(DIRECT_CONFIG.text.maxSize / size); // 납작한 상자의 세로 이동이 크기를 몇 배로 키우지 않는다
+    const v = validateSnapshot(withBox(base(), r.box)); expect(v.ok, JSON.stringify(v.ok ? '' : v.issues)).toBe(true);
+    // 대각선에 비춘 크기: 가로로 +50px 끌면 그만큼(+50/270)
+    const wide = resizeCorner({ box: { x: 0.1, y: 0.6, w: 0.5, h: 0.05 }, d: D, corner: 'se', pointer: { x: world({ x: 0.1, y: 0.6, w: 0.5, h: 0.05 }, 0, 'se').x + 40, y: world({ x: 0.1, y: 0.6, w: 0.5, h: 0.05 }, 0, 'se').y }, keepRatio: true, limits: free0() });
+    expect(wide.scale).toBeGreaterThan(1); expect(wide.scale).toBeLessThan(1.2);
+  });
+  it('the keyboard size cap keeps the box within the screen width', () => {
+    const box: Box = { x: 0.1, y: 0.6, w: 0.8, h: 0.05 };
+    const cap = textSizeCap(box, D, 36, DIRECT_CONFIG.text.maxSize);
+    expect(cap).toBe(Math.floor((36 * D.width) / boxPx(box, D).w)); expect(cap).toBeLessThan(DIRECT_CONFIG.text.maxSize);
+    expect(boxPx(box, D).w * (cap / 36)).toBeLessThanOrEqual(D.width + 1e-6);
+  });
+  it('the turn handle flips below the box when it would be cut off at the top', () => {
+    expect(rotateSideFor({ x: 0.3, y: 0.5, w: 0.3, h: 0.05 }, D)).toBe('top');
+    expect(rotateSideFor({ x: 0.3, y: 0.01, w: 0.3, h: 0.05 }, D)).toBe('bottom');
+    expect(handlePoints({ x: 0.3, y: 0.01, w: 0.3, h: 0.05 }, D, 0, 28, 'bottom').rotate.y).toBeGreaterThan(boxPx({ x: 0.3, y: 0.01, w: 0.3, h: 0.05 }, D).cy);
+  });
+});
+const free0 = () => ({ minW: 1, maxW: 5000, minH: 1, maxH: 5000 });
+
+describe('shadow of a turned text (canvas follows the CSS text-shadow)', () => {
+  it('the offset turns with the text and grows with the scale: 180° puts the shadow above, as the preview does', () => {
+    const o0 = shadowOffset(0, 10, 0); expect(o0.x).toBeCloseTo(0, 9); expect(o0.y).toBeCloseTo(10, 9);
+    const o180 = shadowOffset(0, 10, 180); expect(o180.x).toBeCloseTo(0, 9); expect(o180.y).toBeCloseTo(-10, 9);
+    const o90 = shadowOffset(0, 10, 90); expect(o90.x).toBeCloseTo(-10, 9); expect(o90.y).toBeCloseTo(0, 9);
+    const big = shadowOffset(3, 4, 30, 2); expect(Math.hypot(big.x, big.y)).toBeCloseTo(10, 9);
   });
 });
 

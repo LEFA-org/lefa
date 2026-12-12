@@ -70,3 +70,6 @@
 .lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__opacity { margin: 0 12px 6px; }
 .lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__opacity input { flex: 1; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .lf-mle-sel__dot { transition: none; } }
+/* 회전 손잡이가 미리보기 위로 잘리면 상자 아래로 뒤집는다 (data-flip) */
+.lf-mle-sel[data-flip] .lf-mle-sel__stem { top: 100%; }
+.lf-mle-sel[data-flip] .lf-mle-sel__h--rotate { top: calc(100% + var(--gap, 28px)); }
