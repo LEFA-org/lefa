@@ -38,7 +38,8 @@ export default {
     const p = ready(await mine.newPage());
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/75-${n}.png` }); };
     const a11y = [];
-    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    // 끝없이 도는 것(빈 프로젝트 갤러리 카드의 자리표시 pulse)은 끝나지 않으니 기다리지 않는다 — 111-export-panel과 같다
+    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
     const axe = async (page, label) => {
       await settle(page);
       const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
