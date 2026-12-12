@@ -5,6 +5,7 @@ import { discover } from './ko/discover';
 import { build } from './ko/build';
 import { guide } from './ko/guide';
 import { legal } from './ko/legal';
+import { legalNotices } from './ko/legal-notices';
 import { importing } from './ko/import';
 import { parts } from './ko/parts';
 import { plan } from './ko/plan';
@@ -24,7 +25,7 @@ import { editor } from './ko/editor';
 import { ops } from './ko/ops';
 import { mediaEditorScene } from './ko/media-editor-scene';
 
-export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText };
+export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...legalNotices, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText };
 // Media Lab v2 Camera · Model 패널 (한 줄씩 덧붙인다)
 import { mediaEditorCamera } from './ko/media-editor-camera';
 Object.assign(ko, mediaEditorCamera);

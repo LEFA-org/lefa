@@ -48,6 +48,7 @@ export default [
     route('terms', 'routes/terms.tsx'),
     route('privacy', 'routes/privacy.tsx'),
     route('copyright', 'routes/copyright.tsx'),
+    route('licenses', 'routes/licenses.tsx'),
     route('account-deleted', 'routes/account-deleted.tsx'),
     // Founding Creators (S2 · FND01 ~ 05): 안내는 공개(SSR), 신청 · 내 신청은 로그인해서
     route('founding-creators', 'routes/founding-creators.tsx'),

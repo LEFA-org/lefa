@@ -418,6 +418,12 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 .lf-doc ul { padding-left: 20px; }
 .lf-doc a { text-decoration: underline; color: var(--color-text-primary); }
 .lf-doc__note { padding: 12px 14px; border-radius: 10px; background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning) !important; font-size: 14px; }
+/* 오픈소스 고지(/licenses): 글꼴마다 표시 · 라이선스 전문. 폰 너비에서 옆으로 넘치지 않게 줄을 바꾼다 */
+.lf-doc h3 { margin: 8px 0 4px; font-size: 15px; line-height: 24px; font-weight: 600; }
+.lf-doc__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0; color: var(--color-text-secondary); }
+.lf-doc__facts dt { color: var(--color-text-primary); }
+.lf-doc__facts dd { margin: 0; overflow-wrap: anywhere; }
+.lf-doc__license { margin: 0; padding: 14px; border-radius: 10px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); font: 12px/18px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* ── 부품 직접판매 */
 .lf-testmode { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--color-feedback-info-bg); color: var(--color-feedback-info); font-size: 13px; line-height: 20px; margin-bottom: 20px; }
 .lf-testmode svg { flex: none; margin-top: 2px; }

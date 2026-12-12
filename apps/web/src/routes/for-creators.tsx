@@ -179,7 +179,7 @@ export default function ForCreators() {
       <footer className="lf-fc-foot">
         <nav aria-label={t('Footer')} className="lf-fc-foot__links">
           <Link href="/about">{t('About')}</Link><Link href="/help">{t('Help')}</Link><Link href="/terms">{t('Terms')}</Link>
-          <Link href="/privacy">{t('Privacy')}</Link><Link href="/copyright">{t('Copyright')}</Link><Link href={CONTACT_URL}>{t('Contact')}</Link>
+          <Link href="/privacy">{t('Privacy')}</Link><Link href="/copyright">{t('Copyright')}</Link><Link href="/licenses">{t('Open-source notices')}</Link><Link href={CONTACT_URL}>{t('Contact')}</Link>
         </nav>
         <p className="lf-caption">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
       </footer>

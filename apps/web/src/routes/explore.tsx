@@ -109,7 +109,7 @@ export default function ExplorePage() {
             <h2 className="lf-h2" style={{ fontSize: 16 }}>{tagsTrending ? t('Trending tags') : t('Tags to try')}</h2>
             <div className="lf-tagwrap">{tags.map((tag) => <ChipLink key={tag} href={`/search?q=${encodeURIComponent(tag)}&tab=projects`}>#{tag}</ChipLink>)}</div>
           </section>
-          <p className="lf-caption"><Link href="/about">{t('About')}</Link> · <Link href="/help">{t('Help')}</Link> · <Link href="/terms">{t('Terms')}</Link> · <Link href="/privacy">{t('Privacy')}</Link> · <Link href="/copyright">{t('Copyright')}</Link></p>
+          <p className="lf-caption"><Link href="/about">{t('About')}</Link> · <Link href="/help">{t('Help')}</Link> · <Link href="/terms">{t('Terms')}</Link> · <Link href="/privacy">{t('Privacy')}</Link> · <Link href="/copyright">{t('Copyright')}</Link> · <Link href="/licenses">{t('Open-source notices')}</Link></p>
         </aside>
       </div>
     </main>
