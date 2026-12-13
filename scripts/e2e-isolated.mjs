@@ -1,5 +1,6 @@
 // E2E를 개발 환경과 떨어뜨려 돌린다: 전용 DB(lefa_e2e) · 저장소(.storage-e2e) · 포트(API 3201 · 웹 3301).
-// 여럿이 함께 돌릴 때는 E2E_DB_NAME(lefa_e2e_<이름>) · E2E_API_PORT · E2E_WEB_PORT를 따로 준다.
+// 여럿이 함께 돌릴 때는 E2E_DB_NAME(lefa_e2e_<이름>) · E2E_API_PORT · E2E_WEB_PORT · E2E_STORAGE_DIR(기본 .storage-e2e — 메일함 outbox.log도 여기 있다)을 따로 준다.
+// 전체를 나눠 한꺼번에 돌리려면 pnpm e2e:parallel (scripts/e2e-parallel.mjs).
 // 매번 마이그레이션 + 시드로 같은 데이터에서 시작한다 (E2E_REUSE=1이면 시드를 건너뛴다).
 //   pnpm e2e:isolated [--only <이름 일부 또는 태그>]
 //   E2E_ACCEPTANCE_FULL=1 — 아직 합치지 않은 기능(모델 올리기 · 음원 · 동영상 장면 · 움직임 줄이기)의 최종 수용 시나리오(84-w1e-acceptance)도 돈다. 값은 그대로 run.mjs로 넘어간다
@@ -16,7 +17,7 @@ const E2E_DB = dbUrl.toString();
 // 시드는 사용자를 비운다 — 전용 DB가 아니면 절대 돌리지 않는다
 if (!/^\/lefa_e2e(_[a-z0-9]+)?$/.test(dbUrl.pathname)) throw new Error(`refusing to seed ${dbUrl.pathname}`);
 const API_PORT = env.E2E_API_PORT ?? '3201', WEB_PORT = env.E2E_WEB_PORT ?? '3301';
-const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: '.storage-e2e', API_PORT, API_ORIGIN: `http://127.0.0.1:${API_PORT}`, BASE_URL: `http://localhost:${WEB_PORT}`, APP_URL: '',
+const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? '.storage-e2e', API_PORT, API_ORIGIN: `http://127.0.0.1:${API_PORT}`, BASE_URL: `http://localhost:${WEB_PORT}`, APP_URL: '',
   // AI 제안은 가짜 provider로 — E2E는 밖(Gemini)으로 아무것도 보내지 않는다
   AI_PROVIDER: 'fake', GEMINI_API_KEY: '',
   // 메일은 로그 파일로만 — 가입 · 재설정 시나리오가 .storage-e2e/outbox.log를 읽고, 실제 주소로는 한 통도 보내지 않는다 (개발 .env에 MAIL_PROVIDER=smtp가 있어도)
@@ -56,7 +57,7 @@ if (env.E2E_REUSE !== '1') sh('pnpm', ['-s', '--filter', '@lefa/worker', 'seed',
 // 2. 서버 · 워커 · 웹
 const procs = [];
 const start = (name, cmd, args) => { const c = spawn(cmd, args, { cwd: root, env: run, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }); let log = ''; c.stdout.on('data', (d) => { log += d; }); c.stderr.on('data', (d) => { log += d; }); procs.push({ name, c, log: () => log }); return c; };
-const stopAll = () => { for (const { c } of procs) { try { process.kill(-c.pid, 'SIGTERM'); } catch { /* 이미 끝남 */ } } };
+const stopAll = (sig = 'SIGTERM') => { for (const { c } of procs) { try { process.kill(-c.pid, sig); } catch { /* 이미 끝남 */ } } };
 process.on('SIGINT', () => { stopAll(); process.exit(130); });
 start('api', 'pnpm', ['-s', '--filter', '@lefa/api', 'exec', 'tsx', 'src/server.ts']);
 start('worker', 'pnpm', ['-s', '--filter', '@lefa/worker', 'start']);
@@ -70,5 +71,8 @@ try {
   try { sh('node', [env.E2E_RUN ?? 'e2e/run.mjs', ...process.argv.slice(2)]); code = 0; } catch { code = 1; }
 } catch (e) {
   console.error(String(e)); for (const p of procs) console.error(`--- ${p.name}\n${p.log().slice(-2000)}`);
-} finally { stopAll(); }
+} finally {
+  // 워커는 SIGTERM을 받고도 남는다(끝난 뒤 프로세스가 쌓였다). 잠깐 기다린 뒤 아직 있으면 강제로 끝낸다
+  stopAll(); await new Promise((r) => setTimeout(r, 1500)); stopAll('SIGKILL');
+}
 process.exit(code);
