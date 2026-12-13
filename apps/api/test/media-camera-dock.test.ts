@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERA_DOCK_CONFIG, CAMERA_VIEW_CONFIG } from '../src/lib/media-direction-config';
 import {
-  CAMERA_TIP_DONE, buildProjectFromTemplate, cameraCutState, cameraTipOn, dockControls, dockHasChips, dockHeightPx, dockSlots, dockSpacePx, materializeCamera, modelFacts, modelInfoOf,
+  CAMERA_TIP_DONE, buildProjectFromTemplate, cameraCutState, cameraTipOn, dockControls, dockHasChips, dockHeightPx, dockLayout, dockSlots, dockSpacePx, materializeCamera, modelFacts, modelInfoOf,
   pickViewDetail, setCameraView, setSpotOn, sortedScenes, viewIsSet,
   type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
@@ -85,15 +85,32 @@ describe('camera dock: the height it asks for', () => {
     expect(dockSlots(s0, null).length).toBeGreaterThan(0);
   });
 
-  it('the notice line is always reserved, chips add one row, and the phone sheet adds its padding', () => {
-    const D = CAMERA_DOCK_CONFIG;
-    const row = D.desktop.extraRowPx + D.desktop.gapPx;
-    expect(dockHeightPx(false, false)).toBe(D.desktop.controlsPx + row);
-    expect(dockHeightPx(false, true)).toBe(D.desktop.controlsPx + 2 * row);
-    const p = D.phone; const prow = p.extraRowPx + p.extraGapPx;
-    expect(dockHeightPx(true, false)).toBe(p.padPx * 2 + p.segmentPx + p.gapPx + p.iconRowPx + prow);
-    expect(dockHeightPx(true, true) - dockHeightPx(true, false)).toBe(prow);
-    expect(dockSpacePx(false)).toBe(dockHeightPx(false, false) + D.desktop.aboveGapPx);
+  it('desktop: the notice line is always reserved, chips add one row, and a narrow dock splits the controls into more rows', () => {
+    const D = CAMERA_DOCK_CONFIG.desktop;
+    const row = D.extraRowPx + D.gapPx; const more = D.gapPx + D.buttonPx;
+    expect(dockHeightPx(false, false)).toBe(D.controlsPx + row);
+    expect(dockHeightPx(false, true)).toBe(D.controlsPx + 2 * row);
+    expect(dockHeightPx(false, false, 'narrow')).toBe(D.controlsPx + more + row);
+    expect(dockHeightPx(false, true, 'tiny') - dockHeightPx(false, true)).toBe(2 * more);
+    expect(dockSpacePx(false)).toBe(dockHeightPx(false, false) + D.aboveGapPx);
+    expect(dockSpacePx(true, 'tiny')).toBe(dockHeightPx(false, true, 'tiny') + D.aboveGapPx);
+  });
+
+  it('the dock layout follows the dock width: tablet widths get two or three rows, desktop one', () => {
+    const D = CAMERA_DOCK_CONFIG.desktop;
+    expect(dockLayout(D.narrowPx)).toBe('wide'); expect(dockLayout(D.narrowPx - 1)).toBe('narrow');
+    expect(dockLayout(D.tinyPx)).toBe('narrow'); expect(dockLayout(D.tinyPx - 1)).toBe('tiny');
+    // 가운데 칸이 가장 넓은 1280 · 1440은 한 줄, iPad 가로(1024)는 두 줄
+    expect(dockLayout(689)).toBe('wide'); expect(dockLayout(408)).toBe('narrow');
+  });
+
+  it('phone: the notice floats over the video so the sheet only grows for the chip row', () => {
+    const p = CAMERA_DOCK_CONFIG.phone;
+    const base = p.padPx * 2 + p.segmentPx + p.gapPx + p.iconRowPx;
+    expect(dockHeightPx(true, false)).toBe(base);
+    expect(dockHeightPx(true, true)).toBe(base + p.extraRowPx + p.extraGapPx);
+    // 폰 시트는 칸 폭과 상관없다 (narrow는 데스크톱만)
+    expect(dockHeightPx(true, true, 'tiny')).toBe(dockHeightPx(true, true));
   });
 
   it('does not depend on the camera state: Auto, edited, Needs a look and keyframes all ask for the same height', () => {

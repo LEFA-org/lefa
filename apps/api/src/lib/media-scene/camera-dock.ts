@@ -45,15 +45,24 @@ export function dockSlots(s: ProjectSnapshot, current: { key: string } | null) {
 export const dockHasChips = (s: ProjectSnapshot, st: Pick<CameraCutState, 'start' | 'end'>): boolean =>
   dockSlots(s, st.start.detail).length > 0 || dockSlots(s, st.end.detail).length > 0;
 
+/** 도크 줄 나눔: wide = 한 줄, narrow = 세그먼트 줄 + (단추 셋 · Done) 줄, tiny = 세그먼트 · 단추 셋 · Done 세 줄 */
+export type DockLayout = 'wide' | 'narrow' | 'tiny';
+/** 도크 폭(px — 영상 칸 폭에서 양쪽 가장자리를 뺀 것)으로 줄 나눔을 정한다 */
+export const dockLayout = (dockWidthPx: number): DockLayout => (dockWidthPx < D.desktop.tinyPx ? 'tiny' : dockWidthPx < D.desktop.narrowPx ? 'narrow' : 'wide');
+
 /**
- * 도크가 차지하는 높이(px) — 편집을 여는 순간부터 닫을 때까지 같다. 조작 안내 · 경고 · 잠금 설명이 같이 쓰는 한 줄은 늘 비워 두고, 칩 줄은 이 컷에 칩이 있을 때만 더한다.
- * 데스크톱은 미리보기 칸 아래에 붙는 줄들의 합, 폰은 영상 밑 시트 전체 (위아래 안쪽 여백 포함)
+ * 도크가 차지하는 높이(px) — 편집을 여는 순간부터 닫을 때까지 같다.
+ * 데스크톱: 조작 안내 · 경고 · 잠금 설명이 같이 쓰는 한 줄은 늘 비워 두고, 칩 줄은 이 컷에 칩이 있을 때만 더한다. 도크가 좁으면(layout) 컨트롤 줄이 둘 · 셋이 된다.
+ * 폰: 영상 밑 시트 전체 (위아래 안쪽 여백 포함). 안내 줄은 영상 위에 뜨므로 자리를 비우지 않는다 — 칩 줄만 더한다
  */
-export function dockHeightPx(phone: boolean, chips: boolean): number {
-  const extra = 1 + (chips ? 1 : 0);
-  if (!phone) return D.desktop.controlsPx + extra * (D.desktop.extraRowPx + D.desktop.gapPx);
+export function dockHeightPx(phone: boolean, chips: boolean, layout: DockLayout = 'wide'): number {
+  if (!phone) {
+    const d = D.desktop; const extra = 1 + (chips ? 1 : 0);
+    const controls = d.controlsPx + (layout === 'wide' ? 0 : (layout === 'narrow' ? 1 : 2) * (d.gapPx + d.buttonPx));
+    return controls + extra * (d.extraRowPx + d.gapPx);
+  }
   const p = D.phone;
-  return p.padPx * 2 + p.segmentPx + p.gapPx + p.iconRowPx + extra * (p.extraRowPx + p.extraGapPx);
+  return p.padPx * 2 + p.segmentPx + p.gapPx + p.iconRowPx + (chips ? p.extraRowPx + p.extraGapPx : 0);
 }
 /** 영상 칸(QuickPreview)이 도크 몫으로 떼어 둘 높이: 도크 + 영상과 도크 사이 (데스크톱) */
-export const dockSpacePx = (chips: boolean): number => dockHeightPx(false, chips) + D.desktop.aboveGapPx;
+export const dockSpacePx = (chips: boolean, layout: DockLayout = 'wide'): number => dockHeightPx(false, chips, layout) + D.desktop.aboveGapPx;

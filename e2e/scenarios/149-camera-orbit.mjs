@@ -1,5 +1,5 @@
 // Media Lab Quick "Camera" 직접 조작 (three.js OrbitControls의 느낌, MEDIA_LAB_V2): 내 작품(E2E Car) → Model Tour → Details › Camera › 시작 시점 →
-// 미리보기에는 수치 · 칩 · 안내문 · 도구 줄 · 거리 눈금이 없다 (시점 도크는 150-camera-dock) → 끌면 모델 둘레를 같은 거리로 돈다(가로 · 세로 같은 속도 · 놓은 뒤 관성) · 바닥 아래로 못 내려간다 →
+// 미리보기에는 수치 · 칩 · 안내문 · 도구 줄 · 거리 눈금이 없다 (시점 도크는 152-camera-dock) → 끌면 모델 둘레를 같은 거리로 돈다(가로 · 세로 같은 속도 · 놓은 뒤 관성) · 바닥 아래로 못 내려간다 →
 // 휠 = 확대 · 오른쪽 끌기 · Shift 끌기 = 옮기기 · 두 번 누르기와 Home = 맞추기 · 키보드(화살표 · + − · Shift+화살표) → 한 몸짓(관성까지) = 되돌리기 한 단계 →
 // 디테일 시점도 모델 속으로 들어가지 않는다(Needs a look이 되지 않는다) → axe(다크 · 라이트) → 폰 390px(한 손가락 돌리기 · 두 손가락 확대 · 옮기기, 44px, 가로로 넘치지 않음) → 정리
 import { AxeBuilder } from '@axe-core/playwright';
@@ -103,7 +103,7 @@ export default {
     const editorText = await editor(p).innerText();
     expect(!/[°%]/.test(editorText), `the camera editor still shows a degree or percent readout: ${editorText.replace(/\n+/g, ' | ')}`);
     for (const t of ['Model size in frame', 'Place the camera', 'Fill the frame', 'Closer', 'Farther', 'Angle', 'Height', 'Distance']) expect(!editorText.includes(t), `the camera editor still says "${t}"`);
-    // 영상 칸 안의 도크(Start view · Done · 조작 안내)는 150-camera-dock이 본다 — 여기는 영상 위에 수치 · 칩 · 안내문이 없다는 것
+    // 영상 칸 안의 도크(Start view · Done · 조작 안내)는 152-camera-dock이 본다 — 여기는 영상 위에 수치 · 칩 · 안내문이 없다는 것
     const previewText = await p.locator('.lf-mq-preview').evaluate((el) => { const c = el.cloneNode(true); c.querySelector('.lf-mq-preview__dock')?.remove(); return c.textContent ?? ''; });
     expect(!/[°%]|Drag to|Editing|Angle|Fills/.test(previewText.replace(/Top \d+%|Bottom \d+%/g, '')), `the preview still shows camera text: ${previewText.replace(/\n+/g, ' | ')}`);
     expect(await view(p).getAttribute('role') === 'application' && await view(p).getAttribute('aria-label') === 'Camera view', 'the drag surface has no name for a screen reader');
@@ -306,10 +306,8 @@ export default {
     const t2 = await still(m);
     expect(dist(t2) / dist(t1) < 0.7, `spreading two fingers changed the distance by ×${(dist(t2) / dist(t1)).toFixed(2)}`);
     expect(Math.abs(turn(t1, t2)) < 1.5, 'pinching turned the camera');
-    // (폰 영상은 시점 도크 때문에 좁다 — 손가락은 영상 안에서 시작한다)
-    const hw = Math.floor(mb.width / 2) - 10; const closing = (hw - 10) / 8;
-    await touch('touchStart', [[cx - hw, cy], [cx + hw, cy]]);
-    for (let i = 1; i <= 8; i++) { await touch('touchMove', [[cx - hw + i * closing, cy], [cx + hw - i * closing, cy]]); await m.waitForTimeout(20); }
+    await touch('touchStart', [[cx - 90, cy], [cx + 90, cy]]);
+    for (let i = 1; i <= 8; i++) { await touch('touchMove', [[cx - 90 + i * 9, cy], [cx + 90 - i * 9, cy]]); await m.waitForTimeout(20); }
     await touch('touchEnd', []);
     const t3 = await still(m);
     expect(dist(t3) / dist(t2) > 1.4, `pinching two fingers closer changed the distance by ×${(dist(t3) / dist(t2)).toFixed(2)}`);

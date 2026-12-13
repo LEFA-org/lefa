@@ -2,7 +2,8 @@
 // 오른쪽 칸은 그대로 Make it yours · 시점 편집은 영상 바로 아래 도크 한 줄 (영상과 같은 칸 안) → 영상 크기는 도크가 열릴 때 한 번만 줄고, 안내 · 칩 · 시점 바꾸기로 다시 변하지 않는다 →
 // 시작/끝 세그먼트(직접 정한 시점만 점, Auto/Custom 글자 · 썸네일 없음) · 아이콘 단추 셋(이름은 툴팁 · aria-label만, 글자 없음) · Reset은 고른 시점이 직접 정한 것일 때만 · Fit model은 두 번 누르기와 같은 일 ·
 // Open in Fine-tune · 한 번만 보이는 조작 안내(첫 끌기 또는 ×로 닫고 이 브라우저에만 기억, localStorage를 못 읽어도 동작) · 디테일 칩 · Esc/Done · axe(다크 · 라이트) ·
-// 폰 390px: 영상 밑 시트(누르는 것 48px, 가로로 넘치지 않음, 시트 높이가 변하지 않음) → 정리
+// 태블릿 폭(768 · 820 · 1024 · 1280)에서 도크가 넘치지 않음 · 끌어서 연 도크에도 안내가 보임 · 관성 중 단추가 이김 ·
+// 폰 390px: 영상 밑 시트(칩이 있어도 영상 430px 이상, 안내는 영상 위에 뜸, 누르는 것 48px, 가로로 넘치지 않음, 시트 높이가 변하지 않음) → 정리
 import { AxeBuilder } from '@axe-core/playwright';
 
 const RUN = Date.now().toString(36);
@@ -176,6 +177,16 @@ export default {
     expect(dist(await camera(p)) < dist(viaButton) * 0.95, 'one Undo did not take back Fit model');
     await saved(p);
 
+    // 6b. 끌고 놓은 뒤 관성이 남은 동안 단추를 눌러도 단추가 이긴다 (남은 움직임이 다음 프레임에 옛 시점으로 덮어쓰지 않는다 — 포인터 · 키 없이 눌러도: 화면 읽기 · 음성)
+    await p.mouse.move(mid[0], mid[1]); await p.mouse.down();
+    for (let i = 1; i <= 5; i++) { await p.mouse.move(mid[0] + i * 24, mid[1]); await p.waitForTimeout(16); }
+    await p.mouse.up();
+    await dock(p).getByTestId('camera-view-fit').evaluate((el) => el.click());
+    const fitted = await still(p); await saved(p);
+    await view(p).focus(); await p.keyboard.press('Home');
+    const homed = await still(p);
+    expect(fitted.every((v, i) => Math.abs(v - homed[i]) < 0.6), `Fit model pressed while the drag was still coasting was overwritten by the coasting (${fitted} / ${homed})`);
+
     // 7. 키보드: 화살표는 그대로 통한다 · Esc = Done (아래 9번)
     await view(p).focus(); await p.keyboard.press('ArrowLeft'); await still(p); await saved(p);
     await p.keyboard.press('Tab'); // 끌기 층 다음은 도크의 단추들 (키보드로도 닿는다)
@@ -202,6 +213,43 @@ export default {
     expect(await panel(p).getByTestId('camera-end').isVisible(), 'Details › Camera went away while the camera editor is open');
     await dock(p).getByTestId('camera-done').click(); await dock(p).waitFor({ state: 'detached' });
     await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'camera-start', null, { timeout: 5000 });
+
+    // 9b. 끌어서 도크를 열어도 안내는 보인다 (그 끌기는 세지 않는다) — 열린 뒤 첫 끌기에서 닫힌다
+    await p.evaluate(() => localStorage.removeItem('lefa.media.cameraTip'));
+    await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await noTour(p); await modelReady(p);
+    expect(await dock(p).count() === 0, 'the dock is open on a fresh load');
+    if ((await p.getByTestId('mi-details-toggle').getAttribute('aria-expanded')) !== 'true') await p.getByTestId('mi-details-toggle').click();
+    await panel(p).getByRole('group', { name: 'Cut to place the camera for' }).getByRole('button').nth(1).click(); // 글자가 없는 컷 (글자 위를 끌면 글자가 움직인다)
+    await p.waitForTimeout(400);
+    const fb = await preview(p).boundingBox();
+    await drag(p, [fb.x + fb.width * 0.5, fb.y + fb.height * 0.5], [fb.x + fb.width * 0.5 + 90, fb.y + fb.height * 0.5]);
+    await dock(p).waitFor(); await still(p);
+    await dock(p).getByTestId('camera-tip').waitFor({ timeout: 4000 });
+    expect(await p.evaluate(() => localStorage.getItem('lefa.media.cameraTip')) !== 'done', 'opening the dock by dragging already used up the tip');
+    const fb2 = await preview(p).boundingBox();
+    await drag(p, [fb2.x + fb2.width * 0.5, fb2.y + fb2.height * 0.5], [fb2.x + fb2.width * 0.5 - 60, fb2.y + fb2.height * 0.5]);
+    await dock(p).getByTestId('camera-tip').waitFor({ state: 'detached' });
+    expect(await p.evaluate(() => localStorage.getItem('lefa.media.cameraTip')) === 'done', 'the first drag in the open dock did not close the tip');
+    await p.keyboard.press('Escape'); await dock(p).waitFor({ state: 'detached' });
+
+    // 9c. 좁은 가운데 칸 (태블릿 폭 768 · 820 · iPad 가로 1024, 그리고 1280): 도크의 단추 · 세그먼트 · Done이 도크 밖으로 넘치지 않고 44px 이상, 영상 아래 칸 안에 있다
+    if (!(await panel(p).count())) { const tg = p.getByTestId('mi-details-toggle'); if ((await tg.getAttribute('aria-expanded')) !== 'true') await tg.click(); }
+    for (const width of [768, 820, 1024, 1280]) {
+      await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(400);
+      await panel(p).getByTestId('camera-start').scrollIntoViewIfNeeded().catch(() => undefined);
+      await panel(p).getByTestId('camera-start').click(); await dock(p).waitFor(); await settle(p); await p.waitForTimeout(300);
+      const dk = await dock(p).boundingBox(); const wr = await p.locator('.lf-mq-preview__wrap').boundingBox(); const vb = await preview(p).boundingBox();
+      const parts = await dock(p).locator('.lf-cdock__segs button, .lf-cdock__tools button, .lf-cdock__done').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('data-testid') || e.textContent, r.left, r.right, r.width, r.height]; }));
+      const out = parts.filter(([, l, r]) => l < dk.x - 1 || r > dk.x + dk.width + 1);
+      expect(!out.length, `at ${width}px the dock overflows (${dk.width}px wide): ${JSON.stringify(out)}`);
+      expect(await dock(p).evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `at ${width}px the dock is wider than itself`);
+      expect(!parts.filter(([, , , w, h]) => w < 44 || h < 44).length, `at ${width}px a dock button is under 44px: ${JSON.stringify(parts.filter(([, , , w, h]) => w < 44 || h < 44))}`);
+      expect(dk.x >= wr.x - 1 && dk.x + dk.width <= wr.x + wr.width + 1 && dk.y >= vb.y + vb.height - 1 && dk.y + dk.height <= wr.y + wr.height + 1, `at ${width}px the dock is not inside the preview panel under the video (${JSON.stringify({ dk, wr, vb })})`);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, `at ${width}px the page scrolls sideways`);
+      if (width === 820) await shot(p, 'tablet-820');
+      await p.keyboard.press('Escape'); await dock(p).waitFor({ state: 'detached' });
+    }
+    await p.setViewportSize({ width: 1440, height: 982 }); await p.waitForTimeout(300);
 
     // 10. 저장소를 못 읽는 브라우저(비공개 모드 등): 안내는 늘 보이고 닫기도 동작한다 (기억만 못 한다)
     const blocked = await b.newContext({ storageState: await p.context().storageState(), viewport: { width: 1440, height: 982 } });
@@ -241,7 +289,7 @@ export default {
     await panel(lsheet).waitFor({ timeout: 30000 });
     await panel(lsheet).getByRole('group', { name: 'Cut to place the camera for' }).getByRole('button').first().click();
     await panel(lsheet).getByTestId('camera-start').click();
-    await dock(lm).waitFor(); await dock(lm).getByTestId('camera-tip').waitFor(); await lsheet.waitFor({ state: 'detached' });
+    await dock(lm).waitFor(); await lm.getByTestId('camera-tip').waitFor(); await lsheet.waitFor({ state: 'detached' });
     await shot(lm, 'phone-light-tip'); await axe(lm, 'light phone dock · tip on');
     await lightPhone.close();
 
@@ -261,12 +309,14 @@ export default {
     const pd = await dock(m).boundingBox(); const pv = await preview(m).boundingBox();
     expect(pd.y >= pv.y + pv.height - 1 && pd.y + pd.height <= 844 + 1, `the phone sheet is not under the video and on the screen (video ends ${pv.y + pv.height}, sheet ${pd.y}–${pd.y + pd.height})`);
     expect(Math.abs(pd.width - 390) <= 1, `the phone sheet is not the full width (${pd.width})`);
-    expect(pv.height > 200, `the video on the phone is only ${pv.height}px tall`);
+    expect(pv.height >= 430, `the video on the phone is only ${pv.height}px tall (a cut with detail chips)`);
+    expect(await m.locator('.lf-ed5-modebar').count() === 0, 'the Template/Fine-tune bar is still on the phone while the camera is edited');
+    expect(await m.locator('.lf-mq-preview__wrap').getByTestId('camera-tip').count() === 1 && await dock(m).getByTestId('camera-tip').count() === 0, 'the phone tip is not floating over the video');
     const phoneSmall = await small(m, 44);
     expect(!phoneSmall.length, `a phone dock target is smaller than 44px: ${JSON.stringify(phoneSmall)}`);
     for (const [n, h, w] of await m.locator('.lf-mcv-phone').getByRole('button').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => [e.getAttribute('data-testid') || e.getAttribute('aria-label') || e.textContent, e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `an Edit camera target (${n}) is ${w}×${h}px on the phone`);
     expect(await dock(m).getByTestId('camera-done').isVisible() && await dock(m).getByTestId('camera-tab-start').isVisible() && await dock(m).getByTestId('camera-view-fit').isVisible(), 'the phone sheet misses Done, the view buttons or Fit model');
-    expect((await dock(m).getByTestId('camera-tip').innerText()).trim() === 'Drag to turn · Pinch to zoom · Two fingers to move', `phone tip: ${await dock(m).getByTestId('camera-tip').innerText()}`);
+    expect((await m.getByTestId('camera-tip').innerText()).trim() === 'Drag to turn · Pinch to zoom · Two fingers to move', `phone tip: ${await m.getByTestId('camera-tip').innerText()}`);
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
     await shot(m, 'phone-tip'); await axe(m, 'phone dock · tip on');
@@ -278,7 +328,7 @@ export default {
     await still(m); await saved(m);
     same(pd, await dock(m).boundingBox(), 'the phone sheet moved when the tip closed');
     same(pv, await preview(m).boundingBox(), 'the phone video changed size when the tip closed');
-    expect(await dock(m).getByTestId('camera-tip').count() === 0, 'the phone tip is still on after the first drag');
+    expect(await m.getByTestId('camera-tip').count() === 0, 'the phone tip is still on after the first drag');
     const t1 = await camera(m);
     expect(t0.some((v, i) => Math.abs(v - t1[i]) > 1), 'a one-finger drag on the phone did not turn the camera');
     expect(await dock(m).getByTestId('camera-tab-start').locator('.lf-cdock__dot').count() === 1, 'the start view has no dot after the drag on the phone');
