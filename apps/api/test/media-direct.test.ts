@@ -339,3 +339,20 @@ describe('the stored text box follows the drawn text (review: quality check, Mov
     expect(oh.x < 0 || oh.y < 0).toBe(true);
   });
 });
+
+describe('settleText (Quick and Fine-tune share it: drawn text stays on screen, the stored box is narrowed only past the safe zone)', () => {
+  const z = safeZoneRect('9:16'); const range = { x0: z.x * D.width, x1: (z.x + z.w) * D.width };
+  const box: Box = { x: 0.05, y: 0.3, w: 0.9, h: 0.05 }; const ext: TextExtent = { x: 0, y: 0, w: 120, h: boxPx(box, D).h };
+  const extAt = (b: Box): TextExtent => ({ x: 0, y: 0, w: 120, h: boxPx(b, D).h }); // 왼쪽 정렬: 폭은 늘 120px
+  it('dragging the wide box far right: the drawn text ends at the preview edge, the box is narrowed to the safe zone edge at most — never left outside', async () => {
+    const { settleText } = await import('../src/lib/media-scene');
+    const far = { ...box, x: 0.9 };
+    const out = settleText(far, D, 0, ext, extAt, 4, range); const h = boxPx(hugBox(out, D, 0, ext), D);
+    expect(h.cx + h.w / 2).toBeCloseTo(D.width, 6); // 글자는 미리보기 오른쪽 끝
+    expect(out.w).toBeLessThan(far.w); expect(boxPx(out, D).w).toBeGreaterThanOrEqual(120 + 4 - 1e-6);
+    // 안전영역 안에서 놓으면 상자는 그대로
+    const inside = { ...box, x: z.x, w: z.w }; expect(settleText(inside, D, 0, ext, extAt, 4, range)).toEqual(inside);
+    // ext가 없으면 상자 자체를 미리보기 안으로 (보통 부르는 쪽이 먼저 걸러 낸다)
+    const nul = settleText(far, D, 0, null, () => null, 4, range); expect(nul.x + nul.w).toBeLessThanOrEqual(1 + 1e-9);
+  });
+});

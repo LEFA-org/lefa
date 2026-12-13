@@ -268,3 +268,14 @@ describe('follow-up 2: auto spots across a template switch, Position preset', ()
     expect(placeText(own, 'nope', square)).toMatchObject({ ok: false, reason: 'not-found' });
   });
 });
+
+describe('moveTextTo raw (Quick: the caller already fitted the drawn text on screen)', () => {
+  it('raw keeps a wide box that sticks out (only the saved range -1..2 holds); the default still keeps 25% on screen; both mark the text as moved', () => {
+    const s = base(); const c = clip(s, 'text-title-1')!;
+    const far: Box = { ...c.box!, x: 0.9 };
+    const raw = take(moveTextTo(s, c.id, s.aspect, far, { raw: true })); expect(clip(raw, c.id)!.box!.x).toBe(0.9); expect(clip(raw, c.id)!.moved).toBe(true);
+    const dflt = take(moveTextTo(s, c.id, s.aspect, far)); expect(clip(dflt, c.id)!.box!.x).toBeLessThan(0.9); // 25%는 화면 안에
+    const wild = take(moveTextTo(s, c.id, s.aspect, { ...c.box!, x: 5, y: -4 }, { raw: true })); expect(clip(wild, c.id)!.box!.x).toBe(2); expect(clip(wild, c.id)!.box!.y).toBe(-1);
+    expect(validateSnapshot(wild).ok).toBe(true);
+  });
+});

@@ -26,16 +26,18 @@ export function homeBox(s: ProjectSnapshot, t: Track, c: Clip): Box | null {
 }
 
 /** 글자 하나를 그 비율에서 box 자리로 (끌어 옮기기 · 화살표 키). 안전영역 밖도 된다 — 화면 안에만 남긴다. 옮긴 글자로 표시한다. 잠긴 것 · 글자가 아닌 것은 거절 */
-export function moveTextTo(s: ProjectSnapshot, clipId: string, aspect: MediaAspect, box: Box): OpResult {
+export function moveTextTo(s: ProjectSnapshot, clipId: string, aspect: MediaAspect, box: Box, o: { raw?: boolean } = {}): OpResult {
   const at = locate(s, clipId); if (!at) return { ok: false, reason: 'not-found' };
   if (at.track.locked || at.clip.locked) return { ok: false, reason: 'locked' };
   if (at.clip.type !== 'text' || !at.clip.box) return { ok: false, reason: 'out-of-range' };
   // 다른 비율에서 옮기면 그 비율의 따로 둔 자리만 (옮긴 표시는 붙이지 않는다 — update-clip-in과 같다).
   // 프로젝트 비율에서 옮기면 옮긴 표시를 붙이고, 비율을 오가며 저절로 남긴 자리(autoBoxes)만 버린다 — 그 비율도 새 자리에서 다시 놓인다. 사람이 그 비율에서 직접 둔 자리는 남는다
-  if (aspect !== s.aspect) return setAspectBox(s, clipId, aspect, clampBoxOnScreen(box));
+  // raw = 부르는 쪽이 이미 그려진 글자를 화면 안에 맞춰 둔 상자 (넓은 줄바꿈 폭 상자는 화면 밖으로 나가 있어도 된다) — 저장 검증 범위(-1..2)만 지킨다
+  const put = o.raw ? { ...box, x: Math.max(-1, Math.min(2, box.x)), y: Math.max(-1, Math.min(2, box.y)) } : clampBoxOnScreen(box);
+  if (aspect !== s.aspect) return setAspectBox(s, clipId, aspect, put);
   const mark = (c: Clip): Clip => ({ ...dropAutoBoxes(c), moved: true });
   const marked = { ...s, tracks: s.tracks.map((t) => (t !== at.track ? t : { ...t, clips: t.clips.map((c) => (c === at.clip ? mark(c) : c)) })) };
-  return setAspectBox(marked, clipId, aspect, clampBoxOnScreen(box));
+  return setAspectBox(marked, clipId, aspect, put);
 }
 
 /** 글자 하나를 한 줄 높이(그 글자 크기)만큼 위(-1) · 아래(1)로 (끝 글 도구의 위로 · 아래로 — 설계 TPL04 · TPLM03). moveTextTo와 같다: 옮긴 표시 · 화면 안에만 */

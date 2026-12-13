@@ -3,7 +3,7 @@
 // 안전영역은 안내일 뿐 막지 않는다 — 밖이면 "Move inside"만. 잠긴 클립은 점선 상자 + 자물쇠 (손잡이 없음), 숨긴 줄의 클립은 점선 자리표시만.
 // 기하(돌린 상자의 손잡이 · 크기 조절 한도 · 붙기)는 순수 함수 @api/lib/media-scene/selection-geometry (단위 테스트), 숫자는 media-direct-config (TBD)
 import { Lock, RotateCw, TriangleAlert, EyeOff } from 'lucide-react';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { Button } from 'ultima-ds';
 import { DIRECT_CONFIG } from '@api/lib/media-direct-config';
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
@@ -15,7 +15,7 @@ import {
 import { clampBoxOnScreen, moveTextBox } from '@api/lib/media-scene/text-edit';
 import { useT } from '@/lib/i18n';
 import { SelectionToolbar } from './SelectionToolbar';
-import { textExtentIn, type PreviewEdit } from './TextLayer';
+import { textExtentIn, useFontRemeasure, type PreviewEdit } from './TextLayer';
 import '@/styles/media-editor-text.css';
 import '@/styles/media-direct.css';
 
@@ -56,8 +56,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
 
   const where = (id: string) => { for (const tr of s.tracks) { const c = tr.clips.find((x) => x.id === id); if (c) return { c, tr }; } return null; };
   // 글자의 선택 상자 · 누르는 자리는 그려진 글자에 맞춘다 (상자는 줄바꿈 폭이라 왼쪽 정렬 글자보다 훨씬 넓다) — 글꼴이 늦게 오면 다시 잰다
-  const [, setFontStamp] = useState(0);
-  useEffect(() => { const f = typeof document === 'undefined' ? undefined : document.fonts; if (!f) return; const bump = () => setFontStamp((n) => n + 1); f.addEventListener('loadingdone', bump); return () => f.removeEventListener('loadingdone', bump); }, []);
+  useFontRemeasure();
   const extOf = (o: OverlayState, box: Box) => textExtentIn(o, box, d);
   const items = overlays.filter((o) => o.box).map((o) => ({ o, hit: where(o.clipId), ext: extOf(o, o.box!) })).filter((x): x is { o: OverlayState; hit: { c: Clip; tr: Track }; ext: TextExtent | null } => !!x.hit);
   /** 누르는 자리: 그려진 글자에 맞추되 너무 작으면(한두 낱말) 가운데를 지켜 최소 크기까지 넓힌다 */
