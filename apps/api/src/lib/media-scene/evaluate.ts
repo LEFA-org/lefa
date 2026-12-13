@@ -20,6 +20,7 @@ import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { liftOffCredit } from './credit';
+import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
@@ -474,15 +475,18 @@ export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: Proje
   return ks;
 }
 
-/** 이 장면에서 보이는 글자 상자 (모델 자리를 정할 때 · 겹침 점검). 데이터가 없어 숨는 글자 · 라벨(부품을 가리키는 글자)은 뺀다 */
-export function sceneTextBoxes(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds | null): { clipId: string; trackId: string; box: Box }[] {
+/**
+ * 이 장면에서 보이는 글자 상자 (모델 자리를 정할 때 · 겹침 점검). 데이터가 없어 숨는 글자 · 라벨(부품을 가리키는 글자)은 뺀다.
+ * framing = 모델 구도용: 사람이 옮긴 글자는 옮기기 전 템플릿 자리로 센다 (text-home framingBox) — 글자를 옮겨도 모델이 줄거나 비켜서지 않고, 글자가 모델 위에 얹힌다
+ */
+export function sceneTextBoxes(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds | null, framing = false): { clipId: string; trackId: string; box: Box }[] {
   const work = sizedWork(snapshot.work, bounds);
   const live = { assembled: scene.animationTracks.some((a) => a.kind === 'assemble') ? 0 : null };
   const end = scene.startFrame + scene.durationFrames;
   const yielded = yieldedLinks(snapshot);
   return snapshot.tracks.flatMap((t) => (t.type !== 'text' || t.hidden ? [] : t.clips
     .filter((c) => c.box && c.text && !c.targetIds.length && c.startFrame < end && c.startFrame + c.durationFrames > scene.startFrame && !yielded.has(c.id) && resolveText(c.text, work, live) !== null)
-    .map((c) => ({ clipId: c.id, trackId: t.id, box: c.box! }))));
+    .flatMap((c) => { const box = framing ? framingBox(snapshot, t, c) : c.box; return box ? [{ clipId: c.id, trackId: t.id, box }] : []; })));
 }
 
 /** 부품이 움직여 모델 상자 밖으로 나가는 장면(분해)은 그만큼 넓힌 상자로 맞춘다 — 조립은 부품이 밖에서 들어오는 것이 연출이라 넓히지 않는다 */
@@ -506,7 +510,7 @@ export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: B
   const modelAspect = projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg));
   // 키 큰 모델 (CAM06b): 세로가 먼저 닿는 모델은 모델 자리를 위 · 아래로 넓혀 맞춘다 — 글자는 그대로 피한다. 디테일 컷은 그대로
   const zone = !focus ? tallZone(snapshot.aspect, modelAspect) : null;
-  const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds).map((x) => x.box), modelAspect, zone ?? undefined);
+  const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds, true).map((x) => x.box), modelAspect, zone ?? undefined);
   return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting), ...(zone ? { reference: zone } : {}) };
 }
 

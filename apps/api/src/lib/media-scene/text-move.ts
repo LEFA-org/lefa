@@ -1,28 +1,17 @@
 // 미리보기에서 글자를 고르고 옮기기 (Quick · Fine-tune 공통 — 슬라이스 TM): 안전영역은 안내일 뿐이라 어디로든 옮길 수 있고(화면 밖으로 사라지지만 않게),
 // 옮긴 글자는 Clip.moved로 표시해 템플릿 · 스타일 · 비율 · 불러오기가 다시 놓지 않는다. "원래 자리로"는 템플릿 자리를 지금 규칙(스타일 · 비율)으로 다시 구한다. 순수
-import { CTA_TRACK } from './ending';
 import { evaluate, type EvalContext } from './evaluate';
 import type { OpResult } from './ops';
 import { REFLOW_DEFAULT_TEXT_SIZE, reflowSnapshot, setAspectBox } from './reflow';
-import type { Box, Clip, MediaAspect, ProjectSnapshot, TextBinding, Track } from './schema';
-import { fitEndingLink, linkBox } from './templates';
-import { safeZoneRect } from './text';
+import type { Box, Clip, MediaAspect, ProjectSnapshot, Track } from './schema';
+import { fitEndingLink } from './templates';
+import { slotHomeBox } from './text-home';
 import { clampBoxOnScreen, clampToSafe, lineHeightFrac } from './text-edit';
-import { textRulesOf, titleSlotLines, type Slot } from './title-slot';
-
-const TRACK_SLOT: Record<string, Slot> = { 'track-text-title': 'title', 'track-text-sub': 'sub', 'track-text-detail': 'detail' };
-const NAME_SLOT: Record<string, Slot> = { Title: 'title', 'Second line': 'sub', Details: 'detail' };
-const BINDING_SLOT: Partial<Record<TextBinding, Slot>> = { title: 'title', creator: 'sub', 'part-count': 'detail', dimensions: 'detail', 'build-progress': 'detail' };
+import { textRulesOf } from './title-slot';
 
 function locate(s: ProjectSnapshot, clipId: string): { track: Track; clip: Clip } | null {
   for (const track of s.tracks) for (const clip of track.clips) if (clip.id === clipId) return { track, clip };
   return null;
-}
-
-/** 템플릿 · Quick "Show in the video"가 둔 글자의 자리 이름: 줄(트랙)이 먼저, 없으면 바인딩 */
-function slotOf(t: Track, c: Clip): Slot | 'link' | null {
-  if (t.id === CTA_TRACK || c.text?.binding === 'work-link') return 'link';
-  return TRACK_SLOT[t.id] ?? (/^track-text-\d+$/.test(t.id) ? NAME_SLOT[t.name] : undefined) ?? (c.text ? BINDING_SLOT[c.text.binding] : undefined) ?? null;
 }
 
 /**
@@ -32,19 +21,8 @@ function slotOf(t: Track, c: Clip): Slot | 'link' | null {
  */
 export function homeBox(s: ProjectSnapshot, t: Track, c: Clip): Box | null {
   if (!c.box) return null;
-  const a = s.aspect; const z = safeZoneRect(a); const rules = textRulesOf(s);
-  const size = c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE; const lh = lineHeightFrac(a, size);
-  switch (slotOf(t, c)) {
-    case 'link': return linkBox(a, 'sub', rules);
-    case 'detail': return { x: z.x, y: z.y, w: z.w, h: lh };
-    case 'sub': return { x: z.x, y: z.y + z.h - lh, w: z.w, h: lh };
-    case 'title': {
-      const text = c.text?.binding === 'title' ? s.work.title : c.text?.content;
-      const n = titleSlotLines(a, text, { size, weight: c.textStyle?.weight ?? rules.title.weight });
-      return { x: z.x, y: z.y + z.h - lineHeightFrac(a, rules.sub.size) - n * lh, w: z.w, h: n * lh };
-    }
-    default: return clampToSafe(a, c.box);
-  }
+  const style = { size: c.textStyle?.size ?? REFLOW_DEFAULT_TEXT_SIZE, weight: c.textStyle?.weight ?? textRulesOf(s).title.weight };
+  return slotHomeBox(s, t, c, style) ?? clampToSafe(s.aspect, c.box);
 }
 
 /** 글자 하나를 그 비율에서 box 자리로 (끌어 옮기기 · 화살표 키). 안전영역 밖도 된다 — 화면 안에만 남긴다. 옮긴 글자로 표시한다. 잠긴 것 · 글자가 아닌 것은 거절 */

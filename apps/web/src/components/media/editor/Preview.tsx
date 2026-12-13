@@ -7,7 +7,7 @@ import type { PartsFile } from '@lefa/model-package';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
-import { evaluate, modelInfoOf, safeZoneRect, sceneFrameView, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneFrameView, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
 import { useT, type T } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -116,10 +116,12 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   const z = safeZoneRect(snapshot.aspect);
   const pctOf = (n: number) => `${n * 100}%`;
   const label = t('Preview of {title}, frame {frame}', { title: project.title, frame: fs.frame });
+  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — Template 미리보기의 data-model-box와 같은 값 (E2E가 글자를 옮겨도 모델이 그대로인지 읽는다)
+  const modelBox = fs.kind === 'model' && fs.camera && model ? projectBox(fs.camera, model.info.bounds, snapshot.aspect) : null;
 
   const body = (
     <div className="lf-mle-preview" ref={wrap}>
-      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}
+      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId} data-model-box={modelBox ? [modelBox.x, modelBox.y, modelBox.w, modelBox.h].map((v) => v.toFixed(4)).join(',') : undefined}
         onPointerDown={(e) => { blank.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
           // 빈 곳을 누르면(끌지 않았으면) 고른 글자 · 요소 대신 장면을 고른다 (슬라이스 B — 카메라 끌기는 그대로)

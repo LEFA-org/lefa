@@ -104,6 +104,8 @@ ORDER.push('146-media-timeline'); Object.assign(NEEDS, { '146-media-timeline': [
 ORDER.push('147-media-text-style'); Object.assign(NEEDS, { '147-media-text-style': ['03-signup', '10-upload-publish'] });
 // Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (손잡이 · 크기 · 회전 · 붙기 · 툴바 · 키보드 · 폰)
 ORDER.push('148-media-direct'); Object.assign(NEEDS, { '148-media-direct': ['03-signup', '10-upload-publish'] });
+// Media Lab 글자는 모델 위에 얹힌다: 글자를 옮겨도 모델의 크기 · 자리와 미리보기 크기가 그대로 · 내보낸 그림에서도 글자가 모델 위 (Template · Fine-tune · 폰)
+ORDER.push('149-text-over-model'); Object.assign(NEEDS, { '149-text-over-model': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
