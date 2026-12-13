@@ -171,6 +171,41 @@ export default {
     await drag(p, { x: sf3.x + sf3.width / 2, y: sf3.y + sf3.height / 2 }, { x: sf3.x + sf3.width / 2, y: fpb.y + fpb.height * 0.06 }, async (i) => { sameModel(f0, await read(p, 'editor-preview'), `Fine-tune drag to the top, step ${i}`); });
     await savedF(p);
 
+    // 5b. Position 프리셋 (Clip.moved를 안 붙이는 길): 위 · 모델 한가운데로 놓아도 모델 상자 · 미리보기 크기는 그대로
+    const posSel = p.getByTestId('text-position');
+    for (const place of ['top-center', 'middle-center']) {
+      await posSel.selectOption(place); await savedF(p); await p.waitForTimeout(300);
+      const v = await read(p, 'editor-preview'); sameView(f0, v, `Position ${place}`); sameModel(f0, v, `Position ${place}`);
+    }
+    {
+      const pf = await p.getByTestId('selection-frame').first().boundingBox(); const ep = await p.getByTestId('editor-preview').boundingBox();
+      expect(share({ x: (pf.x - ep.x) / ep.width, y: (pf.y - ep.y) / ep.height, w: pf.width / ep.width, h: pf.height / ep.height }, f0.model) > 0.4, 'Position › Middle center does not put the title over the model');
+    }
+
+    // 5c. 다른 비율(16:9)을 보며 끌기 (그 비율의 따로 둔 자리 — Clip.moved를 안 붙이는 길): 그 비율의 모델 상자 · 미리보기 크기는 끄는 동안 그대로, 프로젝트 비율로 돌아오면 모델도 그대로
+    const aspectSel = p.getByTestId('editor-aspect');
+    await aspectSel.selectOption('16:9'); await p.waitForTimeout(800);
+    await p.waitForFunction(() => !!document.querySelector('[data-testid="editor-preview"]')?.getAttribute('data-model-box'), null, { timeout: 15000 });
+    const g0 = await read(p, 'editor-preview');
+    expect(g0.w > g0.h, `the 16:9 preview is not wide (${g0.w}×${g0.h})`);
+    const hitW = p.getByRole('button', { name: /^Move text: E2E/ }).first();
+    await hitW.waitFor(); await hitW.click(); await p.getByTestId('selection-frame').first().waitFor();
+    await p.waitForTimeout(300);
+    const gSel = await read(p, 'editor-preview'); sameView(g0, gSel, '16:9: selecting'); sameModel(g0, gSel, '16:9: selecting');
+    const sw = await p.getByTestId('selection-frame').first().boundingBox(); const wpb = await p.getByTestId('editor-preview').boundingBox();
+    await drag(p, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, { x: sw.x + sw.width / 2, y: wpb.y + (g0.model.y + g0.model.h / 2) * wpb.height }, async (i) => {
+      const v = await read(p, 'editor-preview'); sameView(g0, v, `16:9 drag step ${i}`); sameModel(g0, v, `16:9 drag step ${i}`);
+    });
+    await savedF(p); await p.waitForTimeout(300);
+    const gOver = await read(p, 'editor-preview'); sameView(g0, gOver, '16:9: dropped'); sameModel(g0, gOver, '16:9: dropped');
+    const sw2 = await p.getByTestId('selection-frame').first().boundingBox();
+    expect(share({ x: (sw2.x - wpb.x) / wpb.width, y: (sw2.y - wpb.y) / wpb.height, w: sw2.width / wpb.width, h: sw2.height / wpb.height }, g0.model) > 0.3, '16:9: the dropped text is not over the model');
+    await shot(p, 'fine-16x9-over-model');
+    await aspectSel.selectOption('9:16'); await p.waitForTimeout(800);
+    await p.waitForFunction(() => !!document.querySelector('[data-testid="editor-preview"]')?.getAttribute('data-model-box'), null, { timeout: 15000 });
+    sameModel(f0, await read(p, 'editor-preview'), 'back in the project shape');
+    await p.getByRole('button', { name: /^Move text: E2E/ }).first().click(); await p.getByTestId('selection-frame').first().waitFor();
+
     // 6. 내보낸 정지 그림: 글자 상자(노란 배경)가 모델 위에 통째로 그려진다 — 글자를 다시 모델 한가운데로 둔 채
     const sf4 = await p.getByTestId('selection-frame').first().boundingBox();
     await drag(p, { x: sf4.x + sf4.width / 2, y: sf4.y + sf4.height / 2 }, { x: sf4.x + sf4.width / 2, y: fpb.y + (f0.model.y + f0.model.h / 2) * fpb.height });

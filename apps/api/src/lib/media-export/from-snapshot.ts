@@ -1,7 +1,7 @@
 // 프로젝트 스냅샷 → "Before you export" 확인의 입력 (MLX01 · MLX02 · MLM04). 순수 — 웹의 내보내기 화면이 부른다, 테스트는 apps/api/test/media-export-render-plan.
 // 스냅샷이 실제로 쓰는 자산만 본다 (숨긴 트랙은 빼고). 목록에 없는 자산 = missing (Media에서 지웠다)
 import type { MediaAspect } from '../media-config';
-import type { Bounds, ProjectSnapshot } from '../media-scene/schema';
+import type { ProjectSnapshot } from '../media-scene/schema';
 import { reflowSnapshot } from '../media-scene/reflow';
 import type { ExportCapability } from './capability';
 import type { ClipInfo, ExportAssetKind, ExportAssetStatus, ExportCheckInput, ExportFormatChoice } from './checks';

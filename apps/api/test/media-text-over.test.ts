@@ -1,10 +1,14 @@
 // 글자는 모델 위에 얹힌다 (순수, DB 없음): 글자를 옮겨도 모델 구도(크기 · 자리)가 바뀌지 않는다 — 예전에는 옮긴 상자를 모델이 피해 가느라 모델이 줄었다 (cameraFraming → regionAvoiding).
 // 사람이 옮기지 않은 템플릿 글자는 예전처럼 모델이 피한다 (옛 프로젝트의 모습 그대로)
 import { describe, expect, it } from 'vitest';
-import { addTextPreset } from '../src/lib/media-scene/text-edit';
-import { cameraAt, cameraFraming, projectBox, sceneCameraKeys, sceneTextBoxes, sortedScenes, safeZoneRect, evaluate, buildProjectFromTemplate, type Bounds, type Box, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
+import { addTextPreset, placeBox, resizeTextBox } from '../src/lib/media-scene/text-edit';
+import { cameraAt, cameraFraming, projectBox, projectedAspect, regionAvoiding, tallZone, viewDir, sceneCameraKeys, sceneTextBoxes, sortedScenes, safeZoneRect, evaluate, buildProjectFromTemplate, type Bounds, type Box, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
 import { framingBox, slotOf } from '../src/lib/media-scene/text-home';
-import { homeBox, moveTextTo, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
+import { homeBox, moveTextLine, moveTextTo, placeText, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
+import { reflowSnapshot } from '../src/lib/media-scene/reflow';
+import { addClip, addTrack, createClip, updateClip } from '../src/lib/media-scene/ops';
+import { MEDIA_ASPECTS, type MediaAspect } from '../src/lib/media-config';
+import { applyStyle } from '../src/lib/media-scene/style';
 import { setAspect } from '../src/lib/media-quick';
 
 const MODELS: Record<string, Bounds> = {
@@ -117,26 +121,29 @@ describe('where the model stands is decided by the template slot, not by the mov
     }
   });
 
-  it('home box (Back to its place) is the same as the template box — the rule moved to one module', () => {
-    const s = build('instructions-promo-light', '9:16');
-    for (const { t, c } of textClips(s)) {
-      const h = homeBox(s, t, c)!;
-      for (const k of ['x', 'y', 'w', 'h'] as const) expect(h[k], `${c.id}`).toBeCloseTo(c.box![k], 6);
+  it('Back to its place puts every template text back exactly where the template put it (the rule lives in one module now)', () => {
+    for (const slug of ['cinematic-reveal', 'instructions-promo-light'] as const) {
+      const s = buildAny(slug, '9:16', { link: true });
+      for (const { t, c } of textClips(s)) {
+        if (t.id === 'track-text-cta') continue; // 주소 줄은 부르는 쪽(fitEndingLink)이 줄 수 · 자리를 맞춘다 — E2E 142 · 145
+        const moved = take(moveTextTo(s, c.id, '9:16', { ...c.box!, y: 0.3 }));
+        const back = take(resetTextPosition(moved, c.id)).tracks.flatMap((x) => x.clips).find((x) => x.id === c.id)!;
+        for (const k of ['x', 'y', 'w', 'h'] as const) expect(back.box![k], `${slug} ${t.id}/${c.id} ${k}`).toBeCloseTo(c.box![k], 6);
+        expect(back.moved).toBeUndefined();
+      }
     }
   });
 
-  it('text you add yourself is avoided until you move it, then it simply sits on the model (the one-time change, documented)', () => {
+  it('text you add yourself in a row of its own (not a template text row) never makes the model keep away — it is an overlay, before and after a move', () => {
     const b = MODELS.house!; const s = build('cinematic-reveal', '9:16');
-    const added = addTextPreset(s, 'caption', sortedScenes(s.scenes)[0]!.startFrame + 2, {}); expect(added.ok).toBe(true);
-    const id = added.clipId!;
-    const withText = { ...take(added), tracks: take(added).tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === id ? { ...c, text: { binding: 'custom' as const, content: 'Look at this' } } : c)) })) };
-    const box = withText.tracks.flatMap((t) => t.clips).find((c) => c.id === id)!.box!;
-    // 더한 직후(안 옮김): 모델이 피한다 — 옛 프로젝트와 같다
-    expect(sceneTextBoxes(withText, sortedScenes(withText.scenes)[0]!, b, true).some((x) => x.clipId === id)).toBe(true);
-    // 옮기면: 모델은 더 이상 그 글자를 피하지 않는다 (글자 없는 구도와 같다)
-    const moved = take(moveTextTo(withText, id, '9:16', { ...box, y: 0.4 }));
-    expect(sceneTextBoxes(moved, sortedScenes(moved.scenes)[0]!, b, true).some((x) => x.clipId === id)).toBe(false);
-    expect(keysOf(moved, b)).toEqual(keysOf(s, b));
+    const row = take(addTrack(s, 'text', 'Notes')); const trackId = row.tracks.at(-1)!.id;
+    const own = take(addClip(row, trackId, createClip({ id: 'note-1', type: 'text', startFrame: 2, durationFrames: 90, box: { x: 0.1, y: 0.3, w: 0.8, h: 0.05 }, text: { binding: 'custom', content: 'Look at this' }, textStyle: { size: 48, weight: 700, color: '#ffffff', align: 'center' } })));
+    const withText = own; const box = { x: 0.1, y: 0.3, w: 0.8, h: 0.05 };
+    expect(sceneTextBoxes(withText, sortedScenes(withText.scenes)[0]!, b).some((x) => x.clipId === 'note-1')).toBe(true); // 글자 상자로는 있다
+    expect(sceneTextBoxes(withText, sortedScenes(withText.scenes)[0]!, b, true).some((x) => x.clipId === 'note-1')).toBe(false); // 구도는 피하지 않는다
+    expect(keysOf(withText, b)).toEqual(keysOf(s, b));
+    for (const y of [0.1, 0.4]) expect(keysOf(take(moveTextTo(withText, 'note-1', '9:16', { ...box, y })), b)).toEqual(keysOf(s, b));
+    expect(keysOf(take(placeText(withText, 'note-1', placeBox('9:16', box, 'middle-center'))), b)).toEqual(keysOf(s, b));
   });
 });
 
@@ -164,5 +171,140 @@ describe('text is drawn over the model', () => {
     expect(fs.overlays.some((o) => o.kind === 'text' && o.clipId === title.id)).toBe(true);
     // 장면(모델 · 카메라)은 오버레이가 아니다 — 그리는 쪽(미리보기 · 내보내기)이 장면을 먼저, 오버레이를 그 위에 그린다 (E2E 149가 화면 · 내보낸 그림으로 확인)
     expect(fs.kind).toBe('model'); expect(fs.camera).not.toBeNull();
+  });
+});
+
+// ── 글자를 어떻게 움직이든 (끌기 · 화살표 · Position 프리셋 · 크기 · 굵기 · 다른 비율에서 끌기 · 직접 쓴 글) 모델 구도는 움직이기 전과 같다 ──
+// 숫자는 집 모양 모델(MODELS.house)에서 예전 코드로 잰 값 (가로 × 세로, 화면 비율) — 아래 테스트가 "예전 값 그대로"를 못 박는다
+const SHAPES = MEDIA_ASPECTS;
+const buildAny = (slug: (typeof SLUGS)[number], aspect: MediaAspect, o: { link?: boolean; cta?: string; title?: string } = {}): ProjectSnapshot => {
+  const s = buildProjectFromTemplate(slug, { aspect, hasModel: true, modelAssetId: 'm1', photos: [], title: o.title ?? 'Gingerbread House', creator: 'Orion Pobursky', partCount: 812, ...(o.cta ? { cta: o.cta } : {}) }).snapshot;
+  return o.link ? { ...s, work: { ...s.work, link: 'https://lefa.pics/r/gingerbread' } } : s;
+};
+const titleOf = (s: ProjectSnapshot) => textClips(s).find(({ c }) => c.text!.binding === 'title')!;
+const patch = (s: ProjectSnapshot, id: string, p: Parameters<typeof updateClip>[2]) => take(updateClip(s, id, p));
+const near = (a: Box, b: Box, tol: number) => (['x', 'y', 'w', 'h'] as const).every((k) => Math.abs(a[k] - b[k]) <= tol);
+const sizeOf = (b: Box) => `${(b.w * 100).toFixed(1)}×${(b.h * 100).toFixed(1)}`;
+
+const house = MODELS.house!;
+describe('every way of moving or editing a text leaves the model alone', () => {
+
+  it('Fine-tune Position presets (they clear Clip.moved): Middle center puts the title on the model and the model stays — 9:16 75.5×39.9 · 16:9 37.5×63.0', () => {
+    for (const [a, want] of [['9:16', '75.5×39.9'], ['16:9', '37.5×63.0']] as const) {
+      const s = buildAny('cinematic-reveal', a); const t = titleOf(s).c;
+      const placed = take(placeText(s, t.id, placeBox(a, t.box!, 'middle-center')));
+      expect(placed.tracks.flatMap((x) => x.clips).find((c) => c.id === t.id)!.moved, 'a Position preset must not mark the text as moved').toBeUndefined();
+      expect(sizeOf(modelBoxes(s, house)[0]!), `${a} before`).toBe(want);
+      expect(keysOf(placed, house), `${a} Middle center`).toEqual(keysOf(s, house));
+      for (const place of ['top-left', 'top-center', 'middle-left', 'middle-right', 'bottom-right'] as const) {
+        expect(keysOf(take(placeText(s, t.id, placeBox(a, t.box!, place))), house), `${a} ${place}`).toEqual(keysOf(s, house));
+      }
+    }
+  });
+
+  it('dragging a text while previewing another shape (a per-shape spot, no moved flag): 9:16 project → 16:9 37.7×63.4 · 1:1 72.8×69.7 · 4:5 76.9×59.6 stay — in the preview and in that shape’s export', () => {
+    const s = buildAny('cinematic-reveal', '9:16'); const t = titleOf(s).c;
+    for (const [a, want] of [['16:9', '37.7×63.4'], ['1:1', '72.8×69.7'], ['4:5', '76.9×59.6']] as const) {
+      const base = reflowSnapshot(s, a);
+      expect(sizeOf(modelBoxes(base, house)[0]!), `${a} before`).toBe(want);
+      const dragged = take(moveTextTo(s, t.id, a, { ...titleOf(base).c.box!, y: 0.4 }));
+      const view = reflowSnapshot(dragged, a); // 미리보기 · 그 비율로 내보내기가 보는 스냅샷
+      expect(view.tracks.flatMap((x) => x.clips).find((c) => c.id === t.id)!.box!.y).toBeCloseTo(0.4, 9); // 글자는 끈 자리에 있다
+      expect(keysOf(view, house), `${a} dragged to y=0.4`).toEqual(keysOf(base, house));
+      expect(keysOf(dragged, house), 'the project shape is untouched').toEqual(keysOf(s, house));
+    }
+  });
+
+  it('changing the size or weight of a text, then moving it: the model never moves — Instructions Promo 9:16 closing line 48 px bold, one Move up (67.0×33.8)', () => {
+    const s = buildAny('instructions-promo-light', '9:16', { cta: 'Instructions on Lefa' });
+    const cta = textClips(s).find(({ t }) => t.id === 'track-text-cta')!;
+    const bigger = patch(s, cta.c.id, { textStyle: { ...cta.c.textStyle!, size: 48, weight: 700 }, box: resizeTextBox('9:16', cta.c.box!, cta.c.textStyle!.size, 48) });
+    expect(keysOf(bigger, house), 'after the size and weight change').toEqual(keysOf(s, house));
+    const up = take(moveTextLine(bigger, cta.c.id, -1));
+    expect(keysOf(up, house), 'after Move up').toEqual(keysOf(s, house));
+    // 같은 일을 제목에도 (글자 크기 칸 + 굵기, 그 뒤 끌기)
+    const t = titleOf(s).c;
+    const big = patch(s, t.id, { textStyle: { ...t.textStyle!, size: 140, weight: 400 }, box: resizeTextBox('9:16', t.box!, t.textStyle!.size, 140) });
+    expect(keysOf(big, house), 'a bigger title').toEqual(keysOf(s, house));
+    expect(keysOf(take(moveTextTo(big, t.id, '9:16', { ...big.tracks.flatMap((x) => x.clips).find((c) => c.id === t.id)!.box!, y: 0.3 })), house)).toEqual(keysOf(s, house));
+  });
+
+  it('a template text turned into your own words keeps counting at its template slot, so a 1% drag changes nothing (75.5×39.9)', () => {
+    const s = buildAny('cinematic-reveal', '9:16'); const t = titleOf(s).c;
+    const own = patch(s, t.id, { text: { binding: 'custom', content: 'My own title' } });
+    expect(keysOf(own, house), 'the words changed').toEqual(keysOf(s, house));
+    for (const dy of [0.01, -0.01, 0.2]) expect(keysOf(take(moveTextTo(own, t.id, '9:16', { ...t.box!, y: t.box!.y + dy })), house), `dy ${dy}`).toEqual(keysOf(s, house));
+    expect(sizeOf(modelBoxes(own, house)[0]!)).toBe('75.5×39.9');
+  });
+
+  it('the address line (link slot) and the closing line count at the ending slot wherever they are dragged — with a published address, every shape', () => {
+    for (const a of SHAPES) {
+      const s = buildAny('cinematic-reveal', a, { link: true, cta: 'Get the instructions' });
+      const links = textClips(s).filter(({ t }) => t.id === 'track-text-cta');
+      expect(links.length, `${a}: the ending has an address or closing line`).toBeGreaterThan(0);
+      for (const { c } of links) {
+        for (const y of [0.1, 0.4, 0.8]) expect(keysOf(take(moveTextTo(s, c.id, a, { ...c.box!, y })), house), `${a} ${c.id} y=${y}`).toEqual(keysOf(s, house));
+        expect(keysOf(take(placeText(s, c.id, placeBox(a, c.box!, 'middle-center'))), house), `${a} ${c.id} Middle center`).toEqual(keysOf(s, house));
+      }
+    }
+  });
+
+  it('every shape (1:1 · 4:5 · 9:16 · 16:9), every template, every style: drag · nudge · preset · own words never move the model', () => {
+    for (const slug of SLUGS) for (const a of SHAPES) for (const style of [null, 'premium-product', 'cinematic-diorama'] as const) {
+      let s = buildAny(slug, a, { link: true, cta: 'Get the instructions' });
+      if (style) { const r = applyStyle(s, style); if (r.ok) s = r.snapshot; }
+      const base = keysOf(s, house);
+      for (const { t, c } of textClips(s)) {
+        const tag = `${slug} ${a} ${style ?? 'no style'} ${t.id}/${c.id}`;
+        expect(keysOf(take(moveTextTo(s, c.id, a, { ...c.box!, y: 0.35 })), house), `${tag} drag`).toEqual(base);
+        expect(keysOf(take(moveTextTo(s, c.id, a, { ...c.box!, y: c.box!.y + 0.01 })), house), `${tag} nudge`).toEqual(base);
+        expect(keysOf(take(placeText(s, c.id, placeBox(a, c.box!, 'middle-center'))), house), `${tag} preset`).toEqual(base);
+        expect(keysOf(patch(s, c.id, { text: { binding: 'custom', content: 'Own words' } }), house), `${tag} own words`).toEqual(base);
+      }
+    }
+  });
+});
+
+describe('text nobody touched frames exactly as before', () => {
+  it('in the shape a project was built in, the framing box of every template text IS its box (pixel-identical to the old framing)', () => {
+    for (const slug of SLUGS) for (const a of SHAPES) for (const style of [null, 'premium-product', 'cinematic-diorama'] as const) for (const longTitle of [false, true]) {
+      let s = buildAny(slug, a, { link: true, cta: 'Get the instructions', ...(longTitle ? { title: 'The Great Gingerbread House of the Brick Winter Village' } : {}) });
+      if (style) { const r = applyStyle(s, style); if (r.ok) s = r.snapshot; }
+      for (const { t, c } of textClips(s)) {
+        const fb = framingBox(s, t, c);
+        if (!fb) continue; // 템플릿 글자 줄이 아닌 글자
+        expect(near(fb, c.box!, 1e-9), `${slug} ${a} ${style ?? 'no style'} ${longTitle ? 'long' : 'short'} ${t.id}/${c.id}: ${JSON.stringify(fb)} vs ${JSON.stringify(c.box)}`).toBe(true);
+      }
+    }
+  });
+
+  it('seen through another shape (exported or previewed in another aspect ratio) the framing box of an untouched template text IS the box it is drawn at', () => {
+    for (const slug of SLUGS) for (const from of SHAPES) for (const to of SHAPES) {
+      if (from === to) continue;
+      const view = reflowSnapshot(buildAny(slug, from, { link: true, cta: 'Get the instructions' }), to);
+      for (const { t, c } of textClips(view)) {
+        const fb = framingBox(view, t, c);
+        if (!fb) continue;
+        expect(near(fb, c.box!, 1e-9), `${slug} ${from}→${to} ${t.id}/${c.id}: ${JSON.stringify(fb)} vs ${JSON.stringify(c.box)}`).toBe(true);
+      }
+    }
+  });
+
+  it('the model region is exactly the old one — untouched projects in their own shape, previewed or exported in every other shape, and projects switched to another shape (576 cases × 3 models)', () => {
+    const old = (v: ProjectSnapshot, sc: ReturnType<typeof modelScenes>[number], b: Bounds) => {
+      const fr = cameraFraming(v, sc, b); const o = sc.cameraTrack.options;
+      const modelAspect = projectedAspect(fr.fitBounds!, viewDir(fr.azimuthDeg!, o.elevationDeg));
+      return regionAvoiding(v.aspect, sceneTextBoxes(v, sc, b).map((x) => x.box), modelAspect, tallZone(v.aspect, modelAspect) ?? undefined);
+    };
+    let n = 0;
+    for (const slug of SLUGS) for (const from of SHAPES) {
+      const src = buildAny(slug, from, { link: true, cta: 'Get the instructions' });
+      const cases: ProjectSnapshot[] = [src, ...SHAPES.filter((to) => to !== from).flatMap((to) => [reflowSnapshot(src, to), take(setAspect(src, to))])];
+      for (const v of cases) for (const b of Object.values(MODELS)) for (const sc of modelScenes(v)) {
+        const now = cameraFraming(v, sc, b).region!; const was = old(v, sc, b); n++;
+        for (const k of ['x', 'y', 'w', 'h'] as const) expect(now[k], `${slug} ${from}→${v.aspect} ${sc.id} ${k}`).toBeCloseTo(was[k], 9);
+      }
+    }
+    expect(n).toBeGreaterThan(500);
   });
 });

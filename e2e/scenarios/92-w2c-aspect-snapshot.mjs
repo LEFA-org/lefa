@@ -148,7 +148,7 @@ export default {
     await scrub(p, 45);
     await p.getByTestId('shape-reset').click();
     await p.waitForFunction((x) => { const el = document.querySelector(`[aria-label="Move text: ${x}"]`); return el && parseFloat(el.style.top) > 50; }, phrase);
-    await p.waitForFunction(() => !document.querySelector('[data-testid="shape-reset"]'));
+    await p.waitForFunction(() => { const b = document.querySelector('[data-testid="shape-reset"]'); return !b || b.getAttribute('aria-hidden') === 'true'; }); // 자리를 지키려고 숨겨 둔다 (안내 줄이 흔들리지 않게)
     await saved(p);
 
     // 7. 작업 화면: 그때의 판 · 바뀌었다 · 지금 프로젝트 열기 → Try again은 예전 판(1:1 글자가 위)

@@ -476,8 +476,8 @@ export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: Proje
 }
 
 /**
- * 이 장면에서 보이는 글자 상자 (모델 자리를 정할 때 · 겹침 점검). 데이터가 없어 숨는 글자 · 라벨(부품을 가리키는 글자)은 뺀다.
- * framing = 모델 구도용: 사람이 옮긴 글자는 옮기기 전 템플릿 자리로 센다 (text-home framingBox) — 글자를 옮겨도 모델이 줄거나 비켜서지 않고, 글자가 모델 위에 얹힌다
+ * 이 장면에서 보이는 글자 상자 (모델 자리를 정할 때 · 글자가 있는 장면인지). 데이터가 없어 숨는 글자 · 라벨(부품을 가리키는 글자)은 뺀다.
+ * framing = 모델 구도용: 템플릿 글자 줄의 글자는 늘 템플릿 자리로 센다 (text-home framingBox) · 직접 더한 글자는 피하지 않는다 — 글자를 어떻게 움직이거나 고쳐도 모델이 줄거나 비켜서지 않고, 글자가 모델 위에 얹힌다
  */
 export function sceneTextBoxes(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds | null, framing = false): { clipId: string; trackId: string; box: Box }[] {
   const work = sizedWork(snapshot.work, bounds);

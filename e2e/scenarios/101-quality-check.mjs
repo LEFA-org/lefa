@@ -62,7 +62,7 @@ export default {
     const panel = p.locator('.lf-mle-inspector').getByTestId('panel-text');
     const insp = p.getByTestId('text-inspector');
     const titles = panel.getByTestId('text-item').filter({ hasText: 'E2E Car' });
-    // 3a. 첫 제목: 가운데 · 세 줄 · 120px = 모델을 덮는다
+    // 3a. 첫 제목: 가운데 · 세 줄 · 120px = 모델 위에 얹는다 (Position 프리셋이라 Clip.moved를 안 붙이는 길 — 그래도 모델 구도는 그대로, 점검 항목도 아니다)
     await titles.nth(0).click(); await insp.waitFor();
     await panel.getByTestId('text-size').fill('120'); await panel.getByTestId('text-size').press('Enter');
     await insp.getByLabel('Lines').selectOption('3');
@@ -129,7 +129,9 @@ export default {
     const rev = Number(sqlRun(`select revision from media_projects where id = '${id}'`));
     // 저장됐다: 다시 읽어도 그대로
     await p.reload(); await card(p).waitFor();
-    expect(!(await itemIds(p)).some((x) => x.includes('text_over_model')), 'text over the model is listed after a reload');
+    const reloaded = await itemIds(p);
+    for (const w of want) expect(!reloaded.some((x) => x.startsWith(w) || x === w), `${w} is listed again after a reload — the fix was not saved: ${reloaded.join(', ')}`);
+    expect(!reloaded.some((x) => x.includes('text_over_model')), `text over the model is listed after a reload: ${reloaded.join(', ')}`);
 
     // 7. 빈 프레임: 둘째 장면을 모델 없는 평평한 배경(Warm paper)으로 (편집기에는 "모델 없음"을 고르는 칸이 없어 DB로)
     sqlRun(`update media_projects set snapshot = jsonb_set(jsonb_set(snapshot, '{scenes,1,assetRefs}', '[]'::jsonb), '{scenes,1,environment,background}', '"warm_paper"'::jsonb), revision = revision + 1 where id = '${id}' and revision = ${rev}`);

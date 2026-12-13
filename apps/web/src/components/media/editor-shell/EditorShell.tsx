@@ -186,6 +186,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
 function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
   const { t, s, p, play, ed, view, setView, grid, setGrid, safeAll, setSafe, safeOff, current, sceneLabel, selClip, rawDispatch, report, dispatch, bounds, onModel, scenes } = sh;
   const other = view !== s.aspect;
+  const own = !!selClip && hasAspectBox(selClip, view); // 고른 글자 · 요소가 이 비율에서 따로 둔 자리를 가졌나
   const shown = useShownSnapshot(sh);
   const modelAssetId = s.assets.find((a) => a.kind === 'model')?.id ?? null;
   const safe = safeAll && !safeOff.has(current.id);
@@ -223,8 +224,9 @@ function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
         <div className="lf-mw2c-shape" data-testid="shape-note">
           <span>{t('You’re looking at the {aspect} version. Text and elements you move here change only in {aspect}.', { aspect: view })}</span>
           <span className="lf-row" style={{ gap: 4 }}>
-            {selClip && hasAspectBox(selClip, view) && <Button size="sm" variant="secondary" leadingIcon={<RotateCcw size={14} />} data-testid="shape-reset"
-              onClick={() => report(rawDispatch({ type: 'set-aspect-box', clipId: selClip.id, aspect: view, box: null }))}>{t('Reset for this shape')}</Button>}
+            {/* 따로 둔 자리가 없을 때도 자리를 지킨다 (숨김): 끌어서 처음 따로 둔 자리가 생길 때 안내 줄이 두 줄로 바뀌어 미리보기가 줄어들던 것을 막는다 */}
+            <Button size="sm" variant="secondary" leadingIcon={<RotateCcw size={14} />} data-testid="shape-reset" disabled={!own} aria-hidden={own ? undefined : true} tabIndex={own ? undefined : -1} style={own ? undefined : { visibility: 'hidden' }}
+              onClick={() => { if (selClip) report(rawDispatch({ type: 'set-aspect-box', clipId: selClip.id, aspect: view, box: null })); }}>{t('Reset for this shape')}</Button>
             <Button size="sm" variant="ghost" onClick={() => setView(s.aspect)}>{t('Back to {aspect}', { aspect: s.aspect })}</Button>
           </span>
         </div>
