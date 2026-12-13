@@ -2,7 +2,7 @@
 // 사람이 옮기지 않은 템플릿 글자는 예전처럼 모델이 피한다 (옛 프로젝트의 모습 그대로)
 import { describe, expect, it } from 'vitest';
 import { addTextPreset, placeBox, resizeTextBox } from '../src/lib/media-scene/text-edit';
-import { cameraAt, cameraFraming, projectBox, projectedAspect, regionAvoiding, tallZone, viewDir, sceneCameraKeys, sceneTextBoxes, sortedScenes, safeZoneRect, evaluate, buildProjectFromTemplate, type Bounds, type Box, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
+import { cameraAt, cameraFraming, projectBox, projectedAspect, regionAvoiding, tallZone, turntableRange, viewDir, sceneCameraKeys, sceneTextBoxes, sortedScenes, safeZoneRect, evaluate, buildProjectFromTemplate, type Bounds, type Box, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
 import { framingBox, slotOf } from '../src/lib/media-scene/text-home';
 import { homeBox, moveTextLine, moveTextTo, placeText, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
 import { reflowSnapshot } from '../src/lib/media-scene/reflow';
@@ -293,7 +293,11 @@ describe('text nobody touched frames exactly as before', () => {
   it('the model region is exactly the old one — untouched projects in their own shape, previewed or exported in every other shape, and projects switched to another shape (576 cases × 3 models)', () => {
     const old = (v: ProjectSnapshot, sc: ReturnType<typeof modelScenes>[number], b: Bounds) => {
       const fr = cameraFraming(v, sc, b); const o = sc.cameraTrack.options;
-      const modelAspect = projectedAspect(fr.fitBounds!, viewDir(fr.azimuthDeg!, o.elevationDeg));
+      // cameraFraming과 같은 모델 가로 : 세로 (턴테이블 장면은 도는 범위에서 가장 넓게 보일 때)
+      const tt = o.turntable && sc.cameraTrack.preset === 'orbit' ? turntableRange(v, sc) : null;
+      const modelAspect = tt
+        ? Math.max(...Array.from({ length: Math.ceil(Math.abs(tt.toDeg - tt.fromDeg) / 10) + 1 }, (_, i) => projectedAspect(fr.fitBounds!, viewDir(Math.min(tt.toDeg, tt.fromDeg + i * 10), o.elevationDeg))))
+        : projectedAspect(fr.fitBounds!, viewDir(fr.azimuthDeg!, o.elevationDeg));
       return regionAvoiding(v.aspect, sceneTextBoxes(v, sc, b).map((x) => x.box), modelAspect, tallZone(v.aspect, modelAspect) ?? undefined);
     };
     let n = 0;
