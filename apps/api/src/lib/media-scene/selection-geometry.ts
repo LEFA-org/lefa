@@ -55,6 +55,33 @@ export function hugBox(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | 
   const { cx, cy } = boxPx(box, d); const o = hugOffset(box, d, ext); const c = rotatePoint({ x: cx + o.x, y: cy + o.y }, { x: cx, y: cy }, rotationDeg);
   return boxFromPx(c.x, c.y, ext.w, ext.h, d);
 }
+/**
+ * 줄바꿈 폭(저장하는 상자)이 가로 범위 range(px, 보통 안전영역)를 넘어가면, 그려진 글자는 그 자리에 둔 채 범위 안으로 좁힌다 — 선택 상자는 글자에 맞는데 품질 점검 · 안전영역 · 내보내기 전 확인은
+ * 저장한 상자로 판단하므로, 넓은 빈 상자만 밖으로 나가 "안전영역 밖"으로 잡히고 고침이 글자를 되돌리지 않게. 범위 안이면 상자는 그대로다 (스타일을 바꾼 뒤 줄바꿈이 달라지지 않게 — 필요할 때만 좁힌다).
+ * 글자가 범위 밖이면 범위를 글자 + marginPx까지 넓혀 본다. 가장 긴 줄 + marginPx가 하한이라 줄바꿈은 바뀌지 않는다 (좁히기 전 줄은 모두 새 폭에 들고, 들어가지 않던 낱말은 더 좁아도 들어가지 않는다).
+ * 정렬이 가운데 · 오른쪽이어도 글자 자리를 지키며 상자를 옮겨 맞춘다. 돌린 상자는 좁히지 않는다. extAt = 그 상자에서 글자가 그려진 자리를 다시 잰다. 세로는 건드리지 않는다 (줄 수 = 상자 높이)
+ */
+export function fitBoxToText(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | null, extAt: (b: Box) => TextExtent | null, marginPx: number, range: { x0: number; x1: number }): { box: Box; ext: TextExtent | null } {
+  if (!ext || rotationDeg) return { box, ext };
+  const hug = boxPx(hugBox(box, d, 0, ext), d); const lo = Math.min(range.x0, hug.cx - hug.w / 2 - marginPx), hi = Math.max(range.x1, hug.cx + hug.w / 2 + marginPx);
+  const within = (b: Box) => b.x * d.width >= lo - 1e-6 && (b.x + b.w) * d.width <= hi + 1e-6;
+  if (within(box)) return { box, ext };
+  // 글자 자리(가운데)를 지키는 폭 w의 상자
+  const keep = (w: number): { box: Box; ext: TextExtent } | null => {
+    const nb = { ...box, w }; const e2 = extAt(nb); if (!e2) return null;
+    const c = boxPx(hugBox(nb, d, 0, e2), d); return { box: { ...nb, x: nb.x + (hug.cx - c.cx) / d.width }, ext: e2 };
+  };
+  const minW = (ext.w + marginPx) / d.width; let best = keep(minW); if (!best) return { box, ext };
+  let a = minW, b = box.w; // 들어가는 가장 넓은 폭 (이분)
+  for (let i = 0; i < 14; i++) { const m = (a + b) / 2; const r = keep(m); if (r && within(r.box)) { best = r; a = m; } else b = m; }
+  return best;
+}
+/** 그려진 글자(돌렸으면 돌린 채)가 미리보기 안에 들도록 상자를 민다 */
+export function shiftInside(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | null): Box {
+  const s = insideShift(hugBox(box, d, rotationDeg, ext), d, rotationDeg);
+  return { ...box, x: box.x + s.x / d.width, y: box.y + s.y / d.height };
+}
+
 /** 돌린 상자의 네 모서리가 미리보기(0..d) 밖으로 나간 만큼 되돌리는 이동 (px). 화면보다 크면 왼쪽 · 위를 맞춘다 */
 export function insideShift(box: Box, d: Dim, rotationDeg = 0): Pt {
   const p = handlePoints(box, d, rotationDeg); const xs = [p.nw.x, p.ne.x, p.se.x, p.sw.x], ys = [p.nw.y, p.ne.y, p.se.y, p.sw.y];

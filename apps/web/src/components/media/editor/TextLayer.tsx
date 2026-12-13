@@ -13,7 +13,7 @@ import '@/styles/media-editor-text.css';
 let measurer: CanvasRenderingContext2D | null = null;
 
 /** 글자가 상자(box · 0..1)의 어디에 그려지는가 — PreviewText와 같은 layoutText. 선택 상자가 글자에 맞는다 (SelectionLayer). 글자가 아니거나 비었으면 null */
-export function textExtentIn(ov: OverlayState, box: Box, size: Size): TextExtent | null {
+export function textExtentIn(ov: Pick<OverlayState, 'kind' | 'text' | 'textStyle'>, box: Box, size: Size): TextExtent | null {
   if (ov.kind !== 'text' || !ov.text) return null;
   const st = ov.textStyle ?? DEFAULT_TEXT_STYLE; const px = (st.size * Math.min(size.width, size.height)) / 1080;
   measurer ??= document.createElement('canvas').getContext('2d');

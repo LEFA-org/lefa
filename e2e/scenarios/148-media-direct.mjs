@@ -165,6 +165,26 @@ export default {
     expect(Math.abs(fit1.x + fit1.width - (pv.x + pv.width)) < 2, `the text did not stop at the right edge of the preview (${fit1.x + fit1.width} vs ${pv.x + pv.width})`);
     await shot(p, 'moved-right');
     for (const k of ['ne', 'se']) expect(inside(await p.getByTestId(`handle-${k}`).boundingBox(), { x: pv.x - 20, y: pv.y - 20, width: pv.width + 40, height: pv.height + 40 }), `the ${k} handle is off the preview`);
+    // 끌어 옮기면 저장하는 줄바꿈 폭이 글자에 맞게 좁아져 안전영역 안내(= 품질 점검과 같은 상자)가 글자와 맞는다 — 가장자리면 안내가 뜨고, Move inside가 안전영역 안으로 넣어 안내가 사라진다
+    const narrowed = (await p.locator('.lf-mle-preview__overlay[data-kind="text"]', { hasText: phrase }).boundingBox()).width;
+    expect(narrowed < textBox.width - 20 && narrowed < fit1.width + 30, `the stored text box was not narrowed to the drawn text when moving (${Math.round(narrowed)}px vs text ${Math.round(fit1.width)}px)`);
+    await p.getByTestId('safe-note').waitFor();
+    await p.getByTestId('safe-note-move').click();
+    await p.waitForFunction(() => !document.querySelector('[data-testid="safe-note"]'));
+    expect(inside(await frameBox(p).boundingBox(), pv), 'the selection frame left the preview after Move inside');
+    await undo(p); await undo(p);
+
+    // 6c. 키보드: 변 손잡이의 →는 저장한 상자 폭에서 시작해 넓어진다 (글자 폭으로 줄지 않는다) · Alt+Shift+↑ 글자 크기는 글자의 왼쪽 위 모서리가 제자리라 왼쪽 · 위로 밀려 나가지 않는다
+    const boxEl = p.locator('.lf-mle-preview__overlay[data-kind="text"]', { hasText: phrase });
+    const bw0 = (await boxEl.boundingBox()).width;
+    await p.getByTestId('handle-e').focus(); await p.keyboard.press('Shift+ArrowRight');
+    await p.waitForFunction(({ x, w }) => { const e = [...document.querySelectorAll('.lf-mle-preview__overlay[data-kind="text"]')].find((n) => n.textContent?.includes(x)); return !!e && e.getBoundingClientRect().width > w + 1; }, { x: phrase, w: bw0 }, { timeout: 5000 }).catch(async () => { throw new Error(`the stored text box did not widen from the side handle with → (${bw0}px → ${(await boxEl.boundingBox()).width}px)`); });
+    await undo(p);
+    const nw0 = await frameBox(p).boundingBox(); const sz0 = await num(inspector(p).getByTestId('text-size'));
+    await hitText().focus(); await p.keyboard.press('Alt+Shift+ArrowUp');
+    await p.waitForFunction((n) => Number(document.querySelector('[data-testid="text-size"]')?.value) > n, sz0);
+    const nw1 = await frameBox(p).boundingBox();
+    expect(nw1.x >= nw0.x - 1.5 && nw1.y >= nw0.y - 1.5 && inside(nw1, pv), `the text moved up or left while growing (${JSON.stringify(nw0)} → ${JSON.stringify(nw1)})`);
     await undo(p);
     await panel.getByTestId('text-position').selectOption('bottom-center');
 
@@ -307,7 +327,7 @@ export default {
     await hitText().click();
     await frameBox(p).waitFor();
     const pvb = await p.getByTestId('editor-preview').boundingBox();
-    await p.mouse.click(pvb.x + pvb.width * 0.5, pvb.y + pvb.height * 0.88); // 빈 곳 (글자 아래)
+    await p.mouse.click(pvb.x + pvb.width * 0.5, pvb.y + pvb.height * 0.03); // 빈 곳 (위쪽 가운데 — 글자가 안전영역 아래로 자라면 아래에 안내가 뜬다)
     await p.getByTestId('scene-selected').waitFor({ timeout: 5000 });
     await shot(p, 'scene');
     await saved(p);
