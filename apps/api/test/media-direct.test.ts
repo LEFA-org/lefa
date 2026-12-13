@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { DIRECT_CONFIG } from '../src/lib/media-direct-config';
 import {
-  angleFromPointer, boxPx, buildProjectFromTemplate, elementLimits, evaluate, rotateSideFor, shadowOffset, textSizeCap, handlePoints, hitBox, normalizeDeg, pickAt, resizeCorner, resizeSide, rotatePoint, scaleFromCorner, snapAngle, snapMove,
-  stepRotation, textLimits, validateSnapshot, type Box, type Corner, type ProjectSnapshot,
+  angleFromPointer, boxPx, buildProjectFromTemplate, elementLimits, evaluate, hugBox, insideShift, layoutExtent, layoutText, rotateSideFor, scaleBoxAbout, shadowOffset, textSizeCap, handlePoints, hitBox, normalizeDeg, pickAt, resizeCorner, resizeSide, rotatePoint, scaleFromCorner, snapAngle, snapMove,
+  stepRotation, textLimits, validateSnapshot, type Box, type Corner, type ProjectSnapshot, type TextExtent,
 } from '../src/lib/media-scene';
 import { migrateSnapshot } from '../src/lib/media-scene/schema';
+import { LINE_HEIGHT } from '../src/lib/media-export/render-plan';
 
 const D = { width: 540, height: 960 }; // 미리보기 상자(px)
 const close = (a: { x: number; y: number }, b: { x: number; y: number }, digits = 6) => { expect(a.x).toBeCloseTo(b.x, digits); expect(a.y).toBeCloseTo(b.y, digits); };
@@ -197,5 +198,67 @@ describe('turn and snap', () => {
     const e = snapMove(edge, D, safe); expect(e.box.x).toBeCloseTo(safe.x, 9); expect(e.guides[0]!.label).toBe('Safe zone');
     const bottom: Box = { x: 0.1, y: safe.y + safe.h - 0.05 - 2 / D.height, w: 0.3, h: 0.05 };
     expect(snapMove(bottom, D, safe).guides.some((g) => g.axis === 'y' && g.label === 'Safe zone')).toBe(true);
+  });
+});
+
+describe('the selection frame hugs the drawn text (a wide box with short left-aligned text must not stick out of the preview)', () => {
+  // 화면 폭의 93% 상자, 글자는 왼쪽에 140px 넓이 한 줄
+  const WIDE: Box = { x: 0.035, y: 0.2, w: 0.93, h: 0.05 };
+  const EXT: TextExtent = { x: 0, y: 0, w: 140, h: boxPx(WIDE, D).h };
+  it('layoutExtent is the span of the drawn lines (or the background box), null for an empty text', () => {
+    const m = (t: string) => t.length * 10;
+    const lay = layoutText('Icarus', { w: 500, h: 60 }, { align: 'left' }, 40, m);
+    expect(layoutExtent(lay, 40)).toEqual({ x: 0, y: 0, w: 60, h: 40 * LINE_HEIGHT });
+    const centre = layoutText('Icarus', { w: 500, h: 60 }, { align: 'center' }, 40, m);
+    expect(layoutExtent(centre, 40)!.x).toBeCloseTo((500 - 60) / 2, 9);
+    expect(layoutExtent(layoutText('', { w: 500, h: 60 }, { align: 'left' }, 40, m), 40)).toBeNull();
+    const bg = layoutText('Icarus', { w: 500, h: 60 }, { align: 'left', background: { color: '#000000', opacity: 0.5, corners: 'round' } }, 40, m);
+    expect(layoutExtent(bg, 40)).toEqual({ x: bg.bg!.x, y: bg.bg!.y, w: bg.bg!.w, h: bg.bg!.h });
+  });
+  it('hugBox is the text span, and a box without an extent stays as it is', () => {
+    const h = hugBox(WIDE, D, 0, EXT); const p = boxPx(h, D);
+    expect(h.x).toBeCloseTo(WIDE.x, 9); expect(h.y).toBeCloseTo(WIDE.y, 9); expect(p.w).toBeCloseTo(140, 9); expect(p.h).toBeCloseTo(boxPx(WIDE, D).h, 9);
+    expect(hugBox(WIDE, D, 33, null)).toBe(WIDE);
+  });
+  it('a rotated text frame sits where the turned text is: the text centre turns about the BOX centre, as the exported picture does', () => {
+    const { cx, cy, w } = boxPx(WIDE, D); const rot = 40;
+    const h = boxPx(hugBox(WIDE, D, rot, EXT), D);
+    close({ x: h.cx, y: h.cy }, rotatePoint({ x: cx - w / 2 + 70, y: cy }, { x: cx, y: cy }, rot));
+  });
+  it('insideShift pulls a frame back into the preview from any side, also rotated; a frame already inside does not move', () => {
+    expect(insideShift({ x: 0.1, y: 0.1, w: 0.2, h: 0.05 }, D)).toEqual({ x: 0, y: 0 });
+    const right = insideShift({ x: 0.9, y: 0.1, w: 0.2, h: 0.05 }, D); expect(right.x).toBeCloseTo(-0.1 * D.width, 9); expect(right.y).toBe(0);
+    const left = insideShift({ x: -0.1, y: -0.02, w: 0.2, h: 0.05 }, D); expect(left.x).toBeCloseTo(0.1 * D.width, 9); expect(left.y).toBeCloseTo(0.02 * D.height, 9);
+    const b: Box = { x: 0.8, y: 0.9, w: 0.3, h: 0.05 };
+    for (const rot of [0, 35, 90, -120]) {
+      const s = insideShift(b, D, rot); const moved = { ...b, x: b.x + s.x / D.width, y: b.y + s.y / D.height };
+      const p = handlePoints(moved, D, rot); for (const c of [p.nw, p.ne, p.se, p.sw]) { expect(c.x).toBeGreaterThanOrEqual(-1e-9); expect(c.x).toBeLessThanOrEqual(D.width + 1e-9); expect(c.y).toBeGreaterThanOrEqual(-1e-9); expect(c.y).toBeLessThanOrEqual(D.height + 1e-9); }
+    }
+  });
+  it('moving the text far right keeps the frame (and so the hit box) inside the preview, though the wide box would stick out', () => {
+    const raw = { ...WIDE, x: 0.9 }; // 글자를 오른쪽 끝까지 끈 결과 (상자는 화면 밖으로 0.83 넘친다)
+    expect(raw.x + raw.w).toBeGreaterThan(1.5);
+    const sh = insideShift(hugBox(raw, D, 0, EXT), D, 0); const b = { ...raw, x: raw.x + sh.x / D.width };
+    const f = boxPx(hugBox(b, D, 0, EXT), D); expect(f.cx + f.w / 2).toBeCloseTo(D.width, 9);
+    expect(hitBox({ x: D.width - 5, y: f.cy }, hugBox(b, D, 0, EXT), D, 0)).toBe(true);
+    expect(hitBox({ x: D.width - 200, y: f.cy }, hugBox(b, D, 0, EXT), D, 0)).toBe(false); // 글자 왼쪽의 빈 상자 자리는 누르는 자리가 아니다
+  });
+  it('scaleBoxAbout keeps the anchor fixed and scales the box (and its centre distance) by k; the frame corner stays put', () => {
+    const frame = hugBox(WIDE, D, 0, EXT); const anchor = handlePoints(frame, D, 0).se;
+    const b = scaleBoxAbout(WIDE, D, anchor, 1.5);
+    expect(boxPx(b, D).w).toBeCloseTo(boxPx(WIDE, D).w * 1.5, 9);
+    const ext2: TextExtent = { x: 0, y: 0, w: EXT.w * 1.5, h: EXT.h * 1.5 }; // 글자도 1.5배
+    close(handlePoints(hugBox(b, D, 0, ext2), D, 0).se, anchor, 6);
+  });
+  it('textLimits with a frame caps the scale by the text size range and by the BOX staying on screen, not by the narrow frame', () => {
+    const frame = hugBox(WIDE, D, 0, EXT); const size = 48;
+    const lim = textLimits(WIDE, D, size, DIRECT_CONFIG.text.minSize, DIRECT_CONFIG.text.maxSize, frame);
+    const f = boxPx(frame, D); const b = boxPx(WIDE, D);
+    const hi = DIRECT_CONFIG.text.maxSize / size;
+    expect(lim.maxW).toBeCloseTo(f.w * Math.min(hi, D.width / b.w), 9); expect(lim.maxH).toBeCloseTo(f.h * Math.min(hi, D.height / b.h), 9); expect(lim.minW).toBeCloseTo(f.w * (DIRECT_CONFIG.text.minSize / size), 9);
+    expect(textLimits(WIDE, D, size, 16, 200)).toEqual(textLimits(WIDE, D, size, 16, 200, WIDE)); // frame을 안 주면 상자 자신
+    const se = handlePoints(frame, D, 0).se;
+    const big = resizeCorner({ box: frame, d: D, corner: 'se', pointer: { x: se.x + 5000, y: se.y + 5000 }, keepRatio: true, limits: lim });
+    expect(big.limited).toBe('max'); expect(boxPx(WIDE, D).w * big.scale).toBeLessThanOrEqual(D.width + 1e-6);
   });
 });

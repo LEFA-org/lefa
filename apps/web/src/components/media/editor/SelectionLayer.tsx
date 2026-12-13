@@ -3,19 +3,19 @@
 // 안전영역은 안내일 뿐 막지 않는다 — 밖이면 "Move inside"만. 잠긴 클립은 점선 상자 + 자물쇠 (손잡이 없음), 숨긴 줄의 클립은 점선 자리표시만.
 // 기하(돌린 상자의 손잡이 · 크기 조절 한도 · 붙기)는 순수 함수 @api/lib/media-scene/selection-geometry (단위 테스트), 숫자는 media-direct-config (TBD)
 import { Lock, RotateCw, TriangleAlert, EyeOff } from 'lucide-react';
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { Button } from 'ultima-ds';
 import { DIRECT_CONFIG } from '@api/lib/media-direct-config';
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import type { Size } from '@api/lib/media-layout';
 import {
-  angleFromPointer, boxPx, elementLimits, fitInSafeZone, handlePoints, pickAt, rotateSideFor, textSizeCap, resizeCorner, resizeSide, safeZoneEdges, safeZoneRect, scaleFromCorner, snapAngle, snapMove, stepRotation, textLimits,
-  type Box, type Clip, type Corner, type Guide, type Limits, type OverlayState, type ProjectSnapshot, type Resized, type Side, type TextStyle, type Track,
+  angleFromPointer, boxPx, elementLimits, fitInSafeZone, handlePoints, hugBox, insideShift, pickAt, rotateSideFor, textSizeCap, resizeCorner, resizeSide, safeZoneEdges, safeZoneRect, scaleBoxAbout, scaleFromCorner, snapAngle, snapMove, stepRotation, textLimits,
+  type Box, type Clip, type Corner, type Guide, type Limits, type OverlayState, type ProjectSnapshot, type Resized, type Side, type TextExtent, type TextStyle, type Track,
 } from '@api/lib/media-scene';
 import { clampBoxOnScreen, moveTextBox } from '@api/lib/media-scene/text-edit';
 import { useT } from '@/lib/i18n';
 import { SelectionToolbar } from './SelectionToolbar';
-import type { PreviewEdit } from './TextLayer';
+import { textExtentIn, type PreviewEdit } from './TextLayer';
 import '@/styles/media-editor-text.css';
 import '@/styles/media-direct.css';
 
@@ -24,7 +24,8 @@ type Kind = 'text' | 'image' | 'shape';
 type Mode = 'move' | 'corner' | 'side' | 'rotate';
 type Drag = {
   mode: Mode; id: string; trackId: string; box0: Box; rot0: number; size0: number; style0: TextStyle | null; kind: Kind; corner?: Corner; side?: Side;
-  x0: number; y0: number; key: string; moved: boolean; wasSelected: boolean; locked: boolean; flip: boolean;
+  /** 이 클립의 미리보기 상태 · 글자가 상자 안에 그려진 자리 (없으면 상자 그대로) */ ov: OverlayState; ext: TextExtent | null;
+  x0: number; y0: number; key: string; moved: boolean; wasSelected: boolean; locked: boolean;
 };
 type Readout = { text: string; note?: string; limited?: boolean; hint?: string };
 
@@ -34,6 +35,7 @@ function bracketDir(e: { code?: string; key: string; isComposing?: boolean; nati
   return e.code === 'BracketLeft' ? -1 : e.code === 'BracketRight' ? 1 : e.key === '[' ? -1 : e.key === ']' ? 1 : 0;
 }
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const OPPOSITE: Record<Corner, Corner> = { nw: 'se', ne: 'sw', se: 'nw', sw: 'ne' };
 const pct = (n: number) => `${Math.round(n * 1000) / 10} %`;
 
 export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, compact, dock = false }: {
@@ -53,7 +55,32 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
   const sel = edit.selection;
 
   const where = (id: string) => { for (const tr of s.tracks) { const c = tr.clips.find((x) => x.id === id); if (c) return { c, tr }; } return null; };
-  const items = overlays.filter((o) => o.box).map((o) => ({ o, hit: where(o.clipId) })).filter((x): x is { o: OverlayState; hit: { c: Clip; tr: Track } } => !!x.hit);
+  // 글자의 선택 상자 · 누르는 자리는 그려진 글자에 맞춘다 (상자는 줄바꿈 폭이라 왼쪽 정렬 글자보다 훨씬 넓다) — 글꼴이 늦게 오면 다시 잰다
+  const [, setFontStamp] = useState(0);
+  useEffect(() => { const f = typeof document === 'undefined' ? undefined : document.fonts; if (!f) return; const bump = () => setFontStamp((n) => n + 1); f.addEventListener('loadingdone', bump); return () => f.removeEventListener('loadingdone', bump); }, []);
+  const extOf = (o: OverlayState, box: Box) => textExtentIn(o, box, d);
+  const items = overlays.filter((o) => o.box).map((o) => ({ o, hit: where(o.clipId), ext: extOf(o, o.box!) })).filter((x): x is { o: OverlayState; hit: { c: Clip; tr: Track }; ext: TextExtent | null } => !!x.hit);
+  /** 누르는 자리: 그려진 글자에 맞추되 너무 작으면(한두 낱말) 가운데를 지켜 최소 크기까지 넓힌다 */
+  const hitOf = (x: { o: OverlayState; ext: TextExtent | null }): Box => {
+    const b = hugBox(x.o.box!, d, x.o.rotationDeg ?? 0, x.ext); if (!x.ext) return b;
+    const min = compact ? DIRECT_CONFIG.text.phoneHitMinPx : DIRECT_CONFIG.text.hitMinPx; const w = Math.max(b.w, min / d.width), h = Math.max(b.h, min / d.height);
+    return { x: b.x - (w - b.w) / 2, y: b.y - (h - b.h) / 2, w, h };
+  };
+  const pickables = () => items.map((x) => ({ id: x.o.clipId, box: hitOf(x), rotationDeg: x.o.rotationDeg ?? 0, z: x.o.zIndex }));
+  /** 상자를 (nx, ny)로 옮긴 결과: 글자는 그려진 글자가 붙고(snap) 미리보기 안에 남게, 그 밖은 화면 밖으로 사라지지만 않게. 상자 크기 · 돌린 각도는 그대로 */
+  const moveTo = (box: Box, rot: number, ext: TextExtent | null, nx: number, ny: number, snap: boolean): { box: Box; guides: Guide[] } => {
+    if (!ext) { const s0 = snapMove(moveTextBox(s.aspect, box, nx, ny), d, safe, { enabled: snap }); return { box: clampBoxOnScreen(s0.box), guides: s0.guides }; }
+    const raw = { ...box, x: nx, y: ny }; const h = hugBox(raw, d, rot, ext); const sn = snapMove(h, d, safe, { enabled: snap });
+    const b = { ...raw, x: raw.x + sn.box.x - h.x, y: raw.y + sn.box.y - h.y }; const sh = insideShift(hugBox(b, d, rot, ext), d, rot);
+    return { box: { ...b, x: b.x + sh.x / d.width, y: b.y + sh.y / d.height }, guides: sn.guides };
+  };
+
+  /** 글자 상자의 폭(줄바꿈 폭)을 바꿔 그려진 글자(선택 상자)의 폭이 w2(0..1)가 되게 한다 — 반대쪽 변은 제자리. 정렬이 가운데 · 오른쪽이어도 선택 상자가 튀지 않는다 */
+  const widen = (o: OverlayState, box: Box, rot: number, side: Side, w2: number): Box => {
+    const far = side === 'e' ? 'w' : 'e'; const keep = handlePoints(hugBox(box, d, rot, extOf(o, box)), d, rot)[far];
+    const nb = { ...box, w: w2 }; const now = handlePoints(hugBox(nb, d, rot, extOf(o, nb)), d, rot)[far];
+    return { ...nb, x: nb.x + (keep.x - now.x) / d.width, y: nb.y + (keep.y - now.y) / d.height };
+  };
   const kindOf = (o: OverlayState): Kind => o.kind;
   const nameOf = (o: OverlayState, tr: Track) => (o.kind === 'text' ? o.text ?? t('Text') : t(tr.name || 'Element'));
   const selectedId = sel?.kind === 'clip' ? sel.id : null;
@@ -71,17 +98,17 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
     const c = hit.c; if (!c.box) return;
     const locked = hit.tr.locked || c.locked;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    const p = pt(e);
+    const p = pt(e); const rot0 = c.rotationDeg ?? 0; const ext = extOf(o, c.box);
     drag.current = {
-      mode, id: c.id, trackId: hit.tr.id, box0: c.box, rot0: c.rotationDeg ?? 0, size0: c.textStyle?.size ?? DEFAULT_STYLE.size, style0: c.textStyle, kind: kindOf(o), ...extra,
-      x0: p.x, y0: p.y, key: `direct:${mode}:${c.id}:${Date.now()}`, moved: false, wasSelected: selectedId === c.id, locked, flip: rotateSideFor(c.box, d, c.rotationDeg ?? 0) === 'bottom',
+      mode, id: c.id, trackId: hit.tr.id, box0: c.box, rot0, size0: c.textStyle?.size ?? DEFAULT_STYLE.size, style0: c.textStyle, kind: kindOf(o), ...extra, ov: o, ext,
+      x0: p.x, y0: p.y, key: `direct:${mode}:${c.id}:${Date.now()}`, moved: false, wasSelected: selectedId === c.id, locked,
     };
   };
   const onDown = (e: RPointerEvent, o: OverlayState, hit: { c: Clip; tr: Track }) => {
     if (e.button !== 0) return;
     // 겹친 곳: 고른 것이 그 자리에 있으면 그것 (끌 수 있게), 아니면 위에 있는 것 (DOM 맨 위가 받았어도 z순서로 다시 정한다)
     const p = pt(e);
-    const pick = pickAt(p, items.map((x) => ({ id: x.o.clipId, box: x.o.box!, rotationDeg: x.o.rotationDeg ?? 0, z: x.o.zIndex })), d, { current: selectedId }) ?? o.clipId;
+    const pick = pickAt(p, pickables(), d, { current: selectedId }) ?? o.clipId;
     const chosen = items.find((x) => x.o.clipId === pick) ?? { o, hit };
     edit.select({ kind: 'clip', id: chosen.hit.c.id, trackId: chosen.hit.tr.id });
     if (chosen.hit.tr.locked || chosen.hit.c.locked) { drag.current = null; return; }
@@ -96,24 +123,25 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
     const free = e.altKey; const shift = e.shiftKey; const noSnap = e.ctrlKey || e.metaKey;
     const textLike = g.kind === 'text';
     if (g.mode === 'move') {
-      const raw = moveTextBox(s.aspect, g.box0, g.box0.x + (p.x - g.x0) / d.width, g.box0.y + (p.y - g.y0) / d.height);
-      const snapped = snapMove(raw, d, safe, { enabled: !noSnap });
-      const b = clampBoxOnScreen(snapped.box);
-      setGuides(snapped.guides); setLive({ id: g.id, box: b, rot: g.rot0 });
-      setReadout({ text: t('X {x} · Y {y}', { x: pct(b.x), y: pct(b.y) }), ...(snapped.guides[0] ? { note: t(snapped.guides[0].label) } : {}) });
+      const { box: b, guides: gs } = moveTo(g.box0, g.rot0, g.ext, g.box0.x + (p.x - g.x0) / d.width, g.box0.y + (p.y - g.y0) / d.height, !noSnap);
+      setGuides(gs); setLive({ id: g.id, box: b, rot: g.rot0 });
+      setReadout({ text: t('X {x} · Y {y}', { x: pct(b.x), y: pct(b.y) }), ...(gs[0] ? { note: t(gs[0].label) } : {}) });
       apply(g.id, { box: b, ...(textLike ? { moved: true } : {}) }, g.key);
     } else if (g.mode === 'rotate') {
-      const c0 = boxPx(g.box0, d); const a = snapAngle(angleFromPointer({ x: c0.cx, y: c0.cy }, p) - (g.flip ? 180 : 0), DIRECT_CONFIG.rotation.snapDeg, free); // 손잡이가 아래로 뒤집혀 있으면 180° 어긋난다
+      // 돌리는 중심은 상자 가운데 (패널의 Rotation · 내보내기와 같다). 손잡이는 그려진 글자 위에 있어 가운데 바로 위가 아니니, 끌기 시작한 자리에서 얼마나 돌았는지로 잰다
+      const c0 = boxPx(g.box0, d); const ctr = { x: c0.cx, y: c0.cy };
+      const a = snapAngle(g.rot0 + angleFromPointer(ctr, p) - angleFromPointer(ctr, { x: g.x0, y: g.y0 }), DIRECT_CONFIG.rotation.snapDeg, free);
       setLive({ id: g.id, box: g.box0, rot: a.deg });
       setReadout({ text: `${a.deg}°`, hint: free ? undefined : t('Snaps every {n}° · hold Alt to turn freely', { n: DIRECT_CONFIG.rotation.snapDeg }) });
       apply(g.id, { rotationDeg: a.deg === 0 ? undefined : a.deg }, g.key);
     } else if (g.mode === 'corner' && g.corner) {
       const keepRatio = g.kind === 'text' ? true : g.kind === 'image' ? !shift : shift;
-      const lim: Limits = g.kind === 'text' ? textLimits(g.box0, d, g.size0, DIRECT_CONFIG.text.minSize, DIRECT_CONFIG.text.maxSize) : elementLimits(d);
-      const r: Resized = resizeCorner({ box: g.box0, d, rotationDeg: g.rot0, corner: g.corner, pointer: p, keepRatio, limits: lim });
+      const frame = hugBox(g.box0, d, g.rot0, g.ext); // 글자는 그려진 글자의 모서리를 끈다 — 반대쪽 모서리가 제자리
+      const lim: Limits = g.kind === 'text' ? textLimits(g.box0, d, g.size0, DIRECT_CONFIG.text.minSize, DIRECT_CONFIG.text.maxSize, frame) : elementLimits(d);
+      const r: Resized = resizeCorner({ box: frame, d, rotationDeg: g.rot0, corner: g.corner, pointer: p, keepRatio, limits: lim });
       if (g.kind === 'text') {
         const size = clamp(Math.round(g.size0 * r.scale), DIRECT_CONFIG.text.minSize, DIRECT_CONFIG.text.maxSize);
-        const b = scaleFromCorner(g.box0, d, g.rot0, g.corner, size / g.size0); // 한도(textLimits)가 화면 안으로 막는다 — 다시 밀면 돌린 상자의 고정 모서리가 움직인다
+        const b = scaleBoxAbout(g.box0, d, handlePoints(frame, d, g.rot0)[OPPOSITE[g.corner]], size / g.size0); // 한도(textLimits)가 화면 안으로 막는다 — 다시 밀면 돌린 상자의 고정 모서리가 움직인다
         setLive({ id: g.id, box: b, rot: g.rot0 });
         const limited = r.limited === 'min' ? t('Smallest size · {n} px', { n: DIRECT_CONFIG.text.minSize }) : r.limited === 'max' ? t('Largest size · {n} px', { n: DIRECT_CONFIG.text.maxSize }) : undefined;
         setReadout({ text: `${size} px · ${Math.round((size / g.size0) * 100)} %`, ...(limited ? { note: limited, limited: true } : {}) });
@@ -126,10 +154,12 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
         apply(g.id, { box: b }, g.key);
       }
     } else if (g.mode === 'side' && g.side) {
-      const r = resizeSide({ box: g.box0, d, rotationDeg: g.rot0, side: g.side, pointer: p, minW: d.width * DIRECT_CONFIG.text.minWidth, maxW: d.width });
-      setLive({ id: g.id, box: r.box, rot: g.rot0 });
+      // 끄는 것은 선택 상자(그려진 글자)의 변이다: 그 폭만큼 줄바꿈 폭을 정한다
+      const r = resizeSide({ box: hugBox(g.box0, d, g.rot0, g.ext), d, rotationDeg: g.rot0, side: g.side, pointer: p, minW: d.width * DIRECT_CONFIG.text.minWidth, maxW: d.width });
+      const b = widen(g.ov, g.box0, g.rot0, g.side, r.box.w);
+      setLive({ id: g.id, box: b, rot: g.rot0 });
       setReadout({ text: t('Width {n} %', { n: Math.round(r.box.w * 100) }), ...(r.limited ? { note: r.limited === 'min' ? t('Narrowest') : t('Widest'), limited: true } : {}) });
-      apply(g.id, { box: r.box, moved: true }, g.key);
+      apply(g.id, { box: b, moved: true }, g.key);
     }
   };
   const up = (e: RPointerEvent) => {
@@ -141,7 +171,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
       const again = !!prev && prev.id === g.id && Math.hypot(p.x - prev.x, p.y - prev.y) <= DIRECT_CONFIG.dragThresholdPx + 1;
       let id = g.id;
       if (again) {
-        const next = pickAt(p, items.map((x) => ({ id: x.o.clipId, box: x.o.box!, rotationDeg: x.o.rotationDeg ?? 0, z: x.o.zIndex })), d, { current: g.id, cycle: true });
+        const next = pickAt(p, pickables(), d, { current: g.id, cycle: true });
         const hit = next && next !== g.id ? where(next) : null;
         if (hit) { id = hit.c.id; edit.select({ kind: 'clip', id: hit.c.id, trackId: hit.tr.id }); }
       }
@@ -171,7 +201,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
     if (!dir) return;
     e.preventDefault(); e.stopPropagation(); // 재생 헤드를 옮기지 않는다
     const k = (TEXT_EDIT_CONFIG.nudgePct / 100) * (e.shiftKey ? 5 : 1);
-    apply(c.id, { box: moveTextBox(s.aspect, c.box, c.box.x + dir[0]! * k, c.box.y + dir[1]! * k), ...(textLike ? { moved: true } : {}) }, `text-nudge:${c.id}`);
+    apply(c.id, { box: moveTo(c.box, c.rotationDeg ?? 0, extOf(o, c.box), c.box.x + dir[0]! * k, c.box.y + dir[1]! * k, false).box, ...(textLike ? { moved: true } : {}) }, `text-nudge:${c.id}`);
   };
   /** 키보드로 크기 한 걸음 (가운데 기준): 글자 = 글자 크기 ±, 요소 = 짧은 변 비율 ± (한도 안에서) */
   const keySize = (c: Clip, tr: Track, o: OverlayState, dir: 1 | -1, big: boolean) => {
@@ -180,7 +210,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
     if (o.kind === 'text') {
       const st = c.textStyle ?? DEFAULT_STYLE; const step = big ? DIRECT_CONFIG.text.keySizeBigStep : DIRECT_CONFIG.text.keySizeStep;
       const size = clamp(st.size + dir * step, DIRECT_CONFIG.text.minSize, Math.max(st.size, textSizeCap(c.box, d, st.size, DIRECT_CONFIG.text.maxSize))); if (size === st.size) return;
-      apply(c.id, { textStyle: { ...st, size }, box: scaleFromCorner(c.box, d, rot, 'nw', size / st.size), moved: true }, `direct-key:size:${c.id}`);
+      apply(c.id, { textStyle: { ...st, size }, box: scaleBoxAbout(c.box, d, handlePoints(hugBox(c.box, d, rot, extOf(o, c.box)), d, rot).se, size / st.size), moved: true }, `direct-key:size:${c.id}`); // 그려진 글자의 오른쪽 아래 모서리가 제자리
     } else {
       const lim = elementLimits(d); const px = boxPx(c.box, d);
       const k0 = 1 + dir * (big ? DIRECT_CONFIG.element.keyBigStep : DIRECT_CONFIG.element.keyStep) * Math.min(d.width, d.height) / Math.max(px.w, px.h);
@@ -203,15 +233,17 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
     }
     if (h === 'side' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault(); e.stopPropagation();
-      const w = clamp(c.box.w + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 0.05 : 0.01), DIRECT_CONFIG.text.minWidth, 1);
-      apply(c.id, { box: { ...c.box, w }, moved: true }, `direct-key:width:${c.id}`);
+      const w = clamp(hugBox(c.box, d, c.rotationDeg ?? 0, extOf(o, c.box)).w + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 0.05 : 0.01), DIRECT_CONFIG.text.minWidth, 1);
+      apply(c.id, { box: widen(o, c.box, c.rotationDeg ?? 0, 'e', w), moved: true }, `direct-key:width:${c.id}`);
     }
   };
 
   // ── 선택한 것의 자리 · 툴바 자리
   const cur = items.find((x) => x.o.clipId === selectedId) ?? null;
-  const shownBox = cur ? (live && live.id === cur.o.clipId ? live.box : cur.o.box!) : null;
+  const curBox = cur ? (live && live.id === cur.o.clipId ? live.box : cur.o.box!) : null; // 글자 상자 (줄바꿈 폭)
   const shownRot = cur ? (live && live.id === cur.o.clipId ? live.rot : cur.o.rotationDeg ?? 0) : 0;
+  const curExt = cur && curBox ? (live && live.id === cur.o.clipId ? extOf(cur.o, curBox) : cur.ext) : null;
+  const shownBox = curBox ? hugBox(curBox, d, shownRot, curExt) : null; // 선택 상자 = 그려진 글자 (글자가 아니면 상자)
   const flip = shownBox ? rotateSideFor(shownBox, d, shownRot) : 'top';
   const pts = shownBox ? handlePoints(shownBox, d, shownRot, DIRECT_CONFIG.handle.rotateGapPx, flip) : null;
   const lockedSel = !!cur && (cur.hit.tr.locked || cur.hit.c.locked);
@@ -246,16 +278,16 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
     <div ref={root} className="lf-mle-txt-handles lf-mle-sel-root" style={{ width: d.width, height: d.height, ['--touch' as string]: `${touch}px`, ['--gap' as string]: `${DIRECT_CONFIG.handle.rotateGapPx}px`, ['--rotate' as string]: `${DIRECT_CONFIG.handle.rotateVisualPx}px` }} data-compact={compact || undefined} data-dragging={dragging || undefined} data-testid="selection-layer">
       {sel?.kind === 'scene' && <div className="lf-mle-sel-scene" aria-hidden data-testid="scene-selected" />}
       {outside && !dragging && <div className="lf-mle-sel-tint" aria-hidden data-testid="safe-tint"><div style={{ left: safe.x * d.width, top: safe.y * d.height, width: safe.w * d.width, height: safe.h * d.height }} /></div>}
-      {items.map(({ o, hit }) => {
+      {items.map(({ o, hit, ext }) => {
         const isSel = o.clipId === selectedId; const locked = hit.tr.locked || hit.c.locked; const text = o.kind === 'text';
         const label = text ? t('Move text: {text}', { text: o.text ?? '' }) : t('Move {name}', { name: nameOf(o, hit.tr) });
-        const rot = o.rotationDeg ?? 0;
+        const rot = o.rotationDeg ?? 0; const hb = hitOf({ o, ext });
         return (
           <Fragment key={o.clipId}>
             <button type="button" className="lf-mle-txt-handle" data-selected={isSel || undefined} data-locked={locked || undefined} data-kind={o.kind} data-testid={text ? 'text-handle' : 'element-handle'} data-clip={o.clipId}
               aria-label={label} aria-pressed={isSel} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown BracketLeft BracketRight Alt+ArrowUp Alt+ArrowDown Escape"
               title={locked ? t('Locked. Unlock it to move or resize.') : undefined}
-              style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, ...(rot ? { transform: `rotate(${rot}deg)` } : {}), ...(locked ? { cursor: 'not-allowed' } : {}) }}
+              style={{ left: `${hb.x * 100}%`, top: `${hb.y * 100}%`, width: `${hb.w * 100}%`, height: `${hb.h * 100}%`, ...(rot ? { transform: `rotate(${rot}deg)` } : {}), ...(locked ? { cursor: 'not-allowed' } : {}) }}
               onPointerDown={(e) => onDown(e, o, hit)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
               onKeyDown={(e) => keyOn(e, o, hit)}
               onClick={(e) => { if (e.detail === 0) edit.select({ kind: 'clip', id: o.clipId, trackId: hit.tr.id }); }} /* 키보드(Enter · Space)로만 — 마우스는 pointerdown · up이 겹침을 가려 이미 골랐다 */ />
@@ -285,7 +317,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
           </Fragment>
         );
       })}
-      {dragging && live && drag.current && drag.current.mode !== 'move' && <DragGhost box={drag.current.box0} rot={drag.current.rot0} d={d} />}
+      {dragging && live && drag.current && drag.current.mode !== 'move' && <DragGhost box={hugBox(drag.current.box0, d, drag.current.rot0, drag.current.ext)} rot={drag.current.rot0} d={d} />}
       {guides.map((g) => (
         <div key={`${g.axis}${g.at}`} className="lf-mle-sel-guide" data-axis={g.axis} aria-hidden style={g.axis === 'x' ? { left: g.at * d.width } : { top: g.at * d.height }}><span>{t(g.label)}</span></div>
       ))}
@@ -301,7 +333,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
       {outside && !dragging && cur && !lockedSel && shownBox && (
         <div className="lf-mle-sel-note" role="note" data-testid="safe-note" style={{ left: clamp((pts!.nw.x + pts!.se.x) / 2, 120, d.width - 120), top: Math.min(d.height - 48, Math.max(pts!.nw.y, pts!.se.y, pts!.ne.y, pts!.sw.y) + 10) }}>
           <TriangleAlert size={14} aria-hidden /><span>{t('Outside the safe zone. Some apps may cover it.')}</span>
-          <Button size="sm" variant="ghost" data-testid="safe-note-move" onClick={() => apply(cur.hit.c.id, { box: fitInSafeZone(s.aspect, shownBox), ...(cur.o.kind === 'text' ? { moved: true } : {}) }, `direct-safe:${cur.hit.c.id}`)}>{t('Move inside')}</Button>
+          <Button size="sm" variant="ghost" data-testid="safe-note-move" onClick={() => { const f = fitInSafeZone(s.aspect, shownBox); apply(cur.hit.c.id, { box: curExt ? { ...curBox!, x: curBox!.x + f.x - shownBox.x, y: curBox!.y + f.y - shownBox.y } : f, ...(cur.o.kind === 'text' ? { moved: true } : {}) }, `direct-safe:${cur.hit.c.id}`); }}>{t('Move inside')}</Button>
         </div>
       )}
       <div ref={tb} className="lf-mle-sel-tbwrap" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>

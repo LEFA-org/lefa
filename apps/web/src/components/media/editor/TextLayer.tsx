@@ -4,13 +4,23 @@
 import { useMemo, type CSSProperties } from 'react';
 import { LINE_HEIGHT } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { canvasFont, cssColor, drawWeight, fontStack, layoutText, letterAlpha, lookPx, typedCount, type OverlayState } from '@api/lib/media-scene';
+import { canvasFont, cssColor, drawWeight, fontStack, layoutExtent, layoutText, letterAlpha, lookPx, typedCount, type Box, type OverlayState, type TextExtent } from '@api/lib/media-scene';
 import { useTextFont } from '@/lib/media/fonts';
 import { DEFAULT_TEXT_STYLE } from '@/lib/media/text-paint';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import '@/styles/media-editor-text.css';
 
 let measurer: CanvasRenderingContext2D | null = null;
+
+/** 글자가 상자(box · 0..1)의 어디에 그려지는가 — PreviewText와 같은 layoutText. 선택 상자가 글자에 맞는다 (SelectionLayer). 글자가 아니거나 비었으면 null */
+export function textExtentIn(ov: OverlayState, box: Box, size: Size): TextExtent | null {
+  if (ov.kind !== 'text' || !ov.text) return null;
+  const st = ov.textStyle ?? DEFAULT_TEXT_STYLE; const px = (st.size * Math.min(size.width, size.height)) / 1080;
+  measurer ??= document.createElement('canvas').getContext('2d');
+  const m = measurer; if (m) m.font = canvasFont(st, px);
+  const lay = layoutText(ov.text, { w: box.w * size.width, h: box.h * size.height }, { align: st.align, ...(st.background ? { background: st.background } : {}) }, px, (s) => (m ? m.measureText(s).width : s.length * px * 0.6));
+  return layoutExtent(lay, px);
+}
 
 /** 글자 줄 (내보내기의 paintText와 같은 layoutText — 크기만 미리보기 상자에 맞춘다) */
 export function PreviewText({ ov, box }: { ov: OverlayState; box: Size }) {

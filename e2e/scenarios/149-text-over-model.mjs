@@ -193,7 +193,8 @@ export default {
     await p.waitForTimeout(300);
     const gSel = await read(p, 'editor-preview'); sameView(g0, gSel, '16:9: selecting'); sameModel(g0, gSel, '16:9: selecting');
     const sw = await p.getByTestId('selection-frame').first().boundingBox(); const wpb = await p.getByTestId('editor-preview').boundingBox();
-    await drag(p, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, { x: sw.x + sw.width / 2, y: wpb.y + (g0.model.y + g0.model.h / 2) * wpb.height }, async (i) => {
+    // 선택 상자는 그려진 글자에 맞는다 (상자 폭이 아니다) — 글자 가운데를 모델 가운데에 놓는다
+    await drag(p, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, { x: wpb.x + (g0.model.x + g0.model.w / 2) * wpb.width, y: wpb.y + (g0.model.y + g0.model.h / 2) * wpb.height }, async (i) => {
       const v = await read(p, 'editor-preview'); sameView(g0, v, `16:9 drag step ${i}`); sameModel(g0, v, `16:9 drag step ${i}`);
     });
     await savedF(p); await p.waitForTimeout(300);
