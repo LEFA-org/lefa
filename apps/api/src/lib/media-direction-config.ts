@@ -201,17 +201,11 @@ export const CAMERA_VIEW_CONFIG = {
    * Fill the frame: 모델 윤곽이 화면 가로 또는 세로의 이 비율에 먼저 닿을 때까지 키운다 (키 큰 모델은 세로가 먼저). 위 · 아래는 글자 띠가 있어 가로보다 조금 덜. TBD
    */
   fillFrame: { width: 0.9, height: 0.8 },
-  /** 슬라이더 · 숫자 칸 범위: 방향 각(도, 정면 0 · 오른쪽 +), 높이(카메라 고도, 도 — 최소 0 = 바닥 높이, 그 밑으로는 못 내린다), 크기(화면 가로 비율). TBD */
+  /** 범위: 방향 각(도, 정면 0 · 오른쪽 +), 높이(카메라 고도, 도 — 최소 0 = 바닥 높이, 그 밑으로는 못 내린다), 크기(화면 가로 비율). TBD */
   angle: { min: -180, max: 180 },
   height: { min: 0, max: 80 },
   size: { min: 0.15, max: 1.6 },
-  /** Closer · Farther 단추 한 번 = 크기 × 이 값. 휠 = 크기 × exp(-끈 px × wheelPerPx) (보통 휠 한 칸 100px ≈ ×1.1). TBD */
-  step: 1.15, wheelPerPx: 0.001,
-  /** 휠 · 슬라이더 · 거리 눈금을 이만큼(ms) 쉬면 다음 것은 새 되돌리기 단계. TBD */
-  gestureIdleMs: 400,
-  /** 미리보기 끌기: 화면 너비만큼 끌면 도는 각 · 화면 높이만큼 끌면 바뀌는 높이 (도). TBD */
-  dragDeg: { angle: 220, height: 120 },
-  /** Shift + 끌기(옮기기)의 최대: 모델 가운데가 자리 가운데에서 화면의 이 비율까지. TBD */
+  /** 옮기기(오른쪽 끌기 · Shift + 끌기 · 두 손가락)의 최대: 모델 가운데가 자리 가운데에서 화면의 이 비율까지. TBD */
   panMax: 0.35,
   /** "Zoom to a detail"을 고르면 그 디테일이 화면 가로의 이 비율. TBD */
   detailSize: 0.6,
@@ -226,6 +220,23 @@ export const CAMERA_VIEW_CONFIG = {
    * "The model reaches outside the Reels safe area" 안내 (안내만 — 구도도 내보내기도 막지 않는다): 9:16에서 모델 전체 시점의 상자가 안전영역을 이 비율(화면 대비)보다 더 넘을 때만. 키 큰 모델의 Auto는 위 · 아래로 넓혀 맞춰 이 안내가 뜰 수 있다. TBD
    */
   outsideSafeTolerance: 0.01,
+} as const;
+
+/**
+ * Quick "Camera" 직접 조작 (media-scene/camera-orbit.ts — three.js OrbitControls의 기본 느낌: 모델 둘레를 반지름 그대로 돌고, 휠 · 핀치는 반지름, 오른쪽 끌기는 옮기기, 놓은 뒤에도 움직임이 서서히 멎는다).
+ * 모두 TBD — 사람이 정하지 않은 임시값
+ */
+export const CAMERA_ORBIT_CONFIG = {
+  /** 끌기: 미리보기 높이만큼 끌면 이 도수만큼 돈다. 가로 · 세로가 같은 속도 (OrbitControls는 2π / 높이) */
+  rotateDegPerHeight: 360,
+  /** 휠 100px = 반지름 × 이 값 (OrbitControls zoomSpeed 1 = 0.95). 트랙패드 두 손가락 벌리기(ctrl + 휠)는 휠 값에 pinchBoost를 곱한다 */
+  zoomBase: 0.95, pinchBoost: 10,
+  /** 끄는 동안 · 놓은 뒤에 남은 움직임이 1/60초마다 줄어드는 비율 (OrbitControls dampingFactor는 0.05 — 조금 빠르게). 1 = 곧바로 (움직임 줄이기를 켠 기기) */
+  damping: 0.1,
+  /** 키보드: 화살표 한 번 = 도는 각(도) · +/− 한 번 = 반지름 × zoom · Shift + 화살표 한 번 = 옮기기(화면 비율) */
+  key: { turnDeg: 5, zoom: 0.85, pan: 0.03 },
+  /** 남은 움직임이 이보다 작으면 멈춘다: 각(도) · 반지름(ln) · 옮기기(화면 비율) */
+  rest: { deg: 0.01, ln: 1e-4, pan: 1e-4 },
 } as const;
 
 // 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값

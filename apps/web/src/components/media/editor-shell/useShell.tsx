@@ -15,7 +15,7 @@ import type { RailDrawer } from '@/components/media/editor/Rail';
 import { useEditor } from '@/components/media/editor/useEditor';
 import { useTimelineUi } from '@/components/media/editor/timeline-actions';
 import type { PreviewHandle, QuickFile } from '@/components/media/quick/QuickPreview';
-import type { CameraEditTarget, CameraTool } from '@/components/media/quick/CameraView';
+import type { CameraEditTarget } from '@/components/media/quick/CameraView';
 import { useStylePick } from '@/components/media/StylePicker';
 import type { Loaded } from '@/lib/api';
 import { sendMediaEvent } from '@/lib/events';
@@ -267,7 +267,6 @@ export function useShell(d: ShellData) {
 
   // Quick "Camera" 시점 편집 (D10): 편집 중인 컷 · 시점. 열면 재생 헤드를 그 시점 프레임(컷 처음 · 끝)으로 — 미리보기가 그 시점을 보인다. 컷이 없어지면 닫는다
   const [camEdit, setCamEditRaw] = useState<CameraEditTarget | null>(null);
-  const [camTool, setCamTool] = useState<CameraTool>('orbit');
   /** 편집 칸을 닫은 뒤 포커스를 돌려줄 시점 그림 (Details › Camera가 돌려주고 지운다) */
   const [camFocus, setCamFocus] = useState<CameraEditTarget | null>(null);
   const camRef = useRef(camEdit); camRef.current = camEdit;
@@ -328,7 +327,7 @@ export function useShell(d: ShellData) {
     suggested, style,
     exportOpen, exportHref, openExport, closeExport, sameScreen,
     tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, rawDispatch, dispatch, panelDispatch, panelProps,
-    camEdit, openCamera, cameraInFineTune, camTool, setCamTool, camFocus, clearCamFocus: () => setCamFocus(null),
+    camEdit, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
   };
 }
 export type Shell = ReturnType<typeof useShell>;
