@@ -23,6 +23,13 @@ export const DIRECTION_CONFIG = {
    * degPerSecond = 초당 각도 (장면마다 이징 없이 이어진다 — 영상 한 편에 길이 × 이 값만큼, 가운데가 영웅 각도), elevationDeg = 내내 같은 카메라 고도 (위에서 조금 내려다본다). TBD
    */
   turntable: { degPerSecond: 6, elevationDeg: 24 },
+  /**
+   * 조립 컷의 카메라 따라가기 (media-scene/build-follow.ts): 조립 미리보기의 조립 컷(턴테이블로 이어진 장면 중 build-step 조립이 있는 것)은 완성 모델 전체가 아니라 지금까지 놓인 부품에 맞춰
+   * 거리를 정한다 — 바닥만 있는 컷에서 모델이 화면의 10 ~ 20%로 작게 떠 있던 것을, 부품이 놓이는 만큼 카메라가 서서히 물러나게 (거리 = 턴테이블 거리 × 비율, 비율 ≤ 1).
+   * sampleSeconds = 비율을 재는 간격 (그 사이에 키프레임을 하나씩 둔다), maxChangePerSecond = 거리가 초당 이만큼(비율)보다 빨리 변하지 않게 (앞 · 뒤로 번져 미리 물러난다 — 부품이 화면 밖으로 나가지 않는다),
+   * minDistanceRatio = 비율의 아래 끝 (1 = 따라가지 않는다). 완성 컷에서 바닥 컷으로 넘어가는 하드컷의 크기 차이를 줄인다. 모두 TBD
+   */
+  buildFollow: { sampleSeconds: 0.35, maxChangePerSecond: 0.2, minDistanceRatio: 0.6 },
   /** 영웅 장면의 작은 dolly-in (거리 비율). 문서: 5~12%. TBD */
   push: { min: 0.05, max: 0.12, hero: 0.08, detail: 0.1 },
   /**

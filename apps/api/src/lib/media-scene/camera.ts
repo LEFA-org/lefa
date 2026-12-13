@@ -188,7 +188,10 @@ export type CameraFraming = {
   azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null; shadow?: ShadowLight | null; reference?: Box | null;
   /** 턴테이블(options.turntable)의 방위각 범위 (도 — 영상 전체에서 이어진 장면들이 도는 처음 ~ 끝, evaluate cameraFraming): 거리는 이 범위에서 방위각만의 함수로 정한다 (turntableDistance) */
   turntable?: { fromDeg: number; toDeg: number } | null;
+  /** 조립 컷의 따라가기 (build-follow.ts): 키프레임을 둘 장면 안 프레임, 그 프레임에 맞출 윤곽(지금까지 놓인 부품), 턴테이블 거리에 곱할 비율 (≤ 1) */
+  build?: BuildFollow | null;
 };
+export type BuildFollow = { frames: number[]; hulls: Bounds[]; zoom: number[] };
 /** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
 export type ShadowLight = { azDeg: number; elDeg: number };
 
@@ -201,7 +204,7 @@ const fitPoints = (b: Bounds): Vec3[] => (b.hull?.length ? b.hull : corners(b));
  * 집처럼 귀퉁이가 빈 모델은 상자 기준으로 맞추면 화면에서 가로 40%대로 작게 그려진다. 여러 방향(구 위에 고르게)마다 가장 바깥 부품을 골라 부품이 뻗은 만큼 부풀리고 상자 안으로 붙잡는다.
  * 부품이 네 개 미만이면(윤곽을 알 수 없다) 그대로 돌려준다
  */
-export function withSilhouette(bounds: Bounds, instances: readonly { transform?: readonly number[] | null }[], o: { padFraction: number; directions: number } = DIRECTION_CONFIG.hull): Bounds {
+export function withSilhouette(bounds: Bounds, instances: readonly { transform?: readonly number[] | null }[], o: { padFraction: number; directions: number; pad?: number } = DIRECTION_CONFIG.hull): Bounds {
   const pts: Vec3[] = [];
   for (const i of instances) { const t = i.transform; if (t && t.length >= 15 && Number.isFinite(t[12]) && Number.isFinite(t[13]) && Number.isFinite(t[14])) pts.push([t[12]!, t[13]!, t[14]!]); }
   const base: Bounds = { min: bounds.min, max: bounds.max };
@@ -211,7 +214,7 @@ export function withSilhouette(bounds: Bounds, instances: readonly { transform?:
   const lo: Vec3 = [Infinity, Infinity, Infinity], hi: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (const p of pts) for (let a = 0; a < 3; a++) { if (p[a]! < lo[a]!) lo[a] = p[a]!; if (p[a]! > hi[a]!) hi[a] = p[a]!; }
   const floor = o.padFraction * boundsSphere(bounds).radius;
-  const pad = [0, 1, 2].reduce((m, a) => Math.max(m, lo[a]! - bounds.min[a]!, bounds.max[a]! - hi[a]!), floor);
+  const pad = o.pad ?? [0, 1, 2].reduce((m, a) => Math.max(m, lo[a]! - bounds.min[a]!, bounds.max[a]! - hi[a]!), floor);
   const out = new Map<string, Vec3>(); const golden = Math.PI * (3 - Math.sqrt(5));
   for (let k = 0; k < o.directions; k++) {
     const y = 1 - (2 * (k + 0.5)) / o.directions; const r = Math.sqrt(1 - y * y); const th = golden * k;
@@ -222,6 +225,26 @@ export function withSilhouette(bounds: Bounds, instances: readonly { transform?:
     out.set(q.map((v) => v.toFixed(2)).join(','), q);
   }
   return { ...base, hull: [...out.values()] };
+}
+/**
+ * 모델의 윤곽 여유 (withSilhouette가 정하는 pad): 상자 면과 가장 바깥 부품 원점의 간격 중 가장 큰 것, 작으면 상자 반지름의 padFraction.
+ * 부품 일부만 보일 때(조립 중)도 같은 여유를 쓰려고 따로 뺐다 — 부품 몇 개의 윤곽은 모델 전체에서 잰 여유로 부풀린다
+ */
+export function silhouettePad(bounds: Bounds, instances: readonly { transform?: readonly number[] | null }[], padFraction: number = DIRECTION_CONFIG.hull.padFraction): number {
+  const lo: Vec3 = [Infinity, Infinity, Infinity], hi: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const i of instances) { const t = i.transform; if (t && t.length >= 15) for (let a = 0; a < 3; a++) { const v = t[12 + a]!; if (v < lo[a]!) lo[a] = v; if (v > hi[a]!) hi[a] = v; } }
+  return [0, 1, 2].reduce((m, a) => (Number.isFinite(lo[a]!) ? Math.max(m, lo[a]! - bounds.min[a]!, bounds.max[a]! - hi[a]!) : m), padFraction * boundsSphere(bounds).radius);
+}
+/**
+ * 보이는 부품만의 윤곽: 부품 위치의 상자를 pad만큼 부풀리고 모델 상자(within) 안으로 붙잡은 상자 안에서 withSilhouette — 모델 전체 윤곽과 같은 방법이라 부품이 다 놓이면 그 윤곽과 거의 같다.
+ * 부품이 하나도 없으면 null
+ */
+export function contentBounds(instances: readonly { transform?: readonly number[] | null }[], pad: number, within: Bounds): Bounds | null {
+  const lo: Vec3 = [Infinity, Infinity, Infinity], hi: Vec3 = [-Infinity, -Infinity, -Infinity]; let n = 0;
+  for (const i of instances) { const t = i.transform; if (!t || t.length < 15) continue; n++; for (let a = 0; a < 3; a++) { const v = t[12 + a]!; if (v < lo[a]!) lo[a] = v; if (v > hi[a]!) hi[a] = v; } }
+  if (!n) return null;
+  const box: Bounds = { min: lo.map((v, a) => Math.max(within.min[a]!, v - pad)) as Vec3, max: hi.map((v, a) => Math.min(within.max[a]!, v + pad)) as Vec3 };
+  return withSilhouette(box, instances, { ...DIRECTION_CONFIG.hull, pad });
 }
 /** 카메라 기준 축 (boxInView · projectPoint와 같은 것): f = 앞, r = 오른쪽, u = 위 */
 function basis(f: Vec3): { r: Vec3; u: Vec3 } {
@@ -450,6 +473,11 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   const steady = preset === 'orbit' && o.turntable && framing.turntable
     ? turntableDistance(framing.turntable.fromDeg, framing.turntable.toDeg, (az, fill) => dist(at(az, o.elevationDeg), fill), o.fill) : null;
   const kf = (frame: number, v: CameraPose, easing: Easing): Keyframe => ({ targetId: CAMERA_TARGET, property: 'pose', frame, value: v, easing });
+  // 조립 컷: 키프레임마다 그 때까지 놓인 부품의 윤곽을 가운데에 맞추고, 거리는 턴테이블 거리 × 비율 (frames는 간격이 고르고 처음 · 끝을 포함한다)
+  if (steady && framing.build && last > 0) {
+    const B = framing.build;
+    return B.frames.map((f, i) => { const s = path(f / last); return kf(f, fitToBox(B.hulls[i]!, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: steady(s.az) * B.zoom[i]!, shadow: framing.shadow }).pose, 'linear'); });
+  }
   if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
   // 도는 경로: 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)
   const n = Math.min(Math.max(2, Math.ceil(Math.abs(sweep) / 10) + 1), last + 1);

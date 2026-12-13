@@ -20,6 +20,7 @@ import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { turntableRange } from './turntable';
+import { buildFollow, isBuildScene } from './build-follow';
 import { liftOffCredit } from './credit';
 import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
@@ -51,12 +52,19 @@ export type EvalContext = {
  * 불러온 모델(parts.json 부품 그대로) → 평가에 쓰는 모델 정보. 편집기 미리보기 · Quick · 내보내기가 모두 이것으로 만든다 —
  * 같은 부품 · 같은 순서 · 같은 칸이라 같은 프레임이 같은 그림이 된다 (test/media-scene-viewport)
  */
+/**
+ * 부품이 있는 모델 정보를 그 상자(bounds) 객체로 찾는다 — 카메라 구도는 상자만 받는 곳이 많아(뷰포트 · 키프레임 굳히기 …) 조립 컷의 따라가기(build-follow)가 놓인 부품을 알려면 여기서 찾는다.
+ * 부품 없이 상자만 쓰는 점검(modelInfoOf(bounds, []))은 등록하지 않으니 같은 상자의 진짜 모델 정보를 덮어쓰지 않는다
+ */
+const modelOfBounds = new WeakMap<Bounds, ModelInfo>();
 export function modelInfoOf(bounds: Bounds, instances: readonly ModelInstanceInfo[], extras: ModelExtras = {}): ModelInfo {
-  return {
+  const info: ModelInfo = {
     bounds, instances: instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform ?? null, color: i.color ?? null, part: i.part ?? null })),
     ...(extras.colors ? { colors: extras.colors } : {}), ...(extras.parts ? { parts: extras.parts } : {}), ...(extras.submodels ? { submodels: extras.submodels } : {}),
     ...(extras.visibility ? { visibility: extras.visibility } : {}),
   };
+  if (instances.length) modelOfBounds.set(bounds, info);
+  return info;
 }
 
 /** 모델 정보가 없을 때 쓰는 상자 (mm, 32 × 40 × 32 스터드쯤) */
@@ -463,6 +471,9 @@ const modelAssetId = (scene: Scene) => (scene.kind === 'model' ? scene.assetRefs
 
 // ── 장면 · 카메라 ──
 const presetCache = new WeakMap<Scene, Map<string, Keyframe[]>>();
+/** 조립 컷 따라가기(framing.build)는 계산해 둔 객체를 그대로 돌려주니 그 객체의 번호가 곧 키 */
+const buildIds = new WeakMap<object, number>(); let buildCount = 0;
+const buildId = (b: object) => { let n = buildIds.get(b); if (n === undefined) { n = ++buildCount; buildIds.set(b, n); } return n; };
 /**
  * 장면의 카메라 키프레임: 저장된 것, 없으면 프리셋 + 실제 모델 상자. framing(시작 방위각 · 모델 자리)은 cameraFraming(snapshot, scene, bounds) —
  * 스냅샷이 있는 곳은 늘 sceneCameraKeys를 쓴다 (미리보기 · 내보내기 · 키프레임 굳히기가 같은 경로)
@@ -470,7 +481,7 @@ const presetCache = new WeakMap<Scene, Map<string, Keyframe[]>>();
 export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
   const r = framing.region, fb = framing.fitBounds;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}`;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
   if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options, framing); m.set(key, ks); }
@@ -503,6 +514,32 @@ function motionBounds(scene: Scene, bounds: Bounds): Bounds {
  * 예전 장면은 방위각만 (정면을 고르지 않았으면 예전과 같은 35°)
  */
 export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraFraming {
+  const f = modelFraming(snapshot, scene, bounds);
+  // 조립 컷: 지금까지 놓인 부품에 맞춰 서서히 물러난다 (build-follow) — 놓인 부품을 알 수 있을 때(부품이 있는 모델 정보)만
+  const b = f.turntable && isBuildScene(scene) ? buildFollowOf(snapshot, bounds)?.get(scene.id) : undefined;
+  return b ? { ...f, build: b } : f;
+}
+
+/** 조립 컷 따라가기 (스냅샷 · 상자마다 한 번 계산해 기억한다 — 프레임마다 부르는 평가가 다시 재지 않게) */
+const followCache = new WeakMap<ProjectSnapshot, WeakMap<Bounds, ReturnType<typeof buildFollow>>>();
+function buildFollowOf(snapshot: ProjectSnapshot, bounds: Bounds): ReturnType<typeof buildFollow> | null {
+  const model = modelOfBounds.get(bounds); if (!model) return null;
+  let m = followCache.get(snapshot); if (!m) { m = new WeakMap(); followCache.set(snapshot, m); }
+  let hit = m.get(bounds);
+  if (!hit) {
+    hit = buildFollow(snapshot, { bounds, instances: model.instances, framing: (sc) => modelFraming(snapshot, sc, bounds), placed: (sc, lf) => placedParts(model, sc, lf) });
+    m.set(bounds, hit);
+  }
+  return hit;
+}
+/** 장면 안 localFrame에서 제자리에 놓인 부품 (숨었거나 날아오는 중인 것은 뺀다) */
+function placedParts(model: ModelInfo, scene: Scene, localFrame: number): ModelInstanceInfo[] {
+  const st = modelState(scene, model, localFrame).instances;
+  return model.instances.filter((i) => { const s = st[i.id]; return !s || (s.visible && s.offset[0] === 0 && s.offset[1] === 0 && s.offset[2] === 0); });
+}
+
+/** 모델 구도 (조립 컷 따라가기를 더하기 전) */
+function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraFraming {
   const o = scene.cameraTrack.options;
   // focus(디테일): 그 묶음의 상자를 그 묶음 쪽에서 — 채우는 비율은 fill(없으면 기본 목표)
   const focus = scene.cameraTrack.preset === 'focus' && scene.kind === 'model' ? o.focus ?? null : null;
