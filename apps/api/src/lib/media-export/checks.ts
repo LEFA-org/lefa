@@ -25,8 +25,6 @@ export type ExportCheckInput = {
   assets: ({ id: string; kind: ExportAssetKind; status: ExportAssetStatus; name: string } & ClipInfo)[];
   /** aspect가 있으면 그 비율의 배치에만 해당 (없으면 모든 비율). label은 "Title" · "CTA"처럼 화면에 보이는 이름 */
   text: { id: string; box: TextBox; aspect?: MediaAspect | null; label?: string }[];
-  /** 모델을 덮는 글자 (media-scene composition textModelOverlaps — 모델 상자를 알 때만). 없으면 이 점검을 건너뛴다 */
-  textOverModel?: { id: string; label?: string }[];
   /** 엔딩 문구(Closing line)의 글자 수와 한도 — 넘으면 내보내기를 막는다 (설계 ED20 "over the limit"). 문구가 없으면 생략 */
   closingLine?: { chars: number; max: number };
   /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
@@ -49,7 +47,7 @@ export const MAX_CLIP_PIXELS = 3840 * 2160;
 export type CheckState = 'ok' | 'warn' | 'error';
 export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
 export type CheckAction = { kind: CheckActionKind; label: string; targetId?: string; value?: string };
-export type CheckId = 'files' | 'safe_zone' | 'closing_line' | 'text_over_model' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
+export type CheckId = 'files' | 'safe_zone' | 'closing_line' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
 export type CheckItem = {
   /** 'files' · 'safe_zone'은 대상마다 하나씩이라 'files:<assetId>' · 'safe_zone:<textId>' */
   id: string;
@@ -154,15 +152,6 @@ function closingLineChecks(i: ExportCheckInput): CheckItem[] {
     action: { kind: 'fix_text', label: 'Fix' }, blocker: 'Shorten the closing line first.' }];
 }
 
-/** 글자가 모델을 덮는다 (계획 3.1-4): 알리기만 한다. Fix는 안전영역과 같은 편집기 링크 — 글자를 옮기거나 카메라를 바꾼다 */
-function overlapChecks(i: ExportCheckInput): CheckItem[] {
-  return (i.textOverModel ?? []).map((t): CheckItem => {
-    const label = safeText(t.label ?? '', 40); const params: CopyParams = label ? { label } : {};
-    return { id: `text_over_model:${t.id}`, check: 'text_over_model' as const, state: 'warn' as const, title: label ? '{label} covers the model' : 'Text covers the model',
-      detail: 'Part of the model is behind this text. Move the text, or change the camera so the model sits beside it.', params, action: { kind: 'fix_text' as const, label: 'Fix', targetId: t.id } };
-  });
-}
-
 function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
   const c = i.capability; const f = i.requested.format;
   const base = { id: 'browser', check: 'browser' as const };
@@ -250,12 +239,12 @@ function limitChecks(i: ExportCheckInput, e: ExportEstimate | null): CheckItem[]
 }
 
 /**
- * 품질 점검 카드(media-scene/quality — 계획 3.4)가 같은 함수(outsideEdges · textModelOverlaps)로 보이고 고치는 항목.
- * 내보내기 화면은 이 목록의 줄을 "Before you export"에서 빼고 카드에 한 번만 보인다 (둘 다 warn — 시작을 막지 않는 것은 그대로)
+ * 품질 점검 카드(media-scene/quality — 계획 3.4)가 같은 함수(outsideEdges)로 보이고 고치는 항목.
+ * 내보내기 화면은 이 목록의 줄을 "Before you export"에서 빼고 카드에 한 번만 보인다 (warn — 시작을 막지 않는 것은 그대로)
  */
-export const QUALITY_CARD_CHECKS: readonly CheckId[] = ['safe_zone', 'text_over_model'];
+export const QUALITY_CARD_CHECKS: readonly CheckId[] = ['safe_zone'];
 
-/** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 엔딩 문구 길이 → 글자-모델 겹침 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
+/** 내보내기 전 확인. 순서: 파일 → 안전 영역 → 엔딩 문구 길이 → 브라우저 → 모델 버전 → 음악 권리 → 길이 · 크기 → 이번 달 한도 */
 export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
   const video = isVideo(i.requested.format);
   const seconds = i.fps > 0 ? Math.max(0, i.durationFrames) / i.fps : 0;
@@ -265,7 +254,6 @@ export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
     ...fileChecks(i),
     ...safeZoneChecks(i),
     ...closingLineChecks(i),
-    ...overlapChecks(i),
     browserCheck(i, hasModel),
     ...(i.model ? [modelCheck(i.model)] : []),
     ...(video ? [musicCheck(i.audio)].filter((x): x is CheckItem => !!x) : []),

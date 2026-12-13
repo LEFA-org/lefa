@@ -17,7 +17,7 @@ export async function load({ params, sp }: LoadArgs) {
   const src = await exportSource(v.id, params.id ?? '');
   if (!src) notFound();
   const frame = sp.frame && /^\d{1,6}$/.test(sp.frame) ? Number(sp.frame) : null;
-  // 모델 상자 (글자-모델 겹침 점검 — 계획 3.1-4). 못 읽으면 null: 그 점검만 건너뛴다
+  // 모델 상자 (품질 점검의 모델 잘림 · 대비 점검이 모델 위 글자를 건너뛰는 판단 — 계획 3.1-4). 못 읽으면 null: 그 점검만 건너뛴다
   const model = src!.project.model?.state === 'ready' ? await swapModelOf(src!.project.model.revisionId ?? null) : null;
   const aspect = isAspect(sp.aspect) ? sp.aspect : null;
   // 품질 점검 (계획 3.4): 처음 보이는 비율 · 표본 프레임 전 · 음악 확인 전의 결과. 저장하지 않는다 — 화면은 바꿀 때마다 같은 함수로 다시 계산한다

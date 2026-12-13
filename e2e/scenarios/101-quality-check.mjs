@@ -1,7 +1,7 @@
 // Media Lab 품질 점검 (계획 3.4 · 문서 8장, MEDIA_LAB_V2): 내 작품(E2E Car)으로 9:16 Showcase 프로젝트 → 편집기에서 일부러 망가뜨린다
-// (첫 제목을 화면 가운데에 크게 = 모델을 덮는다, 마지막 제목을 40px로, 마지막 장면을 1초로) → 편집기의 Quality check 대화상자에 항목이 있고 Fix 한 번 = 되돌리기 한 단계 →
-// 내보내기 화면의 Quality check 카드: 점수 줄 · "Fix before you export" · "Could be better" · 표본 프레임 확인 → "Fix all that can be fixed"가 그 항목을 지우고 점수가 오른다 →
-// 모델이 없는 평평한 배경 장면(DB로 만든다)은 표본 프레임에서 빈 프레임으로 잡힌다 → 그래도 내보내기(스틸 PNG)는 된다.
+// (첫 제목을 화면 가운데에 크게 = 모델 위에 얹는다 — 이것은 점검 항목이 아니다, 마지막 제목을 40px로, 마지막 장면을 1초로) → 편집기의 Quality check 대화상자에 항목이 있고 Fix 한 번 = 되돌리기 한 단계 →
+// 내보내기 화면의 Quality check 카드: 점수 줄 · "Could be better" · 표본 프레임 확인 → "Fix all that can be fixed"가 그 항목을 지우고 점수가 오른다 →
+// 모델이 없는 평평한 배경 장면(DB로 만든다)은 표본 프레임에서 빈 프레임으로 잡히고 "Fix before you export"에 든다 → 그래도 내보내기(스틸 PNG)는 된다.
 // axe(다크 · 라이트) · 휴대폰 390px(가로로 넘치지 않음 · 누르는 곳 44px). 끝나면 프로젝트를 지운다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -62,7 +62,7 @@ export default {
     const panel = p.locator('.lf-mle-inspector').getByTestId('panel-text');
     const insp = p.getByTestId('text-inspector');
     const titles = panel.getByTestId('text-item').filter({ hasText: 'E2E Car' });
-    // 3a. 첫 제목: 가운데 · 세 줄 · 120px = 모델을 덮는다
+    // 3a. 첫 제목: 가운데 · 세 줄 · 120px = 모델 위에 얹는다 (Position 프리셋이라 Clip.moved를 안 붙이는 길 — 그래도 모델 구도는 그대로, 점검 항목도 아니다)
     await titles.nth(0).click(); await insp.waitFor();
     await panel.getByTestId('text-size').fill('120'); await panel.getByTestId('text-size').press('Enter');
     await insp.getByLabel('Lines').selectOption('3');
@@ -87,6 +87,8 @@ export default {
     const inEditor = await itemIds(dlg);
     const headline = inEditor.find((x) => x.includes('text_size:'))?.split(' ')[1];
     expect(!!headline, `the editor check does not list the small headline: ${inEditor.join(', ')}`);
+    // 첫 제목은 모델 한가운데에 얹혀 있어도 점검 항목이 아니다 (글자는 모델 위에 있어도 된다)
+    expect(!inEditor.some((x) => x.includes('text_over_model')), `text over the model is listed: ${inEditor.join(', ')}`);
     expect(inEditor.some((x) => x.includes('ending:length')), `the editor check does not list the short ending: ${inEditor.join(', ')}`);
     await axe(p, 'dark editor quality dialog');
     await dlg.locator(`[data-id="${headline}"]`).locator('button.lf-mx__fix').click();
@@ -105,13 +107,14 @@ export default {
     await p.getByTestId('quality-frames').filter({ hasText: /Checking a few frames|Frames checked/ }).waitFor();
     await framesDone(p);
     const broken = await itemIds(p);
-    const want = ['rework text_over_model:', `advice ${headline}`, 'advice ending:length'];
+    const want = [`advice ${headline}`, 'advice ending:length'];
     for (const w of want) expect(broken.some((x) => x.startsWith(w) || x === w), `the card does not list ${w}: ${broken.join(', ')}`);
-    expect(await card(p).getByRole('heading', { name: 'Fix before you export' }).count() === 1 && await card(p).getByRole('heading', { name: 'Could be better' }).count() === 1, 'the two groups are missing');
+    expect(await card(p).getByRole('heading', { name: 'Could be better' }).count() === 1, 'the “Could be better” group is missing');
+    expect(await card(p).getByRole('heading', { name: 'Fix before you export' }).count() === 0, `“Fix before you export” is listed without anything to fix: ${broken.join(', ')}`);
     const brokenPoints = await points(p);
     expect(brokenPoints < freshPoints, `the score did not drop (${brokenPoints} vs ${freshPoints})`);
-    // "Before you export"에는 겹침 줄이 없다 (카드에 한 번만), 시작 버튼은 그대로 쓸 수 있다
-    expect(!/covers the model/.test(await p.getByTestId('export-checks').innerText()), 'the overlap is listed twice');
+    // "Before you export"에도 글자가 모델을 덮는다는 줄이 없다, 시작 버튼은 그대로 쓸 수 있다
+    expect(!/covers the model/.test(await p.getByTestId('export-checks').innerText()), 'the export checks warn about text over the model');
     await axe(p, 'export panel with quality items');
     await shot(p, 'export-broken');
 
@@ -126,7 +129,9 @@ export default {
     const rev = Number(sqlRun(`select revision from media_projects where id = '${id}'`));
     // 저장됐다: 다시 읽어도 그대로
     await p.reload(); await card(p).waitFor();
-    expect(!(await itemIds(p)).some((x) => x.startsWith('rework text_over_model:')), 'the fix was not saved');
+    const reloaded = await itemIds(p);
+    for (const w of want) expect(!reloaded.some((x) => x.startsWith(w) || x === w), `${w} is listed again after a reload — the fix was not saved: ${reloaded.join(', ')}`);
+    expect(!reloaded.some((x) => x.includes('text_over_model')), `text over the model is listed after a reload: ${reloaded.join(', ')}`);
 
     // 7. 빈 프레임: 둘째 장면을 모델 없는 평평한 배경(Warm paper)으로 (편집기에는 "모델 없음"을 고르는 칸이 없어 DB로)
     sqlRun(`update media_projects set snapshot = jsonb_set(jsonb_set(snapshot, '{scenes,1,assetRefs}', '[]'::jsonb), '{scenes,1,environment,background}', '"warm_paper"'::jsonb), revision = revision + 1 where id = '${id}' and revision = ${rev}`);
@@ -134,6 +139,7 @@ export default {
     await framesDone(p);
     const blank = await itemIds(p);
     expect(blank.includes('rework blank_frame:scene-2'), `the blank frame was not caught: ${blank.join(', ')} (${await p.getByTestId('quality-frames').innerText()})`);
+    expect(await card(p).getByRole('heading', { name: 'Fix before you export' }).count() === 1, 'the blank frame is not under “Fix before you export”');
     await shot(p, 'export-blank');
 
     // 8. 라이트 · 다크 테마 axe, 휴대폰 390px

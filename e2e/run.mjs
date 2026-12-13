@@ -104,6 +104,8 @@ ORDER.push('146-media-timeline'); Object.assign(NEEDS, { '146-media-timeline': [
 ORDER.push('147-media-text-style'); Object.assign(NEEDS, { '147-media-text-style': ['03-signup', '10-upload-publish'] });
 // Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (손잡이 · 크기 · 회전 · 붙기 · 툴바 · 키보드 · 폰)
 ORDER.push('148-media-direct'); Object.assign(NEEDS, { '148-media-direct': ['03-signup', '10-upload-publish'] });
+// Media Lab 글자는 모델 위에 얹힌다: 글자를 옮겨도 모델의 크기 · 자리와 미리보기 크기가 그대로 · 내보낸 그림에서도 글자가 모델 위 (Template · Fine-tune · 폰)
+ORDER.push('149-text-over-model'); Object.assign(NEEDS, { '149-text-over-model': ['03-signup', '10-upload-publish'] });
 // Media Lab Quick "Camera" 직접 조작 (OrbitControls의 느낌): 끌면 모델 둘레를 같은 거리로 돈다 · 관성 · 휠 · 옮기기 · 맞추기 · 키보드 · 폰 핀치 · 수치 · 안내문 없음
 ORDER.push('149-camera-orbit'); Object.assign(NEEDS, { '149-camera-orbit': ['03-signup', '10-upload-publish'] });
 // Media Lab 부드러운 재생: 조립 미리보기 · 설명서 홍보의 카메라는 컷을 넘어 하나의 턴테이블 (일정한 각속도 · 같은 고도)

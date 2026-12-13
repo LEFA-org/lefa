@@ -88,7 +88,7 @@ export async function swapModelOf(revisionId: string | null, x: Exec = db): Prom
       readFile(join(dir, 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))),
       readFile(join(dir, 'manifest.json'), 'utf8').then((t) => JSON.parse(t) as { model?: { bounds?: Bounds } }).catch(() => null),
     ]);
-    // 윤곽(hull)까지: 편집기의 점검 · 글자-모델 겹침이 화면에 그려지는 구도와 같은 점들로 본다 (웹 lib/media/model과 같은 함수)
+    // 윤곽(hull)까지: 편집기의 점검(모델 잘림)이 화면에 그려지는 구도와 같은 점들로 본다 (웹 lib/media/model과 같은 함수)
     const bounds = manifest?.model?.bounds ?? null;
     return { bounds: bounds && withSilhouette(bounds, parts.instances), instances: parts.instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null })) };
   } catch { return null; }

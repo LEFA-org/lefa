@@ -75,8 +75,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   const newer = !!p.work && !!p.model?.revisionId && !!p.work.currentRevisionId && p.work.currentRevisionId !== p.model.revisionId;
   const result = useMemo(() => runExportChecks(checkInput(snap, {
     aspect, requested: { format, quality, fps }, assets: d.assets, model: p.model ? { version: p.model.version, newer } : null,
-    rightsConfirmed: rights, capability: cap ?? null, usage, modelBounds: d.modelBounds,
-  })), [snap, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer, d.modelBounds]);
+    rightsConfirmed: rights, capability: cap ?? null, usage,
+  })), [snap, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer]);
   // 표본 프레임 (계획 3.4): 시작 전에 저해상도 몇 장을 이 탭에서 그린다 — 화면을 막지 않고, 떠나거나 바뀌면 멈춘다. 서버에 보내지 않는다
   useEffect(() => {
     const ac = new AbortController(); setFrames({ state: 'running' }); setSamples(null);

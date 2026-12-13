@@ -13,15 +13,16 @@ import {
   type AnimationTrack, type AssetRef, type Box, type CameraPreset, type CameraPresetOptions, type Clip, type MediaAspect, type MediaBackground,
   type ProjectDirection, type ProjectSnapshot, type Scene, type TextBinding, type TextStyle, type Track, type TransitionType, type WorkInfo,
 } from './schema';
-import { hasManualSize, resolveText, safeZoneRect } from './text';
+import { hasManualSize, safeZoneRect } from './text';
 import type { TextAnim } from '../media-text-style-config';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
 import { fitsOnTrack, lineHeightFrac, refitMovedBoxes } from './text-edit';
-import { wrappedLineCount } from './text-measure';
 import { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf, type Slot } from './title-slot';
 export { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf } from './title-slot';
+import { endingLinkBox, linkBox, linkNeededLines } from './text-home';
+export { linkBox, linkNeededLines } from './text-home';
 
 /** 지금 템플릿 (목록 · 공개 화면). 디렉터 레시피 중 detail-shorts · gallery-walk는 지운 것 (템플릿 통합 B — 모델 투어의 배치 · 첫 컷) */
 export type MediaTemplateSlug = 'cinematic-reveal' | 'instructions-promo-light' | Exclude<DirectorRecipe, RetiredTemplateSlug>;
@@ -350,18 +351,6 @@ export function fitTitleBoxes(s: ProjectSnapshot, measureAspect: MediaAspect = s
 }
 
 /**
- * 엔딩 카드의 주소 줄 자리 (계획 3.5): 둘째 줄 크기 × lines줄(기본 ENDING_CONFIG.linkLines), 안전영역 아래쪽 — 엔딩에 제목이 있으면 제목 바로 위(above 'title'),
- * 없으면 둘째 줄 바로 위('sub'). 제목 · 둘째 줄은 다른 장면과 같은 자리에 둔다 (컷마다 제목이 움직이지 않게). text = 스타일의 글자 크기 (없으면 템플릿 것).
- * 아래 끝이 자리를 정한다 — 줄이 적으면 위 끝이 내려와서 글이 제목에 붙는다 (설계 ED26 "Proposed": 글은 아래 끝에 앉는다)
- */
-export function linkBox(aspect: MediaAspect, above: 'title' | 'sub', text: { title: { size: number }; sub: { size: number } } = SLOT_STYLE, titleLines = 1, lines: number = ENDING_CONFIG.linkLines): Box {
-  const z = safeZoneRect(aspect);
-  const sub = lineHeightFrac(aspect, text.sub.size), title = lineHeightFrac(aspect, text.title.size) * titleLines;
-  const h = sub * lines;
-  return { x: z.x, y: z.y + z.h - sub - (above === 'title' ? title : 0) - h, w: z.w, h };
-}
-
-/**
  * 상자가 주소 줄 자리(안전영역 폭, 아래 끝이 제목 · 둘째 줄 바로 위)에 놓여 있으면 어느 글자 위인지, 아니면 null (사람이 옮기거나 크기를 바꾼 것).
  * 높이는 줄 수에 따라 달라서 (1..ENDING_CONFIG.linkLines줄) 아래 끝으로 본다. 제목이 두 줄이면 'title'
  */
@@ -373,12 +362,6 @@ export function linkPlacedAbove(aspect: MediaAspect, box: Box, text: { title: { 
   return at(linkBox(aspect, 'sub', text)) ? 'sub' : null;
 }
 
-/** 엔딩 문구 · 주소 줄이 안전영역 폭에서 몇 줄로 나뉘나 (자르지 않은 줄 수 — 줄바꿈이 있으면 문단마다). 그리는 쪽 wrapText와 같은 나누기 */
-export function linkNeededLines(aspect: MediaAspect, text: string, style: { size: number; weight: number }): number {
-  const [w, h] = MEDIA_CONFIG.image.size[aspect];
-  return wrappedLineCount(text, safeZoneRect(aspect).w * w, (style.size * Math.min(w, h)) / 1080, style.weight);
-}
-
 /**
  * 엔딩의 글자가 바뀐 뒤(Quick "Show in the video"로 작품 이름을 켜고 끔 · 엔딩 문구를 씀 · 주소가 생김) 주소 줄을 맞는 자리로: 엔딩에 작품 이름이 있으면 그 위, 없으면 둘째 줄 위.
  * 높이는 글이 나뉘는 줄 수만큼 (1..ENDING_CONFIG.linkLines — 글이 한 줄이면 한 줄 높이, 아래 끝은 제목에 붙는다). 템플릿 · 스타일이 둔 자리(가로 폭 · 아래 끝)인 주소 줄은
@@ -388,17 +371,11 @@ export function fitEndingLink(s: ProjectSnapshot): ProjectSnapshot {
   const last = sortedScenes(s.scenes).at(-1); if (!last) return s;
   const text = textRulesOf(s);
   const inLast = (c: Clip) => c.startFrame < last.startFrame + last.durationFrames && c.startFrame + c.durationFrames > last.startFrame;
-  const title = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips).find((c) => c.text?.binding === 'title' && inLast(c));
-  const above = title ? 'title' : 'sub';
-  // 엔딩 제목이 제목 자리에서 두 줄이면 주소 줄은 그 두 줄 위 (결정 7)
-  const titleLines = title?.box ? titleSlotLinesOf(s.aspect, title.box, text) ?? 1 : 1;
   const eps = 1e-6;
   let changed = false;
   const tracks = s.tracks.map((t) => (t.id !== CTA_TRACK || t.locked ? t : { ...t, clips: t.clips.map((c) => {
     if (c.locked || c.moved || !c.box || !inLast(c) || !linkPlacedAbove(s.aspect, c.box, text)) return c;
-    const shown = c.text ? resolveText(c.text, s.work) : null;
-    const lines = shown && c.textStyle ? Math.min(ENDING_CONFIG.linkLines, linkNeededLines(s.aspect, shown, c.textStyle)) : ENDING_CONFIG.linkLines;
-    const want = linkBox(s.aspect, above, text, titleLines, lines);
+    const want = endingLinkBox(s, c, c.textStyle ?? undefined)!;
     if (Math.abs(c.box.y - want.y) < eps && Math.abs(c.box.h - want.h) < eps) return c;
     changed = true; return { ...c, box: want };
   }) }));

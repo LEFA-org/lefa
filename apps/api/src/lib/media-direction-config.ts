@@ -39,7 +39,7 @@ export const DIRECTION_CONFIG = {
   shadow: { reach: 0.6, maxShift: 0.1 },
   /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
   explodeFit: 0.35,
-  /** 글자-모델 겹침 점검: 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 경고. TBD */
+  /** 글자-모델 겹침 재기(composition textModelOverlaps — 경고는 하지 않는다, 글자는 모델 위에 있어도 된다): 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 겹친 것으로 본다. TBD */
   overlap: { samplesPerScene: 8, minFraction: 0.02 },
   /**
    * 조립 애니메이션 (evaluate.ts). part = 부품 단위: 부품 하나가 날아와 붙는 시간 (트랙 길이에 대한 비율 — 예전 값 그대로).

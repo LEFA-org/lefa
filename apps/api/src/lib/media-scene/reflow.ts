@@ -6,6 +6,7 @@
 // 스냅샷 v2: 사람이 그 비율에서 옮긴 자리(Clip.boxes[비율])가 있으면 다시 놓지 않고 그 자리를 쓴다 — 편집기 미리보기 · 내보내기 · 점검이 모두 reflowSnapshot 하나로 본다
 // 사람이 끌어 옮긴 글자(Clip.moved): 위아래 순서 맞추기에 넣지 않는다. 안전영역 안이면 같은 규칙, 밖에 둔 글자는 안으로 밀지 않는다 (안전영역은 안내 — 화면 밖으로만 사라지지 않게)
 import type { OpResult } from './ops';
+import { setViewFraming, templateLayout } from './text-home';
 import { titleLinesIn } from './title-slot';
 import { safeZoneRect, textOutsideSafeZone } from './text';
 import { boxLines, clampBoxOnScreen, lineHeightFrac } from './text-edit';
@@ -101,13 +102,8 @@ export function withoutAuto(c: Clip, a: MediaAspect): Clip {
   return left.length ? { ...rest, autoBoxes: left } : rest;
 }
 
-/**
- * 스냅샷을 다른 비율로: 그 비율에서 따로 둔 자리(boxes[to])가 있으면 그것, 없으면 글자 상자는 reflowTextBoxes(따로 둔 것은 빼고), 그림 · 도형 상자는
- * 같은 비율 자리. 상자가 없는 클립 · 오디오는 그대로. 새 비율의 자리는 box가 되고 boxes에서는 빠진다 (다른 비율의 따로 둔 자리는 그대로 남는다 —
- * Quick Create가 프로젝트 비율을 바꿔도 사람이 놓은 자리를 잃지 않는다). 같은 비율이면 같은 객체를 돌려준다
- */
-export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
-  if (s.aspect === to) return s;
+/** reflowSnapshot의 다시 놓기 (아래 설명) */
+function reflowView(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
   const texts: (ReflowItem & { clip: Clip })[] = [];
   const free = new Map<Clip, Box>();
   for (const t of s.tracks) if (t.type === 'text') for (const c of t.clips) if (c.box && !c.boxes?.[to]) {
@@ -126,6 +122,19 @@ export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnap
     }),
   }));
   return { ...s, aspect: to, tracks };
+}
+
+/**
+ * 스냅샷을 다른 비율로: 그 비율에서 따로 둔 자리(boxes[to])가 있으면 그것, 없으면 글자 상자는 reflowTextBoxes(따로 둔 것은 빼고), 그림 · 도형 상자는
+ * 같은 비율 자리. 상자가 없는 클립 · 오디오는 그대로. 새 비율의 자리는 box가 되고 boxes에서는 빠진다 (다른 비율의 따로 둔 자리는 그대로 남는다 —
+ * Quick Create가 프로젝트 비율을 바꿔도 사람이 놓은 자리를 잃지 않는다). 같은 비율이면 같은 객체를 돌려준다
+ */
+export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
+  if (s.aspect === to) return s;
+  const view = reflowView(s, to);
+  // 모델 구도(cameraFraming)가 피하는 글자 자리: 글자를 어떻게 움직이거나 고쳤든 손 안 댄 템플릿 배치를 같은 규칙으로 다시 놓은 자리 (text-home framingBox)
+  setViewFraming(view, () => new Map(reflowView(templateLayout(s), to).tracks.flatMap((t) => t.clips.flatMap((c) => (c.box ? [[c.id, c.box] as const] : [])))));
+  return view;
 }
 
 /** 그 비율에서 보이는 자리 (편집기 · 점검): 프로젝트 비율이면 box, 따로 둔 자리가 있으면 그것, 아니면 다시 놓은 자리. 클립이 없으면 null */

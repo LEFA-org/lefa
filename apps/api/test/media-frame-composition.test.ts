@@ -386,23 +386,16 @@ describe('text over the model', () => {
     expect(textModelOverlaps({ ...legacy, tracks: legacy.tracks.map((t) => ({ ...t, hidden: true })) }, WIDE)).toEqual([]);
   });
 
-  it('shows up in "Before you export" as a warning with the text Fix, only when the model box is known', () => {
+  it('does not warn in "Before you export" when text sits over the model — text may be on top of it (the old overlap warning is gone)', () => {
     const s = build('cinematic-reveal', '9:16'); const S = safeZoneRect('9:16');
-    // 옛 프로젝트(카메라가 글자를 피하지 않는다)에서 제목을 모델 위로 옮겼다
-    const bad: ProjectSnapshot = { ...s, scenes: s.scenes.map((sc) => ({ ...sc, cameraTrack: { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, fill: undefined } } })), tracks: s.tracks.map((t) => (t.id !== 'track-text-title' ? t : { ...t, clips: t.clips.map((c) => ({ ...c, box: { x: S.x, y: S.y + S.h * 0.45, w: S.w, h: 0.05 } })) })) };
+    // 제목을 모델 한가운데로 옮겼다 (옛 프로젝트라 카메라가 글자를 피하지 않는다 — 글자가 모델과 실제로 겹친다)
+    const over: ProjectSnapshot = { ...s, scenes: s.scenes.map((sc) => ({ ...sc, cameraTrack: { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, fill: undefined } } })), tracks: s.tracks.map((t) => (t.id !== 'track-text-title' ? t : { ...t, clips: t.clips.map((c) => ({ ...c, box: { x: S.x, y: S.y + S.h * 0.45, w: S.w, h: 0.05 } })) })) };
+    expect(textModelOverlaps(over, WIDE).map((o) => o.clipId)).toContain('text-title-1'); // 겹침 자체는 그대로 잰다 (품질 점검의 대비 판단이 쓴다)
     const ctx = { aspect: '9:16' as const, requested: { format: 'mp4' as const, quality: '1080p' as const, fps: 30 }, assets: [{ id: 'model', kind: 'model' as const, name: 'House', status: 'ready' as const }], model: null, rightsConfirmed: false, capability: null, usage: null };
-    const good = runExportChecks(checkInput(s, { ...ctx, modelBounds: WIDE }));
-    expect(good.items.filter((i) => i.check === 'text_over_model')).toEqual([]);
-    expect(checkInput(bad, ctx).textOverModel).toBeUndefined();
-    const r = runExportChecks(checkInput(bad, { ...ctx, modelBounds: WIDE }));
-    const warn = r.items.filter((i) => i.check === 'text_over_model');
-    expect(warn.length).toBeGreaterThan(0);
-    expect(warn[0]).toMatchObject({ state: 'warn', title: '{label} covers the model', params: { label: 'Title' }, action: { kind: 'fix_text', label: 'Fix' } });
-    // 원래는 "경고는 모두 제목"이었다. fill 없는 옛 카메라는 모델을 화면 가운데에 두는데 9:16 안전영역이 위로 치우쳐(위 270 · 아래 672) 안전영역 아래쪽의 둘째 줄이 그 모델에
-    // 걸리게 됐다 — 새 규칙에서 맞는 경고라(저장된 옛 프로젝트는 불러올 때 글자를 새 자리로 옮기지만 카메라는 사람의 것) 엄격함은 "옮긴 제목은 반드시 들어 있고 모두 글자 경고"로만 복원했다
-    expect(warn.map((w) => w.action?.targetId)).toEqual(expect.arrayContaining(['text-title-1']));
-    expect(warn.every((w) => w.action?.targetId?.startsWith('text-'))).toBe(true);
-    // 경고는 막지 않는다 (다른 오류가 없으면 시작할 수 있는지는 그대로)
-    expect(r.items.filter((i) => i.state === 'error').map((i) => i.check)).toEqual(good.items.filter((i) => i.state === 'error').map((i) => i.check));
+    const r = runExportChecks(checkInput(over, ctx));
+    expect(r.items.some((i) => /covers the model/.test(i.title) || String(i.check) === 'text_over_model')).toBe(false);
+    expect(checkInput(over, ctx)).not.toHaveProperty('textOverModel');
+    // 막지도 않는다: 오류는 겹치지 않은 프로젝트와 같다
+    expect(r.items.filter((i) => i.state === 'error').map((i) => i.check)).toEqual(runExportChecks(checkInput(s, ctx)).items.filter((i) => i.state === 'error').map((i) => i.check));
   });
 });

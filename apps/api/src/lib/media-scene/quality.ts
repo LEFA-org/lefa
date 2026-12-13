@@ -1,11 +1,11 @@
 // 영상 품질 점검과 자동 고침 (계획 3.4 · 문서 8장): 규칙마다 항목(고칠 것 rework · 권고 advice), 점수(판단할 수 있는 규칙만), 되돌릴 수 있는 고침.
 // 순수 — 내보내기 화면 · 편집기 · 로더가 같이 쓴다. 아무것도 저장하지 않는다 (그때그때 계산). 점수와 항목은 내보내기를 막지 않는다 (막는 것은 media-export/checks 그대로).
 // 화면 문구는 영어 키 + params (media-export/copy와 같은 규칙) — 웹은 t(item.title, item.params). 숫자는 media-direction-config CHECK_CONFIG (TBD)
-import { CHECK_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
+import { CHECK_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG, type MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
-import { boxInView, projectBox } from './camera';
+import { boxInView } from './camera';
 import { aimsAtDetail } from './camera-path';
 import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, staleLinkIn, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
@@ -15,12 +15,12 @@ import { reflowSnapshot, setAspectBox } from './reflow';
 import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type TextStyle, type Track } from './schema';
 import { TEXT_STYLE_CONFIG } from '../media-text-style-config';
 import { defaultFormat, resolveText, safeZoneEdges, safeZoneRect, sizedWork, type SafeEdge, type TextFormatter } from './text';
-import { boxLines, boxPlace, clampToSafe, placeBox, resizeTextBox } from './text-edit';
+import { boxLines, clampToSafe, resizeTextBox } from './text-edit';
 import { estimateTextWidth } from './text-measure';
 import { wrapText } from '../media-export/render-plan';
 
 export const QUALITY_RULES = [
-  'model_clipped', 'blank_frame', 'text_over_model', 'text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast',
+  'model_clipped', 'blank_frame', 'text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast',
   'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights',
   /** 제목이 제목 상자보다 길어 끝이 …로 잘린다 (편집기 D5 결정 7 — 제목 자리는 두 줄까지) */
   'title_long',
@@ -34,7 +34,7 @@ export const CATEGORY_LABEL: Record<QualityCategory, string> = {
 };
 /** 규칙 → 배점 칸. 음악 권리는 문서의 "즉시 재작업" 목록이지만 배점표에는 없다 — 점수에 넣지 않는다 */
 export const RULE_CATEGORY: Record<QualityRule, QualityCategory | null> = {
-  model_clipped: 'visibility', blank_frame: 'visibility', text_over_model: 'visibility',
+  model_clipped: 'visibility', blank_frame: 'visibility',
   unverified_claim: 'delivery', text_reading_time: 'delivery',
   text_contrast: 'composition', lighting_jump: 'composition',
   rhythm: 'editing',
@@ -46,7 +46,6 @@ export const RULE_CATEGORY: Record<QualityRule, QualityCategory | null> = {
 /** 되돌릴 수 있는 고침 (applyQualityFix). 편집기는 결과를 replace 한 번으로 넣는다 — 되돌리기 한 단계 */
 export type QualityFix =
   | { kind: 'clamp_text'; clipId: string }
-  | { kind: 'clear_model'; clipId: string; sceneId: string }
   | { kind: 'fit_model'; sceneId: string }
   | { kind: 'lengthen_text'; clipId: string; endFrame: number }
   | { kind: 'raise_text_size'; clipId: string; size: number }
@@ -272,16 +271,6 @@ function blankItems(c: Ctx, samples: FrameSample[]): QualityItem[] {
   }));
 }
 
-function overModelItems(c: Ctx): QualityItem[] {
-  const names = new Map(c.view.tracks.map((t) => [t.id, t]));
-  return (c.overlaps ?? []).map((o): QualityItem => {
-    const t = names.get(o.trackId); const label = t ? labelOf(t) : '';
-    return { id: `text_over_model:${o.clipId}`, rule: 'text_over_model' as const, severity: 'rework' as const, targetId: o.clipId, frame: o.frame,
-      title: withLabel(label, '{label} covers the model', 'Text covers the model'), detail: 'Part of the model is behind this text. Move the text, or change the camera so the model sits beside it.',
-      params: label ? { label } : {}, fix: { kind: 'clear_model' as const, clipId: o.clipId, sceneId: o.sceneId } };
-  });
-}
-
 function safeZoneItems(c: Pick<Ctx, 'texts' | 'aspect'>): QualityItem[] {
   return c.texts.filter((x) => outside(x.box, c.aspect)).map((x): QualityItem => {
     const label = labelOf(x.track);
@@ -495,13 +484,12 @@ export function runQualityCheck(i: QualityInput): QualityReport {
   const samples = i.samples ?? null;
   const checked = new Set<QualityRule>(['text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast', 'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights', 'title_long']);
   // 모델이 없는 프로젝트는 잘림 · 겹침이 없다 (판단할 수 있다). 모델은 있는데 상자를 모르면 확인 못 함
-  if (!hasModelScenes || i.bounds) { checked.add('text_over_model'); checked.add('model_clipped'); }
+  if (!hasModelScenes || i.bounds) checked.add('model_clipped');
   else if (samples?.some((x) => x.edges !== null)) checked.add('model_clipped');
   if (samples) checked.add('blank_frame');
   const items: QualityItem[] = [
     ...(checked.has('model_clipped') ? clippedItems(c, samples) : []),
     ...(samples ? blankItems(c, samples) : []),
-    ...overModelItems(c),
     ...safeZoneItems(c),
     ...sizeItems(c),
     ...titleLongItems(c, i.measure ?? estimateTextWidth),
@@ -544,8 +532,6 @@ const findClip = (s: ProjectSnapshot, id: string) => { for (const t of s.tracks)
 const boxIn = (s: ProjectSnapshot, aspect: MediaAspect, id: string): Box | null => findClip(reflowSnapshot(s, aspect), id)?.clip.box ?? null;
 /** 그 비율의 자리 고치기 (프로젝트 비율이면 box, 아니면 그 비율에 따로 둔 자리) */
 const setBoxIn = (s: ProjectSnapshot, aspect: MediaAspect, id: string, box: Box): OpResult => setAspectBox(s, id, aspect, box);
-const clearOf = (s: ProjectSnapshot, ctx: FixContext, clipId: string) =>
-  !textModelOverlaps(reflowSnapshot(s, ctx.aspect), ctx.bounds!, ctx.format ? { format: ctx.format } : {}).some((o) => o.clipId === clipId);
 const clippedIn = (s: ProjectSnapshot, ctx: FixContext, sceneId: string) => {
   const view = reflowSnapshot(s, ctx.aspect); const sc = view.scenes.find((x) => x.id === sceneId);
   return !!sc && firstClippedFrame(view, sc, ctx.bounds!) !== null;
@@ -590,30 +576,6 @@ function clampWithoutStacking(s: ProjectSnapshot, ctx: FixContext, clipId: strin
   return { ok: true, snapshot: cur };
 }
 
-/** 글자를 모델 반대쪽(위 · 아래 끝)으로: 가로 자리는 그대로 (아홉 자리면 그 열, 아니면 가까운 열) */
-function moveToFreeSide(s: ProjectSnapshot, ctx: FixContext, clipId: string, sceneId: string): OpResult | null {
-  const box = boxIn(s, ctx.aspect, clipId); if (!box) return null;
-  const view = reflowSnapshot(s, ctx.aspect); const sc = view.scenes.find((x) => x.id === sceneId);
-  const z = safeZoneRect(ctx.aspect);
-  // 모델이 화면 위쪽에 있으면 글자는 아래, 아니면 위 (모델 상자는 가장 많이 겹친 프레임의 카메라로)
-  let modelMidY = 0.5;
-  if (sc && ctx.bounds && sc.kind === 'model' && sc.assetRefs[0]) {
-    const at = textModelOverlaps(view, ctx.bounds).find((o) => o.clipId === clipId)?.frame ?? sc.startFrame + Math.floor(sc.durationFrames / 2);
-    const fs = evaluate(view, at, { models: { [sc.assetRefs[0]]: modelInfoOf(ctx.bounds, []) } });
-    const m = fs?.camera ? projectBox(fs.camera, ctx.bounds, ctx.aspect, fs.camera.near) : null;
-    if (m) modelMidY = m.y + m.h / 2;
-  }
-  const textMid = box.y + box.h / 2;
-  const place = boxPlace(ctx.aspect, box);
-  const col = place ? place.split('-')[1]! : box.x + box.w / 2 < z.x + z.w / 3 ? 'left' : box.x + box.w / 2 > z.x + (2 * z.w) / 3 ? 'right' : 'center';
-  const tries = (textMid >= modelMidY ? ['bottom', 'top'] : ['top', 'bottom']) as ('top' | 'bottom')[];
-  for (const row of tries) {
-    const r = setBoxIn(s, ctx.aspect, clipId, placeBox(ctx.aspect, box, `${row}-${col}` as Parameters<typeof placeBox>[2]));
-    if (r.ok && clearOf(r.snapshot, ctx, clipId)) return r;
-  }
-  return null;
-}
-
 /** 고침 하나. 고칠 수 없으면(이미 바뀌었거나 잠김 · 자리가 없음) ok: false — 스냅샷은 그대로 */
 export function applyQualityFix(s: ProjectSnapshot, fix: QualityFix, ctx: FixContext): OpResult {
   switch (fix.kind) {
@@ -636,19 +598,6 @@ export function applyQualityFix(s: ProjectSnapshot, fix: QualityFix, ctx: FixCon
     case 'lengthen_scene': {
       const sc = s.scenes.find((x) => x.id === fix.sceneId); if (!sc) return { ok: false, reason: 'not-found' };
       return sc.durationFrames >= fix.durationFrames ? { ok: true, snapshot: s } : setSceneDuration(s, fix.sceneId, fix.durationFrames);
-    }
-    case 'clear_model': {
-      if (!ctx.bounds) return { ok: false, reason: 'out-of-range' };
-      if (clearOf(s, ctx, fix.clipId)) return { ok: true, snapshot: s };
-      const sc = s.scenes.find((x) => x.id === fix.sceneId);
-      // 1) 프리셋 카메라: 상자 맞춤(fill)을 켜면 모델이 글자를 피한 자리로 간다 (wave A regionAvoiding)
-      if (sc && !sc.cameraTrack.keyframes.length && sc.cameraTrack.preset && sc.cameraTrack.options.fill === undefined) {
-        const r = updateScene(s, sc.id, { cameraTrack: { ...sc.cameraTrack, options: { ...sc.cameraTrack.options, fill: DIRECTION_CONFIG.fill.target } } });
-        if (r.ok && clearOf(r.snapshot, ctx, fix.clipId)) return r;
-        if (r.ok) { const m = moveToFreeSide(r.snapshot, ctx, fix.clipId, fix.sceneId); if (m) return m; }
-      }
-      // 2) 글자를 모델 반대쪽 끝으로
-      return moveToFreeSide(s, ctx, fix.clipId, fix.sceneId) ?? { ok: false, reason: 'out-of-range' };
     }
     case 'fit_model': {
       if (!ctx.bounds) return { ok: false, reason: 'out-of-range' };
