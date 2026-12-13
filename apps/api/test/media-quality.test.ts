@@ -9,7 +9,7 @@ import {
   withSilhouette, type Bounds, type Clip, type ProjectSnapshot, type Scene,
 } from '../src/lib/media-scene';
 import {
-  BACKGROUND_STOPS, CATEGORY_LABEL, applyQualityFix, contrastRatio, fixAllQuality, isBlankPixels, isCallToAction, modelEdges, qualityScore, readingSeconds, runQualityCheck,
+  BACKGROUND_STOPS, CATEGORY_LABEL, QUALITY_RULES, applyQualityFix, contrastRatio, fixAllQuality, isBlankPixels, isCallToAction, modelEdges, qualityScore, readingSeconds, runQualityCheck,
   sampleFramePlan, unverifiedClaims, type QualityInput, type QualityItem, type QualityRule,
 } from '../src/lib/media-scene/quality';
 import { runExportChecks, checkInput } from '../src/lib/media-export';
@@ -64,7 +64,7 @@ describe('rules', () => {
     expect(k.target).toEqual(close.target); expect(k.position[2]).toBeGreaterThan(close.position[2]);
     // 상자를 모르면 확인 못 함 (점수에서 빠진다)
     const r = check(bad, { bounds: null });
-    expect(r.notChecked).toEqual(expect.arrayContaining(['model_clipped', 'text_over_model', 'blank_frame']));
+    expect(r.notChecked).toEqual(expect.arrayContaining(['model_clipped', 'blank_frame']));
     expect(r.score.categories.find((c) => c.id === 'visibility')!.checked).toBe(false);
     expect(r.score.possible).toBe(75);
   });
@@ -115,14 +115,19 @@ describe('rules', () => {
     expect(g.tracks[0]!.clips[0]!.box).toEqual(wide.tracks[0]!.clips[0]!.box);
   });
 
-  it('text over the model is rework; the fix moves the camera (fill) or the text and the overlap is gone', () => {
-    const s = oneScene('16:9', [text('t1', { box: { x: 0.3, y: 0.42, w: 0.4, h: 0.12 }, text: { binding: 'title', content: '' }, textStyle: { size: 72, weight: 700, color: '#ffffff', align: 'center' } })]);
-    const it1 = check(s).items.find((x) => x.rule === 'text_over_model')!;
-    expect(it1).toMatchObject({ severity: 'rework', title: '{label} covers the model', fix: { kind: 'clear_model', clipId: 't1' } });
-    const g = fixed(s, it1);
-    expect(rules(g)).not.toContain('text_over_model');
-    // 템플릿 프로젝트(글자를 피한 구도)에는 없다
-    expect(rules(build('cinematic-reveal', '16:9'))).not.toContain('text_over_model');
+  it('text over the model is not flagged — text may sit on top of it. No rule, no fix; its contrast is not judged (the picture behind it is the model)', () => {
+    expect((QUALITY_RULES as readonly string[]).includes('text_over_model')).toBe(false);
+    // 모델 한가운데에 흰 글자 (밝은 스튜디오라면 배경 위에서는 읽기 어렵다고 알릴 자리)
+    const over = oneScene('16:9', [text('t1', { box: { x: 0.3, y: 0.42, w: 0.4, h: 0.12 }, text: { binding: 'title', content: '' }, textStyle: { size: 72, weight: 700, color: '#ffffff', align: 'center' } })]);
+    const lit = patchScene(over, 0, { environment: { ...over.scenes[0]!.environment, background: 'studio_light' } });
+    const r = check(lit);
+    expect(r.items.filter((x) => String(x.rule) === 'text_over_model' || x.fix?.kind === ('clear_model' as never))).toEqual([]);
+    expect(r.items.filter((x) => x.severity === 'rework')).toEqual([]);
+    expect(r.items.some((x) => x.rule === 'text_contrast' && x.targetId === 't1')).toBe(false);
+    expect(r.notChecked).not.toContain('text_over_model' as never);
+    // 모델 옆(위)에 두면 배경 위의 글자라 대비를 잰다 — 같은 흰 글자가 밝은 스튜디오에서는 알린다
+    const beside = patchClip(lit, 't1', { box: { x: 0.1, y: 0.02, w: 0.3, h: 0.05 } });
+    expect(rules(beside)).toContain('text_contrast');
   });
 
   it('text size: a headline under 64 px and other text under 32 px are advice; raising the headline keeps it in the safe zone', () => {
@@ -289,21 +294,21 @@ describe('frames sampled in the browser', () => {
 });
 
 describe('score', () => {
-  const all: QualityRule[] = ['model_clipped', 'blank_frame', 'text_over_model', 'text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast', 'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights'];
+  const all: QualityRule[] = ['model_clipped', 'blank_frame', 'text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast', 'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights'];
   it('uses the document’s weights, counts only what was checked, gives half for advice and none for rework', () => {
     expect(Object.values(CHECK_CONFIG.weights).reduce((a, b) => a + b, 0)).toBe(100);
     expect(qualityScore([], all)).toMatchObject({ points: 100, possible: 100 });
     // 모델 칸(25)을 하나도 못 보면 85가 아니라 75 — 칸이 빠진다
-    const noVisual = all.filter((r) => !['model_clipped', 'blank_frame', 'text_over_model'].includes(r));
+    const noVisual = all.filter((r) => !['model_clipped', 'blank_frame'].includes(r));
     expect(qualityScore([], noVisual)).toMatchObject({ points: 75, possible: 75 });
     // 휴대폰 가독성(15)을 빼면 85 — "72 of 85"의 모양
     const noMobile = all.filter((r) => r !== 'text_safe_zone' && r !== 'text_size');
     expect(qualityScore([], noMobile).possible).toBe(85);
-    // 모델 칸: 규칙 셋 중 하나가 rework → 25 × 2/3, 편집 칸 rhythm 권고 → 15 × 0.5
+    // 모델 칸: 규칙 둘 중 하나가 rework → 25 × 1/2, 편집 칸 rhythm 권고 → 15 × 0.5
     const s = qualityScore([{ rule: 'model_clipped', severity: 'rework' }, { rule: 'rhythm', severity: 'advice' }, { rule: 'rhythm', severity: 'advice' }], all);
-    expect(s.categories.find((c) => c.id === 'visibility')!.points).toBeCloseTo(25 * (2 / 3), 6);
+    expect(s.categories.find((c) => c.id === 'visibility')!.points).toBeCloseTo(25 * (1 / 2), 6);
     expect(s.categories.find((c) => c.id === 'editing')!.points).toBe(7.5);
-    expect(s.points).toBe(Math.round(100 - 25 / 3 - 7.5));
+    expect(s.points).toBe(Math.round(100 - 12.5 - 7.5));
     // 음악 권리는 점수에 넣지 않는다
     expect(qualityScore([{ rule: 'music_rights', severity: 'advice' }], all).points).toBe(100);
   });
