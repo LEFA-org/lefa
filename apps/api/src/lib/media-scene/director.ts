@@ -8,6 +8,7 @@ import { CHECK_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG, ENDING_CONFIG, TOUR_CO
 import { capMood, protectInfo, protectLast } from './ending';
 import { boundsSphere, cameraAt, cameraPresetKeyframes, length, sub } from './camera';
 import { heroAzimuth, normalizeYaw } from './direction';
+import { turntableOptions } from './turntable';
 import type { DirectorShot, DirectorSpot, ShotBinding, ShotCheck, ShotIntent, ShotMotion, ShotSlot, ShotYaw } from './director-data';
 import { assemblyMotionOf, submodelsInUse, type ModelInfo, type ModelInstanceInfo } from './evaluate';
 import { createAnimationTrack, createScene, setSceneDuration, uniqueId, type OpResult } from './ops';
@@ -211,8 +212,12 @@ type Beat = {
   overlay?: { binding: ShotBinding; slot: ShotSlot }[];
   /** 조립 소개: 실제 단계 목록의 비율 (from 앞은 놓여 있고, from~to는 이 컷에서 쌓이고, to 뒤는 숨는다) */
   build?: { from: number; to: number };
+  /** 턴테이블 (./turntable): 이 컷의 orbit은 영상 전체를 도는 하나의 회전의 한 구간 — 도는 각 · 시작 방위는 컷의 turn이 아니라 영상 시간이 정한다 (turn · push는 쓰지 않는다) */
+  turntable?: true;
 };
 const T = (binding: ShotBinding, slot: ShotSlot) => ({ binding, slot });
+/** 턴테이블 컷의 카메라: 모델 둘레를 도는 orbit (방위 · 도는 각은 ./turntable이 영상 시간으로 정한다), 고도는 내내 같게 */
+const TURNTABLE = { motion: 'orbit', yaw: 'hero', elevationDeg: DIRECTION_CONFIG.turntable.elevationDeg, turntable: true } as const;
 const detail = (spot: number, seconds: number): Beat => ({ intent: 'detail', seconds, spot, motion: 'focus', yaw: 'spot', elevationDeg: DIRECTOR_CONFIG.focus.elevationDeg, turn: spot % 2 ? -1 : 1 });
 export const RECIPES: Record<DirectorRecipe, { seconds: number; beats: Beat[] }> = {
   // A 18초: 영웅 → 실루엣 + 제목 → 디테일 1 · 2 → 반대쪽 3/4 + 부품 수 → 엔딩(제목 · 만든 이)
@@ -239,14 +244,15 @@ export const RECIPES: Record<DirectorRecipe, { seconds: number; beats: Beat[] }>
     { intent: 'wide', seconds: 3, motion: 'orbit', yaw: 'hero', elevationDeg: 35, turn: -1 },
     { intent: 'ending', seconds: 3, motion: 'dolly', yaw: 'hero', elevationDeg: 12, push: DIRECTOR_CONFIG.endingPush, overlay: [T('title', 'title'), T('creator', 'sub')] },
   ] },
-  // C 22초 (실제 단계가 있을 때만): 완성품 → 기반 → 중간 단계 몽타주 → 마지막 단계 → 완성품 + 부품 수 → 엔딩
+  // C 22초 (실제 단계가 있을 때만): 완성품 → 기반 → 중간 단계 몽타주 → 마지막 단계 → 완성품 + 부품 수 → 엔딩.
+  // 컷은 하드 컷이지만 카메라는 하나의 턴테이블 — 컷마다 각도 · 고도가 바뀌거나 멈추지 않고 영상 내내 같은 빠르기로 돈다 (./turntable)
   'assembly-preview': { seconds: 22, beats: [
-    { intent: 'finished', seconds: 3, motion: 'orbit', yaw: 'hero', elevationDeg: 15, turn: 1, overlay: [T('title', 'title')] },
-    { intent: 'base', seconds: 3, motion: 'orbit', yaw: 'hero', elevationDeg: 25, turn: 1, build: { from: 0, to: 0.25 } },
-    { intent: 'build', seconds: 6, motion: 'orbit', yaw: 'hero', elevationDeg: 25, turn: 1, build: { from: 0.25, to: 0.85 } },
-    { intent: 'last_step', seconds: 4, motion: 'dolly', yaw: 'opposite', elevationDeg: 20, push: 0.08, build: { from: 0.85, to: 1 } },
-    { intent: 'finished', seconds: 3, motion: 'orbit', yaw: 'opposite', elevationDeg: 12, turn: -1, overlay: [T('part-count', 'detail')] },
-    { intent: 'ending', seconds: 3, motion: 'dolly', yaw: 'hero', elevationDeg: 12, push: DIRECTOR_CONFIG.endingPush, overlay: [T('title', 'title'), T('creator', 'sub')] },
+    { intent: 'finished', seconds: 3, ...TURNTABLE, overlay: [T('title', 'title')] },
+    { intent: 'base', seconds: 3, ...TURNTABLE, build: { from: 0, to: 0.25 } },
+    { intent: 'build', seconds: 6, ...TURNTABLE, build: { from: 0.25, to: 0.85 } },
+    { intent: 'last_step', seconds: 4, ...TURNTABLE, build: { from: 0.85, to: 1 } },
+    { intent: 'finished', seconds: 3, ...TURNTABLE, overlay: [T('part-count', 'detail')] },
+    { intent: 'ending', seconds: 3, ...TURNTABLE, overlay: [T('title', 'title'), T('creator', 'sub')] },
   ] },
 };
 /** 디테일이 하나도 없을 때의 리듬: 영웅 → 실루엣 + 제목 → 반대쪽 + 부품 수 → 엔딩 */
@@ -368,12 +374,14 @@ export function planShots(facts: ModelFacts | null, purpose: DirectorPurpose, st
   const shots = beats.map((b, i): DirectorShot => {
     const startFrame = at; at += lens[i]!;
     const spot = b.spot !== undefined ? spots[b.spot]! : null;
-    const sweep = b.turn ? b.turn * orbitDeg(lens[i]! / o.fps, b.motion === 'focus' ? DIRECTOR_CONFIG.focus : DIRECTOR_CONFIG.orbit) : 0;
+    // 턴테이블 컷: 도는 각 = 초당 각도 × 컷 길이 (반올림 · 최소 · 최대 없이 — 컷마다 빠르기가 같아야 컷에서 속도가 튀지 않는다)
+    const sweep = b.turntable ? turntableOptions({ startFrame, durationFrames: lens[i]! }, total, o.fps).turnDeg
+      : b.turn ? b.turn * orbitDeg(lens[i]! / o.fps, b.motion === 'focus' ? DIRECTOR_CONFIG.focus : DIRECTOR_CONFIG.orbit) : 0;
     return {
       id: `shot-${i + 1}`, startFrame, endFrame: at, intent: b.intent,
       target: spot ? { kind: 'group', spot: b.spot!, targetIds: [...spot.targetIds] } : { kind: 'model' },
       framing: spot ? 'detail' : 'full_model',
-      camera: { motion: b.motion, yaw: b.yaw, yawDeltaDeg: sweep, push: b.push ?? (b.motion === 'focus' ? DIRECTOR_CONFIG.focus.push : 0), elevationDeg: b.elevationDeg },
+      camera: { motion: b.motion, yaw: b.yaw, yawDeltaDeg: sweep, push: b.push ?? (b.motion === 'focus' ? DIRECTOR_CONFIG.focus.push : 0), elevationDeg: b.elevationDeg, ...(b.turntable ? { turntable: true as const } : {}) },
       transitionOut: 'cut', overlay: spot ? [] : [...(b.overlay ?? [])], verification: CHECKS(b), sceneId: `scene-${i + 1}`,
       ...(b.build && facts?.hasSteps ? { build: { ...b.build } } : {}),
     };
@@ -447,7 +455,9 @@ function sceneOf(plan: ShotPlan, shot: DirectorShot, index: number, c: CompileIn
   else {
     const yawOffsetDeg = YAW_OFFSET[cam.yaw === 'spot' ? 'hero' : cam.yaw];
     options = { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, elevationDeg: cam.elevationDeg, turnDeg: cam.yawDeltaDeg,
-      ...(cam.motion === 'dolly' ? { push: cam.push } : {}), ...(yawOffsetDeg ? { yawOffsetDeg } : {}) };
+      ...(cam.motion === 'dolly' ? { push: cam.push } : {}), ...(yawOffsetDeg ? { yawOffsetDeg } : {}),
+      // 턴테이블 컷: 방위 · 도는 각은 영상 시간으로 (이웃 컷과 이어진다), 이징 linear
+      ...(cam.turntable ? turntableOptions({ startFrame: shot.startFrame, durationFrames: dur }, plan.durationFrames, c.fps) : {}) };
   }
   const anims: AnimationTrack[] = [];
   const build = shot.build;

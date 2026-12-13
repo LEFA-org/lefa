@@ -18,6 +18,11 @@ export const DIRECTION_CONFIG = {
   orbit: { degPerSecond: 6, minDeg: 15, maxDeg: 60 },
   /** 마지막 장면의 기본: 영웅 각도에서 반대쪽 3/4까지 (= 2 × heroOffsetDeg), ease-in-out. 360° 회전은 쓰지 않는다. TBD */
   finalTurnDeg: 70,
+  /**
+   * 턴테이블 (조립 미리보기 · 설명서 홍보 — media-scene/turntable.ts): 모델 장면이 컷마다 다시 시작하지 않고 영상 처음부터 끝까지 같은 빠르기로 도는 하나의 회전.
+   * degPerSecond = 초당 각도 (장면마다 이징 없이 이어진다 — 영상 한 편에 길이 × 이 값만큼, 가운데가 영웅 각도), elevationDeg = 내내 같은 카메라 고도 (위에서 조금 내려다본다). TBD
+   */
+  turntable: { degPerSecond: 6, elevationDeg: 24 },
   /** 영웅 장면의 작은 dolly-in (거리 비율). 문서: 5~12%. TBD */
   push: { min: 0.05, max: 0.12, hero: 0.08, detail: 0.1 },
   /**

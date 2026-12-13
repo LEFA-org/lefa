@@ -19,6 +19,7 @@ import type { MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
+import { turntableRange } from './turntable';
 import { liftOffCredit } from './credit';
 import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
@@ -367,7 +368,7 @@ function rotateGroup(model: ModelInfo, a: AnimationTrack, turn: GroupRotation, a
   });
 }
 
-function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
+function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
   const p = trackProgress(a, localFrame);
   if (a.kind === 'highlight') {
     if (p < 0 || p >= 1 || !a.targetIds.length) return;
@@ -378,7 +379,8 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, acc
   const turn = groupRotationOf(a);
   if (turn) { if (p >= 0 && p < 1 && turn.degrees) rotateGroup(model, a, turn, ease(a.easing, p), acc); return; }
   if (a.kind === 'keyframes') {
-    if (p < 0 || p >= 1) return; // 끝에서는 원래 transform
+    // 끝에서는 원래 transform — 장면 끝까지 가는 트랙은 마지막 프레임에서도 값을 붙잡는다 (조립 미리보기의 "아직 놓이지 않은 단계 숨기기"가 장면 마지막 한 프레임에 모델 전체를 보였다)
+    if (p < 0 || p > 1 || (p === 1 && a.startFrame + a.durationFrames < sceneFrames)) return;
     const local = localFrame - a.startFrame;
     const byTarget = new Map<string, Keyframe[]>();
     for (const k of a.keyframes) { const l = byTarget.get(k.targetId); if (l) l.push(k); else byTarget.set(k.targetId, [k]); }
@@ -449,7 +451,7 @@ function modelState(scene: Scene, model: ModelInfo | null, localFrame: number): 
   const out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null } = { assembled: null, highlight: null, source: null };
   const acc: Acc = new Map();
   // 모델 정보가 없으면 부품을 움직이지 않고 진행률도 모른다 (null — 진행률 글자는 숨는다)
-  if (model) for (const a of scene.animationTracks) applyTrack(model, a, localFrame, acc, out);
+  if (model) for (const a of scene.animationTracks) applyTrack(model, a, localFrame, scene.durationFrames, acc, out);
   const instances: Record<string, InstanceState> = {};
   for (const [id, s] of acc) {
     if (!s.visible || (s.opacity !== undefined && s.opacity < 1) || s.offset[0] !== 0 || s.offset[1] !== 0 || s.offset[2] !== 0 || !isIdentityQuat(s.rotation)) instances[id] = s;
@@ -468,7 +470,7 @@ const presetCache = new WeakMap<Scene, Map<string, Keyframe[]>>();
 export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
   const r = framing.region, fb = framing.fitBounds;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}`;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
   if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options, framing); m.set(key, ks); }
@@ -507,11 +509,15 @@ export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: B
   const azimuthDeg = focus?.yawDeg ?? heroAzimuth(snapshot) + (o.yawOffsetDeg ?? 0);
   if ((o.fill === undefined && scene.cameraTrack.preset !== 'focus') || scene.kind !== 'model') return { azimuthDeg };
   const fitBounds = focus ? focus.box : motionBounds(scene, bounds);
-  const modelAspect = projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg));
+  // 턴테이블: 이어진 장면 전체의 방위 범위 — 모델 가로 : 세로는 그 범위에서 가장 넓게 보일 때로 (모델 자리 · 키 큰 모델 판단이 도는 동안 바뀌지 않게)
+  const turntable = o.turntable && scene.cameraTrack.preset === 'orbit' ? turntableRange(snapshot, scene) : null;
+  const modelAspect = turntable
+    ? Math.max(...Array.from({ length: Math.ceil(Math.abs(turntable.toDeg - turntable.fromDeg) / 10) + 1 }, (_, i) => projectedAspect(fitBounds, viewDir(Math.min(turntable.toDeg, turntable.fromDeg + i * 10), o.elevationDeg))))
+    : projectedAspect(fitBounds, viewDir(azimuthDeg, o.elevationDeg));
   // 키 큰 모델 (CAM06b): 세로가 먼저 닿는 모델은 모델 자리를 위 · 아래로 넓혀 맞춘다 — 글자는 그대로 피한다. 디테일 컷은 그대로
   const zone = !focus ? tallZone(snapshot.aspect, modelAspect) : null;
   const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds, true).map((x) => x.box), modelAspect, zone ?? undefined);
-  return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting), ...(zone ? { reference: zone } : {}) };
+  return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting), ...(zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}) };
 }
 
 /**

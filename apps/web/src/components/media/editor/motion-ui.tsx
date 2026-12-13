@@ -26,7 +26,8 @@ export const EASING_LABEL: Record<Easing, string> = { linear: 'Linear', 'ease-in
 export function cameraLabel(t: T, c: CameraTrack): string {
   if (!c.preset) return t('Camera');
   const name = t(PRESET_LABEL[c.preset]);
-  return c.preset === 'orbit' || c.preset === 'top' ? `${name} ${Math.abs(c.preset === 'top' ? c.options.turnDeg / 2 : c.options.turnDeg)}°` : name;
+  // 턴테이블 장면의 각도는 초당 각도 × 길이라 소수가 나온다 — 한 자리까지
+  return c.preset === 'orbit' || c.preset === 'top' ? `${name} ${Math.round(Math.abs(c.preset === 'top' ? c.options.turnDeg / 2 : c.options.turnDeg) * 10) / 10}°` : name;
 }
 
 const REASON: Partial<Record<OpError, string>> = {

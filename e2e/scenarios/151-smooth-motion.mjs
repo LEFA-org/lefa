@@ -1,0 +1,87 @@
+// Media Lab 부드러운 재생 (smooth-motion): 내 작품(E2E Car — 실제 조립 단계 있음)으로 새 프로젝트 → Template 모드에서 Assembly Preview · Instructions Promo를 고르고,
+// 미리보기가 그리는 카메라(data-camera = evaluate의 위치 · 바라보는 점)로 하나의 턴테이블인지 본다 — 컷(Next scene)마다 앞뒤 프레임의 방위각이 한 프레임 몫(6°/초 ÷ 30 fps = 0.2°)만 돌고,
+// 영상 처음부터 끝까지 10프레임마다 같은 각도(2°)를 돌고(서는 곳 · 되돌아가는 곳 없음), 고도는 그대로다. 끝나면 프로젝트를 지운다
+const RUN = Date.now().toString(36);
+const DEG_PER_SECOND = 6; // DIRECTION_CONFIG.turntable.degPerSecond
+export default {
+  name: 'Media Lab smooth motion: Assembly Preview and Instructions Promo turn as one continuous turntable across every cut',
+  tags: ['media', 'studio', 'smooth'],
+  async run({ p, base, expect }) {
+    if (process.env.E2E_MEDIA_V2 === '0') return;
+    const h1 = (page) => page.getByRole('heading', { level: 1 });
+    const preview = (page) => page.getByTestId('quick-preview');
+    const saved = (page) => page.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
+    const modelReady = (page) => page.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
+    const transport = p.locator('.lf-mq-transport');
+
+    // 1. 새 프로젝트 (E2E Car · 9:16 · 20 s) → 편집기 Template 모드
+    await p.goto(`${base}/studio/media/new`);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
+    const title = `E2E Car · Smooth ${RUN}`;
+    await p.getByLabel('Project name').fill(title);
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 30000 });
+    const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    const project = `${base}/studio/media/projects/${id}`;
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit-open')) localStorage.removeItem(k); });
+    await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    await preview(p).waitFor(); await modelReady(p);
+
+    /** 미리보기의 카메라 방위각 · 고도 (도) — data-camera = 위치 x,y,z + 바라보는 점 x,y,z (mm, 0.1로 반올림) */
+    const pose = async () => {
+      const [px, py, pz, tx, ty, tz] = (await preview(p).getAttribute('data-camera')).split(',').map(Number);
+      const o = [px - tx, py - ty, pz - tz]; const d = Math.hypot(...o);
+      return { yaw: (Math.atan2(o[0], o[2]) * 180) / Math.PI, pitch: (Math.asin(o[1] / d) * 180) / Math.PI };
+    };
+    const wrap = (a) => { let x = a % 360; if (x > 180) x -= 360; if (x <= -180) x += 360; return x; };
+    const seek = async (f) => {
+      await p.locator('.lf-mq-transport__scrub').evaluate((el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); }, f);
+      await p.waitForFunction((n) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === String(n), f, { timeout: 10000 });
+    };
+    const frameNow = async () => Number(await preview(p).getAttribute('data-frame'));
+
+    for (const slug of ['assembly-preview', 'instructions-promo-light']) {
+      // 2. 템플릿을 고른다
+      await p.getByTestId(`tpl-card-${slug}`).scrollIntoViewIfNeeded();
+      await p.getByTestId(`tpl-card-${slug}`).click({ timeout: 15000 });
+      await preview(p).and(p.locator(`[data-template="${slug}"]`)).waitFor({ timeout: 60000 });
+      await p.waitForFunction(() => !document.querySelector('[data-testid=tpl-pending]'), null, { timeout: 60000 });
+      await saved(p);
+      const last = Number(await p.locator('.lf-mq-transport__scrub').getAttribute('max'));
+      const step = DEG_PER_SECOND / 30; // 프레임당 도 (30 fps)
+
+      // 3. 컷마다 (Next scene으로 건너뛴다): 컷 앞 · 뒤 프레임이 한 프레임 몫만 돈다 — 방위각이 되돌아가지 않고 서지도 않는다
+      await seek(0);
+      const cuts = [];
+      for (let k = 0; k < 8; k++) { await transport.getByRole('button', { name: 'Next scene' }).click(); const f = await frameNow(); if (f >= last || cuts.includes(f)) break; cuts.push(f); }
+      expect(cuts.length >= 2, `${slug}: only ${cuts.length} cut(s) found`);
+      for (const c of cuts) {
+        await seek(c - 1); const a = await pose(); await seek(c); const b = await pose();
+        const d = wrap(b.yaw - a.yaw);
+        expect(d > step * 0.7 && d < step * 1.3, `${slug}: across the cut at frame ${c} the camera turned ${d.toFixed(3)}° (one frame = ${step.toFixed(2)}°)`);
+        expect(Math.abs(b.pitch - a.pitch) < 0.5, `${slug}: the camera height changed by ${(b.pitch - a.pitch).toFixed(2)}° at the cut at frame ${c}`);
+      }
+
+      // 4. 처음부터 끝까지 10프레임마다: 같은 각도(2°) — 이징으로 서는 곳 · 컷에서 되돌아가는 곳이 없다. 고도는 내내 같다
+      let prev = null; const pitches = []; const turns = [];
+      for (let f = 0; f <= last; f += 10) {
+        await seek(f); const x = await pose(); pitches.push(x.pitch);
+        if (prev) turns.push(wrap(x.yaw - prev.yaw));
+        prev = x;
+      }
+      expect(turns.every((t) => t > step * 10 * 0.85 && t < step * 10 * 1.15), `${slug}: the camera does not turn evenly: ${turns.map((t) => t.toFixed(2)).join(' ')}`);
+      expect(Math.max(...pitches) - Math.min(...pitches) < 0.6, `${slug}: the camera height moves from ${Math.min(...pitches).toFixed(1)}° to ${Math.max(...pitches).toFixed(1)}°`);
+    }
+
+    // 5. 정리
+    await p.goto(project); await h1(p).filter({ hasText: title }).waitFor();
+    await p.getByRole('button', { name: 'Delete' }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+    await p.waitForURL(/\/studio\/media$/);
+  },
+};

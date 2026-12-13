@@ -26,7 +26,8 @@ export type DirectorShot = {
   intent: ShotIntent;
   target: { kind: 'model' } | { kind: 'group'; spot: number; targetIds: string[] };
   framing: 'full_model' | 'detail';
-  camera: { motion: ShotMotion; yaw: ShotYaw; yawDeltaDeg: number; push: number; elevationDeg: number };
+  /** turntable: 이 컷의 orbit은 영상 전체를 도는 하나의 회전의 한 구간 (./turntable) — 방위는 컷의 시작 시간으로 정해진다 (선택 필드) */
+  camera: { motion: ShotMotion; yaw: ShotYaw; yawDeltaDeg: number; push: number; elevationDeg: number; turntable?: true };
   transitionOut: 'cut';
   overlay: { binding: ShotBinding; slot: ShotSlot }[];
   verification: ShotCheck[];
@@ -53,7 +54,7 @@ export function validShot(x: unknown): boolean {
   const t = x.target;
   if (!isObj(t) || (t.kind !== 'model' && !(t.kind === 'group' && int(t.spot) && (t.spot as number) < 10 && ids(t.targetIds)))) return false;
   const c = x.camera;
-  if (!isObj(c) || !oneOf(c.motion, SHOT_MOTIONS) || !oneOf(c.yaw, SHOT_YAWS) || !num(c.yawDeltaDeg, -360, 360) || !num(c.push, 0, 1) || !num(c.elevationDeg, -89, 89)) return false;
+  if (!isObj(c) || !oneOf(c.motion, SHOT_MOTIONS) || !oneOf(c.yaw, SHOT_YAWS) || !num(c.yawDeltaDeg, -360, 360) || !num(c.push, 0, 1) || !num(c.elevationDeg, -89, 89) || !(c.turntable === undefined || c.turntable === true)) return false;
   if (x.build !== undefined && !(isObj(x.build) && num(x.build.from, 0, 1) && num(x.build.to, 0, 1) && (x.build.from as number) <= (x.build.to as number))) return false;
   if (!Array.isArray(x.overlay) || x.overlay.length > 4 || !x.overlay.every((o) => isObj(o) && oneOf(o.binding, SHOT_BINDINGS) && oneOf(o.slot, SHOT_SLOTS))) return false;
   return Array.isArray(x.verification) && x.verification.length > 0 && x.verification.every((v) => oneOf(v, SHOT_CHECKS));

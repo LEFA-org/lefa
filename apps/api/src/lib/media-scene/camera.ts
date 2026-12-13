@@ -184,7 +184,11 @@ export function boxInView(pose: CameraPose, bounds: Bounds, aspect: MediaAspect,
  * 프리셋 경로를 만들 때 장면에서 오는 것: 시작 방위각(heroAzimuth), 모델 자리(글자를 피한 안전영역), 맞출 상자(분해처럼 부품이 나가는 장면은 넓힌 상자),
  * reference = 채우는 비율의 기준 (없으면 안전영역 — 키 큰 모델은 위 · 아래로 넓힌 자리, evaluate cameraFraming · CAMERA_VIEW_CONFIG.tall)
  */
-export type CameraFraming = { azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null; shadow?: ShadowLight | null; reference?: Box | null };
+export type CameraFraming = {
+  azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null; shadow?: ShadowLight | null; reference?: Box | null;
+  /** 턴테이블(options.turntable)의 방위각 범위 (도 — 영상 전체에서 이어진 장면들이 도는 처음 ~ 끝, evaluate cameraFraming): 거리는 이 범위에서 방위각만의 함수로 정한다 (turntableDistance) */
+  turntable?: { fromDeg: number; toDeg: number } | null;
+};
 /** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
 export type ShadowLight = { azDeg: number; elDeg: number };
 
@@ -369,6 +373,25 @@ export function regionAvoiding(aspect: MediaAspect, textBoxes: Box[], modelAspec
 }
 
 /**
+ * 턴테이블의 카메라 거리 (방위각 → 거리): from~to를 1°씩 재어, 각 방위에서 거리가 가질 수 있는 띠를 만든다 — 아래 끝 = 그 방위에서 모델이 자리를 fill만큼 채우는 거리(fit(az, fill), 더 가까우면 자리를 넘는다),
+ * 위 끝 = 채우는 비율이 fill.min + 0.05(맞춤이 가운데 맞추기로 정한 거리라 풀어 둔 여유)까지 내려가는 거리 (fit(az, 그 비율)). 그 띠 안에서 거리를 가능한 한 움직이지 않는다 —
+ * 가장 넓게 보이는 방향이 요구하는 거리에서 시작해 띠가 허락하는 동안은 그대로 있다가 띠 끝에 닿을 때만 따라간다 (앞에서 · 뒤에서 한 번씩 훑어 평균).
+ * 모델이 돌며 넓어지는 정도가 띠 안이면 거리는 하나다
+ */
+export function turntableDistance(fromDeg: number, toDeg: number, fit: (az: number, fill: number) => number, fill: number): (az: number) => number {
+  const floor = DIRECTION_CONFIG.fill.min + 0.05;
+  const n = Math.max(1, Math.ceil(Math.abs(toDeg - fromDeg)));
+  const near: number[] = [], far: number[] = [];
+  for (let i = 0; i <= n; i++) { const az = lerp(fromDeg, toDeg, i / n); near.push(fit(az, fill)); far.push(Math.max(near[i]!, fit(az, Math.min(fill, floor)))); }
+  const top = Math.max(...near);
+  const hold = (order: number[]) => { const out: number[] = []; let d = top; for (const i of order) { d = Math.min(far[i]!, Math.max(near[i]!, d)); out[i] = d; } return out; };
+  const idx = Array.from({ length: n + 1 }, (_, i) => i);
+  const a = hold(idx), b = hold([...idx].reverse());
+  const D = a.map((x, i) => (x + b[i]!) / 2);
+  return (az) => { const t = Math.max(0, Math.min(n, ((az - fromDeg) / (toDeg - fromDeg || 1)) * n)); const i = Math.min(n - 1, Math.floor(t)); return lerp(D[i]!, D[i + 1]!, t - i); };
+}
+
+/**
  * fill이 있는 장면의 프리셋 경로. 채우는 비율은 안전영역 기준, 모델은 글자를 피한 자리(region) 안.
  * 밀기 · 당기기(dolly · zoom · pan)는 거리 하나: 양 끝을 맞춰 보고 먼 쪽. 도는 경로(orbit · top · fly-through)는 10°마다 키프레임을 두고,
  * 키프레임마다 그 둘레(앞뒤 키프레임과의 가운데까지)를 1°쯤마다 맞춰 본 가장 먼 거리 — 방향에 따라 모델 폭이 달라도 채우는 비율이 고르고, 어느 프레임에서도 fill · 자리를 넘지 않는다.
@@ -405,8 +428,8 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   }
   const S = framing.reference ?? safeZoneRect(aspect);
   // k(멀리서 시작하는 비율): focus는 가장 가까운 끝(k = 1)을 맞추고 나머지는 그만큼 멀리 — 다가가는 정도가 그대로 남는다. 다른 경로는 예전 그대로
-  const dist = (s: Step) => {
-    const dir = dirFrom(s.az, s.el); let d = fitToBox(fb, dir, s.fov, aspect, { fill: o.fill, region: s.region, reference: S }).distance;
+  const dist = (s: Step, fill = o.fill) => {
+    const dir = dirFrom(s.az, s.el); let d = fitToBox(fb, dir, s.fov, aspect, { fill, region: s.region, reference: S }).distance;
     // 디테일은 낮고 얇은 모델에 바싹 붙어 카메라가 모델 상자 안으로 들어갈 수 있다 (안전영역이 위로 치우칠수록 가운데 맞춤이 카메라를 내린다) — 2mm 틈으로 밖에 나올 때까지 조금씩 물러난다
     if (preset === 'focus') for (let i = 0; i < 40; i++) {
       const p = fitToBox(fb, dir, s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: d }).pose.position;
@@ -422,6 +445,10 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     return D;
   };
   const pose = (p: number, D: number): CameraPose => { const s = path(p); return fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k, shadow: framing.shadow }).pose; };
+  // 턴테이블: 카메라 거리는 방위각만의 함수 (영상 전체의 방위 범위에서 한 번 정한다) — 이어진 장면이 같은 방위에서 같은 거리라 컷에서 크기가 튀지 않고,
+  // 모델이 돌며 넓어졌다 좁아져도 카메라는 가능한 한 앞뒤로 움직이지 않는다 (아래 turntableDistance). 가운데 맞춤(바라보는 점)은 방위마다
+  const steady = preset === 'orbit' && o.turntable && framing.turntable
+    ? turntableDistance(framing.turntable.fromDeg, framing.turntable.toDeg, (az, fill) => dist(at(az, o.elevationDeg), fill), o.fill) : null;
   const kf = (frame: number, v: CameraPose, easing: Easing): Keyframe => ({ targetId: CAMERA_TARGET, property: 'pose', frame, value: v, easing });
   if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
   // 도는 경로: 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)
@@ -436,5 +463,5 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     ps.push(p); frames.push(f);
   }
   const m = ps.length;
-  return ps.map((p, i) => kf(frames[i]!, pose(p, farthest(i ? (ps[i - 1]! + p) / 2 : p, i < m - 1 ? (p + ps[i + 1]!) / 2 : p)), 'linear'));
+  return ps.map((p, i) => kf(frames[i]!, pose(p, steady ? steady(az0 + sweep * p) : farthest(i ? (ps[i - 1]! + p) / 2 : p, i < m - 1 ? (p + ps[i + 1]!) / 2 : p)), 'linear'));
 }
