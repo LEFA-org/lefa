@@ -79,8 +79,9 @@ export default {
         }
         if (label === 'end') {
           expect(texts.length >= 1, `${aspect}: no title at the end`);
-          // 세로형은 모델이 제목 띠 위에
-          if (aspect !== '16:9') expect(model.y + model.h < Math.min(...texts.map((t) => t.y)), `${aspect}: the model is not above the title`);
+          // 세로형은 모델이 제목 띠(제목 · 창작자 · 주소) 위에. 부품 수 글자("61 parts")는 쇼케이스의 Reveal이 따로 얹는 것이라 띠가 아니다 — 모델을 덮지 않는지는 위의 겹침 검사가 본다
+          const band = texts.filter((t) => !/^[\d,]+ parts?$/.test(t.text));
+          if (aspect !== '16:9') expect(band.length > 0 && model.y + model.h < Math.min(...band.map((t) => t.y)), `${aspect}: the model is not above the title (model bottom ${(model.y + model.h).toFixed(3)}, texts ${texts.map((t) => `"${t.text}" y=${t.y.toFixed(3)}`).join(' | ')})`);
         }
       }
       await shot(p, `quick-${aspect.replace(':', 'x')}`);

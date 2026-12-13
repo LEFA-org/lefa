@@ -51,7 +51,7 @@ export default {
       // 글 칸(Ultima Input)은 감싼 상자의 테두리 색이 초점 색으로 바뀐다 (.ult-input:focus-within)
       const field = el.closest('.ult-input, .ult-select, .ult-textarea'); const fs = field && getComputedStyle(field);
       const fieldRing = !!fs && parseFloat(fs.borderTopWidth) >= 1 && fs.borderTopStyle !== 'none' && !!fs.getPropertyValue('--_border').trim() && fs.getPropertyValue('--_border').trim() === fs.getPropertyValue('--color-border-focus').trim();
-      return { name, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') ?? el.getAttribute('type'), index: all.indexOf(el), visible: ring(el) || ring(el.closest('label')) || ring(el.closest('[data-on], .lf-mwiz__card, .lf-mwiz__row')) || ring(field) || fieldRing };
+      return { name, input: el.getAttribute('name'), tag: el.tagName.toLowerCase(), role: el.getAttribute('role') ?? el.getAttribute('type'), index: all.indexOf(el), visible: ring(el) || ring(el.closest('label')) || ring(el.closest('[data-on], .lf-mwiz__card, .lf-mwiz__row')) || ring(field) || fieldRing };
     });
     // Tab을 눌러 이름이 맞는 곳까지 (지나온 초점을 모아 순서를 본다)
     const tabTo = async (page, match, trail, max = 60) => {
@@ -61,7 +61,7 @@ export default {
         if (f) trail.push(f);
         if (f && match(f)) return f;
       }
-      throw new Error(`keyboard: never reached ${match}`);
+      throw new Error(`keyboard: never reached ${match}; radios that took focus: ${[...new Set(trail.filter((f) => f.role === 'radio').map((f) => f.name))].join(' | ') || 'none'}`);
     };
     const checkTrail = (label, trail) => {
       const hidden = trail.filter((f) => !f.visible);
@@ -75,9 +75,11 @@ export default {
     expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 1 does not start with focus on its heading');
     const trail1 = [];
     // 시작점 고르기는 라디오 묶음 — "One of my works"가 기본. 작품 목록으로
-    await tabTo(p, (f) => /E2E Car/.test(f.name), trail1);
-    await p.keyboard.press('Space');
-    expect(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked(), 'Space did not pick E2E Car');
+    // 작품 목록도 라디오 묶음이라 Tab은 처음 고른 작품(가장 최근에 고친 것)에 닿는다 — 계정에 E2E Car보다 최근 작품이 있을 수 있다 (120 · 122가 만든 작품).
+    // 그래서 Tab은 묶음에 들어가는 데까지, E2E Car까지는 화살표로 간다
+    await tabTo(p, (f) => f.input === 'mv2-work', trail1);
+    for (let i = 0; i < 30 && !(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked()); i++) await p.keyboard.press('ArrowDown');
+    expect(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked(), 'the arrow keys did not reach E2E Car');
     await tabTo(p, (f) => f.name === 'Continue', trail1);
     checkTrail('wizard step 1', trail1);
     await p.keyboard.press('Enter');

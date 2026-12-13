@@ -1,6 +1,7 @@
 // E2E 시나리오를 순서대로 돌린다. 앞 시나리오가 만든 상태(가입한 계정 · 페이지)를 뒤 시나리오가 이어 쓴다.
-//   node e2e/run.mjs [--only <이름 일부 또는 태그>]   (BASE_URL · E2E_MODEL · E2E_KEEP · E2E_ARTIFACTS)
+//   node e2e/run.mjs [--only <이름 일부 또는 태그>[,<또 하나>…]] [--bail [N]]   (BASE_URL · E2E_MODEL · E2E_KEEP · E2E_ARTIFACTS)
 // 실패하면 그 순간의 화면을 E2E_ARTIFACTS(기본 .e2e-artifacts)에 남긴다.
+// --bail [N]: N번째 실패(기본 1)에서 멈추고 나머지는 건너뛴다. 실패는 30초씩 기다리다 나므로, 앞이 깨졌을 때 뒤를 다 기다리지 않는다.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,6 +14,8 @@ const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const model = process.env.E2E_MODEL ?? join(homedir(), 'ldraw/models/car.ldr');
 const artifacts = process.env.E2E_ARTIFACTS ?? '.e2e-artifacts';
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+const bailAt = process.argv.indexOf('--bail');
+const bail = bailAt < 0 ? 0 : Math.max(1, Number.parseInt(process.argv[bailAt + 1], 10) || 1);
 const cleanup = (...args) => execFileSync('pnpm', ['-s', '--filter', '@lefa/worker', 'e2e:cleanup', ...args], { stdio: 'inherit' });
 
 const started = new Date().toISOString();
@@ -113,19 +116,31 @@ ORDER.push('151-smooth-motion'); Object.assign(NEEDS, { '151-smooth-motion': ['0
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
-  for (const f of ORDER) { const sc = (await import(`./scenarios/${f}.mjs`)).default; if (f.includes(only) || sc.name.includes(only) || sc.tags.includes(only)) add(f); }
+  for (const f of ORDER) { const sc = (await import(`./scenarios/${f}.mjs`)).default; if (only.split(',').some((o) => f.includes(o) || sc.name.includes(o) || sc.tags.includes(o))) add(f); }
 }
 const results = []; let failed = 0;
+// 시나리오가 끝나는 대로 한 줄씩 바로 보인다 (끝까지 기다리지 않고 진행과 실패를 본다). 마지막에 요약을 다시 한 번 낸다
+const total = ORDER.filter((f) => !only || wanted.has(f)).length; let done = 0;
+const record = (line) => { results.push(line); console.log(`[${++done}/${total}] ${line}`); };
 for (const file of ORDER) {
   const sc = (await import(`./scenarios/${file}.mjs`)).default;
   if (only && !wanted.has(file)) continue;
+  // 앞 시나리오가 화면 언어를 바꿔 놓고(120은 ko → ja) 끝나도, 뒤 시나리오는 기본 언어(영어)에서 시작한다. 실패로 끝난 시나리오도 마찬가지
+  await p.context().clearCookies({ name: 'lefa_lang' });
   const t = Date.now();
-  try { await sc.run(ctx); results.push(`✓ ${sc.name} (${Date.now() - t}ms)`); }
+  try { await sc.run(ctx); record(`✓ ${sc.name} (${Date.now() - t}ms)`); }
   catch (e) {
     failed++;
     const at = e.stack?.split('\n').find((l) => l.includes('/scenarios/'))?.match(/scenarios\/([^:]+:\d+)/)?.[1];
-    results.push(`✗ ${sc.name}: ${e.message.split('\n')[0]}${at ? ` (${at})` : ''}`);
+    record(`✗ ${sc.name}: ${e.message.split('\n')[0]}${at ? ` (${at})` : ''}`);
+    // 첫 줄만으로는 무엇이 깨졌는지 모를 때가 많다 (목록 · 겹친 요소 같은 상세가 뒤에 온다)
+    const more = e.message.split('\n').slice(1, 60).filter((l) => l.trim()); if (more.length) console.log(more.map((l) => `      ${l.slice(0, 300)}`).join('\n'));
     try { mkdirSync(artifacts, { recursive: true }); await p.screenshot({ path: join(artifacts, `${file}.png`), fullPage: true }); } catch { /* 화면이 없을 수도 */ }
+    if (bail && failed >= bail) {
+      const line = `… stopped after ${failed} failed (--bail ${bail}); ${total - done} not run`;
+      results.push(line); console.log(line);
+      break;
+    }
   }
 }
 if (errors.length) { failed++; results.push(`✗ no page errors: ${errors.length}: ${[...new Set(errors)].slice(0, 3).join(' | ')}`); } else results.push('✓ no page errors');

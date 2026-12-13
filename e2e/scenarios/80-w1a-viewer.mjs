@@ -36,7 +36,7 @@ export default {
     const canvas = () => p.locator('.lf-mle-preview__gl canvas').first();
     const tab = async (name) => { await p.getByRole('tab', { name, exact: true }).click(); await p.getByTestId(`panel-${name.toLowerCase()}`).waitFor(); };
 
-    // 1. 프로젝트: E2E Car · Showcase(Cinematic Reveal: Orbit 5 s · Assembly 7 s · Reveal 8 s) · 9:16
+    // 1. 프로젝트: E2E Car · Showcase(Cinematic Showcase: Opening 3 s · Build 10 s · Reveal 7 s) · 9:16
     await p.goto(`${base}/studio/media/new`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${base}/studio/media/new`); });
     await h1().filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
@@ -135,12 +135,13 @@ export default {
     expect((await p.locator('#anim-parts option:checked').innerText()).trim() === 'The part you picked', 'the Model panel does not show the picked part as the target');
     expect(!(await p.getByTestId('picked-part').count()), 'the pick stayed after highlighting');
     // 강조가 한창일 때: 머리표 "Highlight · one part", 그림이 바뀐다 (외곽선 · 나머지 흐리게)
-    await scrub(60 + 45);
+    // 새 강조는 3초(90프레임)로 놓이는데 Opening 장면이 3초라 장면 전체(0–90)로 붙잡힌다(addAnimation이 장면 안으로 맞춘다). 그 한가운데(45)가 한창, 처음(0)이 아직 안 켜진 때
+    await scrub(45);
     await p.waitForFunction(() => document.querySelector('[data-testid="preview-badge"]')?.getAttribute('data-kind') === 'highlight');
     expect((await badge.innerText()).trim() === 'Highlight · one part', 'the highlight badge is wrong');
-    await scrub(60);
+    await scrub(0);
     const unlit = await picture();
-    await scrub(60 + 45);
+    await scrub(45);
     expect(!(await picture()).equals(unlit), 'the highlight did not change the preview');
     expect(plain.length > 0, 'no preview picture');
     await shot('highlight');
