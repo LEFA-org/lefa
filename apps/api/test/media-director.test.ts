@@ -115,7 +115,9 @@ describe('shot plans', () => {
         expect(s.transitionOut).toBe('cut');
         expect(validShot(s)).toBe(true);
         if (s.framing === 'detail') { expect(s.overlay).toEqual([]); expect(s.camera.motion).toBe('focus'); }
-        if (s.camera.motion !== 'dolly') expect(Math.abs(s.camera.yawDeltaDeg)).toBeLessThanOrEqual(35);
+        // 턴테이블 컷(조립 미리보기)은 컷마다 정한 각도가 아니라 초당 각도 × (컷 길이 − 1프레임) — 영상 내내 같은 빠르기 (./turntable)
+        if (s.camera.turntable) expect(s.camera.yawDeltaDeg).toBeCloseTo((DIRECTION_CONFIG.turntable.degPerSecond * (s.endFrame - s.startFrame - 1)) / 30, 6);
+        else if (s.camera.motion !== 'dolly') expect(Math.abs(s.camera.yawDeltaDeg)).toBeLessThanOrEqual(35);
       });
       expect(plan.shots.at(-1)!.endFrame).toBe(seconds * 30);
       expect(plan.durationFrames).toBe(seconds * 30);

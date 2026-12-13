@@ -90,6 +90,11 @@ export type CameraPresetOptions = {
   /** 시작 방위각을 영웅 각도(heroAzimuth)에서 이만큼 돌린다 (도, 선택 필드 — 디렉터의 정면 · 반대쪽 3/4 컷). 정면을 바꾸면 같이 돈다 */
   yawOffsetDeg?: number;
   /**
+   * 턴테이블 (선택 필드 — 조립 미리보기 · 설명서 홍보): 이 장면의 orbit은 옆 장면과 이어진 하나의 일정한 회전이다 (turnDeg = 초당 각도 × 장면 길이, 이징 linear — 방위각이 영상 프레임 번호의 일차식이라 다음 장면은 이 장면이 끝난 한 프레임 뒤의 방위각에서 시작).
+   * 평가는 평소 orbit 그대로 — 이 표시는 카메라 거리를 이어진 장면 전체의 방위 범위에서 정할 때 (evaluate cameraFraming)와 스타일을 바꾼 뒤 이어진 값을 다시 맞출 때 (media-scene/turntable.ts rechainTurntable)만 읽는다
+   */
+  turntable?: true;
+  /**
    * Quick "Camera path" (편집기 D9 — 판을 올리지 않고 더한 선택 필드): 사람이 고른 시작 방향 · 높이와 끝(모델 전체 · 디테일 묶음). 있으면 사람이 손댄 컷이다.
    * 나머지 옵션은 Auto(템플릿 · 스타일이 둔 값) 그대로 두고, 평가할 때 이것을 얹는다 (camera-path steerTrack · evaluate steeredScene) — 지우면 Auto로 돌아간다.
    * 키프레임이 있으면 키프레임이 이긴다. 얹은 경로가 디테일 칸이 꺼졌거나 모델 안 · 화면 밖이면 그 컷은 Auto로 돈다
@@ -411,6 +416,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (o.fill !== undefined) c.num(`${p}.cameraTrack.options.fill`, o.fill, { min: 0.3, max: 0.95 });
       if (o.push !== undefined) c.num(`${p}.cameraTrack.options.push`, o.push, { min: 0, max: 1 });
       if (o.yawOffsetDeg !== undefined) c.num(`${p}.cameraTrack.options.yawOffsetDeg`, o.yawOffsetDeg, { min: -360, max: 360 });
+      if (o.turntable !== undefined && o.turntable !== true) c.err(`${p}.cameraTrack.options.turntable`, 'type', 'expected true or nothing');
       if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
       if (o.path !== undefined && !validCameraPath(o.path)) c.err(`${p}.cameraTrack.options.path`, 'type', 'expected where the camera starts and ends');
     }

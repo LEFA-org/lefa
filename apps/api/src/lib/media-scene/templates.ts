@@ -6,6 +6,7 @@ import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, p
 import type { DirectorSpot } from './director-data';
 import { assemblyMotionOf, type ModelInfo } from './evaluate';
 import { carryCameraPaths } from './camera-path';
+import { turntableOptions, type TurntableSpan } from './turntable';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -237,6 +238,8 @@ type ScenePlan = {
   sweep?: 1 | -1;
   /** 마지막 장면: 영웅 각도에서 반대쪽 3/4까지 */
   final?: true;
+  /** 턴테이블 (./turntable): 영상 전체를 도는 하나의 회전의 한 구간 — 각도 · 방향 · 고도 · 이징은 장면 시간이 정한다 (sweep · final · camera.elevationDeg · camera.push는 쓰지 않는다) */
+  turntable?: true;
   transition: { type: TransitionType; seconds: number }; texts: TextPlan[]; cover?: boolean;
 };
 const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceStuds: 40, easing: 'ease-out', spinDeg: 0, dimOthers: 0.6, from: 0, to: 0.9, ...o });
@@ -264,10 +267,11 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
     { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble({ distanceStuds: 30, to: 1 }), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1 }] },
     { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'part-count', slot: 'sub', from: 0.2, to: 1 }] },
   ],
+  // 설명서 홍보: 표지 · 사실 · 링크가 컷으로 바뀌어도 카메라는 하나의 턴테이블 (이전에는 표지 · 링크 장면은 서 있고 사실 장면만 ease-in-out으로 돌다 컷에서 되돌아갔다)
   'instructions-promo-light': [
-    { preset: 'dolly', camera: { push: D.push.hero }, cover: true, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
-    { preset: 'orbit', sweep: -1, camera: { elevationDeg: 20 }, transition: CUT, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }, { binding: 'dimensions', slot: 'sub', from: 0.2, to: 1 }] },
-    { preset: 'dolly', camera: { push: D.push.detail }, transition: CUT, texts: [{ binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'orbit', turntable: true, cover: true, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'orbit', turntable: true, transition: CUT, texts: [{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }, { binding: 'dimensions', slot: 'sub', from: 0.2, to: 1 }] },
+    { preset: 'orbit', turntable: true, transition: CUT, texts: [{ binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] },
   ],
   'technical-showcase-light': [
     { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
@@ -280,10 +284,14 @@ export function orbitSweepDeg(seconds: number, sign: 1 | -1): number {
   const o = DIRECTION_CONFIG.orbit;
   return sign * Math.round(Math.min(o.maxDeg, Math.max(o.minDeg, seconds * o.degPerSecond)));
 }
-/** 템플릿 장면의 카메라 옵션: 상자 맞춤 + 장면 길이에 맞춘 각도 (마지막 장면은 반대쪽 3/4까지 ease-in-out) */
-function planCamera(plan: ScenePlan, seconds: number): CameraPresetOptions {
+/**
+ * 템플릿 장면의 카메라 옵션: 상자 맞춤 + 장면 길이에 맞춘 각도 (마지막 장면은 반대쪽 3/4까지 ease-in-out).
+ * 턴테이블 장면(plan.turntable)은 영상 시간 구간(at: 이 장면의 프레임 구간 · 영상 전체 길이)이 각도 · 방향 · 고도를 정한다
+ */
+function planCamera(plan: ScenePlan, seconds: number, at?: { span: TurntableSpan; totalFrames: number; fps: number }): CameraPresetOptions {
   const turn = plan.final ? { turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: 'ease-in-out' as const } : plan.sweep ? { turnDeg: orbitSweepDeg(seconds, plan.sweep) } : {};
-  return { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, ...plan.camera, ...turn };
+  const tt = plan.turntable && at ? turntableOptions(at.span, at.totalFrames, at.fps) : {};
+  return { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, ...plan.camera, ...turn, ...tt };
 }
 
 const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
@@ -603,7 +611,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
         id, name: photoName, order: plans.length, startFrame: begin, durationFrames: dur,
         kind: isMedia ? 'media' : 'model', assetRefs: isMedia ? (media ? [media] : []) : [modelId!],
         environment,
-        cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps), keyframes: [] },
+        cameraTrack: { preset: isMedia ? null : plan.preset, options: planCamera(plan, dur / fps, isMedia ? undefined : { span: { startFrame: begin, durationFrames: dur }, totalFrames: frames.reduce((n, x) => n + x, 0), fps }), keyframes: [] },
         // 영상은 움직이는 그림이라 느린 확대를 더하지 않는다
         mediaMotion: isMedia ? zoom(media) : null,
         animationTracks: anims,
