@@ -11,6 +11,7 @@ import {
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
 import { protectInfo, protectLast } from './media-scene/ending';
+import { rechainTurntable, turntableSpeedOf } from './media-scene/turntable';
 export {
   addInstructionsLink, closingLineState, endingLineOf, hasInstructionsLink, instructionsLinkState, removeInstructionsLink, setEndingLine, setEndingLineShown,
   type ClosingLineState, type InstructionsLinkState,
@@ -60,6 +61,12 @@ export function setAspect(s: ProjectSnapshot, aspect: MediaAspect): OpResult {
 
 /** 전체 길이: 장면 · 글자 · 음원을 같은 비율로 늘이고 줄인다 (장면 최소 길이 · 전체 한도를 지킨다) */
 export function setLength(s: ProjectSnapshot, seconds: number): OpResult {
+  const r = setLengthRaw(s, seconds);
+  // 턴테이블(조립 미리보기 · 설명서 홍보): 장면 길이가 장면마다 다르게 늘고 줄어도 회전은 같은 빠르기로 이어진다 — 초당 각도는 그대로, 영웅 각도가 다시 영상 가운데에
+  const spin = turntableSpeedOf(sortedScenes(s.scenes), s.fps);
+  return r.ok && spin && r.snapshot !== s ? { ...r, snapshot: { ...r.snapshot, scenes: rechainTurntable(r.snapshot.scenes, r.snapshot.fps, { from: spin, to: spin, centerFrames: r.snapshot.durationFrames }) } } : r;
+}
+function setLengthRaw(s: ProjectSnapshot, seconds: number): OpResult {
   const total = secondsToFrames(seconds, s.fps);
   if (total === s.durationFrames) return ok(s);
   const scenes = sortedScenes(s.scenes); const min = minSceneFrames(s.fps);
