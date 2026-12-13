@@ -244,6 +244,22 @@ export const CAMERA_ORBIT_CONFIG = {
   rest: { deg: 0.01, ln: 1e-4, pan: 1e-4 },
 } as const;
 
+/**
+ * Quick "Camera" 도크 (D15 옵션 C — media-scene/camera-dock.ts · quick/CameraView.tsx CameraDock): 미리보기 바로 아래 한 줄. 모두 TBD — 사람이 정하지 않은 임시값
+ * 도크 자리는 카메라 편집을 여는 순간부터 닫을 때까지 같게 비워 둔다 (안내 · 경고 · 디테일 칩이 나타나도 영상이 다시 줄지 않게)
+ */
+export const CAMERA_DOCK_CONFIG = {
+  /** 한 번만 보이는 조작 안내를 닫았는지 (이 브라우저의 localStorage에만 — 계정 데이터가 아니다) */
+  tipStorageKey: 'lefa.media.cameraTip',
+  /** 데스크톱: 시작/끝 세그먼트 · 아이콘 단추 줄 높이(px) · 줄 사이 · 안내/경고/칩 한 줄 높이 · 영상과 도크 사이 · 영상 칸 가장자리와 도크 사이 ·
+   *  세그먼트 칸 최소 폭 · Done 폭 · 아이콘 크기 · 누르는 단추 높이 · 안내 글 최대 줄 수 ·
+   *  도크 폭(px)이 narrowPx보다 좁으면 세그먼트 줄 + (단추 셋 · Done) 줄, tinyPx보다도 좁으면 세그먼트 · 단추 셋 · Done 세 줄 (태블릿 폭의 좁은 가운데 칸) */
+  desktop: { controlsPx: 52, gapPx: 8, extraRowPx: 44, aboveGapPx: 12, insetPx: 12, segMinPx: 108, donePx: 72, iconPx: 18, buttonPx: 44, narrowPx: 460, tinyPx: 188, noteLines: 2 },
+  /** 폰: 시작/끝 세그먼트 줄 · 아이콘 단추 줄 · 줄 사이 · 칩 한 줄 · 칩 줄 앞 간격 · 시트 위아래 안쪽 여백 · Done 폭 · 아이콘 크기 · 영상 최소 높이 · 영상 위에 뜨는 안내 글 최대 줄 수.
+   *  안내 · 경고 · 잠금 줄은 시트 안에 자리를 비우지 않고 영상 아래쪽에 겹쳐 뜬다 (시트 높이는 그대로) */
+  phone: { segmentPx: 56, iconRowPx: 48, gapPx: 12, extraRowPx: 48, extraGapPx: 8, padPx: 12, donePx: 80, iconPx: 20, previewMinPx: 200, noteLines: 4 },
+} as const;
+
 // 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값
 export const CHECK_CONFIG = {
   /** 문서 8장의 배점 (내부 제안 — 유저 테스트 전). 합 100. TBD */

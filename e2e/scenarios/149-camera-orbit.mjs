@@ -1,5 +1,5 @@
 // Media Lab Quick "Camera" 직접 조작 (three.js OrbitControls의 느낌, MEDIA_LAB_V2): 내 작품(E2E Car) → Model Tour → Details › Camera › 시작 시점 →
-// 미리보기에는 수치 · 칩 · 안내문 · 도구 줄 · 거리 눈금이 없다 → 끌면 모델 둘레를 같은 거리로 돈다(가로 · 세로 같은 속도 · 놓은 뒤 관성) · 바닥 아래로 못 내려간다 →
+// 미리보기에는 수치 · 칩 · 안내문 · 도구 줄 · 거리 눈금이 없다 (시점 도크는 152-camera-dock) → 끌면 모델 둘레를 같은 거리로 돈다(가로 · 세로 같은 속도 · 놓은 뒤 관성) · 바닥 아래로 못 내려간다 →
 // 휠 = 확대 · 오른쪽 끌기 · Shift 끌기 = 옮기기 · 두 번 누르기와 Home = 맞추기 · 키보드(화살표 · + − · Shift+화살표) → 한 몸짓(관성까지) = 되돌리기 한 단계 →
 // 디테일 시점도 모델 속으로 들어가지 않는다(Needs a look이 되지 않는다) → axe(다크 · 라이트) → 폰 390px(한 손가락 돌리기 · 두 손가락 확대 · 옮기기, 44px, 가로로 넘치지 않음) → 정리
 import { AxeBuilder } from '@axe-core/playwright';
@@ -103,7 +103,8 @@ export default {
     const editorText = await editor(p).innerText();
     expect(!/[°%]/.test(editorText), `the camera editor still shows a degree or percent readout: ${editorText.replace(/\n+/g, ' | ')}`);
     for (const t of ['Model size in frame', 'Place the camera', 'Fill the frame', 'Closer', 'Farther', 'Angle', 'Height', 'Distance']) expect(!editorText.includes(t), `the camera editor still says "${t}"`);
-    const previewText = await p.locator('.lf-mq-preview').innerText();
+    // 영상 칸 안의 도크(Start view · Done · 조작 안내)는 152-camera-dock이 본다 — 여기는 영상 위에 수치 · 칩 · 안내문이 없다는 것
+    const previewText = await p.locator('.lf-mq-preview').evaluate((el) => { const c = el.cloneNode(true); c.querySelector('.lf-mq-preview__dock')?.remove(); return c.textContent ?? ''; });
     expect(!/[°%]|Drag to|Editing|Angle|Fills/.test(previewText.replace(/Top \d+%|Bottom \d+%/g, '')), `the preview still shows camera text: ${previewText.replace(/\n+/g, ' | ')}`);
     expect(await view(p).getAttribute('role') === 'application' && await view(p).getAttribute('aria-label') === 'Camera view', 'the drag surface has no name for a screen reader');
     const helpId = await view(p).getAttribute('aria-describedby');
@@ -124,9 +125,11 @@ export default {
     expect(Math.abs(dist(c1) / dist(c0) - 1) < 0.01, `the camera distance changed while turning (${dist(c0).toFixed(1)} → ${dist(c1).toFixed(1)} mm)`);
     expect(Math.abs(el(c1) - el(c0)) < 1, `the height changed while turning sideways (${el(c0).toFixed(1)}° → ${el(c1).toFixed(1)}°)`);
     // 세로로 같은 만큼 끌면 높이가 같은 속도로 바뀐다 (위로 올라가는 쪽)
-    await drag(p, mid, [mid[0], mid[1] + 100]);
+    // (영상 높이에 따라 한계(최대 높이)에 닿지 않게 미리보기 높이의 10%만큼 — 시점 도크가 영상 높이를 줄인다)
+    const dy = Math.round(box.height * 0.1);
+    await drag(p, mid, [mid[0], mid[1] + dy]);
     const c2 = await still(p);
-    expect(Math.abs(el(c2) - el(c1) - (100 * 360) / box.height) < 4, `100px down raised the camera ${(el(c2) - el(c1)).toFixed(1)}°, not as fast as across (${((100 * 360) / box.height).toFixed(1)}°)`);
+    expect(Math.abs(el(c2) - el(c1) - (dy * 360) / box.height) < 4, `${dy}px down raised the camera ${(el(c2) - el(c1)).toFixed(1)}°, not as fast as across (${((dy * 360) / box.height).toFixed(1)}°)`);
     expect(Math.abs(dist(c2) / dist(c1) - 1) < 0.01 && Math.abs(turn(c1, c2)) < 1, 'turning up changed the distance or the side');
     // 바닥 아래로 못 내려간다 · 위로도 한계에서 멈춘다 (뒤집히지 않는다)
     await drag(p, mid, [mid[0], mid[1] - 330], { steps: 14 });

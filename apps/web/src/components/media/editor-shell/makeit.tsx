@@ -8,7 +8,6 @@ import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
-import { CameraEditor } from '@/components/media/quick/CameraView';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker } from './template-parts';
 import { TourBody, hasTourGroup, tourSummary } from './tour-section';
@@ -64,16 +63,6 @@ export function MakeItYours({ sh }: { sh: Shell }) {
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   // 미리보기에서 끝 글의 "고치기" (템플릿 통합 C · TPL04): Words를 펼친다 — Closing line 칸이 포커스한다
   useEffect(() => { if (sh.closingAsk && open !== 'words') setOpen('words'); }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 카메라 시점 편집 (D10 CAM02 · CAM03): 오른쪽 칸 전체가 Camera 편집 칸 (‹ 뒤로 · Done) — 스크롤 없이 컨트롤이 다 보이게
-  if (sh.camEdit && sh.bounds) {
-    const target = sh.camEdit;
-    return (
-      <aside className="lf-ed5-col lf-ed5-col--right lf-mi lf-mi--camera" aria-label={t('Camera')} data-testid="make-it-yours">
-        <CameraEditor s={sh.s} facts={sh.facts} bounds={sh.modelInfo?.bounds ?? sh.bounds} files={sh.files} target={target} apply={(op, key) => sh.edit(op, key)}
-          onSide={(side) => sh.openCamera({ sceneId: target.sceneId, side })} onDone={() => sh.openCamera(null)} onFineTune={sh.cameraInFineTune} />
-      </aside>
-    );
-  }
   return (
     <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
       <div className="lf-mi-head">

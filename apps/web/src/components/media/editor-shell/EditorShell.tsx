@@ -2,7 +2,7 @@
 // 위 막대 56 · 왼쪽 320 · 가운데(미리보기) · 오른쪽 360. Template: 미리보기 + 비율 · 안전영역 + 장면 줄. Fine-tune: 미리보기(뷰포트 도구) + 재생 줄 + 타임라인.
 // 왼쪽 · 오른쪽 · 가운데 아래는 자리(slots.tsx) — 다음 단계가 내용만 바꾼다. 휴대폰(SHELL_CONFIG.phoneMaxWidth 아래): 미리보기 위, Template은 아래 탭 줄
 import { ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Tab, TabList, TabPanel, Tabs, useToast } from 'ultima-ds';
 import { ExportPanelHost } from '@/components/media/export/ExportPanel';
 import { EditorPanel } from '@/components/media/editor/EditorPanel';
@@ -17,7 +17,7 @@ import { clock } from '@/components/media/editor/time';
 import { matchShortcut, isTypingTarget } from '@/components/media/editor/shortcuts';
 import { selectionActions, useTimelineActions, zoomBy } from '@/components/media/editor/timeline-actions';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
-import { CameraEditor, CameraPhoneBar, CameraStage } from '@/components/media/quick/CameraView';
+import { CameraDock, CameraNote, CameraPhoneBar, CameraStage } from '@/components/media/quick/CameraView';
 import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { releaseThumbModels } from '@/lib/media/thumbs';
@@ -25,7 +25,8 @@ import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { setAspect } from '@api/lib/media-quick';
 import { applyQualityFix } from '@api/lib/media-scene/quality';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
-import { MEDIA_ASPECTS, editPoseAt, type MediaAspect } from '@api/lib/media-scene';
+import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
+import { MEDIA_ASPECTS, cameraCutState, dockHasChips, dockSpacePx, editPoseAt, type DockLayout, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
@@ -111,7 +112,7 @@ export function EditorShell({ d }: { d: ShellData }) {
           {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
           <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
           <TopBar sh={sh} onTour={() => setTouring('replay')} />
-          {phone && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /><SaveBadge state={ed.state} t={sh.t} /></div>}
+          {phone && !sh.camEdit && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /><SaveBadge state={ed.state} t={sh.t} /></div>}
           <Banners sh={sh} />
           {phone ? <PhoneBody sh={sh} /> : (
             <div className="lf-ed5-body">
@@ -133,6 +134,12 @@ export function EditorShell({ d }: { d: ShellData }) {
   );
 }
 
+/** 카메라 편집 중인 컷 (모델이 준비된 3D 컷) — 도크 · 안내 줄이 읽는다. 재생 중 프레임마다 다시 구하지 않게 한 번만 */
+function useDockCut(sh: Shell) {
+  const { s, camEdit, modelInfo } = sh; const bounds = modelInfo?.bounds ?? null;
+  return useMemo(() => (camEdit && bounds ? cameraCutState(s, camEdit.sceneId, bounds) : null), [s, camEdit?.sceneId, bounds]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 /**
  * 가운데 미리보기 하나 — 두 모드가 같은 재생 헤드 · 같은 장면 그래프 · 같은 안전영역 설정을 쓴다 (모두 evaluate() + viewer.showSceneFrame(sceneFrameView)).
  * Template: 합성 캔버스(바닥 그림자 — QuickPreview) + 재생 줄 끝에 비율 · 안전영역. Fine-tune: 뷰포트 도구가 붙은 미리보기(Preview edit) + 격자 · 안전영역 · 점검 · 보는 비율 + 재생 줄
@@ -140,6 +147,8 @@ export function EditorShell({ d }: { d: ShellData }) {
 export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
   const { t, s, play, mode, files, title, onModel } = sh;
   const { toast } = useToast();
+  const dockCut = useDockCut(sh);
+  const dockChips = !!dockCut && dockHasChips(s, dockCut);
   if (mode === 'template') {
     // 안전영역은 9:16에서만 (ED26: 다른 비율은 단추가 꺼지고 말풍선이 "The safe zone is for 9:16 videos.") — 오버레이 · 경고 · 단추가 모두 이 한 판단을 따른다
     const vertical = s.aspect === '9:16'; const zoneOn = sh.safeAll && vertical;
@@ -161,7 +170,12 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     // 카메라 (D10): 시점 편집 중이면 그 시점의 자세 · 편집 도구, 아니면 칩 · 끌어서 편집 시작 (폰은 Edit camera에서만 끈다)
     const camBounds = sh.modelInfo?.bounds ?? null;
     const apply = (op: Parameters<typeof sh.edit>[0], key?: string) => sh.edit(op, key);
-    const cameraLayer = <CameraStage s={s} bounds={camBounds} frame={play.frame} playing={play.playing} target={sh.camEdit} apply={apply} onEdit={sh.openCamera} {...(compact ? { phone: true } : {})} />;
+    const cameraLayer = <CameraStage s={s} bounds={camBounds} frame={play.frame} playing={play.playing} target={sh.camEdit} apply={apply} onEdit={sh.openCamera} onGesture={sh.camTip.on ? sh.camTip.dismiss : undefined} {...(compact ? { phone: true } : {})} />;
+    // 카메라 도크 (D15 옵션 C): 데스크톱은 영상 바로 아래 (폰은 영상 밑 시트 — PhoneBody). 자리는 편집을 여는 순간부터 닫을 때까지 같다
+    const dock = !compact && sh.camEdit && camBounds ? (layout: DockLayout) => <CameraDock s={s} facts={sh.facts} bounds={camBounds} target={sh.camEdit!} tip={sh.camTip} apply={apply} layout={layout}
+      onSide={(side) => sh.openCamera({ sceneId: sh.camEdit!.sceneId, side })} onDone={() => sh.openCamera(null)} onFineTune={sh.cameraInFineTune} /> : undefined;
+    // 폰: 안내 · 경고 · 잠금 줄은 영상 아래쪽에 겹쳐 뜬다 (시트는 컨트롤만 — 영상을 더 크게)
+    const phoneNote = compact && sh.camEdit && dockCut ? <CameraNote st={dockCut} tip={sh.camTip} apply={apply} phone /> : null;
     // 편집 중 고정 자세는 멈춰 있고 재생 헤드가 그 시점 프레임일 때만 (재생 · 다른 컷 · 다른 프레임은 evaluate 그대로)
     const pose = editPoseAt(s, sh.camEdit, camBounds, play.frame, play.playing);
     const editPose = pose && sh.camEdit ? { sceneId: sh.camEdit.sceneId, pose } : null;
@@ -170,7 +184,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
         <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn && !sh.camEdit} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
           frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={sh.camEdit ? undefined : corner} credit={sh.p.model?.credit ?? null}
           onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))}
-          cameraLayer={cameraLayer} cameraPose={editPose}
+          cameraLayer={cameraLayer} cameraPose={editPose} dock={dock} dockPx={dock ? (layout: DockLayout) => dockSpacePx(dockChips, layout) : undefined} overlay={phoneNote}
           // 카메라 시점 편집 중에는 글자 층을 끈다 (미리보기 어디를 끌어도 카메라) — 편집하지 않을 때는 글자 위는 글자, 빈 곳은 카메라
           // 글자 고르기 · 옮기기 · 지우기 (슬라이스 TM) — 같은 되돌리기 이력. 지우면 "Text removed · Undo"
           {...(sh.camEdit ? {} : { textEdit: { apply: sh.ed.apply, onEditClosing: () => sh.setClosingAsk(true), onRemoved: ({ off, before, after }) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success',
@@ -305,11 +319,11 @@ function PhoneBody({ sh }: { sh: Shell }) {
     const miSheet = sheet === 'text' || sheet === 'style' || sheet === 'music' || sheet === 'format' ? sheet : null;
     const cam = sh.camEdit; const camBounds = sh.modelInfo?.bounds ?? null;
     return <>
-      <main className={`lf-mq-phone lf-ed5-phone${cam ? ' lf-mcv-phone' : ''}`}>
-        {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} /> : null}
+      <main className={`lf-mq-phone lf-ed5-phone${cam ? ' lf-mcv-phone' : ''}`} style={cam ? { ['--cdock-preview-min' as string]: `${CAMERA_DOCK_CONFIG.phone.previewMinPx}px` } : undefined}>
+        {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} save={<SaveBadge state={sh.ed.state} t={t} />} /> : null}
         <ShellPreview sh={sh} compact />
         {cam && camBounds ? (
-          <CameraEditor s={sh.s} facts={sh.facts} bounds={camBounds} files={sh.files} target={cam} apply={(op, key) => sh.edit(op, key)} phone
+          <CameraDock s={sh.s} facts={sh.facts} bounds={camBounds} target={cam} tip={sh.camTip} apply={(op, key) => sh.edit(op, key)} phone
             onSide={(side) => sh.openCamera({ sceneId: cam.sceneId, side })} onDone={closeCamera} onFineTune={sh.cameraInFineTune} />
         ) : <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />}
       </main>
