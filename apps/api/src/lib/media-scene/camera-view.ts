@@ -1,6 +1,6 @@
 // Quick "Camera" 시점 계산 (편집기 D10 · CAM01~07): 사람이 정한 시작 · 끝 시점(CameraView — 방향 각 · 높이 · 크기 · 옮김 · 디테일)을 카메라 자세로, 자세를 시점 값으로.
 // 순수 — evaluate steeredScene이 컷의 키프레임을 여기서 만든다 (미리보기 · 내보내기가 같은 길). 고치기 · 화면 읽기는 ./camera-view-edit
-import { CAMERA_VIEW_CONFIG } from '../media-direction-config';
+import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG } from '../media-direction-config';
 import { add, cameraAt, ease, fitToBox, lerp, lerpVec, length, projectBox, scale, sub, viewDir } from './camera';
 import { normalizeYaw } from './direction';
 import { CAMERA_TARGET, type Bounds, type Box, type CameraPose, type Easing, type Keyframe, type MediaAspect } from './schema';
@@ -10,6 +10,15 @@ import type { CameraView } from './camera-path-data';
 export const FULL_FRAME: Box = { x: 0, y: 0, w: 1, h: 1 };
 const centerOf = (b: Box) => [b.x + b.w / 2, b.y + b.h / 2] as const;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+/** 카메라가 모델 상자 안인지 — evaluate의 점검(cameraPathProblem · viewProblem)과 같은 여유(CAMERA_PATH_CONFIG.insideGapMm) */
+export const insideBox = (p: readonly number[], b: Bounds) => { const g = CAMERA_PATH_CONFIG.insideGapMm; return p.every((x, k) => x > b.min[k]! - g && x < b.max[k]! + g); };
+
+/** 화면 안으로: 상자가 화면에 들어갈 크기면 가장자리 여백(2%) 안쪽으로 옮겨야 하는 만큼 (들어갈 크기가 아니면 0) */
+export function inwardNudge(b: Box): [number, number] {
+  const m = 0.02;
+  return [b.w <= 1 - 2 * m ? clamp(b.x, m, 1 - m - b.w) - b.x : 0, b.h <= 1 - 2 * m ? clamp(b.y, m, 1 - m - b.h) - b.y : 0];
+}
 
 /** 카메라 높이(도)를 바닥 높이 ~ 최대 사이로 (CAMERA_VIEW_CONFIG.height). 예전 프로젝트에 남은 바닥 밑 값(−8° 등)도 읽을 때 이 안으로 당긴다 */
 export const clampHeightDeg = (deg: number): number => clamp(deg, CAMERA_VIEW_CONFIG.height.min, CAMERA_VIEW_CONFIG.height.max);
@@ -55,9 +64,7 @@ export function viewPose(v: CameraView, fit: Bounds, aspect: MediaAspect, front:
     if (r.distance > d + 1e-6) break; // 경계구에 닿았다 (더 다가갈 수 없다)
   }
   // 화면 안으로 (들어갈 크기일 때만, 가장자리 여백 2%)
-  const m = 0.02; const b = r.box;
-  const nx = b.w <= 1 - 2 * m ? clamp(b.x, m, 1 - m - b.w) - b.x : 0;
-  const ny = b.h <= 1 - 2 * m ? clamp(b.y, m, 1 - m - b.h) - b.y : 0;
+  const [nx, ny] = inwardNudge(r.box);
   if (Math.abs(nx) > 1e-6 || Math.abs(ny) > 1e-6) { cx += nx; cy += ny; r = fitToBox(fit, dir, fov, aspect, { fill: 1, region: at(cx, cy), distance: r.distance }); }
   return r.pose;
 }
