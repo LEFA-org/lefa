@@ -1,21 +1,22 @@
 // Quick "Camera" (편집기 D10 · CAM01~07 데스크톱, CAMM01~04 폰): "Camera path"(D9)를 바꾼다. 카메라는 3D 프로그램처럼 미리보기를 직접 돌려서 정한다 (three.js OrbitControls와 같은 몸짓 — media-scene/camera-orbit) — 수치 · 슬라이더 · 안내문은 두지 않는다.
 //  - CameraPanel: Make it yours › Details 안. 컷 그림 줄 → "Cut 3 · Lorry · 3 s" → 시작 · 끝 시점 그림(Auto · Custom 배지) → Reset to auto · Open in Fine-tune (Needs a look · Keyframes일 때만 그 까닭 한 줄)
-//  - CameraEditor: 시점 편집 (오른쪽 칸 전체 — ‹ 뒤로 + Done, 폰은 미리보기 아래 시트). Start · End 탭 · (있으면) 디테일 확대 · Reset to auto
+//  - CameraDock: 시점 편집 (D15 옵션 C — 미리보기 바로 아래 도크 한 줄, 폰은 영상 밑 짧은 시트). Start view · End view 세그먼트(직접 정한 시점은 주황 점) · 아이콘 단추 셋(Reset to auto · Fit model · Open in Fine-tune) · Done · (있으면) 디테일 칩 · 한 번만 보이는 조작 안내
 //  - CameraStage: 미리보기 위 끌기 층 — 왼쪽 끌기 = 돌리기, 오른쪽 끌기 · Shift · Ctrl · Cmd + 끌기 = 옮기기, 휠 · 가운데 끌기 = 확대, 두 번 누르기 = 모델 맞추기. 손가락은 하나 = 돌리기, 둘 = 확대 · 옮기기. 화살표 · +/− · Home은 같은 일
 // 편집은 모두 자동 저장 (Set 단추 없음) — 한 몸짓(끌기 · 휠 · 키, 놓은 뒤 관성까지) = 되돌리기 한 단계. 미리보기 · 내보내기는 같은 evaluate()가 시점을 얹는다
-import { ArrowRight, ChevronLeft, ExternalLink, Info, Loader2, Lock, Maximize, Pencil, RotateCcw, Sparkles, TriangleAlert, Undo2, X } from 'lucide-react';
+import { ArrowRight, ExternalLink, Hand, Info, Loader2, Lock, Maximize, MousePointer2, Pencil, RotateCcw, Scan, ScanEye, Sparkles, TriangleAlert, Undo2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { Button, IconButton } from '@/ui';
+import { Button, IconButton, Tooltip } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
 import { renderSceneThumb } from '@/lib/media/thumbs';
 import { textFormatter } from '@/lib/media/text-format';
-import { CAMERA_ORBIT_CONFIG } from '@api/lib/media-direction-config';
+import { CAMERA_DOCK_CONFIG, CAMERA_ORBIT_CONFIG } from '@api/lib/media-direction-config';
 import {
-  NO_MOVE, aspectRatio, cameraCutState, cameraCuts, detailSlots, dampen, groupKey, keyMove, orbitAdd, orbitRested, orbitSum, orbitStart, orbitView, panMove, pickViewDetail, pinchMove, resetCameraPath, rotateMove, safeZoneRect,
+  NO_MOVE, aspectRatio, cameraCutState, cameraCuts, dampen, dockControls, dockHasChips, dockHeightPx, dockSlots, detailSlots, groupKey, keyMove, orbitAdd, orbitRested, orbitSum, orbitStart, orbitView, panMove, pickViewDetail, pinchMove, resetCameraPath, rotateMove, safeZoneRect,
   setCameraView, setSpotOn, sideAt, sortedScenes, useQuickCamera, viewSizeFor, wheelMove,
   type Bounds, type CameraCutState, type CameraViewSide, type ModelFacts, type OpResult, type OrbitBase, type OrbitPending, type OrbitState, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import type { QuickFile } from './QuickPreview';
+import type { CameraTip } from './camera-tip';
 import '@/styles/media-cameraview.css';
 
 /** 편집 중인 시점 (껍데기가 가진다) */
@@ -26,6 +27,25 @@ export type CameraApply = (op: (s: ProjectSnapshot) => OpResult, key?: string) =
 /** 디테일 이름 (없으면 디테일 칸 버튼과 같은 "Detail {n}") */
 const detailName = (t: T, d: { name: string | null; spot: number | null }) => d.name ?? (d.spot !== null ? t('Detail {n}', { n: d.spot + 1 }) : t('Detail spot'));
 const sideName = (t: T, side: CameraViewSide) => (side === 'start' ? t('Start view') : t('End view'));
+
+/** 정한 시점을 쓰지 못할 때 (Needs a look) 어느 디테일이 문제인지 — 이름 */
+const problemSpotName = (t: T, st: CameraCutState) => (st.errorSpot ? detailName(t, st.errorSpot) : st.end.detail ? detailName(t, st.end.detail) : st.start.detail ? detailName(t, st.start.detail) : t('Detail spot'));
+/** Needs a look의 까닭 한 문장 (Details › Camera와 도크가 같은 문장) — 문제가 없으면 null */
+function problemText(t: T, st: CameraCutState): string | null {
+  const err = st.state === 'error' ? st.problem : null; if (!err) return null;
+  const errView = st.errorSide; const spotName = problemSpotName(t, st);
+  // 한쪽 시점 탓이 아니면(두 시점 사이 움직임이 모델을 지나간다 · 화면 밖으로 나간다 — errorSide 없음) 그 말을 한다
+  return err === 'inside-model' && !errView ? t('Between your start and end views the camera passes through the model, so this cut uses Auto for now. Change one of the views, or press Reset to auto.')
+    : err === 'off-frame' && !errView ? t('Between your start and end views the model leaves the frame, so this cut uses Auto for now. Change one of the views, or press Reset to auto.')
+    : err === 'inside-model' ? t('At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.')
+    : err === 'off-frame' ? t('From here the model would leave the frame, so this cut uses Auto for now. Press Fit model to bring it back.')
+      // 디테일 칸은 모델 투어의 Tour 묶음 (템플릿 통합 B — 클로즈업 수를 줄이면 그 칸이 빠진다)
+      : err === 'spot-off' ? t('{name} isn’t a close-up right now, so this cut uses Auto for now. Add a close-up in Tour, or pick another detail.', { name: spotName })
+        : t('{name} isn’t in the tour anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName });
+}
+/** Fit model: 크기 · 옮김만 모델에 맞춘다 (방향은 그대로) — 끌기 층의 두 번 누르기 · Home과 도크 단추가 같은 일 */
+const fitView = (apply: CameraApply, target: CameraEditTarget, bounds: Bounds) =>
+  apply((x) => setCameraView(x, target.sceneId, target.side, { size: viewSizeFor(x, target.sceneId, target.side, 'fit', bounds), pan: [0, 0] }, bounds));
 
 // ── 그림 (thumbs renderSceneThumb — 내보내기와 같은 그리기): 컷 줄은 장면 줄과 같은 크기 · 같은 캐시, 시작 · 끝은 그 프레임 ──
 type ThumbReq = { key: string; sceneId: string; frame?: number; text?: boolean; width: number };
@@ -120,22 +140,14 @@ export function CameraPanel({ s, facts, bounds, loading, frame, files, apply, on
   const err = st.state === 'error' ? st.problem : null;
   // 고칠 쪽 · 꺼진 칸은 경로에서 (API cameraCutState errorSide · errorSpot — 예전 From = 시작, To = 끝)
   const errView = err ? st.errorSide : null;
-  const spotName = st.errorSpot ? detailName(t, st.errorSpot) : st.end.detail ? detailName(t, st.end.detail) : st.start.detail ? detailName(t, st.start.detail) : t('Detail spot');
+  const spotName = problemSpotName(t, st);
   const offSlot = err === 'spot-off' && st.errorSpot ? detailSlots(s).find((x) => x.chosen && !x.on && groupKey(x.chosen.targetIds) === st.errorSpot!.key) ?? null : null;
   const canFit = (err === 'inside-model' || err === 'off-frame') && !!errView;
 
   // 까닭을 말하는 것은 둘뿐: Fine-tune 키프레임이 이기는 컷, 정한 시점을 쓰지 못하는 컷 (그 컷은 Auto로 돈다). 나머지는 말하지 않는다
   let note: ReactNode = null;
   if (locked) note = <><Lock size={16} aria-hidden />{t('You edited this cut’s camera in Fine-tune, so Quick leaves it as it is.')}</>;
-  else if (err) note = <><TriangleAlert size={16} aria-hidden className="lf-mcv__warn" />{
-    // 한쪽 시점 탓이 아니면(두 시점 사이 움직임이 모델을 지나간다 · 화면 밖으로 나간다 — errorSide 없음) 그 말을 한다
-    err === 'inside-model' && !errView ? t('Between your start and end views the camera passes through the model, so this cut uses Auto for now. Change one of the views, or press Reset to auto.')
-      : err === 'off-frame' && !errView ? t('Between your start and end views the model leaves the frame, so this cut uses Auto for now. Change one of the views, or press Reset to auto.')
-      : err === 'inside-model' ? t('At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.')
-      : err === 'off-frame' ? t('From here the model would leave the frame, so this cut uses Auto for now. Press Fit model to bring it back.')
-        // 디테일 칸은 모델 투어의 Tour 묶음 (템플릿 통합 B — 클로즈업 수를 줄이면 그 칸이 빠진다)
-        : err === 'spot-off' ? t('{name} isn’t a close-up right now, so this cut uses Auto for now. Add a close-up in Tour, or pick another detail.', { name: spotName })
-          : t('{name} isn’t in the tour anymore, so this cut uses Auto for now. Pick another detail.', { name: spotName })}</>;
+  else if (err) note = <><TriangleAlert size={16} aria-hidden className="lf-mcv__warn" />{problemText(t, st)}</>;
 
   const viewCard = (side: CameraViewSide) => {
     const v = side === 'start' ? st.start : st.end;
@@ -211,23 +223,33 @@ function Badge({ t, state }: { t: T; state: BadgeState }) {
 const tagIcon = (tone: string) => (tone === 'error' ? <TriangleAlert size={14} aria-hidden /> : tone === 'set' ? <Pencil size={14} aria-hidden /> : tone === 'locked' ? <Lock size={14} aria-hidden /> : <Sparkles size={14} aria-hidden />);
 const tagText = (t: T, tone: string) => (tone === 'error' ? t.ctx('Needs a look', 'camera') : tone === 'set' ? t.ctx('Custom', 'camera') : tone === 'locked' ? t('Keyframes') : t('Auto'));
 
-// ── 시점 편집 (CAM02 · CAM03 · CAM05 오른쪽 칸, CAMM02 · CAMM03 폰 시트) ──
-// 카메라는 미리보기를 직접 돌려 정한다 — 이 칸에는 어느 시점인지(Start · End), 디테일로 바로 가기, 자동으로 되돌리기만 둔다. 각도 · 거리 같은 수치는 보이지 않는다
+// ── 시점 편집 도크 (D15 옵션 C — FT-CAM03 · FT-CAM05 · FT-CAM06, 폰 FT-CAMM01 · FT-CAMM02) ──
+// 카메라는 미리보기를 직접 돌려 정한다 — 도크에는 어느 시점인지(Start · End), 되돌리기 · 모델 맞추기 · 세부 편집, 디테일 칩, Done만 둔다. 각도 · 거리 같은 수치는 보이지 않는다.
+// 도크 높이는 편집을 여는 순간부터 닫을 때까지 같다 (CAMERA_DOCK_CONFIG — 안내 · 경고 · 칩이 나타나도 영상이 다시 줄지 않는다)
 
-type EditorProps = {
-  s: ProjectSnapshot; facts: ModelFacts | null; bounds: Bounds; files: Record<string, QuickFile>; target: CameraEditTarget;
+/** 도크 크기를 CSS에 (CAMERA_DOCK_CONFIG — TBD) */
+function dockVars(phone: boolean, reserve: number) {
+  const D = CAMERA_DOCK_CONFIG;
+  const v = phone
+    ? { gap: D.phone.extraGapPx, extra: D.phone.extraRowPx, controls: D.phone.segmentPx, pad: D.phone.padPx, barGap: D.phone.gapPx }
+    : { gap: D.desktop.gapPx, extra: D.desktop.extraRowPx, controls: D.desktop.controlsPx, pad: 0, barGap: D.desktop.gapPx };
+  return { '--cdock-h': `${reserve}px`, '--cdock-gap': `${v.gap}px`, '--cdock-extra': `${v.extra}px`, '--cdock-controls': `${v.controls}px`, '--cdock-pad': `${v.pad}px`, '--cdock-bar-gap': `${v.barGap}px` } as Record<string, string>;
+}
+
+type DockProps = {
+  s: ProjectSnapshot; facts: ModelFacts | null; bounds: Bounds; target: CameraEditTarget; tip: CameraTip;
   apply: CameraApply; onSide: (side: CameraViewSide) => void; onDone: () => void; onFineTune: (sceneId: string) => void; phone?: boolean;
 };
-export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, onDone, onFineTune, phone }: EditorProps) {
+export function CameraDock({ s, facts, bounds, target, tip, apply, onSide, onDone, onFineTune, phone }: DockProps) {
   const t = useT();
-  const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
   const st = cameraCutState(s, target.sceneId, bounds);
-  const reqs: ThumbReq[] = st ? (['start', 'end'] as const).map((side) => ({ key: `${side}:${st.sceneId}`, sceneId: st.sceneId, frame: sideFrame(st, side), width: 96 })) : [];
-  const thumbs = useThumbs(s, files, reqs, true);
-  // 열리면 제목으로 포커스 (화면 읽기가 "Camera" 편집 칸으로 옮겨 간 것을 알게), Esc = Done (열린 대화상자 · 팝오버 안의 Esc는 그쪽 것)
-  const title = useRef<HTMLHeadingElement>(null);
+  // 열리면 고른 시점으로 포커스 (화면 읽기가 도크로 옮겨 간 것을 알게), Esc = Done (열린 대화상자 · 팝오버 안의 Esc는 그쪽 것)
+  const root = useRef<HTMLDivElement>(null);
   const doneRef = useRef(onDone); doneRef.current = onDone;
-  useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    const el = root.current; const on = document.activeElement;
+    if (el && !(on && (el.contains(on) || on.closest('[data-testid="camera-drag"]')))) el.querySelector<HTMLElement>('[aria-pressed="true"][data-view]')?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -239,53 +261,59 @@ export function CameraEditor({ s, facts, bounds, files, target, apply, onSide, o
   if (!st) return null;
   const side = target.side; const v = side === 'start' ? st.start : st.end;
   const id = st.sceneId;
-  const fps = s.fps; const from = Math.round((st.startFrame / fps) * 10) / 10; const to = Math.round(((st.startFrame + st.durationFrames) / fps) * 10) / 10;
-  const slots = detailSlots(s).filter((x) => x.chosen && (x.on || groupKey(x.chosen.targetIds) === v.detail?.key));
-  const tab = (sd: CameraViewSide) => {
-    const url = thumbs[`${sd}:${id}`];
+  const c = dockControls(st, side);
+  const chips = dockSlots(s, v.detail);
+  const reserve = dockHeightPx(!!phone, dockHasChips(s, st));
+  const problem = problemText(t, st);
+  const iconSize = phone ? 20 : 18;
+  // 안내 줄(한 자리): 잠금 설명 → Needs a look → 한 번만 보이는 조작 안내 (같은 자리 — 바뀌어도 높이는 그대로)
+  const tipText = phone ? t('Drag to turn · Pinch to zoom · Two fingers to move') : t('Drag to turn · Scroll to zoom · Right-drag to move');
+  const slot = c.locked ? (
+    <p className="lf-cdock__note" data-testid="camera-note" data-kind="locked"><Lock size={16} aria-hidden /><span>{t('You edited this cut’s camera in Fine-tune, so Quick leaves it as it is.')}</span>
+      <Button size={phone ? 'lg' : 'md'} variant="ghost" onClick={() => apply((x) => useQuickCamera(x, id))} data-testid="camera-use-quick">{t('Use Quick camera')}</Button></p>
+  ) : problem ? (
+    <p className="lf-cdock__note" data-testid="camera-note" data-kind="problem" role="alert"><TriangleAlert size={16} aria-hidden className="lf-mcv__warn" /><span>{problem}</span></p>
+  ) : tip.on ? (
+    <p className="lf-cdock__note" data-testid="camera-tip" data-kind="tip">{phone ? <Hand size={16} aria-hidden /> : <MousePointer2 size={16} aria-hidden />}<span>{tipText}</span>
+      <IconButton variant="ghost" size={phone ? 'lg' : 'md'} className="lf-cdock__x" aria-label={t('Close')} icon={<X size={16} />} onClick={tip.dismiss} data-testid="camera-tip-close" /></p>
+  ) : null;
+  const seg = (sd: CameraViewSide) => {
+    const set = c.dots[sd]; const name = sideName(t, sd);
     return (
-      <button key={sd} type="button" role="tab" aria-selected={sd === side} className="lf-mcv-ed__tab" onClick={() => onSide(sd)} data-testid={`camera-tab-${sd}`} id={`${uid}-tab-${sd}`} aria-controls={`${uid}-panel`}>
-        {!phone && <span className="lf-mcv-ed__mini" style={{ aspectRatio: `${aspectRatio(s.aspect)}` }} aria-hidden>{url ? <img src={url} alt="" /> : null}</span>}
-        <b className="lf-clamp1">{sideName(t, sd)}</b>
+      <button key={sd} type="button" className="lf-cdock__seg" data-view={sd} aria-pressed={sd === side} disabled={!c.canPick} onClick={() => onSide(sd)} data-testid={`camera-tab-${sd}`}
+        aria-label={set ? `${name} · ${t.ctx('Custom', 'camera')}` : name}>
+        <span className="lf-clamp1">{name}</span>{set && <i className="lf-cdock__dot" aria-hidden />}
       </button>
     );
   };
+  const tool = (label: string, icon: ReactNode, onClick: () => void, o: { disabled?: boolean; testid: string; warn?: boolean }) => (
+    <Tooltip content={label}><span className="lf-cdock__tipwrap"><IconButton variant="ghost" size="lg" className="lf-cdock__icon" aria-label={label} icon={icon} disabled={o.disabled} onClick={onClick} data-testid={o.testid} data-warn={o.warn || undefined} /></span></Tooltip>
+  );
   return (
-    <div className="lf-mcv-ed" data-testid="camera-editor" data-side={side} data-phone={phone || undefined}>
-      {phone ? (
-        <div className="lf-mcv-ed__head">
-          <h2 className="lf-mcv-ed__title lf-clamp1" ref={title} tabIndex={-1}>{t('Cut {n} · {name} · {view}', { n: st.n, name: t(st.name), view: sideName(t, side) })}</h2>
-          <Button size="lg" variant="ghost" onClick={onDone} data-testid="camera-done">{t('Done')}</Button>
-        </div>
-      ) : (
-        <div className="lf-mcv-ed__head">
-          <IconButton variant="ghost" size="md" aria-label={t('Back to Make it yours')} icon={<ChevronLeft size={18} />} onClick={onDone} data-testid="camera-back" />
-          <span className="lf-stack" style={{ gap: 0, minWidth: 0, flex: 1 }}>
-            <h2 className="lf-mcv-ed__title" ref={title} tabIndex={-1}>{t('Camera')}</h2>
-            <span className="lf-caption lf-clamp1">{t('Cut {n} · {name} · {from} to {to} s', { n: st.n, name: t(st.name), from: from.toFixed(1), to: to.toFixed(1) })}</span>
-          </span>
-          <Button size="md" variant="secondary" onClick={onDone} data-testid="camera-done">{t('Done')}</Button>
-        </div>
-      )}
-      <div className="lf-mcv-ed__tabs" role="tablist" aria-label={t('View to edit')}>{tab('start')}{tab('end')}</div>
-      <div className="lf-mcv-ed__body" role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-tab-${side}`}>
-        {slots.length > 0 && (
-          <section className="lf-mcv-ed__sec" aria-labelledby={`${uid}-detail`}>
-            <span className="lf-mi-label" id={`${uid}-detail`}>{t('Zoom to a detail')}</span>
-            <div className="lf-mcv-chips" role="group" aria-labelledby={`${uid}-detail`}>
-              <button type="button" className="lf-mcv-chip" aria-pressed={!v.detail} onClick={() => apply((x) => pickViewDetail(x, id, side, null, facts, bounds))} data-detail="model">{t('Whole model')}</button>
-              {slots.map((x) => {
-                const k = groupKey(x.chosen!.targetIds);
-                return <button key={x.spot} type="button" className="lf-mcv-chip" aria-pressed={v.detail?.key === k} disabled={!facts} onClick={() => apply((y) => pickViewDetail(y, id, side, k, facts, bounds))} data-detail={k}>
-                  <span className="lf-clamp1">{x.chosen!.name ?? t('Detail {n}', { n: x.spot + 1 })}</span></button>;
-              })}
-            </div>
-          </section>
+    <div ref={root} className="lf-cdock" data-testid="camera-editor" data-side={side} data-phone={phone || undefined} role="group" aria-label={t('Camera')}
+      style={dockVars(!!phone, reserve)}>
+      <div className="lf-cdock__slots">
+        {slot ?? <span className="lf-cdock__empty" aria-hidden />}
+        {chips.length > 0 && (
+          <div className="lf-cdock__chips" role="group" aria-label={t('Zoom to a detail')}>
+            <ScanEye size={18} aria-hidden className="lf-cdock__chipicon" />
+            <button type="button" className="lf-mcv-chip" aria-pressed={!v.detail} disabled={!c.canPick} onClick={() => apply((x) => pickViewDetail(x, id, side, null, facts, bounds))} data-detail="model">{t('Whole model')}</button>
+            {chips.map((x) => {
+              const k = groupKey(x.chosen!.targetIds);
+              return <button key={x.spot} type="button" className="lf-mcv-chip" aria-pressed={v.detail?.key === k} disabled={!facts || !c.canPick} onClick={() => apply((y) => pickViewDetail(y, id, side, k, facts, bounds))} data-detail={k}>
+                <span className="lf-clamp1">{x.chosen!.name ?? t('Detail {n}', { n: x.spot + 1 })}</span></button>;
+            })}
+          </div>
         )}
       </div>
-      <div className="lf-mcv-ed__foot">
-        <Button size={phone ? 'lg' : 'md'} variant="ghost" leadingIcon={<RotateCcw size={14} />} disabled={!v.custom} onClick={() => apply((x) => setCameraView(x, id, side, null, bounds))} data-testid="camera-view-reset">{t('Reset to auto')}</Button>
-        <Button size={phone ? 'lg' : 'md'} variant="ghost" leadingIcon={<ExternalLink size={14} />} onClick={() => onFineTune(id)}>{t('Open in Fine-tune')}</Button>
+      <div className="lf-cdock__bar">
+        <div className="lf-cdock__segs" role="group" aria-label={t('View to edit')}>{seg('start')}{seg('end')}</div>
+        <div className="lf-cdock__tools">
+          {tool(t('Reset to auto'), <RotateCcw size={iconSize} />, () => apply((x) => setCameraView(x, id, side, null, bounds)), { disabled: !c.canReset, testid: 'camera-view-reset' })}
+          {tool(t('Fit model'), <Scan size={iconSize} />, () => fitView(apply, target, bounds), { disabled: !c.canFit, testid: 'camera-view-fit', warn: c.fitWarn })}
+          {tool(t('Open in Fine-tune'), <ExternalLink size={iconSize} />, () => onFineTune(id), { testid: 'camera-view-finetune' })}
+        </div>
+        <Button size="lg" variant="primary" className="lf-cdock__done" onClick={onDone} data-testid="camera-done">{t('Done')}</Button>
       </div>
     </div>
   );
@@ -298,6 +326,8 @@ type StageProps = {
   /** 지금 편집 중인 시점 (없으면 보기만 — 데스크톱은 끌면 편집 시작) */
   target: CameraEditTarget | null;
   apply: CameraApply; onEdit: (target: CameraEditTarget) => void; phone?: boolean;
+  /** 첫 끌기 · 스크롤 · 핀치 · 키 — 도크의 한 번만 보이는 조작 안내를 닫는다 */
+  onGesture?: () => void;
 };
 /** 마우스 왼쪽 = 돌리기, Shift · Ctrl · Cmd 또는 오른쪽 = 옮기기, 가운데 = 확대. 손가락 · 펜은 돌리기 (둘이면 확대 + 옮기기) */
 type DragMode = 'rotate' | 'pan' | 'zoom';
@@ -317,14 +347,14 @@ const OPEN_SLOP_PX = 4;
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, phone }: StageProps) {
+export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, phone, onGesture }: StageProps) {
   const t = useT();
   const helpId = useId().replace(/[^A-Za-z0-9-]/g, '') + '-keys';
   const layer = useRef<HTMLDivElement>(null);
   const burst = useRef<Burst | null>(null);
   // 프레임마다 도는 루프 · 휠 리스너 · 바깥 입력 리스너가 늘 지금 값을 읽게
-  const live = useRef({ s, bounds, apply, onEdit, target });
-  live.current = { s, bounds, apply, onEdit, target };
+  const live = useRef({ s, bounds, apply, onEdit, target, onGesture });
+  live.current = { s, bounds, apply, onEdit, target, onGesture };
   const wheelRef = useRef<(e: WheelEvent) => void>(() => undefined);
   const stopRef = useRef<(e: Event) => void>(() => undefined);
   // 휠은 화면 스크롤을 막아야 해서 passive가 아닌 리스너로 (React onWheel은 막지 못한다)
@@ -389,6 +419,7 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
     if (locked || (mouse && (target ? e.button > 2 : e.button !== 0))) return;
     const tg = target ?? { sceneId: st.sceneId, side: sideAt(st, frame) };
     const b = grab(tg); if (!b) return;
+    live.current.onGesture?.();
     const mode: DragMode = !mouse ? 'rotate' : e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey ? 'pan' : e.button === 1 ? 'zoom' : 'rotate';
     b.pending = NO_MOVE; // 붙잡으면 남은 관성은 멈춘다
     b.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, mode });
@@ -426,12 +457,12 @@ export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, 
     e.preventDefault();
     // 줄 · 쪽 단위(deltaMode 1 · 2)는 px로
     const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-    const b = grab(target); if (b) push(b, wheelMove(px, e.ctrlKey));
+    const b = grab(target); if (b) { live.current.onGesture?.(); push(b, wheelMove(px, e.ctrlKey)); }
   };
   const fit = () => {
     if (!target || locked) return;
     stop();
-    apply((x) => setCameraView(x, target.sceneId, target.side, { size: viewSizeFor(x, target.sceneId, target.side, 'fit', bounds), pan: [0, 0] }, bounds));
+    fitView(apply, target, bounds);
   };
   const keys = (e: RKeyboardEvent<HTMLDivElement>) => {
     if (!target || locked || e.ctrlKey || e.metaKey || e.altKey) return;

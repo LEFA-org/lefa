@@ -43,13 +43,15 @@ type Props = {
   cameraLayer?: ReactNode;
   /** 시점 편집 중: 이 자세로 그린다 (쓰지 못하는 시점이어도 — 화면에만, 내보내기는 evaluate 그대로) */
   cameraPose?: { sceneId: string; pose: CameraPose } | null;
+  /** Quick "Camera" 도크 (D15 옵션 C): 영상 바로 아래, 같은 칸 안. dockPx = 도크가 차지할 높이 (영상과 도크 사이 포함) — 영상 상자는 그만큼 뺀 자리에 맞춘다. 편집을 여는 순간부터 닫을 때까지 같은 값이어야 영상이 다시 줄지 않는다 */
+  dock?: ReactNode; dockPx?: number;
   /** 있으면 멈춰 있을 때 글자를 눌러 고르고 · 끌어 옮기고 · 지운다 (슬라이스 TM) */
   textEdit?: QuickTextEditProps;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, textEdit, cameraLayer, cameraPose }: Props) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, textEdit, cameraLayer, cameraPose, dock, dockPx }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -195,7 +197,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
 
   return (
     <div className="lf-mq-preview" data-compact={compact || undefined}>
-      <div className="lf-mq-preview__wrap" ref={wrap}>
+      <div className="lf-mq-preview__wrap" ref={wrap} data-dock={dock ? '' : undefined} style={dock && dockPx ? { paddingBottom: `calc(12px + ${dockPx}px)` } : undefined}>
         {banner && (
           <div className="lf-mq-zonebar" role="status" data-testid="safe-zone-warning">
             <TriangleAlert size={18} aria-hidden /><span>{banner} <span className="lf-mq-zonebar__guide" data-testid="safe-zone-guide">{t('Only a guide. You can leave text here.')}</span></span>
@@ -241,6 +243,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
           {modelState === 'error' && ev?.kind === 'model' && <div className="lf-mq-preview__cover" role="alert">{t('Couldn’t load the 3D model. Check your connection and try again.')}</div>}
           {modelState === 'none' && ev?.kind === 'model' && <div className="lf-mq-preview__cover">{t('The 3D model isn’t ready yet.')}</div>}
         </div>
+        {dock && <div className="lf-mq-preview__dock">{dock}</div>}
       </div>
       <div className="lf-mq-transport">
         <span className="lf-mq-transport__time"><b>{timecode(f, snapshot.fps)}</b> / {timecode(snapshot.durationFrames, snapshot.fps)}<span className="lf-mq-transport__frame"> · {t('frame {n}', { n: f })}</span></span>

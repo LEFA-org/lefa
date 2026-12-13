@@ -1,5 +1,5 @@
 // Media Lab Quick "Camera" (편집기 D10 · CAM01~07 · CAMM01~04, MEDIA_LAB_V2 — "Camera path" D9를 바꿨다): 내 작품(E2E Car) → Model Tour(옛 Hero Reveal) → Template 모드 › Details › Camera.
-// Auto(배지 · 컷 그림 줄 · 시작/끝 시점 그림 · 미리보기에는 이름표 없음) → 시작 시점 그림을 눌러 편집 칸(오른쪽 칸 전체) → 화살표로 방향(첫 프레임 카메라가 실제로 돈다) →
+// Auto(배지 · 컷 그림 줄 · 시작/끝 시점 그림 · 미리보기에는 이름표 없음) → 시작 시점 그림을 눌러 시점 도크(영상 밑) → 화살표로 방향(첫 프레임 카메라가 실제로 돈다) →
 // 미리보기 끌기 = 되돌리기 한 단계 → 휠 확대 → 끝 시점 · 디테일 확대(Done이면 시점 그림으로 포커스) → 디테일을 Tour에서 바꾸면 Needs a look(그 컷은 Auto) →
 // Reset to auto(카메라가 처음 그대로) → 편집 아닐 때 미리보기를 끌면 재생 위치 쪽 시점(뒤 절반 = 끝)으로 편집 시작, 글자 위를 끌면 글자가 움직인다 →
 // Open in Fine-tune에서 카메라 키프레임 → Template은 "Keyframes"(잠금) → Use Quick camera. axe(다크 · 라이트 쿠키), 폰 390px(Format 시트 → Edit camera, 44px · 가로 넘침 없음 · 한 손가락 돌리기),
@@ -101,11 +101,13 @@ export default {
     await axe(p, 'dark camera · auto');
     await shot(p, 'auto');
 
-    // 3. 시작 시점 그림 → 편집 칸 (CAM02): 오른쪽 칸 전체 · 끌기 층(편집 중 · 시작 시점) · 수치 · 칩 · 도구 줄 · 거리 눈금 · 슬라이더는 없다
+    // 3. 시작 시점 그림 → 시점 도크 (D15 옵션 C): 영상 밑 · 끌기 층(편집 중 · 시작 시점) · 수치 · 칩 · 도구 줄 · 거리 눈금 · 슬라이더는 없다
     await panel(p).getByTestId('camera-start').click();
     await editor(p).waitFor();
-    expect(await p.getByTestId('make-it-yours').getAttribute('aria-label') === 'Camera', 'the right column did not turn into the Camera editor');
-    expect(await editor(p).getByTestId('camera-tab-start').getAttribute('aria-selected') === 'true', 'the Start view tab is not selected');
+    // 오른쪽 칸은 그대로 Make it yours, 시점 편집은 영상 밑 도크 (D15 옵션 C — 자세한 것은 150-camera-dock)
+    expect(await p.getByTestId('make-it-yours').getAttribute('aria-label') === 'Make it yours', 'the right column changed while the camera editor is open');
+    expect(await p.locator('.lf-mq-preview__wrap').getByTestId('camera-editor').count() === 1, 'the camera dock is not under the preview');
+    expect(await editor(p).getByTestId('camera-tab-start').getAttribute('aria-pressed') === 'true', 'the Start view button is not pressed');
     await p.getByTestId('camera-drag').and(p.locator('[data-editing][data-side="start"]')).waitFor();
     expect(await p.getByTestId('camera-chips').count() === 0 && await p.getByTestId('camera-tools').count() === 0 && await p.getByTestId('camera-scale').count() === 0 && await editor(p).getByRole('slider').count() === 0, 'a camera chip, tool bar, distance scale or slider is back');
     // 화살표(한 번 5°)로 방향 30°: 첫 프레임 카메라가 정면 기준 그만큼 돈다 (자동 저장) — 이어서 누른 것은 되돌리기 한 단계

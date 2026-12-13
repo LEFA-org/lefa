@@ -244,6 +244,19 @@ export const CAMERA_ORBIT_CONFIG = {
   rest: { deg: 0.01, ln: 1e-4, pan: 1e-4 },
 } as const;
 
+/**
+ * Quick "Camera" 도크 (D15 옵션 C — media-scene/camera-dock.ts · quick/CameraView.tsx CameraDock): 미리보기 바로 아래 한 줄. 모두 TBD — 사람이 정하지 않은 임시값
+ * 도크 자리는 카메라 편집을 여는 순간부터 닫을 때까지 같게 비워 둔다 (안내 · 경고 · 디테일 칩이 나타나도 영상이 다시 줄지 않게)
+ */
+export const CAMERA_DOCK_CONFIG = {
+  /** 한 번만 보이는 조작 안내를 닫았는지 (이 브라우저의 localStorage에만 — 계정 데이터가 아니다) */
+  tipStorageKey: 'lefa.media.cameraTip',
+  /** 데스크톱: 시작/끝 세그먼트 · 아이콘 단추 줄 높이(px) · 줄 사이 · 안내/경고/칩 한 줄 높이 · 영상과 도크 사이 */
+  desktop: { controlsPx: 52, gapPx: 8, extraRowPx: 44, aboveGapPx: 12 },
+  /** 폰: 시작/끝 세그먼트 줄 · 아이콘 단추 줄 · 줄 사이 · 한 줄 높이 · 시트 위아래 안쪽 여백 */
+  phone: { segmentPx: 56, iconRowPx: 48, gapPx: 12, extraRowPx: 48, extraGapPx: 8, padPx: 16 },
+} as const;
+
 // 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값
 export const CHECK_CONFIG = {
   /** 문서 8장의 배점 (내부 제안 — 유저 테스트 전). 합 100. TBD */

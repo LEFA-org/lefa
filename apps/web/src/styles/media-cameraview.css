@@ -1,6 +1,6 @@
 /* Media Lab Quick "Camera" (편집기 D10 · CAM01~07 · CAMM01~04) — components/media/quick/CameraView.tsx.
    카메라는 미리보기를 직접 끌어 정한다 (도구 줄 · 거리 눈금 · 칩 · 안내문은 없다).
-   편집기 테마 값(--ed-*)이 있으면 그것, 없으면 Ultima 토큰. 폰(639px 아래)은 누르는 것 모두 44px 이상 */
+   편집기 테마 값(--ed-*)이 있으면 그것, 없으면 Ultima 토큰. 폰(639px 아래)은 누르는 것 모두 44px 이상. 시점 편집은 미리보기 아래 도크 (.lf-cdock) */
 
 /* ── Details › Camera */
 .lf-mcv { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--ed-line, var(--color-border-subtle)); min-width: 0; }
@@ -55,33 +55,54 @@
 .lf-mcv__warn { color: var(--color-feedback-warning); }
 .lf-mcv__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* ── 시점 편집 칸 (오른쪽 360 전체 — CAM02 · CAM03 · CAM05) */
-.lf-mi--camera { padding: 0; gap: 0; }
-.lf-mcv-ed { display: flex; flex-direction: column; min-height: 100%; }
-/* 머리(뒤로 · 제목 · Done)는 칸이 스크롤돼도 위에 남는다 */
-.lf-mcv-ed__head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--ed-line, var(--color-border-subtle));
-  position: sticky; top: 0; z-index: 2; background: var(--ed-panel, var(--color-bg-surface-1)); }
-.lf-mcv-ed__title:focus { outline: none; }
-.lf-mcv-ed__title:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
-.lf-mcv-ed__title { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; min-width: 0; }
-.lf-mcv-ed__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 16px 16px 0; }
-.lf-mcv-ed__tab { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 56px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--color-border-subtle);
-  background: var(--ed-raise, var(--color-bg-surface-1)); color: var(--color-text-secondary); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.lf-mcv-ed__tab b { color: var(--color-text-primary); font-weight: 500; }
-.lf-mcv-ed__tab[aria-selected="true"] { border: 2px solid var(--color-text-primary); }
-.lf-mcv-ed__tab:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
-.lf-mcv-ed__mini { flex: none; width: 32px; border-radius: 6px; overflow: hidden; background: var(--ed-line, var(--color-bg-surface-2)); }
-.lf-mcv-ed__mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lf-mcv-ed__body { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 16px; }
-.lf-mcv-ed__sec { display: flex; flex-direction: column; gap: 10px; }
-.lf-mcv-ed__foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--ed-line, var(--color-border-subtle)); position: sticky; bottom: 0; background: var(--ed-panel, var(--color-bg-surface-1)); }
-.lf-mcv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ── 시점 편집 도크 (D15 옵션 C — FT-CAM03 · FT-CAM05 · FT-CAM06, 폰 FT-CAMM01 · FT-CAMM02).
+   크기는 CAMERA_DOCK_CONFIG (TBD) → CameraDock이 --cdock-* 로 준다. 데스크톱은 영상 칸(.lf-mq-preview__wrap) 안 아래, 폰은 영상 밑 시트. 누르는 것은 모두 44px 이상 (폰 48px) */
+.lf-mq-preview__dock { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 1; }
+.lf-cdock { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--cdock-gap); height: var(--cdock-h); min-width: 0; box-sizing: border-box; }
+.lf-cdock__slots { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--cdock-gap); flex: 1; min-height: 0; }
+.lf-cdock__empty { flex: none; height: var(--cdock-extra); }
+.lf-cdock__note { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--cdock-extra); margin: 0; padding: 0 4px 0 12px; border-radius: 8px;
+  background: var(--ed-raise, var(--color-bg-surface-2)); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.lf-cdock__note[data-kind="tip"] { font-size: 14px; line-height: 20px; }
+.lf-cdock__note > svg { flex: none; }
+.lf-cdock__note > span { flex: 1; min-width: 0; }
+.lf-cdock__note[data-kind="locked"], .lf-cdock__note[data-kind="problem"] { padding-right: 12px; }
+.lf-cdock__note[data-kind="locked"] { padding-right: 4px; }
+.lf-cdock__chips { flex: none; display: flex; align-items: center; gap: 8px; height: var(--cdock-extra); overflow-x: auto; scrollbar-width: none; }
+.lf-cdock__chipicon { flex: none; margin: 0 4px; color: var(--color-text-secondary); }
+.lf-cdock .lf-mcv-chip { flex: none; height: var(--cdock-extra); background: var(--ed-raise, var(--color-bg-surface-2)); }
+.lf-cdock .lf-mcv-chip:focus-visible { outline-offset: -2px; }
 .lf-mcv-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border-subtle);
   background: none; color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
 .lf-mcv-chip[aria-pressed="true"] { border: 2px solid var(--color-text-primary); color: var(--color-text-primary); }
 .lf-mcv-chip[aria-pressed="true"]::before { content: '✓'; font-size: 12px; }
 .lf-mcv-chip:disabled { opacity: .6; cursor: default; }
 .lf-mcv-chip:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-cdock__bar { flex: none; display: flex; align-items: center; gap: 8px; }
+.lf-cdock__segs { display: flex; gap: 0; padding: 4px; border-radius: 12px; background: var(--ed-raise, var(--color-bg-surface-2)); height: var(--cdock-controls); box-sizing: border-box; }
+.lf-cdock__seg { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 108px; padding: 0 16px; border: 0; border-radius: 8px; background: none;
+  color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.lf-cdock__seg[aria-pressed="true"] { background: rgb(255 255 255 / .1); color: var(--color-text-primary); }
+.lf-cdock__seg:disabled { opacity: .5; cursor: default; }
+.lf-cdock__seg:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-cdock__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ed-accent, var(--lefa-red-400, #e5674f)); }
+.lf-cdock__tools { display: flex; gap: 4px; margin-left: auto; }
+.lf-cdock__tipwrap { display: inline-flex; }
+.lf-cdock .lf-cdock__icon.ult-icon-button { --_s: calc(var(--cdock-controls) - 8px); border-radius: 8px; border: 1px solid var(--ed-line, var(--color-border-subtle)); background: var(--ed-raise, var(--color-bg-surface-2)); color: var(--color-text-primary); }
+.lf-cdock .lf-cdock__icon.ult-icon-button[data-warn] { border-color: var(--color-feedback-warning); color: var(--color-feedback-warning); }
+.lf-cdock .lf-cdock__x.ult-icon-button { --_s: var(--cdock-extra); border-radius: 8px; margin: 0; flex: none; }
+.lf-cdock .lf-cdock__done.ult-button { min-width: 72px; height: calc(var(--cdock-controls) - 8px); padding: 0 16px; border-radius: 8px; }
+
+/* 폰: 영상 밑 짧은 시트 (미리보기는 그만큼 뺀 높이) */
+.lf-cdock[data-phone] { margin: auto -16px 0; padding: var(--cdock-pad) 16px calc(var(--cdock-pad) + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; background: var(--ed-panel, var(--color-bg-surface-1)); border-top: 1px solid var(--ed-line, var(--color-border-subtle)); }
+.lf-cdock[data-phone] .lf-cdock__note { font-size: 12px; line-height: 16px; padding-left: 8px; }
+.lf-cdock[data-phone] .lf-cdock__note[data-kind="tip"] { font-size: 12px; line-height: 16px; }
+.lf-cdock[data-phone] .lf-cdock__bar { flex-wrap: wrap; gap: var(--cdock-bar-gap) 8px; }
+.lf-cdock[data-phone] .lf-cdock__segs { width: 100%; }
+.lf-cdock[data-phone] .lf-cdock__seg { flex: 1; min-width: 0; }
+.lf-cdock[data-phone] .lf-cdock__tools { margin-left: 0; }
+.lf-cdock[data-phone] .lf-cdock__done.ult-button { margin-left: auto; min-width: 80px; }
+
 /* ── 미리보기 위: 끌기 층 (보기 · 편집 모두 같은 요소). 편집 중에는 화면 스크롤과 다투지 않게 touch-action: none, 키보드 포커스를 받는다 */
 .lf-mcv-stage__hit { position: absolute; inset: 0; cursor: grab; touch-action: auto; }
 .lf-mcv-stage__hit:active { cursor: grabbing; }
@@ -95,21 +116,18 @@
 .lf-mcv-pill[data-tone="warn"] { border-color: var(--color-feedback-warning, #f5b83d); }
 .lf-mcv-pill[data-tone="warn"] svg { color: var(--color-feedback-warning, #f5b83d); }
 
-/* ── 폰 "Edit camera" (CAMM02 · CAMM03) */
+/* ── 폰 "Edit camera" (CAMM01 · CAMM02): 위 바 · 미리보기 · 아래 시트 한 화면. 시트는 제 높이(--cdock-h)를 가지고, 미리보기가 나머지를 채운다 */
 .lf-mcv-phonebar { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 0; }
 .lf-mcv-phonebar h2 { flex: 1; margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
-.lf-mcv-phone .lf-mcv-ed { border-radius: 16px 16px 0 0; background: var(--ed-panel, var(--color-bg-surface-1)); border-top: 1px solid var(--ed-line, var(--color-border-subtle)); }
-.lf-mcv-phone .lf-mcv-ed__head { justify-content: space-between; }
-.lf-mcv-phone .lf-mcv-ed__tabs { padding: 12px 16px 0; }
-.lf-mcv-phone .lf-mcv-ed__tab { justify-content: center; text-align: center; min-height: 48px; }
-.lf-mcv-phone .lf-mq-preview[data-compact] .lf-mq-preview__wrap { height: min(48vh, 420px); }
+.lf-mq-phone.lf-ed5-phone.lf-mcv-phone { flex: 1 1 0; min-height: 0; padding-bottom: 0; overflow: auto; }
+.lf-mq-phone.lf-mcv-phone .lf-ed5-preview, .lf-mq-phone.lf-mcv-phone .lf-ed5-preview .lf-mq-preview[data-compact] { flex: 1 1 0; min-height: 200px; }
+.lf-mq-phone.lf-mcv-phone .lf-ed5-preview .lf-mq-preview[data-compact] .lf-mq-preview__wrap { flex: 1 1 0; height: auto; min-height: 0; }
 
 @media (max-width: 639px) {
   .lf-mcv__cut { min-width: 44px; max-width: 52px; }
   .lf-mcv__shot { max-height: none; }
   .lf-mcv__corner { width: 44px; height: 44px; }
-  .lf-mcv__actions .ult-button, .lf-mcv-ed__foot .ult-button { min-height: 44px; }
+  .lf-mcv__actions .ult-button { min-height: 44px; }
   .lf-mcv-chip { min-height: 44px; }
 }
 
-.lf-mcv-phone .lf-mcv-ed__foot { position: static; }

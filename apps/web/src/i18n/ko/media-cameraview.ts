@@ -24,9 +24,6 @@ export const mediaCameraView: Catalog = {
   'Open in Fine-tune': '세부 편집에서 열기',
   'Use Quick camera': '간편 카메라 쓰기',
   // 시점 편집
-  'Cut {n} · {name} · {view}': '컷 {n} · {name} · {view}',
-  'Back to Make it yours': '나만의 영상으로 돌아가기',
-  'Cut {n} · {name} · {from} to {to} s': '컷 {n} · {name} · {from}~{to}초',
   'View to edit': '고칠 시점',
   'Zoom to a detail': '디테일 확대',
   // 미리보기

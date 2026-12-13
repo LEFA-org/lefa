@@ -16,6 +16,7 @@ import { useEditor } from '@/components/media/editor/useEditor';
 import { useTimelineUi } from '@/components/media/editor/timeline-actions';
 import type { PreviewHandle, QuickFile } from '@/components/media/quick/QuickPreview';
 import type { CameraEditTarget } from '@/components/media/quick/CameraView';
+import { useCameraTip } from '@/components/media/quick/camera-tip';
 import { useStylePick } from '@/components/media/StylePicker';
 import type { Loaded } from '@/lib/api';
 import { sendMediaEvent } from '@/lib/events';
@@ -270,6 +271,8 @@ export function useShell(d: ShellData) {
   /** 편집 칸을 닫은 뒤 포커스를 돌려줄 시점 그림 (Details › Camera가 돌려주고 지운다) */
   const [camFocus, setCamFocus] = useState<CameraEditTarget | null>(null);
   const camRef = useRef(camEdit); camRef.current = camEdit;
+  /** 도크의 한 번만 보이는 조작 안내 (끌기 층의 첫 몸짓이나 ×로 닫는다) */
+  const camTip = useCameraTip();
   const openCamera = useCallback((target: CameraEditTarget | null) => {
     const back = !target && camRef.current ? camRef.current : null;
     setCamFocus(back);
@@ -327,7 +330,7 @@ export function useShell(d: ShellData) {
     suggested, style,
     exportOpen, exportHref, openExport, closeExport, sameScreen,
     tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, rawDispatch, dispatch, panelDispatch, panelProps,
-    camEdit, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
+    camEdit, camTip, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
   };
 }
 export type Shell = ReturnType<typeof useShell>;
