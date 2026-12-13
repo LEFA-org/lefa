@@ -76,6 +76,10 @@ export function fitBoxToText(box: Box, d: Dim, rotationDeg: number, ext: TextExt
   for (let i = 0; i < 14; i++) { const m = (a + b) / 2; const r = keep(m); if (r && within(r.box)) { best = r; a = m; } else b = m; }
   return best;
 }
+/** 옮기거나 키운 뒤의 글자 상자: 그려진 글자가 미리보기 안에 남게 밀고, 저장한 상자가 안전영역(range)을 넘으면 글자 자리를 지키며 좁힌다 (Quick · Fine-tune 공통) */
+export function settleText(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | null, extAt: (b: Box) => TextExtent | null, marginPx: number, range: { x0: number; x1: number }): Box {
+  return fitBoxToText(shiftInside(box, d, rotationDeg, ext), d, rotationDeg, ext, extAt, marginPx, range).box;
+}
 /** 그려진 글자(돌렸으면 돌린 채)가 미리보기 안에 들도록 상자를 민다 */
 export function shiftInside(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | null): Box {
   const s = insideShift(hugBox(box, d, rotationDeg, ext), d, rotationDeg);
