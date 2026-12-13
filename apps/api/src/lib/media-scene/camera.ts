@@ -188,10 +188,10 @@ export type CameraFraming = {
   azimuthDeg?: number; region?: Box | null; fitBounds?: Bounds | null; shadow?: ShadowLight | null; reference?: Box | null;
   /** 턴테이블(options.turntable)의 방위각 범위 (도 — 영상 전체에서 이어진 장면들이 도는 처음 ~ 끝, evaluate cameraFraming): 거리는 이 범위에서 방위각만의 함수로 정한다 (turntableDistance) */
   turntable?: { fromDeg: number; toDeg: number } | null;
-  /** 조립 컷의 따라가기 (build-follow.ts): 키프레임을 둘 장면 안 프레임, 그 프레임에 맞출 윤곽(지금까지 놓인 부품), 턴테이블 거리에 곱할 비율 (≤ 1) */
+  /** 조립 컷의 따라가기 (build-follow.ts): 키프레임을 둘 장면 안 프레임, 그 프레임의 바라보는 점(지금까지 놓인 부품의 윤곽 가운데를 시간으로 번지게 한 것), 턴테이블 거리에 곱할 비율 (≤ 1) */
   build?: BuildFollow | null;
 };
-export type BuildFollow = { frames: number[]; hulls: Bounds[]; zoom: number[] };
+export type BuildFollow = { frames: number[]; targets: Vec3[]; zoom: number[] };
 /** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
 export type ShadowLight = { azDeg: number; elDeg: number };
 
@@ -476,7 +476,7 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   // 조립 컷: 키프레임마다 그 때까지 놓인 부품의 윤곽을 가운데에 맞추고, 거리는 턴테이블 거리 × 비율 (frames는 간격이 고르고 처음 · 끝을 포함한다)
   if (steady && framing.build && last > 0) {
     const B = framing.build;
-    return B.frames.map((f, i) => { const s = path(f / last); return kf(f, fitToBox(B.hulls[i]!, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: steady(s.az) * B.zoom[i]!, shadow: framing.shadow }).pose, 'linear'); });
+    return B.frames.map((f, i) => { const s = path(f / last); const t = B.targets[i]!; return kf(f, { position: add(t, scale(dirFrom(s.az, s.el), steady(s.az) * B.zoom[i]!)), target: [...t], fov: s.fov }, 'linear'); });
   }
   if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
   // 도는 경로: 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)

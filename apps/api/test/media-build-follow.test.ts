@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { applyStyle } from '../src/lib/media-scene/style';
 import { setLength } from '../src/lib/media-quick';
-import { buildSampleFrames, limitRate } from '../src/lib/media-scene/build-follow';
+import { blur, buildSampleFrames, dilate, limitRate, smooth } from '../src/lib/media-scene/build-follow';
 import { contentBounds, silhouettePad } from '../src/lib/media-scene/camera';
 import {
   MEDIA_ASPECTS, buildProjectFromTemplate, cameraFraming, evaluate, modelInfoOf, projectBox, sortedScenes, validateSnapshot, withSilhouette,
@@ -65,6 +65,30 @@ describe('limitRate', () => {
   });
 });
 
+describe('blur · smooth · dilate', () => {
+  const t = Array.from({ length: 80 }, (_, k) => k * 0.1);
+  it('never leaves the range of its input, keeps a constant, and spreads a step over the width', () => {
+    const step = t.map((x) => (x < 4 ? 0.6 : 1)); const z = smooth(t, step, 0.5);
+    for (const v of z) { expect(v).toBeGreaterThanOrEqual(0.6 - 1e-12); expect(v).toBeLessThanOrEqual(1 + 1e-12); }
+    for (const v of smooth(t, t.map(() => 0.8), 0.5)) expect(v).toBeCloseTo(0.8, 12);
+    // 한 걸음이 앞 · 뒤 2 × half초(여기서 ±1초) 안에서만 번진다
+    expect(z[t.findIndex((x) => x >= 2.9)]!).toBeCloseTo(0.6, 9); expect(z[t.findIndex((x) => x >= 5.1)]!).toBeCloseTo(1, 9);
+    expect(blur(t, step, 0)).toEqual(step);
+  });
+  it('is continuous in slope: a rate-limited hinge no longer jumps in speed from one frame to the next', () => {
+    const hinge = t.map((x) => Math.min(1, 0.6 + 0.2 * Math.max(0, x - 3))); // 기울기가 0 → 0.2/초로 한 번에 바뀐다
+    const slope = (v: number[]) => v.slice(1).map((x, i) => (x - v[i]!) / 0.1);
+    const jump = (v: number[]) => Math.max(...slope(v).slice(1).map((x, i) => Math.abs(x - slope(v)[i]!)));
+    expect(jump(hinge)).toBeGreaterThan(0.15); expect(jump(smooth(t, hinge, 0.35))).toBeLessThan(0.05);
+  });
+  it('a dilated then smoothed curve is never below the original (so the camera is never closer than the parts need)', () => {
+    for (const raw of [t.map((x) => 0.6 + 0.4 * Math.abs(Math.sin(x * 1.7))), t.map((x) => (Math.floor(x * 3) % 7 === 0 ? 1 : 0.6)), t.map((x) => (x > 5 ? 1 : 0.6))]) {
+      const R = 0.7; const z = smooth(t, dilate(t, raw, R), R / 2);
+      z.forEach((v, k) => { expect(v).toBeGreaterThanOrEqual(raw[k]! - 1e-12); expect(v).toBeLessThanOrEqual(1 + 1e-12); });
+    }
+  });
+});
+
 describe('buildSampleFrames', () => {
   it('starts at 0, ends on the last frame, and keeps the spacing within the sample step', () => {
     const step = Math.round(C.sampleSeconds * 30);
@@ -106,6 +130,30 @@ describe.each([['9:16'], ['16:9']] as [MediaAspect][])('assembly preview %s: the
       const size = (o: { w: number; h: number }) => Math.max(o.w, o.h);
       expect(size(now)).toBeGreaterThanOrEqual(size(was) - 1e-9);
       if (GROWING.has(name)) expect(size(now)).toBeGreaterThan(size(was) * 1.3);
+    });
+  }
+});
+
+/** 프레임마다의 거리(로그) · 모델 위의 고정점이 화면에서 차지하는 자리 — 컷 2 · 3 · 4를 지나며 속도가 바뀌는 크기(3차 차분)를 잰다 */
+function lurch(s: ProjectSnapshot, model: ModelInfo) {
+  const scenes = buildScenes(s); const f0 = scenes[0]!.startFrame, f1 = scenes.at(-1)!.startFrame + scenes.at(-1)!.durationFrames - 1;
+  const c: Vec3 = [(model.bounds.min[0] + model.bounds.max[0]) / 2, (model.bounds.min[1] + model.bounds.max[1]) / 2, (model.bounds.min[2] + model.bounds.max[2]) / 2];
+  const pts: Vec3[] = [c, [c[0], model.bounds.min[1], c[2]], [c[0], model.bounds.max[1], c[2]]];
+  const series: number[][] = [[], [], [], [], [], [], []];
+  for (let f = f0; f <= f1; f++) {
+    const cam = evaluate(s, f, ctx(model))!.camera!; series[0]!.push(Math.log(Math.hypot(...[0, 1, 2].map((k) => cam.position[k]! - cam.target[k]!))));
+    pts.forEach((p, i) => { const b = projectBox(cam, { min: p, max: p }, s.aspect)!; series[1 + 2 * i]!.push(b.x); series[2 + 2 * i]!.push(b.y); });
+  }
+  const jerk = (v: number[]) => Math.max(...v.slice(3).map((_, i) => Math.abs(v[i + 3]! - 3 * v[i + 2]! + 3 * v[i + 1]! - v[i]!)));
+  return { dist: jerk(series[0]!), screen: Math.max(...series.slice(1).map(jerk)) };
+}
+
+describe.each([['9:16'], ['16:9']] as [MediaAspect][])('assembly preview %s: the camera does not lurch while it follows', (aspect) => {
+  for (const [name, model] of MODELS) {
+    it(`${name}: the speed of the distance and of a fixed point on the screen changes gently at every frame of the build cuts (also across the cuts between them)`, () => {
+      const { dist: d, screen: sc } = lurch(build(model, aspect), model);
+      // 이전(키프레임 0.35초마다 직선 보간, 비율 · 바라보는 점이 뚝뚝): 거리 0.39 ~ 0.88%, 화면의 고정점 0.7 ~ 12.4‰ (화면 한 변의 천분율, 프레임³). 지금은 0.03 ~ 0.23%, 0.3 ~ 3.7‰
+      expect(d, `${name} ${aspect}: distance`).toBeLessThan(0.003); expect(sc, `${name} ${aspect}: fixed point on screen`).toBeLessThan(0.0045);
     });
   }
 });

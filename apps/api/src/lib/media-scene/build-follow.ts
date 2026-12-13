@@ -4,10 +4,13 @@
 //    아래 끝은 minDistanceRatio. 놓인 부품은 늘어나기만 하므로 키프레임은 한 칸 뒤의 부품을 맞춘다 — 사이 프레임의 부품은 앞 · 뒤 키프레임이 모두 담는다.
 //  · 비율이 변하는 빠르기는 maxChangePerSecond까지 (앞 · 뒤로 번져 미리 물러난다): z[k] = max over j of raw[j] · e^(−변화율 · |t[k] − t[j]|). 놓이는 단계가 한꺼번에 불어도 카메라가 튀지 않고, 부품은 늘 화면 안이다 (z ≥ raw).
 //  · 컷 사이는 같은 곡선이라 이어진다. 글자 있는 컷(완성 · 엔딩)은 따라가지 않는다 — 놓인 부품이 모델 전체가 되면 비율이 1이라 그대로 이어진다.
+//  · 매끄럽게: 키프레임은 0.1초마다, 비율 z와 바라보는 점 target을 시간으로 번지게 해 속도가 키프레임마다 뚝뚝 바뀌지 않는다 (부품이 한꺼번에 놓여도 · 비율이 오르다 멈춰도 속도가 이어진다).
+//    target은 삼각 평균 두 번 (smoothSeconds), 그 번진 자리에서 놓인 부품이 화면 안에 드는지 다시 재 모자라면 필요한 비율을 올린다.
+//    z는 변화율을 제한한 뒤 zoomSmoothSeconds만큼 앞 · 뒤로 펼치고(dilate) 같은 폭으로 번지게 한다 — 번진 값은 펼친 값 이상이라 늘 z ≥ 필요한 비율이다.
 // 평가 · 키프레임 굳히기 · 뷰포트가 모두 camera framing의 build를 읽는다 (evaluate cameraFraming) — 미리보기와 내보내기가 같다
 import { DIRECTION_CONFIG } from '../media-direction-config';
-import { DEFAULT_CAMERA_OPTIONS, sortedScenes, type Bounds, type ProjectSnapshot, type Scene } from './schema';
-import { contentBounds, fitToBox, silhouettePad, viewDir, type BuildFollow, type CameraFraming } from './camera';
+import { DEFAULT_CAMERA_OPTIONS, sortedScenes, type Bounds, type ProjectSnapshot, type Box, type Scene, type Vec3 } from './schema';
+import { add, contentBounds, fitToBox, projectBox, scale, silhouettePad, viewDir, type BuildFollow, type CameraFraming } from './camera';
 import { safeZoneRect } from './text';
 import { chained } from './turntable';
 
@@ -44,6 +47,28 @@ export function limitRate(seconds: readonly number[], raw: readonly number[], pe
   return z;
 }
 
+/** 시간으로 번지게 하는 삼각 평균 (반폭 half초, 가장자리는 있는 곳만 평균한다). 값들의 볼록 결합이라 가장 작은 값 아래로도 가장 큰 값 위로도 가지 않는다 */
+export function blur(seconds: readonly number[], values: readonly number[], half: number): number[] {
+  if (!(half > 0)) return [...values];
+  return values.map((_, k) => {
+    let sum = 0, w = 0;
+    for (let j = k; j >= 0; j--) { const d = Math.abs(seconds[j]! - seconds[k]!); if (d >= half) break; const x = 1 - d / half; sum += x * values[j]!; w += x; }
+    for (let j = k + 1; j < values.length; j++) { const d = Math.abs(seconds[j]! - seconds[k]!); if (d >= half) break; const x = 1 - d / half; sum += x * values[j]!; w += x; }
+    return sum / w;
+  });
+}
+/** 두 번 번지게 한 것 (삼각 두 번 = 곡선이 이어지고 기울기도 이어진다): 한 점의 값은 앞 · 뒤 2 × half초 안의 값에서만 온다 */
+export const smooth = (seconds: readonly number[], values: readonly number[], half: number) => blur(seconds, blur(seconds, values, half), half);
+/** 앞 · 뒤 radius초 안의 가장 큰 값 */
+export function dilate(seconds: readonly number[], values: readonly number[], radius: number): number[] {
+  return values.map((_, k) => {
+    let m = values[k]!;
+    for (let j = k - 1; j >= 0 && seconds[k]! - seconds[j]! <= radius; j--) m = Math.max(m, values[j]!);
+    for (let j = k + 1; j < values.length && seconds[j]! - seconds[k]! <= radius; j++) m = Math.max(m, values[j]!);
+    return m;
+  });
+}
+
 /** 조립 컷마다의 따라가기 (장면 id → build). 조립 컷이 없으면 빈 지도 */
 export function buildFollow(snapshot: ProjectSnapshot, input: BuildFollowInput): Map<string, BuildFollow> {
   const out = new Map<string, BuildFollow>();
@@ -53,29 +78,58 @@ export function buildFollow(snapshot: ProjectSnapshot, input: BuildFollowInput):
   const pad = silhouettePad(input.bounds, input.instances);
   // 모델이 다 놓인 윤곽 — 비율의 기준 (같은 방법으로 잰 윤곽끼리 견주니 다 놓이면 비율이 정확히 1이다)
   const whole = contentBounds(input.instances, pad, input.bounds)!;
-  type Sample = { scene: Scene; frame: number; seconds: number; hull: Bounds | null; raw: number };
-  const samples: Sample[] = [];
-  for (const sc of scenes) {
-    const o = { ...DEFAULT_CAMERA_OPTIONS, ...sc.cameraTrack.options };
-    const f = input.framing(sc);
-    const R = f.region ?? safeZoneRect(snapshot.aspect); const S = f.reference ?? safeZoneRect(snapshot.aspect);
-    const fill = o.fill ?? DIRECTION_CONFIG.fill.target; const last = Math.max(1, sc.durationFrames - 1);
-    const frames = buildSampleFrames(sc.durationFrames, snapshot.fps);
-    frames.forEach((lf, i) => {
-      // 한 칸 뒤까지 놓인 부품 (놓인 부품은 늘어나기만 한다)
-      const hull = contentBounds(input.placed(sc, frames[i + 1] ?? lf), pad, input.bounds);
-      const dir = viewDir((f.azimuthDeg ?? 35) + o.turnDeg * (lf / last), o.elevationDeg);
-      const fit = (b: Bounds) => fitToBox(b, dir, o.fov, snapshot.aspect, { fill, region: R, reference: S }).distance;
-      const ratio = hull ? fit(hull) / fit(whole) : 0;
-      samples.push({ scene: sc, frame: lf, seconds: (sc.startFrame + lf) / snapshot.fps, hull, raw: Math.min(1, Math.max(C.minDistanceRatio, ratio)) });
-    });
-  }
-  const zoom = limitRate(samples.map((s) => s.seconds), samples.map((s) => s.raw), C.maxChangePerSecond);
-  for (const sc of scenes) {
-    const idx = samples.map((s, i) => (s.scene === sc ? i : -1)).filter((i) => i >= 0);
+  type Sample = { scene: Scene; frame: number; seconds: number; raw: number; target: Vec3 };
+  // 이어진 조립 컷끼리 한 줄로 번지게 한다 (사이에 다른 컷이 끼면 따로)
+  const runs: Scene[][] = [];
+  for (const sc of scenes) { const run = runs.at(-1); const prev = run?.at(-1); if (run && prev && prev.startFrame + prev.durationFrames === sc.startFrame) run.push(sc); else runs.push([sc]); }
+  const half = C.smoothSeconds / 2;
+  for (const run of runs) {
+    const samples: Sample[] = [];
+    const dirs: Vec3[] = []; const hulls: Bounds[] = []; const fits: number[] = []; const fovs: number[] = []; const areas: Box[] = [];
     // 놓인 부품이 아직 없는 처음 키프레임은 처음으로 놓인 부품의 윤곽을 따라간다
-    const firstHull = idx.map((i) => samples[i]!.hull).find((h): h is Bounds => !!h) ?? input.bounds;
-    out.set(sc.id, { frames: idx.map((i) => samples[i]!.frame), hulls: idx.map((i) => samples[i]!.hull ?? firstHull), zoom: idx.map((i) => zoom[i]!) });
+    const placedHull = (sc: Scene, frames: number[], i: number) => contentBounds(input.placed(sc, frames[i + 1] ?? frames[i]!), pad, input.bounds);
+    const firstHull = run.flatMap((sc) => { const fr = buildSampleFrames(sc.durationFrames, snapshot.fps); return fr.map((_, i) => placedHull(sc, fr, i)); }).find((h): h is Bounds => !!h) ?? input.bounds;
+    for (const sc of run) {
+      const o = { ...DEFAULT_CAMERA_OPTIONS, ...sc.cameraTrack.options };
+      const f = input.framing(sc);
+      const R = f.region ?? safeZoneRect(snapshot.aspect); const S = f.reference ?? safeZoneRect(snapshot.aspect);
+      const fill = o.fill ?? DIRECTION_CONFIG.fill.target; const last = Math.max(1, sc.durationFrames - 1);
+      const cap = Math.max(fill, DIRECTION_CONFIG.fill.regionMax);
+      const frames = buildSampleFrames(sc.durationFrames, snapshot.fps);
+      frames.forEach((lf, i) => {
+        // 한 칸 뒤까지 놓인 부품 (놓인 부품은 늘어나기만 한다)
+        const hull = placedHull(sc, frames, i);
+        const dir = viewDir((f.azimuthDeg ?? 35) + o.turnDeg * (lf / last), o.elevationDeg);
+        const fit = (b: Bounds, shadow?: CameraFraming['shadow']) => fitToBox(b, dir, o.fov, snapshot.aspect, { fill, region: R, reference: S, shadow });
+        const wholeFit = fit(whole).distance; const h = hull ?? firstHull;
+        const ratio = hull ? fit(hull).distance / wholeFit : 0;
+        samples.push({ scene: sc, frame: lf, seconds: (sc.startFrame + lf) / snapshot.fps, raw: Math.min(1, Math.max(C.minDistanceRatio, ratio)), target: fit(h, f.shadow).pose.target });
+        dirs.push(dir); hulls.push(h); fits.push(wholeFit); fovs.push(o.fov);
+        areas.push({ x: R.x + (R.w * (1 - cap)) / 2, y: R.y + (R.h * (1 - cap)) / 2, w: R.w * cap, h: R.h * cap });
+      });
+    }
+    const sec = samples.map((s) => s.seconds);
+    // 바라보는 점: 시간으로 번지게 (놓이는 부품이 늘 때마다 윤곽 가운데가 옮겨 가는 것을 부드럽게)
+    const target = [0, 1, 2].map((a) => smooth(sec, samples.map((s) => s.target[a]!), half));
+    const tgt = (k: number): Vec3 => [target[0]![k]!, target[1]![k]!, target[2]![k]!];
+    // 번진 자리에서 놓인 부품이 자리(region의 채움 상한) 안에 드는 가장 가까운 거리 비율: 모자라면 비율을 올린다
+    const fitsAt = (k: number, r: number) => {
+      const T = tgt(k); const pos = add(T, scale(dirs[k]!, fits[k]! * r)); const A = areas[k]!;
+      const b = projectBox({ position: pos, target: T, fov: fovs[k]! }, hulls[k]!, snapshot.aspect);
+      return !!b && b.x >= A.x - 1e-9 && b.y >= A.y - 1e-9 && b.x + b.w <= A.x + A.w + 1e-9 && b.y + b.h <= A.y + A.h + 1e-9;
+    };
+    const need = samples.map((s, k) => {
+      if (fitsAt(k, s.raw)) return s.raw;
+      if (!fitsAt(k, 1)) return 1;
+      let lo = s.raw, hi = 1; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (fitsAt(k, m)) hi = m; else lo = m; }
+      return hi;
+    });
+    // 비율: 필요한 만큼 → 변화율 제한 → smoothSeconds만큼 앞 · 뒤로 펼친 뒤 같은 폭으로 번지게 (번진 값 ≥ 펼친 값 ≥ 필요한 값)
+    const zoom = smooth(sec, dilate(sec, limitRate(sec, need, C.maxChangePerSecond), C.zoomSmoothSeconds), C.zoomSmoothSeconds / 2);
+    for (const sc of run) {
+      const idx = samples.map((s, i) => (s.scene === sc ? i : -1)).filter((i) => i >= 0);
+      out.set(sc.id, { frames: idx.map((i) => samples[i]!.frame), targets: idx.map(tgt), zoom: idx.map((i) => Math.min(1, zoom[i]!)) });
+    }
   }
   return out;
 }
