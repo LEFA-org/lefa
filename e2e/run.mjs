@@ -102,6 +102,8 @@ ORDER.push('144-model-tour'); Object.assign(NEEDS, { '144-model-tour': ['03-sign
 ORDER.push('146-media-timeline'); Object.assign(NEEDS, { '146-media-timeline': ['03-signup', '10-upload-publish'] });
 // Media Lab Fine-tune 글자 모양 · 움직임 · 글자 카드 (슬라이스 C): Looks · 글꼴 · 미리보기 = 내보낸 프레임 · In/Out/Loop · 글자 카드 · 휴대폰 시트
 ORDER.push('147-media-text-style'); Object.assign(NEEDS, { '147-media-text-style': ['03-signup', '10-upload-publish'] });
+// Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (손잡이 · 크기 · 회전 · 붙기 · 툴바 · 키보드 · 폰)
+ORDER.push('148-media-direct'); Object.assign(NEEDS, { '148-media-direct': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

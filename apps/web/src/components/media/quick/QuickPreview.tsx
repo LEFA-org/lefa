@@ -223,7 +223,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
           {credit && <span className="lf-mq-preview__credit" data-dark={creditDark || undefined} data-testid="credit-line" style={{ left: `${z.x * 100}%`, bottom: `${(1 - z.y - z.h) * 100}%`, width: `${z.w * 100}%`, fontSize: `calc(${MEDIA_CONFIG.sample.creditBand.sizePx / 10.8} * 1cqmin)` }}>{credit}</span>}
           {ev?.overlays.filter((o) => o.kind !== 'text' && o.box).map((o) => (
             <span key={o.clipId} className="lf-mw1b-qel" data-shape={o.kind === 'shape' ? o.shape ?? 'rect' : undefined} aria-hidden
-              style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity }}>
+              style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity, ...(o.rotationDeg ? { transform: `rotate(${o.rotationDeg}deg)` } : {}) }}>
               {o.kind === 'image' && o.assetId && files[o.assetId]?.url && <img src={files[o.assetId]!.url!} alt="" />}
             </span>
           ))}
@@ -234,7 +234,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
           <ul className="lf-mq-preview__texts" aria-label={t('Text in the video')}>
             {ev?.overlays.filter((o) => o.kind === 'text' && o.box && o.text).map((o) => (
               <li key={o.clipId} style={{
-                left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity,
+                left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity, ...(o.rotationDeg ? { transform: `rotate(${o.rotationDeg}deg)` } : {}),
                 color: o.textStyle?.color, fontWeight: o.textStyle?.weight, textAlign: o.textStyle?.align, fontSize: `calc(${(o.textStyle?.size ?? 40) / 10.8} * 1cqmin)`,
               }}><PreviewText ov={o} box={box} /></li>
             ))}

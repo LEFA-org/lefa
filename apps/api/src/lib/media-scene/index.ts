@@ -35,3 +35,4 @@ export * from './thumb-frames';
 export * from './text-anim';
 export * from './text-look';
 export * from './text-cards';
+export * from './selection-geometry';

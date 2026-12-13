@@ -12,7 +12,8 @@ import { useT, type T } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import type { LoadedModel } from '@/lib/media/model';
-import { PreviewText, TextHandles, type PreviewEdit } from './TextLayer';
+import { PreviewText, type PreviewEdit } from './TextLayer';
+import { SelectionLayer } from './SelectionLayer';
 import { LabelLeaders } from './LabelLeaders';
 import '@/styles/media-w3h.css';
 import { usePreviewAudio } from './usePreviewAudio';
@@ -35,16 +36,19 @@ type Props = {
   onModelFailed?: () => void;
   /** 재생 중이면 소리를 낸다 (MLE05) */
   playing?: boolean;
-  /** 있으면 글자 상자를 끌어 옮긴다 (MLE04) */
+  /** 있으면 뷰포트 도구와 함께 글자 · 요소를 눌러 고르고 끌어 편집한다 (MLE04 · 슬라이스 B) */
   edit?: PreviewEdit;
+  /** 뷰포트 도구 없이 선택 층만 (폰 — 손잡이 + 아래 툴바는 편집기 껍데기가 그린다) */
+  direct?: PreviewEdit;
 };
 
-export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid, maxHeightVh, onModel, onModelFailed, playing = false, edit }: Props) {
+export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid, maxHeightVh, onModel, onModelFailed, playing = false, edit, direct }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
   const [model, setModel] = useState<{ loaded: LoadedModel; info: ModelInfo; names: Map<string, string> } | null>(null);
   const loaded = useRef<LoadedModel | null>(null);
+  const blank = useRef<{ x: number; y: number } | null>(null);
   const [state, setState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
   const [pct, setPct] = useState(0);
   const revisionId = project.model?.state === 'ready' ? project.model.revisionId : null;
@@ -115,7 +119,13 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
 
   const body = (
     <div className="lf-mle-preview" ref={wrap}>
-      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}>
+      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}
+        onPointerDown={(e) => { blank.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={(e) => {
+          // 빈 곳을 누르면(끌지 않았으면) 고른 글자 · 요소 대신 장면을 고른다 (슬라이스 B — 카메라 끌기는 그대로)
+          const b = blank.current; blank.current = null; const pick = edit ?? direct;
+          if (b && pick && pick.selection?.kind === 'clip' && Math.hypot(e.clientX - b.x, e.clientY - b.y) < 4) pick.select({ kind: 'scene', id: fs.sceneId });
+        }}>
         <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
           {fs.kind === 'media' && <PreviewMedia media={media} asset={mediaUrl ? project.assets.find((a) => a.id === media?.assetId) ?? null : null} playing={playing} fps={snapshot.fps} />}
           <div ref={host} className="lf-mle-preview__gl" hidden={fs.kind !== 'model'} />
@@ -127,6 +137,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         {fs.overlays.map((ov) => (
           <div key={ov.clipId} className="lf-mle-preview__overlay" data-kind={ov.kind} style={{
             left: pctOf(ov.box?.x ?? 0), top: pctOf(ov.box?.y ?? 0), width: pctOf(ov.box?.w ?? 1), height: pctOf(ov.box?.h ?? 1), opacity: ov.opacity,
+            ...(ov.rotationDeg ? { transform: `rotate(${ov.rotationDeg}deg)`, transformOrigin: '50% 50%' } : {}),
             ...(ov.kind === 'text' && ov.textStyle ? { color: ov.textStyle.color, fontSize: ov.textStyle.size * scale, fontWeight: ov.textStyle.weight, textAlign: ov.textStyle.align } : {}),
             ...(ov.kind === 'shape' ? { background: 'currentColor', borderRadius: ov.shape === 'ellipse' ? '50%' : 0 } : {}),
           }}>
@@ -137,7 +148,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         {credit && <span className="lf-mq-preview__credit" data-dark={BACKGROUNDS[fs.environment.background].dark || undefined} data-testid="credit-line" style={{ left: pctOf(z.x), bottom: pctOf(1 - z.y - z.h), width: pctOf(z.w), fontSize: MEDIA_CONFIG.sample.creditBand.sizePx * scale }}>{credit}</span>}
         {safeZone && <div className="lf-mle-preview__safe" aria-hidden style={{ left: pctOf(z.x), top: pctOf(z.y), width: pctOf(z.w), height: pctOf(z.h) }} />}
       </div>
-      {edit && <TextHandles snapshot={snapshot} overlays={fs.overlays} box={box} edit={edit} />}
+      {(edit ?? direct) && <SelectionLayer snapshot={snapshot} overlays={fs.overlays} box={box} frame={fs.frame} edit={(edit ?? direct)!} {...(direct && !edit ? { compact: true, dock: true } : {})} />}
       {sound.loading && <span className="lf-mle-txt-sound" role="status">{t('Loading the music…')}</span>}
       {edit && <ViewportBadge vp={vp} fps={snapshot.fps} />}
     </div>

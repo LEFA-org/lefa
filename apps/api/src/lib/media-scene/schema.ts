@@ -218,6 +218,8 @@ export type Clip = {
    * in(out)이 없으면 그 길이의 Fade가 In(Out)이다 — 예전 프로젝트의 페이드가 그대로 나온다. in(out)이 있으면 그 슬롯의 페이드 길이는 무시한다 (./text-anim)
    */
   textAnim?: TextAnim;
+  /** 글자 · 요소를 시계 방향으로 돌린 각도 (도, 상자 가운데 기준 — 슬라이스 B, 선택 필드 · 판 그대로). 없으면 0. 불러올 때 -180..180으로 정규화한다 (migrateSnapshot) */
+  rotationDeg?: number;
   box: Box | null;
   /** v2: 다른 비율에서 따로 둔 자리 (없으면 box에서 다시 놓는다). 프로젝트 비율 자신은 들어가지 않는다 */
   boxes?: AspectBoxes;
@@ -510,6 +512,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
   if (x.moved !== undefined) c.bool(`${p}.moved`, x.moved);
+  if (x.rotationDeg !== undefined) c.num(`${p}.rotationDeg`, x.rotationDeg, { min: -180, max: 180 });
   if (x.autoBoxes !== undefined && c.arr(`${p}.autoBoxes`, x.autoBoxes)) x.autoBoxes.forEach((a, i) => c.oneOf(`${p}.autoBoxes[${i}]`, a, MEDIA_ASPECTS));
 }
 
@@ -523,8 +526,29 @@ function checkClip(c: Checker, p: string, x: unknown) {
 export function migrateSnapshot(x: unknown): unknown {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
   const o = x as Obj;
-  if (o.schemaVersion === 1) return { ...o, schemaVersion: 2 };
-  return x;
+  const v2 = o.schemaVersion === 1 ? { ...o, schemaVersion: 2 } : o;
+  return normalizeRotations(v2) as unknown;
+}
+
+/** 각도를 -180 < d ≤ 180으로 (180과 -180은 같은 각도) */
+export const normalizeDeg = (d: number): number => { const m = ((d % 360) + 360) % 360; return m > 180 ? m - 360 : m; };
+/** 클립의 rotationDeg를 정규화한다: 숫자가 아니거나 유한하지 않으면 버리고, 범위 밖이면 -180..180으로, 0은 지운다 (없는 것과 같다). 바꿀 것이 없으면 같은 객체 */
+function normalizeRotations(o: Obj): Obj {
+  if (!Array.isArray(o.tracks)) return o;
+  let changed = false;
+  const tracks = o.tracks.map((t) => {
+    if (!t || typeof t !== 'object' || !Array.isArray((t as Obj).clips)) return t;
+    let tc = false;
+    const clips = ((t as Obj).clips as unknown[]).map((c) => {
+      if (!c || typeof c !== 'object' || !('rotationDeg' in (c as Obj))) return c;
+      const { rotationDeg: r, ...rest } = c as Obj;
+      const n = typeof r === 'number' && Number.isFinite(r) ? normalizeDeg(r) : null;
+      if (n !== null && n === r && n !== 0) return c;
+      tc = true; return n === null || n === 0 ? rest : { ...rest, rotationDeg: n };
+    });
+    if (!tc) return t; changed = true; return { ...(t as Obj), clips };
+  });
+  return changed ? { ...o, tracks } : o;
 }
 
 /** 모양 · 범위 · 규칙을 모두 본다 (저장 전 · 불러온 뒤). 예전 판(SCENE_SCHEMA_VERSIONS)도 받아 지금 판으로 올린 것을 돌려준다 — ok면 그 snapshot을 쓴다 */

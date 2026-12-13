@@ -92,3 +92,12 @@ export function cssColor(hex: string, alpha = 1): string {
   const a = (m[4] ? parseInt(m[4], 16) / 255 : 1) * Math.max(0, Math.min(1, alpha));
   return `rgba(${parseInt(m[1]!, 16)}, ${parseInt(m[2]!, 16)}, ${parseInt(m[3]!, 16)}, ${Number(a.toFixed(4))})`;
 }
+
+/**
+ * 그림자 거리를 캔버스용으로: 캔버스의 shadowOffset은 현재 변환(회전 · 크기)을 따르지 않지만 CSS text-shadow는 글자와 함께 돌고 커진다.
+ * 그래서 (dx, dy)를 돌린 각도(도, 시계 방향 — 요소 회전 + 움직임 회전)만큼 돌리고 크기 배율을 곱한다 (출력 px)
+ */
+export function shadowOffset(dx: number, dy: number, rotationDeg: number, scale = 1): { x: number; y: number } {
+  const a = (rotationDeg * Math.PI) / 180; const cos = Math.cos(a), sin = Math.sin(a);
+  return { x: (dx * cos - dy * sin) * scale, y: (dx * sin + dy * cos) * scale };
+}

@@ -12,6 +12,8 @@ import {
   secondsToFrames, type AddElement, type Clip, type ElementPosition, type MediaAspect, type Track,
 } from '@api/lib/media-scene';
 import { aspectBoxOf, hasAspectBox } from '@api/lib/media-scene/reflow';
+import { DIRECT_CONFIG } from '@api/lib/media-direct-config';
+import { NumberField } from './fields';
 import type { EditorPanelProps } from './panels';
 import '@/styles/media-w1b.css';
 
@@ -71,7 +73,7 @@ function ElementRow({ s, track, clip: c, name, url, selected, sceneSpan, dispatc
   const box = (a === s.aspect ? c.box : aspectBoxOf(s, c.id, a)) ?? elementBox(a, 'top-right');
   const size = elementSizeOf(a, box); const pos = elementPositionOf(a, box);
   const outside = elementOutsideSafeZone(a, box);
-  const patch = (p: Partial<Pick<Clip, 'box' | 'opacity' | 'fadeInFrames' | 'fadeOutFrames'>>, key?: string) =>
+  const patch = (p: Partial<Pick<Clip, 'box' | 'opacity' | 'fadeInFrames' | 'fadeOutFrames' | 'rotationDeg'>>, key?: string) =>
     dispatch({ type: 'update-clip-in', clipId: c.id, aspect: a, patch: p, ...(key ? { coalesceKey: key } : {}) });
   const fadeSel = (k: 'fadeInFrames' | 'fadeOutFrames', label: string) => (
     <div className="lf-mle-scn-row"><label htmlFor={id(k)}>{label}</label>
@@ -103,6 +105,12 @@ function ElementRow({ s, track, clip: c, name, url, selected, sceneSpan, dispatc
       {a !== s.aspect && hasAspectBox(c, a) && (
         <div><Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => dispatch({ type: 'set-aspect-box', clipId: c.id, aspect: a, box: null })} data-testid="element-reset-shape">{t('Reset for this shape')}</Button></div>
       )}
+      <div className="lf-mle-scn-row"><label htmlFor={id('rot')}>{t('Rotation')}</label>
+        <span className="lf-row" style={{ gap: 6 }}>
+          <NumberField id={id('rot')} value={c.rotationDeg ?? 0} min={DIRECT_CONFIG.rotation.min} max={DIRECT_CONFIG.rotation.max} unit="°" testId="element-rotation" onCommit={(n) => { patch({ rotationDeg: n === 0 ? undefined : n }, `el-rot:${c.id}`); }} />
+          <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} disabled={!c.rotationDeg} onClick={() => patch({ rotationDeg: undefined })} data-testid="element-rotation-reset">{t('Reset')}</Button>
+        </span>
+      </div>
       <div className="lf-mle-scn-row"><label htmlFor={id('op')}>{t('Opacity')}</label>
         <input id={id('op')} type="range" min={0} max={100} step={5} value={Math.round(c.opacity * 100)} aria-valuetext={`${Math.round(c.opacity * 100)}%`}
           onChange={(e) => patch({ opacity: Number(e.currentTarget.value) / 100 }, `el-op:${c.id}`)} data-testid="element-opacity" />
