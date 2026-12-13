@@ -21,7 +21,7 @@ export function turntableOptions(span: TurntableSpan, totalFrames: number, fps: 
 }
 
 /** 턴테이블로 이어진 장면인지: 표시가 있고, 키프레임으로 굳히지 않았고, 사람이 카메라 경로를 얹지 않은 orbit */
-const chained = (sc: Scene) => sc.kind === 'model' && sc.cameraTrack.preset === 'orbit' && !!sc.cameraTrack.options.turntable && !sc.cameraTrack.keyframes.length && !sc.cameraTrack.options.path;
+export const chained = (sc: Scene) => sc.kind === 'model' && sc.cameraTrack.preset === 'orbit' && !!sc.cameraTrack.options.turntable && !sc.cameraTrack.keyframes.length && !sc.cameraTrack.options.path;
 
 /**
  * 스타일 · 길이를 바꾼 뒤 이어진 값을 다시 맞춘다: 초당 각도를 from → to로 바꾸고, 턴테이블 장면의 turnDeg = 초당 각도 × (장면 길이 − 1프레임),

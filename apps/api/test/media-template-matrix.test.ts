@@ -13,7 +13,7 @@ import {
   safeZoneRect, sceneCameraKeys, sceneTextBoxes, secondsToFrames, sortedScenes, textModelOverlaps, travelMm, validateSnapshot, viewDir,
   type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type PastTemplateSlug, type ProjectSnapshot, type TourOptions, type Vec3,
 } from '../src/lib/media-scene';
-import { gridModel } from './media-scene-fixture';
+import { gridModel, placedHull } from './media-scene-fixture';
 
 const FPS = 30;
 const MEDIA_SIZE = MEDIA_CONFIG.image.size;
@@ -89,7 +89,10 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
       if (!finite({ c: fs.camera, m: fs.media, i: fs.model?.instances, o: fs.overlays.map((o) => o.box) })) { out.push(`${tag}: not a number`); break; }
       if (!fs.camera) continue;
       if (inside(fs.camera.position, b)) { out.push(`${tag}: camera inside the model`); break; }
-      if (!boxInView(fs.camera, target, s.aspect, fs.camera.near).inView) { out.push(`${tag}: ${focus ? 'detail' : 'model'} cut off at ${i}`); break; }
+      // 조립 컷(턴테이블 · build-step)은 지금까지 놓인 부품에 맞춘다 (build-follow) — 모델 전체가 아니라 그 부품이 화면 안이다
+      const placed = k.model ? placedHull(s, sc, Math.round((i / 5) * (sc.durationFrames - 1)), k.model) : null;
+      if (placed === 'nothing') continue;
+      if (!boxInView(fs.camera, placed ?? target, s.aspect, fs.camera.near).inView) { out.push(`${tag}: ${focus ? 'detail' : 'model'} cut off at ${i}`); break; }
     }
   }
   if (k.hasModel) for (const o of textModelOverlaps(s, b)) out.push(`text ${o.clipId} over the model in ${o.sceneId}`);
