@@ -1,10 +1,11 @@
 // Quick "Camera" 고치기 · 읽기 (편집기 D10 · CAM01~07 · CAMM01~04): 컷마다 시작 · 끝 시점(Auto · Custom)을 읽고, 바꾸고, 되돌린다. 순수 —
 // 화면은 결과를 edit 한 번(되돌리기 한 단계 — 끌기는 같은 key로 한 단계)으로 넣는다 (자동 저장). 평가(키프레임)는 evaluate steeredScene → ./camera-view
-import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
+import { CAMERA_VIEW_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
 import { cameraAt, clipPlanes, fitToBox, viewDir } from './camera';
+import { orbitStateOf, type OrbitBase, type OrbitState } from './camera-orbit';
 import { pathOf, spotStatus, steerTrack, type CameraPathProblem } from './camera-path';
 import type { CameraPath, CameraView } from './camera-path-data';
-import { clampHeightDeg, fillFrameSize, occupancy, readView, viewPose } from './camera-view';
+import { clampHeightDeg, fillFrameSize, insideBox, occupancy, readView, viewPose } from './camera-view';
 import { heroAzimuth, normalizeYaw } from './direction';
 import { detailSlots, focusOptions, groupKey, type ModelFacts } from './director';
 import { cameraFraming, sceneCameraKeys, steeredScene, viewFit, type FrameState } from './evaluate';
@@ -80,6 +81,18 @@ export function viewNow(s: ProjectSnapshot, sceneId: string, side: CameraViewSid
 }
 
 /**
+ * 시점을 직접 조작(끌기 · 휠 · 키 — camera-orbit)하기 시작할 때 한 번 읽는 것: 몸짓 동안 바뀌지 않는 값(base)과 지금 시점에서 출발하는 카메라 자리.
+ * 사람이 정한 시점이 없으면 Auto가 실제로 쓰는 자세에서 출발한다 (viewNow)
+ */
+export function orbitStart(s: ProjectSnapshot, sceneId: string, side: CameraViewSide, bounds: Bounds): { base: OrbitBase; state: OrbitState } | null {
+  const sc = sceneOf(s, sceneId); if (!sc) return null;
+  const v = viewNow(s, sceneId, side, bounds); if (!v) return null;
+  const c = context(s, sc, bounds);
+  const base: OrbitBase = { fit: viewFit(v, bounds), whole: bounds, aspect: s.aspect, front: frontOf(s), fov: c.fov, region: c.region };
+  return { base, state: orbitStateOf(base, v) };
+}
+
+/**
  * 편집 중 미리보기에 씌울 자세: 멈춰 있고 재생 헤드가 바로 그 시점의 프레임(컷 처음 · 끝)일 때만 — 재생 중이거나 다른 프레임 · 다른 컷이면 null (evaluate 그대로).
  * 쓰지 못하는 시점(Needs a look)이어도 편집하는 동안 그 자세가 보이게 하는 것이 목적이다 (CAM05)
  */
@@ -137,9 +150,6 @@ export function cameraCutState(s: ProjectSnapshot, sceneId: string, bounds: Boun
   const fix = problem && path ? problemSide(s, sc, path, problem, bounds) : { side: null, spot: null };
   return { sceneId, n, name: sc.name, startFrame: sc.startFrame, durationFrames: sc.durationFrames, state, problem, start, end, small: !start.detail && start.fillW < H && start.fillH < H, outsideSafe: start.outsideSafe || end.outsideSafe, errorSide: fix.side, errorSpot: fix.spot };
 }
-
-/** 카메라가 모델 상자 안인지 — evaluate의 점검(cameraPathProblem · viewProblem)과 같은 여유(CAMERA_PATH_CONFIG.insideGapMm) */
-const insideBox = (p: readonly number[], b: Bounds) => { const g = CAMERA_PATH_CONFIG.insideGapMm; return p.every((x, k) => x > b.min[k]! - g && x < b.max[k]! + g); };
 
 /**
  * 문제를 만든 쪽과 (디테일 칸 문제면) 그 칸.
