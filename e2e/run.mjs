@@ -104,6 +104,8 @@ ORDER.push('146-media-timeline'); Object.assign(NEEDS, { '146-media-timeline': [
 ORDER.push('147-media-text-style'); Object.assign(NEEDS, { '147-media-text-style': ['03-signup', '10-upload-publish'] });
 // Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (손잡이 · 크기 · 회전 · 붙기 · 툴바 · 키보드 · 폰)
 ORDER.push('148-media-direct'); Object.assign(NEEDS, { '148-media-direct': ['03-signup', '10-upload-publish'] });
+// Media Lab 부드러운 재생: 조립 미리보기 · 설명서 홍보의 카메라는 컷을 넘어 하나의 턴테이블 (일정한 각속도 · 같은 고도)
+ORDER.push('150-smooth-motion'); Object.assign(NEEDS, { '150-smooth-motion': ['03-signup', '10-upload-publish'] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

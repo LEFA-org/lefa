@@ -17,6 +17,7 @@ import {
 import { SLOT_STYLE, endingFrames, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { safeZoneRect } from './text';
+import { rechainTurntable, turntableSpeedOf } from './turntable';
 import { lineHeightFrac, refitMovedBoxes } from './text-edit';
 
 export { STYLE_SLUGS, type StyleSlug };
@@ -185,6 +186,9 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
     }
     return { ...sc, environment: { background, lighting }, cameraTrack, transition };
   });
+  // 턴테이블 장면 (조립 미리보기 · 설명서 홍보): 장면마다 각도를 스타일 배수로 곱하면 길이가 다른 장면 사이에서 이어진 회전이 끊긴다 — 초당 각도를 바꾸고 이어서 다시 맞춘다
+  const spin = turntableSpeedOf(s.scenes, s.fps);
+  const scenesTurned = !spin ? scenes : rechainTurntable(scenes, s.fps, { from: spin, to: (spin * next.camera.orbit) / cur.camera.orbit });
 
   // 3. 글자: 템플릿 · 지금 스타일이 둔 그대로인 글자만 크기 · 굵기 · 자리를 새 스타일 것으로. 글자색은 시작하는 장면의 배경에 맞춘다 (템플릿 흰색 · 검정만)
   const bgAt = (frame: number) => (sortedScenes(scenes).find((sc) => frame < sc.startFrame + sc.durationFrames) ?? sortedScenes(scenes).at(-1)!).environment.background;
@@ -227,7 +231,7 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });
 
-  return { ok: true, snapshot: fitEndingLink({ ...timed, scenes, tracks, direction: withStyle(s.direction, slug) }) };
+  return { ok: true, snapshot: fitEndingLink({ ...timed, scenes: scenesTurned, tracks, direction: withStyle(s.direction, slug) }) };
 }
 /** direction에 스타일을 넣거나 뺀다. 빼서 아무것도 남지 않으면(정면도 고르지 않음) direction을 지운다 — 스타일을 고르기 전과 같게 */
 function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): ProjectDirection | undefined {
