@@ -42,6 +42,57 @@ export function hitBox(p: Pt, box: Box, d: Dim, rotationDeg = 0, pad = 0): boole
   return Math.abs(q.x - cx) <= w / 2 + pad && Math.abs(q.y - cy) <= h / 2 + pad;
 }
 
+/**
+ * 글자가 상자 안에 실제로 그려진 자리 (상자 왼쪽 위에서 잰 px, 돌리기 전): 왼쪽 정렬 글자는 상자(보통 화면 폭의 93%)보다 훨씬 좁다.
+ * 선택 상자 · 누르는 자리는 이 자리에 맞춘다 (hugBox) — 그러지 않으면 글자를 오른쪽으로 옮길 때 상자만 미리보기 밖으로 나가 잘린다. 데이터(Clip.box)는 그대로 — 줄바꿈 폭이다
+ */
+export type TextExtent = { x: number; y: number; w: number; h: number };
+/** 글자 자리 가운데가 상자 가운데에서 떨어진 만큼 (px, 돌리기 전) */
+const hugOffset = (box: Box, d: Dim, ext: TextExtent): Pt => { const { w, h } = boxPx(box, d); return { x: ext.x + ext.w / 2 - w / 2, y: ext.y + ext.h / 2 - h / 2 }; };
+/** 글자 자리에 맞춘 선택 상자 (같은 돌린 각도로 자기 가운데를 기준으로 돈다 — 손잡이 · 누르는 자리 · 붙기가 그대로 쓴다). ext가 없으면(글자가 아니거나 비었으면) 상자 그대로 */
+export function hugBox(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | null): Box {
+  if (!ext) return box;
+  const { cx, cy } = boxPx(box, d); const o = hugOffset(box, d, ext); const c = rotatePoint({ x: cx + o.x, y: cy + o.y }, { x: cx, y: cy }, rotationDeg);
+  return boxFromPx(c.x, c.y, ext.w, ext.h, d);
+}
+/**
+ * 줄바꿈 폭(저장하는 상자)이 가로 범위 range(px, 보통 안전영역)를 넘어가면, 그려진 글자는 그 자리에 둔 채 범위 안으로 좁힌다 — 선택 상자는 글자에 맞는데 품질 점검 · 안전영역 · 내보내기 전 확인은
+ * 저장한 상자로 판단하므로, 넓은 빈 상자만 밖으로 나가 "안전영역 밖"으로 잡히고 고침이 글자를 되돌리지 않게. 범위 안이면 상자는 그대로다 (스타일을 바꾼 뒤 줄바꿈이 달라지지 않게 — 필요할 때만 좁힌다).
+ * 글자가 범위 밖이면 범위를 글자 + marginPx까지 넓혀 본다. 가장 긴 줄 + marginPx가 하한이라 줄바꿈은 바뀌지 않는다 (좁히기 전 줄은 모두 새 폭에 들고, 들어가지 않던 낱말은 더 좁아도 들어가지 않는다).
+ * 정렬이 가운데 · 오른쪽이어도 글자 자리를 지키며 상자를 옮겨 맞춘다. 돌린 상자는 좁히지 않는다. extAt = 그 상자에서 글자가 그려진 자리를 다시 잰다. 세로는 건드리지 않는다 (줄 수 = 상자 높이)
+ */
+export function fitBoxToText(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | null, extAt: (b: Box) => TextExtent | null, marginPx: number, range: { x0: number; x1: number }): { box: Box; ext: TextExtent | null } {
+  if (!ext || rotationDeg) return { box, ext };
+  const hug = boxPx(hugBox(box, d, 0, ext), d); const lo = Math.min(range.x0, hug.cx - hug.w / 2 - marginPx), hi = Math.max(range.x1, hug.cx + hug.w / 2 + marginPx);
+  const within = (b: Box) => b.x * d.width >= lo - 1e-6 && (b.x + b.w) * d.width <= hi + 1e-6;
+  if (within(box)) return { box, ext };
+  // 글자 자리(가운데)를 지키는 폭 w의 상자
+  const keep = (w: number): { box: Box; ext: TextExtent } | null => {
+    const nb = { ...box, w }; const e2 = extAt(nb); if (!e2) return null;
+    const c = boxPx(hugBox(nb, d, 0, e2), d); return { box: { ...nb, x: nb.x + (hug.cx - c.cx) / d.width }, ext: e2 };
+  };
+  const minW = (ext.w + marginPx) / d.width; let best = keep(minW); if (!best) return { box, ext };
+  let a = minW, b = box.w; // 들어가는 가장 넓은 폭 (이분)
+  for (let i = 0; i < 14; i++) { const m = (a + b) / 2; const r = keep(m); if (r && within(r.box)) { best = r; a = m; } else b = m; }
+  return best;
+}
+/** 그려진 글자(돌렸으면 돌린 채)가 미리보기 안에 들도록 상자를 민다 */
+export function shiftInside(box: Box, d: Dim, rotationDeg: number, ext: TextExtent | null): Box {
+  const s = insideShift(hugBox(box, d, rotationDeg, ext), d, rotationDeg);
+  return { ...box, x: box.x + s.x / d.width, y: box.y + s.y / d.height };
+}
+
+/** 돌린 상자의 네 모서리가 미리보기(0..d) 밖으로 나간 만큼 되돌리는 이동 (px). 화면보다 크면 왼쪽 · 위를 맞춘다 */
+export function insideShift(box: Box, d: Dim, rotationDeg = 0): Pt {
+  const p = handlePoints(box, d, rotationDeg); const xs = [p.nw.x, p.ne.x, p.se.x, p.sw.x], ys = [p.nw.y, p.ne.y, p.se.y, p.sw.y];
+  const fit = (lo: number, hi: number, size: number) => (lo < 0 ? -lo : hi > size ? size - hi : 0);
+  return { x: fit(Math.min(...xs), Math.max(...xs), d.width), y: fit(Math.min(...ys), Math.max(...ys), d.height) };
+}
+/** 세계 좌표의 anchor(px)를 고정하고 비율 그대로 k배 — 글자 크기를 글자 자리의 모서리 기준으로 키우고 줄일 때 (상자도 같은 점을 지난다) */
+export function scaleBoxAbout(box: Box, d: Dim, anchor: Pt, k: number): Box {
+  const { cx, cy, w, h } = boxPx(box, d); return boxFromPx(anchor.x + k * (cx - anchor.x), anchor.y + k * (cy - anchor.y), w * k, h * k, d);
+}
+
 export type Pickable = { id: string; box: Box; rotationDeg?: number; z: number };
 /**
  * 누른 곳의 클립: 위에 있는 것(z가 큰 것)이 먼저. 이미 고른 것이 그 자리에 있으면 그것을 먼저 (끌기 — 고른 것을 그대로 끌 수 있게).
@@ -145,11 +196,14 @@ export function snapMove(box: Box, d: Dim, safe: Box, o: { tolPx?: number; enabl
   return { box: { ...box, x: box.x + x.shift, y: box.y + y.shift }, guides: [x.guide, y.guide].filter((g): g is Guide => !!g) };
 }
 
-/** 모서리 크기 조절의 한도를 클립 종류별로: 글자는 크기(px) 한도를 비율로, 요소는 짧은 변 비율을 px로 */
-export function textLimits(box: Box, d: Dim, size: number, minSize: number, maxSize: number): Limits {
-  const { w, h } = boxPx(box, d); const lo = minSize / size, hi = maxSize / size;
+/**
+ * 모서리 크기 조절의 한도를 클립 종류별로: 글자는 크기(px) 한도를 비율로, 요소는 짧은 변 비율을 px로.
+ * frame = 끄는 상자 (글자 자리에 맞춘 선택 상자 — 기본은 box 자신). 한도는 배율로 정해 frame의 크기에 곱한다: 글자 크기 한도와 box가 화면을 넘지 않는 한도 중 먼저 닿는 쪽
+ */
+export function textLimits(box: Box, d: Dim, size: number, minSize: number, maxSize: number, frame: Box = box): Limits {
+  const b = boxPx(box, d), f = boxPx(frame, d); const lo = minSize / size, hi = maxSize / size;
   // 한도: 글자 크기 최대 · 그리고 화면 안 (폭 · 높이가 화면을 넘지 않는다 — 저장 검증은 0..2 · 화면 밖으로 사라지지도 않게)
-  return { minW: w * lo, maxW: Math.min(w * hi, d.width), minH: h * lo, maxH: Math.min(h * hi, d.height) };
+  return { minW: f.w * lo, maxW: f.w * Math.min(hi, d.width / b.w), minH: f.h * lo, maxH: f.h * Math.min(hi, d.height / b.h) };
 }
 /** 키보드로 글자 크기를 키울 때의 상한: 글자 크기 최대와, 상자 폭이 화면 폭을 넘지 않는 크기 중 작은 것 */
 export const textSizeCap = (box: Box, d: Dim, size: number, maxSize: number): number => Math.max(1, Math.min(maxSize, Math.floor((size * d.width) / Math.max(1, boxPx(box, d).w))));
