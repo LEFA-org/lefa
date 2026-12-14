@@ -55,6 +55,9 @@ export default {
     await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await preview(p).and(p.locator('[data-template="hero-reveal"]')).waitFor();
     await ready3d(p);
+    // 처음 열면 재생 헤드는 첫 장면 안 (이름이 둘째 장면부터 나와도 가운데에서 시작하지 않는다 — 프레임 0)
+    expect(await preview(p).getAttribute('data-frame') === '0', `the Model Tour opened at frame ${await preview(p).getAttribute('data-frame')}, not 0`);
+    expect(await p.getByTestId('strip-scene').first().getAttribute('aria-current') === 'step', 'the Model Tour did not open on its first scene');
 
     // 2. 목록 (TPL01): 4장 + Blank · Model Tour가 골라져 있다. Tour 묶음 (TPL03): 맨 위 · 펼쳐짐 · Auto · 클로즈업 둘 · Reset 흐림
     const slugs = await p.getByRole('radiogroup', { name: 'Templates' }).locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
