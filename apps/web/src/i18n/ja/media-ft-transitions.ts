@@ -18,11 +18,11 @@ export const mediaFtTransitions: Catalog = {
   'The new scene comes in from the right.': '新しいシーンが右から入ってきます。',
   'The new scene comes in from the top.': '新しいシーンが上から入ってきます。',
   'The other scenes already have this transition': '他のシーンにはすでに同じトランジションがあります',
-  'This is longer than the {max} s that fits. Drag it shorter.': '収まる{max}秒より長くなっています。短くしてください。',
+  'This is longer than the {max} s that fits. Drag it shorter.': '収まる長さ({max}秒)を超えています。ドラッグして短くしてください。',
   'Transition into Scene {n}': 'シーン{n}へのトランジション',
   'Transition into Scene {n}: {name}, {len} seconds': 'シーン{n}へのトランジション · {name} · {len}秒',
   'Transition duration': 'トランジションの長さ',
   'Wipe': 'ワイプ',
-  '{n} of them are shorter, so they got the longest length that fits.': 'そのうち{n}件はシーンが短いため、収まる最長の長さに短縮しました。',
+  '{n} of them are shorter, so they got the longest length that fits.': 'そのうち{n}シーンは短いため、収まる最長の長さに短縮しました。',
   '{n} seconds': '{n}秒',
 };

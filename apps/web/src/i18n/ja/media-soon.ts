@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const mediaSoon: Catalog = {
-  'Media Lab is coming soon': 'メディアラボは準備中です',
-  'We’re getting it ready. Everything else works as usual.': '現在準備しています。ほかの機能はいつも通り使えます。',
+  'Media Lab is coming soon': 'Media Labは準備中です',
+  'We’re getting it ready. Everything else works as usual.': '現在準備を進めています。ほかの機能はいつもどおり使えます。',
   'Back to Tools': 'ツールに戻る',
 };

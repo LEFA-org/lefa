@@ -272,7 +272,7 @@ export const studio: Catalog = {
   'Start here: a new post, a new work, a new model version, or import creations you already made.': 'ここから新しい投稿、新しい作品、モデルの新バージョンを作ったり、すでに作った作品を取り込んだりできます。',
   'Your next step and how your works are doing. New here? The Getting started card walks you through your first work.': '次にやることと作品の状況がまとまっています。はじめての方は「はじめに」カードが最初の作品づくりを案内します。',
   'Each work keeps one build together: photos, the 3D model and its versions, parts, instructions and feedback. Drafts stay private until you publish.': '作品ひとつに、写真、3D モデルとそのバージョン、パーツ、説明書、フィードバックが集まります。公開するまで下書きは自分だけに見えます。',
-  'Make a video or a still of your 3D model right in the browser: pick a template, fine-tune it, export.': 'ブラウザ上で 3D モデルから動画や画像を作れます。テンプレートを選び、整えて、書き出します。',
+  'Make a video or a still of your 3D model right in the browser: pick a template, fine-tune it, export.': 'ブラウザ上で3Dモデルから動画や画像を作れます。テンプレートを選び、微調整して、書き出します。',
   'Your public page: your best works and links in one place for visitors.': '訪れた人に見せる公開ページです。代表作とリンクをひとつにまとめます。',
   'How people found your works and what they did there: visits, sources and link clicks. Only you can see these numbers.': '作品がどう見つかり、そこで何が起きたかを、訪問・流入元・リンクのクリックで確認できます。あなただけが見られる数字です。',
   'Share updates: a work in progress, a finished shot or a question. They show up in the feed.': '制作中の様子、完成写真、質問などをシェアします。フィードに表示されます。',

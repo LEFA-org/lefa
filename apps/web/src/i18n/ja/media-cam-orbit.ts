@@ -4,5 +4,5 @@ import type { Catalog } from '..';
 export const mediaCamOrbit: Catalog = {
   'Camera view': 'カメラビュー',
   'Arrow keys turn the camera around the model. Shift and arrow keys move it. Plus and minus zoom. Home fits the model.':
-    '矢印キーでモデルのまわりにカメラを回します。Shift と矢印キーでカメラを移動し、プラスとマイナスのキーで拡大や縮小をします。Home キーでモデルに合わせます。',
+    '矢印キーでカメラがモデルのまわりを回ります。Shift+矢印キーで移動、プラスとマイナスのキーでズーム、Homeキーでモデル全体を画面に収めます。',
 };

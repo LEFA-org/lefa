@@ -2,16 +2,16 @@
 import type { Catalog } from '..';
 
 export const mediaD5Makeit: Catalog = {
-  'Make it yours': '自分仕様に',
+  'Make it yours': 'カスタマイズ',
   'Changes show in the preview right away.': '変更はプレビューにすぐ反映されます。',
-  'Add your own words in Fine-tune': '自由な文言は詳細エディターで追加',
+  'Add your own words in Fine-tune': '微調整で自由なテキストを追加',
   // 範囲 (背景スウォッチの下)
   'All scenes': '全シーン',
-  '{n} scenes differ': '{n}件のシーンが異なります',
+  '{n} scenes differ': '{n}シーンが異なります',
   // グループ見出しの要約
   'front side set': '正面の設定あり',
-  '{n} detail spots': 'ディテール{n}件',
-  '{n} s (template length)': '{n}秒（テンプレートの長さ）',
+  '{n} detail spots': 'ディテール{n}か所',
+  '{n} s (template length)': '{n}秒(テンプレートの長さ)',
   'Photos, a logo or other details.': '写真・ロゴなどの細かい設定です。',
   // サウンド
   'My file': '自分のファイル',
