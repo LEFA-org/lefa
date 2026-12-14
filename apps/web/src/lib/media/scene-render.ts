@@ -204,18 +204,22 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
   const t = fs.transition;
   if (!t) await paintScene(c, size, fs, l, fps, keepAlpha);
   else {
-    const mix = transitionMix(t.type, t.progress);
+    // 편집기 미리보기(Preview)와 같은 transitionMix: 이번 장면은 밀리고 · 잘리고 · 확대되고, 앞 장면은 사라지거나 함께 밀려 나가고, flash는 흰 겹이 덮는다
+    const mix = transitionMix(t, t.progress);
     const [a, b] = scratch.map((x) => x.getContext('2d')!) as [Ctx, Ctx];
     // 이전 장면 (첫 장면이면 이번 장면의 배경)
     if (t.from) await paintScene(a, size, t.from, l, fps, keepAlpha); else paintBackground(a, size, fs.environment.background, keepAlpha);
     await paintScene(b, size, fs, l, fps, keepAlpha);
     paintBackground(c, size, fs.environment.background, keepAlpha);
-    if (mix.from > 0) { c.globalAlpha = mix.from; c.drawImage(scratch[0], 0, 0); }
+    if (mix.from > 0) { c.globalAlpha = mix.from; c.drawImage(scratch[0], mix.fromShiftX * size.width, mix.fromShiftY * size.height); }
     if (mix.to > 0) {
-      c.globalAlpha = mix.to;
+      c.save(); c.globalAlpha = mix.to;
+      if (mix.clip) { c.beginPath(); c.rect(mix.clip.x * size.width, mix.clip.y * size.height, mix.clip.w * size.width, mix.clip.h * size.height); c.clip(); }
       const w = size.width * mix.scale, h = size.height * mix.scale;
-      c.drawImage(scratch[1], (size.width - w) / 2 + mix.shiftX * size.width, (size.height - h) / 2, w, h);
+      c.drawImage(scratch[1], (size.width - w) / 2 + mix.shiftX * size.width, (size.height - h) / 2 + mix.shiftY * size.height, w, h);
+      c.restore();
     }
+    if (mix.flash > 0) { c.globalAlpha = mix.flash; c.fillStyle = '#fff'; c.fillRect(0, 0, size.width, size.height); }
     c.globalAlpha = 1;
   }
   for (const o of fs.overlays) paintOverlay(c, size, o, l);

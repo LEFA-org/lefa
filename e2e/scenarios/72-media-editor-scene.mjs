@@ -61,9 +61,11 @@ export default {
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent?.includes('Big build'));
     await panel.getByLabel('Length').selectOption('5');
     await p.waitForFunction(() => /0:05/.test(document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent ?? ''));
-    await panel.getByLabel('Type').selectOption('fade');
-    await panel.getByLabel('Duration').selectOption('1');
-    expect(await panel.getByLabel('Duration').inputValue() === '1', 'the transition length was not set');
+    // 전환 고르기 (슬라이스 D): 효과 칩 → 길이 슬라이더 (한도 안의 1 s)
+    const chip = (name) => panel.getByTestId('transition-chip').filter({ hasText: new RegExp(`^${name}$`) });
+    await chip('Fade').click();
+    await panel.getByTestId('transition-length').evaluate((el) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '1'); el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await p.waitForFunction(() => document.querySelector('[data-testid="transition-length-value"]')?.textContent === '1 s');
     await panel.getByRole('radio', { name: 'Studio light' }).click();
     expect(await panel.getByRole('radio', { name: 'Studio light' }).getAttribute('aria-checked') === 'true', 'the background swatch did not change');
     // 한 장면만 안전영역 끄기 (보기 설정)
@@ -75,7 +77,7 @@ export default {
     await sideScenes(p).nth(1).click();
     // 템플릿 모습 (이 장면만): 배경 · 카메라 · 전환 — 되돌리기 한 단계
     await panel.getByLabel('Template look').selectOption('instructions-promo-light');
-    await panel.getByRole('button', { name: 'Apply' }).click();
+    await panel.getByRole('button', { name: 'Apply', exact: true }).click();
     await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Warm paper"]')?.getAttribute('aria-checked') === 'true');
     expect(await panel.getByLabel('Template look').inputValue() === 'instructions-promo-light', 'the template look is not shown as applied');
     await p.getByRole('button', { name: 'Undo' }).first().click();
@@ -86,7 +88,7 @@ export default {
     await sideScenes(p).nth(1).click();
     expect(await panel.getByLabel('Scene name').inputValue() === 'Big build', 'the scene name was not saved');
     expect(await panel.getByLabel('Length').inputValue() === '5', 'the scene length was not saved');
-    expect(await panel.getByLabel('Type').inputValue() === 'fade' && await panel.getByLabel('Duration').inputValue() === '1', 'the transition was not saved');
+    expect(await chip('Fade').getAttribute('aria-checked') === 'true' && (await panel.getByTestId('transition-length-value').innerText()) === '1 s', 'the transition was not saved');
 
     // 4. 레일 Effects (장면마다 전환) · Media (모델이 이 장면에)
     await rail.getByRole('button', { name: 'Effects' }).click();

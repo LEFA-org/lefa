@@ -1,0 +1,77 @@
+/* Media Lab Fine-tune 슬라이스 D · 음악 줄 (FT-D04 ~ D06 · DM02): 파형 · 상태 줄 · 볼륨 선과 점 · 페이드 손잡이 · 패널의 Volume shape.
+   색은 편집기의 --ed-* 와 Ultima 토큰. 상태는 색만으로 말하지 않는다 (잠금은 자물쇠 · 점은 테두리 굵기 · 막힌 점은 흐리게) */
+
+/* 음악 줄은 파형이 보이도록 높다 (줄 높이는 JSX가 WAVEFORM_CONFIG.laneHeight로 준다) */
+.lf-mle-tl__lane[data-type="audio"] { background: #0f1914; }
+.lf-mle-tl__lane[data-type="audio"] .lf-mle-tl__clip { background: transparent; align-items: flex-start; padding-top: 4px; overflow: visible; }
+.lf-mle-tl__lane[data-type="audio"] .lf-mle-tl__clip > .lf-clamp1 { position: relative; z-index: 1; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.lf-mle-tl__lane[data-hidden] .lf-ftw-back, .lf-mle-tl__lane[data-hidden] .lf-ftw-line { opacity: .35; }
+
+/* 클립 뒤: 바탕 + 파형 */
+.lf-ftw-list { position: absolute; inset: 0; pointer-events: none; }
+.lf-ftw-list > * { pointer-events: auto; }
+.lf-ftw-back { position: absolute; top: 4px; bottom: 4px; border-radius: 6px; background: #16261f; color: rgb(168 230 198 / .72); overflow: hidden; pointer-events: none; }
+.lf-ftw-wave { display: block; margin: 0 1px; }
+.lf-ftw-flat { position: absolute; left: 6px; right: 6px; top: 50%; border-top: 2px dashed rgb(168 230 198 / .45); }
+
+/* 클립 위: 읽는 중 · 읽지 못함 */
+.lf-ftw-status { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; padding: 0 8px 4px; pointer-events: none; font-size: 11px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ftw-status__text { margin-right: auto; }
+.lf-ftw-btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid rgb(255 255 255 / .22); border-radius: 6px; background: rgb(12 12 13 / .72); color: #f4f4f5; font: inherit; font-size: 11px; cursor: pointer; }
+.lf-ftw-btn:hover { background: rgb(12 12 13 / .92); }
+.lf-ftw-btn:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+
+/* Audio 패널: Volume shape (FT-D04 · DM02) */
+.lf-ftv { display: flex; flex-direction: column; gap: 8px; }
+.lf-ftv-note { margin: 0; }
+.lf-ftv-note--warn { color: var(--color-text-warning, #f2c94c); }
+.lf-ftv-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+.lf-ftv-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 32px; align-items: center; gap: 6px; padding: 2px 4px; border: 1px solid transparent; border-radius: 10px; }
+.lf-ftv-row[data-selected] { border-color: var(--ed-accent, #e5674f); background: var(--ed-raise, #1c1c1f); }
+.lf-ftv-row--edge { color: var(--color-text-secondary); min-height: 40px; }
+.lf-ftv-row--edge .lf-ftv-time, .lf-ftv-row--edge .lf-ftv-level { padding: 0 12px; font-variant-numeric: tabular-nums; }
+.lf-ftv-dot { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.lf-ftv-row--edge .lf-ftv-dot { cursor: default; }
+.lf-ftv-dot:hover { color: var(--color-text-primary); }
+.lf-ftv-dot:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.lf-ftv-dot[aria-pressed="true"] { color: var(--ed-accent, #e5674f); }
+.lf-ftv-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-ftv-spacer { display: block; }
+.lf-ftv[data-compact] .lf-ftv-row { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+.lf-ftv[data-compact] .lf-ftv-dot { width: 44px; height: 44px; }
+.lf-ftv[data-compact] .lf-ftv-row > button:last-child { width: 44px; height: 44px; }
+
+/* 페이드 프리셋: None · Short · Long */
+.lf-ftv-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-ftv-preset { min-height: 36px; padding: 0 14px; border: 1px solid var(--ed-line, #26262a); border-radius: 10px; background: transparent; color: var(--color-text-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.lf-ftv-preset:hover { background: var(--ed-raise, #1c1c1f); }
+.lf-ftv-preset:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.lf-ftv-preset[aria-checked="true"] { border-color: var(--ed-accent, #e5674f); background: var(--ed-raise, #1c1c1f); box-shadow: 0 0 0 1px var(--ed-accent, #e5674f); }
+[data-compact] .lf-ftv-preset { min-height: 44px; }
+
+/* 볼륨 선 편집 층 (FT-D04 · D05): 층은 마우스를 통과시키고, 선(굵은 판정) · 점 · 손잡이만 받는다 */
+.lf-ftw-shape { position: absolute; top: 4px; bottom: 4px; pointer-events: none; }
+.lf-ftw-line { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.lf-ftw-path { fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .55)); }
+.lf-ftw-ghost { fill: none; stroke: rgb(255 255 255 / .55); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.lf-ftw-shade { fill: rgb(0 0 0 / .38); }
+.lf-ftw-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: copy; }
+.lf-ftw-dot, .lf-ftw-handle { position: absolute; display: grid; place-items: center; padding: 0; border: 0; background: transparent; pointer-events: auto; touch-action: none; }
+.lf-ftw-dot { cursor: grab; }
+.lf-ftw-dot__core { display: block; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #16261f; box-sizing: content-box; }
+.lf-ftw-dot[data-selected] .lf-ftw-dot__core { background: var(--ed-accent, #e5674f); border-color: #fff; width: 12px; height: 12px; }
+.lf-ftw-dot:hover .lf-ftw-dot__core { transform: scale(1.2); }
+.lf-ftw-dot:focus-visible, .lf-ftw-handle:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -4px; border-radius: 50%; }
+.lf-ftw-dot:disabled, .lf-ftw-handle:disabled { pointer-events: none; opacity: .6; }
+.lf-ftw-handle { cursor: ew-resize; }
+.lf-ftw-handle__core { display: block; width: 12px; height: 12px; border-radius: 50%; background: #16261f; border: 2px solid #fff; box-sizing: border-box; }
+.lf-ftw-handle:hover .lf-ftw-handle__core { background: #fff; }
+.lf-ftw-beatmark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgb(150 226 186 / .95); pointer-events: none; }
+.lf-ftw-readout { position: absolute; z-index: 6; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: #f4f4f5; color: #0c0c0d; font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / .4); font-variant-numeric: tabular-nums; }
+
+/* 휴대폰 시트 (DM02 · DM03): 막대(파형 + 선 + 점 + 페이드) 112px · 스테퍼 */
+.lf-ftv-bar { position: relative; height: 112px; margin: 4px 0; border-radius: 10px; background: #16261f; touch-action: pan-y; }
+.lf-ftv-axis { display: flex; justify-content: space-between; margin: 0; padding: 0 2px; color: var(--color-text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lf-ftv-step { display: grid; grid-template-columns: minmax(0, 1fr) 44px 72px 44px; align-items: center; gap: 8px; min-height: 48px; }
+.lf-ftv-step__label { color: var(--color-text-secondary); }
+.lf-ftv-step__value { text-align: center; font-variant-numeric: tabular-nums; }

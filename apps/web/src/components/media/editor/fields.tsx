@@ -21,8 +21,10 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 }
 
 /** 숫자 칸 (단위는 뒤에). onCommit이 false를 돌려주면(규칙에 막힘) 저장된 값으로 돌아간다 */
-export function NumberField({ id, value, min, max, step = 1, unit, onCommit, describedBy, testId }: {
+export function NumberField({ id, value, min, max, step = 1, unit, onCommit, describedBy, testId, label }: {
   id: string; value: number; min: number; max: number; step?: number; unit?: string;
+  /** 줄의 이름표가 없을 때(목록의 줄) 칸의 이름 */
+  label?: string;
   onCommit: (v: number) => boolean | void; describedBy?: string; testId?: string;
 }) {
   const digits = String(step).includes('.') ? String(step).split('.')[1]!.length : 0;
@@ -31,7 +33,7 @@ export function NumberField({ id, value, min, max, step = 1, unit, onCommit, des
   useEffect(() => { setDraft(null); }, [shown]);
   return (
     <Input id={id} type="number" inputMode="decimal" min={min} max={max} step={step} value={draft ?? shown} size="md" data-testid={testId}
-      {...(describedBy ? { 'aria-describedby': describedBy } : {})}
+      {...(describedBy ? { 'aria-describedby': describedBy } : {})} {...(label ? { 'aria-label': label } : {})}
       trailing={unit ? <span className="lf-mle-txt-unit" aria-hidden>{unit}</span> : undefined}
       onChange={(e) => {
         const raw = e.currentTarget.value; setDraft(raw);

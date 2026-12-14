@@ -11,7 +11,7 @@ import { heroAzimuth } from './direction';
 import { groupRotationOf, rotationAxisVector, type GroupRotation } from './group-rotation';
 import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
-  type Scene, type SceneKind, type TextStyle, type TransitionType, type Vec3, type Box, type AnimationOrder,
+  type Scene, type SceneKind, type TextStyle, type TransitionType, type TransitionKind, type TransitionDir, type Vec3, type Box, type AnimationOrder,
 } from './schema';
 import { projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
 import { mediaClipOf, mediaSourceFrame } from './media-clip';
@@ -20,6 +20,8 @@ import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { turntableRange } from './turntable';
+import { transitionChoiceOf, transitionDirOf } from './transition';
+import { keyFactorAt, type SecondsKey } from './gain-keys';
 import { buildFollow, isBuildScene } from './build-follow';
 import { liftOffCredit } from './credit';
 import { framingBox } from './text-home';
@@ -106,7 +108,8 @@ export type OverlayState = {
   rotationDeg?: number;
 };
 export type AudioState = { clipId: string; trackId: string; assetId: string; gain: number; sourceFrame: number };
-export type TransitionState = { type: TransitionType; progress: number; from: SceneFrame | null };
+/** type은 옛 5개 중 하나, kind · dir는 새 효과 (그릴 때는 transitionMix가 kind를 먼저 본다) */
+export type TransitionState = { type: TransitionType; kind?: TransitionKind; dir: TransitionDir; progress: number; from: SceneFrame | null };
 export type FrameState = SceneFrame & {
   frame: number; seconds: number; sceneIndex: number;
   overlays: OverlayState[]; audio: AudioState[]; transition: TransitionState | null;
@@ -710,7 +713,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
   const tr = scene.transition;
   if (tr.type !== 'cut' && tr.durationFrames > 0 && sf.localFrame < tr.durationFrames) {
     const prev = index > 0 ? sortedScenes(snapshot.scenes)[index - 1]! : null;
-    transition = { type: tr.type, progress: sf.localFrame / tr.durationFrames, from: prev ? evaluateScene(snapshot, prev, prev.durationFrames - 1, ctx) : null };
+    transition = { type: tr.type, ...(transitionChoiceOf(tr) !== tr.type ? { kind: tr.kind! } : {}), dir: transitionDirOf(tr), progress: sf.localFrame / tr.durationFrames, from: prev ? evaluateScene(snapshot, prev, prev.durationFrames - 1, ctx) : null };
   }
   const overlays: OverlayState[] = [];
   const audio: AudioState[] = [];
@@ -733,7 +736,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
       if (!active(c, f)) continue;
       if (t.type === 'audio') {
         if (!c.assetId) continue;
-        audio.push({ clipId: c.id, trackId: t.id, assetId: c.assetId, gain: c.muted ? 0 : c.audioGain * fadeFactor(c, f), sourceFrame: c.inFrame + (f - c.startFrame) });
+        audio.push({ clipId: c.id, trackId: t.id, assetId: c.assetId, gain: c.muted ? 0 : c.audioGain * fadeFactor(c, f) * keyFactorAt(c.gainKeys, f - c.startFrame, c.durationFrames), sourceFrame: c.inFrame + (f - c.startFrame) });
         continue;
       }
       let text: string | null = null;
@@ -764,10 +767,12 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
 }
 
 /** 내보내기의 오디오 믹스 계획 (초 단위). 소리를 끈 클립 · 숨긴 트랙은 뺀다 — 음원이 없어도 무음으로 정상 출력 (ML-021) */
-export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number; loop: boolean }[] {
+export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number; loop: boolean; keys?: SecondsKey[] }[] {
   const s = (n: number) => n / snapshot.fps;
   return snapshot.tracks.filter((t) => t.type === 'audio' && !t.hidden).flatMap((t) => t.clips.filter((c) => c.assetId && !c.muted && c.audioGain > 0).map((c) => ({
     clipId: c.id, assetId: c.assetId!, startS: s(c.startFrame), offsetS: s(c.inFrame), durationS: s(c.durationFrames), gain: c.audioGain, fadeInS: s(c.fadeInFrames), fadeOutS: s(c.fadeOutFrames),
     loop: c.loop !== false,
+    // 볼륨 점 (초, 클립 시작 기준) — 있는 클립에만
+    ...(c.gainKeys?.length ? { keys: c.gainKeys.map((k) => ({ at: s(k.frame), gain: k.gain })) } : {}),
   })));
 }

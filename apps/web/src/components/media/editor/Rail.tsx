@@ -14,8 +14,10 @@ import { useRouter } from '@/lib/navigation';
 import { previewOf } from '@/components/media/Templates';
 import { useT } from '@/lib/i18n';
 import { assetChoices, sceneSource, setSceneSource, transitionFor } from '@api/lib/media-editor-scene';
-import { MEDIA_TEMPLATES, TRANSITION_TYPES, resolveTemplateSlug, assetInUse, forgetAsset, sortedScenes, type MediaTemplateSlug, type ProjectSnapshot, type TransitionType } from '@api/lib/media-scene';
-import { choiceName, TRANSITION_NAME } from './ScenePanel';
+import { MEDIA_TEMPLATES, resolveTemplateSlug, assetInUse, forgetAsset, sortedScenes, transitionChoiceOf, type MediaTemplateSlug, type ProjectSnapshot, type TransitionChoice } from '@api/lib/media-scene';
+import { TRANSITION_CONFIG } from '@api/lib/media-ft-transition-config';
+import { choiceName } from './ScenePanel';
+import { TRANSITION_NAME } from './TransitionPicker';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 import '@/styles/media-director.css';
 
@@ -128,17 +130,17 @@ export function MediaDrawer({ snapshot: s, project, sceneId, sceneLabel, dispatc
 export function EffectsDrawer({ snapshot: s, dispatch }: { snapshot: ProjectSnapshot; dispatch: (op: EditorOp) => OpOutcome }) {
   const t = useT();
   const scenes = sortedScenes(s.scenes);
-  const set = (sceneId: string, type: TransitionType) => { const tr = transitionFor(s, sceneId, type); if (tr) dispatch({ type: 'update-scene', sceneId, patch: { transition: tr } }); };
+  const set = (sceneId: string, choice: TransitionChoice) => { const tr = transitionFor(s, sceneId, choice); if (tr) dispatch({ type: 'update-scene', sceneId, patch: { transition: tr } }); };
   return (
     <div className="lf-stack lf-mle-scn-drawer">
       <h2 className="lf-mle-h2">{t('Effects')}</h2>
-      <p className="lf-caption">{t('How each scene comes in.')}</p>
+      <p className="lf-caption">{t('How each scene comes in. Pick a scene on the timeline to set its length and direction.')}</p>
       <ol className="lf-mle-scn-fx">
         {scenes.slice(1).map((sc, i) => (
           <li key={sc.id}>
             <label htmlFor={`fx-${sc.id}`} className="lf-clamp1">{t('{n}. {name}', { n: i + 2, name: t(sc.name) })}</label>
-            <NativeSelect id={`fx-${sc.id}`} value={sc.transition.type} onChange={(e) => set(sc.id, e.currentTarget.value as TransitionType)} data-testid="rail-effect">
-              {TRANSITION_TYPES.map((k) => <option key={k} value={k}>{t(TRANSITION_NAME[k])}</option>)}
+            <NativeSelect id={`fx-${sc.id}`} value={transitionChoiceOf(sc.transition)} onChange={(e) => set(sc.id, e.currentTarget.value as TransitionChoice)} data-testid="rail-effect">
+              {TRANSITION_CONFIG.choices.map((k) => <option key={k} value={k}>{t(TRANSITION_NAME[k])}</option>)}
             </NativeSelect>
           </li>
         ))}

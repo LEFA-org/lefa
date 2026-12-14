@@ -50,7 +50,7 @@ describe('painting numbers', () => {
     expect(alignX({ x: 10, y: 0, w: 100, h: 10 }, 'right')).toBe(110);
   });
   it('mixes transitions: cut shows only the new scene, fade goes through the background, dissolve overlaps', () => {
-    expect(transitionMix('cut', 0.3)).toEqual({ from: 0, to: 1, shiftX: 0, scale: 1 });
+    expect(transitionMix('cut', 0.3)).toEqual({ from: 0, to: 1, shiftX: 0, shiftY: 0, fromShiftX: 0, fromShiftY: 0, scale: 1, clip: null, flash: 0 });
     expect(transitionMix('fade', 0.25)).toMatchObject({ from: 0.5, to: 0 });
     expect(transitionMix('fade', 0.75)).toMatchObject({ from: 0, to: 0.5 });
     expect(transitionMix('cross-dissolve', 0.4)).toMatchObject({ from: 1, to: 0.4 });
@@ -58,6 +58,22 @@ describe('painting numbers', () => {
     expect(transitionMix('zoom', 0).scale).toBeCloseTo(1.15);
     expect(transitionMix('zoom', 1)).toMatchObject({ to: 1, scale: 1 });
     expect(transitionMix('fade', Number.NaN)).toMatchObject({ to: 1 });
+  });
+  it('mixes the new effects: wipe clips the new scene, push moves both, flash goes through white, and a direction picks the side', () => {
+    expect(transitionMix({ type: 'slide', kind: 'wipe' }, 0.25)).toMatchObject({ from: 1, to: 1, shiftX: 0, clip: { x: 0.75, y: 0, w: 0.25, h: 1 } });
+    expect(transitionMix({ type: 'slide', kind: 'wipe', dir: 'left' }, 0.25).clip).toEqual({ x: 0, y: 0, w: 0.25, h: 1 });
+    expect(transitionMix({ type: 'slide', kind: 'wipe', dir: 'up' }, 0.5).clip).toEqual({ x: 0, y: 0, w: 1, h: 0.5 });
+    expect(transitionMix({ type: 'slide', kind: 'wipe', dir: 'down' }, 0.5).clip).toEqual({ x: 0, y: 0.5, w: 1, h: 0.5 });
+    const push = transitionMix({ type: 'slide', kind: 'push', dir: 'down' }, 0.25);
+    expect(push.shiftY).toBeCloseTo(0.75); expect(push.fromShiftY).toBeCloseTo(-0.25); expect(push.shiftX).toBeCloseTo(0);
+    expect(transitionMix({ type: 'slide', dir: 'left' }, 0.25).shiftX).toBeCloseTo(-0.75); // an old slide with a direction
+    expect(transitionMix({ type: 'slide', dir: 'left' }, 0.25).fromShiftX).toBe(0); // slide leaves the old scene where it is
+    const f = (p: number) => transitionMix({ type: 'fade', kind: 'flash' }, p);
+    expect(f(0.25)).toMatchObject({ from: 1, to: 0, flash: 0.5 }); expect(f(0.5).flash).toBe(1); expect(f(0.75)).toMatchObject({ from: 0, to: 1, flash: 0.5 });
+    expect(f(0).flash).toBe(0); expect(f(1).flash).toBe(0);
+    // an old tab writes type only, a future kind falls back to its type
+    expect(transitionMix({ type: 'fade', kind: 'sparkle' as never }, 0.25)).toMatchObject({ from: 0.5, to: 0, flash: 0 });
+    expect(transitionMix({ type: 'slide' }, 1)).toMatchObject({ shiftX: 0, clip: null });
   });
   it('wraps text by words, breaks a too-long word, and ends with … past the last line', () => {
     const w = (s: string) => s.length * 10; // 글자 하나 10px

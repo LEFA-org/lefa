@@ -14,8 +14,13 @@ import { clampFades } from '@api/lib/media-scene/text-edit';
 import { useT, type T } from '@/lib/i18n';
 import { useAssetUpload } from '../AssetUpload';
 import { BeatSection } from './BeatMarkers';
+import { MusicBar } from './MusicBar';
+import { Stepper } from './Stepper';
+import { VolumeShape } from './VolumeShape';
+import { useWaveform } from './waveform-state';
+import { AUDIO_KEY_CONFIG } from '@api/lib/media-ft-audio-config';
 import { NumberField, Row, Section } from './fields';
-import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
+import type { EditorOp, EditorPanelProps, EditorSelection, OpOutcome } from './panels';
 import { clock } from './time';
 import { loadAudio } from './usePreviewAudio';
 import '@/styles/media-editor-text.css';
@@ -67,7 +72,7 @@ export function AudioPanel({ snapshot: s, dispatch, selection, select, frame, pr
   return (
     <div className="lf-mle-txt" data-testid="panel-audio" data-compact={compact || undefined}>
       {error && <p className="lf-mle-txt-error" role="alert">{error}</p>}
-      {sel && <AudioInspector key={sel.c.id} s={s} clip={sel.c} track={sel.t} run={run} t={t} asset={project.assets.find((a) => a.id === sel.c.assetId) ?? null} onClose={() => select(null)}
+      {sel && <AudioInspector key={sel.c.id} s={s} clip={sel.c} track={sel.t} run={run} dispatch={dispatch} select={select} t={t} frame={frame} compact={compact} asset={project.assets.find((a) => a.id === sel.c.assetId) ?? null} onClose={() => select(null)}
         beats={<BeatSection s={s} clip={sel.c} asset={project.assets.find((a) => a.id === sel.c.assetId) ?? null} projectId={project.id} run={run} locked={sel.t.locked || sel.c.locked} compact={compact} />} />}
       <Section id="aud-files" title={t('Music files')}>
         {files.length ? (<>
@@ -118,6 +123,14 @@ export function AudioPanel({ snapshot: s, dispatch, selection, select, frame, pr
   );
 }
 
+/** 파형이 파일 앞부분만 그린 것 · 읽지 못한 것 (재생과 내보내기는 그대로) */
+function WaveNote({ asset, t }: { asset: ProjectAsset | null; t: T }) {
+  const { wave } = useWaveform(asset?.url ?? null);
+  if (wave.state === 'none') return <p className="lf-caption" style={{ margin: 0 }} data-testid="wave-note">{t('No waveform for this file. It still plays and exports.')}</p>;
+  if (wave.state === 'ready' && wave.peaks.analysedSeconds < wave.peaks.fileSeconds - 0.01) return <p className="lf-caption" style={{ margin: 0 }} data-testid="wave-note">{t('The waveform shows the first {n} seconds of the file.', { n: Math.round(wave.peaks.analysedSeconds) })}</p>;
+  return null;
+}
+
 function reason(t: T, r: OpOutcome): string | null {
   if (r.ok) return null;
   const m: Record<string, string> = {
@@ -127,8 +140,8 @@ function reason(t: T, r: OpOutcome): string | null {
   return t(m[r.reason] ?? 'That change didn’t work. Try again.');
 }
 
-function AudioInspector({ s, clip: c, track, run, t, asset, onClose, beats }: {
-  s: ProjectSnapshot; clip: Clip; track: Track; run: (op: EditorOp) => boolean; t: T; asset: ProjectAsset | null; onClose: () => void;
+function AudioInspector({ s, clip: c, track, run, dispatch, select, t, frame, compact, asset, onClose, beats }: {
+  s: ProjectSnapshot; clip: Clip; track: Track; run: (op: EditorOp) => boolean; dispatch: (op: EditorOp) => OpOutcome; select: (sel: EditorSelection) => void; t: T; frame: number; compact: boolean; asset: ProjectAsset | null; onClose: () => void;
   /** 비트 칸 (ML-109 — BeatMarkers) */
   beats?: ReactNode;
 }) {
@@ -154,18 +167,36 @@ function AudioInspector({ s, clip: c, track, run, t, asset, onClose, beats }: {
         <IconButton size="sm" variant="ghost" aria-label={t('Take this music out')} icon={<Trash2 size={16} />} disabled={locked} onClick={() => run({ type: 'remove-clip', clipId: c.id })} data-testid="audio-delete" />
         <IconButton size="sm" variant="ghost" aria-label={t('Done with this music')} icon={<X size={16} />} onClick={onClose} />
       </div>
+      {compact && <MusicBar s={s} track={track} clip={c} asset={asset} dispatch={dispatch} select={select} />}
       <fieldset className="lf-mle-txt-fields" disabled={locked}>
         <Section id={id('level')} title={t('Level')}>
+          {compact ? (
+            <Stepper label={t('Volume')} testId="audio-volume-step" valueText={t('{n} %', { n: Math.round(c.audioGain * 100) })}
+              decDisabled={c.audioGain <= 0} incDisabled={c.audioGain * 100 >= AUDIO_EDIT_CONFIG.maxVolumePct}
+              onDec={() => patch({ audioGain: Math.max(0, Math.round(c.audioGain * 100 - AUDIO_KEY_CONFIG.phone.volumePct) / 100) }, 'volume')}
+              onInc={() => patch({ audioGain: Math.min(AUDIO_EDIT_CONFIG.maxVolumePct, Math.round(c.audioGain * 100 + AUDIO_KEY_CONFIG.phone.volumePct)) / 100 }, 'volume')} />
+          ) : (
           <Row id={id('volume')} label={t('Volume')}>
             <NumberField id={id('volume')} value={Math.round(c.audioGain * 100)} min={0} max={AUDIO_EDIT_CONFIG.maxVolumePct} step={5} unit="%" testId="audio-volume"
               onCommit={(n) => patch({ audioGain: n / 100 }, 'volume')} />
-          </Row>
+          </Row>)}
           <div className="lf-mle-txt-row">
             <span id={id('mute-l')}>{t('Mute')}</span>
             <div className="lf-mle-txt-row__value"><Switch checked={c.muted} onChange={(e) => patch({ muted: e.currentTarget.checked })} aria-labelledby={id('mute-l')} data-testid="audio-mute" /></div>
           </div>
         </Section>
+        <Section id={id('shape')} title={t('Volume shape')}>
+          <VolumeShape s={s} clip={c} locked={locked} frame={frame} run={run} compact={compact} />
+        </Section>
         <Section id={id('fade')} title={t('Fade')}>
+          {compact ? (<>
+            <Stepper label={t('Fade in')} testId="fade-in-step" valueText={t('{n} s', { n: sec(c.fadeInFrames, s.fps) })} decDisabled={c.fadeInFrames <= 0} incDisabled={c.fadeInFrames >= c.durationFrames}
+              onDec={() => patch(clampFades(c.durationFrames, Math.max(0, c.fadeInFrames - secondsToFrames(AUDIO_KEY_CONFIG.phone.fadeSeconds, s.fps)), c.fadeOutFrames, 'in'), 'fade-in')}
+              onInc={() => patch(clampFades(c.durationFrames, c.fadeInFrames + secondsToFrames(AUDIO_KEY_CONFIG.phone.fadeSeconds, s.fps), c.fadeOutFrames, 'in'), 'fade-in')} />
+            <Stepper label={t('Fade out')} testId="fade-out-step" valueText={t('{n} s', { n: sec(c.fadeOutFrames, s.fps) })} decDisabled={c.fadeOutFrames <= 0} incDisabled={c.fadeOutFrames >= c.durationFrames}
+              onDec={() => patch(clampFades(c.durationFrames, c.fadeInFrames, Math.max(0, c.fadeOutFrames - secondsToFrames(AUDIO_KEY_CONFIG.phone.fadeSeconds, s.fps)), 'out'), 'fade-out')}
+              onInc={() => patch(clampFades(c.durationFrames, c.fadeInFrames, c.fadeOutFrames + secondsToFrames(AUDIO_KEY_CONFIG.phone.fadeSeconds, s.fps), 'out'), 'fade-out')} />
+          </>) : (<>
           <Row id={id('fade-in')} label={t('Fade in')}>
             <NumberField id={id('fade-in')} value={sec(c.fadeInFrames, s.fps)} min={0} max={sec(c.durationFrames, s.fps)} step={0.1} unit="s"
               onCommit={(n) => patch(clampFades(c.durationFrames, secondsToFrames(n, s.fps), c.fadeOutFrames, 'in'), 'fade-in')} />
@@ -173,7 +204,20 @@ function AudioInspector({ s, clip: c, track, run, t, asset, onClose, beats }: {
           <Row id={id('fade-out')} label={t('Fade out')}>
             <NumberField id={id('fade-out')} value={sec(c.fadeOutFrames, s.fps)} min={0} max={sec(c.durationFrames, s.fps)} step={0.1} unit="s"
               onCommit={(n) => patch(clampFades(c.durationFrames, c.fadeInFrames, secondsToFrames(n, s.fps), 'out'), 'fade-out')} />
-          </Row>
+          </Row></>)}
+          <div className="lf-ftv-presets" role="radiogroup" aria-label={t('Fade presets')}>
+            {AUDIO_KEY_CONFIG.fadePresets.map((pr) => {
+              const frames = Math.min(secondsToFrames(pr.seconds, s.fps), Math.floor(c.durationFrames / 2));
+              const on = c.fadeInFrames === frames && c.fadeOutFrames === frames;
+              return (
+                <button key={pr.id} type="button" role="radio" aria-checked={on} className="lf-ftv-preset" data-testid={`fade-preset-${pr.id}`}
+                  onClick={() => patch({ fadeInFrames: frames, fadeOutFrames: frames })}>
+                  {pr.id === 'none' ? t('None') : t(pr.id === 'short' ? 'Short · {n} s' : 'Long · {n} s', { n: pr.seconds })}
+                </button>
+              );
+            })}
+          </div>
+          <p className="lf-caption" style={{ margin: 0 }}>{t('The fades are the first and last points of the line. Dragging the round handles on the music row changes them too.')}</p>
         </Section>
         <Section id={id('trim')} title={t('Trim')}>
           <Row id={id('in')} label={t('Start at')}>
@@ -201,6 +245,7 @@ function AudioInspector({ s, clip: c, track, run, t, asset, onClose, beats }: {
               : playsS > 0 ? t('It plays once from {from} for {n} seconds, then stays quiet.', { from: mmss(inS), n: playsS.toFixed(1) })
               : t('The file ends before {from}, so nothing plays. Move “Start at” earlier or turn on repeat.', { from: mmss(inS) })}
           </p>
+          <WaveNote asset={asset} t={t} />
         </Section>
       </fieldset>
       {beats}

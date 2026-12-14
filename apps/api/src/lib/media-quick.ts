@@ -8,6 +8,7 @@ import {
   resolveText, sizedWork, type Bounds, type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
 } from './media-scene';
+import { withResizedKeys } from './media-scene/gain-keys';
 import { reflowSnapshot } from './media-scene/reflow';
 import { fitsOnTrack } from './media-scene/text-edit';
 import { protectInfo, protectLast } from './media-scene/ending';
@@ -97,7 +98,7 @@ function setLengthRaw(s: ProjectSnapshot, seconds: number): OpResult {
     ...t,
     clips: t.clips.map((c) => {
       const x = span(c.startFrame, c.durationFrames);
-      return { ...c, startFrame: x.start, durationFrames: x.dur, outFrame: c.inFrame + x.dur, fadeInFrames: Math.min(c.fadeInFrames, x.dur), fadeOutFrames: Math.min(c.fadeOutFrames, x.dur) };
+      return withResizedKeys(c, { ...c, startFrame: x.start, durationFrames: x.dur, outFrame: c.inFrame + x.dur, fadeInFrames: Math.min(c.fadeInFrames, x.dur), fadeOutFrames: Math.min(c.fadeOutFrames, x.dur) });
     }),
   }));
   return ok(layoutScenes({ ...base, tracks }));
@@ -313,7 +314,7 @@ export function retimeClips(prev: ProjectSnapshot, next: ProjectSnapshot): Proje
     if (b - a < 1) { const d = Math.min(c.durationFrames, total); a = Math.max(0, Math.min(a, total - d)); b = a + d; }
     a = Math.min(a, total - 1); b = Math.max(a + 1, Math.min(b, total));
     const d = b - a;
-    moved.push({ trackId: t.id, clip: { ...c, startFrame: a, durationFrames: d, outFrame: c.inFrame + d, fadeInFrames: Math.min(c.fadeInFrames, d), fadeOutFrames: Math.min(c.fadeOutFrames, d) } });
+    moved.push({ trackId: t.id, clip: withResizedKeys(c, { ...c, startFrame: a, durationFrames: d, outFrame: c.inFrame + d, fadeInFrames: Math.min(c.fadeInFrames, d), fadeOutFrames: Math.min(c.fadeOutFrames, d) }) });
   }
   // 같은 줄에서 겹치면: 들어갈 수 있는 같은 종류의 줄, 없으면 새 줄 (먼저 시작한 클립이 제자리)
   let tracks: Track[] = prev.tracks.map((t) => ({ ...t, clips: [] }));
