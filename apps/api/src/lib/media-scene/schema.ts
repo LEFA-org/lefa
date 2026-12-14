@@ -5,6 +5,7 @@ import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
+import { P2_CONFIG } from '../media-physical-p2-config';
 import { safeZoneEdges } from './text';
 import { rescaleGainKeys, withGainKeys } from './gain-keys';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
@@ -166,7 +167,14 @@ export type AnimationTrack = {
 
 export type SceneKind = 'model' | 'media';
 /** 사진 · 영상 장면의 느린 확대 (모델이 없을 때의 대체 — "gentle zoom") */
-export type MediaMotion = { zoomFrom: number; zoomTo: number; easing: Easing };
+export type MediaPoint = { x: number; y: number };
+/**
+ * 사진 · 영상 장면의 느린 확대 (모델이 없을 때의 대체 — "gentle zoom"). 아래 선택 필드는 실물 창작자 P2 (Detail Reveal) — 없으면 예전 그대로 (가운데로 확대).
+ * focus = 카메라가 보는 곳 (사진 안 0..1 좌표) 의 시작 · 끝: 보이는 범위가 사진 밖으로 나가면 사진 안으로 밀어 넣는다.
+ * fromFit = 시작 크기가 "사진 전체가 보이는 크기"(fit) — zoomTo는 영상 칸을 채우는 크기(fill)에 대한 배율이고 zoomFrom은 쓰지 않는다.
+ * moveFrames = 처음 이만큼(프레임)만 움직이고 나머지는 끝 모습으로 머문다 (없으면 장면 내내)
+ */
+export type MediaMotion = { zoomFrom: number; zoomTo: number; easing: Easing; focus?: { from: MediaPoint; to: MediaPoint }; fromFit?: boolean; moveFrames?: number };
 /** 사진 · 영상을 화면에 놓는 법: fill = 화면을 채우고 넘치는 곳을 자른다, fit = 다 보이게 (남는 곳은 배경) */
 export const MEDIA_FITS = ['fill', 'fit'] as const;
 export type MediaFit = (typeof MEDIA_FITS)[number];
@@ -177,7 +185,7 @@ export type MediaEnd = (typeof MEDIA_ENDS)[number];
  * 사진 · 영상 장면의 놓는 법과 영상 자르기 (ML-004 · N4.5d). 없으면 기본값(fill · 처음부터 끝까지 · loop · 소리 끔) — 예전 스냅샷도 그대로 맞다.
  * inFrame · outFrame은 원본 안의 프레임(프로젝트 fps). outFrame null = 원본 끝까지
  */
-export type MediaClip = { fit: MediaFit; inFrame: number; outFrame: number | null; end: MediaEnd; muted: boolean };
+export type MediaClip = { fit: MediaFit; inFrame: number; outFrame: number | null; end: MediaEnd; muted: boolean; /** 배속 (실물 창작자 P2 · 없으면 1배 · 1이 아니면 소리는 늘 꺼진다 — evaluate · videoAudioPlan) */ rate?: number };
 /** 사진 장면 위에 얹는 글자: day = "Day n" (첫 사진의 글 날짜부터 센 일수 + 1) · before / after = Before & After의 이름표 */
 export const MEDIA_SEQUENCE_LABELS = ['day', 'before', 'after'] as const;
 export type MediaSequenceLabel = (typeof MEDIA_SEQUENCE_LABELS)[number];
@@ -461,6 +469,11 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   c.nullable(s.mediaMotion, () => {
     if (!c.obj(`${p}.mediaMotion`, s.mediaMotion)) return false;
     const m = s.mediaMotion; c.num(`${p}.mediaMotion.zoomFrom`, m.zoomFrom, { min: 0.5, max: 3 }); c.num(`${p}.mediaMotion.zoomTo`, m.zoomTo, { min: 0.5, max: 3 }); c.oneOf(`${p}.mediaMotion.easing`, m.easing, EASINGS);
+    if (m.focus !== undefined && c.obj(`${p}.mediaMotion.focus`, m.focus)) for (const k of ['from', 'to'] as const) if (c.obj(`${p}.mediaMotion.focus.${k}`, m.focus[k])) {
+      c.num(`${p}.mediaMotion.focus.${k}.x`, m.focus[k].x, { min: 0, max: 1 }); c.num(`${p}.mediaMotion.focus.${k}.y`, m.focus[k].y, { min: 0, max: 1 });
+    }
+    if (m.fromFit !== undefined) c.bool(`${p}.mediaMotion.fromFit`, m.fromFit);
+    if (m.moveFrames !== undefined) c.frame(`${p}.mediaMotion.moveFrames`, m.moveFrames, 1);
     return true;
   });
   if (s.mediaSequence !== undefined) {
@@ -476,6 +489,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     const m = s.mediaClip; c.oneOf(`${p}.mediaClip.fit`, m.fit, MEDIA_FITS); c.frame(`${p}.mediaClip.inFrame`, m.inFrame);
     c.nullable(m.outFrame, () => c.frame(`${p}.mediaClip.outFrame`, m.outFrame, typeof m.inFrame === 'number' ? m.inFrame + 1 : 1));
     c.oneOf(`${p}.mediaClip.end`, m.end, MEDIA_ENDS); c.bool(`${p}.mediaClip.muted`, m.muted);
+    if (m.rate !== undefined) c.num(`${p}.mediaClip.rate`, m.rate, { min: P2_CONFIG.speed.fine.min, max: P2_CONFIG.speed.fine.max });
     return true;
   });
   if (c.arr(`${p}.animationTracks`, s.animationTracks)) s.animationTracks.forEach((a, i) => {

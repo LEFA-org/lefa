@@ -3,9 +3,11 @@
 // 재생 중에는 요소가 스스로 돌되 0.25초 넘게 어긋나면(되풀이로 처음으로 돌아갈 때 등) 다시 맞춘다. 멈춤(hold)이면 마지막 화면에서 세운다.
 // 소리는 재생 중 · 소리를 켠 장면에서만 (편집하면서 스크럽할 때는 늘 조용하다)
 import { Box } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ProjectAsset } from '@api/lib/media-projects';
 import type { MediaState } from '@api/lib/media-scene';
+import { mediaRect } from '@api/lib/media-export/render-plan';
+import { P2_CONFIG } from '@api/lib/media-physical-p2-config';
 import { useT } from '@/lib/i18n';
 
 /** evaluate의 mediaFrames: 영상 자산 id → 원본 길이 (프로젝트 fps의 프레임). 길이를 모르는 영상은 빠진다 */
@@ -13,32 +15,47 @@ export function mediaFramesOf(assets: Pick<ProjectAsset, 'id' | 'kind' | 'durati
   return Object.fromEntries(assets.filter((a) => a.kind === 'video' && a.durationS && a.durationS > 0).map((a) => [a.id, a.durationS! * fps]));
 }
 
-export function PreviewMedia({ media, asset, playing, fps }: { media: MediaState | null; asset: Pick<ProjectAsset, 'url' | 'poster' | 'kind'> | null; playing: boolean; fps: number }) {
+/**
+ * aspect = 영상 칸의 가로 / 세로. 초점(focus) · 사진 전체에서 시작(fromFit)이 있는 장면은 내보내기와 같은 mediaRect로 자리를 정해 퍼센트로 놓는다
+ * (사진 크기는 불러온 뒤에 안다 — 그 전에는 예전 방식). 없는 장면은 예전 CSS 확대 그대로
+ */
+export function PreviewMedia({ media, asset, playing, fps, aspect }: { media: MediaState | null; asset: Pick<ProjectAsset, 'url' | 'poster' | 'kind'> | null; playing: boolean; fps: number; aspect: number }) {
   const t = useT();
   const url = asset?.url ?? null;
-  const style = { transform: `scale(${media?.zoom ?? 1})`, objectFit: media?.fit === 'fit' ? 'contain' as const : 'cover' as const };
+  const [dims, setDims] = useState<{ id: string | null; w: number; h: number } | null>(null);
+  const known = dims && dims.id === (url ?? null) ? dims : null;
+  const placed = media && (media.focus || media.fromFit !== undefined) && known ? mediaRect({ width: known.w, height: known.h }, { x: 0, y: 0, w: aspect, h: 1 }, media) : null;
+  const style: CSSProperties = placed
+    ? { inset: 'auto', left: `${(placed.x / aspect) * 100}%`, top: `${placed.y * 100}%`, width: `${(placed.w / aspect) * 100}%`, height: `${placed.h * 100}%`, objectFit: 'fill' }
+    : { transform: `scale(${media?.zoom ?? 1})`, objectFit: media?.fit === 'fit' ? 'contain' : 'cover' };
   if (!url || !media) return <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{t('No photo or video in this scene')}</span>;
-  if (asset?.kind === 'video' && media.video) return <PreviewVideo src={url} poster={asset.poster ?? null} seconds={media.video.seconds} muted={media.video.muted} playing={playing} fps={fps} style={style} />;
-  return <img src={url} alt="" className="lf-mle-preview__media" style={style} />;
+  if (asset?.kind === 'video' && media.video) return <PreviewVideo src={url} poster={asset.poster ?? null} seconds={media.video.seconds} muted={media.video.muted} rate={media.video.rate ?? 1} playing={playing} fps={fps} style={style} onSize={(w, h) => setDims({ id: url, w, h })} />;
+  return <img src={url} alt="" className="lf-mle-preview__media" style={style} onLoad={(e) => setDims({ id: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />;
 }
 
-function PreviewVideo({ src, poster, seconds, muted, playing, fps, style }: { src: string; poster: string | null; seconds: number; muted: boolean; playing: boolean; fps: number; style: React.CSSProperties }) {
+/**
+ * 배속(rate): 브라우저가 소리 없이도 매끄럽게 되는 범위(P2_CONFIG.speed.nativePlayback)면 playbackRate로 돌리고,
+ * 그 밖(아주 빠르거나 느림)이면 재생 헤드가 가리키는 원본 시각으로 프레임마다 옮긴다 (내보내기와 같은 시각 — 소리는 배속이 1이 아니면 늘 꺼져 있다)
+ */
+function PreviewVideo({ src, poster, seconds, muted, rate, playing, fps, style, onSize }: { src: string; poster: string | null; seconds: number; muted: boolean; rate: number; playing: boolean; fps: number; style: CSSProperties; onSize: (w: number, h: number) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const last = useRef(seconds);
   useEffect(() => {
     const v = ref.current; if (!v) return;
     const advancing = seconds !== last.current; last.current = seconds;
-    v.muted = muted || !playing;
+    const native = rate >= P2_CONFIG.speed.nativePlayback.min && rate <= P2_CONFIG.speed.nativePlayback.max;
+    v.muted = muted || !playing || rate !== 1;
+    if (v.playbackRate !== (native ? rate : 1)) v.playbackRate = native ? rate : 1;
     const off = Math.abs(v.currentTime - seconds);
-    if (!playing || !advancing) {
+    if (!playing || !advancing || !native) {
       if (!v.paused) v.pause();
       if (off > 1 / (2 * fps)) v.currentTime = seconds;
       return;
     }
-    if (off > 0.25) v.currentTime = seconds;
+    if (off > 0.25 * Math.max(1, rate)) v.currentTime = seconds;
     if (v.paused) void v.play().catch(() => undefined);
-  }, [seconds, muted, playing, fps]);
+  }, [seconds, muted, rate, playing, fps]);
   useEffect(() => () => { const v = ref.current; if (v) v.pause(); }, []);
   return <video ref={ref} src={src} poster={poster ?? undefined} className="lf-mle-preview__media" style={style} muted playsInline preload="auto" aria-hidden data-testid="preview-video"
-    onLoadedData={(e) => { e.currentTarget.currentTime = last.current; }} />;
+    onLoadedData={(e) => { const v = e.currentTarget; v.currentTime = last.current; if (v.videoWidth > 0) onSize(v.videoWidth, v.videoHeight); }} />;
 }

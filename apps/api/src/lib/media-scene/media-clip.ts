@@ -1,5 +1,6 @@
 // 사진 · 영상 장면의 놓는 법과 영상 클립 (ML-004 · N4.5d: fit/fill · 자르기 · 되풀이/멈춤 · 소리) + 그림 · 로고 · 도형 얹기 (ML-020 Elements).
 // 순수 — 편집기 · 미리보기 · 내보내기 · 테스트가 같이 쓴다. 규칙을 어기면 바꾸지 않고 { ok: false, reason }을 돌려준다
+import { P2_CONFIG } from '../media-physical-p2-config';
 import { addClip, addTrack, createClip, removeClip, updateScene, type OpResult } from './ops';
 import { aspectRatio, overlappingClips, type Box, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
 import { safeZoneEdges, safeZoneRect } from './text';
@@ -7,6 +8,13 @@ import { safeZoneEdges, safeZoneRect } from './text';
 /** 영상은 처음에 소리를 끈다 (찍을 때의 잡음이 음악 위에 깔리지 않게 — 켜는 것은 사람이 고른다) */
 export const DEFAULT_MEDIA_CLIP: MediaClip = { fit: 'fill', inFrame: 0, outFrame: null, end: 'loop', muted: true };
 export const mediaClipOf = (sc: Pick<Scene, 'mediaClip'>): MediaClip => ({ ...DEFAULT_MEDIA_CLIP, ...(sc.mediaClip ?? {}) });
+/** 영상 클립의 배속 (없으면 1배). 범위 밖의 값은 범위 안으로 — 손으로 고친 스냅샷이 0이나 음수로 나눗셈을 깨지 않게 */
+export const clipRateOf = (clip: Pick<MediaClip, 'rate'>): number => {
+  const r = clip.rate; if (typeof r !== 'number' || !Number.isFinite(r)) return 1;
+  return Math.min(P2_CONFIG.speed.fine.max, Math.max(P2_CONFIG.speed.fine.min, r));
+};
+/** 1배가 아니면 소리는 늘 꺼진다 (저장된 muted는 그대로 둔다 — 1배로 돌리면 이전 선택이 돌아온다) */
+export const clipMutedNow = (clip: Pick<MediaClip, 'muted' | 'rate'>): boolean => clip.muted || clipRateOf(clip) !== 1;
 
 /** 원본 안에서 쓰는 길이 (프레임): 자른 끝(원본보다 길면 원본 끝) − 시작. 원본 길이도 끝도 모르면 null */
 export function trimmedFrames(clip: MediaClip, sourceFrames?: number | null): number | null {
@@ -15,12 +23,18 @@ export function trimmedFrames(clip: MediaClip, sourceFrames?: number | null): nu
   return out === null ? null : Math.max(1, out - clip.inFrame);
 }
 
-/** 장면 로컬 프레임 → 원본 프레임. 자른 길이보다 장면이 길면 loop는 처음부터, hold는 마지막 프레임에 멈춘다 (프레임만으로 정해진다 — 스크럽해도 같다) */
+/** 장면 로컬 프레임 → 원본 프레임. 자른 길이보다 장면이 길면 loop는 처음부터, hold는 마지막 프레임에 멈춘다 (프레임만으로 정해진다 — 스크럽해도 같다). 배속(rate)은 장면 프레임에 곱한다 */
 export function mediaSourceFrame(clip: MediaClip, localFrame: number, sourceFrames?: number | null): number {
-  const f = Math.max(0, Math.floor(localFrame));
+  const f = Math.floor(Math.max(0, Math.floor(localFrame)) * clipRateOf(clip) + 1e-9);
   const len = trimmedFrames(clip, sourceFrames);
   if (len === null) return clip.inFrame + f;
   return clip.inFrame + (clip.end === 'loop' ? f % len : Math.min(f, len - 1));
+}
+
+/** 클립이 이 배속으로 재생되는 길이 (장면 프레임, 최소 1프레임): 자른 길이 ÷ 배속. 원본 길이를 모르면 null */
+export function clipPlayFrames(clip: MediaClip, sourceFrames?: number | null): number | null {
+  const len = trimmedFrames(clip, sourceFrames);
+  return len === null ? null : Math.max(1, Math.round(len / clipRateOf(clip)));
 }
 
 /**
@@ -32,6 +46,8 @@ export function setMediaClip(s: ProjectSnapshot, sceneId: string, patch: Partial
   if (!sc) return { ok: false, reason: 'not-found' };
   if (sc.kind !== 'media') return { ok: false, reason: 'out-of-range' };
   const next: MediaClip = { ...mediaClipOf(sc), ...patch };
+  if (next.rate !== undefined && !(next.rate >= P2_CONFIG.speed.fine.min && next.rate <= P2_CONFIG.speed.fine.max)) return { ok: false, reason: 'out-of-range' };
+  if (next.rate === 1) delete next.rate; // 1배는 쓰지 않은 것과 같다 — 예전 스냅샷과 같은 모양
   const src = sourceFrames != null && sourceFrames > 0 ? Math.floor(sourceFrames) : null;
   next.inFrame = Math.round(next.inFrame);
   if (next.outFrame !== null) next.outFrame = Math.round(src !== null ? Math.min(next.outFrame, src) : next.outFrame);
@@ -48,7 +64,7 @@ export function videoAudioPlan(s: ProjectSnapshot, sourceSeconds: (assetId: stri
   for (const sc of s.scenes) {
     const id = sc.assetRefs[0];
     if (sc.kind !== 'media' || !id || kinds.get(id) !== 'video') continue;
-    const clip = mediaClipOf(sc); if (clip.muted) continue;
+    const clip = mediaClipOf(sc); if (clipMutedNow(clip)) continue; // 배속이 1이 아니면 소리가 없다
     const secs = sourceSeconds(id); const len = trimmedFrames(clip, secs != null ? secs * s.fps : null);
     const span = len === null ? sc.durationFrames : clip.end === 'loop' ? len : Math.min(len, sc.durationFrames);
     for (let at = 0; at < sc.durationFrames; at += span) {

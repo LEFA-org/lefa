@@ -19,10 +19,10 @@ export function photoDecodeSize(src: Size, out: Size, zoom = 1, factor = PHOTO_D
   return { width: Math.max(1, Math.round(src.width * scale)), height: Math.max(1, Math.round(src.height * scale)) };
 }
 
-/** 사진 장면이 쓰는 가장 큰 확대 (mediaMotion의 zoomFrom · zoomTo 중 큰 값, 없으면 1) */
-export function maxMediaZoom(scenes: readonly { mediaMotion: { zoomFrom: number; zoomTo: number } | null }[]): number {
+/** 사진 장면이 쓰는 가장 큰 확대 (mediaMotion의 zoomFrom · zoomTo 중 큰 값, 없으면 1). fromFit이면 zoomFrom은 쓰지 않는다 — zoomTo가 fill(cover)에 대한 배율이라 byCover와 같은 기준이다 */
+export function maxMediaZoom(scenes: readonly { mediaMotion: { zoomFrom: number; zoomTo: number; fromFit?: boolean } | null }[]): number {
   let z = 1;
-  for (const s of scenes) if (s.mediaMotion) z = Math.max(z, s.mediaMotion.zoomFrom, s.mediaMotion.zoomTo);
+  for (const s of scenes) if (s.mediaMotion) z = Math.max(z, s.mediaMotion.fromFit ? 1 : s.mediaMotion.zoomFrom, s.mediaMotion.zoomTo);
   return z;
 }
 

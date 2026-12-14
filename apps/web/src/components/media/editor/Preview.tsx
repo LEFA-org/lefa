@@ -8,7 +8,7 @@ import { fitInside, type Size } from '@api/lib/media-layout';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { transitionMix } from '@api/lib/media-export/render-plan';
 import type { ProjectDetail } from '@api/lib/media-projects';
-import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneFrameView, transitionChoiceOf, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+import { aspectRatio, evaluate, modelInfoOf, projectBox, safeZoneRect, sceneFrameView, transitionChoiceOf, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
 import { useT, type T } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -154,7 +154,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         <canvas ref={fromRef} className="lf-mle-preview__from" hidden={!mix} aria-hidden width={Math.round(box.width * dpr)} height={Math.round(box.height * dpr)}
           style={mix ? { opacity: mix.from, transform: `translate(${mix.fromShiftX * 100}%, ${mix.fromShiftY * 100}%)` } : undefined} />
         <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
-          {fs.kind === 'media' && <PreviewMedia media={media} asset={mediaUrl ? project.assets.find((a) => a.id === media?.assetId) ?? null : null} playing={playing} fps={snapshot.fps} />}
+          {fs.kind === 'media' && <PreviewMedia media={media} asset={mediaUrl ? project.assets.find((a) => a.id === media?.assetId) ?? null : null} playing={playing} fps={snapshot.fps} aspect={aspectRatio(snapshot.aspect)} />}
           <div ref={host} className="lf-mle-preview__gl" hidden={fs.kind !== 'model'} />
           {fs.kind === 'model' && state === 'none' && <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{project.model?.state === 'converting' ? t('The 3D model is still being prepared.') : t('No 3D model in this project')}</span>}
           {fs.kind === 'model' && state === 'loading' && <span className="lf-mle-preview__empty" role="status"><Loader2 size={18} className="lf-spin" aria-hidden />{t('Loading the 3D model…')} {pct > 0 && pct < 100 ? `${pct}%` : ''}</span>}
