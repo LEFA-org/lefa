@@ -78,11 +78,11 @@ export const mediaPhysicalHowto: Catalog = {
   'Start with a parts photo: lay all the pieces in a row on a plain background.': 'パーツの写真から始めましょう。無地の背景に、すべてのパーツを一列に並べます。',
   'Fill the frame: the model should take up about {pct}% of the photo.': '画面いっぱいに撮りましょう。モデルが写真の約{pct}%を占めるようにします。',
   'Keep the model in the same place in every photo, unless a step needs a turn.': 'ステップで向きを変える場合を除き、どの写真でもモデルを同じ位置に置きましょう。',
-  'Take a close-up when a small connection is hard to see.': '小さなつなぎ目が見えにくいときは、クローズアップを1枚撮りましょう。',
+  'Technique Tutorial uses up to {max} steps, one photo each. The parts photo, close-ups and result count too, so plan your steps to fit.': 'Technique Tutorialのステップは最大{max}個で、1ステップに写真1枚です。パーツの写真・クローズアップ・仕上がりも1ステップずつ使うので、その数に収まるようにステップを組みましょう。',
   'Parts photo — All pieces in a row on a plain background.': 'パーツの写真 — 無地の背景に、すべてのパーツを一列に並べます。',
   'Step photos — One for each step. Same angle, same spot.': 'ステップの写真 — ステップごとに1枚、同じ角度、同じ位置で撮ります。',
   'Close-up — Only where a small connection is hard to see.': 'クローズアップ — 小さなつなぎ目が見えにくいときだけ撮ります。',
-  'Result — The finished model, front and side.': '仕上がり — 完成したモデルを、正面と横から撮ります。',
+  'Result — The finished model, as your last photo. It also opens the video.': '仕上がり — 完成したモデルを最後の1枚として撮ります。動画の最初の場面にも使われます。',
   // Photo carousel
   'Same distance for every slide. The cover leaves room for the title.': 'すべてのスライドを同じ距離で撮ります。カバーにはタイトルを入れる余白を残します。',
   'Shoot the cover first: three-quarter view, model centered, space above.': 'まずカバーを撮りましょう。斜め前から、モデルを中央に置き、上に余白を残します。',

@@ -20,8 +20,8 @@ export const HOWTO_CONFIG = {
   detail: { points: [1, P2_CONFIG.focus.maxPoints] as Range, modelPct: 70 },
   /** Final Brick. 영상 길이(초) · 마지막 부품 전(초) · 후(초) · LEFA가 빠르게 하는 배속 · 마지막 단계 사진 수 · 턴테이블 길이(초). TBD */
   finalBrick: { clipS: [10, 20] as Range, beforeS: [2, 3] as Range, afterS: 2, speedX: [2, 4] as Range, lastPhotos: [3, P2_CONFIG.finalBrick.lastPhotos] as Range, turntableS: [10, 15] as Range },
-  /** Technique Tutorial. 사진에서 모델이 차지하는 비율(%). TBD */
-  tutorial: { modelPct: 70 },
+  /** Technique Tutorial. 사진에서 모델이 차지하는 비율(%). TBD · 사진 수의 위쪽 끝은 앱의 단계 한도 (부품 사진 · 클로즈업 · 결과도 한 단계씩 쓴다) */
+  tutorial: { modelPct: 70, maxPhotos: P3_CONFIG.steps.max },
   /** Photo carousel. 클로즈업 수. TBD */
   carousel: { closeUps: [2, 4] as Range, /** 안내가 권하는 비율 (앱의 캐러셀 비율과 같다) */ aspects: P3_CONFIG.carousel.aspects, cover: P3_CONFIG.carousel.defaultAspect },
 } as const;

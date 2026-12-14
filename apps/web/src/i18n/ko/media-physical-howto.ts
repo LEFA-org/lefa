@@ -78,11 +78,11 @@ export const mediaPhysicalHowto: Catalog = {
   'Start with a parts photo: lay all the pieces in a row on a plain background.': '부품 사진으로 시작해요. 무늬 없는 배경에 부품을 한 줄로 펼쳐요.',
   'Fill the frame: the model should take up about {pct}% of the photo.': '화면을 채워요. 모델이 사진의 약 {pct}%를 차지하게 해요.',
   'Keep the model in the same place in every photo, unless a step needs a turn.': '단계에서 돌려야 하는 경우가 아니면, 모든 사진에서 모델 자리를 같게 해요.',
-  'Take a close-up when a small connection is hard to see.': '작은 연결 부분이 잘 안 보이면 클로즈업을 한 장 찍어요.',
+  'Technique Tutorial uses up to {max} steps, one photo each. The parts photo, close-ups and result count too, so plan your steps to fit.': 'Technique Tutorial의 단계는 최대 {max}개이고, 단계마다 사진이 한 장이에요. 부품 사진·클로즈업·결과 사진도 한 단계씩 차지하니 그 안에 들어가게 단계를 나눠요.',
   'Parts photo — All pieces in a row on a plain background.': '부품 사진 — 무늬 없는 배경에 부품을 한 줄로 펼쳐요.',
   'Step photos — One for each step. Same angle, same spot.': '단계 사진 — 단계마다 한 장, 같은 각도 같은 자리예요.',
   'Close-up — Only where a small connection is hard to see.': '클로즈업 — 작은 연결 부분이 잘 안 보일 때만 찍어요.',
-  'Result — The finished model, front and side.': '결과 — 완성한 모델을 정면과 옆에서 찍어요.',
+  'Result — The finished model, as your last photo. It also opens the video.': '결과 — 완성한 모델을 마지막 사진으로 찍어요. 영상의 첫 장면에도 쓰여요.',
   // Photo carousel
   'Same distance for every slide. The cover leaves room for the title.': '모든 슬라이드를 같은 거리에서 찍어요. 표지는 제목이 들어갈 자리를 남겨요.',
   'Shoot the cover first: three-quarter view, model centered, space above.': '표지를 먼저 찍어요. 3/4 각도, 모델은 가운데, 위에 여백을 둬요.',
