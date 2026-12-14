@@ -19,6 +19,8 @@ export type RunState = {
   frame: number; frames: number; startedAt: number; error: string | null;
   /** 시간 안에 못 받아 대체 글꼴로 그린 글꼴 이름 (슬라이스 C — 내보내기는 멈추지 않고 알린다) */
   fontsFailed: string[];
+  /** Photo carousel (P3): 낱장들 · zip을 만들지 못했나 (낱장은 그대로 받을 수 있다). blob은 그 zip — 못 만들었으면 null */
+  slides: Blob[] | null; zipFailed: boolean;
   blob: Blob | null; format: MediaFormat; codec: string | null; width: number; height: number;
   /** 지금 그리는 프레임 (출력 크기) — 화면에 붙여 진행을 보인다 */
   canvas: HTMLCanvasElement;
@@ -66,8 +68,8 @@ export function startRun(job: RunJob): Run {
   sessionStorage.setItem(KEY(job.id), job.token);
   const size = outputSize(job.kind, job.aspect, job.settings.smaller);
   const canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
-  const frames = job.kind === 'video' ? (job.project ? job.project.frames : turntable(job.settings.speed).frames) : 1;
-  const run: Run = { job, listeners: new Set(), abort: new AbortController(), state: { stage: 'loading', frame: 0, frames, startedAt: Date.now(), error: null, fontsFailed: [], blob: null, format: job.format, codec: null, width: size.width, height: size.height, canvas }, keep: false };
+  const frames = job.kind === 'video' ? (job.project ? job.project.frames : turntable(job.settings.speed).frames) : job.project?.carousel ? job.project.carousel.length : 1;
+  const run: Run = { job, listeners: new Set(), abort: new AbortController(), state: { stage: 'loading', frame: 0, frames, startedAt: Date.now(), error: null, fontsFailed: [], slides: null, zipFailed: false, blob: null, format: job.format, codec: null, width: size.width, height: size.height, canvas }, keep: false };
   runs.set(job.id, run);
   void execute(run);
   return run;
@@ -91,10 +93,19 @@ async function execute(run: Run) {
   try {
     // 서버가 끊김(interrupted) · 더 이상 만들지 않음(gone: 다른 탭이나 Ops가 취소했다)이라 하면 끝까지 그리지 않고 멈춘다
     beat = setInterval(() => { void mediaProgress(job.token, percent(run.state)).then((r) => { if ('code' in r && (r.code === 'interrupted' || r.code === 'gone')) run.abort.abort(); }).catch(() => undefined); }, MEDIA_CONFIG.heartbeatMs);
-    let blob: Blob; let format = job.format; let codec: string | null = null;
+    let blob: Blob | null; let format = job.format; let codec: string | null = null; let slides: Blob[] | null = null; let zipFailed = false;
     // 렌더 · 인코딩 코드는 여기서야 받는다 (lib/media/render · video · scene-render)
     const r = await import('./render');
-    if (job.project) {
+    if (job.project?.carousel) {
+      // Photo carousel (P3): 장면마다 한 장 → 각 장 확인 → zip (한 번 = 이미지 1개 — 서버 줄은 하나). 서버에 올리지 않는다
+      const sr = await import('./scene-render'); const cr = await import('./carousel');
+      const out = await sr.renderCarousel(job.project, { format: job.format as 'png' | 'jpg', size, canvas: run.state.canvas, signal,
+        onProgress: (p) => emit(run, { stage: p.stage, frame: p.frame }), onFontsFailed: (fonts) => emit(run, { fontsFailed: fonts }) });
+      slides = out.slides; blob = null;
+      for (const sl of slides) { const bad = await r.checkFile(sl, { format, size }); if (bad) throw new Error(bad); }
+      emit(run, { stage: 'encoding', frame: run.state.frames });
+      try { blob = await cr.buildZip(slides, slides.map((_, i) => cr.slideFileName(job.title, job.aspect, i, slides!.length, format))); } catch { zipFailed = true; }
+    } else if (job.project) {
       const sr = await import('./scene-render');
       const out = await sr.renderProject(job.project, { kind: job.kind, format: job.format, size, canvas: run.state.canvas, signal,
         onProgress: (p) => emit(run, { stage: p.stage, frame: p.frame, ...(p.format ? { format: p.format } : {}) }), onFontsFailed: (fonts) => emit(run, { fontsFailed: fonts }) });
@@ -119,12 +130,16 @@ async function execute(run: Run) {
         blob = out.blob; format = out.format; codec = out.codec;
       }
     }
-    const bad = await r.checkFile(blob, { format, size, seconds: job.kind === 'video' ? (job.project ? job.project.seconds : turntable(job.settings.speed).seconds) : undefined });
-    if (bad) throw new Error(bad);
-    const fin = await finishMedia(job.token, { format, width: size.width, height: size.height, bytes: blob.size });
+    if (!slides) {
+      const bad = await r.checkFile(blob!, { format, size, seconds: job.kind === 'video' ? (job.project ? job.project.seconds : turntable(job.settings.speed).seconds) : undefined });
+      if (bad) throw new Error(bad);
+    }
+    const bytes = slides ? slides.reduce((n, x) => n + x.size, 0) : blob!.size; // 캐러셀은 낱장의 합 (zip은 같은 크기에 머리만 더한다)
+    const fin = await finishMedia(job.token, { format, width: size.width, height: size.height, bytes });
     if ('error' in fin) throw new Error(fin.error);
-    run.keep = (await saveResult({ jobId: job.id, blob, name: job.title, thumb: thumbOf(run.state.canvas, size.width, size.height), at: Date.now() })) === null;
-    emit(run, { stage: 'ready', blob, format, codec, frame: run.state.frames });
+    const keepBlob = blob ?? slides![0]!;
+    run.keep = (await saveResult({ jobId: job.id, blob: keepBlob, name: job.title, thumb: thumbOf(run.state.canvas, size.width, size.height), at: Date.now(), ...(slides ? { slides } : {}) })) === null;
+    emit(run, { stage: 'ready', blob, slides, zipFailed, format, codec, frame: run.state.frames });
   } catch (e) {
     if ((e instanceof Error && e.name === 'Cancelled') || signal.aborted) { emit(run, { stage: 'cancelled' }); }
     else {

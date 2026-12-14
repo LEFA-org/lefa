@@ -26,9 +26,10 @@ import { usePhone } from '@/lib/media/use-phone';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
-import { previewTemplateSwitch, revealFrame } from '@api/lib/media-quick';
+import { previewTemplateSwitch, revealFrame, setAspect } from '@api/lib/media-quick';
+import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
-  SCENE_LIMITS, beforeAfterOf, findTemplate, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
+  SCENE_LIMITS, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
@@ -206,7 +207,11 @@ export function useShell(d: ShellData) {
       else cantRead();
       return;
     }
-    applySwitch(r.snapshot);
+    // Photo carousel은 4:5(또는 1:1)가 기본이고 Technique Tutorial은 9:16이 기본이다 (P3 — 바꿀 수 있다): 다른 쪽에서 옮겨 올 때만 맞춘다
+    const from = resolveTemplateSlug(sRef.current.templateSlug);
+    const want = slug === 'photo-carousel' && from !== 'photo-carousel' && !isCarouselAspect(r.snapshot.aspect) ? P3_CONFIG.carousel.defaultAspect : slug === 'technique-tutorial' && from === 'photo-carousel' && r.snapshot.aspect === P3_CONFIG.carousel.defaultAspect ? '9:16' : null;
+    const aspected = want ? setAspect(r.snapshot, want) : null;
+    applySwitch(aspected?.ok ? aspected.snapshot : r.snapshot);
   };
   const pick = (slug: MediaTemplateSlug | 'blank') => {
     if (slug === (resolveTemplateSlug(s.templateSlug) ?? 'blank')) { setPending(null); return; } // 옛 slug(지운 템플릿)는 옮겨 간 템플릿 카드가 지금 것

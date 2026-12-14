@@ -4,7 +4,7 @@
 // 새로 더한 것은 "프레임마다 evaluate(snapshot, frame, ctx)"뿐이다 — 에디터 미리보기와 같은 함수가 카메라 · 부품 움직임 · 글자 · 전환을 정하고,
 // 이 파일은 그 상태를 캔버스에 칠한다 (숫자는 @api/lib/media-export/render-plan, 테스트는 apps/api/test/media-export-render-plan)
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
-import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
+import { MEDIA_CONFIG, type MediaAspect, type MediaBackground, type MediaFormat } from '@api/lib/media-config';
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { BitmapCache, maxMediaZoom } from '@api/lib/media-export/photo-decode';
 import { boxRect, containRect, creditLine, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
@@ -23,7 +23,9 @@ import { Cancelled, videoPath, type VideoPath } from './video';
 /** credit: 샘플 모델의 원작자 표기 — 스냅샷이 이 모델을 쓰면 모든 프레임에 그린다 (끌 수 없다) */
 export type SceneAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; url: string | null; revisionId: string | null; credit?: string | null };
 /** 내보내기 하나: 스냅샷과 그 자산, 출력 fps · 프레임 수 (서버 settings.v2와 같은 값), 스틸이면 그 프레임 */
-export type ProjectRun = { snapshot: ProjectSnapshot; assets: SceneAsset[]; fps: number; frames: number; seconds: number; still: number | null; format?: TextFormatter };
+export type ProjectRun = { snapshot: ProjectSnapshot; assets: SceneAsset[]; fps: number; frames: number; seconds: number; still: number | null; format?: TextFormatter;
+  /** Photo carousel (P3): 슬라이드마다 그릴 프로젝트 프레임 (장면 길이의 60% 시점) — 있으면 이미지 내보내기는 장면마다 한 장 */
+  carousel?: number[] };
 export type SceneProgress = { stage: 'frames' | 'encoding'; frame: number; frames: number; format?: MediaFormat };
 
 const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, sans-serif';
@@ -316,6 +318,41 @@ export async function paintStill(canvas: HTMLCanvasElement, run: ProjectRun, fra
     if (shown) await paintFrame(canvas.getContext('2d')!, size, o.text === false ? { ...shown, overlays: shown.overlays.filter((x) => x.kind !== 'text') } : shown, l, run.snapshot.fps, scratch);
   } finally {
     l.models.clear(); release(l);
+    for (const x of scratch) x.width = x.height = 0;
+  }
+}
+
+/**
+ * Photo carousel (P3): 슬라이드마다 evaluate() → paintFrame으로 한 장씩 (미리보기와 같은 프레임) → PNG · JPG. 장마다 비트맵을 놓고 다음 장 (메모리는 한 장씩 풀린다).
+ * 사진은 출력 크기에 맞춰 풀어 한꺼번에 몇 장만 들고 있다 (P0). 서버에 아무것도 보내지 않는다
+ */
+export async function renderCarousel(run: ProjectRun, o: { format: 'png' | 'jpg'; size: Size; canvas: HTMLCanvasElement; signal?: AbortSignal; onProgress: (p: SceneProgress) => void; onFontsFailed?: (fonts: string[]) => void }): Promise<{ slides: Blob[] }> {
+  const { size, signal } = o; const check = () => { if (signal?.aborted) throw new Cancelled(); };
+  const frames = run.carousel ?? []; if (!frames.length) throw new Error('This project has no scenes.');
+  const keepAlpha = o.format === 'png';
+  const out = o.canvas; out.width = size.width; out.height = size.height;
+  const c = out.getContext('2d', { alpha: keepAlpha })!;
+  const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [canvasOf(size), canvasOf(size)];
+  const l = await loadAssets(run, size, signal, new Set(['audio']));
+  const s = run.snapshot;
+  try {
+    check();
+    const fonts = await loadTextFonts(s, l.ctx, { signal });
+    check();
+    if (fonts.failed.length) o.onFontsFailed?.(fonts.failed);
+    const slides: Blob[] = []; const type = o.format === 'png' ? 'image/png' : 'image/jpeg';
+    for (let i = 0; i < frames.length; i++) {
+      check();
+      const fs = evaluate(s, frames[i]!, l.ctx);
+      if (!fs) throw new Error('This project has no scenes.');
+      await paintFrame(c, size, { ...fs, transition: null }, l, s.fps, scratch, keepAlpha); // 슬라이드는 한 장면의 정지 — 들어오는 전환은 쓰지 않는다
+      slides.push(await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error('The browser couldn’t make the image.'))), type, MEDIA_CONFIG.image.jpgQuality)));
+      o.onProgress({ stage: 'frames', frame: i + 1, frames: frames.length });
+      await breathe();
+    }
+    return { slides };
+  } finally {
+    release(l);
     for (const x of scratch) x.width = x.height = 0;
   }
 }

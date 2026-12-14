@@ -2,7 +2,7 @@
 // 품질 점검 카드 → 이 브라우저가 만들 수 있는지(detectCapability) → Start export. 예전 내보내기 화면(/export)과 편집기 위 내보내기 패널(ExportPanel)이 같이 쓴다.
 // Start export: 서버가 자리를 잡고(startExport — 한도 · 한 번에 하나) 이 탭이 그 작업에 얼린 스냅샷을 그린다(lib/media/export-run → runner → scene-render) → onStarted(작업)
 // 몸(lf-mx__body)과 발(lf-mx__foot)을 나란히 돌려준다: 페이지는 한 상자에, 패널은 몸만 스크롤하고 발(Start)은 아래에 붙인다
-import { AlertTriangle, CheckCircle2, CircleX, Film, Gauge, Image as ImageIcon, Loader2, Monitor, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleX, Film, GalleryHorizontal, Gauge, Image as ImageIcon, Loader2, Monitor, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, SegmentedControl, useToast } from '@/ui';
 import { startExport } from '@/actions/media-export';
@@ -20,6 +20,9 @@ import { textFormatter } from '@/lib/media/text-format';
 import { enqueue } from '@/lib/media/queue';
 import { useRoot } from '@/lib/root';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
+import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
+import { carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate } from '@api/lib/media-scene';
+import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
 import { DEFAULT_EXPORT, EXPORT_FPS, QUALITY_CARD_CHECKS, checkInput, localRenderNote, maxQualityNote, runExportChecks, type CheckItem, type CopyParams, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
@@ -32,7 +35,7 @@ export type ExportData = Loaded<typeof load>;
 export const PROJECT_SAVED_EVENT = 'lefa:media-project-saved';
 export type ProjectSavedDetail = { projectId: string; revision: number; snapshot: ProjectSnapshot };
 
-type Kind = 'video' | 'image';
+type Kind = 'video' | 'image' | 'carousel';
 type Props = {
   d: ExportData;
   /** 페이지(/export)는 취소 링크 · 편집기로 가는 링크, 패널은 편집기 위라 닫기(onEdit)만 */
@@ -51,7 +54,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   const H = variant === 'page' ? 'h2' : 'h3';
   const [video, setVideo] = useState<'mp4' | 'webm'>('mp4');
   const [still, setStill] = useState<'png' | 'jpg'>('png');
-  const [aspect, setAspect] = useState<MediaAspect>(d.aspect ?? p.aspect);
+  const [aspect, setAspect] = useState<MediaAspect>(() => { const a = d.aspect ?? p.aspect; return d.kind === 'carousel' && !isCarouselAspect(a) ? P3_CONFIG.carousel.defaultAspect : a; });
   const [quality, setQuality] = useState<ExportQuality>(DEFAULT_EXPORT.quality);
   const [fps, setFps] = useState<ExportFps>((EXPORT_FPS as readonly number[]).includes(d.snapshot.fps) ? d.snapshot.fps as ExportFps : DEFAULT_EXPORT.fps);
   const [rights, setRights] = useState(false);
@@ -71,7 +74,11 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   }, [aspect]);
 
   const format = kind === 'video' ? video : still;
-  const usage = kind === 'video' ? d.usage.video : d.usage.image;
+  const carousel = kind === 'carousel';
+  const usage = kind === 'video' ? d.usage.video : d.usage.image; // 캐러셀도 이미지 1개 (P3)
+  const plan = useMemo(() => carouselSlides(reflowSnapshot(snap, aspect)), [snap, aspect]);
+  const slideSize = isCarouselAspect(aspect) ? carouselSize(aspect) : null;
+  const aspects = carousel ? MEDIA_ASPECTS.filter(isCarouselAspect) : MEDIA_ASPECTS;
   const newer = !!p.work && !!p.model?.revisionId && !!p.work.currentRevisionId && p.work.currentRevisionId !== p.model.revisionId;
   const result = useMemo(() => runExportChecks(checkInput(snap, {
     aspect, requested: { format, quality, fps }, assets: d.assets, model: p.model ? { version: p.model.version, newer } : null,
@@ -141,36 +148,38 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     setBusy(null);
     if (!viewer) return;
     const ok = enqueue(viewer.id, {
-      projectId: p.work?.id ?? '', mediaProjectId: p.id, kind, aspect, format, title: p.title, labels: { title: p.title, byline: '' },
+      projectId: p.work?.id ?? '', mediaProjectId: p.id, kind: carousel ? 'image' : kind, aspect, format, title: p.title, labels: { title: p.title, byline: '' },
       settings: { background: 'studio_light', text: { title: true, byline: true, position: 'bottom_left' }, camera: null, speed: 'medium', clockwise: true, smaller: quality === '720p' },
-      v2: { quality, fps, frame: d.frame },
+      v2: { quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}) },
     });
     toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
   const start = async () => {
-    if (inflight.current || !result.canStart || (kind === 'video' && cap === undefined)) return;
+    if (inflight.current || !result.canStart || (kind === 'video' && cap === undefined) || (carousel && !slideSize)) return;
     inflight.current = true; setStarting(true); setBusy(null);
     try {
-      const r = await startExport({ mediaProjectId: p.id, kind, format, aspect, quality, fps, frame: d.frame });
+      const sent = carousel ? 'image' : kind;
+      const r = await startExport({ mediaProjectId: p.id, kind: sent, format, aspect, quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}) });
       if ('error' in r) {
         if (r.code === 'busy' && r.active) setBusy(r.active);
         else toast({ title: t(r.error), tone: 'danger' });
         return;
       }
-      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind, aspect, format, settings: r.settings }, r.snapshot, d.assets, p.title); // 이 작업에 얼린 스냅샷
+      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: sent, aspect, format, settings: r.settings }, r.snapshot, d.assets, p.title); // 이 작업에 얼린 스냅샷
       onStarted(r.jobId);
     } finally { inflight.current = false; setStarting(false); }
   };
 
   return <>
     <div className="lf-mx__body">
-      <SegmentedControl<Kind> aria-label={t('What to make')} value={kind} onValueChange={setKind} fullWidth={variant === 'panel'}
-        options={[{ value: 'video', label: video === 'webm' ? t('WebM video') : t('MP4 video'), icon: <Film size={16} aria-hidden /> }, { value: 'image', label: t('Still image'), icon: <ImageIcon size={16} aria-hidden /> }]} />
+      <SegmentedControl<Kind> aria-label={t('What to make')} value={kind} onValueChange={(k) => { setKind(k); if (k === 'carousel' && !isCarouselAspect(aspect)) setAspect(P3_CONFIG.carousel.defaultAspect); }} fullWidth={variant === 'panel'}
+        options={[{ value: 'video', label: video === 'webm' ? t('WebM video') : t('MP4 video'), icon: <Film size={16} aria-hidden /> }, { value: 'image', label: t('Still image'), icon: <ImageIcon size={16} aria-hidden /> },
+          ...(isPhotoTemplate(snap.templateSlug) ? [{ value: 'carousel' as const, label: t('Carousel'), icon: <GalleryHorizontal size={16} aria-hidden /> }] : [])]} />
 
       <div className="lf-stack lf-mx__group">
         <H className="lf-mx__label" id="mx-format">{t('Aspect ratio')}</H>
         <div role="radiogroup" aria-labelledby="mx-format" className="lf-mx__chips">
-          {MEDIA_ASPECTS.map((a) => (
+          {aspects.map((a) => (
             <button key={a} type="button" role="radio" aria-checked={aspect === a} className="lf-mx__chip" data-on={aspect === a || undefined} onClick={() => setAspect(a)}>{a}</button>
           ))}
         </div>
@@ -187,10 +196,24 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
           {limit && <p className="lf-caption" data-testid="export-max-quality">{t(limit)}</p>}
         </div>
       ) : (
-        <div className="lf-stack lf-mx__group">
-          <H className="lf-mx__label">{t('File type')}</H>
-          <SegmentedControl<'png' | 'jpg'> aria-label={t('File type')} value={still} onValueChange={setStill} options={[{ value: 'png', label: 'PNG' }, { value: 'jpg', label: 'JPG' }]} />
-        </div>
+        <>
+          <div className="lf-stack lf-mx__group">
+            <H className="lf-mx__label">{t('File type')}</H>
+            <SegmentedControl<'png' | 'jpg'> aria-label={t('File type')} value={still} onValueChange={setStill} options={[{ value: 'png', label: 'PNG' }, { value: 'jpg', label: 'JPG' }]} />
+          </div>
+          {carousel && slideSize && (
+            <div className="lf-stack lf-mx__group" data-testid="carousel-plan">
+              <H className="lf-mx__label">{t('Slides')}</H>
+              <ol className="lf-p3-xgrid" aria-label={t('Slides')}>{plan.slides.map((sl, i) => <li key={sl.sceneId} data-testid="carousel-cell" title={sl.name}>{i + 1}</li>)}</ol>
+              <p className="lf-caption" data-testid="carousel-count">{t('{n} slides · one for each scene', { n: plan.slides.length })}</p>
+              <p className="lf-caption" data-testid="carousel-size">{t('Each slide is {w} × {h}. About {n} MB in all.', { w: slideSize.width, h: slideSize.height, n: carouselMB(slideSize, plan.slides.length, still) })}</p>
+              {plan.left.length > 0 && <p className="lf-caption lf-p3-warn" role="status" data-testid="carousel-left">{(() => { const a = P3_CONFIG.carousel.maxSlides + 1; const b = P3_CONFIG.carousel.maxSlides + plan.left.length; const max = P3_CONFIG.carousel.maxSlides;
+                return plan.left.length === 1 ? t('A carousel holds up to {max} slides. Scene {a} is left out.', { max, a }) : plan.left.length === 2 ? t('A carousel holds up to {max} slides. Scenes {a} and {b} are left out.', { max, a, b }) : t('A carousel holds up to {max} slides. Scenes {a} to {b} are left out.', { max, a, b }); })()}</p>}
+              {plan.slides.length === 1 && <p className="lf-caption" data-testid="carousel-one">{t('One step makes a {s} s video or {n} slides. Add steps for a longer one.', { s: Math.round(snap.durationFrames / snap.fps), n: plan.slides.length })}</p>}
+              <p className="lf-caption" data-testid="carousel-device">{t('Made on this computer. Nothing is uploaded.')} {t('A carousel counts as 1 image.')}</p>
+            </div>
+          )}
+        </>
       )}
 
       <section className="lf-mx__checks" aria-labelledby="mx-checks" data-testid="export-checks">
@@ -224,7 +247,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
           <span className="lf-stack" style={{ gap: 2 }}><b>{t(note.title)}</b><span>{t(note.detail, note.params)}</span></span>
         </div>
       )}
-      {kind === 'image' && <p className="lf-caption">{d.frame !== null ? t('The image is made on this device from the frame you picked in the editor. Nothing is uploaded.') : t('The image is made on this device from the last frame of the project. Nothing is uploaded.')}</p>}
+      {kind === 'image' && !carousel && <p className="lf-caption">{d.frame !== null ? t('The image is made on this device from the frame you picked in the editor. Nothing is uploaded.') : t('The image is made on this device from the last frame of the project. Nothing is uploaded.')}</p>}
 
       {variant === 'page' && usageLine(t, kind, usage)}
 
@@ -236,14 +259,17 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
       {variant === 'panel' && usageLine(t, kind, usage)}
       {result.blocker && <span className="lf-mx__blocker" role="status">{t(result.blocker.text, tp(result.blocker.params))}</span>}
       {variant === 'page' && <span className="lf-hide-mobile"><LinkButton href={project} variant="ghost">{t('Cancel')}</LinkButton></span>}
-      <Button variant="primary" size="lg" fullWidth={variant === 'panel'} leadingIcon={<Upload size={16} />} disabled={!result.canStart || starting || (kind === 'video' && cap === undefined)} loading={starting} onClick={start} data-testid="export-start">{t('Start export')}</Button>
+      <Button variant="primary" size="lg" fullWidth={variant === 'panel'} leadingIcon={<Upload size={16} />} disabled={!result.canStart || starting || (kind === 'video' && cap === undefined) || (carousel && !slideSize)} loading={starting} onClick={start} data-testid="export-start">{t('Start export')}</Button>
     </div>
   </>;
 }
 
+/** 캐러셀 파일 크기 어림 (MB): 화소 수 × 파일 종류별 바이트(TBD — 사진이 가득한 슬라이드의 PNG ≈ 화소당 1.3바이트 · JPG ≈ 0.25바이트), 소수 한 자리 올림 */
+const carouselMB = (size: { width: number; height: number }, n: number, fmt: 'png' | 'jpg') => Math.max(0.1, Math.ceil(((size.width * size.height * (fmt === 'png' ? 1.3 : 0.25) * n) / 1_048_576) * 10) / 10);
+
 /** "Videos this month: 3 of 20" */
 function usageLine(t: T, kind: Kind, usage: { used: number; limit: number | null }) {
-  return <p className="lf-mx__usage lf-caption"><Gauge size={16} aria-hidden />{kind === 'video'
+  return <p className="lf-mx__usage lf-caption" data-testid="export-usage"><Gauge size={16} aria-hidden />{kind === 'video'
     ? (usage.limit === null ? t('Videos this month: {used}', { used: usage.used }) : t('Videos this month: {used} of {limit}', { used: usage.used, limit: usage.limit }))
     : (usage.limit === null ? t('Images this month: {used}', { used: usage.used }) : t('Images this month: {used} of {limit}', { used: usage.used, limit: usage.limit }))}</p>;
 }

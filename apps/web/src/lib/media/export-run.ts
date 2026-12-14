@@ -5,6 +5,7 @@ import type { MediaAspect, MediaFormat } from '@api/lib/media-config';
 import type { MediaSettings } from '@api/lib/media-jobs';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
+import { carouselSlides } from '@api/lib/media-scene/photo-p3';
 import { startRun } from './runner';
 import type { ProjectRun } from './scene-render';
 import { makeT } from '@/lib/i18n';
@@ -14,13 +15,16 @@ export type ExportJobInput = { jobId: string; token: string; revisionId: string 
 
 /** 스냅샷 → 그릴 것. 비율을 바꿔 내보내면 그 비율로 평가한다 (카메라 구도는 비율마다 다시 맞추고, 글자 · 얹은 것은 그 비율에서 따로 둔 자리 — 없으면 그 비율의 안전영역 안으로 다시 놓는다: reflowSnapshot, 편집기 미리보기와 같은 것) */
 export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], aspect: MediaAspect, v2: ExportSettingsV2): ProjectRun {
+  const view = reflowSnapshot(snapshot, aspect);
   const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
   const locale = lang.startsWith('ko') ? 'ko' : lang.startsWith('ja') ? 'ja' : 'en';
   return {
     format: textFormatter(makeT(locale)), // 화면 언어로 — 미리보기와 같은 글자
-    snapshot: reflowSnapshot(snapshot, aspect),
+    snapshot: view,
     assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId, credit: a.credit ?? null })),
     fps: v2.fps, frames: v2.frames, seconds: v2.seconds, still: v2.frame,
+    // Photo carousel (P3): 서버가 얼린 설정이 "장면마다 한 장"이면 슬라이드 프레임을 같은 순수 함수로 (미리보기의 슬라이드 이동과 같은 프레임)
+    ...(v2.carousel ? { carousel: carouselSlides(view, v2.carousel.slides).slides.map((x) => x.frame) } : {}),
   };
 }
 

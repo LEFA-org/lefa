@@ -10,7 +10,7 @@ import type { LoadArgs } from '@api/wire';
 
 // Media Lab v2 · 내보내기 (D4 MLX01 · MLX02 · MLM04). 주인만 — 남의 · 없는 프로젝트는 404. 꺼져 있으면 경로 자체가 없다(404).
 // 확인 목록 · 어림 · 브라우저 능력은 화면이 순수 함수(media-export)로 계산한다 — 여기서는 스냅샷 · 파일 · 이번 달 사용량만.
-// ?kind=image면 스틸로 시작, ?frame=은 스틸로 쓸 프레임 (에디터의 재생 위치), ?aspect=는 처음 고른 비율 (편집기에서 보던 비율)
+// ?kind=image면 스틸로, ?kind=carousel(또는 Photo carousel 프로젝트)이면 슬라이드 묶음(실물 창작자 P3)으로 시작, ?frame=은 스틸로 쓸 프레임 (에디터의 재생 위치), ?aspect=는 처음 고른 비율 (편집기에서 보던 비율)
 export async function load({ params, sp }: LoadArgs) {
   if (!mediaV2On()) notFound();
   const v = await requireViewer(`/studio/media/projects/${params.id ?? ''}/export`);
@@ -22,5 +22,5 @@ export async function load({ params, sp }: LoadArgs) {
   const aspect = isAspect(sp.aspect) ? sp.aspect : null;
   // 품질 점검 (계획 3.4): 처음 보이는 비율 · 표본 프레임 전 · 음악 확인 전의 결과. 저장하지 않는다 — 화면은 바꿀 때마다 같은 함수로 다시 계산한다
   const quality = runQualityCheck({ snapshot: src!.snapshot, aspect: aspect ?? src!.snapshot.aspect, bounds: model?.bounds ?? null });
-  return { ...src!, usage: await usageFor(v.id), modelBounds: model?.bounds ?? null, frame, kind: sp.kind === 'image' ? 'image' as const : 'video' as const, aspect, quality };
+  return { ...src!, usage: await usageFor(v.id), modelBounds: model?.bounds ?? null, frame, kind: sp.kind === 'carousel' || (!sp.kind && src!.snapshot.templateSlug === 'photo-carousel') ? 'carousel' as const : sp.kind === 'image' ? 'image' as const : 'video' as const, aspect, quality };
 }

@@ -20,7 +20,7 @@ const POLL_MS = 5_000;
 
 /** v2: Media Lab v2 내보내기 — 차례가 되면 프로젝트에서 시작하고(startExport) 그때의 스냅샷을 그린다 (projectId는 쓰지 않는다) */
 export type QueueItem = { id: string; projectId: string; mediaProjectId?: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings; title: string; labels: Labels; at: number;
-  v2?: { quality: ExportQuality; fps: number; frame: number | null } };
+  v2?: { quality: ExportQuality; fps: number; frame: number | null; /** Photo carousel (P3): 장면마다 한 장 · 월 이미지 한도 1개 */ carousel?: boolean } };
 export type QueueNotice = { kind: 'limit'; mediaKind: MediaKind; removed: number } | { kind: 'dropped'; title: string; error: string };
 export type QueueState = { items: QueueItem[]; running: boolean; notice: QueueNotice | null; started: { jobId: string; title: string } | null };
 
@@ -88,7 +88,7 @@ export function clearMediaQueue() {
 
 /** v2 내보내기를 차례에 시작한다: 자리 잡기(startExport — 그때의 프로젝트 스냅샷을 작업에 얼려 돌려준다) → 파일을 읽어 → 이 탭에서 그린다 (lib/media/export-run) */
 async function startV2(it: QueueItem, mediaProjectId: string, v2: NonNullable<QueueItem['v2']>) {
-  const r = await startExport({ mediaProjectId, kind: it.kind, format: it.format, aspect: it.aspect, quality: v2.quality, fps: v2.fps, frame: v2.frame });
+  const r = await startExport({ mediaProjectId, kind: it.kind, format: it.format, aspect: it.aspect, quality: v2.quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}) });
   if (!('ok' in r)) return r;
   const path = `/studio/media/projects/${mediaProjectId}/export`;
   const res = await fetch(loadUrl('studio-media-project-export', new URL(path, location.origin), { id: mediaProjectId }), { credentials: 'same-origin' });

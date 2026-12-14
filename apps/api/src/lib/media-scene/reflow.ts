@@ -5,6 +5,7 @@
 // 다 들어가지 않으면 안전영역 안에 두는 것이 먼저다 (글자가 안전영역 밖으로 나가는 일은 없다).
 // 스냅샷 v2: 사람이 그 비율에서 옮긴 자리(Clip.boxes[비율])가 있으면 다시 놓지 않고 그 자리를 쓴다 — 편집기 미리보기 · 내보내기 · 점검이 모두 reflowSnapshot 하나로 본다
 // 사람이 끌어 옮긴 글자(Clip.moved): 위아래 순서 맞추기에 넣지 않는다. 안전영역 안이면 같은 규칙, 밖에 둔 글자는 안으로 밀지 않는다 (안전영역은 안내 — 화면 밖으로만 사라지지 않게)
+import { isTechniqueTemplate, setTechnique } from './photo-p3';
 import type { OpResult } from './ops';
 import { setViewFraming, templateLayout } from './text-home';
 import { titleLinesIn } from './title-slot';
@@ -131,6 +132,8 @@ function reflowView(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
  */
 export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
   if (s.aspect === to) return s;
+  // Technique Tutorial · Photo carousel (P3): 글자 · 사진 칸의 자리가 비율마다 따로 계산된다 (글자 아래 사진 칸) — 일반 다시 놓기 대신 그 비율의 자리로 다시 만든다
+  if (isTechniqueTemplate(s.templateSlug)) { const r = setTechnique({ ...s, aspect: to }, {}); if (r.ok) return r.snapshot; }
   const view = reflowView(s, to);
   // 모델 구도(cameraFraming)가 피하는 글자 자리: 글자를 어떻게 움직이거나 고쳤든 손 안 댄 템플릿 배치를 같은 규칙으로 다시 놓은 자리 (text-home framingBox)
   setViewFraming(view, () => new Map(reflowView(templateLayout(s), to).tracks.flatMap((t) => t.clips.flatMap((c) => (c.box ? [[c.id, c.box] as const] : [])))));

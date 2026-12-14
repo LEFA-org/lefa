@@ -7,9 +7,10 @@ import { AssetUploadButton } from '@/components/media/AssetUpload';
 import { P2_CONFIG } from '@api/lib/media-physical-p2-config';
 import {
   addDetailPoint, addPhotoAssets, detailRevealOf, finalBrickOf, finalClipFit, finalHoldMinS, focusNearEdge, focusWindow, moveDetailPoint, projectPhotoIds, removeDetailPoint, reorderDetailPoint, setDetailHold,
-  setDetailLevel, setDetailPhoto, setFinalBrick, setPhotoCredit, speedUpToFit, photoCreditOf, type FocusPoint, type FocusZoomLevel, type ProjectSnapshot,
+  setDetailLevel, setDetailPhoto, setFinalBrick, setPhotoCredit, speedUpToFit, photoCreditOf, techniqueOf, type FocusPoint, type FocusZoomLevel, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import { ChoosePhotosDialog, useRun } from './photo-parts';
+import { CreditStarts } from './photo-p3-parts';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-physical-p2.css';
 
@@ -290,13 +291,14 @@ export function FinalPhotosDialog({ onClose }: { onClose: () => void }) {
 /** Words 묶음의 Credit line (모든 사진 템플릿): 마지막 장면 위 한 줄 — 비우면 줄을 뺀다. 라이선스를 대신하지 않는다고 말한다 */
 export function CreditLine() {
   const { t, s, edit } = useShellContext();
-  const text = photoCreditOf(s);
+  const text = photoCreditOf(s); const technique = !!techniqueOf(s);
   return (
     <div className="lf-mi-words__field" data-testid="mi-credit">
       <span className="lf-mi-label" id="mi-credit-label">{t('Credit line')}</span>
       <Input aria-labelledby="mi-credit-label" value={text} size="md" placeholder={t('Credit: …')} data-testid="mi-credit-input"
         onChange={(e) => { const v = e.currentTarget.value; edit((x) => setPhotoCredit(x, v), 'photo-credit', v.trim() ? (c) => c.id === 'text-credit-1' : undefined); }} />
-      <span className="lf-caption">{t('A small line under the title. Say who designed the build. It doesn’t replace a license.')}</span>
+      {technique && <CreditStarts text={text} set={(v) => edit((x) => setPhotoCredit(x, v), 'photo-credit', (c) => c.id === 'text-credit-1')} />}
+      <span className="lf-caption">{technique ? t('A small line under the title. Tap a start to add it. It doesn’t replace a license.') : t('A small line under the title. Say who designed the build. It doesn’t replace a license.')}</span>
     </div>
   );
 }

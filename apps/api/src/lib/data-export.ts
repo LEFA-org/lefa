@@ -79,8 +79,8 @@ export async function buildExport(exportId: string): Promise<void> {
     const mediaProjects = await q(sql`select id, title, template, aspect, mode, duration_s, source_kind, status, work_id, brand, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
     for (const m of mediaProjects) {
       m.files = await q(sql`select name, kind, bytes::float8 as bytes, status, created_at, meta->'beats' as beats, meta->>'from' as origin, meta->>'date' as date from media_project_assets where project_id = ${m.id} order by position`);
-      // snapshot = 그 내보내기에 얼린 프로젝트 판 (0061 — 예전 작업은 null)
-      m.exports = await q(sql`select kind, format, aspect, status, width, height, bytes, created_at, finished_at, snapshot from media_jobs where media_project_id = ${m.id} and user_id = ${uid} order by created_at`);
+      // snapshot = 그 내보내기에 얼린 프로젝트 판 (0061 — 예전 작업은 null) · carousel = Photo carousel 내보내기의 슬라이드 수 · 크기 (실물 창작자 P3, 아니면 null)
+      m.exports = await q(sql`select kind, format, aspect, status, width, height, bytes, created_at, finished_at, settings->'v2'->'carousel' as carousel, snapshot from media_jobs where media_project_id = ${m.id} and user_id = ${uid} order by created_at`);
     }
     // 브랜드 프리셋 (ML-105): 내용 + 로고 파일 (media-lab-brands/)
     const brandPresets = await q(sql`select b.id, b.name, b.data, b.created_at, b.updated_at, m.storage_key from brand_presets b left join media m on m.id = b.logo_media_id where b.owner_id = ${uid} order by b.position, b.created_at`);
