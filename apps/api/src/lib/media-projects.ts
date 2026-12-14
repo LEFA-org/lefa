@@ -572,9 +572,9 @@ function uploadForm(form: FormData | null | undefined) {
   return { list, logo: form?.get('role') === 'logo' };
 }
 
-/** 지금 프로젝트에 있는 종류별 수 — 올린 파일만 (한도는 업로드 기준이라 작품 · Build Log에서 가져온 사진 · 실패한 것은 세지 않는다) */
+/** 지금 프로젝트에 있는 종류별 수 (실패한 것 · Build Log 글에서 가리켜 온 사진은 세지 않는다 — 한도는 업로드 기준이고 Build Log 사진은 한 장면 한도(maxPhotos)가 따로 있다) */
 async function assetCounts(id: string, x: Exec): Promise<Record<UploadKind, number>> {
-  const rows = await x.execute(sql`select kind, count(*)::int as n from media_project_assets where project_id = ${id} and status <> 'failed' and coalesce((meta->>'uploaded')::boolean, false) group by kind`) as unknown as { kind: string; n: number }[];
+  const rows = await x.execute(sql`select kind, count(*)::int as n from media_project_assets where project_id = ${id} and status <> 'failed' and coalesce(meta->>'from', '') <> 'buildlog' group by kind`) as unknown as { kind: string; n: number }[];
   const n = (k: UploadKind) => rows.find((r) => r.kind === k)?.n ?? 0;
   return { image: n('image'), video: n('video'), audio: n('audio') };
 }
