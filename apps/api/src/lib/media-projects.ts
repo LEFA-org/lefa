@@ -19,6 +19,7 @@ import { saveAudio, saveMedia } from './media';
 import { appliedOf, brandLogoName, getBrand } from './media-brands';
 import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
+import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, type ProjectSnapshot } from './media-scene';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
@@ -281,7 +282,7 @@ async function removeHiddenWorks(userId: string, ids: string[]) {
  * 만들기. source: work(내 작품) · sample(정해 둔 샘플) · photos(files의 'files'로 올린 사진 · 동영상) · upload(files의 'model'로 올린 모델 파일 — 숨은 작품의 첫 버전).
  * 사진은 하나씩 확인해 저장하고, 안 되는 파일은 "failed" 파일로 남겨 확인 화면에 이유를 보인다. 하나도 안 되면 프로젝트를 만들지 않는다
  */
-export async function createProject(userId: string, raw: CreateInput, files?: FormData | null): Promise<ProjectResult<{ id: string; warnings: string[] }>> {
+export async function createProject(userId: string, raw: CreateInput, files?: FormData | null): Promise<ProjectResult<{ id: string; warnings: string[]; hevc?: string[] }>> {
   const c = cleanCreate(raw);
   if ('error' in c) return { error: c.error, code: 'BAD_INPUT' };
   const rude = contentError(c.input.title);
@@ -290,7 +291,7 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   const i = c.input;
   const preset = i.brandId ? await getBrand(userId, i.brandId) : null; // 내 프리셋만 (파일을 받기 전에 먼저)
   if (i.brandId && !preset) return { error: 'That brand preset wasn’t found.', code: 'NOT_FOUND' };
-  const assets: Omit<AssetRow, 'projectId'>[] = []; const warnings: string[] = [];
+  const assets: Omit<AssetRow, 'projectId'>[] = []; const warnings: string[] = []; const hevc: string[] = [];
   let workId: string | null = null; let modelRevisionId: string | null = null; let hidden: string | null = null;
   if (i.source === 'upload') {
     const up = await uploadModelFile(userId, files?.get('model'));
@@ -319,7 +320,11 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     // 올리기 횟수는 모델 버전 · 완성 기록 사진과 같은 한도 (한 번에 300 MB까지 받으니 되풀이로 저장소를 채우지 못하게)
     if (await rateLimited(`upload:${userId}`, ...LIMITS.uploadsPerUser)) return { error: SLOW_DOWN, code: 'BAD_INPUT' };
     for (const it of list) {
+      // 아이폰 기본 형식(HEIC · MOV)은 받지 않고 이유와 해결 방법을 알린다 (화면은 보내기 전에 같은 문장을 번역해 보인다)
+      const phone = isAudioFile(it.file) ? null : phoneFormatRefusal(it.file);
+      if (phone) { const r = { error: fillParams(phone.error, phone.params), kind: (it.file.type.startsWith('video/') || /\.mov$/i.test(it.file.name) ? 'video' : 'image') as UploadKind, name: cleanName(it.file.name) }; assets.push({ kind: r.kind, name: r.name, bytes: it.file.size, status: 'failed', meta: { error: r.error } }); warnings.push(r.error); continue; }
       const r = await saveProjectFile(userId, it);
+      if (r.ok && r.kind === 'video' && isHevcCodec(r.info?.codec)) hevc.push(r.name);
       if (r.ok) assets.push({ kind: r.kind, name: r.name, mediaId: r.id, bytes: it.file.size, status: 'ready', meta: { uploaded: true, ...(r.info?.codec ? { codec: r.info.codec } : {}) } });
       else { assets.push({ kind: r.kind, name: r.name, bytes: it.file.size, status: 'failed', meta: { error: r.error } }); warnings.push(r.error); }
     }
@@ -365,7 +370,7 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   await recordMedia(userId, 'media_project_created', { project: id, detail: i.source });
   if (i.template !== 'blank') await recordMedia(userId, 'template_applied', { project: id, detail: i.template }); // Blank는 템플릿이 아니다
   for (const k of new Set(assets.filter((a) => a.status !== 'failed').map((a) => ((a.meta as { role?: string }).role === 'logo' ? 'logo' : a.kind)))) await recordMedia(userId, 'asset_imported', { project: id, detail: k });
-  return { ok: true, id, warnings };
+  return { ok: true, id, warnings, ...(hevc.length ? { hevc } : {}) };
 }
 
 /** 기대한 revision일 때만 바꾸고 revision을 올린다. 없으면 NOT_FOUND, 다르면 REVISION_CONFLICT (지금 revision과 함께) */
@@ -586,7 +591,7 @@ export type AddedAsset = { id: string; kind: UploadKind; name: string };
  * 안 되는 파일은 더하지 않고 이유를 warnings로 (하나도 안 되면 오류). role 'logo'면 사진 하나를 이 프로젝트의 로고로 (전의 로고는 보통 사진이 된다).
  * 장면 그래프 · revision은 건드리지 않는다 — 열려 있는 편집기의 저장과 충돌하지 않게. 장면에 넣는 것은 편집기가 한다
  */
-export async function addProjectAssets(userId: string, id: unknown, form: FormData | null | undefined): Promise<ProjectResult<{ added: AddedAsset[]; warnings: string[] }>> {
+export async function addProjectAssets(userId: string, id: unknown, form: FormData | null | undefined): Promise<ProjectResult<{ added: AddedAsset[]; warnings: string[]; hevc?: string[] }>> {
   if (!isUuid(id)) return NOT_FOUND;
   const [p] = await db.execute(sql`select 1 from media_projects where id = ${id} and owner_id = ${userId}`) as unknown as unknown[];
   if (!p) return NOT_FOUND;
@@ -594,7 +599,7 @@ export async function addProjectAssets(userId: string, id: unknown, form: FormDa
   if (!list.length) return { error: 'Choose a file to add.', code: 'BAD_INPUT' };
   if (logo && list.length > 1) return { error: 'Choose one image for the logo.', code: 'BAD_INPUT' };
   if (list.length > PHOTOS_MAX) return { error: `Add up to ${PHOTOS_MAX} files at a time.`, code: 'BAD_INPUT' };
-  const warnings: string[] = []; const checked: { file: File; kind: UploadKind; poster: File | null; durationS: number | null }[] = [];
+  const warnings: string[] = []; const hevc: string[] = []; const checked: { file: File; kind: UploadKind; poster: File | null; durationS: number | null }[] = [];
   for (const it of list) {
     const k = uploadKindOf(it.file, logo ? 'image' : undefined);
     if (k.ok) checked.push({ ...it, kind: k.kind }); else warnings.push(fillParams(k.error, k.params));
@@ -613,6 +618,7 @@ export async function addProjectAssets(userId: string, id: unknown, form: FormDa
     if (!r.ok) { warnings.push(r.error); continue; }
     const meta: Record<string, unknown> = { uploaded: true };
     if (r.info?.codec) meta.codec = r.info.codec;
+    if (c.kind === 'video' && isHevcCodec(r.info?.codec)) hevc.push(cleanName(c.file.name));
     if (logo) meta.role = 'logo';
     saved.push({ kind: c.kind, name: cleanName(c.file.name), mediaId: r.id, bytes: c.file.size, meta });
   }
@@ -635,7 +641,7 @@ export async function addProjectAssets(userId: string, id: unknown, form: FormDa
     return r ? { error: ASSETS_FULL[r.full!], code: 'LIMIT' } : NOT_FOUND;
   }
   for (const k of new Set(saved.map((a) => (logo ? 'logo' : a.kind)))) await recordMedia(userId, 'asset_imported', { project: id, detail: k });
-  return { ok: true, added: r.ids.map((aid, n) => ({ id: aid, kind: saved[n]!.kind, name: saved[n]!.name })), warnings };
+  return { ok: true, added: r.ids.map((aid, n) => ({ id: aid, kind: saved[n]!.kind, name: saved[n]!.name })), warnings, ...(hevc.length ? { hevc } : {}) };
 }
 
 /**

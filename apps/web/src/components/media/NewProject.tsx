@@ -12,6 +12,7 @@ import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, currentTemplate, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
+import { HEVC_NOTICE, phoneFormatRefusal } from '@api/lib/media-physical-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
@@ -87,7 +88,12 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    const picked = Array.from(list); // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다)
+    // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다). 아이폰 기본 형식(HEIC · MOV)은 고르는 자리에서 이유와 해결 방법을 알리고 뺀다
+    const picked = Array.from(list).filter((f) => {
+      const no = isAudioFile(f) ? null : phoneFormatRefusal(f);
+      if (no) toast({ title: t(no.error, no.params), tone: 'danger' });
+      return !no;
+    });
     setFiles((f) => { const all = [...f, ...picked]; return [...all.filter((x) => !isAudioFile(x)).slice(0, PHOTOS_MAX), ...all.filter(isAudioFile).slice(0, AUDIO_PER_PROJECT)]; });
   };
   const pickModel = async (f: File | null | undefined) => {
@@ -113,6 +119,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
       const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, duration, title, ...(brandId ? { brandId } : {}), ...(template ? { template } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
+      if (r.hevc?.length) toast({ title: t(HEVC_NOTICE, { name: r.hevc.join(', ') }), tone: 'info' });
       // 모델이 있으면 파일 확인(?auto=1)이 진행 · 경고를 보이고, 알릴 것이 없으면 거기서 편집기로 넘어간다. 사진 · 동영상만이면 바로 편집기
       router.push(`/studio/media/projects/${r.id}/${newProjectLanding(source, work?.model ?? null) === 'check' ? 'check?auto=1' : 'edit'}`);
     } finally { setBusy(false); }

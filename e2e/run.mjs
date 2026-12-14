@@ -112,6 +112,8 @@ ORDER.push('149-camera-orbit'); Object.assign(NEEDS, { '149-camera-orbit': ['03-
 ORDER.push('152-camera-dock'); Object.assign(NEEDS, { '152-camera-dock': ['03-signup', '10-upload-publish'] });
 // Media Lab 부드러운 재생: 조립 미리보기 · 설명서 홍보의 카메라는 컷을 넘어 하나의 턴테이블 (일정한 각속도 · 같은 고도)
 ORDER.push('151-smooth-motion'); Object.assign(NEEDS, { '151-smooth-motion': ['03-signup', '10-upload-publish'] });
+// Media Lab 실물 창작자 P0 (사진 · 영상 입력 안정화): HEIC · MOV 거절 안내 · HEVC 알림 · 큰 사진 6장 내보내기가 같은 크기 · 같은 모습 (다크 · 라이트 · 390px)
+ORDER.push('156-media-physical-input'); Object.assign(NEEDS, { '156-media-physical-input': [] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
