@@ -21,6 +21,7 @@ import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import Link from '@/components/Link';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import '@/styles/media-style.css';
+import { sceneName } from '@/lib/media/scene-name';
 
 const SCENE_BACKGROUNDS = MEDIA_BACKGROUNDS.filter((b) => b !== 'transparent');
 
@@ -75,7 +76,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
       <dt id={id('tr-l')}>{t('Transition in')}</dt>
       <dd><Button id={id('tr')} size="lg" variant="secondary" aria-haspopup="dialog" aria-labelledby={`${id('tr-l')} ${id('tr')}`} onClick={() => setTrOpen(true)} data-testid="phone-transition">{trLabel}</Button></dd>
     </dl>
-    {trOpen && <TransitionSheet snapshot={s} sceneId={sc.id} sceneLabel={`${sortedScenes(s.scenes).indexOf(sc) + 1}. ${t(sc.name)}`} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} onClose={() => setTrOpen(false)} />}
+    {trOpen && <TransitionSheet snapshot={s} sceneId={sc.id} sceneLabel={`${sortedScenes(s.scenes).indexOf(sc) + 1}. ${sceneName(t, sc)}`} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} onClose={() => setTrOpen(false)} />}
     </>
   );
 

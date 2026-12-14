@@ -208,6 +208,11 @@ export type Scene = {
   mediaClip?: MediaClip | null;
   /** media 장면만, 사진 여러 장을 차례로 (없으면 assetRefs[0] 하나) */
   mediaSequence?: MediaSequence;
+  /**
+   * media 장면만 (실물 창작자 P3 — Technique Tutorial · Photo carousel, 선택 필드 · 판 그대로): 사진 · 영상이 그려질 칸 (출력 화면 기준 0..1 상자). 없으면 화면 전체 — 예전 그대로.
+   * 칸 밖은 자른다. 글자 아래에 사진을 놓는 슬라이드가 쓴다. 그리는 쪽은 media-export/render-plan의 mediaBoxRect 하나만 쓴다
+   */
+  mediaBox?: Box;
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
@@ -220,7 +225,7 @@ export const STORED_TRACK_TYPES = ['text', 'overlay', 'audio'] as const;
 export type StoredTrackType = (typeof STORED_TRACK_TYPES)[number];
 
 /** work-link = 작품 페이지 주소 (엔딩 카드의 행동 유도 — 계획 3.5). 불러올 때 서버가 work.link에 넣는다 — 공개한 작품이 없으면 숨는다 */
-export const TEXT_BINDINGS = ['custom', 'title', 'creator', 'part-count', 'dimensions', 'build-progress', 'work-link'] as const;
+export const TEXT_BINDINGS = ['custom', 'title', 'creator', 'part-count', 'dimensions', 'build-progress', 'work-link', 'step-number'] as const;
 export type TextBinding = (typeof TEXT_BINDINGS)[number];
 /**
  * size는 짧은 변 1080 기준 px (media-layout과 같은 단위). 아래 선택 필드는 슬라이스 C(글자 모양)가 판을 올리지 않고 더한 것 — 없으면 없는 그대로 그린다 (예전 스냅샷도 맞다).
@@ -484,6 +489,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (s.kind !== 'media') c.err(`${p}.mediaSequence`, 'type', 'only a photo scene can show photos in turn');
     if (Array.isArray(s.assetRefs) && s.assetRefs.length > PHYSICAL_CONFIG.maxPhotos) c.err(`${p}.assetRefs`, 'type', `a scene shows at most ${PHYSICAL_CONFIG.maxPhotos} photos in turn`);
   }
+  if (s.mediaBox !== undefined) { if (s.kind !== 'media') c.err(`${p}.mediaBox`, 'type', 'only a photo scene has a photo area'); else c.box(`${p}.mediaBox`, s.mediaBox); }
   if (s.mediaClip !== undefined) c.nullable(s.mediaClip, () => {
     if (!c.obj(`${p}.mediaClip`, s.mediaClip)) return false;
     const m = s.mediaClip; c.oneOf(`${p}.mediaClip.fit`, m.fit, MEDIA_FITS); c.frame(`${p}.mediaClip.inFrame`, m.inFrame);

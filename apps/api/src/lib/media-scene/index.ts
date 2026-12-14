@@ -48,3 +48,5 @@ export * from './photo-sequence';
 export * from './photo-templates';
 // 실물 창작자 P2: Detail Reveal · Final Brick · 영상 배속 · 크레딧 줄
 export * from './photo-p2';
+// 실물 창작자 P3: Technique Tutorial · Photo carousel (단계 = 장면 = 슬라이드)
+export * from './photo-p3';

@@ -32,6 +32,7 @@ import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
 import { MakeItSheet } from './makeit';
 import { isPhotoProject, photoGroupIcon, photoTabName } from './photo-parts';
+import { SlideNav } from './photo-p3-parts';
 import { MediaTour } from './MediaTour';
 import { ASPECTS, TemplatePhone, type TemplateSheet } from './template-parts';
 import { ModeSwitch, SaveBadge, TopBar } from './TopBar';
@@ -46,6 +47,7 @@ import '@/styles/media-editor-scene.css';
 import '@/styles/media-w1b.css';
 import '@/styles/media-w2c.css';
 import '@/styles/media-d5-shell.css';
+import { sceneName } from '@/lib/media/scene-name';
 
 export function EditorShell({ d }: { d: ShellData }) {
   const sh = useShell(d);
@@ -155,12 +157,15 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     const vertical = s.aspect === '9:16'; const zoneOn = sh.safeAll && vertical;
     const why = vertical ? undefined : t('The safe zone is for 9:16 videos.');
     const extra = !compact && (
+      <>
+      {s.templateSlug === 'photo-carousel' && <SlideNav />}
       <span className="lf-ed5-under">
         <SegmentedControl<MediaAspect> aria-label={t('Aspect ratio')} size="md" value={s.aspect} onValueChange={(a) => sh.edit((x) => setAspect(x, a))} options={ASPECTS.map((a) => ({ value: a, label: a }))} />
         <span title={why}>
           <Button size="md" variant={zoneOn ? 'soft' : 'ghost'} aria-pressed={zoneOn} disabled={!vertical} title={why} leadingIcon={<Scan size={16} />} onClick={() => sh.setSafe((v) => !v)} data-testid="safe-zone-button">{t('Safe zone')}</Button>
         </span>
       </span>
+      </>
     );
     // 폰 (EDM11): 미리보기 오른쪽 위 모서리의 44px 단추
     const corner = compact && (
@@ -330,7 +335,7 @@ function PhoneBody({ sh }: { sh: Shell }) {
       </main>
       {!sh.camEdit && <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
         {/* 사진 템플릿(실물 창작자 P1)은 탭이 여섯 개: Template 다음에 첫 묶음 이름의 탭 (Timelapse · Before & After) — 3D 카메라가 없어 Details는 없다 */}
-        {(isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1)] : PHONE_TABS).map(([k, label, icon]) => (
+        {(isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1).filter(([k]) => !(k === 'music' && sh.s.templateSlug === 'photo-carousel'))] : PHONE_TABS).map(([k, label, icon]) => (
           <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{label === 'Focus' ? t.ctx('Focus', 'tab') : t(label)}</span></button>
         ))}
       </nav>}
@@ -351,7 +356,7 @@ function FinePhone({ sh }: { sh: Shell }) {
         {scenes.map((sc, i) => (
           <li key={sc.id}><button type="button" className="lf-mle-strip__item" aria-pressed={sc.id === current.id} onClick={() => ed.select({ kind: 'scene', id: sc.id })} data-testid="phone-scene">
             <span className="lf-mle-strip__swatch" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
-            <span className="lf-clamp1">{i + 1}. {t(sc.name)}</span>
+            <span className="lf-clamp1">{i + 1}. {sceneName(t, sc)}</span>
           </button></li>
         ))}
         <li><button type="button" className="lf-mle-strip__item lf-mle-strip__add" onClick={() => selectionActions({ snapshot: s, selection: { kind: 'scene', id: current.id }, frame: play.frame, dispatch: ed.dispatch, select: ed.select, report }).add()}>

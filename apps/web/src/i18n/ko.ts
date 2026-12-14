@@ -167,4 +167,5 @@ import { mediaPhysical } from './ko/media-physical'; Object.assign(ko, mediaPhys
 import { mediaFtTransitions } from './ko/media-ft-transitions'; Object.assign(ko, mediaFtTransitions); // Media Lab Fine-tune 슬라이스 D: 전환 고르기 (효과 칩 · 방향 · 길이 · 모든 전환에 적용)
 import { mediaFtAudio } from './ko/media-ft-audio'; Object.assign(ko, mediaFtAudio); // Media Lab Fine-tune 슬라이스 D: 음악 줄 (파형 · 볼륨 점 · 페이드 프리셋)
 import { mediaPhysicalP2 } from './ko/media-physical-p2'; Object.assign(ko, mediaPhysicalP2); // Media Lab 실물 창작자 P2: Detail Reveal · Final Brick · 영상 배속 · 크레딧 줄
+import { mediaPhysicalP3 } from './ko/media-physical-p3'; Object.assign(ko, mediaPhysicalP3); // Media Lab 실물 창작자 P3: Technique Tutorial · Photo carousel (단계 설명 · 부품 줄 · 슬라이드 내보내기)
 import { mediaPhysicalP1 } from './ko/media-physical-p1'; Object.assign(ko, mediaPhysicalP1); // Media Lab 실물 창작자 P1: Build Timelapse · Before & After (Build Log 사진으로 시작)
