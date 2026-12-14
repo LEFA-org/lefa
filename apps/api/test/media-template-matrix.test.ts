@@ -114,7 +114,7 @@ describe('template matrix', () => {
     }
     expect(n).toBe(KINDS.length * (4 + 4) * 4 * 3); // 템플릿 4개 (템플릿 통합 B) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
-  });
+  }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 
   it('long ko · ja · en titles (two-line title box, decision 7) keep the invariants for every model kind, template, aspect and length', () => {
     const LONG = ['눈 내리는 겨울 숲속의 작은 통나무집과 증기기관차 정거장', '雪の降る冬の森の小さなログハウスと蒸気機関車の駅舎', 'The Little Log Cabin and Steam Train Station in a Snowy Winter Forest'];
