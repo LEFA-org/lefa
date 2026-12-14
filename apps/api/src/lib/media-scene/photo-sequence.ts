@@ -12,6 +12,19 @@ export function sequenceIndex(seq: Pick<MediaSequence, 'hz'>, count: number, loc
   return Math.min(count - 1, Math.floor((f * seq.hz) / fps));
 }
 
+/**
+ * 사진 고르기 격자에서 한 장을 누른 결과 (PhotoChooser · Steps의 사진 고르기가 같이 쓴다): 이미 고른 것은 빼고, 아니면 한도(max)에 닿기 전까지 더한다 (닿았으면 그대로 — 나머지는 잠긴다).
+ * 결과는 늘 목록(order) 순서 — 고른 순서가 아니다 (영상 · 단계의 순서는 목록의 날짜순에서 시작해 편집기에서 바꾼다). 목록에 없는 id는 무시
+ */
+export function togglePhoto(order: readonly string[], selected: readonly string[], id: string, max: number): string[] {
+  if (!order.includes(id)) return order.filter((x) => selected.includes(x));
+  const on = new Set(selected);
+  if (on.has(id)) on.delete(id); else if (on.size < max) on.add(id);
+  return order.filter((x) => on.has(x));
+}
+/** 앞에서 max장 (사진이 한도 이하면 전부 — 시작할 때 미리 고르는 기본) */
+export const firstPhotos = <T>(list: readonly T[], max: number): T[] => list.slice(0, Math.max(0, max));
+
 /** 몇 번째 사진이 시작하는 로컬 프레임 (sequenceIndex의 역 — 경계 프레임 테스트 · 스토리보드가 쓴다) */
 export const sequenceStartFrame = (seq: Pick<MediaSequence, 'hz'>, index: number, fps: number): number => Math.ceil((index * fps) / seq.hz - 1e-9);
 

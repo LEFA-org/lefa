@@ -4,7 +4,7 @@ import { P3_CONFIG } from '../src/lib/media-physical-p3-config';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
 import {
   addSteps, applyTemplate, buildProjectFromTemplate, captionLines, captionOver, carouselSize, carouselSlides, chipText, evaluate, layoutChips, moveStep, parsePartsLine, partsChips, removeStep, renumberSteps,
-  setEnding, setNumberStyle, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat,
+  setEnding, setNumberStyle, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat, togglePhoto, firstPhotos,
   type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
@@ -223,6 +223,32 @@ describe('템플릿 바꾸기 · 갤러리 잠금', () => {
     expect(techniqueOf(r)).not.toBeNull(); expect(techniqueOf(r)!.credit).toBe('Model by X');
   });
 });
+describe('사진이 단계 한도보다 많을 때 고르기', () => {
+  const order = ids(12);
+  it('togglePhoto: 더하고 빼고, 한도(8)에 닿으면 더 못 더하고, 결과는 목록(날짜) 순서', () => {
+    let sel: string[] = [];
+    for (const id of ['p5', 'p2', 'p9']) sel = togglePhoto(order, sel, id, C.steps.max);
+    expect(sel).toEqual(['p2', 'p5', 'p9']); // 고른 순서가 아니라 목록 순서
+    sel = togglePhoto(order, sel, 'p5', C.steps.max); expect(sel).toEqual(['p2', 'p9']); // 다시 누르면 뺀다
+    for (const id of order) sel = togglePhoto(order, sel, id, C.steps.max);
+    expect(sel).toHaveLength(C.steps.max); expect(sel).toEqual(order.filter((x) => sel.includes(x)));
+    expect(togglePhoto(order, sel, order.find((x) => !sel.includes(x))!, C.steps.max)).toEqual(sel); // 한도에서 더하기는 그대로
+    expect(togglePhoto(order, sel, sel[0]!, C.steps.max)).toHaveLength(C.steps.max - 1); // 한도에서도 빼기는 된다
+    expect(togglePhoto(order, ['p1'], 'nope', 8)).toEqual(['p1']);
+  });
+  it('firstPhotos: 8장 이하면 전부, 넘으면 앞의 8장', () => {
+    expect(firstPhotos(ids(5), C.steps.max)).toHaveLength(5); expect(firstPhotos(order, C.steps.max)).toEqual(ids(8));
+  });
+  it('고른 사진이 단계가 된다 · 제목과 결과는 고른 마지막 사진 · 사진 자산은 모두 남는다 (다시 고를 수 있게)', () => {
+    const base = tut(12); expect(techniqueOf(base)!.steps.map((x) => x.photo)).toEqual(ids(8)); // 고르지 않으면 앞의 8장
+    const r = applyTemplate(buildProjectFromTemplate('build-timelapse', { aspect: '9:16', fps: FPS, hasModel: false, photos: order, title: 'T', creator: 'C' }).snapshot, 'technique-tutorial', 'keep-content', { steps: ['p3', 'p7', 'p12'].map((photo) => ({ photo })) }).snapshot;
+    valid(r); const t = techniqueOf(r)!;
+    expect(t.steps.map((x) => x.photo)).toEqual(['p3', 'p7', 'p12']); expect(t.coverPhoto).toBe('p12'); expect(t.resultPhoto).toBe('p12'); expect(names(r)).toEqual(['Title', 'Step 1', 'Step 2', 'Step 3', 'Result']);
+    expect(r.assets.filter((a) => a.kind === 'image')).toHaveLength(12);
+    const chosen = ok(setStepPhotos(r, ['p1', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'])); expect(techniqueOf(chosen)!.steps).toHaveLength(8); expect(setStepPhotos(r, ids(9)).ok).toBe(false);
+  });
+});
+
 describe('품질 점검 · 스냅샷 규칙', () => {
   it('설명이 2줄을 넘으면 "The caption in step {n} is cut", 부품이 4개를 넘으면 "Step {n} lists more parts than fit" (권고만)', () => {
     let s = ok(setStepCaption(tut(3), 0, 'Overlap the plates like shingles so the roof sheds the snow nicely and evenly across'));

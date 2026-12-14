@@ -776,7 +776,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number> } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -800,7 +800,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   if (slug === 'hero-reveal' && chosenLayout && !o.tour?.layout) input.tour = { ...o.tour, layout: chosenLayout };
   // Technique Tutorial ↔ Photo carousel: 같은 단계라 설명 · 부품 · 번호 모양 · 시간 · Ending을 이어 간다 (P3)
   const carried = isTechniqueTemplate(slug) ? techniqueOf(existing) : null;
-  if (carried) Object.assign(input, { steps: carried.steps.map((x) => ({ photo: x.photo, caption: x.caption, parts: x.parts })), numberStyle: carried.numberStyle, timeS: carried.timeS, ending: carried.ending === 'instructions' ? 'instructions' : 'free' });
+  if (o.steps && isTechniqueTemplate(slug)) input.steps = o.steps;
+  else if (carried) Object.assign(input, { steps: carried.steps.map((x) => ({ photo: x.photo, caption: x.caption, parts: x.parts })), numberStyle: carried.numberStyle, timeS: carried.timeS, ending: carried.ending === 'instructions' ? 'instructions' : 'free' });
   const built = buildProjectFromTemplate(slug, input);
   // 옛 템플릿이 둔 그대로인 글자는 새 템플릿의 글자로 바꾼다 — 옛 장면 시간에 남으면 새 디테일 컷 · 다른 장면 위에 얹힌다. 사람이 고친 글자는 그대로
   // 옛 템플릿을 지금 비율로, 그리고 다른 비율로 만든 뒤 지금 비율로 다시 놓은 것 (Quick에서 비율을 한 번 바꾼 프로젝트도 알아본다)

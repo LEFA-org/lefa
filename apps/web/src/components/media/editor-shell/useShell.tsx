@@ -29,7 +29,7 @@ import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame, setAspect } from '@api/lib/media-quick';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
-  SCENE_LIMITS, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
+  SCENE_LIMITS, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
@@ -183,6 +183,8 @@ export function useShell(d: ShellData) {
   // 다른 템플릿(Hero Reveal)이 되어 버린다. 고른 템플릿은 카드에 "불러오는 중"으로 두고, 모델이 준비되면 그 템플릿 그대로 적용한다
   const sRef = useRef(s); sRef.current = s; // 토스트의 Apply again처럼 나중에 불리는 곳도 그때의 스냅샷으로
   const [pending, setPending] = useState<MediaTemplateSlug | null>(null);
+  /** Technique Tutorial · Photo carousel을 사진이 단계 한도보다 많은 프로젝트에서 고를 때: 단계로 쓸 사진을 먼저 고른다 (P3) */
+  const [stepChoice, setStepChoice] = useState<'technique-tutorial' | 'photo-carousel' | null>(null);
   // 모델 정보가 오는 곳: 미리보기가 불러오는 모델 (Template = 장면이 쓰는 첫 모델 — QuickPreview, Fine-tune = 프로젝트 모델 — Preview).
   // 프로젝트에 준비된 모델이 있는데 미리보기가 불러오지 않으면 (모델 장면이 없는 프로젝트 — 사진 장면만 + 모델 자산) 정보만 따로 읽는다 (GLB · 뷰어 없이)
   const projectRev = p.model?.state === 'ready' ? p.model.revisionId ?? null : null;
@@ -198,17 +200,17 @@ export function useShell(d: ShellData) {
   const waitsForModel = !!projectRev && !modelInfo && !modelFailed;
   const cantRead = () => toast({ title: t('Couldn’t read your 3D model, so the template stayed the same.'), description: t('Check your connection and try again.'), tone: 'danger' });
   /** 지금 모델 정보로 그 템플릿을 만들어 적용한다. 고른 것과 다른 템플릿이 나오면 (모델을 읽지 못했거나 읽은 모델에 단계가 없을 때) 바꾸지 않고 이유를 알린다 */
-  const switchNow = (slug: MediaTemplateSlug) => {
-    const model = infoRef.current;
+  const switchNow = (slug: MediaTemplateSlug, chosen?: { base: ProjectSnapshot; steps: { photo: string | null }[] }) => {
+    const model = infoRef.current; const src = chosen?.base ?? sRef.current;
     const videoSeconds = Object.fromEntries(Object.entries(d.files as Record<string, QuickFile>).flatMap(([id, f]) => (f.kind === 'video' && f.durationS ? [[id, f.durationS] as const] : [])));
-    const r = previewTemplateSwitchStyled(sRef.current, slug, { hasBuildSteps: !!p.model?.steps, model, videoSeconds });
+    const r = previewTemplateSwitchStyled(src, slug, { hasBuildSteps: !!p.model?.steps, model, videoSeconds, ...(chosen ? { steps: chosen.steps } : {}) });
     if (r.snapshot.templateSlug !== slug) {
       if (model) toast({ title: t('We couldn’t find build steps in your 3D model, so the template stayed the same.'), tone: 'info' });
       else cantRead();
       return;
     }
     // Photo carousel은 4:5(또는 1:1)가 기본이고 Technique Tutorial은 9:16이 기본이다 (P3 — 바꿀 수 있다): 다른 쪽에서 옮겨 올 때만 맞춘다
-    const from = resolveTemplateSlug(sRef.current.templateSlug);
+    const from = resolveTemplateSlug(src.templateSlug);
     const want = slug === 'photo-carousel' && from !== 'photo-carousel' && !isCarouselAspect(r.snapshot.aspect) ? P3_CONFIG.carousel.defaultAspect : slug === 'technique-tutorial' && from === 'photo-carousel' && r.snapshot.aspect === P3_CONFIG.carousel.defaultAspect ? '9:16' : null;
     const aspected = want ? setAspect(r.snapshot, want) : null;
     applySwitch(aspected?.ok ? aspected.snapshot : r.snapshot);
@@ -216,10 +218,18 @@ export function useShell(d: ShellData) {
   const pick = (slug: MediaTemplateSlug | 'blank') => {
     if (slug === (resolveTemplateSlug(s.templateSlug) ?? 'blank')) { setPending(null); return; } // 옛 slug(지운 템플릿)는 옮겨 간 템플릿 카드가 지금 것
     if (slug === 'blank') { setPending(null); applySwitch(previewTemplateSwitch(s, 'blank').snapshot); return; }
+    // 단계 한도보다 사진이 많으면 단계로 쓸 사진을 고르게 한다 (P3 — 이미 이 템플릿이면 단계를 이어 가니 묻지 않는다)
+    if ((slug === 'technique-tutorial' || slug === 'photo-carousel') && !techniqueOf(s) && projectPhotoIds(s).length > P3_CONFIG.steps.max) { setStepChoice(slug); return; }
     if (waitsForModel && !isPhotoTemplate(slug)) { setPending(slug); return; } // 사진 템플릿은 모델 정보가 필요 없다 (실물 창작자 P1)
     setPending(null); switchNow(slug);
   };
   const setSwitchTo = (slug: MediaTemplateSlug | 'blank' | null) => { if (slug) pick(slug); };
+  /** 고른 사진(날짜순)으로 Technique 템플릿을 적용한다: 새로 든 Build Log 사진은 자산에 올린 뒤 */
+  const applyStepChoice = (ids: string[], fresh: { id: string; date: string | null }[]) => {
+    const slug = stepChoice; setStepChoice(null); if (!slug || !ids.length) return;
+    const a = addPhotoAssets(sRef.current, fresh);
+    switchNow(slug, { base: a.ok ? a.snapshot : sRef.current, steps: ids.slice(0, P3_CONFIG.steps.max).map((photo) => ({ photo })) });
+  };
   // 기다리던 템플릿: 모델이 준비되면 그대로 적용, 모델을 불러오지 못하면 이유를 알리고 버린다
   useEffect(() => {
     if (!pending) return;
@@ -333,7 +343,7 @@ export function useShell(d: ShellData) {
   return {
     t, d, p, s, ed, play, phone, mode, setMode, patchParams,
     view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps, tl,
-    bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo && !modelFailed, modelFailed,
+    bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, stepChoice, setStepChoice, applyStepChoice, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo && !modelFailed, modelFailed,
     files: d.files as Record<string, QuickFile>,
     report, edit, reveal, preview, closingAsk, setClosingAsk,
     title, renaming, setRenaming, rename,

@@ -273,6 +273,50 @@ export default {
     await m.keyboard.press('Escape');
     await phone.close();
 
+    // 12b. 사진이 8장보다 많은 작품(10장): Technique Tutorial을 고르면 단계로 쓸 사진을 먼저 고른다 (n of 10 · 8장에서 나머지 잠김 · 다시 눌러 빼기)
+    const work2Title = `Roof ${RUN}`;
+    const work2 = sqlRun(`insert into projects (owner_id, slug, title, status, visibility, kind, permissions, published_at) values ('${userId}', 'e2e-p3b-${RUN}', '${work2Title}', 'published', 'public', 'showcase', '${perms}', now()) returning id`);
+    const cover2 = mkMedia(`media/e2e-p3b-${RUN}-cover.png`, progressPng(9), 320, 240);
+    sqlRun(`insert into project_media (project_id, media_id, position) values ('${work2}', '${cover2}', 0)`);
+    const media2 = [];
+    for (let n = 0; n < 10; n++) {
+      const post = sqlRun(`insert into posts (author_id, kind, body, project_id, visibility, created_at) values ('${userId}', 'progress', 'Roof ${n + 1}', '${work2}', 'public', '2026-10-${String(1 + n * 2).padStart(2, '0')} 12:00:00+00') returning id`);
+      const m = mkMedia(`media/e2e-p3b-${RUN}-${n}.png`, progressPng(n), 320, 240);
+      sqlRun(`insert into post_media (post_id, media_id, position) values ('${post}', '${m}', 0)`); media2.push(m);
+    }
+    await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
+    await p.getByText(work2Title).first().click().catch(() => {});
+    await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    await p.getByLabel('Project name').fill(`Roof steps ${RUN}`);
+    await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check)/, { timeout: 30000 });
+    const firstProject = projectId; projectId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    await p.goto(`${base}/studio/media/projects/${projectId}/edit`, { waitUntil: 'networkidle' });
+    await p.getByTestId('tpl-card-technique-tutorial').click();
+    await p.getByTestId('choose-photos').waitFor({ timeout: 20000 });
+    expect(await p.getByTestId('choose-photos-tile').count() === 10, 'the chooser shows the ten photos');
+    const tiles = p.getByTestId('choose-photos-tile');
+    for (let i = 0; i < 8; i++) await tiles.nth(i).click();
+    expect(/8 of 10 selected/.test(await p.getByTestId('choose-photos-count').innerText()), `the count: ${await p.getByTestId('choose-photos-count').innerText()}`);
+    expect(await tiles.nth(8).getAttribute('aria-disabled') === 'true' && await p.getByTestId('choose-photos-limit').isVisible(), 'the rest are not locked at eight');
+    await tiles.nth(8).click({ force: true }); expect(/8 of 10 selected/.test(await p.getByTestId('choose-photos-count').innerText()), 'a locked photo was picked');
+    await tiles.nth(0).click(); await tiles.nth(8).click(); // 하나 빼고 다른 하나
+    expect(/8 of 10 selected/.test(await p.getByTestId('choose-photos-count').innerText()) && await tiles.nth(0).getAttribute('aria-pressed') === 'false', 'deselect then pick');
+    await shot(p, 'P3-D2-choose-steps-dark'); await axe(p, 'Choose photos for the steps (dark)');
+    await p.getByTestId('choose-photos-done').click(); await saved(p);
+    await openSteps(p);
+    expect(names() === 'Title,Step 1,Step 2,Step 3,Step 4,Step 5,Step 6,Step 7,Step 8,Result', `scenes after choosing: ${names()}`);
+    const mediaOf = (assetId) => sqlRun(`select media_id from media_project_assets where id = '${assetId}'`);
+    const sc2 = scenesOf(snap());
+    expect(mediaOf(sc2[1].assetRefs[0]) === media2[1] && mediaOf(sc2[8].assetRefs[0]) === media2[8] && mediaOf(sc2[0].assetRefs[0]) === media2[8], 'the chosen photos are not the steps, in date order');
+    expect(await p.getByTestId('steps-choose').count() === 1, 'the Steps group has a Choose photos button');
+    projectId = firstProject;
+
     // 13. 프로젝트를 지워도 원본 사진은 그대로 (새 저장은 스냅샷 JSON뿐)
     await p.goto(`${base}${project}`); await h1(p).filter({ hasText: title }).waitFor();
     await p.getByRole('button', { name: 'Delete' }).click();

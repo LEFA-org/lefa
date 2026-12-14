@@ -201,7 +201,8 @@ export const stepsFromPhotos = (photos: readonly string[]): TechniqueStep[] => p
 export function buildTechnique(slug: TechniqueSlug, o: PhotoBuild): ProjectSnapshot {
   const fps = o.fps ?? DEFAULT_FPS; const photos = o.photos;
   const steps = o.steps ? o.steps.slice(0, P3_CONFIG.steps.max).map((s, i) => ({ id: sidOf(i + 1), photo: s.photo ?? null, caption: cleanCaption(s.caption ?? ''), parts: cleanParts(s.parts ?? '') })) : stepsFromPhotos(photos);
-  const last = photos[photos.length - 1] ?? steps[steps.length - 1]?.photo ?? null;
+  // 제목 · 결과 사진 = 완성 사진: 단계를 직접 고른 경우(o.steps)는 고른 마지막 사진, 아니면 사진 목록의 마지막
+  const last = (o.steps ? steps[steps.length - 1]?.photo : null) ?? photos[photos.length - 1] ?? steps[steps.length - 1]?.photo ?? null;
   const b: Build = {
     aspect: o.aspect, fps, carousel: slug === 'photo-carousel', background: o.background, steps, numberStyle: cleanNumberStyle(o.numberStyle), timeS: clampTime(o.timeS),
     coverPhoto: last, resultPhoto: last, title: o.title?.trim() || null, creator: o.creator?.trim() || null, credit: clean(o.credit ?? '', 120), ending: o.ending === 'instructions' ? 'instructions' : 'free',

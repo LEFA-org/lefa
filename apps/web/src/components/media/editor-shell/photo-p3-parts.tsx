@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Button, IconButton, SegmentedControl, Textarea } from '@/ui';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
-  addPhotoAssets, addSteps, captionOver, carouselSlides, cleanCaption, moveItem, moveStep, partsChips, removeStep, setEnding, setNumberStyle, setStepCaption, setStepParts, setTimePerStep, sortedScenes, techniqueOf,
+  addPhotoAssets, addSteps, captionOver, carouselSlides, cleanCaption, moveItem, moveStep, partsChips, removeStep, setEnding, setNumberStyle, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, techniqueOf,
   type ProjectSnapshot, type StepNumberStyle,
 } from '@api/lib/media-scene';
 import { ChoosePhotosDialog, useReorder, useRun } from './photo-parts';
@@ -35,7 +35,7 @@ function ChipPreview({ raw }: { raw: string }) {
 /** Steps 묶음 (B1 · B2 · BM1 · BM2): 데스크톱 오른쪽 360과 폰 시트가 같이 쓴다 */
 export function StepsBody() {
   const sh = useShellContext(); const { t, s, files, play } = sh;
-  const run = useRun(); const [sel, setSel] = useState(0); const [add, setAdd] = useState(false); const [say, setSay] = useState('');
+  const run = useRun(); const [sel, setSel] = useState(0); const [add, setAdd] = useState(false); const [choose, setChoose] = useState(false); const [say, setSay] = useState('');
   const tech = techniqueOf(s);
   const steps = tech?.steps ?? [];
   useEffect(() => { if (sel > steps.length - 1) setSel(Math.max(0, steps.length - 1)); }, [steps.length, sel]);
@@ -53,7 +53,10 @@ export function StepsBody() {
     <div className="lf-p1 lf-p3" data-testid="steps-body">
       <div className="lf-p1-head">
         <span className="lf-mi-label" data-testid="steps-count">{t('Steps · {n} of {max}', { n: steps.length, max: C.steps.max })}</span>
+        <span className="lf-p1-acts">
+        <Button size="md" variant="ghost" onClick={() => setChoose(true)} data-testid="steps-choose">{t('Choose photos')}</Button>
         <Button size="md" variant="secondary" leadingIcon={<Plus size={16} />} disabled={full} aria-describedby={full ? 'p3-full' : undefined} onClick={() => setAdd(true)} data-testid="steps-add">{t('Add step')}</Button>
+        </span>
       </div>
       {full && <p className="lf-caption" id="p3-full" data-testid="steps-full">{t('{max} steps is the most. Remove one to add another.', { max: C.steps.max })}</p>}
       <ol className="lf-p3-rows" aria-label={t('Steps')} data-testid="steps-list">
@@ -137,6 +140,7 @@ export function StepsBody() {
           : tech.ending === 'instructions' ? (linkOk ? t('The last scene ends with a link to this work’s instructions.') : t('This work is private, so there is no link to show.')) : t('The last scene shows the title and the credit.')}</span>
         {!linkOk && tech.ending !== 'instructions' && <span className="lf-caption" data-testid="steps-ending-private"><Info size={14} aria-hidden /> {t('This work is private, so there is no link to show.')}</span>}
       </div>
+      {choose && <ChoosePhotosDialog current={steps.flatMap((x) => (x.photo ? [x.photo] : []))} cap={C.steps.max} onClose={() => setChoose(false)} onDone={(ids, fresh) => run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? setStepPhotos(a.snapshot, ids.slice(0, C.steps.max)) : a; }, (x) => stepFrame(0)(x))} />}
       {add && <ChoosePhotosDialog onClose={() => setAdd(false)} current={[]} add={{ have: steps.length, room }} onDone={(ids, fresh) => {
         run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? addSteps(a.snapshot, ids.slice(0, room)) : a; }, (x) => { const n = techniqueOf(x)?.steps.length ?? 1; return stepFrame(n - 1)(x); });
         setSel(steps.length);

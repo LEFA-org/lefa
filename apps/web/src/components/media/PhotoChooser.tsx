@@ -5,6 +5,7 @@ import { Check, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
+import { togglePhoto } from '@api/lib/media-scene/photo-sequence';
 import '@/styles/media-physical-p1.css';
 
 export type ChooserPhoto = { id: string; url: string; date: string | null; width?: number | null; height?: number | null };
@@ -17,7 +18,7 @@ export function PhotoChooser({ photos, selected, onChange, max, title, note, tes
   const t = useT();
   const on = new Set(selected); const full = selected.length >= max;
   const emit = (set: Set<string>) => onChange(photos.filter((p) => set.has(p.id)).map((p) => p.id));
-  const toggle = (id: string) => { const next = new Set(on); if (next.has(id)) next.delete(id); else if (!full) next.add(id); emit(next); };
+  const toggle = (id: string) => onChange(togglePhoto(photos.map((p) => p.id), selected, id, max));
   const day = (d: string | null) => (d ? t.date(`${d}T00:00:00Z`, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
   return (
     <section className="lf-pc" data-testid={testId} aria-label={typeof title === 'string' ? title : undefined}>

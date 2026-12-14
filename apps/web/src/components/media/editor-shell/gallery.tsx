@@ -8,7 +8,7 @@ import { renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, typ
 import { styleOf } from '@api/lib/media-scene/style';
 import { MEDIA_TEMPLATES, buildStepsOf, findTemplate, isPhotoTemplate, projectPhotoIds, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
-import { PhotoCardShot } from './photo-parts';
+import { ChoosePhotosDialog, PhotoCardShot } from './photo-parts';
 import type { Shell } from './useShell';
 import '@/styles/media-d5-gallery.css';
 
@@ -157,6 +157,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
           </button>
         );
       })}
+      {sh.stepChoice && <ChoosePhotosDialog current={[]} cap={P3_CONFIG.steps.max} onClose={() => sh.setStepChoice(null)} onDone={(ids, fresh) => sh.applyStepChoice(ids, fresh)} />}
       {/* 새 프로젝트는 템플릿을 묻지 않으니 빈 프로젝트로 가는 길은 여기다 (한 장면만 남는다 — 글 · 음악 · 사진은 그대로) */}
       <button type="button" role="radio" aria-checked={!s.templateSlug} tabIndex={!s.templateSlug ? 0 : -1} className="lf-c5-card" data-slug="blank" data-testid="tpl-card-blank"
         onClick={() => pick('blank')} onKeyDown={galleryKey}>
