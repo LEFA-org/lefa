@@ -1,5 +1,5 @@
 // Media Lab 실물 창작자 P0 (사진 · 영상 입력 안정화, MEDIA_LAB_V2): 아이폰 기본 형식은 이유와 해결 방법을 알리고, 큰 사진 여러 장의 내보내기는 같은 크기 · 같은 모습으로 나온다.
-// 새 계정 → 새 프로젝트에 HEIC · MOV를 고르면 토스트가 이유 + "Settings › Camera › Formats › Most Compatible"를 알리고 목록에 안 들어간다
+// 새 계정 → 새 프로젝트에 HEIC · MOV를 고르면 토스트가 이유 + 해결 방법(HEIC: "Settings › Camera › Formats › Most Compatible", MOV: "H.264 MP4")을 알리고 목록에 안 들어간다
 // (다크 1440 · 라이트 390: 가로로 안 넘치고 토스트가 화면 안, axe) → 1,200만 화소 사진 6장(각각 다른 색 + 흰 네모)으로 프로젝트 → 만든 뒤 Add files에 HEIC → 거절 ·
 // HEVC로 이름 붙인 MP4를 올리면 "uses HEVC" 알림 + 파일은 들어감 → 6장 영상 내보내기(1:1 · 720p): 파일 크기 · 형식 · 장면마다 그 사진의 색과 흰 네모의 자리 (줄여 풀어도 모습이 같다)
 import { execFileSync } from 'node:child_process';
@@ -40,11 +40,11 @@ export default {
       return { ctx, page, errors };
     };
     /** 토스트가 이유 + 해결 방법을 말하고, 화면 안에 있고, 가로로 넘치지 않는다 */
-    const refusedToast = async (page, name, needle, label) => {
+    const refusedToast = async (page, name, needle, fix, label) => {
       const toast = page.locator('[role=status], [role=alert]').filter({ hasText: needle }).first();
       await toast.waitFor({ timeout: 10000 });
       const text = await toast.innerText();
-      expect(text.includes(name) && text.includes('Most Compatible') && text.includes('Settings › Camera › Formats'), `${label}: toast text: ${text}`);
+      expect(text.includes(name) && text.includes(fix), `${label}: toast text: ${text}`);
       const r = await toast.boundingBox(); const vw = page.viewportSize().width;
       expect(r && r.x >= 0 && r.x + r.width <= vw + 1, `${label}: the toast is outside the screen: ${JSON.stringify(r)} in ${vw}`);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -77,8 +77,8 @@ export default {
       await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
       const input = q.locator('.lf-mwiz__drop input[type=file]').first();
       await input.setInputFiles([fakeHeic, fakeMov]);
-      await refusedToast(q, HEIC, 'is a HEIC photo', 'dark HEIC');
-      await refusedToast(q, MOV, 'is a MOV video', 'dark MOV');
+      await refusedToast(q, HEIC, 'is a HEIC photo', 'Settings › Camera › Formats', 'dark HEIC');
+      await refusedToast(q, MOV, 'is a MOV video', 'H.264 MP4', 'dark MOV');
       expect(await q.getByRole('button', { name: 'Continue' }).isDisabled(), 'Continue is enabled with only HEIC and MOV picked');
       await axe(q, 'dark new project with refused toasts'); await shot(q, 'dark-refused');
 
@@ -87,8 +87,8 @@ export default {
       await l.goto(`${base}/studio/media/new?source=photos`);
       await h1(l).filter({ hasText: 'What do you want to start from?' }).waitFor();
       await l.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles([fakeHeic, fakeMov]);
-      const phoneToast = await refusedToast(l, HEIC, 'is a HEIC photo', 'light 390 HEIC');
-      await refusedToast(l, MOV, 'is a MOV video', 'light 390 MOV');
+      const phoneToast = await refusedToast(l, HEIC, 'is a HEIC photo', 'Settings › Camera › Formats', 'light 390 HEIC');
+      await refusedToast(l, MOV, 'is a MOV video', 'H.264 MP4', 'light 390 MOV');
       const close = await phoneToast.getByRole('button').first().boundingBox().catch(() => null);
       if (close) expect(close.width >= 24 && close.height >= 24, `the toast close button is ${close.width}×${close.height}`);
       await axe(l, 'light 390 new project with refused toasts'); await shot(l, 'light-refused');
@@ -116,7 +116,7 @@ export default {
       await q.goto(`${base}${project}`); await q.getByTestId('project-files').waitFor();
       const before = await q.getByTestId('project-file').count();
       await q.getByTestId('project-add-files-input').setInputFiles([fakeHeic]);
-      await refusedToast(q, HEIC, 'is a HEIC photo', 'overview HEIC');
+      await refusedToast(q, HEIC, 'is a HEIC photo', 'Settings › Camera › Formats', 'overview HEIC');
       await q.waitForTimeout(300);
       expect(await q.getByTestId('project-file').count() === before, 'a HEIC photo was added to the project');
       await axe(q, 'dark overview after a refused HEIC');
@@ -168,6 +168,25 @@ export default {
       }
       expect(matched >= frames.length * 0.6, `only ${matched} of ${frames.length} sampled frames show one of the photos: ${JSON.stringify(frames.slice(0, 4))}`);
       expect(seen.size >= 4, `the video shows ${seen.size} different photos, expected at least 4`);
+
+      // 5. 브라우저에서 실제로 줄여 풀었는지(비트맵 크기), 그리고 EXIF 회전(orientation 6)이 있는 세로 사진이 눌리거나 눕지 않는지
+      const dec = await q.evaluate(async () => {
+        const { decodePhoto } = await import('/src/lib/media/photo-bitmap.ts');
+        const jpeg = async (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#d02020'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(0, 0, w / 4, h / 4); return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); };
+        // SOI 바로 뒤에 EXIF(Orientation = 6: 오른쪽으로 90도 돌려 보기) 조각을 끼운다
+        const exif6 = [0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+        const rotate6 = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer()); return new Blob([b.slice(0, 2), new Uint8Array(exif6), b.slice(2)], { type: 'image/jpeg' }); };
+        const out = { width: 720, height: 720 }; const res = {};
+        for (const [k, blob] of [['plain', await jpeg(4000, 3000)], ['rotated', await rotate6(await jpeg(4000, 3000))], ['small', await jpeg(800, 600)]]) {
+          const t0 = performance.now(); const bmp = await decodePhoto(blob, out, 1.08); res[k] = { w: bmp.width, h: bmp.height, ms: Math.round(performance.now() - t0) }; bmp.close();
+        }
+        const probe = new Image(); probe.src = URL.createObjectURL(await rotate6(await jpeg(4000, 3000))); await probe.decode(); res.rotatedNatural = [probe.naturalWidth, probe.naturalHeight];
+        return res;
+      });
+      const near2 = (v, want) => Math.abs(v - want) <= 2;
+      expect(near2(dec.plain.w, 1080) && near2(dec.plain.h, 810), `a 4000×3000 photo decoded at ${dec.plain.w}×${dec.plain.h}, expected about 1080×810 (not the full size)`);
+      expect(near2(dec.rotated.w, 810) && near2(dec.rotated.h, 1080), `an orientation-6 photo (shown 3000×4000; the browser says ${dec.rotatedNatural}) decoded at ${dec.rotated.w}×${dec.rotated.h}, expected about 810×1080`);
+      expect(dec.small.w === 800 && dec.small.h === 600, `a small photo decoded at ${dec.small.w}×${dec.small.h}, expected as is (no enlarging)`);
       await shot(q, 'export');
       expect(a11y.length === 0, `accessibility: ${a11y.join(' ; ')}`);
       expect(dark.errors.length === 0 && light.errors.length === 0, `page errors: ${[...dark.errors, ...light.errors].join(' | ')}`);

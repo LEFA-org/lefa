@@ -12,7 +12,7 @@ import Link from '@/components/Link';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, currentTemplate, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
-import { HEVC_NOTICE, phoneFormatRefusal } from '@api/lib/media-physical-config';
+import { HEVC_NOTICE, groupRefusals, phoneFormatRefusal } from '@api/lib/media-physical-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
@@ -89,11 +89,9 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   const addFiles = (list: FileList | null) => {
     if (!list) return;
     // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다). 아이폰 기본 형식(HEIC · MOV)은 고르는 자리에서 이유와 해결 방법을 알리고 뺀다
-    const picked = Array.from(list).filter((f) => {
-      const no = isAudioFile(f) ? null : phoneFormatRefusal(f);
-      if (no) toast({ title: t(no.error, no.params), tone: 'danger' });
-      return !no;
-    });
+    const no: NonNullable<ReturnType<typeof phoneFormatRefusal>>[] = [];
+    const picked = Array.from(list).filter((f) => { const r = isAudioFile(f) ? null : phoneFormatRefusal(f); if (r) no.push(r); return !r; });
+    for (const r of groupRefusals(no)) toast({ title: t(r.error, r.params), tone: 'danger' }); // 같은 이유는 한 번만
     setFiles((f) => { const all = [...f, ...picked]; return [...all.filter((x) => !isAudioFile(x)).slice(0, PHOTOS_MAX), ...all.filter(isAudioFile).slice(0, AUDIO_PER_PROJECT)]; });
   };
   const pickModel = async (f: File | null | undefined) => {

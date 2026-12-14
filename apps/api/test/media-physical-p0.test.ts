@@ -1,7 +1,7 @@
 // 실물 창작자 P0 단위 테스트 (순수): 사진 풀 크기 계산 · 한꺼번에 들고 있는 그림 수 한도 · HEIC/MOV 이유 · HEVC 코덱 이름
 import { describe, expect, it } from 'vitest';
 import { BitmapCache, maxMediaZoom, photoDecodeSize } from '../src/lib/media-export/photo-decode';
-import { HEIC_REFUSED, HEVC_NOTICE, MOV_REFUSED, isHevcCodec, phoneFormatRefusal } from '../src/lib/media-physical-config';
+import { HEIC_REFUSED, HEVC_NOTICE, MOV_REFUSED, groupRefusals, isHevcCodec, phoneFormatRefusal } from '../src/lib/media-physical-config';
 import { CATALOGS } from '../../web/src/i18n';
 import { UPLOAD_ACCEPT, uploadKindOf } from '../src/lib/media-project-config';
 
@@ -118,7 +118,9 @@ describe('HEIC / MOV / HEVC wording and checks', () => {
   });
   it('the notice names the file and the fix', () => {
     expect(HEVC_NOTICE).toContain('{name}'); expect(HEVC_NOTICE).toContain('Most Compatible');
-    expect(HEIC_REFUSED).toContain('Most Compatible'); expect(MOV_REFUSED).toContain('Most Compatible');
+    expect(HEIC_REFUSED).toContain('Most Compatible');
+    expect(MOV_REFUSED).not.toContain('Most Compatible'); // 호환성 우선은 파일을 .MOV로 두므로 MOV 안내에 넣지 않는다
+    expect(MOV_REFUSED).toContain('MP4')
   });
 });
 
@@ -128,5 +130,17 @@ describe('HEIC / MOV / HEVC lines have Korean and Japanese', () => {
       const v = CATALOGS[lang][key]; expect(v, `${lang}: ${key}`).toBeTruthy();
       expect(v).toContain('{name}'); expect(v).not.toContain('(으)로');
     }
+  });
+});
+
+describe('groupRefusals', () => {
+  it('one line per reason: names are gathered (first 3 and “(+n)”), other params are left alone', () => {
+    const heic = (n: string) => ({ error: HEIC_REFUSED, params: { name: n } });
+    expect(groupRefusals([heic('a.heic'), { error: MOV_REFUSED, params: { name: 'm.mov' } }, heic('b.heic')])).toEqual([
+      { error: HEIC_REFUSED, params: { name: 'a.heic, b.heic' } }, { error: MOV_REFUSED, params: { name: 'm.mov' } }]);
+    expect(groupRefusals(Array.from({ length: 40 }, (_, i) => heic(`IMG_${i}.HEIC`)))).toEqual([{ error: HEIC_REFUSED, params: { name: 'IMG_0.HEIC, IMG_1.HEIC, IMG_2.HEIC (+37)' } }]);
+    const big = { error: '{name} is larger than {mb} MB.', params: { name: 'x.jpg', mb: 20 } };
+    expect(groupRefusals([big, big])).toEqual([big, big]);
+    expect(groupRefusals([])).toEqual([]);
   });
 });

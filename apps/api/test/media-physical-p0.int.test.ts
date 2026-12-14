@@ -70,7 +70,7 @@ describe.skipIf(!url)('media physical P0 · HEIC / MOV refusal and HEVC notice',
     expect(r.added.map((a: { name: string }) => a.name)).toEqual(['ok.png']);
     expect(r.warnings).toEqual([
       'IMG_0001.HEIC is a HEIC photo, which browsers can’t read. On iPhone, open Settings › Camera › Formats and choose Most Compatible, then take the photo again. Or save a copy as JPEG and add that.',
-      'IMG_0002.MOV is a MOV video, which can’t be used yet. Save or export it as an H.264 MP4 and add that. On iPhone, Settings › Camera › Formats › Most Compatible makes new videos H.264.',
+      'IMG_0002.MOV is a MOV video, which can’t be used yet. Convert or export it as an H.264 MP4, then add that file.',
     ]);
     expect(r.hevc).toBeUndefined();
     // HEIC뿐이면 오류 — 이유가 그대로 간다. 이름만 .jpg여도 브라우저가 heic이라고 보낸 것은 같은 이유
