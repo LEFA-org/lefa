@@ -10,6 +10,7 @@ import {
   type AssetRef, type Clip, type MediaAspect, type MediaBackground, type ProjectSnapshot, type Scene, type Track,
 } from './schema';
 import { elementBox } from './media-clip';
+import { withResizedKeys } from './gain-keys';
 import { SLOT_STYLE } from './title-slot';
 import { lineHeightFrac } from './text-edit';
 import { safeZoneRect } from './text';
@@ -188,7 +189,7 @@ export function retimeContent(before: ProjectSnapshot, after: ProjectSnapshot): 
     if (t.type === 'audio') {
       const whole = c.startFrame === 0 && c.startFrame + c.durationFrames === before.durationFrames;
       const d = whole ? total : Math.min(c.durationFrames, Math.max(1, total - c.startFrame));
-      return d === c.durationFrames ? c : { ...c, durationFrames: d, outFrame: c.inFrame + d };
+      return d === c.durationFrames ? c : withResizedKeys(c, { ...c, durationFrames: d, outFrame: c.inFrame + d }); // 볼륨 점도 새 길이 안으로 (gain-key-range)
     }
     const owner = oldList.find((x) => c.startFrame >= x.startFrame && c.startFrame < x.startFrame + x.durationFrames) ?? oldList[oldList.length - 1];
     const now = owner ? cur.get(owner.id) : undefined; if (!owner || !now) return c;

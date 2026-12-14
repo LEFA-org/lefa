@@ -21,13 +21,13 @@ export const mediaPhysicalP2: Catalog = {
   'your video, if you add one': '넣은 영상 (선택)',
   'the finished photo with your name': '이름이 든 완성 사진',
   // 장면 이름
-  'Whole': 'Whole',
+  'Whole': '전체',
   'Point 1': '점 1',
   'Point 2': '점 2',
   'Point 3': '점 3',
-  'Last bricks': 'Last bricks',
-  'Clip': 'Clip',
-  'Clip · {speed}': 'Clip · {speed}',
+  'Last bricks': '마지막 벽돌',
+  'Clip': '영상',
+  'Clip · {speed}': '영상 · {speed}',
   // 폰 탭 · 묶음
   'Focus points': '가까이 볼 곳',
   'Focus|tab': '초점',

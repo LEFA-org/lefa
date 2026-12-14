@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { P2_CONFIG } from '../src/lib/media-physical-p2-config';
 import {
-  addDetailPoint, applyTemplate, setClipRate, buildProjectFromTemplate, clipRoomS, detailRevealOf, evaluate, finalBrickOf, finalClipFit, focusNearEdge, focusWindow, lastBricksOf, moveDetailPoint, photoCreditOf, removeDetailPoint,
+  addDetailPoint, applyTemplate, setClipRate, finalHoldMinS, placeScenes, createClip, createTrack, addGainKey, mediaClipOf, setMediaClip, buildProjectFromTemplate, clipRoomS, detailRevealOf, evaluate, finalBrickOf, finalClipFit, focusNearEdge, focusWindow, lastBricksOf, moveDetailPoint, photoCreditOf, removeDetailPoint,
   reorderDetailPoint, setDetailHold, setDetailLevel, setDetailPhoto, setDetailReveal, setFinalBrick, setPhotoCredit, sortedScenes, speedUpToFit, templateAvailability, validateSnapshot, videoAudioPlan,
   type ProjectSnapshot,
 } from '../src/lib/media-scene';
@@ -151,8 +151,8 @@ describe('Final Brick — 길이 · 장면', () => {
     valid(s);
     const off = ok(setFinalBrick(s, { ramp: false, clipSeconds: 18 })); expect(finalBrickOf(off)!.clipScenes).toHaveLength(1); expect(finalBrickOf(off)!.ramp).toBe(false);
   });
-  it('램프는 2배 이상 · 클립이 3초보다 길 때만 (그 밖에는 장면 하나)', () => {
-    expect(finalBrickOf(ok(setFinalBrick(withClip(6, 18), { rate: 1, ramp: true, clipSeconds: 18 })))!.clipScenes).toHaveLength(1);
+  it('램프는 클립이 3초보다 길 때만 장면 둘 (배속이 낮아도 켠 램프는 남는다 — 아래 램프 기억)', () => {
+    expect(finalBrickOf(ok(setFinalBrick(withClip(6, 18), { rate: 1, ramp: true, clipSeconds: 18 })))!.clipScenes).toHaveLength(2);
     expect(finalBrickOf(ok(setFinalBrick(withClip(6, 2.5), { rate: 4, ramp: true, clipSeconds: 2.5 })))!.clipScenes).toHaveLength(1);
   });
   it('영상이 방보다 길면 막지 않고 잘린다 (총 15초 안) — 한 줄 · Speed up to fit이 들어가는 가장 낮은 단계를 고른다', () => {
@@ -177,7 +177,8 @@ describe('Final Brick — 길이 · 장면', () => {
   });
   it('Hold time은 1~8초 · Final 장면이 그만큼 (한 장이면 5초 아래로 내려가지 않는다)', () => {
     const s = ok(setFinalBrick(final(6), { holdS: 6 })); expect(finalBrickOf(s)!.holdS).toBe(6); expect(secs(s)).toBe(2 + 6);
-    expect(secs(ok(setFinalBrick(final(1), { holdS: 2 })))).toBe(C.finalBrick.totalMinS);
+    // 5초(totalMinS)는 처음 모습일 뿐 — Hold time을 줄이면 줄어든다 (영상 전체 최소 3초까지)
+    const one = ok(setFinalBrick(final(1), { holdS: 4 })); expect(secs(one)).toBe(4); expect(secs(ok(setFinalBrick(one, { holdS: 1 })))).toBe(3); expect(finalHoldMinS(final(1))).toBe(3);
   });
   it('사진을 바꾸면 Last bricks · Final이 다시 정해진다 · 클립을 빼면 장면이 사라진다', () => {
     const s = ok(setFinalBrick(withClip(6, 5), { photos: ['p3', 'p2', 'p1'] })); const f = finalBrickOf(s)!; expect(f.brickPhotos).toEqual(['p3', 'p2']); expect(f.finalPhoto).toBe('p1');
@@ -276,5 +277,78 @@ describe('품질 점검 — 새 템플릿을 그대로 두면 고칠 것이 나�
       const r = runQualityCheck({ snapshot: s, aspect, bounds: DEFAULT_BOUNDS });
       expect(r.items.filter((x) => x.severity === 'rework').map((x) => `${aspect} ${slug} credit=${credit}: ${x.id}`)).toEqual([]);
     }
+  });
+});
+
+describe('리뷰 보완 — 볼륨 점 · Hold time · 사용자 장면 · 램프 기억', () => {
+  const music = (s: ProjectSnapshot): ProjectSnapshot => ok(addGainKey(s, 'music-1', s.durationFrames - 5, 0.4));
+  const withMusic = (n: number, seconds: number | null) => music(withClip(n, seconds, { musicAssetId: 'm1' }));
+  it('볼륨 점이 있는 음악이 있어도 배속을 바꾸면 점이 새 길이 안으로 들어와 유효하다', () => {
+    const s = withMusic(6, 18); expect(s.tracks.find((t) => t.id === 'track-audio-music')!.clips[0]!.gainKeys?.length).toBeGreaterThan(0); valid(s);
+    for (const rate of [4, 8, 32, 0.5]) {
+      const a = ok(setClipRate(s, 'scene-clip', rate, 18 * FPS)); valid(a);
+      const b = ok(setFinalBrick(s, { rate, clipSeconds: 18 })); valid(b);
+      for (const r of [a, b]) { const c = r.tracks.find((t) => t.id === 'track-audio-music')!.clips[0]!; for (const k of c.gainKeys ?? []) expect(k.frame).toBeLessThanOrEqual(c.durationFrames); }
+    }
+    const short = ok(setFinalBrick(s, { rate: 8, clipSeconds: 18 })); const m = short.tracks.find((t) => t.id === 'track-audio-music')!.clips[0]!; expect(m.durationFrames).toBe(short.durationFrames);
+  });
+  it('Detail Reveal: Hold time을 줄이면 만큼 줄고, 사진 5장이면 Hold 1초까지, 클립 없는 Final Brick도 같다', () => {
+    const f = final(5); expect(finalHoldMinS(f)).toBe(1);
+    const a = ok(setFinalBrick(f, { holdS: 2 })); expect(finalBrickOf(a)!.holdS).toBe(2); expect(secs(a)).toBe(4);
+    const b = ok(setFinalBrick(a, { holdS: 1.5 })); expect(finalBrickOf(b)!.holdS).toBe(1.5);
+    // 줄여 놓은 Hold가 나중에 클립 방을 줄이지 않는다
+    expect(clipRoomS(4, 1.5)).toBe(15 - 2 - 1.5);
+  });
+  it('clipRoomS는 사진 1~2장의 Last bricks를 최소 1초로 센다 (총 15초를 넘지 않는다)', () => {
+    expect(clipRoomS(1, 3)).toBe(15 - 1 - 3); expect(clipRoomS(2, 3)).toBe(15 - 1 - 3); expect(clipRoomS(3, 3)).toBe(15 - 1.5 - 3);
+    const s = withClip(2, 100); expect(secs(s)).toBeLessThanOrEqual(15);
+  });
+  it('Detail Reveal: Fine-tune에서 더한 장면과 그 위 글자는 점 편집 · Hold time 뒤에도 남는다', () => {
+    let s = detail(2); const [whole] = sortedScenes(s.scenes);
+    const extra = { ...whole!, id: 'user-1', name: 'My note', order: 99, durationFrames: 60, assetRefs: [] as string[], mediaMotion: null };
+    s = ok(placeScenes(s, [...s.scenes, extra]));
+    const at = sortedScenes(s.scenes).find((x) => x.id === 'user-1')!;
+    s = { ...s, tracks: [...s.tracks, createTrack({ id: 'track-user', type: 'text', name: 'Mine', zIndex: 40, clips: [createClip({ id: 'user-text', type: 'text', startFrame: at.startFrame, durationFrames: 60, text: { binding: 'custom', content: 'hi' } })] })] };
+    const next = ok(setDetailHold(ok(addDetailPoint(s, 0.2, 0.2)), 3));
+    const sc = sortedScenes(next.scenes); expect(sc.map((x) => x.name)).toEqual(['Whole', 'Point 1', 'Point 2', 'Final', 'My note']);
+    const user = sc.find((x) => x.id === 'user-1')!; const txt = next.tracks.find((t) => t.id === 'track-user')!.clips[0]!;
+    expect(txt.startFrame).toBe(user.startFrame); expect(txt.durationFrames).toBe(60); valid(next);
+    expect(detailRevealOf(next)!.points).toHaveLength(2); expect(detailRevealOf(next)!.final.id).toBe('scene-final');
+    // 제목 글자는 템플릿 Final 위에 그대로 (사용자 장면이 마지막이어도)
+    expect(next.tracks.find((t) => t.id === 'track-text-title')!.clips[0]!.startFrame).toBe(sc.find((x) => x.id === 'scene-final')!.startFrame);
+    // 점을 줄여도 사용자 장면은 남는다
+    const less = ok(removeDetailPoint(next, 1)); expect(sortedScenes(less.scenes).some((x) => x.id === 'user-1')).toBe(true); valid(less);
+  });
+  it('Final Brick: 클립 장면에 준 Fit · 램프 뒷장면의 배속 · 이름 · 사용자 장면은 Hold time 뒤에도 남는다', () => {
+    let s = ok(setFinalBrick(withClip(6, 18), { rate: 2, ramp: true, clipSeconds: 18 }));
+    s = ok(setMediaClip(s, 'scene-clip', { fit: 'fit' }, 18 * FPS));
+    s = { ...s, scenes: s.scenes.map((x) => (x.id === 'scene-clip-last' ? { ...x, mediaClip: { ...mediaClipOf(x), rate: 0.5 } } : x)) };
+    const extra = { ...s.scenes.find((x) => x.id === 'scene-final')!, id: 'user-2', name: 'Outro', order: 99, durationFrames: 45 };
+    s = ok(placeScenes(s, [...s.scenes, extra]));
+    const next = ok(setFinalBrick(s, { holdS: 4, clipSeconds: 18 }));
+    expect(next.scenes.find((x) => x.id === 'scene-clip')!.mediaClip!.fit).toBe('fit');
+    expect(next.scenes.find((x) => x.id === 'scene-clip-last')!.mediaClip!.rate).toBe(0.5);
+    expect(sortedScenes(next.scenes).map((x) => x.id).at(-1)).toBe('user-2'); expect(finalBrickOf(next)!.holdS).toBe(4); valid(next);
+  });
+  it('램프 설정은 배속을 내렸다 올려도 돌아온다 (2배 미만에서도 장면 둘을 유지)', () => {
+    let s = ok(setFinalBrick(withClip(6, 18), { rate: 4, ramp: true, clipSeconds: 18 }));
+    s = ok(setFinalBrick(s, { rate: 1, clipSeconds: 18 })); expect(finalBrickOf(s)!.ramp).toBe(true); expect(finalBrickOf(s)!.clipScenes).toHaveLength(2);
+    s = ok(setFinalBrick(s, { rate: 4, clipSeconds: 18 })); expect(finalBrickOf(s)!.ramp).toBe(true); expect(finalBrickOf(s)!.rate).toBe(4);
+    s = ok(setFinalBrick(s, { ramp: false, clipSeconds: 18 })); expect(finalBrickOf(s)!.clipScenes).toHaveLength(1);
+  });
+  it('finalClipFit은 램프를 셈한다: (자른 길이 − 1.5) ÷ 배속 + 1.5', () => {
+    const s = ok(setFinalBrick(withClip(6, 26), { rate: 2, ramp: true, clipSeconds: 26 })); const f = finalClipFit(s, 26)!;
+    expect(f.playS).toBeCloseTo((26 - 1.5) / 2 + 1.5); expect(f.fits).toBe(false);
+    expect(((26 - 1.5) / f.suggest + 1.5) <= f.roomS + 1e-6).toBe(true); // 고른 배속은 램프가 켜져 있어도 들어간다
+    const fixed = ok(speedUpToFit(s, 26)); expect(finalClipFit(fixed, 26)!.fits).toBe(true);
+  });
+  it('점 장면이 3개를 넘는 스냅샷은 검증 오류', () => {
+    const s = detail(3, { focus: [{ x: 0.1, y: 0.1, level: 'close' }, { x: 0.5, y: 0.5, level: 'close' }, { x: 0.9, y: 0.9, level: 'close' }] });
+    valid(s);
+    const extra = { ...sortedScenes(s.scenes)[1]!, id: 'scene-point-4', name: 'Point 4' };
+    expect(validateSnapshot(ok(placeScenes(s, [...s.scenes, extra]))).ok).toBe(false);
+  });
+  it('크레딧 줄은 코드포인트로 120자까지 (이모지 하나가 둘로 잘리지 않는다)', () => {
+    const t = '😀'.repeat(200); const c = photoCreditOf(ok(setPhotoCredit(detail(), t))); expect([...c]).toHaveLength(120); expect(c).toBe('😀'.repeat(120));
   });
 });

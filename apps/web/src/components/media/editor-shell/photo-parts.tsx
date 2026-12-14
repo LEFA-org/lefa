@@ -63,9 +63,9 @@ export function photoSummary(sh: Pick<Shell, 't' | 's'>): string | null {
 export function useRun() {
   const sh = useShellContext(); const { edit, play } = sh;
   /** op를 돌리고 (되돌리기 한 단계) 고친 스냅샷에서 seekTo가 정한 프레임으로 미리보기를 옮긴다 */
-  return (op: (x: ProjectSnapshot) => OpResult, seekTo?: (x: ProjectSnapshot) => number | null) => {
+  return (op: (x: ProjectSnapshot) => OpResult, seekTo?: (x: ProjectSnapshot) => number | null, coalesceKey?: string) => {
     let after: ProjectSnapshot | null = null;
-    edit((x) => { const r = op(x); if (r.ok) after = r.snapshot; return r; });
+    edit((x) => { const r = op(x); if (r.ok) after = r.snapshot; return r; }, coalesceKey);
     if (after && seekTo) { const f = seekTo(after); if (f !== null) play.seek(f); }
   };
 }

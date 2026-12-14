@@ -659,6 +659,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   }
   if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); if (a.date !== undefined && !(typeof a.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.date))) c.err(`assets[${i}].date`, 'type', 'expected a date like 2026-12-04'); } });
   if (c.arr('scenes', x.scenes)) x.scenes.forEach((s, i) => checkScene(c, `scenes[${i}]`, s, fps));
+  if (Array.isArray(x.scenes) && x.scenes.filter((s: Obj) => (s?.mediaMotion as Obj | undefined)?.focus).length > P2_CONFIG.focus.maxPoints) c.err('scenes', 'type', `at most ${P2_CONFIG.focus.maxPoints} scenes can look closer at a point`);
   if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`;
     if (!c.obj(p, t)) return;

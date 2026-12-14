@@ -52,14 +52,15 @@ function PreviewVideo({ src, poster, seconds, muted, rate, playing, fps, style, 
     const off = Math.abs(v.currentTime - seconds);
     if (!playing || !advancing || !native) {
       if (!v.paused) v.pause();
-      if (off > 1 / (2 * fps)) v.currentTime = seconds;
+      if (off > 1 / (2 * fps) && !v.seeking) v.currentTime = seconds; // 이미 옮기는 중이면 다시 정하지 않는다 (밖의 배속에서 버벅이지 않게)
       return;
     }
-    if (off > 0.25 * Math.max(1, rate)) v.currentTime = seconds;
+    if (off > 0.25 * Math.max(1, rate) && !v.seeking) v.currentTime = seconds;
     if (v.paused) void v.play().catch(() => undefined);
   }, [seconds, muted, rate, playing, fps]);
   useEffect(() => { const v = ref.current; if (v && v.readyState >= 1 && v.videoWidth > 0) onSize(v.videoWidth, v.videoHeight); }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { const v = ref.current; if (v) v.pause(); }, []);
   return <video ref={ref} src={src} poster={poster ?? undefined} className="lf-mle-preview__media" style={style} muted playsInline preload="auto" aria-hidden data-testid="preview-video"
+    onSeeked={(e) => { const v = e.currentTarget; if (v.paused && Math.abs(v.currentTime - last.current) > 1 / (2 * fps)) v.currentTime = last.current; }} // 옮기는 중에 온 새 시각은 다 옮긴 뒤에 맞춘다
     onLoadedData={(e) => { const v = e.currentTarget; v.currentTime = last.current; if (v.videoWidth > 0) onSize(v.videoWidth, v.videoHeight); }} />;
 }

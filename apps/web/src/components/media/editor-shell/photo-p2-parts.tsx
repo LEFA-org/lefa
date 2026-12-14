@@ -6,8 +6,8 @@ import { Button, Dialog, IconButton, Input, SegmentedControl, Switch } from '@/u
 import { AssetUploadButton } from '@/components/media/AssetUpload';
 import { P2_CONFIG } from '@api/lib/media-physical-p2-config';
 import {
-  addDetailPoint, addPhotoAssets, detailRevealOf, finalBrickOf, finalClipFit, focusNearEdge, focusWindow, moveDetailPoint, projectPhotoIds, removeDetailPoint, reorderDetailPoint, setDetailHold,
-  setDetailLevel, setDetailPhoto, setFinalBrick, setPhotoCredit, speedUpToFit, photoCreditOf, CREDIT_MAX_CHARS, type FocusPoint, type FocusZoomLevel, type ProjectSnapshot,
+  addDetailPoint, addPhotoAssets, detailRevealOf, finalBrickOf, finalClipFit, finalHoldMinS, focusNearEdge, focusWindow, moveDetailPoint, projectPhotoIds, removeDetailPoint, reorderDetailPoint, setDetailHold,
+  setDetailLevel, setDetailPhoto, setFinalBrick, setPhotoCredit, speedUpToFit, photoCreditOf, type FocusPoint, type FocusZoomLevel, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import { ChoosePhotosDialog, useRun } from './photo-parts';
 import { useShellContext, type Shell } from './useShell';
@@ -56,9 +56,15 @@ export function FocusBody() {
   const [sel, setSel] = useState(0); const [change, setChange] = useState(false); const [add, setAdd] = useState(false);
   const [drag, setDrag] = useState<{ i: number; x: number; y: number } | null>(null);
   const [natural, setNatural] = useState<{ id: string; w: number; h: number } | null>(null);
-  const wrap = useRef<HTMLDivElement>(null); const moved = useRef(false);
+  const wrap = useRef<HTMLDivElement>(null); const moved = useRef(false); const refocus = useRef<number | null>(null);
   const max = P2_CONFIG.focus.maxPoints; const points = d?.points ?? [];
   useEffect(() => { if (sel > points.length - 1) setSel(Math.max(0, points.length - 1)); }, [points.length, sel]);
+  // ⌫로 점을 지운 뒤: 포커스가 사라진 핀 대신 선택된 핀으로 (핀이 없으면 Add point 단추로)
+  useEffect(() => {
+    const at = refocus.current; if (at === null) return; refocus.current = null;
+    const pin = wrap.current?.querySelector<HTMLButtonElement>(`[data-testid="focus-pin-${Math.min(at, points.length - 1) + 1}"]`);
+    (pin ?? document.querySelector<HTMLButtonElement>('[data-testid="focus-add-point"]'))?.focus();
+  }, [points.length]);
   const photoId = d?.photoId ?? null; const url = urlOf(files, photoId);
   const f = photoId ? files[photoId] : null;
   const dims = f?.width && f.height ? { width: f.width, height: f.height } : natural && natural.id === photoId ? { width: natural.w, height: natural.h } : null;
@@ -77,8 +83,8 @@ export function FocusBody() {
   const key = (i: number) => (e: RKeyboardEvent<HTMLButtonElement>) => {
     const step = e.shiftKey ? P2_CONFIG.focus.keyStepBig : P2_CONFIG.focus.keyStep; const p = points[i]!;
     const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0; const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
-    if (dx || dy) { e.preventDefault(); run((v) => moveDetailPoint(v, i, p.x + dx, p.y + dy), seekAfter(i)); return; }
-    if ((e.key === 'Backspace' || e.key === 'Delete') && points.length > 1) { e.preventDefault(); run((v) => removeDetailPoint(v, i), seekAfter(Math.max(0, i - 1))); setSel(Math.max(0, i - 1)); }
+    if (dx || dy) { e.preventDefault(); run((v) => moveDetailPoint(v, i, p.x + dx, p.y + dy), seekAfter(i), `focus-move:${i}`); return; }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && points.length > 1) { e.preventDefault(); run((v) => removeDetailPoint(v, i), seekAfter(Math.max(0, i - 1))); setSel(Math.max(0, i - 1)); refocus.current = Math.max(0, i - 1); }
   };
   const pinDown = (i: number) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -251,7 +257,7 @@ export function FinalBrickBody() {
               <Button size="md" variant="secondary" onClick={() => run((x) => speedUpToFit(x, srcS), clipFrame)} data-testid="final-speed-up">{t('Speed up to fit')}</Button>
             </div>
           )}
-          {canRamp && (
+          {(canRamp || fb.ramp) && (
             <div className="lf-p1-sw">
               <Switch label={t('Slow down for the last brick')} checked={fb.ramp} data-testid="final-ramp" onChange={(e) => { const on = e.currentTarget.checked; apply({ ramp: on }); }} />
               <span className="lf-caption">{t('The last {s} s play at normal speed.', { s: P2_CONFIG.speed.ramp.lastS })}</span>
@@ -263,7 +269,7 @@ export function FinalBrickBody() {
           </div>
         </>
       )}
-      <Stepper label={t('Hold time')} value={fb.holdS} min={P2_CONFIG.finalBrick.hold.minS} max={P2_CONFIG.finalBrick.hold.maxS} step={P2_CONFIG.finalBrick.hold.stepS} testId="final-hold"
+      <Stepper label={t('Hold time')} value={fb.holdS} min={finalHoldMinS(s)} max={P2_CONFIG.finalBrick.hold.maxS} step={P2_CONFIG.finalBrick.hold.stepS} testId="final-hold"
         note={t('How long the finished piece stays on screen.')} onChange={(v) => run((x) => setFinalBrick(x, { holdS: v, clipSeconds: srcS }), (x) => finalBrickOf(x)?.final.startFrame ?? null)} />
       <span className="lf-visually-hidden" data-testid="final-total">{one(total)}</span>
       {pick && <ClipPickDialog current={fb.clipId} onClose={() => setPick(false)} onPick={(id, secs) => run((x) => {
@@ -288,7 +294,7 @@ export function CreditLine() {
   return (
     <div className="lf-mi-words__field" data-testid="mi-credit">
       <span className="lf-mi-label" id="mi-credit-label">{t('Credit line')}</span>
-      <Input aria-labelledby="mi-credit-label" value={text} maxLength={CREDIT_MAX_CHARS} size="md" placeholder={t('Credit: …')} data-testid="mi-credit-input"
+      <Input aria-labelledby="mi-credit-label" value={text} size="md" placeholder={t('Credit: …')} data-testid="mi-credit-input"
         onChange={(e) => { const v = e.currentTarget.value; edit((x) => setPhotoCredit(x, v), 'photo-credit', v.trim() ? (c) => c.id === 'text-credit-1' : undefined); }} />
       <span className="lf-caption">{t('A small line under the title. Say who designed the build. It doesn’t replace a license.')}</span>
     </div>

@@ -6,7 +6,7 @@ import { mediaRect } from '../media-export/render-plan';
 import { clipPlayFrames, clipRateOf, DEFAULT_MEDIA_CLIP, mediaClipOf } from './media-clip';
 import { EMPTY_WORK, type OpResult } from './ops';
 import { assetList, CREDIT_TRACK, creditTrack, endingTracks, extraTracks, placeScenes, photoScene, titleBox, type PhotoBuild } from './photo-templates';
-import { aspectRatio, DEFAULT_FPS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
+import { aspectRatio, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
 export type { FocusZoomLevel } from '../media-physical-p2-config';
 
 export type FocusPoint = { x: number; y: number; level: FocusZoomLevel };
@@ -20,6 +20,30 @@ const moveFramesOf = (fps: number) => Math.max(1, secondsToFrames(P2_CONFIG.focu
 export function clampHold(v: number, h: { minS: number; maxS: number; stepS: number; defaultS: number }): number {
   const x = Number.isFinite(v) ? v : h.defaultS;
   return clamp(Math.round(x / h.stepS) * h.stepS, h.minS, h.maxS);
+}
+/** 템플릿이 만드는 장면의 id (그 밖의 장면은 사람이 Fine-tune에서 더한 것 — 다시 만들어도 남긴다) */
+const OWNED = /^scene-(whole|point-\d+|final|bricks|clip|clip-last)$/;
+
+/**
+ * 템플릿이 새로 만든 장면(gen)을 지금 장면 목록에 합친다: 같은 id는 그 자리에서 바꾸되 사람이 고친 것(이름 · 배경 · 전환 · 클립의 Fit · 되풀이/멈춤 · 램프 뒷장면의 배속)은 남기고,
+ * 더 만들지 않는 템플릿 장면은 빼고, 새로 생긴 것은 앞 템플릿 장면 바로 뒤에 넣고, 사람이 더한 장면(+ 그 위 글자)은 있던 자리에 둔다. keep = 사람의 값이 이기는 장면 필드
+ */
+function mergeTemplateScenes(s: ProjectSnapshot, gen: Scene[]): Scene[] {
+  const byId = new Map(gen.map((g) => [g.id, g])); const out: Scene[] = [];
+  for (const o of sortedScenes(s.scenes)) {
+    if (!OWNED.test(o.id)) { out.push(o); continue; }
+    const g = byId.get(o.id); if (!g) continue;
+    const clipKeep = o.mediaClip && g.mediaClip && (g.id === 'scene-clip' || g.id === 'scene-clip-last')
+      ? { ...g.mediaClip, fit: o.mediaClip.fit, end: o.mediaClip.end, ...(g.id === 'scene-clip-last' && o.mediaClip.rate !== undefined ? { rate: o.mediaClip.rate } : {}) } : g.mediaClip;
+    const tr = o.transition.type !== 'cut' || g.transition.type === 'cut' ? o.transition : g.transition;
+    out.push({ ...g, name: o.name, environment: o.environment, transition: tr.type === 'cut' ? tr : { ...tr, durationFrames: Math.min(tr.durationFrames, g.durationFrames) }, ...(clipKeep ? { mediaClip: clipKeep } : {}) });
+  }
+  gen.forEach((g, k) => {
+    if (out.some((x) => x.id === g.id)) return;
+    const prev = k ? out.findIndex((x) => x.id === gen[k - 1]!.id) : -1;
+    out.splice(prev + 1, 0, g);
+  });
+  return out;
 }
 const frames = (sec: number, fps: number) => Math.max(minSceneFrames(fps), secondsToFrames(sec, fps));
 
@@ -71,9 +95,9 @@ export type DetailParts = { whole: Scene; pointScenes: Scene[]; final: Scene; ph
 /** Detail Reveal 스냅샷의 점 · Hold time · 사진 (장면에서 읽는다). 아니면 null */
 export function detailRevealOf(s: ProjectSnapshot): DetailParts | null {
   if (s.templateSlug !== 'detail-reveal') return null;
-  const list = sortedScenes(s.scenes); const whole = list[0]; const final = list[list.length - 1];
-  if (!whole || !final || list.length < 3) return null;
-  const pointScenes = list.filter((x) => !!x.mediaMotion?.focus);
+  const list = sortedScenes(s.scenes); const whole = list.find((x) => x.id === 'scene-whole') ?? list[0]; const final = list.find((x) => x.id === 'scene-final') ?? list[list.length - 1];
+  if (!whole || !final || whole === final) return null;
+  const pointScenes = list.filter((x) => !!x.mediaMotion?.focus && /^scene-point-/.test(x.id));
   const points: FocusPoint[] = pointScenes.map((x) => ({ x: x.mediaMotion!.focus!.to.x, y: x.mediaMotion!.focus!.to.y, level: x.mediaMotion!.zoomTo >= FOCUS_ZOOM.closer - 1e-6 ? 'closer' : 'close' }));
   const first = pointScenes[0]; const mv = first?.mediaMotion?.moveFrames ?? moveFramesOf(s.fps);
   const holdS = first ? clampHold((first.durationFrames - mv) / s.fps, P2_CONFIG.focus.hold) : P2_CONFIG.focus.hold.defaultS;
@@ -89,9 +113,7 @@ export function setDetailReveal(s: ProjectSnapshot, patch: { points?: FocusPoint
   const photo = patch.photo !== undefined ? patch.photo : d.photoId;
   if (photo && !s.assets.some((a) => a.id === photo && a.kind === 'image')) return { ok: false, reason: 'not-found' };
   const holdS = patch.holdS !== undefined ? clampHold(patch.holdS, P2_CONFIG.focus.hold) : d.holdS;
-  const scenes = detailScenes({ photo, points: cleanPoints(pts), holdS, fps: s.fps, background: d.whole.environment.background })
-    .map((x) => (x.id === 'scene-final' ? { ...x, name: d.final.name, environment: d.final.environment, transition: d.final.transition } : { ...x, environment: d.whole.environment }));
-  return placeScenes(s, scenes);
+  return placeScenes(s, mergeTemplateScenes(s, detailScenes({ photo, points: cleanPoints(pts), holdS, fps: s.fps, background: d.whole.environment.background })));
 }
 
 export const addDetailPoint = (s: ProjectSnapshot, x: number, y: number): OpResult => {
@@ -144,7 +166,10 @@ export function clipRoomS(bricks: number, holdS: number): number {
   const F = P2_CONFIG.finalBrick;
   return Math.max(0, F.totalMaxS - brickSeconds(bricks) - holdS);
 }
-const brickSeconds = (n: number) => (n > 0 ? n * P2_CONFIG.finalBrick.perPhotoS : 0);
+/** Last bricks 장면의 길이 (초): 사진 수 × 장당 시간, 장면 최소 길이보다 짧으면 최소로 (실제 장면과 같다) */
+const brickSeconds = (n: number) => (n > 0 ? Math.max(SCENE_LIMITS.minSceneSeconds, n * P2_CONFIG.finalBrick.perPhotoS) : 0);
+/** 클립 장면이 아직 없을 때의 영상 길이 (초) */
+const UNKNOWN_CLIP_S = 5;
 
 type FinalParams = {
   /** 순서대로 (Build Log면 날짜순) — 마지막 사진이 Final, 그 앞 lastPhotos장이 Last bricks */
@@ -165,7 +190,7 @@ function finalScenes(o: FinalParams): { scenes: Scene[]; clipCut: number } {
     const base: MediaClip = { fit: 'fill', inFrame: o.inFrame, outFrame: o.outFrame, end: 'hold', muted: o.muted };
     const end = src !== null ? Math.min(o.outFrame ?? src, Math.floor(src)) : o.outFrame; // 원본 안의 끝 (프레임)
     const rampLen = secondsToFrames(P2_CONFIG.speed.ramp.lastS, fps);
-    const canRamp = o.ramp && o.rate >= P2_CONFIG.speed.ramp.minRate && end !== null && end - o.inFrame >= secondsToFrames(P2_CONFIG.speed.ramp.minClipS, fps) && end - o.inFrame > rampLen;
+    const canRamp = o.ramp && end !== null && end - o.inFrame >= secondsToFrames(P2_CONFIG.speed.ramp.minClipS, fps) && end - o.inFrame > rampLen;
     const rateField = o.rate !== 1 ? { rate: o.rate } : {};
     if (canRamp) {
       const split = end! - rampLen; // 앞부분은 [in, split) 을 고른 배속으로, 마지막 rampLen은 1배
@@ -180,14 +205,15 @@ function finalScenes(o: FinalParams): { scenes: Scene[]; clipCut: number } {
       clipFrames = fa + fb;
     } else {
       const c: MediaClip = { ...base, ...(src !== null ? { outFrame: end } : {}), ...rateField };
-      const d = clipPlayFrames(c, src) ?? secondsToFrames(5, fps); // 길이를 모르면 5초 (편집기가 원본 길이를 알려 주면 다시 맞춘다)
+      const d = clipPlayFrames(c, src) ?? secondsToFrames(UNKNOWN_CLIP_S, fps); // 길이를 모르면 5초 (편집기가 원본 길이를 알려 주면 다시 맞춘다)
       const f = Math.max(minSceneFrames(fps), Math.min(d, Math.max(roomF, minSceneFrames(fps))));
       cut = Math.max(0, d - f); clipFrames = f;
       out.push(photoScene({ id: 'scene-clip', name: 'Clip', order: out.length, startFrame: 0, durationFrames: f, assetRefs: [o.clip!], mediaClip: c }, o.background));
     }
   }
   const rest = (bricks.length ? frames(brickSeconds(bricks.length), fps) : 0) + clipFrames;
-  const final = Math.max(frames(o.holdS, fps), secondsToFrames(F.totalMinS, fps) - rest);
+  // 최소 하나: 영상 전체 최소 길이(SCENE_LIMITS.minTotalSeconds)를 못 채울 때만 Final이 늘어난다 (Hold time의 아래 끝 — finalHoldMinS)
+  const final = Math.max(frames(o.holdS, fps), secondsToFrames(SCENE_LIMITS.minTotalSeconds, fps) - rest);
   out.push(photoScene({ id: 'scene-final', name: 'Final', order: out.length, startFrame: 0, durationFrames: final, assetRefs: finalPhoto ? [finalPhoto] : [], mediaMotion: { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } }, o.background));
   return { scenes: out, clipCut: cut };
 }
@@ -195,7 +221,9 @@ function finalScenes(o: FinalParams): { scenes: Scene[]; clipCut: number } {
 /** Final Brick 만들기. 영상이 없어도 만든다 (마지막 사진 직전 사진들 + Final), 사진이 한 장이면 Final만 */
 export function buildFinalBrick(o: PhotoBuild): ProjectSnapshot {
   const fps = o.fps ?? DEFAULT_FPS; const photos = o.photos; const clip = o.clip ?? o.extraAssets?.find((a) => a.kind === 'video')?.id ?? null;
-  const holdS = clampHold(o.holdS ?? P2_CONFIG.finalBrick.hold.defaultS, P2_CONFIG.finalBrick.hold);
+  // 처음 Hold time: 사진이 모자라 5초(totalMinS)가 안 되면 Final이 그만큼 길다 (사진 1장 5초 · 2장 4.5초). 그 뒤에는 Hold time을 1초까지 줄일 수 있다 (영상 최소 3초 안에서)
+  const first = Math.max(P2_CONFIG.finalBrick.hold.defaultS, P2_CONFIG.finalBrick.totalMinS - brickSeconds(lastBricksOf(photos).length));
+  const holdS = clampHold(o.holdS ?? first, P2_CONFIG.finalBrick.hold);
   const rate = clipRateOf({ rate: o.rate });
   const assets = assetList(o, photos);
   const { scenes } = finalScenes({ photos, clip, clipSeconds: o.clipSeconds ?? null, inFrame: 0, outFrame: null, rate, ramp: !!o.ramp, holdS, fps, background: o.background, muted: true });
@@ -213,7 +241,7 @@ export type FinalParts = {
 /** Final Brick 스냅샷의 장면 · 클립 · 배속 · Hold time (장면에서 읽는다). 아니면 null */
 export function finalBrickOf(s: ProjectSnapshot): FinalParts | null {
   if (s.templateSlug !== 'final-brick') return null;
-  const list = sortedScenes(s.scenes); const final = list[list.length - 1]; if (!final) return null;
+  const list = sortedScenes(s.scenes); const final = list.find((x) => x.id === 'scene-final') ?? list[list.length - 1]; if (!final) return null;
   const bricks = list.find((x) => x.id === 'scene-bricks') ?? null;
   const a = list.find((x) => x.id === 'scene-clip') ?? null; const b = list.find((x) => x.id === 'scene-clip-last') ?? null;
   const ca = a?.mediaClip;
@@ -228,9 +256,14 @@ export function finalClipFit(s: ProjectSnapshot, srcSeconds: number | null | und
   const f = finalBrickOf(s); if (!f?.clipId || !srcSeconds || srcSeconds <= 0) return null;
   const clip: MediaClip = { fit: 'fill', inFrame: f.inFrame, outFrame: f.outFrame, end: 'hold', muted: true, rate: f.rate };
   const src = srcSeconds * s.fps; const roomS = clipRoomS(f.brickPhotos.length, Math.max(P2_CONFIG.finalBrick.hold.minS, f.holdS));
-  const playS = (clipPlayFrames(clip, src) ?? 0) / s.fps; const sceneS = f.clipScenes.reduce((n, x) => n + x.durationFrames, 0) / s.fps;
-  const quick = P2_CONFIG.speed.quick; const trimmed = (clipPlayFrames({ ...clip, rate: 1 }, src) ?? 0) / s.fps;
-  const suggest = quick.find((r) => trimmed / r <= roomS + 1e-6) ?? quick[quick.length - 1]!;
+  const sceneS = f.clipScenes.reduce((n, x) => n + x.durationFrames, 0) / s.fps;
+  const trimmed = (clipPlayFrames({ ...clip, rate: 1 }, src) ?? 0) / s.fps;
+  // 램프가 켜져 있으면 마지막 lastS는 1배로 재생된다: (자른 길이 − lastS) ÷ 배속 + lastS
+  const last = P2_CONFIG.speed.ramp.lastS; const ramped = f.ramp && trimmed > last;
+  const playAt = (r: number) => (ramped ? (trimmed - last) / r + last : trimmed / r);
+  const playS = playAt(f.rate);
+  const quick = P2_CONFIG.speed.quick;
+  const suggest = quick.find((r) => playAt(r) <= roomS + 1e-6) ?? quick[quick.length - 1]!;
   return { playS, sceneS, roomS, cutS: Math.max(0, playS - roomS), fits: playS <= roomS + 1e-6, suggest };
 }
 
@@ -251,11 +284,15 @@ export function setFinalBrick(s: ProjectSnapshot, patch: FinalPatch): OpResult {
     photos, clip, clipSeconds: patch.clipSeconds ?? null, inFrame: swapped ? 0 : patch.inFrame ?? f.inFrame, outFrame: swapped ? null : patch.outFrame !== undefined ? patch.outFrame : f.outFrame,
     rate: swapped && patch.rate === undefined ? 1 : rate, ramp: patch.ramp ?? f.ramp, holdS, fps: s.fps, background: f.final.environment.background, muted: patch.muted ?? f.muted,
   });
-  const keepFinal = scenes.map((x) => (x.id === 'scene-final' ? { ...x, mediaMotion: f.final.mediaMotion, environment: f.final.environment, transition: f.final.transition } : { ...x, environment: f.final.environment }));
-  const r = placeScenes(s, keepFinal);
-  if (!r.ok) return r;
   // 쓰지 않게 된 영상은 자산에 남긴다 (되돌리기 · 다시 고르기). 새 클립이 목록에 없으면 호출한 쪽이 먼저 더한다
-  return r;
+  const keepFinal = scenes.map((x) => (x.id === 'scene-final' ? { ...x, mediaMotion: f.final.mediaMotion } : x));
+  return placeScenes(s, mergeTemplateScenes(s, keepFinal.map((x) => ({ ...x, environment: f.final.environment }))));
+}
+/** Hold time의 아래 끝 (초): 보통 1초, 마지막 벽돌 · 영상이 모자라 영상 전체 최소 길이(3초)를 못 채우면 그만큼 (그 아래로는 못 줄인다) */
+export function finalHoldMinS(s: ProjectSnapshot): number {
+  const f = finalBrickOf(s); if (!f) return P2_CONFIG.finalBrick.hold.minS;
+  const rest = (s.durationFrames - f.final.durationFrames) / s.fps;
+  return Math.max(P2_CONFIG.finalBrick.hold.minS, Math.ceil((SCENE_LIMITS.minTotalSeconds - rest) / P2_CONFIG.finalBrick.hold.stepS) * P2_CONFIG.finalBrick.hold.stepS);
 }
 /** Speed up to fit: 들어가는 가장 낮은 Quick 배속 (8배로도 안 들어가면 8배) */
 export function speedUpToFit(s: ProjectSnapshot, srcSeconds: number | null | undefined): OpResult {
@@ -293,7 +330,7 @@ export function setPhotoCredit(s: ProjectSnapshot, text: string): OpResult {
     return { ok: true, snapshot: { ...s, tracks: s.tracks.map((t) => (t !== track ? t : { ...t, clips: t.clips.map((c, i) => (i ? c : { ...c, text: { binding: 'custom' as const, content: v } })) })) } };
   }
   if (!mine) return { ok: true, snapshot: s };
-  const last = sortedScenes(s.scenes).at(-1); if (!last) return { ok: false, reason: 'not-found' };
+  const all = sortedScenes(s.scenes); const last = all.find((x) => x.id === 'scene-final') ?? all.at(-1); if (!last) return { ok: false, reason: 'not-found' };
   const bg = last.environment.background;
   const fade = Math.min(secondsToFrames(0.3, s.fps), Math.floor(last.durationFrames / 3));
   const added: ProjectSnapshot = { ...s, tracks: [...s.tracks, creditTrack(s.aspect, v, bg, last.startFrame, last.durationFrames, fade)] };
