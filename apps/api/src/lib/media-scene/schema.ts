@@ -177,6 +177,15 @@ export type MediaEnd = (typeof MEDIA_ENDS)[number];
  * inFrame · outFrame은 원본 안의 프레임(프로젝트 fps). outFrame null = 원본 끝까지
  */
 export type MediaClip = { fit: MediaFit; inFrame: number; outFrame: number | null; end: MediaEnd; muted: boolean };
+/** 사진 장면 위에 얹는 글자: day = "Day n" (첫 사진의 글 날짜부터 센 일수 + 1) · before / after = Before & After의 이름표 */
+export const MEDIA_SEQUENCE_LABELS = ['day', 'before', 'after'] as const;
+export type MediaSequenceLabel = (typeof MEDIA_SEQUENCE_LABELS)[number];
+/**
+ * 사진 여러 장을 한 장면 안에서 차례로 보여 준다 (Build Timelapse — P1, 선택 필드 · 판 그대로). assetRefs 전부를 hz장/초로 넘기고 (사진 수는 장면 길이와 별개로
+ * PHYSICAL_CONFIG.maxPhotos까지), blend = 사진이 바뀔 때 짧은 디졸브. label = 영상 위에 얹는 글자. 없으면 예전 장면 그대로 — 옛 화면은 첫 사진만 보여 준다.
+ * evaluate()가 시간으로 assetId를 고르고 그리는 쪽은 그대로다 (media.assetId만 읽는다)
+ */
+export type MediaSequence = { hz: number; blend: boolean; label?: MediaSequenceLabel };
 export type Scene = {
   id: string; name: string; order: number;
   startFrame: number; durationFrames: number;
@@ -188,6 +197,8 @@ export type Scene = {
   mediaMotion: MediaMotion | null;
   /** media 장면만 (없으면 기본값 — media-clip DEFAULT_MEDIA_CLIP) */
   mediaClip?: MediaClip | null;
+  /** media 장면만, 사진 여러 장을 차례로 (없으면 assetRefs[0] 하나) */
+  mediaSequence?: MediaSequence;
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
@@ -278,7 +289,11 @@ export type Track = { id: string; type: TrackType; name: string; zIndex: number;
 export const ASSET_KINDS = ['model', 'image', 'video', 'audio'] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 /** 자산 목록 — 실제 파일 · 버전은 ProjectAsset(DB)이 들고, 스냅샷은 id와 종류만 */
-export type AssetRef = { id: string; kind: AssetKind };
+export type AssetRef = {
+  id: string; kind: AssetKind;
+  /** 사진을 찍은 날이 아니라 Build Log 글의 날짜 (YYYY-MM-DD, 선택 필드 — 판 그대로). Day n 글자를 센다 (./photo-sequence). 없으면 날짜 없음 */
+  date?: string;
+};
 export const DIMENSION_UNITS = ['studs', 'mm', 'cm', 'in'] as const;
 export type DimensionUnit = (typeof DIMENSION_UNITS)[number];
 /** 작품 정보 (ML-019). 없는 값은 null — 지어내지 않는다 */
@@ -447,6 +462,13 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     const m = s.mediaMotion; c.num(`${p}.mediaMotion.zoomFrom`, m.zoomFrom, { min: 0.5, max: 3 }); c.num(`${p}.mediaMotion.zoomTo`, m.zoomTo, { min: 0.5, max: 3 }); c.oneOf(`${p}.mediaMotion.easing`, m.easing, EASINGS);
     return true;
   });
+  if (s.mediaSequence !== undefined) {
+    if (c.obj(`${p}.mediaSequence`, s.mediaSequence)) {
+      const q = s.mediaSequence; c.num(`${p}.mediaSequence.hz`, q.hz, { min: 0.05, max: 60 }); c.bool(`${p}.mediaSequence.blend`, q.blend);
+      if (q.label !== undefined) c.oneOf(`${p}.mediaSequence.label`, q.label, MEDIA_SEQUENCE_LABELS);
+    }
+    if (s.kind !== 'media') c.err(`${p}.mediaSequence`, 'type', 'only a photo scene can show photos in turn');
+  }
   if (s.mediaClip !== undefined) c.nullable(s.mediaClip, () => {
     if (!c.obj(`${p}.mediaClip`, s.mediaClip)) return false;
     const m = s.mediaClip; c.oneOf(`${p}.mediaClip.fit`, m.fit, MEDIA_FITS); c.frame(`${p}.mediaClip.inFrame`, m.inFrame);
@@ -619,7 +641,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
       c.err('work.link', 'type', 'expected a work page address'); return false;
     });
   }
-  if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); } });
+  if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); if (a.date !== undefined && !(typeof a.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.date))) c.err(`assets[${i}].date`, 'type', 'expected a date like 2026-12-04'); } });
   if (c.arr('scenes', x.scenes)) x.scenes.forEach((s, i) => checkScene(c, `scenes[${i}]`, s, fps));
   if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`;

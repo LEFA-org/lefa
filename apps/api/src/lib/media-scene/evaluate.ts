@@ -13,8 +13,9 @@ import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
   type Scene, type SceneKind, type TextStyle, type TransitionType, type TransitionKind, type TransitionDir, type Vec3, type Box, type AnimationOrder,
 } from './schema';
-import { projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
+import { defaultFormat, projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
 import { mediaClipOf, mediaSourceFrame } from './media-clip';
+import { dayLabelOf, pillBox, PILL_STYLE, sequencePick } from './photo-sequence';
 import type { MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
@@ -666,7 +667,8 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   if (scene.kind === 'media') {
     const m = scene.mediaMotion;
     const t = scene.durationFrames <= 1 ? 1 : f / (scene.durationFrames - 1);
-    const assetId = scene.assetRefs[0] ?? null; const clip = mediaClipOf(scene);
+    // 사진 여러 장을 차례로 (mediaSequence — 실물 창작자 P1): 시간으로 사진을 고른다. 없으면 assetRefs[0] 하나
+    const assetId = scene.mediaSequence ? sequencePick(scene, f, snapshot.fps).assetId : scene.assetRefs[0] ?? null; const clip = mediaClipOf(scene);
     const isVideo = !!assetId && snapshot.assets.some((a) => a.id === assetId && a.kind === 'video');
     const src = isVideo ? mediaSourceFrame(clip, f, ctx.mediaFrames?.[assetId!]) : 0;
     return { ...base, camera: null, model: null, media: { assetId, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1, fit: clip.fit,
@@ -715,6 +717,11 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
     const prev = index > 0 ? sortedScenes(snapshot.scenes)[index - 1]! : null;
     transition = { type: tr.type, ...(transitionChoiceOf(tr) !== tr.type ? { kind: tr.kind! } : {}), dir: transitionDirOf(tr), progress: sf.localFrame / tr.durationFrames, from: prev ? evaluateScene(snapshot, prev, prev.durationFrames - 1, ctx) : null };
   }
+  // 사진이 바뀌는 순간의 짧은 디졸브 (장면 안 — 장면 사이 전환과 같은 그리기를 쓴다. 이 프레임의 앞 사진이 from)
+  if (!transition && scene.mediaSequence?.blend && sf.media) {
+    const pick = sequencePick(scene, sf.localFrame, snapshot.fps);
+    if (pick.prev) transition = { type: 'cross-dissolve', dir: transitionDirOf({}), progress: pick.progress, from: { ...sf, media: { ...sf.media, assetId: pick.prev, video: null } } };
+  }
   const overlays: OverlayState[] = [];
   const audio: AudioState[] = [];
   // 크기 글자: 직접 넣은 값, 없으면 모델 상자에서 잰 값 (ML-019)
@@ -757,6 +764,13 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
       });
     }
   });
+  // 사진 장면 위 알약 (Day n · Before · After): 글자 클립 없이 장면에서 만든다 — 사진 열여덟 장에 글자 클립 열여덟 개를 두지 않는다. 날짜가 없거나 순서가 어긋나면 Day는 빠진다
+  const label = scene.mediaSequence?.label;
+  if (label && sf.kind === 'media') {
+    const day = label === 'day' ? dayLabelOf(snapshot, scene, sf.media?.assetId ?? null) : null;
+    const text = label === 'day' ? (day === null ? null : (ctx.format ?? defaultFormat)({ binding: 'day', n: day })) : (ctx.format ?? defaultFormat)({ binding: label });
+    if (text !== null) overlays.push({ clipId: `${scene.id}-pill`, trackId: 'media-pill', kind: 'text', zIndex: 20_000_000, opacity: 1, box: pillBox(snapshot.aspect), text, textStyle: PILL_STYLE, assetId: null, shape: null });
+  }
   overlays.sort((a, b) => a.zIndex - b.zIndex);
   if (ctx.credit) {
     const texts = overlays.filter((o) => o.kind === 'text' && o.box);

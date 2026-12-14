@@ -16,6 +16,7 @@ const DESCS: Record<MediaTemplateSlug, string> = {
   'instructions-promo-light': 'Cover, facts, instructions link',
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
+  'build-timelapse': 'Your photos, fast-forwarded', 'before-after': 'The first photo, then the finish', // 사진 템플릿 (실물 창작자 P1)
 };
 
 /** 템플릿 카드의 그림 입력 (사람의 모델 · 지금 비율 · 작품 글 · 연출 · 스타일로 그린다). 준비된 3D 모델이 없으면 null */

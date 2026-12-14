@@ -50,6 +50,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'cinematic-reveal': [1], 'satisfying-build': [1], 'instructions-promo-light': [], 'technical-showcase-light': [1],
   // 디렉터 템플릿: 모델이 움직이는 장면은 조립 미리보기의 단계 장면뿐 (나머지는 전부 정보 장면)
   'hero-reveal': [], 'detail-shorts': [], 'gallery-walk': [], 'assembly-preview': [1, 2, 3],
+  // 사진 템플릿 (실물 창작자 P1): 모델이 움직이는 장면이 없다
+  'build-timelapse': [], 'before-after': [],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';

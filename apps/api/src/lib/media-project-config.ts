@@ -23,6 +23,11 @@ export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose,
   hero_reveal: { purpose: 'showcase', name: 'Model Tour' },
   assembly_preview: { purpose: 'build', name: 'Assembly Preview' },
 };
+/** 사진 템플릿 (실물 창작자 P1 — media-scene/photo-templates): 3D 모델 없이 작품의 Build Log 사진으로. 새 프로젝트의 "Make a progress video"가 고른다 */
+export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
+  build_timelapse: { purpose: 'build', name: 'Build Timelapse' },
+  before_after: { purpose: 'build', name: 'Before & After' },
+};
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
 /**
@@ -38,7 +43,7 @@ export const templateOf = (raw: string) => {
   const slug = currentTemplate(raw);
   const p = (Object.keys(TEMPLATES) as (keyof typeof TEMPLATES)[]).find((k) => TEMPLATES[k].slug === slug);
   if (p) return { purpose: p, ...TEMPLATES[p] };
-  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : null;
+  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : Object.hasOwn(PHOTO_TEMPLATES, slug) ? PHOTO_TEMPLATES[slug]! : null;
   return d ? { slug, ...d } : { purpose: 'blank' as const, ...TEMPLATES.blank };
 };
 
@@ -134,7 +139,7 @@ export function convertSteps(stage: string | null, pct: number): { label: string
 
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
 /** 만들 수 있는 템플릿 slug (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피 — 지금 slug만. 옛 slug는 currentTemplate로 먼저 바꾼다) */
-export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
+export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.hasOwn(PHOTO_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
 
 /** 이름: 앞뒤 공백 · 줄바꿈 · 제어 문자(NUL은 DB가 받지 않는다)를 정리하고 길이를 본다. 쓸 수 없으면 null */
 export function cleanTitle(v: unknown): string | null {

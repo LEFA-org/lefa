@@ -165,3 +165,4 @@ import { mediaTextStyle } from './ko/media-text-style'; Object.assign(ko, mediaT
 import { mediaFtDirect } from './ko/media-ft-direct'; Object.assign(ko, mediaFtDirect); // Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (크기 · 회전 · 툴바)
 import { mediaFtTransitions } from './ko/media-ft-transitions'; Object.assign(ko, mediaFtTransitions); // Media Lab Fine-tune 슬라이스 D: 전환 고르기 (효과 칩 · 방향 · 길이 · 모든 전환에 적용)
 import { mediaFtAudio } from './ko/media-ft-audio'; Object.assign(ko, mediaFtAudio); // Media Lab Fine-tune 슬라이스 D: 음악 줄 (파형 · 볼륨 점 · 페이드 프리셋)
+import { mediaPhysicalP1 } from './ko/media-physical-p1'; Object.assign(ko, mediaPhysicalP1); // Media Lab 실물 창작자 P1: Build Timelapse · Before & After (Build Log 사진으로 시작)
