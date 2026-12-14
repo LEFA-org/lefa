@@ -20,6 +20,7 @@ import { useCameraTip } from '@/components/media/quick/camera-tip';
 import { useStylePick } from '@/components/media/StylePicker';
 import type { Loaded } from '@/lib/api';
 import { sendMediaEvent } from '@/lib/events';
+import { sceneName } from '@/lib/media/scene-name';
 import { loadModelData } from '@/lib/media/model';
 import { usePhone } from '@/lib/media/use-phone';
 import { useT, type T } from '@/lib/i18n';
@@ -198,7 +199,8 @@ export function useShell(d: ShellData) {
   /** 지금 모델 정보로 그 템플릿을 만들어 적용한다. 고른 것과 다른 템플릿이 나오면 (모델을 읽지 못했거나 읽은 모델에 단계가 없을 때) 바꾸지 않고 이유를 알린다 */
   const switchNow = (slug: MediaTemplateSlug) => {
     const model = infoRef.current;
-    const r = previewTemplateSwitchStyled(sRef.current, slug, { hasBuildSteps: !!p.model?.steps, model });
+    const videoSeconds = Object.fromEntries(Object.entries(d.files as Record<string, QuickFile>).flatMap(([id, f]) => (f.kind === 'video' && f.durationS ? [[id, f.durationS] as const] : [])));
+    const r = previewTemplateSwitchStyled(sRef.current, slug, { hasBuildSteps: !!p.model?.steps, model, videoSeconds });
     if (r.snapshot.templateSlug !== slug) {
       if (model) toast({ title: t('We couldn’t find build steps in your 3D model, so the template stayed the same.'), tone: 'info' });
       else cantRead();
@@ -298,7 +300,7 @@ export function useShell(d: ShellData) {
   const selClip = selection?.kind === 'clip' ? s.tracks.flatMap((x) => x.clips).find((c) => c.id === selection.id) ?? null : null;
   const sceneOf = selection?.kind === 'scene' ? selection.id : selection?.kind === 'animation' ? selection.sceneId : null;
   const current = scenes.find((x) => x.id === sceneOf) ?? scenes.find((x) => play.frame >= x.startFrame && play.frame < x.startFrame + x.durationFrames) ?? scenes[0]!;
-  const sceneLabel = t('Scene {n} · {name}', { n: scenes.indexOf(current) + 1, name: t(current.name) });
+  const sceneLabel = t('Scene {n} · {name}', { n: scenes.indexOf(current) + 1, name: sceneName(t, current) });
   // 타임라인에서 글자 · 음악 클립이나 모델 애니메이션을 고르면 그 Inspector 탭으로
   useEffect(() => {
     if (selection?.kind === 'animation') setTab('model');

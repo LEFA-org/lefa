@@ -11,7 +11,7 @@ describe('media-scene templates', () => {
       ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['instructions-promo-light', 'Instructions Promo'], ['assembly-preview', 'Assembly Preview'],
     ]);
     // 사진 템플릿(실물 창작자 P1)은 목록 끝에 — 3D 템플릿 순서는 그대로 (test/media-physical-p1)
-    expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After']]);
+    expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After'], ['detail-reveal', 'Detail Reveal'], ['final-brick', 'Final Brick']]);
     expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
     expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);

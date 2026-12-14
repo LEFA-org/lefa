@@ -14,7 +14,7 @@ import {
   type Scene, type SceneKind, type TextStyle, type TransitionType, type TransitionKind, type TransitionDir, type Vec3, type Box, type AnimationOrder,
 } from './schema';
 import { defaultFormat, projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
-import { mediaClipOf, mediaSourceFrame } from './media-clip';
+import { clipMutedNow, clipRateOf, mediaClipOf, mediaSourceFrame } from './media-clip';
 import { dayLabelOf, pillBox, PILL_STYLE, sequencePick } from './photo-sequence';
 import type { MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
@@ -88,7 +88,15 @@ export type ModelState = {
   orderSource: AnimationOrder | null;
 };
 /** video: 영상 장면이면 그 프레임에 보일 원본 위치 (프로젝트 fps의 프레임 · 초)와 소리 끔 */
-export type MediaState = { assetId: string | null; zoom: number; fit: MediaFit; video: { sourceFrame: number; seconds: number; muted: boolean } | null };
+export type MediaState = {
+  assetId: string | null; zoom: number; fit: MediaFit;
+  /** 카메라가 보는 곳 (사진 안 0..1) — Detail Reveal (P2). 없으면 가운데. 그리는 쪽은 media-export/render-plan의 mediaRect 하나만 쓴다 */
+  focus?: { x: number; y: number };
+  /** 있으면: 크기가 "사진 전체가 보이는 크기"에서 zoom(fill에 대한 배율)까지 이 비율(0..1)만큼 왔다 */
+  fromFit?: number;
+  /** rate = 영상 배속 (1이 아닐 때만). muted는 배속이 1이 아니면 늘 true */
+  video: { sourceFrame: number; seconds: number; muted: boolean; rate?: number } | null;
+};
 export type SceneFrame = {
   sceneId: string; localFrame: number; kind: SceneKind; environment: Environment;
   camera: CameraState | null; model: ModelState | null; media: MediaState | null;
@@ -667,12 +675,17 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   if (scene.kind === 'media') {
     const m = scene.mediaMotion;
     const t = scene.durationFrames <= 1 ? 1 : f / (scene.durationFrames - 1);
+    // 움직임은 처음 moveFrames 동안만 (그 뒤는 끝 모습으로 머문다 — Detail Reveal의 "이동 1초 + Hold time")
+    const p = m ? (m.moveFrames ? Math.min(1, f / m.moveFrames) : t) : 0; const e = m ? ease(m.easing, p) : 0;
     // 사진 여러 장을 차례로 (mediaSequence — 실물 창작자 P1): 시간으로 사진을 고른다. 없으면 assetRefs[0] 하나
     const assetId = scene.mediaSequence ? sequencePick(scene, f, snapshot.fps).assetId : scene.assetRefs[0] ?? null; const clip = mediaClipOf(scene);
     const isVideo = !!assetId && snapshot.assets.some((a) => a.id === assetId && a.kind === 'video');
-    const src = isVideo ? mediaSourceFrame(clip, f, ctx.mediaFrames?.[assetId!]) : 0;
-    return { ...base, camera: null, model: null, media: { assetId, zoom: m ? lerp(m.zoomFrom, m.zoomTo, ease(m.easing, t)) : 1, fit: clip.fit,
-      video: isVideo ? { sourceFrame: src, seconds: src / snapshot.fps, muted: clip.muted } : null }, lights: null };
+    const src = isVideo ? mediaSourceFrame(clip, f, ctx.mediaFrames?.[assetId!]) : 0; const rate = clipRateOf(clip);
+    const zoom = !m ? 1 : m.fromFit ? m.zoomTo : lerp(m.zoomFrom, m.zoomTo, e);
+    return { ...base, camera: null, model: null, media: { assetId, zoom, fit: clip.fit,
+      ...(m?.focus ? { focus: { x: lerp(m.focus.from.x, m.focus.to.x, e), y: lerp(m.focus.from.y, m.focus.to.y, e) } } : {}),
+      ...(m?.fromFit ? { fromFit: e } : {}),
+      video: isVideo ? { sourceFrame: src, seconds: src / snapshot.fps, muted: clipMutedNow(clip), ...(rate !== 1 ? { rate } : {}) } : null }, lights: null };
   }
   const id = modelAssetId(scene);
   const model = id ? ctx.models?.[id] ?? null : null;

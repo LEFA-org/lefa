@@ -36,6 +36,30 @@ export function containRect(src: Size, dst: Rect, zoom = 1): Rect {
   return { x: dst.x + (dst.w - w) / 2, y: dst.y + (dst.h - h) / 2, w, h };
 }
 
+/** 사진 · 영상이 놓이는 모습 (evaluate의 MediaState 중 그리는 데 필요한 것). zoom = fit/fill 크기에 대한 배율 */
+export type MediaView = { fit: 'fit' | 'fill'; zoom: number; focus?: { x: number; y: number }; fromFit?: number };
+
+/**
+ * 사진 · 영상이 그려질 자리 — 내보내기 · 미리보기 · 전환 앞 그림이 같은 함수를 쓴다 (미리보기 = 내보내기).
+ * focus · fromFit이 없으면 예전 그대로 (가운데 확대 — coverRect · containRect).
+ * focus = 사진 안의 한 점이 상자 가운데에 오도록 옮기되, 상자가 사진 밖을 보지 않게 사진 안으로 밀어 넣는다 (사진이 상자보다 작은 쪽은 가운데).
+ * fromFit = 0..1: 0이면 사진 전체가 보이는 크기(fit), 1이면 상자를 채우는 크기(fill)의 zoom배 — 그 사이를 섞는다 (그래서 zoom은 fill에 대한 배율)
+ */
+export function mediaRect(src: Size, dst: Rect, v: MediaView): Rect {
+  if (v.focus === undefined && v.fromFit === undefined) return (v.fit === 'fit' ? containRect : coverRect)(src, dst, v.zoom);
+  if (src.width <= 0 || src.height <= 0) return { ...dst };
+  const kFill = Math.max(dst.w / src.width, dst.h / src.height), kFit = Math.min(dst.w / src.width, dst.h / src.height);
+  const z = Math.max(0.01, v.zoom);
+  const k = v.fromFit !== undefined ? kFit + (kFill * z - kFit) * v.fromFit : (v.fit === 'fit' ? kFit : kFill) * z;
+  const w = src.width * k, h = src.height * k; const f = v.focus ?? { x: 0.5, y: 0.5 };
+  const axis = (at: number, size: number, d0: number, dSize: number, clamp: boolean) => {
+    if (!clamp) return d0 + (dSize - size) / 2;
+    if (size <= dSize) return d0 + (dSize - size) / 2; // 상자보다 작은 쪽: 가운데 (남는 곳은 배경)
+    return Math.min(d0, Math.max(d0 + dSize - size, d0 + dSize / 2 - at * size));
+  };
+  return { x: axis(f.x, w, dst.x, dst.w, v.focus !== undefined), y: axis(f.y, h, dst.y, dst.h, v.focus !== undefined), w, h };
+}
+
 /** 0..1 상자 → 출력 px */
 export const boxRect = (b: Box, s: Size): Rect => ({ x: b.x * s.width, y: b.y * s.height, w: b.w * s.width, h: b.h * s.height });
 

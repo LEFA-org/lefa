@@ -18,6 +18,7 @@ const DESCS: Record<MediaTemplateSlug, string> = {
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
   'build-timelapse': 'Your photos, fast-forwarded', 'before-after': 'The first photo, then the finish', // 사진 템플릿 (실물 창작자 P1)
+  'detail-reveal': 'The whole photo, then close-ups', 'final-brick': 'The last bricks, then the finish', // 사진 템플릿 (실물 창작자 P2)
 };
 
 /** 템플릿 카드의 그림 입력 (사람의 모델 · 지금 비율 · 작품 글 · 연출 · 스타일로 그린다). 준비된 3D 모델이 없으면 null */
@@ -144,7 +145,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
             <span className="lf-c5-card__body">
               <b className="lf-c5-card__name">{t(tpl.name)}</b>
               <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
-              <span className="lf-c5-card__meta">{tpl.durationMaxS ? t('{a}–{b} s', { a: tpl.durationS, b: tpl.durationMaxS }) : t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
+              <span className="lf-c5-card__meta">{tpl.durationMaxS ? t('{a}–{b} s', { a: tpl.durationS, b: tpl.durationMaxS }) : t('{n} s', { n: tpl.durationS })} · {tpl.scenesMax ? t('{a}–{b} scenes', { a: tpl.scenes.length, b: tpl.scenesMax }) : tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
               {converting && <span className="lf-c5-card__note">{t('Render comes when your model is ready.')}</span>}
               {waiting && <span className="lf-c5-card__note" aria-hidden data-testid="tpl-pending">{t('Your model is still loading. This template applies as soon as it’s ready.')}</span>}
               {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason, av.params)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}

@@ -7,7 +7,7 @@ import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output,
 import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { BitmapCache, maxMediaZoom } from '@api/lib/media-export/photo-decode';
-import { boxRect, containRect, coverRect, creditLine, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
+import { boxRect, containRect, creditLine, mediaRect, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
 import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
@@ -137,7 +137,7 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
     const src = img ?? vid;
     if (src) {
       const dims = img ? { width: img.width, height: img.height } : { width: vid!.videoWidth, height: vid!.videoHeight };
-      const r = (f.media.fit === 'fit' ? containRect : coverRect)(dims, full, f.media.zoom);
+      const r = mediaRect(dims, full, f.media);
       c.drawImage(src, r.x, r.y, r.w, r.h);
     }
     return;

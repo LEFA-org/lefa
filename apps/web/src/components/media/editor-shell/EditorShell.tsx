@@ -1,7 +1,7 @@
 // Media Lab v2 편집기 껍데기 (D5 ED00 · ED01 · ED05 · EDM01): 한 화면, 늘 어두운 편집기 테마(data-theme="dark" — 사이트가 밝은 테마여도 바뀌지 않는다), 두 모드.
 // 위 막대 56 · 왼쪽 320 · 가운데(미리보기) · 오른쪽 360. Template: 미리보기 + 비율 · 안전영역 + 장면 줄. Fine-tune: 미리보기(뷰포트 도구) + 재생 줄 + 타임라인.
 // 왼쪽 · 오른쪽 · 가운데 아래는 자리(slots.tsx) — 다음 단계가 내용만 바꾼다. 휴대폰(SHELL_CONFIG.phoneMaxWidth 아래): 미리보기 위, Template은 아래 탭 줄
-import { FastForward, Images, ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Tab, TabList, TabPanel, Tabs, useToast } from 'ultima-ds';
 import { ExportPanelHost } from '@/components/media/export/ExportPanel';
@@ -31,7 +31,7 @@ import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
 import { MakeItSheet } from './makeit';
-import { isPhotoProject, photoGroupName } from './photo-parts';
+import { isPhotoProject, photoGroupIcon, photoTabName } from './photo-parts';
 import { MediaTour } from './MediaTour';
 import { ASPECTS, TemplatePhone, type TemplateSheet } from './template-parts';
 import { ModeSwitch, SaveBadge, TopBar } from './TopBar';
@@ -330,8 +330,8 @@ function PhoneBody({ sh }: { sh: Shell }) {
       </main>
       {!sh.camEdit && <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
         {/* 사진 템플릿(실물 창작자 P1)은 탭이 여섯 개: Template 다음에 첫 묶음 이름의 탭 (Timelapse · Before & After) — 3D 카메라가 없어 Details는 없다 */}
-        {(isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoGroupName(sh.s), sh.s.templateSlug === 'before-after' ? <Images key="i" size={24} aria-hidden /> : <FastForward key="i" size={24} aria-hidden />] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1)] : PHONE_TABS).map(([k, label, icon]) => (
-          <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{t(label)}</span></button>
+        {(isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1)] : PHONE_TABS).map(([k, label, icon]) => (
+          <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{label === 'Focus' ? t.ctx('Focus', 'tab') : t(label)}</span></button>
         ))}
       </nav>}
       <MakeItSheet sheet={miSheet} setSheet={(v) => setSheet((v as TemplateSheet | null) ?? null)} />

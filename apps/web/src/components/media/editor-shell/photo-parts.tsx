@@ -1,6 +1,6 @@
 // 사진 템플릿의 편집기 부분 (실물 창작자 P1 · D16 B~D): Make it yours의 "Timelapse" / "Before & After" 묶음 · 사진 줄(장면 줄 위) · 사진 고르기 대화 상자 · 갤러리 카드 그림 · 폰 Photos 시트.
 // 편집은 모두 껍데기의 edit 하나 (되돌리기 한 단계 · 자동 저장) — 규칙은 media-scene/photo-templates의 순수 함수. 영상 위 Day · Before · After 알약은 evaluate()가 그린다 (미리보기 = 내보내기)
-import { ArrowLeft, ArrowRight, ArrowRightLeft, ArrowDown, ArrowUp, GripVertical, Info, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowRightLeft, ArrowDown, ArrowUp, Crosshair, FastForward, Flag, GripVertical, Images, Info, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Switch, useToast } from '@/ui';
 import { addMediaProjectBuildLog, listProjectBuildLog } from '@/actions/media-projects';
@@ -9,9 +9,10 @@ import type { QuickFile } from '@/components/media/quick/QuickPreview';
 import { useRouter } from '@/lib/navigation';
 import type { T } from '@/lib/i18n';
 import { PHYSICAL_CONFIG, PHYSICAL_SPEEDS, type PhysicalSpeed } from '@api/lib/media-physical-p1-config';
+import { P2_CONFIG } from '@api/lib/media-physical-p2-config';
 import {
-  addPhotoAssets, assetDate, beforeAfterOf, dayLabelState, isPhotoTemplate, moveItem, moveTimelapsePhoto, oddShapes, projectPhotoIds, removeTimelapsePhoto, resolveTemplateSlug, sequenceStartFrame,
-  setBeforeAfterLabels, setBeforeAfterPhoto, setTimelapseDays, setTimelapseHold, setTimelapsePhotos, setTimelapseSpeed, swapBeforeAfter, timelapseOf,
+  addPhotoAssets, assetDate, beforeAfterOf, dayLabelState, detailRevealOf, finalBrickOf, isPhotoTemplate, moveItem, moveTimelapsePhoto, oddShapes, projectPhotoIds, removeTimelapsePhoto, resolveTemplateSlug, sequenceStartFrame,
+  setBeforeAfterLabels, setBeforeAfterPhoto, setDetailPhoto, setFinalBrick, setTimelapseDays, setTimelapseHold, setTimelapsePhotos, setTimelapseSpeed, swapBeforeAfter, timelapseOf,
   type OpResult, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import { useShellContext, type Shell } from './useShell';
@@ -20,7 +21,21 @@ import '@/styles/media-physical-p1.css';
 /** 지금 템플릿이 사진 템플릿인가 (Timelapse · Before & After 묶음 · 폰 탭 여섯 개 · 길이 칩 숨김) */
 export const isPhotoProject = (s: Pick<ProjectSnapshot, 'templateSlug'>): boolean => isPhotoTemplate(resolveTemplateSlug(s.templateSlug));
 /** 묶음 · 폰 탭의 이름: Build Timelapse → Timelapse, Before & After → Before & After */
-export const photoGroupName = (s: Pick<ProjectSnapshot, 'templateSlug'>): 'Timelapse' | 'Before & After' => (resolveTemplateSlug(s.templateSlug) === 'before-after' ? 'Before & After' : 'Timelapse');
+export type PhotoGroupName = 'Timelapse' | 'Before & After' | 'Focus points' | 'Final Brick';
+export const photoGroupName = (s: Pick<ProjectSnapshot, 'templateSlug'>): PhotoGroupName => {
+  const slug = resolveTemplateSlug(s.templateSlug);
+  return slug === 'before-after' ? 'Before & After' : slug === 'detail-reveal' ? 'Focus points' : slug === 'final-brick' ? 'Final Brick' : 'Timelapse';
+};
+/** 폰 아래 탭의 이름 (임시 — 주인이 정한다): 묶음 이름이 길면 줄인다 */
+export const photoTabName = (s: Pick<ProjectSnapshot, 'templateSlug'>): 'Timelapse' | 'Before & After' | 'Focus' | 'Final' => {
+  const g = photoGroupName(s); return g === 'Focus points' ? 'Focus' : g === 'Final Brick' ? 'Final' : g;
+};
+
+/** 묶음 · 폰 탭의 아이콘 */
+export const photoGroupIcon = (s: Pick<ProjectSnapshot, 'templateSlug'>, size: number) => {
+  const g = photoGroupName(s);
+  return g === 'Before & After' ? <Images size={size} /> : g === 'Focus points' ? <Crosshair size={size} /> : g === 'Final Brick' ? <Flag size={size} /> : <FastForward size={size} />;
+};
 
 const dayText = (t: T, d: string | null | undefined) => (d ? t.date(`${d}T00:00:00Z`, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
 const urlOf = (files: Record<string, QuickFile>, id: string | null | undefined) => (id ? files[id]?.url ?? null : null);
@@ -35,18 +50,22 @@ export function photoSummary(sh: Pick<Shell, 't' | 's'>): string | null {
     const speed = tl.speed ? t(({ slow: 'Slow', medium: 'Medium', fast: 'Fast' } as const)[tl.speed]) : `${eachText(1 / tl.hz)} s`;
     return [speed, t.plural(tl.photos.length, 'photo'), tl.days ? t('day labels') : null].filter(Boolean).join(' · ');
   }
+  const dr = detailRevealOf(s);
+  if (dr) return [t('Points · {n} of {max}', { n: dr.points.length, max: P2_CONFIG.focus.maxPoints }), t('{n} s', { n: eachText(dr.holdS) })].join(' · ');
+  const fb = finalBrickOf(s);
+  if (fb) return [fb.clipId ? t('{n}×', { n: fb.rate }) : null, t('{n} s', { n: Math.round((s.durationFrames / s.fps) * 10) / 10 })].filter(Boolean).join(' · ');
   const ba = beforeAfterOf(s);
   if (ba) return [ba.beforeId ? dayText(t, assetDate(s, ba.beforeId)) || t('Before') : t('Before'), ba.afterId ? dayText(t, assetDate(s, ba.afterId)) || t('After') : t('After')].join(' → ');
   return null;
 }
 
 /* ── 편집 한 번: 껍데기의 edit에 "고친 뒤 미리보기를 어디로"를 더한다 */
-function useRun() {
+export function useRun() {
   const sh = useShellContext(); const { edit, play } = sh;
   /** op를 돌리고 (되돌리기 한 단계) 고친 스냅샷에서 seekTo가 정한 프레임으로 미리보기를 옮긴다 */
-  return (op: (x: ProjectSnapshot) => OpResult, seekTo?: (x: ProjectSnapshot) => number | null) => {
+  return (op: (x: ProjectSnapshot) => OpResult, seekTo?: (x: ProjectSnapshot) => number | null, coalesceKey?: string) => {
     let after: ProjectSnapshot | null = null;
-    edit((x) => { const r = op(x); if (r.ok) after = r.snapshot; return r; });
+    edit((x) => { const r = op(x); if (r.ok) after = r.snapshot; return r; }, coalesceKey);
     if (after && seekTo) { const f = seekTo(after); if (f !== null) play.seek(f); }
   };
 }
@@ -393,9 +412,9 @@ export function PhotoSourceRow() {
   const { t, s, p } = useShellContext(); const [choose, setChoose] = useState(false); const run = useRun();
   const dated = projectPhotoIds(s).filter((id) => assetDate(s, id)).length;
   const n = dated || projectPhotoIds(s).length;
-  const tl = timelapseOf(s); const ba = beforeAfterOf(s);
-  if (!tl && !ba) return null;
-  const current = tl ? tl.photos : [ba!.beforeId, ba!.afterId].filter((x): x is string => !!x);
+  const tl = timelapseOf(s); const ba = beforeAfterOf(s); const dr = detailRevealOf(s); const fb = finalBrickOf(s);
+  if (!tl && !ba && !dr && !fb) return null;
+  const current = tl ? tl.photos : fb ? [...fb.brickPhotos, ...(fb.finalPhoto ? [fb.finalPhoto] : [])] : dr ? (dr.photoId ? [dr.photoId] : []) : [ba!.beforeId, ba!.afterId].filter((x): x is string => !!x);
   return (
     <div className="lf-mi-card" data-testid="photo-source">
       <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
@@ -405,6 +424,8 @@ export function PhotoSourceRow() {
       <button type="button" className="lf-mi-card__change lf-p1-change" onClick={() => setChoose(true)} data-testid="photo-source-change">{t('Change')}</button>
       {choose && <ChoosePhotosDialog onClose={() => setChoose(false)} current={current} onDone={(next, fresh) => {
         if (tl) run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? setTimelapsePhotos(a.snapshot, next) : a; }, seqStart);
+        else if (fb) run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? setFinalBrick(a.snapshot, { photos: next }) : a; });
+        else if (dr) run((x) => { const a = addPhotoAssets(x, fresh); const last = next[next.length - 1]; return a.ok && last ? setDetailPhoto(a.snapshot, last) : a; });
         else run((x) => addPhotoAssets(x, fresh));
       }} />}
     </div>
@@ -412,14 +433,16 @@ export function PhotoSourceRow() {
 }
 
 /* ── 갤러리 카드 그림: 프로젝트의 사진을 그대로 (3D 모델이 없어도 그려진다) */
-export function PhotoCardShot({ slug }: { slug: 'build-timelapse' | 'before-after' }) {
+export function PhotoCardShot({ slug }: { slug: 'build-timelapse' | 'before-after' | 'detail-reveal' | 'final-brick' }) {
   const { s, files } = useShellContext();
   const ids = projectPhotoIds(s);
   const pick = (n: number) => Array.from({ length: n }, (_, i) => ids[Math.round((i * (ids.length - 1)) / Math.max(1, n - 1))]);
-  const list = slug === 'build-timelapse' ? pick(3) : pick(2);
+  // Detail Reveal: 같은 사진 전체 + 가까이 (마지막 사진) · Final Brick: 마지막 사진 셋
+  const last = ids[ids.length - 1];
+  const list = slug === 'build-timelapse' || slug === 'final-brick' ? pick(3) : slug === 'detail-reveal' ? [last, last] : pick(2);
   return (
     <span className="lf-p1-card" data-n={list.length} aria-hidden>
-      {list.map((id, i) => <span key={i} className="lf-p1-card__cut">{id && urlOf(files, id) ? <img src={urlOf(files, id)!} alt="" loading="lazy" /> : null}</span>)}
+      {list.map((id, i) => <span key={i} className="lf-p1-card__cut">{id && urlOf(files, id) ? <img src={urlOf(files, id)!} alt="" loading="lazy" style={slug === 'detail-reveal' && i === 1 ? { transform: 'scale(2.2)', transformOrigin: '60% 55%' } : undefined} /> : null}</span>)}
     </span>
   );
 }

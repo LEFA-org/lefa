@@ -3,7 +3,7 @@
 // 영상 장면은 첫 화면을 알 수 없어 배경만 깐다 (내보내기는 정확히 그린다)
 import type { SceneFrame } from '@api/lib/media-scene';
 import { sceneFrameView } from '@api/lib/media-scene';
-import { containRect, coverRect } from '@api/lib/media-export/render-plan';
+import { mediaRect } from '@api/lib/media-export/render-plan';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import type { LoadedModel } from '@/lib/media/model';
 
@@ -25,7 +25,7 @@ export function paintStill(canvas: HTMLCanvasElement, from: SceneFrame, o: { vie
   BACKGROUNDS[from.environment.background].paint(c, size);
   if (from.kind === 'media' && from.media && o.mediaUrl && !from.media.video) {
     const img = imageAt(o.mediaUrl, o.onLate);
-    if (img) { const r = (from.media.fit === 'fit' ? containRect : coverRect)({ width: img.naturalWidth, height: img.naturalHeight }, { x: 0, y: 0, w: size.width, h: size.height }, from.media.zoom); c.drawImage(img, r.x, r.y, r.w, r.h); }
+    if (img) { const r = mediaRect({ width: img.naturalWidth, height: img.naturalHeight }, { x: 0, y: 0, w: size.width, h: size.height }, from.media); c.drawImage(img, r.x, r.y, r.w, r.h); }
     return;
   }
   const view = from.kind === 'model' && o.viewer ? sceneFrameView(from) : null;

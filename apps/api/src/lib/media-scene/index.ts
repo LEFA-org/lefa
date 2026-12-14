@@ -46,3 +46,5 @@ export * from './waveform';
 // 실물 창작자 P1: 사진 여러 장을 차례로 (Build Timelapse · Before & After)
 export * from './photo-sequence';
 export * from './photo-templates';
+// 실물 창작자 P2: Detail Reveal · Final Brick · 영상 배속 · 크레딧 줄
+export * from './photo-p2';

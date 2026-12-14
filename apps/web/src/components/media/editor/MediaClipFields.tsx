@@ -1,9 +1,10 @@
 // Scene 패널 "Source" 아래: 사진 · 영상 장면을 놓는 법 (N4.5d — Fill · Fit)과 영상 자르기 · 짧을 때(되풀이 · 멈춤) · 소리 (ML-004).
 // 바꾸는 것은 media-clip setMediaClip (원본 길이 안으로) → update-scene 한 번 = 되돌리기 한 단계. 숫자 칸은 초 (프레임으로 바꿔 저장)
 import { useId } from 'react';
-import { Button, NativeSelect, Switch } from '@/ui';
+import { Button, NativeSelect, SegmentedControl, Switch } from '@/ui';
 import { useT } from '@/lib/i18n';
-import { mediaClipOf, setMediaClip, trimmedFrames, type MediaClip, type MediaEnd, type MediaFit, type Scene } from '@api/lib/media-scene';
+import { P2_CONFIG } from '@api/lib/media-physical-p2-config';
+import { clipRateOf, mediaClipOf, setClipRate, setMediaClip, trimmedFrames, type MediaClip, type MediaEnd, type MediaFit, type Scene } from '@api/lib/media-scene';
 import { NumberField } from './fields';
 import type { EditorOp, EditorPanelProps } from './panels';
 import '@/styles/media-w1b.css';
@@ -17,6 +18,14 @@ export function MediaClipFields({ snapshot: s, scene: sc, video, durationS, disp
   const sourceFrames = durationS ? durationS * s.fps : null;
   const set = (patch: Partial<MediaClip>, key?: string) => {
     const r = setMediaClip(s, sc.id, patch, sourceFrames);
+    if (!r.ok) return false;
+    dispatch({ type: 'replace', snapshot: r.snapshot, ...(key ? { coalesceKey: key } : {}) } as EditorOp);
+    return true;
+  };
+  // 배속: 클립의 배속과 장면 길이(자른 길이 ÷ 배속)를 한 번에 — 되돌리기 한 단계 (P2)
+  const rate = clipRateOf(clip);
+  const setRate = (n: number, key?: string) => {
+    const r = setClipRate(s, sc.id, n, sourceFrames);
     if (!r.ok) return false;
     dispatch({ type: 'replace', snapshot: r.snapshot, ...(key ? { coalesceKey: key } : {}) } as EditorOp);
     return true;
@@ -43,6 +52,14 @@ export function MediaClipFields({ snapshot: s, scene: sc, video, durationS, disp
             {clip.outFrame !== null && <Button size="sm" variant="ghost" onClick={() => set({ outFrame: null })}>{t('To the end')}</Button>}
           </span>
         </div>
+        <div className="lf-mle-scn-row lf-mle-scn-row--stack" data-testid="media-speed"><span className="lf-mi-label" id={id('speed')}>{t('Speed')}</span>
+          <SegmentedControl<string> aria-label={t('Speed')} size="md" fullWidth value={P2_CONFIG.speed.quick.includes(rate) ? String(rate) : ''}
+            options={P2_CONFIG.speed.quick.map((n) => ({ value: String(n), label: t('{n}×', { n }) }))}
+            onValueChange={(v) => { if (Number(v) !== rate) setRate(Number(v)); }} />
+        </div>
+        <div className="lf-mle-scn-row"><label htmlFor={id('rate')}>{t('Exact speed')}</label>
+          <NumberField id={id('rate')} value={rate} min={P2_CONFIG.speed.fine.min} max={P2_CONFIG.speed.fine.max} step={0.25} unit="×" testId="media-rate" onCommit={(v) => setRate(v, `rate:${sc.id}`)} />
+        </div>
         <p className="lf-caption lf-mle-scn-note">
           {len !== null ? t('The clip plays {clip} s. The scene is {scene} s.', { clip: secs(len), scene: secs(sc.durationFrames) }) : t('The scene is {scene} s.', { scene: secs(sc.durationFrames) })}
         </p>
@@ -51,8 +68,8 @@ export function MediaClipFields({ snapshot: s, scene: sc, video, durationS, disp
             {(Object.keys(END_NAME) as MediaEnd[]).map((k) => <option key={k} value={k}>{t(END_NAME[k])}</option>)}
           </NativeSelect>
         </div>
-        <Switch label={t('Play the clip’s own sound')} checked={!clip.muted} onChange={(e) => set({ muted: !e.currentTarget.checked })} data-testid="media-sound" />
-        <p className="lf-caption lf-mle-scn-note">{clip.muted ? t('The clip is muted, so your music plays alone.') : t('The clip’s sound plays with your music.')}</p>
+        <Switch label={t('Play the clip’s own sound')} checked={!clip.muted} disabled={rate !== 1} onChange={(e) => set({ muted: !e.currentTarget.checked })} data-testid="media-sound" />
+        <p className="lf-caption lf-mle-scn-note" data-testid="media-sound-note">{rate !== 1 ? t('Sound is muted when the video is sped up or slowed down.') : clip.muted ? t('The clip is muted, so your music plays alone.') : t('The clip’s sound plays with your music.')}</p>
       </>}
     </div>
   );

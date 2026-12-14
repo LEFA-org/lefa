@@ -10,16 +10,20 @@ import {
   type AssetRef, type Clip, type MediaAspect, type MediaBackground, type ProjectSnapshot, type Scene, type Track,
 } from './schema';
 import { elementBox } from './media-clip';
+import { withResizedKeys } from './gain-keys';
 import { SLOT_STYLE } from './title-slot';
 import { lineHeightFrac } from './text-edit';
 import { safeZoneRect } from './text';
 
-export const PHOTO_TEMPLATE_SLUGS = ['build-timelapse', 'before-after'] as const;
+export const PHOTO_TEMPLATE_SLUGS = ['build-timelapse', 'before-after', 'detail-reveal', 'final-brick'] as const;
 export type PhotoTemplateSlug = (typeof PHOTO_TEMPLATE_SLUGS)[number];
+/** P1 템플릿 (이 파일이 만든다) · P2 템플릿 (Detail Reveal · Final Brick — ./photo-p2가 만든다) */
+export type PhotoP1Slug = 'build-timelapse' | 'before-after';
+export const isPhotoP2Template = (slug: unknown): slug is 'detail-reveal' | 'final-brick' => slug === 'detail-reveal' || slug === 'final-brick';
 export const isPhotoTemplate = (slug: unknown): slug is PhotoTemplateSlug => (PHOTO_TEMPLATE_SLUGS as readonly unknown[]).includes(slug);
 
 /** 템플릿 카드의 한 줄 · 필요한 사진 수 (갤러리 잠금) */
-export const photoTemplateMin = (slug: PhotoTemplateSlug): number => (slug === 'build-timelapse' ? PHYSICAL_CONFIG.minPhotos.timelapse : PHYSICAL_CONFIG.minPhotos.beforeAfter);
+export const photoTemplateMin = (slug: PhotoTemplateSlug): number => (slug === 'build-timelapse' ? PHYSICAL_CONFIG.minPhotos.timelapse : slug === 'before-after' ? PHYSICAL_CONFIG.minPhotos.beforeAfter : 1);
 
 /** Build Log로 시작할 때 미리 고르는 템플릿: 3장 이상 → Build Timelapse, 딱 2장 → Before & After, 그 밖에는 고르지 않는다 (기본값 · D16 §2-1) */
 export function startTemplateFor(photos: number): PhotoTemplateSlug | null {
@@ -41,33 +45,53 @@ export type PhotoBuild = {
   extraAssets?: AssetRef[];
   /** Before & After: 사람이 고른 Before · After 사진 (없으면 첫 사진 · 마지막 사진) */
   before?: string | null; after?: string | null;
+  /** 끝 화면의 크레딧 줄 (P2 — 모든 사진 템플릿). 비면 없다 */
+  credit?: string | null;
+  /** Detail Reveal (P2): 가까이 볼 점 (없으면 가운데 하나) · 점마다 머무는 시간(초) · 전체 장면에 쓸 사진 (없으면 마지막 사진) */
+  focus?: { x: number; y: number; level: 'close' | 'closer' }[]; holdS?: number; photo?: string | null;
+  /** Final Brick (P2): 영상 클립(선택) · 그 원본 길이(초) · 배속 · 마지막 벽돌 느리게 */
+  clip?: string | null; clipSeconds?: number | null; rate?: number; ramp?: boolean;
 };
 
-const ENV = (background: MediaBackground): Scene['environment'] => ({ background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } });
-const photoScene = (o: Partial<Scene> & Pick<Scene, 'id' | 'durationFrames'>, background: MediaBackground): Scene =>
+export const ENV = (background: MediaBackground): Scene['environment'] => ({ background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } });
+export const photoScene = (o: Partial<Scene> & Pick<Scene, 'id' | 'durationFrames'>, background: MediaBackground): Scene =>
   createScene({ kind: 'media', environment: ENV(background), cameraTrack: { preset: null, options: createScene({ id: 'x', durationFrames: 1 }).cameraTrack.options, keyframes: [] }, mediaMotion: null, ...o });
 
-/** 제목 · 둘째 줄 글자의 자리 (안전영역 아래: 둘째 줄 위에 제목). 템플릿 엔딩 카드와 같은 자리 */
-function titleBox(aspect: MediaAspect): { title: Clip['box']; sub: Clip['box'] } {
-  const z = safeZoneRect(aspect); const sub = lineHeightFrac(aspect, SLOT_STYLE.sub.size), title = lineHeightFrac(aspect, SLOT_STYLE.title.size);
-  return { sub: { x: z.x, y: z.y + z.h - sub, w: z.w, h: sub }, title: { x: z.x, y: z.y + z.h - sub - title, w: z.w, h: title } };
+/** 크레딧 줄의 글자 크기 (짧은 변 1080 기준 px) — 둘째 줄보다 작게. TBD */
+export const CREDIT_SIZE = 28;
+export const CREDIT_TRACK = 'track-text-credit';
+/**
+ * 제목 · 둘째 줄 · 크레딧 줄 글자의 자리 (안전영역 아래부터 위로: 크레딧 → 둘째 줄 → 제목). 템플릿 엔딩 카드와 같은 자리.
+ * 크레딧 줄이 없으면 둘째 줄이 맨 아래 (예전 모양 그대로)
+ */
+export function titleBox(aspect: MediaAspect, credit = false): { title: Clip['box']; sub: Clip['box']; credit: Clip['box'] } {
+  const z = safeZoneRect(aspect); const cr = lineHeightFrac(aspect, CREDIT_SIZE), sub = lineHeightFrac(aspect, SLOT_STYLE.sub.size), title = lineHeightFrac(aspect, SLOT_STYLE.title.size);
+  const bottom = z.y + z.h - (credit ? cr : 0);
+  return { credit: { x: z.x, y: z.y + z.h - cr, w: z.w, h: cr }, sub: { x: z.x, y: bottom - sub, w: z.w, h: sub }, title: { x: z.x, y: bottom - sub - title, w: z.w, h: title } };
 }
-const ink = (bg: MediaBackground) => (bg === 'studio_dark' || bg === 'brick_red' ? '#ffffff' : '#161616');
+export const ink = (bg: MediaBackground) => (bg === 'studio_dark' || bg === 'brick_red' ? '#ffffff' : '#161616');
 
-/** 마지막 장면(Final · Title) 위의 작품 이름 · 만든 이 글자 */
-function endingTracks(o: PhotoBuild, fps: number, start: number, dur: number): Track[] {
-  const box = titleBox(o.aspect); const fade = Math.min(secondsToFrames(0.3, fps), Math.floor(dur / 3)); const out: Track[] = [];
+/** 마지막 장면(Final · Title) 위의 작품 이름 · 만든 이 · 크레딧 글자 */
+export function endingTracks(o: Pick<PhotoBuild, 'aspect' | 'title' | 'creator' | 'credit' | 'background'>, fps: number, start: number, dur: number): Track[] {
+  const credit = !!o.credit?.trim(); const box = titleBox(o.aspect, credit); const fade = Math.min(secondsToFrames(0.3, fps), Math.floor(dur / 3)); const out: Track[] = [];
   const clip = (slot: 'title' | 'sub', binding: 'title' | 'creator') => createClip({
     id: `text-${slot}-1`, type: 'text', startFrame: start, durationFrames: dur, fadeInFrames: fade, box: box[slot], text: { binding, content: '' },
     textStyle: { size: SLOT_STYLE[slot].size, weight: SLOT_STYLE[slot].weight, color: ink(o.background), align: 'left' },
   });
   if (o.title?.trim()) out.push(createTrack({ id: 'track-text-title', type: 'text', name: 'Title', zIndex: 10, clips: [clip('title', 'title')] }));
   if (o.creator?.trim()) out.push(createTrack({ id: 'track-text-sub', type: 'text', name: 'Second line', zIndex: 11, clips: [clip('sub', 'creator')] }));
+  if (credit) out.push(creditTrack(o.aspect, o.credit!.trim(), o.background, start, dur, fade));
   return out;
+}
+export function creditTrack(aspect: MediaAspect, text: string, background: MediaBackground, start: number, dur: number, fadeInFrames: number): Track {
+  return createTrack({ id: CREDIT_TRACK, type: 'text', name: 'Credit line', zIndex: 12, clips: [createClip({
+    id: 'text-credit-1', type: 'text', startFrame: start, durationFrames: dur, fadeInFrames, box: titleBox(aspect, true).credit, text: { binding: 'custom', content: text },
+    textStyle: { size: CREDIT_SIZE, weight: 500, color: ink(background), align: 'left' },
+  })] });
 }
 
 /** 음악(전체 길이) · 로고(마지막 장면) — 템플릿 공통 */
-function extraTracks(o: PhotoBuild, fps: number, total: number, last: Scene): Track[] {
+export function extraTracks(o: PhotoBuild, fps: number, total: number, last: Scene): Track[] {
   const out: Track[] = [];
   if (o.musicAssetId) out.push(createTrack({ id: 'track-audio-music', type: 'audio', name: 'Music', zIndex: 0, clips: [createClip({ id: 'music-1', type: 'audio', startFrame: 0, durationFrames: total, assetId: o.musicAssetId, audioGain: 0.8, fadeOutFrames: secondsToFrames(1, fps) })] }));
   if (o.logoAssetId) out.push(createTrack({ id: 'track-overlay-logo', type: 'overlay', name: 'Logo', zIndex: 30, clips: [createClip({
@@ -76,7 +100,7 @@ function extraTracks(o: PhotoBuild, fps: number, total: number, last: Scene): Tr
   return out;
 }
 
-const assetList = (o: PhotoBuild, photos: string[]): AssetRef[] => {
+export const assetList = (o: PhotoBuild, photos: string[]): AssetRef[] => {
   const seen = new Set<string>(); const out: AssetRef[] = [];
   const add = (a: AssetRef) => { if (!seen.has(a.id)) { seen.add(a.id); out.push(a); } };
   (o.extraAssets ?? []).forEach(add);
@@ -137,7 +161,7 @@ function buildBeforeAfter(o: PhotoBuild): ProjectSnapshot {
 }
 
 /** 사진 템플릿으로 프로젝트를 만든다 (buildProjectFromTemplate이 부른다). 사진이 모자라도 만든다 — 못 쓰는 것은 갤러리가 잠그고 편집기가 이유를 말한다 */
-export function buildPhotoTemplate(slug: PhotoTemplateSlug, o: PhotoBuild): ProjectSnapshot {
+export function buildPhotoTemplate(slug: PhotoP1Slug, o: PhotoBuild): ProjectSnapshot {
   return slug === 'build-timelapse' ? buildTimelapse(o) : buildBeforeAfter(o);
 }
 
@@ -165,7 +189,7 @@ export function retimeContent(before: ProjectSnapshot, after: ProjectSnapshot): 
     if (t.type === 'audio') {
       const whole = c.startFrame === 0 && c.startFrame + c.durationFrames === before.durationFrames;
       const d = whole ? total : Math.min(c.durationFrames, Math.max(1, total - c.startFrame));
-      return d === c.durationFrames ? c : { ...c, durationFrames: d, outFrame: c.inFrame + d };
+      return d === c.durationFrames ? c : withResizedKeys(c, { ...c, durationFrames: d, outFrame: c.inFrame + d }); // 볼륨 점도 새 길이 안으로 (gain-key-range)
     }
     const owner = oldList.find((x) => c.startFrame >= x.startFrame && c.startFrame < x.startFrame + x.durationFrames) ?? oldList[oldList.length - 1];
     const now = owner ? cur.get(owner.id) : undefined; if (!owner || !now) return c;
@@ -190,8 +214,9 @@ export function fitClipsToTotal(s: ProjectSnapshot): ProjectSnapshot {
 }
 
 /** 장면 길이 · 사진 목록을 새로 맞춘다 (속도 · 멈춤 · 사진 선택이 같이 쓴다). 장면은 순서대로 이어 붙이고 글자는 따라 옮긴다 */
-function relayout(s: ProjectSnapshot, patch: Record<string, Partial<Scene>>): OpResult {
-  const scenes = s.scenes.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x));
+export function relayout(s: ProjectSnapshot, patch: Record<string, Partial<Scene>>): OpResult { return placeScenes(s, s.scenes.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x))); }
+/** 장면 목록을 순서대로 이어 붙이고 (시작 프레임 · 전체 길이) 글자 · 얹은 것 · 음악이 따라 옮긴다. 전체 한도를 넘으면 거절 */
+export function placeScenes(s: ProjectSnapshot, scenes: Scene[]): OpResult {
   let at = 0; const laid = sortedScenes(scenes).map((x, i) => { const n = { ...x, order: i, startFrame: at }; at += x.durationFrames; return n; });
   if (at > maxTotalFrames(s.fps)) return { ok: false, reason: 'too-long' };
   return { ok: true, snapshot: retimeContent(s, { ...s, scenes: laid, durationFrames: at }) };
