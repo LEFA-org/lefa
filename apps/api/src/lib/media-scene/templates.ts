@@ -8,7 +8,10 @@ import { assemblyMotionOf, type ModelInfo } from './evaluate';
 import { carryCameraPaths } from './camera-path';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
-import { buildPhotoTemplate, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
+import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
+import type { PhotoBuild } from './photo-templates';
+import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
+import { P2_CONFIG } from '../media-physical-p2-config';
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -156,6 +159,29 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       { name: 'Title', seconds: PHYSICAL_CONFIG.beforeAfter.titleS, summary: 'your name' },
     ],
     needs: [{ kind: 'model-or-media', label: 'Two photos', optional: false, note: 'The start and the finish of the same build.' }, MUSIC_NEED],
+  },
+  // ── 사진 템플릿 P2 (실물 창작자 · D17): 사진 한 장으로 가까이 보기 · 마지막 벽돌 + 영상 클립. 길이는 점 수 · 클립 길이로 정해서 카드에는 durationS–durationMaxS
+  {
+    slug: 'detail-reveal', name: 'Detail Reveal', tagline: 'The whole photo, then close-ups', photoFirst: true, durationMaxS: 2 * P2_CONFIG.focus.wholeS + P2_CONFIG.focus.maxPoints * (P2_CONFIG.focus.moveS + P2_CONFIG.focus.hold.defaultS),
+    description: 'Shows the whole photo, then the camera moves slowly to the spots you pick and comes back. Pick one to three spots on the photo.',
+    purpose: 'showcase', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: 2 * P2_CONFIG.focus.wholeS + P2_CONFIG.focus.moveS + P2_CONFIG.focus.hold.defaultS, background: 'warm_paper',
+    scenes: [
+      { name: 'Whole', seconds: P2_CONFIG.focus.wholeS, summary: 'the whole photo' },
+      { name: 'Point 1', seconds: P2_CONFIG.focus.moveS + P2_CONFIG.focus.hold.defaultS, summary: 'a close-up of the spot you pick' },
+      { name: 'Final', seconds: P2_CONFIG.focus.wholeS, summary: 'the whole photo again, with your name' },
+    ],
+    needs: [{ kind: 'model-or-media', label: 'One photo', optional: false, note: 'Any photo of your build. You pick where to look closer.' }, MUSIC_NEED],
+  },
+  {
+    slug: 'final-brick', name: 'Final Brick', tagline: 'The last bricks, then the finish', photoFirst: true, durationMaxS: P2_CONFIG.finalBrick.totalMaxS,
+    description: 'The last few progress photos, an optional video of the last brick going on, then the finished photo with your name and a credit line.',
+    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: P2_CONFIG.finalBrick.totalMinS, background: 'warm_paper',
+    scenes: [
+      { name: 'Last bricks', seconds: P2_CONFIG.finalBrick.lastPhotos * P2_CONFIG.finalBrick.perPhotoS, summary: 'the last progress photos' },
+      { name: 'Clip', seconds: 0, summary: 'your video, if you add one' },
+      { name: 'Final', seconds: P2_CONFIG.finalBrick.hold.defaultS, summary: 'the finished photo with your name' },
+    ],
+    needs: [{ kind: 'model-or-media', label: 'One photo', optional: false, note: 'The finished build. More photos and a video are optional.' }, MUSIC_NEED],
   },
 ];
 
@@ -454,6 +480,8 @@ export type TemplateBuildOptions = {
   photoDates?: Record<string, string | undefined>;
   /** 사진 템플릿(P1): Speed · 마지막 사진 멈춤 · 영상 위 글자 · Before / After로 고른 사진 */
   speed?: PhysicalSpeed; hold?: boolean; labels?: boolean; before?: string | null; after?: string | null;
+  /** 사진 템플릿 P2: 끝 화면 크레딧 줄 · Detail Reveal의 점 · 머무는 시간(초) · 사진 · Final Brick의 영상 클립 · 원본 길이(영상 자산 id → 초) · 배속 · 마지막 벽돌 느리게 */
+  credit?: string | null; focus?: { x: number; y: number; level: 'close' | 'closer' }[]; holdS?: number; photo?: string | null; clip?: string | null; videoSeconds?: Record<string, number>; rate?: number; ramp?: boolean;
 };
 
 /** 엔딩 카드의 글자 (계획 3.5): 템플릿 엔딩의 글자에서 "Where to get it"은 행동 유도 자리로 빼고, 작품 이름 · 만든 이가 없으면 더하고, 그 밖의 사실은 세부 자리(위)로 */
@@ -528,11 +556,15 @@ function buildPhotoFromOptions(slug: PhotoTemplateSlug, t: MediaTemplate, o: Tem
   if (!o.musicAssetId) notes.push('music-not-included');
   if (!photos.length) notes.push('no-media-yet');
   const extra: AssetRef[] = [...(o.hasModel ? [{ id: o.modelAssetId ?? 'model', kind: 'model' as const }] : []), ...(o.videos ?? []).map((id) => ({ id, kind: 'video' as const }))];
-  const snapshot = buildPhotoTemplate(slug, {
+  const clip = o.clip !== undefined ? o.clip : (o.videos ?? [])[0] ?? null;
+  const build: PhotoBuild = {
     aspect: o.aspect, ...(o.fps ? { fps: o.fps } : {}), photos, ...(o.photoDates ? { dates: o.photoDates } : {}), title: o.title ?? null, creator: o.creator ?? null,
     background: t.background, ...(o.speed ? { speed: o.speed } : {}), ...(o.hold !== undefined ? { hold: o.hold } : {}), ...(o.labels !== undefined ? { labels: o.labels } : {}),
-    musicAssetId: o.musicAssetId ?? null, logoAssetId: o.logoAssetId ?? null, extraAssets: extra, before: o.before ?? null, after: o.after ?? null,
-  });
+    musicAssetId: o.musicAssetId ?? null, logoAssetId: o.logoAssetId ?? null, extraAssets: extra, before: o.before ?? null, after: o.after ?? null, credit: o.credit ?? null,
+    ...(o.focus ? { focus: o.focus } : {}), ...(o.holdS !== undefined ? { holdS: o.holdS } : {}), ...(o.photo !== undefined ? { photo: o.photo } : {}),
+    clip, clipSeconds: clip ? o.videoSeconds?.[clip] ?? null : null, ...(o.rate !== undefined ? { rate: o.rate } : {}), ...(o.ramp !== undefined ? { ramp: o.ramp } : {}),
+  };
+  const snapshot = slug === 'detail-reveal' ? buildDetailReveal(build) : slug === 'final-brick' ? buildFinalBrick(build) : buildPhotoTemplate(slug, build);
   return { snapshot: { ...snapshot, work: { ...snapshot.work, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null } }, notes };
 }
 
@@ -715,7 +747,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number> } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -780,7 +812,12 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  const snapshot = isPhotoTemplate(slug) ? fitClipsToTotal(paths.snapshot) : paths.snapshot;
+  let snapshot = isPhotoTemplate(slug) ? fitClipsToTotal(paths.snapshot) : paths.snapshot;
+  // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)
+  if (isPhotoTemplate(slug) && existing.tracks.some((t) => t.id === CREDIT_TRACK)) {
+    const text = photoCreditOf(existing); const bare = { ...snapshot, tracks: snapshot.tracks.filter((t) => t.id !== CREDIT_TRACK) };
+    const again = setPhotoCredit(bare, text); snapshot = again.ok ? again.snapshot : bare;
+  }
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (texts.mine) kept.push('text');

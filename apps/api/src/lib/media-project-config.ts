@@ -28,6 +28,8 @@ export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose,
 export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
   build_timelapse: { purpose: 'build', name: 'Build Timelapse' },
   before_after: { purpose: 'build', name: 'Before & After' },
+  detail_reveal: { purpose: 'showcase', name: 'Detail Reveal' },
+  final_brick: { purpose: 'build', name: 'Final Brick' },
 };
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;

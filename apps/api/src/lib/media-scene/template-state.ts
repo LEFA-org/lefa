@@ -41,7 +41,7 @@ export type TemplateAvailability = { ok: true } | { ok: false; reason: TemplateL
 export const TEMPLATE_LOCK_NOTES = ['This file has {n} step.', 'This file has {n} steps.'] as const;
 export type TemplateLockNote = (typeof TEMPLATE_LOCK_NOTES)[number];
 /** 잠근 까닭 (영어 — 화면 키, ko · ja는 media-d5-engine 카탈로그) */
-export const TEMPLATE_LOCK_REASONS = ['Needs a 3D model', 'The model is still converting', 'Needs build steps in the file', 'Needs {n} photos'] as const;
+export const TEMPLATE_LOCK_REASONS = ['Needs a 3D model', 'The model is still converting', 'Needs build steps in the file', 'Needs {n} photos', 'Needs 1 photo'] as const;
 export type TemplateLockReason = (typeof TEMPLATE_LOCK_REASONS)[number];
 
 /**
@@ -51,7 +51,11 @@ export type TemplateLockReason = (typeof TEMPLATE_LOCK_REASONS)[number];
  */
 export function templateAvailability(slug: MediaTemplateSlug | string, o: { hasSteps: boolean | null; modelState: TemplateModelState | null; hasModel: boolean; stepCount?: number | null; photos?: number }): TemplateAvailability {
   // 사진 템플릿 (실물 창작자 P1): 사진이 모자라면 잠그고 "Needs {n} photos" (목록에서 사라지지 않는다). 사진 수를 모르면(photos 없음) 잠그지 않는다
-  if (isPhotoTemplate(slug)) return o.photos === undefined || o.photos >= photoTemplateMin(slug) ? { ok: true } : { ok: false, reason: 'Needs {n} photos', params: { n: photoTemplateMin(slug) } };
+  if (isPhotoTemplate(slug)) {
+    if (o.photos === undefined || o.photos >= photoTemplateMin(slug)) return { ok: true };
+    const need = photoTemplateMin(slug); // 한 장이면 단수 문구 ("Needs {n} photos"는 한 장에서 맞지 않는다)
+    return need === 1 ? { ok: false, reason: 'Needs 1 photo' } : { ok: false, reason: 'Needs {n} photos', params: { n: need } };
+  }
   if (slug !== 'assembly-preview') return { ok: true };
   if (!o.hasModel || o.modelState === 'failed') return { ok: false, reason: 'Needs a 3D model' };
   if (o.hasSteps === true) return { ok: true };
